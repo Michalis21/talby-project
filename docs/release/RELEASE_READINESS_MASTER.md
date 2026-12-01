@@ -2,15 +2,15 @@
 
 Single source of truth for release readiness. Re-scored 01 December 2026 against r7.3 on GitHub (1.0.0-rc.47-dev.23). The CSV next to this file holds the same rows for sorting.
 
-**330 items.** Verified: 84, Implemented: 172, In progress: 4, Not started: 32, Blocked: 38.
+**330 items.** Verified: 90, Implemented: 169, In progress: 4, Not started: 29, Blocked: 38.
 
-**Readiness score:** 62% overall, 79% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 61, of which Blocked 9 (owner or guardian actions).
+**Readiness score:** 63% overall, 80% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 58, of which Blocked 9 (owner or guardian actions).
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
-| P0 | 63 | 49 | 3 | 0 | 9 |
+| P0 | 66 | 46 | 3 | 0 | 9 |
 | P1 | 20 | 112 | 1 | 4 | 6 |
-| P2 | 1 | 11 | 0 | 28 | 23 |
+| P2 | 4 | 11 | 0 | 25 | 23 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
 
@@ -18,9 +18,12 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 ## Changes in this re-score (r7.3 on GitHub (1.0.0-rc.47-dev.23))
 
-- ACT-007: Not started → Implemented
-- CAT-A091: Not started → Implemented
-- CAT-A092: Not started → Implemented
+- CAT-A046: Implemented → Verified
+- CAT-A047: Implemented → Verified
+- CAT-A057: Implemented → Verified
+- CAT-A124: Not started → Verified
+- CAT-A125: Not started → Verified
+- CAT-A126: Not started → Verified
 
 
 ## Repository & source control
@@ -58,7 +61,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
 | ACT-001 | Each of the 190 catalogue actions has an honest status in capabilities/registry.json | P0 | Verified | T: registry 190 entries: 14 verified, 129 implemented, 23 not started, 4 planned, 20 blocked |  | Registry and code agree | Misleading claims |
-| ACT-002 | Every v1.0 P0 action is VERIFIED live on Windows, not only implemented | P0 | In progress | 24 of 190 actions verified (capabilities/registry.json); scripts/live-actions-check.cjs adds 10 live Windows checks per PR (29 phrases, EN and EL). Hardware-bound controls (volume, brightness, battery, radios) need the PC test A-3 | PC testing | All v1.0 P0 actions verified with evidence | Broken core features at launch |
+| ACT-002 | Every v1.0 P0 action is VERIFIED live on Windows, not only implemented | P0 | In progress | 30 of 190 actions verified (capabilities/registry.json); scripts/live-actions-check.cjs runs 34 live phrases on Windows per PR (EN and EL), including research with real Wikipedia sources and Open-Meteo forecasts. Hardware-bound controls (volume, brightness, battery, radios) need the PC test A-3 | PC testing | All v1.0 P0 actions verified with evidence | Broken core features at launch |
 | ACT-003 | Unbuilt actions answer honestly instead of inventing a refusal or fake result | P0 | Implemented | mike-fixes 5 (Chrome tabs), registry limitations text |  | Live check of 5 unbuilt phrases | Hallucinated capability |
 | ACT-004 | Calendar actions (A132–A140) work with Google and Microsoft accounts | P2 | Blocked | Need OAuth app registration and verification | Owner app registration | Live calendar read and create in a test account | Missing headline feature |
 | ACT-005 | Email actions (A152–A160) work with Gmail and Outlook | P2 | Blocked | Restricted Gmail scopes need Google security assessment | Owner app registration | Live search in a test mailbox | Missing headline feature |
@@ -292,8 +295,8 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A043 | Convert units (e.g. "Convert 12 inches to centimeters.") | P0 | Verified | tests/everyday-utilities.test.cjs; registry: VERIFIED |  | Keep regression test green | Length, mass, volume, temperature, speed, area and data (decimal). No currency (needs live rates). |
 | CAT-A044 | Calculate dates (e.g. "What date is 45 days from today?") | P0 | Verified | tests/everyday-utilities.test.cjs; registry: VERIFIED |  | Keep regression test green | Days, weeks, months, years from or before today; days until a date or holiday; weekday of a date. |
 | CAT-A045 | Convert time zones (e.g. "What time is it in New York?") | P0 | Verified | tests/everyday-utilities.test.cjs; registry: VERIFIED |  | Keep regression test green | About 120 cities in English and Greek. Converting a stated time between zones is not yet supported. |
-| CAT-A046 | Check the weather (e.g. "What's the weather today?") | P0 | Implemented | tests/productivity.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Forecast from Open-Meteo; only the place name and coordinates are sent. Needs a city in the request or a saved one ("My city is Athens"). Needs internet. |
-| CAT-A047 | Weather forecast (e.g. "Will it rain tomorrow afternoon?") | P0 | Implemented | tests/productivity.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Uses the hourly chance of rain from Open-Meteo for the part of the day asked. Needs internet. |
+| CAT-A046 | Check the weather (e.g. "What's the weather today?") | P0 | Verified | Live on Windows CI: "What is the weather in Athens today?" answers from Open-Meteo in under 1 s (scripts/live-actions-check.cjs); tests/productivity.test.cjs |  | Live run on Windows in EN and EL with permission prompt where relevant | Forecast from Open-Meteo; only the place name and coordinates are sent. Needs a city in the request or a saved one ("My city is Athens"). Needs internet. |
+| CAT-A047 | Weather forecast (e.g. "Will it rain tomorrow afternoon?") | P0 | Verified | Live on Windows CI: "Will it rain in London tomorrow afternoon?" answers with the hourly chance of rain (scripts/live-actions-check.cjs) |  | Live run on Windows in EN and EL with permission prompt where relevant | Uses the hourly chance of rain from Open-Meteo for the part of the day asked. Needs internet. |
 | CAT-A048 | Set a timer (e.g. "Set a timer for 12 minutes.") | P0 | Verified | tests/timers.test.cjs; tests/core.test.cjs; registry: VERIFIED |  | Keep regression test green | Timer record read back; English and Greek. |
 | CAT-A049 | Set multiple timers (e.g. "Set one timer for 10 minutes and another for 25.") | P0 | Implemented | tests/everyday-utilities.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Runs as a two-step local plan; the plan run itself has not been exercised end to end in this build. |
 | CAT-A050 | Stopwatch (e.g. "Start a stopwatch.") | P0 | Verified | CI 1 Dec (native-smoke.yml, scripts/live-actions-check.cjs): stopwatch starts and reads 0:01 after a second |  | Live run on Windows in EN and EL with permission prompt where relevant | State logic is unit-tested; the in-app glue is not. Kept in memory, so it resets if Talby restarts. No on-screen stopwatch card yet. |
@@ -303,7 +306,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A054 | Word definitions (e.g. "What does ephemeral mean?") | P0 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Answered by the language model (local or cloud); quality not benchmarked. |
 | CAT-A055 | Translate a phrase (e.g. "Translate "good morning, how are you" into German.") | P0 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Answered by the language model; quality not benchmarked. |
 | CAT-A056 | A city's local time (e.g. "What time is it in Tokyo?") | P0 | Verified | tests/everyday-utilities.test.cjs; registry: VERIFIED |  | Keep regression test green |  |
-| CAT-A057 | Quick note (e.g. "Note that I need to finish the physics assignment.") | P0 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | "Save a note: …" works (file picker); "Note that …" phrasing not recognized; no notes list. |
+| CAT-A057 | Quick note (e.g. "Note that I need to finish the physics assignment.") | P0 | Verified | src/core/quick-notes.cjs: dated line in Documents\Talby notes.md, read back; the real app saves and reads a note on a fresh Windows profile (native-smoke.yml); tests/quick-notes.test.cjs |  | Live run on Windows in EN and EL with permission prompt where relevant | "Save a note: …" works (file picker); "Note that …" phrasing not recognized; no notes list. |
 | CAT-A058 | Reusable text snippet (e.g. "Save the copied text as my email intro snippet.") | P0 | Implemented | tests/productivity.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Saves copied text or Talby's last answer; "Copy my email intro snippet" puts it on the clipboard. Never replaces an existing snippet. Up to 100 snippets of 4,000 characters. |
 
 ## Action: Files and folders
@@ -390,9 +393,9 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A121 | Manage tabs (e.g. "Close the tabs I no longer need.") | P2 | Not started | registry: NOT STARTED |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A122 | Group tabs (e.g. "Group all my Talby research tabs together.") | P2 | Not started | registry: NOT STARTED |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A123 | Extract an article's key points (e.g. "Read this article and give me its main arguments.") | P2 | Not started | registry: PLANNED |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
-| CAT-A124 | Verify a claim across sources (e.g. "Check whether this statement is supported by reliable sources.") | P2 | Not started | registry: NOT STARTED |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
-| CAT-A125 | Multi-source research (e.g. "Research this subject using several reliable sources.") | P2 | Not started | registry: NOT STARTED |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
-| CAT-A126 | Cited research summary (e.g. "Create a research brief with source links.") | P2 | Not started | registry: NOT STARTED |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
+| CAT-A124 | Verify a claim across sources (e.g. "Check whether this statement is supported by reliable sources.") | P2 | Verified | src/core/research.cjs (PR #15): fact-check mode cites Wikipedia sources and asks your own AI for a Supported/Not supported/Unclear verdict; live on Windows CI (scripts/live-actions-check.cjs). Wikipedia only, no news |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
+| CAT-A125 | Multi-source research (e.g. "Research this subject using several reliable sources.") | P2 | Verified | src/core/research.cjs (PR #15): several cited Wikipedia sources per brief, written by your own AI (free cloud or on-device); live on Windows CI |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
+| CAT-A126 | Cited research summary (e.g. "Create a research brief with source links.") | P2 | Verified | src/core/research.cjs (PR #15): brief with [n] citations and source links; live on Windows CI, 4 sources in under 1 s |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A127 | Compare competing products (e.g. "Compare these companies by features, pricing, and limitations.") | P2 | Not started | registry: NOT STARTED |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A128 | Fill in a web form (e.g. "Fill in this form using the information I provided.") | P2 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | One approved field at a time through the Chrome bridge; no multi-field fill. |
 | CAT-A129 | Review a form before submission (e.g. "Show me everything you entered before I submit it.") | P2 | Not started | registry: NOT STARTED |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
