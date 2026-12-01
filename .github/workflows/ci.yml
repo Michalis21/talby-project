@@ -100,6 +100,12 @@ jobs:
       TALBY_SPEECH_TEST_ROOT: ${{ github.workspace }}\.test-work
     steps:
       - uses: actions/checkout@v4
+      - name: Use a long temp path
+        # The runner's default TEMP is an 8.3 short path (RUNNER~1); most PCs use a long one.
+        shell: bash
+        run: |
+          echo "TEMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
+          echo "TMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
