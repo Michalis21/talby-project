@@ -138,3 +138,35 @@ test('rewrite in place reads the selection safely and never from terminals or pa
   assert.match(rewrite,/Select the text you want changed first/);assert.match(rewrite,/MAX_SELECTION/);assert.match(rewrite,/Nothing was changed/);
   assert.match(rewrite,/text===original\.trim\(\)/);
 });
+
+test('saving and forgetting a writing style are recognised, and nothing else is',()=>{
+  const {styleRequest}=require('../src/core/write-mode.cjs');
+  for(const phrase of ['Save this as my preferred writing style.','save this as my writing style','Remember this as my style','learn my writing style from this','Learn how I write from this'])assert.equal(styleRequest(phrase),'save',phrase);
+  for(const phrase of ['Forget my writing style','delete my saved writing style.'])assert.equal(styleRequest(phrase),'forget',phrase);
+  for(const phrase of ['save this','Make this more polite','write in my style a reply to Anna','',null])assert.equal(styleRequest(phrase),null,String(phrase));
+});
+
+test('a style is learned from a sample without keeping it, and shapes later writing',()=>{
+  const {styleIntent,normalizeStyle}=require('../src/core/write-mode.cjs');
+  const intent=styleIntent('Hi team,\r\nQuick one: the launch moves to Friday. Cheers, Mike');
+  assert.equal(intent.type,'ai');assert.equal(intent.fromWrite,true);assert.equal(intent.styleSample,true);
+  assert.match(intent.text,/at most 60 words/);assert.match(intent.text,/do not mention any names, places, numbers or facts/);
+  assert.match(intent.text,/<<<\nHi team,\nQuick one/);
+  assert.equal(normalizeStyle('**Style:** Warm, brief sentences; signs off with “Cheers”.'),'Warm, brief sentences; signs off with “Cheers”.');
+  assert.equal(normalizeStyle(null),'');assert.ok(normalizeStyle('A short sentence. '.repeat(60)).length<=400);
+  const style='Warm and brief, British spelling, signs off with Cheers.';
+  assert.match(writeIntent('a reply saying yes',{style}).text,/write the way they do: Warm and brief/);
+  assert.match(writeIntent('make this friendlier',{selection:'Ok.',style}).text,/write the way they do/);
+  // Corrections never restyle the person's text.
+  assert.doesNotMatch(writeIntent('fix the typos',{selection:'helo',style}).text,/write the way they do/);
+  assert.doesNotMatch(writeIntent('a reply saying yes').text,/write the way they do/);
+});
+
+test('the style is stored as a short description only and can be forgotten',()=>{
+  const fs=require('node:fs'),path=require('node:path');
+  const main=fs.readFileSync(path.join(__dirname,'../src/main.cjs'),'utf8');
+  const saveStyle=main.slice(main.indexOf('async function saveWritingStyle'),main.indexOf('function forgetWritingStyle'));
+  assert.match(saveStyle,/writingStyle:\{text,words,at:Date\.now\(\)\}/);assert.doesNotMatch(saveStyle,/writingStyle:\{[^}]*sample/);
+  assert.match(saveStyle,/MIN_STYLE_WORDS/);assert.match(saveStyle,/db\.settings=previous/);
+  assert.match(main,/if\(style==='forget'\)return forgetWritingStyle\(\);/);assert.match(main,/value\.action==='forget-style'/);
+});

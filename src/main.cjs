@@ -112,7 +112,7 @@ const clipboardState={undo:undefined};
 const clipHistory=new ClipboardHistory({read:()=>clipboard.readText(),formats:()=>clipboard.availableFormats()});let clipHistoryTimer=null;
 function syncClipHistoryTimer(){if(clipHistory.on&&!clipHistoryTimer){clipHistoryTimer=setInterval(()=>{if(clipHistory.poll())broadcast();},1000);clipHistoryTimer.unref?.();}else if(!clipHistory.on&&clipHistoryTimer){clearInterval(clipHistoryTimer);clipHistoryTimer=null;}}
 const {stopwatchStep,humanDuration}=require('./core/everyday-commands.cjs');let stopwatchState=null;
-const {toGreek}=require('./core/reply-language.cjs');const {fromGreeklish}=require('./core/greeklish.cjs');const {DictationSession,cleanDictation,normalizeDictionary,describeResult,dictationStyle,expandSnippet}=require('./core/dictation.cjs');const {writeIntent,plainWriting,rewriteRequest,describeRewrite,MAX_SELECTION}=require('./core/write-mode.cjs');const {watchHold,shortcutKey}=require('./core/hold-to-talk.cjs');
+const {toGreek}=require('./core/reply-language.cjs');const {fromGreeklish}=require('./core/greeklish.cjs');const {DictationSession,cleanDictation,normalizeDictionary,describeResult,dictationStyle,expandSnippet}=require('./core/dictation.cjs');const {writeIntent,plainWriting,rewriteRequest,describeRewrite,styleRequest,styleIntent,normalizeStyle,MAX_SELECTION,MIN_STYLE_WORDS}=require('./core/write-mode.cjs');const {watchHold,shortcutKey}=require('./core/hold-to-talk.cjs');
 const desktopEvidence=require('./core/desktop-evidence.cjs');
 const {AgentPlans,compactCatalog,proposalSchema,parseProposal}=require('./core/agent-plan.cjs');const {explicitAction}=require('./core/command-request.cjs');const agentPlans=new AgentPlans();
 const {sourceDigest}=require('./core/build-identity.cjs');
@@ -168,7 +168,7 @@ function smokeSelection(kind){
 const runtime=new TaskRuntime(),voiceInbox=new VoiceInbox(),followupSession=new FollowupSession();let voiceSessionToken=null,voiceCaptureAutomatic=false,voiceLive=null;let main,pill,tray,voice,closing=false,hideTimer;let voicePhase='wake',voiceEpoch=0,voicePreview=null,voiceNotice='',commandPending=false,commandAdmission=null,voiceDraining=false,voiceDrainScheduled=false,observedVoiceScope;let mic={state:'off',message:'Microphone is off',level:0};
 let inputTest=null,screenLocked=false,suspended=false;
 const {normalizePresentation}=require('./core/presentation.cjs');
-const defaults={...normalizePresentation(),language:'auto',interfaceLanguage:'en',speechLanguages:['el','en'],followUpEnabled:true,followUpSeconds:3,clarificationSeconds:30,voiceEnabled:false,wakeSensitivity:'balanced',microphone:'',enhancedSpeech:false,reduceMotion:false,routeMode:'auto',manualRoute:null,localEngine:'auto',ollamaModel:null,wakeWordEnabled:false,dictationEnabled:true,dictationDictionary:[],speechRate:1,speechVoice:'',readAloud:false,preferredPlayer:null};let db={settings:{...defaults},chats:[],active:null,timers:[],files:[],tasks:[],reminders:[],snippets:[],schedules:[],watchState:{},weatherPlace:null};const latencyLog=new LatencyLog(),memoryWrites=new Set();
+const defaults={...normalizePresentation(),writingStyle:null,language:'auto',interfaceLanguage:'en',speechLanguages:['el','en'],followUpEnabled:true,followUpSeconds:3,clarificationSeconds:30,voiceEnabled:false,wakeSensitivity:'balanced',microphone:'',enhancedSpeech:false,reduceMotion:false,routeMode:'auto',manualRoute:null,localEngine:'auto',ollamaModel:null,wakeWordEnabled:false,dictationEnabled:true,dictationDictionary:[],speechRate:1,speechVoice:'',readAloud:false,preferredPlayer:null};let db={settings:{...defaults},chats:[],active:null,timers:[],files:[],tasks:[],reminders:[],snippets:[],schedules:[],watchState:{},weatherPlace:null};const latencyLog=new LatencyLog(),memoryWrites=new Set();
 const latencyKind=type=>['ai','plan','clarify','blocked','calculation','system','folder'].includes(type)?type:/^timer|^stopwatch/.test(type)?'timer':['app','spotify-media'].includes(type)?'app':['website','search'].includes(type)?'browser':'local';
 let gateway,localAI,ollama,freeCloud,localSpeech,speechRestartPending=false,personalMemory,memoryWarning='';
 let pillCompact=true,pillRestTimer,pillLayout={mode:'idle',width:92,height:44},pillDismissed=true,activeTaskId=null,followUpMessageId=null;
@@ -272,7 +272,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   let personal=null,learned=null;if(scope&&personalMemory){try{personal=await personalMemory.snapshot(scope);if(!saved&&!agentPlan&&!write)learned=await personalMemory.resolve(scope,text);}catch{}}
   const preference=!saved&&!write&&preferenceCommand(text);
   const pending=!write&&source!=='schedule'&&currentChat()?.pendingClarification?.scope===scope?currentChat().pendingClarification:null;
-  let intent=write?writeIntent(text,{selection:write.selection}):preference?{type:'preference',...preference}:interpretRequest(text,{
+  let intent=write?(write.styleSample?styleIntent(write.styleSample):writeIntent(text,{selection:write.selection,style:db.settings.writingStyle?.text})):preference?{type:'preference',...preference}:interpretRequest(text,{
     preparedPlan:agentPlan?.steps||saved?.steps||learned?.steps,messages:scope?currentChat()?.messages:[],pending:!!pending,readClipboard:()=>clipboard.readText()
   });
   if(intent.type==='cancel'){cancelInteraction();return {message:'Cancelled'};}
@@ -969,7 +969,7 @@ async function documentRequest(intent,scope){
 // starting the helper during activate() stopped Windows from handing focus over.
 function rememberedWindow(signal){return ()=>systemHost?.available?findUserWindow(systemHost,{talbyPid:process.pid,signal}):Promise.resolve(null);}const dictation=new DictationSession();
 const shortcutLabel=binding=>binding?binding.replace('CommandOrControl','Ctrl').split('+').join(' + '):null;
-function dictationView(){return {enabled:db.settings.dictationEnabled!==false,available:!!systemHost?.available,active:dictation.active,mode:dictation.active?dictation.current.mode:null,shortcut:shortcutLabel(dictationBinding),writeShortcut:shortcutLabel(writeBinding),dictionary:db.settings.dictationDictionary||[],last:dictation.last?{words:dictation.last.text.split(/\s+/).filter(Boolean).length,at:dictation.last.at}:null,original:!!dictation.original};}
+function dictationView(){return {enabled:db.settings.dictationEnabled!==false,available:!!systemHost?.available,active:dictation.active,mode:dictation.active?dictation.current.mode:null,shortcut:shortcutLabel(dictationBinding),writeShortcut:shortcutLabel(writeBinding),dictionary:db.settings.dictationDictionary||[],last:dictation.last?{words:dictation.last.text.split(/\s+/).filter(Boolean).length,at:dictation.last.at}:null,original:!!dictation.original,style:db.settings.writingStyle?{text:db.settings.writingStyle.text,words:db.settings.writingStyle.words}:null};}
 // Words from the person's dictionary are also spelling hints for the speech recognizer.
 function dictionaryHints(){return (db.settings.dictationDictionary||[]).map(entry=>entry.write);}
 function dictationStatus(message,state='idle'){if(!runtime.controller)runtime.set(state,message);showPill();broadcast();}
@@ -1045,6 +1045,9 @@ async function copySelection(target){
 }
 async function deliverWriting(session,request){
   if(!request)return dictationStatus('No words were captured, so nothing was written.');
+  const style=styleRequest(request);
+  if(style==='forget')return forgetWritingStyle();
+  if(style==='save')return saveWritingStyle(session);
   // "Make this more polite": the selection in that window is rewritten and typed over itself.
   if(rewriteRequest(request))return deliverRewrite(session,request);
   let result;
@@ -1054,6 +1057,31 @@ async function deliverWriting(session,request){
   if(!text)return dictationStatus('The AI didn’t return any text, so nothing was typed.','error');
   dictation.remember(text);
   await typeInto(session,text,' The text is in Talby: use Copy last dictation to paste it yourself.');
+}
+// "Save this as my writing style": the selected sample goes to the person's own AI once, and
+// only the short description it returns is kept (in Talby's settings, never the sample).
+async function saveWritingStyle(session){
+  if(!runtime.controller)runtime.set('executing','Reading your sample in '+(session.target.app?require('./core/window-control.cjs').labelFor(session.target.app):'the active app')+'…');broadcast();
+  let sample;
+  try{sample=await copySelection(session.target);}
+  catch(error){return dictationStatus(error.message||'Talby couldn’t read your selection. Nothing was saved.','error');}
+  const words=sample.split(/\s+/).filter(Boolean).length;
+  if(words<MIN_STYLE_WORDS)return dictationStatus(`Select at least ${MIN_STYLE_WORDS} words you wrote yourself, such as an email, then say “save this as my writing style” again.${words?` That selection has ${words}.`:''}`,'error');
+  if(sample.length>MAX_SELECTION)return dictationStatus('That sample is longer than 4,000 characters. Select one or two emails or paragraphs. Nothing was saved.','error');
+  let result;
+  try{result=await command('Save this as my writing style',{source:'voice',write:{styleSample:sample}});}
+  catch(error){return dictationStatus((error.message||'Talby couldn’t read your style.')+' Nothing was saved.','error');}
+  const text=normalizeStyle(result?.message);
+  if(text.length<20)return dictationStatus('The AI didn’t describe a style, so nothing was saved. Try a longer sample.','error');
+  const previous=db.settings;db.settings={...previous,writingStyle:{text,words,at:Date.now()}};
+  try{save();}catch(error){db.settings=previous;return dictationStatus('Talby couldn’t save your writing style. '+error.message,'error');}
+  dictationStatus(`Saved your writing style from ${words} words. Write mode now writes like you: ${text}`);
+}
+function forgetWritingStyle(){
+  if(!db.settings.writingStyle)return dictationStatus('There is no saved writing style.');
+  const previous=db.settings;const {writingStyle,...rest}=previous;db.settings={...rest,writingStyle:null};
+  try{save();}catch(error){db.settings=previous;return dictationStatus('Talby couldn’t forget your writing style. '+error.message,'error');}
+  dictationStatus('Forgot your writing style. Write mode is back to its neutral voice.');broadcast();
 }
 async function deliverRewrite(session,request){
   if(!runtime.controller)runtime.set('executing','Reading your selection in '+(session.target.app?require('./core/window-control.cjs').labelFor(session.target.app):'the active app')+'…');broadcast();
@@ -1151,7 +1179,7 @@ app.whenReady().then(async()=>{
   if(saved){
     db.chats=saved.chats.filter(c=>c&&typeof c.id==='string'&&typeof c.title==='string'&&Array.isArray(c.messages)).slice(0,100).map(c=>({...c,pendingClarification:restoreQuestion(c.pendingClarification,c.id),pausedClarification:restoreQuestion(c.pausedClarification,c.id),messages:c.messages.filter(m=>m&&['user','assistant'].includes(m.role)&&typeof m.text==='string'&&Number.isFinite(m.time)).slice(-300).map(m=>({...m,status:m.status==='streaming'?'interrupted':m.status||'completed'}))}));
     db.active=typeof saved.active==='string'?saved.active:null;db.timers=saved.timers.filter(t=>t&&typeof t.id==='string'&&Number.isFinite(t.due)&&Number.isFinite(t.seconds)&&t.seconds>0&&t.seconds<=86400&&typeof t.fired==='boolean'&&(!t.paused||(t.paused===true&&Number.isFinite(t.remainingMs)&&t.remainingMs>=0&&t.remainingMs<=86400000))).slice(-100);db.files=Array.isArray(saved.files)?saved.files.filter(f=>f&&typeof f.name==='string'&&Number.isFinite(f.size)).slice(-100):[];db.tasks=cleanTasks(saved.tasks);db.reminders=cleanReminders(saved.reminders);db.snippets=cleanSnippets(saved.snippets);db.schedules=cleanSchedules(saved.schedules);db.watchState=cleanWatchState(saved.watchState,db.schedules);db.weatherPlace=validPlace(saved.weatherPlace)?saved.weatherPlace:null;
-    const old=saved.settings||{};db.settings={...defaults,interfaceLanguage:['el','en'].includes(old.interfaceLanguage)?old.interfaceLanguage:'en',speechLanguages:Array.isArray(old.speechLanguages)&&old.speechLanguages.length&&old.speechLanguages.length<=8&&old.speechLanguages.every(v=>typeof v==='string'&&/^[a-z]{2,3}$/.test(v))?old.speechLanguages:['el','en'],followUpEnabled:old.followUpEnabled!==false,followUpSeconds:Number.isInteger(old.followUpSeconds)&&old.followUpSeconds>=3&&old.followUpSeconds<=15?old.followUpSeconds:3,clarificationSeconds:Number.isInteger(old.clarificationSeconds)&&old.clarificationSeconds>=10&&old.clarificationSeconds<=60?old.clarificationSeconds:30,language:['auto','el','en'].includes(old.language)?old.language:'auto',voiceEnabled:old.voiceEnabled===true,wakeSensitivity:['low','balanced','high'].includes(old.wakeSensitivity)?old.wakeSensitivity:'balanced',microphone:typeof old.microphone==='string'&&/^\d{0,4}$/.test(old.microphone)?old.microphone:'',enhancedSpeech:old.enhancedSpeech===true,routeMode:normalizeMode(old.routeMode),manualRoute:normalizeManualRoute(old.manualRoute),localEngine:['built-in','ollama'].includes(old.localEngine)?old.localEngine:'auto',ollamaModel:typeof old.ollamaModel==='string'&&old.ollamaModel.length<=200?old.ollamaModel:null,wakeWordEnabled:typeof old.wakeWordEnabled==='boolean'?old.wakeWordEnabled:old.voiceEnabled===true,dictationEnabled:old.dictationEnabled!==false,dictationDictionary:normalizeDictionary(old.dictationDictionary),speechRate:Number.isFinite(old.speechRate)&&old.speechRate>=0.5&&old.speechRate<=2?old.speechRate:1,speechVoice:typeof old.speechVoice==='string'&&old.speechVoice.length<=120?old.speechVoice:'',readAloud:old.readAloud===true};
+    const old=saved.settings||{};db.settings={...defaults,interfaceLanguage:['el','en'].includes(old.interfaceLanguage)?old.interfaceLanguage:'en',speechLanguages:Array.isArray(old.speechLanguages)&&old.speechLanguages.length&&old.speechLanguages.length<=8&&old.speechLanguages.every(v=>typeof v==='string'&&/^[a-z]{2,3}$/.test(v))?old.speechLanguages:['el','en'],followUpEnabled:old.followUpEnabled!==false,followUpSeconds:Number.isInteger(old.followUpSeconds)&&old.followUpSeconds>=3&&old.followUpSeconds<=15?old.followUpSeconds:3,clarificationSeconds:Number.isInteger(old.clarificationSeconds)&&old.clarificationSeconds>=10&&old.clarificationSeconds<=60?old.clarificationSeconds:30,language:['auto','el','en'].includes(old.language)?old.language:'auto',voiceEnabled:old.voiceEnabled===true,wakeSensitivity:['low','balanced','high'].includes(old.wakeSensitivity)?old.wakeSensitivity:'balanced',microphone:typeof old.microphone==='string'&&/^\d{0,4}$/.test(old.microphone)?old.microphone:'',enhancedSpeech:old.enhancedSpeech===true,routeMode:normalizeMode(old.routeMode),manualRoute:normalizeManualRoute(old.manualRoute),localEngine:['built-in','ollama'].includes(old.localEngine)?old.localEngine:'auto',ollamaModel:typeof old.ollamaModel==='string'&&old.ollamaModel.length<=200?old.ollamaModel:null,wakeWordEnabled:typeof old.wakeWordEnabled==='boolean'?old.wakeWordEnabled:old.voiceEnabled===true,dictationEnabled:old.dictationEnabled!==false,dictationDictionary:normalizeDictionary(old.dictationDictionary),writingStyle:old.writingStyle&&typeof old.writingStyle.text==='string'&&normalizeStyle(old.writingStyle.text)?{text:normalizeStyle(old.writingStyle.text),words:Number.isInteger(old.writingStyle.words)?old.writingStyle.words:0,at:Number.isFinite(old.writingStyle.at)?old.writingStyle.at:0}:null,speechRate:Number.isFinite(old.speechRate)&&old.speechRate>=0.5&&old.speechRate<=2?old.speechRate:1,speechVoice:typeof old.speechVoice==='string'&&old.speechVoice.length<=120?old.speechVoice:'',readAloud:old.readAloud===true};
     Object.assign(db.settings,normalizePresentation(old));
     db.settings.preferredPlayer=['spotify','youtube'].includes(old.preferredPlayer)?old.preferredPlayer:null;
     if(JSON.stringify(saved)!==JSON.stringify(db))save(); // Persist only an actual migration.
@@ -1490,6 +1518,7 @@ app.whenReady().then(async()=>{
     if(value===undefined||value===null||value.action==='view')return dictationView();
     if(!value||typeof value.action!=='string')throw new Error('Choose a dictation action.');
     if(value.action==='copy-last'){if(!dictation.last)throw new Error('There is no dictation to copy yet.');clipboard.writeText(dictation.last.text);return {copied:true};}
+    if(value.action==='forget-style'){forgetWritingStyle();return dictationView();}
     if(value.action==='copy-original'){if(!dictation.original)throw new Error('There is no original text to copy.');clipboard.writeText(dictation.original.text);return {copied:true};}
     if(value.action==='enabled'){if(typeof value.enabled!=='boolean')throw new Error('Choose dictation on or off.');const previous=db.settings;db.settings={...previous,dictationEnabled:value.enabled};try{save();}catch(error){db.settings=previous;throw error;}if(!value.enabled)dictation.cancel();broadcast();return dictationView();}
     if(value.action==='dictionary'){const words=normalizeDictionary(value.words);if(!Array.isArray(value.words)||words.length!==Math.min(value.words.length,200))throw new Error('Each word can be up to 60 characters, without line breaks or angle brackets.');const previous=db.settings;db.settings={...previous,dictationDictionary:words};try{save();}catch(error){db.settings=previous;throw error;}voice?.setHints(dictionaryHints());broadcast();return dictationView();}

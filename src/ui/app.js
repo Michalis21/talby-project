@@ -438,6 +438,7 @@ function dictationSection(){
     <p class="dialog-copy" id="dictation-help">${d.shortcut?`Press <kbd>${escapeHTML(d.shortcut)}</kbd> in any app and speak. Talby types clean text where your cursor is. Press it again to stop, or hold it while you talk and let go to finish.`:'The dictation shortcut is in use by another app, so dictation can’t start right now.'}${d.writeShortcut?` To have Talby write for you, press <kbd>${escapeHTML(d.writeShortcut)}</kbd> and say what you want, for example “a short reply saying I’ll be late”. Talby writes it with AI and types it in. To change text you wrote, select it first and say how, for example “make this more polite” or “fix the typos”: Talby rewrites it in place, and Ctrl+Z in that app undoes it.`:''}${d.available?'':' Dictation needs the Talby Windows helper, which isn’t running.'}</p>
     <label class="field">Your words<textarea id="dictation-words" rows="4" spellcheck="false" aria-describedby="dictation-words-help">${escapeHTML(dictionaryText(d.dictionary))}</textarea><small id="dictation-words-help">One per line. Talby listens for these names and terms and types them exactly as written. To fix something Talby mishears, add what it hears after an equals sign, for example: Alevizos = alevisos, alevizo</small></label>
     <div class="dictation-actions"><button type="button" class="secondary-button" id="dictation-save-words">Save words</button>${d.last?`<button type="button" class="text-button" id="dictation-copy-last">Copy last dictation (${d.last.words} ${d.last.words===1?'word':'words'})</button>`:''}</div>
+    ${d.writeShortcut?(d.style?`<figure class="writing-style" aria-labelledby="writing-style-title"><figcaption id="writing-style-title">Your writing style <span>learned from ${d.style.words} words</span></figcaption><blockquote>${escapeHTML(d.style.text)}</blockquote><button type="button" class="text-button" id="dictation-forget-style">Forget my style</button></figure>`:`<p class="dialog-copy writing-style-hint">Teach Talby how you write: select an email or paragraph you wrote, press <kbd>${escapeHTML(d.writeShortcut)}</kbd> and say “save this as my writing style”. Only a short description is kept, never your text.</p>`):''}
     <p id="dictation-status" class="dialog-copy" role="status"></p><p id="dictation-error" class="inline-error" role="alert"></p>
   </section>`;
 }
@@ -454,6 +455,7 @@ function bindDictationSettings(){
   toggle.onchange=async()=>{const enabled=toggle.checked;if(await call(toggle,{action:'enabled',enabled},enabled?'Dictation is on.':'Dictation is off.')===false&&ownsModal(toggle))toggle.checked=!enabled;};
   save.onclick=()=>call(save,{action:'dictionary',words:parseDictionary($('dictation-words').value)},'Words saved.');
   if(copyLast)copyLast.onclick=()=>call(copyLast,{action:'copy-last'},'Copied to the clipboard.');
+  const forget=$('dictation-forget-style');if(forget)forget.onclick=()=>call(forget,{action:'forget-style'},'Your writing style is forgotten.');
 }
 // Settings reads as a few named sections with a sticky index, instead of one long form.
 function organizeSettings(){

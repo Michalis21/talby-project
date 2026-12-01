@@ -2,15 +2,15 @@
 
 Single source of truth for release readiness. Re-scored 01 December 2026 against r7.3 on GitHub (1.0.0-rc.47-dev.23). The CSV next to this file holds the same rows for sorting.
 
-**330 items.** Verified: 90, Implemented: 169, In progress: 4, Not started: 29, Blocked: 38.
+**330 items.** Verified: 91, Implemented: 170, In progress: 4, Not started: 27, Blocked: 38.
 
-**Readiness score:** 63% overall, 80% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 58, of which Blocked 9 (owner or guardian actions).
+**Readiness score:** 64% overall, 80% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 58, of which Blocked 9 (owner or guardian actions).
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
 | P0 | 66 | 46 | 3 | 0 | 9 |
 | P1 | 20 | 112 | 1 | 4 | 6 |
-| P2 | 4 | 11 | 0 | 25 | 23 |
+| P2 | 5 | 12 | 0 | 23 | 23 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
 
@@ -18,12 +18,8 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 ## Changes in this re-score (r7.3 on GitHub (1.0.0-rc.47-dev.23))
 
-- CAT-A046: Implemented → Verified
-- CAT-A047: Implemented → Verified
-- CAT-A057: Implemented → Verified
-- CAT-A124: Not started → Verified
-- CAT-A125: Not started → Verified
-- CAT-A126: Not started → Verified
+- CAT-A109: Not started → Verified
+- CAT-A111: Not started → Implemented
 
 
 ## Repository & source control
@@ -61,7 +57,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
 | ACT-001 | Each of the 190 catalogue actions has an honest status in capabilities/registry.json | P0 | Verified | T: registry 190 entries: 14 verified, 129 implemented, 23 not started, 4 planned, 20 blocked |  | Registry and code agree | Misleading claims |
-| ACT-002 | Every v1.0 P0 action is VERIFIED live on Windows, not only implemented | P0 | In progress | 30 of 190 actions verified (capabilities/registry.json); scripts/live-actions-check.cjs runs 34 live phrases on Windows per PR (EN and EL), including research with real Wikipedia sources and Open-Meteo forecasts. Hardware-bound controls (volume, brightness, battery, radios) need the PC test A-3 | PC testing | All v1.0 P0 actions verified with evidence | Broken core features at launch |
+| ACT-002 | Every v1.0 P0 action is VERIFIED live on Windows, not only implemented | P0 | In progress | 31 of 190 actions verified (capabilities/registry.json); scripts/live-actions-check.cjs runs 36 live checks on Windows per PR (EN and EL), including research with real Wikipedia sources and Open-Meteo forecasts. Hardware-bound controls (volume, brightness, battery, radios) need the PC test A-3 | PC testing | All v1.0 P0 actions verified with evidence | Broken core features at launch |
 | ACT-003 | Unbuilt actions answer honestly instead of inventing a refusal or fake result | P0 | Implemented | mike-fixes 5 (Chrome tabs), registry limitations text |  | Live check of 5 unbuilt phrases | Hallucinated capability |
 | ACT-004 | Calendar actions (A132–A140) work with Google and Microsoft accounts | P2 | Blocked | Need OAuth app registration and verification | Owner app registration | Live calendar read and create in a test account | Missing headline feature |
 | ACT-005 | Email actions (A152–A160) work with Gmail and Outlook | P2 | Blocked | Restricted Gmail scopes need Google security assessment | Owner app registration | Live search in a test mailbox | Missing headline feature |
@@ -373,9 +369,9 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A106 | Write a quick message (e.g. "Write a quick message explaining that I will be late.") | P1 | Implemented | tests/planning.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | The AI drafts it in the chat; Talby never sends it. Copy it with “Copy that”. Quality depends on the AI provider and is not benchmarked. |
 | CAT-A107 | Social media copy (e.g. "Write a professional LinkedIn announcement.") | P1 | Implemented | tests/planning.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Drafted in the chat, never posted. Quality depends on the AI provider and is not benchmarked. |
 | CAT-A108 | Generate an outline (e.g. "Create an outline for this presentation.") | P1 | Implemented | tests/planning.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Drafted in the chat. “This presentation” isn’t read automatically: paste or describe it, or ask about a file with “Summarize deck.pdf”. Quality not benchmarked. |
-| CAT-A109 | Rewrite selected text in place (e.g. "Rewrite only the highlighted paragraph.") | P2 | Not started | registry: NOT STARTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Needs selection read and replace through the typing helper. |
+| CAT-A109 | Rewrite selected text in place (e.g. "Rewrite only the highlighted paragraph.") | P2 | Verified | Write mode rewrite in place (PR #17): Talby copies the selection, your own AI rewrites it, and Talby types it over it; refused in terminals and password fields. Live on Windows CI in real Notepad with read-back, terminal refusal checked (scripts/live-actions-check.cjs) |  | Live run on Windows in EN and EL with permission prompt where relevant | Needs selection read and replace through the typing helper. |
 | CAT-A110 | Correct dictated words (e.g. "Replace the last sentence with this one.") | P2 | Not started | registry: NOT STARTED |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
-| CAT-A111 | Save a writing style (e.g. "Save this as my preferred writing style.") | P2 | Not started | registry: NOT STARTED |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
+| CAT-A111 | Save a writing style (e.g. "Save this as my preferred writing style.") | P2 | Implemented | Write mode “save this as my writing style”: a 60-word description from a 30+ word sample, kept in settings without the sample, shown in Settings with Forget; shapes later writing and rewrites, never corrections (tests/write-mode.test.cjs) |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 
 ## Action: Browser and web research
 
