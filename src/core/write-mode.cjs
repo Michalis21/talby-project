@@ -21,7 +21,22 @@ function rewriteRequest(request){
   return REWRITE.test(text)||/^(?:rewrite|change|edit|fix)\b/i.test(text)||(SELECTION_WORD.test(text)&&/\b(?:more|less|shorter|longer|simpler|formal|casual|friendly|polite|professional|grammar|spelling|typos?|tone)\b/i.test(text));
 }
 
-// "Save this as my writing style" (with a sample selected) and "forget my writing style".
+// "Prepare a reply saying I'll be late, let me review it first": Talby writes the draft and
+// waits. Nothing is typed until the person chooses Type it in. Returns the request without
+// the review words, or null when the person didn't ask to review.
+const REVIEW=/(?:^|[\s,;.]+)(?:(?:and|but|then)\s+)*(?:let me (?:review|see|check|read|approve|look at) (?:it|that|this|the (?:draft|reply|message|email))(?: first)?(?: before (?:you )?(?:type|send|insert|paste)(?:s|ing)?(?: it)?)?|(?:and )?(?:then )?ask me before (?:typing|sending|inserting|you type|you send)(?: it)?|show (?:it to me|me (?:it|the draft)) first|for my (?:review|approval)|(?:but |and )?(?:don't|do not) (?:type|send|insert) it(?: yet| until I (?:say so|approve|check))?|(?:as a )?draft (?:only|first)|before (?:typing|sending) it)(?=[\s,;.!?]*$|[\s,;.]+(?:and|then)\b)/gi;
+function reviewRequest(request){
+  if(typeof request!=='string')return null;
+  const text=request.replace(/\s+/g,' ').trim();
+  if(!text||text.length>MAX_REQUEST)return null;
+  let stripped=text,found=false;
+  for(let i=0;i<3;i++){const next=stripped.replace(REVIEW,()=>{found=true;return '';}).replace(/[\s,;]+$/,'').trim();if(next===stripped)break;stripped=next;}
+  if(!found)return null;
+  stripped=stripped.replace(/[\s,;]+(?:and|then)$/i,'').replace(/^(?:please )?(?:prepare|draft)\b/i,m=>/draft/i.test(m)?'Draft':'Write').trim();
+  return stripped.length>=8?{request:stripped}:null;
+}
+
+// "Save this as my writing style\" (with a sample selected) and "forget my writing style".
 function styleRequest(request){
   if(typeof request!=='string')return null;
   const t=request.replace(/\s+/g,' ').trim().toLowerCase().replace(/[.!]+$/,'');
@@ -102,4 +117,4 @@ function describeRewrite({original,text,target}){
   return `Rewrote your selection in ${where} (${change}). Ctrl+Z there undoes it.`;
 }
 
-module.exports={writeIntent,plainWriting,rewriteRequest,describeRewrite,styleRequest,styleIntent,normalizeStyle,MAX_TYPED,MAX_SELECTION,MIN_STYLE_WORDS};
+module.exports={reviewRequest,writeIntent,plainWriting,rewriteRequest,describeRewrite,styleRequest,styleIntent,normalizeStyle,MAX_TYPED,MAX_SELECTION,MIN_STYLE_WORDS};

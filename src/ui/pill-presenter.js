@@ -43,7 +43,9 @@
     const live=!compact&&mode==='listening'&&!preview&&state.voice?.live&&typeof state.voice.live.text==='string'?state.voice.live:null;
     const text=compact?'':live?live.text:fromDictation?message:errorText?errorText:preview?.text||policyApproval?.title||question?.text||pending?.question||response?.text||'';
     const id=live?'live:'+live.id:fromDictation?'dictation:'+message:errorText?'error:'+message:preview?'review:'+preview.id:policyApproval?'approval:'+policyApproval.id:pending?'question:'+pending.id+':'+(question?.id||pending.messageId||''):response?.id||'status';
-    return {mode,compact,text,id,live:!!live,response,pending,preview,focus,browserApproval,policyApproval,planReview,dictationError:mode==='error'&&dictationError,rewriteDone:fromDictation&&rewriteDone&&dictation?.original===true,fromDictation,phase,complete:response?.status!=='streaming',canCancel:!!(state.requestPending||pending||planReview||policyApproval||browserApproval||state.state==='waiting'||['starting','capturing','transcribing'].includes(phase))};
+    // A reviewed Write-mode draft: the answer on screen is the draft, and nothing has been typed yet.
+    const draftReady=!compact&&!dictationLive&&!pending&&!preview&&!!dictation?.draft&&!!response&&response.id===dictation.draft.messageId&&response.status!=='streaming';
+    return {draftReady,draftApp:draftReady?String(dictation.draft.app||''):'',mode,compact,text,id,live:!!live,response,pending,preview,focus,browserApproval,policyApproval,planReview,dictationError:mode==='error'&&dictationError,rewriteDone:fromDictation&&rewriteDone&&dictation?.original===true,fromDictation,phase,complete:response?.status!=='streaming',canCancel:!!(state.requestPending||pending||planReview||policyApproval||browserApproval||state.state==='waiting'||['starting','capturing','transcribing'].includes(phase))};
   }
   function safeLink(value){try{const url=new URL(value);return ['http:','https:'].includes(url.protocol)&&!url.username&&!url.password&&!/[\u0000-\u0020\u007f]/u.test(value)?url.href:null;}catch{return null;}}
   function createReveal({write,schedule,cancel,now,reduced=()=>false,onSettled=()=>{}}){

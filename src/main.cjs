@@ -112,7 +112,7 @@ const clipboardState={undo:undefined};
 const clipHistory=new ClipboardHistory({read:()=>clipboard.readText(),formats:()=>clipboard.availableFormats()});let clipHistoryTimer=null;
 function syncClipHistoryTimer(){if(clipHistory.on&&!clipHistoryTimer){clipHistoryTimer=setInterval(()=>{if(clipHistory.poll())broadcast();},1000);clipHistoryTimer.unref?.();}else if(!clipHistory.on&&clipHistoryTimer){clearInterval(clipHistoryTimer);clipHistoryTimer=null;}}
 const {stopwatchStep,humanDuration}=require('./core/everyday-commands.cjs');let stopwatchState=null;
-const {toGreek}=require('./core/reply-language.cjs');const {fromGreeklish}=require('./core/greeklish.cjs');const {DictationSession,cleanDictation,normalizeDictionary,describeResult,dictationStyle,expandSnippet}=require('./core/dictation.cjs');const {runSiteFind,runBookmarkSearch,readBookmarks}=require('./core/site-finder.cjs');const {runHistorySearch,readHistory}=require('./core/browser-history.cjs');const {parseCorrection,planCorrection,describeCorrection,MAX_AGE_MS:CORRECTION_AGE_MS}=require('./core/dictation-corrections.cjs');const {writeIntent,plainWriting,rewriteRequest,describeRewrite,styleRequest,styleIntent,normalizeStyle,MAX_SELECTION,MIN_STYLE_WORDS}=require('./core/write-mode.cjs');const {watchHold,shortcutKey}=require('./core/hold-to-talk.cjs');
+const {toGreek}=require('./core/reply-language.cjs');const {fromGreeklish}=require('./core/greeklish.cjs');const {DictationSession,cleanDictation,normalizeDictionary,describeResult,dictationStyle,expandSnippet}=require('./core/dictation.cjs');const {runSiteFind,runBookmarkSearch,readBookmarks}=require('./core/site-finder.cjs');const {runHistorySearch,readHistory}=require('./core/browser-history.cjs');const {parseCorrection,planCorrection,describeCorrection,MAX_AGE_MS:CORRECTION_AGE_MS}=require('./core/dictation-corrections.cjs');const {reviewRequest,writeIntent,plainWriting,rewriteRequest,describeRewrite,styleRequest,styleIntent,normalizeStyle,MAX_SELECTION,MIN_STYLE_WORDS}=require('./core/write-mode.cjs');const {watchHold,shortcutKey}=require('./core/hold-to-talk.cjs');
 const desktopEvidence=require('./core/desktop-evidence.cjs');
 const {AgentPlans,compactCatalog,proposalSchema,parseProposal}=require('./core/agent-plan.cjs');const {explicitAction}=require('./core/command-request.cjs');const agentPlans=new AgentPlans();
 const {sourceDigest}=require('./core/build-identity.cjs');
@@ -991,7 +991,7 @@ async function documentRequest(intent,scope){
 // starting the helper during activate() stopped Windows from handing focus over.
 function rememberedWindow(signal){return ()=>systemHost?.available?findUserWindow(systemHost,{talbyPid:process.pid,signal}):Promise.resolve(null);}const dictation=new DictationSession();
 const shortcutLabel=binding=>binding?binding.replace('CommandOrControl','Ctrl').split('+').join(' + '):null;
-function dictationView(){return {enabled:db.settings.dictationEnabled!==false,available:!!systemHost?.available,active:dictation.active,mode:dictation.active?dictation.current.mode:null,shortcut:shortcutLabel(dictationBinding),writeShortcut:shortcutLabel(writeBinding),dictionary:db.settings.dictationDictionary||[],last:dictation.last?{words:dictation.last.text.split(/\s+/).filter(Boolean).length,at:dictation.last.at}:null,original:!!dictation.original,style:db.settings.writingStyle?{text:db.settings.writingStyle.text,words:db.settings.writingStyle.words}:null};}
+function dictationView(){return {enabled:db.settings.dictationEnabled!==false,available:!!systemHost?.available,active:dictation.active,mode:dictation.active?dictation.current.mode:null,shortcut:shortcutLabel(dictationBinding),writeShortcut:shortcutLabel(writeBinding),dictionary:db.settings.dictationDictionary||[],last:dictation.last?{words:dictation.last.text.split(/\s+/).filter(Boolean).length,at:dictation.last.at}:null,original:!!dictation.original,draft:dictation.draft&&Date.now()-dictation.draft.at<DRAFT_AGE_MS?{app:dictation.draft.target.app||'',messageId:dictation.draft.messageId}:null,style:db.settings.writingStyle?{text:db.settings.writingStyle.text,words:db.settings.writingStyle.words}:null};}
 // Words from the person's dictionary are also spelling hints for the speech recognizer.
 function dictionaryHints(){return (db.settings.dictationDictionary||[]).map(entry=>entry.write);}
 function dictationStatus(message,state='idle'){if(!runtime.controller)runtime.set(state,message);showPill();broadcast();}
@@ -1022,6 +1022,8 @@ async function toggleDictation(mode='dictate'){
   try{target=(await systemHost.call({action:'foreground'},{timeout:2000}))?.window;}catch(error){return dictationStatus(error.message,'error');}
   if(!target||target.pid===process.pid)return dictationStatus('Click into the app you want to type in, then press '+(shortcut||'the '+what+' shortcut')+'.','error');
   let session;try{session=dictation.begin({target,mode});}catch(error){return dictationStatus(error.message,'error');}
+  // A new dictation or Write replaces any draft still waiting for review.
+  dictation.draft=null;
   if(!voice?.running)audioStart();
   voiceEpoch++;voiceNotice='';voicePhase='starting';
   if(!runtime.controller)runtime.set('listening',mode==='write'?'Say what you want written for '+(target.app||'the active app')+'. Pause or press the shortcut again to finish.':'Dictating into '+(target.app||'the active app')+'. Pause or press the shortcut again to finish.');
@@ -1074,13 +1076,29 @@ async function deliverWriting(session,request){
   if(style==='save')return saveWritingStyle(session);
   // "Make this more polite": the selection in that window is rewritten and typed over itself.
   if(rewriteRequest(request))return deliverRewrite(session,request);
+  // "…let me review it first": write the draft, show it, and type nothing until the person chooses Type it in.
+  const review=reviewRequest(request);if(review)request=review.request;
   let result;
   try{result=await command(request,{source:'voice',write:{}});}
   catch(error){return dictationStatus(error.message||'Talby couldn’t write that. Nothing was typed.','error');}
   const text=plainWriting(result?.message);
   if(!text)return dictationStatus('The AI didn’t return any text, so nothing was typed.','error');
   dictation.remember(text);
+  if(review){
+    const message=[...(currentChat()?.messages||[])].reverse().find(m=>m.role==='assistant');
+    dictation.draft={text,target:session.target,at:Date.now(),messageId:message?.id||null};
+    return dictationStatus(`Draft ready for ${session.target.app||'the app you were in'}. Read it, then choose Type it in. Nothing is typed or sent until you do.`);
+  }
   await typeInto(session,text,' The text is in Talby: use Copy last dictation to paste it yourself.');
+}
+// The reviewed draft goes into the same window it was written for, and only once.
+const DRAFT_AGE_MS=15*60*1000;
+async function insertDraft(){
+  const draft=dictation.draft;
+  if(!draft||Date.now()-draft.at>DRAFT_AGE_MS){dictation.draft=null;broadcast();throw new Error('That draft has expired. Ask Talby to write it again.');}
+  if(dictation.active||runtime.controller)throw new Error('Finish the current request first, then type the draft in.');
+  dictation.draft=null;broadcast();
+  await typeInto({target:draft.target},draft.text,' The draft is still in the conversation: copy it from there.');
 }
 // "Save this as my writing style": the selected sample goes to the person's own AI once, and
 // only the short description it returns is kept (in Talby's settings, never the sample).
@@ -1569,6 +1587,8 @@ app.whenReady().then(async()=>{
     if(!value||typeof value.action!=='string')throw new Error('Choose a dictation action.');
     if(value.action==='copy-last'){if(!dictation.last)throw new Error('There is no dictation to copy yet.');clipboard.writeText(dictation.last.text);return {copied:true};}
     if(value.action==='forget-style'){forgetWritingStyle();return dictationView();}
+    if(value.action==='insert-draft'){await insertDraft();return dictationView();}
+    if(value.action==='discard-draft'){dictation.draft=null;broadcast();return dictationView();}
     if(value.action==='copy-original'){if(!dictation.original)throw new Error('There is no original text to copy.');clipboard.writeText(dictation.original.text);return {copied:true};}
     if(value.action==='enabled'){if(typeof value.enabled!=='boolean')throw new Error('Choose dictation on or off.');const previous=db.settings;db.settings={...previous,dictationEnabled:value.enabled};try{save();}catch(error){db.settings=previous;throw error;}if(!value.enabled)dictation.cancel();broadcast();return dictationView();}
     if(value.action==='dictionary'){const words=normalizeDictionary(value.words);if(!Array.isArray(value.words)||words.length!==Math.min(value.words.length,200))throw new Error('Each word can be up to 60 characters, without line breaks or angle brackets.');const previous=db.settings;db.settings={...previous,dictationDictionary:words};try{save();}catch(error){db.settings=previous;throw error;}voice?.setHints(dictionaryHints());broadcast();return dictationView();}
