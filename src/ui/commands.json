@@ -312,6 +312,14 @@
     "offline": true
   },
   {
+    "id": "research",
+    "title": "Research with sources",
+    "example": "Research the history of the euro",
+    "greek": "Έρευνησε την ιστορία του ευρώ",
+    "permission": "Only the topic goes to Wikipedia; every fact is cited with a link",
+    "offline": false
+  },
+  {
     "id": "export",
     "title": "Export a conversation",
     "example": "Export conversation",

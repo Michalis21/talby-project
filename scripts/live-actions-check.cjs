@@ -18,6 +18,8 @@ const {SystemHost,runSystemAction}=require(path.join(root,'src/core/system-contr
 const {runWindowAction}=require(path.join(root,'src/core/window-control.cjs'));
 const {runAppSearch}=require(path.join(root,'src/core/installed-apps.cjs'));
 const {setRadio,closeRadios}=require(path.join(root,'src/core/radios.cjs'));
+const {runResearch}=require(path.join(root,'src/core/research.cjs'));
+const {runWeather}=require(path.join(root,'src/core/weather.cjs'));
 const {stopwatchStep}=require(path.join(root,'src/core/everyday-commands.cjs'));
 const host=new SystemHost({resources:path.join(root,'desktop'),manifest:require(path.join(root,'src/system-host-manifest.json'))});
 const checks=[];
@@ -103,6 +105,14 @@ async function main(){
     const builtIn=async source=>(source.exe||[]).some(rel=>fs.existsSync(path.join(sysroot,rel)));
     const r=await runAppSearch(intent,{dirs,startApps:async()=>[],builtIn});if(!/Notepad is installed/.test(r.message))throw new Error(r.message);return {message:r.message};
   });
+  // Public data over the internet: real Wikipedia sources (no AI on the runner) and a real forecast.
+  await check('CAT-A126','Create a research brief with source links about the history of the euro','research',async intent=>{
+    const r=await runResearch(intent,{fetch});if(!/\[1\] .+ — https:\/\/en\.wikipedia\.org\/wiki\//.test(r.message))throw new Error(r.message.slice(0,300));
+    return {message:(r.message.match(/^\[\d\] /gm)||[]).length+' cited Wikipedia sources; first: '+r.message.split('\n')[1].slice(0,120)};});
+  await check('CAT-A046','What is the weather in Athens today?','weather',async intent=>{
+    const r=await runWeather(intent,{fetch,home:null,saveHome:async()=>{}});if(!/Athens/.test(r.message)||!/Open-Meteo/.test(r.message))throw new Error(r.message);return {message:r.message.split('\n')[0]};});
+  await check('CAT-A047','Will it rain in London tomorrow afternoon?','weather',async intent=>{
+    const r=await runWeather(intent,{fetch,home:null,saveHome:async()=>{}});if(!/rain/i.test(r.message))throw new Error(r.message);return {message:r.message.split('\n')[0]};});
   // Stopwatch runs locally with no helper.
   await check('CAT-A050','Start a stopwatch.','stopwatch',async intent=>{const s=stopwatchStep(null,intent.op);if(!/start/i.test(s.message))throw new Error(s.message);await wait(1100);const st=stopwatchStep(s.state,'status');if(!/0:0[1-3]/.test(st.message))throw new Error(st.message);return {message:s.message+' Then: '+st.message};});
 }

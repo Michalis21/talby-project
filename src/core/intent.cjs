@@ -5,6 +5,7 @@ const {parseClipboardCommand,validateClipboardStep}=require('./clipboard-tools.c
 const {parseScreenshotCommand,validateScreenshotStep}=require('./screenshots.cjs');
 const {parseScreenTextCommand,validateScreenTextStep}=require('./screen-text.cjs');
 const {parseNotesCommand,validateNotesStep}=require('./quick-notes.cjs');
+const {parseResearchCommand,validateResearchStep}=require('./research.cjs');
 const {parseFileCommand,validateFileStep}=require('./file-operations.cjs');
 const {parseDocumentAsk,validateDocumentAsk}=require('./document-ask.cjs');
 const {parseSpeechCommand,validateSpeechStep}=require('./speech-output.cjs');
@@ -197,6 +198,8 @@ function parseIntent(raw) {
   const clip=parseClipboardCommand(s);if(clip)return clip.type==='clipboard'?validateClipboardStep(clip):clip;
   // "Read the text in this screenshot" reads; "Take a screenshot" captures.
   const reading=parseScreenTextCommand(s);if(reading)return reading.type==='clarify'?reading:validateScreenTextStep(reading);
+  // "Research …", "Check whether …": a cited brief from public sources.
+  const research=parseResearchCommand(s,clean);if(research)return research.type==='clarify'?research:validateResearchStep(research);
   const shot=parseScreenshotCommand(s);if(shot)return validateScreenshotStep(shot);
   // Tasks, repeating reminders, snippets and "repeat that" (before one-off reminders and notes).
   const scheduled=parseSchedule(clean,parseIntent);if(scheduled)return scheduled.type==='clarify'?scheduled:validateScheduleStep(scheduled);
@@ -311,6 +314,7 @@ function validatePlanStep(step) {
   const screenshotStep=validateScreenshotStep(step);if(screenshotStep)return screenshotStep;
   const screenTextStep=validateScreenTextStep(step);if(screenTextStep)return screenTextStep;
   const notesStep=validateNotesStep(step);if(notesStep)return notesStep;
+  const researchStep=validateResearchStep(step);if(researchStep)return researchStep;
   const fileStep=validateFileStep(step);if(fileStep)return fileStep;
   const personalStep=validateProductivityStep(step);if(personalStep)return personalStep;
   const weatherStep=validateWeatherStep(step);if(weatherStep)return weatherStep;
