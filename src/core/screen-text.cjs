@@ -6,7 +6,8 @@
 //   "Read the text in my last screenshot"   -> the newest picture in Pictures\Screenshots
 //   "Find the screenshot that says invoice" -> search the newest screenshots by their text
 const path=require('node:path'),fsp=require('node:fs/promises');
-const {execFile}=require('node:child_process');
+const {execFile}=require('node:child_process'),{promisify}=require('node:util');
+const {WarmPowerShell}=require('./warm-powershell.cjs');
 
 const MAX_TEXT=6000,MAX_SEARCH=60,IMAGE=/\.(?:png|jpe?g|bmp)$/i;
 const fold=t=>String(t).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
@@ -51,9 +52,9 @@ function validateScreenTextStep(step){
   return {type:'screen-text',source:step.source,...(step.copy?{copy:true}:{})};
 }
 
-// Windows PowerShell 5.1 can await WinRT calls through AsTask. The image paths arrive in
-// an environment variable as JSON, never inside the script text, so a file name cannot
-// change what runs.
+// Windows PowerShell 5.1 can await WinRT calls through AsTask. The image paths arrive as
+// base64 of their JSON inside a single-quoted literal (only A-Z, a-z, 0-9, + / =), so a
+// file name can never change what runs.
 const OCR_SCRIPT=String.raw`$ErrorActionPreference='Stop'
 [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
@@ -66,7 +67,7 @@ $engine=[Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()
 if($null -eq $engine){$langs=[Windows.Media.Ocr.OcrEngine]::AvailableRecognizerLanguages;if($langs.Count -gt 0){$engine=[Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage($langs[0])}}
 if($null -eq $engine){[Console]::Out.Write((ConvertTo-Json @{ok=$false;code='no_language'} -Compress));exit 0}
 $out=@()
-foreach($p in (ConvertFrom-Json $env:TALBY_OCR_PATHS)){
+foreach($p in (ConvertFrom-Json ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('__PATHS__'))))){
   try{
     $file=Await ([Windows.Storage.StorageFile]::GetFileFromPathAsync($p)) ([Windows.Storage.StorageFile])
     $stream=Await ($file.OpenAsync([Windows.Storage.FileAccessMode]::Read)) ([Windows.Storage.Streams.IRandomAccessStream])
@@ -81,20 +82,30 @@ foreach($p in (ConvertFrom-Json $env:TALBY_OCR_PATHS)){
 [Console]::Out.Write((ConvertTo-Json @{ok=$true;language=$engine.RecognizerLanguage.LanguageTag;results=$out} -Depth 4 -Compress))`;
 
 const POWERSHELL=()=>path.join(process.env.SystemRoot||'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe');
-// Reads the text in each image. Returns {language, results:[{path, ok, text}]}.
-function windowsOcr(paths,{signal,run=execFile,timeout=20000+paths.length*1500}={}){
-  if(process.platform!=='win32')return Promise.reject(Object.assign(new Error('Reading text from the screen needs Windows.'),{notStarted:true}));
-  return new Promise((resolve,reject)=>{
-    run(POWERSHELL(),['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-EncodedCommand',Buffer.from(OCR_SCRIPT,'utf16le').toString('base64')],
-      {windowsHide:true,timeout,maxBuffer:8*1024*1024,signal,env:{...process.env,TALBY_OCR_PATHS:JSON.stringify(paths)}},(error,stdout)=>{
-        if(signal?.aborted)return reject(Object.assign(new Error('Cancelled.'),{cancelled:true}));
-        let data;try{data=JSON.parse(String(stdout).trim());}catch{return reject(new Error(error?.killed?'Reading the text took too long. Nothing was saved.':'Windows could not read the text. Nothing was saved.'));}
-        if(data.ok!==true)return reject(Object.assign(new Error(data.code==='no_language'?'Windows has no text-recognition language installed. Add English in Settings > Time & language > Language & region, then try again.':'Windows could not read the text.'),{notStarted:true,code:data.code||'unavailable'}));
-        const list=Array.isArray(data.results)?data.results:data.results?[data.results]:[];
-        resolve({language:typeof data.language==='string'?data.language:'',results:list.map(r=>({path:String(r.path),ok:r.ok===true,text:(Array.isArray(r.lines)?r.lines:r.lines?[r.lines]:[]).map(String).join('\n')}))});
-      });
-  });
+function ocrScript(paths){
+  const b64=Buffer.from(JSON.stringify(paths),'utf8').toString('base64');
+  if(!/^[A-Za-z0-9+/=]*$/.test(b64))throw new Error('Invalid image list.');
+  return OCR_SCRIPT.replace('__PATHS__',b64);
 }
+// One spare PowerShell waits after each read, so the next read skips the start-up second.
+let warmShell=null;
+const shell=()=>warmShell||=new WarmPowerShell({binary:POWERSHELL(),fallback:promisify(execFile)});
+// Reads the text in each image. Returns {language, results:[{path, ok, text}]}.
+async function windowsOcr(paths,{signal,run,timeout=20000+paths.length*1500}={}){
+  if(process.platform!=='win32')throw Object.assign(new Error('Reading text from the screen needs Windows.'),{notStarted:true});
+  const exec=run||((binary,args,options)=>shell().run(binary,args,options));
+  let stdout='',failure=null;
+  try{({stdout}=await exec(POWERSHELL(),['-NoProfile','-NonInteractive','-EncodedCommand',Buffer.from(ocrScript(paths),'utf16le').toString('base64')],{windowsHide:true,timeout,maxBuffer:8*1024*1024,signal}));}
+  catch(error){failure=error;stdout=error?.stdout||'';}
+  if(signal?.aborted)throw Object.assign(new Error('Cancelled.'),{cancelled:true});
+  let data;try{data=JSON.parse(String(stdout).trim());}catch{throw new Error(failure?.killed?'Reading the text took too long. Nothing was saved.':'Windows could not read the text. Nothing was saved.');}
+  if(data.ok!==true)throw Object.assign(new Error(data.code==='no_language'?'Windows has no text-recognition language installed. Add English in Settings > Time & language > Language & region, then try again.':'Windows could not read the text.'),{notStarted:true,code:data.code||'unavailable'});
+  const list=Array.isArray(data.results)?data.results:data.results?[data.results]:[];
+  return {language:typeof data.language==='string'?data.language:'',results:list.map(r=>({path:String(r.path),ok:r.ok===true,text:(Array.isArray(r.lines)?r.lines:r.lines?[r.lines]:[]).map(String).join('\n')}))};
+}
+// Starts the spare early, for example when the Read-text command is first typed.
+function warmOcr(){if(process.platform==='win32')shell().warm();}
+function closeOcr(){warmShell?.close();warmShell=null;}
 
 async function newestImages(dir,{limit=MAX_SEARCH,fs=fsp}={}){
   let names;try{names=await fs.readdir(dir);}catch{return [];}
@@ -144,4 +155,4 @@ async function runScreenText(action,deps){
   return {message:`Text in ${what}:\n\n${shown.text}${shown.truncated?'\n…':''}`,kind:'screen-text',evidence,preview:shown};
 }
 
-module.exports={parseScreenTextCommand,validateScreenTextStep,runScreenText,windowsOcr,newestImages,OCR_SCRIPT};
+module.exports={parseScreenTextCommand,validateScreenTextStep,runScreenText,windowsOcr,warmOcr,closeOcr,newestImages,ocrScript,OCR_SCRIPT};

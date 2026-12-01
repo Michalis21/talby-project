@@ -46,7 +46,7 @@ const {deliverablePrompt,buildDeliverable,safeFileName,FORMATS:DELIVERABLE_FORMA
 const {extractDocumentText}=require('./core/document-text.cjs');
 const {readZip}=require('./core/zip.cjs');
 const {runClipboardAction}=require('./core/clipboard-tools.cjs');
-const {takeScreenshot}=require('./core/screenshots.cjs');const {runScreenText}=require('./core/screen-text.cjs');const screenTextCache=new Map();
+const {takeScreenshot}=require('./core/screenshots.cjs');const {runScreenText,warmOcr}=require('./core/screen-text.cjs');const screenTextCache=new Map();
 const {FileOperations}=require('./core/file-operations.cjs');
 let fileOperations=null;
 const {runTask,runRecurring,dueReminders,cleanTasks,cleanReminders,cleanSnippets}=require('./core/productivity.cjs');
@@ -799,6 +799,8 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
         capture:async()=>{const dir=await fs.promises.mkdtemp(path.join(app.getPath('temp'),'talby-read-'));const cleanup=async()=>{for(const name of await fs.promises.readdir(dir).catch(()=>[]))if(/\.png$/i.test(name))await fs.promises.unlink(path.join(dir,name)).catch(()=>{});await fs.promises.rmdir(dir).catch(()=>{});};
           try{await takeScreenshot({type:'screenshot',target:'screen'},{capturer:desktopCapturer,screen,dir,hideTalby:hide});const [name]=await fs.promises.readdir(dir);return {file:path.join(dir,name),cleanup};}catch(error){await cleanup().catch(()=>{});throw error;}},
         copyText:async text=>{clipboard.writeText(text);if(clipboard.readText()!==text)throw new Error('The text could not be copied. Try again.');}});}
+    // A screenshot is often read next: have the text reader ready.
+    if(intent.type==='screenshot')warmOcr();
     if(intent.type==='screenshot'){runtime.set('executing','Taking the screenshot…');return takeScreenshot(intent,{capturer:desktopCapturer,screen,dir:path.join(app.getPath('pictures'),'Screenshots'),
       // Talby's own windows step aside for the capture and come back afterwards.
       hideTalby:async()=>{const shown=[main,pill].filter(w=>w&&!w.isDestroyed()&&w.isVisible());shown.forEach(w=>w.setOpacity(0));await new Promise(r=>setTimeout(r,180));return async()=>shown.forEach(w=>{if(!w.isDestroyed())w.setOpacity(1);});},
@@ -1914,6 +1916,7 @@ app.whenReady().then(async()=>{
 app.on('before-quit',event=>{
   closing=true;
   try{require('./core/spotify-media.cjs').warmShell.close();}catch{}
+  try{require('./core/screen-text.cjs').closeOcr();}catch{}
   if(shutdownComplete)return;
   event.preventDefault();
   if(shutdownPending)return;

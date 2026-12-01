@@ -50,6 +50,9 @@ OVR={ # id: (status, evidence)
  'CAT-A036':('Implemented','CI 1 Dec (native-smoke.yml, scripts/live-actions-check.cjs): opens exactly ms-settings:bluetooth and says Talby cannot flip the switch itself yet'),
  'CAT-A037':('Implemented','CI 1 Dec (native-smoke.yml, scripts/live-actions-check.cjs): opens exactly ms-settings:nightlight and says Talby cannot flip the switch itself yet'),
  'ACT-002':('In progress','24 of 190 actions verified (capabilities/registry.json); scripts/live-actions-check.cjs adds 10 live Windows checks per PR (29 phrases, EN and EL). Hardware-bound controls (volume, brightness, battery, radios) need the PC test A-3'),
+ 'CAT-A092':('Implemented','src/core/screen-text.cjs (PR #10): "Read the text on my screen / in this screenshot" with the OCR engine built into Windows, offline, no AI, capture deleted before the answer; tests/screen-text.test.cjs incl. real Windows OCR of rendered text on windows-latest (CI 1 Dec). Needs a run in the installed app'),
+ 'CAT-A091':('Implemented','src/core/screen-text.cjs (PR #10): "Find the screenshot that says ..." searches the text of the 60 newest screenshots, cached per unchanged file; tests/screen-text.test.cjs. Finds a logo by its text only'),
+ 'ACT-007':('Implemented','A091 and A092 implemented with Windows OCR on this PC (src/core/screen-text.cjs, tests/screen-text.test.cjs, real OCR test on windows-latest)'),
 }
 NEW=[
  ('PKG-011','Installer, signing & updates','Installer download is small enough: the speech model downloads on first voice use instead of shipping inside','P1','Not required','Verified','PC r6.4: installer 217 MB, portable 192 MB (speech model removed from extraResources); dist:offline keeps a full build','','Installer under 250 MB','Abandoned downloads'),
