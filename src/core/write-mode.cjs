@@ -6,10 +6,32 @@
 
 const MAX_REQUEST=1000;
 const MAX_TYPED=4000; // TalbySystemHost types at most 4,000 characters.
+const MAX_SELECTION=4000; // the rewrite is typed over the selection, so it has the same limit
 
-function writeIntent(request){
+// "Make this more polite", "fix the grammar", "rewrite only the highlighted paragraph":
+// a request to change text the person selected, rather than to write something new.
+// Only these change words count, so "write a reply to this" still writes a new reply
+// (typing it over the selected message would destroy it).
+const REWRITE=/^(?:please |can you |could you |now )?(?:rewrite|rephrase|reword|redo|edit|fix|correct|proofread|polish|improve|tidy|clean up|shorten|lengthen|expand|simplify|condense|summari[sz]e|translate|tone down|soften|make (?:this|it|that|them|the (?:selected|highlighted|selection))|turn (?:this|it|that)|change (?:this|it|that|the tone)|convert (?:this|it|that)|put (?:this|it|that) (?:in|into))\b/i;
+const SELECTION_WORD=/\b(?:selected|selection|highlighted|this (?:text|paragraph|sentence|email|message|line|bit|part))\b/i;
+function rewriteRequest(request){
+  if(typeof request!=='string')return false;
+  const text=request.replace(/\s+/g,' ').trim();
+  if(!text||text.length>MAX_REQUEST)return false;
+  return REWRITE.test(text)||/^(?:rewrite|change|edit|fix)\b/i.test(text)||(SELECTION_WORD.test(text)&&/\b(?:more|less|shorter|longer|simpler|formal|casual|friendly|polite|professional|grammar|spelling|typos?|tone)\b/i.test(text));
+}
+
+function writeIntent(request,{selection=null}={}){
   if(typeof request!=='string'||!request.trim())throw new Error('Say what you want Talby to write.');
   const description=request.replace(/\s+/g,' ').trim().slice(0,MAX_REQUEST);
+  if(typeof selection==='string'&&selection.trim()){
+    const original=selection.normalize('NFC').replace(/\r\n?/g,'\n').slice(0,MAX_SELECTION);
+    const text='Rewrite the selected text below as the instruction asks. Your reply replaces the selection in the app the person is using, so reply with only the rewritten text: '
+      +'no introduction, no explanation, no quotation marks around it and no Markdown formatting. Keep its meaning, names, numbers and line breaks unless the instruction asks otherwise. '
+      +'Keep the language of the selected text unless the instruction asks for a translation. If the instruction only asks for corrections, change nothing else.'
+      +'\n\nInstruction: '+description+'\n\nSelected text:\n<<<\n'+original+'\n>>>';
+    return {type:'ai',fromWrite:true,rewrite:true,text};
+  }
   const text='Write the text described below, ready to be typed straight into the app the person is using. '
     +'Reply with only that text: no title, no introduction, no explanation, no quotation marks around it and no Markdown formatting. '
     +'Use plain line breaks between paragraphs. Write in the language of the description unless it asks for another language. '
@@ -42,4 +64,14 @@ function plainWriting(answer){
   return text;
 }
 
-module.exports={writeIntent,plainWriting,MAX_TYPED};
+// Shown in the pill when the rewrite is typed in. Ctrl+Z in that app undoes it, and
+// "Copy original" in the pill keeps the person's own words one click away.
+function describeRewrite({original,text,target}){
+  const where=target?.app?require('./window-control.cjs').labelFor(target.app):target?.title||'the active app';
+  const count=s=>String(s||'').split(/\s+/).filter(Boolean).length;
+  const before=count(original),after=count(text);
+  const change=before===after?`${after} ${after===1?'word':'words'}`:`${before} → ${after} words`;
+  return `Rewrote your selection in ${where} (${change}). Ctrl+Z there undoes it.`;
+}
+
+module.exports={writeIntent,plainWriting,rewriteRequest,describeRewrite,MAX_TYPED,MAX_SELECTION};

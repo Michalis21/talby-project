@@ -98,6 +98,44 @@ async function main(){
     try{const r=await runSystemAction(intent,{host});if(r.evidence?.state!=='verified')throw new Error(r.message);return {message:r.message};}
     finally{spawnSync('taskkill',['/IM','notepad.exe','/T','/F'],{stdio:'ignore'});}
   });
+  // Rewrite in place (Write mode): select text in a real Notepad, copy it through the helper,
+  // type a rewrite over it, then select and copy again to read Windows back. The AI is a
+  // fixed function here, so the check proves the Windows side, not writing quality.
+  {
+    const ps=command=>spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',command],{encoding:'utf8',windowsHide:true}).stdout.replace(/\r\n?/g,'\n').replace(/\n$/,'');
+    const selectAll=()=>ps("(New-Object -ComObject WScript.Shell).SendKeys('^a')");
+    const {plainWriting,rewriteRequest,describeRewrite}=require(path.join(root,'src/core/write-mode.cjs'));
+    const t=performance.now(),dir=require('./safe-temp.cjs').makeTempDir('talby-rewrite'),file=path.join(dir,'draft.txt');
+    const draft='helo anna, i wil be late to the meting.';fs.writeFileSync(file,draft);
+    spawnSync('taskkill',['/IM','notepad.exe','/T','/F'],{stdio:'ignore'});
+    const pad3=spawn('notepad.exe',[file],{detached:true,stdio:'ignore'});pad3.unref();
+    try{
+      let target=null;for(let i=0;i<40&&!target;i++){await wait(250);const w=(await host.call({action:'foreground'})).window;if(/notepad/i.test(w?.app||''))target=w;}
+      if(!target)throw new Error('Notepad did not come to the front');
+      if(!rewriteRequest('Fix the typos.'))throw new Error('"Fix the typos." was not seen as a rewrite');
+      selectAll();await wait(300);
+      const copied=await host.call({action:'copy-selection',target,talbyPid:process.pid},{timeout:4000});
+      const original=ps('Get-Clipboard -Raw');
+      if(!copied.copied||original!==draft)throw new Error('copied '+JSON.stringify(copied)+' read '+JSON.stringify(original));
+      const rewrite=plainWriting('“Hello Anna, I will be late to the meeting.”');
+      await host.call({action:'type',text:rewrite,target,talbyPid:process.pid},{timeout:30000});
+      await wait(300);selectAll();await wait(300);
+      const again=await host.call({action:'copy-selection',target,talbyPid:process.pid},{timeout:4000});const now=ps('Get-Clipboard -Raw');
+      if(!again.copied||now!==rewrite)throw new Error('Notepad now reads '+JSON.stringify(now));
+      checks.push({id:'CAT-A109',phrase:'(Write mode) “Fix the typos.” on a selection in Notepad',ok:true,outcome:'verified',message:describeRewrite({original,text:rewrite,target})+' Read back: '+JSON.stringify(now)+' (copy took '+copied.waitedMs+' ms)',ms:Math.round(performance.now()-t)});
+    }catch(error){checks.push({id:'CAT-A109',phrase:'(Write mode) “Fix the typos.” on a selection in Notepad',ok:false,message:error.message,ms:Math.round(performance.now()-t)});}
+    finally{spawnSync('taskkill',['/IM','notepad.exe','/T','/F'],{stdio:'ignore'});require('./safe-temp.cjs').removeTempDir(dir);}
+    // A terminal is refused before any key is pressed: Ctrl+C there would stop a program.
+    const t2=performance.now();spawnSync('cmd.exe',['/c','start','"talby-terminal"','cmd.exe','/k'],{stdio:'ignore',windowsHide:false});
+    try{
+      let term=null;for(let i=0;i<40&&!term;i++){await wait(250);const w=(await host.call({action:'foreground'})).window;if(/^(cmd|conhost|WindowsTerminal|OpenConsole)$/i.test(w?.app||'')||w?.className==='ConsoleWindowClass')term=w;}
+      if(!term)throw new Error('the terminal window did not come to the front');
+      let refused='';try{await host.call({action:'copy-selection',target:term,talbyPid:process.pid},{timeout:4000});}catch(error){refused=error.message;}
+      if(!/terminals/.test(refused))throw new Error('not refused: '+(refused||'it copied'));
+      checks.push({id:'CAT-A109',phrase:'(Write mode) rewrite in a terminal',ok:true,outcome:'refused',message:refused,ms:Math.round(performance.now()-t2)});
+    }catch(error){checks.push({id:'CAT-A109',phrase:'(Write mode) rewrite in a terminal',ok:false,message:error.message,ms:Math.round(performance.now()-t2)});}
+    finally{spawnSync('taskkill',['/FI','WINDOWTITLE eq talby-terminal*','/T','/F'],{stdio:'ignore'});}
+  }
   // Finding an installed app reads the real Start menu folders.
   for(const phrase of ['Do I have Notepad?','Έχω το Notepad;'])await check('CAT-A030',phrase,'app-search',async intent=>{
     const dirs=[process.env.APPDATA&&path.join(process.env.APPDATA,'Microsoft','Windows','Start Menu','Programs'),process.env.ProgramData&&path.join(process.env.ProgramData,'Microsoft','Windows','Start Menu','Programs')].filter(Boolean);

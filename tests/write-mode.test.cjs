@@ -89,3 +89,52 @@ test('no dictionary means no hint packet',async t=>{
   const {service,children}=voiceSetup();t.after(()=>service.dispose());
   service.setHints([]);service.enable();await wait(10);assert.equal(children[0].written,'');
 });
+
+test('rewrite requests are told apart from new writing',()=>{
+  const {rewriteRequest}=require('../src/core/write-mode.cjs');
+  for(const phrase of ['Make this more polite','Rewrite only the highlighted paragraph.','fix the grammar','Fix the typos','Translate it to Greek','Shorten it','make it more formal','improve this paragraph','make the selected text shorter','proofread this','Can you rephrase this','Summarise this paragraph','change the tone to friendly'])
+    assert.equal(rewriteRequest(phrase),true,phrase);
+  // New writing, including a reply *to* the selection, must never be typed over the person's text.
+  for(const phrase of ['a polite reply saying I will be late','Write an email to Anna','write a reply to this','reply to this message saying yes','a short thank you note','list three ideas for dinner','','   ',null,'x'.repeat(1200)])
+    assert.equal(rewriteRequest(phrase),false,String(phrase).slice(0,40));
+});
+
+test('a rewrite request carries the selection as data and keeps its language',()=>{
+  const {MAX_SELECTION}=require('../src/core/write-mode.cjs');
+  const intent=writeIntent('fix the typos',{selection:'Helo Anna,\r\nI wil be late.'});
+  assert.equal(intent.type,'ai');assert.equal(intent.fromWrite,true);assert.equal(intent.rewrite,true);
+  assert.match(intent.text,/Instruction: fix the typos\n\nSelected text:\n<<<\nHelo Anna,\nI wil be late.\n>>>$/);
+  assert.match(intent.text,/Keep the language of the selected text unless the instruction asks for a translation/);
+  assert.match(intent.text,/only asks for corrections, change nothing else/);
+  for(const key of ['fromDeliverable','fromDocument','fromClipboard','deliver','steps'])assert.equal(key in intent,false);
+  assert.ok(writeIntent('shorten',{selection:'y'.repeat(9000)}).text.includes('y'.repeat(MAX_SELECTION)+'\n>>>'));
+  assert.ok(!writeIntent('shorten',{selection:'y'.repeat(9000)}).text.includes('y'.repeat(MAX_SELECTION+1)));
+  // An empty selection falls back to new writing.
+  assert.equal(writeIntent('a polite reply',{selection:'  '}).rewrite,undefined);
+});
+
+test('the rewrite result names the app, the word change and how to undo',()=>{
+  const {describeRewrite}=require('../src/core/write-mode.cjs');
+  assert.equal(describeRewrite({original:'one two three',text:'one two',target:{app:'WINWORD'}}),'Rewrote your selection in Microsoft Word (3 → 2 words). Ctrl+Z there undoes it.');
+  assert.equal(describeRewrite({original:'one',text:'two',target:{app:'notepad'}}),'Rewrote your selection in Notepad (1 word). Ctrl+Z there undoes it.');
+  assert.match(describeRewrite({original:'a',text:'b',target:null}),/in the active app/);
+});
+
+test('rewrite in place reads the selection safely and never from terminals or password fields',()=>{
+  const fs=require('node:fs'),path=require('node:path');
+  const host=fs.readFileSync(path.join(__dirname,'../desktop/native-host/TalbySystemHost.cs'),'utf8');
+  const copy=host.slice(host.indexOf('static object CopySelection'),host.indexOf('// ---- Windows of running apps'));
+  assert.match(copy,/fg!=hwnd\|\|\(int\)now!=pid/);assert.match(copy,/Blocked\.Contains\(app\)\|\|pid==talby/);
+  assert.match(copy,/Consoles\.Contains\(app\)/);assert.match(copy,/FocusedIsPassword\(\)==true/);assert.match(copy,/ModifiersHeld\(\)/);
+  // The checks run before any key is pressed.
+  assert.ok(copy.indexOf('FocusedIsPassword')<copy.indexOf('SideEffectStarted=true'));
+  for(const app of ['WindowsTerminal','cmd','powershell','pwsh','wsl','putty'])assert.match(host,new RegExp('"'+app+'"'));
+  assert.match(host,/"copy-selection"\}/);
+  const main=fs.readFileSync(path.join(__dirname,'../src/main.cjs'),'utf8');
+  const borrow=main.slice(main.indexOf('async function copySelection'),main.indexOf('async function deliverWriting'));
+  // The clipboard is always put back and clipboard history is paused while Talby borrows it.
+  assert.match(borrow,/clipHistory\.pause\(\);\s*try\{/);assert.match(borrow,/\}finally\{[\s\S]*clipboard\.write\(data\)[\s\S]*clipHistory\.resume\(\);/);
+  const rewrite=main.slice(main.indexOf('async function deliverRewrite'),main.indexOf('function audioEvent'));
+  assert.match(rewrite,/Select the text you want changed first/);assert.match(rewrite,/MAX_SELECTION/);assert.match(rewrite,/Nothing was changed/);
+  assert.match(rewrite,/text===original\.trim\(\)/);
+});

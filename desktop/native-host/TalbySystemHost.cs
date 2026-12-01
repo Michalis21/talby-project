@@ -60,6 +60,7 @@ internal static class TalbySystemHost {
     [StructLayout(LayoutKind.Sequential)] struct PowerStatus { public byte AcLine; public byte BatteryFlag; public byte Percent; public byte SystemStatus; public int LifeTime; public int FullLifeTime; }
 
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern uint GetClipboardSequenceNumber();
     [DllImport("user32.dll")] static extern bool IsWindow(IntPtr hwnd);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd,out uint pid);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr hwnd,StringBuilder text,int max);
@@ -207,6 +208,31 @@ internal static class TalbySystemHost {
         return new {typed=typed,window=window,verified=false};
     }
 
+    // Write mode's "rewrite this": presses Ctrl+C in the window the person was using, so
+    // Talby can read their selection from the clipboard (Talby puts the clipboard back).
+    // Same window, password and blocked-app checks as typing. Never in a terminal, where
+    // Ctrl+C stops the running program. Reports whether Windows saw a new copy.
+    static readonly HashSet<string> Consoles=new HashSet<string>(StringComparer.OrdinalIgnoreCase){"WindowsTerminal","OpenConsole","conhost","cmd","powershell","pwsh","wsl","bash","ubuntu","putty","kitty","mintty","alacritty","wezterm-gui","Hyper","Tabby","ConEmu","ConEmu64","Cmder"};
+    static object CopySelection(Dictionary<string,object> request){
+        var target=Obj(request["target"]);string handle=Str(target,"handle",16);int pid=Int(target,"pid",1,int.MaxValue);
+        int talby=request.ContainsKey("talbyPid")?Int(request,"talbyPid",1,int.MaxValue):0;
+        if(!Regex.IsMatch(handle,"^[0-9A-Fa-f]{1,16}$"))throw new Failure("request","Invalid system request.");
+        IntPtr hwnd=new IntPtr(Int64.Parse(handle,NumberStyles.HexNumber,CultureInfo.InvariantCulture));
+        IntPtr fg=GetForegroundWindow();uint now;GetWindowThreadProcessId(fg,out now);
+        if(fg!=hwnd||(int)now!=pid)throw new Failure("focus_changed","The window you were using is no longer in front, so nothing was changed.");
+        var window=Describe(hwnd);string app=(string)window["app"];
+        if(Blocked.Contains(app)||pid==talby)throw new Failure("blocked_app","Talby doesn't read or change text in this window.");
+        if(Consoles.Contains(app)||((string)window["className"])=="ConsoleWindowClass")throw new Failure("console","Talby doesn't rewrite text in terminals, because Ctrl+C there stops the running program.");
+        if(FocusedIsPassword()==true)throw new Failure("password","Talby doesn't read password fields.");
+        var watch=Stopwatch.StartNew();while(ModifiersHeld()){if(watch.ElapsedMilliseconds>2000)throw new Failure("modifiers","Let go of the shortcut keys, then try again. Nothing was changed.");Thread.Sleep(20);}
+        uint before=GetClipboardSequenceNumber();
+        var keys=new[]{Key(0x11,false),Key(0x43,false),Key(0x43,true),Key(0x11,true)};
+        SideEffectStarted=true;if(SendInput(4,keys,Marshal.SizeOf(typeof(INPUT)))!=4)throw new Failure("blocked","Windows blocked Talby's copy in this app. Apps running as administrator can't receive it.");
+        watch.Restart();bool copied=false;while(watch.ElapsedMilliseconds<800){if(GetClipboardSequenceNumber()!=before){copied=true;break;}Thread.Sleep(10);}
+        if(copied)Thread.Sleep(30); // let the app finish writing every clipboard format
+        return new {copied=copied,window=window,waitedMs=(int)watch.ElapsedMilliseconds};
+    }
+
     // ---- Windows of running apps ------------------------------------------
     static bool AppWindow(IntPtr hwnd){
         if(!IsWindowVisible(hwnd)||GetWindow(hwnd,4)!=IntPtr.Zero)return false; // owned windows are dialogs
@@ -272,7 +298,7 @@ internal static class TalbySystemHost {
 
     static object Execute(Dictionary<string,object> request){
         string action=Str(request,"action",24);
-        if(action=="version")return new {protocol=1,platform="windows-x64",capabilities=new[]{"volume","mute","brightness","battery","lock","media","foreground","type","apps","window","keyboard","key-wait"}};
+        if(action=="version")return new {protocol=1,platform="windows-x64",capabilities=new[]{"volume","mute","brightness","battery","lock","media","foreground","type","apps","window","keyboard","key-wait","copy-selection"}};
         if(action=="status"){object volume=null;try{volume=ReadVolume(Endpoint());}catch{}return new {volume=volume,brightness=ReadBrightness(),battery=Battery()};}
         if(action=="foreground")return new {window=Describe(GetForegroundWindow())};
         if(action=="volume")return SetVolume(request);
@@ -281,6 +307,7 @@ internal static class TalbySystemHost {
         if(action=="lock"){SideEffectStarted=true;if(!LockWorkStation())throw new Failure("lock","Windows did not lock the computer.",true);return new {requested=true,verified=false};}
         if(action=="media")return Media(request);
         if(action=="type")return Type(request);
+        if(action=="copy-selection")return CopySelection(request);
         if(action=="key-wait")return KeyWait(request);
         if(action=="apps")return new {windows=AppWindows()};
         if(action=="window")return WindowOp(request);

@@ -2691,16 +2691,23 @@
       "name": "Rewrite selected text in place",
       "difficulty": 2,
       "permission": "privacy",
-      "status": "NOT STARTED",
+      "status": "IMPLEMENTED",
       "examples": {
         "en": [
-          "Rewrite only the highlighted paragraph."
+          "Make this more polite.",
+          "Rewrite only the highlighted paragraph.",
+          "Fix the typos."
         ]
       },
       "expect": null,
-      "limitations": "Needs selection read and replace through the typing helper.",
-      "dependencies": [],
-      "evidence": []
+      "limitations": "Write mode: select text in any app, press the Write shortcut and say how to change it. Talby copies the selection (the clipboard is put back), your own AI rewrites it, and Talby types it over the selection; Ctrl+Z in that app undoes it and “Copy original” in the pill keeps your words. Not in terminals, password fields or administrator apps. Up to 4,000 characters. Live Windows check pending.",
+      "dependencies": [
+        "TalbySystemHost.exe",
+        "AI provider (cloud or on-device)"
+      ],
+      "evidence": [
+        "tests/write-mode.test.cjs"
+      ]
     },
     {
       "id": 110,

@@ -57,3 +57,11 @@ test('find, copy back and pin, each read back',async()=>{
   await runClipHistory({type:'clip-history',op:'pin',item:3},f.env);assert.notEqual(f.snippets[1].name,f.snippets[0].name,'a second pin never replaces the first');
   const list=await runClipHistory({type:'clip-history',op:'list'},f.env);assert.match(list.message,/1\. /);
 });
+
+test('history records nothing while Talby borrows the clipboard',()=>{
+  const {ClipboardHistory}=require('../src/core/clipboard-history.cjs');
+  let value='before';const h=new ClipboardHistory({read:()=>value});h.start();
+  h.pause();value='the selection Talby copied';assert.equal(h.poll(),false);
+  value='before';h.resume();assert.equal(h.poll(),false);assert.equal(h.items.length,0);
+  value='the person copies something';assert.equal(h.poll(),true);assert.equal(h.items.length,1);
+});
