@@ -1,9 +1,9 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const path=require('node:path'),fs=require('node:fs'),os=require('node:os');
+const path=require('node:path'),fs=require('node:fs'),os=require('node:os'),{performance}=require('node:perf_hooks');
 const {parseIntent}=require('../src/core/intent.cjs');
-const {parseScreenTextCommand,validateScreenTextStep,runScreenText,windowsOcr,newestImages}=require('../src/core/screen-text.cjs');
+const {parseScreenTextCommand,validateScreenTextStep,runScreenText,windowsOcr,newestImages,ocrScript,closeOcr}=require('../src/core/screen-text.cjs');
 const {validateActionResult}=require('../src/core/action-registry.cjs');
 const {makeTempDir,removeTempDir}=require('../scripts/safe-temp.cjs');
 
@@ -87,11 +87,27 @@ test('screenshot search matches every word, accent-free, and reads each unchange
     assert.equal(reads,3,'cached text is reused');assert.match(r.message,/^One screenshot shows/);
     r=await runScreenText({type:'screen-text',source:'screenshots',query:'passport'},{dir,ocr,cache});
     assert.equal(r.message,'None of your 3 newest screenshots shows “passport”.');
-  }finally{removeTempDir(dir);}
+  }finally{closeOcr();removeTempDir(dir);}
 });
 
 test('newest images ignores other files and a missing folder',async()=>{
   assert.deepEqual(await newestImages(path.join(os.tmpdir(),'talby-missing-'+Date.now())),[]);
+});
+
+test('image paths can never change the OCR script',()=>{
+  const evil=["C:\\x'; Remove-Item -Recurse C:\\ ;'.png",'D:\\$(calc).png'];
+  const script=ocrScript(evil);
+  const m=script.match(/FromBase64String\('([A-Za-z0-9+/=]+)'\)/);assert.ok(m);
+  assert.deepEqual(JSON.parse(Buffer.from(m[1],'base64').toString('utf8')),evil);
+  assert.ok(!script.includes('Remove-Item')&&!script.includes('calc'));
+});
+
+test('the OCR runner sends one encoded script and reads its JSON',{skip:process.platform!=='win32'&&'Windows only'},async()=>{
+  let seen;const run=async(binary,args)=>{seen=args;return {stdout:JSON.stringify({ok:true,language:'en-US',results:{path:'a.png',ok:true,lines:'Hello'}})};};
+  const r=await windowsOcr(['a.png'],{run});
+  assert.deepEqual(seen.slice(0,3),['-NoProfile','-NonInteractive','-EncodedCommand']);assert.equal(seen.length,4);
+  assert.deepEqual(r,{language:'en-US',results:[{path:'a.png',ok:true,text:'Hello'}]});
+  await assert.rejects(windowsOcr(['a.png'],{run:async()=>({stdout:JSON.stringify({ok:false,code:'no_language'})})}),/no text-recognition language/);
 });
 
 test('Windows OCR reads real rendered text on this PC',{skip:process.platform!=='win32'&&'Windows only'},async()=>{
@@ -106,5 +122,10 @@ test('Windows OCR reads real rendered text on this PC',{skip:process.platform!==
     catch(error){if(error.code==='no_language')return test.skip?.('no OCR language on this machine');throw error;}
     assert.equal(result.results.length,1);assert.equal(result.results[0].ok,true);
     assert.match(result.results[0].text,/Invoice\s*1042\s*Talby/i);
-  }finally{removeTempDir(dir);}
+    // The second read uses the spare PowerShell the first one left waiting.
+    await new Promise(r=>setTimeout(r,1500));
+    const t=performance.now();const again=await windowsOcr([file]);const ms=performance.now()-t;
+    assert.match(again.results[0].text,/Invoice/i);console.log(`warm OCR read: ${Math.round(ms)} ms`);
+    assert.ok(ms<2500,`warm OCR took ${Math.round(ms)} ms`);
+  }finally{closeOcr();removeTempDir(dir);}
 });

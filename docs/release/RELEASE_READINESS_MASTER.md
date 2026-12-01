@@ -2,7 +2,7 @@
 
 Single source of truth for release readiness. Re-scored 01 December 2026 against r7.3 on GitHub (1.0.0-rc.47-dev.23). The CSV next to this file holds the same rows for sorting.
 
-**330 items.** Verified: 84, Implemented: 169, In progress: 4, Not started: 35, Blocked: 38.
+**330 items.** Verified: 84, Implemented: 172, In progress: 4, Not started: 32, Blocked: 38.
 
 **Readiness score:** 62% overall, 79% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 61, of which Blocked 9 (owner or guardian actions).
 
@@ -10,7 +10,7 @@ Single source of truth for release readiness. Re-scored 01 December 2026 against
 |---|---|---|---|---|---|
 | P0 | 63 | 49 | 3 | 0 | 9 |
 | P1 | 20 | 112 | 1 | 4 | 6 |
-| P2 | 1 | 8 | 0 | 31 | 23 |
+| P2 | 1 | 11 | 0 | 28 | 23 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
 
@@ -18,17 +18,9 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 ## Changes in this re-score (r7.3 on GitHub (1.0.0-rc.47-dev.23))
 
-- WIN-009: Not started → Verified
-- CAT-A020: Implemented → Verified
-- CAT-A021: Implemented → Verified
-- CAT-A022: Implemented → Verified
-- CAT-A023: Implemented → Verified
-- CAT-A024: Implemented → Verified
-- CAT-A027: Implemented → Verified
-- CAT-A030: Implemented → Verified
-- CAT-A031: Implemented → Verified
-- CAT-A040: Implemented → Verified
-- CAT-A050: Implemented → Verified
+- ACT-007: Not started → Implemented
+- CAT-A091: Not started → Implemented
+- CAT-A092: Not started → Implemented
 
 
 ## Repository & source control
@@ -71,7 +63,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | ACT-004 | Calendar actions (A132–A140) work with Google and Microsoft accounts | P2 | Blocked | Need OAuth app registration and verification | Owner app registration | Live calendar read and create in a test account | Missing headline feature |
 | ACT-005 | Email actions (A152–A160) work with Gmail and Outlook | P2 | Blocked | Restricted Gmail scopes need Google security assessment | Owner app registration | Live search in a test mailbox | Missing headline feature |
 | ACT-006 | Browser research actions (A115–A131) work through the Chrome connection | P2 | Not started | registry |  | Live cited summary of two tabs | Weaker than competitors |
-| ACT-007 | Screenshot OCR and search (A091–A092) | P2 | Not started | registry |  | Live OCR of a screenshot |  |
+| ACT-007 | Screenshot OCR and search (A091–A092) | P2 | Implemented | A091 and A092 implemented with Windows OCR on this PC (src/core/screen-text.cjs, tests/screen-text.test.cjs, real OCR test on windows-latest) |  | Live OCR of a screenshot |  |
 
 ## AI intelligence & routing
 
@@ -355,8 +347,8 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A088 | Pin a clipboard item (e.g. "Keep this link in my saved clipboard items.") | P1 | Implemented | tests/clipboard-history.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Pinned items are saved as snippets, so they survive a restart; the rest of the history stays in memory only. Live Windows run pending. |
 | CAT-A089 | Take a screenshot (e.g. "Take a screenshot.") | P1 | Implemented | tests/clipboard-screenshots.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Captures the display under the pointer, hides Talby during the capture, saves a new PNG in Pictures\Screenshots and reads it back. Live Windows check pending. |
 | CAT-A090 | Screenshot one window (e.g. "Capture only Chrome.") | P1 | Implemented | tests/clipboard-screenshots.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Finds the app's window through the Windows controls helper. A minimized window can't be captured. Live Windows check pending. |
-| CAT-A091 | Search screenshots (e.g. "Find the screenshot containing the Talby logo.") | P2 | Not started | registry: NOT STARTED |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
-| CAT-A092 | Text from a screenshot (OCR) (e.g. "Read the text in this screenshot.") | P2 | Not started | registry: NOT STARTED |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
+| CAT-A091 | Search screenshots (e.g. "Find the screenshot containing the Talby logo.") | P2 | Implemented | src/core/screen-text.cjs (PR #10): "Find the screenshot that says ..." searches the text of the 60 newest screenshots, cached per unchanged file; tests/screen-text.test.cjs. Finds a logo by its text only |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
+| CAT-A092 | Text from a screenshot (OCR) (e.g. "Read the text in this screenshot.") | P2 | Implemented | src/core/screen-text.cjs (PR #10): "Read the text on my screen / in this screenshot" with the OCR engine built into Windows, offline, no AI, capture deleted before the answer; tests/screen-text.test.cjs incl. real Windows OCR of rendered text on windows-latest (CI 1 Dec). Needs a run in the installed app |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 
 ## Action: Writing
 
