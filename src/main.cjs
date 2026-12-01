@@ -1591,7 +1591,9 @@ app.whenReady().then(async()=>{
     let smokeFinished=false;const smokeDeadline=setTimeout(async()=>{if(smokeFinished)return;smokeFinished=true;closing=true;report.errors.push('Native verification exceeded its 300-second deadline, including physical activation waits.');commandAdmission?.abort();runtime.cancel();browserBridge?.dispose();voice?.dispose();localAI?.dispose();globalShortcut.unregisterAll();await desktopBridge?.dispose().catch(()=>{});report.finalSourceDigest=sourceDigest(__dirname);fs.writeFileSync(path.join(app.getPath('userData'),'smoke-report.json'),JSON.stringify(report,null,2));app.exit(1);},smokeLimitMs);smokeDeadline.unref();
     setTimeout(async()=>{try{
       const rendererReady=await main.webContents.executeJavaScript(`window.talby.snapshot().then(value=>value.native===true)`);assert('Native renderer and isolated IPC bridge loaded',bridgeReady&&rendererReady);
-      assert('A fresh profile starts with the microphone off and rejects capture until enabled',db.settings.voiceEnabled===false&&await main.webContents.executeJavaScript("window.talby.activate().then(()=>false,error=>/Enable voice/.test(error.message))")&&!voice.running);
+      // Activation is an explicit user action and turns voice on by itself (audioStart), so the fresh-profile
+      // guarantee is checked without activating: the microphone is off, nothing is capturing, and the UI offers to enable voice.
+      assert('A fresh profile starts with the microphone off and nothing capturing until the user turns voice on',db.settings.voiceEnabled===false&&!voice.running&&!voice.enabled&&(await main.webContents.executeJavaScript("window.talby.snapshot()")).mic?.state==='off');
       if(process.env.TALBY_SMOKE_INPUT_ID)assert('Selected microphone survives the real saved-settings migration',db.settings.microphone===process.env.TALBY_SMOKE_INPUT_ID&&JSON.parse(fs.readFileSync(dataPath(),'utf8')).settings.microphone===process.env.TALBY_SMOKE_INPUT_ID);
       assert('Native activation shortcut registered (isolated test binding)',shortcutReady);
       await command('Set a timer for one second');
@@ -1678,6 +1680,8 @@ app.whenReady().then(async()=>{
       await main.webContents.executeJavaScript(`window.talby.memory({action:'learning',enabled:true})`);
       await main.webContents.executeJavaScript(`window.talby.memory({action:'save-shortcut',name:'My smoke focus',commands:'Set a timer for 20 seconds and set a timer for 30 seconds'})`);
       await command('My smoke focus');assert('Personal phrase executes its validated actual workflow',snapshot().timers.length===2);
+      await Promise.allSettled([...memoryWrites]); // the learning record is written asynchronously after the task finishes
+      if(snapshot().personal.metrics.recorded!==1)report.observations.push({feature:'learning-record',metrics:snapshot().personal.metrics,sources:snapshot().personal.events.map(e=>e.source)});
       assert('Learning records actual local outcomes without raw prompts',snapshot().personal.metrics.recorded===1&&snapshot().personal.events[0].source==='shortcut'&&!('text' in snapshot().personal.events[0]));
       await main.webContents.executeJavaScript(`window.TalbyPersonal.open()`);
       assert('Native Personal memory preferences and Quicker Actions UI opens',await main.webContents.executeJavaScript(`document.getElementById('modal').open&&document.querySelectorAll('[data-personal-tab]').length===3`));

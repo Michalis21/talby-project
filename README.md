@@ -28,6 +28,7 @@ Every pull request and every push to `main` runs `.github/workflows/ci.yml`, so 
 - **Linux:** syntax check, package guard, the full engine suite, routing and action evaluation, audio pytest, and `npm audit` for the app and the gateway.
 - **Linux UI:** the rendered interface and UI state checks in Chrome, and the Electron text, image, studio and display-scaling checks under a virtual display.
 - **Windows (`windows-latest`):** builds both C# helpers with the .NET Framework compiler, then runs the full suite including the Windows-only tests, and the audio tests.
+- **Native smoke (`native-smoke.yml`):** starts the real app with `--smoke-test` on a fresh Windows profile (157 checks: local actions, encrypted storage, folder access, Chrome bridge protocol, window focus and split on an owned test window). The result is in the job summary.
 - **Installer:** run the CI workflow by hand with "Also build the unsigned installer and portable app" ticked. The files are kept for 3 days. They are unsigned until the owner adds a signing certificate.
 - **Helpers:** when `TalbyDesktopHost.cs` or `TalbySystemHost.cs` changes, run "Rebuild Windows helpers" on the branch. It compiles both on Windows and commits the executables with their manifests.
 
