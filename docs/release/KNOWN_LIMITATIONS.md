@@ -6,6 +6,8 @@
 - Calendar and email are not connected yet.
 - Browser research (comparing pages, cited reports) is not available yet.
 - Talby works on Windows only. It has been tested on one Windows 11 PC with an NVIDIA GPU.
+- Supported systems: Windows 10 22H2 and Windows 11, 64-bit (x64). The full automated suite also runs in the cloud after every merge on Windows Server 2022 (the Windows 10 21H2 code base) and on the latest Windows Server. Windows on ARM and 32-bit Windows are not supported.
+- Volume, brightness, battery and Wi-Fi/Bluetooth are checked live only on cloud machines without speakers, a battery or radios. There Talby correctly says the hardware is missing. These controls still need a check on a real laptop (owner test A-3). Wi-Fi, Bluetooth and Night light open the right Settings page; Talby does not flip those switches itself yet.
 - The app is not code-signed yet, so Windows SmartScreen shows a warning.
 - Automatic updates are built but stay off until the owner sets up signing and an update address (see the section below).
 - Talby never sends email or messages for you; it prepares them for your approval.
