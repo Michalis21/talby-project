@@ -59,22 +59,25 @@ async function main(){
     return {message:r.message};
   });
   // Settings handoffs: the exact ms-settings page is requested; nothing else changes.
-  for(const [id,phrase,uri] of [['CAT-A031','Open my settings.','ms-settings:'],['CAT-A035','Turn Wi-Fi off.','ms-settings:network-wifi'],['CAT-A036','Turn Bluetooth on.','ms-settings:bluetooth'],['CAT-A037','Enable Night Light.','ms-settings:nightlight']])
+  for(const [id,phrase,uri] of [['CAT-A031','Open my settings.','ms-settings:'],['CAT-A035','Turn Wi-Fi off.','ms-settings:network-wifi'],['CAT-A036','Turn Bluetooth on.','ms-settings:bluetooth'],['CAT-A037','Enable Night Light.','ms-settings:nightlight'],['CAT-A031','Άνοιξε τις ρυθμίσεις','ms-settings:']])
     await check(id,phrase,'system',async intent=>{let opened=null;const r=await runSystemAction(intent,{host,openSettings:async u=>{opened=u;}});if(opened!==uri)throw new Error(`opened ${opened}, expected ${uri}`);return {outcome:'handoff',message:r.message};});
 
-  // Windows: a real Notepad window, controlled by name and read back by the helper.
-  spawnSync('taskkill',['/IM','notepad.exe','/T','/F'],{stdio:'ignore'});
-  const pad=spawn('notepad.exe',[],{detached:true,stdio:'ignore'});pad.unref();
-  let found=null;for(let i=0;i<40&&!found;i++){await wait(250);found=((await host.call({action:'apps'})).windows||[]).find(w=>/notepad/i.test(w.app));}
+  // Windows: a real Notepad window, controlled by name and read back by the helper,
+  // once with English phrases and once with Greek ones.
   const windowCheck=(id,phrase)=>check(id,phrase,'window',async intent=>{const r=await runWindowAction(intent,{host});if(r.evidence?.state!=='verified')throw new Error(r.message);return {message:r.message};});
-  if(!found)checks.push({id:'CAT-A021',phrase:'(start Notepad)',ok:false,message:'Notepad window did not appear'});
-  else{
-    await windowCheck('CAT-A022','Minimize Notepad.');
-    await windowCheck('CAT-A024','Bring Notepad back.');
-    await windowCheck('CAT-A023','Maximize Notepad.');
-    await windowCheck('CAT-A021','Switch to Notepad.');
-    await check('CAT-A027','Show my open windows.','window',async intent=>{const r=await runWindowAction(intent,{host});if(!/Notepad/.test(r.message))throw new Error(r.message);return {message:r.message.split('\n').length-1+' apps listed, Notepad among them'};});
-    await windowCheck('CAT-A020','Close Notepad.');
+  for(const p of [
+    {minimize:'Minimize Notepad.',restore:'Bring Notepad back.',maximize:'Maximize Notepad.',focus:'Switch to Notepad.',list:'Show my open windows.',close:'Close Notepad.'},
+    {minimize:'Ελαχιστοποίησε το Notepad',restore:'Επανάφερε το Notepad',maximize:'Μεγιστοποίησε το Notepad',focus:'Πήγαινε στο Notepad',list:'Δείξε μου τα ανοιχτά παράθυρα',close:'Κλείσε το Notepad'}]){
+    spawnSync('taskkill',['/IM','notepad.exe','/T','/F'],{stdio:'ignore'});
+    const pad=spawn('notepad.exe',[],{detached:true,stdio:'ignore'});pad.unref();
+    let found=null;for(let i=0;i<40&&!found;i++){await wait(250);found=((await host.call({action:'apps'})).windows||[]).find(w=>/notepad/i.test(w.app));}
+    if(!found){checks.push({id:'CAT-A021',phrase:'(start Notepad)',ok:false,message:'Notepad window did not appear'});continue;}
+    await windowCheck('CAT-A022',p.minimize);
+    await windowCheck('CAT-A024',p.restore);
+    await windowCheck('CAT-A023',p.maximize);
+    await windowCheck('CAT-A021',p.focus);
+    await check('CAT-A027',p.list,'window',async intent=>{const r=await runWindowAction(intent,{host});if(!/Notepad/.test(r.message))throw new Error(r.message);return {message:r.message.split('\n').length-1+' apps listed, Notepad among them'};});
+    await windowCheck('CAT-A020',p.close);
     // Separate read: Windows no longer lists a Notepad window.
     await wait(500);const still=((await host.call({action:'apps'})).windows||[]).some(w=>/notepad/i.test(w.app));
     checks.push({id:'CAT-A020',phrase:'(Windows read-back after close)',ok:!still,message:still?'Notepad is still open':'No Notepad window remains.',ms:500});
@@ -88,7 +91,7 @@ async function main(){
     finally{spawnSync('taskkill',['/IM','notepad.exe','/T','/F'],{stdio:'ignore'});}
   });
   // Finding an installed app reads the real Start menu folders.
-  await check('CAT-A030','Do I have Notepad?','app-search',async intent=>{
+  for(const phrase of ['Do I have Notepad?','Έχω το Notepad;'])await check('CAT-A030',phrase,'app-search',async intent=>{
     const dirs=[process.env.APPDATA&&path.join(process.env.APPDATA,'Microsoft','Windows','Start Menu','Programs'),process.env.ProgramData&&path.join(process.env.ProgramData,'Microsoft','Windows','Start Menu','Programs')].filter(Boolean);
     const sysroot=process.env.SystemRoot||'C:\\Windows';
     const builtIn=async source=>(source.exe||[]).some(rel=>fs.existsSync(path.join(sysroot,rel)));

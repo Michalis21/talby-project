@@ -143,7 +143,8 @@ async function runSystemAction(action,{host,openSettings,waitForLock,signal,reme
     if(typeof remembered==='function')remembered=await remembered().catch(()=>null);
     // The keyboard belongs to the app the person was typing in, not to Talby.
     const data=await host.call({action:'keyboard',layout,...(remembered?{target:{handle:remembered.handle,pid:remembered.pid}}:{})},{signal});
-    const app=data?.window?.app?` in ${data.window.app}`:'';
+    // Friendly app name: "in Notepad", not the raw process name "in notepad".
+    const app=data?.window?.app?` in ${require('./window-control.cjs').labelFor(data.window.app)}`:'';
     return data?.verified?{message:`Keyboard switched to ${name}${app}.`,kind:'system',evidence:readBack('verified')}
       :{message:`Asked Windows to switch the keyboard to ${name}${app}, but couldn’t confirm it. Press Win + Space to switch it yourself.`,kind:'system',evidence:{state:'handoff',method:'system-read-back'}};
   }
