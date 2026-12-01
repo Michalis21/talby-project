@@ -21,7 +21,33 @@ function rewriteRequest(request){
   return REWRITE.test(text)||/^(?:rewrite|change|edit|fix)\b/i.test(text)||(SELECTION_WORD.test(text)&&/\b(?:more|less|shorter|longer|simpler|formal|casual|friendly|polite|professional|grammar|spelling|typos?|tone)\b/i.test(text));
 }
 
-function writeIntent(request,{selection=null}={}){
+// "Save this as my writing style" (with a sample selected) and "forget my writing style".
+function styleRequest(request){
+  if(typeof request!=='string')return null;
+  const t=request.replace(/\s+/g,' ').trim().toLowerCase().replace(/[.!]+$/,'');
+  if(/^(?:please )?(?:forget|delete|remove|clear|reset) my (?:preferred |saved )?writing style$/.test(t))return 'forget';
+  if(/^(?:please )?(?:save|remember|use|keep|set) (?:this|that|it|the selected text|the selection) as my (?:preferred |default |usual )?(?:writing )?style$|^(?:please )?(?:learn|copy|match) my (?:writing )?style from (?:this|that|it|the selection)$|^(?:please )?(?:learn|save|remember) (?:how|the way) i write from (?:this|that|it)$/.test(t))return 'save';
+  return null;
+}
+const MIN_STYLE_WORDS=30,MAX_STYLE=400;
+// Only a short description is kept, never the sample itself.
+function normalizeStyle(value){
+  if(typeof value!=='string')return '';
+  let text=plainWriting(value).replace(/\s+/g,' ').trim();
+  text=text.replace(/^(?:writing style|style|description)\s*:\s*/i,'');
+  if(text.length>MAX_STYLE){const cut=text.slice(0,MAX_STYLE),end=cut.lastIndexOf('. ');text=(end>MAX_STYLE/2?cut.slice(0,end+1):cut).trim();}
+  return text;
+}
+function styleIntent(sample){
+  const text='Describe the writing style of the sample below in at most 60 words, written as instructions to someone who must write like this person: '
+    +'tone, formality, sentence length, punctuation and emoji habits, typical greetings and sign-offs, and British or American spelling. '
+    +'Do not quote the sample and do not mention any names, places, numbers or facts from it. Reply with only the description, as plain text.'
+    +'\n\nSample:\n<<<\n'+String(sample).normalize('NFC').replace(/\r\n?/g,'\n').slice(0,MAX_SELECTION)+'\n>>>';
+  return {type:'ai',fromWrite:true,styleSample:true,text};
+}
+const styleLine=style=>typeof style==='string'&&style.trim()?'\n\nThe person saved their own writing style. Unless the instruction asks for something else, write the way they do: '+style.trim().slice(0,MAX_STYLE):'';
+
+function writeIntent(request,{selection=null,style=null}={}){
   if(typeof request!=='string'||!request.trim())throw new Error('Say what you want Talby to write.');
   const description=request.replace(/\s+/g,' ').trim().slice(0,MAX_REQUEST);
   if(typeof selection==='string'&&selection.trim()){
@@ -29,6 +55,7 @@ function writeIntent(request,{selection=null}={}){
     const text='Rewrite the selected text below as the instruction asks. Your reply replaces the selection in the app the person is using, so reply with only the rewritten text: '
       +'no introduction, no explanation, no quotation marks around it and no Markdown formatting. Keep its meaning, names, numbers and line breaks unless the instruction asks otherwise. '
       +'Keep the language of the selected text unless the instruction asks for a translation. If the instruction only asks for corrections, change nothing else.'
+      +styleLine(/^(?:please )?(?:fix|correct|proofread)\b/i.test(description)?null:style)
       +'\n\nInstruction: '+description+'\n\nSelected text:\n<<<\n'+original+'\n>>>';
     return {type:'ai',fromWrite:true,rewrite:true,text};
   }
@@ -36,6 +63,7 @@ function writeIntent(request,{selection=null}={}){
     +'Reply with only that text: no title, no introduction, no explanation, no quotation marks around it and no Markdown formatting. '
     +'Use plain line breaks between paragraphs. Write in the language of the description unless it asks for another language. '
     +'Keep it as short as the description implies, and under 500 words.'
+    +styleLine(style)
     +'\n\nDescription: '+description;
   return {type:'ai',fromWrite:true,text};
 }
@@ -74,4 +102,4 @@ function describeRewrite({original,text,target}){
   return `Rewrote your selection in ${where} (${change}). Ctrl+Z there undoes it.`;
 }
 
-module.exports={writeIntent,plainWriting,rewriteRequest,describeRewrite,MAX_TYPED,MAX_SELECTION};
+module.exports={writeIntent,plainWriting,rewriteRequest,describeRewrite,styleRequest,styleIntent,normalizeStyle,MAX_TYPED,MAX_SELECTION,MIN_STYLE_WORDS};

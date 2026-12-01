@@ -33,7 +33,7 @@
     const dictationLive=dictation?.active===true&&['listening','executing'].includes(state.state);
     const dictationError=state.state==='error'&&!!dictation?.last&&/Copy last dictation/.test(message);
     const rewriteDone=!dictationLive&&state.state==='idle'&&/^Rewrote your selection in /u.test(message);
-    const dictationDone=rewriteDone||!dictationLive&&state.state==='idle'&&/^Typed \d+ words? into /u.test(message);
+    const dictationDone=rewriteDone||!dictationLive&&state.state==='idle'&&/^(?:Typed \d+ words? into |Saved your writing style |Forgot your writing style|There is no saved writing style)/u.test(message);
     let mode=preview?'review':focus||browserApproval||policyApproval?'approval':capturing?'listening':dictationLive?(state.state==='executing'?'working':'listening'):phase==='starting'||phase==='transcribing'?'thinking':state.state==='executing'?'working':response?.status==='streaming'?'responding':pending||planReview?'approval':state.state==='error'?'error':state.requestPending?'thinking':dictationDone?'responding':response?'responding':'idle';
     const compact=mode==='idle'||state.interaction?.compact===true&&mode==='responding'&&response?.status!=='streaming'&&response?.status!=='interrupted'&&!state.requestPending;
     if(compact)mode='idle';

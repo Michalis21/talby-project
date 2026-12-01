@@ -193,6 +193,11 @@ body.nocturne-app #modal .dictation-switch input { width: 18px; height: 18px; ac
 body.nocturne-app #modal .dictation-switch:has(input:disabled) { cursor: not-allowed; color: var(--refine-quiet); }
 body.nocturne-app #modal .dictation-settings kbd { font: 600 calc(12px + var(--refine-step))/1 "Inter Tight", "Segoe UI", sans-serif; padding: 3px 6px; border: 1px solid var(--refine-line); border-bottom-width: 2px; border-radius: 6px; background: #fff; color: var(--refine-ink); white-space: nowrap; }
 body.nocturne-app #modal .dictation-settings textarea { width: 100%; box-sizing: border-box; resize: vertical; min-height: 88px; font: calc(14px + var(--refine-step))/1.5 "Inter Tight", "Segoe UI", sans-serif; padding: 10px 12px; border-radius: 10px; }
+body.nocturne-app #modal .writing-style { margin: 14px 0 0; padding: 10px 0 2px 14px; border-left: 2px solid rgb(63 208 182 / .55); }
+body.nocturne-app #modal .writing-style figcaption { font-weight: 600; font-size: calc(13px + var(--refine-step)); }
+body.nocturne-app #modal .writing-style figcaption span { font-weight: 400; opacity: .7; margin-left: 6px; }
+body.nocturne-app #modal .writing-style blockquote { margin: 6px 0 4px; font-style: italic; line-height: 1.5; max-width: 62ch; }
+body.nocturne-app #modal .writing-style-hint { margin-top: 12px; opacity: .85; }
 body.nocturne-app #modal .dictation-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 10px; }
 body.nocturne-app #modal #dictation-status:empty, body.nocturne-app #modal #dictation-error:empty { display: none; }
 

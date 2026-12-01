@@ -2691,7 +2691,7 @@
       "name": "Rewrite selected text in place",
       "difficulty": 2,
       "permission": "privacy",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Make this more polite.",
@@ -2700,13 +2700,14 @@
         ]
       },
       "expect": null,
-      "limitations": "Write mode: select text in any app, press the Write shortcut and say how to change it. Talby copies the selection (the clipboard is put back), your own AI rewrites it, and Talby types it over the selection; Ctrl+Z in that app undoes it and “Copy original” in the pill keeps your words. Not in terminals, password fields or administrator apps. Up to 4,000 characters. Live Windows check pending.",
+      "limitations": "Write mode: select text in any app, press the Write shortcut and say how to change it. Talby copies the selection (the clipboard is put back), your own AI rewrites it, and Talby types it over the selection; Ctrl+Z in that app undoes it and “Copy original” in the pill keeps your words. Not in terminals, password fields or administrator apps. Up to 4,000 characters.",
       "dependencies": [
         "TalbySystemHost.exe",
         "AI provider (cloud or on-device)"
       ],
       "evidence": [
-        "tests/write-mode.test.cjs"
+        "tests/write-mode.test.cjs",
+        "scripts/live-actions-check.cjs"
       ]
     },
     {
@@ -2734,16 +2735,22 @@
       "name": "Save a writing style",
       "difficulty": 3,
       "permission": "low",
-      "status": "NOT STARTED",
+      "status": "IMPLEMENTED",
       "examples": {
         "en": [
-          "Save this as my preferred writing style."
+          "Save this as my preferred writing style.",
+          "Forget my writing style."
         ]
       },
       "expect": null,
-      "limitations": null,
-      "dependencies": [],
-      "evidence": []
+      "limitations": "Write mode: select 30+ words you wrote, press the Write shortcut and say “save this as my writing style”. Your own AI describes the style in under 60 words; only that description is kept (Settings › Dictation shows it, with Forget). Later Write mode writing and rewrites follow it; corrections never restyle.",
+      "dependencies": [
+        "TalbySystemHost.exe",
+        "AI provider (cloud or on-device)"
+      ],
+      "evidence": [
+        "tests/write-mode.test.cjs"
+      ]
     },
     {
       "id": 112,
