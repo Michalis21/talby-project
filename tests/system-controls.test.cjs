@@ -14,7 +14,7 @@ test('English and Greek requests become computer controls',()=>{
     ['Mute',{control:'mute'}],['Unmute the sound',{control:'unmute'}],
     ['Set brightness to 70',{control:'brightness-set',level:70}],['Make the screen dimmer',{control:'brightness-down'}],
     ['How much battery do I have left?',{control:'battery'}],['Am I charging',{control:'battery'}],
-    ['Lock my computer',{control:'lock'}],['Turn off Wi-Fi',{control:'wifi-settings'}],['Open Bluetooth settings',{control:'bluetooth-settings'}],['Turn on night light',{control:'nightlight-settings'}],
+    ['Lock my computer',{control:'lock'}],['Turn off Wi-Fi',{control:'wifi-settings',state:'off'}],['Turn Bluetooth on',{control:'bluetooth-settings',state:'on'}],['Wi-Fi settings',{control:'wifi-settings'}],['Κλείσε το wifi',{control:'wifi-settings',state:'off'}],['Open Bluetooth settings',{control:'bluetooth-settings'}],['Turn on night light',{control:'nightlight-settings'}],
     ['Βάλε την ένταση στο τριάντα',{control:'volume-set',level:30}],['Δυνάμωσε τον ήχο',{control:'volume-up'}],['Χαμήλωσε',{control:'volume-down'}],
     ['Σίγαση',{control:'mute'}],['Φωτεινότητα στο 40',{control:'brightness-set',level:40}],['Πόση μπαταρία έχω',{control:'battery'}],['Κλείδωσε τον υπολογιστή',{control:'lock'}],
   ];
@@ -87,9 +87,40 @@ test('unsupported brightness surfaces the helper message',async()=>{
   await assert.rejects(runSystemAction({type:'system',control:'brightness-up'},{host}),/doesn’t let Windows/);
 });
 
-test('settings pages open and say they did not flip the switch',async()=>{
-  const opened=[];const r=await runSystemAction({type:'system',control:'wifi-settings'},{openSettings:async uri=>opened.push(uri)});
-  assert.deepEqual(opened,['ms-settings:network-wifi']);assert.match(r.message,/Opened Wi-Fi settings/);assert.match(r.message,/can't switch/);
+test('settings pages open, and Night light says Windows keeps its switch',async()=>{
+  const opened=[];let r=await runSystemAction({type:'system',control:'wifi-settings'},{openSettings:async uri=>opened.push(uri)});
+  assert.deepEqual(opened,['ms-settings:network-wifi']);assert.equal(r.message,'Opened Wi-Fi settings.');
+  r=await runSystemAction({type:'system',control:'nightlight-settings'},{openSettings:async uri=>opened.push(uri)});
+  assert.match(r.message,/Windows doesn’t let apps flip Night light/);
+});
+
+test('Wi-Fi and Bluetooth switch for real with a read-back, and fall back to Settings honestly',async()=>{
+  const opened=[];const openSettings=async uri=>opened.push(uri);
+  const act=(control,state,radio)=>runSystemAction({type:'system',control,state},{openSettings,setRadio:async(kind,want)=>{assert.equal(kind,control==='wifi-settings'?'wifi':'bluetooth');assert.equal(want,state);if(radio instanceof Error)throw radio;return radio;}});
+  let r=await act('bluetooth-settings','on',{found:true,access:'Allowed',before:'Off',state:'On'});
+  assert.equal(r.message,'Bluetooth is on.');assert.deepEqual(r.evidence,{state:'verified',method:'system-read-back'});assert.deepEqual(opened,[]);
+  validateActionResult('system',r,{type:'system',control:'bluetooth-settings',state:'on'});
+  r=await act('bluetooth-settings','on',{found:true,access:'Allowed',before:'On',state:'On'});
+  assert.equal(r.message,'Bluetooth was already on.');
+  r=await act('wifi-settings','off',{found:true,access:'Allowed',before:'On',state:'Off'});
+  assert.match(r.message,/^Wi-Fi is off\. Cloud AI and web lookups wait/);
+  r=await act('wifi-settings','on',{found:false});
+  assert.equal(r.message,'This PC has no Wi-Fi radio Talby can switch, so I opened Wi-Fi settings.');assert.deepEqual(opened,['ms-settings:network-wifi']);
+  validateActionResult('system',r,{type:'system',control:'wifi-settings',state:'on'});
+  r=await act('bluetooth-settings','off',{found:true,access:'DeniedByUser',before:'On',state:'On'});
+  assert.match(r.message,/doesn’t let apps switch Bluetooth .*Radios/);
+  r=await act('bluetooth-settings','off',{found:true,access:'Allowed',before:'On',state:'On'});
+  assert.match(r.message,/airplane mode or a policy/);
+  r=await act('bluetooth-settings','off',new Error('timeout'));
+  assert.match(r.message,/didn’t answer, so I opened Bluetooth settings/);
+  assert.throws(()=>validateSystemStep({type:'system',control:'nightlight-settings',state:'on'}));
+  assert.throws(()=>validateSystemStep({type:'system',control:'wifi-settings',state:'maybe'}));
+});
+
+test('the radio script only ever contains fixed kinds and states',()=>{
+  const {radioScript}=require('../src/core/radios.cjs');
+  assert.match(radioScript('bluetooth','on'),/\$_\.Kind -eq 'Bluetooth'/);assert.match(radioScript('wifi','off'),/SetStateAsync\('Off'\)/);
+  assert.throws(()=>radioScript('wifi; Remove-Item C:\\','on'));assert.throws(()=>radioScript('wifi','On; calc'));
 });
 
 test('battery wording covers desktops, discharging and saver',()=>{

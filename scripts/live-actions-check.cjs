@@ -5,16 +5,19 @@
 // A control this machine cannot do (no speaker, no battery, no adjustable screen) must
 // answer honestly instead of claiming success. Windows only: run on a CI runner or a test
 // machine, not mid-work, because it changes the volume (then restores it) and opens Notepad.
-// Usage: node scripts/live-actions-check.cjs [--json out.json]
+// Usage: node scripts/live-actions-check.cjs [--json out.json] [--yes outside CI]
 require('./link-guard.cjs').assertPackageClean();
 const fs=require('node:fs'),path=require('node:path'),{spawn,spawnSync}=require('node:child_process');
 const {performance}=require('node:perf_hooks');
 if(process.platform!=='win32'){console.error('Run this on Windows.');process.exit(2);}
+// It really switches Wi-Fi off and changes the volume: only on CI, or when asked with --yes.
+if(!process.env.CI&&!process.argv.includes('--yes')){console.error('This check changes real settings (Wi-Fi, Bluetooth, volume). Run it on CI, or add --yes on a test machine.');process.exit(2);}
 const root=path.resolve(__dirname,'..');
 const {parseIntent}=require(path.join(root,'src/core/intent.cjs'));
 const {SystemHost,runSystemAction}=require(path.join(root,'src/core/system-controls.cjs'));
 const {runWindowAction}=require(path.join(root,'src/core/window-control.cjs'));
 const {runAppSearch}=require(path.join(root,'src/core/installed-apps.cjs'));
+const {setRadio,closeRadios}=require(path.join(root,'src/core/radios.cjs'));
 const {stopwatchStep}=require(path.join(root,'src/core/everyday-commands.cjs'));
 const host=new SystemHost({resources:path.join(root,'desktop'),manifest:require(path.join(root,'src/system-host-manifest.json'))});
 const checks=[];
@@ -60,7 +63,10 @@ async function main(){
   });
   // Settings handoffs: the exact ms-settings page is requested; nothing else changes.
   for(const [id,phrase,uri] of [['CAT-A031','Open my settings.','ms-settings:'],['CAT-A035','Turn Wi-Fi off.','ms-settings:network-wifi'],['CAT-A036','Turn Bluetooth on.','ms-settings:bluetooth'],['CAT-A037','Enable Night Light.','ms-settings:nightlight'],['CAT-A031','Άνοιξε τις ρυθμίσεις','ms-settings:']])
-    await check(id,phrase,'system',async intent=>{let opened=null;const r=await runSystemAction(intent,{host,openSettings:async u=>{opened=u;}});if(opened!==uri)throw new Error(`opened ${opened}, expected ${uri}`);return {outcome:'handoff',message:r.message};});
+    await check(id,phrase,'system',async intent=>{let opened=null;const r=await runSystemAction(intent,{host,setRadio,openSettings:async u=>{opened=u;}});
+      // A real radio is switched and read back; without one, Talby must open exactly the right page.
+      if(r.evidence?.state==='verified'&&r.evidence.method==='system-read-back')return {message:r.message};
+      if(opened!==uri)throw new Error(`opened ${opened}, expected ${uri}`);return {outcome:'handoff',message:r.message};});
 
   // Windows: a real Notepad window, controlled by name and read back by the helper,
   // once with English phrases and once with Greek ones.
@@ -102,6 +108,7 @@ async function main(){
 }
 
 main().catch(error=>{checks.push({id:'run',phrase:'',ok:false,message:error.message});}).finally(()=>{
+  closeRadios();
   const json=process.argv.indexOf('--json');if(json>0)fs.writeFileSync(process.argv[json+1],JSON.stringify({node:process.version,os:require('node:os').release(),checks},null,2));
   const lines=['## Live Windows actions','',...checks.map(c=>`- ${c.ok?'✅':'❌'} ${c.id} “${c.phrase}” → ${c.outcome&&c.outcome!=='verified'?`[${c.outcome}] `:''}${c.message} (${c.ms??0} ms)`)];
   const failed=checks.filter(c=>!c.ok).length;lines.push('',`${checks.length-failed}/${checks.length} passed`);
