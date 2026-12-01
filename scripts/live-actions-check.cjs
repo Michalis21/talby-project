@@ -177,6 +177,14 @@ async function main(){
     if(intent.mode!=='verify')throw new Error('mode '+intent.mode);
     const r=await runResearch(intent,{fetch});if(!/\[1\] .+ — https:\/\/en\.wikipedia\.org\/wiki\//.test(r.message))throw new Error(r.message.slice(0,300));
     return {message:'verify mode, '+(r.message.match(/^\[\d\] /gm)||[]).length+' cited sources; first: '+r.message.split('\n')[1].slice(0,100)};});
+  await check('CAT-A131','Research the history of the euro and create a detailed report with sources.','research',async intent=>{
+    const dir=require('./safe-temp.cjs').makeTempDir('talby-report');let file=null;
+    try{
+      const r=await runResearch(intent,{fetch,saveReport:async(name,markdown)=>{file=path.join(dir,name);fs.writeFileSync(file,markdown,{flag:'wx'});return {name,path:file};}});
+      const text=fs.readFileSync(file,'utf8');const sources=(text.match(/^\d+\. \[.+\]\(https:\/\/en\.wikipedia\.org\/wiki\/.+\)$/gm)||[]).length;
+      if(!/^# /.test(text)||sources<3||!/^Saved your report/.test(r.message))throw new Error(r.message.slice(0,300));
+      return {message:r.message.split('\n')[0]+' File read back with '+sources+' linked sources.'};
+    }finally{require('./safe-temp.cjs').removeTempDir(dir);}});
   await check('CAT-A046','What is the weather in Athens today?','weather',async intent=>{
     const r=await runWeather(intent,{fetch,home:null,saveHome:async()=>{}});if(!/Athens/.test(r.message)||!/Open-Meteo/.test(r.message))throw new Error(r.message);return {message:r.message.split('\n')[0]};});
   await check('CAT-A047','Will it rain in London tomorrow afternoon?','weather',async intent=>{

@@ -158,6 +158,20 @@ protocol.registerSchemesAsPrivileged([{scheme:'talby',privileges:{standard:true,
 const reports=new Map();let selectedFile=null,smokeIO=null;
 let workflowHistory=null,pausableWorkflow=null,windowsApps=null,actionDiagnostics=null,standardSpeech=null;
 // The smoke test keeps its notes inside the isolated profile.
+// Research reports go to Documents\Talby reports as new files: "Euro.md", then "Euro (2).md",
+// never overwriting. The file is read back before Talby says it is saved.
+async function saveResearchFile(name,markdown){
+  const dir=smokeMode?path.join(app.getPath('userData'),'smoke-reports'):path.join(app.getPath('documents'),'Talby reports');
+  await fs.promises.mkdir(dir,{recursive:true});
+  const ext=path.extname(name),stem=name.slice(0,name.length-ext.length);
+  for(let i=1;i<=50;i++){
+    const file=path.join(dir,i===1?name:`${stem} (${i})${ext}`);
+    try{await fs.promises.writeFile(file,markdown,{encoding:'utf8',flag:'wx'});}catch(error){if(error.code==='EEXIST')continue;throw error;}
+    if(await fs.promises.readFile(file,'utf8')!==markdown)throw Object.assign(new Error('Talby saved the report but could not read it back. Check Documents › Talby reports.'),{mayHaveRun:true});
+    return {name:path.basename(file),path:file};
+  }
+  throw new Error('There are already 50 reports with that name in Documents › Talby reports.');
+}
 function notesFile(){if(smokeMode)return path.join(app.getPath('userData'),'smoke-notes',QUICK_NOTES_FILE);return path.join(app.getPath('documents'),QUICK_NOTES_FILE);}
 function smokeSelection(kind){
   if(!smokeMode||!smokeIO?.[kind])return null;
@@ -714,8 +728,8 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
     if(intent.type==='repeat'){const messages=currentChat()?.messages||[];const last=[...messages].reverse().find(m=>m.role==='assistant'&&m.status!=='streaming'&&m.kind!=='repeat');if(!last)throw Object.assign(new Error('There’s nothing to repeat yet.'),{notStarted:true});return {message:last.text,kind:'repeat'};}
     // Research: sources from Wikipedia, written up by the person's own AI (free cloud first, then this PC).
     if(intent.type==='research'){runtime.set('executing','Reading the sources…');
-      return runResearch(intent,{fetch:(url,options)=>net.fetch(url,options),signal,ask:async(prompt,{signal})=>{
-        runtime.set('executing','Writing your brief with citations…');
+      return runResearch(intent,{fetch:(url,options)=>net.fetch(url,options),signal,saveReport:saveResearchFile,ask:async(prompt,{signal})=>{
+        runtime.set('executing',intent.mode==='report'?'Writing your report with citations…':'Writing your brief with citations…');
         if(normalizeMode(db.settings.routeMode)!=='local'&&freeCloud?.usable()===true){try{return (await freeCloud.ask(prompt,[],signal)).answer;}catch(error){if(signal.aborted)throw error;}}
         if(localEngine()?.installed()===true){const answer=await localEngine().ask(prompt,[],signal,{},()=>{});noteLocalUse();return answer;}
         return null;}});}

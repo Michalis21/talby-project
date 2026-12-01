@@ -71,3 +71,32 @@ test('Greek topics use the Greek Wikipedia',async()=>{
   const seen=[];await runResearch({type:'research',mode:'brief',topic:'Κρήτη'},{fetch:wiki([{pageid:9,title:'Κρήτη',extract:'Η Κρήτη είναι νησί.',fullurl:'https://el.wikipedia.org/wiki/K'}],seen)});
   assert.ok(seen[0].url.startsWith('https://el.wikipedia.org/w/api.php?'));
 });
+
+test('a research report is recognised only for public topics and asks for sources explicitly',()=>{
+  assert.deepEqual(parseIntent('Research the history of the euro and create a detailed report with sources.'),{type:'research',mode:'report',topic:'the history of the euro'});
+  assert.deepEqual(parseIntent('Write a research report about the Roman Empire'),{type:'research',mode:'report',topic:'the Roman Empire'});
+  assert.deepEqual(parseIntent('Create a detailed report on solar panels with sources'),{type:'research',mode:'report',topic:'solar panels'});
+  // Plain writing and the person's own material stay with the AI.
+  for(const text of ['Create a detailed report on solar panels','Write a report on my meeting','Make a report about sales in Q3'])assert.equal(parseIntent(text).type,'ai',text);
+  assert.equal(parseIntent('Research this topic and create a detailed report with sources.').type,'clarify');
+});
+
+test('a report reads more sources, is saved as a new Markdown file, and cites every source',async()=>{
+  let prompt='',saved=null,seen=[];
+  const r=await runResearch({type:'research',mode:'report',topic:'history of the euro'},{fetch:wiki(PAGES,seen),now:new Date('2026-12-01T10:00:00Z'),
+    ask:async p=>{prompt=p;return '## Overview\nThe euro launched in 1999 [1].\n\n## Summary\nCash followed in 2002 [2].';},
+    saveReport:async(name,markdown)=>{saved={name,markdown};return {name,path:'C:\\x\\'+name};}});
+  assert.match(prompt,/detailed research report/);assert.match(prompt,/## Key facts/);
+  assert.ok(seen.some(s=>/srlimit=6/.test(s.url)),'asks Wikipedia for six sources');
+  assert.equal(saved.name,'history of the euro.md');
+  assert.match(saved.markdown,/^# History of the euro\n\n_Research report by Talby, 2026-12-01\./);
+  assert.match(saved.markdown,/## Overview\nThe euro launched in 1999 \[1\]\./);
+  assert.match(saved.markdown,/## Sources\n\n1\. \[[^\]]+\]\(https:\/\/en\.wikipedia\.org\/wiki\/[^)]+\)/);
+  assert.match(r.message,/^Saved your report on “history of the euro” to Documents › Talby reports › history of the euro\.md \(\d+ words, \d sources\)\./);
+  validateActionResult('research',r,{type:'research',mode:'report',topic:'history of the euro'});
+  // Without AI the report is still saved, built from the sources' own lines, and says so.
+  const plain=await runResearch({type:'research',mode:'report',topic:'euro'},{fetch:wiki(PAGES),saveReport:async(name,markdown)=>{saved={name,markdown};return {name};}});
+  assert.match(saved.markdown,/Written without AI/);assert.match(plain.message,/without AI\)/);
+  const {safeFileName}=require('../src/core/research.cjs');
+  assert.equal(safeFileName('a/b: c?*'),'a b c');assert.equal(safeFileName('...'),'Research report');assert.equal(safeFileName('x'.repeat(200)).length,80);
+});
