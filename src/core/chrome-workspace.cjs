@@ -247,6 +247,27 @@ class ChromeWorkspace extends EventEmitter{
     if(response.exceptionDetails||!result)throw new Error('Chrome could not confirm the page action.');
     return result;
   }
+  // Tab tools: close or bring forward pages in Talby's own Chrome window, then read Chrome's
+  // own tab list back. Never closes the last tab (that would close the window).
+  async manageTabs(op,targetIds,signal){
+    const pipe=this.pipe,epoch=this.epoch;
+    const check=()=>{signal?.throwIfAborted();if(!pipe||pipe.closed||pipe!==this.pipe||!this.active||epoch!==this.epoch)throw refused('Chrome access changed. Turn on Chrome access and try again.');};
+    const open=async()=>new Set((await pipe.send('Target.getTargets',undefined,undefined,signal)).targetInfos.filter(tab=>ordinaryPage(tab,this.context)).map(tab=>tab.targetId));
+    check();
+    const before=await open();check();
+    if(!targetIds.length||targetIds.some(id=>!before.has(id)))throw Object.assign(refused('A tab changed before Talby could use it. Review the tabs again.'),{notStarted:true});
+    if(op==='focus'){
+      await pipe.send('Target.activateTarget',{targetId:targetIds[0]},undefined,signal);check();
+      return {focused:true};
+    }
+    if(targetIds.length>=before.size)throw Object.assign(refused('Talby keeps at least one tab open in Talby Chrome.'),{notStarted:true});
+    for(const id of targetIds){check();await pipe.send('Target.closeTarget',{targetId:id},undefined,signal).catch(()=>{});}
+    // Chrome closes tabs a moment later; read its list until they are gone (up to 2 s).
+    let after=before;
+    for(let i=0;i<20;i++){check();after=await open();if(targetIds.every(id=>!after.has(id)))break;await new Promise(r=>setTimeout(r,100));}
+    this.refresh(epoch).catch(()=>{});
+    return {closed:targetIds.filter(id=>!after.has(id)).length,left:after.size};
+  }
   suspend(){
     this.epoch++;this.active=false;clearInterval(this.poll);
     for(const session of this.sessions.values())this.detach(session);

@@ -70,6 +70,7 @@ function pageQuestion(text){
   if(/^(?:what are|give me|list|tell me) (?:the )?(?:key|main|most important) (?:points|arguments|ideas|takeaways|facts)(?: (?:of|in|from) (?:this|the) (?:article|page|tab))?$/.test(f))return t;
   return null;
 }
+const {parseTabCommand,validateTabStep}=require('./tab-tools.cjs');
 // "Compare these three products", "compare these companies by features, pricing and
 // limitations", "summarize everything I have open": several open pages at once.
 const WEB_THINGS='(?:pages|tabs|products|sites|websites|articles|options|offers|plans|companies|services|tools|apps|deals|listings|models|phones|laptops|hotels|flights|reviews|courses|cars|subscriptions|providers|brands|items)';
@@ -85,6 +86,8 @@ function tabsCommand(text){
 function parseBrowserCommand(clean,websites={}){
   const several=tabsCommand(clean);
   if(several)return several;
+  const tabs=parseTabCommand(clean);
+  if(tabs)return tabs;
   const capture=captureCommand(clean,websites);
   if(capture)return capture;
   const question=pageQuestion(clean);
@@ -102,6 +105,7 @@ function parseBrowserCommand(clean,websites={}){
   return null;
 }
 function validateBrowserStep(step){
+  const tabStep=validateTabStep(step);if(tabStep)return tabStep;
   if(!['browser-tabs','browser-read','browser-capture','browser-click','browser-type','browser-scroll'].includes(step.type))return null;
   const out={type:step.type};
   if(['browser-read','browser-capture'].includes(step.type)&&step.tab!==undefined){if(!Number.isInteger(step.tab)||step.tab<1||step.tab>20)throw new Error('Choose a shared browser tab between 1 and 20.');out.tab=step.tab;}

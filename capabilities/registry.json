@@ -3003,16 +3003,23 @@
       "name": "Manage tabs",
       "difficulty": 2,
       "permission": "modify",
-      "status": "NOT STARTED",
+      "status": "IMPLEMENTED",
       "examples": {
         "en": [
           "Close the tabs I no longer need."
         ]
       },
-      "expect": null,
-      "limitations": null,
-      "dependencies": [],
-      "evidence": []
+      "expect": {
+        "type": "browser-manage",
+        "op": "tidy"
+      },
+      "limitations": "Works on Talby Chrome's tabs: “close the tabs I no longer need” closes duplicate tabs and finished search pages; also “close the duplicate tabs”, “close the YouTube tabs”, “close all other tabs” and “switch to the Gmail tab”. The review names each tab; Chrome's own tab list is read back after closing, and one tab always stays open. Tabs in your everyday Chrome are not touched. Grouping tabs isn't possible yet. Live Windows check pending.",
+      "dependencies": [
+        "Talby Chrome (Chrome access on)"
+      ],
+      "evidence": [
+        "tests/tab-tools.test.cjs"
+      ]
     },
     {
       "id": 122,
