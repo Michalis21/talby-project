@@ -184,3 +184,11 @@ test('named searches target the registered Spotify package when standalone is ab
   assert.deepEqual(calls.filter(x=>x.action==='launch-package'),[{action:'launch-package',target:'spotify',uri}]);
   assert.deepEqual(sent,[]);
 });
+
+test('a slow first Chrome window (about 8 s, seen on a fresh PC) is still confirmed, not reported as uncertain',async()=>{
+  // before-launch look, then four empty looks (1.9 s apart on the fake clock), then the window
+  const {apps,sent}=setup([false,false,false,false,false,true]);
+  const prepared=await apps.prepare('chrome');
+  assert.deepEqual(await apps.open(prepared),{existing:false,verified:true});
+  assert.equal(sent.length,1);
+});
