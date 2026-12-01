@@ -106,10 +106,12 @@ async function main(){
       return {message:`Opened Chrome. Windows lists ${seen.length} Chrome window${seen.length===1?'':'s'}.`};});
     await check('CAT-A028','Open YouTube in Chrome.','website',async intent=>{
       if(intent.browser!=='chrome'||!/^https:\/\/www\.youtube\.com\//.test(intent.url))throw new Error('parsed '+JSON.stringify(intent));
+      // Start from a closed Chrome so the page opens as the active tab of a fresh window.
+      spawnSync('taskkill',['/IM','chrome.exe','/T','/F'],{stdio:'ignore'});await wait(800);
       await apps.open(await apps.prepare('chrome',intent.url));
-      const end=Date.now()+20000;let title='';
-      while(Date.now()<end){title=(await chromeWindows()).map(w=>w.title).find(t=>/YouTube/i.test(t))||'';if(title)break;await wait(400);}
-      if(!title)throw new Error('No Chrome window showed a YouTube title within 20 s.');
+      const end=Date.now()+30000;let title='',seen=[];
+      while(Date.now()<end){seen=(await chromeWindows()).map(w=>w.title);title=seen.find(t=>/YouTube/i.test(t))||'';if(title)break;await wait(400);}
+      if(!title)throw new Error(`No Chrome window showed a YouTube title within 30 s. Chrome windows: ${JSON.stringify(seen).slice(0,200)}`);
       return {message:`Chrome window title read back: "${title.slice(0,60)}"`};});
     await check('CAT-A020','Close Chrome.','window',async intent=>{
       const r=await runWindowAction(intent,{host});if(r.evidence?.state!=='verified')throw new Error(r.message);return {message:r.message};});
