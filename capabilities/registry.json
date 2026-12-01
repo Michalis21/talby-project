@@ -2927,16 +2927,22 @@
       "name": "Search browser history",
       "difficulty": 2,
       "permission": "privacy",
-      "status": "NOT STARTED",
+      "status": "IMPLEMENTED",
       "examples": {
         "en": [
           "Find the website I visited last week about AI."
         ]
       },
-      "expect": null,
-      "limitations": null,
-      "dependencies": [],
-      "evidence": []
+      "expect": {
+        "type": "history-search"
+      },
+      "limitations": "Searches page titles and addresses in Chrome, Edge and Brave history on this PC (a private copy is read and deleted at once; nothing is sent, no AI). Understands today, yesterday, this or last week and month; with no time it looks back three months. One clear match opens in your browser, otherwise up to six matches are listed as links. Firefox is not read. Live Windows check pending.",
+      "dependencies": [
+        "Chrome, Edge or Brave history on this PC"
+      ],
+      "evidence": [
+        "tests/browser-history.test.cjs"
+      ]
     },
     {
       "id": 120,

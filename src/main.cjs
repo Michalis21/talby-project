@@ -112,7 +112,7 @@ const clipboardState={undo:undefined};
 const clipHistory=new ClipboardHistory({read:()=>clipboard.readText(),formats:()=>clipboard.availableFormats()});let clipHistoryTimer=null;
 function syncClipHistoryTimer(){if(clipHistory.on&&!clipHistoryTimer){clipHistoryTimer=setInterval(()=>{if(clipHistory.poll())broadcast();},1000);clipHistoryTimer.unref?.();}else if(!clipHistory.on&&clipHistoryTimer){clearInterval(clipHistoryTimer);clipHistoryTimer=null;}}
 const {stopwatchStep,humanDuration}=require('./core/everyday-commands.cjs');let stopwatchState=null;
-const {toGreek}=require('./core/reply-language.cjs');const {fromGreeklish}=require('./core/greeklish.cjs');const {DictationSession,cleanDictation,normalizeDictionary,describeResult,dictationStyle,expandSnippet}=require('./core/dictation.cjs');const {runSiteFind,runBookmarkSearch,readBookmarks}=require('./core/site-finder.cjs');const {parseCorrection,planCorrection,describeCorrection,MAX_AGE_MS:CORRECTION_AGE_MS}=require('./core/dictation-corrections.cjs');const {writeIntent,plainWriting,rewriteRequest,describeRewrite,styleRequest,styleIntent,normalizeStyle,MAX_SELECTION,MIN_STYLE_WORDS}=require('./core/write-mode.cjs');const {watchHold,shortcutKey}=require('./core/hold-to-talk.cjs');
+const {toGreek}=require('./core/reply-language.cjs');const {fromGreeklish}=require('./core/greeklish.cjs');const {DictationSession,cleanDictation,normalizeDictionary,describeResult,dictationStyle,expandSnippet}=require('./core/dictation.cjs');const {runSiteFind,runBookmarkSearch,readBookmarks}=require('./core/site-finder.cjs');const {runHistorySearch,readHistory}=require('./core/browser-history.cjs');const {parseCorrection,planCorrection,describeCorrection,MAX_AGE_MS:CORRECTION_AGE_MS}=require('./core/dictation-corrections.cjs');const {writeIntent,plainWriting,rewriteRequest,describeRewrite,styleRequest,styleIntent,normalizeStyle,MAX_SELECTION,MIN_STYLE_WORDS}=require('./core/write-mode.cjs');const {watchHold,shortcutKey}=require('./core/hold-to-talk.cjs');
 const desktopEvidence=require('./core/desktop-evidence.cjs');
 const {AgentPlans,compactCatalog,proposalSchema,parseProposal}=require('./core/agent-plan.cjs');const {explicitAction}=require('./core/command-request.cjs');const agentPlans=new AgentPlans();
 const {sourceDigest}=require('./core/build-identity.cjs');
@@ -781,6 +781,7 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
     }
     // Quick notes go straight to Documents\Talby notes.md: no picker, read back before Talby says so.
     if(intent.type==='note'){signal.throwIfAborted();return runQuickNote(intent.text,{file:notesFile()});}
+    if(intent.type==='history-search'){runtime.set('executing','Looking through your browser history…');return runHistorySearch(intent,{history:range=>readHistory(range),open:async url=>{checkPermission?.();await shell.openExternal(url);}});}
     if(intent.type==='bookmark-search'){runtime.set('executing','Looking through your bookmarks…');return runBookmarkSearch(intent,{bookmarks:()=>readBookmarks()});}
     if(intent.type==='site-find'){runtime.set('executing','Looking through your bookmarks…');return runSiteFind(intent,{bookmarks:()=>readBookmarks(),open:async url=>{checkPermission?.();await shell.openExternal(url);}});}
     if(intent.type==='notes'){runtime.set('executing',intent.op==='open'?'Opening your notes…':'Reading your notes…');return runNotes(intent,{file:notesFile(),openPath:file=>shell.openPath(file)});}
@@ -1728,6 +1729,14 @@ app.whenReady().then(async()=>{
       assert('Native activation shortcut registered (isolated test binding)',shortcutReady);
       await command('Set a timer for one second');
       assert('Real local timer created',snapshot().timers.some(t=>t.seconds===1));
+      {const histRoot=fs.mkdtempSync(path.join(app.getPath('temp'),'talby-history-'));try{
+        const profile=path.join(histRoot,'Microsoft','Edge','User Data','Default');fs.mkdirSync(profile,{recursive:true});
+        const {DatabaseSync}=require('node:sqlite'),fixture=new DatabaseSync(path.join(profile,'History'));
+        fixture.exec('CREATE TABLE urls(id INTEGER PRIMARY KEY,url TEXT,title TEXT,visit_count INTEGER NOT NULL DEFAULT 0,last_visit_time INTEGER NOT NULL,hidden INTEGER NOT NULL DEFAULT 0)');
+        fixture.prepare('INSERT INTO urls(url,title,visit_count,last_visit_time) VALUES (?,?,?,?)').run('https://example.com/solar','Solar panels explained',2,(BigInt(Math.floor(Date.now()/1000)-3600)+11644473600n)*1000000n);fixture.close();
+        const found=await readHistory({from:Date.now()-86400000,to:Date.now()+1,localAppData:histRoot,tmp:histRoot});
+        assert('Browser history is read locally from a private copy in the real app',found.browsers===1&&found.pages.length===1&&found.pages[0].title==='Solar panels explained'&&Math.abs(found.pages[0].at-(Date.now()-3600000))<5000);
+      }finally{const parts=['Microsoft','Edge','User Data','Default'];try{fs.rmSync(path.join(histRoot,...parts,'History'),{force:true});for(let i=parts.length;i>0;i--)fs.rmdirSync(path.join(histRoot,...parts.slice(0,i)));fs.rmdirSync(histRoot);}catch{}}}
       assert('A real local action does not load the unused language model',localAI.child===null&&localAI.state!=='loading');
       await new Promise(resolve=>setTimeout(resolve,1800));
       assert('Real timer expired and completion recorded',snapshot().timers.length===0&&currentChat().messages.some(m=>m.text==='Your 1-second timer is complete.'));
