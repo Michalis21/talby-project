@@ -1,39 +1,43 @@
 # Talby release-readiness master register
 
-Single source of truth for release readiness. Re-scored 29 November 2026 against r7.0 (1.0.0-rc.47-dev.20). The CSV next to this file holds the same rows for sorting.
+Single source of truth for release readiness. Re-scored 01 December 2026 against r7.3 on GitHub (1.0.0-rc.47-dev.23). The CSV next to this file holds the same rows for sorting.
 
-**330 items.** Verified: 67, Implemented: 180, In progress: 5, Not started: 38, Blocked: 40.
+**330 items.** Verified: 69, Implemented: 182, In progress: 4, Not started: 37, Blocked: 38.
 
-**Readiness score:** 59% overall, 74% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 75, of which Blocked 10 (owner or guardian actions).
+**Readiness score:** 60% overall, 75% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 74, of which Blocked 9 (owner or guardian actions).
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
-| P0 | 49 | 60 | 4 | 1 | 10 |
-| P1 | 18 | 112 | 1 | 5 | 7 |
-| P2 | 0 | 8 | 0 | 32 | 23 |
+| P0 | 50 | 61 | 3 | 1 | 9 |
+| P1 | 18 | 113 | 1 | 5 | 6 |
+| P2 | 1 | 8 | 0 | 31 | 23 |
 
-Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks. "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
+Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
 
 Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.
 
-## Changes in this re-score (r7.0 (1.0.0-rc.47-dev.20))
+## Changes in this re-score (r7.3 on GitHub (1.0.0-rc.47-dev.23))
 
+- REPO-001: Blocked → Implemented
+- REPO-003: In progress → Verified
+- REPO-007: Not started → Verified
+- REPO-010: Blocked → Implemented
 
 
 ## Repository & source control
 
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
-| REPO-001 | One canonical source repository exists (GitHub, private) holding the full Talby tree, not zip drops | P0 | Blocked | CONN: no GitHub repository attached to the project; source lives in zips and on D:\Talby-dev | Owner creates or attaches repo | Repo attached, default branch protected, r5.3 pushed | Lost work (Documents\Codex Talby was lost 28 Nov) |
+| REPO-001 | One canonical source repository exists (GitHub, private) holding the full Talby tree, not zip drops | P0 | Implemented | CONN 1 Dec: private repository Michalis21/talby-project holds the full r7.3 tree plus the files the zips had left out; saved to the Talby project for every thread. Branch protection and rulesets need GitHub Pro for private repositories, so main is protected by convention (changes by pull request with green CI) | Owner creates or attaches repo | Repo attached, default branch protected, r5.3 pushed | Lost work (Documents\Codex Talby was lost 28 Nov) |
 | REPO-002 | Every release candidate is identified by an exact source hash or commit | P0 | Implemented | SOURCE_MANIFEST.json regenerated for every build, r6.9 included (0 mismatched); scripts/benchmark/build-hash.cjs |  | Manifest regenerated for r5.3 and matches tree | Untraceable builds |
-| REPO-003 | Off-machine backup of the source exists in two places | P0 | In progress | Every build zip, patch and SHA256 is in project files (r5.3 to r6.7); D:\Talby-dev backup. Needs the repository | Repo | Repo + project-files copy both current | Single point of loss |
-| REPO-004 | Secret scanning and push protection enabled on the repository | P1 | Blocked | No repo yet | Repo | GitHub settings show both enabled | Leaked keys |
+| REPO-003 | Off-machine backup of the source exists in two places | P0 | Verified | CONN 1 Dec: private GitHub repository Michalis21/talby-project (r7.3 onward, every change by pull request) plus every build zip, patch and SHA256 in project files | Repo | Repo + project-files copy both current | Single point of loss |
+| REPO-004 | Secret scanning and push protection enabled on the repository | P1 | Blocked | Secret scanning and push protection on private repositories need the paid GitHub Secret Protection add-on. CI runs npm audit; REPO-005 grep stays the guard | Repo | GitHub settings show both enabled | Leaked keys |
 | REPO-005 | No secrets committed in source | P0 | Verified | T: grep for sk_live/sk_test/sk-ant/private keys found none; Firebase web key is public by design |  | Scan clean | Credential leak |
 | REPO-006 | Firebase web API key restricted to Identity Toolkit and Secure Token APIs | P1 | Blocked | src/service-config.json carries the public key; restriction is a Google Cloud console setting | Owner Google Cloud access | Key restrictions visible in console | Quota abuse on the Firebase project |
-| REPO-007 | Snapshot zips include all files the tests need (server admin assets, release-acceptance script) | P2 | Not started | T: 2 failures are zip-only (missing server/admin/, scripts/release-acceptance.cjs) |  | Full suite green from the zip alone | Misleading red results |
+| REPO-007 | Snapshot zips include all files the tests need (server admin assets, release-acceptance script) | P2 | Verified | CI 1 Dec: restored scripts/check.cjs, preview.cjs, seal-*.cjs, release-acceptance.cjs, server/admin, docs/release-1.0, browser extension files (byte-exact to src/browser-resources.json) and tests/fixtures/desktop/WindowFixture.cs; the zip-only failures are gone |  | Full suite green from the zip alone | Misleading red results |
 | REPO-008 | Dependency audit clean for app and gateway | P0 | Verified | T: npm audit 0 vulnerabilities (app, gateway) |  | Re-run per release | Known CVEs shipped |
 | REPO-009 | Electron on a supported major version | P0 | Verified | package.json electron 45.0.0 |  | Within the latest three majors at release | Unpatched Chromium |
-| REPO-010 | Continuous integration runs the suite on a Windows runner per push | P1 | Blocked | No repo, so no Actions | Repo | Green Windows workflow on main | Regressions reach the PC unseen |
+| REPO-010 | Continuous integration runs the suite on a Windows runner per push | P1 | Implemented | .github/workflows/ci.yml: Linux engine/gateway/audio, Linux rendered UI and Electron, and windows-latest helpers + full suite on every pull request and push to main; stale C# helpers are rebuilt and committed by the Windows job. Verified once green on main | Repo | Green Windows workflow on main | Regressions reach the PC unseen |
 
 ## Core engine & routing
 
