@@ -2717,7 +2717,7 @@
       "name": "Correct dictated words",
       "difficulty": 2,
       "permission": "privacy",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Replace the last sentence with I will be there at five.",
@@ -2726,12 +2726,13 @@
         ]
       },
       "expect": null,
-      "limitations": "Said with the dictation or Write shortcut right after Talby typed (within 10 minutes, same window). Talby selects back only what it typed, reads the selection and changes it only if it still matches; otherwise nothing changes. Last sentence, last word or the whole last dictation. English phrases. Live Windows check pending.",
+      "limitations": "Said with the dictation or Write shortcut right after Talby typed (within 10 minutes, same window). Talby selects back only what it typed, reads the selection and changes it only if it still matches; otherwise nothing changes. Last sentence, last word or the whole last dictation. English phrases.",
       "dependencies": [
         "TalbySystemHost.exe"
       ],
       "evidence": [
-        "tests/dictation-corrections.test.cjs"
+        "tests/dictation-corrections.test.cjs",
+        "scripts/live-actions-check.cjs"
       ]
     },
     {
