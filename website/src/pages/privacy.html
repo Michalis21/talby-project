@@ -1,0 +1,69 @@
+<!-- {"path": "/privacy/", "current": "privacy-page", "title": "Privacy · Talby", "description": "How the Talby website and the Talby Windows app handle your data: what stays on your PC, what can leave it and why, and how to delete it."} -->
+<section class="page-head" aria-labelledby="pr-h">
+  <div class="narrow">
+    <p class="eyebrow">Privacy</p>
+    <h1 id="pr-h">Privacy at Talby</h1>
+    <p class="lede">Plain language, no surprises. This page explains what this website collects (almost nothing) and how the Talby app handles your data.</p>
+    <p class="muted small">Last updated 29 November 2026</p>
+  </div>
+</section>
+<div class="narrow prose">
+  <div class="notice"><div><p>Talby is in preview. The formal privacy policy for the public release is being reviewed and will replace this page when Talby launches. Everything below describes how the website and the current app actually work.</p></div></div>
+
+  <h2 id="website">This website</h2>
+  <ul>
+    <li><strong>No cookies, analytics or trackers.</strong> The site has no cookie banner because it sets no cookies and loads no third-party scripts, fonts or images.</li>
+    <li><strong>Hosting.</strong> The site is served by Cloudflare. Like any web host, Cloudflare processes your IP address and basic request details to deliver pages and protect against abuse. See <a href="https://www.cloudflare.com/privacypolicy/" rel="noopener noreferrer">Cloudflare's privacy policy</a>.</li>
+    <li><strong>The demo</strong> on the home page is an animation. It never asks for your microphone, and the site sends nothing anywhere.</li>
+    <li><strong>Email.</strong> If you email us, we use your message and address only to reply, and delete them when they're no longer needed.</li>
+  </ul>
+
+  <h2 id="app">The Talby app: the short version</h2>
+  <ul>
+    <li>Talby works on your PC first. Your voice is turned into text on your computer. <strong>Audio never leaves your PC.</strong></li>
+    <li><strong>No account</strong> is needed for voice, actions, dictation, Write mode or on-device AI.</li>
+    <li><strong>No ads and no tracking.</strong> The app has no analytics, advertising or tracking code.</li>
+    <li><strong>Cloud AI is optional,</strong> and only general questions are sent.</li>
+  </ul>
+
+  <h2 id="stays">What stays on your PC</h2>
+  <div class="table-scroll"><table>
+    <thead><tr><th scope="col">What</th><th scope="col">Where</th><th scope="col">Leaves your PC?</th></tr></thead>
+    <tbody>
+      <tr><td>Microphone audio</td><td>Only in memory while you speak</td><td>Never</td></tr>
+      <tr><td>Conversations and transcripts</td><td>Your Talby folder</td><td>Only a general question you choose to send to cloud AI</td></tr>
+      <tr><td>Things you ask Talby to remember</td><td>Encrypted on your PC</td><td>No</td></tr>
+      <tr><td>Files and folders you approve</td><td>Where they already are</td><td>No</td></tr>
+      <tr><td>Settings, word list, diagnostics</td><td>Your Talby folder</td><td>Only if you send feedback yourself</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2 id="leaves">What can leave your PC, and why</h2>
+  <div class="table-scroll"><table>
+    <thead><tr><th scope="col">When</th><th scope="col">What is sent</th><th scope="col">To whom</th></tr></thead>
+    <tbody>
+      <tr><td>You connect free cloud AI (optional)</td><td>Hard, general questions only. Never personal text, files or actions. Talby asks for providers that don't keep or train on the data.</td><td>OpenRouter, through <strong>your own</strong> OpenRouter account, and the model provider it routes to</td></tr>
+      <tr><td>Talby downloads a speech or AI model</td><td>Your IP address, as with any download</td><td>The model's host, for example Hugging Face or GitHub</td></tr>
+      <tr><td>You send feedback</td><td>Only what you see in the preview and choose to send. Your user name, home folder, emails and keys are hidden.</td><td>{{email}}, by your own email</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2 id="choices">Your choices</h2>
+  <ul>
+    <li>Turn the microphone, the wake word and cloud AI off at any time.</li>
+    <li>Choose <em>Local only</em> so no answer ever comes from the cloud.</li>
+    <li>Delete conversations, export a conversation, and erase personal memory in Talby's settings.</li>
+    <li>Disconnect OpenRouter in Talby, and revoke Talby's access from your OpenRouter account.</li>
+  </ul>
+  <p>Depending on where you live, for example in the EU under the GDPR, you also have the right to access, correct, delete or move your data, to object, and to complain to your data protection authority. Because the app keeps your data on your PC, most of it is already under your control. For anything else, email <a href="mailto:{{email}}">{{email}}</a>.</p>
+
+  <h2 id="security">Security</h2>
+  <p>Personal memory and sign-in tokens are encrypted on your PC with Windows' own data protection. Connections to online services use HTTPS. Updates only install if they carry Talby's digital signature.</p>
+
+  <h2 id="children">Children</h2>
+  <p>On-device features need no account and collect nothing. If you're under the age of digital consent where you live, ask a parent or guardian before connecting an online account such as OpenRouter.</p>
+
+  <h2 id="contact">Contact and changes</h2>
+  <p>Questions about privacy: <a href="mailto:{{email}}?subject=Privacy">{{email}}</a>. If how Talby handles data changes, we'll update this page and say so in the app before the change takes effect.</p>
+</div>
+<div class="end-space"></div>

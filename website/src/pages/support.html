@@ -1,0 +1,48 @@
+<!-- {"path": "/support/", "current": "support", "title": "Support · Talby", "description": "Get help with Talby for Windows: microphone and shortcut fixes, SmartScreen, sending feedback, and how to report a security issue."} -->
+<section class="page-head" aria-labelledby="sp-h">
+  <div class="narrow">
+    <p class="eyebrow">Support</p>
+    <h1 id="sp-h">How can we help?</h1>
+    <p class="lede">Most problems have a quick fix below. If yours doesn't, write to us. A real person reads every message.</p>
+    <div class="mailto-row gap-top">
+      <a class="btn" href="mailto:{{email}}?subject=Talby%20help">Email {{email}}</a>
+    </div>
+  </div>
+</section>
+
+<div class="narrow prose">
+  <h2 id="feedback">Send feedback from the app</h2>
+  <p>In Talby, open <strong>About</strong> and choose <strong>Send feedback</strong>. You see exactly what will be shared: your words, and if you tick it, the Talby version, Windows version and voice and AI status. Your user name, home folder, email addresses and keys are hidden automatically. Then copy it, save it, or open it in your email app. Talby never uploads it on its own.</p>
+
+  <h2 id="fixes">Common fixes</h2>
+  <div class="faq">
+    <details><summary>Talby doesn't hear me</summary><div>
+      <p>Check that Windows lets apps use your microphone: Settings → Privacy &amp; security → Microphone, with <em>Let desktop apps access your microphone</em> turned on. Then make sure the right microphone is selected in Talby's settings. If you plug in a headset while Talby is running, it switches over by itself.</p>
+    </div></details>
+    <details><summary>The first voice request is slow</summary><div>
+      <p>The first request after starting Talby can take longer while the speech model loads. Later requests are much quicker. The first time you turn voice on, Talby also downloads its speech model (about 486 MB) and shows the progress.</p>
+    </div></details>
+    <details><summary>The shortcut does nothing</summary><div>
+      <p>Another app may already use <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Space</kbd>. Close that app or change its shortcut, then restart Talby. You can always click the microphone button in Talby instead.</p>
+    </div></details>
+    <details><summary>Windows SmartScreen blocks the installer</summary><div>
+      <p>The installer isn't code-signed yet, so SmartScreen warns about it. First <a href="/download/#verify">check the SHA-256 checksum</a>. If it matches, choose <em>More info</em> and then <em>Run anyway</em>. If it doesn't match, don't run the file.</p>
+    </div></details>
+    <details><summary>“Hey Talby” doesn't wake it</summary><div>
+      <p>The wake word is a beta and can miss in noisy rooms. Turn it on in settings, speak a little closer to the microphone, or use the shortcut, which always works.</p>
+    </div></details>
+    <details><summary>Spotify doesn't play</summary><div>
+      <p>Talby plays music through the Spotify desktop app. Install it from spotify.com or the Microsoft Store, sign in once, and try again.</p>
+    </div></details>
+    <details><summary>Free cloud AI won't connect</summary><div>
+      <p>Connecting opens OpenRouter in your browser. Sign in or create a free account there and approve Talby. If it still fails, Talby keeps answering on your PC; try again later from the AI settings.</p>
+    </div></details>
+  </div>
+
+  <h2 id="security">Report a security issue</h2>
+  <p>If you find a way Talby could act without permission, expose data, or be tricked by a web page or file, email <a href="mailto:{{email}}?subject=Security%20report">{{email}}</a> with the subject “Security report”. Include the Talby version, what you did, what you expected and what happened. Please don't include passwords, recordings or other people's data, and give us a reasonable time to fix it before sharing details publicly. Machine-readable contact details are in <a href="/.well-known/security.txt">security.txt</a>.</p>
+
+  <h2 id="contact">Other questions</h2>
+  <p>Press, partnerships, privacy or anything else: <a href="mailto:{{email}}">{{email}}</a>.</p>
+</div>
+<div class="end-space"></div>

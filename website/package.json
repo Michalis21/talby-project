@@ -1,0 +1,18 @@
+{
+  "name": "talby-site",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The Talby public website (static, Cloudflare Workers static assets).",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs && wrangler dev --port 8788",
+    "test": "node --test tests/release-manifest.test.mjs",
+    "deploy:preview": "node build.mjs && wrangler versions upload",
+    "deploy": "node build.mjs && wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  },
+  "engines": { "node": ">=20" }
+}

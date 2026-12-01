@@ -1,0 +1,22 @@
+{
+  "$comment": "DRAFT for the first public download. Not used by the build. When Mike says go: copy over manifest.json, fill url, bytes and sha256 from the real file (Get-FileHash / (Get-Item).Length), run npm test, then npm run deploy. The build refuses it until every value is real.",
+  "schema": 1,
+  "status": "available",
+  "channel": "Preview",
+  "pending": null,
+  "release": {
+    "version": "1.0.0-rc.47-dev.14",
+    "date": "2026-11-29",
+    "signed": false,
+    "artifacts": [
+      {
+        "kind": "installer",
+        "arch": "x64",
+        "file": "Talby-Setup-1.0.0-rc.47-dev.14.exe",
+        "url": "FILL: versioned https URL of the uploaded file, containing 1.0.0-rc.47-dev.14",
+        "bytes": "FILL: exact byte count (about 217 MB)",
+        "sha256": "FILL: 64 lowercase hex characters from Get-FileHash"
+      }
+    ]
+  }
+}

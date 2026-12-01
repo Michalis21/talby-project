@@ -1,0 +1,15 @@
+{
+  // Talby public website: static assets only, no Worker script.
+  // Asset requests are free and unlimited on the Workers Free plan and never count
+  // against the 100,000 requests/day Worker limit, because no Worker code runs.
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "talby-site",
+  "compatibility_date": "2026-11-20",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "404-page",
+    "html_handling": "auto-trailing-slash"
+  },
+  "workers_dev": true,
+  "preview_urls": true
+}

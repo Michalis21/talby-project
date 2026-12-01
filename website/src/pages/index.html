@@ -1,0 +1,379 @@
+<!-- {"path": "/", "current": "home", "title": "Talby · The voice assistant for Windows that works on your PC first", "ogTitle": "Talby · Your PC, at the sound of your voice", "description": "Talby is a free voice assistant for Windows. Open apps, set timers, arrange windows, play music, dictate and write by voice. It runs on your PC first, with no account needed.", "ld": "app"} -->
+<section class="hero" aria-labelledby="hero-h">
+  <div class="wrap">
+    <div class="hero-copy">
+      <p class="eyebrow">Voice assistant for Windows · Preview</p>
+      <h1 id="hero-h">Your PC, at the sound of <em>your voice.</em></h1>
+      <p class="lede">Talby is a small assistant that sits at the top of your screen. Ask it to open an app, set a timer, split your screen, play a song or write a reply. It does the work on your PC and answers in a line.</p>
+      <div class="cta-row">
+        {{hero-cta}}
+        <a class="btn btn-ghost btn-lg" href="#how">See how it works</a>
+      </div>
+      <p class="cta-note">{{hero-note}}</p>
+    </div>
+
+    <div class="stage-wrap">
+      <div class="desk" id="desk" data-scene="split" data-phase="done">
+        <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div class="desk-grid" aria-hidden="true"></div>
+        <p class="sr-only" id="desk-desc">An animated illustration of Talby on a Windows desktop. The voice pill at the top hears a request, and the result happens below it: a 25-minute timer starts, Calculator and Notepad snap side by side, a song starts playing, or a question is answered on the PC.</p>
+
+        <div class="scene" aria-hidden="true">
+          <div class="wins">
+          <div class="win win-a">
+            <div class="win-bar"><i></i><i></i><i></i><span>Calculator</span></div>
+            <div class="calc"><b>24 × 7</b><strong>168</strong><div class="keys">
+              <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="eq"></i></div></div>
+          </div>
+          <div class="win win-b">
+            <div class="win-bar"><i></i><i></i><i></i><span>Notepad</span></div>
+            <div class="paper"><p>Launch checklist</p><i></i><i></i><i></i><i class="short"></i></div>
+          </div>
+          </div>
+
+          <div class="tile timer-tile">
+            <svg viewBox="0 0 120 120" class="ring"><circle class="ring-track" cx="60" cy="60" r="52"/><circle class="ring-fill" cx="60" cy="60" r="52" pathLength="100"/></svg>
+            <div class="timer-read"><strong id="timer-digits">25:00</strong><small>Focus timer</small></div>
+          </div>
+
+          <div class="tile music-tile">
+            <div class="art"><i></i></div>
+            <div class="track"><small>Spotify · Now playing</small><strong>Marvins Room</strong><span>Drake</span>
+              <div class="bar"><i></i></div></div>
+            <div class="eq-bars"><i></i><i></i><i></i><i></i><i></i></div>
+          </div>
+
+          <div class="tile answer-tile">
+            <small>Answered on this PC</small>
+            <strong>Athens. It has been the capital of Greece since 1834.</strong>
+          </div>
+        </div>
+
+        <div class="pill-stage" aria-hidden="true">
+          <div class="pill" id="demo-pill" data-state="answer">
+            {{turtle}}
+            <span class="pill-dot"></span>
+            <span class="pill-label"><small>Done on this PC</small><span class="pill-text">Calculator is on the left and Notepad on the right.</span></span>
+            <canvas class="pill-wave" width="96" height="28"></canvas>
+          </div>
+        </div>
+
+        <ol class="trace" aria-hidden="true">
+          <li data-step="heard"><i></i>Heard on this PC</li>
+          <li data-step="decided"><i></i>Decided, no AI needed</li>
+          <li data-step="done"><i></i>Done</li>
+        </ol>
+      </div>
+      <div class="stage-controls">
+        <p class="small flush">An illustration of the Windows app. This page never uses your microphone.</p>
+        <div class="ctrls">
+          <button class="chip-btn" type="button" id="demo-play" aria-pressed="false" aria-describedby="desk-desc" hidden>
+            <svg class="ico-pause" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 3h3v10H4zM9 3h3v10H9z"/></svg>
+            <svg class="ico-play" viewBox="0 0 16 16" aria-hidden="true" hidden><path d="M4 2.5v11l9-5.5z"/></svg>
+            <span>Pause</span><span class="sr-only"> the animation</span>
+          </button>
+          <button class="chip-btn" type="button" id="demo-next" hidden>Next example</button>
+        </div>
+      </div>
+    </div>
+
+    <dl class="facts">
+      <div><dt>Free</dt><dd>No subscription and no account for everyday use.</dd></div>
+      <div><dt>On your PC first</dt><dd>Your voice is turned into text on your computer. Audio never leaves it.</dd></div>
+      <div><dt>Asks before it reads</dt><dd>Windows and browser tabs stay private until you approve them.</dd></div>
+      <div><dt>Says where it answered</dt><dd>Every answer shows whether it came from your PC or the cloud.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="section-tight" id="how" aria-labelledby="how-h">
+  <div class="wrap">
+    <div class="intro">
+      <p class="eyebrow">How it works</p>
+      <h2 id="how-h">Press, speak, done.</h2>
+      <p class="lede">No window to find and no menu to open. Talby waits in a small pill at the top of your screen, out of the way, until you need it.</p>
+    </div>
+    <ol class="steps">
+      <li class="step" data-reveal>
+        <h3>Press the shortcut</h3>
+        <p>From any app. Tap it once, or hold it while you talk and let go when you're done.</p>
+        <p class="keys"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Space</kbd></p>
+      </li>
+      <li class="step" data-reveal>
+        <h3>Say what you need</h3>
+        <p>In everyday words. Your words appear in the pill as you speak, so you can see that Talby heard you right.</p>
+        <p class="keys">“Open Notepad and set a timer for ten minutes”</p>
+      </li>
+      <li class="step" data-reveal>
+        <h3>Talby does it</h3>
+        <p>The action happens on your PC and Talby confirms it in a line. If something needs your approval, it asks first.</p>
+        <p class="keys">“Notepad is open. Timer set for 10 minutes.”</p>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<section class="section-tight" id="dictation" aria-labelledby="dict-h">
+  <div class="wrap dict-layout">
+    <div class="intro">
+      <p class="eyebrow">Dictation</p>
+      <h2 id="dict-h">Speak messy. Get clean text.</h2>
+      <p class="lede">Talby turns your voice into text on your PC, drops the “um”s and “uh”s, and takes spoken edits like “delete the last sentence”. The words land in whatever app you're typing in.</p>
+      <p class="keys-inline"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>D</kbd> <span class="muted">in any text box</span></p>
+    </div>
+    <div class="dict-demo" id="dict-demo" aria-hidden="true">
+      <div class="heard">
+        <div class="heard-head"><span class="rec"></span>What you say<canvas class="dict-wave" width="220" height="32"></canvas></div>
+        <p class="heard-text" id="heard-text"><span class="tok filler">Um,</span> <span class="tok">the</span> <span class="tok">launch</span> <span class="tok">is</span> <span class="tok">on</span> <span class="tok">Friday.</span> <span class="tok filler">Uh</span> <span class="tok">we</span> <span class="tok">still</span> <span class="tok">need</span> <span class="tok">the</span> <span class="tok">final</span> <span class="tok">screenshots.</span> <span class="tok s3">Maybe</span> <span class="tok s3">I'll</span> <span class="tok s3">bring</span> <span class="tok s3">snacks.</span> <span class="tok cmd">delete the last sentence</span></p>
+      </div>
+      <div class="typed">
+        <div class="typed-head"><i></i><i></i><i></i><span>Message to the team</span></div>
+        <p class="typed-text" id="typed-text"><span class="s1">The launch is on Friday.</span> <span class="s2">We still need the final screenshots.</span><span class="s3 gone"> Maybe I'll bring snacks.</span><span class="caret"></span></p>
+      </div>
+    </div>
+    <p class="sr-only">Example: you say “Um, the launch is on Friday. Uh we still need the final screenshots. Maybe I'll bring snacks. Delete the last sentence.” Talby types: “The launch is on Friday. We still need the final screenshots.”</p>
+  </div>
+</section>
+
+<section class="section" id="features" aria-labelledby="features-h">
+  <div class="wrap">
+    <div class="intro">
+      <p class="eyebrow">What Talby can do</p>
+      <h2 id="features-h">The everyday things, without the clicks.</h2>
+      <p class="lede">Talby handles the small jobs that interrupt your work. The actions below run on your PC and need no AI at all, so they are quick and private.</p>
+    </div>
+    <div class="feature-grid">
+      <article class="card" data-reveal>
+        <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M7 6.5h.01M10 6.5h.01"/></svg></span>
+        <h3>Open and switch apps</h3>
+        <p>Start any installed app, bring a window to the front, or check whether an app is installed.</p>
+        <p class="say">“Open Calculator”</p>
+      </article>
+      <article class="card" data-reveal>
+        <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/></svg></span>
+        <h3>Timers for focus</h3>
+        <p>Set, check and cancel timers. The countdown stays visible while you work.</p>
+        <p class="say">“Set a timer for 25 minutes”</p>
+      </article>
+      <article class="card" data-reveal>
+        <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M12 4v16"/></svg></span>
+        <h3>Arrange your windows</h3>
+        <p>Put two apps side by side, and Talby tells you which side each one went to.</p>
+        <p class="say">“Split my screen between Calculator and Notepad”</p>
+      </article>
+      <article class="card" data-reveal>
+        <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/></svg></span>
+        <h3>Music and videos</h3>
+        <p>Play a song or artist in the Spotify desktop app, control playback, or open YouTube.</p>
+        <p class="say">“Play Marvins Room by Drake on Spotify”</p>
+      </article>
+      <article class="card" data-reveal>
+        <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></span>
+        <h3>Dictate anywhere</h3>
+        <p>Speak into any text box in any app. Say “delete the last sentence” to fix a slip, and add your own words to the dictionary.</p>
+        <p class="say plain">Press <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>D</kbd> and start talking</p>
+      </article>
+      <article class="card" data-reveal>
+        <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.8 2.8 0 00-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></span>
+        <h3>Write mode</h3>
+        <p>Describe what you want written, like a polite reply or a short summary, and Talby types the finished text where your cursor is.</p>
+        <p class="say">“Reply that I can make Thursday at three”</p>
+      </article>
+      <article class="card wide" data-reveal>
+        <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z"/><circle cx="12" cy="12" r="3"/></svg></span>
+        <h3>Read a window, with your permission</h3>
+        <p>Connect a window and Talby can read what's on it and use its buttons and fields for you. Nothing is read until you approve it, and you can take access back at any time.</p>
+        <p class="say">“What does this window say?”</p>
+      </article>
+      <article class="card wide" data-reveal>
+        <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z"/></svg></span>
+        <h3>Quick answers</h3>
+        <p>Ask a question and get a short answer, from on-device AI or, if you connect it, free cloud AI. Talby can also read the answer aloud.</p>
+        <p class="say">“What is the capital of Greece?”</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="section dark band" id="modes" aria-labelledby="modes-h">
+  <div class="wrap">
+    <div class="intro">
+      <p class="eyebrow">Three ways to use your voice</p>
+      <h2 id="modes-h">Talk to it. Talk through it. Let it write.</h2>
+    </div>
+    <div class="modes">
+      <article class="mode" data-reveal>
+        <p class="keys"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Space</kbd></p>
+        <h3>Talk</h3>
+        <p>Give Talby a command or ask a question. It acts, then answers in the pill.</p>
+        <p class="eg"><span>You say</span>“Open Spotify and set a timer for an hour”</p>
+        <div class="mode-out out-talk" aria-hidden="true"><span class="mini-pill">{{turtle}}<b>Spotify is open. Timer set for 1 hour.</b></span></div>
+      </article>
+      <article class="mode" data-reveal>
+        <p class="keys"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>D</kbd></p>
+        <h3>Dictate</h3>
+        <p>Your exact words go into the app you're using, cleaned of filler like “um”.</p>
+        <p class="eg"><span>You say</span>“See you at seven, um, by the station”</p>
+        <div class="mode-out out-dict" aria-hidden="true"><span class="type-line"><span>See you at seven by the station</span></span></div>
+      </article>
+      <article class="mode" data-reveal>
+        <p class="keys"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>E</kbd></p>
+        <h3>Write</h3>
+        <p>Say what you want, and Talby writes the finished text and types it in for you.</p>
+        <p class="eg"><span>You say</span>“A friendly thank-you to the team for today”</p>
+        <div class="mode-out out-write" aria-hidden="true"><span class="type-block"><span>Thank you all for today. Great energy, sharp work, and real progress. Proud of this team.</span></span></div>
+      </article>
+    </div>
+    <p class="hold-note">Hold any shortcut to talk and let go to finish, or tap to start and tap again to stop. “Hey Talby” is available as a beta setting; it is off until you turn it on.</p>
+  </div>
+</section>
+
+<section class="section" id="intelligence" aria-labelledby="intel-h">
+  <div class="wrap split">
+    <div class="intro">
+      <p class="eyebrow">AI and models</p>
+      <h2 id="intel-h">Private by default. Smarter when you choose.</h2>
+      <p class="lede">Talby picks the lightest tool that can do the job, so most requests never touch AI or the internet. You can see where every answer came from.</p>
+      <p class="muted small">Choose Automatic and Talby decides for each request, or choose Local only and nothing ever goes to the cloud.</p>
+    </div>
+    <div class="layers">
+      <div class="layer" data-reveal>
+        <span class="num" aria-hidden="true">1</span>
+        <div><h3>Actions run on your PC</h3><p>Apps, timers, windows, music and dictation are handled directly on Windows, with no AI model and no internet connection.</p></div>
+        <span class="badge">Always on</span>
+      </div>
+      <div class="layer" data-reveal>
+        <span class="num" aria-hidden="true">2</span>
+        <div><h3>On-device AI</h3><p>After a one-time 2.5 GB download, Talby answers questions on your computer. It uses your graphics card when it can and falls back to the processor. If you already use Ollama, Talby can use a model you have.</p></div>
+        <span class="badge neutral">Optional</span>
+      </div>
+      <div class="layer" data-reveal>
+        <span class="num" aria-hidden="true">3</span>
+        <div><h3>Free cloud AI, with your own account</h3><p>For harder general questions, connect OpenRouter in one click and sign in with your own free account. Talby only uses free models that don't train on your data, and only sends general questions: never personal text, files or actions. If the cloud is busy, Talby falls back to your PC.</p></div>
+        <span class="badge neutral">Optional</span>
+      </div>
+    </div>
+  </div>
+  <div class="wrap">
+    <div class="route" id="route" data-lane="1" aria-hidden="true">
+      <div class="route-req"><small>You ask</small><strong id="route-text">“Open Notepad”</strong><span class="route-tag" id="route-tag">An action</span></div>
+      <svg class="route-svg" viewBox="0 0 400 240" preserveAspectRatio="none">
+        <path class="lane l1" d="M0 120 C 160 120, 200 40, 400 40"/>
+        <path class="lane l2" d="M0 120 C 160 120, 200 120, 400 120"/>
+        <path class="lane l3" d="M0 120 C 160 120, 200 200, 400 200"/>
+      </svg>
+      <ol class="route-ends">
+        <li class="e1"><strong>On this PC</strong><span>No AI, no internet</span></li>
+        <li class="e2"><strong>On-device AI</strong><span>Private, works offline</span></li>
+        <li class="e3"><strong>Free cloud AI</strong><span>Your own account, general questions only</span></li>
+      </ol>
+    </div>
+    <p class="sr-only">How Talby routes requests: actions such as “Open Notepad” run on the PC with no AI. Personal requests such as summarising your notes use on-device AI and never go to the cloud. Hard general questions can use free cloud AI if you connected it.</p>
+  </div>
+</section>
+
+<section class="section-tight" aria-labelledby="shot-h">
+  <div class="wrap">
+    <div class="intro center">
+      <p class="eyebrow">The app</p>
+      <h2 id="shot-h">Calm when you open it. Clear about what it did.</h2>
+    </div>
+    <figure class="shot" data-reveal>
+      <div class="shot-frame">
+        <picture>
+          <source type="image/webp" srcset="{{asset:/assets/img/conversation-960.webp}} 960w, {{asset:/assets/img/conversation-1600.webp}} 1600w" sizes="(max-width: 1260px) 92vw, 1180px">
+          <img src="{{asset:/assets/img/conversation-1600.webp}}" width="1600" height="1000" loading="lazy" decoding="async" alt="A Talby conversation. The request Set a timer for 25 minutes and open Spotify gets two replies: Timer set for 25 minutes, and Spotify is open. A question about the capital of Greece is answered with Athens, labelled Answered on this PC.">
+        </picture>
+      </div>
+      <figcaption>A real screenshot of the Talby app. Each answer is labelled with where it ran.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="section" id="privacy" aria-labelledby="privacy-h">
+  <div class="wrap">
+    <div class="intro">
+      <p class="eyebrow">Privacy and permissions</p>
+      <h2 id="privacy-h">Your PC stays yours.</h2>
+      <p class="lede">An assistant that can act on your computer has to earn trust. Talby is built so the safe choice is the default one.</p>
+    </div>
+    <div class="privacy-grid">
+      <div class="pcard" data-reveal>
+        <h3>What stays on your PC</h3>
+        <ul class="ticks">
+          <li>Microphone audio. It is turned into text on your computer and never uploaded.</li>
+          <li>Your conversations, settings and word list.</li>
+          <li>Things you ask Talby to remember, encrypted with Windows' own protection.</li>
+          <li>Files and folders, which stay where they are.</li>
+        </ul>
+      </div>
+      <div class="pcard" data-reveal>
+        <h3>What Talby asks first</h3>
+        <ul class="ticks">
+          <li>Reading or using a window: only after you connect and approve it.</li>
+          <li>Chrome pages: only in a separate Chrome window you open for Talby. Your other windows stay private.</li>
+          <li>Folders: only the ones you choose.</li>
+          <li>Messages and emails: Talby prepares them, and you send them.</li>
+        </ul>
+      </div>
+      <div class="pcard" data-reveal>
+        <h3>What can leave your PC</h3>
+        <p>Only what you switch on: a general question you send to free cloud AI through your own OpenRouter account, model downloads from their publishers, and feedback you choose to email. Each one is off until you turn it on.</p>
+      </div>
+      <div class="pcard" data-reveal>
+        <h3>No ads, no tracking</h3>
+        <p>The app has no analytics, advertising or tracking code, and this website sets no cookies. You can turn off the microphone, the wake word and cloud AI at any time. <a href="/privacy/">Read the privacy details</a>.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section-tight" id="status" aria-labelledby="status-h">
+  <div class="wrap">
+    <div class="intro">
+      <p class="eyebrow">Where Talby is today</p>
+      <h2 id="status-h">An honest preview.</h2>
+      <p class="lede">Talby is made by an independent developer and is still in preview. Here is exactly where things stand.</p>
+    </div>
+    <dl class="status-list">
+      <div data-reveal><dt>Windows 11, 64-bit <span class="badge">Tested</span></dt><dd>Builds are tested on a Windows 11 PC. Windows 10, Arm-based PCs and multi-monitor setups have not been tested yet.</dd></div>
+      <div data-reveal><dt>Code signing <span class="badge warn">Not yet</span></dt><dd>The installer isn't signed yet, so Windows SmartScreen will warn you. Each download lists a SHA-256 checksum you can check.</dd></div>
+      <div data-reveal><dt>“Hey Talby” wake word <span class="badge neutral">Beta</span></dt><dd>Off by default. It can miss in noisy rooms, so the keyboard shortcut is the reliable way in.</dd></div>
+      <div data-reveal><dt>Automatic updates <span class="badge neutral">Built, off</span></dt><dd>Updates are digitally signed and checked before they install. They switch on once the update service is set up.</dd></div>
+      <div data-reveal><dt>First voice request <span class="badge neutral">Slower</span></dt><dd>The first request after starting Talby can take a little longer while the speech model loads.</dd></div>
+      <div data-reveal><dt>Calendar, email and web research <span class="badge neutral">Not yet</span></dt><dd>Talby doesn't connect to your calendar or email, and it doesn't browse the web for you yet.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="section" id="faq" aria-labelledby="faq-h">
+  <div class="narrow">
+    <div class="intro center">
+      <p class="eyebrow">FAQ</p>
+      <h2 id="faq-h">Questions, answered.</h2>
+    </div>
+    <div class="faq">
+      <details><summary>Is Talby free?</summary><div><p>Yes. Talby is free to download and use, with no subscription. On-device AI is free. Cloud AI is optional and uses free models through your own OpenRouter account, so nobody bills you for it.</p></div></details>
+      <details><summary>Do I need an account?</summary><div><p>No. Voice, actions, dictation, Write mode and on-device AI work without any account. You only sign in if you choose to connect free cloud AI, and then you sign in to your own OpenRouter account in your browser.</p></div></details>
+      <details><summary>Which versions of Windows does it work on?</summary><div><p>Windows 11 on 64-bit (x64) PCs. Windows 10 hasn't been tested yet, and Arm-based PCs aren't supported yet. Mac and Linux aren't supported.</p></div></details>
+      <details><summary>Does Talby work offline?</summary><div><p>After setup, yes: voice recognition, actions, dictation and on-device AI all run without the internet. The first model downloads and optional cloud AI need a connection.</p></div></details>
+      <details><summary>Is Talby always listening?</summary><div><p>No. By default Talby only listens after you press a shortcut. The “Hey Talby” wake word is an optional beta setting. When it's on, listening for it happens on your PC and nothing is recorded or uploaded.</p></div></details>
+      <details><summary>Why does Windows show a SmartScreen warning?</summary><div><p>Because the installer isn't code-signed yet. Code signing costs money and needs a verified publisher, which Talby doesn't have yet. Until then, you can check that your download is genuine with its SHA-256 checksum. <a href="/download/#verify">Here's how</a>.</p></div></details>
+      <details><summary>Can Talby do things I didn't ask for?</summary><div><p>Talby acts only on what you ask. It asks before it reads a window or a browser tab, and it never sends an email or message for you: it prepares them, and you decide.</p></div></details>
+      <details><summary>How do I uninstall it?</summary><div><p>Open Windows Settings, then Apps, then Installed apps, find Talby and choose Uninstall. Your settings and conversations are kept, so reinstalling picks up where you left off. You can delete them in Talby before uninstalling.</p></div></details>
+      <details><summary>How do I get help or report a problem?</summary><div><p>In Talby, open About and choose Send feedback: you see exactly what will be shared before anything leaves your PC. Or email <a href="mailto:{{email}}">{{email}}</a>. More on the <a href="/support/">support page</a>.</p></div></details>
+    </div>
+  </div>
+</section>
+
+<section class="dark band final" aria-labelledby="final-h">
+  <div class="wrap">
+    <img class="turtle-big" src="{{asset:/assets/img/turtle.svg}}" width="120" height="90" alt="" loading="lazy">
+    <h2 id="final-h">Ready when you are.</h2>
+    <p class="lede">Talby for Windows is free, works on your PC first, and gets out of your way.</p>
+    <div class="cta-row">
+      <a class="btn btn-light btn-lg" href="/download/">{{win-icon}} Get Talby for Windows</a>
+    </div>
+  </div>
+</section>
+<div class="band-gap"></div>

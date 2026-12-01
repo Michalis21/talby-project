@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.wrangler/
+.dev.vars
+*.log
+
+# The repo root ignores release/ (Electron output); the website needs its release manifest.
+!release/

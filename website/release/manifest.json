@@ -1,0 +1,37 @@
+{
+  "$comment": "Source of truth for the download page. Keep status 'pending' until a real, tested installer is uploaded. The build refuses an 'available' release without an https URL, byte size, SHA-256 and an explicit signing state. See OWNER_GUIDE.md.",
+  "schema": 1,
+  "status": "pending",
+  "channel": "Preview",
+  "pending": {
+    "headline": "The first public preview is being tested",
+    "message": "Talby 1.0 preview builds are in testing on Windows 11. The public installer appears here as soon as it passes a clean install test. There is nothing to download from this page until then.",
+    "nextVersion": "1.0.0-rc.47",
+    "lastBuild": "1.0.0-rc.47-dev.14",
+    "lastBuildDate": "2026-11-29"
+  },
+  "release": null,
+  "notes": {
+    "version": "1.0.0-rc.47-dev.14",
+    "date": "2026-11-29",
+    "label": "Latest preview build (not public yet)",
+    "items": [
+      "Write mode: press Ctrl+Shift+E, describe what you want written, and Talby types the finished text into the app you are using.",
+      "Hold to talk: hold the shortcut while you speak and let go to finish. A quick tap still starts and stops.",
+      "Live words in the pill while you speak, and noise suppression before the wake word.",
+      "Read and use controls in a window you connect, after you approve it.",
+      "Free cloud AI through your own OpenRouter account, with one-click sign-in. Only hard, general questions go there; personal text, files and actions never do.",
+      "Longer on-device answers when your PC has the memory, and a graphics-card engine with automatic fallback to the processor.",
+      "A smaller download: the 486 MB speech model now downloads the first time you turn voice on, with a progress percentage.",
+      "A per-user Windows installer that needs no administrator rights and lets you choose the install folder.",
+      "Send feedback from About, with a preview of exactly what will be shared."
+    ]
+  },
+  "requirements": [
+    ["Windows", "Windows 11, 64-bit (x64). Windows 10 has not been tested yet. Arm-based PCs are not supported yet."],
+    ["Microphone", "Any working microphone or headset for voice. You can also type."],
+    ["Disk space", "The app itself, plus 486 MB for the speech model the first time you turn on voice, plus 2.5 GB if you choose on-device AI."],
+    ["Graphics", "Optional. On-device AI uses a compatible graphics card when there is one and falls back to the processor."],
+    ["Internet", "Needed for the first model downloads and for optional free cloud AI. Actions, voice and on-device AI work offline after setup."]
+  ]
+}

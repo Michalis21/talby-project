@@ -1,0 +1,106 @@
+<!-- {"path": "/download/", "current": "download", "title": "Download Talby for Windows · Version, checksum and install guide", "description": "Get Talby for Windows 11 (x64): current version, file size, SHA-256 checksum, signing status, system requirements, install steps and release notes."} -->
+<section class="page-head" aria-labelledby="dl-h">
+  <div class="wrap dl-hero">
+    <div>
+      <p class="eyebrow">Download</p>
+      <h1 id="dl-h">Talby for Windows</h1>
+      <p class="lede">A free voice assistant for Windows 11. Everything you need to know before you install is on this page: the version, the file size, the checksum and what Windows will ask you.</p>
+      <ul class="ticks">
+        <li>No account or payment details needed to download or use it.</li>
+        <li>Installs just for you, with no administrator rights. You choose the folder.</li>
+        <li>About 486 MB of speech model downloads the first time you turn on voice, with a progress bar.</li>
+      </ul>
+    </div>
+    {{release-card}}
+  </div>
+</section>
+
+<section class="section-tight" id="install" aria-labelledby="install-h">
+  <div class="wrap two-col">
+    <div class="intro">
+      <h2 id="install-h">Install in a minute</h2>
+      <p class="lede">The installer is a normal Windows setup program. Here is what you'll see.</p>
+    </div>
+    <ol class="steps-v">
+      <li><strong>Run the installer</strong>Open the file you downloaded, usually in your Downloads folder.</li>
+      <li><strong>If Windows SmartScreen appears</strong>Because the installer isn't code-signed yet, Windows may say it “protected your PC”. Check the checksum below first. Then choose <em>More info</em> and <em>Run anyway</em>.</li>
+      <li><strong>Choose where to install</strong>The default is fine. You can pick another drive. No administrator password is needed.</li>
+      <li><strong>Say hello</strong>Talby opens when setup finishes and shows you what to try. The pill appears at the top of your screen. Press <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Space</kbd> and speak.</li>
+      <li><strong>Turn on what you want</strong>Voice downloads its speech model the first time. On-device AI and free cloud AI are optional, and you can add them later in Talby's settings.</li>
+    </ol>
+  </div>
+</section>
+
+<section class="section-tight" id="verify" aria-labelledby="verify-h">
+  <div class="wrap two-col">
+    <div class="intro">
+      <h2 id="verify-h">Check your download is genuine</h2>
+      <p class="lede">A SHA-256 checksum is a fingerprint of the file. If yours matches the one on this page, the file is exactly the one Talby published.</p>
+    </div>
+    <ol class="steps-v">
+      <li><strong>Open PowerShell</strong>Press the Start button, type <em>PowerShell</em> and open it.</li>
+      <li><strong>Get the file's fingerprint</strong>Run this, with the name of the file you downloaded:
+        <pre class="cmd"><code id="hash-cmd">Get-FileHash "$env:USERPROFILE\Downloads\Talby-Setup-*.exe" -Algorithm SHA256</code></pre>
+        <button class="copy-btn gap-top-sm" type="button" data-copy="hash-cmd">Copy command</button>
+      </li>
+      <li><strong>Compare</strong>The long code under <em>Hash</em> must match the SHA-256 on this page, letter for letter (upper or lower case doesn't matter). If it doesn't, delete the file and <a href="mailto:{{email}}?subject=Checksum%20mismatch">tell us</a>.</li>
+    </ol>
+  </div>
+</section>
+
+<section class="section-tight" id="requirements" aria-labelledby="req-h">
+  <div class="wrap two-col">
+    <div class="intro">
+      <h2 id="req-h">System requirements</h2>
+      <p class="lede">Talby runs on ordinary Windows PCs. On-device AI is faster on PCs with more memory or a graphics card.</p>
+    </div>
+    <div>{{requirements}}</div>
+  </div>
+</section>
+
+<section class="section-tight" id="updates" aria-labelledby="upd-h">
+  <div class="wrap two-col">
+    <div class="intro">
+      <h2 id="upd-h">Updates and uninstalling</h2>
+    </div>
+    <div class="prose">
+      <p><strong>Updates.</strong> The installed Talby can update itself. Every update must carry Talby's digital signature and match its published size and SHA-512 fingerprint before it installs. Updates install when you quit, or when you choose “Restart and update”. You can turn automatic downloads off in About. This switches on once the update service is live; until then, new versions are published on this page.</p>
+      <p><strong>Uninstalling.</strong> Open Windows Settings → Apps → Installed apps, find Talby and choose Uninstall. Your settings and conversations are kept so a reinstall picks up where you left off. To remove them too, delete them in Talby first, or delete the <code>talby-desktop</code> folder in <code>%APPDATA%</code> after uninstalling.</p>
+    </div>
+  </div>
+</section>
+
+<section class="section-tight" id="notes" aria-labelledby="notes-h">
+  <div class="wrap two-col">
+    <div class="intro">
+      <h2 id="notes-h">Release notes</h2>
+      <p class="lede">What changed in the latest build.</p>
+    </div>
+    <div class="prose">{{release-notes}}</div>
+  </div>
+</section>
+
+<section class="section-tight" id="limits" aria-labelledby="limits-h">
+  <div class="wrap two-col">
+    <div class="intro">
+      <h2 id="limits-h">Known limitations</h2>
+      <p class="lede">Worth knowing before you install.</p>
+    </div>
+    <div class="prose">
+      <ul>
+        <li>Tested on Windows 11 only. Windows 10, Arm-based PCs, multiple monitors and display scaling above 100% have not been fully tested.</li>
+        <li>The installer isn't code-signed yet, so SmartScreen warns on first run.</li>
+        <li>The “Hey Talby” wake word is a beta and is off by default. It can miss in noisy rooms.</li>
+        <li>The first voice request after starting Talby can take longer while speech loads.</li>
+        <li>Talby doesn't connect to your calendar or email, and doesn't browse the web for you yet.</li>
+        <li>Spotify playback needs the Spotify desktop app.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="section-tight" aria-labelledby="help-h">
+  <div class="wrap">
+    <div class="notice"><div><p id="help-h"><strong>Stuck?</strong> The <a href="/support/">support page</a> covers microphone, SmartScreen and shortcut problems. Or email <a href="mailto:{{email}}">{{email}}</a>.</p></div></div>
+  </div>
+</section>
