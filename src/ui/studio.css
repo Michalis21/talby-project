@@ -172,6 +172,10 @@ body.nocturne-app, body.pill-page { font-family: var(--oi-sans); color: var(--oi
 :root body.nocturne-app .message-text.rich ul > li::marker { color: var(--oi-stone-400); }
 :root body.nocturne-app .message-text.rich ol > li::marker { color: var(--oi-text-muted); font-variant-numeric: tabular-nums; }
 :root body.nocturne-app .message-text.rich strong { font-weight: 640; }
+.rich a { color: var(--oi-accent); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, var(--oi-accent) 40%, transparent); border-radius: 3px; transition: text-decoration-color 150ms ease, background-color 150ms ease; }
+.rich a:hover { text-decoration-color: currentColor; background: color-mix(in srgb, var(--oi-accent) 7%, transparent); }
+.rich a:focus-visible { outline: 2px solid var(--oi-accent); outline-offset: 2px; }
+@media (forced-colors: active) { .rich a { color: LinkText; text-decoration-color: LinkText; } }
 
 :root body.nocturne-app #thread :is(.message-time, .message-route, .message-meta) {
   font-size: calc(12px + var(--oi-step));

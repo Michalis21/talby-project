@@ -95,6 +95,8 @@ function openModal(title,content){
   initial.focus({preventScroll:true});
   modal.scrollTop=0;
 }
+// Links in answers open in the person's browser, never inside Talby.
+thread.addEventListener('click',event=>{const link=event.target.closest?.('a[data-external]');if(!link)return;event.preventDefault();const href=window.TalbyRich?.safeLink(link.href);if(!href)return;if(window.talby?.openLink)window.talby.openLink(href).catch(()=>{});else window.open(href,'_blank','noopener,noreferrer');});
 function followsConversation(){return thread.scrollHeight-thread.scrollTop-thread.clientHeight<48;}
 function updateLatest(){jumpLatest.hidden=messageRows.size===0||followsConversation();}
 function createMessageRow(message){
