@@ -18,7 +18,8 @@ function harness({entries=ENTRIES,windows=[[]],verifyMs=60,permission}={}){
 }
 
 test('a spoken name opens the one clear Start menu match and Windows confirms its new window',async()=>{
-  const {deps,calls}=harness({windows:[[],[],[{app:'Discord',title:'Discord',pid:9,handle:'h9'}]]});
+  // Windows timers tick at about 15 ms, so three 5 ms polls can pass 60 ms on a busy machine: allow a full second.
+  const {deps,calls}=harness({windows:[[],[],[{app:'Discord',title:'Discord',pid:9,handle:'h9'}]],verifyMs:1000});
   const result=await runStartApp({type:'start-app',name:'discord'},deps);
   assert.deepEqual(calls,['scan','open:C:\\Start\\Discord.lnk']);
   assert.equal(result.message,'Opened Discord. Windows confirmed its window.');

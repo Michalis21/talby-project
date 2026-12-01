@@ -49,3 +49,19 @@ Not slow (measured, so not touched): loading all main-process code takes about 3
 4. Repeat after waiting 6 minutes (model unloaded) to see the cold on-device first answer.
 
 Reproduce the Linux numbers: `node scripts/measure-latency.cjs`.
+
+## Measured on real Windows (CI, 1 Dec 2026)
+
+The cloud now measures what this report could only assume. `scripts/measure-windows-latency.cjs` runs on a fresh `windows-latest` machine in the native-smoke job, and `scripts/installed-check.cjs` runs in the installer job. Three runs, newest last:
+
+| Stage | Measured | Target | Verdict |
+|---|---|---|---|
+| Installed app, launch to dashboard ready | cold 0.94–0.96 s, next start 0.58–1.0 s | — (budget 3 s / 2 s in CI) | good |
+| Helper round trip (desktop, system) | 60–85 ms | — | good |
+| PowerShell per request | cold 1.9–2.2 s; Talby's warm spare 29–35 ms | — | the warm spare saves about 1.9 s |
+| Open Notepad (prepare + open + window confirmed) | 0.29–0.48 s cold, 0.21–0.27 s warm | p50 < 0.6 s | **meets target** |
+| Open Edge | 1.5–2.7 s cold (prepare 0.76–0.84 s), 1.0–1.9 s warm | p95 < 1.5 s warm | **misses**: the first-open signature check |
+| Open Chrome | 4.7–6.2 s cold, once over 6.5 s; 1.8–2.1 s warm | p95 < 1.5 s warm | **misses**: mostly Chrome's own start; Talby's share is prepare 0.1–0.6 s |
+| Quit | 0.18–0.45 s | < 5 s | good |
+
+Fix made from these numbers: Chrome now gets 12 s to show its first window before Talby calls the result uncertain. It had 6.5 s, and one cold start took longer than that. Next: start the signature check in the background at launch, so the first "open Edge/Word" doesn't pay for it.

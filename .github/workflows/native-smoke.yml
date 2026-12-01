@@ -57,6 +57,9 @@ jobs:
       - name: Summarise the report
         if: always()
         run: node scripts/smoke-summary.cjs "$env:TALBY_SMOKE_PROFILE\smoke-report.json"
+      - name: Real Windows timings (helpers, PowerShell, opening apps)
+        if: always()
+        run: node scripts/measure-windows-latency.cjs --json "$env:RUNNER_TEMP\talby-work\windows-latency.json"
       - name: Upload the report
         if: always()
         uses: actions/upload-artifact@v7
@@ -66,3 +69,4 @@ jobs:
           path: |
             ${{ runner.temp }}/talby-work/smoke-profile/smoke-report.json
             ${{ runner.temp }}/talby-work/smoke-profile/*.png
+            ${{ runner.temp }}/talby-work/windows-latency.json

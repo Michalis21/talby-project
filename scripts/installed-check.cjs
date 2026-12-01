@@ -61,8 +61,12 @@ async function main(){
   await until(()=>!running(),15000);
 
   // 3. First normal start on the standard profile, then a second launch.
+  // Time to an interactive dashboard: the app prints "Talby dashboard loaded" once the renderer is ready.
+  const dashboardTimer=child=>new Promise(resolve=>{const t=Date.now();let text='';const timer=setTimeout(()=>resolve(null),30000);
+    child.stdout?.setEncoding('utf8');child.stdout?.on('data',c=>{text+=c;if(text.includes('Talby dashboard loaded')){clearTimeout(timer);resolve(Date.now()-t);}});child.once('exit',()=>{clearTimeout(timer);resolve(null);});});
   started=Date.now();
-  const first=spawn(exe,[],{stdio:'ignore'});
+  const first=spawn(exe,[],{stdio:['ignore','pipe','ignore']});
+  const firstDashboard=dashboardTimer(first);
   const created=await until(()=>fs.existsSync(path.join(standardProfile,'talby.json')),30000);
   report.timings.firstStartProfileMs=created?Date.now()-started:null;
   record('First start creates the standard profile',created,{ms:report.timings.firstStartProfileMs});
@@ -72,6 +76,12 @@ async function main(){
   const secondExit=await Promise.race([exited(second),wait(15000).then(()=>'timeout')]);
   record('A second launch hands over to the running copy and exits',secondExit!=='timeout'&&first.exitCode===null,{ms:Date.now()-started,exit:secondExit});
   if(secondExit==='timeout')second.kill();
+  report.timings.coldDashboardMs=await firstDashboard;
+  spawnSync('taskkill',['/IM','Talby.exe','/T','/F'],{stdio:'ignore'});
+  await until(()=>!running(),15000);
+  const again=spawn(exe,[],{stdio:['ignore','pipe','ignore']});
+  report.timings.warmDashboardMs=await dashboardTimer(again);
+  record('Dashboard is ready in under 3 s on a cold first start and under 2 s on the next start',report.timings.coldDashboardMs!==null&&report.timings.coldDashboardMs<3000&&report.timings.warmDashboardMs!==null&&report.timings.warmDashboardMs<2000,{coldMs:report.timings.coldDashboardMs,warmMs:report.timings.warmDashboardMs});
   spawnSync('taskkill',['/IM','Talby.exe','/T','/F'],{stdio:'ignore'});
   await until(()=>!running(),15000);
 

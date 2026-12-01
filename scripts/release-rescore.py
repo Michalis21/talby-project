@@ -6,6 +6,8 @@ BASE=sys.argv[4] if len(sys.argv)>4 else None  # optional earlier CSV to list st
 OVR={ # id: (status, evidence)
  'PKG-001':('Verified','PC r6.4: npm run dist built Talby-Setup (217 MB) with Start menu entry and uninstaller; installed and opened on Mike\'s PC'),
  'PKG-004':('Implemented','src/core/updater.cjs: Ed25519-signed latest.json, SHA-512 check twice, newer versions only; tests/updater.test.cjs (10). Off until owner key and https feed (A-7, B-6)'),
+ 'OPS-006':('Implemented','r6.7 speed patch (src/core/latency.cjs, Intelligence > Speed); CI 1 Dec: scripts/measure-windows-latency.cjs measures real helper, PowerShell and open-app timings on windows-latest every PR, and installed-check budgets dashboard-ready time (0.6-1.0 s measured). See SPEED_REPORT.md. PC numbers still to come'),
+ 'CAT-A019':('Implemented','registry: IMPLEMENTED; CI 1 Dec: the production WindowsApps opens Notepad (0.2-0.5 s), Edge (1.0-2.7 s) and Chrome (1.8-6.2 s) with the window confirmed on windows-latest. Not yet by spoken or typed command in EN and EL'),
  'PKG-006':('Implemented','scripts/nsis/installer.nsh uninstall note says data was kept and where; deleteAppDataOnUninstall false; tests/installer-uninstall-note.test.cjs (r6.7). Needs Windows uninstall run'),
  'OPS-001':('Implemented','About > Send feedback: redacted preview, copy/save/email to librys2026@gmail.com; tests/feedback-and-packaging.test.cjs; UI check'),
  'UX-008':('Implemented','r6.6 ui-states patch: empty, loading, error and offline states; scripts/ui-states-check.cjs 3/3'),

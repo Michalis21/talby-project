@@ -242,7 +242,9 @@ class WindowsApps {
       const args=request?[target==='spotify'?'--protocol-uri='+request:request]:[];
       try{await start(executable,args,this.spawnProcess);}catch{throw unavailable('Windows could not start '+appNames[target]+'.');}
     }
-    const detectionMs=['registered','package'].includes(apps[target].selector)?12000:6500;
+    // Measured on a fresh Windows runner (1 Dec): Chrome's first window took 4.7 s once and over 6.5 s once,
+    // so browsers get the same 12 s as registered and packaged apps before Talby calls the result uncertain.
+    const detectionMs=['registered','package','chrome'].includes(apps[target].selector)?12000:6500;
     const deadline=this.now()+detectionMs,detection=AbortSignal.timeout(detectionMs);
     const verificationSignal=signal?AbortSignal.any([signal,detection]):detection;
     do{
