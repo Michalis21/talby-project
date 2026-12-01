@@ -446,7 +446,7 @@
       "name": "Close an application",
       "difficulty": 1,
       "permission": "modify",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Close Spotify."
@@ -465,7 +465,8 @@
         "TalbySystemHost.exe"
       ],
       "evidence": [
-        "tests/window-control.test.cjs"
+        "tests/window-control.test.cjs",
+        "scripts/live-actions-check.cjs"
       ]
     },
     {
@@ -475,7 +476,7 @@
       "name": "Switch to an open application",
       "difficulty": 1,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Switch to VS Code."
@@ -494,7 +495,8 @@
         "TalbySystemHost.exe"
       ],
       "evidence": [
-        "tests/window-control.test.cjs"
+        "tests/window-control.test.cjs",
+        "scripts/live-actions-check.cjs"
       ]
     },
     {
@@ -504,7 +506,7 @@
       "name": "Minimize an application",
       "difficulty": 1,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Minimize Chrome."
@@ -523,7 +525,8 @@
         "TalbySystemHost.exe"
       ],
       "evidence": [
-        "tests/window-control.test.cjs"
+        "tests/window-control.test.cjs",
+        "scripts/live-actions-check.cjs"
       ]
     },
     {
@@ -533,7 +536,7 @@
       "name": "Maximize a window",
       "difficulty": 1,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Maximize this window."
@@ -552,7 +555,8 @@
         "TalbySystemHost.exe"
       ],
       "evidence": [
-        "tests/window-control.test.cjs"
+        "tests/window-control.test.cjs",
+        "scripts/live-actions-check.cjs"
       ]
     },
     {
@@ -562,7 +566,7 @@
       "name": "Restore a minimized window",
       "difficulty": 1,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Bring that window back."
@@ -581,7 +585,8 @@
         "TalbySystemHost.exe"
       ],
       "evidence": [
-        "tests/window-control.test.cjs"
+        "tests/window-control.test.cjs",
+        "scripts/live-actions-check.cjs"
       ]
     },
     {
@@ -645,7 +650,7 @@
       "name": "Show open windows",
       "difficulty": 1,
       "permission": "privacy",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Show my open windows."
@@ -663,7 +668,8 @@
         "TalbySystemHost.exe"
       ],
       "evidence": [
-        "tests/window-control.test.cjs"
+        "tests/window-control.test.cjs",
+        "scripts/live-actions-check.cjs"
       ]
     },
     {
@@ -712,7 +718,7 @@
       "name": "Search for an installed application",
       "difficulty": 2,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Find Photoshop on my computer."
@@ -728,7 +734,8 @@
       "limitations": "Looks through Start menu shortcuts (yours and all users’). Some Microsoft Store apps don’t appear there. Finding doesn’t open the app; opening uses the supported app list. Live Windows check pending.",
       "dependencies": [],
       "evidence": [
-        "tests/planning.test.cjs"
+        "tests/planning.test.cjs",
+        "scripts/live-actions-check.cjs"
       ]
     },
     {
@@ -738,7 +745,7 @@
       "name": "Open Windows Settings",
       "difficulty": 1,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Open my settings."
@@ -755,7 +762,8 @@
       "limitations": "Opens one of 23 fixed Windows Settings pages (home, sound, display, update, privacy and others). Opening a page changes nothing by itself.",
       "dependencies": [],
       "evidence": [
-        "tests/window-control.test.cjs"
+        "tests/window-control.test.cjs",
+        "scripts/live-actions-check.cjs"
       ]
     },
     {
@@ -953,7 +961,7 @@
       "name": "Change keyboard language",
       "difficulty": 2,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Switch my keyboard to Greek."
@@ -972,7 +980,8 @@
         "TalbySystemHost.exe"
       ],
       "evidence": [
-        "tests/window-control.test.cjs"
+        "tests/window-control.test.cjs",
+        "scripts/live-actions-check.cjs"
       ]
     },
     {
@@ -1214,7 +1223,7 @@
       "name": "Stopwatch",
       "difficulty": 1,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Start a stopwatch."
@@ -1230,7 +1239,8 @@
       "limitations": "State logic is unit-tested; the in-app glue is not. Kept in memory, so it resets if Talby restarts. No on-screen stopwatch card yet.",
       "dependencies": [],
       "evidence": [
-        "tests/everyday-utilities.test.cjs"
+        "tests/everyday-utilities.test.cjs",
+        "scripts/live-actions-check.cjs"
       ]
     },
     {

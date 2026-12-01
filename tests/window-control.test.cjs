@@ -207,7 +207,7 @@ test('keyboard switching targets the app the person was using and reports honest
   let r=await runSystemAction({type:'system',control:'keyboard',language:'greek'},{host,remembered:{handle:'3C',pid:12}});
   const packet=host.calls.at(-1);
   assert.deepEqual(packet,{action:'keyboard',layout:'00000408',target:{handle:'3C',pid:12}});
-  assert.equal(r.evidence.state,'verified');assert.match(r.message,/Greek/);
+  assert.equal(r.evidence.state,'verified');assert.equal(r.message,'Keyboard switched to Greek in Notepad.','friendly app name, not the process name');
   validateActionResult('system',r,{type:'system',control:'keyboard',language:'greek'});
   r=await runSystemAction({type:'system',control:'keyboard',language:'english'},{host:fakeHost(desk(),{keyboard:false})});
   assert.equal(r.evidence.state,'handoff');assert.match(r.message,/Win \+ Space/);
