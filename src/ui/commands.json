@@ -328,6 +328,14 @@
     "offline": true
   },
   {
+    "id": "bookmark-search",
+    "title": "Search your bookmarks",
+    "example": "Find my saved design references",
+    "greek": "Βρες στους σελιδοδείκτες μου για συνταγές",
+    "permission": "Reads your browser bookmarks on this PC; nothing is opened or sent",
+    "offline": true
+  },
+  {
     "id": "export",
     "title": "Export a conversation",
     "example": "Export conversation",

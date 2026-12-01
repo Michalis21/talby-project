@@ -57,3 +57,20 @@ test('Chrome, Edge and Brave bookmarks are read from every profile, http(s) only
   assert.deepEqual(found.map(b=>[b.title,b.browser,b.folder]),[['Trello','Chrome','Bar'],['Jira','Chrome','Work'],['GitHub','Edge','']]);
   assert.deepEqual(await readBookmarks({localAppData:null,fs}),[]);
 });
+
+test('bookmark search lists matches by title, site and folder, and opens nothing',async()=>{
+  const {runBookmarkSearch}=require('../src/core/site-finder.cjs');
+  assert.deepEqual(parseIntent('Find my saved design references.'),{type:'bookmark-search',query:'design references'});
+  assert.deepEqual(parseIntent('Search my bookmarks for recipes'),{type:'bookmark-search',query:'recipes'});
+  assert.deepEqual(parseIntent('Show my bookmarks about AI'),{type:'bookmark-search',query:'ai'});
+  // Files keep their own search.
+  assert.equal(parseIntent('find my saved documents').type,'files');assert.equal(parseIntent('find my files about taxes').type,'files');
+  const marks=[{title:'Dribbble - inspiration',url:'https://dribbble.com/',folder:'Design references',browser:'Chrome'},{title:'Figma files',url:'https://figma.com/files',folder:'Work',browser:'Chrome'},{title:'Pasta recipe',url:'https://food.com/pasta',folder:'Recipes',browser:'Edge'}];
+  const r=await runBookmarkSearch({type:'bookmark-search',query:'design references'},{bookmarks:async()=>marks});
+  assert.match(r.message,/^2 bookmarks match “design references”:\n1\. Dribbble - inspiration — dribbble\.com · Design references\n2\. Figma files — figma\.com · Work\nSay “open dribbble\.com”/);
+  validateActionResult('bookmark-search',r,{type:'bookmark-search',query:'design references'});
+  const none=await runBookmarkSearch({type:'bookmark-search',query:'astronomy'},{bookmarks:async()=>marks});
+  assert.match(none.message,/None of your 3 bookmarks match “astronomy”/);
+  const empty=await runBookmarkSearch({type:'bookmark-search',query:'recipes'},{bookmarks:async()=>[]});
+  assert.match(empty.message,/found none/);
+});

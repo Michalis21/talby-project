@@ -2,7 +2,7 @@
 
 Single source of truth for release readiness. Re-scored 01 December 2026 against r7.3 on GitHub (1.0.0-rc.47-dev.23). The CSV next to this file holds the same rows for sorting.
 
-**330 items.** Verified: 92, Implemented: 172, In progress: 4, Not started: 24, Blocked: 38.
+**330 items.** Verified: 92, Implemented: 173, In progress: 4, Not started: 23, Blocked: 38.
 
 **Readiness score:** 65% overall, 80% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 58, of which Blocked 9 (owner or guardian actions).
 
@@ -10,7 +10,7 @@ Single source of truth for release readiness. Re-scored 01 December 2026 against
 |---|---|---|---|---|---|
 | P0 | 66 | 46 | 3 | 0 | 9 |
 | P1 | 20 | 112 | 1 | 4 | 6 |
-| P2 | 6 | 14 | 0 | 20 | 23 |
+| P2 | 6 | 15 | 0 | 19 | 23 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
 
@@ -383,7 +383,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A117 | Compare webpages (e.g. "Compare these three products.") | P2 | Not started | registry: NOT STARTED |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A118 | Summarize all tabs (e.g. "Summarize everything I have open.") | P2 | Not started | registry: NOT STARTED |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A119 | Search browser history (e.g. "Find the website I visited last week about AI.") | P2 | Not started | registry: NOT STARTED |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
-| CAT-A120 | Search bookmarks (e.g. "Find my saved design references.") | P2 | Not started | registry: NOT STARTED |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
+| CAT-A120 | Search bookmarks (e.g. "Find my saved design references.") | P2 | Implemented | src/core/site-finder.cjs (PR #22): "find my saved design references" lists matching Chrome, Edge and Brave bookmarks by title, site and folder, read locally; opens nothing (tests/site-finder.test.cjs) |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A121 | Manage tabs (e.g. "Close the tabs I no longer need.") | P2 | Not started | registry: NOT STARTED |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A122 | Group tabs (e.g. "Group all my Talby research tabs together.") | P2 | Not started | registry: NOT STARTED |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A123 | Extract an article's key points (e.g. "Read this article and give me its main arguments.") | P2 | Not started | registry: PLANNED |  | Live run on Windows in EN and EL with permission prompt where relevant |  |

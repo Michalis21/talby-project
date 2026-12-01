@@ -2929,16 +2929,21 @@
       "name": "Search bookmarks",
       "difficulty": 2,
       "permission": "privacy",
-      "status": "NOT STARTED",
+      "status": "IMPLEMENTED",
       "examples": {
         "en": [
-          "Find my saved design references."
+          "Find my saved design references.",
+          "Search my bookmarks for recipes."
         ]
       },
-      "expect": null,
-      "limitations": null,
+      "expect": {
+        "type": "bookmark-search"
+      },
+      "limitations": "Chrome, Edge and Brave bookmarks on this PC, read locally (titles, addresses and folders); lists up to 8 and opens nothing. Not browser history.",
       "dependencies": [],
-      "evidence": []
+      "evidence": [
+        "tests/site-finder.test.cjs"
+      ]
     },
     {
       "id": 121,

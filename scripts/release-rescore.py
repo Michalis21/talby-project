@@ -64,6 +64,7 @@ OVR={ # id: (status, evidence)
  'CAT-A110':('Verified','Voice corrections (PR #19): "scratch that", "delete/replace the last sentence or word" change only text Talby typed in that window, after reading it back; live on Windows CI in real Notepad ("Hi Anna. I will be late to the call.")'),
  'CAT-A131':('Implemented','Research report (PR #20): up to six Wikipedia sources, AI-written sections with [n] citations, saved as a new Markdown file in Documents\\Talby reports and read back; live check added (tests/research.test.cjs)'),
  'CAT-A029':('Implemented','src/core/site-finder.cjs (PR #21): reads Chrome, Edge and Brave bookmarks locally, ranks by purpose (projects, email, code, learning…) and words, opens only a clear fit, otherwise lists or suggests; tests/site-finder.test.cjs'),
+ 'CAT-A120':('Implemented','src/core/site-finder.cjs (PR #22): "find my saved design references" lists matching Chrome, Edge and Brave bookmarks by title, site and folder, read locally; opens nothing (tests/site-finder.test.cjs)'),
 }
 NEW=[
  ('PKG-011','Installer, signing & updates','Installer download is small enough: the speech model downloads on first voice use instead of shipping inside','P1','Not required','Verified','PC r6.4: installer 217 MB, portable 192 MB (speech model removed from extraResources); dist:offline keeps a full build','','Installer under 250 MB','Abandoned downloads'),

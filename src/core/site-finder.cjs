@@ -108,4 +108,36 @@ async function runSiteFind(action,{bookmarks,open}){
   return {message:`I didn’t find a bookmark for “${a.description}”.${tail}${common.length?` If you use ${common.join(', ')}, say “open ${common[0].toLowerCase().replace(/\s+/g,'')}.com”.`:' Say the site’s address, for example “open trello.com”.'}`,kind:'clarify',evidence:{state:'unchanged',method:'bookmark-scan'}};
 }
 
-module.exports={parseSiteFind,validateSiteFindStep,readBookmarks,rank,purposeOf,runSiteFind,PURPOSES};
+// "Find my saved design references", "search my bookmarks for recipes": lists matching
+// bookmarks (title, site, folder) without opening anything.
+function parseBookmarkSearch(s){
+  if(typeof s!=='string')return null;
+  const t=fold(s).replace(/[.!?]+$/,'').replace(/\s+/g,' ').trim();
+  const m=t.match(/^(?:please )?(?:search|look through|check) my bookmarks (?:for|about) (.+)$/)
+    ||t.match(/^(?:please )?(?:find|show|list|get)(?: me)? (?:my|the) (?:bookmarks?|bookmarked (?:pages|sites|links)|saved (?:pages|links|sites|bookmarks)) (?:about|for|on|with|from) (.+)$/)
+    ||t.match(/^(?:please )?(?:find|show|list|get)(?: me)? my (?:saved|bookmarked) ((?:.+ )?(?:references?|links?|pages?|sites?|websites?|articles?|bookmarks?|reading)(?: (?:about|for|on) .+)?)$/)
+    ||t.match(/^(?:βρες|ψαξε) (?:στους |στα )?(?:σελιδοδεικτες|αγαπημενα) (?:μου )?(?:για )?(.+)$/);
+  if(!m)return null;
+  const query=m[1].replace(/\s+/g,' ').trim();
+  if(!query||query.length>80||/^(?:bookmarks?|pages|links|sites)$/.test(query))return null;
+  return {type:'bookmark-search',query};
+}
+function validateBookmarkSearchStep(step){
+  if(!step||step.type!=='bookmark-search')return null;
+  if(typeof step.query!=='string'||!step.query.trim()||step.query.length>80||/[\x00-\x1f]/.test(step.query)||Object.keys(step).some(k=>!['type','query'].includes(k)))throw new Error('Say what to look for in your bookmarks, in a few words.');
+  return {type:'bookmark-search',query:step.query.trim()};
+}
+async function runBookmarkSearch(action,{bookmarks}){
+  const a=validateBookmarkSearchStep(action);
+  const list=await bookmarks();
+  if(!list.length)return {message:'Talby reads Chrome, Edge and Brave bookmarks on this PC, and found none.',kind:'clarify',evidence:{state:'unchanged',method:'bookmark-scan'}};
+  const want=terms(a.query).map(stem).filter(w=>!['save','saved','bookmark','reference','link','page','site'].includes(w));
+  const {purpose}=rank(a.query,[]);const p=purpose&&PURPOSES[purpose];
+  const hits=list.map(b=>{const words=new Set(terms(`${b.title} ${b.url} ${b.folder}`).map(stem));let score=want.filter(w=>words.has(w)).length*2;if(p&&p.sites.some(site=>fold(b.url).includes(site)))score+=2;return {...b,score};})
+    .filter(b=>b.score>=2).sort((x,y)=>y.score-x.score||x.title.localeCompare(y.title));
+  if(!hits.length)return {message:`None of your ${list.length} bookmarks match “${a.query}”. Try another word from the page’s title or its folder.`,kind:'clarify',evidence:{state:'unchanged',method:'bookmark-scan'}};
+  const shown=hits.slice(0,8).map((b,i)=>`${i+1}. ${label(b)} — ${hostOf(b.url)}${b.folder?` · ${b.folder}`:''}`).join('\n');
+  return {message:`${hits.length===1?'One bookmark matches':`${hits.length} bookmarks match`} “${a.query}”${hits.length>8?' (showing the best 8)':''}:\n${shown}\nSay “open ${hostOf(hits[0].url)}” to open one.`,kind:'website',evidence:{state:'verified',method:'bookmark-scan'}};
+}
+
+module.exports={parseBookmarkSearch,validateBookmarkSearchStep,runBookmarkSearch,parseSiteFind,validateSiteFindStep,readBookmarks,rank,purposeOf,runSiteFind,PURPOSES};

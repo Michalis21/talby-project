@@ -5,7 +5,7 @@ const {parseClipboardCommand,validateClipboardStep}=require('./clipboard-tools.c
 const {parseScreenshotCommand,validateScreenshotStep}=require('./screenshots.cjs');
 const {parseScreenTextCommand,validateScreenTextStep}=require('./screen-text.cjs');
 const {parseNotesCommand,validateNotesStep}=require('./quick-notes.cjs');
-const {parseSiteFind,validateSiteFindStep}=require('./site-finder.cjs');
+const {parseSiteFind,validateSiteFindStep,parseBookmarkSearch,validateBookmarkSearchStep}=require('./site-finder.cjs');
 const {parseResearchCommand,validateResearchStep}=require('./research.cjs');
 const {parseFileCommand,validateFileStep}=require('./file-operations.cjs');
 const {parseDocumentAsk,validateDocumentAsk}=require('./document-ask.cjs');
@@ -183,6 +183,8 @@ function parseIntent(raw) {
   const folderCommand=parseFolderCommand(clean);if(folderCommand)return folderCommand.type==='clarify'?folderCommand:validateFolderStep(folderCommand);
   const deliverable=parseDeliverable(clean);if(deliverable)return deliverable.type==='clarify'?deliverable:deliverable.type==='deliverable'?validateDeliverable(deliverable):validateFileStep(deliverable);
   const docAsk=parseDocumentAsk(clean);if(docAsk)return docAsk.type==='clarify'?docAsk:validateDocumentAsk(docAsk);
+  // "Find my saved design references" searches bookmarks before files.
+  const bookmarkSearch=parseBookmarkSearch(clean);if(bookmarkSearch)return validateBookmarkSearchStep(bookmarkSearch);
   const fileCommand=parseFileCommand(clean);if(fileCommand)return fileCommand.type==='clarify'?fileCommand:validateFileStep(fileCommand);
   const reminder=normalize(clean).match(/^(?:(?:set|create|make|give)(?: me)?\s+)?(?:(?:a|the|my)\s+)?reminder(?=\s|$)/);
   // "Set a reminder for 5 pm to leave" = "Remind me at 5 pm to leave"; "for tomorrow morning" keeps its words.
@@ -318,6 +320,7 @@ function validatePlanStep(step) {
   const screenTextStep=validateScreenTextStep(step);if(screenTextStep)return screenTextStep;
   const notesStep=validateNotesStep(step);if(notesStep)return notesStep;
   const siteFindStep=validateSiteFindStep(step);if(siteFindStep)return siteFindStep;
+  const bookmarkStep=validateBookmarkSearchStep(step);if(bookmarkStep)return bookmarkStep;
   const researchStep=validateResearchStep(step);if(researchStep)return researchStep;
   const fileStep=validateFileStep(step);if(fileStep)return fileStep;
   const personalStep=validateProductivityStep(step);if(personalStep)return personalStep;
