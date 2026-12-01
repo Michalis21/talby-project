@@ -790,7 +790,7 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
     }
     if(intent.type==='mic-off'){audioStop(true);return {message:'Microphone is off. Enable voice again in Settings.',kind:'voice'};}
     if(intent.type==='stopwatch'){const next=stopwatchStep(stopwatchState,intent.op);stopwatchState=next.state;return {message:next.message,kind:'stopwatch',evidence:{state:intent.op==='status'?'unchanged':'verified',method:'local-state'}};}
-    if(intent.type==='system'){if(!systemHost)throw new Error('Quick computer controls are unavailable.');runtime.set('executing','Changing a computer setting…');return runSystemAction(intent,{host:systemHost,signal,waitForLock,remembered:rememberedWindow(signal),openSettings:uri=>{if(!SETTINGS_URIS.has(uri))throw new Error('Unsupported settings page.');return shell.openExternal(uri);}});}
+    if(intent.type==='system'){if(!systemHost)throw new Error('Quick computer controls are unavailable.');runtime.set('executing','Changing a computer setting…');return runSystemAction(intent,{host:systemHost,signal,waitForLock,setRadio:(kind,state,options)=>require('./core/radios.cjs').setRadio(kind,state,options),remembered:rememberedWindow(signal),openSettings:uri=>{if(!SETTINGS_URIS.has(uri))throw new Error('Unsupported settings page.');return shell.openExternal(uri);}});}
     if(intent.type==='clipboard'){runtime.set('executing',intent.op==='read'?'Reading what you copied…':'Updating the copied text…');return runClipboardAction(intent,{clipboard,state:clipboardState,saveNote:text=>dispatchLocal({type:'note',text},signal)});}
     if(intent.type==='screen-text'){runtime.set('executing',intent.source==='screenshots'?'Looking through your screenshots…':'Reading the text…');
       const hide=async()=>{const shown=[main,pill].filter(w=>w&&!w.isDestroyed()&&w.isVisible());shown.forEach(w=>w.setOpacity(0));await new Promise(r=>setTimeout(r,180));return async()=>shown.forEach(w=>{if(!w.isDestroyed())w.setOpacity(1);});};
@@ -1917,6 +1917,7 @@ app.on('before-quit',event=>{
   closing=true;
   try{require('./core/spotify-media.cjs').warmShell.close();}catch{}
   try{require('./core/screen-text.cjs').closeOcr();}catch{}
+  try{require('./core/radios.cjs').closeRadios();}catch{}
   if(shutdownComplete)return;
   event.preventDefault();
   if(shutdownPending)return;

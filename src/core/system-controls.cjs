@@ -70,9 +70,14 @@ function parseSystemCommand(s){
     if(hit)return out('settings',{page:hit[1]});
     return null;
   }
-  // Radios and Night light: Talby opens the right settings page and says so.
-  if(/^(?:(?:open|show)(?: the)? )?wi-?fi(?: settings)?$|^(?:turn (?:on|off)|enable|disable|switch (?:on|off)) (?:the )?wi-?fi$|^turn (?:the )?wi-?fi (?:on|off)$|^(?:ανοιξε |κλεισε )?(?:το )?wi-?fi$|^ρυθμισεις wi-?fi$/.test(s))return out('wifi-settings');
-  if(/^(?:(?:open|show)(?: the)? )?bluetooth(?: settings)?$|^(?:turn (?:on|off)|enable|disable|switch (?:on|off)) (?:the )?bluetooth$|^turn (?:the )?bluetooth (?:on|off)$|^(?:ανοιξε |κλεισε )?(?:το )?bluetooth$|^ρυθμισεις bluetooth$/.test(s))return out('bluetooth-settings');
+  // Wi-Fi and Bluetooth: "turn Bluetooth on" flips the radio; "Bluetooth settings" opens the page.
+  for(const [word,control] of [['wi-?fi','wifi-settings'],['bluetooth','bluetooth-settings']]){
+    const re=new RegExp(`^(?:(?:open|show)(?: the)? )?${word}(?: settings)?$|^ρυθμισεις ${word}$|^(?:το )?${word}$`);
+    if(re.test(s))return out(control);
+    let m=s.match(new RegExp(`^(?:turn|switch) (on|off) (?:the )?${word}$|^(?:turn|switch) (?:the )?${word} (on|off)$|^(enable|disable) (?:the )?${word}$|^(ανοιξε|κλεισε|ενεργοποιησε|απενεργοποιησε) (?:το )?${word}$`));
+    if(m){const w=m[1]||m[2]||m[3]||m[4];return out(control,{state:/^(?:on|enable|ανοιξε|ενεργοποιησε)$/.test(w)?'on':'off'});}
+  }
+  // Night light has no public switch: Talby opens its settings page and says so.
   if(/^(?:(?:open|show)(?: the)? )?night ?light(?: settings)?$|^(?:turn (?:on|off)|enable|disable|switch (?:on|off)) (?:the )?night ?light$|^turn (?:the )?night ?light (?:on|off)$|^(?:ανοιξε |κλεισε )?(?:το )?νυχτερινο φως$/.test(s))return out('nightlight-settings');
   return null;
 }
@@ -86,6 +91,7 @@ function validateSystemStep(step){
   if(relative){if(step.step!==undefined&&(!Number.isInteger(step.step)||step.step<1||step.step>100)||keys.some(k=>k!=='step'))throw new Error('Choose a step between 1 and 100.');return {type:'system',control:step.control,...(step.step!==undefined?{step:step.step}:{})};}
   if(step.control==='keyboard'){if(!Object.hasOwn(KEYBOARDS,step.language)||keys.some(k=>k!=='language'))throw new Error('Choose a supported keyboard language.');return {type:'system',control:'keyboard',language:step.language};}
   if(step.control==='settings'){if(!Object.hasOwn(PAGES,step.page)||keys.some(k=>k!=='page'))throw new Error('Choose a Windows Settings page Talby knows.');return {type:'system',control:'settings',page:step.page};}
+  if((step.control==='wifi-settings'||step.control==='bluetooth-settings')&&step.state!==undefined){if(!['on','off'].includes(step.state)||keys.some(k=>k!=='state'))throw new Error('Choose on or off.');return {type:'system',control:step.control,state:step.state};}
   if(keys.length)throw new Error('This computer control takes no options.');
   return {type:'system',control:step.control};
 }
@@ -130,7 +136,7 @@ function batteryMessage(b){
   return parts.join(' ')+(b.saver?'. Battery saver is on.':'.');
 }
 
-async function runSystemAction(action,{host,openSettings,waitForLock,signal,remembered}={}){
+async function runSystemAction(action,{host,openSettings,setRadio,waitForLock,signal,remembered}={}){
   const a=validateSystemStep(action);
   if(a.control==='settings'){
     const [uri,name]=PAGES[a.page];
@@ -150,9 +156,21 @@ async function runSystemAction(action,{host,openSettings,waitForLock,signal,reme
   }
   if(SETTINGS[a.control]){
     const [uri,name]=SETTINGS[a.control];
+    // "Turn Bluetooth on": flip the radio itself and read it back; open Settings only when Windows can't.
+    if(a.state&&typeof setRadio==='function'){
+      const kind=a.control==='wifi-settings'?'wifi':'bluetooth',want=a.state==='on'?'On':'Off';
+      let radio=null,why='';
+      try{radio=await setRadio(kind,a.state,{signal});}catch(error){if(signal?.aborted)throw error;why=` Windows didn’t answer, so I opened ${name} settings instead.`;}
+      if(radio?.found&&radio.state===want)return {message:radio.before===want?`${name} was already ${a.state}.`:`${name} is ${a.state}.`+(kind==='wifi'&&a.state==='off'?' Cloud AI and web lookups wait until it’s back on.':''),kind:'system',evidence:readBack('verified')};
+      if(radio&&!radio.found)why=` This PC has no ${name} radio Talby can switch, so I opened ${name} settings.`;
+      else if(radio)why=radio.access==='Allowed'?` Windows didn’t switch it (airplane mode or a policy may hold it), so I opened ${name} settings.`:` Windows doesn’t let apps switch ${name} on this PC (check Settings > Privacy & security > Radios), so I opened ${name} settings.`;
+      if(typeof openSettings!=='function')throw new Error('Windows settings are unavailable.');
+      await openSettings(uri);
+      return {message:why.trim(),kind:'system',evidence:{state:'handoff',method:'system-settings-uri'}};
+    }
     if(typeof openSettings!=='function')throw new Error('Windows settings are unavailable.');
     await openSettings(uri);
-    return {message:`Opened ${name} settings. Talby can't switch ${name} on or off by itself yet, so use the switch there.`,kind:'system',evidence:{state:'handoff',method:'system-settings-uri'}};
+    return {message:a.control==='nightlight-settings'?`Opened ${name} settings. Windows doesn’t let apps flip ${name}, so use the switch there.`:`Opened ${name} settings.`,kind:'system',evidence:{state:'handoff',method:'system-settings-uri'}};
   }
   if(a.control==='battery'){const data=await host.call({action:'status'},{signal});return {message:batteryMessage(data?.battery),kind:'system',evidence:readBack('verified')};}
   if(a.control==='lock'){
@@ -180,7 +198,7 @@ async function runSystemAction(action,{host,openSettings,waitForLock,signal,reme
 
 function describeControl(action){
   const a=validateSystemStep(action);
-  const labels={'volume-set':`Set the volume to ${a.level}%`,'volume-up':`Turn the volume up ${a.step||DEFAULT_STEP}%`,'volume-down':`Turn the volume down ${a.step||DEFAULT_STEP}%`,mute:'Mute the sound',unmute:'Unmute the sound','brightness-set':`Set screen brightness to ${a.level}%`,'brightness-up':`Raise brightness ${a.step||DEFAULT_STEP}%`,'brightness-down':`Lower brightness ${a.step||DEFAULT_STEP}%`,battery:'Check the battery',lock:'Lock the computer',keyboard:`Switch the keyboard to ${KEYBOARDS[a.language]?.[1]}`,settings:`Open ${PAGES[a.page]?.[1]} in Windows Settings`,'wifi-settings':'Open Wi-Fi settings','bluetooth-settings':'Open Bluetooth settings','nightlight-settings':'Open Night light settings'};
+  const labels={'volume-set':`Set the volume to ${a.level}%`,'volume-up':`Turn the volume up ${a.step||DEFAULT_STEP}%`,'volume-down':`Turn the volume down ${a.step||DEFAULT_STEP}%`,mute:'Mute the sound',unmute:'Unmute the sound','brightness-set':`Set screen brightness to ${a.level}%`,'brightness-up':`Raise brightness ${a.step||DEFAULT_STEP}%`,'brightness-down':`Lower brightness ${a.step||DEFAULT_STEP}%`,battery:'Check the battery',lock:'Lock the computer',keyboard:`Switch the keyboard to ${KEYBOARDS[a.language]?.[1]}`,settings:`Open ${PAGES[a.page]?.[1]} in Windows Settings`,'wifi-settings':a.state?`Turn Wi-Fi ${a.state}`:'Open Wi-Fi settings','bluetooth-settings':a.state?`Turn Bluetooth ${a.state}`:'Open Bluetooth settings','nightlight-settings':'Open Night light settings'};
   return labels[a.control];
 }
 
