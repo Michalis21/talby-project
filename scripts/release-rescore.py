@@ -65,6 +65,9 @@ OVR={ # id: (status, evidence)
  'CAT-A131':('Implemented','Research report (PR #20): up to six Wikipedia sources, AI-written sections with [n] citations, saved as a new Markdown file in Documents\\Talby reports and read back; live check added (tests/research.test.cjs)'),
  'CAT-A029':('Implemented','src/core/site-finder.cjs (PR #21): reads Chrome, Edge and Brave bookmarks locally, ranks by purpose (projects, email, code, learning…) and words, opens only a clear fit, otherwise lists or suggests; tests/site-finder.test.cjs'),
  'CAT-A120':('Implemented','src/core/site-finder.cjs (PR #22): "find my saved design references" lists matching Chrome, Edge and Brave bookmarks by title, site and folder, read locally; opens nothing (tests/site-finder.test.cjs)'),
+ 'CAT-A115':('Implemented','Page questions (src/core/browser-source.cjs ask mode): answers from the shared Chrome tab only, with title and address as source; on-device AI first, free cloud otherwise, private pages on-device only; key-line fallback without AI (tests/page-questions.test.cjs)'),
+ 'CAT-A116':('Implemented','Same page-question path; the prompt requires prices, dates and numbers quoted exactly as the page writes them, or "The page doesn\'t say" (tests/page-questions.test.cjs)'),
+ 'CAT-A123':('Implemented','"Read this article and …" goes to the page-question path with the article as the only source (tests/page-questions.test.cjs)'),
 }
 NEW=[
  ('PKG-011','Installer, signing & updates','Installer download is small enough: the speech model downloads on first voice use instead of shipping inside','P1','Not required','Verified','PC r6.4: installer 217 MB, portable 192 MB (speech model removed from extraResources); dist:offline keeps a full build','','Installer under 250 MB','Abandoned downloads'),

@@ -2839,16 +2839,24 @@
       "name": "Questions about the page",
       "difficulty": 2,
       "permission": "privacy",
-      "status": "PLANNED",
+      "status": "IMPLEMENTED",
       "examples": {
         "en": [
           "What are the three most important points here?"
         ]
       },
-      "expect": null,
-      "limitations": null,
-      "dependencies": [],
-      "evidence": []
+      "expect": {
+        "type": "browser-capture",
+        "mode": "ask"
+      },
+      "limitations": "Reads the Chrome tab you shared with Talby and answers from that page only, quoting prices, dates and numbers as written, with the page title and address as the source. Your own AI answers: on-device when it's on, otherwise free cloud AI; mail, sign-in, banking, health and government pages are answered on-device only. Without AI you get the page's key lines instead. Needs Chrome access with a shared tab. Live Windows check pending.",
+      "dependencies": [
+        "Talby Chrome extension (shared tab)",
+        "AI provider (on-device or free cloud)"
+      ],
+      "evidence": [
+        "tests/page-questions.test.cjs"
+      ]
     },
     {
       "id": 116,
@@ -2857,16 +2865,24 @@
       "name": "Extract information from a page",
       "difficulty": 2,
       "permission": "privacy",
-      "status": "PLANNED",
+      "status": "IMPLEMENTED",
       "examples": {
         "en": [
           "Find the price and release date on this page."
         ]
       },
-      "expect": null,
-      "limitations": null,
-      "dependencies": [],
-      "evidence": []
+      "expect": {
+        "type": "browser-capture",
+        "mode": "ask"
+      },
+      "limitations": "Reads the Chrome tab you shared with Talby and answers from that page only, quoting prices, dates and numbers as written, with the page title and address as the source. Your own AI answers: on-device when it's on, otherwise free cloud AI; mail, sign-in, banking, health and government pages are answered on-device only. Without AI you get the page's key lines instead. Needs Chrome access with a shared tab. Live Windows check pending.",
+      "dependencies": [
+        "Talby Chrome extension (shared tab)",
+        "AI provider (on-device or free cloud)"
+      ],
+      "evidence": [
+        "tests/page-questions.test.cjs"
+      ]
     },
     {
       "id": 117,
@@ -2988,16 +3004,24 @@
       "name": "Extract an article's key points",
       "difficulty": 2,
       "permission": "privacy",
-      "status": "PLANNED",
+      "status": "IMPLEMENTED",
       "examples": {
         "en": [
           "Read this article and give me its main arguments."
         ]
       },
-      "expect": null,
-      "limitations": null,
-      "dependencies": [],
-      "evidence": []
+      "expect": {
+        "type": "browser-capture",
+        "mode": "ask"
+      },
+      "limitations": "Reads the Chrome tab you shared with Talby and answers from that page only, quoting prices, dates and numbers as written, with the page title and address as the source. Your own AI answers: on-device when it's on, otherwise free cloud AI; mail, sign-in, banking, health and government pages are answered on-device only. Without AI you get the page's key lines instead. Needs Chrome access with a shared tab. Live Windows check pending.",
+      "dependencies": [
+        "Talby Chrome extension (shared tab)",
+        "AI provider (on-device or free cloud)"
+      ],
+      "evidence": [
+        "tests/page-questions.test.cjs"
+      ]
     },
     {
       "id": 124,

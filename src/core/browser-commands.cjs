@@ -53,9 +53,28 @@ function captureCommand(text,websites){
   return null;
 }
 
+// Questions about the page the person shared: "what are the three most important points
+// here?", "find the price and release date on this page", "read this article and give me
+// its main arguments". The question itself goes to the person's own AI with the page text.
+const PAGE=String.raw`(?:on (?:this|the) (?:page|site|tab|article)|in (?:this|the) (?:article|page|tab)|(?:of|from|about) (?:this|the) (?:page|article|tab))`;
+function pageQuestion(text){
+  const t=String(text).replace(/\s+/g,' ').trim();
+  if(!t||t.length>300)return null;
+  const f=fold(t).replace(/[.!?]+$/,'');
+  let m=f.match(/^read (?:this|the) (?:article|page)(?: for me)?,? and (.+)$/);
+  if(m)return t.replace(/^read (?:this|the) (?:article|page)(?: for me)?,? and /i,'').replace(/^./,c=>c.toUpperCase());
+  if(new RegExp(`^(?:what|which|who|when|where|why|how|is|are|does|do|can|list|find|get|extract|pull out|give me|tell me|show me)\\b.*\\b${PAGE}$`).test(f))return t;
+  if(/^(?:what|how) (?:does|do) (?:this|the) (?:page|article|tab|site|post) (?:say|says|explain|describe)\b|\baccording to (?:this|the) (?:page|article|tab|site)\b/.test(f))return t;
+  // A bare "here" counts only with page words: "what time is it here" is not about the page.
+  if(/\bhere$/.test(f)&&/\b(?:points?|arguments?|price|prices|dates?|says?|said|mentioned|author|important|main|key|details|listed|written|summary|claims?|conclusions?|steps)\b/.test(f)&&/^(?:what|which|who|when|where|why|how|is|are|does|do|list|find|get|extract|give me|tell me|show me)\b/.test(f))return t;
+  if(/^(?:what are|give me|list|tell me) (?:the )?(?:key|main|most important) (?:points|arguments|ideas|takeaways|facts)(?: (?:of|in|from) (?:this|the) (?:article|page|tab))?$/.test(f))return t;
+  return null;
+}
 function parseBrowserCommand(clean,websites={}){
   const capture=captureCommand(clean,websites);
   if(capture)return capture;
+  const question=pageQuestion(clean);
+  if(question)return {type:'browser-capture',mode:'ask',question};
   const s=fold(clean);let match;
   if(/^(?:show|list|see)(?: me)?(?: my| the| all)?(?: shared| open)? (?:browser |chrome |talby chrome )?tabs(?: (?:i(?:'ve| have)? shared|that are shared|shared with talby))?(?: (?:in|from) (?:chrome|talby chrome|the browser))?$|^(?:what|which) (?:chrome |browser )?tabs (?:are|have i) shared$|^δειξε(?: μου)? τις (?:κοινοποιημενες |ανοιχτες )?καρτελες(?: (?:του|στο) chrome)?$/.test(s)&&/shared|chrome|browser|κοινοποιημενες|chrome/.test(s))return {type:'browser-tabs'};
   if(/^(?:read|inspect)(?: the| this| my)? (?:shared |browser )?page$|^διαβασε(?: μου)? (?:τη|την) σελιδα(?: του browser)?$/.test(s))return {type:'browser-read'};
@@ -73,9 +92,10 @@ function validateBrowserStep(step){
   const out={type:step.type};
   if(['browser-read','browser-capture'].includes(step.type)&&step.tab!==undefined){if(!Number.isInteger(step.tab)||step.tab<1||step.tab>20)throw new Error('Choose a shared browser tab between 1 and 20.');out.tab=step.tab;}
   if(step.type==='browser-capture'){
-    if(!['open','read','brief','pdf'].includes(step.mode)||(['open','read'].includes(step.mode)&&step.url===undefined)||
+    if(!['open','read','brief','pdf','ask'].includes(step.mode)||(['open','read'].includes(step.mode)&&step.url===undefined)||(step.mode==='ask'&&(step.url!==undefined||typeof step.question!=='string'||!step.question.trim()||step.question.length>300||/[\x00-\x1f]/.test(step.question)))||(step.mode!=='ask'&&step.question!==undefined)||
       (step.tab!==undefined&&step.url!==undefined))throw new Error('Choose one Chrome page to open, read, summarize or save.');
     out.mode=step.mode;
+    if(step.mode==='ask')out.question=step.question.trim();
     if(step.url!==undefined)out.url=navigationURL(step.url);
   }
   if(['browser-click','browser-type'].includes(step.type)){if(!Number.isInteger(step.index)||step.index<1||step.index>80)throw new Error('Choose an item number between 1 and 80 from the last page snapshot.');out.index=step.index;}
