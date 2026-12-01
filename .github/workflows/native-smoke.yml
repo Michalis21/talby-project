@@ -60,6 +60,9 @@ jobs:
       - name: Real Windows timings (helpers, PowerShell, opening apps)
         if: always()
         run: node scripts/measure-windows-latency.cjs --json "$env:RUNNER_TEMP\talby-work\windows-latency.json"
+      - name: Live everyday controls (volume, windows, settings, keyboard)
+        if: always()
+        run: node scripts/live-actions-check.cjs --json "$env:RUNNER_TEMP\talby-work\live-actions.json"
       - name: Upload the report
         if: always()
         uses: actions/upload-artifact@v7
@@ -70,3 +73,4 @@ jobs:
             ${{ runner.temp }}/talby-work/smoke-profile/smoke-report.json
             ${{ runner.temp }}/talby-work/smoke-profile/*.png
             ${{ runner.temp }}/talby-work/windows-latency.json
+            ${{ runner.temp }}/talby-work/live-actions.json

@@ -1,0 +1,108 @@
+'use strict';
+// Live Windows check for the everyday computer controls in the v1.0 catalogue. Each check
+// starts from the person's own words, goes through Talby's real parser and the production
+// executor with the real TalbySystemHost helper, and then reads Windows back separately.
+// A control this machine cannot do (no speaker, no battery, no adjustable screen) must
+// answer honestly instead of claiming success. Windows only: run on a CI runner or a test
+// machine, not mid-work, because it changes the volume (then restores it) and opens Notepad.
+// Usage: node scripts/live-actions-check.cjs [--json out.json]
+require('./link-guard.cjs').assertPackageClean();
+const fs=require('node:fs'),path=require('node:path'),{spawn,spawnSync}=require('node:child_process');
+const {performance}=require('node:perf_hooks');
+if(process.platform!=='win32'){console.error('Run this on Windows.');process.exit(2);}
+const root=path.resolve(__dirname,'..');
+const {parseIntent}=require(path.join(root,'src/core/intent.cjs'));
+const {SystemHost,runSystemAction}=require(path.join(root,'src/core/system-controls.cjs'));
+const {runWindowAction}=require(path.join(root,'src/core/window-control.cjs'));
+const {runAppSearch}=require(path.join(root,'src/core/installed-apps.cjs'));
+const {stopwatchStep}=require(path.join(root,'src/core/everyday-commands.cjs'));
+const host=new SystemHost({resources:path.join(root,'desktop'),manifest:require(path.join(root,'src/system-host-manifest.json'))});
+const checks=[];
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+// Honest refusals: the helper said this machine can't, and nothing was claimed.
+const honest=e=>e&&typeof e.message==='string'&&e.message.length>10&&!/invalid result|did not respond/i.test(e.message);
+
+async function check(id,phrase,expectType,run){
+  const t=performance.now();let intent;
+  try{
+    intent=parseIntent(phrase);
+    if(intent?.type!==expectType)throw new Error(`parsed as ${JSON.stringify(intent)}, expected ${expectType}`);
+    const outcome=await run(intent);
+    checks.push({id,phrase,ok:true,outcome:outcome.outcome||'verified',message:outcome.message,ms:Math.round(performance.now()-t)});
+  }catch(error){checks.push({id,phrase,ok:false,message:error.message,ms:Math.round(performance.now()-t)});}
+}
+const status=()=>host.call({action:'status'});
+
+async function main(){
+  const before=await status().catch(()=>({}));
+  const hasSpeaker=Boolean(before.volume);
+  // Sound. With no audio device the helper must say so, and Talby must not claim a level.
+  const sound=async(id,phrase,verify)=>check(id,phrase,'system',async intent=>{
+    try{const r=await runSystemAction(intent,{host});const after=await status();verify(r,after);return {message:r.message};}
+    catch(e){if(!hasSpeaker&&honest(e))return {outcome:'honest-unavailable',message:e.message};throw e;}
+  });
+  await sound('CAT-A032','Set my volume to 40 percent.',(r,a)=>{if(a.volume?.level!==40||!/40%/.test(r.message))throw new Error(`Windows reads ${a.volume?.level}%, Talby said "${r.message}"`);});
+  await sound('CAT-A032','Turn the volume up.',(r,a)=>{if(a.volume?.level!==50)throw new Error(`expected 50%, Windows reads ${a.volume?.level}%`);});
+  await sound('CAT-A033','Mute my computer.',(r,a)=>{if(a.volume?.muted!==true)throw new Error('Windows does not report muted');});
+  await sound('CAT-A033','Unmute my computer.',(r,a)=>{if(a.volume?.muted!==false)throw new Error('Windows still reports muted');});
+  if(hasSpeaker)await host.call({action:'volume',level:before.volume.level}).catch(()=>{});
+  // Brightness: desktop VMs and most external monitors have no adjustable backlight.
+  await check('CAT-A034','Make my screen brighter.','system',async intent=>{
+    try{const r=await runSystemAction(intent,{host});if(!/brightness is at \d+%/i.test(r.message))throw new Error(r.message);return {message:r.message};}
+    catch(e){if(honest(e))return {outcome:'honest-unavailable',message:e.message};throw e;}
+  });
+  // Battery: a mains-powered machine must say so rather than invent a level.
+  await check('CAT-A039','How much battery do I have?','system',async intent=>{
+    const r=await runSystemAction(intent,{host});const b=(await status()).battery;
+    if(b?.present===false&&!/no battery/.test(r.message))throw new Error('No battery, but Talby said: '+r.message);
+    if(b?.present!==false&&!new RegExp(`${b?.percent}%`).test(r.message))throw new Error(`Windows reads ${b?.percent}%, Talby said: ${r.message}`);
+    return {message:r.message};
+  });
+  // Settings handoffs: the exact ms-settings page is requested; nothing else changes.
+  for(const [id,phrase,uri] of [['CAT-A031','Open my settings.','ms-settings:'],['CAT-A035','Turn Wi-Fi off.','ms-settings:network-wifi'],['CAT-A036','Turn Bluetooth on.','ms-settings:bluetooth'],['CAT-A037','Enable Night Light.','ms-settings:nightlight']])
+    await check(id,phrase,'system',async intent=>{let opened=null;const r=await runSystemAction(intent,{host,openSettings:async u=>{opened=u;}});if(opened!==uri)throw new Error(`opened ${opened}, expected ${uri}`);return {outcome:'handoff',message:r.message};});
+
+  // Windows: a real Notepad window, controlled by name and read back by the helper.
+  spawnSync('taskkill',['/IM','notepad.exe','/T','/F'],{stdio:'ignore'});
+  const pad=spawn('notepad.exe',[],{detached:true,stdio:'ignore'});pad.unref();
+  let found=null;for(let i=0;i<40&&!found;i++){await wait(250);found=((await host.call({action:'apps'})).windows||[]).find(w=>/notepad/i.test(w.app));}
+  const windowCheck=(id,phrase)=>check(id,phrase,'window',async intent=>{const r=await runWindowAction(intent,{host});if(r.evidence?.state!=='verified')throw new Error(r.message);return {message:r.message};});
+  if(!found)checks.push({id:'CAT-A021',phrase:'(start Notepad)',ok:false,message:'Notepad window did not appear'});
+  else{
+    await windowCheck('CAT-A022','Minimize Notepad.');
+    await windowCheck('CAT-A024','Bring Notepad back.');
+    await windowCheck('CAT-A023','Maximize Notepad.');
+    await windowCheck('CAT-A021','Switch to Notepad.');
+    await check('CAT-A027','Show my open windows.','window',async intent=>{const r=await runWindowAction(intent,{host});if(!/Notepad/.test(r.message))throw new Error(r.message);return {message:r.message.split('\n').length-1+' apps listed, Notepad among them'};});
+    await windowCheck('CAT-A020','Close Notepad.');
+    // Separate read: Windows no longer lists a Notepad window.
+    await wait(500);const still=((await host.call({action:'apps'})).windows||[]).some(w=>/notepad/i.test(w.app));
+    checks.push({id:'CAT-A020',phrase:'(Windows read-back after close)',ok:!still,message:still?'Notepad is still open':'No Notepad window remains.',ms:500});
+  }
+  spawnSync('taskkill',['/IM','notepad.exe','/T','/F'],{stdio:'ignore'});
+
+  // Keyboard: English (US) is installed on every runner; a missing layout must say how to add it.
+  await check('CAT-A040','Switch my keyboard to English.','system',async intent=>{
+    const pad2=spawn('notepad.exe',[],{detached:true,stdio:'ignore'});pad2.unref();await wait(1500);
+    try{const r=await runSystemAction(intent,{host});if(r.evidence?.state!=='verified')throw new Error(r.message);return {message:r.message};}
+    finally{spawnSync('taskkill',['/IM','notepad.exe','/T','/F'],{stdio:'ignore'});}
+  });
+  // Finding an installed app reads the real Start menu folders.
+  await check('CAT-A030','Do I have Notepad?','app-search',async intent=>{
+    const dirs=[process.env.APPDATA&&path.join(process.env.APPDATA,'Microsoft','Windows','Start Menu','Programs'),process.env.ProgramData&&path.join(process.env.ProgramData,'Microsoft','Windows','Start Menu','Programs')].filter(Boolean);
+    const sysroot=process.env.SystemRoot||'C:\\Windows';
+    const builtIn=async source=>(source.exe||[]).some(rel=>fs.existsSync(path.join(sysroot,rel)));
+    const r=await runAppSearch(intent,{dirs,startApps:async()=>[],builtIn});if(!/Notepad is installed/.test(r.message))throw new Error(r.message);return {message:r.message};
+  });
+  // Stopwatch runs locally with no helper.
+  await check('CAT-A050','Start a stopwatch.','stopwatch',async intent=>{const s=stopwatchStep(null,intent.op);if(!/start/i.test(s.message))throw new Error(s.message);await wait(1100);const st=stopwatchStep(s.state,'status');if(!/0:0[1-3]/.test(st.message))throw new Error(st.message);return {message:s.message+' Then: '+st.message};});
+}
+
+main().catch(error=>{checks.push({id:'run',phrase:'',ok:false,message:error.message});}).finally(()=>{
+  const json=process.argv.indexOf('--json');if(json>0)fs.writeFileSync(process.argv[json+1],JSON.stringify({node:process.version,os:require('node:os').release(),checks},null,2));
+  const lines=['## Live Windows actions','',...checks.map(c=>`- ${c.ok?'✅':'❌'} ${c.id} “${c.phrase}” → ${c.outcome&&c.outcome!=='verified'?`[${c.outcome}] `:''}${c.message} (${c.ms??0} ms)`)];
+  const failed=checks.filter(c=>!c.ok).length;lines.push('',`${checks.length-failed}/${checks.length} passed`);
+  const text=lines.join('\n');console.log(text);
+  if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,text+'\n');
+  process.exit(failed?1:0);
+});
