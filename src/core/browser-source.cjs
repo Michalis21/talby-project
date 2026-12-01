@@ -33,7 +33,37 @@ function privatePage(url){try{const host=new URL(url).hostname;return PRIVATE_PA
 function pagePrompt(page,question){
   return `Answer the question using only the web page below. Quote prices, dates and numbers exactly as the page writes them. If the page doesn't say, answer "The page doesn't say" and stop. Keep it short: a few sentences or a short list.\n\nQuestion: ${question}\n\nPage title: ${page.title}\nPage address: ${page.url}\nPage text:\n<<<\n${page.text.slice(0,14000)}\n>>>`;
 }
+const NAMES=['A','B','C','D','E','F'];
+function shortName(page){try{const host=new URL(page.url).hostname.replace(/^www\./,'');const title=String(page.title||'').split(/\s[|–—-]\s/)[0].trim();return (title&&title.length<=40?title:host).slice(0,40);}catch{return String(page.title||'Page').slice(0,40);}}
+function pagesPrompt(pages,mode,focus){
+  const each=Math.max(1500,Math.floor(16000/pages.length));
+  const body=pages.map((p,i)=>`Page ${NAMES[i]} — ${shortName(p)}\nAddress: ${p.url}\n<<<\n${p.text.slice(0,each)}\n>>>`).join('\n\n');
+  if(mode==='compare')return `Compare the web pages below${focus?` by ${focus}`:''}, using only what they say. Write one short line per aspect, like "**Price**: ${pages.map((p,i)=>shortName(p)).slice(0,2).join(' …; ')} …". Cover ${focus||'price, main features, limits, and who each one suits'}. Quote prices and numbers exactly as written; if a page doesn't say, write "not stated". End with one line starting "In short:". No introduction.\n\n${body}`;
+  return `Summarize each web page below in one or two sentences, one line each, as "**Short name**: summary". Then, only if they share a theme, one line starting "Together:". No introduction.\n\n${body}`;
+}
+async function capturePages(action,{browser,resource,checkPolicy,signal,ask}){
+  const pins=resource?.browsers||[];
+  const read=[];
+  for(const pin of pins){
+    signal?.throwIfAborted();checkPolicy?.();
+    const id=checkBrowserTarget(browser,pin);
+    try{const page=await browser.read(id,signal,checkPolicy);if(page.text.trim())read.push(page);}catch(error){if(signal?.aborted)throw error;}
+  }
+  for(const pin of pins)checkBrowserTarget(browser,pin);
+  if(!read.length)throw Object.assign(new Error('None of the open pages had readable text. Open the articles or sign in on them, then try again.'),{notStarted:true});
+  if(action.mode==='compare'&&read.length<2)throw Object.assign(new Error('Only one of the open pages had readable text, so there is nothing to compare. Open another page and try again.'),{notStarted:true});
+  const sources='\n\nSources:\n'+read.map((p,i)=>`${i+1}. [${shortName(p).replace(/[[\]]/g,'')}](${p.url})`).join('\n');
+  const evidence={state:'verified',method:'chrome-current-page'};
+  let answer=null;
+  if(typeof ask==='function'){try{answer=await ask(pagesPrompt(read,action.mode,action.question),{signal,privateOnly:read.some(p=>privatePage(p.url))});}catch(error){if(signal?.aborted)throw error;answer=null;}}
+  for(const pin of pins)checkBrowserTarget(browser,pin);
+  if(typeof answer==='string'&&answer.trim())return {kind:'browser',evidence,message:answer.trim()+sources};
+  const why=read.some(p=>privatePage(p.url))?'One of the pages looks private, so only on-device AI may read it. Turn on on-device AI to '+(action.mode==='compare'?'compare them.':'summarize them.'):'No AI is available right now, so here are each page’s key lines instead. Turn on on-device AI or connect free AI for a '+(action.mode==='compare'?'side-by-side comparison.':'summary.');
+  const lines=read.map(p=>`**${shortName(p)}**\n${(pageExcerpts(p.text)[0]||p.text.slice(0,300)).replace(/\s+/g,' ').slice(0,300)}`).join('\n\n');
+  return {kind:'browser',evidence,message:`${why}\n\n${lines}${sources}`};
+}
 async function captureBrowserPage(action,{browser,resource,save,checkPolicy,signal,ask}){
+  if(action.mode==='compare'||action.mode==='tabs')return capturePages(action,{browser,resource,checkPolicy,signal,ask});
   const opened=action.url?await browser.openPage(action.url,resource.navigation,signal,checkPolicy):null;
   const opening=opened?{committed:true,commitMessage:'Chrome opened the verified page before cancellation.'}:{};
   if(action.mode==='open'){
@@ -94,4 +124,4 @@ async function searchChrome(query,{browser,resource,signal,checkPermission}){
     commitMessage:'The search page opened before cancellation completed.',evidence:{state:'verified',method:'chrome-page-load'}};
 }
 
-module.exports={pagePrompt,privatePage,browserReadMessage,captureBrowserPage,searchChrome};
+module.exports={pagesPrompt,shortName,pagePrompt,privatePage,browserReadMessage,captureBrowserPage,searchChrome};

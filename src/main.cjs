@@ -644,9 +644,9 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       const view=browserBridge?.snapshot();if(intent.type==='browser-tabs')return {message:view?.shared.length?view.shared.map((g,i)=>(i+1)+'. '+g.title+' · '+g.url+' · '+(g.mode==='interact'?'Interactions with approval':'Read only')).join('\n'):!view||!view.enabled||!view.connected?'Chrome isn’t connected to Talby yet. Open Access & extensions → Chrome access and choose Connect Chrome, then share a tab from the Talby button in Chrome.':'Chrome is connected, but no tab is shared. Click the Talby button in Chrome and choose Share this tab.',kind:'browser'};
       if(intent.type==='browser-capture'){
         runtime.activity=intent.mode==='pdf'?'report':'browser-read';
-        runtime.set('executing',intent.url?'Opening and verifying the Chrome page…':'Reading the shared Chrome page…');
+        runtime.set('executing',intent.url?'Opening and verifying the Chrome page…':intent.mode==='compare'||intent.mode==='tabs'?'Reading your open pages…':'Reading the shared Chrome page…');
         return captureBrowserPage(intent,{browser:browserBridge,resource,save:savePDFReport,checkPolicy:checkPermission,signal,ask:async(prompt,{signal:askSignal,privateOnly}={})=>{
-          runtime.set('executing','Answering from the page…');
+          runtime.set('executing',intent.mode==='compare'?'Comparing the pages…':intent.mode==='tabs'?'Summarizing your open pages…':'Answering from the page…');
           if(localEngine()?.installed()===true){const answer=await localEngine().ask(prompt,[],askSignal||signal,{},()=>{});noteLocalUse();return answer;}
           if(!privateOnly&&normalizeMode(db.settings.routeMode)!=='local'&&freeCloud?.usable()===true)return (await freeCloud.ask(prompt,[],askSignal||signal)).answer;
           return null;

@@ -2,15 +2,15 @@
 
 Single source of truth for release readiness. Re-scored 01 December 2026 against r7.3 on GitHub (1.0.0-rc.47-dev.23). The CSV next to this file holds the same rows for sorting.
 
-**330 items.** Verified: 95, Implemented: 174, In progress: 4, Not started: 19, Blocked: 38.
+**330 items.** Verified: 95, Implemented: 177, In progress: 4, Not started: 16, Blocked: 38.
 
-**Readiness score:** 66% overall, 80% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 56, of which Blocked 9 (owner or guardian actions).
+**Readiness score:** 67% overall, 80% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 56, of which Blocked 9 (owner or guardian actions).
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
 | P0 | 68 | 44 | 3 | 0 | 9 |
 | P1 | 20 | 112 | 1 | 4 | 6 |
-| P2 | 7 | 18 | 0 | 15 | 23 |
+| P2 | 7 | 21 | 0 | 12 | 23 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
 
@@ -18,9 +18,9 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 ## Changes in this re-score (r7.3 on GitHub (1.0.0-rc.47-dev.23))
 
-- CAT-A019: Implemented → Verified
-- CAT-A028: Implemented → Verified
-- CAT-A131: Implemented → Verified
+- CAT-A117: Not started → Implemented
+- CAT-A118: Not started → Implemented
+- CAT-A127: Not started → Implemented
 
 
 ## Repository & source control
@@ -383,8 +383,8 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A114 | Summarize the current page (e.g. "Summarize this page.") | P2 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Needs the Chrome bridge and a shared tab. |
 | CAT-A115 | Questions about the page (e.g. "What are the three most important points here?") | P2 | Implemented | Page questions (src/core/browser-source.cjs ask mode): answers from the shared Chrome tab only, with title and address as source; on-device AI first, free cloud otherwise, private pages on-device only; key-line fallback without AI (tests/page-questions.test.cjs) |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A116 | Extract information from a page (e.g. "Find the price and release date on this page.") | P2 | Implemented | Same page-question path; the prompt requires prices, dates and numbers quoted exactly as the page writes them, or "The page doesn't say" (tests/page-questions.test.cjs) |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
-| CAT-A117 | Compare webpages (e.g. "Compare these three products.") | P2 | Not started | registry: NOT STARTED |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
-| CAT-A118 | Summarize all tabs (e.g. "Summarize everything I have open.") | P2 | Not started | registry: NOT STARTED |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
+| CAT-A117 | Compare webpages (e.g. "Compare these three products.") | P2 | Implemented | Compare open pages (browser-capture mode compare): pins every open Talby Chrome page, reads each, your AI writes one line per aspect with sources; private pages on-device only (tests/compare-pages.test.cjs) |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
+| CAT-A118 | Summarize all tabs (e.g. "Summarize everything I have open.") | P2 | Implemented | Summarize all open tabs (mode tabs): one or two sentences per page with sources; key-line fallback without AI (tests/compare-pages.test.cjs) |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A119 | Search browser history (e.g. "Find the website I visited last week about AI.") | P2 | Implemented | History search (src/core/browser-history.cjs): reads a private copy of Chrome, Edge and Brave history with SQLite, understands remembered times, opens one clear match or lists links; real-app smoke reads a fixture History in Electron (tests/browser-history.test.cjs) |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A120 | Search bookmarks (e.g. "Find my saved design references.") | P2 | Implemented | src/core/site-finder.cjs (PR #22): "find my saved design references" lists matching Chrome, Edge and Brave bookmarks by title, site and folder, read locally; opens nothing (tests/site-finder.test.cjs) |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A121 | Manage tabs (e.g. "Close the tabs I no longer need.") | P2 | Not started | registry: NOT STARTED |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
@@ -393,7 +393,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A124 | Verify a claim across sources (e.g. "Check whether this statement is supported by reliable sources.") | P2 | Verified | src/core/research.cjs (PR #15): fact-check mode cites Wikipedia sources and asks your own AI for a Supported/Not supported/Unclear verdict; live on Windows CI (scripts/live-actions-check.cjs). Wikipedia only, no news |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A125 | Multi-source research (e.g. "Research this subject using several reliable sources.") | P2 | Verified | src/core/research.cjs (PR #15): several cited Wikipedia sources per brief, written by your own AI (free cloud or on-device); live on Windows CI |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A126 | Cited research summary (e.g. "Create a research brief with source links.") | P2 | Verified | src/core/research.cjs (PR #15): brief with [n] citations and source links; live on Windows CI, 4 sources in under 1 s |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
-| CAT-A127 | Compare competing products (e.g. "Compare these companies by features, pricing, and limitations.") | P2 | Not started | registry: NOT STARTED |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
+| CAT-A127 | Compare competing products (e.g. "Compare these companies by features, pricing, and limitations.") | P2 | Implemented | "Compare these companies by features, pricing and limitations" compares the open pages by exactly those aspects (tests/compare-pages.test.cjs) |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A128 | Fill in a web form (e.g. "Fill in this form using the information I provided.") | P2 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | One approved field at a time through the Chrome bridge; no multi-field fill. |
 | CAT-A129 | Review a form before submission (e.g. "Show me everything you entered before I submit it.") | P2 | Not started | registry: NOT STARTED |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A130 | Download a public file (e.g. "Download the PDF from this page.") | P2 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | "Save this page as PDF" only. |

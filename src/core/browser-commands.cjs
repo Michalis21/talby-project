@@ -70,7 +70,21 @@ function pageQuestion(text){
   if(/^(?:what are|give me|list|tell me) (?:the )?(?:key|main|most important) (?:points|arguments|ideas|takeaways|facts)(?: (?:of|in|from) (?:this|the) (?:article|page|tab))?$/.test(f))return t;
   return null;
 }
+// "Compare these three products", "compare these companies by features, pricing and
+// limitations", "summarize everything I have open": several open pages at once.
+const WEB_THINGS='(?:pages|tabs|products|sites|websites|articles|options|offers|plans|companies|services|tools|apps|deals|listings|models|phones|laptops|hotels|flights|reviews|courses|cars|subscriptions|providers|brands|items)';
+function tabsCommand(text){
+  const t=String(text).replace(/\s+/g,' ').trim();
+  if(!t||t.length>300)return null;
+  const f=fold(t).replace(/[.!?]+$/,'');
+  let m=f.match(new RegExp(`^(?:please )?compare (?:these|the|my|all(?: the| my)?|the open|my open)(?: (?:two|three|four|five|six|\\d))? (?:open )?${WEB_THINGS}(?: (?:i have open|i've got open|that are open|in my tabs|in these tabs|i opened))?(?:,? (?:by|on|for|in terms of|looking at|focusing on) (.+))?$`));
+  if(m){const focus=m[1]?t.slice(t.length-m[1].length-(t.match(/[.!?]+$/)?.[0].length||0)).replace(/[.!?]+$/,'').trim():'';return {type:'browser-capture',mode:'compare',...(focus?{question:focus.slice(0,300)}:{})};}
+  if(/^(?:please )?(?:summari[sz]e|recap|give me (?:a summary|an overview) of|what(?:'s| is) in) (?:everything|all(?: of)? (?:the )?(?:pages|tabs|sites)?) ?(?:i have|i've got|that's|that is|i've) open$|^(?:please )?(?:summari[sz]e|recap|give me (?:a summary|an overview) of|what(?:'s| is) in) (?:all )?(?:of )?my (?:open )?tabs$|^(?:please )?(?:summari[sz]e|recap) (?:all )?(?:the |my )?(?:open )?tabs$/.test(f))return {type:'browser-capture',mode:'tabs'};
+  return null;
+}
 function parseBrowserCommand(clean,websites={}){
+  const several=tabsCommand(clean);
+  if(several)return several;
   const capture=captureCommand(clean,websites);
   if(capture)return capture;
   const question=pageQuestion(clean);
@@ -92,10 +106,10 @@ function validateBrowserStep(step){
   const out={type:step.type};
   if(['browser-read','browser-capture'].includes(step.type)&&step.tab!==undefined){if(!Number.isInteger(step.tab)||step.tab<1||step.tab>20)throw new Error('Choose a shared browser tab between 1 and 20.');out.tab=step.tab;}
   if(step.type==='browser-capture'){
-    if(!['open','read','brief','pdf','ask'].includes(step.mode)||(['open','read'].includes(step.mode)&&step.url===undefined)||(step.mode==='ask'&&(step.url!==undefined||typeof step.question!=='string'||!step.question.trim()||step.question.length>300||/[\x00-\x1f]/.test(step.question)))||(step.mode!=='ask'&&step.question!==undefined)||
+    if(!['open','read','brief','pdf','ask','compare','tabs'].includes(step.mode)||(['open','read'].includes(step.mode)&&step.url===undefined)||(step.mode==='ask'&&(typeof step.question!=='string'||!step.question.trim()))||(['ask','compare','tabs'].includes(step.mode)&&(step.url!==undefined||(step.question!==undefined&&(typeof step.question!=='string'||step.question.length>300||/[\x00-\x1f]/.test(step.question)))))||(['compare','tabs'].includes(step.mode)&&step.tab!==undefined)||(!['ask','compare'].includes(step.mode)&&step.question!==undefined)||
       (step.tab!==undefined&&step.url!==undefined))throw new Error('Choose one Chrome page to open, read, summarize or save.');
     out.mode=step.mode;
-    if(step.mode==='ask')out.question=step.question.trim();
+    if(typeof step.question==='string'&&step.question.trim())out.question=step.question.trim();
     if(step.url!==undefined)out.url=navigationURL(step.url);
   }
   if(['browser-click','browser-type'].includes(step.type)){if(!Number.isInteger(step.index)||step.index<1||step.index>80)throw new Error('Choose an item number between 1 and 80 from the last page snapshot.');out.index=step.index;}

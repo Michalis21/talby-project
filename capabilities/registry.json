@@ -2895,16 +2895,24 @@
       "name": "Compare webpages",
       "difficulty": 3,
       "permission": "privacy",
-      "status": "NOT STARTED",
+      "status": "IMPLEMENTED",
       "examples": {
         "en": [
           "Compare these three products."
         ]
       },
-      "expect": null,
-      "limitations": null,
-      "dependencies": [],
-      "evidence": []
+      "expect": {
+        "type": "browser-capture",
+        "mode": "compare"
+      },
+      "limitations": "Compares the pages open in Talby Chrome (or shared with Talby), up to six, using only what they say: one line per aspect, prices quoted as written, then \"In short\", with every page listed as a source. Your own AI does it: on-device first, otherwise free cloud AI; if any page is mail, sign-in, banking or health, on-device only. Without AI each page's key lines are shown. Live Windows check pending.",
+      "dependencies": [
+        "Talby Chrome or the Talby extension",
+        "AI provider (on-device or free cloud)"
+      ],
+      "evidence": [
+        "tests/compare-pages.test.cjs"
+      ]
     },
     {
       "id": 118,
@@ -2913,16 +2921,24 @@
       "name": "Summarize all tabs",
       "difficulty": 3,
       "permission": "privacy",
-      "status": "NOT STARTED",
+      "status": "IMPLEMENTED",
       "examples": {
         "en": [
           "Summarize everything I have open."
         ]
       },
-      "expect": null,
-      "limitations": null,
-      "dependencies": [],
-      "evidence": []
+      "expect": {
+        "type": "browser-capture",
+        "mode": "tabs"
+      },
+      "limitations": "Summarizes each page open in Talby Chrome (or shared with Talby), up to six, in a sentence or two, with every page listed as a source. Your own AI does it: on-device first, otherwise free cloud AI; if any page is mail, sign-in, banking or health, on-device only. Without AI each page's key lines are shown. Live Windows check pending.",
+      "dependencies": [
+        "Talby Chrome or the Talby extension",
+        "AI provider (on-device or free cloud)"
+      ],
+      "evidence": [
+        "tests/compare-pages.test.cjs"
+      ]
     },
     {
       "id": 119,
@@ -3113,16 +3129,24 @@
       "name": "Compare competing products",
       "difficulty": 3,
       "permission": "low",
-      "status": "NOT STARTED",
+      "status": "IMPLEMENTED",
       "examples": {
         "en": [
           "Compare these companies by features, pricing, and limitations."
         ]
       },
-      "expect": null,
-      "limitations": null,
-      "dependencies": [],
-      "evidence": []
+      "expect": {
+        "type": "browser-capture",
+        "mode": "compare"
+      },
+      "limitations": "Compares the pages open in Talby Chrome (or shared with Talby), up to six, using only what they say: one line per aspect, prices quoted as written, then \"In short\", with every page listed as a source. Your own AI does it: on-device first, otherwise free cloud AI; if any page is mail, sign-in, banking or health, on-device only. Without AI each page's key lines are shown. Live Windows check pending.",
+      "dependencies": [
+        "Talby Chrome or the Talby extension",
+        "AI provider (on-device or free cloud)"
+      ],
+      "evidence": [
+        "tests/compare-pages.test.cjs"
+      ]
     },
     {
       "id": 128,
