@@ -312,6 +312,11 @@ body.pill-page .pill-context .pill-context-action {
   transition: background var(--oi-fast) var(--oi-ease), border-color var(--oi-fast) var(--oi-ease);
 }
 body.pill-page .pill-context .pill-context-action:hover { background: rgb(255 255 255 / .16); border-color: rgb(255 255 255 / .4); }
+/* The one action that completes a reviewed draft reads as primary; everything else stays quiet. */
+body.pill-page .pill-context .pill-primary-action { background: #f4f7f1; border-color: #f4f7f1; color: var(--oi-text); font-weight: 600; }
+body.pill-page .pill-context .pill-primary-action:hover { background: #ffffff; border-color: #ffffff; }
+body.pill-page .pill-context .pill-primary-action:disabled { opacity: .7; }
+@media (forced-colors: active) { body.pill-page .pill-context .pill-primary-action { background: ButtonText; color: ButtonFace; border-color: ButtonText; } }
 body.pill-page .pill-context .pill-context-action:focus-visible,
 body.pill-page .desktop-pill :is(button, [role="link"]):focus-visible { outline: 2px solid #cfe9d8; outline-offset: 2px; }
 

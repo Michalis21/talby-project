@@ -3974,16 +3974,22 @@
       "name": "Prepare a message for approval before sending",
       "difficulty": 2,
       "permission": "high",
-      "status": "PLANNED",
+      "status": "IMPLEMENTED",
       "examples": {
         "en": [
           "Prepare this reply, let me review it, and then ask me before sending."
         ]
       },
       "expect": null,
-      "limitations": "Talby never sends; needs a mail-client handoff.",
-      "dependencies": [],
-      "evidence": []
+      "limitations": "In Write mode, add “let me review it first” (or “show it to me first”, “for my approval”, “don't type it yet”): Talby writes the draft with your AI, shows it in the pill and the conversation, and types it into the window you were in only when you choose Type it in. It never presses Enter or Send. The draft waits 15 minutes; a new dictation replaces it. Live Windows check pending.",
+      "dependencies": [
+        "Write mode (Talby Windows helper)",
+        "AI provider (on-device or free cloud)"
+      ],
+      "evidence": [
+        "tests/write-mode.test.cjs",
+        "tests/pill-presenter.test.cjs"
+      ]
     },
     {
       "id": 166,

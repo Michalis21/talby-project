@@ -74,6 +74,7 @@ OVR={ # id: (status, evidence)
  'CAT-A117':('Implemented','Compare open pages (browser-capture mode compare): pins every open Talby Chrome page, reads each, your AI writes one line per aspect with sources; private pages on-device only (tests/compare-pages.test.cjs)'),
  'CAT-A118':('Implemented','Summarize all open tabs (mode tabs): one or two sentences per page with sources; key-line fallback without AI (tests/compare-pages.test.cjs)'),
  'CAT-A127':('Implemented','"Compare these companies by features, pricing and limitations" compares the open pages by exactly those aspects (tests/compare-pages.test.cjs)'),
+ 'CAT-A165':('Implemented','Reviewed drafts in Write mode (src/core/write-mode.cjs reviewRequest): the draft is shown with one Type it in action and typed into the original window only when chosen; never sent (tests/write-mode.test.cjs, tests/pill-presenter.test.cjs)'),
 }
 NEW=[
  ('PKG-011','Installer, signing & updates','Installer download is small enough: the speech model downloads on first voice use instead of shipping inside','P1','Not required','Verified','PC r6.4: installer 217 MB, portable 192 MB (speech model removed from extraResources); dist:offline keeps a full build','','Installer under 250 MB','Abandoned downloads'),

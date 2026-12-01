@@ -54,3 +54,14 @@ test('a finished rewrite shows in the pill with its original one click away',()=
   assert.equal(project({...base,message:'Typed 4 words into Notepad.'}).rewriteDone,false);
   assert.equal(project({...base,dictation:{active:false,original:false},message:'Rewrote your selection in Notepad (1 word). Ctrl+Z there undoes it.'}).rewriteDone,false);
 });
+
+test('a reviewed Write draft shows the draft with one Type it in action, and only for that answer',()=>{
+  const draft={id:'d1',role:'assistant',text:'Hi Anna, I will be about ten minutes late.',status:'completed'};
+  const base={messages:[{id:'u1',role:'user',text:'Write a reply saying I will be late'},draft],voice:{phase:'wake'},mic:{state:'ready'},state:'idle',message:'Draft ready for Outlook. Read it, then choose Type it in. Nothing is typed or sent until you do.',dictation:{active:false,draft:{app:'Outlook',messageId:'d1'}}};
+  const view=project(base);
+  assert.equal(view.draftReady,true);assert.equal(view.draftApp,'Outlook');assert.equal(view.mode,'responding');assert.equal(view.text,draft.text);
+  assert.equal(project({...base,dictation:{active:false,draft:{app:'Outlook',messageId:'other'}}}).draftReady,false);
+  assert.equal(project({...base,dictation:{active:false,draft:null}}).draftReady,false);
+  assert.equal(project({...base,messages:[base.messages[0],{...draft,status:'streaming'}]}).draftReady,false);
+  assert.equal(project({...base,dictation:{active:true,draft:{app:'Outlook',messageId:'d1'}},state:'listening'}).draftReady,false);
+});

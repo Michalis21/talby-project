@@ -2,7 +2,7 @@
 
 Single source of truth for release readiness. Re-scored 01 December 2026 against r7.3 on GitHub (1.0.0-rc.47-dev.23). The CSV next to this file holds the same rows for sorting.
 
-**330 items.** Verified: 95, Implemented: 177, In progress: 4, Not started: 16, Blocked: 38.
+**330 items.** Verified: 95, Implemented: 178, In progress: 4, Not started: 15, Blocked: 38.
 
 **Readiness score:** 67% overall, 80% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 56, of which Blocked 9 (owner or guardian actions).
 
@@ -10,7 +10,7 @@ Single source of truth for release readiness. Re-scored 01 December 2026 against
 |---|---|---|---|---|---|
 | P0 | 68 | 44 | 3 | 0 | 9 |
 | P1 | 20 | 112 | 1 | 4 | 6 |
-| P2 | 7 | 21 | 0 | 12 | 23 |
+| P2 | 7 | 22 | 0 | 11 | 23 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
 
@@ -18,9 +18,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 ## Changes in this re-score (r7.3 on GitHub (1.0.0-rc.47-dev.23))
 
-- CAT-A117: Not started → Implemented
-- CAT-A118: Not started → Implemented
-- CAT-A127: Not started → Implemented
+- CAT-A165: Not started → Implemented
 
 
 ## Repository & source control
@@ -441,7 +439,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A162 | Draft a Slack or Teams message (e.g. "Prepare a message for the project channel.") | P2 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Drafted as text; no Slack/Teams connector. |
 | CAT-A163 | Search team channels (e.g. "Find the latest discussion about this issue.") | P2 | Blocked | registry: BLOCKED | No Slack/Teams connector. | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A164 | Meeting summary from history (e.g. "Summarize the decisions made in our latest conversation.") | P2 | Blocked | registry: BLOCKED | As 163. | Live run on Windows in EN and EL with permission prompt where relevant |  |
-| CAT-A165 | Prepare a message for approval before sending (e.g. "Prepare this reply, let me review it, and then ask me before sending.") | P2 | Not started | registry: PLANNED |  | Live run on Windows in EN and EL with permission prompt where relevant | Talby never sends; needs a mail-client handoff. |
+| CAT-A165 | Prepare a message for approval before sending (e.g. "Prepare this reply, let me review it, and then ask me before sending.") | P2 | Implemented | Reviewed drafts in Write mode (src/core/write-mode.cjs reviewRequest): the draft is shown with one Type it in action and typed into the original window only when chosen; never sent (tests/write-mode.test.cjs, tests/pill-presenter.test.cjs) |  | Live run on Windows in EN and EL with permission prompt where relevant | Talby never sends; needs a mail-client handoff. |
 
 ## Action: Music, media and meetings
 

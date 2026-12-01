@@ -170,3 +170,13 @@ test('the style is stored as a short description only and can be forgotten',()=>
   assert.match(saveStyle,/MIN_STYLE_WORDS/);assert.match(saveStyle,/db\.settings=previous/);
   assert.match(main,/if\(style==='forget'\)return forgetWritingStyle\(\);/);assert.match(main,/value\.action==='forget-style'/);
 });
+
+test('asking to review a draft first is recognised and the review words are removed',()=>{
+  const {reviewRequest}=require('../src/core/write-mode.cjs');
+  assert.deepEqual(reviewRequest('Prepare this reply, let me review it, and then ask me before sending.'),{request:'Write this reply.'});
+  assert.deepEqual(reviewRequest('Write a reply saying I will be late but let me check it first'),{request:'Write a reply saying I will be late'});
+  assert.deepEqual(reviewRequest('Draft an email to Anna about the meeting, show it to me first'),{request:'Draft an email to Anna about the meeting'});
+  assert.deepEqual(reviewRequest('Write a thank you note for my approval'),{request:'Write a thank you note'});
+  assert.deepEqual(reviewRequest("Write a message saying hi, don't type it yet"),{request:'Write a message saying hi'});
+  for(const t of ['Write a reply saying I will be late','Write a review of the movie','Let me review it','',null])assert.equal(reviewRequest(t),null,String(t));
+});
