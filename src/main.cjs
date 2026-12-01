@@ -112,7 +112,7 @@ const clipboardState={undo:undefined};
 const clipHistory=new ClipboardHistory({read:()=>clipboard.readText(),formats:()=>clipboard.availableFormats()});let clipHistoryTimer=null;
 function syncClipHistoryTimer(){if(clipHistory.on&&!clipHistoryTimer){clipHistoryTimer=setInterval(()=>{if(clipHistory.poll())broadcast();},1000);clipHistoryTimer.unref?.();}else if(!clipHistory.on&&clipHistoryTimer){clearInterval(clipHistoryTimer);clipHistoryTimer=null;}}
 const {stopwatchStep,humanDuration}=require('./core/everyday-commands.cjs');let stopwatchState=null;
-const {toGreek}=require('./core/reply-language.cjs');const {fromGreeklish}=require('./core/greeklish.cjs');const {DictationSession,cleanDictation,normalizeDictionary,describeResult,dictationStyle,expandSnippet}=require('./core/dictation.cjs');const {writeIntent,plainWriting,rewriteRequest,describeRewrite,styleRequest,styleIntent,normalizeStyle,MAX_SELECTION,MIN_STYLE_WORDS}=require('./core/write-mode.cjs');const {watchHold,shortcutKey}=require('./core/hold-to-talk.cjs');
+const {toGreek}=require('./core/reply-language.cjs');const {fromGreeklish}=require('./core/greeklish.cjs');const {DictationSession,cleanDictation,normalizeDictionary,describeResult,dictationStyle,expandSnippet}=require('./core/dictation.cjs');const {parseCorrection,planCorrection,describeCorrection,MAX_AGE_MS:CORRECTION_AGE_MS}=require('./core/dictation-corrections.cjs');const {writeIntent,plainWriting,rewriteRequest,describeRewrite,styleRequest,styleIntent,normalizeStyle,MAX_SELECTION,MIN_STYLE_WORDS}=require('./core/write-mode.cjs');const {watchHold,shortcutKey}=require('./core/hold-to-talk.cjs');
 const desktopEvidence=require('./core/desktop-evidence.cjs');
 const {AgentPlans,compactCatalog,proposalSchema,parseProposal}=require('./core/agent-plan.cjs');const {explicitAction}=require('./core/command-request.cjs');const agentPlans=new AgentPlans();
 const {sourceDigest}=require('./core/build-identity.cjs');
@@ -1009,7 +1009,7 @@ async function toggleDictation(mode='dictate'){
 }
 async function typeInto(session,text,keptHint,{snippet=null,style=null,rewrite=null}={}){
   if(!runtime.controller)runtime.set('executing',(rewrite?'Rewriting in ':'Typing into ')+(session.target.app||'the active app')+'…');broadcast();
-  try{await systemHost.call({action:'type',text,target:session.target,talbyPid:process.pid},{timeout:30000});dictationStatus(rewrite?describeRewrite({original:rewrite.original,text,target:session.target}):describeResult({typed:true,text,target:session.target,snippet,style}),'idle');}
+  try{await systemHost.call({action:'type',text,target:session.target,talbyPid:process.pid},{timeout:30000});dictation.typed={text,target:session.target,at:Date.now()};dictationStatus(rewrite?describeRewrite({original:rewrite.original,text,target:session.target}):describeResult({typed:true,text,target:session.target,snippet,style}),'idle');}
   catch(error){dictationStatus(error.message+(error.mayHaveRun?'':keptHint),'error');}
 }
 async function deliverDictation(event){
@@ -1018,6 +1018,8 @@ async function deliverDictation(event){
     // Write mode sends a description to AI, so only plain dictation is styled for the app.
     const style=session.mode==='write'?'prose':dictationStyle(session.target);
     const {text,changes}=cleanDictation(event.text,{language:event.language==='el'?'el':'en',dictionary:db.settings.dictationDictionary,style});
+    // "Scratch that" or "replace the last word with Thursday" corrects what Talby just typed there.
+    const correction=parseCorrection(text);if(correction&&correctable(session.target))return await deliverCorrection(session,correction);
     if(session.mode==='write')return await deliverWriting(session,text);
     if(!text)return dictationStatus('No words were captured, so nothing was typed.');
     // "Insert my email intro snippet" types the saved snippet text instead of the words.
@@ -1060,6 +1062,32 @@ async function deliverWriting(session,request){
 }
 // "Save this as my writing style": the selected sample goes to the person's own AI once, and
 // only the short description it returns is kept (in Talby's settings, never the sample).
+function correctable(target){const typed=dictation.typed;return !!typed&&typed.target.handle===target.handle&&typed.target.pid===target.pid&&Date.now()-typed.at<CORRECTION_AGE_MS;}
+const graphemeCount=text=>[...new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(text)].length;
+// Corrections touch only text Talby typed in this window. Talby selects it back from the
+// cursor, reads the selection, and changes it only if it still matches what was typed.
+async function deliverCorrection(session,correction){
+  const target=session.target,where=target.app?require('./core/window-control.cjs').labelFor(target.app):'the active app';
+  if(!correctable(target))return dictationStatus('Talby can only correct what it just typed in this window. Nothing was changed.','error');
+  const plan=planCorrection(dictation.typed.text,correction);
+  if(plan.error)return dictationStatus(plan.error+' Nothing was changed.','error');
+  const count=graphemeCount(plan.remove);
+  if(!count||count>4000)return dictationStatus('That is too much text to correct by voice. Nothing was changed.','error');
+  if(!runtime.controller)runtime.set('executing','Correcting in '+where+'…');broadcast();
+  const keys=op=>systemHost.call({action:'edit-keys',op,count,target,talbyPid:process.pid},{timeout:8000});
+  try{
+    await keys('select-back');
+    const selected=(await copySelection(target)).replace(/[ \t]+$/,'');
+    if(selected!==plan.remove.replace(/\r\n?/g,'\n').replace(/[ \t]+$/,'')){
+      try{await keys('collapse');}catch{}
+      return dictationStatus('The text before your cursor has changed since Talby typed it, so nothing was changed.','error');
+    }
+    if(plan.insert)await systemHost.call({action:'type',text:plan.insert,target,talbyPid:process.pid},{timeout:30000});
+    else await keys('delete');
+  }catch(error){return dictationStatus(error.message+(error.mayHaveRun?'':' Nothing was changed.'),'error');}
+  dictation.typed={...dictation.typed,text:plan.after,at:Date.now()};if(plan.after)dictation.remember(plan.after);
+  dictationStatus(describeCorrection(correction,{target,words:plan.words}));
+}
 async function saveWritingStyle(session){
   if(!runtime.controller)runtime.set('executing','Reading your sample in '+(session.target.app?require('./core/window-control.cjs').labelFor(session.target.app):'the active app')+'…');broadcast();
   let sample;
