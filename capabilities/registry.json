@@ -3131,16 +3131,26 @@
       "name": "Research report with sources",
       "difficulty": 4,
       "permission": "low",
-      "status": "NOT STARTED",
+      "status": "IMPLEMENTED",
       "examples": {
         "en": [
-          "Research this topic and create a detailed report with sources."
+          "Research the history of the euro and create a detailed report with sources.",
+          "Write a research report about the Roman Empire."
         ]
       },
-      "expect": null,
-      "limitations": null,
-      "dependencies": [],
-      "evidence": []
+      "expect": {
+        "type": "research",
+        "mode": "report"
+      },
+      "limitations": "Built from up to six Wikipedia articles (only the topic is sent); your own AI writes Overview, Key facts, Different views and Summary with [n] citations. Saved as a new Markdown file in Documents\\Talby reports, never overwriting. Without AI the report holds the sources’ own opening lines. Wikipedia only: no news or live web. Live Windows check pending.",
+      "dependencies": [
+        "Wikipedia API",
+        "Internet",
+        "AI provider (cloud or on-device)"
+      ],
+      "evidence": [
+        "tests/research.test.cjs"
+      ]
     },
     {
       "id": 132,
