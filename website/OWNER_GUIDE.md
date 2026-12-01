@@ -6,7 +6,7 @@ Everything below is what is left for people, not code. Steps marked **Guardian**
 
 | Item | State |
 | --- | --- |
-| Website | Built, tested, deployed to a free `workers.dev` preview (see FINAL_REPORT.md for the link) |
+| Website | Built, tested, live on a free `workers.dev` preview. Lives in `talby-project/website/` and deploys automatically on every push to `main` |
 | Search engines | Blocked on purpose (`noindex`, robots.txt `Disallow`) until the real domain is live |
 | Download | Honest "not available yet" card. No button points at a file, because no tested installer exists yet |
 | Cost | €0. One assets-only Worker; no Worker code runs, so requests are free and unlimited |
@@ -46,7 +46,7 @@ The installer is far larger than Cloudflare's 25 MiB per-file limit for website 
    }
    ```
    Also update `notes` with what changed. Keep `"signed": false` until the file is really signed.
-2. `npm test` then `npm run deploy` (with the same `SITE_URL` as before).
+2. `npm test`, then commit and push to `main`. Cloudflare builds and deploys it automatically.
 3. Download it from the live site, run `Get-FileHash`, and check the checksum matches the page.
 
 ## 4. Guardian: the domain (only when you're ready)
@@ -60,10 +60,9 @@ Nothing about any domain has been bought, moved or changed. When a domain is cho
 5. Redeploy for search engines: `SITE_URL=https://<domain> INDEXABLE=1 npm run deploy` (PowerShell: `$env:SITE_URL="https://<domain>"; $env:INDEXABLE="1"; npm run deploy`).
 6. Optional, free: add the site to Google Search Console and submit `https://<domain>/sitemap.xml`.
 
-## 5. Mike: put the website in Git (A-1)
+## 5. Website in Git with automatic deploys (A-1): done 1 Dec 2026
 
-1. Create a **private** GitHub repository (or a folder in the Talby repo when it exists) and push `talby-website`.
-2. Optional: Cloudflare → `talby-site` → Settings → Build → Connect repository. Production branch `main`, build command `npm run build`, deploy command `npx wrangler deploy`, non-production branch command `npx wrangler versions upload` (gives each branch a preview URL without touching the live site). Check the Workers Builds free allowance in the dashboard before turning it on.
+The site lives in `talby-project/website/`. Cloudflare Workers Builds is connected to `talby-site` with root directory `website`, production branch `main`, build command `npm run build` and deploy command `npx wrangler deploy`. A push to `main` goes live in about a minute; no PC needed. If a build fails, the live site stays on the last good version.
 
 ## 6. Guardian: legal pages (B-7)
 
