@@ -8,14 +8,8 @@ Everything Claude could do without you is done (see FINAL_REPORT.md). These are 
 
 ## A. Things you (Mike) can do yourself
 
-### A-1. Create the Talby code repository (most important, 10 minutes)
-Why: the code only exists as zip files and on your D: drive. One copy was already lost. A private GitHub repository keeps every version safe and lets me run Windows tests automatically.
-1. Go to **https://github.com/new** (signed in as Michalis21).
-2. Repository name: `talby`. Choose **Private**. Leave "Add a README" **unticked**.
-3. Click **Create repository**.
-4. Go to **https://github.com/apps/claude/installations/select_target**, pick your account, choose **Only select repositories**, tick `talby`, click **Install** (or **Save**).
-
-Send back: "Repo created: Michalis21/talby". I will push the latest code (r5.3) to a branch and open a pull request for you to look at.
+### A-1. Create the Talby code repository ✅ Done (1 Dec)
+The code is in the private repository **Michalis21/talby-project**. Every change arrives as a pull request and is tested in the cloud on Windows and Linux before it's merged, so your PC no longer needs to be on. The cloud also builds the Windows helpers and the installer, then installs it on a clean Windows account and checks it. You don't need to do anything here.
 
 ### A-2. Let me see your Vercel projects (2 minutes, when you're at the computer)
 Why: the website should get a private Preview link before it goes public. My Vercel connection can sign in but your team "librys" has not approved it yet.
@@ -24,10 +18,10 @@ Why: the website should get a private Preview link before it goes public. My Ver
 
 Send back: "Approved".
 
-### A-3. Test the latest build on your PC (about 30 minutes, when you're back)
-Why: some things can only be proven on real Windows. The latest build is `Talby-dev-r7.3.zip` in the `talby-release` project folder.
-1. Unzip it into a new, empty folder `D:\Talby-dev\r7.3` (never C:, and never over an existing folder). In `D:\Talby-dev\r7.3\Talby` run `npm run build:desktop-host`, then `npm run build:system-host`, then `npm test`, then `npm run dist`.
-2. Close the dev copy of Talby. Install with `Talby-Setup-<version>.exe /S /D=D:\Talby-dev\installed`.
+### A-3. Try the latest build on your PC (about 30 minutes, when you're back)
+Why: the cloud now proves installing, starting, single instance, quitting, uninstalling, the voice runtime and 157 native checks on a clean Windows account. What it can't do is listen to your voice, use your apps, or show you how it feels. That part needs you.
+1. Open **https://github.com/Michalis21/talby-project/actions/workflows/installer.yml**, click the newest green run, and download **talby-installer-unsigned** under Artifacts. The cloud keeps it for 3 days. If it has expired, press **Run workflow** on that page and download it about 15 minutes later.
+2. Unzip it, close any running Talby, and run `Talby-Setup-<version>.exe`. The installer isn't signed yet (B-4), so Windows SmartScreen will warn you. Choose **More info**, then **Run anyway**. Install it to `D:\Talby-dev\installed`.
 3. On first start choose "Choose another folder…", then `D:\Talby-dev\current\profile`, then "Use this data and restart". Check your conversations and memory are there.
 4. Turn on voice. Note how long enhanced voice takes to be ready, then quit Talby, open it again and note the time again (it used to take 11–59 s).
 5. Open Intelligence → Speed and look at the timings.
