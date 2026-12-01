@@ -2288,16 +2288,25 @@
       "name": "Search screenshots",
       "difficulty": 3,
       "permission": "privacy",
-      "status": "NOT STARTED",
+      "status": "IMPLEMENTED",
       "examples": {
         "en": [
-          "Find the screenshot containing the Talby logo."
+          "Find the screenshot containing the Talby logo.",
+          "Search my screenshots for invoice"
+        ],
+        "el": [
+          "Βρες το screenshot με το Talby"
         ]
       },
-      "expect": null,
-      "limitations": null,
+      "expect": {
+        "type": "screen-text",
+        "source": "screenshots"
+      },
+      "limitations": "Matches the words a screenshot shows, read on this PC by Windows OCR, across the 60 newest pictures in Pictures\\Screenshots. A logo is found by its text, not its shape. Text is cached in memory while Talby runs.",
       "dependencies": [],
-      "evidence": []
+      "evidence": [
+        "tests/screen-text.test.cjs"
+      ]
     },
     {
       "id": 92,
@@ -2306,16 +2315,25 @@
       "name": "Text from a screenshot (OCR)",
       "difficulty": 3,
       "permission": "privacy",
-      "status": "NOT STARTED",
+      "status": "IMPLEMENTED",
       "examples": {
         "en": [
-          "Read the text in this screenshot."
+          "Read the text in this screenshot.",
+          "Read the text on my screen",
+          "Copy the text from my screen."
+        ],
+        "el": [
+          "Διάβασε το κείμενο της οθόνης"
         ]
       },
-      "expect": null,
-      "limitations": null,
+      "expect": {
+        "type": "screen-text"
+      },
+      "limitations": "Windows OCR on this PC, no AI and nothing uploaded. \"This screenshot\" is the newest picture in Pictures\\Screenshots; the screen is captured, read and deleted. Languages follow the Windows OCR packs installed.",
       "dependencies": [],
-      "evidence": []
+      "evidence": [
+        "tests/screen-text.test.cjs"
+      ]
     },
     {
       "id": 93,
