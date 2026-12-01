@@ -71,6 +71,9 @@ OVR={ # id: (status, evidence)
  'CAT-A119':('Implemented','History search (src/core/browser-history.cjs): reads a private copy of Chrome, Edge and Brave history with SQLite, understands remembered times, opens one clear match or lists links; real-app smoke reads a fixture History in Electron (tests/browser-history.test.cjs)'),
  'CAT-A019':('Verified','Live Windows check on CI (scripts/live-actions-check.cjs, PR #25): “Open Chrome.” through the production launcher; a separate helper read lists the Chrome window'),
  'CAT-A028':('Verified','Live Windows check on CI (PR #25): “Open YouTube in Chrome.”; Windows read back the window title “YouTube - Google Chrome”'),
+ 'CAT-A117':('Implemented','Compare open pages (browser-capture mode compare): pins every open Talby Chrome page, reads each, your AI writes one line per aspect with sources; private pages on-device only (tests/compare-pages.test.cjs)'),
+ 'CAT-A118':('Implemented','Summarize all open tabs (mode tabs): one or two sentences per page with sources; key-line fallback without AI (tests/compare-pages.test.cjs)'),
+ 'CAT-A127':('Implemented','"Compare these companies by features, pricing and limitations" compares the open pages by exactly those aspects (tests/compare-pages.test.cjs)'),
 }
 NEW=[
  ('PKG-011','Installer, signing & updates','Installer download is small enough: the speech model downloads on first voice use instead of shipping inside','P1','Not required','Verified','PC r6.4: installer 217 MB, portable 192 MB (speech model removed from extraResources); dist:offline keeps a full build','','Installer under 250 MB','Abandoned downloads'),

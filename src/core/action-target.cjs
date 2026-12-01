@@ -39,6 +39,16 @@ async function prepareTarget(intent,{scope,folders,desktop,browser,signal}){
     return {action,navigation,target:{label:chromeSearch?'Google Search in Talby Chrome':'Talby Chrome',url,mode:chromeSearch?'open':action.mode},
       check:()=>browser.checkNavigation(navigation)};
   }
+  // Several open pages at once: pin every shared page now, so a page that changes or closes
+  // before the action runs stops it instead of being read in its new state.
+  if(action.type==='browser-capture'&&['compare','tabs'].includes(action.mode)){
+    const shared=(browser?.snapshot()?.shared||[]).slice(0,6);
+    if(!shared.length)throw blocked('Turn on Chrome access in Access & extensions and open the pages in Talby Chrome first.');
+    if(action.mode==='compare'&&shared.length<2)throw blocked('Open at least two pages in Talby Chrome to compare them. Only one is open now.');
+    const pins=shared.map(({id})=>{const grant=browser.grant(id);return {id,url:grant.url,mode:grant.mode,clientId:grant.clientId};});
+    return {action,target:{label:label(shared.map(g=>g.title||g.url).join(' · ')),resourceId:pins.map(p=>p.id).join(','),mode:'read'},browsers:pins,
+      check:()=>{for(const pin of pins)checkBrowserTarget(browser,pin);}};
+  }
   if(action.type.startsWith('browser-')&&action.type!=='browser-tabs'){
     const view=browser?.snapshot(),id=action.tab?view?.shared[action.tab-1]?.id:view?.shared.find(grant=>grant.id===view.selected)?.id||(view?.shared.length===1?view.shared[0].id:null);
     if(!id)throw blocked('Turn on Chrome access in Access & extensions and open a webpage in Talby Chrome. Choose a tab there if several are open.');
