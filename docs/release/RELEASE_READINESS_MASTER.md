@@ -2,7 +2,7 @@
 
 Single source of truth for release readiness. Re-scored 01 December 2026 against r7.3 on GitHub (1.0.0-rc.47-dev.23). The CSV next to this file holds the same rows for sorting.
 
-**330 items.** Verified: 95, Implemented: 178, In progress: 4, Not started: 15, Blocked: 38.
+**330 items.** Verified: 95, Implemented: 179, In progress: 4, Not started: 14, Blocked: 38.
 
 **Readiness score:** 67% overall, 80% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 56, of which Blocked 9 (owner or guardian actions).
 
@@ -10,7 +10,7 @@ Single source of truth for release readiness. Re-scored 01 December 2026 against
 |---|---|---|---|---|---|
 | P0 | 68 | 44 | 3 | 0 | 9 |
 | P1 | 20 | 112 | 1 | 4 | 6 |
-| P2 | 7 | 22 | 0 | 11 | 23 |
+| P2 | 7 | 23 | 0 | 10 | 23 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
 
@@ -18,7 +18,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 ## Changes in this re-score (r7.3 on GitHub (1.0.0-rc.47-dev.23))
 
-- CAT-A165: Not started → Implemented
+- CAT-A113: Not started → Implemented
 
 
 ## Repository & source control
@@ -377,7 +377,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
 | CAT-A112 | Search the web (e.g. "Search the web for the latest information about this topic.") | P2 | Implemented | tests/mike-fixes.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Opens the results page of Google or of a named site (YouTube, Wikipedia, Amazon, eBay, Skroutz, GitHub, Reddit, Maps and others). Results are not read back into Talby. |
-| CAT-A113 | Open search results (e.g. "Open the most relevant result.") | P2 | Not started | registry: NOT STARTED |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
+| CAT-A113 | Open search results (e.g. "Open the most relevant result.") | P2 | Implemented | Open the top result (src/core/search-open.cjs): “search X and open the first result”, “open the first YouTube video for X”, “I’m feeling lucky” and a bare “open the first result” after a recent search go straight to the top result through DuckDuckGo’s fixed forwarding address; Maps, Images and News stay ordinary searches (tests/search-open.test.cjs) |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A114 | Summarize the current page (e.g. "Summarize this page.") | P2 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Needs the Chrome bridge and a shared tab. |
 | CAT-A115 | Questions about the page (e.g. "What are the three most important points here?") | P2 | Implemented | Page questions (src/core/browser-source.cjs ask mode): answers from the shared Chrome tab only, with title and address as source; on-device AI first, free cloud otherwise, private pages on-device only; key-line fallback without AI (tests/page-questions.test.cjs) |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A116 | Extract information from a page (e.g. "Find the price and release date on this page.") | P2 | Implemented | Same page-question path; the prompt requires prices, dates and numbers quoted exactly as the page writes them, or "The page doesn't say" (tests/page-questions.test.cjs) |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
