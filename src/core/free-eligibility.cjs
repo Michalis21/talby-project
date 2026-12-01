@@ -1,7 +1,7 @@
 'use strict';
 // Decides whether a question may leave this PC for the user's own free cloud AI.
 // The default is "stay on this PC": a request is sent only when it is hard enough to
-// benefit, is general knowledge or writing, and nothing in it or the earlier
+// benefit (or this PC has no on-device AI to answer it at all), is general knowledge or writing, and nothing in it or the earlier
 // conversation looks personal. Actions, files, the clipboard and personal memory
 // never take this path.
 const fold=t=>String(t).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
@@ -22,17 +22,19 @@ function personalReason(text){
   for(const [pattern,reason] of PERSONAL)if(pattern.test(s))return reason;
   return null;
 }
-function eligibility({text,history=[],hard=false,fromClipboard=false,fromDocument=false,hasFile=false}={}){
+function eligibility({text,history=[],hard=false,localAvailable=true,fromClipboard=false,fromDocument=false,hasFile=false}={}){
   if(typeof text!=='string'||!text.trim())return {ok:false,reason:'empty'};
   if(fromClipboard||fromDocument||hasFile)return {ok:false,reason:'local-material'};
   if(Buffer.byteLength(text)>MAX_BYTES)return {ok:false,reason:'too-long'};
-  if(!hard)return {ok:false,reason:'simple-request'};
+  // A simple question stays on this PC when on-device AI can answer it; with none installed,
+  // the person's own free cloud answers instead of a setup error.
+  if(!hard&&localAvailable!==false)return {ok:false,reason:'simple-request'};
   const own=personalReason(text);if(own)return {ok:false,reason:own};
   for(const turn of Array.isArray(history)?history:[]){
     const found=typeof turn?.text==='string'?personalReason(turn.text):null;
     if(found)return {ok:false,reason:'history-'+found};
   }
-  return {ok:true,reason:'hard-general-request'};
+  return {ok:true,reason:hard?'hard-general-request':'no-on-device-ai'};
 }
 // Whether this answer goes to the person's free cloud AI. Never in Local only or Manual,
 // never when Talby's own cloud already answers, and a blocked request is rescued only when

@@ -162,6 +162,22 @@ test('only hard, general and non-personal questions may leave this PC',()=>{
   assert.equal(personalReason('Explain how TCP congestion control works'),null);
 });
 
+test('with no on-device AI, simple general questions go to free AI and private ones still stay',()=>{
+  const simple={text:'What is the capital of France?',hard:false};
+  assert.equal(eligibility(simple).reason,'simple-request','on-device AI answers simple questions by default');
+  assert.deepEqual(eligibility({...simple,localAvailable:false}),{ok:true,reason:'no-on-device-ai'});
+  assert.equal(eligibility({...simple,localAvailable:true}).ok,false);
+  for(const text of ['What is my bank address?','Email ann@example.com a hello','What is my password hint?'])
+    assert.equal(eligibility({text,hard:false,localAvailable:false}).ok,false,text);
+  for(const flag of ['fromClipboard','fromDocument','hasFile'])assert.equal(eligibility({...simple,localAvailable:false,[flag]:true}).reason,'local-material',flag);
+  assert.equal(eligibility({...simple,localAvailable:false,history:[{text:'my doctor said rest'}]}).ok,false);
+  assert.equal(eligibility({text:'  ',localAvailable:false}).reason,'empty');
+  assert.equal(eligibility({text:'Compare Raft and Paxos in detail',hard:true,localAvailable:false}).reason,'hard-general-request');
+  const base={usable:true,mode:'auto',answerChoice:{route:'answer',model:'local-text',reason:'on-device-text'},check:eligibility({...simple,localAvailable:false})};
+  assert.equal(useFreeCloud(base),true,'answered by free AI instead of a setup error');
+  assert.equal(useFreeCloud({...base,mode:'local'}),false,'Local only never leaves this PC');
+});
+
 test('free cloud is used only where the answer mode and the request allow it',()=>{
   const ok={ok:true},local={route:'answer',model:'local-text'};
   const base={usable:true,mode:'auto',answerChoice:local,check:ok};

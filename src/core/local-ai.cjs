@@ -172,7 +172,7 @@ class LocalAI extends EventEmitter {
   suspend(){if(this.closed||this.active||this.starting||this.installing||!this.child)return false;this.clearIdle();const child=this.child;this.child=null;this.port=null;this.key=null;child.kill();this.update('sleeping','On-device AI is resting to leave room for voice. It loads for your next question.');return true;}
   async start(){
     this.clearIdle();if(this.closed)throw new Error('Talby is closing.');if(this.state==='ready'&&this.child){this.armIdle();return;}if(this.starting)return this.starting;
-    if(!this.installed())throw new Error('Enable on-device AI below to ask questions without sign-in. It is a one-time 2.5 GB download.');
+    if(!this.installed())throw new Error('Connect free AI for instant answers, or enable on-device AI below to keep everything on this PC. It is a one-time 2.5 GB download.');
     if(os.freemem()<1800*1024*1024)throw new Error('Close a few apps to make room for on-device AI, then try again.');
     this.starting=(async()=>{
       const attempt=async useGpu=>{
