@@ -1,0 +1,170 @@
+/* Talby website, studio layer: Organic Intelligence.
+   Same tokens and typefaces as the Windows app (src/ui/studio.css). Loaded last. */
+
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("./instrument-serif-latin-400-normal.woff2") format("woff2");
+  font-weight: 400; font-style: normal; font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("./instrument-serif-latin-ext-400-normal.woff2") format("woff2");
+  font-weight: 400; font-style: normal; font-display: swap;
+  unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("./instrument-serif-latin-400-italic.woff2") format("woff2");
+  font-weight: 400; font-style: italic; font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  --oi-forest-900: #142a1f;
+  --oi-forest-700: #24473a;
+  --oi-forest-600: #2f5a45;
+  --oi-paper-50: #fcfcf8;
+  --oi-paper-100: #f6f6ef;
+  --oi-paper-200: #eef0e7;
+  --oi-text: #15281e;
+  --oi-text-2: #34483c;
+  --oi-text-muted: #56685c;
+  --oi-border: #cdd6ca;
+  --oi-divider: #e0e5dc;
+  --oi-accent: #205a70;
+  --oi-serif: "Instrument Serif", "Iowan Old Style", Georgia, serif;
+  --oi-ease: cubic-bezier(.2, .7, .2, 1);
+}
+
+/* Display type: one serif for headlines, never for interface text. */
+.hero-copy h1, .section-intro h2, .panel-copy h3, .pill-story h2, .release-section h2, #faq-heading, #plans-heading {
+  font-family: var(--oi-serif);
+  font-weight: 400;
+  letter-spacing: -0.015em;
+}
+.hero-copy h1 {
+  font-size: clamp(56px, 7.4vw, 112px);
+  line-height: .94;
+  max-width: 11ch;
+  text-wrap: balance;
+}
+.hero-copy h1 em, .section-intro h2 em { font-style: italic; }
+.section-intro h2, .pill-story h2 { font-size: clamp(38px, 4.6vw, 64px); line-height: 1; text-wrap: balance; }
+.panel-copy h3 { font-size: clamp(28px, 2.6vw, 38px); line-height: 1.05; }
+
+/* Capability rows: editorial rows, not boxed cards. */
+.capability-section .capability-panel {
+  background: none;
+  border: 0;
+  padding-block: clamp(32px, 5vw, 56px);
+  margin-block-start: 0;
+  box-shadow: none;
+  border-radius: 0;
+  padding-inline: 0;
+  border-top: 1px solid var(--oi-divider);
+}
+.capability-section .capability-panel:last-of-type { border-bottom: 1px solid var(--oi-divider); }
+
+/* --------------------------------------------------------------------------
+   The pill story
+   -------------------------------------------------------------------------- */
+.pill-story {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: clamp(32px, 6vw, 96px);
+  align-items: center;
+  padding-block: clamp(72px, 10vw, 140px);
+}
+.pill-story .kicker { margin: 0 0 14px; font-size: 14px; font-weight: 600; color: var(--oi-text-muted); }
+.pill-story h2 { margin: 0 0 20px; color: var(--oi-text); }
+.pill-story-copy > p:not(.kicker) { margin: 0 0 32px; max-width: 44ch; font-size: 18px; line-height: 1.6; color: var(--oi-text-2); }
+.pill-keys { display: grid; gap: 14px; margin: 0; }
+.pill-keys div { display: grid; grid-template-columns: 196px 1fr; gap: 16px; align-items: baseline; padding-top: 14px; border-top: 1px solid var(--oi-divider); }
+.pill-keys dt { font-weight: 600; color: var(--oi-text); white-space: nowrap; }
+.pill-keys dd { margin: 0; color: var(--oi-text-2); }
+.pill-keys kbd {
+  display: inline-block; min-width: 24px; padding: 2px 7px; border-radius: 6px;
+  border: 1px solid var(--oi-border); border-bottom-width: 2px; background: var(--oi-paper-50);
+  font: 500 13px/1.4 "Inter Tight", sans-serif; color: var(--oi-text); text-align: center;
+}
+
+.pill-stage {
+  position: relative;
+  margin: 0;
+  min-height: 420px;
+  border-radius: 28px;
+  overflow: hidden;
+  display: grid;
+  align-content: center;
+  padding: clamp(28px, 5vw, 56px);
+  background: linear-gradient(180deg, rgb(20 42 31 / .05), rgb(20 42 31 / .35)), url("./coast.webp") center / cover;
+  box-shadow: 0 30px 70px -30px rgb(21 40 30 / .45);
+}
+.pill-row { display: grid; justify-items: center; gap: 22px; }
+.pill-demo {
+  display: flex; align-items: center; gap: 12px;
+  max-width: 100%;
+  padding: 10px 18px 10px 12px;
+  border-radius: 999px;
+  color: #f4f7f1;
+  background: linear-gradient(180deg, #2a4a3a, #1b3529 92%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .14), inset 0 0 0 1px rgb(255 255 255 / .06), 0 14px 32px -12px rgb(8 20 14 / .6);
+  font-size: 15px; line-height: 1.4;
+}
+.pill-demo img { width: 32px; height: 24px; flex: none; filter: invert(1) brightness(1.4); }
+.pill-demo .pill-dot { width: 6px; height: 6px; border-radius: 50%; background: #bfe5cc; }
+.pill-demo.is-ready { padding-inline: 14px 18px; }
+.pill-demo .pill-text { display: grid; min-width: 0; }
+.pill-demo .pill-text small { font-size: 12px; color: #bfe5cc; font-weight: 500; }
+.pill-demo.is-answer { border-radius: 26px; max-width: 420px; padding-block: 14px; }
+.pill-wave { display: flex; gap: 3px; align-items: center; height: 20px; flex: none; }
+.pill-wave i { display: block; width: 3px; border-radius: 2px; background: #bfe5cc; height: 6px; animation: pill-wave 1.4s var(--oi-ease) infinite; }
+.pill-wave i:nth-child(2) { animation-delay: .15s; }
+.pill-wave i:nth-child(3) { animation-delay: .3s; }
+.pill-wave i:nth-child(4) { animation-delay: .45s; }
+.pill-wave i:nth-child(5) { animation-delay: .6s; }
+@keyframes pill-wave { 0%, 100% { height: 5px; } 40% { height: 18px; } }
+.pill-stage figcaption {
+  position: absolute; left: 24px; right: 24px; bottom: 18px;
+  font-size: 13px; color: rgb(252 252 248 / .9); text-align: center; text-shadow: 0 1px 2px rgb(0 0 0 / .35);
+}
+
+/* --------------------------------------------------------------------------
+   Intelligence modes
+   -------------------------------------------------------------------------- */
+.modes-list {
+  list-style: none; margin: 40px auto 0; padding: 0; max-width: 960px;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid var(--oi-divider);
+  counter-reset: mode;
+}
+.modes-list li {
+  counter-increment: mode;
+  display: grid; gap: 6px; align-content: start;
+  padding: 26px 28px 30px 0;
+  border-bottom: 1px solid var(--oi-divider);
+}
+.modes-list li::before { content: "0" counter(mode); font: 400 22px/1 var(--oi-serif); color: var(--oi-text-muted); }
+.modes-list b { font-size: 18px; font-weight: 600; color: var(--oi-text); }
+.modes-list span { color: var(--oi-text-2); line-height: 1.55; }
+.modes-note { max-width: 960px; margin: 24px auto 0; color: var(--oi-text-muted); font-size: 15px; }
+
+/* --------------------------------------------------------------------------
+   Responsive
+   -------------------------------------------------------------------------- */
+@media (max-width: 980px) {
+  .pill-story { grid-template-columns: 1fr; }
+  .modes-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .hero-copy h1 { font-size: clamp(46px, 13vw, 64px); }
+  .pill-keys div { grid-template-columns: 1fr; gap: 4px; }
+  .pill-stage { min-height: 360px; border-radius: 20px; padding: 22px 14px 56px; }
+  .pill-demo { font-size: 14px; }
+  .modes-list { grid-template-columns: 1fr; }
+  .modes-list li { padding-right: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pill-wave i { animation: none; height: 12px; }
+}

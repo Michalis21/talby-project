@@ -1,0 +1,14 @@
+/* A continuous pose, shared by the dashboard mascot and the compact overlay. */
+.hero-mascot{padding:0;border:0;background:transparent;cursor:pointer;border-radius:16px}
+.hero-mascot:focus-visible{outline-offset:10px}
+.motion-ready .turtle-body{transform-origin:56px 53px;transform:translateY(var(--t-bodyY,0px)) rotate(var(--t-lean,0deg)) scale(var(--t-bodyScale,1));animation:none!important}
+.mascot.motion-ready[data-state] .turtle-head{transform-origin:82px 43px;transform:translate(var(--t-headX,0px),var(--t-headY,0px)) rotate(var(--t-head,0deg));transition:none}
+.motion-ready .eye-normal{transform-origin:93.5px 37px;transform:translate(var(--t-gazeX,0px),var(--t-gazeY,0px)) scaleY(var(--t-eyeOpen,1))}
+.motion-ready .eye-happy{transform-origin:93px 35px;transform:rotate(var(--t-greet,0deg))}
+.motion-ready .leg-front{transform:translateX(var(--t-front,0px));animation:none!important}
+.motion-ready .leg-back{transform:translateX(var(--t-back,0px));animation:none!important}
+.motion-ready .leg-far{transform:translateX(var(--t-far,0px));animation:none!important}
+.motion-ready[data-state=listening] .turtle-attention{opacity:var(--t-attention,.5);transform-origin:91px 12px;transform:scaleY(calc(.9 + var(--t-shell,0)*.15))}
+.motion-ready[data-state=success] .turtle-sparkles{transform-origin:60px 42px;transform:scale(calc(1 + var(--t-spark,0)*.2));opacity:calc(.45 + var(--t-spark,0)*.55)}
+.motion-ready .turtle-blush{opacity:calc(.65 + var(--t-shell,0)*.3)}
+@media(prefers-reduced-motion:reduce){.motion-ready .turtle-body,.motion-ready .turtle-head,.motion-ready .eye-normal,.motion-ready .leg-front,.motion-ready .leg-back,.motion-ready .leg-far{transform:none!important}}

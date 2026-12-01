@@ -1,0 +1,18 @@
+{
+  "categories": {
+    "conversation": "SIMPLE",
+    "summarization": "DOCUMENT",
+    "file-analysis": "DOCUMENT",
+    "coding": "CODING",
+    "research": "COMPLEX",
+    "data": "MEDIUM",
+    "planning": "COMPLEX",
+    "reasoning": "REASONING",
+    "multimodal": "MEDIUM",
+    "desktop": "MEDIUM",
+    "browser": "MEDIUM"
+  },
+  "voice": "VOICE",
+  "longConversation": "MEDIUM",
+  "longConversationBytes": 512
+}

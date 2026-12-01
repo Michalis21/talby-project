@@ -1,0 +1,1283 @@
+'use strict';
+const $=id=>document.getElementById(id);
+let state,lastCommand='',lastHistory='',renderedChat,sending=false,navigatingChat=false,toastTimer,modalReturnFocus,backdropPressed=false;
+const modal=$('modal'),thread=$('thread'),messageList=$('messages'),commandInput=$('command'),submitCommand=$('command-form').querySelector('[type=submit]');
+let microphoneTestForm=null;
+const messageRows=new Map(),historyRows=new Map(),drafts=new Map(),messageTime=new Intl.DateTimeFormat(undefined,{hour:'2-digit',minute:'2-digit'});
+const calendarMonth=new Intl.DateTimeFormat(undefined,{month:'short'});
+const jumpLatest=$('jump-latest');
+const escapeHTML=value=>String(value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+function setText(node,value){const text=String(value??'');if(node&&node.textContent!==text)node.textContent=text;}
+const openingLines=[
+  'Start with one small thing.',
+  'A rough idea is enough to begin.',
+  'Let’s make a little room for what matters.',
+  'Bring the unfinished thought.',
+  'One good question is a place to start.',
+  'Take your time. We can work through it.',
+  'What would make today a little easier?',
+  'Pick a loose end. We’ll start there.'
+];
+const openingByStyle={
+  calm:['Take a moment. What would make today easier?', 'We can start with one small thing.'],
+  warm:['Tell me what you’re working on.', 'Bring whatever is on your mind.'],
+  direct:['What should we tackle first?', 'What do you want to get done?'],
+  analytical:['What should we break down?', 'What would you like to understand first?']
+};
+const routinesByGoal={
+  study:['Start a study timer','Set a timer for 25 minutes'],
+  focus:['Start a focus timer','Set a timer for 25 minutes'],
+  writing:['Draft in Notepad','Open Notepad'],
+  computer:['Open Calculator','Open Calculator'],
+  planning:['Check today’s calendar','Open calendar'],
+  projects:['Write a project note','Open Notepad']
+};
+function updateWelcomePreferences(onboarding){
+  const host=$('welcome-routines');
+  const goals=onboarding?.complete?onboarding.goals||[]:[];
+  const routines=goals.map(goal=>routinesByGoal[goal]).filter(Boolean).filter((routine,index,array)=>
+    array.findIndex(item=>item[1]===routine[1])===index).slice(0,2);
+  const key=JSON.stringify(routines);
+  if(host.dataset.routines!==key){
+    host.dataset.routines=key;
+    host.replaceChildren(...routines.map(([label,command])=>{
+      const button=document.createElement('button');button.type='button';button.className='text-button';
+      button.textContent=label;button.onclick=()=>stageCommand(command);
+      return button;
+    }));
+    host.hidden=routines.length===0;
+  }
+  const buttons=$('voice-invitation').parentElement;
+  const textFirst=onboarding?.complete&&onboarding.voice==='text';
+  let type=$('type-invitation');
+  if(textFirst&&!type){
+    type=document.createElement('button');type.type='button';type.id='type-invitation';type.className='primary-button';
+    type.textContent='Type a request';type.onclick=()=>commandInput.focus();
+    buttons.prepend(type);
+  }else if(!textFirst)type?.remove();
+  $('voice-invitation').classList.toggle('secondary-button',Boolean(textFirst));
+  $('voice-invitation').classList.toggle('primary-button',!textFirst);
+}
+function updateChatOpening(next){
+  const line=$('welcome-line'),opening=$('thread-opening');
+  const onboarding=next.personal?.onboarding;
+  const style=onboarding?.complete?onboarding.style:'';
+  const openingKey=String(next.active)+'/'+(style||'');
+  if(line.dataset.chat!==openingKey){
+    let hash=0;
+    for(const letter of String(next.active))hash=(Math.imul(hash,31)+letter.charCodeAt(0))>>>0;
+    const lines=openingByStyle[style]||openingLines;
+    const copy=lines[hash%lines.length];
+    setText(line,copy);setText(opening,copy);line.dataset.chat=openingKey;
+  }
+  updateWelcomePreferences(onboarding);
+  const name=next.account?.signedIn&&next.account.displayName?.trim().split(/\s+/u)[0];
+  setText($('chat-welcome-title'),name?`Hello, ${name}.`:'');$('chat-welcome-title').hidden=!name;
+  setText(line,shortcutKeys()?`Press ${shortcutKeys()} to talk, or type below.`:next.native?'Use the microphone button to talk, or type below.':'Type below. Talking needs the Windows app.');
+  opening.hidden=!next.messages.length;
+}
+function toast(message){
+  setText($('toast'),message);setText($('toast-announcement'),message);$('toast').hidden=false;
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>{$('toast').hidden=true;setText($('toast-announcement'),'');},6500);
+}
+async function act(fn){try{return await fn();}catch(e){toast(e.message);return null;}}
+function icon(name){return window.TalbyVisual.icon(name);}
+function closeModal(){if(modal.open)modal.close();}
+function ownsModal(node){return Boolean(modal.open&&node&&$('modal-content').contains(node));}
+function openModal(title,content){
+  cancelMicrophoneTest();
+  if(!modal.open)modalReturnFocus=document.activeElement;
+  setText($('modal-title'),title);$('modal-content').innerHTML=content;
+  window.TalbyVisual.mount(modal);
+  if(!modal.open)modal.showModal();
+  const initial=$('modal-content').querySelector('[autofocus]')||$('modal-title');
+  initial.focus({preventScroll:true});
+  modal.scrollTop=0;
+}
+function followsConversation(){return thread.scrollHeight-thread.scrollTop-thread.clientHeight<48;}
+function updateLatest(){jumpLatest.hidden=messageRows.size===0||followsConversation();}
+function createMessageRow(message){
+  const article=document.createElement('article');
+  article.dataset.messageId=message.id;
+  article.className='message '+message.role;
+  if(message.role==='assistant'){
+    const badge=document.createElement('span');
+    badge.className='mini-brand';badge.setAttribute('aria-hidden','true');badge.textContent='t.';article.append(badge);
+  }
+  const body=document.createElement('div'),text=document.createElement('div'),time=document.createElement('time');
+  body.className='message-body';text.className='message-text';time.className='message-time';
+  text.dir='auto';
+  const author=document.createElement('span');author.className='sr-only';author.textContent=message.role==='user'?'You: ':'Talby: ';
+  body.append(author);
+  let route=null;
+  if(message.role==='assistant'){route=document.createElement('p');route.className='message-route';route.hidden=true;}
+  body.append(...[text,route,time].filter(Boolean));article.append(body);
+  return {article,text,time,route};
+}
+function answerProvenance(message){
+  if(message.route==='cloud'){
+    const label=typeof message.model?.label==='string'&&message.model.label?message.model.label:'';
+    if(!label)return 'Answered with cloud AI';
+    return `Answered by ${label} in the cloud`+(message.model.escalated===true?' · moved to a stronger model to finish':'');
+  }
+  if(message.route!=='local')return '';
+  return message.lowAccuracy===true?'Answered on this PC without cloud AI. Double-check important details.':'Answered on this PC';
+}
+function updateMessageRow(row,message){
+  let changed=false;
+  if(row.value!==message.text||row.status!==message.status){
+    row.value=message.text;row.status=message.status;
+    const shown=message.text+(message.status==='interrupted'?' [Response interrupted]':'');if(window.TalbyRich&&message.role==='assistant')window.TalbyRich.render(row.text,shown);else setText(row.text,shown);
+    row.text.setAttribute('aria-live',message.status==='streaming'?'off':'polite');
+    changed=true;
+  }
+  if(row.kind!==message.kind){row.kind=message.kind;row.article.classList.toggle('error',message.kind==='error');}
+  const provenance=row.route?answerProvenance(message):'';
+  if(row.route&&row.provenance!==provenance){
+    row.provenance=provenance;setText(row.route,provenance);row.route.hidden=!provenance;
+    row.route.toggleAttribute('data-low-accuracy',message.lowAccuracy===true&&message.route==='local');
+    changed=true;
+  }
+  if(row.timestamp!==message.time){
+    row.timestamp=message.time;
+    const date=new Date(message.time);
+    if(Number.isFinite(date.getTime())){
+      row.time.dateTime=date.toISOString();row.time.textContent=messageTime.format(date);
+    }else{row.time.removeAttribute('datetime');row.time.textContent='';}
+  }
+  return changed;
+}
+function renderConversation(chatId,messages){
+  const switched=renderedChat!==chatId;
+  const follow=switched||messageRows.size===0||followsConversation();
+  if(switched){renderedChat=chatId;messageRows.clear();messageList.replaceChildren();}
+  const ids=new Set();
+  const keys=messages.map((message,index)=>{
+    const key=typeof message.id==='string'&&message.id&&!ids.has(message.id)?message.id:index;
+    ids.add(key);
+    return key;
+  });
+  let changed=switched;
+  for(const [id,row] of messageRows){
+    if(!ids.has(id)){row.article.remove();messageRows.delete(id);changed=true;}
+  }
+  let cursor=messageList.firstElementChild;
+  for(let index=0;index<messages.length;index++){
+    const message=messages[index],key=keys[index];
+    let row=messageRows.get(key);
+    if(!row){
+      row=createMessageRow(message);
+      if(!switched&&index===messages.length-1)row.article.classList.add('message-arrived');
+      messageRows.set(key,row);
+    }
+    if(updateMessageRow(row,message))changed=true;
+    if(row.article===cursor)cursor=cursor.nextElementSibling;
+    else{messageList.insertBefore(row.article,cursor);changed=true;}
+  }
+  if(changed&&follow)thread.scrollTop=messages.length?thread.scrollHeight:0;
+  updateLatest();
+}
+function taskBusy(){return Boolean(sending||state?.requestPending||['thinking','executing'].includes(state?.state));}
+function updateComposer(){
+  const busy=taskBusy();
+  submitCommand.disabled=busy||!state||!commandInput.value.trim();
+  $('cancel-task').hidden=!busy;
+  $('retry').hidden=busy||state?.state!=='error'||!lastCommand;
+}
+function renderStatus(next){
+  const capture={capturing:'Listening…',transcribing:'Turning your voice into words…'};
+  let status=next.voice?.notice||capture[next.voice?.phase]||next.message||'Ready when you are';
+  if(status.length>140)status=next.state==='success'?'Done. See the conversation for the result.':status.slice(0,139).trimEnd()+'…';
+  setText($('status-text'),status);
+  const host=$('status-line');
+  const focus=next.desktop?.focusRequest,queued=next.voice?.queue?.length||0;
+  const actions=[
+    ['desktop-focus-request','Bring window forward',focus,()=>act(()=>window.talby.desktop({action:'focus-request',id:state.desktop.focusRequest.id}))],
+    ['extension-review-action',next.interaction?.task?.actions?.length?'More approval options':'Review action',next.extensionPolicy?.pending,()=>window.TalbyExtensions.review()],
+    ['browser-review-action','Review browser action',next.browser?.approval,()=>window.TalbyBrowser.review()],
+    ['voice-queue-action',queued+' waiting',queued,showVoiceQueue],
+    ['workflow-pause-action',next.workflow?.pausing?'Pausing after this step…':'Pause after this step',next.workflow?.canPause,()=>act(()=>window.talby.workflows('pause'))],
+    ['voice-review-action','Review captured words',next.voice?.preview,showVoiceReview]
+  ];
+  for(const [id,label,visible,onClick] of actions){
+    let button=$(id);
+    if(!visible){
+      if(button===document.activeElement)commandInput.focus();
+      button?.remove();
+      continue;
+    }
+    if(!button){
+      button=document.createElement('button');button.type='button';button.id=id;button.className='text-button';button.onclick=onClick;
+      if(id==='voice-review-action')button.dataset.voiceReview='true';
+      host.append(button);
+    }
+    setText(button,label);
+    if(id==='desktop-focus-request')button.disabled=Boolean(next.requestPending||next.desktop.busy);
+  }
+}
+function render(next){
+  if(document.body.classList.contains('booting')||bootFailed){document.body.classList.remove('booting');bootFailed=false;queueMicrotask(renderNotice);}
+  try{renderUpdates(next?.updates);}catch{}
+  if(next?.profile?.offer&&!profileOffered&&!document.querySelector('dialog[open]')){profileOffered=true;setTimeout(()=>openProfile(true),0);}
+  const followAction=renderedChat!==next.active||followsConversation();
+  if(state&&state.active!==next.active){
+    if(state.active&&commandInput.value)drafts.set(state.active,commandInput.value);
+    else drafts.delete(state.active);
+    commandInput.value=drafts.get(next.active)||'';
+    const activeChats=new Set(next.chats.map(chat=>chat.id));
+    for(const id of drafts.keys())if(!activeChats.has(id))drafts.delete(id);
+    lastCommand='';
+  }
+  state=next;
+  window.TalbyPresentation.apply(next.settings);
+  document.documentElement.dataset.motion=next.settings.reduceMotion?'reduce':'system';
+  window.TalbyMotion?.setReduced(next.settings.reduceMotion===true||next.settings.mascot==='still');
+  window.TalbyAccess?.update(next);window.TalbyOnboarding?.update(next);window.TalbySpeech?.update(next);window.TalbyExtensions?.update(next);window.TalbyBrowser?.update(next);window.TalbyDesktop?.update(next);window.TalbySetup?.update(next);renderAccountDownload(next);renderSettingsVoice(next);window.TalbyMoments?.update(next);if(modal.open&&$('timer-list'))renderTimers();document.body.dataset.state=next.state;$('preview-badge').hidden=next.native;
+  $('welcome').hidden=next.messages.length>0;fitWelcome();
+  updateChatOpening(next);
+  renderConversation(next.active,next.messages);
+  window.TalbyActionPanel?.update(next,followAction);window.TalbyPlanReview?.update(next,followAction);
+  updateLatest();
+  renderStatus(next);
+  if(ownsModal($('voice-queue-list')))renderVoiceQueue(next.voice?.queue||[]);
+  const micLabel=next.voice?.phase==='capturing'?'Finish recording':next.voice?.phase==='transcribing'?'Transcribing voice':next.settings.voiceEnabled===false?'Set up voice':'Activate Talby';
+  $('mic').setAttribute('aria-label',micLabel);$('mic').title=micLabel;
+  const invitation=$('voice-invitation').lastChild;
+  if(invitation?.nodeType===Node.TEXT_NODE)invitation.nodeValue=next.settings.voiceEnabled===false?' Set up voice':' Speak to Talby';
+  $('mic').setAttribute('aria-pressed',String(next.voice?.phase==='capturing'));
+  for(const id of ['mic','voice-invitation'])$(id).disabled=['starting','transcribing'].includes(next.voice?.phase);
+  updateComposer();
+  const visualState=next.voice?.phase==='capturing'&&next.mic.state==='ready'?'listening':next.voice?.phase==='transcribing'||next.voice?.phase==='starting'?'thinking':next.state==='listening'?'idle':next.state;
+  document.body.dataset.assistantState=visualState;
+  const mascot=$('hero-mascot'),activity=next.activity||'idle';
+  if(mascot.dataset.state!==visualState)mascot.dataset.state=visualState;
+  if(mascot.dataset.action!==activity)mascot.dataset.action=activity;
+  window.TalbyMotion?.input(next.mic.level);
+  const mascotCopy={idle:'Ready when you are.',listening:'Listening…',waiting:'Waiting for your reply.',thinking:'Thinking…',executing:'Working on it…',success:'Done.',error:'Needs your attention.'};
+  setText($('mascot-bubble'),mascotCopy[visualState]||mascotCopy.idle);
+  mascot.setAttribute('aria-label','Talby turtle. '+(mascotCopy[visualState]||mascotCopy.idle));
+  $('mic-status').dataset.active=next.mic.state==='ready';
+  setText($('mic-status-text'),next.voice?.phase==='capturing'?'Recording on this device':next.mic.state==='ready'?(next.settings?.wakeWordEnabled===false?'Voice ready':'Listening for “Hey Talby”'):next.mic.message);
+  setText($('file-count'),next.files.length||'');setText($('timer-count'),next.timers.length||'');
+  $('export').disabled=exporting||next.messages.length===0;
+  setText($('shortcut-label'),next.native?next.shortcut:'Desktop app');
+  renderIntelligenceLine(next);
+  setText($('provider-button').querySelector('span'),next.account?.usage?.name||(next.account?.configured?'Talby Free':'Talby Local'));
+  renderHistory(next);
+  updateCalendar();
+}
+function showVoiceQueue(){
+  openModal('Voice queue',`<p class="dialog-copy">Recognized voice requests wait in order. You can remove one before it starts. The current task keeps running.</p><p class="sr-only" id="voice-queue-count" role="status"></p><ol class="dialog-list" id="voice-queue-list"></ol><div class="dialog-actions"><button type="button" class="secondary-button" id="voice-queue-clear">Clear waiting requests</button></div>`);
+  renderVoiceQueue(state.voice?.queue||[]);
+  $('voice-queue-clear').onclick=event=>mutateQueue(event.currentTarget,{action:'clear'});
+}
+async function mutateQueue(button,value){
+  if(button.disabled)return;
+  button.disabled=true;
+  const list=$('voice-queue-list');
+  try{
+    const result=await window.talby.voiceQueue(value);
+    if(!result.removed&&value.action==='remove')toast('That request has already started or was removed.');
+    if(ownsModal(list))renderVoiceQueue(result.queue);
+  }catch(error){toast(error.message);}
+  finally{if(button.isConnected)button.disabled=value.action==='clear'&&!list.querySelector('[data-voice-remove]');}
+}
+function renderVoiceQueue(queue){
+  const list=$('voice-queue-list'),clear=$('voice-queue-clear'),key=JSON.stringify(queue.map(({id,text})=>[id,text]));
+  if(!list||list.dataset.queue===key)return;
+  const active=document.activeElement,buttons=[...list.querySelectorAll('button')],previousIndex=buttons.indexOf(active);
+  list.dataset.queue=key;list.replaceChildren();
+  setText($('voice-queue-count'),queue.length===1?'One waiting request':queue.length+' waiting requests');
+  clear.disabled=queue.length===0;
+  if(!queue.length){const row=document.createElement('li');row.textContent='No voice requests are waiting.';list.append(row);}
+  for(const request of queue){
+    const row=document.createElement('li'),text=document.createElement('p'),button=document.createElement('button');
+    text.className='dialog-copy';text.dir='auto';text.textContent=request.text;
+    button.type='button';button.className='text-button';button.textContent='Remove';button.dataset.voiceRemove=request.id;
+    button.setAttribute('aria-label','Remove request: '+request.text.slice(0,120));
+    button.onclick=()=>mutateQueue(button,{action:'remove',id:request.id});
+    row.append(text,button);list.append(row);
+  }
+  if(previousIndex>=0||active===clear&&clear.disabled){
+    const remaining=[...list.querySelectorAll('button')];
+    (remaining.find(button=>button.dataset.voiceRemove===active.dataset.voiceRemove)||remaining[Math.min(previousIndex,remaining.length-1)]||$('modal-title')).focus({preventScroll:true});
+  }
+}
+function showVoiceReview(){
+  const captured=state.voice?.preview;
+  if(!captured)return;
+  openModal('Check what Talby heard',`<p class="dialog-copy" id="voice-review-help">Correct the captured words before sending. Your recording has not been submitted.</p><form id="voice-review-form"><label class="field">Captured words<textarea id="voice-review-text" dir="auto" rows="5" maxlength="8000" required autofocus aria-describedby="voice-review-help"></textarea></label><p id="voice-review-error" class="inline-error" role="alert"></p><div class="dialog-actions"><button type="button" class="text-button" id="voice-review-discard">Discard recording</button><button type="button" class="secondary-button" id="voice-review-copy">Use in composer</button><button type="submit" class="primary-button" id="voice-review-send">Send corrected text</button></div></form>`);
+  const input=$('voice-review-text'),form=$('voice-review-form'),error=$('voice-review-error'),controls=[...form.querySelectorAll('button')];
+  input.value=captured.text;
+  async function commit(action){
+    if(form.dataset.pending)return;
+    setText(error,'');
+    const text=input.value;
+    if(action==='copy'&&commandInput.value.trim()&&commandInput.value!==text){
+      setText(error,'The composer already has a draft. Close this review to finish that draft first.');return;
+    }
+    if(action!=='discard'&&!text.trim()){setText(error,'Enter the words you want to use.');input.focus();return;}
+    form.dataset.pending='true';form.setAttribute('aria-busy','true');input.readOnly=true;
+    for(const button of controls)button.disabled=true;
+    try{
+      if(action==='send')await send(text,false,captured.id);
+      else await window.talby.voiceReview({action:'discard',id:captured.id});
+      if(!ownsModal(form))return;
+      closeModal();
+      if(action==='copy')stageCommand(text);
+    }catch(failure){if(ownsModal(form))setText(error,failure.message);}
+    finally{
+      delete form.dataset.pending;form.removeAttribute('aria-busy');input.readOnly=false;
+      for(const button of controls)button.disabled=false;
+    }
+  }
+  form.onsubmit=event=>{event.preventDefault();commit('send');};
+  $('voice-review-copy').onclick=()=>commit('copy');
+  $('voice-review-discard').onclick=()=>commit('discard');
+}
+async function send(text,fromComposer=false,reviewId=null){
+  if(!text.trim())return false;
+  if(taskBusy()){
+    const error=new Error('A task is running. Wait for it to finish or cancel it first.');
+    if(reviewId)throw error;
+    if(!fromComposer)toast(error.message);
+    return false;
+  }
+  const chatId=state?.active;
+  sending=true;
+  let admitted=false;
+  lastCommand='';
+  if(fromComposer)commandInput.value='';
+  if(!reviewId)closeModalIfOpen();
+  updateComposer();
+  try{
+    if(window.talby.submitCommand){
+      const result=await window.talby.submitCommand(reviewId?{text,reviewId}:text);
+      if(!result.ok){admitted=result.commandAdmitted===true;throw new Error(result.error);}
+    }else await window.talby.command(text);
+    admitted=true;
+  }
+  catch(error){
+    if(admitted&&state?.active===chatId)lastCommand=text;
+    if(!admitted&&reviewId)throw error;
+    if(!admitted&&fromComposer){
+      if(state?.active===chatId&&!commandInput.value)commandInput.value=text;
+      else if(state?.active!==chatId&&chatId&&!drafts.has(chatId))drafts.set(chatId,text);
+    }
+    toast(error.message);
+  }finally{sending=false;updateComposer();}
+  return admitted;
+}
+function stageCommand(text){
+  if(!commandInput.value.trim()||commandInput.value===text)commandInput.value=text;
+  else toast('Your existing draft is still in the composer.');
+  updateComposer();commandInput.focus();
+}
+function closeModalIfOpen(){if(modal.open)closeModal();}
+function renderSettingsVoice(next){
+  const button=$('voice-toggle');
+  if(!ownsModal(button))return;
+  const enabled=next.settings?.voiceEnabled??!['off','error'].includes(next.mic.state);
+  const retry=enabled&&next.mic.state==='error';
+  setText($('settings-mic-status'),microphoneTestForm?'Voice is paused for the microphone test.':next.mic.message);
+  setText(button,button.dataset.pending?'Updating…':retry?'Retry voice':enabled?'Pause voice':'Enable voice');
+  button.disabled=!next.native||!!button.dataset.pending||!!microphoneTestForm;
+}
+function cancelMicrophoneTest(){
+  if(!microphoneTestForm)return;
+  microphoneTestForm=null;
+  window.talby.voiceInputTest({action:'cancel'}).catch(()=>{});
+}
+function mountMicrophoneTest(select,form){
+  if(!state.native||!window.talby.voiceInputTest)return;
+  const section=document.createElement('div');
+  section.className='microphone-test';
+  section.innerHTML='<button type="button" class="secondary-button" id="microphone-test-button" aria-describedby="microphone-test-result">Test microphone</button><p id="microphone-test-result" class="dialog-copy" role="status">Check whether Talby can hear your selected input. The test stays on this device.</p>';
+  select.closest('.field').after(section);
+  const button=$('microphone-test-button'),result=$('microphone-test-result');
+  button.onclick=async()=>{
+    if(microphoneTestForm||form.dataset.saving)return;
+    const submit=$('settings-save');
+    microphoneTestForm=form;
+    select.disabled=submit.disabled=true;
+    button.setAttribute('aria-disabled','true');
+    setText(button,'Testing…');setText(result,'Speak normally for three seconds.');
+    renderSettingsVoice(state);
+    try{
+      const {quality}=await window.talby.voiceInputTest({action:'start',device:select.value});
+      if(!ownsModal(form))return;
+      setText(result,({
+        signal:'Input detected. Try “Hey Talby, set a timer for five minutes.”',
+        quiet:'Very little sound came through. Move closer, check mute, or choose a different microphone.',
+        clipping:'The input is too loud. Lower the microphone level or move back, then try again.',
+        interrupted:'The input was interrupted. Reconnect the microphone or choose another input.'
+      })[quality]||'The microphone test could not finish. Try again.');
+    }catch(error){if(ownsModal(form))setText(result,error.message);}
+    finally{
+      if(microphoneTestForm===form)microphoneTestForm=null;
+      if(ownsModal(form)){
+        select.disabled=select.dataset.ready!=='true';submit.disabled=false;
+        button.removeAttribute('aria-disabled');
+        setText(button,'Test microphone');renderSettingsVoice(state);
+      }
+    }
+  };
+}
+function dictionaryText(entries){return (entries||[]).map(entry=>entry.heard?.length?`${entry.write} = ${entry.heard.join(', ')}`:entry.write).join('\n');}
+function parseDictionary(text){
+  return text.split(/\r?\n/).map(line=>line.trim()).filter(Boolean).map(line=>{
+    const at=line.indexOf('=');if(at<0)return line;
+    return {write:line.slice(0,at).trim(),heard:line.slice(at+1).split(',').map(word=>word.trim()).filter(Boolean)};
+  });
+}
+function dictationSection(){
+  const d=state.dictation;
+  return `<section class="dictation-settings" aria-labelledby="dictation-title">
+    <div class="dictation-head"><h3 id="dictation-title">Dictation</h3><label class="dictation-switch"><input type="checkbox" id="dictation-enabled"${d.enabled?' checked':''}${d.available?'':' disabled'}> <span>On</span></label></div>
+    <p class="dialog-copy" id="dictation-help">${d.shortcut?`Press <kbd>${escapeHTML(d.shortcut)}</kbd> in any app and speak. Talby types clean text where your cursor is. Press it again to stop, or hold it while you talk and let go to finish.`:'The dictation shortcut is in use by another app, so dictation can’t start right now.'}${d.writeShortcut?` To have Talby write for you, press <kbd>${escapeHTML(d.writeShortcut)}</kbd> and say what you want, for example “a short reply saying I’ll be late”. Talby writes it with AI and types it in.`:''}${d.available?'':' Dictation needs the Talby Windows helper, which isn’t running.'}</p>
+    <label class="field">Your words<textarea id="dictation-words" rows="4" spellcheck="false" aria-describedby="dictation-words-help">${escapeHTML(dictionaryText(d.dictionary))}</textarea><small id="dictation-words-help">One per line. Talby listens for these names and terms and types them exactly as written. To fix something Talby mishears, add what it hears after an equals sign, for example: Alevizos = alevisos, alevizo</small></label>
+    <div class="dictation-actions"><button type="button" class="secondary-button" id="dictation-save-words">Save words</button>${d.last?`<button type="button" class="text-button" id="dictation-copy-last">Copy last dictation (${d.last.words} ${d.last.words===1?'word':'words'})</button>`:''}</div>
+    <p id="dictation-status" class="dialog-copy" role="status"></p><p id="dictation-error" class="inline-error" role="alert"></p>
+  </section>`;
+}
+function bindDictationSettings(){
+  const toggle=$('dictation-enabled');if(!toggle)return;
+  const status=$('dictation-status'),error=$('dictation-error'),save=$('dictation-save-words'),copyLast=$('dictation-copy-last');
+  const call=async(button,value,done)=>{
+    if(button.disabled)return;button.disabled=true;setText(error,'');setText(status,'');
+    try{await window.talby.dictation(value);if(ownsModal(button))setText(status,done);}
+    catch(failure){if(ownsModal(button))setText(error,failure.message);return false;}
+    finally{if(ownsModal(button))button.disabled=button===toggle&&!state.dictation?.available;}
+    return true;
+  };
+  toggle.onchange=async()=>{const enabled=toggle.checked;if(await call(toggle,{action:'enabled',enabled},enabled?'Dictation is on.':'Dictation is off.')===false&&ownsModal(toggle))toggle.checked=!enabled;};
+  save.onclick=()=>call(save,{action:'dictionary',words:parseDictionary($('dictation-words').value)},'Words saved.');
+  if(copyLast)copyLast.onclick=()=>call(copyLast,{action:'copy-last'},'Copied to the clipboard.');
+}
+// Settings reads as a few named sections with a sticky index, instead of one long form.
+function organizeSettings(){
+  const form=$('settings-form');if(!form||form.dataset.organized)return;form.dataset.organized='true';
+  const field=id=>$(id)?.closest('.field');
+  const sections=[
+    ['Voice',$('voice-toggle')?.closest('.voice-control'),true],
+    ['Dictation',form.parentElement.querySelector('.dictation-settings'),false],
+    ['Microphone and language',field('microphone'),true],
+    ['Spoken answers',$('speech-settings'),true],
+    ['Motion',field('motion-mode'),true],
+    ['More settings',form.querySelector('.dialog-actions'),true]
+  ].filter(([,node])=>node);
+  const nav=document.createElement('nav');nav.className='settings-map';nav.setAttribute('aria-label','Settings sections');
+  sections.forEach(([title,node,needsHeading],index)=>{
+    let heading=node.querySelector?.('h3');
+    if(needsHeading||!heading){heading=document.createElement('h3');heading.className='settings-section-title';heading.textContent=title;node.before(heading);}
+    else heading.classList.add('settings-section-title');
+    heading.id=heading.id||'settings-section-'+index;heading.tabIndex=-1;
+    const link=document.createElement('button');link.type='button';link.textContent=title;
+    link.onclick=()=>{for(const other of nav.children)other.removeAttribute('aria-current');link.setAttribute('aria-current','true');heading.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches||document.documentElement.dataset.motion==='reduce'?'auto':'smooth'});heading.focus({preventScroll:true});};
+    nav.append(link);
+  });
+  nav.firstElementChild?.setAttribute('aria-current','true');
+  const intro=form.parentElement.querySelector('.dialog-copy');(intro||form).before(nav);
+}
+// Steps the welcome down until it fits the conversation area, measured, not guessed:
+// Windows frames, the taskbar, the AI offer and text size all change the space.
+function fitWelcome(){
+  const thread=$('thread'),welcome=$('welcome');if(!thread||!welcome)return;
+  if(welcome.hidden){delete thread.dataset.fit;return;}
+  delete thread.dataset.fit;
+  for(let level=1;level<=7&&thread.scrollHeight>thread.clientHeight+1;level++)thread.dataset.fit=String(level);
+}
+if(typeof ResizeObserver==='function'){let fitFrame=0;new ResizeObserver(()=>{cancelAnimationFrame(fitFrame);fitFrame=requestAnimationFrame(fitWelcome);}).observe(document.getElementById('thread'));}
+if(typeof ResizeObserver==='function'&&document.getElementById('welcome')){let fitFrame=0;new ResizeObserver(()=>{cancelAnimationFrame(fitFrame);fitFrame=requestAnimationFrame(fitWelcome);}).observe(document.getElementById('welcome'));}
+function shortcutKeys(){return state.native&&/^Ctrl \+ /.test(state.shortcut||'')?state.shortcut:'';}
+function settingsModal(){
+  const s=state.settings;openModal('Settings',`<p class="dialog-copy">Your voice stays on this computer. Quick actions and standard speech work on this device. On-device AI is an optional download.</p>${state.native?`<div class="access-row-actions access-settings-actions"><button type="button" class="secondary-button" id="settings-intro" ${state.personal?.ready?'':'disabled'}>Replay intro</button><button type="button" class="text-button" id="settings-quit">Quit Talby</button></div><p id="settings-local-error" class="inline-error" role="alert"></p>`:''}<div class="voice-control"><div><b>Local voice activation</b><p><span id="settings-mic-status" role="status">${escapeHTML(state.mic.message)}</span><br>${shortcutKeys()?`Press ${escapeHTML(shortcutKeys())} to talk anytime.`:state.native?'Use the microphone button to talk.':'In the Windows app, press Ctrl + Shift + Space to talk anytime.'} The “Hey Talby” wake word${typeof s.wakeWordEnabled==='boolean'?' below':''} is in beta and works best in a quiet room.</p></div><button type="button" class="secondary-button" id="voice-toggle">Enable voice</button></div>${state.dictation?dictationSection():''}<form class="settings-form" id="settings-form"><label class="field">Microphone<select id="microphone" disabled aria-describedby="microphone-detail"><option value="">System default</option></select><small id="microphone-detail">Checking connected inputs…</small></label><label class="field">Speech language<select id="language"><option value="auto"${s.language==='auto'?' selected':''}>Detect automatically</option><option value="el"${s.language==='el'?' selected':''}>Ελληνικά</option><option value="en"${s.language==='en'?' selected':''}>English</option></select></label><label class="field">Preferred speech languages<select id="speech-languages" multiple size="4">${[['el','Ελληνικά'],['en','English'],['de','Deutsch'],['fr','Français'],['es','Español'],['it','Italiano'],['pt','Português'],['ar','العربية']].map(([code,title])=>`<option value="${code}"${(s.speechLanguages||['el','en']).includes(code)?' selected':''}>${title}</option>`).join('')}</select><small>Unexpected languages are kept for review. Talby never silently substitutes a different sentence.</small></label><label class="field">Follow-up listening<select id="followup-listening"><option value="on"${s.followUpEnabled!==false?' selected':''}>On · after voice requests, up to 2 follow-ups</option><option value="off"${s.followUpEnabled===false?' selected':''}>Off · use Speak or Hey Talby</option></select><small>After a wake or microphone request: 3 seconds to reply, up to 30 for a question, within a bounded 30-second conversation. Typed replies do not open the microphone. Pause mic stops hands-free listening.</small></label>${typeof s.wakeWordEnabled==='boolean'?`<label class="field">“Hey Talby” wake word<select id="wake-word" aria-describedby="wake-word-help"><option value="off"${s.wakeWordEnabled!==true?' selected':''}>Off · press the shortcut or the microphone button to talk</option><option value="on"${s.wakeWordEnabled===true?' selected':''}>On (beta) · listen for “Hey Talby” while voice is on</option></select><small id="wake-word-help">Beta. It works best in a quiet room with the microphone close. Background noise can cause missed or accidental activations.</small></label>`:''}<label class="field">Wake sensitivity<select id="wake-sensitivity"><option value="low"${s.wakeSensitivity==='low'?' selected':''}>Low — fewer accidental activations</option><option value="balanced"${!s.wakeSensitivity||s.wakeSensitivity==='balanced'?' selected':''}>Balanced</option><option value="high"${s.wakeSensitivity==='high'?' selected':''}>High — quieter or distant speech</option></select><small>Recognition changes take effect after the current request. For clearer results, keep the microphone close and reduce background speech.</small></label><label class="field">Motion<select id="motion-mode" aria-describedby="motion-mode-help"><option value="system">Follow Windows</option><option value="reduce"${s.reduceMotion?' selected':''}>Reduce motion</option></select><small id="motion-mode-help">Keep state changes visible with fewer animations. Windows reduced motion always applies.</small></label><section id="speech-settings"></section><p id="settings-error" class="inline-error" role="alert"></p><div class="dialog-actions access-settings-actions"><button class="secondary-button" type="button" id="settings-presentation">Display & accessibility</button><button class="secondary-button" type="button" id="settings-access">Access & extensions</button><button class="secondary-button" type="button" id="settings-intelligence">Intelligence</button><button class="secondary-button" type="button" id="settings-account">Account & plan</button><button class="primary-button" type="submit" id="settings-save">Save settings</button></div></form>`);
+  window.TalbySpeech?.mount($('speech-settings'));
+  const microphoneSelect=$('microphone'),deviceDetail=$('microphone-detail');
+  microphoneSelect.value='';
+  if(s.microphone)microphoneSelect.add(new Option('Saved microphone',s.microphone,true,true));
+  if(state.native)window.talby.voiceDevices().then(devices=>{
+    if(!ownsModal(microphoneSelect))return;
+    while(microphoneSelect.options.length>1)microphoneSelect.remove(1);
+    for(const device of devices)microphoneSelect.add(new Option(device.name+' · input '+device.index,String(device.index)));
+    if(s.microphone&&!devices.some(device=>String(device.index)===s.microphone)){
+      const unavailable=new Option('Previous microphone disconnected',s.microphone);
+      unavailable.disabled=true;microphoneSelect.add(unavailable);
+    }
+    microphoneSelect.value=s.microphone||'';microphoneSelect.dataset.ready='true';microphoneSelect.disabled=!!microphoneTestForm;
+    setText(deviceDetail,devices.length?'Choose your microphone. Changes restart local voice.':'No microphone inputs detected. Check your Windows microphone settings.');
+  }).catch(()=>{if(ownsModal(microphoneSelect))setText(deviceDetail,'Inputs could not be listed. Check Windows microphone settings.');});
+  else setText(deviceDetail,'Microphone input requires the Windows app.');
+  const voiceToggle=$('voice-toggle'),form=$('settings-form'),errorMessage=$('settings-error');
+  mountMicrophoneTest(microphoneSelect,form);
+  renderSettingsVoice(state);bindDictationSettings();organizeSettings();
+  voiceToggle.onclick=async()=>{
+    if(voiceToggle.dataset.pending)return;
+    const enabled=state.settings?.voiceEnabled??!['off','error'].includes(state.mic.state);
+    voiceToggle.dataset.pending='true';renderSettingsVoice(state);setText(errorMessage,'');
+    try{await window.talby.audio(!enabled||state.mic.state==='error');}
+    catch(error){if(ownsModal(form))setText(errorMessage,error.message);}
+    finally{delete voiceToggle.dataset.pending;if(ownsModal(form))renderSettingsVoice(state);}
+  };
+  $('settings-presentation').onclick=()=>window.TalbyPresentation.open(state.settings);
+  $('settings-account').onclick=account;if($('settings-intelligence'))$('settings-intelligence').onclick=openIntelligence;$('settings-access').onclick=()=>window.TalbyAccess.open();
+  const introButton=$('settings-intro'),quitButton=$('settings-quit');
+  if(introButton)introButton.onclick=()=>{closeModal();window.TalbyOnboarding.open(true);};
+  if(quitButton)quitButton.onclick=async()=>{
+    const error=$('settings-local-error');
+    error.textContent='';
+    if($('command').value.trim()){error.textContent='Send or clear your draft before quitting Talby.';return;}
+    quitButton.disabled=true;
+    try{await window.talby.window('quit');}catch(err){error.textContent=err.message;quitButton.disabled=false;}
+  };
+  form.onsubmit=async event=>{
+    event.preventDefault();
+    const submit=$('settings-save');
+    if(form.dataset.saving||microphoneTestForm)return;
+    const value={language:$('language').value,reduceMotion:$('motion-mode').value==='reduce',speechLanguages:[...$('speech-languages').selectedOptions].map(option=>option.value),followUpEnabled:$('followup-listening').value==='on',wakeSensitivity:$('wake-sensitivity').value,microphone:microphoneSelect.disabled?(s.microphone||''):microphoneSelect.value};
+    setText(errorMessage,'');
+    if(!value.speechLanguages.length){setText(errorMessage,'Choose at least one preferred speech language.');$('speech-languages').focus();return;}
+    form.dataset.saving='true';form.setAttribute('aria-busy','true');
+    submit.disabled=true;setText(submit,'Saving…');
+    try{
+      await window.talby.settings(value);
+      const wakeWord=$('wake-word');
+      if(wakeWord&&(wakeWord.value==='on')!==(s.wakeWordEnabled===true)){
+        if(typeof window.talby.wakeWord!=='function')throw new Error('Update Talby to change the wake word.');
+        await window.talby.wakeWord(wakeWord.value==='on');
+      }
+      if(ownsModal(form))closeModal();
+      toast('Settings saved.');
+    }catch(error){if(ownsModal(form))setText(errorMessage,error.message);}
+    finally{
+      delete form.dataset.saving;form.removeAttribute('aria-busy');
+      submit.disabled=false;setText(submit,'Save settings');
+    }
+  };
+}
+function renderAccountDownload(next){
+  const status=$('local-ai-status');
+  if(!status)return;
+  const {state:phase,message,installed,download}=next.onDevice||{};
+  const progress=$('local-ai-progress'),details=$('local-ai-download-detail');
+  const install=$('install-local'),pause=$('pause-local');
+  const downloading=phase==='downloading';
+  const canInstall=!installed&&next.native&&!downloading;
+  const focused=document.activeElement;
+  setText(status,message||'Available after a one-time download.');
+  progress.hidden=!downloading||!(download?.total>0);
+  details.hidden=progress.hidden;
+  if(!progress.hidden){
+    const percent=Math.min(100,Math.max(0,Math.floor(100*download.received/download.total)));
+    progress.value=percent;
+    setText(details,percent+'% downloaded');
+  }
+  install.hidden=!canInstall;
+  install.disabled=phase==='loading';
+  setText(install,phase==='paused'?'Resume download':'Enable on-device AI');
+  pause.hidden=!downloading;
+  if(focused===install&&!canInstall)(downloading?pause:status).focus({preventScroll:true});
+  if(focused===pause&&!downloading)(canInstall?install:status).focus({preventScroll:true});
+}
+const ROUTE_MODES=[
+  ['auto','Automatic','Recommended. Talby picks the right AI for each request.'],
+  ['quality','Quality priority','Stronger AI for anything beyond a quick question.'],
+  ['fast','Fast','The quickest reply that still does the job.'],
+  ['cost','Cost efficient','The lowest cost that still does the job well.'],
+  ['local','Local only','Everything stays on this PC. Cloud AI is never used.'],
+  ['manual','Manual','You choose the AI model.']
+];
+const LEGACY_ROUTE_MODES={free:'local',best:'quality'};
+function currentRouteMode(){const raw=state.settings?.routeMode,mode=LEGACY_ROUTE_MODES[raw]||raw;return ROUTE_MODES.some(([value])=>value===mode)?mode:'auto';}
+function routeModeLabel(mode){return (ROUTE_MODES.find(([key])=>key===mode)||ROUTE_MODES[0])[1];}
+function routeModeNote(a,mode){
+  if(mode==='local')return state.onDevice?.installed?'':'Local only needs on-device AI to answer questions. Timers and quick actions work either way.';
+  if(mode==='manual'&&state.settings?.manualRoute==='on-device')return state.onDevice?.installed?'':'On this PC needs on-device AI to answer questions.';
+  if(!a.configured)return 'Cloud AI isn’t connected in this copy of Talby yet, so every answer comes from this PC for now.';
+  if(!a.signedIn)return 'Sign in to let Talby use cloud AI. Until then, answers come from this PC.';
+  return '';
+}
+function manualOptions(a){
+  const chosen=state.settings?.manualRoute||'on-device',models=Array.isArray(a.models)?a.models:[];
+  const option=m=>`<option value="${escapeHTML(m.id)}"${m.id===chosen?' selected':''}>${escapeHTML(m.label)}${m.privacy==='provider-may-train'?' · free tier':''}</option>`;
+  const group=(label,tier)=>{const list=models.filter(m=>m.tier===tier);return list.length?`<optgroup label="${label}">${list.map(option).join('')}</optgroup>`:'';};
+  const missing=chosen!=='on-device'&&!models.some(m=>m.id===chosen)?`<option value="${escapeHTML(chosen)}" selected>${escapeHTML(chosen.split(':').pop())} · not available now</option>`:'';
+  return `<option value="on-device"${chosen==='on-device'?' selected':''}>On this PC</option>${group('Everyday','efficient')}${group('Advanced','advanced')}${missing}`;
+}
+function routeModePanel(a){
+  const mode=currentRouteMode(),note=routeModeNote(a,mode);
+  return `<fieldset class="route-modes" id="route-modes"><legend>How Talby answers</legend><div class="route-options">${ROUTE_MODES.map(([value,label,detail])=>`<label class="route-option"><input type="radio" name="route-mode" value="${value}"${value===mode?' checked':''}><span><b>${label}</b><small>${detail}</small></span></label>`).join('')}</div><label class="field route-manual" id="route-manual"${mode==='manual'?'':' hidden'}>Model<select id="manual-route">${manualOptions(a)}</select><small>Talby uses only this model. If it can’t answer, Talby tells you instead of switching.</small></label><p class="route-note" id="route-note"${note?'':' hidden'}>${escapeHTML(note)}</p><p class="route-fineprint">Actions like timers, windows and files always run on this PC. Private-looking requests never go to free cloud tiers.</p></fieldset>`;
+}
+function bindRouteMode(errorMessage){
+  const group=$('route-modes');if(!group)return;
+  const radios=[...group.querySelectorAll('input[name="route-mode"]')],select=$('manual-route'),manualField=$('route-manual');
+  let saved={mode:currentRouteMode(),route:state.settings?.manualRoute||null},wanted={...saved};
+  const same=(a,b)=>a.mode===b.mode&&(a.mode!=='manual'||a.route===b.route);
+  const save=async()=>{
+    group.dataset.saving='true';group.setAttribute('aria-busy','true');setText(errorMessage,'');
+    try{
+      while(!same(wanted,saved)){
+        const value={...wanted};
+        if(typeof window.talby.routeMode!=='function')throw new Error('Update Talby to choose how it answers.');
+        const next=await window.talby.routeMode(value.mode==='manual'?{mode:'manual',route:value.route}:value.mode);
+        saved=value;
+        if(next&&typeof next==='object'&&next.settings)render(next);
+      }
+      if(!ownsModal(group))return;
+      const note=$('route-note'),text=routeModeNote(state.account||{},saved.mode);
+      setText(note,text);note.hidden=!text;
+      toast(`Answers set to ${routeModeLabel(saved.mode)}.`);
+    }catch(error){
+      wanted={...saved};
+      if(!ownsModal(group))return;
+      for(const item of radios)item.checked=item.value===saved.mode;
+      if(manualField)manualField.hidden=saved.mode!=='manual';
+      if(select&&saved.route)select.value=saved.route;
+      setText(errorMessage,error.message);
+    }finally{delete group.dataset.saving;group.removeAttribute('aria-busy');}
+  };
+  for(const radio of radios)radio.onchange=()=>{
+    if(!radio.checked)return;
+    wanted={mode:radio.value,route:select?.value||saved.route};
+    if(manualField)manualField.hidden=radio.value!=='manual';
+    if(!group.dataset.saving)save();
+  };
+  if(select)select.onchange=()=>{wanted={mode:'manual',route:select.value};if(!group.dataset.saving)save();};
+}
+// The quiet line under the composer: active mode and where the last answer ran.
+// How many free cloud answers are left today, when the person connected free AI.
+function freeAllowanceNote(next,mode){
+  const f=next.intelligence?.freeCloud;
+  if(!f?.connected||mode==='local')return '';
+  if(f.state==='used-up')return ' · free cloud used up today';
+  if(f.state==='ready'&&Number.isFinite(f.remaining))return ` · ${f.exact?'':'about '}${f.remaining} free cloud answers left today`;
+  return '';
+}
+function intelligenceLine(next){
+  const line=baseIntelligenceLine(next),mode=LEGACY_ROUTE_MODES[next.settings?.routeMode]||next.settings?.routeMode||'auto';
+  return {place:line.place,text:line.text+freeAllowanceNote(next,mode)};
+}
+function baseIntelligenceLine(next){
+  const mode=LEGACY_ROUTE_MODES[next.settings?.routeMode]||next.settings?.routeMode||'auto',label=routeModeLabel(mode),last=next.intelligence?.last;
+  if(last?.route==='cloud')return {place:'cloud',text:`${label} · ${last.label} in the cloud`};
+  if(last?.route==='local')return {place:'local',text:`${label} · on this PC`};
+  if(mode==='local')return {place:'local',text:'Local only · everything stays on this PC'};
+  if(next.account?.signedIn)return {place:'idle',text:`${label} · cloud AI when it helps`};
+  if(next.onDevice?.installed)return {place:'local',text:`${label} · on-device AI`};
+  return {place:'idle',text:mode==='auto'?'Quick actions stay on your device.':`${label} · quick actions stay on your device`};
+}
+function renderIntelligenceLine(next){
+  const line=intelligenceLine(next),chip=$('intelligence-chip'),text=$('privacy-line');
+  if(!chip||!text){if(text)setText(text,line.text);return;}
+  if(text.textContent===line.text&&chip.dataset.place===line.place)return;
+  // A short crossfade instead of an abrupt label swap; reduced motion skips it in CSS.
+  chip.classList.remove('is-switching');void chip.offsetWidth;chip.classList.add('is-switching');
+  chip.dataset.place=line.place;setText(text,line.text);
+}
+const formatTokens=n=>n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e4?Math.round(n/1e3)+'k':n.toLocaleString();
+function formatMicro(micro){if(!micro)return '$0.00';const usd=micro/1e6;return usd<0.01?'under $0.01':new Intl.NumberFormat(undefined,{style:'currency',currency:'USD',maximumFractionDigits:usd<1?3:2}).format(usd);}
+function modelName(row){
+  if(row.provider==='on-device')return 'On this PC';
+  const known=(state.account?.models||[]).find(m=>m.id===row.provider+':'+row.model);
+  if(known?.label)return known.label;
+  const claude=String(row.model).match(/^claude-([a-z]+)-(\d+)(?:-(\d+))?$/);
+  return claude?`Claude ${claude[1][0].toUpperCase()+claude[1].slice(1)} ${claude[2]}${claude[3]?'.'+claude[3]:''}`:row.model;
+}
+function usagePeriod(title,summary){
+  if(!summary||!summary.totals.attempts)return `<section class="usage-period"><h4>${title}</h4><p class="usage-empty">No AI answers yet.</p></section>`;
+  const t=summary.totals,max=Math.max(...summary.byModel.map(r=>r.attempts)),local=summary.local.attempts,cloud=summary.cloud.attempts,total=local+cloud||1;
+  const bars=summary.byModel.slice(0,6).map(r=>`<li><span class="usage-model">${escapeHTML(modelName(r))}</span><span class="usage-bar" aria-hidden="true"><i data-w="${Math.max(4,Math.round(r.attempts/max*100))}"></i></span><span class="usage-count">${r.attempts.toLocaleString()}</span></li>`).join('');
+  const cost=cloud?formatMicro(t.estimatedMicro).replace(/^under /,'< '):'$0.00';
+  const costNote=cloud?(t.unpricedCloudAttempts?`${t.unpricedCloudAttempts} answer${t.unpricedCloudAttempts===1?'':'s'} without a price`:'estimated'):'no cloud answers';
+  const figure=(label,value,note)=>`<div class="usage-figure"><dt>${label}</dt><dd><b>${value}</b>${note?`<small>${note}</small>`:''}</dd></div>`;
+  // The same facts as before, set as four figures and one split bar instead of three sentences.
+  return `<section class="usage-period"><h4>${title}</h4>
+    <dl class="usage-figures">${figure('Answers',(local+cloud).toLocaleString(),`${local.toLocaleString()} on this PC · ${cloud.toLocaleString()} cloud`)}${figure('Cloud cost',cost,costNote)}${figure('Tokens',`${formatTokens(t.input)} in`,`${formatTokens(t.output)} out`)}${figure('Cache',t.cached?formatTokens(t.cached):'0','reused tokens')}</dl>
+    <p class="usage-split-bar" role="img" aria-label="${Math.round(local/total*100)} percent of answers on this PC"><i class="local" data-w="${Math.round(local/total*100)}"></i><i class="cloud" data-w="${100-Math.round(local/total*100)}"></i></p>
+    <p class="usage-legend"><span class="local">On this PC</span><span class="cloud">Cloud</span></p>
+    <ul class="usage-bars" aria-label="Answers by model">${bars}</ul></section>`;
+}
+// Gets on-device AI ready as soon as someone starts to type, at most once every 30 seconds.
+let lastWarm=0;
+function warmOnDevice(){const now=Date.now();if(now-lastWarm<30000||typeof window.talby?.warm!=='function')return;lastWarm=now;window.talby.warm().catch(()=>{});}
+commandInput.addEventListener('focus',warmOnDevice);commandInput.addEventListener('input',warmOnDevice);
+// How long Talby's own work took in this session, measured on this PC. Durations only; no words are kept.
+function speedPanel(){return '<section class="usage-panel speed-panel" id="speed-panel" aria-labelledby="speed-title"><h3 id="speed-title">Speed</h3><div id="speed-body" aria-live="polite"><p class="usage-empty">Loading…</p></div></section>';}
+async function renderSpeed(){
+  const body=$('speed-body');if(!body||typeof window.talby?.latency!=='function')return;
+  let rows=[];try{rows=await window.talby.latency();}catch{}
+  if(!$('speed-body'))return;
+  const fmt=v=>v===null||v===undefined?'–':v<1000?v+' ms':(v/1000).toFixed(1)+' s';
+  $('speed-body').innerHTML=Array.isArray(rows)&&rows.length?`<table class="speed-table"><thead><tr><th scope="col">Request</th><th scope="col">Count</th><th scope="col">Typical</th><th scope="col">Slowest 1 in 20</th><th scope="col">First words</th></tr></thead><tbody>${rows.map(r=>`<tr><th scope="row">${escapeHTML(r.name)}</th><td>${r.count}</td><td>${fmt(r.p50Ms)}</td><td>${fmt(r.p95Ms)}</td><td>${fmt(r.firstWordP50Ms)}</td></tr>`).join('')}</tbody></table>`:'<p class="usage-empty">Nothing measured yet in this session. Ask Talby something and the timings appear here.</p>';
+}
+async function renderUsage(){
+  const box=$('intelligence-usage');if(!box)return;
+  let data,failed=false;
+  try{data=typeof window.talby.intelligenceUsage==='function'?await window.talby.intelligenceUsage():null;}catch{data=null;failed=true;}
+  if(!ownsModal(box))return;
+  if(failed){box.innerHTML='<p class="usage-empty state-line">Usage couldn’t be loaded. <button type="button" class="text-button" id="usage-retry">Try again</button></p>';$('usage-retry').onclick=()=>{box.innerHTML='<p class="usage-empty state-line" aria-busy="true">Loading usage…</p>';renderUsage();};return;}
+  if(!data?.available){box.innerHTML='<p class="usage-empty">Usage is recorded in the Windows app. Nothing to show here yet.</p>';return;}
+  const a=data.allowance;
+  const allowance=a&&Number.isFinite(a.limit)&&a.limit>0?`<section class="usage-period"><h4>Cloud allowance</h4><p class="usage-split">${a.used.toLocaleString()} of ${a.limit.toLocaleString()} requests used${a.resetAt?' · resets '+escapeHTML(new Date(a.resetAt).toLocaleDateString()):''}</p><span class="usage-bar wide" role="img" aria-label="${Math.round(a.used/a.limit*100)} percent used"><i data-w="${Math.min(100,Math.round(a.used/a.limit*100))}"></i></span></section>`:'';
+  box.innerHTML=usagePeriod('This session',data.session)+usagePeriod('This month',data.month)+allowance+'<p class="usage-fineprint">Costs are estimates from token counts and published prices. Your provider’s invoice is the confirmed figure.</p>';
+  // Inline style attributes are blocked by the page's content policy; set widths through the DOM.
+  for(const bar of box.querySelectorAll('i[data-w]'))bar.style.width=Number(bar.dataset.w)+'%';
+}
+// On-device engine: the built-in model or an Ollama model already running on this PC.
+// Connect free AI: the person's own free OpenRouter account, kept on this PC.
+function freePanel(){
+  const f=state.intelligence?.freeCloud||{state:'disconnected'};
+  const time=f.resetsAt?new Date(f.resetsAt).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'';
+  const privacy='Only hard, general questions are sent. Anything personal, your files, the clipboard and every action stay on this PC. Your key is stored encrypted on this PC, and only free models that keep no prompts are used.';
+  let body,actions;
+  if(f.state==='connecting'){body='Finish connecting in your browser. Talby is waiting…';actions='<button type="button" class="secondary-button" id="free-cancel">Cancel</button>';}
+  else if(f.state==='disconnected'||f.state==='reconnect'){
+    body=(f.state==='reconnect'&&f.message?escapeHTML(f.message)+' ':'')+'Get stronger answers to hard questions at no cost. Connect your own free OpenRouter account in one click.';
+    actions='<button type="button" class="primary-button" id="free-connect" data-needs-internet>Connect free AI</button>';
+  }else{
+    const left=Number.isFinite(f.remaining)&&Number.isFinite(f.limit)&&f.limit>0?Math.max(0,Math.min(100,Math.round(100*f.remaining/f.limit))):null;
+    body=f.state==='used-up'?`Today’s free allowance is used up${time?', it renews around '+escapeHTML(time):''}. Talby answers on this PC until then.`
+      :f.state==='offline'?'No connection to free AI right now. Talby answers on this PC.'
+      :`Connected. ${f.exact?'':'About '}<strong>${f.remaining}</strong> of ${f.limit} free cloud answers left today.${f.model?' Using '+escapeHTML(f.model)+' first.':''}`;
+    body+=left===null?'':`<span class="free-meter" aria-hidden="true"><i data-w="${left}"></i></span>`;
+    actions='<button type="button" class="secondary-button" id="free-disconnect">Disconnect</button>';
+  }
+  return `<section class="engine-panel free-panel" id="free-panel" aria-labelledby="free-title"><h3 id="free-title">Free cloud AI</h3><p class="dialog-copy free-status" aria-live="polite">${body}</p><p class="dialog-copy">${privacy}</p>${actions}<p id="free-error" class="inline-error" role="alert"></p></section>`;
+}
+function bindFree(){
+  const box=$('free-panel');if(!box||typeof window.talby.freeAI!=='function')return;
+  for(const bar of box.querySelectorAll('i[data-w]'))bar.style.width=Number(bar.dataset.w)+'%';
+  const error=$('free-error'),redraw=()=>{const now=$('free-panel');if(now&&ownsModal(now)){now.outerHTML=freePanel();bindFree();}};
+  const run=async action=>{
+    let message='';const before=state;
+    try{
+      const next=window.talby.freeAI(action);
+      if(action==='connect'){state={...state,intelligence:{...state.intelligence,freeCloud:{...state.intelligence?.freeCloud,state:'connecting'}}};redraw();}
+      const result=await next;if(result)state=result;
+    }catch(e){state=before;if(!/cancel/i.test(e.message))message=e.message;}
+    redraw();const shown=$('free-error');if(shown)shown.textContent=message;
+  };
+  for(const [id,action] of [['free-connect','connect'],['free-cancel','cancel'],['free-disconnect','disconnect']]){const button=$(id);if(button)button.onclick=()=>{button.disabled=true;run(action);};}
+}
+function enginePanel(){
+  const i=state.intelligence||{},o=i.ollama||{state:'unchecked',models:[]},models=Array.isArray(o.models)?o.models:[];
+  const choice=['built-in','ollama'].includes(i.localEngine)?i.localEngine:'auto',useOllama=choice==='ollama';
+  const status={unchecked:'Not checked yet.',checking:'Looking for Ollama on this PC…',unavailable:'Ollama is not running on this PC. Install it from ollama.com, start it, then check again.'}[o.state]
+    ||(models.length?`Ollama ${o.version?escapeHTML(o.version)+' ':''}is running with ${models.length} model${models.length===1?'':'s'} on this PC.`:'Ollama is running, but no models that run on this PC are installed.');
+  const picker=models.length?`<label class="engine-model">Model <select id="ollama-model">${models.map(m=>`<option value="${escapeHTML(m.name)}"${m.name===o.model?' selected':''}>${escapeHTML(m.name)}${m.parameters?' · '+escapeHTML(m.parameters):''}${m.plans?'':' · answers only'}</option>`).join('')}</select></label>`:'';
+  const gpuText={active:'Your graphics card is speeding up on-device AI.',preparing:'Setting up graphics-card acceleration in the background…',ready:'Graphics-card acceleration is ready and is used the next time on-device AI starts.',unavailable:'Graphics-card acceleration is not available on this PC, so the processor is used.'}[state.onDevice?.gpu]||'';
+  return `<section class="engine-panel" id="engine-panel" aria-labelledby="engine-title"><h3 id="engine-title">On this PC</h3>
+    <div class="engine-choice" role="radiogroup" aria-label="On-device engine">
+      <label><input type="radio" name="local-engine" value="auto"${choice==='auto'?' checked':''}> Automatic <small>recommended: built-in AI, or an Ollama model if that is all you have</small></label>
+      <label><input type="radio" name="local-engine" value="built-in"${choice==='built-in'?' checked':''}> Built-in on-device AI <small>${state.onDevice?.installed?'installed':'not installed'}</small></label>
+      <label><input type="radio" name="local-engine" value="ollama"${useOllama?' checked':''}${models.length?'':' disabled'}> Ollama <small>uses models you installed in Ollama</small></label>
+    </div>${gpuText?`<p class="dialog-copy engine-gpu">${gpuText}</p>`:''}${picker}<p class="dialog-copy engine-status" aria-live="polite">${status} Ollama answers stay on this PC.</p>
+    <button type="button" class="secondary-button" id="ollama-check"${o.state==='checking'?' disabled':''}>Check for Ollama</button><p id="engine-error" class="inline-error" role="alert"></p></section>`;
+}
+function bindEngine(){
+  const box=$('engine-panel');if(!box||typeof window.talby.localEngine!=='function')return;
+  const error=$('engine-error'),redraw=()=>{if(ownsModal(box)){box.outerHTML=enginePanel();bindEngine();}};
+  const send=async value=>{error.textContent='';try{const next=await window.talby.localEngine(value);if(next)state=next;redraw();}catch(e){error.textContent=e.message;}};
+  $('ollama-check').onclick=()=>{$('ollama-check').disabled=true;send({refresh:true});};
+  for(const radio of box.querySelectorAll('input[name="local-engine"]'))radio.onchange=()=>send({engine:radio.value,model:radio.value==='ollama'?$('ollama-model')?.value:undefined});
+  const model=$('ollama-model');if(model)model.onchange=()=>{if(box.querySelector('input[value="ollama"]').checked)send({engine:'ollama',model:model.value});};
+}
+function openIntelligence(){
+  const a=state.account||{},models=Array.isArray(a.models)?a.models:[];
+  const list=models.length?`<ul class="model-list">${models.map(m=>`<li><span>${escapeHTML(m.label)}</span><small>${m.tier==='advanced'?'Advanced':'Everyday'}${m.privacy==='provider-may-train'?' · free tier, never gets private requests':''}</small></li>`).join('')}</ul>`:'<p class="usage-empty">No cloud models are connected to this copy of Talby yet.</p>';
+  const now=intelligenceLine(state);
+  openModal('Intelligence',`<p class="intelligence-now" data-place="${now.place}"><span class="place-dot" aria-hidden="true"></span><span>${escapeHTML(now.text)}</span></p>${routeModePanel(a)}<p id="intelligence-error" class="inline-error" role="alert"></p><section class="usage-panel intelligence-usage-panel" aria-labelledby="usage-title"><h3 id="usage-title">Usage</h3><div id="intelligence-usage" aria-live="polite"><p class="usage-empty state-line" aria-busy="true">Loading usage…</p></div></section>${speedPanel()}${freePanel()}${enginePanel()}<details class="model-details"><summary>Cloud models Talby can use</summary>${list}</details>`);
+  bindRouteMode($('intelligence-error'));bindFree();bindEngine();renderUsage();renderSpeed();
+}
+function account(){
+  const a=state.account||{},u=a.usage;
+  const testBilling=a.catalog?.test===true;
+  const localDate=value=>new Date(value).toLocaleString([],{dateStyle:'medium',timeStyle:'short'});
+  const count=value=>value.toLocaleString();
+  const price=a.catalog?.available?new Intl.NumberFormat(undefined,{style:'currency',currency:a.catalog.currency}).format(a.catalog.amount/100):null;
+  const free=a.plans?.free,premium=a.plans?.premium;
+  const localPanel=`<section class="usage-panel account-local-ai" aria-labelledby="local-ai-title">
+    <h3 id="local-ai-title">On-device AI</h3>
+    <p id="local-ai-status" role="status" tabindex="-1"></p>
+    <progress id="local-ai-progress" max="100" aria-label="On-device AI download" hidden></progress>
+    <p id="local-ai-download-detail" hidden></p>
+    <div class="account-local-actions">
+      <button class="secondary-button" id="install-local" data-needs-internet type="button" hidden>Enable on-device AI</button>
+      <button class="secondary-button" id="pause-local" type="button" hidden>Pause download</button>
+    </div>
+    <p>After a one-time 2.5 GB download, Talby answers short questions on this computer.</p>
+  </section>`;
+  const error='<p id="account-error" class="inline-error" role="alert"></p>';
+  const routePanel=routeModePanel(a);
+  if(!a.configured){
+    openModal('Talby Local',`<p class="dialog-copy">Use voice, timers and quick actions on this computer without creating an account.</p>${routePanel}${localPanel}<p class="dialog-copy">Premium cloud AI will be available after release verification.</p>${error}`);
+  }else{
+    const summary=a.signedIn?`<div class="account-summary"><span>${escapeHTML(a.email||'Your Talby account')}</span><b>${escapeHTML(u?.name||'Talby Free')}</b></div>`:'';
+    const freeCloud=free?.cloudAvailable?`<li>Up to ${count(free.dailyRequests)} sponsored cloud requests per day, while shared capacity lasts</li>`:'';
+    const premiumLimits=premium&&premium.cloudAvailable?`<li>Up to ${count(premium.periodRequests)} cloud requests per billing month and ${count(premium.dailyRequests)} per day</li>`:'';
+    const premiumPrice=price?`${escapeHTML(price)}<small> / month</small>`:a.signedIn?'Currently unavailable':'See price after sign-in';
+    const terms=price?`<p class="plan-fineprint">Renews monthly. ${escapeHTML(a.catalog.tax||'Taxes shown at checkout.')} ${testBilling?'Cancel at the end of the billing period.':'Cancel from your account. No automatic overage charges.'}</p>`:'';
+    const premiumDetails=testBilling
+      ?'<li>Try hosted Checkout and verify the subscription here</li><li>Manage test payments and cancellation</li>'
+      :`<li>Everything in Free</li><li>Cloud AI for longer questions and answers</li>${premiumLimits}`;
+    const plans=`<div class="plan-grid">
+      <article class="plan-card">${testBilling?'':'<span class="eyebrow">ON YOUR PC</span>'}<h3>Talby Free</h3><p class="plan-price">Free</p>
+        <ul><li>Local voice, timers and quick actions</li><li>On-device AI without sign-in</li>${freeCloud}</ul></article>
+      <article class="plan-card premium">${testBilling?'':'<span class="eyebrow">MORE ROOM TO THINK</span>'}<h3>${testBilling?'Talby Premium test':'Talby Premium'}</h3><p class="plan-price">${premiumPrice}</p>
+        <ul>${premiumDetails}</ul>${terms}</article>
+      </div>`;
+    const usage=u&&a.plans?.[u.plan]?.cloudAvailable!==false?`<div class="usage-panel"><b>${count(u.remaining)} of ${count(u.limit)} cloud requests left</b>
+      <progress value="${Math.max(0,u.limit-u.remaining)}" max="${u.limit}" aria-label="Cloud requests used"></progress>
+      <p>${count(u.dailyRemaining)} left today. Daily limit resets ${escapeHTML(localDate(u.dailyResetAt))}.${u.plan==='premium'?' Billing period resets '+escapeHTML(localDate(u.resetAt))+'.':''}</p>
+      ${Number.isInteger(u.cloudBudgetUsedPercent)?`<p><strong>Cloud allowance used · ${u.cloudBudgetUsedPercent}%</strong></p><progress value="${u.cloudBudgetUsedPercent}" max="100" aria-label="Cloud allowance used"></progress>`:''}
+      <p>Longer requests can use more of your cloud allowance. Local actions and on-device answers remain available.</p></div>`:'';
+    const billingStatus=testBilling&&a.signedIn
+      ?`<p class="dialog-copy">${a.catalog.available?'After Checkout, refresh your account to confirm the test subscription.':'The local Stripe test service is unavailable. Restart the billing preview, then refresh your account.'}</p>`
+      :!testBilling&&a.catalog?.temporarilyUnavailable?'<p class="dialog-copy">Pricing is temporarily unavailable. Your account remains connected.</p>':'';
+    const rights=a.signedIn?'<details class="account-rights"><summary>Your data</summary><p class="dialog-copy">Download a copy of what Talby’s service keeps about your account, or delete the account. Conversations and memory on this computer are managed separately in Settings.</p><div class="dialog-actions"><button class="secondary-button" id="export-account">Download my data</button><button class="text-button danger" id="delete-account">Delete account…</button></div></details>':'';
+    const sessionActions=a.signedIn?'<button class="text-button" id="signout">Sign out</button><button class="secondary-button" id="refresh-account" data-needs-internet>Refresh</button>':
+      `<button class="primary-button" id="signin" data-needs-internet ${a.signingIn?'disabled':''}>${a.signingIn?'Waiting for sign-in…':'Continue with Google'}</button>`;
+    const subscription=a.signedIn&&u?.plan==='premium'&&(!testBilling||a.catalog.available)?`<button class="primary-button" id="manage-plan" data-needs-internet>${testBilling?'Manage test subscription':'Manage subscription'}</button>`:
+      a.signedIn&&a.catalog?.available?`<button class="primary-button" id="upgrade-plan" data-needs-internet>${a.catalog.test?'Test checkout':'Get Premium'}</button>`:'';
+    const intro=testBilling?'Stripe accepts test cards in this preview. No money moves, and AI stays on this PC.':'Local features stay free. Cloud AI sends request text to Talby’s service providers. Microphone audio stays on this computer.';
+    openModal(testBilling?'Stripe billing preview':'Account & plan',`<p class="dialog-copy">${intro}</p>
+      ${summary}${routePanel}${plans}${usage}${billingStatus}${localPanel}${rights}${error}<div class="dialog-actions">${sessionActions}${subscription}</div>`);
+  }
+  renderAccountDownload(state);
+  const panelError=$('account-error');
+  bindRouteMode(panelError);
+  for(const [id,action] of [['install-local','install-local'],['pause-local','pause-local'],['signin','signin'],['signout','signout'],['refresh-account','refresh'],['upgrade-plan','checkout'],['manage-plan','manage'],['export-account','export'],['delete-account','delete']]){
+    const button=$(id);if(!button)continue;
+    button.onclick=async()=>{
+      if(button.disabled)return;
+      const downloadAction=action==='install-local'||action==='pause-local';
+      const openingBilling=action==='checkout'||action==='manage';
+      const label=button.textContent;
+      if(!downloadAction)button.disabled=true;
+      if(openingBilling)button.textContent='Opening Stripe…';
+      setText(panelError,'');
+      try{
+        const result=await window.talby.account(action);
+        if(action==='export'&&result?.saved)toast('Saved a copy of your account data.');
+        if(action==='delete'&&result?.deleted)toast('Your Talby account was deleted. Local conversations are still on this PC.');
+        if(openingBilling)toast(testBilling?'Stripe test page opened in your browser.':'Secure account page opened in your browser.');
+        else if(ownsModal(button)&&!downloadAction&&action!=='export')account();
+      }catch(error){if(ownsModal(button))setText(panelError,error.message);}
+      finally{
+        if(openingBilling)button.textContent=label;
+        if(!downloadAction)button.disabled=false;
+      }
+    };
+  }
+}
+function quickActions(){openModal('Quick actions',`<p class="dialog-copy">These commands work locally in the Windows app, without an AI account.</p><div class="action-grid">${[['timer','Focus for 25 minutes','Set a timer for 25 minutes'],['timer','Take a 5-minute break','Set a timer for 5 minutes'],['grid','Open Calculator','Open calculator'],['file','Open Notepad','Open notepad'],['compass','Open YouTube','Open YouTube'],['compass','Open Spotify','Open Spotify']].map(([i,label,command])=>`<button class="action-tile" data-command="${command}">${icon(i)}<span class="action-tile-text"><b>${label}</b>${command.toLowerCase()===label.toLowerCase()?'':`<small>“${command}”</small>`}</span></button>`).join('')}</div>`);wireCommands(modal);}
+function explore(){openModal('Commands',`<p class="dialog-copy">${shortcutKeys()?`Press ${escapeHTML(shortcutKeys())} or say`:'Say'} “Hey Talby”, then your request. These are the actions Talby supports in this build.</p><ul class="dialog-list">${(state.capabilities||[]).map(c=>`<li><strong>${escapeHTML(c.title)}</strong><br>“${escapeHTML(c.example)}”<br><span class="dialog-copy">${escapeHTML(c.greek)} · ${escapeHTML(c.permission)}</span></li>`).join('')}</ul><p class="dialog-copy">On-device AI answers short questions without sign-in. Browser searches open results; they do not read them. Arbitrary desktop control and synchronized calendars are not connected.</p><div class="dialog-actions"><button class="primary-button" id="explore-try">Try a command</button></div>`);$('explore-try').onclick=()=>{closeModal();$('command').focus();};}
+const chatTitle=chat=>chat.title?.trim()||'Untitled conversation';
+const searchKey=text=>text.normalize('NFD').replace(/\p{M}/gu,'').trim().replace(/\s+/g,' ').toLowerCase();
+async function navigateChat(id,origin){
+  if(navigatingChat||!state)return;
+  if(taskBusy()){toast('Finish or cancel your task before switching conversations.');return;}
+  const results=ownsModal(origin)?$('dialog-history'):null;
+  navigatingChat=true;
+  try{
+    await (id?window.talby.selectChat(id):window.talby.newChat());
+    const closingResults=ownsModal(results);
+    if(closingResults)closeModal();
+    if(!modal.open&&(closingResults||document.activeElement===origin)&&!document.querySelector('#talby-onboarding[open]'))commandInput.focus();
+  }catch(error){toast(error.message);}
+  finally{navigatingChat=false;}
+}
+function markCurrent(button,selected){
+  button.classList.toggle('active',selected);
+  if(selected)button.setAttribute('aria-current','true');else button.removeAttribute('aria-current');
+}
+function renderHistory(next){
+  const list=$('history-list'),key=JSON.stringify([next.active,next.chats.map(chat=>[chat.id,chat.title])]);
+  list.querySelector('.history-loading')?.remove();
+  if(lastHistory!==key){
+    lastHistory=key;
+    const ids=new Set(next.chats.map(chat=>chat.id));
+    for(const [id,row] of historyRows)if(!ids.has(id)){row.remove();historyRows.delete(id);}
+    let cursor=list.firstElementChild;
+    for(const chat of next.chats){
+      let button=historyRows.get(chat.id);
+      if(!button){
+        button=document.createElement('button');button.type='button';button.className='history-item';
+        button.innerHTML=icon('history')+'<span></span>';
+        button.onclick=()=>navigateChat(chat.id,button);
+        historyRows.set(chat.id,button);
+      }
+      const title=chatTitle(chat);setText(button.lastElementChild,title);button.lastElementChild.dir='auto';button.title=title;
+      markCurrent(button,chat.id===next.active);
+      if(button===cursor)cursor=cursor.nextElementSibling;else list.insertBefore(button,cursor);
+    }
+    if(!next.chats.length&&!list.firstElementChild){const empty=document.createElement('p');empty.className='history-empty';empty.textContent='No conversations yet.';list.append(empty);}
+    else if(next.chats.length)list.querySelector('.history-empty')?.remove();
+  }
+  if(ownsModal($('dialog-history')))renderHistoryResults();
+}
+function history(search=false){
+  openModal(search?'Find a conversation':'Your conversations',`${search?'<label class="field">Search your local history<input type="search" class="search-field" id="search-conversations" placeholder="Search conversations…" autofocus aria-controls="dialog-history"></label>':''}<p class="dialog-copy" id="history-result-count" role="status"></p><div id="dialog-history" class="history-results"></div>${!search&&window.talby?.workflows?'<div class="dialog-actions"><button class="secondary-button" id="workflow-history">Workflow history</button></div>':''}`);
+  if($('workflow-history'))$('workflow-history').onclick=showWorkflows;
+  const input=$('search-conversations');
+  if(input){
+    input.oninput=renderHistoryResults;
+    input.onsearch=renderHistoryResults;
+    input.onkeydown=event=>{
+      if(event.isComposing||event.repeat)return;
+      const first=$('dialog-history').querySelector('button');
+      if(first&&event.key==='ArrowDown'){event.preventDefault();first.focus();}
+      if(first&&event.key==='Enter'){event.preventDefault();first.click();}
+      if(event.key==='Escape'&&input.value){event.preventDefault();event.stopPropagation();input.value='';renderHistoryResults();}
+    };
+  }
+  $('dialog-history').onkeydown=event=>{
+    const items=[...$('dialog-history').querySelectorAll('button')];
+    const index=items.indexOf(event.target);
+    if(index<0||event.altKey||event.ctrlKey||event.metaKey||event.isComposing)return;
+    const target={ArrowUp:items[index-1]||input,ArrowDown:items[index+1],Home:items[0],End:items.at(-1)}[event.key];
+    if(target){event.preventDefault();target.focus();}
+  };
+  renderHistoryResults();
+}
+async function showWorkflows(){
+  openModal('Workflow history',`<p class="dialog-copy">Saved checkpoints for this conversation. Remaining steps get fresh permission checks.</p>
+    <div id="workflow-history-list" class="state-line" aria-busy="true">Loading checkpoints…</div><p id="workflow-history-error" class="inline-error" role="alert"></p>`);
+  const host=$('workflow-history-list'),error=$('workflow-history-error');
+  async function refresh(action='history'){
+    try{
+      const {items,canPause,pausing}=await window.talby.workflows(action);
+      if(!ownsModal(host))return;
+      host.setAttribute('aria-busy','false');host.classList.remove('state-line');
+      host.innerHTML=items.length?`<ul class="dialog-list">${items.map(item=>{
+        const status=item.status==='completed'?'Completed':item.status==='unconfirmed'?'Check step '+item.active+' before retrying':item.canResume?'Checkpoint saved':'Fresh targets required to continue';
+        return `<li><strong>${escapeHTML(status)}</strong><br><span class="dialog-copy">${item.completed} of ${item.total} steps complete · ${escapeHTML(new Date(item.updatedAt).toLocaleString())}</span><br><span class="dialog-copy">${escapeHTML(item.steps.join(' → '))}</span></li>`;
+      }).join('')}</ul>`:'<p class="dialog-copy">Multi-step actions appear here once Talby starts them.</p>';
+      host.insertAdjacentHTML('beforeend',`<div class="dialog-actions">
+        <button class="text-button" id="workflow-back">Back to conversations</button>
+        ${items.length?'<button class="text-button" id="workflow-forget">Clear workflow history</button>':''}
+        ${canPause?`<button class="secondary-button" id="workflow-pause" ${pausing?'disabled':''}>${pausing?'Pausing after this step…':'Pause after this step'}</button>`:''}
+        ${items[0]?.canResume&&!taskBusy()?'<button class="primary-button" id="workflow-resume">Resume workflow</button>':''}
+      </div>`);
+      $('workflow-back').onclick=()=>history();
+      if($('workflow-forget'))$('workflow-forget').onclick=event=>{event.currentTarget.disabled=true;refresh('forget');};
+      if($('workflow-pause'))$('workflow-pause').onclick=async event=>{
+        event.currentTarget.disabled=true;
+        try{await window.talby.workflows('pause');await refresh();}
+        catch(problem){if(ownsModal(host))setText(error,problem.message);}
+      };
+      if($('workflow-resume'))$('workflow-resume').onclick=()=>{closeModal();send('Resume workflow');};
+    }catch(problem){
+      if(!ownsModal(host))return;
+      host.setAttribute('aria-busy','false');
+      if(action==='history'){host.classList.add('state-line');host.textContent=problem.message||'Checkpoints couldn’t be loaded.';const retry=document.createElement('button');retry.type='button';retry.className='text-button';retry.textContent='Try again';retry.onclick=()=>{setText(error,'');host.textContent='Loading checkpoints…';host.setAttribute('aria-busy','true');refresh();};host.append(' ',retry);}
+      else setText(error,problem.message);
+      if($('workflow-forget'))$('workflow-forget').disabled=false;
+    }
+  }
+  await refresh();
+}
+function renderHistoryResults(){
+  const host=$('dialog-history'),query=searchKey($('search-conversations')?.value||'');
+  const matches=state.chats.filter(chat=>searchKey(chatTitle(chat)).includes(query));
+  const key=JSON.stringify([state.active,query,matches.map(chat=>[chat.id,chat.title])]);
+  if(host.dataset.results===key)return;
+  const previousId=document.activeElement?.dataset.chatId;
+  host.dataset.results=key;host.replaceChildren();
+  setText($('history-result-count'),matches.length?matches.length+(matches.length===1?' conversation':' conversations'):query?'No matching conversations.':'No conversations yet.');
+  for(const chat of matches){
+    const button=document.createElement('button');button.type='button';button.className='action-tile';
+    button.dataset.chatId=chat.id;button.textContent=chatTitle(chat);button.dir='auto';
+    button.title=button.textContent;
+    markCurrent(button,chat.id===state.active);
+    button.onclick=()=>navigateChat(chat.id,button);host.append(button);
+  }
+  if(previousId)([...host.children].find(button=>button.dataset.chatId===previousId)||$('search-conversations')||$('modal-title')).focus({preventScroll:true});
+}
+function updateCalendar(){
+  const date=new Date();
+  setText(document.querySelector('.calendar-icon small'),calendarMonth.format(date).toLocaleUpperCase());
+  setText(document.querySelector('.calendar-icon b'),date.getDate());
+}
+function timerRemaining(timer,now=Date.now()){return Math.max(0,timer.paused?timer.remainingMs:timer.due-now);}
+function formatCountdown(ms){
+  const seconds=Math.ceil(ms/1000),hours=Math.floor(seconds/3600),minutes=Math.floor(seconds%3600/60),remainder=String(seconds%60).padStart(2,'0');
+  const minutesAndSeconds=String(minutes).padStart(2,'0')+':'+remainder;
+  return hours?hours+':'+minutesAndSeconds:minutesAndSeconds;
+}
+function timerLabel(timer){
+  if(timer.reminder&&timer.label)return timer.label;
+  if(timer.seconds%3600===0)return timer.seconds/3600+'-hour timer';
+  if(timer.seconds%60===0)return timer.seconds/60+'-minute timer';
+  return timer.seconds+'-second timer';
+}
+function timers(){
+  openModal('Timers & reminders',`<p class="dialog-copy">Timers continue while Talby is running in the background. Missed timers are reported when you reopen Talby.</p><p id="timer-empty" class="dialog-copy">No active timers or reminders.</p><p id="timer-status" class="sr-only" role="status"></p><p id="timer-error" class="inline-error" role="alert"></p><div id="timer-list"></div><div class="dialog-actions"><button class="primary-button" id="add-timer">New timer</button></div>`);
+  renderTimers();
+  $('add-timer').onclick=()=>{closeModal();stageCommand('Set a timer for 5 minutes');};
+}
+function renderTimers(timers=state.timers){
+  const list=$('timer-list');if(!list)return;
+  $('timer-empty').hidden=timers.length>0;
+  const sorted=[...timers].sort((a,b)=>Number(a.paused||false)-Number(b.paused||false)||(a.paused?a.remainingMs-b.remainingMs:a.due-b.due));
+  const existing=[...list.children],byId=new Map(existing.map(row=>[row.dataset.id,row]));
+  const active=document.activeElement,focusedRow=active?.closest('.timer-row'),focusedIndex=existing.indexOf(focusedRow);
+  let cursor=list.firstElementChild;
+  const now=Date.now();
+  for(const timer of sorted){
+    let row=byId.get(timer.id);
+    if(row)byId.delete(timer.id);
+    else{
+      row=document.createElement('div');row.className='timer-row';row.dataset.id=timer.id;
+      row.innerHTML='<div class="timer-copy"><strong role="timer"></strong><span class="timer-name" dir="auto"></span><span class="timer-paused" hidden>Paused</span></div><div class="timer-controls"><button type="button" class="secondary-button" data-action="toggle"></button><button type="button" class="text-button" data-action="cancel">Cancel</button></div>';
+      for(const button of row.querySelectorAll('button'))button.onclick=()=>controlTimerRow(row,button);
+    }
+    const label=timerLabel(timer),toggle=row.querySelector('[data-action="toggle"]');
+    setText(row.querySelector('strong'),formatCountdown(timerRemaining(timer,now)));
+    setText(row.querySelector('.timer-name'),label);
+    row.querySelector('.timer-paused').hidden=!timer.paused;
+    setText(toggle,timer.paused?'Resume':'Pause');
+    toggle.setAttribute('aria-label',(timer.paused?'Resume ':'Pause ')+label);
+    row.querySelector('[data-action="cancel"]').setAttribute('aria-label','Cancel '+label);
+    if(row===cursor)cursor=cursor.nextElementSibling;else list.insertBefore(row,cursor);
+  }
+  for(const row of byId.values())row.remove();
+  if(focusedIndex>=0&&!focusedRow.isConnected)(list.children[Math.min(focusedIndex,list.children.length-1)]?.querySelector('button:not(:disabled)')||$('add-timer')).focus({preventScroll:true});
+}
+async function controlTimerRow(row,button){
+  const timer=state.timers.find(item=>item.id===row.dataset.id),list=$('timer-list');
+  if(!timer||row.dataset.pending)return;
+  const action=button.dataset.action==='toggle'?(timer.paused?'resume':'pause'):'cancel';
+  const originalTimers=state.timers,controls=[...row.querySelectorAll('button')];
+  const index=[...list.children].indexOf(row),hadFocus=document.activeElement===button;
+  row.dataset.pending='true';row.setAttribute('aria-busy','true');
+  for(const control of controls)control.disabled=true;
+  setText($('timer-error'),'');
+  try{
+    const result=await window.talby.timerControl({id:timer.id,action});
+    if(!ownsModal(list))return;
+    renderTimers(state.timers===originalTimers&&Array.isArray(result?.timers)?result.timers:state.timers);
+    setText($('timer-status'),timerLabel(timer)+({pause:' paused.',resume:' resumed.',cancel:' cancelled.'})[action]);
+  }catch(error){if(ownsModal(list))setText($('timer-error'),error.message);}
+  finally{
+    delete row.dataset.pending;row.removeAttribute('aria-busy');
+    for(const control of controls)control.disabled=false;
+    if(hadFocus&&ownsModal(list)&&(document.activeElement===document.body||document.activeElement===button)){
+      (button.isConnected?button:list.children[Math.min(index,list.children.length-1)]?.querySelector('button:not(:disabled)')||$('add-timer')).focus({preventScroll:true});
+    }
+  }
+}
+
+function wireCommands(root=document){root.querySelectorAll('[data-command]').forEach(b=>b.onclick=()=>send(b.dataset.command));}
+$('command-form').onsubmit=e=>{e.preventDefault();send(commandInput.value,true);};
+commandInput.addEventListener('input',updateComposer);
+thread.addEventListener('scroll',updateLatest,{passive:true});
+jumpLatest.onclick=()=>{thread.scrollTop=thread.scrollHeight;updateLatest();thread.focus({preventScroll:true});};
+$('intro-prompt').onclick=explore;for(const say of document.querySelectorAll('.welcome-say'))say.onclick=()=>stageCommand(say.dataset.say);$('new-chat').onclick=event=>navigateChat(null,event.currentTarget);$('search').onclick=()=>history(true);$('history').onclick=()=>history(false);$('apps').onclick=quickActions;$('explore').onclick=explore;$('timer-tool').onclick=timers;$('report-tool').onclick=()=>send('Create a PDF report');
+for(const id of ['settings-button','mobile-settings','mic-status'])$(id).onclick=settingsModal;
+$('provider-button').onclick=account;if($('intelligence-chip'))$('intelligence-chip').onclick=openIntelligence;$('memory-button').onclick=()=>window.TalbyPersonal.open();$('extensions-button').onclick=()=>window.TalbyExtensions.open();
+const fileButtons=[$('attach'),$('file-tool')];
+async function attachFile(){
+  if(fileButtons[0].disabled)return;
+  for(const button of fileButtons)button.disabled=true;
+  try{await act(()=>window.talby.attach());}
+  finally{for(const button of fileButtons)button.disabled=false;}
+}
+for(const button of fileButtons)button.onclick=attachFile;
+for(const id of ['mic','voice-invitation'])$(id).onclick=()=>{
+  if(state?.voice?.preview)return showVoiceReview();
+  if(state?.settings?.voiceEnabled===false)return settingsModal();
+  return act(()=>state?.voice?.phase==='capturing'?window.talby.voiceStop():window.talby.activate());
+};
+$('calendar-tool').onclick=()=>{
+  openModal('Calendar',`<p class="dialog-copy">Open Google Calendar in your browser. Your calendar is managed there.</p><div class="dialog-actions"><button class="primary-button" id="open-calendar" data-needs-internet>Open Google Calendar</button></div>`);
+  $('open-calendar').onclick=()=>send('Open calendar');
+};
+let exporting=false;
+$('export').onclick=async event=>{
+  if(exporting)return;
+  const button=event.currentTarget;exporting=true;button.disabled=true;
+  try{const result=await act(()=>window.talby.export());if(result?.saved)toast('Conversation exported.');}
+  finally{exporting=false;button.disabled=!state?.messages.length;}
+};
+$('cancel-task').onclick=()=>act(()=>window.talby.cancel());
+$('retry').onclick=()=>stageCommand(lastCommand);$('close-modal').onclick=closeModal;
+function onBackdrop(event){
+  if(event.target!==modal)return false;
+  const rect=modal.getBoundingClientRect();
+  return event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom;
+}
+modal.addEventListener('pointerdown',event=>{backdropPressed=onBackdrop(event);});
+modal.addEventListener('click',event=>{if(backdropPressed&&onBackdrop(event))closeModal();backdropPressed=false;});
+modal.addEventListener('close',()=>{
+  backdropPressed=false;
+  if(modal.open)return;
+  cancelMicrophoneTest();
+  const target=modalReturnFocus,active=document.activeElement;
+  modalReturnFocus=null;
+  if(active===document.body||modal.contains(active)||!active?.getClientRects().length)(target?.getClientRects().length?target:commandInput).focus();
+});
+function setSidebarCollapsed(collapsed){
+  document.body.classList.toggle('sidebar-collapsed',collapsed);
+  $('restore-sidebar').hidden=!collapsed;
+  $('collapse-sidebar').setAttribute('aria-expanded',String(!collapsed));
+  $('restore-sidebar').setAttribute('aria-expanded',String(!collapsed));
+  $(collapsed?'restore-sidebar':'collapse-sidebar').focus();
+}
+$('collapse-sidebar').setAttribute('aria-expanded','true');
+$('collapse-sidebar').onclick=()=>setSidebarCollapsed(true);$('restore-sidebar').onclick=()=>setSidebarCollapsed(false);
+function updateLine(u){
+  if(!u)return 'Updates are checked in the Windows app.';
+  if(!u.enabled)return u.offReason||'Automatic updates are off.';
+  const v=u.available?.version||u.ready?.version||'';
+  return {checking:'Checking for updates…',current:'Talby is up to date.',available:`Version ${v} is available.`,
+    downloading:`Downloading version ${v}… ${u.progress?.percent??0}%`,ready:`Version ${v} is ready. It installs when you quit Talby.`,
+    installing:`Installing version ${v}…`,error:`Talby couldn't check for updates. ${u.error||''}`.trim(),idle:'Talby checks for updates a minute after it starts, then every few hours.'}[u.state]||'';
+}
+function renderUpdates(u){
+  const box=$('about-updates');if(!box||!ownsModal(box))return;
+  setText($('update-line'),updateLine(u));
+  const on=!!u?.enabled;
+  $('update-auto').closest('label').hidden=!on;$('update-auto').checked=u?.auto!==false;
+  $('update-check').hidden=!on||['checking','downloading','installing'].includes(u.state);
+  $('update-download').hidden=!on||u.state!=='available'||u.auto!==false;
+  $('update-install').hidden=!on||u.state!=='ready';
+}
+function openAbout(){
+  openModal('About Talby',`<div class="mascot about-turtle" data-state="success"></div><p class="dialog-copy">Talby is a voice and typed assistant for Windows. Timers, windows, files and voice recognition run on this PC, with no account needed. Cloud AI is optional.</p><p class="about-version">Version ${escapeHTML(state.version||'preview')}</p>
+  <section class="about-updates" id="about-updates" aria-labelledby="about-updates-title"><h3 class="settings-section-title" id="about-updates-title">Updates</h3><p class="dialog-copy" id="update-line" role="status" aria-live="polite"></p>
+  <label class="check-row" hidden><input type="checkbox" id="update-auto"> Download updates automatically</label>
+  <div class="dialog-actions"><button class="secondary-button" id="update-check" data-needs-internet hidden>Check for updates</button><button class="secondary-button" id="update-download" data-needs-internet hidden>Download update</button><button class="primary-button" id="update-install" hidden>Restart and update</button></div></section>
+  ${state.profile?`<section class="about-profile" aria-labelledby="about-profile-title"><h3 class="settings-section-title" id="about-profile-title">Your Talby data</h3>${state.profile.problem?`<p class="dialog-copy profile-problem" role="alert">Your chosen data folder isn't available, so Talby opened the standard one. Nothing was changed in your folder. Reconnect the drive, then restart Talby.</p>`:''}<p class="dialog-copy">Saved in <span class="profile-path">${escapeHTML(state.profile.current)}</span></p>${state.profile.canSwitch?'<div class="dialog-actions"><button class="secondary-button" id="open-profile">Change…</button></div>':''}</section>`:''}
+  <section class="about-feedback" aria-labelledby="about-feedback-title"><h3 class="settings-section-title" id="about-feedback-title">Feedback</h3><p class="dialog-copy">Tell us what worked and what didn't. You see everything before it goes anywhere.</p><div class="dialog-actions"><button class="secondary-button" id="open-feedback">Send feedback…</button></div></section>`);
+  renderUpdates(state.updates);
+  $('update-auto').onchange=e=>act(async()=>{renderUpdates(await window.talby.updates(e.target.checked?'auto-on':'auto-off'));});
+  $('update-check').onclick=()=>act(async()=>{$('update-check').hidden=true;setText($('update-line'),'Checking for updates…');renderUpdates(await window.talby.updates('check'));});
+  $('update-download').onclick=()=>act(async()=>{$('update-download').hidden=true;renderUpdates(await window.talby.updates('download'));});
+  $('update-install').onclick=()=>act(async()=>{$('update-install').disabled=true;await window.talby.updates('install-now');});
+  $('open-feedback').onclick=openFeedback;
+  if($('open-profile'))$('open-profile').onclick=()=>openProfile(false);
+}
+let profileOffered=false;
+function profileRow(p,label){
+  const when=p.lastUsed?new Date(p.lastUsed).toLocaleString([], {dateStyle:'medium',timeStyle:'short'}):'';
+  const chats=`${p.chats} conversation${p.chats===1?'':'s'}`;
+  return `<label class="profile-option"><input type="radio" name="profile-choice" value="${escapeHTML(p.path)}"${p.current?' checked':''}><span><b>${escapeHTML(label||(p.current?'In use now':'Found on this PC'))}</b><span class="profile-meta">Last used ${escapeHTML(when)} · ${escapeHTML(chats)}</span><span class="profile-path">${escapeHTML(p.path)}</span></span></label>`;
+}
+async function openProfile(first){
+  const view=await act(()=>window.talby.profile({action:'view'}));if(!view)return;
+  const rows=[...(view.here?[view.here]:[]),...view.candidates];
+  openModal(first?'Use your existing Talby data?':'Your Talby data',`<p class="dialog-copy">${first?'Talby found data from before. Choose which data this Talby should use. If you used a test or portable copy with its own folder, choose that folder.':'Choose which Talby data folder to use. Talby restarts to switch.'} Nothing is deleted. Talby backs up the chosen folder's settings first, and you can switch back any time in About.</p>
+  <fieldset class="profile-options" id="profile-options"><legend class="sr-only">Talby data folders</legend>${rows.map(r=>profileRow(r)).join('')}</fieldset>
+  <div class="dialog-actions profile-actions"><button class="secondary-button" id="profile-pick">Choose another folder…</button>${view.usingStandard?'':'<button class="text-button" id="profile-standard">Use the standard location</button>'}</div>
+  <div class="dialog-actions"><button class="primary-button" id="profile-use" autofocus>${first?'Continue':'Use this data'}</button>${first?'<button class="secondary-button" id="profile-later">Not now</button>':''}</div>`);
+  const selected=()=>document.querySelector('input[name="profile-choice"]:checked')?.value;
+  const switchTo=async target=>{
+    const here=rows.find(r=>r.current);
+    if(!target||(here&&target===here.path)){await act(()=>window.talby.profile({action:'keep'}));closeModal();return;}
+    $('profile-use').disabled=true;toast('Talby is restarting with that data…');
+    const r=await act(()=>window.talby.profile({action:'use',path:target}));if(!r)$('profile-use').disabled=false;
+  };
+  $('profile-pick').onclick=async()=>{const r=await act(()=>window.talby.profile({action:'pick'}));const p=r?.picked;if(!p||!ownsModal($('profile-options')))return;
+    if(!rows.some(x=>x.path===p.path)){rows.push(p);$('profile-options').insertAdjacentHTML('beforeend',profileRow(p,'Folder you chose'));}
+    const radio=[...document.querySelectorAll('input[name="profile-choice"]')].find(x=>x.value===p.path);if(radio){radio.checked=true;radio.focus();}relabel();};
+  const relabel=()=>{const here=rows.find(r=>r.current),pick=selected();setText($('profile-use'),!pick||(here&&pick===here.path)?(first?'Continue':'Keep this data'):'Use this data and restart');};
+  $('profile-options').onchange=relabel;relabel();
+  $('profile-use').onclick=()=>switchTo(selected());
+  if($('profile-later'))$('profile-later').onclick=async()=>{await act(()=>window.talby.profile({action:'keep'}));closeModal();toast('You can change Talby’s data folder later in About.');};
+  if($('profile-standard'))$('profile-standard').onclick=async()=>{$('profile-standard').disabled=true;toast('Talby is restarting with its standard data folder…');const r=await act(()=>window.talby.profile({action:'standard'}));if(!r)$('profile-standard').disabled=false;};
+}
+async function openFeedback(){
+  openModal('Send feedback',`<p class="dialog-copy">Write what happened or what you'd like. Talby doesn't send this by itself: you copy it, save it, or open your email with it.</p>
+  <label class="field-label" for="feedback-message">Your message</label><textarea id="feedback-message" class="feedback-message" rows="5" maxlength="4000" autofocus placeholder="For example: I said “open Notepad” and nothing happened."></textarea>
+  <label class="check-row"><input type="checkbox" id="feedback-details" checked> Include technical details (version, Windows, voice and on-device AI state). Never your conversations, memory, files or account.</label>
+  <details class="feedback-preview"><summary>See exactly what will be shared</summary><pre id="feedback-text" tabindex="0"></pre></details>
+  <div class="dialog-actions"><button class="primary-button" id="feedback-email" hidden>Open in email</button><button class="secondary-button" id="feedback-form" hidden>Open feedback form</button><button class="secondary-button" id="feedback-copy">Copy</button><button class="secondary-button" id="feedback-save">Save as file…</button></div>`);
+  const value=()=>({message:$('feedback-message').value,includeDetails:$('feedback-details').checked});
+  let timer=null;
+  const refresh=async()=>{const r=await act(()=>window.talby.feedback({...value(),kind:'preview'}));if(!r||!ownsModal($('feedback-text')))return;$('feedback-text').textContent=r.text;$('feedback-email').hidden=!r.channels?.email;$('feedback-form').hidden=!r.channels?.form;};
+  $('feedback-message').oninput=()=>{clearTimeout(timer);timer=setTimeout(refresh,300);};
+  $('feedback-details').onchange=refresh;
+  $('feedback-copy').onclick=()=>act(async()=>{await window.talby.feedback({...value(),kind:'copy'});toast('Feedback copied. Paste it wherever you like.');});
+  $('feedback-save').onclick=()=>act(async()=>{const r=await window.talby.feedback({...value(),kind:'save'});if(r?.saved)toast('Feedback saved.');});
+  $('feedback-email').onclick=()=>act(async()=>{await window.talby.feedback({...value(),kind:'email'});toast('Your email app is opening. The full report is also on your clipboard.');});
+  $('feedback-form').onclick=()=>act(async()=>{await window.talby.feedback({...value(),kind:'form'});toast('The feedback form is opening. Paste the report from your clipboard.');});
+  await refresh();
+}
+$('brand').onclick=openAbout;
+document.addEventListener('visibilitychange',()=>{
+  document.body.classList.toggle('page-hidden',document.hidden);
+  if(!document.hidden){updateCalendar();updateLatest();if(ownsModal($('timer-list')))renderTimers();}
+});
+document.addEventListener('keydown',event=>{
+  if(event.defaultPrevented||event.isComposing||event.repeat||document.querySelector('dialog[open]'))return;
+  if(event.key==='Escape'&&taskBusy())act(()=>window.talby.cancel());
+  if(state&&(event.ctrlKey||event.metaKey)&&!event.altKey&&!event.shiftKey&&event.key.toLowerCase()==='k'){
+    event.preventDefault();
+    history(true);
+  }
+});
+window.talby.subscribeLevel?.(level=>{
+  window.TalbyMotion?.input(level);
+  window.TalbyActionPanel?.level(level);
+});
+// Start-up, connection and offline states. Until the first snapshot the window says it is
+// starting (nothing can be sent). If the app behind the window doesn't answer, a notice
+// above the composer says so with Try again, instead of a toast that disappears.
+// Offline: one calm line says what still works, and anything that needs the internet
+// (marked data-needs-internet) is disabled with a reason instead of failing later.
+let bootFailed=false;
+const OFFLINE_TITLE='You’re offline. Connect to the internet to use this.';
+function renderNotice(){
+  const notice=$('app-notice');if(!notice)return;
+  let text='',action=null,tone='';
+  if(bootFailed){text='Talby’s window can’t reach the app running in the background.';action=['Try again',boot];tone='error';}
+  else if(!navigator.onLine){text='You’re offline. Timers, windows, files, voice and on-device AI still work.';tone='offline';}
+  notice.hidden=!text;notice.dataset.tone=tone;setText($('app-notice-text'),text);
+  const button=$('app-notice-action');button.hidden=!action;
+  if(action){setText(button,action[0]);button.onclick=action[1];}
+}
+async function boot(){
+  bootFailed=false;renderNotice();
+  if(!state){setText($('status-text'),'Starting Talby…');setText(document.querySelector('.history-loading'),'Loading conversations…');}
+  const button=$('app-notice-action');button.disabled=true;
+  const slow=setTimeout(()=>{if(!state&&!bootFailed)setText($('status-text'),'Still starting. This can take a moment right after Windows starts.');},8000);
+  try{const next=await window.talby.snapshot();if(!state)render(next);}
+  catch(problem){
+    if(state)toast(problem.message);
+    else{bootFailed=true;setText($('status-text'),'Talby isn’t responding yet.');setText(document.querySelector('.history-loading'),'Your conversations appear when Talby responds.');}
+  }
+  finally{clearTimeout(slow);button.disabled=false;renderNotice();updateComposer();}
+}
+function markOffline(root){
+  const offline=!navigator.onLine;
+  for(const element of root.querySelectorAll?.('[data-needs-internet]')||[]){
+    if(offline&&!element.disabled){element.disabled=true;element.dataset.offlineDisabled='true';element.dataset.onlineTitle=element.title||'';element.title=OFFLINE_TITLE;}
+    else if(!offline&&element.dataset.offlineDisabled){element.disabled=false;element.title=element.dataset.onlineTitle||'';delete element.dataset.offlineDisabled;delete element.dataset.onlineTitle;}
+  }
+}
+function connectionChanged(){renderNotice();markOffline(document);}
+window.addEventListener('online',connectionChanged);window.addEventListener('offline',connectionChanged);
+// Dialogs are rebuilt often: mark new internet-only controls as they appear, and refuse a
+// click that gets through anyway (for example a control re-enabled by its own code).
+new MutationObserver(records=>{if(navigator.onLine)return;for(const record of records)for(const node of record.addedNodes)if(node.nodeType===1){if(node.matches?.('[data-needs-internet]'))markOffline(node.parentNode||document);else markOffline(node);}}).observe(document.body,{childList:true,subtree:true});
+document.addEventListener('click',event=>{
+  if(navigator.onLine||!event.target.closest?.('[data-needs-internet]'))return;
+  event.preventDefault();event.stopImmediatePropagation();toast('You’re offline. Connect to the internet, then try again.');
+},true);
+renderNotice();markOffline(document);
+wireCommands();updateComposer();updateCalendar();
+window.talby.subscribe(render);boot();
+setInterval(()=>{if(!document.hidden&&ownsModal($('timer-list')))renderTimers();},1000);
+setInterval(()=>{if(!document.hidden)updateCalendar();},60000);
+
+window.talby.subscribeMessage?.(patch=>{
+  if(!state||patch.conversationId!==state.active)return;
+  const message=state.messages.find(item=>item.id===patch.id),row=messageRows.get(patch.id);
+  if(!row||message?.status!=='streaming'||!Number.isSafeInteger(patch.revision)||patch.revision<=(message.revision||0))return;
+  const follow=followsConversation();
+  Object.assign(message,patch);
+  if(updateMessageRow(row,message)&&follow)thread.scrollTop=thread.scrollHeight;
+  updateLatest();
+});

@@ -1,0 +1,145 @@
+{
+  "name": "talby-desktop",
+  "version": "1.0.0-rc.47-dev.23",
+  "private": true,
+  "description": "Talby — your voice-first desktop companion",
+  "author": "Talby",
+  "main": "src/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --require ./scripts/link-guard.cjs --test --test-concurrency=2 tests/*.test.cjs",
+    "evaluate:actions": "node scripts/evaluate-actions.cjs",
+    "evaluate:routing": "node scripts/evaluate-routing.cjs",
+    "benchmark:models": "node scripts/benchmark-models.cjs",
+    "check": "node scripts/check.cjs",
+    "check:electron-text": "node scripts/electron-text-size-check.cjs",
+    "check:electron-studio": "node scripts/electron-studio-check.cjs",
+    "check:electron-images": "node scripts/electron-image-check.cjs",
+    "check:electron-dpi": "node scripts/electron-dpi-check.cjs",
+    "preview": "node scripts/preview.cjs",
+    "build": "electron-builder --win --dir",
+    "dist": "electron-builder --win nsis portable",
+    "dist:installer": "node scripts/check.cjs && node scripts/package-guard.cjs && node scripts/helper-guard.cjs && node scripts/portable-handoff-template.cjs && node scripts/seal-resources.cjs && electron-builder --win nsis",
+    "dist:portable": "node scripts/check.cjs && node scripts/package-guard.cjs && node scripts/helper-guard.cjs && node scripts/portable-handoff-template.cjs && node scripts/seal-resources.cjs && electron-builder --win portable",
+    "dist:offline": "node scripts/check.cjs && node scripts/package-guard.cjs && node scripts/helper-guard.cjs && node scripts/portable-handoff-template.cjs && node scripts/seal-resources.cjs && electron-builder --config electron-builder.offline.cjs --win portable",
+    "seal:browser": "node scripts/seal-browser-resources.cjs",
+    "predist": "node scripts/check.cjs && node scripts/package-guard.cjs && node scripts/helper-guard.cjs && node scripts/portable-handoff-template.cjs && node scripts/seal-resources.cjs",
+    "prebuild": "node scripts/check.cjs && node scripts/package-guard.cjs && node scripts/helper-guard.cjs && node scripts/portable-handoff-template.cjs && node scripts/seal-resources.cjs",
+    "build:desktop-host": "node scripts/build-desktop-host.cjs",
+    "benchmark:score": "node scripts/benchmark/score.cjs",
+    "voice-model": "python audio/install_model.py --destination .voice-model",
+    "build:system-host": "node scripts/build-system-host.cjs",
+    "release:keygen": "node scripts/release-update.cjs keygen",
+    "release:sign": "node scripts/release-update.cjs sign"
+  },
+  "devDependencies": {
+    "@puppeteer/browsers": "3.2.6",
+    "electron": "45.0.0",
+    "electron-builder": "26.18.0",
+    "playwright-core": "1.64.1"
+  },
+  "overrides": {
+    "minimatch@^9.0.3": "11.0.1",
+    "minimatch@^10.0.0": "11.0.1"
+  },
+  "build": {
+    "appId": "com.talby.desktop",
+    "productName": "Talby",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "audio",
+        "to": "audio",
+        "filter": [
+          "*.py",
+          "*.txt",
+          "speech-standard-manifest.json"
+        ]
+      },
+      {
+        "from": ".voice-runtime",
+        "to": "audio-runtime",
+        "filter": [
+          "**/*",
+          "!**/__pycache__/**",
+          "!**/*.pyc"
+        ]
+      },
+      {
+        "from": ".local-ai/runtime",
+        "to": "local-ai-runtime",
+        "filter": [
+          "**/*",
+          "!**/work/**",
+          "!**/tmp/**"
+        ]
+      },
+      {
+        "from": "notices",
+        "to": "notices"
+      },
+      {
+        "from": "browser",
+        "to": "browser",
+        "filter": [
+          "native-host/TalbyBrowserHost.cs",
+          "native-host/TalbyBrowserHost.exe",
+          "extension/manifest.json",
+          "extension/background.mjs",
+          "extension/page.mjs",
+          "extension/popup.html",
+          "extension/popup.mjs",
+          "extension/popup.css",
+          "extension/icon.png"
+        ]
+      },
+      {
+        "from": "desktop",
+        "to": "desktop",
+        "filter": [
+          "native-host/TalbyDesktopHost.cs",
+          "native-host/TalbyDesktopHost.exe",
+          "native-host/app.manifest",
+          "native-host/TalbySystemHost.cs",
+          "native-host/TalbySystemHost.exe"
+        ]
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "src/ui/assets/talby.ico",
+      "signExecutable": false
+    },
+    "portable": {
+      "artifactName": "Talby-${version}-Windows.exe",
+      "unpackDirName": true
+    },
+    "nsis": {
+      "artifactName": "Talby-Setup-${version}.exe",
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": false,
+      "allowToChangeInstallationDirectory": true,
+      "createStartMenuShortcut": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Talby",
+      "uninstallDisplayName": "Talby",
+      "deleteAppDataOnUninstall": false,
+      "runAfterFinish": true,
+      "installerIcon": "src/ui/assets/talby.ico",
+      "uninstallerIcon": "src/ui/assets/talby.ico",
+      "include": "scripts/nsis/installer.nsh"
+    },
+    "buildNumber": "4723",
+    "buildVersion": "1.0.0.4723"
+  }
+}

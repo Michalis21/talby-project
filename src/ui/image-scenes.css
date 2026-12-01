@@ -1,0 +1,8 @@
+/* Image scenes are separate from the live, state-reactive Talby mascot. */
+body{display:flow-root}
+.ocean.rendered-art{background:#92c7ca url('assets/focus-boat.png') center/cover no-repeat}
+.ocean.rendered-art:before,.ocean.rendered-art:after{display:none}
+.sand.rendered-art{background:#cec8de url('assets/companion-bench.png') center/cover no-repeat}
+.sand.rendered-art .scene-mascot{top:42%;width:94px}
+@media(max-width:480px){.sand.rendered-art .scene-mascot{width:72px;top:42%}}
+@media(max-height:900px) and (min-width:900px){.scene-stack{height:266px}}

@@ -1,0 +1,22 @@
+'use strict';
+
+const choices = {
+  textSize: ['standard', 'large', 'extra-large'],
+  contrast: ['system', 'strong'],
+  surfaces: ['layered', 'opaque'],
+  mascot: ['reactive', 'still'],
+  lineSpacing: ['standard', 'relaxed'],
+  reduceMotion: [false, true]
+};
+
+function normalizePresentation(input, fallback = {}, strict = false) {
+  if (strict && (!input || typeof input !== 'object' || Array.isArray(input) ||
+      Object.keys(input).some(key => !Object.hasOwn(choices, key) || !choices[key].includes(input[key])))) {
+    throw new Error('Choose supported accessibility preferences.');
+  }
+  return Object.fromEntries(Object.entries(choices).map(([key, values]) => [
+    key, values.includes(input?.[key]) ? input[key] : values.includes(fallback[key]) ? fallback[key] : values[0]
+  ]));
+}
+
+module.exports = {normalizePresentation};

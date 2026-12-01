@@ -1,0 +1,147 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {parseIntent,validatePlanStep}=require('../src/core/intent.cjs');
+const P=require('../src/core/productivity.cjs');
+const {runWeather,parseWeatherCommand}=require('../src/core/weather.cjs');
+const {runMedia,playingFrom}=require('../src/core/media-controls.cjs');
+const {validateActionResult,actionReview}=require('../src/core/action-registry.cjs');
+
+const NOW=new Date(2026,10,28,13,0); // Saturday 28 November 2026, 13:00
+
+test('dates people say for deadlines',()=>{
+  const cases={'today':'2026-11-28','tomorrow':'2026-11-29','next Wednesday':'2026-12-02','Friday':'2026-12-04','Saturday':'2026-12-05','in 2 weeks':'2026-12-12','in three days':'2026-12-01',
+    'December 5':'2026-12-05','5 December':'2026-12-05','5/12':'2026-12-05','3 March':'2027-03-03','αύριο':'2026-11-29','την Παρασκευή':'2026-12-04','μεθαύριο':'2026-11-30','2026-12-24':'2026-12-24'};
+  for(const [text,want] of Object.entries(cases))assert.equal(P.dueDate(text,NOW),want,text);
+  for(const text of ['someday','31/2','the moon'])assert.equal(P.dueDate(text,NOW),null,text);
+});
+
+test('English and Greek task requests',()=>{
+  const cases=[
+    ['Add finish the Talby design to my tasks.',{type:'task',op:'add',title:'finish the Talby design'}],
+    ['Mark that task as finished.',{type:'task',op:'done',ref:'last'}],['Mark call Anna as done',{type:'task',op:'done',ref:'call Anna'}],
+    ['Show me everything overdue.',{type:'task',op:'list',filter:'overdue'}],['Show my tasks',{type:'task',op:'list',filter:'open'}],
+    ['Which three tasks should I do first?',{type:'task',op:'prioritize',count:3}],
+    ['Πρόσθεσε στις εργασίες μου να τελειώσω το σχέδιο',{type:'task',op:'add',title:'τελειώσω το σχέδιο'}],
+    ['Σημείωσε την εργασία ως ολοκληρωμένη',{type:'task',op:'done',ref:'last'}],['Δείξε μου τις εκπρόθεσμες εργασίες',{type:'task',op:'list',filter:'overdue'}],
+  ];
+  for(const [text,want] of cases)assert.deepEqual(parseIntent(text),want,text);
+  const due=parseIntent('Set the deadline for next Wednesday.');assert.equal(due.op,'due');assert.equal(due.ref,'last');assert.match(due.due,/^\d{4}-\d{2}-\d{2}$/);
+  assert.equal(P.parseTaskCommand('Add submit the report by next Friday to my tasks',NOW).due,'2026-12-04');
+  assert.equal(parseIntent('Save a note: buy milk').type,'note');
+});
+
+test('a task list that adds, dates, completes and ranks honestly',()=>{
+  let s={tasks:[],lastId:null};
+  const run=a=>{const r=P.runTask(a,{...s,now:NOW});s={tasks:r.tasks,lastId:r.lastId};return r;};
+  run({type:'task',op:'add',title:'write intro'});
+  run({type:'task',op:'add',title:'pay rent',due:'2026-11-25'});
+  run({type:'task',op:'add',title:'call Anna'});
+  let r=run({type:'task',op:'due',ref:'last',due:'2026-12-02'});assert.match(r.message,/call Anna.*due/);
+  r=run({type:'task',op:'list',filter:'overdue'});assert.match(r.message,/pay rent/);assert.doesNotMatch(r.message,/write intro|call Anna/);
+  r=run({type:'task',op:'prioritize',count:3});
+  assert.deepEqual(r.message.split('\n').slice(1).map(l=>l.replace(/^\d\. /,'').split(' ·')[0]),['pay rent','call Anna','write intro']);
+  assert.match(r.message,/ordered by deadline/);
+  r=run({type:'task',op:'done',ref:'rent'});assert.match(r.message,/pay rent.*2 open tasks left/);
+  assert.throws(()=>run({type:'task',op:'done',ref:'missing'}),/couldn’t find/);
+  run({type:'task',op:'add',title:'call Bob'});
+  assert.throws(()=>run({type:'task',op:'done',ref:'call'}),e=>e.code==='clarify');
+  assert.throws(()=>P.runTask({type:'task',op:'done',ref:'last'},{tasks:[],now:NOW}),/no tasks yet/);
+});
+
+test('repeating reminders',()=>{
+  assert.deepEqual(parseIntent('Remind me every Sunday to review my week.'),{type:'recurring',op:'add',text:'review my week',rule:{freq:'weekly',time:'10:00',weekday:0}});
+  assert.deepEqual(parseIntent('Remind me every day at 9 am to stretch'),{type:'recurring',op:'add',text:'stretch',rule:{freq:'daily',time:'09:00'}});
+  assert.deepEqual(parseIntent('Every weekday at 8:30 remind me to check email'),{type:'recurring',op:'add',text:'check email',rule:{freq:'weekdays',time:'08:30'}});
+  assert.equal(parseIntent('Υπενθύμισέ μου κάθε Κυριακή να ελέγξω την εβδομάδα').rule.weekday,0);
+  assert.equal(parseIntent('Remind me in 5 minutes to call').type,'timer');
+  // Next times: Sunday 10:00 after Saturday 13:00 is tomorrow; weekdays skip the weekend.
+  assert.equal(new Date(P.nextOccurrence({freq:'weekly',weekday:0,time:'10:00'},NOW)).toString(),new Date(2026,10,29,10,0).toString());
+  assert.equal(new Date(P.nextOccurrence({freq:'weekdays',time:'08:30'},NOW)).toString(),new Date(2026,10,30,8,30).toString());
+  assert.equal(new Date(P.nextOccurrence({freq:'daily',time:'09:00'},NOW)).toString(),new Date(2026,10,29,9,0).toString());
+  let r=P.runRecurring({type:'recurring',op:'add',text:'review my week',rule:{freq:'weekly',weekday:0,time:'10:00'}},{reminders:[],now:NOW});
+  assert.equal(r.reminders.length,1);assert.match(r.message,/every Sunday at 10:00.*needs to be running/);
+  // It fires once when due, then moves to the following week.
+  const due=P.dueReminders(r.reminders,new Date(2026,10,29,10,0,5));assert.equal(due.fired.length,1);
+  assert.equal(new Date(due.reminders[0].next).toString(),new Date(2026,11,6,10,0).toString());
+  assert.equal(P.dueReminders(due.reminders,new Date(2026,10,29,10,1)).fired.length,0);
+  const stopped=P.runRecurring({type:'recurring',op:'stop',match:'review'},{reminders:r.reminders,now:NOW});assert.equal(stopped.reminders.length,0);
+  assert.throws(()=>validatePlanStep({type:'recurring',op:'add',text:'x',rule:{freq:'hourly',time:'09:00'}}));
+  assert.throws(()=>validatePlanStep({type:'recurring',op:'add',text:'x',rule:{freq:'daily',time:'25:00'}}));
+});
+
+test('snippets and repeat',()=>{
+  assert.deepEqual(parseIntent('Save the copied text as my email intro snippet'),{type:'snippet',op:'save',name:'email intro',source:'clipboard'});
+  assert.deepEqual(parseIntent('Copy my email intro snippet'),{type:'snippet',op:'use',name:'email intro'});
+  assert.deepEqual(parseIntent('Show my snippets'),{type:'snippet',op:'list'});
+  assert.deepEqual(parseIntent('Repeat that.'),{type:'repeat'});assert.deepEqual(parseIntent('Επανάλαβε'),{type:'repeat'});
+  assert.throws(()=>validatePlanStep({type:'snippet',op:'save',name:'x',source:'web'}));
+});
+
+test('saved profile data is cleaned on load',()=>{
+  assert.equal(P.cleanTasks([{id:'a',title:'x',done:false,createdAt:1},{id:5},null,{id:'b',title:'y',done:'no',createdAt:1}]).length,1);
+  assert.equal(P.cleanReminders([{id:'a',text:'x',rule:{freq:'daily',time:'09:00'},next:5},{id:'b',text:'x',rule:{freq:'hourly',time:'09:00'},next:5}]).length,1);
+});
+
+// ---- Weather (with a stand-in for the Open-Meteo service) ----
+function fakeFetch(calls){
+  const day=i=>`2026-11-${28+i}`;
+  return async url=>{calls.push(url);
+    if(url.includes('geocoding'))return {ok:true,json:async()=>url.includes('Nowhere')?{}:{results:[{name:'Athens',country:'Greece',latitude:37.98,longitude:23.72}]}};
+    const hours=[];for(let d=0;d<2;d++)for(let h=0;h<24;h++)hours.push(`${day(d)}T${String(h).padStart(2,'0')}:00`);
+    return {ok:true,json:async()=>({daily:{time:[0,1,2,3,4,5,6].map(i=>`2026-${i<3?'11':'12'}-${String(i<3?28+i:i-2).padStart(2,'0')}`),weather_code:[1,63,3,3,0,0,61],temperature_2m_max:[18,15,14,16,17,18,13],temperature_2m_min:[9,10,8,7,8,9,6],precipitation_probability_max:[5,80,20,10,0,0,60]},
+      hourly:{time:hours,temperature_2m:hours.map((_,i)=>10+(i%24)/3),precipitation_probability:hours.map(x=>x.startsWith('2026-11-29')&&+x.slice(11,13)>=12&&+x.slice(11,13)<18?85:5),weather_code:hours.map(x=>x.startsWith('2026-11-29')&&+x.slice(11,13)>=12?63:1)}})};
+  };
+}
+
+test('weather requests in English and Greek',()=>{
+  assert.deepEqual(parseIntent("What's the weather today?"),{type:'weather',op:'forecast',day:'today',question:'general'});
+  assert.deepEqual(parseIntent('Will it rain tomorrow afternoon?'),{type:'weather',op:'forecast',day:'tomorrow',question:'rain',part:'afternoon'});
+  assert.equal(parseIntent('Καιρός στην Αθήνα').place,'Αθήνα');
+  assert.equal(parseIntent('Θα βρέξει αύριο στη Θεσσαλονίκη;').question,'rain');
+  assert.deepEqual(parseIntent('My city is Athens'),{type:'weather',op:'home',place:'Athens'});
+  for(const text of ['I am cold','Write a poem about rain','What is rain'])assert.equal(parseWeatherCommand(text),null,text);
+});
+
+test('the forecast answers the question asked, from the service data',async()=>{
+  const calls=[],fetch=fakeFetch(calls),home={name:'Athens',country:'Greece',lat:37.98,lon:23.72};
+  let r=await runWeather({type:'weather',op:'forecast',day:'tomorrow',question:'rain',part:'afternoon'},{fetch,home});
+  assert.match(r.message,/^Yes, rain is likely\. Tomorrow afternoon in Athens, Greece: chance of rain up to 85%, rain/);
+  assert.match(r.message,/Source: Open-Meteo/);assert.equal(calls.length,1);assert.match(calls[0],/latitude=37\.98&longitude=23\.72/);
+  validateActionResult('weather',r,{type:'weather',op:'forecast',day:'tomorrow',question:'rain',part:'afternoon'});
+  r=await runWeather({type:'weather',op:'forecast',day:'today',question:'rain'},{fetch,home});assert.match(r.message,/^Rain is unlikely/);
+  r=await runWeather({type:'weather',op:'forecast',day:'week',question:'general'},{fetch,home});assert.equal(r.message.split('\n').length,9);
+  r=await runWeather({type:'weather',op:'forecast',day:'tomorrow',question:'rain'},{fetch,home,greek:true});assert.match(r.message,/^Ναι, πιθανότατα θα βρέξει/);
+  // A named place is looked up; only its name goes to the geocoder.
+  const named=[];await runWeather({type:'weather',op:'forecast',day:'today',question:'general',place:'Athens'},{fetch:fakeFetch(named),home:null});
+  assert.match(named[0],/geocoding-api\.open-meteo\.com\/v1\/search\?count=1&format=json&language=en&name=Athens$/);
+});
+
+test('no place, an unknown place, or no internet are said plainly',async()=>{
+  await assert.rejects(runWeather({type:'weather',op:'forecast',day:'today',question:'general'},{fetch:fakeFetch([]),home:null}),e=>e.code==='clarify'&&/My city is Athens/.test(e.message));
+  await assert.rejects(runWeather({type:'weather',op:'forecast',day:'today',question:'general',place:'Nowhere'},{fetch:fakeFetch([]),home:null}),/couldn’t find a place/);
+  await assert.rejects(runWeather({type:'weather',op:'forecast',day:'today',question:'general',place:'Athens'},{fetch:async()=>{throw new Error('offline');},home:null}),e=>/didn’t answer/.test(e.message)&&e.notStarted);
+  let saved=null;const r=await runWeather({type:'weather',op:'home',place:'Athens'},{fetch:fakeFetch([]),saveHome:async p=>{saved=p;}});
+  assert.equal(saved.name,'Athens');assert.match(r.message,/Athens, Greece/);
+});
+
+// ---- Media ----
+test('media keys for videos and podcasts; music keeps its own flow',async()=>{
+  assert.deepEqual(parseIntent('Pause the video.'),{type:'media',key:'play-pause'});
+  assert.deepEqual(parseIntent('Παύσε το βίντεο'),{type:'media',key:'play-pause'});
+  assert.deepEqual(parseIntent("What's playing right now?"),{type:'now-playing'});
+  assert.notEqual(parseIntent('Pause Spotify').type,'media');
+  const calls=[];const host={call:async p=>{calls.push(p);return {sent:true};}};
+  const r=await runMedia({type:'media',key:'play-pause'},{host});
+  assert.deepEqual(calls,[{action:'media',key:'play-pause'}]);assert.equal(r.evidence.state,'handoff');assert.match(r.message,/doesn’t confirm/);
+  validateActionResult('media',r,{type:'media',key:'play-pause'});
+  assert.match(actionReview({type:'media',key:'next'}).data,/next/);
+});
+
+test('what’s playing comes from window titles, and private titles are ignored',async()=>{
+  const windows=[{app:'Spotify',title:'Daft Punk - One More Time'},{app:'chrome',title:'Lo-fi beats - YouTube - Google Chrome'},{app:'chrome',title:'Inbox (3) - private'},{app:'Code',title:'secret.js'},{app:'vlc',title:'holiday.mp4 - VLC media player'}];
+  assert.deepEqual(playingFrom(windows),['Spotify: Daft Punk - One More Time','YouTube in the browser: Lo-fi beats','VLC: holiday.mp4']);
+  assert.deepEqual(playingFrom([{app:'Spotify',title:'Spotify Premium'}]),[]);
+  const r=await runMedia({type:'now-playing'},{host:{call:async()=>({windows})}});
+  assert.doesNotMatch(r.message,/Inbox|secret/);validateActionResult('now-playing',r,{type:'now-playing'});
+});

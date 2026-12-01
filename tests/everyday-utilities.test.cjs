@@ -1,0 +1,111 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {quickAnswer}=require('../src/core/quick-answers.cjs');
+const {parseClock,secondsUntil,parseClockReminder,stopwatchStep,validStopwatchState,humanDuration}=require('../src/core/everyday-commands.cjs');
+const {parseIntent,validatePlanStep}=require('../src/core/intent.cjs');
+const {interpretRequest}=require('../src/core/request-routing.cjs');
+const {validateAction,validateActionResult}=require('../src/core/action-registry.cjs');
+
+const now=new Date('2026-11-28T11:00:00Z'); // 13:00 in Athens
+const q=(t,o={})=>quickAnswer(t,{now,timeZone:'Europe/Athens',pick:n=>0,...o})?.result??null;
+
+test('percentages',()=>{
+  assert.equal(q('What is the percentage increase from 80 to 100?'),'From 80 to 100 is a 25% increase.');
+  assert.equal(q('percentage change from 200 to 150'),'From 200 to 150 is a 25% decrease.');
+  assert.equal(q('What is 15% of 200'),'15% of 200 is 30.');
+  assert.equal(q('30 is what percent of 120'),'30 is 25% of 120.');
+  assert.equal(q('Ποια είναι η ποσοστιαία αύξηση από 50 σε 75'),'Από 50 σε 75: αύξηση 50%.');
+  assert.match(q('percentage increase from 0 to 5'),/undefined/);
+});
+
+test('unit conversions keep the spelling the user used',()=>{
+  assert.equal(q('Convert 12 inches to centimeters'),'12 inches = 30.48 centimeters');
+  assert.equal(q('how many km is 26.2 miles'),'26.2 miles = 42.1648 km');
+  assert.equal(q('100 fahrenheit to celsius'),'100°F = 37.78°C');
+  assert.equal(q('Μετάτρεψε 5 κιλά σε λίβρες'),'5 κιλά = 11,0231 λίβρες');
+  assert.equal(q('how many centimeters are in 2 feet'),'2 feet = 60.96 centimeters');
+  assert.match(q('5 kg to miles'),/measure different things/);
+  assert.equal(q('convert 5 blorps to zorps'),null);
+});
+
+test('date arithmetic',()=>{
+  assert.equal(q('What date is 45 days from today?'),'Tuesday, 12 January 2027.');
+  assert.equal(q('what day was 10 days ago'),'Wednesday, 18 November 2026.');
+  assert.equal(q('what date is 2 weeks from now'),'Saturday, 12 December 2026.');
+  assert.equal(q('how many days until christmas'),'27 days until Friday, 25 December 2026.');
+  assert.equal(q('what day of the week is 25 december 2026'),'Friday, 25 December 2026.');
+  assert.equal(q('what day is 2027-02-30'),null);
+  assert.match(q('Πόσες μέρες μέχρι τα Χριστούγεννα'),/^27 μέρες μέχρι/);
+  assert.equal(q("what's the date today"),'Today is Saturday, 28 November 2026.');
+});
+
+test('world clock',()=>{
+  assert.equal(q('What time is it in New York?'),"It's 06:00 in New York.");
+  assert.equal(q('what time is it in tokyo'),"It's 20:00 in Tokyo.");
+  assert.equal(q('Τι ώρα είναι στο Τόκιο'),'Τόκιο: 20:00.');
+  assert.equal(q('what time is it'),"It's 13:00.");
+  assert.equal(q('time in auckland'),"It's 00:00 in Auckland (tomorrow).");
+  assert.equal(q('what is the time in narnia'),null);
+});
+
+test('random choices use the injected picker and the user spelling',()=>{
+  assert.equal(q('Pick one of these randomly: Pizza, Sushi, Tacos.',{pick:n=>n-1}),'I picked: Tacos.');
+  assert.equal(q('Διάλεξε τυχαία: πίτσα ή σουβλάκι'),'Διάλεξα: πίτσα.');
+  assert.equal(q('flip a coin'),'Heads.');
+  assert.equal(q('roll two dice'),'1, 1 (total 2).');
+  assert.equal(q('pick a random number between 1 and 10',{pick:n=>n-1}),'10.');
+  assert.equal(q('pick one'),null);
+});
+
+test('quick answers are routed locally, not to a model',()=>{
+  for(const t of ['Convert 12 inches to centimeters','What time is it in Tokyo?','What date is 45 days from today?','Flip a coin'])assert.equal(interpretRequest(t).type,'calculation',t);
+  assert.equal(interpretRequest('Explain how time zones work').type,'ai');
+});
+
+test('clock times and next occurrence',()=>{
+  assert.deepEqual(parseClock('6 pm'),{hour:18,minute:0,fixed:true});
+  assert.deepEqual(parseClock('18:30'),{hour:18,minute:30,fixed:true});
+  assert.deepEqual(parseClock('6 το απογευμα'),{hour:18,minute:0,fixed:true});
+  assert.equal(parseClock('25:00'),null);assert.equal(parseClock('13 pm'),null);
+  const local=new Date(2026,10,28,13,0,0);
+  assert.equal(secondsUntil(parseClock('6'),local).seconds,5*3600); // bare 6 → 18:00 is next
+  assert.equal(secondsUntil(parseClock('9 am'),local).seconds,20*3600);
+  assert.equal(secondsUntil(parseClock('9 am'),local,1).seconds,20*3600);
+  const r=parseClockReminder('remind me to call anna at 6 pm',local,'Remind me to call Anna at 6 PM');
+  assert.deepEqual(r,{type:'timer',seconds:5*3600,label:'call Anna (18:00)'});
+  assert.equal(parseClockReminder('remind me to call anna at 99',local).type,'clarify');
+  assert.equal(parseClockReminder('remind me to call anna in 5 minutes',local),null);
+});
+
+test('focus sessions, several timers and the help fix',()=>{
+  assert.deepEqual(parseIntent('Start a 25-minute focus session'),{type:'timer',seconds:1500,label:'Focus session'});
+  assert.deepEqual(parseIntent('Help me focus on this assignment for 40 minutes'),{type:'timer',seconds:2400,label:'Focus session: this assignment'});
+  assert.deepEqual(parseIntent('Set one timer for 10 minutes and another for 25'),{type:'plan',steps:[{type:'timer',seconds:600},{type:'timer',seconds:1500}]});
+  assert.deepEqual(parseIntent('Set a timer for 1 hour and 20 minutes'),{type:'timer',seconds:4800});
+  assert.equal(parseIntent('Help me').type,'help');
+  assert.equal(parseIntent('Help me write a cover letter').type,'ai');
+});
+
+test('stopwatch actions and state',()=>{
+  assert.deepEqual(parseIntent('Start a stopwatch'),{type:'stopwatch',op:'start'});
+  assert.deepEqual(parseIntent('Ξεκίνα το stopwatch'),{type:'stopwatch',op:'start'});
+  assert.deepEqual(validatePlanStep({type:'stopwatch',op:'lap'}),{type:'stopwatch',op:'lap'});
+  assert.throws(()=>validateAction({type:'stopwatch',op:'explode'}));
+  validateActionResult('stopwatch',{message:'x',kind:'stopwatch',evidence:{state:'verified',method:'local-state'}},{type:'stopwatch',op:'start'});
+  let s=null,t=1000;const step=op=>{const r=stopwatchStep(s,op,t);s=r.state;return r.message;};
+  assert.equal(step('status'),'The stopwatch isn’t running. Say “start a stopwatch”.');
+  assert.equal(step('start'),'Stopwatch started.');t+=65000;
+  assert.equal(step('lap'),'Lap 1: 1:05.');t+=3600000;
+  assert.equal(step('stop'),'Stopwatch stopped at 1:01:05.');
+  assert.equal(step('start'),'Stopwatch resumed at 1:01:05.');
+  assert.equal(step('reset'),'Stopwatch reset.');
+  assert.equal(validStopwatchState({running:'yes'}),null);
+  assert.equal(humanDuration(24223),'6 h 43 min');assert.equal(humanDuration(45),'45 s');
+});
+
+test('everyday "what day is it" phrasings answer instantly without a model',()=>{
+  for(const t of ['what day is it','what day is it today',"what's today",'which day is it','what day of the week is it',"what's today's date","today's date",'what is the day today','τι μερα ειναι','τι μερα ειναι σημερα'])
+    assert.match(q(t)??'',/Saturday|Σάββατο/,t);
+  assert.equal(q('what day is it in tokyo'),null);
+});

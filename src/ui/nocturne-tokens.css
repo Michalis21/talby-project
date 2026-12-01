@@ -1,0 +1,117 @@
+@font-face {
+  font-family: "Inter Tight";
+  src: url("assets/inter-tight-latin.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Inter Tight";
+  src: url("assets/inter-tight-greek.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+
+:root {
+  color-scheme: dark;
+  --talby-black: #080809;
+  --talby-base: #101010;
+  --talby-frame: #151415;
+  --talby-surface: #1d1c1e;
+  --talby-raised: #262428;
+  --talby-hover: #332f35;
+  --talby-active: #3b333d;
+  --talby-line: #3c373e;
+  --talby-control: #837a84;
+  --talby-text: #f5f5f7;
+  --talby-silver: #d4ced6;
+  --talby-muted: #b1a9b4;
+  --talby-bright: #dedbdf;
+  --talby-signal: #e2c9fa;
+  --talby-listening: #8bd9a5;
+  --talby-processing: #c5b5f3;
+  --talby-positive: #8bd9a5;
+  --talby-caution: #efbc8c;
+  --talby-negative: #f3b8b7;
+  --talby-ink: #171617;
+  --talby-seam: linear-gradient(90deg, transparent, #e9dcef4a, var(--talby-state-light,var(--talby-signal)), #a4829260, transparent);
+  --talby-depth: radial-gradient(ellipse 58% 69% at 27% -10%, #765779 0%, #473747 30%, transparent 79%), radial-gradient(ellipse at 73% 14%, #4a3431, transparent 65%), var(--talby-base);
+  --talby-horizon: radial-gradient(ellipse 68% 72% at 75% 22%, #69516855 0%, #4a37353c 40%, transparent 80%);
+  --talby-glass: linear-gradient(150deg,#19171bee,#131213f7);
+  --talby-control-glass: linear-gradient(135deg,#2a252c,#201e21);
+  --talby-pill-material: linear-gradient(140deg,#2a262c,#1b191d 67%,#181719);
+  --talby-button: linear-gradient(180deg,#fcfcfc,#b7b5b6);
+  --talby-button-hover: linear-gradient(180deg,#fff,#ccc8cb);
+  --talby-veil: #0a080bbf;
+  --talby-shadow: 0 18px 48px #0007;
+  --talby-space-1: 4px;
+  --talby-space-2: 8px;
+  --talby-space-3: 12px;
+  --talby-space-4: 16px;
+  --talby-space-5: 24px;
+  --talby-space-6: 32px;
+  --talby-radius-control: 10px;
+  --talby-radius-panel: 16px;
+  --talby-radius-frame: 24px;
+  --talby-radius-capsule: 999px;
+  --talby-font: "Inter Tight", "Segoe UI", sans-serif;
+  --talby-mono: var(--talby-font);
+  --talby-ease: cubic-bezier(.16,.78,.25,1);
+  --talby-motion-control: 150ms;
+  --talby-motion-open: 220ms;
+  --talby-motion-close: 180ms;
+  --talby-motion-content: 140ms;
+  --talby-motion-seam: 760ms;
+  --talby-motion-wave: 520ms;
+  --ink: var(--talby-text);
+  --secondary: var(--talby-silver);
+  --muted: var(--talby-muted);
+  --accent: var(--talby-signal);
+  --hairline: var(--talby-line);
+  --surface: var(--talby-surface);
+  --ease: var(--talby-ease);
+  --fast: var(--talby-motion-control);
+  --normal: var(--talby-motion-open);
+  font-family: var(--talby-font);
+}
+
+body { font-family: var(--talby-font); }
+
+@media (forced-colors: active) {
+  :root {
+    --talby-black: Canvas;
+    --talby-base: Canvas;
+    --talby-frame: Canvas;
+    --talby-surface: Canvas;
+    --talby-raised: Canvas;
+    --talby-hover: ButtonFace;
+    --talby-active: Canvas;
+    --talby-line: CanvasText;
+    --talby-control: ButtonText;
+    --talby-text: CanvasText;
+    --talby-silver: CanvasText;
+    --talby-muted: CanvasText;
+    --talby-bright: ButtonFace;
+    --talby-signal: Highlight;
+    --talby-listening: Highlight;
+    --talby-processing: CanvasText;
+    --talby-positive: CanvasText;
+    --talby-caution: CanvasText;
+    --talby-negative: CanvasText;
+    --talby-ink: ButtonText;
+    --talby-seam: none;
+    --talby-depth: Canvas;
+    --talby-horizon: none;
+    --talby-glass: Canvas;
+    --talby-control-glass: Canvas;
+    --talby-pill-material: Canvas;
+    --talby-button: ButtonFace;
+    --talby-button-hover: Highlight;
+    --talby-veil: Canvas;
+    --talby-shadow: none;
+  }
+}

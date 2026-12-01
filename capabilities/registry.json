@@ -1,0 +1,4374 @@
+{
+  "schema": 1,
+  "updated": "2026-11-28",
+  "statuses": [
+    "NOT STARTED",
+    "PLANNED",
+    "IN DEVELOPMENT",
+    "IMPLEMENTED",
+    "VERIFIED",
+    "BLOCKED",
+    "DEFERRED"
+  ],
+  "definitions": {
+    "IMPLEMENTED": "Recognized and executed by real code, covered by automated tests with adapters, but not yet proven on a live Windows run (or quality not benchmarked).",
+    "VERIFIED": "Recognition and execution pass automated tests, and any operating-system effect has a recorded live run."
+  },
+  "actions": [
+    {
+      "id": 1,
+      "key": "A001",
+      "category": "Voice control and conversation",
+      "name": "Activate Talby by wake phrase",
+      "difficulty": 1,
+      "permission": "privacy",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Hey Talby, wake up."
+        ]
+      },
+      "expect": null,
+      "limitations": "\"Hey Talby\" works locally but is a beta setting, off by default: it still misses in noisy rooms (noisy-room trial open).",
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 2,
+      "key": "A002",
+      "category": "Voice control and conversation",
+      "name": "Activate by keyboard shortcut",
+      "difficulty": 1,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Open Talby."
+        ]
+      },
+      "expect": null,
+      "limitations": "Ctrl+Shift+Space is registered at start; the live run used a test shortcut, so the real one still needs a live check.",
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 3,
+      "key": "A003",
+      "category": "Voice control and conversation",
+      "name": "Start a listening session",
+      "difficulty": 1,
+      "permission": "privacy",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Start listening."
+        ],
+        "el": [
+          "Άκουσέ με"
+        ]
+      },
+      "expect": {
+        "type": "listen"
+      },
+      "limitations": "Typing or saying “Start listening” opens the microphone the same way as the mic button. Needs voice turned on in Settings.",
+      "dependencies": [],
+      "evidence": [
+        "tests/speech-output.test.cjs"
+      ]
+    },
+    {
+      "id": 4,
+      "key": "A004",
+      "category": "Voice control and conversation",
+      "name": "Stop listening",
+      "difficulty": 1,
+      "permission": "low",
+      "status": "VERIFIED",
+      "examples": {
+        "en": [
+          "Stop listening."
+        ],
+        "el": [
+          "Κλείσε το μικρόφωνο"
+        ]
+      },
+      "expect": {
+        "type": "mic-off"
+      },
+      "limitations": "Stops the local audio worker; covered by unit tests.",
+      "dependencies": [],
+      "evidence": [
+        "tests/command-language.test.cjs"
+      ]
+    },
+    {
+      "id": 5,
+      "key": "A005",
+      "category": "Voice control and conversation",
+      "name": "Cancel the current operation",
+      "difficulty": 1,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Cancel that."
+        ],
+        "el": [
+          "Άκυρο"
+        ]
+      },
+      "expect": {
+        "type": "cancel"
+      },
+      "limitations": "“Cancel that”, “Never mind”, “Forget it”, “Άκυρο” and “Ξέχνα το” cancel the running request and stop any reading aloud. Steps that already finished are not undone.",
+      "dependencies": [],
+      "evidence": [
+        "tests/speech-output.test.cjs"
+      ]
+    },
+    {
+      "id": 6,
+      "key": "A006",
+      "category": "Voice control and conversation",
+      "name": "Pause an ongoing operation",
+      "difficulty": 3,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Pause what you're doing."
+        ]
+      },
+      "expect": null,
+      "limitations": "Workflow pause exists in the app (Pause button); spoken \"pause what you're doing\" is misrouted to the music player.",
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 7,
+      "key": "A007",
+      "category": "Voice control and conversation",
+      "name": "Resume a paused operation",
+      "difficulty": 2,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Continue."
+        ]
+      },
+      "expect": null,
+      "limitations": "\"Resume my workflow\" resumes a saved checkpoint; bare \"Continue\" is not recognized.",
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 8,
+      "key": "A008",
+      "category": "Voice control and conversation",
+      "name": "Repeat the previous response",
+      "difficulty": 1,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Repeat that."
+        ],
+        "el": [
+          "Επανάλαβε"
+        ]
+      },
+      "expect": {
+        "type": "repeat"
+      },
+      "limitations": "Shows Talby's last answer in this conversation again. Reading it aloud needs text-to-speech (#12).",
+      "dependencies": [],
+      "evidence": [
+        "tests/productivity.test.cjs"
+      ]
+    },
+    {
+      "id": 9,
+      "key": "A009",
+      "category": "Voice control and conversation",
+      "name": "Explain available capabilities",
+      "difficulty": 2,
+      "permission": "low",
+      "status": "VERIFIED",
+      "examples": {
+        "en": [
+          "What can you do?"
+        ],
+        "el": [
+          "Τι μπορείς να κάνεις;"
+        ]
+      },
+      "expect": {
+        "type": "help"
+      },
+      "limitations": "Help and Explore commands list.",
+      "dependencies": [],
+      "evidence": [
+        "tests/core.test.cjs",
+        "tests/everyday-utilities.test.cjs"
+      ]
+    },
+    {
+      "id": 10,
+      "key": "A010",
+      "category": "Voice control and conversation",
+      "name": "Follow-up using conversational context",
+      "difficulty": 2,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Make the second option cheaper."
+        ]
+      },
+      "expect": null,
+      "limitations": "Clarifications and Spotify follow-ups keep context; cloud answers do not yet receive history (single message).",
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 11,
+      "key": "A011",
+      "category": "Voice control and conversation",
+      "name": "Switch between voice and text",
+      "difficulty": 2,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Let me type this."
+        ]
+      },
+      "expect": null,
+      "limitations": "Composer and voice are both always available; no spoken switch.",
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 12,
+      "key": "A012",
+      "category": "Voice control and conversation",
+      "name": "Read an answer aloud",
+      "difficulty": 2,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Read that aloud."
+        ],
+        "el": [
+          "Διάβασέ το δυνατά"
+        ]
+      },
+      "expect": {
+        "type": "speak",
+        "op": "read"
+      },
+      "limitations": "Uses the voices installed in Windows. Greek needs a Greek voice (Settings > Time & language > Speech). Talby says it is reading only once speech has started. Long answers are read up to about 4,000 characters. “Always read answers aloud” reads replies to spoken requests. Live Windows check pending.",
+      "dependencies": [
+        "Windows speech voices"
+      ],
+      "evidence": [
+        "tests/speech-output.test.cjs"
+      ]
+    },
+    {
+      "id": 13,
+      "key": "A013",
+      "category": "Voice control and conversation",
+      "name": "Change speaking speed",
+      "difficulty": 2,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Speak slower."
+        ],
+        "el": [
+          "Μίλα πιο αργά"
+        ]
+      },
+      "expect": {
+        "type": "speak",
+        "op": "rate",
+        "change": "slower"
+      },
+      "limitations": "From 0.5× to 2× in steps of 0.25, or an exact value. Saved and read back.",
+      "dependencies": [
+        "Windows speech voices"
+      ],
+      "evidence": [
+        "tests/speech-output.test.cjs"
+      ]
+    },
+    {
+      "id": 14,
+      "key": "A014",
+      "category": "Voice control and conversation",
+      "name": "Change the assistant's voice",
+      "difficulty": 2,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Use a female voice."
+        ],
+        "el": [
+          "Βάλε ανδρική φωνή"
+        ]
+      },
+      "expect": {
+        "type": "speak",
+        "op": "voice"
+      },
+      "limitations": "Chooses among the voices installed in Windows: next voice, female or male (by known voice names), or a voice by name. Plays a short sample. “List voices” shows the choices.",
+      "dependencies": [
+        "Windows speech voices"
+      ],
+      "evidence": [
+        "tests/speech-output.test.cjs"
+      ]
+    },
+    {
+      "id": 15,
+      "key": "A015",
+      "category": "Voice control and conversation",
+      "name": "Switch command and dictation modes",
+      "difficulty": 2,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Switch to dictation mode."
+        ]
+      },
+      "expect": null,
+      "limitations": "Separate shortcuts: Ctrl+Shift+Space for commands, Ctrl+Shift+D for dictation. No spoken mode switch.",
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 16,
+      "key": "A016",
+      "category": "Voice control and conversation",
+      "name": "Keep listening for a follow-up",
+      "difficulty": 2,
+      "permission": "privacy",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Keep listening for my next instruction."
+        ]
+      },
+      "expect": null,
+      "limitations": "Follow-up window (3–60 s) setting; spoken request not mapped.",
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 17,
+      "key": "A017",
+      "category": "Voice control and conversation",
+      "name": "Handle interruptions",
+      "difficulty": 3,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Wait, stop."
+        ],
+        "el": [
+          "Περίμενε, σταμάτα"
+        ]
+      },
+      "expect": {
+        "type": "cancel"
+      },
+      "limitations": "“Wait, stop”, “Stop talking” and “Never mind” stop the current request or reading. A sentence that is half-spoken while Talby is still recording is handled when recording ends, not instantly.",
+      "dependencies": [],
+      "evidence": [
+        "tests/speech-output.test.cjs"
+      ]
+    },
+    {
+      "id": 18,
+      "key": "A018",
+      "category": "Voice control and conversation",
+      "name": "Natural-language corrections to an instruction",
+      "difficulty": 2,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "No, I meant Excel."
+        ],
+        "el": [
+          "Όχι, εννοούσα Θεσσαλονίκη"
+        ]
+      },
+      "expect": null,
+      "limitations": "“No, I meant Excel”, “Actually, make it 10 minutes”, “No, I meant 70” and “Όχι, εννοούσα Θεσσαλονίκη” re-read the previous request with the change and run it through the usual checks. The first action is not undone. If the change is unclear, Talby asks for the whole request.",
+      "dependencies": [],
+      "evidence": [
+        "tests/speech-output.test.cjs"
+      ]
+    },
+    {
+      "id": 19,
+      "key": "A019",
+      "category": "Apps and operating system",
+      "name": "Open an application",
+      "difficulty": 1,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Open Chrome."
+        ]
+      },
+      "expect": {
+        "type": "app",
+        "target": "chrome"
+      },
+      "limitations": "Launch is confirmed by finding the app window (read-back); live Windows check pending for this build.",
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 20,
+      "key": "A020",
+      "category": "Apps and operating system",
+      "name": "Close an application",
+      "difficulty": 1,
+      "permission": "modify",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Close Spotify."
+        ],
+        "el": [
+          "Κλείσε το Spotify"
+        ]
+      },
+      "expect": {
+        "type": "window",
+        "op": "close",
+        "app": "spotify"
+      },
+      "limitations": "Asks the app to close normally, so it can still ask to save; Talby never force-closes. Only closes a recognised app, never a window matched by title. Live Windows check pending.",
+      "dependencies": [
+        "TalbySystemHost.exe"
+      ],
+      "evidence": [
+        "tests/window-control.test.cjs"
+      ]
+    },
+    {
+      "id": 21,
+      "key": "A021",
+      "category": "Apps and operating system",
+      "name": "Switch to an open application",
+      "difficulty": 1,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Switch to VS Code."
+        ],
+        "el": [
+          "Πήγαινε στο VS Code"
+        ]
+      },
+      "expect": {
+        "type": "window",
+        "op": "focus",
+        "app": "vs code"
+      },
+      "limitations": "Windows can refuse to bring a window forward; Talby then says so and suggests the taskbar. Live Windows check pending.",
+      "dependencies": [
+        "TalbySystemHost.exe"
+      ],
+      "evidence": [
+        "tests/window-control.test.cjs"
+      ]
+    },
+    {
+      "id": 22,
+      "key": "A022",
+      "category": "Apps and operating system",
+      "name": "Minimize an application",
+      "difficulty": 1,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Minimize Chrome."
+        ],
+        "el": [
+          "Ελαχιστοποίησε το Chrome"
+        ]
+      },
+      "expect": {
+        "type": "window",
+        "op": "minimize",
+        "app": "chrome"
+      },
+      "limitations": "Live Windows check pending.",
+      "dependencies": [
+        "TalbySystemHost.exe"
+      ],
+      "evidence": [
+        "tests/window-control.test.cjs"
+      ]
+    },
+    {
+      "id": 23,
+      "key": "A023",
+      "category": "Apps and operating system",
+      "name": "Maximize a window",
+      "difficulty": 1,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Maximize this window."
+        ],
+        "el": [
+          "Μεγιστοποίησε αυτό το παράθυρο"
+        ]
+      },
+      "expect": {
+        "type": "window",
+        "op": "maximize",
+        "target": "current"
+      },
+      "limitations": "\"This window\" means the app in front when Talby was summoned, remembered for two minutes; otherwise Talby asks which app. Live Windows check pending.",
+      "dependencies": [
+        "TalbySystemHost.exe"
+      ],
+      "evidence": [
+        "tests/window-control.test.cjs"
+      ]
+    },
+    {
+      "id": 24,
+      "key": "A024",
+      "category": "Apps and operating system",
+      "name": "Restore a minimized window",
+      "difficulty": 1,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Bring that window back."
+        ],
+        "el": [
+          "Φέρε πίσω αυτό το παράθυρο"
+        ]
+      },
+      "expect": {
+        "type": "window",
+        "op": "restore",
+        "target": "current"
+      },
+      "limitations": "Live Windows check pending.",
+      "dependencies": [
+        "TalbySystemHost.exe"
+      ],
+      "evidence": [
+        "tests/window-control.test.cjs"
+      ]
+    },
+    {
+      "id": 25,
+      "key": "A025",
+      "category": "Apps and operating system",
+      "name": "Snap a window left",
+      "difficulty": 1,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Put this window on the left."
+        ],
+        "el": [
+          "Βάλε αυτό το παράθυρο αριστερά"
+        ]
+      },
+      "expect": {
+        "type": "desktop-position",
+        "index": "current",
+        "position": "left"
+      },
+      "limitations": "Uses the connected-window flow: the window must be granted in Access & extensions first.",
+      "dependencies": [],
+      "evidence": [
+        "tests/window-control.test.cjs"
+      ]
+    },
+    {
+      "id": 26,
+      "key": "A026",
+      "category": "Apps and operating system",
+      "name": "Snap a window right",
+      "difficulty": 1,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Put this window on the right."
+        ],
+        "el": [
+          "Βάλε αυτό το παράθυρο δεξιά"
+        ]
+      },
+      "expect": {
+        "type": "desktop-position",
+        "index": "current",
+        "position": "right"
+      },
+      "limitations": "Uses the connected-window flow: the window must be granted in Access & extensions first.",
+      "dependencies": [],
+      "evidence": [
+        "tests/window-control.test.cjs"
+      ]
+    },
+    {
+      "id": 27,
+      "key": "A027",
+      "category": "Apps and operating system",
+      "name": "Show open windows",
+      "difficulty": 1,
+      "permission": "privacy",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Show my open windows."
+        ],
+        "el": [
+          "Δείξε μου τα ανοιχτά παράθυρα"
+        ]
+      },
+      "expect": {
+        "type": "window",
+        "op": "list"
+      },
+      "limitations": "Lists app names only, not window titles, because titles can hold private text. Live Windows check pending.",
+      "dependencies": [
+        "TalbySystemHost.exe"
+      ],
+      "evidence": [
+        "tests/window-control.test.cjs"
+      ]
+    },
+    {
+      "id": 28,
+      "key": "A028",
+      "category": "Apps and operating system",
+      "name": "Open a website",
+      "difficulty": 1,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Open YouTube."
+        ]
+      },
+      "expect": {
+        "type": "website",
+        "target": "youtube"
+      },
+      "limitations": "Allow-listed destinations handed to the browser; page load not read back.",
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 29,
+      "key": "A029",
+      "category": "Apps and operating system",
+      "name": "Open a website by description",
+      "difficulty": 2,
+      "permission": "low",
+      "status": "NOT STARTED",
+      "examples": {
+        "en": [
+          "Open the website where I manage my projects."
+        ]
+      },
+      "expect": null,
+      "limitations": null,
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 30,
+      "key": "A030",
+      "category": "Apps and operating system",
+      "name": "Search for an installed application",
+      "difficulty": 2,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Find Photoshop on my computer."
+        ],
+        "el": [
+          "Βρες το Photoshop στον υπολογιστή μου"
+        ]
+      },
+      "expect": {
+        "type": "app-search",
+        "query": "Photoshop"
+      },
+      "limitations": "Looks through Start menu shortcuts (yours and all users’). Some Microsoft Store apps don’t appear there. Finding doesn’t open the app; opening uses the supported app list. Live Windows check pending.",
+      "dependencies": [],
+      "evidence": [
+        "tests/planning.test.cjs"
+      ]
+    },
+    {
+      "id": 31,
+      "key": "A031",
+      "category": "Apps and operating system",
+      "name": "Open Windows Settings",
+      "difficulty": 1,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Open my settings."
+        ],
+        "el": [
+          "Άνοιξε τις ρυθμίσεις"
+        ]
+      },
+      "expect": {
+        "type": "system",
+        "control": "settings",
+        "page": "home"
+      },
+      "limitations": "Opens one of 23 fixed Windows Settings pages (home, sound, display, update, privacy and others). Opening a page changes nothing by itself.",
+      "dependencies": [],
+      "evidence": [
+        "tests/window-control.test.cjs"
+      ]
+    },
+    {
+      "id": 32,
+      "key": "A032",
+      "category": "Apps and operating system",
+      "name": "Adjust system volume",
+      "difficulty": 1,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Set my volume to 40 percent."
+        ],
+        "el": [
+          "Βάλε την ένταση στο 40"
+        ]
+      },
+      "expect": {
+        "type": "system",
+        "control": "volume-set",
+        "level": 40
+      },
+      "limitations": "Read-back in helper; live Windows check pending.",
+      "dependencies": [],
+      "evidence": [
+        "tests/system-controls.test.cjs"
+      ]
+    },
+    {
+      "id": 33,
+      "key": "A033",
+      "category": "Apps and operating system",
+      "name": "Mute or unmute",
+      "difficulty": 1,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Mute my computer."
+        ]
+      },
+      "expect": {
+        "type": "system",
+        "control": "mute"
+      },
+      "limitations": "Live Windows check pending.",
+      "dependencies": [],
+      "evidence": [
+        "tests/system-controls.test.cjs"
+      ]
+    },
+    {
+      "id": 34,
+      "key": "A034",
+      "category": "Apps and operating system",
+      "name": "Adjust display brightness",
+      "difficulty": 1,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Make my screen brighter."
+        ]
+      },
+      "expect": {
+        "type": "system",
+        "control": "brightness-up"
+      },
+      "limitations": "Built-in displays only (WMI); live check pending.",
+      "dependencies": [],
+      "evidence": [
+        "tests/system-controls.test.cjs"
+      ]
+    },
+    {
+      "id": 35,
+      "key": "A035",
+      "category": "Apps and operating system",
+      "name": "Toggle Wi-Fi",
+      "difficulty": 1,
+      "permission": "modify",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Turn Wi-Fi off."
+        ]
+      },
+      "expect": {
+        "type": "system",
+        "control": "wifi-settings"
+      },
+      "limitations": "Opens Wi-Fi settings and says so; Talby can't flip the radio itself yet (WinRT Radio API needed).",
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 36,
+      "key": "A036",
+      "category": "Apps and operating system",
+      "name": "Toggle Bluetooth",
+      "difficulty": 1,
+      "permission": "modify",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Turn Bluetooth on."
+        ]
+      },
+      "expect": {
+        "type": "system",
+        "control": "bluetooth-settings"
+      },
+      "limitations": "As 35.",
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 37,
+      "key": "A037",
+      "category": "Apps and operating system",
+      "name": "Toggle Night Light",
+      "difficulty": 1,
+      "permission": "modify",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Enable Night Light."
+        ]
+      },
+      "expect": {
+        "type": "system",
+        "control": "nightlight-settings"
+      },
+      "limitations": "Opens Night light settings; no public API to flip it.",
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 38,
+      "key": "A038",
+      "category": "Apps and operating system",
+      "name": "Lock the computer",
+      "difficulty": 1,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Lock my computer."
+        ],
+        "el": [
+          "Κλείδωσε τον υπολογιστή"
+        ]
+      },
+      "expect": {
+        "type": "system",
+        "control": "lock"
+      },
+      "limitations": "Verified by the lock-screen event; live check pending.",
+      "dependencies": [],
+      "evidence": [
+        "tests/system-controls.test.cjs"
+      ]
+    },
+    {
+      "id": 39,
+      "key": "A039",
+      "category": "Apps and operating system",
+      "name": "Check battery status",
+      "difficulty": 1,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "How much battery do I have?"
+        ],
+        "el": [
+          "Πόση μπαταρία έχω"
+        ]
+      },
+      "expect": {
+        "type": "system",
+        "control": "battery"
+      },
+      "limitations": "Live check pending.",
+      "dependencies": [],
+      "evidence": [
+        "tests/system-controls.test.cjs"
+      ]
+    },
+    {
+      "id": 40,
+      "key": "A040",
+      "category": "Apps and operating system",
+      "name": "Change keyboard language",
+      "difficulty": 2,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Switch my keyboard to Greek."
+        ],
+        "el": [
+          "Άλλαξε το πληκτρολόγιο σε ελληνικά"
+        ]
+      },
+      "expect": {
+        "type": "system",
+        "control": "keyboard",
+        "language": "greek"
+      },
+      "limitations": "Greek, English (US/UK), German, French, Spanish and Italian, only if that layout is already installed in Windows. Switches the app that was in front when Talby was summoned. Live Windows check pending.",
+      "dependencies": [
+        "TalbySystemHost.exe"
+      ],
+      "evidence": [
+        "tests/window-control.test.cjs"
+      ]
+    },
+    {
+      "id": 41,
+      "key": "A041",
+      "category": "Quick utilities",
+      "name": "Basic calculations",
+      "difficulty": 1,
+      "permission": "low",
+      "status": "VERIFIED",
+      "examples": {
+        "en": [
+          "What is 235 multiplied by 17?"
+        ]
+      },
+      "expect": {
+        "type": "calculation"
+      },
+      "limitations": "Exact rational arithmetic, unit-tested.",
+      "dependencies": [],
+      "evidence": [
+        "tests/calculator.test.cjs"
+      ]
+    },
+    {
+      "id": 42,
+      "key": "A042",
+      "category": "Quick utilities",
+      "name": "Complex calculations (percentages)",
+      "difficulty": 1,
+      "permission": "low",
+      "status": "VERIFIED",
+      "examples": {
+        "en": [
+          "What is the percentage increase from 80 to 100?",
+          "What is 15% of 200?"
+        ],
+        "el": [
+          "Ποια είναι η ποσοστιαία αύξηση από 80 σε 100"
+        ]
+      },
+      "expect": {
+        "type": "calculation"
+      },
+      "limitations": "Percent of, percent change and part-of-whole. Other formulas go to the language model.",
+      "dependencies": [],
+      "evidence": [
+        "tests/everyday-utilities.test.cjs"
+      ]
+    },
+    {
+      "id": 43,
+      "key": "A043",
+      "category": "Quick utilities",
+      "name": "Convert units",
+      "difficulty": 1,
+      "permission": "low",
+      "status": "VERIFIED",
+      "examples": {
+        "en": [
+          "Convert 12 inches to centimeters."
+        ],
+        "el": [
+          "Μετάτρεψε 5 κιλά σε λίβρες"
+        ]
+      },
+      "expect": {
+        "type": "calculation"
+      },
+      "limitations": "Length, mass, volume, temperature, speed, area and data (decimal). No currency (needs live rates).",
+      "dependencies": [],
+      "evidence": [
+        "tests/everyday-utilities.test.cjs"
+      ]
+    },
+    {
+      "id": 44,
+      "key": "A044",
+      "category": "Quick utilities",
+      "name": "Calculate dates",
+      "difficulty": 1,
+      "permission": "low",
+      "status": "VERIFIED",
+      "examples": {
+        "en": [
+          "What date is 45 days from today?",
+          "How many days until Christmas?"
+        ],
+        "el": [
+          "Πόσες μέρες μέχρι τα Χριστούγεννα"
+        ]
+      },
+      "expect": {
+        "type": "calculation"
+      },
+      "limitations": "Days, weeks, months, years from or before today; days until a date or holiday; weekday of a date.",
+      "dependencies": [],
+      "evidence": [
+        "tests/everyday-utilities.test.cjs"
+      ]
+    },
+    {
+      "id": 45,
+      "key": "A045",
+      "category": "Quick utilities",
+      "name": "Convert time zones",
+      "difficulty": 1,
+      "permission": "low",
+      "status": "VERIFIED",
+      "examples": {
+        "en": [
+          "What time is it in New York?"
+        ]
+      },
+      "expect": {
+        "type": "calculation"
+      },
+      "limitations": "About 120 cities in English and Greek. Converting a stated time between zones is not yet supported.",
+      "dependencies": [],
+      "evidence": [
+        "tests/everyday-utilities.test.cjs"
+      ]
+    },
+    {
+      "id": 46,
+      "key": "A046",
+      "category": "Quick utilities",
+      "name": "Check the weather",
+      "difficulty": 2,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "What's the weather today?"
+        ],
+        "el": [
+          "Τι καιρό κάνει σήμερα;"
+        ]
+      },
+      "expect": {
+        "type": "weather",
+        "op": "forecast",
+        "day": "today"
+      },
+      "limitations": "Forecast from Open-Meteo; only the place name and coordinates are sent. Needs a city in the request or a saved one (\"My city is Athens\"). Needs internet.",
+      "dependencies": [
+        "Open-Meteo",
+        "Internet"
+      ],
+      "evidence": [
+        "tests/productivity.test.cjs"
+      ]
+    },
+    {
+      "id": 47,
+      "key": "A047",
+      "category": "Quick utilities",
+      "name": "Weather forecast",
+      "difficulty": 2,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Will it rain tomorrow afternoon?"
+        ],
+        "el": [
+          "Θα βρέξει αύριο το απόγευμα;"
+        ]
+      },
+      "expect": {
+        "type": "weather",
+        "op": "forecast",
+        "day": "tomorrow",
+        "question": "rain",
+        "part": "afternoon"
+      },
+      "limitations": "Uses the hourly chance of rain from Open-Meteo for the part of the day asked. Needs internet.",
+      "dependencies": [
+        "Open-Meteo",
+        "Internet"
+      ],
+      "evidence": [
+        "tests/productivity.test.cjs"
+      ]
+    },
+    {
+      "id": 48,
+      "key": "A048",
+      "category": "Quick utilities",
+      "name": "Set a timer",
+      "difficulty": 1,
+      "permission": "low",
+      "status": "VERIFIED",
+      "examples": {
+        "en": [
+          "Set a timer for 12 minutes."
+        ],
+        "el": [
+          "Χρονόμετρο για δώδεκα λεπτά"
+        ]
+      },
+      "expect": {
+        "type": "timer",
+        "seconds": 720
+      },
+      "limitations": "Timer record read back; English and Greek.",
+      "dependencies": [],
+      "evidence": [
+        "tests/timers.test.cjs",
+        "tests/core.test.cjs"
+      ]
+    },
+    {
+      "id": 49,
+      "key": "A049",
+      "category": "Quick utilities",
+      "name": "Set multiple timers",
+      "difficulty": 2,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Set one timer for 10 minutes and another for 25."
+        ]
+      },
+      "expect": {
+        "type": "plan"
+      },
+      "limitations": "Runs as a two-step local plan; the plan run itself has not been exercised end to end in this build.",
+      "dependencies": [],
+      "evidence": [
+        "tests/everyday-utilities.test.cjs"
+      ]
+    },
+    {
+      "id": 50,
+      "key": "A050",
+      "category": "Quick utilities",
+      "name": "Stopwatch",
+      "difficulty": 1,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Start a stopwatch."
+        ],
+        "el": [
+          "Ξεκίνα το stopwatch"
+        ]
+      },
+      "expect": {
+        "type": "stopwatch",
+        "op": "start"
+      },
+      "limitations": "State logic is unit-tested; the in-app glue is not. Kept in memory, so it resets if Talby restarts. No on-screen stopwatch card yet.",
+      "dependencies": [],
+      "evidence": [
+        "tests/everyday-utilities.test.cjs"
+      ]
+    },
+    {
+      "id": 51,
+      "key": "A051",
+      "category": "Quick utilities",
+      "name": "Focus session",
+      "difficulty": 2,
+      "permission": "low",
+      "status": "VERIFIED",
+      "examples": {
+        "en": [
+          "Start a 25-minute focus session."
+        ],
+        "el": [
+          "Ξεκίνα συνεδρία συγκέντρωσης για 25 λεπτά"
+        ]
+      },
+      "expect": {
+        "type": "timer",
+        "seconds": 1500
+      },
+      "limitations": "A labelled timer. No break cycle or do-not-disturb yet.",
+      "dependencies": [],
+      "evidence": [
+        "tests/everyday-utilities.test.cjs",
+        "tests/timers.test.cjs"
+      ]
+    },
+    {
+      "id": 52,
+      "key": "A052",
+      "category": "Quick utilities",
+      "name": "Break reminder",
+      "difficulty": 1,
+      "permission": "low",
+      "status": "VERIFIED",
+      "examples": {
+        "en": [
+          "Remind me to take a break in an hour."
+        ]
+      },
+      "expect": {
+        "type": "timer",
+        "seconds": 3600
+      },
+      "limitations": "Relative-time reminder.",
+      "dependencies": [],
+      "evidence": [
+        "tests/timers.test.cjs"
+      ]
+    },
+    {
+      "id": 53,
+      "key": "A053",
+      "category": "Quick utilities",
+      "name": "Random choice",
+      "difficulty": 1,
+      "permission": "low",
+      "status": "VERIFIED",
+      "examples": {
+        "en": [
+          "Pick one of these randomly: pizza, sushi, tacos.",
+          "Flip a coin",
+          "Roll two dice"
+        ],
+        "el": [
+          "Διάλεξε τυχαία: πίτσα ή σουβλάκι"
+        ]
+      },
+      "expect": {
+        "type": "calculation"
+      },
+      "limitations": null,
+      "dependencies": [],
+      "evidence": [
+        "tests/everyday-utilities.test.cjs"
+      ]
+    },
+    {
+      "id": 54,
+      "key": "A054",
+      "category": "Quick utilities",
+      "name": "Word definitions",
+      "difficulty": 1,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "What does ephemeral mean?"
+        ]
+      },
+      "expect": null,
+      "limitations": "Answered by the language model (local or cloud); quality not benchmarked.",
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 55,
+      "key": "A055",
+      "category": "Quick utilities",
+      "name": "Translate a phrase",
+      "difficulty": 1,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Translate \"good morning, how are you\" into German."
+        ]
+      },
+      "expect": null,
+      "limitations": "Answered by the language model; quality not benchmarked.",
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 56,
+      "key": "A056",
+      "category": "Quick utilities",
+      "name": "A city's local time",
+      "difficulty": 1,
+      "permission": "low",
+      "status": "VERIFIED",
+      "examples": {
+        "en": [
+          "What time is it in Tokyo?"
+        ],
+        "el": [
+          "Τι ώρα είναι στο Τόκιο"
+        ]
+      },
+      "expect": {
+        "type": "calculation"
+      },
+      "limitations": null,
+      "dependencies": [],
+      "evidence": [
+        "tests/everyday-utilities.test.cjs"
+      ]
+    },
+    {
+      "id": 57,
+      "key": "A057",
+      "category": "Quick utilities",
+      "name": "Quick note",
+      "difficulty": 1,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Note that I need to finish the physics assignment."
+        ]
+      },
+      "expect": null,
+      "limitations": "\"Save a note: …\" works (file picker); \"Note that …\" phrasing not recognized; no notes list.",
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 58,
+      "key": "A058",
+      "category": "Quick utilities",
+      "name": "Reusable text snippet",
+      "difficulty": 2,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Save the copied text as my email intro snippet."
+        ],
+        "el": [
+          "Αποθήκευσε το αντιγραμμένο κείμενο ως email intro"
+        ]
+      },
+      "expect": {
+        "type": "snippet",
+        "op": "save",
+        "name": "email intro",
+        "source": "clipboard"
+      },
+      "limitations": "Saves copied text or Talby's last answer; \"Copy my email intro snippet\" puts it on the clipboard. Never replaces an existing snippet. Up to 100 snippets of 4,000 characters.",
+      "dependencies": [],
+      "evidence": [
+        "tests/productivity.test.cjs"
+      ]
+    },
+    {
+      "id": 59,
+      "key": "A059",
+      "category": "Files and folders",
+      "name": "Find a file by name",
+      "difficulty": 1,
+      "permission": "privacy",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Find my chemistry notes."
+        ]
+      },
+      "expect": null,
+      "limitations": "Inside connected folders, top level only, explicit phrasing.",
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 60,
+      "key": "A060",
+      "category": "Files and folders",
+      "name": "Find a file by type",
+      "difficulty": 1,
+      "permission": "privacy",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Find all PDFs in my Downloads folder."
+        ]
+      },
+      "expect": null,
+      "limitations": "Extension search inside connected folders, top level only.",
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 61,
+      "key": "A061",
+      "category": "Files and folders",
+      "name": "Find recently modified files",
+      "difficulty": 2,
+      "permission": "privacy",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Show me the files I edited yesterday."
+        ],
+        "el": [
+          "Δείξε μου τα αρχεία που άλλαξα χθες"
+        ]
+      },
+      "expect": {
+        "type": "files",
+        "op": "recent",
+        "days": 1,
+        "only": true
+      },
+      "limitations": "Looks only in connected folders (up to 20,000 items, 6 levels deep); shows the newest 20.",
+      "dependencies": [
+        "Connected folder"
+      ],
+      "evidence": [
+        "tests/file-operations.test.cjs"
+      ]
+    },
+    {
+      "id": 62,
+      "key": "A062",
+      "category": "Files and folders",
+      "name": "Find files by content",
+      "difficulty": 3,
+      "permission": "privacy",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Find the document that mentions the Talby roadmap."
+        ],
+        "el": [
+          "Βρες το έγγραφο που αναφέρει τον προϋπολογισμό"
+        ]
+      },
+      "expect": {
+        "type": "files",
+        "op": "search"
+      },
+      "limitations": "Searches text, Markdown, CSV, JSON, Word and Excel files in connected folders (first 2,000 files). PDFs aren't searched yet.",
+      "dependencies": [
+        "Connected folder"
+      ],
+      "evidence": [
+        "tests/file-operations.test.cjs"
+      ]
+    },
+    {
+      "id": 63,
+      "key": "A063",
+      "category": "Files and folders",
+      "name": "Open a file",
+      "difficulty": 1,
+      "permission": "privacy",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Open my latest presentation."
+        ],
+        "el": [
+          "Άνοιξε την τελευταία παρουσίαση"
+        ]
+      },
+      "expect": {
+        "type": "files",
+        "op": "open",
+        "kind": "presentation"
+      },
+      "limitations": "Opens documents, media and images in connected folders with their usual app. Never opens programs, scripts or shortcuts. Live Windows check pending.",
+      "dependencies": [
+        "Connected folder"
+      ],
+      "evidence": [
+        "tests/file-operations.test.cjs"
+      ]
+    },
+    {
+      "id": 64,
+      "key": "A064",
+      "category": "Files and folders",
+      "name": "Preview a file",
+      "difficulty": 2,
+      "permission": "privacy",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Show me what's inside this PDF."
+        ]
+      },
+      "expect": null,
+      "limitations": "Reads text, CSV, Word and Excel in connected folders. No PDF text yet.",
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 65,
+      "key": "A065",
+      "category": "Files and folders",
+      "name": "Reveal a file in its folder",
+      "difficulty": 1,
+      "permission": "privacy",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Show me where report.pdf is stored."
+        ],
+        "el": [
+          "Πού είναι το report.pdf"
+        ]
+      },
+      "expect": {
+        "type": "files",
+        "op": "reveal",
+        "name": "report.pdf"
+      },
+      "limitations": "Talby can't see a file you've selected yet, so name it (\"Rename budget.xlsx…\"); for \"this file\" it asks which one. Opens File Explorer at the file. Live Windows check pending.",
+      "dependencies": [
+        "Connected folder"
+      ],
+      "evidence": [
+        "tests/file-operations.test.cjs"
+      ]
+    },
+    {
+      "id": 66,
+      "key": "A066",
+      "category": "Files and folders",
+      "name": "Create a folder",
+      "difficulty": 1,
+      "permission": "modify",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Create a folder called Talby Research."
+        ],
+        "el": [
+          "Δημιούργησε φάκελο Talby Research"
+        ]
+      },
+      "expect": {
+        "type": "files",
+        "op": "mkdir",
+        "name": "Talby Research"
+      },
+      "limitations": "Inside a connected folder with Read & create access. Undo sends the empty folder to the Recycle Bin.",
+      "dependencies": [
+        "Connected folder"
+      ],
+      "evidence": [
+        "tests/file-operations.test.cjs"
+      ]
+    },
+    {
+      "id": 67,
+      "key": "A067",
+      "category": "Files and folders",
+      "name": "Create a document",
+      "difficulty": 2,
+      "permission": "modify",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Create a text file called meeting notes."
+        ]
+      },
+      "expect": null,
+      "limitations": "Creates new text files in folders granted create access; never overwrites.",
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 68,
+      "key": "A068",
+      "category": "Files and folders",
+      "name": "Rename a file",
+      "difficulty": 1,
+      "permission": "modify",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Rename budget.xlsx to Final Budget."
+        ],
+        "el": [
+          "Μετονόμασε το budget.xlsx σε Final Budget"
+        ]
+      },
+      "expect": {
+        "type": "files",
+        "op": "rename",
+        "name": "budget.xlsx",
+        "to": "Final Budget"
+      },
+      "limitations": "Talby can't see a file you've selected yet, so name it (\"Rename budget.xlsx…\"); for \"this file\" it asks which one. Needs Read, create & organize access. Keeps the extension, never replaces a file, can be undone.",
+      "dependencies": [
+        "Connected folder"
+      ],
+      "evidence": [
+        "tests/file-operations.test.cjs"
+      ]
+    },
+    {
+      "id": 69,
+      "key": "A069",
+      "category": "Files and folders",
+      "name": "Copy a file",
+      "difficulty": 1,
+      "permission": "modify",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Copy report.pdf to my Talby folder."
+        ],
+        "el": [
+          "Αντίγραψε το report.pdf στον φάκελο Talby"
+        ]
+      },
+      "expect": {
+        "type": "files",
+        "op": "copy",
+        "name": "report.pdf",
+        "to": "Talby"
+      },
+      "limitations": "Talby can't see a file you've selected yet, so name it (\"Rename budget.xlsx…\"); for \"this file\" it asks which one. Never replaces a file (picks \"name (2)\" instead) and checks the copy matches. Up to 2 GB.",
+      "dependencies": [
+        "Connected folder"
+      ],
+      "evidence": [
+        "tests/file-operations.test.cjs"
+      ]
+    },
+    {
+      "id": 70,
+      "key": "A070",
+      "category": "Files and folders",
+      "name": "Move a file",
+      "difficulty": 2,
+      "permission": "modify",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Move lab.pdf into my Chemistry folder."
+        ],
+        "el": [
+          "Μετακίνησε το lab.pdf στον φάκελο Chemistry"
+        ]
+      },
+      "expect": {
+        "type": "files",
+        "op": "move",
+        "name": "lab.pdf",
+        "to": "Chemistry"
+      },
+      "limitations": "Talby can't see a file you've selected yet, so name it (\"Rename budget.xlsx…\"); for \"this file\" it asks which one. Needs Read, create & organize access. Never replaces a file; can be undone.",
+      "dependencies": [
+        "Connected folder"
+      ],
+      "evidence": [
+        "tests/file-operations.test.cjs"
+      ]
+    },
+    {
+      "id": 71,
+      "key": "A071",
+      "category": "Files and folders",
+      "name": "Organize files by category",
+      "difficulty": 3,
+      "permission": "modify",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Sort Downloads by type."
+        ],
+        "el": [
+          "Ταξινόμησε τα αρχεία στον φάκελο Downloads ανά τύπο"
+        ]
+      },
+      "expect": {
+        "type": "files",
+        "op": "sort"
+      },
+      "limitations": "Shows the plan first and runs only after \"Go ahead\" (within 2 minutes). Needs organize access. Never replaces a file; can be undone. For \"these documents\" it asks which folder.",
+      "dependencies": [
+        "Connected folder"
+      ],
+      "evidence": [
+        "tests/file-operations.test.cjs"
+      ]
+    },
+    {
+      "id": 72,
+      "key": "A072",
+      "category": "Files and folders",
+      "name": "Batch rename",
+      "difficulty": 2,
+      "permission": "modify",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Number the photos in Holiday."
+        ],
+        "el": [
+          "Αρίθμησε τις φωτογραφίες στον φάκελο Holiday"
+        ]
+      },
+      "expect": {
+        "type": "files",
+        "op": "number",
+        "kind": "images"
+      },
+      "limitations": "Shows the plan first and runs only after \"Go ahead\". Oldest first, named after the folder (Holiday 001.jpg…). Needs organize access; can be undone.",
+      "dependencies": [
+        "Connected folder"
+      ],
+      "evidence": [
+        "tests/file-operations.test.cjs"
+      ]
+    },
+    {
+      "id": 73,
+      "key": "A073",
+      "category": "Files and folders",
+      "name": "Find duplicates",
+      "difficulty": 3,
+      "permission": "privacy",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Find duplicate documents in this folder."
+        ],
+        "el": [
+          "Βρες τα διπλότυπα αρχεία"
+        ]
+      },
+      "expect": {
+        "type": "files",
+        "op": "duplicates"
+      },
+      "limitations": "Compares exact contents (SHA-256) of up to 5,000 files. Lists them; never deletes.",
+      "dependencies": [
+        "Connected folder"
+      ],
+      "evidence": [
+        "tests/file-operations.test.cjs"
+      ]
+    },
+    {
+      "id": 74,
+      "key": "A074",
+      "category": "Files and folders",
+      "name": "Create a ZIP",
+      "difficulty": 1,
+      "permission": "modify",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Compress the Photos folder into a ZIP file."
+        ],
+        "el": [
+          "Συμπίεσε τον φάκελο Photos"
+        ]
+      },
+      "expect": {
+        "type": "files",
+        "op": "zip",
+        "name": "Photos"
+      },
+      "limitations": "Up to 512 MB or 5,000 files. The new ZIP is read back and every file's checksum checked.",
+      "dependencies": [
+        "Connected folder"
+      ],
+      "evidence": [
+        "tests/file-operations.test.cjs"
+      ]
+    },
+    {
+      "id": 75,
+      "key": "A075",
+      "category": "Files and folders",
+      "name": "Extract an archive",
+      "difficulty": 1,
+      "permission": "modify",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Extract archive.zip."
+        ],
+        "el": [
+          "Αποσυμπίεσε το archive.zip"
+        ]
+      },
+      "expect": {
+        "type": "files",
+        "op": "extract",
+        "name": "archive.zip"
+      },
+      "limitations": "Always into a new folder. Refuses unsafe paths, links, encrypted, ZIP64 and zip-bomb archives. Up to 512 MB archives.",
+      "dependencies": [
+        "Connected folder"
+      ],
+      "evidence": [
+        "tests/file-operations.test.cjs"
+      ]
+    },
+    {
+      "id": 76,
+      "key": "A076",
+      "category": "Files and folders",
+      "name": "Convert image format",
+      "difficulty": 2,
+      "permission": "modify",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Convert logo.png to JPG."
+        ],
+        "el": [
+          "Μετάτρεψε το logo.png σε JPEG"
+        ]
+      },
+      "expect": {
+        "type": "files",
+        "op": "image",
+        "edit": "convert",
+        "name": "logo.png",
+        "format": "jpeg"
+      },
+      "limitations": "PNG and JPEG only (HEIC, WEBP, GIF and BMP are refused with a clear message). Saved as a new file; transparent areas become white in JPEG. Needs a folder with Read & create access.",
+      "dependencies": [
+        "Connected folder"
+      ],
+      "evidence": [
+        "tests/images.test.cjs",
+        "scripts/electron-image-check.cjs"
+      ]
+    },
+    {
+      "id": 77,
+      "key": "A077",
+      "category": "Files and folders",
+      "name": "Resize an image",
+      "difficulty": 2,
+      "permission": "modify",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Resize photo.jpg to 800 pixels wide."
+        ],
+        "el": [
+          "Άλλαξε μέγεθος στο photo.jpg σε 800 pixels"
+        ]
+      },
+      "expect": {
+        "type": "files",
+        "op": "image",
+        "edit": "resize",
+        "name": "photo.jpg",
+        "width": 800
+      },
+      "limitations": "PNG and JPEG up to 50 MB and 80 megapixels; new size up to 20,000 pixels a side. By width, height, both, or a percentage. Saved as a new file beside the original.",
+      "dependencies": [
+        "Connected folder"
+      ],
+      "evidence": [
+        "tests/images.test.cjs",
+        "scripts/electron-image-check.cjs"
+      ]
+    },
+    {
+      "id": 78,
+      "key": "A078",
+      "category": "Files and folders",
+      "name": "Rotate an image",
+      "difficulty": 1,
+      "permission": "modify",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Rotate beach.jpg 90 degrees to the right."
+        ],
+        "el": [
+          "Γύρισε τη φωτογραφία παραλία.jpg αριστερά"
+        ]
+      },
+      "expect": {
+        "type": "files",
+        "op": "image",
+        "edit": "rotate"
+      },
+      "limitations": "90°, 180° or 270°. Saved as a new file; the photo's camera orientation tag and other metadata are not copied, and JPEGs are re-encoded at quality 92.",
+      "dependencies": [
+        "Connected folder"
+      ],
+      "evidence": [
+        "tests/images.test.cjs",
+        "scripts/electron-image-check.cjs"
+      ]
+    },
+    {
+      "id": 79,
+      "key": "A079",
+      "category": "Files and folders",
+      "name": "Summarize a PDF",
+      "difficulty": 3,
+      "permission": "privacy",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Summarize report.pdf."
+        ],
+        "el": [
+          "Κάνε μου περίληψη του report.pdf"
+        ]
+      },
+      "expect": {
+        "type": "document-ask",
+        "op": "summarize",
+        "name": "report.pdf"
+      },
+      "limitations": "Text PDFs only; scanned PDFs need text recognition (not yet) and encrypted PDFs are refused. Long documents are summarized from excerpts across the whole file, and the reply says so. Summary quality depends on the AI provider and is not benchmarked.",
+      "dependencies": [
+        "Connected folder",
+        "AI provider (cloud or on-device)"
+      ],
+      "evidence": [
+        "tests/pdf-text.test.cjs",
+        "tests/document-ask.test.cjs"
+      ]
+    },
+    {
+      "id": 80,
+      "key": "A080",
+      "category": "Files and folders",
+      "name": "Compare two documents",
+      "difficulty": 3,
+      "permission": "privacy",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Compare these two versions and tell me what changed."
+        ]
+      },
+      "expect": null,
+      "limitations": "\"Reconcile\" compares two tables by key into a PDF; free-text diff not yet.",
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 81,
+      "key": "A081",
+      "category": "Clipboard and screenshots",
+      "name": "Read the clipboard",
+      "difficulty": 1,
+      "permission": "privacy",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "What's currently copied?"
+        ],
+        "el": [
+          "Τι έχω αντιγράψει;"
+        ]
+      },
+      "expect": {
+        "type": "clipboard",
+        "op": "read"
+      },
+      "limitations": "Reads copied text only when asked; shows up to 2,000 characters. A copied image is named with its size but not read. Live Windows check pending.",
+      "dependencies": [],
+      "evidence": [
+        "tests/clipboard-screenshots.test.cjs"
+      ]
+    },
+    {
+      "id": 82,
+      "key": "A082",
+      "category": "Clipboard and screenshots",
+      "name": "Search clipboard history",
+      "difficulty": 2,
+      "permission": "privacy",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Find the link I copied earlier."
+        ],
+        "el": [
+          "Βρες το link που αντέγραψα"
+        ]
+      },
+      "expect": {
+        "type": "clip-history",
+        "op": "find",
+        "kind": "link"
+      },
+      "limitations": "Off until you say “Turn on clipboard history”. Kept in memory only (30 items, cleared on exit or “Turn off clipboard history”), with a visible on indicator. Skips passwords and items marked private by password managers. Live Windows run pending.",
+      "dependencies": [],
+      "evidence": [
+        "tests/clipboard-history.test.cjs"
+      ]
+    },
+    {
+      "id": 83,
+      "key": "A083",
+      "category": "Clipboard and screenshots",
+      "name": "Restore a previous clipboard item",
+      "difficulty": 2,
+      "permission": "privacy",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Copy the previous text I copied."
+        ],
+        "el": [
+          "Αντέγραψε το προηγούμενο κείμενο που αντέγραψα"
+        ]
+      },
+      "expect": {
+        "type": "clip-history",
+        "op": "copy",
+        "item": 2
+      },
+      "limitations": "Uses the opt-in, memory-only clipboard history from #82. Live Windows run pending.",
+      "dependencies": [],
+      "evidence": [
+        "tests/clipboard-history.test.cjs"
+      ]
+    },
+    {
+      "id": 84,
+      "key": "A084",
+      "category": "Clipboard and screenshots",
+      "name": "Save clipboard to notes",
+      "difficulty": 1,
+      "permission": "privacy",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Save this copied text to my notes."
+        ],
+        "el": [
+          "Αποθήκευσε το αντιγραμμένο κείμενο σε σημείωση"
+        ]
+      },
+      "expect": {
+        "type": "clipboard",
+        "op": "note"
+      },
+      "limitations": "Uses the normal note save: you choose where the file goes, and Talby reads it back.",
+      "dependencies": [],
+      "evidence": [
+        "tests/clipboard-screenshots.test.cjs"
+      ]
+    },
+    {
+      "id": 85,
+      "key": "A085",
+      "category": "Clipboard and screenshots",
+      "name": "Transform clipboard text",
+      "difficulty": 1,
+      "permission": "privacy",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Convert the copied text to uppercase."
+        ],
+        "el": [
+          "Κάνε το αντιγραμμένο κείμενο κεφαλαία"
+        ]
+      },
+      "expect": {
+        "type": "clipboard",
+        "op": "transform",
+        "transform": "upper"
+      },
+      "limitations": "Upper, lower, title and sentence case, tidy spacing, one line, sort lines, remove duplicate lines, remove formatting, and word count. Each change is read back and can be undone once. Live Windows check pending.",
+      "dependencies": [],
+      "evidence": [
+        "tests/clipboard-screenshots.test.cjs"
+      ]
+    },
+    {
+      "id": 86,
+      "key": "A086",
+      "category": "Clipboard and screenshots",
+      "name": "Translate clipboard text",
+      "difficulty": 1,
+      "permission": "privacy",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Translate the copied text into English."
+        ],
+        "el": [
+          "Μετάφρασε το κείμενο που αντέγραψα στα αγγλικά"
+        ]
+      },
+      "expect": {
+        "type": "ai",
+        "fromClipboard": true
+      },
+      "limitations": "The copied text (up to 12,000 characters) is sent to your chosen AI provider as a question; translation quality is the provider's and is not benchmarked here.",
+      "dependencies": [
+        "AI provider"
+      ],
+      "evidence": [
+        "tests/clipboard-screenshots.test.cjs"
+      ]
+    },
+    {
+      "id": 87,
+      "key": "A087",
+      "category": "Clipboard and screenshots",
+      "name": "Summarize clipboard text",
+      "difficulty": 2,
+      "permission": "privacy",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Summarize what I just copied."
+        ],
+        "el": [
+          "Συνόψισε το αντιγραμμένο κείμενο"
+        ]
+      },
+      "expect": {
+        "type": "ai",
+        "fromClipboard": true
+      },
+      "limitations": "The copied text (up to 12,000 characters) is sent to your chosen AI provider; summary quality is not benchmarked here.",
+      "dependencies": [
+        "AI provider"
+      ],
+      "evidence": [
+        "tests/clipboard-screenshots.test.cjs"
+      ]
+    },
+    {
+      "id": 88,
+      "key": "A088",
+      "category": "Clipboard and screenshots",
+      "name": "Pin a clipboard item",
+      "difficulty": 2,
+      "permission": "privacy",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Keep this link in my saved clipboard items."
+        ],
+        "el": [
+          "Καρφίτσωσε αυτόν τον σύνδεσμο στα αποθηκευμένα του πρόχειρου"
+        ]
+      },
+      "expect": {
+        "type": "clip-history",
+        "op": "pin",
+        "item": 1
+      },
+      "limitations": "Pinned items are saved as snippets, so they survive a restart; the rest of the history stays in memory only. Live Windows run pending.",
+      "dependencies": [],
+      "evidence": [
+        "tests/clipboard-history.test.cjs"
+      ]
+    },
+    {
+      "id": 89,
+      "key": "A089",
+      "category": "Clipboard and screenshots",
+      "name": "Take a screenshot",
+      "difficulty": 1,
+      "permission": "privacy",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Take a screenshot."
+        ],
+        "el": [
+          "Τράβα ένα screenshot"
+        ]
+      },
+      "expect": {
+        "type": "screenshot",
+        "target": "screen"
+      },
+      "limitations": "Captures the display under the pointer, hides Talby during the capture, saves a new PNG in Pictures\\Screenshots and reads it back. Live Windows check pending.",
+      "dependencies": [],
+      "evidence": [
+        "tests/clipboard-screenshots.test.cjs"
+      ]
+    },
+    {
+      "id": 90,
+      "key": "A090",
+      "category": "Clipboard and screenshots",
+      "name": "Screenshot one window",
+      "difficulty": 2,
+      "permission": "privacy",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Capture only Chrome."
+        ],
+        "el": [
+          "Τράβα screenshot το Chrome"
+        ]
+      },
+      "expect": {
+        "type": "screenshot",
+        "target": "window",
+        "app": "chrome"
+      },
+      "limitations": "Finds the app's window through the Windows controls helper. A minimized window can't be captured. Live Windows check pending.",
+      "dependencies": [
+        "TalbySystemHost.exe"
+      ],
+      "evidence": [
+        "tests/clipboard-screenshots.test.cjs"
+      ]
+    },
+    {
+      "id": 91,
+      "key": "A091",
+      "category": "Clipboard and screenshots",
+      "name": "Search screenshots",
+      "difficulty": 3,
+      "permission": "privacy",
+      "status": "NOT STARTED",
+      "examples": {
+        "en": [
+          "Find the screenshot containing the Talby logo."
+        ]
+      },
+      "expect": null,
+      "limitations": null,
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 92,
+      "key": "A092",
+      "category": "Clipboard and screenshots",
+      "name": "Text from a screenshot (OCR)",
+      "difficulty": 3,
+      "permission": "privacy",
+      "status": "NOT STARTED",
+      "examples": {
+        "en": [
+          "Read the text in this screenshot."
+        ]
+      },
+      "expect": null,
+      "limitations": null,
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 93,
+      "key": "A093",
+      "category": "Writing",
+      "name": "Dictate into the active application",
+      "difficulty": 2,
+      "permission": "privacy",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Write this into the current text field."
+        ]
+      },
+      "expect": null,
+      "limitations": "Ctrl+Shift+D. Clean-up unit-tested (13 tests); typing helper compiles; live Windows check pending.",
+      "dependencies": [],
+      "evidence": [
+        "tests/dictation.test.cjs"
+      ]
+    },
+    {
+      "id": 94,
+      "key": "A094",
+      "category": "Writing",
+      "name": "Fix spelling and grammar",
+      "difficulty": 1,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Fix the grammar in this paragraph."
+        ]
+      },
+      "expect": null,
+      "limitations": "Language model on text pasted into Talby; no selected-text pickup yet.",
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 95,
+      "key": "A095",
+      "category": "Writing",
+      "name": "Make text more professional",
+      "difficulty": 1,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Make this sound more professional."
+        ]
+      },
+      "expect": null,
+      "limitations": "As 94.",
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 96,
+      "key": "A096",
+      "category": "Writing",
+      "name": "Shorten text",
+      "difficulty": 1,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Make this much shorter."
+        ]
+      },
+      "expect": null,
+      "limitations": "As 94.",
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 97,
+      "key": "A097",
+      "category": "Writing",
+      "name": "Expand text",
+      "difficulty": 1,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Expand this into a detailed explanation."
+        ]
+      },
+      "expect": null,
+      "limitations": "As 94.",
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 98,
+      "key": "A098",
+      "category": "Writing",
+      "name": "Change tone",
+      "difficulty": 1,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Make this friendlier."
+        ]
+      },
+      "expect": null,
+      "limitations": "As 94.",
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 99,
+      "key": "A099",
+      "category": "Writing",
+      "name": "Simplify text",
+      "difficulty": 1,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Explain this in simple words."
+        ]
+      },
+      "expect": null,
+      "limitations": "As 94.",
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 100,
+      "key": "A100",
+      "category": "Writing",
+      "name": "Text to bullet points",
+      "difficulty": 1,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Turn this into a structured list."
+        ]
+      },
+      "expect": null,
+      "limitations": "As 94.",
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 101,
+      "key": "A101",
+      "category": "Writing",
+      "name": "Extract action items",
+      "difficulty": 2,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Find all the tasks mentioned here."
+        ]
+      },
+      "expect": null,
+      "limitations": "As 94.",
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 102,
+      "key": "A102",
+      "category": "Writing",
+      "name": "Generate a title",
+      "difficulty": 1,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Give this document a better title."
+        ]
+      },
+      "expect": null,
+      "limitations": "As 94.",
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 103,
+      "key": "A103",
+      "category": "Writing",
+      "name": "Summarize long text",
+      "difficulty": 1,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Summarize this in five sentences."
+        ]
+      },
+      "expect": null,
+      "limitations": "As 94; local model input is capped at 8 KB.",
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 104,
+      "key": "A104",
+      "category": "Writing",
+      "name": "Translate a document",
+      "difficulty": 2,
+      "permission": "privacy",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Translate contract.docx into Greek."
+        ],
+        "el": [
+          "Μετάφρασε το report.pdf στα αγγλικά"
+        ]
+      },
+      "expect": {
+        "type": "document-ask",
+        "op": "translate"
+      },
+      "limitations": "PDF, Word, Excel and text files in a connected folder. The translation is shown in chat, not saved as a file. Long documents: only the first part (about 5,000 characters) is translated, and the reply says so. Quality depends on the AI provider and is not benchmarked.",
+      "dependencies": [
+        "Connected folder",
+        "AI provider (cloud or on-device)"
+      ],
+      "evidence": [
+        "tests/document-ask.test.cjs"
+      ]
+    },
+    {
+      "id": 105,
+      "key": "A105",
+      "category": "Writing",
+      "name": "Draft an email",
+      "difficulty": 2,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Write an email asking for more information."
+        ]
+      },
+      "expect": null,
+      "limitations": "Text drafted in chat; not placed in a mail client.",
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 106,
+      "key": "A106",
+      "category": "Writing",
+      "name": "Write a quick message",
+      "difficulty": 1,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Write a quick message explaining that I will be late."
+        ],
+        "el": [
+          "Γράψε ένα σύντομο μήνυμα ότι θα αργήσω"
+        ]
+      },
+      "expect": {
+        "type": "ai"
+      },
+      "limitations": "The AI drafts it in the chat; Talby never sends it. Copy it with “Copy that”. Quality depends on the AI provider and is not benchmarked.",
+      "dependencies": [
+        "AI provider (cloud or on-device)"
+      ],
+      "evidence": [
+        "tests/planning.test.cjs"
+      ]
+    },
+    {
+      "id": 107,
+      "key": "A107",
+      "category": "Writing",
+      "name": "Social media copy",
+      "difficulty": 2,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Write a professional LinkedIn announcement."
+        ],
+        "el": [
+          "Γράψε μια επαγγελματική ανάρτηση για το LinkedIn"
+        ]
+      },
+      "expect": {
+        "type": "ai"
+      },
+      "limitations": "Drafted in the chat, never posted. Quality depends on the AI provider and is not benchmarked.",
+      "dependencies": [
+        "AI provider (cloud or on-device)"
+      ],
+      "evidence": [
+        "tests/planning.test.cjs"
+      ]
+    },
+    {
+      "id": 108,
+      "key": "A108",
+      "category": "Writing",
+      "name": "Generate an outline",
+      "difficulty": 1,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Create an outline for this presentation."
+        ],
+        "el": [
+          "Γράψε ένα περίγραμμα για την παρουσίαση"
+        ]
+      },
+      "expect": {
+        "type": "ai"
+      },
+      "limitations": "Drafted in the chat. “This presentation” isn’t read automatically: paste or describe it, or ask about a file with “Summarize deck.pdf”. Quality not benchmarked.",
+      "dependencies": [
+        "AI provider (cloud or on-device)"
+      ],
+      "evidence": [
+        "tests/planning.test.cjs"
+      ]
+    },
+    {
+      "id": 109,
+      "key": "A109",
+      "category": "Writing",
+      "name": "Rewrite selected text in place",
+      "difficulty": 2,
+      "permission": "privacy",
+      "status": "NOT STARTED",
+      "examples": {
+        "en": [
+          "Rewrite only the highlighted paragraph."
+        ]
+      },
+      "expect": null,
+      "limitations": "Needs selection read and replace through the typing helper.",
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 110,
+      "key": "A110",
+      "category": "Writing",
+      "name": "Correct dictated words",
+      "difficulty": 2,
+      "permission": "privacy",
+      "status": "NOT STARTED",
+      "examples": {
+        "en": [
+          "Replace the last sentence with this one."
+        ]
+      },
+      "expect": null,
+      "limitations": null,
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 111,
+      "key": "A111",
+      "category": "Writing",
+      "name": "Save a writing style",
+      "difficulty": 3,
+      "permission": "low",
+      "status": "NOT STARTED",
+      "examples": {
+        "en": [
+          "Save this as my preferred writing style."
+        ]
+      },
+      "expect": null,
+      "limitations": null,
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 112,
+      "key": "A112",
+      "category": "Browser and web research",
+      "name": "Search the web",
+      "difficulty": 2,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Search the web for the latest information about this topic.",
+          "Search in YouTube MrBeast"
+        ],
+        "el": [
+          "Ψάξε στο YouTube mrbeast"
+        ]
+      },
+      "expect": {
+        "type": "search"
+      },
+      "limitations": "Opens the results page of Google or of a named site (YouTube, Wikipedia, Amazon, eBay, Skroutz, GitHub, Reddit, Maps and others). Results are not read back into Talby.",
+      "dependencies": [],
+      "evidence": [
+        "tests/mike-fixes.test.cjs"
+      ]
+    },
+    {
+      "id": 113,
+      "key": "A113",
+      "category": "Browser and web research",
+      "name": "Open search results",
+      "difficulty": 1,
+      "permission": "low",
+      "status": "NOT STARTED",
+      "examples": {
+        "en": [
+          "Open the most relevant result."
+        ]
+      },
+      "expect": null,
+      "limitations": null,
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 114,
+      "key": "A114",
+      "category": "Browser and web research",
+      "name": "Summarize the current page",
+      "difficulty": 2,
+      "permission": "privacy",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Summarize this page."
+        ]
+      },
+      "expect": {
+        "type": "browser-capture",
+        "mode": "brief"
+      },
+      "limitations": "Needs the Chrome bridge and a shared tab.",
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 115,
+      "key": "A115",
+      "category": "Browser and web research",
+      "name": "Questions about the page",
+      "difficulty": 2,
+      "permission": "privacy",
+      "status": "PLANNED",
+      "examples": {
+        "en": [
+          "What are the three most important points here?"
+        ]
+      },
+      "expect": null,
+      "limitations": null,
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 116,
+      "key": "A116",
+      "category": "Browser and web research",
+      "name": "Extract information from a page",
+      "difficulty": 2,
+      "permission": "privacy",
+      "status": "PLANNED",
+      "examples": {
+        "en": [
+          "Find the price and release date on this page."
+        ]
+      },
+      "expect": null,
+      "limitations": null,
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 117,
+      "key": "A117",
+      "category": "Browser and web research",
+      "name": "Compare webpages",
+      "difficulty": 3,
+      "permission": "privacy",
+      "status": "NOT STARTED",
+      "examples": {
+        "en": [
+          "Compare these three products."
+        ]
+      },
+      "expect": null,
+      "limitations": null,
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 118,
+      "key": "A118",
+      "category": "Browser and web research",
+      "name": "Summarize all tabs",
+      "difficulty": 3,
+      "permission": "privacy",
+      "status": "NOT STARTED",
+      "examples": {
+        "en": [
+          "Summarize everything I have open."
+        ]
+      },
+      "expect": null,
+      "limitations": null,
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 119,
+      "key": "A119",
+      "category": "Browser and web research",
+      "name": "Search browser history",
+      "difficulty": 2,
+      "permission": "privacy",
+      "status": "NOT STARTED",
+      "examples": {
+        "en": [
+          "Find the website I visited last week about AI."
+        ]
+      },
+      "expect": null,
+      "limitations": null,
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 120,
+      "key": "A120",
+      "category": "Browser and web research",
+      "name": "Search bookmarks",
+      "difficulty": 2,
+      "permission": "privacy",
+      "status": "NOT STARTED",
+      "examples": {
+        "en": [
+          "Find my saved design references."
+        ]
+      },
+      "expect": null,
+      "limitations": null,
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 121,
+      "key": "A121",
+      "category": "Browser and web research",
+      "name": "Manage tabs",
+      "difficulty": 2,
+      "permission": "modify",
+      "status": "NOT STARTED",
+      "examples": {
+        "en": [
+          "Close the tabs I no longer need."
+        ]
+      },
+      "expect": null,
+      "limitations": null,
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 122,
+      "key": "A122",
+      "category": "Browser and web research",
+      "name": "Group tabs",
+      "difficulty": 2,
+      "permission": "modify",
+      "status": "NOT STARTED",
+      "examples": {
+        "en": [
+          "Group all my Talby research tabs together."
+        ]
+      },
+      "expect": null,
+      "limitations": null,
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 123,
+      "key": "A123",
+      "category": "Browser and web research",
+      "name": "Extract an article's key points",
+      "difficulty": 2,
+      "permission": "privacy",
+      "status": "PLANNED",
+      "examples": {
+        "en": [
+          "Read this article and give me its main arguments."
+        ]
+      },
+      "expect": null,
+      "limitations": null,
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 124,
+      "key": "A124",
+      "category": "Browser and web research",
+      "name": "Verify a claim across sources",
+      "difficulty": 3,
+      "permission": "low",
+      "status": "NOT STARTED",
+      "examples": {
+        "en": [
+          "Check whether this statement is supported by reliable sources."
+        ]
+      },
+      "expect": null,
+      "limitations": null,
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 125,
+      "key": "A125",
+      "category": "Browser and web research",
+      "name": "Multi-source research",
+      "difficulty": 3,
+      "permission": "low",
+      "status": "NOT STARTED",
+      "examples": {
+        "en": [
+          "Research this subject using several reliable sources."
+        ]
+      },
+      "expect": null,
+      "limitations": null,
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 126,
+      "key": "A126",
+      "category": "Browser and web research",
+      "name": "Cited research summary",
+      "difficulty": 3,
+      "permission": "low",
+      "status": "NOT STARTED",
+      "examples": {
+        "en": [
+          "Create a research brief with source links."
+        ]
+      },
+      "expect": null,
+      "limitations": null,
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 127,
+      "key": "A127",
+      "category": "Browser and web research",
+      "name": "Compare competing products",
+      "difficulty": 3,
+      "permission": "low",
+      "status": "NOT STARTED",
+      "examples": {
+        "en": [
+          "Compare these companies by features, pricing, and limitations."
+        ]
+      },
+      "expect": null,
+      "limitations": null,
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 128,
+      "key": "A128",
+      "category": "Browser and web research",
+      "name": "Fill in a web form",
+      "difficulty": 3,
+      "permission": "high",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Fill in this form using the information I provided."
+        ]
+      },
+      "expect": null,
+      "limitations": "One approved field at a time through the Chrome bridge; no multi-field fill.",
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 129,
+      "key": "A129",
+      "category": "Browser and web research",
+      "name": "Review a form before submission",
+      "difficulty": 2,
+      "permission": "high",
+      "status": "NOT STARTED",
+      "examples": {
+        "en": [
+          "Show me everything you entered before I submit it."
+        ]
+      },
+      "expect": null,
+      "limitations": null,
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 130,
+      "key": "A130",
+      "category": "Browser and web research",
+      "name": "Download a public file",
+      "difficulty": 2,
+      "permission": "modify",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Download the PDF from this page."
+        ]
+      },
+      "expect": null,
+      "limitations": "\"Save this page as PDF\" only.",
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 131,
+      "key": "A131",
+      "category": "Browser and web research",
+      "name": "Research report with sources",
+      "difficulty": 4,
+      "permission": "low",
+      "status": "NOT STARTED",
+      "examples": {
+        "en": [
+          "Research this topic and create a detailed report with sources."
+        ]
+      },
+      "expect": null,
+      "limitations": null,
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 132,
+      "key": "A132",
+      "category": "Calendar, tasks and productivity",
+      "name": "Today's schedule",
+      "difficulty": 2,
+      "permission": "privacy",
+      "status": "BLOCKED",
+      "examples": {
+        "en": [
+          "What's on my calendar today?"
+        ]
+      },
+      "expect": null,
+      "limitations": "No calendar connector yet (needs Google/Microsoft sign-in and API approval).",
+      "dependencies": [
+        "calendar/mail connector"
+      ],
+      "evidence": []
+    },
+    {
+      "id": 133,
+      "key": "A133",
+      "category": "Calendar, tasks and productivity",
+      "name": "Upcoming events",
+      "difficulty": 2,
+      "permission": "privacy",
+      "status": "BLOCKED",
+      "examples": {
+        "en": [
+          "What meetings do I have this week?"
+        ]
+      },
+      "expect": null,
+      "limitations": "As 132.",
+      "dependencies": [
+        "calendar/mail connector"
+      ],
+      "evidence": []
+    },
+    {
+      "id": 134,
+      "key": "A134",
+      "category": "Calendar, tasks and productivity",
+      "name": "Find free time",
+      "difficulty": 3,
+      "permission": "privacy",
+      "status": "BLOCKED",
+      "examples": {
+        "en": [
+          "When am I free tomorrow?"
+        ]
+      },
+      "expect": null,
+      "limitations": "As 132.",
+      "dependencies": [
+        "calendar/mail connector"
+      ],
+      "evidence": []
+    },
+    {
+      "id": 135,
+      "key": "A135",
+      "category": "Calendar, tasks and productivity",
+      "name": "Create a calendar event",
+      "difficulty": 2,
+      "permission": "modify",
+      "status": "BLOCKED",
+      "examples": {
+        "en": [
+          "Schedule a meeting for Friday at 3 PM."
+        ]
+      },
+      "expect": null,
+      "limitations": "As 132.",
+      "dependencies": [
+        "calendar/mail connector"
+      ],
+      "evidence": []
+    },
+    {
+      "id": 136,
+      "key": "A136",
+      "category": "Calendar, tasks and productivity",
+      "name": "Move a calendar event",
+      "difficulty": 2,
+      "permission": "modify",
+      "status": "BLOCKED",
+      "examples": {
+        "en": [
+          "Move my meeting to 4 PM."
+        ]
+      },
+      "expect": null,
+      "limitations": "As 132.",
+      "dependencies": [
+        "calendar/mail connector"
+      ],
+      "evidence": []
+    },
+    {
+      "id": 137,
+      "key": "A137",
+      "category": "Calendar, tasks and productivity",
+      "name": "Cancel a calendar event",
+      "difficulty": 2,
+      "permission": "high",
+      "status": "BLOCKED",
+      "examples": {
+        "en": [
+          "Cancel the meeting tomorrow."
+        ]
+      },
+      "expect": null,
+      "limitations": "As 132.",
+      "dependencies": [
+        "calendar/mail connector"
+      ],
+      "evidence": []
+    },
+    {
+      "id": 138,
+      "key": "A138",
+      "category": "Calendar, tasks and productivity",
+      "name": "Add a location",
+      "difficulty": 2,
+      "permission": "modify",
+      "status": "BLOCKED",
+      "examples": {
+        "en": [
+          "Add the office address to that meeting."
+        ]
+      },
+      "expect": null,
+      "limitations": "As 132.",
+      "dependencies": [
+        "calendar/mail connector"
+      ],
+      "evidence": []
+    },
+    {
+      "id": 139,
+      "key": "A139",
+      "category": "Calendar, tasks and productivity",
+      "name": "Find a time for everyone",
+      "difficulty": 3,
+      "permission": "privacy",
+      "status": "BLOCKED",
+      "examples": {
+        "en": [
+          "Find a time when everyone is available."
+        ]
+      },
+      "expect": null,
+      "limitations": "As 132.",
+      "dependencies": [
+        "calendar/mail connector"
+      ],
+      "evidence": []
+    },
+    {
+      "id": 140,
+      "key": "A140",
+      "category": "Calendar, tasks and productivity",
+      "name": "Check conflicts",
+      "difficulty": 2,
+      "permission": "privacy",
+      "status": "BLOCKED",
+      "examples": {
+        "en": [
+          "Do I have any overlapping events?"
+        ]
+      },
+      "expect": null,
+      "limitations": "As 132.",
+      "dependencies": [
+        "calendar/mail connector"
+      ],
+      "evidence": []
+    },
+    {
+      "id": 141,
+      "key": "A141",
+      "category": "Calendar, tasks and productivity",
+      "name": "Reminder at a clock time",
+      "difficulty": 1,
+      "permission": "low",
+      "status": "VERIFIED",
+      "examples": {
+        "en": [
+          "Remind me to study at 6 PM."
+        ],
+        "el": [
+          "Θύμισέ μου να διαβάσω στις 6 το απόγευμα"
+        ]
+      },
+      "expect": {
+        "type": "timer"
+      },
+      "limitations": "Up to 24 hours ahead. A bare hour picks the next of morning or evening. Needs Talby running to notify.",
+      "dependencies": [],
+      "evidence": [
+        "tests/everyday-utilities.test.cjs",
+        "tests/timers.test.cjs"
+      ]
+    },
+    {
+      "id": 142,
+      "key": "A142",
+      "category": "Calendar, tasks and productivity",
+      "name": "Recurring reminder",
+      "difficulty": 2,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Remind me every Sunday to review my week."
+        ],
+        "el": [
+          "Υπενθύμισέ μου κάθε Κυριακή να review my week"
+        ]
+      },
+      "expect": {
+        "type": "recurring",
+        "op": "add",
+        "text": "review my week"
+      },
+      "limitations": "Daily, weekday or weekly reminders that fire while Talby is running; one missed while it was closed fires once when it starts.",
+      "dependencies": [],
+      "evidence": [
+        "tests/productivity.test.cjs"
+      ]
+    },
+    {
+      "id": 143,
+      "key": "A143",
+      "category": "Calendar, tasks and productivity",
+      "name": "Create a task",
+      "difficulty": 1,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Add finish the Talby design to my tasks."
+        ],
+        "el": [
+          "Πρόσθεσε στις εργασίες μου finish the Talby design"
+        ]
+      },
+      "expect": {
+        "type": "task",
+        "op": "add",
+        "title": "finish the Talby design"
+      },
+      "limitations": "A local task list on this computer. It doesn't sync with Microsoft To Do or Google Tasks yet.",
+      "dependencies": [],
+      "evidence": [
+        "tests/productivity.test.cjs"
+      ]
+    },
+    {
+      "id": 144,
+      "key": "A144",
+      "category": "Calendar, tasks and productivity",
+      "name": "Task deadline",
+      "difficulty": 2,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Set the deadline for next Wednesday."
+        ],
+        "el": [
+          "Βάλε προθεσμία την επόμενη Τετάρτη"
+        ]
+      },
+      "expect": {
+        "type": "task",
+        "op": "due",
+        "ref": "last"
+      },
+      "limitations": "Applies to the last task mentioned unless a task is named. Understands weekdays, today/tomorrow, \"in N days\" and dates (day/month).",
+      "dependencies": [],
+      "evidence": [
+        "tests/productivity.test.cjs"
+      ]
+    },
+    {
+      "id": 145,
+      "key": "A145",
+      "category": "Calendar, tasks and productivity",
+      "name": "Complete a task",
+      "difficulty": 1,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Mark that task as finished."
+        ],
+        "el": [
+          "Σημείωσε την εργασία ως ολοκληρωμένη"
+        ]
+      },
+      "expect": {
+        "type": "task",
+        "op": "done",
+        "ref": "last"
+      },
+      "limitations": "\"That task\" means the last task mentioned.",
+      "dependencies": [],
+      "evidence": [
+        "tests/productivity.test.cjs"
+      ]
+    },
+    {
+      "id": 146,
+      "key": "A146",
+      "category": "Calendar, tasks and productivity",
+      "name": "Overdue tasks",
+      "difficulty": 2,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Show me everything overdue."
+        ],
+        "el": [
+          "Δείξε μου τις εκπρόθεσμες εργασίες"
+        ]
+      },
+      "expect": {
+        "type": "task",
+        "op": "list",
+        "filter": "overdue"
+      },
+      "limitations": "Local tasks only.",
+      "dependencies": [],
+      "evidence": [
+        "tests/productivity.test.cjs"
+      ]
+    },
+    {
+      "id": 147,
+      "key": "A147",
+      "category": "Calendar, tasks and productivity",
+      "name": "Prioritize tasks",
+      "difficulty": 2,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Which three tasks should I do first?"
+        ],
+        "el": [
+          "Ποιες εργασίες να κάνω πρώτα"
+        ]
+      },
+      "expect": {
+        "type": "task",
+        "op": "prioritize",
+        "count": 3
+      },
+      "limitations": "Orders by a stated rule (overdue, then soonest deadline, then oldest added). It doesn't judge importance; the answer says so.",
+      "dependencies": [],
+      "evidence": [
+        "tests/productivity.test.cjs"
+      ]
+    },
+    {
+      "id": 148,
+      "key": "A148",
+      "category": "Calendar, tasks and productivity",
+      "name": "Daily plan",
+      "difficulty": 3,
+      "permission": "privacy",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Organize my day based on my calendar and task list."
+        ],
+        "el": [
+          "Οργάνωσε τη μέρα μου"
+        ]
+      },
+      "expect": {
+        "type": "plan-ask",
+        "span": "day"
+      },
+      "limitations": "Uses your Talby tasks and repeating reminders only; calendar events are not included until a calendar is connected (the reply says so). The AI is told not to invent events. Quality not benchmarked.",
+      "dependencies": [
+        "AI provider (cloud or on-device)"
+      ],
+      "evidence": [
+        "tests/planning.test.cjs"
+      ]
+    },
+    {
+      "id": 149,
+      "key": "A149",
+      "category": "Calendar, tasks and productivity",
+      "name": "Weekly plan",
+      "difficulty": 3,
+      "permission": "privacy",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Create a realistic plan for next week."
+        ],
+        "el": [
+          "Οργάνωσε την εβδομάδα μου"
+        ]
+      },
+      "expect": {
+        "type": "plan-ask",
+        "span": "week"
+      },
+      "limitations": "As #148, spread across the weekdays.",
+      "dependencies": [
+        "AI provider (cloud or on-device)"
+      ],
+      "evidence": [
+        "tests/planning.test.cjs"
+      ]
+    },
+    {
+      "id": 150,
+      "key": "A150",
+      "category": "Calendar, tasks and productivity",
+      "name": "Focus session on a task",
+      "difficulty": 2,
+      "permission": "low",
+      "status": "VERIFIED",
+      "examples": {
+        "en": [
+          "Help me focus on this assignment for 40 minutes."
+        ]
+      },
+      "expect": {
+        "type": "timer",
+        "seconds": 2400
+      },
+      "limitations": "A labelled timer.",
+      "dependencies": [],
+      "evidence": [
+        "tests/everyday-utilities.test.cjs",
+        "tests/timers.test.cjs"
+      ]
+    },
+    {
+      "id": 151,
+      "key": "A151",
+      "category": "Calendar, tasks and productivity",
+      "name": "Daily briefing",
+      "difficulty": 3,
+      "permission": "privacy",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Give me a briefing of today's schedule, tasks, and important updates."
+        ],
+        "el": [
+          "Πρωινή ενημέρωση"
+        ]
+      },
+      "expect": {
+        "type": "briefing"
+      },
+      "limitations": "Date, weather for your saved place, overdue and due tasks, today’s reminders and running timers, built on this PC without AI. Calendar and email are listed as not connected. Live Windows check pending.",
+      "dependencies": [],
+      "evidence": [
+        "tests/planning.test.cjs"
+      ]
+    },
+    {
+      "id": 152,
+      "key": "A152",
+      "category": "Email and communication",
+      "name": "Search email",
+      "difficulty": 2,
+      "permission": "privacy",
+      "status": "BLOCKED",
+      "examples": {
+        "en": [
+          "Find the latest email about the project."
+        ]
+      },
+      "expect": null,
+      "limitations": "No mail connector yet (Gmail/Outlook API approval needed).",
+      "dependencies": [
+        "calendar/mail connector"
+      ],
+      "evidence": []
+    },
+    {
+      "id": 153,
+      "key": "A153",
+      "category": "Email and communication",
+      "name": "Summarize a thread",
+      "difficulty": 2,
+      "permission": "privacy",
+      "status": "BLOCKED",
+      "examples": {
+        "en": [
+          "Summarize this conversation."
+        ]
+      },
+      "expect": null,
+      "limitations": "As 152.",
+      "dependencies": [
+        "calendar/mail connector"
+      ],
+      "evidence": []
+    },
+    {
+      "id": 154,
+      "key": "A154",
+      "category": "Email and communication",
+      "name": "Unanswered emails",
+      "difficulty": 2,
+      "permission": "privacy",
+      "status": "BLOCKED",
+      "examples": {
+        "en": [
+          "Show me emails I haven't replied to."
+        ]
+      },
+      "expect": null,
+      "limitations": "As 152.",
+      "dependencies": [
+        "calendar/mail connector"
+      ],
+      "evidence": []
+    },
+    {
+      "id": 155,
+      "key": "A155",
+      "category": "Email and communication",
+      "name": "Draft an email",
+      "difficulty": 2,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Draft an email asking for an update."
+        ]
+      },
+      "expect": null,
+      "limitations": "Drafted as text in chat; no mail-client handoff.",
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 156,
+      "key": "A156",
+      "category": "Email and communication",
+      "name": "Reply to an email",
+      "difficulty": 2,
+      "permission": "privacy",
+      "status": "BLOCKED",
+      "examples": {
+        "en": [
+          "Write a reply to the latest message."
+        ]
+      },
+      "expect": null,
+      "limitations": "As 152.",
+      "dependencies": [
+        "calendar/mail connector"
+      ],
+      "evidence": []
+    },
+    {
+      "id": 157,
+      "key": "A157",
+      "category": "Email and communication",
+      "name": "Prepare a forward",
+      "difficulty": 2,
+      "permission": "privacy",
+      "status": "BLOCKED",
+      "examples": {
+        "en": [
+          "Prepare this email to be forwarded."
+        ]
+      },
+      "expect": null,
+      "limitations": "As 152.",
+      "dependencies": [
+        "calendar/mail connector"
+      ],
+      "evidence": []
+    },
+    {
+      "id": 158,
+      "key": "A158",
+      "category": "Email and communication",
+      "name": "Label emails",
+      "difficulty": 2,
+      "permission": "modify",
+      "status": "BLOCKED",
+      "examples": {
+        "en": [
+          "Label these messages as Talby Research."
+        ]
+      },
+      "expect": null,
+      "limitations": "As 152.",
+      "dependencies": [
+        "calendar/mail connector"
+      ],
+      "evidence": []
+    },
+    {
+      "id": 159,
+      "key": "A159",
+      "category": "Email and communication",
+      "name": "Tasks from emails",
+      "difficulty": 3,
+      "permission": "privacy",
+      "status": "BLOCKED",
+      "examples": {
+        "en": [
+          "Find all the things I need to do from my latest emails."
+        ]
+      },
+      "expect": null,
+      "limitations": "As 152.",
+      "dependencies": [
+        "calendar/mail connector"
+      ],
+      "evidence": []
+    },
+    {
+      "id": 160,
+      "key": "A160",
+      "category": "Email and communication",
+      "name": "Email briefing",
+      "difficulty": 3,
+      "permission": "privacy",
+      "status": "BLOCKED",
+      "examples": {
+        "en": [
+          "Summarize the important messages I received today."
+        ]
+      },
+      "expect": null,
+      "limitations": "As 152.",
+      "dependencies": [
+        "calendar/mail connector"
+      ],
+      "evidence": []
+    },
+    {
+      "id": 161,
+      "key": "A161",
+      "category": "Email and communication",
+      "name": "Draft an announcement",
+      "difficulty": 2,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Write an announcement for this project update."
+        ],
+        "el": [
+          "Γράψε μια ανακοίνωση για την ομάδα"
+        ]
+      },
+      "expect": {
+        "type": "ai"
+      },
+      "limitations": "Drafted in the chat, never sent. Quality not benchmarked.",
+      "dependencies": [
+        "AI provider (cloud or on-device)"
+      ],
+      "evidence": [
+        "tests/planning.test.cjs"
+      ]
+    },
+    {
+      "id": 162,
+      "key": "A162",
+      "category": "Email and communication",
+      "name": "Draft a Slack or Teams message",
+      "difficulty": 2,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Prepare a message for the project channel."
+        ]
+      },
+      "expect": null,
+      "limitations": "Drafted as text; no Slack/Teams connector.",
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 163,
+      "key": "A163",
+      "category": "Email and communication",
+      "name": "Search team channels",
+      "difficulty": 3,
+      "permission": "privacy",
+      "status": "BLOCKED",
+      "examples": {
+        "en": [
+          "Find the latest discussion about this issue."
+        ]
+      },
+      "expect": null,
+      "limitations": "No Slack/Teams connector.",
+      "dependencies": [
+        "calendar/mail connector"
+      ],
+      "evidence": []
+    },
+    {
+      "id": 164,
+      "key": "A164",
+      "category": "Email and communication",
+      "name": "Meeting summary from history",
+      "difficulty": 3,
+      "permission": "privacy",
+      "status": "BLOCKED",
+      "examples": {
+        "en": [
+          "Summarize the decisions made in our latest conversation."
+        ]
+      },
+      "expect": null,
+      "limitations": "As 163.",
+      "dependencies": [
+        "calendar/mail connector"
+      ],
+      "evidence": []
+    },
+    {
+      "id": 165,
+      "key": "A165",
+      "category": "Email and communication",
+      "name": "Prepare a message for approval before sending",
+      "difficulty": 2,
+      "permission": "high",
+      "status": "PLANNED",
+      "examples": {
+        "en": [
+          "Prepare this reply, let me review it, and then ask me before sending."
+        ]
+      },
+      "expect": null,
+      "limitations": "Talby never sends; needs a mail-client handoff.",
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 166,
+      "key": "A166",
+      "category": "Music, media and meetings",
+      "name": "Play or pause music",
+      "difficulty": 1,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Pause my music."
+        ]
+      },
+      "expect": null,
+      "limitations": "Spotify via Windows media session (\"Pause Spotify\"); \"Pause my music\" asks which player.",
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 167,
+      "key": "A167",
+      "category": "Music, media and meetings",
+      "name": "Skip a track",
+      "difficulty": 1,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Play the next song."
+        ]
+      },
+      "expect": null,
+      "limitations": "As 166.",
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 168,
+      "key": "A168",
+      "category": "Music, media and meetings",
+      "name": "What's playing",
+      "difficulty": 1,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "What's playing right now?"
+        ],
+        "el": [
+          "Τι παίζει τώρα;"
+        ]
+      },
+      "expect": {
+        "type": "now-playing"
+      },
+      "limitations": "Read from window titles: Spotify, VLC, and YouTube, Netflix, SoundCloud or Twitch when they're the active browser tab. Live Windows check pending.",
+      "dependencies": [
+        "TalbySystemHost.exe"
+      ],
+      "evidence": [
+        "tests/productivity.test.cjs"
+      ]
+    },
+    {
+      "id": 169,
+      "key": "A169",
+      "category": "Music, media and meetings",
+      "name": "Music volume",
+      "difficulty": 1,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Turn the music down."
+        ]
+      },
+      "expect": {
+        "type": "system",
+        "control": "volume-down"
+      },
+      "limitations": "Changes system volume, not the player's own volume.",
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 170,
+      "key": "A170",
+      "category": "Music, media and meetings",
+      "name": "Search for music",
+      "difficulty": 2,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Find a playlist for studying."
+        ]
+      },
+      "expect": null,
+      "limitations": "\"Find X in Spotify\".",
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 171,
+      "key": "A171",
+      "category": "Music, media and meetings",
+      "name": "Control other media playback",
+      "difficulty": 2,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Pause the video."
+        ],
+        "el": [
+          "Παύσε το βίντεο"
+        ]
+      },
+      "expect": {
+        "type": "media",
+        "key": "play-pause"
+      },
+      "limitations": "Presses the media keys; Windows doesn't confirm the result, so it reports a handoff. Songs and music keep the Spotify flow, or Talby asks which player. Live Windows check pending.",
+      "dependencies": [
+        "TalbySystemHost.exe"
+      ],
+      "evidence": [
+        "tests/productivity.test.cjs"
+      ]
+    },
+    {
+      "id": 172,
+      "key": "A172",
+      "category": "Music, media and meetings",
+      "name": "Meeting briefing",
+      "difficulty": 3,
+      "permission": "privacy",
+      "status": "BLOCKED",
+      "examples": {
+        "en": [
+          "Prepare me for my next meeting using the relevant documents and messages."
+        ]
+      },
+      "expect": null,
+      "limitations": "Needs calendar and mail connectors.",
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 173,
+      "key": "A173",
+      "category": "Music, media and meetings",
+      "name": "Create meeting notes",
+      "difficulty": 2,
+      "permission": "modify",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Create a document for this meeting.",
+          "Write meeting notes for today's planning call as a Word document"
+        ],
+        "el": [
+          "Φτιάξε έγγραφο Word με σημειώσεις της σύσκεψης"
+        ]
+      },
+      "expect": {
+        "type": "deliverable",
+        "format": "docx"
+      },
+      "limitations": "The AI writes the notes from what you tell it or paste; Talby saves a real .docx (headings, lists, tables), reads it back and never overwrites. It does not join or record meetings. Live Windows check pending.",
+      "dependencies": [],
+      "evidence": [
+        "tests/deliverables.test.cjs"
+      ]
+    },
+    {
+      "id": 174,
+      "key": "A174",
+      "category": "Music, media and meetings",
+      "name": "Summarize a transcript",
+      "difficulty": 2,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Summarize this transcript and extract decisions."
+        ]
+      },
+      "expect": null,
+      "limitations": "Language model on pasted transcript; 8 KB local limit.",
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 175,
+      "key": "A175",
+      "category": "Music, media and meetings",
+      "name": "Meeting action items with owners",
+      "difficulty": 3,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "List every task and its assigned owner."
+        ]
+      },
+      "expect": null,
+      "limitations": "As 174.",
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 176,
+      "key": "A176",
+      "category": "Deliverables and agentic work",
+      "name": "Professional document",
+      "difficulty": 3,
+      "permission": "modify",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Create a polished document using these notes."
+        ],
+        "el": [
+          "Φτιάξε ένα επαγγελματικό έγγραφο Word για την ανακύκλωση"
+        ]
+      },
+      "expect": {
+        "type": "deliverable",
+        "format": "docx"
+      },
+      "limitations": "Word (.docx) built on this PC from the AI's answer, with headings, lists and tables. Saved to a connected folder or through a Save dialog, read back to confirm, never overwriting. Opened with LibreOffice in testing; live Word check pending.",
+      "dependencies": [],
+      "evidence": [
+        "tests/deliverables.test.cjs"
+      ]
+    },
+    {
+      "id": 177,
+      "key": "A177",
+      "category": "Deliverables and agentic work",
+      "name": "Create a spreadsheet",
+      "difficulty": 3,
+      "permission": "modify",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Turn this information into a structured spreadsheet.",
+          "Turn sales.csv into an Excel spreadsheet"
+        ],
+        "el": [
+          "Φτιάξε υπολογιστικό φύλλο από το sales.csv"
+        ]
+      },
+      "expect": null,
+      "limitations": "From a CSV/TSV in a connected folder Talby builds the .xlsx itself (no AI). From a description, the AI writes the table and Talby saves it. New file only, read back to confirm. Live Excel check pending.",
+      "dependencies": [],
+      "evidence": [
+        "tests/deliverables.test.cjs"
+      ]
+    },
+    {
+      "id": 178,
+      "key": "A178",
+      "category": "Deliverables and agentic work",
+      "name": "Spreadsheet with formulas",
+      "difficulty": 3,
+      "permission": "modify",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Build a spreadsheet with working formulas and summary metrics."
+        ]
+      },
+      "expect": {
+        "type": "deliverable",
+        "format": "xlsx"
+      },
+      "limitations": "Total, Average, Min and Max rows use real SUM/AVERAGE/MIN/MAX formulas. Only a safe set of functions and plain cell references is written as formulas; links, web calls, DDE and other sheets are refused. Formulas computed correctly in LibreOffice; live Excel check pending.",
+      "dependencies": [],
+      "evidence": [
+        "tests/deliverables.test.cjs"
+      ]
+    },
+    {
+      "id": 179,
+      "key": "A179",
+      "category": "Deliverables and agentic work",
+      "name": "Analyze spreadsheet data",
+      "difficulty": 3,
+      "permission": "privacy",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Analyze this spreadsheet and identify important patterns."
+        ]
+      },
+      "expect": null,
+      "limitations": "CSV/TSV totals and folder reports; Excel read-only text.",
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 180,
+      "key": "A180",
+      "category": "Deliverables and agentic work",
+      "name": "Charts from data",
+      "difficulty": 3,
+      "permission": "modify",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Make a chart from sales.csv",
+          "Create a chart of expenses.csv"
+        ],
+        "el": [
+          "Φτιάξε γράφημα από το sales.csv"
+        ]
+      },
+      "expect": {
+        "type": "files",
+        "op": "chart"
+      },
+      "limitations": "Bar chart from a CSV/TSV in a connected folder: a label column and up to 3 numeric columns, at most 24 bars, saved as a new PNG beside the file. Without a named data file Talby asks for one and never invents numbers. Rendering verified in Electron; live Windows check pending.",
+      "dependencies": [],
+      "evidence": [
+        "tests/deliverables.test.cjs",
+        "scripts/electron-image-check.cjs"
+      ]
+    },
+    {
+      "id": 181,
+      "key": "A181",
+      "category": "Deliverables and agentic work",
+      "name": "Create a presentation",
+      "difficulty": 3,
+      "permission": "modify",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Turn this research into a professional presentation.",
+          "Create a presentation about whales"
+        ],
+        "el": [
+          "Φτιάξε παρουσίαση για την ανακύκλωση"
+        ]
+      },
+      "expect": {
+        "type": "deliverable",
+        "format": "pptx"
+      },
+      "limitations": "PowerPoint (.pptx) with a Talby-styled cover and one slide per section, built on this PC from the AI's outline. No images or speaker notes yet. Opened in LibreOffice; live PowerPoint check pending.",
+      "dependencies": [],
+      "evidence": [
+        "tests/deliverables.test.cjs"
+      ]
+    },
+    {
+      "id": 182,
+      "key": "A182",
+      "category": "Deliverables and agentic work",
+      "name": "Project roadmap",
+      "difficulty": 3,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Create a roadmap for this project."
+        ],
+        "el": [
+          "Φτιάξε μου ένα χρονοδιάγραμμα για το έργο"
+        ]
+      },
+      "expect": {
+        "type": "ai"
+      },
+      "limitations": "Drafted as text in the chat (not a Gantt chart or file). Describe the project or ask about a file first. Quality not benchmarked.",
+      "dependencies": [
+        "AI provider (cloud or on-device)"
+      ],
+      "evidence": [
+        "tests/planning.test.cjs"
+      ]
+    },
+    {
+      "id": 183,
+      "key": "A183",
+      "category": "Deliverables and agentic work",
+      "name": "Notes into a project plan",
+      "difficulty": 3,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Convert these notes into tasks, owners, milestones, and dependencies."
+        ]
+      },
+      "expect": null,
+      "limitations": "Language model on pasted notes; no structured file.",
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 184,
+      "key": "A184",
+      "category": "Deliverables and agentic work",
+      "name": "Market research report",
+      "difficulty": 4,
+      "permission": "low",
+      "status": "NOT STARTED",
+      "examples": {
+        "en": [
+          "Research this market and produce a detailed report with evidence."
+        ]
+      },
+      "expect": null,
+      "limitations": null,
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 185,
+      "key": "A185",
+      "category": "Deliverables and agentic work",
+      "name": "Brief from multiple files",
+      "difficulty": 3,
+      "permission": "privacy",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Use these documents to create one consolidated project brief."
+        ]
+      },
+      "expect": null,
+      "limitations": "Folder brief: up to eight notes into a cited PDF.",
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 186,
+      "key": "A186",
+      "category": "Deliverables and agentic work",
+      "name": "Workflow across applications",
+      "difficulty": 4,
+      "permission": "modify",
+      "status": "NOT STARTED",
+      "examples": {
+        "en": [
+          "Review these project documents, update the project task list, and prepare a status report."
+        ]
+      },
+      "expect": null,
+      "limitations": null,
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 187,
+      "key": "A187",
+      "category": "Deliverables and agentic work",
+      "name": "Multi-step browser workflow",
+      "difficulty": 4,
+      "permission": "modify",
+      "status": "NOT STARTED",
+      "examples": {
+        "en": [
+          "Research these options, compare them, and prepare the final information in a document."
+        ]
+      },
+      "expect": null,
+      "limitations": null,
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 188,
+      "key": "A188",
+      "category": "Deliverables and agentic work",
+      "name": "Parallel subtasks",
+      "difficulty": 4,
+      "permission": "low",
+      "status": "NOT STARTED",
+      "examples": {
+        "en": [
+          "Research the competitors, analyze the market, and prepare the presentation as separate workstreams."
+        ]
+      },
+      "expect": null,
+      "limitations": null,
+      "dependencies": [],
+      "evidence": []
+    },
+    {
+      "id": 189,
+      "key": "A189",
+      "category": "Deliverables and agentic work",
+      "name": "Recurring scheduled task",
+      "difficulty": 4,
+      "permission": "modify",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Every Monday at 9, give me my briefing",
+          "Every weekday at 8am: plan my day",
+          "Every Monday, review the project updates and prepare a weekly report."
+        ],
+        "el": [
+          "Κάθε πρωί στις 8 πρωινή ενημέρωση"
+        ]
+      },
+      "expect": {
+        "type": "schedule",
+        "op": "add"
+      },
+      "limitations": "Runs only requests that change nothing (briefings, weather, plans, questions and summaries), checked when saved and again before each run; anything that would delete, move, send or buy is refused. Runs while Talby is open and idle; a run more than 3 hours late is skipped. Up to 30. The AI has no access to project files unless you name a document. Live Windows check pending.",
+      "dependencies": [],
+      "evidence": [
+        "tests/scheduled.test.cjs"
+      ]
+    },
+    {
+      "id": 190,
+      "key": "A190",
+      "category": "Deliverables and agentic work",
+      "name": "Monitor a topic",
+      "difficulty": 4,
+      "permission": "low",
+      "status": "IMPLEMENTED",
+      "examples": {
+        "en": [
+          "Watch https://example.com/prices and tell me when it changes"
+        ],
+        "el": [
+          "Παρακολούθησε τη σελίδα https://example.com/prices"
+        ]
+      },
+      "expect": {
+        "type": "schedule",
+        "op": "watch"
+      },
+      "limitations": "Watches one web page you name (hourly or daily, 20-second limit, 3 MB cap) and notifies you when its text changes, quoting new sentences. Watching a whole topic across the web is not supported; Talby says so and offers a page watch. Up to 20 pages, while Talby is open. Live Windows check pending.",
+      "dependencies": [],
+      "evidence": [
+        "tests/scheduled.test.cjs"
+      ]
+    }
+  ]
+}

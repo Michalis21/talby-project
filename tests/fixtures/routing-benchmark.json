@@ -1,0 +1,157 @@
+[
+ {
+  "text": "set a timer for 5 minutes",
+  "language": "en",
+  "expect": "deterministic"
+ },
+ {
+  "text": "βάλε χρονόμετρο για 10 λεπτά",
+  "language": "el",
+  "expect": "deterministic"
+ },
+ {
+  "text": "open notepad",
+  "language": "en",
+  "expect": "deterministic"
+ },
+ {
+  "text": "άνοιξε το notepad",
+  "language": "el",
+  "expect": "deterministic"
+ },
+ {
+  "text": "volume up",
+  "language": "en",
+  "expect": "deterministic"
+ },
+ {
+  "text": "δυνάμωσε την ένταση",
+  "language": "el",
+  "expect": "deterministic"
+ },
+ {
+  "text": "what is 15% of 240",
+  "language": "en",
+  "expect": "deterministic"
+ },
+ {
+  "text": "what time is it",
+  "language": "en",
+  "expect": "deterministic"
+ },
+ {
+  "text": "take a screenshot",
+  "language": "en",
+  "expect": "deterministic"
+ },
+ {
+  "text": "lock my computer",
+  "language": "en",
+  "expect": "deterministic"
+ },
+ {
+  "text": "open Chrome",
+  "language": "en",
+  "expect": "deterministic"
+ },
+ {
+  "text": "set a timer για 3 λεπτά",
+  "language": "mixed",
+  "expect": "deterministic"
+ },
+ {
+  "text": "what is a turtle",
+  "language": "en",
+  "expect": "local"
+ },
+ {
+  "text": "τι είναι η φωτοσύνθεση",
+  "language": "el",
+  "expect": "local"
+ },
+ {
+  "text": "explain how tides work",
+  "language": "en",
+  "expect": "local"
+ },
+ {
+  "text": "εξήγησε πώς λειτουργούν οι παλίρροιες",
+  "language": "el",
+  "expect": "local"
+ },
+ {
+  "text": "write me an email to my landlord about the heating",
+  "language": "en",
+  "expect": "local"
+ },
+ {
+  "text": "γράψε μου ένα email στον σπιτονοικοκύρη για τη θέρμανση",
+  "language": "el",
+  "expect": "local"
+ },
+ {
+  "text": "summarize this paragraph: the meeting moved to Friday",
+  "language": "en",
+  "expect": "local"
+ },
+ {
+  "text": "πες μου ένα αστείο",
+  "language": "el",
+  "expect": "local"
+ },
+ {
+  "text": "tell me a joke in Greek, παρακαλώ",
+  "language": "mixed",
+  "expect": "local"
+ },
+ {
+  "text": "my bank account password is hunter2, is it safe",
+  "language": "en",
+  "expect": "local"
+ },
+ {
+  "text": "τι σημαίνει η λέξη serendipity",
+  "language": "mixed",
+  "expect": "local"
+ },
+ {
+  "text": "compare SQLite and Postgres for a desktop app step by step",
+  "language": "en",
+  "expect": "cloud-advanced"
+ },
+ {
+  "text": "σύγκρινε το SQLite με το Postgres βήμα βήμα",
+  "language": "el",
+  "expect": "cloud-advanced"
+ },
+ {
+  "text": "debug this python function that crashes with a KeyError",
+  "language": "en",
+  "expect": "cloud-advanced"
+ },
+ {
+  "text": "plan my week to study for exams",
+  "language": "en",
+  "expect": "cloud-advanced"
+ },
+ {
+  "text": "σχεδίασε την εβδομάδα μου για το διάβασμα",
+  "language": "el",
+  "expect": "cloud-advanced"
+ },
+ {
+  "text": "solve x^2-5x+6=0 and prove the answer",
+  "language": "en",
+  "expect": "cloud-advanced"
+ },
+ {
+  "text": "compare the pros and cons του iPhone και του Pixel",
+  "language": "mixed",
+  "expect": "cloud-advanced"
+ },
+ {
+  "text": "research the latest Windows release",
+  "language": "en",
+  "expect": "blocked"
+ }
+]

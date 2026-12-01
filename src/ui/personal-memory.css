@@ -1,0 +1,128 @@
+.personal-intro,.personal-tabs,.personal-shortcut,.personal-suggestion,.personal-learning,.personal-metrics,.personal-log{font-family:var(--talby-font, Georgia, serif)}.personal-intro{display:flex;gap:16px;align-items:center;margin:3px 0 24px}.personal-symbol{display:grid;place-items:center;width:56px;height:56px;border-radius:18px;background:linear-gradient(145deg,#dbe9ff,#eff3ff);color:#4b77b5;flex-shrink:0}.personal-symbol svg{width:30px;height:30px}.personal-intro p{font-size:18px;letter-spacing:-.4px;line-height:1.4;margin:0}.personal-intro p span{display:block;font-size:11px;line-height:1.6;letter-spacing:0;color:#6b7281;margin-top:6px}.personal-tabs{display:flex;padding:4px;border:1px solid #e5e7ec;background:#eff0f4;border-radius:13px;gap:3px;margin-bottom:18px}.personal-tabs button{flex:1;border-radius:9px;background:transparent;font-size:12px;padding:9px 6px;color:#747987}.personal-tabs .selected{background:white;color:#242733;box-shadow:0 1px 4px #1d254317}.personal-tabs small{font-size:10px;margin-left:3px}.personal-shortcuts{display:grid;gap:10px;margin-bottom:24px}.personal-shortcut,.personal-suggestion{background:#f5f7fb;border:1px solid #e5e8f0;border-radius:20px;padding:18px;display:flex;gap:10px;align-items:center}.personal-shortcut>div:first-child{flex:1;min-width:0}.personal-shortcut b,.personal-suggestion b{font-size:14px;font-weight:600;letter-spacing:-.2px}.personal-shortcut p,.personal-suggestion p{font-size:11px;color:#626b7d;line-height:1.6;margin:6px 0}.personal-shortcut small,.personal-suggestion small{font-size:10px;color:#7f8794}.personal-shortcut-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;max-width:155px}.personal-shortcut-actions button{font-size:11px;padding:8px 10px}.personal-suggestion{display:block;margin-top:12px}.personal-suggestion .field{margin-top:15px}.personal-empty{text-align:center;padding:30px 14px;background:#f7f8fb;border:1px dashed #d9dfeb;border-radius:20px;font-size:16px;line-height:1.6;letter-spacing:-.2px;color:#596477}.personal-empty span{font-size:12px;color:#929aa7;letter-spacing:0}.personal-learning{display:flex;gap:18px;align-items:center}.personal-learning>div{flex:1}.personal-learning b{font-size:13px;font-weight:600}.personal-learning p{font-size:11px;line-height:1.6;color:#697286}.personal-learning button{font-size:11px;flex-shrink:0}.personal-metrics{display:grid;grid-template-columns:repeat(3,1fr);padding:20px 0;gap:10px}.personal-metrics>div{border:1px solid #e6e9ef;border-radius:15px;text-align:center;padding:15px 5px;background:#f8f9fc}.personal-metrics strong{font-size:26px;letter-spacing:-1px;font-weight:500;display:block}.personal-metrics span{font-size:9px;color:#798293}.personal-log{margin:22px 0;font-size:12px}.personal-log summary,.personal-delete summary{cursor:pointer;color:#65738b;padding:10px 0}.personal-log-row{border-bottom:1px solid #e8ebf1;padding:12px 0}.personal-log-row>span{display:block;font-size:11px}.personal-log-row small{font-size:9px;color:#8d94a2}.personal-log-row>div{display:flex;align-items:center;gap:8px;margin-top:5px}.personal-log-row .text-button{font-size:10px}.personal-feedback-category{font-size:10px;max-width:155px;border:1px solid #dde2ec;border-radius:8px;background:#f9fbff;padding:5px}.personal-feedback-saved{font-size:9px;color:#38845d}.personal-delete{font-size:11px;border-top:1px solid #e2e6ee;padding-top:6px}.personal-delete .field{margin-bottom:12px}.personal-delete input{max-width:200px}@media(max-width:480px){.personal-shortcut{display:block}.personal-shortcut-actions{max-width:none;justify-content:flex-start;margin-top:12px}.personal-learning{display:block}.personal-tabs button{font-size:10px}.personal-log-row>div{flex-wrap:wrap}}
+
+.personal-intro p {
+  max-width: 42ch;
+  font-size: 14px;
+  letter-spacing: normal;
+  line-height: 1.55;
+}
+.personal-tabs { margin-block-end: 16px; }
+.personal-tabs button {
+  min-block-size: 44px;
+  font-size: 12px;
+  line-height: 1.25;
+}
+.personal-tabs button:focus-visible,
+.personal-panels :is(summary, input, select, textarea, button):focus-visible {
+  outline: 2px solid var(--talby-control, currentColor);
+  outline-offset: 2px;
+}
+.personal-status:empty { margin: 0; }
+.personal-replay { margin-block: 8px; }
+.personal-panels [hidden] { display: none; }
+.personal-shortcut :is(b, p),
+.personal-suggestion b { overflow-wrap: anywhere; }
+.personal-shortcut-actions {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  align-items: start;
+  max-width: none;
+}
+.personal-shortcut-actions button {
+  min-block-size: 36px;
+  font-size: 12px;
+}
+.personal-shortcut-actions [data-rollback] { grid-column: span 2; }
+#shortcut-form-title {
+  font-size: 16px;
+  font-weight: 600;
+  margin-block: 0 8px;
+}
+.personal-remove-confirmation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--talby-control, currentColor);
+  border-radius: 12px;
+}
+.personal-remove-confirmation p {
+  flex: 1 1 12ch;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.personal-metrics strong,
+.memory-transfer-meta [data-count] { font-variant-numeric: tabular-nums; }
+.personal-metrics span { font-size: 11px; }
+.personal-log-row :is(small, .text-button, select, .personal-feedback-saved) { font-size: 12px; }
+
+.memory-transfer {
+  margin-block: 20px;
+  border-block: 1px solid var(--talby-control, currentColor);
+}
+.memory-transfer summary {
+  min-block-size: 44px;
+  padding-block: 12px;
+  box-sizing: border-box;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.memory-transfer-body { padding-block-end: 16px; }
+.memory-transfer-body .field { margin-block: 16px 8px; }
+.memory-transfer-body textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  resize: vertical;
+  min-block-size: 72px;
+  max-block-size: 320px;
+  padding: 8px 12px;
+  font: inherit;
+  line-height: 1.5;
+  color: inherit;
+  background: var(--talby-base, transparent);
+  border: 1px solid var(--talby-control, currentColor);
+  border-radius: 8px;
+}
+.memory-transfer-body [data-manual] { margin-block-start: 8px; }
+.memory-transfer-meta,
+.memory-transfer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-block-start: 8px;
+}
+.memory-transfer-meta { justify-content: space-between; }
+.memory-transfer-meta small {
+  font-size: 12px;
+  color: var(--talby-silver, inherit);
+}
+.memory-transfer [role=status]:empty { margin: 0; }
+.memory-transfer-results {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.memory-transfer-results li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 8px;
+  border-block-start: 1px solid var(--talby-line, currentColor);
+}
+.memory-transfer-results span { overflow-wrap: anywhere; }
+.memory-transfer-results button { flex-shrink: 0; min-block-size: 36px; }
+.memory-transfer-results [data-saved] span { color: var(--talby-positive, inherit); }
+
+@media (max-width: 480px) {
+  .personal-intro { gap: 12px; }
+  .personal-symbol { width: 44px; height: 44px; border-radius: 12px; }
+  .personal-symbol svg { width: 24px; height: 24px; }
+  .personal-shortcut-actions { justify-content: start; }
+  .personal-tabs button { padding-inline: 4px; }
+  .personal-metrics { gap: 8px; }
+}

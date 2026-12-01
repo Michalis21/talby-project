@@ -1,0 +1,205 @@
+'use strict';
+// Deterministic everyday answers that never need a language model: percentages,
+// unit conversions, date arithmetic, world clock and random choices. Each returns
+// {type:'calculation', result} like the calculator, so it is answered locally and
+// instantly. Anything this module is unsure about returns null and goes elsewhere.
+const {randomInt}=require('node:crypto');
+
+const fold=s=>s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[’']/g,"'").replace(/[?!;\u037e]+$/,'').replace(/\.$/,'').replace(/\s+/g,' ').trim();
+const isGreek=s=>/[Ͱ-Ͽ]/.test(s);
+const num=v=>Number(String(v).replace(',','.'));
+function fmt(n,greek,max=4){
+  if(!Number.isFinite(n))return String(n);
+  const r=Math.abs(n)>=1e15||(Math.abs(n)<1e-6&&n!==0)?n.toExponential(3):Number(n.toFixed(max)).toLocaleString(greek?'el-GR':'en-US',{maximumFractionDigits:max});
+  return r;
+}
+// Find a folded token in the original text so replies keep the user's spelling and accents.
+function asWritten(original,token){
+  const pattern=[...token].map(c=>/\s/.test(c)?'\\s+':c.replace(/[.*+?^${}()|[\]\\/]/g,'\\$&')+'\\p{M}*').join('');
+  const m=original.normalize('NFD').match(new RegExp('(?<![\\p{L}\\p{N}])'+pattern+'(?![\\p{L}])','iu'));
+  return m?m[0].normalize('NFC'):token;
+}
+let ORIGINAL='';
+const answer=result=>({type:'calculation',result});
+const NUMBER='(-?\\d+(?:[.,]\\d+)?)';
+
+// ---- Percentages ----------------------------------------------------------
+function percentages(s,greek){
+  let m;
+  if((m=s.match(new RegExp(`^(?:what(?: is|'s)|how much is|calculate|ποσο (?:ειναι|κανει) (?:το )?)?\\s*${NUMBER}\\s?%\\s(?:of|του|απο)\\s${NUMBER}$`)))){
+    const v=num(m[1])/100*num(m[2]);return answer(`${fmt(num(m[1]),greek)}% ${greek?'του':'of'} ${fmt(num(m[2]),greek)} ${greek?'είναι':'is'} ${fmt(v,greek)}.`);
+  }
+  if((m=s.match(new RegExp(`^(?:what(?: is|'s) )?(?:the )?percent(?:age)? (increase|decrease|change|difference) (?:from|between) ${NUMBER} (?:to|and) ${NUMBER}$`)))||
+     (m=s.match(new RegExp(`^(?:ποση ειναι η |ποια ειναι η )?ποσοστιαια (αυξηση|μειωση|μεταβολη|διαφορα) (?:απο|μεταξυ) (?:το )?${NUMBER} (?:σε|στο|και) (?:το )?${NUMBER}$`)))){
+    const a=num(m[2]),b=num(m[3]);if(a===0)return answer(greek?'Η ποσοστιαία μεταβολή από το μηδέν δεν ορίζεται.':'A percentage change from zero is undefined.');
+    const p=(b-a)/Math.abs(a)*100;
+    return answer(greek?`Από ${fmt(a,true)} σε ${fmt(b,true)}: ${p>=0?'αύξηση':'μείωση'} ${fmt(Math.abs(p),true,2)}%.`:`From ${fmt(a)} to ${fmt(b)} is a ${fmt(Math.abs(p),false,2)}% ${p>=0?'increase':'decrease'}.`);
+  }
+  if((m=s.match(new RegExp(`^${NUMBER} is what percent(?:age)? of ${NUMBER}$`)))||(m=s.match(new RegExp(`^what percent(?:age)? (?:of ${NUMBER} is ${NUMBER})$`)))){
+    let part=num(m[1]),whole=num(m[2]);if(/^what/.test(s))[part,whole]=[whole,part];
+    if(whole===0)return answer('A percentage of zero is undefined.');
+    return answer(`${fmt(part)} is ${fmt(part/whole*100,false,2)}% of ${fmt(whole)}.`);
+  }
+  return null;
+}
+
+// ---- Units ----------------------------------------------------------------
+// factor converts to the base unit of the dimension.
+const UNITS={};
+function unit(dim,factor,names){for(const n of names)UNITS[n]={dim,factor,name:names[0]};}
+unit('length',0.001,['millimeters','millimeter','millimetres','millimetre','mm','χιλιοστα','χιλιοστο']);
+unit('length',0.01,['centimeters','centimeter','centimetres','centimetre','cm','εκατοστα','εκατοστο']);
+unit('length',1,['meters','meter','metres','metre','m','μετρα','μετρο']);
+unit('length',1000,['kilometers','kilometer','kilometres','kilometre','km','χιλιομετρα','χιλιομετρο']);
+unit('length',0.0254,['inches','inch','in','ιντσες','ιντσα']);
+unit('length',0.3048,['feet','foot','ft','ποδια','ποδι']);
+unit('length',0.9144,['yards','yard','yd','γιαρδες']);
+unit('length',1609.344,['miles','mile','mi','μιλια','μιλι']);
+unit('mass',0.001,['grams','gram','g','γραμμαρια','γραμμαριο']);
+unit('mass',1,['kilograms','kilogram','kilos','kilo','kg','κιλα','κιλο']);
+unit('mass',0.028349523125,['ounces','ounce','oz','ουγκιες']);
+unit('mass',0.45359237,['pounds','pound','lbs','lb','λιβρες','λιβρα']);
+unit('mass',6.35029318,['stone','stones']);
+unit('volume',0.001,['milliliters','milliliter','millilitres','ml','χιλιοστολιτρα']);
+unit('volume',1,['liters','liter','litres','litre','l','λιτρα','λιτρο']);
+unit('volume',3.785411784,['gallons','gallon','gal','γαλονια']);
+unit('volume',0.0295735295625,['fluid ounces','fluid ounce','fl oz']);
+unit('volume',0.2365882365,['cups','cup','φλιτζανια']);
+unit('speed',1/3.6,['kilometers per hour','km/h','kph','χιλιομετρα την ωρα']);
+unit('speed',0.44704,['miles per hour','mph','μιλια την ωρα']);
+unit('speed',1,['meters per second','m/s']);
+unit('speed',0.514444,['knots','knot','κομβοι']);
+unit('data',1,['bytes','byte','b']);
+unit('data',1e3,['kilobytes','kilobyte','kb']);unit('data',1e6,['megabytes','megabyte','mb']);unit('data',1e9,['gigabytes','gigabyte','gb']);unit('data',1e12,['terabytes','terabyte','tb']);
+unit('area',1,['square meters','square metres','m2','τετραγωνικα μετρα','τ.μ.']);
+unit('area',0.09290304,['square feet','sq ft','ft2','τετραγωνικα ποδια']);
+unit('area',4046.8564224,['acres','acre']);unit('area',10000,['hectares','hectare','εκταρια']);unit('area',1000,['stremmata','stremma','στρεμματα','στρεμμα']);
+const TEMPS={celsius:'C',c:'C','°c':'C','degrees celsius':'C','βαθμους κελσιου':'C','κελσιου':'C',fahrenheit:'F',f:'F','°f':'F','degrees fahrenheit':'F','φαρενατι':'F','βαθμους φαρενατι':'F',kelvin:'K',k:'K'};
+const unitAlternation=Object.keys({...UNITS,...TEMPS}).sort((a,b)=>b.length-a.length).map(u=>u.replace(/[.*+?^${}()|[\]\\/]/g,'\\$&')).join('|');
+// "square root of 144", "τετραγωνικη ριζα του 2": exact for perfect squares, otherwise rounded.
+function roots(s,greek){
+  const m=s.match(new RegExp(`^(?:what(?: is|'s) )?(?:the )?(square|cube) root of ${NUMBER}$|^(?:ποια ειναι η |ποση ειναι η )?(τετραγωνικη|κυβικη) ριζα (?:του |απο )?${NUMBER}$`));
+  if(!m)return null;
+  const cube=m[1]==='cube'||m[3]==='κυβικη',value=num(m[2]??m[4]);
+  if(!cube&&value<0)return answer(greek?'Οι αρνητικοί αριθμοί δεν έχουν πραγματική τετραγωνική ρίζα.':'Negative numbers have no real square root.');
+  const r=cube?Math.cbrt(value):Math.sqrt(value);
+  return answer(`${cube?'∛':'√'}${fmt(value,greek,6)} = ${fmt(r,greek,6)}`);
+}
+function units(s,greek){
+  // "how many ounces in a pound" = "how many ounces in 1 pound".
+  s=s.replace(/^(how many .{1,30}? (?:are )?(?:in|per)) (?:an?|one) /,'$1 1 ');
+  const re=new RegExp(`^(?:convert |how (?:many|much) (?:is )?|what(?: is|'s) |μετατρεψε |ποσα? (?:ειναι )?|ποσο (?:ειναι )?)?${NUMBER} ?(?:degrees )?(${unitAlternation}) (?:to|in|into|σε|στα|στους|ειναι σε) (?:degrees )?(${unitAlternation})$`);
+  let m=s.match(re);
+  // "how many centimeters are in 12 inches"
+  if(!m){const r=s.match(new RegExp(`^how many (${unitAlternation}) (?:are )?(?:in|is) ${NUMBER} ?(${unitAlternation})$`));if(r)m=[r[0],r[2],r[3],r[1]];}
+  if(!m)return null;
+  const value=num(m[1]),from=m[2],to=m[3];
+  if(TEMPS[from]&&TEMPS[to]){
+    const c=TEMPS[from]==='C'?value:TEMPS[from]==='F'?(value-32)*5/9:value-273.15;
+    const out=TEMPS[to]==='C'?c:TEMPS[to]==='F'?c*9/5+32:c+273.15;
+    const sym=x=>x==='K'?' K':'°'+x;
+    return answer(`${fmt(value,greek,2)}${sym(TEMPS[from])} = ${fmt(out,greek,2)}${sym(TEMPS[to])}`);
+  }
+  const a=UNITS[from],b=UNITS[to];
+  if(!a||!b)return null;
+  if(a.dim!==b.dim)return answer(greek?'Αυτές οι μονάδες μετρούν διαφορετικά πράγματα και δεν μετατρέπονται.':`${a.name} and ${b.name} measure different things, so they can't be converted.`);
+  const out=value*a.factor/b.factor;
+  return answer(`${fmt(value,greek)} ${asWritten(ORIGINAL,from)} = ${fmt(out,greek)} ${asWritten(ORIGINAL,to)}`+(a.dim==='data'?(greek?' (δεκαδικές μονάδες)':' (decimal units)'):''));
+}
+
+// ---- Dates ----------------------------------------------------------------
+const EN_DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+function dateText(d,greek,timeZone){return d.toLocaleDateString(greek?'el-GR':'en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric',...(timeZone?{timeZone}:{})});}
+const MONTHS={january:0,jan:0,february:1,feb:1,march:2,mar:2,april:3,apr:3,may:4,june:5,jun:5,july:6,jul:6,august:7,aug:7,september:8,sep:8,sept:8,october:9,oct:9,november:10,nov:10,december:11,dec:11,ιανουαριου:0,φεβρουαριου:1,μαρτιου:2,απριλιου:3,μαιου:4,ιουνιου:5,ιουλιου:6,αυγουστου:7,σεπτεμβριου:8,οκτωβριου:9,νοεμβριου:10,δεκεμβριου:11};
+const HOLIDAYS={christmas:[11,25],'christmas day':[11,25],'new year':[0,1],"new year's day":[0,1],'new years day':[0,1],'halloween':[9,31],'valentine\'s day':[1,14],'valentines day':[1,14],χριστουγεννα:[11,25],πρωτοχρονια:[0,1]};
+function startOfDay(d){const x=new Date(d);x.setHours(0,0,0,0);return x;}
+function parseDate(text,now){
+  let m;text=text.replace(/^(?:the )?/,'');
+  if(Object.hasOwn(HOLIDAYS,text)){const [mo,da]=HOLIDAYS[text];let d=new Date(now.getFullYear(),mo,da);if(startOfDay(d)<startOfDay(now))d=new Date(now.getFullYear()+1,mo,da);return d;}
+  if((m=text.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/)))return valid(new Date(+m[1],+m[2]-1,+m[3]),+m[2]-1,+m[3]);
+  if((m=text.match(/^(\d{1,2})[/.](\d{1,2})[/.](\d{4})$/)))return valid(new Date(+m[3],+m[2]-1,+m[1]),+m[2]-1,+m[1]); // day first (Europe)
+  if((m=text.match(/^(\d{1,2})(?:st|nd|rd|th)? (?:of )?([a-zα-ω]+)(?: (\d{4}))?$/))&&Object.hasOwn(MONTHS,m[2]))return nextOrYear(+m[1],MONTHS[m[2]],m[3],now);
+  if((m=text.match(/^([a-z]+) (\d{1,2})(?:st|nd|rd|th)?(?:,? (\d{4}))?$/))&&Object.hasOwn(MONTHS,m[1]))return nextOrYear(+m[2],MONTHS[m[1]],m[3],now);
+  return null;
+}
+function valid(d,month,day){return d.getMonth()===month&&d.getDate()===day?d:null;}
+function nextOrYear(day,month,year,now){if(year)return valid(new Date(+year,month,day),month,day);let d=valid(new Date(now.getFullYear(),month,day),month,day);if(d&&startOfDay(d)<startOfDay(now))d=valid(new Date(now.getFullYear()+1,month,day),month,day);return d;}
+const UNIT_DAYS={day:1,days:1,week:7,weeks:7,ημερες:1,μερες:1,μερα:1,ημερα:1,εβδομαδες:7,εβδομαδα:7};
+function dates(s,greek,now){
+  let m;
+  if(/^(?:what(?: is|'s) (?:the )?(?:date )?today(?:'s date)?|what(?: is|'s) (?:the |today's )date(?: today)?|what day is (?:it )?today|what day is it|which day is (?:it|today)(?: today)?|what(?: is|'s) today|what day of the week is (?:it|today)|what(?: is|'s) (?:the )?day today|today's date|τι μερα ειναι(?: σημερα)?|τι ημερομηνια (?:εχουμε|ειναι)(?: σημερα)?|ποια ειναι η ημερομηνια σημερα|τι μερα ειναι σημερα)$/.test(s))
+    return answer((greek?'Σήμερα είναι ':'Today is ')+dateText(now,greek)+'.');
+  if((m=s.match(/^(?:what (?:date|day) (?:is|will it be|was it|was) )?(\d{1,4}) (days?|weeks?|months?|years?|ημερες|μερες|μερα|εβδομαδες|εβδομαδα|μηνες|μηνα|χρονια) (from (?:today|now)|after today|ago|before today|απο σημερα|απο τωρα|πριν)$/))||
+     (m=s.match(/^(?:τι ημερομηνια (?:θα )?ειναι|ποια ημερομηνια ειναι) (?:σε |σε )?(\d{1,4}) (ημερες|μερες|εβδομαδες|μηνες|χρονια)(?: απο σημερα)?()$/))){
+    const n=+m[1],u=m[2],past=/ago|before|πριν/.test(m[3]||'');if(n>36500)return null;
+    const d=new Date(now);const sign=past?-1:1;
+    if(/^month|^μην/.test(u))d.setMonth(d.getMonth()+sign*n);else if(/^year|^χρον/.test(u))d.setFullYear(d.getFullYear()+sign*n);else d.setDate(d.getDate()+sign*n*(UNIT_DAYS[u]||(/week|εβδομ/.test(u)?7:1)));
+    return answer(dateText(d,greek)+'.');
+  }
+  if((m=s.match(/^how many (days|weeks) (?:are there )?(?:until|till|to|before) (.+)$/))||(m=s.match(/^ποσες (μερες|ημερες|εβδομαδες) (?:μενουν )?(?:μεχρι|ως) (?:τα |την |τη |το )?(.+)$/))){
+    const d=parseDate(m[2],now);if(!d)return null;const days=Math.round((startOfDay(d)-startOfDay(now))/86400000);
+    if(days<0)return answer(greek?'Αυτή η ημερομηνία έχει περάσει.':'That date has already passed.');
+    const weeks=/week|εβδομ/.test(m[1]);const val=weeks?fmt(days/7,greek,1):String(days);
+    return answer(greek?`${val} ${weeks?'εβδομάδες':'μέρες'} μέχρι ${dateText(d,true)}.`:`${val} ${weeks?'weeks':days===1?'day':'days'} until ${dateText(d,false)}.`);
+  }
+  if((m=s.match(/^what day (?:of the week )?(?:is|was|will be) (.+)$/))||(m=s.match(/^τι μερα (?:ειναι|ηταν|θα ειναι) (?:η |στις )?(.+)$/))){
+    const d=parseDate(m[1],now);if(!d)return null;return answer(dateText(d,greek)+'.');
+  }
+  return null;
+}
+
+// ---- World clock ----------------------------------------------------------
+const CITIES={
+  'new york':'America/New_York','nyc':'America/New_York','νεα υορκη':'America/New_York','boston':'America/New_York','washington':'America/New_York','miami':'America/New_York','toronto':'America/Toronto','montreal':'America/Toronto',
+  'chicago':'America/Chicago','σικαγο':'America/Chicago','houston':'America/Chicago','dallas':'America/Chicago','mexico city':'America/Mexico_City','denver':'America/Denver',
+  'los angeles':'America/Los_Angeles','la':'America/Los_Angeles','λος αντζελες':'America/Los_Angeles','san francisco':'America/Los_Angeles','san fransisco':'America/Los_Angeles','seattle':'America/Los_Angeles','vancouver':'America/Vancouver',
+  'sao paulo':'America/Sao_Paulo','rio':'America/Sao_Paulo','buenos aires':'America/Argentina/Buenos_Aires','bogota':'America/Bogota','lima':'America/Lima','santiago':'America/Santiago',
+  'london':'Europe/London','λονδινο':'Europe/London','dublin':'Europe/Dublin','lisbon':'Europe/Lisbon','λισαβονα':'Europe/Lisbon','reykjavik':'Atlantic/Reykjavik',
+  'paris':'Europe/Paris','παρισι':'Europe/Paris','berlin':'Europe/Berlin','βερολινο':'Europe/Berlin','munich':'Europe/Berlin','frankfurt':'Europe/Berlin','madrid':'Europe/Madrid','μαδριτη':'Europe/Madrid','barcelona':'Europe/Madrid','rome':'Europe/Rome','ρωμη':'Europe/Rome','milan':'Europe/Rome','amsterdam':'Europe/Amsterdam','brussels':'Europe/Brussels','βρυξελλες':'Europe/Brussels','vienna':'Europe/Vienna','βιεννη':'Europe/Vienna','zurich':'Europe/Zurich','geneva':'Europe/Zurich','stockholm':'Europe/Stockholm','oslo':'Europe/Oslo','copenhagen':'Europe/Copenhagen','prague':'Europe/Prague','warsaw':'Europe/Warsaw','budapest':'Europe/Budapest',
+  'athens':'Europe/Athens','αθηνα':'Europe/Athens','thessaloniki':'Europe/Athens','θεσσαλονικη':'Europe/Athens','nicosia':'Asia/Nicosia','λευκωσια':'Asia/Nicosia','cyprus':'Asia/Nicosia','κυπρο':'Asia/Nicosia','κυπρος':'Asia/Nicosia','sofia':'Europe/Sofia','σοφια':'Europe/Sofia','bucharest':'Europe/Bucharest','helsinki':'Europe/Helsinki','kyiv':'Europe/Kyiv','kiev':'Europe/Kyiv','istanbul':'Europe/Istanbul','κωνσταντινουπολη':'Europe/Istanbul','moscow':'Europe/Moscow','μοσχα':'Europe/Moscow',
+  'cairo':'Africa/Cairo','καιρο':'Africa/Cairo','johannesburg':'Africa/Johannesburg','lagos':'Africa/Lagos','nairobi':'Africa/Nairobi','tel aviv':'Asia/Jerusalem','jerusalem':'Asia/Jerusalem','dubai':'Asia/Dubai','ντουμπαι':'Asia/Dubai','abu dhabi':'Asia/Dubai','riyadh':'Asia/Riyadh','tehran':'Asia/Tehran',
+  'karachi':'Asia/Karachi','delhi':'Asia/Kolkata','new delhi':'Asia/Kolkata','mumbai':'Asia/Kolkata','bangalore':'Asia/Kolkata','india':'Asia/Kolkata','dhaka':'Asia/Dhaka','bangkok':'Asia/Bangkok','μπανγκοκ':'Asia/Bangkok','jakarta':'Asia/Jakarta','singapore':'Asia/Singapore','σινγκαπουρη':'Asia/Singapore','kuala lumpur':'Asia/Kuala_Lumpur','hong kong':'Asia/Hong_Kong','χονγκ κονγκ':'Asia/Hong_Kong','beijing':'Asia/Shanghai','πεκινο':'Asia/Shanghai','shanghai':'Asia/Shanghai','taipei':'Asia/Taipei','manila':'Asia/Manila','seoul':'Asia/Seoul','σεουλ':'Asia/Seoul','tokyo':'Asia/Tokyo','τοκιο':'Asia/Tokyo','osaka':'Asia/Tokyo',
+  'sydney':'Australia/Sydney','σιδνεϋ':'Australia/Sydney','σιδνει':'Australia/Sydney','melbourne':'Australia/Melbourne','μελβουρνη':'Australia/Melbourne','brisbane':'Australia/Brisbane','perth':'Australia/Perth','auckland':'Pacific/Auckland','honolulu':'Pacific/Honolulu','hawaii':'Pacific/Honolulu',
+};
+function clockText(now,zone,greek){return now.toLocaleTimeString(greek?'el-GR':'en-GB',{hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:zone});}
+function dayDiff(now,zone,localZone){const f=z=>now.toLocaleDateString('en-CA',{timeZone:z});const a=f(zone),b=f(localZone);return a===b?0:a>b?1:-1;}
+function worldClock(s,greek,now,localZone){
+  let m=s.match(/^(?:what(?: is|'s) the )?(?:current )?(?:local )?time (?:is it )?(?:in|at) (.+?)(?: (?:right )?now)?$/)||s.match(/^what time is it (?:in|at) (.+?)(?: (?:right )?now)?$/)||s.match(/^(?:τι ωρα ειναι|ποια ειναι η ωρα|τι ωρα εχει) (?:τωρα )?(?:στη |στην |στο |στον |στα |στις |στους |σε )(.+?)(?: τωρα)?$/);
+  if(m){const city=m[1].replace(/^(?:the )/,'');const zone=CITIES[city];if(!zone)return null;
+    const label=asWritten(ORIGINAL,city).replace(/(^|\s)\p{L}/gu,c=>c.toLocaleUpperCase());const d=dayDiff(now,zone,localZone);
+    const day=d===0?'':greek?(d>0?' (αύριο)':' (χθες)'):(d>0?' (tomorrow)':' (yesterday)');
+    return answer(greek?`${label}: ${clockText(now,zone,true)}${day}.`:`It's ${clockText(now,zone,false)} in ${label}${day}.`);
+  }
+  if(/^(?:what time is it|what(?: is|'s) the time|τι ωρα ειναι|time|the time|current time|ωρα|τι ωρα)(?: now| τωρα)?$/.test(s))return answer((greek?'Η ώρα είναι ':'It\'s ')+clockText(now,localZone,greek)+'.');
+  return null;
+}
+
+const SPLIT=/\s*[,;]\s*(?:(?:or|and|ή|η|και)\s+)?|\s+(?:or|and|ή|η|και)\s+/;
+// ---- Random ---------------------------------------------------------------
+function random(s,greek,pick){
+  let m;s=s.replace(/\s+(?:randomly|at random|τυχαια)(?=\s*:|$)/,'');
+  if(/^(?:flip|toss) a coin$|^(?:στριψε|ριξε) (?:ενα )?(?:κερμα|νομισμα)$|^κορωνα (?:η|ή) γραμματα$/.test(s))return answer(pick(2)?(greek?'Γράμματα.':'Tails.'):(greek?'Κορώνα.':'Heads.'));
+  if((m=s.match(/^roll (?:a|one|two|three|\d) (?:die|dice|d6)$|^roll (?:the )?dice$|^ριξε (?:ενα |δυο )?ζαρια?$/))){const n=/two|δυο|2/.test(s)?2:/three|3/.test(s)?3:1;const r=Array.from({length:n},()=>pick(6)+1);return answer(r.join(', ')+(n>1?` (${greek?'σύνολο':'total'} ${r.reduce((a,b)=>a+b,0)})`:'')+'.');}
+  if((m=s.match(/^(?:(?:pick|give me|choose|generate|think of|tell me)(?: me)? a (?:random )?number|(?:a )?random number) (?:between|from) (-?\d+) (?:and|to) (-?\d+)$|^(?:διαλεξε|δωσε μου) (?:εναν )?τυχαιο αριθμο (?:απο|μεταξυ) (-?\d+) (?:μεχρι|εως|και) (-?\d+)$/))){
+    const a=+(m[1]??m[3]),b=+(m[2]??m[4]);const lo=Math.min(a,b),hi=Math.max(a,b);if(hi-lo>1e12)return null;return answer(String(lo+pick(hi-lo+1))+'.');
+  }
+  if((m=s.match(/^(?:pick|choose|select)(?: one| one of these| one of them| one for me| something)?(?: at)?(?: randomly| at random)?(?: (?:from|between|of|among))?(?: these)?(?: options)?\s*:?\s*(.+)$/))||(m=s.match(/^(?:διαλεξε|επελεξε)(?: ενα| μου ενα)?(?: τυχαια)?(?: απο)?(?: αυτα)?\s*:?\s*(.+)$/))){
+    const raw=m[1].replace(/\s*(?:randomly|at random|τυχαια)$/,'');
+    const options=raw.split(SPLIT).map(x=>x.trim()).filter(Boolean);
+    if(options.length<2||options.length>30||options.some(o=>o.length>80))return null;
+    return answer((greek?'Διάλεξα: ':'I picked: ')+options[pick(options.length)]+'.');
+  }
+  return null;
+}
+
+function quickAnswer(input,{now=new Date(),timeZone=Intl.DateTimeFormat().resolvedOptions().timeZone,pick=n=>randomInt(n)}={}){
+  if(typeof input!=='string'||input.length>400)return null;
+  // Keep the original options' spelling for random picks.
+  const original=input.trim().replace(/[?!.;\u037e]+$/,'');
+  const s=fold(input),greek=isGreek(input);ORIGINAL=input;
+  const r=random(s,greek,pick);
+  if(r){const m=original.match(/:\s*(.+)$/);if(m&&r.result.startsWith(greek?'Διάλεξα':'I picked')){const options=m[1].split(SPLIT).filter(Boolean);const folded=r.result.replace(/^[^:]+:\s*/,'').replace(/\.$/,'');const same=options.find(o=>fold(o)===folded);if(same)return answer((greek?'Διάλεξα: ':'I picked: ')+same+'.');}return r;}
+  return percentages(s,greek)||units(s,greek)||roots(s,greek)||dates(s,greek,now)||worldClock(s,greek,now,timeZone)||null;
+}
+
+module.exports={quickAnswer,CITIES,UNITS};

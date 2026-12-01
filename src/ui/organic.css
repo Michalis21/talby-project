@@ -1,0 +1,93 @@
+/* Organic Intelligence: paper for reading, meadow for orientation, forest for action. */
+@media not (forced-colors: active) {
+:root {
+ color-scheme:light;
+ --talby-base:#e8ede7;--talby-frame:#f4f5ee;--talby-surface:#fafbf5;--talby-raised:#fffef8;
+ --talby-hover:#e0e9dd;--talby-active:#d6e5d7;--talby-line:#c1cdbf;--talby-control:#798d7c;
+ --talby-text:#182f25;--talby-silver:#344f42;--talby-muted:#496052;--talby-bright:#203d2f;
+ --talby-signal:#225f72;--talby-listening:#22633e;--talby-processing:#285d75;
+ --talby-positive:#285e39;--talby-caution:#795021;--talby-negative:#923b34;--talby-ink:#fffef6;
+ --talby-depth:linear-gradient(145deg,#c0d3d8,#edf1e8 57%,#c6d6c1);
+ --talby-glass:linear-gradient(120deg,#f9faf3f5,#eef3eaf5);
+ --talby-control-glass:linear-gradient(#fffef8,#eef2e9);--talby-button:#294a36;--talby-button-hover:#183c2b;
+ --talby-shadow:0 12px 40px #2c463219;--talby-veil:#25382b66;--talby-horizon:linear-gradient(180deg,#f6f7eeaa,#e8ede766);
+}
+.nocturne-app .conversation:has(.welcome:not([hidden])) {background:linear-gradient(#f7f8eff5 5%,#f7f8efc9 52%,#eff3eabd),url(assets/meadow.webp) center bottom/cover}
+.nocturne-app .conversation::after {background:radial-gradient(ellipse at 30% 0%,#b1cbc7aa,transparent 70%)}
+.nocturne-app dialog#talby-onboarding {--talby-signal:#225f72;--universe-text:#19372a;--universe-cyan:#306b76;background:var(--talby-depth);color:var(--talby-text)}
+#talby-onboarding .onboard-entry,.nocturne-app .onboard-finish {background:linear-gradient(100deg,#eaf1e473,#f1f3e7d9 62%,#f7f6ecb0),url(assets/meadow.webp) center bottom/cover}
+#talby-onboarding .onboard-shell {background:linear-gradient(95deg,#edf2e8de,#fafaf0f5),url(assets/meadow.webp) center bottom/cover}
+#talby-onboarding :is(.onboard-entry-copy>p,.onboard-subtitle,.onboard-note,.onboard-direction .onboard-eyebrow,.onboard-direction small,.onboard-display,.onboard-finish>p) {color:var(--talby-silver)}
+#talby-onboarding :is(.onboard-option,legend,.onboard-secondary) {color:var(--talby-text)}
+#talby-onboarding .onboard-option {background:#f8faf2;border-color:var(--talby-control)}
+#talby-onboarding .onboard-option:has(input:checked) {background:#dce9da;border-color:#457153}
+#talby-onboarding .onboard-option small {color:var(--talby-muted)}
+#talby-onboarding .onboard-primary {color:#fffef6;background:#294a36;border-color:#294a36}
+#talby-onboarding .onboard-secondary {background:#f6f7ee;border-color:#748978}
+.nocturne-app :is(.onboard-wordmark,.onboard-signature,.home-wordmark) {filter:brightness(.5) sepia(.17)}
+.nocturne-app #modal :is(input,textarea,select) {color:var(--talby-text);background:var(--talby-raised)}
+.nocturne-app .app-frame .message.user .message-text {background:#dce9df;color:#1c3928}
+.nocturne-app .app-frame :is(.primary-button,.send) {color:#fffef6;background:#294a36}
+.desktop-pill {--pill-text:#f8faf2;--pill-muted:#ceddd0}
+.desktop-pill .pill-surface {background:linear-gradient(115deg,#314a3bf7,#182f26fa);border-color:#819a86}
+.desktop-pill[data-mode=listening] .pill-surface {border-color:#aad2aa}
+.desktop-pill[data-mode=thinking] .pill-surface {border-color:#a4cbd7}
+[data-surfaces=opaque] .desktop-pill .pill-surface {background:#253d2d}
+[data-surfaces=opaque] .nocturne-app #talby-onboarding .onboard-entry {background:var(--talby-frame)}
+}
+@media not (forced-colors:active) {
+.nocturne-app dialog#talby-onboarding {background:linear-gradient(95deg,#edf2e8de,#fafaf0ef),url(assets/meadow.webp) center bottom/cover}
+.nocturne-app #talby-onboarding .onboard-shell {background:transparent}
+#talby-onboarding .onboard-entry talby-awakening,#talby-onboarding .onboard-entry talby-awakening::after {border:0;box-shadow:none;background:transparent}
+#talby-onboarding talby-awakening>.turtle-svg {color:#31573e;filter:drop-shadow(0 10px 12px #5475532b)}
+}
+@media not (forced-colors:active){
+.nocturne-app :is(.onboard-wordmark,.onboard-signature,.home-wordmark) {mix-blend-mode:normal}
+.nocturne-app #talby-onboarding .onboard-later {color:#364e3f}
+html[data-contrast=strong] {--talby-muted:#243b2c;--talby-silver:#182f25;--talby-control:#395643;--talby-line:#68816b}
+}
+@media not (forced-colors:active) {
+#talby-onboarding .onboard-entry {background:linear-gradient(90deg,#e7efe322 16%,#f0f3e7ad 58%,#f7f8eabf),url(assets/coast.webp) center 60%/cover}
+.nocturne-app dialog#talby-onboarding {background:linear-gradient(90deg,#edf2e8dd,#f8f6e8ed 58%,#f8f6e8d9),url(assets/coast.webp) center/cover}
+.nocturne-app .conversation:has(.welcome:not([hidden])) {background:linear-gradient(#f6f8efec 12%,#f6f8efbd 62%,#edf1e9ad),url(assets/coast.webp) center 66%/cover}
+#talby-onboarding .onboard-entry-copy {box-sizing:border-box;padding:clamp(20px,3vw,48px);background:#fcfcf1d9;border:1px solid #ffffffab;border-radius:24px;box-shadow:0 18px 58px #203b2817}
+html[data-surfaces=opaque] #talby-onboarding .onboard-entry-copy {background:var(--talby-frame)}
+}
+@media (min-width:800px) and (prefers-reduced-motion:no-preference) {
+html:not([data-motion=reduce]) #talby-onboarding .onboard-entry-copy {animation:talby-arrival 540ms cubic-bezier(.16,.76,.22,1) both}
+@keyframes talby-arrival {from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+}
+/* RC46 interface: answer routing (Free, Auto, Best) in Account & plan. Matches the coastal onboarding options. */
+#modal .route-modes {margin:0 0 16px;padding:0;border:0;min-width:0}
+#modal .route-modes legend {padding:0;margin:0 0 8px;font-weight:600;font-size:calc(14px + var(--personal-text-step,0px));color:var(--talby-text)}
+#modal .route-options {display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+#modal .route-option {display:flex;align-items:flex-start;gap:10px;padding:12px;border:1px solid var(--talby-line);border-radius:12px;background:var(--talby-surface);color:var(--talby-text);cursor:pointer;font-size:calc(13px + var(--personal-text-step,0px));line-height:1.4}
+#modal .route-option input {flex:none;margin:2px 0 0;width:16px;height:16px;accent-color:var(--talby-button,#294a36)}
+#modal .route-option input:focus-visible {outline:none}
+#modal .route-option:focus-within {outline:2px solid var(--talby-signal);outline-offset:2px}
+#modal .route-option b {display:block;font-weight:600}
+#modal .route-option small {display:block;margin-top:4px;font-size:calc(12px + var(--personal-text-step,0px));line-height:1.5;color:var(--talby-muted)}
+#modal .route-option:has(input:checked) {background:#dce9da;border-color:#457153}
+#modal .route-modes[aria-busy=true] .route-option {cursor:progress}
+@media (max-width:560px) {#modal .route-options {grid-template-columns:1fr}}
+#modal :is(.route-note,.route-fineprint) {margin:8px 0 0;font-size:calc(12px + var(--personal-text-step,0px));line-height:1.55;color:var(--talby-silver)}
+#modal .route-note {padding:8px 10px;border-radius:10px;background:var(--talby-hover)}
+@media (forced-colors:active) {#modal .route-option:has(input:checked) {border:2px solid Highlight}}
+/* RC46 interface: where an answer came from, under assistant messages. */
+.message .message-route {display:block;margin-top:4px;font-size:calc(11px + var(--personal-text-step,0px));line-height:1.5;color:var(--talby-muted)}
+.message .message-route[data-low-accuracy] {color:var(--talby-caution)}
+/* RC46 interface: keep the browser-preview label above the workspace name instead of on top of it. */
+.nocturne-app .conversation-header .preview-badge {top:2px;left:0;font-size:10px;line-height:12px}
+/* RC46 interface: the allowance and on-device AI panels follow the Text size setting like the rest of the dialog. */
+.nocturne-app #modal .usage-panel p {font-size:calc(11px + var(--personal-text-step,0px))}
+html:is([data-text-size=large],[data-text-size=extra-large]) #modal .route-options {grid-template-columns:1fr}
+/* RC46 interface: a proposed plan waits here for Run plan or Cancel. Steps are a real sequence, so they are numbered. */
+.plan-review {border-inline-start:3px solid var(--talby-caution)}
+.plan-review .plan-review-steps {margin:var(--talby-space-3,12px) 0;padding-inline-start:1.6em;display:grid;gap:var(--talby-space-2,8px)}
+.plan-review .plan-review-steps li {padding-inline-start:4px;color:var(--talby-text);font-size:calc(14px + var(--personal-text-step,0px));line-height:1.5}
+.plan-review .plan-review-steps li::marker {color:var(--talby-muted);font-variant-numeric:tabular-nums}
+.plan-review .plan-review-steps small {display:block;color:var(--talby-caution);font-size:calc(12px + var(--personal-text-step,0px))}
+.plan-review #plan-review-status {margin:0;color:var(--talby-silver);font-size:calc(12px + var(--personal-text-step,0px))}
+.plan-review #plan-review-error:empty {display:none}
+.plan-review[aria-busy=true] button {cursor:wait}
+@media (forced-colors:active) {.plan-review {border-inline-start-color:Highlight}}

@@ -1,0 +1,86 @@
+'use strict';
+const {navigationURL,chromeSearchURL}=require('./browser-url.cjs');
+const fold=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[.!?]+$/,'').trim();
+const chrome='(?<browser>(?:talby |google )?chrome)';
+const search='(?:search(?: the web| google)?|look up|ψ[άα]ξε|αναζ[ήη]τησε|ψ[άα]ξεις|αναζητ[ήη]σεις)';
+const chromeSearchPatterns=[
+  new RegExp('^'+search+' (?:in|on|using|with|στο) '+chrome+' (?:(?:for|για) )?(?<query>.+)$','iu'),
+  new RegExp('^'+search+' (?:(?:for|για) )?(?<query>.+?) (?:in|on|using|with|στο) '+chrome+'$','iu'),
+  new RegExp('^(?:open|launch|start) '+chrome+' (?:and(?: then)?|then|to) '+search+' (?:for )?(?<query>.+)$','iu')
+];
+
+function parseChromeSearch(clean){
+  const request=clean.replace(/[.!?]+$/,'').replace(/,?\s+please$/i,'').trim();
+  for(const pattern of chromeSearchPatterns){
+    const match=pattern.exec(request)?.groups;
+    const query=match?.query.trim();
+    if(!query)continue;
+    try{chromeSearchURL(query);}
+    catch(error){return {type:'clarify',message:error.message};}
+    return {type:'search',query,browser:match.browser.toLowerCase().startsWith('talby ')?'talby-chrome':'chrome'};
+  }
+  return null;
+}
+const namedPage='(?:the |this |my )?(?:shared |active |current |selected )?(?:(?:chrome|browser) )?(?:page|tab)(?: (\\d{1,2}))?';
+const pageBrief=new RegExp('^(?:summari[sz]e|give me a brief of) '+namedPage+'$');
+const pagePDF=new RegExp('^(?:save|export|capture) '+namedPage+' (?:as|to) (?:a )?pdf$');
+const followups=[
+  ['read',/^(?:read|inspect) (?:it|that (?:page|tab))$|^διαβασε (?:τη|την) σελιδα$/],
+  ['brief',/^summari[sz]e (?:it|that (?:page|tab))$|^συνοψισε (?:τη|την) σελιδα$/],
+  ['pdf',/^(?:save|export) (?:it|that (?:page|tab)) (?:as|to) (?:a )?pdf$|^αποθηκευσε (?:τη|την) σελιδα ως pdf$/]
+];
+
+function captureCommand(text,websites){
+  const input=text.replace(/[.!?]+$/,'').trim();
+  const launch=input.match(/^(?:open|launch|[άα]νοιξε) (.+?) (?:in|using|στο) (talby chrome|(?:google )?chrome)(?:\s*,?\s+(?:and(?: then)?|then|και(?: μετ[άα])?)\s+(.+))?$/iu);
+  if(launch){
+    const [,destination,chrome,next]=launch;
+    const key=fold(destination);
+    // Ordinary Chrome handoffs stay separate. A referenced follow-up is tied to
+    // the new workspace page instead of whichever tab was selected earlier.
+    if(!next&&!/^talby /i.test(chrome)&&!/^https?:/i.test(destination))return null;
+    const follow=next&&fold(next);
+    const mode=follow?followups.find(([,pattern])=>pattern.test(follow))?.[0]:'open';
+    if(!mode)return null;
+    try{return {type:'browser-capture',mode,url:navigationURL(Object.hasOwn(websites,key)?websites[key]:destination)};}
+    catch(error){return {type:'clarify',message:error.message,clarification:{kind:'command'}};}
+  }
+  const s=fold(input),pdf=s.match(pagePDF),brief=s.match(pageBrief);
+  const number=(pdf||brief)?.[1];
+  if(pdf||brief)return {type:'browser-capture',mode:pdf?'pdf':'brief',...(number?{tab:Number(number)}:{})};
+  if(/^συνοψισε (?:τη|την) (?:ενεργη |κοινοποιημενη )?σελιδα(?: του chrome)?$/.test(s))return {type:'browser-capture',mode:'brief'};
+  if(/^αποθηκευσε (?:τη|την) (?:ενεργη |κοινοποιημενη )?σελιδα(?: του chrome)? ως pdf$/.test(s))return {type:'browser-capture',mode:'pdf'};
+  return null;
+}
+
+function parseBrowserCommand(clean,websites={}){
+  const capture=captureCommand(clean,websites);
+  if(capture)return capture;
+  const s=fold(clean);let match;
+  if(/^(?:show|list|see)(?: me)?(?: my| the| all)?(?: shared| open)? (?:browser |chrome |talby chrome )?tabs(?: (?:i(?:'ve| have)? shared|that are shared|shared with talby))?(?: (?:in|from) (?:chrome|talby chrome|the browser))?$|^(?:what|which) (?:chrome |browser )?tabs (?:are|have i) shared$|^δειξε(?: μου)? τις (?:κοινοποιημενες |ανοιχτες )?καρτελες(?: (?:του|στο) chrome)?$/.test(s)&&/shared|chrome|browser|κοινοποιημενες|chrome/.test(s))return {type:'browser-tabs'};
+  if(/^(?:read|inspect)(?: the| this| my)? (?:shared |browser )?page$|^διαβασε(?: μου)? (?:τη|την) σελιδα(?: του browser)?$/.test(s))return {type:'browser-read'};
+  if(/^(?:read|inspect|show me) (?:the )?shared (?:chrome (?:tab|page)|(?:tab|page) (?:in|on) chrome)$|^διαβασε(?: μου)? την κοινοποιημενη καρτελα (?:στο|του) chrome$/.test(s))return {type:'browser-read'};
+  if(/^(?:read|inspect|show me) (?:the |my |this )?(?:current |active )?(?:chrome (?:tab|page)|(?:tab|page) (?:in|on) chrome)$|^διαβασε(?: μου)? (?:την καρτελα|τη σελιδα|την ενεργη καρτελα) (?:στο|του) chrome$/.test(s))return {type:'browser-read'};
+  if(match=s.match(/^(?:read|inspect) (?:shared )?(?:browser )?tab (\d{1,2})$|^διαβασε την καρτελα (\d{1,2})$/))return {type:'browser-read',tab:Number(match[1]||match[2])};
+  if(match=s.match(/^(?:click|press)(?: on)? browser item (\d{1,2})$|^πατησε(?: μου)? το στοιχειο (\d{1,2}) του browser$/))return {type:'browser-click',index:Number(match[1]||match[2])};
+  if(match=clean.match(/^(?:type|enter) ("(?:[^"\\]|\\.)*") (?:in|into) browser item (\d{1,2})[.!]?$/i)||clean.match(/^γρ[αά]ψε ("(?:[^"\\]|\\.)*") στο στοιχε[ιί]ο (\d{1,2}) του browser[.!]?$/i)){try{return {type:'browser-type',value:JSON.parse(match[1]),index:Number(match[2])};}catch{return {type:'clarify',message:'Put the text in double quotes, for example: Type "Hello" into browser item 2.'};}}
+  if(match=s.match(/^scroll(?: the)? (?:browser|page) (up|down)$|^κυλησε(?: τον)? browser (πανω|κατω)$/))return {type:'browser-scroll',direction:match[1]||(match[2]==='πανω'?'up':'down')};
+  if(/^(?:open|launch|start) (?:google )?chrome (?:and|then|to) (?:find|search|read|research|summari[sz]e)\b/.test(s))return {type:'clarify',message:'Open the page in Talby Chrome or share it from your regular Chrome, then ask me to read the shared page. I can’t run that combined browser task yet.'};
+  return null;
+}
+function validateBrowserStep(step){
+  if(!['browser-tabs','browser-read','browser-capture','browser-click','browser-type','browser-scroll'].includes(step.type))return null;
+  const out={type:step.type};
+  if(['browser-read','browser-capture'].includes(step.type)&&step.tab!==undefined){if(!Number.isInteger(step.tab)||step.tab<1||step.tab>20)throw new Error('Choose a shared browser tab between 1 and 20.');out.tab=step.tab;}
+  if(step.type==='browser-capture'){
+    if(!['open','read','brief','pdf'].includes(step.mode)||(['open','read'].includes(step.mode)&&step.url===undefined)||
+      (step.tab!==undefined&&step.url!==undefined))throw new Error('Choose one Chrome page to open, read, summarize or save.');
+    out.mode=step.mode;
+    if(step.url!==undefined)out.url=navigationURL(step.url);
+  }
+  if(['browser-click','browser-type'].includes(step.type)){if(!Number.isInteger(step.index)||step.index<1||step.index>80)throw new Error('Choose an item number between 1 and 80 from the last page snapshot.');out.index=step.index;}
+  if(step.type==='browser-type'){if(typeof step.value!=='string'||!step.value||step.value.length>2000||/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(step.value))throw new Error('Enter ordinary text up to 2,000 characters.');out.value=step.value;}
+  if(step.type==='browser-scroll'){if(!['up','down'].includes(step.direction))throw new Error('Choose scroll up or down.');out.direction=step.direction;}
+  return out;
+}
+module.exports={parseBrowserCommand,validateBrowserStep,parseChromeSearch};

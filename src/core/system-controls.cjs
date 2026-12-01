@@ -1,0 +1,186 @@
+'use strict';
+// Quick computer controls (volume, mute, brightness, battery, lock, settings pages)
+// and the typing half of dictation. Everything goes through TalbySystemHost.exe, a
+// small helper that reads each value back so Talby only reports what Windows confirms.
+const path=require('node:path'),fs=require('node:fs/promises'),crypto=require('node:crypto');
+const {spawn}=require('node:child_process');
+
+const CONTROLS=Object.freeze(['volume-set','volume-up','volume-down','mute','unmute','brightness-set','brightness-up','brightness-down','battery','lock','wifi-settings','bluetooth-settings','nightlight-settings','keyboard','settings']);
+const SETTINGS=Object.freeze({'wifi-settings':['ms-settings:network-wifi','Wi-Fi'],'bluetooth-settings':['ms-settings:bluetooth','Bluetooth'],'nightlight-settings':['ms-settings:nightlight','Night light']});
+const DEFAULT_STEP=10;
+// Keyboard languages Talby can switch to. Windows only switches to layouts that are
+// already installed; the helper checks and says how to add one if it isn't.
+const KEYBOARDS=Object.freeze({greek:['00000408','Greek'],english:['00000409','English (US)'],'english-uk':['00000809','English (UK)'],german:['00000407','German'],french:['0000040C','French'],spanish:['0000040A','Spanish'],italian:['00000410','Italian']});
+const KEYBOARD_WORDS=Object.freeze({greek:'greek',ελληνικα:'greek',english:'english','us english':'english','american english':'english',αγγλικα:'english','british english':'english-uk','uk english':'english-uk',german:'german',γερμανικα:'german',french:'french',γαλλικα:'french',spanish:'spanish',ισπανικα:'spanish',italian:'italian',ιταλικα:'italian'});
+// Windows Settings pages Talby may open. Opening a page changes nothing by itself.
+const PAGES=Object.freeze({home:['ms-settings:','Settings'],display:['ms-settings:display','Display'],sound:['ms-settings:sound','Sound'],network:['ms-settings:network','Network & internet'],power:['ms-settings:powersleep','Power'],update:['ms-settings:windowsupdate','Windows Update'],apps:['ms-settings:appsfeatures','Installed apps'],'default-apps':['ms-settings:defaultapps','Default apps'],notifications:['ms-settings:notifications','Notifications'],privacy:['ms-settings:privacy','Privacy & security'],microphone:['ms-settings:privacy-microphone','Microphone privacy'],camera:['ms-settings:privacy-webcam','Camera privacy'],language:['ms-settings:regionlanguage','Language & region'],keyboard:['ms-settings:keyboard','Keyboard'],time:['ms-settings:dateandtime','Date & time'],storage:['ms-settings:storagesense','Storage'],personalization:['ms-settings:personalization','Personalization'],background:['ms-settings:personalization-background','Background'],colors:['ms-settings:colors','Colors and dark mode'],mouse:['ms-settings:mousetouchpad','Mouse'],printers:['ms-settings:printers','Printers & scanners'],accounts:['ms-settings:yourinfo','Accounts'],about:['ms-settings:about','About this PC']});
+const PAGE_WORDS=[[/^(?:windows )?settings$|^(?:control panel)$|^ρυθμισεις(?: (?:των )?windows| υπολογιστη)?$/,'home'],[/^(?:display|screen|monitor|resolution)(?: settings)?$|^(?:ρυθμισεις )?οθονης$/,'display'],[/^(?:sound|audio|speaker|speakers)(?: settings)?$|^(?:ρυθμισεις )?ηχου$/,'sound'],[/^(?:network|internet)(?: settings)?$|^(?:ρυθμισεις )?δικτυου$/,'network'],[/^(?:power|sleep|power and sleep|battery saver)(?: settings)?$|^(?:ρυθμισεις )?(?:ενεργειας|μπαταριας)$/,'power'],[/^(?:windows )?updates?(?: settings)?$|^(?:ρυθμισεις )?ενημερωσεων$/,'update'],[/^(?:installed )?(?:apps|programs)(?: settings)?$|^(?:ρυθμισεις )?εφαρμογων$/,'apps'],[/^default apps(?: settings)?$|^προεπιλεγμενες εφαρμογες$/,'default-apps'],[/^notifications?(?: settings)?$|^(?:ρυθμισεις )?ειδοποιησεων$/,'notifications'],[/^privacy(?: and security)?(?: settings)?$|^(?:ρυθμισεις )?απορρητου$/,'privacy'],[/^(?:microphone|mic) (?:privacy|permissions?|settings)$/,'microphone'],[/^(?:camera|webcam) (?:privacy|permissions?|settings)$/,'camera'],[/^(?:language|region|language and region)(?: settings)?$|^(?:ρυθμισεις )?γλωσσας$/,'language'],[/^keyboard settings$|^ρυθμισεις πληκτρολογιου$/,'keyboard'],[/^(?:date and time|time|clock)(?: settings)?$|^(?:ρυθμισεις )?(?:ωρας|ημερομηνιας και ωρας)$/,'time'],[/^(?:storage|disk space|disk)(?: settings)?$|^(?:ρυθμισεις )?αποθηκευσης$/,'storage'],[/^(?:personali[sz]ation)(?: settings)?$|^(?:ρυθμισεις )?εξατομικευσης$/,'personalization'],[/^(?:(?:desktop )?background|wallpaper)(?: settings)?$|^(?:ρυθμισεις )?(?:φοντου|ταπετσαριας)$/,'background'],[/^(?:colou?rs?|dark mode|light mode|theme)(?: settings)?$|^(?:ρυθμισεις )?χρωματων$/,'colors'],[/^(?:mouse|touchpad|trackpad)(?: settings)?$|^(?:ρυθμισεις )?ποντικιου$/,'mouse'],[/^(?:printers?|scanners?|printers and scanners)(?: settings)?$|^(?:ρυθμισεις )?εκτυπωτη$/,'printers'],[/^(?:accounts?|my account)(?: settings)?$|^(?:ρυθμισεις )?λογαριασμου$/,'accounts'],[/^(?:about(?: (?:this )?pc)?|system info(?:rmation)?|pc info)$|^πληροφοριες (?:συστηματος|υπολογιστη)$/,'about']];
+
+const PERCENT='(\\d{1,3})(?:\\s?%|\\s?percent|\\s?τοις εκατο)?';
+const BY=`(?:\\s+(?:by|κατα)\\s+${PERCENT})?`;
+// Input is accent-free lower case with number words already turned into digits.
+function parseSystemCommand(s){
+  if(typeof s!=='string')return null;
+  s=s.replace(/[.!?]+$/,'').replace(/\s+/g,' ').trim().replace(/^(?:please |παρακαλω )/,'').replace(/ please$/,'');
+  // Determiners carry no meaning here: "mute my computer" = "mute computer".
+  s=s.replace(/(^|\s)(?:my|the|this|our)(?=\s)/g,'$1').replace(/\s+/g,' ').trim();
+  s=s.replace(/^(?:can you|could you|would you|please)\s+/,'');
+  // Everyday amounts become numbers: "max volume" = "volume 100", "turn it down a bit" = "... by 5".
+  s=s.replace(/^(?:put |set |turn |crank )?(volume|sound|brightness|it)(?: all (?:the )?way up| (?:up )?to (?:max(?:imum)?|full|(?:the )?top|100))$|^(?:max(?:imum)?|full) (volume|sound|brightness)$|^(?:turn|crank) up (volume|sound|brightness) all (?:the )?way$/,(m,a,b,c)=>((a||b||c)==='it'?'volume':(a||b||c))+' 100')
+    .replace(/^(?:put |set |turn )?(volume|sound|brightness)(?: all (?:the )?way down| (?:down )?to (?:min(?:imum)?|(?:the )?lowest|(?:the )?bottom))$|^(?:min(?:imum)?|lowest) (volume|sound|brightness)$/,(m,a,b)=>(a||b)+' 0')
+    .replace(/^((?:set |put |turn )?(?:volume|sound|brightness)) (?:to )?(?:half(?: way)?|50 50)$/,'$1 50')
+    .replace(/^((?:set |put |turn )?(?:volume|sound|brightness)) (?:to )?(?:a )?quarter$/,'$1 25')
+    .replace(/^(?:make (?:screen|it|display) )?darker$/,'dimmer').replace(/^make (screen|display) darker$/,'make screen dimmer')
+    .replace(/^(?:a (?:little|bit|tad|touch)(?: bit)?|slightly|little) (louder|quieter|softer|brighter|dimmer|darker)$/,(m,w)=>(w==='darker'?'dimmer':w)+' by 5')
+    .replace(/^(turn (?:it|volume|sound|music|brightness) (?:up|down)|turn (?:up|down) (?:volume|sound|music|brightness)) (?:a (?:little|bit|tad|touch)(?: bit)?|slightly)$/,'$1 by 5')
+    .replace(/^(?:much|a lot|way) (louder|quieter|brighter|dimmer)$/,'$1 by 20')
+    // Greek "λίγο" (a bit): "δυνάμωσε λίγο", "χαμήλωσε λίγο την ένταση".
+    .replace(/^(δυναμωσε|αυξησε|ανεβασε|χαμηλωσε|μειωσε|κατεβασε)(?: λιγο( την ενταση| τον ηχο| τη μουσικη)?|( την ενταση| τον ηχο| τη μουσικη) λιγο)$/,(m,v,a,b)=>v+(a||b||'')+' κατα 5');
+  let m;
+  const level=v=>{const n=Number(v);return Number.isInteger(n)&&n>=0&&n<=100?n:null;};
+  const step=v=>v===undefined?undefined:level(v)||undefined;
+  const out=(control,extra={})=>({type:'system',control,...extra});
+  // Volume
+  if((m=s.match(new RegExp(`^(?:(?:set|turn|put|change)\\s+)?(?:the\\s+)?(?:volume|sound)(?:\\s+level)?\\s+(?:to\\s+|at\\s+)?${PERCENT}$`)))||(m=s.match(new RegExp(`^(?:(?:βαλε|γυρνα|αλλαξε)\\s+)?(?:την\\s+)?(?:ενταση|ηχο)\\s+(?:στο\\s+|στα\\s+)?${PERCENT}$`)))){const n=level(m[1]);return n===null?{type:'clarify',message:'Choose a volume between 0 and 100%.'}:out('volume-set',{level:n});}
+  if((m=s.match(new RegExp(`^(?:(?:turn|crank)\\s+(?:the\\s+)?(?:volume|sound|it|music)\\s+up|turn\\s+up\\s+(?:the\\s+)?(?:volume|sound|music)|volume\\s+up|louder|(?:make\\s+(?:it|sound|music|volume)\\s+louder)|(?:increase|raise)\\s+(?:the\\s+)?(?:volume|sound))${BY}$`)))||(m=s.match(new RegExp(`^(?:δυναμωσε|αυξησε|ανεβασε)(?:\\s+(?:την\\s+ενταση|τον\\s+ηχο|τη\\s+μουσικη))?${BY}$`))))return out('volume-up',step(m[1])?{step:step(m[1])}:{});
+  if((m=s.match(new RegExp(`^(?:turn\\s+(?:the\\s+)?(?:volume|sound|it|music)\\s+down|turn\\s+down\\s+(?:the\\s+)?(?:volume|sound|music)|volume\\s+down|quieter|(?:make\\s+(?:it|sound|music|volume)\\s+(?:quieter|softer))|(?:decrease|lower|reduce)\\s+(?:the\\s+)?(?:volume|sound))${BY}$`)))||(m=s.match(new RegExp(`^(?:χαμηλωσε|μειωσε|κατεβασε)(?:\\s+(?:την\\s+ενταση|τον\\s+ηχο|τη\\s+μουσικη))?${BY}$`))))return out('volume-down',step(m[1])?{step:step(m[1])}:{});
+  if(/^(?:mute(?: the)?(?: sound| volume| audio| speakers| computer| pc)?|turn (?:the )?(?:sound|volume|audio) off|turn off (?:the )?(?:sound|volume|audio)|silence(?: the computer)?)$|^(?:σιγαση|βαλε (?:σε )?σιγαση|κλεισε τον ηχο|κανε σιγαση)$/.test(s))return out('mute');
+  if(/^(?:unmute(?: the)?(?: sound| volume| audio| speakers| computer| pc)?|turn (?:the )?(?:sound|volume|audio) (?:back )?on|turn on (?:the )?(?:sound|volume|audio))$|^(?:ανοιξε τον ηχο|βγαλε (?:απο )?(?:τη )?σιγαση|αναιρεση σιγασης)$/.test(s))return out('unmute');
+  // Brightness
+  if((m=s.match(new RegExp(`^(?:(?:set|turn|put|change)\\s+)?(?:the\\s+)?(?:screen\\s+)?brightness\\s+(?:to\\s+|at\\s+)?${PERCENT}$`)))||(m=s.match(new RegExp(`^(?:(?:βαλε|αλλαξε)\\s+)?(?:τη\\s+|την\\s+)?φωτεινοτητα\\s+(?:στο\\s+|στα\\s+)?${PERCENT}$`)))){const n=level(m[1]);return n===null?{type:'clarify',message:'Choose a brightness between 0 and 100%.'}:out('brightness-set',{level:n});}
+  if((m=s.match(new RegExp(`^(?:(?:make )?(?:the )?screen brighter|brighter|brightness up|turn (?:the )?brightness up|turn up (?:the )?brightness|(?:increase|raise) (?:the )?(?:screen )?brightness)${BY}$`)))||(m=s.match(new RegExp(`^(?:(?:αυξησε|ανεβασε|δυναμωσε) (?:τη |την )?φωτεινοτητα|πιο φωτεινη οθονη|φωτεινοτερη οθονη)${BY}$`))))return out('brightness-up',step(m[1])?{step:step(m[1])}:{});
+  if((m=s.match(new RegExp(`^(?:(?:make )?(?:the )?screen dimmer|dimmer|dim (?:the )?screen|brightness down|turn (?:the )?brightness down|turn down (?:the )?brightness|(?:decrease|lower|reduce) (?:the )?(?:screen )?brightness)${BY}$`)))||(m=s.match(new RegExp(`^(?:(?:μειωσε|χαμηλωσε|κατεβασε) (?:τη |την )?φωτεινοτητα|πιο σκοτεινη οθονη|σκοτεινιασε (?:την )?οθονη|σκοτεινιασε)${BY}$`))))return out('brightness-down',step(m[1])?{step:step(m[1])}:{});
+  // Battery
+  if(/^(?:(?:what(?:'s| is) (?:my |the )?)?battery(?: level| status| percentage| life)?|how much battery(?: do i have| is left| have i got)?(?: left)?|check (?:my |the )?battery|(?:is|am) (?:(?:my )?(?:laptop|pc|computer|battery) |i |it )?(?:charging|plugged in)|(?:laptop|pc|computer|battery) charging)$|^(?:μπαταρια|ποση μπαταρια (?:εχω|εχει μεινει|μου εμεινε)|ποσο (?:εχει )?μπαταρια|φορτιζει;?)$/.test(s))return out('battery');
+  // Lock
+  if(/^lock(?: (?:my|the|this))? (?:computer|pc|screen|laptop|windows|workstation)(?: now)?$|^(?:κλειδωσε|κλειδωμα)(?: (?:τον|το|την))? (?:υπολογιστη|pc|οθονη|λαπτοπ)$/.test(s))return out('lock');
+  // Keyboard language: "switch my keyboard to Greek", "change the keyboard language to English".
+  if((m=s.match(/^(?:switch|change|set|put)(?: (?:keyboard|input)(?: language| layout)?)? (?:to|into) (.+?)(?: keyboard| layout)?$/))&&/keyboard|input|layout/.test(s)||(m=s.match(/^(?:type in|use (?:a |an )?)(.+?) keyboard$/))||(m=s.match(/^(?:αλλαξε|βαλε|γυρνα)(?: (?:το )?πληκτρολογιο| (?:τη )?γλωσσα (?:του )?πληκτρολογιου)? (?:σε|στα) (.+?)$/))&&/πληκτρολογ/.test(s)){
+    const word=m[1].replace(/^(?:the )/,'').trim();const language=KEYBOARD_WORDS[word];
+    return language?out('keyboard',{language}):{type:'clarify',message:'I can switch the keyboard to Greek, English, German, French, Spanish or Italian, if that layout is installed in Windows.'};
+  }
+  // Questions Windows Settings answers on its own page; Talby opens it and says so.
+  if(/^(?:check for(?: windows)? updates|(?:are there|any)(?: windows)? updates(?: available)?|update windows|install(?: windows)? updates|is windows up to date)$/.test(s))return out('settings',{page:'update'});
+  if(/^(?:how much (?:storage|disk space|space|free space|room)(?: do i have| is left| have i got| is free| left)?(?: on (?:my|this) (?:pc|computer|laptop|disk|drive))?|is my (?:disk|drive|hard drive|ssd) full|(?:check|show)(?: my)? (?:storage|disk space))$/.test(s))return out('settings',{page:'storage'});
+  // Settings pages: "open my settings", "open sound settings", "show display settings".
+  if((m=s.match(/^(?:open|show|go to|take me to|bring up)(?: (?:windows|computer|pc|system))? (.+?)$|^(?:ανοιξε|δειξε|πηγαινε στις)(?: (?:τις|μου τις))? (.+?)$/))&&/settings|ρυθμισεις|control panel|windows update|^(?:open|show) about|πληροφοριες/.test(s)&&!/wi-?fi|bluetooth|night ?light|νυχτερινο/.test(s)){
+    let word=(m[1]||m[2]).replace(/^(?:windows |pc |computer |system )/,'').trim();
+    if(word!=='settings'&&!/^ρυθμισεις/.test(word))word=word.replace(/ settings$/,'');
+    const hit=PAGE_WORDS.find(([re])=>re.test(word))||PAGE_WORDS.find(([re])=>re.test(word+' settings'));
+    if(hit)return out('settings',{page:hit[1]});
+    return null;
+  }
+  // Radios and Night light: Talby opens the right settings page and says so.
+  if(/^(?:(?:open|show)(?: the)? )?wi-?fi(?: settings)?$|^(?:turn (?:on|off)|enable|disable|switch (?:on|off)) (?:the )?wi-?fi$|^turn (?:the )?wi-?fi (?:on|off)$|^(?:ανοιξε |κλεισε )?(?:το )?wi-?fi$|^ρυθμισεις wi-?fi$/.test(s))return out('wifi-settings');
+  if(/^(?:(?:open|show)(?: the)? )?bluetooth(?: settings)?$|^(?:turn (?:on|off)|enable|disable|switch (?:on|off)) (?:the )?bluetooth$|^turn (?:the )?bluetooth (?:on|off)$|^(?:ανοιξε |κλεισε )?(?:το )?bluetooth$|^ρυθμισεις bluetooth$/.test(s))return out('bluetooth-settings');
+  if(/^(?:(?:open|show)(?: the)? )?night ?light(?: settings)?$|^(?:turn (?:on|off)|enable|disable|switch (?:on|off)) (?:the )?night ?light$|^turn (?:the )?night ?light (?:on|off)$|^(?:ανοιξε |κλεισε )?(?:το )?νυχτερινο φως$/.test(s))return out('nightlight-settings');
+  return null;
+}
+
+function validateSystemStep(step){
+  if(!step||step.type!=='system')return null;
+  if(!CONTROLS.includes(step.control))throw new Error('This computer control is not supported.');
+  const keys=Object.keys(step).filter(k=>!['type','control'].includes(k));
+  const set=step.control.endsWith('-set'),relative=/-(?:up|down)$/.test(step.control);
+  if(set){if(!Number.isInteger(step.level)||step.level<0||step.level>100||keys.some(k=>k!=='level'))throw new Error('Choose a level between 0 and 100.');return {type:'system',control:step.control,level:step.level};}
+  if(relative){if(step.step!==undefined&&(!Number.isInteger(step.step)||step.step<1||step.step>100)||keys.some(k=>k!=='step'))throw new Error('Choose a step between 1 and 100.');return {type:'system',control:step.control,...(step.step!==undefined?{step:step.step}:{})};}
+  if(step.control==='keyboard'){if(!Object.hasOwn(KEYBOARDS,step.language)||keys.some(k=>k!=='language'))throw new Error('Choose a supported keyboard language.');return {type:'system',control:'keyboard',language:step.language};}
+  if(step.control==='settings'){if(!Object.hasOwn(PAGES,step.page)||keys.some(k=>k!=='page'))throw new Error('Choose a Windows Settings page Talby knows.');return {type:'system',control:'settings',page:step.page};}
+  if(keys.length)throw new Error('This computer control takes no options.');
+  return {type:'system',control:step.control};
+}
+
+class SystemHost {
+  constructor({resources,manifest,platform=process.platform,arch=process.arch,spawnProcess=spawn,timeout=6000}){Object.assign(this,{resources,manifest,platform,arch,spawnProcess,timeout});this.verified=null;}
+  get available(){return this.platform==='win32'&&this.arch==='x64'&&!!this.manifest;}
+  async #verify(){
+    if(!this.available)throw Object.assign(new Error('Quick computer controls need Talby on 64-bit Windows.'),{notStarted:true});
+    if(!this.verified)this.verified=(async()=>{
+      const m=this.manifest;if(m.protocol!==1||m.platform!=='windows-x64'||!Array.isArray(m.files)||!m.files.some(f=>f.path==='native-host/TalbySystemHost.exe'))throw new Error('The Windows controls helper is missing. Reinstall Talby.');
+      for(const entry of m.files){const root=path.resolve(this.resources),file=path.resolve(root,entry.path);if(!file.startsWith(root+path.sep)||entry.path.includes('..'))throw new Error('Invalid Windows helper path.');const stat=await fs.lstat(file),bytes=await fs.readFile(file);if(!stat.isFile()||stat.isSymbolicLink()||bytes.length!==entry.bytes||crypto.createHash('sha256').update(bytes).digest('hex')!==entry.sha256)throw new Error('Windows helper integrity check failed. Reinstall Talby.');}
+      return true;
+    })().catch(error=>{this.verified=null;throw Object.assign(error,{notStarted:true});});
+    return this.verified;
+  }
+  async call(packet,{signal,timeout=this.timeout}={}){
+    await this.#verify();signal?.throwIfAborted();
+    const binary=path.join(this.resources,'native-host/TalbySystemHost.exe');
+    return new Promise((resolve,reject)=>{
+      let child,done=false,sent=false,parts=[],size=0;
+      const finish=(error,value)=>{if(done)return;done=true;clearTimeout(timer);signal?.removeEventListener('abort',abort);if(error){child?.kill();if(sent&&error.mayHaveRun===undefined&&!error.notStarted)error.mayHaveRun=true;reject(error);}else resolve(value);};
+      const abort=()=>finish(Object.assign(new Error('Cancelled.'),{cancelled:true,notStarted:!sent}));
+      const timer=setTimeout(()=>finish(new Error('Windows did not respond in time. Nothing was retried.')),timeout);timer.unref?.();
+      try{child=this.spawnProcess(binary,[],{stdio:['pipe','pipe','pipe'],windowsHide:true,shell:false});}catch{finish(Object.assign(new Error('The Windows controls helper is unavailable.'),{notStarted:true}));return;}
+      child.stdin.on('error',()=>{});child.stderr.on('data',()=>{});
+      child.stdout.on('data',chunk=>{size+=chunk.length;if(size>65536)finish(new Error('Windows returned too much information.'));else parts.push(chunk);});
+      child.once('error',()=>finish(Object.assign(new Error('The Windows controls helper could not start.'),{notStarted:true})));
+      child.once('close',()=>{if(done)return;try{const result=JSON.parse(Buffer.concat(parts).toString('utf8'));if(result.ok===true)return finish(null,result.data);const e=result.error;if(!e||typeof e.message!=='string'||e.message.length>300)throw new Error();finish(Object.assign(new Error(e.message),{code:typeof e.code==='string'&&/^[a-z_]{1,40}$/.test(e.code)?e.code:'unavailable',mayHaveRun:e.mayHaveRun===true,notStarted:e.mayHaveRun!==true}));}catch{finish(new Error('Windows returned an invalid result.'));}});
+      signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)return abort();
+      try{sent=true;child.stdin.end(JSON.stringify(packet));}catch{finish(new Error('The request could not be delivered to Windows.'));}
+    });
+  }
+}
+
+const readBack=state=>({state,method:'system-read-back'});
+function batteryMessage(b){
+  if(!b||b.present===false)return 'This computer has no battery. It is running on mains power.';
+  if(b.percent===null||b.percent===undefined)return 'Windows did not report a battery level.';
+  const parts=[`Battery is at ${b.percent}%`];
+  if(b.charging)parts.push('and charging');else if(b.pluggedIn)parts.push('and plugged in');else if(Number.isInteger(b.minutesLeft))parts.push(`with about ${b.minutesLeft>=60?Math.floor(b.minutesLeft/60)+' h '+(b.minutesLeft%60)+' min':b.minutesLeft+' min'} left`);
+  return parts.join(' ')+(b.saver?'. Battery saver is on.':'.');
+}
+
+async function runSystemAction(action,{host,openSettings,waitForLock,signal,remembered}={}){
+  const a=validateSystemStep(action);
+  if(a.control==='settings'){
+    const [uri,name]=PAGES[a.page];
+    if(typeof openSettings!=='function')throw new Error('Windows settings are unavailable.');
+    await openSettings(uri);
+    return {message:a.page==='home'?'Opened Windows Settings.':`Opened ${name} in Windows Settings.`,kind:'system',evidence:{state:'handoff',method:'system-settings-uri'}};
+  }
+  if(a.control==='keyboard'){
+    const [layout,name]=KEYBOARDS[a.language];
+    if(typeof remembered==='function')remembered=await remembered().catch(()=>null);
+    // The keyboard belongs to the app the person was typing in, not to Talby.
+    const data=await host.call({action:'keyboard',layout,...(remembered?{target:{handle:remembered.handle,pid:remembered.pid}}:{})},{signal});
+    const app=data?.window?.app?` in ${data.window.app}`:'';
+    return data?.verified?{message:`Keyboard switched to ${name}${app}.`,kind:'system',evidence:readBack('verified')}
+      :{message:`Asked Windows to switch the keyboard to ${name}${app}, but couldn’t confirm it. Press Win + Space to switch it yourself.`,kind:'system',evidence:{state:'handoff',method:'system-read-back'}};
+  }
+  if(SETTINGS[a.control]){
+    const [uri,name]=SETTINGS[a.control];
+    if(typeof openSettings!=='function')throw new Error('Windows settings are unavailable.');
+    await openSettings(uri);
+    return {message:`Opened ${name} settings. Talby can't switch ${name} on or off by itself yet, so use the switch there.`,kind:'system',evidence:{state:'handoff',method:'system-settings-uri'}};
+  }
+  if(a.control==='battery'){const data=await host.call({action:'status'},{signal});return {message:batteryMessage(data?.battery),kind:'system',evidence:readBack('verified')};}
+  if(a.control==='lock'){
+    const locked=typeof waitForLock==='function'?waitForLock(4000):Promise.resolve(false);
+    await host.call({action:'lock'},{signal});
+    return (await locked)?{message:'Locked your computer.',kind:'system',evidence:{state:'verified',method:'system-lock-event'}}
+      :{message:'Asked Windows to lock the computer. Talby did not see the lock screen confirm it.',kind:'system',evidence:{state:'handoff',method:'system-lock-event'}};
+  }
+  if(a.control==='mute'||a.control==='unmute'){
+    const data=await host.call({action:'mute',muted:a.control==='mute'},{signal});
+    return {message:a.control==='mute'?'Sound is muted.':`Sound is on at ${data.volume.level}%.`,kind:'system',evidence:readBack('verified')};
+  }
+  const [what,how]=a.control.split('-');const packet={action:what};
+  if(how==='set')packet.level=a.level;else packet.delta=(how==='up'?1:-1)*(a.step||DEFAULT_STEP);
+  const data=await host.call(packet,{signal});
+  if(what==='volume'){
+    const level=data.volume.level,before=data.before?.level;
+    const edge=how!=='set'&&before===level?(level===100?' It was already at the maximum.':level===0?' It was already at zero.':''):'';
+    return {message:`Volume is at ${level}%.${edge}`,kind:'system',evidence:readBack('verified')};
+  }
+  const level=data.brightness,before=data.before;
+  const edge=how!=='set'&&before===level?(level>=100?' It was already at the maximum.':level<=0?' It was already at the lowest level.':''):'';
+  return {message:`Screen brightness is at ${level}%.${edge}`,kind:'system',evidence:readBack('verified')};
+}
+
+function describeControl(action){
+  const a=validateSystemStep(action);
+  const labels={'volume-set':`Set the volume to ${a.level}%`,'volume-up':`Turn the volume up ${a.step||DEFAULT_STEP}%`,'volume-down':`Turn the volume down ${a.step||DEFAULT_STEP}%`,mute:'Mute the sound',unmute:'Unmute the sound','brightness-set':`Set screen brightness to ${a.level}%`,'brightness-up':`Raise brightness ${a.step||DEFAULT_STEP}%`,'brightness-down':`Lower brightness ${a.step||DEFAULT_STEP}%`,battery:'Check the battery',lock:'Lock the computer',keyboard:`Switch the keyboard to ${KEYBOARDS[a.language]?.[1]}`,settings:`Open ${PAGES[a.page]?.[1]} in Windows Settings`,'wifi-settings':'Open Wi-Fi settings','bluetooth-settings':'Open Bluetooth settings','nightlight-settings':'Open Night light settings'};
+  return labels[a.control];
+}
+
+module.exports={CONTROLS,SETTINGS,PAGES,KEYBOARDS,parseSystemCommand,validateSystemStep,SystemHost,runSystemAction,describeControl,batteryMessage};

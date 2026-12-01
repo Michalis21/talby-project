@@ -1,0 +1,104 @@
+:root {
+  --universe-night: #050711;
+  --universe-deep: #0b1224;
+  --universe-blue: #287bff;
+  --universe-cyan: #48e5ff;
+  --universe-violet: #8665ff;
+  --universe-text: #eaf3fb;
+  --universe-hairline: rgb(145 198 238 / 18%);
+  --universe-land: cubic-bezier(.2,.8,.2,1);
+}
+.nocturne-app dialog#talby-onboarding {
+  --talby-depth:var(--universe-night);--talby-signal:#a7eaff;
+  background:radial-gradient(ellipse at 18% 0%,#152a43,var(--universe-deep) 44%,var(--universe-night) 82%);
+}
+#talby-onboarding .onboard-entry {
+  display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);
+  gap:clamp(24px,5vw,80px); align-content:center; text-align:left;
+  min-height:100dvh; padding:80px clamp(32px,8vw,144px);
+  background:radial-gradient(ellipse at 24% 54%,#0d2038 0%,var(--universe-deep) 28%,var(--universe-night) 72%);
+}
+#talby-onboarding .onboard-entry::before,#talby-onboarding .onboard-entry::after {display:none}
+#talby-onboarding .onboard-entry-copy {width:100%;margin:0;max-width:440px}
+#talby-onboarding .onboard-entry .onboard-wordmark {
+  width:144px;height:72px;margin:0 0 16px;object-fit:contain;animation:none;
+}
+#talby-onboarding .onboard-entry h1 {font-family:Georgia,serif;font-size:clamp(36px,4.6vw,72px);line-height:1.04;letter-spacing:-.045em;color:var(--universe-text)}
+#talby-onboarding .onboard-entry-copy>p {max-width:39ch;line-height:1.65;color:#aec0d2}
+#talby-onboarding .onboard-entry-actions {justify-content:flex-start}
+.nocturne-app .companion-area .mascot-shadow {background:radial-gradient(ellipse,rgb(72 229 255 / 15%),transparent 68%)}
+#talby-onboarding .onboard-direction .onboard-eyebrow {color:#96daeb}
+talby-awakening {display:block;position:relative;width:100%;aspect-ratio:5/3;isolation:isolate;pointer-events:none;color:var(--universe-cyan)}
+talby-awakening::before {
+  content:"";position:absolute;inset:4% -4%;z-index:-1;
+  background-image:radial-gradient(circle,#b8dbfb 0 .65px,transparent 1px),radial-gradient(circle,#6792ba 0 .7px,transparent 1px);
+  background-size:53px 59px,79px 71px;background-position:13px 9px,39px 17px;
+  opacity:.44;mask-image:radial-gradient(ellipse,#000 22%,transparent 73%);
+}
+talby-awakening canvas,talby-awakening>.turtle-svg {position:absolute;inset:0;width:100%;height:100%;transition:opacity 800ms var(--universe-land)}
+talby-awakening>.turtle-svg {width:84.8%;height:106%;left:3%;top:-6%;color:var(--universe-cyan);filter:drop-shadow(0 10px 24px #172e48)}
+talby-awakening :is(.turtle-speed,.turtle-thought,.turtle-attention,.turtle-sparkles,.turtle-error,.eye-sleepy,.eye-happy){display:none}
+talby-awakening[data-scene=forming]>.turtle-svg {opacity:0}
+talby-awakening:is([data-scene=rest],[data-scene=landing]) canvas {opacity:0}
+#talby-onboarding .onboard-option:has(input:checked) {border-color:#538ca7;background:#112235}
+#talby-onboarding :is(button:focus-visible,.onboard-option:focus-within){outline:2px solid var(--universe-cyan);outline-offset:3px}
+.desktop-pill .pill-surface {background:linear-gradient(112deg,rgb(17 33 51 / 97%),rgb(5 7 17 / 97%));border-color:var(--universe-hairline)}
+.desktop-pill[data-mode=listening] .pill-surface {border-color:var(--universe-cyan)}
+.desktop-pill[data-mode=thinking] .pill-surface {border-color:var(--universe-violet)}
+@media(max-width:760px){
+  #talby-onboarding .onboard-entry {grid-template-columns:1fr;justify-items:center;text-align:center;padding:64px 24px 24px;gap:8px}
+  talby-awakening {width:min(380px,100%,48vh)}
+  #talby-onboarding .onboard-entry .onboard-wordmark {margin:0 auto 8px;width:104px;height:48px}
+  #talby-onboarding .onboard-entry-copy>p {margin-inline:auto}
+  #talby-onboarding .onboard-entry-actions {justify-content:center}
+}
+@media(prefers-reduced-motion:reduce){talby-awakening *{transition:none!important}}
+@media(forced-colors:active){#talby-onboarding .onboard-entry,.desktop-pill .pill-surface {background:Canvas}#talby-onboarding .onboard-entry h1,#talby-onboarding .onboard-entry-copy>p {color:CanvasText}}
+
+/* Let the same light carry state from the workspace to the desktop pill. */
+.nocturne-app .conversation-header .shell-wake {
+  color: var(--talby-state-light, var(--universe-cyan));
+}
+.nocturne-app[data-assistant-state=listening] .conversation-header .shell-wake {
+  color: var(--universe-cyan);
+}
+.nocturne-app[data-assistant-state=thinking] .conversation-header .shell-wake {
+  color: var(--universe-violet);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="reduce"]) {
+    --universe-signal-time: 160ms;
+    --universe-surface-time: 240ms;
+  }
+
+  html:not([data-motion="reduce"]) .nocturne-app .conversation {
+    transition: opacity var(--universe-surface-time) var(--universe-land);
+  }
+
+  html:not([data-motion="reduce"]) .nocturne-app:has(#talby-onboarding[open]) .conversation {
+    opacity: .78;
+  }
+
+  html:not([data-motion="reduce"]) .conversation-header .shell-wake {
+    transition: color var(--universe-signal-time) ease-out;
+  }
+
+  html:not([data-motion="reduce"]) .nocturne-app #modal[open] {
+    animation: universe-surface-enter var(--universe-surface-time) var(--universe-land) both;
+  }
+
+  html:not([data-motion="reduce"]) .desktop-pill .pill-surface {
+    transition: border-color var(--universe-signal-time) ease-out;
+  }
+
+  html:not([data-motion="reduce"]) #talby-onboarding .onboard-option {
+    transition: background-color var(--universe-signal-time) ease-out,
+      border-color var(--universe-signal-time) ease-out;
+  }
+}
+
+@keyframes universe-surface-enter {
+  from { opacity: .72; translate: 0 6px; }
+  to { opacity: 1; translate: none; }
+}

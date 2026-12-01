@@ -1,0 +1,69 @@
+"""Apply evidence-backed status changes to the release register and rewrite the CSV and MD.
+Usage: python3 rescore.py CSV MD BUILD_LABEL [BASELINE_CSV]"""
+import csv,sys,collections,datetime
+CSV,MD,LABEL=sys.argv[1:4]
+BASE=sys.argv[4] if len(sys.argv)>4 else None  # optional earlier CSV to list status changes against
+OVR={ # id: (status, evidence)
+ 'PKG-001':('Verified','PC r6.4: npm run dist built Talby-Setup (217 MB) with Start menu entry and uninstaller; installed and opened on Mike\'s PC'),
+ 'PKG-004':('Implemented','src/core/updater.cjs: Ed25519-signed latest.json, SHA-512 check twice, newer versions only; tests/updater.test.cjs (10). Off until owner key and https feed (A-7, B-6)'),
+ 'PKG-006':('Implemented','scripts/nsis/installer.nsh uninstall note says data was kept and where; deleteAppDataOnUninstall false; tests/installer-uninstall-note.test.cjs (r6.7). Needs Windows uninstall run'),
+ 'OPS-001':('Implemented','About > Send feedback: redacted preview, copy/save/email to librys2026@gmail.com; tests/feedback-and-packaging.test.cjs; UI check'),
+ 'UX-008':('Implemented','r6.6 ui-states patch: empty, loading, error and offline states; scripts/ui-states-check.cjs 3/3'),
+ 'UX-011':('Implemented','r6.6 removed leftover placeholder copy; UI check 35/35 on r6.7. Needs a final read-through on the PC'),
+ 'VOICE-013':('Implemented','r6.2 voice patch: headset change recovery with tests. Needs a real unplug test on the PC'),
+ 'WIN-003':('Implemented','scripts/electron-dpi-check.cjs: real app at 125/150/200% scaling, 27/27 on r6.7 (simulated display). Needs a real high-DPI laptop'),
+ 'WEB-005':('Implemented','server/backup.cjs restore: verifies backup and copy first, keeps the live db as .before-restore-<time>; tests/gateway-restore-drill.test.cjs (2). Needs a drill on the hosted gateway'),
+ 'PRIV-001':('In progress','docs/release/PRIVACY_POLICY_DRAFT.md written (contact librys2026@gmail.com). Needs controller (PRIV-005), legal review (B-7) and publishing'),
+ 'PRIV-002':('In progress','docs/release/TERMS_OF_USE_DRAFT.md written. Needs legal owner, review (B-7) and publishing'),
+ 'SEC-010':('Implemented','Reviewed r6.8: the desktop app writes no log files (stderr only); the gateway logs fixed event codes and error categories. tests/log-hygiene.test.cjs fails if any console call names tokens, prompts, messages, transcripts or emails, or if a log file is opened'),
+ 'SEC-012':('Implemented','docs/release/GATEWAY_ASVS_L1_SELF_ASSESSMENT.md: no level 1 code gaps; 4 deployment checks wait for B-3. tests/gateway-auth.test.cjs (6), tests/gateway-security-headers.test.cjs (4). Self-assessment only: SEC-013 outside review still open'),
+ 'REPO-002':('Implemented','SOURCE_MANIFEST.json regenerated for every build, r6.9 included (0 mismatched); scripts/benchmark/build-hash.cjs'),
+ 'REPO-003':('In progress','Every build zip, patch and SHA256 is in project files (r5.3 to r6.7); D:\\Talby-dev backup. Needs the repository'),
+}
+NEW=[
+ ('PKG-011','Installer, signing & updates','Installer download is small enough: the speech model downloads on first voice use instead of shipping inside','P1','Not required','Verified','PC r6.4: installer 217 MB, portable 192 MB (speech model removed from extraResources); dist:offline keeps a full build','','Installer under 250 MB','Abandoned downloads'),
+ ('PKG-009','Installer, signing & updates','Installed Talby finds an existing profile and offers to use it with a backup and no data loss','P0','Not required','Implemented','src/core/profile-location.cjs; tests/profile-location.test.cjs (5); UI checks. Needs Mike to switch to D:\\Talby-dev\\current\\profile on the PC','','Existing conversations and memory open in the installed app','Lost user data on upgrade'),
+ ('PKG-010','Installer, signing & updates','Second launch of the portable exe hands off to the running copy instead of extracting again','P1','Not required','Implemented','scripts/nsis/portable-handoff.nsh, src/core/portable-instance.cjs, tests/portable-handoff.test.cjs; template validated by electron-builder','','Second launch focuses the open window','Two copies on one profile'),
+ ('VOICE-017','Voice & speech','First speech model download shows progress, resumes, retries, checks disk space and explains failures','P0','Not required','Implemented','audio/install_model.py resume + reason codes; StandardSpeech retries; tests/standard-speech.test.cjs, audio/tests/test_install_model_resume.py (6). Needs a real first-run download on the PC','','Plain progress and recovery on a dropped connection','First-run abandonment'),
+ ('OPS-006','Operations & support','Real response timings visible so slow steps can be found','P1','Not required','Implemented','r6.7 speed patch: src/core/latency.cjs, Intelligence > Speed, scripts/measure-latency.cjs, tests/latency.test.cjs. Needs PC numbers','','Timings shown for the main request types','Slow app nobody can diagnose'),
+]
+rows=list(csv.DictReader(open(CSV,encoding='utf-8')))
+fields=list(rows[0].keys())
+byid={r['ID']:r for r in rows}
+changed=[]
+for i,(st,ev) in OVR.items():
+    r=byid[i]
+    if r['Status']!=st or r['Evidence']!=ev: changed.append((i,r['Status'],st)); r['Status'],r['Evidence']=st,ev
+for n in NEW:
+    if n[0] not in byid:
+        r=dict(zip(fields,n)); rows.append(r); byid[n[0]]=r; changed.append((n[0],'new',r['Status']))
+if BASE:
+    old={r['ID']:r['Status'] for r in csv.DictReader(open(BASE,encoding='utf-8'))}
+    changed=[(r['ID'],old.get(r['ID'],'new'),r['Status']) for r in rows if old.get(r['ID'])!=r['Status']]
+with open(CSV,'w',newline='',encoding='utf-8') as f:
+    w=csv.DictWriter(f,fieldnames=fields); w.writeheader(); w.writerows(rows)
+ST=['Verified','Implemented','In progress','Not started','Blocked']
+W={'Verified':1.0,'Implemented':0.7,'In progress':0.3,'Not started':0,'Blocked':0}
+cnt=collections.Counter(r['Status'] for r in rows)
+def score(rs): return round(100*sum(W[r['Status']] for r in rs)/len(rs))
+p0=[r for r in rows if r['Priority']=='P0']
+lines=['# Talby release-readiness master register','',
+f'Single source of truth for release readiness. Re-scored {datetime.date.today():%d %B %Y} against {LABEL}. The CSV next to this file holds the same rows for sorting.','',
+f'**{len(rows)} items.** '+', '.join(f'{s}: {cnt[s]}' for s in ST)+'.','',
+f'**Readiness score:** {score(rows)}% overall, {score(p0)}% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** {sum(1 for r in p0 if r["Status"]!="Verified")}, of which Blocked {sum(1 for r in p0 if r["Status"]=="Blocked")} (owner or guardian actions).','',
+'| Priority | '+' | '.join(ST)+' |','|---|'+'---|'*len(ST)]
+for p in ['P0','P1','P2']:
+    c=collections.Counter(r['Status'] for r in rows if r['Priority']==p); lines.append(f'| {p} | '+' | '.join(str(c[s]) for s in ST)+' |')
+lines+=['','Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike\'s PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks. "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.','',
+'Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.','',
+f'## Changes in this re-score ({LABEL})','']+[f'- {i}: {a} → {b}' for i,a,b in changed]+['']
+cats=[]
+for r in rows:
+    if r['Category'] not in cats: cats.append(r['Category'])
+esc=lambda s:(s or '').replace('|','\\|').replace('\n',' ')
+for c in cats:
+    lines+=['',f'## {c}','','| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |','|---|---|---|---|---|---|---|---|']
+    for r in rows:
+        if r['Category']==c: lines.append('| '+' | '.join(esc(r[k]) for k in ['ID','Requirement','Priority','Status','Evidence','Dependency','Acceptance','Risk'])+' |')
+open(MD,'w',encoding='utf-8').write('\n'.join(lines)+'\n')
+print(len(rows),dict(cnt),'overall',score(rows),'P0',score(p0),'changed',len(changed))

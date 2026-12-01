@@ -1,0 +1,762 @@
+.nocturne-app {
+  display: flow-root;
+  background:
+    linear-gradient(180deg, #100c14d9, #160f13e8),
+    url("assets/talby-horizon.svg") center / cover no-repeat,
+    var(--talby-base);
+  color: var(--talby-text);
+  accent-color: var(--talby-signal);
+}
+.nocturne-app ::selection { background: var(--talby-signal); color: var(--talby-ink); }
+.nocturne-app :is(button,input,select,textarea,summary,[tabindex]):focus-visible {
+  outline: 2px solid var(--talby-signal);
+  outline-offset: 3px;
+}
+.nocturne-app .app-frame {
+  background: var(--talby-frame);
+  border-color: var(--talby-line);
+  border-radius: var(--talby-radius-frame);
+  box-shadow: var(--talby-shadow), inset 0 1px #dce6f010;
+}
+.nocturne-app .app-frame::before { display: none; }
+.nocturne-app .app-frame .conversation {
+  position: relative;
+  background: var(--talby-base);
+  border-color: var(--talby-line);
+  border-radius: var(--talby-radius-panel);
+  box-shadow: none;
+}
+.conversation::before {
+  content: "";
+  position: absolute;
+  width: min(280px,70%);
+  top: 0;
+  left: 50%;
+  height: 1px;
+  transform: translateX(-50%);
+  background: var(--talby-seam);
+  pointer-events: none;
+}
+.nocturne-app .app-frame .conversation-header { border-color: var(--talby-line); }
+.nocturne-app .app-frame .conversation-header h1 { color: var(--talby-silver); }
+.nocturne-app .thread { scrollbar-color: var(--talby-control) transparent; }
+.nocturne-app .header-dot,.nocturne-app .status-dot { background: var(--talby-muted); }
+.nocturne-app [data-state=listening] .status-dot,.nocturne-app .mic-status[data-state=listening] .status-dot { background: var(--talby-signal); }
+
+.nocturne-app .thread:has(.welcome:not([hidden])) { display: grid; align-content: center; }
+.nocturne-app .welcome:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0,1.18fr) minmax(0,.82fr);
+  align-items: center;
+  gap: clamp(24px,4vw,64px);
+  width: min(100%,790px);
+  max-width: none;
+  padding: clamp(12px,2.5vh,28px) 0;
+  text-align: start;
+}
+.welcome-copy { min-width: 0; }
+.welcome-lockup { min-width: 0; margin: 0; }
+.welcome-art {
+  display: grid;
+  position: relative;
+  aspect-ratio: 1.32;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--talby-line);
+  border-radius: var(--talby-radius-panel);
+  background: radial-gradient(ellipse at 62% 105%,#69504374,transparent 70%), #151318;
+}
+.home-wordmark {
+  display: block;
+  width: 100%;
+  height: auto;
+  mix-blend-mode: screen;
+}
+.nocturne-app .welcome h2 {
+  margin: 0 0 var(--talby-space-3);
+  max-width: 12ch;
+  font-size: clamp(34px,4.3vw,66px);
+  font-weight: 530;
+  letter-spacing: -.034em;
+  line-height: 1.08;
+}
+.nocturne-app .welcome p { margin: 0; color: var(--talby-silver); font-size: 15px; line-height: 1.5; }
+.welcome-actions { display: flex; flex-wrap: wrap; gap: var(--talby-space-2); margin-top: var(--talby-space-5); }
+.welcome-actions button { display: inline-flex; gap: 8px; align-items: center; min-height: 44px; }
+.welcome-actions svg { width: 15px; height: 15px; }
+
+.nocturne-app :is(.app-frame .rail .round,.brand-mark,.mini-brand,.version-select,.restore-sidebar) {
+  background: var(--talby-surface);
+  color: var(--talby-silver);
+  border: 1px solid var(--talby-line);
+  box-shadow: none;
+}
+.nocturne-app :is(.icon-button,.tool-row,.share-button,.history-item,.mic-status,.section-label) { color: var(--talby-silver); }
+.nocturne-app :is(.app-frame .tool-row,.history-item,.version-select,.share-button) { border-radius: var(--talby-radius-control); }
+.nocturne-app :is(.app-frame .tool-row:hover,.history-item:hover,.icon-button:hover,.version-select:hover,.share-button:hover,.app-frame .rail .round:hover,.restore-sidebar:hover) {
+  background: var(--talby-hover);
+  color: var(--talby-text);
+  box-shadow: none;
+  transform: none;
+}
+.nocturne-app :is(.sidebar-header,.app-frame .history-item) { border-color: var(--talby-line); }
+.nocturne-app .app-frame .history-item.active { background: var(--talby-active); border-color: var(--talby-control); color: var(--talby-text); }
+.nocturne-app :is(.history-empty,.tool-count) { color: var(--talby-muted); }
+.nocturne-app :is(.tool-row,.history-item,.mic-status) { font-size: 12px; }
+.nocturne-app .tool-row { padding-inline: 4px; }
+.nocturne-app .app-icon { background: var(--talby-raised); color: var(--talby-silver); border: 1px solid var(--talby-line); box-shadow: none; }
+.nocturne-app .calendar-icon { padding-left: 0; }
+.nocturne-app .share-button { background: transparent; border: 1px solid var(--talby-line); }
+.nocturne-app .companion-area { min-height: 150px; max-height: 235px; margin-top: auto; flex: 0 1 210px; }
+.nocturne-app .hero-mascot { width: min(115px,70%); }
+.nocturne-app .mascot-bubble {
+  inset: auto auto 119px 4px;
+  border-radius: var(--talby-radius-control);
+  border: 1px solid var(--talby-line);
+  background: var(--talby-surface);
+  color: var(--talby-silver);
+  box-shadow: none;
+  padding: var(--talby-space-2) var(--talby-space-3);
+}
+.nocturne-app .mascot-shadow { opacity: .22; }
+
+.nocturne-app .message-text {
+  max-width: 100%;
+  background: var(--talby-surface);
+  border: 1px solid var(--talby-line);
+  border-radius: 4px var(--talby-radius-panel) var(--talby-radius-panel);
+  font-size: 14px;
+  line-height: 1.65;
+}
+.nocturne-app .message.user .message-text {
+  background: var(--talby-raised);
+  color: var(--talby-text);
+  border-radius: var(--talby-radius-panel) 4px var(--talby-radius-panel) var(--talby-radius-panel);
+}
+.nocturne-app .message.error .message-text { background: var(--talby-surface); border-color: var(--talby-negative); }
+.nocturne-app :is(.message-time,.message-meta,.composer-footnote,.composer-footnote kbd) { color: var(--talby-muted); font: 10px/1.4 var(--talby-mono); }
+.nocturne-app :is(.composer-meta,.composer-footnote) { color: var(--talby-silver); }
+.nocturne-app .app-frame .composer {
+  background: var(--talby-surface);
+  border: 1px solid var(--talby-control);
+  border-radius: var(--talby-radius-capsule);
+  min-height: 54px;
+  box-shadow: none;
+}
+.nocturne-app .app-frame .composer:focus-within { background: var(--talby-raised); outline: 2px solid var(--talby-signal); outline-offset: 2px; }
+.nocturne-app .composer input:focus-visible { outline: none; }
+.nocturne-app .composer-divider { background: var(--talby-line); }
+.nocturne-app .app-frame .composer input { font-size: 14px; }
+.nocturne-app :is(.app-frame .composer input,.field input,.field textarea,.search-field)::placeholder { color: var(--talby-muted); }
+
+.nocturne-app :is(.primary-button,.app-frame .send,.app-frame .rail .round.dark) {
+  background: var(--talby-button);
+  color: var(--talby-ink);
+  border: 1px solid #ffffff38;
+  box-shadow: inset 0 1px #ffffff6b;
+}
+.nocturne-app :is(.primary-button,.app-frame .send,.app-frame .rail .round.dark):hover { background: var(--talby-button-hover); color: var(--talby-ink); }
+.nocturne-app :is(.primary-button,.secondary-button,.moment-actions button) { border-radius: var(--talby-radius-control); }
+.nocturne-app .welcome-actions :is(.primary-button,.secondary-button) { border-radius: var(--talby-radius-capsule); padding-inline: 16px; }
+.nocturne-app :is(.secondary-button,.moment-actions button) {
+  background: var(--talby-raised);
+  border: 1px solid var(--talby-control);
+  color: var(--talby-text);
+  box-shadow: none;
+}
+.nocturne-app :is(.secondary-button,.moment-actions button):hover { background: var(--talby-hover); }
+.nocturne-app .text-button:hover { color: var(--talby-signal); }
+.nocturne-app :is(a,.quick-action-arrow) { color: var(--talby-signal); }
+.nocturne-app :is(.ai-setup,.app-frame .action-moment,.quick-action-card,.action-tile) {
+  background: var(--talby-surface);
+  border: 1px solid var(--talby-line);
+  box-shadow: none;
+  color: var(--talby-silver);
+  border-radius: var(--talby-radius-panel);
+}
+.nocturne-app :is(.quick-action-card,.action-tile):hover { background: var(--talby-hover); border-color: var(--talby-control); transform: translateY(-1px); }
+.nocturne-app :is(.ai-setup p,.quick-action-card small,.moment-detail,.moment-preview-label) { color: var(--talby-muted); font-size: 11px; }
+.nocturne-app .quick-action-card b { color: var(--talby-text); font-size: 12px; }
+.nocturne-app :is(.moment-clock,.moment-title) { color: var(--talby-text); }
+.nocturne-app .moment-clock { font-variant-numeric: tabular-nums; }
+.nocturne-app .action-viz { color: var(--talby-signal); }
+.nocturne-app .viz-timer { color: var(--talby-caution); }
+.nocturne-app .viz-track { opacity: .36; }
+.nocturne-app :is(.viz-paper,.viz-window,.viz-tile,.viz-page.front) { fill: var(--talby-raised); }
+.nocturne-app .ai-setup progress { accent-color: var(--talby-signal); }
+
+.nocturne-app #modal {
+  background: var(--talby-frame);
+  color: var(--talby-text);
+  border: 1px solid var(--talby-control);
+  border-radius: var(--talby-radius-panel);
+  box-shadow: var(--talby-shadow);
+  scrollbar-color: var(--talby-control) transparent;
+}
+.nocturne-app #modal::backdrop { background: #020407b8; backdrop-filter: none; }
+.nocturne-app .dialog-header { padding-bottom: var(--talby-space-4); border-bottom: 1px solid var(--talby-line); }
+.nocturne-app .dialog-header h2 { font-weight: 550; line-height: 1.12; }
+.nocturne-app .dialog-actions { flex-wrap: wrap; }
+.nocturne-app #modal :is(.dialog-copy,.field,.field small,.dialog-list,.dialog-list strong,.voice-control p,.voice-control b,.eyebrow,.inline-note,.plan-card ul,.plan-fineprint,.usage-panel p) { color: var(--talby-silver); }
+.nocturne-app #modal :is(.inline-error,.extension-state[data-status=error]) { color: var(--talby-negative); }
+.nocturne-app #modal :is(.field input,.field select,.field textarea,.search-field,.access-folder select,.personal-feedback-category) {
+  background: var(--talby-base);
+  color: var(--talby-text);
+  border: 1px solid var(--talby-control);
+  border-radius: var(--talby-radius-control);
+  min-height: 40px;
+}
+.nocturne-app #modal :is(.timer-row,.dialog-list li,.voice-control,.account-summary,.plan-card,.usage-panel,.browser-target pre,.extension-exact-action,.personal-tabs,.personal-shortcut,.personal-suggestion,.personal-empty,.personal-metrics>div,.personal-symbol) {
+  background: var(--talby-surface);
+  border-color: var(--talby-line);
+  color: var(--talby-text);
+}
+.nocturne-app #modal :is(.dialog-copy,.field,.dialog-list,.voice-control p,.access-extension p,.access-system p,.extension-tool p) { font-size: 13px; }
+.nocturne-app #modal :is(.access-system,.access-extension,.access-folder,.access-files li,.browser-target,.extension-item,.extension-tool,.personal-log-row,.personal-delete) { border-color: var(--talby-line); }
+.nocturne-app #modal :is(.access-extension p,.access-system p,.access-note,.access-empty,.access-path,.access-folder-copy span,.access-section-heading small,.browser-target>span,.browser-target>small,.extension-review-facts dt,.timer-paused,.personal-intro p span,.personal-shortcut p,.personal-suggestion p,.personal-shortcut small,.personal-suggestion small,.personal-empty span,.personal-learning p,.personal-metrics span,.personal-log summary,.personal-delete summary,.personal-log-row small,.chrome-guide summary) { color: var(--talby-silver); }
+.nocturne-app #modal :is(.access-badge,.personal-tabs .selected,.extension-item[aria-pressed=true]) {
+  background: var(--talby-active);
+  color: var(--talby-text);
+  box-shadow: none;
+}
+.nocturne-app #modal .personal-tabs button:not(.selected) { color: var(--talby-silver); }
+.nocturne-app #modal .chrome-access-track { background: var(--talby-surface); border-color: var(--talby-control); }
+.nocturne-app #modal .chrome-access-track::after { background: var(--talby-silver); }
+.nocturne-app #modal .chrome-access-label input:checked+.chrome-access-track { background: var(--talby-signal); border-color: var(--talby-signal); }
+.nocturne-app #modal .chrome-access-label input:checked+.chrome-access-track::after { background: var(--talby-ink); }
+.nocturne-app #modal .chrome-access-label input:focus-visible+.chrome-access-track { outline-color: var(--talby-signal); }
+.nocturne-app #modal #browser-optional { color: var(--talby-muted); }
+.nocturne-app #modal :is(.extension-state[data-status=connected],.personal-feedback-saved) { color: var(--talby-positive); }
+.nocturne-app .toast { background: var(--talby-raised); border: 1px solid var(--talby-control); color: var(--talby-text); }
+.nocturne-app .gallery-card,.nocturne-app .gallery-controls :is(select,button) { background: var(--talby-surface); border: 1px solid var(--talby-control); color: var(--talby-text); box-shadow: none; }
+.nocturne-app .gallery-card:hover { background: var(--talby-hover); }
+.nocturne-app :is(.gallery-description,.gallery-card p,.gallery-card code) { color: var(--talby-silver); }
+
+.nocturne-app #talby-onboarding {
+  --ink: var(--talby-text);
+  --muted: var(--talby-muted);
+  --line: var(--talby-line);
+  background: var(--talby-base);
+  font-family: var(--talby-font);
+}
+.nocturne-app #talby-onboarding::backdrop { background: var(--talby-base); }
+.nocturne-app .onboard-entry {
+  background: radial-gradient(ellipse at 50% 12%, #1b2633, transparent 57%), var(--talby-black);
+}
+.nocturne-app .onboard-finish .onboard-wordmark { mix-blend-mode: screen; }
+.nocturne-app .onboard-rail .active::after { background: var(--talby-signal); }
+.nocturne-app .onboard-shell { background: radial-gradient(ellipse at 12% 46%, #c5ced70b, transparent 48%); }
+.nocturne-app .onboard-option { background: var(--talby-surface); box-shadow: none; }
+.nocturne-app .onboard-option:has(input:checked) { background: var(--talby-active); border-color: var(--talby-signal); box-shadow: none; }
+.nocturne-app .onboard-option:has(input:checked) i { background: var(--talby-signal); }
+.nocturne-app .onboard-option:hover:not(:has(input:disabled)) { background: var(--talby-hover); border-color: var(--talby-signal); transform: none; }
+.nocturne-app #talby-onboarding :focus-visible,.nocturne-app .onboard-option:focus-within { outline-color: var(--talby-signal); }
+.nocturne-app .onboard-primary { background: var(--talby-button); color: var(--talby-ink); }
+.nocturne-app .onboard-primary:hover { background: var(--talby-button-hover); }
+.nocturne-app :is(.onboard-secondary,.onboard-note,.onboard-entry small,.onboard-option small) { color: var(--talby-silver); }
+.nocturne-app #onboard-error { color: var(--talby-negative); }
+
+@media (max-height: 710px) {
+  .nocturne-app .companion-area { min-height: 120px; padding-bottom: 22px; }
+  .nocturne-app .mascot-bubble { bottom: 91px; }
+}
+@media (max-width: 640px) {
+  .nocturne-app .quick-action-card { justify-content: center; padding: 8px 4px; }
+  .nocturne-app .quick-action-card small { display: none; }
+  .nocturne-app .quick-action-card b { font-size: 11px; line-height: 1.25; white-space: normal; }
+  .nocturne-app .quick-action-art { width: 25px; height: 25px; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .nocturne-app #modal::backdrop { background: var(--talby-base); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nocturne-app :is(.quick-action-card,.action-tile):hover { transform: none; }
+}
+@media (forced-colors: active) {
+  .nocturne-app,.nocturne-app .onboard-entry,.nocturne-app .onboard-shell { background: Canvas; }
+  .home-wordmark,.nocturne-app .onboard-wordmark { mix-blend-mode: normal; }
+  .nocturne-app #modal .chrome-access-track { forced-color-adjust: none; background: Canvas; border-color: ButtonText; }
+  .nocturne-app #modal .chrome-access-track::after { background: ButtonText; }
+  .nocturne-app #modal .chrome-access-label input:checked+.chrome-access-track { background: Highlight; border-color: Highlight; }
+  .nocturne-app #modal .chrome-access-label input:checked+.chrome-access-track::after { background: HighlightText; }
+}
+
+.nocturne-app :is(.thread,.history-section,#modal) {
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
+.nocturne-app .rail {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--talby-control) transparent;
+  scroll-padding-block: 10px;
+}
+.nocturne-app .rail > button { flex: 0 0 auto; }
+.nocturne-app .thread:focus-visible { outline: 2px solid var(--talby-signal); outline-offset: -3px; }
+.nocturne-app .message { animation: none; }
+.nocturne-app .message-arrived { animation: talby-reply-arrive var(--talby-motion-content) var(--talby-ease) both; }
+@keyframes talby-reply-arrive {
+  from { opacity: .82; transform: translateY(3px); }
+  to { opacity: 1; transform: none; }
+}
+.nocturne-app .message-body { min-width: 0; }
+.nocturne-app .message-text { overflow-wrap: anywhere; unicode-bidi: plaintext; }
+.nocturne-app .message-time { font-variant-numeric: tabular-nums; }
+.nocturne-app .thread-jump { position: relative; z-index: 2; max-width: 620px; margin-inline: auto; }
+.nocturne-app #jump-latest {
+  position: absolute;
+  inset: auto 0 10px auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  border-radius: var(--talby-radius-capsule);
+  font-size: 12px;
+  box-shadow: 0 4px 14px #0006;
+}
+.nocturne-app #jump-latest svg { width: 14px; height: 14px; }
+.nocturne-app :is(.composer-meta,.composer-footnote,#status-line) { flex-wrap: wrap; row-gap: 5px; }
+.nocturne-app #status-line { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.nocturne-app #status-text { overflow-wrap: anywhere; }
+.nocturne-app .composer-footnote { font-size: 11px; padding-inline: 4px; }
+.nocturne-app .composer-footnote kbd { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nocturne-app .composer input { min-width: 0; }
+.nocturne-app .composer button { flex-shrink: 0; }
+.nocturne-app .mic-button[aria-pressed=true] { background: var(--talby-active); color: var(--talby-signal); }
+.nocturne-app .mic-status[data-active=true] .status-dot { background: var(--talby-positive); }
+.nocturne-app .status-dot { flex: 0 0 auto; }
+.nocturne-app .history-item[aria-current=true] { box-shadow: inset 2px 0 var(--talby-signal); }
+.nocturne-app .history-empty { margin: 6px; line-height: 1.5; }
+.nocturne-app .history-results { display: grid; gap: 6px; }
+.nocturne-app .history-results button { width: 100%; min-height: 42px; text-align: start; white-space: normal; overflow-wrap: anywhere; }
+.nocturne-app .history-results button[aria-current=true] { background: var(--talby-active); border-color: var(--talby-control); }
+.nocturne-app .history-results button[aria-current=true]::after { content: "Current"; margin-inline-start: auto; color: var(--talby-signal); font-size: 11px; }
+.nocturne-app #modal { scroll-padding-block: 24px; }
+.nocturne-app #modal[open] { animation: talby-dialog-arrive var(--talby-motion-open) var(--talby-ease) both; }
+@keyframes talby-dialog-arrive {
+  from { opacity: .9; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.nocturne-app #modal :is(#modal-title,.inline-error:empty) { margin-block-end: 0; }
+.nocturne-app #modal #modal-title:focus { outline: none; }
+.nocturne-app #modal .inline-error:empty { display: none; }
+.nocturne-app #modal .field { min-width: 0; }
+.nocturne-app #modal :is(.field textarea,.field input,.field select) { max-width: 100%; }
+.nocturne-app #modal .field textarea { font: inherit; resize: vertical; }
+.nocturne-app #modal :is(.timer-copy,.voice-control>div,.access-section-heading h3) { min-width: 0; overflow-wrap: anywhere; }
+.nocturne-app #modal .timer-row { gap: 12px; flex-wrap: wrap; }
+.nocturne-app #modal .timer-copy strong { font-size: 19px; font-variant-numeric: tabular-nums; }
+.nocturne-app #modal .timer-name { color: var(--talby-silver); }
+.nocturne-app #modal .timer-paused {
+  display: inline-block;
+  color: var(--talby-caution);
+  border: 1px solid var(--talby-line);
+  border-radius: var(--talby-radius-capsule);
+  padding: 2px 6px;
+}
+.nocturne-app #modal .timer-controls { align-items: center; }
+.nocturne-app #modal .timer-controls .text-button { min-height: 36px; padding-inline: 8px; }
+.nocturne-app #modal #voice-queue-list li { overflow-wrap: anywhere; }
+.nocturne-app #modal #voice-queue-list p { margin-top: 0; }
+.nocturne-app #modal :is(.access-files li,.access-path,.browser-target pre) { overflow-wrap: anywhere; }
+.nocturne-app #modal .extension-exact-action { max-width: 100%; overflow: auto; }
+.nocturne-app #modal .voice-control { flex-wrap: wrap; }
+.nocturne-app #modal .microphone-test {
+  display: grid;
+  justify-items: start;
+  align-items: start;
+  gap: 8px;
+}
+.nocturne-app #modal .microphone-test p { margin: 0; }
+.nocturne-app #modal .microphone-test [aria-disabled="true"] { opacity: .72; cursor: wait; }
+.nocturne-app #modal :is(.access-system,.voice-control) progress { width: 100%; }
+.nocturne-app :is(.primary-button,.secondary-button,.text-button,.action-tile,.quick-action-card,.moment-actions button) {
+  transition: background-color var(--talby-motion-control),border-color var(--talby-motion-control),color var(--talby-motion-control),scale 110ms var(--talby-ease);
+}
+.nocturne-app :is(.primary-button,.secondary-button,.action-tile,.quick-action-card,.moment-actions button):active:not(:disabled) { scale: .982; transform: none; }
+.nocturne-app :is(.quick-action-card,.action-tile):hover { transform: none; }
+.nocturne-app button:disabled { cursor: default; }
+.nocturne-app .toast { overflow-wrap: anywhere; pointer-events: none; }
+.nocturne-app .app-frame .action-moment {
+  animation: talby-reply-arrive var(--talby-motion-open) var(--talby-ease) both;
+  font-family: var(--talby-font);
+}
+.nocturne-app .moment-clock { line-height: 1.2; }
+.nocturne-app .moment-detail { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
+.nocturne-app .moment-error { color: var(--talby-negative); font-size: 12px; margin: 4px 0 0; }
+.nocturne-app :is(.moment-error,#ai-setup-error):empty { display: none; }
+.nocturne-app .moment-actions [data-action=resume] { color: var(--talby-positive); }
+.nocturne-app .moment-actions [data-action=pause] { color: var(--talby-caution); }
+.nocturne-app .action-moment[data-phase=paused] .viz-countdown { transition: none; }
+.nocturne-app .quick-action-card b { overflow: hidden; text-overflow: ellipsis; }
+
+@media (max-width: 780px) {
+  .nocturne-app .app-frame { min-height: 0; height: calc(100dvh - 32px); }
+  .nocturne-app .restore-sidebar { display: none; }
+}
+@media (max-width: 480px) {
+  .nocturne-app .app-frame { height: calc(100dvh - 16px); }
+  .nocturne-app .rail { gap: 8px; padding-block: 10px; }
+  .nocturne-app #modal { width: calc(100vw - 20px); max-height: calc(100dvh - 20px); padding: 16px; }
+  .nocturne-app #modal .dialog-header h2 { font-size: 21px; }
+  .nocturne-app .composer-footnote { gap: 4px 8px; }
+  .nocturne-app .app-frame .action-moment { grid-template-columns: 40px minmax(0,1fr); gap: 6px 8px; padding: 8px 10px; }
+  .nocturne-app .moment-art { width: 40px; height: 40px; }
+  .nocturne-app .moment-actions { grid-column: 1 / -1; max-width: none; }
+  .nocturne-app .moment-clock { font-size: 23px; }
+  .nocturne-app .quick-action-card > span { min-width: 0; }
+}
+@media (max-height: 575px) {
+  .nocturne-app .conversation .conversation-header { min-height: 42px; height: 42px; }
+  .nocturne-app .welcome { padding-block: 8px; }
+  .nocturne-app .welcome h2 { margin-top: 12px; }
+  .nocturne-app .welcome-actions { margin-top: 12px; }
+  .nocturne-app .composer-area { padding-block: 6px 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nocturne-app :is(button,.message-arrived,.action-moment) { animation: none !important; transition: none !important; scale: none !important; }
+}
+@media (forced-colors: active) {
+  .nocturne-app :is(.history-item,.history-results button)[aria-current=true] { border-color: Highlight; outline: 1px solid Highlight; outline-offset: -2px; }
+  .nocturne-app .mic-button[aria-pressed=true] { border: 1px solid Highlight; }
+  .nocturne-app :is(#jump-latest,.toast) { box-shadow: none; }
+}
+
+/* Keep the atmospheric light behind the empty workspace. */
+html:has(body.nocturne-app:not(.motion-gallery)) { height: 100%; overflow: hidden; }
+.nocturne-app:not(.motion-gallery) { height: 100%; min-height: 0; }
+.nocturne-app {
+  background: var(--talby-depth);
+  --talby-state-light: var(--talby-signal);
+}
+.nocturne-app[data-assistant-state=listening] { --talby-state-light: var(--talby-listening); }
+.nocturne-app[data-assistant-state=thinking],
+.nocturne-app[data-assistant-state=executing] { --talby-state-light: var(--talby-processing); }
+.nocturne-app[data-assistant-state=waiting] { --talby-state-light: var(--talby-caution); }
+.nocturne-app[data-assistant-state=success] { --talby-state-light: var(--talby-positive); }
+.nocturne-app[data-assistant-state=error] { --talby-state-light: var(--talby-negative); }
+.nocturne-app .app-frame {
+  min-height: 0;
+  background: var(--talby-glass);
+  box-shadow: var(--talby-shadow),inset 0 1px #e6e7e418;
+}
+.nocturne-app .conversation::before { z-index: 1; width: min(420px,78%); opacity: .62; }
+.nocturne-app .app-frame .conversation { isolation: isolate; }
+.nocturne-app .conversation::after {
+  content: "";
+  position: absolute;
+  inset: -6%;
+  z-index: -1;
+  background:
+    radial-gradient(ellipse 52% 66% at 27% -12%, #775982b8 0%, #493a4c6b 42%, transparent 83%),
+    radial-gradient(ellipse 64% 72% at 71% 14%, #62464491, transparent 76%);
+  opacity: .18;
+  pointer-events: none;
+}
+.nocturne-app .conversation:has(.welcome:not([hidden])) {
+  background: var(--talby-horizon),var(--talby-base);
+}
+.nocturne-app .conversation:has(.welcome:not([hidden]))::after {
+  opacity: .94;
+  animation: talby-scene-drift 30s ease-in-out infinite alternate;
+}
+.nocturne-app.page-hidden .conversation:has(.welcome:not([hidden]))::after { animation-play-state: paused; }
+@keyframes talby-scene-drift {
+  from { transform: translate3d(-1%,.5%,0) scale(1.015); }
+  to { transform: translate3d(2%,-1.5%,0) scale(1.065); }
+}
+.nocturne-app .thread:has(.welcome:not([hidden])) { align-content: safe center; }
+.nocturne-app .conversation-header .header-dot { background: var(--talby-state-light); }
+.nocturne-app[data-assistant-state=listening] #status-line .status-dot { background: var(--talby-listening); }
+.nocturne-app[data-assistant-state=waiting] #status-line .status-dot { background: var(--talby-caution); }
+.nocturne-app[data-assistant-state=error] #status-line .status-dot { background: var(--talby-negative); }
+.nocturne-app[data-assistant-state=listening] .conversation::before { animation: talby-tide-crest var(--talby-motion-wave) var(--talby-ease) both; }
+.nocturne-app[data-assistant-state=success] .conversation::before { animation: talby-tide-settle var(--talby-motion-seam) var(--talby-ease) both; }
+.nocturne-app[data-assistant-state=thinking] .conversation::before,
+.nocturne-app[data-assistant-state=executing] .conversation::before { animation: talby-tide-drift var(--talby-motion-seam) var(--talby-ease) both; }
+@keyframes talby-tide-crest {
+  from { opacity: .35; transform: translateX(-53%) scaleX(.72); }
+  to { opacity: .8; transform: translateX(-50%) scaleX(1); }
+}
+@keyframes talby-tide-drift {
+  from { opacity: .42; transform: translateX(-56%) scaleX(.92); }
+  65% { opacity: .85; }
+  to { opacity: .62; transform: translateX(-50%) scaleX(1); }
+}
+@keyframes talby-tide-settle {
+  from { opacity: .85; transform: translateX(-50%) scaleX(1); }
+  to { opacity: .48; transform: translateX(-50%) scaleX(.84); }
+}
+.nocturne-app .welcome h2 { text-wrap: balance; }
+.nocturne-app .message.user .message-text { border-color: var(--talby-active); }
+.nocturne-app .app-frame .composer,
+.nocturne-app .quick-action-card { background: var(--talby-control-glass); }
+.nocturne-app .app-frame .composer:focus-within { outline-offset: 1px; }
+.nocturne-app #modal { background: var(--talby-frame); }
+.nocturne-app #modal::backdrop { background: var(--talby-veil); }
+.nocturne-app #modal :is(.extension-review-facts,.browser-target,.extension-exact-action) { background: var(--talby-surface); }
+.nocturne-app :is(.ai-setup,.app-frame .action-moment) { border-inline-start-color: var(--talby-state-light); }
+.nocturne-app .app-frame .action-moment[data-phase=paused] { border-inline-start-color: var(--talby-caution); }
+.nocturne-app .app-frame .action-moment[data-phase=progress] { border-inline-start-color: var(--talby-listening); }
+.nocturne-app .moment-task-step { color: var(--talby-processing); font: 11px/1.45 var(--talby-mono); margin: 5px 0 0; }
+.nocturne-app .access-overview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--talby-space-3);
+  margin-block: var(--talby-space-4);
+  padding: var(--talby-space-4);
+  background: var(--talby-horizon),var(--talby-surface);
+  border: 1px solid var(--talby-line);
+  border-radius: var(--talby-radius-panel);
+}
+.nocturne-app .access-overview h3 { margin: 6px 0; font-weight: 550; font-size: 17px; }
+.nocturne-app .access-overview p { margin: 0; color: var(--talby-silver); font-size: 13px; line-height: 1.45; }
+.nocturne-app .access-setup-list { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,170px),1fr)); gap: 6px; padding: 0; list-style: none; }
+.nocturne-app .access-setup-list button { display: grid; text-align: start; gap: 4px; width: 100%; min-height: 44px; }
+.nocturne-app .access-setup-list small { color: var(--talby-silver); font-size: 11px; }
+.nocturne-app .tool-row svg,.nocturne-app .history-item svg { stroke-width: 1.6; }
+.nocturne-app .onboard-entry,.nocturne-app .onboard-shell,.nocturne-app .onboard-finish { background: var(--talby-depth); }
+.nocturne-app .onboard-finish { isolation: isolate; }
+.nocturne-app .onboard-shell header { border-bottom: 1px solid var(--talby-line); padding-bottom: var(--talby-space-3); }
+.nocturne-app .onboard-rail span { color: var(--talby-control); }
+.nocturne-app .onboard-rail .done { color: var(--talby-silver); }
+.nocturne-app .onboard-rail .active { color: var(--talby-listening); }
+.nocturne-app .onboard-rail .active::after { background: var(--talby-seam); width: 22px; }
+.nocturne-app .onboard-option:has(input:checked) { background: linear-gradient(135deg,var(--talby-active),var(--talby-raised)); }
+.nocturne-app .onboard-option:focus-within { outline-offset: 2px; }
+.nocturne-app .onboard-entry h1 { text-wrap: balance; }
+.nocturne-app .onboard-entry :is(.onboard-later,.onboard-skip) { color: var(--talby-silver); }
+.nocturne-app #onboard-error:empty { display: none; }
+.nocturne-app .onboard-finish .onboard-wordmark { width: min(560px,86vw); }
+
+/* The workspace shares a common writing measure, from the header to the input. */
+.nocturne-app .conversation {
+  --workspace-gutter: clamp(14px,3.1vw,48px);
+  --workspace-width: 790px;
+  container: workspace / inline-size;
+}
+.nocturne-app .app-frame .conversation-header {
+  justify-content: flex-start;
+  gap: 10px;
+  height: 56px;
+  min-height: 56px;
+  margin-inline: var(--workspace-gutter);
+  border-bottom: 1px solid var(--talby-line);
+}
+.nocturne-app .workspace-name { font-size: 15px; font-weight: 620; }
+.nocturne-app .workspace-rule { height: 14px; width: 1px; background: var(--talby-control); }
+.nocturne-app .conversation-header .header-dot { margin-inline-start: auto; }
+.nocturne-app .conversation-header .mobile-settings { margin-inline-start: 0; }
+.nocturne-app :is(.thread,.composer-area) { padding-inline: var(--workspace-gutter); }
+.nocturne-app :is(.messages,.composer-meta,.composer,.composer-footnote,.thread-jump,.ai-setup,.action-moment,.quick-action-dock) {
+  width: min(100%,var(--workspace-width));
+  max-width: none;
+}
+.nocturne-app .thread {
+  scrollbar-gutter: stable both-edges;
+  padding-inline: calc(var(--workspace-gutter) - var(--talby-space-2));
+}
+.nocturne-app .messages { padding-block: 4px 12px; }
+.nocturne-app .message:not(.user,.error) .message-text {
+  padding-inline: 13px;
+  border: 0;
+  border-inline-start: 1px solid var(--talby-control);
+  border-radius: 0;
+  background: transparent;
+}
+.nocturne-app .message-text { font-size: 15px; }
+.nocturne-app .message.user .message-text { border-radius: 13px 4px 13px 13px; }
+.nocturne-app .app-frame .composer {
+  min-height: 56px;
+  border-radius: 14px;
+  background: var(--talby-frame);
+  box-shadow: inset 0 1px #fff1;
+}
+.nocturne-app .app-frame .composer:focus-within {
+  outline-width: 1px;
+  box-shadow: inset 0 -1px var(--talby-signal);
+}
+.nocturne-app .app-frame .composer input { font-size: 15px; }
+.nocturne-app .app-frame .composer .send { border-radius: 9px; }
+.nocturne-app :is(.composer-meta,.composer-footnote,.version-select,.share-button,.mascot-bubble) { font-size: 12px; }
+.nocturne-app .composer-footnote kbd { font-size: 11px; }
+.nocturne-app .quick-action-dock { gap: var(--talby-space-2); }
+.nocturne-app .quick-action-card {
+  min-height: 56px;
+  border-radius: 8px;
+  background: var(--talby-control-glass);
+}
+.nocturne-app .quick-action-card:hover { background: var(--talby-hover); }
+.nocturne-app .app-frame .rail .round:not(.dark) { background: transparent; border-color: transparent; }
+.nocturne-app .app-frame .rail .round:not(.dark):is(:hover,:focus-visible) { background: var(--talby-hover); }
+.nocturne-app .app-frame .rail .round { border-radius: 10px; }
+.nocturne-app .app-frame .sidebar { padding-block-start: 7px; }
+.nocturne-app .sidebar-header { margin-block-end: 10px; }
+.nocturne-app .version-select { background: transparent; }
+.nocturne-app .sidebar .section-label {
+  margin: 0;
+  padding: var(--talby-space-2) var(--talby-space-1) var(--talby-space-1);
+  color: var(--talby-silver);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .095em;
+  text-transform: uppercase;
+}
+.nocturne-app :is(.workspace-tools,.history-section) { border-top: 1px solid var(--talby-line); }
+.nocturne-app .workspace-tools { flex: 0 0 auto; }
+.nocturne-app .workspace-tools .tools { gap: 2px; margin-block-end: 4px; }
+.nocturne-app .workspace-tools .tool-row { min-height: 32px; }
+.nocturne-app .workspace-tools .share-button {
+  width: 100%;
+  min-height: 32px;
+  margin-block: 1px 12px;
+  padding-inline: 5px;
+  justify-content: flex-start;
+  border-color: transparent;
+  text-align: start;
+}
+.nocturne-app .app-frame .history-item:not(.active) { background: transparent; border-color: transparent; }
+.nocturne-app .app-frame .history-item:not(.active):hover { background: var(--talby-hover); }
+.nocturne-app .companion-area { min-height: 104px; flex: 0 1 164px; padding-bottom: 14px; }
+.nocturne-app .mascot-bubble {
+  inset: auto auto 92px 4px;
+  border: 0;
+  border-inline-start: 1px solid var(--talby-control);
+  border-radius: 0;
+  padding: 3px 8px;
+  background: transparent;
+}
+.nocturne-app .hero-mascot { width: min(96px,58%); }
+.nocturne-app .mascot-shadow { bottom: 8px; }
+.nocturne-app .welcome-actions .secondary-button { background: transparent; border-color: var(--talby-line); }
+.nocturne-app .welcome-actions .secondary-button:hover { background: var(--talby-hover); }
+@container workspace (max-width: 630px) {
+  .nocturne-app .welcome:not([hidden]) { gap: 18px; }
+  .nocturne-app .welcome h2 { font-size: clamp(32px,8cqi,47px); }
+}
+@container workspace (max-width: 480px) {
+  .nocturne-app .welcome:not([hidden]) { grid-template-columns: minmax(0,1fr); max-width: 360px; }
+  .nocturne-app .welcome-lockup { display: none; }
+  .nocturne-app .welcome h2 { max-width: 15ch; }
+}
+@media (max-height: 575px) {
+  .nocturne-app .app-frame .conversation-header { height: 42px; min-height: 42px; }
+  .nocturne-app .welcome:not([hidden]) { padding-block: 8px; }
+  .nocturne-app .welcome h2 {
+    margin: 0 0 var(--talby-space-2);
+    font-size: clamp(28px,7cqi,38px);
+  }
+  .nocturne-app .welcome p { font-size: 13px; }
+  .nocturne-app .welcome-actions { margin-block-start: var(--talby-space-2); }
+  .nocturne-app .welcome-actions button { min-height: 36px; }
+  /* The rail still opens Quick actions while setup occupies the footer. */
+  .nocturne-app .composer-area:has(.ai-setup:not([hidden])) .quick-action-dock { display: none; }
+}
+@media (max-height: 640px) {
+  .nocturne-app .onboard-entry .onboard-wordmark { height: clamp(104px,28vh,180px); }
+  .nocturne-app .onboard-finish .onboard-wordmark { max-height: 34vh; object-fit: cover; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .nocturne-app .conversation::after { display: none; }
+  .welcome-art { background: var(--talby-surface); }
+  .nocturne-app :is(.app-frame,#modal) { background: var(--talby-frame); backdrop-filter: none; }
+  .nocturne-app :is(.app-frame .composer,.quick-action-card) { background: var(--talby-surface); }
+  .nocturne-app #modal::backdrop { background: var(--talby-base); }
+}
+[data-motion=reduce] .nocturne-app *,
+[data-motion=reduce] .nocturne-app *::before,
+[data-motion=reduce] .nocturne-app *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+  scale: none !important;
+}
+[data-motion=reduce] .nocturne-app .onboard-entry::before,
+[data-motion=reduce] .nocturne-app .onboard-entry::after { display: none; }
+@media (forced-colors: active) {
+  .nocturne-app .conversation::after { display: none; }
+  .welcome-art { background: Canvas; border-color: CanvasText; }
+  .nocturne-app :is(.primary-button,.app-frame .send,.app-frame .rail .round.dark,.onboard-primary) { border-color: ButtonText; }
+  .nocturne-app #modal { backdrop-filter: none; }
+  .nocturne-app .onboard-rail .active { color: Highlight; }
+  .nocturne-app .onboard-rail .active::after { background: Highlight; }
+  .nocturne-app .onboard-option:has(input:checked) { background: Canvas; }
+}
+
+.nocturne-app #modal .account-local-ai {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+}
+.nocturne-app #modal .account-local-ai :is(h3, p, progress) { margin: 0; }
+.nocturne-app #modal .account-local-ai h3 { font-size: 18px; line-height: 1.3; }
+.nocturne-app #modal .account-local-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.nocturne-app #modal .account-local-actions:has(> :not([hidden])) { margin-top: 4px; }
+.nocturne-app #modal .account-local-actions:not(:has(> :not([hidden]))) { display: none; }
+.nocturne-app #modal #local-ai-download-detail { font-variant-numeric: tabular-nums; }
+.nocturne-app #modal #local-ai-progress { width: 100%; }
+.nocturne-app #modal .account-local-ai [hidden] { display: none; }
+
+
+/* The silver wordmark sits directly in the scene on every desktop surface. */
+.nocturne-app .welcome:not([hidden]) {
+  grid-template-columns: minmax(0,1fr);
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+}
+.nocturne-app .welcome-lockup { display: block; grid-row: 1; }
+.nocturne-app .welcome-art {
+  width: clamp(152px,26cqi,240px); aspect-ratio: 3;
+  background: transparent; border: 0; box-shadow: none; border-radius: 0;
+}
+.nocturne-app .home-wordmark { width: 100%; height: 100%; object-fit: cover; }
+.nocturne-app :is(.home-wordmark,.onboard-wordmark,.onboard-signature) {
+  mask-image: url("assets/brand/talby-wordmark-black.png");
+  mask-mode: luminance; mask-repeat: no-repeat; mask-position: center; mask-size: cover;
+}
+.nocturne-app .onboard-finish .onboard-wordmark { object-fit: contain; mask-size: contain; }
+.nocturne-app .welcome-copy { min-width: 0; max-width: 100%; }
+.nocturne-app .welcome h2 {
+  max-width: none; font: 400 clamp(32px,5cqi,60px)/1.08 Georgia,serif;
+  letter-spacing: -.045em; overflow-wrap: anywhere;
+}
+.nocturne-app .welcome-actions { justify-content: center; }
+#thread-opening {
+  text-align: center; margin: 16px auto 24px; color: var(--talby-muted);
+  font: italic 400 16px/1.5 Georgia,serif; max-width: 38ch;
+}
+.shell-wake {
+  --wake-width: 28px; display: inline-grid; position: relative; place-items: center;
+  width: var(--wake-width); height: 16px; flex: none; color: var(--talby-silver);
+}
+.shell-wake::before,.shell-wake::after,.shell-wake i {
+  content: ""; position: absolute; bottom: 2px; border: 1px solid currentColor;
+  border-radius: 50%; transform-origin: center;
+}
+.shell-wake::before { width: 100%; height: 6px; opacity: .45; }
+.shell-wake::after { width: 58%; height: 4px; opacity: .8; }
+.shell-wake i { width: 7px; height: 7px; bottom: 5px; background: var(--talby-button); }
+@media(prefers-reduced-motion:no-preference) {
+  html:not([data-motion=reduce]) .nocturne-app[data-assistant-state=listening] .shell-wake::before,
+  html:not([data-motion=reduce]) .nocturne-app[data-assistant-state=success] .shell-wake::before {
+    animation: shell-wake-spread 680ms var(--talby-ease) both;
+  }
+  html:not([data-motion=reduce]) .nocturne-app .welcome:not([hidden]) .welcome-copy {
+    animation: onboard-content-in 260ms var(--talby-ease) both;
+  }
+}
+@keyframes shell-wake-spread { from { opacity: .85; transform: scale(.55); } to { opacity: .45; transform: scale(1); } }
+@media(max-height:620px) {
+  .nocturne-app .welcome-art { width: 120px; }
+  .nocturne-app .welcome:not([hidden]) { gap: 4px; }
+}
+
+.nocturne-app .welcome-lockup { text-align: center; }
+.nocturne-app .welcome-wake { --wake-width: 48px; margin: 0 auto 8px; }
+@media(prefers-reduced-motion:no-preference) {
+  html:not([data-motion=reduce]) .welcome-wake::before { animation: shell-wake-spread 680ms var(--talby-ease) both; }
+}

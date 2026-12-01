@@ -1,0 +1,593 @@
+/* ==========================================================================
+   Talby Shore: the interface layer (loaded last, app and pill).
+   An original Talby look. Warm sand canvas, white surfaces, deep shell ink,
+   one lagoon accent. Soft long shadows for depth, a springy press, a calm
+   glide for things arriving. The turtle stays the only character.
+   Earlier layers keep structure and behaviour; this file only restyles.
+   ========================================================================== */
+
+:root {
+  /* Palette */
+  --shore-sand: #f5f2ec;        /* canvas */
+  --shore-sand-2: #ede8df;      /* sunken */
+  --shore-white: #ffffff;       /* surfaces */
+  --shore-ink: #13201b;         /* shell ink: text and the pill */
+  --shore-ink-2: #1d2c26;
+  --shore-ink-3: #2a3b34;
+  --shore-text-2: #4b5852;
+  --shore-muted: #6b7670;
+  --shore-line: #e4ddd2;
+  --shore-line-2: #d6cec1;
+  --shore-lagoon: #0b7d6e;      /* the one accent */
+  --shore-lagoon-deep: #075f54;
+  --shore-lagoon-soft: #dff1ec;
+  --shore-lagoon-glow: #3fd0b6;
+  --shore-coral: #d9653b;       /* caution, sparingly */
+  --shore-error: #b23a2c;
+
+  /* Depth: a long soft drop plus a tight contact line */
+  --shore-shadow-1: 0 1px 2px rgb(19 32 27 / .06), 0 0 0 1px rgb(19 32 27 / .05);
+  --shore-shadow-2: 0 1px 2px rgb(19 32 27 / .05), 0 18px 40px -20px rgb(19 32 27 / .26);
+  --shore-shadow-3: 0 2px 8px rgb(19 32 27 / .05), 0 36px 72px -28px rgb(19 32 27 / .34);
+
+  /* Shape */
+  --shore-r-sm: 10px;
+  --shore-r-md: 14px;
+  --shore-r-lg: 22px;
+  --shore-r-xl: 28px;
+
+  /* Motion: a spring for touch, a glide for arrival */
+  --shore-spring: cubic-bezier(.32, 1.45, .6, 1);
+  --shore-glide: cubic-bezier(.22, .9, .24, 1);
+  --shore-fast: 180ms;
+  --shore-base: 280ms;
+  --shore-slow: 640ms;
+
+  /* Map the studio tokens onto Shore so every earlier layer follows */
+  --oi-bg: var(--shore-sand);
+  --oi-bg-2: var(--shore-sand-2);
+  --oi-surface: var(--shore-white);
+  --oi-surface-raised: var(--shore-white);
+  --oi-surface-sunken: var(--shore-sand-2);
+  --oi-glass: rgb(255 255 255 / .82);
+  --oi-text: var(--shore-ink);
+  --oi-text-2: var(--shore-text-2);
+  --oi-text-muted: var(--shore-muted);
+  --oi-action: var(--shore-ink);
+  --oi-action-hover: var(--shore-ink-3);
+  --oi-on-action: #ffffff;
+  --oi-action-2-border: var(--shore-line-2);
+  --oi-accent: var(--shore-lagoon);
+  --oi-border: var(--shore-line);
+  --oi-divider: var(--shore-line);
+  --oi-focus: var(--shore-lagoon);
+  --oi-processing: var(--shore-lagoon);
+  --oi-voice: var(--shore-lagoon);
+  --oi-selected: var(--shore-lagoon-soft);
+  --oi-success: var(--shore-lagoon-deep);
+  --oi-error: var(--shore-error);
+  --oi-r-sm: var(--shore-r-sm);
+  --oi-r-md: var(--shore-r-md);
+  --oi-r-lg: var(--shore-r-lg);
+  --oi-shadow-1: var(--shore-shadow-1);
+  --oi-shadow-2: var(--shore-shadow-2);
+  --oi-shadow-3: var(--shore-shadow-3);
+  --oi-ease: var(--shore-glide);
+  --oi-fast: var(--shore-fast);
+  --oi-base: var(--shore-base);
+  --oi-slow: var(--shore-slow);
+  --talby-hover: #f0ebe2;
+  /* One family: display moments use tight, heavy Inter Tight instead of a serif */
+  --oi-serif: var(--oi-sans);
+}
+
+/* --------------------------------------------------------------------------
+   1. Canvas and frame
+   -------------------------------------------------------------------------- */
+:root body.nocturne-app {
+  background:
+    radial-gradient(1100px 620px at 88% -8%, rgb(63 208 182 / .16), transparent 62%),
+    radial-gradient(900px 520px at -6% 108%, rgb(217 101 59 / .07), transparent 60%),
+    var(--shore-sand);
+  color: var(--shore-ink);
+  font-family: var(--oi-sans);
+}
+:root body.nocturne-app ::selection { background: var(--shore-lagoon-soft); color: var(--shore-ink); }
+:root body.nocturne-app :focus-visible { outline: 2px solid var(--shore-lagoon); outline-offset: 2px; }
+
+:root body.nocturne-app .app-frame {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+/* The rail: a quiet column, icons in ink, the current place tinted lagoon */
+:root body.nocturne-app .rail { background: transparent; border: 0; box-shadow: none; }
+:root body.nocturne-app .rail .round {
+  color: var(--shore-text-2);
+  background: transparent;
+  border: 0;
+  border-radius: var(--shore-r-md);
+  transition: transform var(--shore-fast) var(--shore-spring), background var(--shore-fast) ease, color var(--shore-fast) ease;
+}
+:root body.nocturne-app .rail .round:hover { background: rgb(255 255 255 / .9); color: var(--shore-ink); box-shadow: var(--shore-shadow-1); transform: translateY(-1px); }
+:root body.nocturne-app .rail .round:active { transform: scale(.94); }
+:root body.nocturne-app .rail .round.dark {
+  background: var(--shore-ink);
+  color: #fff;
+  box-shadow: 0 10px 22px -12px rgb(19 32 27 / .7);
+}
+:root body.nocturne-app .rail .round.dark:hover { background: var(--shore-ink-3); color: #fff; transform: translateY(-1px) scale(1.04); }
+:root body.nocturne-app .rail .brand-mark {
+  background: var(--shore-white);
+  color: var(--shore-ink);
+  border: 0;
+  box-shadow: var(--shore-shadow-2);
+}
+:root body.nocturne-app .rail .brand-mark .brand-dot { color: var(--shore-lagoon); }
+
+/* The workspace: one white sheet floating on sand */
+:root body.nocturne-app .conversation,
+:root body.nocturne-app .conversation:has(.welcome:not([hidden])) {
+  background: var(--shore-white);
+  border: 0;
+  border-radius: var(--shore-r-xl);
+  box-shadow: var(--shore-shadow-3);
+}
+:root body.nocturne-app .conversation::before,
+:root body.nocturne-app .conversation::after { display: none; }
+/* A single lagoon glow where the welcome lives; no photograph behind the words */
+:root body.nocturne-app .conversation:has(.welcome:not([hidden])) {
+  background:
+    radial-gradient(640px 360px at 82% 14%, rgb(63 208 182 / .13), transparent 70%),
+    radial-gradient(520px 300px at 8% 96%, rgb(217 101 59 / .06), transparent 70%),
+    var(--shore-white);
+}
+
+:root body.nocturne-app .conversation-header { border-bottom: 1px solid var(--shore-line); }
+:root body.nocturne-app .conversation-header .workspace-name { font-weight: 700; letter-spacing: -0.02em; color: var(--shore-ink); }
+:root body.nocturne-app .conversation-header #chat-heading { color: var(--shore-muted); font-weight: 500; }
+:root body.nocturne-app .conversation-header .workspace-rule { background: var(--shore-line-2); }
+:root body.nocturne-app .conversation-header .preview-badge {
+  color: var(--shore-lagoon-deep);
+  font-weight: 600;
+  letter-spacing: .02em;
+}
+
+/* --------------------------------------------------------------------------
+   2. Welcome: big confident examples, staggered arrival
+   -------------------------------------------------------------------------- */
+:root body.nocturne-app .welcome #welcome-say-title,
+:root body.nocturne-app .welcome .welcome-say-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--oi-sans);
+  font-size: calc(13px + var(--oi-step) * .5);
+  font-weight: 600;
+  letter-spacing: .01em;
+  color: var(--shore-lagoon-deep);
+}
+:root body.nocturne-app .welcome #welcome-say-title::before {
+  content: "";
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--shore-lagoon);
+  box-shadow: 0 0 0 4px var(--shore-lagoon-soft);
+}
+:root body.nocturne-app .welcome .welcome-say {
+  border-radius: var(--shore-r-lg);
+  transition: background var(--shore-fast) ease, transform var(--shore-base) var(--shore-spring), box-shadow var(--shore-base) ease;
+}
+:root body.nocturne-app .welcome .welcome-say:hover {
+  background: var(--shore-sand);
+  transform: translateX(4px);
+}
+:root body.nocturne-app .welcome .welcome-say:active { transform: translateX(4px) scale(.985); background: var(--shore-sand-2); }
+:root body.nocturne-app .welcome .welcome-say-words {
+  font-family: var(--oi-sans);
+  font-weight: 650;
+  letter-spacing: -0.035em;
+  line-height: 1.08;
+  color: var(--shore-ink);
+}
+:root body.nocturne-app .welcome .welcome-say:hover .welcome-say-words { text-decoration: none; color: var(--shore-lagoon-deep); }
+:root body.nocturne-app .welcome .welcome-say-result { color: var(--shore-muted); font-weight: 450; }
+:root body.nocturne-app .welcome #welcome-line,
+:root body.nocturne-app .welcome .welcome-greeting { color: var(--shore-text-2); }
+
+/* Arrival: each line rises a little after the last */
+@keyframes shore-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+:root body.nocturne-app .welcome:not([hidden]) :is(#welcome-say-title, .welcome-says > li, .welcome-actions, #welcome-line) {
+  animation: shore-rise var(--shore-slow) var(--shore-glide) both;
+}
+:root body.nocturne-app .welcome:not([hidden]) .welcome-says > li:nth-child(1) { animation-delay: 60ms; }
+:root body.nocturne-app .welcome:not([hidden]) .welcome-says > li:nth-child(2) { animation-delay: 120ms; }
+:root body.nocturne-app .welcome:not([hidden]) .welcome-says > li:nth-child(3) { animation-delay: 180ms; }
+:root body.nocturne-app .welcome:not([hidden]) :is(#welcome-line, .welcome-actions) { animation-delay: 240ms; }
+
+/* --------------------------------------------------------------------------
+   3. Buttons: ink capsules with a spring
+   -------------------------------------------------------------------------- */
+:root body.nocturne-app .primary-button {
+  background: var(--shore-ink);
+  color: #fff;
+  border: 0;
+  border-radius: 999px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  box-shadow: 0 12px 24px -14px rgb(19 32 27 / .75);
+  transition: transform var(--shore-base) var(--shore-spring), background var(--shore-fast) ease, box-shadow var(--shore-base) ease;
+}
+:root body.nocturne-app .primary-button:hover:not(:disabled) { background: var(--shore-ink-3); transform: translateY(-1px) scale(1.02); box-shadow: 0 16px 28px -14px rgb(19 32 27 / .8); }
+:root body.nocturne-app .primary-button:active:not(:disabled) { transform: scale(.97); }
+:root body.nocturne-app .secondary-button {
+  background: var(--shore-white);
+  color: var(--shore-ink);
+  border: 0;
+  border-radius: 999px;
+  font-weight: 600;
+  box-shadow: var(--shore-shadow-1);
+  transition: transform var(--shore-base) var(--shore-spring), background var(--shore-fast) ease;
+}
+:root body.nocturne-app .secondary-button:hover:not(:disabled) { transform: translateY(-1px) scale(1.02); background: #fbfaf7; }
+:root body.nocturne-app .secondary-button:active:not(:disabled) { transform: scale(.97); }
+:root body.nocturne-app .text-button {
+  color: var(--shore-lagoon-deep);
+  font-weight: 600;
+  text-decoration: none;
+  border-bottom: 0;
+  transition: color var(--shore-fast) ease;
+}
+:root body.nocturne-app .text-button:hover { color: var(--shore-lagoon); }
+:root body.nocturne-app .welcome .text-button,
+:root body.nocturne-app .welcome #intro-prompt { text-decoration: none; color: var(--shore-lagoon-deep); }
+:root body.nocturne-app .welcome #intro-prompt:hover { color: var(--shore-lagoon); }
+
+/* --------------------------------------------------------------------------
+   4. Conversation
+   -------------------------------------------------------------------------- */
+:root body.nocturne-app #thread .message.user .message-text,
+:root body.nocturne-app .app-frame .message.user .message-text {
+  background: var(--shore-ink);
+  color: #f4f7f5;
+  border: 0;
+  border-radius: 20px 20px 6px 20px;
+  box-shadow: 0 12px 26px -18px rgb(19 32 27 / .8);
+}
+:root body.nocturne-app #thread .message.user .message-body { background: none; border: 0; box-shadow: none; }
+:root body.nocturne-app #thread .message.assistant .message-text { color: var(--shore-ink); letter-spacing: -0.005em; }
+:root body.nocturne-app #thread :is(.message-time, .message-route, .message-meta) { color: var(--shore-muted); }
+:root body.nocturne-app #messages > .message { animation: shore-rise 420ms var(--shore-glide) both; }
+
+:root body.nocturne-app .quick-action-dock .quick-action-card {
+  background: var(--shore-white);
+  border: 0;
+  border-radius: 999px;
+  box-shadow: var(--shore-shadow-1);
+  transition: transform var(--shore-base) var(--shore-spring), box-shadow var(--shore-base) ease;
+}
+:root body.nocturne-app .quick-action-dock .quick-action-card:hover { transform: translateY(-2px); box-shadow: var(--shore-shadow-2); }
+:root body.nocturne-app .quick-action-dock .quick-action-card:active { transform: scale(.97); }
+
+/* The composer: a white capsule that lifts when you start typing */
+:root body.nocturne-app .composer {
+  background: var(--shore-white);
+  border: 1px solid var(--shore-line);
+  border-radius: var(--shore-r-xl);
+  box-shadow: var(--shore-shadow-2);
+  transition: box-shadow var(--shore-base) ease, border-color var(--shore-fast) ease, transform var(--shore-base) var(--shore-glide);
+}
+:root body.nocturne-app .composer:focus-within {
+  border-color: rgb(11 125 110 / .45);
+  box-shadow: 0 0 0 4px var(--shore-lagoon-soft), var(--shore-shadow-3);
+  transform: translateY(-1px);
+}
+:root body.nocturne-app .composer .composer-divider { background: var(--shore-line); }
+:root body.nocturne-app .composer :is(.send, #send, button[type="submit"]) {
+  background: var(--shore-ink);
+  color: #fff;
+  border-radius: 999px;
+  transition: transform var(--shore-base) var(--shore-spring), background var(--shore-fast) ease, opacity var(--shore-fast) ease;
+}
+:root body.nocturne-app .composer :is(.send, #send, button[type="submit"]):hover:not(:disabled) { transform: scale(1.06); background: var(--shore-lagoon-deep); }
+:root body.nocturne-app .composer :is(.send, #send, button[type="submit"]):active:not(:disabled) { transform: scale(.94); }
+:root body.nocturne-app .composer :is(.send, #send, button[type="submit"]):disabled { background: var(--shore-sand-2); color: var(--shore-muted); }
+:root body.nocturne-app .composer .icon-button { color: var(--shore-text-2); border-radius: 999px; }
+:root body.nocturne-app .composer .icon-button:hover { background: var(--shore-sand); color: var(--shore-ink); }
+:root body.nocturne-app .composer-footnote { color: var(--shore-muted); }
+:root body.nocturne-app .intelligence-chip { border-radius: 999px; transition: background var(--shore-fast) ease; }
+:root body.nocturne-app .intelligence-chip:hover { background: var(--shore-sand); }
+
+/* --------------------------------------------------------------------------
+   5. Sidebar
+   -------------------------------------------------------------------------- */
+:root body.nocturne-app .sidebar { background: transparent; border: 0; box-shadow: none; }
+:root body.nocturne-app .sidebar .section-label {
+  color: var(--shore-muted);
+  font-size: calc(12px + var(--oi-step) * .5);
+  font-weight: 600;
+  letter-spacing: .01em;
+}
+:root body.nocturne-app .sidebar :is(.workspace-tools, .history-section) { border-color: var(--shore-line); }
+:root body.nocturne-app .sidebar .version-select {
+  background: var(--shore-white);
+  border: 0;
+  border-radius: 999px;
+  box-shadow: var(--shore-shadow-1);
+  font-weight: 600;
+  transition: transform var(--shore-base) var(--shore-spring), box-shadow var(--shore-base) ease;
+}
+:root body.nocturne-app .sidebar .version-select:hover { transform: translateY(-1px); box-shadow: var(--shore-shadow-2); }
+:root body.nocturne-app .sidebar .tool-row,
+:root body.nocturne-app .sidebar .share-button {
+  border-radius: var(--shore-r-md);
+  transition: background var(--shore-fast) ease, transform var(--shore-base) var(--shore-spring);
+}
+:root body.nocturne-app .sidebar .tool-row:hover,
+:root body.nocturne-app .sidebar .share-button:hover:not(:disabled) { background: rgb(255 255 255 / .85); transform: translateX(2px); }
+:root body.nocturne-app .sidebar .app-icon {
+  background: var(--shore-white);
+  border: 0;
+  border-radius: 10px;
+  box-shadow: var(--shore-shadow-1);
+}
+:root body.nocturne-app #history-list :is(button, a, [role="button"]) {
+  border: 0;
+  border-radius: var(--shore-r-md);
+  box-shadow: none;
+  transition: background var(--shore-fast) ease;
+}
+:root body.nocturne-app #history-list :is(button, a, [role="button"]):hover { background: rgb(255 255 255 / .85); }
+:root body.nocturne-app #history-list :is([aria-current="true"], [aria-current="page"], .active) {
+  background: var(--shore-white);
+  box-shadow: var(--shore-shadow-1);
+  border: 0;
+}
+:root body.nocturne-app .mascot-bubble {
+  background: var(--shore-white);
+  color: var(--shore-ink);
+  border: 0;
+  border-radius: 16px 16px 16px 6px;
+  box-shadow: var(--shore-shadow-2);
+}
+:root body.nocturne-app .mic-status { border-radius: 999px; color: var(--shore-text-2); }
+:root body.nocturne-app .mic-status:hover { background: rgb(255 255 255 / .85); }
+:root body.nocturne-app .restore-sidebar { background: var(--shore-white); box-shadow: var(--shore-shadow-2); border: 0; }
+
+/* --------------------------------------------------------------------------
+   6. Dialogs and settings
+   -------------------------------------------------------------------------- */
+@keyframes shore-sheet { from { opacity: 0; transform: translateY(16px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes shore-veil { from { opacity: 0; } to { opacity: 1; } }
+:root body.nocturne-app #modal {
+  background: var(--shore-white);
+  color: var(--shore-ink);
+  border: 0;
+  border-radius: var(--shore-r-xl);
+  box-shadow: var(--shore-shadow-3), 0 0 0 1px rgb(19 32 27 / .04);
+}
+:root body.nocturne-app #modal[open] { animation: shore-sheet 420ms var(--shore-glide) both; }
+:root body.nocturne-app #modal::backdrop {
+  background: rgb(19 32 27 / .28);
+  backdrop-filter: blur(6px);
+  animation: shore-veil 240ms ease both;
+}
+:root body.nocturne-app #modal #modal-title {
+  font-family: var(--oi-sans);
+  font-weight: 700;
+  font-size: calc(28px + var(--oi-step) * 1.5);
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+  color: var(--shore-ink);
+}
+:root body.nocturne-app #modal .dialog-copy { color: var(--shore-text-2); }
+:root body.nocturne-app #modal h3,
+:root body.nocturne-app #modal .settings-section-title { font-family: var(--oi-sans); font-weight: 700; letter-spacing: -0.03em; color: var(--shore-ink); }
+:root body.nocturne-app #modal .settings-section-title { font-size: calc(22px + var(--oi-step)); }
+:root body.nocturne-app #modal :is(select, input:not([type="radio"]):not([type="checkbox"]):not([type="range"]), textarea) {
+  background: var(--shore-sand);
+  border: 1px solid transparent;
+  border-radius: var(--shore-r-sm);
+  color: var(--shore-ink);
+  transition: border-color var(--shore-fast) ease, box-shadow var(--shore-fast) ease, background var(--shore-fast) ease;
+}
+:root body.nocturne-app #modal :is(select, input, textarea):focus-visible {
+  outline: none;
+  background: var(--shore-white);
+  border-color: var(--shore-lagoon);
+  box-shadow: 0 0 0 4px var(--shore-lagoon-soft);
+}
+:root body.nocturne-app #modal :is(input[type="checkbox"], input[type="radio"]) { accent-color: var(--shore-lagoon); }
+:root body.nocturne-app .settings-map { background: var(--shore-sand); border: 0; border-radius: var(--shore-r-lg); padding: 5px; }
+:root body.nocturne-app .settings-map button {
+  border-radius: 999px;
+  color: var(--shore-text-2);
+  font-weight: 600;
+  transition: background var(--shore-fast) ease, color var(--shore-fast) ease, box-shadow var(--shore-base) ease;
+}
+:root body.nocturne-app .settings-map button:hover { color: var(--shore-ink); background: rgb(255 255 255 / .6); }
+:root body.nocturne-app .settings-map button[aria-current="true"] { background: var(--shore-white); color: var(--shore-ink); box-shadow: var(--shore-shadow-1); }
+:root body.nocturne-app #modal #route-modes label,
+:root body.nocturne-app #modal .engine-choice label {
+  background: var(--shore-white);
+  border: 1px solid var(--shore-line);
+  border-radius: var(--shore-r-md);
+  transition: border-color var(--shore-fast) ease, box-shadow var(--shore-base) ease, transform var(--shore-base) var(--shore-spring);
+}
+:root body.nocturne-app #modal #route-modes label:hover { border-color: var(--shore-line-2); transform: translateY(-1px); }
+:root body.nocturne-app #route-modes label:has(input:checked),
+:root body.nocturne-app #modal #route-modes label:has(input:checked),
+:root body.nocturne-app #modal .engine-choice label:has(input:checked) {
+  background: var(--shore-lagoon-soft);
+  border-color: var(--shore-lagoon);
+  box-shadow: 0 0 0 1px var(--shore-lagoon) inset;
+}
+:root body.nocturne-app #modal :is(.usage-panel, .engine-panel, .intelligence-now, .usage-period) {
+  background: var(--shore-sand);
+  border: 0;
+  border-radius: var(--shore-r-lg);
+}
+:root body.nocturne-app #modal .usage-split-bar i.local,
+:root body.nocturne-app #modal .usage-legend .local::before,
+:root body.nocturne-app #modal .intelligence-now[data-place="local"] .place-dot { background: var(--shore-lagoon); }
+:root body.nocturne-app #modal .account-rights { border-radius: var(--shore-r-md); }
+
+/* First run */
+:root body.nocturne-app dialog#talby-onboarding,
+:root body.nocturne-app #talby-onboarding :is(.onboard-shell, .onboard-entry, .onboard-finish) {
+  background:
+    radial-gradient(760px 420px at 85% 0%, rgb(63 208 182 / .16), transparent 70%),
+    var(--shore-sand);
+  color: var(--shore-ink);
+}
+:root body.nocturne-app #talby-onboarding :is(.onboard-body, .onboard-entry, .onboard-finish) h1 {
+  font-family: var(--oi-sans);
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 1.02;
+  color: var(--shore-ink);
+}
+:root body.nocturne-app #talby-onboarding .onboard-direction .onboard-letter {
+  font-family: var(--oi-sans);
+  font-weight: 800;
+  letter-spacing: -0.06em;
+  color: var(--shore-lagoon);
+}
+:root body.nocturne-app #talby-onboarding .onboard-option {
+  background: var(--shore-white);
+  border: 1px solid var(--shore-line);
+  border-radius: var(--shore-r-md);
+  transition: transform var(--shore-base) var(--shore-spring), border-color var(--shore-fast) ease;
+}
+:root body.nocturne-app #talby-onboarding .onboard-option:hover { transform: translateY(-1px); }
+:root body.nocturne-app #talby-onboarding .onboard-option:has(input:checked) { background: var(--shore-lagoon-soft); border-color: var(--shore-lagoon); }
+:root body.nocturne-app #talby-onboarding .onboard-rail .active { color: var(--shore-lagoon-deep); }
+
+/* --------------------------------------------------------------------------
+   7. The desktop pill: a shell-ink capsule with a lagoon heartbeat
+   -------------------------------------------------------------------------- */
+body.pill-page .desktop-pill { border-color: transparent; transition: opacity 140ms ease-out, transform 260ms var(--shore-spring); }
+@keyframes shore-pill-arrive { from { opacity: 0; transform: translateY(-8px) scale(.94); } to { opacity: 1; transform: none; } }
+body.pill-page .desktop-pill:not(.closing) { animation: shore-pill-arrive 420ms var(--shore-spring) both; }
+body.pill-page .desktop-pill .pill-surface {
+  background: linear-gradient(180deg, #1c2b25 0%, var(--shore-ink) 55%, #0e1814 100%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / .10),
+    inset 0 0 0 1px rgb(255 255 255 / .05),
+    0 14px 30px -14px rgb(8 16 13 / .7),
+    0 2px 6px rgb(8 16 13 / .25);
+  transition: box-shadow 320ms ease, background 320ms ease;
+}
+/* Listening: the rim takes on the lagoon and breathes */
+@keyframes shore-breathe {
+  0%, 100% { box-shadow: inset 0 1px 0 rgb(255 255 255 / .10), inset 0 0 0 1px rgb(63 208 182 / .45), 0 0 0 0 rgb(63 208 182 / .0), 0 14px 30px -14px rgb(8 16 13 / .7); }
+  50% { box-shadow: inset 0 1px 0 rgb(255 255 255 / .10), inset 0 0 0 1px rgb(63 208 182 / .75), 0 0 18px 0 rgb(63 208 182 / .28), 0 14px 30px -14px rgb(8 16 13 / .7); }
+}
+body.pill-page .desktop-pill[data-mode="listening"] .pill-surface { animation: shore-breathe 1.8s ease-in-out infinite; }
+body.pill-page .desktop-pill:is([data-mode="thinking"], [data-mode="working"]) .pill-surface {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .10), inset 0 0 0 1px rgb(63 208 182 / .3), 0 14px 30px -14px rgb(8 16 13 / .7);
+}
+body.pill-page .desktop-pill:is([data-mode="approval"], [data-mode="review"]) .pill-surface {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .10), inset 0 0 0 1px rgb(242 176 120 / .55), 0 14px 30px -14px rgb(8 16 13 / .7);
+}
+body.pill-page .desktop-pill[data-state="error"] .pill-surface {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .10), inset 0 0 0 1px rgb(240 140 120 / .6), 0 14px 30px -14px rgb(8 16 13 / .7);
+}
+body.pill-page .pill-status #pill-label { color: rgb(236 243 240 / .72); font-weight: 550; letter-spacing: 0; }
+body.pill-page .desktop-pill[data-mode="listening"] .pill-status #pill-label { color: #9ff0de; }
+body.pill-page :is(.pill-history, .pill-question, #pill-review-text) { color: #f3f7f5; letter-spacing: -0.005em; }
+body.pill-page .pill-wave .wave-crest { stroke: var(--shore-lagoon-glow); }
+body.pill-page .pill-wave .wave-echo { stroke: rgb(63 208 182 / .4); }
+body.pill-page .desktop-pill:is([data-mode=thinking],[data-mode=working]) .pill-processing { background: rgb(255 255 255 / .14); }
+body.pill-page .desktop-pill:is([data-mode=thinking],[data-mode=working]) .pill-processing::after { background: var(--shore-lagoon-glow); }
+body.pill-page .pill-context .pill-context-action,
+body.pill-page .pill-handoff {
+  background: rgb(255 255 255 / .08);
+  border: 1px solid rgb(255 255 255 / .14);
+  color: #f3f7f5;
+  border-radius: 999px;
+  font-weight: 600;
+  transition: transform 260ms var(--shore-spring), background 160ms ease;
+}
+body.pill-page .pill-context .pill-context-action:hover,
+body.pill-page .pill-handoff:hover { background: rgb(255 255 255 / .16); transform: translateY(-1px); }
+body.pill-page .pill-context .pill-context-action:active,
+body.pill-page .pill-handoff:active { transform: scale(.96); }
+body.pill-page .pill-dismiss { color: rgb(236 243 240 / .6); border-radius: 999px; transition: background 160ms ease, color 160ms ease, transform 260ms var(--shore-spring); }
+body.pill-page .pill-dismiss:hover { background: rgb(255 255 255 / .1); color: #fff; transform: scale(1.08); }
+body.pill-page .pill-mascot-button { transition: transform 260ms var(--shore-spring); }
+body.pill-page .pill-mascot-button:hover { transform: scale(1.06); }
+body.pill-page .pill-mascot-button:active { transform: scale(.94); }
+body.pill-page .desktop-pill :is(button, [role="link"]):focus-visible { outline: 2px solid var(--shore-lagoon-glow); outline-offset: 2px; }
+
+/* --------------------------------------------------------------------------
+   8. Reduced motion, contrast, transparency
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  body.nocturne-app *, body.pill-page * { animation: none !important; transition-duration: 0ms !important; }
+}
+html[data-motion="reduce"] body.nocturne-app *,
+html[data-motion="reduce"] body.pill-page * { animation: none !important; transition-duration: 0ms !important; }
+html[data-contrast="strong"] body.nocturne-app {
+  --shore-muted: #3f4a45;
+  --shore-text-2: #2a3530;
+  --shore-line: #b9b0a2;
+}
+html[data-surfaces="opaque"] body.nocturne-app #modal::backdrop { backdrop-filter: none; background: rgb(19 32 27 / .45); }
+@media (prefers-reduced-transparency: reduce) {
+  body.pill-page .desktop-pill .pill-surface { background: var(--shore-ink); }
+  body.nocturne-app #modal::backdrop { backdrop-filter: none; }
+}
+@media (forced-colors: active) {
+  body.pill-page .desktop-pill .pill-surface { background: Canvas; box-shadow: none; border: 1px solid CanvasText; animation: none; }
+  body.nocturne-app .conversation { box-shadow: none; border: 1px solid CanvasText; }
+}
+
+/* ==========================================================================
+   9. Start-up, connection and offline states
+   One calm line above the composer. It never covers the conversation and
+   never moves the composer while the person types.
+   ========================================================================== */
+body.nocturne-app .app-notice {
+  display: flex; align-items: center; gap: 8px; width: fit-content; max-width: 100%;
+  margin: 0 auto 10px; padding: 6px 8px 6px 12px; border-radius: 999px;
+  background: var(--shore-white); color: var(--shore-text-2); box-shadow: var(--shore-shadow-1);
+  font-size: 13px; line-height: 1.35; animation: shore-notice-in 240ms var(--shore-glide, ease-out) both;
+}
+body.nocturne-app .app-notice[hidden] { display: none; }
+body.nocturne-app .app-notice-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--shore-muted); }
+body.nocturne-app .app-notice[data-tone=error] { color: var(--shore-ink); }
+body.nocturne-app .app-notice[data-tone=error] .app-notice-dot { background: var(--shore-error); }
+body.nocturne-app .app-notice .text-button { margin: 0; padding: 3px 10px; border-radius: 999px; font-weight: 600; color: var(--shore-lagoon-deep); }
+body.nocturne-app .app-notice .text-button:disabled { opacity: .55; }
+@keyframes shore-notice-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* Until Talby has answered once, the welcome shortcuts wait too. */
+/* !important: the welcome's arrival animation would otherwise keep its own opacity. */
+body.nocturne-app.booting :is(.welcome-actions, .welcome-says, #welcome-routines) { opacity: .55 !important; pointer-events: none; }
+body.nocturne-app.booting #tide-signal { opacity: .4; }
+
+/* Internet-only controls while offline: visibly unavailable, with the reason in the title. */
+body.nocturne-app [data-offline-disabled] { cursor: not-allowed; }
+
+/* Loading and failure lines inside dialogs. */
+body.nocturne-app #modal .state-line { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; color: var(--shore-text-2); }
+body.nocturne-app #modal .state-line[aria-busy=true]::before {
+  content: ""; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--shore-line-2);
+  border-top-color: var(--shore-lagoon); animation: shore-spin 900ms linear infinite;
+}
+@keyframes shore-spin { to { transform: rotate(360deg); } }
+
+html[data-contrast="strong"] body.nocturne-app .app-notice { color: var(--shore-ink); box-shadow: 0 0 0 1px var(--shore-ink); }
+@media (forced-colors: active) {
+  body.nocturne-app .app-notice { border: 1px solid CanvasText; box-shadow: none; }
+  body.nocturne-app .app-notice-dot { background: CanvasText; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.nocturne-app .app-notice, body.nocturne-app #modal .state-line[aria-busy=true]::before { animation: none; }
+}
+
+/* Live words while speaking: slightly softer than a finished answer, so it reads as in progress. */
+body.pill-page .pill-history[data-live="true"] { opacity: .78; font-style: normal; }
+@media (prefers-contrast: more) { body.pill-page .pill-history[data-live="true"] { opacity: 1; } }

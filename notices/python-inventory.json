@@ -1,0 +1,257 @@
+[
+  {
+    "name": "anyio",
+    "version": "4.15.1",
+    "metadata_license": "MIT",
+    "notice_files": [
+      "notices\\python\\anyio\\anyio-4.15.1.dist-info\\licenses\\LICENSE"
+    ]
+  },
+  {
+    "name": "av",
+    "version": "16.1.0",
+    "metadata_license": "BSD-3-Clause",
+    "notice_files": [
+      "notices\\python\\av\\av-16.1.0.dist-info\\licenses\\AUTHORS.py",
+      "notices\\python\\av\\av-16.1.0.dist-info\\licenses\\AUTHORS.rst",
+      "notices\\python\\av\\av-16.1.0.dist-info\\licenses\\LICENSE.txt",
+      "notices\\python\\av\\av-16.1.0.dist-info\\licenses\\__pycache__\\AUTHORS.cpython-312.pyc"
+    ]
+  },
+  {
+    "name": "cffi",
+    "version": "2.1.1",
+    "metadata_license": "MIT-0",
+    "notice_files": [
+      "notices\\python\\cffi\\cffi-2.1.1.dist-info\\licenses\\LICENSE"
+    ]
+  },
+  {
+    "name": "click",
+    "version": "8.5.0",
+    "metadata_license": "BSD-3-Clause",
+    "notice_files": [
+      "notices\\python\\click\\click-8.5.0.dist-info\\licenses\\LICENSE.txt"
+    ]
+  },
+  {
+    "name": "colorama",
+    "version": "0.4.6",
+    "metadata_license": "Inspect distribution files",
+    "notice_files": [
+      "notices\\python\\colorama\\colorama-0.4.6.dist-info\\licenses\\LICENSE.txt"
+    ]
+  },
+  {
+    "name": "ctranslate2",
+    "version": "4.8.3",
+    "metadata_license": "MIT",
+    "notice_files": []
+  },
+  {
+    "name": "faster-whisper",
+    "version": "1.2.1",
+    "metadata_license": "MIT",
+    "notice_files": [
+      "notices\\python\\faster-whisper\\faster_whisper-1.2.1.dist-info\\LICENSE"
+    ]
+  },
+  {
+    "name": "filelock",
+    "version": "4.2.4",
+    "metadata_license": "MIT",
+    "notice_files": [
+      "notices\\python\\filelock\\filelock-4.2.4.dist-info\\licenses\\LICENSE"
+    ]
+  },
+  {
+    "name": "flatbuffers",
+    "version": "25.12.19",
+    "metadata_license": "Apache 2.0",
+    "notice_files": []
+  },
+  {
+    "name": "fsspec",
+    "version": "2026.9.0",
+    "metadata_license": "BSD-3-Clause",
+    "notice_files": [
+      "notices\\python\\fsspec\\fsspec-2026.9.0.dist-info\\licenses\\LICENSE"
+    ]
+  },
+  {
+    "name": "h11",
+    "version": "0.16.0",
+    "metadata_license": "MIT",
+    "notice_files": [
+      "notices\\python\\h11\\h11-0.16.0.dist-info\\licenses\\LICENSE.txt"
+    ]
+  },
+  {
+    "name": "hf-xet",
+    "version": "1.7.0",
+    "metadata_license": "Apache-2.0",
+    "notice_files": [
+      "notices\\python\\hf-xet\\hf_xet-1.7.0.dist-info\\licenses\\LICENSE"
+    ]
+  },
+  {
+    "name": "httpcore2",
+    "version": "2.16.0",
+    "metadata_license": "BSD-3-Clause",
+    "notice_files": [
+      "notices\\python\\httpcore2\\httpcore2-2.16.0.dist-info\\licenses\\LICENSE.md"
+    ]
+  },
+  {
+    "name": "httpx2",
+    "version": "2.16.0",
+    "metadata_license": "BSD-3-Clause",
+    "notice_files": [
+      "notices\\python\\httpx2\\httpx2-2.16.0.dist-info\\licenses\\LICENSE.md"
+    ]
+  },
+  {
+    "name": "huggingface_hub",
+    "version": "2.3.0",
+    "metadata_license": "Apache-2.0",
+    "notice_files": [
+      "notices\\python\\huggingface_hub\\huggingface_hub-2.3.0.dist-info\\licenses\\LICENSE"
+    ]
+  },
+  {
+    "name": "idna",
+    "version": "3.20",
+    "metadata_license": "BSD-3-Clause",
+    "notice_files": [
+      "notices\\python\\idna\\idna-3.20.dist-info\\licenses\\LICENSE.md"
+    ]
+  },
+  {
+    "name": "numpy",
+    "version": "2.5.4",
+    "metadata_license": "BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0",
+    "notice_files": [
+      "notices\\python\\numpy\\numpy-2.5.4.dist-info\\licenses\\LICENSE.txt",
+      "notices\\python\\numpy\\numpy-2.5.4.dist-info\\licenses\\numpy\\_core\\include\\numpy\\libdivide\\LICENSE.txt",
+      "notices\\python\\numpy\\numpy-2.5.4.dist-info\\licenses\\numpy\\_core\\src\\common\\pythoncapi-compat\\COPYING",
+      "notices\\python\\numpy\\numpy-2.5.4.dist-info\\licenses\\numpy\\_core\\src\\highway\\LICENSE",
+      "notices\\python\\numpy\\numpy-2.5.4.dist-info\\licenses\\numpy\\_core\\src\\multiarray\\dragon4_LICENSE.txt",
+      "notices\\python\\numpy\\numpy-2.5.4.dist-info\\licenses\\numpy\\_core\\src\\npysort\\x86-simd-sort\\LICENSE.md",
+      "notices\\python\\numpy\\numpy-2.5.4.dist-info\\licenses\\numpy\\_core\\src\\umath\\svml\\LICENSE",
+      "notices\\python\\numpy\\numpy-2.5.4.dist-info\\licenses\\numpy\\fft\\pocketfft\\LICENSE.md",
+      "notices\\python\\numpy\\numpy-2.5.4.dist-info\\licenses\\numpy\\linalg\\lapack_lite\\LICENSE.txt",
+      "notices\\python\\numpy\\numpy-2.5.4.dist-info\\licenses\\numpy\\ma\\LICENSE",
+      "notices\\python\\numpy\\numpy-2.5.4.dist-info\\licenses\\numpy\\random\\LICENSE.md",
+      "notices\\python\\numpy\\numpy-2.5.4.dist-info\\licenses\\numpy\\random\\src\\distributions\\LICENSE.md",
+      "notices\\python\\numpy\\numpy-2.5.4.dist-info\\licenses\\numpy\\random\\src\\mt19937\\LICENSE.md",
+      "notices\\python\\numpy\\numpy-2.5.4.dist-info\\licenses\\numpy\\random\\src\\pcg64\\LICENSE.md",
+      "notices\\python\\numpy\\numpy-2.5.4.dist-info\\licenses\\numpy\\random\\src\\philox\\LICENSE.md",
+      "notices\\python\\numpy\\numpy-2.5.4.dist-info\\licenses\\numpy\\random\\src\\sfc64\\LICENSE.md",
+      "notices\\python\\numpy\\numpy-2.5.4.dist-info\\licenses\\numpy\\random\\src\\splitmix64\\LICENSE.md",
+      "notices\\python\\numpy\\numpy\\_core\\include\\numpy\\random\\LICENSE.txt",
+      "notices\\python\\numpy\\numpy\\ma\\LICENSE",
+      "notices\\python\\numpy\\numpy\\random\\LICENSE.md"
+    ]
+  },
+  {
+    "name": "onnxruntime",
+    "version": "1.31.0",
+    "metadata_license": "MIT License",
+    "notice_files": [
+      "notices\\python\\onnxruntime\\onnxruntime\\LICENSE"
+    ]
+  },
+  {
+    "name": "packaging",
+    "version": "26.3",
+    "metadata_license": "Apache-2.0 OR BSD-2-Clause",
+    "notice_files": [
+      "notices\\python\\packaging\\packaging-26.3.dist-info\\licenses\\LICENSE",
+      "notices\\python\\packaging\\packaging-26.3.dist-info\\licenses\\LICENSE.APACHE",
+      "notices\\python\\packaging\\packaging-26.3.dist-info\\licenses\\LICENSE.BSD",
+      "notices\\python\\packaging\\packaging\\licenses\\__init__.py",
+      "notices\\python\\packaging\\packaging\\licenses\\__pycache__\\__init__.cpython-312.pyc",
+      "notices\\python\\packaging\\packaging\\licenses\\__pycache__\\_spdx.cpython-312.pyc",
+      "notices\\python\\packaging\\packaging\\licenses\\_spdx.py"
+    ]
+  },
+  {
+    "name": "pocketsphinx",
+    "version": "5.0.4",
+    "metadata_license": "Inspect distribution files",
+    "notice_files": [
+      "notices\\python\\pocketsphinx\\pocketsphinx-5.0.4.dist-info\\licenses\\AUTHORS",
+      "notices\\python\\pocketsphinx\\pocketsphinx-5.0.4.dist-info\\licenses\\LICENSE"
+    ]
+  },
+  {
+    "name": "protobuf",
+    "version": "7.36.2",
+    "metadata_license": "3-Clause BSD License",
+    "notice_files": [
+      "notices\\python\\protobuf\\protobuf-7.36.2.dist-info\\LICENSE"
+    ]
+  },
+  {
+    "name": "pycparser",
+    "version": "3.12",
+    "metadata_license": "BSD-3-Clause",
+    "notice_files": [
+      "notices\\python\\pycparser\\pycparser-3.12.dist-info\\licenses\\LICENSE"
+    ]
+  },
+  {
+    "name": "PyYAML",
+    "version": "6.0.3",
+    "metadata_license": "MIT",
+    "notice_files": [
+      "notices\\python\\PyYAML\\pyyaml-6.0.3.dist-info\\licenses\\LICENSE"
+    ]
+  },
+  {
+    "name": "sounddevice",
+    "version": "0.5.6",
+    "metadata_license": "MIT",
+    "notice_files": [
+      "notices\\python\\sounddevice\\sounddevice-0.5.6.dist-info\\licenses\\LICENSE"
+    ]
+  },
+  {
+    "name": "tokenizers",
+    "version": "0.23.3",
+    "metadata_license": "Inspect distribution files",
+    "notice_files": []
+  },
+  {
+    "name": "tqdm",
+    "version": "4.70.1",
+    "metadata_license": "MPL-2.0 AND MIT",
+    "notice_files": [
+      "notices\\python\\tqdm\\tqdm-4.70.1.dist-info\\licenses\\LICENCE"
+    ]
+  },
+  {
+    "name": "truststore",
+    "version": "0.10.5",
+    "metadata_license": "MIT",
+    "notice_files": [
+      "notices\\python\\truststore\\truststore-0.10.5.dist-info\\licenses\\LICENSE"
+    ]
+  },
+  {
+    "name": "typing_extensions",
+    "version": "4.16.0",
+    "metadata_license": "PSF-2.0",
+    "notice_files": [
+      "notices\\python\\typing_extensions\\typing_extensions-4.16.0.dist-info\\licenses\\LICENSE"
+    ]
+  },
+  {
+    "name": "webrtcvad-wheels",
+    "version": "2.0.14",
+    "metadata_license": "MIT",
+    "notice_files": [
+      "notices\\python\\webrtcvad-wheels\\webrtcvad_wheels-2.0.14.dist-info\\LICENSE"
+    ]
+  }
+]

@@ -1,0 +1,71 @@
+'use strict';
+// Everyday requests that used to fall through to the (slower) AI path although they are plain
+// computer commands: show the desktop, dark mode, do not disturb, the Recycle Bin, power, "spotify".
+// Anything that can lose work (shut down, restart, sleep) always asks first and never forces apps
+// to close: Windows still asks to save open documents.
+
+const POWER_OPS=Object.freeze(['shutdown','restart','sleep','cancel']);
+const PC='(?:the |my |this )?(?:computer|pc|laptop|windows|machine)';
+
+function seconds(durationText,durationNumbers){
+  const prepared=durationNumbers(String(durationText||''));
+  const unit=/(\d+(?:[.,]\d+)?)\s*(seconds?|secs?|minutes?|mins?|hours?|hrs?|δευτερολεπτ[α-ω]*|λεπτ[α-ω]*|ωρ[α-ω]*)(?![\p{L}])/gu;
+  const parts=[...prepared.matchAll(unit)];
+  if(!parts.length||prepared.replace(unit,'').replace(/(?:^|\s)(?:and|και)(?=\s|$)/g,'').trim())return null;
+  const total=parts.reduce((sum,m)=>sum+Number(m[1].replace(',','.'))*(/^(?:h|ωρ)/.test(m[2])?3600:/^(?:m|λεπτ)/.test(m[2])?60:1),0);
+  return Number.isInteger(total)&&total>=1&&total<=86400?total:null;
+}
+
+// s: the folded, punctuation-free request. Returns an intent or null.
+function parseEverydayExtras(s,{durationNumbers}={}){
+  let m;
+  if(/^(?:(?:turn on|turn off|switch (?:to|on|off)|enable|disable|use|go)\s+)?(?:dark|light|night) (?:mode|theme)$|^(?:σκοτειν|φωτειν)(?:ο|η) (?:θεμα|λειτουργια)$/.test(s))
+    return {type:'system',control:'settings',page:'colors'};
+  if(/^(?:(?:turn on|turn off|switch on|switch off|enable|disable|start|stop|use)\s+)?(?:do not disturb|dnd|focus assist|notifications? off)(?: mode)?$|^μην ενοχλειτε$/.test(s))
+    return {type:'system',control:'settings',page:'notifications'};
+  if(/^(?:show(?: me)?|go to|take me to)(?: the| my)? desktop$|^(?:minimi[sz]e|hide) (?:all|everything)(?: windows| apps)?$|^(?:δειξε|πηγαινε)(?: μου)?(?: στην| την)? επιφανεια εργασιας$/.test(s))
+    return {type:'show-desktop'};
+  if(/^(?:open|show)(?: me)?(?: the| my)? (?:recycle bin|trash|bin)$|^(?:ανοιξε|δειξε)(?: τον| το)? καδο(?: ανακυκλωσης)?$/.test(s))return {type:'recycle-bin',op:'open'};
+  if(/^(?:empty|clear|clean)(?: out)?(?: the| my)? (?:recycle bin|trash)$|^(?:αδειασε|καθαρισε)(?: τον| το)? καδο(?: ανακυκλωσης)?$/.test(s))return {type:'recycle-bin',op:'empty'};
+  // Power. "Turn off" alone or "go to sleep" could be meant for Talby, so the computer must be named.
+  if(/^(?:cancel|abort|stop|undo)(?: the| my)? (?:scheduled )?(?:shut ?down|restart|reboot|power off)$|^(?:ακυρωσε|σταματα)(?: τον| την)? (?:τερματισμο|επανεκκινηση)$/.test(s))return {type:'power',op:'cancel'};
+  if((m=s.match(new RegExp(`^(?:(?:shut ?down|power off)(?: ${PC})?|turn off ${PC})(?: in (.{1,40}))?$`)))||(m=s.match(/^(?:κλεισε|τερματισε) (?:τον υπολογιστη|το pc|το λαπτοπ)(?: σε (.{1,40}))?$/))){
+    if(!m[1])return {type:'power',op:'shutdown',delay:0};
+    const delay=durationNumbers?seconds(m[1],durationNumbers):null;
+    return delay?{type:'power',op:'shutdown',delay}:{type:'clarify',message:'When should the computer shut down? For example “Shut down in 30 minutes”.',clarification:{kind:'command'}};
+  }
+  if((m=s.match(new RegExp(`^(?:restart|reboot)(?: ${PC})?(?: in (.{1,40}))?$`)))||(m=s.match(/^(?:επανεκκινηση|κανε επανεκκινηση)(?: (?:τον υπολογιστη|στον υπολογιστη|το pc))?$/))){
+    if(!m[1])return {type:'power',op:'restart',delay:0};
+    const delay=durationNumbers?seconds(m[1],durationNumbers):null;
+    return delay?{type:'power',op:'restart',delay}:{type:'clarify',message:'When should the computer restart? For example “Restart in 10 minutes”.',clarification:{kind:'command'}};
+  }
+  if(new RegExp(`^(?:put ${PC} to sleep|sleep ${PC}|${PC} sleep|(?:turn on )?sleep mode)$`).test(s)||/^(?:βαλε (?:τον υπολογιστη|το pc|το λαπτοπ|το laptop) σε (?:αναστολη|υπνο)|(?:αναστολη|υπνος) (?:υπολογιστη|λαπτοπ))$/.test(s))return {type:'power',op:'sleep'};
+  return null;
+}
+function validateEverydayStep(step){
+  if(!step||typeof step!=='object')return null;
+  if(step.type==='show-desktop'){if(Object.keys(step).length!==1)throw new Error('Show desktop takes no options.');return {type:'show-desktop'};}
+  if(step.type==='recycle-bin'){if(!['open','empty'].includes(step.op)||Object.keys(step).length!==2)throw new Error('Invalid Recycle Bin action.');return {type:'recycle-bin',op:step.op};}
+  if(step.type==='power'){
+    if(!POWER_OPS.includes(step.op))throw new Error('Invalid power action.');
+    if(step.op==='shutdown'||step.op==='restart'){if(!Number.isInteger(step.delay)||step.delay<0||step.delay>86400||Object.keys(step).length!==3)throw new Error('Invalid power delay.');return {type:'power',op:step.op,delay:step.delay};}
+    if(Object.keys(step).length!==2)throw new Error('Invalid power action.');return {type:'power',op:step.op};
+  }
+  return null;
+}
+function powerArgs(action){
+  const a=validateEverydayStep(action);
+  // No /f: Windows still asks apps with unsaved work, so nothing is lost silently.
+  if(a.op==='shutdown')return ['/s','/t',String(a.delay)];
+  if(a.op==='restart')return ['/r','/t',String(a.delay)];
+  if(a.op==='cancel')return ['/a'];
+  return null;
+}
+function humanDelay(total){const h=Math.floor(total/3600),m=Math.floor(total%3600/60),s=total%60;return [h&&`${h} hour${h>1?'s':''}`,m&&`${m} minute${m>1?'s':''}`,s&&`${s} second${s>1?'s':''}`].filter(Boolean).join(' ');}
+function powerMessage(a){
+  if(a.op==='cancel')return 'Cancelled the scheduled shutdown or restart.';
+  if(a.op==='sleep')return 'Putting the computer to sleep.';
+  const verb=a.op==='shutdown'?'shut down':'restart';
+  return a.delay?`The computer will ${verb} in ${humanDelay(a.delay)}. Say “Cancel the ${a.op==='shutdown'?'shutdown':'restart'}” to stop it.`:`The computer is ${a.op==='shutdown'?'shutting down':'restarting'}. Windows will ask before closing apps with unsaved work.`;
+}
+module.exports={parseEverydayExtras,validateEverydayStep,powerArgs,powerMessage,POWER_OPS,humanDelay};

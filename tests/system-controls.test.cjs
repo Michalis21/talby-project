@@ -1,0 +1,127 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),crypto=require('node:crypto');
+const {EventEmitter}=require('node:events');
+const {parseSystemCommand,validateSystemStep,SystemHost,runSystemAction,batteryMessage,CONTROLS}=require('../src/core/system-controls.cjs');
+const {parseIntent,validatePlanStep}=require('../src/core/intent.cjs');
+const {validateAction,validateActionResult,actionReview,describeActions}=require('../src/core/action-registry.cjs');
+
+test('English and Greek requests become computer controls',()=>{
+  const cases=[
+    ['Set the volume to 30',{control:'volume-set',level:30}],['volume 45%',{control:'volume-set',level:45}],
+    ['Turn it up',{control:'volume-up'}],['Volume down by twenty',{control:'volume-down',step:20}],['louder please',{control:'volume-up'}],
+    ['Mute',{control:'mute'}],['Unmute the sound',{control:'unmute'}],
+    ['Set brightness to 70',{control:'brightness-set',level:70}],['Make the screen dimmer',{control:'brightness-down'}],
+    ['How much battery do I have left?',{control:'battery'}],['Am I charging',{control:'battery'}],
+    ['Lock my computer',{control:'lock'}],['Turn off Wi-Fi',{control:'wifi-settings'}],['Open Bluetooth settings',{control:'bluetooth-settings'}],['Turn on night light',{control:'nightlight-settings'}],
+    ['Βάλε την ένταση στο τριάντα',{control:'volume-set',level:30}],['Δυνάμωσε τον ήχο',{control:'volume-up'}],['Χαμήλωσε',{control:'volume-down'}],
+    ['Σίγαση',{control:'mute'}],['Φωτεινότητα στο 40',{control:'brightness-set',level:40}],['Πόση μπαταρία έχω',{control:'battery'}],['Κλείδωσε τον υπολογιστή',{control:'lock'}],
+  ];
+  for(const [text,want] of cases)assert.deepEqual(parseIntent(text),{type:'system',...want},text);
+});
+
+test('nearby phrases keep their existing meaning',()=>{
+  assert.equal(parseIntent('Mute the microphone').type,'mic-off');
+  assert.equal(parseIntent('Stop listening').type,'mic-off');
+  assert.equal(parseIntent('What is the volume of a sphere?').type,'ai');
+  assert.equal(parseIntent('Lock in the deal with Anna').type,'ai');
+  assert.equal(parseIntent('Pause Spotify').type,'spotify-media');
+  assert.equal(parseIntent('Set the volume to 150').type,'clarify');
+  assert.equal(parseSystemCommand(42),null);
+});
+
+test('steps are validated strictly',()=>{
+  assert.deepEqual(validateSystemStep({type:'system',control:'volume-set',level:0}),{type:'system',control:'volume-set',level:0});
+  assert.deepEqual(validatePlanStep({type:'system',control:'mute'}),{type:'system',control:'mute'});
+  for(const bad of [{type:'system',control:'shutdown'},{type:'system',control:'volume-set'},{type:'system',control:'volume-set',level:101},{type:'system',control:'mute',level:3},{type:'system',control:'volume-up',step:0},{type:'system',control:'lock',extra:true}])
+    assert.throws(()=>validateSystemStep(bad),undefined,JSON.stringify(bad));
+  assert.equal(validateSystemStep({type:'timer'}),null);
+});
+
+test('the action registry describes and reviews the control',()=>{
+  const contract=describeActions().find(c=>c.type==='system');
+  assert.ok(contract);assert.deepEqual(contract.inputSchema.properties.control.enum,[...CONTROLS]);
+  assert.deepEqual(validateAction({type:'system',control:'volume-set',level:20}),{type:'system',control:'volume-set',level:20});
+  assert.match(actionReview({type:'system',control:'volume-set',level:20}).data,/Set the volume to 20%/);
+  assert.match(actionReview({type:'system',control:'lock'}).reversibility,/Sign in again/);
+});
+
+test('results need the right Windows read-back',()=>{
+  const ok=(control,evidence,extra={})=>validateActionResult('system',{message:'x',kind:'system',evidence},{type:'system',control,...extra});
+  ok('volume-set',{state:'verified',method:'system-read-back'},{level:10});
+  ok('lock',{state:'handoff',method:'system-lock-event'});
+  ok('wifi-settings',{state:'handoff',method:'system-settings-uri'});
+  assert.throws(()=>ok('volume-set',{state:'handoff',method:'system-read-back'},{level:10}));
+  assert.throws(()=>ok('mute',{state:'handoff',method:'system-settings-uri'}));
+  assert.throws(()=>ok('lock',{state:'verified',method:'system-read-back'}));
+  assert.throws(()=>validateActionResult('system',{message:'x',kind:'system'},{type:'system',control:'mute'}));
+});
+
+function fakeHost(responses){const calls=[];return {calls,available:true,async call(packet){calls.push(packet);const r=responses[packet.action];if(r instanceof Error)throw r;return typeof r==='function'?r(packet):r;}};}
+
+test('volume changes report the level Windows read back',async()=>{
+  const host=fakeHost({volume:p=>({volume:{level:p.level??Math.min(100,60+p.delta),muted:false},before:{level:60,muted:false},verified:true})});
+  assert.equal((await runSystemAction({type:'system',control:'volume-set',level:25},{host})).message,'Volume is at 25%.');
+  assert.deepEqual(host.calls[0],{action:'volume',level:25});
+  const up=await runSystemAction({type:'system',control:'volume-up'},{host});assert.equal(up.message,'Volume is at 70%.');assert.deepEqual(host.calls[1],{action:'volume',delta:10});
+  await runSystemAction({type:'system',control:'volume-down',step:25},{host});assert.deepEqual(host.calls[2],{action:'volume',delta:-25});
+  const max=fakeHost({volume:{volume:{level:100,muted:false},before:{level:100}}});
+  assert.match((await runSystemAction({type:'system',control:'volume-up'},{host:max})).message,/already at the maximum/);
+});
+
+test('mute, brightness, battery and lock produce plain receipts',async()=>{
+  const host=fakeHost({mute:p=>({volume:{level:40,muted:p.muted},verified:true}),brightness:{brightness:50,before:40,verified:true},status:{battery:{present:true,percent:64,pluggedIn:true,charging:true}},lock:{requested:true}});
+  assert.equal((await runSystemAction({type:'system',control:'mute'},{host})).message,'Sound is muted.');
+  assert.equal((await runSystemAction({type:'system',control:'unmute'},{host})).message,'Sound is on at 40%.');
+  assert.equal((await runSystemAction({type:'system',control:'brightness-set',level:50},{host})).message,'Screen brightness is at 50%.');
+  assert.equal((await runSystemAction({type:'system',control:'battery'},{host})).message,'Battery is at 64% and charging.');
+  const locked=await runSystemAction({type:'system',control:'lock'},{host,waitForLock:async()=>true});
+  assert.deepEqual(locked.evidence,{state:'verified',method:'system-lock-event'});
+  const unseen=await runSystemAction({type:'system',control:'lock'},{host,waitForLock:async()=>false});
+  assert.equal(unseen.evidence.state,'handoff');assert.match(unseen.message,/did not see/);
+});
+
+test('unsupported brightness surfaces the helper message',async()=>{
+  const host=fakeHost({brightness:Object.assign(new Error('This display doesn’t let Windows change its brightness.'),{code:'unsupported'})});
+  await assert.rejects(runSystemAction({type:'system',control:'brightness-up'},{host}),/doesn’t let Windows/);
+});
+
+test('settings pages open and say they did not flip the switch',async()=>{
+  const opened=[];const r=await runSystemAction({type:'system',control:'wifi-settings'},{openSettings:async uri=>opened.push(uri)});
+  assert.deepEqual(opened,['ms-settings:network-wifi']);assert.match(r.message,/Opened Wi-Fi settings/);assert.match(r.message,/can't switch/);
+});
+
+test('battery wording covers desktops, discharging and saver',()=>{
+  assert.match(batteryMessage({present:false}),/no battery/);
+  assert.equal(batteryMessage({present:true,percent:30,pluggedIn:false,charging:false,minutesLeft:95}),'Battery is at 30% with about 1 h 35 min left.');
+  assert.equal(batteryMessage({present:true,percent:12,saver:true}),'Battery is at 12%. Battery saver is on.');
+});
+
+function helperDir(bytes='helper'){
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'talby-sys-'));fs.mkdirSync(path.join(dir,'native-host'));
+  fs.writeFileSync(path.join(dir,'native-host/TalbySystemHost.exe'),bytes);
+  const manifest={protocol:1,platform:'windows-x64',files:[{path:'native-host/TalbySystemHost.exe',bytes:Buffer.byteLength(bytes),sha256:crypto.createHash('sha256').update(bytes).digest('hex')}]};
+  return {dir,manifest};
+}
+function fakeSpawn(reply,seen=[]){return (binary,args,options)=>{const child=new EventEmitter();child.stdout=new EventEmitter();child.stderr=new EventEmitter();child.kill=()=>{};
+  child.stdin={on(){},end(data){seen.push({binary,options,packet:JSON.parse(data)});setImmediate(()=>{child.stdout.emit('data',Buffer.from(JSON.stringify(reply)));child.emit('close',0);});}};return child;};}
+
+test('the helper runs only on Windows with a matching hash',async()=>{
+  const {dir,manifest}=helperDir();
+  await assert.rejects(new SystemHost({resources:dir,manifest,platform:'linux',arch:'x64'}).call({action:'status'}),/64-bit Windows/);
+  const tampered={...manifest,files:[{...manifest.files[0],sha256:'0'.repeat(64)}]};
+  await assert.rejects(new SystemHost({resources:dir,manifest:tampered,platform:'win32',arch:'x64',spawnProcess:fakeSpawn({ok:true,data:{}})}).call({action:'status'}),/integrity/);
+  await assert.rejects(new SystemHost({resources:dir,manifest:null,platform:'win32',arch:'x64'}).call({action:'status'}),/64-bit Windows/);
+});
+
+test('the helper protocol passes data and plain errors through',async()=>{
+  const {dir,manifest}=helperDir();const seen=[];
+  const host=new SystemHost({resources:dir,manifest,platform:'win32',arch:'x64',spawnProcess:fakeSpawn({ok:true,data:{volume:{level:5}}},seen)});
+  assert.deepEqual(await host.call({action:'status'}),{volume:{level:5}});
+  assert.equal(seen[0].options.shell,false);assert.equal(seen[0].options.windowsHide,true);assert.match(seen[0].binary,/TalbySystemHost\.exe$/);
+  const failing=new SystemHost({resources:dir,manifest,platform:'win32',arch:'x64',spawnProcess:fakeSpawn({ok:false,error:{code:'focus_changed',message:'You switched windows.',mayHaveRun:false}})});
+  await assert.rejects(failing.call({action:'type'}),e=>e.code==='focus_changed'&&e.notStarted===true&&e.message==='You switched windows.');
+  const garbage=new SystemHost({resources:dir,manifest,platform:'win32',arch:'x64',spawnProcess:fakeSpawn({nope:1})});
+  await assert.rejects(garbage.call({action:'status'}),/invalid result/);
+});

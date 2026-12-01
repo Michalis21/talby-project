@@ -1,0 +1,299 @@
+// Talby system helper: quick computer controls and dictation typing.
+// One JSON request on stdin, one JSON result on stdout, then exit. No network,
+// no shell, no files, no clipboard. Every change reads the value back so Talby
+// reports only what Windows confirms.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.Management;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Web.Script.Serialization;
+
+internal sealed class Failure : Exception {
+    public readonly string Code; public readonly bool MayHaveRun;
+    public Failure(string code,string message,bool mayHaveRun=false):base(message){Code=code;MayHaveRun=mayHaveRun;}
+}
+
+[ComImport,Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] internal class MMDeviceEnumeratorCom {}
+[Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+internal interface IMMDeviceEnumerator {
+    [PreserveSig] int EnumAudioEndpoints(int dataFlow,int stateMask,out IntPtr devices);
+    [PreserveSig] int GetDefaultAudioEndpoint(int dataFlow,int role,out IMMDevice device);
+}
+[Guid("D666063F-1587-4E43-81F1-B948E807363F"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+internal interface IMMDevice {
+    [PreserveSig] int Activate(ref Guid iid,int clsCtx,IntPtr activationParams,[MarshalAs(UnmanagedType.IUnknown)] out object endpoint);
+}
+[Guid("5CDF2C82-841E-4546-9722-0CF74078229A"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+internal interface IAudioEndpointVolume {
+    [PreserveSig] int RegisterControlChangeNotify(IntPtr notify);
+    [PreserveSig] int UnregisterControlChangeNotify(IntPtr notify);
+    [PreserveSig] int GetChannelCount(out uint count);
+    [PreserveSig] int SetMasterVolumeLevel(float level,ref Guid context);
+    [PreserveSig] int SetMasterVolumeLevelScalar(float level,ref Guid context);
+    [PreserveSig] int GetMasterVolumeLevel(out float level);
+    [PreserveSig] int GetMasterVolumeLevelScalar(out float level);
+    [PreserveSig] int SetChannelVolumeLevel(uint channel,float level,ref Guid context);
+    [PreserveSig] int SetChannelVolumeLevelScalar(uint channel,float level,ref Guid context);
+    [PreserveSig] int GetChannelVolumeLevel(uint channel,out float level);
+    [PreserveSig] int GetChannelVolumeLevelScalar(uint channel,out float level);
+    [PreserveSig] int SetMute([MarshalAs(UnmanagedType.Bool)] bool mute,ref Guid context);
+    [PreserveSig] int GetMute([MarshalAs(UnmanagedType.Bool)] out bool mute);
+}
+
+internal static class TalbySystemHost {
+    const int MaxInput=32768,MaxText=4000;
+    static bool SideEffectStarted;
+    static readonly JavaScriptSerializer Json=new JavaScriptSerializer { MaxJsonLength=65536,RecursionLimit=8 };
+    // Never type into sign-in, elevation or lock screens.
+    static readonly HashSet<string> Blocked=new HashSet<string>(StringComparer.OrdinalIgnoreCase){"consent","CredentialUIBroker","LogonUI","LockApp","winlogon","lsass","SecurityHealthHost","KeePass","KeePassXC","1Password","Bitwarden"};
+
+    [StructLayout(LayoutKind.Sequential)] struct KEYBDINPUT { public ushort Vk; public ushort Scan; public uint Flags; public uint Time; public IntPtr Extra; }
+    [StructLayout(LayoutKind.Sequential)] struct MOUSEINPUT { public int Dx; public int Dy; public uint Data; public uint Flags; public uint Time; public IntPtr Extra; }
+    [StructLayout(LayoutKind.Explicit)] struct InputUnion { [FieldOffset(0)] public MOUSEINPUT Mouse; [FieldOffset(0)] public KEYBDINPUT Key; }
+    [StructLayout(LayoutKind.Sequential)] struct INPUT { public uint Type; public InputUnion U; }
+    [StructLayout(LayoutKind.Sequential)] struct PowerStatus { public byte AcLine; public byte BatteryFlag; public byte Percent; public byte SystemStatus; public int LifeTime; public int FullLifeTime; }
+
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern bool IsWindow(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd,out uint pid);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr hwnd,StringBuilder text,int max);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr hwnd,StringBuilder text,int max);
+    [DllImport("user32.dll",SetLastError=true)] static extern uint SendInput(uint count,INPUT[] inputs,int size);
+    [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
+    [DllImport("user32.dll",SetLastError=true)] static extern bool LockWorkStation();
+    [DllImport("kernel32.dll")] static extern bool GetSystemPowerStatus(out PowerStatus status);
+    [StructLayout(LayoutKind.Sequential)] struct Rect { public int Left,Top,Right,Bottom; }
+    [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)] struct MonitorInfo { public int Size; public Rect Monitor; public Rect Work; public uint Flags; [MarshalAs(UnmanagedType.ByValTStr,SizeConst=32)] public string Device; }
+    delegate bool EnumWindow(IntPtr hwnd,IntPtr data);
+    [DllImport("user32.dll")] static extern bool EnumWindows(EnumWindow callback,IntPtr data);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr hwnd,uint cmd);
+    [DllImport("user32.dll",EntryPoint="GetWindowLongPtrW")] static extern IntPtr GetWindowLongPtr(IntPtr hwnd,int index);
+    [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr hwnd,int cmd);
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr hwnd,uint msg,IntPtr w,IntPtr l);
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr hwnd,out Rect rect);
+    [DllImport("user32.dll",SetLastError=true)] static extern bool SetWindowPos(IntPtr hwnd,IntPtr after,int x,int y,int cx,int cy,uint flags);
+    [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr hwnd,uint flags);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern bool GetMonitorInfo(IntPtr monitor,ref MonitorInfo info);
+    [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr hwnd,int attribute,out Rect value,int size);
+    [DllImport("dwmapi.dll",EntryPoint="DwmGetWindowAttribute")] static extern int DwmCloaked(IntPtr hwnd,int attribute,out int value,int size);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern IntPtr LoadKeyboardLayout(string id,uint flags);
+    [DllImport("user32.dll")] static extern int GetKeyboardLayoutList(int count,IntPtr[] list);
+    [DllImport("user32.dll")] static extern IntPtr GetKeyboardLayout(uint thread);
+
+    static Dictionary<string,object> Obj(object value){var map=value as Dictionary<string,object>;if(map==null)throw new Failure("request","Invalid system request.");return map;}
+    static string Str(Dictionary<string,object> map,string key,int max){object value;string text=map.TryGetValue(key,out value)?value as string:null;if(String.IsNullOrEmpty(text)||text.Length>max)throw new Failure("request","Invalid system request.");return text;}
+    static int Int(Dictionary<string,object> map,string key,int min,int max){object value;if(!map.TryGetValue(key,out value)||!(value is int))throw new Failure("request","Invalid system request.");int n=(int)value;if(n<min||n>max)throw new Failure("request","Invalid system request.");return n;}
+
+    static Dictionary<string,object> Describe(IntPtr hwnd){
+        if(hwnd==IntPtr.Zero||!IsWindow(hwnd))throw new Failure("window","No window is in front.");
+        uint pid;GetWindowThreadProcessId(hwnd,out pid);var title=new StringBuilder(512);GetWindowText(hwnd,title,512);var cls=new StringBuilder(256);GetClassName(hwnd,cls,256);
+        string app="",started="";try{using(var p=Process.GetProcessById((int)pid)){app=p.ProcessName;started=p.StartTime.ToUniversalTime().Ticks.ToString(CultureInfo.InvariantCulture);}}catch{}
+        return new Dictionary<string,object>{{"handle",hwnd.ToInt64().ToString("X",CultureInfo.InvariantCulture)},{"pid",(int)pid},{"started",started},{"className",cls.ToString()},{"title",title.ToString()},{"app",app}};
+    }
+
+    // ---- Volume -------------------------------------------------------------
+    static IAudioEndpointVolume Endpoint(){
+        try{
+            var enumerator=(IMMDeviceEnumerator)new MMDeviceEnumeratorCom();IMMDevice device;
+            if(enumerator.GetDefaultAudioEndpoint(0,1,out device)!=0||device==null)throw new Failure("audio","No speakers or headphones are active.");
+            Guid iid=typeof(IAudioEndpointVolume).GUID;object endpoint;
+            if(device.Activate(ref iid,23,IntPtr.Zero,out endpoint)!=0||endpoint==null)throw new Failure("audio","Windows did not expose the volume control.");
+            return (IAudioEndpointVolume)endpoint;
+        }catch(Failure){throw;}catch{throw new Failure("audio","Windows did not expose the volume control.");}
+    }
+    static Dictionary<string,object> ReadVolume(IAudioEndpointVolume v){float level;bool muted;if(v.GetMasterVolumeLevelScalar(out level)!=0||v.GetMute(out muted)!=0)throw new Failure("audio","The volume could not be read.");return new Dictionary<string,object>{{"level",(int)Math.Round(level*100)},{"muted",muted}};}
+    static object SetVolume(Dictionary<string,object> request){
+        var v=Endpoint();var before=ReadVolume(v);int target;
+        if(request.ContainsKey("level"))target=Int(request,"level",0,100);else target=Math.Max(0,Math.Min(100,(int)before["level"]+Int(request,"delta",-100,100)));
+        Guid context=Guid.Empty;SideEffectStarted=true;
+        if(v.SetMasterVolumeLevelScalar(target/100f,ref context)!=0)throw new Failure("audio","Windows rejected the volume change.",true);
+        // Asking for a level is asking to hear it: unmute unless the level is zero.
+        if(target>0&&(bool)before["muted"])v.SetMute(false,ref context);
+        var after=ReadVolume(v);if(Math.Abs((int)after["level"]-target)>1)throw new Failure("not_verified","The volume did not reach "+target+"%.",true);
+        return new {volume=after,before=before,verified=true};
+    }
+    static object SetMute(Dictionary<string,object> request){
+        object raw;if(!request.TryGetValue("muted",out raw)||!(raw is bool))throw new Failure("request","Invalid system request.");bool muted=(bool)raw;
+        var v=Endpoint();Guid context=Guid.Empty;SideEffectStarted=true;if(v.SetMute(muted,ref context)!=0)throw new Failure("audio","Windows rejected the mute change.",true);
+        var after=ReadVolume(v);if((bool)after["muted"]!=muted)throw new Failure("not_verified","Windows did not confirm the mute change.",true);return new {volume=after,verified=true};
+    }
+
+    // ---- Brightness (built-in displays only) --------------------------------
+    static object ReadBrightness(){
+        try{using(var s=new ManagementObjectSearcher("root\\WMI","SELECT CurrentBrightness FROM WmiMonitorBrightness"))foreach(ManagementObject o in s.Get())return Convert.ToInt32(o["CurrentBrightness"],CultureInfo.InvariantCulture);}catch{}
+        return null;
+    }
+    static object SetBrightness(Dictionary<string,object> request){
+        object current=ReadBrightness();if(current==null)throw new Failure("unsupported","This display doesn't let Windows change its brightness. External monitors usually need their own buttons.");
+        int target=request.ContainsKey("level")?Int(request,"level",0,100):Math.Max(0,Math.Min(100,(int)current+Int(request,"delta",-100,100)));
+        SideEffectStarted=true;
+        try{using(var s=new ManagementObjectSearcher("root\\WMI","SELECT * FROM WmiMonitorBrightnessMethods"))foreach(ManagementObject o in s.Get()){o.InvokeMethod("WmiSetBrightness",new object[]{(uint)1,(byte)target});break;}}
+        catch{throw new Failure("brightness","Windows rejected the brightness change.",true);}
+        var watch=Stopwatch.StartNew();object after=null;while(watch.ElapsedMilliseconds<1500){after=ReadBrightness();if(after!=null&&Math.Abs((int)after-target)<=2)break;Thread.Sleep(50);}
+        if(after==null||Math.Abs((int)after-target)>2)throw new Failure("not_verified","The brightness did not reach "+target+"%.",true);
+        return new {brightness=after,before=current,verified=true};
+    }
+
+    static object Battery(){
+        PowerStatus p;if(!GetSystemPowerStatus(out p))return null;bool present=(p.BatteryFlag&128)==0&&p.BatteryFlag!=255;
+        return new Dictionary<string,object>{{"present",present},{"percent",present&&p.Percent<=100?(object)(int)p.Percent:null},{"pluggedIn",p.AcLine==1},{"charging",(p.BatteryFlag&8)!=0},{"saver",p.SystemStatus==1},{"minutesLeft",present&&p.LifeTime>0?(object)(p.LifeTime/60):null}};
+    }
+
+    // ---- Keyboard -----------------------------------------------------------
+    static INPUT Key(ushort vk,bool up){var i=new INPUT{Type=1};i.U.Key=new KEYBDINPUT{Vk=vk,Flags=up?2u:0u};return i;}
+    static INPUT Unit(char c,bool up){var i=new INPUT{Type=1};i.U.Key=new KEYBDINPUT{Vk=0,Scan=c,Flags=4u|(up?2u:0u)};return i;}
+    static bool ModifiersHeld(){foreach(int k in new[]{0x10,0x11,0x12,0x5B,0x5C})if((GetAsyncKeyState(k)&0x8000)!=0)return true;return false;}
+    static object Media(Dictionary<string,object> request){
+        string key=Str(request,"key",16);ushort vk=key=="play-pause"?(ushort)0xB3:key=="next"?(ushort)0xB0:key=="previous"?(ushort)0xB1:key=="stop"?(ushort)0xB2:(ushort)0;
+        if(vk==0)throw new Failure("request","Choose play-pause, next, previous or stop.");
+        SideEffectStarted=true;var inputs=new[]{Key(vk,false),Key(vk,true)};if(SendInput(2,inputs,Marshal.SizeOf(typeof(INPUT)))!=2)throw new Failure("blocked","Windows did not accept the media key.",true);
+        // Media keys have no read-back here: the music card or player confirms them.
+        return new {key=key,sent=true,verified=false};
+    }
+
+    static bool? FocusedIsPassword(){
+        // UI Automation is loaded at run time so the helper builds without WPF references.
+        bool? result=null;var worker=new Thread(()=>{try{
+            var asm=Assembly.Load("UIAutomationClient, Version=4.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35");
+            var type=asm.GetType("System.Windows.Automation.AutomationElement");var focused=type.GetProperty("FocusedElement").GetValue(null,null);if(focused==null)return;
+            var current=type.GetProperty("Current").GetValue(focused,null);result=(bool)current.GetType().GetProperty("IsPassword").GetValue(current,null);
+        }catch{}});
+        worker.IsBackground=true;worker.SetApartmentState(ApartmentState.STA);worker.Start();worker.Join(600);return result;
+    }
+
+    // Hold to talk: waits until the shortcut's letter key is let go, or until the timeout.
+    // Reads key state only; sends nothing and changes nothing. Letters A-Z only.
+    static object KeyWait(Dictionary<string,object> request){
+        int vk=Int(request,"key",0x41,0x5A),limit=Int(request,"timeoutMs",100,180000);
+        var watch=Stopwatch.StartNew();
+        while(watch.ElapsedMilliseconds<limit){if((GetAsyncKeyState(vk)&0x8000)==0)return new {released=true,heldMs=(int)watch.ElapsedMilliseconds};Thread.Sleep(15);}
+        return new {released=false,heldMs=(int)watch.ElapsedMilliseconds};
+    }
+
+    static object Type(Dictionary<string,object> request){
+        string text=Str(request,"text",MaxText);var target=Obj(request["target"]);string handle=Str(target,"handle",16);int pid=Int(target,"pid",1,int.MaxValue);
+        int talby=request.ContainsKey("talbyPid")?Int(request,"talbyPid",1,int.MaxValue):0;
+        if(!Regex.IsMatch(handle,"^[0-9A-Fa-f]{1,16}$"))throw new Failure("request","Invalid system request.");
+        IntPtr hwnd=new IntPtr(Int64.Parse(handle,NumberStyles.HexNumber,CultureInfo.InvariantCulture));
+        Func<bool> same=()=>{IntPtr fg=GetForegroundWindow();if(fg!=hwnd)return false;uint now;GetWindowThreadProcessId(fg,out now);return (int)now==pid;};
+        if(!same())throw new Failure("focus_changed","The window you were typing in is no longer in front, so nothing was typed.");
+        var window=Describe(hwnd);if(Blocked.Contains((string)window["app"])||pid==talby)throw new Failure("blocked_app","Talby doesn't type into this window.");
+        if(FocusedIsPassword()==true)throw new Failure("password","Talby doesn't type into password fields.");
+        var watch=Stopwatch.StartNew();while(ModifiersHeld()){if(watch.ElapsedMilliseconds>2000)throw new Failure("modifiers","Let go of the shortcut keys, then try again. Nothing was typed.");Thread.Sleep(20);}
+        int size=Marshal.SizeOf(typeof(INPUT)),typed=0;var batch=new List<INPUT>();
+        Action flush=()=>{if(batch.Count==0)return;if(!same())throw new Failure("focus_changed","You switched windows, so Talby stopped after "+typed+" characters.",typed>0);
+            SideEffectStarted=true;var arr=batch.ToArray();uint sent=SendInput((uint)arr.Length,arr,size);if(sent!=arr.Length)throw new Failure("blocked",typed==0?"Windows blocked typing into this app. Apps running as administrator can't receive Talby's typing.":"Windows stopped Talby's typing after "+typed+" characters.",typed>0);batch.Clear();Thread.Sleep(8);};
+        int pending=0;
+        foreach(char raw in text){
+            char c=raw=='\t'?' ':raw;if(c=='\r')continue;
+            // Shift+Enter is a line break in chat apps instead of "send".
+            if(c=='\n'){batch.Add(Key(0x10,false));batch.Add(Key(0x0D,false));batch.Add(Key(0x0D,true));batch.Add(Key(0x10,true));}
+            else{batch.Add(Unit(c,false));batch.Add(Unit(c,true));}
+            pending++;if(batch.Count>=80){flush();typed+=pending;pending=0;}
+        }
+        flush();typed+=pending;
+        // Keystrokes were accepted by Windows. Whether the app showed them is not read back.
+        return new {typed=typed,window=window,verified=false};
+    }
+
+    // ---- Windows of running apps ------------------------------------------
+    static bool AppWindow(IntPtr hwnd){
+        if(!IsWindowVisible(hwnd)||GetWindow(hwnd,4)!=IntPtr.Zero)return false; // owned windows are dialogs
+        long style=GetWindowLongPtr(hwnd,-16).ToInt64(),ex=GetWindowLongPtr(hwnd,-20).ToInt64();
+        if((ex&0x80)!=0||(style&0x00C00000)!=0x00C00000)return false; // tool windows; no caption
+        int cloaked;if(DwmCloaked(hwnd,14,out cloaked,4)==0&&cloaked!=0)return false;
+        var title=new StringBuilder(4);return GetWindowText(hwnd,title,4)>0;
+    }
+    static List<object> AppWindows(){var list=new List<object>();EnumWindows(delegate(IntPtr h,IntPtr d){try{if(AppWindow(h)){var w=Describe(h);if(!Blocked.Contains((string)w["app"]))list.Add(w);}}catch{}return list.Count<60;},IntPtr.Zero);return list;}
+    static IntPtr Target(Dictionary<string,object> request,out Dictionary<string,object> described){
+        var target=Obj(request["target"]);string handle=Str(target,"handle",16);int pid=Int(target,"pid",1,int.MaxValue);
+        if(!Regex.IsMatch(handle,"^[0-9A-Fa-f]{1,16}$"))throw new Failure("request","Invalid system request.");
+        IntPtr hwnd=new IntPtr(Int64.Parse(handle,NumberStyles.HexNumber,CultureInfo.InvariantCulture));
+        if(!IsWindow(hwnd))throw new Failure("closed","That window is no longer open.");
+        uint now;GetWindowThreadProcessId(hwnd,out now);if((int)now!=pid)throw new Failure("changed","That window changed. Ask again.");
+        described=Describe(hwnd);if(Blocked.Contains((string)described["app"]))throw new Failure("blocked_app","Talby doesn't control this window.");
+        object talby;if(request.TryGetValue("talbyPid",out talby)&&talby is int&&(int)talby==pid)throw new Failure("blocked_app","Use Talby's own window buttons for Talby.");
+        return hwnd;
+    }
+    static bool WaitFor(Func<bool> check,int ms){var w=Stopwatch.StartNew();while(w.ElapsedMilliseconds<ms){if(check())return true;Thread.Sleep(30);}return check();}
+    static Rect Frame(IntPtr h){Rect r;if(DwmGetWindowAttribute(h,9,out r,Marshal.SizeOf(typeof(Rect)))!=0)GetWindowRect(h,out r);return r;}
+    static object WindowOp(Dictionary<string,object> request){
+        string op=Str(request,"op",12);Dictionary<string,object> w;IntPtr h=Target(request,out w);bool ok;
+        if(op=="minimize"){SideEffectStarted=true;ShowWindow(h,6);ok=WaitFor(()=>IsIconic(h),1500);}
+        else if(op=="maximize"){SideEffectStarted=true;ShowWindow(h,3);ok=WaitFor(()=>IsZoomed(h),1500);}
+        else if(op=="restore"){SideEffectStarted=true;ShowWindow(h,9);ok=WaitFor(()=>!IsIconic(h),1500);if(ok)Focus(h);}
+        else if(op=="focus"){SideEffectStarted=true;if(IsIconic(h))ShowWindow(h,9);ok=Focus(h);}
+        else if(op=="close"){SideEffectStarted=true;PostMessage(h,0x0010,IntPtr.Zero,IntPtr.Zero);ok=WaitFor(()=>!IsWindow(h),3000);
+            return new {window=w,op=op,verified=ok,closed=ok,waiting=!ok};}
+        else if(op=="left"||op=="right"){
+            SideEffectStarted=true;if(IsZoomed(h)||IsIconic(h)){ShowWindow(h,9);WaitFor(()=>!IsZoomed(h)&&!IsIconic(h),1500);}
+            var info=new MonitorInfo{Size=Marshal.SizeOf(typeof(MonitorInfo))};if(!GetMonitorInfo(MonitorFromWindow(h,2),ref info))throw new Failure("display","The display is unavailable.",true);
+            Rect work=info.Work,want=work;int half=(work.Right-work.Left)/2;if(op=="left")want.Right=work.Left+half;else want.Left=work.Left+half;
+            Rect outer;GetWindowRect(h,out outer);Rect frame=Frame(h);int l=frame.Left-outer.Left,t=frame.Top-outer.Top,r=outer.Right-frame.Right,b=outer.Bottom-frame.Bottom;
+            if(!SetWindowPos(h,IntPtr.Zero,want.Left-l,want.Top-t,want.Right-want.Left+l+r,want.Bottom-want.Top+t+b,0x0014))throw new Failure("position","Windows rejected the new window position.",true);
+            ok=WaitFor(()=>{Rect f=Frame(h);return Math.Abs(f.Left-want.Left)<=2&&Math.Abs(f.Right-want.Right)<=2&&Math.Abs(f.Top-want.Top)<=2&&Math.Abs(f.Bottom-want.Bottom)<=2;},1500);
+            if(ok)Focus(h);
+        }
+        else throw new Failure("request","Choose minimize, maximize, restore, focus, close, left or right.");
+        return new {window=Describe(h),op=op,verified=ok};
+    }
+    // Windows only lets the foreground app hand over focus; a synthetic Alt tap
+    // is the documented way for an assistant acting on the user's request.
+    static bool Focus(IntPtr h){
+        if(GetForegroundWindow()==h)return true;
+        var alt=new[]{Key(0x12,false),Key(0x12,true)};SendInput(2,alt,Marshal.SizeOf(typeof(INPUT)));
+        SetForegroundWindow(h);BringWindowToTop(h);return WaitFor(()=>GetForegroundWindow()==h,1200);
+    }
+    static object Keyboard(Dictionary<string,object> request){
+        string klid=Str(request,"layout",8);if(!Regex.IsMatch(klid,"^[0-9A-Fa-f]{8}$"))throw new Failure("request","Invalid keyboard layout.");
+        int lang=Int32.Parse(klid.Substring(4),NumberStyles.HexNumber,CultureInfo.InvariantCulture);
+        int n=GetKeyboardLayoutList(0,null);var layouts=new IntPtr[Math.Max(n,1)];GetKeyboardLayoutList(layouts.Length,layouts);
+        bool installed=false;foreach(var l in layouts)if((l.ToInt64()&0xFFFF)==lang)installed=true;
+        if(!installed)throw new Failure("not_installed","That keyboard language isn't installed in Windows. Add it in Settings > Time & language > Language & region.");
+        // A remembered target is the app the person was using before they summoned Talby.
+        Dictionary<string,object> described;IntPtr fg=request.ContainsKey("target")?Target(request,out described):GetForegroundWindow();if(fg==IntPtr.Zero)throw new Failure("window","No window is in front.");
+        IntPtr hkl=LoadKeyboardLayout(klid,1);SideEffectStarted=true;PostMessage(fg,0x0050,IntPtr.Zero,hkl);
+        uint pid;uint thread=GetWindowThreadProcessId(fg,out pid);
+        bool ok=WaitFor(()=>(GetKeyboardLayout(thread).ToInt64()&0xFFFF)==lang,1500);
+        if(ok&&request.ContainsKey("target"))Focus(fg);
+        return new {window=Describe(fg),language=lang,verified=ok};
+    }
+
+    static object Execute(Dictionary<string,object> request){
+        string action=Str(request,"action",24);
+        if(action=="version")return new {protocol=1,platform="windows-x64",capabilities=new[]{"volume","mute","brightness","battery","lock","media","foreground","type","apps","window","keyboard","key-wait"}};
+        if(action=="status"){object volume=null;try{volume=ReadVolume(Endpoint());}catch{}return new {volume=volume,brightness=ReadBrightness(),battery=Battery()};}
+        if(action=="foreground")return new {window=Describe(GetForegroundWindow())};
+        if(action=="volume")return SetVolume(request);
+        if(action=="mute")return SetMute(request);
+        if(action=="brightness")return SetBrightness(request);
+        if(action=="lock"){SideEffectStarted=true;if(!LockWorkStation())throw new Failure("lock","Windows did not lock the computer.",true);return new {requested=true,verified=false};}
+        if(action=="media")return Media(request);
+        if(action=="type")return Type(request);
+        if(action=="key-wait")return KeyWait(request);
+        if(action=="apps")return new {windows=AppWindows()};
+        if(action=="window")return WindowOp(request);
+        if(action=="keyboard")return Keyboard(request);
+        throw new Failure("request","Unsupported system action.");
+    }
+
+    [STAThread]
+    public static int Main(){
+        Console.InputEncoding=new UTF8Encoding(false);Console.OutputEncoding=new UTF8Encoding(false);
+        try{var input=new StringBuilder();var buffer=new char[1024];int count;while((count=Console.In.Read(buffer,0,buffer.Length))>0){input.Append(buffer,0,count);if(input.Length>MaxInput)throw new Failure("request","System request is too large.");}
+            var result=Execute(Obj(Json.DeserializeObject(input.ToString())));Console.Write(Json.Serialize(new {ok=true,data=result}));return 0;}
+        catch(Failure error){Console.Write(Json.Serialize(new {ok=false,error=new {code=error.Code,message=error.Message,mayHaveRun=error.MayHaveRun||SideEffectStarted}}));return 2;}
+        catch{Console.Write(Json.Serialize(new {ok=false,error=new {code="unavailable",message="This Windows control is unavailable right now.",mayHaveRun=SideEffectStarted}}));return 2;}
+    }
+}

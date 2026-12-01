@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="510" viewBox="0 0 760 510">
+  <defs>
+    <linearGradient id="sky" x2=".18" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#504958"/>
+      <stop offset=".38" stop-color="#906375"/>
+      <stop offset=".66" stop-color="#c67f66"/>
+      <stop offset=".83" stop-color="#e6ac83"/>
+      <stop offset="1" stop-color="#71535c"/>
+    </linearGradient>
+    <radialGradient id="ember">
+      <stop stop-color="#ffc899" stop-opacity=".68"/>
+      <stop offset="1" stop-color="#e0a385" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="silver">
+      <stop stop-color="#b7a9c6" stop-opacity=".6"/>
+      <stop offset="1" stop-color="#a498b6" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="dune" x2=".28" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#814b62"/>
+      <stop offset=".38" stop-color="#523d56"/>
+      <stop offset="1" stop-color="#24212c"/>
+    </linearGradient>
+    <linearGradient id="mist" x2=".12" y2="1" gradientUnits="objectBoundingBox">
+      <stop offset=".44" stop-color="#eab097" stop-opacity="0"/>
+      <stop offset=".82" stop-color="#d6a18f" stop-opacity=".12"/>
+      <stop offset="1" stop-color="#a9a1b8" stop-opacity=".58"/>
+    </linearGradient>
+    <filter id="blur" x="-.2" y="-.2" width="1.4" height="1.4">
+      <feGaussianBlur stdDeviation="11"/>
+    </filter>
+    <filter id="grain" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".67" numOctaves="3" seed="37" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+    </filter>
+  </defs>
+  <rect width="760" height="510" fill="url(#sky)"/>
+  <ellipse cx="122" cy="46" rx="578" ry="224" fill="url(#silver)"/>
+  <ellipse cx="588" cy="331" rx="492" ry="177" fill="url(#ember)"/>
+  <path d="M-128 490C26 360 135 342 237 345c161 5 303 106 448 101 68-2 126-24 204-57v201H-128z" fill="url(#dune)" filter="url(#blur)"/>
+  <rect width="760" height="510" fill="url(#mist)"/>
+  <rect width="760" height="510" filter="url(#grain)" opacity=".27" style="mix-blend-mode:soft-light"/>
+</svg>

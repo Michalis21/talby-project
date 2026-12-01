@@ -1,0 +1,13 @@
+{
+  "name": "talby-gateway",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {"node": ">=24.15.0"},
+  "scripts": {
+    "start": "node --env-file=.env index.cjs",
+    "test": "node --test ../tests/gateway*.test.cjs",
+    "stripe:check": "node --env-file=.env stripe-operator.cjs check",
+    "stripe:prepare-test": "node --env-file=.env stripe-operator.cjs prepare-test"
+  },
+  "dependencies": {"jose": "6.1.3", "stripe": "20.4.1"}
+}

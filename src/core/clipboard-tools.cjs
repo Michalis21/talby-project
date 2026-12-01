@@ -1,0 +1,121 @@
+'use strict';
+// Clipboard actions the person asks for by voice or text: read what is copied, change
+// the copied text (upper case, tidy spaces, sort lines…), save it as a note, or have
+// it translated or summarized. Talby reads the clipboard only when asked and keeps no
+// history of it. A change keeps the previous text in memory so "undo" can put it back.
+const OPS=Object.freeze(['read','transform','note','undo','clear']);
+const TRANSFORMS=Object.freeze(['upper','lower','title','sentence','tidy','single-line','sort','dedupe','plain','count']);
+const LANGUAGES=Object.freeze({english:'English',greek:'Greek',german:'German',french:'French',spanish:'Spanish',italian:'Italian',portuguese:'Portuguese',dutch:'Dutch',turkish:'Turkish',russian:'Russian',chinese:'Chinese',japanese:'Japanese',arabic:'Arabic'});
+const LANGUAGE_WORDS=Object.freeze({english:'english',αγγλικα:'english',greek:'greek',ελληνικα:'greek',german:'german',γερμανικα:'german',french:'french',γαλλικα:'french',spanish:'spanish',ισπανικα:'spanish',italian:'italian',ιταλικα:'italian',portuguese:'portuguese',πορτογαλικα:'portuguese',dutch:'dutch',ολλανδικα:'dutch',turkish:'turkish',τουρκικα:'turkish',russian:'russian',ρωσικα:'russian',chinese:'chinese',κινεζικα:'chinese',japanese:'japanese',ιαπωνικα:'japanese',arabic:'arabic',αραβικα:'arabic'});
+const MAX_AI=12000,MAX_SHOW=2000;
+
+// What the person calls the clipboard text, in English and Greek (accent-free).
+const COPIED='(?:(?:the |my |this |what i(?:\'ve| have| just)? )?(?:copied|clipboard)(?: text| content| contents)?|what i(?:\'ve| have| just)? copied|(?:το |αυτο )?(?:κειμενο )?(?:που )?(?:εχω )?(?:αντιγραψα|αντεγραψα|αντιγραψει)|(?:το )?προχειρο|(?:το )?αντιγραμμενο(?: κειμενο)?)';
+const ask=(task,extra={})=>({type:'clipboard-ask',task,...extra});
+
+// Input is accent-free lower case.
+function parseClipboardCommand(s){
+  if(typeof s!=='string')return null;
+  s=s.replace(/[.!?;]+$/,'').replace(/\s+/g,' ').trim().replace(/^(?:please |can you |could you |παρακαλω )/,'');
+  let m;
+  if(/^(?:what(?:'s| is)(?: currently)? (?:copied|on (?:my |the )?clipboard|in (?:my |the )?clipboard)|what did i (?:just )?copy|(?:read|show)(?: me)? (?:my |the )?clipboard|(?:read|show)(?: me)? what i(?:'ve| have| just)? copied)(?: right now| now)?$|^(?:τι (?:εχω )?(?:αντιγραψει|αντεγραψα)|τι εχει (?:το )?προχειρο|(?:διαβασε|δειξε)(?: μου)? (?:το )?προχειρο|(?:διαβασε|δειξε)(?: μου)? τι (?:εχω )?αντιγραψει)$/.test(s))return {type:'clipboard',op:'read'};
+  // "Clear the clipboard" after pasting a password or an address.
+  if(/^(?:clear|empty|wipe|erase)(?: out)?(?: the| my)? clipboard$|^(?:αδειασε|καθαρισε|σβησε)(?: το)? προχειρο$/.test(s))return {type:'clipboard',op:'clear'};
+  if(new RegExp(`^(?:undo|revert)(?: the| that| my)? clipboard(?: change)?$|^(?:put back|restore) (?:what i copied|the (?:original|previous) (?:copied )?text)$|^(?:αναιρεσε|επαναφερε)(?: την αλλαγη)? (?:στο |το )?προχειρο$`).test(s))return {type:'clipboard',op:'undo'};
+  if(new RegExp(`^(?:save|put|add|keep) ${COPIED} (?:to|in|into|as) (?:a |my )?notes?$|^(?:save|make) (?:a )?note (?:from|of|with) ${COPIED}$|^(?:αποθηκευσε|κρατα|βαλε) ${COPIED} (?:σε |στις |ως )?(?:μια )?σημειωσ(?:η|εις)$`).test(s))return {type:'clipboard',op:'note'};
+  // Translate / summarize go to the person's AI provider with the copied text.
+  if((m=s.match(new RegExp(`^translate ${COPIED}(?: (?:in)?to (.+))?$|^(?:μεταφρασε) ${COPIED}(?: (?:σε|στα) (.+))?$`)))){const word=(m[1]||m[2]||'').replace(/^the /,'').trim();if(!word)return ask('translate');const language=LANGUAGE_WORDS[word];return language?ask('translate',{language}):{type:'clarify',message:'Which language should I translate the copied text into?',clarification:{kind:'command'}};}
+  if(new RegExp(`^(?:summari[sz]e|give me (?:a |the )?(?:summary|gist) of|tl;?dr) ${COPIED}$|^(?:συνοψισε|κανε (?:μου )?(?:μια )?περιληψη (?:σε |του |για )?) ?${COPIED}$|^περιληψη ${COPIED}$`).test(s))return ask('summarize');
+  // Text changes.
+  const T=(transform)=>({type:'clipboard',op:'transform',transform});
+  const target=` ${COPIED}`;
+  if(new RegExp(`^(?:convert|change|make|turn) ${COPIED} (?:to|into|in) (?:all )?(?:upper ?case|capitals|caps|capital letters)$|^(?:uppercase|capitali[sz]e)${target}$|^(?:κανε|μετετρεψε) ${COPIED} (?:σε )?κεφαλαια$`).test(s))return T('upper');
+  if(new RegExp(`^(?:convert|change|make|turn) ${COPIED} (?:to|into|in) (?:all )?(?:lower ?case|small letters)$|^lowercase${target}$|^(?:κανε|μετετρεψε) ${COPIED} (?:σε )?(?:μικρα|πεζα)$`).test(s))return T('lower');
+  if(new RegExp(`^(?:convert|change|make|turn) ${COPIED} (?:to|into|in) title ?case$|^title ?case${target}$`).test(s))return T('title');
+  if(new RegExp(`^(?:convert|change|make|turn) ${COPIED} (?:to|into|in) sentence ?case$|^sentence ?case${target}$`).test(s))return T('sentence');
+  if(new RegExp(`^(?:clean up|tidy(?: up)?|fix the spacing in|remove (?:extra|double) spaces (?:from|in)) ${COPIED}$|^(?:καθαρισε|τακτοποιησε) ${COPIED}$`).test(s))return T('tidy');
+  if(new RegExp(`^(?:remove|strip) (?:the )?(?:line breaks|new ?lines|line endings) (?:from|in) ${COPIED}$|^(?:make|put) ${COPIED} (?:on )?(?:one|a single) line$|^(?:βγαλε|αφαιρεσε) τις αλλαγες γραμμης (?:απο )?${COPIED}$`).test(s))return T('single-line');
+  if(new RegExp(`^(?:sort|alphabeti[sz]e) (?:the )?(?:lines (?:in|of) )?${COPIED}(?: alphabetically)?$|^(?:ταξινομησε) ${COPIED}$`).test(s))return T('sort');
+  if(new RegExp(`^(?:remove|delete) (?:the )?duplicate(?: lines)? (?:from|in) ${COPIED}$|^(?:dedupe|deduplicate) ${COPIED}$|^(?:βγαλε|αφαιρεσε) τα διπλοτυπα (?:απο )?${COPIED}$`).test(s))return T('dedupe');
+  if(new RegExp(`^(?:make|convert|turn) ${COPIED} (?:into |to )?plain(?: text)?$|^(?:remove|strip|clear) (?:the )?formatting (?:from|in|of) ${COPIED}$|^(?:βγαλε|αφαιρεσε) (?:τη )?μορφοποιηση (?:απο )?${COPIED}$`).test(s))return T('plain');
+  if(new RegExp(`^(?:count (?:the )?(?:words|characters) (?:in|of) ${COPIED}|how many (?:words|characters) (?:are |is )?(?:in )?${COPIED})$|^(?:ποσες λεξεις (?:εχει )?${COPIED}|μετρησε (?:τις )?λεξεις (?:σε |στο |απο )?${COPIED})$`).test(s))return T('count');
+  return null;
+}
+
+function validateClipboardStep(step){
+  if(!step||step.type!=='clipboard')return null;
+  if(!OPS.includes(step.op))throw new Error('This clipboard action is not supported.');
+  const keys=Object.keys(step).filter(k=>!['type','op'].includes(k));
+  if(step.op==='transform'){if(!TRANSFORMS.includes(step.transform)||keys.some(k=>k!=='transform'))throw new Error('Choose a supported text change.');return {type:'clipboard',op:'transform',transform:step.transform};}
+  if(keys.length)throw new Error('This clipboard action takes no options.');
+  return {type:'clipboard',op:step.op};
+}
+
+const lines=t=>t.split(/\r?\n/);
+const eol=t=>/\r\n/.test(t)?'\r\n':'\n';
+function transformText(transform,text){
+  const t=String(text);
+  switch(transform){
+    case 'upper':return t.toLocaleUpperCase();
+    case 'lower':return t.toLocaleLowerCase();
+    case 'title':return t.toLocaleLowerCase().replace(/(^|[\s\-–—(“"'‘])(\p{L})/gu,(_,a,b)=>a+b.toLocaleUpperCase());
+    case 'sentence':return t.toLocaleLowerCase().replace(/(^\s*|[.!?;]\s+|\n\s*)(\p{L})/gu,(_,a,b)=>a+b.toLocaleUpperCase());
+    case 'tidy':return lines(t).map(l=>l.replace(/[ \t ]+/g,' ').trim()).join(eol(t)).replace(/(\r?\n){3,}/g,eol(t)+eol(t)).trim();
+    case 'single-line':return t.replace(/\s*\r?\n\s*/g,' ').replace(/[ \t]+/g,' ').trim();
+    case 'sort':{const coll=new Intl.Collator(undefined,{sensitivity:'base',numeric:true});return lines(t).filter(l=>l.trim()).sort(coll.compare).join(eol(t));}
+    case 'dedupe':{const seen=new Set();return lines(t).filter(l=>{const k=l.trim();if(!k)return true;if(seen.has(k))return false;seen.add(k);return true;}).join(eol(t));}
+    case 'plain':return t;
+    default:throw new Error('Choose a supported text change.');
+  }
+}
+const words=t=>(String(t).match(/[\p{L}\p{N}][\p{L}\p{N}'’\-]*/gu)||[]).length;
+const LABEL={upper:'upper case',lower:'lower case',title:'title case',sentence:'sentence case',tidy:'tidied spacing','single-line':'one line',sort:'lines sorted A–Z',dedupe:'duplicate lines removed',plain:'plain text, formatting removed'};
+const preview=t=>t.length>MAX_SHOW?t.slice(0,MAX_SHOW)+`\n[Showing ${MAX_SHOW.toLocaleString('en-US')} of ${t.length.toLocaleString('en-US')} characters]`:t;
+
+// clipboard: {readText, writeText, availableFormats?, readImage?}; state: {undo} kept by the caller.
+async function runClipboardAction(action,{clipboard,state={},saveNote}){
+  const a=validateClipboardStep(action);
+  const text=clipboard.readText();
+  if(a.op==='undo'){
+    if(typeof state.undo!=='string')throw Object.assign(new Error('There is no clipboard change to undo.'),{notStarted:true});
+    clipboard.writeText(state.undo);const back=clipboard.readText();if(back!==state.undo)throw Object.assign(new Error('Windows did not keep the restored clipboard text.'),{mayHaveRun:true});
+    state.undo=undefined;return {message:'Put the original copied text back on the clipboard.',kind:'clipboard',evidence:{state:'verified',method:'clipboard-read-back'}};
+  }
+  if(a.op==='clear'){
+    const image=clipboard.readImage?.(),hasImage=!!image&&!image.isEmpty();
+    if(!text&&!hasImage)return {message:'The clipboard is already empty.',kind:'clipboard',evidence:{state:'unchanged',method:'clipboard-read-back'}};
+    clipboard.clear();
+    const after=clipboard.readImage?.();
+    if(clipboard.readText()!==''||after&&!after.isEmpty())throw Object.assign(new Error('Windows did not clear the clipboard. Something may be holding it; try again in a moment.'),{mayHaveRun:true});
+    // Text can be put back with "Undo the clipboard change" while Talby runs; it is only kept in memory.
+    if(text)state.undo=text;
+    return {message:text?'Cleared the clipboard. Say “Undo the clipboard change” to put the text back.':'Cleared the copied image from the clipboard.',kind:'clipboard',evidence:{state:'verified',method:'clipboard-read-back'}};
+  }
+  if(!text){
+    const image=clipboard.readImage?.();const size=image&&!image.isEmpty()?image.getSize():null;
+    if(a.op==='read'&&size)return {message:`An image is copied (${size.width} × ${size.height}). Talby can only read copied text for now.`,kind:'clipboard',evidence:{state:'verified',method:'clipboard-read-back'}};
+    throw Object.assign(new Error(size?'An image is copied, not text. Copy some text first.':'Nothing is copied. Copy some text first.'),{notStarted:true});
+  }
+  if(a.op==='read')return {message:`Copied text (${words(text).toLocaleString('en-US')} words):\n\n${preview(text)}`,kind:'clipboard',evidence:{state:'verified',method:'clipboard-read-back'}};
+  if(a.op==='note'){if(typeof saveNote!=='function')throw new Error('Notes are unavailable.');return saveNote(text);}
+  if(a.transform==='count'){const n=words(text),c=[...text].length,l=lines(text).length;return {message:`The copied text has ${n.toLocaleString('en-US')} ${n===1?'word':'words'}, ${c.toLocaleString('en-US')} characters and ${l.toLocaleString('en-US')} ${l===1?'line':'lines'}.`,kind:'clipboard',evidence:{state:'verified',method:'clipboard-read-back'}};}
+  const changed=transformText(a.transform,text);
+  if(changed===text&&a.transform!=='plain')return {message:`The copied text is already ${LABEL[a.transform]}. Nothing changed.`,kind:'clipboard',evidence:{state:'unchanged',method:'clipboard-read-back'}};
+  clipboard.writeText(changed);
+  const back=clipboard.readText();
+  if(back!==changed)throw Object.assign(new Error('Windows did not keep the changed clipboard text.'),{mayHaveRun:true});
+  state.undo=text;
+  return {message:`Copied text changed to ${LABEL[a.transform]}. Paste it where you need it, or say “Undo the clipboard change”.\n\n${preview(changed)}`,kind:'clipboard',evidence:{state:'verified',method:'clipboard-read-back'},preview:{text:changed.slice(0,6000),truncated:changed.length>6000}};
+}
+
+// Translate / summarize: turn the request into an ordinary AI question that carries the copied text.
+function clipboardPrompt(intent,text){
+  if(typeof text!=='string'||!text.trim())return {type:'clarify',message:'Nothing is copied. Copy some text first, then ask again.',clarification:{kind:'command'}};
+  if(text.length>MAX_AI)return {type:'clarify',message:`The copied text is ${text.length.toLocaleString('en-US')} characters. I can translate or summarize up to ${MAX_AI.toLocaleString('en-US')} at a time. Copy a shorter part.`,clarification:{kind:'command'}};
+  const body='\n\n"""\n'+text+'\n"""';
+  if(intent.task==='summarize')return {type:'ai',fromClipboard:true,text:'Summarize the text I copied in a few short bullet points, in the language it is written in.'+body};
+  const target=intent.language?LANGUAGES[intent.language]:null;
+  return {type:'ai',fromClipboard:true,text:(target?`Translate the text I copied into ${target}.`:'Translate the text I copied into English, or into Greek if it is already in English.')+' Reply with the translation only.'+body};
+}
+
+module.exports={OPS,TRANSFORMS,LANGUAGES,parseClipboardCommand,validateClipboardStep,transformText,runClipboardAction,clipboardPrompt,wordCount:words};

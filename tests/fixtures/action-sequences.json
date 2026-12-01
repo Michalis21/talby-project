@@ -1,0 +1,16 @@
+[
+  {"text":"Open https://example.org/guide in Talby Chrome.","expect":{"route":"local","type":"browser-capture","mode":"open","url":"https://example.org/guide"}},
+  {"text":"Open YouTube in Chrome and read that page.","expect":{"route":"local","type":"browser-capture","mode":"read","url":"https://www.youtube.com/"}},
+  {"text":"Summarize the active Chrome tab.","expect":{"route":"local","type":"browser-capture","mode":"brief"}},
+  {"text":"Save the shared page as a PDF.","expect":{"route":"local","type":"browser-capture","mode":"pdf"}},
+  {"text":"Save tab 2 as PDF.","expect":{"route":"local","type":"browser-capture","mode":"pdf","tab":2}},
+  {"text":"Open https://example.org/guide in Chrome and save that page as a PDF.","expect":{"route":"local","type":"browser-capture","mode":"pdf","url":"https://example.org/guide"}},
+  {"text":"Open Spotify and then play Blinding Lights by The Weeknd.","expect":{"route":"workflow","types":["app","spotify-find"]}},
+  {"text":"Find The Weeknd in Spotify and then set a timer for five minutes.","expect":{"route":"workflow","types":["spotify-find","timer"]}},
+  {"text":"Find The Weeknd in Spotify and then send an email to my team.","expect":{"route":"blocked","reason":"incomplete-workflow"}},
+  {"text":"Find in Spotify Rock and Roll and then set a timer for two minutes.","expect":{"route":"workflow","types":["spotify-find","timer"]}},
+  {"text":"Find in Spotify The Weeknd and then send an email to my team.","expect":{"route":"blocked","reason":"incomplete-workflow"}},
+  {"text":"Search the web for train times and then send an email to my team.","expect":{"route":"blocked","reason":"incomplete-workflow"}},
+  {"text":"Save note \"Find Spotify and then open Chrome\" and then open Notepad.","expect":{"route":"workflow","types":["note","app"]}},
+  {"text":"Do not open https://example.org in Talby Chrome.","expect":{"route":"answer","model":"local-text"}}
+]

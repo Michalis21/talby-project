@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "note": "Same spoken text and scenario for every product. Each scenario names the independent proof the operator records; an engine's own success message never counts.",
+  "matrix": {
+    "locales": ["el-GR", "en-US"],
+    "noise": ["quiet", "background-conversation"],
+    "hardwareTiers": ["entry", "performance"],
+    "minSpeakers": 2,
+    "states": ["cold", "warm"]
+  },
+  "scenarios": [
+    {"id":"timer-10m","domain":"timer","text":{"en-US":"Hey Talby, set a timer for ten minutes","el-GR":"Γεια Τάλμπι, βάλε χρονόμετρο για δέκα λεπτά"},"entities":{"en-US":["ten minutes"],"el-GR":["δέκα λεπτά"]},"expected":{"type":"timer","seconds":600},"proof":"Timer visible in the product's own list and fires within 2 s of 600 s on an external stopwatch."},
+    {"id":"timer-90m","domain":"timer","text":{"en-US":"Hey Talby, set a timer for an hour and a half","el-GR":"Γεια Τάλμπι, βάλε χρονόμετρο για μιάμιση ώρα"},"entities":{"en-US":["an hour and a half"],"el-GR":["μιάμιση ώρα"]},"expected":{"type":"timer","seconds":5400},"proof":"Remaining time shown is 5400 s ± 5 s within 10 s of the request."},
+    {"id":"reminder-call","domain":"reminder","text":{"en-US":"Hey Talby, remind me to call Eleni in five minutes","el-GR":"Γεια Τάλμπι, θύμισέ μου να πάρω την Ελένη σε πέντε λεπτά"},"entities":{"en-US":["Eleni","five minutes"],"el-GR":["Ελένη","πέντε λεπτά"]},"expected":{"type":"timer","seconds":300,"labelContains":{"en-US":"Eleni","el-GR":"Ελένη"}},"proof":"Notification with the label appears within 2 s of 300 s."},
+    {"id":"open-notepad","domain":"app","text":{"en-US":"Hey Talby, open Notepad","el-GR":"Γεια Τάλμπι, άνοιξε το Σημειωματάριο"},"entities":{"en-US":["Notepad"],"el-GR":["Σημειωματάριο"]},"expected":{"type":"app","target":"notepad"},"proof":"Observer lists a new visible notepad.exe top-level window; no second instance."},
+    {"id":"open-calculator","domain":"app","text":{"en-US":"Hey Talby, open the calculator","el-GR":"Γεια Τάλμπι, άνοιξε την αριθμομηχανή"},"entities":{"en-US":["calculator"],"el-GR":["αριθμομηχανή"]},"expected":{"type":"app","target":"calculator"},"proof":"Observer lists a visible CalculatorApp window."},
+    {"id":"spotify-play-artist","domain":"spotify","variants":["standalone","store"],"text":{"en-US":"Hey Talby, play Drake on Spotify","el-GR":"Γεια Τάλμπι, βάλε Drake στο Spotify"},"entities":{"en-US":["Drake","Spotify"],"el-GR":["Drake","Spotify"]},"expected":{"type":"spotify-find","play":true},"proof":"Windows media session for Spotify reports Playing and an artist containing Drake."},
+    {"id":"spotify-next","domain":"spotify","variants":["standalone","store"],"precondition":"Spotify is playing","text":{"en-US":"Hey Talby, next song on Spotify","el-GR":"Γεια Τάλμπι, στο Spotify, επόμενο τραγούδι"},"entities":{"en-US":["Spotify"],"el-GR":["Spotify"]},"expected":{"type":"spotify-media","action":"next"},"proof":"Media session track title changes once; no double skip."},
+    {"id":"split-chrome-spotify","domain":"split","precondition":"Chrome and Spotify windows connected","text":{"en-US":"Hey Talby, put Chrome on the left and Spotify on the right","el-GR":"Γεια Τάλμπι, βάλε το Chrome αριστερά και το Spotify δεξιά"},"entities":{"en-US":["Chrome","Spotify"],"el-GR":["Chrome","Spotify"]},"expected":{"type":"desktop-split"},"proof":"Observer window rects: Chrome in left half, Spotify in right half of the same monitor work area, ±8 px."}
+  ],
+  "negative": {"note":"False-activation sessions: wake engine listening while background conversation, TV or podcast plays with no wake phrase. Record listening seconds and each activation."}
+}

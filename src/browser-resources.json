@@ -1,0 +1,51 @@
+{
+  "protocol": 1,
+  "extensionId": "mddlbakjdnimkiemjmidenjdckhhmpdf",
+  "files": [
+    {
+      "path": "native-host/TalbyBrowserHost.cs",
+      "bytes": 7375,
+      "sha256": "d4925b35ba3b8dea49ba8142f3daf1b7c6f45fb9dae00a5e8dfb120bd425952d"
+    },
+    {
+      "path": "native-host/TalbyBrowserHost.exe",
+      "bytes": 15872,
+      "sha256": "08ac200752cba01604d3b5646c4cc738e4428ac2d26e89aa61453aca816e4d09"
+    },
+    {
+      "path": "extension/manifest.json",
+      "bytes": 1180,
+      "sha256": "511fe4a9046d4160f4d4a52985a39dc9744fe5917a8e5252322a430d862ee682"
+    },
+    {
+      "path": "extension/background.mjs",
+      "bytes": 8314,
+      "sha256": "b0e5e771ecbef845b5647ad2797f3c9954d671e3a49b07452a616045e71e46b5"
+    },
+    {
+      "path": "extension/page.mjs",
+      "bytes": 5027,
+      "sha256": "eb15382fdbd99faf7e9a5a71b31989e029191f4bb3309ef3277f442f3472a536"
+    },
+    {
+      "path": "extension/popup.html",
+      "bytes": 1427,
+      "sha256": "c5a7e8bec65ca337702b22f353a95c42fbdbfb937ba7c7d86c17f07b5f556065"
+    },
+    {
+      "path": "extension/popup.mjs",
+      "bytes": 1895,
+      "sha256": "30334a3b1fdae54f10ab46de831e47f18e4f1e56e4f8b72f3fb3aa50aa684247"
+    },
+    {
+      "path": "extension/popup.css",
+      "bytes": 1877,
+      "sha256": "7274a864337f82e3b70bdf1c49e6cf00b41ce83c50840c07ef23b83adc477483"
+    },
+    {
+      "path": "extension/icon.png",
+      "bytes": 2026,
+      "sha256": "8409f774eb5737ef548b2f50cb36b1fd80a23d78863dc41f78401007dc471764"
+    }
+  ]
+}

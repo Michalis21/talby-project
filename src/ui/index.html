@@ -1,0 +1,93 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"><title>Talby — your AI companion</title><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="mascot-motion.css"><link rel="stylesheet" href="action-moments.css"><link rel="stylesheet" href="personal-memory.css"><link rel="stylesheet" href="access.css"><link rel="stylesheet" href="extensions-ui.css"><link rel="stylesheet" href="onboarding.css"><link rel="stylesheet" href="finish.css"><link rel="stylesheet" href="nocturne-tokens.css"><link rel="stylesheet" href="nocturne.css"><link rel="stylesheet" href="action-panel.css"><link rel="stylesheet" href="living-universe.css"><link rel="stylesheet" href="presentation.css"><link rel="stylesheet" href="organic.css"><link rel="stylesheet" href="refine.css"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="intelligence.css"><link rel="stylesheet" href="shore.css"><link rel="stylesheet" href="tide.css"></head>
+<body class="nocturne-app booting"><div class="app-frame">
+<nav class="rail" aria-label="Main navigation">
+  <button class="round dark" id="new-chat" aria-label="New conversation" title="New conversation"><i data-icon="plus"></i></button>
+  <button class="round" id="search" aria-label="Search conversations" title="Search conversations"><i data-icon="search"></i></button>
+  <button class="round" id="explore" aria-label="Explore commands" title="Explore commands"><i data-icon="compass"></i></button>
+  <button class="round" id="apps" aria-label="Quick actions" title="Quick actions"><i data-icon="grid"></i></button>
+  <button class="round" id="history" aria-label="Conversation history" title="Conversation history"><i data-icon="history"></i></button>
+  <button class="round" id="memory-button" aria-label="Personal memory and Quicker Actions" title="Personal memory"><i data-icon="memory"></i></button>
+  <button class="round" id="extensions-button" aria-label="Extensions and permissions" title="Extensions"><i data-icon="shell"></i></button>
+  <span class="rail-spacer"></span>
+  <button class="round" id="settings-button" aria-label="Settings" title="Settings"><i data-icon="settings"></i></button>
+  <button class="brand-mark" id="brand" aria-label="About Talby" title="Talby"><span>t</span><span class="brand-dot">•</span></button>
+</nav>
+<main class="conversation">
+  <header class="conversation-header"><span class="workspace-name" aria-hidden="true">Talby</span><span class="workspace-rule" aria-hidden="true"></span><h1 id="chat-heading">Workspace</h1><span class="shell-wake" aria-hidden="true"><i></i></span><span class="preview-badge" id="preview-badge" hidden>Browser preview</span><button class="icon-button mobile-settings" id="mobile-settings" aria-label="Settings"><i data-icon="settings"></i></button></header>
+  <section class="thread" id="thread" aria-label="Conversation" tabindex="0">
+    <div class="welcome" id="welcome">
+      <div class="welcome-copy">
+        <p class="welcome-greeting" id="chat-welcome-title"></p>
+        <h2 class="welcome-say-title" id="welcome-say-title">Try saying</h2>
+        <ul class="welcome-says" aria-labelledby="welcome-say-title">
+          <li><button type="button" class="welcome-say" data-say="Set a timer for 25 minutes"><span class="welcome-say-words" dir="auto">“Set a timer for 25 minutes”</span><span class="welcome-say-result">A countdown starts on this PC.</span></button></li>
+          <li><button type="button" class="welcome-say" data-say="Open Notepad"><span class="welcome-say-words" dir="auto">“Open Notepad”</span><span class="welcome-say-result">Windows opens the app.</span></button></li>
+          <li><button type="button" class="welcome-say" data-say="Split my screen between Calculator and Notepad"><span class="welcome-say-words" dir="auto">“Split my screen between Calculator and Notepad”</span><span class="welcome-say-result">Both windows move, and Windows confirms where.</span></button></li>
+        </ul>
+        <p id="welcome-line"></p>
+        <div class="welcome-actions">
+          <button class="primary-button" id="voice-invitation"><i data-icon="mic"></i> Speak to Talby</button>
+          <button class="text-button" id="intro-prompt">See all commands</button>
+        </div>
+        <div id="welcome-routines" class="welcome-routines" role="group" aria-label="Suggested from your priorities" hidden></div>
+      </div>
+      <figure class="welcome-lockup">
+        <div class="welcome-art"><img class="home-wordmark" src="assets/brand/talby-wordmark-black.png" alt="Talby" width="1772" height="886"></div><span class="shell-wake welcome-wake" aria-hidden="true"><i></i></span>
+      </figure>
+    </div>
+    <p id="thread-opening" hidden></p>
+    <div id="messages" class="messages" role="log" aria-label="Messages" aria-relevant="additions"></div>
+    <section id="plan-review" class="action-panel plan-review" aria-labelledby="plan-review-title" hidden>
+      <header class="action-panel-heading">
+        <h2 id="plan-review-title">Review this plan</h2>
+        <p id="plan-review-status" role="status"></p>
+      </header>
+      <ol id="plan-review-steps" class="plan-review-steps"></ol>
+      <p id="plan-review-error" class="inline-error" role="alert"></p>
+      <div class="inline-approval-controls">
+        <button id="plan-review-cancel" type="button" class="secondary-button">Cancel</button>
+        <button id="plan-review-run" type="button" class="primary-button">Run plan</button>
+      </div>
+    </section>
+    <section id="action-panel" class="action-panel" aria-labelledby="action-panel-title" hidden>
+      <header class="action-panel-heading">
+        <h2 id="action-panel-title">Action plan</h2>
+        <p id="action-panel-status" role="status"></p>
+      </header>
+      <details id="action-plan-details">
+        <summary><span id="action-step-count"></span><span id="action-proof-count"></span></summary>
+        <div class="action-step action-step-columns" aria-hidden="true"><span>Step</span><span>Execution</span><span>Verification</span></div>
+        <ol id="action-plan-steps" class="action-plan-steps"></ol>
+      </details>
+      <section id="inline-approval" class="inline-approval" aria-labelledby="inline-approval-title" hidden>
+        <div class="inline-approval-heading"><h3 id="inline-approval-title">Review this action</h3><span id="inline-approval-risk"></span></div>
+        <dl id="inline-approval-facts"></dl>
+        <p id="inline-approval-error" class="inline-error" role="alert"></p>
+        <div class="inline-approval-controls">
+          <button id="inline-approval-deny" type="button" class="secondary-button">Deny</button>
+          <button id="inline-approval-allow" type="button" class="primary-button">Allow once</button>
+        </div>
+      </section>
+    </section>
+  </section>
+  <footer class="composer-area"><p class="app-notice" id="app-notice" hidden><span class="app-notice-dot" aria-hidden="true"></span><span id="app-notice-text" role="status"></span><button type="button" class="text-button" id="app-notice-action" hidden></button></p><div class="thread-jump"><button type="button" class="secondary-button" id="jump-latest" aria-controls="thread" hidden>Latest messages <i data-icon="chevron-down"></i></button></div><section id="ai-setup" class="ai-setup" aria-label="On-device AI setup" hidden><div><b id="ai-setup-title">Ask Talby, without signing in.</b><p id="ai-setup-detail">Enable on-device AI once. A 2.5 GB download, then your questions stay on this computer.</p><progress id="ai-setup-progress" max="100" aria-label="On-device AI download progress" hidden></progress><p class="inline-error" id="ai-setup-error" role="alert"></p></div><button class="secondary-button" id="ai-setup-start" data-needs-internet>Enable AI</button><button class="secondary-button" id="ai-setup-pause" hidden>Pause download</button></section><section id="action-moment" class="action-moment" aria-label="Current action" hidden></section><div class="composer-meta"><span id="status-line"><span id="tide-signal" class="tide-signal" aria-hidden="true"><span></span><span></span><span></span></span><span id="status-text" role="status">Starting Talby…</span></span><button class="text-button" id="cancel-task" hidden>Cancel task</button><button class="text-button" id="retry" hidden><i data-icon="retry"></i> Edit last request</button></div>
+    <form class="composer" id="command-form"><button type="button" class="icon-button" id="attach" aria-label="Attach a text file" title="Attach a text file"><i data-icon="plus"></i></button><span class="composer-divider"></span><label for="command" class="sr-only">Your message or command</label><input id="command" name="command" dir="auto" placeholder="Type your message…" autocomplete="off" maxlength="8000"><button type="button" class="icon-button mic-button" id="mic" aria-label="Activate Talby" title="Activate Talby"><i data-icon="mic"></i></button><button type="submit" class="round dark send" aria-label="Send message"><i data-icon="send"></i></button></form>
+    <div class="composer-footnote"><button type="button" class="intelligence-chip" id="intelligence-chip" data-place="idle" title="Intelligence and usage"><span class="place-dot" aria-hidden="true"></span><span id="privacy-line">Quick actions stay on your device.</span></button><kbd id="shortcut-label">Ctrl ⇧ Space</kbd></div>
+  </footer>
+</main>
+<aside class="sidebar" id="assistant-sidebar" aria-label="Assistant tools and history">
+  <div class="sidebar-header"><button class="version-select" id="provider-button" aria-haspopup="dialog"><i data-icon="shell"></i><span>Talby Assistant</span><i data-icon="chevron-down"></i></button><button class="icon-button" id="collapse-sidebar" aria-label="Collapse sidebar" title="Collapse sidebar" aria-controls="assistant-sidebar"><i data-icon="panel"></i></button></div>
+  <section class="workspace-tools" aria-labelledby="workspace-tools-label">
+    <h2 class="section-label" id="workspace-tools-label">Tools</h2>
+    <div class="tools"><button class="tool-row" id="calendar-tool" aria-haspopup="dialog"><span class="app-icon calendar-icon" aria-hidden="true"><small></small><b></b></span><span>Calendar</span></button><button class="tool-row" id="file-tool"><span class="app-icon file-icon"><i data-icon="file"></i></span><span>Files</span><span class="tool-count" id="file-count"></span></button><button class="tool-row" id="report-tool"><span class="app-icon file-icon"><i data-icon="file"></i></span><span>PDF reports</span></button><button class="tool-row" id="timer-tool" aria-haspopup="dialog"><span class="app-icon timer-icon"><i data-icon="timer"></i></span><span>Timers</span><span class="tool-count" id="timer-count"></span></button></div>
+    <button class="share-button" id="export"><i data-icon="share"></i> Export conversation</button>
+  </section>
+  <section class="history-section" id="history-section" aria-labelledby="history-heading"><h2 class="section-label" id="history-heading">Conversations</h2><div id="history-list"><p class="history-empty history-loading">Loading conversations…</p></div></section>
+  <div class="companion-area"><div class="mascot-bubble" id="mascot-bubble">Ready when you are.</div><div class="mascot hero-mascot" id="hero-mascot" data-reactive data-state="idle" role="button" tabindex="0" aria-label="Talby turtle: ready"></div><div class="mascot-shadow"></div></div>
+  <button class="mic-status" id="mic-status"><span class="status-dot"></span><span id="mic-status-text">Checking the microphone…</span><i data-icon="chevron-right"></i></button>
+</aside>
+</div>
+<button class="restore-sidebar" id="restore-sidebar" aria-label="Show sidebar" aria-controls="assistant-sidebar" hidden><i data-icon="panel"></i></button>
+<dialog id="modal" aria-labelledby="modal-title"><div class="dialog-header"><h2 id="modal-title" tabindex="-1"></h2><button class="icon-button" id="close-modal" aria-label="Close dialog"><i data-icon="close"></i></button></div><div id="modal-content"></div></dialog>
+<div class="toast" id="toast" aria-hidden="true" hidden></div><span class="sr-only" id="toast-announcement" role="status"></span>
+<script src="mascot.js"></script><script src="bridge.js"></script><script src="mascot-motion.js"></script><script src="action-visuals.js"></script><script src="action-moments.js"></script><script src="action-panel.js"></script><script src="plan-review.js"></script><script src="ai-setup.js"></script><script src="memory-transfer.js"></script><script src="personal-memory-ui.js"></script><script src="browser-guide.js"></script><script src="browser-ui.js"></script><script src="desktop-ui.js"></script><script src="access-ui.js"></script><script src="extensions-ui.js"></script><script src="speech-ui.js"></script><script src="speech-out.js"></script><script src="awakening.js"></script><script src="onboarding.js"></script><script src="presentation.js"></script><script src="rich-text.js"></script><script src="app.js"></script><script src="tide.js"></script></body></html>

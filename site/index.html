@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en" data-type="software">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#e7eee6">
+  <meta name="page-type" content="software">
+  <meta name="site-kind" content="software">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="description" content="Meet Talby, a voice-first Windows companion. Try a timer, arrange windows and see how Chrome permissions work in the interactive preview.">
+  <meta property="og:title" content="Talby for Windows">
+  <meta property="og:description" content="Say it. See it happen. Try three Windows workflows in the interactive Talby preview.">
+  <title>Talby · Voice commands for Windows</title>
+  <script type="application/ld+json">
+    {"@context":"https://schema.org","@type":"SoftwareApplication","name":"Talby","operatingSystem":"Windows","applicationCategory":"UtilitiesApplication","description":"A voice-first desktop assistant for timers, window arrangement and shared Chrome tabs."}
+  </script>
+  <link rel="icon" href="./talby-turtle.svg" type="image/svg+xml">
+  <link rel="preload" href="./inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./instrument-serif-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./release.css">
+  <link rel="stylesheet" href="./workbench.css">
+  <link rel="stylesheet" href="./studio.css">
+  <script src="./choreography.js" defer></script>
+  <script src="./demo.js" defer></script>
+</head>
+<body id="top">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="header">
+    <div class="wrap bar">
+      <a class="brand" href="#top" aria-label="Talby home"><img src="./talby-turtle.svg" width="32" height="24" alt="">Talby</a>
+      <nav aria-label="Main navigation">
+        <a href="#pill">The pill</a>
+        <a href="#workflows">Workflows</a>
+        <a href="#intelligence">Intelligence</a>
+        <a href="#plans">Plans</a>
+        <a href="#download">Download</a>
+      </nav>
+      <a class="button primary nav-cta" href="#demo"><span class="button-label">Try the demo</span></a>
+      <details class="mobile-menu">
+        <summary><span class="sr-only">Menu</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></summary>
+        <nav aria-label="Mobile navigation">
+          <a href="#pill">The pill</a>
+          <a href="#workflows">Workflows</a>
+          <a href="#intelligence">Intelligence</a>
+          <a href="#plans">Plans</a>
+          <a href="#download">Download</a>
+        </nav>
+      </details>
+    </div>
+  </header>
+  <main id="main">
+    <section class="hero" id="experience" tabindex="-1" aria-labelledby="hero-heading">
+      <div class="hero-light" aria-hidden="true"></div>
+      <div class="hero-grid" aria-hidden="true"></div>
+      <div class="wrap hero-content">
+        <div class="hero-copy">
+          <h1 id="hero-heading" data-enter>Say it, and Windows does it.</h1>
+          <p class="lead" data-enter>Meet Talby, your Windows voice assistant. Start a focus timer or arrange your workspace with a short request.</p>
+          <div class="command-bar" id="demo" tabindex="-1" data-enter>
+            <span id="example-command">Set a timer for five minutes.</span>
+            <button type="button" class="button primary" id="run-demo" aria-controls="demo-stage" aria-describedby="example-command" disabled><span class="button-label">Run demo</span></button>
+          </div>
+          <a class="hero-download" href="#download">Get Talby for Windows <span aria-hidden="true">↓</span></a>
+        </div>
+        <div class="product-stage" id="demo-stage" data-enter>
+          <div class="demo-wrap">
+          <div class="demo-heading"><span>Talby on Windows</span><button type="button" class="preview-toggle" id="preview-toggle" aria-label="Stop motion in the browser preview" aria-pressed="false" disabled>Pause motion</button></div>
+          <div class="examples" role="group" aria-label="Choose a demo command">
+            <button type="button" data-example="timer" aria-pressed="true">Focus timer</button>
+            <button type="button" data-example="split" aria-pressed="false">Split screen</button>
+            <button type="button" data-example="chrome" aria-pressed="false">Share a tab</button>
+          </div>
+          <section class="scene" aria-label="Talby action simulator" data-mode="timer" data-phase="ready">
+            <span class="scene-light" aria-hidden="true"></span>
+            <button type="button" class="demo-pill pill-play" id="pill-play" aria-label="Run the selected example" disabled>
+              <img class="mascot" src="./talby-turtle.svg" alt="" width="48" height="36">
+              <div><span id="pill-state">Ready for a command</span><strong id="pill-command">Hey Talby</strong></div>
+              <span class="pill-action-hint" aria-hidden="true">Run <span>↵</span></span>
+              <div class="waves" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+            </button>
+            <div class="stage">
+              <div class="timer-card" id="timer-scene">
+                <svg class="dial" viewBox="0 0 120 120" aria-hidden="true">
+                  <circle class="dial-grid" cx="60" cy="60" r="57" pathLength="100"/>
+                  <circle class="dial-track" cx="60" cy="60" r="51"/>
+                  <circle class="dial-progress" id="dial-progress" cx="60" cy="60" r="51" pathLength="100"/>
+                </svg>
+                <div class="timer-value"><span id="timer-digits" role="timer" aria-label="Demo timer remaining">05:00</span><small>FOCUS TIMER</small></div>
+              </div>
+              <div class="split-card" id="split-scene" hidden aria-label="Illustration of Calculator and Notepad windows">
+                <div class="mini-window calculator"><span><i></i> Calculator</span><strong>24 × 7 <b>168</b></strong><div class="keypad" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+                <div class="mini-window notepad"><span><i></i> Notepad</span><div class="paper" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div>
+              </div>
+              <div class="chrome-card" id="chrome-scene" hidden>
+                <div class="mini-window"><span><i></i> Example Chrome tab</span><strong id="chrome-title">Choose what Talby can read</strong><p id="chrome-description">This preview uses an example page. Your real tabs stay private.</p>
+                <div class="chrome-controls" id="chrome-controls" hidden><button id="demo-cancel" type="button">Cancel</button><button id="demo-allow" type="button">Allow this example tab</button></div></div>
+              </div>
+            </div>
+            <div class="scene-footer"><span><i></i> <span id="scene-status" role="status" aria-atomic="true">Choose an example to begin.</span></span></div>
+          </section>
+          <ol class="demo-trace" aria-label="Action progress">
+            <li data-step="heard"><span aria-hidden="true"></span>Request</li>
+            <li data-step="action"><span aria-hidden="true"></span>Windows action</li>
+            <li data-step="result"><span aria-hidden="true"></span>Result</li>
+          </ol>
+          <div class="demo-controls">
+            <span class="web-preview-label">Browser preview · sample data</span>
+            <button type="button" class="quiet timer-toggle" id="timer-toggle" hidden>Pause timer</button>
+          </div>
+          <noscript><p class="note">Enable JavaScript to run the simulation. You can read the example commands and pricing below.</p></noscript>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="wrap pill-story" id="pill" aria-labelledby="pill-heading">
+      <div class="pill-story-copy">
+        <p class="kicker">The pill</p>
+        <h2 id="pill-heading">Always there, never in the way.</h2>
+        <p>Talby lives in a small pill at the top of your screen. Press a shortcut and speak. It listens, does the task and answers in a line or two, then gets out of the way.</p>
+        <dl class="pill-keys">
+          <div><dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Space</kbd></dt><dd>Talk to Talby from any app</dd></div>
+          <div><dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>D</kbd></dt><dd>Dictate into the app you are using</dd></div>
+          <div><dt>“Hey Talby”</dt><dd>Wake word, in beta and off until you turn it on</dd></div>
+        </dl>
+      </div>
+      <figure class="pill-stage">
+        <div class="pill-row" aria-hidden="true">
+          <div class="pill-demo is-ready"><img src="./talby-turtle.svg" alt="" width="32" height="24"><span class="pill-dot"></span></div>
+          <div class="pill-demo is-listening"><img src="./talby-turtle.svg" alt="" width="32" height="24"><span class="pill-text"><small>Listening</small>Split my screen between Calculator and Notepad</span><span class="pill-wave"><i></i><i></i><i></i><i></i><i></i></span></div>
+          <div class="pill-demo is-answer"><img src="./talby-turtle.svg" alt="" width="32" height="24"><span class="pill-text">Calculator is on the left and Notepad on the right.</span></div>
+        </div>
+        <figcaption>The pill when it is ready, while you speak, and when it answers. An illustration of the Windows app.</figcaption>
+      </figure>
+    </section>
+    <section class="wrap section capability-section" aria-labelledby="capability-heading">
+      <div class="section-intro">
+        <h2 id="capability-heading">What Talby can do on Windows.</h2>
+        <p>Start with a page or a folder you share. Keep the answer, save a brief, or hand off an action to Windows.</p>
+      </div>
+      <article class="capability-panel" id="think">
+        <div class="panel-copy">
+          <h3>Find answers in a Chrome tab.</h3>
+          <p>Ask Talby to read an approved Chrome tab. See the visible text or use it as context for a question.</p>
+          <a href="#demo" class="button primary" data-preview="chrome"><span class="button-label">Try a shared page</span></a>
+        </div>
+        <div class="panel-scene think-scene" data-reveal aria-label="Illustration of a shared page in Talby" role="img">
+          <div class="example-window">
+            <div class="example-title"><i></i> Shared Chrome tab</div>
+            <p>Keyboard shortcuts</p>
+            <div class="shortcut-sample"><kbd>Ctrl</kbd><kbd>L</kbd><span>Focus the address bar</span></div>
+            <div class="shortcut-sample"><kbd>Ctrl</kbd><kbd>T</kbd><span>Open a new tab</span></div>
+          </div>
+          <div class="scene-result"><img src="./talby-turtle.svg" alt="" width="32" height="24"><span>One tab approved</span></div>
+        </div>
+      </article>
+      <article class="capability-panel" id="create">
+        <div class="panel-copy">
+          <h3>Turn project notes into a weekly brief.</h3>
+          <p>Make a local weekly brief from files in a folder you approve. Talby saves a Markdown document you can edit and share.</p>
+          <button type="button" class="button quiet" data-copy="brief"><span class="button-label">Copy the brief command</span></button>
+          <p class="copy-feedback" role="status"></p>
+        </div>
+        <div class="panel-scene create-scene" data-reveal aria-label="Illustration of a weekly brief created by Talby" role="img">
+          <div class="example-window">
+            <div class="example-title"><i></i> weekly-brief.md</div>
+            <p>Weekly brief</p>
+            <ul class="brief-lines"><li>What moved forward</li><li>What needs a decision</li><li>What comes next</li></ul>
+          </div>
+          <div class="scene-result"><img src="./talby-turtle.svg" alt="" width="32" height="24"><span>Saved to an approved folder</span></div>
+        </div>
+      </article>
+    </section>
+    <section class="wrap section workflows" id="workflows" tabindex="-1" aria-labelledby="workflow-heading">
+      <div class="section-intro">
+        <h2 id="workflow-heading">Commands to try on your PC.</h2>
+        <p>See what the Windows app does with each request. You can copy any command to try later.</p>
+      </div>
+      <div class="workflow-list">
+        <article class="workflow">
+          <span class="action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2m-4-13h4"/></svg></span><div><h3>Start a focus session</h3><p><q>Set a timer for five minutes.</q> The timer appears in Talby with a countdown.</p></div>
+          <button type="button" class="copy" data-copy="timer" aria-label="Copy the timer command">Copy command</button>
+        </article>
+        <article class="workflow">
+          <span class="action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 5v14"/></svg></span><div><h3>Make room for two apps</h3><p><q>Split my screen between Calculator and Notepad.</q> With window access enabled, Talby arranges the two supported apps.</p></div>
+          <button type="button" class="copy" data-copy="split" aria-label="Copy the window split command">Copy command</button>
+        </article>
+        <article class="workflow">
+          <span class="action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18m-13 4h6m-6 3h3"/></svg></span><div><h3>Read a shared page</h3><p><q>Read the shared page.</q> Turn on Chrome access and share the tab you want Talby to read.</p></div>
+          <button type="button" class="copy" data-copy="chrome" aria-label="Copy the Chrome page command">Copy command</button>
+        </article>
+        <p class="note" id="copy-status" role="status"></p>
+      </div>
+    </section>
+    <section class="wrap section modes-section" id="intelligence" tabindex="-1" aria-labelledby="modes-heading">
+      <div class="section-intro">
+        <h2 id="modes-heading">The right intelligence for each request.</h2>
+        <p>Timers, windows and files run on your PC with no AI at all. For questions, Talby chooses between on-device AI and cloud AI by itself, or you decide.</p>
+      </div>
+      <ol class="modes-list">
+        <li><b>Automatic</b><span>Talby picks the right AI for each request. Recommended.</span></li>
+        <li><b>Quality priority</b><span>Stronger AI for anything beyond a quick question.</span></li>
+        <li><b>Fast</b><span>The quickest reply that still does the job.</span></li>
+        <li><b>Cost efficient</b><span>The lowest cost that still does the job well.</span></li>
+        <li><b>Local only</b><span>Everything stays on your PC. Cloud AI is never used.</span></li>
+        <li><b>Manual</b><span>You choose the model.</span></li>
+      </ol>
+      <p class="modes-note">Cloud AI comes with Premium. Every answer says where it ran, and the Intelligence panel in the app shows your usage and estimated cost.</p>
+    </section>
+    <section class="pricing section" id="plans" tabindex="-1" aria-labelledby="plans-heading">
+      <div class="wrap">
+        <div class="section-intro">
+          <h2 id="plans-heading">Free and Premium plans</h2>
+          <p>Local tools are the foundation. Premium is for people who regularly need longer answers from cloud AI.</p>
+        </div>
+        <div class="plans">
+          <article class="plan">
+            <h3>Free</h3>
+            <p class="price">€0</p><p class="plan-intro">For daily actions and short on-device answers.</p>
+            <ul><li>Voice activation, timers and supported quick actions</li><li>Chrome access you can grant and revoke</li><li>Optional on-device AI after a one-time download</li><li>No account or payment details for local use</li></ul>
+            <a class="button quiet plan-button" href="#demo"><span class="button-label">Try the Free workflows</span></a>
+          </article>
+          <article class="plan premium">
+            <div class="plan-title"><h3>Premium</h3> <span class="tag">Proposed offer</span></div>
+            <p class="price" data-price-cents="1499">€14.99 <small>/ month</small></p><p class="plan-intro">Proposed monthly price, including applicable VAT.</p>
+            <ul><li>Everything in Free</li><li>Cloud AI for longer prompts and answers</li><li>Up to 1,000 cloud requests per billing month and 100 per day</li><li>Visible cloud allowance and reset dates</li></ul>
+            <p class="plan-fineprint">Longer requests can use the cloud allowance faster. Monthly renewal, in-account cancellation and zero automatic overage charges.</p>
+            <p class="plan-state"><i></i> Checkout opens after release verification.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+    <section class="release-section" id="download" tabindex="-1" aria-labelledby="download-heading">
+      <div class="wrap release-layout">
+        <div class="release-copy">
+          <p class="release-kicker">Windows desktop app</p>
+          <h2 id="download-heading">Download Talby</h2>
+          <p>The public download opens after release verification. In the meantime, try a timer, arrange two windows, or see how tab sharing works in the browser demo.</p>
+          <a class="release-demo" href="#demo">Try the interactive demo</a>
+        </div>
+        <div class="release-panel" aria-label="Windows download status">
+          <span class="release-platform"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M2 2h7v7H2zm9 0h7v7h-7zM2 11h7v7H2zm9 0h7v7h-7z"/></svg>Talby for Windows</span>
+          <div class="release-availability"><span aria-hidden="true"></span>Public download pending</div>
+          <button class="release-button" type="button" disabled aria-describedby="release-note">Download for Windows</button>
+          <p id="release-note">Available once the Windows release is ready.</p>
+        </div>
+      </div>
+    </section>
+    <section class="wrap section questions" aria-labelledby="faq-heading">
+      <div class="section-intro"><h2 id="faq-heading">Frequently asked questions</h2></div>
+      <div class="faq">
+        <details><summary>Does this site open apps on my PC?</summary><p>The site simulates three flows. It uses example data and asks for neither your microphone nor your browser tabs. The Windows beta runs supported actions on your PC.</p></details>
+        <details><summary>What works without a connection?</summary><p>After setup, local voice recognition, timers, supported Windows actions, and optional on-device AI can run offline. Web pages, initial downloads and cloud AI need internet access.</p></details>
+        <details><summary>Can I keep every answer on my PC?</summary><p>Yes. In Account &amp; plan, choose Free and Talby answers only with on-device AI. Auto uses cloud AI for longer or harder questions when you’re signed in, and Best uses it whenever it’s available. Each answer says whether it came from your PC or cloud AI.</p></details>
+        <details><summary>What can Talby see in Chrome?</summary><p>The Chrome access switch opens a dedicated window Talby can read. Your existing Chrome windows stay private. Turn off the same switch to revoke access.</p></details>
+        <details><summary>What happens when I reach a cloud limit?</summary><p>The app shows when your daily or billing-period allowance resets. Local features remain available. The proposed subscription has no automatic overage charges.</p></details>
+        <details><summary>Can I download or purchase Talby here?</summary><p>This is a private preview of the product site. The public Windows download and paid checkout will be available after release verification.</p></details>
+      </div>
+    </section>
+  </main>
+  <footer class="footer"><div class="wrap">
+    <a class="brand" href="#top" aria-label="Back to top"><img src="./talby-turtle.svg" width="32" height="24" alt="">Talby</a>
+    <p>Private Windows preview</p>
+    <div class="footer-links"><a href="#download">Download</a><a href="#top">Back to top ↑</a></div>
+  </div></footer>
+</body>
+</html>

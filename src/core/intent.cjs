@@ -1,0 +1,333 @@
+'use strict';
+const {parseSystemCommand,validateSystemStep}=require('./system-controls.cjs');
+const {parseWindowCommand,validateWindowStep}=require('./window-control.cjs');
+const {parseClipboardCommand,validateClipboardStep}=require('./clipboard-tools.cjs');
+const {parseScreenshotCommand,validateScreenshotStep}=require('./screenshots.cjs');
+const {parseFileCommand,validateFileStep}=require('./file-operations.cjs');
+const {parseDocumentAsk,validateDocumentAsk}=require('./document-ask.cjs');
+const {parseSpeechCommand,validateSpeechStep}=require('./speech-output.cjs');
+const {parsePlanning}=require('./planning.cjs');
+const {parseAppSearch,validateAppSearch}=require('./installed-apps.cjs');
+const {parseDeliverable,validateDeliverable}=require('./deliverables.cjs');
+const {parseSchedule,validateScheduleStep}=require('./scheduled.cjs');
+const {parseSiteSearch,SITES:SEARCH_SITES}=require('./site-search.cjs');
+const {parseClipboardHistory,validateClipHistoryStep}=require('./clipboard-history.cjs');
+const {parseWeatherCommand,validateWeatherStep}=require('./weather.cjs');
+const {parseMediaCommand,validateMediaStep}=require('./media-controls.cjs');
+const {parseTaskCommand,parseRecurring,parseRecurringManage,parseSnippetCommand,parseRepeat,validateProductivityStep}=require('./productivity.cjs');
+const {parseFocus,parseStopwatch,parseMultipleTimers,parseClockReminder,parseClockAlarm,STOPWATCH_OPS}=require('./everyday-commands.cjs');
+const {normalizeRequest}=require('./command-request.cjs');
+const {parseFolderCommand,validateFolderStep}=require('./folder-commands.cjs');
+const {parseBrowserCommand,validateBrowserStep,parseChromeSearch}=require('./browser-commands.cjs');
+const {parseDesktopCommand,validateDesktopStep}=require('./desktop-commands.cjs');
+const {parseSpotifyLookup,parseSpotifyFollowup,spotifyQuery,mediaActions}=require('./spotify-command.cjs');
+const {appNames,appKey}=require('./app-catalog.cjs');
+const {webAddress,knownFolder,plausibleAppName,KNOWN_FOLDERS}=require('./open-anything.cjs');
+const {parseEverydayExtras,validateEverydayStep}=require('./everyday-extras.cjs');
+const WEBSITES = Object.freeze({youtube:'https://www.youtube.com/', 'youtube analytics':'https://studio.youtube.com/', spotify:'https://open.spotify.com/', google:'https://www.google.com/', gmail:'https://mail.google.com/', calendar:'https://calendar.google.com/', notion:'https://www.notion.so/',
+  // Everyday sites people open by name. Apps that also have a website (Discord, Teams…) open the installed app first.
+  reddit:'https://www.reddit.com/',netflix:'https://www.netflix.com/',amazon:'https://www.amazon.com/',wikipedia:'https://www.wikipedia.org/','google maps':'https://www.google.com/maps',
+  linkedin:'https://www.linkedin.com/',instagram:'https://www.instagram.com/',twitter:'https://x.com/',facebook:'https://www.facebook.com/','google drive':'https://drive.google.com/',
+  'google docs':'https://docs.google.com/','google sheets':'https://sheets.google.com/','google slides':'https://slides.google.com/','google photos':'https://photos.google.com/',
+  'google translate':'https://translate.google.com/',github:'https://github.com/',twitch:'https://www.twitch.tv/',pinterest:'https://www.pinterest.com/',tiktok:'https://www.tiktok.com/',
+  ebay:'https://www.ebay.com/',chatgpt:'https://chatgpt.com/',claude:'https://claude.ai/','prime video':'https://www.primevideo.com/','disney plus':'https://www.disneyplus.com/'});
+const aliases=Object.freeze({
+  ημερολογιο:'calendar','youtube studio':'youtube analytics','google calendar':'calendar',
+  maps:'google maps','x.com':'twitter','disney+':'disney plus','gdrive':'google drive','βικιπαιδεια':'wikipedia'
+});
+const openVerbs='open|launch|start|ανοιξε|ανοιγμα|εκκινησε';
+const openTarget=new RegExp('^(?:'+openVerbs+')\\s+(?:(?:me|μου)\\s+)?(?:(?:the|my|το|τον|τη|την|τα)\\s+)?');
+function normalize(text) { return text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim(); }
+function parseOpenTarget(raw,{onlyNative=false}={}){
+  const name=normalize(raw).replace(/^(?:(?:the|my|το|τον|τη|την|τα)\s+)/,'').replace(/[.!?;;]+$/,'').replace(/(?:,?\s+(?:please|only|for me))+$/,'').replace(/\s+(?:app|application|program)$/,'')
+    .replace(/\s+(?:in|on|from)\s+(?:(?:my|the|this)\s+)?(?:windows(?: desktop| pc)?|desktop|computer)$/,'').trim();
+  const key=appKey(name);
+  if(key)return {type:'app',target:key};
+  const canonical=Object.hasOwn(aliases,name)?aliases[name]:name;
+  if(onlyNative)return null;
+  if(Object.hasOwn(WEBSITES,canonical))return {type:'website',target:canonical,url:WEBSITES[canonical]};
+  if(/^(?:spotify|σποτιφαι) (?:in (?:the )?browser|web|στον browser)$/.test(name))return {type:'website',target:'spotify',url:WEBSITES.spotify};
+  const browser=name.match(/^(.+?) (?:in|using) (?:google )?chrome$/);
+  if(browser){
+    const key=Object.hasOwn(aliases,browser[1])?aliases[browser[1]]:browser[1];
+    if(Object.hasOwn(WEBSITES,key))return {type:'website',target:key,url:WEBSITES[key],browser:'chrome'};
+  }
+  return null;
+}
+// Anything else after "open": a typed web address, a standard folder, or any app in the Start menu.
+function openAnything(rawName){
+  const name=String(rawName||'').replace(/^(?:(?:the|my|το|τον|τη|την|τα)\s+)(?=\S+\.\S)/i,'').replace(/[.!?;]+$/,'').trim();
+  if(!name)return null;
+  const address=webAddress(name);if(address)return {type:'address',host:address.host,url:address.url};
+  const folder=knownFolder(name);if(folder)return {type:'known-folder',folder};
+  const app=name.replace(/^(?:the|my)\s+/i,'').replace(/\s+(?:app|application|program)$/i,'').trim();
+  if(plausibleAppName(app))return {type:'start-app',name:app.slice(0,40)};
+  return null;
+}
+function parseAppList(text){
+  const request=normalize(text);
+  const prefix=request.match(openTarget);
+  if(!prefix)return null;
+  const names=request.slice(prefix[0].length).split(/\s*,\s*(?:(?:and|και)\s+)?|\s+(?:and|και|&)\s+/);
+  if(names.length<2||names.some(name=>!name))return null;
+  // "Open Discord and Spotify": built-in apps first, then any Start menu app (only after open or launch).
+  const anyApp=/^(?:open|launch|ανοιξε)\s/.test(prefix[0]);
+  const actions=names.map(name=>parseOpenTarget(name,{onlyNative:true})||(anyApp&&plausibleAppName(name)?{type:'start-app',name:name.trim().slice(0,40)}:null));
+  if(actions.some(action=>!action))return null;
+  if(actions.length>6)throw new Error('Split your request into at most six local actions.');
+  return actions;
+}
+function durationNumbers(text){
+  const words={zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,thirty:30,forty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90,ενα:1,ενας:1,μια:1,δυο:2,τρια:3,τρεις:3,τεσσερα:4,τεσσερις:4,πεντε:5,εξι:6,επτα:7,εφτα:7,οκτω:8,οχτω:8,εννεα:9,εννια:9,δεκα:10,εντεκα:11,δωδεκα:12,δεκατρια:13,δεκατεσσερα:14,δεκαπεντε:15,δεκαεξι:16,δεκαεπτα:17,δεκαοκτω:18,δεκαεννεα:19,εικοσι:20,τριαντα:30,σαραντα:40,πενηντα:50,εξηντα:60,εβδομηντα:70,ογδοντα:80,ενενηντα:90,εκατο:100,δεκατρεις:13,δεκατεσσερις:14,δεκαεφτα:17,δεκαοχτω:18,δεκαεννια:19,εναμιση:1.5,εναμισι:1.5,μιαμιση:1.5,μιαμισι:1.5,δυομισι:2.5,τρεισημισι:3.5,τρισημισι:3.5,τεσσερισημισι:4.5,πεντεμισι:5.5,μιση:0.5,μισο:0.5};
+  const prepared=text.replace(/\b(\d{1,2})h ?(\d{1,2})\b( ?(?:minutes?|mins?|m)\b)?/g,(m,h,min)=>h+' hours '+min+' minutes').replace(/\b(\d{1,3})m\b/g,'$1 minutes').replace(/\b(?:one|a) hundred\b|\bhundred\b/g,'100').replace(/\ba couple of (?=(?:seconds|minutes|hours)\b)/g,'2 ').replace(/one and a half/g,'1.5').replace(/half an? hour/g,'0.5 hour').replace(/half an? minute/g,'0.5 minute')
+    .replace(/\bthree quarters of an hour\b/g,'0.75 hour').replace(/\b(?:an? )?quarter (?:of an )?hour\b/g,'0.25 hour')
+    .replace(/(?:^|\s)τρια τεταρτα(?: της ωρας)?(?=\s|$)/gu,' 0.75 ωρα').replace(/(?:^|\s)(?:ενα )?τεταρτο(?: της ωρας)?(?=\s|$)/gu,' 0.25 ωρα')
+    .replace(/\b(?:an?) (?=(?:hours?|minutes?|seconds?)\b)/g,'1 ');
+  const output=[];let value=null;for(const token of prepared.split(/\s+/)){if(Object.hasOwn(words,token)){value=(value??0)+words[token];}else{if(value!==null){output.push(String(value));value=null;}output.push(token);}}if(value!==null)output.push(String(value));
+  // "2 and a half hours", "3 minutes and a half", "δύο ώρες και μισή" are one duration.
+  const unit='hours?|hrs?|minutes?|mins?|seconds?|secs?|ωρες|ωρα|ωρων|λεπτα|λεπτο|λεπτων|δευτερολεπτα|δευτερολεπτο|δευτερολεπτων';
+  return halves(output.join(' ').replace(new RegExp('(\\d+(?:\\.\\d+)?) (?:and|και) (?:a half|0\\.5) ('+unit+')(?=$|[\\s,])','gu'),(_,n,u)=>(Number(n)+0.5)+' '+u)
+    .replace(new RegExp('(\\d+(?:\\.\\d+)?) ('+unit+') (?:and|και) (?:a half|0\\.5)(?! (?:'+unit+'))(?=$|[\\s,])','gu'),(_,n,u)=>(Number(n)+0.5)+' '+u));
+}
+// “An hour and a half”, “2 and a half minutes” and “1 ώρα και μισή” are one
+// duration, never two clauses or a whole-hour truncation.
+const durationUnit='hours?|hrs?|minutes?|mins?|seconds?|secs?|ωρες|ωρα|ωρων|λεπτα|λεπτο|λεπτων|δευτερολεπτα|δευτερολεπτο|δευτερολεπτων';
+function halves(text){
+  const plus=n=>String(Number(n.replace(',','.'))+0.5);
+  return text.replace(/\b(?:a|an) (?=hours?\b|minutes?\b)/g,'1 ')
+    .replace(new RegExp('(\\d+(?:[.,]\\d+)?) ('+durationUnit+') (?:and a half|και (?:μιση|μισο|0\\.5))(?=$|[\\s,.!?])','gu'),(_,n,u)=>plus(n)+' '+u)
+    .replace(new RegExp('(\\d+) (?:and a half|και (?:μιση|μισο|0\\.5)) ('+durationUnit+')(?=$|[\\s,.!?])','gu'),(_,n,u)=>plus(n)+' '+u);
+}
+const durationFragment=new RegExp('^(?:(?:a|an) )?(?:half|μιση|μισο|0[.,]5|\\d+(?:[.,]\\d+)? ?(?:'+durationUnit+'))$','u');
+// Keep the reminder body literal, including numbers and other action verbs.
+function parseReminder(clean) {
+  const body = clean.replace(/^(?:remind me|(?:υπενθ|θ)[ύυ]μισ[έε](?: μου)?)\s*/iu, '').replace(/[.!?;;]+$/, '').trim();
+  const leading = !/^(?:to|να)\s/iu.test(body) && body.match(/^(?:(?:in|after|σε|μετ[άα] απ[όο])\s+)?(.+?)(?:\s+(?:to|για να|να)\s+(.+))?$/iu);
+  const trailing = !leading && body.match(/^(?:to|να)\s+(.+)\s+(?:in|after|σε|μετ[άα] απ[όο])\s+(.+)$/iu);
+  const duration = leading?.[1] || trailing?.[2];
+  const label = leading?.[2] || trailing?.[1] || 'Your reminder';
+  if (duration) {
+    const numeric = durationNumbers(normalize(duration).replace(/(?<=[a-z])-(?=[a-z])/g, ' '))
+      .replace(/\b(?:a|an) (?=hour|minute|second)/g, '1 ');
+    const unit = /(-?\d+(?:[.,]\d+)?)\s*(hours?|hrs?|minutes?|mins?|seconds?|secs?|ωρες|ωρα|ωρων|λεπτα|λεπτο|λεπτων|δευτερολεπτα|δευτερολεπτο|δευτερολεπτων)(?=$|[\s,])/gu;
+    const remainder = numeric.replace(unit, '').replace(/(?:^|\s)(?:and|και)(?=\s|$)|[\s,]/gu, '');
+    const parts = [...numeric.matchAll(unit)];
+    if (!remainder && parts.length && parts.every(part => Number(part[1].replace(',', '.')) > 0)) {
+      const result = parseIntent('timer ' + parts.map(part => part[0]).join(' '));
+      if (result.type === 'timer') return {...result, label: label.slice(0, 240)};
+      return result;
+    }
+  }
+  const folded = normalize(body);
+  // Say plainly what Talby can't hold yet, instead of asking for a time the person already gave.
+  const far = folded.match(/(?:\s|^)(?:(?:on|by|for|this|next|coming) )*(?:the )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|weekend|week|month|year|day after tomorrow|(?:in )?(?:\d+|two|three|four|five|six|seven|a few|a couple of|a) (?:days?|weeks?|months?)|\d{1,2}(?:st|nd|rd|th)|(?:january|february|march|april|may|june|july|august|september|october|november|december) \d{1,2}(?:st|nd|rd|th)?)(?=\s|$)/);
+  if (far && !/^(?:in )?(?:a|an)? ?(?:\d+ )?(?:minutes?|hours?|seconds?)/.test(far[0].trim())) {
+    // Name the task-list route with the person's own words, because a task can hold any date.
+    const task = folded.replace(far[0], ' ').replace(/(?:^|\s)(?:at|around) \S+(?: [ap]m)?(?=\s|$)/, ' ').replace(/^\s*(?:to|about)\s+/, '').replace(/\s+(?:to|about)\s+/, ' ').replace(/\s+/g, ' ').trim();
+    const when = far[0].trim().replace(/^(?:on|for|by) /, '').replace(/\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|january|february|march|april|may|june|july|august|september|october|november|december)\b/g, w => w[0].toUpperCase() + w.slice(1));
+    // Only suggest a phrasing that Talby itself reads as a dated task.
+    const offer = task && task.length <= 60 && (/^in /.test(when) ? [`Add task ${task} ${when}`] : [`Add task ${task} by ${when}`]).find(text => { const step = parseIntent(text); return step.type === 'task' && step.due && step.title === task; });
+    const hint = offer ? ` Say “${offer}” to keep it on your task list.` : ' You can keep it on your task list instead.';
+    return {type:'clarify', message:'Talby reminders can ring up to 24 hours ahead for now, so I can’t set that one.' + hint};
+  }
+  if (/(?:^|\s)tomorrow(?:\s|$)/.test(folded) && !/\d|noon|midnight/.test(folded))
+    return {type:'clarify', message:'What time tomorrow? Try “Remind me tomorrow at 9 to call the bank”.'};
+  return {type:'clarify', message:'When should I remind you? Try “Remind me to call Alex in five minutes”.'};
+}
+// An alarm is a labelled timer: "in 20 minutes" counts down, "for 7 am" rings at the next 07:00
+// (parseClockAlarm). Anything else asks again instead of guessing.
+function parseAlarm(rest,greek){
+  const relative=rest.match(/^(?:in|for|after|σε|για|μετα απο)\s+(.+)$/u);
+  if(relative){
+    const timer=parseIntent('Set a timer for '+relative[1]);
+    if(timer.type==='timer')return {...timer,label:greek?'Ξυπνητήρι':'Alarm'};
+  }
+  const clock=parseClockAlarm(durationNumbers(rest),greek);if(clock)return clock;
+  return {type:'clarify',message:greek?'Πότε να χτυπήσει; Πες «Βάλε ξυπνητήρι στις 7 το πρωί» ή «σε 20 λεπτά».':
+    'When should it ring? Say “Set an alarm for 7 AM” or “Set an alarm in 20 minutes”.',clarification:{kind:'timer',slots:{alarm:true}}};
+}
+// Timer control by voice. Without a timer word nothing matches, so "pause" stays a media key.
+function parseTimerControl(s){
+  const T='(?:(?:the|my|this|that) )?(?:timer|alarm|reminder|countdown)';const G='(?:το |την )?(?:χρονομετρο|ξυπνητηρι|υπενθυμιση)';
+  if(new RegExp(`^(?:pause|hold|freeze) ${T}$|^(?:παγωσε|παυσε|σταματα προσωρινα) ${G}$`).test(s))return {type:'timer-control',op:'pause'};
+  if(new RegExp(`^(?:resume|unpause|continue) ${T}$|^(?:συνεχισε|ξεκινα ξανα) ${G}$`).test(s))return {type:'timer-control',op:'resume'};
+  const m=s.match(new RegExp(`^(?:add|put) (\\d{1,3}) (?:more )?(minutes?|mins?|hours?) (?:to|on) ${T}$|^(?:extend|snooze) ${T} (?:by|for) (\\d{1,3}) (minutes?|mins?|hours?)$|^(?:give me|i need) (\\d{1,3}) more (minutes?|mins?)$|^(?:προσθεσε|βαλε) (\\d{1,3}) (?:ακομα )?(λεπτα|λεπτο|ωρα|ωρες) (?:στο |στην )?(?:χρονομετρο|ξυπνητηρι|υπενθυμιση)$`));
+  if(m){const n=Number(m[1]||m[3]||m[5]||m[7]),unit=m[2]||m[4]||m[6]||m[8];const minutes=/^(?:h|ω)/.test(unit)?n*60:n;
+    if(!Number.isInteger(minutes)||minutes<1||minutes>240)return {type:'clarify',message:/[\u0370-\u03ff]/.test(s)?'Μπορώ να προσθέσω από 1 λεπτό έως 4 ώρες.':'I can add between 1 minute and 4 hours to a timer.',clarification:{kind:'command'}};
+    return {type:'timer-control',op:'extend',minutes};}
+  // Snooze comes after an alarm has rung, when no timer is left to extend: it sets a new 5-minute alarm.
+  if(/^snooze(?: (?:the |my |this )?(?:alarm|timer|reminder))?(?: for 5 minutes)?$|^αναβολη$/.test(s))return {type:'timer',seconds:300,label:/αναβολη/.test(s)?'Αναβολή ξυπνητηριού':'Snoozed alarm'};
+  return null;
+}
+function parseIntent(raw) {
+  if(typeof raw !== 'string' || !raw.trim() || raw.length>8000) throw new Error('Write a command between 1 and 8,000 characters.');
+  let clean=normalizeRequest(raw);
+  // An already captured, narrow app-open request may contain a misheard
+  // salutation. This does not add “Toby” to the always-listening wake detector.
+  const capturedOpen=clean.match(/^(?:hey|hi)\s+toby[, :]\s*(open (?:spotify|(?:google )?chrome|notepad|calculator)[.!?]*)$/i);
+  if(capturedOpen)clean=capturedOpen[1];
+  const desktopCommand=parseDesktopCommand(clean);if(desktopCommand)return desktopCommand.type==='clarify'?desktopCommand:validateDesktopStep(desktopCommand);
+  const chromeSearch=parseChromeSearch(clean);if(chromeSearch)return chromeSearch;
+  const subject=normalize(clean);
+  if(/^(?:how (?:can|do) (?:i|we)|πως)(?:\s|$)/.test(subject)&&/\bchrome\b/.test(subject)&&/permission|access|προσβαση/.test(subject)){
+    return {type:'help',topic:'chrome'};
+  }
+  // Dictation types into the app in front, so it starts from its shortcut there, not from Talby's own box.
+  if(/^(?:start|begin|turn on|enable|use|open)?\s*(?:voice )?(?:dictation|dictating|dictate)(?: mode)?(?: now| please)?$|^(?:how (?:do|can) i|can i|i want to) (?:dictate|use dictation|type with my voice|start dictation)(?:\s.*)?$|^(?:type|write) (?:with|using) my voice$/.test(subject))
+    return {type:'help',topic:'dictation'};
+  const browserCommand=parseBrowserCommand(clean,WEBSITES);if(browserCommand)return browserCommand.type==='clarify'?browserCommand:validateBrowserStep(browserCommand);
+  const folderCommand=parseFolderCommand(clean);if(folderCommand)return folderCommand.type==='clarify'?folderCommand:validateFolderStep(folderCommand);
+  const deliverable=parseDeliverable(clean);if(deliverable)return deliverable.type==='clarify'?deliverable:deliverable.type==='deliverable'?validateDeliverable(deliverable):validateFileStep(deliverable);
+  const docAsk=parseDocumentAsk(clean);if(docAsk)return docAsk.type==='clarify'?docAsk:validateDocumentAsk(docAsk);
+  const fileCommand=parseFileCommand(clean);if(fileCommand)return fileCommand.type==='clarify'?fileCommand:validateFileStep(fileCommand);
+  const reminder=normalize(clean).match(/^(?:(?:set|create|make|give)(?: me)?\s+)?(?:(?:a|the|my)\s+)?reminder(?=\s|$)/);
+  // "Set a reminder for 5 pm to leave" = "Remind me at 5 pm to leave"; "for tomorrow morning" keeps its words.
+  if(reminder){let rest=clean.slice(reminder[0].length).replace(/^\s+for\s+(?=\d|noon|midnight|tomorrow|tonight|this |in the )/i,' ');if(/^\s+\d+(?:[.,]\d+)?\s*(?:minutes?|mins?|hours?|hrs?|seconds?|secs?)\b/i.test(rest))rest=rest.replace(/^\s+/,' in ');else if(/^\s+\d/.test(rest))rest=rest.replace(/^\s+/,' at ');clean='Remind me'+rest;}
+  const s=normalize(clean).replace(/[.!?]+$/,'');
+  if(/^(?:(?:play|resume)(?: music| playback)? (?:on |in )?spotify|(?:παιξε|συνεχισε)(?: μουσικη)? στο spotify)$/.test(s))return {type:'spotify-media',action:'play'};
+  if(/^(?:(?:pause|stop) (?:music on )?spotify|(?:παυσε|σταματα)(?: τη μουσικη)? (?:στο |το )?spotify)$/.test(s))return {type:'spotify-media',action:'pause'};
+  if(/^(?:(?:skip|next track|next song) (?:on )?spotify|επομενο τραγουδι στο spotify)$/.test(s))return {type:'spotify-media',action:'next'};
+  if(/^(?:(?:previous track|previous song) (?:on )?spotify|προηγουμενο τραγουδι στο spotify)$/.test(s))return {type:'spotify-media',action:'previous'};
+  const spotify=parseSpotifyLookup(clean);if(spotify)return spotify;
+  const siteSearch=parseSiteSearch(clean);if(siteSearch)return siteSearch;
+  // Copied text and screenshots come before notes: "make a note from what I copied".
+  const clipHistory=parseClipboardHistory(clean);if(clipHistory)return validateClipHistoryStep(clipHistory);
+  const clip=parseClipboardCommand(s);if(clip)return clip.type==='clipboard'?validateClipboardStep(clip):clip;
+  const shot=parseScreenshotCommand(s);if(shot)return validateScreenshotStep(shot);
+  // Tasks, repeating reminders, snippets and "repeat that" (before one-off reminders and notes).
+  const scheduled=parseSchedule(clean,parseIntent);if(scheduled)return scheduled.type==='clarify'?scheduled:validateScheduleStep(scheduled);
+  const planning=parsePlanning(clean);if(planning)return planning;
+  const appSearch=parseAppSearch(clean);if(appSearch)return validateAppSearch(appSearch);
+  const personal=parseTaskCommand(clean)||parseRecurring(clean)||parseRecurringManage(clean)||parseSnippetCommand(clean)||parseRepeat(clean);if(personal)return personal.type==='clarify'?personal:validateProductivityStep(personal);
+  const weather=parseWeatherCommand(clean);if(weather)return validateWeatherStep(weather);
+  const media=parseMediaCommand(clean);if(media)return validateMediaStep(media);
+  const note=s.match(/^(?:(?:save|make|create|write|take|jot down)(?:\s+(?:me|a|an|the|my)){0,3}\s+note|note:|σημειωση:|(?:αποθηκευσε|φτιαξε|γραψε|δημιουργησε|κρατα)(?: μου)?(?: μια| τη| την)? σημειωση)(?=\s|:|$)(?:\s*(?::|saying|that says|with the text))?\s*/);
+  if(note){const text=clean.slice(note[0].length).trim();return text?{type:'note',text}:{type:'clarify',message:'What would you like to save in your note?',clarification:{kind:'note'}};}
+  // Pause, resume or add time to a running timer or alarm: "pause the timer", "add 5 minutes to my timer".
+  const timerControl=parseTimerControl(durationNumbers(s));if(timerControl)return timerControl;
+  if(/^(cancel|stop|delete|remove|ακυρωσε|σβησε|σταματα)\s+(?:(all|the|my|last|ολα τα|το|τα|το τελευταιο)\s+)?(?:timers?|χρονομετρα|χρονομετρο)$/.test(s))return {type:'timer-cancel',all:/\ball\b|ολα/.test(s)};
+  // "Cancel my alarm" touches only alarms, never a cooking timer that is also running.
+  if(/^(?:cancel|delete|remove|clear|turn off|switch off|disable)\s+(?:(?:all|the|my|all my|all the|tomorrow's|the morning)\s+)?(?:alarms?|wake[- ]?up(?: alarms?| calls?)?)(?: for tomorrow)?$|^(?:ακυρωσε|σβησε|κλεισε)\s+(?:(?:ολα )?(?:το|τα) )?ξυπνητηρια?$/.test(s))return {type:'timer-cancel',all:/\ball\b|alarms\b|ολα|ξυπνητηρια/.test(s),alarm:true};
+  if(/^(?:what|which|show|list|show me|check)(?: are)?(?: my| the)? alarms?(?: do i have| are set| have i set)?$|^(?:do i have|have i set|is there) (?:an? |any )?alarms?(?: set)?(?: for tomorrow)?$/.test(s))return {type:'timer-list'};
+  const speech=parseSpeechCommand(s);if(speech)return validateSpeechStep(speech);
+  if(/^(?:(?:please |ok(?:ay)? )?start listening|listen to me|(?:i want to|let me) (?:speak|talk)|ξεκινα να ακους|ακουσε με|ακου με)$/.test(s))return {type:'listen'};
+  if(/^(?:mute|turn off|disable|stop)(?: the| my)? (?:microphone|mic|voice|listening)$|^(?:κλεισε|απενεργοποιησε)(?: το)? μικροφωνο$/.test(s))return {type:'mic-off'};
+  const extra=parseEverydayExtras(s,{durationNumbers});if(extra)return extra.type==='clarify'?extra:extra.type==='system'?extra:validateEverydayStep(extra);
+  // "Wake me up in an hour" is a reminder with a duration, not a clock alarm.
+  // "Show me my pictures": a standard folder, only with "my" so "show me pictures of cats" stays a question.
+  const showFolder=clean.match(/^(?:show|take)\s+me\s+(?:to\s+)?(my\s+(?:pictures|photos|downloads|documents|music|videos|desktop)(?:\s+folder)?)[.!]?$/i)||clean.match(/^(?:δε[ιί]ξε|δε[ιί]ξ)\s+μου\s+(τις\s+(?:φωτογραφ[ιί]ες|λ[ηή]ψεις)\s+μου|τα\s+(?:[εέ]γγραφ[αά]|βιντε[οό])\s+μου)$/i);
+  if(showFolder){const named=showFolder[1].normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\bphotos\b/,'pictures').replace(/φωτογραφιες/,'εικονες');const folder=knownFolder(named);if(folder)return {type:'known-folder',folder};}
+  // "Μπες στο YouTube", "πήγαινε στο google.com": a site or address opens; an app name stays a window switch.
+  const goGreek=s.match(/^(?:μπες|μπειτε|πηγαινε|πανε|παμε) (?:στο|στην|στη|στον) (.{1,80})$/);
+  if(goGreek){const target=clean.replace(/^\S+\s+\S+\s+/,'');const opened=parseIntent('open '+target);if(opened.type==='website'||opened.type==='address')return opened;}
+  const wake=s.match(/^wake me(?: up)? in (.{1,40})$/);if(wake){const timer=parseIntent('Remind me in '+wake[1]+' to wake up');if(timer.type==='timer')return timer;}
+  // "Wake me up at 7", "ξυπνα με στις 7", "ξυπνα με σε 10 λεπτα": an alarm at that time or after that long.
+  const wakeAt=s.match(/^(?:wake me(?: up)?|ξυπνα με|ξυπνησε με)\s+((?:tomorrow |αυριο )?(?:at|for|στις|για τις|σε|in) .{1,40}|(?:tomorrow|αυριο) .{1,40})$/u);
+  if(wakeAt){const alarm=parseAlarm(wakeAt[1].replace(/^in /,'in '),/[\u0370-\u03ff]/.test(s));if(alarm.type==='timer'||alarm.clarification?.slots?.alarm)return alarm;}
+  // "Open YouTube and search lofi" is one search on that site, not two steps.
+  const siteThenSearch=clean.match(/^open\s+(youtube|wikipedia|amazon|reddit|github|ebay|spotify)\s+and\s+(?:search|look up|find)(?:\s+for)?\s+(.{1,200})$/i);
+  if(siteThenSearch){const search=parseSiteSearch('search '+siteThenSearch[1]+' for '+siteThenSearch[2]);if(search)return search;}
+  // "New document in Word": open the app that makes it.
+  const newDoc=s.match(/^(?:create|make|start|open)?\s*(?:a\s+)?(?:new|blank) (?:(word) )?(document|doc|spreadsheet|sheet|presentation|slide deck|deck)(?: in (word|excel|powerpoint))?$/);
+  if(newDoc){const kind=newDoc[2],app=newDoc[3]||newDoc[1]||(/sheet/.test(kind)?'excel':/doc/.test(kind)?'word':'powerpoint');if(!(app==='word'&&/sheet|deck|presentation/.test(kind))&&!(app==='excel'&&/doc|deck|presentation/.test(kind)))return {type:'app',target:app};}
+  // Opening a web page in the default browser is a new tab, so "open a new tab" opens Google in one.
+  if(/^(?:open|start|create|make|give me)?\s*(?:a |another )?new (?:browser )?tab(?: in (?:my |the )?browser)?$|^ανοιξε (?:μια )?(?:νεα|καινουρια|καινουργια) καρτελα$/.test(s))return {type:'website',target:'google',url:WEBSITES.google};
+  if(/^(?:check|show|open|see)(?: me)? my calendar$|^(?:what's|what is) on my calendar$/.test(s))return {type:'website',target:'calendar',url:WEBSITES.calendar};
+  if(/^(?:open|show me|launch) (?:the |my )?(?:file manager|files|windows explorer)$|^ανοιξε (?:τα αρχεια μου|την εξερευνηση αρχειων)$/.test(s))return {type:'app',target:'explorer'};
+  if(/^(?:open|check|show me|go to) (?:my )?(?:email|e-mail|mail|inbox)$|^(?:start|open) (?:a )?new (?:email|e-mail|mail)$|^new (?:email|e-mail)$/.test(s))return {type:'start-app',name:'email'};
+  const systemControl=parseSystemCommand(durationNumbers(s));if(systemControl)return systemControl;
+  const everyday=parseStopwatch(s)||parseFocus(durationNumbers(s))||parseMultipleTimers(durationNumbers(s));if(everyday)return everyday;
+  const windowCommand=parseWindowCommand(s);if(windowCommand)return windowCommand.type==='clarify'?windowCommand:windowCommand.type==='desktop-position'?validateDesktopStep(windowCommand):validateWindowStep(windowCommand);
+  if(/^ποσος (?:χρονος|ωρα) (?:εμεινε|μενει|απομενει)(?: (?:στο|στα) (?:χρονομετρο|χρονομετρα))?$|^ποση ωρα εμεινε$/.test(s))return {type:'timer-list'};
+  if(/^(?:show|list)(?: me)?(?: my| the| all| active| all my)? (?:active )?(?:timers|reminders and timers|timers and reminders)$|^what(?: are|'re)(?: my| the) (?:active )?timers$|^(?:what timers|how much time)(?:.*)$|^how long(?: is| 's)? left(?: on| for| in)?(?: my| the)? (?:timers?|countdown)$|^(?:check|how's|how is)(?: my| the) timers?$|^(?:δειξε|ποια ειναι)(?: τα)? χρονομετρα$/.test(s))return {type:'timer-list'};
+  if(/^(?:(?:cancel|stop)(?: (?:this|the|current|my) (?:task|request|action|workflow)| (?:it|that|this|everything|now))?|(?:ακυρωσε|σταματα)(?: (?:το|την) (?:εργασια|ενεργεια|αιτημα))?)$/.test(s)||/^(?:never ?mind|forget (?:it|that)|scratch that|(?:wait|hold on|no)[,]? (?:stop|cancel)(?: (?:it|that))?|stop[,]? (?:wait|stop)|ακυρο|ασ ?το|αστο|ξεχνα το|(?:περιμενε|οχι)[,]? (?:σταματα|ακυρωσε))$/.test(s.replace(/[.!]+$/,'').replace(/['’]/g,' ').replace(/\s+/g,' ').trim()))return {type:'cancel'};
+  if(/^(?:help|help me|βοηθεια|what can you do|what else can you do|what are you able to do|τι μπορεις(?: να κανεις)?)(?:\s+(?:talby|for me|here|now))?[;;]?$|^(?:what can you do|τι μπορεις να κανεις)(?![\p{L}])/u.test(s)) return {type:'help'};
+  // "In ten minutes remind me to call mom": the duration first, as people often say it.
+  const durationFirst=clean.match(/^in\s+(.{1,40}?),?\s+remind me\s+(?:to|about)\s+(.{1,200})$/i);
+  if(durationFirst){const timer=parseIntent('Remind me in '+durationFirst[1]+' to '+durationFirst[2]);if(timer.type==='timer')return timer;}
+  if (/^remind me\b|^(?:υπεν)?θυμισε(?:\s|$)/u.test(s)) return parseClockReminder(durationNumbers(s),new Date(),clean) || parseReminder(clean);
+  const alarm=s.match(/^(?:(?:set|start|create|make|give|put|βαλε|ορισε|φτιαξε|κανε)(?: me| μου)?\s+)?(?:(?:an?|the|my|ενα|το)\s+)?(alarm|ξυπνητηρι)(?:\s+(.*))?$/);
+  if(alarm)return parseAlarm(alarm[2]||'',alarm[1]==='ξυπνητηρι');
+  // An alarm time that could not be read asks again instead of guessing.
+  if(/^(?:(?:set|create|make|add)(?: me)?(?: an?| the| my)? alarm\b.*\b(?:for|at)\b|wake me(?: up)? (?:at|for)\b)/.test(s)&&/\d|\b(?:noon|midnight|morning|tonight)\b/.test(s)||/^(?:(?:βαλε|ορισε|φτιαξε)(?: μου)?(?: ενα| το)? ξυπνητηρι|ξυπνα με|ξυπνησε με)(?=\s).*(?:στις|για τις)\s/u.test(s))
+    return /[\u0370-\u03ff]/.test(s)?{type:'clarify',message:'Δεν κατάλαβα την ώρα. Πες π.χ. «ξύπνα με στις 7 το πρωί» ή «σε 45 λεπτά».',clarification:{kind:'timer',slots:{alarm:true}}}
+      :{type:'clarify',message:'I couldn’t read that time. Try “Wake me up at 7 AM” or “Set an alarm in 45 minutes”.',clarification:{kind:'timer',slots:{alarm:true}}};
+  const leadingDuration=s.match(/^(?:(?:set|start|create|make)(?: me)?(?: an?| the)? |an? )?(.{1,48}?)\s+timer$/)||s.match(/^(?:start (?:an? )?)?count ?down(?: (?:for|of))? (.{1,48})$/);
+  if(leadingDuration){
+    const duration=durationNumbers(leadingDuration[1].replace(/-/g,' '));
+    if(/^-?\d+(?:[.,]\d+)?\s+(?:seconds?|secs?|minutes?|mins?|hours?|hrs?)$/.test(duration))return parseIntent('Set a timer for '+duration);
+  }
+  const timerLead=s.replace(/^(?:(?:set|start|create|make|give|put|βαλε|ξεκινα|ορισε|φτιαξε|κανε)\s+)?(?:(?:me|μου)\s+)?(?:(?:a|an|the|my|ενα|το)\s+)?(?=timer\b|χρονο\s*μετρ)/,'');
+  if(/^timer\s+(?:app|application|code|program|widget|design|component|function|example)\b/.test(timerLead))return {type:'ai',text:raw.trim()};
+  if(/^timer\b|^χρονο\s*μετρ/.test(timerLead)) {
+    const durationClause=s.split(/\bto\b|(?:^|\s)(?:για να|να)\s/)[0];
+    const prepared=durationNumbers(durationClause);
+    const durationPattern=/(-?\d+(?:[.,]\d+)?)\s*(seconds?|secs?|s\b|δευτερολεπτα|δευτερολεπτο|δευτερολεπτων|minutes?|mins?|m\b|λεπτα|λεπτο|λεπτων|hours?|hrs?|h\b|ωρες|ωρα|ωρων)/g;
+    const matches=[...prepared.matchAll(durationPattern)];
+    if(!matches.length) return {type:'clarify',message:'For how long? Try “5 minutes” or “5 λεπτά”.',clarification:{kind:'timer'}};
+    // Never run a timer with part of the spoken length dropped ("1 hour 20", "an hour and a bit").
+    if(/\d|\b(?:half|quarter|bit|few|couple)\b|μισ|τεταρτ|κατι|λιγο/u.test(prepared.replace(/^.*?(?:timer|χρονο\s*μετρ\S*)/u,'').replace(durationPattern,' ')))return {type:'clarify',message:'I couldn’t read the whole duration. How long exactly? Try “1 hour 30 minutes” or “90 λεπτά”.',clarification:{kind:'timer'}};
+    const seconds=matches.reduce((total,m)=>total+Number(m[1].replace(',','.'))*(/^(h|ω)/.test(m[2])?3600:/^(s|δευ)/.test(m[2])?1:60),0);
+    if(seconds<1 || seconds>86400) return {type:'clarify',message:'Choose a timer between 1 second and 24 hours.'};
+    if(matches.some(m=>Number(m[1].replace(',','.'))<=0))return {type:'clarify',message:'Use a positive duration for each part of the timer.'};
+    return {type:'timer',seconds};
+  }
+  if(/^(?:read|choose|select|attach|open)(?: me)?(?: a| my| the| this)?(?: selected| attached)? (?:text |csv |markdown |json |tsv )?file(?: i (?:selected|attached))?$|^(?:διαβασε|διαλεξε|ανοιξε)(?: μου)?(?: ενα| το| αυτο το)? αρχειο$/.test(s))return {type:'file'};
+  if(/^(?:analy[sz]e|summari[sz]e)(?: this| my| the| a)?(?: selected| attached)?(?: csv| tsv| data| table| file| spreadsheet)?$|^(?:give me|show me|run)(?: a| an)? (?:summary|analysis) (?:of|on) (?:this|my|the|a) (?:csv|table|file|data|spreadsheet)$|^(?:αναλυσε|αναλυση)(?: μου)?(?: αυτο| το| αυτο το)?(?: αρχειο| csv| πινακα)?$/.test(s))return {type:'analyze'};
+  if(/^(?:(?:create|make|generate|save|give)(?: me)?(?: a| the| my)?)?\s*(?:pdf(?: report)?|report as pdf)(?: (?:from|of|for) (?:this|my|the|selected|attached)(?: selected| attached)? (?:file|data|table|conversation))?$|^(?:φτιαξε|κανε|δημιουργησε|αποθηκευσε)(?: μου)?(?: μια| ενα)?(?: αναφορα)? pdf$/.test(s))return {type:'report'};
+  if(/^(?:export|save|download)(?: the| my| this)? (?:conversation|chat)(?: as markdown)?$|^εξαγωγη συνομιλιας$|^(?:αποθηκευσε|εξαγε)(?: μου)? (?:τη|την) συνομιλια$/.test(s))return {type:'export'};
+  if(/^(?:mute|turn off|disable)(?: the| my)? (?:microphone|voice)$|^(?:κλεισε|απενεργοποιησε)(?: το)? μικροφωνο$/.test(s))return {type:'mic-off'};
+  const search=clean.match(/^(?:search(?: the web)? for|look up|find on the web|google(?: search)?(?: for)?(?=\s+\S)(?!\s+(?:it|that|this|me|is|was|are|were|has|had|does|did|will|can|could|should|would|makes?|made|owns?|bought|says?|said|announced|chrome|calendar|maps|docs|drive|sheets|translate|play|home|photos|meet|pixel)\b)|αναζ[ηή]τησε|ψ[αά]ξε(?: για)?)\s+(.+)$/i);if(search)return {type:'search',query:search[1].slice(0,1000)};
+  const launch=s.match(openTarget);
+  if(launch)return parseOpenTarget(s.slice(launch[0].length))||(/^(?:open|launch|ανοιξε)\s/.test(launch[0])?openAnything(s.slice(launch[0].length)):null)||
+    {type:'clarify',message:'Which app or site should I open? Try “Open Spotify”, “Open PowerPoint”, or “Open YouTube”.',clarification:{kind:'open'}};
+  // A known app or site said on its own ("Spotify", "YouTube") means open it.
+  if(s.split(' ').length<=3){const bare=parseOpenTarget(s);if(bare)return bare;}
+  return {type:'ai',text:raw.trim()};
+}
+function resolveSpotifyFollowup(raw,messages,now=Date.now()){
+  const followup=parseSpotifyFollowup(raw);
+  if(!followup)return null;
+  const previous=messages?.findLast(message=>message.role==='user');
+  if(!previous||!Number.isFinite(previous.time)||now-previous.time<0||now-previous.time>120000||typeof previous.text!=='string'||!previous.text.trim()||previous.text.length>8000)return null;
+  const anchor=parseIntent(previous.text);
+  const namedApp=previous.kind==='app'&&/^(?:spotify|σποτιφαι|σποτιφι)[.!?]*$/.test(normalize(previous.text));
+  return anchor.type==='spotify-find'||anchor.type==='spotify-media'||anchor.type==='app'&&anchor.target==='spotify'||namedApp?followup:null;
+}
+function validatePlanStep(step) {
+  if(!step || typeof step!=='object') throw new Error('Invalid action.');
+  const desktopStep=validateDesktopStep(step);if(desktopStep)return desktopStep;
+  const browserStep=validateBrowserStep(step);if(browserStep)return browserStep;
+  const folderStep=validateFolderStep(step);if(folderStep)return folderStep;
+  const systemStep=validateSystemStep(step);if(systemStep)return systemStep;
+  const windowStep=validateWindowStep(step);if(windowStep)return windowStep;
+  const clipboardStep=validateClipboardStep(step);if(clipboardStep)return clipboardStep;
+  const screenshotStep=validateScreenshotStep(step);if(screenshotStep)return screenshotStep;
+  const fileStep=validateFileStep(step);if(fileStep)return fileStep;
+  const personalStep=validateProductivityStep(step);if(personalStep)return personalStep;
+  const weatherStep=validateWeatherStep(step);if(weatherStep)return weatherStep;
+  const mediaStep=validateMediaStep(step);if(mediaStep)return mediaStep;
+  if(step.type==='speak')return validateSpeechStep(step);
+  if(step.type==='briefing'&&Object.keys(step).length===1)return {type:'briefing'};
+  const appSearchStep=validateAppSearch(step);if(appSearchStep)return appSearchStep;
+  const scheduleStep=validateScheduleStep(step);if(scheduleStep)return scheduleStep;
+  const clipHistoryStep=validateClipHistoryStep(step);if(clipHistoryStep)return clipHistoryStep;
+  if(step.type==='timer' && Number.isFinite(step.seconds) && step.seconds>=1 && step.seconds<=86400){if(step.label!==undefined&&(typeof step.label!=='string'||step.label.length>240))throw new Error('Invalid reminder text.');return {type:'timer',seconds:step.seconds,...(step.label?{label:step.label}:{})};}
+  if(step.type==='website' && Object.hasOwn(WEBSITES,step.target) && (step.browser===undefined || step.browser==='chrome')) return {type:'website',target:step.target,url:WEBSITES[step.target],...(step.browser?{browser:step.browser}:{})};
+  if(step.type==='app' && Object.hasOwn(appNames,step.target)) return {type:'app',target:step.target};
+  const everydayStep=validateEverydayStep(step);if(everydayStep)return everydayStep;
+  if(step.type==='address'&&typeof step.host==='string'){const a=webAddress(step.url||'');if(!a||a.host!==step.host||Object.keys(step).some(k=>!['type','host','url'].includes(k)))throw new Error('This web address is not valid.');return {type:'address',host:a.host,url:a.url};}
+  if(step.type==='known-folder'&&Object.hasOwn(KNOWN_FOLDERS,step.folder)&&Object.keys(step).length===2)return {type:'known-folder',folder:step.folder};
+  if(step.type==='start-app'&&typeof step.name==='string'&&plausibleAppName(step.name)&&Object.keys(step).length===2)return {type:'start-app',name:step.name.trim().slice(0,40)};
+  if(step.type==='spotify-media'&&mediaActions.includes(step.action))return {type:'spotify-media',action:step.action};
+  if(step.type==='spotify-find'&&typeof step.play==='boolean')return {type:step.type,query:spotifyQuery(step.query),play:step.play};
+  if(step.type==='note' && typeof step.text==='string' && step.text.length>0 && step.text.length<=40000) return {type:'note',text:step.text};
+  if(['file','analyze','report','export','timer-list','mic-off'].includes(step.type))return {type:step.type};
+  if(step.type==='timer-cancel'&&typeof step.all==='boolean'&&(step.alarm===undefined||typeof step.alarm==='boolean'))return {type:step.type,all:step.all,...(step.alarm?{alarm:true}:{})};
+  if(step.type==='timer-control'&&['pause','resume','extend'].includes(step.op)&&Object.keys(step).every(k=>['type','op','minutes'].includes(k))&&(step.op==='extend'?Number.isInteger(step.minutes)&&step.minutes>=1&&step.minutes<=240:step.minutes===undefined))return step.op==='extend'?{type:step.type,op:'extend',minutes:step.minutes}:{type:step.type,op:step.op};
+  if(step.type==='stopwatch'&&STOPWATCH_OPS.includes(step.op)&&Object.keys(step).length===2)return {type:'stopwatch',op:step.op};
+  if(step.type==='search'&&typeof step.query==='string'&&step.query.trim()&&step.query.length<=1000&&
+    (step.browser===undefined||['chrome','talby-chrome'].includes(step.browser))&&(step.site===undefined||Object.hasOwn(SEARCH_SITES,step.site)&&step.browser!=='talby-chrome'&&step.query.length<=500))return {type:'search',query:step.query,...(step.site?{site:step.site}:{}),...(step.browser?{browser:step.browser}:{})};
+  throw new Error('This action is outside Talby’s supported tools.');
+}
+module.exports={WEBSITES,appNames,durationNumbers,durationFragment,parseOpenTarget,parseAppList,normalize,parseIntent,resolveSpotifyFollowup,validatePlanStep};

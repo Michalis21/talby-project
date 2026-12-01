@@ -1,0 +1,53 @@
+/* Intelligence line, mode choice and usage panel. Same type scale as refine.css
+   (12/13/15), natural palette, no charts beyond quiet horizontal bars. */
+body.nocturne-app .intelligence-chip,.intelligence-chip{display:inline-flex;align-items:center;gap:7px;min-height:24px;padding:2px 8px 2px 6px;margin:0;border:1px solid transparent;border-radius:999px;background:none;color:inherit;font:inherit;cursor:pointer;text-align:left;transition:border-color .2s ease,background-color .2s ease}
+.intelligence-chip:hover{border-color:var(--talby-line,#d7dccf);background:var(--talby-surface,rgba(255,255,255,.5))}
+.intelligence-chip:focus-visible{outline:2px solid var(--talby-signal,#457153);outline-offset:2px}
+.intelligence-chip .place-dot{flex:none;width:7px;height:7px;border-radius:50%;background:#b9bfb2;box-shadow:0 0 0 3px rgba(185,191,178,.18);transition:background-color .35s ease,box-shadow .35s ease}
+.intelligence-chip[data-place="local"] .place-dot{background:#457153;box-shadow:0 0 0 3px rgba(69,113,83,.16)}
+.intelligence-chip[data-place="cloud"] .place-dot{background:#5f86a0;box-shadow:0 0 0 3px rgba(95,134,160,.18)}
+.intelligence-chip.is-switching #privacy-line{animation:talby-intel-fade .42s ease}
+@keyframes talby-intel-fade{0%{opacity:.15;transform:translateY(2px)}100%{opacity:1;transform:none}}
+body[data-assistant-state="thinking"] .intelligence-chip[data-place="cloud"] .place-dot{animation:talby-intel-breathe 1.8s ease-in-out infinite}
+@keyframes talby-intel-breathe{50%{box-shadow:0 0 0 5px rgba(95,134,160,.08)}}
+@media (prefers-reduced-motion:reduce){.intelligence-chip.is-switching #privacy-line,.intelligence-chip .place-dot{animation:none!important;transition:none}}
+html[data-motion="reduce"] .intelligence-chip.is-switching #privacy-line,html[data-motion="reduce"] .intelligence-chip .place-dot{animation:none!important;transition:none}
+
+#modal .route-options{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+#modal .route-manual{margin:12px 0 0}
+#modal .route-manual select{width:100%}
+#modal .intelligence-usage-panel{margin:16px 0 12px}
+#modal .intelligence-usage-panel h3{margin:0 0 8px;font-size:calc(15px + var(--personal-text-step,0px));font-weight:600}
+#modal .usage-period{padding:10px 0;border-top:1px solid var(--talby-line,#e1e4da)}
+#modal .usage-period:first-child{border-top:0;padding-top:0}
+#modal .usage-period h4{margin:0 0 4px;font-size:calc(13px + var(--personal-text-step,0px));font-weight:600;color:var(--talby-text,#1f2a22)}
+#modal .usage-panel :is(.usage-split,.usage-cost,.usage-tokens,.usage-empty,.usage-fineprint){margin:2px 0;font-size:calc(12px + var(--personal-text-step,0px));line-height:1.5}
+#modal .usage-cost b{font-weight:600;color:var(--talby-text,#1f2a22)}
+#modal .usage-bars{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}
+#modal .usage-bars li{display:grid;grid-template-columns:minmax(90px,38%) 1fr auto;align-items:center;gap:10px;font-size:calc(12px + var(--personal-text-step,0px))}
+#modal .usage-model{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#modal .usage-bar{display:block;height:6px;border-radius:999px;background:rgba(69,113,83,.12);overflow:hidden}
+#modal .usage-bar.wide{margin-top:6px}
+#modal .usage-bar i{display:block;height:100%;border-radius:inherit;background:#457153;transition:width .5s ease}
+#modal .usage-count{font-variant-numeric:tabular-nums;color:var(--talby-muted,#5d6659)}
+#modal .model-details{margin-top:4px;font-size:calc(13px + var(--personal-text-step,0px))}
+#modal .model-details summary{cursor:pointer;font-weight:600;padding:6px 0}
+#modal .model-list{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:6px}
+#modal .model-list li{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--talby-line,#e1e4da);border-radius:10px}
+#modal .model-list small{color:var(--talby-muted,#5d6659);font-size:calc(12px + var(--personal-text-step,0px))}
+@media (max-width:480px){#modal .usage-bars li{grid-template-columns:1fr auto}#modal .usage-bars .usage-bar{grid-column:1/-1;order:3}}
+#modal .engine-panel{margin:16px 0 12px}
+#modal .engine-panel h3{margin:0 0 8px;font-size:calc(15px + var(--personal-text-step,0px));font-weight:600}
+#modal .engine-choice{display:grid;gap:6px;margin-bottom:8px}
+#modal .engine-choice label{display:flex;gap:8px;align-items:baseline}
+#modal .engine-choice small,#modal .engine-model{color:var(--muted,#5d6560)}
+#modal .engine-model{display:flex;gap:8px;align-items:center;margin:4px 0 8px}
+#modal .engine-status{margin:6px 0 8px}
+
+#modal .free-panel .free-status{margin:6px 0 8px}
+#modal .free-meter{display:block;height:6px;margin-top:8px;border-radius:3px;background:var(--line,#d9ded9);overflow:hidden}
+#modal .free-meter i{display:block;height:100%;background:var(--accent,#2f6f5a);border-radius:3px}
+#modal .speed-table{width:100%;border-collapse:collapse;font-size:calc(13px + var(--personal-text-step,0px))}
+#modal .speed-table th,#modal .speed-table td{text-align:left;padding:4px 6px;border-bottom:1px solid var(--line,#d9ded9);font-weight:400}
+#modal .speed-table thead th{color:var(--muted,#5d6560);font-weight:500}
+#modal .speed-table td{font-variant-numeric:tabular-nums}

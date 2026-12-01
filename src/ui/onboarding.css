@@ -1,0 +1,132 @@
+#talby-onboarding{--ink:#f5f5f7;--muted:#a4a5ab;--line:#303136;box-sizing:border-box;background:#050506;color:var(--ink);width:100vw;height:100dvh;max-width:none;max-height:none;border:0;border-radius:0;padding:0;margin:0;font-family:var(--talby-font, Georgia, serif);color-scheme:dark;overflow:auto}
+#talby-onboarding::backdrop{background:#050506}#talby-onboarding *{box-sizing:border-box}#talby-onboarding button,#talby-onboarding input{font:inherit}#talby-onboarding button{cursor:pointer;min-height:44px}#talby-onboarding button:disabled{opacity:.5;cursor:wait}#talby-onboarding :focus-visible{outline:2px solid #fff;outline-offset:5px}#talby-onboarding h1:focus{outline:none}
+.onboard-shell{max-width:1220px;margin:auto;padding:32px 6vw 40px}.onboard-shell>header{display:flex;align-items:center;justify-content:space-between;gap:24px}.onboard-rail{display:flex;gap:3px;font-size:34px;letter-spacing:-2px;font-weight:600}.onboard-rail span{color:#48494f;transition:color .3s,transform .4s}.onboard-rail .done{color:#eee}.onboard-rail .active{color:#fff;transform:translateY(-3px)}.onboard-later{background:none;border:0;color:#aaa;font-size:12px}.onboard-body{display:grid;grid-template-columns:1fr 1.45fr;align-items:center;gap:7vw;min-height:calc(100dvh - 145px);padding-top:28px}.onboard-letter{font-size:clamp(160px,25vw,340px);font-weight:500;line-height:1;letter-spacing:-.08em;color:#d9dade;text-align:center;animation:onboard-letter-in .5s cubic-bezier(.2,.7,.2,1) both}.onboard-body form{min-width:0;max-width:580px;animation:onboard-content-in .35s ease both}.onboard-eyebrow{font-size:10px;letter-spacing:.18em;color:var(--muted);margin:0 0 16px}.onboard-body h1{font-size:clamp(26px,3.2vw,43px);line-height:1.1;letter-spacing:-1.6px;font-weight:500;margin:0 0 14px}.onboard-subtitle,.onboard-entry-copy>p,.onboard-finish>p{color:var(--muted);font-size:14px;line-height:1.6;margin:0 0 28px}.onboard-body fieldset{border:0;padding:0;margin:24px 0}.onboard-body legend{font-size:12px;color:#babcc3;margin-bottom:12px}.onboard-options{display:flex;flex-wrap:wrap;gap:8px}.onboard-option{position:relative;display:flex;align-items:center;justify-content:space-between;flex:1 1 45%;gap:15px;border:1px solid var(--line);border-radius:12px;padding:15px;min-height:54px;cursor:pointer;background:#101113;font-size:13px;transition:background .15s,border-color .15s}.onboard-option:has(input:checked){background:#242528;border-color:#b6b8bf}.onboard-option:focus-within{outline:2px solid white;outline-offset:3px}.onboard-option input{position:absolute;opacity:0;width:1px;height:1px}.onboard-option small{display:block;font-size:11px;color:#abadb5;line-height:1.5;margin-top:6px}.onboard-option i{flex:none;width:12px;height:12px;border:1px solid #73767e;border-radius:50%}.onboard-option:has(input:checked) i{background:#fff;border:3px solid #444}.onboard-body footer{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-top:28px}.onboard-primary{border:1px solid #ededf0;background:#ededf0;color:#111218;border-radius:24px;padding:12px 27px;font-size:13px;font-weight:600}.onboard-primary:hover{background:#fff}.onboard-secondary{border:1px solid #44464d;background:transparent;color:#ddd;border-radius:24px;padding:12px 22px;font-size:12px}.onboard-note{color:#92959e;font-size:11px;line-height:1.7}.onboard-entry{min-height:100dvh;display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:4vw;padding:7vw;position:relative}.onboard-entry>.onboard-later{position:absolute;top:24px;right:32px}.onboard-wordmark{width:100%;height:auto;object-fit:contain;display:block}.onboard-entry h1{font-size:clamp(35px,4.3vw,64px);letter-spacing:-2.5px;line-height:1.08;font-weight:500;margin:0 0 22px}.onboard-entry-actions{display:flex;flex-wrap:wrap;gap:12px;margin:30px 0 20px}.onboard-entry small{display:block;color:#8c8e97;font-size:11px;line-height:1.7;max-width:43ch}.onboard-finish{min-height:100dvh;display:flex;align-items:center;justify-content:center;flex-direction:column;padding:40px;text-align:center;gap:12px;animation:onboard-content-in .6s ease both}.onboard-finish .onboard-wordmark{max-width:600px;animation:onboard-letter-in .65s cubic-bezier(.2,.7,.2,1) both}.onboard-finish h1{font-size:36px;letter-spacing:-1px;font-weight:500;margin:0}.onboard-finish .onboard-eyebrow{margin:0}.onboard-finish .onboard-secondary{border:0}#onboard-error{color:#ffc3c3;font-size:12px;line-height:1.5;min-height:18px}
+@keyframes onboard-content-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}@keyframes onboard-letter-in{from{opacity:0;transform:translateY(20px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:760px){.onboard-body{grid-template-columns:80px 1fr;gap:24px}.onboard-letter{font-size:100px;align-self:start;margin-top:45px}.onboard-shell{padding:24px}.onboard-entry{grid-template-columns:1fr;gap:0;padding:70px 30px 40px}.onboard-entry .onboard-wordmark{max-width:350px;margin:auto}.onboard-entry h1{font-size:40px}.onboard-entry-copy{max-width:500px;margin:auto}.onboard-option{flex-basis:100%}.onboard-body[data-step="2"] .onboard-option{flex-basis:28%}}
+@media(max-width:460px){.onboard-body{grid-template-columns:1fr}.onboard-letter{display:none}.onboard-body h1{font-size:30px}.onboard-body{padding-top:40px}.onboard-shell{padding:20px}.onboard-rail{font-size:28px}.onboard-later{font-size:11px}}
+@media(prefers-reduced-motion:reduce){#talby-onboarding *,#talby-onboarding *::before{animation:none!important;transition:none!important}}
+.onboard-entry{background:#000;isolation:isolate;display:flex;flex-direction:column;justify-content:center;text-align:center;gap:0;padding:70px 30px 24px;overflow:hidden}
+.onboard-entry::before,.onboard-entry::after{content:"";position:absolute;left:0;right:0;height:10vh;background:#000;z-index:2;pointer-events:none;animation:talby-letterbox .8s var(--talby-ease) both}
+.onboard-entry::before{top:0;transform-origin:top}.onboard-entry::after{bottom:0;transform-origin:bottom}
+.onboard-entry .onboard-wordmark{width:min(1050px,92vw);max-width:none;height:clamp(150px,32vh,300px);object-fit:cover;flex:none;mix-blend-mode:screen;animation:talby-cinema-mark .9s var(--talby-ease) both}
+.onboard-entry-copy{max-width:760px;position:relative;z-index:3;animation:talby-cinema-copy .32s var(--talby-ease) both}
+.onboard-entry-copy .onboard-eyebrow{font-size:9px;letter-spacing:.3em;margin:12px 0 16px}
+.onboard-entry h1{font-size:clamp(30px,3.4vw,46px);font-weight:400;letter-spacing:-1.8px;line-height:1.12;margin-bottom:16px}
+.onboard-entry-copy>p:not(.onboard-eyebrow){font-size:13px;margin-bottom:18px}.onboard-entry-actions{justify-content:center;margin:20px 0 16px}.onboard-entry small{margin:auto;font-size:10px;max-width:58ch}.onboard-entry>.onboard-later{z-index:4}
+.onboard-skip{position:absolute;top:24px;left:32px;background:none;border:0;color:#a4a5ab;font-size:12px;z-index:4}
+.onboard-entry.intro-skipped *,.onboard-entry.intro-skipped::before,.onboard-entry.intro-skipped::after{animation:none!important}.onboard-entry.intro-skipped::before,.onboard-entry.intro-skipped::after{transform:scaleY(0)}
+@keyframes talby-cinema-mark{from{opacity:.35;transform:translateY(18px) scale(1.03)}to{opacity:1;transform:none}}
+@keyframes talby-cinema-copy{from{opacity:.82;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes talby-letterbox{from{transform:scaleY(1)}to{transform:scaleY(0)}}
+@media(max-width:760px){.onboard-entry .onboard-wordmark{max-width:none;width:94vw;margin:0;height:230px}.onboard-entry h1{font-size:34px}.onboard-entry{padding:70px 24px 24px}.onboard-entry-copy{margin:0}}
+@media(prefers-reduced-motion:reduce){#talby-onboarding .onboard-entry *,#talby-onboarding .onboard-entry::before,#talby-onboarding .onboard-entry::after{animation:none!important;filter:none!important;transform:none}.onboard-entry::before,.onboard-entry::after{display:none}}
+.onboard-body[data-step="2"] .onboard-option{flex:1 1 28%;padding:13px 11px}.onboard-body[data-step="2"] fieldset{margin:18px 0}.onboard-body[data-step="2"] footer{margin-top:16px}
+
+/* Paint the stage on the viewport. Only the reading column has a width limit. */
+.nocturne-app dialog#talby-onboarding { inset: 0; width: 100%; background: var(--talby-depth); }
+#talby-onboarding :is(.onboard-entry,.onboard-shell,.onboard-finish) { background: transparent; }
+#talby-onboarding :is(.onboard-entry,.onboard-finish) { background: var(--talby-depth); }
+#talby-onboarding .onboard-shell { max-width: 80rem; padding-inline: clamp(24px,6vw,96px); }
+#talby-onboarding .onboard-shell header { min-height: 64px; }
+.onboard-signature { width: 112px; height: 48px; object-fit: cover; mix-blend-mode: screen; }
+#talby-onboarding .onboard-body { grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: clamp(32px,7vw,112px); }
+#talby-onboarding :is(.onboard-body,.onboard-entry,.onboard-finish) h1 {
+  font-family: Georgia, "Times New Roman", serif; font-weight: 400; letter-spacing: -.045em;
+  font-size: clamp(40px,5.3vw,80px); line-height: 1.06; text-wrap: balance; overflow-wrap: anywhere;
+}
+#talby-onboarding .onboard-entry .onboard-wordmark { width: min(70vw,680px); height: clamp(120px,25vh,240px); }
+#talby-onboarding .onboard-direction { animation: onboard-content-in 320ms var(--talby-ease) both; }
+#talby-onboarding .onboard-direction .onboard-eyebrow { color: var(--talby-silver); font-size: 13px; letter-spacing: .06em; margin-bottom: 16px; }
+#talby-onboarding .onboard-subtitle { font-size: 16px; max-width: 36ch; margin-block: 16px 32px; }
+#talby-onboarding .onboard-direction small { display: block; margin-top: 8px; color: var(--talby-muted); }
+#talby-onboarding .onboard-rail { gap: 8px; list-style: none; margin: 0; padding: 0; }
+#talby-onboarding .onboard-rail .sr-only {
+  position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+#talby-onboarding .onboard-rail span[aria-hidden] { display: block; width: 24px; height: 4px; border-radius: 4px; background: var(--talby-control); transform: none; }
+#talby-onboarding .onboard-rail .done { background: var(--talby-silver); }
+#talby-onboarding .onboard-rail .active { width: 40px; background: var(--talby-signal); }
+#talby-onboarding .onboard-rail span::after { display: none; }
+#talby-onboarding .onboard-body form { width: 100%; }
+.onboard-form-wrap { min-width: 0; }
+#talby-onboarding .onboard-option:has(input[type="checkbox"]) i { border-radius: 3px; }
+#talby-onboarding .onboard-option:has(input[type="checkbox"]:checked) i {
+  position: relative; width: 14px; height: 14px; border: 1px solid var(--talby-signal);
+}
+#talby-onboarding .onboard-option:has(input[type="checkbox"]:checked) i::after {
+  content: ""; position: absolute; inset: 2px 3px 4px;
+  border: solid var(--talby-depth-edge,#181a20); border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+#talby-onboarding .onboard-option { min-height: 56px; padding: 16px; font-size: 15px; }
+#talby-onboarding .onboard-body legend { font-size: 15px; }
+#talby-onboarding .onboard-body fieldset { min-inline-size: 0; }
+.onboard-next-steps { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 8px; }
+#talby-onboarding .onboard-status { margin: 8px 0 0; color: var(--talby-silver); font-size: 13px; line-height: 1.5; }
+#talby-onboarding .onboard-status:empty { display: none; }
+#talby-onboarding #onboard-error { width: min(100%,52ch); padding: 8px 12px; border-inline-start: 2px solid currentColor; background: var(--talby-surface); text-align: start; }
+#talby-onboarding .onboard-entry #onboard-error { margin-inline: auto; }
+@media (hover:hover) {
+  #talby-onboarding .onboard-option:has(input:enabled):not(:has(input:checked)):hover { border-color: var(--talby-silver); }
+  #talby-onboarding :is(.onboard-later,.onboard-skip):hover { text-decoration: underline; text-underline-offset: 4px; }
+}
+@media(max-width:760px) {
+  #talby-onboarding .onboard-body { grid-template-columns: minmax(0,1fr); align-content: center; gap: 16px; padding-block: 32px; }
+  #talby-onboarding .onboard-subtitle { margin-block: 8px 16px; }
+  #talby-onboarding .onboard-body form { max-width: none; }
+}
+@media(max-width:440px) {
+  #talby-onboarding .onboard-shell { padding-inline: 20px; }
+  #talby-onboarding .onboard-body[data-step="2"] .onboard-option { flex-basis: 45%; }
+  #talby-onboarding .onboard-entry-actions { flex-direction: column; align-items: stretch; gap: 8px; }
+  #talby-onboarding .onboard-entry :is(.onboard-later,.onboard-skip) { inset-block-start: 16px; }
+  #talby-onboarding .onboard-entry > .onboard-later { right: 20px; }
+  #talby-onboarding .onboard-skip { left: 20px; }
+}
+@media(max-height:560px) {
+  #talby-onboarding .onboard-entry .onboard-wordmark { height: clamp(80px,25dvh,144px); }
+  #talby-onboarding .onboard-finish { padding: 24px; }
+}
+/* Frame the existing awakening canvas without adding a second animation. */
+#talby-onboarding .onboard-entry talby-awakening {
+  border: 1px solid color-mix(in srgb,var(--universe-cyan,var(--talby-signal)) 25%,transparent);
+  border-radius: 4px;
+  box-shadow: inset 0 -32px 80px #03091280, 0 24px 56px #02071280;
+}
+#talby-onboarding .onboard-entry talby-awakening::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(0deg,#02050a55,transparent 28%,transparent 80%,#02050a40);
+}
+@media(forced-colors:active) {
+  #talby-onboarding .onboard-rail span[aria-hidden] { border: 1px solid CanvasText; }
+  #talby-onboarding .onboard-rail .active { border-color: Highlight; }
+  #talby-onboarding .onboard-option:has(input:checked) i { outline: 2px solid Highlight; outline-offset: 2px; }
+  #talby-onboarding .onboard-entry talby-awakening { border-color: CanvasText; }
+  #talby-onboarding .onboard-entry talby-awakening::after { display: none; }
+}
+
+/* A chapter moves only after its preferences have been saved. */
+#talby-onboarding { --chapter-offset: 12px; }
+#talby-onboarding[data-travel="back"] { --chapter-offset: -12px; }
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="reduce"]) #talby-onboarding .onboard-direction,
+  html:not([data-motion="reduce"]) #talby-onboarding .onboard-body form {
+    animation: onboard-chapter-arrive 240ms var(--talby-ease) both;
+  }
+  html:not([data-motion="reduce"]) #talby-onboarding .onboard-body form { animation-delay: 32ms; }
+  html:not([data-motion="reduce"]) #talby-onboarding .intro-skipped .onboard-greeting {
+    animation: onboard-greeting-arrive 280ms var(--talby-ease) both !important;
+  }
+  html:not([data-motion="reduce"]) #talby-onboarding .onboard-option i { transition: background-color 140ms ease, border-color 140ms ease; }
+}
+html[data-motion="reduce"] #talby-onboarding :is(.onboard-direction,.onboard-body form,.onboard-finish,.onboard-wordmark) { animation: none; }
+@keyframes onboard-chapter-arrive {
+  from { opacity: .65; transform: translateX(var(--chapter-offset)); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes onboard-greeting-arrive {
+  from { opacity: .55; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}

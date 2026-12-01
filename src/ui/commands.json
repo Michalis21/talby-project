@@ -1,0 +1,490 @@
+[
+  {
+    "id": "spotify-media",
+    "title": "Control Spotify playback",
+    "example": "Play Spotify",
+    "greek": "Παίξε μουσική στο Spotify",
+    "permission": "Control only the current Spotify media session",
+    "offline": true
+  },
+  {
+    "id": "spotify-find",
+    "title": "Find a track in Spotify Desktop",
+    "example": "Find Ephismos in Spotify",
+    "greek": "Βρες στο Spotify Εθισμός",
+    "permission": "Send the exact query or track link to the installed Spotify app",
+    "offline": false
+  },
+  {
+    "id": "app",
+    "title": "Open a supported app",
+    "example": "Open calculator",
+    "greek": "Άνοιξε αριθμομηχανή",
+    "permission": "Launch a supported app",
+    "offline": true
+  },
+  {
+    "id": "start-app",
+    "title": "Open any installed app",
+    "example": "Open Discord",
+    "greek": "Άνοιξε το Discord",
+    "permission": "Launch an app from your Start menu",
+    "offline": true
+  },
+  {
+    "id": "address",
+    "title": "Open a web address",
+    "example": "Open github.com",
+    "greek": "Άνοιξε το github.com",
+    "permission": "Open your browser",
+    "offline": false
+  },
+  {
+    "id": "known-folder",
+    "title": "Open a standard folder",
+    "example": "Open my Downloads",
+    "greek": "Άνοιξε τις Λήψεις",
+    "permission": "Open File Explorer",
+    "offline": true
+  },
+  {
+    "id": "show-desktop",
+    "title": "Show the desktop",
+    "example": "Show my desktop",
+    "greek": "Δείξε μου την επιφάνεια εργασίας",
+    "permission": "Minimize your windows",
+    "offline": true
+  },
+  {
+    "id": "recycle-bin",
+    "title": "Open the Recycle Bin",
+    "example": "Open the Recycle Bin",
+    "greek": "Άνοιξε τον κάδο ανακύκλωσης",
+    "permission": "Open File Explorer",
+    "offline": true
+  },
+  {
+    "id": "power",
+    "title": "Shut down, restart or sleep",
+    "example": "Shut down in 30 minutes",
+    "greek": "Κλείσε τον υπολογιστή σε 30 λεπτά",
+    "permission": "Always asks first",
+    "offline": true
+  },
+  {
+    "id": "website",
+    "title": "Open a website",
+    "example": "Open YouTube Analytics",
+    "greek": "Άνοιξε ημερολόγιο",
+    "permission": "Open your browser",
+    "offline": false
+  },
+  {
+    "id": "system",
+    "title": "Control your computer",
+    "example": "Set the volume to 30",
+    "greek": "Βάλε την ένταση στο 30",
+    "permission": "Change volume, mute, brightness, keyboard language or lock this computer, with read-back",
+    "offline": true
+  },
+  {
+    "id": "window",
+    "title": "Switch and arrange apps",
+    "example": "Minimize Chrome",
+    "greek": "Ελαχιστοποίησε το Chrome",
+    "permission": "Switch to, minimize, maximize, restore or close an app you name",
+    "offline": true
+  },
+  {
+    "id": "clipboard",
+    "title": "Work with copied text",
+    "example": "Convert the copied text to uppercase",
+    "greek": "Κάνε το αντιγραμμένο κείμενο κεφαλαία",
+    "permission": "Reads your clipboard only when you ask. Keeps no history unless you turn on clipboard history",
+    "offline": true
+  },
+  {
+    "id": "clip-history",
+    "title": "Clipboard history (opt-in)",
+    "example": "Turn on clipboard history",
+    "greek": "Ενεργοποίησε το ιστορικό προχείρου",
+    "permission": "Off unless you turn it on; this session only, in memory, never saved; skips passwords",
+    "offline": true
+  },
+  {
+    "id": "task",
+    "title": "Keep a task list",
+    "example": "Add finish the Talby design to my tasks",
+    "greek": "Πρόσθεσε στις εργασίες μου να τελειώσω το σχέδιο",
+    "permission": "Tasks stay on this computer",
+    "offline": true
+  },
+  {
+    "id": "recurring",
+    "title": "Repeat a reminder",
+    "example": "Remind me every Sunday to review my week",
+    "greek": "Υπενθύμισέ μου κάθε Κυριακή να ελέγξω την εβδομάδα",
+    "permission": "Local reminder while Talby runs",
+    "offline": true
+  },
+  {
+    "id": "snippet",
+    "title": "Reuse text snippets",
+    "example": "Show my snippets",
+    "greek": "Δείξε μου τα snippets μου",
+    "permission": "Snippets stay on this computer",
+    "offline": true
+  },
+  {
+    "id": "repeat",
+    "title": "Repeat the last answer",
+    "example": "Repeat that",
+    "greek": "Επανάλαβε",
+    "permission": "Reads this conversation only",
+    "offline": true
+  },
+  {
+    "id": "speak",
+    "title": "Read the answer aloud",
+    "example": "Read that aloud",
+    "greek": "Διάβασέ το δυνατά",
+    "permission": "Uses the voices installed in Windows",
+    "offline": true
+  },
+  {
+    "id": "briefing",
+    "title": "Daily briefing",
+    "example": "Give me my daily briefing",
+    "greek": "Πρωινή ενημέρωση",
+    "permission": "Reads your tasks and reminders; sends only your saved place for the weather",
+    "offline": false
+  },
+  {
+    "id": "app-search",
+    "title": "Find an installed app",
+    "example": "Is Zoom installed?",
+    "greek": "Βρες το Zoom στον υπολογιστή μου",
+    "permission": "Reads Start menu app names only",
+    "offline": true
+  },
+  {
+    "id": "schedule",
+    "title": "Schedule a request or watch a page",
+    "example": "Every Monday at 9, give me my briefing",
+    "greek": "Κάθε Δευτέρα στις 9 δώσε μου πρωινή ενημέρωση",
+    "permission": "Runs only requests that change nothing; a page watch fetches only that address",
+    "offline": false
+  },
+  {
+    "id": "weather",
+    "title": "Check the weather",
+    "example": "Weather in Athens",
+    "greek": "Καιρός στην Αθήνα",
+    "permission": "Sends only the place to Open-Meteo",
+    "offline": false
+  },
+  {
+    "id": "media",
+    "title": "Control what's playing",
+    "example": "Pause the video",
+    "greek": "Παύσε το βίντεο",
+    "permission": "Presses the media keys",
+    "offline": true
+  },
+  {
+    "id": "now-playing",
+    "title": "See what's playing",
+    "example": "What's playing right now?",
+    "greek": "Τι παίζει τώρα;",
+    "permission": "Reads media window titles",
+    "offline": true
+  },
+  {
+    "id": "files",
+    "title": "Organize files",
+    "example": "Create a folder called Talby Research",
+    "greek": "Δημιούργησε φάκελο Έρευνα",
+    "permission": "Only in folders you connect; never replaces or deletes files",
+    "offline": true
+  },
+  {
+    "id": "screenshot",
+    "title": "Take a screenshot",
+    "example": "Take a screenshot",
+    "greek": "Τράβα ένα screenshot",
+    "permission": "Captures only when you ask and saves to Pictures\\Screenshots",
+    "offline": true
+  },
+  {
+    "id": "timer",
+    "title": "Set a timer",
+    "example": "Set a timer for 1 hour and 20 minutes",
+    "greek": "Χρονόμετρο για είκοσι πέντε λεπτά",
+    "permission": "Local timer and notification",
+    "offline": true
+  },
+  {
+    "id": "stopwatch",
+    "title": "Use a stopwatch",
+    "example": "Start a stopwatch",
+    "greek": "Ξεκίνα το stopwatch",
+    "permission": "Local stopwatch while Talby runs",
+    "offline": true
+  },
+  {
+    "id": "reminder",
+    "title": "Remember something",
+    "example": "Remind me in five minutes to drink water",
+    "greek": "Υπενθύμισε σε πέντε λεπτά να πιω νερό",
+    "permission": "Local reminder and notification",
+    "offline": true
+  },
+  {
+    "id": "timer-list",
+    "title": "Check your timers",
+    "example": "Show my timers",
+    "greek": "Δείξε τα χρονόμετρα",
+    "permission": "Read local timers",
+    "offline": true
+  },
+  {
+    "id": "timer-control",
+    "title": "Pause, resume or extend a timer",
+    "example": "Add 5 minutes to my timer",
+    "greek": "Πρόσθεσε 5 λεπτά στο χρονόμετρο",
+    "permission": "Change local timers",
+    "offline": true
+  },
+  {
+    "id": "timer-cancel",
+    "title": "Cancel timers",
+    "example": "Cancel all timers",
+    "greek": "Ακύρωσε όλα τα χρονόμετρα",
+    "permission": "Cancel local timers",
+    "offline": true
+  },
+  {
+    "id": "file",
+    "title": "Read a file you choose",
+    "example": "Read a file",
+    "greek": "Διάβασε ένα αρχείο",
+    "permission": "File picker; text files up to 256 KB",
+    "offline": true
+  },
+  {
+    "id": "analyze",
+    "title": "Calculate a table summary",
+    "example": "Analyze this CSV",
+    "greek": "Ανάλυσε το αρχείο",
+    "permission": "Read the selected table locally",
+    "offline": true
+  },
+  {
+    "id": "report",
+    "title": "Create a PDF report",
+    "example": "Create a PDF report",
+    "greek": "Φτιάξε αναφορά PDF",
+    "permission": "Choose where to save a PDF",
+    "offline": true
+  },
+  {
+    "id": "note",
+    "title": "Save a note",
+    "example": "Save note Call the designer tomorrow",
+    "greek": "Σημείωση: Να καλέσω τον σχεδιαστή",
+    "permission": "Choose where to save a text note",
+    "offline": true
+  },
+  {
+    "id": "export",
+    "title": "Export a conversation",
+    "example": "Export conversation",
+    "greek": "Εξαγωγή συνομιλίας",
+    "permission": "Choose where to save Markdown",
+    "offline": true
+  },
+  {
+    "id": "search",
+    "title": "Start a web search",
+    "example": "Search for local speech recognition",
+    "greek": "Αναζήτησε τοπική αναγνώριση φωνής",
+    "permission": "Open Google Search in your browser",
+    "offline": false
+  },
+  {
+    "id": "mic-off",
+    "title": "Pause voice activation",
+    "example": "Turn off microphone",
+    "greek": "Κλείσε το μικρόφωνο",
+    "permission": "Stop the local audio worker",
+    "offline": true
+  },
+  {
+    "id": "folder-connections",
+    "title": "Show connected folders",
+    "example": "Show connected folders",
+    "greek": "Δείξε μου τους συνδεδεμένους φακέλους",
+    "permission": "Inspect this profile’s folder grants",
+    "offline": true
+  },
+  {
+    "id": "folder-list",
+    "title": "Browse an allowed folder",
+    "example": "List files in \"Project\"",
+    "greek": "Δείξε μου τα αρχεία στον φάκελο \"Έργο\"",
+    "permission": "Read access to the named connected folder",
+    "offline": true
+  },
+  {
+    "id": "folder-find",
+    "title": "Find files in a connected folder",
+    "example": "Find files matching \".csv\" in \"Project\"",
+    "greek": "Βρες αρχεία που ταιριάζουν με \".csv\" στον φάκελο \"Έργο\"",
+    "permission": "Read filenames at the top level of the named connected folder",
+    "offline": true
+  },
+  {
+    "id": "folder-report",
+    "title": "Create a combined PDF report",
+    "example": "Create a combined CSV report from \"Project\"",
+    "greek": "Φτιάξε ενιαία αναφορά CSV από τον φάκελο \"Έργο\"",
+    "permission": "Read up to eight CSV or TSV files and choose the PDF save location",
+    "offline": true
+  },
+  {
+    "id": "folder-brief",
+    "title": "Draft a brief from notes",
+    "example": "Create a weekly brief from Project",
+    "greek": "Φτιάξε εβδομαδιαία αναφορά από τον φάκελο Έργο",
+    "permission": "Read TXT or Markdown notes in a connected folder and choose where to save the PDF",
+    "offline": true
+  },
+  {
+    "id": "folder-reconcile",
+    "title": "Reconcile two tables",
+    "example": "Reconcile budget.csv and actual.csv by ID in Project",
+    "greek": "Σύγκρινε budget.csv και actual.csv με βάση ID στον φάκελο Έργο",
+    "permission": "Read two CSV or TSV files in a connected folder and choose where to save the PDF",
+    "offline": true
+  },
+  {
+    "id": "folder-read",
+    "title": "Read from a connected folder",
+    "example": "Read \"report.csv\" from \"Project\"",
+    "greek": "Διάβασε \"report.csv\" από τον φάκελο \"Έργο\"",
+    "permission": "Read access; UTF-8 text up to 256 KB",
+    "offline": true
+  },
+  {
+    "id": "folder-create",
+    "title": "Create a note in an allowed folder",
+    "example": "Save note \"Hello\" as \"note.txt\" in \"Project\"",
+    "greek": "Αποθήκευσε σημείωση \"Καλημέρα\" ως \"note.txt\" στον φάκελο \"Έργο\"",
+    "permission": "Read & create new files; no replacement or deletion",
+    "offline": true
+  },
+  {
+    "id": "browser-tabs",
+    "title": "Show shared Chrome tabs",
+    "example": "Show shared browser tabs",
+    "greek": "Δείξε τις κοινοποιημένες καρτέλες",
+    "permission": "Only tabs explicitly shared in the Talby extension",
+    "offline": false
+  },
+  {
+    "id": "browser-capture",
+    "title": "Read or save a Chrome page",
+    "example": "Save the shared page as a PDF",
+    "greek": "Αποθήκευσε τη σελίδα ως PDF",
+    "permission": "Use Talby Chrome or a shared tab and choose a save location for PDFs",
+    "offline": false
+  },
+  {
+    "id": "browser-read",
+    "title": "Read a shared page",
+    "example": "Read the shared page",
+    "greek": "Διάβασε τη σελίδα του browser",
+    "permission": "Active-tab read grant; text stays local to this tool",
+    "offline": false
+  },
+  {
+    "id": "browser-click",
+    "title": "Click a page item",
+    "example": "Click browser item 3",
+    "greek": "Πάτησε το στοιχείο 3 του browser",
+    "permission": "Interaction grant and explicit one-time approval",
+    "offline": false
+  },
+  {
+    "id": "browser-type",
+    "title": "Fill an allowed page field",
+    "example": "Type \"Hello\" into browser item 2",
+    "greek": "Γράψε \"Καλημέρα\" στο στοιχείο 2 του browser",
+    "permission": "Interaction grant and one-time approval; protected fields excluded",
+    "offline": false
+  },
+  {
+    "id": "browser-scroll",
+    "title": "Scroll a shared page",
+    "example": "Scroll browser down",
+    "greek": "Κύλησε τον browser κάτω",
+    "permission": "The currently selected shared tab",
+    "offline": false
+  },
+  {
+    "id": "desktop-windows",
+    "title": "Show connected windows",
+    "example": "Show desktop windows",
+    "greek": "Δείξε τα συνδεδεμένα παράθυρα",
+    "permission": "Only windows explicitly connected in Access & extensions",
+    "offline": true
+  },
+  {
+    "id": "desktop-inspect",
+    "title": "Check a window position",
+    "example": "Inspect window 1",
+    "greek": "Έλεγξε το παράθυρο 1",
+    "permission": "Geometry only; no screen-content reading",
+    "offline": true
+  },
+  {
+    "id": "desktop-read",
+    "title": "Read a connected window",
+    "example": "Read window 1",
+    "greek": "Διάβασε το παράθυρο 1",
+    "permission": "“Read and use controls” grant; accessibility text only, never password fields",
+    "offline": true
+  },
+  {
+    "id": "desktop-act",
+    "title": "Use a control in a connected window",
+    "example": "Click control 3 in window 1",
+    "greek": "Πάτησε το στοιχείο 3 στο παράθυρο 1",
+    "permission": "“Read and use controls” grant and your approval for each action",
+    "offline": true
+  },
+  {
+    "id": "desktop-focus",
+    "title": "Focus a connected window",
+    "example": "Focus window 1",
+    "greek": "Εστίασε στο παράθυρο 1",
+    "permission": "Focus & positioning grant; Windows foreground restrictions apply",
+    "offline": true
+  },
+  {
+    "id": "desktop-position",
+    "title": "Position a connected window",
+    "example": "Move window 1 left",
+    "greek": "Μετακίνησε το παράθυρο 1 αριστερά",
+    "permission": "Focus & positioning grant; result checked against actual Windows geometry",
+    "offline": true
+  },
+  {
+    "id": "desktop-split",
+    "title": "Arrange two connected windows",
+    "example": "Split windows 1 and 2",
+    "greek": "Χώρισε τα παράθυρα 1 και 2",
+    "permission": "Both windows need focus & positioning access",
+    "offline": true
+  }
+]

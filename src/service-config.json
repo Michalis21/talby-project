@@ -1,0 +1,10 @@
+{
+  "gatewayOrigin": null,
+  "previewBillingOrigin": "http://127.0.0.1:8787",
+  "firebase": {
+    "projectId": "talby-42614",
+    "authDomain": "talby-42614.firebaseapp.com",
+    "apiKey": "AIzaSyBRUZBDo1thUopoaZ5003s-AyLPxq5iBII",
+    "appId": "1:727193842486:web:cf8271a72836a431bab997"
+  }
+}

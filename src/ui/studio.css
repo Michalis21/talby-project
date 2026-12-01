@@ -1,0 +1,569 @@
+/* ==========================================================================
+   Talby studio layer: Organic Intelligence (loaded last, app and pill).
+   One system for every surface. Earlier layers keep their structure; this
+   file owns type, colour, surfaces, rhythm and motion. Tokens first, then
+   surfaces in the order a person meets them.
+   ========================================================================== */
+
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("assets/instrument-serif-latin-400-normal.woff2") format("woff2");
+  font-weight: 400; font-style: normal; font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("assets/instrument-serif-latin-ext-400-normal.woff2") format("woff2");
+  font-weight: 400; font-style: normal; font-display: swap;
+  unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("assets/instrument-serif-latin-400-italic.woff2") format("woff2");
+  font-weight: 400; font-style: italic; font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* --------------------------------------------------------------------------
+   1. Tokens
+   Semantic names are the contract. The older --talby-* names are mapped onto
+   them so every earlier layer follows one palette.
+   -------------------------------------------------------------------------- */
+:root {
+  /* Palette: atmospheric sky, muted forest, sea, warm paper. */
+  --oi-sky-100: #e9f0f1;
+  --oi-sky-300: #b8cdd4;
+  --oi-sky-500: #6f93a3;
+  --oi-forest-900: #142a1f;
+  --oi-forest-800: #1d3a2b;
+  --oi-forest-700: #24473a;
+  --oi-forest-600: #2f5a45;
+  --oi-moss-200: #dbe5d6;
+  --oi-moss-100: #e9efe4;
+  --oi-paper-50: #fcfcf8;
+  --oi-paper-100: #f6f6ef;
+  --oi-paper-200: #eef0e7;
+  --oi-stone-400: #9aa79d;
+  --oi-sea-700: #205a70;
+
+  /* Semantic */
+  --oi-bg: var(--oi-paper-100);
+  --oi-bg-2: var(--oi-paper-200);
+  --oi-surface: var(--oi-paper-50);
+  --oi-surface-raised: #ffffff;
+  --oi-surface-sunken: #eef1ea;
+  --oi-glass: rgb(252 252 248 / .78);
+  --oi-text: #15281e;
+  --oi-text-2: #34483c;
+  --oi-text-muted: #56685c;
+  --oi-action: var(--oi-forest-700);
+  --oi-action-hover: var(--oi-forest-800);
+  --oi-on-action: #fbfbf4;
+  --oi-action-2: transparent;
+  --oi-action-2-border: #b9c6b8;
+  --oi-accent: var(--oi-sea-700);
+  --oi-border: #cdd6ca;
+  --oi-divider: #e0e5dc;
+  --oi-success: #2c6a43;
+  --oi-warning: #7a5113;
+  --oi-error: #9a362d;
+  --oi-focus: #1e5b73;
+  --oi-disabled: #96a398;
+  --oi-processing: var(--oi-sea-700);
+  --oi-voice: #2d7a50;
+  --oi-permission: #7a5113;
+  --oi-selected: #e3ebde;
+
+  /* Shape and depth */
+  --oi-r-sm: 8px;
+  --oi-r-md: 12px;
+  --oi-r-lg: 20px;
+  --oi-r-pill: 999px;
+  --oi-shadow-1: 0 1px 2px rgb(21 40 30 / .06);
+  --oi-shadow-2: 0 1px 2px rgb(21 40 30 / .05), 0 14px 36px -14px rgb(21 40 30 / .22);
+  --oi-shadow-3: 0 2px 6px rgb(21 40 30 / .06), 0 30px 70px -24px rgb(21 40 30 / .32);
+
+  /* Space: 4-point scale */
+  --oi-1: 4px; --oi-2: 8px; --oi-3: 12px; --oi-4: 16px; --oi-5: 24px; --oi-6: 32px; --oi-7: 48px; --oi-8: 64px;
+
+  /* Type */
+  --oi-sans: "Inter Tight", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --oi-serif: "Instrument Serif", "Iowan Old Style", Georgia, serif;
+  --oi-step: var(--personal-text-step, 0px);
+
+  /* Motion: one curve, three durations */
+  --oi-ease: cubic-bezier(.2, .7, .2, 1);
+  --oi-fast: 160ms;
+  --oi-base: 240ms;
+  --oi-slow: 420ms;
+
+  /* Older names, one palette */
+  --talby-text: var(--oi-text);
+  --talby-muted: var(--oi-text-muted);
+  --talby-button: var(--oi-action);
+  --talby-button-hover: var(--oi-action-hover);
+  --talby-signal: var(--oi-accent);
+  --talby-line: var(--oi-border);
+  --talby-caution: var(--oi-warning);
+  --talby-negative: var(--oi-error);
+  --talby-positive: var(--oi-success);
+  --talby-processing: var(--oi-processing);
+  --talby-listening: var(--oi-voice);
+  --talby-surface: var(--oi-surface);
+  --talby-raised: var(--oi-surface-raised);
+  --talby-active: var(--oi-selected);
+  --talby-hover: #e6ece2;
+}
+
+/* --------------------------------------------------------------------------
+   2. Type and focus
+   -------------------------------------------------------------------------- */
+body.nocturne-app, body.pill-page { font-family: var(--oi-sans); color: var(--oi-text); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+:root body.nocturne-app :focus-visible { outline: 2px solid var(--oi-focus); outline-offset: 2px; }
+:root body.nocturne-app ::selection { background: #cfe0d3; color: var(--oi-forest-900); }
+
+/* Display moments use the serif. Interface text never does. */
+:root body.nocturne-app #modal #modal-title {
+  font-family: var(--oi-serif);
+  font-weight: 400;
+  font-size: calc(30px + var(--oi-step) * 1.5);
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+  color: var(--oi-text);
+}
+
+/* --------------------------------------------------------------------------
+   3. Conversation
+   -------------------------------------------------------------------------- */
+:root body.nocturne-app #thread .message { gap: var(--oi-2); }
+:root body.nocturne-app #thread .message.assistant .mini-brand { display: none; }
+:root body.nocturne-app #thread .message.assistant .message-body {
+  border: 0;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+:root body.nocturne-app #thread .message.assistant .message-text {
+  border: 0;
+  padding: 0;
+  max-width: 68ch;
+  font-size: calc(15.5px + var(--oi-step));
+  line-height: 1.62;
+  color: var(--oi-text);
+}
+:root body.nocturne-app #thread .message.assistant::before { display: none; }
+:root body.nocturne-app #thread .message.user .message-text {
+  background: var(--oi-surface-raised);
+  border: 1px solid var(--oi-divider);
+  border-radius: 18px 18px 6px 18px;
+  padding: 10px 16px;
+  box-shadow: var(--oi-shadow-1);
+  font-size: calc(15px + var(--oi-step));
+  line-height: 1.5;
+  color: var(--oi-text);
+}
+:root body.nocturne-app #thread .message.user .message-body { background: none; border: 0; padding: 0; box-shadow: none; }
+
+/* Rich answers: lists and paragraphs from rich-text.js */
+:root body.nocturne-app .message-text.rich > * { margin: 0; }
+:root body.nocturne-app .message-text.rich > * + * { margin-top: .7em; }
+:root body.nocturne-app .message-text.rich :is(ul, ol) { padding-inline-start: 1.3em; }
+:root body.nocturne-app .message-text.rich li + li { margin-top: .3em; }
+:root body.nocturne-app .message-text.rich ul > li::marker { color: var(--oi-stone-400); }
+:root body.nocturne-app .message-text.rich ol > li::marker { color: var(--oi-text-muted); font-variant-numeric: tabular-nums; }
+:root body.nocturne-app .message-text.rich strong { font-weight: 640; }
+
+:root body.nocturne-app #thread :is(.message-time, .message-route, .message-meta) {
+  font-size: calc(12px + var(--oi-step));
+  color: var(--oi-text-muted);
+}
+
+/* Quick actions: quiet text chips, one row, no arrows. */
+:root body.nocturne-app .quick-action-dock { gap: var(--oi-2); flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-block: 2px; }
+:root body.nocturne-app .quick-action-dock::-webkit-scrollbar { display: none; }
+:root body.nocturne-app .quick-action-dock .quick-action-card {
+  flex: none;
+  min-height: 36px;
+  padding: 6px 14px 6px 10px;
+  border-radius: var(--oi-r-pill);
+  border: 1px solid var(--oi-border);
+  background: var(--oi-glass);
+  box-shadow: none;
+  gap: var(--oi-2);
+  font-size: calc(13.5px + var(--oi-step));
+  color: var(--oi-text-2);
+  transition: background var(--oi-fast) var(--oi-ease), border-color var(--oi-fast) var(--oi-ease);
+}
+:root body.nocturne-app .quick-action-dock .quick-action-card:hover { background: var(--oi-surface-raised); border-color: var(--oi-stone-400); }
+:root body.nocturne-app .quick-action-dock .quick-action-card :is(.quick-action-arrow, [data-icon="arrow-up-right"], .arrow) { display: none; }
+:root body.nocturne-app .quick-action-dock .quick-action-card b { font-weight: 560; }
+:root body.nocturne-app .quick-action-dock .quick-action-card small { display: none; }
+:root body.nocturne-app .quick-action-dock .quick-action-art { width: 18px; height: 18px; }
+:root body.nocturne-app .quick-action-dock .quick-action-art svg { width: 18px; height: 18px; }
+
+/* Composer */
+:root body.nocturne-app .composer {
+  background: var(--oi-surface-raised);
+  border: 1px solid var(--oi-border);
+  border-radius: var(--oi-r-lg);
+  box-shadow: var(--oi-shadow-2);
+  transition: border-color var(--oi-fast) var(--oi-ease), box-shadow var(--oi-base) var(--oi-ease);
+}
+:root body.nocturne-app .composer:focus-within { border-color: var(--oi-forest-600); box-shadow: 0 0 0 3px rgb(47 90 69 / .14), var(--oi-shadow-2); }
+:root body.nocturne-app .composer #command:focus-visible { outline: 0; }
+
+/* Welcome: spoken examples are the one editorial moment in the workspace. */
+:root body.nocturne-app .welcome .welcome-say-words {
+  font-family: var(--oi-serif);
+  font-weight: 400;
+  letter-spacing: -0.005em;
+  line-height: 1.08;
+  font-size: calc(clamp(26px, 2.9vw, 34px) + var(--oi-step) * 1.5);
+  color: var(--oi-text);
+}
+:root body.nocturne-app .welcome .welcome-say:hover .welcome-say-words { color: var(--oi-forest-600); }
+:root body.nocturne-app .welcome #welcome-say-title {
+  font-size: calc(13px + var(--oi-step));
+  font-weight: 560;
+  color: var(--oi-text-muted);
+  letter-spacing: 0;
+}
+
+/* --------------------------------------------------------------------------
+   4. Dialogs and settings
+   -------------------------------------------------------------------------- */
+:root body.nocturne-app #modal {
+  border-radius: 24px;
+  border: 1px solid rgb(255 255 255 / .7);
+  background: var(--oi-surface);
+  box-shadow: var(--oi-shadow-3);
+}
+:root body.nocturne-app #modal::backdrop { background: rgb(28 46 37 / .28); backdrop-filter: blur(6px); }
+:root body.nocturne-app #modal .dialog-copy { color: var(--oi-text-2); }
+:root body.nocturne-app #modal :is(select, input[type="text"], input[type="search"], textarea) {
+  background: var(--oi-surface-raised);
+  border: 1px solid var(--oi-border);
+  border-radius: var(--oi-r-md);
+  color: var(--oi-text);
+}
+:root body.nocturne-app #modal :is(select, input, textarea):focus-visible { border-color: var(--oi-focus); }
+
+/* Settings map: a quiet index of sections, built by app.js. */
+:root body.nocturne-app .settings-map {
+  position: sticky; top: -1px; z-index: 2;
+  display: flex; flex-wrap: wrap; gap: 4px;
+  margin: 0 0 var(--oi-4); padding: 8px 0;
+  background: var(--oi-surface);
+  border-bottom: 1px solid var(--oi-divider);
+}
+:root body.nocturne-app .settings-map button {
+  flex: none; padding: 6px 12px; border-radius: var(--oi-r-pill);
+  font-size: calc(13px + var(--oi-step)); color: var(--oi-text-2); text-decoration: none;
+}
+:root body.nocturne-app .settings-map button:hover { background: var(--oi-bg-2); color: var(--oi-text); }
+:root body.nocturne-app .settings-map button[aria-current="true"] { background: var(--oi-selected); color: var(--oi-text); font-weight: 560; }
+:root body.nocturne-app #modal .settings-section-title {
+  margin: var(--oi-6) 0 var(--oi-3);
+  font-family: var(--oi-serif); font-weight: 400;
+  font-size: calc(22px + var(--oi-step));
+  color: var(--oi-text);
+  scroll-margin-top: 64px;
+}
+:root body.nocturne-app #modal .settings-section-title:first-of-type { margin-top: var(--oi-3); }
+
+/* Route modes in the Intelligence panel */
+:root body.nocturne-app #route-modes label:has(input:checked) { background: var(--oi-selected); border-color: var(--oi-forest-600); }
+
+/* --------------------------------------------------------------------------
+   5. Pill
+   -------------------------------------------------------------------------- */
+/* A dark forest capsule reads on any wallpaper. One hairline of light on top,
+   a soft drop below, nothing that glows. Text is set for reading at a glance. */
+body.pill-page .desktop-pill .pill-surface {
+  background: linear-gradient(180deg, #2a4a3a, #1b3529 92%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .14), inset 0 0 0 1px rgb(255 255 255 / .06), 0 10px 28px -10px rgb(8 20 14 / .55), 0 2px 6px rgb(8 20 14 / .25);
+}
+body.pill-page .desktop-pill[data-state="error"] .pill-surface { box-shadow: inset 0 1px 0 rgb(255 255 255 / .14), inset 0 0 0 1px rgb(236 160 150 / .5), 0 10px 28px -10px rgb(8 20 14 / .55); }
+body.pill-page .pill-status #pill-label {
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-family: var(--oi-sans); font-size: calc(12px + var(--personal-text-step, 0px)); font-weight: 500; letter-spacing: .01em;
+  color: rgb(234 241 234 / .74);
+}
+body.pill-page .desktop-pill[data-mode="listening"] .pill-status #pill-label { color: #bfe5cc; }
+body.pill-page :is(.pill-history, .pill-question, #pill-review-text), body.pill-page .pill-measure {
+  font-family: var(--oi-sans);
+  font-size: calc(13.5px + var(--personal-text-step, 0px));
+  line-height: calc(20px + var(--personal-text-step, 0px) * 1.4);
+  letter-spacing: 0;
+  color: #f4f7f1;
+}
+body.pill-page .pill-context .pill-context-action {
+  background: rgb(255 255 255 / .08);
+  border: 1px solid rgb(255 255 255 / .22);
+  color: #f4f7f1;
+  border-radius: var(--oi-r-pill);
+  padding-inline: 12px;
+  font-family: var(--oi-sans);
+  font-weight: 500;
+  transition: background var(--oi-fast) var(--oi-ease), border-color var(--oi-fast) var(--oi-ease);
+}
+body.pill-page .pill-context .pill-context-action:hover { background: rgb(255 255 255 / .16); border-color: rgb(255 255 255 / .4); }
+body.pill-page .pill-context .pill-context-action:focus-visible,
+body.pill-page .desktop-pill :is(button, [role="link"]):focus-visible { outline: 2px solid #cfe9d8; outline-offset: 2px; }
+
+/* --------------------------------------------------------------------------
+   6. First-run: intro, personalization, finish
+   -------------------------------------------------------------------------- */
+:root body.nocturne-app #talby-onboarding :is(.onboard-body, .onboard-entry, .onboard-finish) h1 {
+  font-family: var(--oi-serif);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  color: var(--oi-text);
+}
+/* The finish screen sat on the dark legacy stage with dark text. Paper and meadow instead. */
+:root body.nocturne-app #talby-onboarding .onboard-finish {
+  background: linear-gradient(180deg, rgb(246 246 239 / .55), rgb(246 246 239 / .92) 70%), url("assets/meadow.webp") center bottom / cover;
+  color: var(--oi-text);
+}
+:root body.nocturne-app #talby-onboarding .onboard-finish .onboard-wordmark { mix-blend-mode: normal; width: min(240px, 50vw); height: 120px; max-height: none; animation: none; }
+:root body.nocturne-app #talby-onboarding .onboard-finish h1 { font-size: calc(clamp(44px, 6vw, 76px) + var(--oi-step) * 2); }
+:root body.nocturne-app #talby-onboarding .onboard-finish > p { color: var(--oi-text-2); }
+
+/* --------------------------------------------------------------------------
+   7. Motion
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  body.nocturne-app .quick-action-dock .quick-action-card, :root body.nocturne-app .composer { transition: none; }
+}
+html[data-motion="reduce"] body.nocturne-app :is(.quick-action-card, .composer) { transition: none; }
+:root body.nocturne-app .settings-map button { border: 0; background: none; cursor: pointer; font-family: inherit; }
+:root body.nocturne-app .settings-map button:focus-visible { outline-offset: 0; }
+:root body.nocturne-app #modal .dictation-settings .dictation-head .settings-section-title { margin: 0; }
+:root body.nocturne-app #modal .settings-section-title:focus { outline: none; }
+
+/* T/A/L/B/Y: each personalization step is one letter of the name.
+   The current letter is set large; the rail spells the word as progress. */
+:root body.nocturne-app #talby-onboarding .onboard-direction { position: relative; }
+:root body.nocturne-app #talby-onboarding .onboard-direction .onboard-letter {
+  display: block;
+  font-family: var(--oi-serif);
+  font-weight: 400;
+  font-size: clamp(120px, 17vw, 232px);
+  line-height: .8;
+  letter-spacing: 0;
+  color: var(--oi-forest-700);
+  opacity: .9;
+  margin: 0 0 var(--oi-4) -.04em;
+  text-align: start;
+  animation: oi-letter-in var(--oi-slow) var(--oi-ease) both;
+}
+:root body.nocturne-app #talby-onboarding .onboard-direction .onboard-eyebrow {
+  font-size: calc(13px + var(--oi-step));
+  font-weight: 560;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--oi-text-muted);
+  margin: 0 0 var(--oi-2);
+}
+:root body.nocturne-app #talby-onboarding .onboard-body h1 { font-size: calc(clamp(38px, 4.4vw, 60px) + var(--oi-step) * 2); line-height: 1.02; margin: 0 0 var(--oi-3); }
+:root body.nocturne-app #talby-onboarding .onboard-rail { display: flex; gap: 14px; margin: var(--oi-6) 0 var(--oi-2); }
+:root body.nocturne-app #talby-onboarding .onboard-rail span[aria-hidden] {
+  width: auto; height: auto; background: none; border-radius: 0;
+  font-family: var(--oi-serif); font-size: calc(26px + var(--oi-step)); line-height: 1;
+  color: #a3b0a6;
+  transition: color var(--oi-base) var(--oi-ease);
+}
+:root body.nocturne-app #talby-onboarding .onboard-rail .done { color: var(--oi-text-muted); background: none; }
+:root body.nocturne-app #talby-onboarding .onboard-rail .active { width: auto; background: none; color: var(--oi-forest-700); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 8px; }
+:root body.nocturne-app #talby-onboarding .onboard-direction > small { color: var(--oi-text-muted); font-size: calc(12px + var(--oi-step)); }
+:root body.nocturne-app #talby-onboarding .onboard-option { background: var(--oi-glass); border-color: var(--oi-border); border-radius: var(--oi-r-md); color: var(--oi-text); }
+:root body.nocturne-app #talby-onboarding .onboard-option:has(input:checked) { background: var(--oi-surface-raised); border-color: var(--oi-forest-600); box-shadow: 0 0 0 1px var(--oi-forest-600) inset; }
+:root body.nocturne-app #talby-onboarding .onboard-option small { color: var(--oi-text-muted); }
+@keyframes oi-letter-in { from { opacity: 0; transform: translateY(18px); } to { opacity: .9; transform: none; } }
+@media (max-width: 760px) {
+  :root body.nocturne-app #talby-onboarding .onboard-direction .onboard-letter { font-size: 96px; margin-bottom: var(--oi-2); }
+}
+@media (prefers-reduced-motion: reduce) { :root body.nocturne-app #talby-onboarding .onboard-direction .onboard-letter { animation: none; } }
+html[data-motion="reduce"] body.nocturne-app #talby-onboarding .onboard-direction .onboard-letter { animation: none; }
+
+/* --------------------------------------------------------------------------
+   Intelligence: one quiet status line, the six modes as a calm list, usage
+   as figures. Everything shown comes from the router and the local ledger.
+   -------------------------------------------------------------------------- */
+:root body.nocturne-app #modal .intelligence-now {
+  display: flex; align-items: center; gap: 10px;
+  margin: 0 0 var(--oi-5); padding: 10px 14px;
+  border-radius: var(--oi-r-pill); background: var(--oi-bg-2);
+  font-size: calc(13.5px + var(--oi-step)); color: var(--oi-text-2);
+}
+:root body.nocturne-app #modal .intelligence-now .place-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--oi-stone-400); flex: none; }
+:root body.nocturne-app #modal .intelligence-now[data-place="local"] .place-dot { background: var(--oi-success); }
+:root body.nocturne-app #modal .intelligence-now[data-place="cloud"] .place-dot { background: var(--oi-accent); }
+
+:root body.nocturne-app #modal #route-modes { border: 0; padding: 0; margin: 0; }
+:root body.nocturne-app #modal #route-modes legend { font-size: calc(13px + var(--oi-step)); font-weight: 600; color: var(--oi-text-muted); margin-bottom: var(--oi-2); padding: 0; }
+:root body.nocturne-app #modal #route-modes label {
+  border: 1px solid var(--oi-divider); background: var(--oi-surface-raised);
+  border-radius: var(--oi-r-md); padding: 12px 14px; box-shadow: none;
+  transition: border-color var(--oi-fast) var(--oi-ease), background var(--oi-fast) var(--oi-ease);
+}
+:root body.nocturne-app #modal #route-modes label:hover { border-color: var(--oi-stone-400); }
+:root body.nocturne-app #modal #route-modes label:has(input:checked) { background: var(--oi-selected); border-color: var(--oi-forest-600); box-shadow: 0 0 0 1px var(--oi-forest-600) inset; }
+:root body.nocturne-app #modal #route-modes input[type="radio"] { accent-color: var(--oi-forest-700); }
+
+:root body.nocturne-app #modal .usage-panel { border: 0; padding: 0; background: none; margin-top: var(--oi-6); }
+:root body.nocturne-app #modal .usage-panel > h3 { font-family: var(--oi-serif); font-weight: 400; font-size: calc(24px + var(--oi-step)); margin: 0 0 var(--oi-3); }
+:root body.nocturne-app #modal .usage-period { padding: var(--oi-4) 0; border-top: 1px solid var(--oi-divider); }
+:root body.nocturne-app #modal .usage-period h4 { margin: 0 0 var(--oi-3); font-size: calc(13px + var(--oi-step)); font-weight: 600; color: var(--oi-text-muted); }
+:root body.nocturne-app #modal .usage-figures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--oi-4); margin: 0 0 var(--oi-4); }
+:root body.nocturne-app #modal .usage-figure { min-width: 0; }
+:root body.nocturne-app #modal .usage-figure dt { font-size: calc(12px + var(--oi-step)); color: var(--oi-text-muted); margin-bottom: 2px; }
+:root body.nocturne-app #modal .usage-figure dd { margin: 0; }
+:root body.nocturne-app #modal .usage-figure b { display: block; font-size: calc(22px + var(--oi-step)); font-weight: 500; letter-spacing: -.01em; font-variant-numeric: tabular-nums; color: var(--oi-text); line-height: 1.2; }
+:root body.nocturne-app #modal .usage-figure small { display: block; font-size: calc(12px + var(--oi-step)); color: var(--oi-text-muted); }
+:root body.nocturne-app #modal .usage-split-bar { display: flex; height: 6px; margin: 0 0 6px; border-radius: 3px; overflow: hidden; background: var(--oi-divider); gap: 2px; }
+:root body.nocturne-app #modal .usage-split-bar i { display: block; height: 100%; }
+:root body.nocturne-app #modal .usage-split-bar i.local { background: var(--oi-success); }
+:root body.nocturne-app #modal .usage-split-bar i.cloud { background: var(--oi-accent); }
+:root body.nocturne-app #modal .usage-bars li { font-size: calc(13px + var(--oi-step)); }
+:root body.nocturne-app #modal .usage-bar i { background: var(--oi-forest-600); }
+:root body.nocturne-app #modal .usage-fineprint { font-size: calc(12px + var(--oi-step)); color: var(--oi-text-muted); }
+@media (max-width: 560px) {
+  :root body.nocturne-app #modal .usage-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+:root body.nocturne-app #modal .usage-legend { display: flex; gap: var(--oi-4); margin: 0 0 var(--oi-4); font-size: calc(12px + var(--oi-step)); color: var(--oi-text-muted); }
+:root body.nocturne-app #modal .usage-legend span::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-inline-end: 6px; vertical-align: 1px; }
+:root body.nocturne-app #modal .usage-legend .local::before { background: var(--oi-success); }
+:root body.nocturne-app #modal .usage-legend .cloud::before { background: var(--oi-accent); }
+:root body.nocturne-app #modal .engine-panel { margin-top: var(--oi-6); padding-top: var(--oi-4); border-top: 1px solid var(--oi-divider); }
+:root body.nocturne-app #modal .engine-panel > h3 { font-family: var(--oi-serif); font-weight: 400; font-size: calc(24px + var(--oi-step)); margin: 0 0 var(--oi-3); }
+:root body.nocturne-app #modal .engine-choice { display: grid; gap: 6px; margin-bottom: var(--oi-3); }
+:root body.nocturne-app #modal .engine-choice label { display: flex; align-items: baseline; gap: 10px; padding: 10px 14px; border: 1px solid var(--oi-divider); border-radius: var(--oi-r-md); background: var(--oi-surface-raised); font-size: calc(14px + var(--oi-step)); }
+:root body.nocturne-app #modal .engine-choice label:has(input:checked) { border-color: var(--oi-forest-600); background: var(--oi-selected); }
+:root body.nocturne-app #modal .engine-choice label:has(input:disabled) { color: var(--oi-text-muted); }
+:root body.nocturne-app #modal .engine-choice small { color: var(--oi-text-muted); font-size: calc(12px + var(--oi-step)); }
+:root body.nocturne-app #modal .engine-choice input { accent-color: var(--oi-forest-700); }
+:root body.nocturne-app #modal .model-details { margin-top: var(--oi-5); padding-top: var(--oi-4); border-top: 1px solid var(--oi-divider); }
+:root body.nocturne-app #modal .model-details summary { cursor: pointer; font-weight: 600; font-size: calc(14px + var(--oi-step)); }
+
+/* Short windows (a 768 px laptop, or a window with the AI offer showing): the examples
+   stay, the decorative wordmark goes and the spacing tightens so nothing scrolls. */
+@media (max-height: 860px) {
+  :root body.nocturne-app .welcome .welcome-lockup { display: none; }
+  :root body.nocturne-app .welcome .welcome-says { gap: 6px; }
+  :root body.nocturne-app .welcome .welcome-say-words { font-size: calc(clamp(22px, 2.3vw, 28px) + var(--oi-step) * 1.5); }
+  :root body.nocturne-app .welcome { padding-block: 8px; }
+}
+
+/* Section titles inside every dialog share one voice. */
+:root body.nocturne-app #modal h3 {
+  font-family: var(--oi-serif);
+  font-weight: 400;
+  font-size: calc(22px + var(--oi-step));
+  letter-spacing: -0.005em;
+  line-height: 1.15;
+  color: var(--oi-text);
+  text-transform: none;
+}
+
+/* Narrow windows: quick actions stay one-line chips that scroll sideways. */
+@media (max-width: 640px) {
+  :root body.nocturne-app .quick-action-dock .quick-action-card {
+    flex-direction: row; align-items: center; min-height: 36px; height: auto;
+    padding: 6px 12px 6px 10px; min-width: 0; width: auto;
+  }
+  :root body.nocturne-app .quick-action-dock .quick-action-card b { font-size: calc(13px + var(--oi-step)); white-space: nowrap; }
+}
+@media (max-height: 800px) {
+  :root body.nocturne-app .welcome .welcome-say-words { font-size: calc(22px + var(--oi-step) * 1.5); }
+  :root body.nocturne-app .welcome .welcome-say-result { font-size: calc(12.5px + var(--oi-step)); margin-top: 0; }
+  :root body.nocturne-app .welcome .welcome-says { gap: 2px; margin-block: 4px 8px; }
+  :root body.nocturne-app #ai-setup #ai-setup-detail { display: none; }
+  :root body.nocturne-app #ai-setup { padding-block: 8px; }
+  :root body.nocturne-app .welcome :is(.welcome-actions, .welcome-routines, #welcome-line) { margin-block: 8px 0; }
+  :root body.nocturne-app .welcome .welcome-actions :is(.primary-button, .secondary-button) { min-height: calc(36px + var(--oi-step) * 2); }
+}
+:root body.nocturne-app .calendar-icon > small { color: var(--oi-text-muted); }
+/* Small windows: the letter stays, smaller, so the question reaches the first screen. */
+@media (max-width: 760px), (max-height: 640px) {
+  :root body.nocturne-app #talby-onboarding .onboard-direction .onboard-letter { font-size: 64px; margin-bottom: 4px; }
+  :root body.nocturne-app #talby-onboarding .onboard-body h1 { font-size: calc(32px + var(--oi-step) * 2); }
+  :root body.nocturne-app #talby-onboarding .onboard-rail { margin: var(--oi-3) 0 0; gap: 10px; }
+  :root body.nocturne-app #talby-onboarding .onboard-rail span[aria-hidden] { font-size: calc(20px + var(--oi-step)); }
+  :root body.nocturne-app #talby-onboarding .onboard-subtitle { margin-block: 4px 8px; }
+  :root body.nocturne-app #talby-onboarding .onboard-body { padding-block: 16px; gap: 16px; }
+}
+/* Welcome fit. app.js measures the conversation area itself (whatever the window frame,
+   taskbar, AI offer or text size leave) and raises data-fit one step at a time until
+   nothing scrolls. Each step removes the least important line first. */
+:root body.nocturne-app #thread[data-fit] .welcome .welcome-say-result { display: none; }
+:root body.nocturne-app #thread[data-fit] .welcome .welcome-says { gap: 6px; }
+:root body.nocturne-app #thread:is([data-fit="2"],[data-fit="3"],[data-fit="4"],[data-fit="5"],[data-fit="6"],[data-fit="7"]) .welcome #welcome-line { display: none; }
+:root body.nocturne-app #thread:is([data-fit="3"],[data-fit="4"],[data-fit="5"],[data-fit="6"],[data-fit="7"]) .welcome .welcome-says > li:nth-child(n+3) { display: none; }
+:root body.nocturne-app #thread:is([data-fit="4"],[data-fit="5"],[data-fit="6"],[data-fit="7"]) .welcome .welcome-routines { display: none; }
+:root body.nocturne-app #thread:is([data-fit="5"],[data-fit="6"],[data-fit="7"]) .welcome .welcome-says > li:nth-child(n+2) { display: none; }
+:root body.nocturne-app #thread:is([data-fit="6"],[data-fit="7"]) .welcome { padding-block: 0; }
+:root body.nocturne-app #thread:is([data-fit="6"],[data-fit="7"]) .welcome .welcome-says { margin-block: 0 4px; }
+:root body.nocturne-app #thread:is([data-fit="6"],[data-fit="7"]) .welcome :is(.welcome-actions, .welcome-routines, #welcome-line) { margin-block: 4px 0; }
+:root body.nocturne-app #thread[data-fit="7"] .welcome #welcome-say-title { display: none; }
+:root body.nocturne-app #thread[data-fit="7"] .welcome .welcome-say-words { font-size: calc(20px + var(--oi-step) * 1.25); line-height: 1.15; }
+:root body.nocturne-app #thread[data-fit="7"] .welcome .welcome-actions :is(.primary-button, .secondary-button) { min-height: calc(32px + var(--oi-step) * 2); }
+
+/* Pill signals: drawn in light on the dark capsule so they read at a glance. */
+body.pill-page .pill-wave .wave-crest { stroke: #cdeed8; stroke-width: 1.6; }
+body.pill-page .pill-wave .wave-echo { stroke: #9cc7d6; opacity: .55; }
+/* Thinking and working: a light bead travels the track for as long as the work lasts,
+   so a long task never looks stalled. Reduced motion holds it still in the middle. */
+body.pill-page .desktop-pill:is([data-mode=thinking],[data-mode=working]) .pill-processing { width: 22px; height: 3px; background: rgb(255 255 255 / .18); overflow: hidden; }
+body.pill-page .desktop-pill:is([data-mode=thinking],[data-mode=working]) .pill-processing::after {
+  left: 0; width: 8px; background: #cdeed8;
+  animation: oi-bead 1.1s var(--oi-ease) infinite alternate;
+}
+@keyframes oi-bead { from { transform: translateX(0); } to { transform: translateX(14px); } }
+@media (prefers-reduced-motion: reduce) {
+  body.pill-page .desktop-pill:is([data-mode=thinking],[data-mode=working]) .pill-processing::after { animation: none !important; transform: translateX(7px); }
+}
+html[data-motion="reduce"] body.pill-page .pill-processing::after { animation: none !important; transform: translateX(7px); }
+/* The conversation's opening line is a display moment: the same serif, in italic. */
+:root body.nocturne-app #thread-opening { font-family: var(--oi-serif); font-style: italic; font-size: calc(17px + var(--oi-step)); letter-spacing: 0; color: var(--oi-text-muted); }
+
+/* Account rights: tucked away, never louder than the plan itself. */
+.account-rights{margin-top:var(--oi-4);padding-top:var(--oi-3);border-top:1px solid var(--oi-divider)}
+.account-rights summary{cursor:pointer;color:var(--oi-text-2);font-weight:600}
+.account-rights summary:focus-visible{outline:2px solid var(--oi-focus);outline-offset:3px;border-radius:4px}
+.account-rights .dialog-actions{justify-content:flex-start;margin-top:var(--oi-2)}
+.text-button.danger{color:var(--oi-error)}
+.text-button.danger:hover{color:var(--oi-error);text-decoration:underline}
+
+/* Short windows (Windows at 125% on a 768 px screen leaves about 576 px): the side rail keeps
+   the conversation list and microphone status usable by dropping the decorative turtle first. */
+@media (max-height: 620px) {
+  :root body.nocturne-app .companion-area { display: none; }
+}
+
+/* About: updates and feedback (r6.1) */
+.about-updates,.about-feedback{border-top:1px solid var(--oi-divider,#e6e2da);margin-top:18px;padding-top:14px}
+.about-updates .settings-section-title,.about-feedback .settings-section-title{margin:0 0 6px;font-size:14px}
+.check-row{display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.45;margin:10px 0;cursor:pointer}
+.check-row input{margin-top:2px;width:18px;height:18px;flex-shrink:0}
+.field-label{display:block;font-size:13px;font-weight:600;margin:8px 0 6px}
+.feedback-message{width:100%;box-sizing:border-box;min-height:110px;resize:vertical;font:inherit;font-size:14px;line-height:1.5;padding:10px 12px;border:1px solid var(--oi-divider,#ddd8ce);border-radius:12px;background:#fffdf9}
+.feedback-message:focus-visible,.check-row input:focus-visible,.feedback-preview summary:focus-visible{outline:2px solid var(--oi-focus,#2a8f7f);outline-offset:2px}
+.feedback-preview{margin:6px 0 4px;font-size:13px}
+.feedback-preview summary{cursor:pointer;min-height:32px;display:flex;align-items:center}
+.feedback-preview pre{max-height:220px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px;line-height:1.5;background:#f6f3ee;border-radius:10px;padding:10px;margin:6px 0 0}
+.about-updates .dialog-actions,.about-feedback .dialog-actions{flex-wrap:wrap}
+
+/* Your Talby data (r6.5) */
+.about-profile{border-top:1px solid var(--oi-divider,#e6e2da);margin-top:18px;padding-top:14px}
+.about-profile .settings-section-title{margin:0 0 6px;font-size:14px}
+.profile-path{display:block;font-size:12px;line-height:1.45;color:var(--oi-text-2,#5c625e);overflow-wrap:anywhere;font-family:ui-monospace,"Cascadia Mono",Consolas,monospace}
+.profile-problem{color:var(--oi-error,#a3352b);font-weight:600}
+.profile-options{border:0;margin:12px 0 4px;padding:0;display:grid;gap:8px}
+.profile-option{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1px solid var(--oi-divider,#ddd8ce);border-radius:14px;cursor:pointer;min-height:44px}
+.profile-option:has(input:checked){border-color:var(--oi-focus,#2a8f7f);background:rgb(42 143 127 / .06)}
+.profile-option input{margin-top:3px;width:18px;height:18px;flex-shrink:0}
+.profile-option input:focus-visible{outline:2px solid var(--oi-focus,#2a8f7f);outline-offset:2px}
+.profile-option b{display:block;font-size:14px}
+.profile-meta{display:block;font-size:12px;color:var(--oi-text-2,#5c625e);margin:2px 0}
+.profile-actions{flex-wrap:wrap;margin-bottom:4px}

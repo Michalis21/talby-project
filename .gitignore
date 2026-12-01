@@ -1,0 +1,19 @@
+node_modules/
+release/
+installed/
+.runtime/
+.voice-runtime/
+.voice-model/
+.talby-data/
+.env
+*.log
+__pycache__/
+
+.local-ai/
+# Internal continuation notes are not part of the source handoff.
+docs/CONTINUATION_STATE.md
+.firecrawl/
+server/data/
+.test-work/
+.pytest_cache/
+*.pyc

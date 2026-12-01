@@ -1,0 +1,120 @@
+'use strict';
+// Voice control of running apps' windows: switch to, minimize, maximize, restore
+// and close, for a named app or "this window". Side-by-side positioning stays with
+// the connected-window flow (desktop-commands), which asks for window access first. Talby asks Windows
+// to do it through TalbySystemHost and reads the window state back. Closing asks
+// the app to close normally, so it can still ask to save; Talby never forces it.
+const {apps}=require('./app-catalog.cjs');
+
+const OPS=Object.freeze(['focus','minimize','maximize','restore','close','list']);
+const fold=v=>String(v).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim();
+// Spoken names for common apps that are not in the launch catalogue.
+const KNOWN=Object.freeze({
+  'vs code':['code'],'vscode':['code'],'visual studio code':['code'],'code':['code'],'visual studio':['devenv'],
+  'teams':['ms-teams','teams'],'microsoft teams':['ms-teams','teams'],'outlook':['olk','outlook'],'slack':['slack'],'discord':['discord'],
+  'whatsapp':['whatsapp','whatsapp.root'],'telegram':['telegram'],'zoom':['zoom'],'firefox':['firefox'],'opera':['opera'],'brave':['brave'],
+  'file explorer':['explorer'],'explorer':['explorer'],'files':['explorer'],'αρχεια':['explorer'],'photoshop':['photoshop'],'illustrator':['illustrator'],
+  'figma':['figma'],'notion':['notion'],'obsidian':['obsidian'],'steam':['steam'],'vlc':['vlc'],'onenote':['onenote'],'terminal':['windowsterminal'],
+  'settings':['systemsettings'],'task manager':['taskmgr'],'acrobat':['acrobat','acrord32'],'adobe reader':['acrord32','acrobat'],
+});
+// Display names where capitalising the process name reads wrong.
+const LABELS=Object.freeze({code:'VS Code',devenv:'Visual Studio','ms-teams':'Teams',teams:'Teams',olk:'Outlook',outlook:'Outlook',whatsapp:'WhatsApp','whatsapp.root':'WhatsApp',vlc:'VLC',onenote:'OneNote',windowsterminal:'Terminal',systemsettings:'Settings',taskmgr:'Task Manager',acrord32:'Adobe Reader',acrobat:'Adobe Acrobat',explorer:'File Explorer'});
+const titleCase=v=>String(v).replace(/(^|\s)\p{L}/gu,c=>c.toLocaleUpperCase());
+function processesFor(name){
+  const n=fold(name).replace(/^(?:the|my|το|τον|την|τη)\s+/,'').replace(/\s+(?:app|application|window|εφαρμογη|παραθυρο)$/,'');
+  for(const [key,app] of Object.entries(apps))if(app.aliases.includes(n)||fold(app.name)===n||key===n)return {label:app.name,processes:[...app.processes]};
+  if(Object.hasOwn(KNOWN,n))return {label:LABELS[KNOWN[n][0]]||titleCase(n),processes:[...KNOWN[n]]};
+  return {label:name,processes:[n.replace(/\s+/g,'')],guess:true};
+}
+
+// Friendly name for a process: "chrome" -> "Google Chrome" when the catalogue knows it.
+function labelFor(processName){
+  const p=fold(processName||'');
+  for(const app of Object.values(apps))if(app.processes.map(fold).includes(p))return app.name;
+  if(Object.hasOwn(LABELS,p))return LABELS[p];
+  for(const [key,list] of Object.entries(KNOWN))if(list.includes(p))return titleCase(key);
+  return processName?titleCase(processName):'App';
+}
+const THIS='(?:this|that|the current|the|my current|current)(?: active)? window|it|this|that|το παραθυρο(?: αυτο)?|αυτο(?: το παραθυρο)?';
+function parseWindowCommand(s){
+  s=s.replace(/[.!?;]+$/,'').trim();
+  const CURRENT=new RegExp(`^(?:${THIS})$`);
+  const app=raw=>{const name=String(raw||'').trim().replace(/^(?:the|my|το|τον|την|τη|τα)\s+/,'').trim();return name&&!CURRENT.test(name)&&!CURRENT.test(String(raw).trim())&&!/^(?:window|παραθυρο)$/.test(name)?{app:name.slice(0,60)}:{target:'current'};};
+  let m;
+  if(/^(?:show|list|what are)(?: me)?(?: all)? (?:my |the )?(?:open|running) (?:windows|apps|applications|programs)$|^(?:show|list)(?: me)? (?:all )?my windows$|^(?:what|which) (?:windows|apps|programs) (?:are|do i have) (?:open|running)$|^(?:δειξε|ποια ειναι)(?: μου)? (?:τα )?(?:ανοιχτα|ανοικτα) (?:παραθυρα|προγραμματα|εφαρμογες)$/.test(s))return {type:'window',op:'list'};
+  if((m=s.match(/^(?:switch|go|change) (?:back )?to (.+)$|^(?:bring up|jump to) (.+)$|^(?:αλλαξε|πηγαινε|γυρνα) (?:στο|στον|στην|στα) (.+)$/))){const name=m[1]||m[2]||m[3];
+    // "switch to dictation mode", "switch my keyboard…" are other commands.
+    if(/mode$|\bsleep$|\bbed$|keyboard|πληκτρολογιο|λειτουργια|greek|english|ελληνικα|αγγλικα|dark|light/.test(name))return null;return {type:'window',op:'focus',...app(name)};}
+  if((m=s.match(new RegExp(`^(?:minimi[sz]e|hide) (${THIS}|.+?)$|^(?:ελαχιστοποιησε|κρυψε) (${THIS}|.+?)$`))))return {type:'window',op:'minimize',...app(m[1]||m[2])};
+  if((m=s.match(new RegExp(`^(?:maximi[sz]e|make (?:full ?screen|bigger)|full ?screen) (${THIS}|.+?)$|^(?:μεγιστοποιησε|μεγαλωσε) (${THIS}|.+?)$`))))return {type:'window',op:'maximize',...app(m[1]||m[2])};
+  if((m=s.match(/^(?:restore|unminimi[sz]e|bring back|bring (.+?) back)(?: (.+))?$|^(?:επαναφερε|φερε πισω) (.+)$/))){const name=m[1]||m[2]||m[3];return {type:'window',op:'restore',...app(name)};}
+  // Side-by-side positioning belongs to the connected-window flow, which checks window access.
+  if((m=s.match(new RegExp(`^(?:put|move|snap|dock) (?:${THIS}) (?:on |to )?(?:the )?(left|right)(?: side| half)?(?: of (?:the |my )?screen)?$|^(?:βαλε|μετακινησε) (?:${THIS}) (?:στα )?(αριστερα|δεξια)$`))))return {type:'desktop-position',index:'current',position:/left|αριστερα/.test(m[1]||m[2])?'left':'right'};
+  // "close Spotify" closes an app; "close that"/"close it" is too vague to guess.
+  if((m=s.match(/^(?:close|quit|exit) (?:the )?(.+?)(?: app| application| window)?$|^(?:κλεισε) (?:το |τον |την )?(.+)$/))){
+    const name=(m[1]||m[2]).trim();
+    if(/^(?:all|everything|tabs?|the tabs.*|this tab|ολα)\b|full ?screen|πληρη οθονη|timer|χρονομετρ|microphone|μικροφωνο|mic$|ηχο|wi-?fi|bluetooth/.test(name))return null;
+    if(/^(?:that|it|this|αυτο)$/.test(name))return {type:'clarify',message:/[Ͱ-Ͽ]/.test(s)?'Ποιο παράθυρο να κλείσω; Πες το όνομα της εφαρμογής.':'Which app should I close? Say its name, for example “Close Spotify”.',clarification:{kind:'command'}};
+    return {type:'window',op:'close',...app(name)};
+  }
+  return null;
+}
+
+function validateWindowStep(step){
+  if(!step||step.type!=='window')return null;
+  if(!OPS.includes(step.op))throw new Error('This window action is not supported.');
+  const keys=Object.keys(step).filter(k=>!['type','op'].includes(k));
+  if(step.op==='list'){if(keys.length)throw new Error('Invalid window action.');return {type:'window',op:'list'};}
+  if(step.app!==undefined){if(typeof step.app!=='string'||!step.app.trim()||step.app.length>60||/[\x00-\x1f]/.test(step.app)||keys.some(k=>k!=='app'))throw new Error('Name the app in up to 60 characters.');return {type:'window',op:step.op,app:step.app.trim()};}
+  if(step.target!=='current'||keys.some(k=>k!=='target'))throw new Error('Name the app or say “this window”.');
+  return {type:'window',op:step.op,target:'current'};
+}
+
+const VERB={focus:'Switched to',minimize:'Minimized',maximize:'Maximized',restore:'Restored'};
+// Finds "this window": the app window the person was using, asked for only when an action
+// needs it. Talby is usually in front by then, so it takes the first app window below Talby
+// (Windows lists windows front to back). It is never asked for when Talby is summoned,
+// because starting the helper at that moment can stop Windows from handing focus over.
+async function findUserWindow(host,{talbyPid=process.pid,signal}={}){
+  if(!host)return null;
+  try{const fg=(await host.call({action:'foreground'},{signal,timeout:3000}))?.window;if(fg&&fg.pid!==talbyPid&&fg.handle)return fg;}catch{}
+  const {windows=[]}=await host.call({action:'apps'},{signal,timeout:3000});
+  return windows.find(w=>w&&w.pid!==talbyPid&&w.handle)||null;
+}
+// remembered: the window the person was using, or an async function that finds it.
+async function runWindowAction(action,{host,remembered,signal,talbyPid=process.pid}){
+  const a=validateWindowStep(action);
+  if(a.op==='list'){
+    const {windows=[]}=await host.call({action:'apps'},{signal});
+    const mine=windows.filter(w=>w.pid!==talbyPid);
+    if(!mine.length)return {message:'No app windows are open.',kind:'window',evidence:{state:'verified',method:'win32-window-state'}};
+    // App names only: window titles can hold private text such as email subjects.
+    const counts=new Map();for(const w of mine){const name=labelFor(w.app);counts.set(name,(counts.get(name)||0)+1);}
+    return {message:'Open apps:\n'+[...counts].slice(0,20).map(([name,n],i)=>`${i+1}. ${name}${n>1?` (${n} windows)`:''}`).join('\n'),kind:'window',evidence:{state:'verified',method:'win32-window-state'}};
+  }
+  let target,label;
+  if(a.target==='current'){
+    if(typeof remembered==='function')remembered=await remembered();
+    if(!remembered)throw Object.assign(new Error('I’m not sure which window you mean. Name the app, for example “Minimize Chrome”.'),{notStarted:true,code:'clarify'});
+    target=remembered;label=remembered.app||'the window';
+  }else{
+    const want=processesFor(a.app);label=want.label;
+    const {windows=[]}=await host.call({action:'apps'},{signal});
+    const matches=windows.filter(w=>w.pid!==talbyPid&&want.processes.includes(fold(w.app)));
+    // A name that isn't a known app may still match a window title ("the budget spreadsheet").
+    // Closing only ever targets a recognised app, never a title guess.
+    const byTitle=!matches.length&&a.op!=='close'?windows.filter(w=>w.pid!==talbyPid&&fold(w.title).includes(fold(a.app))):[];
+    const found=matches.length?matches:byTitle;
+    if(!found.length)throw Object.assign(new Error(`${label} isn’t open.`+(a.op==='focus'&&!want.guess?` Say “Open ${label}” to start it.`:'')),{notStarted:true,code:'not_running'});
+    target=found[0];if(byTitle.length)label=labelFor(found[0].app);
+  }
+  const data=await host.call({action:'window',op:a.op,target:{handle:target.handle,pid:target.pid},talbyPid},{signal});
+  if(a.op==='close'){
+    if(data.closed)return {message:`Closed ${label}.`,kind:'window',evidence:{state:'verified',method:'win32-window-state'}};
+    return {message:`Asked ${label} to close. It’s still open, probably asking you something, such as whether to save.`,kind:'window',evidence:{state:'handoff',method:'win32-window-state'}};
+  }
+  if(!data.verified)return {message:a.op==='focus'?`Windows didn’t let Talby bring ${label} to the front. Click it in the taskbar.`:`Asked Windows to ${a.op} ${label}, but couldn’t confirm it.`,kind:'window',evidence:{state:'handoff',method:'win32-window-state'}};
+  return {message:`${VERB[a.op]} ${label}.`,kind:'window',evidence:{state:'verified',method:'win32-window-state'}};
+}
+
+module.exports={findUserWindow,OPS,parseWindowCommand,validateWindowStep,runWindowAction,processesFor,labelFor};

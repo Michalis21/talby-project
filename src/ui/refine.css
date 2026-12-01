@@ -1,0 +1,232 @@
+/* Talby refinement layer (loaded last).
+   Keeps the coastal palette, silver wordmark, pixel turtle and compact pill.
+   Removes generated-looking chrome: tracked capitals, decorative arrows, slogan headlines,
+   duplicated status text and identical card grids. One expressive element: the spoken
+   examples on the welcome screen, set as large quoted speech. Everything else stays quiet. */
+
+body.nocturne-app, body.pill-page {
+  --refine-ink: var(--talby-text, #182f25);
+  --refine-quiet: var(--talby-muted, #496052);
+  --refine-forest: var(--talby-button, #294a36);
+  --refine-sea: var(--talby-signal, #225f72);
+  --refine-line: var(--talby-line, #c1cdbf);
+  --refine-step: var(--personal-text-step, 0px);
+  font-family: "Inter Tight", "Segoe UI", sans-serif;
+  font-feature-settings: "ss01" off, "cv11" on;
+}
+
+/* Type: one family in the app. Sizes 12 / 13 / 15 / 18 / 20 / 28. */
+body.nocturne-app :is(h1, h2, h3, #modal-title, .welcome h2, .about-tagline) {
+  font-family: "Inter Tight", "Segoe UI", sans-serif;
+  font-style: normal;
+}
+body.nocturne-app #modal #modal-title {
+  font-size: calc(20px + var(--refine-step));
+  font-weight: 620;
+  letter-spacing: -0.012em;
+  line-height: 1.3;
+}
+
+/* Sidebar: sentence-case group names, no tracking, no arrows, one status only. */
+body.nocturne-app .sidebar .section-label {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: calc(13px + var(--refine-step));
+  font-weight: 620;
+  color: var(--refine-ink);
+  padding: 12px 4px 6px;
+}
+body.nocturne-app .tool-row [data-icon="arrow-up-right"],
+body.nocturne-app .tool-row svg.arrow-up-right { display: none; }
+body.nocturne-app .tool-row > span:not(.app-icon):not(.tool-count) {
+  font-size: calc(14px + var(--refine-step));
+  color: var(--refine-ink);
+}
+body.nocturne-app .companion-area .mascot-bubble { display: none; }
+body.nocturne-app .mic-status { font-size: calc(12px + var(--refine-step)); }
+
+/* Welcome: the spoken examples are the hero. Left aligned in the conversation column. */
+body.nocturne-app .conversation .welcome:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: safe center;
+  gap: 0;
+  width: min(640px, 100%);
+  margin-inline: auto;
+  padding-block: 16px;
+  text-align: left;
+}
+body.nocturne-app .welcome .welcome-lockup {
+  display: block;
+  order: -1;
+  margin: 0 0 22px;
+  text-align: left;
+}
+body.nocturne-app .welcome .welcome-lockup .welcome-art { display: block; aspect-ratio: auto; width: auto; height: auto; padding: 0; border: 0; background: none; overflow: visible; }
+body.nocturne-app .welcome .welcome-lockup .home-wordmark { display: block; width: 104px; height: auto; margin: 0 0 0 -23px; }
+body.nocturne-app .welcome .welcome-wake { display: none; }
+body.nocturne-app .welcome .welcome-copy { width: 100%; animation: none; }
+body.nocturne-app .welcome .welcome-greeting {
+  margin: 0 0 6px;
+  font-size: calc(15px + var(--refine-step));
+  color: var(--refine-quiet);
+}
+body.nocturne-app .welcome h2.welcome-say-title {
+  margin: 0 0 10px;
+  max-width: none;
+  font: 600 calc(13px + var(--refine-step))/1.4 "Inter Tight", "Segoe UI", sans-serif;
+  letter-spacing: 0;
+  color: var(--refine-quiet);
+}
+body.nocturne-app .welcome .welcome-says {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+  width: 100%;
+}
+body.nocturne-app .welcome .welcome-say {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 7px 14px 9px;
+  margin-inline-start: -14px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--refine-ink);
+  text-align: left;
+  cursor: pointer;
+  transform: none;
+}
+body.nocturne-app .welcome .welcome-say-words {
+  font-size: calc(clamp(20px, 2.3vw, 26px) + var(--refine-step) * 1.5);
+  font-weight: 520;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+body.nocturne-app .welcome .welcome-say-result {
+  font-size: calc(13px + var(--refine-step));
+  color: var(--refine-quiet);
+  line-height: 1.5;
+}
+body.nocturne-app .welcome .welcome-say:hover { background: #ffffff8c; }
+body.nocturne-app .welcome .welcome-say:hover .welcome-say-words { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; }
+body.nocturne-app .welcome .welcome-say:focus-visible { outline: 2px solid var(--refine-sea); outline-offset: 2px; }
+body.nocturne-app .welcome .welcome-say:active { transform: none; background: #ffffffc4; }
+body.nocturne-app .welcome #welcome-line {
+  margin: 0 0 14px;
+  font-size: calc(14px + var(--refine-step));
+  color: var(--talby-silver, #344f42);
+}
+body.nocturne-app .welcome .welcome-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; justify-content: flex-start; }
+body.nocturne-app .welcome #intro-prompt { font-size: calc(14px + var(--refine-step)); font-weight: 560; color: var(--refine-forest); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+/* The welcome already offers examples, so the quick-action row waits for the conversation. */
+body.nocturne-app .conversation:has(.welcome:not([hidden])) .quick-action-dock { display: none; }
+
+/* Quick-action row in a conversation: one line of plain chips instead of three equal cards. */
+body.nocturne-app .quick-action-dock { display: flex; flex-wrap: wrap; gap: 8px; }
+body.nocturne-app .quick-action-dock .quick-action-card {
+  flex: 0 1 auto;
+  width: auto;
+  min-height: 36px;
+  padding: 6px 14px 6px 8px;
+  gap: 8px;
+  border-radius: 999px;
+  border: 1px solid var(--refine-line);
+  background: #fbfcf7d9;
+  box-shadow: none;
+  transform: none;
+}
+body.nocturne-app .quick-action-dock .quick-action-card:hover { background: #fffffff2; transform: none; box-shadow: none; }
+body.nocturne-app .quick-action-dock .quick-action-card small,
+body.nocturne-app .quick-action-dock .quick-action-card > :is(i, svg):last-child:not(.quick-action-art) { display: none; }
+body.nocturne-app .quick-action-dock .quick-action-card b { font-size: calc(13px + var(--refine-step)); font-weight: 560; color: var(--refine-ink); }
+body.nocturne-app .quick-action-dock .quick-action-art { width: 22px; height: 22px; }
+body.nocturne-app .quick-action-dock .quick-action-art svg { width: 22px; height: 22px; }
+
+/* Messages: time and answer source share one quiet line under the text. */
+body.nocturne-app .message .message-body { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; }
+body.nocturne-app .message .message-body > .message-text { flex: 1 0 100%; }
+body.nocturne-app .message .message-body > :is(.message-route, .message-time) {
+  display: inline;
+  margin-top: 6px;
+  font: 400 calc(12px + var(--refine-step))/1.4 "Inter Tight", "Segoe UI", sans-serif;
+  color: var(--refine-quiet);
+}
+body.nocturne-app .message .message-body > .message-route[data-low-accuracy] { color: var(--talby-caution, #795021); }
+body.nocturne-app .message.user .message-body { justify-content: flex-end; }
+body.nocturne-app .message .message-body > .message-time { font-variant-numeric: tabular-nums; }
+
+/* About dialog: plain description and version. */
+body.nocturne-app #modal .about-version { margin: 8px 0 0; font-size: calc(12px + var(--refine-step)); color: var(--refine-quiet); font-variant-numeric: tabular-nums; }
+
+/* Dialog option grids (quick actions) read as a list of commands, not a wall of equal tiles. */
+body.nocturne-app #modal .quick-grid, body.nocturne-app #modal .quick-actions-grid { gap: 6px; }
+
+@media (max-width: 560px) {
+  body.nocturne-app .conversation .welcome:not([hidden]) { padding-block: 12px; }
+  body.nocturne-app .welcome .welcome-lockup { margin-bottom: 18px; }
+  body.nocturne-app .welcome .welcome-say { padding: 8px 10px 10px; margin-inline-start: -10px; }
+}
+@media (forced-colors: active) {
+  body.nocturne-app .welcome .welcome-say:focus-visible { outline-color: Highlight; }
+}
+/* Quick actions dialog: each tile names the action and shows the exact words it sends. */
+body.nocturne-app #modal .action-tile { justify-content: flex-start; text-align: left; gap: 12px; }
+body.nocturne-app #modal .action-tile-text { display: grid; gap: 2px; min-width: 0; }
+body.nocturne-app #modal .action-tile-text b { font-weight: 560; font-size: calc(14px + var(--refine-step)); color: var(--refine-ink); }
+body.nocturne-app #modal .action-tile-text small { font-size: calc(12px + var(--refine-step)); color: var(--refine-quiet); overflow-wrap: anywhere; }
+/* Settings help text was 10–11px; bring it to a readable floor. */
+body.nocturne-app #modal .field small { font-size: calc(12px + var(--refine-step)); line-height: 1.5; }
+/* Larger text sizes: the spoken examples are already display size, so make room by dropping the wordmark. */
+html:is([data-text-size=large],[data-text-size=extra-large]) body.nocturne-app .welcome .welcome-lockup { display: none; }
+/* Settings: dictation sits beside voice as its own block, with immediate on/off. */
+body.nocturne-app #modal .dictation-settings { margin: 16px 0; padding: 16px; border: 1px solid var(--refine-line); border-radius: 14px; background: var(--talby-surface, #fafbf5); }
+body.nocturne-app #modal .dictation-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+body.nocturne-app #modal .dictation-head h3 { margin: 0; font-size: calc(15px + var(--refine-step)); font-weight: 620; color: var(--refine-ink); }
+body.nocturne-app #modal .dictation-switch { display: inline-flex; align-items: center; gap: 8px; font-size: calc(14px + var(--refine-step)); color: var(--refine-ink); cursor: pointer; }
+body.nocturne-app #modal .dictation-switch input { width: 18px; height: 18px; accent-color: var(--refine-forest); }
+body.nocturne-app #modal .dictation-switch:has(input:disabled) { cursor: not-allowed; color: var(--refine-quiet); }
+body.nocturne-app #modal .dictation-settings kbd { font: 600 calc(12px + var(--refine-step))/1 "Inter Tight", "Segoe UI", sans-serif; padding: 3px 6px; border: 1px solid var(--refine-line); border-bottom-width: 2px; border-radius: 6px; background: #fff; color: var(--refine-ink); white-space: nowrap; }
+body.nocturne-app #modal .dictation-settings textarea { width: 100%; box-sizing: border-box; resize: vertical; min-height: 88px; font: calc(14px + var(--refine-step))/1.5 "Inter Tight", "Segoe UI", sans-serif; padding: 10px 12px; border-radius: 10px; }
+body.nocturne-app #modal .dictation-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 10px; }
+body.nocturne-app #modal #dictation-status:empty, body.nocturne-app #modal #dictation-error:empty { display: none; }
+
+/* Text size reaches every control: buttons, chips, tiles and dialog actions grow with Large and Extra large. */
+body.nocturne-app :is(.primary-button, .secondary-button, .text-button, .moment-actions button, .inline-approval-controls button, .share-button, .version-select, .history-item, #status-text) {
+  font-size: calc(14px + var(--refine-step));
+}
+body.nocturne-app :is(.primary-button, .secondary-button, .moment-actions button, .inline-approval-controls button) {
+  min-height: calc(40px + var(--refine-step) * 2);
+  padding-block: calc(8px + var(--refine-step) / 2);
+}
+body.nocturne-app :is(.primary-button, .secondary-button) [data-icon] svg, body.nocturne-app :is(.primary-button, .secondary-button) > svg { width: calc(16px + var(--refine-step)); height: calc(16px + var(--refine-step)); }
+body.nocturne-app #command { font-size: calc(15px + var(--refine-step)); }
+body.nocturne-app .welcome #welcome-line { font-size: calc(14px + var(--refine-step)); }
+body.pill-page .pill-context-action { font-size: calc(12px + var(--personal-text-step, 0px)); }
+body.nocturne-app :is(.mic-status, .composer-footnote) { font-size: calc(12px + var(--refine-step)); }
+
+/* First-run intro and setup steps. This dialog only appears in the Windows app, so the
+   browser preview never showed it. Every reading size follows the text-size setting. */
+body.nocturne-app #talby-onboarding :is(.onboard-entry-copy > p:not(.onboard-eyebrow), .onboard-finish > p) { font-size: calc(14px + var(--refine-step)); }
+body.nocturne-app #talby-onboarding :is(.onboard-primary, .onboard-secondary) { font-size: calc(14px + var(--refine-step)); min-height: calc(44px + var(--refine-step) * 2); padding-block: calc(10px + var(--refine-step) / 2); }
+body.nocturne-app #talby-onboarding :is(.onboard-skip, .onboard-later, .onboard-display) { font-size: calc(14px + var(--refine-step)); }
+body.nocturne-app #talby-onboarding :is(.onboard-skip, .onboard-later) { min-height: calc(44px + var(--refine-step) * 2); }
+body.nocturne-app #talby-onboarding .onboard-display { min-height: calc(36px + var(--refine-step) * 2); }
+body.nocturne-app #talby-onboarding :is(.onboard-status, #onboard-error, .onboard-direction .onboard-eyebrow) { font-size: calc(13px + var(--refine-step)); }
+body.nocturne-app #talby-onboarding .onboard-subtitle { font-size: calc(16px + var(--refine-step)); }
+body.nocturne-app #talby-onboarding :is(.onboard-option, .onboard-body legend) { font-size: calc(15px + var(--refine-step)); }
+body.nocturne-app #talby-onboarding :is(.onboard-option small, .onboard-note, .onboard-direction small, .onboard-entry small) { font-size: calc(12px + var(--refine-step)); }
+
+/* Main window text the Windows app shows that the preview hides: the on-device AI offer,
+   the shortcut hint, the header and toasts. */
+body.nocturne-app .conversation-header .workspace-name { font-size: calc(15px + var(--refine-step)); }
+body.nocturne-app .conversation-header #chat-heading { font-size: calc(13px + var(--refine-step)); }
+body.nocturne-app #ai-setup #ai-setup-title { font-size: calc(13px + var(--refine-step)); }
+body.nocturne-app #ai-setup :is(#ai-setup-detail, #ai-setup-error) { font-size: calc(12px + var(--refine-step)); }
+body.nocturne-app .composer-footnote #shortcut-label { font-size: calc(11px + var(--refine-step)); }
+body.nocturne-app #toast { font-size: calc(13px + var(--refine-step)); }

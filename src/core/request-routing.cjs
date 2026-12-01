@@ -1,0 +1,163 @@
+'use strict';
+
+const {parseIntent,resolveSpotifyFollowup}=require('./intent.cjs');
+const {inspectLocalPlan,analyticsWorkflowGap}=require('./plans.cjs');
+const {actionContract,validateAction}=require('./action-registry.cjs');
+const {explicitAction,normalizeRequest,textRequirements}=require('./command-request.cjs');const {fromGreeklish}=require('./greeklish.cjs');
+const {calculationRequest}=require('./calculator.cjs');
+const {quickAnswer}=require('./quick-answers.cjs');
+const {clipboardPrompt}=require('./clipboard-tools.cjs');
+const {parseCorrection,correctRequest}=require('./corrections.cjs');
+const {playerFollowup}=require('./player-followup.cjs');
+const localManifest=require('../local-ai-manifest.json');
+const {normalizeMode,normalizeManualRoute,advancedTask}=require('./intelligence-modes.cjs');
+
+const localTextModel=Object.freeze({
+  provider:'on-device',identifier:localManifest.model.name,
+  capabilities:Object.freeze(['text','streaming']),
+  inputBytes:8000,maxOutput:384,privacy:'on-device',
+  cost:'no-provider-charge',reasoningTier:'standard',
+  measuredLatencyMs:null,measuredReliability:null
+});
+
+function clarify(message,kind='command'){
+  return {type:'clarify',message,clarification:{kind}};
+}
+
+function blocked(reason,message){
+  return {type:'blocked',reason,message};
+}
+
+function standaloneOpen(text){
+  // A single final request may follow harmless dictation context. Negated,
+  // quoted or conditional sentences never grant authority to act here.
+  if(/^(?:do not|don't|never|if |unless |how |why |explain|quote|translate|tell me|[“"'])/i.test(text)||
+     /\b(?:do not|don['’]t|never|if|unless|shouldn['’]t)\b|[“”"]/i.test(text))return null;
+  const last=text.match(/[,.;]\s*(?:but\s+)(.*)$/i);
+  if(!last)return null;
+  const context=text.slice(0,last.index);
+  if(/\b(?:open|launch|start|set|create|delete|move|close|read|send|play)\b/i.test(context)&&
+     !/^(?:ok(?:ay)?[, ]+)?i understand how you (?:can['’]t|cannot)\b[^.;]+$/i.test(context))return null;
+  const tail=normalizeRequest(last[1]);
+  if(!/^open\s/i.test(tail))return null;
+  const action=parseIntent(tail);
+  return action.type==='app'?action:null;
+}
+
+function interpretRequest(text,{messages=[],now=Date.now(),pending=false,preparedPlan,readClipboard}={}){
+  if(preparedPlan)return {type:'plan',steps:preparedPlan.map(validateAction)};
+  // "No, I meant Discord" re-reads the previous request with the correction.
+  const previous=[...messages].reverse().find(m=>m?.role==='user'&&typeof m.text==='string');
+  if(previous&&parseCorrection(text)){const fixed=correctRequest(text,previous.text,parseIntent,{isAction:i=>i&&!['ai','clarify','cancel','help','preference','calculation','blocked','plan','listen'].includes(i.type)});if(fixed)return fixed.intent;}
+  let intent=parseIntent(text);
+  // Music transport goes to Spotify right after Spotify was opened, otherwise to the active media session.
+  if(intent.type==='media'){const spotify=resolveSpotifyFollowup(text,messages,now);if(spotify)return spotify;}
+  // "Translate what I copied" becomes an ordinary question carrying the copied text, read only now.
+  if(intent.type==='clipboard-ask')intent=typeof readClipboard==='function'?clipboardPrompt(intent,readClipboard()):{type:'clarify',message:'Talby can’t read the clipboard here.',clarification:{kind:'command'}};
+  if(intent.type==='ai'&&intent.fromClipboard)return intent;
+  if(pending&&intent.type==='ai')return intent;
+  if(intent.type==='ai'){
+    // The spoken form too: "Talby, what time is it?", "Okay, what's 12 times 7".
+    const spoken=normalizeRequest(text);
+    const calculation=calculationRequest(text)||quickAnswer(text,{now:new Date(now)})||(spoken!==text.trim()?calculationRequest(spoken)||quickAnswer(spoken,{now:new Date(now)}):null);
+    if(calculation)return calculation;
+    // Greeklish ("anoixe to spotify"): re-read in Greek, keeping only a real local action.
+    const greek=fromGreeklish(text);
+    if(greek){const again=interpretRequest(greek,{now});if(again&&!['ai','blocked','clarify'].includes(again.type))return again;}
+  }
+  const gap=analyticsWorkflowGap(text);
+  if(gap&&['ai','clarify'].includes(intent.type))return blocked('integration-unavailable',gap);
+  const compound=inspectLocalPlan(text,intent);
+  // Shutting down, restarting or sleeping ends everything else, so it is only ever asked for on its own.
+  if(compound?.steps?.some(step=>step.type==='power'))return blocked('power-in-plan','Ask for shut down, restart or sleep on its own, after the other steps. No steps ran.');
+  if(compound?.steps)return {type:'plan',steps:compound.steps};
+  if(compound?.reason==='share-browser-after-handoff')return blocked('incomplete-workflow',
+    'A browser handoff cannot choose a shared Chrome tab. Open the page, share or select it in Talby, then ask me to read or use that tab. No steps ran.');
+  if(compound?.failedStep)return blocked('incomplete-workflow',
+    'Step '+compound.failedStep+' needs a supported action or more detail. No steps ran. Use Explore commands to check what Talby can do.');
+  if(intent.type!=='ai')return intent;
+  const technical=textRequirements(text);
+  if(technical.quality==='high')return intent;
+  const qualified=resolveSpotifyFollowup(text,messages,now)||standaloneOpen(text);
+  if(qualified)return qualified;
+  const clean=normalizeRequest(text);
+  const folded=clean.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  // Transport phrases without a named player ask which player, in both languages.
+  // Timers, alarms and the stopwatch are not players: "pause the timer" never asks for Spotify.
+  const timing=/\b(?:timers?|alarms?|stopwatch|reminders?|countdown)\b|χρονομετρ|ξυπνητηρ|υπενθυμισ/.test(folded);
+  if(!timing&&(/^(?:(?:okay|ok)[,:]\s*)?(?:play|resume|pause|skip|next)\b/i.test(clean)||
+     /^(?:(?:okay|ok)[,:]\s*)?(?:stop (?:the |my )?(?:music|song|track|playback)|(?:go back to |play )?(?:the )?previous (?:song|track))\b/i.test(clean)||
+     /^(?:παιξε|παιξε μου|παυσε|επομενο|προηγουμενο)(?:\s|$)|^συνεχισε (?:τη|την) (?:μουσικη|αναπαραγωγη)|^παυση$|^σταματα (?:τη|την|το) (?:μουσικη|τραγουδι|αναπαραγωγη)/.test(folded))){
+    // "Play Drake on YouTube" already names the player.
+    const player=/\s(?:on|in|with|στο)\s+(you ?tube|γιουτιουμπ|spotify|σποτιφαι)[.!?]*$/i.exec(clean);
+    if(player){const joined=playerFollowup(clean.slice(0,player.index),player[1],messages);if(joined)return joined;}
+    return {type:'clarify',message:/[\u0370-\u03ff]/.test(clean)?'Σε ποια εφαρμογή; Πες «Spotify» ή «YouTube».':'Which player should I use? Say “Spotify” or “YouTube”.',clarification:{kind:'player',slots:{request:clean.slice(0,300)}}};
+  }
+  // Writing requests are questions for the AI: it drafts the text in the chat. Talby never sends it.
+  if(/^(?:please\s+)?(?:write|draft|compose|generate|create|prepare|come up with|give me)\s+(?:me\s+)?(?:(?:an?|the|some|my|this)\s+)?(?:(?:quick|short|brief|professional|formal|friendly|polite|casual|funny|catchy|detailed|realistic|project|team|weekly|monthly|linkedin|twitter|x|facebook|instagram|social(?: media)?|press|product|launch|company)\s+){0,3}(?:emails?|messages?|notes?|poems?|story|stories|outlines?|summary|summaries|texts?|letters?|announcements?|posts?|tweets?|captions?|bios?|descriptions?|replies|reply|responses?|agendas?|roadmaps?|slogans?|headlines?|speech|toast|invitations?|apology|cover letter|intro(?:duction)?|update|press release|faq)\b/i.test(clean))return intent;
+  // The same writing requests in Greek are questions for AI, not unconnected actions.
+  if(/^(?:γραψε|συνταξε|ετοιμασε|γραψτε|φτιαξε)(?: μου)? (?:(?:ενα|μια|το|την|ενα συντομο|ενα μικρο|μια συντομη|μια επαγγελματικη|ενα επαγγελματικο) )?(?:email|e-mail|μηνυμα|ποιημα|ιστορια|γραμμα|κειμενο|περιληψη|σχεδιο|ανακοινωση|αναρτηση|περιγραμμα|ατζεντα|απαντηση|προσκληση|λεζαντα|ομιλια|χρονοδιαγραμμα|οδικο χαρτη)/.test(folded))return intent;
+  if(explicitAction(text))return blocked('unsupported-action','That action is not connected to a Talby tool. Open Explore commands for the actions available on this PC.');
+  return intent;
+}
+
+// Local text input is capped at 8 KB of question and history; longer requests suit cloud.
+const LOCAL_INPUT_BYTES=6000;
+// Automatic: this PC for quick questions, cloud for hard or long ones.
+// Quality priority: cloud whenever available. Fast: a warm on-device model for
+// quick questions, otherwise cloud. Cost efficient: like Automatic, with the
+// gateway ranking for the lowest expected cost. Local only: never cloud.
+// Manual: the chosen model, or On this PC. Without cloud, a hard request is
+// attempted on the device and marked lowAccuracy instead of being blocked.
+// A request that benefits from a stronger model than the small on-device one.
+function isHardRequest(text,requirement=textRequirements(text)){
+  return requirement.quality==='high'||advancedTask(text)||Buffer.byteLength(String(text),'utf8')>LOCAL_INPUT_BYTES;
+}
+
+function answerRoute(text,account,{mode='auto',localReady=true,localWarm=false,manualRoute=null}={}){
+  const requirement=textRequirements(text);
+  const routeMode=normalizeMode(mode),manual=routeMode==='manual'?normalizeManualRoute(manualRoute):null;
+  const remote=routeMode!=='local'&&account?.configured&&account.signedIn&&account.plans?.[account.usage?.plan]?.cloudAvailable!==false;
+  if(requirement.required.includes('webSearch'))return {...requirement,route:'blocked',reason:'research-unavailable',
+    message:'Connected web research is unavailable in this build. Say “Search the web for …” to open a search you can review in your browser.'};
+  const hard=isHardRequest(text,requirement);
+  const local=(reason)=>{
+    if(!localReady)return null;
+    return {...requirement,route:'answer',model:'local-text',mode:routeMode,reason,...(hard?{lowAccuracy:true}:{})};
+  };
+  if(routeMode==='local')return local('local-only-mode')||{...requirement,route:'blocked',mode:routeMode,reason:'local-only-unavailable',
+    message:'Local only is on, and on-device AI isn’t installed yet. Install it in Settings, or switch to Automatic if you’re happy for Talby to use cloud AI.'};
+  if(routeMode==='manual'){
+    if(manual==='on-device')return local('manual-on-device')||{...requirement,route:'blocked',mode:routeMode,reason:'manual-unavailable',message:'You chose On this PC, and on-device AI isn’t installed yet. Install it in Settings, or choose another model.'};
+    if(manual&&remote)return {...requirement,route:'answer',model:'cloud',mode:routeMode,manualRoute:manual,reason:'manual-model'};
+    return {...requirement,route:'blocked',mode:routeMode,reason:'manual-unavailable',message:manual?'The model you chose needs cloud AI. Sign in, choose On this PC, or switch back to Automatic.':'Choose a model for Manual in Settings, or switch back to Automatic.'};
+  }
+  const cloud=remote&&(routeMode==='quality'||hard||!localReady||routeMode==='fast'&&!localWarm);
+  if(cloud)return {...requirement,route:'answer',model:'cloud',mode:routeMode,reason:routeMode==='quality'?'quality-mode':hard?'task-needs-cloud':routeMode==='fast'?'fast-mode':'on-device-unavailable'};
+  if(hard&&!localReady)return {...requirement,route:'blocked',mode:routeMode,reason:'reasoning-unavailable',
+    message:'This request needs advanced reasoning. Install on-device AI or sign in to cloud AI, or ask a shorter, specific question.'};
+  // Not installed: the on-device answer path explains the one-time download.
+  return local('on-device-text')||{...requirement,route:'answer',model:'local-text',mode:routeMode,reason:'on-device-text'};
+}
+
+function previewRoute(text,context={}){
+  const intent=interpretRequest(text,context);
+  if(intent.type==='ai')return answerRoute(intent.text,context.account,{mode:context.routeMode,localReady:context.localReady!==false,localWarm:context.localWarm===true,manualRoute:context.manualRoute});
+  if(intent.type==='plan')return {route:'workflow',types:intent.steps.map(step=>step.type),browser:intent.steps[0].browser};
+  if(intent.type==='clarify')return {route:'clarification',kind:intent.clarification?.kind,requested:intent.clarification?.requested};
+  if(intent.type==='blocked')return {route:'blocked',reason:intent.reason};
+  if(['cancel','help','preference','calculation','listen'].includes(intent.type))return {route:'control',type:intent.type};
+  return {route:'local',...intent};
+}
+
+function routeMetadata(intent,account){
+  if(intent.type==='ai')return answerRoute(intent.text,account);
+  if(intent.type==='plan')return {route:'workflow',category:'workflow',reason:'validated-local-plan',required:['local-executor',...new Set(intent.steps.flatMap(step=>actionContract(step.type).scopes))]};
+  if(intent.type==='clarify')return {route:'clarification',category:'clarification',reason:'missing-input'};
+  if(intent.type==='blocked')return {route:'blocked',category:'unsupported-action',reason:intent.reason};
+  if(['cancel','help','preference','calculation','listen'].includes(intent.type))return {route:'control',category:'control',reason:'local-control'};
+  const tool=actionContract(intent.type);
+  return {route:'local',category:tool.risk==='high'?'consequential-action':tool.extension,reason:'validated-local-action',required:tool.scopes};
+}
+
+module.exports={interpretRequest,answerRoute,isHardRequest,previewRoute,routeMetadata,localTextModel};

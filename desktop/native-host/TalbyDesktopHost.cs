@@ -1,0 +1,373 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Globalization;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Web.Script.Serialization;
+using System.Windows.Automation;
+using Microsoft.Win32;
+
+internal static class TalbyDesktopHost {
+    const int MaxInput = 16384;
+    static bool SideEffectStarted;
+    static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = 65536, RecursionLimit = 12 };
+    static readonly HashSet<string> Blocked = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "consent", "CredentialUIBroker", "LogonUI", "LockApp", "winlogon", "System", "lsass", "SecurityHealthHost" };
+    sealed class Failure : Exception { public readonly string Code; public readonly bool MayHaveRun; public Failure(string code,string message,bool mayHaveRun=false):base(message){Code=code;MayHaveRun=mayHaveRun;} }
+    [StructLayout(LayoutKind.Sequential)] struct Rect { public int Left,Top,Right,Bottom; }
+    [StructLayout(LayoutKind.Sequential)] struct Point { public int X,Y; }
+    [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)] struct MonitorInfo { public int Size; public Rect Monitor,Work; public uint Flags; [MarshalAs(UnmanagedType.ByValTStr,SizeConst=32)] public string Device; }
+    delegate bool EnumWindow(IntPtr hwnd,IntPtr data);
+    delegate bool EnumMonitor(IntPtr monitor,IntPtr hdc,ref Rect rect,IntPtr data);
+    [DllImport("user32.dll")] static extern bool EnumWindows(EnumWindow callback,IntPtr data);
+    [DllImport("user32.dll")] static extern bool IsWindow(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr hwnd,uint command);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr hwnd,StringBuilder text,int max);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr hwnd,StringBuilder text,int max);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd,out uint pid);
+    [DllImport("user32.dll",EntryPoint="GetWindowLongPtrW")] static extern IntPtr GetWindowLongPtr(IntPtr hwnd,int index);
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr hwnd,out Rect rect);
+    [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr hwnd,int attribute,out int value,int size);
+    [DllImport("dwmapi.dll",EntryPoint="DwmGetWindowAttribute")] static extern int DwmGetFrame(IntPtr hwnd,int attribute,out Rect value,int size);
+    [DllImport("user32.dll",SetLastError=true,CharSet=CharSet.Unicode)] static extern bool SetProp(IntPtr hwnd,string name,IntPtr value);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern IntPtr GetProp(IntPtr hwnd,string name);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern IntPtr RemoveProp(IntPtr hwnd,string name);
+    [DllImport("user32.dll",SetLastError=true)] static extern bool SetWindowPos(IntPtr hwnd,IntPtr after,int x,int y,int width,int height,uint flags);
+    [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr hwnd,int command);
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern bool GetCursorPos(out Point point);
+    [DllImport("user32.dll")] static extern IntPtr MonitorFromPoint(Point point,uint flags);
+    [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr hwnd,uint flags);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern bool GetMonitorInfo(IntPtr monitor,ref MonitorInfo info);
+    [DllImport("user32.dll")] static extern bool EnumDisplayMonitors(IntPtr hdc,IntPtr clip,EnumMonitor callback,IntPtr data);
+
+    static Dictionary<string,object> Obj(object value){var map=value as Dictionary<string,object>;if(map==null)throw new Failure("request","Invalid desktop request.");return map;}
+    static string Str(Dictionary<string,object> map,string key,int max){object value;string text=map.TryGetValue(key,out value)?value as string:null;if(String.IsNullOrEmpty(text)||text.Length>max)throw new Failure("request","Invalid desktop request.");return text;}
+    static IntPtr Handle(Dictionary<string,object> target){ulong value;string text=Str(target,"handle",16);if(!Regex.IsMatch(text,"^[0-9A-Fa-f]{1,16}$")||!UInt64.TryParse(text,NumberStyles.HexNumber,CultureInfo.InvariantCulture,out value)||value==0||value>Int64.MaxValue)throw new Failure("target","Choose a current window again.");return new IntPtr((long)value);}
+    static Dictionary<string,object> Bounds(Rect r){return new Dictionary<string,object>{{"x",r.Left},{"y",r.Top},{"width",r.Right-r.Left},{"height",r.Bottom-r.Top}};}
+    static Rect Frame(IntPtr hwnd){Rect r;if(DwmGetFrame(hwnd,9,out r,Marshal.SizeOf(typeof(Rect)))!=0&&!GetWindowRect(hwnd,out r))throw new Failure("window","The window bounds are unavailable.");return r;}
+    static MonitorInfo Monitor(IntPtr monitor){var result=new MonitorInfo { Size=Marshal.SizeOf(typeof(MonitorInfo)) };if(monitor==IntPtr.Zero||!GetMonitorInfo(monitor,ref result))throw new Failure("display","The display is unavailable.");return result;}
+    static MonitorInfo ActiveDisplay(){Point point;if(!GetCursorPos(out point))throw new Failure("display","The active display could not be determined.");return Monitor(MonitorFromPoint(point,2));}
+    static MonitorInfo NamedDisplay(string device){IntPtr found=IntPtr.Zero;EnumDisplayMonitors(IntPtr.Zero,IntPtr.Zero,delegate(IntPtr m,IntPtr h,ref Rect r,IntPtr d){if(Monitor(m).Device==device){found=m;return false;}return true;},IntPtr.Zero);return Monitor(found);}
+    static Dictionary<string,object> Describe(IntPtr hwnd){
+        if(!IsWindow(hwnd)||!IsWindowVisible(hwnd)||GetWindow(hwnd,4)!=IntPtr.Zero)throw new Failure("window","This window is no longer available.");
+        long style=GetWindowLongPtr(hwnd,-16).ToInt64(),extended=GetWindowLongPtr(hwnd,-20).ToInt64();if((style&0x00C00000L)==0||(extended&0x80)!=0)throw new Failure("window","Choose an ordinary application window.");
+        int cloaked;if(DwmGetWindowAttribute(hwnd,14,out cloaked,4)==0&&cloaked!=0)throw new Failure("window","The window is on another desktop or is hidden.");
+        var title=new StringBuilder(181);GetWindowText(hwnd,title,title.Capacity);if(title.Length==0)throw new Failure("window","The window has no available title.");
+        var cls=new StringBuilder(257);GetClassName(hwnd,cls,cls.Capacity);if(cls.ToString()=="Progman"||cls.ToString()=="WorkerW"||cls.ToString()=="Shell_TrayWnd")throw new Failure("window","The Windows desktop is not an application window.");
+        uint pid;GetWindowThreadProcessId(hwnd,out pid);if(pid==0||pid>Int32.MaxValue)throw new Failure("window","The window process is unavailable.");
+        using(var process=Process.GetProcessById((int)pid)){
+            string name=process.ProcessName;if(Blocked.Contains(name)||process.SessionId!=Process.GetCurrentProcess().SessionId)throw new Failure("protected","This protected window cannot be connected.");
+            string app=cls.ToString()=="ApplicationFrameWindow"&&String.Equals(name,"ApplicationFrameHost",StringComparison.OrdinalIgnoreCase)
+                ? FrameAppName(hwnd,process.SessionId)??name : name;
+            return new Dictionary<string,object>{{"handle",hwnd.ToInt64().ToString("X",CultureInfo.InvariantCulture)},{"pid",(int)pid},{"started",process.StartTime.ToUniversalTime().Ticks.ToString(CultureInfo.InvariantCulture)},{"className",cls.ToString()},{"title",title.ToString()},{"app",app},{"bounds",Bounds(Frame(hwnd))},{"minimized",IsIconic(hwnd)},{"maximized",IsZoomed(hwnd)},{"resizable",(style&0x40000L)!=0}};
+        }
+    }
+    static string Property(Dictionary<string,object> request){string nonce=Str(request,"nonce",64);if(!Regex.IsMatch(nonce,"^[a-f0-9]{64}$"))throw new Failure("request","Invalid window grant.");return "Talby.Window."+nonce;}
+    static Dictionary<string,object> Verify(Dictionary<string,object> target){var current=Describe(Handle(target));foreach(string key in new[]{"handle","pid","started","className"}){object expected;if(!target.TryGetValue(key,out expected)||Convert.ToString(expected,CultureInfo.InvariantCulture)!=Convert.ToString(current[key],CultureInfo.InvariantCulture))throw new Failure("changed","The window identity changed. Choose it again.");}return current;}
+    static void Wait(Func<bool> predicate,string message,bool mayHaveRun,string code="not_verified"){var watch=Stopwatch.StartNew();while(watch.ElapsedMilliseconds<1800){if(predicate())return;Thread.Sleep(25);}throw new Failure(code,message,mayHaveRun);}
+    static bool Near(Rect a,Rect b){return Math.Abs(a.Left-b.Left)<=2&&Math.Abs(a.Top-b.Top)<=2&&Math.Abs(a.Right-b.Right)<=2&&Math.Abs(a.Bottom-b.Bottom)<=2;}
+    const string SpotifyFamily="SpotifyAB.SpotifyMusic_zpdnekdrzrea0";
+    const string CalculatorFamily="Microsoft.WindowsCalculator_8wekyb3d8bbwe";
+    const string NotepadFamily="Microsoft.WindowsNotepad_8wekyb3d8bbwe";
+    const string PaintFamily="Microsoft.Paint_8wekyb3d8bbwe";
+    const string MinecraftFamily="Microsoft.MinecraftUWP_8wekyb3d8bbwe";
+    const string MinecraftLauncherFamily="Microsoft.4297127D64EC6_8wekyb3d8bbwe";
+    static readonly Dictionary<string,string> LaunchablePackages=new Dictionary<string,string> {
+        {"spotify",SpotifyFamily+"!Spotify"},{"paint",PaintFamily+"!App"},
+        {"minecraft",MinecraftFamily+"!Game"},{"minecraft-launcher",MinecraftLauncherFamily+"!Minecraft"}
+    };
+    static string PackageFamily(string appId){return appId.Substring(0,appId.IndexOf('!'));}
+    static readonly Dictionary<string,string> RegisteredExecutables=new Dictionary<string,string> {
+        {"word","winword.exe"},{"excel","excel.exe"},{"powerpoint","powerpnt.exe"},{"edge","msedge.exe"}
+    };
+    [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent,EnumWindow callback,IntPtr data);
+    [DllImport("kernel32.dll",SetLastError=true)] static extern IntPtr OpenProcess(uint access,bool inherit,uint pid);
+    [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
+    [DllImport("kernel32.dll",CharSet=CharSet.Unicode)] static extern bool QueryFullProcessImageName(IntPtr process,int flags,StringBuilder file,ref int size);
+    [DllImport("kernel32.dll",CharSet=CharSet.Unicode)] static extern int GetPackageFamilyName(IntPtr process,ref int length,StringBuilder name);
+    [DllImport("kernel32.dll",CharSet=CharSet.Unicode)] static extern int FindPackagesByPackageFamily(string family,uint filters,ref uint count,IntPtr names,ref uint length,IntPtr buffer,IntPtr properties);
+    [ComImport,Guid("45BA127D-10A8-46EA-8AB7-56EA9078943C")] class ActivationManager {}
+    [ComImport,Guid("2E941141-7F97-4756-BA1D-9DECDE894A3D"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IActivationManager {
+        [PreserveSig] int ActivateApplication([MarshalAs(UnmanagedType.LPWStr)] string id,
+            [MarshalAs(UnmanagedType.LPWStr)] string arguments,uint options,out uint processId);
+    }
+    static bool PackageRegistered(string family){
+        uint count=0,length=0;
+        int status=FindPackagesByPackageFamily(family,0x10,ref count,IntPtr.Zero,ref length,IntPtr.Zero,IntPtr.Zero);
+        return (status==0||status==122)&&count>0;
+    }
+    static object LocateApp(Dictionary<string,object> request){
+        string target=Str(request,"target",12),filename;
+        if(!RegisteredExecutables.TryGetValue(target,out filename))
+            throw new Failure("request","This app does not use Windows executable registration.");
+        var paths=new List<string>();
+        foreach(var view in new[]{RegistryView.Registry64,RegistryView.Registry32}){
+            using(var machine=RegistryKey.OpenBaseKey(RegistryHive.LocalMachine,view))
+            using(var entry=machine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\"+filename,false)){
+                string value=entry==null?null:entry.GetValue(null) as string;
+                if(String.IsNullOrWhiteSpace(value))continue;
+                string file=value.Trim();
+                if(file.StartsWith("\"")&&file.EndsWith("\""))file=file.Substring(1,file.Length-2);
+                if(file.Length>2048||!Regex.IsMatch(file,@"^[a-zA-Z]:\\[^:\x00-\x1f""*?<>|]+$"))continue;
+                file=Path.GetFullPath(file);
+                if(!String.Equals(Path.GetFileName(file),filename,StringComparison.OrdinalIgnoreCase)||!File.Exists(file))continue;
+                if(!paths.Exists(path=>String.Equals(path,file,StringComparison.OrdinalIgnoreCase)))paths.Add(file);
+            }
+        }
+        return new {paths=paths};
+    }
+    static bool MatchAppProcess(uint pid,string executable,string family,int session){
+        if(pid==0||pid>Int32.MaxValue)return false;
+        try{
+            using(var process=Process.GetProcessById((int)pid)){
+                if(process.SessionId!=session)return false;
+            }
+            IntPtr handle=OpenProcess(0x1000,false,pid);
+            if(handle==IntPtr.Zero)return false;
+            try{
+                if(!String.IsNullOrEmpty(executable)){
+                    int size=2048;var file=new StringBuilder(size);
+                    if(QueryFullProcessImageName(handle,0,file,ref size)&&
+                        String.Equals(file.ToString(),executable,StringComparison.OrdinalIgnoreCase))return true;
+                }
+                return family!=null&&ReadPackageFamily(handle)==family;
+            }finally{CloseHandle(handle);}
+        }catch{return false;}
+    }
+    static string ReadPackageFamily(IntPtr handle){
+        int size=128;
+        var name=new StringBuilder(size);
+        return GetPackageFamilyName(handle,ref size,name)==0?name.ToString():null;
+    }
+    static string FrameAppName(IntPtr window,int session){
+        string name=null;
+        var checkedPids=new HashSet<uint>();
+        EnumChildWindows(window,delegate(IntPtr child,IntPtr ignored){
+            uint pid;GetWindowThreadProcessId(child,out pid);
+            if(pid==0||pid>Int32.MaxValue||!checkedPids.Add(pid))return true;
+            try{
+                using(var process=Process.GetProcessById((int)pid)){
+                    if(process.SessionId!=session)return true;
+                }
+                IntPtr handle=OpenProcess(0x1000,false,pid);
+                if(handle==IntPtr.Zero)return true;
+                try{
+                    string family=ReadPackageFamily(handle);
+                    if(family==CalculatorFamily)name="calculator";
+                    else if(family==NotepadFamily)name="notepad";
+                    else if(family==SpotifyFamily)name="spotify";
+                    else if(family==PaintFamily)name="paint";
+                    else if(family==MinecraftFamily)name="minecraft";
+                    else if(family==MinecraftLauncherFamily)name="minecraft-launcher";
+                }finally{CloseHandle(handle);}
+            }catch{}
+            return name==null;
+        },IntPtr.Zero);
+        return name;
+    }
+    static bool AppWindow(string target,string executable){
+        string appId;
+        string family=target=="calculator"?CalculatorFamily:target=="notepad"?NotepadFamily:
+            LaunchablePackages.TryGetValue(target,out appId)?PackageFamily(appId):null;
+        bool visible=false;int session=Process.GetCurrentProcess().SessionId;
+        var seen=new Dictionary<uint,bool>();
+        Func<uint,bool> matches=delegate(uint pid){
+            bool result;if(!seen.TryGetValue(pid,out result)){result=MatchAppProcess(pid,executable,family,session);seen[pid]=result;}return result;
+        };
+        EnumWindows(delegate(IntPtr window,IntPtr data){
+            if(!IsWindowVisible(window)||GetWindow(window,4)!=IntPtr.Zero)return true;
+            int cloaked;if(DwmGetWindowAttribute(window,14,out cloaked,4)==0&&cloaked!=0)return true;
+            Rect bounds;if(!GetWindowRect(window,out bounds)||bounds.Right-bounds.Left<40||bounds.Bottom-bounds.Top<32)return true;
+            var cls=new StringBuilder(128);GetClassName(window,cls,cls.Capacity);
+            if(target=="explorer"&&cls.ToString()!="CabinetWClass"&&cls.ToString()!="ExploreWClass")return true;
+            if(target!="explorer"&&(cls.ToString()=="Progman"||cls.ToString()=="WorkerW"||cls.ToString()=="Shell_TrayWnd"))return true;
+            if((GetWindowLongPtr(window,-20).ToInt64()&0x80)!=0)return true;
+            uint pid;GetWindowThreadProcessId(window,out pid);
+            visible=matches(pid);
+            if(!visible&&family!=null&&cls.ToString()=="ApplicationFrameWindow"){
+                EnumChildWindows(window,delegate(IntPtr child,IntPtr ignored){
+                    uint childPid;GetWindowThreadProcessId(child,out childPid);
+                    visible=matches(childPid);return !visible;
+                },IntPtr.Zero);
+            }
+            return !visible;
+        },IntPtr.Zero);
+        return visible;
+    }
+    static object ProbeApp(Dictionary<string,object> request){
+        string target=Str(request,"target",32);
+        if(target!="calculator"&&target!="notepad"&&target!="explorer"&&target!="chrome"&&!LaunchablePackages.ContainsKey(target)&&
+            !RegisteredExecutables.ContainsKey(target))
+            throw new Failure("request","Unsupported app identity.");
+        string executable=request.ContainsKey("path")?Str(request,"path",2048):null;
+        if(executable!=null&&(!Path.IsPathRooted(executable)||Path.GetExtension(executable).ToLowerInvariant()!=".exe"))
+            throw new Failure("request","Invalid app verification path.");
+        string filename;
+        if(RegisteredExecutables.TryGetValue(target,out filename)&&
+            (executable==null||!String.Equals(Path.GetFileName(executable),filename,StringComparison.OrdinalIgnoreCase)))
+            throw new Failure("request","The verification path does not match the requested app.");
+        string appId;
+        bool registered=LaunchablePackages.TryGetValue(target,out appId)&&PackageRegistered(PackageFamily(appId));
+        return new {visible=AppWindow(target,executable),registered=registered};
+    }
+    static object LaunchPackage(Dictionary<string,object> request){
+        string target=Str(request,"target",32),appId;
+        if(!LaunchablePackages.TryGetValue(target,out appId)||!PackageRegistered(PackageFamily(appId)))
+            throw new Failure("app_unavailable","The requested Windows app package is unavailable.");
+        string arguments=null;
+        if(request.ContainsKey("uri")){
+            string uri=Str(request,"uri",2415);
+            if(target!="spotify" || !Regex.IsMatch(uri,@"\Aspotify:(?:track:[A-Za-z0-9]{22}|search:(?:[A-Za-z0-9_.!~*'()-]|%[A-Fa-f0-9]{2}){1,800})\z"))
+                throw new Failure("request","Invalid Spotify destination.");
+            arguments="--protocol-uri="+uri;
+        }
+        var manager=(IActivationManager)new ActivationManager();
+        try{
+            uint pid;
+            SideEffectStarted=true;
+            if(manager.ActivateApplication(appId,arguments,0,out pid)<0||pid==0)
+                throw new Failure("app_unavailable","Windows did not acknowledge launching the requested app.",true);
+            return new {dispatched=true};
+        }finally{Marshal.FinalReleaseComObject(manager);}
+    }
+    // ---- Window contents through UI Automation ("Read and use controls" grant) ----
+    // Accessibility text only: no screenshots, no mouse or keyboard injection.
+    // Password fields are never read or written. Output stays under the 64 KB pipe limit.
+    const int MaxElements=150,MaxChars=24000,MaxDepth=25,ReadBudgetMs=2500;
+    static string Clip(string value,int max){if(String.IsNullOrEmpty(value))return "";string text=Regex.Replace(value,"[\\x00-\\x1f\\x7f]+"," ").Trim();return text.Length>max?text.Substring(0,max-3)+"...":text;}
+    static string RuntimeKey(AutomationElement element){int[] id=element.GetRuntimeId();var parts=new string[id.Length];for(int i=0;i<id.Length;i++)parts[i]=id[i].ToString(CultureInfo.InvariantCulture);return String.Join(".",parts);}
+    static List<string> Abilities(AutomationElement element,bool password){
+        var list=new List<string>();object pattern;
+        if(element.TryGetCurrentPattern(InvokePattern.Pattern,out pattern))list.Add("click");
+        if(element.TryGetCurrentPattern(TogglePattern.Pattern,out pattern))list.Add("toggle");
+        if(element.TryGetCurrentPattern(SelectionItemPattern.Pattern,out pattern))list.Add("select");
+        if(element.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out pattern))list.Add("expand");
+        if(!password&&element.TryGetCurrentPattern(ValuePattern.Pattern,out pattern)&&!((ValuePattern)pattern).Current.IsReadOnly)list.Add("type");
+        return list;
+    }
+    static object ReadWindow(IntPtr window){
+        var root=AutomationElement.FromHandle(window);if(root==null)throw new Failure("unreadable","Windows did not share this window's contents.");
+        var walker=TreeWalker.ControlViewWalker;var items=new List<object>();var queue=new Queue<KeyValuePair<AutomationElement,int>>();
+        queue.Enqueue(new KeyValuePair<AutomationElement,int>(root,0));var watch=Stopwatch.StartNew();bool truncated=false;int chars=0;
+        while(queue.Count>0){
+            if(items.Count>=MaxElements||chars>=MaxChars||watch.ElapsedMilliseconds>ReadBudgetMs){truncated=true;break;}
+            var pair=queue.Dequeue();var element=pair.Key;AutomationElement.AutomationElementInformation info;
+            try{info=element.Current;}catch{continue;}
+            if(pair.Value>0&&info.IsOffscreen)continue;
+            if(pair.Value>0){
+                bool password=info.IsPassword;string name=Clip(info.Name,160),value="";object pattern;
+                if(!password){try{if(element.TryGetCurrentPattern(ValuePattern.Pattern,out pattern))value=Clip(((ValuePattern)pattern).Current.Value,240);}catch{}}
+                string role=info.ControlType==null?"Custom":info.ControlType.ProgrammaticName.Replace("ControlType.","");
+                List<string> abilities;try{abilities=Abilities(element,password);}catch{abilities=new List<string>();}
+                if(name.Length>0||value.Length>0||abilities.Count>0){
+                    try{items.Add(new Dictionary<string,object>{{"ref",RuntimeKey(element)},{"role",role},{"name",name},{"value",value},{"enabled",info.IsEnabled},{"password",password},{"actions",abilities.ToArray()}});chars+=name.Length+value.Length+80;}catch{}
+                }
+            }
+            if(pair.Value<MaxDepth){try{for(var child=walker.GetFirstChild(element);child!=null;child=walker.GetNextSibling(child))queue.Enqueue(new KeyValuePair<AutomationElement,int>(child,pair.Value+1));}catch{}}
+        }
+        return new {elements=items,truncated=truncated};
+    }
+    static object ActWindow(IntPtr window,Dictionary<string,object> request){
+        string key=Str(request,"ref",200),op=Str(request,"op",8);
+        if(!Regex.IsMatch(key,"^-?[0-9]{1,10}(\\.-?[0-9]{1,10}){0,15}$"))throw new Failure("request","Invalid window control.");
+        string[] parts=key.Split('.');var id=new int[parts.Length];for(int i=0;i<parts.Length;i++){if(!Int32.TryParse(parts[i],NumberStyles.AllowLeadingSign,CultureInfo.InvariantCulture,out id[i]))throw new Failure("request","Invalid window control.");}
+        var root=AutomationElement.FromHandle(window);if(root==null)throw new Failure("unreadable","Windows did not share this window's contents.");
+        var element=root.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.RuntimeIdProperty,id));
+        if(element==null)throw new Failure("stale","That control is no longer in the window. Ask Talby to read the window again.");
+        var info=element.Current;if(!info.IsEnabled)throw new Failure("disabled","That control is turned off right now, so nothing was done.");
+        object pattern;
+        if(op=="click"){
+            if(!element.TryGetCurrentPattern(InvokePattern.Pattern,out pattern))throw new Failure("unsupported","Talby can't click that control.");
+            SideEffectStarted=true;((InvokePattern)pattern).Invoke();return new {window=Describe(window),done=true,verified=false};
+        }
+        if(op=="toggle"){
+            if(!element.TryGetCurrentPattern(TogglePattern.Pattern,out pattern))throw new Failure("unsupported","That control can't be switched on or off.");
+            var toggle=(TogglePattern)pattern;ToggleState before=toggle.Current.ToggleState;SideEffectStarted=true;toggle.Toggle();ToggleState after=toggle.Current.ToggleState;
+            return new {window=Describe(window),done=true,verified=after!=before,state=after==ToggleState.On?"On":after==ToggleState.Off?"Off":"Mixed"};
+        }
+        if(op=="select"){
+            if(!element.TryGetCurrentPattern(SelectionItemPattern.Pattern,out pattern))throw new Failure("unsupported","That control can't be selected.");
+            var item=(SelectionItemPattern)pattern;SideEffectStarted=true;item.Select();bool selected=item.Current.IsSelected;return new {window=Describe(window),done=true,verified=selected,state=selected?"Selected":"Not selected"};
+        }
+        if(op=="expand"){
+            if(!element.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out pattern))throw new Failure("unsupported","That control can't be expanded or collapsed.");
+            var expander=(ExpandCollapsePattern)pattern;bool open=expander.Current.ExpandCollapseState==ExpandCollapseState.Expanded;SideEffectStarted=true;
+            if(open)expander.Collapse();else expander.Expand();var now=expander.Current.ExpandCollapseState;
+            return new {window=Describe(window),done=true,verified=open?now==ExpandCollapseState.Collapsed:now==ExpandCollapseState.Expanded,state=now==ExpandCollapseState.Expanded?"Expanded":"Collapsed"};
+        }
+        if(op=="type"){
+            if(info.IsPassword)throw new Failure("password","Talby doesn't type into password fields.");
+            if(!element.TryGetCurrentPattern(ValuePattern.Pattern,out pattern))throw new Failure("unsupported","That control doesn't accept text.");
+            var field=(ValuePattern)pattern;if(field.Current.IsReadOnly)throw new Failure("unsupported","That field is read-only.");
+            string text=Str(request,"text",2000);SideEffectStarted=true;field.SetValue(text);string after="";try{after=field.Current.Value;}catch{}
+            return new {window=Describe(window),done=true,verified=after==text};
+        }
+        throw new Failure("request","Choose click, toggle, select, expand or type.");
+    }
+
+    static object Execute(Dictionary<string,object> request){
+        string action=Str(request,"action",24);
+        if(action=="probe-app")return ProbeApp(request);
+        if(action=="locate-app")return LocateApp(request);
+        if(action=="launch-package")return LaunchPackage(request);
+        if(action=="version")return new { protocol=1,platform="windows-x64",capabilities=new[]{"windows","geometry","focus","position","app-registration","app-launch","read","controls"} };
+        if(action=="display"){var display=ActiveDisplay();return new { device=display.Device,workArea=Bounds(display.Work) };}
+        if(action=="foreground")return new { window=Describe(GetForegroundWindow()) };
+        if(action=="check"){
+            object supplied;if(!request.TryGetValue("windows",out supplied))throw new Failure("request","Choose connected windows to check.");var entries=supplied as object[];if(entries==null||entries.Length>12)throw new Failure("request","Too many connected windows.");var results=new List<object>();
+            foreach(object entry in entries){var item=Obj(entry);string id=Str(item,"id",36);Guid parsed;if(!Guid.TryParse(id,out parsed))throw new Failure("request","Invalid window connection.");try{var checkTarget=Obj(item["target"]);var checkedWindow=Verify(checkTarget);if(GetProp(Handle(checkTarget),Property(item))!=new IntPtr(1))throw new Failure("expired","Window access ended.");results.Add(new {id=id,available=true,window=checkedWindow});}catch{results.Add(new {id=id,available=false});}}
+            return new {windows=results};
+        }
+        if(action=="windows"){
+            var list=new List<object>();EnumWindows(delegate(IntPtr hwnd,IntPtr data){try{list.Add(Describe(hwnd));}catch{}return list.Count<80;},IntPtr.Zero);return new { windows=list };
+        }
+        if(action!="bind"&&action!="inspect"&&action!="read"&&action!="act"&&action!="focus"&&action!="position"&&action!="release")throw new Failure("request","Unsupported desktop action.");
+        object raw;if(!request.TryGetValue("target",out raw))throw new Failure("request","Choose a current window.");var target=Obj(raw);IntPtr window=Handle(target);string prop=Property(request);
+        if(action=="release"){
+            if(!IsWindow(window))return new { released=true };try{Verify(target);}catch{return new { released=false };}if(GetProp(window,prop)==new IntPtr(1))RemoveProp(window,prop);return new { released=GetProp(window,prop)==IntPtr.Zero };
+        }
+        var before=Verify(target);
+        if(action=="bind"){if(!SetProp(window,prop,new IntPtr(1)))throw new Failure("permission","Windows did not allow access to this window. Elevated or protected windows may need a different permission level.");return new { window=before,bound=GetProp(window,prop)==new IntPtr(1) };}
+        if(GetProp(window,prop)!=new IntPtr(1))throw new Failure("expired","This window was closed or its access ended. Choose it again.");
+        if(action=="inspect")return new { window=before };
+        if(action=="read"){var contents=ReadWindow(window);Verify(target);return new { window=Describe(window),contents=contents };}
+        if(action=="act")return ActWindow(window,request);
+        if(action=="focus"){
+            SideEffectStarted=true;if(IsIconic(window))ShowWindowAsync(window,9);SetForegroundWindow(window);Wait(()=>GetForegroundWindow()==window,"Windows needs a click in Talby before this window can be brought forward.",true,"focus_denied");Verify(target);return new { window=Describe(window),focused=true };
+        }
+        string position=Str(request,"position",12);if(position!="left"&&position!="right"&&position!="center"&&position!="maximize")throw new Failure("request","Choose left, right, center or maximize.");
+        if(!(bool)before["resizable"])throw new Failure("fixed_size","This window does not allow resizing.");
+        MonitorInfo monitor=request.ContainsKey("display")?NamedDisplay(Str(request,"display",32)):Monitor(MonitorFromWindow(window,2));Rect work=monitor.Work;
+        if(work.Right-work.Left<480||work.Bottom-work.Top<320)throw new Failure("display","The display work area is too small for this layout.");
+        // Restore before measuring invisible resize borders. No input injection,
+        // foreground-lock override, topmost flag, shell, UIA click or text entry.
+        if(IsZoomed(window)||IsIconic(window)){SideEffectStarted=true;ShowWindowAsync(window,4);Wait(()=>!IsZoomed(window)&&!IsIconic(window),"The window did not restore before positioning.",true);}
+        Verify(target);if(GetProp(window,prop)!=new IntPtr(1))throw new Failure("expired","Window access ended before positioning.");
+        Rect expected=work;int width=work.Right-work.Left,height=work.Bottom-work.Top;
+        if(position=="left")expected.Right=work.Left+width/2;
+        if(position=="right")expected.Left=work.Left+width/2;
+        if(position=="center"){int w=Math.Max(480,width*2/3),h=Math.Max(320,height*4/5);expected.Left=work.Left+(width-w)/2;expected.Right=expected.Left+w;expected.Top=work.Top+(height-h)/2;expected.Bottom=expected.Top+h;}
+        Rect outer;if(!GetWindowRect(window,out outer))throw new Failure("window","The window bounds are unavailable.");Rect frame=Frame(window);
+        int left=frame.Left-outer.Left,top=frame.Top-outer.Top,right=outer.Right-frame.Right,bottom=outer.Bottom-frame.Bottom;
+        SideEffectStarted=true;if(!SetWindowPos(window,IntPtr.Zero,expected.Left-left,expected.Top-top,expected.Right-expected.Left+left+right,expected.Bottom-expected.Top+top+bottom,0x4014))throw new Failure("position","Windows rejected the requested window position.",true);
+        Wait(()=>IsWindow(window)&&Near(Frame(window),expected),"The application did not accept the requested size. Its position may have changed; check the window.",true);Verify(target);
+        if(position=="maximize"){ShowWindowAsync(window,3);Wait(()=>IsZoomed(window),"The application did not enter the maximized state.",true);Verify(target);}
+        return new { window=Describe(window),position=position,verified=true,display=monitor.Device,workArea=Bounds(work),expected=Bounds(expected) };
+    }
+    [STAThread]
+    public static int Main(){
+        Console.InputEncoding=new UTF8Encoding(false);Console.OutputEncoding=new UTF8Encoding(false);
+        try{var input=new StringBuilder();var buffer=new char[1024];int count;while((count=Console.In.Read(buffer,0,buffer.Length))>0){input.Append(buffer,0,count);if(input.Length>MaxInput)throw new Failure("request","Desktop request is too large.");}var result=Execute(Obj(Json.DeserializeObject(input.ToString())));Console.Write(Json.Serialize(new { ok=true,data=result }));return 0;}
+        catch(Failure error){Console.Write(Json.Serialize(new { ok=false,error=new { code=error.Code,message=error.Message,mayHaveRun=error.MayHaveRun||SideEffectStarted } }));return 2;}
+        catch{Console.Write(Json.Serialize(new { ok=false,error=new { code="unavailable",message="This Windows window operation is unavailable. Choose the window again.",mayHaveRun=SideEffectStarted } }));return 2;}
+    }
+}

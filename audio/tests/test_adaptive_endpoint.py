@@ -1,0 +1,90 @@
+"""Intent-aware endpointing: complete commands end after a short pause, unfinished ones wait longer."""
+import threading
+
+import pytest
+
+from endpointing import FAST, SLOW, classify, pause_for
+from preview import LivePreview
+
+
+@pytest.mark.parametrize("text", [
+    "Open Spotify.", "Hey Talby, open Discord", "open github.com", "Set a timer for 5 minutes.", "set a timer for half an hour",
+    "a 10 minute timer", "Volume up", "set volume to 40%", "next song", "pause the music", "take a screenshot", "lock my computer",
+    "What's the weather today?", "what time is it", "cancel the timer", "minimize chrome", "Άνοιξε το Spotify", "βάλε χρονόμετρο 5 λεπτά",
+    "επόμενο τραγούδι", "remind me in 10 minutes to call Anna",
+])
+def test_complete_commands(text):
+    assert classify(text) == "complete"
+
+
+@pytest.mark.parametrize("text", [
+    "open Spotify and", "set a timer for", "Open the", "remind me to call my", "um", "play something by,", "Άνοιξε το Spotify και",
+    "send an email to", "so", "I think…",
+])
+def test_unfinished_words_wait_longer(text):
+    assert classify(text) == "continues"
+
+
+@pytest.mark.parametrize("text", [
+    "", "Write an email to Anna about tomorrow's meeting", "open the door said the man who was standing there by the window",
+    "what do you think about the new design", "set a timer", "open",
+])
+def test_everything_else_keeps_the_normal_pause(text):
+    assert classify(text) == "open"
+
+
+def test_a_complete_command_shortens_the_pause_only_when_the_words_are_fresh():
+    assert pause_for(1.4, "open spotify", covered_until=2.0, voice_until=2.1) == FAST
+    # The words stop well before the last voiced audio: the speaker may have said more.
+    assert pause_for(1.4, "open spotify", covered_until=1.0, voice_until=2.1) == 1.4
+    assert pause_for(1.4, "open spotify", covered_until=None, voice_until=2.1) == 1.4
+
+
+def test_unfinished_words_lengthen_the_pause_even_when_stale():
+    assert pause_for(1.4, "open spotify and", covered_until=0.5, voice_until=2.0) == SLOW
+
+
+def test_explicit_pauses_such_as_dictation_are_never_changed():
+    assert pause_for(2.5, "open spotify", 2.0, 2.0, adaptive=False) == 2.5
+    assert pause_for(2.5, "open spotify and", 2.0, 2.0, adaptive=False) == 2.5
+
+
+def test_fast_never_lengthens_a_shorter_configured_pause():
+    assert pause_for(0.5, "open spotify", 2.0, 2.0) == 0.5
+
+
+class FakeEngine:
+    def __init__(self, text):
+        self.text = text
+
+    def transcribe(self, audio, **options):
+        class Segment:
+            text = self.text
+        return [Segment()], None
+
+
+def run(preview, text, published, covered, generation=1):
+    preview.start(lambda: FakeEngine(text), [0.0] * 16000, threading.Lock(), generation,
+                  lambda t, g: published.append(t), covered=covered).join()
+
+
+def test_pause_probe_runs_on_cpu_only_at_a_pause_in_a_short_command_and_is_not_shown():
+    preview = LivePreview(False, clock=lambda: 0.0)
+    assert not preview.due(2.0, 1)                                 # previews off: no regular decode
+    assert not preview.due(2.0, 1, force=True)                     # a pause alone is not enough
+    assert preview.due(2.0, 1, force=True, probe=True)             # a pause probe is allowed
+    assert not preview.due(7.0, 1, force=True, probe=True)         # but not for long speech
+    published = []
+    run(preview, "open spotify", published, covered=2.0)
+    assert preview.heard == ("open spotify", 2.0) and published == []
+
+
+def test_same_words_over_more_audio_update_coverage_without_republishing():
+    preview = LivePreview(True, clock=lambda: 0.0)
+    preview.reset(1)
+    published = []
+    run(preview, "open spotify", published, covered=1.5)
+    run(preview, "open spotify", published, covered=2.4)
+    assert published == ["open spotify"] and preview.heard == ("open spotify", 2.4)
+    preview.reset(2)
+    assert preview.heard == ("", None)

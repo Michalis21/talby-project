@@ -1,0 +1,55 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {interpretRequest:route}=require('../src/core/request-routing.cjs');
+const {parseClockReminder}=require('../src/core/everyday-commands.cjs');
+const {parseTaskCommand}=require('../src/core/productivity.cjs');
+const at=(h,m=0)=>new Date(2026,10,30,h,m);
+
+test('"tonight at 8" rings at 20:00, and "tonight at 12:30" just after midnight',()=>{
+  const a=parseClockReminder('remind me tonight at 8 to take pills',at(14));
+  assert.equal(a.label,'take pills (20:00)');assert.equal(a.seconds,6*3600);
+  assert.equal(parseClockReminder('remind me at 7 tonight to cook',at(14)).label,'cook (19:00)');
+  assert.equal(parseClockReminder('remind me tonight at 12:30 to sleep',at(14)).label,'sleep (00:30)');
+  assert.equal(parseClockReminder('remind me tonight at 9 am to x',at(14)).label,'x (09:00)');
+});
+
+test('a day word after the time still counts: "at 4 tomorrow" is not today',()=>{
+  const a=parseClockReminder('remind me at 4 pm tomorrow to call the bank',at(18));
+  assert.equal(a.seconds,22*3600);assert.equal(a.label,'call the bank (16:00)');
+  // 26 hours ahead is past the timer limit: Talby says so instead of ringing today.
+  assert.match(parseClockReminder('remind me at 4 pm tomorrow to call the bank',at(14)).message,/24 hours/);
+});
+
+test('a reminder with a time but no task still rings, labelled Reminder',()=>{
+  const a=parseClockReminder('remind me at 6 pm',at(14));assert.equal(a.type,'timer');assert.equal(a.label,'Reminder (18:00)');
+  assert.equal(route('set a reminder for 6 pm').label.startsWith('Reminder ('),true);
+});
+
+test('reminders past 24 hours say so and offer a dated task phrasing that Talby reads',()=>{
+  for(const text of ['remind me on friday to pay rent','remind me next monday at 10 am to email sara','remind me in 3 days to renew']){
+    const r=route(text);assert.equal(r.type,'clarify');assert.match(r.message,/up to 24 hours ahead/);
+    const offer=r.message.match(/Say “(.+?)”/);assert.ok(offer,text);
+    const step=route(offer[1]);assert.equal(step.type,'task');assert.ok(step.due,offer[1]);
+  }
+  assert.match(route('remind me tomorrow to call the bank').message,/What time tomorrow/);
+  assert.match(route('remind me to call mom').message,/When should I remind you/);
+  assert.equal(route('remind me to buy a sunday paper in 10 minutes').seconds,600);
+});
+
+test('tasks read a trailing date phrase without a connector, and leave ordinary words alone',()=>{
+  const now=at(10);
+  assert.deepEqual(parseTaskCommand('add a task to email sara next monday',now),{type:'task',op:'add',title:'email sara',due:'2026-12-07'});
+  assert.deepEqual(parseTaskCommand('add task renew in 3 days',now),{type:'task',op:'add',title:'renew',due:'2026-12-03'});
+  assert.deepEqual(parseTaskCommand('add task read this book',now),{type:'task',op:'add',title:'read this book'});
+  assert.deepEqual(parseTaskCommand('add task finish the next chapter',now),{type:'task',op:'add',title:'finish the next chapter'});
+});
+
+test('before dawn, a "tomorrow" time more than 24 hours away names the time Talby can set today',()=>{
+  const {parseClockAlarm}=require('../src/core/everyday-commands.cjs');
+  const at4=new Date(2026,10,30,4,30);
+  assert.match(parseClockAlarm('tomorrow at 6',false,at4).message,/For 06:00 this morning, say “Wake me up at 06:00”/);
+  assert.match(parseClockAlarm('for tomorrow at 6',false,at4).message,/For 06:00 this morning/);
+  assert.equal(parseClockAlarm('for tomorrow at 6',false,new Date(2026,10,30,20)).label,'Alarm (06:00)');
+  assert.match(parseClockReminder('remind me tomorrow at 6 to call the bank',at4).message,/For 06:00 today, say “Remind me at 06:00 to call the bank”/);
+});

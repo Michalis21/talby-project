@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "comment": "Owner settings for a release. Updates stay off until both feedUrl (https) and publicKey (base64 Ed25519, from scripts/release-update.cjs keygen) are set. Feedback buttons only offer email or a form when those are set.",
+  "updates": {
+    "feedUrl": null,
+    "publicKey": null,
+    "checkHours": 6
+  },
+  "feedback": {
+    "email": "librys2026@gmail.com",
+    "formUrl": null
+  }
+}

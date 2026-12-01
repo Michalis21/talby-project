@@ -1,0 +1,54 @@
+'use strict';
+// Daily briefing and day/week plans from what Talby really knows on this PC: your tasks,
+// repeating reminders, running timers and (if you saved a home place) the weather.
+// Calendar and email are not connected yet, and the briefing says so instead of guessing.
+const {describeDue}=require('./productivity.cjs');
+
+const fold=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim().replace(/[.!?;]+$/,'').replace(/\s+/g,' ');
+const pad=n=>String(n).padStart(2,'0');
+const isoDay=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+
+function parsePlanning(text){
+  const s=fold(text);
+  if(/^(?:(?:give|read) me )?(?:my |a |the )?(?:daily |morning |today's )?briefing(?: for today)?(?: please)?$|^brief me(?: on (?:my |the )?day| for today)?$|^(?:give me a briefing of today's (?:schedule|tasks).*)$|^what(?:'s| is| does) my day look like$|^what do i have (?:on )?today$|^(?:catch me up|morning update)$|^good morning(?:,? talby)?$|^καλημερα(?:,? ταλμπι)?$|^(?:ενημερωσε με|κανε μου ενημερωση)(?: για (?:τη μερα|σημερα))?$|^(?:πρωινη|ημερησια) ενημερωση$|^τι εχω σημερα$/.test(s))return {type:'briefing'};
+  if(/^(?:plan|organi[sz]e|schedule) my (?:day|today)(?: based on .*)?$|^(?:make|create|build|give me) (?:me )?(?:a )?(?:realistic )?plan for (?:my day|today)$|^(?:οργανωσε|σχεδιασε) (?:τη μερα μου|το σημερα)$|^(?:κανε|φτιαξε) μου (?:ενα )?(?:πλανο|προγραμμα) για σημερα$/.test(s))return {type:'plan-ask',span:'day'};
+  if(/^(?:plan|organi[sz]e) my (?:week|next week)$|^(?:make|create|build|give me) (?:me )?(?:a )?(?:realistic )?(?:weekly )?plan for (?:the |my )?(?:next |this )?week$|^(?:create|make) (?:a )?(?:realistic )?weekly plan$|^(?:οργανωσε|σχεδιασε) (?:την εβδομαδα μου|την επομενη εβδομαδα)$|^(?:κανε|φτιαξε) μου (?:ενα )?(?:πλανο|προγραμμα) για (?:την )?(?:επομενη )?εβδομαδα$/.test(s))return {type:'plan-ask',span:'week'};
+  return null;
+}
+const open=tasks=>(Array.isArray(tasks)?tasks:[]).filter(t=>t&&!t.done&&typeof t.title==='string');
+const timeOf=ms=>{const d=new Date(ms);return `${pad(d.getHours())}:${pad(d.getMinutes())}`;};
+
+// weather: the forecast message, or null. timers: [{label, remainingMs}].
+function buildBriefing({now=new Date(),tasks=[],reminders=[],timers=[],weather=null,weatherNote='',greek=false}){
+  const today=isoDay(now),end=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1).getTime();
+  const list=open(tasks),overdue=list.filter(t=>t.due&&t.due<today),due=list.filter(t=>t.due===today),later=list.filter(t=>!t.due||t.due>today);
+  const todays=(Array.isArray(reminders)?reminders:[]).filter(r=>Number.isFinite(r.next)&&r.next<end).sort((a,b)=>a.next-b.next);
+  const date=now.toLocaleDateString(greek?'el-GR':'en-GB',{weekday:'long',day:'numeric',month:'long'});
+  const L=greek?{tasks:'Εργασίες',over:'εκπρόθεσμες',today:'για σήμερα',none:'Δεν έχεις εργασίες για σήμερα.',empty:'Η λίστα εργασιών σου είναι άδεια.',rem:'Υπενθυμίσεις σήμερα',timers:'Χρονόμετρα σε λειτουργία',open:'ανοιχτές συνολικά',left:'λεπτά ακόμα',conn:'Το ημερολόγιο και το email δεν έχουν συνδεθεί ακόμα, οπότε δεν περιλαμβάνονται.'}
+    :{tasks:'Tasks',over:'overdue',today:'due today',none:'Nothing is due today.',empty:'Your task list is empty.',rem:'Reminders today',timers:'Timers running',open:'open in total',left:'min left',conn:'Calendar and email aren’t connected yet, so they’re not included.'};
+  const out=[date.charAt(0).toUpperCase()+date.slice(1)+'.'];
+  if(weather)out.push(weather);else if(weatherNote)out.push(weatherNote);
+  if(!list.length)out.push(L.empty);
+  else{
+    const head=[overdue.length?`${overdue.length} ${L.over}`:'',due.length?`${due.length} ${L.today}`:''].filter(Boolean).join(', ');
+    out.push(`${L.tasks}: ${head||L.none} (${list.length} ${L.open}).`);
+    [...overdue,...due].slice(0,8).forEach((t,i)=>out.push(`${i+1}. ${t.title}${t.due?` · ${greek?'λήξη':'due'} ${describeDue(t.due,now)}`:''}`));
+    if(!overdue.length&&!due.length)later.slice(0,3).forEach((t,i)=>out.push(`${i+1}. ${t.title}${t.due?` · ${greek?'λήξη':'due'} ${describeDue(t.due,now)}`:''}`));
+  }
+  if(todays.length)out.push(`${L.rem}: `+todays.slice(0,6).map(r=>`${timeOf(r.next)} ${r.text}`).join('; ')+'.');
+  const active=(Array.isArray(timers)?timers:[]).filter(t=>Number.isFinite(t.remainingMs)&&t.remainingMs>0);
+  if(active.length)out.push(`${L.timers}: `+active.slice(0,4).map(t=>`${t.label} (${Math.ceil(t.remainingMs/60000)} ${L.left})`).join(', ')+'.');
+  out.push(L.conn);
+  return out.join('\n');
+}
+
+// Turns "plan my day/week" into an AI request carrying the real task list.
+function planPrompt({span,now=new Date(),tasks=[],reminders=[],greek=false}){
+  const list=open(tasks).slice(0,60),today=isoDay(now);
+  const lines=list.map(t=>`- ${t.title}${t.due?` (due ${t.due}${t.due<today?', overdue':''})`:''}`).join('\n');
+  const rem=(Array.isArray(reminders)?reminders:[]).slice(0,20).map(r=>`- ${r.text} (next ${new Date(r.next).toISOString().slice(0,16).replace('T',' ')})`).join('\n');
+  const when=span==='day'?`today, ${now.toDateString()}`:`the week starting ${new Date(now.getFullYear(),now.getMonth(),now.getDate()+((8-now.getDay())%7||7)).toDateString()}`;
+  const text=`Make a realistic plan for ${when}${greek?', written in Greek':''}. Use only the tasks and reminders below; do not invent meetings or events. Put overdue and due items first, group small tasks, leave breaks, and keep it short.${span==='week'?' Spread the work across the weekdays.':''}\n\nTasks:\n${lines||'- (none)'}\n\nRepeating reminders:\n${rem||'- (none)'}`;
+  return {type:'ai',fromTasks:true,text,note:list.length?(greek?'Το ημερολόγιό σου δεν έχει συνδεθεί, οπότε το πλάνο βασίζεται μόνο στις εργασίες και τις υπενθυμίσεις σου.':'Your calendar isn’t connected, so this plan uses only your tasks and reminders.'):(greek?'Η λίστα εργασιών σου είναι άδεια. Πρόσθεσε εργασίες με «Πρόσθεσε … στις εργασίες μου».':'Your task list is empty. Add tasks with “Add … to my tasks” for a more useful plan.')};
+}
+module.exports={parsePlanning,buildBriefing,planPrompt};

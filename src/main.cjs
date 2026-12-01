@@ -1,0 +1,1920 @@
+'use strict';
+const {app,BrowserWindow,ipcMain,screen,globalShortcut,Tray,Menu,nativeImage,nativeTheme,shell,dialog,safeStorage,Notification,protocol,net,session,powerMonitor,clipboard,desktopCapturer}=require('electron');
+const fs=require('node:fs');const path=require('node:path');const {pathToFileURL}=require('node:url');const {spawn}=require('node:child_process');const {randomUUID}=require('node:crypto');const {createInterface}=require('node:readline');
+const {parseIntent,parseOpenTarget,appNames}=require('./core/intent.cjs');const {TaskRuntime,pillBounds,pillView}=require('./core/runtime.cjs');const {externalLink}=require('./core/external-link.cjs');const {Gateway,allowsOnDeviceFallback}=require('./core/gateway.cjs');const serviceConfig=require('./service-config.json');
+const previewBillingKey=process.env.TALBY_PREVIEW_BILLING_KEY;
+delete process.env.TALBY_PREVIEW_BILLING_KEY;
+const {controlSpotify,findSpotify}=require('./core/spotify-media.cjs');
+const {browserReadMessage,captureBrowserPage,searchChrome}=require('./core/browser-source.cjs');
+const {chromeSearchURL}=require('./core/browser-url.cjs');
+const {runPlan}=require('./core/plans.cjs');const {VoiceService}=require('./core/voice.cjs');const {StandardSpeech}=require('./core/standard-speech.cjs');const {analyzeTable,tableSummary,reportHTML,atomicDocument}=require('./core/files.cjs');const capabilities=require('./ui/commands.json');const {LocalAI}=require('./core/local-ai.cjs');const {OllamaAI}=require('./core/ollama.cjs');const {LocalSpeech}=require('./core/local-speech.cjs');const localManifest=require('./local-ai-manifest.json');const {remaining,controlTimer,updateTimerRecords}=require('./core/timers.cjs');
+const {PersonalMemory,preferenceCommand}=require('./core/personal-memory.cjs');const {MemoryVault}=require('./core/memory-vault.cjs');
+const {WorkflowHistory,canResume}=require('./core/workflow-history.cjs');
+const {VoiceInbox,validId:validUtteranceId}=require('./core/voice-inbox.cjs');
+const {FollowupSession}=require('./core/followup-session.cjs');
+const {atomicWrite,readProfile}=require('./core/atomic-store.cjs');
+const {FolderAccess}=require('./core/folder-access.cjs');
+const {makeBrief,reconcileTables}=require('./core/folder-workflows.cjs');
+const {BrowserBridge}=require('./core/browser-bridge.cjs');
+const {findChrome}=require('./core/chrome-workspace.cjs');
+const {DesktopBridge}=require('./core/desktop-bridge.cjs');
+const {SystemHost,runSystemAction,SETTINGS:SYSTEM_SETTINGS,PAGES:SETTINGS_PAGES}=require('./core/system-controls.cjs');
+// The only Windows Settings addresses Talby may open.
+const SETTINGS_URIS=new Set([...Object.values(SYSTEM_SETTINGS),...Object.values(SETTINGS_PAGES)].map(([uri])=>uri));
+const {runWindowAction,processesFor,findUserWindow}=require('./core/window-control.cjs');
+const {documentPrompt}=require('./core/document-ask.cjs');
+const {createImageCodec}=require('./core/image-codec.cjs');
+const {runSpeech,speakableText,languageOf,pickVoice}=require('./core/speech-output.cjs');
+const {buildBriefing,planPrompt}=require('./core/planning.cjs');
+const {playerFollowup,rememberPlayer}=require('./core/player-followup.cjs');
+const {SITES:SEARCH_SITES,siteSearchURL}=require('./core/site-search.cjs');
+const {ClipboardHistory,runClipHistory}=require('./core/clipboard-history.cjs');
+const {SAFE:SCHEDULE_SAFE,runSchedule,dueSchedules,compareWatch,cleanSchedules}=require('./core/scheduled.cjs');
+const {runAppSearch}=require('./core/installed-apps.cjs');
+// Every Start entry, including Store (AppX) apps such as Notepad and Paint on Windows 11. Names only; nothing is launched.
+// Confirms a Windows built-in app: a classic executable under %SystemRoot%, else its Store package (Get-AppxPackage, name only).
+async function windowsBuiltIn(source,{signal}={}){if(process.platform!=='win32')return false;const root=process.env.SystemRoot||'C:\\Windows';
+  for(const rel of source.exe||[]){try{const file=path.resolve(root,rel);if((await fs.promises.stat(file)).isFile())return true;}catch{}}
+  if(!source.appx||!/^[A-Za-z0-9.]{3,80}$/.test(source.appx))return false;
+  return new Promise(resolve=>{require('node:child_process').execFile('powershell.exe',['-NoProfile','-NonInteractive','-Command',`if(Get-AppxPackage -Name '${source.appx}'){'yes'}`],{windowsHide:true,timeout:6000,signal},(error,stdout)=>resolve(!error&&/yes/.test(String(stdout))));});}
+// Start menu names with their AppID, so any app ("Open Discord") can be launched, not only Talby's built-in list.
+function windowsStartAppIds({signal}={}){if(process.platform!=='win32')return Promise.resolve([]);return new Promise(resolve=>{require('node:child_process').execFile('powershell.exe',['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-Command','[Console]::OutputEncoding=[Text.Encoding]::UTF8;Get-StartApps | ForEach-Object { $_.Name + [char]9 + $_.AppID }'],{windowsHide:true,timeout:8000,maxBuffer:2*1024*1024,signal},(error,stdout)=>resolve(error?[]:String(stdout).split(/\r?\n/).map(l=>l.split('\t')).filter(p=>p.length===2&&p[0].trim()).map(([name,appId])=>({name:name.trim(),appId:appId.trim()})).slice(0,5000)));});}
+const START_MENU_DIRS=()=>[process.env.APPDATA&&path.join(process.env.APPDATA,'Microsoft','Windows','Start Menu','Programs'),process.env.ProgramData&&path.join(process.env.ProgramData,'Microsoft','Windows','Start Menu','Programs')];
+const {StartIndex,startEntries,runStartApp,KNOWN_FOLDERS}=require('./core/open-anything.cjs');
+const startIndex=new StartIndex({load:({signal}={})=>startEntries({dirs:START_MENU_DIRS(),startApps:windowsStartAppIds,signal})});
+const {deliverablePrompt,buildDeliverable,safeFileName,FORMATS:DELIVERABLE_FORMATS}=require('./core/deliverables.cjs');
+const {extractDocumentText}=require('./core/document-text.cjs');
+const {readZip}=require('./core/zip.cjs');
+const {runClipboardAction}=require('./core/clipboard-tools.cjs');
+const {takeScreenshot}=require('./core/screenshots.cjs');
+const {FileOperations}=require('./core/file-operations.cjs');
+let fileOperations=null;
+const {runTask,runRecurring,dueReminders,cleanTasks,cleanReminders,cleanSnippets}=require('./core/productivity.cjs');
+const {runWeather}=require('./core/weather.cjs');
+const {runMedia}=require('./core/media-controls.cjs');
+let lastTaskId=null;
+const validPlace=p=>!!p&&typeof p.name==='string'&&p.name.length<=80&&typeof p.country==='string'&&Number.isFinite(p.lat)&&Number.isFinite(p.lon)&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180;
+// Saves one profile field and reads the file back, so a reply never claims a change that didn't land.
+function persistField(field,value){
+  const before=db[field];db[field]=value;
+  try{save();}catch(error){db[field]=before;throw Object.assign(error,{notStarted:true});}
+  let written;try{written=readProfile(dataPath())?.[field];}catch{}
+  if(JSON.stringify(written)!==JSON.stringify(value))throw Object.assign(new Error('Talby saved the change but could not read it back. Check before trying again.'),{mayHaveRun:true});
+}
+// Last seen text of each watched page (hash plus up to 20,000 characters), kept only for watches that exist.
+function cleanWatchState(state,schedules){const out={};if(!state||typeof state!=='object')return out;for(const x of schedules||[]){const v=state[x.id];if(x.kind!=='watch'||!v||typeof v!=='object')continue;const hash=typeof v.hash==='string'&&/^[0-9a-f]{64}$/.test(v.hash)?v.hash:'';const failures=Number.isInteger(v.failures)&&v.failures>0?Math.min(v.failures,1000):0;if(hash||failures)out[x.id]={hash,text:hash&&typeof v.text==='string'?v.text.slice(0,20000):'',checkedAt:Number.isFinite(v.checkedAt)?v.checkedAt:0,failures};}return out;}
+const WATCH_BYTES=3*1024*1024,SCHEDULE_LATE=3*3600000;
+// Fetches one watched page (only that address, 20-second limit, 3 MB cap) and compares its text.
+async function checkWatch(item){
+  const previous=db.watchState[item.id]||{};let outcome;
+  try{
+    const response=await net.fetch(item.url,{signal:AbortSignal.timeout(20000),redirect:'follow',cache:'no-store'});
+    if(!response.ok)throw new Error('The page answered '+response.status+'.');
+    const type=response.headers.get('content-type')||'';if(type&&!/text\/|html|xml|json/i.test(type))throw new Error('That address is not a web page.');
+    const declared=Number(response.headers.get('content-length'));if(declared>WATCH_BYTES)throw new Error('The page is too large to watch.');
+    const body=Buffer.from(await response.arrayBuffer());if(body.length>WATCH_BYTES)throw new Error('The page is too large to watch.');
+    outcome=compareWatch(previous.hash?previous:null,body.toString('utf8'));
+  }catch(error){
+    const failures=(previous.failures||0)+1;db.watchState={...db.watchState,[item.id]:{...previous,failures,checkedAt:Date.now()}};try{save();}catch{}
+    if(failures===3)addMessage('assistant',`Talby could not check ${item.url} three times in a row (${error.message}). It will keep trying.`,'schedule');
+    return;
+  }
+  db.watchState={...db.watchState,[item.id]:{hash:outcome.hash,text:outcome.text.slice(0,20000),checkedAt:Date.now(),failures:0}};try{save();}catch{}
+  if(!outcome.changed)return;
+  const host=new URL(item.url).hostname,message=`${host} changed. New: ${outcome.summary}\n${item.url}`;
+  addMessage('assistant',message,'schedule');
+  if(!smokeMode&&Notification.isSupported())new Notification({title:'Talby · '+host+' changed',body:outcome.summary.slice(0,180),silent:false}).show();
+}
+const talbyIdle=()=>!commandPending&&!runtime.controller&&!voicePreview&&!voiceInbox.size&&voicePhase==='wake'&&!['listening','waiting'].includes(runtime.state)&&!currentChat()?.pendingClarification;
+let scheduleRunning=false;
+// Runs due scheduled requests (only while Talby is idle, so it never interrupts you) and page watches.
+// A request more than 3 hours late (Talby was closed) is skipped to its next time instead of running late.
+async function scheduleTick(now=new Date()){
+  if(scheduleRunning||!db.schedules.length)return;
+  const {due,schedules}=dueSchedules(db.schedules,now);if(!due.length)return;
+  const idle=talbyIdle(),take=due.filter(x=>x.kind==='watch'||idle||now.getTime()-x.next>SCHEDULE_LATE);if(!take.length)return;
+  const ids=new Set(take.map(x=>x.id));db.schedules=db.schedules.map(x=>ids.has(x.id)?schedules.find(y=>y.id===x.id)||x:x);try{save();}catch{}
+  scheduleRunning=true;
+  try{
+    for(const item of take){
+      if(item.kind==='watch'){await checkWatch(item);continue;}
+      if(now.getTime()-item.next>SCHEDULE_LATE||!talbyIdle())continue;
+      try{const result=await command(item.text,{source:'schedule'});
+        if(!smokeMode&&Notification.isSupported())new Notification({title:'Talby · Scheduled: '+item.text.slice(0,60),body:String(result?.message||'Done.').slice(0,180),silent:false}).show();
+        if(talbyIdle()){showPill();schedulePillDismiss(8000);}}
+      catch(error){if(error.message!=='Task cancelled.')addMessage('assistant',`The scheduled request “${item.text}” did not run: ${error.message}`,'error');}
+    }
+  }finally{scheduleRunning=false;broadcast();}
+}
+// The previous copied text after a clipboard change, for "undo". Memory only, never saved.
+const clipboardState={undo:undefined};
+// Opt-in clipboard history: memory only, this session only, checked once a second while on.
+const clipHistory=new ClipboardHistory({read:()=>clipboard.readText(),formats:()=>clipboard.availableFormats()});let clipHistoryTimer=null;
+function syncClipHistoryTimer(){if(clipHistory.on&&!clipHistoryTimer){clipHistoryTimer=setInterval(()=>{if(clipHistory.poll())broadcast();},1000);clipHistoryTimer.unref?.();}else if(!clipHistory.on&&clipHistoryTimer){clearInterval(clipHistoryTimer);clipHistoryTimer=null;}}
+const {stopwatchStep,humanDuration}=require('./core/everyday-commands.cjs');let stopwatchState=null;
+const {toGreek}=require('./core/reply-language.cjs');const {fromGreeklish}=require('./core/greeklish.cjs');const {DictationSession,cleanDictation,normalizeDictionary,describeResult,dictationStyle,expandSnippet}=require('./core/dictation.cjs');const {writeIntent,plainWriting}=require('./core/write-mode.cjs');const {watchHold,shortcutKey}=require('./core/hold-to-talk.cjs');
+const desktopEvidence=require('./core/desktop-evidence.cjs');
+const {AgentPlans,compactCatalog,proposalSchema,parseProposal}=require('./core/agent-plan.cjs');const {explicitAction}=require('./core/command-request.cjs');const agentPlans=new AgentPlans();
+const {sourceDigest}=require('./core/build-identity.cjs');
+const {actionContract,validateAction,describeActions,extensionCatalog,policyTools}=require('./core/action-registry.cjs');
+const {ExtensionPolicy}=require('./core/extension-policy.cjs');
+const {prepareTarget,checkBrowserTarget}=require('./core/action-target.cjs');
+const {appendMessage,interactionView,setQuestion,restoreQuestion,resolveSplit,resolveNamedPosition}=require('./core/interaction.cjs');
+const {WindowsApps}=require('./core/windows-apps.cjs');
+const portableInstance=require('./core/portable-instance.cjs');
+const {Updater}=require('./core/updater.cjs');const feedback=require('./core/feedback.cjs');
+let updater=null;
+function releaseConfig(){try{return JSON.parse(fs.readFileSync(path.join(__dirname,'release-config.json'),'utf8'));}catch{return {};}}
+// The installed build has electron-builder's uninstaller next to Talby.exe; the portable exe and dev runs do not.
+function installKind(){if(!app.isPackaged)return 'development';if(process.env.PORTABLE_EXECUTABLE_FILE)return 'portable';return fs.existsSync(path.join(path.dirname(process.execPath),'Uninstall Talby.exe'))?'installed':'unpacked';}
+function profileView(){
+  if(!app.isPackaged||smokeMode)return null;
+  const standard=profileLocation.standardDir(app.getPath('appData')),current=app.getPath('userData');
+  return {canSwitch:installKind()==='installed',current,standard,usingStandard:path.resolve(current).toLowerCase()===path.resolve(standard).toLowerCase(),
+    problem:profilePointer.exists&&!profilePointer.ok?{target:profilePointer.target||null,reason:profilePointer.reason}:null,
+    offer:!profileOfferShown&&profileLocation.shouldOffer({appData:app.getPath('appData'),current,installed:installKind()==='installed',pointer:profilePointer,currentHadData:profileHadData})};
+}
+function feedbackDiagnostics(){return {...diagnosticBundle(),install:installKind(),os:`${process.platform} ${require('node:os').release()}`};}
+function feedbackReport(value){const os=require('node:os');let username='';try{username=os.userInfo().username;}catch{}return feedback.buildReport({message:typeof value?.message==='string'?value.message:'',diagnostics:feedbackDiagnostics(),includeDetails:value?.includeDetails!==false,home:os.homedir(),username});}
+const {executeAction,failureReason}=require('./core/action-executor.cjs');
+const {interpretRequest,routeMetadata,answerRoute,isHardRequest,localTextModel}=require('./core/request-routing.cjs');const {FreeCloud}=require('./core/free-cloud.cjs');const {LatencyLog}=require('./core/latency.cjs');const {eligibility:freeEligibility,useFreeCloud}=require('./core/free-eligibility.cjs');
+const {ActionDiagnostics}=require('./core/action-diagnostics.cjs');
+const {openUsageRecorder,beginUsage}=require('./core/ai-usage.cjs');
+const {normalizeMode,normalizeManualRoute,cloudHistory,planRoute}=require('./core/intelligence-modes.cjs');
+let aiLedger=null,lastRouting=null;
+const ROOT=path.resolve(__dirname,'..'),UI=path.join(__dirname,'ui');
+const smokeMode=process.argv.includes('--smoke-test')&&!!process.env.TALBY_SMOKE_PROFILE;let bridgeReady=false;
+const usageSessionId=randomUUID();
+const smokeVoiceResets=[];
+process.on('uncaughtException',error=>console.error('Talby startup:',error.message));
+if(smokeMode)app.setPath('userData',process.env.TALBY_SMOKE_PROFILE);else if(!app.isPackaged)app.setPath('userData',path.join(ROOT,'.talby-data'));
+// Packaged Talby opens the data folder the person chose (profile-location.cjs), or the standard one.
+const profileLocation=require('./core/profile-location.cjs');let profilePointer={exists:false},profileHadData=false,profileOfferShown=false;
+if(app.isPackaged&&!smokeMode){
+  try{profilePointer=profileLocation.readPointer(app.getPath('appData'));if(profilePointer.ok)app.setPath('userData',profilePointer.path);}catch(error){profilePointer={exists:true,ok:false,reason:error.message};}
+  profileHadData=profileLocation.inspect(app.getPath('userData')).ok;
+}
+protocol.registerSchemesAsPrivileged([{scheme:'talby',privileges:{standard:true,secure:true,supportFetchAPI:true}}]);
+const reports=new Map();let selectedFile=null,smokeIO=null;
+let workflowHistory=null,pausableWorkflow=null,windowsApps=null,actionDiagnostics=null,standardSpeech=null;
+function smokeSelection(kind){
+  if(!smokeMode||!smokeIO?.[kind])return null;
+  const file=path.resolve(smokeIO[kind]),root=path.resolve(app.getPath('userData'));
+  if(!file.startsWith(root+path.sep))throw new Error('Smoke selections must stay in the isolated test profile.');
+  delete smokeIO[kind];return kind==='save'?{canceled:false,filePath:file}:{canceled:false,filePaths:[file]};
+}
+const runtime=new TaskRuntime(),voiceInbox=new VoiceInbox(),followupSession=new FollowupSession();let voiceSessionToken=null,voiceCaptureAutomatic=false,voiceLive=null;let main,pill,tray,voice,closing=false,hideTimer;let voicePhase='wake',voiceEpoch=0,voicePreview=null,voiceNotice='',commandPending=false,commandAdmission=null,voiceDraining=false,voiceDrainScheduled=false,observedVoiceScope;let mic={state:'off',message:'Microphone is off',level:0};
+let inputTest=null,screenLocked=false,suspended=false;
+const {normalizePresentation}=require('./core/presentation.cjs');
+const defaults={...normalizePresentation(),language:'auto',interfaceLanguage:'en',speechLanguages:['el','en'],followUpEnabled:true,followUpSeconds:3,clarificationSeconds:30,voiceEnabled:false,wakeSensitivity:'balanced',microphone:'',enhancedSpeech:false,reduceMotion:false,routeMode:'auto',manualRoute:null,localEngine:'auto',ollamaModel:null,wakeWordEnabled:false,dictationEnabled:true,dictationDictionary:[],speechRate:1,speechVoice:'',readAloud:false,preferredPlayer:null};let db={settings:{...defaults},chats:[],active:null,timers:[],files:[],tasks:[],reminders:[],snippets:[],schedules:[],watchState:{},weatherPlace:null};const latencyLog=new LatencyLog(),memoryWrites=new Set();
+const latencyKind=type=>['ai','plan','clarify','blocked','calculation','system','folder'].includes(type)?type:/^timer|^stopwatch/.test(type)?'timer':['app','spotify-media'].includes(type)?'app':['website','search'].includes(type)?'browser':'local';
+let gateway,localAI,ollama,freeCloud,localSpeech,speechRestartPending=false,personalMemory,memoryWarning='';
+let pillCompact=true,pillRestTimer,pillLayout={mode:'idle',width:92,height:44},pillDismissed=true,activeTaskId=null,followUpMessageId=null;
+let folderAccess,accessWarning='',extensionPolicy,extensionPolicyWarning='';
+let browserBridge,desktopBridge,shutdownPending=false,shutdownComplete=false;
+let voiceHealthTimer=null,broadcastScheduled=false;
+function voiceDiagnostics(){return {schema:1,version:app.getVersion(),platform:process.platform,architecture:process.arch,voice:voice?.diagnostics()||null,onDeviceAI:{state:localAI?.state||'not-installed'},privacy:'Local technical state only. No audio, words, conversations, names, device names, paths, accounts or credentials. No remote transmission.'};}
+function diagnosticBundle(){return {...voiceDiagnostics(),actions:actionDiagnostics?.snapshot()||null};}
+function scheduleVoiceHealth(){if(voiceHealthTimer||closing)return;voiceHealthTimer=setTimeout(()=>{voiceHealthTimer=null;try{const file=path.join(app.getPath('userData'),'voice-health.json');fs.writeFileSync(file+'.tmp',JSON.stringify(voiceDiagnostics(),null,2),{mode:0o600});fs.renameSync(file+'.tmp',file);}catch{}},5000);voiceHealthTimer.unref();}
+const dataPath=()=>path.join(app.getPath('userData'),'talby.json');
+function save(){atomicWrite(dataPath(),JSON.stringify(db));}
+const saveTimers=next=>updateTimerRecords(db,next,{save,read:()=>JSON.parse(fs.readFileSync(dataPath(),'utf8')).timers});
+function currentChat(){return db.chats.find(c=>c.id===db.active);}
+function newChat(){const chat={id:randomUUID(),title:'New conversation',created:Date.now(),messages:[]};db.chats.unshift(chat);db.chats=db.chats.slice(0,100);db.active=chat.id;save();return chat;}
+function addMessage(role,text,kind,metadata){
+  const chat=currentChat()||newChat(),previous={messages:chat.messages.slice(),sequence:chat.sequence,title:chat.title};
+  const message=appendMessage(chat,{role,text,kind,taskId:activeTaskId,...metadata});
+  if(role==='user'&&chat.title==='New conversation')chat.title=text.slice(0,42);
+  try{save();}catch(error){Object.assign(chat,previous);throw error;}
+  return message;
+}
+function memoryScope(){const account=gateway?.snapshot();return account?.verificationPending?null:account?.signedIn?(account.accountId?'account:'+gateway.origin+':'+account.accountId:null):'local';}
+function voiceContext(){return {scope:memoryScope(),conversationId:db.active};}
+function resetVoiceRequests(notice=''){followupSession.clear();voiceSessionToken=null;voiceCaptureAutomatic=false;extensionPolicy?.resetContext();desktopBridge?.cancelFocusRequest();if(smokeMode)smokeVoiceResets.push({at:Date.now(),cause:'reset',stack:new Error().stack.split('\n').slice(2,5)});voiceEpoch++;voice?.send({type:'cancel'});voiceInbox.clear();voicePreview=null;voicePhase='wake';voiceNotice=notice;mic.level=0;}
+function scheduleVoiceDrain(){if(voiceDrainScheduled)return;voiceDrainScheduled=true;queueMicrotask(()=>{voiceDrainScheduled=false;drainVoiceInbox().catch(()=>{});});}
+async function drainVoiceInbox(){
+  if(closing||voiceDraining||commandPending||runtime.controller||['starting','capturing','transcribing'].includes(voicePhase))return;
+  const next=voiceInbox.take(voiceContext());
+  if(next.status==='context-changed'){voiceNotice='Queued voice requests were cancelled when the account or conversation changed.';broadcast();return;}
+  if(next.status!=='ready')return;
+  if(next.request.automatic&&!followupSession.isCurrent(next.request.sessionToken,voiceContext())){scheduleVoiceDrain();return;}
+  voiceDraining=true;broadcast();
+  const priorMessage=currentChat()?.messages.at(-1)?.id;
+  try{await command(next.request.text,{source:'voice',utteranceId:next.request.id,sessionToken:next.request.sessionToken});}catch(error){if(error.message!=='Task cancelled.'&&currentChat()?.messages.at(-1)?.id===priorMessage){addMessage('assistant',error.message,'error');runtime.set('error',error.message);showPill();}}finally{voiceDraining=false;broadcast();scheduleVoiceDrain();}
+}
+async function syncPersonalMemory(){const scope=memoryScope();if(!personalMemory||!scope)return;try{await personalMemory.read(scope);memoryWarning='';}catch{memoryWarning='Your personal memory could not be opened. Existing encrypted data was preserved.';}broadcast();}
+async function syncFolderAccess(){const scope=memoryScope();if(!folderAccess||!scope)return;try{await folderAccess.view(scope);accessWarning='';}catch{accessWarning='Folder permissions could not be opened. Existing encrypted data was preserved.';}broadcast();}
+function snapshot(){return {profile:profileView(),updates:updater?.status()||null,install:app.isPackaged?installKind():'development',workflow:{canPause:!!pausableWorkflow,pausing:pausableWorkflow?.requested===true},version:app.getVersion(),onboardingSuppressed:smokeMode,localSpeech:localSpeech?.snapshot()||{state:'not-installed',installed:false},extensionPolicy:{...(extensionPolicy?.peek(memoryScope())||{ready:false,policies:{},pending:null}),warning:extensionPolicyWarning},actions:describeActions(),extensions:extensionCatalog({access:folderAccess?.peek(memoryScope()),browser:browserBridge?.snapshot(),desktop:desktopBridge?.snapshot()}),interaction:{...interactionView(currentChat(),memoryScope(),runtime.taskSnapshot(voiceContext())),compact:pillCompact,dismissed:pillDismissed},requestPending:commandPending,state:runtime.state,message:runtime.message,activity:runtime.activity||'idle',visual:runtime.visual||null,voice:{phase:voicePhase,live:voicePhase==='capturing'||dictation.active?voiceLive:null,queued:voiceInbox.size>0,queue:voiceInbox.view(voiceContext()),queueLimit:voiceInbox.limit,preview:voicePreview,notice:voiceNotice},mic,settings:{...db.settings},account:gateway?.snapshot()||{configured:false,signedIn:false},chats:db.chats.map(({messages,pendingClarification,pausedClarification,...rest})=>({...rest,count:messages.length})),active:db.active,messages:currentChat()?.messages||[],timers:db.timers.filter(t=>!t.fired),plan:agentPlans.view({scope:memoryScope(),conversationId:db.active}),files:db.files.map(f=>({name:f.name,size:f.size})),native:true,onDevice:localAI?.snapshot()||{state:'not-installed',installed:false,modelBytes:localManifest.model.bytes},personal:{...(personalMemory?.peek(memoryScope())||{ready:false}),warning:memoryWarning},desktop:desktopBridge?.snapshot()||{state:'off',enabled:false,windows:[]},browser:browserBridge?.snapshot()||{state:'off',enabled:false,connected:0,shared:[],approval:null},access:{...(folderAccess?.peek(memoryScope())||{ready:false,folders:[]}),warning:accessWarning},capabilities,intelligence:{mode:normalizeMode(db.settings.routeMode),manualRoute:db.settings.manualRoute,last:lastRouting,localEngine:db.settings.localEngine,ollama:ollama?.snapshot()||{state:'unchecked',model:null,models:[]},freeCloud:freeCloud?.snapshot()||{state:'disconnected',connected:false,usable:false,remaining:null,limit:null}},dictation:dictationView(),clipboardHistory:clipHistory.view(),shortcut:shortcutBinding?shortcutBinding.replace('CommandOrControl','Ctrl').split('+').join(' + '):'Shortcut unavailable — use the microphone button'};}
+function broadcast(){
+  if(broadcastScheduled||closing||!main&&!pill)return;
+  broadcastScheduled=true;
+  setImmediate(()=>{
+    broadcastScheduled=false;
+    if(closing)return;
+    const state=snapshot();
+    for(const win of [main,pill])if(win&&!win.isDestroyed())win.webContents.send('talby:update',state);
+  });
+}
+function positionPill(){if(!pill||pill.isDestroyed())return;const display=pill.isVisible()?screen.getDisplayMatching(pill.getBounds()):screen.getDisplayNearestPoint(screen.getCursorScreenPoint()),next=pillBounds(display,pillLayout),current=pill.getBounds();if(Object.keys(next).some(key=>current[key]!==next[key]))pill.setBounds(next);}
+function showPill(){if(commandPending||runtime.controller||currentChat()?.pendingClarification||voicePreview||runtime.state==='error')pillCompact=false;pillDismissed=false;clearTimeout(hideTimer);positionPill();if(!smokeMode)pill.showInactive();pill.webContents.send('talby:update',snapshot());}
+function schedulePillRest(messageId){
+  clearTimeout(pillRestTimer);const context=voiceContext();
+  pillRestTimer=setTimeout(()=>{const now=voiceContext();if(pillDismissed||!pill?.isVisible()||context.scope!==now.scope||context.conversationId!==now.conversationId||currentChat()?.messages.at(-1)?.id!==messageId||commandPending||runtime.controller||voicePreview||currentChat()?.pendingClarification||extensionPolicy?.peek(memoryScope()).pending||browserBridge?.snapshot().approval||['starting','capturing','transcribing'].includes(voicePhase)||runtime.state==='error')return;pillCompact=true;broadcast();},3000);pillRestTimer.unref();
+}
+// Kept for older callers: completed responses have no dismissal deadline.
+function schedulePillDismiss(){clearTimeout(hideTimer);hideTimer=null;}
+function dismiss(){followupSession.clear();voiceSessionToken=null;voiceCaptureAutomatic=false;voiceInbox.discardAutomatic();pillDismissed=true;voiceEpoch++;voice?.send({type:'cancel'});voicePhase=voicePreview?'review':'wake';followUpMessageId=null;pill?.setIgnoreMouseEvents(true,{forward:true});hideTimer=setTimeout(()=>pill?.hide(),240);broadcast();}
+function cancelInteraction(){speechEngine.stop().catch(()=>{});clearTimeout(pillRestTimer);pillCompact=true;resetVoiceRequests();followUpMessageId=null;currentChat().pendingClarification=null;currentChat().pausedClarification=null;save();commandAdmission?.abort();runtime.cancel();broadcast();}
+function activate(sendCapture=true){
+  warmLocal();
+  if(inputTest)throw new Error('Wait for the microphone test to finish.');
+  if(sendCapture&&['starting','capturing','transcribing'].includes(voicePhase)){showPill();return;}
+  clearTimeout(pillRestTimer);pillCompact=false;desktopBridge?.cancelFocusRequest();desktopBridge?.rememberForeground().catch(()=>{});
+  if(voicePreview){voice?.send({type:'cancel'});voicePhase='review';voiceNotice='Review or discard the captured words before recording again.';showPill();broadcast();return;}
+  voiceInbox.discardAutomatic();if(voiceInbox.full){voice?.send({type:'cancel'});voicePhase='wake';voiceNotice='Three voice requests are waiting. Let one finish or clear the queue before recording again.';showPill();broadcast();return;}
+  voiceSessionToken=followupSession.begin(voiceContext());voiceCaptureAutomatic=false;voiceEpoch++;voiceNotice='';
+  if(sendCapture&&!voice?.running)audioStart();
+  voicePhase=sendCapture?'starting':'capturing';
+  if(!runtime.controller)runtime.set(sendCapture?'thinking':'listening',sendCapture?'Preparing the microphone…':'I’m listening…');
+  showPill();broadcast();
+  if(sendCapture&&!voice?.send({type:'capture'})){followupSession.clear();voiceSessionToken=null;voicePhase='wake';if(!runtime.controller)runtime.set('error','Microphone unavailable. Enable voice in settings, then try again.');}
+}
+function requireVoiceReview(id){
+  if(!validUtteranceId(id)||voicePreview?.id!==id)throw new Error('This capture changed. Reopen the current voice review.');
+}
+async function command(text,{source='text',utteranceId=null,sessionToken=null,reviewId=null,agentPlan=null,write=null}={}){
+  if(typeof text!=='string'||!text.trim()||text.length>8000)throw new Error('Enter a command up to 8,000 characters.');
+  if(!['text','voice','schedule'].includes(source)||utteranceId!==null&&!validUtteranceId(utteranceId))throw new Error('Invalid command source.');
+  if(reviewId!==null)requireVoiceReview(reviewId);
+  if(parseIntent(text).type==='cancel'){cancelInteraction();return {message:'Cancelled'};}
+  if(commandPending||runtime.controller)throw new Error('A task is running. Cancel it first.');desktopBridge?.cancelFocusRequest();
+  if(source==='text'){followupSession.clear();voiceInbox.discardAutomatic();if(voiceCaptureAutomatic){voiceEpoch++;voice?.send({type:'cancel'});voicePhase=voicePreview?'review':'wake';voiceCaptureAutomatic=false;voiceSessionToken=null;}}
+  clearTimeout(pillRestTimer);pillCompact=false;commandPending=true;const admission=new AbortController();commandAdmission=admission;broadcast();
+  try{const result=await executeCommand(text,{source,utteranceId,reviewId,agentPlan,write,admissionSignal:admission.signal});
+    // Write mode types the answer itself: no spoken answer and no follow-up microphone.
+    if(write)return result;
+    // With Read answers aloud on, a spoken request gets a spoken answer. The follow-up microphone
+    // is not reopened then, so Talby doesn't hear itself.
+    if(source==='voice'&&db.settings.readAloud&&result?.message&&result.kind!=='speech'){readAloud(result.message);}
+    else if(source==='voice'&&result?.messageId)followupSession.bind(sessionToken,voiceContext(),result.messageId);return result;}finally{if(commandAdmission===admission)commandAdmission=null;commandPending=false;broadcast();scheduleVoiceDrain();maybeRestartSpeech();}
+}
+// write: Write mode (see core/write-mode.cjs). The spoken description becomes one AI writing
+// request; shortcuts, saved workflows, preferences and pending questions are not consulted.
+async function executeCommand(text,{source='text',utteranceId=null,reviewId=null,agentPlan=null,write=null,admissionSignal}={}){
+  const entered=performance.now();let firstWordAt=null;
+  if(typeof text!=='string'||!text.trim()||text.length>16000)throw new Error('Enter a command up to 16,000 characters.');
+  const scope=memoryScope(),conversationId=db.active;
+  const resumeRequested=!write&&/^(?:resume (?:the |my |last )?workflow|συνεχισε τη ροη εργασιας)[.!]?$/i.test(text.trim().normalize('NFD').replace(/[\u0300-\u036f]/g,''));
+  const saved=resumeRequested&&scope&&workflowHistory?await workflowHistory.resume(scope,conversationId):null;
+  if(resumeRequested&&!saved)throw new Error('Open a verified profile with secure workflow storage to resume.');
+  let personal=null,learned=null;if(scope&&personalMemory){try{personal=await personalMemory.snapshot(scope);if(!saved&&!agentPlan&&!write)learned=await personalMemory.resolve(scope,text);}catch{}}
+  const preference=!saved&&!write&&preferenceCommand(text);
+  const pending=!write&&source!=='schedule'&&currentChat()?.pendingClarification?.scope===scope?currentChat().pendingClarification:null;
+  let intent=write?writeIntent(text):preference?{type:'preference',...preference}:interpretRequest(text,{
+    preparedPlan:agentPlan?.steps||saved?.steps||learned?.steps,messages:scope?currentChat()?.messages:[],pending:!!pending,readClipboard:()=>clipboard.readText()
+  });
+  if(intent.type==='cancel'){cancelInteraction();return {message:'Cancelled'};}
+  // A scheduled request only ever runs requests that change nothing, checked again at run time.
+  if(source==='schedule'&&!SCHEDULE_SAFE.has(intent.type))throw Object.assign(new Error('That scheduled request would change something, so Talby did not run it.'),{notStarted:true});
+  if(intent.type==='document-ask')intent=await documentRequest(intent,scope);
+  if(intent.type==='deliverable')intent=deliverablePrompt(intent,{greek:/[\u0370-\u03ff]/.test(text)});
+  if(intent.type==='plan-ask')intent=planPrompt({span:intent.span,tasks:db.tasks,reminders:db.reminders,greek:/[\u0370-\u03ff]/.test(text)});
+  if(intent.type==='listen'){
+    if(db.settings.voiceEnabled===false)return {message:'Voice is off. Turn it on in Settings, then say “Start listening” again.'};
+    setTimeout(()=>{try{activate(true);}catch{}},60);return {message:'Listening. Say your request.'};
+  }
+  if(intent.type==='clarify'&&intent.clarification?.kind==='desktop-position'){
+    const resolution=resolveNamedPosition(intent.clarification.requested,'',desktopBridge?.snapshot().windows||[]);
+    intent=resolution.intent||{type:'clarify',message:resolution.question,clarification:{kind:'desktop-position',slots:resolution.slots,needsWindowAccess:resolution.needsWindowAccess}};
+  }
+  if(intent.type==='clarify'&&intent.clarification?.kind==='desktop-split'&&intent.clarification.requested){const resolved=resolveSplit({slots:{requested:intent.clarification.requested}},'',desktopBridge?.snapshot().windows||[]);if(resolved.intent)intent=resolved.intent;else intent={...intent,message:resolved.question,clarification:{...intent.clarification,slots:resolved.slots,needsWindowAccess:resolved.needsWindowAccess}};}
+  if(intent.type==='ai'&&!intent.fromWrite&&/^(?:yes|yeah|ok|okay|ναι|υεσ)[.!]?$/i.test(text.trim())&&/split|arrang|splitting/i.test(currentChat()?.messages.at(-1)?.text||'')&&!currentChat()?.pendingClarification)intent={type:'clarify',message:'Which two connected windows should I place side by side?',clarification:{kind:'desktop-split'}};
+  let continuing=false;
+  if(pending&&((pending.kind==='timer'&&intent.type==='timer')||(pending.kind==='desktop-split'&&intent.type==='desktop-split')||(pending.kind==='desktop-position'&&intent.type==='desktop-position')))continuing=true;
+  // "Which player?" answered with "Spotify": join it with the original request (and a song named earlier).
+  if(pending?.kind==='player'){const joined=playerFollowup(pending.slots?.request,text,currentChat()?.messages||[]);if(joined){continuing=true;intent=joined;}}
+  // Remember the player the person chooses, so "play Drake" doesn't ask every time. Naming a player always wins.
+  let playerNote='';
+  {const remembered=rememberPlayer({text,intent,answeredPlayer:continuing&&pending?.kind==='player',preferred:db.settings.preferredPlayer,messages:currentChat()?.messages||[]});
+    if(remembered.preferred!==db.settings.preferredPlayer){db.settings.preferredPlayer=remembered.preferred;save();}
+    intent=remembered.intent;playerNote=remembered.note;}
+  if(!continuing&&pending&&pending.kind!=='player'&&!intent.fromClipboard&&!intent.fromDocument&&!intent.fromTasks&&!intent.fromDeliverable&&(intent.type==='ai'||pending.kind==='note')&&!/^(?:what|who|why|how|explain|tell me|τι |ποιος|γιατι|πως |εξηγησε)/i.test(text.normalize('NFD').replace(/[\u0300-\u036f]/g,''))){
+    continuing=true;
+    if(pending.kind==='desktop-split'){const resolution=resolveSplit(pending,text,desktopBridge?.snapshot().windows||[]);intent=resolution.intent||{type:'clarify',message:resolution.question,clarification:{kind:'desktop-split',slots:resolution.slots,needsWindowAccess:resolution.needsWindowAccess}};}
+    else if(pending.kind==='desktop-position'){
+      const resolution=resolveNamedPosition(pending.slots?.requested,text,desktopBridge?.snapshot().windows||[]);
+      intent=resolution.intent||{type:'clarify',message:resolution.question,clarification:{kind:'desktop-position',slots:resolution.slots,needsWindowAccess:resolution.needsWindowAccess}};
+    }
+    else if(pending.kind==='timer'){let candidate=parseIntent('Set a timer for '+text);if(candidate.type!=='timer'&&pending.slots?.alarm)candidate=parseIntent('Set an alarm for '+text);intent=candidate.type==='timer'?candidate:{type:'clarify',message:pending.question,clarification:{kind:'timer',...(pending.slots?.alarm?{slots:{alarm:true}}:{})}};}
+    else if(pending.kind==='note')intent={type:'note',text};
+    else if(pending.kind==='open'){
+      const candidate=parseOpenTarget(text);
+      if(candidate)intent=candidate;
+      else{
+        continuing=false;
+        intent=interpretRequest(text,{messages:scope?currentChat()?.messages:[]});
+      }
+    }
+    else intent={type:'clarify',message:pending.question+' Reply with the complete command you want me to run.',clarification:{kind:'command'}};
+  }
+  if(admissionSignal?.aborted)throw new Error('Task cancelled.');
+  if(runtime.controller)throw new Error('A task is running. Cancel it first.');
+  if(reviewId!==null)requireVoiceReview(reviewId);
+  const route=routeMetadata(intent,gateway.snapshot());
+  const taskId=saved?.id||(continuing?pending.taskId:randomUUID()),started=performance.now();
+  const chat=currentChat(),previousPaused=chat.pausedClarification;
+  activeTaskId=taskId;
+  try{
+    if(pending&&!continuing){chat.pausedClarification=pending;chat.pendingClarification=null;}
+    addMessage('user',text,intent.type,{source,utteranceId});
+  }catch(error){
+    if(pending&&!continuing){chat.pausedClarification=previousPaused;chat.pendingClarification=pending;}
+    activeTaskId=null;
+    actionDiagnostics?.record(taskId,{stage:'finished',outcome:'failed',reason:'persistence'});
+    throw error;
+  }
+  if(voicePreview&&(voicePreview.id===reviewId||voicePreview.id===utteranceId))voicePreview=null;
+  const activationEpoch=voiceEpoch;
+  voicePhase=voicePreview?'review':'wake';voiceNotice='';runtime.activity=intent.type;runtime.visual=null;voice?.send({type:'pause'});
+  followUpMessageId=null;
+  let taskOutcome='failed',traceOutcome,stopReason;
+  // A Greek (or Greeklish) request gets its local result in Greek when the reply is a known one.
+  const replyGreek=typeof text==='string'&&(/[\u0370-\u03ff]/.test(text)||!!fromGreeklish(text));
+  const traced=outcome=>{traceOutcome=outcome.evidence?.state;if(replyGreek&&outcome&&typeof outcome.message==='string')outcome.message=toGreek(outcome.message);return outcome;};
+  const trace=data=>actionDiagnostics?.record(taskId,data);
+  const policies=extensionPolicy?.peek(scope).policies||{};
+  const view=extensionCatalog({access:folderAccess?.peek(scope),browser:browserBridge?.snapshot(),desktop:desktopBridge?.snapshot()});
+  const activeExtensions=new Set(view.filter(item=>['available','connected'].includes(item.status)).map(item=>item.id));
+  const available=describeActions().filter(tool=>policies[tool.id]!=='blocked'&&activeExtensions.has(tool.extension)).map(tool=>tool.id);
+  const steps=intent.type==='plan'?intent.steps:route.route==='local'?[intent]:[];
+  const taskActions=steps.map((step,index)=>{
+    const {title,risk}=actionContract(step.type);
+    const folder=step.folder&&/^[a-f0-9-]{36}$/i.test(step.folder)?'Connected folder':step.folder;
+    const target=step.type==='app'?appNames[step.target]:folder||
+      (step.url?new URL(step.url).hostname:step.type==='search'?'Google Search':
+        step.type==='timer'?step.label||`${step.seconds/60%1===0?step.seconds/60+' minutes':step.seconds+' seconds'}`:'');
+    const previous=saved?.completed[index];
+    return {title,risk,target,earlier:previous?(previous.result.evidence||{}):null};
+  });
+  trace({stage:'planned',...route,source:learned?'shortcut':source,available,
+    ...(route.route==='local'?{tool:actionContract(intent.type).id}:{}),
+    model:route.model==='local-text'?localTextModel.identifier:route.model==='cloud'?(route.quality==='high'?'cloud-advanced':'cloud-text'):undefined});
+  broadcast();
+  try{const taskResult=await runtime.run(async signal=>{
+    if(intent.type==='blocked')throw Object.assign(new Error(intent.message),{reason:intent.reason,notStarted:true});
+    if(intent.type==='calculation'){
+      if(intent.error)throw Object.assign(new Error(intent.error),{reason:'validation',notStarted:true});
+      traceOutcome='answered';
+      return complete(intent.result,'calculation');
+    }
+    if(intent.type==='preference'){if(!scope||!personalMemory)throw new Error('Personal memory is not available for this profile.');await personalMemory.setPreference(scope,intent.key,intent.value);return complete('Remembered on this device. You can change or undo this in Personal memory.','memory');}
+    if(intent.type==='help'&&intent.topic==='dictation'){
+      const view=dictationView();
+      if(!view.enabled)return complete('Dictation is turned off. Turn it on in Settings, then press its shortcut in the app where you want the words.');
+      if(!view.shortcut)return complete('Dictation types into the app you are using, but its shortcut could not be registered on this PC. Another app may be using Ctrl+Shift+D and Ctrl+Alt+D.');
+      return complete(`Click where you want the words, then press ${view.shortcut} and speak. Press it again to stop. Talby types into the app in front, so starting from here would type into Talby itself.`);
+    }
+    if(intent.type==='help'&&intent.topic==='chrome'){
+      return complete('Open Access & extensions in Talby and turn on Chrome access. This opens Talby Chrome, where I can search, read a page, or save it as a PDF. “Search in Chrome” opens results in your regular Chrome.');
+    }
+    if(intent.type==='help')return complete('Here are the commands I can run locally:\n\n'+capabilities.map(c=>c.title+' — “'+c.example+'”').join('\n')+'\n\nFile tools ask you to choose a file or save location. Timers and reminders need Talby running; missed reminders appear when you reopen it. On-device AI answers short questions without sign-in. Cloud accounts are optional when that service is available.');
+    if(intent.type==='clarify'){
+      const detail=intent.clarification||{kind:'command'};let question=intent.message,slots={...(detail?.requested?{requested:detail.requested}:{}),...(detail?.slots||{})},needsWindowAccess=detail.needsWindowAccess===true;
+      if(detail?.kind==='desktop-split'){
+        if(detail.currentLeft){try{const index=await desktopBridge.currentIndex(signal),window=desktopBridge.snapshot().windows.find(w=>w.index===index&&(w.mode==='manage'||w.mode==='control'));if(window)slots={left:{index:window.index,id:window.id}};}catch{}}
+        const resolution=resolveSplit({slots},'',desktopBridge?.snapshot().windows||[]);if(resolution.intent){const result=traced(await executeLocal(resolution.intent,signal));return {...complete(result.message,result.kind),...result};}question=resolution.question;slots=resolution.slots;needsWindowAccess=resolution.needsWindowAccess===true;
+      }
+      if(detail)setQuestion(currentChat(),{scope,taskId,kind:detail.kind,question,slots,needsWindowAccess});
+      const result=complete(question,'clarification');if(currentChat().pendingClarification){currentChat().pendingClarification.messageId=result.messageId;save();}showPill();return {...result,awaitingClarification:!!detail};
+    }
+    if(intent.type==='plan'){
+      const journal=scope?workflowHistory:null,prior=saved?.completed||[];
+      const permissions=await extensionPolicy.view(scope);
+      if(journal&&!saved)await journal.begin(scope,conversationId,{id:taskId,request:text,steps:intent.steps});
+      if(journal&&canResume({status:'checkpoint',completed:prior,steps:intent.steps}))pausableWorkflow={id:taskId,requested:false};
+      let result;
+      try{
+        result=await runPlan(intent.steps,async(step,stepSignal,index,prepared,mark)=>{
+          runtime.activity=step.type;if(agentPlan){agentPlans.progress(agentPlan.id,index+1);broadcast();}runtime.step(index+1,intent.steps.length);runtime.set('executing',`Step ${index+1} of ${intent.steps.length}…`);
+          const outcome=await executeLocal(step,stepSignal,mark,prepared,index);
+          runtime.step(index+1,intent.steps.length,true);
+          return outcome;
+        },signal,async(step,stepSignal,index)=>{
+          if(policyTools(step).some(tool=>permissions.policies[tool]==='blocked')){
+            trace({stage:'error',tool:actionContract(step.type).id,reason:'permission',outcome:'denied'});
+            throw new Error('This action is blocked in Extensions');
+          }
+          try{
+            const prepared=await prepareLocal(step,stepSignal);
+            runtime.actionStage(index,{stage:'target',target:prepared.target?.label});
+            return prepared;
+          }catch(error){const reason=failureReason(error,'precondition',stepSignal);trace({stage:'error',tool:actionContract(step.type).id,reason,outcome:stepSignal?.aborted?'cancelled':reason==='permission'?'denied':'failed'});throw error;}
+        },{
+          completed:prior,
+          prepareDispatch:true,
+          before:journal?index=>journal.startStep(scope,conversationId,taskId,index):null,
+          release:journal?index=>journal.releaseStep(scope,conversationId,taskId,index):null,
+          after:journal?async(index,outcome)=>{
+            try{await journal.finishStep(scope,conversationId,taskId,index,outcome);}
+            catch{throw Object.assign(new Error(`Talby could not save the checkpoint after step ${index+1}. Check its result before running it again. Remaining actions were stopped.`),{mayHaveRun:true});}
+          }:null,
+          shouldPause:()=>pausableWorkflow?.requested===true
+        });
+      }finally{pausableWorkflow=null;if(agentPlan){agentPlans.finish(agentPlan.id,result||{failedStep:1});broadcast();}}
+      const summary=result.completed.map(item=>`${item.step}. ${item.result.message}`).join('\n');
+      if(result.preflightFailed){
+        runtime.actionStage(result.failedStep-1,{stage:'error',notStarted:true,reason:result.needsInput?'needs-input':'precondition'});
+        throw Object.assign(new Error(`Step ${result.failedStep} needs attention before this workflow can continue: ${result.error}. ${saved?'No new steps ran.':'No steps ran.'}`),{needsInput:result.needsInput,reason:'precondition'});
+      }
+      if(result.failedStep){
+        if(result.completed.length)traceOutcome='partial';
+        const latest=journal?await journal.latest(scope,conversationId).catch(()=>null):null;
+        const recovery=latest?.id===taskId&&canResume(latest)?' Use Workflow history to continue from the saved step.':'';
+        const reason=result.error.replace(/\.+$/,'');
+        const message=`${summary?summary+'\n\n':''}Stopped at step ${result.failedStep}: ${reason}. No later steps ran.${recovery}`;
+        throw Object.assign(new Error(message),{needsInput:result.needsInput===true,mayHaveRun:result.mayHaveRun===true||result.completed.length>0,cancelled:result.cancelled===true});
+      }
+      if(result.paused)return {...complete(summary+'\n\nWorkflow paused at a saved checkpoint. Use Workflow history or type “Resume workflow” to continue.','plan'),awaitingClarification:true};
+      const partial=result.completed.some(item=>item.result.evidence?.state==='partial');
+      const handoff=result.completed.some(item=>item.result.evidence?.state==='handoff');
+      traceOutcome=partial?'partial':handoff?'handoff':'verified';
+      return {...complete(summary,'plan'),committed:result.cancelledAfterLast===true,commitMessage:'All steps returned before cancellation completed.'};
+    }
+    if(route.route==='local'){const result=traced(await executeLocal(intent,signal));if(playerNote&&typeof result.message==='string')result.message+=playerNote;runtime.visual=result.visual||null;return {...complete(result.message,result.kind),...result};}
+    // Ollama may have started after Talby; look again before choosing an engine.
+    if(ollamaWanted()&&ollama&&!ollama.installed())await ollama.refresh(signal).catch(()=>{});
+    // Model-proposed plan: only for action-shaped requests, validated against the
+    // action registry, and shown for review. Running it uses the ordinary plan path.
+    if(!intent.fromClipboard&&!intent.fromDocument&&!intent.fromTasks&&!intent.fromDeliverable&&!intent.fromWrite&&explicitAction(intent.text)){
+      const planChoice=planRoute(gateway.snapshot(),{mode:db.settings.routeMode,manualRoute:db.settings.manualRoute,localReady:localEngine()?.installed()===true,localWarm:localWarm()});
+      let steps=null;
+      for(const proposer of planChoice.order){
+        runtime.set('thinking','Working out the steps…');
+        const raw=proposer==='local'
+          ?await localEngine().propose(intent.text,{catalog:compactCatalog(),schema:proposalSchema(),signal}).catch(error=>{if(signal.aborted)throw error;return null;})
+          :await gateway.propose(intent.text,signal,{catalog:compactCatalog(),types:proposalSchema().properties.steps.items.properties.type.enum,mode:planChoice.mode,route:planChoice.route,correlationId:taskId,sessionId:usageSessionId,
+              onRoute:route=>recordCloudUsage(publicRouting(route),taskId,'cloud_plan')}).catch(error=>{if(signal.aborted)throw error;return null;});
+        signal.throwIfAborted();steps=parseProposal(raw);
+        // A clear "no listed action fits" is an answer; only a failed proposal asks the next model.
+        if(steps||noActionFits(raw))break;
+      }
+      if(steps){const plan=agentPlans.create(steps,{scope,conversationId:db.active,text:intent.text});broadcast();
+        return {...complete('Here is what I would do. Review the steps, then choose Run or Cancel.\n'+plan.steps.map((step,i)=>(i+1)+'. '+step.label).join('\n'),'plan'),plan};}
+    }
+    const answerChoice=answerRoute(intent.text,gateway.snapshot(),{mode:db.settings.routeMode,manualRoute:db.settings.manualRoute,localReady:localEngine()?.installed()===true,localWarm:localWarm()});
+    const history=intent.fromWrite?[]:currentChat().messages.slice(0,-1).filter(m=>['ai','ai-local'].includes(m.kind));
+    // The person's own free cloud AI: only for hard, general, non-personal questions, never in
+    // Local only or Manual, and never when Talby's own cloud already answers.
+    const freeCheck=freeEligibility({text:intent.text,history:cloudHistory(history),hard:isHardRequest(intent.text),fromClipboard:intent.fromClipboard===true,fromDocument:intent.fromDocument===true||intent.fromWrite===true,hasFile:Boolean(selectedFile)});
+    const useFree=useFreeCloud({usable:freeCloud?.usable()===true,mode:normalizeMode(db.settings.routeMode),answerChoice,check:freeCheck});
+    if(answerChoice.route==='blocked'&&!useFree)throw Object.assign(new Error(intent.deliver?`Writing the content of a ${DELIVERABLE_FORMATS[intent.deliver.format]||'file'} needs AI, and none is available right now. ${answerChoice.message}`:answerChoice.message),{reason:answerChoice.reason,notStarted:true});
+    // A document request with no AI ready says what is missing for the document, not the generic setup hint.
+    if(intent.deliver&&answerChoice.model!=='cloud'&&localEngine()?.installed()!==true)throw Object.assign(new Error(`Writing the content of a ${DELIVERABLE_FORMATS[intent.deliver.format]||'file'} needs AI, and none is available right now. Turn on on-device AI in Account & plan (a one-time 2.5 GB download) or sign in for cloud AI, then ask again.`),{reason:'deliverable-needs-ai',notStarted:true});
+    runtime.set('thinking',answerChoice.model==='cloud'?(answerChoice.quality==='high'?'Thinking this through carefully…':'Asking cloud AI…'):'Thinking it through…');
+    let cloudRoute=null;let answer,kind='ai-local',streamMessage=null;
+    let patchTimer=null;
+    const onText=text=>{
+      if(signal.aborted)return;firstWordAt??=performance.now();
+      if(!streamMessage){streamMessage=addMessage('assistant',text,'ai-local',{status:'streaming'});broadcast();return;}
+      streamMessage.text=text;streamMessage.updatedAt=Date.now();streamMessage.revision++;
+      if(patchTimer!==null)return;
+      patchTimer=setTimeout(()=>{
+        patchTimer=null;
+        if(signal.aborted||closing||streamMessage.status!=='streaming')return;
+        for(const win of [main,pill])if(win&&!win.isDestroyed())win.webContents.send('talby:message',{...streamMessage});
+      },32);
+    };
+    const localAnswer=async(fallbackReason)=>{
+      try{const spoken=await localEngine().ask(intent.text,history,signal,personal?.preferences,onText,{taskId,sessionId:usageSessionId,cloudFallback:Boolean(fallbackReason),fallbackReason});noteLocalUse();return spoken;}
+      catch(error){if(streamMessage){streamMessage.status='interrupted';streamMessage.revision++;streamMessage.updatedAt=Date.now();save();broadcast();}throw error;}
+      finally{clearTimeout(patchTimer);}
+    };
+    if(useFree){
+      runtime.set('thinking','Asking free cloud AI…');
+      try{
+        const free=await freeCloud.ask(intent.text,cloudHistory(history),signal,onText);
+        answer=free.answer;kind='ai';clearTimeout(patchTimer);
+        cloudRoute=publicRouting({provider:'openrouter',model:free.model,label:free.label+' (free)',tier:'efficient',mode:answerChoice.mode,estimatedCostMicro:0,costStatus:'estimated'});
+        recordCloudUsage(cloudRoute,taskId,'free_cloud_answer');trace({stage:'result',provider:'openrouter',model:free.model,reason:'free-cloud',outcome:'answered'});
+      }catch(e){
+        clearTimeout(patchTimer);
+        // Words already shown stay, marked as interrupted; another model never finishes them.
+        if(streamMessage){streamMessage.status='interrupted';streamMessage.revision++;streamMessage.updatedAt=Date.now();save();broadcast();}
+        if(signal.aborted||streamMessage)throw e;
+        const why=typeof e?.code==='string'?e.code:'failed';
+        if(!localEngine()?.installed())throw Object.assign(new Error((e?.message||'Free AI could not answer.')+' Set up on-device AI to keep going without limits.'),{reason:'free-ai-'+why,notStarted:true});
+        trace({stage:'escalation',reason:'local-fallback',model:localTextModel.identifier});runtime.set('thinking','Continuing on your device…');answer=await localAnswer('free_cloud_'+why);
+      }
+    }
+    else if(answerChoice.model==='cloud'){try{answer=await gateway.ask(intent.text,signal,{quality:answerChoice.quality,correlationId:taskId,sessionId:usageSessionId,
+      mode:answerChoice.mode,route:answerChoice.manualRoute,history:cloudHistory(history),onText,
+      onRoute:route=>{cloudRoute=publicRouting(route);recordCloudUsage(cloudRoute,taskId);trace({stage:'result',provider:route.provider,model:route.model,reason:route.escalated?'escalated':route.attempts>1?'provider-fallback':'provider-selected',outcome:'answered'});}
+    });kind='ai';clearTimeout(patchTimer);}catch(e){
+      clearTimeout(patchTimer);
+      // Words already shown stay, marked as interrupted; another model never finishes them.
+      if(streamMessage){streamMessage.status='interrupted';streamMessage.revision++;streamMessage.updatedAt=Date.now();save();broadcast();}
+      if(signal.aborted||streamMessage||!localEngine()?.installed()||!allowsOnDeviceFallback(e)||route.quality==='high')throw e;
+      const fallbackReason=['quota','budget','free_capacity','capacity','unavailable','auth','rate','free_local'].includes(e?.code)?e.code:'cloud_failed';
+      trace({stage:'escalation',reason:'local-fallback',model:localTextModel.identifier});runtime.set('thinking','Continuing with on-device AI…');answer=await localAnswer(fallbackReason);
+    }}
+    else{runtime.set('thinking',localWarm()?'Thinking on your device…':'Starting on-device AI…');answer=await localAnswer();}
+    signal.throwIfAborted();if(typeof intent.note==='string'&&intent.note)answer=`${answer}\n\n${intent.note}`;if(intent.deliver){runtime.set('executing','Saving the file…');answer=`${answer}\n\n${await saveDeliverable(intent.deliver,answer,signal)}`;}const answerMeta={route:kind==='ai'?'cloud':'local',...(kind==='ai-local'&&answerChoice.lowAccuracy?{lowAccuracy:true}:{}),...(kind==='ai'&&cloudRoute?{model:{label:cloudRoute.label,tier:cloudRoute.tier,escalated:cloudRoute.escalated}}:{})};
+    lastRouting=kind==='ai'&&cloudRoute?{...cloudRoute,at:Date.now()}:{route:'local',label:localEngine()===ollama?ollama.label()+' on this PC':'On this PC',at:Date.now()};if(streamMessage){Object.assign(streamMessage,answerMeta);streamMessage.kind=kind;streamMessage.text=answer;streamMessage.status='completed';streamMessage.revision++;streamMessage.updatedAt=Date.now();save();broadcast();return {message:answer,kind,messageId:streamMessage.id,...answerMeta};}const done=complete(answer,kind),stored=currentChat()?.messages.find(m=>m.id===done.messageId);if(stored){Object.assign(stored,answerMeta);save();}return {...done,...answerMeta};
+  },{taskId,kind:intent.type==='blocked'?'task':intent.type,scope,conversationId:db.active,actions:taskActions});taskOutcome=taskResult.awaitingClarification?'waiting':'success';traceOutcome=traceOutcome||taskResult.evidence?.state||(taskOutcome==='waiting'?'waiting':intent.type==='ai'?'answered':'completed');if(continuing&&taskOutcome==='success'){currentChat().pendingClarification=null;save();broadcast();}return taskResult;}catch(e){e.commandAdmitted=true;if(e.cancelled===true||e.message==='Task cancelled.')taskOutcome='cancelled';else if(e.needsInput===true)taskOutcome='waiting';stopReason=e.reason||(intent.type==='ai'&&taskOutcome==='failed'?'provider-failure':failureReason(e,'execution'));traceOutcome=traceOutcome||(taskOutcome==='failed'&&e.mayHaveRun===true?'uncertain':taskOutcome);addMessage('assistant',e.message,e.needsInput===true?'action-needed':'error');if(e.needsInput===true)showPill();broadcast();throw e;}
+  finally{trace({stage:'finished',outcome:traceOutcome||taskOutcome,reason:stopReason,elapsedMs:performance.now()-started});latencyLog.record({kind:latencyKind(intent.type),route:intent.type==='ai'&&taskOutcome==='success'?(lastRouting?.provider==='openrouter'?'free':lastRouting?.route==='cloud'?'cloud':'local'):'none',source,ms:performance.now()-entered,firstWordMs:firstWordAt===null?null:firstWordAt-entered,outcome:taskOutcome});if(taskOutcome!=='waiting'&&scope&&personalMemory&&personal?.enabled&&!['preference','help','clarify','blocked','calculation'].includes(intent.type)){const writing=personalMemory.record(scope,{id:taskId,kind:intent.type==='ai'?'ai':'tool',outcome:intent.type==='ai'&&taskOutcome==='success'?'answered':taskOutcome,steps:intent.type==='plan'?intent.steps:[intent],shortcutId:learned?.id,durationMs:performance.now()-started,source:learned?'shortcut':source,category:taskOutcome==='failed'?(intent.type==='ai'?'inference':'tool'):taskOutcome==='cancelled'?'cancelled':null}).catch(()=>{memoryWarning='The task finished, but its learning signal could not be saved.';}).finally(()=>{memoryWrites.delete(writing);broadcast();});memoryWrites.add(writing);}activeTaskId=null;if(activationEpoch===voiceEpoch){voice?.send({type:'resume'});broadcast();}}
+}
+// The on-device engine for answers and plans. Ollama is used only when the person chose it
+// and it is running with the chosen model; otherwise the built-in engine answers. Both run on this PC.
+// Automatic (the default): the built-in engine when installed, otherwise an Ollama model
+// already on this PC, so nothing has to be downloaded. An explicit choice is always honoured.
+function ollamaWanted(){const choice=db.settings.localEngine;return choice==='ollama'||choice==='auto'&&!localAI?.installed();}
+function localEngine(){
+  const choice=db.settings.localEngine;
+  if(choice==='ollama')return ollama?.installed()?ollama:localAI;
+  if(choice==='auto'&&!localAI?.installed()&&ollama?.installed())return ollama;
+  return localAI;
+}
+// On-device AI is brought up ahead of a question only when it was used within the last week.
+const localHintFile=()=>path.join(app.getPath('userData'),'local-ai-last-use.json');
+let lastLocalHint=0;
+function noteLocalUse(){if(Date.now()-lastLocalHint<3600000)return;lastLocalHint=Date.now();try{fs.writeFileSync(localHintFile(),JSON.stringify({at:lastLocalHint}));}catch{}}
+function recentLocalUse(){try{const hint=JSON.parse(fs.readFileSync(localHintFile(),'utf8'));return Number.isFinite(hint.at)&&Date.now()-hint.at<7*86400000&&hint.at<=Date.now();}catch{return false;}}
+// Starts the on-device engine in the background when a question may be coming (typing, push-to-talk).
+function warmLocal(){
+  const mode=normalizeMode(db.settings.routeMode);
+  if(mode==='quality'&&gateway?.snapshot().signedIn)return false;
+  const engine=localEngine();if(!engine||typeof engine.warm!=='function')return false;
+  if(engine===ollama?!ollama.installed():!localAI?.installed())return false;
+  engine.warm().catch(()=>{});return true;
+}
+function localWarm(){const engine=localEngine();return engine===ollama||engine?.state==='ready';}
+function noActionFits(raw){try{const data=JSON.parse(raw);return Array.isArray(data?.steps)&&data.steps.length===0;}catch{return false;}}
+// Only display and accounting fields from the gateway's routing report are kept.
+function publicRouting(r){
+  const n=v=>Number.isSafeInteger(v)&&v>=0?v:null;
+  return {route:'cloud',provider:String(r?.provider||'').slice(0,20),model:String(r?.model||'').slice(0,120),label:String(r?.label||r?.model||'Cloud AI').slice(0,60),
+    tier:r?.tier==='advanced'?'advanced':'efficient',escalated:r?.escalated===true,switched:r?.switched===true,mode:normalizeMode(r?.mode),
+    tokens:r?.tokens?{input:n(r.tokens.input),output:n(r.tokens.output),cachedInput:n(r.tokens.cachedInput),cacheWrite:n(r.tokens.cacheWrite),reasoning:n(r.tokens.reasoning)}:null,
+    estimatedCostMicro:n(r?.estimatedCostMicro),costStatus:r?.costStatus==='estimated'&&n(r?.estimatedCostMicro)!==null?'estimated':'unavailable'};
+}
+// Cloud answers are metered by the gateway; the desktop keeps its own copy of what
+// the gateway reported, so the usage panel can show it without asking again.
+function recordCloudUsage(r,taskId,feature='cloud_answer'){
+  const usage=beginUsage(aiLedger,{task_id:taskId,session_id:usageSessionId,call_site:'desktop.'+feature,feature_or_workflow:feature,routing_reason:r.escalated?'escalated':r.mode,tool_call_count:0});
+  if(!usage)return;
+  const t=r.tokens||{};
+  usage.attempt({timestamp_start:Date.now(),request_status:'success',provider:r.provider||'cloud',model:r.model||'unknown',
+    usage:{input_tokens:t.input,cached_input_tokens:t.cachedInput,uncached_input_tokens:t.input!=null&&t.cachedInput!=null?t.input-t.cachedInput:null,cache_write_tokens:t.cacheWrite,output_tokens:t.output,reasoning_tokens:t.reasoning,total_tokens:t.input!=null&&t.output!=null?t.input+t.output:null},
+    billing_currency:r.costStatus==='estimated'?'USD':null,estimated_cost:r.costStatus==='estimated'?r.estimatedCostMicro:null,price_lookup_status:r.costStatus==='estimated'?'estimated':'unavailable'});
+  usage.finish('success');
+}
+async function prepareLocal(intent,signal){
+    const scope=memoryScope();
+    const resource=await prepareTarget(intent,{scope,folders:folderAccess,desktop:desktopBridge,browser:browserBridge,signal});
+    if(intent.type==='app'){
+      resource.app=await windowsApps.prepare(intent.target,undefined,signal);
+      resource.target={label:appNames[intent.target],resourceId:intent.target,mode:'launch'};
+    }
+    if(['website','search'].includes(intent.type)&&intent.browser==='chrome'){
+      const url=intent.type==='search'?(intent.site?siteSearchURL(intent.site,intent.query):chromeSearchURL(intent.query)):intent.url;
+      resource.app=await windowsApps.prepare('chrome',url,signal);
+      resource.target={label:'Google Chrome',resourceId:'chrome',url,mode:'launch'};
+    }
+    return resource;
+}
+async function executeLocal(intent,signal,beforeDispatch,prepared,index=0){
+    const scope=memoryScope(),taskId=activeTaskId;
+    // Using a control in another app always asks first, whatever the saved boundaries say.
+    // Power actions can end the person's session: always ask, whatever the saved boundaries say (cancelling never asks).
+    const forceAsk=action=>action?.type==='desktop-act'||action?.type==='power'&&action.op!=='cancel'||personalMemory?.peek(scope).onboarding?.boundaries==='ask';
+    return executeAction(intent,{
+      signal,scope,taskId,beforeDispatch,
+      prepare:async(action,operationSignal)=>{
+        const resource=prepared||await prepareLocal(action,operationSignal);
+        runtime.actionStage(index,{stage:'target',target:resource.target?.label});
+        return resource;
+      },
+      authorize:extensionPolicy?(action,options)=>extensionPolicy.authorize(action,{...options,forceAsk:forceAsk(action)}):null,
+      checkPermission:extensionPolicy?(action,receipt)=>extensionPolicy.assertDispatchAllowed(action,{scope,taskId,receipt,forceAsk:forceAsk(action)}):null,
+      dispatch:dispatchLocal,onStage:event=>{
+        const {preview,timerId,...diagnostic}=event;
+        if(event.stage!=='returned')actionDiagnostics?.record(taskId,diagnostic);
+        runtime.actionStage(index,event);
+      }
+    });
+}
+function windowReadMessage(view){
+  const rows=view.elements.map(e=>e.number+'. '+e.role+(e.name?' “'+e.name+'”':'')+(e.value?' = '+e.value:'')+(e.password?' (password, hidden)':'')+(e.enabled?'':' (off)')+(e.actions.length?' · '+e.actions.join(', '):''));
+  return 'Window '+view.index+' · '+view.title+'\n'+(rows.length?rows.join('\n'):'Windows reported no readable controls for this window.')+(view.truncated?'\nShowing the first '+rows.length+' controls.':'')+'\nTo use one, say for example “Click control 3 in window '+view.index+'”.';
+}
+async function dispatchLocal(intent,signal,resource,checkPermission){
+    runtime.set('executing',intent.type==='timer'?'Setting your timer…':intent.type==='app'||intent.type==='start-app'?'Opening your app…':intent.type==='address'?'Opening your website…':intent.type==='website'?'Opening your website…':intent.type==='note'?'Saving your note…':'Preparing your answer…');
+    signal.throwIfAborted();
+    if(intent.type.startsWith('desktop-')){
+      const view=desktopBridge?.snapshot();if(intent.type==='desktop-windows')return {message:view?.windows.length?view.windows.map(w=>w.index+'. '+w.title+' · '+w.app+' · '+(w.mode==='control'?'Read and use controls':w.mode==='manage'?'Focus & positioning':'Geometry only')).join('\n'):'No windows connected. Open Access & extensions, enable Window access and choose the windows Talby may observe or position.',kind:'desktop'};
+      if(!desktopBridge)throw new Error('Window access is unavailable.');runtime.set('executing',intent.type==='desktop-split'?'Arranging your connected windows…':intent.type==='desktop-inspect'?'Checking the connected window…':'Updating the connected window…');
+      if(intent.type==='desktop-read'){runtime.set('executing','Reading the connected window…');return {message:windowReadMessage(await desktopBridge.read(intent.index,signal)),kind:'desktop'};}
+      if(intent.type==='desktop-act'){runtime.set('executing','Using the approved control…');const r=await desktopBridge.act(intent.index,intent.element,intent.op,intent.text,signal);
+        const said=r.op==='type'?(r.verified?'Typed the text into control '+r.element+' and read it back.':'Sent the text to control '+r.element+'. The app didn’t report it back, so check the field.'):r.op==='click'?'Clicked control '+r.element+'. Read the window again to see what changed.':(r.verified?'Done: control '+r.element+(r.state?' is now '+r.state.toLowerCase():' changed')+'.':'Sent '+r.op+' to control '+r.element+'. Read the window again to check it.');
+        return {message:said+' (Window '+r.index+')',kind:'desktop',committed:true,commitMessage:'The control was already used before cancellation completed.',evidence:{state:r.verified?'verified':'handoff',method:r.verified?'uia-read-back':'uia-dispatch'}};}
+      if(intent.type==='desktop-inspect'){const result=await desktopBridge.inspect(intent.index,signal),b=result.bounds;return {message:'Window '+result.index+' · '+result.title+'\nPosition '+b.x+', '+b.y+' · '+b.width+' × '+b.height+' physical pixels. Geometry checked on this computer.',kind:'desktop'};}
+      return desktopEvidence.dispatchWindowAction(desktopBridge,intent,signal);
+    }
+    if(intent.type.startsWith('browser-')){
+      const view=browserBridge?.snapshot();if(intent.type==='browser-tabs')return {message:view?.shared.length?view.shared.map((g,i)=>(i+1)+'. '+g.title+' · '+g.url+' · '+(g.mode==='interact'?'Interactions with approval':'Read only')).join('\n'):!view||!view.enabled||!view.connected?'Chrome isn’t connected to Talby yet. Open Access & extensions → Chrome access and choose Connect Chrome, then share a tab from the Talby button in Chrome.':'Chrome is connected, but no tab is shared. Click the Talby button in Chrome and choose Share this tab.',kind:'browser'};
+      if(intent.type==='browser-capture'){
+        runtime.activity=intent.mode==='pdf'?'report':'browser-read';
+        runtime.set('executing',intent.url?'Opening and verifying the Chrome page…':'Reading the shared Chrome page…');
+        return captureBrowserPage(intent,{browser:browserBridge,resource,save:savePDFReport,checkPolicy:checkPermission,signal});
+      }
+      const id=checkBrowserTarget(browserBridge,resource?.browser);
+      browserBridge.select(id);
+      if(intent.type==='browser-read')return {message:browserReadMessage(await browserBridge.read(id,signal,checkPermission)),kind:'browser'};
+      if(intent.type==='browser-scroll'){const result=await browserBridge.scroll(id,intent.direction,signal,checkPermission);return {message:result.moved?'Scrolled the shared page '+intent.direction+'. Read it again for current page items.':'The shared page is already at this edge.',kind:'browser',committed:result.moved===true,commitMessage:'The page view changed before cancellation completed.'};}
+      runtime.set('executing','Review this browser action before it runs…');await browserBridge.interact(id,{action:intent.type==='browser-click'?'click':'type',index:intent.index,value:intent.value},signal,checkPermission);
+      return {message:intent.type==='browser-click'?'Click dispatched to the approved page item. Read the page again to check the result.':'Updated the approved page field. Some pages save automatically; no Enter key or separate Submit action was sent.',kind:'browser',committed:true,commitMessage:'The browser interaction was already dispatched before cancellation completed.'};
+    }
+    if(intent.type==='task'){const r=runTask(intent,{tasks:db.tasks,lastId:lastTaskId,now:new Date()});lastTaskId=r.lastId;const changed=JSON.stringify(r.tasks)!==JSON.stringify(db.tasks);if(changed)persistField('tasks',r.tasks);return {message:r.message,kind:'task',evidence:{state:changed?'verified':'unchanged',method:'local-state'}};}
+    if(intent.type==='recurring'){const r=runRecurring(intent,{reminders:db.reminders,now:new Date()});const changed=JSON.stringify(r.reminders)!==JSON.stringify(db.reminders);if(changed)persistField('reminders',r.reminders);return {message:r.message,kind:'timer',evidence:{state:changed?'verified':'unchanged',method:'local-state'}};}
+    if(intent.type==='snippet'){
+      if(intent.op==='list')return {message:db.snippets.length?'Your snippets:\n'+db.snippets.map((s,i)=>`${i+1}. ${s.name} (${s.text.length} characters)`).join('\n'):'You have no snippets yet. Copy some text and say “Save the copied text as my email intro snippet”.',kind:'snippet',evidence:{state:'verified',method:'local-state'}};
+      const key=intent.name.normalize('NFC').toLowerCase(),found=db.snippets.find(s=>s.name.normalize('NFC').toLowerCase()===key);
+      if(intent.op==='use'){if(!found)throw Object.assign(new Error(`There’s no snippet called “${intent.name}”. Say “Show my snippets” to see them.`),{notStarted:true});clipboard.writeText(found.text);if(clipboard.readText()!==found.text)throw Object.assign(new Error('Windows did not keep the snippet on the clipboard.'),{mayHaveRun:true});return {message:`Copied your “${found.name}” snippet. Paste it where you need it.`,kind:'snippet',evidence:{state:'verified',method:'clipboard-read-back'}};}
+      if(found)throw Object.assign(new Error(`You already have a snippet called “${found.name}”. Talby won’t replace it; choose another name.`),{notStarted:true});
+      const text=intent.source==='clipboard'?clipboard.readText():[...(currentChat()?.messages||[])].reverse().find(m=>m.role==='assistant'&&m.status!=='streaming')?.text;
+      if(!text||!text.trim())throw Object.assign(new Error(intent.source==='clipboard'?'Nothing is copied. Copy the text first.':'There is no answer to save yet.'),{notStarted:true});
+      if(text.length>4000)throw Object.assign(new Error('Snippets can be up to 4,000 characters.'),{notStarted:true});
+      if(db.snippets.length>=100)throw Object.assign(new Error('You have 100 snippets. That’s the limit.'),{notStarted:true});
+      persistField('snippets',[...db.snippets,{name:intent.name,text,createdAt:Date.now()}]);
+      return {message:`Saved “${intent.name}” as a snippet (${text.length} characters). Say “Copy my ${intent.name} snippet” to use it.`,kind:'snippet',evidence:{state:'verified',method:'local-state'}};
+    }
+    if(intent.type==='clip-history'){
+      try{return await runClipHistory(intent,{history:clipHistory,writeText:async text=>{clipboard.writeText(text);clipHistory.last=text;return clipboard.readText();},snippetNames:db.snippets.map(s=>s.name),saveSnippet:async(name,text)=>persistField('snippets',[...db.snippets,{name,text,createdAt:Date.now()}])});}
+      finally{syncClipHistoryTimer();broadcast();}
+    }
+    if(intent.type==='schedule'){
+      if(intent.op==='add'){const check=interpretRequest(intent.text,{messages:[]});if(!SCHEDULE_SAFE.has(check.type))throw Object.assign(new Error('Scheduled requests can only do things that change nothing: briefings, weather, plans, questions and summaries. For actions, set a reminder instead.'),{notStarted:true});}
+      const r=runSchedule(intent,{schedules:db.schedules,now:new Date()});
+      if(!r.unchanged){persistField('schedules',r.schedules);const keep=cleanWatchState(db.watchState,r.schedules);if(JSON.stringify(keep)!==JSON.stringify(db.watchState)){db.watchState=keep;try{save();}catch{}}}
+      return {message:r.message,kind:'schedule',evidence:{state:r.unchanged?'unchanged':'verified',method:'local-state'}};}
+    if(intent.type==='start-app'){
+      if(process.platform!=='win32')throw Object.assign(new Error('Opening Start menu apps needs Talby on Windows.'),{notStarted:true});
+      runtime.set('executing','Opening your app…');
+      const launch=async run=>{checkPermission?.();signal.throwIfAborted();return run();};
+      return runStartApp(intent,{index:startIndex,talbyPid:process.pid,
+        readShortcut:file=>shell.readShortcutLink(file),
+        openShortcut:file=>launch(async()=>{const problem=await shell.openPath(file);if(problem)throw Object.assign(new Error('Windows couldn’t open that app: '+String(problem).slice(0,160)),{mayHaveRun:false,notStarted:true});}),
+        openAppId:id=>launch(()=>new Promise((resolve,reject)=>require('node:child_process').execFile(path.join(process.env.SystemRoot||'C:\\Windows','explorer.exe'),['shell:AppsFolder\\'+id],{windowsHide:true,timeout:8000},()=>resolve()))),
+        openUrl:url=>launch(()=>shell.openExternal(url)),
+        listWindows:systemHost?async()=>((await systemHost.call({action:'apps'},{signal,timeout:3000}))?.windows||[]):undefined},{signal});
+    }
+    if(intent.type==='show-desktop'||intent.type==='recycle-bin'||intent.type==='power'){
+      if(process.platform!=='win32')throw Object.assign(new Error('This needs Talby on Windows.'),{notStarted:true});
+      const windowsDir=process.env.SystemRoot||'C:\\Windows',exec=(file,args,timeout=8000)=>new Promise((resolve,reject)=>require('node:child_process').execFile(file,args,{windowsHide:true,timeout},(error,stdout)=>error?reject(error):resolve(String(stdout||''))));
+      checkPermission?.();signal.throwIfAborted();
+      // Explorer's own shell commands; explorer.exe reports exit code 1 even when it worked, so its result is not an error.
+      if(intent.type==='show-desktop'){await exec(path.join(windowsDir,'explorer.exe'),['shell:::{3080F90D-D7AD-11D9-BD98-0000947B0257}']).catch(()=>{});
+        return {message:'Showing the desktop. Say “Show my desktop” again to bring your windows back.',kind:'window',evidence:{state:'handoff',method:'shell-launch'}};}
+      if(intent.type==='recycle-bin'){await exec(path.join(windowsDir,'explorer.exe'),['shell:RecycleBinFolder']).catch(()=>{});
+        return {message:intent.op==='empty'?'Opened the Recycle Bin. To empty it, choose “Empty Recycle Bin” at the top. Talby never deletes files for you.':'Opened the Recycle Bin.',kind:'file',evidence:{state:'handoff',method:'shell-open-folder'}};}
+      const {powerArgs,powerMessage}=require('./core/everyday-extras.cjs');
+      if(intent.op==='sleep'){
+        await exec(path.join(windowsDir,'System32','WindowsPowerShell','v1.0','powershell.exe'),['-NoProfile','-NonInteractive','-Command','Add-Type -AssemblyName System.Windows.Forms;[void][System.Windows.Forms.Application]::SetSuspendState([System.Windows.Forms.PowerState]::Suspend,$false,$false)'],20000).catch(()=>{});
+        return {message:powerMessage(intent),kind:'system',committed:true,evidence:{state:'handoff',method:'power-command'}};
+      }
+      try{await exec(path.join(windowsDir,'System32','shutdown.exe'),powerArgs(intent));}
+      catch(error){
+        // 1116: nothing was scheduled. 1190: a shutdown is already scheduled.
+        if(intent.op==='cancel'&&error.code===1116)return {message:'There’s no scheduled shutdown or restart to cancel.',kind:'system',evidence:{state:'unchanged',method:'power-command'}};
+        if(error.code===1190)throw Object.assign(new Error('A shutdown or restart is already scheduled. Say “Cancel the shutdown” first.'),{notStarted:true});
+        throw Object.assign(new Error('Windows refused the request. '+(intent.op==='cancel'?'Nothing was cancelled.':'The computer will not shut down or restart.')),{notStarted:true});
+      }
+      return {message:powerMessage(intent),kind:'system',committed:intent.op!=='cancel',evidence:{state:intent.op==='cancel'?'verified':'handoff',method:'power-command'}};
+    }
+    if(intent.type==='address'){checkPermission?.();await shell.openExternal(intent.url);
+      return {message:`Sent ${intent.host} to your default browser. The page itself was not checked.`,kind:'website',committed:true,commitMessage:'The website request was sent before cancellation completed.',evidence:{state:'handoff',method:'browser-url-handoff'}};}
+    if(intent.type==='known-folder'){const folder=app.getPath(intent.folder);checkPermission?.();const problem=await shell.openPath(folder);
+      if(problem)throw Object.assign(new Error(`Windows couldn’t open your ${KNOWN_FOLDERS[intent.folder]} folder.`),{notStarted:true});
+      return {message:`Opened your ${KNOWN_FOLDERS[intent.folder]} folder.`,kind:'file',evidence:{state:'handoff',method:'shell-open-folder'}};}
+    if(intent.type==='app-search'){runtime.set('executing','Looking through your Start menu…');
+      return runAppSearch(intent,{signal,startApps:async({signal}={})=>(await startIndex.get({signal})).map(entry=>entry.name),builtIn:windowsBuiltIn,dirs:[process.env.APPDATA&&path.join(process.env.APPDATA,'Microsoft','Windows','Start Menu','Programs'),process.env.ProgramData&&path.join(process.env.ProgramData,'Microsoft','Windows','Start Menu','Programs')]});}
+    if(intent.type==='briefing'){runtime.set('executing','Putting your briefing together…');
+      const greek=/[\u0370-\u03ff]/.test(currentChat()?.messages.filter(m=>m.role==='user').at(-1)?.text||'');let weather=null,weatherNote='';
+      if(db.weatherPlace){try{weather=(await runWeather({type:'weather',op:'forecast',day:'today',question:'general'},{fetch:(url,options)=>net.fetch(url,options),home:db.weatherPlace,saveHome:place=>persistField('weatherPlace',place),signal,greek})).message;}catch{weatherNote=greek?'Ο καιρός δεν είναι διαθέσιμος αυτή τη στιγμή.':'The weather isn’t available right now.';}}
+      else weatherNote=greek?'Πες «Μένω στην Αθήνα» για να περιλαμβάνεται ο καιρός.':'Say “I live in Athens” (or your town) to include the weather.';
+      return {message:buildBriefing({tasks:db.tasks,reminders:db.reminders,timers:db.timers.filter(t=>!t.fired).map(t=>({label:t.label,remainingMs:remaining(t)})),weather,weatherNote,greek}),kind:'briefing',evidence:{state:'verified',method:'local-state'}};}
+    if(intent.type==='speak'){runtime.set('executing',intent.op==='read'?'Starting to read…':'Updating Talby’s voice…');
+      return runSpeech(intent,{engine:speechEngine,settings:db.settings,lastAnswer:lastAnswerText(),save:async patch=>{persistField('settings',{...db.settings,...patch});return db.settings;}});}
+    if(intent.type==='repeat'){const messages=currentChat()?.messages||[];const last=[...messages].reverse().find(m=>m.role==='assistant'&&m.status!=='streaming'&&m.kind!=='repeat');if(!last)throw Object.assign(new Error('There’s nothing to repeat yet.'),{notStarted:true});return {message:last.text,kind:'repeat'};}
+    if(intent.type==='weather'){runtime.set('executing','Checking the forecast…');const greek=/[\u0370-\u03ff]/.test(currentChat()?.messages.filter(m=>m.role==='user').at(-1)?.text||'')||/[\u0370-\u03ff]/.test(intent.place||'');
+      return runWeather(intent,{fetch:(url,options)=>net.fetch(url,options),home:db.weatherPlace,saveHome:place=>persistField('weatherPlace',place),signal,greek});}
+    if(intent.type==='media'||intent.type==='now-playing'){if(!systemHost)throw new Error('Media controls are unavailable.');return runMedia(intent,{host:systemHost,signal});}
+    if(intent.type==='files'){
+      const scope=memoryScope();if(!scope||!folderAccess)throw new Error('Wait for a verified profile before using connected folders.');
+      runtime.set('executing',intent.op==='recent'?'Looking through your connected folders…':'Working on your files…');
+      return fileOps().run(scope,intent,{signal});
+    }
+    if(intent.type.startsWith('folder-')){
+      const scope=memoryScope();if(!scope||!folderAccess)throw new Error('Wait for a verified profile before using connected folders.');
+      if(intent.type==='folder-connections'){const data=await folderAccess.view(scope);return {message:data.folders.length?data.folders.map(f=>f.label+' · '+(f.mode==='organize'?'Read, create & organize files':f.mode==='create'?'Read & create new files':'Read only')).join('\n'):'No folders connected. Open Access & extensions to choose a working folder.',kind:'file'};}
+      if(intent.type==='folder-list'){const data=await folderAccess.list(scope,intent.folder,'',signal);return {message:data.folder+'\n\n'+(data.entries.map(e=>(e.kind==='folder'?'Folder: ':e.kind==='link'?'Link (not followed): ':'')+e.name).join('\n')||'This folder is empty.')+(data.truncated?'\n[Showing the first 200 entries]':''),kind:'file'};}
+      if(intent.type==='folder-find'){
+        const data=await folderAccess.list(scope,intent.folder,'',signal),query=intent.query.toLowerCase();
+        const matches=data.entries.filter(entry=>entry.kind==='file'&&(query.startsWith('.')?entry.name.toLowerCase().endsWith(query):entry.name.toLowerCase().includes(query)));
+        const result=matches.length?matches.map(entry=>entry.name).join('\n'):'No matches among the scanned files.';
+        return {message:data.folder+' · top-level files\n\n'+result+(data.truncated?'\nScanned 200 entries. More files may match.':''),kind:'file'};
+      }
+      if(intent.type==='folder-report')return combinedFolderReport(scope,intent.folder,signal);
+      if(intent.type==='folder-brief'||intent.type==='folder-reconcile')return createFolderWorkReport(scope,intent,signal);
+      if(intent.type==='folder-read'){const file=await folderAccess.read(scope,intent.folder,intent.relative,signal);selectedFile={...file,accessScope:scope};db.files.push({name:file.name,size:file.size});db.files=db.files.slice(-100);save();return {message:file.folder+' / '+file.relative+' · '+file.size+' bytes\n\n'+file.text.slice(0,12000)+(file.text.length>12000?'\n[Preview limited to 12,000 characters]':''),kind:'file'};}
+      const result=await folderAccess.create(scope,intent.folder,intent.relative,intent.text,signal);
+      return {message:'Created and verified '+result.folder+' / '+result.name+'.',kind:'note',saved:true,committed:true,
+        preview:{text:intent.text,truncated:false}};
+    }
+    if(intent.type==='timer'){const active=db.timers.filter(t=>!t.fired);if(active.length>=50)throw Object.assign(new Error('You have 50 active timers. Cancel a timer before adding another.'),{notStarted:true});const item={id:randomUUID(),label:intent.label||`${intent.seconds} second timer`,reminder:!!intent.label,seconds:intent.seconds,due:Date.now()+intent.seconds*1000,fired:false};saveTimers([...active,item]);const alarmAt=/^(?:Alarm|Ξυπνητήρι) \((\d\d:\d\d)\)$/.exec(intent.label||'');return {message:alarmAt?`Alarm set for ${alarmAt[1]}, ${humanDuration(intent.seconds)} from now. It rings while your PC is awake and Talby is running.`:`${intent.label?'Reminder':'Timer'} set for ${humanDuration(intent.seconds)}.${intent.label?' '+intent.label:''}`,kind:'timer',timerId:item.id,committed:true,commitMessage:'This timer was saved before cancellation completed.',evidence:{state:'verified',method:'timer-read-back'}};}
+    if(intent.type==='spotify-media')return controlSpotify(intent.action,signal);
+    if(intent.type==='spotify-find'){
+      runtime.set('executing','Looking for the track in Spotify Desktop…');
+      return findSpotify(intent.query,intent.play,signal,async(uri,captureSignal)=>windowsApps.open(await windowsApps.prepare('spotify',uri,captureSignal),captureSignal,checkPermission),checkPermission);
+    }
+    if(intent.type==='website'){
+      if(resource?.app)await windowsApps.open(resource.app,signal,checkPermission);
+      else await shell.openExternal(intent.url);
+      return {message:resource?.app?`Sent ${intent.target} to Chrome and verified a Chrome window. The page itself was not checked.`:`Sent ${intent.target} to your default browser. The page itself was not checked.`,kind:'website',committed:true,commitMessage:'The website request was sent before cancellation completed.',evidence:{state:'handoff',method:'browser-url-handoff'}};
+    }
+    if(intent.type==='app'){
+      const opened=await windowsApps.open(resource.app,signal,checkPermission);
+      return {message:opened.existing?`${appNames[intent.target]} is already open. Windows confirmed its window.`:`Opened ${appNames[intent.target]}. Windows confirmed its window.`,
+        kind:'app',committed:!opened.existing,commitMessage:'The app opened before cancellation completed.',evidence:{state:'verified',method:'win32-window'}};
+    }
+    if(intent.type==='note'){
+      if(!smokeMode)main.show();const result=smokeSelection('save')||await dialog.showSaveDialog(main,{title:'Save your Talby note',defaultPath:'Talby note.txt',filters:[{name:'Text',extensions:['txt']}]});
+      signal.throwIfAborted();if(result.canceled)throw new Error('Note was not saved');
+      await fs.promises.writeFile(result.filePath,intent.text,'utf8');
+      const verify=await fs.promises.readFile(result.filePath,'utf8');
+      if(verify!==intent.text)throw new Error('The saved note could not be verified.');
+      return {message:'Your note was saved and verified.',kind:'note',preview:{text:verify.slice(0,6000),truncated:verify.length>6000}};
+    }
+    if(intent.type==='file'){const file=await chooseTextFile(signal);return {message:file.name+' · '+file.size.toLocaleString()+' bytes\n\n'+file.text.slice(0,12000)+(file.text.length>12000?'\n[Preview limited to 12,000 characters]':''),kind:'file'};}
+    if(intent.type==='analyze'){if(!selectedFile)await chooseTextFile(signal);await refreshConnectedSelection(signal);const analysis=analyzeTable(selectedFile.text);return {message:selectedFile.name+'\n\n'+tableSummary(analysis),kind:'analysis',visual:{values:analysis.columns.filter(c=>c.numeric).map(c=>Math.abs(c.sum)).slice(0,6).map((v,_i,all)=>v/Math.max(1,...all)),rows:analysis.rows.length,columns:analysis.headers.length}};}
+    if(intent.type==='report')return createPDFReport(signal);
+    if(intent.type==='export')return exportConversation(signal);
+    if(intent.type==='timer-list'){const active=db.timers.filter(t=>!t.fired);return {message:active.length?active.map(t=>t.label+' — '+Math.ceil(remaining(t)/1000)+' seconds left'+(t.paused?' · paused':'')+'.').join('\n'):'No active timers or reminders.',kind:'timer'};}
+    if(intent.type==='timer-control'){
+      // Voice control of the one timer it can mean; with several, the Timers list has a button for each.
+      const op=intent.op,active=db.timers.filter(t=>!t.fired),name=t=>t.reminder&&t.label?'“'+t.label+'”':'your timer';
+      if(!active.length)return {message:'There’s no active timer or alarm right now.',kind:'timer',evidence:{state:'unchanged',method:'local-state'}};
+      const candidates=op==='pause'?active.filter(t=>!t.paused):op==='resume'?active.filter(t=>t.paused):active;
+      if(!candidates.length)return {message:active.length===1?(op==='pause'?'Your timer is already paused.':'Your timer is already running.'):(op==='pause'?'All your timers are already paused.':'None of your timers is paused.'),kind:'timer',evidence:{state:'unchanged',method:'local-state'}};
+      if(candidates.length>1)return {message:'There are '+candidates.length+' timers that could mean. Use the buttons in Timers & Actions to choose one.',kind:'clarify'};
+      const chosen=candidates[0],before=remaining(chosen);
+      saveTimers(controlTimer(db.timers.map(timer=>({...timer})),{id:chosen.id,action:op,...(op==='extend'?{minutes:intent.minutes}:{})}));broadcast();
+      const saved=db.timers.find(t=>t.id===chosen.id),left=saved?remaining(saved):0;
+      const ok=saved&&(op==='pause'?saved.paused===true:op==='resume'?!saved.paused:left>=before+intent.minutes*60000-2000);
+      if(!ok)throw Object.assign(new Error('The timer change could not be confirmed. Check Timers & Actions.'),{mayHaveRun:true});
+      const leftText=humanDuration(Math.max(1,Math.round(left/1000)));
+      const message=op==='pause'?`Paused ${name(saved)} with ${leftText} left. Say “resume the timer” to continue.`:op==='resume'?`Resumed ${name(saved)}. ${leftText} left.`:`Added ${intent.minutes} ${intent.minutes===1?'minute':'minutes'} to ${name(saved)}. ${leftText} left.`;
+      return {message,kind:'timer',committed:true,commitMessage:'The timer change was saved before cancellation completed.',evidence:{state:'verified',method:'timer-read-back'}};
+    }
+    if(intent.type==='timer-cancel'){const alarm=intent.alarm===true,active=db.timers.filter(t=>!t.fired&&(!alarm||/^(?:Alarm|Ξυπνητήρι)(?: \(|$)/.test(t.label||'')));if(!active.length)return {message:alarm?'No alarms are set.':'No active timers or reminders to cancel.',kind:'timer',evidence:{state:'unchanged',method:'local-state'}};if(!intent.all&&active.length>1)return {message:alarm?'There are '+active.length+' alarms set. Choose one from Timers & Actions, or say “Cancel all alarms”.':'There are '+active.length+' active timers. Choose one from Timers & Actions, or say “Cancel all timers”.',kind:'clarify'};const ids=new Set((intent.all?active:[active[0]]).map(t=>t.id));saveTimers(db.timers.filter(t=>!ids.has(t.id)));return {message:alarm?(ids.size===1?((at)=>at?'Alarm for '+at+' cancelled.':'Alarm cancelled.')(String(active[0].label).match(/\((\d{2}:\d{2})\)/)?.[1]):ids.size+' alarms cancelled.'):ids.size+' timer'+(ids.size===1?'':'s')+' cancelled.',kind:'timer',committed:true,commitMessage:'The timer changes were saved before cancellation completed.',evidence:{state:'verified',method:'timer-read-back'}};}
+    if(intent.type==='search'){
+      if(intent.browser==='talby-chrome')return searchChrome(intent.query,{browser:browserBridge,resource,signal,checkPermission});
+      const browser=resource?.app?'Chrome':'your default browser';
+      if(resource?.app)await windowsApps.open(resource.app,signal,checkPermission);
+      else await shell.openExternal(intent.site?siteSearchURL(intent.site,intent.query):'https://www.google.com/search?q='+encodeURIComponent(intent.query));
+      return {message:'Sent a '+(intent.site?SEARCH_SITES[intent.site].name:'Google')+' search for “'+intent.query+'” to '+browser+'. Check the tab for results.',kind:'website',committed:true,commitMessage:'The search request was sent before cancellation completed.',evidence:{state:'handoff',method:'browser-url-handoff'}};
+    }
+    if(intent.type==='mic-off'){audioStop(true);return {message:'Microphone is off. Enable voice again in Settings.',kind:'voice'};}
+    if(intent.type==='stopwatch'){const next=stopwatchStep(stopwatchState,intent.op);stopwatchState=next.state;return {message:next.message,kind:'stopwatch',evidence:{state:intent.op==='status'?'unchanged':'verified',method:'local-state'}};}
+    if(intent.type==='system'){if(!systemHost)throw new Error('Quick computer controls are unavailable.');runtime.set('executing','Changing a computer setting…');return runSystemAction(intent,{host:systemHost,signal,waitForLock,remembered:rememberedWindow(signal),openSettings:uri=>{if(!SETTINGS_URIS.has(uri))throw new Error('Unsupported settings page.');return shell.openExternal(uri);}});}
+    if(intent.type==='clipboard'){runtime.set('executing',intent.op==='read'?'Reading what you copied…':'Updating the copied text…');return runClipboardAction(intent,{clipboard,state:clipboardState,saveNote:text=>dispatchLocal({type:'note',text},signal)});}
+    if(intent.type==='screenshot'){runtime.set('executing','Taking the screenshot…');return takeScreenshot(intent,{capturer:desktopCapturer,screen,dir:path.join(app.getPath('pictures'),'Screenshots'),
+      // Talby's own windows step aside for the capture and come back afterwards.
+      hideTalby:async()=>{const shown=[main,pill].filter(w=>w&&!w.isDestroyed()&&w.isVisible());shown.forEach(w=>w.setOpacity(0));await new Promise(r=>setTimeout(r,180));return async()=>shown.forEach(w=>{if(!w.isDestroyed())w.setOpacity(1);});},
+      windowsFor:async name=>{if(!systemHost?.available)return null;const want=processesFor(name);const {windows=[]}=await systemHost.call({action:'apps'},{signal,timeout:3000});return windows.filter(w=>w.pid!==process.pid&&want.processes.includes(String(w.app).toLowerCase())).map(w=>({handle:w.handle,label:want.label}));}});}
+    if(intent.type==='window'){if(!systemHost)throw new Error('App window control is unavailable.');runtime.set('executing',intent.op==='list'?'Checking your open apps…':'Updating the app window…');return runWindowAction(intent,{host:systemHost,signal,remembered:rememberedWindow(signal),talbyPid:process.pid});}
+    throw new Error('Unsupported local action.');
+}
+async function chooseTextFile(signal){
+  // The window is brought forward first, so the file picker isn't hidden behind other apps.
+  if(!smokeMode){main.show();main.focus();}
+  const result=smokeSelection('open')||await dialog.showOpenDialog(main,{title:'Choose a file for Talby to read',properties:['openFile'],filters:[{name:'Documents, text and tables',extensions:['txt','md','csv','tsv','json','pdf','docx','xlsx']},{name:'All files',extensions:['*']}]});signal?.throwIfAborted();
+  if(result.canceled||!result.filePaths?.length)throw Object.assign(new Error('The file window was closed without choosing a file. Say “Read a file” to try again, or name it, for example “Summarize report.pdf” from a connected folder.'),{notStarted:true});
+  const file=result.filePaths[0],ext=path.extname(file).toLowerCase(),stat=await fs.promises.stat(file),textual=['.txt','.md','.csv','.tsv','.json'].includes(ext);
+  if(!textual&&!['.pdf','.docx','.xlsx'].includes(ext))throw Object.assign(new Error('Choose a text, Markdown, CSV, TSV, JSON, PDF, Word (.docx) or Excel (.xlsx) file.'),{notStarted:true});
+  if(!stat.isFile()||stat.size>(textual?256000:25*1024*1024))throw Object.assign(new Error(textual?'Choose a text file smaller than 256 KB.':'Choose a document smaller than 25 MB.'),{notStarted:true});
+  let text;
+  if(textual){text=await fs.promises.readFile(file,'utf8');if(text.includes('\0'))throw new Error('This appears to be a binary file. Choose a text file.');}
+  else{try{text=extractDocumentText(ext,await fs.promises.readFile(file));}catch(error){throw Object.assign(new Error(`${path.basename(file)} couldn’t be read: ${error.message}`),{notStarted:true});}if(text.length>256000)text=text.slice(0,256000);}
+  signal?.throwIfAborted();selectedFile={name:path.basename(file),size:stat.size,text};db.files.push({name:selectedFile.name,size:stat.size});db.files=db.files.slice(-100);save();return selectedFile;
+}
+async function refreshConnectedSelection(signal){if(!selectedFile?.folderId)return;const scope=memoryScope();if(!scope||scope!==selectedFile.accessScope){selectedFile=null;throw new Error('Choose the file again in the current profile.');}selectedFile={...await folderAccess.read(scope,selectedFile.folderId,selectedFile.relative,signal),accessScope:scope};}
+async function exportConversation(signal){if(!smokeMode)main.show();const result=smokeSelection('save')||await dialog.showSaveDialog(main,{title:'Export conversation',defaultPath:'Talby conversation.md',filters:[{name:'Markdown',extensions:['md']}]});signal?.throwIfAborted();if(result.canceled)throw new Error('Conversation was not exported.');const text='# Talby conversation\n\n'+currentChat().messages.map(m=>'## '+(m.role==='user'?'You':'Talby')+'\n\n'+m.text).join('\n\n');await atomicDocument(result.filePath,text);return {message:'Conversation exported and verified.',kind:'file',saved:true};}
+async function createPDFReport(signal,destination){
+  await refreshConnectedSelection(signal);
+  let content;if(selectedFile){const analysis=/\.(csv|tsv)$/i.test(selectedFile.name)?analyzeTable(selectedFile.text):null;content=reportHTML({...selectedFile,analysis});}else content=reportHTML({name:'Talby conversation',text:currentChat().messages.map(m=>(m.role==='user'?'You: ':'Talby: ')+m.text).join('\n\n')});
+  return savePDFReport(content,signal,{destination});
+}
+async function combinedFolderReport(scope,folder,signal){
+  const listing=await folderAccess.list(scope,folder,'',signal);
+  if(listing.truncated)throw new Error('Choose a connected folder with at most 200 top-level entries for a complete report.');
+  const entries=listing.entries.filter(entry=>entry.kind==='file'&&/\.(csv|tsv)$/i.test(entry.name));
+  if(!entries.length||entries.length>8)throw new Error('Choose a connected folder with one to eight top-level CSV or TSV files.');
+  const summaries=[];
+  for(const entry of entries){
+    runtime.set('executing',`Reading table ${summaries.length+1} of ${entries.length}…`);
+    try{
+      const file=await folderAccess.read(scope,folder,entry.name,signal);
+      const analysis=analyzeTable(file.text);
+      const summary=tableSummary(analysis,{footnote:false});
+      summaries.push(file.name+'\n'+summary.slice(0,5800)+(summary.length>5800?'\nColumn details limited to 5,800 characters.':''));
+    }catch(error){
+      signal?.throwIfAborted();
+      throw new Error(`Could not summarize ${entry.name}. ${error.message} No PDF was saved.`);
+    }
+  }
+  const note='Table totals are calculated independently. Ambiguous values and columns with mixed units are omitted.';
+  const content=reportHTML({name:listing.folder+' · Combined table report',text:note+'\n\n'+summaries.join('\n\n──────────────────\n\n')});
+  runtime.set('executing',`Choose where to save your ${entries.length}-table report…`);
+  return savePDFReport(content,signal,{defaultPath:'Talby combined table report.pdf',combinedCount:entries.length,beforeSave:()=>folderAccess.folder(scope,folder)});
+}
+async function createFolderWorkReport(scope,intent,signal){
+  const folder=intent.folder;
+  let report,title,summary;
+  if(intent.type==='folder-brief'){
+    const listing=await folderAccess.list(scope,folder,'',signal);
+    if(listing.truncated)throw new Error('Choose a connected folder with at most 200 top-level entries so Talby can find every note.');
+    const entries=listing.entries.filter(entry=>entry.kind==='file'&&/\.(txt|md)$/i.test(entry.name));
+    if(!entries.length||entries.length>8)throw new Error('Choose a connected folder with one to eight top-level TXT or Markdown notes.');
+    const files=[];
+    for(const entry of entries){
+      runtime.set('executing',`Reading note ${files.length+1} of ${entries.length}…`);
+      files.push(await folderAccess.read(scope,folder,entry.name,signal));
+    }
+    report=makeBrief(files,intent.purpose);
+    title=report.title;
+    summary=`${report.excerptCount} cited excerpts from ${report.sourceCount} ${report.sourceCount===1?'note':'notes'}.`;
+  }else{
+    runtime.set('executing','Comparing the two tables…');
+    const left=await folderAccess.read(scope,folder,intent.left,signal);
+    const right=await folderAccess.read(scope,folder,intent.right,signal);
+    report=reconcileTables(left,right,intent.key);
+    title='Table reconciliation';
+    const {matched,changed,onlyLeft,onlyRight}=report.totals;
+    summary=`${matched} unchanged · ${changed} changed · ${onlyLeft} only in ${left.name} · ${onlyRight} only in ${right.name}.`;
+  }
+  runtime.set('executing','Choose where to save your PDF…');
+  const content=reportHTML({name:title,sections:report.sections});
+  const saved=await savePDFReport(content,signal,{
+    defaultPath:'Talby '+title.toLowerCase()+'.pdf',exclusive:true,beforeSave:()=>folderAccess.folder(scope,folder)
+  });
+  return {...saved,message:summary+'\n'+saved.message};
+}
+// Prints a self-contained page to PDF bytes (no scripts, no remote content) and checks the result.
+async function htmlToPdf(html,signal){
+  const id=randomUUID();reports.set(id,html);const win=new BrowserWindow({show:false,webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,javascript:false}});secureWindow(win);
+  try{await win.loadURL('talby://report/'+id);signal?.throwIfAborted();const pdf=await win.webContents.printToPDF({pageSize:'A4',printBackground:true,preferCSSPageSize:true});if(pdf.subarray(0,5).toString()!=='%PDF-'||pdf.length<500)throw new Error('the PDF could not be verified');return pdf;}
+  finally{reports.delete(id);win.destroy();}
+}
+async function savePDFReport(content,signal,{destination,defaultPath='Talby report.pdf',combinedCount,beforeSave,exclusive=false}={}){
+  if(!destination){if(!smokeMode)main.show();const result=smokeSelection('save')||await dialog.showSaveDialog(main,{title:'Save your local PDF report',defaultPath,filters:[{name:'PDF document',extensions:['pdf']}]});signal?.throwIfAborted();if(result.canceled)throw new Error('PDF report was not saved.');destination=result.filePath;}
+  if(path.extname(destination).toLowerCase()!=='.pdf')throw new Error('Choose a filename ending in .pdf.');
+  const id=randomUUID();reports.set(id,content);const win=new BrowserWindow({show:false,webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,javascript:false}});secureWindow(win);
+  try{
+    await win.loadURL('talby://report/'+id);signal?.throwIfAborted();
+    const pdf=await win.webContents.printToPDF({pageSize:'A4',printBackground:true,preferCSSPageSize:true});
+    signal?.throwIfAborted();
+    if(pdf.subarray(0,5).toString()!=='%PDF-'||pdf.length<500)throw new Error('PDF generation could not be verified.');
+    await beforeSave?.();
+    signal?.throwIfAborted();
+    await atomicDocument(destination,pdf,{exclusive,signal,beforePublish:beforeSave});
+    const message=combinedCount?`Verified a local PDF with ${combinedCount} table summaries.\n${destination}`:'PDF report created locally and verified: '+path.basename(destination);
+    return {message,kind:'report',saved:true,committed:true};
+  }finally{reports.delete(id);win.destroy();}
+}
+function complete(message,kind){const created=addMessage('assistant',message,kind);return {message,kind,messageId:created.id};}
+runtime.on('state',()=>{clearTimeout(hideTimer);broadcast();});
+runtime.on('settled',()=>{scheduleVoiceDrain();if(voicePhase==='capturing')runtime.set('listening','I’m listening…');});
+// Dictation types into the window that was in front when the shortcut was pressed.
+// The words are never sent as a command and are not saved to the conversation.
+let systemHost=null,dictationBinding=null,writeBinding=null;
+// Speech output runs in Talby's main window, using the voices installed in Windows.
+const speechEngine={
+  async call(code){if(!main||main.isDestroyed())throw new Error('Talby’s window is not ready.');return main.webContents.executeJavaScript(code,true);},
+  voices(){return this.call('window.talbySpeech?window.talbySpeech.voices():[]');},
+  speak(args){return this.call(`window.talbySpeech?window.talbySpeech.speak(${JSON.stringify(args)}):{started:false}`);},
+  stop(){return this.call('window.talbySpeech?window.talbySpeech.stop():false');},
+};
+function lastAnswerText(){return [...(currentChat()?.messages||[])].reverse().find(m=>m.role==='assistant'&&m.status!=='streaming'&&!['speech','error','repeat'].includes(m.kind))?.text||'';}
+async function readAloud(message){
+  try{const text=speakableText(message);if(!text)return;const voices=await speechEngine.voices();const voice=pickVoice(voices,{lang:languageOf(text),preferred:db.settings.speechVoice});
+    if(voice)await speechEngine.speak({text,voice:voice.name,rate:db.settings.speechRate||1,lang:voice.lang});}catch{}
+}
+function fileOps(){return fileOperations??=new FileOperations({access:folderAccess,trash:file=>shell.trashItem(file),reveal:file=>shell.showItemInFolder(file),open:file=>shell.openPath(file),images:createImageCodec(nativeImage),renderChart:renderSvg});}
+// Draws an SVG (a chart) into a PNG in a hidden window with scripts off.
+async function renderSvg(svg,{width,height}){
+  const win=new BrowserWindow({show:false,width,height,useContentSize:true,paintWhenInitiallyHidden:true,webPreferences:{offscreen:true,javascript:false,sandbox:true,contextIsolation:true}});
+  try{await win.loadURL('data:image/svg+xml;base64,'+Buffer.from(svg,'utf8').toString('base64'));await new Promise(r=>setTimeout(r,150));return (await win.webContents.capturePage({x:0,y:0,width,height})).toPNG();}
+  finally{if(!win.isDestroyed())win.destroy();}
+}
+// Saves an AI-written Word, Excel or PowerPoint file: into the one connected folder that
+// allows new files (or the folder named), otherwise where the person chooses. Never replaces
+// a file without the person confirming it in the Save dialog. Returns a line for the answer.
+async function saveDeliverable(deliver,answer,signal){
+  let built;try{built=buildDeliverable(deliver,answer);if(built.html)built.data=await htmlToPdf(built.html,signal);}catch(error){return `No file was saved: ${error.message}`;}
+  const base=safeFileName(built.title)+built.ext;let target,label,folderSave=false;
+  const scope=memoryScope();
+  if(scope&&folderAccess){try{const folder=await fileOps().folderFor(scope,deliver.folder,'create');const name=await fileOps().saveNew(scope,folder.root,base,built.data);target=path.join(folder.root,name);label=`${folder.label}/${name}`;folderSave=true;}catch(error){if(deliver.folder)return `No file was saved: ${error.message}`;}}
+  if(!folderSave){
+    if(smokeMode)return 'No file was saved (no folder allows new files).';
+    main.show();const pick=await dialog.showSaveDialog(main,{title:`Save your ${DELIVERABLE_FORMATS[deliver.format]}`,defaultPath:path.join(app.getPath('documents'),base),filters:[{name:DELIVERABLE_FORMATS[deliver.format],extensions:[built.ext.slice(1)]}]});
+    if(pick.canceled||!pick.filePath)return 'No file was saved because you closed the Save window. Ask again to save it.';
+    target=pick.filePath.toLowerCase().endsWith(built.ext)?pick.filePath:pick.filePath+built.ext;
+    await fs.promises.writeFile(target,built.data);label=target;
+  }
+  signal?.throwIfAborted();
+  // Read the file back and open it the way Talby reads documents, to be sure it is valid.
+  const back=await fs.promises.readFile(target);
+  try{if(!back.equals(built.data))throw new Error('changed');if(built.ext==='.pptx')readZip(back);else if(built.ext==='.pdf'){if(back.subarray(0,5).toString()!=='%PDF-')throw new Error('not a PDF');}else extractDocumentText(built.ext,back);}
+  catch{return `Talby wrote ${label} but couldn’t verify it. Check the file before using it.`;}
+  return `Saved as ${label}${built.detail?` (${built.detail})`:''}.${folderSave?' Say “Undo the last file change” to remove it.':''}`;
+}
+// "Summarize report.pdf": reads the named file from a connected folder on this PC and turns
+// the request into an AI question about its text. Problems become a plain question back.
+async function documentRequest(intent,scope){
+  if(!scope||!folderAccess)return {type:'clarify',message:'Wait for a verified profile before using connected folders.',clarification:{kind:'command'}};
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
+  try{runtime.set('executing',`Reading ${intent.name}…`);const file=await fileOps().readNamed(scope,intent,controller.signal);return documentPrompt(intent,file);}
+  catch(error){return {type:'clarify',message:controller.signal.aborted?`Reading ${intent.name} took too long.`:String(error?.message||'That file couldn’t be read.'),clarification:{kind:'command'}};}
+  finally{clearTimeout(timer);if(!runtime.controller)runtime.set('idle','Ready when you are');}
+}
+// "This window" is looked up only when an action needs it, never when Talby is summoned:
+// starting the helper during activate() stopped Windows from handing focus over.
+function rememberedWindow(signal){return ()=>systemHost?.available?findUserWindow(systemHost,{talbyPid:process.pid,signal}):Promise.resolve(null);}const dictation=new DictationSession();
+const shortcutLabel=binding=>binding?binding.replace('CommandOrControl','Ctrl').split('+').join(' + '):null;
+function dictationView(){return {enabled:db.settings.dictationEnabled!==false,available:!!systemHost?.available,active:dictation.active,mode:dictation.active?dictation.current.mode:null,shortcut:shortcutLabel(dictationBinding),writeShortcut:shortcutLabel(writeBinding),dictionary:db.settings.dictationDictionary||[],last:dictation.last?{words:dictation.last.text.split(/\s+/).filter(Boolean).length,at:dictation.last.at}:null};}
+// Words from the person's dictionary are also spelling hints for the speech recognizer.
+function dictionaryHints(){return (db.settings.dictationDictionary||[]).map(entry=>entry.write);}
+function dictationStatus(message,state='idle'){if(!runtime.controller)runtime.set(state,message);showPill();broadcast();}
+function waitForLock(ms){return new Promise(resolve=>{let done=false;const on=()=>{if(done)return;done=true;clearTimeout(timer);resolve(true);};const timer=setTimeout(()=>{if(done)return;done=true;powerMonitor.removeListener('lock-screen',on);resolve(false);},ms);powerMonitor.once('lock-screen',on);});}
+// Hold to talk (core/hold-to-talk.cjs): hold the shortcut while speaking and let go to finish.
+let holdWatch=null;
+function watchShortcutHold(binding,session){
+  const watch={};holdWatch=watch;
+  watchHold({host:systemHost,key:shortcutKey(binding),
+    // Only a capture that is already recording can be held; while the microphone is still starting it stays tap-to-talk.
+    isCurrent:()=>dictation.current===session&&voicePhase==='capturing',
+    onHold:()=>{if(!voice?.send({type:'hold'}))return false;session.held=true;if(!runtime.controller)runtime.set('listening',(session.mode==='write'?'Describe what to write':'Dictating into '+(session.target.app||'the active app'))+'. Let go of the keys to finish.');broadcast();return true;},
+    onRelease:()=>voice?.send({type:'stop'})
+  }).catch(()=>{}).finally(()=>{if(holdWatch===watch)holdWatch=null;});
+}
+async function toggleDictation(mode='dictate'){
+  if(closing||inputTest||smokeMode)return;
+  // A held shortcut repeats; the hold watcher owns the key until it is let go.
+  if(holdWatch)return;
+  const binding=mode==='write'?writeBinding:dictationBinding;
+  const shortcut=mode==='write'?dictationView().writeShortcut:dictationView().shortcut;
+  const what=mode==='write'?'Write':'dictation';
+  if(dictation.active){if(voicePhase==='capturing'&&dictation.current.mode===mode)voice?.send({type:'stop'});return;}
+  if(db.settings.dictationEnabled===false)return dictationStatus((mode==='write'?'Write mode':'Dictation')+' is off. Turn dictation on in Settings.','error');
+  if(!systemHost?.available)return dictationStatus((mode==='write'?'Write mode':'Dictation')+' needs Talby on 64-bit Windows.','error');
+  if(commandPending||runtime.controller||voicePreview||['starting','capturing','transcribing'].includes(voicePhase))return dictationStatus('Finish the current request first, then '+(mode==='write'?'use Write.':'dictate.'),'error');
+  let target;
+  try{target=(await systemHost.call({action:'foreground'},{timeout:2000}))?.window;}catch(error){return dictationStatus(error.message,'error');}
+  if(!target||target.pid===process.pid)return dictationStatus('Click into the app you want to type in, then press '+(shortcut||'the '+what+' shortcut')+'.','error');
+  let session;try{session=dictation.begin({target,mode});}catch(error){return dictationStatus(error.message,'error');}
+  if(!voice?.running)audioStart();
+  voiceEpoch++;voiceNotice='';voicePhase='starting';
+  if(!runtime.controller)runtime.set('listening',mode==='write'?'Say what you want written for '+(target.app||'the active app')+'. Pause or press the shortcut again to finish.':'Dictating into '+(target.app||'the active app')+'. Pause or press the shortcut again to finish.');
+  showPill();broadcast();
+  if(!voice?.send({type:'capture',endpoint:2.5})){dictation.cancel();voicePhase='wake';return dictationStatus('Microphone unavailable. Enable voice in Settings, then try again.','error');}
+  watchShortcutHold(binding,session);
+}
+async function typeInto(session,text,keptHint,{snippet=null,style=null}={}){
+  if(!runtime.controller)runtime.set('executing','Typing into '+(session.target.app||'the active app')+'…');broadcast();
+  try{await systemHost.call({action:'type',text,target:session.target,talbyPid:process.pid},{timeout:30000});dictationStatus(describeResult({typed:true,text,target:session.target,snippet,style}),'idle');}
+  catch(error){dictationStatus(error.message+(error.mayHaveRun?'':keptHint),'error');}
+}
+async function deliverDictation(event){
+  const session=dictation.take();voicePhase='wake';voice?.send({type:'cancel'});
+  try{
+    // Write mode sends a description to AI, so only plain dictation is styled for the app.
+    const style=session.mode==='write'?'prose':dictationStyle(session.target);
+    const {text,changes}=cleanDictation(event.text,{language:event.language==='el'?'el':'en',dictionary:db.settings.dictationDictionary,style});
+    if(session.mode==='write')return await deliverWriting(session,text);
+    if(!text)return dictationStatus('No words were captured, so nothing was typed.');
+    // "Insert my email intro snippet" types the saved snippet text instead of the words.
+    const snippet=expandSnippet(text,db.snippets);
+    if(snippet){dictation.remember(snippet.text);return await typeInto(session,snippet.text,' The snippet is kept: use Copy last dictation in the pill or Settings.',{snippet:snippet.name});}
+    dictation.remember(text);
+    await typeInto(session,text,' Your words are kept: use Copy last dictation in the pill or Settings.',{style:changes.style});
+  }finally{scheduleVoiceDrain();}
+}
+// Write mode: the cleaned description goes to AI as one writing request (shown in the
+// conversation), and the answer is typed into the window that was in front.
+async function deliverWriting(session,request){
+  if(!request)return dictationStatus('No words were captured, so nothing was written.');
+  let result;
+  try{result=await command(request,{source:'voice',write:{}});}
+  catch(error){return dictationStatus(error.message||'Talby couldn’t write that. Nothing was typed.','error');}
+  const text=plainWriting(result?.message);
+  if(!text)return dictationStatus('The AI didn’t return any text, so nothing was typed.','error');
+  dictation.remember(text);
+  await typeInto(session,text,' The text is in Talby: use Copy last dictation to paste it yourself.');
+}
+function audioEvent(event){
+  if(!['level','heartbeat'].includes(event.type))scheduleVoiceHealth();
+  if(event.type==='wake'&&inputTest)return;
+  if(event.type==='partial'){if(voicePhase==='capturing'||dictation.active){voiceLive={id:event.id,text:event.text};broadcast();}return;}
+  if(['capture-started','capture-resumed','wake','processing','transcript','review','empty','capture-error','error'].includes(event.type))voiceLive=null;
+  if(event.type==='level'){mic.level=Math.min(1,Math.max(0,Number(event.level)||0));for(const win of [main,pill])if(win&&!win.isDestroyed())win.webContents.send('talby:level',mic.level);return;}
+  if(event.type==='model')return;
+  // On "Default" the speech worker follows Windows to a newly plugged or newly default microphone.
+  if(event.type==='input-switched'){const name=typeof event.name==='string'?event.name.replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,120):'';voiceNotice=(name?'Switched to '+name:'Switched to your new microphone')+'. Voice keeps working.';broadcast();return;}
+  if(event.type==='input'){mic.input={hostApi:event.host_api==='wasapi'?'wasapi':'default',category:event.category==='speech'?'speech':'default',sampleRate:Number.isInteger(event.sample_rate)?event.sample_rate:null,effectsVerified:false,fallback:event.fallback===true};broadcast();return;}
+  if(event.type==='inference'){mic.inference={device:event.device,computeType:event.computeType,quality:event.quality,reason:event.reason};actionDiagnostics?.record(null,{stage:'speech',route:'speech',reason:'voice-ready',model:event.device==='cuda'&&event.quality==='enhanced'?'local-speech-enhanced':'local-speech-standard'});broadcast();return;}
+  if(['review','empty','capture-error'].includes(event.type))actionDiagnostics?.record(null,{stage:'speech',route:'speech',reason:event.type==='review'?'voice-review':event.type==='empty'?'voice-empty':'voice-error'});
+  if(dictation.active){
+    if(event.type==='wake')return;
+    if(event.type==='transcript'&&event.text){deliverDictation(event).catch(()=>{});return;}
+    if(event.type==='review'){dictation.take();voicePhase='wake';voice?.send({type:'cancel'});if(event.text)dictation.remember(event.text);dictationStatus('I wasn’t sure about those words, so nothing was typed. Use Copy last dictation to paste them yourself, or try again.','error');return;}
+    if(['empty','capture-error','error'].includes(event.type)||event.type==='status'&&['off','error','reconnecting'].includes(event.state))dictation.cancel();
+  }
+  if(event.type==='wake'){activate(false);return;}
+  if(event.type==='capture-started'||event.type==='capture-resumed'){voicePhase='capturing';if(!runtime.controller)runtime.set('listening','I’m listening…');broadcast();return;}
+  if(event.type==='review'){voicePhase='review';voicePreview={id:event.id,text:event.text,originalText:event.original_text||event.text,language:event.language,reason:event.review_reason,alternative:event.alternative||null};if(!runtime.controller)runtime.set('idle',event.review_reason==='language-conflict'?(db.settings.interfaceLanguage==='el'?'Δεν είμαι σίγουρος για τη γλώσσα. Έλεγξε τη μεταγραφή ή μίλησε ξανά.':'The speech language is uncertain. Review the words or speak again.'):'Check the captured words before sending.');showPill();broadcast();scheduleVoiceDrain();return;}
+  if(event.type==='capture-error'){addMessage('assistant',event.message,'error');showPill();voicePhase='wake';mic.level=0;if(!runtime.controller)runtime.set('error',event.message);broadcast();scheduleVoiceDrain();return;}
+  if(event.type==='transcript'){
+    voicePhase='wake';if(!event.text)return;
+    if(parseIntent(event.text).type==='cancel'){cancelInteraction();return;}
+    if(voiceCaptureAutomatic&&!followupSession.isCurrent(voiceSessionToken,voiceContext())){voiceCaptureAutomatic=false;broadcast();return;}
+    let offered;try{offered=voiceInbox.offer(event,voiceContext(),{sessionToken:voiceSessionToken,automatic:voiceCaptureAutomatic});}catch{voiceNotice='Speech input was not valid. Please try again.';broadcast();return;}
+    if(offered.status==='full'){voicePreview={id:event.id,text:event.text,originalText:event.original_text||event.text,language:event.language,reason:event.review_reason,alternative:event.alternative||null};voiceNotice='The voice queue is full. These captured words have not been submitted; review them before sending.';}
+    else if(offered.status==='context-unavailable')voiceNotice='Wait for your account and conversation to be ready, then try again.';
+    if(offered.status!=='duplicate'){broadcast();scheduleVoiceDrain();}return;
+  }
+  if(event.type==='processing'){voicePhase='transcribing';if(!runtime.controller)runtime.set('thinking','Turning your voice into words…');broadcast();return;}
+  if(event.type==='empty'){voicePhase='wake';maybeRestartSpeech();if(event.reason==='followup-timeout'&&!currentChat()?.pendingClarification&&!voicePreview&&!commandPending&&!runtime.controller)pillCompact=true;if(!runtime.controller)runtime.set(currentChat()?.pendingClarification?'waiting':'idle',currentChat()?.pendingClarification?'Your question is still here. Tap the microphone to answer.':event.reason==='followup-timeout'?'Listening for Hey Talby. Your response stays here.':'No speech captured. Tap the microphone to try again.');showPill();broadcast();scheduleVoiceDrain();return;}
+  if(event.type==='status'){mic.state=event.state;mic.message=event.message||'';if(['off','error','reconnecting'].includes(event.state)){followupSession.clear();voiceSessionToken=null;voiceCaptureAutomatic=false;voiceInbox.discardAutomatic();voicePhase=voicePreview?'review':'wake';mic.level=0;}broadcast();return;}
+  if(event.type==='error'){followupSession.clear();voiceSessionToken=null;voiceCaptureAutomatic=false;voiceInbox.discardAutomatic();if(currentChat()?.messages.at(-1)?.text!==event.message)addMessage('assistant',event.message,'error');showPill();voicePhase='wake';mic.state='error';mic.message=event.message;mic.level=0;if(!runtime.controller)runtime.set('error',event.message);broadcast();scheduleVoiceDrain();}
+}
+// A build may bundle the standard model; otherwise setup downloads the pinned copy into the profile.
+function standardModelDir(){const bundled=path.join(process.resourcesPath||'','audio-model');return app.isPackaged&&fs.existsSync(path.join(bundled,'model.bin'))?bundled:path.join(app.getPath('userData'),'models');}
+function voiceConfig(){const audioRoot=app.isPackaged?path.join(process.resourcesPath,'audio'):path.join(ROOT,'audio');const bundled=app.isPackaged?path.join(process.resourcesPath,'audio-runtime','python.exe'):path.join(ROOT,'.runtime','Scripts','python.exe');return {python:fs.existsSync(bundled)?bundled:'python',script:path.join(audioRoot,'worker.py'),language:db.settings.language,speechLanguages:db.settings.speechLanguages,modelCache:standardModelDir(),sensitivity:db.settings.wakeSensitivity||'balanced',wakeWord:db.settings.wakeWordEnabled===true,device:db.settings.microphone||'',...(db.settings.enhancedSpeech?localSpeech?.options():{})};}
+function audioStart(){if(inputTest)throw new Error('Wait for the microphone test to finish.');voiceNotice='';db.settings.voiceEnabled=true;save();if(!voice.running)speechRestartPending=false;voice.enable();}
+function maybeRestartSpeech(){if(!speechRestartPending||!voice||commandPending||runtime.controller||voiceInbox.size||voicePreview||currentChat()?.pendingClarification||['starting','capturing','transcribing'].includes(voicePhase))return;speechRestartPending=false;if(db.settings.voiceEnabled){voice.disable();voicePhase='wake';voice.enable();}}
+function audioStop(persist=false){followupSession.clear();voiceSessionToken=null;voiceCaptureAutomatic=false;voiceInbox.discardAutomatic();if(persist){db.settings.voiceEnabled=false;save();standardSpeech?.cancel();}voiceEpoch++;voicePhase=voicePreview?'review':'wake';voiceNotice='Microphone paused. You can still type or resume voice.';voice?.disable();if(!runtime.controller)runtime.set(interactionView(currentChat(),memoryScope()).pending?'waiting':'idle','Microphone paused.');broadcast();scheduleVoiceDrain();}
+let shortcutReady=false,shortcutBinding=null;
+function secureWindow(win){win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',e=>e.preventDefault());win.webContents.on('will-attach-webview',e=>e.preventDefault());}
+function handle(name,fn){ipcMain.handle(`talby:${name}`,async(event,arg)=>{
+  const known=[main,pill].some(w=>w&&!w.isDestroyed()&&w.webContents===event.sender);
+  if(!known||event.senderFrame!==event.sender.mainFrame||!event.senderFrame.url.startsWith('talby://app/'))return {ok:false,error:'Untrusted request.'};
+  try{return {ok:true,data:await fn(arg,event)};}catch(e){return {ok:false,error:e.message,...(e.commandAdmitted?{commandAdmitted:true}:{})};}
+});}
+async function showMain(){
+  if(closing||!main||main.isDestroyed()||main.isFocused())return;
+  await desktopBridge?.rememberForeground(AbortSignal.timeout(160));
+  if(closing||main.isDestroyed())return;
+  if(main.isMinimized())main.restore();
+  main.show();main.focus();
+}
+function requestQuit(){
+  if(closing)return;
+  if(inputTest||commandPending||runtime.controller||voiceInbox.size||['starting','capturing','transcribing'].includes(voicePhase)){
+    throw new Error('Finish or cancel the current request before quitting Talby.');
+  }
+  if(voicePreview)throw new Error('Send or discard the current voice review before quitting Talby.');
+  closing=true;
+  setImmediate(()=>app.quit());
+}
+if(!app.requestSingleInstanceLock())app.quit();
+else {
+app.on('second-instance',showMain);app.on('activate',showMain);
+if(app.isPackaged&&!smokeMode&&process.env.PORTABLE_EXECUTABLE_FILE){const portableDir=profileLocation.standardDir(app.getPath('appData'));try{portableInstance.write(portableDir);}catch(error){console.warn('Talby could not record the running portable copy:',error.message);}app.on('will-quit',()=>portableInstance.clear(portableDir));}
+app.whenReady().then(async()=>{
+  // Read the Start menu once in the background so the first "open …" doesn't wait for Windows.
+  if(process.platform==='win32'&&!smokeMode)setTimeout(()=>startIndex.warm(),6000).unref?.();
+  console.log('Talby ready',app.getVersion());
+  protocol.handle('talby',request=>{const u=new URL(request.url);if(u.host==='report'){const html=reports.get(u.pathname.slice(1));return html?new Response(html,{headers:{'Content-Type':'text/html; charset=utf-8'}}):new Response('Not found',{status:404});}let relative;try{relative=decodeURIComponent(u.pathname);}catch{return new Response('Bad path',{status:400});}const target=path.resolve(UI,'.'+relative);if(u.host!=='app'||!target.startsWith(UI+path.sep))return new Response('Forbidden',{status:403});return net.fetch(pathToFileURL(target).href);});
+  const saved=readProfile(dataPath());
+  if(saved){
+    db.chats=saved.chats.filter(c=>c&&typeof c.id==='string'&&typeof c.title==='string'&&Array.isArray(c.messages)).slice(0,100).map(c=>({...c,pendingClarification:restoreQuestion(c.pendingClarification,c.id),pausedClarification:restoreQuestion(c.pausedClarification,c.id),messages:c.messages.filter(m=>m&&['user','assistant'].includes(m.role)&&typeof m.text==='string'&&Number.isFinite(m.time)).slice(-300).map(m=>({...m,status:m.status==='streaming'?'interrupted':m.status||'completed'}))}));
+    db.active=typeof saved.active==='string'?saved.active:null;db.timers=saved.timers.filter(t=>t&&typeof t.id==='string'&&Number.isFinite(t.due)&&Number.isFinite(t.seconds)&&t.seconds>0&&t.seconds<=86400&&typeof t.fired==='boolean'&&(!t.paused||(t.paused===true&&Number.isFinite(t.remainingMs)&&t.remainingMs>=0&&t.remainingMs<=86400000))).slice(-100);db.files=Array.isArray(saved.files)?saved.files.filter(f=>f&&typeof f.name==='string'&&Number.isFinite(f.size)).slice(-100):[];db.tasks=cleanTasks(saved.tasks);db.reminders=cleanReminders(saved.reminders);db.snippets=cleanSnippets(saved.snippets);db.schedules=cleanSchedules(saved.schedules);db.watchState=cleanWatchState(saved.watchState,db.schedules);db.weatherPlace=validPlace(saved.weatherPlace)?saved.weatherPlace:null;
+    const old=saved.settings||{};db.settings={...defaults,interfaceLanguage:['el','en'].includes(old.interfaceLanguage)?old.interfaceLanguage:'en',speechLanguages:Array.isArray(old.speechLanguages)&&old.speechLanguages.length&&old.speechLanguages.length<=8&&old.speechLanguages.every(v=>typeof v==='string'&&/^[a-z]{2,3}$/.test(v))?old.speechLanguages:['el','en'],followUpEnabled:old.followUpEnabled!==false,followUpSeconds:Number.isInteger(old.followUpSeconds)&&old.followUpSeconds>=3&&old.followUpSeconds<=15?old.followUpSeconds:3,clarificationSeconds:Number.isInteger(old.clarificationSeconds)&&old.clarificationSeconds>=10&&old.clarificationSeconds<=60?old.clarificationSeconds:30,language:['auto','el','en'].includes(old.language)?old.language:'auto',voiceEnabled:old.voiceEnabled===true,wakeSensitivity:['low','balanced','high'].includes(old.wakeSensitivity)?old.wakeSensitivity:'balanced',microphone:typeof old.microphone==='string'&&/^\d{0,4}$/.test(old.microphone)?old.microphone:'',enhancedSpeech:old.enhancedSpeech===true,routeMode:normalizeMode(old.routeMode),manualRoute:normalizeManualRoute(old.manualRoute),localEngine:['built-in','ollama'].includes(old.localEngine)?old.localEngine:'auto',ollamaModel:typeof old.ollamaModel==='string'&&old.ollamaModel.length<=200?old.ollamaModel:null,wakeWordEnabled:typeof old.wakeWordEnabled==='boolean'?old.wakeWordEnabled:old.voiceEnabled===true,dictationEnabled:old.dictationEnabled!==false,dictationDictionary:normalizeDictionary(old.dictationDictionary),speechRate:Number.isFinite(old.speechRate)&&old.speechRate>=0.5&&old.speechRate<=2?old.speechRate:1,speechVoice:typeof old.speechVoice==='string'&&old.speechVoice.length<=120?old.speechVoice:'',readAloud:old.readAloud===true};
+    Object.assign(db.settings,normalizePresentation(old));
+    db.settings.preferredPlayer=['spotify','youtube'].includes(old.preferredPlayer)?old.preferredPlayer:null;
+    if(JSON.stringify(saved)!==JSON.stringify(db))save(); // Persist only an actual migration.
+  }
+  const firebaseOnly=!serviceConfig.gatewayOrigin && Boolean(serviceConfig.firebase);
+  const AccountClient=firebaseOnly?require('./core/firebase-account.cjs').FirebaseAccount:Gateway;
+  const sessionFile=path.join(app.getPath('userData'),firebaseOnly?'firebase-account.enc':'account.enc');
+  gateway=new AccountClient({firebase:serviceConfig.firebase,origin:serviceConfig.gatewayOrigin,previewBillingOrigin:serviceConfig.previewBillingOrigin,previewBillingKey,development:!app.isPackaged,open:url=>shell.openExternal(url),load:async()=>{if(!fs.existsSync(sessionFile))return null;if(!await safeStorage.isAsyncEncryptionAvailable())throw new Error('Secure account storage unavailable.');return JSON.parse((await safeStorage.decryptStringAsync(fs.readFileSync(sessionFile))).result);},save:async value=>{if(!value){fs.rmSync(sessionFile,{force:true});return;}if(!await safeStorage.isAsyncEncryptionAvailable())throw new Error('Secure account storage unavailable. Sign-in was not saved.');const encrypted=await safeStorage.encryptStringAsync(JSON.stringify(value));fs.writeFileSync(sessionFile+'.tmp',encrypted,{mode:0o600});fs.renameSync(sessionFile+'.tmp',sessionFile);}});
+  gateway.on('update',()=>{const nextScope=memoryScope();if(observedVoiceScope!==undefined&&nextScope!==observedVoiceScope){selectedFile=null;browserBridge?.resetContext();desktopBridge?.resetContext().catch(()=>{});resetVoiceRequests('Voice input was cancelled when the account changed.');commandAdmission?.abort();if(runtime.controller)runtime.cancel();else if(runtime.state==='waiting')runtime.set('idle','Ready when you are');}observedVoiceScope=nextScope;syncPersonalMemory().catch(()=>{});syncFolderAccess().catch(()=>{});broadcast();scheduleVoiceDrain();});await gateway.initialize();
+  const vault=new MemoryVault({dir:path.join(app.getPath('userData'),'personal-memory'),encrypt:async value=>{if(!await safeStorage.isAsyncEncryptionAvailable())throw new Error('Secure memory storage is unavailable.');return safeStorage.encryptStringAsync(value);},decrypt:async bytes=>(await safeStorage.decryptStringAsync(bytes)).result});
+  personalMemory=new PersonalMemory({load:id=>vault.load(id),save:(id,data)=>vault.save(id,data)});await syncPersonalMemory();
+  if(!smokeMode&&process.argv.includes('--restart-onboarding')){
+    try{
+      const scope=memoryScope(),view=scope&&personalMemory.peek(scope);
+      if(!view?.ready)throw new Error('Wait for your profile to open, then use Replay intro in Settings.');
+      await personalMemory.restartOnboarding(scope,view.profileId);
+      console.log('Talby setup progress reset.');
+    }catch(error){
+      memoryWarning='Talby could not reset setup progress. Use Replay intro in Settings.';
+      console.error('Talby onboarding reset:',error.message);
+    }
+  }
+  const folderVault=new MemoryVault({dir:path.join(app.getPath('userData'),'folder-access'),encrypt:async value=>{if(!await safeStorage.isAsyncEncryptionAvailable())throw new Error('Secure folder permission storage is unavailable.');return safeStorage.encryptStringAsync(value);},decrypt:async bytes=>(await safeStorage.decryptStringAsync(bytes)).result});
+  folderAccess=new FolderAccess({load:id=>folderVault.load(id),save:(id,data)=>folderVault.save(id,data)});await syncFolderAccess();
+  const policyVault=new MemoryVault({dir:path.join(app.getPath('userData'),'extension-policy'),encrypt:async value=>{if(!await safeStorage.isAsyncEncryptionAvailable())throw new Error('Secure extension permission storage is unavailable.');return safeStorage.encryptStringAsync(value);},decrypt:async bytes=>(await safeStorage.decryptStringAsync(bytes)).result});
+  extensionPolicy=new ExtensionPolicy({load:id=>policyVault.load(id),save:(id,data)=>policyVault.save(id,data),scope:memoryScope,task:()=>activeTaskId});
+  if(await safeStorage.isAsyncEncryptionAvailable().catch(()=>false)){
+    const vault=new MemoryVault({dir:path.join(app.getPath('userData'),'workflows'),encrypt:value=>safeStorage.encryptStringAsync(value),decrypt:async bytes=>(await safeStorage.decryptStringAsync(bytes)).result});
+    workflowHistory=new WorkflowHistory(vault);
+    const diagnosticVault=new MemoryVault({dir:path.join(app.getPath('userData'),'diagnostics'),encrypt:value=>safeStorage.encryptStringAsync(value),decrypt:async bytes=>(await safeStorage.decryptStringAsync(bytes)).result});
+    const key=require('node:crypto').createHash('sha256').update('talby-action-diagnostics-v1').digest('hex');
+    actionDiagnostics=new ActionDiagnostics({load:()=>diagnosticVault.load(key),save:data=>diagnosticVault.save(key,data)});
+  }
+  if(!actionDiagnostics)actionDiagnostics=new ActionDiagnostics(null);
+  await actionDiagnostics.load();
+  extensionPolicy.on('update',view=>{if(view.pending){runtime.set('waiting','Review this action before it runs.');showPill();}broadcast();});
+  try{await extensionPolicy.view(memoryScope());}catch{extensionPolicyWarning='Extension permissions could not be opened. Existing encrypted data was preserved; actions remain blocked until access is restored.';}
+  browserBridge=new BrowserBridge({dir:path.join(app.getPath('userData'),'browser-bridge'),resources:app.isPackaged?path.join(process.resourcesPath,'browser'):path.join(ROOT,'browser'),scope:memoryScope});browserBridge.on('update',broadcast);browserBridge.on('dispatch',event=>{if(runtime.controller&&runtime.activity?.startsWith('browser-'))runtime.set('executing',event.action==='read'?'Reading the shared Chrome page…':'Sending your approved request to Chrome…');});
+  {let systemManifest=null;try{systemManifest=require('./system-host-manifest.json');}catch{}systemHost=new SystemHost({resources:app.isPackaged?path.join(process.resourcesPath,'desktop'):path.join(ROOT,'desktop'),manifest:systemManifest});}
+  desktopBridge=new DesktopBridge({resources:app.isPackaged?path.join(process.resourcesPath,'desktop'):path.join(ROOT,'desktop'),scope:memoryScope});desktopBridge.on('update',broadcast);desktopBridge.on('focus-expired',event=>{if(event.scope!==memoryScope()||runtime.state!=='waiting'||runtime.controller||commandPending)return;runtime.set('error',event.reason==='access-ended'?'The window action ended because access was removed. Choose the window again.':'That window action expired. Ask Talby to focus the window again.');});
+  windowsApps=new WindowsApps({resources:app.isPackaged?path.join(process.resourcesPath,'desktop'):path.join(ROOT,'desktop')});
+  // Program-file self-check: a second launch of an old portable build could delete this copy's helpers.
+  // Say "restart Talby" once instead of letting later actions fail with verification errors.
+  if(app.isPackaged){let warned=false;const required=[path.join(process.resourcesPath,'desktop','native-host','TalbyDesktopHost.exe'),path.join(process.resourcesPath,'app.asar')];
+    const checkProgramFiles=()=>{if(warned||closing)return;const missing=required.filter(file=>!fs.existsSync(file));if(!missing.length)return;warned=true;console.error('Talby program files missing:',missing.join(', '));
+      addMessage('assistant',require('./core/windows-apps.cjs').RESOURCES_MISSING,'error');broadcast();
+      if(Notification.isSupported())new Notification({title:'Talby needs a restart',body:'Some program files are missing. Quit Talby from the tray icon and start it again.'}).show();};
+    setTimeout(checkProgramFiles,5000).unref();setInterval(checkProgramFiles,30000).unref();}
+  if(!currentChat())newChat();
+  const speechVault=new MemoryVault({dir:path.join(app.getPath('userData'),'speech-installation'),encrypt:async value=>{if(!await safeStorage.isAsyncEncryptionAvailable())throw new Error('Secure speech installation storage is unavailable.');return safeStorage.encryptStringAsync(value);},decrypt:async bytes=>(await safeStorage.decryptStringAsync(bytes)).result});
+  const speechIdentity=require('node:crypto').createHash('sha256').update('talby-local-speech-installation-v1').digest('hex');
+  localSpeech=new LocalSpeech({load:()=>speechVault.load(speechIdentity),save:data=>speechVault.save(speechIdentity,data),python:voiceConfig().python,extractor:path.join(app.isPackaged?path.join(process.resourcesPath,'audio'):path.join(ROOT,'audio'),'install_speech.py')});localSpeech.on('update',broadcast);
+  // Select the verified speech configuration before creating the first worker.
+  // Avoid loading CPU speech only to tear it down when GPU assets finish checking.
+  const speechPreparation=localSpeech.initialize({verifyContents:false});
+  // RC47 blocker 3: turning voice on installs the standard model through the pinned, hash-checked installer.
+  const audioDir=app.isPackaged?path.join(process.resourcesPath,'audio'):path.join(ROOT,'audio');
+  standardSpeech=new StandardSpeech({python:voiceConfig().python,script:path.join(audioDir,'install_model.py'),manifest:path.join(audioDir,'speech-standard-manifest.json'),destination:standardModelDir(),
+    onProgress:({percent,received,total})=>{if(!db.settings.voiceEnabled)return;mic.state='starting';mic.message=`Downloading the speech model: ${Math.round(received/1e6)} of ${Math.round(total/1e6)} MB (${percent}%). You can keep using Talby by typing.`;mic.progress=percent;broadcast();},
+    onRetry:({delayMs,percent})=>{if(!db.settings.voiceEnabled)return;mic.state='starting';mic.message=`The connection dropped at ${percent}%. Talby will continue the speech model download in ${Math.round(delayMs/1000)} seconds.`;broadcast();}});
+  const prepareSpeech=async()=>{if(!smokeMode&&!standardSpeech.ready()){mic.state='starting';mic.message='Downloading the speech model (about '+Math.round(standardSpeech.downloadBytes/1e6)+' MB)…';broadcast();await standardSpeech.ensure();}if(db.settings.enhancedSpeech)await speechPreparation;};
+  voice=new VoiceService({getConfig:voiceConfig,prepareConfig:prepareSpeech,preparationTimeoutMs:45*60*1000});voice.on('update',audioEvent);voice.setHints(dictionaryHints());
+  const localDir=smokeMode&&process.env.TALBY_SMOKE_AI_DIR?path.resolve(process.env.TALBY_SMOKE_AI_DIR):app.isPackaged?path.join(app.getPath('userData'),'on-device-ai'):path.join(ROOT,'.local-ai');const packagedEngine=path.join(process.resourcesPath,'local-ai-runtime');
+  const usageRecorder=smokeMode?null:openUsageRecorder(path.join(app.getPath('userData'),'ai-usage.sqlite'),{
+    source:'talby_runtime',environment:app.isPackaged?(app.getVersion().includes('-')?'staging':'production'):'development',
+    warn:code=>console.warn(JSON.stringify({event:code,location:'desktop'}))
+  });aiLedger=usageRecorder;
+  localAI=new LocalAI({dir:localDir,runtimeDir:app.isPackaged&&fs.existsSync(packagedEngine)?packagedEngine:undefined,manifest:localManifest,python:voiceConfig().python,extractor:path.join(app.isPackaged?path.join(process.resourcesPath,'audio'):path.join(ROOT,'audio'),'install_ai.py'),usageRecorder});localAI.on('update',broadcast);setTimeout(()=>{if(!closing&&!smokeMode)localAI.ensureGpu();},30000).unref?.();
+  // First-command speed: run the router once so its first real decision is not the slow one, quietly check app
+  // signatures ahead of time, and bring on-device AI up if it was used in the last week and memory is plentiful.
+  if(!smokeMode){
+    setTimeout(()=>{try{for(const text of ['set a timer for 5 minutes','what is 15% of 240','open notepad','what is a turtle','βάλε χρονόμετρο για 10 λεπτά']){const intent=interpretRequest(text,{readClipboard:()=>''});if(intent.type==='ai')answerRoute(intent.text,gateway.snapshot(),{mode:db.settings.routeMode,localReady:true,localWarm:true});}}catch{}},400).unref?.();
+    setTimeout(()=>{if(!closing)windowsApps?.warm(AbortSignal.timeout(60000)).catch(()=>{});},20000).unref?.();
+    setTimeout(()=>{if(!closing&&recentLocalUse())warmLocal();},20000).unref?.();
+  }
+  // A fresh profile (development copies run with their own) reuses the model the installed Talby already verified.
+  if(app.isPackaged&&!smokeMode&&!localAI.installed()){const installedProfile=path.join(app.getPath('appData'),'talby-desktop','on-device-ai');
+    if(path.resolve(installedProfile).toLowerCase()!==path.resolve(localDir).toLowerCase())setTimeout(()=>localAI.importFrom(installedProfile).catch(()=>{}),3000).unref();}
+  freeCloud=new FreeCloud({
+    openUrl:url=>shell.openExternal(url),
+    loadKey:async()=>{const file=path.join(app.getPath('userData'),'free-ai.enc');if(!fs.existsSync(file))return null;if(!await safeStorage.isAsyncEncryptionAvailable())throw new Error('Secure storage unavailable.');return (await safeStorage.decryptStringAsync(fs.readFileSync(file))).result;},
+    saveKey:async key=>{const file=path.join(app.getPath('userData'),'free-ai.enc');if(!key){fs.rmSync(file,{force:true});return;}if(!await safeStorage.isAsyncEncryptionAvailable())throw new Error('Secure storage unavailable. Free AI was not connected.');const encrypted=await safeStorage.encryptStringAsync(key);fs.writeFileSync(file+'.tmp',encrypted,{mode:0o600});fs.renameSync(file+'.tmp',file);},
+    loadUsage:async()=>{const file=path.join(app.getPath('userData'),'free-ai-usage.json');return fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):null;},
+    saveUsage:async value=>{const file=path.join(app.getPath('userData'),'free-ai-usage.json');fs.writeFileSync(file+'.tmp',JSON.stringify(value),{mode:0o600});fs.renameSync(file+'.tmp',file);}
+  });freeCloud.on('update',broadcast);freeCloud.initialize().then(()=>freeCloud.refresh()).catch(()=>{});
+  ollama=new OllamaAI({usageRecorder,model:db.settings.ollamaModel});ollama.on('update',broadcast);ollama.autoSelect=db.settings.localEngine==='auto';if(db.settings.localEngine!=='built-in')ollama.refresh().catch(()=>{});
+  // Voice and direct actions must not pay the memory/startup cost of an unused
+  // language model. ask() starts it on demand and releases it after idle time.
+  session.defaultSession.setPermissionRequestHandler((_wc,_permission,callback)=>callback(false));session.defaultSession.setPermissionCheckHandler(()=>false);
+  const workArea=screen.getPrimaryDisplay().workArea;
+  nativeTheme.themeSource='dark';
+  main=new BrowserWindow({title:'Talby',width:Math.min(1320,workArea.width-40),height:Math.min(900,workArea.height-40),minWidth:720,minHeight:560,show:false,backgroundColor:'#0d0c08',autoHideMenuBar:true,webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
+  // Hidden functional-QA windows must keep DOM-frame checks running. Normal
+  // dashboards retain Electron's default background resource policy.
+  if(smokeMode)main.webContents.setBackgroundThrottling(false);
+  pill=new BrowserWindow({...pillBounds(screen.getPrimaryDisplay()),title:'Talby · Listening',transparent:true,frame:false,resizable:false,alwaysOnTop:true,skipTaskbar:true,show:false,hasShadow:false,backgroundColor:'#00000000',webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
+  pill.setIgnoreMouseEvents(true,{forward:true});
+  secureWindow(main);secureWindow(pill);main.webContents.on('did-fail-load',(_e,code,description)=>console.error('Talby load:',code,description));main.webContents.on('console-message',event=>{if(event.level==='error')console.error('Renderer:',event.message);});
+  main.on('close',event=>{if(!closing){event.preventDefault();main.hide();}});
+  screen.on('display-metrics-changed',positionPill);screen.on('display-removed',positionPill);
+  const toggleActivation=()=>{if(inputTest){void showMain();return;}if(!db.settings.voiceEnabled){try{activate();}catch{void showMain();}return;}if(voicePhase==='capturing')voice.send({type:'stop'});else if(voicePhase==='starting')dismiss();else activate();};
+  for(const binding of (smokeMode?['CommandOrControl+Alt+Shift+F12']:['CommandOrControl+Shift+Space','CommandOrControl+Alt+Space'])){if(globalShortcut.register(binding,toggleActivation)){shortcutBinding=binding;shortcutReady=true;break;}}
+  if(!smokeMode)for(const binding of ['CommandOrControl+Shift+D','CommandOrControl+Alt+D']){if(globalShortcut.register(binding,()=>{toggleDictation().catch(()=>{});})){dictationBinding=binding;break;}}
+  // Write mode. Not Ctrl+Shift+W: browsers close the window with it.
+  if(!smokeMode)for(const binding of ['CommandOrControl+Shift+E','CommandOrControl+Alt+Shift+W']){if(globalShortcut.register(binding,()=>{toggleDictation('write').catch(()=>{});})){writeBinding=binding;break;}}
+  const icon=nativeImage.createFromPath(path.join(UI,'assets','tray.png'));tray=new Tray(icon);tray.setToolTip('Talby — your AI companion');
+  const quitFromMenu=async()=>{
+    try{
+      if(closing||!main||main.isDestroyed())return;
+      const draft=await main.webContents.executeJavaScript("Boolean(document.getElementById('command')?.value.trim())");
+      if(draft)throw new Error('Send or clear your draft before quitting Talby.');
+      requestQuit();
+    }catch(error){
+      if(closing||!main||main.isDestroyed())return;
+      await showMain();
+      if(!closing&&!main.isDestroyed())await dialog.showMessageBox(main,{type:'info',title:'Quit Talby',message:error.message,buttons:['OK']});
+    }
+  };
+  const quitItem={label:'Quit Talby',click:quitFromMenu};
+  main.setMenu(Menu.buildFromTemplate([{label:'&File',submenu:[{...quitItem,accelerator:'Control+Q'}]}]));
+  tray.setContextMenu(Menu.buildFromTemplate([{label:'Open Talby',click:showMain},{label:`Activate · ${snapshot().shortcut}`,click:()=>activate()},{label:'Turn microphone off',click:()=>audioStop(true)},{type:'separator'},quitItem]));tray.on('double-click',showMain);
+  handle('snapshot',()=>{bridgeReady=true;return snapshot();});
+  handle('workflows',async (action,event)=>{
+    if(event.sender!==main.webContents)throw new Error('Open workflow history in the Talby dashboard.');
+    const scope=memoryScope(),conversation=db.active;
+    if(!workflowHistory||!scope)throw new Error('Secure workflow storage is unavailable for this profile.');
+    if(action==='pause'){
+      if(!pausableWorkflow||pausableWorkflow.id!==activeTaskId)throw new Error('There is no workflow that can pause at a safe checkpoint.');
+      pausableWorkflow.requested=true;
+      broadcast();
+      return {pausedAfterStep:true};
+    }
+    if(action==='forget'){
+      if(commandPending||runtime.controller)throw new Error('Finish or pause the current workflow before clearing its history.');
+      await workflowHistory.forget(scope,conversation);
+    }else if(action!=='history')throw new Error('Unknown workflow history action.');
+    const items=await workflowHistory.view(scope,conversation);
+    if(scope!==memoryScope()||conversation!==db.active)throw new Error('The conversation changed. Reopen workflow history.');
+    return {items,canPause:!!pausableWorkflow,pausing:pausableWorkflow?.requested===true};
+  });
+  handle('command',(value,event)=>{
+    if(typeof value==='string')return command(value);
+    if(event.sender!==main.webContents||!value||!validUtteranceId(value.reviewId))throw new Error('Open the current voice review in Talby.');
+    return command(value.text,{reviewId:value.reviewId});
+  });
+  handle('activate',()=>activate());handle('dismiss',dismiss);handle('cancel',cancelInteraction);handle('show',showMain);
+  handle('open-link',async value=>{await shell.openExternal(externalLink(value));return {opened:true};});
+  handle('review-approval',async kind=>{
+    await showMain();
+    if(kind==='voice'){if(voicePreview)await main.webContents.executeJavaScript('showVoiceReview()');return;}
+    if(extensionPolicy?.peek(memoryScope()).pending)await main.webContents.executeJavaScript('window.TalbyExtensions.review()');
+    else if(browserBridge?.snapshot().approval)await main.webContents.executeJavaScript('window.TalbyBrowser.review()');
+    else if(voicePreview)await main.webContents.executeJavaScript('showVoiceReview()');
+  });
+  handle('extensions',async value=>{
+    if(!value||!extensionPolicy)throw new Error('Choose an extension action.');
+    const scope=memoryScope();
+    if(value.action==='view'){const policy=await extensionPolicy.view(scope);return {extensions:snapshot().extensions,actions:describeActions(),extensionPolicy:policy};}
+    if(value.action==='policy'){const result=await extensionPolicy.policy(scope,{tool:value.tool,policy:value.policy});extensionPolicyWarning='';broadcast();return result;}
+    if(value.action==='approve')return extensionPolicy.approve({id:value.id,allowed:value.allowed,remember:value.remember});
+    throw new Error('Unsupported extension action.');
+  });
+  handle('connect-windows',async()=>{await showMain();await main.webContents.executeJavaScript('window.TalbyAccess.open()');});
+  handle('clarification-resume',()=>{if(commandPending||runtime.controller)throw new Error('Finish the current task first.');const paused=interactionView(currentChat(),memoryScope()).paused;if(!paused)return;currentChat().pendingClarification=paused;currentChat().pausedClarification=null;save();followUpMessageId=null;const repeated=addMessage('assistant',paused.question,'clarification',{taskId:paused.taskId});paused.messageId=repeated.id;save();runtime.set('waiting',paused.question);showPill();broadcast();});
+  handle('pill-view',(value,event)=>{if(event.sender!==pill.webContents)throw new Error('Only the pill can request its layout.');pillLayout=pillView(value);positionPill();return {...pillLayout,bounds:pill.getBounds()};});
+  handle('response-visible',(value,event)=>{
+    if(event.sender!==pill.webContents||pillDismissed||!pill.isVisible()||!value||value.conversationId!==db.active||value.messageId!==currentChat()?.messages.at(-1)?.id||followUpMessageId===value.messageId||!['success','waiting','idle'].includes(runtime.state)||commandPending||runtime.controller||voicePreview||voiceInbox.size||voicePhase!=='wake')return;
+    const message=currentChat().messages.at(-1);if(message.role!=='assistant'||!['response','clarification'].includes(message.contentType))return;
+    const pending=interactionView(currentChat(),memoryScope()).pending;if(!pending)schedulePillRest(value.messageId);if(!db.settings.followUpEnabled||!voice?.ready||!db.settings.voiceEnabled)return;
+    const permit=followupSession.claim(voiceContext(),value.messageId);if(!permit||permit.remainingMs<3000)return;
+    followUpMessageId=value.messageId;voiceSessionToken=permit.token;voiceCaptureAutomatic=true;voicePhase='starting';if(!voice.send({type:'followup',seconds:Math.min(pending?db.settings.clarificationSeconds:db.settings.followUpSeconds,permit.remainingMs/1000)})){voiceCaptureAutomatic=false;voicePhase='wake';voiceNotice='The microphone is unavailable. Your conversation is preserved.';}broadcast();
+  });
+  handle('voice-stop',()=>{if(voicePhase!=='capturing')throw new Error('There is no active recording to finish.');if(!voice.send({type:'stop'}))throw new Error('The microphone disconnected. Please try again.');});
+  handle('voice-devices',()=>voice.devices());
+  handle('voice-input-test',async(value,event)=>{
+    if(event.sender!==main.webContents)throw new Error('Test your microphone in Talby Settings.');
+    if(value?.action==='cancel'){voice.cancelInputTest();return;}
+    if(value?.action!=='start'||typeof value.device!=='string'||!/^\d{0,4}$/.test(value.device))throw new Error('Choose an available microphone.');
+    if(inputTest||screenLocked||suspended||closing)throw new Error('The microphone test is not available right now.');
+    if(commandPending||runtime.controller||voicePhase!=='wake'||voicePreview||voiceInbox.size)throw new Error('Finish the current voice request before testing the microphone.');
+    const restart=db.settings.voiceEnabled;
+    followupSession.clear();voiceSessionToken=null;voiceCaptureAutomatic=false;voiceEpoch++;
+    voice.disable();
+    inputTest={};
+    try{return await voice.testInput(value.device);}
+    finally{
+      inputTest=null;
+      if(restart&&db.settings.voiceEnabled&&!screenLocked&&!suspended&&!closing)voice.enable();
+      broadcast();
+    }
+  });
+  handle('profile',async(value,event)=>{
+    if(event.sender!==main.webContents)throw new Error('Change Talby\'s data folder from the main window.');
+    if(!app.isPackaged||smokeMode)throw new Error('This copy of Talby keeps its data with the program.');
+    const appData=app.getPath('appData'),current=app.getPath('userData'),version=app.getVersion(),action=value?.action;
+    const describe=found=>({path:found.path,lastUsed:found.lastUsed,chats:found.chats,current:path.resolve(found.path).toLowerCase()===path.resolve(current).toLowerCase()});
+    if(action==='view'){profileOfferShown=true;const here=profileLocation.inspect(current);return {...profileView(),offer:false,here:here.ok?describe(here):null,candidates:profileLocation.candidates({appData,current}).map(describe)};}
+    if(action==='pick'){const {filePaths,canceled}=await dialog.showOpenDialog(main,{title:'Choose your Talby data folder',properties:['openDirectory','dontAddToRecent'],message:'Choose the folder that has talby.json in it.'});if(canceled||!filePaths?.[0])return {picked:null};const found=profileLocation.inspect(filePaths[0]);if(!found.ok)throw new Error(found.reason);return {picked:describe(found)};}
+    if(action==='keep'){profileLocation.markOfferAnswered(appData,version);profileOfferShown=true;broadcast();return {kept:true};}
+    // Relaunching the portable exe's unpacked copy would run from a folder its launcher deletes on exit.
+    const busy=()=>{if(installKind()!=='installed')throw new Error('Switching data folders works in the installed Talby.');if(runtime.controller||commandPending||inputTest)throw new Error('Finish or cancel the current request before switching Talby\'s data.');};
+    if(action==='use'){busy();const chosen=profileLocation.choose({appData,target:value.path,version});closing=true;setImmediate(()=>{app.relaunch();app.quit();});return {switching:true,backup:path.basename(chosen.backup)};}
+    if(action==='standard'){busy();profileLocation.useStandard({appData,version});closing=true;setImmediate(()=>{app.relaunch();app.quit();});return {switching:true};}
+    throw new Error('Choose what to do with Talby\'s data folder.');
+  });
+  if(profilePointer.exists&&!profilePointer.ok&&Notification.isSupported())setTimeout(()=>{try{new Notification({title:'Talby opened its standard data folder',body:'Your chosen data folder isn\'t available right now. Nothing was changed there. Reconnect the drive, then restart Talby.'}).show();}catch{}},4000).unref?.();
+  updater=new Updater({config:releaseConfig(),currentVersion:app.getVersion(),dir:path.join(app.getPath('userData'),'updates'),installed:!smokeMode&&installKind()==='installed'});
+  updater.on('change',()=>broadcast());updater.schedule();
+  handle('updates',async(action,event)=>{
+    if(event.sender!==main.webContents)throw new Error('Open updates in Talby\'s About window.');
+    if(action==='view')return updater.status();
+    if(action==='check')return updater.check({download:updater.auto});
+    if(action==='download'){if(updater.state!=='available')throw new Error('There is no update waiting to download.');await updater.download();return updater.status();}
+    if(action==='auto-on'||action==='auto-off')return updater.setAuto(action==='auto-on');
+    if(action==='install-now'){
+      if(runtime.controller||commandPending||inputTest)throw new Error('Finish or cancel the current request before updating Talby.');
+      await updater.install({restart:true});closing=true;setImmediate(()=>app.quit());return updater.status();
+    }
+    throw new Error('Choose an update action.');
+  });
+  handle('feedback',async(value,event)=>{
+    if(event.sender!==main.webContents)throw new Error('Send feedback from Talby\'s main window.');
+    const kind=value?.kind,report=feedbackReport(value),config=releaseConfig().feedback||{};
+    const channels={email:!!feedback.mailtoLink(config.email,report),form:!!feedback.formLink(config.formUrl)};
+    if(kind==='preview')return {text:report.text,channels};
+    if(kind==='copy'){clipboard.writeText(report.text);return {copied:true};}
+    if(kind==='save'){const {filePath,canceled}=await dialog.showSaveDialog(main,{title:'Save Talby feedback',defaultPath:'Talby feedback.txt',filters:[{name:'Text',extensions:['txt']}]});if(canceled||!filePath)return {saved:false};await fs.promises.writeFile(filePath,report.text,'utf8');return {saved:true};}
+    if(kind==='email'){clipboard.writeText(report.text);const link=feedback.mailtoLink(config.email,report,{detailsCopied:true});if(!link)throw new Error('No feedback email address is set up yet. Copy or save the report instead.');await shell.openExternal(link);return {opened:true,copied:true};}
+    if(kind==='form'){const link=feedback.formLink(config.formUrl);if(!link)throw new Error('No feedback form is set up yet. Copy or save the report instead.');clipboard.writeText(report.text);await shell.openExternal(link);return {opened:true,copied:true};}
+    throw new Error('Choose what to do with the feedback.');
+  });
+  handle('voice-diagnostics',(action,event)=>{if(event.sender!==main.webContents)throw new Error('Open diagnostics in Talby Settings.');if(action==='copy'){clipboard.writeText(JSON.stringify(diagnosticBundle(),null,2));return {copied:true};}if(action==='view')return diagnosticBundle();throw new Error('Choose a diagnostics action.');});
+  handle('speech',async(value,event)=>{
+    if(!value||!localSpeech)throw new Error('Choose a speech installation action.');
+    if(value.action==='view')return {...localSpeech.snapshot(),standard:standardSpeech?.status()??null};
+    if(event.sender!==main.webContents)throw new Error('Manage enhanced speech in Talby Settings.');
+    if(value.action==='pause')return localSpeech.pause();
+    if(value.action==='enable'){
+      if(typeof value.enabled!=='boolean')throw new Error('Choose a speech mode.');
+      if(value.enabled&&!localSpeech.snapshot().installed)throw new Error('Install and verify enhanced speech first.');
+      if(value.enabled===db.settings.enhancedSpeech)return localSpeech.snapshot();
+      db.settings.enhancedSpeech=value.enabled;save();speechRestartPending=true;maybeRestartSpeech();broadcast();
+      return localSpeech.snapshot();
+    }
+    if(value.action==='install'){
+      if(localSpeech.installing)return localSpeech.snapshot();
+      if(commandPending||runtime.controller||['starting','capturing','transcribing'].includes(voicePhase))throw new Error('Finish the current request before choosing a speech installation folder.');
+      await showMain();const picked=smokeSelection('speech-folder')||await dialog.showOpenDialog(main,{title:'Choose enhanced speech location · 5 GB free required',buttonLabel:'Install enhanced speech here',properties:['openDirectory','dontAddToRecent']});if(picked.canceled)return {cancelled:true};
+      const result=await localSpeech.setup(path.join(picked.filePaths[0],'Talby Speech'));if(result.installed){db.settings.enhancedSpeech=true;save();speechRestartPending=true;maybeRestartSpeech();broadcast();}return result;
+    }
+    throw new Error('Unsupported speech installation action.');
+  });
+
+  handle('voice-review',value=>{
+    if(value?.action!=='discard')throw new Error('Choose a speech review action.');
+    requireVoiceReview(value.id);
+    voicePreview=null;voiceNotice='';
+    if(voicePhase==='review')voicePhase='wake';
+    if(!commandPending&&!runtime.controller)voice?.send({type:'resume'});
+    maybeRestartSpeech();
+    broadcast();
+  });
+  handle('voice-queue',value=>{
+    if(!value||!['remove','clear'].includes(value.action))throw new Error('Choose a queued voice action.');
+    let removed;if(value.action==='clear')removed=voiceInbox.clear();
+    else removed=voiceInbox.view(voiceContext()).some(r=>r.id===value.id)&&voiceInbox.remove(value.id);
+    if(removed)voiceNotice='Queued voice request'+(Number(removed)>1?'s':'')+' cancelled. The current task is unchanged.';
+    broadcast();return {removed,queue:voiceInbox.view(voiceContext())};
+  });
+  handle('window',(action,event)=>{
+    if(action==='minimize')main.minimize();
+    else if(action==='close')main.hide();
+    else if(action==='quit'){
+      if(event.sender!==main.webContents)throw new Error('Quit Talby from the dashboard or system tray.');
+      requestQuit();
+    }
+  });
+  handle('pointer',(inside,event)=>{if(event.sender!==pill.webContents||typeof inside!=='boolean')throw new Error('Invalid overlay pointer request.');pill.setIgnoreMouseEvents(!inside,{forward:true});});
+  handle('audio',enabled=>{if(typeof enabled!=='boolean')throw new Error('Invalid microphone state.');enabled?audioStart():audioStop(true);return snapshot();});
+  handle('account',async action=>{if(['signin','signout'].includes(action)&&(runtime.controller||commandPending))throw new Error('Finish or cancel the current task before changing accounts.');if(['signin','signout'].includes(action))resetVoiceRequests();if(action==='install-local'){const started=await localAI.setup();localAI.ensureGpu();return started;}if(action==='pause-local')return localAI.pauseSetup();if(action==='signin'){const account=await gateway.signIn();await syncPersonalMemory();await showMain().catch(()=>{});return account;}if(action==='signout')return gateway.signOut();if(action==='refresh')return gateway.sync();if(action==='checkout')return gateway.checkout();if(action==='manage')return gateway.portal();if(action==='export'){const data=await gateway.exportAccount();const {filePath,canceled}=await dialog.showSaveDialog({title:'Save my Talby account data',defaultPath:'talby-account-export.json',filters:[{name:'JSON',extensions:['json']}]});if(canceled||!filePath)return {saved:false};await fs.promises.writeFile(filePath,JSON.stringify(data,null,2),'utf8');return {saved:true};}if(action==='delete'){if(runtime.controller||commandPending)throw new Error('Finish or cancel the current task before deleting your account.');const {response}=await dialog.showMessageBox(main&&!main.isDestroyed()?main:undefined,{type:'warning',buttons:['Cancel','Delete my account'],defaultId:0,cancelId:0,title:'Delete Talby account',message:'Permanently delete your Talby account?',detail:'Your sign-in, usage records and cloud allowance are removed from Talby’s service. Cancel Premium first if you have it. Conversations and memory on this computer stay until you remove them in Settings or uninstall Talby.'});if(response!==1)return {deleted:false};resetVoiceRequests();return gateway.deleteAccount('DELETE MY TALBY ACCOUNT');}throw new Error('Unsupported account action.');});
+  handle('browser',async value=>{
+    if(!value||typeof value.action!=='string'||!browserBridge)throw new Error('Choose a browser action.');
+    if(value.action==='status')return browserBridge.snapshot();
+    if(value.action==='workspace'){
+      if(typeof value.enabled!=='boolean')throw new Error('Choose whether to enable Chrome access.');
+      return value.enabled?browserBridge.enableWorkspace():browserBridge.disable();
+    }
+    if(value.action==='setup')return browserBridge.setup();
+    if(value.action==='disable')return browserBridge.disable();
+    if(value.action==='select')return browserBridge.select(value.id);
+    if(value.action==='approve'){browserBridge.approve(value.id,value.allowed);return {submitted:true};}
+    if(value.action==='copy-path'||value.action==='show-folder'){if(!browserBridge.extensionDir)throw new Error('Enable the local Chrome bridge first.');if(value.action==='copy-path'){clipboard.writeText(browserBridge.extensionDir);return {copied:true};}const error=await shell.openPath(browserBridge.extensionDir);if(error)throw new Error('The extension folder could not be opened.');return {opened:true};}
+    if(value.action==='open-extensions'){
+      const candidates=[process.env.ProgramFiles,process.env['ProgramFiles(x86)'],process.env.LOCALAPPDATA].filter(Boolean).map(root=>path.join(root,'Google/Chrome/Application/chrome.exe'));const executable=candidates.find(file=>fs.existsSync(file));if(!executable)throw new Error('Open Chrome and visit chrome://extensions to load the Talby extension.');
+      await new Promise((resolve,reject)=>{const child=spawn(executable,['chrome://extensions/'],{shell:false,detached:true,stdio:'ignore',windowsHide:false});child.once('error',()=>reject(new Error('Chrome could not be opened.')));child.once('spawn',()=>{child.unref();resolve();});});return {opened:true};
+    }
+    throw new Error('Unsupported browser action.');
+  });
+  handle('desktop',async value=>{
+    if(!value||typeof value.action!=='string'||!desktopBridge)throw new Error('Choose a window access action.');
+    if(value.action==='enable')return desktopBridge.enable();
+    if(value.action==='disable')return desktopBridge.disable();
+    if(value.action==='candidates')return desktopBridge.candidates();
+    if(value.action==='refresh')return desktopBridge.refresh();if(value.action==='focus-request'){if(commandPending||runtime.controller)throw new Error('Finish or cancel the current task first.');const index=desktopBridge.consumeFocusRequest(value.id);return command('Focus window '+index);}
+    if(value.action==='allow')return desktopBridge.allow(value.id,value.mode);
+    if(value.action==='revoke')return desktopBridge.revoke(value.id);
+    throw new Error('Unsupported window access action.');
+  });
+  handle('access',async value=>{
+    if(!value||typeof value.action!=='string')throw new Error('Choose an access action.');
+    if(value.action==='microphone-settings'){if(process.platform!=='win32')throw new Error('Open microphone privacy settings in your operating system.');await shell.openExternal('ms-settings:privacy-microphone');return {opened:true};}
+    const scope=memoryScope();if(!scope||!folderAccess)throw new Error('Wait for a verified profile before changing folder access.');let result;
+    if(value.action==='view')result=await folderAccess.view(scope);
+    else if(value.action==='browse'){await extensionPolicy.assertManual('talby.folder-list',{scope});result=await folderAccess.list(scope,value.id,value.relative||'');}
+    else if(value.action==='connect'){
+      if(!['read','create','organize'].includes(value.mode))throw new Error('Choose a folder access level.');
+      if(!smokeMode)main.show();const picked=smokeSelection('folder')||await dialog.showOpenDialog(main,{title:value.mode==='organize'?'Allow Talby to read, create, rename and move files':value.mode==='create'?'Allow Talby to read and create new files':'Allow Talby to read a folder',buttonLabel:value.mode==='organize'?'Allow organize access':value.mode==='create'?'Allow read & create':'Allow read access',properties:['openDirectory','dontAddToRecent']});
+      if(picked.canceled)return {cancelled:true};if(scope!==memoryScope())throw new Error('The profile changed. Choose the folder again.');
+      result=await folderAccess.connect(scope,{root:picked.filePaths[0],name:value.name,mode:value.mode});
+    }
+    else if(value.action==='mode')result=await folderAccess.change(scope,value);
+    else if(value.action==='revoke'){result=await folderAccess.revoke(scope,value.id);if(selectedFile?.folderId===value.id)selectedFile=null;}
+    else throw new Error('Unsupported access action.');
+    if(scope!==memoryScope())throw new Error('The profile changed. Reopen Access & extensions.');accessWarning='';broadcast();return result;
+  });
+  handle('plan',async value=>{
+    if(!value||typeof value.id!=='string'||!['run','cancel'].includes(value.action))throw new Error('Choose Run or Cancel for the plan.');
+    const context={scope:memoryScope(),conversationId:db.active};
+    if(value.action==='cancel'){agentPlans.cancel(value.id);broadcast();return snapshot();}
+    if(commandPending||runtime.controller)throw new Error('Finish or cancel the current task first.');
+    const text=agentPlans.text(value.id,context),steps=agentPlans.take(value.id,context);broadcast();
+    return command(text,{agentPlan:{id:value.id,steps}});
+  });
+  // Wake phrase listening is optional (beta); the shortcut and microphone button always work.
+  handle('dictation',async value=>{
+    if(value===undefined||value===null||value.action==='view')return dictationView();
+    if(!value||typeof value.action!=='string')throw new Error('Choose a dictation action.');
+    if(value.action==='copy-last'){if(!dictation.last)throw new Error('There is no dictation to copy yet.');clipboard.writeText(dictation.last.text);return {copied:true};}
+    if(value.action==='enabled'){if(typeof value.enabled!=='boolean')throw new Error('Choose dictation on or off.');const previous=db.settings;db.settings={...previous,dictationEnabled:value.enabled};try{save();}catch(error){db.settings=previous;throw error;}if(!value.enabled)dictation.cancel();broadcast();return dictationView();}
+    if(value.action==='dictionary'){const words=normalizeDictionary(value.words);if(!Array.isArray(value.words)||words.length!==Math.min(value.words.length,200))throw new Error('Each word can be up to 60 characters, without line breaks or angle brackets.');const previous=db.settings;db.settings={...previous,dictationDictionary:words};try{save();}catch(error){db.settings=previous;throw error;}voice?.setHints(dictionaryHints());broadcast();return dictationView();}
+    throw new Error('Choose a dictation action.');
+  });
+  handle('wake-word',async enabled=>{
+    if(enabled===undefined||enabled===null)return db.settings.wakeWordEnabled;
+    if(typeof enabled!=='boolean')throw new Error('Choose wake word on or off.');
+    if(inputTest)throw new Error('Finish the microphone test before saving changes.');
+    if(db.settings.wakeWordEnabled===enabled)return snapshot();
+    const previous=db.settings;db.settings={...previous,wakeWordEnabled:enabled};
+    try{save();}catch(error){db.settings=previous;throw error;}
+    speechRestartPending=true;maybeRestartSpeech();broadcast();return snapshot();
+  });
+  handle('route-mode',async value=>{
+    if(value===undefined||value===null)return db.settings.routeMode;
+    const wanted=typeof value==='string'?{mode:value}:value;
+    if(!wanted||typeof wanted.mode!=='string'||normalizeMode(wanted.mode)!==wanted.mode)throw new Error('Choose Automatic, Quality priority, Fast, Cost efficient, Local only or Manual.');
+    const manualRoute=wanted.route===undefined?db.settings.manualRoute:normalizeManualRoute(wanted.route);
+    if(wanted.route!==undefined&&wanted.route!==null&&!manualRoute)throw new Error('Choose a model from the list.');
+    if(db.settings.routeMode===wanted.mode&&db.settings.manualRoute===manualRoute)return snapshot();
+    const previous=db.settings;db.settings={...previous,routeMode:wanted.mode,manualRoute};
+    try{save();}catch(error){db.settings=previous;throw error;}
+    broadcast();return snapshot();
+  });
+  // On-device engine: the built-in model, or an Ollama model running on this PC.
+  handle('local-engine',async value=>{
+    if(!value||typeof value!=='object')throw new Error('Choose an on-device engine.');
+    if(value.refresh===true){await ollama.refresh();broadcast();return snapshot();}
+    if(!['auto','built-in','ollama'].includes(value.engine))throw new Error('Choose Automatic, the built-in engine or Ollama.');
+    const model=value.engine==='ollama'?(value.model===undefined?db.settings.ollamaModel:value.model):db.settings.ollamaModel;
+    if(value.engine==='ollama'&&(typeof model!=='string'||!ollama.models.some(m=>m.name===model)))throw new Error('Choose an Ollama model that is installed on this PC.');
+    const previous=db.settings;db.settings={...previous,localEngine:value.engine,ollamaModel:model??null};
+    try{save();}catch(error){db.settings=previous;throw error;}
+    ollama.autoSelect=db.settings.localEngine==='auto';ollama.setModel(db.settings.ollamaModel);if(ollama.autoSelect&&!ollama.entry())ollama.refresh().catch(()=>{});broadcast();return snapshot();
+  });
+  handle('warm',async()=>({warming:warmLocal()}));
+  handle('latency',async()=>latencyLog.summary());
+  // Connect free AI: the person's own OpenRouter account, one click, key kept encrypted on this PC.
+  handle('free-ai',async action=>{
+    if(action==='connect'){await freeCloud.connect();broadcast();return snapshot();}
+    if(action==='cancel'){freeCloud.cancelConnect();return snapshot();}
+    if(action==='disconnect'){await freeCloud.disconnect();return snapshot();}
+    if(action==='refresh'){await freeCloud.refresh();return snapshot();}
+    throw new Error('Unsupported free AI action.');
+  });
+  // Usage for this session and this calendar month, from the local ledger.
+  handle('intelligence-usage',async()=>{
+    const month=new Date();month.setDate(1);month.setHours(0,0,0,0);
+    return {available:Boolean(aiLedger),session:aiLedger?.summary({since:0,sessionId:usageSessionId})??null,month:aiLedger?.summary({since:month.getTime()})??null,
+      allowance:gateway?.snapshot().usage??null};
+  });
+  handle('settings',async value=>{
+    if(value && Object.hasOwn(value,'presentation')){
+      const previous=db.settings;
+      const next={...previous,...normalizePresentation(value.presentation,previous,true)};
+      if(JSON.stringify(next)===JSON.stringify(previous))return snapshot();
+      db.settings=next;
+      try{save();}catch(error){db.settings=previous;throw error;}
+      broadcast();return snapshot();
+    }
+    if(inputTest)throw new Error('Finish the microphone test before saving changes.');
+    if(!value||!['auto','el','en'].includes(value.language)||!['low','balanced','high'].includes(value.wakeSensitivity))throw new Error('Choose supported voice settings.');
+    const device=value.microphone??db.settings.microphone??'';
+    if(typeof device!=='string'||!/^\d{0,4}$/.test(device))throw new Error('Choose an available microphone.');
+    if(device&&device!==db.settings.microphone&&(await voice.devices()).every(d=>String(d.index)!==device))throw new Error('That microphone is no longer connected. Choose another input.');
+    if(value.interfaceLanguage!==undefined&&!['el','en'].includes(value.interfaceLanguage))throw new Error('Choose a supported interface language.');
+    if(value.speechLanguages!==undefined&&(!Array.isArray(value.speechLanguages)||!value.speechLanguages.length||value.speechLanguages.length>8||value.speechLanguages.some(v=>typeof v!=='string'||!['el','en','de','fr','es','it','pt','ar'].includes(v))))throw new Error('Choose supported preferred speech languages.');
+    if(value.followUpEnabled!==undefined&&typeof value.followUpEnabled!=='boolean')throw new Error('Choose follow-up listening on or off.');
+    if(value.reduceMotion!==undefined&&typeof value.reduceMotion!=='boolean')throw new Error('Choose a motion preference.');
+    const previous=db.settings;
+    const next={...previous,language:value.language,wakeSensitivity:value.wakeSensitivity,microphone:device,reduceMotion:value.reduceMotion??previous.reduceMotion,...(value.interfaceLanguage?{interfaceLanguage:value.interfaceLanguage}:{}),...(value.speechLanguages?{speechLanguages:[...new Set(value.speechLanguages)]}:{}),...(value.followUpEnabled!==undefined?{followUpEnabled:value.followUpEnabled}:{})};
+    if(JSON.stringify(next)===JSON.stringify(previous))return snapshot();
+    db.settings=next;save();
+    if(previous.followUpEnabled&&!next.followUpEnabled){
+      followupSession.clear();voiceInbox.discardAutomatic();
+      if(voiceCaptureAutomatic){voiceEpoch++;voiceCaptureAutomatic=false;voiceSessionToken=null;voice?.send({type:'cancel'});voicePhase=voicePreview?'review':'wake';}
+    }
+    if(['language','wakeSensitivity','microphone'].some(key=>next[key]!==previous[key])||next.speechLanguages.join()!==previous.speechLanguages.join()){
+      speechRestartPending=true;maybeRestartSpeech();
+    }
+    broadcast();return snapshot();
+  });
+  handle('memory',async value=>{const scope=memoryScope();if(!scope||!personalMemory)throw new Error('Personal memory is waiting for a verified profile.');if(!value||typeof value.action!=='string')throw new Error('Choose a memory action.');
+    if(value.action==='view')return personalMemory.snapshot(scope);
+    if(value.action==='transfer-prompt')return require('./core/memory-transfer.cjs').exportPrompt;
+    if(value.action==='transfer-review')return personalMemory.reviewTransfer(scope,value);
+    if(value.action==='transfer-save')await personalMemory.saveTransfer(scope,value);
+    else if(value.action==='onboarding')await personalMemory.saveOnboarding(scope,value);
+    else if(value.action==='learning')await personalMemory.setEnabled(scope,value.enabled);
+    else if(value.action==='preference')await personalMemory.setPreference(scope,value.key,value.value);
+    else if(value.action==='undo')await personalMemory.undoPreference(scope);
+    else if(value.action==='save-shortcut')await personalMemory.saveShortcut(scope,value);
+    else if(value.action==='remove-shortcut')await personalMemory.removeShortcut(scope,value.id);
+    else if(value.action==='rollback-shortcut')await personalMemory.rollbackShortcut(scope,value.id);
+    else if(value.action==='reject')await personalMemory.reject(scope,value.id);
+    else if(value.action==='accept')await personalMemory.accept(scope,value.id,value.name);
+    else if(value.action==='feedback')await personalMemory.feedback(scope,value.id,value);
+    else if(value.action==='reset')await personalMemory.reset(scope);
+    else throw new Error('Unsupported personal memory action.');memoryWarning='';broadcast();return personalMemory.snapshot(scope);
+  });
+  function resetChatView(){
+    resetVoiceRequests();
+    runtime.activity='idle';runtime.visual=null;runtime.set('idle','Ready when you are');
+    broadcast();
+    return snapshot();
+  }
+  handle('new-chat',()=>{if(runtime.controller||commandPending)throw new Error('Finish or cancel your task first.');newChat();return resetChatView();});
+  handle('select-chat',id=>{
+    if(runtime.controller||commandPending)throw new Error('Finish or cancel your task first.');
+    if(id===db.active)return snapshot();
+    if(!db.chats.some(c=>c.id===id))throw new Error('Conversation not found.');
+    db.active=id;save();
+    return resetChatView();
+  });
+  handle('timer-control',value=>{saveTimers(controlTimer(db.timers.map(timer=>({...timer})),value));broadcast();return snapshot();});
+  handle('timer-cancel',id=>{db.timers=db.timers.filter(t=>t.id!==id);save();broadcast();});
+  handle('attach',()=>command('Read a file'));handle('export',()=>command('Export conversation'));
+  // Repeating reminders: checked every 15 seconds while Talby runs; a missed one fires once on return.
+  setInterval(()=>{scheduleTick().catch(()=>{});},15000).unref();
+  setInterval(()=>{if(!db.reminders.length)return;const {fired,reminders}=dueReminders(db.reminders,new Date());if(!fired.length)return;db.reminders=reminders;try{save();}catch{}for(const r of fired){const message='Reminder: '+r.text;addMessage('assistant',message,'timer');if(!smokeMode&&Notification.isSupported())new Notification({title:'Talby · Reminder',body:r.text,silent:false}).show();}broadcast();},15000).unref();
+  setInterval(()=>{let changed=false;for(const timer of db.timers){if(!timer.fired&&!timer.paused&&Date.now()>=timer.due){timer.fired=true;changed=true;const message=timer.reminder?'Reminder: '+timer.label:`Your ${timer.seconds}-second timer is complete.`;addMessage('assistant',message,'timer');if(!smokeMode&&Notification.isSupported())new Notification({title:'Talby · Timer complete',body:message,silent:false}).show();if(!runtime.controller&&!commandPending&&!voicePreview&&!voiceInbox.size&&voicePhase==='wake'&&!['listening','waiting'].includes(runtime.state)){runtime.set('success',message);showPill();schedulePillDismiss(6000);}}}if(changed){save();broadcast();}},500).unref();
+  let servicesStarted=false;
+  const pauseLocalServices=()=>{browserBridge.resetContext();desktopBridge?.resetContext().catch(()=>{});voice.disable();};
+  const resumeLocalServices=()=>{
+    if(!servicesStarted||screenLocked||suspended||closing||smokeMode)return;
+    if(app.isPackaged)void browserBridge.restoreExtension();
+    if(db.settings.voiceEnabled&&!inputTest)voice.enable();
+  };
+  powerMonitor.on('lock-screen',()=>{screenLocked=true;pauseLocalServices();});
+  powerMonitor.on('unlock-screen',()=>{screenLocked=false;resumeLocalServices();});
+  powerMonitor.on('suspend',()=>{suspended=true;pauseLocalServices();});
+  powerMonitor.on('resume',()=>{suspended=false;resumeLocalServices();});
+  await main.loadURL('talby://app/index.html');
+  if(closing)return;
+  console.log('Talby dashboard loaded');
+  if(!smokeMode)main.show();
+  await pill.loadURL('talby://app/pill.html');
+  if(closing)return;
+  servicesStarted=true;
+  resumeLocalServices();
+  const pending=interactionView(currentChat(),memoryScope()).pending;
+  if(pending){runtime.set('waiting',pending.question);showPill();}
+  else if(!smokeMode)showPill();
+  if(smokeMode){
+    // The owned-window flow can require two genuine Windows clicks, each with
+    // its own 60-second bound. Keep those within an explicit total budget,
+    // rather than cancelling a later real AI check because the user waited.
+    const smokeStarted=performance.now(),smokeLimitMs=300000;
+    const report={version:app.getVersion(),sourceDigest:sourceDigest(__dirname),scope:'Actual isolated-profile Windows app. Picker selections, Chrome peer and Windows Forms targets are explicit owned fixtures; real local I/O, DPAPI, native window APIs, UI controls and optionally installed local language inference run. No human speech or arbitrary-app content automation is established.',timing:{limitMs:smokeLimitMs,scope:'Wall time includes up to two separately bounded 60-second physical Windows activation waits; not a product response-time target.'},checks:[],errors:[],voiceResets:smokeVoiceResets,observations:[]};const assert=(name,passed)=>{report.checks.push({name,passed,elapsedMs:Math.round(performance.now()-smokeStarted)});if(!passed)report.errors.push(name);};
+    let smokeFinished=false;const smokeDeadline=setTimeout(async()=>{if(smokeFinished)return;smokeFinished=true;closing=true;report.errors.push('Native verification exceeded its 300-second deadline, including physical activation waits.');commandAdmission?.abort();runtime.cancel();browserBridge?.dispose();voice?.dispose();localAI?.dispose();globalShortcut.unregisterAll();await desktopBridge?.dispose().catch(()=>{});report.finalSourceDigest=sourceDigest(__dirname);fs.writeFileSync(path.join(app.getPath('userData'),'smoke-report.json'),JSON.stringify(report,null,2));app.exit(1);},smokeLimitMs);smokeDeadline.unref();
+    setTimeout(async()=>{try{
+      const rendererReady=await main.webContents.executeJavaScript(`window.talby.snapshot().then(value=>value.native===true)`);assert('Native renderer and isolated IPC bridge loaded',bridgeReady&&rendererReady);
+      assert('A fresh profile starts with the microphone off and rejects capture until enabled',db.settings.voiceEnabled===false&&await main.webContents.executeJavaScript("window.talby.activate().then(()=>false,error=>/Enable voice/.test(error.message))")&&!voice.running);
+      if(process.env.TALBY_SMOKE_INPUT_ID)assert('Selected microphone survives the real saved-settings migration',db.settings.microphone===process.env.TALBY_SMOKE_INPUT_ID&&JSON.parse(fs.readFileSync(dataPath(),'utf8')).settings.microphone===process.env.TALBY_SMOKE_INPUT_ID);
+      assert('Native activation shortcut registered (isolated test binding)',shortcutReady);
+      await command('Set a timer for one second');
+      assert('Real local timer created',snapshot().timers.some(t=>t.seconds===1));
+      assert('A real local action does not load the unused language model',localAI.child===null&&localAI.state!=='loading');
+      await new Promise(resolve=>setTimeout(resolve,1800));
+      assert('Real timer expired and completion recorded',snapshot().timers.length===0&&currentChat().messages.some(m=>m.text==='Your 1-second timer is complete.'));
+      if(!workflowHistory)throw new Error('Windows secure workflow storage did not initialize.');
+      const saveStep=workflowHistory.finishStep.bind(workflowHistory);
+      const workflowText='Set a timer for seven minutes and then set a timer for eight minutes';
+      workflowHistory.finishStep=async(...args)=>{
+        await saveStep(...args);
+        if(args[3]===0)await main.webContents.executeJavaScript("window.talby.workflows('pause')");
+      };
+      try{await command(workflowText);}finally{workflowHistory.finishStep=saveStep;}
+      const pausedWorkflow=await main.webContents.executeJavaScript("window.talby.workflows('history')");
+      assert('Real workflow pauses after one verified timer and keeps the second unsent',pausedWorkflow.items[0].completed===1&&pausedWorkflow.items[0].canResume&&snapshot().timers.map(t=>t.seconds).join(',')==='420');
+      const secureWorkflowFile=path.join(app.getPath('userData'),'workflows',workflowHistory.key(memoryScope())+'.enc');
+      assert('Windows workflow journal encrypts the source command',fs.existsSync(secureWorkflowFile)&&!fs.readFileSync(secureWorkflowFile).includes(Buffer.from(workflowText)));
+      const workflowScope=memoryScope();
+      await extensionPolicy.policy(workflowScope,{tool:'talby.timer',policy:'ask'});
+      const rejectedResume=command('Resume workflow').then(()=>null,error=>error);
+      try{
+        const approvalDeadline=Date.now()+5000;
+        while(!extensionPolicy.peek(workflowScope).pending&&Date.now()<approvalDeadline)await new Promise(resolve=>setTimeout(resolve,20));
+        const approval=extensionPolicy.peek(workflowScope).pending;
+        if(!approval)throw new Error('The remaining workflow step did not request approval.');
+        await main.webContents.executeJavaScript(`window.talby.extensions(${JSON.stringify({action:'approve',id:approval.id,allowed:false})})`);
+        const rejected=await rejectedResume,checkpoint=await workflowHistory.resume(workflowScope,db.active).catch(()=>null);
+        assert('Denying approval preserves the last verified checkpoint and does not dispatch the remaining timer',rejected?.message.includes('denied')&&rejected.message.includes('Workflow history')&&checkpoint?.completed.length===1&&snapshot().timers.map(t=>t.seconds).join(',')==='420');
+      }finally{
+        extensionPolicy.cancel();
+        await rejectedResume;
+        await extensionPolicy.policy(workflowScope,{tool:'talby.timer',policy:'existing'});
+      }
+      await command('Resume workflow');
+      assert('Saved workflow reloads and completes the second timer exactly once',snapshot().timers.map(t=>t.seconds).join(',')==='420,480'&&(await workflowHistory.view(memoryScope(),db.active))[0].status==='completed');
+      await command('Cancel all timers');
+      const greekSpoken='Θέλω ένα χρονό μέτρο για 23 λεπτά.';await command(greekSpoken);assert('Actual Greek ASR compound spacing reaches the native executor while history preserves original words',snapshot().timers.some(t=>t.seconds===1380)&&snapshot().messages.at(-2).text===greekSpoken);await command('Cancel all timers');
+      await command('I want a timer of 23 minutes.');
+      assert('Natural timer request uses the actual local executor without AI or sign-in',snapshot().timers.some(t=>t.seconds===1380)&&currentChat().messages.at(-1).kind==='timer');
+      await command('Cancel all timers');
+      await command('I want you to make me a timer of 35 minutes.');
+      assert('Exact screenshot request creates a real 35-minute timer',snapshot().timers.some(t=>t.seconds===2100)&&currentChat().messages.at(-1).kind==='timer');
+      await command('I would like you to show my timers');assert('Natural timer-list request reads actual timers',currentChat().messages.at(-1).text.includes('2100'));
+      await command('Could you please cancel all timers');
+      await command('Set a timer for 2 seconds and set a timer for 3 seconds');
+      assert('Sequential local plan executed',snapshot().timers.length===2);
+      const actual=pill.getBounds(),expected=pillBounds(screen.getDisplayMatching(actual),pillLayout);assert('Native pill is top centered',Object.keys(expected).every(k=>actual[k]===expected[k]));
+      assert('Renderer sandbox enabled',main.webContents.getLastWebPreferences().sandbox===true&&main.webContents.getLastWebPreferences().nodeIntegration===false);
+      assert('Encrypted account storage available',await safeStorage.isAsyncEncryptionAvailable());
+      selectedFile={name:'verified-table.csv',text:'Item,Revenue\nOne,12.5\nTwo,7.5',size:40};
+      await command('Analyze this CSV');assert('Local table analysis uses actual selected data',currentChat().messages.at(-1).text.includes('total 20'));
+      const pdf=await createPDFReport(new AbortController().signal,path.join(app.getPath('userData'),'verified-report.pdf'));assert('Native PDF generated, saved and byte-verified',pdf.saved===true);
+      const fixturePath=path.join(app.getPath('userData'),'command-fixture.csv');fs.writeFileSync(fixturePath,'Item,Value\nOne,12\nTwo,8');smokeIO={open:fixturePath};
+      await main.webContents.executeJavaScript(`window.talby.command('I want you to read the file I attached')`);assert('Natural file request reaches the actual reader using an isolated picker selection',selectedFile.name==='command-fixture.csv'&&selectedFile.text.includes('One,12'));
+      await command('Could you please analyze my CSV');assert('Natural analysis request calculates selected table data',currentChat().messages.at(-1).text.includes('total 20'));
+      const notePath=path.join(app.getPath('userData'),'natural-note.txt');smokeIO={save:notePath};await command('I want you to make me a note saying Call the designer');assert('Natural note request writes and verifies its exact content',fs.readFileSync(notePath,'utf8')==='Call the designer');
+      const naturalPdf=path.join(app.getPath('userData'),'natural-report.pdf');smokeIO={save:naturalPdf};await command('I want you to make me a PDF report from this file');assert('Natural PDF request reaches the native report executor',fs.readFileSync(naturalPdf).subarray(0,5).toString()==='%PDF-');
+      const exportPath=path.join(app.getPath('userData'),'natural-chat.md');smokeIO={save:exportPath};await command('Could you save this chat as Markdown');assert('Natural export request writes the actual conversation',fs.readFileSync(exportPath,'utf8').includes('Call the designer'));
+      await command('Remind me in five minutes to drink water');assert('Reminder retains its actual message',snapshot().timers.some(t=>t.label==='drink water'&&t.reminder));
+      await command('Cancel all timers');assert('Timer cancellation changes persistent state',snapshot().timers.length===0);
+      await command('Set a timer for 20 seconds');const interactiveTimer=snapshot().timers[0];
+      await main.webContents.executeJavaScript(`window.talby.timerControl({id:${JSON.stringify(interactiveTimer.id)},action:'pause'})`);
+      const paused=snapshot().timers[0],pausedLeft=paused.remainingMs;await new Promise(resolve=>setTimeout(resolve,1100));
+      assert('Native timer IPC pauses the actual persistent timer',paused.paused&&remaining(paused)===pausedLeft&&JSON.parse(fs.readFileSync(dataPath(),'utf8')).timers[0].paused===true);
+      // Hidden windows intentionally suspend visualization updates. Verify the
+      // visible renderer against the actual retained duration, not an assumed
+      // zero-latency pause at exactly twenty seconds.
+      main.show();
+      await main.webContents.executeJavaScript('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))');
+      const widget=await main.webContents.executeJavaScript(`({clock:document.querySelector('.moment-clock')?.textContent,phase:document.querySelector('#action-moment .action-viz')?.getAttribute('class'),count:window.TalbyActionVisuals.recipes.length,visible:!document.hidden})`);
+      const pausedSeconds=Math.ceil(pausedLeft/1000),expectedClock=String(Math.floor(pausedSeconds/60)).padStart(2,'0')+':'+String(pausedSeconds%60).padStart(2,'0');
+      report.observations.push({feature:'paused-timer-renderer',remainingMs:pausedLeft,expectedClock,...widget});
+      assert('Native renderer shows paused timer and all 108 visual recipes',pausedLeft>0&&pausedLeft<=20000&&widget.visible&&widget.clock===expectedClock&&widget.phase?.includes('phase-paused')&&widget.count===108);
+      await main.webContents.executeJavaScript(`window.talby.timerControl({id:${JSON.stringify(interactiveTimer.id)},action:'extend'})`);
+      assert('Native timer adds a minute while paused',snapshot().timers[0].remainingMs===pausedLeft+60000);
+      await main.webContents.executeJavaScript(`window.talby.timerControl({id:${JSON.stringify(interactiveTimer.id)},action:'resume'})`);
+      assert('Native timer resumes with its retained duration',snapshot().timers[0].paused===false&&Math.abs(remaining(snapshot().timers[0])-(pausedLeft+60000))<1000);
+      await command('Cancel all timers');
+      await main.webContents.executeJavaScript(`window.talby.memory({action:'preference',key:'language',value:'el'})`);
+      const memoryFiles=fs.readdirSync(path.join(app.getPath('userData'),'personal-memory')).filter(name=>name.endsWith('.enc'));
+      const storedMemory=await vault.load(memoryFiles[0].slice(0,-4));assert('Native personal preferences persist through Windows encryption',storedMemory.preferences.language==='el'&&!fs.readFileSync(path.join(app.getPath('userData'),'personal-memory',memoryFiles[0])).includes(Buffer.from('"language":"el"')));
+      await main.webContents.executeJavaScript(`window.talby.memory({action:'learning',enabled:true})`);
+      await main.webContents.executeJavaScript(`window.talby.memory({action:'save-shortcut',name:'My smoke focus',commands:'Set a timer for 20 seconds and set a timer for 30 seconds'})`);
+      await command('My smoke focus');assert('Personal phrase executes its validated actual workflow',snapshot().timers.length===2);
+      assert('Learning records actual local outcomes without raw prompts',snapshot().personal.metrics.recorded===1&&snapshot().personal.events[0].source==='shortcut'&&!('text' in snapshot().personal.events[0]));
+      await main.webContents.executeJavaScript(`window.TalbyPersonal.open()`);
+      assert('Native Personal memory preferences and Quicker Actions UI opens',await main.webContents.executeJavaScript(`document.getElementById('modal').open&&document.querySelectorAll('[data-personal-tab]').length===3`));
+      await main.webContents.executeJavaScript(`document.querySelector('[data-personal-tab="shortcuts"]').click()`);
+      assert('Native Quicker Action UI shows the saved real workflow',await main.webContents.executeJavaScript(`document.querySelector('.personal-shortcut')?.textContent.includes('My smoke focus')===true`));
+      await main.webContents.executeJavaScript(`document.getElementById('modal').close();window.talby.memory({action:'reset'})`);
+      assert('Personal memory reset removes preferences, learning and saved workflows',snapshot().personal.shortcuts.length===0&&snapshot().personal.preferences.language==='auto'&&snapshot().personal.enabled===false);
+      await command('Cancel all timers');
+      assert('Consumer settings exclude API credentials and provider configuration',!('provider' in snapshot().settings)&&!('keyConfigured' in snapshot().settings));
+      const folderRoot=path.join(app.getPath('userData'),'Connected project');fs.mkdirSync(folderRoot,{recursive:true});fs.writeFileSync(path.join(folderRoot,'report.csv'),'Item,Value\nOne,12\nTwo,8');
+      const directAccess=await main.webContents.executeJavaScript(`document.getElementById('settings-button').click();document.getElementById('settings-access').click();new Promise((resolve,reject)=>{const end=performance.now()+4000;function check(){if(document.getElementById('access-choose'))resolve(document.querySelectorAll('#access-browser [role="switch"]').length===1);else if(performance.now()>end)reject(new Error('Access & extensions did not open directly from Settings'));else requestAnimationFrame(check);}check();})`);
+      assert('Settings opens direct folder access and one Chrome switch',directAccess);
+      assert('Native Settings opens the actual Access & extensions panel',await main.webContents.executeJavaScript(`document.getElementById('access-mode').value==='read'&&document.getElementById('access-panel').textContent.includes('No folders connected')`));
+      smokeIO={folder:folderRoot};
+      await main.webContents.executeJavaScript(`document.getElementById('access-name').value='Smoke Project';document.getElementById('access-connect').requestSubmit();void 0;`);
+      const folderDeadline=Date.now()+15000;
+      let folderView;
+      while(Date.now()<folderDeadline){
+        folderView=await main.webContents.executeJavaScript(`({rendered:Boolean(document.querySelector('.access-folder')),error:document.getElementById('access-error')?.textContent||''})`);
+        if(folderView.rendered||folderView.error)break;
+        await new Promise(resolve=>setTimeout(resolve,40));
+      }
+      if(!folderView?.rendered)throw new Error(folderView?.error?'Native folder grant failed: '+folderView.error:'Native folder grant did not render');
+      const granted=(await folderAccess.view(memoryScope())).folders[0];assert('System-picker folder selection creates a real read-only grant',granted.label==='Smoke Project'&&granted.mode==='read'&&granted.root===folderRoot);
+      const permissionFile=fs.readdirSync(path.join(app.getPath('userData'),'folder-access')).find(f=>f.endsWith('.enc')),permissionBytes=fs.readFileSync(path.join(app.getPath('userData'),'folder-access',permissionFile));
+      const restoredFolders=new FolderAccess({load:id=>folderVault.load(id),save:(id,data)=>folderVault.save(id,data)});
+      assert('Folder grants persist through actual Windows encryption and reload',!permissionBytes.includes(Buffer.from(folderRoot))&&(await restoredFolders.view(memoryScope())).folders[0].id===granted.id);
+      await command('List files in "Smoke Project"');assert('Folder-list command reads actual directory entries',currentChat().messages.at(-1).text.includes('report.csv'));
+      const secondTable=path.join(folderRoot,'second.tsv'),combinedPDF=path.join(app.getPath('userData'),'combined-verified.pdf');
+      fs.writeFileSync(secondTable,'Name\tCount\nAlpha\t13\nBeta\t7');
+      const foundFiles=await command('Find files matching ".tsv" in "Smoke Project"');
+      assert('Filename and extension search returns only matching real files',foundFiles.message.includes('second.tsv')&&!foundFiles.message.includes('report.csv'));
+      const previousSelections=smokeIO;
+      smokeIO={save:combinedPDF};
+      try{
+        const combined=await command('Create a combined CSV report from "Smoke Project"');
+        assert('Combined report reads two real tables and verifies the saved PDF',combined.message.includes('2 table summaries')&&fs.readFileSync(combinedPDF).subarray(0,5).toString()==='%PDF-');
+        fs.writeFileSync(secondTable,'Broken\nNot a table');
+        smokeIO={save:path.join(app.getPath('userData'),'unverified-combined.pdf')};
+        let blockedReport=false;
+        try{await command('Create a combined CSV report from "Smoke Project"');}catch(error){blockedReport=error.message.includes('second.tsv')&&error.message.includes('No PDF was saved');}
+        assert('Malformed input stops the combined report before saving',blockedReport&&!fs.existsSync(smokeIO.save));
+      }finally{smokeIO=previousSelections;fs.unlinkSync(secondTable);}
+      const briefNote=path.join(folderRoot,'weekly.md'),baseline=path.join(folderRoot,'baseline.csv'),actualTable=path.join(folderRoot,'actual.tsv');
+      const briefPDF=path.join(app.getPath('userData'),'cowork-weekly.pdf'),reconciledPDF=path.join(app.getPath('userData'),'cowork-reconciliation.pdf');
+      const baselineText='ID,Amount\nA,100\nB,250\nC,500',actualText='Amount\tID\n100\tA\n260\tB\n800\tD';
+      fs.writeFileSync(briefNote,'# Decisions\n- Use the narrower launch group.\n# Updates\n- Shipped the approved release notes.\n# Action items\n- [ ] Review access with Ana.');
+      fs.writeFileSync(baseline,baselineText);fs.writeFileSync(actualTable,actualText);
+      try{
+        smokeIO={save:briefPDF};
+        const brief=await command('Create a weekly brief from Smoke Project');
+        assert('Weekly brief executes against real permitted notes and saves a verified PDF',brief.kind==='report'&&brief.message.includes('3 cited excerpts from 1 note')&&fs.readFileSync(briefPDF).subarray(0,5).toString()==='%PDF-');
+        smokeIO={save:reconciledPDF};
+        const reconciled=await command('Reconcile baseline.csv and actual.tsv by ID in Smoke Project');
+        const originalPDF=fs.readFileSync(reconciledPDF);
+        assert('Reconcile compares the real rows and preserves both source tables',reconciled.message.includes('1 unchanged · 1 changed · 1 only in baseline.csv · 1 only in actual.tsv')&&originalPDF.subarray(0,5).toString()==='%PDF-'&&fs.readFileSync(baseline,'utf8')===baselineText&&fs.readFileSync(actualTable,'utf8')===actualText);
+        smokeIO={save:reconciledPDF};
+        let preserved=false;
+        try{await command('Reconcile baseline.csv and actual.tsv by ID in Smoke Project');}catch(error){preserved=error.message.includes('already exists');}
+        assert('Reconciliation will not replace an existing PDF',preserved&&fs.readFileSync(reconciledPDF).equals(originalPDF));
+        fs.writeFileSync(actualTable,actualText+'\n120\tB');
+        const denied=path.join(app.getPath('userData'),'cowork-ambiguous.pdf');
+        smokeIO={save:denied};
+        let duplicate=false;
+        try{await command('Reconcile baseline.csv and actual.tsv by ID in Smoke Project');}catch(error){duplicate=error.message.includes('actual.tsv')&&error.message.includes('more than once');}
+        assert('Duplicate real keys fail before the reconciliation save is opened',duplicate&&smokeIO.save===denied&&!fs.existsSync(denied));
+        let permission=false;
+        try{await command('Create a weekly brief from Unconnected Folder');}catch(error){permission=error.message.includes('Connect that folder');}
+        assert('Unconnected notes cannot generate a brief',permission&&smokeIO.save===denied&&!fs.existsSync(denied));
+      }finally{smokeIO=previousSelections;for(const file of [briefNote,baseline,actualTable])fs.unlinkSync(file);}
+      await command('Read "report.csv" from "Smoke Project"');fs.writeFileSync(path.join(folderRoot,'report.csv'),'Item,Value\nOne,10\nTwo,20');await command('Analyze this CSV');assert('Connected-file analysis rechecks access and reads the current file',currentChat().messages.at(-1).text.includes('total 30'));
+      let deniedWrite=false;
+      try{await command('Save note "No write" as "blocked.txt" in "Smoke Project"');}
+      catch(error){deniedWrite=error.code==='resource-permission'&&error.notStarted===true&&error.message.includes('reading only');}
+      const denialTrace=actionDiagnostics?.snapshot().recent;
+      const deniedTask=denialTrace?.at(-1)?.taskId;
+      assert('Read-only folder permission blocks the real create executor',deniedWrite&&!fs.existsSync(path.join(folderRoot,'blocked.txt'))&&
+        !!deniedTask&&denialTrace.some(event=>event.taskId===deniedTask&&event.tool==='talby.folder-create'&&event.outcome==='denied')&&
+        !denialTrace.some(event=>event.taskId===deniedTask&&event.stage==='started'));
+      // Dispatch as a normal UI event, then release the renderer invocation.
+      // Short readbacks let the real IPC reply settle independently of frames.
+      async function waitAccessMode(mode,{failure=false,replaced=false}={}){const end=Date.now()+5000;let actual;while(Date.now()<end){actual=await main.webContents.executeJavaScript(`(()=>{const current=document.querySelector('.access-folder select');return {visibility:document.visibilityState,mode:current?.value,disabled:current?.disabled,replaced:current!==window.__talbyAccessBefore,error:document.getElementById('access-error')?.textContent};})()`);if(actual.mode===mode&&actual.disabled===false&&(!failure||actual.error?.includes('fixture failure'))&&(!replaced||actual.replaced))return;await new Promise(resolve=>setTimeout(resolve,20));}throw new Error('Permission UI did not settle: '+JSON.stringify(actual));}
+      const originalFolderSave=folderAccess.save;folderAccess.save=async()=>{throw new Error('Permission save fixture failure.');};
+      try{await main.webContents.executeJavaScript(`(()=>{const select=document.querySelector('.access-folder select');window.__talbyAccessBefore=select;select.value='create';select.dispatchEvent(new Event('change'));})()`);await waitAccessMode('read',{failure:true});}catch(error){report.observations.push({feature:'folder-permission-save-timeout',backendMode:folderAccess.peek(memoryScope()).folders[0]?.mode,...await main.webContents.executeJavaScript(`({visibility:document.visibilityState,selectValue:document.querySelector('.access-folder select')?.value,selectDisabled:document.querySelector('.access-folder select')?.disabled,errorText:document.getElementById('access-error')?.textContent})`)});throw error;}finally{folderAccess.save=originalFolderSave;}
+      assert('Failed permission save leaves both UI and actual grant read-only',folderAccess.peek(memoryScope()).folders[0].mode==='read'&&await main.webContents.executeJavaScript(`document.querySelector('.access-folder select').value==='read'`));
+      await main.webContents.executeJavaScript(`(()=>{const select=document.querySelector('.access-folder select');window.__talbyAccessBefore=select;select.value='create';select.dispatchEvent(new Event('change'));})()`);await waitAccessMode('create',{replaced:true});await main.webContents.executeJavaScript('delete window.__talbyAccessBefore');
+      assert('Actual native access selector enables create permission',folderAccess.peek(memoryScope()).folders[0].mode==='create');
+      const accessDesktop=await main.webContents.capturePage();fs.writeFileSync(path.join(app.getPath('userData'),'access-desktop.png'),accessDesktop.toPNG());const savedWindowSize=main.getSize();main.setSize(720,Math.min(savedWindowSize[1],850));
+      await main.webContents.executeJavaScript(`new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))`);assert('Visible access controls fit the supported narrow native window',await main.webContents.executeJavaScript(`const panel=document.getElementById('access-panel').getBoundingClientRect();const controls=[...document.querySelectorAll('#access-panel input,#access-panel select,#access-panel button')].filter(e=>e.getClientRects().length);controls.length>0&&controls.every(e=>{const r=e.getBoundingClientRect();return r.left>=panel.left-1&&r.right<=panel.right+1})`));fs.writeFileSync(path.join(app.getPath('userData'),'access-narrow.png'),(await main.webContents.capturePage()).toPNG());main.setSize(...savedWindowSize);
+      const openNoteEditor=()=>main.webContents.executeJavaScript(`window.TalbyAccess.open().then(()=>{document.querySelector('[id^="access-browse-"]').click();return new Promise((resolve,reject)=>{const end=performance.now()+3000;function check(){const button=document.getElementById('access-new-note');if(button){button.click();resolve();}else if(performance.now()>end)reject(new Error('Folder note editor did not open'));else requestAnimationFrame(check);}check();});})`);
+      await openNoteEditor();await main.webContents.executeJavaScript(`document.getElementById('access-note-name').value='native-note.txt';document.getElementById('access-note-text').value='Καλημέρα — verified local note.';document.getElementById('access-note-form').requestSubmit();new Promise((resolve,reject)=>{const end=performance.now()+5000;function check(){if(!document.getElementById('modal').open)resolve();else if(performance.now()>end)reject(new Error('Native note creation did not finish'));else requestAnimationFrame(check);}check();})`);
+      assert('Native folder note form creates and verifies the actual file',fs.readFileSync(path.join(folderRoot,'native-note.txt'),'utf8')==='Καλημέρα — verified local note.');
+      await require('./dev/extensions-smoke.cjs')({main,pill,profile:app.getPath('userData'),command,snapshot,assert,observe:value=>report.observations.push(value),policyStore:{load:id=>policyVault.load(id),save:(id,data)=>policyVault.save(id,data)},scope:memoryScope,task:()=>activeTaskId,folder:{id:granted.id,label:granted.label,root:folderRoot}});
+      await openNoteEditor();await main.webContents.executeJavaScript(`document.getElementById('access-note-name').value='native-note.txt';document.getElementById('access-note-text').value='Keep this draft';document.getElementById('access-note-form').requestSubmit();new Promise((resolve,reject)=>{const end=performance.now()+3000;function check(){if(document.getElementById('access-error').textContent.includes('already exists'))resolve();else if(performance.now()>end)reject(new Error('Existing-file error did not render'));else requestAnimationFrame(check);}check();})`);
+      assert('Failed creation preserves the draft and the existing file',await main.webContents.executeJavaScript(`document.getElementById('modal').open&&document.getElementById('access-note-text').value==='Keep this draft'`)&&fs.readFileSync(path.join(folderRoot,'native-note.txt'),'utf8')==='Καλημέρα — verified local note.');
+      await main.webContents.executeJavaScript(`window.TalbyAccess.open().then(()=>{document.querySelector('[id^="access-revoke-"]').click();return new Promise((resolve,reject)=>{const end=performance.now()+3000;function check(){if(!document.querySelector('.access-folder'))resolve();else if(performance.now()>end)reject(new Error('Folder revocation did not render'));else requestAnimationFrame(check);}check();});})`);
+      let revokedRead=false;try{await command('Read "report.csv" from "Smoke Project"');}catch(error){revokedRead=error.message.includes('Connect that folder');}assert('Remove access revokes later commands and clears the cached selection',revokedRead&&selectedFile===null&&folderAccess.peek(memoryScope()).folders.length===0&&fs.existsSync(path.join(folderRoot,'native-note.txt')));await main.webContents.executeJavaScript(`document.getElementById('modal').close()`);
+      await require('./dev/browser-smoke.cjs')({bridge:browserBridge,main,profile:app.getPath('userData'),command,snapshot,assert,
+        withSaveFile:async(file,run)=>{const previous=smokeIO;smokeIO={...previous,save:file};try{return await run();}finally{smokeIO=previous;}}
+      });
+      const windowQA=await require('./dev/desktop-smoke.cjs')({bridge:desktopBridge,main,pill,profile:app.getPath('userData'),command,snapshot,assert,observe:value=>report.observations.push(value),unattended:process.env.TALBY_SMOKE_UNATTENDED==='1'});
+      if(windowQA.focusBlocked)report.errors.push('Windows foreground focus needs a physical confirmation.');
+      const messagesBeforeReview=currentChat().messages.length;audioEvent({type:'review',id:'11111111-1111-4111-8111-111111111111:1',text:'Do not set a timer for 23 minutes.'});
+      assert('Unclear speech is retained for review without submitting a command',snapshot().voice.preview.text==='Do not set a timer for 23 minutes.'&&currentChat().messages.length===messagesBeforeReview);
+      await main.webContents.executeJavaScript(`new Promise((resolve,reject)=>{const end=performance.now()+3000;function check(){const button=document.querySelector('#status-line button');if(button){button.click();resolve();}else if(performance.now()>end)reject(new Error('Voice review did not render'));else requestAnimationFrame(check);}check();})`);
+      assert('Native speech review preserves the original negation in an editable field',await main.webContents.executeJavaScript(`document.getElementById('voice-review-text').value==='Do not set a timer for 23 minutes.'`));
+      const retainedId=voicePreview.id;
+      const staleId='11111111-1111-4111-8111-111111111111:2';
+      const staleReview=await main.webContents.executeJavaScript(`window.talby.submitCommand({text:'Set a timer for 23 minutes',reviewId:${JSON.stringify(staleId)}})`);
+      assert('Stale captured speech cannot authorize a new timer',!staleReview.ok&&!staleReview.commandAdmitted&&voicePreview.id===retainedId&&snapshot().messages.length===messagesBeforeReview);
+      await command('List my timers');
+      assert('An unrelated typed command preserves captured speech',voicePreview.id===retainedId&&voicePhase==='review');
+      const staleDiscard=await main.webContents.executeJavaScript(`window.talby.voiceReview({action:'discard',id:${JSON.stringify(staleId)}}).then(()=>false,error=>error.message.includes('capture changed'))`);
+      assert('A stale voice review cannot discard a newer capture',staleDiscard&&voicePreview.id===retainedId);
+      await main.webContents.executeJavaScript(`window.talby.voiceReview({action:'discard',id:${JSON.stringify(retainedId)}}).then(()=>document.getElementById('modal').close())`);
+      assert('Explicit voice discard clears the matching capture',voicePreview===null&&voicePhase==='wake');
+      runtime.set('idle','Ready when you are');
+      const waitForVoice=async()=>{const end=Date.now()+5000;while(Date.now()<end){if(!voiceInbox.size&&!voiceDraining&&!commandPending&&!runtime.controller)return;await new Promise(resolve=>setTimeout(resolve,20));}throw new Error('Voice queue did not settle.');};
+      const speech=(id,seconds)=>({type:'transcript',id:'22222222-2222-4222-8222-222222222222:'+id,text:'Set a timer for '+seconds+' seconds'});
+      let releaseQueue;const queueBarrier=runtime.run(()=>new Promise(resolve=>releaseQueue=resolve));
+      audioEvent(speech(101,71));audioEvent(speech(101,71));audioEvent(speech(102,73));
+      assert('Busy native executor preserves two ordered voice requests and rejects duplicate IDs',voiceInbox.size===2);
+      releaseQueue({message:'Voice test barrier finished'});await queueBarrier;await waitForVoice();
+      const delivered=currentChat().messages.filter(m=>m.role==='user'&&m.source==='voice'&&m.utteranceId?.startsWith('22222222-2222-4222-8222-222222222222:'));
+      assert('Queued native voice requests execute once in arrival order',delivered.length===2&&delivered[0].utteranceId.endsWith(':101')&&delivered[1].utteranceId.endsWith(':102')&&snapshot().timers.some(t=>t.seconds===71)&&snapshot().timers.some(t=>t.seconds===73));
+      const persistedVoice=JSON.parse(fs.readFileSync(dataPath(),'utf8')).chats.find(c=>c.id===db.active).messages.filter(m=>m.source==='voice');
+      assert('Actual submitted voice requests retain their utterance IDs in local chat history',persistedVoice.length===2&&persistedVoice.every(m=>validUtteranceId(m.utteranceId)));
+      voicePreview={id:'22222222-2222-4222-8222-222222222222:199',text:'Do not delete my files.'};pill.showInactive();
+      await command('List my timers',{source:'voice',utteranceId:'22222222-2222-4222-8222-222222222222:200'});await new Promise(resolve=>setTimeout(resolve,5200));
+      assert('Another completed voice task cannot auto-dismiss retained unclear speech',voicePreview?.text==='Do not delete my files.');voicePreview=null;pill.hide();
+      runtime.set('success','Dismissal guard fixture');schedulePillDismiss(35);voicePreview={id:'22222222-2222-4222-8222-222222222222:201',text:'Keep this review.'};await new Promise(resolve=>setTimeout(resolve,70));assert('An already-scheduled pill dismissal rechecks and preserves a newly retained review',voicePreview?.text==='Keep this review.');voicePreview=null;
+      runtime.set('success','Capture dismissal guard fixture');schedulePillDismiss(35);voicePhase='capturing';await new Promise(resolve=>setTimeout(resolve,70));assert('An already-scheduled pill dismissal cannot cancel a newer recording',voicePhase==='capturing');voicePhase='wake';runtime.set('idle','Ready when you are');
+      await command('Cancel all timers');
+      let releaseRemoval;const removalBarrier=runtime.run(()=>new Promise(resolve=>releaseRemoval=resolve));audioEvent(speech(103,81));audioEvent(speech(104,83));
+      await main.webContents.executeJavaScript(`new Promise((resolve,reject)=>{const end=performance.now()+3000;function check(){const button=[...document.querySelectorAll('#status-line button')].find(b=>b.textContent==='2 waiting');if(button){button.click();resolve();}else if(performance.now()>end)reject(new Error('Voice queue button did not render'));else requestAnimationFrame(check);}check();})`);
+      assert('Native voice queue shows both actual recognized requests',await main.webContents.executeJavaScript(`document.querySelectorAll('#voice-queue-list li').length===2&&document.getElementById('voice-queue-list').textContent.includes('81 seconds')&&document.getElementById('voice-queue-list').textContent.includes('83 seconds')`));
+      await main.webContents.executeJavaScript(`document.querySelector('[data-voice-remove="22222222-2222-4222-8222-222222222222:103"]').click();new Promise((resolve,reject)=>{const end=performance.now()+3000;function check(){if(document.querySelectorAll('#voice-queue-list li').length===1)resolve();else if(performance.now()>end)reject(new Error('Voice queue removal did not render'));else requestAnimationFrame(check);}check();})`);
+      assert('Native queue removal cancels only the chosen waiting request',voiceInbox.size===1&&voiceInbox.view(voiceContext())[0].id.endsWith(':104'));
+      await main.webContents.executeJavaScript(`document.getElementById('modal').close()`);
+      releaseRemoval({message:'Queue removal barrier finished'});await removalBarrier;await waitForVoice();assert('Removed voice work is never executed later',!snapshot().timers.some(t=>t.seconds===81)&&snapshot().timers.some(t=>t.seconds===83));await command('Cancel all timers');
+      let releaseFull;const fullBarrier=runtime.run(()=>new Promise(resolve=>releaseFull=resolve));audioEvent(speech(105,91));audioEvent(speech(106,93));audioEvent(speech(107,95));activate(false);
+      assert('Full native voice queue refuses another capture without replacing existing requests',voiceInbox.size===3&&voiceNotice.includes('Three voice requests')&&!voice.enabled);
+      await main.webContents.executeJavaScript(`window.talby.voiceQueue({action:'clear'})`);releaseFull({message:'Full queue barrier finished'});await fullBarrier;await waitForVoice();assert('Cleared voice requests cannot execute after the current task finishes',snapshot().timers.length===0);
+      voicePhase='capturing';voiceInbox.offer(speech(108,97),voiceContext());await drainVoiceInbox();
+      assert('Waiting work cannot interrupt a newer active recording',voiceInbox.size===1&&snapshot().timers.length===0);
+      audioEvent({type:'empty'});await waitForVoice();assert('Waiting work resumes after the newer recording ends',snapshot().timers.some(t=>t.seconds===97));await command('Cancel all timers');
+      let finishAnswer;
+      runtime.activity='ai';
+      const answerInProgress=runtime.run(()=>new Promise(resolve=>finishAnswer=resolve),{kind:'ai',scope:memoryScope(),conversationId:db.active});
+      activate(false);
+      assert('Waking during an answer preserves the active request and starts a separate recording',runtime.controller?.signal.aborted===false&&voicePhase==='capturing');
+      audioEvent(speech(109,99));
+      finishAnswer({message:'The previous answer completed.'});
+      await answerInProgress;await waitForVoice();
+      assert('New wake command runs once after the previous answer completes',snapshot().timers.filter(t=>t.seconds===99).length===1);
+      await command('Cancel all timers');
+      // Real renderer IPC and executor, controlled microphone transport only.
+      // This verifies authorization/lifecycle, not physical speech recognition.
+      const savedVoiceSettings={voiceEnabled:db.settings.voiceEnabled,followUpEnabled:db.settings.followUpEnabled},savedSend=voice.send,followupPackets=[];
+      try{
+        Object.defineProperty(voice,'ready',{configurable:true,get:()=>true});Object.defineProperty(voice,'running',{configurable:true,get:()=>true});voice.send=packet=>{followupPackets.push(packet);return true;};db.settings.voiceEnabled=true;db.settings.followUpEnabled=true;
+        const ack=async()=>{const message=currentChat().messages.at(-1);await pill.webContents.executeJavaScript('window.talby.responseVisible('+JSON.stringify({conversationId:db.active,messageId:message.id})+')');};
+        await command('List my timers');pill.showInactive();await ack();assert('A typed result cannot authorize follow-up microphone capture through real pill IPC',!followupPackets.some(packet=>packet.type==='followup'));
+        activate(false);audioEvent(speech(301,101));await waitForVoice();await ack();await ack();assert('A verified voice-origin result authorizes exactly one follow-up despite repeated visible acknowledgements',followupPackets.filter(packet=>packet.type==='followup').length===1);
+        audioEvent({type:'capture-started'});audioEvent(speech(302,103));await waitForVoice();await ack();assert('The same explicit voice session permits its bounded second automatic window',followupPackets.filter(packet=>packet.type==='followup').length===2);
+        audioEvent({type:'capture-started'});audioEvent(speech(303,105));await waitForVoice();await ack();assert('Automatic answers cannot indefinitely rearm the microphone',followupPackets.filter(packet=>packet.type==='followup').length===2&&voicePhase==='wake');
+        activate(false);audioEvent(speech(304,107));await waitForVoice();await ack();audioEvent({type:'capture-started'});const beforeTyped=followupPackets.filter(packet=>packet.type==='cancel').length;await command('List my timers');await ack();assert('Typing during automatic listening revokes that capture without reopening it',followupPackets.filter(packet=>packet.type==='cancel').length>beforeTyped&&followupPackets.filter(packet=>packet.type==='followup').length===3&&voicePhase==='wake');
+        const retryCaptureId='22222222-2222-4222-8222-222222222222:305',capturesBeforeRetry=followupPackets.filter(packet=>packet.type==='capture').length;
+        voicePreview={id:retryCaptureId,text:'Unsubmitted review'};
+        activate(true);
+        assert('Mic activation preserves the retained review and does not capture again without an explicit discard',voicePreview?.id===retryCaptureId&&voicePhase==='review'&&followupPackets.filter(packet=>packet.type==='capture').length===capturesBeforeRetry);
+        await main.webContents.executeJavaScript(`window.talby.voiceReview({action:'discard',id:${JSON.stringify(retryCaptureId)}})`);
+        activate(true);
+        assert('Explicitly discarding the reviewed recording allows a new capture',!voicePreview&&followupPackets.at(-1)?.type==='capture'&&voicePhase==='starting');
+        const health=await main.webContents.executeJavaScript('window.talby.voiceDiagnostics("view")');assert('Actual diagnostics IPC returns technical state without conversation content or account identity',health.version===app.getVersion()&&!JSON.stringify(health).includes('Unsubmitted review')&&!('messages' in health)&&!('account' in health)&&!('settings' in health));
+        const deniedHealth=await pill.webContents.executeJavaScript('window.talby.voiceDiagnostics("view").then(()=>false,()=>true)');assert('Only the main application may export voice diagnostics',deniedHealth);
+        voicePreview=null;voicePhase='wake';activate(false);audioEvent(speech(306,109));await waitForVoice();await ack();const beforeDisconnect=voiceSessionToken;audioEvent({type:'status',state:'off',message:'Owned disconnection fixture'});assert('Microphone disconnection revokes prior automatic-session authorization',!!beforeDisconnect&&voiceSessionToken===null&&!voiceCaptureAutomatic&&!followupSession.isCurrent(beforeDisconnect,voiceContext()));
+        activate(false);const beforeError=voiceSessionToken;audioEvent({type:'error',message:'Owned microphone error fixture',recoverable:true});assert('A recoverable worker error cannot retain automatic listening authorization',!!beforeError&&voiceSessionToken===null&&!voiceCaptureAutomatic&&!followupSession.isCurrent(beforeError,voiceContext()));
+      }finally{voice.send=savedSend;delete voice.ready;delete voice.running;Object.assign(db.settings,savedVoiceSettings);resetVoiceRequests();save();await command('Cancel all timers');pill.hide();}
+      await command('Set a timer');const clarification=snapshot().interaction.pending;assert('Missing timer duration creates a durable question without a timer',clarification?.kind==='timer'&&snapshot().state==='waiting'&&snapshot().timers.length===0);
+      await command('five minutes');assert('Bare duration continues the same task exactly once',snapshot().timers.some(t=>t.seconds===300)&&snapshot().messages.at(-1).taskId===clarification.taskId&&!snapshot().interaction.pending);
+      pill.showInactive();await new Promise(resolve=>setTimeout(resolve,350));const canonical=snapshot().messages.at(-1);fs.writeFileSync(path.join(app.getPath('userData'),'pill-current-response.png'),(await pill.webContents.capturePage()).toPNG());assert('Active pill renders the same canonical message ID and current text as the dashboard',await pill.webContents.executeJavaScript('document.querySelector("#pill-history article:last-child")?.dataset.messageId==='+JSON.stringify(canonical.id)+'&&document.getElementById("pill-history").textContent.includes('+JSON.stringify(canonical.text)+')'));
+      await new Promise(resolve=>setTimeout(resolve,6300));assert('Completed response contracts to the persistent idle capsule while preserving the canonical answer',pill.isVisible()&&snapshot().interaction.compact===true&&snapshot().messages.at(-1).id===canonical.id);fs.writeFileSync(path.join(app.getPath('userData'),'pill-capsule-rest.png'),(await pill.webContents.capturePage()).toPNG());
+      const compactBounds=pill.getBounds();assert('Adaptive pill stays compact and top centered without a legacy expansion toolbar',compactBounds.width<=364&&compactBounds.height<=160&&compactBounds.y===screen.getDisplayMatching(compactBounds).workArea.y+12&&await pill.webContents.executeJavaScript('!document.getElementById("pill-expand")&&!document.getElementById("pill-form")'));
+      assert('Adaptive pill shows only the current assistant answer, never past replies',await pill.webContents.executeJavaScript('document.querySelectorAll("#pill-history article").length===1&&document.querySelector("#pill-history article").dataset.messageId==='+JSON.stringify(canonical.id)));
+      const invalidLayout=await pill.webContents.executeJavaScript('window.talby.pillView({mode:"invented",width:9000,height:9000}).then(()=>false,()=>true)');assert('Native window rejects invalid renderer layout states without expanding',invalidLayout&&pill.getBounds().height<=160);
+      const wrongSender=await main.webContents.executeJavaScript('window.talby.pillView({mode:"idle",width:276,height:84}).then(()=>false,()=>true)');assert('Dashboard cannot resize the pill through a renderer-only layout command',wrongSender);
+
+      await command('Cancel all timers');await command('Set a timer');const preserved=snapshot().interaction.pending;audioEvent({type:'empty',reason:'followup-timeout'});assert('Listening inactivity preserves the unresolved question',snapshot().interaction.pending?.id===preserved.id);dismiss();await new Promise(resolve=>setTimeout(resolve,300));assert('Explicit dismissal preserves pending conversation state',snapshot().interaction.pending?.id===preserved.id&&!pill.isVisible());cancelInteraction();
+      await command('Set a timer');const languagePending=snapshot().interaction.pending,preservedMessages=snapshot().messages.length;audioEvent({type:'review',id:'33333333-3333-4333-8333-333333333333:1',text:'اجعلي and شيء',language:'ar',review_reason:'language-conflict'});pill.showInactive();
+      assert('Unexpected-language review preserves the configured locale, pending task and original text without submission',snapshot().settings.language==='auto'&&snapshot().interaction.pending?.id===languagePending.id&&snapshot().messages.length===preservedMessages&&snapshot().voice.preview.text==='اجعلي and شيء');
+      audioEvent({type:'status',state:'off',message:'Microphone fixture disconnected'});assert('Microphone loss preserves the question and cannot display an active recording',snapshot().interaction.pending?.id===languagePending.id&&snapshot().voice.phase!=='capturing'&&pill.isVisible());
+      await pill.webContents.executeJavaScript('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))');fs.writeFileSync(path.join(app.getPath('userData'),'pill-language-review.png'),(await pill.webContents.capturePage()).toPNG());
+      cancelInteraction();
+      const originalSnapshot=personalMemory.snapshot,savedPersonalView=await originalSnapshot.call(personalMemory,memoryScope());let releaseLookup;
+      personalMemory.snapshot=()=>new Promise(resolve=>releaseLookup=resolve);const preparing=command('Set a timer for 99 seconds');const cancelledPreparation=preparing.then(()=>false,error=>error.message==='Task cancelled.');
+      assert('Native request admission blocks overlap before any executor starts',commandPending&&!runtime.controller);cancelInteraction();personalMemory.snapshot=originalSnapshot;releaseLookup(savedPersonalView);
+      assert('Cancelling during personal-context lookup prevents the pending action',await cancelledPreparation&&snapshot().timers.length===0);
+      if(localAI.installed()){await command('Answer with just the number: What is 12 plus 15?');assert('Actual on-device AI answers without sign-in',currentChat().messages.at(-1).kind==='ai-local'&&currentChat().messages.at(-1).text.trim()==='27');}
+      else{
+        assert('First-run native UI offers direct on-device AI setup',await main.webContents.executeJavaScript(`!document.getElementById('ai-setup').hidden&&document.getElementById('ai-setup-start').textContent==='Enable AI'`));
+        try{await command('Answer with just the number: What is 12 plus 15?');assert('Missing AI assets require an explicit download',false);}catch(error){assert('Missing AI assets explain account-free activation',error.message.includes('one-time 2.5 GB download')&&!error.message.includes('Sign in'));}
+      }
+    }catch(error){report.errors.push(error.message);}finally{smokeFinished=true;clearTimeout(smokeDeadline);await desktopBridge?.dispose().catch(()=>{});report.finalSourceDigest=sourceDigest(__dirname);if(report.finalSourceDigest!==report.sourceDigest)report.errors.push('Application sources changed during verification; rerun against frozen sources.');fs.writeFileSync(path.join(app.getPath('userData'),'smoke-report.json'),JSON.stringify(report,null,2));console.log('Smoke result:',report.errors.length?'FAIL':'PASS');closing=true;browserBridge?.dispose();voice?.dispose();localAI?.dispose();globalShortcut.unregisterAll();app.exit(report.errors.length?1:0);}},2200);
+  }
+}).catch(error=>{
+  if(closing)return;
+  console.error('Talby could not finish startup:',error.code||error.name);
+  if(smokeMode){process.exitCode=1;app.quit();return;}
+  if(error.code==='PROFILE_UNREADABLE'){
+    dialog.showErrorBox('Talby could not open your saved data','Your saved data file is preserved. Check access to the Talby data folder or restore a known-good copy of talby.json before reopening.');
+  }else if(error.code==='PERSISTENCE_UNAVAILABLE'){
+    dialog.showErrorBox('Talby could not save your profile',error.message);
+  }else{
+    dialog.showErrorBox('Talby could not start','Close Talby and reopen it. If the problem persists, try a fresh copy of the Windows preview.');
+  }
+  app.quit();
+});
+app.on('before-quit',event=>{
+  closing=true;
+  try{require('./core/spotify-media.cjs').warmShell.close();}catch{}
+  if(shutdownComplete)return;
+  event.preventDefault();
+  if(shutdownPending)return;
+  shutdownPending=true;
+  clearTimeout(pillRestTimer);
+  clearTimeout(voiceHealthTimer);
+  for(const resource of [localSpeech,extensionPolicy,browserBridge,voice,localAI]){
+    try{resource?.dispose();}catch(error){console.error('Talby cleanup:',error.message);}
+  }
+  if(app.isReady())globalShortcut.unregisterAll();
+  try{tray?.destroy();}catch(error){console.error('Talby tray cleanup:',error.message);}finally{tray=null;}
+  // A downloaded, verified update installs as Talby quits (unless "Restart and update" already started it).
+  const pendingUpdate=updater?.enabled&&updater.state==='ready'&&updater.auto?updater.install({restart:false}).catch(error=>console.error('Talby update:',error.message)):null;
+  try{updater?.dispose();}catch{}
+  Promise.allSettled([Promise.resolve().then(()=>desktopBridge?.dispose()),actionDiagnostics?.flush(),pendingUpdate,...memoryWrites])
+    .finally(()=>{shutdownComplete=true;app.quit();});
+});
+app.on('window-all-closed',()=>{});
+}

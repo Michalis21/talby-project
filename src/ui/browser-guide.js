@@ -1,0 +1,29 @@
+'use strict';
+(()=>{
+  let stage=1,busy=false,lastKey='',enabled=false;
+  const $=id=>document.getElementById(id);
+  async function request(action){return window.talby.browser({action});}
+  async function run(action){if(busy)return;busy=true;const button=$('chrome-guide-next');if(button)button.disabled=true;try{await action();}catch(error){if($('browser-error'))$('browser-error').textContent=error.message;}finally{busy=false;render();if($('chrome-guide-next'))$('chrome-guide-next').disabled=false;}}
+  function render(force=false){
+    const host=$('browser-install');if(!host)return;
+    const key=String(stage);if(!force&&key===lastKey&&host.querySelector('.chrome-guide'))return;lastKey=key;
+    const connected=stage===4;
+    host.innerHTML=`<section class="chrome-guide" aria-label="Chrome connection setup"><div class="chrome-guide-progress" aria-label="Setup progress">${['Prepare','Install','Share'].map((name,i)=>`<span ${Math.min(stage,3)===i+1?'aria-current="step"':''}><b>${i+1}</b>${name}</span>`).join('')}</div><h4>${connected?'Chrome is connected.':stage===1?'First, open Chrome’s extension settings.':stage===2?'Load the Talby extension.':'Connect Talby and share one tab.'}</h4><p>${connected?'Open a normal webpage, then choose Share this tab in the Talby extension.':stage===1?'We’ll copy the extension folder path and open the right Chrome page. In Chrome, turn on Developer mode in the top-right corner.':stage===2?'Turn on Developer mode at the top right of Chrome, then click Load unpacked at the top left. In the folder picker, press Alt+D, then Ctrl+V to paste the copied folder path. Press Enter, then Select Folder.':'Open the puzzle-piece menu beside Chrome’s address bar. Choose Talby, press Connect, then Share this tab. Choose Read only to start.'}</p><div class="access-row-actions"><button class="primary-button" id="chrome-guide-next">${stage===1?'Open Chrome & copy folder':stage===2?'I loaded Talby — next':'Check connection'}</button>${stage>1?'<button class="text-button" id="chrome-guide-back">Previous step</button>':''}</div><p id="chrome-guide-feedback" role="status"></p><details><summary>Need help?</summary><p>The extension is not in the Chrome Web Store yet. This one-time manual installation is required. Chrome settings pages cannot be shared; open a regular website first.</p><div class="access-row-actions"><button class="text-button" id="browser-open-extensions">Open extensions again</button><button class="text-button" id="browser-copy-path">Copy folder again</button><button class="text-button" id="browser-show-folder">Show folder</button></div></details></section>`;
+    $('chrome-guide-next').onclick=()=>run(async()=>{
+      if(stage===1){
+        await request('copy-path');
+        if(!enabled||!host.isConnected)return;
+        await request('open-extensions');
+        if(enabled&&host.isConnected&&stage===1)stage=2;
+      }
+      else if(stage===2)stage=3;
+      else{const state=await request('status');if(!enabled||!host.isConnected)return;render(true);const feedback=$('chrome-guide-feedback');if(feedback)feedback.textContent=(state.extensionConnected??state.connected)?'Connected. Share a tab from the extension.':'In regular Chrome, open Talby from the puzzle-piece menu and press Connect.';}
+    });
+    if($('chrome-guide-back'))$('chrome-guide-back').onclick=()=>{if(busy)return;stage=Math.max(1,stage-1);render(true);$('chrome-guide-next')?.focus();};
+    $('browser-open-extensions').onclick=()=>run(()=>request('open-extensions'));
+    $('browser-copy-path').onclick=()=>run(async()=>{await request('copy-path');toast('Folder path copied. Paste it into the folder picker with Ctrl+V.');});
+    $('browser-show-folder').onclick=()=>run(()=>request('show-folder'));
+  }
+  function update(data){enabled=!!data.enabled;if(!enabled){stage=1;lastKey='';return;}if(data.connected>0&&stage<4)stage=4;else if(!data.connected&&stage===4)stage=3;render();}
+  window.TalbyChromeGuide={update};
+})();

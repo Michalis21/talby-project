@@ -1,0 +1,51 @@
+# Talby speed work (milestone 6)
+
+Goal: Talby's slogan is speed. This round finds where time goes, removes avoidable waits, and adds a way to measure the rest on the real PC. Nothing here was measured on Windows; the PC was offline. Numbers marked **measured** ran on Linux with Node 22 against the production code. Numbers marked **assumed** use stated per-process costs and show how many slow steps were removed, not real milliseconds.
+
+## Targets (set against what competitors publish)
+
+| Stage | Target | Why |
+|---|---|---|
+| Decide what a typed or spoken command means | first and every decision under 10 ms | below human perception; was 67-81 ms for the first command |
+| Open an app or site, Windows | p50 under 600 ms, p95 under 1.5 s once warm | needs the PC; instrument now, verify next |
+| On-device answer, first words | under 1.5 s when warm, under 10 s when the model must load | needs the PC |
+| Cloud answer, first words | under 1.2 s | needs a live key |
+| Voice: end of speech to result | under 1.1 s for commands | Twilio's guide puts a normal cascaded voice agent at about 1.1 s typical and 1.4 s upper (STT 350-500 ms, LLM first token 375-750 ms, TTS 100-250 ms); commands skip the LLM and TTS stages, so Talby should beat that. The endpointing change (about 0.45 s of silence) is in the actions and voice thread. |
+
+## What was slow (found by profiling and reading the code)
+
+1. **Opening Word, Excel, PowerPoint, Edge, Spotify or Chrome ran a PowerShell signature check every time.** Starting PowerShell and checking a signature commonly costs a second or more. Chrome's check had an 8 s ceiling.
+2. **`prepare` and `open` each probed the app with a separate helper process** moments apart.
+3. **The first command of a session paid 67-81 ms** for the router's first run (regular expressions compiled on first use).
+4. **On-device AI only loaded when asked** (10 s or more for a 2.5 GB model), unloaded after one minute, and ignored all but four processor threads.
+5. **Every command waited for an encrypted memory write** (with a disk sync) before Talby said it was done and ready for the next one.
+6. **The saved profile was written as indented JSON**, about 40% slower to build than compact JSON, and it is written on every message.
+
+Not slow (measured, so not touched): loading all main-process code takes about 36 ms; sending the 190 KB action list to the window takes 0.6 ms.
+
+## What changed
+
+| Change | Result |
+|---|---|
+| Signature check remembered per unchanged file (path, device, inode, size, modified and changed time), successes only, re-checked if the file changed even during the check | repeat open: **assumed** 1,550 ms to 500 ms (Word), 1,400 ms to 350 ms (Chrome) |
+| One fewer helper process per open (the probe from `prepare` is reused for 1.5 s) | 4 to 3 processes (Word), 3 to 2 (Chrome); **measured** by counting calls |
+| Quiet warm-up 20 s after start: signature checks run once in the background | first open of the session gets the repeat-open speed |
+| Router warm-up 0.4 s after start | first command decision **measured** 67-81 ms to 2 ms; first question 26-29 ms to 4 ms |
+| On-device AI warm-up: when typing starts, on push-to-talk, and 20 s after start if it was used in the last week; only when 5 GB of memory is free; reads the fixed prompt once; kept 5 minutes instead of 1 when memory is plentiful; Ollama asked to keep its model 15 minutes | removes the model load from the first question; **not measured** (no Windows PC, model download blocked here) |
+| Processor threads follow the CPU (never below 4, two logical processors stay free) | not measured |
+| Memory write no longer blocks the command, and is awaited at quit | saves one encrypted write per command; **not measured** on Windows |
+| Compact JSON for the saved profile | 7.3 ms to 5.2 ms for a 2.2 MB profile, **measured** (Linux, so the disk sync is cheaper than on Windows) |
+| Latency log and a Speed section in Intelligence | records typical and slowest-1-in-20 times per kind of request, and time to first words for answers; durations only, no text, nothing leaves the PC |
+
+## Judge's verdict
+
+**Better than the competition? Not proven.** The router, the repeated app open and the first-question preload are plainly better than before. Whether Talby's real action and answer times beat Raycast, Siri or ChatGPT voice cannot be claimed until the Speed section shows real numbers from the PC. The biggest remaining costs are almost certainly outside this patch: a new helper process for every app action, enhanced voice ready 11-59 s after launch (voice thread), and the on-device model load. Next, in order: (1) read the Speed section on the PC, (2) keep one helper process running instead of starting one per action, (3) start the enhanced voice worker earlier or lighter.
+
+## Measure it on the PC (10 minutes)
+
+1. Install the build, open Intelligence, and note that Speed says nothing is measured yet.
+2. Run these twice each: "open notepad", "open word", "open chrome", "set a timer for 5 minutes", "what is the capital of Peru", then one hard question such as "Compare Raft and Paxos in detail".
+3. Open Intelligence again and send back a screenshot of Speed. The Typical and Slowest 1 in 20 columns are the real numbers.
+4. Repeat after waiting 6 minutes (model unloaded) to see the cold on-device first answer.
+
+Reproduce the Linux numbers: `node scripts/measure-latency.cjs`.

@@ -1,0 +1,93 @@
+'use strict';
+// Scheduled requests and page watches.
+// "Every Monday at 9, give me my briefing" runs that request on a schedule, but only for
+// requests that change nothing (briefings, weather, task lists, plans and questions), so a
+// schedule can never move, delete, send or buy anything on its own.
+// "Watch https://example.com/prices and tell me when it changes" checks one page (only that
+// address is fetched) and notifies you when its text changes. Talby must be running.
+const crypto=require('node:crypto');
+const {nextOccurrence,describeRule,parseClock}=require('./productivity.cjs');
+
+const LIMITS=Object.freeze({schedules:30,watches:20,text:300});
+const SAFE=Object.freeze(new Set(['briefing','weather','ai','plan-ask','document-ask','timer-list','now-playing']));
+// Requests that would change, send or buy something are never scheduled, even when they would only reach the AI.
+const ACTION_VERB=/^(?:please )?(?:delete|remove|erase|empty|clear|wipe|move|rename|copy|send|email|text|message|post|publish|submit|share|upload|buy|order|pay|book|cancel|close|quit|kill|shut ?down|restart|reboot|log ?off|sign out|install|uninstall|format|overwrite|replace|turn (?:on|off)|open|launch|start|run|type|click|press|σβησε|διαγραψε|αδειασε|μετακινησε|μετονομασε|αντιγραψε|στειλε|δημοσιευσε|αγορασε|πληρωσε|κλεισε|τερματισε|επανεκκινησε|εγκατεστησε|ανοιξε|τρεξε)\b/;
+const fold=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim();
+const WEEKDAYS={sunday:0,monday:1,tuesday:2,wednesday:3,thursday:4,friday:5,saturday:6,κυριακη:0,δευτερα:1,τριτη:2,τεταρτη:3,πεμπτη:4,παρασκευη:5,σαββατο:6};
+
+function ruleFrom(when,clock){
+  const day=Object.entries(WEEKDAYS).find(([k])=>when.includes(k));
+  const rule=/weekday|εργασιμ/.test(when)?{freq:'weekdays'}:day?{freq:'weekly',weekday:day[1]}:/week|εβδομαδα/.test(when)?{freq:'weekly',weekday:1}:{freq:'daily'};
+  rule.time=clock||(/evening|night|βραδυ/.test(when)?'19:00':'09:00');return rule;
+}
+// parse: parseIntent, to check what the scheduled request would do.
+function parseSchedule(text,parse){
+  const t=String(text||'').trim().replace(/[.!;]+$/,'');const s=fold(t);let m;
+  if(/^(?:show|list|what are)(?: me)? (?:my )?(?:scheduled|recurring) (?:tasks|requests|jobs)$|^(?:show|list)(?: me)? (?:my )?(?:page )?watches$|^(?:δειξε|ποιες ειναι)(?: μου)? (?:τις )?(?:προγραμματισμενες εργασιες|παρακολουθησεις)(?: μου)?$/.test(s))return {type:'schedule',op:'list'};
+  if((m=/^(?:stop|cancel|delete|remove) (?:the |my )?(?:scheduled (?:task|request) |watch(?: on)? |page watch )(?:for |about |on )?(.{2,80})$/.exec(s))||(m=/^(?:stop|cancel) watching (.{2,200})$/.exec(s))||(m=/^(?:σταματα|ακυρωσε) (?:την )?(?:προγραμματισμενη εργασια|παρακολουθηση) (.{2,80})$/.exec(s)))return {type:'schedule',op:'stop',match:m[1].replace(/^(?:the|το|την)\s+/,'').trim()};
+  if((m=/^(?:watch|monitor|keep an eye on|track) (?:the page |this page |the website )?(https?:\/\/\S{3,500}?)(?: (?:and|to) (?:tell|notify|let) me (?:when|if) (?:it|anything|something)(?: important)? changes)?(?: (hourly|daily|every hour|every day|once a day))?$/i.exec(t))||(m=/^(?:παρακολουθησε|προσεχε) (?:τη σελιδα )?(https?:\/\/\S{3,500}?)(?: και πες μου (?:οταν|αν) αλλαξει)?$/i.exec(s.replace(/https?:\/\/\S+/,u=>t.match(/https?:\/\/\S+/)?.[0]||u)))){
+    let url;try{url=new URL(m[1]);}catch{return {type:'clarify',message:'That web address doesn’t look right. Say the full address, starting with https://.',clarification:{kind:'command'}};}
+    if(!/^https?:$/.test(url.protocol)||url.username||url.password)return {type:'clarify',message:'Talby can only watch ordinary http or https pages.',clarification:{kind:'command'}};
+    return {type:'schedule',op:'watch',url:url.href,interval:/hour/i.test(m[2]||'')?'hourly':'daily'};
+  }
+  if(/^(?:monitor|watch|track) (?:this|the|a) (?:topic|subject|news)/.test(s))return {type:'clarify',message:'Talby can watch one web page for changes. Say “Watch https://… and tell me when it changes”. Watching a whole topic across the web isn’t supported yet.',clarification:{kind:'command'}};
+  const en=/^(every (?:day|weekday|morning|evening|week|(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday))|each (?:day|morning|week|(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday))|daily|weekly|on (?:sundays|mondays|tuesdays|wednesdays|thursdays|fridays|saturdays))(?: at ([0-9]{1,2}(?:[:.][0-9]{2})?(?: ?[ap]m)?))?[,:]? (.{3,300})$/.exec(s);
+  const el=/^(καθε (?:μερα|πρωι|βραδυ|εβδομαδα|(?:κυριακη|δευτερα|τριτη|τεταρτη|πεμπτη|παρασκευη|σαββατο))|καθημερινα)(?: (?:στις|τις) ([0-9]{1,2}(?:[:.][0-9]{2})?))?[,:]? (.{3,300})$/.exec(s);
+  const hit=en||el;if(!hit)return null;
+  if(/^remind me|^υπενθυμισε|^θυμισε/.test(hit[3]))return null; // reminders have their own command
+  const clock=hit[2]?parseClock(hit[2]):null;
+  if(hit[2]&&!clock)return {type:'clarify',message:'What time should it run? For example “at 9 am”.',clarification:{kind:'command'}};
+  const at=s.lastIndexOf(hit[3]);const request=(at>=0?t.slice(at,at+hit[3].length):hit[3]).trim().replace(/^(?:please|to)\s+/i,'');
+  let intent;try{intent=parse(request);}catch{intent=null;}
+  if(!intent||!SAFE.has(intent.type)||ACTION_VERB.test(fold(request)))return {type:'clarify',message:'Scheduled requests can only do things that change nothing: briefings, weather, plans, questions and summaries. For actions, set a reminder instead (“Remind me every Monday to …”).',clarification:{kind:'command'}};
+  return {type:'schedule',op:'add',text:request.slice(0,LIMITS.text),rule:ruleFrom(hit[1],clock)};
+}
+function validateScheduleStep(step){
+  if(!step||step.type!=='schedule')return null;
+  const keys=Object.keys(step).filter(k=>k!=='type');
+  if(step.op==='list'&&keys.length===1)return {type:'schedule',op:'list'};
+  if(step.op==='stop'&&keys.length===2&&typeof step.match==='string'&&step.match.trim()&&step.match.length<=200)return {type:'schedule',op:'stop',match:step.match.trim()};
+  if(step.op==='watch'&&keys.every(k=>['op','url','interval'].includes(k))&&['hourly','daily'].includes(step.interval)){let u;try{u=new URL(step.url);}catch{throw new Error('Invalid web address.');}if(!/^https?:$/.test(u.protocol)||u.username||u.password||u.href.length>600)throw new Error('Invalid web address.');return {type:'schedule',op:'watch',url:u.href,interval:step.interval};}
+  if(step.op==='add'&&keys.every(k=>['op','text','rule'].includes(k))&&typeof step.text==='string'&&step.text.trim()&&step.text.length<=LIMITS.text&&step.rule&&/^\d{2}:\d{2}$/.test(step.rule.time||'')&&['daily','weekdays','weekly'].includes(step.rule.freq)&&(step.rule.freq!=='weekly'||Number.isInteger(step.rule.weekday)&&step.rule.weekday>=0&&step.rule.weekday<=6))
+    return {type:'schedule',op:'add',text:step.text.trim(),rule:{freq:step.rule.freq,time:step.rule.time,...(step.rule.freq==='weekly'?{weekday:step.rule.weekday}:{})}};
+  throw new Error('Invalid scheduled request.');
+}
+function cleanSchedules(list){return (Array.isArray(list)?list:[]).filter(x=>{try{if(!x||typeof x.id!=='string'||!Number.isFinite(x.next))return false;return x.kind==='watch'?!!validateScheduleStep({type:'schedule',op:'watch',url:x.url,interval:x.interval}):!!validateScheduleStep({type:'schedule',op:'add',text:x.text,rule:x.rule});}catch{return false;}}).slice(-(LIMITS.schedules+LIMITS.watches));}
+const HOUR=3600000,DAY=24*HOUR;
+function runSchedule(action,{schedules,now=new Date()}){
+  const a=validateScheduleStep(action);const list=cleanSchedules(schedules).map(x=>({...x}));
+  const label=x=>x.kind==='watch'?`watching ${x.url} (${x.interval==='hourly'?'every hour':'once a day'})`:`“${x.text}” ${describeRule(x.rule)}`;
+  if(a.op==='list')return {schedules:list,message:list.length?'Scheduled:\n'+list.map((x,i)=>`${i+1}. ${label(x)}`).join('\n'):'Nothing is scheduled.',unchanged:true};
+  if(a.op==='stop'){
+    const want=fold(a.match),hits=list.filter(x=>fold(x.kind==='watch'?x.url:x.text).includes(want));
+    if(!hits.length)throw Object.assign(new Error(`Nothing scheduled matches “${a.match}”. Say “Show my scheduled tasks”.`),{notStarted:true});
+    if(hits.length>1)throw Object.assign(new Error(`More than one matches: ${hits.map(label).join('; ')}. Say more of it.`),{notStarted:true,code:'clarify'});
+    return {schedules:list.filter(x=>x!==hits[0]),message:`Stopped ${label(hits[0])}.`};
+  }
+  if(a.op==='watch'){
+    if(list.filter(x=>x.kind==='watch').length>=LIMITS.watches)throw Object.assign(new Error('You are watching 20 pages. Stop one first.'),{notStarted:true});
+    if(list.some(x=>x.kind==='watch'&&x.url===a.url))return {schedules:list,message:'Talby is already watching that page.',unchanged:true};
+    const item={id:crypto.randomUUID(),kind:'watch',url:a.url,interval:a.interval,next:now.getTime()+60000,createdAt:now.getTime()};list.push(item);
+    return {schedules:list,message:`Talby will check ${a.url} ${a.interval==='hourly'?'every hour':'once a day'} and tell you when its text changes. Only that page is fetched, and only while Talby is running. Say “Stop watching ${new URL(a.url).hostname}” to stop.`};
+  }
+  if(list.filter(x=>x.kind!=='watch').length>=LIMITS.schedules)throw Object.assign(new Error('You have 30 scheduled requests. Stop one first.'),{notStarted:true});
+  const next=nextOccurrence(a.rule,now);const item={id:crypto.randomUUID(),kind:'request',text:a.text,rule:a.rule,next,createdAt:now.getTime()};list.push(item);
+  return {schedules:list,message:`Scheduled: “${a.text}” ${describeRule(a.rule)}. The first run is ${new Date(next).toLocaleString('en-GB',{weekday:'long',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})}. Talby needs to be running, and it only runs requests that change nothing.`};
+}
+// Clock tick: returns due items and the list with their next times.
+function dueSchedules(schedules,now=new Date()){
+  const due=[];const list=cleanSchedules(schedules).map(x=>{if(x.next>now.getTime())return x;due.push(x);return {...x,next:x.kind==='watch'?now.getTime()+(x.interval==='hourly'?HOUR:DAY):nextOccurrence(x.rule,now)};});
+  return {due,schedules:list};
+}
+// Page text for change detection: scripts, styles and tags removed, spaces collapsed.
+function pageText(html){return String(html||'').replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<noscript[\s\S]*?<\/noscript>/gi,' ').replace(/<[^>]+>/g,' ').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&#39;|&apos;/g,"'").replace(/&quot;/g,'"').replace(/\s+/g,' ').trim().slice(0,200000);}
+const digest=text=>crypto.createHash('sha256').update(text).digest('hex');
+// Compares a fresh page with the last one seen. Returns {changed, first, hash, summary}.
+function compareWatch(previous,html){
+  const text=pageText(html),hash=digest(text);
+  if(!previous?.hash)return {changed:false,first:true,hash,text};
+  if(previous.hash===hash)return {changed:false,first:false,hash,text};
+  const before=new Set(String(previous.text||'').split(/(?<=[.!?])\s+/)),added=text.split(/(?<=[.!?])\s+/).filter(x=>x.length>3&&!before.has(x)).slice(0,3);
+  return {changed:true,first:false,hash,text,summary:added.length?added.map(x=>x.slice(0,160)).join(' … '):'Some text was removed or reordered.'};
+}
+module.exports={SAFE,LIMITS,parseSchedule,validateScheduleStep,cleanSchedules,runSchedule,dueSchedules,pageText,compareWatch};

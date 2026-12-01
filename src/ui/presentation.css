@@ -1,0 +1,109 @@
+:root {
+  --personal-text-step: 0px;
+  --personal-leading: 1.6;
+}
+[data-text-size="large"] { --personal-text-step: 2px; }
+[data-text-size="extra-large"] { --personal-text-step: 4px; }
+[data-line-spacing="relaxed"] { --personal-leading: 1.85; }
+
+.nocturne-app :is(.message-text, #command, #welcome-line, #thread-opening) {
+  font-size: calc(14px + var(--personal-text-step));
+  line-height: var(--personal-leading);
+}
+.nocturne-app :is(#modal .dialog-copy, #modal .field, #modal .field :is(select, input, textarea)) {
+  font-size: calc(13px + var(--personal-text-step));
+  line-height: var(--personal-leading);
+}
+.nocturne-app :is(.onboard-subtitle, .onboard-option, #onboard-step-copy, .action-panel p) {
+  font-size: calc(13px + var(--personal-text-step));
+  line-height: var(--personal-leading);
+}
+.pill-page :is(.pill-history, .pill-question, #pill-review-text, .pill-measure) {
+  font-size: calc(12px + var(--personal-text-step));
+  line-height: var(--personal-leading);
+}
+.pill-page :is(#pill-label, .pill-context-action, .pill-handoff) {
+  font-size: calc(11px + var(--personal-text-step));
+}
+
+[data-contrast="strong"] {
+  --talby-muted: var(--talby-text);
+  --talby-silver: var(--talby-text);
+  --talby-control: var(--talby-signal);
+  --talby-line: var(--talby-control);
+}
+[data-contrast="strong"] .pill-surface { border-color: var(--talby-control); }
+[data-surfaces="opaque"] :is(.app-frame, #modal, #talby-onboarding, .pill-surface) {
+  backdrop-filter: none;
+  background: var(--talby-frame);
+}
+[data-mascot="still"] :is(.hero-mascot, .hero-mascot *, .pill-mascot, .pill-mascot *) {
+  animation: none !important;
+  transition: none !important;
+}
+
+.nocturne-app .presentation-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 12px 16px;
+}
+.nocturne-app #modal .presentation-preview {
+  padding: 16px;
+  border: 1px solid var(--talby-control);
+  border-radius: 12px;
+  background: var(--talby-surface);
+  color: var(--talby-silver);
+}
+.nocturne-app #modal .presentation-preview[data-surfaces="opaque"] { background: var(--talby-base); }
+.nocturne-app .presentation-preview strong { color: var(--talby-text); }
+.nocturne-app .presentation-preview p {
+  margin: 4px 0 0;
+  font-size: calc(14px + var(--personal-text-step));
+  line-height: var(--personal-leading);
+}
+.nocturne-app .welcome-routines:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-block-start: 12px;
+}
+.nocturne-app .welcome-routines .text-button {
+  min-height: 36px;
+  color: var(--talby-silver);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.nocturne-app .welcome-routines .text-button:hover { color: var(--talby-text); }
+@media (forced-colors: active) {
+  .nocturne-app #modal .presentation-preview { border-color: CanvasText; }
+}
+#talby-onboarding .onboard-display {
+  display: block;
+  margin-block-start: 12px;
+  min-height: 36px;
+  padding-inline: 0;
+  background: transparent;
+  border: 0;
+  color: var(--universe-text);
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+[data-surfaces="opaque"] .desktop-pill .pill-surface,
+[data-surfaces="opaque"] .nocturne-app #talby-onboarding .onboard-entry {
+  background: var(--talby-frame);
+}
+@media (max-width: 600px) and (max-height: 600px) {
+  .nocturne-app .welcome-wake { display: none; }
+  .nocturne-app .welcome-art { width: 96px; }
+  .nocturne-app .welcome-routines:not([hidden]) { margin-block-start: 4px; }
+}
+@media (forced-colors: active) {
+  .nocturne-app #modal :is(button,input,textarea,select,summary):focus,
+  #talby-onboarding :is(button,input):focus {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
