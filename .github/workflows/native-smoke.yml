@@ -45,7 +45,9 @@ jobs:
           TALBY_SMOKE_UNATTENDED: '1'
         run: |
           $env:TALBY_TEST_WINDOW_FIXTURE = Join-Path $env:TALBY_SMOKE_PROFILE 'TalbyWindowFixture.exe'
-          $p = Start-Process -FilePath (Join-Path $PWD 'node_modules\electron\dist\electron.exe') -ArgumentList '.','--smoke-test' -PassThru -NoNewWindow
+          $electron = node -e "process.stdout.write(require('electron'))"
+          if (-not (Test-Path $electron)) { Write-Host "::error::Electron binary missing at $electron"; exit 1 }
+          $p = Start-Process -FilePath $electron -ArgumentList '.','--smoke-test' -PassThru -NoNewWindow
           if (-not $p.WaitForExit(420000)) { $p.Kill(); Write-Host '::error::Smoke did not finish in 7 minutes.' ; exit 1 }
           exit $p.ExitCode
       - name: Summarise the report
