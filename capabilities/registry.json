@@ -425,7 +425,7 @@
       "name": "Open an application",
       "difficulty": 1,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Open Chrome."
@@ -435,9 +435,11 @@
         "type": "app",
         "target": "chrome"
       },
-      "limitations": "Launch is confirmed by finding the app window (read-back); live Windows check pending for this build.",
+      "limitations": "Launch is confirmed by finding the app window (read-back). Live Windows check on CI: “Open Chrome.” opened Chrome and a separate helper read listed its window.",
       "dependencies": [],
-      "evidence": []
+      "evidence": [
+        "scripts/live-actions-check.cjs"
+      ]
     },
     {
       "id": 20,
@@ -679,7 +681,7 @@
       "name": "Open a website",
       "difficulty": 1,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Open YouTube."
@@ -689,9 +691,11 @@
         "type": "website",
         "target": "youtube"
       },
-      "limitations": "Allow-listed destinations handed to the browser; page load not read back.",
+      "limitations": "Named sites open in your default browser (handoff, page not read back), or in Chrome when you say so: then Windows must show the page's own title. Live Windows check on CI: “Open YouTube in Chrome.” read back the title “YouTube - Google Chrome”.",
       "dependencies": [],
-      "evidence": []
+      "evidence": [
+        "scripts/live-actions-check.cjs"
+      ]
     },
     {
       "id": 29,
@@ -3181,7 +3185,7 @@
       "name": "Research report with sources",
       "difficulty": 4,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Research the history of the euro and create a detailed report with sources.",
@@ -3192,14 +3196,15 @@
         "type": "research",
         "mode": "report"
       },
-      "limitations": "Built from up to six Wikipedia articles (only the topic is sent); your own AI writes Overview, Key facts, Different views and Summary with [n] citations. Saved as a new Markdown file in Documents\\Talby reports, never overwriting. Without AI the report holds the sources’ own opening lines. Wikipedia only: no news or live web. Live Windows check pending.",
+      "limitations": "Built from up to six Wikipedia articles (only the topic is sent); your own AI writes Overview, Key facts, Different views and Summary with [n] citations. Saved as a new Markdown file in Documents\\Talby reports, never overwriting. Without AI the report holds the sources’ own opening lines. Wikipedia only: no news or live web. Live Windows check on CI: a 6-source report was saved and read back.",
       "dependencies": [
         "Wikipedia API",
         "Internet",
         "AI provider (cloud or on-device)"
       ],
       "evidence": [
-        "tests/research.test.cjs"
+        "tests/research.test.cjs",
+        "scripts/live-actions-check.cjs"
       ]
     },
     {
