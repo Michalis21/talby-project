@@ -125,6 +125,29 @@ async function main(){
       checks.push({id:'CAT-A109',phrase:'(Write mode) “Fix the typos.” on a selection in Notepad',ok:true,outcome:'verified',message:describeRewrite({original,text:rewrite,target})+' Read back: '+JSON.stringify(now)+' (copy took '+copied.waitedMs+' ms)',ms:Math.round(performance.now()-t)});
     }catch(error){checks.push({id:'CAT-A109',phrase:'(Write mode) “Fix the typos.” on a selection in Notepad',ok:false,message:error.message,ms:Math.round(performance.now()-t)});}
     finally{spawnSync('taskkill',['/IM','notepad.exe','/T','/F'],{stdio:'ignore'});require('./safe-temp.cjs').removeTempDir(dir);}
+    // Voice correction (CAT-A110): Talby types a sentence into an empty Notepad, then
+    // "replace the last word with call" selects back, checks, and replaces; read back after.
+    {
+      const {parseCorrection,planCorrection}=require(path.join(root,'src/core/dictation-corrections.cjs'));
+      const t3=performance.now();spawnSync('taskkill',['/IM','notepad.exe','/T','/F'],{stdio:'ignore'});
+      const pad4=spawn('notepad.exe',[],{detached:true,stdio:'ignore'});pad4.unref();
+      try{
+        let target=null;for(let i=0;i<40&&!target;i++){await wait(250);const w=(await host.call({action:'foreground'})).window;if(/notepad/i.test(w?.app||''))target=w;}
+        if(!target)throw new Error('Notepad did not come to the front');
+        const typed='Hi Anna. I will be late to the meeting.';
+        await host.call({action:'type',text:typed,target,talbyPid:process.pid},{timeout:30000});await wait(200);
+        const plan=planCorrection(typed,parseCorrection('Replace the last word with call.'));
+        const count=[...new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(plan.remove)].length;
+        await host.call({action:'edit-keys',op:'select-back',count,target,talbyPid:process.pid},{timeout:8000});await wait(150);
+        const copied=await host.call({action:'copy-selection',target,talbyPid:process.pid},{timeout:4000});const selected=ps('Get-Clipboard -Raw');
+        if(!copied.copied||selected!==plan.remove)throw new Error('selected '+JSON.stringify(selected)+' expected '+JSON.stringify(plan.remove));
+        await host.call({action:'type',text:plan.insert,target,talbyPid:process.pid},{timeout:30000});await wait(200);
+        selectAll();await wait(300);await host.call({action:'copy-selection',target,talbyPid:process.pid},{timeout:4000});const now=ps('Get-Clipboard -Raw');
+        if(now!==plan.after)throw new Error('Notepad now reads '+JSON.stringify(now));
+        checks.push({id:'CAT-A110',phrase:'(dictation) “Replace the last word with call.”',ok:true,outcome:'verified',message:'Read back: '+JSON.stringify(now),ms:Math.round(performance.now()-t3)});
+      }catch(error){checks.push({id:'CAT-A110',phrase:'(dictation) “Replace the last word with call.”',ok:false,message:error.message,ms:Math.round(performance.now()-t3)});}
+      finally{spawnSync('taskkill',['/IM','notepad.exe','/T','/F'],{stdio:'ignore'});}
+    }
     // A terminal is refused before any key is pressed: Ctrl+C there would stop a program.
     const t2=performance.now();spawnSync('cmd.exe',['/c','start','"talby-terminal"','cmd.exe','/k'],{stdio:'ignore',windowsHide:false});
     try{

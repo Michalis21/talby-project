@@ -233,6 +233,31 @@ internal static class TalbySystemHost {
         return new {copied=copied,window=window,waitedMs=(int)watch.ElapsedMilliseconds};
     }
 
+    // Voice corrections ("delete the last sentence"): selects back over text Talby just typed,
+    // collapses a selection, or deletes it. Same window, password and blocked-app checks as
+    // typing; Talby checks the selected text matches what it typed before deleting anything.
+    static object EditKeys(Dictionary<string,object> request){
+        string op=Str(request,"op",16);var target=Obj(request["target"]);string handle=Str(target,"handle",16);int pid=Int(target,"pid",1,int.MaxValue);
+        int talby=request.ContainsKey("talbyPid")?Int(request,"talbyPid",1,int.MaxValue):0;
+        if(!Regex.IsMatch(handle,"^[0-9A-Fa-f]{1,16}$"))throw new Failure("request","Invalid system request.");
+        IntPtr hwnd=new IntPtr(Int64.Parse(handle,NumberStyles.HexNumber,CultureInfo.InvariantCulture));
+        IntPtr fg=GetForegroundWindow();uint now;GetWindowThreadProcessId(fg,out now);
+        if(fg!=hwnd||(int)now!=pid)throw new Failure("focus_changed","The window Talby typed in is no longer in front, so nothing was changed.");
+        var window=Describe(hwnd);string app=(string)window["app"];
+        if(Blocked.Contains(app)||pid==talby)throw new Failure("blocked_app","Talby doesn't change text in this window.");
+        if(FocusedIsPassword()==true)throw new Failure("password","Talby doesn't change password fields.");
+        var watch=Stopwatch.StartNew();while(ModifiersHeld()){if(watch.ElapsedMilliseconds>2000)throw new Failure("modifiers","Let go of the shortcut keys, then try again. Nothing was changed.");Thread.Sleep(20);}
+        var keys=new List<INPUT>();
+        if(op=="select-back"){int count=Int(request,"count",1,4000);keys.Add(Key(0x10,false));for(int i=0;i<count;i++){keys.Add(Key(0x25,false));keys.Add(Key(0x25,true));}keys.Add(Key(0x10,true));}
+        else if(op=="collapse"){keys.Add(Key(0x27,false));keys.Add(Key(0x27,true));}
+        else if(op=="delete"){keys.Add(Key(0x2E,false));keys.Add(Key(0x2E,true));}
+        else throw new Failure("request","Choose select-back, collapse or delete.");
+        SideEffectStarted=true;var arr=keys.ToArray();
+        if(SendInput((uint)arr.Length,arr,Marshal.SizeOf(typeof(INPUT)))!=arr.Length)throw new Failure("blocked","Windows blocked Talby's keys in this app.",true);
+        Thread.Sleep(20);
+        return new {op=op,window=window,verified=false};
+    }
+
     // ---- Windows of running apps ------------------------------------------
     static bool AppWindow(IntPtr hwnd){
         if(!IsWindowVisible(hwnd)||GetWindow(hwnd,4)!=IntPtr.Zero)return false; // owned windows are dialogs
@@ -298,7 +323,7 @@ internal static class TalbySystemHost {
 
     static object Execute(Dictionary<string,object> request){
         string action=Str(request,"action",24);
-        if(action=="version")return new {protocol=1,platform="windows-x64",capabilities=new[]{"volume","mute","brightness","battery","lock","media","foreground","type","apps","window","keyboard","key-wait","copy-selection"}};
+        if(action=="version")return new {protocol=1,platform="windows-x64",capabilities=new[]{"volume","mute","brightness","battery","lock","media","foreground","type","apps","window","keyboard","key-wait","copy-selection","edit-keys"}};
         if(action=="status"){object volume=null;try{volume=ReadVolume(Endpoint());}catch{}return new {volume=volume,brightness=ReadBrightness(),battery=Battery()};}
         if(action=="foreground")return new {window=Describe(GetForegroundWindow())};
         if(action=="volume")return SetVolume(request);
@@ -308,6 +333,7 @@ internal static class TalbySystemHost {
         if(action=="media")return Media(request);
         if(action=="type")return Type(request);
         if(action=="copy-selection")return CopySelection(request);
+        if(action=="edit-keys")return EditKeys(request);
         if(action=="key-wait")return KeyWait(request);
         if(action=="apps")return new {windows=AppWindows()};
         if(action=="window")return WindowOp(request);
