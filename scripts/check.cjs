@@ -1,0 +1,4 @@
+const fs=require('node:fs'),path=require('node:path'),{execFileSync}=require('node:child_process');
+const root=path.resolve(__dirname,'..');let count=0;
+function walk(dir){for(const item of fs.readdirSync(dir,{withFileTypes:true})){const file=path.join(dir,item.name);if(item.isDirectory())walk(file);else if(/\.(?:js|cjs|mjs)$/.test(file)){execFileSync(process.execPath,['--check',file],{stdio:'pipe'});count++;}}}
+walk(path.join(root,'src'));walk(path.join(root,'browser','extension'));walk(path.join(root,'scripts'));walk(path.join(root,'server','admin'));for(const item of fs.readdirSync(path.join(root,'server')))if(item.endsWith('.cjs')){execFileSync(process.execPath,['--check',path.join(root,'server',item)],{stdio:'pipe'});count++;}console.log(`${count} JavaScript files passed syntax checks.`);

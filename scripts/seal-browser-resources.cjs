@@ -1,0 +1,6 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');const root=path.resolve(__dirname,'..'),host=require('../src/browser-host-manifest.json'),config=require('../src/browser-config.json');
+const names=['native-host/TalbyBrowserHost.cs','native-host/TalbyBrowserHost.exe','extension/manifest.json','extension/background.mjs','extension/page.mjs','extension/popup.html','extension/popup.mjs','extension/popup.css','extension/icon.png'];
+const files=names.map(name=>{const file=path.join(root,'browser',name);if(!fs.lstatSync(file).isFile()||fs.lstatSync(file).isSymbolicLink())throw new Error('Browser resources must be regular source files.');const bytes=fs.readFileSync(file);return {path:name,bytes:bytes.length,sha256:crypto.createHash('sha256').update(bytes).digest('hex')};});
+if(files.find(f=>f.path.endsWith('.cs')).sha256!==host.sourceSha256||files.find(f=>f.path.endsWith('.exe')).sha256!==host.sha256)throw new Error('Rebuild the Windows browser host before sealing changed native sources.');
+const manifest={protocol:1,extensionId:config.extensionId,files};fs.writeFileSync(path.join(root,'src/browser-resources.json'),JSON.stringify(manifest,null,2));console.log(JSON.stringify({files:files.length,extensionId:manifest.extensionId}));
