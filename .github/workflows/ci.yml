@@ -1,0 +1,151 @@
+name: CI
+
+# Runs Talby's checks in the cloud so nothing depends on the owner's PC being on.
+# Linux covers the engine, gateway, audio and rendered UI. Windows builds the two C# helpers
+# and runs the full suite, including the Windows-only tests.
+# Free-plan budget: Windows minutes count double, so Windows runs only on pull requests,
+# pushes to main and manual runs, and superseded runs are cancelled.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      package:
+        description: Also build the unsigned installer and portable app
+        type: boolean
+        default: false
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: '24'
+  PYTHON_VERSION: '3.13'
+
+jobs:
+  linux:
+    name: Engine, gateway and audio (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      TALBY_SPEECH_TEST_ROOT: ${{ github.workspace }}/.test-work
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: audio/tests/requirements-test.txt
+      - run: npm ci
+      - name: Syntax check
+        run: node scripts/check.cjs
+      - name: Package guard
+        run: node scripts/package-guard.cjs
+      - name: Engine tests
+        run: npm test
+      - name: Routing and action evaluation
+        run: |
+          node scripts/evaluate-routing.cjs
+          node scripts/evaluate-actions.cjs
+          node scripts/evaluate-actions.cjs --sequences
+      - name: Audio tests
+        run: |
+          python -m pip install -r audio/tests/requirements-test.txt
+          cd audio && python -m pytest -q tests test_install_model.py
+      - name: Dependency audit (app and gateway)
+        run: |
+          npm audit --audit-level=moderate
+          cd server && npm audit --audit-level=moderate
+
+  ui:
+    name: Rendered UI and Electron (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: Install a virtual display
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb
+      - name: Interface checks (Chrome)
+        run: node scripts/ui-interface-check.cjs
+      - name: UI state checks (Chrome)
+        run: node scripts/ui-states-check.cjs
+      - name: Electron text, image, studio and display-scaling checks
+        run: |
+          xvfb-run -a npm run check:electron-text
+          xvfb-run -a npm run check:electron-images
+          xvfb-run -a npm run check:electron-studio
+          xvfb-run -a npm run check:electron-dpi
+
+  windows:
+    name: Helpers and full suite (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      TALBY_SPEECH_TEST_ROOT: ${{ github.workspace }}\.test-work
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: audio/tests/requirements-test.txt
+      - run: npm ci
+      - name: Build the window helper (TalbyDesktopHost)
+        run: npm run build:desktop-host
+      - name: Build the system helper (TalbySystemHost)
+        run: npm run build:system-host
+      - name: Report helper changes
+        shell: bash
+        run: |
+          if git status --porcelain desktop src | grep -q .; then
+            echo "::notice::The rebuilt Windows helpers differ from the committed ones. Run the 'Rebuild Windows helpers' workflow on this branch to commit them."
+            git status --porcelain desktop src
+          fi
+      - name: Upload rebuilt helpers
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-helpers
+          retention-days: 7
+          path: |
+            desktop/native-host/*.exe
+            src/desktop-host-manifest.json
+            src/system-host-manifest.json
+      - name: Engine tests (including Windows-only)
+        run: npm test
+      - name: Audio tests
+        run: |
+          python -m pip install -r audio/tests/requirements-test.txt
+          cd audio
+          python -m pytest -q tests test_install_model.py
+      - name: Build unsigned installer and portable app
+        if: github.event_name == 'workflow_dispatch' && inputs.package
+        run: npm run dist
+      - name: Upload installer and portable app
+        if: github.event_name == 'workflow_dispatch' && inputs.package
+        uses: actions/upload-artifact@v4
+        with:
+          name: talby-windows-unsigned
+          retention-days: 3
+          path: |
+            release/*.exe
+            release/*.yml

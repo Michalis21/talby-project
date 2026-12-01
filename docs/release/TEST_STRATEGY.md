@@ -19,4 +19,4 @@ Unit-tested → integration-tested → Linux rendered → Windows PC tested → 
 Every fix gets a regression test (English and Greek where language matters). Test scripts carry the delete-safety lock and refuse to run against links outside the Talby folder. Nothing writes to `C:`; PC tests run under `D:\Talby-dev`.
 
 ## Gaps
-No CI (needs a repository); no clean-VM install test; no human voice set; no live provider tests; 2 handoff-zip omissions.
+CI runs on GitHub Actions (Linux, Linux UI, Windows) for every pull request; no clean-VM install test; no human voice set; no live provider tests. The 2 handoff-zip omissions (release-acceptance script, admin page) are restored.

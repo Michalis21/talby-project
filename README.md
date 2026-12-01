@@ -21,6 +21,16 @@ cd audio; python -m pytest tests test_install_model.py
 
 Expected for this candidate: 237 engine test cases, of which 3 Spotify media-session cases run only on Windows; 42/42 utterance routes; 14/14 sequence routes; 182 audio cases. The routing fixtures, including `tests/fixtures/everyday-routes.json`, use text and mock decisions. They do not execute actions, use the microphone or call a model, and are not voice reliability evidence. Live measurement uses `scripts/benchmark` (see its README).
 
+## Cloud checks (GitHub Actions)
+
+Every pull request and every push to `main` runs `.github/workflows/ci.yml`, so nothing waits for a PC to be on:
+
+- **Linux:** syntax check, package guard, the full engine suite, routing and action evaluation, audio pytest, and `npm audit` for the app and the gateway.
+- **Linux UI:** the rendered interface and UI state checks in Chrome, and the Electron text, image, studio and display-scaling checks under a virtual display.
+- **Windows (`windows-latest`):** builds both C# helpers with the .NET Framework compiler, then runs the full suite including the Windows-only tests, and the audio tests.
+- **Installer:** run the CI workflow by hand with "Also build the unsigned installer and portable app" ticked. The files are kept for 3 days. They are unsigned until the owner adds a signing certificate.
+- **Helpers:** when `TalbyDesktopHost.cs` or `TalbySystemHost.cs` changes, run "Rebuild Windows helpers" on the branch. It compiles both on Windows and commits the executables with their manifests.
+
 ## Source map
 
 | Area | Entry points |

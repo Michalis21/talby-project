@@ -1,0 +1,34 @@
+name: Rebuild Windows helpers
+
+# Compiles TalbyDesktopHost and TalbySystemHost on a Windows runner and commits the
+# executables with their manifests to the chosen branch. This replaces the PC-only
+# "npm run build:desktop-host / build:system-host" step. Never runs on main directly.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  rebuild:
+    if: github.ref != 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm run build:desktop-host
+      - run: npm run build:system-host
+      - run: node scripts/helper-guard.cjs
+      - name: Commit rebuilt helpers
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add desktop/native-host src/desktop-host-manifest.json src/system-host-manifest.json
+          if git diff --cached --quiet; then echo "Helpers already up to date."; exit 0; fi
+          git commit -m "Rebuild Windows helpers on windows-latest"
+          git push
