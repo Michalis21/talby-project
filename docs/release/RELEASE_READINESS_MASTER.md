@@ -2,14 +2,14 @@
 
 Single source of truth for release readiness. Re-scored 01 December 2026 against r7.3 on GitHub (1.0.0-rc.47-dev.23). The CSV next to this file holds the same rows for sorting.
 
-**330 items.** Verified: 69, Implemented: 182, In progress: 4, Not started: 37, Blocked: 38.
+**330 items.** Verified: 70, Implemented: 182, In progress: 4, Not started: 36, Blocked: 38.
 
-**Readiness score:** 60% overall, 75% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 74, of which Blocked 9 (owner or guardian actions).
+**Readiness score:** 60% overall, 76% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 74, of which Blocked 9 (owner or guardian actions).
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
-| P0 | 50 | 61 | 3 | 1 | 9 |
-| P1 | 18 | 113 | 1 | 5 | 6 |
+| P0 | 50 | 62 | 3 | 0 | 9 |
+| P1 | 19 | 112 | 1 | 5 | 6 |
 | P2 | 1 | 8 | 0 | 31 | 23 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
@@ -18,10 +18,8 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 ## Changes in this re-score (r7.3 on GitHub (1.0.0-rc.47-dev.23))
 
-- REPO-001: Blocked → Implemented
-- REPO-003: In progress → Verified
-- REPO-007: Not started → Verified
-- REPO-010: Blocked → Implemented
+- REPO-010: Implemented → Verified
+- WIN-008: Not started → Implemented
 
 
 ## Repository & source control
@@ -37,13 +35,13 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | REPO-007 | Snapshot zips include all files the tests need (server admin assets, release-acceptance script) | P2 | Verified | CI 1 Dec: restored scripts/check.cjs, preview.cjs, seal-*.cjs, release-acceptance.cjs, server/admin, docs/release-1.0, browser extension files (byte-exact to src/browser-resources.json) and tests/fixtures/desktop/WindowFixture.cs; the zip-only failures are gone |  | Full suite green from the zip alone | Misleading red results |
 | REPO-008 | Dependency audit clean for app and gateway | P0 | Verified | T: npm audit 0 vulnerabilities (app, gateway) |  | Re-run per release | Known CVEs shipped |
 | REPO-009 | Electron on a supported major version | P0 | Verified | package.json electron 45.0.0 |  | Within the latest three majors at release | Unpatched Chromium |
-| REPO-010 | Continuous integration runs the suite on a Windows runner per push | P1 | Implemented | .github/workflows/ci.yml: Linux engine/gateway/audio, Linux rendered UI and Electron, and windows-latest helpers + full suite on every pull request and push to main; stale C# helpers are rebuilt and committed by the Windows job. Verified once green on main | Repo | Green Windows workflow on main | Regressions reach the PC unseen |
+| REPO-010 | Continuous integration runs the suite on a Windows runner per push | P1 | Verified | CI 1 Dec: .github/workflows/ci.yml green on main (Linux engine/gateway/audio, Linux rendered UI and Electron, windows-latest helpers + full suite); stale C# helpers are rebuilt and committed by the Windows job | Repo | Green Windows workflow on main | Regressions reach the PC unseen |
 
 ## Core engine & routing
 
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
-| CORE-001 | Engine test suite passes on Windows | P0 | Verified | PC: 635/636 (r5.1); T: 552 pass, 2 zip-only fail, 17 Windows-only skipped (r5.3) |  | PC rerun of r5.3 green | Regressions |
+| CORE-001 | Engine test suite passes on Windows | P0 | Verified | CI windows-latest 1 Dec: 765/765, 0 skipped (every Windows-only test); Linux 748 pass, 17 Windows-only skips; PC 635/636 (r5.1) |  | PC rerun of r5.3 green | Regressions |
 | CORE-002 | Utterance routing fixtures 100% correct | P0 | Verified | T: evaluate-routing, Local only leaks to cloud: 0 |  | No failures | Wrong action executed |
 | CORE-003 | Deterministic decision latency p95 under 50 ms | P1 | Verified | T: evaluate-actions p50 0.79 ms, p95 31.4 ms |  | p95 < 50 ms | Sluggish simple commands |
 | CORE-004 | Simple local commands never wait for a cloud model | P0 | Verified | T: routing paths deterministic 12/12 in every mode |  | Fixture shows deterministic path | Latency and cost |
@@ -117,7 +115,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | WIN-005 | Tray menu Quit fully exits within 5 s | P0 | Implemented | CS: shutdown investigated; before-quit waits for bridge dispose | PC test | Measured exit time | Zombie processes |
 | WIN-006 | Focus and split real windows | P1 | Verified | PC: smoke focus and split verified r5.1 |  | Evidence recorded as described |  |
 | WIN-007 | Native desktop smoke passes | P0 | Verified | PC: smoke 155/157 r5.1 |  | r5.3 rerun |  |
-| WIN-008 | Clean start on a fresh Windows user profile | P0 | Not started | Only tested on Mike's profile and isolated test profiles | Second Windows account or VM | First-run completes on a fresh profile | Broken first launch for every new user |
+| WIN-008 | Clean start on a fresh Windows user profile | P0 | Implemented | CI 1 Dec: native smoke (--smoke-test) 157/157 on a fresh windows-latest account with a new isolated profile: real IPC, DPAPI, folder access, Chrome bridge protocol and window focus/split on an owned fixture. Dev Electron, not the installed app yet | Second Windows account or VM | First-run completes on a fresh profile | Broken first launch for every new user |
 | WIN-009 | Windows 10 22H2 and Windows 11 both supported or support stated | P1 | Not started |  |  | Test or statement | Support burden |
 | WIN-010 | Crash recovery restores the last conversation | P1 | Implemented | atomic-store tests |  | Kill test on PC | Data loss |
 
