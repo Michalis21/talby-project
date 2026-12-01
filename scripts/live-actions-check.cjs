@@ -109,6 +109,13 @@ async function main(){
   await check('CAT-A126','Create a research brief with source links about the history of the euro','research',async intent=>{
     const r=await runResearch(intent,{fetch});if(!/\[1\] .+ — https:\/\/en\.wikipedia\.org\/wiki\//.test(r.message))throw new Error(r.message.slice(0,300));
     return {message:(r.message.match(/^\[\d\] /gm)||[]).length+' cited Wikipedia sources; first: '+r.message.split('\n')[1].slice(0,120)};});
+  await check('CAT-A125','Research the history of the euro using several reliable sources.','research',async intent=>{
+    const r=await runResearch(intent,{fetch});const n=(r.message.match(/^\[\d\] .+ — https:\/\/en\.wikipedia\.org\/wiki\//gm)||[]).length;if(n<2)throw new Error(r.message.slice(0,300));
+    return {message:n+' distinct cited sources'};});
+  await check('CAT-A124','Check whether bats are blind.','research',async intent=>{
+    if(intent.mode!=='verify')throw new Error('mode '+intent.mode);
+    const r=await runResearch(intent,{fetch});if(!/\[1\] .+ — https:\/\/en\.wikipedia\.org\/wiki\//.test(r.message))throw new Error(r.message.slice(0,300));
+    return {message:'verify mode, '+(r.message.match(/^\[\d\] /gm)||[]).length+' cited sources; first: '+r.message.split('\n')[1].slice(0,100)};});
   await check('CAT-A046','What is the weather in Athens today?','weather',async intent=>{
     const r=await runWeather(intent,{fetch,home:null,saveHome:async()=>{}});if(!/Athens/.test(r.message)||!/Open-Meteo/.test(r.message))throw new Error(r.message);return {message:r.message.split('\n')[0]};});
   await check('CAT-A047','Will it rain in London tomorrow afternoon?','weather',async intent=>{

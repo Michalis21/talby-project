@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-11-28",
+  "updated": "2026-12-01",
   "statuses": [
     "NOT STARTED",
     "PLANNED",
@@ -460,7 +460,7 @@
         "op": "close",
         "app": "spotify"
       },
-      "limitations": "Asks the app to close normally, so it can still ask to save; Talby never force-closes. Only closes a recognised app, never a window matched by title. Live Windows check pending.",
+      "limitations": "Asks the app to close normally, so it can still ask to save; Talby never force-closes. Only closes a recognised app, never a window matched by title.",
       "dependencies": [
         "TalbySystemHost.exe"
       ],
@@ -490,7 +490,7 @@
         "op": "focus",
         "app": "vs code"
       },
-      "limitations": "Windows can refuse to bring a window forward; Talby then says so and suggests the taskbar. Live Windows check pending.",
+      "limitations": "Windows can refuse to bring a window forward; Talby then says so and suggests the taskbar.",
       "dependencies": [
         "TalbySystemHost.exe"
       ],
@@ -520,7 +520,7 @@
         "op": "minimize",
         "app": "chrome"
       },
-      "limitations": "Live Windows check pending.",
+      "limitations": "",
       "dependencies": [
         "TalbySystemHost.exe"
       ],
@@ -550,7 +550,7 @@
         "op": "maximize",
         "target": "current"
       },
-      "limitations": "\"This window\" means the app in front when Talby was summoned, remembered for two minutes; otherwise Talby asks which app. Live Windows check pending.",
+      "limitations": "\"This window\" means the app in front when Talby was summoned, remembered for two minutes; otherwise Talby asks which app.",
       "dependencies": [
         "TalbySystemHost.exe"
       ],
@@ -580,7 +580,7 @@
         "op": "restore",
         "target": "current"
       },
-      "limitations": "Live Windows check pending.",
+      "limitations": "",
       "dependencies": [
         "TalbySystemHost.exe"
       ],
@@ -663,7 +663,7 @@
         "type": "window",
         "op": "list"
       },
-      "limitations": "Lists app names only, not window titles, because titles can hold private text. Live Windows check pending.",
+      "limitations": "Lists app names only, not window titles, because titles can hold private text.",
       "dependencies": [
         "TalbySystemHost.exe"
       ],
@@ -731,7 +731,7 @@
         "type": "app-search",
         "query": "Photoshop"
       },
-      "limitations": "Looks through Start menu shortcuts (yours and all users’). Some Microsoft Store apps don’t appear there. Finding doesn’t open the app; opening uses the supported app list. Live Windows check pending.",
+      "limitations": "Looks through Start menu shortcuts (yours and all users’). Some Microsoft Store apps don’t appear there. Finding doesn’t open the app; opening uses the supported app list.",
       "dependencies": [],
       "evidence": [
         "tests/planning.test.cjs",
@@ -975,7 +975,7 @@
         "control": "keyboard",
         "language": "greek"
       },
-      "limitations": "Greek, English (US/UK), German, French, Spanish and Italian, only if that layout is already installed in Windows. Switches the app that was in front when Talby was summoned. Live Windows check pending.",
+      "limitations": "Greek, English (US/UK), German, French, Spanish and Italian, only if that layout is already installed in Windows. Switches the app that was in front when Talby was summoned.",
       "dependencies": [
         "TalbySystemHost.exe"
       ],
@@ -1112,7 +1112,7 @@
       "name": "Check the weather",
       "difficulty": 2,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "What's the weather today?"
@@ -1132,7 +1132,8 @@
         "Internet"
       ],
       "evidence": [
-        "tests/productivity.test.cjs"
+        "tests/productivity.test.cjs",
+        "scripts/live-actions-check.cjs"
       ]
     },
     {
@@ -1142,7 +1143,7 @@
       "name": "Weather forecast",
       "difficulty": 2,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Will it rain tomorrow afternoon?"
@@ -1164,7 +1165,8 @@
         "Internet"
       ],
       "evidence": [
-        "tests/productivity.test.cjs"
+        "tests/productivity.test.cjs",
+        "scripts/live-actions-check.cjs"
       ]
     },
     {
@@ -1388,7 +1390,7 @@
       "name": "Quick note",
       "difficulty": 1,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Note that I need to finish the physics assignment.",
@@ -1404,7 +1406,8 @@
       "limitations": "Saved at once as a dated line in Documents\\Talby notes.md and read back; \"Show my notes\" lists the newest ten, \"Open my notes\" opens the file.",
       "dependencies": [],
       "evidence": [
-        "tests/quick-notes.test.cjs"
+        "tests/quick-notes.test.cjs",
+        ".github/workflows/native-smoke.yml"
       ]
     },
     {
@@ -2969,7 +2972,7 @@
       "name": "Verify a claim across sources",
       "difficulty": 3,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Fact-check that the Great Wall of China is visible from space.",
@@ -2983,7 +2986,8 @@
       "limitations": "Sources come from Wikipedia’s free API (only the topic is sent); the person’s own AI (free cloud or on this PC) writes the brief citing [1], [2] with links. Without AI the sources’ opening lines are shown, cited. Wikipedia only for now: no news sites or live web.",
       "dependencies": [],
       "evidence": [
-        "tests/research.test.cjs"
+        "tests/research.test.cjs",
+        "scripts/live-actions-check.cjs"
       ]
     },
     {
@@ -2993,7 +2997,7 @@
       "name": "Multi-source research",
       "difficulty": 3,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Research the history of the euro using several reliable sources."
@@ -3006,7 +3010,8 @@
       "limitations": "Sources come from Wikipedia’s free API (only the topic is sent); the person’s own AI (free cloud or on this PC) writes the brief citing [1], [2] with links. Without AI the sources’ opening lines are shown, cited. Wikipedia only for now: no news sites or live web.",
       "dependencies": [],
       "evidence": [
-        "tests/research.test.cjs"
+        "tests/research.test.cjs",
+        "scripts/live-actions-check.cjs"
       ]
     },
     {
@@ -3016,7 +3021,7 @@
       "name": "Cited research summary",
       "difficulty": 3,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Create a research brief with source links about solar panels."
@@ -3029,7 +3034,8 @@
       "limitations": "Sources come from Wikipedia’s free API (only the topic is sent); the person’s own AI (free cloud or on this PC) writes the brief citing [1], [2] with links. Without AI the sources’ opening lines are shown, cited. Wikipedia only for now: no news sites or live web.",
       "dependencies": [],
       "evidence": [
-        "tests/research.test.cjs"
+        "tests/research.test.cjs",
+        "scripts/live-actions-check.cjs"
       ]
     },
     {
