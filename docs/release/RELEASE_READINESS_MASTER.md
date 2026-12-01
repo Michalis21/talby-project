@@ -2,7 +2,7 @@
 
 Single source of truth for release readiness. Re-scored 01 December 2026 against r7.3 on GitHub (1.0.0-rc.47-dev.23). The CSV next to this file holds the same rows for sorting.
 
-**330 items.** Verified: 91, Implemented: 170, In progress: 4, Not started: 27, Blocked: 38.
+**330 items.** Verified: 91, Implemented: 171, In progress: 4, Not started: 26, Blocked: 38.
 
 **Readiness score:** 64% overall, 80% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 58, of which Blocked 9 (owner or guardian actions).
 
@@ -10,7 +10,7 @@ Single source of truth for release readiness. Re-scored 01 December 2026 against
 |---|---|---|---|---|---|
 | P0 | 66 | 46 | 3 | 0 | 9 |
 | P1 | 20 | 112 | 1 | 4 | 6 |
-| P2 | 5 | 12 | 0 | 23 | 23 |
+| P2 | 5 | 13 | 0 | 22 | 23 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
 
@@ -18,8 +18,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 ## Changes in this re-score (r7.3 on GitHub (1.0.0-rc.47-dev.23))
 
-- CAT-A109: Not started → Verified
-- CAT-A111: Not started → Implemented
+- CAT-A029: Not started → Implemented
 
 
 ## Repository & source control
@@ -269,7 +268,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A026 | Snap a window right (e.g. "Put this window on the right.") | P0 | Implemented | tests/window-control.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Uses the connected-window flow: the window must be granted in Access & extensions first. |
 | CAT-A027 | Show open windows (e.g. "Show my open windows.") | P0 | Verified | CI 1 Dec (native-smoke.yml, scripts/live-actions-check.cjs): the catalogue phrase goes through the real parser, window-control executor and TalbySystemHost on windows-latest, and Windows reads the state back; passed in English and Greek on a real Notepad window; lists app names only, never window titles |  | Live run on Windows in EN and EL with permission prompt where relevant | Lists app names only, not window titles, because titles can hold private text. Live Windows check pending. |
 | CAT-A028 | Open a website (e.g. "Open YouTube.") | P0 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Allow-listed destinations handed to the browser; page load not read back. |
-| CAT-A029 | Open a website by description (e.g. "Open the website where I manage my projects.") | P2 | Not started | registry: NOT STARTED |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
+| CAT-A029 | Open a website by description (e.g. "Open the website where I manage my projects.") | P2 | Implemented | src/core/site-finder.cjs (PR #21): reads Chrome, Edge and Brave bookmarks locally, ranks by purpose (projects, email, code, learning…) and words, opens only a clear fit, otherwise lists or suggests; tests/site-finder.test.cjs |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A030 | Search for an installed application (e.g. "Find Photoshop on my computer.") | P0 | Verified | CI 1 Dec (native-smoke.yml, scripts/live-actions-check.cjs): "Do I have Notepad?" and "Έχω το Notepad;" read the real Start menu and Windows folders |  | Live run on Windows in EN and EL with permission prompt where relevant | Looks through Start menu shortcuts (yours and all users’). Some Microsoft Store apps don’t appear there. Finding doesn’t open the app; opening uses the supported app list. Live Windows check pending. |
 | CAT-A031 | Open Windows Settings (e.g. "Open my settings.") | P0 | Verified | CI 1 Dec (native-smoke.yml, scripts/live-actions-check.cjs): English and Greek requests open exactly ms-settings: through the production executor |  | Live run on Windows in EN and EL with permission prompt where relevant | Opens one of 23 fixed Windows Settings pages (home, sound, display, update, privacy and others). Opening a page changes nothing by itself. |
 | CAT-A032 | Adjust system volume (e.g. "Set my volume to 40 percent.") | P0 | Implemented | CI 1 Dec (native-smoke.yml, scripts/live-actions-check.cjs): with no speaker on the runner Talby says "No speakers or headphones are active" and claims no level; tests/system-controls.test.cjs covers the read-back. Needs a PC with speakers |  | Live run on Windows in EN and EL with permission prompt where relevant | Read-back in helper; live Windows check pending. |

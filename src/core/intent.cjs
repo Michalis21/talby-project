@@ -5,6 +5,7 @@ const {parseClipboardCommand,validateClipboardStep}=require('./clipboard-tools.c
 const {parseScreenshotCommand,validateScreenshotStep}=require('./screenshots.cjs');
 const {parseScreenTextCommand,validateScreenTextStep}=require('./screen-text.cjs');
 const {parseNotesCommand,validateNotesStep}=require('./quick-notes.cjs');
+const {parseSiteFind,validateSiteFindStep}=require('./site-finder.cjs');
 const {parseResearchCommand,validateResearchStep}=require('./research.cjs');
 const {parseFileCommand,validateFileStep}=require('./file-operations.cjs');
 const {parseDocumentAsk,validateDocumentAsk}=require('./document-ask.cjs');
@@ -192,6 +193,8 @@ function parseIntent(raw) {
   if(/^(?:(?:skip|next track|next song) (?:on )?spotify|επομενο τραγουδι στο spotify)$/.test(s))return {type:'spotify-media',action:'next'};
   if(/^(?:(?:previous track|previous song) (?:on )?spotify|προηγουμενο τραγουδι στο spotify)$/.test(s))return {type:'spotify-media',action:'previous'};
   const spotify=parseSpotifyLookup(clean);if(spotify)return spotify;
+  // "Open the website where I manage my projects" looks through the person's bookmarks.
+  const siteFind=parseSiteFind(clean);if(siteFind)return validateSiteFindStep(siteFind);
   const siteSearch=parseSiteSearch(clean);if(siteSearch)return siteSearch;
   // Copied text and screenshots come before notes: "make a note from what I copied".
   const clipHistory=parseClipboardHistory(clean);if(clipHistory)return validateClipHistoryStep(clipHistory);
@@ -314,6 +317,7 @@ function validatePlanStep(step) {
   const screenshotStep=validateScreenshotStep(step);if(screenshotStep)return screenshotStep;
   const screenTextStep=validateScreenTextStep(step);if(screenTextStep)return screenTextStep;
   const notesStep=validateNotesStep(step);if(notesStep)return notesStep;
+  const siteFindStep=validateSiteFindStep(step);if(siteFindStep)return siteFindStep;
   const researchStep=validateResearchStep(step);if(researchStep)return researchStep;
   const fileStep=validateFileStep(step);if(fileStep)return fileStep;
   const personalStep=validateProductivityStep(step);if(personalStep)return personalStep;

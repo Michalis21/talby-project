@@ -61,6 +61,7 @@ OVR={ # id: (status, evidence)
  'CAT-A126':('Verified','src/core/research.cjs (PR #15): brief with [n] citations and source links; live on Windows CI, 4 sources in under 1 s'),
  'CAT-A109':('Verified','Write mode rewrite in place (PR #17): Talby copies the selection, your own AI rewrites it, and Talby types it over it; refused in terminals and password fields. Live on Windows CI in real Notepad with read-back, terminal refusal checked (scripts/live-actions-check.cjs)'),
  'CAT-A111':('Implemented','Write mode “save this as my writing style”: a 60-word description from a 30+ word sample, kept in settings without the sample, shown in Settings with Forget; shapes later writing and rewrites, never corrections (tests/write-mode.test.cjs)'),
+ 'CAT-A029':('Implemented','src/core/site-finder.cjs (PR #21): reads Chrome, Edge and Brave bookmarks locally, ranks by purpose (projects, email, code, learning…) and words, opens only a clear fit, otherwise lists or suggests; tests/site-finder.test.cjs'),
 }
 NEW=[
  ('PKG-011','Installer, signing & updates','Installer download is small enough: the speech model downloads on first voice use instead of shipping inside','P1','Not required','Verified','PC r6.4: installer 217 MB, portable 192 MB (speech model removed from extraResources); dist:offline keeps a full build','','Installer under 250 MB','Abandoned downloads'),

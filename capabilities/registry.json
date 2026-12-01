@@ -700,16 +700,24 @@
       "name": "Open a website by description",
       "difficulty": 2,
       "permission": "low",
-      "status": "NOT STARTED",
+      "status": "IMPLEMENTED",
       "examples": {
         "en": [
-          "Open the website where I manage my projects."
+          "Open the website where I manage my projects.",
+          "Open the site I use for invoices."
+        ],
+        "el": [
+          "Άνοιξε τη σελίδα όπου οργανώνω τα έργα μου"
         ]
       },
-      "expect": null,
-      "limitations": null,
+      "expect": {
+        "type": "site-find"
+      },
+      "limitations": "Looks through Chrome, Edge and Brave bookmarks on this PC (read locally, nothing sent). Opens a site only when one clearly fits; otherwise lists up to three, or names common sites without opening any. Not browser history yet.",
       "dependencies": [],
-      "evidence": []
+      "evidence": [
+        "tests/site-finder.test.cjs"
+      ]
     },
     {
       "id": 30,
