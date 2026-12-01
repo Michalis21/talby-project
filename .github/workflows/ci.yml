@@ -37,12 +37,12 @@ jobs:
       ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
       TALBY_SPEECH_TEST_ROOT: ${{ github.workspace }}/.test-work
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
@@ -73,8 +73,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -101,7 +101,7 @@ jobs:
     env:
       TALBY_SPEECH_TEST_ROOT: ${{ github.workspace }}\.test-work
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event_name == 'pull_request' && github.head_ref || github.ref }}
       - name: Use a long temp path
@@ -110,11 +110,11 @@ jobs:
         run: |
           echo "TEMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
           echo "TMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
@@ -152,7 +152,7 @@ jobs:
           echo "::notice::Rebuilt Windows helpers were committed to $HEAD_REF."
       - name: Upload rebuilt helpers
         if: steps.helpers.outputs.stale == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: windows-helpers
           retention-days: 7
@@ -172,7 +172,7 @@ jobs:
         run: npm run dist
       - name: Upload installer and portable app
         if: github.event_name == 'workflow_dispatch' && inputs.package
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: talby-windows-unsigned
           retention-days: 3
