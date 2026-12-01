@@ -320,6 +320,14 @@
     "offline": false
   },
   {
+    "id": "site-find",
+    "title": "Open a site by description",
+    "example": "Open the website where I manage my projects",
+    "greek": "Άνοιξε τη σελίδα όπου οργανώνω τα έργα μου",
+    "permission": "Reads your browser bookmarks on this PC; nothing is sent anywhere",
+    "offline": true
+  },
+  {
     "id": "export",
     "title": "Export a conversation",
     "example": "Export conversation",
