@@ -2717,7 +2717,7 @@
       "name": "Correct dictated words",
       "difficulty": 2,
       "permission": "privacy",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Replace the last sentence with I will be there at five.",
@@ -2726,12 +2726,13 @@
         ]
       },
       "expect": null,
-      "limitations": "Said with the dictation or Write shortcut right after Talby typed (within 10 minutes, same window). Talby selects back only what it typed, reads the selection and changes it only if it still matches; otherwise nothing changes. Last sentence, last word or the whole last dictation. English phrases. Live Windows check pending.",
+      "limitations": "Said with the dictation or Write shortcut right after Talby typed (within 10 minutes, same window). Talby selects back only what it typed, reads the selection and changes it only if it still matches; otherwise nothing changes. Last sentence, last word or the whole last dictation. English phrases.",
       "dependencies": [
         "TalbySystemHost.exe"
       ],
       "evidence": [
-        "tests/dictation-corrections.test.cjs"
+        "tests/dictation-corrections.test.cjs",
+        "scripts/live-actions-check.cjs"
       ]
     },
     {
@@ -3137,16 +3138,26 @@
       "name": "Research report with sources",
       "difficulty": 4,
       "permission": "low",
-      "status": "NOT STARTED",
+      "status": "IMPLEMENTED",
       "examples": {
         "en": [
-          "Research this topic and create a detailed report with sources."
+          "Research the history of the euro and create a detailed report with sources.",
+          "Write a research report about the Roman Empire."
         ]
       },
-      "expect": null,
-      "limitations": null,
-      "dependencies": [],
-      "evidence": []
+      "expect": {
+        "type": "research",
+        "mode": "report"
+      },
+      "limitations": "Built from up to six Wikipedia articles (only the topic is sent); your own AI writes Overview, Key facts, Different views and Summary with [n] citations. Saved as a new Markdown file in Documents\\Talby reports, never overwriting. Without AI the report holds the sources’ own opening lines. Wikipedia only: no news or live web. Live Windows check pending.",
+      "dependencies": [
+        "Wikipedia API",
+        "Internet",
+        "AI provider (cloud or on-device)"
+      ],
+      "evidence": [
+        "tests/research.test.cjs"
+      ]
     },
     {
       "id": 132,

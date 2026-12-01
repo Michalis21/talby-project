@@ -9,7 +9,7 @@
 const {personalReason}=require('./free-eligibility.cjs');
 
 const UA='Talby/1.0 (desktop assistant; librys2026@gmail.com)';
-const MAX_SOURCES=4,EXTRACT_CHARS=1100;
+const MAX_SOURCES=4,EXTRACT_CHARS=1100,REPORT_SOURCES=6,REPORT_CHARS=2200;
 const fold=t=>String(t).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
 
 // Input is accent-free lower case; raw keeps the person's casing for the topic.
@@ -27,19 +27,25 @@ function parseResearchCommand(s,raw=s){
     if(mode==='verify'&&/\b(?:is|are) (?:still )?(?:open|running|installed|on|off|charging|plugged in|connected|muted|playing|done|finished|ready)$|\b(?:my|i|me|this pc|this computer)\b/i.test(topic))return null;
     // Wikipedia isn't news: today's events keep the honest "search the web" answer.
     if(/\b(?:latest|today'?s?|todays|news|current(?:ly)?|right now|this (?:week|month|morning)|recent(?:ly)?|breaking|σημερα|ειδησεις|τελευταια)\b/i.test(fold(topic)))return null;
+    // "A report on my meeting" is the person's own material, not public research.
+    if(mode==='report'&&/\b(?:my|our|we|us|me|i)\b/i.test(topic))return null;
     if(topic.length>160)return {type:'clarify',message:'Give me a shorter topic, up to about 20 words.'};
     return {type:'research',mode,topic};
   };
   return take(/^(?:(?:check|verify)(?: whether| if)|fact[- ]check(?: whether| if| that)?) (.+)$/,'verify')
+    ||take(/^(?:create|make|write|give me|prepare)(?: me)? an? (?:detailed |full |in-depth |long |proper )?research report(?: with (?:sources|source links|citations))? (?:on|about|of) (.+)$/,'report')
+    ||take(/^(?:create|make|write|give me|prepare)(?: me)? an? (?:detailed |full |in-depth |long |proper )?report with (?:sources|source links|citations) (?:on|about|of) (.+)$/,'report')
+    ||take(/^(?:create|make|write|give me|prepare)(?: me)? an? (?:detailed |full |in-depth |long |proper )?report (?:on|about|of) (.+?) with (?:sources|source links|citations)$/,'report')
+    ||take(/^(?:research|look into) (.+?),? and (?:then )?(?:create|make|write|prepare|give me) an? (?:detailed |full |in-depth )?report(?: with (?:sources|source links|citations))?$/,'report')
     ||take(/^(?:what do (?:reliable )?sources say about|find (?:reliable )?sources (?:on|about|for)) (.+)$/,'brief')
     ||take(/^(?:research|look into|read up on)(?: this(?: topic| subject)?:)? (.+)$/,'brief')
-    ||take(/^(?:create|make|write|give me|prepare)(?: me)? an? (?:short |quick |cited )?research (?:brief|summary|report)(?: with (?:source )?links)? (?:on|about|of) (.+)$/,'brief')
+    ||take(/^(?:create|make|write|give me|prepare)(?: me)? an? (?:short |quick |cited )?research (?:brief|summary)(?: with (?:source )?links)? (?:on|about|of) (.+)$/,'brief')
     ||take(/^(?:ερευνησε|ψαξε πηγες για|βρες πηγες για) (.+)$/,'brief')
     ||take(/^(?:ελεγξε αν|επιβεβαιωσε αν|ισχυει οτι) (.+)$/,'verify');
 }
 function validateResearchStep(step){
   if(!step||step.type!=='research')return null;
-  if(!['brief','verify'].includes(step.mode)||typeof step.topic!=='string'||!step.topic.trim()||step.topic.length>160||/[\x00-\x1f]/.test(step.topic)||Object.keys(step).some(k=>!['type','mode','topic'].includes(k)))throw new Error('Give a research topic of up to 160 characters.');
+  if(!['brief','verify','report'].includes(step.mode)||typeof step.topic!=='string'||!step.topic.trim()||step.topic.length>160||/[\x00-\x1f]/.test(step.topic)||Object.keys(step).some(k=>!['type','mode','topic'].includes(k)))throw new Error('Give a research topic of up to 160 characters.');
   return {type:'research',mode:step.mode,topic:step.topic.trim()};
 }
 
@@ -49,35 +55,38 @@ async function getJSON(fetchFn,url,signal){
   return response.json();
 }
 // Up to four Wikipedia articles for the topic, each with its opening section.
-async function findSources(topic,{fetch:fetchFn,signal,greek=/[Ͱ-Ͽ]/.test(topic)}){
+async function findSources(topic,{fetch:fetchFn,signal,greek=/[Ͱ-Ͽ]/.test(topic),limit=MAX_SOURCES,chars=EXTRACT_CHARS}){
   const host=`https://${greek?'el':'en'}.wikipedia.org/w/api.php`;
-  const q=new URLSearchParams({action:'query',list:'search',srsearch:topic,srlimit:String(MAX_SOURCES),srprop:'',format:'json',formatversion:'2'});
+  const q=new URLSearchParams({action:'query',list:'search',srsearch:topic,srlimit:String(limit),srprop:'',format:'json',formatversion:'2'});
   const found=(await getJSON(fetchFn,`${host}?${q}`,signal))?.query?.search||[];
-  const ids=found.map(r=>r.pageid).filter(Number.isInteger).slice(0,MAX_SOURCES);
+  const ids=found.map(r=>r.pageid).filter(Number.isInteger).slice(0,limit);
   if(!ids.length)return [];
   const p=new URLSearchParams({action:'query',prop:'extracts|info',exintro:'1',explaintext:'1',inprop:'url',pageids:ids.join('|'),format:'json',formatversion:'2'});
   const pages=(await getJSON(fetchFn,`${host}?${p}`,signal))?.query?.pages||[];
   const byId=new Map(pages.map(page=>[page.pageid,page]));
   return ids.map(id=>byId.get(id)).filter(page=>page&&typeof page.extract==='string'&&page.extract.trim()&&/^https:\/\/(?:en|el)\.wikipedia\.org\//.test(page.fullurl||''))
-    .map((page,i)=>({n:i+1,title:String(page.title).slice(0,200),url:page.fullurl,extract:page.extract.replace(/\s+/g,' ').trim().slice(0,EXTRACT_CHARS)}));
+    .map((page,i)=>({n:i+1,title:String(page.title).slice(0,200),url:page.fullurl,extract:page.extract.replace(/\s+/g,' ').trim().slice(0,chars)}));
 }
 
 function researchPrompt(a,sources){
   const list=sources.map(s=>`[${s.n}] ${s.title}\n${s.extract}`).join('\n\n');
   const task=a.mode==='verify'
     ?`Check this claim against the sources: "${a.topic}". Start with one verdict word: Supported, Not supported, or Unclear. Then explain in 2 to 4 sentences.`
-    :`Write a short research brief on "${a.topic}": 4 to 7 sentences or bullet points covering the key facts.`;
+    :a.mode==='report'
+      ?`Write a detailed research report on "${a.topic}" in Markdown, 300 to 600 words, with these sections: "## Overview", "## Key facts", "## Different views and open questions" (only if the sources show any), and "## Summary".`
+      :`Write a short research brief on "${a.topic}": 4 to 7 sentences or bullet points covering the key facts.`;
   return `${task} Use only the numbered sources below and cite them like [1] or [2] after each fact. If the sources don't cover something, say so plainly. Don't add a source list; it is added for you.\n\nSources:\n${list}`;
 }
 const sourceList=sources=>'Sources:\n'+sources.map(s=>`[${s.n}] ${s.title} — ${s.url}`).join('\n');
 const firstSentences=(text,max=2)=>(text.match(/[^.!?]+[.!?]+(?:\s|$)/g)||[text]).slice(0,max).join('').trim();
 
 // deps: {fetch, ask(prompt, {signal})->string|null (null when no AI is available), signal}
-async function runResearch(action,{fetch:fetchFn,ask,signal}={}){
+async function runResearch(action,{fetch:fetchFn,ask,signal,saveReport,now=new Date()}={}){
   const a=validateResearchStep(action);
   const reason=personalReason(a.topic);
   if(reason)throw Object.assign(new Error('That looks personal, so Talby won’t send it to Wikipedia or an AI. Ask about a general topic instead.'),{notStarted:true,code:'personal'});
-  const sources=await findSources(a.topic,{fetch:fetchFn,signal});
+  const report=a.mode==='report';
+  const sources=await findSources(a.topic,{fetch:fetchFn,signal,...(report?{limit:REPORT_SOURCES,chars:REPORT_CHARS}:{})});
   if(!sources.length)return {message:`Wikipedia has no article that matches “${a.topic}”. Try fewer or simpler words, or say “Search the web for ${a.topic}”.`,kind:'research',evidence:{state:'unchanged',method:'wikipedia-sources'}};
   signal?.throwIfAborted();
   let written=null;
@@ -85,6 +94,7 @@ async function runResearch(action,{fetch:fetchFn,ask,signal}={}){
     try{written=await ask(researchPrompt(a,sources),{signal});}catch(error){if(signal?.aborted)throw error;written=null;}
   }
   const cited=typeof written==='string'&&/\[\d\]/.test(written)?written.trim():null;
+  if(report)return saveResearchReport(a,sources,cited,{saveReport,now});
   if(cited)return {message:`${cited}\n\n${sourceList(sources)}`,kind:'research',evidence:{state:'verified',method:'wikipedia-sources'}};
   // No AI (or an answer without citations): the sources speak for themselves.
   const lead=a.mode==='verify'?`I couldn’t check “${a.topic}” with AI right now, so here is what the sources say:`:`Here is what the sources say about “${a.topic}”:`;
@@ -92,4 +102,23 @@ async function runResearch(action,{fetch:fetchFn,ask,signal}={}){
   return {message:`${lead}\n${body}\n\n${sourceList(sources)}\n\nTurn on on-device AI or connect free AI for a written brief.`,kind:'research',evidence:{state:'verified',method:'wikipedia-sources'}};
 }
 
-module.exports={parseResearchCommand,validateResearchStep,findSources,researchPrompt,runResearch,UA};
+// A report is a Markdown file: title, a dated note on where it came from, the AI's sections
+// (or the sources' own opening lines without AI), and a linked source list.
+const safeFileName=topic=>String(topic).replace(/[<>:"/\\|?*\u0000-\u001f]/g,' ').replace(/\s+/g,' ').replace(/^[\s.]+|[\s.]+$/g,'').slice(0,80).trim()||'Research report';
+function reportMarkdown(a,sources,cited,now){
+  const date=now.toISOString().slice(0,10);
+  const title=a.topic.charAt(0).toUpperCase()+a.topic.slice(1);
+  const body=cited
+    ?cited.replace(/^#\s.*\n+/,'').trim()
+    :'## What the sources say\n\n'+sources.map(s=>`- ${firstSentences(s.extract,3)} [${s.n}]`).join('\n')+'\n\n_Written without AI: these are the sources’ own opening lines. Turn on on-device AI or connect free AI for a full report._';
+  return `# ${title}\n\n_Research report by Talby, ${date}. Built from ${sources.length} Wikipedia ${sources.length===1?'article':'articles'}; check important facts before relying on them._\n\n${body}\n\n## Sources\n\n${sources.map(s=>`${s.n}. [${s.title}](${s.url})`).join('\n')}\n`;
+}
+async function saveResearchReport(a,sources,cited,{saveReport,now}){
+  const markdown=reportMarkdown(a,sources,cited,now);
+  if(typeof saveReport!=='function')return {message:markdown,kind:'research',evidence:{state:'verified',method:'wikipedia-sources'}};
+  const saved=await saveReport(safeFileName(a.topic)+'.md',markdown);
+  const words=markdown.split(/\s+/).filter(Boolean).length;
+  return {message:`Saved your report on “${a.topic}” to Documents › Talby reports › ${saved.name} (${words} words, ${sources.length} sources${cited?'':', without AI'}).\n\n${markdown}`,kind:'research',evidence:{state:'verified',method:'wikipedia-sources'}};
+}
+
+module.exports={safeFileName,reportMarkdown,parseResearchCommand,validateResearchStep,findSources,researchPrompt,runResearch,UA};
