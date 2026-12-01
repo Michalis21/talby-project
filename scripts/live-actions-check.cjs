@@ -92,6 +92,30 @@ async function main(){
   }
   spawnSync('taskkill',['/IM','notepad.exe','/T','/F'],{stdio:'ignore'});
 
+  // Apps and websites through the production launcher: Talby opens Chrome from the person's
+  // words, then a separate helper read lists the window; the website check waits until
+  // Windows shows the page's own title, so the page really loaded.
+  {
+    const {WindowsApps}=require(path.join(root,'src/core/windows-apps.cjs'));
+    const apps=new WindowsApps({resources:path.join(root,'desktop')});
+    const chromeWindows=async()=>((await host.call({action:'apps'})).windows||[]).filter(w=>/^chrome$/i.test(w.app));
+    spawnSync('taskkill',['/IM','chrome.exe','/T','/F'],{stdio:'ignore'});await wait(800);
+    await check('CAT-A019','Open Chrome.','app',async intent=>{
+      const opened=await apps.open(await apps.prepare(intent.target));const seen=await chromeWindows();
+      if(!opened.verified||!seen.length)throw new Error(`launcher verified=${opened.verified}, Windows lists ${seen.length} Chrome windows`);
+      return {message:`Opened Chrome. Windows lists ${seen.length} Chrome window${seen.length===1?'':'s'}.`};});
+    await check('CAT-A028','Open YouTube in Chrome.','website',async intent=>{
+      if(intent.browser!=='chrome'||!/^https:\/\/www\.youtube\.com\//.test(intent.url))throw new Error('parsed '+JSON.stringify(intent));
+      await apps.open(await apps.prepare('chrome',intent.url));
+      const end=Date.now()+20000;let title='';
+      while(Date.now()<end){title=(await chromeWindows()).map(w=>w.title).find(t=>/YouTube/i.test(t))||'';if(title)break;await wait(400);}
+      if(!title)throw new Error('No Chrome window showed a YouTube title within 20 s.');
+      return {message:`Chrome window title read back: "${title.slice(0,60)}"`};});
+    await check('CAT-A020','Close Chrome.','window',async intent=>{
+      const r=await runWindowAction(intent,{host});if(r.evidence?.state!=='verified')throw new Error(r.message);return {message:r.message};});
+    spawnSync('taskkill',['/IM','chrome.exe','/T','/F'],{stdio:'ignore'});
+  }
+
   // Keyboard: English (US) is installed on every runner; a missing layout must say how to add it.
   await check('CAT-A040','Switch my keyboard to English.','system',async intent=>{
     const pad2=spawn('notepad.exe',[],{detached:true,stdio:'ignore'});pad2.unref();await wait(1500);
