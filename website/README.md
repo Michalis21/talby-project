@@ -18,6 +18,18 @@ Production build for a custom domain, once it is approved:
 SITE_URL=https://<domain> INDEXABLE=1 npm run deploy
 ```
 
+## Automatic deploys
+
+The `talby-site` Worker is connected to this repository with Cloudflare Workers Builds (Free plan, 3,000 build minutes a month). Every push to `main` that touches `website/` builds and deploys the site, so no PC is needed.
+
+| Setting | Value |
+| --- | --- |
+| Root directory | `website` |
+| Build command | `npm run build` |
+| Deploy command | `npx wrangler deploy` |
+
+The Worker name in Cloudflare must stay `talby-site`, matching `wrangler.jsonc`.
+
 `SITE_URL` sets canonical URLs, Open Graph URLs, the sitemap and security.txt. Without `INDEXABLE=1` every page is `noindex` and robots.txt disallows crawling, so a preview never competes with the real site in search.
 
 ## How it is put together
