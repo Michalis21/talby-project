@@ -187,3 +187,30 @@ jobs:
           path: |
             release/*.exe
             release/*.yml
+
+  windows-2022:
+    # Windows Server 2022 shares the Windows 10 21H2 code base (build 20348), so this is the
+    # closest hosted check for Windows 10 support (WIN-009). Runs after merges only, to save minutes.
+    name: Full suite on the Windows 10-era base (windows-2022)
+    if: github.event_name != 'pull_request'
+    runs-on: windows-2022
+    timeout-minutes: 30
+    env:
+      TALBY_SPEECH_TEST_ROOT: ${{ github.workspace }}\.test-work
+    steps:
+      - uses: actions/checkout@v7
+      - name: Use a long temp path
+        shell: bash
+        run: |
+          echo "TEMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
+          echo "TMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: Windows version
+        shell: pwsh
+        run: '[System.Environment]::OSVersion.VersionString; (Get-CimInstance Win32_OperatingSystem).Caption'
+      - name: Engine tests (including Windows-only)
+        run: npm test
