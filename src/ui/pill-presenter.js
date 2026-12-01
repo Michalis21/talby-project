@@ -32,7 +32,8 @@
     const message=String(state.message||''),dictation=state.dictation||null;
     const dictationLive=dictation?.active===true&&['listening','executing'].includes(state.state);
     const dictationError=state.state==='error'&&!!dictation?.last&&/Copy last dictation/.test(message);
-    const dictationDone=!dictationLive&&state.state==='idle'&&/^Typed \d+ words? into /u.test(message);
+    const rewriteDone=!dictationLive&&state.state==='idle'&&/^Rewrote your selection in /u.test(message);
+    const dictationDone=rewriteDone||!dictationLive&&state.state==='idle'&&/^Typed \d+ words? into /u.test(message);
     let mode=preview?'review':focus||browserApproval||policyApproval?'approval':capturing?'listening':dictationLive?(state.state==='executing'?'working':'listening'):phase==='starting'||phase==='transcribing'?'thinking':state.state==='executing'?'working':response?.status==='streaming'?'responding':pending||planReview?'approval':state.state==='error'?'error':state.requestPending?'thinking':dictationDone?'responding':response?'responding':'idle';
     const compact=mode==='idle'||state.interaction?.compact===true&&mode==='responding'&&response?.status!=='streaming'&&response?.status!=='interrupted'&&!state.requestPending;
     if(compact)mode='idle';
@@ -42,7 +43,7 @@
     const live=!compact&&mode==='listening'&&!preview&&state.voice?.live&&typeof state.voice.live.text==='string'?state.voice.live:null;
     const text=compact?'':live?live.text:fromDictation?message:errorText?errorText:preview?.text||policyApproval?.title||question?.text||pending?.question||response?.text||'';
     const id=live?'live:'+live.id:fromDictation?'dictation:'+message:errorText?'error:'+message:preview?'review:'+preview.id:policyApproval?'approval:'+policyApproval.id:pending?'question:'+pending.id+':'+(question?.id||pending.messageId||''):response?.id||'status';
-    return {mode,compact,text,id,live:!!live,response,pending,preview,focus,browserApproval,policyApproval,planReview,dictationError:mode==='error'&&dictationError,fromDictation,phase,complete:response?.status!=='streaming',canCancel:!!(state.requestPending||pending||planReview||policyApproval||browserApproval||state.state==='waiting'||['starting','capturing','transcribing'].includes(phase))};
+    return {mode,compact,text,id,live:!!live,response,pending,preview,focus,browserApproval,policyApproval,planReview,dictationError:mode==='error'&&dictationError,rewriteDone:fromDictation&&rewriteDone&&dictation?.original===true,fromDictation,phase,complete:response?.status!=='streaming',canCancel:!!(state.requestPending||pending||planReview||policyApproval||browserApproval||state.state==='waiting'||['starting','capturing','transcribing'].includes(phase))};
   }
   function safeLink(value){try{const url=new URL(value);return ['http:','https:'].includes(url.protocol)&&!url.username&&!url.password&&!/[\u0000-\u0020\u007f]/u.test(value)?url.href:null;}catch{return null;}}
   function createReveal({write,schedule,cancel,now,reduced=()=>false,onSettled=()=>{}}){

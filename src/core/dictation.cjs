@@ -358,6 +358,8 @@ class DictationSession {
   take(){const c=this.current;this.current=null;return c;}
   cancel(){this.current=null;}
   remember(text){this.last={text,at:this.now()};}
+  // The words a rewrite replaced, so the pill can offer them back (kept in memory only).
+  rememberOriginal(text){this.original={text,at:this.now()};}
 }
 
 function describeResult({typed,text,target,snippet,style}){

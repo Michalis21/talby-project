@@ -46,3 +46,11 @@ test('measured fitting shrinks an excerpt without cutting words or pretending th
   assert.deepEqual(fitExcerpt('a'.repeat(600),40,()=>true),{text:'',shortened:true});
   assert.deepEqual(fitExcerpt(source,260,()=>false),{text:'',shortened:true});
 });
+
+test('a finished rewrite shows in the pill with its original one click away',()=>{
+  const base={messages:[],voice:{phase:'wake'},mic:{state:'ready'},state:'idle',interaction:{},dictation:{active:false,original:true}};
+  const view=project({...base,message:'Rewrote your selection in Notepad (12 → 9 words). Ctrl+Z there undoes it.'});
+  assert.equal(view.mode,'responding');assert.equal(view.fromDictation,true);assert.equal(view.rewriteDone,true);assert.match(view.text,/^Rewrote your selection/);
+  assert.equal(project({...base,message:'Typed 4 words into Notepad.'}).rewriteDone,false);
+  assert.equal(project({...base,dictation:{active:false,original:false},message:'Rewrote your selection in Notepad (1 word). Ctrl+Z there undoes it.'}).rewriteDone,false);
+});

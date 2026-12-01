@@ -21,9 +21,13 @@ class ClipboardHistory{
   constructor({read,formats=()=>[],now=()=>Date.now()}){Object.assign(this,{read,formats,now});this.items=[];this.on=false;this.last=null;this.skipped=0;}
   start(){if(this.on)return false;this.on=true;this.items=[];this.skipped=0;try{this.last=this.read();}catch{this.last=null;}return true;}
   stop(){const was=this.on;this.on=false;this.items=[];this.last=null;this.skipped=0;return was;}
+  // While Talby itself borrows the clipboard (reading a selection to rewrite), nothing is
+  // recorded; on resume the restored clipboard counts as already seen.
+  pause(){this.paused=(this.paused||0)+1;}
+  resume(){this.paused=Math.max(0,(this.paused||0)-1);if(!this.paused&&this.on){try{this.last=this.read();}catch{}}}
   // Called once a second while on. Returns true when a new item was kept.
   poll(){
-    if(!this.on)return false;
+    if(!this.on||this.paused)return false;
     let text;try{text=this.read();}catch{return false;}
     if(typeof text!=='string'||text===this.last)return false;
     this.last=text;
