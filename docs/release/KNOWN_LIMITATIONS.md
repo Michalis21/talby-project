@@ -43,3 +43,8 @@
 
 ## Added in 1.0.0-rc.47-dev.22
 - **Hourly reminders** ring only between 08:00 and 22:00. "Tomorrow morning" and "tonight" use a default time, and Talby says which time it picked.
+
+## Added with the GitHub move (1 Dec, r7.3 source)
+- **Cloud builds aren't signed.** The installer the cloud builds is the same kind as the PC build, but Windows SmartScreen warns about it until a code-signing certificate exists (B-4).
+- **Voice runtime Python:** the bundled voice runtime uses CPython 3.12.10. That is the last 3.12 release with Windows installers, and newer 3.12 security fixes are source-only. Moving to 3.13 needs a review of the 3.12-specific WMI workaround in `audio/platform_support.py`.
+- **What the cloud can't prove:** real microphones and voices, your own apps (Spotify, Discord, Steam), graphics-card animation, high-DPI hardware and the tray menu click itself. Those stay in owner guide A-3 and A-4.

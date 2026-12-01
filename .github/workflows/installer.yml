@@ -2,7 +2,7 @@ name: Installer (Windows)
 
 # Builds the real unsigned NSIS installer on windows-latest, installs it on the runner's clean
 # account and checks what a new user gets (scripts/installed-check.cjs). Runs when packaging
-# could change, on pushes to main, and by hand. The installer is kept for 3 days.
+# could change (pull requests and main), and by hand. The installer is kept for 3 days.
 
 on:
   pull_request:
@@ -21,6 +21,19 @@ on:
       - '.github/workflows/installer.yml'
   push:
     branches: [main]
+    paths:
+      - 'package.json'
+      - 'package-lock.json'
+      - 'electron-builder*.cjs'
+      - 'scripts/**'
+      - 'audio/**'
+      - 'src/main.cjs'
+      - 'src/preload.cjs'
+      - 'src/core/profile-location.cjs'
+      - 'src/core/portable-instance.cjs'
+      - 'desktop/**'
+      - 'browser/**'
+      - '.github/workflows/installer.yml'
   workflow_dispatch:
 
 concurrency:

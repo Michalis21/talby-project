@@ -7,8 +7,16 @@ name: Native smoke (Windows)
 
 on:
   pull_request:
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'website/**'
   push:
     branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'website/**'
   workflow_dispatch:
 
 concurrency:
