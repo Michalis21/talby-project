@@ -35,6 +35,10 @@ Why: the cloud now proves installing, starting, single instance, quitting, unins
 13. (From r7.1) Say "wake me up at" a time 2 minutes from now and check it rings. Start a 5-minute timer, then say "pause the timer", "resume the timer" and "add 2 minutes to my timer". Say "max volume", then "turn it down a bit" (turn your speakers down first).
 14. (From r7.2) Ask by voice in Greek "Τι ώρα είναι;" and check that Talby answers on its own, without using AI. Type "anoixe to spotify". Say "Talby open Notepad" without a pause.
 15. (From r7.3) Say "remind me tonight at 8 to call Anna" and check that the reminder shows 20:00. Stay silent for 5 seconds after pressing the shortcut: Talby should type nothing. Ask "what's the weather in london".
+16. (New on GitHub, 1 Dec) Say "Turn Bluetooth off", then "Turn Bluetooth on", and check the Bluetooth tile in Quick Settings matches each time. The cloud machines have no radios, so this is the first real test. Don't try Wi-Fi off while something is downloading.
+17. (New on GitHub, 1 Dec) Take a screenshot of a web page, then say "Read the text in this screenshot" and "Find the screenshot that says" plus a word from that page. Then say "Copy the text from my screen" and paste it into Notepad.
+18. (New on GitHub, 1 Dec) With no on-device AI turned on and free AI connected, ask "What is the capital of France?". It should answer at once, with no 2.5 GB download message. Then ask "What is my bank address?": Talby should keep that on your PC and say why.
+19. (New on GitHub, 1 Dec) Say "Set my volume to 40 percent", "Mute my computer" and "How much battery do I have?" on a laptop. The cloud machines have no speakers or battery, so this is the first real check.
 
 Send back: "PC test done", the two voice start times, and anything that looked wrong. Nothing is uploaded and nothing is deleted.
 
