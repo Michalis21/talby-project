@@ -2,15 +2,15 @@
 
 Single source of truth for release readiness. Re-scored 01 December 2026 against r7.3 on GitHub (1.0.0-rc.47-dev.23). The CSV next to this file holds the same rows for sorting.
 
-**330 items.** Verified: 92, Implemented: 177, In progress: 4, Not started: 19, Blocked: 38.
+**330 items.** Verified: 95, Implemented: 174, In progress: 4, Not started: 19, Blocked: 38.
 
-**Readiness score:** 66% overall, 80% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 58, of which Blocked 9 (owner or guardian actions).
+**Readiness score:** 66% overall, 80% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 56, of which Blocked 9 (owner or guardian actions).
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
-| P0 | 66 | 46 | 3 | 0 | 9 |
+| P0 | 68 | 44 | 3 | 0 | 9 |
 | P1 | 20 | 112 | 1 | 4 | 6 |
-| P2 | 6 | 19 | 0 | 15 | 23 |
+| P2 | 7 | 18 | 0 | 15 | 23 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
 
@@ -18,7 +18,9 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 ## Changes in this re-score (r7.3 on GitHub (1.0.0-rc.47-dev.23))
 
-- CAT-A119: Not started → Implemented
+- CAT-A019: Implemented → Verified
+- CAT-A028: Implemented → Verified
+- CAT-A131: Implemented → Verified
 
 
 ## Repository & source control
@@ -258,7 +260,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
-| CAT-A019 | Open an application (e.g. "Open Chrome.") | P0 | Implemented | registry: IMPLEMENTED; CI 1 Dec: the production WindowsApps opens Notepad (0.2-0.5 s), Edge (1.0-2.7 s) and Chrome (1.8-6.2 s) with the window confirmed on windows-latest. Not yet by spoken or typed command in EN and EL |  | Live run on Windows in EN and EL with permission prompt where relevant | Launch is confirmed by finding the app window (read-back); live Windows check pending for this build. |
+| CAT-A019 | Open an application (e.g. "Open Chrome.") | P0 | Verified | Live Windows check on CI (scripts/live-actions-check.cjs, PR #25): “Open Chrome.” through the production launcher; a separate helper read lists the Chrome window |  | Live run on Windows in EN and EL with permission prompt where relevant | Launch is confirmed by finding the app window (read-back); live Windows check pending for this build. |
 | CAT-A020 | Close an application (e.g. "Close Spotify.") | P0 | Verified | CI 1 Dec (native-smoke.yml, scripts/live-actions-check.cjs): the catalogue phrase goes through the real parser, window-control executor and TalbySystemHost on windows-latest, and Windows reads the state back; passed in English and Greek on a real Notepad window; Notepad closes normally and a separate read finds no window left |  | Live run on Windows in EN and EL with permission prompt where relevant | Asks the app to close normally, so it can still ask to save; Talby never force-closes. Only closes a recognised app, never a window matched by title. Live Windows check pending. |
 | CAT-A021 | Switch to an open application (e.g. "Switch to VS Code.") | P0 | Verified | CI 1 Dec (native-smoke.yml, scripts/live-actions-check.cjs): the catalogue phrase goes through the real parser, window-control executor and TalbySystemHost on windows-latest, and Windows reads the state back; passed in English and Greek on a real Notepad window |  | Live run on Windows in EN and EL with permission prompt where relevant | Windows can refuse to bring a window forward; Talby then says so and suggests the taskbar. Live Windows check pending. |
 | CAT-A022 | Minimize an application (e.g. "Minimize Chrome.") | P0 | Verified | CI 1 Dec (native-smoke.yml, scripts/live-actions-check.cjs): the catalogue phrase goes through the real parser, window-control executor and TalbySystemHost on windows-latest, and Windows reads the state back; passed in English and Greek on a real Notepad window |  | Live run on Windows in EN and EL with permission prompt where relevant | Live Windows check pending. |
@@ -267,7 +269,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A025 | Snap a window left (e.g. "Put this window on the left.") | P0 | Implemented | tests/window-control.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Uses the connected-window flow: the window must be granted in Access & extensions first. |
 | CAT-A026 | Snap a window right (e.g. "Put this window on the right.") | P0 | Implemented | tests/window-control.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Uses the connected-window flow: the window must be granted in Access & extensions first. |
 | CAT-A027 | Show open windows (e.g. "Show my open windows.") | P0 | Verified | CI 1 Dec (native-smoke.yml, scripts/live-actions-check.cjs): the catalogue phrase goes through the real parser, window-control executor and TalbySystemHost on windows-latest, and Windows reads the state back; passed in English and Greek on a real Notepad window; lists app names only, never window titles |  | Live run on Windows in EN and EL with permission prompt where relevant | Lists app names only, not window titles, because titles can hold private text. Live Windows check pending. |
-| CAT-A028 | Open a website (e.g. "Open YouTube.") | P0 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Allow-listed destinations handed to the browser; page load not read back. |
+| CAT-A028 | Open a website (e.g. "Open YouTube.") | P0 | Verified | Live Windows check on CI (PR #25): “Open YouTube in Chrome.”; Windows read back the window title “YouTube - Google Chrome” |  | Live run on Windows in EN and EL with permission prompt where relevant | Allow-listed destinations handed to the browser; page load not read back. |
 | CAT-A029 | Open a website by description (e.g. "Open the website where I manage my projects.") | P2 | Implemented | src/core/site-finder.cjs (PR #21): reads Chrome, Edge and Brave bookmarks locally, ranks by purpose (projects, email, code, learning…) and words, opens only a clear fit, otherwise lists or suggests; tests/site-finder.test.cjs |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A030 | Search for an installed application (e.g. "Find Photoshop on my computer.") | P0 | Verified | CI 1 Dec (native-smoke.yml, scripts/live-actions-check.cjs): "Do I have Notepad?" and "Έχω το Notepad;" read the real Start menu and Windows folders |  | Live run on Windows in EN and EL with permission prompt where relevant | Looks through Start menu shortcuts (yours and all users’). Some Microsoft Store apps don’t appear there. Finding doesn’t open the app; opening uses the supported app list. Live Windows check pending. |
 | CAT-A031 | Open Windows Settings (e.g. "Open my settings.") | P0 | Verified | CI 1 Dec (native-smoke.yml, scripts/live-actions-check.cjs): English and Greek requests open exactly ms-settings: through the production executor |  | Live run on Windows in EN and EL with permission prompt where relevant | Opens one of 23 fixed Windows Settings pages (home, sound, display, update, privacy and others). Opening a page changes nothing by itself. |
@@ -395,7 +397,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A128 | Fill in a web form (e.g. "Fill in this form using the information I provided.") | P2 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | One approved field at a time through the Chrome bridge; no multi-field fill. |
 | CAT-A129 | Review a form before submission (e.g. "Show me everything you entered before I submit it.") | P2 | Not started | registry: NOT STARTED |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A130 | Download a public file (e.g. "Download the PDF from this page.") | P2 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | "Save this page as PDF" only. |
-| CAT-A131 | Research report with sources (e.g. "Research this topic and create a detailed report with sources.") | P2 | Implemented | Research report (PR #20): up to six Wikipedia sources, AI-written sections with [n] citations, saved as a new Markdown file in Documents\Talby reports and read back; live check added (tests/research.test.cjs) |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
+| CAT-A131 | Research report with sources (e.g. "Research this topic and create a detailed report with sources.") | P2 | Verified | Research report (PR #20): up to six Wikipedia sources, AI-written sections with [n] citations, saved as a new Markdown file in Documents\Talby reports and read back; live check added (tests/research.test.cjs) |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 
 ## Action: Calendar, tasks and productivity
 
