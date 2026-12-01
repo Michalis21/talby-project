@@ -50,7 +50,13 @@ async function main(){
       spawnSync('taskkill',['/IM',image,'/T','/F'],{stdio:'ignore'});await new Promise(r=>setTimeout(r,800));
       const t=performance.now();let ok=true,error;
       try{const prepared=await apps.prepare(target);const prepMs=performance.now()-t;const result=await apps.open(prepared);runs.push({ms:ms(performance.now()-t),prepareMs:ms(prepMs),verified:result?.verified!==false});}
-      catch(e){ok=false;error=e.message;runs.push({ms:ms(performance.now()-t),error});}
+      catch(e){
+        ok=false;error=e.message;const failedAt=performance.now()-t;
+        // Did a window appear later? Poll the production observer for up to 30 s more.
+        let appearedMs=null;const end=performance.now()+30000;
+        while(performance.now()<end){try{if((await apps.observe(target)).visible){appearedMs=ms(performance.now()-t);break;}}catch{}await new Promise(r=>setTimeout(r,250));}
+        runs.push({ms:ms(failedAt),error,windowAppearedAfterMs:appearedMs});
+      }
       if(!ok)break;
     }
     spawnSync('taskkill',['/IM',image,'/T','/F'],{stdio:'ignore'});
@@ -64,7 +70,7 @@ main().catch(error=>{out.error=error.message;}).finally(()=>{
   const lines=['## Real Windows timings','',
     `- Desktop helper round trip: ${row(out['desktop helper'])}`,`- System helper round trip: ${row(out['system helper'])}`,
     `- PowerShell per request: cold ${row(out.powershellCold)}; warm spare ${row(out.powershellWarm)}`,
-    ...Object.entries(out.openApp||{}).map(([t,r])=>`- Open ${t} (prepare + open + window check): ${r.map(x=>x.error?'error: '+x.error:`${x.ms} ms (prepare ${x.prepareMs} ms)`).join(' → ')}`)];
+    ...Object.entries(out.openApp||{}).map(([t,r])=>`- Open ${t} (prepare + open + window check): ${r.map(x=>x.error?`error after ${x.ms} ms (window appeared ${x.windowAppearedAfterMs===null?'never within 30 s':'at '+x.windowAppearedAfterMs+' ms'}): `+x.error:`${x.ms} ms (prepare ${x.prepareMs} ms)`).join(' → ')}`)];
   if(out.error)lines.push('','Error: '+out.error);
   const text=lines.join('\n');console.log(text);console.log(JSON.stringify(out));
   if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,text+'\n');
