@@ -4,6 +4,7 @@ const {parseWindowCommand,validateWindowStep}=require('./window-control.cjs');
 const {parseClipboardCommand,validateClipboardStep}=require('./clipboard-tools.cjs');
 const {parseScreenshotCommand,validateScreenshotStep}=require('./screenshots.cjs');
 const {parseScreenTextCommand,validateScreenTextStep}=require('./screen-text.cjs');
+const {parseNotesCommand,validateNotesStep}=require('./quick-notes.cjs');
 const {parseFileCommand,validateFileStep}=require('./file-operations.cjs');
 const {parseDocumentAsk,validateDocumentAsk}=require('./document-ask.cjs');
 const {parseSpeechCommand,validateSpeechStep}=require('./speech-output.cjs');
@@ -204,7 +205,9 @@ function parseIntent(raw) {
   const personal=parseTaskCommand(clean)||parseRecurring(clean)||parseRecurringManage(clean)||parseSnippetCommand(clean)||parseRepeat(clean);if(personal)return personal.type==='clarify'?personal:validateProductivityStep(personal);
   const weather=parseWeatherCommand(clean);if(weather)return validateWeatherStep(weather);
   const media=parseMediaCommand(clean);if(media)return validateMediaStep(media);
-  const note=s.match(/^(?:(?:save|make|create|write|take|jot down)(?:\s+(?:me|a|an|the|my)){0,3}\s+note|note:|σημειωση:|(?:αποθηκευσε|φτιαξε|γραψε|δημιουργησε|κρατα)(?: μου)?(?: μια| τη| την)? σημειωση)(?=\s|:|$)(?:\s*(?::|saying|that says|with the text))?\s*/);
+  const notes=parseNotesCommand(s);if(notes)return validateNotesStep(notes);
+  // "Note that …", "Jot down …", "Make a note that …": the words after are the note.
+  const note=s.match(/^(?:(?:save|make|create|write|take|jot down)(?:\s+(?:me|a|an|the|my)){0,3}\s+note|note(?=\s+that\s)|jot down(?=\s)|write down(?=\s)|note:|σημειωση:|(?:αποθηκευσε|φτιαξε|γραψε|δημιουργησε|κρατα)(?: μου)?(?: μια| τη| την)? σημειωση)(?=\s|:|$)(?:\s*(?::|saying|that says|with the text|that(?=\s)))?\s*/);
   if(note){const text=clean.slice(note[0].length).trim();return text?{type:'note',text}:{type:'clarify',message:'What would you like to save in your note?',clarification:{kind:'note'}};}
   // Pause, resume or add time to a running timer or alarm: "pause the timer", "add 5 minutes to my timer".
   const timerControl=parseTimerControl(durationNumbers(s));if(timerControl)return timerControl;
@@ -307,6 +310,7 @@ function validatePlanStep(step) {
   const clipboardStep=validateClipboardStep(step);if(clipboardStep)return clipboardStep;
   const screenshotStep=validateScreenshotStep(step);if(screenshotStep)return screenshotStep;
   const screenTextStep=validateScreenTextStep(step);if(screenTextStep)return screenTextStep;
+  const notesStep=validateNotesStep(step);if(notesStep)return notesStep;
   const fileStep=validateFileStep(step);if(fileStep)return fileStep;
   const personalStep=validateProductivityStep(step);if(personalStep)return personalStep;
   const weatherStep=validateWeatherStep(step);if(weatherStep)return weatherStep;
