@@ -89,8 +89,11 @@ test('"Do I have Notepad?" finds Store (AppX) apps and never says a built-in app
 });
 test('4b. a PDF request with no AI ready names the document, not the generic on-device AI hint',()=>{
   const main=require('node:fs').readFileSync(require('node:path').join(__dirname,'..','src','main.cjs'),'utf8');
-  assert.match(main,/intent\.deliver&&answerChoice\.model!=='cloud'&&localEngine\(\)\?\.installed\(\)!==true/);
+  assert.match(main,/intent\.deliver&&!useFree&&answerChoice\.model!=='cloud'&&localEngine\(\)\?\.installed\(\)!==true/);
   assert.match(main,/reason:'deliverable-needs-ai'/);
+  // With free AI connected, a request kept on this PC for privacy says why instead of a setup hint.
+  assert.match(main,/reason:'free-ai-private-'\+freeCheck\.reason/);
+  assert.match(main,/localAvailable:localEngine\(\)\?\.installed\(\)===true/);
 });
 test('"Do I have Notepad?" confirms built-in Windows apps from disk or the Store package when no Start entry lists them',async()=>{
   const {runAppSearch,BUILT_IN_SOURCES}=require('../src/core/installed-apps.cjs'),path=require('node:path'),fs=require('node:fs'),{makeTempDir,removeTempDir}=require('../scripts/safe-temp.cjs');

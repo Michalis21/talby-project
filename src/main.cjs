@@ -463,13 +463,17 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
     }
     const answerChoice=answerRoute(intent.text,gateway.snapshot(),{mode:db.settings.routeMode,manualRoute:db.settings.manualRoute,localReady:localEngine()?.installed()===true,localWarm:localWarm()});
     const history=intent.fromWrite?[]:currentChat().messages.slice(0,-1).filter(m=>['ai','ai-local'].includes(m.kind));
-    // The person's own free cloud AI: only for hard, general, non-personal questions, never in
+    // The person's own free cloud AI: only for general, non-personal questions that are hard or that
+    // no on-device AI can answer, never in
     // Local only or Manual, and never when Talby's own cloud already answers.
-    const freeCheck=freeEligibility({text:intent.text,history:cloudHistory(history),hard:isHardRequest(intent.text),fromClipboard:intent.fromClipboard===true,fromDocument:intent.fromDocument===true||intent.fromWrite===true,hasFile:Boolean(selectedFile)});
+    const freeCheck=freeEligibility({text:intent.text,history:cloudHistory(history),hard:isHardRequest(intent.text),localAvailable:localEngine()?.installed()===true,fromClipboard:intent.fromClipboard===true,fromDocument:intent.fromDocument===true||intent.fromWrite===true,hasFile:Boolean(selectedFile)});
     const useFree=useFreeCloud({usable:freeCloud?.usable()===true,mode:normalizeMode(db.settings.routeMode),answerChoice,check:freeCheck});
     if(answerChoice.route==='blocked'&&!useFree)throw Object.assign(new Error(intent.deliver?`Writing the content of a ${DELIVERABLE_FORMATS[intent.deliver.format]||'file'} needs AI, and none is available right now. ${answerChoice.message}`:answerChoice.message),{reason:answerChoice.reason,notStarted:true});
+    // Free AI is connected but this request must stay on this PC: say why, instead of the generic setup hint.
+    if(!useFree&&!intent.deliver&&answerChoice.model!=='cloud'&&freeCloud?.usable()===true&&localEngine()?.installed()!==true&&!['empty','simple-request','too-long'].includes(freeCheck.reason))
+      throw Object.assign(new Error('This looks personal or uses something from this PC, so Talby keeps it off the cloud. Turn on on-device AI in Account & plan (a one-time 2.5 GB download) to answer it privately here.'),{reason:'free-ai-private-'+freeCheck.reason,notStarted:true});
     // A document request with no AI ready says what is missing for the document, not the generic setup hint.
-    if(intent.deliver&&answerChoice.model!=='cloud'&&localEngine()?.installed()!==true)throw Object.assign(new Error(`Writing the content of a ${DELIVERABLE_FORMATS[intent.deliver.format]||'file'} needs AI, and none is available right now. Turn on on-device AI in Account & plan (a one-time 2.5 GB download) or sign in for cloud AI, then ask again.`),{reason:'deliverable-needs-ai',notStarted:true});
+    if(intent.deliver&&!useFree&&answerChoice.model!=='cloud'&&localEngine()?.installed()!==true)throw Object.assign(new Error(`Writing the content of a ${DELIVERABLE_FORMATS[intent.deliver.format]||'file'} needs AI, and none is available right now. Connect free AI for an instant answer, or turn on on-device AI in Account & plan (a one-time 2.5 GB download), then ask again.`),{reason:'deliverable-needs-ai',notStarted:true});
     runtime.set('thinking',answerChoice.model==='cloud'?(answerChoice.quality==='high'?'Thinking this through carefully…':'Asking cloud AI…'):'Thinking it through…');
     let cloudRoute=null;let answer,kind='ai-local',streamMessage=null;
     let patchTimer=null;
