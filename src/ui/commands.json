@@ -360,6 +360,14 @@
     "offline": false
   },
   {
+    "id": "search",
+    "title": "Open the top result",
+    "example": "Search for the Python asyncio docs and open the first result",
+    "greek": "Άνοιξε το πρώτο αποτέλεσμα για συνταγή μουσακά",
+    "permission": "DuckDuckGo receives the query and forwards your browser to the top result. Say “open the first result” right after a search",
+    "offline": false
+  },
+  {
     "id": "mic-off",
     "title": "Pause voice activation",
     "example": "Turn off microphone",

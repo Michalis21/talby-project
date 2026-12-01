@@ -27,7 +27,7 @@ const {createImageCodec}=require('./core/image-codec.cjs');
 const {runSpeech,speakableText,languageOf,pickVoice}=require('./core/speech-output.cjs');
 const {buildBriefing,planPrompt}=require('./core/planning.cjs');
 const {playerFollowup,rememberPlayer}=require('./core/player-followup.cjs');
-const {SITES:SEARCH_SITES,siteSearchURL}=require('./core/site-search.cjs');
+const {SITES:SEARCH_SITES,siteSearchURL}=require('./core/site-search.cjs');const {luckyURL}=require('./core/search-open.cjs');
 const {ClipboardHistory,runClipHistory}=require('./core/clipboard-history.cjs');
 const {SAFE:SCHEDULE_SAFE,runSchedule,dueSchedules,compareWatch,cleanSchedules}=require('./core/scheduled.cjs');
 const {runAppSearch}=require('./core/installed-apps.cjs');
@@ -596,7 +596,7 @@ async function prepareLocal(intent,signal){
       resource.target={label:appNames[intent.target],resourceId:intent.target,mode:'launch'};
     }
     if(['website','search'].includes(intent.type)&&intent.browser==='chrome'){
-      const url=intent.type==='search'?(intent.site?siteSearchURL(intent.site,intent.query):chromeSearchURL(intent.query)):intent.url;
+      const url=intent.type==='search'?(intent.lucky?luckyURL(intent.query,intent.site):intent.site?siteSearchURL(intent.site,intent.query):chromeSearchURL(intent.query)):intent.url;
       resource.app=await windowsApps.prepare('chrome',url,signal);
       resource.target={label:'Google Chrome',resourceId:'chrome',url,mode:'launch'};
     }
@@ -811,7 +811,8 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       if(intent.browser==='talby-chrome')return searchChrome(intent.query,{browser:browserBridge,resource,signal,checkPermission});
       const browser=resource?.app?'Chrome':'your default browser';
       if(resource?.app)await windowsApps.open(resource.app,signal,checkPermission);
-      else await shell.openExternal(intent.site?siteSearchURL(intent.site,intent.query):'https://www.google.com/search?q='+encodeURIComponent(intent.query));
+      else await shell.openExternal(intent.lucky?luckyURL(intent.query,intent.site):intent.site?siteSearchURL(intent.site,intent.query):'https://www.google.com/search?q='+encodeURIComponent(intent.query));
+      if(intent.lucky)return {message:'Opening the top '+(intent.site?SEARCH_SITES[intent.site].name+' ':'')+'result for “'+intent.query+'” in '+browser+'. If it isn’t the one you wanted, say “Search for '+intent.query+'” to see them all.',kind:'website',committed:true,commitMessage:'The browser was sent to the top result before cancellation completed.',evidence:{state:'handoff',method:'browser-url-handoff'}};
       return {message:'Sent a '+(intent.site?SEARCH_SITES[intent.site].name:'Google')+' search for “'+intent.query+'” to '+browser+'. Check the tab for results.',kind:'website',committed:true,commitMessage:'The search request was sent before cancellation completed.',evidence:{state:'handoff',method:'browser-url-handoff'}};
     }
     if(intent.type==='mic-off'){audioStop(true);return {message:'Microphone is off. Enable voice again in Settings.',kind:'voice'};}

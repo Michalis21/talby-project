@@ -75,6 +75,7 @@ OVR={ # id: (status, evidence)
  'CAT-A118':('Implemented','Summarize all open tabs (mode tabs): one or two sentences per page with sources; key-line fallback without AI (tests/compare-pages.test.cjs)'),
  'CAT-A127':('Implemented','"Compare these companies by features, pricing and limitations" compares the open pages by exactly those aspects (tests/compare-pages.test.cjs)'),
  'CAT-A165':('Implemented','Reviewed drafts in Write mode (src/core/write-mode.cjs reviewRequest): the draft is shown with one Type it in action and typed into the original window only when chosen; never sent (tests/write-mode.test.cjs, tests/pill-presenter.test.cjs)'),
+ 'CAT-A113':('Implemented','Open the top result (src/core/search-open.cjs): “search X and open the first result”, “open the first YouTube video for X”, “I’m feeling lucky” and a bare “open the first result” after a recent search go straight to the top result through DuckDuckGo’s fixed forwarding address; Maps, Images and News stay ordinary searches (tests/search-open.test.cjs)'),
 }
 NEW=[
  ('PKG-011','Installer, signing & updates','Installer download is small enough: the speech model downloads on first voice use instead of shipping inside','P1','Not required','Verified','PC r6.4: installer 217 MB, portable 192 MB (speech model removed from extraResources); dist:offline keeps a full build','','Installer under 250 MB','Abandoned downloads'),
