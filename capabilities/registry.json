@@ -2717,16 +2717,22 @@
       "name": "Correct dictated words",
       "difficulty": 2,
       "permission": "privacy",
-      "status": "NOT STARTED",
+      "status": "IMPLEMENTED",
       "examples": {
         "en": [
-          "Replace the last sentence with this one."
+          "Replace the last sentence with I will be there at five.",
+          "Scratch that.",
+          "Replace the last word with Thursday."
         ]
       },
       "expect": null,
-      "limitations": null,
-      "dependencies": [],
-      "evidence": []
+      "limitations": "Said with the dictation or Write shortcut right after Talby typed (within 10 minutes, same window). Talby selects back only what it typed, reads the selection and changes it only if it still matches; otherwise nothing changes. Last sentence, last word or the whole last dictation. English phrases. Live Windows check pending.",
+      "dependencies": [
+        "TalbySystemHost.exe"
+      ],
+      "evidence": [
+        "tests/dictation-corrections.test.cjs"
+      ]
     },
     {
       "id": 111,

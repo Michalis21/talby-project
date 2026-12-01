@@ -129,7 +129,7 @@ test('rewrite in place reads the selection safely and never from terminals or pa
   // The checks run before any key is pressed.
   assert.ok(copy.indexOf('FocusedIsPassword')<copy.indexOf('SideEffectStarted=true'));
   for(const app of ['WindowsTerminal','cmd','powershell','pwsh','wsl','putty'])assert.match(host,new RegExp('"'+app+'"'));
-  assert.match(host,/"copy-selection"\}/);
+  assert.match(host,/"copy-selection"[,}]/);
   const main=fs.readFileSync(path.join(__dirname,'../src/main.cjs'),'utf8');
   const borrow=main.slice(main.indexOf('async function copySelection'),main.indexOf('async function deliverWriting'));
   // The clipboard is always put back and clipboard history is paused while Talby borrows it.
