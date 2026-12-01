@@ -36,6 +36,16 @@ async function main(){
   record('Desktop shortcut is created',fs.existsSync(desktop)||fs.existsSync(path.join(process.env.PUBLIC||'C:\\Users\\Public','Desktop','Talby.lnk')));
   record('Installing does not create user data before the first start',!fs.existsSync(path.join(standardProfile,'talby.json')));
 
+  // 1b. The bundled voice runtime starts from the install folder (decoder, speech import, VAD, audio devices).
+  const voicePython=path.join(installDir,'resources','audio-runtime','python.exe'),worker=path.join(installDir,'resources','audio','worker.py');
+  if(fs.existsSync(voicePython)){
+    started=Date.now();
+    const check=spawnSync(voicePython,[worker,'--check'],{encoding:'utf8',windowsHide:true,timeout:120000,env:Object.fromEntries(Object.entries(process.env).filter(([k])=>!/^PYTHON(HOME|PATH)$/i.test(k)))});
+    report.timings.voiceCheckMs=Date.now()-started;
+    const line=(check.stdout||'').split(/\r?\n/).map(l=>{try{return JSON.parse(l);}catch{return null;}}).find(m=>m&&m.type==='check');
+    record('Bundled voice runtime starts: decoder, speech import and voice detection load',check.status===0&&line&&line.decoder===true&&line.speech_import===true&&line.vad===true,{status:check.status,ms:report.timings.voiceCheckMs,line,stderr:(check.stderr||'').slice(-300)||undefined});
+  }else record('Installer bundles the voice runtime',false,{missing:'resources/audio-runtime/python.exe'});
+
   // 2. The built-in native verification, run by the installed app in an isolated profile.
   const smokeProfile=path.join(work,'smoke-profile');
   spawnSync(process.execPath,[path.join(root,'scripts','build-window-fixture.cjs'),smokeProfile],{env:{...process.env,TALBY_TEST_WORK:work},stdio:'inherit'});
