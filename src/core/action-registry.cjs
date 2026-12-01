@@ -75,7 +75,7 @@ const definitions={
   'folder-create':['local-files','create','moderate',['folders.read','folders.create'],{folder:string(60),relative:string(240),text:string(6000)},['folder','relative','text'],'Exclusive create only, no overwrite/delete; sync and read back exact bytes.'],
   'browser-tabs':['chrome','read','low',['browser.grants.read'],{},[],'List only currently shared, unexpired tabs for this scope.'],
   'browser-read':['chrome','read','moderate',['browser.tab.read'],{tab:integer(1,20)},[],'Validate current shared URL, bounded page text and unique element references.'],
-  'browser-capture':['chrome','execute','moderate',['browser.workspace.open','browser.tab.read','files.picker.write'],{mode:choice(['open','read','brief','pdf']),tab:integer(1,20),url:string(2048)},['mode'],'Verify the named or shared page, then read its visible text or save a local PDF when requested.'],
+  'browser-capture':['chrome','execute','moderate',['browser.workspace.open','browser.tab.read','files.picker.write'],{mode:choice(['open','read','brief','pdf','ask']),tab:integer(1,20),url:string(2048),question:string(300)},['mode'],'Verify the named or shared page, then read its visible text, answer a question about it with your own AI, or save a local PDF when requested.'],
   'browser-click':['chrome','execute','high',['browser.tab.interact','browser.action.once'],{index:integer(1,80)},['index'],'Confirm dispatch to the approved current item; business outcome needs a fresh page read.'],
   'browser-type':['chrome','write','high',['browser.tab.interact','browser.action.once'],{index:integer(1,80),value:string(2000)},['index','value'],'Confirm allowed-field update; no Enter/Submit, and website autosave may occur.'],
   'browser-scroll':['chrome','execute','low',['browser.tab.read'],{direction:choice(['up','down'])},['direction'],'The extension reports whether the shared page moved.'],
@@ -273,7 +273,8 @@ function actionReview(value){
   }else if(type==='browser-capture'){
     review.target=action.url||'The explicitly shared Chrome page';
     review.data=action.mode==='pdf'?'Read the page and save a PDF with source excerpts at a location you choose.':contract.verification;
-    review.recipient=action.url?'Chrome will contact the named website. Page analysis happens on this device.':'Page analysis happens on this device.';
+    review.recipient=action.mode==='ask'?'Your own AI reads the page text to answer: on this PC when on-device AI is on, otherwise your free cloud AI (never for sign-in, mail, banking or health pages).':action.url?'Chrome will contact the named website. Page analysis happens on this device.':'Page analysis happens on this device.';
+    if(action.mode==='ask')review.data='Answer “'+action.question+'” from the shared page.';
     review.reversibility=action.mode==='pdf'?'The PDF is created as a new file. You can remove it from the chosen location.':'You can close any tab opened for this request.';
   }else if(type.startsWith('browser-')){
     review.target=action.index?'Item '+action.index+' on the explicitly shared Chrome page':'The explicitly shared Chrome page';

@@ -27,7 +27,13 @@ function pageExcerpts(text){
   return excerpts;
 }
 
-async function captureBrowserPage(action,{browser,resource,save,checkPolicy,signal}){
+// Pages that are usually private stay with on-device AI only.
+const PRIVATE_PAGE=/(?:^|\.)(?:mail\.|outlook\.|accounts?\.|login\.|signin\.|auth\.|bank|paypal\.com$|revolut\.com$|wise\.com$|health|patient|mychart|doctor|nhs\.uk$|gov\.)|(?:^|\.)(?:proton\.me|icloud\.com)$/i;
+function privatePage(url){try{const host=new URL(url).hostname;return PRIVATE_PAGE.test(host);}catch{return true;}}
+function pagePrompt(page,question){
+  return `Answer the question using only the web page below. Quote prices, dates and numbers exactly as the page writes them. If the page doesn't say, answer "The page doesn't say" and stop. Keep it short: a few sentences or a short list.\n\nQuestion: ${question}\n\nPage title: ${page.title}\nPage address: ${page.url}\nPage text:\n<<<\n${page.text.slice(0,14000)}\n>>>`;
+}
+async function captureBrowserPage(action,{browser,resource,save,checkPolicy,signal,ask}){
   const opened=action.url?await browser.openPage(action.url,resource.navigation,signal,checkPolicy):null;
   const opening=opened?{committed:true,commitMessage:'Chrome opened the verified page before cancellation.'}:{};
   if(action.mode==='open'){
@@ -48,6 +54,15 @@ async function captureBrowserPage(action,{browser,resource,save,checkPolicy,sign
     check();
     const evidence={state:'verified',method:'chrome-current-page'};
     if(action.mode==='read')return {...opening,message:browserReadMessage(page),kind:'browser',evidence};
+    if(action.mode==='ask'){
+      if(!page.text.trim())throw Object.assign(new Error('The shared page has no readable text. Open the article or sign in on the page, then try again.'),{notStarted:true});
+      let answer=null;
+      if(typeof ask==='function'){try{answer=await ask(pagePrompt(page,action.question),{signal,privateOnly:privatePage(page.url)});}catch(error){if(signal?.aborted)throw error;answer=null;}}
+      check();
+      if(typeof answer==='string'&&answer.trim())return {...opening,kind:'browser',evidence,message:`${answer.trim()}\n\nFrom: ${page.title}\n${page.url}`};
+      const lines=pageExcerpts(page.text);
+      return {...opening,kind:'browser',evidence,message:`${privatePage(page.url)?'This looks like a private page, so only on-device AI may read it. Turn on on-device AI to ask about it.':'No AI is available to answer that right now. Turn on on-device AI or connect free AI.'} Here are the page’s key lines instead:\n\n${lines.join('\n\n')||page.text.slice(0,600)}\n\nFrom: ${page.title}\n${page.url}`};
+    }
     const excerpts=pageExcerpts(page.text);
     if(!excerpts.length)throw Object.assign(new Error('The verified page has no readable text. Open the article or sign in on the page, then try again.'),{notStarted:true});
     if(action.mode==='brief'){
@@ -79,4 +94,4 @@ async function searchChrome(query,{browser,resource,signal,checkPermission}){
     commitMessage:'The search page opened before cancellation completed.',evidence:{state:'verified',method:'chrome-page-load'}};
 }
 
-module.exports={browserReadMessage,captureBrowserPage,searchChrome};
+module.exports={pagePrompt,privatePage,browserReadMessage,captureBrowserPage,searchChrome};

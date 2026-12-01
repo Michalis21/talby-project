@@ -433,8 +433,8 @@
   },
   {
     "id": "browser-capture",
-    "title": "Read or save a Chrome page",
-    "example": "Save the shared page as a PDF",
+    "title": "Ask about, read or save a Chrome page",
+    "example": "What are the key points of this article?",
     "greek": "Αποθήκευσε τη σελίδα ως PDF",
     "permission": "Use Talby Chrome or a shared tab and choose a save location for PDFs",
     "offline": false

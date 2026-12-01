@@ -645,7 +645,12 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       if(intent.type==='browser-capture'){
         runtime.activity=intent.mode==='pdf'?'report':'browser-read';
         runtime.set('executing',intent.url?'Opening and verifying the Chrome page…':'Reading the shared Chrome page…');
-        return captureBrowserPage(intent,{browser:browserBridge,resource,save:savePDFReport,checkPolicy:checkPermission,signal});
+        return captureBrowserPage(intent,{browser:browserBridge,resource,save:savePDFReport,checkPolicy:checkPermission,signal,ask:async(prompt,{signal:askSignal,privateOnly}={})=>{
+          runtime.set('executing','Answering from the page…');
+          if(localEngine()?.installed()===true){const answer=await localEngine().ask(prompt,[],askSignal||signal,{},()=>{});noteLocalUse();return answer;}
+          if(!privateOnly&&normalizeMode(db.settings.routeMode)!=='local'&&freeCloud?.usable()===true)return (await freeCloud.ask(prompt,[],askSignal||signal)).answer;
+          return null;
+        }});
       }
       const id=checkBrowserTarget(browserBridge,resource?.browser);
       browserBridge.select(id);
