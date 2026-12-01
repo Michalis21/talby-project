@@ -79,8 +79,11 @@ async function check(name,fn){
         await window.evaluate(w=>w.setMinimumSize(720,440));
         for(const [height,content] of [[768],[720],[688],[656],[640],[600],[560],[521,true],[482,true]]){
           await window.evaluate((w,[h,c])=>{if(c){w.setBounds({x:0,y:0,width:1366,height:768});w.setContentSize(1366,h);}else w.setBounds({x:0,y:0,width:1366,height:h});},[height,content]);
+          // Wait for layout to settle (resize, text-size transition) instead of a fixed delay: slower CI runners flaked here.
+          const measure=()=>win.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>{const t=document.getElementById('thread');r([innerHeight,t.scrollHeight,t.clientHeight]);}))));
           await win.waitForTimeout(350);
-          const size=await win.evaluate(()=>{const t=document.getElementById('thread');return [innerHeight,t.scrollHeight,t.clientHeight];});
+          let size=await measure();
+          for(let i=0;i<20;i++){await win.waitForTimeout(100);const next=await measure();if(next.join()===size.join())break;size=next;}
           if(size[1]>size[2]+1)over.push(`${textSize} ${size[0]}px window: ${size[1]-size[2]}px too tall`);
           if(process.env.TALBY_SHOTS&&height<=521)await win.screenshot({path:require('node:path').join(process.env.TALBY_SHOTS,`welcome-${textSize}-${height}.png`)});
         }

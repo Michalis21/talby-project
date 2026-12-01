@@ -2,13 +2,13 @@
 
 Single source of truth for release readiness. Re-scored 01 December 2026 against r7.3 on GitHub (1.0.0-rc.47-dev.23). The CSV next to this file holds the same rows for sorting.
 
-**330 items.** Verified: 70, Implemented: 182, In progress: 4, Not started: 36, Blocked: 38.
+**330 items.** Verified: 73, Implemented: 179, In progress: 4, Not started: 36, Blocked: 38.
 
-**Readiness score:** 60% overall, 76% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 74, of which Blocked 9 (owner or guardian actions).
+**Readiness score:** 60% overall, 77% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 71, of which Blocked 9 (owner or guardian actions).
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
-| P0 | 50 | 62 | 3 | 0 | 9 |
+| P0 | 53 | 59 | 3 | 0 | 9 |
 | P1 | 19 | 112 | 1 | 5 | 6 |
 | P2 | 1 | 8 | 0 | 31 | 23 |
 
@@ -18,8 +18,9 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 ## Changes in this re-score (r7.3 on GitHub (1.0.0-rc.47-dev.23))
 
-- REPO-010: Implemented → Verified
-- WIN-008: Not started → Implemented
+- WIN-001: Implemented → Verified
+- WIN-005: Implemented → Verified
+- WIN-008: Implemented → Verified
 
 
 ## Repository & source control
@@ -108,14 +109,14 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
-| WIN-001 | Single instance only | P0 | Implemented | src/main.cjs requestSingleInstanceLock |  | Second launch focuses the first | Duplicate assistants |
+| WIN-001 | Single instance only | P0 | Verified | CI 1 Dec (installer.yml): with the installed app running, a second launch hands over and exits in 0.3 s while the first keeps running |  | Second launch focuses the first | Duplicate assistants |
 | WIN-002 | Floating pill positions correctly on multiple monitors and on display change | P1 | Implemented | display-metrics-changed handler | PC with 2 monitors | Manual check | Pill off-screen |
 | WIN-003 | High-DPI (125%, 150%, 200%) renders crisply | P1 | Implemented | scripts/electron-dpi-check.cjs: real app at 125/150/200% scaling, 27/27 on r6.7 (simulated display). Needs a real high-DPI laptop | PC test | Screenshots at each scale | Blurry UI |
 | WIN-004 | Sleep, resume and lock pause and resume local services | P1 | Implemented | powerMonitor handlers | PC test | Resume check | Stuck mic |
-| WIN-005 | Tray menu Quit fully exits within 5 s | P0 | Implemented | CS: shutdown investigated; before-quit waits for bridge dispose | PC test | Measured exit time | Zombie processes |
+| WIN-005 | Tray menu Quit fully exits within 5 s | P0 | Verified | CI 1 Dec (installer.yml): installed app quits fully in 0.36-0.40 s through requestQuit, the same function the tray and File menu Quit call (quitFromMenu); the tray click itself is not automated | PC test | Measured exit time | Zombie processes |
 | WIN-006 | Focus and split real windows | P1 | Verified | PC: smoke focus and split verified r5.1 |  | Evidence recorded as described |  |
 | WIN-007 | Native desktop smoke passes | P0 | Verified | PC: smoke 155/157 r5.1 |  | r5.3 rerun |  |
-| WIN-008 | Clean start on a fresh Windows user profile | P0 | Implemented | CI 1 Dec: native smoke (--smoke-test) 157/157 on a fresh windows-latest account with a new isolated profile: real IPC, DPAPI, folder access, Chrome bridge protocol and window focus/split on an owned fixture. Dev Electron, not the installed app yet | Second Windows account or VM | First-run completes on a fresh profile | Broken first launch for every new user |
+| WIN-008 | Clean start on a fresh Windows user profile | P0 | Verified | CI 1 Dec (installer.yml): the NSIS build installed silently on a clean windows-latest account; first normal start creates the standard profile in 0.3 s and keeps running; the installed app passes the native smoke 157/157 on a fresh profile | Second Windows account or VM | First-run completes on a fresh profile | Broken first launch for every new user |
 | WIN-009 | Windows 10 22H2 and Windows 11 both supported or support stated | P1 | Not started |  |  | Test or statement | Support burden |
 | WIN-010 | Crash recovery restores the last conversation | P1 | Implemented | atomic-store tests |  | Kill test on PC | Data loss |
 
@@ -123,12 +124,12 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
-| PKG-001 | Proper installer (NSIS or MSIX) with Start menu entry and uninstaller | P0 | Verified | PC r6.4: npm run dist built Talby-Setup (217 MB) with Start menu entry and uninstaller; installed and opened on Mike's PC |  | Install, launch, uninstall on a clean VM | Unprofessional distribution |
+| PKG-001 | Proper installer (NSIS or MSIX) with Start menu entry and uninstaller | P0 | Verified | PC r6.4: npm run dist built Talby-Setup (217 MB) and installed on Mike's PC; CI 1 Dec: unsigned NSIS build installs silently on a clean account with Start menu and desktop shortcuts and an uninstaller (installer.yml) |  | Install, launch, uninstall on a clean VM | Unprofessional distribution |
 | PKG-002 | Executable code-signed with a trusted certificate | P0 | Blocked | Unsigned; SmartScreen will warn | Owner/guardian buys certificate or uses Azure Trusted Signing | signtool verify passes | SmartScreen blocks most users |
 | PKG-003 | Version information (product, company, file version) embedded | P1 | Implemented | electron-builder metadata, appId com.talby.desktop |  | File properties show values |  |
 | PKG-004 | Automatic updates with signature check | P1 | Implemented | src/core/updater.cjs: Ed25519-signed latest.json, SHA-512 check twice, newer versions only; tests/updater.test.cjs (10). Off until owner key and https feed (A-7, B-6) | Signing, hosting | Update from N-1 to N on a VM | Users stuck on buggy builds |
 | PKG-005 | Upgrade from an earlier version preserves chats and settings | P0 | Verified | CS: 0.2.11->0.2.12 preserved 131 messages / 3 chats |  | Repeat for 1.0 | Data loss |
-| PKG-006 | Uninstall removes the app and explains how to remove user data | P1 | Implemented | scripts/nsis/installer.nsh uninstall note says data was kept and where; deleteAppDataOnUninstall false; tests/installer-uninstall-note.test.cjs (r6.7). Needs Windows uninstall run | Installer | Uninstall leaves only documented AppData | Privacy complaints |
+| PKG-006 | Uninstall removes the app and explains how to remove user data | P1 | Implemented | CI 1 Dec: silent uninstall removes the app and both shortcuts and keeps talby.json (installer.yml). The note explaining where data was kept (scripts/nsis/installer.nsh) shows only in an interactive uninstall, which is not automated | Installer | Uninstall leaves only documented AppData | Privacy complaints |
 | PKG-007 | SHA-256 checksums published with each artifact | P1 | Implemented | SHA256.txt pattern exists |  | Checksum file per release | Tampered downloads |
 | PKG-008 | Microsoft Store submission prepared | P2 | Not started | MICROSOFT_STORE.md | Owner partner account | Package validated |  |
 | PKG-009 | Installed Talby finds an existing profile and offers to use it with a backup and no data loss | P0 | Implemented | src/core/profile-location.cjs; tests/profile-location.test.cjs (5); UI checks. Needs Mike to switch to D:\Talby-dev\current\profile on the PC |  | Existing conversations and memory open in the installed app | Lost user data on upgrade |

@@ -1,0 +1,67 @@
+name: Installer (Windows)
+
+# Builds the real unsigned NSIS installer on windows-latest, installs it on the runner's clean
+# account and checks what a new user gets (scripts/installed-check.cjs). Runs when packaging
+# could change, on pushes to main, and by hand. The installer is kept for 3 days.
+
+on:
+  pull_request:
+    paths:
+      - 'package.json'
+      - 'package-lock.json'
+      - 'electron-builder*.cjs'
+      - 'scripts/**'
+      - 'src/main.cjs'
+      - 'src/preload.cjs'
+      - 'src/core/profile-location.cjs'
+      - 'src/core/portable-instance.cjs'
+      - 'desktop/**'
+      - 'browser/**'
+      - '.github/workflows/installer.yml'
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: installer-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    name: Build, install, use and uninstall
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - name: Use a long temp path
+        shell: bash
+        run: |
+          echo "TEMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
+          echo "TMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Build the unsigned installer
+        run: npm run dist:installer
+      - name: Install, use and uninstall on this clean account
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem release -Filter 'Talby-Setup-*.exe' | Select-Object -First 1
+          if (-not $setup) { Write-Host '::error::No installer was built.'; exit 1 }
+          Write-Host ("Installer: {0} ({1:N0} MB)" -f $setup.Name, ($setup.Length / 1MB))
+          node scripts/installed-check.cjs $setup.FullName "$env:RUNNER_TEMP\talby-install" "$env:RUNNER_TEMP\installed-check.json"
+      - name: Upload the installer and report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: talby-installer-unsigned
+          retention-days: 3
+          if-no-files-found: ignore
+          path: |
+            release/Talby-Setup-*.exe
+            ${{ runner.temp }}/installed-check.json

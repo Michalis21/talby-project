@@ -24,7 +24,11 @@ OVR={ # id: (status, evidence)
  'REPO-007':('Verified','CI 1 Dec: restored scripts/check.cjs, preview.cjs, seal-*.cjs, release-acceptance.cjs, server/admin, docs/release-1.0, browser extension files (byte-exact to src/browser-resources.json) and tests/fixtures/desktop/WindowFixture.cs; the zip-only failures are gone'),
  'REPO-010':('Verified','CI 1 Dec: .github/workflows/ci.yml green on main (Linux engine/gateway/audio, Linux rendered UI and Electron, windows-latest helpers + full suite); stale C# helpers are rebuilt and committed by the Windows job'),
  'CORE-001':('Verified','CI windows-latest 1 Dec: 765/765, 0 skipped (every Windows-only test); Linux 748 pass, 17 Windows-only skips; PC 635/636 (r5.1)'),
- 'WIN-008':('Implemented','CI 1 Dec: native smoke (--smoke-test) 157/157 on a fresh windows-latest account with a new isolated profile: real IPC, DPAPI, folder access, Chrome bridge protocol and window focus/split on an owned fixture. Dev Electron, not the installed app yet'),
+ 'WIN-008':('Verified','CI 1 Dec (installer.yml): the NSIS build installed silently on a clean windows-latest account; first normal start creates the standard profile in 0.3 s and keeps running; the installed app passes the native smoke 157/157 on a fresh profile'),
+ 'WIN-001':('Verified','CI 1 Dec (installer.yml): with the installed app running, a second launch hands over and exits in 0.3 s while the first keeps running'),
+ 'WIN-005':('Verified','CI 1 Dec (installer.yml): installed app quits fully in 0.36-0.40 s through requestQuit, the same function the tray and File menu Quit call (quitFromMenu); the tray click itself is not automated'),
+ 'PKG-001':('Verified','PC r6.4: npm run dist built Talby-Setup (217 MB) and installed on Mike\'s PC; CI 1 Dec: unsigned NSIS build installs silently on a clean account with Start menu and desktop shortcuts and an uninstaller (installer.yml)'),
+ 'PKG-006':('Implemented','CI 1 Dec: silent uninstall removes the app and both shortcuts and keeps talby.json (installer.yml). The note explaining where data was kept (scripts/nsis/installer.nsh) shows only in an interactive uninstall, which is not automated'),
 }
 NEW=[
  ('PKG-011','Installer, signing & updates','Installer download is small enough: the speech model downloads on first voice use instead of shipping inside','P1','Not required','Verified','PC r6.4: installer 217 MB, portable 192 MB (speech model removed from extraResources); dist:offline keeps a full build','','Installer under 250 MB','Abandoned downloads'),
