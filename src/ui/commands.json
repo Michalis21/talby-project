@@ -216,6 +216,14 @@
     "offline": true
   },
   {
+    "id": "screen-text",
+    "title": "Read text on the screen",
+    "example": "Read the text on my screen",
+    "greek": "Διάβασε το κείμενο της οθόνης",
+    "permission": "Read on this PC by Windows; nothing is uploaded",
+    "offline": true
+  },
+  {
     "id": "timer",
     "title": "Set a timer",
     "example": "Set a timer for 1 hour and 20 minutes",

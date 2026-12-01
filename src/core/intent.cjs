@@ -3,6 +3,7 @@ const {parseSystemCommand,validateSystemStep}=require('./system-controls.cjs');
 const {parseWindowCommand,validateWindowStep}=require('./window-control.cjs');
 const {parseClipboardCommand,validateClipboardStep}=require('./clipboard-tools.cjs');
 const {parseScreenshotCommand,validateScreenshotStep}=require('./screenshots.cjs');
+const {parseScreenTextCommand,validateScreenTextStep}=require('./screen-text.cjs');
 const {parseFileCommand,validateFileStep}=require('./file-operations.cjs');
 const {parseDocumentAsk,validateDocumentAsk}=require('./document-ask.cjs');
 const {parseSpeechCommand,validateSpeechStep}=require('./speech-output.cjs');
@@ -193,6 +194,8 @@ function parseIntent(raw) {
   // Copied text and screenshots come before notes: "make a note from what I copied".
   const clipHistory=parseClipboardHistory(clean);if(clipHistory)return validateClipHistoryStep(clipHistory);
   const clip=parseClipboardCommand(s);if(clip)return clip.type==='clipboard'?validateClipboardStep(clip):clip;
+  // "Read the text in this screenshot" reads; "Take a screenshot" captures.
+  const reading=parseScreenTextCommand(s);if(reading)return reading.type==='clarify'?reading:validateScreenTextStep(reading);
   const shot=parseScreenshotCommand(s);if(shot)return validateScreenshotStep(shot);
   // Tasks, repeating reminders, snippets and "repeat that" (before one-off reminders and notes).
   const scheduled=parseSchedule(clean,parseIntent);if(scheduled)return scheduled.type==='clarify'?scheduled:validateScheduleStep(scheduled);
@@ -303,6 +306,7 @@ function validatePlanStep(step) {
   const windowStep=validateWindowStep(step);if(windowStep)return windowStep;
   const clipboardStep=validateClipboardStep(step);if(clipboardStep)return clipboardStep;
   const screenshotStep=validateScreenshotStep(step);if(screenshotStep)return screenshotStep;
+  const screenTextStep=validateScreenTextStep(step);if(screenTextStep)return screenTextStep;
   const fileStep=validateFileStep(step);if(fileStep)return fileStep;
   const personalStep=validateProductivityStep(step);if(personalStep)return personalStep;
   const weatherStep=validateWeatherStep(step);if(weatherStep)return weatherStep;
