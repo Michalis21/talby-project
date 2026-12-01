@@ -2804,16 +2804,25 @@
       "name": "Open search results",
       "difficulty": 1,
       "permission": "low",
-      "status": "NOT STARTED",
+      "status": "IMPLEMENTED",
       "examples": {
         "en": [
-          "Open the most relevant result."
+          "Open the most relevant result for noise cancelling headphones",
+          "Search for the Python asyncio docs and open the first result",
+          "Open the first YouTube video for lofi hip hop"
+        ],
+        "el": [
+          "Άνοιξε το πρώτο αποτέλεσμα για συνταγή μουσακά"
         ]
       },
-      "expect": null,
-      "limitations": null,
+      "expect": {
+        "type": "search"
+      },
+      "limitations": "Goes to the top result through DuckDuckGo’s forwarding address, so the pick is DuckDuckGo’s, not Google’s. “Open the most relevant result” on its own reuses a search from the last 10 minutes, otherwise Talby asks which search. Maps, Images and News searches have no single result to open. Opens in your browser, not in Talby Chrome.",
       "dependencies": [],
-      "evidence": []
+      "evidence": [
+        "tests/search-open.test.cjs"
+      ]
     },
     {
       "id": 114,

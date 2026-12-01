@@ -16,6 +16,7 @@ const {parseAppSearch,validateAppSearch}=require('./installed-apps.cjs');
 const {parseDeliverable,validateDeliverable}=require('./deliverables.cjs');
 const {parseSchedule,validateScheduleStep}=require('./scheduled.cjs');
 const {parseSiteSearch,SITES:SEARCH_SITES}=require('./site-search.cjs');
+const {parseSearchOpen,canOpenTop}=require('./search-open.cjs');
 const {parseClipboardHistory,validateClipHistoryStep}=require('./clipboard-history.cjs');
 const {parseWeatherCommand,validateWeatherStep}=require('./weather.cjs');
 const {parseMediaCommand,validateMediaStep}=require('./media-controls.cjs');
@@ -172,6 +173,8 @@ function parseIntent(raw) {
   const capturedOpen=clean.match(/^(?:hey|hi)\s+toby[, :]\s*(open (?:spotify|(?:google )?chrome|notepad|calculator)[.!?]*)$/i);
   if(capturedOpen)clean=capturedOpen[1];
   const desktopCommand=parseDesktopCommand(clean);if(desktopCommand)return desktopCommand.type==='clarify'?desktopCommand:validateDesktopStep(desktopCommand);
+  // “Search X and open the first result” goes straight to the top result.
+  const searchOpen=parseSearchOpen(clean);if(searchOpen)return searchOpen;
   const chromeSearch=parseChromeSearch(clean);if(chromeSearch)return chromeSearch;
   const subject=normalize(clean);
   if(/^(?:how (?:can|do) (?:i|we)|πως)(?:\s|$)/.test(subject)&&/\bchrome\b/.test(subject)&&/permission|access|προσβαση/.test(subject)){
@@ -349,7 +352,8 @@ function validatePlanStep(step) {
   if(step.type==='timer-control'&&['pause','resume','extend'].includes(step.op)&&Object.keys(step).every(k=>['type','op','minutes'].includes(k))&&(step.op==='extend'?Number.isInteger(step.minutes)&&step.minutes>=1&&step.minutes<=240:step.minutes===undefined))return step.op==='extend'?{type:step.type,op:'extend',minutes:step.minutes}:{type:step.type,op:step.op};
   if(step.type==='stopwatch'&&STOPWATCH_OPS.includes(step.op)&&Object.keys(step).length===2)return {type:'stopwatch',op:step.op};
   if(step.type==='search'&&typeof step.query==='string'&&step.query.trim()&&step.query.length<=1000&&
-    (step.browser===undefined||['chrome','talby-chrome'].includes(step.browser))&&(step.site===undefined||Object.hasOwn(SEARCH_SITES,step.site)&&step.browser!=='talby-chrome'&&step.query.length<=500))return {type:'search',query:step.query,...(step.site?{site:step.site}:{}),...(step.browser?{browser:step.browser}:{})};
+    (step.browser===undefined||['chrome','talby-chrome'].includes(step.browser))&&(step.site===undefined||Object.hasOwn(SEARCH_SITES,step.site)&&step.browser!=='talby-chrome'&&step.query.length<=500)&&
+    (step.lucky===undefined||step.lucky===true&&step.browser!=='talby-chrome'&&step.query.length<=500&&canOpenTop(step.site)))return {type:'search',query:step.query,...(step.site?{site:step.site}:{}),...(step.browser?{browser:step.browser}:{}),...(step.lucky?{lucky:true}:{})};
   throw new Error('This action is outside Talby’s supported tools.');
 }
 module.exports={WEBSITES,appNames,durationNumbers,durationFragment,parseOpenTarget,parseAppList,normalize,parseIntent,resolveSpotifyFollowup,validatePlanStep};

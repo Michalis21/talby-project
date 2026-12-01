@@ -1,6 +1,7 @@
 'use strict';
 
 const {parseIntent,resolveSpotifyFollowup}=require('./intent.cjs');
+const {resolveSearchFollowup}=require('./search-open.cjs');
 const {inspectLocalPlan,analyticsWorkflowGap}=require('./plans.cjs');
 const {actionContract,validateAction}=require('./action-registry.cjs');
 const {explicitAction,normalizeRequest,textRequirements}=require('./command-request.cjs');const {fromGreeklish}=require('./greeklish.cjs');
@@ -52,6 +53,8 @@ function interpretRequest(text,{messages=[],now=Date.now(),pending=false,prepare
   let intent=parseIntent(text);
   // Music transport goes to Spotify right after Spotify was opened, otherwise to the active media session.
   if(intent.type==='media'){const spotify=resolveSpotifyFollowup(text,messages,now);if(spotify)return spotify;}
+  // “Open the first result” right after a search opens that search’s top result.
+  if(intent.type==='clarify'&&intent.clarification?.kind==='search-open'){const top=resolveSearchFollowup(intent,messages,parseIntent,now);if(top)return top;}
   // "Translate what I copied" becomes an ordinary question carrying the copied text, read only now.
   if(intent.type==='clipboard-ask')intent=typeof readClipboard==='function'?clipboardPrompt(intent,readClipboard()):{type:'clarify',message:'Talby can’t read the clipboard here.',clarification:{kind:'command'}};
   if(intent.type==='ai'&&intent.fromClipboard)return intent;
