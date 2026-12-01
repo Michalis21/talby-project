@@ -95,11 +95,15 @@ jobs:
   windows:
     name: Helpers and full suite (Windows)
     runs-on: windows-latest
+    permissions:
+      contents: write
     timeout-minutes: 40
     env:
       TALBY_SPEECH_TEST_ROOT: ${{ github.workspace }}\.test-work
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.head_ref || github.ref }}
       - name: Use a long temp path
         # The runner's default TEMP is an 8.3 short path (RUNNER~1); most PCs use a long one.
         shell: bash
@@ -116,18 +120,38 @@ jobs:
           cache: pip
           cache-dependency-path: audio/tests/requirements-test.txt
       - run: npm ci
-      - name: Build the window helper (TalbyDesktopHost)
-        run: npm run build:desktop-host
-      - name: Build the system helper (TalbySystemHost)
-        run: npm run build:system-host
-      - name: Report helper changes
+      - name: Check whether the helpers match their sources
+        id: helpers
         shell: bash
         run: |
-          if git status --porcelain desktop src | grep -q .; then
-            echo "::notice::The rebuilt Windows helpers differ from the committed ones. Run the 'Rebuild Windows helpers' workflow on this branch to commit them."
-            git status --porcelain desktop src
+          if node scripts/helper-guard.cjs && [ -f src/desktop-host-manifest.json ] && [ -f src/system-host-manifest.json ]; then
+            echo "stale=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "stale=true" >> "$GITHUB_OUTPUT"
           fi
+      - name: Build the window helper (TalbyDesktopHost)
+        if: steps.helpers.outputs.stale == 'true'
+        run: npm run build:desktop-host
+      - name: Build the system helper (TalbySystemHost)
+        if: steps.helpers.outputs.stale == 'true'
+        run: npm run build:system-host
+      - name: Commit rebuilt helpers to the pull request branch
+        # Replaces the PC-only build step: when a helper's C# source changed, the executables and
+        # manifests built here are committed back to the same-repo PR branch.
+        if: steps.helpers.outputs.stale == 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        shell: bash
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          git add desktop/native-host src/desktop-host-manifest.json src/system-host-manifest.json
+          if git diff --cached --quiet; then echo "Helpers already match their sources."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Rebuild Windows helpers on windows-latest"
+          git push origin "HEAD:refs/heads/$HEAD_REF"
+          echo "::notice::Rebuilt Windows helpers were committed to $HEAD_REF."
       - name: Upload rebuilt helpers
+        if: steps.helpers.outputs.stale == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: windows-helpers
