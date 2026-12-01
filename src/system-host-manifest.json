@@ -1,0 +1,21 @@
+{
+  "protocol": 1,
+  "platform": "windows-x64",
+  "files": [
+    {
+      "path": "native-host/TalbySystemHost.cs",
+      "bytes": 26642,
+      "sha256": "8c16b41db44b14f7b5afec14b2aa086a1209bef2f05215b4377837bff3b2134f"
+    },
+    {
+      "path": "native-host/TalbySystemHost.exe",
+      "bytes": 39936,
+      "sha256": "622b4209f2639a12630f5b8dcd3ad064db8e684f1e15b2a2b02646583bf02d4b"
+    },
+    {
+      "path": "native-host/app.manifest",
+      "bytes": 911,
+      "sha256": "9e0b24559c457ad930f1cf0ac7d630a5f67cad256437ddfb79b7a9fef6985ddb"
+    }
+  ]
+}

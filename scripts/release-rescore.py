@@ -18,7 +18,11 @@ OVR={ # id: (status, evidence)
  'SEC-010':('Implemented','Reviewed r6.8: the desktop app writes no log files (stderr only); the gateway logs fixed event codes and error categories. tests/log-hygiene.test.cjs fails if any console call names tokens, prompts, messages, transcripts or emails, or if a log file is opened'),
  'SEC-012':('Implemented','docs/release/GATEWAY_ASVS_L1_SELF_ASSESSMENT.md: no level 1 code gaps; 4 deployment checks wait for B-3. tests/gateway-auth.test.cjs (6), tests/gateway-security-headers.test.cjs (4). Self-assessment only: SEC-013 outside review still open'),
  'REPO-002':('Implemented','SOURCE_MANIFEST.json regenerated for every build, r6.9 included (0 mismatched); scripts/benchmark/build-hash.cjs'),
- 'REPO-003':('In progress','Every build zip, patch and SHA256 is in project files (r5.3 to r6.7); D:\\Talby-dev backup. Needs the repository'),
+ 'REPO-003':('Verified','CONN 1 Dec: private GitHub repository Michalis21/talby-project (r7.3 onward, every change by pull request) plus every build zip, patch and SHA256 in project files'),
+ 'REPO-001':('Implemented','CONN 1 Dec: private repository Michalis21/talby-project holds the full r7.3 tree plus the files the zips had left out; saved to the Talby project for every thread. Branch protection and rulesets need GitHub Pro for private repositories, so main is protected by convention (changes by pull request with green CI)'),
+ 'REPO-004':('Blocked','Secret scanning and push protection on private repositories need the paid GitHub Secret Protection add-on. CI runs npm audit; REPO-005 grep stays the guard'),
+ 'REPO-007':('Verified','CI 1 Dec: restored scripts/check.cjs, preview.cjs, seal-*.cjs, release-acceptance.cjs, server/admin, docs/release-1.0, browser extension files (byte-exact to src/browser-resources.json) and tests/fixtures/desktop/WindowFixture.cs; the zip-only failures are gone'),
+ 'REPO-010':('Implemented','.github/workflows/ci.yml: Linux engine/gateway/audio, Linux rendered UI and Electron, and windows-latest helpers + full suite on every pull request and push to main; stale C# helpers are rebuilt and committed by the Windows job. Verified once green on main'),
 }
 NEW=[
  ('PKG-011','Installer, signing & updates','Installer download is small enough: the speech model downloads on first voice use instead of shipping inside','P1','Not required','Verified','PC r6.4: installer 217 MB, portable 192 MB (speech model removed from extraResources); dist:offline keeps a full build','','Installer under 250 MB','Abandoned downloads'),
@@ -54,7 +58,7 @@ f'**Readiness score:** {score(rows)}% overall, {score(p0)}% for P0 (Verified cou
 '| Priority | '+' | '.join(ST)+' |','|---|'+'---|'*len(ST)]
 for p in ['P0','P1','P2']:
     c=collections.Counter(r['Status'] for r in rows if r['Priority']==p); lines.append(f'| {p} | '+' | '.join(str(c[s]) for s in ST)+' |')
-lines+=['','Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike\'s PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks. "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.','',
+lines+=['','Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike\'s PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.','',
 'Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.','',
 f'## Changes in this re-score ({LABEL})','']+[f'- {i}: {a} → {b}' for i,a,b in changed]+['']
 cats=[]

@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "Talby — your browser companion",
+  "version": "0.2.5",
+  "description": "Share selected tabs with your local Talby desktop assistant. Read-only unless you explicitly allow interactions.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAu24WA+xmfldOHFPt/zt5JEe3k+1ZHcy8yhlTIzexAVWdAh/sYaV47cF6+mtqctP8UhxpIC5OlgRJzJIuelSKHML5HrWAjUZsnu/1/uwcu/8VPLA4wX1pmjP14Fhnh1wQThEQXpKuJi1V3iqvHzzEf61ApyZXQbNJ77ywIsXHZxnN7wUqQTWjlJ9WD8A2PPHpHcfcNRLCCQXmKokOGFdsfm7ioWakPEd8yR0fG6FTkMDSKEoaS79RUclPvGi0q7VFT1mwItg60W7YzFaO+/dhRLBK5zwKED4Wxzgd7BcOLX41jnKL8/ZrFI/5R6LBXyDTOTMucWF22jI8E6fZJQPbFQIDAQAB",
+  "permissions": [
+    "nativeMessaging",
+    "activeTab",
+    "scripting",
+    "storage",
+    "alarms"
+  ],
+  "background": {
+    "service_worker": "background.mjs",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Share this tab with Talby"
+  },
+  "icons": {
+    "16": "icon.png",
+    "32": "icon.png",
+    "48": "icon.png",
+    "128": "icon.png"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none'"
+  }
+}

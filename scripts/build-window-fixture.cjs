@@ -1,0 +1,5 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),{execFileSync}=require('node:child_process');
+const root=path.resolve(__dirname,'..'),work=path.resolve(process.env.TALBY_TEST_WORK||path.join(root,'../../work')),profile=path.resolve(process.argv[2]||'');if(profile===work||!profile.startsWith(work+path.sep))throw new Error('Choose an isolated test profile inside the designated test folder.');
+const binary=path.join(profile,'TalbyWindowFixture.exe');if(fs.existsSync(binary))throw new Error('Use a fresh test profile; the fixture already exists.');fs.mkdirSync(profile,{recursive:true});
+execFileSync(path.join(process.env.SystemRoot,'Microsoft.NET/Framework64/v4.0.30319/csc.exe'),['/nologo','/target:exe','/platform:x64','/reference:System.Windows.Forms.dll','/reference:System.Drawing.dll','/reference:System.Web.Extensions.dll','/win32manifest:'+path.join(root,'desktop/native-host/app.manifest'),'/out:'+binary,path.join(root,'tests/fixtures/desktop/WindowFixture.cs')],{stdio:'pipe',windowsHide:true});console.log(JSON.stringify({binary,scope:'Owned temporary Windows Forms fixture only; not a consumer app or shipped resource.'}));

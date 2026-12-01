@@ -1,0 +1,181 @@
+name: CI
+
+# Runs Talby's checks in the cloud so nothing depends on the owner's PC being on.
+# Linux covers the engine, gateway, audio and rendered UI. Windows builds the two C# helpers
+# and runs the full suite, including the Windows-only tests.
+# Free-plan budget: Windows minutes count double, so Windows runs only on pull requests,
+# pushes to main and manual runs, and superseded runs are cancelled.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      package:
+        description: Also build the unsigned installer and portable app
+        type: boolean
+        default: false
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: '24'
+  PYTHON_VERSION: '3.13'
+
+jobs:
+  linux:
+    name: Engine, gateway and audio (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      TALBY_SPEECH_TEST_ROOT: ${{ github.workspace }}/.test-work
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: audio/tests/requirements-test.txt
+      - run: npm ci
+      - name: Syntax check
+        run: node scripts/check.cjs
+      - name: Package guard
+        run: node scripts/package-guard.cjs
+      - name: Engine tests
+        run: npm test
+      - name: Routing and action evaluation
+        run: |
+          node scripts/evaluate-routing.cjs
+          node scripts/evaluate-actions.cjs
+          node scripts/evaluate-actions.cjs --sequences
+      - name: Audio tests
+        run: |
+          python -m pip install -r audio/tests/requirements-test.txt
+          cd audio && python -m pytest -q tests test_install_model.py
+      - name: Dependency audit (app and gateway)
+        run: |
+          npm audit --audit-level=moderate
+          cd server && npm audit --audit-level=moderate
+
+  ui:
+    name: Rendered UI and Electron (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: Install a virtual display
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb
+      - name: Interface checks (Chrome)
+        run: node scripts/ui-interface-check.cjs
+      - name: UI state checks (Chrome)
+        run: node scripts/ui-states-check.cjs
+      - name: Electron text, image, studio and display-scaling checks
+        run: |
+          xvfb-run -a npm run check:electron-text
+          xvfb-run -a npm run check:electron-images
+          xvfb-run -a npm run check:electron-studio
+          xvfb-run -a npm run check:electron-dpi
+
+  windows:
+    name: Helpers and full suite (Windows)
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    timeout-minutes: 40
+    env:
+      TALBY_SPEECH_TEST_ROOT: ${{ github.workspace }}\.test-work
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.head_ref || github.ref }}
+      - name: Use a long temp path
+        # The runner's default TEMP is an 8.3 short path (RUNNER~1); most PCs use a long one.
+        shell: bash
+        run: |
+          echo "TEMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
+          echo "TMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: audio/tests/requirements-test.txt
+      - run: npm ci
+      - name: Check whether the helpers match their sources
+        id: helpers
+        shell: bash
+        run: |
+          if node scripts/helper-guard.cjs && [ -f src/desktop-host-manifest.json ] && [ -f src/system-host-manifest.json ]; then
+            echo "stale=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "stale=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Build the window helper (TalbyDesktopHost)
+        if: steps.helpers.outputs.stale == 'true'
+        run: npm run build:desktop-host
+      - name: Build the system helper (TalbySystemHost)
+        if: steps.helpers.outputs.stale == 'true'
+        run: npm run build:system-host
+      - name: Commit rebuilt helpers to the pull request branch
+        # Replaces the PC-only build step: when a helper's C# source changed, the executables and
+        # manifests built here are committed back to the same-repo PR branch.
+        if: steps.helpers.outputs.stale == 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        shell: bash
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          git add desktop/native-host src/desktop-host-manifest.json src/system-host-manifest.json
+          if git diff --cached --quiet; then echo "Helpers already match their sources."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Rebuild Windows helpers on windows-latest"
+          git push origin "HEAD:refs/heads/$HEAD_REF"
+          echo "::notice::Rebuilt Windows helpers were committed to $HEAD_REF."
+      - name: Upload rebuilt helpers
+        if: steps.helpers.outputs.stale == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-helpers
+          retention-days: 7
+          path: |
+            desktop/native-host/*.exe
+            src/desktop-host-manifest.json
+            src/system-host-manifest.json
+      - name: Engine tests (including Windows-only)
+        run: npm test
+      - name: Audio tests
+        run: |
+          python -m pip install -r audio/tests/requirements-test.txt
+          cd audio
+          python -m pytest -q tests test_install_model.py
+      - name: Build unsigned installer and portable app
+        if: github.event_name == 'workflow_dispatch' && inputs.package
+        run: npm run dist
+      - name: Upload installer and portable app
+        if: github.event_name == 'workflow_dispatch' && inputs.package
+        uses: actions/upload-artifact@v4
+        with:
+          name: talby-windows-unsigned
+          retention-days: 3
+          path: |
+            release/*.exe
+            release/*.yml
