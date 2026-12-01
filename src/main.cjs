@@ -46,7 +46,7 @@ const {deliverablePrompt,buildDeliverable,safeFileName,FORMATS:DELIVERABLE_FORMA
 const {extractDocumentText}=require('./core/document-text.cjs');
 const {readZip}=require('./core/zip.cjs');
 const {runClipboardAction}=require('./core/clipboard-tools.cjs');
-const {takeScreenshot}=require('./core/screenshots.cjs');const {runQuickNote,runNotes,FILE_NAME:QUICK_NOTES_FILE}=require('./core/quick-notes.cjs');const {runScreenText,warmOcr}=require('./core/screen-text.cjs');const screenTextCache=new Map();
+const {takeScreenshot}=require('./core/screenshots.cjs');const {runQuickNote,runNotes,FILE_NAME:QUICK_NOTES_FILE}=require('./core/quick-notes.cjs');const {runResearch}=require('./core/research.cjs');const {runScreenText,warmOcr}=require('./core/screen-text.cjs');const screenTextCache=new Map();
 const {FileOperations}=require('./core/file-operations.cjs');
 let fileOperations=null;
 const {runTask,runRecurring,dueReminders,cleanTasks,cleanReminders,cleanSnippets}=require('./core/productivity.cjs');
@@ -712,6 +712,13 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
     if(intent.type==='speak'){runtime.set('executing',intent.op==='read'?'Starting to read…':'Updating Talby’s voice…');
       return runSpeech(intent,{engine:speechEngine,settings:db.settings,lastAnswer:lastAnswerText(),save:async patch=>{persistField('settings',{...db.settings,...patch});return db.settings;}});}
     if(intent.type==='repeat'){const messages=currentChat()?.messages||[];const last=[...messages].reverse().find(m=>m.role==='assistant'&&m.status!=='streaming'&&m.kind!=='repeat');if(!last)throw Object.assign(new Error('There’s nothing to repeat yet.'),{notStarted:true});return {message:last.text,kind:'repeat'};}
+    // Research: sources from Wikipedia, written up by the person's own AI (free cloud first, then this PC).
+    if(intent.type==='research'){runtime.set('executing','Reading the sources…');
+      return runResearch(intent,{fetch:(url,options)=>net.fetch(url,options),signal,ask:async(prompt,{signal})=>{
+        runtime.set('executing','Writing your brief with citations…');
+        if(normalizeMode(db.settings.routeMode)!=='local'&&freeCloud?.usable()===true){try{return (await freeCloud.ask(prompt,[],signal)).answer;}catch(error){if(signal.aborted)throw error;}}
+        if(localEngine()?.installed()===true){const answer=await localEngine().ask(prompt,[],signal,{},()=>{});noteLocalUse();return answer;}
+        return null;}});}
     if(intent.type==='weather'){runtime.set('executing','Checking the forecast…');const greek=/[\u0370-\u03ff]/.test(currentChat()?.messages.filter(m=>m.role==='user').at(-1)?.text||'')||/[\u0370-\u03ff]/.test(intent.place||'');
       return runWeather(intent,{fetch:(url,options)=>net.fetch(url,options),home:db.weatherPlace,saveHome:place=>persistField('weatherPlace',place),signal,greek});}
     if(intent.type==='media'||intent.type==='now-playing'){if(!systemHost)throw new Error('Media controls are unavailable.');return runMedia(intent,{host:systemHost,signal});}

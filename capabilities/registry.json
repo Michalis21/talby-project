@@ -2969,16 +2969,22 @@
       "name": "Verify a claim across sources",
       "difficulty": 3,
       "permission": "low",
-      "status": "NOT STARTED",
+      "status": "IMPLEMENTED",
       "examples": {
         "en": [
-          "Check whether this statement is supported by reliable sources."
+          "Fact-check that the Great Wall of China is visible from space.",
+          "Check whether bats are blind."
         ]
       },
-      "expect": null,
-      "limitations": null,
+      "expect": {
+        "type": "research",
+        "mode": "verify"
+      },
+      "limitations": "Sources come from Wikipedia’s free API (only the topic is sent); the person’s own AI (free cloud or on this PC) writes the brief citing [1], [2] with links. Without AI the sources’ opening lines are shown, cited. Wikipedia only for now: no news sites or live web.",
       "dependencies": [],
-      "evidence": []
+      "evidence": [
+        "tests/research.test.cjs"
+      ]
     },
     {
       "id": 125,
@@ -2987,16 +2993,21 @@
       "name": "Multi-source research",
       "difficulty": 3,
       "permission": "low",
-      "status": "NOT STARTED",
+      "status": "IMPLEMENTED",
       "examples": {
         "en": [
-          "Research this subject using several reliable sources."
+          "Research the history of the euro using several reliable sources."
         ]
       },
-      "expect": null,
-      "limitations": null,
+      "expect": {
+        "type": "research",
+        "mode": "brief"
+      },
+      "limitations": "Sources come from Wikipedia’s free API (only the topic is sent); the person’s own AI (free cloud or on this PC) writes the brief citing [1], [2] with links. Without AI the sources’ opening lines are shown, cited. Wikipedia only for now: no news sites or live web.",
       "dependencies": [],
-      "evidence": []
+      "evidence": [
+        "tests/research.test.cjs"
+      ]
     },
     {
       "id": 126,
@@ -3005,16 +3016,21 @@
       "name": "Cited research summary",
       "difficulty": 3,
       "permission": "low",
-      "status": "NOT STARTED",
+      "status": "IMPLEMENTED",
       "examples": {
         "en": [
-          "Create a research brief with source links."
+          "Create a research brief with source links about solar panels."
         ]
       },
-      "expect": null,
-      "limitations": null,
+      "expect": {
+        "type": "research",
+        "mode": "brief"
+      },
+      "limitations": "Sources come from Wikipedia’s free API (only the topic is sent); the person’s own AI (free cloud or on this PC) writes the brief citing [1], [2] with links. Without AI the sources’ opening lines are shown, cited. Wikipedia only for now: no news sites or live web.",
       "dependencies": [],
-      "evidence": []
+      "evidence": [
+        "tests/research.test.cjs"
+      ]
     },
     {
       "id": 127,

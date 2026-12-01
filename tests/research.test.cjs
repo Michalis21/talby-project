@@ -1,0 +1,73 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {parseIntent}=require('../src/core/intent.cjs');
+const {runResearch,validateResearchStep,researchPrompt}=require('../src/core/research.cjs');
+const {validateActionResult}=require('../src/core/action-registry.cjs');
+
+test('research and fact-check requests are recognised without taking over other commands',()=>{
+  const cases=[
+    ['Research the history of the euro.',{type:'research',mode:'brief',topic:'the history of the euro'}],
+    ['Create a research brief with source links about solar panels',{type:'research',mode:'brief',topic:'solar panels'}],
+    ['Research the Raspberry Pi using several reliable sources',{type:'research',mode:'brief',topic:'the Raspberry Pi'}],
+    ['What do reliable sources say about intermittent fasting?',{type:'research',mode:'brief',topic:'intermittent fasting'}],
+    ['Check whether the Great Wall of China is visible from space',{type:'research',mode:'verify',topic:'the Great Wall of China is visible from space'}],
+    ['Fact-check that the moon is made of cheese',{type:'research',mode:'verify',topic:'the moon is made of cheese'}],
+    ['Ερεύνησε την ιστορία της Κρήτης',{type:'research',mode:'brief',topic:'την ιστορία της Κρήτης'}]
+  ];
+  for(const [text,want] of cases)assert.deepEqual(parseIntent(text),want,text);
+  assert.equal(parseIntent('Research this subject using several reliable sources.').type,'clarify');
+  assert.deepEqual(parseIntent('Check for updates'),{type:'system',control:'settings',page:'update'});
+  for(const text of ['Research today’s Windows news and cite sources.','research the latest Windows release','check if spotify is open','Check whether my timer is done','Is it true that bats are blind?'])assert.notEqual(parseIntent(text).type,'research',text);
+  assert.throws(()=>validateResearchStep({type:'research',mode:'brief',topic:'x'.repeat(200)}));
+  assert.throws(()=>validateResearchStep({type:'research',mode:'essay',topic:'cats'}));
+});
+
+// A fake Wikipedia: search then extracts, the way the real API answers.
+function wiki(pages,seen=[]){
+  return async(url,options)=>{seen.push({url,options});const u=new URL(url);
+    if(u.searchParams.get('list')==='search')return {ok:true,json:async()=>({query:{search:pages.map(p=>({pageid:p.pageid,title:p.title}))}})};
+    return {ok:true,json:async()=>({query:{pages:pages.map(p=>({pageid:p.pageid,title:p.title,extract:p.extract,fullurl:p.fullurl??`https://en.wikipedia.org/wiki/${encodeURIComponent(p.title)}`}))}})};};
+}
+const PAGES=[
+  {pageid:1,title:'Euro',extract:'The euro is the official currency of 20 of the 27 member states of the European Union. It was introduced in 1999.'},
+  {pageid:2,title:'History of the euro',extract:'The euro was established by the Maastricht Treaty. Notes and coins began circulating in 2002.'},
+  {pageid:3,title:'Fake',extract:'Should be dropped.',fullurl:'https://evil.example/wiki/Fake'}
+];
+
+test('a brief is written from numbered sources by the person’s own AI and lists every link',async()=>{
+  const seen=[];let prompt=null;
+  const r=await runResearch({type:'research',mode:'brief',topic:'history of the euro'},{fetch:wiki(PAGES,seen),ask:async p=>{prompt=p;return 'The euro launched in 1999 [1] and cash followed in 2002 [2].';}});
+  assert.equal(r.message,'The euro launched in 1999 [1] and cash followed in 2002 [2].\n\nSources:\n[1] Euro — https://en.wikipedia.org/wiki/Euro\n[2] History of the euro — https://en.wikipedia.org/wiki/History%20of%20the%20euro');
+  validateActionResult('research',r,{type:'research',mode:'brief',topic:'history of the euro'});
+  assert.match(prompt,/^Write a short research brief on "history of the euro"/);assert.match(prompt,/\[2\] History of the euro\n/);assert.doesNotMatch(prompt,/Should be dropped/);
+  assert.ok(seen.every(s=>s.url.startsWith('https://en.wikipedia.org/w/api.php?')&&/Talby/.test(s.options.headers['User-Agent'])));
+  assert.equal(new URL(seen[0].url).searchParams.get('srsearch'),'history of the euro');
+});
+
+test('without AI, or with an uncited answer, the sources speak for themselves',async()=>{
+  for(const ask of [undefined,async()=>null,async()=>'The euro is great.',async()=>{throw new Error('used up');}]){
+    const r=await runResearch({type:'research',mode:'brief',topic:'euro'},{fetch:wiki(PAGES),ask});
+    assert.match(r.message,/^Here is what the sources say about “euro”:\n• The euro is the official currency of 20 of the 27 member states of the European Union\. It was introduced in 1999\. \[1\]\n• /);
+    assert.match(r.message,/Sources:\n\[1\] Euro — https:\/\/en\.wikipedia\.org\/wiki\/Euro/);assert.match(r.message,/connect free AI for a written brief\.$/);
+    validateActionResult('research',r,{type:'research',mode:'brief',topic:'euro'});
+  }
+  const v=await runResearch({type:'research',mode:'verify',topic:'the euro started in 1999'},{fetch:wiki(PAGES)});
+  assert.match(v.message,/^I couldn’t check “the euro started in 1999” with AI right now/);
+  assert.match(researchPrompt({mode:'verify',topic:'x'},[{n:1,title:'T',extract:'E'}]),/Start with one verdict word: Supported, Not supported, or Unclear/);
+});
+
+test('personal topics are never sent, and no match or no connection is said plainly',async()=>{
+  let called=false;const spy=async()=>{called=true;throw new Error('not reached');};
+  await assert.rejects(runResearch({type:'research',mode:'brief',topic:'my salary options'},{fetch:spy}),/looks personal/);
+  await assert.rejects(runResearch({type:'research',mode:'brief',topic:'ann@example.com'},{fetch:spy}),/looks personal/);
+  assert.equal(called,false);
+  const none=await runResearch({type:'research',mode:'brief',topic:'qwxzy'},{fetch:wiki([])});
+  assert.match(none.message,/^Wikipedia has no article that matches “qwxzy”/);validateActionResult('research',none,{type:'research',mode:'brief',topic:'qwxzy'});
+  await assert.rejects(runResearch({type:'research',mode:'brief',topic:'euro'},{fetch:async()=>({ok:false})}),/Wikipedia did not answer/);
+});
+
+test('Greek topics use the Greek Wikipedia',async()=>{
+  const seen=[];await runResearch({type:'research',mode:'brief',topic:'Κρήτη'},{fetch:wiki([{pageid:9,title:'Κρήτη',extract:'Η Κρήτη είναι νησί.',fullurl:'https://el.wikipedia.org/wiki/K'}],seen)});
+  assert.ok(seen[0].url.startsWith('https://el.wikipedia.org/w/api.php?'));
+});
