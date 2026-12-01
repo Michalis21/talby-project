@@ -89,7 +89,10 @@ async function main(){
   report.timings.uninstallMs=Date.now()-started;
   record('Silent uninstall removes the app',removed);
   record('Uninstall keeps conversations, memory and settings',fs.existsSync(path.join(standardProfile,'talby.json')));
-  record('Uninstall removes the Start menu shortcut',!fs.existsSync(startMenu));
+  // The uninstaller copies itself to TEMP and keeps working after Talby.exe is gone; give it time to finish.
+  const shortcutsGone=await until(()=>!fs.existsSync(startMenu)&&!fs.existsSync(desktop),30000,250);
+  report.timings.uninstallFinishedMs=Date.now()-started;
+  record('Uninstall removes the Start menu and desktop shortcuts',shortcutsGone,{startMenu:fs.existsSync(startMenu),desktop:fs.existsSync(desktop)});
 }
 
 main().catch(error=>{report.errors.push(error.message);console.error(error);}).finally(()=>{
