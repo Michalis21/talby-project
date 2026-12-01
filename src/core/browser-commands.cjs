@@ -1,5 +1,6 @@
 'use strict';
 const {navigationURL,chromeSearchURL}=require('./browser-url.cjs');
+const {parseFormReview}=require('./form-review.cjs');
 const fold=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[.!?]+$/,'').trim();
 const chrome='(?<browser>(?:talby |google )?chrome)';
 const search='(?:search(?: the web| google)?|look up|ψ[άα]ξε|αναζ[ήη]τησε|ψ[άα]ξεις|αναζητ[ήη]σεις)';
@@ -84,6 +85,7 @@ function tabsCommand(text){
   return null;
 }
 function parseBrowserCommand(clean,websites={}){
+  if(parseFormReview(clean))return {type:'browser-capture',mode:'form'};
   const several=tabsCommand(clean);
   if(several)return several;
   const tabs=parseTabCommand(clean);
@@ -110,7 +112,7 @@ function validateBrowserStep(step){
   const out={type:step.type};
   if(['browser-read','browser-capture'].includes(step.type)&&step.tab!==undefined){if(!Number.isInteger(step.tab)||step.tab<1||step.tab>20)throw new Error('Choose a shared browser tab between 1 and 20.');out.tab=step.tab;}
   if(step.type==='browser-capture'){
-    if(!['open','read','brief','pdf','ask','compare','tabs'].includes(step.mode)||(['open','read'].includes(step.mode)&&step.url===undefined)||(step.mode==='ask'&&(typeof step.question!=='string'||!step.question.trim()))||(['ask','compare','tabs'].includes(step.mode)&&(step.url!==undefined||(step.question!==undefined&&(typeof step.question!=='string'||step.question.length>300||/[\x00-\x1f]/.test(step.question)))))||(['compare','tabs'].includes(step.mode)&&step.tab!==undefined)||(!['ask','compare'].includes(step.mode)&&step.question!==undefined)||
+    if(!['open','read','brief','pdf','ask','compare','tabs','form'].includes(step.mode)||(['open','read'].includes(step.mode)&&step.url===undefined)||(step.mode==='ask'&&(typeof step.question!=='string'||!step.question.trim()))||(['ask','compare','tabs'].includes(step.mode)&&(step.url!==undefined||(step.question!==undefined&&(typeof step.question!=='string'||step.question.length>300||/[\x00-\x1f]/.test(step.question)))))||(['compare','tabs'].includes(step.mode)&&step.tab!==undefined)||(step.mode==='form'&&step.url!==undefined)||(!['ask','compare'].includes(step.mode)&&step.question!==undefined)||
       (step.tab!==undefined&&step.url!==undefined))throw new Error('Choose one Chrome page to open, read, summarize or save.');
     out.mode=step.mode;
     if(typeof step.question==='string'&&step.question.trim())out.question=step.question.trim();

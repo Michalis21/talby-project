@@ -645,7 +645,7 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       if(intent.type==='browser-manage'){runtime.set('executing',intent.op==='switch'?'Switching tabs…':'Closing tabs…');return runTabTools(intent,{browser:browserBridge,resource,signal,checkPermission});}
       if(intent.type==='browser-capture'){
         runtime.activity=intent.mode==='pdf'?'report':'browser-read';
-        runtime.set('executing',intent.url?'Opening and verifying the Chrome page…':intent.mode==='compare'||intent.mode==='tabs'?'Reading your open pages…':'Reading the shared Chrome page…');
+        runtime.set('executing',intent.url?'Opening and verifying the Chrome page…':intent.mode==='compare'||intent.mode==='tabs'?'Reading your open pages…':intent.mode==='form'?'Reading the form…':'Reading the shared Chrome page…');
         return captureBrowserPage(intent,{browser:browserBridge,resource,save:savePDFReport,checkPolicy:checkPermission,signal,ask:async(prompt,{signal:askSignal,privateOnly}={})=>{
           runtime.set('executing',intent.mode==='compare'?'Comparing the pages…':intent.mode==='tabs'?'Summarizing your open pages…':'Answering from the page…');
           if(localEngine()?.installed()===true){const answer=await localEngine().ask(prompt,[],askSignal||signal,{},()=>{});noteLocalUse();return answer;}

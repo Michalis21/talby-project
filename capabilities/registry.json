@@ -3189,16 +3189,27 @@
       "name": "Review a form before submission",
       "difficulty": 2,
       "permission": "high",
-      "status": "NOT STARTED",
+      "status": "IMPLEMENTED",
       "examples": {
         "en": [
-          "Show me everything you entered before I submit it."
+          "Show me everything you entered before I submit it.",
+          "Is the form ready to submit?",
+          "Check my order before I pay"
+        ],
+        "el": [
+          "Δείξε μου τι συμπλήρωσα"
         ]
       },
-      "expect": null,
-      "limitations": null,
+      "expect": {
+        "type": "browser-capture",
+        "mode": "form"
+      },
+      "limitations": "Reads the form on the current Talby Chrome page (the one you clicked into, otherwise the first visible form), up to 60 fields. Password, card, code and ID-number fields only say whether they are filled. Talby never presses submit; the page’s own validation messages are shown as they are.",
       "dependencies": [],
-      "evidence": []
+      "evidence": [
+        "tests/form-review.test.cjs",
+        "scripts/form-review-dom-check.cjs"
+      ]
     },
     {
       "id": 130,

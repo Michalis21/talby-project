@@ -93,6 +93,8 @@ jobs:
         run: node scripts/ui-interface-check.cjs
       - name: UI state checks (Chrome)
         run: node scripts/ui-states-check.cjs
+      - name: Form review on a real page (Chrome)
+        run: node scripts/form-review-dom-check.cjs
       - name: Electron text, image, studio and display-scaling checks
         run: |
           xvfb-run -a npm run check:electron-text
