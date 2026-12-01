@@ -298,9 +298,17 @@
   {
     "id": "note",
     "title": "Save a note",
-    "example": "Save note Call the designer tomorrow",
+    "example": "Note that I need to finish the physics assignment",
     "greek": "Σημείωση: Να καλέσω τον σχεδιαστή",
-    "permission": "Choose where to save a text note",
+    "permission": "Adds a line to Documents\\Talby notes.md",
+    "offline": true
+  },
+  {
+    "id": "notes",
+    "title": "Show my notes",
+    "example": "Show my notes",
+    "greek": "Δείξε μου τις σημειώσεις",
+    "permission": "Reads Documents\\Talby notes.md on this PC",
     "offline": true
   },
   {

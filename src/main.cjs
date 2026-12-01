@@ -46,7 +46,7 @@ const {deliverablePrompt,buildDeliverable,safeFileName,FORMATS:DELIVERABLE_FORMA
 const {extractDocumentText}=require('./core/document-text.cjs');
 const {readZip}=require('./core/zip.cjs');
 const {runClipboardAction}=require('./core/clipboard-tools.cjs');
-const {takeScreenshot}=require('./core/screenshots.cjs');const {runScreenText,warmOcr}=require('./core/screen-text.cjs');const screenTextCache=new Map();
+const {takeScreenshot}=require('./core/screenshots.cjs');const {runQuickNote,runNotes,FILE_NAME:QUICK_NOTES_FILE}=require('./core/quick-notes.cjs');const {runScreenText,warmOcr}=require('./core/screen-text.cjs');const screenTextCache=new Map();
 const {FileOperations}=require('./core/file-operations.cjs');
 let fileOperations=null;
 const {runTask,runRecurring,dueReminders,cleanTasks,cleanReminders,cleanSnippets}=require('./core/productivity.cjs');
@@ -157,6 +157,8 @@ if(app.isPackaged&&!smokeMode){
 protocol.registerSchemesAsPrivileged([{scheme:'talby',privileges:{standard:true,secure:true,supportFetchAPI:true}}]);
 const reports=new Map();let selectedFile=null,smokeIO=null;
 let workflowHistory=null,pausableWorkflow=null,windowsApps=null,actionDiagnostics=null,standardSpeech=null;
+// The smoke test keeps its notes inside the isolated profile.
+function notesFile(){if(smokeMode)return path.join(app.getPath('userData'),'smoke-notes',QUICK_NOTES_FILE);return path.join(app.getPath('documents'),QUICK_NOTES_FILE);}
 function smokeSelection(kind){
   if(!smokeMode||!smokeIO?.[kind])return null;
   const file=path.resolve(smokeIO[kind]),root=path.resolve(app.getPath('userData'));
@@ -751,14 +753,9 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       return {message:opened.existing?`${appNames[intent.target]} is already open. Windows confirmed its window.`:`Opened ${appNames[intent.target]}. Windows confirmed its window.`,
         kind:'app',committed:!opened.existing,commitMessage:'The app opened before cancellation completed.',evidence:{state:'verified',method:'win32-window'}};
     }
-    if(intent.type==='note'){
-      if(!smokeMode)main.show();const result=smokeSelection('save')||await dialog.showSaveDialog(main,{title:'Save your Talby note',defaultPath:'Talby note.txt',filters:[{name:'Text',extensions:['txt']}]});
-      signal.throwIfAborted();if(result.canceled)throw new Error('Note was not saved');
-      await fs.promises.writeFile(result.filePath,intent.text,'utf8');
-      const verify=await fs.promises.readFile(result.filePath,'utf8');
-      if(verify!==intent.text)throw new Error('The saved note could not be verified.');
-      return {message:'Your note was saved and verified.',kind:'note',preview:{text:verify.slice(0,6000),truncated:verify.length>6000}};
-    }
+    // Quick notes go straight to Documents\Talby notes.md: no picker, read back before Talby says so.
+    if(intent.type==='note'){signal.throwIfAborted();return runQuickNote(intent.text,{file:notesFile()});}
+    if(intent.type==='notes'){runtime.set('executing',intent.op==='open'?'Opening your notes…':'Reading your notes…');return runNotes(intent,{file:notesFile(),openPath:file=>shell.openPath(file)});}
     if(intent.type==='file'){const file=await chooseTextFile(signal);return {message:file.name+' · '+file.size.toLocaleString()+' bytes\n\n'+file.text.slice(0,12000)+(file.text.length>12000?'\n[Preview limited to 12,000 characters]':''),kind:'file'};}
     if(intent.type==='analyze'){if(!selectedFile)await chooseTextFile(signal);await refreshConnectedSelection(signal);const analysis=analyzeTable(selectedFile.text);return {message:selectedFile.name+'\n\n'+tableSummary(analysis),kind:'analysis',visual:{values:analysis.columns.filter(c=>c.numeric).map(c=>Math.abs(c.sum)).slice(0,6).map((v,_i,all)=>v/Math.max(1,...all)),rows:analysis.rows.length,columns:analysis.headers.length}};}
     if(intent.type==='report')return createPDFReport(signal);
@@ -1664,7 +1661,7 @@ app.whenReady().then(async()=>{
       const fixturePath=path.join(app.getPath('userData'),'command-fixture.csv');fs.writeFileSync(fixturePath,'Item,Value\nOne,12\nTwo,8');smokeIO={open:fixturePath};
       await main.webContents.executeJavaScript(`window.talby.command('I want you to read the file I attached')`);assert('Natural file request reaches the actual reader using an isolated picker selection',selectedFile.name==='command-fixture.csv'&&selectedFile.text.includes('One,12'));
       await command('Could you please analyze my CSV');assert('Natural analysis request calculates selected table data',currentChat().messages.at(-1).text.includes('total 20'));
-      const notePath=path.join(app.getPath('userData'),'natural-note.txt');smokeIO={save:notePath};await command('I want you to make me a note saying Call the designer');assert('Natural note request writes and verifies its exact content',fs.readFileSync(notePath,'utf8')==='Call the designer');
+      await command('I want you to make me a note saying Call the designer');assert('Natural note request writes and verifies its exact content without a file picker',/ · Call the designer\n$/.test(fs.readFileSync(notesFile(),'utf8')));
       const naturalPdf=path.join(app.getPath('userData'),'natural-report.pdf');smokeIO={save:naturalPdf};await command('I want you to make me a PDF report from this file');assert('Natural PDF request reaches the native report executor',fs.readFileSync(naturalPdf).subarray(0,5).toString()==='%PDF-');
       const exportPath=path.join(app.getPath('userData'),'natural-chat.md');smokeIO={save:exportPath};await command('Could you save this chat as Markdown');assert('Natural export request writes the actual conversation',fs.readFileSync(exportPath,'utf8').includes('Call the designer'));
       await command('Remind me in five minutes to drink water');assert('Reminder retains its actual message',snapshot().timers.some(t=>t.label==='drink water'&&t.reminder));

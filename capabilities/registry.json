@@ -1391,13 +1391,21 @@
       "status": "IMPLEMENTED",
       "examples": {
         "en": [
-          "Note that I need to finish the physics assignment."
+          "Note that I need to finish the physics assignment.",
+          "Jot down buy eggs"
+        ],
+        "el": [
+          "Σημείωση: Να καλέσω τον σχεδιαστή"
         ]
       },
-      "expect": null,
-      "limitations": "\"Save a note: …\" works (file picker); \"Note that …\" phrasing not recognized; no notes list.",
+      "expect": {
+        "type": "note"
+      },
+      "limitations": "Saved at once as a dated line in Documents\\Talby notes.md and read back; \"Show my notes\" lists the newest ten, \"Open my notes\" opens the file.",
       "dependencies": [],
-      "evidence": []
+      "evidence": [
+        "tests/quick-notes.test.cjs"
+      ]
     },
     {
       "id": 58,
