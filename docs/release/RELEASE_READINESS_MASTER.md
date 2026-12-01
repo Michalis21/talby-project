@@ -18,9 +18,6 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 ## Changes in this re-score (r7.3 on GitHub (1.0.0-rc.47-dev.23))
 
-- WIN-001: Implemented → Verified
-- WIN-005: Implemented → Verified
-- WIN-008: Implemented → Verified
 
 
 ## Repository & source control
@@ -231,7 +228,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | OPS-003 | In-app diagnostics export for machine-specific problems | P1 | Implemented | action-diagnostics.cjs |  | Live export |  |
 | OPS-004 | Release and rollback runbook | P0 | Implemented | docs/release/RELEASE_AND_ROLLBACK_RUNBOOK.md |  | Dry run | Bad release stuck |
 | OPS-005 | Known limitations published to users | P1 | Implemented | docs/release/KNOWN_LIMITATIONS.md |  | In release notes | Misleading claims |
-| OPS-006 | Real response timings visible so slow steps can be found | P1 | Implemented | r6.7 speed patch: src/core/latency.cjs, Intelligence > Speed, scripts/measure-latency.cjs, tests/latency.test.cjs. Needs PC numbers |  | Timings shown for the main request types | Slow app nobody can diagnose |
+| OPS-006 | Real response timings visible so slow steps can be found | P1 | Implemented | r6.7 speed patch (src/core/latency.cjs, Intelligence > Speed); CI 1 Dec: scripts/measure-windows-latency.cjs measures real helper, PowerShell and open-app timings on windows-latest every PR, and installed-check budgets dashboard-ready time (0.6-1.0 s measured). See SPEED_REPORT.md. PC numbers still to come |  | Timings shown for the main request types | Slow app nobody can diagnose |
 
 ## Action: Voice control and conversation
 
@@ -260,7 +257,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
-| CAT-A019 | Open an application (e.g. "Open Chrome.") | P0 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Launch is confirmed by finding the app window (read-back); live Windows check pending for this build. |
+| CAT-A019 | Open an application (e.g. "Open Chrome.") | P0 | Implemented | registry: IMPLEMENTED; CI 1 Dec: the production WindowsApps opens Notepad (0.2-0.5 s), Edge (1.0-2.7 s) and Chrome (1.8-6.2 s) with the window confirmed on windows-latest. Not yet by spoken or typed command in EN and EL |  | Live run on Windows in EN and EL with permission prompt where relevant | Launch is confirmed by finding the app window (read-back); live Windows check pending for this build. |
 | CAT-A020 | Close an application (e.g. "Close Spotify.") | P0 | Implemented | tests/window-control.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Asks the app to close normally, so it can still ask to save; Talby never force-closes. Only closes a recognised app, never a window matched by title. Live Windows check pending. |
 | CAT-A021 | Switch to an open application (e.g. "Switch to VS Code.") | P0 | Implemented | tests/window-control.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Windows can refuse to bring a window forward; Talby then says so and suggests the taskbar. Live Windows check pending. |
 | CAT-A022 | Minimize an application (e.g. "Minimize Chrome.") | P0 | Implemented | tests/window-control.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Live Windows check pending. |
