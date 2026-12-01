@@ -68,6 +68,7 @@ OVR={ # id: (status, evidence)
  'CAT-A115':('Implemented','Page questions (src/core/browser-source.cjs ask mode): answers from the shared Chrome tab only, with title and address as source; on-device AI first, free cloud otherwise, private pages on-device only; key-line fallback without AI (tests/page-questions.test.cjs)'),
  'CAT-A116':('Implemented','Same page-question path; the prompt requires prices, dates and numbers quoted exactly as the page writes them, or "The page doesn\'t say" (tests/page-questions.test.cjs)'),
  'CAT-A123':('Implemented','"Read this article and …" goes to the page-question path with the article as the only source (tests/page-questions.test.cjs)'),
+ 'CAT-A119':('Implemented','History search (src/core/browser-history.cjs): reads a private copy of Chrome, Edge and Brave history with SQLite, understands remembered times, opens one clear match or lists links; real-app smoke reads a fixture History in Electron (tests/browser-history.test.cjs)'),
 }
 NEW=[
  ('PKG-011','Installer, signing & updates','Installer download is small enough: the speech model downloads on first voice use instead of shipping inside','P1','Not required','Verified','PC r6.4: installer 217 MB, portable 192 MB (speech model removed from extraResources); dist:offline keeps a full build','','Installer under 250 MB','Abandoned downloads'),

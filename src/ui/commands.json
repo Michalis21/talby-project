@@ -328,6 +328,14 @@
     "offline": true
   },
   {
+    "id": "history-search",
+    "title": "Find a page you visited",
+    "example": "Find the website I visited last week about AI",
+    "greek": "Βρες στο ιστορικό μου για πτήσεις",
+    "permission": "Reads your browser history on this PC; nothing is sent, at most one page opens",
+    "offline": true
+  },
+  {
     "id": "bookmark-search",
     "title": "Search your bookmarks",
     "example": "Find my saved design references",

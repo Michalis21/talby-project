@@ -6,6 +6,7 @@ const {parseScreenshotCommand,validateScreenshotStep}=require('./screenshots.cjs
 const {parseScreenTextCommand,validateScreenTextStep}=require('./screen-text.cjs');
 const {parseNotesCommand,validateNotesStep}=require('./quick-notes.cjs');
 const {parseSiteFind,validateSiteFindStep,parseBookmarkSearch,validateBookmarkSearchStep}=require('./site-finder.cjs');
+const {parseHistorySearch,validateHistorySearchStep}=require('./browser-history.cjs');
 const {parseResearchCommand,validateResearchStep}=require('./research.cjs');
 const {parseFileCommand,validateFileStep}=require('./file-operations.cjs');
 const {parseDocumentAsk,validateDocumentAsk}=require('./document-ask.cjs');
@@ -184,6 +185,7 @@ function parseIntent(raw) {
   const deliverable=parseDeliverable(clean);if(deliverable)return deliverable.type==='clarify'?deliverable:deliverable.type==='deliverable'?validateDeliverable(deliverable):validateFileStep(deliverable);
   const docAsk=parseDocumentAsk(clean);if(docAsk)return docAsk.type==='clarify'?docAsk:validateDocumentAsk(docAsk);
   // "Find my saved design references" searches bookmarks before files.
+  const historySearch=parseHistorySearch(clean);if(historySearch)return validateHistorySearchStep(historySearch);
   const bookmarkSearch=parseBookmarkSearch(clean);if(bookmarkSearch)return validateBookmarkSearchStep(bookmarkSearch);
   const fileCommand=parseFileCommand(clean);if(fileCommand)return fileCommand.type==='clarify'?fileCommand:validateFileStep(fileCommand);
   const reminder=normalize(clean).match(/^(?:(?:set|create|make|give)(?: me)?\s+)?(?:(?:a|the|my)\s+)?reminder(?=\s|$)/);
@@ -320,6 +322,7 @@ function validatePlanStep(step) {
   const screenTextStep=validateScreenTextStep(step);if(screenTextStep)return screenTextStep;
   const notesStep=validateNotesStep(step);if(notesStep)return notesStep;
   const siteFindStep=validateSiteFindStep(step);if(siteFindStep)return siteFindStep;
+  const historyStep=validateHistorySearchStep(step);if(historyStep)return historyStep;
   const bookmarkStep=validateBookmarkSearchStep(step);if(bookmarkStep)return bookmarkStep;
   const researchStep=validateResearchStep(step);if(researchStep)return researchStep;
   const fileStep=validateFileStep(step);if(fileStep)return fileStep;

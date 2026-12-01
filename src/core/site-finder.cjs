@@ -140,4 +140,4 @@ async function runBookmarkSearch(action,{bookmarks}){
   return {message:`${hits.length===1?'One bookmark matches':`${hits.length} bookmarks match`} “${a.query}”${hits.length>8?' (showing the best 8)':''}:\n${shown}\nSay “open ${hostOf(hits[0].url)}” to open one.`,kind:'website',evidence:{state:'verified',method:'bookmark-scan'}};
 }
 
-module.exports={parseBookmarkSearch,validateBookmarkSearchStep,runBookmarkSearch,parseSiteFind,validateSiteFindStep,readBookmarks,rank,purposeOf,runSiteFind,PURPOSES};
+module.exports={fold,terms,stem,hostOf,parseBookmarkSearch,validateBookmarkSearchStep,runBookmarkSearch,parseSiteFind,validateSiteFindStep,readBookmarks,rank,purposeOf,runSiteFind,PURPOSES};
