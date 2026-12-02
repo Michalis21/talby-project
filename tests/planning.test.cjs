@@ -34,7 +34,7 @@ test('the briefing lists real tasks, today’s reminders and timers, and says wh
 
 test('a plan request carries the real tasks and asks the AI not to invent events',()=>{
   const p=planPrompt({span:'day',now,tasks,reminders});
-  assert.equal(p.type,'ai');assert.ok(p.fromTasks);assert.match(p.text,/Pay rent \(due 2026-11-27, overdue\)/);assert.match(p.text,/do not invent meetings/);assert.doesNotMatch(p.text,/Old/);
+  assert.equal(p.type,'ai');assert.ok(p.fromTasks);assert.match(p.text,/Pay rent \(OVERDUE, was due 2026-11-27\)/);assert.match(p.text,/do not invent meetings/);assert.doesNotMatch(p.text,/Old/);
   assert.match(p.note,/calendar isn’t connected/);
   assert.match(planPrompt({span:'week',now,tasks:[]}).note,/task list is empty/);
   assert.match(planPrompt({span:'week',now,tasks,greek:true}).text,/written in Greek/);
@@ -60,4 +60,13 @@ test('installed apps are found by their Start menu shortcuts',async t=>{
   r=await runAppSearch({type:'app-search',list:true},{dirs});assert.match(r.message,/^3 apps in your Start menu/);assert.doesNotMatch(r.message,/Uninstall/);
   r=await runAppSearch({type:'app-search',query:'Zoom'},{dirs:[path.join(temp,'missing')]});assert.equal(r.evidence.state,'unchanged');
   assert.equal(parseAppSearch('Find the document that mentions Zoom'),null);
+});
+
+test('a day plan states each task’s status in words, most urgent first, with local reminder times',()=>{
+  const day=new Date(2026,11,2,9);
+  const p=planPrompt({span:'day',now:day,tasks:[{id:'1',title:'finish the design',due:'2026-12-09'},{id:'2',title:'pay rent',due:'2026-12-01'},{id:'3',title:'call mum',due:'2026-12-02'},{id:'4',title:'read book'},{id:'5',title:'old',due:'2026-11-01',done:true}],
+    reminders:[{text:'review my week',next:new Date(2026,11,6,9,30).getTime()}]}).text;
+  assert.match(p,/today, Wed Dec 02 2026 \(2026-12-02\)/);
+  assert.match(p,/Tasks:\n- pay rent \(OVERDUE, was due 2026-12-01\)\n- call mum \(DUE TODAY\)\n- finish the design \(due 2026-12-09, in 7 days, not due today\)\n- read book \(no due date\)\n/);
+  assert.doesNotMatch(p,/old/);assert.match(p,/review my week \(next 2026-12-06 09:30\)/);
 });
