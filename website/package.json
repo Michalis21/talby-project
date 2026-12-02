@@ -7,7 +7,8 @@
   "scripts": {
     "build": "node build.mjs",
     "dev": "node build.mjs && wrangler dev --port 8788",
-    "test": "node --test tests/release-manifest.test.mjs",
+    "test": "node --test tests/release-manifest.test.mjs tests/claims.test.mjs",
+    "check": "node build.mjs && node tests/site-check.mjs",
     "deploy:preview": "node build.mjs && wrangler versions upload",
     "deploy": "node build.mjs && wrangler deploy"
   },

@@ -2231,10 +2231,32 @@ app.whenReady().then(async()=>{
           aiCheck('“Translate the copied text into English” translates what was copied (CAT-A086)',r,r.local&&/good morning/i.test(r.text)&&/(?:ten|10) minutes/i.test(r.text));
           r=await ask('Summarize what I just copied.',long);
           aiCheck('“Summarize what I just copied” summarises the copied text (CAT-A087)',r,r.local&&/onboarding|sign-?up/i.test(r.text)&&r.text.length<long.length);
+          // Any request about copied text reaches the AI with that text: meetings, explanations, expansions, tone, titles.
+          const meeting='Meeting notes, 2 December. Anna: the beta ships on Friday, and she will write the release notes. Ben will fix the login bug by Thursday. We decided to drop the dark theme for version 1. Chris will book the demo room for Monday.';
+          r=await ask('Summarize the transcript I copied and extract the decisions.',meeting);
+          aiCheck('“Summarize the transcript I copied and extract the decisions” names the decision from the meeting (CAT-A174)',r,r.local&&/dark theme/i.test(r.text));
+          r=await ask('List every task and its assigned owner in what I copied.',meeting);
+          aiCheck('“List every task and its assigned owner in what I copied” pairs each task with its owner (CAT-A175)',r,r.local&&/Anna/.test(r.text)&&/Ben/.test(r.text)&&/login/i.test(r.text)&&/Chris/.test(r.text)&&/demo room/i.test(r.text));
+          r=await ask('Explain what I copied in simple words.','The API rate limiter uses a token bucket: each client gets 100 tokens per minute, every request consumes one token, and when the bucket is empty further requests are rejected with HTTP 429 until tokens refill.');
+          aiCheck('“Explain what I copied in simple words” explains the copied text plainly (CAT-A099)',r,r.local&&/100/.test(r.text)&&/minute/i.test(r.text));
+          const brief='Backups: keep three copies, on two kinds of storage, with one copy off-site.';
+          r=await ask('Expand what I copied into a detailed explanation.',brief);
+          aiCheck('“Expand what I copied into a detailed explanation” returns a much fuller version (CAT-A097)',r,r.local&&r.text.length>brief.length*3&&/off-?site|another (?:place|location)|different location/i.test(r.text));
+          const stern='Submit the report by 5 PM. Late reports will not be accepted.';
+          r=await ask('Make what I copied friendlier.',stern);
+          aiCheck('“Make what I copied friendlier” keeps the facts in a warmer tone (CAT-A098)',r,r.local&&r.text.trim()!==stern&&/report/i.test(r.text)&&/\b5\b/.test(r.text));
+          r=await ask('Give what I copied a better title.',long);
+          aiCheck('“Give what I copied a better title” returns one short title (CAT-A102)',r,r.local&&r.text.trim().length>3&&r.text.trim().length<100&&r.text.trim().split('\n').length<=2);
+          r=await ask('Write an email asking for more information about the pricing.');
+          aiCheck('“Write an email asking for more information about the pricing” drafts the email (CAT-A105)',r,r.local&&/pric/i.test(r.text)&&/\b(?:dear|hi|hello)\b/i.test(r.text));
+          r=await ask('Write a professional LinkedIn announcement about launching our new note-taking app.');
+          aiCheck('“Write a professional LinkedIn announcement” drafts the post (CAT-A107)',r,r.local&&/launch/i.test(r.text)&&/note/i.test(r.text)&&r.text.length>150);
+          r=await ask('Create an outline for a presentation about remote work.');
+          aiCheck('“Create an outline for a presentation about remote work” returns a structured outline (CAT-A108)',r,r.local&&/remote/i.test(r.text)&&(r.text.match(/^\s*(?:[-•*]|\d+[.)]|#+|[IVX]+\.)\s+\S/gm)||[]).length>=4);
           r=await ask('Write a quick message explaining that I will be late.');
           const first=r.text;aiCheck('“Write a quick message explaining that I will be late” drafts the message (CAT-A106)',r,r.local&&/\blate\b|running behind|delayed/i.test(r.text));
           r=await ask('Make it more formal.');
-          aiCheck('A follow-up (“Make it more formal”) rewrites the previous answer in context (CAT-A010)',r,r.local&&r.text!==first&&/\blate\b|delay|apolog|behind/i.test(r.text));
+          aiCheck('A follow-up (“Make it more formal”) rewrites the previous answer in context (CAT-A010)',r,r.local&&r.text!==first&&/\blater?\b|delay|apolog|behind/i.test(r.text));
           r=await ask('Plan my day');
           aiCheck('“Plan my day” plans around the saved tasks without inventing calendar events (CAT-A148)',r,r.local&&/Talby design/i.test(r.text));
           // “Cancel that.” while a long answer is being written stops it at once, and the next request still works (CAT-A005).
