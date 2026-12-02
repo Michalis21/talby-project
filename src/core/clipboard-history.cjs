@@ -19,21 +19,26 @@ function looksSecret(text){
 }
 class ClipboardHistory{
   constructor({read,formats=()=>[],now=()=>Date.now()}){Object.assign(this,{read,formats,now});this.items=[];this.on=false;this.last=null;this.skipped=0;}
-  start(){if(this.on)return false;this.on=true;this.items=[];this.skipped=0;try{this.last=this.read();}catch{this.last=null;}return true;}
+  // read and formats may answer now or with a promise (Electron 44+); both are awaited.
+  async start(){if(this.on)return false;this.on=true;this.items=[];this.skipped=0;try{this.last=await this.read();}catch{this.last=null;}return true;}
   stop(){const was=this.on;this.on=false;this.items=[];this.last=null;this.skipped=0;return was;}
   // While Talby itself borrows the clipboard (reading a selection to rewrite), nothing is
   // recorded; on resume the restored clipboard counts as already seen.
   pause(){this.paused=(this.paused||0)+1;}
-  resume(){this.paused=Math.max(0,(this.paused||0)-1);if(!this.paused&&this.on){try{this.last=this.read();}catch{}}}
+  async resume(){this.paused=Math.max(0,(this.paused||0)-1);if(!this.paused&&this.on){try{this.last=await this.read();}catch{}}}
   // Called once a second while on. Returns true when a new item was kept.
-  poll(){
+  async poll(){
+    if(!this.on||this.paused||this.polling)return false;
+    this.polling=true;try{return await this.check();}finally{this.polling=false;}
+  }
+  async check(){
+    let text;try{text=await this.read();}catch{return false;}
     if(!this.on||this.paused)return false;
-    let text;try{text=this.read();}catch{return false;}
     if(typeof text!=='string'||text===this.last)return false;
     this.last=text;
     if(!text.trim())return false;
-    let formats=[];try{formats=this.formats()||[];}catch{}
-    if(formats.some(f=>PRIVATE_FORMATS.includes(f))||looksSecret(text)){this.skipped++;return false;}
+    let formats=[];try{formats=await this.formats()||[];}catch{}
+    if(formats.some(f=>PRIVATE_FORMATS.some(p=>f===p||String(f).includes('format="'+p+'"')))||looksSecret(text)){this.skipped++;return false;}
     const clipped=text.length>LIMITS.chars?text.slice(0,LIMITS.chars):text;
     this.items=[{text:clipped,at:this.now(),truncated:text.length>LIMITS.chars},...this.items.filter(x=>x.text!==clipped)].slice(0,LIMITS.items);
     return true;
@@ -78,7 +83,7 @@ const off=()=>Object.assign(new Error('Clipboard history is off. Say “Turn on 
 // writeText puts text on the clipboard and returns what the clipboard holds afterwards.
 async function runClipHistory(action,{history,writeText,saveSnippet,snippetNames=[]}){
   const a=validateClipHistoryStep(action);
-  if(a.op==='on'){const started=history.start();return {message:started?'Clipboard history is on for this session. Talby keeps the last 30 things you copy, in memory only (never saved to disk), and skips passwords and text your password manager marks as private. Say “Turn off clipboard history” to stop and erase it.':'Clipboard history is already on.',kind:'clip-history',evidence:{state:started?'verified':'unchanged',method:'local-state'}};}
+  if(a.op==='on'){const started=await history.start();return {message:started?'Clipboard history is on for this session. Talby keeps the last 30 things you copy, in memory only (never saved to disk), and skips passwords and text your password manager marks as private. Say “Turn off clipboard history” to stop and erase it.':'Clipboard history is already on.',kind:'clip-history',evidence:{state:started?'verified':'unchanged',method:'local-state'}};}
   if(a.op==='off'){const was=history.stop();return {message:was?'Clipboard history is off and everything it kept has been erased.':'Clipboard history was already off. Nothing is kept.',kind:'clip-history',evidence:{state:was?'verified':'unchanged',method:'local-state'}};}
   if(!history.on)throw off();
   const items=history.items;

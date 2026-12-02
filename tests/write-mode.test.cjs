@@ -133,7 +133,7 @@ test('rewrite in place reads the selection safely and never from terminals or pa
   const main=fs.readFileSync(path.join(__dirname,'../src/main.cjs'),'utf8');
   const borrow=main.slice(main.indexOf('async function copySelection'),main.indexOf('async function deliverWriting'));
   // The clipboard is always put back and clipboard history is paused while Talby borrows it.
-  assert.match(borrow,/clipHistory\.pause\(\);\s*try\{/);assert.match(borrow,/\}finally\{[\s\S]*clipboard\.write\(data\)[\s\S]*clipHistory\.resume\(\);/);
+  assert.match(borrow,/clipHistory\.pause\(\);\s*try\{/);assert.match(borrow,/clip\.save\(\)/);assert.match(borrow,/\}finally\{[\s\S]*clip\.restore\(saved\)[\s\S]*clipHistory\.resume\(\);/);
   const rewrite=main.slice(main.indexOf('async function deliverRewrite'),main.indexOf('function audioEvent'));
   assert.match(rewrite,/Select the text you want changed first/);assert.match(rewrite,/MAX_SELECTION/);assert.match(rewrite,/Nothing was changed/);
   assert.match(rewrite,/text===original\.trim\(\)/);

@@ -82,6 +82,10 @@ OVR={ # id: (status, evidence)
  'CAT-A007':('Verified','Real app on a fresh Windows profile (src/main.cjs --smoke-test): a bare “Continue.” resumes the paused workflow from its checkpoint and completes the second timer exactly once; with nothing paused it stays a media key'),
  'CAT-A011':('Implemented','“Let me type this”, “switch to typing”, “θα το γράψω” stop listening, bring Talby forward and focus the box (previously “switch to typing” tried to focus a window named “typing”) (tests/session-controls.test.cjs)'),
  'CAT-A016':('Implemented','“Keep listening for my next instruction”, “one more thing”, “keep the mic on” open the microphone for the next request (tests/session-controls.test.cjs)'),
+ 'CAT-A081':('Verified','Electron 44+ made the clipboard promise-based; Talby now reads it through one async wrapper (src/core/clipboard-io.cjs). The native smoke copies text and “What is currently copied?” reads it back.'),
+ 'CAT-A082':('Verified','The native smoke turns on clipboard history, copies two items on the real clipboard and “Find the link I copied earlier” puts the link back.'),
+ 'CAT-A083':('Verified','The native smoke restores the previous copied item with “Copy the previous text I copied” and reads it back from the real clipboard.'),
+ 'CAT-A085':('Verified','“Convert the copied text to uppercase” (and “Make the copied text uppercase”) changes the real clipboard and “Undo the clipboard change” restores it, checked in the native smoke.'),
 }
 NEW=[
  ('PKG-011','Installer, signing & updates','Installer download is small enough: the speech model downloads on first voice use instead of shipping inside','P1','Not required','Verified','PC r6.4: installer 217 MB, portable 192 MB (speech model removed from extraResources); dist:offline keeps a full build','','Installer under 250 MB','Abandoned downloads'),

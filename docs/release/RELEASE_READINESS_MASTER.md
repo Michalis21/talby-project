@@ -2,14 +2,14 @@
 
 Single source of truth for release readiness. Re-scored 02 December 2026 against r7.3 on GitHub (1.0.0-rc.47-dev.23). The CSV next to this file holds the same rows for sorting.
 
-**330 items.** Verified: 97, Implemented: 179, In progress: 4, Not started: 12, Blocked: 38.
+**330 items.** Verified: 101, Implemented: 175, In progress: 4, Not started: 12, Blocked: 38.
 
 **Readiness score:** 68% overall, 81% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 54, of which Blocked 9 (owner or guardian actions).
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
 | P0 | 70 | 42 | 3 | 0 | 9 |
-| P1 | 20 | 112 | 1 | 4 | 6 |
+| P1 | 24 | 108 | 1 | 4 | 6 |
 | P2 | 7 | 25 | 0 | 8 | 23 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
@@ -18,6 +18,10 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 ## Changes in this re-score (r7.3 on GitHub (1.0.0-rc.47-dev.23))
 
+- CAT-A081: Implemented → Verified
+- CAT-A082: Implemented → Verified
+- CAT-A083: Implemented → Verified
+- CAT-A085: Implemented → Verified
 
 
 ## Repository & source control
@@ -334,11 +338,11 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
-| CAT-A081 | Read the clipboard (e.g. "What's currently copied?") | P1 | Implemented | tests/clipboard-screenshots.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Reads copied text only when asked; shows up to 2,000 characters. A copied image is named with its size but not read. Live Windows check pending. |
-| CAT-A082 | Search clipboard history (e.g. "Find the link I copied earlier.") | P1 | Implemented | tests/clipboard-history.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Off until you say “Turn on clipboard history”. Kept in memory only (30 items, cleared on exit or “Turn off clipboard history”), with a visible on indicator. Skips passwords and items marked private by password managers. Live Windows run pending. |
-| CAT-A083 | Restore a previous clipboard item (e.g. "Copy the previous text I copied.") | P1 | Implemented | tests/clipboard-history.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Uses the opt-in, memory-only clipboard history from #82. Live Windows run pending. |
+| CAT-A081 | Read the clipboard (e.g. "What's currently copied?") | P1 | Verified | Electron 44+ made the clipboard promise-based; Talby now reads it through one async wrapper (src/core/clipboard-io.cjs). The native smoke copies text and “What is currently copied?” reads it back. |  | Live run on Windows in EN and EL with permission prompt where relevant | Reads copied text only when asked; shows up to 2,000 characters. A copied image is named with its size but not read. Live Windows check pending. |
+| CAT-A082 | Search clipboard history (e.g. "Find the link I copied earlier.") | P1 | Verified | The native smoke turns on clipboard history, copies two items on the real clipboard and “Find the link I copied earlier” puts the link back. |  | Live run on Windows in EN and EL with permission prompt where relevant | Off until you say “Turn on clipboard history”. Kept in memory only (30 items, cleared on exit or “Turn off clipboard history”), with a visible on indicator. Skips passwords and items marked private by password managers. Live Windows run pending. |
+| CAT-A083 | Restore a previous clipboard item (e.g. "Copy the previous text I copied.") | P1 | Verified | The native smoke restores the previous copied item with “Copy the previous text I copied” and reads it back from the real clipboard. |  | Live run on Windows in EN and EL with permission prompt where relevant | Uses the opt-in, memory-only clipboard history from #82. Live Windows run pending. |
 | CAT-A084 | Save clipboard to notes (e.g. "Save this copied text to my notes.") | P1 | Implemented | tests/clipboard-screenshots.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Uses the normal note save: you choose where the file goes, and Talby reads it back. |
-| CAT-A085 | Transform clipboard text (e.g. "Convert the copied text to uppercase.") | P1 | Implemented | tests/clipboard-screenshots.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Upper, lower, title and sentence case, tidy spacing, one line, sort lines, remove duplicate lines, remove formatting, and word count. Each change is read back and can be undone once. Live Windows check pending. |
+| CAT-A085 | Transform clipboard text (e.g. "Convert the copied text to uppercase.") | P1 | Verified | “Convert the copied text to uppercase” (and “Make the copied text uppercase”) changes the real clipboard and “Undo the clipboard change” restores it, checked in the native smoke. |  | Live run on Windows in EN and EL with permission prompt where relevant | Upper, lower, title and sentence case, tidy spacing, one line, sort lines, remove duplicate lines, remove formatting, and word count. Each change is read back and can be undone once. Live Windows check pending. |
 | CAT-A086 | Translate clipboard text (e.g. "Translate the copied text into English.") | P1 | Implemented | tests/clipboard-screenshots.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | The copied text (up to 12,000 characters) is sent to your chosen AI provider as a question; translation quality is the provider's and is not benchmarked here. |
 | CAT-A087 | Summarize clipboard text (e.g. "Summarize what I just copied.") | P1 | Implemented | tests/clipboard-screenshots.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | The copied text (up to 12,000 characters) is sent to your chosen AI provider; summary quality is not benchmarked here. |
 | CAT-A088 | Pin a clipboard item (e.g. "Keep this link in my saved clipboard items.") | P1 | Implemented | tests/clipboard-history.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Pinned items are saved as snippets, so they survive a restart; the rest of the history stays in memory only. Live Windows run pending. |

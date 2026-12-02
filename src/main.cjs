@@ -1,5 +1,7 @@
 'use strict';
 const {app,BrowserWindow,ipcMain,screen,globalShortcut,Tray,Menu,nativeImage,nativeTheme,shell,dialog,safeStorage,Notification,protocol,net,session,powerMonitor,clipboard,desktopCapturer}=require('electron');
+// Electron 44+ clipboard calls are promises; every clipboard use goes through this async wrapper.
+const {createClipboard}=require('./core/clipboard-io.cjs');const clip=createClipboard(clipboard,{ClipboardItem:require('electron').ClipboardItem,nativeImage});
 const fs=require('node:fs');const path=require('node:path');const {pathToFileURL}=require('node:url');const {spawn}=require('node:child_process');const {randomUUID}=require('node:crypto');const {createInterface}=require('node:readline');
 const {parseIntent,parseOpenTarget,appNames}=require('./core/intent.cjs');const {TaskRuntime,pillBounds,pillView}=require('./core/runtime.cjs');const {externalLink}=require('./core/external-link.cjs');const {Gateway,allowsOnDeviceFallback}=require('./core/gateway.cjs');const serviceConfig=require('./service-config.json');
 const previewBillingKey=process.env.TALBY_PREVIEW_BILLING_KEY;
@@ -109,8 +111,8 @@ async function scheduleTick(now=new Date()){
 // The previous copied text after a clipboard change, for "undo". Memory only, never saved.
 const clipboardState={undo:undefined};
 // Opt-in clipboard history: memory only, this session only, checked once a second while on.
-const clipHistory=new ClipboardHistory({read:()=>clipboard.readText(),formats:()=>clipboard.availableFormats()});let clipHistoryTimer=null;
-function syncClipHistoryTimer(){if(clipHistory.on&&!clipHistoryTimer){clipHistoryTimer=setInterval(()=>{if(clipHistory.poll())broadcast();},1000);clipHistoryTimer.unref?.();}else if(!clipHistory.on&&clipHistoryTimer){clearInterval(clipHistoryTimer);clipHistoryTimer=null;}}
+const clipHistory=new ClipboardHistory({read:()=>clip.readText(),formats:()=>clip.formats()});let clipHistoryTimer=null;
+function syncClipHistoryTimer(){if(clipHistory.on&&!clipHistoryTimer){clipHistoryTimer=setInterval(()=>{clipHistory.poll().then(changed=>{if(changed)broadcast();},()=>{});},1000);clipHistoryTimer.unref?.();}else if(!clipHistory.on&&clipHistoryTimer){clearInterval(clipHistoryTimer);clipHistoryTimer=null;}}
 const {stopwatchStep,humanDuration}=require('./core/everyday-commands.cjs');let stopwatchState=null;
 const {toGreek}=require('./core/reply-language.cjs');const {fromGreeklish}=require('./core/greeklish.cjs');const {DictationSession,cleanDictation,normalizeDictionary,describeResult,dictationStyle,expandSnippet}=require('./core/dictation.cjs');const {runSiteFind,runBookmarkSearch,readBookmarks}=require('./core/site-finder.cjs');const {runHistorySearch,readHistory}=require('./core/browser-history.cjs');const {runTabTools}=require('./core/tab-tools.cjs');const {parseCorrection,planCorrection,describeCorrection,MAX_AGE_MS:CORRECTION_AGE_MS}=require('./core/dictation-corrections.cjs');const {reviewRequest,writeIntent,plainWriting,rewriteRequest,describeRewrite,styleRequest,styleIntent,normalizeStyle,MAX_SELECTION,MIN_STYLE_WORDS}=require('./core/write-mode.cjs');const {watchHold,shortcutKey}=require('./core/hold-to-talk.cjs');
 const desktopEvidence=require('./core/desktop-evidence.cjs');
@@ -295,8 +297,10 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   let personal=null,learned=null;if(scope&&personalMemory){try{personal=await personalMemory.snapshot(scope);if(!saved&&!agentPlan&&!write)learned=await personalMemory.resolve(scope,text);}catch{}}
   const preference=!saved&&!write&&preferenceCommand(text);
   const pending=!write&&source!=='schedule'&&currentChat()?.pendingClarification?.scope===scope?currentChat().pendingClarification:null;
+  // Read the clipboard ahead only when the request is about it, so other requests stay instant.
+  const clipText=!write&&(parseIntent(text).type==='clipboard-ask'||/clipboard|cop(?:y|ied)|πρ[οό]χειρ|αντ[εέ]γραψ/i.test(text))?await clip.readText().catch(()=>''):'';
   let intent=write?(write.styleSample?styleIntent(write.styleSample):writeIntent(text,{selection:write.selection,style:db.settings.writingStyle?.text})):preference?{type:'preference',...preference}:interpretRequest(text,{
-    preparedPlan:agentPlan?.steps||saved?.steps||learned?.steps,messages:scope?currentChat()?.messages:[],pending:!!pending,readClipboard:()=>clipboard.readText()
+    preparedPlan:agentPlan?.steps||saved?.steps||learned?.steps,messages:scope?currentChat()?.messages:[],pending:!!pending,readClipboard:()=>clipText
   });
   if(intent.type==='cancel'){cancelInteraction();return {message:'Cancelled'};}
   // A scheduled request only ever runs requests that change nothing, checked again at run time.
@@ -681,9 +685,9 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
     if(intent.type==='snippet'){
       if(intent.op==='list')return {message:db.snippets.length?'Your snippets:\n'+db.snippets.map((s,i)=>`${i+1}. ${s.name} (${s.text.length} characters)`).join('\n'):'You have no snippets yet. Copy some text and say “Save the copied text as my email intro snippet”.',kind:'snippet',evidence:{state:'verified',method:'local-state'}};
       const key=intent.name.normalize('NFC').toLowerCase(),found=db.snippets.find(s=>s.name.normalize('NFC').toLowerCase()===key);
-      if(intent.op==='use'){if(!found)throw Object.assign(new Error(`There’s no snippet called “${intent.name}”. Say “Show my snippets” to see them.`),{notStarted:true});clipboard.writeText(found.text);if(clipboard.readText()!==found.text)throw Object.assign(new Error('Windows did not keep the snippet on the clipboard.'),{mayHaveRun:true});return {message:`Copied your “${found.name}” snippet. Paste it where you need it.`,kind:'snippet',evidence:{state:'verified',method:'clipboard-read-back'}};}
+      if(intent.op==='use'){if(!found)throw Object.assign(new Error(`There’s no snippet called “${intent.name}”. Say “Show my snippets” to see them.`),{notStarted:true});await clip.writeText(found.text);if(await clip.readText()!==found.text)throw Object.assign(new Error('Windows did not keep the snippet on the clipboard.'),{mayHaveRun:true});return {message:`Copied your “${found.name}” snippet. Paste it where you need it.`,kind:'snippet',evidence:{state:'verified',method:'clipboard-read-back'}};}
       if(found)throw Object.assign(new Error(`You already have a snippet called “${found.name}”. Talby won’t replace it; choose another name.`),{notStarted:true});
-      const text=intent.source==='clipboard'?clipboard.readText():[...(currentChat()?.messages||[])].reverse().find(m=>m.role==='assistant'&&m.status!=='streaming')?.text;
+      const raw=intent.source==='clipboard'?await clip.readText():[...(currentChat()?.messages||[])].reverse().find(m=>m.role==='assistant'&&m.status!=='streaming'&&typeof m.text==='string')?.text,text=typeof raw==='string'?raw:'';
       if(!text||!text.trim())throw Object.assign(new Error(intent.source==='clipboard'?'Nothing is copied. Copy the text first.':'There is no answer to save yet.'),{notStarted:true});
       if(text.length>4000)throw Object.assign(new Error('Snippets can be up to 4,000 characters.'),{notStarted:true});
       if(db.snippets.length>=100)throw Object.assign(new Error('You have 100 snippets. That’s the limit.'),{notStarted:true});
@@ -691,7 +695,7 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       return {message:`Saved “${intent.name}” as a snippet (${text.length} characters). Say “Copy my ${intent.name} snippet” to use it.`,kind:'snippet',evidence:{state:'verified',method:'local-state'}};
     }
     if(intent.type==='clip-history'){
-      try{return await runClipHistory(intent,{history:clipHistory,writeText:async text=>{clipboard.writeText(text);clipHistory.last=text;return clipboard.readText();},snippetNames:db.snippets.map(s=>s.name),saveSnippet:async(name,text)=>persistField('snippets',[...db.snippets,{name,text,createdAt:Date.now()}])});}
+      try{return await runClipHistory(intent,{history:clipHistory,writeText:async text=>{await clip.writeText(text);clipHistory.last=text;return clip.readText();},snippetNames:db.snippets.map(s=>s.name),saveSnippet:async(name,text)=>persistField('snippets',[...db.snippets,{name,text,createdAt:Date.now()}])});}
       finally{syncClipHistoryTimer();broadcast();}
     }
     if(intent.type==='schedule'){
@@ -835,14 +839,14 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
     if(intent.type==='mic-off'){audioStop(true);return {message:'Microphone is off. Enable voice again in Settings.',kind:'voice'};}
     if(intent.type==='stopwatch'){const next=stopwatchStep(stopwatchState,intent.op);stopwatchState=next.state;return {message:next.message,kind:'stopwatch',evidence:{state:intent.op==='status'?'unchanged':'verified',method:'local-state'}};}
     if(intent.type==='system'){if(!systemHost)throw new Error('Quick computer controls are unavailable.');runtime.set('executing','Changing a computer setting…');return runSystemAction(intent,{host:systemHost,signal,waitForLock,setRadio:(kind,state,options)=>require('./core/radios.cjs').setRadio(kind,state,options),remembered:rememberedWindow(signal),openSettings:uri=>{if(!SETTINGS_URIS.has(uri))throw new Error('Unsupported settings page.');return shell.openExternal(uri);}});}
-    if(intent.type==='clipboard'){runtime.set('executing',intent.op==='read'?'Reading what you copied…':'Updating the copied text…');return runClipboardAction(intent,{clipboard,state:clipboardState,saveNote:text=>dispatchLocal({type:'note',text},signal)});}
+    if(intent.type==='clipboard'){runtime.set('executing',intent.op==='read'?'Reading what you copied…':'Updating the copied text…');return runClipboardAction(intent,{clipboard:clip,state:clipboardState,saveNote:text=>dispatchLocal({type:'note',text},signal)});}
     if(intent.type==='screen-text'){runtime.set('executing',intent.source==='screenshots'?'Looking through your screenshots…':'Reading the text…');
       const hide=async()=>{const shown=[main,pill].filter(w=>w&&!w.isDestroyed()&&w.isVisible());shown.forEach(w=>w.setOpacity(0));await new Promise(r=>setTimeout(r,180));return async()=>shown.forEach(w=>{if(!w.isDestroyed())w.setOpacity(1);});};
       return runScreenText(intent,{signal,cache:screenTextCache,dir:path.join(app.getPath('pictures'),'Screenshots'),
         // A private, temporary capture: read, then removed with its folder before Talby answers.
         capture:async()=>{const dir=await fs.promises.mkdtemp(path.join(app.getPath('temp'),'talby-read-'));const cleanup=async()=>{for(const name of await fs.promises.readdir(dir).catch(()=>[]))if(/\.png$/i.test(name))await fs.promises.unlink(path.join(dir,name)).catch(()=>{});await fs.promises.rmdir(dir).catch(()=>{});};
           try{await takeScreenshot({type:'screenshot',target:'screen'},{capturer:desktopCapturer,screen,dir,hideTalby:hide});const [name]=await fs.promises.readdir(dir);return {file:path.join(dir,name),cleanup};}catch(error){await cleanup().catch(()=>{});throw error;}},
-        copyText:async text=>{clipboard.writeText(text);if(clipboard.readText()!==text)throw new Error('The text could not be copied. Try again.');}});}
+        copyText:async text=>{await clip.writeText(text);if(await clip.readText()!==text)throw new Error('The text could not be copied. Try again.');}});}
     // A screenshot is often read next: have the text reader ready.
     if(intent.type==='screenshot')warmOcr();
     if(intent.type==='screenshot'){runtime.set('executing','Taking the screenshot…');return takeScreenshot(intent,{capturer:desktopCapturer,screen,dir:path.join(app.getPath('pictures'),'Screenshots'),
@@ -1077,14 +1081,14 @@ async function deliverDictation(event){
 // reads the text, then puts back the text, formatting and image that were on the clipboard
 // (copied files are not restored), and clipboard history never records it. Returns '' when nothing was selected.
 async function copySelection(target){
-  const saved=clipboard.availableFormats().length?{text:clipboard.readText(),html:clipboard.readHTML(),rtf:clipboard.readRTF(),image:clipboard.readImage()}:null;
+  const saved=await clip.save().catch(()=>null);
   clipHistory.pause();
   try{
     const result=await systemHost.call({action:'copy-selection',target,talbyPid:process.pid},{timeout:4000});
-    return result?.copied?clipboard.readText().replace(/\r\n?/g,'\n'):'';
+    return result?.copied?(await clip.readText()).replace(/\r\n?/g,'\n'):'';
   }finally{
-    if(saved){const data={};if(saved.text)data.text=saved.text;if(saved.html)data.html=saved.html;if(saved.rtf)data.rtf=saved.rtf;if(saved.image&&!saved.image.isEmpty())data.image=saved.image;if(Object.keys(data).length)clipboard.write(data);else clipboard.clear();}else clipboard.clear();
-    clipHistory.resume();
+    await clip.restore(saved).catch(()=>{});
+    await clipHistory.resume();
   }
 }
 async function deliverWriting(session,request){
@@ -1491,13 +1495,13 @@ app.whenReady().then(async()=>{
     const kind=value?.kind,report=feedbackReport(value),config=releaseConfig().feedback||{};
     const channels={email:!!feedback.mailtoLink(config.email,report),form:!!feedback.formLink(config.formUrl)};
     if(kind==='preview')return {text:report.text,channels};
-    if(kind==='copy'){clipboard.writeText(report.text);return {copied:true};}
+    if(kind==='copy'){await clip.writeText(report.text);return {copied:true};}
     if(kind==='save'){const {filePath,canceled}=await dialog.showSaveDialog(main,{title:'Save Talby feedback',defaultPath:'Talby feedback.txt',filters:[{name:'Text',extensions:['txt']}]});if(canceled||!filePath)return {saved:false};await fs.promises.writeFile(filePath,report.text,'utf8');return {saved:true};}
-    if(kind==='email'){clipboard.writeText(report.text);const link=feedback.mailtoLink(config.email,report,{detailsCopied:true});if(!link)throw new Error('No feedback email address is set up yet. Copy or save the report instead.');await shell.openExternal(link);return {opened:true,copied:true};}
-    if(kind==='form'){const link=feedback.formLink(config.formUrl);if(!link)throw new Error('No feedback form is set up yet. Copy or save the report instead.');clipboard.writeText(report.text);await shell.openExternal(link);return {opened:true,copied:true};}
+    if(kind==='email'){await clip.writeText(report.text);const link=feedback.mailtoLink(config.email,report,{detailsCopied:true});if(!link)throw new Error('No feedback email address is set up yet. Copy or save the report instead.');await shell.openExternal(link);return {opened:true,copied:true};}
+    if(kind==='form'){const link=feedback.formLink(config.formUrl);if(!link)throw new Error('No feedback form is set up yet. Copy or save the report instead.');await clip.writeText(report.text);await shell.openExternal(link);return {opened:true,copied:true};}
     throw new Error('Choose what to do with the feedback.');
   });
-  handle('voice-diagnostics',(action,event)=>{if(event.sender!==main.webContents)throw new Error('Open diagnostics in Talby Settings.');if(action==='copy'){clipboard.writeText(JSON.stringify(diagnosticBundle(),null,2));return {copied:true};}if(action==='view')return diagnosticBundle();throw new Error('Choose a diagnostics action.');});
+  handle('voice-diagnostics',async(action,event)=>{if(event.sender!==main.webContents)throw new Error('Open diagnostics in Talby Settings.');if(action==='copy'){await clip.writeText(JSON.stringify(diagnosticBundle(),null,2));return {copied:true};}if(action==='view')return diagnosticBundle();throw new Error('Choose a diagnostics action.');});
   handle('speech',async(value,event)=>{
     if(!value||!localSpeech)throw new Error('Choose a speech installation action.');
     if(value.action==='view')return {...localSpeech.snapshot(),standard:standardSpeech?.status()??null};
@@ -1557,7 +1561,7 @@ app.whenReady().then(async()=>{
     if(value.action==='disable')return browserBridge.disable();
     if(value.action==='select')return browserBridge.select(value.id);
     if(value.action==='approve'){browserBridge.approve(value.id,value.allowed);return {submitted:true};}
-    if(value.action==='copy-path'||value.action==='show-folder'){if(!browserBridge.extensionDir)throw new Error('Enable the local Chrome bridge first.');if(value.action==='copy-path'){clipboard.writeText(browserBridge.extensionDir);return {copied:true};}const error=await shell.openPath(browserBridge.extensionDir);if(error)throw new Error('The extension folder could not be opened.');return {opened:true};}
+    if(value.action==='copy-path'||value.action==='show-folder'){if(!browserBridge.extensionDir)throw new Error('Enable the local Chrome bridge first.');if(value.action==='copy-path'){await clip.writeText(browserBridge.extensionDir);return {copied:true};}const error=await shell.openPath(browserBridge.extensionDir);if(error)throw new Error('The extension folder could not be opened.');return {opened:true};}
     if(value.action==='open-extensions'){
       const candidates=[process.env.ProgramFiles,process.env['ProgramFiles(x86)'],process.env.LOCALAPPDATA].filter(Boolean).map(root=>path.join(root,'Google/Chrome/Application/chrome.exe'));const executable=candidates.find(file=>fs.existsSync(file));if(!executable)throw new Error('Open Chrome and visit chrome://extensions to load the Talby extension.');
       await new Promise((resolve,reject)=>{const child=spawn(executable,['chrome://extensions/'],{shell:false,detached:true,stdio:'ignore',windowsHide:false});child.once('error',()=>reject(new Error('Chrome could not be opened.')));child.once('spawn',()=>{child.unref();resolve();});});return {opened:true};
@@ -1603,11 +1607,11 @@ app.whenReady().then(async()=>{
   handle('dictation',async value=>{
     if(value===undefined||value===null||value.action==='view')return dictationView();
     if(!value||typeof value.action!=='string')throw new Error('Choose a dictation action.');
-    if(value.action==='copy-last'){if(!dictation.last)throw new Error('There is no dictation to copy yet.');clipboard.writeText(dictation.last.text);return {copied:true};}
+    if(value.action==='copy-last'){if(!dictation.last)throw new Error('There is no dictation to copy yet.');await clip.writeText(dictation.last.text);return {copied:true};}
     if(value.action==='forget-style'){forgetWritingStyle();return dictationView();}
     if(value.action==='insert-draft'){await insertDraft();return dictationView();}
     if(value.action==='discard-draft'){dictation.draft=null;broadcast();return dictationView();}
-    if(value.action==='copy-original'){if(!dictation.original)throw new Error('There is no original text to copy.');clipboard.writeText(dictation.original.text);return {copied:true};}
+    if(value.action==='copy-original'){if(!dictation.original)throw new Error('There is no original text to copy.');await clip.writeText(dictation.original.text);return {copied:true};}
     if(value.action==='enabled'){if(typeof value.enabled!=='boolean')throw new Error('Choose dictation on or off.');const previous=db.settings;db.settings={...previous,dictationEnabled:value.enabled};try{save();}catch(error){db.settings=previous;throw error;}if(!value.enabled)dictation.cancel();broadcast();return dictationView();}
     if(value.action==='dictionary'){const words=normalizeDictionary(value.words);if(!Array.isArray(value.words)||words.length!==Math.min(value.words.length,200))throw new Error('Each word can be up to 60 characters, without line breaks or angle brackets.');const previous=db.settings;db.settings={...previous,dictationDictionary:words};try{save();}catch(error){db.settings=previous;throw error;}voice?.setHints(dictionaryHints());broadcast();return dictationView();}
     throw new Error('Choose a dictation action.');
@@ -1821,6 +1825,13 @@ app.whenReady().then(async()=>{
       await command('Could you please cancel all timers');
       await command('Set a timer for 2 seconds and set a timer for 3 seconds');
       assert('Sequential local plan executed',snapshot().timers.length===2);
+      {await clip.writeText('talby clipboard check');await command('What is currently copied?');const read=currentChat().messages.at(-1).text.includes('talby clipboard check');
+        await command('Convert the copied text to uppercase');const upper=await clip.readText();await command('Undo the clipboard change');
+        assert('Copied text is read, changed to upper case and put back on the real Windows clipboard (CAT-A081, CAT-A085)',read&&upper==='TALBY CLIPBOARD CHECK'&&await clip.readText()==='talby clipboard check');
+        const kept=async text=>{for(let i=0;i<40&&clipHistory.items[0]?.text!==text;i++){await clipHistory.poll();await new Promise(r=>setTimeout(r,50));}};
+        await command('Turn on clipboard history');await clip.writeText('See https://example.com/board for the plan');await kept('See https://example.com/board for the plan');await clip.writeText('lunch at 1');await kept('lunch at 1');
+        await command('Find the link I copied earlier.');const link=await clip.readText();await command('Copy the previous text I copied.');const previous=await clip.readText();await command('Turn off clipboard history');
+        assert('Clipboard history finds the copied link and brings back the previous item on the real clipboard (CAT-A082, CAT-A083)',link==='https://example.com/board'&&previous==='See https://example.com/board for the plan'&&!clipHistory.on);}
       const actual=pill.getBounds(),expected=pillBounds(screen.getDisplayMatching(actual),pillLayout);assert('Native pill is top centered',Object.keys(expected).every(k=>actual[k]===expected[k]));
       assert('Renderer sandbox enabled',main.webContents.getLastWebPreferences().sandbox===true&&main.webContents.getLastWebPreferences().nodeIntegration===false);
       assert('Encrypted account storage available',await safeStorage.isAsyncEncryptionAvailable());
