@@ -38,7 +38,7 @@ const {dispatchWindowAction}=require('../src/core/desktop-evidence.cjs');
 
 const WORK={x:0,y:0,width:1920,height:1040};
 const half=side=>({x:side==='left'?0:960,y:0,width:960,height:1040});
-const windowFor=(n,bounds)=>({handle:'A'+n,pid:4000+n,started:'63800000000000000'+n,className:'Fixture',title:'Private title '+n,app:'fixture',minimized:false,maximized:false,resizable:true,bounds});
+const windowFor=(n,bounds)=>({handle:'A'+n,pid:(process.pid===4000+n?5000:4000)+n,started:'63800000000000000'+n,className:'Fixture',title:'Private title '+n,app:'fixture',minimized:false,maximized:false,resizable:true,bounds});
 
 async function connectedBridge(helper){
   const real=Object.getOwnPropertyDescriptor(process,'platform');
