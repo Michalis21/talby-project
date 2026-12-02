@@ -42,7 +42,7 @@ module.exports=async function writingSmoke({command,currentChat,clipboard,settin
 
   // Plans and roadmaps.
   r=await ask('Create a realistic plan for next week.');
-  check('“Create a realistic plan for next week” spreads the saved tasks over the weekdays (CAT-A149)',r,r.local&&/Talby design/i.test(r.text)&&/monday|tuesday|wednesday|thursday|friday/i.test(r.text));
+  check('“Create a realistic plan for next week” spreads the saved tasks over the weekdays (CAT-A149)',r,r.local&&/Talby design/i.test(r.text)&&/\b(?:mon|tue|wed|thu|fri)(?:day|sday|nesday|rsday)?\b/i.test(r.text));
   r=await ask('Create a roadmap for this project: a mobile app for booking tennis courts, launching in six months.');
   check('“Create a roadmap for this project” returns phased milestones (CAT-A182)',r,r.local&&/tennis|court/i.test(r.text)&&/launch/i.test(r.text)&&lines(r.text,LIST)>=4);
   r=await ask('Convert these notes into tasks, owners, milestones, and dependencies: Anna designs the app by May, Ben builds the backend after the design is done, launch in July.');
@@ -63,4 +63,14 @@ module.exports=async function writingSmoke({command,currentChat,clipboard,settin
   const formulas=sheets.join('').match(/<f>[A-Z]+\(/g)||[];
   check(`“Build a spreadsheet with working formulas and summary metrics” saves an .xlsx with real formulas (CAT-A178) · ${file?path.basename(file):'no file'} · ${formulas.length} formulas`,r,
     r.local&&!!file&&formulas.length>=2);
+
+  // Several steps in one request: sources for every workstream read at the same time, then one cited file (CAT-A187, CAT-A188).
+  r=await ask('Research Notion and Obsidian, compare them, and prepare the final information in a document.');
+  file=savedFile(r,'.docx');text='';try{text=file?extractDocumentText('.docx',fs.readFileSync(file)):'';}catch{}
+  check(`“Research Notion and Obsidian, compare them, and prepare the final information in a document” runs every step into one cited Word file (CAT-A187) · ${file?path.basename(file):'no file'}`,{...r,local:true},
+    /^Done: 3 steps\./.test(r.text)&&!!file&&/Notion/.test(text)&&/Obsidian/.test(text)&&/wikipedia\.org/.test(text));
+  r=await ask('Research the competitors of Notion, analyze the note-taking app market, and prepare the presentation as separate workstreams.');
+  file=savedFile(r,'.pptx');slides=[];try{slides=file?zipText(file,/^ppt\/slides\/slide\d+\.xml$/):[];}catch{}
+  check(`“Research the competitors of Notion, analyze the note-taking app market, and prepare the presentation as separate workstreams” reads both workstreams at once into one deck (CAT-A188) · ${file?path.basename(file):'no file'} · ${slides.length} slides`,{...r,local:true},
+    /at the same time/.test(r.text)&&/2 workstreams/.test(r.text)&&!!file&&slides.length>=4);
 };

@@ -15,6 +15,7 @@ const {parseSpeechCommand,validateSpeechStep}=require('./speech-output.cjs');
 const {parsePlanning}=require('./planning.cjs');
 const {parseAppSearch,validateAppSearch}=require('./installed-apps.cjs');
 const {parseDeliverable,validateDeliverable}=require('./deliverables.cjs');
+const {parseWorkstreams,validateWorkstreams}=require('./workstreams.cjs');
 const {parseSchedule,validateScheduleStep}=require('./scheduled.cjs');
 const {parseSiteSearch,SITES:SEARCH_SITES}=require('./site-search.cjs');
 const {parseSearchOpen,canOpenTop}=require('./search-open.cjs');
@@ -194,6 +195,8 @@ function parseIntent(raw) {
     return {type:'help',topic:'dictation'};
   const browserCommand=parseBrowserCommand(clean,WEBSITES);if(browserCommand)return browserCommand.type==='clarify'?browserCommand:validateBrowserStep(browserCommand);
   const folderCommand=parseFolderCommand(clean);if(folderCommand)return folderCommand.type==='clarify'?folderCommand:validateFolderStep(folderCommand);
+  // "Research A and B, compare them, and prepare a document": several steps into one file.
+  const streams=parseWorkstreams(clean);if(streams)return streams;
   const deliverable=parseDeliverable(clean);if(deliverable)return deliverable.type==='clarify'?deliverable:deliverable.type==='deliverable'?validateDeliverable(deliverable):validateFileStep(deliverable);
   const docAsk=parseDocumentAsk(clean);if(docAsk)return docAsk.type==='clarify'?docAsk:validateDocumentAsk(docAsk);
   // "Find my saved design references" searches bookmarks before files.
@@ -339,6 +342,7 @@ function validatePlanStep(step) {
   const historyStep=validateHistorySearchStep(step);if(historyStep)return historyStep;
   const bookmarkStep=validateBookmarkSearchStep(step);if(bookmarkStep)return bookmarkStep;
   const researchStep=validateResearchStep(step);if(researchStep)return researchStep;
+  const streamsStep=validateWorkstreams(step);if(streamsStep)return streamsStep;
   const defineStep=validateDefineStep(step);if(defineStep)return defineStep;
   const fileStep=validateFileStep(step);if(fileStep)return fileStep;
   const personalStep=validateProductivityStep(step);if(personalStep)return personalStep;

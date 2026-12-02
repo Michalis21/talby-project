@@ -44,7 +44,7 @@ function windowsStartAppIds({signal}={}){if(process.platform!=='win32')return Pr
 const START_MENU_DIRS=()=>[process.env.APPDATA&&path.join(process.env.APPDATA,'Microsoft','Windows','Start Menu','Programs'),process.env.ProgramData&&path.join(process.env.ProgramData,'Microsoft','Windows','Start Menu','Programs')];
 const {StartIndex,startEntries,runStartApp,KNOWN_FOLDERS}=require('./core/open-anything.cjs');
 const startIndex=new StartIndex({load:({signal}={})=>startEntries({dirs:START_MENU_DIRS(),startApps:windowsStartAppIds,signal})});
-const {deliverablePrompt,buildDeliverable,safeFileName,FORMATS:DELIVERABLE_FORMATS}=require('./core/deliverables.cjs');
+const {deliverablePrompt,buildDeliverable,safeFileName,FORMATS:DELIVERABLE_FORMATS}=require('./core/deliverables.cjs');const {runWorkstreams}=require('./core/workstreams.cjs');
 const {extractDocumentText}=require('./core/document-text.cjs');
 const {readZip}=require('./core/zip.cjs');
 const {runClipboardAction,unwrapAnswer}=require('./core/clipboard-tools.cjs');
@@ -506,7 +506,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
     }
     const answerChoice=answerRoute(intent.text,gateway.snapshot(),{mode:db.settings.routeMode,manualRoute:db.settings.manualRoute,localReady:localEngine()?.installed()===true,localWarm:localWarm()});
     // A request about copied text carries everything it needs, so earlier turns only slow it down.
-    const history=intent.fromWrite||intent.fromClipboard?[]:currentChat().messages.slice(0,-1).filter(m=>['ai','ai-local'].includes(m.kind));
+    const history=intent.fromWrite||intent.fromClipboard||intent.selfContained?[]:currentChat().messages.slice(0,-1).filter(m=>['ai','ai-local'].includes(m.kind));
     // The person's own free cloud AI: only for general, non-personal questions that are hard or that
     // no on-device AI can answer, never in
     // Local only or Manual, and never when Talby's own cloud already answers.
@@ -766,6 +766,8 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
         if(normalizeMode(db.settings.routeMode)!=='local'&&freeCloud?.usable()===true){try{return (await freeCloud.ask(prompt,[],signal)).answer;}catch(error){if(signal.aborted)throw error;}}
         if(localEngine()?.installed()===true){const answer=await localEngine().ask(prompt,[],signal,{},()=>{});noteLocalUse();return answer;}
         return null;}});}
+    // "Research A and B, compare them, and prepare a document": sources for every workstream at once, one cited file.
+    if(intent.type==='workstreams')return runWorkstreams(intent,{fetch:(url,options)=>net.fetch(url,options),signal,progress:text=>runtime.set('executing',text),save:saveDeliverable,ask:askOwnAI});
     if(intent.type==='research'){runtime.set('executing','Reading the sources…');
       return runResearch(intent,{fetch:(url,options)=>net.fetch(url,options),signal,saveReport:saveResearchFile,ask:async(prompt,{signal})=>{
         runtime.set('executing',intent.mode==='report'?'Writing your report with citations…':'Writing your brief with citations…');
@@ -992,6 +994,12 @@ async function renderSvg(svg,{width,height}){
   finally{if(!win.isDestroyed())win.destroy();}
 }
 const deliverablesDir=()=>smokeMode?path.join(app.getPath('userData'),'smoke-documents'):path.join(app.getPath('documents'),'Talby documents');
+// The person's own AI for a prompt built from public sources: their free cloud when allowed, else on this PC; null when neither is available.
+async function askOwnAI(prompt,{signal}){
+  if(normalizeMode(db.settings.routeMode)!=='local'&&freeCloud?.usable()===true){try{return (await freeCloud.ask(prompt,[],signal)).answer;}catch(error){if(signal.aborted)throw error;}}
+  if(localEngine()?.installed()===true){const answer=await localEngine().ask(prompt,[],signal,{},()=>{});noteLocalUse();return answer;}
+  return null;
+}
 // Writes a new file in dir: "Plan.docx", then "Plan (2).docx" and so on, never replacing one.
 async function saveNewFile(dir,name,data){
   await fs.promises.mkdir(dir,{recursive:true});

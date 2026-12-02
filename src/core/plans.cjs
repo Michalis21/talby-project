@@ -37,7 +37,7 @@ function clauses(text,explicitSequence=false){
 function inspectLocalPlan(text,whole=parseIntent(text)){
   if(typeof text!=='string'||text.length>8000)parseIntent(text);
   if(whole.type==='desktop-split'||whole.clarification?.kind==='desktop-split'||
-     whole.type.startsWith('browser-')||whole.type==='timer'&&whole.label||['briefing','plan-ask','document-ask','app-search','speak','deliverable','schedule'].includes(whole.type)||whole.type==='research'&&whole.mode==='report'||whole.type==='files'&&whole.op==='newfile'&&whole.text)return null;
+     whole.type.startsWith('browser-')||whole.type==='timer'&&whole.label||['briefing','plan-ask','document-ask','app-search','speak','deliverable','schedule','workstreams'].includes(whole.type)||whole.source==='workstreams'||whole.type==='research'&&whole.mode==='report'||whole.type==='files'&&whole.op==='newfile'&&whole.text)return null;
   const literal=whole.type==='spotify-find'||whole.type==='search'||whole.type.startsWith('folder-');
   const request=normalizeRequest(text);
   const appList=parseAppList(request);
