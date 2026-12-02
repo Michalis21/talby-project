@@ -94,6 +94,7 @@ OVR={ # id: (status, evidence)
  'CAT-A008':('Verified','Native smoke: after a local answer, “Repeat that” shows exactly the same answer again.'),
  'CAT-A013':('Verified','Native smoke: “Speak slower” saves 0.75× to the profile on disk and “Speak faster” restores 1×.'),
  'CAT-A018':('Verified','Native smoke: “Set a timer for 5 minutes” then “Actually, make it 10 minutes” creates the corrected 10-minute timer.'),
+ 'VOICE-001':('Verified','The native smoke measures the real pill on Windows: from the shortcut activation to the pill showing it is preparing to listen, under 150 ms (time recorded in the smoke report observations as push-to-talk-feedback).'),
 }
 NEW=[
  ('PKG-011','Installer, signing & updates','Installer download is small enough: the speech model downloads on first voice use instead of shipping inside','P1','Not required','Verified','PC r6.4: installer 217 MB, portable 192 MB (speech model removed from extraResources); dist:offline keeps a full build','','Installer under 250 MB','Abandoned downloads'),
