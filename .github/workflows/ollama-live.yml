@@ -1,0 +1,75 @@
+name: Ollama engine (Windows, live)
+
+# Installs the current Ollama for Windows the way a person would (OllamaSetup.exe, silent),
+# pulls two small chat models and one embedding model, and checks Talby's Ollama engine
+# end to end against the real server: detection, automatic model choice, warm-up, streamed
+# answers, follow-up context, usage records, cancel, planning JSON, a deleted model and a
+# refused cloud model (AI-012). Models are cached between runs.
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/ollama-live.yml'
+      - 'scripts/ollama-live-check.cjs'
+      - 'src/core/ollama.cjs'
+      - 'src/core/agent-plan.cjs'
+      - 'src/core/answer-stream.cjs'
+  schedule:
+    - cron: '45 4 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: ollama-live-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ollama:
+    name: Talby with a real Ollama server
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Install Ollama for Windows (silent, as a person would)
+        shell: pwsh
+        run: |
+          $setup = Join-Path $env:RUNNER_TEMP 'OllamaSetup.exe'
+          Invoke-WebRequest -Uri 'https://ollama.com/download/OllamaSetup.exe' -OutFile $setup
+          $p = Start-Process -FilePath $setup -ArgumentList '/VERYSILENT','/NORESTART','/SUPPRESSMSGBOXES' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Ollama setup exited with $($p.ExitCode)" }
+          $exe = Join-Path $env:LOCALAPPDATA 'Programs\Ollama\ollama.exe'
+          if (-not (Test-Path $exe)) { throw 'ollama.exe not found after setup' }
+          Add-Content $env:GITHUB_PATH (Split-Path $exe)
+          Get-Process -Name 'ollama app','ollama' -ErrorAction SilentlyContinue | Stop-Process -Force
+      - name: Restore cached models
+        uses: actions/cache@v6
+        with:
+          path: ~/.ollama/models
+          key: ollama-models-qwen2.5-0.5b-smollm2-135m-all-minilm-v1
+      - name: Start the Ollama server and pull the models
+        shell: pwsh
+        run: |
+          Start-Process -FilePath 'ollama.exe' -ArgumentList 'serve' -WindowStyle Hidden
+          $deadline = (Get-Date).AddSeconds(60)
+          while ((Get-Date) -lt $deadline) { try { Invoke-RestMethod 'http://127.0.0.1:11434/api/version' | Out-Null; break } catch { Start-Sleep -Milliseconds 500 } }
+          ollama --version
+          ollama pull qwen2.5:0.5b
+          ollama pull smollm2:135m
+          ollama pull all-minilm
+          ollama list
+      - name: Check Talby's Ollama engine live
+        run: node scripts/ollama-live-check.cjs --json "$env:RUNNER_TEMP\ollama-live.json"
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ollama-live-report
+          retention-days: 14
+          path: ${{ runner.temp }}/ollama-live.json
