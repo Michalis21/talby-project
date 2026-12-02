@@ -1,0 +1,69 @@
+name: On-device AI in the real app (Windows)
+
+# Runs the real Talby app on a fresh Windows profile with the exact on-device AI it ships
+# (llama.cpp CPU runtime + Qwen3 4B, verified against src/local-ai-manifest.json) and checks
+# AI requests end to end: copied-text rewrites, translation, messages, follow-ups and day plans.
+# The 2.5 GB model is cached between runs, keyed on the manifest.
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/ai-smoke.yml'
+      - 'scripts/fetch-local-ai.cjs'
+      - 'src/local-ai-manifest.json'
+      - 'src/core/local-ai.cjs'
+      - 'src/core/ai-assets.cjs'
+      - 'src/core/clipboard-tools.cjs'
+      - 'src/core/request-routing.cjs'
+      - 'src/core/planning.cjs'
+  schedule:
+    - cron: '30 4 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: ai-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ai:
+    name: Real app with the on-device AI
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Prepare an isolated test folder
+        shell: bash
+        run: |
+          echo "TEMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
+          echo "TMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
+          echo "TALBY_TEST_WORK=$RUNNER_TEMP\\talby-work" >> "$GITHUB_ENV"
+          echo "TALBY_SMOKE_PROFILE=$RUNNER_TEMP\\talby-work\\smoke-profile" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Restore the on-device AI
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/talby-ai
+          key: talby-ai-${{ hashFiles('src/local-ai-manifest.json') }}
+      - name: Download and verify the on-device AI (skipped when cached)
+        run: node scripts/fetch-local-ai.cjs "$env:RUNNER_TEMP\talby-ai"
+      - name: Build the owned window fixture
+        run: node scripts/build-window-fixture.cjs "$env:TALBY_SMOKE_PROFILE"
+      - name: Run the real app with the AI checks
+        shell: pwsh
+        env:
+          TALBY_SMOKE_UNATTENDED: '1'
+          TALBY_SMOKE_AI_SUITE: '1'
+        run: |
+          $env:TALBY_SMOKE_AI_DIR = Join-Path $env:RUNNER_TEMP 'talby-ai'
+          $env:TALBY_TEST_WINDOW_FIXTURE = Join-Path $env:TALBY_SMOKE_PROFILE 'TalbyWindowFixture.exe'
+          node scripts/run-native-smoke.cjs 2400
+      - name: Summarise the report
+        if: always()
+        run: node scripts/smoke-summary.cjs "$env:TALBY_SMOKE_PROFILE\smoke-report.json"
