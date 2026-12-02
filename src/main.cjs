@@ -1912,6 +1912,23 @@ app.whenReady().then(async()=>{
       {const begun=performance.now();await command('What does ephemeral mean?');const ms=Math.round(performance.now()-begun),said=currentChat().messages.at(-1).text;
         assert('“What does ephemeral mean?” answers from Wiktionary without waiting for an AI, with the source (CAT-A054) · '+ms+' ms · '+said.split('\n').slice(0,2).join(' ').slice(0,110),
           /^\*\*ephemeral\*\*\n\*adjective\*: /.test(said)&&/Source: Wiktionary/.test(said)&&ms<5000);}
+      // Browser history and bookmarks, read through the real sqlite and JSON readers from a stand-in Chrome profile (CAT-A119, CAT-A120).
+      {const fake=fs.mkdtempSync(path.join(app.getPath('temp'),'talby-browsers-')),profile=path.join(fake,'Google','Chrome','User Data','Default');fs.mkdirSync(profile,{recursive:true});
+        const {DatabaseSync}=require('node:sqlite');const store=new DatabaseSync(path.join(profile,'History'));const visited=ms=>BigInt(ms)*1000n+11644473600000000n;
+        try{store.exec('CREATE TABLE urls(id INTEGER PRIMARY KEY,url LONGVARCHAR,title LONGVARCHAR,visit_count INTEGER DEFAULT 0 NOT NULL,typed_count INTEGER DEFAULT 0 NOT NULL,last_visit_time INTEGER NOT NULL,hidden INTEGER DEFAULT 0 NOT NULL)');
+          const add=store.prepare('INSERT INTO urls(url,title,visit_count,last_visit_time,hidden) VALUES(?,?,?,?,0)');
+          add.run('https://www.electronjs.org/blog/electron-45-0','Electron 45 release notes',3,visited(Date.now()-2*86400000));
+          add.run('https://www.electronjs.org/docs/latest/api/browser-window','BrowserWindow | Electron',2,visited(Date.now()-3*86400000));
+          add.run('https://open-meteo.com/','Free weather API',1,visited(Date.now()-86400000));}finally{store.close();}
+        fs.writeFileSync(path.join(profile,'Bookmarks'),JSON.stringify({roots:{bookmark_bar:{type:'folder',name:'Bookmarks bar',children:[{type:'folder',name:'Design',children:[{type:'url',name:'Type scale references',url:'https://typescale.com/'}]},{type:'url',name:'Pasta recipes',url:'https://www.example.org/pasta'}]},other:{type:'folder',name:'Other bookmarks',children:[]}}}));
+        const saved=process.env.LOCALAPPDATA;let history='',marks='';
+        try{process.env.LOCALAPPDATA=fake;await command('Find the website I visited last week about Electron');history=currentChat().messages.at(-1).text;
+          await command('Find my saved design references.');marks=currentChat().messages.at(-1).text;}
+        finally{process.env.LOCALAPPDATA=saved;fs.rmSync(fake,{recursive:true,force:true});}
+        assert('“Find the website I visited last week about Electron” reads real Chrome history and lists only the matching pages (CAT-A119) · '+(history.split('\n')[0]||'').slice(0,90),
+          /^2 pages you visited .* match “electron”/.test(history)&&history.includes('https://www.electronjs.org/blog/electron-45-0')&&history.includes('browser-window')&&!history.includes('open-meteo'));
+        assert('“Find my saved design references” searches real Chrome bookmarks, folders included, and opens nothing (CAT-A120) · '+(marks.split('\n')[0]||'').slice(0,90),
+          /^One bookmark matches “design references”/.test(marks)&&marks.includes('typescale.com · Design')&&!/pasta/i.test(marks));}
       {await command('How much battery do I have?');const said=currentChat().messages.at(-1).text;
         assert('“How much battery do I have?” answers from Windows’ own power status (CAT-A039) · '+said.slice(0,100),/^This computer has no battery|^Windows did not report a battery level|\d{1,3}%/.test(said));}
       await command('Remind me in five minutes to drink water');assert('Reminder retains its actual message',snapshot().timers.some(t=>t.label==='drink water'&&t.reminder));
