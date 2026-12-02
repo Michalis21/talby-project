@@ -9,7 +9,7 @@ const {browserReadMessage,captureBrowserPage,searchChrome}=require('./core/brows
 const {chromeSearchURL}=require('./core/browser-url.cjs');
 const {runPlan}=require('./core/plans.cjs');const {VoiceService}=require('./core/voice.cjs');const {StandardSpeech}=require('./core/standard-speech.cjs');const {analyzeTable,tableSummary,reportHTML,atomicDocument}=require('./core/files.cjs');const capabilities=require('./ui/commands.json');const {LocalAI}=require('./core/local-ai.cjs');const {OllamaAI}=require('./core/ollama.cjs');const {LocalSpeech}=require('./core/local-speech.cjs');const localManifest=require('./local-ai-manifest.json');const {remaining,controlTimer,updateTimerRecords}=require('./core/timers.cjs');
 const {PersonalMemory,preferenceCommand}=require('./core/personal-memory.cjs');const {MemoryVault}=require('./core/memory-vault.cjs');
-const {WorkflowHistory,canResume}=require('./core/workflow-history.cjs');
+const {WorkflowHistory,canResume}=require('./core/workflow-history.cjs');const {sessionControl}=require('./core/session-controls.cjs');
 const {VoiceInbox,validId:validUtteranceId}=require('./core/voice-inbox.cjs');
 const {FollowupSession}=require('./core/followup-session.cjs');
 const {atomicWrite,readProfile}=require('./core/atomic-store.cjs');
@@ -263,6 +263,12 @@ async function command(text,{source='text',utteranceId=null,sessionToken=null,re
   if(!['text','voice','schedule'].includes(source)||utteranceId!==null&&!validUtteranceId(utteranceId))throw new Error('Invalid command source.');
   if(reviewId!==null)requireVoiceReview(reviewId);
   if(parseIntent(text).type==='cancel'){cancelInteraction();return {message:'Cancelled'};}
+  // “Pause what you're doing” reaches a running workflow, which stops at its next safe checkpoint.
+  if(sessionControl(text)==='pause'){
+    if(pausableWorkflow){if(!pausableWorkflow.requested){pausableWorkflow.requested=true;broadcast();}return {message:'Pausing after the current step. Say “continue” to pick up where I stopped.'};}
+    if(commandPending||runtime.controller)return {message:'This task can’t pause partway. Say “cancel” to stop it.'};
+    return {message:'Nothing is running right now, so there’s nothing to pause.'};
+  }
   if(commandPending||runtime.controller)throw new Error('A task is running. Cancel it first.');desktopBridge?.cancelFocusRequest();
   if(source==='text'){followupSession.clear();voiceInbox.discardAutomatic();if(voiceCaptureAutomatic){voiceEpoch++;voice?.send({type:'cancel'});voicePhase=voicePreview?'review':'wake';voiceCaptureAutomatic=false;voiceSessionToken=null;}}
   clearTimeout(pillRestTimer);pillCompact=false;commandPending=true;const admission=new AbortController();commandAdmission=admission;broadcast();
@@ -280,7 +286,10 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   const entered=performance.now();let firstWordAt=null;
   if(typeof text!=='string'||!text.trim()||text.length>16000)throw new Error('Enter a command up to 16,000 characters.');
   const scope=memoryScope(),conversationId=db.active;
-  const resumeRequested=!write&&/^(?:resume (?:the |my |last )?workflow|συνεχισε τη ροη εργασιας)[.!]?$/i.test(text.trim().normalize('NFD').replace(/[\u0300-\u036f]/g,''));
+  const control=!write&&source!=='schedule'?sessionControl(text):null;
+  let resumeRequested=!write&&(control==='resume'||/^(?:resume (?:the |my |last )?workflow|συνεχισε τη ροη εργασιας)[.!]?$/i.test(text.trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'')));
+  // A bare “Continue.” resumes a paused workflow; with nothing paused it stays a media key.
+  if(!resumeRequested&&control==='resume-if-paused'&&scope&&workflowHistory){try{const last=await workflowHistory.latest(scope,conversationId);if(last?.status==='checkpoint'&&canResume(last))resumeRequested=true;}catch{}}
   const saved=resumeRequested&&scope&&workflowHistory?await workflowHistory.resume(scope,conversationId):null;
   if(resumeRequested&&!saved)throw new Error('Open a verified profile with secure workflow storage to resume.');
   let personal=null,learned=null;if(scope&&personalMemory){try{personal=await personalMemory.snapshot(scope);if(!saved&&!agentPlan&&!write)learned=await personalMemory.resolve(scope,text);}catch{}}
@@ -389,6 +398,12 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       if(!view.enabled)return complete('Dictation is turned off. Turn it on in Settings, then press its shortcut in the app where you want the words.');
       if(!view.shortcut)return complete('Dictation types into the app you are using, but its shortcut could not be registered on this PC. Another app may be using Ctrl+Shift+D and Ctrl+Alt+D.');
       return complete(`Click where you want the words, then press ${view.shortcut} and speak. Press it again to stop. Talby types into the app in front, so starting from here would type into Talby itself.`);
+    }
+    if(intent.type==='help'&&intent.topic==='typing'){
+      if(voiceCaptureAutomatic){voiceEpoch++;voice?.send({type:'cancel'});voicePhase=voicePreview?'review':'wake';voiceCaptureAutomatic=false;voiceSessionToken=null;}
+      followupSession.clear();await showMain();
+      if(main&&!main.isDestroyed())main.webContents.executeJavaScript('document.getElementById("command")?.focus()').catch(()=>{});
+      return complete(/[\u0370-\u03ff]/.test(text)?'Γράψε το αίτημά σου στο πλαίσιο. Το μικρόφωνο σε περιμένει όποτε το θελήσεις.':'Go ahead and type in the box. The microphone is still there whenever you want it.');
     }
     if(intent.type==='help'&&intent.topic==='chrome'){
       return complete('Open Access & extensions in Talby and turn on Chrome access. This opens Talby Chrome, where I can search, read a page, or save it as a PDF. “Search in Chrome” opens results in your regular Chrome.');
@@ -1767,7 +1782,8 @@ app.whenReady().then(async()=>{
       const workflowText='Set a timer for seven minutes and then set a timer for eight minutes';
       workflowHistory.finishStep=async(...args)=>{
         await saveStep(...args);
-        if(args[3]===0)await main.webContents.executeJavaScript("window.talby.workflows('pause')");
+        // Said in everyday words while the workflow runs (CAT-A006); the Pause button sets the same checkpoint flag.
+        if(args[3]===0){const spoken=await command("Pause what you’re doing.");if(!/^Pausing after the current step/.test(spoken?.message||''))throw new Error('Spoken pause was not accepted: '+spoken?.message);}
       };
       try{await command(workflowText);}finally{workflowHistory.finishStep=saveStep;}
       const pausedWorkflow=await main.webContents.executeJavaScript("window.talby.workflows('history')");
@@ -1790,7 +1806,8 @@ app.whenReady().then(async()=>{
         await rejectedResume;
         await extensionPolicy.policy(workflowScope,{tool:'talby.timer',policy:'existing'});
       }
-      await command('Resume workflow');
+      // A bare “Continue.” resumes the paused workflow (CAT-A007); with nothing paused it stays a media key.
+      await command('Continue.');
       assert('Saved workflow reloads and completes the second timer exactly once',snapshot().timers.map(t=>t.seconds).join(',')==='420,480'&&(await workflowHistory.view(memoryScope(),db.active))[0].status==='completed');
       await command('Cancel all timers');
       const greekSpoken='Θέλω ένα χρονό μέτρο για 23 λεπτά.';await command(greekSpoken);assert('Actual Greek ASR compound spacing reaches the native executor while history preserves original words',snapshot().timers.some(t=>t.seconds===1380)&&snapshot().messages.at(-2).text===greekSpoken);await command('Cancel all timers');

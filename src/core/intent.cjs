@@ -17,6 +17,7 @@ const {parseDeliverable,validateDeliverable}=require('./deliverables.cjs');
 const {parseSchedule,validateScheduleStep}=require('./scheduled.cjs');
 const {parseSiteSearch,SITES:SEARCH_SITES}=require('./site-search.cjs');
 const {parseSearchOpen,canOpenTop}=require('./search-open.cjs');
+const {sessionControl}=require('./session-controls.cjs');
 const {parseClipboardHistory,validateClipHistoryStep}=require('./clipboard-history.cjs');
 const {parseWeatherCommand,validateWeatherStep}=require('./weather.cjs');
 const {parseMediaCommand,validateMediaStep}=require('./media-controls.cjs');
@@ -176,6 +177,8 @@ function parseIntent(raw) {
   // “Search X and open the first result” goes straight to the top result.
   const searchOpen=parseSearchOpen(clean);if(searchOpen)return searchOpen;
   const chromeSearch=parseChromeSearch(clean);if(chromeSearch)return chromeSearch;
+  // “Let me type this” and “keep listening for my next instruction” control Talby itself.
+  const control=sessionControl(clean);if(control==='typing')return {type:'help',topic:'typing'};if(control==='listen')return {type:'listen'};
   const subject=normalize(clean);
   if(/^(?:how (?:can|do) (?:i|we)|πως)(?:\s|$)/.test(subject)&&/\bchrome\b/.test(subject)&&/permission|access|προσβαση/.test(subject)){
     return {type:'help',topic:'chrome'};
