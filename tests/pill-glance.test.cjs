@@ -97,3 +97,33 @@ test('helpers: clock, spoken time and stable colours',()=>{
   assert.equal(G.spoken(90_000),'1 minute 30 seconds');assert.equal(G.spoken(3_600_000),'1 hour');
   assert.equal(G.hue('wikipedia.org'),G.hue('wikipedia.org'));assert.ok(G.hue('a')>=0&&G.hue('a')<360);
 });
+
+test('round two: quick answers, definitions, a finished timer, the day and a plan',()=>{
+  const calc=card(state([{...user,text:'what is 1250*12'},reply('15000','calculation')]));
+  assert.deepEqual([calc.type,calc.question,calc.value],['answer','1250 × 12','15,000']);
+  assert.equal(card(state([reply('Use up to 160 characters in a calculation.','calculation')])),null,'words are not a number');
+  const word=card(state([reply('**serendipity**\n*noun*: Fortunate discovery by accident.\n*verb*: 1. a 2. b\n\nSource: Wiktionary (https://en.wiktionary.org/wiki/serendipity)','define')]));
+  assert.deepEqual([word.type,word.word,word.parts,word.source,word.caption],['define','serendipity',['noun','verb'],'Wiktionary','Fortunate discovery by accident.']);
+  const done=card(state([reply('Your 300-second timer is complete.','timer')]));
+  assert.deepEqual([done.type,done.label,done.caption],['done','5-minute timer','Your 5-minute timer is done.']);
+  assert.equal(card(state([reply('Your 3600-second timer is complete.','timer')])).label,'1-hour timer');
+  assert.deepEqual([card(state([reply('Reminder: Call mum','timer')])).label],['Call mum']);
+  const day=card(state([reply('Wednesday, 2 December.\nToday, Athens: clear sky, 10–18°C.\nTasks: 1 overdue, 2 due today (6 open in total).\n1. Send invoice · due yesterday\n2. Call bank · due today\nCalendar and email aren’t connected yet.','briefing')]));
+  assert.deepEqual([day.type,day.date,day.overdue,day.today,day.open,day.items.map(i=>[i.name,i.late])],['agenda','Wednesday, 2 December',1,2,6,[['Send invoice',true],['Call bank',false]]]);
+  assert.equal(day.caption,'Today, Athens: clear sky, 10–18°C.');
+  const planned=state([reply('Here is the plan.','ai')],{state:'waiting',plan:{id:'p',state:'review',current:0,steps:[{label:'Open app · Word',risk:'low'},{label:'Create a document',risk:'high'},{label:'a',risk:'low'},{label:'b',risk:'low'}]}});
+  const p=card(planned);assert.deepEqual([p.type,p.total,p.more,p.items[1].risk],['plan',4,1,true]);
+  assert.match(G.describe(p),/2\. Create a document \(changes something\)/);
+});
+
+test('pausing or resuming shows that timer, read back from the snapshot',()=>{
+  const timers=[{id:'p',label:'Tea',reminder:true,seconds:600,due:now,paused:true,remainingMs:240_000},{id:'r',label:'',seconds:300,due:now+100_000}];
+  assert.equal(card(state([reply('Paused “Tea” with 4 minutes left. Say “resume the timer” to continue.','timer')],{timers})).id,'p');
+  assert.equal(card(state([reply('Resumed your timer. 2 minutes left.','timer')],{timers})).id,'r');
+  assert.equal(card(state([reply('Resumed your timer. 2 minutes left.','timer')],{timers:[...timers,{id:'r2',seconds:300,due:now+5000}]})),null,'two running timers: no guess');
+});
+
+test('long tasks carry their start time so the card can show elapsed time',()=>{
+  const c=card(state([],{state:'executing',requestPending:true,interaction:{compact:false,task:{status:'running',createdAt:now-14_000,step:{current:1,total:3},message:'Reading'}}}));
+  assert.equal(c.started,now-14_000);
+});

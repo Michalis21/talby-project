@@ -73,6 +73,24 @@
     writing(card){return [svg('0 0 24 24','glance-pen',[['path',{d:'M4 20l1-4L15.5 5.5a2.1 2.1 0 0 1 3 3L8 19l-4 1z'}],['path',{class:'g-ink',d:'M13 20h7'}]]),el('span',{class:'glance-main'},el('b',{text:card.words?card.words.toLocaleString()+(card.words===1?' word':' words'):card.verb}),el('small',{dir:'auto',text:(card.words?card.verb.toLowerCase()+' ':'')+(card.where?'in '+card.where:'')+(card.title?' · '+card.title:'')}))];},
     media(card){return [el('span',{class:'glance-eq','data-playing':String(card.playing),'aria-hidden':'true'},el('i'),el('i'),el('i'),el('i')),el('span',{class:'glance-main'},el('b',{dir:'auto',text:card.title}),el('small',{text:card.playing?'Now playing':'Media'}))];}
   };
+  Object.assign(builders,{
+    answer(card){return [el('span',{class:'glance-main is-answer'},card.question?el('small',{dir:'ltr',text:card.question+' ='}):null,el('b',{class:'glance-value',dir:'ltr',text:card.value}))];},
+    define(card){return [el('span',{class:'glance-main'},el('b',{class:'glance-word',dir:'auto',text:card.word}),el('span',{class:'glance-tags'},card.parts.map(p=>el('i',{text:p})))),card.source?el('span',{class:'glance-verb',text:card.source}):null];},
+    done(card){return [el('span',{class:'glance-dial is-done'},ring(36,1),svg('0 0 24 24','glance-dial-icon is-check',[['path',{d:'M7 12.5l3.2 3L17 8.5'}]])),el('span',{class:'glance-main'},el('b',{text:card.reminder?card.label:'Time’s up'}),el('small',{dir:'auto',text:(card.reminder?'Reminder':card.label)+(card.at?' · '+endsAt(card.at):'')}))];},
+    agenda(card){
+      const chips=el('span',{class:'glance-tags'},card.overdue?el('i',{'data-tone':'late',text:card.overdue+' overdue'}):null,card.today?el('i',{'data-tone':'today',text:card.today+' today'}):null,el('i',{text:card.open+' open'}));
+      return [el('span',{class:'glance-agenda'},el('span',{class:'glance-agenda-head'},el('b',{text:card.date}),chips),card.items.length?el('ul',{class:'glance-rows is-list'},card.items.map((item,i)=>el('li',{style:{'--i':String(i)}},el('span',{class:'glance-bullet','data-late':String(item.late),'aria-hidden':'true'}),el('span',{dir:'auto',text:item.name}),item.due?el('small',{text:item.due}):null))):null)];
+    },
+    plan(card){return [el('ol',{class:'glance-rows is-plan'},card.items.map((item,i)=>el('li',{style:{'--i':String(i)},'data-risk':String(item.risk)},el('span',{class:'glance-step-n','aria-hidden':'true',text:String(i+1)}),el('span',{dir:'auto',text:item.label}),item.risk?el('small',{text:'changes'}):null)),card.more?el('li',{class:'glance-more',text:'+'+card.more+' more steps'}):null)];}
+  });
+  // Long multi-step work also shows how long it has been running.
+  const stepsBuilder=builders.steps;
+  builders.steps=(card,ticks)=>{
+    const parts=stepsBuilder(card,ticks);if(!card.started)return parts;
+    const elapsed=el('small',{class:'glance-elapsed','aria-hidden':'true',text:G.clock(Date.now()-card.started)});
+    ticks.push(now=>{elapsed.textContent=G.clock(now-card.started);});
+    return [el('span',{class:'glance-steps-row'},parts[0],elapsed),...parts.slice(1)];
+  };
   function create({host,mini}){
     let key='',miniKey='',ticks=[],miniTick=null,timer=null,disposed=false;
     function schedule(){
