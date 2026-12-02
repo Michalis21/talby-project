@@ -5,7 +5,10 @@ const calm=()=>reduced.matches||currentState?.settings?.reduceMotion===true;
 const zoomFactor=()=>Math.max(.5,Math.min(3,window.talby.zoomFactor?.()||1));
 let currentState=null,currentView=null,lastAck='',ackPending=false,sizeTimer=null,lastSize='',lastRenderKey='',lastAnnouncement='',disposed=false,plannedText='',plannedHandoff=false,lastLevel=-1;
 const wave=$('pill-wave');
-let waveDecay=null,userReduced=false;
+let waveDecay=null,userReduced=false,currentCard=null,currentMini=null;
+const glance=window.TalbyGlanceView.create({host:$('pill-glance'),mini:$('pill-mini')});
+// Native height: text-only answers keep the calm 160px ceiling; a glance card may grow the pill to 232px.
+const maxHeight=()=>currentCard?232:160;
 const measure=document.createElement('div');measure.className='pill-measure';measure.setAttribute('aria-hidden','true');document.body.append(measure);
 const words={
   en:{typeDraft:app=>app?'Type into '+app:'Type it in',typedDraft:'Typing…',dictation:'Dictation',copyDictation:'Copy last dictation',copyOriginal:'Copy original',rewritten:'Rewritten',copiedDictation:'Copied',ready:'Ready for “Hey Talby”',readyNoWake:'Talby is ready',paused:'Microphone paused',listening:'Listening',thinking:'Thinking',transcribing:'Understanding',working:'Working',answer:'Talby',approval:'Approval needed',question:'Your turn',review:'Check what I heard',error:'Something needs attention',speak:'Speak to Talby',finish:'Finish recording',cancel:'Cancel task',dismiss:'Dismiss Talby',handoff:'Continue in Talby ↗',reviewMain:'Review in Talby',plan:'Review the plan',choose:'Choose windows',resume:'Resume question',retry:'Speak again',window:'Bring window forward',interrupted:'Response interrupted'},
@@ -44,7 +47,12 @@ function writeResponse(text,meta){
 }
 const reveal=presenter.createReveal({write:writeResponse,schedule:fn=>requestAnimationFrame(fn),cancel:cancelAnimationFrame,now:()=>performance.now(),reduced:()=>calm()||document.hidden,onSettled:()=>{scheduleSize();acknowledge();}});
 const morph=window.TalbyPillMorph.create({element:pillEl,surface:$('pill-surface'),mascot:$('pill-open'),content:document.querySelector('.pill-content'),requestView:value=>window.talby.pillView?window.talby.pillView(value):Promise.resolve(value),zoom:zoomFactor,reduced:calm,onSettled:()=>{if(currentState&&!disposed)render(currentState);}});
-function desiredWidth(view){return view.compact?92:!view.text?224:view.text.length<42?280:364;}
+function desiredWidth(view){
+  if(view.compact)return currentMini?Math.max(92,Math.ceil(46+$('pill-mini').getBoundingClientRect().width+30)):92;
+  // A card sets its own comfortable width; long or list-like results take the full width.
+  if(currentCard)return ['timer','writing','steps'].includes(currentCard.type)&&(view.text||'').length<60?300:364;
+  return !view.text?224:view.text.length<42?280:364;
+}
 function scheduleSize(){
   if(disposed||!currentView||document.hidden)return;
   const apply=()=>{
@@ -54,8 +62,8 @@ function scheduleSize(){
     const width=Math.min(364,Math.ceil(desiredWidth(currentView)*(currentView.compact?scale:1)));measure.style.width=Math.max(30,width/scale-92)+'px';measure.replaceChildren(renderInline(plannedText));
     const textHeight=plannedText?measure.getBoundingClientRect().height+3:0;
     const contextHeight=$('pill-context').hidden?0:$('pill-context').getBoundingClientRect().height+5;
-    const reserved=Math.max(38,14+document.querySelector('.pill-status').getBoundingClientRect().height+textHeight+(plannedHandoff&&(currentView.mode!=='responding'||!plannedText||currentView.response?.status==='interrupted')?32:0)+contextHeight);
-    const height=currentView.compact?Math.ceil(44*scale):Math.min(160,Math.max(56,Math.ceil((Math.max(rect.height,reserved)*scale+12)/4)*4));
+    const reserved=Math.max(38,14+document.querySelector('.pill-status').getBoundingClientRect().height+glanceHeight()+textHeight+(plannedHandoff&&(currentView.mode!=='responding'||!plannedText||currentView.response?.status==='interrupted')?32:0)+contextHeight);
+    const height=currentView.compact?Math.ceil(44*scale):Math.min(maxHeight(),Math.max(56,Math.ceil((Math.max(rect.height,reserved)*scale+12)/4)*4));
     const value={mode:currentView.mode,width,height},key=JSON.stringify(value);
     if(key!==lastSize){
       lastSize=key;
@@ -66,6 +74,7 @@ function scheduleSize(){
   // settle in a short trailing pass rather than resizing once per character.
   if(sizeTimer===null){apply();sizeTimer=setTimeout(apply,120);}
 }
+function glanceHeight(){const host=$('pill-glance');return host.hidden?0:host.getBoundingClientRect().height+6;}
 function acknowledge(){
   if(ackPending||morph.busy()||!currentState||document.hidden||currentState.requestPending||currentState.voice?.phase!=='wake'||currentState.voice?.preview||reveal.inspect().pending)return;
   const message=currentState.messages?.at(-1);
@@ -98,6 +107,13 @@ function render(state){
     if(calm()){reveal.flush();morph.finish();}
   }
   const view=currentView,t=copy();document.documentElement.lang=state.settings?.interfaceLanguage||'en';
+  // The glance card is laid out first so the words below it are fitted to the space that is left.
+  const now=Date.now();
+  currentCard=window.TalbyGlance.derive(state,view,now);currentMini=view.compact?window.TalbyGlance.mini(state,now):null;
+  glance.update(currentCard);glance.updateMini(currentMini);
+  // At very large text sizes a card that would take most of the pill gives way to the words.
+  if(currentCard&&glanceHeight()>(232-16)/zoomFactor()*.62){currentCard=null;glance.update(null);}
+  pillEl.dataset.glance=currentCard?.type||'';pillEl.dataset.mini=String(!!currentMini);
   if(state.interaction?.dismissed===false)pillEl.classList.remove('closing');
   pillEl.dataset.mode=view.mode;pillEl.dataset.compact=String(view.compact);
   const visual=view.mode==='working'?'executing':view.mode==='approval'||view.mode==='review'?'waiting':view.mode==='responding'?'idle':view.mode==='listening'?'listening':view.mode==='thinking'?'thinking':view.mode==='error'?'error':'idle';
@@ -113,7 +129,8 @@ function render(state){
   const suppressPrevious=['capturing','starting','transcribing'].includes(view.phase)&&!view.pending&&!view.preview&&!view.live;
   // Live words change several times a second: mark them, and keep screen readers from announcing each one.
   $('pill-history').dataset.live=String(!!view.live);$('pill-history').setAttribute('aria-busy',String(!!view.live));
-  const text=suppressPrevious?'':view.text;
+  // A card that already shows the list or the sources keeps only its lead sentence as words.
+  const text=suppressPrevious?'':currentCard?.caption!==undefined&&view.mode==='responding'?currentCard.caption:view.text;
   // Context is laid out before fitting the current text. This matters at large
   // text zoom: two review controls must not consume the excerpt's space later.
   const isQuestion=!!view.pending&&!view.preview,isReview=!!view.preview;
@@ -134,14 +151,14 @@ function render(state){
   const contentWidth=Math.max(16,document.querySelector('.pill-content').getBoundingClientRect().width);
   const statusHeight=document.querySelector('.pill-status').getBoundingClientRect().height;
   const contextHeight=$('pill-context').hidden?0:$('pill-context').getBoundingClientRect().height+5;
-  const maximumCssHeight=(160-16)/scale;
+  const maximumCssHeight=(maxHeight()-16)/scale,cardHeight=glanceHeight();
   measure.style.width=contentWidth+'px';
   const excerpt=presenter.fitExcerpt(text,260,candidate=>{
     measure.replaceChildren(isQuestion||isReview?document.createTextNode(candidate.text):renderInline(candidate.text));
     const textHeight=candidate.text?measure.getBoundingClientRect().height+3:0;
     if(view.mode==='responding'&&textHeight>(parseFloat(getComputedStyle(measure).lineHeight)||18)*2+4)return false;
     const handoff=(candidate.shortened||view.response?.status==='interrupted')&&!view.preview&&!view.browserApproval&&!view.policyApproval&&!view.planReview;
-    return Math.max(38,14+statusHeight+textHeight+(handoff&&(view.mode!=='responding'||view.response?.status==='interrupted')?32:0)+contextHeight)<=maximumCssHeight;
+    return Math.max(38,14+statusHeight+cardHeight+textHeight+(handoff&&(view.mode!=='responding'||view.response?.status==='interrupted')?32:0)+contextHeight)<=maximumCssHeight;
   });
   plannedText=excerpt.text;pillEl.dataset.emptyResponse=String(!excerpt.text);
   $('pill-question').textContent=isQuestion?excerpt.text:'';$('pill-review-text').textContent=isReview?excerpt.text:'';
@@ -156,7 +173,7 @@ function render(state){
   const mascotLabel=view.preview?t.reviewMain:view.phase==='capturing'?t.finish:t.speak;$('pill-open').setAttribute('aria-label',mascotLabel);$('pill-open').title=mascotLabel;
   const closeLabel=view.canCancel?t.cancel:t.dismiss;$('pill-close').setAttribute('aria-label',closeLabel);$('pill-close').title=closeLabel;
   if(!view.canCancel&&view.mode==='idle'&&state.settings?.voiceEnabled===false)$('pill-signal').classList.add('paused');else $('pill-signal').classList.remove('paused');
-  const announcement=view.complete&&text&&!state.requestPending?text:'';
+  const announcement=view.complete&&text&&!state.requestPending?(suppressPrevious?'':view.text):'';
   if(announcement&&announcement!==lastAnnouncement){lastAnnouncement=announcement;$('pill-announcement').textContent=announcement;}
   setLevel(state.mic?.level);scheduleSize();acknowledge();
 }
@@ -176,7 +193,7 @@ async function speak(){
 }
 $('pill-open').onclick=speak;
 $('pill-close').onclick=()=>currentView?.planReview&&currentView.mode==='approval'&&!currentView.pending&&typeof window.talby.plan==='function'?window.talby.plan({id:currentView.planReview.id,action:'cancel'}).catch(report):currentView?.canCancel?window.talby.cancel().catch(report):dismiss();
-$('pill-handoff').onclick=main;$('pill-question').onclick=main;
+$('pill-handoff').onclick=main;$('pill-glance').onclick=main;$('pill-glance').addEventListener('keydown',event=>{if(event.key==='Enter'&&event.target===$('pill-glance')){event.preventDefault();main();}});$('pill-question').onclick=main;
 $('pill-history').onclick=event=>{const link=event.target.closest('a[data-external]');if(link){event.preventDefault();event.stopPropagation();const url=presenter.safeLink(link.href);if(url)(window.talby.openLink?window.talby.openLink(url):window.talby.show()).catch(report);}else main();};
 for(const id of ['pill-question','pill-history'])$(id).addEventListener('keydown',event=>{if(event.key==='Enter'&&event.target===$(id)){event.preventDefault();main();}});
 $('pill-focus-window').onclick=()=>{const request=currentState?.desktop?.focusRequest;if(request)window.talby.desktop({action:'focus-request',id:request.id}).catch(report);};
@@ -193,7 +210,7 @@ const unsubscribeMessage=window.talby.subscribeMessage?.(patch=>{
   Object.assign(message,patch);render(currentState);
 });
 window.talby.snapshot().then(render).catch(report);
-function visibility(){document.body.classList.toggle('page-hidden',document.hidden);if(document.hidden){reveal.flush();morph.finish();clearTimeout(sizeTimer);sizeTimer=null;setLevel(0);}else{pillEl.classList.remove('closing');if(currentState)render(currentState);}}
+function visibility(){document.body.classList.toggle('page-hidden',document.hidden);if(document.hidden){reveal.flush();morph.finish();clearTimeout(sizeTimer);sizeTimer=null;setLevel(0);glance.pause();}else{pillEl.classList.remove('closing');if(currentState)render(currentState);}}
 document.addEventListener('visibilitychange',visibility);
 const onReduced=()=>{if(calm()){reveal.flush();morph.finish();}setLevel(currentState?.mic?.level);};reduced.addEventListener('change',onReduced);
 let knownWidth=innerWidth,knownScale=zoomFactor();
@@ -205,5 +222,5 @@ let densityQuery=null;
 const densityChanged=()=>{densityQuery?.removeEventListener('change',densityChanged);densityQuery=matchMedia('(resolution: '+devicePixelRatio+'dppx)');densityQuery.addEventListener('change',densityChanged);onResize();};
 densityChanged();
 pillEl.addEventListener('mouseenter',()=>window.talby.pointer?.(true).catch(report));pillEl.addEventListener('mouseleave',()=>window.talby.pointer?.(false).catch(report));
-addEventListener('pagehide',()=>{disposed=true;clearTimeout(sizeTimer);clearTimeout(waveDecay);morph.dispose();reveal.dispose();observer.disconnect();densityQuery?.removeEventListener('change',densityChanged);removeEventListener('resize',onResize);window.visualViewport?.removeEventListener('resize',onResize);unsubscribe?.();unsubscribeLevel?.();unsubscribeMessage?.();reduced.removeEventListener('change',onReduced);document.removeEventListener('visibilitychange',visibility);},{once:true});
+addEventListener('pagehide',()=>{disposed=true;glance.dispose();clearTimeout(sizeTimer);clearTimeout(waveDecay);morph.dispose();reveal.dispose();observer.disconnect();densityQuery?.removeEventListener('change',densityChanged);removeEventListener('resize',onResize);window.visualViewport?.removeEventListener('resize',onResize);unsubscribe?.();unsubscribeLevel?.();unsubscribeMessage?.();reduced.removeEventListener('change',onReduced);document.removeEventListener('visibilitychange',visibility);},{once:true});
 

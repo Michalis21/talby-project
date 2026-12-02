@@ -52,9 +52,11 @@ class TaskRuntime extends EventEmitter {
   cancel(){this.controller?.abort();this.set('idle','Cancelled');}
 }
 const pillModes=new Set(['idle','listening','thinking','responding','working','approval','error','review']);
+// Text-only answers stay within 160px (the renderer enforces it); a glance card may need up to 232px.
+const PILL_MAX_WIDTH=364,PILL_MAX_HEIGHT=232;
 function pillView(value){
   if(!value||typeof value!=='object'||Array.isArray(value)||!pillModes.has(value.mode)||!Number.isFinite(value.width)||!Number.isFinite(value.height))throw new Error('Invalid pill layout.');
-  return {mode:value.mode,width:Math.round(Math.min(364,Math.max(92,value.width))),height:Math.round(Math.min(160,Math.max(44,value.height)))};
+  return {mode:value.mode,width:Math.round(Math.min(PILL_MAX_WIDTH,Math.max(92,value.width))),height:Math.round(Math.min(PILL_MAX_HEIGHT,Math.max(44,value.height)))};
 }
 function pillBounds(display,view={mode:'idle',width:92,height:44}){
   // Electron work areas are already in device independent pixels. Reapplying
@@ -63,4 +65,4 @@ function pillBounds(display,view={mode:'idle',width:92,height:44}){
   const width=Math.max(1,Math.min(layout.width,b.width-24)),height=Math.max(1,Math.min(layout.height,b.height-24));
   return {width,height,x:Math.round(b.x+(b.width-width)/2),y:b.y+Math.min(12,Math.max(0,b.height-height))};
 }
-module.exports={TaskRuntime,pillBounds,pillView};
+module.exports={TaskRuntime,pillBounds,pillView,PILL_MAX_WIDTH,PILL_MAX_HEIGHT};
