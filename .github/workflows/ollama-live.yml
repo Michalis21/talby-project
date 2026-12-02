@@ -29,7 +29,7 @@ jobs:
   ollama:
     name: Talby with a real Ollama server
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -42,7 +42,9 @@ jobs:
         run: |
           $setup = Join-Path $env:RUNNER_TEMP 'OllamaSetup.exe'
           Invoke-WebRequest -Uri 'https://ollama.com/download/OllamaSetup.exe' -OutFile $setup
-          $p = Start-Process -FilePath $setup -ArgumentList '/VERYSILENT','/NORESTART','/SUPPRESSMSGBOXES' -Wait -PassThru
+          # -Wait would also wait for the tray app the installer starts, so wait for the installer alone.
+          $p = Start-Process -FilePath $setup -ArgumentList '/VERYSILENT','/NORESTART','/SUPPRESSMSGBOXES' -PassThru
+          if (-not $p.WaitForExit(600000)) { throw 'Ollama setup did not finish in 10 minutes' }
           if ($p.ExitCode -ne 0) { throw "Ollama setup exited with $($p.ExitCode)" }
           $exe = Join-Path $env:LOCALAPPDATA 'Programs\Ollama\ollama.exe'
           if (-not (Test-Path $exe)) { throw 'ollama.exe not found after setup' }

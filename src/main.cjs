@@ -2248,6 +2248,32 @@ app.whenReady().then(async()=>{
           aiCheck('A follow-up (“Make it more formal”) rewrites the previous answer in context (CAT-A010)',r,r.local&&r.text!==first&&/\blate\b|delay|apolog|behind/i.test(r.text));
           r=await ask('Plan my day');
           aiCheck('“Plan my day” plans around the saved tasks without inventing calendar events (CAT-A148)',r,r.local&&/Talby design/i.test(r.text));
+          // Free cloud outage drills (AI-004): the real OpenRouter catalogue and a real refusal, then a network outage and a
+          // stream cut mid-answer. Talby must finish on this PC with the same conversation, or keep the shown words and stop.
+          {const {chooseModels,API:FREE_API}=require('./core/free-cloud.cjs'),realFetch=freeCloud.fetcher,saved={key:freeCloud.key,models:freeCloud.models,modelsAt:freeCloud.modelsAt};
+            const catalogue=await realFetch(FREE_API+'/models?max_price=0',{redirect:'error',signal:AbortSignal.timeout(15000)}).then(res=>res.json()).catch(()=>null);
+            const models=chooseModels(catalogue?.data);
+            assert(`The live OpenRouter catalogue offers free models that keep no prompts · ${models.length} · ${models.map(m=>m.id).join(', ').slice(0,160)}`,models.length>0);
+            const connect=()=>{freeCloud.key='sk-or-v1-'+'0'.repeat(64);freeCloud.error=null;freeCloud.offline=false;freeCloud.models=models.length?models:[{id:'talby/drill:free',label:'Drill'}];freeCloud.modelsAt=Date.now();};
+            const assistants=()=>currentChat().messages.filter(m=>m.role==='assistant').length;
+            try{
+              r=await ask('Answer with just the word: what is the capital of France?');
+              connect();const hard='Write a one-sentence travel strategy for visiting that city.';
+              assert('The drill question would go to free cloud AI',isHardRequest(hard)&&freeCloud.usable());
+              r=await ask(hard);
+              aiCheck('A real OpenRouter refusal (invalid key) falls back to the on-device AI with the same conversation (AI-004)',r,r.local&&/paris/i.test(r.text)&&lastRouting?.route==='local');
+              assert('After the refusal Talby asks to connect free AI again instead of retrying it',freeCloud.snapshot().state==='reconnect');
+              connect();freeCloud.fetcher=async()=>{throw new TypeError('fetch failed');};
+              r=await ask('Write a one-sentence strategy for learning to cook.');
+              aiCheck('A network outage before any words falls back to the on-device AI (AI-004)',r,r.local&&/cook/i.test(r.text));
+              assert('The outage shows free AI as offline',freeCloud.snapshot().state==='offline');
+              connect();const encoder=new TextEncoder();
+              freeCloud.fetcher=async()=>new Response(new ReadableStream({start(c){c.enqueue(encoder.encode('data: '+JSON.stringify({model:freeCloud.models[0].id,choices:[{delta:{content:'A good strategy is to'}}]})+'\n\n'));setTimeout(()=>c.error(new TypeError('network lost')),50);}}),{status:200,headers:{'content-type':'text/event-stream'}});
+              const before=assistants();let thrown='';try{await command('Write a one-sentence strategy for learning to swim.');}catch(error){thrown=error.message;}
+              const last=currentChat().messages.at(-1);
+              assert(`A stream cut mid-answer keeps the shown words, marks them interrupted and is never finished by another model (AI-004) · ${last.status} · ${JSON.stringify(String(last.text).slice(0,60))} · ${thrown.slice(0,80)}`,assistants()===before+1&&last.status==='interrupted'&&String(last.text).trim()==='A good strategy is to');
+            }finally{freeCloud.fetcher=realFetch;Object.assign(freeCloud,saved);freeCloud.error=null;freeCloud.offline=false;}
+          }
         }}
       else{
         assert('First-run native UI offers direct on-device AI setup',await main.webContents.executeJavaScript(`!document.getElementById('ai-setup').hidden&&document.getElementById('ai-setup-start').textContent==='Enable AI'`));

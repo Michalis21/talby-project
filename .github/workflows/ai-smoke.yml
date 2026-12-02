@@ -16,6 +16,8 @@ on:
       - 'src/core/clipboard-tools.cjs'
       - 'src/core/request-routing.cjs'
       - 'src/core/planning.cjs'
+      - 'src/core/free-cloud.cjs'
+      - 'src/core/free-eligibility.cjs'
   schedule:
     - cron: '30 4 * * 1'
   workflow_dispatch:
