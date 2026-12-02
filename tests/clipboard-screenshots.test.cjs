@@ -195,3 +195,18 @@ test('a window is captured at its own size, never scaled up past it or past the 
   assert.deepEqual(resized,{width:739,height:500,quality:'best'});
   assert.match(r.message,/Notepad \(739 × 500\)/);
 });
+
+test('rewriting what was copied sends the copied text to the person’s AI with a clear instruction',()=>{
+  const cases=[['Fix the grammar in what I copied',{task:'grammar'},/spelling, grammar and punctuation/],['Proofread the copied text',{task:'grammar'},/spelling/],
+    ['Make what I copied more professional',{task:'rewrite',style:'professional'},/professional/],['Make the copied text shorter',{task:'rewrite',style:'shorter'},/shorter/],
+    ['Simplify what I copied',{task:'rewrite',style:'simpler'},/simple words/],['Make what I copied friendlier',{task:'rewrite',style:'friendly'},/friendly/],
+    ['Expand what I copied',{task:'rewrite',style:'longer'},/without inventing/],['Turn what I copied into bullet points',{task:'bullets'},/bulleted list/],
+    ['Find all the tasks in what I copied',{task:'actions'},/task or action item/],['Give me a title for what I copied',{task:'title'},/title/]];
+  for(const [text,want,prompt] of cases){
+    assert.deepEqual(parseIntent(text),{type:'clipboard-ask',...want},text);
+    const p=clipboardPrompt(want,'we has a meeting tomorow, Anna will send the slides by friday');
+    assert.equal(p.type,'ai');assert.equal(p.fromClipboard,true);assert.match(p.text,prompt,text);assert.match(p.text,/"""\nwe has a meeting tomorow/);assert.match(p.text,/Reply with the result only/);
+  }
+  assert.equal(parseIntent('Make the copied text uppercase').type,'clipboard');
+  assert.equal(clipboardPrompt({task:'grammar'},'  ').type,'clarify');
+});
