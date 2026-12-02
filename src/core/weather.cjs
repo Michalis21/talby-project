@@ -122,11 +122,56 @@ async function runWeather(action,{fetch:fetchFn,home,saveHome,signal,greek=false
     const place=await geocode(a.place,{fetch:fetchFn,signal,greek});await saveHome(place);
     return {message:greek?`Θα χρησιμοποιώ ${place.name}${place.country?', '+place.country:''} για τον καιρό.`:`Got it. I’ll use ${place.name}${place.country?', '+place.country:''} for the weather.`,kind:'weather',evidence:{state:'verified',method:'local-state'}};
   }
-  const place=a.place?await geocode(a.place,{fetch:fetchFn,signal,greek}):home;
-  if(!place)throw Object.assign(new Error(greek?'Για ποια πόλη; Πες «καιρός στην Αθήνα» ή «μένω στην Αθήνα» για να τη θυμάμαι.':'Which city? Say “weather in Athens”, or “My city is Athens” so I remember it.'),{notStarted:true,code:'clarify'});
-  const url=`https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lon}&hourly=temperature_2m,precipitation_probability,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=7`;
-  const data=await getJSON(fetchFn,url,signal);
-  return {message:summarize(a,place,data,{greek})+(greek?'\nΠηγή: Open-Meteo.':'\nSource: Open-Meteo.'),kind:'weather',evidence:{state:'verified',method:'open-meteo'}};
+  if(!a.place&&!home)throw Object.assign(new Error(greek?'Για ποια πόλη; Πες «καιρός στην Αθήνα» ή «μένω στην Αθήνα» για να τη θυμάμαι.':'Which city? Say “weather in Athens”, or “My city is Athens” so I remember it.'),{notStarted:true,code:'clarify'});
+  const primary=async()=>{
+    const place=a.place?await geocode(a.place,{fetch:fetchFn,signal,greek}):home;
+    const url=`https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lon}&hourly=temperature_2m,precipitation_probability,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=7`;
+    const data=await getJSON(fetchFn,url,signal);
+    return {message:summarize(a,place,data,{greek})+(greek?'\nΠηγή: Open-Meteo.':'\nSource: Open-Meteo.'),kind:'weather',evidence:{state:'verified',method:'open-meteo'}};
+  };
+  const backup=async()=>{
+    const query=a.place||`${home.lat},${home.lon}`;
+    const raw=await getJSON(fetchFn,`https://wttr.in/${encodeURIComponent(query)}?format=j1`,signal,{hedgeMs:BACKUP_HEDGE_MS,limitMs:BACKUP_LIMIT_MS});
+    const {place,data}=fromWttr(raw,a.place?null:home);
+    const days=data.daily.time.length,short=a.day==='week'&&days<7;
+    return {message:summarize(a,place,data,{greek}).replace(/^Next 7 days/,short?`Next ${days} days`:'Next 7 days').replace(/^Οι επόμενες 7 μέρες/,short?`Οι επόμενες ${days} μέρες`:'Οι επόμενες 7 μέρες')+(greek?'\nΠηγή: wttr.in (το Open-Meteo δεν απάντησε).':'\nSource: wttr.in (Open-Meteo didn’t answer).'),kind:'weather',evidence:{state:'verified',method:'wttr.in'}};
+  };
+  return withBackup(primary,backup,{after:BACKUP_AFTER_MS,signal});
 }
 
-module.exports={getJSON,parseWeatherCommand,validateWeatherStep,runWeather,CODES,GREEK};
+// A second, independent weather service for when Open-Meteo can't be reached or is failing.
+// It starts after BACKUP_AFTER_MS without an answer, or at once when Open-Meteo fails; the
+// first good answer wins, Open-Meteo is preferred, and nothing takes longer than about 9 s.
+const BACKUP_AFTER_MS=3500,BACKUP_HEDGE_MS=2000,BACKUP_LIMIT_MS=5500;
+function withBackup(primary,backup,{after,signal}){
+  return new Promise((resolve,reject)=>{
+    let done=false,backupRun=null,primaryError=null,backupError=null,primaryDone=false;
+    const finish=(fn,value)=>{if(!done){done=true;clearTimeout(timer);fn(value);}};
+    const fallBack=()=>{if(done||backupRun||signal?.aborted)return;backupRun=backup().then(r=>finish(resolve,r),e=>{backupError=e;if(primaryDone)finish(reject,primaryError);});};
+    const timer=setTimeout(fallBack,after);
+    primary().then(r=>finish(resolve,r),e=>{primaryDone=true;primaryError=e;
+      // Only a service problem moves on to the backup; an unknown place, a missing city or a cancel is the answer.
+      if(e?.code!=='network'||signal?.aborted)return finish(reject,e);
+      if(backupError)return finish(reject,e);
+      fallBack();if(!backupRun)finish(reject,e);});
+  });
+}
+// wttr.in (World Weather Online codes, 3-hourly) reshaped into the Open-Meteo form summarize() reads.
+const WWO={113:0,116:2,119:3,122:3,143:45,248:45,260:48,176:61,263:51,266:51,281:56,284:57,293:61,296:61,299:63,302:63,305:65,308:65,311:66,314:67,353:61,356:63,359:65,
+  179:71,182:66,185:56,227:73,230:75,317:66,320:73,323:71,326:71,329:73,332:73,335:75,338:75,350:77,362:66,365:66,368:71,371:75,374:77,377:77,200:95,386:95,389:95,392:95,395:95};
+function fromWttr(raw,home){
+  const area=raw?.nearest_area?.[0],days=Array.isArray(raw?.weather)?raw.weather.slice(0,7):[];
+  const num=v=>{const n=Number(v);if(!Number.isFinite(n))throw new Error('The weather service sent an incomplete forecast.');return n;};
+  if(!days.length||days.some(d=>!/^\d{4}-\d\d-\d\d$/.test(d?.date||'')||!Array.isArray(d.hourly)||!d.hourly.length))throw new Error('The weather service sent an incomplete forecast.');
+  const hourly={time:[],temperature_2m:[],precipitation_probability:[],weather_code:[]},daily={time:[],weather_code:[],temperature_2m_max:[],temperature_2m_min:[],precipitation_probability_max:[]};
+  for(const d of days){
+    const hours=d.hourly.map(h=>({hour:Math.floor(num(h.time)/100),temp:num(h.tempC),rain:Math.max(num(h.chanceofrain??0),num(h.chanceofsnow??0)),code:WWO[num(h.weatherCode)]??3}));
+    for(const h of hours){hourly.time.push(`${d.date}T${String(h.hour).padStart(2,'0')}:00`);hourly.temperature_2m.push(h.temp);hourly.precipitation_probability.push(h.rain);hourly.weather_code.push(h.code);}
+    daily.time.push(d.date);daily.weather_code.push(Math.max(...hours.map(h=>h.code)));daily.temperature_2m_max.push(num(d.maxtempC));daily.temperature_2m_min.push(num(d.mintempC));daily.precipitation_probability_max.push(Math.max(...hours.map(h=>h.rain)));
+  }
+  const place=home||{name:String(area?.areaName?.[0]?.value||'').slice(0,80),country:String(area?.country?.[0]?.value||'').slice(0,60)};
+  if(!place.name)throw new Error('The weather service sent an incomplete forecast.');
+  return {place,data:{hourly,daily}};
+}
+
+module.exports={getJSON,withBackup,fromWttr,parseWeatherCommand,validateWeatherStep,runWeather,CODES,GREEK};
