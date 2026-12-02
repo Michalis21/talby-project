@@ -118,12 +118,57 @@
   function steps(state){
     const task=state?.interaction?.task,step=task?.step;
     if(!task||!['running','accepted','waiting'].includes(task.status)||!step||!Number.isSafeInteger(step.current)||!Number.isSafeInteger(step.total)||step.total<2||step.total>20||step.current<1||step.current>step.total)return null;
-    return {type:'steps',current:step.current,total:step.total,done:Number.isSafeInteger(step.completed)?Math.min(step.total,Math.max(0,step.completed)):step.current-1,label:clean(task.message||'',80),kind:typeof task.kind==='string'?task.kind:''};
+    return {type:'steps',current:step.current,total:step.total,done:Number.isSafeInteger(step.completed)?Math.min(step.total,Math.max(0,step.completed)):step.current-1,label:clean(task.message||'',80),kind:typeof task.kind==='string'?task.kind:'',started:finite(task.createdAt)?task.createdAt:null};
+  }
+  // Quick answers: a calculation shows the question and the result, a definition the word.
+  function calculation(result,question){
+    const value=clean(result,40);if(!/^-?[\d.,\s]+(?:e[+-]?\d+)?$/iu.test(value))return null;
+    const asked=clean(question,120).replace(/^(?:what(?: is|['’]s)|how much is|calculate|evaluate|πόσο κάνει|πόσο είναι|υπολόγισε)\s+/iu,'').replace(/[?=]\s*$/u,'').replace(/\*/gu,'×').replace(/(?<=\d)\s*\/\s*(?=\d)/gu,' ÷ ').replace(/\s*([+×÷-])\s*/gu,' $1 ').trim();
+    // Long whole numbers get thousands separators, as people read them (the engine already uses a decimal point).
+    const grouped=/^-?\d{5,15}$/u.test(value)?Number(value).toLocaleString('en-US'):value;
+    return {type:'answer',value:grouped,question:asked.length<=60?asked:'',caption:''};
+  }
+  function definition(text){
+    const m=/^\*\*(.{1,60}?)\*\*\n([\s\S]+?)(?:\n\nSource: Wiktionary|$)/u.exec(text);if(!m)return null;
+    const senses=[...m[2].matchAll(/^\*([^*\n]{1,30})\*:\s*(?:1\.\s*)?(.+?)(?:\s+2\.\s.*)?$/gmu)].map(x=>({pos:clean(x[1],20),sense:clean(x[2],240)}));
+    if(!senses.length)return null;
+    return {type:'define',word:clean(m[1],60),parts:[...new Set(senses.map(x=>x.pos))].slice(0,3),source:/Source: Wiktionary/u.test(text)?'Wiktionary':'',caption:senses[0].sense};
+  }
+  // A timer that just finished: the moment, not a list of numbers.
+  function finished(text,message){
+    const timer=/^Your (\d{1,6})-second timer is complete\./u.exec(text),reminder=/^Reminder: (.{1,120})$/u.exec(text);
+    if(!timer&&!reminder)return null;
+    const seconds=timer?Number(timer[1]):0;
+    const name=timer?(seconds%3600===0?seconds/3600+'-hour':seconds%60===0?seconds/60+'-minute':seconds+'-second')+' timer':clean(reminder[1],80);
+    return {type:'done',label:name,reminder:!!reminder,at:finite(message?.time)?message.time:null,caption:timer?'Your '+name+' is done.':''};
+  }
+  // Pause, resume or extend: the ring of the timer that changed, read back from the snapshot.
+  function changed(text,timers){
+    const m=/^(Paused|Resumed|Added \d+ minutes? to) (?:“(.+?)”|your timer)/u.exec(text);if(!m)return null;
+    const named=m[2]?timers.filter(t=>t.label===clean(m[2],60)):timers;
+    const pick=named.filter(t=>m[1]==='Paused'?t.paused:!t.paused);
+    return pick.length===1?{type:'timer',...pick[0]}:null;
+  }
+  // "Plan my day": the date, the counts that matter and the first tasks.
+  function agenda(text){
+    const lines=text.split('\n').map(l=>l.trim()).filter(Boolean);
+    const date=/^([^\d\n]{3,20}\d{1,2}[^.\n]{0,20})\.$/u.exec(lines[0]||'');const summary=lines.find(l=>/^(?:Tasks|Εργασίες): /u.test(l));
+    if(!date||!summary)return null;
+    const overdue=Number(/(\d+) (?:overdue|εκπρόθεσμες)/u.exec(summary)?.[1]||0),today=Number(/(\d+) (?:due today|για σήμερα)/u.exec(summary)?.[1]||0),open=Number(/\((\d+) /u.exec(summary)?.[1]||0);
+    const items=lines.filter(l=>/^\d{1,2}\. /u.test(l)).slice(0,3).map(l=>{const [title,due]=l.replace(/^\d{1,2}\.\s+/u,'').split(/\s+·\s+(?:due|λήξη)\s+/u);return {name:short(clean(title,200)),due:clean(due||'',30),late:/ago|yesterday|overdue|χθες|πριν/u.test(due||'')};});
+    const weatherLine=lines.slice(1).find(l=>/°C/u.test(l)&&!/^(?:Tasks|Εργασίες)/u.test(l));
+    return {type:'agenda',date:clean(date[1],40),overdue,today,open,items,more:Math.max(0,overdue+today-items.length),caption:weatherLine?weatherLine.replace(/\.$/u,'')+'.':''};
+  }
+  // A plan waiting for review: the steps in order, the ones that change things marked.
+  function plan(view){
+    const steps=Array.isArray(view.planReview?.steps)?view.planReview.steps:[];if(!steps.length)return null;
+    return {type:'plan',items:steps.slice(0,3).map(s=>({label:clean(s.label,90),risk:s.risk==='high'})),more:Math.max(0,steps.length-3),total:steps.length};
   }
   // One card at a time, picked from the current result. The order mirrors what matters now.
   function derive(state,view,now=Date.now()){
     if(!state||!view||view.compact)return null;
     if(view.mode==='working'||view.mode==='thinking'){const s=steps(state);return s?{...s,key:'steps:'+s.current+'/'+s.total}:null;}
+    if(view.mode==='approval'&&view.planReview&&!view.pending&&!view.browserApproval&&!view.policyApproval){const p=plan(view);return p?{...p,key:'plan:'+view.planReview.id}:null;}
     if(view.mode!=='responding')return null;
     if(view.fromDictation){const w=writing(String(view.text||''));return w?{...w,key:'writing:'+view.id}:null;}
     const message=view.response,text=String(message?.text||'');
@@ -133,10 +178,14 @@
       const timers=timerList(state,now),created=finite(message?.time)?message.time:now;
       const fresh=timers.filter(t=>Math.abs(t.created-created)<15000).sort((a,b)=>b.created-a.created)[0];
       if(fresh&&/^(?:Timer|Reminder|Alarm|Υπενθύμιση|Χρονόμετρο|Ξυπνητήρι)/u.test(text))card={type:'timer',...fresh};
-      else if(timers.length>1&&/ left|seconds left|paused/u.test(text))card={type:'timers',caption:'',items:timers.slice(0,3),more:Math.max(0,timers.length-3)};
-      else if(timers.length===1&&/ left|seconds left|paused/u.test(text))card={type:'timer',...timers[0]};
+      else if(timers.length>1&&/ left|seconds left|paused/u.test(text)&&!/^(?:Paused|Resumed|Added)/u.test(text))card={type:'timers',caption:'',items:timers.slice(0,3),more:Math.max(0,timers.length-3)};
+      else if(timers.length===1&&/ left|seconds left|paused/u.test(text)&&!/^(?:Paused|Resumed|Added)/u.test(text))card={type:'timer',...timers[0]};
+      card=card||changed(text,timers)||finished(text,message);
     }
     else if(kind==='weather')card=weather(text);
+    else if(kind==='calculation'){const asked=[...(state.messages||[])].reverse().find(m=>m?.role==='user');card=calculation(text,asked?.text||'');}
+    else if(kind==='define')card=definition(text);
+    else if(kind==='briefing')card=agenda(text);
     else if(kind==='research')card=sources(text)||writing(text);
     else if(kind==='website'||kind==='browser'||kind==='search-open'||kind==='open')card=web(text,kind)||app(text);
     else if(kind==='app')card=app(text);
@@ -163,6 +212,11 @@
       case 'layout':return 'Window layout: '+card.regions.map(r=>(r.name||'a window')+' '+({left:'on the left',right:'on the right',center:'in the center',maximize:'maximized',top:'on top',bottom:'at the bottom'})[r.pos]).join(', ');
       case 'writing':return card.verb+(card.words?' '+card.words+(card.words===1?' word':' words'):'')+(card.where?' in '+card.where:'');
       case 'media':return card.title;
+      case 'answer':return (card.question?card.question+' equals ':'')+card.value;
+      case 'define':return card.word+(card.parts.length?', '+card.parts.join(', '):'')+(card.source?', from '+card.source:'');
+      case 'done':return (card.reminder?'Reminder: ':'')+card.label+(card.reminder?'':' is done');
+      case 'agenda':return card.date+': '+[card.overdue?card.overdue+' overdue':'',card.today?card.today+' due today':'',card.open+' open'].filter(Boolean).join(', ')+(card.items.length?'. '+card.items.map(i=>i.name).join(', '):'');
+      case 'plan':return 'Plan with '+card.total+(card.total===1?' step':' steps')+': '+card.items.map((i,n)=>(n+1)+'. '+i.label+(i.risk?' (changes something)':'')).join(', ')+(card.more?', and '+card.more+' more':'');
       default:return '';
     }
   }
