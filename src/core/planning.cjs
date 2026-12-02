@@ -24,8 +24,8 @@ function buildBriefing({now=new Date(),tasks=[],reminders=[],timers=[],weather=n
   const list=open(tasks),overdue=list.filter(t=>t.due&&t.due<today),due=list.filter(t=>t.due===today),later=list.filter(t=>!t.due||t.due>today);
   const todays=(Array.isArray(reminders)?reminders:[]).filter(r=>Number.isFinite(r.next)&&r.next<end).sort((a,b)=>a.next-b.next);
   const date=now.toLocaleDateString(greek?'el-GR':'en-GB',{weekday:'long',day:'numeric',month:'long'});
-  const L=greek?{tasks:'Εργασίες',over:'εκπρόθεσμες',today:'για σήμερα',none:'Δεν έχεις εργασίες για σήμερα.',empty:'Η λίστα εργασιών σου είναι άδεια.',rem:'Υπενθυμίσεις σήμερα',timers:'Χρονόμετρα σε λειτουργία',open:'ανοιχτές συνολικά',left:'λεπτά ακόμα',conn:'Το ημερολόγιο και το email δεν έχουν συνδεθεί ακόμα, οπότε δεν περιλαμβάνονται.'}
-    :{tasks:'Tasks',over:'overdue',today:'due today',none:'Nothing is due today.',empty:'Your task list is empty.',rem:'Reminders today',timers:'Timers running',open:'open in total',left:'min left',conn:'Calendar and email aren’t connected yet, so they’re not included.'};
+  const L=greek?{tasks:'Εργασίες',over:'εκπρόθεσμες',today:'για σήμερα',none:'καμία για σήμερα',empty:'Η λίστα εργασιών σου είναι άδεια.',rem:'Υπενθυμίσεις σήμερα',timers:'Χρονόμετρα σε λειτουργία',open:'ανοιχτές συνολικά',left:'λεπτά ακόμα',conn:'Το ημερολόγιο και το email δεν έχουν συνδεθεί ακόμα, οπότε δεν περιλαμβάνονται.'}
+    :{tasks:'Tasks',over:'overdue',today:'due today',none:'nothing due today',empty:'Your task list is empty.',rem:'Reminders today',timers:'Timers running',open:'open in total',left:'min left',conn:'Calendar and email aren’t connected yet, so they’re not included.'};
   const out=[date.charAt(0).toUpperCase()+date.slice(1)+'.'];
   if(weather)out.push(weather);else if(weatherNote)out.push(weatherNote);
   if(!list.length)out.push(L.empty);

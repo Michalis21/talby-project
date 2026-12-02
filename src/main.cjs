@@ -1894,6 +1894,9 @@ app.whenReady().then(async()=>{
         assert('“Remind me every Sunday to review my week” saves a weekly reminder for the next Sunday and answers in the user’s terms (CAT-A142)',weekly?.rule?.weekday===0&&new Date(weekly.next).getDay()===0&&weekly.next>Date.now()&&/to review your week/.test(said()));
         await command('Every Monday at 9, give me my briefing');const briefing=stored().schedules?.find(x=>x.text==='give me my briefing');
         assert('“Every Monday at 9, give me my briefing” saves a schedule that next runs on a Monday at 09:00 (CAT-A189)',briefing?.rule?.weekday===1&&new Date(briefing.next).getDay()===1&&new Date(briefing.next).getHours()===9);
+        {const begun=performance.now();await command('Give me my daily briefing');const ms=Math.round(performance.now()-begun),brief=said(),day=new Date().toLocaleDateString('en-GB',{weekday:'long'});
+          assert('“Give me my daily briefing” builds today’s briefing on this PC from the saved tasks, without AI, and says what isn’t connected (CAT-A151) · '+ms+' ms',
+            brief.startsWith(day)&&/^Tasks: .*\(1 open in total\)\.$/m.test(brief)&&/^1\. finish the Talby design · due /m.test(brief)&&!/book the dentist/.test(brief)&&/Calendar and email aren’t connected yet/.test(brief)&&ms<5000);}
         await command('Stop the reminder to review my week');await command('Stop my briefing schedule');}
       // A page watch, end to end against a page served on this PC: saved, baseline fetched, a real change reported, then stopped (CAT-A190).
       {let page='<html><body><h1>Prices</h1><p>Coffee costs 3 euros.</p></body></html>';const server=require('node:http').createServer((req,res)=>{res.writeHead(200,{'content-type':'text/html; charset=utf-8'});res.end(page);});

@@ -2,14 +2,14 @@
 
 Single source of truth for release readiness. Re-scored 02 December 2026 against r7.3 on GitHub (1.0.0-rc.47-dev.23). The CSV next to this file holds the same rows for sorting.
 
-**330 items.** Verified: 146, Implemented: 130, In progress: 5, Not started: 11, Blocked: 38.
+**330 items.** Verified: 147, Implemented: 129, In progress: 5, Not started: 11, Blocked: 38.
 
 **Readiness score:** 72% overall, 84% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 42, of which Blocked 9 (owner or guardian actions).
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
 | P0 | 82 | 30 | 3 | 0 | 9 |
-| P1 | 57 | 75 | 2 | 3 | 6 |
+| P1 | 58 | 74 | 2 | 3 | 6 |
 | P2 | 7 | 25 | 0 | 8 | 23 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
@@ -18,7 +18,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 ## Changes in this re-score (r7.3 on GitHub (1.0.0-rc.47-dev.23))
 
-- CAT-A054: Implemented → Verified
+- CAT-A151: Implemented → Verified
 
 
 ## Repository & source control
@@ -420,7 +420,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A148 | Daily plan (e.g. "Organize my day based on my calendar and task list.") | P1 | Implemented | tests/planning.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Uses your Talby tasks and repeating reminders only; calendar events are not included until a calendar is connected (the reply says so). The AI is told not to invent events. Quality not benchmarked. |
 | CAT-A149 | Weekly plan (e.g. "Create a realistic plan for next week.") | P1 | Implemented | tests/planning.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | As #148, spread across the weekdays. |
 | CAT-A150 | Focus session on a task (e.g. "Help me focus on this assignment for 40 minutes.") | P1 | Verified | tests/everyday-utilities.test.cjs; tests/timers.test.cjs; registry: VERIFIED |  | Keep regression test green | A labelled timer. |
-| CAT-A151 | Daily briefing (e.g. "Give me a briefing of today's schedule, tasks, and important updates.") | P1 | Implemented | tests/planning.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Date, weather for your saved place, overdue and due tasks, today’s reminders and running timers, built on this PC without AI. Calendar and email are listed as not connected. Live Windows check pending. |
+| CAT-A151 | Daily briefing (e.g. "Give me a briefing of today's schedule, tasks, and important updates.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test): “Give me my daily briefing” builds today’s briefing from the saved tasks on this PC without AI, leaves out finished tasks and says calendar and email aren’t connected |  | Live run on Windows in EN and EL with permission prompt where relevant | Date, weather for your saved place, overdue and due tasks, today’s reminders and running timers, built on this PC without AI. Calendar and email are listed as not connected. Live Windows check pending. |
 
 ## Action: Email and communication
 

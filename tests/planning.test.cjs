@@ -28,6 +28,8 @@ test('the briefing lists real tasks, today’s reminders and timers, and says wh
   const el=buildBriefing({now,tasks:[],reminders:[],weatherNote:'Πες «Μένω στην Αθήνα» για να περιλαμβάνεται ο καιρός.',greek:true});
   assert.match(el,/^Σάββατο 28 Νοεμβρίου\./);assert.match(el,/Η λίστα εργασιών σου είναι άδεια\./);assert.match(el,/ημερολόγιο/);
   validateActionResult('briefing',{message:m,kind:'briefing',evidence:{state:'verified',method:'local-state'}},{type:'briefing'});
+  // Nothing due today reads as one clean line, not two sentences glued together.
+  assert.match(buildBriefing({now,tasks:[{id:'a',title:'Later thing',due:'2099-01-01'}]}),/^Tasks: nothing due today \(1 open in total\)\.$/m);
 });
 
 test('a plan request carries the real tasks and asks the AI not to invent events',()=>{
