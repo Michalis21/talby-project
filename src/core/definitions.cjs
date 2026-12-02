@@ -32,9 +32,15 @@ function validateDefineStep(step){
   return {type:'define',word:step.word.trim()};
 }
 
-// Wiktionary definitions carry a little HTML (links, italics, citations): keep the plain text.
-const plain=html=>String(html||'').replace(/<(?:style|script)[^>]*>[\s\S]*?<\/(?:style|script)>/gi,'').replace(/<[^>]+>/g,'')
-  .replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#0?39;/g,"'").replace(/\s+/g,' ').trim();
+// Wiktionary definitions carry a little HTML (links, italics, citations). Talby shows plain
+// text only: tags are removed until none are left, any stray angle bracket is dropped, and
+// entities are decoded in one pass so "&amp;lt;" stays "&lt;" instead of becoming "<".
+const ENTITIES={nbsp:' ',amp:'&',lt:'‹',gt:'›',quot:'"','#39':"'",'#039':"'",apos:"'"};
+function plain(html){
+  let text=String(html||'');
+  for(let i=0;i<5;i++){const next=text.replace(/<[^<>]*>/g,' ');if(next===text)break;text=next;}
+  return text.replace(/[<>]/g,'').replace(/&(nbsp|amp|lt|gt|quot|#0?39|apos);/g,(_,name)=>ENTITIES[name]).replace(/\s+/g,' ').replace(/ ([.,;:!?])/g,'$1').trim();
+}
 
 async function fetchEntry(word,{fetch:fetchFn,signal}){
   const url='https://en.wiktionary.org/api/rest_v1/page/definition/'+encodeURIComponent(word.replace(/ /g,'_'));

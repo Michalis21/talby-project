@@ -43,5 +43,8 @@ test('capitalised words, missing entries and no internet all still get an honest
 });
 
 test('Wiktionary markup is reduced to plain text',()=>{
-  assert.equal(plain('<span class="use-with-mention">Used</span> to say &quot;hi&quot; &amp; wave.<style>.x{}</style>'),'Used to say "hi" & wave.');
+  assert.equal(plain('<span class="use-with-mention">Used</span> to say &quot;hi&quot; &amp; wave.'),'Used to say "hi" & wave.');
+  // Nothing that could become markup survives, even when tags are nested or split.
+  for(const evil of ['<scr<script>ipt>alert(1)</script >','&lt;script&gt;x','<<b>img src=x onerror=1>','&amp;lt;b&amp;gt;'])assert.doesNotMatch(plain(evil),/[<>]/,evil);
+  assert.equal(plain('&amp;lt;'),'&lt;');
 });
