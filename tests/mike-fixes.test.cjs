@@ -34,7 +34,7 @@ test('4. “Read a file” opens a document picker and a cancel explains itself'
 });
 test('5. “Show shared Chrome tabs” goes to the Chrome feature or says to connect Chrome',()=>{
   for(const t of ['Show shared Chrome tabs','list chrome tabs','which tabs are shared','δείξε τις καρτέλες του chrome'])assert.equal(parseIntent(t).type,'browser-tabs',t);
-  assert.match(main,/Chrome isn’t connected to Talby yet/);
+  assert.match(fs.readFileSync(path.join(__dirname,'..','src','core','browser-actions.cjs'),'utf8'),/Chrome isn’t connected to Talby yet/);
 });
 test('6. a player answer reuses the song named earlier, with no second question',()=>{
   const ask=interpretRequest('play this specific song');assert.equal(ask.clarification.kind,'player');

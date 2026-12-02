@@ -49,9 +49,10 @@ function ordinaryPage(target,context){
 const refused=message=>Object.assign(new Error(message),{notStarted:true});
 
 class ChromeWorkspace extends EventEmitter{
-  constructor({profile,resources}){
+  // `chrome` replaces the signed-Chrome lookup in checks that run on Linux; the app never passes it.
+  constructor({profile,resources,chrome}){
     super();
-    this.profile=profile;this.resources=resources;this.epoch=0;this.active=false;
+    this.profile=profile;this.resources=resources;this.findChrome=chrome||findChrome;this.epoch=0;this.active=false;
     this.sessions=new Map();this.targets=new Map();
   }
   async enable(){
@@ -59,7 +60,7 @@ class ChromeWorkspace extends EventEmitter{
     let pipe=this.pipe;
     try{
       if(!pipe||pipe.closed){
-        const [executable,functions]=await Promise.all([findChrome(),pageFunctions(this.resources)]);
+        const [executable,functions]=await Promise.all([this.findChrome(),pageFunctions(this.resources)]);
         if(epoch!==this.epoch)throw refused('Chrome access was cancelled.');
         await fs.mkdir(this.profile,{recursive:true});
         if(epoch!==this.epoch)throw refused('Chrome access was cancelled.');

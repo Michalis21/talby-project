@@ -10,8 +10,8 @@ function webURL(value){if(typeof value!=='string'||value.length>2048)throw new E
 const displayURL=value=>{const url=webURL(value);return (url.origin+url.pathname).slice(0,240);};
 const workspaceTitle=target=>target.title?.replace(/[\x00-\x1f\x7f]/g,' ').trim().slice(0,180)||displayURL(target.url);
 class BrowserBridge extends EventEmitter{
-  constructor({dir,resources,scope,now=Date.now,requestTimeout=15000,approvalTimeout=60000}){
-    super();Object.assign(this,{dir,resources,scope,now,requestTimeout,approvalTimeout});this.clients=new Map();this.grants=new Map();this.pending=new Map();this.server=null;this.state='off';this.message='Browser is not connected.';this.approval=null;this.selected=null;this.enabled=false;this.settingUp=false;
+  constructor({dir,resources,scope,now=Date.now,requestTimeout=15000,approvalTimeout=60000,chrome}){
+    super();Object.assign(this,{dir,resources,scope,now,requestTimeout,approvalTimeout,chrome});this.clients=new Map();this.grants=new Map();this.pending=new Map();this.server=null;this.state='off';this.message='Browser is not connected.';this.approval=null;this.selected=null;this.enabled=false;this.settingUp=false;
     this.expiry=setInterval(()=>{let changed=false;for(const [id,grant]of this.grants)if(grant.expiresAt<=this.now()){this.removeGrant(id);changed=true;}if(changed)this.update();},5000);this.expiry.unref();
   }
   update(){this.emit('update',this.snapshot());}
@@ -31,7 +31,7 @@ class BrowserBridge extends EventEmitter{
     if(this.workspaceScope!==scope){
       this.stopWorkspace(true);
       this.workspaceScope=scope;
-      this.workspace=new ChromeWorkspace({profile:path.join(this.dir,'chrome',crypto.createHash('sha256').update(scope).digest('hex')),resources:this.resources});
+      this.workspace=new ChromeWorkspace({profile:path.join(this.dir,'chrome',crypto.createHash('sha256').update(scope).digest('hex')),resources:this.resources,chrome:this.chrome});
       this.workspace.on('targets',targets=>this.workspaceTargets(targets));
       const workspace=this.workspace;
       workspace.on('ended',()=>{
