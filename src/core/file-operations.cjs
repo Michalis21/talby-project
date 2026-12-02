@@ -14,7 +14,7 @@ const {parseImageCommand,validateImageFields,editImage,LIMITS:IMAGE_LIMITS}=requ
 const {parseCsv,withSummary,makeXlsx}=require('./office-files.cjs');
 const {chartData,buildChartSvg}=require('./charts.cjs');
 
-const OPS=Object.freeze(['mkdir','copy','move','rename','zip','extract','recent','reveal','undo','open','search','duplicates','number','sort','confirm','image','spreadsheet','chart']);
+const OPS=Object.freeze(['mkdir','copy','move','rename','zip','extract','recent','reveal','undo','open','search','duplicates','number','sort','confirm','image','spreadsheet','chart','newfile']);
 // Files Talby may open with their usual app. Programs, scripts and shortcuts are never opened.
 const OPENABLE=new Set(['.pdf','.doc','.docx','.rtf','.odt','.txt','.md','.csv','.tsv','.json','.xls','.xlsx','.ods','.ppt','.pptx','.odp','.png','.jpg','.jpeg','.gif','.webp','.bmp','.heic','.svg','.mp3','.wav','.m4a','.flac','.ogg','.mp4','.mov','.mkv','.avi','.webm','.epub']);
 const LIST_KINDS={pdf:'pdf',pdfs:'pdf','pdf files':'pdf',documents:'document',docs:'document','word documents':'document',spreadsheets:'spreadsheet','excel files':'spreadsheet',presentations:'presentation','slide decks':'presentation',images:'image',pictures:'image',photos:'photo',videos:'video','audio files':'audio','music files':'audio',recordings:'audio'};
@@ -23,6 +23,8 @@ const KINDS=Object.freeze({presentation:['.pptx','.ppt','.odp','.key'],document:
 const KIND_WORDS={presentation:'presentation',presentations:'presentation',slides:'presentation',deck:'presentation',powerpoint:'presentation',document:'document',doc:'document',word:'document',spreadsheet:'spreadsheet',excel:'spreadsheet',sheet:'spreadsheet',pdf:'pdf',image:'image',picture:'image',photo:'photo',video:'video',recording:'audio',audio:'audio',file:'file',παρουσιαση:'presentation',εγγραφο:'document',εγγραφο_:'document',υπολογιστικο:'spreadsheet',φωτογραφια:'photo',εικονα:'image',βιντεο:'video',αρχειο:'file'};
 // Folders "sort by type" creates. Anything else goes to Other.
 const SORT_GROUPS=Object.freeze([['Documents',['.doc','.docx','.odt','.rtf','.txt','.md']],['PDFs',['.pdf']],['Spreadsheets',['.xls','.xlsx','.ods','.csv','.tsv']],['Presentations',['.ppt','.pptx','.odp','.key']],['Images',['.png','.jpg','.jpeg','.gif','.webp','.bmp','.heic','.svg']],['Audio',['.mp3','.wav','.m4a','.flac','.ogg']],['Video',['.mp4','.mov','.mkv','.avi','.webm']],['Archives',['.zip','.7z','.rar','.tar','.gz']]]);
+// Plain text files Talby can make from a sentence. Anything else would need its own app.
+const TEXT_FILES=new Set(['.txt','.md','.csv','.tsv','.json','.log']);
 const SEARCHABLE=new Set(['.txt','.md','.csv','.tsv','.json','.docx','.xlsx','.pdf']);
 const RANK={read:0,create:1,organize:2};
 const LIMITS=Object.freeze({copy:2*1024**3,zip:512*1024**2,zipFiles:5000,walk:20000,depth:6});
@@ -89,6 +91,13 @@ function parseFileCommand(clean){
     if(!m[1]||/^(?:these|those)\b/i.test(m[1]))return {type:'clarify',message:'Which folder should I sort? Say, for example, “Sort Downloads by type”.',clarification:{kind:'command'}};
     return {type:'files',op:'sort',name:strip(m[1].replace(/^(?:documents|files) in /i,''))};
   }
+  // New text file: "create a text file called meeting notes", "make a note called Ideas in Work that says call Anna".
+  // A plain "make a note that …" stays a quick note; naming it makes it a file of its own.
+  if((m=t.match(/^(?:please )?(?:create|make|start|add|new)(?: me)?(?: an?)?(?: new| blank| empty)? (text file|txt file|markdown file|document|doc|note|file) (?:called|named|titled) ["“]?(.{1,100}?)["”]?(?: (?:in|inside) (?:the |my )?(?:folder )?(.{1,60}?))?(?:(?: that says| saying| with the text| containing| with)[:,]? ["“]?(.{1,6000}?)["”]?)?$/i))){
+    if(vague(m[2]))return {type:'clarify',message:'What should the new file be called? Say, for example, “Create a text file called meeting notes”.',clarification:{kind:'command'}};
+    let name=m[2].trim();if(/^markdown/i.test(m[1])&&!path.extname(name))name+='.md';
+    return {type:'files',op:'newfile',name,...(m[3]?{folder:strip(m[3])}:{}),...(m[4]&&m[4].trim()?{text:m[4].trim()}:{})};
+  }
   // Make a folder: "create a folder called Talby Research in Projects".
   if((m=t.match(/^(?:create|make|add|new)(?: me)?(?: a)?(?: new)? folder (?:called|named|titled) (.{1,80}?)(?: (?:in|inside) (?:the |my )?(?:folder )?(.{1,60}))?$/i))||(m=t.match(/^(?:δημιο[υύ]ργησε|φτι[αά]ξε)(?: (?:ενα|έναν|ένα))?(?: νέο| νεο)? φ[αά]κελο (?:με [οό]νομα |που (?:να )?λ[εέ]γεται )?(.{1,80}?)(?: (?:στον|στο) (?:φ[αά]κελο )?(.{1,60}))?$/i)))
     return {type:'files',op:'mkdir',name:strip(m[1]),...(m[2]?{folder:strip(m[2])}:{})};
@@ -121,7 +130,7 @@ function validateFileStep(step){
   if(!step||step.type!=='files')return null;
   if(!OPS.includes(step.op))throw new Error('This file action is not supported.');
   const allowed={mkdir:['name','folder'],copy:['name','to','folder'],move:['name','to','folder'],rename:['name','to','folder'],zip:['name','folder'],extract:['name','folder'],recent:['days','only','folder','kind'],reveal:['name','folder'],undo:[],
-    open:['name','kind','folder'],search:['query','folder'],duplicates:['name','folder'],number:['name','kind','folder'],sort:['name','folder'],confirm:[],image:['name','folder','edit','degrees','width','height','percent','format'],spreadsheet:['name','folder'],chart:['name','folder']}[step.op];
+    open:['name','kind','folder'],search:['query','folder'],duplicates:['name','folder'],number:['name','kind','folder'],sort:['name','folder'],confirm:[],image:['name','folder','edit','degrees','width','height','percent','format'],spreadsheet:['name','folder'],chart:['name','folder'],newfile:['name','folder','text']}[step.op];
   const keys=Object.keys(step).filter(k=>!['type','op'].includes(k));
   if(keys.some(k=>!allowed.includes(k)))throw new Error('Invalid file action.');
   const out={type:'files',op:step.op};
@@ -132,6 +141,7 @@ function validateFileStep(step){
   if(step.op==='search'){if(!textField(step.query,100))throw new Error('Say what the file mentions, in up to 100 characters.');out.query=step.query.trim();}
   if(allowed.includes('to')){if(!textField(step.to,120))throw new Error('Name the destination in up to 120 characters.');out.to=step.to.trim();}
   if(step.folder!==undefined){if(!textField(step.folder,60)||/["\\/]/.test(step.folder))throw new Error('Name a connected folder using its name in Access & extensions.');out.folder=step.folder.trim();}
+  if(step.op==='newfile'&&step.text!==undefined){if(typeof step.text!=='string'||!step.text.trim()||step.text.length>6000||/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(step.text))throw new Error('Keep the file text to 6,000 characters.');out.text=step.text;}
   if(step.op==='image')validateImageFields(step,out);
   if(['spreadsheet','chart'].includes(step.op)&&!/\.(?:csv|tsv)$/i.test(out.name))throw new Error('Choose a CSV or TSV file.');
   if(step.op==='recent'&&step.kind!==undefined){if(!Object.hasOwn(KIND_NAMES,step.kind))throw new Error('Choose a kind of file.');out.kind=step.kind;}
@@ -198,7 +208,7 @@ class FileOperations{
   async run(scope,action,{signal}={}){
     const a=validateFileStep(action);signal?.throwIfAborted();
     const run={mkdir:this.mkdir,copy:this.copy,move:this.move,rename:this.rename,zip:this.zip,extract:this.extract,recent:this.recent,reveal:this.reveal,undo:this.undo,
-      open:this.open,search:this.search,duplicates:this.duplicates,number:this.number,sort:this.sort,confirm:this.confirm,image:this.image,spreadsheet:this.spreadsheet,chart:this.chart}[a.op];
+      open:this.open,search:this.search,duplicates:this.duplicates,number:this.number,sort:this.sort,confirm:this.confirm,image:this.image,spreadsheet:this.spreadsheet,chart:this.chart,newfile:this.newfile}[a.op];
     return run.call(this,scope,a,signal);
   }
   async mkdir(scope,a,signal){
@@ -208,6 +218,20 @@ class FileOperations{
     const st=await fs.lstat(target);if(!st.isDirectory())throw Object.assign(new Error('The new folder could not be verified.'),{mayHaveRun:true});
     this.remember(scope,{op:'created',path:target,directory:true,label:`${folder.label}/${name}`});
     return {message:`Created the folder “${name}” in ${folder.label}.`,kind:'file',evidence:verified};
+  }
+  // Exclusive create of a plain text file. A taken name gets " (2)" instead of replacing anything.
+  async newfile(scope,a,signal){
+    const folder=await this.folderFor(scope,a.folder,'create');let name=singleName(a.name);
+    const ext=path.extname(name).toLowerCase();
+    if(!ext)name+='.txt';
+    else if(!TEXT_FILES.has(ext))throw Object.assign(new Error(`Talby makes plain text files (.txt, .md or .csv), not ${ext} files. Leave the ending off for a .txt file.`),{notStarted:true});
+    const dir=await this.access.resolve(folder,[],{});const free=await freeName(dir,name);
+    const target=await this.access.resolve(folder,[free],{missingLeaf:true});signal?.throwIfAborted();
+    const body=a.text?a.text.replace(/\r?\n/g,'\r\n')+'\r\n':'';
+    try{await fs.writeFile(target,body,{flag:'wx'});}catch(e){if(e.code==='EEXIST')throw Object.assign(new Error(`“${free}” appeared in ${folder.label} just now. Try again.`),{notStarted:true});throw e;}
+    if(await fs.readFile(target,'utf8')!==body)throw Object.assign(new Error('The new file could not be verified. Check the folder.'),{mayHaveRun:true});
+    this.remember(scope,{op:'created',path:target,hash:crypto.createHash('sha256').update(body).digest('hex'),label:free});
+    return {message:`Created “${free}” in ${folder.label}${a.text?' with your text':''}${free!==name?`, because “${name}” was taken`:''}. Say “Open ${free}” to edit it.`,kind:'file',evidence:verified};
   }
   async copy(scope,a,signal){
     const folder=await this.folderFor(scope,a.folder,'read');const src=await this.locate(folder,a.name,{file:true,signal});

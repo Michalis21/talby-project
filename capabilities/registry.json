@@ -1682,16 +1682,23 @@
       "name": "Create a document",
       "difficulty": 2,
       "permission": "modify",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
-          "Create a text file called meeting notes."
+          "Create a text file called meeting notes.",
+          "Create a note called groceries in Work that says milk and eggs"
         ]
       },
-      "expect": null,
-      "limitations": "Creates new text files in folders granted create access; never overwrites.",
+      "expect": {
+        "type": "files",
+        "op": "newfile"
+      },
+      "limitations": "Creates a new plain text file (.txt, .md, .csv) in a folder connected with “Read & create”, optionally with the spoken text. Never replaces anything: a taken name gets “(2)”. Undo sends it to the Recycle Bin.",
       "dependencies": [],
-      "evidence": []
+      "evidence": [
+        "src/main.cjs#smoke-test",
+        "tests/new-text-file.test.cjs"
+      ]
     },
     {
       "id": 68,
