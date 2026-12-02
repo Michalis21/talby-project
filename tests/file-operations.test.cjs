@@ -296,3 +296,18 @@ test('files of one kind are listed from any time or a time asked for, only in co
   await assert.rejects(f.run({type:'files',op:'recent',kind:'pdf',folder:'Desktop'}),/isn’t a connected folder/);
   for(const bad of [{type:'files',op:'recent',kind:'virus'},{type:'files',op:'recent'},{type:'files',op:'recent',kind:'pdf',only:true}])assert.throws(()=>validateFileStep(bad),JSON.stringify(bad));
 });
+
+test('find files by a specific type: CSV, text and ZIP files, with or without a folder',async t=>{
+  for(const [text,want] of [
+    ['Find all CSV files',{op:'recent',kind:'csv'}],['List the CSV files in Work',{op:'recent',kind:'csv',folder:'Work'}],
+    ['Show me all text files',{op:'recent',kind:'text'}],['Find all ZIP files in Work',{op:'recent',kind:'archive',folder:'Work'}],
+    ['Open my latest CSV',{op:'open',kind:'csv'}],['Find all PDFs in my Downloads folder.',{op:'recent',kind:'pdf',folder:'Downloads'}],
+  ])assert.deepEqual(parseIntent(text),{type:'files',...want},text);
+  const f=await fixture(t);
+  for(const [name,body] of [['a.csv','x,y'],['b.txt','note'],['c.md','# c'],['d.zip','PK'],['e.pdf','%PDF-']])await fs.writeFile(path.join(f.roots.Work,name),body);
+  const csv=await f.run(parseIntent('Find all CSV files'));assert.match(csv.message,/^1 CSV file in Work/);assert.match(csv.message,/a\.csv/);assert.doesNotMatch(csv.message,/b\.txt|e\.pdf/);
+  const text=await f.run(parseIntent('Show me all text files'));assert.match(text.message,/^2 text files/);assert.doesNotMatch(text.message,/a\.csv/);
+  const zips=await f.run(parseIntent('Find all ZIP files in Work'));assert.match(zips.message,/^1 archive in Work/);
+  assert.deepEqual(validateFileStep({type:'files',op:'recent',kind:'csv'}),{type:'files',op:'recent',kind:'csv'});
+  assert.throws(()=>validateFileStep({type:'files',op:'recent',kind:'exe'}));
+});

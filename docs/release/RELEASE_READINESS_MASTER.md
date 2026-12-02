@@ -2,14 +2,14 @@
 
 Single source of truth for release readiness. Re-scored 02 December 2026 against r7.3 on GitHub (1.0.0-rc.47-dev.23). The CSV next to this file holds the same rows for sorting.
 
-**330 items.** Verified: 117, Implemented: 159, In progress: 4, Not started: 12, Blocked: 38.
+**330 items.** Verified: 128, Implemented: 148, In progress: 5, Not started: 11, Blocked: 38.
 
-**Readiness score:** 70% overall, 83% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 46, of which Blocked 9 (owner or guardian actions).
+**Readiness score:** 71% overall, 83% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 46, of which Blocked 9 (owner or guardian actions).
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
 | P0 | 78 | 34 | 3 | 0 | 9 |
-| P1 | 32 | 100 | 1 | 4 | 6 |
+| P1 | 43 | 89 | 2 | 3 | 6 |
 | P2 | 7 | 25 | 0 | 8 | 23 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
@@ -18,13 +18,18 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 ## Changes in this re-score (r7.3 on GitHub (1.0.0-rc.47-dev.23))
 
-- CAT-A142: Implemented → Verified
-- CAT-A143: Implemented → Verified
-- CAT-A144: Implemented → Verified
-- CAT-A145: Implemented → Verified
-- CAT-A146: Implemented → Verified
-- CAT-A147: Implemented → Verified
-- CAT-A189: Implemented → Verified
+- SEC-013: Not started → In progress
+- CAT-A059: Implemented → Verified
+- CAT-A060: Implemented → Verified
+- CAT-A061: Implemented → Verified
+- CAT-A062: Implemented → Verified
+- CAT-A066: Implemented → Verified
+- CAT-A068: Implemented → Verified
+- CAT-A069: Implemented → Verified
+- CAT-A070: Implemented → Verified
+- CAT-A073: Implemented → Verified
+- CAT-A074: Implemented → Verified
+- CAT-A075: Implemented → Verified
 
 
 ## Repository & source control
@@ -182,7 +187,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | SEC-010 | Logs contain no tokens, prompts or personal data | P1 | Implemented | Reviewed r6.8: the desktop app writes no log files (stderr only); the gateway logs fixed event codes and error categories. tests/log-hygiene.test.cjs fails if any console call names tokens, prompts, messages, transcripts or emails, or if a log file is opened |  | Log scan of a day of use | Privacy |
 | SEC-011 | Formal threat model written | P1 | Implemented | docs/release/SECURITY_THREAT_MODEL.md (r5.3) |  | Reviewed |  |
 | SEC-012 | OWASP ASVS 5.0 level 1 self-assessment for the gateway | P1 | Implemented | docs/release/GATEWAY_ASVS_L1_SELF_ASSESSMENT.md: no level 1 code gaps; 4 deployment checks wait for B-3. tests/gateway-auth.test.cjs (6), tests/gateway-security-headers.test.cjs (4). Self-assessment only: SEC-013 outside review still open |  | Checklist completed |  |
-| SEC-013 | Independent security review before public launch | P1 | Not started |  | Budget | Report with no criticals | Unknown vulnerabilities |
+| SEC-013 | Independent security review before public launch | P1 | In progress | Free route r7.3 (#41): CodeQL security-extended for JavaScript, the C# helpers and the workflows runs on every PR, on main and weekly (.github/workflows/codeql.yml, first scan green). Dependabot opens weekly npm and monthly Actions updates. SECURITY.md gives private reporting to librys2026@gmail.com or GitHub. An outside human review is still wanted before broad launch | Budget | Report with no criticals | Unknown vulnerabilities |
 
 ## Privacy & legal
 
@@ -314,23 +319,23 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
-| CAT-A059 | Find a file by name (e.g. "Find my chemistry notes.") | P1 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Inside connected folders, top level only, explicit phrasing. |
-| CAT-A060 | Find a file by type (e.g. "Find all PDFs in my Downloads folder.") | P1 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Extension search inside connected folders, top level only. |
-| CAT-A061 | Find recently modified files (e.g. "Show me the files I edited yesterday.") | P1 | Implemented | tests/file-operations.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Looks only in connected folders (up to 20,000 items, 6 levels deep); shows the newest 20. |
-| CAT-A062 | Find files by content (e.g. "Find the document that mentions the Talby roadmap.") | P1 | Implemented | tests/file-operations.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Searches text, Markdown, CSV, JSON, Word and Excel files in connected folders (first 2,000 files). PDFs aren't searched yet. |
+| CAT-A059 | Find a file by name (e.g. "Find my chemistry notes.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder with organize access, every result read back from disk: “Find my meeting notes” finds meeting notes.txt by name |  | Live run on Windows in EN and EL with permission prompt where relevant | Inside connected folders, top level only, explicit phrasing. |
+| CAT-A060 | Find a file by type (e.g. "Find all PDFs in my Downloads folder.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder with organize access, every result read back from disk: “List the CSV files in Smoke Project” lists report.csv and nothing of another type (CSV, text and ZIP types added r7.3) |  | Live run on Windows in EN and EL with permission prompt where relevant | Extension search inside connected folders, top level only. |
+| CAT-A061 | Find recently modified files (e.g. "Show me the files I edited yesterday.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder with organize access, every result read back from disk: “Show me the files I edited today” lists the file written moments earlier |  | Live run on Windows in EN and EL with permission prompt where relevant | Looks only in connected folders (up to 20,000 items, 6 levels deep); shows the newest 20. |
+| CAT-A062 | Find files by content (e.g. "Find the document that mentions the Talby roadmap.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder with organize access, every result read back from disk: “Find the document that mentions Agenda first” finds the file by what it says |  | Live run on Windows in EN and EL with permission prompt where relevant | Searches text, Markdown, CSV, JSON, Word and Excel files in connected folders (first 2,000 files). PDFs aren't searched yet. |
 | CAT-A063 | Open a file (e.g. "Open my latest presentation.") | P1 | Implemented | tests/file-operations.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Opens documents, media and images in connected folders with their usual app. Never opens programs, scripts or shortcuts. Live Windows check pending. |
 | CAT-A064 | Preview a file (e.g. "Show me what's inside this PDF.") | P1 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Reads text, CSV, Word and Excel in connected folders. No PDF text yet. |
 | CAT-A065 | Reveal a file in its folder (e.g. "Show me where report.pdf is stored.") | P1 | Implemented | tests/file-operations.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Talby can't see a file you've selected yet, so name it ("Rename budget.xlsx…"); for "this file" it asks which one. Opens File Explorer at the file. Live Windows check pending. |
-| CAT-A066 | Create a folder (e.g. "Create a folder called Talby Research.") | P1 | Implemented | tests/file-operations.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Inside a connected folder with Read & create access. Undo sends the empty folder to the Recycle Bin. |
+| CAT-A066 | Create a folder (e.g. "Create a folder called Talby Research.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder with organize access, every result read back from disk: “Create a folder called Talby Research” makes the real folder |  | Live run on Windows in EN and EL with permission prompt where relevant | Inside a connected folder with Read & create access. Undo sends the empty folder to the Recycle Bin. |
 | CAT-A067 | Create a document (e.g. "Create a text file called meeting notes.") | P1 | Verified | “Create a text file called meeting notes” and “a note called … that says …” make a new plain text file in a connected folder: exclusive create, “(2)” instead of replacing, read back, undo to the Recycle Bin (tests/new-text-file.test.cjs); the native smoke creates one by voice-style command and reads the bytes back. |  | Live run on Windows in EN and EL with permission prompt where relevant | Creates new text files in folders granted create access; never overwrites. |
-| CAT-A068 | Rename a file (e.g. "Rename budget.xlsx to Final Budget.") | P1 | Implemented | tests/file-operations.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Talby can't see a file you've selected yet, so name it ("Rename budget.xlsx…"); for "this file" it asks which one. Needs Read, create & organize access. Keeps the extension, never replaces a file, can be undone. |
-| CAT-A069 | Copy a file (e.g. "Copy report.pdf to my Talby folder.") | P1 | Implemented | tests/file-operations.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Talby can't see a file you've selected yet, so name it ("Rename budget.xlsx…"); for "this file" it asks which one. Never replaces a file (picks "name (2)" instead) and checks the copy matches. Up to 2 GB. |
-| CAT-A070 | Move a file (e.g. "Move lab.pdf into my Chemistry folder.") | P1 | Implemented | tests/file-operations.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Talby can't see a file you've selected yet, so name it ("Rename budget.xlsx…"); for "this file" it asks which one. Needs Read, create & organize access. Never replaces a file; can be undone. |
+| CAT-A068 | Rename a file (e.g. "Rename budget.xlsx to Final Budget.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder with organize access, every result read back from disk: “Rename meeting notes.txt to Agenda” renames it and keeps the extension and contents |  | Live run on Windows in EN and EL with permission prompt where relevant | Talby can't see a file you've selected yet, so name it ("Rename budget.xlsx…"); for "this file" it asks which one. Needs Read, create & organize access. Keeps the extension, never replaces a file, can be undone. |
+| CAT-A069 | Copy a file (e.g. "Copy report.pdf to my Talby folder.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder with organize access, every result read back from disk: “Copy report.csv to Talby Research” makes a byte-identical copy and keeps the original |  | Live run on Windows in EN and EL with permission prompt where relevant | Talby can't see a file you've selected yet, so name it ("Rename budget.xlsx…"); for "this file" it asks which one. Never replaces a file (picks "name (2)" instead) and checks the copy matches. Up to 2 GB. |
+| CAT-A070 | Move a file (e.g. "Move lab.pdf into my Chemistry folder.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder with organize access, every result read back from disk: “Move Agenda.txt into Talby Research” moves it with its contents |  | Live run on Windows in EN and EL with permission prompt where relevant | Talby can't see a file you've selected yet, so name it ("Rename budget.xlsx…"); for "this file" it asks which one. Needs Read, create & organize access. Never replaces a file; can be undone. |
 | CAT-A071 | Organize files by category (e.g. "Sort Downloads by type.") | P1 | Implemented | tests/file-operations.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Shows the plan first and runs only after "Go ahead" (within 2 minutes). Needs organize access. Never replaces a file; can be undone. For "these documents" it asks which folder. |
 | CAT-A072 | Batch rename (e.g. "Number the photos in Holiday.") | P1 | Implemented | tests/file-operations.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Shows the plan first and runs only after "Go ahead". Oldest first, named after the folder (Holiday 001.jpg…). Needs organize access; can be undone. |
-| CAT-A073 | Find duplicates (e.g. "Find duplicate documents in this folder.") | P1 | Implemented | tests/file-operations.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Compares exact contents (SHA-256) of up to 5,000 files. Lists them; never deletes. |
-| CAT-A074 | Create a ZIP (e.g. "Compress the Photos folder into a ZIP file.") | P1 | Implemented | tests/file-operations.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Up to 512 MB or 5,000 files. The new ZIP is read back and every file's checksum checked. |
-| CAT-A075 | Extract an archive (e.g. "Extract archive.zip.") | P1 | Implemented | tests/file-operations.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Always into a new folder. Refuses unsafe paths, links, encrypted, ZIP64 and zip-bomb archives. Up to 512 MB archives. |
+| CAT-A073 | Find duplicates (e.g. "Find duplicate documents in this folder.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder with organize access, every result read back from disk: “Find duplicate documents” lists report.csv and its copy and deletes nothing |  | Live run on Windows in EN and EL with permission prompt where relevant | Compares exact contents (SHA-256) of up to 5,000 files. Lists them; never deletes. |
+| CAT-A074 | Create a ZIP (e.g. "Compress the Photos folder into a ZIP file.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder with organize access, every result read back from disk: “Compress the Talby Research folder into a ZIP file” writes a checked ZIP of both files |  | Live run on Windows in EN and EL with permission prompt where relevant | Up to 512 MB or 5,000 files. The new ZIP is read back and every file's checksum checked. |
+| CAT-A075 | Extract an archive (e.g. "Extract archive.zip.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder with organize access, every result read back from disk: “Extract Talby Research.zip” unpacks into a new folder without replacing anything, contents match |  | Live run on Windows in EN and EL with permission prompt where relevant | Always into a new folder. Refuses unsafe paths, links, encrypted, ZIP64 and zip-bomb archives. Up to 512 MB archives. |
 | CAT-A076 | Convert image format (e.g. "Convert logo.png to JPG.") | P1 | Implemented | tests/images.test.cjs; scripts/electron-image-check.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | PNG and JPEG only (HEIC, WEBP, GIF and BMP are refused with a clear message). Saved as a new file; transparent areas become white in JPEG. Needs a folder with Read & create access. |
 | CAT-A077 | Resize an image (e.g. "Resize photo.jpg to 800 pixels wide.") | P1 | Implemented | tests/images.test.cjs; scripts/electron-image-check.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | PNG and JPEG up to 50 MB and 80 megapixels; new size up to 20,000 pixels a side. By width, height, both, or a percentage. Saved as a new file beside the original. |
 | CAT-A078 | Rotate an image (e.g. "Rotate beach.jpg 90 degrees to the right.") | P1 | Implemented | tests/images.test.cjs; scripts/electron-image-check.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | 90°, 180° or 270°. Saved as a new file; the photo's camera orientation tag and other metadata are not copied, and JPEGs are re-encoded at quality 92. |
