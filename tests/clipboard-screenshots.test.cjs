@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs'),fsp=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
 const {parseIntent,validatePlanStep}=require('../src/core/intent.cjs');
 const {interpretRequest}=require('../src/core/request-routing.cjs');
-const {runClipboardAction,transformText,clipboardPrompt,unwrapAnswer}=require('../src/core/clipboard-tools.cjs');
+const {runClipboardAction,transformText,clipboardPrompt,unwrapAnswer,parseCopiedTextRequest}=require('../src/core/clipboard-tools.cjs');
 const {takeScreenshot,saveScreenshot,screenshotName,handleOf,windowThumbSize}=require('../src/core/screenshots.cjs');
 const {validateActionResult,actionReview}=require('../src/core/action-registry.cjs');
 
@@ -215,4 +215,13 @@ test('answers about copied text lose a quote or code-fence wrapper the model ech
   assert.equal(unwrapAnswer('"""\nWe have a meeting.\n"""'),'We have a meeting.');
   assert.equal(unwrapAnswer('```text\n- one\n- two\n```'),'- one\n- two');
   for(const kept of ['Say """hi""" now','""""""','"""a""" and """b"""','- one\n- two'])assert.equal(unwrapAnswer(kept),kept);
+});
+test('any text request about what was copied reaches the AI with the copied text, and actions stay actions',()=>{
+  const {interpretRequest}=require('../src/core/request-routing.cjs');const copied='Team sync. Anna ships the beta on Friday. We decided to drop the dark theme.';
+  for(const text of ['Expand what I copied into a detailed explanation.','Explain what I copied in simple words.','Summarize what I copied in five sentences.','List every task and its assigned owner in what I copied.','Summarize the transcript I copied and extract the decisions.','What are the main risks in the text I copied?']){
+    const intent=interpretRequest(text,{messages:[],readClipboard:()=>copied});
+    assert.equal(intent.type,'ai',text);assert.equal(intent.fromClipboard,true,text);assert.ok(intent.text.endsWith('"""\n'+copied+'\n"""'),text);assert.ok(!/what i copied/i.test(intent.text),text);
+  }
+  for(const text of ['Open the link I copied','Paste what I copied into Notepad','Save what I copied to my notes','Search the web for what I copied','How are you?'])assert.equal(parseCopiedTextRequest(text),null,text);
+  assert.equal(interpretRequest('Explain what I copied in simple words.',{messages:[],readClipboard:()=>''}).type,'clarify');
 });

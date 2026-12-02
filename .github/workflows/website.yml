@@ -1,0 +1,63 @@
+name: Website
+
+# Proves the public website before Cloudflare deploys it from main: release-manifest rules,
+# every example phrase checked against the real Talby router, then a real-browser run against
+# the real Cloudflare asset router (wrangler dev): accessibility (axe-core, WCAG 2.2 AA),
+# layout at three sizes, links, headers, redirects, page weight and Lighthouse scores.
+# Also runs when the app's request router changes, so the site never promises a phrase the app
+# no longer understands.
+
+on:
+  push:
+    branches: [main]
+    paths: ['website/**', 'src/core/**', '.github/workflows/website.yml']
+  pull_request:
+    paths: ['website/**', 'src/core/**', '.github/workflows/website.yml']
+  schedule:
+    - cron: '17 6 * * 1' # weekly, so an expiring security.txt or a drifting claim is caught
+  workflow_dispatch:
+
+concurrency:
+  group: website-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  website:
+    name: Website checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: website
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+      - run: npm ci
+      - name: Test tools (kept out of package.json so the Cloudflare deploy stays small)
+        run: npm install --no-save --no-audit --no-fund axe-core@4.14.1 playwright-core@1.64.1 lighthouse@13.6.0
+      - name: Manifest rules and site claims
+        run: npm test
+      - name: Preview build in a real browser (noindex, as deployed today)
+        run: npm run build && node tests/site-check.mjs
+        env:
+          TALBY_CHROME: /usr/bin/google-chrome
+      - name: Production build in a real browser with Lighthouse
+        run: npm run build && node tests/site-check.mjs
+        env:
+          INDEXABLE: '1'
+          LIGHTHOUSE: '1'
+          TALBY_CHROME: /usr/bin/google-chrome
+          SITE_REPORT: ${{ github.workspace }}/website-report/site-check.json
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: website-report
+          path: website-report/
+          if-no-files-found: ignore

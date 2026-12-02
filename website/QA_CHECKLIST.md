@@ -2,6 +2,8 @@
 
 Legend: **Pass** = checked and met. **Owner** = needs an owner or guardian action (see OWNER_GUIDE.md). **N/A** = doesn't apply, with the reason given. Evidence names the file, test or measurement. "Local" means `wrangler dev` (the real Cloudflare asset router) plus headless Chrome; "Live" means the deployed workers.dev preview.
 
+**Automated proof (2 Dec 2026):** `.github/workflows/website.yml` re-checks the accessibility, layout, links, headers, page weight, SEO and Lighthouse items below on every website change and weekly (`npm test` and `npm run check` locally). Each example phrase on the home page is also run through the real Talby router (`tests/claims.test.mjs`).
+
 ## A. Brand and visual identity
 | # | Item | Status | Evidence |
 |---|---|---|---|

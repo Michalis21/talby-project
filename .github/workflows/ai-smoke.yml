@@ -22,6 +22,8 @@ on:
       - 'src/core/write-mode.cjs'
       - 'src/dev/writing-smoke.cjs'
       - 'src/core/workstreams.cjs'
+      - 'src/core/intent.cjs'
+      - 'src/core/command-request.cjs'
   schedule:
     - cron: '30 4 * * 1'
   workflow_dispatch:
