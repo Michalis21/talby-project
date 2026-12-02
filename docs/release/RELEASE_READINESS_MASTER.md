@@ -18,8 +18,6 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 ## Changes in this re-score (r7.3 on GitHub (1.0.0-rc.47-dev.23))
 
-- CAT-A006: Implemented → Verified
-- CAT-A007: Implemented → Verified
 
 
 ## Repository & source control
