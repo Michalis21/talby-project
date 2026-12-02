@@ -29,6 +29,9 @@ Talby is made by [[legal name of the person or company responsible, address]] ("
 | You sign in with Google (optional) | Your Google account email, name and id | Google (Firebase Authentication) and our service | To give you a Talby account |
 | You use cloud AI through a Talby account | The request text and a few recent messages. We keep usage records (time, model, size, cost) and a one-way fingerprint of the request, **not the request itself** | Our service, then the AI provider that answers ([[list: e.g. Anthropic, OpenAI, Google]]) | To answer and to count your allowance |
 | You connect "free AI" (optional) | Hard, general questions only, never personal text, files or actions | OpenRouter, using **your own** OpenRouter account. Talby asks for providers that don't keep or train on the data | Free answers |
+| You ask about the weather | The place you name, or your saved city's map position. Nothing else about you | Open-Meteo (open-meteo.com), or wttr.in if Open-Meteo doesn't answer | To get the forecast |
+| You ask Talby to research a topic or check a fact | The topic only, never your files or conversation | Wikipedia (Wikimedia Foundation) | To find cited sources |
+| You ask Talby to watch a web page for changes | A normal page request from your PC, like opening it in a browser | The website you named | To notice when it changes |
 | You buy a plan | Payment details go straight to Stripe. We never see your card number | Stripe | Payment |
 | Talby downloads a speech or AI model, or an update | Your computer's IP address, like any download | Hugging Face, GitHub, Python package hosts, [[update host]] | To get the files |
 | You send feedback | Only what you see in the preview and choose to send, by your own email or form | librys2026@gmail.com | To fix problems |
