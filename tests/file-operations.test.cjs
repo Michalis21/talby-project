@@ -325,3 +325,11 @@ test('undoing a sort also removes the folders it made, but never one that was th
   await f.run({type:'files',op:'undo'});
   assert.ok(fss.existsSync(path.join(w,'Images','new.jpg')));assert.ok(!fss.existsSync(path.join(w,'Documents')));
 });
+
+test('everyday ways to ask for a file’s folder all show it in File Explorer',()=>{
+  for(const [text,name] of [['Show report.txt in its folder','report.txt'],['Show me budget.xlsx in the folder','budget.xlsx'],['Open the folder that has report.pdf','report.pdf'],
+    ['Open the folder containing notes.md','notes.md'],['Which folder is report.pdf in?','report.pdf'],['What folder has plan.docx','plan.docx']])
+    assert.deepEqual(parseIntent(text),{type:'files',op:'reveal',name},text);
+  for(const text of ['Show this file in its folder','Open the folder of this file'])assert.equal(parseIntent(text).type,'clarify',text);
+  for(const text of ['Show me the file','Open the file'])assert.notEqual(parseIntent(text).op,'reveal',text);
+});

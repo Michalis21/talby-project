@@ -127,6 +127,9 @@ OVR={ # id: (status, evidence)
  'CAT-A088':('Verified','Real app on a fresh Windows profile (src/main.cjs --smoke-test): “Keep this link in my saved clipboard items” saves the copied link from clipboard history as a pinned snippet, read back from the saved profile'),
  'CAT-A089':('Verified','Real app on a fresh Windows profile (src/main.cjs --smoke-test): “Take a screenshot” saves a PNG in Pictures\\Screenshots that opens at the screen size'),
  'CAT-A090':('Verified','Real app on a fresh Windows profile (src/main.cjs --smoke-test): “Capture only Notepad” saves a PNG of just the Notepad window (smaller than the screen)'),
+ 'CAT-A063':('Verified','Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder: “Open readme.txt” opens the real file and a Notepad window showing it appears'),
+ 'CAT-A065':('Verified','Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder: “Show readme.txt in its folder” opens a File Explorer window at the connected folder'),
+ 'CAT-A177':('Verified','Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder: “Turn report.csv into an Excel spreadsheet” saves a new .xlsx whose rows and SUM formulas are read back, and the CSV is unchanged'),
 }
 NEW=[
  ('PKG-011','Installer, signing & updates','Installer download is small enough: the speech model downloads on first voice use instead of shipping inside','P1','Not required','Verified','PC r6.4: installer 217 MB, portable 192 MB (speech model removed from extraResources); dist:offline keeps a full build','','Installer under 250 MB','Abandoned downloads'),
