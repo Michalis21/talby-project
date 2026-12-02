@@ -25,13 +25,13 @@ function compileFixture(dir){
   const windir=process.env.SystemRoot||'C:\\Windows',framework=path.join(windir,'Microsoft.NET/Framework64/v4.0.30319');
   const meta=path.join(windir,'System32/WinMetadata');
   const winmd=fs.readdirSync(meta).filter(f=>/\.winmd$/i.test(f)).map(f=>'/reference:'+path.join(meta,f));
-  // The System.Runtime facade lets the .NET Framework compiler read Windows Runtime metadata.
-  const facades=[path.join(windir,'Microsoft.NET/assembly/GAC_MSIL/System.Runtime/v4.0_4.0.0.0__b03f5f7f11d50a3a/System.Runtime.dll')];
+  // Facades let the .NET Framework compiler read Windows Runtime metadata.
   const refRoot=path.join(process.env['ProgramFiles(x86)']||'C:\\Program Files (x86)','Reference Assemblies/Microsoft/Framework/.NETFramework');
-  try{for(const v of fs.readdirSync(refRoot).filter(v=>/^v4\./.test(v)).sort().reverse())facades.push(path.join(refRoot,v,'Facades/System.Runtime.dll'));}catch{}
-  const facade=facades.find(f=>fs.existsSync(f));if(!facade)throw new Error('No System.Runtime facade found for the test player.');
+  let versions=[];try{versions=fs.readdirSync(refRoot).filter(v=>/^v4\./.test(v)).sort().reverse();}catch{}
+  const facade=name=>[path.join(windir,`Microsoft.NET/assembly/GAC_MSIL/${name}/v4.0_4.0.0.0__b03f5f7f11d50a3a/${name}.dll`),...versions.map(v=>path.join(refRoot,v,'Facades',name+'.dll'))].find(f=>fs.existsSync(f));
+  const facades=['System.Runtime','System.Runtime.InteropServices.WindowsRuntime'].map(name=>{const f=facade(name);if(!f)throw new Error('No '+name+' facade found for the test player.');return '/reference:'+f;});
   const binary=path.join(dir,'TalbyMediaFixture.exe');
-  execFileSync(path.join(framework,'csc.exe'),['/nologo','/target:exe','/platform:x64','/reference:'+path.join(framework,'System.Runtime.WindowsRuntime.dll'),'/reference:'+facade,...winmd,'/out:'+binary,path.join(root,'tests/fixtures/media/MediaFixture.cs')],{stdio:'pipe',windowsHide:true});
+  execFileSync(path.join(framework,'csc.exe'),['/nologo','/target:exe','/platform:x64','/reference:'+path.join(framework,'System.Runtime.WindowsRuntime.dll'),...facades,...winmd,'/out:'+binary,path.join(root,'tests/fixtures/media/MediaFixture.cs')],{stdio:'pipe',windowsHide:true});
   return binary;
 }
 
