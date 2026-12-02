@@ -1,0 +1,83 @@
+name: Voice in the real app (Windows)
+
+# Runs the real Talby app on a fresh Windows profile with the speech runtime it ships
+# (CPython 3.12, PCM-only faster-whisper) and a virtual microphone (audio/virtual_mic.py):
+# first-run speech model download with stop and resume, then English requests spoken by
+# Windows voices through the real worker, endpointing, on-device Whisper and routing.
+# The model is downloaded fresh every run on purpose: that download is part of the check.
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/voice-smoke.yml'
+      - 'audio/**'
+      - 'src/dev/voice-smoke.cjs'
+      - 'src/core/voice.cjs'
+      - 'src/core/voice-inbox.cjs'
+      - 'src/core/standard-speech.cjs'
+      - 'src/core/session-controls.cjs'
+      - 'src/core/speech-output.cjs'
+      - 'src/core/followup-session.cjs'
+  schedule:
+    - cron: '45 4 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: voice-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  voice:
+    name: Real app hears spoken requests
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Prepare an isolated test folder
+        shell: bash
+        run: |
+          echo "TEMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
+          echo "TMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
+          echo "TALBY_TEST_WORK=$RUNNER_TEMP\\talby-work" >> "$GITHUB_ENV"
+          echo "TALBY_SMOKE_PROFILE=$RUNNER_TEMP\\talby-work\\smoke-profile" >> "$GITHUB_ENV"
+          echo "TALBY_VIRTUAL_MIC=$RUNNER_TEMP\\talby-work\\virtual-mic" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+          architecture: x64
+          cache: pip
+          cache-dependency-path: audio/requirements-lock.txt
+      - name: Build the shipped voice runtime
+        shell: pwsh
+        run: |
+          python -m venv .runtime
+          .runtime\Scripts\python -m pip install --disable-pip-version-check -r audio\requirements-lock.txt
+          .runtime\Scripts\python scripts\prepare-speech-runtime.py
+      - name: Build the owned window fixture
+        run: node scripts/build-window-fixture.cjs "$env:TALBY_SMOKE_PROFILE"
+      - name: Run the real app with the voice checks
+        shell: pwsh
+        env:
+          TALBY_SMOKE_UNATTENDED: '1'
+          TALBY_SMOKE_VOICE_SUITE: '1'
+        run: |
+          $env:TALBY_TEST_WINDOW_FIXTURE = Join-Path $env:TALBY_SMOKE_PROFILE 'TalbyWindowFixture.exe'
+          node scripts/run-native-smoke.cjs 2400
+      - name: Summarise the report
+        if: always()
+        run: node scripts/smoke-summary.cjs "$env:TALBY_SMOKE_PROFILE\smoke-report.json"
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: voice-smoke-report
+          retention-days: 14
+          path: ${{ runner.temp }}/talby-work/smoke-profile/smoke-report.json
