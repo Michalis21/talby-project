@@ -56,6 +56,19 @@ async function saveScreenshot(png,{dir,now=new Date(),label='',fs=fsp}){
 // number is the window handle in decimal; the controls helper reports handles in hex.
 const handleOf=id=>{const m=String(id).match(/^window:(\d+):/);return m?BigInt(m[1]).toString(16).toUpperCase():null;};
 
+const sizeOf=w=>{const width=Math.round(Number(w?.width)),height=Math.round(Number(w?.height));return width>0&&height>0?{width,height}:null;};
+// Largest size that fits inside box while keeping the picture's shape.
+const fit=(size,box)=>{const k=Math.min(box.width/size.width,box.height/size.height,1);return {width:Math.max(1,Math.round(size.width*k)),height:Math.max(1,Math.round(size.height*k))};};
+// Window thumbnails are scaled to fit thumbnailSize, small windows included, so ask for the
+// window's own size (from the controls helper) and never more than the biggest screen.
+function windowThumbSize(wanted,screen){
+  let cap={width:3840,height:2160};
+  try{const all=screen?.getAllDisplays?.()||[];if(all.length)cap={width:Math.max(...all.map(d=>Math.round(d.size.width*(d.scaleFactor||1)))),height:Math.max(...all.map(d=>Math.round(d.size.height*(d.scaleFactor||1))))};}catch{}
+  const sizes=(wanted||[]).map(sizeOf).filter(Boolean);
+  if(!sizes.length)return cap;
+  return {width:Math.min(cap.width,Math.max(...sizes.map(x=>x.width))),height:Math.min(cap.height,Math.max(...sizes.map(x=>x.height)))};
+}
+
 // deps: {capturer, screen, hideTalby, windowsFor(app)->[{handle,app}]|null, dir, now, fs, processesFor}
 async function takeScreenshot(action,deps){
   const a=validateScreenshotStep(action);
@@ -72,12 +85,16 @@ async function takeScreenshot(action,deps){
       image=source.thumbnail;what='your screen';
     }else{
       const wanted=await windowsFor?.(a.app);
-      const sources=await capturer.getSources({types:['window'],thumbnailSize:{width:3840,height:2160},fetchWindowIcons:false});
-      let source=null;
-      if(wanted?.length){const handles=new Set(wanted.map(w=>String(w.handle).toUpperCase()));source=sources.find(s=>handles.has(handleOf(s.id)));}
+      const sources=await capturer.getSources({types:['window'],thumbnailSize:windowThumbSize(wanted,screen),fetchWindowIcons:false});
+      let source=null,match=null;
+      if(wanted?.length){const handles=new Set(wanted.map(w=>String(w.handle).toUpperCase()));source=sources.find(s=>handles.has(handleOf(s.id)));
+        if(source)match=wanted.find(w=>String(w.handle).toUpperCase()===handleOf(source.id));}
       if(!source&&!wanted?.length){const want=a.app.toLowerCase();source=sources.find(s=>String(s.name).toLowerCase().includes(want));}
       if(!source)throw Object.assign(new Error(`${a.app} isn’t open, or its window is minimized.`),{notStarted:true});
       image=source.thumbnail;label=wanted?.[0]?.label||a.app;what=label;
+      // Never save a window bigger than it really is: Windows scales thumbnails up to fit.
+      const native=sizeOf(match);
+      if(native&&image&&!image.isEmpty()){const got=image.getSize();if(got.width>native.width||got.height>native.height)image=image.resize({...fit(got,native),quality:'best'});}
     }
   }finally{await restore();}
   if(!image||image.isEmpty())throw new Error('Windows returned an empty picture. Try again.');
@@ -87,4 +104,4 @@ async function takeScreenshot(action,deps){
     evidence:{state:'verified',method:'file-read-back'}};
 }
 
-module.exports={parseScreenshotCommand,validateScreenshotStep,screenshotName,saveScreenshot,takeScreenshot,handleOf};
+module.exports={parseScreenshotCommand,validateScreenshotStep,screenshotName,saveScreenshot,takeScreenshot,handleOf,windowThumbSize};

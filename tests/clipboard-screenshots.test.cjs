@@ -5,7 +5,7 @@ const fs=require('node:fs'),fsp=require('node:fs/promises'),os=require('node:os'
 const {parseIntent,validatePlanStep}=require('../src/core/intent.cjs');
 const {interpretRequest}=require('../src/core/request-routing.cjs');
 const {runClipboardAction,transformText,clipboardPrompt}=require('../src/core/clipboard-tools.cjs');
-const {takeScreenshot,saveScreenshot,screenshotName,handleOf}=require('../src/core/screenshots.cjs');
+const {takeScreenshot,saveScreenshot,screenshotName,handleOf,windowThumbSize}=require('../src/core/screenshots.cjs');
 const {validateActionResult,actionReview}=require('../src/core/action-registry.cjs');
 
 // A clipboard that behaves like the system one: it holds text, or an image, or nothing.
@@ -178,4 +178,20 @@ test('one app window is matched by its window handle',async()=>{
   const r=await takeScreenshot({type:'screenshot',target:'window',app:'chrome'},{capturer,screen:fakeScreen,dir,windowsFor:async()=>[{handle:'2A0002',label:'Chrome'}]});
   assert.match(r.message,/screenshot of Chrome \(1400 × 900\)/);assert.match(fs.readdirSync(dir)[0],/ Chrome\.png$/);
   await assert.rejects(takeScreenshot({type:'screenshot',target:'window',app:'notepad'},{capturer,screen:fakeScreen,dir,windowsFor:async()=>[]}),/notepad isn’t open/);
+});
+
+test('a window is captured at its own size, never scaled up past it or past the biggest screen',async()=>{
+  const screens={getAllDisplays:()=>[{size:{width:1024,height:768},scaleFactor:1},{size:{width:1280,height:720},scaleFactor:1.5}]};
+  assert.deepEqual(windowThumbSize(null,screens),{width:1920,height:1080});
+  assert.deepEqual(windowThumbSize([{width:800,height:600}],screens),{width:800,height:600});
+  assert.deepEqual(windowThumbSize([{width:5000,height:600}],screens),{width:1920,height:600});
+  assert.deepEqual(windowThumbSize([{width:0,height:0}],{}),{width:3840,height:2160});
+  // Windows hands back an upscaled thumbnail: Talby shrinks it to the window's real size.
+  let asked,resized;const dir=tmp();
+  const big={isEmpty:()=>false,toPNG:()=>PNG,getSize:()=>({width:3194,height:2160}),resize:o=>{resized=o;return image(o.width,o.height);}};
+  const capturer={getSources:async o=>{asked=o;return [{id:'window:2752514:0',name:'Untitled - Notepad',thumbnail:big}];}};
+  const r=await takeScreenshot({type:'screenshot',target:'window',app:'notepad'},{capturer,screen:screens,dir,windowsFor:async()=>[{handle:'2A0002',label:'Notepad',width:739,height:500}]});
+  assert.deepEqual(asked.thumbnailSize,{width:739,height:500});
+  assert.deepEqual(resized,{width:739,height:500,quality:'best'});
+  assert.match(r.message,/Notepad \(739 × 500\)/);
 });
