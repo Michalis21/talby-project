@@ -2057,10 +2057,10 @@ app.whenReady().then(async()=>{
           await command('Show readme.txt in its folder');const showReply=last();const explorer=await appear(w=>/^explorer$/i.test(w.app)&&w.title.includes('Connected project'));await close(explorer);
           assert('“Open readme.txt” opens it in Notepad and “Show readme.txt in its folder” opens File Explorer at it (CAT-A063, CAT-A065) · '+seen(pad)+' · '+seen(explorer),
             /^Opened readme\.txt/.test(openReply)&&/Opened it in File Explorer/.test(showReply)&&!!pad&&!!explorer);
-          await command('Turn report.csv into an Excel spreadsheet');const made=/Made “([^”]+\.xlsx)”/.exec(last())?.[1];let sheet='';
+          const table=fs.readFileSync(at('report.csv'));await command('Turn report.csv into an Excel spreadsheet');const made=/Made “([^”]+\.xlsx)”/.exec(last())?.[1];let sheet='';
           try{const {readZip,entryData}=require('./core/zip.cjs');const bytes=fs.readFileSync(at(made));sheet=readZip(bytes).filter(e=>/\.xml$/.test(e.name)).map(e=>entryData(bytes,e).toString('utf8')).join('');}catch{}
           assert('“Turn report.csv into an Excel spreadsheet” saves a real .xlsx with the rows and working Total formulas (CAT-A177) · '+(made||'no file'),
-            !!made&&sheet.includes('Two')&&/<f>SUM\(/.test(sheet)&&fs.readFileSync(at('report.csv'),'utf8')==='Item,Value\nOne,12\nTwo,8');}}
+            !!made&&sheet.includes('Two')&&/<f>SUM\(/.test(sheet)&&fs.readFileSync(at('report.csv')).equals(table));}}
       await main.webContents.executeJavaScript(`window.TalbyAccess.open().then(()=>{document.querySelector('[id^="access-revoke-"]').click();return new Promise((resolve,reject)=>{const end=performance.now()+3000;function check(){if(!document.querySelector('.access-folder'))resolve();else if(performance.now()>end)reject(new Error('Folder revocation did not render'));else requestAnimationFrame(check);}check();});})`);
       let revokedRead=false;try{await command('Read "report.csv" from "Smoke Project"');}catch(error){revokedRead=error.message.includes('Connect that folder');}assert('Remove access revokes later commands and clears the cached selection',revokedRead&&selectedFile===null&&folderAccess.peek(memoryScope()).folders.length===0&&fs.existsSync(path.join(folderRoot,'native-note.txt')));await main.webContents.executeJavaScript(`document.getElementById('modal').close()`);
       await require('./dev/browser-smoke.cjs')({bridge:browserBridge,main,profile:app.getPath('userData'),command,snapshot,assert,
