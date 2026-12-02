@@ -29,7 +29,9 @@ const record=(name,passed,detail)=>{report.checks.push({name,passed:Boolean(pass
 async function until(fn,ms,step=250){const end=Date.now()+ms;while(Date.now()<end){try{const v=await fn();if(v)return v;}catch{}await wait(step);}return null;}
 const running=()=>/Talby\.exe/i.test(spawnSync('tasklist',['/FI','IMAGENAME eq Talby.exe','/NH'],{encoding:'utf8'}).stdout||'');
 const ps=script=>spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',script],{encoding:'utf8',windowsHide:true,timeout:60000});
-function productVersion(){const r=ps(`(Get-Item -LiteralPath '${exe.replace(/'/g,"''")}').VersionInfo.ProductVersion`);return r.status===0?r.stdout.trim():null;}
+// Windows file versions use the fixed build number, so the installed app code (app.asar) tells versions apart.
+const asar=path.join(installDir,'resources','app.asar');
+function appCode(){try{return crypto.createHash('sha256').update(fs.readFileSync(asar)).digest('hex');}catch{return null;}}
 function kill(){spawnSync('taskkill',['/IM','Talby.exe','/T','/F'],{stdio:'ignore'});}
 
 // A localhost certificate trusted only for this run (Chromium's network stack reads the Windows store).
@@ -71,9 +73,8 @@ async function main(){
   let started=Date.now();
   const install=spawnSync(oldInstaller,['/S','/D='+installDir],{windowsHide:true,timeout:300000});
   report.timings.installMs=Date.now()-started;
-  const oldVersion=productVersion();
-  record('The older version installs silently',install.status===0&&fs.existsSync(exe)&&fs.existsSync(uninstaller),{status:install.status,version:oldVersion});
-  record('The installed file carries the older version',oldVersion&&oldVersion!==newVersion,{version:oldVersion});
+  const oldCode=appCode();
+  record('The older version installs silently',install.status===0&&fs.existsSync(exe)&&fs.existsSync(uninstaller)&&Boolean(oldCode),{status:install.status});
 
   const {_electron}=require('playwright-core');
   let app=await _electron.launch({executablePath:exe,timeout:60000});
@@ -85,7 +86,7 @@ async function main(){
   const seeded=await until(()=>fs.existsSync(store)&&fs.readFileSync(store,'utf8').includes(marker),20000);
   record('The older version saves a conversation to the standard profile',seeded);
   const status0=await page.evaluate(()=>window.talby.updates('view'));
-  record('Updates are on in the installed older version',status0.enabled===true&&status0.currentVersion===oldVersion,{enabled:status0.enabled,offReason:status0.offReason,version:status0.currentVersion});
+  record('Updates are on in the installed older version',status0.enabled===true&&status0.currentVersion!==newVersion,{enabled:status0.enabled,offReason:status0.offReason,version:status0.currentVersion});
 
   // 3. A latest.json whose checksum does not match its signature is refused and nothing is downloaded.
   const refused=await page.evaluate(()=>window.talby.updates('check'));
@@ -106,9 +107,11 @@ async function main(){
   const gone=new Promise(resolve=>app.process().once('exit',resolve));
   await page.evaluate(()=>window.talby.updates('install-now')).catch(()=>{});
   await Promise.race([gone,wait(20000)]);
-  const updated=await until(()=>productVersion()===newVersion,300000,1000);
+  // The installer replaces the app code in place; wait until it is new and no longer changing.
+  let last=null;
+  const updated=await until(()=>{const now=appCode();const stable=now&&now!==oldCode&&now===last&&!running();last=now;return stable||(now&&now!==oldCode&&running());},300000,2000);
   report.timings.installUpdateMs=updated?Date.now()-started:null;
-  record('The installed file is replaced by the newer version in the same folder',updated,{version:productVersion(),ms:report.timings.installUpdateMs});
+  record('The installed app is replaced by the newer version in the same folder',updated,{ms:report.timings.installUpdateMs});
   const restarted=await until(()=>running(),60000,500);
   report.timings.restartMs=restarted?Date.now()-started:null;
   record('Talby starts again by itself after updating',restarted,{ms:report.timings.restartMs});
