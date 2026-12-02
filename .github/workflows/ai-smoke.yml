@@ -18,6 +18,8 @@ on:
       - 'src/core/planning.cjs'
       - 'src/core/free-cloud.cjs'
       - 'src/core/free-eligibility.cjs'
+      - 'src/core/intent.cjs'
+      - 'src/core/command-request.cjs'
   schedule:
     - cron: '30 4 * * 1'
   workflow_dispatch:
