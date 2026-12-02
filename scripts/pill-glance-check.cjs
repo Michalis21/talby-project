@@ -31,7 +31,7 @@ const scenarios=[
   ['forecast',{...base0,messages:[user,msg('Next 7 days in Athens, Greece:\nWed 2: clear sky, 10–18°C, rain 0%\nThu 3: light rain, 9–15°C, rain 80%\nFri 4: overcast, 8–14°C, rain 20%\nSat 5: partly cloudy, 9–16°C, rain 10%\nSun 6: thunderstorm, 11–17°C, rain 90%\nMon 7: snow, -2–3°C, rain 40%\nTue 8: mostly clear, 6–19°C, rain 0%\nSource: Open-Meteo.','weather')]},'forecast'],
   ['files',{...base0,messages:[user,msg('5 files in Documents changed today:\n1. Budget 2026.xlsx · 18 KB · 10:20\n2. Invoice-114.pdf · 40 KB · 09:02\n3. Notes.txt · 2 KB\n4. Plan.docx\n5. photo.png','file')]},'list'],
   ['research',{...base0,messages:[user,msg('Athens is the capital and largest city of Greece [1]. It is one of the oldest named cities in the world [2].\n\nSources:\n[1] Athens — https://en.wikipedia.org/wiki/Athens\n[2] History of Athens — https://en.wikipedia.org/wiki/History_of_Athens\n[3] Acropolis — https://www.britannica.com/place/Acropolis','research')]},'sources'],
-  ['working',{...base0,state:'executing',message:'Reading sources',requestPending:true,messages:[user],interaction:{...base0.interaction,task:{taskId:'k',kind:'research',status:'running',step:{current:2,total:4,completed:1},message:'Reading three Wikipedia articles'}}},'steps'],
+  ['working',{...base0,state:'executing',message:'Reading sources',requestPending:true,messages:[user],interaction:{...base0.interaction,task:{taskId:'k',kind:'research',status:'running',createdAt:now-14000,step:{current:2,total:4,completed:1},message:'Reading three Wikipedia articles'}}},'steps'],
   ['writing',{...base0,messages:[user,msg('Dear team, the launch moves to Friday so QA can finish the final pass. Thanks for the quick turnaround this week.','ai')]},null],
   ['typed',{...base0,state:'idle',message:'Typed 42 words into Word.',dictation:{active:false},messages:[user]},'writing'],
   ['browser',{...base0,messages:[user,msg('Opened and verified in Talby Chrome: Wikipedia, the free encyclopedia\nhttps://www.wikipedia.org/','browser')]},'web'],
@@ -42,6 +42,12 @@ const scenarios=[
   ['compact',{...base0,interaction:{...base0.interaction,compact:true},messages:[user,msg('Done.','ai')]},null],
   ['long-text',{...base0,messages:[user,msg('A'.repeat(20)+' '+('supercalifragilistic '.repeat(40)),'ai')]},null],
   ['long-names',{...base0,messages:[user,msg('3 files in Downloads:\n1. '+'Very long quarterly financial planning workbook final FINAL v12 (copy).xlsx · 1.2 MB\n2. '+'ΑΑΑΑΑΑΑΑΑΑΑΑΑΑΑΑΑΑΑΑΑΑΑΑΑΑΑΑΑΑΑΑΑΑΑΑΑΑΑΑ.pdf\n3. no-extension-file','file')]},'list'],
+  ['calculation',{...base0,messages:[{...user,text:'what is 1250*12'},msg('15000','calculation')]},'answer'],
+  ['define',{...base0,messages:[user,msg('**serendipity**\n*noun*: The faculty of making fortunate discoveries by accident.\n\nSource: Wiktionary (https://en.wiktionary.org/wiki/serendipity)','define')]},'define'],
+  ['timer-done',{...base0,state:'success',message:'Your 300-second timer is complete.',messages:[user,msg('Your 300-second timer is complete.','timer')]},'done'],
+  ['agenda',{...base0,messages:[user,msg('Wednesday, 2 December.\nToday, Athens, Greece: clear sky, 10–18°C, chance of rain up to 0%.\nTasks: 1 overdue, 2 due today (6 open in total).\n1. Send the invoice to Acme · due yesterday\n2. Call the bank · due today\n3. Buy milk · due today\nCalendar and email aren’t connected yet.','briefing')]},'agenda'],
+  ['plan',{...base0,state:'waiting',messages:[user,msg('Here is the plan.','ai')],plan:{id:'p1',state:'review',current:0,steps:[{label:'Open app · Word',risk:'low'},{label:'Create a document · Launch notes',risk:'high'},{label:'Open website · calendar.google.com',risk:'low'},{label:'Set a timer · 25 minutes',risk:'low'}]}},'plan'],
+  ['paused',{...base0,messages:[user,msg('Paused your timer with 4 minutes left. Say “resume the timer” to continue.','timer')],timers:[{id:'t9',label:'',reminder:false,seconds:600,due:now,paused:true,remainingMs:240000,fired:false}]},'timer'],
   ['error',{...base0,state:'error',message:'Chrome isn’t connected to Talby yet.',messages:[user,msg('Chrome isn’t connected to Talby yet.','error',{contentType:'recovery'})]},null],
 ];
 (async()=>{
