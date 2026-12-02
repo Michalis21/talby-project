@@ -2,7 +2,7 @@
 // "Create a Word document about our Q3 plan", "Make a presentation about solar power",
 // "Build a spreadsheet with formulas for my budget": the AI writes the content, then Talby
 // turns it into a real .docx, .pptx or .xlsx file and saves it in a connected folder (or
-// where you choose). The file is read back before Talby says it was saved.
+// Documents\Talby documents). The file is read back before Talby says it was saved.
 const {makeDocx,makeXlsx,makePptx,slidesFromMarkdown,tablesFromText,withSummary,markdownBlocks,plain,runs}=require('./office-files.cjs');
 
 const fold=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim().replace(/[.!?;]+$/,'').replace(/\s+/g,' ');

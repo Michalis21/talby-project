@@ -183,6 +183,8 @@ function parseIntent(raw) {
   const control=sessionControl(clean);if(control==='typing')return {type:'help',topic:'typing'};if(control==='listen')return {type:'listen'};
   // “Forget my writing style” works from the main box too, not only in Write mode.
   if(styleRequest(clean)==='forget')return {type:'help',topic:'forget-style'};
+  // "Save what I copied as my writing style": the copied text is the sample (main.cjs reads it).
+  if(styleRequest(clean)==='save')return {type:'style-save'};
   const subject=normalize(clean);
   if(/^(?:how (?:can|do) (?:i|we)|πως)(?:\s|$)/.test(subject)&&/\bchrome\b/.test(subject)&&/permission|access|προσβαση/.test(subject)){
     return {type:'help',topic:'chrome'};

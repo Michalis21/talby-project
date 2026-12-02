@@ -2,7 +2,8 @@ name: On-device AI in the real app (Windows)
 
 # Runs the real Talby app on a fresh Windows profile with the exact on-device AI it ships
 # (llama.cpp CPU runtime + Qwen3 4B, verified against src/local-ai-manifest.json) and checks
-# AI requests end to end: copied-text rewrites, translation, messages, follow-ups and day plans.
+# AI requests end to end: copied-text rewrites, translation, messages, follow-ups, day and week plans,
+# a saved writing style, and Word, PowerPoint and Excel files read back from disk.
 # The 2.5 GB model is cached between runs, keyed on the manifest.
 
 on:
@@ -16,6 +17,10 @@ on:
       - 'src/core/clipboard-tools.cjs'
       - 'src/core/request-routing.cjs'
       - 'src/core/planning.cjs'
+      - 'src/core/deliverables.cjs'
+      - 'src/core/office-files.cjs'
+      - 'src/core/write-mode.cjs'
+      - 'src/dev/writing-smoke.cjs'
   schedule:
     - cron: '30 4 * * 1'
   workflow_dispatch:

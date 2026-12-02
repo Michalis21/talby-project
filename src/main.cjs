@@ -114,7 +114,7 @@ const clipboardState={undo:undefined};
 const clipHistory=new ClipboardHistory({read:()=>clip.readText(),formats:()=>clip.formats()});let clipHistoryTimer=null;
 function syncClipHistoryTimer(){if(clipHistory.on&&!clipHistoryTimer){clipHistoryTimer=setInterval(()=>{clipHistory.poll().then(changed=>{if(changed)broadcast();},()=>{});},1000);clipHistoryTimer.unref?.();}else if(!clipHistory.on&&clipHistoryTimer){clearInterval(clipHistoryTimer);clipHistoryTimer=null;}}
 const {stopwatchStep,humanDuration}=require('./core/everyday-commands.cjs');let stopwatchState=null;
-const {toGreek}=require('./core/reply-language.cjs');const {fromGreeklish}=require('./core/greeklish.cjs');const {DictationSession,cleanDictation,normalizeDictionary,describeResult,dictationStyle,expandSnippet}=require('./core/dictation.cjs');const {runSiteFind,runBookmarkSearch,readBookmarks}=require('./core/site-finder.cjs');const {runHistorySearch,readHistory}=require('./core/browser-history.cjs');const {runTabTools}=require('./core/tab-tools.cjs');const {parseCorrection,planCorrection,describeCorrection,MAX_AGE_MS:CORRECTION_AGE_MS}=require('./core/dictation-corrections.cjs');const {reviewRequest,writeIntent,plainWriting,rewriteRequest,describeRewrite,styleRequest,styleIntent,normalizeStyle,MAX_SELECTION,MIN_STYLE_WORDS}=require('./core/write-mode.cjs');const {watchHold,shortcutKey}=require('./core/hold-to-talk.cjs');
+const {toGreek}=require('./core/reply-language.cjs');const {fromGreeklish}=require('./core/greeklish.cjs');const {DictationSession,cleanDictation,normalizeDictionary,describeResult,dictationStyle,expandSnippet}=require('./core/dictation.cjs');const {runSiteFind,runBookmarkSearch,readBookmarks}=require('./core/site-finder.cjs');const {runHistorySearch,readHistory}=require('./core/browser-history.cjs');const {runTabTools}=require('./core/tab-tools.cjs');const {parseCorrection,planCorrection,describeCorrection,MAX_AGE_MS:CORRECTION_AGE_MS}=require('./core/dictation-corrections.cjs');const {reviewRequest,writeIntent,plainWriting,rewriteRequest,describeRewrite,styleRequest,styleIntent,styleLine,normalizeStyle,MAX_SELECTION,MIN_STYLE_WORDS}=require('./core/write-mode.cjs');const {watchHold,shortcutKey}=require('./core/hold-to-talk.cjs');
 const desktopEvidence=require('./core/desktop-evidence.cjs');
 const {AgentPlans,compactCatalog,proposalSchema,parseProposal}=require('./core/agent-plan.cjs');const {explicitAction,writingRequest}=require('./core/command-request.cjs');const agentPlans=new AgentPlans();
 const {sourceDigest}=require('./core/build-identity.cjs');
@@ -308,6 +308,13 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   if(intent.type==='document-ask')intent=await documentRequest(intent,scope);
   if(intent.type==='deliverable')intent=deliverablePrompt(intent,{greek:/[\u0370-\u03ff]/.test(text)});
   if(intent.type==='plan-ask')intent=planPrompt({span:intent.span,tasks:db.tasks,reminders:db.reminders,greek:/[\u0370-\u03ff]/.test(text)});
+  // "Save what I copied as my writing style": the copied text is the sample, sent once to the AI; only its short description is kept.
+  if(intent.type==='style-save'){const sample=String(await clip.readText().catch(()=>'')||'').trim(),count=sample.split(/\s+/).filter(Boolean).length;
+    intent=count<MIN_STYLE_WORDS?{type:'clarify',message:`Copy at least ${MIN_STYLE_WORDS} words you wrote yourself, such as an email, then say “Save what I copied as my writing style”.${count?` What you copied has ${count}.`:''}`,clarification:{kind:'command'}}
+      :sample.length>MAX_SELECTION?{type:'clarify',message:'What you copied is longer than 4,000 characters. Copy one or two emails or paragraphs, then ask again.',clarification:{kind:'command'}}
+      :{...styleIntent(sample),saveStyle:{words:count}};}
+  // A saved writing style shapes emails, messages and posts asked for in the main box too, as it does in Write mode.
+  if(intent.type==='ai'&&!intent.fromWrite&&!intent.fromClipboard&&!intent.fromDocument&&!intent.fromTasks&&!intent.fromDeliverable&&db.settings.writingStyle?.text&&writingRequest(text))intent={...intent,text:intent.text+styleLine(db.settings.writingStyle.text)};
   if(intent.type==='listen'){
     if(db.settings.voiceEnabled===false)return {message:'Voice is off. Turn it on in Settings, then say “Start listening” again.'};
     setTimeout(()=>{try{activate(true);}catch{}},60);return {message:'Listening. Say your request.'};
@@ -559,7 +566,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       trace({stage:'escalation',reason:'local-fallback',model:localTextModel.identifier});runtime.set('thinking','Continuing with on-device AI…');answer=await localAnswer(fallbackReason);
     }}
     else{runtime.set('thinking',localWarm()?'Thinking on your device…':'Starting on-device AI…');answer=await localAnswer();}
-    signal.throwIfAborted();if(intent.fromClipboard)answer=unwrapAnswer(answer);if(typeof intent.note==='string'&&intent.note)answer=`${answer}\n\n${intent.note}`;if(intent.deliver){runtime.set('executing','Saving the file…');answer=`${answer}\n\n${await saveDeliverable(intent.deliver,answer,signal)}`;}const answerMeta={route:kind==='ai'?'cloud':'local',...(kind==='ai-local'&&answerChoice.lowAccuracy?{lowAccuracy:true}:{}),...(kind==='ai'&&cloudRoute?{model:{label:cloudRoute.label,tier:cloudRoute.tier,escalated:cloudRoute.escalated}}:{})};
+    signal.throwIfAborted();if(intent.fromClipboard)answer=unwrapAnswer(answer);if(intent.saveStyle)answer=storeWritingStyle(answer,intent.saveStyle.words);if(typeof intent.note==='string'&&intent.note)answer=`${answer}\n\n${intent.note}`;if(intent.deliver){runtime.set('executing','Saving the file…');answer=`${answer}\n\n${await saveDeliverable(intent.deliver,answer,signal)}`;}const answerMeta={route:kind==='ai'?'cloud':'local',...(kind==='ai-local'&&answerChoice.lowAccuracy?{lowAccuracy:true}:{}),...(kind==='ai'&&cloudRoute?{model:{label:cloudRoute.label,tier:cloudRoute.tier,escalated:cloudRoute.escalated}}:{})};
     lastRouting=kind==='ai'&&cloudRoute?{...cloudRoute,at:Date.now()}:{route:'local',label:localEngine()===ollama?ollama.label()+' on this PC':'On this PC',at:Date.now()};if(streamMessage){Object.assign(streamMessage,answerMeta);streamMessage.kind=kind;streamMessage.text=answer;streamMessage.status='completed';streamMessage.revision++;streamMessage.updatedAt=Date.now();save();broadcast();return {message:answer,kind,messageId:streamMessage.id,...answerMeta};}const done=complete(answer,kind),stored=currentChat()?.messages.find(m=>m.id===done.messageId);if(stored){Object.assign(stored,answerMeta);save();}return {...done,...answerMeta};
   },{taskId,kind:intent.type==='blocked'?'task':intent.type,scope,conversationId:db.active,actions:taskActions});taskOutcome=taskResult.awaitingClarification?'waiting':'success';traceOutcome=traceOutcome||taskResult.evidence?.state||(taskOutcome==='waiting'?'waiting':intent.type==='ai'?'answered':'completed');if(continuing&&taskOutcome==='success'){currentChat().pendingClarification=null;save();broadcast();}return taskResult;}catch(e){e.commandAdmitted=true;if(e.cancelled===true||e.message==='Task cancelled.')taskOutcome='cancelled';else if(e.needsInput===true)taskOutcome='waiting';stopReason=e.reason||(intent.type==='ai'&&taskOutcome==='failed'?'provider-failure':failureReason(e,'execution'));traceOutcome=traceOutcome||(taskOutcome==='failed'&&e.mayHaveRun===true?'uncertain':taskOutcome);addMessage('assistant',e.message,e.needsInput===true?'action-needed':'error');if(e.needsInput===true)showPill();broadcast();throw e;}
   finally{trace({stage:'finished',outcome:traceOutcome||taskOutcome,reason:stopReason,elapsedMs:performance.now()-started});latencyLog.record({kind:latencyKind(intent.type),route:intent.type==='ai'&&taskOutcome==='success'?(lastRouting?.provider==='openrouter'?'free':lastRouting?.route==='cloud'?'cloud':'local'):'none',source,ms:performance.now()-entered,firstWordMs:firstWordAt===null?null:firstWordAt-entered,outcome:taskOutcome});if(taskOutcome!=='waiting'&&scope&&personalMemory&&personal?.enabled&&!['preference','help','clarify','blocked','calculation'].includes(intent.type)){const writing=personalMemory.record(scope,{id:taskId,kind:intent.type==='ai'?'ai':'tool',outcome:intent.type==='ai'&&taskOutcome==='success'?'answered':taskOutcome,steps:intent.type==='plan'?intent.steps:[intent],shortcutId:learned?.id,durationMs:performance.now()-started,source:learned?'shortcut':source,category:taskOutcome==='failed'?(intent.type==='ai'?'inference':'tool'):taskOutcome==='cancelled'?'cancelled':null}).catch(()=>{memoryWarning='The task finished, but its learning signal could not be saved.';}).finally(()=>{memoryWrites.delete(writing);broadcast();});memoryWrites.add(writing);}activeTaskId=null;if(activationEpoch===voiceEpoch){voice?.send({type:'resume'});broadcast();}}
@@ -984,20 +991,29 @@ async function renderSvg(svg,{width,height}){
   try{await win.loadURL('data:image/svg+xml;base64,'+Buffer.from(svg,'utf8').toString('base64'));await new Promise(r=>setTimeout(r,150));return (await win.webContents.capturePage({x:0,y:0,width,height})).toPNG();}
   finally{if(!win.isDestroyed())win.destroy();}
 }
+const deliverablesDir=()=>smokeMode?path.join(app.getPath('userData'),'smoke-documents'):path.join(app.getPath('documents'),'Talby documents');
+// Writes a new file in dir: "Plan.docx", then "Plan (2).docx" and so on, never replacing one.
+async function saveNewFile(dir,name,data){
+  await fs.promises.mkdir(dir,{recursive:true});
+  const ext=path.extname(name),stem=name.slice(0,name.length-ext.length);
+  for(let i=1;i<=50;i++){
+    const file=path.join(dir,i===1?name:`${stem} (${i})${ext}`);
+    try{await fs.promises.writeFile(file,data,{flag:'wx'});return {path:file,name:path.basename(file)};}catch(error){if(error.code==='EEXIST')continue;throw error;}
+  }
+  throw new Error('There are already 50 files with that name in Documents › Talby documents.');
+}
 // Saves an AI-written Word, Excel or PowerPoint file: into the one connected folder that
-// allows new files (or the folder named), otherwise where the person chooses. Never replaces
-// a file without the person confirming it in the Save dialog. Returns a line for the answer.
+// allows new files (or the folder named), otherwise Documents\Talby documents. Never replaces
+// a file. Returns a line for the answer.
 async function saveDeliverable(deliver,answer,signal){
   let built;try{built=buildDeliverable(deliver,answer);if(built.html)built.data=await htmlToPdf(built.html,signal);}catch(error){return `No file was saved: ${error.message}`;}
   const base=safeFileName(built.title)+built.ext;let target,label,folderSave=false;
   const scope=memoryScope();
   if(scope&&folderAccess){try{const folder=await fileOps().folderFor(scope,deliver.folder,'create');const name=await fileOps().saveNew(scope,folder.root,base,built.data);target=path.join(folder.root,name);label=`${folder.label}/${name}`;folderSave=true;}catch(error){if(deliver.folder)return `No file was saved: ${error.message}`;}}
+  // No folder allows new files: save straight to Documents\Talby documents as a new file, with no Save window to answer.
   if(!folderSave){
-    if(smokeMode)return 'No file was saved (no folder allows new files).';
-    main.show();const pick=await dialog.showSaveDialog(main,{title:`Save your ${DELIVERABLE_FORMATS[deliver.format]}`,defaultPath:path.join(app.getPath('documents'),base),filters:[{name:DELIVERABLE_FORMATS[deliver.format],extensions:[built.ext.slice(1)]}]});
-    if(pick.canceled||!pick.filePath)return 'No file was saved because you closed the Save window. Ask again to save it.';
-    target=pick.filePath.toLowerCase().endsWith(built.ext)?pick.filePath:pick.filePath+built.ext;
-    await fs.promises.writeFile(target,built.data);label=target;
+    try{const saved=await saveNewFile(deliverablesDir(),base,built.data);target=saved.path;label=smokeMode?saved.name:`Documents › Talby documents › ${saved.name}`;}
+    catch(error){return `No file was saved: ${error.message}`;}
   }
   signal?.throwIfAborted();
   // Read the file back and open it the way Talby reads documents, to be sure it is valid.
@@ -1172,6 +1188,14 @@ async function saveWritingStyle(session){
   const previous=db.settings;db.settings={...previous,writingStyle:{text,words,at:Date.now()}};
   try{save();}catch(error){db.settings=previous;return dictationStatus('Talby couldn’t save your writing style. '+error.message,'error');}
   dictationStatus(`Saved your writing style from ${words} words. Write mode now writes like you: ${text}`);
+}
+// The main-box version: the AI's description of the copied sample becomes the saved style.
+function storeWritingStyle(answer,words){
+  const text=normalizeStyle(answer);
+  if(text.length<20)return 'The AI didn’t describe a style, so nothing was saved. Copy a longer sample and try again.';
+  const previous=db.settings;db.settings={...previous,writingStyle:{text,words,at:Date.now()}};
+  try{save();}catch(error){db.settings=previous;return 'Talby couldn’t save your writing style. '+error.message;}
+  return `Saved your writing style from ${words} words. Emails, messages and Write mode now sound like you: ${text}\n\nSay “Forget my writing style” to go back to a neutral voice.`;
 }
 function forgetWritingStyle(){
   if(!db.settings.writingStyle)return dictationStatus('There is no saved writing style.');
@@ -2248,6 +2272,8 @@ app.whenReady().then(async()=>{
           aiCheck('A follow-up (“Make it more formal”) rewrites the previous answer in context (CAT-A010)',r,r.local&&r.text!==first&&/\blate\b|delay|apolog|behind/i.test(r.text));
           r=await ask('Plan my day');
           aiCheck('“Plan my day” plans around the saved tasks without inventing calendar events (CAT-A148)',r,r.local&&/Talby design/i.test(r.text));
+          // Writing, plans and real Office files (src/dev/writing-smoke.cjs).
+          await require('./dev/writing-smoke.cjs')({command,currentChat,clipboard,settings:()=>db.settings,profile:app.getPath('userData'),assert});
         }}
       else{
         assert('First-run native UI offers direct on-device AI setup',await main.webContents.executeJavaScript(`!document.getElementById('ai-setup').hidden&&document.getElementById('ai-setup-start').textContent==='Enable AI'`));
