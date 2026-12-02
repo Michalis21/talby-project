@@ -1929,6 +1929,10 @@ app.whenReady().then(async()=>{
           /^2 pages you visited .* match “electron”/.test(history)&&/\]\(https:\/\/www\.electronjs\.org\/blog\/electron-45-0\)/.test(history)&&/\]\(https:\/\/www\.electronjs\.org\/docs\/latest\/api\/browser-window\)/.test(history)&&!/open-meteo/.test(history));
         assert('“Find my saved design references” searches real Chrome bookmarks, folders included, and opens nothing (CAT-A120) · '+(marks.split('\n')[0]||'').slice(0,90),
           /^One bookmark matches “design references”/.test(marks)&&marks.includes('typescale.com · Design')&&!/pasta/i.test(marks));}
+      {await command('Research the electric scooter market and produce a detailed report with evidence');const said=currentChat().messages.at(-1).text,name=/Talby reports › ([^(]+?\.md) \(/.exec(said)?.[1];
+        let saved='';try{saved=fs.readFileSync(path.join(app.getPath('userData'),'smoke-reports',name||'-'),'utf8');}catch{}
+        assert('“Research the electric scooter market and produce a detailed report with evidence” saves a cited report on that market from live Wikipedia sources (CAT-A184) · '+said.split('\n')[0].slice(0,120),
+          !!name&&/electric scooter/i.test(said.split('\n')[0])&&/\[1\]/.test(saved)&&/https:\/\/en\.wikipedia\.org\/wiki\//.test(saved));}
       {await command('How much battery do I have?');const said=currentChat().messages.at(-1).text;
         assert('“How much battery do I have?” answers from Windows’ own power status (CAT-A039) · '+said.slice(0,100),/^This computer has no battery|^Windows did not report a battery level|\d{1,3}%/.test(said));}
       await command('Remind me in five minutes to drink water');assert('Reminder retains its actual message',snapshot().timers.some(t=>t.label==='drink water'&&t.reminder));

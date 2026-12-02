@@ -4523,16 +4523,23 @@
       "name": "Market research report",
       "difficulty": 4,
       "permission": "low",
-      "status": "NOT STARTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
-          "Research this market and produce a detailed report with evidence."
+          "Research the electric scooter market and produce a detailed report with evidence.",
+          "Create a market research report on electric scooters."
         ]
       },
-      "expect": null,
-      "limitations": null,
+      "expect": {
+        "type": "research",
+        "mode": "report"
+      },
+      "limitations": "Builds a cited report from public Wikipedia sources and saves it in Documents › Talby reports; your own AI writes it when available. No paid market data, sales figures or competitor databases. “Research this market” asks which market. Checked on a real Windows PC with live Wikipedia sources.",
       "dependencies": [],
-      "evidence": []
+      "evidence": [
+        "tests/research.test.cjs",
+        "src/main.cjs#smoke-test"
+      ]
     },
     {
       "id": 185,

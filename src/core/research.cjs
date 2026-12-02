@@ -22,7 +22,7 @@ function parseResearchCommand(s,raw=s){
     let topic=m[m.length-1].trim();const at=fold(plain).lastIndexOf(topic);if(at>=0&&fold(plain).length===plain.length)topic=plain.slice(at,at+topic.length);
     topic=topic.replace(/^(?:the topic of|about|on|into)\s+/i,'').replace(/\s+(?:with|using) (?:several |multiple )?(?:reliable )?sources(?: and links)?$/i,'').replace(/\s+for me$/i,'').trim();
     if(mode==='verify'&&/^(?:this|that|the) (?:statement|claim|fact|sentence)\b/i.test(topic))return {type:'clarify',message:'Which claim should I check? Say “Check whether” and then the claim, for example “Check whether bats are blind”.'};
-    if(!topic||/^(?:this|that|it|this (?:topic|subject|one)|that (?:topic|subject|one)|αυτο|αυτο το θεμα)$/i.test(topic))return {type:'clarify',message:'What should I research? For example “Research the history of the euro”.'};
+    if(!topic||/^(?:this|that|it|these|those|this (?:topic|subject|one)|that (?:topic|subject|one)|αυτο|αυτο το θεμα)$/i.test(topic)||mode!=='verify'&&/^(?:this|that|these|those) [a-z]+$/i.test(topic))return {type:'clarify',message:'What should I research? For example “Research the history of the euro”.'};
     // "Check if Spotify is open", "check if my battery is charging": questions about this PC, not research.
     if(mode==='verify'&&/\b(?:is|are) (?:still )?(?:open|running|installed|on|off|charging|plugged in|connected|muted|playing|done|finished|ready)$|\b(?:my|i|me|this pc|this computer)\b/i.test(topic))return null;
     // Wikipedia isn't news: today's events keep the honest "search the web" answer.
@@ -33,10 +33,10 @@ function parseResearchCommand(s,raw=s){
     return {type:'research',mode,topic};
   };
   return take(/^(?:(?:check|verify)(?: whether| if)|fact[- ]check(?: whether| if| that)?) (.+)$/,'verify')
-    ||take(/^(?:create|make|write|give me|prepare)(?: me)? an? (?:detailed |full |in-depth |long |proper )?research report(?: with (?:sources|source links|citations))? (?:on|about|of) (.+)$/,'report')
+    ||take(/^(?:create|make|write|give me|prepare|produce)(?: me)? an? (?:detailed |full |in-depth |long |proper )?(?:market |market research |research )report(?: with (?:evidence|sources|source links|citations))? (?:on|about|of|for) (.+)$/,'report')
     ||take(/^(?:create|make|write|give me|prepare)(?: me)? an? (?:detailed |full |in-depth |long |proper )?report with (?:sources|source links|citations) (?:on|about|of) (.+)$/,'report')
     ||take(/^(?:create|make|write|give me|prepare)(?: me)? an? (?:detailed |full |in-depth |long |proper )?report (?:on|about|of) (.+?) with (?:sources|source links|citations)$/,'report')
-    ||take(/^(?:research|look into) (.+?),? and (?:then )?(?:create|make|write|prepare|give me) an? (?:detailed |full |in-depth )?report(?: with (?:sources|source links|citations))?$/,'report')
+    ||take(/^(?:research|look into|analy[sz]e|investigate) (.+?),? and (?:then )?(?:create|make|write|prepare|produce|give me|put together) (?:me )?an? (?:detailed |full |in-depth |thorough |proper )?(?:research |market )?report(?: with (?:evidence|sources|source links|citations|references))?$/,'report')
     ||take(/^(?:what do (?:reliable )?sources say about|find (?:reliable )?sources (?:on|about|for)) (.+)$/,'brief')
     ||take(/^(?:research|look into|read up on)(?: this(?: topic| subject)?:)? (.+)$/,'brief')
     ||take(/^(?:create|make|write|give me|prepare)(?: me)? an? (?:short |quick |cited )?research (?:brief|summary)(?: with (?:source )?links)? (?:on|about|of) (.+)$/,'brief')

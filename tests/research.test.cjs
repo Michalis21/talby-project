@@ -100,3 +100,11 @@ test('a report reads more sources, is saved as a new Markdown file, and cites ev
   const {safeFileName}=require('../src/core/research.cjs');
   assert.equal(safeFileName('a/b: c?*'),'a b c');assert.equal(safeFileName('...'),'Research report');assert.equal(safeFileName('x'.repeat(200)).length,80);
 });
+
+test('market and research report requests keep the real topic and ask when it is vague',()=>{
+  const {parseIntent}=require('../src/core/intent.cjs');
+  for(const [text,topic] of [['Research the electric scooter market and produce a detailed report with evidence','the electric scooter market'],['Create a market research report on electric scooters','electric scooters'],
+    ['Write a market report about solar panels','solar panels'],['Research solar panels and write a report with sources','solar panels'],['Analyze the coffee market and put together a report','the coffee market']])
+    assert.deepEqual(parseIntent(text),{type:'research',mode:'report',topic},text);
+  for(const text of ['Research this market and produce a detailed report with evidence.','Research these options','Research this topic'])assert.equal(parseIntent(text).type,'clarify',text);
+});
