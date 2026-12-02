@@ -146,6 +146,7 @@ function previewRoute(text,context={}){
   if(intent.type==='ai')return answerRoute(intent.text,context.account,{mode:context.routeMode,localReady:context.localReady!==false,localWarm:context.localWarm===true,manualRoute:context.manualRoute});
   if(intent.type==='plan')return {route:'workflow',types:intent.steps.map(step=>step.type),browser:intent.steps[0].browser};
   if(intent.type==='clarify')return {route:'clarification',kind:intent.clarification?.kind,requested:intent.clarification?.requested};
+  if(intent.type==='document-result')return {route:'local',category:'local-files',reason:'validated-local-action',required:['folders.read']};
   if(intent.type==='blocked')return {route:'blocked',reason:intent.reason};
   if(['cancel','help','preference','calculation','listen'].includes(intent.type))return {route:'control',type:intent.type};
   return {route:'local',...intent};
