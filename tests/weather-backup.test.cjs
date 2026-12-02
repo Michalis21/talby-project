@@ -21,13 +21,13 @@ test('wttr.in answers are reshaped into the same forecast Talby reads from Open-
 });
 
 test('when Open-Meteo never answers, the backup answers within about 9 seconds and says where it came from',{timeout:15000},async()=>{
-  const seen=[];const fetch=(url,o)=>{seen.push(new URL(url).host);return url.startsWith('https://wttr.in/')?Promise.resolve(ok(wttr())):dead(url,o);};
+  const seen=new Set();const fetch=(url,o)=>{seen.add(new URL(url).host);return url.startsWith('https://wttr.in/')?Promise.resolve(ok(wttr())):dead(url,o);};
   const started=Date.now();
   const r=await runWeather(parseIntent('Will it rain in London tomorrow afternoon?'),{fetch,home:null,saveHome:async()=>{}});
   assert.ok(Date.now()-started<9500);
   assert.match(r.message,/^Yes, rain is likely\. Tomorrow afternoon in London, United Kingdom: chance of rain up to 80%/);
   assert.match(r.message,/Source: wttr\.in \(Open-Meteo didn’t answer\)\./);assert.equal(r.evidence.method,'wttr.in');
-  assert.ok(seen.includes('geocoding-api.open-meteo.com')&&seen.includes('wttr.in'));
+  assert.ok(seen.has('geocoding-api.open-meteo.com')&&seen.has('wttr.in'));
 });
 
 test('an Open-Meteo server error moves to the backup at once; a saved city is asked by its position',async()=>{
@@ -41,9 +41,9 @@ test('an Open-Meteo server error moves to the backup at once; a saved city is as
 });
 
 test('an unknown place or a cancel is the answer, and the backup is never asked',async()=>{
-  const asked=[];const fetch=async url=>{asked.push(url);return ok(url.includes('geocoding')?{results:[]}:wttr());};
+  const asked=[];const fetch=async url=>{asked.push(new URL(url).host);return ok(new URL(url).host==='geocoding-api.open-meteo.com'?{results:[]}:wttr());};
   await assert.rejects(runWeather(parseIntent('What is the weather in Qwertyville?'),{fetch,home:null,saveHome:async()=>{}}),/couldn’t find a place/);
-  assert.ok(!asked.some(u=>u.includes('wttr.in')));
+  assert.deepEqual(asked,['geocoding-api.open-meteo.com']);
   await assert.rejects(withBackup(()=>Promise.reject(Object.assign(new Error('Task cancelled.'),{code:'network'})),async()=>'backup',{after:10,signal:AbortSignal.abort()}),/Task cancelled/);
 });
 
