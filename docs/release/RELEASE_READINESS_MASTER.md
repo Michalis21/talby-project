@@ -18,14 +18,13 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 ## Changes in this re-score (r7.3 on GitHub (1.0.0-rc.47-dev.23))
 
-- CAT-A067: Implemented → Verified
 
 
 ## Repository & source control
 
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
-| REPO-001 | One canonical source repository exists (GitHub, private) holding the full Talby tree, not zip drops | P0 | Implemented | CONN 1 Dec: private repository Michalis21/talby-project holds the full r7.3 tree plus the files the zips had left out; saved to the Talby project for every thread. Branch protection and rulesets need GitHub Pro for private repositories, so main is protected by convention (changes by pull request with green CI) | Owner creates or attaches repo | Repo attached, default branch protected, r5.3 pushed | Lost work (Documents\Codex Talby was lost 28 Nov) |
+| REPO-001 | One canonical source repository exists (GitHub, private) holding the full Talby tree, not zip drops | P0 | Implemented | Repository Michalis21/talby-project holds the full tree; public since 2 Dec 2026 so cloud tests are free and unlimited (all rights reserved, no licence file, no secrets in history). Rulesets are free for public repositories, so the owner can now protect main in Settings → Rules (A-1); until then main changes only by pull request with green CI. | Owner creates or attaches repo | Repo attached, default branch protected, r5.3 pushed | Lost work (Documents\Codex Talby was lost 28 Nov) |
 | REPO-002 | Every release candidate is identified by an exact source hash or commit | P0 | Implemented | SOURCE_MANIFEST.json regenerated for every build, r6.9 included (0 mismatched); scripts/benchmark/build-hash.cjs |  | Manifest regenerated for r5.3 and matches tree | Untraceable builds |
 | REPO-003 | Off-machine backup of the source exists in two places | P0 | Verified | CONN 1 Dec: private GitHub repository Michalis21/talby-project (r7.3 onward, every change by pull request) plus every build zip, patch and SHA256 in project files | Repo | Repo + project-files copy both current | Single point of loss |
 | REPO-004 | Secret scanning and push protection enabled on the repository | P1 | Blocked | Secret scanning and push protection on private repositories need the paid GitHub Secret Protection add-on. CI runs npm audit; REPO-005 grep stays the guard | Repo | GitHub settings show both enabled | Leaked keys |
