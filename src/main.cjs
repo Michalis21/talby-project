@@ -2056,6 +2056,14 @@ app.whenReady().then(async()=>{
         await main.webContents.executeJavaScript(`window.talby.voiceReview({action:'discard',id:${JSON.stringify(retryCaptureId)}})`);
         activate(true);
         assert('Explicitly discarding the reviewed recording allows a new capture',!voicePreview&&followupPackets.at(-1)?.type==='capture'&&voicePhase==='starting');
+        {// VOICE-001: from the shortcut's activation to visible feedback in the pill.
+          const pillMode=()=>pill.webContents.executeJavaScript("document.getElementById('desktop-pill').dataset.mode");
+          voicePreview=null;voicePhase='wake';broadcast();pill.showInactive();
+          for(let i=0;i<50&&['thinking','listening'].includes(await pillMode());i++)await new Promise(r=>setTimeout(r,20));
+          const started=performance.now();activate(true);let shown=null;
+          while(performance.now()-started<2000){if(['thinking','listening'].includes(await pillMode())){shown=Math.round(performance.now()-started);break;}}
+          report.observations.push({feature:'push-to-talk-feedback',ms:shown});
+          assert(`Push-to-talk shows visible feedback in the pill within 150 ms (${shown??'none'} ms, VOICE-001)`,shown!==null&&shown<150);}
         const health=await main.webContents.executeJavaScript('window.talby.voiceDiagnostics("view")');assert('Actual diagnostics IPC returns technical state without conversation content or account identity',health.version===app.getVersion()&&!JSON.stringify(health).includes('Unsubmitted review')&&!('messages' in health)&&!('account' in health)&&!('settings' in health));
         const deniedHealth=await pill.webContents.executeJavaScript('window.talby.voiceDiagnostics("view").then(()=>false,()=>true)');assert('Only the main application may export voice diagnostics',deniedHealth);
         voicePreview=null;voicePhase='wake';activate(false);audioEvent(speech(306,109));await waitForVoice();await ack();const beforeDisconnect=voiceSessionToken;audioEvent({type:'status',state:'off',message:'Owned disconnection fixture'});assert('Microphone disconnection revokes prior automatic-session authorization',!!beforeDisconnect&&voiceSessionToken===null&&!voiceCaptureAutomatic&&!followupSession.isCurrent(beforeDisconnect,voiceContext()));

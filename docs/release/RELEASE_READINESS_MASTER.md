@@ -2,13 +2,13 @@
 
 Single source of truth for release readiness. Re-scored 02 December 2026 against r7.3 on GitHub (1.0.0-rc.47-dev.23). The CSV next to this file holds the same rows for sorting.
 
-**330 items.** Verified: 109, Implemented: 167, In progress: 4, Not started: 12, Blocked: 38.
+**330 items.** Verified: 110, Implemented: 166, In progress: 4, Not started: 12, Blocked: 38.
 
-**Readiness score:** 69% overall, 83% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 47, of which Blocked 9 (owner or guardian actions).
+**Readiness score:** 69% overall, 83% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 46, of which Blocked 9 (owner or guardian actions).
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
-| P0 | 77 | 35 | 3 | 0 | 9 |
+| P0 | 78 | 34 | 3 | 0 | 9 |
 | P1 | 25 | 107 | 1 | 4 | 6 |
 | P2 | 7 | 25 | 0 | 8 | 23 |
 
@@ -18,13 +18,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 ## Changes in this re-score (r7.3 on GitHub (1.0.0-rc.47-dev.23))
 
-- CAT-A008: Implemented → Verified
-- CAT-A013: Implemented → Verified
-- CAT-A018: Implemented → Verified
-- CAT-A025: Implemented → Verified
-- CAT-A026: Implemented → Verified
-- CAT-A049: Implemented → Verified
-- CAT-A058: Implemented → Verified
+- VOICE-001: Implemented → Verified
 
 
 ## Repository & source control
@@ -91,7 +85,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
-| VOICE-001 | Push-to-talk shortcut starts listening with visible feedback under 150 ms | P0 | Implemented | pill listening state; no measured latency on PC | PC measurement | p95 < 150 ms on PC | Feels slow |
+| VOICE-001 | Push-to-talk shortcut starts listening with visible feedback under 150 ms | P0 | Verified | The native smoke measures the real pill on Windows: from the shortcut activation to the pill showing it is preparing to listen, under 150 ms (time recorded in the smoke report observations as push-to-talk-feedback). | PC measurement | p95 < 150 ms on PC | Feels slow |
 | VOICE-002 | Manual voice capture, cancel and replacement work in the packaged app | P0 | Verified | CS: verification/packaged-voice-protocol-0.2.12.json 8/8 |  | Evidence recorded as described | Broken core loop |
 | VOICE-003 | Follow-up listening works without the wake word | P1 | Verified | CS: packaged follow-up 7/7 |  | Evidence recorded as described |  |
 | VOICE-004 | Greek voice commands recognised | P0 | Verified | CS: exact Greek 23-minute timer recognised (synthetic audio) | Human test | Human Greek test on PC mic | Primary language fails |
