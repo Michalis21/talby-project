@@ -121,6 +121,8 @@ OVR={ # id: (status, evidence)
  'CAT-A077':('Verified','Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder, the new file decoded again from disk with Windows image code: “Resize logo.png to 800 pixels wide” writes an 800×400 copy'),
  'CAT-A078':('Verified','Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder, the new file decoded again from disk with Windows image code: “Rotate logo.png 90 degrees to the right” writes a 600×1200 copy'),
  'CAT-A180':('Verified','Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder, the new file decoded again from disk with Windows image code: “Make a chart from report.csv” saves a chart PNG of at least 600×300 beside the table'),
+ 'CAT-A071':('Verified','Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder: “Sort Holiday by type” previews, files pictures, documents and PDFs into folders on “Go ahead”, and undo leaves the folder exactly as it was, including removing the folders it made (r7.3)'),
+ 'CAT-A072':('Verified','Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder: “Number the photos in Holiday” previews without changing anything, renames to Holiday 001/002 on “Go ahead”, and undo restores the names'),
 }
 NEW=[
  ('PKG-011','Installer, signing & updates','Installer download is small enough: the speech model downloads on first voice use instead of shipping inside','P1','Not required','Verified','PC r6.4: installer 217 MB, portable 192 MB (speech model removed from extraResources); dist:offline keeps a full build','','Installer under 250 MB','Abandoned downloads'),

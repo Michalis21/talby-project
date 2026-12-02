@@ -2,14 +2,14 @@
 
 Single source of truth for release readiness. Re-scored 02 December 2026 against r7.3 on GitHub (1.0.0-rc.47-dev.23). The CSV next to this file holds the same rows for sorting.
 
-**330 items.** Verified: 134, Implemented: 142, In progress: 5, Not started: 11, Blocked: 38.
+**330 items.** Verified: 136, Implemented: 140, In progress: 5, Not started: 11, Blocked: 38.
 
 **Readiness score:** 71% overall, 83% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 44, of which Blocked 9 (owner or guardian actions).
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
 | P0 | 80 | 32 | 3 | 0 | 9 |
-| P1 | 47 | 85 | 2 | 3 | 6 |
+| P1 | 49 | 83 | 2 | 3 | 6 |
 | P2 | 7 | 25 | 0 | 8 | 23 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
@@ -18,10 +18,8 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 ## Changes in this re-score (r7.3 on GitHub (1.0.0-rc.47-dev.23))
 
-- CAT-A076: Implemented → Verified
-- CAT-A077: Implemented → Verified
-- CAT-A078: Implemented → Verified
-- CAT-A180: Implemented → Verified
+- CAT-A071: Implemented → Verified
+- CAT-A072: Implemented → Verified
 
 
 ## Repository & source control
@@ -323,8 +321,8 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A068 | Rename a file (e.g. "Rename budget.xlsx to Final Budget.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder with organize access, every result read back from disk: “Rename meeting notes.txt to Agenda” renames it and keeps the extension and contents |  | Live run on Windows in EN and EL with permission prompt where relevant | Talby can't see a file you've selected yet, so name it ("Rename budget.xlsx…"); for "this file" it asks which one. Needs Read, create & organize access. Keeps the extension, never replaces a file, can be undone. |
 | CAT-A069 | Copy a file (e.g. "Copy report.pdf to my Talby folder.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder with organize access, every result read back from disk: “Copy report.csv to Talby Research” makes a byte-identical copy and keeps the original |  | Live run on Windows in EN and EL with permission prompt where relevant | Talby can't see a file you've selected yet, so name it ("Rename budget.xlsx…"); for "this file" it asks which one. Never replaces a file (picks "name (2)" instead) and checks the copy matches. Up to 2 GB. |
 | CAT-A070 | Move a file (e.g. "Move lab.pdf into my Chemistry folder.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder with organize access, every result read back from disk: “Move Agenda.txt into Talby Research” moves it with its contents |  | Live run on Windows in EN and EL with permission prompt where relevant | Talby can't see a file you've selected yet, so name it ("Rename budget.xlsx…"); for "this file" it asks which one. Needs Read, create & organize access. Never replaces a file; can be undone. |
-| CAT-A071 | Organize files by category (e.g. "Sort Downloads by type.") | P1 | Implemented | tests/file-operations.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Shows the plan first and runs only after "Go ahead" (within 2 minutes). Needs organize access. Never replaces a file; can be undone. For "these documents" it asks which folder. |
-| CAT-A072 | Batch rename (e.g. "Number the photos in Holiday.") | P1 | Implemented | tests/file-operations.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Shows the plan first and runs only after "Go ahead". Oldest first, named after the folder (Holiday 001.jpg…). Needs organize access; can be undone. |
+| CAT-A071 | Organize files by category (e.g. "Sort Downloads by type.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder: “Sort Holiday by type” previews, files pictures, documents and PDFs into folders on “Go ahead”, and undo leaves the folder exactly as it was, including removing the folders it made (r7.3) |  | Live run on Windows in EN and EL with permission prompt where relevant | Shows the plan first and runs only after "Go ahead" (within 2 minutes). Needs organize access. Never replaces a file; can be undone. For "these documents" it asks which folder. |
+| CAT-A072 | Batch rename (e.g. "Number the photos in Holiday.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder: “Number the photos in Holiday” previews without changing anything, renames to Holiday 001/002 on “Go ahead”, and undo restores the names |  | Live run on Windows in EN and EL with permission prompt where relevant | Shows the plan first and runs only after "Go ahead". Oldest first, named after the folder (Holiday 001.jpg…). Needs organize access; can be undone. |
 | CAT-A073 | Find duplicates (e.g. "Find duplicate documents in this folder.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder with organize access, every result read back from disk: “Find duplicate documents” lists report.csv and its copy and deletes nothing |  | Live run on Windows in EN and EL with permission prompt where relevant | Compares exact contents (SHA-256) of up to 5,000 files. Lists them; never deletes. |
 | CAT-A074 | Create a ZIP (e.g. "Compress the Photos folder into a ZIP file.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder with organize access, every result read back from disk: “Compress the Talby Research folder into a ZIP file” writes a checked ZIP of both files |  | Live run on Windows in EN and EL with permission prompt where relevant | Up to 512 MB or 5,000 files. The new ZIP is read back and every file's checksum checked. |
 | CAT-A075 | Extract an archive (e.g. "Extract archive.zip.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder with organize access, every result read back from disk: “Extract Talby Research.zip” unpacks into a new folder without replacing anything, contents match |  | Live run on Windows in EN and EL with permission prompt where relevant | Always into a new folder. Refuses unsafe paths, links, encrypted, ZIP64 and zip-bomb archives. Up to 512 MB archives. |

@@ -2024,7 +2024,16 @@ app.whenReady().then(async()=>{
           const jpg=await made('Convert logo.png to JPG.'),small=await made('Resize logo.png to 800 pixels wide.'),turned=await made('Rotate logo.png 90 degrees to the right.');
           assert('Convert, resize and rotate a real picture: each new file opens at the right size and the original is untouched (CAT-A076, CAT-A077, CAT-A078)',jpg?.bytes[0]===0xff&&jpg.bytes[1]===0xd8&&jpg.size.width===1200&&jpg.size.height===600&&small?.size.width===800&&small.size.height===400&&turned?.size.width===600&&turned.size.height===1200&&fs.readFileSync(at('logo.png')).equals(original));
           const chart=await made('Make a chart from report.csv');
-          assert('“Make a chart from report.csv” saves a real chart picture beside the table (CAT-A180)',/\.png$/.test(chart?.name||'')&&chart.size.width>=600&&chart.size.height>=300);}}
+          assert('“Make a chart from report.csv” saves a real chart picture beside the table (CAT-A180)',/\.png$/.test(chart?.name||'')&&chart.size.width>=600&&chart.size.height>=300);}
+        // Batch changes show a preview, run only on “Go ahead”, and undo completely (CAT-A071, CAT-A072).
+        {const trip=at('Holiday');fs.mkdirSync(trip);fs.copyFileSync(at('logo.png'),path.join(trip,'beach.png'));fs.copyFileSync(at('logo.png'),path.join(trip,'sunset.png'));fs.writeFileSync(path.join(trip,'notes.txt'),'packing list');fs.writeFileSync(path.join(trip,'plan.pdf'),'%PDF-1.4');
+          const list=()=>fs.readdirSync(trip).sort().join(',');const before=list();
+          await command('Number the photos in Holiday.');const previewed=list()===before&&/Nothing has changed yet/.test(last());await command('Go ahead');const numbered=list()==='Holiday 001.png,Holiday 002.png,notes.txt,plan.pdf';
+          await command('Undo the last file change');const restored=list()===before;
+          assert('“Number the photos in Holiday” previews first, renames only on “Go ahead”, and undo puts the names back (CAT-A072)',previewed&&numbered&&restored);
+          await command('Sort Holiday by type.');await command('Go ahead');const sorted=fs.existsSync(path.join(trip,'Images','beach.png'))&&fs.existsSync(path.join(trip,'PDFs','plan.pdf'));
+          await command('Undo the last file change');
+          assert('“Sort Holiday by type” files pictures, documents and PDFs into folders, and undo leaves the folder exactly as it was (CAT-A071)',sorted&&list()===before);}}
       await main.webContents.executeJavaScript(`window.TalbyAccess.open().then(()=>{document.querySelector('[id^="access-revoke-"]').click();return new Promise((resolve,reject)=>{const end=performance.now()+3000;function check(){if(!document.querySelector('.access-folder'))resolve();else if(performance.now()>end)reject(new Error('Folder revocation did not render'));else requestAnimationFrame(check);}check();});})`);
       let revokedRead=false;try{await command('Read "report.csv" from "Smoke Project"');}catch(error){revokedRead=error.message.includes('Connect that folder');}assert('Remove access revokes later commands and clears the cached selection',revokedRead&&selectedFile===null&&folderAccess.peek(memoryScope()).folders.length===0&&fs.existsSync(path.join(folderRoot,'native-note.txt')));await main.webContents.executeJavaScript(`document.getElementById('modal').close()`);
       await require('./dev/browser-smoke.cjs')({bridge:browserBridge,main,profile:app.getPath('userData'),command,snapshot,assert,

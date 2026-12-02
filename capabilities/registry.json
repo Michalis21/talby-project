@@ -1815,7 +1815,7 @@
       "name": "Organize files by category",
       "difficulty": 3,
       "permission": "modify",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Sort Downloads by type."
@@ -1833,7 +1833,8 @@
         "Connected folder"
       ],
       "evidence": [
-        "tests/file-operations.test.cjs"
+        "tests/file-operations.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -1843,7 +1844,7 @@
       "name": "Batch rename",
       "difficulty": 2,
       "permission": "modify",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Number the photos in Holiday."
@@ -1862,7 +1863,8 @@
         "Connected folder"
       ],
       "evidence": [
-        "tests/file-operations.test.cjs"
+        "tests/file-operations.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {

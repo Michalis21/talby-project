@@ -311,3 +311,17 @@ test('find files by a specific type: CSV, text and ZIP files, with or without a 
   assert.deepEqual(validateFileStep({type:'files',op:'recent',kind:'csv'}),{type:'files',op:'recent',kind:'csv'});
   assert.throws(()=>validateFileStep({type:'files',op:'recent',kind:'exe'}));
 });
+
+test('undoing a sort also removes the folders it made, but never one that was there before or has new files',async t=>{
+  const f=await fixture(t);const w=f.roots.Work;
+  for(const n of ['a.jpg','b.pdf','c.txt'])await fs.writeFile(path.join(w,n),n);
+  await fs.mkdir(path.join(w,'PDFs'));
+  await f.run(parseIntent('Sort Work by type.'));await f.run({type:'files',op:'confirm'});
+  assert.ok(fss.existsSync(path.join(w,'Images','a.jpg')));
+  await f.run({type:'files',op:'undo'});
+  assert.deepEqual(fss.readdirSync(w).sort(),['PDFs','a.jpg','b.pdf','c.txt']);
+  await f.run(parseIntent('Sort Work by type.'));await f.run({type:'files',op:'confirm'});
+  await fs.writeFile(path.join(w,'Images','new.jpg'),'n');
+  await f.run({type:'files',op:'undo'});
+  assert.ok(fss.existsSync(path.join(w,'Images','new.jpg')));assert.ok(!fss.existsSync(path.join(w,'Documents')));
+});

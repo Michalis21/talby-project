@@ -517,11 +517,11 @@ class FileOperations{
   async confirm(scope,_a,signal){
     const p=this.pending;
     if(!p||p.scope!==scope||this.now()-p.at>120000){this.pending=null;throw Object.assign(new Error('There’s no file change waiting for your go-ahead. Ask again, and I’ll show you the plan first.'),{notStarted:true});}
-    this.pending=null;const done=[];
+    this.pending=null;const done=[],made=[];
     try{
       for(const m of p.moves){
         signal?.throwIfAborted();
-        if(m.mkdir)await fs.mkdir(m.mkdir,{recursive:true});
+        if(m.mkdir&&!await exists(m.mkdir)){await fs.mkdir(m.mkdir,{recursive:true});made.push(m.mkdir);}
         if(await exists(m.to)&&fold(m.to)!==fold(m.from))throw new Error(`“${path.basename(m.to)}” appeared meanwhile.`);
         // Two-step rename so "a.jpg → b.jpg, b.jpg → c.jpg" chains never clash.
         const tmp=m.from+'.talby-'+crypto.randomUUID().slice(0,8);await fs.rename(m.from,tmp);done.push({from:m.from,to:tmp});
@@ -530,10 +530,11 @@ class FileOperations{
     }catch(error){
       // Put back everything already moved.
       for(const d of done.reverse())await fs.rename(d.to,d.from).catch(()=>{});
+      for(const dir of made.reverse())await fs.rmdir(dir).catch(()=>{});
       throw Object.assign(new Error(`${error.message} Talby put every file back, so nothing changed.`),{mayHaveRun:false,notStarted:true});
     }
     for(const m of p.moves)if(!await exists(m.to))throw Object.assign(new Error('The change could not be verified. Check the folder.'),{mayHaveRun:true});
-    this.remember(scope,{op:'batch',moves:p.moves.map(m=>({from:m.from,to:m.to})),label:plural(p.moves.length,'file')});
+    this.remember(scope,{op:'batch',moves:p.moves.map(m=>({from:m.from,to:m.to})),made,label:plural(p.moves.length,'file')});
     return {message:`Done. ${p.summary.replace(/^Numbering|^Sorting/,w=>w==='Numbering'?'Numbered':'Sorted')}. Say “Undo the last file change” to put them back.`,kind:'file',evidence:verified};
   }
   async undo(scope){
@@ -545,6 +546,8 @@ class FileOperations{
       if(blocked.length)throw Object.assign(new Error(`Some files changed since (${blocked.slice(0,3).join(', ')}), so Talby left everything as it is.`),{notStarted:true});
       const tmp=[];for(const m of entry.moves){const t=m.to+'.talby-undo';await fs.rename(m.to,t);tmp.push(t);}
       for(const [k,m] of entry.moves.entries())await fs.rename(tmp[k],m.from);
+      // Folders the change made (Images, PDFs…) go too, but only while they are still empty.
+      for(const dir of [...(entry.made||[])].reverse())await fs.rmdir(dir).catch(()=>{});
       this.journal.splice(i,1);
       return {message:`Put ${entry.label} back as they were.`,kind:'file',evidence:verified};
     }
