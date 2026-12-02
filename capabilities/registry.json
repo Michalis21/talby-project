@@ -3804,7 +3804,7 @@
       "name": "Daily briefing",
       "difficulty": 3,
       "permission": "privacy",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Give me a briefing of today's schedule, tasks, and important updates."
@@ -3816,10 +3816,11 @@
       "expect": {
         "type": "briefing"
       },
-      "limitations": "Date, weather for your saved place, overdue and due tasks, today’s reminders and running timers, built on this PC without AI. Calendar and email are listed as not connected. Live Windows check pending.",
+      "limitations": "Date, weather for your saved place, overdue and due tasks, today’s reminders and running timers, built on this PC without AI. Calendar and email are listed as not connected. Checked on a real Windows PC.",
       "dependencies": [],
       "evidence": [
-        "tests/planning.test.cjs"
+        "tests/planning.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
