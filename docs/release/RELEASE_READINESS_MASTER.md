@@ -2,14 +2,14 @@
 
 Single source of truth for release readiness. Re-scored 02 December 2026 against r7.3 on GitHub (1.0.0-rc.47-dev.23). The CSV next to this file holds the same rows for sorting.
 
-**330 items.** Verified: 143, Implemented: 133, In progress: 5, Not started: 11, Blocked: 38.
+**330 items.** Verified: 145, Implemented: 131, In progress: 5, Not started: 11, Blocked: 38.
 
-**Readiness score:** 72% overall, 83% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 44, of which Blocked 9 (owner or guardian actions).
+**Readiness score:** 72% overall, 84% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 43, of which Blocked 9 (owner or guardian actions).
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
-| P0 | 80 | 32 | 3 | 0 | 9 |
-| P1 | 56 | 76 | 2 | 3 | 6 |
+| P0 | 81 | 31 | 3 | 0 | 9 |
+| P1 | 57 | 75 | 2 | 3 | 6 |
 | P2 | 7 | 25 | 0 | 8 | 23 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
@@ -18,9 +18,8 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 ## Changes in this re-score (r7.3 on GitHub (1.0.0-rc.47-dev.23))
 
-- CAT-A063: Implemented → Verified
-- CAT-A065: Implemented → Verified
-- CAT-A177: Implemented → Verified
+- CAT-A039: Implemented → Verified
+- CAT-A190: Implemented → Verified
 
 
 ## Repository & source control
@@ -280,7 +279,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A036 | Toggle Bluetooth (e.g. "Turn Bluetooth on.") | P0 | Implemented | CI 1 Dec (native-smoke.yml, scripts/live-actions-check.cjs): opens exactly ms-settings:bluetooth and says Talby cannot flip the switch itself yet |  | Live run on Windows in EN and EL with permission prompt where relevant | As 35. |
 | CAT-A037 | Toggle Night Light (e.g. "Enable Night Light.") | P0 | Implemented | CI 1 Dec (native-smoke.yml, scripts/live-actions-check.cjs): opens exactly ms-settings:nightlight and says Talby cannot flip the switch itself yet |  | Live run on Windows in EN and EL with permission prompt where relevant | Opens Night light settings; no public API to flip it. |
 | CAT-A038 | Lock the computer (e.g. "Lock my computer.") | P0 | Implemented | tests/system-controls.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Verified by the lock-screen event; live check pending. |
-| CAT-A039 | Check battery status (e.g. "How much battery do I have?") | P0 | Implemented | CI 1 Dec (native-smoke.yml, scripts/live-actions-check.cjs): "This computer has no battery. It is running on mains power." matches Windows on the runner; needs a laptop for the battery level |  | Live run on Windows in EN and EL with permission prompt where relevant | Live check pending. |
+| CAT-A039 | Check battery status (e.g. "How much battery do I have?") | P0 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test): “How much battery do I have?” answers from Windows’ own power status; laptop wording is unit-tested |  | Live run on Windows in EN and EL with permission prompt where relevant | Live check pending. |
 | CAT-A040 | Change keyboard language (e.g. "Switch my keyboard to Greek.") | P0 | Verified | CI 1 Dec (native-smoke.yml, scripts/live-actions-check.cjs): switches the layout of the app in front (Notepad) to English (US) and Windows confirms it; a layout that is not installed gets the Win + Space hint |  | Live run on Windows in EN and EL with permission prompt where relevant | Greek, English (US/UK), German, French, Spanish and Italian, only if that layout is already installed in Windows. Switches the app that was in front when Talby was summoned. Live Windows check pending. |
 
 ## Action: Quick utilities
@@ -476,4 +475,4 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A187 | Multi-step browser workflow (e.g. "Research these options, compare them, and prepare the final information in a document.") | P2 | Not started | registry: NOT STARTED |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A188 | Parallel subtasks (e.g. "Research the competitors, analyze the market, and prepare the presentation as separate workstreams.") | P2 | Not started | registry: NOT STARTED |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A189 | Recurring scheduled task (e.g. "Every Monday at 9, give me my briefing") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), read back from the saved profile: “Every Monday at 9, give me my briefing” saves a schedule whose next run is Monday 09:00, and “Stop my briefing schedule” (new r7.3) stops it |  | Live run on Windows in EN and EL with permission prompt where relevant | Runs only requests that change nothing (briefings, weather, plans, questions and summaries), checked when saved and again before each run; anything that would delete, move, send or buy is refused. Runs while Talby is open and idle; a run more than 3 hours late is skipped. Up to 30. The AI has no access to project files unless you name a document. Live Windows check pending. |
-| CAT-A190 | Monitor a topic (e.g. "Watch https://example.com/prices and tell me when it changes") | P1 | Implemented | tests/scheduled.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Watches one web page you name (hourly or daily, 20-second limit, 3 MB cap) and notifies you when its text changes, quoting new sentences. Watching a whole topic across the web is not supported; Talby says so and offers a page watch. Up to 20 pages, while Talby is open. Live Windows check pending. |
+| CAT-A190 | Monitor a topic (e.g. "Watch https://example.com/prices and tell me when it changes") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test): “Watch <page> and tell me when it changes” saves the watch, the scheduler fetches a baseline, a real change on the page is reported with the new sentence quoted, and “Stop watching” removes it |  | Live run on Windows in EN and EL with permission prompt where relevant | Watches one web page you name (hourly or daily, 20-second limit, 3 MB cap) and notifies you when its text changes, quoting new sentences. Watching a whole topic across the web is not supported; Talby says so and offers a page watch. Up to 20 pages, while Talby is open. Live Windows check pending. |

@@ -1890,6 +1890,19 @@ app.whenReady().then(async()=>{
         await command('Every Monday at 9, give me my briefing');const briefing=stored().schedules?.find(x=>x.text==='give me my briefing');
         assert('“Every Monday at 9, give me my briefing” saves a schedule that next runs on a Monday at 09:00 (CAT-A189)',briefing?.rule?.weekday===1&&new Date(briefing.next).getDay()===1&&new Date(briefing.next).getHours()===9);
         await command('Stop the reminder to review my week');await command('Stop my briefing schedule');}
+      // A page watch, end to end against a page served on this PC: saved, baseline fetched, a real change reported, then stopped (CAT-A190).
+      {let page='<html><body><h1>Prices</h1><p>Coffee costs 3 euros.</p></body></html>';const server=require('node:http').createServer((req,res)=>{res.writeHead(200,{'content-type':'text/html; charset=utf-8'});res.end(page);});
+        await new Promise(r=>server.listen(0,'127.0.0.1',r));const url=`http://127.0.0.1:${server.address().port}/prices`;let saved=null,baseline=false,reported='',stopped=false;
+        try{await command(`Watch ${url} and tell me when it changes`);saved=(readProfile(dataPath())?.schedules||[]).find(x=>x.kind==='watch'&&x.url===url)||null;
+          if(saved){await scheduleTick(new Date(saved.next+1000));baseline=/^[0-9a-f]{64}$/.test(db.watchState[saved.id]?.hash||'');
+            page=page.replace('</p>','</p><p>Tea now costs 2 euros.</p>');const item=db.schedules.find(x=>x.id===saved.id);await scheduleTick(new Date(item.next+1000));
+            reported=currentChat().messages.at(-1).text;}
+          await command('Stop watching 127.0.0.1');stopped=!(readProfile(dataPath())?.schedules||[]).some(x=>x.kind==='watch');}
+        finally{server.close();}
+        assert('“Watch this page and tell me when it changes” saves the watch, notices a real change on the page, quotes it, and stops on request (CAT-A190) · '+(reported.split('\n')[0]||'no report').slice(0,120),
+          !!saved&&saved.interval==='daily'&&baseline&&/^127\.0\.0\.1 changed\. New: .*Tea now costs 2 euros/.test(reported)&&stopped);}
+      {await command('How much battery do I have?');const said=currentChat().messages.at(-1).text;
+        assert('“How much battery do I have?” answers from Windows’ own power status (CAT-A039) · '+said.slice(0,100),/^This computer has no battery|^Windows did not report a battery level|\d{1,3}%/.test(said));}
       await command('Remind me in five minutes to drink water');assert('Reminder retains its actual message',snapshot().timers.some(t=>t.label==='drink water'&&t.reminder));
       await command('Cancel all timers');assert('Timer cancellation changes persistent state',snapshot().timers.length===0);
       await command('Set a timer for 20 seconds');const interactiveTimer=snapshot().timers[0];
