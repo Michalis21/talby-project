@@ -7,7 +7,8 @@ const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),
 const {chromium}=require('playwright-core');
 const base=path.resolve(__dirname,'..','src','ui');
 const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png','.svg':'image/svg+xml','.woff2':'font/woff2','.webp':'image/webp'};
-const server=http.createServer((req,res)=>{const file=path.join(base,decodeURIComponent(new URL(req.url,'http://localhost').pathname));if(!file.startsWith(base)||!fs.existsSync(file)||fs.statSync(file).isDirectory()){res.writeHead(404).end();return;}res.writeHead(200,{'content-type':types[path.extname(file)]||'application/octet-stream'}).end(fs.readFileSync(file));});
+// Read once and answer from what was read: no check-then-read gap, and nothing outside src/ui is served.
+const server=http.createServer((req,res)=>{let file;try{file=path.join(base,decodeURIComponent(new URL(req.url,'http://localhost').pathname));}catch{res.writeHead(400).end();return;}if(!file.startsWith(base+path.sep)){res.writeHead(404).end();return;}fs.readFile(file,(error,data)=>{if(error){res.writeHead(404).end();return;}res.writeHead(200,{'content-type':types[path.extname(file)]||'application/octet-stream'}).end(data);});});
 const shotsAt=process.argv.indexOf('--shots'),shots=shotsAt>0?path.resolve(process.argv[shotsAt+1]):null;
 // The stub bridge: the page asks for a native size and the stub grants it, like main.cjs does.
 function stub(){
