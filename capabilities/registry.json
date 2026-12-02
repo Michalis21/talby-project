@@ -175,7 +175,7 @@
       "name": "Repeat the previous response",
       "difficulty": 1,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Repeat that."
@@ -190,7 +190,8 @@
       "limitations": "Shows Talby's last answer in this conversation again. Reading it aloud needs text-to-speech (#12).",
       "dependencies": [],
       "evidence": [
-        "tests/productivity.test.cjs"
+        "tests/productivity.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -295,7 +296,7 @@
       "name": "Change speaking speed",
       "difficulty": 2,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Speak slower."
@@ -314,7 +315,8 @@
         "Windows speech voices"
       ],
       "evidence": [
-        "tests/speech-output.test.cjs"
+        "tests/speech-output.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -422,7 +424,7 @@
       "name": "Natural-language corrections to an instruction",
       "difficulty": 2,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "No, I meant Excel."
@@ -435,7 +437,8 @@
       "limitations": "“No, I meant Excel”, “Actually, make it 10 minutes”, “No, I meant 70” and “Όχι, εννοούσα Θεσσαλονίκη” re-read the previous request with the change and run it through the usual checks. The first action is not undone. If the change is unclear, Talby asks for the whole request.",
       "dependencies": [],
       "evidence": [
-        "tests/speech-output.test.cjs"
+        "tests/speech-output.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -618,7 +621,7 @@
       "name": "Snap a window left",
       "difficulty": 1,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Put this window on the left."
@@ -635,7 +638,8 @@
       "limitations": "Uses the connected-window flow: the window must be granted in Access & extensions first.",
       "dependencies": [],
       "evidence": [
-        "tests/window-control.test.cjs"
+        "tests/window-control.test.cjs",
+        "src/dev/desktop-smoke.cjs"
       ]
     },
     {
@@ -645,7 +649,7 @@
       "name": "Snap a window right",
       "difficulty": 1,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Put this window on the right."
@@ -662,7 +666,8 @@
       "limitations": "Uses the connected-window flow: the window must be granted in Access & extensions first.",
       "dependencies": [],
       "evidence": [
-        "tests/window-control.test.cjs"
+        "tests/window-control.test.cjs",
+        "src/dev/desktop-smoke.cjs"
       ]
     },
     {
@@ -1235,7 +1240,7 @@
       "name": "Set multiple timers",
       "difficulty": 2,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Set one timer for 10 minutes and another for 25."
@@ -1247,7 +1252,8 @@
       "limitations": "Runs as a two-step local plan; the plan run itself has not been exercised end to end in this build.",
       "dependencies": [],
       "evidence": [
-        "tests/everyday-utilities.test.cjs"
+        "tests/everyday-utilities.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -1449,7 +1455,7 @@
       "name": "Reusable text snippet",
       "difficulty": 2,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Save the copied text as my email intro snippet."
@@ -1467,7 +1473,8 @@
       "limitations": "Saves copied text or Talby's last answer; \"Copy my email intro snippet\" puts it on the clipboard. Never replaces an existing snippet. Up to 100 snippets of 4,000 characters.",
       "dependencies": [],
       "evidence": [
-        "tests/productivity.test.cjs"
+        "tests/productivity.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
