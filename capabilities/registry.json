@@ -1961,7 +1961,7 @@
       "name": "Convert image format",
       "difficulty": 2,
       "permission": "modify",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Convert logo.png to JPG."
@@ -1983,7 +1983,8 @@
       ],
       "evidence": [
         "tests/images.test.cjs",
-        "scripts/electron-image-check.cjs"
+        "scripts/electron-image-check.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -1993,7 +1994,7 @@
       "name": "Resize an image",
       "difficulty": 2,
       "permission": "modify",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Resize photo.jpg to 800 pixels wide."
@@ -2015,7 +2016,8 @@
       ],
       "evidence": [
         "tests/images.test.cjs",
-        "scripts/electron-image-check.cjs"
+        "scripts/electron-image-check.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -2025,7 +2027,7 @@
       "name": "Rotate an image",
       "difficulty": 1,
       "permission": "modify",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Rotate beach.jpg 90 degrees to the right."
@@ -2045,7 +2047,8 @@
       ],
       "evidence": [
         "tests/images.test.cjs",
-        "scripts/electron-image-check.cjs"
+        "scripts/electron-image-check.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -4397,7 +4400,7 @@
       "name": "Charts from data",
       "difficulty": 3,
       "permission": "modify",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Make a chart from sales.csv",
@@ -4415,7 +4418,8 @@
       "dependencies": [],
       "evidence": [
         "tests/deliverables.test.cjs",
-        "scripts/electron-image-check.cjs"
+        "scripts/electron-image-check.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {

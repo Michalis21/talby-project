@@ -117,6 +117,10 @@ OVR={ # id: (status, evidence)
  'CAT-A011':('Verified','Real app on a fresh Windows profile (src/main.cjs --smoke-test): “Let me type this” brings the Talby window forward with the cursor in the typing box (document.activeElement is the command field)'),
  'CAT-A014':('Verified','Real app on a fresh Windows profile (src/main.cjs --smoke-test): “Use a female voice” picks and saves an installed female Windows voice (Microsoft Zira of 3 voices on windows-latest), read back from the saved profile'),
  'CAT-A012':('Implemented','tests/speech-output.test.cjs. Real app on windows-latest (no audio output): “Read that aloud” honestly says Windows didn’t start speaking instead of claiming it is reading. Needs a PC with speakers to verify speech itself'),
+ 'CAT-A076':('Verified','Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder, the new file decoded again from disk with Windows image code: “Convert logo.png to JPG” writes a real JPEG of the same 1200×600 size and leaves the PNG untouched'),
+ 'CAT-A077':('Verified','Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder, the new file decoded again from disk with Windows image code: “Resize logo.png to 800 pixels wide” writes an 800×400 copy'),
+ 'CAT-A078':('Verified','Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder, the new file decoded again from disk with Windows image code: “Rotate logo.png 90 degrees to the right” writes a 600×1200 copy'),
+ 'CAT-A180':('Verified','Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder, the new file decoded again from disk with Windows image code: “Make a chart from report.csv” saves a chart PNG of at least 600×300 beside the table'),
 }
 NEW=[
  ('PKG-011','Installer, signing & updates','Installer download is small enough: the speech model downloads on first voice use instead of shipping inside','P1','Not required','Verified','PC r6.4: installer 217 MB, portable 192 MB (speech model removed from extraResources); dist:offline keeps a full build','','Installer under 250 MB','Abandoned downloads'),
