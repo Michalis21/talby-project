@@ -1,4 +1,5 @@
 'use strict';
+require('./link-guard.cjs').assertPackageClean(); // refuse to run if a link points outside the Talby folder
 // Proves automatic updates end to end on a clean Windows account (PKG-004, OPS-004 dry run):
 // installs an older Talby built for a test update channel, serves a newer installer and a
 // latest.json signed with a throwaway Ed25519 key over local https, and lets the installed app
