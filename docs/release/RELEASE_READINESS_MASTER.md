@@ -2,14 +2,14 @@
 
 Single source of truth for release readiness. Re-scored 02 December 2026 against r7.3 on GitHub (1.0.0-rc.47-dev.23). The CSV next to this file holds the same rows for sorting.
 
-**330 items.** Verified: 161, Implemented: 116, In progress: 5, Not started: 10, Blocked: 38.
+**337 items.** Verified: 170, Implemented: 116, In progress: 5, Not started: 10, Blocked: 36.
 
-**Readiness score:** 74% overall, 84% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 40, of which Blocked 9 (owner or guardian actions).
+**Readiness score:** 75% overall, 85% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 40, of which Blocked 9 (owner or guardian actions).
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
-| P0 | 84 | 28 | 3 | 0 | 9 |
-| P1 | 67 | 65 | 2 | 3 | 6 |
+| P0 | 86 | 28 | 3 | 0 | 9 |
+| P1 | 74 | 65 | 2 | 3 | 4 |
 | P2 | 10 | 23 | 0 | 7 | 23 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
@@ -223,12 +223,19 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
-| WEB-001 | Website deployed to a protected Vercel Preview | P1 | Blocked | CONN: Vercel user librys2026 (Hobby); default team scope "librys" not authorised for this connection | Owner approves team access | Preview URL loads | No preview review |
+| WEB-001 | Website deployed to a public preview URL that updates from main | P1 | Verified | Cloudflare Workers static assets (Free plan), Workers Builds deploys every merge to main touching website/ to https://talby-site.alevizos-michael.workers.dev; preview stays noindex |  | Preview URL loads the latest merged copy | No preview review |
 | WEB-002 | Production website domain and HTTPS | P1 | Blocked |  | Owner buys domain | Domain live |  |
-| WEB-003 | Vercel plan suits commercial use | P1 | Blocked | Hobby plan is for non-commercial use | Owner/guardian upgrade to Pro at launch | Pro plan | Terms breach |
+| WEB-003 | Website hosting plan allows commercial use at no cost | P1 | Verified | Moved from Vercel Hobby (non-commercial) to Cloudflare Workers Free: static asset requests are free and unlimited and commercial use is allowed (website/OWNER_GUIDE.md, checked 29 Nov 2026) |  | Plan terms allow a commercial product | Terms breach |
 | WEB-004 | Hosted gateway (accounts, cloud AI, billing) deployed to staging | P0 | Blocked | gatewayOrigin null in service-config; no host chosen | Owner hosting account and keys | Health endpoint green in staging | No cloud AI or paid plan |
 | WEB-005 | Gateway database backups and restore drill | P1 | Implemented | server/backup.cjs restore: verifies backup and copy first, keeps the live db as .before-restore-<time>; tests/gateway-restore-drill.test.cjs (2). Needs a drill on the hosted gateway | Hosting | Restore tested | Data loss |
 | WEB-006 | Runtime logs and error alerts for the gateway | P1 | Not started |  | Hosting | Alert fires on a test error | Silent outages |
+| WEB-007 | Website copy matches what the app really does | P0 | Verified | CI: .github/workflows/website.yml (claims test): every example phrase on the home page is run through the real router (src/core/request-routing.cjs) and must give the action the page describes; runs on every website or src/core change and weekly |  | Claims test green | Site promises a feature the app lacks |
+| WEB-008 | Website accessibility: WCAG 2.2 AA | P1 | Verified | CI: .github/workflows/website.yml: axe-core with no violations on 6 pages at 390, 820 and 1440 px; keyboard menu, skip link, focus outline, FAQ by keyboard, 24 px targets; Lighthouse accessibility 100 |  | No axe violations; Lighthouse 100 | Excludes users |
+| WEB-009 | Website speed and Core Web Vitals | P1 | Verified | CI: .github/workflows/website.yml: Lighthouse mobile performance 100, LCP about 0.8 s, CLS under 0.01 on home, download and privacy; page-weight budgets (home 250 KB, others 160 KB); no third-party requests |  | Lighthouse performance 90 or more, LCP 2.5 s or less | Slow first impression |
+| WEB-010 | Website SEO and indexing configuration | P1 | Verified | CI: .github/workflows/website.yml: unique titles and descriptions, canonical, sitemap, robots, JSON-LD; Lighthouse SEO 100 on the production build; preview build checked to stay noindex |  | Lighthouse SEO 100 on production build | Not findable at launch |
+| WEB-011 | Website support, privacy and terms pages with the official contact | P1 | Verified | CI: .github/workflows/website.yml: every email link goes to librys2026@gmail.com, security.txt valid for 30 days or more; privacy page lists every service the app contacts (cloud AI, weather, Wikipedia, Wiktionary, watched pages, model downloads). Formal legal review stays with the legal rows |  | Pages load, contact correct, privacy list matches app | Users stuck or misinformed |
+| WEB-012 | Website download flow is honest and safe | P0 | Verified | CI: .github/workflows/website.yml plus website/tests/release-manifest.test.mjs (10): while no installer is published no button links a file and /download/windows returns to /download/; the build refuses placeholder, http, unversioned or unchecksummed installers and an unstated signing state | Tested installer from the installer rows | Download page passes in both release states | Broken or unsafe download |
+| WEB-013 | Website security headers and no tracking | P1 | Verified | CI: .github/workflows/website.yml: self-only CSP, HSTS, nosniff, Referrer-Policy, Permissions-Policy blocking the microphone, no cookies, no third-party requests, fingerprinted assets cached for a year |  | Headers present on every page | Site tampering or tracking |
 
 ## Operations & support
 

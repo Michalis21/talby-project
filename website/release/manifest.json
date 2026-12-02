@@ -7,31 +7,47 @@
     "headline": "The first public preview is being tested",
     "message": "Talby 1.0 preview builds are in testing on Windows 11. The public installer appears here as soon as it passes a clean install test. There is nothing to download from this page until then.",
     "nextVersion": "1.0.0-rc.47",
-    "lastBuild": "1.0.0-rc.47-dev.14",
-    "lastBuildDate": "2026-11-29"
+    "lastBuild": "1.0.0-rc.47-dev.23",
+    "lastBuildDate": "2026-12-02"
   },
   "release": null,
   "notes": {
-    "version": "1.0.0-rc.47-dev.14",
-    "date": "2026-11-29",
+    "version": "1.0.0-rc.47-dev.23",
+    "date": "2026-12-02",
     "label": "Latest preview build (not public yet)",
     "items": [
+      "Tasks and reminders on your PC: add tasks with deadlines, see what is overdue, and get reminded at a time or every week.",
+      "A daily briefing with your tasks, reminders, timers and weather, and a day plan from your task list.",
+      "Find, open, rename, move, zip and sort files in the folders you connect, including by what a document says.",
+      "Clipboard history: find, pin, translate or summarise something you copied earlier. Screenshots of the screen or one window.",
+      "Research briefs and reports written from several Wikipedia articles, with a link to each source.",
+      "Weather, unit conversions, time zones, date maths and word meanings answered in a line.",
       "Write mode: press Ctrl+Shift+E, describe what you want written, and Talby types the finished text into the app you are using.",
       "Hold to talk: hold the shortcut while you speak and let go to finish. A quick tap still starts and stops.",
-      "Live words in the pill while you speak, and noise suppression before the wake word.",
-      "Read and use controls in a window you connect, after you approve it.",
       "Free cloud AI through your own OpenRouter account, with one-click sign-in. Only hard, general questions go there; personal text, files and actions never do.",
-      "Longer on-device answers when your PC has the memory, and a graphics-card engine with automatic fallback to the processor.",
-      "A smaller download: the 486 MB speech model now downloads the first time you turn voice on, with a progress percentage.",
-      "A per-user Windows installer that needs no administrator rights and lets you choose the install folder.",
-      "Send feedback from About, with a preview of exactly what will be shared."
+      "A per-user Windows installer that needs no administrator rights, and Send feedback in About with a preview of exactly what will be shared."
     ]
   },
   "requirements": [
-    ["Windows", "Windows 11, 64-bit (x64). Windows 10 has not been tested yet. Arm-based PCs are not supported yet."],
-    ["Microphone", "Any working microphone or headset for voice. You can also type."],
-    ["Disk space", "The app itself, plus 486 MB for the speech model the first time you turn on voice, plus 2.5 GB if you choose on-device AI."],
-    ["Graphics", "Optional. On-device AI uses a compatible graphics card when there is one and falls back to the processor."],
-    ["Internet", "Needed for the first model downloads and for optional free cloud AI. Actions, voice and on-device AI work offline after setup."]
+    [
+      "Windows",
+      "Windows 11, 64-bit (x64). Windows 10 has not been tested yet. Arm-based PCs are not supported yet."
+    ],
+    [
+      "Microphone",
+      "Any working microphone or headset for voice. You can also type."
+    ],
+    [
+      "Disk space",
+      "The app itself, plus 486 MB for the speech model the first time you turn on voice, plus 2.5 GB if you choose on-device AI."
+    ],
+    [
+      "Graphics",
+      "Optional. On-device AI uses a compatible graphics card when there is one and falls back to the processor."
+    ],
+    [
+      "Internet",
+      "Needed for the first model downloads and for optional free cloud AI. Actions, voice and on-device AI work offline after setup."
+    ]
   ]
 }
