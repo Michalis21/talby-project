@@ -16,6 +16,8 @@ on:
       - 'src/core/clipboard-tools.cjs'
       - 'src/core/request-routing.cjs'
       - 'src/core/planning.cjs'
+      - 'src/core/intent.cjs'
+      - 'src/core/command-request.cjs'
   schedule:
     - cron: '30 4 * * 1'
   workflow_dispatch:
