@@ -77,7 +77,9 @@ jobs:
           Write-Host ("Voice runtime: {0:N0} MB" -f $size)
           .voice-runtime\python.exe -c "import sys,faster_whisper,ctranslate2,onnxruntime,pocketsphinx,sounddevice,webrtcvad,numpy;print('voice runtime imports ok',sys.version)"
       - name: Build the unsigned installer
-        run: npm run dist:installer
+        # CI builds only. On a push to main electron-builder would otherwise try to publish a
+        # GitHub release and fail without a token; releases are made on purpose, not by CI.
+        run: npm run dist:installer -- --publish never
       - name: Install, use and uninstall on this clean account
         shell: pwsh
         run: |
