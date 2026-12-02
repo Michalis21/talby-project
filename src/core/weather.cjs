@@ -53,17 +53,42 @@ function validateWeatherStep(step){
   return {type:'weather',op:'forecast',day:step.day,question:step.question,...(step.part?{part:step.part}:{}),...(step.place?{place:step.place.trim()}:{})};
 }
 
-async function getJSON(fetchFn,url,signal){
-  const timeout=AbortSignal.timeout(8000);const both=signal?AbortSignal.any([signal,timeout]):timeout;
-  let res;try{res=await fetchFn(url,{signal:both,headers:{accept:'application/json'}});}catch(error){if(signal?.aborted)throw error;throw Object.assign(new Error('The weather service didn’t answer. Check the internet connection and try again.'),{notStarted:true,code:'network'});}
-  if(!res.ok)throw Object.assign(new Error(`The weather service answered with an error (${res.status}). Try again later.`),{notStarted:true,code:'network'});
-  return res.json();
+// One slow answer shouldn't make Talby slow or fail: if the weather service hasn't answered
+// within HEDGE_MS, a second identical request starts and whichever answers first wins.
+// Everything stops after LIMIT_MS, and the person's cancel stops both at once.
+const HEDGE_MS=2500,LIMIT_MS=9000;
+const unreachable=()=>Object.assign(new Error('The weather service didn’t answer. Check the internet connection and try again.'),{notStarted:true,code:'network'});
+async function getJSON(fetchFn,url,signal,{hedgeMs=HEDGE_MS,limitMs=LIMIT_MS}={}){
+  signal?.throwIfAborted();
+  const stop=new AbortController();const limit=AbortSignal.timeout(limitMs);
+  const all=AbortSignal.any([stop.signal,limit,...(signal?[signal]:[])]);
+  const attempt=async()=>{const res=await fetchFn(url,{signal:all,headers:{accept:'application/json'}});
+    if(!res.ok)throw Object.assign(new Error(`The weather service answered with an error (${res.status}). Try again later.`),{notStarted:true,code:'network',status:res.status});
+    return res.json();};
+  let timer;
+  try{
+    return await new Promise((resolve,reject)=>{
+      let pending=0,lastError=null,second=false;
+      const start=()=>{pending++;attempt().then(resolve,error=>{lastError=error;if(--pending===0&&(second||error.status))reject(error);else if(pending===0&&!second){second=true;clearTimeout(timer);start();}});};
+      start();
+      timer=setTimeout(()=>{if(!second){second=true;start();}},hedgeMs);
+      all.addEventListener('abort',()=>reject(lastError?.status?lastError:all.reason),{once:true});
+    });
+  }catch(error){
+    if(signal?.aborted)throw signal.reason instanceof Error?signal.reason:error;
+    if(error?.status)throw error;
+    throw unreachable();
+  }finally{clearTimeout(timer);stop.abort();}
 }
+// Places found this session, so “weather in Athens” asked twice needs one request, not two.
+const places=new Map();
 async function geocode(name,{fetch:fetchFn,signal,greek}){
+  const key=(greek?'el:':'en:')+name.normalize('NFC').toLowerCase().trim();if(places.has(key))return places.get(key);
   const url='https://geocoding-api.open-meteo.com/v1/search?count=1&format=json&language='+(greek?'el':'en')+'&name='+encodeURIComponent(name);
   const data=await getJSON(fetchFn,url,signal);const hit=data?.results?.[0];
   if(!hit||!Number.isFinite(hit.latitude)||!Number.isFinite(hit.longitude))throw Object.assign(new Error(greek?`Δεν βρήκα το μέρος «${name}».`:`I couldn’t find a place called “${name}”.`),{notStarted:true,code:'not_found'});
-  return {name:String(hit.name).slice(0,80),country:String(hit.country||'').slice(0,60),lat:hit.latitude,lon:hit.longitude};
+  const place={name:String(hit.name).slice(0,80),country:String(hit.country||'').slice(0,60),lat:hit.latitude,lon:hit.longitude};
+  if(places.size>=50)places.delete(places.keys().next().value);places.set(key,place);return place;
 }
 
 const round=n=>Math.round(n);
@@ -104,4 +129,4 @@ async function runWeather(action,{fetch:fetchFn,home,saveHome,signal,greek=false
   return {message:summarize(a,place,data,{greek})+(greek?'\nΠηγή: Open-Meteo.':'\nSource: Open-Meteo.'),kind:'weather',evidence:{state:'verified',method:'open-meteo'}};
 }
 
-module.exports={parseWeatherCommand,validateWeatherStep,runWeather,CODES,GREEK};
+module.exports={getJSON,parseWeatherCommand,validateWeatherStep,runWeather,CODES,GREEK};
