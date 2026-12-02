@@ -1853,6 +1853,19 @@ app.whenReady().then(async()=>{
       await command('I want you to make me a note saying Call the designer');assert('Natural note request writes and verifies its exact content without a file picker',/ · Call the designer\n$/.test(fs.readFileSync(notesFile(),'utf8')));
       const naturalPdf=path.join(app.getPath('userData'),'natural-report.pdf');smokeIO={save:naturalPdf};await command('I want you to make me a PDF report from this file');assert('Natural PDF request reaches the native report executor',fs.readFileSync(naturalPdf).subarray(0,5).toString()==='%PDF-');
       const exportPath=path.join(app.getPath('userData'),'natural-chat.md');smokeIO={save:exportPath};await command('Could you save this chat as Markdown');assert('Natural export request writes the actual conversation',fs.readFileSync(exportPath,'utf8').includes('Call the designer'));
+      // Tasks, repeating reminders and scheduled requests, each read back from the saved profile (CAT-A142 to A147, CAT-A189).
+      {const said=()=>currentChat().messages.at(-1).text,stored=()=>readProfile(dataPath())||{};
+        await command('Add finish the Talby design to my tasks.');await command('Set the deadline for next Wednesday.');
+        const design=stored().tasks?.find(t=>t.title==='finish the Talby design'),dueAt=design?.due&&new Date(design.due+'T12:00'),days=dueAt&&(dueAt-Date.now())/86400000;
+        await command('Add book the dentist to my tasks');await command('Which three tasks should I do first?');const order=/1\. finish the Talby design[^\n]*\n2\. book the dentist/.test(said());
+        await command('Mark that task as finished.');const done=stored().tasks?.find(t=>t.title==='book the dentist')?.done===true;
+        await command('Show me everything overdue.');const overdue=/^Nothing is overdue/.test(said());
+        assert('Add a task, give it a deadline, put tasks in order, finish one and check what is overdue, all saved to disk (CAT-A143, CAT-A144, CAT-A145, CAT-A146, CAT-A147)',dueAt?.getDay()===3&&days>0&&days<15&&order&&done&&overdue);
+        await command('Remind me every Sunday to review my week.');const weekly=stored().reminders?.find(r=>r.text==='review my week');
+        assert('“Remind me every Sunday to review my week” saves a weekly reminder for the next Sunday and answers in the user’s terms (CAT-A142)',weekly?.rule?.weekday===0&&new Date(weekly.next).getDay()===0&&weekly.next>Date.now()&&/to review your week/.test(said()));
+        await command('Every Monday at 9, give me my briefing');const briefing=stored().schedules?.find(x=>x.text==='give me my briefing');
+        assert('“Every Monday at 9, give me my briefing” saves a schedule that next runs on a Monday at 09:00 (CAT-A189)',briefing?.rule?.weekday===1&&new Date(briefing.next).getDay()===1&&new Date(briefing.next).getHours()===9);
+        await command('Stop the reminder to review my week');await command('Stop my briefing schedule');}
       await command('Remind me in five minutes to drink water');assert('Reminder retains its actual message',snapshot().timers.some(t=>t.label==='drink water'&&t.reminder));
       await command('Cancel all timers');assert('Timer cancellation changes persistent state',snapshot().timers.length===0);
       await command('Set a timer for 20 seconds');const interactiveTimer=snapshot().timers[0];

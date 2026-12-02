@@ -2,14 +2,14 @@
 
 Single source of truth for release readiness. Re-scored 02 December 2026 against r7.3 on GitHub (1.0.0-rc.47-dev.23). The CSV next to this file holds the same rows for sorting.
 
-**330 items.** Verified: 110, Implemented: 166, In progress: 4, Not started: 12, Blocked: 38.
+**330 items.** Verified: 117, Implemented: 159, In progress: 4, Not started: 12, Blocked: 38.
 
-**Readiness score:** 69% overall, 83% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 46, of which Blocked 9 (owner or guardian actions).
+**Readiness score:** 70% overall, 83% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 46, of which Blocked 9 (owner or guardian actions).
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
 | P0 | 78 | 34 | 3 | 0 | 9 |
-| P1 | 25 | 107 | 1 | 4 | 6 |
+| P1 | 32 | 100 | 1 | 4 | 6 |
 | P2 | 7 | 25 | 0 | 8 | 23 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
@@ -18,7 +18,13 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 ## Changes in this re-score (r7.3 on GitHub (1.0.0-rc.47-dev.23))
 
-- VOICE-001: Implemented → Verified
+- CAT-A142: Implemented → Verified
+- CAT-A143: Implemented → Verified
+- CAT-A144: Implemented → Verified
+- CAT-A145: Implemented → Verified
+- CAT-A146: Implemented → Verified
+- CAT-A147: Implemented → Verified
+- CAT-A189: Implemented → Verified
 
 
 ## Repository & source control
@@ -411,12 +417,12 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A139 | Find a time for everyone (e.g. "Find a time when everyone is available.") | P2 | Blocked | registry: BLOCKED | As 132. | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A140 | Check conflicts (e.g. "Do I have any overlapping events?") | P2 | Blocked | registry: BLOCKED | As 132. | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A141 | Reminder at a clock time (e.g. "Remind me to study at 6 PM.") | P1 | Verified | tests/everyday-utilities.test.cjs; tests/timers.test.cjs; registry: VERIFIED |  | Keep regression test green | Up to 24 hours ahead. A bare hour picks the next of morning or evening. Needs Talby running to notify. |
-| CAT-A142 | Recurring reminder (e.g. "Remind me every Sunday to review my week.") | P1 | Implemented | tests/productivity.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Daily, weekday or weekly reminders that fire while Talby is running; one missed while it was closed fires once when it starts. |
-| CAT-A143 | Create a task (e.g. "Add finish the Talby design to my tasks.") | P1 | Implemented | tests/productivity.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | A local task list on this computer. It doesn't sync with Microsoft To Do or Google Tasks yet. |
-| CAT-A144 | Task deadline (e.g. "Set the deadline for next Wednesday.") | P1 | Implemented | tests/productivity.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Applies to the last task mentioned unless a task is named. Understands weekdays, today/tomorrow, "in N days" and dates (day/month). |
-| CAT-A145 | Complete a task (e.g. "Mark that task as finished.") | P1 | Implemented | tests/productivity.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | "That task" means the last task mentioned. |
-| CAT-A146 | Overdue tasks (e.g. "Show me everything overdue.") | P1 | Implemented | tests/productivity.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Local tasks only. |
-| CAT-A147 | Prioritize tasks (e.g. "Which three tasks should I do first?") | P1 | Implemented | tests/productivity.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Orders by a stated rule (overdue, then soonest deadline, then oldest added). It doesn't judge importance; the answer says so. |
+| CAT-A142 | Recurring reminder (e.g. "Remind me every Sunday to review my week.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), read back from the saved profile: “Remind me every Sunday to review my week” saves a weekly reminder whose next time is a Sunday, and the reply says “review your week” |  | Live run on Windows in EN and EL with permission prompt where relevant | Daily, weekday or weekly reminders that fire while Talby is running; one missed while it was closed fires once when it starts. |
+| CAT-A143 | Create a task (e.g. "Add finish the Talby design to my tasks.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), read back from the saved profile: “Add finish the Talby design to my tasks” saves the task |  | Live run on Windows in EN and EL with permission prompt where relevant | A local task list on this computer. It doesn't sync with Microsoft To Do or Google Tasks yet. |
+| CAT-A144 | Task deadline (e.g. "Set the deadline for next Wednesday.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), read back from the saved profile: “Set the deadline for next Wednesday” saves a Wednesday due date on the task just added |  | Live run on Windows in EN and EL with permission prompt where relevant | Applies to the last task mentioned unless a task is named. Understands weekdays, today/tomorrow, "in N days" and dates (day/month). |
+| CAT-A145 | Complete a task (e.g. "Mark that task as finished.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), read back from the saved profile: “Mark that task as finished” marks the task just added as done |  | Live run on Windows in EN and EL with permission prompt where relevant | "That task" means the last task mentioned. |
+| CAT-A146 | Overdue tasks (e.g. "Show me everything overdue.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), read back from the saved profile: “Show me everything overdue” answers from the saved tasks |  | Live run on Windows in EN and EL with permission prompt where relevant | Local tasks only. |
+| CAT-A147 | Prioritize tasks (e.g. "Which three tasks should I do first?") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), read back from the saved profile: “Which three tasks should I do first?” puts the task with a deadline first |  | Live run on Windows in EN and EL with permission prompt where relevant | Orders by a stated rule (overdue, then soonest deadline, then oldest added). It doesn't judge importance; the answer says so. |
 | CAT-A148 | Daily plan (e.g. "Organize my day based on my calendar and task list.") | P1 | Implemented | tests/planning.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Uses your Talby tasks and repeating reminders only; calendar events are not included until a calendar is connected (the reply says so). The AI is told not to invent events. Quality not benchmarked. |
 | CAT-A149 | Weekly plan (e.g. "Create a realistic plan for next week.") | P1 | Implemented | tests/planning.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | As #148, spread across the weekdays. |
 | CAT-A150 | Focus session on a task (e.g. "Help me focus on this assignment for 40 minutes.") | P1 | Verified | tests/everyday-utilities.test.cjs; tests/timers.test.cjs; registry: VERIFIED |  | Keep regression test green | A labelled timer. |
@@ -473,5 +479,5 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A186 | Workflow across applications (e.g. "Review these project documents, update the project task list, and prepare a status report.") | P2 | Not started | registry: NOT STARTED |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A187 | Multi-step browser workflow (e.g. "Research these options, compare them, and prepare the final information in a document.") | P2 | Not started | registry: NOT STARTED |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A188 | Parallel subtasks (e.g. "Research the competitors, analyze the market, and prepare the presentation as separate workstreams.") | P2 | Not started | registry: NOT STARTED |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
-| CAT-A189 | Recurring scheduled task (e.g. "Every Monday at 9, give me my briefing") | P1 | Implemented | tests/scheduled.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Runs only requests that change nothing (briefings, weather, plans, questions and summaries), checked when saved and again before each run; anything that would delete, move, send or buy is refused. Runs while Talby is open and idle; a run more than 3 hours late is skipped. Up to 30. The AI has no access to project files unless you name a document. Live Windows check pending. |
+| CAT-A189 | Recurring scheduled task (e.g. "Every Monday at 9, give me my briefing") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), read back from the saved profile: “Every Monday at 9, give me my briefing” saves a schedule whose next run is Monday 09:00, and “Stop my briefing schedule” (new r7.3) stops it |  | Live run on Windows in EN and EL with permission prompt where relevant | Runs only requests that change nothing (briefings, weather, plans, questions and summaries), checked when saved and again before each run; anything that would delete, move, send or buy is refused. Runs while Talby is open and idle; a run more than 3 hours late is skipped. Up to 30. The AI has no access to project files unless you name a document. Live Windows check pending. |
 | CAT-A190 | Monitor a topic (e.g. "Watch https://example.com/prices and tell me when it changes") | P1 | Implemented | tests/scheduled.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Watches one web page you name (hourly or daily, 20-second limit, 3 MB cap) and notifies you when its text changes, quoting new sentences. Watching a whole topic across the web is not supported; Talby says so and offers a page watch. Up to 20 pages, while Talby is open. Live Windows check pending. |

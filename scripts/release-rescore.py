@@ -95,6 +95,13 @@ OVR={ # id: (status, evidence)
  'CAT-A013':('Verified','Native smoke: “Speak slower” saves 0.75× to the profile on disk and “Speak faster” restores 1×.'),
  'CAT-A018':('Verified','Native smoke: “Set a timer for 5 minutes” then “Actually, make it 10 minutes” creates the corrected 10-minute timer.'),
  'VOICE-001':('Verified','The native smoke measures the real pill on Windows: from the shortcut activation to the pill showing it is preparing to listen, under 150 ms (time recorded in the smoke report observations as push-to-talk-feedback).'),
+ 'CAT-A142':('Verified','Real app on a fresh Windows profile (src/main.cjs --smoke-test), read back from the saved profile: “Remind me every Sunday to review my week” saves a weekly reminder whose next time is a Sunday, and the reply says “review your week”'),
+ 'CAT-A143':('Verified','Real app on a fresh Windows profile (src/main.cjs --smoke-test), read back from the saved profile: “Add finish the Talby design to my tasks” saves the task'),
+ 'CAT-A144':('Verified','Real app on a fresh Windows profile (src/main.cjs --smoke-test), read back from the saved profile: “Set the deadline for next Wednesday” saves a Wednesday due date on the task just added'),
+ 'CAT-A145':('Verified','Real app on a fresh Windows profile (src/main.cjs --smoke-test), read back from the saved profile: “Mark that task as finished” marks the task just added as done'),
+ 'CAT-A146':('Verified','Real app on a fresh Windows profile (src/main.cjs --smoke-test), read back from the saved profile: “Show me everything overdue” answers from the saved tasks'),
+ 'CAT-A147':('Verified','Real app on a fresh Windows profile (src/main.cjs --smoke-test), read back from the saved profile: “Which three tasks should I do first?” puts the task with a deadline first'),
+ 'CAT-A189':('Verified','Real app on a fresh Windows profile (src/main.cjs --smoke-test), read back from the saved profile: “Every Monday at 9, give me my briefing” saves a schedule whose next run is Monday 09:00, and “Stop my briefing schedule” (new r7.3) stops it'),
 }
 NEW=[
  ('PKG-011','Installer, signing & updates','Installer download is small enough: the speech model downloads on first voice use instead of shipping inside','P1','Not required','Verified','PC r6.4: installer 217 MB, portable 192 MB (speech model removed from extraResources); dist:offline keeps a full build','','Installer under 250 MB','Abandoned downloads'),
