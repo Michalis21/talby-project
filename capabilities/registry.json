@@ -227,16 +227,18 @@
       "name": "Follow-up using conversational context",
       "difficulty": 2,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Make the second option cheaper."
         ]
       },
       "expect": null,
-      "limitations": "Clarifications, corrections and Spotify follow-ups keep context, and AI answers (on-device, Ollama and free cloud) receive the recent conversation. Not yet checked live with a real model.",
+      "limitations": "Clarifications, corrections and Spotify follow-ups keep context, and AI answers (on-device, Ollama and free cloud) receive the recent conversation. Not yet checked live with a real model. Checked on a real Windows PC with the shipped on-device model (Qwen3 4B, CPU): “Make it more formal” after a drafted message answered correctly in 6.0 s.",
       "dependencies": [],
-      "evidence": []
+      "evidence": [
+        "src/main.cjs#smoke-test"
+      ]
     },
     {
       "id": 11,
@@ -1397,16 +1399,18 @@
       "name": "Translate a phrase",
       "difficulty": 1,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Translate \"good morning, how are you\" into German."
         ]
       },
       "expect": null,
-      "limitations": "Answered by the language model; quality not benchmarked.",
+      "limitations": "Answered by the language model; quality not benchmarked. Checked on a real Windows PC with the shipped on-device model (Qwen3 4B, CPU): “Translate “good morning, how are you” into German” answered correctly in 2.3 s.",
       "dependencies": [],
-      "evidence": []
+      "evidence": [
+        "src/main.cjs#smoke-test"
+      ]
     },
     {
       "id": 56,
@@ -2264,7 +2268,7 @@
       "name": "Translate clipboard text",
       "difficulty": 1,
       "permission": "privacy",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Translate the copied text into English."
@@ -2277,12 +2281,13 @@
         "type": "ai",
         "fromClipboard": true
       },
-      "limitations": "The copied text (up to 12,000 characters) is sent to your chosen AI provider as a question; translation quality is the provider's and is not benchmarked here.",
+      "limitations": "The copied text (up to 12,000 characters) is sent to your chosen AI provider as a question; translation quality is the provider's and is not benchmarked here. Checked on a real Windows PC with the shipped on-device model (Qwen3 4B, CPU): “Translate the copied text into English” (from Greek) answered correctly in 3.3 s.",
       "dependencies": [
         "AI provider"
       ],
       "evidence": [
-        "tests/clipboard-screenshots.test.cjs"
+        "tests/clipboard-screenshots.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -2292,7 +2297,7 @@
       "name": "Summarize clipboard text",
       "difficulty": 2,
       "permission": "privacy",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Summarize what I just copied."
@@ -2305,12 +2310,13 @@
         "type": "ai",
         "fromClipboard": true
       },
-      "limitations": "The copied text (up to 12,000 characters) is sent to your chosen AI provider; summary quality is not benchmarked here.",
+      "limitations": "The copied text (up to 12,000 characters) is sent to your chosen AI provider; summary quality is not benchmarked here. Checked on a real Windows PC with the shipped on-device model (Qwen3 4B, CPU): “Summarize what I just copied” answered correctly in 6.9 s.",
       "dependencies": [
         "AI provider"
       ],
       "evidence": [
-        "tests/clipboard-screenshots.test.cjs"
+        "tests/clipboard-screenshots.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -2479,17 +2485,18 @@
       "name": "Fix spelling and grammar",
       "difficulty": 1,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Fix the grammar in this paragraph."
         ]
       },
       "expect": null,
-      "limitations": "Your own AI (on this PC or free cloud) rewrites text pasted into Talby, or what you copied: “Fix the grammar in what I copied”, “Make what I copied more professional / shorter / simpler / friendlier”, “Turn what I copied into bullet points”, “Find the tasks in what I copied”, “Give me a title for what I copied”. Quality not benchmarked.",
+      "limitations": "Your own AI (on this PC or free cloud) rewrites text pasted into Talby, or what you copied: “Fix the grammar in what I copied”, “Make what I copied more professional / shorter / simpler / friendlier”, “Turn what I copied into bullet points”, “Find the tasks in what I copied”, “Give me a title for what I copied”. Checked on a real Windows PC with the shipped on-device model (Qwen3 4B, CPU): “Fix the grammar in what I copied” answered correctly in 2.6 s.",
       "dependencies": [],
       "evidence": [
-        "tests/clipboard-screenshots.test.cjs"
+        "tests/clipboard-screenshots.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -2499,16 +2506,18 @@
       "name": "Make text more professional",
       "difficulty": 1,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Make this sound more professional."
         ]
       },
       "expect": null,
-      "limitations": "As 94.",
+      "limitations": "As 94. Checked on a real Windows PC with the shipped on-device model (Qwen3 4B, CPU): “Make what I copied more professional” answered correctly in 4.3 s.",
       "dependencies": [],
-      "evidence": []
+      "evidence": [
+        "src/main.cjs#smoke-test"
+      ]
     },
     {
       "id": 96,
@@ -2517,16 +2526,18 @@
       "name": "Shorten text",
       "difficulty": 1,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Make this much shorter."
         ]
       },
       "expect": null,
-      "limitations": "As 94.",
+      "limitations": "As 94. Checked on a real Windows PC with the shipped on-device model (Qwen3 4B, CPU): “Make the copied text shorter” answered correctly in 6.4 s.",
       "dependencies": [],
-      "evidence": []
+      "evidence": [
+        "src/main.cjs#smoke-test"
+      ]
     },
     {
       "id": 97,
@@ -2589,16 +2600,18 @@
       "name": "Text to bullet points",
       "difficulty": 1,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Turn this into a structured list."
         ]
       },
       "expect": null,
-      "limitations": "As 94.",
+      "limitations": "As 94. Checked on a real Windows PC with the shipped on-device model (Qwen3 4B, CPU): “Turn what I copied into bullet points” answered correctly in 5.2 s.",
       "dependencies": [],
-      "evidence": []
+      "evidence": [
+        "src/main.cjs#smoke-test"
+      ]
     },
     {
       "id": 101,
@@ -2607,16 +2620,18 @@
       "name": "Extract action items",
       "difficulty": 2,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Find all the tasks mentioned here."
         ]
       },
       "expect": null,
-      "limitations": "As 94.",
+      "limitations": "As 94. Checked on a real Windows PC with the shipped on-device model (Qwen3 4B, CPU): “Find all the tasks in what I copied” answered correctly in 4.1 s.",
       "dependencies": [],
-      "evidence": []
+      "evidence": [
+        "src/main.cjs#smoke-test"
+      ]
     },
     {
       "id": 102,
@@ -2708,7 +2723,7 @@
       "name": "Write a quick message",
       "difficulty": 1,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Write a quick message explaining that I will be late."
@@ -2720,12 +2735,13 @@
       "expect": {
         "type": "ai"
       },
-      "limitations": "The AI drafts it in the chat; Talby never sends it. Copy it with “Copy that”. Quality depends on the AI provider and is not benchmarked.",
+      "limitations": "The AI drafts it in the chat; Talby never sends it. Copy it with “Copy that”. Quality depends on the AI provider and is not benchmarked. Checked on a real Windows PC with the shipped on-device model (Qwen3 4B, CPU): “Write a quick message explaining that I will be late” answered correctly in 39.8 s.",
       "dependencies": [
         "AI provider (cloud or on-device)"
       ],
       "evidence": [
-        "tests/planning.test.cjs"
+        "tests/planning.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -3728,7 +3744,7 @@
       "name": "Daily plan",
       "difficulty": 3,
       "permission": "privacy",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Organize my day based on my calendar and task list."
@@ -3741,12 +3757,13 @@
         "type": "plan-ask",
         "span": "day"
       },
-      "limitations": "Uses your Talby tasks and repeating reminders only; calendar events are not included until a calendar is connected (the reply says so). The AI is told not to invent events. Quality not benchmarked.",
+      "limitations": "Uses your Talby tasks and repeating reminders only; calendar events are not included until a calendar is connected (the reply says so). The AI is told not to invent events. Checked on a real Windows PC with the shipped on-device model (Qwen3 4B, CPU): “Plan my day” with saved tasks answered correctly in 18.5 s.",
       "dependencies": [
         "AI provider (cloud or on-device)"
       ],
       "evidence": [
-        "tests/planning.test.cjs"
+        "tests/planning.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
