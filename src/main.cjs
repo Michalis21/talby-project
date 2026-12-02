@@ -393,6 +393,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       return complete(intent.result,'calculation');
     }
     if(intent.type==='preference'){if(!scope||!personalMemory)throw new Error('Personal memory is not available for this profile.');await personalMemory.setPreference(scope,intent.key,intent.value);return complete('Remembered on this device. You can change or undo this in Personal memory.','memory');}
+    if(intent.type==='help'&&intent.topic==='forget-style'){if(!db.settings.writingStyle)return complete('There’s no saved writing style to forget.');forgetWritingStyle();return complete(db.settings.writingStyle?'Talby couldn’t forget your writing style. Try again from Settings.':'Your writing style is forgotten. Write mode goes back to a neutral style.');}
     if(intent.type==='help'&&intent.topic==='dictation'){
       const view=dictationView();
       if(!view.enabled)return complete('Dictation is turned off. Turn it on in Settings, then press its shortcut in the app where you want the words.');

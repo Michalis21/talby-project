@@ -279,3 +279,20 @@ test('numbering and sorting need organize access',async t=>{
   const f=await fixture(t,{Work:'create'});await fs.mkdir(path.join(f.roots.Work,'P'));await fs.writeFile(path.join(f.roots.Work,'P','a.png'),'a');
   await assert.rejects(f.run({type:'files',op:'number',name:'P',kind:'images',folder:'Work'}),/organize/);
 });
+
+test('files of one kind are listed from any time or a time asked for, only in connected folders',async t=>{
+  const f=await fixture(t,{Work:'read',Downloads:'read'});
+  const touch=async(root,rel,date)=>{const p=path.join(f.roots[root],rel);await fs.mkdir(path.dirname(p),{recursive:true});await fs.writeFile(p,'x');await fs.utimes(p,date,date);};
+  await touch('Downloads','invoice.pdf',new Date(2025,0,3));await touch('Downloads','scans/Lease.PDF',new Date(2026,10,26));await touch('Downloads','photo.jpg',new Date(2026,10,27));await touch('Work','plan.pdf',new Date(2026,10,28,9));
+  for(const [text,want] of [['Find all PDFs in my Downloads folder.',{op:'recent',kind:'pdf',folder:'Downloads'}],['Show me the PDFs I saved this week',{op:'recent',kind:'pdf',days:7}],['Show my recent spreadsheets',{op:'recent',kind:'spreadsheet'}],['List the presentations in Work',{op:'recent',kind:'presentation',folder:'Work'}],['Find my PDFs',{op:'recent',kind:'pdf'}]])
+    assert.deepEqual(parseIntent(text),{type:'files',...want},text);
+  // "Show me my photos" still opens the Pictures folder.
+  assert.deepEqual(parseIntent('show me my photos'),{type:'known-folder',folder:'pictures'});
+  let r=await f.run({type:'files',op:'recent',kind:'pdf',folder:'Downloads'});
+  assert.match(r.message,/^2 PDFs in Downloads:\n1\. scans\/Lease\.PDF/);assert.match(r.message,/invoice\.pdf/);assert.doesNotMatch(r.message,/photo\.jpg|plan\.pdf|changed/);
+  validateActionResult('files',r,{type:'files',op:'recent',kind:'pdf',folder:'Downloads'});
+  r=await f.run({type:'files',op:'recent',kind:'pdf',days:7});assert.match(r.message,/^2 PDFs in your 2 connected folders changed in the last 7 days/);assert.doesNotMatch(r.message,/invoice/);
+  r=await f.run({type:'files',op:'recent',kind:'video'});assert.equal(r.message,'No videos in your 2 connected folders.');
+  await assert.rejects(f.run({type:'files',op:'recent',kind:'pdf',folder:'Desktop'}),/isn’t a connected folder/);
+  for(const bad of [{type:'files',op:'recent',kind:'virus'},{type:'files',op:'recent'},{type:'files',op:'recent',kind:'pdf',only:true}])assert.throws(()=>validateFileStep(bad),JSON.stringify(bad));
+});
