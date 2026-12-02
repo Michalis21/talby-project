@@ -29,10 +29,10 @@ function parseClipboardCommand(s){
   // Text changes.
   const T=(transform)=>({type:'clipboard',op:'transform',transform});
   const target=` ${COPIED}`;
-  if(new RegExp(`^(?:convert|change|make|turn) ${COPIED} (?:to|into|in) (?:all )?(?:upper ?case|capitals|caps|capital letters)$|^(?:uppercase|capitali[sz]e)${target}$|^(?:κανε|μετετρεψε) ${COPIED} (?:σε )?κεφαλαια$`).test(s))return T('upper');
-  if(new RegExp(`^(?:convert|change|make|turn) ${COPIED} (?:to|into|in) (?:all )?(?:lower ?case|small letters)$|^lowercase${target}$|^(?:κανε|μετετρεψε) ${COPIED} (?:σε )?(?:μικρα|πεζα)$`).test(s))return T('lower');
-  if(new RegExp(`^(?:convert|change|make|turn) ${COPIED} (?:to|into|in) title ?case$|^title ?case${target}$`).test(s))return T('title');
-  if(new RegExp(`^(?:convert|change|make|turn) ${COPIED} (?:to|into|in) sentence ?case$|^sentence ?case${target}$`).test(s))return T('sentence');
+  if(new RegExp(`^(?:convert|change|make|turn) ${COPIED} (?:(?:to|into|in) )?(?:all )?(?:upper ?case|capitals|caps|capital letters)$|^(?:uppercase|capitali[sz]e)${target}$|^(?:κανε|μετετρεψε) ${COPIED} (?:σε )?κεφαλαια$`).test(s))return T('upper');
+  if(new RegExp(`^(?:convert|change|make|turn) ${COPIED} (?:(?:to|into|in) )?(?:all )?(?:lower ?case|small letters)$|^lowercase${target}$|^(?:κανε|μετετρεψε) ${COPIED} (?:σε )?(?:μικρα|πεζα)$`).test(s))return T('lower');
+  if(new RegExp(`^(?:convert|change|make|turn) ${COPIED} (?:(?:to|into|in) )?title ?case$|^title ?case${target}$`).test(s))return T('title');
+  if(new RegExp(`^(?:convert|change|make|turn) ${COPIED} (?:(?:to|into|in) )?sentence ?case$|^sentence ?case${target}$`).test(s))return T('sentence');
   if(new RegExp(`^(?:clean up|tidy(?: up)?|fix the spacing in|remove (?:extra|double) spaces (?:from|in)) ${COPIED}$|^(?:καθαρισε|τακτοποιησε) ${COPIED}$`).test(s))return T('tidy');
   if(new RegExp(`^(?:remove|strip) (?:the )?(?:line breaks|new ?lines|line endings) (?:from|in) ${COPIED}$|^(?:make|put) ${COPIED} (?:on )?(?:one|a single) line$|^(?:βγαλε|αφαιρεσε) τις αλλαγες γραμμης (?:απο )?${COPIED}$`).test(s))return T('single-line');
   if(new RegExp(`^(?:sort|alphabeti[sz]e) (?:the )?(?:lines (?:in|of) )?${COPIED}(?: alphabetically)?$|^(?:ταξινομησε) ${COPIED}$`).test(s))return T('sort');
@@ -75,24 +75,24 @@ const preview=t=>t.length>MAX_SHOW?t.slice(0,MAX_SHOW)+`\n[Showing ${MAX_SHOW.to
 // clipboard: {readText, writeText, availableFormats?, readImage?}; state: {undo} kept by the caller.
 async function runClipboardAction(action,{clipboard,state={},saveNote}){
   const a=validateClipboardStep(action);
-  const text=clipboard.readText();
+  const copied=await clipboard.readText(),text=typeof copied==='string'?copied:'';
   if(a.op==='undo'){
     if(typeof state.undo!=='string')throw Object.assign(new Error('There is no clipboard change to undo.'),{notStarted:true});
-    clipboard.writeText(state.undo);const back=clipboard.readText();if(back!==state.undo)throw Object.assign(new Error('Windows did not keep the restored clipboard text.'),{mayHaveRun:true});
+    await clipboard.writeText(state.undo);const back=(await clipboard.readText());if(back!==state.undo)throw Object.assign(new Error('Windows did not keep the restored clipboard text.'),{mayHaveRun:true});
     state.undo=undefined;return {message:'Put the original copied text back on the clipboard.',kind:'clipboard',evidence:{state:'verified',method:'clipboard-read-back'}};
   }
   if(a.op==='clear'){
-    const image=clipboard.readImage?.(),hasImage=!!image&&!image.isEmpty();
+    const image=(await clipboard.readImage?.()),hasImage=!!image&&!image.isEmpty();
     if(!text&&!hasImage)return {message:'The clipboard is already empty.',kind:'clipboard',evidence:{state:'unchanged',method:'clipboard-read-back'}};
-    clipboard.clear();
-    const after=clipboard.readImage?.();
-    if(clipboard.readText()!==''||after&&!after.isEmpty())throw Object.assign(new Error('Windows did not clear the clipboard. Something may be holding it; try again in a moment.'),{mayHaveRun:true});
+    await clipboard.clear();
+    const after=(await clipboard.readImage?.());
+    if((await clipboard.readText())!==''||after&&!after.isEmpty())throw Object.assign(new Error('Windows did not clear the clipboard. Something may be holding it; try again in a moment.'),{mayHaveRun:true});
     // Text can be put back with "Undo the clipboard change" while Talby runs; it is only kept in memory.
     if(text)state.undo=text;
     return {message:text?'Cleared the clipboard. Say “Undo the clipboard change” to put the text back.':'Cleared the copied image from the clipboard.',kind:'clipboard',evidence:{state:'verified',method:'clipboard-read-back'}};
   }
   if(!text){
-    const image=clipboard.readImage?.();const size=image&&!image.isEmpty()?image.getSize():null;
+    const image=(await clipboard.readImage?.());const size=image&&!image.isEmpty()?image.getSize():null;
     if(a.op==='read'&&size)return {message:`An image is copied (${size.width} × ${size.height}). Talby can only read copied text for now.`,kind:'clipboard',evidence:{state:'verified',method:'clipboard-read-back'}};
     throw Object.assign(new Error(size?'An image is copied, not text. Copy some text first.':'Nothing is copied. Copy some text first.'),{notStarted:true});
   }
@@ -101,8 +101,8 @@ async function runClipboardAction(action,{clipboard,state={},saveNote}){
   if(a.transform==='count'){const n=words(text),c=[...text].length,l=lines(text).length;return {message:`The copied text has ${n.toLocaleString('en-US')} ${n===1?'word':'words'}, ${c.toLocaleString('en-US')} characters and ${l.toLocaleString('en-US')} ${l===1?'line':'lines'}.`,kind:'clipboard',evidence:{state:'verified',method:'clipboard-read-back'}};}
   const changed=transformText(a.transform,text);
   if(changed===text&&a.transform!=='plain')return {message:`The copied text is already ${LABEL[a.transform]}. Nothing changed.`,kind:'clipboard',evidence:{state:'unchanged',method:'clipboard-read-back'}};
-  clipboard.writeText(changed);
-  const back=clipboard.readText();
+  await clipboard.writeText(changed);
+  const back=(await clipboard.readText());
   if(back!==changed)throw Object.assign(new Error('Windows did not keep the changed clipboard text.'),{mayHaveRun:true});
   state.undo=text;
   return {message:`Copied text changed to ${LABEL[a.transform]}. Paste it where you need it, or say “Undo the clipboard change”.\n\n${preview(changed)}`,kind:'clipboard',evidence:{state:'verified',method:'clipboard-read-back'},preview:{text:changed.slice(0,6000),truncated:changed.length>6000}};

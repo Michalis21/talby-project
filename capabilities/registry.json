@@ -2076,7 +2076,7 @@
       "name": "Read the clipboard",
       "difficulty": 1,
       "permission": "privacy",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "What's currently copied?"
@@ -2092,7 +2092,9 @@
       "limitations": "Reads copied text only when asked; shows up to 2,000 characters. A copied image is named with its size but not read. Live Windows check pending.",
       "dependencies": [],
       "evidence": [
-        "tests/clipboard-screenshots.test.cjs"
+        "tests/clipboard-screenshots.test.cjs",
+        "src/main.cjs#smoke-test",
+        "tests/clipboard-io.test.cjs"
       ]
     },
     {
@@ -2102,7 +2104,7 @@
       "name": "Search clipboard history",
       "difficulty": 2,
       "permission": "privacy",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Find the link I copied earlier."
@@ -2119,7 +2121,9 @@
       "limitations": "Off until you say “Turn on clipboard history”. Kept in memory only (30 items, cleared on exit or “Turn off clipboard history”), with a visible on indicator. Skips passwords and items marked private by password managers. Live Windows run pending.",
       "dependencies": [],
       "evidence": [
-        "tests/clipboard-history.test.cjs"
+        "tests/clipboard-history.test.cjs",
+        "src/main.cjs#smoke-test",
+        "tests/clipboard-io.test.cjs"
       ]
     },
     {
@@ -2129,7 +2133,7 @@
       "name": "Restore a previous clipboard item",
       "difficulty": 2,
       "permission": "privacy",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Copy the previous text I copied."
@@ -2146,7 +2150,9 @@
       "limitations": "Uses the opt-in, memory-only clipboard history from #82. Live Windows run pending.",
       "dependencies": [],
       "evidence": [
-        "tests/clipboard-history.test.cjs"
+        "tests/clipboard-history.test.cjs",
+        "src/main.cjs#smoke-test",
+        "tests/clipboard-io.test.cjs"
       ]
     },
     {
@@ -2182,10 +2188,11 @@
       "name": "Transform clipboard text",
       "difficulty": 1,
       "permission": "privacy",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
-          "Convert the copied text to uppercase."
+          "Convert the copied text to uppercase.",
+          "Make the copied text uppercase"
         ],
         "el": [
           "Κάνε το αντιγραμμένο κείμενο κεφαλαία"
@@ -2199,7 +2206,9 @@
       "limitations": "Upper, lower, title and sentence case, tidy spacing, one line, sort lines, remove duplicate lines, remove formatting, and word count. Each change is read back and can be undone once. Live Windows check pending.",
       "dependencies": [],
       "evidence": [
-        "tests/clipboard-screenshots.test.cjs"
+        "tests/clipboard-screenshots.test.cjs",
+        "src/main.cjs#smoke-test",
+        "tests/clipboard-io.test.cjs"
       ]
     },
     {
