@@ -136,4 +136,11 @@ function clipboardPrompt(intent,text){
   return {type:'ai',fromClipboard:true,text:(target?`Translate the text I copied into ${target}.`:'Translate the text I copied into English, or into Greek if it is already in English.')+' Reply with the translation only.'+body};
 }
 
-module.exports={OPS,TRANSFORMS,LANGUAGES,parseClipboardCommand,validateClipboardStep,transformText,runClipboardAction,clipboardPrompt,wordCount:words};
+// The prompt wraps copied text in triple quotes; small models sometimes echo them (or a code fence)
+// around the whole result. Strip only a wrapper that encloses the entire answer.
+function unwrapAnswer(answer){
+  if(typeof answer!=='string')return answer;
+  const t=answer.trim(),m=t.match(/^"""([\s\S]*?)"""$/)||t.match(/^```[\w-]*\n([\s\S]*?)\n?```$/);
+  return m&&m[1].trim()&&!m[1].includes('"""')?m[1].trim():answer;
+}
+module.exports={unwrapAnswer,OPS,TRANSFORMS,LANGUAGES,parseClipboardCommand,validateClipboardStep,transformText,runClipboardAction,clipboardPrompt,wordCount:words};

@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs'),fsp=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
 const {parseIntent,validatePlanStep}=require('../src/core/intent.cjs');
 const {interpretRequest}=require('../src/core/request-routing.cjs');
-const {runClipboardAction,transformText,clipboardPrompt}=require('../src/core/clipboard-tools.cjs');
+const {runClipboardAction,transformText,clipboardPrompt,unwrapAnswer}=require('../src/core/clipboard-tools.cjs');
 const {takeScreenshot,saveScreenshot,screenshotName,handleOf,windowThumbSize}=require('../src/core/screenshots.cjs');
 const {validateActionResult,actionReview}=require('../src/core/action-registry.cjs');
 
@@ -209,4 +209,10 @@ test('rewriting what was copied sends the copied text to the person’s AI with 
   }
   assert.equal(parseIntent('Make the copied text uppercase').type,'clipboard');
   assert.equal(clipboardPrompt({task:'grammar'},'  ').type,'clarify');
+});
+test('answers about copied text lose a quote or code-fence wrapper the model echoed, and nothing else',()=>{
+  assert.equal(unwrapAnswer('"""We have a meeting tomorrow."""'),'We have a meeting tomorrow.');
+  assert.equal(unwrapAnswer('"""\nWe have a meeting.\n"""'),'We have a meeting.');
+  assert.equal(unwrapAnswer('```text\n- one\n- two\n```'),'- one\n- two');
+  for(const kept of ['Say """hi""" now','""""""','"""a""" and """b"""','- one\n- two'])assert.equal(unwrapAnswer(kept),kept);
 });
