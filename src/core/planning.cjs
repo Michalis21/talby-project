@@ -45,9 +45,15 @@ function buildBriefing({now=new Date(),tasks=[],reminders=[],timers=[],weather=n
 // Turns "plan my day/week" into an AI request carrying the real task list.
 function planPrompt({span,now=new Date(),tasks=[],reminders=[],greek=false}){
   const list=open(tasks).slice(0,60),today=isoDay(now);
-  const lines=list.map(t=>`- ${t.title}${t.due?` (due ${t.due}${t.due<today?', overdue':''})`:''}`).join('\n');
-  const rem=(Array.isArray(reminders)?reminders:[]).slice(0,20).map(r=>`- ${r.text} (next ${new Date(r.next).toISOString().slice(0,16).replace('T',' ')})`).join('\n');
-  const when=span==='day'?`today, ${now.toDateString()}`:`the week starting ${new Date(now.getFullYear(),now.getMonth(),now.getDate()+((8-now.getDay())%7||7)).toDateString()}`;
+  // Each task carries its status in words, so a small on-device model can't mistake next week for today.
+  const days=due=>Math.round((new Date(due+'T12:00')-new Date(today+'T12:00'))/86400000);
+  const status=t=>!t.due?'no due date':t.due<today?`OVERDUE, was due ${t.due}`:t.due===today?'DUE TODAY':`due ${t.due}, in ${days(t.due)} day${days(t.due)===1?'':'s'}, not due today`;
+  const rank=t=>!t.due?3:t.due<today?0:t.due===today?1:2;
+  const lines=[...list].sort((a,b)=>rank(a)-rank(b)||String(a.due||'').localeCompare(String(b.due||''))).map(t=>`- ${t.title} (${status(t)})`).join('\n');
+  // Reminder times in the person's own time zone, not UTC.
+  const local=ms=>{const d=new Date(ms);return `${isoDay(d)} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;};
+  const rem=(Array.isArray(reminders)?reminders:[]).slice(0,20).map(r=>`- ${r.text} (next ${local(r.next)})`).join('\n');
+  const when=span==='day'?`today, ${now.toDateString()} (${today})`:`the week starting ${new Date(now.getFullYear(),now.getMonth(),now.getDate()+((8-now.getDay())%7||7)).toDateString()}`;
   const text=`Make a realistic plan for ${when}${greek?', written in Greek':''}. Use only the tasks and reminders below; do not invent meetings or events. Put overdue and due items first, group small tasks, leave breaks, and keep it short.${span==='week'?' Spread the work across the weekdays.':''}\n\nTasks:\n${lines||'- (none)'}\n\nRepeating reminders:\n${rem||'- (none)'}`;
   return {type:'ai',fromTasks:true,text,note:list.length?(greek?'Το ημερολόγιό σου δεν έχει συνδεθεί, οπότε το πλάνο βασίζεται μόνο στις εργασίες και τις υπενθυμίσεις σου.':'Your calendar isn’t connected, so this plan uses only your tasks and reminders.'):(greek?'Η λίστα εργασιών σου είναι άδεια. Πρόσθεσε εργασίες με «Πρόσθεσε … στις εργασίες μου».':'Your task list is empty. Add tasks with “Add … to my tasks” for a more useful plan.')};
 }
