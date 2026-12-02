@@ -1482,7 +1482,9 @@ app.whenReady().then(async()=>{
     throw new Error('Choose what to do with Talby\'s data folder.');
   });
   if(profilePointer.exists&&!profilePointer.ok&&Notification.isSupported())setTimeout(()=>{try{new Notification({title:'Talby opened its standard data folder',body:'Your chosen data folder isn\'t available right now. Nothing was changed there. Reconnect the drive, then restart Talby.'}).show();}catch{}},4000).unref?.();
-  updater=new Updater({config:releaseConfig(),currentVersion:app.getVersion(),dir:path.join(app.getPath('userData'),'updates'),installed:!smokeMode&&installKind()==='installed'});
+  // Chromium's network stack (net.fetch) follows the Windows proxy and certificate settings, so updates
+  // also arrive on office and school networks that block direct connections.
+  updater=new Updater({config:releaseConfig(),currentVersion:app.getVersion(),dir:path.join(app.getPath('userData'),'updates'),installed:!smokeMode&&installKind()==='installed',fetchImpl:(url,options)=>net.fetch(url,{...options,cache:'no-store'})});
   updater.on('change',()=>broadcast());updater.schedule();
   handle('updates',async(action,event)=>{
     if(event.sender!==main.webContents)throw new Error('Open updates in Talby\'s About window.');

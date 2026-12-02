@@ -34,6 +34,11 @@ async function main(){
   const desktop=path.join(os.homedir(),'Desktop','Talby.lnk');
   record('Start menu shortcut is created',fs.existsSync(startMenu));
   record('Desktop shortcut is created',fs.existsSync(desktop)||fs.existsSync(path.join(process.env.PUBLIC||'C:\\Users\\Public','Desktop','Talby.lnk')));
+  // PKG-003: Windows shows product, company and version in the file's Properties > Details.
+  const info=spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',`$v=(Get-Item -LiteralPath '${exe.replace(/'/g,"''")}').VersionInfo;[pscustomobject]@{product=$v.ProductName;company=$v.CompanyName;description=$v.FileDescription;fileVersion=$v.FileVersion;productVersion=$v.ProductVersion;copyright=$v.LegalCopyright}|ConvertTo-Json -Compress`],{encoding:'utf8',windowsHide:true,timeout:60000});
+  let details=null;try{details=JSON.parse(info.stdout);}catch{}
+  const pkg=require(path.join(root,'package.json'));
+  record('Talby.exe carries its product name, company and version in Windows file properties',details&&details.product==='Talby'&&Boolean(details.company)&&details.productVersion===pkg.version&&/^\d+\.\d+\.\d+\.\d+$/.test(details.fileVersion||''),details||{stderr:(info.stderr||'').slice(-200)});
   record('Installing does not create user data before the first start',!fs.existsSync(path.join(standardProfile,'talby.json')));
 
   // 1b. The bundled voice runtime starts from the install folder (decoder, speech import, VAD, audio devices).
