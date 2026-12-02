@@ -2,7 +2,7 @@
 
 Single source of truth for release readiness. Re-scored 02 December 2026 against r7.3 on GitHub (1.0.0-rc.47-dev.23). The CSV next to this file holds the same rows for sorting.
 
-**330 items.** Verified: 149, Implemented: 127, In progress: 5, Not started: 11, Blocked: 38.
+**330 items.** Verified: 150, Implemented: 127, In progress: 5, Not started: 10, Blocked: 38.
 
 **Readiness score:** 73% overall, 84% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 42, of which Blocked 9 (owner or guardian actions).
 
@@ -10,7 +10,7 @@ Single source of truth for release readiness. Re-scored 02 December 2026 against
 |---|---|---|---|---|---|
 | P0 | 82 | 30 | 3 | 0 | 9 |
 | P1 | 58 | 74 | 2 | 3 | 6 |
-| P2 | 9 | 23 | 0 | 8 | 23 |
+| P2 | 10 | 23 | 0 | 7 | 23 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
 
@@ -18,8 +18,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 ## Changes in this re-score (r7.3 on GitHub (1.0.0-rc.47-dev.23))
 
-- CAT-A119: Implemented → Verified
-- CAT-A120: Implemented → Verified
+- CAT-A184: Implemented → Verified
 
 
 ## Repository & source control
@@ -469,7 +468,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A181 | Create a presentation (e.g. "Turn this research into a professional presentation.") | P1 | Implemented | tests/deliverables.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | PowerPoint (.pptx) with a Talby-styled cover and one slide per section, built on this PC from the AI's outline. No images or speaker notes yet. Opened in LibreOffice; live PowerPoint check pending. |
 | CAT-A182 | Project roadmap (e.g. "Create a roadmap for this project.") | P1 | Implemented | tests/planning.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Drafted as text in the chat (not a Gantt chart or file). Describe the project or ask about a file first. Quality not benchmarked. |
 | CAT-A183 | Notes into a project plan (e.g. "Convert these notes into tasks, owners, milestones, and dependencies.") | P1 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Language model on pasted notes; no structured file. |
-| CAT-A184 | Market research report (e.g. "Research this market and produce a detailed report with evidence.") | P2 | Not started | registry: NOT STARTED |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
+| CAT-A184 | Market research report (e.g. "Research this market and produce a detailed report with evidence.") | P2 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test): “Research the electric scooter market and produce a detailed report with evidence” saves a cited Markdown report from live Wikipedia sources; no paid market data |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A185 | Brief from multiple files (e.g. "Use these documents to create one consolidated project brief.") | P1 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Folder brief: up to eight notes into a cited PDF. |
 | CAT-A186 | Workflow across applications (e.g. "Review these project documents, update the project task list, and prepare a status report.") | P2 | Not started | registry: NOT STARTED |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A187 | Multi-step browser workflow (e.g. "Research these options, compare them, and prepare the final information in a document.") | P2 | Not started | registry: NOT STARTED |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
