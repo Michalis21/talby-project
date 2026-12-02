@@ -50,7 +50,7 @@ const morph=window.TalbyPillMorph.create({element:pillEl,surface:$('pill-surface
 function desiredWidth(view){
   if(view.compact)return currentMini?Math.max(92,Math.ceil(46+$('pill-mini').getBoundingClientRect().width+30)):92;
   // A card sets its own comfortable width; long or list-like results take the full width.
-  if(currentCard)return ['timer','writing','steps'].includes(currentCard.type)&&(view.text||'').length<60?300:364;
+  if(currentCard)return ['timer','writing','steps','answer','done','define'].includes(currentCard.type)&&(view.text||'').length<60?300:364;
   return !view.text?224:view.text.length<42?280:364;
 }
 function scheduleSize(){
