@@ -2,15 +2,15 @@
 
 Single source of truth for release readiness. Re-scored 02 December 2026 against r7.3 on GitHub (1.0.0-rc.47-dev.23). The CSV next to this file holds the same rows for sorting.
 
-**330 items.** Verified: 147, Implemented: 129, In progress: 5, Not started: 11, Blocked: 38.
+**330 items.** Verified: 149, Implemented: 127, In progress: 5, Not started: 11, Blocked: 38.
 
-**Readiness score:** 72% overall, 84% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 42, of which Blocked 9 (owner or guardian actions).
+**Readiness score:** 73% overall, 84% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 42, of which Blocked 9 (owner or guardian actions).
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
 | P0 | 82 | 30 | 3 | 0 | 9 |
 | P1 | 58 | 74 | 2 | 3 | 6 |
-| P2 | 7 | 25 | 0 | 8 | 23 |
+| P2 | 9 | 23 | 0 | 8 | 23 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
 
@@ -18,7 +18,8 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 ## Changes in this re-score (r7.3 on GitHub (1.0.0-rc.47-dev.23))
 
-- CAT-A151: Implemented → Verified
+- CAT-A119: Implemented → Verified
+- CAT-A120: Implemented → Verified
 
 
 ## Repository & source control
@@ -383,8 +384,8 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A116 | Extract information from a page (e.g. "Find the price and release date on this page.") | P2 | Implemented | Same page-question path; the prompt requires prices, dates and numbers quoted exactly as the page writes them, or "The page doesn't say" (tests/page-questions.test.cjs) |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A117 | Compare webpages (e.g. "Compare these three products.") | P2 | Implemented | Compare open pages (browser-capture mode compare): pins every open Talby Chrome page, reads each, your AI writes one line per aspect with sources; private pages on-device only (tests/compare-pages.test.cjs) |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A118 | Summarize all tabs (e.g. "Summarize everything I have open.") | P2 | Implemented | Summarize all open tabs (mode tabs): one or two sentences per page with sources; key-line fallback without AI (tests/compare-pages.test.cjs) |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
-| CAT-A119 | Search browser history (e.g. "Find the website I visited last week about AI.") | P2 | Implemented | History search (src/core/browser-history.cjs): reads a private copy of Chrome, Edge and Brave history with SQLite, understands remembered times, opens one clear match or lists links; real-app smoke reads a fixture History in Electron (tests/browser-history.test.cjs) |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
-| CAT-A120 | Search bookmarks (e.g. "Find my saved design references.") | P2 | Implemented | src/core/site-finder.cjs (PR #22): "find my saved design references" lists matching Chrome, Edge and Brave bookmarks by title, site and folder, read locally; opens nothing (tests/site-finder.test.cjs) |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
+| CAT-A119 | Search browser history (e.g. "Find the website I visited last week about AI.") | P2 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test): “Find the website I visited last week about Electron” reads a Chrome History database through the packaged app’s node:sqlite and lists only the matching pages |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
+| CAT-A120 | Search bookmarks (e.g. "Find my saved design references.") | P2 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test): “Find my saved design references” searches Chrome bookmarks including folder names and opens nothing |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A121 | Manage tabs (e.g. "Close the tabs I no longer need.") | P2 | Implemented | Tab tools for Talby Chrome (src/core/tab-tools.cjs): tidy, duplicates, close by name, close others, switch; exact tabs in the review, pinned, Chrome tab list read back, last tab never closed (tests/tab-tools.test.cjs) |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A122 | Group tabs (e.g. "Group all my Talby research tabs together.") | P2 | Not started | registry: NOT STARTED |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A123 | Extract an article's key points (e.g. "Read this article and give me its main arguments.") | P2 | Implemented | "Read this article and …" goes to the page-question path with the article as the only source (tests/page-questions.test.cjs) |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
