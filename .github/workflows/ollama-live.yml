@@ -1,7 +1,7 @@
 name: Ollama engine (Windows, live)
 
 # Installs the current Ollama for Windows the way a person would (OllamaSetup.exe, silent),
-# pulls two small chat models and one embedding model, and checks Talby's Ollama engine
+# pulls two small chat models (qwen2.5 1.5B and 0.5B) and one embedding model, and checks Talby's Ollama engine
 # end to end against the real server: detection, automatic model choice, warm-up, streamed
 # answers, follow-up context, usage records, cancel, planning JSON, a deleted model and a
 # refused cloud model (AI-012). Models are cached between runs.
@@ -54,7 +54,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.ollama/models
-          key: ollama-models-qwen2.5-0.5b-smollm2-135m-all-minilm-v1
+          key: ollama-models-qwen2.5-1.5b-0.5b-all-minilm-v1
       - name: Start the Ollama server and pull the models
         shell: pwsh
         run: |
@@ -62,8 +62,8 @@ jobs:
           $deadline = (Get-Date).AddSeconds(60)
           while ((Get-Date) -lt $deadline) { try { Invoke-RestMethod 'http://127.0.0.1:11434/api/version' | Out-Null; break } catch { Start-Sleep -Milliseconds 500 } }
           ollama --version
+          ollama pull qwen2.5:1.5b
           ollama pull qwen2.5:0.5b
-          ollama pull smollm2:135m
           ollama pull all-minilm
           ollama list
       - name: Check Talby's Ollama engine live

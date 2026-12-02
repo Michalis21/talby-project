@@ -1,14 +1,14 @@
 'use strict';
 // Live check of Talby's Ollama engine (AI-012) against a real Ollama server on this machine.
 // Needs Ollama running on 127.0.0.1:11434 with at least two chat models of different sizes
-// and one embedding-only model (CI pulls qwen2.5:0.5b, smollm2:135m and all-minilm).
+// and one embedding-only model (CI pulls qwen2.5:1.5b, qwen2.5:0.5b and all-minilm).
 // Usage: node scripts/ollama-live-check.cjs [--json report.json] [--expect-best name] [--removable name] [--embedding name]
 const fs=require('node:fs');
 const {OllamaAI,detect,bestModel,ORIGIN}=require('../src/core/ollama.cjs');
 const {compactCatalog,proposalSchema,parseProposal}=require('../src/core/agent-plan.cjs');
 
 const arg=(name,fallback)=>{const i=process.argv.indexOf(name);return i>0&&process.argv[i+1]?process.argv[i+1]:fallback;};
-const reportFile=arg('--json',null),expectBest=arg('--expect-best','qwen2.5:0.5b'),removable=arg('--removable','smollm2:135m'),embedding=arg('--embedding','all-minilm:latest');
+const reportFile=arg('--json',null),expectBest=arg('--expect-best','qwen2.5:1.5b'),removable=arg('--removable','qwen2.5:0.5b'),embedding=arg('--embedding','all-minilm:latest');
 const results=[];let failed=0;
 const check=(label,ok,detail='')=>{results.push({label,ok:!!ok,detail:String(detail).slice(0,300)});if(!ok)failed++;console.log((ok?'PASS ':'FAIL ')+label+(detail?' · '+String(detail).replace(/\s+/g,' ').slice(0,200):''));};
 const secs=start=>((performance.now()-start)/1000).toFixed(2)+' s';
@@ -61,13 +61,13 @@ const secs=start=>((performance.now()-start)/1000).toFixed(2)+' s';
   const steps=parseProposal(raw);
   check('A plan request returns JSON that matches Talby’s action schema',parsed&&Array.isArray(parsed.steps),`${String(raw).slice(0,120)} · ${secs(t)}${steps?' · validated '+steps.map(s=>s.type).join(', '):' · no runnable step (small model)'}`);
 
-  // 9. A model removed while chosen gives a plain answer, not a crash.
+  // 9. A model removed while chosen gives a plain answer, not a crash, and Automatic moves to the best model left.
   ai.setModel(removable);
   const deleted=await fetch(ORIGIN+'/api/delete',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:removable})});
   let removedMessage='';try{await ai.ask('Say hi.',[],undefined,{},undefined,{});}catch(error){removedMessage=error.message;}
   check('A model deleted in Ollama says so and asks for another',deleted.ok&&removedMessage==='This Ollama model is no longer installed. Choose another model.',removedMessage);
   await ai.refresh();
-  check('After a refresh the deleted model is gone from the list',!ai.models.some(m=>m.name===removable)&&!ai.installed(),ai.models.map(m=>m.name).join(', '));
+  check('After a refresh the deleted model is gone and Automatic moves to the best model left',!ai.models.some(m=>m.name===removable)&&ai.model===expectBest&&ai.installed(),ai.models.map(m=>m.name).join(', ')+' · now '+ai.model);
 
   // 10. Remote models are refused even if named directly.
   let refused='';try{ai.setModel('gpt-oss:120b-cloud');await ai.ask('hi',[],undefined,{},undefined,{});}catch(error){refused=error.message;}
