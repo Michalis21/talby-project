@@ -1,16 +1,16 @@
 # Talby release-readiness master register
 
-Single source of truth for release readiness. Re-scored 01 December 2026 against r7.3 on GitHub (1.0.0-rc.47-dev.23). The CSV next to this file holds the same rows for sorting.
+Single source of truth for release readiness. Re-scored 02 December 2026 against r7.3 on GitHub (1.0.0-rc.47-dev.23). The CSV next to this file holds the same rows for sorting.
 
-**330 items.** Verified: 95, Implemented: 180, In progress: 4, Not started: 13, Blocked: 38.
+**330 items.** Verified: 95, Implemented: 181, In progress: 4, Not started: 12, Blocked: 38.
 
-**Readiness score:** 67% overall, 80% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 56, of which Blocked 9 (owner or guardian actions).
+**Readiness score:** 68% overall, 80% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 56, of which Blocked 9 (owner or guardian actions).
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
 | P0 | 68 | 44 | 3 | 0 | 9 |
 | P1 | 20 | 112 | 1 | 4 | 6 |
-| P2 | 7 | 24 | 0 | 9 | 23 |
+| P2 | 7 | 25 | 0 | 8 | 23 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
 
@@ -18,7 +18,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 ## Changes in this re-score (r7.3 on GitHub (1.0.0-rc.47-dev.23))
 
-- CAT-A121: Not started → Implemented
+- CAT-A129: Not started → Implemented
 
 
 ## Repository & source control
@@ -393,7 +393,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A126 | Cited research summary (e.g. "Create a research brief with source links.") | P2 | Verified | src/core/research.cjs (PR #15): brief with [n] citations and source links; live on Windows CI, 4 sources in under 1 s |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A127 | Compare competing products (e.g. "Compare these companies by features, pricing, and limitations.") | P2 | Implemented | "Compare these companies by features, pricing and limitations" compares the open pages by exactly those aspects (tests/compare-pages.test.cjs) |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A128 | Fill in a web form (e.g. "Fill in this form using the information I provided.") | P2 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | One approved field at a time through the Chrome bridge; no multi-field fill. |
-| CAT-A129 | Review a form before submission (e.g. "Show me everything you entered before I submit it.") | P2 | Not started | registry: NOT STARTED |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
+| CAT-A129 | Review a form before submission (e.g. "Show me everything you entered before I submit it.") | P2 | Implemented | Form review (src/core/form-review.cjs): “show me everything you entered before I submit” reads the focused form on the Talby Chrome page through the sealed page inspector, lists each field, flags empty required fields and the page’s own validation messages, keeps password/card/code values on the page, and never submits; checked on a real page in Chrome by scripts/form-review-dom-check.cjs (tests/form-review.test.cjs) |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A130 | Download a public file (e.g. "Download the PDF from this page.") | P2 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | "Save this page as PDF" only. |
 | CAT-A131 | Research report with sources (e.g. "Research this topic and create a detailed report with sources.") | P2 | Verified | Research report (PR #20): up to six Wikipedia sources, AI-written sections with [n] citations, saved as a new Markdown file in Documents\Talby reports and read back; live check added (tests/research.test.cjs) |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 
