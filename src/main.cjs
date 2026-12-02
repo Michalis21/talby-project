@@ -1926,7 +1926,7 @@ app.whenReady().then(async()=>{
           await command('Find my saved design references.');marks=currentChat().messages.at(-1).text;}
         finally{process.env.LOCALAPPDATA=saved;fs.rmSync(fake,{recursive:true,force:true});}
         assert('“Find the website I visited last week about Electron” reads real Chrome history and lists only the matching pages (CAT-A119) · '+(history.split('\n')[0]||'').slice(0,90),
-          /^2 pages you visited .* match “electron”/.test(history)&&history.includes('https://www.electronjs.org/blog/electron-45-0')&&history.includes('browser-window')&&!history.includes('open-meteo'));
+          /^2 pages you visited .* match “electron”/.test(history)&&/\]\(https:\/\/www\.electronjs\.org\/blog\/electron-45-0\)/.test(history)&&/\]\(https:\/\/www\.electronjs\.org\/docs\/latest\/api\/browser-window\)/.test(history)&&!/open-meteo/.test(history));
         assert('“Find my saved design references” searches real Chrome bookmarks, folders included, and opens nothing (CAT-A120) · '+(marks.split('\n')[0]||'').slice(0,90),
           /^One bookmark matches “design references”/.test(marks)&&marks.includes('typescale.com · Design')&&!/pasta/i.test(marks));}
       {await command('How much battery do I have?');const said=currentChat().messages.at(-1).text;
