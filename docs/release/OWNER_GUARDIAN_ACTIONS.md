@@ -2,14 +2,16 @@
 
 Everything Claude could do without you is done (see FINAL_REPORT.md). These are the steps only a person can do. They are in priority order. Each says who must do it, where to go, and what to send back.
 
+**Talby costs you nothing to run.** Every step below has a free route. Steps that would cost money are marked *not needed while Talby is free*.
+
 **Never paste passwords, API keys or card details into the chat.** When a step creates a secret, keep it in a password manager. I will tell you where to paste it yourself.
 
 ---
 
 ## A. Things you (Mike) can do yourself
 
-### A-1. Create the Talby code repository ✅ Done (1 Dec)
-The code is in the private repository **Michalis21/talby-project**. Every change arrives as a pull request and is tested in the cloud on Windows and Linux before it's merged, so your PC no longer needs to be on. The cloud also builds the Windows helpers and the installer, then installs it on a clean Windows account and checks it. You don't need to do anything here.
+### A-1. Create the Talby code repository ✅ Done (1 Dec, public since 2 Dec)
+The code is in the repository **Michalis21/talby-project**. It became public on 2 Dec because private repositories only get 2,000 free cloud-test minutes a month and Talby's Windows tests used them up; public repositories get unlimited free minutes. Public doesn't mean open source: with no licence file, all rights stay with you, and nobody may reuse the code. No keys or passwords are in it. One optional 2-minute step, now free because the repository is public: **Settings → Rules → Rulesets → New branch ruleset**, target the default branch, tick **Require a pull request before merging** and **Require status checks to pass**, and save. Then nobody (me included) can change `main` without passing tests. Every change arrives as a pull request and is tested in the cloud on Windows and Linux before it's merged, so your PC no longer needs to be on. The cloud also builds the Windows helpers and the installer, then installs it on a clean Windows account and checks it. You don't need to do anything here.
 
 ### A-2. Let me see your Vercel projects (2 minutes, when you're at the computer)
 Why: the website should get a private Preview link before it goes public. My Vercel connection can sign in but your team "librys" has not approved it yet.
@@ -85,30 +87,25 @@ Why: under GDPR someone must be the "data controller" named in the privacy polic
 
 Send back: the legal name to show as the controller, the minimum age, and links to the published privacy policy and terms (I'll then add them to the app, the website and the Stripe portal).
 
-### B-2. AI provider accounts (for cloud answers)
-Why: Talby's cloud AI has never answered a real question because there are no API keys. Consumer subscriptions (ChatGPT Plus, Claude Pro) don't count.
-1. Anthropic: **https://console.anthropic.com** → sign up → **Billing** → add a card → set a **monthly spend limit** (start with €20) → **API Keys** → **Create key**, name it `talby-staging`.
-2. OpenAI: **https://platform.openai.com** → sign up → **Settings → Billing** → add a card and a **usage limit** (€20) → **API keys** → **Create new secret key**, name `talby-staging`.
-3. Gemini is optional. Only add it after B-1, because Google's API terms have age and commercial-use conditions.
-4. Save both keys in a password manager. Do **not** send them to me.
+### B-2. AI provider accounts — *not needed while Talby is free*
+Talby answers on the PC first (on-device AI) and, for hard questions, through each person's own free OpenRouter sign-in (C-5). Neither costs you anything, and nobody needs your API keys. Paid Anthropic or OpenAI keys only matter if you ever sell a premium cloud plan.
 
-Send back: "Keys ready (Anthropic, OpenAI)". I'll tell you exactly where to paste them once hosting (B-3) exists.
+### B-3. Hosting — *not needed while Talby is free*
+Talby runs entirely on the person's PC; there is no Talby server to pay for. The free routes are:
+- **Downloads and updates:** GitHub Releases on the public repository (B-6), free and unlimited.
+- **Website:** GitHub Pages from the same repository, free (`https://michalis21.github.io/talby-project/`), or Vercel's free Hobby plan while Talby earns no money.
+- **Sign-in:** Firebase's free tier already covers it.
+A paid host and domain only matter for a paid premium plan later.
 
-### B-3. Hosting for the Talby service (about €5–25 a month)
-Why: accounts, cloud AI and payments run on a small server that doesn't exist yet. The website also needs a commercial plan, because Vercel's free Hobby plan is for non-commercial use.
-1. Pick a host for the Node service (for example Render, Fly.io or Railway). Create an account with a card.
-2. When Talby launches commercially, upgrade Vercel at **https://vercel.com/account/plans** to **Pro**.
-3. Buy a domain (for example `talby.app`, if it's available) at a registrar.
+### B-4. Make Windows trust the installer, for free (guardian, about an evening)
+Why: without a signature, SmartScreen warns every new user, and many give up. Certificates cost €100–300 a year, but there is a free route.
+1. **Microsoft Store (free, recommended).** Since September 2025 individual developers register for free. Store apps are signed by Microsoft, so there's no SmartScreen warning, and the Store delivers updates on its own. The account holder signs Microsoft's developer agreement, which is a contract, so your guardian registers at **https://developer.microsoft.com/microsoft-store/register** (choose *Individual*), with you helping.
+2. In Partner Center, reserve the name **Talby** and send me the three values under **Product identity** (Package/Identity/Name, Publisher and Publisher display name). They aren't secrets. I'll make the cloud build a Store package with them.
+3. Until then, the installer from GitHub stays unsigned: people choose **More info → Run anyway**, as now.
 
-Send back: the host's name, "account created", and the domain. I'll prepare the deployment settings. You paste the secrets into the host's **Environment variables** page yourself.
+Paid alternatives (only if you ever want to sell outside the Store): Microsoft Artifact Signing (about $10 a month, needs a company) or an OV certificate (Certum, SSL.com).
 
-### B-4. Code-signing certificate (so Windows trusts the installer)
-Why: without it, Windows SmartScreen warns every new user, and many will give up.
-1. If you created a company in B-1: use **Microsoft Artifact Signing** (formerly Azure Trusted Signing) at **https://learn.microsoft.com/azure/trusted-signing/** (about $10 a month; requires identity validation of the organisation).
-2. Otherwise: buy an OV code-signing certificate for an individual from a certificate authority (for example Certum or SSL.com), which will verify the guardian's identity.
-3. Check current eligibility for Greece on the provider's page before paying.
-
-Send back: which option you chose, and "certificate ready". I'll set up signing so the key is never shared in chat.
+Send back: "Store account ready" and the three Product identity values.
 
 ### B-5. Live payments (last, only after B-1 to B-3)
 Why: Premium is ready in test mode. Real money needs an adult-owned Stripe account with business and bank details.
@@ -119,10 +116,10 @@ Send back: "Stripe activated".
 
 ### B-6. Choose where updates and feedback go (with A-7)
 Why: automatic updates need a web address that serves the installer and its signed `latest.json`, and "Send feedback" needs an email address or form. I won't invent either.
-1. Decide the update address (for example a GitHub Releases page of the private repo made public for downloads only, or the Talby website on Vercel at `https://<site>/updates/`). It must start with https.
+1. **Free route (recommended):** GitHub Releases on the now-public repository. The update address is `https://github.com/Michalis21/talby-project/releases/latest/download/`. For each version you (or I, after you approve it) publish a release with `Talby-Setup-<version>.exe` and the `latest.json` signed with your key from A-7. Nothing to pay and no server to run.
 2. ~~Decide the feedback email~~ **Done 29 Nov:** Talby's email is librys2026@gmail.com (feedback, support and contact). It is in `src/release-config.json` and in the privacy and terms drafts.
 
-Send back: the update address. I'll put it in `src/release-config.json` with the public key from A-7.
+Send back: "Use GitHub Releases" (or another https address). I'll put it in `src/release-config.json` with the public key from A-7.
 
 ### B-7. Review the privacy policy and terms drafts
 Why: needed before any public release. The drafts are `PRIVACY_POLICY_DRAFT.md` and `TERMS_OF_USE_DRAFT.md` in `talby-release`. They describe how Talby really handles data, but every `[[…]]` (who is responsible, contact, minimum age, refunds, liability, law) needs you and a lawyer. Nothing is published, and the installer asks no one to accept anything until you approve.
@@ -138,7 +135,7 @@ Send back: "approved" with your changes, or the lawyer's version.
 | C-1 | Google OAuth consent screen with app name, logo, privacy policy URL | https://console.cloud.google.com/apis/credentials/consent?project=talby-42614 | Guardian | Sign-in screen shows "Talby" properly; required for calendar or Gmail later | Days to weeks for verification |
 | C-2 | Google verification for Calendar and Gmail (Gmail needs a paid security assessment) | same page → **Data access** | Guardian | Calendar and email actions are blocked until then | Weeks |
 | C-3 | Microsoft Entra app registration + publisher verification | https://entra.microsoft.com → App registrations | Guardian | Outlook and Microsoft calendar | Weeks |
-| C-4 | Chrome Web Store developer account (one-time $5) | https://chrome.google.com/webstore/devconsole | Guardian | Publish the Talby Chrome extension | Days for review |
+| C-4 | Chrome Web Store developer account (one-time $5, *optional*: the Talby extension can also be loaded from the Talby folder for free) | https://chrome.google.com/webstore/devconsole | Guardian | Publish the Talby Chrome extension | Days for review |
 | C-5 | Test "Connect free AI" (r6.0): sign in with a free OpenRouter account inside Talby and press Authorize. Don't buy credits | https://openrouter.ai (Talby opens it) | Mike, with guardian OK (it accepts OpenRouter's terms) | Free cloud answers for hard questions. Without it Talby answers on this PC | 5 minutes |
 
 Send back for each: "done" plus any app ID the page shows (IDs are not secrets).
@@ -149,9 +146,9 @@ Send back for each: "done" plus any app ID the page shows (IDs are not secrets).
 
 - **D-1.** Figma: your seat is "View", so I can read but not create designs. A paid Figma edit seat would let me keep a Figma copy of the design system. Not needed for launch.
 - **D-2.** Delete the old copies `C:\Talby-dev` and `C:\Talby-backup` (all files are safely on D:). Only if you want the space.
-- **D-3.** Microsoft Store listing (needs a Partner Center account).
+- **D-3.** Microsoft Store listing: now part of B-4, because it's the free way to a trusted installer.
 - **D-4.** Linear or Notion, if you want the task list there instead of `RELEASE_READINESS_MASTER.md`.
 
 ---
 
-**What "publish ready" needs:** A-1, A-3, A-4, B-1, B-4 and B-7 are the minimum for a free, local-only public release (the installer is built and was tested on your PC with r6.4). Cloud AI adds B-2 and B-3. Paid Premium adds B-5 and C-1.
+**What "publish ready" needs:** A-1, A-3, A-4, B-1, B-4 and B-7 are the minimum for a free, local-only public release, and none of them costs money. A-7 and B-6 add free automatic updates. B-2, B-3 and B-5 only matter for a paid premium plan, which Talby doesn't need.
