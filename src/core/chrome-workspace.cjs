@@ -72,7 +72,7 @@ class ChromeWorkspace extends EventEmitter{
           this.pipe=null;this.suspend();
           if(wasActive)this.emit('ended');
         });
-        const version=await pipe.send('Browser.getVersion');
+        const version=await pipe.send('Browser.getVersion',{},undefined,undefined,30000);
         const {targetInfos}=await pipe.send('Target.getTargets');
         const initial=targetInfos.find(tab=>tab.type==='page'&&tab.url==='about:blank'&&!tab.subtype);
         if(!/^Chrome\/\d/.test(version.product)||!initial?.browserContextId)throw new Error('Talby could not verify its own Chrome window.');

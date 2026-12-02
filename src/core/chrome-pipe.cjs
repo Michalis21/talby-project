@@ -38,7 +38,8 @@ class ChromePipe extends EventEmitter{
       }catch{this.end();return;}
     }
   }
-  send(method,params={},sessionId,signal){
+  // The first answer can take longer: Chrome's cold start on a slow or freshly set up PC.
+  send(method,params={},sessionId,signal,timeoutMs=5500){
     if(signal?.aborted)return Promise.reject(signal.reason);
     if(this.closed||!this.input||this.pending.size>=16)return Promise.reject(new Error('The Talby Chrome workspace is unavailable.'));
     const id=++this.sequence;
@@ -49,7 +50,7 @@ class ChromePipe extends EventEmitter{
         signal?.removeEventListener('abort',abort);
         if(error)reject(error);else resolve(result);
       };
-      const timeout=setTimeout(()=>finish(new Error('Chrome did not answer in time.')),5500);
+      const timeout=setTimeout(()=>finish(new Error('Chrome did not answer in time.')),timeoutMs);
       timeout.unref();
       this.pending.set(id,{finish});
       const abort=()=>finish(signal.reason);
