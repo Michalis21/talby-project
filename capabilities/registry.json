@@ -1591,7 +1591,7 @@
       "name": "Open a file",
       "difficulty": 1,
       "permission": "privacy",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Open my latest presentation."
@@ -1605,12 +1605,13 @@
         "op": "open",
         "kind": "presentation"
       },
-      "limitations": "Opens documents, media and images in connected folders with their usual app. Never opens programs, scripts or shortcuts. Live Windows check pending.",
+      "limitations": "Opens documents, media and images in connected folders with their usual app. Never opens programs, scripts or shortcuts. Checked on a real Windows PC: a .txt opens in Notepad.",
       "dependencies": [
         "Connected folder"
       ],
       "evidence": [
-        "tests/file-operations.test.cjs"
+        "tests/file-operations.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -1638,7 +1639,7 @@
       "name": "Reveal a file in its folder",
       "difficulty": 1,
       "permission": "privacy",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Show me where report.pdf is stored."
@@ -1652,12 +1653,13 @@
         "op": "reveal",
         "name": "report.pdf"
       },
-      "limitations": "Talby can't see a file you've selected yet, so name it (\"Rename budget.xlsx…\"); for \"this file\" it asks which one. Opens File Explorer at the file. Live Windows check pending.",
+      "limitations": "Talby can't see a file you've selected yet, so name it (\"Rename budget.xlsx…\"); for \"this file\" it asks which one. Opens File Explorer at the file. Checked on a real Windows PC. “Show report.pdf in its folder”, “Open the folder that has report.pdf” and “Which folder is report.pdf in?” work too.",
       "dependencies": [
         "Connected folder"
       ],
       "evidence": [
-        "tests/file-operations.test.cjs"
+        "tests/file-operations.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -4341,7 +4343,7 @@
       "name": "Create a spreadsheet",
       "difficulty": 3,
       "permission": "modify",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Turn this information into a structured spreadsheet.",
@@ -4352,10 +4354,11 @@
         ]
       },
       "expect": null,
-      "limitations": "From a CSV/TSV in a connected folder Talby builds the .xlsx itself (no AI). From a description, the AI writes the table and Talby saves it. New file only, read back to confirm. Live Excel check pending.",
+      "limitations": "From a CSV/TSV in a connected folder Talby builds the .xlsx itself (no AI). From a description, the AI writes the table and Talby saves it. New file only, read back to confirm. The CSV route is checked on a real Windows PC by reading the saved .xlsx back; opening it in Excel itself is not checked.",
       "dependencies": [],
       "evidence": [
-        "tests/deliverables.test.cjs"
+        "tests/deliverables.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {

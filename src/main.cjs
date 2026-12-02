@@ -2046,7 +2046,21 @@ app.whenReady().then(async()=>{
           assert('“Number the photos in Holiday” previews first, renames only on “Go ahead”, and undo puts the names back (CAT-A072)',previewed&&numbered&&restored);
           await command('Sort Holiday by type.');await command('Go ahead');const sorted=fs.existsSync(path.join(trip,'Images','beach.png'))&&fs.existsSync(path.join(trip,'PDFs','plan.pdf'));
           await command('Undo the last file change');
-          assert('“Sort Holiday by type” files pictures, documents and PDFs into folders, and undo leaves the folder exactly as it was (CAT-A071)',sorted&&list()===before);}}
+          assert('“Sort Holiday by type” files pictures, documents and PDFs into folders, and undo leaves the folder exactly as it was (CAT-A071)',sorted&&list()===before);}
+        // Open a file, show it in File Explorer, and turn a table into Excel, checked on the real desktop (CAT-A063, CAT-A065, CAT-A177).
+        {const windows=async()=>{try{return (await systemHost.call({action:'apps'},{timeout:3000}))?.windows||[];}catch{return [];}};
+          const appear=async test=>{const end=Date.now()+10000;while(Date.now()<end){const found=(await windows()).find(test);if(found)return found;await new Promise(r=>setTimeout(r,400));}return null;};
+          const close=async w=>{if(w)try{await systemHost.call({action:'window',op:'close',target:{handle:w.handle,pid:w.pid},talbyPid:process.pid},{timeout:5000});}catch{}};
+          const seen=w=>w?`${w.app} “${w.title}”`:'no window';
+          fs.writeFileSync(at('readme.txt'),'Opened by Talby');
+          await command('Open readme.txt');const openReply=last();const pad=await appear(w=>/notepad/i.test(w.app)&&/readme/i.test(w.title));await close(pad);
+          await command('Show readme.txt in its folder');const showReply=last();const explorer=await appear(w=>/^explorer$/i.test(w.app)&&w.title.includes('Connected project'));await close(explorer);
+          assert('“Open readme.txt” opens it in Notepad and “Show readme.txt in its folder” opens File Explorer at it (CAT-A063, CAT-A065) · '+seen(pad)+' · '+seen(explorer),
+            /^Opened readme\.txt/.test(openReply)&&/Opened it in File Explorer/.test(showReply)&&!!pad&&!!explorer);
+          await command('Turn report.csv into an Excel spreadsheet');const made=/Made “([^”]+\.xlsx)”/.exec(last())?.[1];let sheet='';
+          try{const {readZip,entryData}=require('./core/zip.cjs');const bytes=fs.readFileSync(at(made));sheet=readZip(bytes).filter(e=>/\.xml$/.test(e.name)).map(e=>entryData(bytes,e).toString('utf8')).join('');}catch{}
+          assert('“Turn report.csv into an Excel spreadsheet” saves a real .xlsx with the rows and working Total formulas (CAT-A177) · '+(made||'no file'),
+            !!made&&sheet.includes('Two')&&/<f>SUM\(/.test(sheet)&&fs.readFileSync(at('report.csv'),'utf8')==='Item,Value\nOne,12\nTwo,8');}}
       await main.webContents.executeJavaScript(`window.TalbyAccess.open().then(()=>{document.querySelector('[id^="access-revoke-"]').click();return new Promise((resolve,reject)=>{const end=performance.now()+3000;function check(){if(!document.querySelector('.access-folder'))resolve();else if(performance.now()>end)reject(new Error('Folder revocation did not render'));else requestAnimationFrame(check);}check();});})`);
       let revokedRead=false;try{await command('Read "report.csv" from "Smoke Project"');}catch(error){revokedRead=error.message.includes('Connect that folder');}assert('Remove access revokes later commands and clears the cached selection',revokedRead&&selectedFile===null&&folderAccess.peek(memoryScope()).folders.length===0&&fs.existsSync(path.join(folderRoot,'native-note.txt')));await main.webContents.executeJavaScript(`document.getElementById('modal').close()`);
       await require('./dev/browser-smoke.cjs')({bridge:browserBridge,main,profile:app.getPath('userData'),command,snapshot,assert,

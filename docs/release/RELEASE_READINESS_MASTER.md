@@ -2,14 +2,14 @@
 
 Single source of truth for release readiness. Re-scored 02 December 2026 against r7.3 on GitHub (1.0.0-rc.47-dev.23). The CSV next to this file holds the same rows for sorting.
 
-**330 items.** Verified: 140, Implemented: 136, In progress: 5, Not started: 11, Blocked: 38.
+**330 items.** Verified: 143, Implemented: 133, In progress: 5, Not started: 11, Blocked: 38.
 
 **Readiness score:** 72% overall, 83% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 44, of which Blocked 9 (owner or guardian actions).
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
 | P0 | 80 | 32 | 3 | 0 | 9 |
-| P1 | 53 | 79 | 2 | 3 | 6 |
+| P1 | 56 | 76 | 2 | 3 | 6 |
 | P2 | 7 | 25 | 0 | 8 | 23 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
@@ -18,10 +18,9 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 ## Changes in this re-score (r7.3 on GitHub (1.0.0-rc.47-dev.23))
 
-- CAT-A084: Implemented → Verified
-- CAT-A088: Implemented → Verified
-- CAT-A089: Implemented → Verified
-- CAT-A090: Implemented → Verified
+- CAT-A063: Implemented → Verified
+- CAT-A065: Implemented → Verified
+- CAT-A177: Implemented → Verified
 
 
 ## Repository & source control
@@ -315,9 +314,9 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A060 | Find a file by type (e.g. "Find all PDFs in my Downloads folder.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder with organize access, every result read back from disk: “List the CSV files in Smoke Project” lists report.csv and nothing of another type (CSV, text and ZIP types added r7.3) |  | Live run on Windows in EN and EL with permission prompt where relevant | Extension search inside connected folders, top level only. |
 | CAT-A061 | Find recently modified files (e.g. "Show me the files I edited yesterday.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder with organize access, every result read back from disk: “Show me the files I edited today” lists the file written moments earlier |  | Live run on Windows in EN and EL with permission prompt where relevant | Looks only in connected folders (up to 20,000 items, 6 levels deep); shows the newest 20. |
 | CAT-A062 | Find files by content (e.g. "Find the document that mentions the Talby roadmap.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder with organize access, every result read back from disk: “Find the document that mentions Agenda first” finds the file by what it says |  | Live run on Windows in EN and EL with permission prompt where relevant | Searches text, Markdown, CSV, JSON, Word and Excel files in connected folders (first 2,000 files). PDFs aren't searched yet. |
-| CAT-A063 | Open a file (e.g. "Open my latest presentation.") | P1 | Implemented | tests/file-operations.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Opens documents, media and images in connected folders with their usual app. Never opens programs, scripts or shortcuts. Live Windows check pending. |
+| CAT-A063 | Open a file (e.g. "Open my latest presentation.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder: “Open readme.txt” opens the real file and a Notepad window showing it appears |  | Live run on Windows in EN and EL with permission prompt where relevant | Opens documents, media and images in connected folders with their usual app. Never opens programs, scripts or shortcuts. Live Windows check pending. |
 | CAT-A064 | Preview a file (e.g. "Show me what's inside this PDF.") | P1 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Reads text, CSV, Word and Excel in connected folders. No PDF text yet. |
-| CAT-A065 | Reveal a file in its folder (e.g. "Show me where report.pdf is stored.") | P1 | Implemented | tests/file-operations.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Talby can't see a file you've selected yet, so name it ("Rename budget.xlsx…"); for "this file" it asks which one. Opens File Explorer at the file. Live Windows check pending. |
+| CAT-A065 | Reveal a file in its folder (e.g. "Show me where report.pdf is stored.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder: “Show readme.txt in its folder” opens a File Explorer window at the connected folder |  | Live run on Windows in EN and EL with permission prompt where relevant | Talby can't see a file you've selected yet, so name it ("Rename budget.xlsx…"); for "this file" it asks which one. Opens File Explorer at the file. Live Windows check pending. |
 | CAT-A066 | Create a folder (e.g. "Create a folder called Talby Research.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder with organize access, every result read back from disk: “Create a folder called Talby Research” makes the real folder |  | Live run on Windows in EN and EL with permission prompt where relevant | Inside a connected folder with Read & create access. Undo sends the empty folder to the Recycle Bin. |
 | CAT-A067 | Create a document (e.g. "Create a text file called meeting notes.") | P1 | Verified | “Create a text file called meeting notes” and “a note called … that says …” make a new plain text file in a connected folder: exclusive create, “(2)” instead of replacing, read back, undo to the Recycle Bin (tests/new-text-file.test.cjs); the native smoke creates one by voice-style command and reads the bytes back. |  | Live run on Windows in EN and EL with permission prompt where relevant | Creates new text files in folders granted create access; never overwrites. |
 | CAT-A068 | Rename a file (e.g. "Rename budget.xlsx to Final Budget.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder with organize access, every result read back from disk: “Rename meeting notes.txt to Agenda” renames it and keeps the extension and contents |  | Live run on Windows in EN and EL with permission prompt where relevant | Talby can't see a file you've selected yet, so name it ("Rename budget.xlsx…"); for "this file" it asks which one. Needs Read, create & organize access. Keeps the extension, never replaces a file, can be undone. |
@@ -464,7 +463,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
 | CAT-A176 | Professional document (e.g. "Create a polished document using these notes.") | P1 | Implemented | tests/deliverables.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Word (.docx) built on this PC from the AI's answer, with headings, lists and tables. Saved to a connected folder or through a Save dialog, read back to confirm, never overwriting. Opened with LibreOffice in testing; live Word check pending. |
-| CAT-A177 | Create a spreadsheet (e.g. "Turn this information into a structured spreadsheet.") | P1 | Implemented | tests/deliverables.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | From a CSV/TSV in a connected folder Talby builds the .xlsx itself (no AI). From a description, the AI writes the table and Talby saves it. New file only, read back to confirm. Live Excel check pending. |
+| CAT-A177 | Create a spreadsheet (e.g. "Turn this information into a structured spreadsheet.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder: “Turn report.csv into an Excel spreadsheet” saves a new .xlsx whose rows and SUM formulas are read back, and the CSV is unchanged |  | Live run on Windows in EN and EL with permission prompt where relevant | From a CSV/TSV in a connected folder Talby builds the .xlsx itself (no AI). From a description, the AI writes the table and Talby saves it. New file only, read back to confirm. Live Excel check pending. |
 | CAT-A178 | Spreadsheet with formulas (e.g. "Build a spreadsheet with working formulas and summary metrics.") | P1 | Implemented | tests/deliverables.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Total, Average, Min and Max rows use real SUM/AVERAGE/MIN/MAX formulas. Only a safe set of functions and plain cell references is written as formulas; links, web calls, DDE and other sheets are refused. Formulas computed correctly in LibreOffice; live Excel check pending. |
 | CAT-A179 | Analyze spreadsheet data (e.g. "Analyze this spreadsheet and identify important patterns.") | P1 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | CSV/TSV totals and folder reports; Excel read-only text. |
 | CAT-A180 | Charts from data (e.g. "Make a chart from sales.csv") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder, the new file decoded again from disk with Windows image code: “Make a chart from report.csv” saves a chart PNG of at least 600×300 beside the table |  | Live run on Windows in EN and EL with permission prompt where relevant | Bar chart from a CSV/TSV in a connected folder: a label column and up to 3 numeric columns, at most 24 bars, saved as a new PNG beside the file. Without a named data file Talby asks for one and never invents numbers. Rendering verified in Electron; live Windows check pending. |
