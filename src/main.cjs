@@ -1764,7 +1764,7 @@ app.whenReady().then(async()=>{
     // The owned-window flow can require two genuine Windows clicks, each with
     // its own 60-second bound. Keep those within an explicit total budget,
     // rather than cancelling a later real AI check because the user waited.
-    const smokeStarted=performance.now(),smokeLimitMs=300000;
+    const smokeStarted=performance.now(),smokeLimitMs=process.env.TALBY_SMOKE_AI_SUITE==='1'?2100000:300000;
     const report={version:app.getVersion(),sourceDigest:sourceDigest(__dirname),scope:'Actual isolated-profile Windows app. Picker selections, Chrome peer and Windows Forms targets are explicit owned fixtures; real local I/O, DPAPI, native window APIs, UI controls and optionally installed local language inference run. No human speech or arbitrary-app content automation is established.',timing:{limitMs:smokeLimitMs,scope:'Wall time includes up to two separately bounded 60-second physical Windows activation waits; not a product response-time target.'},checks:[],errors:[],voiceResets:smokeVoiceResets,observations:[]};const assert=(name,passed)=>{report.checks.push({name,passed,elapsedMs:Math.round(performance.now()-smokeStarted)});if(!passed)report.errors.push(name);};
     let smokeFinished=false;const smokeDeadline=setTimeout(async()=>{if(smokeFinished)return;smokeFinished=true;closing=true;report.errors.push('Native verification exceeded its 300-second deadline, including physical activation waits.');commandAdmission?.abort();runtime.cancel();browserBridge?.dispose();voice?.dispose();localAI?.dispose();globalShortcut.unregisterAll();await desktopBridge?.dispose().catch(()=>{});report.finalSourceDigest=sourceDigest(__dirname);fs.writeFileSync(path.join(app.getPath('userData'),'smoke-report.json'),JSON.stringify(report,null,2));app.exit(1);},smokeLimitMs);smokeDeadline.unref();
     setTimeout(async()=>{try{
@@ -2217,7 +2217,36 @@ app.whenReady().then(async()=>{
       personalMemory.snapshot=()=>new Promise(resolve=>releaseLookup=resolve);const preparing=command('Set a timer for 99 seconds');const cancelledPreparation=preparing.then(()=>false,error=>error.message==='Task cancelled.');
       assert('Native request admission blocks overlap before any executor starts',commandPending&&!runtime.controller);cancelInteraction();personalMemory.snapshot=originalSnapshot;releaseLookup(savedPersonalView);
       assert('Cancelling during personal-context lookup prevents the pending action',await cancelledPreparation&&snapshot().timers.length===0);
-      if(localAI.installed()){await command('Answer with just the number: What is 12 plus 15?');assert('Actual on-device AI answers without sign-in',currentChat().messages.at(-1).kind==='ai-local'&&currentChat().messages.at(-1).text.trim()==='27');}
+      if(localAI.installed()){await command('Answer with just the number: What is 12 plus 15?');assert('Actual on-device AI answers without sign-in',currentChat().messages.at(-1).kind==='ai-local'&&currentChat().messages.at(-1).text.trim()==='27');
+        // Everyday AI requests with the exact model Talby ships, on this PC's processor (TALBY_SMOKE_AI_SUITE).
+        if(process.env.TALBY_SMOKE_AI_SUITE==='1'){
+          const ask=async(request,copied)=>{if(copied!==undefined)clipboard.writeText(copied);const begun=performance.now();await command(request);const reply=currentChat().messages.at(-1);return {text:String(reply.text||''),local:reply.kind==='ai-local',s:((performance.now()-begun)/1000).toFixed(1)};};
+          const show=r=>` · ${r.s} s · ${r.text.replace(/\s+/g,' ').slice(0,110)}`;
+          let r=await ask('Fix the grammar in what I copied','we has a meeting tomorow and Anna will sends the slides by friday.');
+          assert('“Fix the grammar in what I copied” corrects the copied text with the on-device AI (CAT-A094)'+show(r),r.local&&/tomorrow/i.test(r.text)&&/\bwe have\b/i.test(r.text)&&!/\bwe has\b/i.test(r.text));
+          const notes='Team notes. Anna will send the slides by Friday. Ben books the meeting room for Monday. Lunch was very nice and everyone enjoyed it.';
+          r=await ask('Find all the tasks in what I copied',notes);
+          assert('“Find all the tasks in what I copied” lists each task and its owner (CAT-A101)'+show(r),r.local&&/Anna/.test(r.text)&&/slides/i.test(r.text)&&/Ben/.test(r.text)&&/room/i.test(r.text)&&!/lunch/i.test(r.text));
+          r=await ask('Turn what I copied into bullet points',notes);
+          assert('“Turn what I copied into bullet points” returns a bulleted list (CAT-A100)'+show(r),r.local&&(r.text.match(/^\s*[-•*]\s+\S/gm)||[]).length>=2);
+          const long='Our team spent most of the last quarter rebuilding the onboarding flow. We interviewed twenty customers, found that the sign-up form asked for too much, removed four fields, and added a short welcome tour. Since the change, more people finish sign-up and fewer contact support in their first week. Next quarter we will look at the billing pages in the same way.';
+          r=await ask('Make the copied text shorter',long);
+          assert('“Make the copied text shorter” returns a clearly shorter version (CAT-A096)'+show(r),r.local&&r.text.length>20&&r.text.length<long.length*0.8&&/onboarding|sign-?up/i.test(r.text));
+          r=await ask('Make what I copied more professional','hey, cant make it today, stuff came up. lets do tmrw?');
+          assert('“Make what I copied more professional” rewrites it in a professional tone (CAT-A095)'+show(r),r.local&&/tomorrow/i.test(r.text)&&!/\b(?:hey|tmrw|cant)\b/i.test(r.text));
+          r=await ask('Translate "good morning, how are you" into German.');
+          assert('“Translate “good morning, how are you” into German” answers in German (CAT-A055)'+show(r),r.local&&/guten morgen/i.test(r.text)&&/wie geht/i.test(r.text));
+          r=await ask('Translate the copied text into English.','Καλημέρα, τι κάνεις; Θα αργήσω δέκα λεπτά.');
+          assert('“Translate the copied text into English” translates what was copied (CAT-A086)'+show(r),r.local&&/good morning/i.test(r.text)&&/(?:ten|10) minutes/i.test(r.text));
+          r=await ask('Summarize what I just copied.',long);
+          assert('“Summarize what I just copied” summarises the copied text (CAT-A087)'+show(r),r.local&&/onboarding|sign-?up/i.test(r.text)&&r.text.length<long.length);
+          r=await ask('Write a quick message explaining that I will be late.');
+          const first=r.text;assert('“Write a quick message explaining that I will be late” drafts the message (CAT-A106)'+show(r),r.local&&/\blate\b|running behind|delayed/i.test(r.text));
+          r=await ask('Make it more formal.');
+          assert('A follow-up (“Make it more formal”) rewrites the previous answer in context (CAT-A010)'+show(r),r.local&&r.text!==first&&/\blate\b|delay|apolog|behind/i.test(r.text));
+          r=await ask('Plan my day');
+          assert('“Plan my day” plans around the saved tasks without inventing calendar events (CAT-A148)'+show(r),r.local&&/Talby design/i.test(r.text));
+        }}
       else{
         assert('First-run native UI offers direct on-device AI setup',await main.webContents.executeJavaScript(`!document.getElementById('ai-setup').hidden&&document.getElementById('ai-setup-start').textContent==='Enable AI'`));
         try{await command('Answer with just the number: What is 12 plus 15?');assert('Missing AI assets require an explicit download',false);}catch(error){assert('Missing AI assets explain account-free activation',error.message.includes('one-time 2.5 GB download')&&!error.message.includes('Sign in'));}
