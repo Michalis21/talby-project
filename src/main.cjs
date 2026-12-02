@@ -26,7 +26,7 @@ const SETTINGS_URIS=new Set([...Object.values(SYSTEM_SETTINGS),...Object.values(
 const {runWindowAction,processesFor,findUserWindow}=require('./core/window-control.cjs');
 const {documentPrompt}=require('./core/document-ask.cjs');
 const {createImageCodec}=require('./core/image-codec.cjs');
-const {runSpeech,speakableText,languageOf,pickVoice}=require('./core/speech-output.cjs');
+const {runSpeech,speakableText,languageOf,pickVoice,genderOf}=require('./core/speech-output.cjs');
 const {buildBriefing,planPrompt}=require('./core/planning.cjs');
 const {playerFollowup,rememberPlayer}=require('./core/player-followup.cjs');
 const {SITES:SEARCH_SITES,siteSearchURL}=require('./core/site-search.cjs');const {luckyURL}=require('./core/search-open.cjs');
@@ -1840,6 +1840,17 @@ app.whenReady().then(async()=>{
         assert('“Repeat that” shows Talby’s last answer again (CAT-A008)',/36/.test(answer)&&again.kind==='repeat'&&again.text===answer);}
       {const before=db.settings.speechRate||1;await command('Speak slower.');const slower=db.settings.speechRate;await command('Speak faster.');
         assert('“Speak slower” saves a slower reading speed and “Speak faster” restores it (CAT-A013)',slower===before-0.25&&db.settings.speechRate===before&&readProfile(dataPath())?.settings?.speechRate===before);}
+      // Speech output and typing, through the real renderer and Windows voices (CAT-A011, CAT-A012, CAT-A014).
+      {const said=()=>currentChat().messages.at(-1).text,voices=await speechEngine.voices();
+        let voiceError=null;try{await command('Use a female voice.');}catch(error){voiceError=error.message;}const chosen=db.settings.speechVoice;
+        report.observations.push({feature:'speech-voices',voices:voices.map(v=>v.name+' ('+v.lang+')').slice(0,12),chosen:chosen||null,voiceError,reply:voiceError?null:said()});
+        assert('“Use a female voice” saves an installed female Windows voice (CAT-A014)',!voiceError&&genderOf(chosen)==='female'&&voices.some(v=>v.name===chosen)&&readProfile(dataPath())?.settings?.speechVoice===chosen&&/^Voice changed to /.test(said()));
+        await command('What is 15% of 240?');let readError=null,reading=false,stopped=null;try{await command('Read that aloud.');reading=await speechEngine.call('window.talbySpeech.speaking()');}catch(error){readError=error.message;}
+        if(!readError){await command('Stop talking.');stopped=said();}
+        report.observations.push({feature:'read-aloud',readError,reading,stopped});
+        assert('“Read that aloud” starts real Windows speech and “Stop talking” stops it, or Talby says plainly that Windows could not speak (CAT-A012)',readError?/^Windows didn’t start speaking/.test(readError):reading===true&&/^(?:Stopped reading\.|Talby wasn’t reading)/.test(stopped)&&!await speechEngine.call('window.talbySpeech.speaking()'));
+        await command('Let me type this.');const typing=await main.webContents.executeJavaScript("document.activeElement?.id==='command'");
+        assert('“Let me type this” brings Talby forward with the cursor in the typing box (CAT-A011)',typing&&/^Go ahead and type in the box/.test(said()));main.hide();}
       await command('Cancel all timers');await command('Set a timer for 2 seconds and set a timer for 3 seconds');
       const actual=pill.getBounds(),expected=pillBounds(screen.getDisplayMatching(actual),pillLayout);assert('Native pill is top centered',Object.keys(expected).every(k=>actual[k]===expected[k]));
       assert('Renderer sandbox enabled',main.webContents.getLastWebPreferences().sandbox===true&&main.webContents.getLastWebPreferences().nodeIntegration===false);
