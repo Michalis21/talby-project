@@ -48,7 +48,7 @@ const {deliverablePrompt,buildDeliverable,safeFileName,FORMATS:DELIVERABLE_FORMA
 const {extractDocumentText}=require('./core/document-text.cjs');
 const {readZip}=require('./core/zip.cjs');
 const {runClipboardAction}=require('./core/clipboard-tools.cjs');
-const {takeScreenshot}=require('./core/screenshots.cjs');const {runQuickNote,runNotes,FILE_NAME:QUICK_NOTES_FILE}=require('./core/quick-notes.cjs');const {runResearch}=require('./core/research.cjs');const {runScreenText,warmOcr}=require('./core/screen-text.cjs');const screenTextCache=new Map();
+const {takeScreenshot}=require('./core/screenshots.cjs');const {runQuickNote,runNotes,FILE_NAME:QUICK_NOTES_FILE}=require('./core/quick-notes.cjs');const {runResearch}=require('./core/research.cjs');const {runDefine}=require('./core/definitions.cjs');const {runScreenText,warmOcr}=require('./core/screen-text.cjs');const screenTextCache=new Map();
 const {FileOperations}=require('./core/file-operations.cjs');
 let fileOperations=null;
 const {runTask,runRecurring,dueReminders,cleanTasks,cleanReminders,cleanSnippets}=require('./core/productivity.cjs');
@@ -753,6 +753,11 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       return runSpeech(intent,{engine:speechEngine,settings:db.settings,lastAnswer:lastAnswerText(),save:async patch=>{persistField('settings',{...db.settings,...patch});return db.settings;}});}
     if(intent.type==='repeat'){const messages=currentChat()?.messages||[];const last=[...messages].reverse().find(m=>m.role==='assistant'&&m.status!=='streaming'&&m.kind!=='repeat');if(!last)throw Object.assign(new Error('There’s nothing to repeat yet.'),{notStarted:true});return {message:last.text,kind:'repeat'};}
     // Research: sources from Wikipedia, written up by the person's own AI (free cloud first, then this PC).
+    if(intent.type==='define'){runtime.set('executing','Looking it up…');
+      return runDefine(intent,{fetch:(url,options)=>net.fetch(url,options),signal,ask:async(prompt,{signal})=>{
+        if(normalizeMode(db.settings.routeMode)!=='local'&&freeCloud?.usable()===true){try{return (await freeCloud.ask(prompt,[],signal)).answer;}catch(error){if(signal.aborted)throw error;}}
+        if(localEngine()?.installed()===true){const answer=await localEngine().ask(prompt,[],signal,{},()=>{});noteLocalUse();return answer;}
+        return null;}});}
     if(intent.type==='research'){runtime.set('executing','Reading the sources…');
       return runResearch(intent,{fetch:(url,options)=>net.fetch(url,options),signal,saveReport:saveResearchFile,ask:async(prompt,{signal})=>{
         runtime.set('executing',intent.mode==='report'?'Writing your report with citations…':'Writing your brief with citations…');
@@ -1901,6 +1906,9 @@ app.whenReady().then(async()=>{
         finally{server.close();}
         assert('“Watch this page and tell me when it changes” saves the watch, notices a real change on the page, quotes it, and stops on request (CAT-A190) · '+(reported.split('\n')[0]||'no report').slice(0,120),
           !!saved&&saved.interval==='daily'&&baseline&&/^127\.0\.0\.1 changed\. New: .*Tea now costs 2 euros/.test(reported)&&stopped);}
+      {const begun=performance.now();await command('What does ephemeral mean?');const ms=Math.round(performance.now()-begun),said=currentChat().messages.at(-1).text;
+        assert('“What does ephemeral mean?” answers from Wiktionary without waiting for an AI, with the source (CAT-A054) · '+ms+' ms · '+said.split('\n').slice(0,2).join(' ').slice(0,110),
+          /^\*\*ephemeral\*\*\n\*adjective\*: /.test(said)&&/Source: Wiktionary/.test(said)&&ms<5000);}
       {await command('How much battery do I have?');const said=currentChat().messages.at(-1).text;
         assert('“How much battery do I have?” answers from Windows’ own power status (CAT-A039) · '+said.slice(0,100),/^This computer has no battery|^Windows did not report a battery level|\d{1,3}%/.test(said));}
       await command('Remind me in five minutes to drink water');assert('Reminder retains its actual message',snapshot().timers.some(t=>t.label==='drink water'&&t.reminder));

@@ -320,6 +320,14 @@
     "offline": false
   },
   {
+    "id": "define",
+    "title": "Define a word",
+    "example": "What does ephemeral mean?",
+    "greek": "Τι σημαίνει ephemeral;",
+    "permission": "Sends only the word to Wiktionary; your own AI answers if there is no entry",
+    "offline": false
+  },
+  {
     "id": "site-find",
     "title": "Open a site by description",
     "example": "Open the website where I manage my projects",

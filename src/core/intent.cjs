@@ -8,6 +8,7 @@ const {parseNotesCommand,validateNotesStep}=require('./quick-notes.cjs');
 const {parseSiteFind,validateSiteFindStep,parseBookmarkSearch,validateBookmarkSearchStep}=require('./site-finder.cjs');
 const {parseHistorySearch,validateHistorySearchStep}=require('./browser-history.cjs');
 const {parseResearchCommand,validateResearchStep}=require('./research.cjs');
+const {parseDefineCommand,validateDefineStep}=require('./definitions.cjs');
 const {parseFileCommand,validateFileStep}=require('./file-operations.cjs');
 const {parseDocumentAsk,validateDocumentAsk}=require('./document-ask.cjs');
 const {parseSpeechCommand,validateSpeechStep}=require('./speech-output.cjs');
@@ -214,6 +215,8 @@ function parseIntent(raw) {
   const clip=parseClipboardCommand(s);if(clip)return clip.type==='clipboard'?validateClipboardStep(clip):clip;
   // "Read the text in this screenshot" reads; "Take a screenshot" captures.
   const reading=parseScreenTextCommand(s);if(reading)return reading.type==='clarify'?reading:validateScreenTextStep(reading);
+  // "Define ephemeral", "What does ubiquitous mean?": an instant dictionary answer.
+  const define=parseDefineCommand(clean);if(define)return define;
   // "Research …", "Check whether …": a cited brief from public sources.
   const research=parseResearchCommand(s,clean);if(research)return research.type==='clarify'?research:validateResearchStep(research);
   const shot=parseScreenshotCommand(s);if(shot)return validateScreenshotStep(shot);
@@ -334,6 +337,7 @@ function validatePlanStep(step) {
   const historyStep=validateHistorySearchStep(step);if(historyStep)return historyStep;
   const bookmarkStep=validateBookmarkSearchStep(step);if(bookmarkStep)return bookmarkStep;
   const researchStep=validateResearchStep(step);if(researchStep)return researchStep;
+  const defineStep=validateDefineStep(step);if(defineStep)return defineStep;
   const fileStep=validateFileStep(step);if(fileStep)return fileStep;
   const personalStep=validateProductivityStep(step);if(personalStep)return personalStep;
   const weatherStep=validateWeatherStep(step);if(weatherStep)return weatherStep;

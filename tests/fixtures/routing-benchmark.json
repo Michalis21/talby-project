@@ -112,7 +112,12 @@
  {
   "text": "τι σημαίνει η λέξη serendipity",
   "language": "mixed",
-  "expect": "local"
+  "expect": "deterministic"
+ },
+ {
+  "text": "what does ephemeral mean?",
+  "language": "en",
+  "expect": "deterministic"
  },
  {
   "text": "compare SQLite and Postgres for a desktop app step by step",
