@@ -47,7 +47,7 @@ const startIndex=new StartIndex({load:({signal}={})=>startEntries({dirs:START_ME
 const {deliverablePrompt,buildDeliverable,safeFileName,FORMATS:DELIVERABLE_FORMATS}=require('./core/deliverables.cjs');
 const {extractDocumentText}=require('./core/document-text.cjs');
 const {readZip}=require('./core/zip.cjs');
-const {runClipboardAction}=require('./core/clipboard-tools.cjs');
+const {runClipboardAction,unwrapAnswer}=require('./core/clipboard-tools.cjs');
 const {takeScreenshot}=require('./core/screenshots.cjs');const {runQuickNote,runNotes,FILE_NAME:QUICK_NOTES_FILE}=require('./core/quick-notes.cjs');const {runResearch}=require('./core/research.cjs');const {runDefine}=require('./core/definitions.cjs');const {runScreenText,warmOcr}=require('./core/screen-text.cjs');const screenTextCache=new Map();
 const {FileOperations}=require('./core/file-operations.cjs');
 let fileOperations=null;
@@ -116,7 +116,7 @@ function syncClipHistoryTimer(){if(clipHistory.on&&!clipHistoryTimer){clipHistor
 const {stopwatchStep,humanDuration}=require('./core/everyday-commands.cjs');let stopwatchState=null;
 const {toGreek}=require('./core/reply-language.cjs');const {fromGreeklish}=require('./core/greeklish.cjs');const {DictationSession,cleanDictation,normalizeDictionary,describeResult,dictationStyle,expandSnippet}=require('./core/dictation.cjs');const {runSiteFind,runBookmarkSearch,readBookmarks}=require('./core/site-finder.cjs');const {runHistorySearch,readHistory}=require('./core/browser-history.cjs');const {runTabTools}=require('./core/tab-tools.cjs');const {parseCorrection,planCorrection,describeCorrection,MAX_AGE_MS:CORRECTION_AGE_MS}=require('./core/dictation-corrections.cjs');const {reviewRequest,writeIntent,plainWriting,rewriteRequest,describeRewrite,styleRequest,styleIntent,normalizeStyle,MAX_SELECTION,MIN_STYLE_WORDS}=require('./core/write-mode.cjs');const {watchHold,shortcutKey}=require('./core/hold-to-talk.cjs');
 const desktopEvidence=require('./core/desktop-evidence.cjs');
-const {AgentPlans,compactCatalog,proposalSchema,parseProposal}=require('./core/agent-plan.cjs');const {explicitAction}=require('./core/command-request.cjs');const agentPlans=new AgentPlans();
+const {AgentPlans,compactCatalog,proposalSchema,parseProposal}=require('./core/agent-plan.cjs');const {explicitAction,writingRequest}=require('./core/command-request.cjs');const agentPlans=new AgentPlans();
 const {sourceDigest}=require('./core/build-identity.cjs');
 const {actionContract,validateAction,describeActions,extensionCatalog,policyTools}=require('./core/action-registry.cjs');
 const {ExtensionPolicy}=require('./core/extension-policy.cjs');
@@ -481,7 +481,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
     if(ollamaWanted()&&ollama&&!ollama.installed())await ollama.refresh(signal).catch(()=>{});
     // Model-proposed plan: only for action-shaped requests, validated against the
     // action registry, and shown for review. Running it uses the ordinary plan path.
-    if(!intent.fromClipboard&&!intent.fromDocument&&!intent.fromTasks&&!intent.fromDeliverable&&!intent.fromWrite&&explicitAction(intent.text)){
+    if(!intent.fromClipboard&&!intent.fromDocument&&!intent.fromTasks&&!intent.fromDeliverable&&!intent.fromWrite&&explicitAction(intent.text)&&!writingRequest(intent.text)){
       const planChoice=planRoute(gateway.snapshot(),{mode:db.settings.routeMode,manualRoute:db.settings.manualRoute,localReady:localEngine()?.installed()===true,localWarm:localWarm()});
       let steps=null;
       for(const proposer of planChoice.order){
@@ -498,7 +498,8 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
         return {...complete('Here is what I would do. Review the steps, then choose Run or Cancel.\n'+plan.steps.map((step,i)=>(i+1)+'. '+step.label).join('\n'),'plan'),plan};}
     }
     const answerChoice=answerRoute(intent.text,gateway.snapshot(),{mode:db.settings.routeMode,manualRoute:db.settings.manualRoute,localReady:localEngine()?.installed()===true,localWarm:localWarm()});
-    const history=intent.fromWrite?[]:currentChat().messages.slice(0,-1).filter(m=>['ai','ai-local'].includes(m.kind));
+    // A request about copied text carries everything it needs, so earlier turns only slow it down.
+    const history=intent.fromWrite||intent.fromClipboard?[]:currentChat().messages.slice(0,-1).filter(m=>['ai','ai-local'].includes(m.kind));
     // The person's own free cloud AI: only for general, non-personal questions that are hard or that
     // no on-device AI can answer, never in
     // Local only or Manual, and never when Talby's own cloud already answers.
@@ -558,7 +559,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       trace({stage:'escalation',reason:'local-fallback',model:localTextModel.identifier});runtime.set('thinking','Continuing with on-device AI…');answer=await localAnswer(fallbackReason);
     }}
     else{runtime.set('thinking',localWarm()?'Thinking on your device…':'Starting on-device AI…');answer=await localAnswer();}
-    signal.throwIfAborted();if(typeof intent.note==='string'&&intent.note)answer=`${answer}\n\n${intent.note}`;if(intent.deliver){runtime.set('executing','Saving the file…');answer=`${answer}\n\n${await saveDeliverable(intent.deliver,answer,signal)}`;}const answerMeta={route:kind==='ai'?'cloud':'local',...(kind==='ai-local'&&answerChoice.lowAccuracy?{lowAccuracy:true}:{}),...(kind==='ai'&&cloudRoute?{model:{label:cloudRoute.label,tier:cloudRoute.tier,escalated:cloudRoute.escalated}}:{})};
+    signal.throwIfAborted();if(intent.fromClipboard)answer=unwrapAnswer(answer);if(typeof intent.note==='string'&&intent.note)answer=`${answer}\n\n${intent.note}`;if(intent.deliver){runtime.set('executing','Saving the file…');answer=`${answer}\n\n${await saveDeliverable(intent.deliver,answer,signal)}`;}const answerMeta={route:kind==='ai'?'cloud':'local',...(kind==='ai-local'&&answerChoice.lowAccuracy?{lowAccuracy:true}:{}),...(kind==='ai'&&cloudRoute?{model:{label:cloudRoute.label,tier:cloudRoute.tier,escalated:cloudRoute.escalated}}:{})};
     lastRouting=kind==='ai'&&cloudRoute?{...cloudRoute,at:Date.now()}:{route:'local',label:localEngine()===ollama?ollama.label()+' on this PC':'On this PC',at:Date.now()};if(streamMessage){Object.assign(streamMessage,answerMeta);streamMessage.kind=kind;streamMessage.text=answer;streamMessage.status='completed';streamMessage.revision++;streamMessage.updatedAt=Date.now();save();broadcast();return {message:answer,kind,messageId:streamMessage.id,...answerMeta};}const done=complete(answer,kind),stored=currentChat()?.messages.find(m=>m.id===done.messageId);if(stored){Object.assign(stored,answerMeta);save();}return {...done,...answerMeta};
   },{taskId,kind:intent.type==='blocked'?'task':intent.type,scope,conversationId:db.active,actions:taskActions});taskOutcome=taskResult.awaitingClarification?'waiting':'success';traceOutcome=traceOutcome||taskResult.evidence?.state||(taskOutcome==='waiting'?'waiting':intent.type==='ai'?'answered':'completed');if(continuing&&taskOutcome==='success'){currentChat().pendingClarification=null;save();broadcast();}return taskResult;}catch(e){e.commandAdmitted=true;if(e.cancelled===true||e.message==='Task cancelled.')taskOutcome='cancelled';else if(e.needsInput===true)taskOutcome='waiting';stopReason=e.reason||(intent.type==='ai'&&taskOutcome==='failed'?'provider-failure':failureReason(e,'execution'));traceOutcome=traceOutcome||(taskOutcome==='failed'&&e.mayHaveRun===true?'uncertain':taskOutcome);addMessage('assistant',e.message,e.needsInput===true?'action-needed':'error');if(e.needsInput===true)showPill();broadcast();throw e;}
   finally{trace({stage:'finished',outcome:traceOutcome||taskOutcome,reason:stopReason,elapsedMs:performance.now()-started});latencyLog.record({kind:latencyKind(intent.type),route:intent.type==='ai'&&taskOutcome==='success'?(lastRouting?.provider==='openrouter'?'free':lastRouting?.route==='cloud'?'cloud':'local'):'none',source,ms:performance.now()-entered,firstWordMs:firstWordAt===null?null:firstWordAt-entered,outcome:taskOutcome});if(taskOutcome!=='waiting'&&scope&&personalMemory&&personal?.enabled&&!['preference','help','clarify','blocked','calculation'].includes(intent.type)){const writing=personalMemory.record(scope,{id:taskId,kind:intent.type==='ai'?'ai':'tool',outcome:intent.type==='ai'&&taskOutcome==='success'?'answered':taskOutcome,steps:intent.type==='plan'?intent.steps:[intent],shortcutId:learned?.id,durationMs:performance.now()-started,source:learned?'shortcut':source,category:taskOutcome==='failed'?(intent.type==='ai'?'inference':'tool'):taskOutcome==='cancelled'?'cancelled':null}).catch(()=>{memoryWarning='The task finished, but its learning signal could not be saved.';}).finally(()=>{memoryWrites.delete(writing);broadcast();});memoryWrites.add(writing);}activeTaskId=null;if(activationEpoch===voiceEpoch){voice?.send({type:'resume'});broadcast();}}
@@ -1850,7 +1851,7 @@ app.whenReady().then(async()=>{
         try{await new Promise(r=>setTimeout(r,1500));window=await shot('Capture only Notepad.');windowReply=currentChat().messages.at(-1).text.slice(0,140);}finally{try{pad.kill();}catch{}}
         report.observations.push({feature:'screenshots',whole,window,reply:currentChat().messages.at(-1).text.slice(0,160)});
         assert('“Take a screenshot” and “Capture only Notepad” save real pictures that open at the screen and window sizes (CAT-A089, CAT-A090) · screen '+(whole?whole.width+'×'+whole.height:'none: '+wholeReply)+' · window '+(window?window.width+'×'+window.height:'none: '+windowReply),whole?.width>=640&&whole.height>=480&&window?.width>=100&&window.height>=100&&window.width<=whole.width&&window.height<=whole.height&&(window.width<whole.width||window.height<whole.height));}
-      {const intro='Hi, thanks for reaching out. I will get back to you today.';await clip.writeText(intro);await command('Save the copied text as my email intro snippet.');const saved=db.snippets.find(x=>x.name==='email intro');await clip.writeText('something else');await command('Paste my email intro snippet');assert('“Save the copied text as my email intro snippet” stores the real clipboard text and puts it back on request (CAT-A058)',saved?.text===intro&&await clip.readText()===intro&&currentChat().messages.at(-1).kind==='snippet');}
+      {const intro='Hi, thanks for reaching out. I will get back to you today.';await clip.writeText(intro);await command('Save the copied text as my email intro snippet.');const saved=db.snippets.find(x=>x.name==='email intro');await clip.writeText('something else');await command('Paste my email intro snippet');const back=await clip.readText(),answer=currentChat().messages.at(-1);assert('“Save the copied text as my email intro snippet” stores the real clipboard text and puts it back on request (CAT-A058)'+(saved?.text===intro&&back===intro&&answer.kind==='snippet'?'':` · saved ${saved?saved.text===intro?'right text':'other text':'nothing'} · clipboard ${back===intro?'intro':back==='something else'?'unchanged':'other'} · reply ${answer.kind}: ${String(answer.text).slice(0,80)}`),saved?.text===intro&&back===intro&&answer.kind==='snippet');}
       await command('Cancel all timers');await command('Set one timer for 10 minutes and another for 25.');{const left=snapshot().timers.filter(t=>!t.fired).map(t=>Math.round((t.due-Date.now())/60000)).sort((a,b)=>a-b);assert('“Set one timer for 10 minutes and another for 25” creates both real timers (CAT-A049)',left.length===2&&left[0]===10&&left[1]===25);}
       {await command('Cancel all timers');await command('Set a timer for 5 minutes.');await command('Actually, make it 10 minutes.');const live=snapshot().timers.filter(t=>!t.fired).map(t=>t.seconds);
         assert('“Actually, make it 10 minutes” re-runs the timer request with the correction (CAT-A018)',live.includes(600));}
@@ -2221,31 +2222,32 @@ app.whenReady().then(async()=>{
         // Everyday AI requests with the exact model Talby ships, on this PC's processor (TALBY_SMOKE_AI_SUITE).
         if(process.env.TALBY_SMOKE_AI_SUITE==='1'){
           const ask=async(request,copied)=>{if(copied!==undefined)clipboard.writeText(copied);const begun=performance.now();await command(request);const reply=currentChat().messages.at(-1);return {text:String(reply.text||''),local:reply.kind==='ai-local',s:((performance.now()-begun)/1000).toFixed(1)};};
-          const show=r=>` · ${r.s} s · ${r.text.replace(/\s+/g,' ').slice(0,110)}`;
+          // A failed check prints the whole answer (up to 400 characters) so the log shows why.
+          const show=r=>` · ${r.s} s · ${r.text.length} chars · ${r.text.replace(/\s+/g,' ').slice(0,110)}`,aiCheck=(label,r,ok)=>assert(label+(ok?show(r):show(r).replace(/ · [^·]*$/,' · '+r.text.replace(/\s+/g,' ').slice(0,400))+(r.local?'':' · not on-device')),ok);
           let r=await ask('Fix the grammar in what I copied','we has a meeting tomorow and Anna will sends the slides by friday.');
-          assert('“Fix the grammar in what I copied” corrects the copied text with the on-device AI (CAT-A094)'+show(r),r.local&&/tomorrow/i.test(r.text)&&/\bwe have\b/i.test(r.text)&&!/\bwe has\b/i.test(r.text));
+          aiCheck('“Fix the grammar in what I copied” corrects the copied text with the on-device AI (CAT-A094)',r,r.local&&!r.text.includes('"""')&&/tomorrow/i.test(r.text)&&/\bwe have\b/i.test(r.text)&&!/\bwe has\b/i.test(r.text));
           const notes='Team notes. Anna will send the slides by Friday. Ben books the meeting room for Monday. Lunch was very nice and everyone enjoyed it.';
           r=await ask('Find all the tasks in what I copied',notes);
-          assert('“Find all the tasks in what I copied” lists each task and its owner (CAT-A101)'+show(r),r.local&&/Anna/.test(r.text)&&/slides/i.test(r.text)&&/Ben/.test(r.text)&&/room/i.test(r.text)&&!/lunch/i.test(r.text));
+          aiCheck('“Find all the tasks in what I copied” lists each task and its owner (CAT-A101)',r,r.local&&/Anna/.test(r.text)&&/slides/i.test(r.text)&&/Ben/.test(r.text)&&/room/i.test(r.text)&&!/lunch/i.test(r.text));
           r=await ask('Turn what I copied into bullet points',notes);
-          assert('“Turn what I copied into bullet points” returns a bulleted list (CAT-A100)'+show(r),r.local&&(r.text.match(/^\s*[-•*]\s+\S/gm)||[]).length>=2);
+          aiCheck('“Turn what I copied into bullet points” returns a bulleted list (CAT-A100)',r,r.local&&(r.text.match(/^\s*[-•*]\s+\S/gm)||[]).length>=2);
           const long='Our team spent most of the last quarter rebuilding the onboarding flow. We interviewed twenty customers, found that the sign-up form asked for too much, removed four fields, and added a short welcome tour. Since the change, more people finish sign-up and fewer contact support in their first week. Next quarter we will look at the billing pages in the same way.';
           r=await ask('Make the copied text shorter',long);
-          assert('“Make the copied text shorter” returns a clearly shorter version (CAT-A096)'+show(r),r.local&&r.text.length>20&&r.text.length<long.length*0.8&&/onboarding|sign-?up/i.test(r.text));
+          aiCheck('“Make the copied text shorter” returns a clearly shorter version (CAT-A096)',r,r.local&&r.text.length>20&&r.text.length<long.length*0.8&&/onboarding|sign-?up/i.test(r.text));
           r=await ask('Make what I copied more professional','hey, cant make it today, stuff came up. lets do tmrw?');
-          assert('“Make what I copied more professional” rewrites it in a professional tone (CAT-A095)'+show(r),r.local&&/tomorrow/i.test(r.text)&&!/\b(?:hey|tmrw|cant)\b/i.test(r.text));
+          aiCheck('“Make what I copied more professional” rewrites it in a professional tone (CAT-A095)',r,r.local&&/tomorrow/i.test(r.text)&&!/\b(?:hey|tmrw|cant)\b/i.test(r.text));
           r=await ask('Translate "good morning, how are you" into German.');
-          assert('“Translate “good morning, how are you” into German” answers in German (CAT-A055)'+show(r),r.local&&/guten morgen/i.test(r.text)&&/wie geht/i.test(r.text));
+          aiCheck('“Translate “good morning, how are you” into German” answers in German (CAT-A055)',r,r.local&&/guten morgen/i.test(r.text)&&/wie geht/i.test(r.text));
           r=await ask('Translate the copied text into English.','Καλημέρα, τι κάνεις; Θα αργήσω δέκα λεπτά.');
-          assert('“Translate the copied text into English” translates what was copied (CAT-A086)'+show(r),r.local&&/good morning/i.test(r.text)&&/(?:ten|10) minutes/i.test(r.text));
+          aiCheck('“Translate the copied text into English” translates what was copied (CAT-A086)',r,r.local&&/good morning/i.test(r.text)&&/(?:ten|10) minutes/i.test(r.text));
           r=await ask('Summarize what I just copied.',long);
-          assert('“Summarize what I just copied” summarises the copied text (CAT-A087)'+show(r),r.local&&/onboarding|sign-?up/i.test(r.text)&&r.text.length<long.length);
+          aiCheck('“Summarize what I just copied” summarises the copied text (CAT-A087)',r,r.local&&/onboarding|sign-?up/i.test(r.text)&&r.text.length<long.length);
           r=await ask('Write a quick message explaining that I will be late.');
-          const first=r.text;assert('“Write a quick message explaining that I will be late” drafts the message (CAT-A106)'+show(r),r.local&&/\blate\b|running behind|delayed/i.test(r.text));
+          const first=r.text;aiCheck('“Write a quick message explaining that I will be late” drafts the message (CAT-A106)',r,r.local&&/\blate\b|running behind|delayed/i.test(r.text));
           r=await ask('Make it more formal.');
-          assert('A follow-up (“Make it more formal”) rewrites the previous answer in context (CAT-A010)'+show(r),r.local&&r.text!==first&&/\blate\b|delay|apolog|behind/i.test(r.text));
+          aiCheck('A follow-up (“Make it more formal”) rewrites the previous answer in context (CAT-A010)',r,r.local&&r.text!==first&&/\blate\b|delay|apolog|behind/i.test(r.text));
           r=await ask('Plan my day');
-          assert('“Plan my day” plans around the saved tasks without inventing calendar events (CAT-A148)'+show(r),r.local&&/Talby design/i.test(r.text));
+          aiCheck('“Plan my day” plans around the saved tasks without inventing calendar events (CAT-A148)',r,r.local&&/Talby design/i.test(r.text));
         }}
       else{
         assert('First-run native UI offers direct on-device AI setup',await main.webContents.executeJavaScript(`!document.getElementById('ai-setup').hidden&&document.getElementById('ai-setup-start').textContent==='Enable AI'`));

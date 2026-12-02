@@ -4,7 +4,7 @@ const {parseIntent,resolveSpotifyFollowup}=require('./intent.cjs');
 const {resolveSearchFollowup}=require('./search-open.cjs');
 const {inspectLocalPlan,analyticsWorkflowGap}=require('./plans.cjs');
 const {actionContract,validateAction}=require('./action-registry.cjs');
-const {explicitAction,normalizeRequest,textRequirements}=require('./command-request.cjs');const {fromGreeklish}=require('./greeklish.cjs');
+const {explicitAction,normalizeRequest,textRequirements,writingRequest}=require('./command-request.cjs');const {fromGreeklish}=require('./greeklish.cjs');
 const {calculationRequest}=require('./calculator.cjs');
 const {quickAnswer}=require('./quick-answers.cjs');
 const {clipboardPrompt}=require('./clipboard-tools.cjs');
@@ -97,9 +97,7 @@ function interpretRequest(text,{messages=[],now=Date.now(),pending=false,prepare
     return {type:'clarify',message:/[\u0370-\u03ff]/.test(clean)?'Σε ποια εφαρμογή; Πες «Spotify» ή «YouTube».':'Which player should I use? Say “Spotify” or “YouTube”.',clarification:{kind:'player',slots:{request:clean.slice(0,300)}}};
   }
   // Writing requests are questions for the AI: it drafts the text in the chat. Talby never sends it.
-  if(/^(?:please\s+)?(?:write|draft|compose|generate|create|prepare|come up with|give me)\s+(?:me\s+)?(?:(?:an?|the|some|my|this)\s+)?(?:(?:quick|short|brief|professional|formal|friendly|polite|casual|funny|catchy|detailed|realistic|project|team|weekly|monthly|linkedin|twitter|x|facebook|instagram|social(?: media)?|press|product|launch|company)\s+){0,3}(?:emails?|messages?|notes?|poems?|story|stories|outlines?|summary|summaries|texts?|letters?|announcements?|posts?|tweets?|captions?|bios?|descriptions?|replies|reply|responses?|agendas?|roadmaps?|slogans?|headlines?|speech|toast|invitations?|apology|cover letter|intro(?:duction)?|update|press release|faq)\b/i.test(clean))return intent;
-  // The same writing requests in Greek are questions for AI, not unconnected actions.
-  if(/^(?:γραψε|συνταξε|ετοιμασε|γραψτε|φτιαξε)(?: μου)? (?:(?:ενα|μια|το|την|ενα συντομο|ενα μικρο|μια συντομη|μια επαγγελματικη|ενα επαγγελματικο) )?(?:email|e-mail|μηνυμα|ποιημα|ιστορια|γραμμα|κειμενο|περιληψη|σχεδιο|ανακοινωση|αναρτηση|περιγραμμα|ατζεντα|απαντηση|προσκληση|λεζαντα|ομιλια|χρονοδιαγραμμα|οδικο χαρτη)/.test(folded))return intent;
+  if(writingRequest(text))return intent;
   if(explicitAction(text))return blocked('unsupported-action','That action is not connected to a Talby tool. Open Explore commands for the actions available on this PC.');
   return intent;
 }

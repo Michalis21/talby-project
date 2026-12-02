@@ -44,6 +44,13 @@ function normalizeRequest(raw){
 function actionRequest(clean){
   return /^(?:(?:open|launch|start|set|stop|cancel|split|divide|move|focus|click|press|type|scroll|send|email|schedule|book|buy|order|pay|post|publish|install|uninstall|delete|remove|download|upload|play|pause|resume|mute|turn off|write|save|create|read|attach|export|select)\b|(?:ανοιξε|εκκινησε|ξεκινα|χωρισε|μετακινησε|εστιασε|πατησε|κυλησε|στειλε|αγορασε|πληρωσε|διαγραψε|σβησε|παιξε|σταματα|κλεισε|ακυρωσε|διαβασε|επισυναψε|γραψε|αποθηκευσε|δημιουργησε|κατεβασε|ανεβασε|βαλε|φτιαξε|κανε)(?:\s|$))/.test(clean);
 }
+// Writing requests ("Write a quick message…", "Γράψε μου ένα email…") ask for text in the chat.
+// Talby drafts it and never sends it, so they skip the step planner and go straight to an answer.
+function writingRequest(text){
+  const clean=normalizeRequest(text),folded=fold(clean);
+  return /^(?:please\s+)?(?:write|draft|compose|generate|create|prepare|come up with|give me)\s+(?:me\s+)?(?:(?:an?|the|some|my|this)\s+)?(?:(?:quick|short|brief|professional|formal|friendly|polite|casual|funny|catchy|detailed|realistic|project|team|weekly|monthly|linkedin|twitter|x|facebook|instagram|social(?: media)?|press|product|launch|company)\s+){0,3}(?:emails?|messages?|notes?|poems?|story|stories|outlines?|summary|summaries|texts?|letters?|announcements?|posts?|tweets?|captions?|bios?|descriptions?|replies|reply|responses?|agendas?|roadmaps?|slogans?|headlines?|speech|toast|invitations?|apology|cover letter|intro(?:duction)?|update|press release|faq)\b/i.test(clean)||
+    /^(?:γραψε|συνταξε|ετοιμασε|γραψτε|φτιαξε)(?: μου)? (?:(?:ενα|μια|το|την|ενα συντομο|ενα μικρο|μια συντομη|μια επαγγελματικη|ενα επαγγελματικο) )?(?:email|e-mail|μηνυμα|ποιημα|ιστορια|γραμμα|κειμενο|περιληψη|σχεδιο|ανακοινωση|αναρτηση|περιγραμμα|ατζεντα|απαντηση|προσκληση|λεζαντα|ομιλια|χρονοδιαγραμμα|οδικο χαρτη)/.test(folded);
+}
 function explicitAction(text){
   const clean=fold(normalizeRequest(text));
   if(/^(?:explain|why|how|what|who|where|which|tell me|describe|compare|translate|write code|εξηγησε|γιατι|πως|τι |ποιος|μεταφρασε)\b|^(?:[“"'‘]|do not|don['’]t|never|μην?\s)/i.test(clean))return false;
@@ -68,4 +75,4 @@ function textRequirements(text){
   if(/^(?:summari[sz]e|summarise|extract)\b/.test(direct))return {category:'summarization',quality:'standard',required:['text']};
   return {category:'conversation',quality:'standard',required:['text']};
 }
-module.exports={normalizeRequest,explicitAction,textRequirements};
+module.exports={normalizeRequest,explicitAction,textRequirements,writingRequest};
