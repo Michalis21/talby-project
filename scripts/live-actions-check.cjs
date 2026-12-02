@@ -125,7 +125,7 @@ async function main(){
       try{
         for(const phrase of ['Open the website where I manage my projects.','Άνοιξε τη σελίδα όπου οργανώνω τα έργα μου'])await check('CAT-A029',phrase,'site-find',async intent=>{
           spawnSync('taskkill',['/IM','chrome.exe','/T','/F'],{stdio:'ignore'});await wait(800);let opened=null;
-          const r=await runSiteFind(intent,{bookmarks:()=>readBookmarks({localAppData:fake}),open:async url=>{opened=url;await apps.open(await apps.prepare('chrome',url));}});
+          const r=await runSiteFind(intent,{bookmarks:()=>readBookmarks({localAppData:fake}),open:async url=>{opened=url;spawn('cmd.exe',['/d','/c','start','','chrome',url],{detached:true,stdio:'ignore',windowsHide:true}).unref();}});
           if(opened!=='https://github.com/Michalis21/talby-project')throw new Error(`opened ${opened}: ${r.message}`);
           const end=Date.now()+30000;let title='';while(Date.now()<end){title=(await chromeWindows()).map(w=>w.title).find(t=>/talby-project/i.test(t))||'';if(title)break;await wait(400);}
           if(!title)throw new Error('No Chrome window showed the project page within 30 s');
