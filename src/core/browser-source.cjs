@@ -3,6 +3,7 @@ const {matchesChromeSearch}=require('./browser-url.cjs');
 
 const {checkBrowserTarget}=require('./action-target.cjs');
 const {reportHTML}=require('./files.cjs');
+const {formReviewMessage}=require('./form-review.cjs');
 
 function browserReadMessage(data){
   return data.title+'\n'+data.url+'\n\n'+data.text.slice(0,12000)+(data.text.length>12000?'\n[Text preview limited to 12,000 characters]':'')+
@@ -84,6 +85,7 @@ async function captureBrowserPage(action,{browser,resource,save,checkPolicy,sign
     check();
     const evidence={state:'verified',method:'chrome-current-page'};
     if(action.mode==='read')return {...opening,message:browserReadMessage(page),kind:'browser',evidence};
+    if(action.mode==='form')return {...opening,message:formReviewMessage(page),kind:'browser',evidence};
     if(action.mode==='ask'){
       if(!page.text.trim())throw Object.assign(new Error('The shared page has no readable text. Open the article or sign in on the page, then try again.'),{notStarted:true});
       let answer=null;

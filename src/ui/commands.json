@@ -464,6 +464,14 @@
     "offline": false
   },
   {
+    "id": "browser-capture",
+    "title": "Review a form before you submit",
+    "example": "Show me everything you entered before I submit it",
+    "greek": "Δείξε μου τι συμπλήρωσα",
+    "permission": "Reads the form on the Talby Chrome page on this PC. Passwords and card numbers stay hidden, and nothing is submitted",
+    "offline": true
+  },
+  {
     "id": "browser-read",
     "title": "Read a shared page",
     "example": "Read the shared page",

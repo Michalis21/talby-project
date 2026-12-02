@@ -4,6 +4,7 @@ const {frame,BrowserFrames}=require('./browser-wire.cjs'),config=require('../bro
 const resourceManifest=require('../browser-resources.json');
 const {ChromeWorkspace}=require('./chrome-workspace.cjs');
 const uuid=value=>typeof value==='string'&&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(value);
+const {validForm}=require('./form-review.cjs');
 const validText=(value,max)=>typeof value==='string'&&value.length<=max&&!/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(value);
 function webURL(value){if(typeof value!=='string'||value.length>2048)throw new Error('Invalid shared page.');const url=new URL(value);if(!['http:','https:'].includes(url.protocol)||url.username||url.password)throw new Error('Share an ordinary HTTP or HTTPS page.');return url;}
 const displayURL=value=>{const url=webURL(value);return (url.origin+url.pathname).slice(0,240);};
@@ -206,7 +207,7 @@ class BrowserBridge extends EventEmitter{
     if(job.action==='read'){
       if(!uuid(data.snapshotId)||!validText(data.title,180)||!validText(data.text,20000)||!Array.isArray(data.elements)||data.elements.length>80)throw new Error('The browser returned an invalid page snapshot.');const seen=new Set();
       const elements=data.elements.map(e=>{if(!uuid(e.ref)||seen.has(e.ref)||!validText(e.label,180)||!['link','button','input','textarea'].includes(e.role)||typeof e.editable!=='boolean')throw new Error('The browser returned an invalid page target.');seen.add(e.ref);return {ref:e.ref,label:e.label,role:e.role,editable:e.editable};});
-      grant.snapshot={id:data.snapshotId,elements};return {title:data.title,text:data.text,elements,snapshotId:data.snapshotId,url:displayURL(data.url)};
+      grant.snapshot={id:data.snapshotId,elements};const form=validForm(data.form);return {title:data.title,text:data.text,elements,snapshotId:data.snapshotId,url:displayURL(data.url),...(form?{form}:{})};
     }
     if(data.completed!==true||job.action==='scroll'&&typeof data.moved!=='boolean')throw new Error('The browser could not confirm the action.');grant.snapshot=null;return {completed:true,url:displayURL(data.url),...(job.action==='scroll'?{moved:data.moved}:{})};
   }
