@@ -618,7 +618,7 @@
       "name": "Snap a window left",
       "difficulty": 1,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Put this window on the left."
@@ -635,7 +635,8 @@
       "limitations": "Uses the connected-window flow: the window must be granted in Access & extensions first.",
       "dependencies": [],
       "evidence": [
-        "tests/window-control.test.cjs"
+        "tests/window-control.test.cjs",
+        "src/dev/desktop-smoke.cjs"
       ]
     },
     {
@@ -645,7 +646,7 @@
       "name": "Snap a window right",
       "difficulty": 1,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Put this window on the right."
@@ -662,7 +663,8 @@
       "limitations": "Uses the connected-window flow: the window must be granted in Access & extensions first.",
       "dependencies": [],
       "evidence": [
-        "tests/window-control.test.cjs"
+        "tests/window-control.test.cjs",
+        "src/dev/desktop-smoke.cjs"
       ]
     },
     {

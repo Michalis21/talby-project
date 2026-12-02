@@ -87,6 +87,8 @@ OVR={ # id: (status, evidence)
  'CAT-A083':('Verified','The native smoke restores the previous copied item with “Copy the previous text I copied” and reads it back from the real clipboard.'),
  'CAT-A085':('Verified','“Convert the copied text to uppercase” (and “Make the copied text uppercase”) changes the real clipboard and “Undo the clipboard change” restores it, checked in the native smoke.'),
  'CAT-A067':('Verified','“Create a text file called meeting notes” and “a note called … that says …” make a new plain text file in a connected folder: exclusive create, “(2)” instead of replacing, read back, undo to the Recycle Bin (tests/new-text-file.test.cjs); the native smoke creates one by voice-style command and reads the bytes back.'),
+ 'CAT-A025':('Verified','Real app on a fresh Windows profile (src/dev/desktop-smoke.cjs): “Put this window on the left.” moves the actual opted-in foreground window to the left half; Talby reads the rectangle back and the fixture process reads its own bounds independently'),
+ 'CAT-A026':('Verified','Real app on a fresh Windows profile (src/dev/desktop-smoke.cjs): “Put this window on the right.” moves the same window to the right half; the fixture reads back a larger x with the same width and top'),
 }
 NEW=[
  ('PKG-011','Installer, signing & updates','Installer download is small enough: the speech model downloads on first voice use instead of shipping inside','P1','Not required','Verified','PC r6.4: installer 217 MB, portable 192 MB (speech model removed from extraResources); dist:offline keeps a full build','','Installer under 250 MB','Abandoned downloads'),
