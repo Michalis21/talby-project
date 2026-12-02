@@ -19,3 +19,9 @@ test('on-device AI rereads only the last three exchanges, so a long chat does no
   assert.deepEqual(messages.slice(1,-1).map(m=>m.content),['turn 14','turn 15','turn 16','turn 17','turn 18','turn 19']);
   assert.equal(messages.at(-1).content,'Make it more formal.');
 });
+test('writing requests go straight to a drafted answer instead of the step planner',()=>{
+  const {writingRequest,explicitAction}=require('../src/core/command-request.cjs');
+  for(const text of ['Write a quick message explaining that I will be late.','Draft a short email to my boss saying I am sick','Γράψε μου ένα email για τη συνάντηση'])assert.equal(writingRequest(text),true,text);
+  for(const text of ['Write the date into Notepad','Create a folder on my desktop','Open Spotify'])assert.equal(writingRequest(text),false,text);
+  assert.equal(explicitAction('Write a quick message explaining that I will be late.'),true);
+});

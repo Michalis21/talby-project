@@ -123,7 +123,7 @@ function clipboardPrompt(intent,text){
   if(typeof text!=='string'||!text.trim())return {type:'clarify',message:'Nothing is copied. Copy some text first, then ask again.',clarification:{kind:'command'}};
   if(text.length>MAX_AI)return {type:'clarify',message:`The copied text is ${text.length.toLocaleString('en-US')} characters. I can work with up to ${MAX_AI.toLocaleString('en-US')} at a time. Copy a shorter part.`,clarification:{kind:'command'}};
   const body='\n\n"""\n'+text+'\n"""';
-  if(intent.task==='summarize')return {type:'ai',fromClipboard:true,text:'Summarize the text I copied in a few short bullet points, in the language it is written in.'+body};
+  if(intent.task==='summarize')return {type:'ai',fromClipboard:true,text:'Summarize the text I copied in at most three short bullet points, much shorter than the original, in the language it is written in. Reply with the bullet points only.'+body};
   const keep=' Keep it in the language it is written in. Reply with the result only, no introduction.';
   const STYLES={professional:'Rewrite the text I copied so it sounds professional and polite, keeping its meaning.',friendly:'Rewrite the text I copied so it sounds warm and friendly, keeping its meaning.',
     shorter:'Rewrite the text I copied much shorter, keeping only what matters.',longer:'Expand the text I copied into a fuller, more detailed version without inventing facts.',simpler:'Rewrite the text I copied in plain, simple words anyone can understand.'};
