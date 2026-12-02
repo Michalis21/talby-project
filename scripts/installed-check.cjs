@@ -85,14 +85,47 @@ async function main(){
   spawnSync('taskkill',['/IM','Talby.exe','/T','/F'],{stdio:'ignore'});
   await until(()=>!running(),15000);
 
+  const {_electron}=require('playwright-core');
+  // Launches the installed app on its own profile and waits until the dashboard answers.
+  const launch=async profile=>{
+    const app=await _electron.launch({executablePath:exe,args:['--user-data-dir='+profile],timeout:40000});
+    let page;await until(()=>{page=app.windows().find(w=>w.url().endsWith('/index.html'));return Boolean(page);},20000);
+    if(!page)throw new Error('the dashboard window did not open');
+    await page.waitForFunction(async()=>Boolean(await window.talby?.snapshot()),{},{timeout:20000});
+    return {app,page,child:app.process()};
+  };
+  const quit=async({app,page,child})=>{const gone=exited(child);void page.evaluate(()=>window.talby.window('quit')).catch(()=>{});
+    if(await Promise.race([gone,wait(10000).then(()=>'timeout')])==='timeout')child.kill();await app.close().catch(()=>{});};
+
+  // 4a. Crash recovery: Talby is killed right after answering (as a crash or power cut would),
+  // and the next start must bring back the same conversation and the running timer.
+  try{
+    const crashProfile=path.join(work,'crash-profile');fs.mkdirSync(crashProfile);
+    const first=await launch(crashProfile);
+    const reply=await first.page.evaluate(()=>window.talby.command('Set a timer for 10 minutes'));
+    const before=await first.page.evaluate(()=>window.talby.snapshot());
+    const timer=before.timers.at(-1);
+    started=Date.now();
+    spawnSync('taskkill',['/PID',String(first.child.pid),'/T','/F'],{stdio:'ignore'});
+    await exited(first.child);await first.app.close().catch(()=>{});
+    await until(()=>!running(),15000);
+    const second=await launch(crashProfile);
+    report.timings.crashRestartMs=Date.now()-started;
+    const after=await second.page.evaluate(()=>window.talby.snapshot());
+    const texts=after.messages.map(m=>m.text);
+    const sameChat=after.active===before.active&&after.messages.length===before.messages.length;
+    const timerBack=after.timers.some(t=>t.id===timer?.id&&t.due===timer?.due);
+    record('After a forced kill, the next start restores the last conversation and its running timer',
+      Boolean(timer)&&sameChat&&texts.includes('Set a timer for 10 minutes')&&timerBack,
+      {reply:String(reply?.message||'').slice(0,80),messages:[before.messages.length,after.messages.length],sameChat,timerBack,restartMs:report.timings.crashRestartMs});
+    await quit(second);
+  }catch(error){report.errors.push('Crash recovery: '+error.message);record('After a forced kill, the next start restores the last conversation and its running timer',false,{error:error.message.slice(0,200)});}
+  await until(()=>!running(),15000);
+
   // 4. Quit through the same path as the tray menu (renderer → requestQuit) on a separate profile.
   try{
-    const {_electron}=require('playwright-core');
     const quitProfile=path.join(work,'quit-profile');fs.mkdirSync(quitProfile);
-    const app=await _electron.launch({executablePath:exe,args:['--user-data-dir='+quitProfile],timeout:40000});
-    const child=app.process(),gone=exited(child);
-    let page;await until(()=>{page=app.windows().find(w=>w.url().endsWith('/index.html'));return Boolean(page);},20000);
-    await page.waitForFunction(async()=>Boolean(await window.talby?.snapshot()),{},{timeout:20000});
+    const {page,child}=await launch(quitProfile),gone=exited(child);
     started=Date.now();
     void page.evaluate(()=>window.talby.window('quit')).catch(()=>{});
     const code=await Promise.race([gone,wait(10000).then(()=>'timeout')]);
@@ -100,6 +133,22 @@ async function main(){
     record('Quit fully exits within 5 seconds',code!=='timeout'&&report.timings.quitMs<=5000,{ms:report.timings.quitMs,exit:code});
     if(code==='timeout')child.kill();
   }catch(error){report.errors.push('Quit check: '+error.message);record('Quit fully exits within 5 seconds',false,{error:error.message.slice(0,200)});}
+  await until(()=>!running(),15000);
+
+  // 4b. "Lock my computer." through the installed app. Talby only says "Locked" once Windows
+  // reports the lock screen to the app, This runs
+  // last on the desktop: nothing after it needs an unlocked screen.
+  try{
+    const lockProfile=path.join(work,'lock-profile');fs.mkdirSync(lockProfile);
+    const session=await launch(lockProfile);
+    started=Date.now();
+    const reply=await session.page.evaluate(()=>window.talby.command('Lock my computer.'));
+    report.timings.lockMs=Date.now()-started;
+    const logonUi=await until(()=>/LogonUI\.exe/i.test(spawnSync('tasklist',['/FI','IMAGENAME eq LogonUI.exe','/NH'],{encoding:'utf8'}).stdout||''),5000,200);
+    const message=String(reply?.message||'');
+    record('“Lock my computer.” locks Windows and Talby confirms it from the lock-screen event',message==='Locked your computer.'&&logonUi,{message,logonUi,ms:report.timings.lockMs});
+    await quit(session);
+  }catch(error){report.errors.push('Lock: '+error.message);record('“Lock my computer.” locks Windows and Talby confirms it from the lock-screen event',false,{error:error.message.slice(0,200)});}
   await until(()=>!running(),15000);
 
   // 5. Uninstall silently; the user's data must stay.
