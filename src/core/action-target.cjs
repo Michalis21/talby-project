@@ -2,6 +2,7 @@
 const {validateAction}=require('./action-registry.cjs');
 const {requireFolderCreate}=require('./folder-access.cjs');
 const {chromeSearchURL}=require('./browser-url.cjs');
+const {planTabs,describeTabs}=require('./tab-tools.cjs');
 const blocked=message=>Object.assign(new Error(message),{code:'resource-permission',notStarted:true});
 const label=value=>String(value||'').replace(/[\u0000-\u001f\u007f]/g,' ').slice(0,300);
 // Resolve mutable words such as "current", a folder name or a selected tab
@@ -48,6 +49,16 @@ async function prepareTarget(intent,{scope,folders,desktop,browser,signal}){
     const pins=shared.map(({id})=>{const grant=browser.grant(id);return {id,url:grant.url,mode:grant.mode,clientId:grant.clientId};});
     return {action,target:{label:label(shared.map(g=>g.title||g.url).join(' · ')),resourceId:pins.map(p=>p.id).join(','),mode:'read'},browsers:pins,
       check:()=>{for(const pin of pins)checkBrowserTarget(browser,pin);}};
+  }
+  // Tab tools: the exact tabs are chosen now, named in the review, and pinned to their pages.
+  if(action.type==='browser-manage'){
+    const view=browser?.snapshot();
+    if(!view?.workspace)throw blocked('Talby manages tabs in Talby Chrome. Turn on Chrome access in Access & extensions first.');
+    const plan=planTabs(action,view.shared,view.selected);
+    if(plan.error)throw blocked(plan.error);
+    const tabs=plan.tabs.map(t=>({id:t.id,url:browser.grant(t.id).url,title:t.title}));
+    return {action,tabs,target:{label:label((action.op==='switch'?'Switch to: ':'Close '+tabs.length+(tabs.length===1?' tab: ':' tabs: '))+describeTabs(plan.tabs)),resourceId:tabs.map(t=>t.id).join(','),mode:'manage'},
+      check:()=>browser.workspaceTabs(tabs)};
   }
   if(action.type.startsWith('browser-')&&action.type!=='browser-tabs'){
     const view=browser?.snapshot(),id=action.tab?view?.shared[action.tab-1]?.id:view?.shared.find(grant=>grant.id===view.selected)?.id||(view?.shared.length===1?view.shared[0].id:null);

@@ -193,6 +193,14 @@ class BrowserBridge extends EventEmitter{
   removeGrant(id){const grant=this.grants.get(id);if(!grant)return;this.grants.delete(id);if(this.selected===id)this.selected=null;if(this.approval?.grantId===id)this.approval.reject(new Error('Tab sharing ended before approval.'));for(const job of this.pending.values())if(job.grantId===id)job.fail(new Error('Tab access changed. Share the current page again.'));}
   grant(id=this.selected){const grant=this.grants.get(id),client=grant&&this.clients.get(grant.clientId);if(!grant||grant.expiresAt<=this.now()||grant.scope!==this.scope()||!client?.ready)throw new Error('Open a webpage in Talby Chrome or choose a shared tab in Access & extensions.');return grant;}
   select(id){this.grant(id);this.selected=id;this.update();return this.snapshot();}
+  // Tab tools work on Talby Chrome's own tabs only, and only on tabs still at the pinned page.
+  workspaceTabs(pins){
+    const client=this.workspaceClient;
+    if(!client||client.scope!==this.scope()||!this.workspace?.active)throw Object.assign(new Error('Talby can manage tabs only in Talby Chrome. Turn on Chrome access first.'),{notStarted:true});
+    return pins.map(pin=>{const grant=this.grant(pin.id);if(grant.clientId!==client.id||grant.url!==pin.url)throw Object.assign(new Error('A tab changed before Talby could use it. Review the tabs again.'),{notStarted:true});return grant.targetId;});
+  }
+  async closeTabs(pins,signal,checkPermission){const ids=this.workspaceTabs(pins);checkPermission?.();return this.workspace.manageTabs('close',ids,signal);}
+  async focusTab(pin,signal,checkPermission){const [id]=this.workspaceTabs([pin]);checkPermission?.();const result=await this.workspace.manageTabs('focus',[id],signal);this.selected=pin.id;this.update();return result;}
   result(job,data){
     const grant=this.grant(job.grantId);if(!data||data.url!==grant.url)throw new Error('The page changed. Share the current tab again.');
     if(job.action==='read'){

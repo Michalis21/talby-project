@@ -448,6 +448,14 @@
     "offline": false
   },
   {
+    "id": "browser-manage",
+    "title": "Tidy or switch Talby Chrome tabs",
+    "example": "Close the duplicate tabs",
+    "greek": "Κλείσε τις διπλές καρτέλες",
+    "permission": "Closes only the Talby Chrome tabs named in the review; one tab always stays open",
+    "offline": true
+  },
+  {
     "id": "browser-capture",
     "title": "Ask about, read or save a Chrome page",
     "example": "What are the key points of this article?",

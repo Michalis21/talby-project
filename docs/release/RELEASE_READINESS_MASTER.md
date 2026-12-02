@@ -2,7 +2,7 @@
 
 Single source of truth for release readiness. Re-scored 01 December 2026 against r7.3 on GitHub (1.0.0-rc.47-dev.23). The CSV next to this file holds the same rows for sorting.
 
-**330 items.** Verified: 95, Implemented: 179, In progress: 4, Not started: 14, Blocked: 38.
+**330 items.** Verified: 95, Implemented: 180, In progress: 4, Not started: 13, Blocked: 38.
 
 **Readiness score:** 67% overall, 80% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 56, of which Blocked 9 (owner or guardian actions).
 
@@ -10,7 +10,7 @@ Single source of truth for release readiness. Re-scored 01 December 2026 against
 |---|---|---|---|---|---|
 | P0 | 68 | 44 | 3 | 0 | 9 |
 | P1 | 20 | 112 | 1 | 4 | 6 |
-| P2 | 7 | 23 | 0 | 10 | 23 |
+| P2 | 7 | 24 | 0 | 9 | 23 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
 
@@ -18,7 +18,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 ## Changes in this re-score (r7.3 on GitHub (1.0.0-rc.47-dev.23))
 
-- CAT-A113: Not started → Implemented
+- CAT-A121: Not started → Implemented
 
 
 ## Repository & source control
@@ -385,7 +385,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A118 | Summarize all tabs (e.g. "Summarize everything I have open.") | P2 | Implemented | Summarize all open tabs (mode tabs): one or two sentences per page with sources; key-line fallback without AI (tests/compare-pages.test.cjs) |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A119 | Search browser history (e.g. "Find the website I visited last week about AI.") | P2 | Implemented | History search (src/core/browser-history.cjs): reads a private copy of Chrome, Edge and Brave history with SQLite, understands remembered times, opens one clear match or lists links; real-app smoke reads a fixture History in Electron (tests/browser-history.test.cjs) |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A120 | Search bookmarks (e.g. "Find my saved design references.") | P2 | Implemented | src/core/site-finder.cjs (PR #22): "find my saved design references" lists matching Chrome, Edge and Brave bookmarks by title, site and folder, read locally; opens nothing (tests/site-finder.test.cjs) |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
-| CAT-A121 | Manage tabs (e.g. "Close the tabs I no longer need.") | P2 | Not started | registry: NOT STARTED |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
+| CAT-A121 | Manage tabs (e.g. "Close the tabs I no longer need.") | P2 | Implemented | Tab tools for Talby Chrome (src/core/tab-tools.cjs): tidy, duplicates, close by name, close others, switch; exact tabs in the review, pinned, Chrome tab list read back, last tab never closed (tests/tab-tools.test.cjs) |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A122 | Group tabs (e.g. "Group all my Talby research tabs together.") | P2 | Not started | registry: NOT STARTED |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A123 | Extract an article's key points (e.g. "Read this article and give me its main arguments.") | P2 | Implemented | "Read this article and …" goes to the page-question path with the article as the only source (tests/page-questions.test.cjs) |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A124 | Verify a claim across sources (e.g. "Check whether this statement is supported by reliable sources.") | P2 | Verified | src/core/research.cjs (PR #15): fact-check mode cites Wikipedia sources and asks your own AI for a Supported/Not supported/Unclear verdict; live on Windows CI (scripts/live-actions-check.cjs). Wikipedia only, no news |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
