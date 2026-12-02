@@ -61,3 +61,10 @@ test('the schedule action fits the registry, and routing keeps unsafe schedules 
   assert.equal(interpretRequest('delete my downloads').type,'blocked','a scheduled text is re-checked through routing before it is saved');
   assert.equal(interpretRequest('Every Monday at 9, give me my briefing').type,'schedule');
 });
+
+test('a schedule can be stopped in everyday words, and vague calendar phrases never delete one',()=>{
+  const {schedules}=runSchedule(parseIntent('Every Monday at 9, give me my briefing'),{schedules:[],now});
+  for(const text of ['Stop my briefing schedule','Stop the schedule to give me my briefing','Remove the weather schedule']){const i=parseIntent(text);assert.equal(i.type,'schedule',text);assert.equal(i.op,'stop',text);}
+  assert.equal(runSchedule(parseIntent('Stop my briefing schedule'),{schedules,now}).schedules.length,0);
+  for(const text of ['Cancel my schedule','Delete my work schedule','Cancel the whole schedule','Cancel this schedule','Cancel my schedule for tomorrow','Clear my schedule'])assert.notEqual(parseIntent(text).type,'schedule',text);
+});

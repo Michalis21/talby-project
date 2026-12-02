@@ -3521,7 +3521,7 @@
       "name": "Recurring reminder",
       "difficulty": 2,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Remind me every Sunday to review my week."
@@ -3538,7 +3538,8 @@
       "limitations": "Daily, weekday or weekly reminders that fire while Talby is running; one missed while it was closed fires once when it starts.",
       "dependencies": [],
       "evidence": [
-        "tests/productivity.test.cjs"
+        "tests/productivity.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -3548,7 +3549,7 @@
       "name": "Create a task",
       "difficulty": 1,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Add finish the Talby design to my tasks."
@@ -3565,7 +3566,8 @@
       "limitations": "A local task list on this computer. It doesn't sync with Microsoft To Do or Google Tasks yet.",
       "dependencies": [],
       "evidence": [
-        "tests/productivity.test.cjs"
+        "tests/productivity.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -3575,7 +3577,7 @@
       "name": "Task deadline",
       "difficulty": 2,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Set the deadline for next Wednesday."
@@ -3592,7 +3594,8 @@
       "limitations": "Applies to the last task mentioned unless a task is named. Understands weekdays, today/tomorrow, \"in N days\" and dates (day/month).",
       "dependencies": [],
       "evidence": [
-        "tests/productivity.test.cjs"
+        "tests/productivity.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -3602,7 +3605,7 @@
       "name": "Complete a task",
       "difficulty": 1,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Mark that task as finished."
@@ -3619,7 +3622,8 @@
       "limitations": "\"That task\" means the last task mentioned.",
       "dependencies": [],
       "evidence": [
-        "tests/productivity.test.cjs"
+        "tests/productivity.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -3629,7 +3633,7 @@
       "name": "Overdue tasks",
       "difficulty": 2,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Show me everything overdue."
@@ -3646,7 +3650,8 @@
       "limitations": "Local tasks only.",
       "dependencies": [],
       "evidence": [
-        "tests/productivity.test.cjs"
+        "tests/productivity.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -3656,7 +3661,7 @@
       "name": "Prioritize tasks",
       "difficulty": 2,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Which three tasks should I do first?"
@@ -3673,7 +3678,8 @@
       "limitations": "Orders by a stated rule (overdue, then soonest deadline, then oldest added). It doesn't judge importance; the answer says so.",
       "dependencies": [],
       "evidence": [
-        "tests/productivity.test.cjs"
+        "tests/productivity.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -4567,7 +4573,7 @@
       "name": "Recurring scheduled task",
       "difficulty": 4,
       "permission": "modify",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Every Monday at 9, give me my briefing",
@@ -4585,7 +4591,8 @@
       "limitations": "Runs only requests that change nothing (briefings, weather, plans, questions and summaries), checked when saved and again before each run; anything that would delete, move, send or buy is refused. Runs while Talby is open and idle; a run more than 3 hours late is skipped. Up to 30. The AI has no access to project files unless you name a document. Live Windows check pending.",
       "dependencies": [],
       "evidence": [
-        "tests/scheduled.test.cjs"
+        "tests/scheduled.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {

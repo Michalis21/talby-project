@@ -145,3 +145,14 @@ test('what’s playing comes from window titles, and private titles are ignored'
   const r=await runMedia({type:'now-playing'},{host:{call:async()=>({windows})}});
   assert.doesNotMatch(r.message,/Inbox|secret/);validateActionResult('now-playing',r,{type:'now-playing'});
 });
+
+test('repeating reminders answer in the person’s terms but keep their exact words',()=>{
+  const now=new Date(2026,10,28,8);
+  const add=text=>P.runRecurring(parseIntent(text),{reminders:[],now});
+  const week=add('Remind me every Sunday to review my week.');
+  assert.match(week.message,/to review your week\./);assert.equal(week.reminders[0].text,'review my week');
+  assert.match(add('Remind me every Friday to call Mike and tell him I’m late').message,/tell him you’re late\./);
+  assert.match(add('Remind me every Monday to check the mail').message,/to check the mail\./);
+  const stopped=P.runRecurring(parseIntent('Stop the reminder to review my week'),{reminders:week.reminders,now});
+  assert.match(stopped.message,/^Stopped the reminder to review your week/);assert.equal(stopped.reminders.length,0);
+});

@@ -224,6 +224,13 @@ function validateProductivityStep(step){
 
 // ---- Stores (pure: take the saved list, return the new list and a message) -----
 function cleanTasks(list){return (Array.isArray(list)?list:[]).filter(t=>t&&typeof t.id==='string'&&typeof t.title==='string'&&t.title.length<=LIMITS.title&&typeof t.done==='boolean'&&Number.isFinite(t.createdAt)&&(t.due==null||/^\d{4}-\d{2}-\d{2}$/.test(t.due))).slice(-LIMITS.tasks);}
+// Talby repeats the person's own words back to them: "review my week" becomes "review your week".
+// The saved reminder keeps their exact wording; only the confirmation is turned around. English only.
+function yours(text){
+  if(/[\u0370-\u03ff]/.test(text))return text;
+  const swap={my:'your',me:'you',i:'you',myself:'yourself',mine:'yours',"i'm":'you’re','i’m':'you’re',"i've":'you’ve','i’ve':'you’ve',"i'll":'you’ll','i’ll':'you’ll'};
+  return text.replace(/\b(?:i['’](?:m|ve|ll)|myself|mine|my|me|i)\b/gi,w=>{const r=swap[w.toLowerCase()];return w[0]===w[0].toUpperCase()&&w!=='I'&&!/^I['’]/.test(w)?r[0].toUpperCase()+r.slice(1):r;});
+}
 function cleanReminders(list){return (Array.isArray(list)?list:[]).filter(r=>{try{return r&&typeof r.id==='string'&&Number.isFinite(r.next)&&validateProductivityStep({type:'recurring',op:'add',text:r.text,rule:r.rule});}catch{return false;}}).slice(-LIMITS.reminders);}
 function cleanSnippets(list){return (Array.isArray(list)?list:[]).filter(s=>s&&typeof s.name==='string'&&s.name.length<=60&&typeof s.text==='string'&&s.text.length<=LIMITS.snippet).slice(-LIMITS.snippets);}
 
@@ -267,13 +274,13 @@ function runRecurring(action,{reminders,now=new Date()}){
     if(list.length>=LIMITS.reminders)throw Object.assign(new Error('You have 50 repeating reminders. Stop one first.'),{notStarted:true});
     if(list.some(r=>fold(r.text)===fold(a.text)&&JSON.stringify(r.rule)===JSON.stringify(a.rule)))return {reminders:list,message:'That reminder is already set.',unchanged:true};
     const next=nextOccurrence(a.rule,now);list.push({id:crypto.randomUUID(),text:a.text,rule:a.rule,next,createdAt:now.getTime()});
-    return {reminders:list,message:`I’ll remind you ${describeRule(a.rule)} to ${a.text}. The first one is ${new Date(next).toLocaleString('en-GB',{weekday:'long',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})}. Talby needs to be running to remind you.`};
+    return {reminders:list,message:`I’ll remind you ${describeRule(a.rule)} to ${yours(a.text)}. The first one is ${new Date(next).toLocaleString('en-GB',{weekday:'long',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})}. Talby needs to be running to remind you.`};
   }
   if(a.op==='list')return {reminders:list,message:list.length?'Repeating reminders:\n'+list.map((r,i)=>`${i+1}. ${r.text} · ${describeRule(r.rule)}`).join('\n'):'You have no repeating reminders.'};
   const want=fold(a.match),hits=list.filter(r=>fold(r.text).includes(want));
   if(!hits.length)throw Object.assign(new Error(`I couldn’t find a repeating reminder about “${a.match}”.`),{notStarted:true});
   if(hits.length>1)throw Object.assign(new Error(`More than one reminder matches: ${hits.map(r=>'“'+r.text+'”').join(', ')}. Say more of it.`),{notStarted:true,code:'clarify'});
-  return {reminders:list.filter(r=>r!==hits[0]),message:`Stopped the reminder to ${hits[0].text} (${describeRule(hits[0].rule)}).`};
+  return {reminders:list.filter(r=>r!==hits[0]),message:`Stopped the reminder to ${yours(hits[0].text)} (${describeRule(hits[0].rule)}).`};
 }
 // Called on a clock tick: returns reminders that are due and the list with their next times.
 function dueReminders(reminders,now=new Date()){
