@@ -125,3 +125,12 @@ test('main wires updates to the installed build only and installs a ready update
   assert.match(main,/updater\?\.enabled&&updater\.state==='ready'&&updater\.auto\?updater\.install\(\{restart:false\}\)/);
   assert.match(main,/handle\('updates',async\(action,event\)=>\{\s*if\(event\.sender!==main\.webContents\)/);
 });
+
+test('GitHub Releases on the public repository works as the free update address',()=>{
+  const {feedBase,validateManifest}=require('../src/core/updater.cjs');
+  const base=feedBase('https://github.com/Michalis21/talby-project/releases/latest/download/');
+  assert.equal(base.href,'https://github.com/Michalis21/talby-project/releases/latest/download/');
+  assert.equal(new URL('latest.json',base).href,'https://github.com/Michalis21/talby-project/releases/latest/download/latest.json');
+  assert.throws(()=>feedBase('https://github.com/Michalis21/talby-project/releases?x=1'),/plain https/);
+  assert.equal(typeof validateManifest,'function');
+});

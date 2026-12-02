@@ -233,7 +233,7 @@
         ]
       },
       "expect": null,
-      "limitations": "Clarifications and Spotify follow-ups keep context; cloud answers do not yet receive history (single message).",
+      "limitations": "Clarifications, corrections and Spotify follow-ups keep context, and AI answers (on-device, Ollama and free cloud) receive the recent conversation. Not yet checked live with a real model.",
       "dependencies": [],
       "evidence": []
     },
