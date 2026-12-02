@@ -245,7 +245,7 @@
       "name": "Switch between voice and text",
       "difficulty": 2,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Let me type this."
@@ -258,7 +258,8 @@
       "limitations": "“Let me type this”, “switch to typing” or “θα το γράψω” stops listening, brings Talby forward and puts the cursor in the box. Saying “start listening” switches back.",
       "dependencies": [],
       "evidence": [
-        "tests/session-controls.test.cjs"
+        "tests/session-controls.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -326,7 +327,7 @@
       "name": "Change the assistant's voice",
       "difficulty": 2,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Use a female voice."
@@ -344,7 +345,8 @@
         "Windows speech voices"
       ],
       "evidence": [
-        "tests/speech-output.test.cjs"
+        "tests/speech-output.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
