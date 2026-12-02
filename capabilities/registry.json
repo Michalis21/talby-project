@@ -1484,7 +1484,7 @@
       "name": "Find a file by name",
       "difficulty": 1,
       "permission": "privacy",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Find my chemistry notes."
@@ -1493,7 +1493,9 @@
       "expect": null,
       "limitations": "Inside connected folders, top level only, explicit phrasing.",
       "dependencies": [],
-      "evidence": []
+      "evidence": [
+        "src/main.cjs#smoke-test"
+      ]
     },
     {
       "id": 60,
@@ -1502,7 +1504,7 @@
       "name": "Find a file by type",
       "difficulty": 1,
       "permission": "privacy",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Find all PDFs in my Downloads folder."
@@ -1516,7 +1518,8 @@
       "limitations": "Lists files of one kind (PDFs, documents, spreadsheets, presentations, images, photos, videos, audio) in connected folders only, newest first, optionally by time or folder. A folder that isn’t connected gets a clear “connect it first” answer.",
       "dependencies": [],
       "evidence": [
-        "tests/file-operations.test.cjs"
+        "tests/file-operations.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -1526,7 +1529,7 @@
       "name": "Find recently modified files",
       "difficulty": 2,
       "permission": "privacy",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Show me the files I edited yesterday."
@@ -1546,7 +1549,8 @@
         "Connected folder"
       ],
       "evidence": [
-        "tests/file-operations.test.cjs"
+        "tests/file-operations.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -1556,7 +1560,7 @@
       "name": "Find files by content",
       "difficulty": 3,
       "permission": "privacy",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Find the document that mentions the Talby roadmap."
@@ -1574,7 +1578,8 @@
         "Connected folder"
       ],
       "evidence": [
-        "tests/file-operations.test.cjs"
+        "tests/file-operations.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -1660,7 +1665,7 @@
       "name": "Create a folder",
       "difficulty": 1,
       "permission": "modify",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Create a folder called Talby Research."
@@ -1679,7 +1684,8 @@
         "Connected folder"
       ],
       "evidence": [
-        "tests/file-operations.test.cjs"
+        "tests/file-operations.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -1714,7 +1720,7 @@
       "name": "Rename a file",
       "difficulty": 1,
       "permission": "modify",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Rename budget.xlsx to Final Budget."
@@ -1734,7 +1740,8 @@
         "Connected folder"
       ],
       "evidence": [
-        "tests/file-operations.test.cjs"
+        "tests/file-operations.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -1744,7 +1751,7 @@
       "name": "Copy a file",
       "difficulty": 1,
       "permission": "modify",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Copy report.pdf to my Talby folder."
@@ -1764,7 +1771,8 @@
         "Connected folder"
       ],
       "evidence": [
-        "tests/file-operations.test.cjs"
+        "tests/file-operations.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -1774,7 +1782,7 @@
       "name": "Move a file",
       "difficulty": 2,
       "permission": "modify",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Move lab.pdf into my Chemistry folder."
@@ -1794,7 +1802,8 @@
         "Connected folder"
       ],
       "evidence": [
-        "tests/file-operations.test.cjs"
+        "tests/file-operations.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -1861,7 +1870,7 @@
       "name": "Find duplicates",
       "difficulty": 3,
       "permission": "privacy",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Find duplicate documents in this folder."
@@ -1879,7 +1888,8 @@
         "Connected folder"
       ],
       "evidence": [
-        "tests/file-operations.test.cjs"
+        "tests/file-operations.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -1889,7 +1899,7 @@
       "name": "Create a ZIP",
       "difficulty": 1,
       "permission": "modify",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Compress the Photos folder into a ZIP file."
@@ -1908,7 +1918,8 @@
         "Connected folder"
       ],
       "evidence": [
-        "tests/file-operations.test.cjs"
+        "tests/file-operations.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -1918,7 +1929,7 @@
       "name": "Extract an archive",
       "difficulty": 1,
       "permission": "modify",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Extract archive.zip."
@@ -1937,7 +1948,8 @@
         "Connected folder"
       ],
       "evidence": [
-        "tests/file-operations.test.cjs"
+        "tests/file-operations.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
