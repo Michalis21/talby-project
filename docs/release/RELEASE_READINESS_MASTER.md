@@ -2,13 +2,13 @@
 
 Single source of truth for release readiness. Re-scored 02 December 2026 against r7.3 on GitHub (1.0.0-rc.47-dev.23). The CSV next to this file holds the same rows for sorting.
 
-**330 items.** Verified: 145, Implemented: 131, In progress: 5, Not started: 11, Blocked: 38.
+**330 items.** Verified: 146, Implemented: 130, In progress: 5, Not started: 11, Blocked: 38.
 
-**Readiness score:** 72% overall, 84% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 43, of which Blocked 9 (owner or guardian actions).
+**Readiness score:** 72% overall, 84% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 42, of which Blocked 9 (owner or guardian actions).
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
-| P0 | 81 | 31 | 3 | 0 | 9 |
+| P0 | 82 | 30 | 3 | 0 | 9 |
 | P1 | 57 | 75 | 2 | 3 | 6 |
 | P2 | 7 | 25 | 0 | 8 | 23 |
 
@@ -18,8 +18,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 ## Changes in this re-score (r7.3 on GitHub (1.0.0-rc.47-dev.23))
 
-- CAT-A039: Implemented → Verified
-- CAT-A190: Implemented → Verified
+- CAT-A054: Implemented → Verified
 
 
 ## Repository & source control
@@ -299,7 +298,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A051 | Focus session (e.g. "Start a 25-minute focus session.") | P0 | Verified | tests/everyday-utilities.test.cjs; tests/timers.test.cjs; registry: VERIFIED |  | Keep regression test green | A labelled timer. No break cycle or do-not-disturb yet. |
 | CAT-A052 | Break reminder (e.g. "Remind me to take a break in an hour.") | P0 | Verified | tests/timers.test.cjs; registry: VERIFIED |  | Keep regression test green | Relative-time reminder. |
 | CAT-A053 | Random choice (e.g. "Pick one of these randomly: pizza, sushi, tacos.") | P0 | Verified | tests/everyday-utilities.test.cjs; registry: VERIFIED |  | Keep regression test green |  |
-| CAT-A054 | Word definitions (e.g. "What does ephemeral mean?") | P0 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Answered by the language model (local or cloud); quality not benchmarked. |
+| CAT-A054 | Word definitions (e.g. "What does ephemeral mean?") | P0 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test): “What does ephemeral mean?” answers from Wiktionary in under 5 seconds with the source, no AI needed; unit tests cover missing entries, no internet and the AI fallback |  | Live run on Windows in EN and EL with permission prompt where relevant | Answered by the language model (local or cloud); quality not benchmarked. |
 | CAT-A055 | Translate a phrase (e.g. "Translate "good morning, how are you" into German.") | P0 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Answered by the language model; quality not benchmarked. |
 | CAT-A056 | A city's local time (e.g. "What time is it in Tokyo?") | P0 | Verified | tests/everyday-utilities.test.cjs; registry: VERIFIED |  | Keep regression test green |  |
 | CAT-A057 | Quick note (e.g. "Note that I need to finish the physics assignment.") | P0 | Verified | src/core/quick-notes.cjs: dated line in Documents\Talby notes.md, read back; the real app saves and reads a note on a fresh Windows profile (native-smoke.yml); tests/quick-notes.test.cjs |  | Live run on Windows in EN and EL with permission prompt where relevant | "Save a note: …" works (file picker); "Note that …" phrasing not recognized; no notes list. |

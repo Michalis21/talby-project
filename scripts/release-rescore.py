@@ -132,6 +132,7 @@ OVR={ # id: (status, evidence)
  'CAT-A177':('Verified','Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder: “Turn report.csv into an Excel spreadsheet” saves a new .xlsx whose rows and SUM formulas are read back, and the CSV is unchanged'),
  'CAT-A039':('Verified','Real app on a fresh Windows profile (src/main.cjs --smoke-test): “How much battery do I have?” answers from Windows’ own power status; laptop wording is unit-tested'),
  'CAT-A190':('Verified','Real app on a fresh Windows profile (src/main.cjs --smoke-test): “Watch <page> and tell me when it changes” saves the watch, the scheduler fetches a baseline, a real change on the page is reported with the new sentence quoted, and “Stop watching” removes it'),
+ 'CAT-A054':('Verified','Real app on a fresh Windows profile (src/main.cjs --smoke-test): “What does ephemeral mean?” answers from Wiktionary in under 5 seconds with the source, no AI needed; unit tests cover missing entries, no internet and the AI fallback'),
 }
 NEW=[
  ('PKG-011','Installer, signing & updates','Installer download is small enough: the speech model downloads on first voice use instead of shipping inside','P1','Not required','Verified','PC r6.4: installer 217 MB, portable 192 MB (speech model removed from extraResources); dist:offline keeps a full build','','Installer under 250 MB','Abandoned downloads'),

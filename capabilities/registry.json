@@ -1370,16 +1370,25 @@
       "name": "Word definitions",
       "difficulty": 1,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
-          "What does ephemeral mean?"
+          "What does ephemeral mean?",
+          "Define serendipity."
+        ],
+        "el": [
+          "Τι σημαίνει η λέξη serendipity"
         ]
       },
-      "expect": null,
-      "limitations": "Answered by the language model (local or cloud); quality not benchmarked.",
+      "expect": {
+        "type": "define"
+      },
+      "limitations": "English words and short phrases from Wiktionary’s free API (only the word is sent), short and cited, no AI wait. With no entry or no internet, your own AI answers and the reply says so. Checked on a real Windows PC.",
       "dependencies": [],
-      "evidence": []
+      "evidence": [
+        "tests/definitions.test.cjs",
+        "src/main.cjs#smoke-test"
+      ]
     },
     {
       "id": 55,
