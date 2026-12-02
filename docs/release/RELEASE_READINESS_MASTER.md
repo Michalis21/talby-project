@@ -2,13 +2,15 @@
 
 Single source of truth for release readiness. Re-scored 02 December 2026 against r7.3 on GitHub (1.0.0-rc.47-dev.23). The CSV next to this file holds the same rows for sorting.
 
-**330 items.** Verified: 161, Implemented: 116, In progress: 5, Not started: 10, Blocked: 38.
+**330 items.** Verified: 162, Implemented: 115, In progress: 5, Not started: 10, Blocked: 38.
 
-**Readiness score:** 74% overall, 84% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 40, of which Blocked 9 (owner or guardian actions).
+**Readiness score:** 74% overall, 85% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 39, of which Blocked 9 (owner or guardian actions).
+
+**Proven (Verified only):** 49% (162 of 330) overall, 69% (85 of 124) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 56% (162 of 290) overall, 75% (85 of 113) for P0.
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
-| P0 | 84 | 28 | 3 | 0 | 9 |
+| P0 | 85 | 27 | 3 | 0 | 9 |
 | P1 | 67 | 65 | 2 | 3 | 6 |
 | P2 | 10 | 23 | 0 | 7 | 23 |
 
@@ -18,17 +20,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 ## Changes in this re-score (r7.3 on GitHub (1.0.0-rc.47-dev.23))
 
-- CAT-A010: Implemented → Verified
-- CAT-A055: Implemented → Verified
-- CAT-A086: Implemented → Verified
-- CAT-A087: Implemented → Verified
-- CAT-A094: Implemented → Verified
-- CAT-A095: Implemented → Verified
-- CAT-A096: Implemented → Verified
-- CAT-A100: Implemented → Verified
-- CAT-A101: Implemented → Verified
-- CAT-A106: Implemented → Verified
-- CAT-A148: Implemented → Verified
+- AUTH-001: Implemented → Verified
 
 
 ## Repository & source control
@@ -148,7 +140,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
-| AUTH-001 | Google sign-in through Firebase works end to end | P0 | Implemented | firebase-account.cjs; earlier PC runs | Owner Firebase config | Live sign-in on PC | No accounts |
+| AUTH-001 | Google sign-in through Firebase works end to end | P0 | Verified | Owner confirmed a live Google sign-in through Firebase works end to end on the PC (2 Dec 2026, project chat) | Owner Firebase config | Live sign-in on PC | No accounts |
 | AUTH-002 | Sign-out revokes the session on device and server | P0 | Verified | T: gateway signOut tests |  | Evidence recorded as described | Session theft |
 | AUTH-003 | Refresh tokens rotate and reuse kills the family | P0 | Verified | T: store.refresh reuse deletes family |  | Evidence recorded as described | Session theft |
 | AUTH-004 | Users can download a copy of their account data | P0 | Verified | NEW r5.3: GET /v1/account/export, Firebase export, Download my data button; tests/account-rights 4/4; UI 28/28 |  | Live export on PC | GDPR Art. 15/20 |
@@ -375,7 +367,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A103 | Summarize long text (e.g. "Summarize this in five sentences.") | P1 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | As 94; local model input is capped at 8 KB. |
 | CAT-A104 | Translate a document (e.g. "Translate contract.docx into Greek.") | P1 | Implemented | tests/document-ask.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | PDF, Word, Excel and text files in a connected folder. The translation is shown in chat, not saved as a file. Long documents: only the first part (about 5,000 characters) is translated, and the reply says so. Quality depends on the AI provider and is not benchmarked. |
 | CAT-A105 | Draft an email (e.g. "Write an email asking for more information.") | P1 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Text drafted in chat; not placed in a mail client. |
-| CAT-A106 | Write a quick message (e.g. "Write a quick message explaining that I will be late.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Write a quick message explaining that I will be late” answered correctly in 39.8 s on the CI processor |  | Live run on Windows in EN and EL with permission prompt where relevant | The AI drafts it in the chat; Talby never sends it. Copy it with “Copy that”. Quality depends on the AI provider and is not benchmarked. |
+| CAT-A106 | Write a quick message (e.g. "Write a quick message explaining that I will be late.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Write a quick message explaining that I will be late” answered correctly in 7.8 s after #60 (was 39.8 s) on the CI processor |  | Live run on Windows in EN and EL with permission prompt where relevant | The AI drafts it in the chat; Talby never sends it. Copy it with “Copy that”. Quality depends on the AI provider and is not benchmarked. |
 | CAT-A107 | Social media copy (e.g. "Write a professional LinkedIn announcement.") | P1 | Implemented | tests/planning.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Drafted in the chat, never posted. Quality depends on the AI provider and is not benchmarked. |
 | CAT-A108 | Generate an outline (e.g. "Create an outline for this presentation.") | P1 | Implemented | tests/planning.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Drafted in the chat. “This presentation” isn’t read automatically: paste or describe it, or ask about a file with “Summarize deck.pdf”. Quality not benchmarked. |
 | CAT-A109 | Rewrite selected text in place (e.g. "Rewrite only the highlighted paragraph.") | P2 | Verified | Write mode rewrite in place (PR #17): Talby copies the selection, your own AI rewrites it, and Talby types it over it; refused in terminals and password fields. Live on Windows CI in real Notepad with read-back, terminal refusal checked (scripts/live-actions-check.cjs) |  | Live run on Windows in EN and EL with permission prompt where relevant | Needs selection read and replace through the typing helper. |
