@@ -93,7 +93,7 @@ jobs:
           node scripts/installed-check.cjs $setup.FullName "$env:RUNNER_TEMP\talby-install" "$env:RUNNER_TEMP\installed-check.json"
       - name: Write and verify the SHA-256 checksums people can check downloads with
         run: |
-          node scripts/release-checksums.cjs write release "^Talby-Setup-.+\.exe$"
+          node scripts/release-checksums.cjs write release installer
           node scripts/release-checksums.cjs verify release
       - name: Build an older installer for a test update channel
         # Same code, a lower version and a throwaway update key, so the installed copy can

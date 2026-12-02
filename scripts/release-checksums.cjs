@@ -1,7 +1,7 @@
 'use strict';
 // SHA-256 checksums for release downloads (PKG-007), in the format `sha256sum -c` and
 // `Get-FileHash` users expect: "<64 hex>  <file name>" per line.
-//   node scripts/release-checksums.cjs write <folder> [pattern]   writes <folder>/SHA256SUMS.txt
+//   node scripts/release-checksums.cjs write <folder> [installer]  writes <folder>/SHA256SUMS.txt (installer: only Talby-Setup-*.exe)
 //   node scripts/release-checksums.cjs verify <folder>            checks every line, exit 1 on any mismatch
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const NAME='SHA256SUMS.txt';
@@ -31,10 +31,11 @@ async function verify(dir){
   return results;
 }
 async function main(){
-  const [cmd,dir,pattern]=process.argv.slice(2);
-  if(cmd==='write'&&dir){const lines=await write(path.resolve(dir),pattern&&new RegExp(pattern));console.log(lines.join('\n'));return;}
+  const [cmd,dir,only]=process.argv.slice(2);
+  // Fixed file sets only: a pattern from the command line would be a regular expression from outside.
+  if(cmd==='write'&&dir){const lines=await write(path.resolve(dir),only==='installer'?/^Talby-Setup-[0-9A-Za-z.-]+\.exe$/:undefined);console.log(lines.join('\n'));return;}
   if(cmd==='verify'&&dir){const r=await verify(path.resolve(dir));for(const x of r)console.log(`${x.ok?'OK  ':'FAIL'} ${x.file}${x.reason?' · '+x.reason:''}`);if(r.some(x=>!x.ok))process.exitCode=1;return;}
-  console.error('Use: write <folder> [pattern] | verify <folder>');process.exitCode=2;
+  console.error('Use: write <folder> [installer] | verify <folder>');process.exitCode=2;
 }
 if(require.main===module)main().catch(e=>{console.error(e.message);process.exitCode=1;});
 module.exports={write,verify,sha256,NAME};
