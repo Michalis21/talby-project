@@ -5,6 +5,8 @@
 // player received. It plays no audio, so it works on machines without speakers. Never shipped.
 using System;
 using System.Threading;
+using System.Runtime.InteropServices.WindowsRuntime;
+using Windows.Foundation;
 using Windows.Media;
 using Windows.Media.Playback;
 
@@ -34,7 +36,8 @@ static class MediaFixture {
         smtc.IsEnabled = true;
         smtc.IsPlayEnabled = true; smtc.IsPauseEnabled = true; smtc.IsStopEnabled = true;
         smtc.IsNextEnabled = true; smtc.IsPreviousEnabled = true;
-        smtc.ButtonPressed += (sender, args) => {
+        // The .NET Framework compiler can't use "+=" on a Windows Runtime event, so the handler is added explicitly.
+        TypedEventHandler<SystemMediaTransportControls, SystemMediaTransportControlsButtonPressedEventArgs> onButton = (sender, args) => {
             lock (gate) {
                 var button = args.Button;
                 if (button == SystemMediaTransportControlsButton.Play) Show(MediaPlaybackStatus.Playing);
@@ -45,6 +48,8 @@ static class MediaFixture {
                 Log(button.ToString());
             }
         };
+        WindowsRuntimeMarshal.AddEventHandler<TypedEventHandler<SystemMediaTransportControls, SystemMediaTransportControlsButtonPressedEventArgs>>(
+            h => smtc.add_ButtonPressed(h), t => smtc.remove_ButtonPressed(t), onButton);
         lock (gate) { Show(MediaPlaybackStatus.Playing); Log("Started"); }
         // Ends when the check closes stdin, or after ten minutes at most.
         var done = new ManualResetEvent(false);

@@ -132,7 +132,7 @@ test('media keys for videos and podcasts; music keeps its own flow',async()=>{
   assert.deepEqual(parseIntent("What's playing right now?"),{type:'now-playing'});
   assert.notEqual(parseIntent('Pause Spotify').type,'media');
   const calls=[];const host={call:async p=>{calls.push(p);return {sent:true};}};
-  const r=await runMedia({type:'media',key:'play-pause'},{host});
+  const r=await runMedia({type:'media',key:'play-pause'},{host,session:async()=>{throw Object.assign(new Error('no media sessions'),{unavailable:true});}});
   assert.deepEqual(calls,[{action:'media',key:'play-pause'}]);assert.equal(r.evidence.state,'handoff');assert.match(r.message,/doesn’t confirm/);
   validateActionResult('media',r,{type:'media',key:'play-pause'});
   assert.match(actionReview({type:'media',key:'next'}).data,/next/);
