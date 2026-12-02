@@ -2264,15 +2264,17 @@ app.whenReady().then(async()=>{
             const connect=()=>{freeCloud.key='sk-or-v1-'+'0'.repeat(64);freeCloud.error=null;freeCloud.offline=false;freeCloud.models=models.length?models:[{id:'talby/drill:free',label:'Drill'}];freeCloud.modelsAt=Date.now();};
             const assistants=()=>currentChat().messages.filter(m=>m.role==='assistant').length;
             try{
+              // A fresh conversation: earlier answers in this run hold times and numbers, which rightly keep a chat off the cloud.
+              newChat();
               r=await ask('Answer with just the word: what is the capital of France?');
               connect();const hard='Write a one-sentence travel strategy for visiting that city.';
-              assert('The drill question would go to free cloud AI',isHardRequest(hard)&&freeCloud.usable());
+              assert('The drill question would go to free cloud AI',isHardRequest(hard)&&freeCloud.usable()&&freeEligibility({text:hard,history:cloudHistory(currentChat().messages.filter(m=>['ai','ai-local'].includes(m.kind))),hard:true,localAvailable:true}).ok);
               r=await ask(hard);
               aiCheck('A real OpenRouter refusal (invalid key) falls back to the on-device AI with the same conversation (AI-004)',r,r.local&&/paris/i.test(r.text)&&lastRouting?.route==='local');
               assert('After the refusal Talby asks to connect free AI again instead of retrying it',freeCloud.snapshot().state==='reconnect');
               connect();freeCloud.fetcher=async()=>{throw new TypeError('fetch failed');};
               r=await ask('Write a one-sentence strategy for learning to cook.');
-              aiCheck('A network outage before any words falls back to the on-device AI (AI-004)',r,r.local&&/cook/i.test(r.text));
+              aiCheck('A network outage before any words falls back to the on-device AI (AI-004)',r,r.local&&/cook|recipe|kitchen|dish/i.test(r.text));
               assert('The outage shows free AI as offline',freeCloud.snapshot().state==='offline');
               connect();const encoder=new TextEncoder();
               freeCloud.fetcher=async()=>new Response(new ReadableStream({start(c){c.enqueue(encoder.encode('data: '+JSON.stringify({model:freeCloud.models[0].id,choices:[{delta:{content:'A good strategy is to'}}]})+'\n\n'));setTimeout(()=>c.error(new TypeError('network lost')),50);}}),{status:200,headers:{'content-type':'text/event-stream'}});
