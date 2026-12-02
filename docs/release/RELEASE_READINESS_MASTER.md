@@ -2,13 +2,13 @@
 
 Single source of truth for release readiness. Re-scored 02 December 2026 against r7.3 on GitHub (1.0.0-rc.47-dev.23). The CSV next to this file holds the same rows for sorting.
 
-**330 items.** Verified: 128, Implemented: 148, In progress: 5, Not started: 11, Blocked: 38.
+**330 items.** Verified: 130, Implemented: 146, In progress: 5, Not started: 11, Blocked: 38.
 
-**Readiness score:** 71% overall, 83% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 46, of which Blocked 9 (owner or guardian actions).
+**Readiness score:** 71% overall, 83% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 44, of which Blocked 9 (owner or guardian actions).
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
-| P0 | 78 | 34 | 3 | 0 | 9 |
+| P0 | 80 | 32 | 3 | 0 | 9 |
 | P1 | 43 | 89 | 2 | 3 | 6 |
 | P2 | 7 | 25 | 0 | 8 | 23 |
 
@@ -18,18 +18,8 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 ## Changes in this re-score (r7.3 on GitHub (1.0.0-rc.47-dev.23))
 
-- SEC-013: Not started → In progress
-- CAT-A059: Implemented → Verified
-- CAT-A060: Implemented → Verified
-- CAT-A061: Implemented → Verified
-- CAT-A062: Implemented → Verified
-- CAT-A066: Implemented → Verified
-- CAT-A068: Implemented → Verified
-- CAT-A069: Implemented → Verified
-- CAT-A070: Implemented → Verified
-- CAT-A073: Implemented → Verified
-- CAT-A074: Implemented → Verified
-- CAT-A075: Implemented → Verified
+- CAT-A011: Implemented → Verified
+- CAT-A014: Implemented → Verified
 
 
 ## Repository & source control
@@ -256,10 +246,10 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A008 | Repeat the previous response (e.g. "Repeat that.") | P0 | Verified | Native smoke: after a local answer, “Repeat that” shows exactly the same answer again. |  | Live run on Windows in EN and EL with permission prompt where relevant | Shows Talby's last answer in this conversation again. Reading it aloud needs text-to-speech (#12). |
 | CAT-A009 | Explain available capabilities (e.g. "What can you do?") | P0 | Verified | tests/core.test.cjs; tests/everyday-utilities.test.cjs; registry: VERIFIED |  | Keep regression test green | Help and Explore commands list. |
 | CAT-A010 | Follow-up using conversational context (e.g. "Make the second option cheaper.") | P0 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Clarifications and Spotify follow-ups keep context; cloud answers do not yet receive history (single message). |
-| CAT-A011 | Switch between voice and text (e.g. "Let me type this.") | P0 | Implemented | “Let me type this”, “switch to typing”, “θα το γράψω” stop listening, bring Talby forward and focus the box (previously “switch to typing” tried to focus a window named “typing”) (tests/session-controls.test.cjs) |  | Live run on Windows in EN and EL with permission prompt where relevant | Composer and voice are both always available; no spoken switch. |
-| CAT-A012 | Read an answer aloud (e.g. "Read that aloud.") | P0 | Implemented | tests/speech-output.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Uses the voices installed in Windows. Greek needs a Greek voice (Settings > Time & language > Speech). Talby says it is reading only once speech has started. Long answers are read up to about 4,000 characters. “Always read answers aloud” reads replies to spoken requests. Live Windows check pending. |
+| CAT-A011 | Switch between voice and text (e.g. "Let me type this.") | P0 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test): “Let me type this” brings the Talby window forward with the cursor in the typing box (document.activeElement is the command field) |  | Live run on Windows in EN and EL with permission prompt where relevant | Composer and voice are both always available; no spoken switch. |
+| CAT-A012 | Read an answer aloud (e.g. "Read that aloud.") | P0 | Implemented | tests/speech-output.test.cjs. Real app on windows-latest (no audio output): “Read that aloud” honestly says Windows didn’t start speaking instead of claiming it is reading. Needs a PC with speakers to verify speech itself |  | Live run on Windows in EN and EL with permission prompt where relevant | Uses the voices installed in Windows. Greek needs a Greek voice (Settings > Time & language > Speech). Talby says it is reading only once speech has started. Long answers are read up to about 4,000 characters. “Always read answers aloud” reads replies to spoken requests. Live Windows check pending. |
 | CAT-A013 | Change speaking speed (e.g. "Speak slower.") | P0 | Verified | Native smoke: “Speak slower” saves 0.75× to the profile on disk and “Speak faster” restores 1×. |  | Live run on Windows in EN and EL with permission prompt where relevant | From 0.5× to 2× in steps of 0.25, or an exact value. Saved and read back. |
-| CAT-A014 | Change the assistant's voice (e.g. "Use a female voice.") | P0 | Implemented | tests/speech-output.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Chooses among the voices installed in Windows: next voice, female or male (by known voice names), or a voice by name. Plays a short sample. “List voices” shows the choices. |
+| CAT-A014 | Change the assistant's voice (e.g. "Use a female voice.") | P0 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test): “Use a female voice” picks and saves an installed female Windows voice (Microsoft Zira of 3 voices on windows-latest), read back from the saved profile |  | Live run on Windows in EN and EL with permission prompt where relevant | Chooses among the voices installed in Windows: next voice, female or male (by known voice names), or a voice by name. Plays a short sample. “List voices” shows the choices. |
 | CAT-A015 | Switch command and dictation modes (e.g. "Switch to dictation mode.") | P0 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Separate shortcuts: Ctrl+Shift+Space for commands, Ctrl+Shift+D for dictation. No spoken mode switch. |
 | CAT-A016 | Keep listening for a follow-up (e.g. "Keep listening for my next instruction.") | P0 | Implemented | “Keep listening for my next instruction”, “one more thing”, “keep the mic on” open the microphone for the next request (tests/session-controls.test.cjs) |  | Live run on Windows in EN and EL with permission prompt where relevant | Follow-up window (3–60 s) setting; spoken request not mapped. |
 | CAT-A017 | Handle interruptions (e.g. "Wait, stop.") | P0 | Implemented | tests/speech-output.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | “Wait, stop”, “Stop talking” and “Never mind” stop the current request or reading. A sentence that is half-spoken while Talby is still recording is handled when recording ends, not instantly. |
