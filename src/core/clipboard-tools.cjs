@@ -52,6 +52,18 @@ function parseClipboardCommand(s){
   return null;
 }
 
+// Any other text request about what was copied ("Explain what I copied in simple words", "Summarize
+// what I copied in five sentences", "List every task and its owner in the copied text") goes to the AI
+// with the copied text, instead of an answer that never sees it. Only text work: opening, pasting,
+// saving, sending or searching what was copied are actions with their own commands.
+const COPIED_ANYWHERE=/\b(?:what i(?:'ve| have| just)? copied|the (?:text|notes?|transcript|email|message|paragraph|article|list) i(?:'ve| have| just)? copied|(?:the|my) copied (?:text|notes?|transcript|email|message|paragraph|article|list)|(?:in|on|from) (?:my|the) clipboard)\b/i;
+const TEXT_WORK=/^(?:please |can you |could you )?(?:summari[sz]e|explain|expand|rewrite|reword|rephrase|improve|edit|polish|shorten|simplify|make|turn|convert|list|extract|pull out|find|give|write|draft|reply to|respond to|answer|analy[sz]e|review|critique|describe|outline|compare|check|proofread|classify|categori[sz]e|count the (?:ideas|points|tasks)|what|which|who|when|how|why|is|are|does|do)\b/i;
+const NOT_TEXT_WORK=/\b(?:open|paste|save|send|email it|search (?:the web |google )?for|google|play|print|upload|delete)\b/i;
+function parseCopiedTextRequest(raw){
+  if(typeof raw!=='string')return null;const s=raw.trim();
+  if(s.length>600||!COPIED_ANYWHERE.test(s)||!TEXT_WORK.test(s)||NOT_TEXT_WORK.test(s))return null;
+  return {type:'clipboard-ask',task:'custom',request:s};
+}
 function validateClipboardStep(step){
   if(!step||step.type!=='clipboard')return null;
   if(!OPS.includes(step.op))throw new Error('This clipboard action is not supported.');
@@ -132,6 +144,10 @@ function clipboardPrompt(intent,text){
   if(intent.task==='bullets')return {type:'ai',fromClipboard:true,text:'Turn the text I copied into a clear bulleted list, one point per line starting with "- ".'+keep+body};
   if(intent.task==='actions')return {type:'ai',fromClipboard:true,text:'List every task or action item in the text I copied, one per line starting with "- ", with the person responsible and the deadline when the text says them. If there are none, say so.'+keep+body};
   if(intent.task==='title')return {type:'ai',fromClipboard:true,text:'Suggest one short, clear title for the text I copied.'+keep+body};
+  if(intent.task==='custom'&&typeof intent.request==='string'){
+    const request=intent.request.replace(COPIED_ANYWHERE,m=>/^(?:in|on|from) /i.test(m)?m.split(' ')[0]+' the text I copied':'the text I copied');
+    return {type:'ai',fromClipboard:true,text:request+' Work only from the text I copied, below, and keep its language unless I ask for another.'+body};
+  }
   const target=intent.language?LANGUAGES[intent.language]:null;
   return {type:'ai',fromClipboard:true,text:(target?`Translate the text I copied into ${target}.`:'Translate the text I copied into English, or into Greek if it is already in English.')+' Reply with the translation only.'+body};
 }
@@ -143,4 +159,4 @@ function unwrapAnswer(answer){
   const t=answer.trim(),m=t.match(/^"""([\s\S]*?)"""$/)||t.match(/^```[\w-]*\n([\s\S]*?)\n?```$/);
   return m&&m[1].trim()&&!m[1].includes('"""')?m[1].trim():answer;
 }
-module.exports={unwrapAnswer,OPS,TRANSFORMS,LANGUAGES,parseClipboardCommand,validateClipboardStep,transformText,runClipboardAction,clipboardPrompt,wordCount:words};
+module.exports={parseCopiedTextRequest,unwrapAnswer,OPS,TRANSFORMS,LANGUAGES,parseClipboardCommand,validateClipboardStep,transformText,runClipboardAction,clipboardPrompt,wordCount:words};

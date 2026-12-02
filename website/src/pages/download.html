@@ -40,7 +40,7 @@
     <ol class="steps-v">
       <li><strong>Open PowerShell</strong>Press the Start button, type <em>PowerShell</em> and open it.</li>
       <li><strong>Get the file's fingerprint</strong>Run this, with the name of the file you downloaded:
-        <pre class="cmd"><code id="hash-cmd">Get-FileHash "$env:USERPROFILE\Downloads\Talby-Setup-*.exe" -Algorithm SHA256</code></pre>
+        <pre class="cmd" tabindex="0" aria-label="PowerShell command"><code id="hash-cmd">Get-FileHash "$env:USERPROFILE\Downloads\Talby-Setup-*.exe" -Algorithm SHA256</code></pre>
         <button class="copy-btn gap-top-sm" type="button" data-copy="hash-cmd">Copy command</button>
       </li>
       <li><strong>Compare</strong>The long code under <em>Hash</em> must match the SHA-256 on this page, letter for letter (upper or lower case doesn't matter). If it doesn't, delete the file and <a href="mailto:{{email}}?subject=Checksum%20mismatch">tell us</a>.</li>
