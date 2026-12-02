@@ -1,4 +1,5 @@
 'use strict';
+const {quoteUntrusted,dataRule}=require('./untrusted.cjs');
 // Clipboard actions the person asks for by voice or text: read what is copied, change
 // the copied text (upper case, tidy spaces, sort lines…), save it as a note, or have
 // it translated or summarized. Talby reads the clipboard only when asked and keeps no
@@ -122,7 +123,7 @@ async function runClipboardAction(action,{clipboard,state={},saveNote}){
 function clipboardPrompt(intent,text){
   if(typeof text!=='string'||!text.trim())return {type:'clarify',message:'Nothing is copied. Copy some text first, then ask again.',clarification:{kind:'command'}};
   if(text.length>MAX_AI)return {type:'clarify',message:`The copied text is ${text.length.toLocaleString('en-US')} characters. I can work with up to ${MAX_AI.toLocaleString('en-US')} at a time. Copy a shorter part.`,clarification:{kind:'command'}};
-  const body='\n\n"""\n'+text+'\n"""';
+  const body=' '+dataRule('copied')+'\n\n'+quoteUntrusted(text,{open:'"""',close:'"""'});
   if(intent.task==='summarize')return {type:'ai',fromClipboard:true,text:'Summarize the text I copied in at most three short bullet points, much shorter than the original, in the language it is written in. Reply with the bullet points only.'+body};
   const keep=' Keep it in the language it is written in. Reply with the result only, no introduction.';
   const STYLES={professional:'Rewrite the text I copied so it sounds professional and polite, keeping its meaning.',friendly:'Rewrite the text I copied so it sounds warm and friendly, keeping its meaning.',

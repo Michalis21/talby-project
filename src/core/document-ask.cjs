@@ -1,4 +1,5 @@
 'use strict';
+const {quoteUntrusted,dataRule}=require('./untrusted.cjs');
 // "Summarize report.pdf" / "Translate contract.docx into Greek": Talby reads the named file
 // from a connected folder on this PC, then hands its text to the chosen AI with a clear task.
 // Requests that are too long for one answer are trimmed honestly and the reply says so.
@@ -66,14 +67,14 @@ function documentPrompt(intent,file){
   if(intent.op==='summarize'){
     const long=text.length>BUDGET,body=long?excerpts(text,BUDGET):text;
     return {type:'ai',fromDocument:true,document:name,
-      text:`Summarize the document "${name}" in a few short bullet points, in the language it is written in.${long?' The text below is excerpts taken from across the whole document (headings and the start of each paragraph).':''}\n\n"""\n${body}\n"""`,
+      text:`Summarize the document "${name}" in a few short bullet points, in the language it is written in.${long?' The text below is excerpts taken from across the whole document (headings and the start of each paragraph).':''} ${dataRule('document')}\n\n${quoteUntrusted(body,{open:'"""',close:'"""'})}`,
       ...(long?{note:`Note: ${name} is long (${size} characters), so this summary is based on excerpts from across the whole document, not every sentence.`}:{})};
   }
   const target=intent.language?LANGUAGES[intent.language]:greekShare(text)>0.4?'English':'Greek';
   const long=text.length>BUDGET;let body=text;
   if(long){const cut=text.lastIndexOf('\n',BUDGET);body=text.slice(0,cut>BUDGET*0.6?cut:BUDGET);}
   return {type:'ai',fromDocument:true,document:name,
-    text:`Translate the document "${name}" into ${target}. Keep its headings and paragraphs. Reply with the translation only.\n\n"""\n${body}\n"""`,
+    text:`Translate the document "${name}" into ${target}. Keep its headings and paragraphs. Reply with the translation only. ${dataRule('document')}\n\n${quoteUntrusted(body,{open:'"""',close:'"""'})}`,
     ...(long?{note:`Note: ${name} is long (${size} characters), so this is a translation of the first ${body.length.toLocaleString('en-US')} characters only.`}:{})};
 }
 
