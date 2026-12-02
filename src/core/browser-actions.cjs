@@ -6,6 +6,7 @@
 const {browserReadMessage,captureBrowserPage}=require('./browser-source.cjs');
 const {checkBrowserTarget}=require('./action-target.cjs');
 const {runTabTools}=require('./tab-tools.cjs');
+const {runFill,runDownload}=require('./web-tasks.cjs');
 
 function tabsMessage(view){
   if(view?.shared.length)return view.shared.map((g,i)=>(i+1)+'. '+g.title+' · '+g.url+' · '+(g.mode==='interact'?'Interactions with approval':'Read only')).join('\n');
@@ -13,7 +14,7 @@ function tabsMessage(view){
   return 'Chrome is connected, but no tab is shared. Click the Talby button in Chrome and choose Share this tab.';
 }
 
-async function runBrowserAction(intent,{browser,resource,signal,checkPermission,ask,save,status=()=>{}}){
+async function runBrowserAction(intent,{browser,resource,signal,checkPermission,ask,save,status=()=>{},context='',fetch=globalThis.fetch,downloads}){
   const view=browser?.snapshot();
   if(intent.type==='browser-tabs')return {message:tabsMessage(view),kind:'browser'};
   if(intent.type==='browser-manage'){
@@ -28,6 +29,11 @@ async function runBrowserAction(intent,{browser,resource,signal,checkPermission,
     }:undefined});
   }
   if(!browser)throw Object.assign(new Error('Chrome access is unavailable.'),{notStarted:true});
+  if(intent.type==='browser-fill'){status('Matching what you said to the form…');return runFill(intent,{browser,resource,signal,checkPermission,ask,context});}
+  if(intent.type==='browser-download'){
+    if(!downloads)throw Object.assign(new Error('Downloads aren’t available here.'),{notStarted:true});
+    status('Downloading the file…');return runDownload(intent,{browser,resource,signal,checkPermission,fetch,downloads});
+  }
   const id=checkBrowserTarget(browser,resource?.browser);
   browser.select(id);
   if(intent.type==='browser-read')return {message:browserReadMessage(await browser.read(id,signal,checkPermission)),kind:'browser'};

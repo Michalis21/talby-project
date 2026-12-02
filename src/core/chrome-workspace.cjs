@@ -207,7 +207,7 @@ class ChromeWorkspace extends EventEmitter{
       if(session&&pipe===this.pipe)this.detach({id:session});
     }
   }
-  async perform({targetId,url,action,direction,snapshotId,ref,value},signal,checkPermission){
+  async perform({targetId,url,action,direction,snapshotId,ref,value,entries},signal,checkPermission){
     const pipe=this.pipe,epoch=this.epoch;
     const check=()=>{
       if(!this.active||pipe!==this.pipe||epoch!==this.epoch||signal.aborted||this.targets.get(targetId)?.url!==url)throw refused('The Chrome tab or its access changed. Read the current page again.');
@@ -236,7 +236,7 @@ class ChromeWorkspace extends EventEmitter{
     const world=await pipe.send('Page.createIsolatedWorld',{frameId:frame.id,worldName:'Talby workspace'},session.id);
     check();
     const {inspectPage,actOnPage,scrollPage}=this.functions;
-    const [fn,args]=action==='read'?[inspectPage,url]:action==='scroll'?[scrollPage,{url,direction}]:[actOnPage,{url,snapshotId,ref,action,value}];
+    const [fn,args]=action==='read'?[inspectPage,url]:action==='scroll'?[scrollPage,{url,direction}]:[actOnPage,action==='fill'?{url,snapshotId,action,entries}:{url,snapshotId,ref,action,value}];
     checkPermission?.();
     const response=await pipe.send('Runtime.evaluate',{
       expression:'('+fn.toString()+')('+JSON.stringify(args)+')',

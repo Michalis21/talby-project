@@ -39,18 +39,26 @@ const PAGES={
 <p>Active noise cancelling with 38 hours of battery life. Weighs 254 g and folds flat for travel.</p><p>Limitations: no aptX support, and the case is sold separately.</p>`,
   '/orbit':`<title>Orbit Pro headphones | Store</title><h1>Orbit Pro over-ear headphones</h1><p>Price: €179.00. Release date: 2 June 2025.</p>
 <p>Noise cancelling with 30 hours of battery life. Weighs 290 g and includes a hard travel case.</p><p>Limitations: no multipoint pairing, and the cable is USB-C only.</p>`,
+  '/signup':`<title>Join the newsletter</title><form><h1>Join the newsletter</h1><label>Full name <input name="name" required></label>
+<label>Email <input name="email" type="email" required></label><label>Phone <input name="phone" type="tel"></label><label>Company <input name="company"></label>
+<label>Password <input name="password" type="password"></label><button type="submit">Sign up</button></form>`,
+  '/docs':`<title>Nimbus X2 downloads</title><h1>Downloads</h1><p><a href="/files/nimbus-x2-manual.pdf">User manual (PDF)</a></p><p><a href="/files/broken.pdf">Old brochure</a></p>`,
   '/form':`<title>Book a table</title><form><h1>Book a table</h1><label>Full name <input name="name" required value="Anna Example"></label>
 <label>Email <input name="email" type="email" required></label><label>Guests <select name="guests"><option value="">Choose</option><option selected>2 people</option></select></label>
 <label>Password <input name="password" type="password" value="never-shown"></label><button type="submit">Confirm booking</button></form>`
 };
 
 async function main(){
-  const server=http.createServer((req,res)=>{const page=PAGES[new URL(req.url,'http://x').pathname];res.writeHead(page?200:404,{'content-type':'text/html; charset=utf-8'}).end(page?'<!doctype html><meta charset="utf-8">'+page:'not found');});
+  const PDF=Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n');
+  const server=http.createServer((req,res)=>{
+    if(req.url==='/files/nimbus-x2-manual.pdf'){res.writeHead(200,{'content-type':'application/pdf','content-length':PDF.length}).end(PDF);return;}
+    if(req.url==='/files/broken.pdf'){res.writeHead(200,{'content-type':'text/html'}).end('<p>Moved</p>');return;}const page=PAGES[new URL(req.url,'http://x').pathname];res.writeHead(page?200:404,{'content-type':'text/html; charset=utf-8'}).end(page?'<!doctype html><meta charset="utf-8">'+page:'not found');});
   await new Promise(r=>server.listen(0,'127.0.0.1',r));
   const base='http://127.0.0.1:'+server.address().port;
-  const dir=makeTempDir('talby-live-browser');
+  const dir=makeTempDir('talby-live-browser'),downloads=path.join(dir,'Downloads');
   const bridge=new BrowserBridge({dir,resources:path.join(root,'browser'),scope:()=>'live-check',...(process.env.TALBY_CHROME?{chrome:async()=>process.env.TALBY_CHROME}:{})});
-  let pipe;
+  let pipe;const approvals=[];
+  bridge.on('update',view=>{const a=view.approval;if(a&&!approvals.includes(a.id)){approvals.push(a.id);setImmediate(()=>{try{bridge.approve(a.id,true);}catch{}});}});
   const tabs=()=>bridge.snapshot().shared;
   const until=async(read,what,ms=10000)=>{const end=Date.now()+ms;while(Date.now()<end){const v=await read();if(v)return v;await wait(100);}throw new Error('Timed out waiting for '+what);};
   // Chrome's own list of page tabs, read separately from Talby's view.
@@ -65,7 +73,7 @@ async function main(){
       const intent=parseIntent(phrase);
       for(const [k,v] of Object.entries(expect))if(intent?.[k]!==v)throw new Error('parsed as '+JSON.stringify(intent));
       const resource=await prepareTarget(intent,{scope:'live-check',browser:bridge});
-      const result=await runBrowserAction(resource.action,{browser:bridge,resource,signal:AbortSignal.timeout(timeout),ask:aiOn?ask:async()=>null,save:async()=>{throw new Error('not saving in this check');}});
+      const result=await runBrowserAction(resource.action,{browser:bridge,resource,downloads,fetch,signal:AbortSignal.timeout(timeout),ask:aiOn?ask:async()=>null,save:async()=>{throw new Error('not saving in this check');}});
       const note=await verify(result,resource);
       checks.push({id,phrase,ok:true,message:note||result.message.split('\n')[0].slice(0,160),ms:Math.round(performance.now()-t)});
     }catch(error){checks.push({id,phrase,ok:false,message:String(error.message).slice(0,300),ms:Math.round(performance.now()-t)});}
@@ -88,6 +96,27 @@ async function main(){
     await closeAll();
     const form=await open('/form');select(form);
     await check('CAT-A129','Show me everything you entered before I submit it.',{type:'browser-capture',mode:'form'},r=>{has(r.message,'Anna Example','2 people','**Email**','required');if(r.message.includes('never-shown'))throw new Error('a password value left the page');return 'Fields listed, empty required Email flagged, password withheld, nothing submitted';});
+    await closeAll();
+
+    // Fill a form from the person's words: one approval, values read back from the page by a separate read.
+    select(await open('/signup'));
+    await check('CAT-A128','Fill in this form with my name Anna Example, email anna@example.com and phone +30 210 555 0100',{type:'browser-fill'},async r=>{
+      has(r.message,'Filled 3 fields','anna@example.com','+30 210 555 0100','Talby didn’t submit anything','press “Sign up” yourself');
+      const page=await bridge.read(tabs()[0].id);const v=Object.fromEntries(page.form.fields.map(f=>[f.label,f.value]));
+      if(v['Full name']!=='Anna Example'||v.Email!=='anna@example.com'||v.Phone!=='+30 210 555 0100'||v.Company!=='')throw new Error('page reads '+JSON.stringify(v));
+      if(r.evidence?.method!=='chrome-field-read-back'||r.evidence.state!=='verified')throw new Error('evidence '+JSON.stringify(r.evidence));
+      return 'Chrome read back: Full name, Email, Phone filled; Company and Password untouched; one approval; nothing submitted';});
+    await closeAll();
+
+    // Download the PDF a page links to; a link that serves a web page instead is refused.
+    select(await open('/docs'));
+    await check('CAT-A130','Download the PDF called user manual from this page.',{type:'browser-download'},async r=>{
+      const saved=path.join(downloads,'nimbus-x2-manual.pdf');const bytes=fs.readFileSync(saved);
+      if(!bytes.equals(PDF))throw new Error('saved bytes differ');has(r.message,'nimbus-x2-manual.pdf','real PDF');
+      return 'Saved and read back ('+bytes.length+' bytes, starts with %PDF)';});
+    await check('CAT-A130','Download the PDF called old brochure.',{type:'browser-download'},()=>{throw new Error('a web page was saved as a PDF');}).catch(()=>{});
+    {const last=checks.at(-1);if(!last.ok&&/isn’t a real PDF|web page, not a file/.test(last.message)){last.ok=true;last.message='Refused: '+last.message;}else if(last.ok){last.ok=false;}}
+    if(fs.readdirSync(downloads).length!==1)checks.push({id:'CAT-A130',phrase:'(Downloads read back)',ok:false,message:'unexpected files: '+fs.readdirSync(downloads).join(', ')});
     await closeAll();
 
     // Several pages: compare, compare by named aspects, summarize all tabs.

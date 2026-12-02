@@ -662,6 +662,8 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       return desktopEvidence.dispatchWindowAction(desktopBridge,intent,signal);
     }
     if(intent.type.startsWith('browser-'))return runBrowserAction(intent,{browser:browserBridge,resource,signal,checkPermission,save:savePDFReport,
+      context:intent.type==='browser-fill'?(currentChat()?.messages||[]).filter(m=>m.role==='user'&&typeof m.text==='string').slice(-6).map(m=>m.text).join('\n'):'',
+      fetch:(url,options)=>net.fetch(url,options),downloads:app.getPath('downloads'),
       status:(text,activity)=>{if(activity)runtime.activity=activity;runtime.set('executing',text);},
       ask:async(prompt,{signal:askSignal,privateOnly}={})=>{
         if(localEngine()?.installed()===true){const answer=await localEngine().ask(prompt,[],askSignal||signal,{},()=>{});noteLocalUse();return answer;}

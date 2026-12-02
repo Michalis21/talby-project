@@ -8,6 +8,7 @@ const {validForm}=require('./form-review.cjs');
 const validText=(value,max)=>typeof value==='string'&&value.length<=max&&!/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(value);
 function webURL(value){if(typeof value!=='string'||value.length>2048)throw new Error('Invalid shared page.');const url=new URL(value);if(!['http:','https:'].includes(url.protocol)||url.username||url.password)throw new Error('Share an ordinary HTTP or HTTPS page.');return url;}
 const displayURL=value=>{const url=webURL(value);return (url.origin+url.pathname).slice(0,240);};
+const validFiles=list=>Array.isArray(list)?list.slice(0,20).flatMap(f=>{try{if(!validText(f?.label,180))return [];const url=webURL(f.url);return [{label:f.label||'File',url:url.href}];}catch{return [];}}):[];
 const workspaceTitle=target=>target.title?.replace(/[\x00-\x1f\x7f]/g,' ').trim().slice(0,180)||displayURL(target.url);
 class BrowserBridge extends EventEmitter{
   constructor({dir,resources,scope,now=Date.now,requestTimeout=15000,approvalTimeout=60000,chrome}){
@@ -207,17 +208,21 @@ class BrowserBridge extends EventEmitter{
     if(job.action==='read'){
       if(!uuid(data.snapshotId)||!validText(data.title,180)||!validText(data.text,20000)||!Array.isArray(data.elements)||data.elements.length>80)throw new Error('The browser returned an invalid page snapshot.');const seen=new Set();
       const elements=data.elements.map(e=>{if(!uuid(e.ref)||seen.has(e.ref)||!validText(e.label,180)||!['link','button','input','textarea'].includes(e.role)||typeof e.editable!=='boolean')throw new Error('The browser returned an invalid page target.');seen.add(e.ref);return {ref:e.ref,label:e.label,role:e.role,editable:e.editable};});
-      grant.snapshot={id:data.snapshotId,elements};const form=validForm(data.form);return {title:data.title,text:data.text,elements,snapshotId:data.snapshotId,url:displayURL(data.url),...(form?{form}:{})};
+      grant.snapshot={id:data.snapshotId,elements};const form=validForm(data.form),files=validFiles(data.files);return {title:data.title,text:data.text,elements,snapshotId:data.snapshotId,url:displayURL(data.url),...(form?{form}:{}),...(files.length?{files}:{})};
+    }
+    if(job.action==='fill'){
+      if(data.completed!==true||!Array.isArray(data.filled)||data.filled.length!==job.count||data.filled.some(f=>!uuid(f?.ref)||typeof f.ok!=='boolean'))throw new Error('The browser could not confirm the form fill.');
+      grant.snapshot=null;return {completed:true,url:displayURL(data.url),filled:data.filled.map(f=>({ref:f.ref,ok:f.ok}))};
     }
     if(data.completed!==true||job.action==='scroll'&&typeof data.moved!=='boolean')throw new Error('The browser could not confirm the action.');grant.snapshot=null;return {completed:true,url:displayURL(data.url),...(job.action==='scroll'?{moved:data.moved}:{})};
   }
   #request(action,id,args={},signal,checkPermission){
-    if(!['read','scroll','click','type'].includes(action))return Promise.reject(new Error('Unsupported browser action.'));let grant;try{signal?.throwIfAborted();grant=this.grant(id);if(['click','type'].includes(action)&&(grant.mode!=='interact'||grant.snapshot?.id!==args.snapshotId))throw new Error('Tab interaction permission or page snapshot changed.');}catch(error){return Promise.reject(error);}
+    if(!['read','scroll','click','type','fill'].includes(action))return Promise.reject(new Error('Unsupported browser action.'));let grant;try{signal?.throwIfAborted();grant=this.grant(id);if(['click','type','fill'].includes(action)&&(grant.mode!=='interact'||grant.snapshot?.id!==args.snapshotId))throw new Error('Tab interaction permission or page snapshot changed.');}catch(error){return Promise.reject(error);}
     const client=this.clients.get(grant.clientId),requestId=crypto.randomUUID();let dispatched=false;return new Promise((resolve,reject)=>{
       const cleanup=()=>{clearTimeout(timeout);signal?.removeEventListener('abort',abort);this.pending.delete(requestId);};const fail=error=>{if(!this.pending.has(requestId))return;if(action!=='read')grant.snapshot=null;if(dispatched&&action!=='read'&&!error.notStarted){error.mayHaveRun=true;error.message+=' The action may already have run. Check the page before trying again.';}cleanup();reject(error);};const done=data=>{if(!this.pending.has(requestId))return;cleanup();resolve(data);};
       const abort=()=>{if(dispatched){try{this.send(client,{type:'cancel',id:requestId});}catch{}}fail(Object.assign(new Error(dispatched?'Browser request cancelled after dispatch.':'Browser request cancelled before dispatch.'),{cancelled:true,notStarted:!dispatched}));};
       const timeout=setTimeout(()=>fail(new Error('The browser did not respond in time. The action was not retried.')),this.requestTimeout);timeout.unref();
-      this.pending.set(requestId,{id:requestId,clientId:client.id,grantId:grant.id,action,done,fail});signal?.addEventListener('abort',abort,{once:true});
+      this.pending.set(requestId,{id:requestId,clientId:client.id,grantId:grant.id,action,count:action==='fill'?args.entries.length:undefined,done,fail});signal?.addEventListener('abort',abort,{once:true});
       try{
         this.emit('dispatch',{action});
         if(!this.pending.has(requestId)||signal?.aborted)return;
@@ -271,6 +276,27 @@ class BrowserBridge extends EventEmitter{
       this.approval={id:approvalId,scope:this.scope(),grantId:grant.id,url:grant.url,action,label:item.label,value:action==='type'?value:undefined,expiresAt:this.now()+this.approvalTimeout,resolve:()=>finish(),reject:finish};signal?.addEventListener('abort',abort,{once:true});this.update();
     });
     signal?.throwIfAborted();this.grant(grant.id);if(grant.snapshot?.id!==snapshotId)throw new Error('The page snapshot changed before the action. Read it again.');return this.#request(action,grant.id,{snapshotId,ref:item.ref,...(action==='type'?{value}:{})},signal,checkPermission);
+  }
+  // Fill several text fields in one approved step (Talby Chrome only). `entries` are item numbers
+  // from the latest read; the approval names every field and value, and each value is read back.
+  async fill(id,entries,signal,checkPermission){
+    signal?.throwIfAborted();
+    const grant=this.grant(id);if(grant.mode!=='interact')throw Object.assign(new Error('Enable interactions when sharing this tab in Chrome.'),{notStarted:true});
+    if(this.clients.get(grant.clientId)?.socket)throw Object.assign(new Error('Filling a whole form works in Talby Chrome. Open the page there, or fill one field at a time here.'),{notStarted:true});
+    if(!Array.isArray(entries)||!entries.length||entries.length>30)throw Object.assign(new Error('Choose between 1 and 30 fields to fill.'),{notStarted:true});
+    const items=entries.map(({index,value})=>{const item=grant.snapshot?.elements[index-1];if(!Number.isInteger(index)||!item?.editable||!validText(value,2000)||!value)throw Object.assign(new Error('Read the page again and choose supported fields.'),{notStarted:true});return {item,value};});
+    if(new Set(items.map(i=>i.item.ref)).size!==items.length)throw Object.assign(new Error('Each field can be filled once.'),{notStarted:true});
+    if(this.approval)throw Object.assign(new Error('Another browser action is waiting for approval.'),{notStarted:true});
+    const snapshotId=grant.snapshot.id;
+    await new Promise((resolve,reject)=>{
+      const approvalId=crypto.randomUUID();const finish=error=>{if(this.approval?.id!==approvalId)return;clearTimeout(timeout);signal?.removeEventListener('abort',abort);this.approval=null;this.update();error?reject(Object.assign(error,{notStarted:true})):resolve();};
+      const abort=()=>finish(new Error('Form fill cancelled before approval.'));const timeout=setTimeout(()=>finish(new Error('Browser approval expired. Nothing was typed.')),this.approvalTimeout);timeout.unref();
+      this.approval={id:approvalId,scope:this.scope(),grantId:grant.id,url:grant.url,action:'fill',label:'Fill '+items.length+(items.length===1?' field':' fields'),value:items.map(i=>i.item.label+': '+i.value).join('\n').slice(0,2000),expiresAt:this.now()+this.approvalTimeout,resolve:()=>finish(),reject:finish};signal?.addEventListener('abort',abort,{once:true});this.update();
+    });
+    signal?.throwIfAborted();this.grant(grant.id);if(grant.snapshot?.id!==snapshotId)throw Object.assign(new Error('The page changed before the fill. Read it again.'),{notStarted:true});
+    const result=await this.#request('fill',grant.id,{snapshotId,entries:items.map(i=>({ref:i.item.ref,value:i.value}))},signal,checkPermission);
+    const ok=new Map(result.filled.map(f=>[f.ref,f.ok]));
+    return {...result,fields:items.map(i=>({label:i.item.label,value:i.value,ok:ok.get(i.item.ref)===true}))};
   }
   approve(id,allowed){const approval=this.approval;if(!approval||approval.id!==id||approval.scope!==this.scope()||approval.expiresAt<=this.now()||typeof allowed!=='boolean')throw new Error('That browser approval is no longer active.');allowed?approval.resolve():approval.reject(new Error('Browser action was not approved.'));}
   closeConnections(){this.closeClients();this.server?.close();this.server=null;}
