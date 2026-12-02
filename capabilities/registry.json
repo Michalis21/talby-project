@@ -2195,7 +2195,7 @@
       "name": "Save clipboard to notes",
       "difficulty": 1,
       "permission": "privacy",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Save this copied text to my notes."
@@ -2211,7 +2211,8 @@
       "limitations": "Uses the normal note save: you choose where the file goes, and Talby reads it back.",
       "dependencies": [],
       "evidence": [
-        "tests/clipboard-screenshots.test.cjs"
+        "tests/clipboard-screenshots.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -2307,7 +2308,7 @@
       "name": "Pin a clipboard item",
       "difficulty": 2,
       "permission": "privacy",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Keep this link in my saved clipboard items."
@@ -2324,7 +2325,8 @@
       "limitations": "Pinned items are saved as snippets, so they survive a restart; the rest of the history stays in memory only. Live Windows run pending.",
       "dependencies": [],
       "evidence": [
-        "tests/clipboard-history.test.cjs"
+        "tests/clipboard-history.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -2334,7 +2336,7 @@
       "name": "Take a screenshot",
       "difficulty": 1,
       "permission": "privacy",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Take a screenshot."
@@ -2350,7 +2352,8 @@
       "limitations": "Captures the display under the pointer, hides Talby during the capture, saves a new PNG in Pictures\\Screenshots and reads it back. Live Windows check pending.",
       "dependencies": [],
       "evidence": [
-        "tests/clipboard-screenshots.test.cjs"
+        "tests/clipboard-screenshots.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -2360,7 +2363,7 @@
       "name": "Screenshot one window",
       "difficulty": 2,
       "permission": "privacy",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Capture only Chrome."
@@ -2379,7 +2382,8 @@
         "TalbySystemHost.exe"
       ],
       "evidence": [
-        "tests/clipboard-screenshots.test.cjs"
+        "tests/clipboard-screenshots.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {

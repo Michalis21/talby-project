@@ -123,6 +123,10 @@ OVR={ # id: (status, evidence)
  'CAT-A180':('Verified','Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder, the new file decoded again from disk with Windows image code: “Make a chart from report.csv” saves a chart PNG of at least 600×300 beside the table'),
  'CAT-A071':('Verified','Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder: “Sort Holiday by type” previews, files pictures, documents and PDFs into folders on “Go ahead”, and undo leaves the folder exactly as it was, including removing the folders it made (r7.3)'),
  'CAT-A072':('Verified','Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder: “Number the photos in Holiday” previews without changing anything, renames to Holiday 001/002 on “Go ahead”, and undo restores the names'),
+ 'CAT-A084':('Verified','Real app on a fresh Windows profile (src/main.cjs --smoke-test): “Save this copied text to my notes” adds the real clipboard text as a dated line in the notes file, read back from disk'),
+ 'CAT-A088':('Verified','Real app on a fresh Windows profile (src/main.cjs --smoke-test): “Keep this link in my saved clipboard items” saves the copied link from clipboard history as a pinned snippet, read back from the saved profile'),
+ 'CAT-A089':('Verified','Real app on a fresh Windows profile (src/main.cjs --smoke-test): “Take a screenshot” saves a PNG in Pictures\\Screenshots that opens at the screen size'),
+ 'CAT-A090':('Verified','Real app on a fresh Windows profile (src/main.cjs --smoke-test): “Capture only Notepad” saves a PNG of just the Notepad window (smaller than the screen)'),
 }
 NEW=[
  ('PKG-011','Installer, signing & updates','Installer download is small enough: the speech model downloads on first voice use instead of shipping inside','P1','Not required','Verified','PC r6.4: installer 217 MB, portable 192 MB (speech model removed from extraResources); dist:offline keeps a full build','','Installer under 250 MB','Abandoned downloads'),

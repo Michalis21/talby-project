@@ -2,14 +2,14 @@
 
 Single source of truth for release readiness. Re-scored 02 December 2026 against r7.3 on GitHub (1.0.0-rc.47-dev.23). The CSV next to this file holds the same rows for sorting.
 
-**330 items.** Verified: 136, Implemented: 140, In progress: 5, Not started: 11, Blocked: 38.
+**330 items.** Verified: 140, Implemented: 136, In progress: 5, Not started: 11, Blocked: 38.
 
-**Readiness score:** 71% overall, 83% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 44, of which Blocked 9 (owner or guardian actions).
+**Readiness score:** 72% overall, 83% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 44, of which Blocked 9 (owner or guardian actions).
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
 | P0 | 80 | 32 | 3 | 0 | 9 |
-| P1 | 49 | 83 | 2 | 3 | 6 |
+| P1 | 53 | 79 | 2 | 3 | 6 |
 | P2 | 7 | 25 | 0 | 8 | 23 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
@@ -18,8 +18,10 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 ## Changes in this re-score (r7.3 on GitHub (1.0.0-rc.47-dev.23))
 
-- CAT-A071: Implemented → Verified
-- CAT-A072: Implemented → Verified
+- CAT-A084: Implemented → Verified
+- CAT-A088: Implemented → Verified
+- CAT-A089: Implemented → Verified
+- CAT-A090: Implemented → Verified
 
 
 ## Repository & source control
@@ -339,13 +341,13 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A081 | Read the clipboard (e.g. "What's currently copied?") | P1 | Verified | Electron 44+ made the clipboard promise-based; Talby now reads it through one async wrapper (src/core/clipboard-io.cjs). The native smoke copies text and “What is currently copied?” reads it back. |  | Live run on Windows in EN and EL with permission prompt where relevant | Reads copied text only when asked; shows up to 2,000 characters. A copied image is named with its size but not read. Live Windows check pending. |
 | CAT-A082 | Search clipboard history (e.g. "Find the link I copied earlier.") | P1 | Verified | The native smoke turns on clipboard history, copies two items on the real clipboard and “Find the link I copied earlier” puts the link back. |  | Live run on Windows in EN and EL with permission prompt where relevant | Off until you say “Turn on clipboard history”. Kept in memory only (30 items, cleared on exit or “Turn off clipboard history”), with a visible on indicator. Skips passwords and items marked private by password managers. Live Windows run pending. |
 | CAT-A083 | Restore a previous clipboard item (e.g. "Copy the previous text I copied.") | P1 | Verified | The native smoke restores the previous copied item with “Copy the previous text I copied” and reads it back from the real clipboard. |  | Live run on Windows in EN and EL with permission prompt where relevant | Uses the opt-in, memory-only clipboard history from #82. Live Windows run pending. |
-| CAT-A084 | Save clipboard to notes (e.g. "Save this copied text to my notes.") | P1 | Implemented | tests/clipboard-screenshots.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Uses the normal note save: you choose where the file goes, and Talby reads it back. |
+| CAT-A084 | Save clipboard to notes (e.g. "Save this copied text to my notes.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test): “Save this copied text to my notes” adds the real clipboard text as a dated line in the notes file, read back from disk |  | Live run on Windows in EN and EL with permission prompt where relevant | Uses the normal note save: you choose where the file goes, and Talby reads it back. |
 | CAT-A085 | Transform clipboard text (e.g. "Convert the copied text to uppercase.") | P1 | Verified | “Convert the copied text to uppercase” (and “Make the copied text uppercase”) changes the real clipboard and “Undo the clipboard change” restores it, checked in the native smoke. |  | Live run on Windows in EN and EL with permission prompt where relevant | Upper, lower, title and sentence case, tidy spacing, one line, sort lines, remove duplicate lines, remove formatting, and word count. Each change is read back and can be undone once. Live Windows check pending. |
 | CAT-A086 | Translate clipboard text (e.g. "Translate the copied text into English.") | P1 | Implemented | tests/clipboard-screenshots.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | The copied text (up to 12,000 characters) is sent to your chosen AI provider as a question; translation quality is the provider's and is not benchmarked here. |
 | CAT-A087 | Summarize clipboard text (e.g. "Summarize what I just copied.") | P1 | Implemented | tests/clipboard-screenshots.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | The copied text (up to 12,000 characters) is sent to your chosen AI provider; summary quality is not benchmarked here. |
-| CAT-A088 | Pin a clipboard item (e.g. "Keep this link in my saved clipboard items.") | P1 | Implemented | tests/clipboard-history.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Pinned items are saved as snippets, so they survive a restart; the rest of the history stays in memory only. Live Windows run pending. |
-| CAT-A089 | Take a screenshot (e.g. "Take a screenshot.") | P1 | Implemented | tests/clipboard-screenshots.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Captures the display under the pointer, hides Talby during the capture, saves a new PNG in Pictures\Screenshots and reads it back. Live Windows check pending. |
-| CAT-A090 | Screenshot one window (e.g. "Capture only Chrome.") | P1 | Implemented | tests/clipboard-screenshots.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Finds the app's window through the Windows controls helper. A minimized window can't be captured. Live Windows check pending. |
+| CAT-A088 | Pin a clipboard item (e.g. "Keep this link in my saved clipboard items.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test): “Keep this link in my saved clipboard items” saves the copied link from clipboard history as a pinned snippet, read back from the saved profile |  | Live run on Windows in EN and EL with permission prompt where relevant | Pinned items are saved as snippets, so they survive a restart; the rest of the history stays in memory only. Live Windows run pending. |
+| CAT-A089 | Take a screenshot (e.g. "Take a screenshot.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test): “Take a screenshot” saves a PNG in Pictures\Screenshots that opens at the screen size |  | Live run on Windows in EN and EL with permission prompt where relevant | Captures the display under the pointer, hides Talby during the capture, saves a new PNG in Pictures\Screenshots and reads it back. Live Windows check pending. |
+| CAT-A090 | Screenshot one window (e.g. "Capture only Chrome.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test): “Capture only Notepad” saves a PNG of just the Notepad window (smaller than the screen) |  | Live run on Windows in EN and EL with permission prompt where relevant | Finds the app's window through the Windows controls helper. A minimized window can't be captured. Live Windows check pending. |
 | CAT-A091 | Search screenshots (e.g. "Find the screenshot containing the Talby logo.") | P2 | Implemented | src/core/screen-text.cjs (PR #10): "Find the screenshot that says ..." searches the text of the 60 newest screenshots, cached per unchanged file; tests/screen-text.test.cjs. Finds a logo by its text only |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A092 | Text from a screenshot (OCR) (e.g. "Read the text in this screenshot.") | P2 | Implemented | src/core/screen-text.cjs (PR #10): "Read the text on my screen / in this screenshot" with the OCR engine built into Windows, offline, no AI, capture deleted before the answer; tests/screen-text.test.cjs incl. real Windows OCR of rendered text on windows-latest (CI 1 Dec). Needs a run in the installed app |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 
