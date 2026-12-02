@@ -1,0 +1,110 @@
+'use strict';
+// Live Windows check for music, media and meetings (CAT-A166 to A171). A test player
+// (tests/fixtures/media/MediaFixture.cs) shares a playlist with Windows' media flyout the way
+// real players do. Each check starts from the person's own words, goes through Talby's real
+// request routing and the production media executor, and is then confirmed twice: by a
+// separate read of Windows' media sessions, and by the button the player itself says it got.
+// Windows only: run on CI or a test machine (it controls whatever is playing).
+// Usage: node scripts/media-live-check.cjs [--json out.json] [--yes outside CI]
+require('./link-guard.cjs').assertPackageClean();
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),{spawn,execFileSync}=require('node:child_process');
+const {performance}=require('node:perf_hooks');
+if(process.platform!=='win32'){console.error('Run this on Windows.');process.exit(2);}
+if(!process.env.CI&&!process.argv.includes('--yes')){console.error('This check pauses and skips whatever is playing. Run it on CI, or add --yes on a test machine.');process.exit(2);}
+const root=path.resolve(__dirname,'..');
+const {interpretRequest}=require(path.join(root,'src/core/request-routing.cjs'));
+const {runMedia}=require(path.join(root,'src/core/media-controls.cjs'));
+const {mediaSession,warmShell}=require(path.join(root,'src/core/media-session.cjs'));
+const {validateActionResult}=require(path.join(root,'src/core/action-registry.cjs'));
+const {SystemHost,runSystemAction}=require(path.join(root,'src/core/system-controls.cjs'));
+const host=new SystemHost({resources:path.join(root,'desktop'),manifest:require(path.join(root,'src/system-host-manifest.json'))});
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const checks=[];
+
+function compileFixture(dir){
+  const windir=process.env.SystemRoot||'C:\\Windows',framework=path.join(windir,'Microsoft.NET/Framework64/v4.0.30319');
+  const meta=path.join(windir,'System32/WinMetadata');
+  const winmd=fs.readdirSync(meta).filter(f=>/\.winmd$/i.test(f)).map(f=>'/reference:'+path.join(meta,f));
+  // The System.Runtime facade lets the .NET Framework compiler read Windows Runtime metadata.
+  const facades=[path.join(windir,'Microsoft.NET/assembly/GAC_MSIL/System.Runtime/v4.0_4.0.0.0__b03f5f7f11d50a3a/System.Runtime.dll')];
+  const refRoot=path.join(process.env['ProgramFiles(x86)']||'C:\\Program Files (x86)','Reference Assemblies/Microsoft/Framework/.NETFramework');
+  try{for(const v of fs.readdirSync(refRoot).filter(v=>/^v4\./.test(v)).sort().reverse())facades.push(path.join(refRoot,v,'Facades/System.Runtime.dll'));}catch{}
+  const facade=facades.find(f=>fs.existsSync(f));if(!facade)throw new Error('No System.Runtime facade found for the test player.');
+  const binary=path.join(dir,'TalbyMediaFixture.exe');
+  execFileSync(path.join(framework,'csc.exe'),['/nologo','/target:exe','/platform:x64','/reference:'+path.join(framework,'System.Runtime.WindowsRuntime.dll'),'/reference:'+facade,...winmd,'/out:'+binary,path.join(root,'tests/fixtures/media/MediaFixture.cs')],{stdio:'pipe',windowsHide:true});
+  return binary;
+}
+
+async function main(){
+  const dir=fs.mkdtempSync(path.join(process.env.RUNNER_TEMP||os.tmpdir(),'talby-media-'));
+  let binary;try{binary=compileFixture(dir);}catch(e){console.error('Test player build failed:',String(e.stdout||e.message).slice(0,2000));process.exit(1);}
+  const fixture=spawn(binary,[],{stdio:['pipe','pipe','inherit'],windowsHide:true});
+  const buttons=[];let buffer='';
+  fixture.stdout.on('data',c=>{buffer+=c;let i;while((i=buffer.indexOf('\n'))>=0){const line=buffer.slice(0,i).trim();buffer=buffer.slice(i+1);try{buttons.push(JSON.parse(line));}catch{}}});
+  const mine=s=>s.title?.startsWith('Talby Test Song');
+  const read=async()=>((await mediaSession('status')).sessions||[]).find(mine)||null;
+  // Wait until Windows lists the test player's session.
+  let seen=null;for(let i=0;i<60&&!seen;i++){await wait(250);seen=await read().catch(()=>null);}
+  if(!seen){checks.push({id:'setup',phrase:'(test player shares its media with Windows)',ok:false,message:'Windows never listed the test player. Received: '+JSON.stringify(buttons)});return finish(fixture);}
+  checks.push({id:'setup',phrase:'(test player shares its media with Windows)',ok:true,message:`Windows lists “${seen.title}” (${seen.status}) from ${seen.app}.`});
+
+  // One check: the words → real routing → production executor → result contract → separate read-backs.
+  async function check(id,phrase,expect){
+    const t=performance.now(),before=buttons.length;
+    try{
+      const intent=interpretRequest(phrase);
+      if(!['media','now-playing'].includes(intent.type))throw new Error('routed as '+JSON.stringify(intent));
+      const result=await runMedia(intent,{host});
+      validateActionResult(intent.type,result,intent);
+      await wait(150);const after=await read(),got=buttons.slice(before).map(b=>b.button);
+      const problem=expect({result,after,got,intent});if(problem)throw new Error(problem+` · Talby said “${result.message}” · Windows reads ${JSON.stringify(after)} · player got ${JSON.stringify(got)}`);
+      checks.push({id,phrase,ok:true,message:result.message,ms:Math.round(performance.now()-t)});
+    }catch(error){checks.push({id,phrase,ok:false,message:error.message,ms:Math.round(performance.now()-t)});}
+  }
+  const ok=(cond,why)=>cond?null:why;
+  const verified=r=>r.evidence?.state==='verified'&&r.evidence.method==='media-session';
+  const title=n=>`Talby Test Song ${n}`;
+
+  await check('CAT-A168',"What's playing right now?",({result})=>ok(verified(result)&&result.message.includes(title('One'))&&/Talby Fixture Band/.test(result.message),'not the playing song'));
+  await check('CAT-A166','Pause my music.',({result,after,got})=>ok(verified(result)&&after?.status==='Paused'&&got.join()==='Pause'&&result.message.includes(title('One')),'not paused'));
+  await check('CAT-A166','Pause my music.',({result,after,got})=>ok(result.evidence?.state==='unchanged'&&after?.status==='Paused'&&got.length===0,'a second “pause” must not resume'));
+  await check('CAT-A168','Τι παίζει τώρα;',({result})=>ok(/^Paused in /.test(result.message)&&result.message.includes(title('One')),'paused song not reported as paused'));
+  await check('CAT-A166','Resume the music.',({result,after,got})=>ok(verified(result)&&after?.status==='Playing'&&got.join()==='Play','not playing'));
+  await check('CAT-A167','Play the next song.',({result,after,got})=>ok(verified(result)&&after?.title===title('Two')&&got.join()==='Next'&&result.message.includes(title('Two')),'track did not change'));
+  await check('CAT-A167','Επόμενο τραγούδι',({result,after})=>ok(verified(result)&&after?.title===title('Three'),'track did not change (Greek)'));
+  await check('CAT-A167','Previous song.',({result,after,got})=>ok(verified(result)&&after?.title===title('Two')&&got.join()==='Previous','did not go back'));
+  await check('CAT-A171','Pause the video.',({result,after,got})=>ok(verified(result)&&after?.status==='Paused'&&got.join()==='Pause','video not paused'));
+  await check('CAT-A171','Play the video.',({result,after})=>ok(verified(result)&&after?.status==='Playing','video not resumed'));
+  await check('CAT-A171','Παύσε το βίντεο',({result,after})=>ok(verified(result)&&after?.status==='Paused','video not paused (Greek)'));
+  await check('CAT-A171','Συνέχισε τη μουσική',({result,after})=>ok(verified(result)&&after?.status==='Playing','not resumed (Greek)'));
+  await check('CAT-A171','Stop the video.',({result,after,got})=>ok(verified(result)&&['Stopped','Paused'].includes(after?.status)&&got.join()==='Stop','not stopped'));
+
+  // Music volume (CAT-A169): the system volume, read back from Windows. Without a speaker
+  // Talby must say so and claim no level.
+  {const t=performance.now();const phrase='Turn the music down.';
+    try{
+      const intent=interpretRequest(phrase);if(intent.type!=='system'||intent.control!=='volume-down')throw new Error('routed as '+JSON.stringify(intent));
+      const before=(await host.call({action:'status'})).volume;
+      if(before){await host.call({action:'volume',level:60});const r=await runSystemAction(intent,{host});const after=(await host.call({action:'status'})).volume;
+        if(!(after.level<60)||!r.message.includes(after.level+'%'))throw new Error(`Windows reads ${after.level}%, Talby said “${r.message}”`);
+        await host.call({action:'volume',level:before.level}).catch(()=>{});checks.push({id:'CAT-A169',phrase,ok:true,message:r.message+` (Windows reads ${after.level}%, from 60%)`,ms:Math.round(performance.now()-t)});}
+      else{let honest=false,message='';try{await runSystemAction(intent,{host});}catch(e){message=e.message;honest=/speaker|headphone|audio/i.test(message);}
+        checks.push({id:'CAT-A169',phrase,ok:honest,outcome:'honest-unavailable',message:honest?message:'No audio device, and Talby did not say so: '+message,ms:Math.round(performance.now()-t)});}
+    }catch(error){checks.push({id:'CAT-A169',phrase,ok:false,message:error.message});}
+  }
+
+  // The player closes: Talby must say nothing is playing, not claim a pause or press a key.
+  fixture.stdin.end();await new Promise(r=>fixture.once('exit',r));
+  for(let i=0;i<20&&await read().catch(()=>null);i++)await wait(250);
+  await check('CAT-A166','Pause my music.',({result,after,got})=>ok(!after&&got.length===0&&result.evidence?.state==='unchanged'&&/^Nothing is playing/.test(result.message),'no player: must say nothing is playing'));
+  return finish(null);
+}
+function finish(fixture){
+  try{fixture?.kill();}catch{}warmShell.close();
+  const failed=checks.filter(c=>!c.ok);
+  for(const c of checks)console.log(`${c.ok?'PASS':'FAIL'} ${c.id} ${c.phrase} · ${c.message}${c.ms!=null?` · ${c.ms} ms`:''}`);
+  const out=process.argv.indexOf('--json');if(out>0)fs.writeFileSync(process.argv[out+1],JSON.stringify({checks,os:os.release(),at:new Date().toISOString()},null,2));
+  console.log(`${checks.length-failed.length}/${checks.length} media checks passed.`);
+  process.exitCode=failed.length?1:0;
+}
+main().catch(e=>{console.error(e);warmShell.close();process.exitCode=1;});

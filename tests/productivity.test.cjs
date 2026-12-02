@@ -127,8 +127,8 @@ test('no place, an unknown place, or no internet are said plainly',async()=>{
 
 // ---- Media ----
 test('media keys for videos and podcasts; music keeps its own flow',async()=>{
-  assert.deepEqual(parseIntent('Pause the video.'),{type:'media',key:'play-pause'});
-  assert.deepEqual(parseIntent('Παύσε το βίντεο'),{type:'media',key:'play-pause'});
+  assert.deepEqual(parseIntent('Pause the video.'),{type:'media',key:'pause'});
+  assert.deepEqual(parseIntent('Παύσε το βίντεο'),{type:'media',key:'pause'});
   assert.deepEqual(parseIntent("What's playing right now?"),{type:'now-playing'});
   assert.notEqual(parseIntent('Pause Spotify').type,'media');
   const calls=[];const host={call:async p=>{calls.push(p);return {sent:true};}};

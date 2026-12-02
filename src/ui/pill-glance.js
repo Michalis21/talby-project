@@ -110,6 +110,9 @@
     return null;
   }
   function media(text){
+    // Windows' media session read-back: "Now playing in Spotify: “Song” by Artist." or "Paused “Song” by Artist in Spotify."
+    const session=/^(Now playing|Paused|Playing|Stopped|Restarted|Already playing)(?: in ([^:\n]{1,40}):)? “([^”\n]{1,200})”(?: by ([^\n]{1,80}?))?(?: in ([^\n]{1,40}?))?\.(?:\n|$)/u.exec(text);
+    if(session)return {type:'media',caption:clean(session[4]||session[2]||session[5]||'',40),title:clean(session[3],64),playing:!/^(?:Paused|Stopped)$/u.test(session[1])};
     const playing=/^From the open windows:\n(.+)/u.exec(text);
     if(playing)return {type:'media',caption:'',title:clean(playing[1].replace(/^[-•·\d.)\s]+/u,''),64),playing:true};
     const key=/^(Paused|Played|Resumed|Skipped(?: to the next track)?|Went back(?: to the previous track)?|Muted|Unmuted)\b/u.exec(text);
