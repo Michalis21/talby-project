@@ -2,13 +2,13 @@
 
 Single source of truth for release readiness. Re-scored 02 December 2026 against r7.3 on GitHub (1.0.0-rc.47-dev.23). The CSV next to this file holds the same rows for sorting.
 
-**330 items.** Verified: 95, Implemented: 181, In progress: 4, Not started: 12, Blocked: 38.
+**330 items.** Verified: 97, Implemented: 179, In progress: 4, Not started: 12, Blocked: 38.
 
-**Readiness score:** 68% overall, 80% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 56, of which Blocked 9 (owner or guardian actions).
+**Readiness score:** 68% overall, 81% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 54, of which Blocked 9 (owner or guardian actions).
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
-| P0 | 68 | 44 | 3 | 0 | 9 |
+| P0 | 70 | 42 | 3 | 0 | 9 |
 | P1 | 20 | 112 | 1 | 4 | 6 |
 | P2 | 7 | 25 | 0 | 8 | 23 |
 
@@ -18,7 +18,8 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 ## Changes in this re-score (r7.3 on GitHub (1.0.0-rc.47-dev.23))
 
-- CAT-A129: Not started → Implemented
+- CAT-A006: Implemented → Verified
+- CAT-A007: Implemented → Verified
 
 
 ## Repository & source control
@@ -240,17 +241,17 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A003 | Start a listening session (e.g. "Start listening.") | P0 | Implemented | tests/speech-output.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Typing or saying “Start listening” opens the microphone the same way as the mic button. Needs voice turned on in Settings. |
 | CAT-A004 | Stop listening (e.g. "Stop listening.") | P0 | Verified | tests/command-language.test.cjs; registry: VERIFIED |  | Keep regression test green | Stops the local audio worker; covered by unit tests. |
 | CAT-A005 | Cancel the current operation (e.g. "Cancel that.") | P0 | Implemented | tests/speech-output.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | “Cancel that”, “Never mind”, “Forget it”, “Άκυρο” and “Ξέχνα το” cancel the running request and stop any reading aloud. Steps that already finished are not undone. |
-| CAT-A006 | Pause an ongoing operation (e.g. "Pause what you're doing.") | P0 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Workflow pause exists in the app (Pause button); spoken "pause what you're doing" is misrouted to the music player. |
-| CAT-A007 | Resume a paused operation (e.g. "Continue.") | P0 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | "Resume my workflow" resumes a saved checkpoint; bare "Continue" is not recognized. |
+| CAT-A006 | Pause an ongoing operation (e.g. "Pause what you're doing.") | P0 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test): “Pause what you’re doing.” said while a two-step workflow runs pauses it after the first verified timer and keeps the second unsent (src/core/session-controls.cjs, tests/session-controls.test.cjs) |  | Live run on Windows in EN and EL with permission prompt where relevant | Workflow pause exists in the app (Pause button); spoken "pause what you're doing" is misrouted to the music player. |
+| CAT-A007 | Resume a paused operation (e.g. "Continue.") | P0 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test): a bare “Continue.” resumes the paused workflow from its checkpoint and completes the second timer exactly once; with nothing paused it stays a media key |  | Live run on Windows in EN and EL with permission prompt where relevant | "Resume my workflow" resumes a saved checkpoint; bare "Continue" is not recognized. |
 | CAT-A008 | Repeat the previous response (e.g. "Repeat that.") | P0 | Implemented | tests/productivity.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Shows Talby's last answer in this conversation again. Reading it aloud needs text-to-speech (#12). |
 | CAT-A009 | Explain available capabilities (e.g. "What can you do?") | P0 | Verified | tests/core.test.cjs; tests/everyday-utilities.test.cjs; registry: VERIFIED |  | Keep regression test green | Help and Explore commands list. |
 | CAT-A010 | Follow-up using conversational context (e.g. "Make the second option cheaper.") | P0 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Clarifications and Spotify follow-ups keep context; cloud answers do not yet receive history (single message). |
-| CAT-A011 | Switch between voice and text (e.g. "Let me type this.") | P0 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Composer and voice are both always available; no spoken switch. |
+| CAT-A011 | Switch between voice and text (e.g. "Let me type this.") | P0 | Implemented | “Let me type this”, “switch to typing”, “θα το γράψω” stop listening, bring Talby forward and focus the box (previously “switch to typing” tried to focus a window named “typing”) (tests/session-controls.test.cjs) |  | Live run on Windows in EN and EL with permission prompt where relevant | Composer and voice are both always available; no spoken switch. |
 | CAT-A012 | Read an answer aloud (e.g. "Read that aloud.") | P0 | Implemented | tests/speech-output.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Uses the voices installed in Windows. Greek needs a Greek voice (Settings > Time & language > Speech). Talby says it is reading only once speech has started. Long answers are read up to about 4,000 characters. “Always read answers aloud” reads replies to spoken requests. Live Windows check pending. |
 | CAT-A013 | Change speaking speed (e.g. "Speak slower.") | P0 | Implemented | tests/speech-output.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | From 0.5× to 2× in steps of 0.25, or an exact value. Saved and read back. |
 | CAT-A014 | Change the assistant's voice (e.g. "Use a female voice.") | P0 | Implemented | tests/speech-output.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Chooses among the voices installed in Windows: next voice, female or male (by known voice names), or a voice by name. Plays a short sample. “List voices” shows the choices. |
 | CAT-A015 | Switch command and dictation modes (e.g. "Switch to dictation mode.") | P0 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Separate shortcuts: Ctrl+Shift+Space for commands, Ctrl+Shift+D for dictation. No spoken mode switch. |
-| CAT-A016 | Keep listening for a follow-up (e.g. "Keep listening for my next instruction.") | P0 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Follow-up window (3–60 s) setting; spoken request not mapped. |
+| CAT-A016 | Keep listening for a follow-up (e.g. "Keep listening for my next instruction.") | P0 | Implemented | “Keep listening for my next instruction”, “one more thing”, “keep the mic on” open the microphone for the next request (tests/session-controls.test.cjs) |  | Live run on Windows in EN and EL with permission prompt where relevant | Follow-up window (3–60 s) setting; spoken request not mapped. |
 | CAT-A017 | Handle interruptions (e.g. "Wait, stop.") | P0 | Implemented | tests/speech-output.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | “Wait, stop”, “Stop talking” and “Never mind” stop the current request or reading. A sentence that is half-spoken while Talby is still recording is handled when recording ends, not instantly. |
 | CAT-A018 | Natural-language corrections to an instruction (e.g. "No, I meant Excel.") | P0 | Implemented | tests/speech-output.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | “No, I meant Excel”, “Actually, make it 10 minutes”, “No, I meant 70” and “Όχι, εννοούσα Θεσσαλονίκη” re-read the previous request with the change and run it through the usual checks. The first action is not undone. If the change is unclear, Talby asks for the whole request. |
 

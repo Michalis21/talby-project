@@ -133,16 +133,19 @@
       "name": "Pause an ongoing operation",
       "difficulty": 3,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Pause what you're doing."
         ]
       },
       "expect": null,
-      "limitations": "Workflow pause exists in the app (Pause button); spoken \"pause what you're doing\" is misrouted to the music player.",
+      "limitations": "Say it while a workflow runs (“pause what you’re doing”, “pause the task”): Talby stops at the next safe checkpoint and keeps the rest unsent. A single action can’t pause partway; Talby says to cancel instead. Bare “pause” stays a media key.",
       "dependencies": [],
-      "evidence": []
+      "evidence": [
+        "tests/session-controls.test.cjs",
+        "src/main.cjs#smoke-test"
+      ]
     },
     {
       "id": 7,
@@ -151,16 +154,19 @@
       "name": "Resume a paused operation",
       "difficulty": 2,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Continue."
         ]
       },
       "expect": null,
-      "limitations": "\"Resume my workflow\" resumes a saved checkpoint; bare \"Continue\" is not recognized.",
+      "limitations": "“Continue.”, “continue where you left off” or “resume the task” picks up the paused workflow from its checkpoint. With nothing paused, a bare “continue” stays a media key.",
       "dependencies": [],
-      "evidence": []
+      "evidence": [
+        "tests/session-controls.test.cjs",
+        "src/main.cjs#smoke-test"
+      ]
     },
     {
       "id": 8,
@@ -244,10 +250,15 @@
           "Let me type this."
         ]
       },
-      "expect": null,
-      "limitations": "Composer and voice are both always available; no spoken switch.",
+      "expect": {
+        "type": "help",
+        "topic": "typing"
+      },
+      "limitations": "“Let me type this”, “switch to typing” or “θα το γράψω” stops listening, brings Talby forward and puts the cursor in the box. Saying “start listening” switches back.",
       "dependencies": [],
-      "evidence": []
+      "evidence": [
+        "tests/session-controls.test.cjs"
+      ]
     },
     {
       "id": 12,
@@ -365,10 +376,14 @@
           "Keep listening for my next instruction."
         ]
       },
-      "expect": null,
-      "limitations": "Follow-up window (3–60 s) setting; spoken request not mapped.",
+      "expect": {
+        "type": "listen"
+      },
+      "limitations": "“Keep listening for my next instruction”, “one more thing” or “keep the mic on” opens the microphone for the next request. The automatic follow-up window after each answer is set in Settings.",
       "dependencies": [],
-      "evidence": []
+      "evidence": [
+        "tests/session-controls.test.cjs"
+      ]
     },
     {
       "id": 17,
