@@ -65,7 +65,7 @@ function pageQuestion(text){
   let m=f.match(/^read (?:this|the) (?:article|page)(?: for me)?,? and (.+)$/);
   if(m)return t.replace(/^read (?:this|the) (?:article|page)(?: for me)?,? and /i,'').replace(/^./,c=>c.toUpperCase());
   if(new RegExp(`^(?:what|which|who|when|where|why|how|is|are|does|do|can|list|find|get|extract|pull out|give me|tell me|show me)\\b.*\\b${PAGE}$`).test(f))return t;
-  if(/^(?:what|how) (?:does|do) (?:this|the) (?:page|article|tab|site|post) (?:say|says|explain|describe)\b|\baccording to (?:this|the) (?:page|article|tab|site)\b/.test(f))return t;
+  if(/^(?:what|how) (?:does|do) (?:this|the) (?:page|article|tab|site|post) (?:say|says|explain|describe)\b|^(?:does|did|do|is|are) (?:this|the) (?:page|article|tab|site|post) (?:say|mention|list|state|claim|show|include)\b|\baccording to (?:this|the) (?:page|article|tab|site)\b/.test(f))return t;
   // A bare "here" counts only with page words: "what time is it here" is not about the page.
   if(/\bhere$/.test(f)&&/\b(?:points?|arguments?|price|prices|dates?|says?|said|mentioned|author|important|main|key|details|listed|written|summary|claims?|conclusions?|steps)\b/.test(f)&&/^(?:what|which|who|when|where|why|how|is|are|does|do|list|find|get|extract|give me|tell me|show me)\b/.test(f))return t;
   if(/^(?:what are|give me|list|tell me) (?:the )?(?:key|main|most important) (?:points|arguments|ideas|takeaways|facts)(?: (?:of|in|from) (?:this|the) (?:article|page|tab))?$/.test(f))return t;

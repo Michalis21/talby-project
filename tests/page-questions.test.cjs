@@ -83,3 +83,5 @@ test('"Summarize this page" asks the person\'s own AI and names the page as the 
   const fallback=await captureBrowserPage({type:'browser-capture',mode:'brief'},{browser,resource:browser.resource,ask:async()=>null});
   assert.match(fallback.message,/^No AI is available for a summary right now/);assert.match(fallback.message,/4\.2 °C/);
 });
+
+test('"Does this page say …" is a question about the page',()=>{for(const t of ['Does this page say it supports aptX?','Does the article mention the price?'])assert.equal(parseIntent(t).mode,'ask',t);assert.equal(parseIntent('Does it rain today?').type==='browser-capture',false);});

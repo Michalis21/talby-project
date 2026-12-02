@@ -115,7 +115,7 @@ async function main(){
       await check('CAT-A123','Read this article and give me its main arguments.',{mode:'ask'},r=>{if(/^No AI/.test(r.message))throw new Error(r.message.slice(0,200));if(!/(cool|heat|temperature)/i.test(r.message)||!/(cost|€120|maintenance|pavement|root)/i.test(r.message))throw new Error('both sides are not covered: '+r.message.slice(0,300));return aiNote(r);},{timeout:300000});
       await closeAll();select(await open('/nimbus'));
       await check('CAT-A116','Find the price and release date on this page.',{mode:'ask'},r=>{facts(r.message,'249','14 March 2026');return aiNote(r);},{timeout:300000});
-      await check('CAT-A115','Does it support aptX?',{mode:'ask'},r=>{if(!/\bno\b|not|doesn/i.test(r.message.split('\n\n')[0]))throw new Error('expected a no: '+r.message.slice(0,300));return aiNote(r);},{timeout:300000});
+      await check('CAT-A115','Does this page say it supports aptX?',{mode:'ask'},r=>{if(!/\bno\b|not|doesn/i.test(r.message.split('\n\n')[0]))throw new Error('expected a no: '+r.message.slice(0,300));return aiNote(r);},{timeout:300000});
       await closeAll();await open('/nimbus');await open('/orbit');
       await check('CAT-A127','Compare these companies by features, pricing, and limitations.',{mode:'compare'},r=>{facts(r.message,'249','179');if(/^No AI/.test(r.message))throw new Error(r.message.slice(0,200));return aiNote(r);},{timeout:300000});
       aiOn=false;
