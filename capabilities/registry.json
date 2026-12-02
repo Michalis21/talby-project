@@ -175,7 +175,7 @@
       "name": "Repeat the previous response",
       "difficulty": 1,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Repeat that."
@@ -190,7 +190,8 @@
       "limitations": "Shows Talby's last answer in this conversation again. Reading it aloud needs text-to-speech (#12).",
       "dependencies": [],
       "evidence": [
-        "tests/productivity.test.cjs"
+        "tests/productivity.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -295,7 +296,7 @@
       "name": "Change speaking speed",
       "difficulty": 2,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Speak slower."
@@ -314,7 +315,8 @@
         "Windows speech voices"
       ],
       "evidence": [
-        "tests/speech-output.test.cjs"
+        "tests/speech-output.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -422,7 +424,7 @@
       "name": "Natural-language corrections to an instruction",
       "difficulty": 2,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "No, I meant Excel."
@@ -435,7 +437,8 @@
       "limitations": "“No, I meant Excel”, “Actually, make it 10 minutes”, “No, I meant 70” and “Όχι, εννοούσα Θεσσαλονίκη” re-read the previous request with the change and run it through the usual checks. The first action is not undone. If the change is unclear, Talby asks for the whole request.",
       "dependencies": [],
       "evidence": [
-        "tests/speech-output.test.cjs"
+        "tests/speech-output.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
