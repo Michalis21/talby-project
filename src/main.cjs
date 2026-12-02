@@ -2221,7 +2221,7 @@ app.whenReady().then(async()=>{
         // Everyday AI requests with the exact model Talby ships, on this PC's processor (TALBY_SMOKE_AI_SUITE).
         if(process.env.TALBY_SMOKE_AI_SUITE==='1'){
           const ask=async(request,copied)=>{if(copied!==undefined)clipboard.writeText(copied);const begun=performance.now();await command(request);const reply=currentChat().messages.at(-1);return {text:String(reply.text||''),local:reply.kind==='ai-local',s:((performance.now()-begun)/1000).toFixed(1)};};
-          const show=r=>` · ${r.s} s · ${r.text.replace(/\s+/g,' ').slice(0,110)}`;
+          const show=r=>` · ${r.s} s · ${r.text.length} chars · ${r.text.replace(/\s+/g,' ').slice(0,110)}`;
           let r=await ask('Fix the grammar in what I copied','we has a meeting tomorow and Anna will sends the slides by friday.');
           assert('“Fix the grammar in what I copied” corrects the copied text with the on-device AI (CAT-A094)'+show(r),r.local&&/tomorrow/i.test(r.text)&&/\bwe have\b/i.test(r.text)&&!/\bwe has\b/i.test(r.text));
           const notes='Team notes. Anna will send the slides by Friday. Ben books the meeting room for Monday. Lunch was very nice and everyone enjoyed it.';
