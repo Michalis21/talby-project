@@ -974,7 +974,7 @@
       "name": "Check battery status",
       "difficulty": 1,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "How much battery do I have?"
@@ -987,10 +987,11 @@
         "type": "system",
         "control": "battery"
       },
-      "limitations": "Live check pending.",
+      "limitations": "Reads Windows’ own power status. Checked on a real Windows PC without a battery; the laptop wording (percent, charging, time left, battery saver) is unit-tested.",
       "dependencies": [],
       "evidence": [
-        "tests/system-controls.test.cjs"
+        "tests/system-controls.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -4629,7 +4630,7 @@
       "name": "Monitor a topic",
       "difficulty": 4,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Watch https://example.com/prices and tell me when it changes"
@@ -4642,10 +4643,11 @@
         "type": "schedule",
         "op": "watch"
       },
-      "limitations": "Watches one web page you name (hourly or daily, 20-second limit, 3 MB cap) and notifies you when its text changes, quoting new sentences. Watching a whole topic across the web is not supported; Talby says so and offers a page watch. Up to 20 pages, while Talby is open. Live Windows check pending.",
+      "limitations": "Watches one web page you name (hourly or daily, 20-second limit, 3 MB cap) and notifies you when its text changes, quoting new sentences. Watching a whole topic across the web is not supported; Talby says so and offers a page watch. Up to 20 pages, while Talby is open. Checked on a real Windows PC against a page served locally.",
       "dependencies": [],
       "evidence": [
-        "tests/scheduled.test.cjs"
+        "tests/scheduled.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     }
   ]
