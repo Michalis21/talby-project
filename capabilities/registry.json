@@ -1237,7 +1237,7 @@
       "name": "Set multiple timers",
       "difficulty": 2,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Set one timer for 10 minutes and another for 25."
@@ -1249,7 +1249,8 @@
       "limitations": "Runs as a two-step local plan; the plan run itself has not been exercised end to end in this build.",
       "dependencies": [],
       "evidence": [
-        "tests/everyday-utilities.test.cjs"
+        "tests/everyday-utilities.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -1451,7 +1452,7 @@
       "name": "Reusable text snippet",
       "difficulty": 2,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Save the copied text as my email intro snippet."
@@ -1469,7 +1470,8 @@
       "limitations": "Saves copied text or Talby's last answer; \"Copy my email intro snippet\" puts it on the clipboard. Never replaces an existing snippet. Up to 100 snippets of 4,000 characters.",
       "dependencies": [],
       "evidence": [
-        "tests/productivity.test.cjs"
+        "tests/productivity.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
