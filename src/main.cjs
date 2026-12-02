@@ -1844,11 +1844,11 @@ app.whenReady().then(async()=>{
       {const said=()=>currentChat().messages.at(-1).text,voices=await speechEngine.voices();
         let voiceError=null;try{await command('Use a female voice.');}catch(error){voiceError=error.message;}const chosen=db.settings.speechVoice;
         report.observations.push({feature:'speech-voices',voices:voices.map(v=>v.name+' ('+v.lang+')').slice(0,12),chosen:chosen||null,voiceError,reply:voiceError?null:said()});
-        assert('“Use a female voice” saves an installed female Windows voice (CAT-A014)',!voiceError&&genderOf(chosen)==='female'&&voices.some(v=>v.name===chosen)&&readProfile(dataPath())?.settings?.speechVoice===chosen&&/^Voice changed to /.test(said()));
+        assert('“Use a female voice” saves an installed female Windows voice (CAT-A014) · '+String(chosen||'none').replace(/^Microsoft /,'').slice(0,40)+' of '+voices.length+' voices',!voiceError&&genderOf(chosen)==='female'&&voices.some(v=>v.name===chosen)&&readProfile(dataPath())?.settings?.speechVoice===chosen&&/^Voice changed to /.test(said()));
         await command('What is 15% of 240?');let readError=null,reading=false,stopped=null;try{await command('Read that aloud.');reading=await speechEngine.call('window.talbySpeech.speaking()');}catch(error){readError=error.message;}
         if(!readError){await command('Stop talking.');stopped=said();}
         report.observations.push({feature:'read-aloud',readError,reading,stopped});
-        assert('“Read that aloud” starts real Windows speech and “Stop talking” stops it, or Talby says plainly that Windows could not speak (CAT-A012)',readError?/^Windows didn’t start speaking/.test(readError):reading===true&&/^(?:Stopped reading\.|Talby wasn’t reading)/.test(stopped)&&!await speechEngine.call('window.talbySpeech.speaking()'));
+        assert('“Read that aloud” starts real Windows speech and “Stop talking” stops it, or Talby says plainly that Windows could not speak (CAT-A012) · '+(readError?'Windows did not speak on this machine':'speech started, then stopped'),readError?/^Windows didn’t start speaking/.test(readError):reading===true&&/^(?:Stopped reading\.|Talby wasn’t reading)/.test(stopped)&&!await speechEngine.call('window.talbySpeech.speaking()'));
         await command('Let me type this.');const typing=await main.webContents.executeJavaScript("document.activeElement?.id==='command'");
         assert('“Let me type this” brings Talby forward with the cursor in the typing box (CAT-A011)',typing&&/^Go ahead and type in the box/.test(said()));main.hide();}
       await command('Cancel all timers');await command('Set a timer for 2 seconds and set a timer for 3 seconds');
