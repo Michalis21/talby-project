@@ -38,7 +38,8 @@ async function run(ctx){
   const micDir=process.env.TALBY_VIRTUAL_MIC;
   if(process.platform!=='win32'||!micDir){assert('Voice suite runs on Windows with the virtual microphone (TALBY_VIRTUAL_MIC)',false);return;}
   fs.mkdirSync(micDir,{recursive:true});
-  const staging=fs.mkdtempSync(path.join(app.getPath('temp'),'talby-voice-clips-'));
+  // Kept after the run (TALBY_TEST_WORK) so the workflow can time decode options on the same clips.
+  const staging=process.env.TALBY_TEST_WORK?path.join(process.env.TALBY_TEST_WORK,'voice-clips'):fs.mkdtempSync(path.join(app.getPath('temp'),'talby-voice-clips-'));fs.mkdirSync(staging,{recursive:true});
   const observation={feature:'voice-pipeline',voices:[],download:{},utterances:[]};report.observations.push(observation);
   const events=[];voice.on('update',event=>events.push({...event,at:Date.now()}));
   // Spoken requests below are judged one at a time; the automatic follow-up window is a separate, verified feature.
@@ -79,6 +80,7 @@ async function run(ctx){
   };
   const clips=[];for(const [key,text] of Object.entries(lines))voices.forEach((name,i)=>clips.push({key,text,voice:name,file:path.join(staging,`${key}-${i}.wav`)}));
   synthesize(clips);
+  fs.writeFileSync(path.join(staging,'clips.json'),JSON.stringify(clips.map(c=>({file:path.basename(c.file),text:c.text}))));
   assert(`Windows rendered the spoken requests with ${voices.length} voice(s): ${voices.join(', ')}`,voices.length>0&&clips.every(c=>fs.existsSync(c.file)&&fs.statSync(c.file).size>8000));
   let sequence=0;
   // Speak one clip into the virtual microphone and wait for the worker's verdict on it.
@@ -97,6 +99,9 @@ async function run(ctx){
     let spokenEnd=null;try{spokenEnd=JSON.parse(fs.readFileSync(played,'utf8')).endedAt;fs.rmSync(played);}catch{}
     record.heard=result?.text||null;record.outcome=result?.type||'timeout';
     if(result&&spokenEnd)record.speechEndToWordsMs=result.at-spokenEnd;
+    // Split: end of speech to the end-of-speech decision, then the decode itself.
+    const processing=events.slice(from).find(e=>e.type==='processing');
+    if(processing&&spokenEnd){record.endpointMs=processing.at-spokenEnd;record.audioSeconds=processing.audio_seconds;if(result)record.decodeMs=result.at-processing.at;}
     record.matched=!!result&&result.type==='transcript'&&words(result.text)===words(clip.text);
     if(answer&&result?.type==='transcript'){
       await until(()=>ctx.currentChat().messages.length>messages&&ctx.currentChat().messages.at(-1).role==='assistant'&&!ctx.busy(),30000);
@@ -118,8 +123,9 @@ async function run(ctx){
   // 5. CAT-A016: saying “Keep listening for my next instruction” reopens the microphone by itself.
   r=await hear('keep',0);
   const reopened=r.matched&&await until(()=>ctx.phase()==='capturing',5000);
+  const phaseAfter=ctx.phase();
   const next=reopened?await hear('timer3',0,{open:false}):{};
-  assert(`“Keep listening for my next instruction” (heard “${r.heard}”) reopens the microphone and the next request runs`,reopened&&next.matched&&ctx.snapshot().timers.some(t=>t.seconds===180));
+  assert(`“Keep listening for my next instruction” (heard “${r.heard}”, reply “${r.reply}”) reopens the microphone (phase ${phaseAfter}) and the next request runs (heard “${next.heard}”, ${next.outcome})`,reopened&&next.matched&&ctx.snapshot().timers.some(t=>t.seconds===180));
   // 6. CAT-A017 and CAT-A005: speaking over a running request stops it.
   for(const [key,id,index] of [['stop','CAT-A017',0],['cancel','CAT-A005',1]]){
     const before=ctx.personalMemory.snapshot;let release;
@@ -127,9 +133,11 @@ async function run(ctx){
     const pending=ctx.command('Set a timer for 99 seconds').then(()=>false,error=>error.message==='Task cancelled.');
     await until(()=>ctx.busy(),5000);
     r=await hear(key,index,{answer:false});
-    const cancelled=await Promise.race([pending,wait(3000).then(()=>false)]);
-    ctx.personalMemory.snapshot=before;release?.(null);await pending.catch(()=>{});
-    assert(`Saying “${lines[key]}” (heard “${r.heard}”) while a request runs stops it and nothing is created (${id})`,r.matched&&cancelled===true&&!ctx.snapshot().timers.some(t=>t.seconds===99)&&!ctx.busy());
+    // The held lookup finishes now; a cancelled request must not go on to act.
+    ctx.personalMemory.snapshot=before;release?.(null);
+    const cancelled=await Promise.race([pending,wait(3000).then(()=>'timeout')]);
+    await until(()=>!ctx.busy(),3000);
+    assert(`Saying “${lines[key]}” (heard “${r.heard}”, ${r.outcome}) while a request runs stops it and nothing is created (${id}; cancelled: ${cancelled})`,r.matched&&cancelled===true&&!ctx.snapshot().timers.some(t=>t.seconds===99)&&!ctx.busy());
   }
   // 7. Spoken settings change and read back from the saved profile.
   r=await hear('slower',1);const slower=db.settings.speechRate;
@@ -139,8 +147,9 @@ async function run(ctx){
   // 8. Every spoken request was understood exactly, and the timings are recorded (VOICE-016).
   const all=observation.utterances,heard=all.filter(u=>u.matched).length;
   const words_=all.map(u=>u.speechEndToWordsMs).filter(Number.isFinite),answers=all.map(u=>u.speechEndToAnswerMs).filter(Number.isFinite);
-  observation.timing={speechEndToWords:{p50:percentile(words_,50),p95:percentile(words_,95),runs:words_.length},speechEndToAnswer:{p50:percentile(answers,50),p95:percentile(answers,95),runs:answers.length},inference:mic.inference||null};
-  assert(`English requests in ${voices.length} Windows voice(s) were understood word for word: ${heard} of ${all.length} (end of speech to words p50 ${observation.timing.speechEndToWords.p50} ms, p95 ${observation.timing.speechEndToWords.p95} ms)`,all.length>0&&heard===all.length);
-  fs.rmSync(staging,{recursive:true,force:true});
+  const split=key=>all.map(u=>u[key]).filter(Number.isFinite);
+  observation.timing={endpoint:{p50:percentile(split('endpointMs'),50),p95:percentile(split('endpointMs'),95)},decode:{p50:percentile(split('decodeMs'),50),p95:percentile(split('decodeMs'),95)},speechEndToWords:{p50:percentile(words_,50),p95:percentile(words_,95),runs:words_.length},speechEndToAnswer:{p50:percentile(answers,50),p95:percentile(answers,95),runs:answers.length},inference:mic.inference||null};
+  assert(`English requests in ${voices.length} Windows voice(s) were understood word for word: ${heard} of ${all.length} (end of speech to words p50 ${observation.timing.speechEndToWords.p50} ms, p95 ${observation.timing.speechEndToWords.p95} ms; end-of-speech wait p50 ${observation.timing.endpoint.p50} ms; decode p50 ${observation.timing.decode.p50} ms)`,all.length>0&&heard===all.length);
+  if(!process.env.TALBY_TEST_WORK)fs.rmSync(staging,{recursive:true,force:true});
 }
 module.exports={run,words,percentile};

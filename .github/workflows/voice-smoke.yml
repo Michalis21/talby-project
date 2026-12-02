@@ -71,6 +71,10 @@ jobs:
         run: |
           $env:TALBY_TEST_WINDOW_FIXTURE = Join-Path $env:TALBY_SMOKE_PROFILE 'TalbyWindowFixture.exe'
           node scripts/run-native-smoke.cjs 2400
+      - name: Time speech decode options on the same clips
+        if: always()
+        shell: pwsh
+        run: .runtime\Scripts\python scripts\benchmark-speech-options.py "$env:TALBY_SMOKE_PROFILE\models" "$env:TALBY_TEST_WORK\voice-clips"
       - name: Summarise the report
         if: always()
         run: node scripts/smoke-summary.cjs "$env:TALBY_SMOKE_PROFILE\smoke-report.json"
