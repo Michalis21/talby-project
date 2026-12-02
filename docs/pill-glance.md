@@ -18,6 +18,13 @@ The pill now shows a small live picture of the current result above the words, a
 | Window layout | A tiny screen with the placed windows lit, names under Left/Right | Reply text (unconfirmed positions are not drawn) |
 | Dictation, rewrites, saved reports | Pen, word count, where it went | Reply text |
 | Now playing | Equaliser that moves only while playing, track title | Reply text |
+| Paused, resumed or extended timer | The ring of the timer that changed (only when exactly one matches) | `timers` |
+| Timer finished | A warm full ring with a check that rings briefly, "Time's up", the timer and the time | Timer-complete message |
+| Calculation | The question ("1250 × 12 =") and a large result with thousands separators | Calculator result + your request |
+| Definition | The word, its parts of speech and the source | Wiktionary reply |
+| Day plan ("plan my day") | Date, overdue/today/open counts, the first tasks with late ones marked; the weather line below | Briefing reply |
+| Plan waiting for review | Numbered steps, steps that create or change things marked "changes", "+N more" | `plan.steps` |
+| Multi-step work | Also shows elapsed time, ticking | `interaction.task.createdAt` |
 | Resting pill with a running timer | Mini ring and countdown next to the turtle, like a minimal live activity | `timers` |
 
 Anything the parser cannot read exactly gives no card; plain answers stay words.
