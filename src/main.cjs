@@ -2248,6 +2248,13 @@ app.whenReady().then(async()=>{
           aiCheck('A follow-up (“Make it more formal”) rewrites the previous answer in context (CAT-A010)',r,r.local&&r.text!==first&&/\blate\b|delay|apolog|behind/i.test(r.text));
           r=await ask('Plan my day');
           aiCheck('“Plan my day” plans around the saved tasks without inventing calendar events (CAT-A148)',r,r.local&&/Talby design/i.test(r.text));
+          // “Cancel that.” while a long answer is being written stops it at once, and the next request still works (CAT-A005).
+          {const before=currentChat().messages.length,long=command('Explain the history of railways in detail, in about 900 words.').then(()=>'finished',e=>'stopped: '+String(e?.message||e).slice(0,60));
+            const begun=performance.now();while(!runtime.controller&&performance.now()-begun<5000)await new Promise(res=>setTimeout(res,50));
+            await new Promise(res=>setTimeout(res,1500));const asked=performance.now();await command('Cancel that.');const outcome=await long,stopS=((performance.now()-asked)/1000).toFixed(1);
+            const finished=currentChat().messages.slice(before).some(m=>m.role==='assistant'&&m.status==='completed');
+            r=await ask('Translate "thank you" into Spanish.');
+            assert(`“Cancel that.” stops a long on-device answer within 3 s and the next request still answers (CAT-A005) · ${outcome} · stopped in ${stopS} s · next ${r.s} s`,outcome!=='finished'&&Number(stopS)<3&&!runtime.controller&&!commandPending&&!finished&&r.local&&/gracias/i.test(r.text));}
         }}
       else{
         assert('First-run native UI offers direct on-device AI setup',await main.webContents.executeJavaScript(`!document.getElementById('ai-setup').hidden&&document.getElementById('ai-setup-start').textContent==='Enable AI'`));
