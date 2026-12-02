@@ -17,6 +17,8 @@ const {chartData,buildChartSvg}=require('./charts.cjs');
 const OPS=Object.freeze(['mkdir','copy','move','rename','zip','extract','recent','reveal','undo','open','search','duplicates','number','sort','confirm','image','spreadsheet','chart']);
 // Files Talby may open with their usual app. Programs, scripts and shortcuts are never opened.
 const OPENABLE=new Set(['.pdf','.doc','.docx','.rtf','.odt','.txt','.md','.csv','.tsv','.json','.xls','.xlsx','.ods','.ppt','.pptx','.odp','.png','.jpg','.jpeg','.gif','.webp','.bmp','.heic','.svg','.mp3','.wav','.m4a','.flac','.ogg','.mp4','.mov','.mkv','.avi','.webm','.epub']);
+const LIST_KINDS={pdf:'pdf',pdfs:'pdf','pdf files':'pdf',documents:'document',docs:'document','word documents':'document',spreadsheets:'spreadsheet','excel files':'spreadsheet',presentations:'presentation','slide decks':'presentation',images:'image',pictures:'image',photos:'photo',videos:'video','audio files':'audio','music files':'audio',recordings:'audio'};
+const KIND_NAMES={pdf:'PDF',document:'document',spreadsheet:'spreadsheet',presentation:'presentation',image:'image',photo:'photo',video:'video',audio:'audio file'};
 const KINDS=Object.freeze({presentation:['.pptx','.ppt','.odp','.key'],document:['.docx','.doc','.odt','.rtf','.pdf','.txt','.md'],spreadsheet:['.xlsx','.xls','.ods','.csv'],pdf:['.pdf'],image:['.png','.jpg','.jpeg','.gif','.webp','.bmp','.heic'],photo:['.jpg','.jpeg','.png','.heic','.webp'],video:['.mp4','.mov','.mkv','.avi','.webm'],audio:['.mp3','.wav','.m4a','.flac','.ogg'],file:[]});
 const KIND_WORDS={presentation:'presentation',presentations:'presentation',slides:'presentation',deck:'presentation',powerpoint:'presentation',document:'document',doc:'document',word:'document',spreadsheet:'spreadsheet',excel:'spreadsheet',sheet:'spreadsheet',pdf:'pdf',image:'image',picture:'image',photo:'photo',video:'video',recording:'audio',audio:'audio',file:'file',παρουσιαση:'presentation',εγγραφο:'document',εγγραφο_:'document',υπολογιστικο:'spreadsheet',φωτογραφια:'photo',εικονα:'image',βιντεο:'video',αρχειο:'file'};
 // Folders "sort by type" creates. Anything else goes to Other.
@@ -43,6 +45,16 @@ function parseFileCommand(clean){
     const when=m[1]||'recently',days=m[2]?Number(m[2]):null;const folder=m[3]||m[4];
     const range=days?{days}:when==='today'?{days:0}:when==='yesterday'?{days:1,only:true}:when==='this week'?{days:7}:{days:3};
     return {type:'files',op:'recent',...range,...(folder?{folder:folder.trim()}:{})};
+  }
+  // Files of one kind: "find all PDFs in my Downloads folder", "show me the spreadsheets I saved this week".
+  if((m=s.match(/^(?:find|show|list|get)(?: me)?(?: all)?(?: (?:the|my))?(?: all)?(?: (?:recent|latest|newest))? (pdfs?|pdf files|documents|docs|word documents|spreadsheets|excel files|presentations|slide decks|images|pictures|photos|videos|audio files|music files|recordings)(?: (?:i (?:saved|got|downloaded|changed|edited)|from)(?: (today|yesterday|this week|recently|lately|in the last (\d{1,2}) days))?)?(?: (?:in|from|on) (?:my |the )?(.{1,60}?)(?: folder)?)?$/))){
+    // “Show me my photos” opens the Pictures folder (known-folder); only a filter or a place lists files.
+    if(!(!m[4]&&!m[2]&&!m[3]&&!/\b(?:all|recent|latest|newest)\b/.test(s)&&/^(?:photos|pictures|images|documents|docs|videos)$/.test(m[1]))){
+    const kind=LIST_KINDS[m[1]],when=m[2],days=m[3]?Number(m[3]):null,folder=m[4]&&(t.match(/ (?:in|from|on) (?:my |the )?(.{1,60}?)(?: folder)?$/i)?.[1]||m[4]);
+    const range=days?{days}:when==='today'?{days:0}:when==='yesterday'?{days:1,only:true}:when==='this week'?{days:7}:when?{days:3}:{};
+    if(!/^(?:files?|computer|pc|laptop|drive|disk)$/i.test(folder||''))return {type:'files',op:'recent',kind,...range,...(folder?{folder:folder.trim()}:{})};
+    return {type:'files',op:'recent',kind,...range};
+  }
   }
   if((m=s.match(/^(?:δειξε|βρες)(?: μου)? (?:τα )?αρχεια που (?:αλλαξα|επεξεργαστηκα|αποθηκευσα)(?: (σημερα|χθες|χτες|αυτη την εβδομαδα|προσφατα))?$/))){const w=m[1]||'προσφατα';return {type:'files',op:'recent',...(w==='σημερα'?{days:0}:/^χθες|^χτες/.test(w)?{days:1,only:true}:/εβδομαδα/.test(w)?{days:7}:{days:3})};}
   // Show a file in File Explorer.
@@ -108,7 +120,7 @@ const textField=(v,max)=>typeof v==='string'&&v.trim()&&v.length<=max&&!/[\x00-\
 function validateFileStep(step){
   if(!step||step.type!=='files')return null;
   if(!OPS.includes(step.op))throw new Error('This file action is not supported.');
-  const allowed={mkdir:['name','folder'],copy:['name','to','folder'],move:['name','to','folder'],rename:['name','to','folder'],zip:['name','folder'],extract:['name','folder'],recent:['days','only','folder'],reveal:['name','folder'],undo:[],
+  const allowed={mkdir:['name','folder'],copy:['name','to','folder'],move:['name','to','folder'],rename:['name','to','folder'],zip:['name','folder'],extract:['name','folder'],recent:['days','only','folder','kind'],reveal:['name','folder'],undo:[],
     open:['name','kind','folder'],search:['query','folder'],duplicates:['name','folder'],number:['name','kind','folder'],sort:['name','folder'],confirm:[],image:['name','folder','edit','degrees','width','height','percent','format'],spreadsheet:['name','folder'],chart:['name','folder']}[step.op];
   const keys=Object.keys(step).filter(k=>!['type','op'].includes(k));
   if(keys.some(k=>!allowed.includes(k)))throw new Error('Invalid file action.');
@@ -122,7 +134,8 @@ function validateFileStep(step){
   if(step.folder!==undefined){if(!textField(step.folder,60)||/["\\/]/.test(step.folder))throw new Error('Name a connected folder using its name in Access & extensions.');out.folder=step.folder.trim();}
   if(step.op==='image')validateImageFields(step,out);
   if(['spreadsheet','chart'].includes(step.op)&&!/\.(?:csv|tsv)$/i.test(out.name))throw new Error('Choose a CSV or TSV file.');
-  if(step.op==='recent'){if(!Number.isInteger(step.days)||step.days<0||step.days>90)throw new Error('Choose up to 90 days.');out.days=step.days;if(step.only!==undefined){if(step.only!==true)throw new Error('Invalid file action.');out.only=true;}}
+  if(step.op==='recent'&&step.kind!==undefined){if(!Object.hasOwn(KIND_NAMES,step.kind))throw new Error('Choose a kind of file.');out.kind=step.kind;}
+  if(step.op==='recent'&&!(step.kind!==undefined&&step.days===undefined&&step.only===undefined)){if(!Number.isInteger(step.days)||step.days<0||step.days>90)throw new Error('Choose up to 90 days.');out.days=step.days;if(step.only!==undefined){if(step.only!==true)throw new Error('Invalid file action.');out.only=true;}}
   return out;
 }
 
@@ -290,22 +303,24 @@ class FileOperations{
     const {folders=[]}=await this.access.view(scope);
     const chosen=a.folder?[await this.folderFor(scope,a.folder,'read')]:await Promise.all(folders.map(f=>this.access.folder(scope,f.id).catch(()=>null))).then(list=>list.filter(Boolean));
     if(!chosen.length)throw clarify('Connect a folder in Access & extensions first. Talby only looks in folders you choose.');
-    const now=new Date(this.now()),start=new Date(now.getFullYear(),now.getMonth(),now.getDate()-a.days).getTime(),end=a.only?new Date(now.getFullYear(),now.getMonth(),now.getDate()-a.days+1).getTime():Infinity;
+    const ext=a.kind?new Set(KINDS[a.kind]):null,dated=a.days!==undefined;
+    const now=new Date(this.now()),start=dated?new Date(now.getFullYear(),now.getMonth(),now.getDate()-a.days).getTime():-Infinity,end=a.only?new Date(now.getFullYear(),now.getMonth(),now.getDate()-a.days+1).getTime():Infinity;
     const hits=[];let seen=0,capped=false;
     for(const folder of chosen){
       const walk=async(dir,rel,depth)=>{if(depth>LIMITS.depth)return;let handle;try{handle=await fs.opendir(dir);}catch{return;}
         try{for await(const e of handle){signal?.throwIfAborted();if(++seen>LIMITS.walk){capped=true;break;}if(e.isSymbolicLink()||e.name.startsWith('~$'))continue;const full=path.join(dir,e.name),r=rel?rel+'/'+e.name:e.name;
           if(e.isDirectory()){if(!/^(?:node_modules|\.git)$/.test(e.name))await walk(full,r,depth+1);continue;}
-          if(!e.isFile())continue;const st=await fs.stat(full).catch(()=>null);if(st&&st.mtimeMs>=start&&st.mtimeMs<end)hits.push({folder:folder.label,relative:r,at:st.mtimeMs});}}
+          if(!e.isFile()||ext&&!ext.has(path.extname(e.name).toLowerCase()))continue;const st=await fs.stat(full).catch(()=>null);if(st&&st.mtimeMs>=start&&st.mtimeMs<end)hits.push({folder:folder.label,relative:r,at:st.mtimeMs});}}
         finally{await handle.close().catch(()=>{});}};
       await walk(folder.root,'',1);
     }
     hits.sort((x,y)=>y.at-x.at);
-    const when=a.days===0?'today':a.only&&a.days===1?'yesterday':`in the last ${plural(a.days,'day')}`;
+    const when=!dated?'':a.days===0?'today':a.only&&a.days===1?'yesterday':`in the last ${plural(a.days,'day')}`;
+    const noun=a.kind?KIND_NAMES[a.kind]:'file',nouns=noun+'s';
     const where=chosen.length===1?chosen[0].label:`your ${chosen.length} connected folders`;
-    if(!hits.length)return {message:`No files in ${where} changed ${when}.${capped?' Talby stopped after checking 20,000 items.':''}`,kind:'file',evidence:verified};
+    if(!hits.length)return {message:`No ${nouns} in ${where}${when?` changed ${when}`:''}.${capped?' Talby stopped after checking 20,000 items.':''}`,kind:'file',evidence:verified};
     const fmt=t=>new Date(t).toLocaleString('en-GB',{weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
-    return {message:`${plural(hits.length,'file')} in ${where} changed ${when}${hits.length>20?', newest 20 shown':''}:\n`+hits.slice(0,20).map((h,i)=>`${i+1}. ${chosen.length>1?h.folder+'/':''}${h.relative} · ${fmt(h.at)}`).join('\n')+(capped?'\nTalby stopped after checking 20,000 items.':''),kind:'file',evidence:verified};
+    return {message:`${plural(hits.length,noun)} in ${where}${when?` changed ${when}`:''}${hits.length>20?', newest 20 shown':''}:\n`+hits.slice(0,20).map((h,i)=>`${i+1}. ${chosen.length>1?h.folder+'/':''}${h.relative} · ${fmt(h.at)}`).join('\n')+(capped?'\nTalby stopped after checking 20,000 items.':''),kind:'file',evidence:verified};
   }
   async reveal(scope,a,signal){
     const folder=await this.folderFor(scope,a.folder,'read');const found=await this.locate(folder,a.name,{signal});

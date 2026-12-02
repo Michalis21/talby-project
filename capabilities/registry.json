@@ -358,10 +358,15 @@
           "Switch to dictation mode."
         ]
       },
-      "expect": null,
-      "limitations": "Separate shortcuts: Ctrl+Shift+Space for commands, Ctrl+Shift+D for dictation. No spoken mode switch.",
+      "expect": {
+        "type": "help",
+        "topic": "dictation"
+      },
+      "limitations": "Dictation has its own shortcut (Ctrl+Shift+D) and types into the app in front. “Switch to dictation mode” explains how to start it there; Talby can’t start dictation into another app from its own box.",
       "dependencies": [],
-      "evidence": []
+      "evidence": [
+        "tests/catalogue-phrases.test.cjs"
+      ]
     },
     {
       "id": 16,
@@ -1496,10 +1501,16 @@
           "Find all PDFs in my Downloads folder."
         ]
       },
-      "expect": null,
-      "limitations": "Extension search inside connected folders, top level only.",
+      "expect": {
+        "type": "files",
+        "op": "recent",
+        "kind": "pdf"
+      },
+      "limitations": "Lists files of one kind (PDFs, documents, spreadsheets, presentations, images, photos, videos, audio) in connected folders only, newest first, optionally by time or folder. A folder that isn’t connected gets a clear “connect it first” answer.",
       "dependencies": [],
-      "evidence": []
+      "evidence": [
+        "tests/file-operations.test.cjs"
+      ]
     },
     {
       "id": 61,
@@ -2783,7 +2794,8 @@
         "AI provider (cloud or on-device)"
       ],
       "evidence": [
-        "tests/write-mode.test.cjs"
+        "tests/write-mode.test.cjs",
+        "tests/catalogue-phrases.test.cjs"
       ]
     },
     {

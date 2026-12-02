@@ -24,6 +24,7 @@ const {parseMediaCommand,validateMediaStep}=require('./media-controls.cjs');
 const {parseTaskCommand,parseRecurring,parseRecurringManage,parseSnippetCommand,parseRepeat,validateProductivityStep}=require('./productivity.cjs');
 const {parseFocus,parseStopwatch,parseMultipleTimers,parseClockReminder,parseClockAlarm,STOPWATCH_OPS}=require('./everyday-commands.cjs');
 const {normalizeRequest}=require('./command-request.cjs');
+const {styleRequest}=require('./write-mode.cjs');
 const {parseFolderCommand,validateFolderStep}=require('./folder-commands.cjs');
 const {parseBrowserCommand,validateBrowserStep,parseChromeSearch}=require('./browser-commands.cjs');
 const {parseDesktopCommand,validateDesktopStep}=require('./desktop-commands.cjs');
@@ -179,12 +180,14 @@ function parseIntent(raw) {
   const chromeSearch=parseChromeSearch(clean);if(chromeSearch)return chromeSearch;
   // “Let me type this” and “keep listening for my next instruction” control Talby itself.
   const control=sessionControl(clean);if(control==='typing')return {type:'help',topic:'typing'};if(control==='listen')return {type:'listen'};
+  // “Forget my writing style” works from the main box too, not only in Write mode.
+  if(styleRequest(clean)==='forget')return {type:'help',topic:'forget-style'};
   const subject=normalize(clean);
   if(/^(?:how (?:can|do) (?:i|we)|πως)(?:\s|$)/.test(subject)&&/\bchrome\b/.test(subject)&&/permission|access|προσβαση/.test(subject)){
     return {type:'help',topic:'chrome'};
   }
   // Dictation types into the app in front, so it starts from its shortcut there, not from Talby's own box.
-  if(/^(?:start|begin|turn on|enable|use|open)?\s*(?:voice )?(?:dictation|dictating|dictate)(?: mode)?(?: now| please)?$|^(?:how (?:do|can) i|can i|i want to) (?:dictate|use dictation|type with my voice|start dictation)(?:\s.*)?$|^(?:type|write) (?:with|using) my voice$/.test(subject))
+  if(/^(?:start|begin|turn on|enable|use|open|switch to|go to|change to|switch into)?\s*(?:the )?(?:voice )?(?:dictation|dictating|dictate)(?: mode)?(?: now| please)?$|^(?:switch|change|go) (?:to )?(?:the )?(?:voice )?(?:dictation|typing by voice)(?: mode)?$|^(?:περασε|αλλαξε|γυρνα) σε (?:λειτουργια )?υπαγορευσης$|^(?:how (?:do|can) i|can i|i want to) (?:dictate|use dictation|type with my voice|start dictation)(?:\s.*)?$|^(?:type|write) (?:with|using) my voice$/.test(subject.replace(/[.!?]+$/,'')))
     return {type:'help',topic:'dictation'};
   const browserCommand=parseBrowserCommand(clean,WEBSITES);if(browserCommand)return browserCommand.type==='clarify'?browserCommand:validateBrowserStep(browserCommand);
   const folderCommand=parseFolderCommand(clean);if(folderCommand)return folderCommand.type==='clarify'?folderCommand:validateFolderStep(folderCommand);
