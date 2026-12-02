@@ -99,8 +99,8 @@ internal static class TalbySystemHost {
     static Dictionary<string,object> Describe(IntPtr hwnd){
         if(hwnd==IntPtr.Zero||!IsWindow(hwnd))throw new Failure("window","No window is in front.");
         uint pid;GetWindowThreadProcessId(hwnd,out pid);var title=new StringBuilder(512);GetWindowText(hwnd,title,512);var cls=new StringBuilder(256);GetClassName(hwnd,cls,256);
-        string app="",started="";try{using(var p=Process.GetProcessById((int)pid)){app=p.ProcessName;started=p.StartTime.ToUniversalTime().Ticks.ToString(CultureInfo.InvariantCulture);}}catch{}
-        return new Dictionary<string,object>{{"handle",hwnd.ToInt64().ToString("X",CultureInfo.InvariantCulture)},{"pid",(int)pid},{"started",started},{"className",cls.ToString()},{"title",title.ToString()},{"app",app}};
+        Rect frame=Frame(hwnd);string app="",started="";try{using(var p=Process.GetProcessById((int)pid)){app=p.ProcessName;started=p.StartTime.ToUniversalTime().Ticks.ToString(CultureInfo.InvariantCulture);}}catch{}
+        return new Dictionary<string,object>{{"handle",hwnd.ToInt64().ToString("X",CultureInfo.InvariantCulture)},{"pid",(int)pid},{"started",started},{"className",cls.ToString()},{"title",title.ToString()},{"app",app},{"width",Math.Max(0,frame.Right-frame.Left)},{"height",Math.Max(0,frame.Bottom-frame.Top)}};
     }
 
     // ---- Volume -------------------------------------------------------------

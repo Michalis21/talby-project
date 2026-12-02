@@ -852,7 +852,7 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
     if(intent.type==='screenshot'){runtime.set('executing','Taking the screenshot…');return takeScreenshot(intent,{capturer:desktopCapturer,screen,dir:path.join(app.getPath('pictures'),'Screenshots'),
       // Talby's own windows step aside for the capture and come back afterwards.
       hideTalby:async()=>{const shown=[main,pill].filter(w=>w&&!w.isDestroyed()&&w.isVisible());shown.forEach(w=>w.setOpacity(0));await new Promise(r=>setTimeout(r,180));return async()=>shown.forEach(w=>{if(!w.isDestroyed())w.setOpacity(1);});},
-      windowsFor:async name=>{if(!systemHost?.available)return null;const want=processesFor(name);const {windows=[]}=await systemHost.call({action:'apps'},{signal,timeout:3000});return windows.filter(w=>w.pid!==process.pid&&want.processes.includes(String(w.app).toLowerCase())).map(w=>({handle:w.handle,label:want.label}));}});}
+      windowsFor:async name=>{if(!systemHost?.available)return null;const want=processesFor(name);const {windows=[]}=await systemHost.call({action:'apps'},{signal,timeout:3000});return windows.filter(w=>w.pid!==process.pid&&want.processes.includes(String(w.app).toLowerCase())).map(w=>({handle:w.handle,label:want.label,width:w.width,height:w.height}));}});}
     if(intent.type==='window'){if(!systemHost)throw new Error('App window control is unavailable.');runtime.set('executing',intent.op==='list'?'Checking your open apps…':'Updating the app window…');return runWindowAction(intent,{host:systemHost,signal,remembered:rememberedWindow(signal),talbyPid:process.pid});}
     throw new Error('Unsupported local action.');
 }
