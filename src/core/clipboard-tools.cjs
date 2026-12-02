@@ -26,6 +26,16 @@ function parseClipboardCommand(s){
   // Translate / summarize go to the person's AI provider with the copied text.
   if((m=s.match(new RegExp(`^translate ${COPIED}(?: (?:in)?to (.+))?$|^(?:μεταφρασε) ${COPIED}(?: (?:σε|στα) (.+))?$`)))){const word=(m[1]||m[2]||'').replace(/^the /,'').trim();if(!word)return ask('translate');const language=LANGUAGE_WORDS[word];return language?ask('translate',{language}):{type:'clarify',message:'Which language should I translate the copied text into?',clarification:{kind:'command'}};}
   if(new RegExp(`^(?:summari[sz]e|give me (?:a |the )?(?:summary|gist) of|tl;?dr) ${COPIED}$|^(?:συνοψισε|κανε (?:μου )?(?:μια )?περιληψη (?:σε |του |για )?) ?${COPIED}$|^περιληψη ${COPIED}$`).test(s))return ask('summarize');
+  // Rewrites of the copied text by the person's own AI: grammar, tone, length, lists, tasks, a title.
+  if(new RegExp(`^(?:fix|correct|proofread)(?: the)?(?: (?:spelling|grammar|typos|mistakes|errors)(?: and (?:spelling|grammar|punctuation))?)?(?: (?:in|of))? ${COPIED}$|^check (?:the )?(?:spelling|grammar)(?: and (?:spelling|grammar))? (?:in|of) ${COPIED}$|^(?:διορθωσε) ${COPIED}$`).test(s))return ask('grammar');
+  if((m=s.match(new RegExp(`^(?:make|rewrite) ${COPIED} (?:sound |to sound |to be |so it sounds )?(?:more |a lot |much |a bit )?(professional|formal|polite|friendlier|friendly|warmer|more casual|casual|shorter|concise|more concise|longer|more detailed|simpler|clearer|easier to understand)$|^(shorten|simplify|expand|elaborate on) ${COPIED}$`)))){
+    const word=(m[1]||m[2]).replace(/^more /,'');
+    const style={professional:'professional',formal:'professional',polite:'professional',friendlier:'friendly',friendly:'friendly',warmer:'friendly',casual:'friendly',shorter:'shorter',concise:'shorter',shorten:'shorter',longer:'longer','more detailed':'longer',detailed:'longer',expand:'longer','elaborate on':'longer',simpler:'simpler',clearer:'simpler','easier to understand':'simpler',simplify:'simpler'}[word];
+    if(style)return ask('rewrite',{style});
+  }
+  if(new RegExp(`^(?:turn|convert|make|put|rewrite) ${COPIED} (?:into|as|in) (?:a )?(?:bullet(?: points| list)?|bulleted list|list|bullets|points)$|^(?:list|bullet) ${COPIED}$`).test(s))return ask('bullets');
+  if(new RegExp(`^(?:find|list|extract|pull out|get|show)(?: me)?(?: all)? (?:the )?(?:tasks|action items|to-?dos|next steps)(?: (?:mentioned|listed))? (?:in|from) ${COPIED}$|^what (?:are the|do i need to do|tasks are)(?: action items| tasks)? (?:in|from) ${COPIED}$`).test(s))return ask('actions');
+  if(new RegExp(`^(?:give|suggest|write|make|come up with)(?: me)? (?:a )?(?:good |better |short )?(?:title|headline|subject line) for ${COPIED}$|^give ${COPIED} a (?:good |better |short )?(?:title|headline)$`).test(s))return ask('title');
   // Text changes.
   const T=(transform)=>({type:'clipboard',op:'transform',transform});
   const target=` ${COPIED}`;
@@ -111,9 +121,17 @@ async function runClipboardAction(action,{clipboard,state={},saveNote}){
 // Translate / summarize: turn the request into an ordinary AI question that carries the copied text.
 function clipboardPrompt(intent,text){
   if(typeof text!=='string'||!text.trim())return {type:'clarify',message:'Nothing is copied. Copy some text first, then ask again.',clarification:{kind:'command'}};
-  if(text.length>MAX_AI)return {type:'clarify',message:`The copied text is ${text.length.toLocaleString('en-US')} characters. I can translate or summarize up to ${MAX_AI.toLocaleString('en-US')} at a time. Copy a shorter part.`,clarification:{kind:'command'}};
+  if(text.length>MAX_AI)return {type:'clarify',message:`The copied text is ${text.length.toLocaleString('en-US')} characters. I can work with up to ${MAX_AI.toLocaleString('en-US')} at a time. Copy a shorter part.`,clarification:{kind:'command'}};
   const body='\n\n"""\n'+text+'\n"""';
   if(intent.task==='summarize')return {type:'ai',fromClipboard:true,text:'Summarize the text I copied in a few short bullet points, in the language it is written in.'+body};
+  const keep=' Keep it in the language it is written in. Reply with the result only, no introduction.';
+  const STYLES={professional:'Rewrite the text I copied so it sounds professional and polite, keeping its meaning.',friendly:'Rewrite the text I copied so it sounds warm and friendly, keeping its meaning.',
+    shorter:'Rewrite the text I copied much shorter, keeping only what matters.',longer:'Expand the text I copied into a fuller, more detailed version without inventing facts.',simpler:'Rewrite the text I copied in plain, simple words anyone can understand.'};
+  if(intent.task==='grammar')return {type:'ai',fromClipboard:true,text:'Fix the spelling, grammar and punctuation in the text I copied. Change nothing else.'+keep+body};
+  if(intent.task==='rewrite'&&STYLES[intent.style])return {type:'ai',fromClipboard:true,text:STYLES[intent.style]+keep+body};
+  if(intent.task==='bullets')return {type:'ai',fromClipboard:true,text:'Turn the text I copied into a clear bulleted list, one point per line starting with "- ".'+keep+body};
+  if(intent.task==='actions')return {type:'ai',fromClipboard:true,text:'List every task or action item in the text I copied, one per line starting with "- ", with the person responsible and the deadline when the text says them. If there are none, say so.'+keep+body};
+  if(intent.task==='title')return {type:'ai',fromClipboard:true,text:'Suggest one short, clear title for the text I copied.'+keep+body};
   const target=intent.language?LANGUAGES[intent.language]:null;
   return {type:'ai',fromClipboard:true,text:(target?`Translate the text I copied into ${target}.`:'Translate the text I copied into English, or into Greek if it is already in English.')+' Reply with the translation only.'+body};
 }

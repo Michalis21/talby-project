@@ -2486,9 +2486,11 @@
         ]
       },
       "expect": null,
-      "limitations": "Language model on text pasted into Talby; no selected-text pickup yet.",
+      "limitations": "Your own AI (on this PC or free cloud) rewrites text pasted into Talby, or what you copied: “Fix the grammar in what I copied”, “Make what I copied more professional / shorter / simpler / friendlier”, “Turn what I copied into bullet points”, “Find the tasks in what I copied”, “Give me a title for what I copied”. Quality not benchmarked.",
       "dependencies": [],
-      "evidence": []
+      "evidence": [
+        "tests/clipboard-screenshots.test.cjs"
+      ]
     },
     {
       "id": 95,
