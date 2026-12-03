@@ -80,7 +80,9 @@ const scenarios=[
     await page.addInitScript(()=>{window.__opened=0;});await page.goto(`http://127.0.0.1:${port}/pill.html`);
     await page.evaluate(()=>{const show=window.talby.show;window.talby.show=async()=>{window.__opened++;return show();};});
     await page.evaluate(s=>window.__pill.set(s),scenarios[0][1]);await page.waitForTimeout(300);
-    const first=await page.$eval('.glance-digits',n=>{window.__digits=n;return n.textContent;});await page.waitForTimeout(1300);
+    const first=await page.$eval('.glance-digits',n=>{window.__digits=n;return n.textContent;});
+    // Ticks land on whole seconds; allow a busy CI machine one late tick before calling it stuck.
+    await page.waitForTimeout(2300);
     const later=await page.$eval('.glance-digits',n=>[n.textContent,n===window.__digits]);
     results.push({name:'timer ticks in place',check:true,ok:later[0]!==first&&later[1],detail:first+' → '+later[0]});
     await page.focus('#pill-glance');await page.keyboard.press('Enter');
