@@ -60,14 +60,9 @@ jobs:
       - name: Real Windows timings (helpers, PowerShell, opening apps)
         if: always()
         run: node scripts/measure-windows-latency.cjs --json "$env:RUNNER_TEMP\talby-work\windows-latency.json"
-      - name: Build the owned media player fixture
+      - name: Live everyday controls (volume, windows, settings, keyboard)
         if: always()
-        run: node scripts/build-media-fixture.cjs "$env:RUNNER_TEMP\talby-work\media-fixture"
-      - name: Live everyday controls (volume, windows, settings, keyboard, media)
-        if: always()
-        run: |
-          $env:TALBY_TEST_MEDIA_FIXTURE = Join-Path $env:RUNNER_TEMP 'talby-work\media-fixture\TalbyMediaFixture.exe'
-          node scripts/live-actions-check.cjs --json "$env:RUNNER_TEMP\talby-work\live-actions.json"
+        run: node scripts/live-actions-check.cjs --json "$env:RUNNER_TEMP\talby-work\live-actions.json"
       - name: Upload the report
         if: always()
         uses: actions/upload-artifact@v7

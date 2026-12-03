@@ -1,147 +1,193 @@
 'use strict';
-// Any player, confirmed. Windows keeps one "media session" per app that plays something
-// (Spotify, a YouTube tab in Chrome or Edge, VLC, Media Player, podcasts…), with its title,
-// artist and play state. Talby reads and controls that session directly, so "pause the music"
-// works on whatever is playing and Windows confirms the new state. Nothing is listened to or
-// recorded: only the title, artist, app and state that Windows already shows in its own
-// volume flyout are read, and only when the person asks.
-// When this Windows has no media sessions (older builds, some servers) callers fall back to
-// media keys and window titles.
+// Any player that shows up in the Windows media flyout (Spotify, YouTube or Netflix in a browser,
+// Apple Music, VLC, Media Player, podcasts...) is controlled through Windows' own media sessions
+// (GlobalSystemMediaTransportControls), and every change is read back from Windows before Talby
+// says it happened. "Pause" only ever pauses, so it can't start music that was already paused,
+// which a media key would. Talby never listens to the audio: it reads the title and artist the
+// player itself gives Windows.
 const path=require('node:path');
+const {execFile}=require('node:child_process');
+const {promisify}=require('node:util');
+const {WarmPowerShell}=require('./warm-powershell.cjs');
 
-const ACTIONS=Object.freeze(['read','play','pause','play-pause','next','previous','stop']);
-const powershell=path.join(process.env.SystemRoot||'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe');
-// Shares Spotify's spare, already-started PowerShell (closed when Talby quits), so a media request
-// after the first one skips PowerShell's start-up and one idle helper serves both.
-const defaultRun=(binary,args,options)=>require('./spotify-media.cjs').warmShell.run(binary,args,options);
-
-// Friendly names for the session's app id (an exe name or a Store app id).
-const APPS=[[/spotify/i,'Spotify'],[/chrome/i,'Chrome'],[/msedge|microsoftedge/i,'Edge'],[/firefox|^308046B0AF4A39CB$/i,'Firefox'],[/brave/i,'Brave'],[/opera/i,'Opera'],[/vivaldi/i,'Vivaldi'],
-  [/vlc/i,'VLC'],[/ZuneMusic|Media\.?Player/i,'Media Player'],[/ZuneVideo/i,'Films & TV'],[/AppleMusic|itunes/i,'Apple Music'],[/foobar/i,'foobar2000'],[/discord/i,'Discord'],
-  [/tidal/i,'TIDAL'],[/deezer/i,'Deezer'],[/amazon.*music/i,'Amazon Music'],[/audible/i,'Audible'],[/winamp/i,'Winamp'],[/musicbee/i,'MusicBee'],[/aimp/i,'AIMP'],[/potplayer/i,'PotPlayer'],[/mpc-?hc|mpc-?be/i,'MPC']];
-function appName(id){
-  const raw=String(id||'').trim();if(!raw)return 'a player';
-  for(const [pattern,name] of APPS)if(pattern.test(raw))return name;
-  const base=raw.split('!')[0].split('\\').pop().replace(/\.exe$/i,'').replace(/_[a-z0-9]{13}$/i,'').split('.').pop();
-  return base?base.slice(0,40):'a player';
+const ACTIONS=Object.freeze(['status','play','pause','toggle','next','previous','stop']);
+// Players a person can name: "pause YouTube" means the browser session, whichever browser it is.
+const APP_TARGETS=Object.freeze({
+  browser:'^(?:chrome|msedge|microsoftedge|firefox|308046b0af4a39cb|brave|opera|vivaldi|arc)(?:\\.exe)?$|^(?:chrome|msedge|brave|vivaldi|opera)\\b|microsoft\\.microsoftedge',
+  spotify:'^spotify(?:\\.exe)?$|spotifyab\\.spotifymusic',
+  vlc:'^vlc(?:\\.exe)?$|videolan',
+  'media-player':'microsoft\\.zunemusic|microsoft\\.zunevideo|microsoft\\.media',
+  'apple-music':'appleinc\\.applemusic|^itunes(?:\\.exe)?$',
+  'amazon-music':'amazonmobilellc\\.amazonmusic|^amazon music(?:\\.exe)?$',
+  deezer:'deezer',tidal:'tidal'
+});
+const APP_NAMES=[
+  [/^308046b0af4a39cb$|firefox/i,'Firefox'],[/msedge|microsoftedge/i,'Edge'],[/^chrome(?:\.exe)?$|chrome/i,'Chrome'],[/brave/i,'Brave'],[/opera/i,'Opera'],[/vivaldi/i,'Vivaldi'],
+  [/spotify/i,'Spotify'],[/zunemusic/i,'Media Player'],[/zunevideo/i,'Films & TV'],[/applemusic|itunes/i,'Apple Music'],[/amazonmusic|amazon music/i,'Amazon Music'],
+  [/vlc|videolan/i,'VLC'],[/deezer/i,'Deezer'],[/tidal/i,'TIDAL'],[/foobar/i,'foobar2000'],[/musicbee/i,'MusicBee'],[/winamp/i,'Winamp']
+];
+// "Spotify.exe", "SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify" or "C:\…\Player.exe" → a name people know.
+function appName(aumid){
+  const id=String(aumid||'').trim();if(!id)return 'a player';
+  for(const [pattern,name] of APP_NAMES)if(pattern.test(id))return name;
+  const tail=id.split(/[\\/]/).at(-1).split('!').at(-1).replace(/\.exe$/i,'').replace(/_[a-z0-9]{13}$/i,'');
+  const name=tail.split('.').filter(Boolean).at(-1)||tail;
+  return name.length>1&&name.length<=40?name:'a player';
+}
+const clip=(value,max)=>{const s=String(value||'').replace(/[\u0000-\u001f\u007f]+/g,' ').replace(/\s+/g,' ').trim();return s.length>max?s.slice(0,max-1).trimEnd()+'…':s;};
+// Browsers often give the site as the artist ("YouTube"); it reads better as the place.
+function describe(session){
+  if(!session)return '';
+  const title=clip(session.title,120),artist=clip(session.artist,80),app=appName(session.app);
+  if(!title)return app;
+  return `“${title}”${artist&&artist.toLowerCase()!==title.toLowerCase()?` by ${artist}`:''} in ${app}`;
+}
+function normalizeSession(raw){
+  if(!raw||typeof raw!=='object')return null;
+  const status=['Playing','Paused','Stopped','Changing','Opened','Closed'].includes(raw.status)?raw.status:'Unknown';
+  return {app:clip(raw.app,200),status,title:clip(raw.title,200),artist:clip(raw.artist,200),album:clip(raw.album,200)};
 }
 
-// One script reads every session, optionally acts on the chosen one, then reads its state back.
-// The chosen session is the one that is playing (newest first), else Windows' current session.
-function script(action){
+const powershell=path.join(process.env.SystemRoot||'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe');
+const warmShell=new WarmPowerShell({binary:powershell,fallback:promisify(execFile)});
+const b64=value=>Buffer.from(String(value||''),'utf8').toString('base64');
+
+function script(action,pattern){
   return `
 $ErrorActionPreference='Stop'
-try{
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
 $managerType=[Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager,Windows.Media.Control,ContentType=WindowsRuntime]
 $propsType=[Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties,Windows.Media.Control,ContentType=WindowsRuntime]
-}catch{ '{"unsupported":true}'; exit 0 }
 $asTask=[System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
   $_.Name -eq 'AsTask' -and $_.IsGenericMethodDefinition -and $_.GetParameters().Length -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation\x601'
 } | Select-Object -First 1
 function Await-Result($operation,$type){
   $task=$asTask.MakeGenericMethod($type).Invoke($null,@($operation))
-  if(-not $task.Wait(3000)){throw 'timeout'}
+  if(-not $task.Wait(4000)){throw 'Windows media request timed out.'}
   $task.GetAwaiter().GetResult()
 }
-function Describe($s){
-  $title='';$artist=''
-  try{$p=Await-Result ($s.TryGetMediaPropertiesAsync()) $propsType;$title=[string]$p.Title;$artist=[string]$p.Artist}catch{}
-  $info=$s.GetPlaybackInfo();$c=$info.Controls
-  [ordered]@{app=[string]$s.SourceAppUserModelId;title=$title;artist=$artist;status=[string]$info.PlaybackStatus;
-    canPlay=[bool]$c.IsPlayEnabled;canPause=[bool]$c.IsPauseEnabled;canNext=[bool]$c.IsNextEnabled;canPrevious=[bool]$c.IsPreviousEnabled;canStop=[bool]$c.IsStopEnabled}
-}
+$action='${action}'
+$pattern=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${b64(pattern)}'))
 $manager=Await-Result ($managerType::RequestAsync()) $managerType
 $all=@($manager.GetSessions())
-$current=$manager.GetCurrentSession()
-$target=@($all | Where-Object { $_.GetPlaybackInfo().PlaybackStatus -eq 'Playing' } | Select-Object -Last 1)
-$target=if($target.Count){$target[0]}elseif($current){$current}elseif($all.Count){$all[-1]}else{$null}
-$sessions=@($all | ForEach-Object { $d=Describe $_; $d.chosen=($target -and $_.SourceAppUserModelId -eq $target.SourceAppUserModelId); $d })
-$action='${action}'
-$result=[ordered]@{sessions=$sessions;outcome='read'}
-if($action -ne 'read'){
-  if(-not $target){ $result.outcome='no-session' }
-  else{
-    $before=Describe $target
-    $want=switch($action){'play-pause'{ if($before.status -eq 'Playing'){'pause'}else{'play'} } default{$action}}
-    $key=($before.title,$before.artist) -join '|'
-    if($want -eq 'pause' -and $before.status -ne 'Playing'){ $result.outcome='already-paused' }
-    elseif($want -eq 'play' -and $before.status -eq 'Playing'){ $result.outcome='already-playing' }
-    else{
-      $allowed=switch($want){'play'{$before.canPlay}'pause'{$before.canPause}'next'{$before.canNext}'previous'{$before.canPrevious}'stop'{$before.canStop -or $before.canPause}}
-      if(-not $allowed){ $result.outcome='unavailable' }
-      else{
-        $op=switch($want){'play'{$target.TryPlayAsync()}'pause'{$target.TryPauseAsync()}'next'{$target.TrySkipNextAsync()}'previous'{$target.TrySkipPreviousAsync()}'stop'{ if($before.canStop){$target.TryStopAsync()}else{$target.TryPauseAsync()} }}
-        if(-not (Await-Result $op ([bool]))){ $result.outcome='rejected' }
-        else{
-          $result.outcome='accepted'
-          for($i=0;$i -lt 12;$i++){
-            Start-Sleep -Milliseconds 100
-            $now=Describe $target
-            if($want -eq 'pause' -and $now.status -ne 'Playing'){ $result.outcome='confirmed'; break }
-            if($want -eq 'stop' -and $now.status -ne 'Playing'){ $result.outcome='confirmed'; break }
-            if($want -eq 'play' -and $now.status -eq 'Playing'){ $result.outcome='confirmed'; break }
-            if($want -in @('next','previous') -and (($now.title,$now.artist) -join '|') -cne $key -and $now.title){ $result.outcome='confirmed'; break }
-          }
-        }
-      }
-      $result.after=Describe $target
-    }
-    $result.want=$want;$result.before=$before
+if($pattern){ $all=@($all | Where-Object { $_.SourceAppUserModelId -match $pattern }) }
+function Props($s){ try{ Await-Result ($s.TryGetMediaPropertiesAsync()) $propsType }catch{ $null } }
+function Describe($s){
+  $p=Props $s
+  [ordered]@{app=[string]$s.SourceAppUserModelId;status=[string]$s.GetPlaybackInfo().PlaybackStatus;title=[string]$p.Title;artist=[string]$p.Artist;album=[string]$p.AlbumTitle}
+}
+function Track-Key($s){ $p=Props $s; if($p -and $p.Title){ return (ConvertTo-Json -InputObject @($p.Title,$p.Artist,$p.AlbumTitle) -Compress) }; '' }
+function Emit($outcome,$s){
+  $o=[ordered]@{outcome=$outcome}
+  if($s){ $o.session=Describe $s }
+  ConvertTo-Json -InputObject $o -Compress -Depth 4
+  exit 0
+}
+$current=$null
+try{ $current=$manager.GetCurrentSession() }catch{}
+$currentId=if($current){ [string]$current.SourceAppUserModelId }else{ '' }
+if($action -eq 'status'){
+  $list=@($all | ForEach-Object { Describe $_ })
+  ConvertTo-Json -InputObject ([ordered]@{outcome='status';current=$currentId;sessions=$list}) -Compress -Depth 4
+  exit 0
+}
+if($all.Count -eq 0){ Emit 'no-session' $null }
+$playing=@($all | Where-Object { $_.GetPlaybackInfo().PlaybackStatus -eq 'Playing' })
+# Windows' own choice (the media flyout's session) wins when it fits; a playing session beats a paused one.
+$pick=$null
+if($action -eq 'play'){
+  if($playing.Count -gt 0){ Emit 'already-playing' $playing[0] }
+  $pick=@($all | Where-Object { $_.SourceAppUserModelId -eq $currentId })[0]
+  if(-not $pick){ $pick=@($all | Where-Object { $_.GetPlaybackInfo().PlaybackStatus -eq 'Paused' })[0] }
+  if(-not $pick){ $pick=$all[0] }
+}else{
+  if($playing.Count -gt 0){
+    $pick=@($playing | Where-Object { $_.SourceAppUserModelId -eq $currentId })[0]
+    if(-not $pick){ $pick=$playing[0] }
+  }else{
+    if($action -eq 'pause'){ Emit 'already-paused' (@($all | Where-Object { $_.SourceAppUserModelId -eq $currentId })[0]) }
+    if($action -eq 'stop'){ Emit 'already-stopped' (@($all | Where-Object { $_.SourceAppUserModelId -eq $currentId })[0]) }
+    $pick=@($all | Where-Object { $_.SourceAppUserModelId -eq $currentId })[0]
+    if(-not $pick){ $pick=$all[0] }
   }
 }
-$result | ConvertTo-Json -Depth 4 -Compress
+$info=$pick.GetPlaybackInfo()
+$controls=$info.Controls
+$allowed=switch($action){
+  'play'{ $controls.IsPlayEnabled }
+  'pause'{ $controls.IsPauseEnabled }
+  'toggle'{ $controls.IsPlayPauseToggleEnabled -or $controls.IsPlayEnabled -or $controls.IsPauseEnabled }
+  'next'{ $controls.IsNextEnabled }
+  'previous'{ $controls.IsPreviousEnabled }
+  'stop'{ $controls.IsStopEnabled -or $controls.IsPauseEnabled }
+}
+if(-not $allowed){ Emit 'unavailable' $pick }
+$before=Track-Key $pick
+$beforeStatus=[string]$info.PlaybackStatus
+$beforePosition=0
+try{ $beforePosition=$pick.GetTimelineProperties().Position.TotalMilliseconds }catch{}
+# A player without a Stop control (most browsers) is paused instead: same result for the person.
+$ok=switch($action){
+  'play'{ Await-Result ($pick.TryPlayAsync()) ([bool]) }
+  'pause'{ Await-Result ($pick.TryPauseAsync()) ([bool]) }
+  'toggle'{ Await-Result ($pick.TryTogglePlayPauseAsync()) ([bool]) }
+  'next'{ Await-Result ($pick.TrySkipNextAsync()) ([bool]) }
+  'previous'{ Await-Result ($pick.TrySkipPreviousAsync()) ([bool]) }
+  'stop'{ if($controls.IsStopEnabled){ Await-Result ($pick.TryStopAsync()) ([bool]) }else{ Await-Result ($pick.TryPauseAsync()) ([bool]) } }
+}
+if(-not $ok){ Emit 'rejected' $pick }
+for($i=0;$i -lt 14;$i++){
+  $state=[string]$pick.GetPlaybackInfo().PlaybackStatus
+  if($action -eq 'pause' -and $state -eq 'Paused'){ Emit 'paused' $pick }
+  if($action -eq 'stop' -and $state -in @('Stopped','Paused','Closed')){ Emit 'stopped' $pick }
+  if($action -eq 'play' -and $state -eq 'Playing'){ Emit 'playing' $pick }
+  if($action -eq 'toggle' -and $state -ne $beforeStatus -and $state -in @('Playing','Paused')){ Emit $(if($state -eq 'Playing'){'playing'}else{'paused'}) $pick }
+  if($action -in @('next','previous')){
+    $now=Track-Key $pick
+    if($now -and $now -cne $before){ Emit 'track-changed' $pick }
+    if($action -eq 'previous' -and $beforePosition -ge 3500){
+      try{ if($pick.GetTimelineProperties().Position.TotalMilliseconds -lt 1500){ Emit 'track-restarted' $pick } }catch{}
+    }
+  }
+  Start-Sleep -Milliseconds 120
+}
+Emit 'accepted' $pick
 `;
 }
 
-function clean(text,max=120){return String(text||'').replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,max);}
-function normalize(session){
-  if(!session||typeof session!=='object')return null;
-  return {app:appName(session.app),title:clean(session.title),artist:clean(session.artist,80),status:['Playing','Paused','Stopped','Closed','Opened','Changing'].includes(session.status)?session.status:'Unknown',
-    chosen:Boolean(session.chosen),canPlay:!!session.canPlay,canPause:!!session.canPause,canNext:!!session.canNext,canPrevious:!!session.canPrevious,canStop:!!session.canStop};
-}
-// "“One More Time” by Daft Punk" or the app name when the player shares no title.
-function label(s){
-  if(!s?.title)return '';
-  return s.artist&&!s.title.toLowerCase().includes(s.artist.toLowerCase())?`“${s.title}” by ${s.artist}`:`“${s.title}”`;
-}
-
-async function querySessions(action='read',{signal,runProcess=defaultRun,platform=process.platform}={}){
-  if(!ACTIONS.includes(action))throw new Error('Unsupported media action.');
-  if(platform!=='win32')return {unsupported:true,sessions:[]};
+// Runs one request against Windows' media sessions. Resolves {outcome, session?, sessions?}.
+// Throws {unavailable:true} when Windows' media sessions can't be reached at all, so the caller
+// can fall back to a media key; throws {mayHaveRun:true} when the request may have reached the player.
+async function mediaSession(action,{app='',signal,runProcess=(b,a,o)=>warmShell.run(b,a,o),platform=process.platform}={}){
+  if(!ACTIONS.includes(action))throw new Error('Unsupported media request.');
+  if(app&&!Object.hasOwn(APP_TARGETS,app))throw new Error('Unsupported player.');
+  if(platform!=='win32')throw Object.assign(new Error('Media sessions need Windows.'),{unavailable:true});
   signal?.throwIfAborted();
   let stdout;
-  try{({stdout}=await runProcess(powershell,['-NoProfile','-NonInteractive','-EncodedCommand',Buffer.from(script(action),'utf16le').toString('base64')],{windowsHide:true,timeout:9000,maxBuffer:65536,signal,encoding:'utf8'}));}
-  catch(error){signal?.throwIfAborted();return {unsupported:true,failed:true,sessions:[],mayHaveRun:action!=='read'};}
-  let data;try{data=JSON.parse(String(stdout).trim()||'{}');}catch{return {unsupported:true,failed:true,sessions:[],mayHaveRun:action!=='read'};}
-  if(data.unsupported)return {unsupported:true,sessions:[]};
-  const sessions=(Array.isArray(data.sessions)?data.sessions:data.sessions?[data.sessions]:[]).map(normalize).filter(Boolean).slice(0,8);
-  return {sessions,outcome:String(data.outcome||'read'),want:data.want,before:normalize(data.before),after:normalize(data.after)};
-}
-
-const DONE={pause:'Paused',play:'Playing',stop:'Stopped',next:'Skipped to the next track',previous:'Went back a track'};
-// Turns a control result into Talby's answer. Returns null when the caller should fall back to media keys.
-function describeControl(r){
-  if(!r||r.unsupported)return null;
-  if(r.outcome==='no-session')return null;
-  const s=r.after||r.before,where=s?` in ${s.app}`:'',what=label(s);
-  const verified=(message,committed=true)=>({message,kind:'media',committed,evidence:{state:committed?'verified':'unchanged',method:'media-session'}});
-  if(r.outcome==='already-paused')return verified(`Nothing is playing${where}${what?` (${what} is paused)`:''}, so there was nothing to pause.`,false);
-  if(r.outcome==='already-playing')return verified(`${what||'It'} is already playing${where}.`,false);
-  if(r.outcome==='unavailable')return {message:`${s?.app||'The player'} doesn’t allow that right now${what?` for ${what}`:''}. Try the control in the player itself.`,kind:'media',committed:false,evidence:{state:'unchanged',method:'media-session'}};
-  if(r.outcome==='rejected')return {message:`${s?.app||'The player'} declined the request. Nothing changed.`,kind:'media',committed:false,evidence:{state:'unchanged',method:'media-session'}};
-  const want=r.want;
-  if(r.outcome==='confirmed'){
-    if(want==='next'||want==='previous')return verified(`${DONE[want]}${where}${what?`: now ${what}`:''}.`);
-    return verified(`${DONE[want]}${what?` ${what}`:''}${where}.`);
+  try{
+    ({stdout}=await runProcess(powershell,['-NoProfile','-NonInteractive','-EncodedCommand',Buffer.from(script(action,app?APP_TARGETS[app]:''),'utf16le').toString('base64')],{windowsHide:true,timeout:9000,maxBuffer:64*1024,signal,encoding:'utf8'}));
+  }catch(error){
+    signal?.throwIfAborted();
+    if(action==='status')throw Object.assign(new Error('Windows didn’t answer the media request.'),{unavailable:true,cause:error});
+    throw Object.assign(new Error('Windows didn’t confirm the media request. Check your player before trying again.'),{mayHaveRun:true,cause:error});
   }
-  // Accepted but not seen yet: honest handoff wording.
-  return {message:`${s?.app||'The player'} accepted the ${want==='play'?'play':want} request. Windows hasn’t shown the change yet, so check the player if it matters.`,kind:'media',committed:true,evidence:{state:'handoff',method:'media-session'}};
+  let value;
+  try{value=JSON.parse(String(stdout).trim().split(/\r?\n/).at(-1));}catch{throw Object.assign(new Error('Windows gave an unreadable media answer.'),{unavailable:action==='status',mayHaveRun:action!=='status'});}
+  const outcome=typeof value?.outcome==='string'?value.outcome:'';
+  if(outcome==='status')return {outcome,current:clip(value.current,200),sessions:(Array.isArray(value.sessions)?value.sessions:[]).map(normalizeSession).filter(Boolean).slice(0,12)};
+  return {outcome,session:normalizeSession(value.session)};
 }
 
-function describeSessions(sessions){
-  const shown=sessions.filter(s=>s.title||s.status==='Playing');
-  const order=s=>(s.status==='Playing'?0:1)+(s.chosen?0:0.5);
-  return [...shown].sort((a,b)=>order(a)-order(b)).slice(0,5).map(s=>`${label(s)||'Something'} in ${s.app}${s.status==='Playing'?'':s.status==='Paused'?' (paused)':''}`);
+// What's playing, newest-first as Windows ranks it: playing sessions first, then paused ones.
+function nowPlayingMessage(status){
+  const sessions=(status?.sessions||[]).filter(s=>s.title||s.status==='Playing');
+  if(!sessions.length)return null;
+  const rank=s=>s.status==='Playing'?0:s.app===status.current?1:2;
+  const lines=[...sessions].sort((a,b)=>rank(a)-rank(b)).slice(0,4).map(s=>{
+    const what=s.title?`“${clip(s.title,120)}”${s.artist&&s.artist.toLowerCase()!==s.title.toLowerCase()?` by ${clip(s.artist,80)}`:''}`:'something';
+    return `${s.status==='Playing'?'Now playing':s.status==='Paused'?'Paused':'Open'} in ${appName(s.app)}: ${what}.`;
+  });
+  return lines.join('\n');
 }
-module.exports={querySessions,describeControl,describeSessions,appName,label,ACTIONS,script};
+
+module.exports={mediaSession,nowPlayingMessage,appName,describe,ACTIONS,APP_TARGETS,warmShell,_script:script};

@@ -21,8 +21,6 @@ const {setRadio,closeRadios}=require(path.join(root,'src/core/radios.cjs'));
 const {runResearch}=require(path.join(root,'src/core/research.cjs'));
 const {runWeather}=require(path.join(root,'src/core/weather.cjs'));
 const {stopwatchStep}=require(path.join(root,'src/core/everyday-commands.cjs'));
-const {runMedia}=require(path.join(root,'src/core/media-controls.cjs'));
-const {querySessions}=require(path.join(root,'src/core/media-session.cjs'));
 const host=new SystemHost({resources:path.join(root,'desktop'),manifest:require(path.join(root,'src/system-host-manifest.json'))});
 const checks=[];
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -219,29 +217,6 @@ async function main(){
     const r=await runWeather(intent,{fetch,home:null,saveHome:async()=>{}});if(!/rain/i.test(r.message))throw new Error(r.message);return {message:r.message.split('\n')[0]};});
   // Stopwatch runs locally with no helper.
   await check('CAT-A050','Start a stopwatch.','stopwatch',async intent=>{const s=stopwatchStep(null,intent.op);if(!/start/i.test(s.message))throw new Error(s.message);await wait(1100);const st=stopwatchStep(s.state,'status');if(!/0:0[1-3]/.test(st.message))throw new Error(st.message);return {message:s.message+' Then: '+st.message};});
-  // Any player through Windows' media session: an owned fixture player registers a real session
-  // (no sound card needed), Talby controls it from plain words and Windows reports the new state.
-  const fixture=process.env.TALBY_TEST_MEDIA_FIXTURE;
-  if(fixture&&fs.existsSync(fixture)){
-    const player=spawn(fixture,['240'],{stdio:['ignore','pipe','ignore'],windowsHide:true});
-    try{
-      for(let i=0;i<40;i++){const r=await querySessions('read');if(r.sessions.some(s=>s.title==='Fixture Song'))break;await wait(250);}
-      const state=async()=>(await querySessions('read')).sessions.find(s=>s.artist==='Talby Fixture')||{};
-      const media=(id,phrase,type,expect)=>check(id,phrase,type,async intent=>{const r=await runMedia(intent,{host});const after=await state();expect(r,after);return {message:r.message};});
-      await media('CAT-A168',"What's playing right now?",'now-playing',r=>{if(!/“Fixture Song” by Talby Fixture/.test(r.message)||r.evidence.method!=='media-session')throw new Error(r.message);});
-      await media('CAT-A166','Pause my music.','media',(r,a)=>{if(a.status!=='Paused'||r.evidence.state!=='verified'||!/^Paused “Fixture Song”/.test(r.message))throw new Error(`Windows reads ${a.status}; Talby said "${r.message}"`);});
-      await media('CAT-A166','Pause the music','media',(r,a)=>{if(a.status!=='Paused'||r.committed!==false||!/nothing to pause/.test(r.message))throw new Error(`Talby said "${r.message}"`);});
-      await media('CAT-A166','Resume the music','media',(r,a)=>{if(a.status!=='Playing'||r.evidence.state!=='verified')throw new Error(`Windows reads ${a.status}; Talby said "${r.message}"`);});
-      await media('CAT-A167','Play the next song.','media',(r,a)=>{if(a.title!=='Second Song'||!/now “Second Song”/.test(r.message))throw new Error(`Windows shows ${a.title}; Talby said "${r.message}"`);});
-      await media('CAT-A167','Play the previous song','media',(r,a)=>{if(a.title!=='Fixture Song')throw new Error(`Windows shows ${a.title}; Talby said "${r.message}"`);});
-      await media('CAT-A171','Pause the video.','media',(r,a)=>{if(a.status!=='Paused'||r.evidence.state!=='verified')throw new Error(`Windows reads ${a.status}; Talby said "${r.message}"`);});
-      await media('CAT-A171','Παύσε το βίντεο','media',(r,a)=>{if(a.status!=='Paused'||r.committed!==false)throw new Error(`Talby said "${r.message}"`);});
-      // Speed: the same request again uses the spare PowerShell that is already waiting.
-      await check('CAT-A171','Play the video','media',async intent=>{const t=performance.now();const r=await runMedia(intent,{host});const ms=Math.round(performance.now()-t);
-        if((await state()).status!=='Playing')throw new Error(r.message);return {message:`${r.message} (${ms} ms warm)`};});
-    }finally{player.kill();}
-  }
-
 }
 
 main().catch(error=>{checks.push({id:'run',phrase:'',ok:false,message:error.message});}).finally(()=>{

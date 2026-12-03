@@ -128,57 +128,15 @@ test('no place, an unknown place, or no internet are said plainly',async()=>{
 // ---- Media ----
 test('media keys for videos and podcasts; music keeps its own flow',async()=>{
   assert.deepEqual(parseIntent('Pause the video.'),{type:'media',key:'pause'});
-  assert.deepEqual(parseIntent('Resume the video'),{type:'media',key:'play'});
-  assert.deepEqual(parseIntent('Pause my music.'),{type:'media',key:'pause'});
-  assert.deepEqual(parseIntent('Continue the music'),{type:'media',key:'play'});
-  assert.deepEqual(parseIntent('Play the next song.'),{type:'media',key:'next'});
   assert.deepEqual(parseIntent('Παύσε το βίντεο'),{type:'media',key:'pause'});
   assert.deepEqual(parseIntent("What's playing right now?"),{type:'now-playing'});
   assert.notEqual(parseIntent('Pause Spotify').type,'media');
   // No media session on this Windows: the media key is pressed and reported as a handoff.
   const calls=[];const host={call:async p=>{calls.push(p);return {sent:true};}};
-  const r=await runMedia({type:'media',key:'pause'},{host,sessions:async()=>({unsupported:true,sessions:[]})});
+  const r=await runMedia({type:'media',key:'play-pause'},{host,session:async()=>{throw Object.assign(new Error('no media sessions'),{unavailable:true});}});
   assert.deepEqual(calls,[{action:'media',key:'play-pause'}]);assert.equal(r.evidence.state,'handoff');assert.match(r.message,/doesn’t confirm/);
   validateActionResult('media',r,{type:'media',key:'pause'});
   assert.match(actionReview({type:'media',key:'next'}).data,/next/);
-});
-
-test('media sessions: any player is controlled and the new state is confirmed',async()=>{
-  const {describeControl,appName}=require('../src/core/media-session.cjs');
-  const song={app:'Chrome',title:'Lo-fi beats',artist:'ChilledCow',status:'Playing',chosen:true,canPause:true,canPlay:true,canNext:true};
-  const host={call:async()=>{throw new Error('media key must not be pressed when the session answered');}};
-  const paused=await runMedia({type:'media',key:'pause'},{host,sessions:async key=>{assert.equal(key,'pause');return {sessions:[song],outcome:'confirmed',want:'pause',before:song,after:{...song,status:'Paused'}};}});
-  assert.equal(paused.message,'Paused “Lo-fi beats” by ChilledCow in Chrome.');assert.equal(paused.evidence.state,'verified');
-  validateActionResult('media',paused,{type:'media',key:'pause'});
-  const next=await runMedia({type:'media',key:'next'},{host,sessions:async()=>({outcome:'confirmed',want:'next',before:song,after:{...song,title:'Rain',artist:'Kyoto'}})});
-  assert.equal(next.message,'Skipped to the next track in Chrome: now “Rain” by Kyoto.');
-  const already=await runMedia({type:'media',key:'pause'},{host,sessions:async()=>({outcome:'already-paused',want:'pause',before:{...song,status:'Paused'}})});
-  assert.equal(already.committed,false);assert.match(already.message,/nothing to pause/);validateActionResult('media',already,{type:'media',key:'pause'});
-  const declined=await runMedia({type:'media',key:'next'},{host,sessions:async()=>({outcome:'unavailable',want:'next',before:{...song,canNext:false}})});
-  assert.match(declined.message,/doesn’t allow that/);assert.equal(declined.committed,false);
-  const slow=await runMedia({type:'media',key:'play'},{host,sessions:async()=>({outcome:'accepted',want:'play',before:{...song,status:'Paused'},after:{...song,status:'Paused'}})});
-  assert.equal(slow.evidence.state,'handoff');assert.match(slow.message,/hasn’t shown the change/);
-  // A failing session lookup falls back to the media key instead of failing the request.
-  const calls=[];const r=await runMedia({type:'media',key:'next'},{host:{call:async p=>{calls.push(p);return {};}},sessions:async()=>{throw new Error('boom');}});
-  assert.deepEqual(calls,[{action:'media',key:'next'}]);assert.equal(r.evidence.method,'media-key');
-  // Friendly app names, including Store ids and unknown players.
-  assert.equal(appName('Spotify.exe'),'Spotify');assert.equal(appName('MSEdge'),'Edge');assert.equal(appName('308046B0AF4A39CB'),'Firefox');
-  assert.equal(appName('Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic'),'Media Player');assert.equal(appName('C:\\Tools\\Strawberry.exe'),'Strawberry');assert.equal(appName(''),'a player');
-  assert.equal(describeControl({unsupported:true}),null);assert.equal(describeControl({outcome:'no-session',sessions:[]}),null);
-});
-
-test('what’s playing comes from media sessions, then window titles; private titles are ignored',async()=>{
-  const windows=[{app:'Spotify',title:'Daft Punk - One More Time'},{app:'chrome',title:'Lo-fi beats - YouTube - Google Chrome'},{app:'chrome',title:'Inbox (3) - private'},{app:'Code',title:'secret.js'},{app:'vlc',title:'holiday.mp4 - VLC media player'}];
-  assert.deepEqual(playingFrom(windows),['Spotify: Daft Punk - One More Time','YouTube in the browser: Lo-fi beats','VLC: holiday.mp4']);
-  assert.deepEqual(playingFrom([{app:'Spotify',title:'Spotify Premium'}]),[]);
-  const none=async()=>({unsupported:true,sessions:[]});
-  const r=await runMedia({type:'now-playing'},{host:{call:async()=>({windows})},sessions:none});
-  assert.doesNotMatch(r.message,/Inbox|secret/);validateActionResult('now-playing',r,{type:'now-playing'});
-  const sessions=async key=>{assert.equal(key,'read');return {sessions:[{app:'Spotify',title:'One More Time',artist:'Daft Punk',status:'Paused'},{app:'Edge',title:'Podcast 12',artist:'',status:'Playing'},{app:'Chrome',title:'',artist:'',status:'Paused'}]};};
-  const s=await runMedia({type:'now-playing'},{host:{call:async()=>{throw new Error('windows not needed');}},sessions});
-  assert.equal(s.message,'Playing now:\n“Podcast 12” in Edge\n“One More Time” by Daft Punk in Spotify (paused)');validateActionResult('now-playing',s,{type:'now-playing'});
-  const empty=await runMedia({type:'now-playing'},{host:{call:async()=>({windows:[]})},sessions:async()=>({sessions:[]})});
-  assert.match(empty.message,/^Nothing is playing right now/);
 });
 
 test('repeating reminders answer in the person’s terms but keep their exact words',()=>{

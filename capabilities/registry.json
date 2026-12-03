@@ -4156,7 +4156,8 @@
         "TalbySystemHost.exe"
       ],
       "evidence": [
-        "tests/productivity.test.cjs"
+        "tests/productivity.test.cjs",
+        "tests/media-session.test.cjs"
       ]
     },
     {
@@ -4179,12 +4180,13 @@
         "type": "media",
         "key": "next"
       },
-      "limitations": "Next, previous or restart on the playing app; Windows confirms the track changed and Talby names the new track.",
+      "limitations": "Next or previous on the playing app; Windows confirms the track changed and Talby names the new track.",
       "dependencies": [
         "TalbySystemHost.exe"
       ],
       "evidence": [
-        "tests/productivity.test.cjs"
+        "tests/productivity.test.cjs",
+        "tests/media-session.test.cjs"
       ]
     },
     {
@@ -4211,7 +4213,8 @@
         "TalbySystemHost.exe"
       ],
       "evidence": [
-        "tests/productivity.test.cjs"
+        "tests/productivity.test.cjs",
+        "tests/media-session.test.cjs"
       ]
     },
     {
@@ -4280,7 +4283,8 @@
         "TalbySystemHost.exe"
       ],
       "evidence": [
-        "tests/productivity.test.cjs"
+        "tests/productivity.test.cjs",
+        "tests/media-session.test.cjs"
       ]
     },
     {
