@@ -110,7 +110,9 @@ class SystemHost {
     })().catch(error=>{this.verified=null;throw Object.assign(error,{notStarted:true});});
     return this.verified;
   }
-  async call(packet,{signal,timeout=this.warm?this.timeout:Math.max(this.timeout,this.coldTimeout)}={}){
+  // A caller's own shorter limit (a quick lookup) also gets the cold-start allowance on the first call.
+  async call(packet,{signal,timeout:limit}={}){
+    const base=limit??this.timeout,timeout=this.warm?base:Math.max(base,this.coldTimeout);
     await this.#verify();signal?.throwIfAborted();
     const binary=path.join(this.resources,'native-host/TalbySystemHost.exe');
     return new Promise((resolve,reject)=>{
