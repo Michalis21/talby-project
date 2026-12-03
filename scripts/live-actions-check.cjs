@@ -113,6 +113,25 @@ async function main(){
       while(Date.now()<end){seen=(await chromeWindows()).map(w=>w.title);title=seen.find(t=>/YouTube/i.test(t))||'';if(title)break;await wait(400);}
       if(!title)throw new Error(`No Chrome window showed a YouTube title within 30 s. Chrome windows: ${JSON.stringify(seen).slice(0,200)}`);
       return {message:`Chrome window title read back: "${title.slice(0,60)}"`};});
+    // A website by description (CAT-A029): Talby reads a Chrome bookmarks file laid out exactly as
+    // Chrome writes it (in a test folder, not the runner's own profile), picks the one that fits,
+    // and the page must really load. English and Greek.
+    {
+      const {readBookmarks,runSiteFind}=require(path.join(root,'src/core/site-finder.cjs'));
+      const fake=require('./safe-temp.cjs').makeTempDir('talby-bookmarks'),profile=path.join(fake,'Google','Chrome','User Data','Default');
+      fs.mkdirSync(profile,{recursive:true});
+      const mark=(name,url)=>({type:'url',name,url});
+      fs.writeFileSync(path.join(profile,'Bookmarks'),JSON.stringify({version:1,roots:{bookmark_bar:{type:'folder',name:'Bookmarks bar',children:[mark('Weather',  'https://open-meteo.com/'),{type:'folder',name:'Work',children:[mark('Talby project board','https://github.com/Michalis21/talby-project'),mark('Invoices','https://www.paypal.com/invoice/')]},mark('Pasta recipes','https://www.bbcgoodfood.com/recipes')]},other:{type:'folder',name:'Other',children:[]},synced:{type:'folder',name:'Mobile',children:[]}}}));
+      try{
+        for(const phrase of ['Open the website where I manage my projects.','Άνοιξε τη σελίδα όπου οργανώνω τα έργα μου'])await check('CAT-A029',phrase,'site-find',async intent=>{
+          spawnSync('taskkill',['/IM','chrome.exe','/T','/F'],{stdio:'ignore'});await wait(800);let opened=null;
+          const r=await runSiteFind(intent,{bookmarks:()=>readBookmarks({localAppData:fake}),open:async url=>{opened=url;spawn('cmd.exe',['/d','/c','start','','chrome',url],{detached:true,stdio:'ignore',windowsHide:true}).unref();}});
+          if(opened!=='https://github.com/Michalis21/talby-project')throw new Error(`opened ${opened}: ${r.message}`);
+          const end=Date.now()+30000;let title='';while(Date.now()<end){title=(await chromeWindows()).map(w=>w.title).find(t=>/talby-project/i.test(t))||'';if(title)break;await wait(400);}
+          if(!title)throw new Error('No Chrome window showed the project page within 30 s');
+          return {message:`${r.message.split(' Say')[0]} Window title read back: "${title.slice(0,60)}"`};});
+      }finally{require('./safe-temp.cjs').removeTempDir(fake);}
+    }
     await check('CAT-A020','Close Chrome.','window',async intent=>{
       const r=await runWindowAction(intent,{host});if(r.evidence?.state!=='verified')throw new Error(r.message);return {message:r.message};});
     spawnSync('taskkill',['/IM','chrome.exe','/T','/F'],{stdio:'ignore'});
