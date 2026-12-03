@@ -28,7 +28,10 @@ const report={scope:'Installed older Talby updates itself to the newer installer
 const record=(name,passed,detail)=>{report.checks.push({name,passed:Boolean(passed),...(detail===undefined?{}:{detail})});console.log(`${passed?'PASS':'FAIL'} ${name}${detail===undefined?'':' · '+JSON.stringify(detail)}`);};
 async function until(fn,ms,step=250){const end=Date.now()+ms;while(Date.now()<end){try{const v=await fn();if(v)return v;}catch{}await wait(step);}return null;}
 const running=()=>/Talby\.exe/i.test(spawnSync('tasklist',['/FI','IMAGENAME eq Talby.exe','/NH'],{encoding:'utf8'}).stdout||'');
-const ps=script=>spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',script],{encoding:'utf8',windowsHide:true,timeout:60000});
+// Windows PowerShell 5.1 must not inherit PowerShell 7's module path (CI steps run in pwsh), or its
+// Cert: drive and PKI cmdlets fail to load ("Cannot find drive. A drive with the name 'Cert' does not exist").
+const ps51Env=Object.fromEntries(Object.entries(process.env).filter(([k])=>k.toUpperCase()!=='PSMODULEPATH'));
+const ps=script=>spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-Command','Import-Module Microsoft.PowerShell.Security,PKI -ErrorAction SilentlyContinue;'+script],{encoding:'utf8',windowsHide:true,timeout:60000,env:ps51Env});
 // Windows file versions use the fixed build number, so the installed app code (app.asar) tells versions apart.
 const asar=path.join(installDir,'resources','app.asar');
 function appCode(){try{return crypto.createHash('sha256').update(fs.readFileSync(asar)).digest('hex');}catch{return null;}}
