@@ -4231,7 +4231,7 @@
         "type": "system",
         "control": "volume-down"
       },
-      "limitations": "Changes system volume, not the player's own volume.",
+      "limitations": "Changes the system volume (“Turn the music down”, “Set music volume to 30”, “Mute the music”), not the player’s own volume.",
       "dependencies": [],
       "evidence": []
     },
@@ -4249,9 +4249,11 @@
         ]
       },
       "expect": null,
-      "limitations": "\"Find X in Spotify\".",
+      "limitations": "“Find a playlist for studying” opens a Spotify or YouTube search for you to choose; “Play …” starts it. Talby asks which player once and remembers it.",
       "dependencies": [],
-      "evidence": []
+      "evidence": [
+        "tests/productivity.test.cjs"
+      ]
     },
     {
       "id": 171,

@@ -191,3 +191,19 @@ test('repeating reminders answer in the person’s terms but keep their exact wo
   const stopped=P.runRecurring(parseIntent('Stop the reminder to review my week'),{reminders:week.reminders,now});
   assert.match(stopped.message,/^Stopped the reminder to review your week/);assert.equal(stopped.reminders.length,0);
 });
+
+test('everyday music and timer wording reaches a real action instead of the AI',()=>{
+  const {interpretRequest}=require('../src/core/request-routing.cjs');const {playerFollowup}=require('../src/core/player-followup.cjs');
+  assert.deepEqual(parseIntent('Mute the music'),{type:'system',control:'mute'});
+  assert.deepEqual(parseIntent('Unmute my music'),{type:'system',control:'unmute'});
+  assert.deepEqual(parseIntent('Set music volume to 30'),{type:'system',control:'volume-set',level:30});
+  assert.deepEqual(parseIntent('Clear all timers'),{type:'timer-cancel',all:true});
+  assert.deepEqual(parseIntent('Cancel all my timers'),{type:'timer-cancel',all:true});
+  // "Find a playlist" is a music request: it asks for (or reuses) the player and opens a search, without autoplay.
+  assert.equal(interpretRequest('Find a playlist for studying.',{messages:[]}).clarification.kind,'player');
+  assert.deepEqual(playerFollowup('Find a playlist for studying.','spotify',[]),{type:'spotify-find',query:'playlist for studying',play:false});
+  assert.deepEqual(playerFollowup('Find me some chill music','youtube',[]),{type:'search',site:'youtube',query:'chill music'});
+  assert.deepEqual(playerFollowup('Play Bohemian Rhapsody','spotify',[]),{type:'spotify-find',query:'Bohemian Rhapsody',play:true});
+  // Knowledge questions that merely mention music stay with the AI.
+  assert.equal(interpretRequest('Find out the music history of Greece',{messages:[]}).type,'ai');
+});
