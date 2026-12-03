@@ -276,7 +276,7 @@ async function lighthouseChecks() {
       const measured = (run) => Number.isFinite(run?.lhr?.audits?.['largest-contentful-paint']?.numericValue) && Number.isFinite(run?.lhr?.audits?.['cumulative-layout-shift']?.numericValue);
       let r = await lighthouse(BASE + p, { port: chrome.port, output: 'json', logLevel: 'error', onlyCategories: Object.keys(min) });
       if (!measured(r)) r = await lighthouse(BASE + p, { port: chrome.port, output: 'json', logLevel: 'error', onlyCategories: Object.keys(min) });
-      if (!measured(r)) { check(false, `Lighthouse ${p} measured the page`, r?.lhr?.runtimeError?.message || 'no paint metrics after two runs'); continue; }
+      if (!measured(r)) { check(false, `Lighthouse ${p} measured the page`, r?.lhr?.runtimeError?.message || ['largest-contentful-paint', 'cumulative-layout-shift'].map((id) => `${id}: ${r?.lhr?.audits?.[id]?.errorMessage || r?.lhr?.audits?.[id]?.scoreDisplayMode || 'missing'}`).join(', ')); continue; }
       const c = r.lhr.categories;
       scores[p] = Object.fromEntries(Object.keys(min).map((k) => [k, Math.round(c[k].score * 100)]));
       scores[p].lcp = Math.round(r.lhr.audits['largest-contentful-paint'].numericValue);
