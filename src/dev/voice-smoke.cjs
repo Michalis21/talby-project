@@ -114,6 +114,9 @@ async function run(ctx){
   // 3. Push-to-talk: the shortcut opens the microphone, the request runs.
   let r=await hear('timer2',0);
   assert(`Push-to-talk: “${lines.timer2}” is heard (“${r.heard}”) and creates a 2-minute timer`,r.matched&&ctx.snapshot().timers.some(t=>t.seconds===120));
+  // Clear it now: slow CPU decoding can take two minutes to reach step 5, and the finished-timer
+  // notice would replace that step's reply and close the reopened microphone.
+  await ctx.command('Cancel all timers');
   r=await hear('help',1);
   assert(`A second voice: “${lines.help}” is heard (“${r.heard}”) and answered`,r.matched&&/can|help|try/i.test(r.reply||''));
   // 4. CAT-A003: typing “Start listening” opens the microphone; the next words are the request.
