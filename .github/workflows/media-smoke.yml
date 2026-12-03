@@ -40,12 +40,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
-      # A virtual sound card so the music volume can be read back. If it can't be installed,
-      # the check still runs and Talby must say there's no speaker instead of claiming a level.
-      - name: Virtual sound card
-        continue-on-error: true
-        timeout-minutes: 4
-        uses: LABSN/sound-ci-helpers@v1
+      # Runners have no speaker, so the music-volume check (CAT-A169) proves Talby says so
+      # honestly instead of claiming a level; a real PC check covers the read-back.
       - name: Live media checks
         run: node scripts/media-live-check.cjs --json "$env:RUNNER_TEMP\media-live.json"
       - name: Upload the report

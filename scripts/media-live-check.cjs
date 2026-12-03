@@ -31,7 +31,12 @@ function compileFixture(dir){
   const facade=name=>[path.join(windir,`Microsoft.NET/assembly/GAC_MSIL/${name}/v4.0_4.0.0.0__b03f5f7f11d50a3a/${name}.dll`),...versions.map(v=>path.join(refRoot,v,'Facades',name+'.dll'))].find(f=>fs.existsSync(f));
   const facades=['System.Runtime','System.Runtime.InteropServices.WindowsRuntime'].map(name=>{const f=facade(name);if(!f)throw new Error('No '+name+' facade found for the test player.');return '/reference:'+f;});
   const binary=path.join(dir,'TalbyMediaFixture.exe');
-  execFileSync(path.join(framework,'csc.exe'),['/nologo','/target:exe','/platform:x64','/reference:'+path.join(framework,'System.Runtime.WindowsRuntime.dll'),...facades,...winmd,'/out:'+binary,path.join(root,'tests/fixtures/media/MediaFixture.cs')],{stdio:'pipe',windowsHide:true});
+  // Windows Runtime events need the Roslyn compiler that ships with Visual Studio (on every
+  // GitHub Windows runner); the old .NET Framework compiler can't subscribe to them.
+  const vswhere=path.join(process.env['ProgramFiles(x86)']||'C:\\Program Files (x86)','Microsoft Visual Studio/Installer/vswhere.exe');
+  let csc='';try{csc=execFileSync(vswhere,['-latest','-products','*','-find','MSBuild\\**\\Roslyn\\csc.exe'],{encoding:'utf8',windowsHide:true}).trim().split(/\r?\n/)[0];}catch{}
+  if(!csc||!fs.existsSync(csc))throw new Error('The test player needs the Roslyn C# compiler from Visual Studio Build Tools.');
+  execFileSync(csc,['/noconfig','/nostdlib-','/reference:'+path.join(framework,'mscorlib.dll'),'/reference:'+path.join(framework,'System.dll'),'/nologo','/target:exe','/platform:x64','/reference:'+path.join(framework,'System.Runtime.WindowsRuntime.dll'),...facades,...winmd,'/out:'+binary,path.join(root,'tests/fixtures/media/MediaFixture.cs')],{stdio:'pipe',windowsHide:true});
   return binary;
 }
 
