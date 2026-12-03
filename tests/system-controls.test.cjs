@@ -156,3 +156,11 @@ test('the helper protocol passes data and plain errors through',async()=>{
   const garbage=new SystemHost({resources:dir,manifest,platform:'win32',arch:'x64',spawnProcess:fakeSpawn({nope:1})});
   await assert.rejects(garbage.call({action:'status'}),/invalid result/);
 });
+test('the first helper call waits for a cold Windows start, later calls keep the quick timeout',async t=>{
+  const {dir,manifest}=helperDir();
+  let delay=60;const slow=(binary,args,options)=>{const child=fakeSpawn({ok:true,data:{done:true}})(binary,args,options);const end=child.stdin.end;child.stdin.end=data=>setTimeout(()=>end(data),delay);return child;};
+  const host=new SystemHost({resources:dir,manifest,platform:'win32',arch:'x64',spawnProcess:slow,timeout:30,coldTimeout:500});
+  assert.deepEqual(await host.call({action:'status'}),{done:true});
+  await assert.rejects(host.call({action:'status'}),/did not respond in time/);
+  delay=0;assert.deepEqual(await host.call({action:'status'}),{done:true});
+});
