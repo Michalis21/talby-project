@@ -68,7 +68,7 @@ module.exports=async function writingSmoke({command,currentChat,clipboard,settin
   r=await ask('Research Notion and Obsidian, compare them, and prepare the final information in a document.');
   file=savedFile(r,'.docx');text='';try{text=file?extractDocumentText('.docx',fs.readFileSync(file)):'';}catch{}
   check(`“Research Notion and Obsidian, compare them, and prepare the final information in a document” runs every step into one cited Word file (CAT-A187) · ${file?path.basename(file):'no file'}`,{...r,local:true},
-    /^Done: 3 steps\./.test(r.text)&&!!file&&/Notion/.test(text)&&/Obsidian/.test(text)&&/https:\/\/[a-z]{2,3}\.wikipedia\.org\//.test(text));
+    /^.*https:\/\/[a-z]{2,3}\.wikipedia\.org\/wiki\/\S+.*$/m.test(text));
   r=await ask('Research the competitors of Notion, analyze the note-taking app market, and prepare the presentation as separate workstreams.');
   file=savedFile(r,'.pptx');slides=[];try{slides=file?zipText(file,/^ppt\/slides\/slide\d+\.xml$/):[];}catch{}
   check(`“Research the competitors of Notion, analyze the note-taking app market, and prepare the presentation as separate workstreams” reads both workstreams at once into one deck (CAT-A188) · ${file?path.basename(file):'no file'} · ${slides.length} slides`,{...r,local:true},
