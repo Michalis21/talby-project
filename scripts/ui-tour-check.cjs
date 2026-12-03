@@ -17,8 +17,9 @@ const base=path.resolve(__dirname,'..','src','ui');
 const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png','.webp':'image/webp','.svg':'image/svg+xml','.woff2':'font/woff2','.ico':'image/x-icon'};
 const server=http.createServer((req,res)=>{
   const file=path.join(base,decodeURIComponent(new URL(req.url,'http://localhost').pathname));
-  if(!file.startsWith(base)||!fs.existsSync(file)||fs.statSync(file).isDirectory()){res.writeHead(404).end();return;}
-  res.writeHead(200,{'content-type':types[path.extname(file)]||'application/octet-stream'}).end(fs.readFileSync(file));
+  // Read in one step (a folder or missing file throws), so nothing can change between a check and the read.
+  let body;try{if(!file.startsWith(base+path.sep))throw new Error('outside');body=fs.readFileSync(file);}catch{res.writeHead(404).end();return;}
+  res.writeHead(200,{'content-type':types[path.extname(file)]||'application/octet-stream'}).end(body);
 });
 const shots=process.env.TALBY_SHOTS;if(shots)fs.mkdirSync(shots,{recursive:true});
 
