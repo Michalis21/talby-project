@@ -46,8 +46,13 @@ function actionRequest(clean){
 }
 // Writing requests ("Write a quick message…", "Γράψε μου ένα email…") ask for text in the chat.
 // Talby drafts it and never sends it, so they skip the step planner and go straight to an answer.
+// Any "Write/draft/compose a/an/one … " that no local action claimed is text for the chat ("Write a
+// one-sentence strategy for learning to cook"), unless it names a place outside the chat to write into.
+const OPEN_WRITING=/^(?:please\s+)?(?:write|draft|compose)\s+(?:me\s+)?(?:an?|one|two|three|a few|some)\s/i;
+const WRITE_TARGET=/\b(?:in|into|to|on)\s+(?:the\s+|my\s+|a\s+)?(?:notepad|word|excel|file|folder|desktop|document|clipboard|chrome|browser|tab|page|field|box|form|app)\b|\b(?:file|folder)\s+(?:called|named)\b/i;
 function writingRequest(text){
   const clean=normalizeRequest(text),folded=fold(clean);
+  if(OPEN_WRITING.test(clean)&&!WRITE_TARGET.test(clean))return true;
   return /^(?:please\s+)?(?:write|draft|compose|generate|create|prepare|come up with|give me)\s+(?:me\s+)?(?:(?:an?|the|some|my|this)\s+)?(?:(?:quick|short|brief|professional|formal|friendly|polite|casual|funny|catchy|detailed|realistic|project|team|weekly|monthly|linkedin|twitter|x|facebook|instagram|social(?: media)?|press|product|launch|company)\s+){0,3}(?:emails?|messages?|notes?|poems?|story|stories|outlines?|summary|summaries|texts?|letters?|announcements?|posts?|tweets?|captions?|bios?|descriptions?|replies|reply|responses?|agendas?|roadmaps?|slogans?|headlines?|speech|toast|invitations?|apology|cover letter|intro(?:duction)?|update|press release|faq)\b/i.test(clean)||
     /^(?:γραψε|συνταξε|ετοιμασε|γραψτε|φτιαξε)(?: μου)? (?:(?:ενα|μια|το|την|ενα συντομο|ενα μικρο|μια συντομη|μια επαγγελματικη|ενα επαγγελματικο) )?(?:email|e-mail|μηνυμα|ποιημα|ιστορια|γραμμα|κειμενο|περιληψη|σχεδιο|ανακοινωση|αναρτηση|περιγραμμα|ατζεντα|απαντηση|προσκληση|λεζαντα|ομιλια|χρονοδιαγραμμα|οδικο χαρτη)/.test(folded);
 }
