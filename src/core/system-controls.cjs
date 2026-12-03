@@ -41,11 +41,11 @@ function parseSystemCommand(s){
   const step=v=>v===undefined?undefined:level(v)||undefined;
   const out=(control,extra={})=>({type:'system',control,...extra});
   // Volume
-  if((m=s.match(new RegExp(`^(?:(?:set|turn|put|change)\\s+)?(?:the\\s+)?(?:volume|sound)(?:\\s+level)?\\s+(?:to\\s+|at\\s+)?${PERCENT}$`)))||(m=s.match(new RegExp(`^(?:(?:βαλε|γυρνα|αλλαξε)\\s+)?(?:την\\s+)?(?:ενταση|ηχο)\\s+(?:στο\\s+|στα\\s+)?${PERCENT}$`)))){const n=level(m[1]);return n===null?{type:'clarify',message:'Choose a volume between 0 and 100%.'}:out('volume-set',{level:n});}
+  if((m=s.match(new RegExp(`^(?:(?:set|turn|put|change)\\s+)?(?:the\\s+)?(?:(?:music|media)\\s+)?(?:volume|sound)(?:\\s+level)?\\s+(?:to\\s+|at\\s+)?${PERCENT}$`)))||(m=s.match(new RegExp(`^(?:(?:βαλε|γυρνα|αλλαξε)\\s+)?(?:την\\s+)?(?:ενταση|ηχο)\\s+(?:στο\\s+|στα\\s+)?${PERCENT}$`)))){const n=level(m[1]);return n===null?{type:'clarify',message:'Choose a volume between 0 and 100%.'}:out('volume-set',{level:n});}
   if((m=s.match(new RegExp(`^(?:(?:turn|crank)\\s+(?:the\\s+)?(?:volume|sound|it|music)\\s+up|turn\\s+up\\s+(?:the\\s+)?(?:volume|sound|music)|volume\\s+up|louder|(?:make\\s+(?:it|sound|music|volume)\\s+louder)|(?:increase|raise)\\s+(?:the\\s+)?(?:volume|sound))${BY}$`)))||(m=s.match(new RegExp(`^(?:δυναμωσε|αυξησε|ανεβασε)(?:\\s+(?:την\\s+ενταση|τον\\s+ηχο|τη\\s+μουσικη))?${BY}$`))))return out('volume-up',step(m[1])?{step:step(m[1])}:{});
   if((m=s.match(new RegExp(`^(?:turn\\s+(?:the\\s+)?(?:volume|sound|it|music)\\s+down|turn\\s+down\\s+(?:the\\s+)?(?:volume|sound|music)|volume\\s+down|quieter|(?:make\\s+(?:it|sound|music|volume)\\s+(?:quieter|softer))|(?:decrease|lower|reduce)\\s+(?:the\\s+)?(?:volume|sound))${BY}$`)))||(m=s.match(new RegExp(`^(?:χαμηλωσε|μειωσε|κατεβασε)(?:\\s+(?:την\\s+ενταση|τον\\s+ηχο|τη\\s+μουσικη))?${BY}$`))))return out('volume-down',step(m[1])?{step:step(m[1])}:{});
-  if(/^(?:mute(?: the)?(?: sound| volume| audio| speakers| computer| pc)?|turn (?:the )?(?:sound|volume|audio) off|turn off (?:the )?(?:sound|volume|audio)|silence(?: the computer)?)$|^(?:σιγαση|βαλε (?:σε )?σιγαση|κλεισε τον ηχο|κανε σιγαση)$/.test(s))return out('mute');
-  if(/^(?:unmute(?: the)?(?: sound| volume| audio| speakers| computer| pc)?|turn (?:the )?(?:sound|volume|audio) (?:back )?on|turn on (?:the )?(?:sound|volume|audio))$|^(?:ανοιξε τον ηχο|βγαλε (?:απο )?(?:τη )?σιγαση|αναιρεση σιγασης)$/.test(s))return out('unmute');
+  if(/^(?:mute(?: the| my)?(?: sound| volume| audio| speakers| computer| pc| music)?|turn (?:the )?(?:sound|volume|audio) off|turn off (?:the )?(?:sound|volume|audio)|silence(?: the computer)?)$|^(?:σιγαση|βαλε (?:σε )?σιγαση|κλεισε τον ηχο|κανε σιγαση)$/.test(s))return out('mute');
+  if(/^(?:unmute(?: the| my)?(?: sound| volume| audio| speakers| computer| pc| music)?|turn (?:the )?(?:sound|volume|audio) (?:back )?on|turn on (?:the )?(?:sound|volume|audio))$|^(?:ανοιξε τον ηχο|βγαλε (?:απο )?(?:τη )?σιγαση|αναιρεση σιγασης)$/.test(s))return out('unmute');
   // Brightness
   if((m=s.match(new RegExp(`^(?:(?:set|turn|put|change)\\s+)?(?:the\\s+)?(?:screen\\s+)?brightness\\s+(?:to\\s+|at\\s+)?${PERCENT}$`)))||(m=s.match(new RegExp(`^(?:(?:βαλε|αλλαξε)\\s+)?(?:τη\\s+|την\\s+)?φωτεινοτητα\\s+(?:στο\\s+|στα\\s+)?${PERCENT}$`)))){const n=level(m[1]);return n===null?{type:'clarify',message:'Choose a brightness between 0 and 100%.'}:out('brightness-set',{level:n});}
   if((m=s.match(new RegExp(`^(?:(?:make )?(?:the )?screen brighter|brighter|brightness up|turn (?:the )?brightness up|turn up (?:the )?brightness|(?:increase|raise) (?:the )?(?:screen )?brightness)${BY}$`)))||(m=s.match(new RegExp(`^(?:(?:αυξησε|ανεβασε|δυναμωσε) (?:τη |την )?φωτεινοτητα|πιο φωτεινη οθονη|φωτεινοτερη οθονη)${BY}$`))))return out('brightness-up',step(m[1])?{step:step(m[1])}:{});
@@ -97,7 +97,9 @@ function validateSystemStep(step){
 }
 
 class SystemHost {
-  constructor({resources,manifest,platform=process.platform,arch=process.arch,spawnProcess=spawn,timeout=6000}){Object.assign(this,{resources,manifest,platform,arch,spawnProcess,timeout});this.verified=null;}
+  // The first call can wait on Windows Defender scanning the helper and .NET starting cold, which takes
+  // longer than 6 s on a slow or freshly started PC; later calls are quick.
+  constructor({resources,manifest,platform=process.platform,arch=process.arch,spawnProcess=spawn,timeout=6000,coldTimeout=20000}){Object.assign(this,{resources,manifest,platform,arch,spawnProcess,timeout,coldTimeout});this.verified=null;this.warm=false;}
   get available(){return this.platform==='win32'&&this.arch==='x64'&&!!this.manifest;}
   async #verify(){
     if(!this.available)throw Object.assign(new Error('Quick computer controls need Talby on 64-bit Windows.'),{notStarted:true});
@@ -108,7 +110,9 @@ class SystemHost {
     })().catch(error=>{this.verified=null;throw Object.assign(error,{notStarted:true});});
     return this.verified;
   }
-  async call(packet,{signal,timeout=this.timeout}={}){
+  // A caller's own shorter limit (a quick lookup) also gets the cold-start allowance on the first call.
+  async call(packet,{signal,timeout:limit}={}){
+    const base=limit??this.timeout,timeout=this.warm?base:Math.max(base,this.coldTimeout);
     await this.#verify();signal?.throwIfAborted();
     const binary=path.join(this.resources,'native-host/TalbySystemHost.exe');
     return new Promise((resolve,reject)=>{
@@ -120,7 +124,7 @@ class SystemHost {
       child.stdin.on('error',()=>{});child.stderr.on('data',()=>{});
       child.stdout.on('data',chunk=>{size+=chunk.length;if(size>65536)finish(new Error('Windows returned too much information.'));else parts.push(chunk);});
       child.once('error',()=>finish(Object.assign(new Error('The Windows controls helper could not start.'),{notStarted:true})));
-      child.once('close',()=>{if(done)return;try{const result=JSON.parse(Buffer.concat(parts).toString('utf8'));if(result.ok===true)return finish(null,result.data);const e=result.error;if(!e||typeof e.message!=='string'||e.message.length>300)throw new Error();finish(Object.assign(new Error(e.message),{code:typeof e.code==='string'&&/^[a-z_]{1,40}$/.test(e.code)?e.code:'unavailable',mayHaveRun:e.mayHaveRun===true,notStarted:e.mayHaveRun!==true}));}catch{finish(new Error('Windows returned an invalid result.'));}});
+      child.once('close',()=>{if(done)return;try{const result=JSON.parse(Buffer.concat(parts).toString('utf8'));this.warm=true;if(result.ok===true)return finish(null,result.data);const e=result.error;if(!e||typeof e.message!=='string'||e.message.length>300)throw new Error();finish(Object.assign(new Error(e.message),{code:typeof e.code==='string'&&/^[a-z_]{1,40}$/.test(e.code)?e.code:'unavailable',mayHaveRun:e.mayHaveRun===true,notStarted:e.mayHaveRun!==true}));}catch{finish(new Error('Windows returned an invalid result.'));}});
       signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)return abort();
       try{sent=true;child.stdin.end(JSON.stringify(packet));}catch{finish(new Error('The request could not be delivered to Windows.'));}
     });

@@ -192,3 +192,11 @@ test('a slow first Chrome window (about 8 s, seen on a fresh PC) is still confir
   assert.deepEqual(await apps.open(prepared),{existing:false,verified:true});
   assert.equal(sent.length,1);
 });
+
+test('one failed window look while the browser starts does not end the check early',async()=>{
+  const {apps}=setup([false]);
+  const prepared=await apps.prepare('chrome');
+  const looks=[()=>{throw new Error('Windows did not respond in time.');},()=>({visible:false,registered:false}),()=>({visible:true,registered:false})];
+  const original=apps.packet;apps.packet=async request=>request.action==='probe-app'&&looks.length?looks.shift()():original(request);
+  assert.deepEqual(await apps.open(prepared),{existing:false,verified:true});
+});

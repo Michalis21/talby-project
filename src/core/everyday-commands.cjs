@@ -118,6 +118,9 @@ function parseFocus(s){
     const topic=(m[4]||(m[3]&&!durationSeconds(m[3])?m[3]:'')).trim();
     return seconds?{type:'timer',seconds,label:('Focus session'+(topic?': '+topic:'')).slice(0,240)}:null;
   }
+  // "Focus for 25 minutes", "Focus mode for an hour", "Study time for 45 minutes".
+  m=s.match(/^(?:focus|deep work|study)(?: mode| time| session| block)? for (.+)$/);
+  if(m){const seconds=durationSeconds(m[1]);if(seconds)return {type:'timer',seconds,label:'Focus session'};}
   m=s.match(/^help me (?:focus|concentrate|study)(?: on ([^]+?))? for (.+)$/)||s.match(/^(?:let me|i want to|i need to) (?:focus|concentrate)(?: on ([^]+?))? for (.+)$/);
   if(m){const seconds=durationSeconds(m[2]);return seconds?{type:'timer',seconds,label:('Focus session'+(m[1]?': '+m[1]:'')).slice(0,240)}:null;}
   m=s.match(/^(?:ξεκινα|βαλε)(?: μια| μου)? (?:συνεδρια )?(?:συγκεντρωσης|διαβασματος|pomodoro)(?: (?:για )?(.+?))?$/)||s.match(/^βοηθησε με να (?:συγκεντρωθω|διαβασω)(?: (?:στο|στην|για) (.+?))? για (.+)$/);

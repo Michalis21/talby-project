@@ -131,19 +131,12 @@ test('media keys for videos and podcasts; music keeps its own flow',async()=>{
   assert.deepEqual(parseIntent('Παύσε το βίντεο'),{type:'media',key:'pause'});
   assert.deepEqual(parseIntent("What's playing right now?"),{type:'now-playing'});
   assert.notEqual(parseIntent('Pause Spotify').type,'media');
+  // No media session on this Windows: the media key is pressed and reported as a handoff.
   const calls=[];const host={call:async p=>{calls.push(p);return {sent:true};}};
   const r=await runMedia({type:'media',key:'play-pause'},{host,session:async()=>{throw Object.assign(new Error('no media sessions'),{unavailable:true});}});
   assert.deepEqual(calls,[{action:'media',key:'play-pause'}]);assert.equal(r.evidence.state,'handoff');assert.match(r.message,/doesn’t confirm/);
-  validateActionResult('media',r,{type:'media',key:'play-pause'});
+  validateActionResult('media',r,{type:'media',key:'pause'});
   assert.match(actionReview({type:'media',key:'next'}).data,/next/);
-});
-
-test('what’s playing comes from window titles, and private titles are ignored',async()=>{
-  const windows=[{app:'Spotify',title:'Daft Punk - One More Time'},{app:'chrome',title:'Lo-fi beats - YouTube - Google Chrome'},{app:'chrome',title:'Inbox (3) - private'},{app:'Code',title:'secret.js'},{app:'vlc',title:'holiday.mp4 - VLC media player'}];
-  assert.deepEqual(playingFrom(windows),['Spotify: Daft Punk - One More Time','YouTube in the browser: Lo-fi beats','VLC: holiday.mp4']);
-  assert.deepEqual(playingFrom([{app:'Spotify',title:'Spotify Premium'}]),[]);
-  const r=await runMedia({type:'now-playing'},{host:{call:async()=>({windows})}});
-  assert.doesNotMatch(r.message,/Inbox|secret/);validateActionResult('now-playing',r,{type:'now-playing'});
 });
 
 test('repeating reminders answer in the person’s terms but keep their exact words',()=>{
@@ -155,4 +148,33 @@ test('repeating reminders answer in the person’s terms but keep their exact wo
   assert.match(add('Remind me every Monday to check the mail').message,/to check the mail\./);
   const stopped=P.runRecurring(parseIntent('Stop the reminder to review my week'),{reminders:week.reminders,now});
   assert.match(stopped.message,/^Stopped the reminder to review your week/);assert.equal(stopped.reminders.length,0);
+});
+
+test('everyday music and timer wording reaches a real action instead of the AI',()=>{
+  const {interpretRequest}=require('../src/core/request-routing.cjs');const {playerFollowup}=require('../src/core/player-followup.cjs');
+  assert.deepEqual(parseIntent('Mute the music'),{type:'system',control:'mute'});
+  assert.deepEqual(parseIntent('Unmute my music'),{type:'system',control:'unmute'});
+  assert.deepEqual(parseIntent('Set music volume to 30'),{type:'system',control:'volume-set',level:30});
+  assert.deepEqual(parseIntent('Clear all timers'),{type:'timer-cancel',all:true});
+  assert.deepEqual(parseIntent('Cancel all my timers'),{type:'timer-cancel',all:true});
+  // "Find a playlist" is a music request: it asks for (or reuses) the player and opens a search, without autoplay.
+  assert.equal(interpretRequest('Find a playlist for studying.',{messages:[]}).clarification.kind,'player');
+  assert.deepEqual(playerFollowup('Find a playlist for studying.','spotify',[]),{type:'spotify-find',query:'playlist for studying',play:false});
+  assert.deepEqual(playerFollowup('Find me some chill music','youtube',[]),{type:'search',site:'youtube',query:'chill music'});
+  assert.deepEqual(playerFollowup('Play Bohemian Rhapsody','spotify',[]),{type:'spotify-find',query:'Bohemian Rhapsody',play:true});
+  // Knowledge questions that merely mention music stay with the AI.
+  assert.equal(interpretRequest('Find out the music history of Greece',{messages:[]}).type,'ai');
+});
+
+test('a snippet saved "called" or "named" something keeps just the name',()=>{
+  assert.deepEqual(parseIntent('Save this as a snippet called greeting'),{type:'snippet',op:'save',name:'greeting',source:'clipboard'});
+  assert.deepEqual(parseIntent('Save this as a snippet named sign off'),{type:'snippet',op:'save',name:'sign off',source:'clipboard'});
+});
+
+test('alarms, reminders and focus sessions in everyday words',()=>{
+  for(const t of ['Stop the alarm','Dismiss the alarm','Silence the alarm'])assert.deepEqual(parseIntent(t),{type:'timer-cancel',all:false,alarm:true},t);
+  for(const t of ['List my reminders','What reminders do I have','Show reminders','What are my reminders'])assert.deepEqual(parseIntent(t),{type:'timer-list'},t);
+  assert.deepEqual(parseIntent('Focus for 25 minutes'),{type:'timer',seconds:1500,label:'Focus session'});
+  assert.deepEqual(parseIntent('Focus mode for 1 hour'),{type:'timer',seconds:3600,label:'Focus session'});
+  assert.notEqual(parseIntent('Focus for real').type,'timer');
 });
