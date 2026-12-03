@@ -36,10 +36,10 @@ const secs=start=>((performance.now()-start)/1000).toFixed(2)+' s';
   const answer=await ai.ask('Answer with just the number: What is 12 plus 15?',[],undefined,{},text=>{if(first===null)first=performance.now();chunks.push(text);},{taskId:undefined});
   check('A streamed answer arrives in pieces and is correct',/\b27\b/.test(answer)&&chunks.length>=1,`${JSON.stringify(answer.trim().slice(0,60))} · first text ${first?((first-t)/1000).toFixed(2)+' s':'none'} · total ${secs(t)}`);
 
-  // 5. Follow-up context: the earlier turn is sent along.
+  // 5. Follow-up context: the earlier turn is sent along (a recall question, so a small model's arithmetic does not decide it).
   t=performance.now();
-  const followup=await ai.ask('Now add 3 to that number. Answer with just the number.',[{role:'user',text:'What is 12 plus 15?'},{role:'assistant',text:'27'}],undefined,{},undefined,{});
-  check('A follow-up uses the earlier turn',/\b30\b/.test(followup),`${JSON.stringify(followup.trim().slice(0,60))} · ${secs(t)}`);
+  const followup=await ai.ask('What is my favourite colour? Answer with one word.',[{role:'user',text:'My favourite colour is teal.'},{role:'assistant',text:'Teal is a lovely colour.'}],undefined,{},undefined,{});
+  check('A follow-up uses the earlier turn',/\bteal\b/i.test(followup),`${JSON.stringify(followup.trim().slice(0,60))} · ${secs(t)}`);
 
   // 6. Usage is recorded on this PC, as on-device, with no cost.
   const attempts=events.filter(e=>e.record_type==='attempt'),requests=events.filter(e=>e.record_type==='request');
