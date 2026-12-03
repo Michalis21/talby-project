@@ -576,3 +576,6 @@ html[data-motion="reduce"] body.pill-page .pill-processing::after { animation: n
 .profile-option b{display:block;font-size:14px}
 .profile-meta{display:block;font-size:12px;color:var(--oi-text-2,#5c625e);margin:2px 0}
 .profile-actions{flex-wrap:wrap;margin-bottom:4px}
+
+/* The chosen route option has a tinted fill; its description keeps 4.5:1 there (axe colour-contrast, screen tour). */
+#modal .route-option:has(input:checked) small{color:var(--oi-text-2)}
