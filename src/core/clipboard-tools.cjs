@@ -128,7 +128,7 @@ function clipboardPrompt(intent,text){
   const keep=' Keep it in the language it is written in. Reply with the result only, no introduction.';
   const STYLES={professional:'Rewrite the text I copied so it sounds professional and polite, keeping its meaning.',friendly:'Rewrite the text I copied so it sounds warm and friendly, keeping its meaning.',
     shorter:'Rewrite the text I copied much shorter, keeping only what matters.',longer:'Expand the text I copied into a fuller, more detailed version without inventing facts.',simpler:'Rewrite the text I copied in plain, simple words anyone can understand.'};
-  if(intent.task==='grammar')return {type:'ai',fromClipboard:true,text:'Fix the spelling, grammar and punctuation in the text I copied. Change nothing else.'+keep+body};
+  if(intent.task==='grammar')return {type:'ai',fromClipboard:true,text:'Fix the spelling, grammar and punctuation in the text I copied with the smallest possible changes. Keep its meaning, and keep verbs in the tense its time words need (for example present or future for “tomorrow”). Change nothing else.'+keep+body};
   if(intent.task==='rewrite'&&STYLES[intent.style])return {type:'ai',fromClipboard:true,text:STYLES[intent.style]+keep+body};
   if(intent.task==='bullets')return {type:'ai',fromClipboard:true,text:'Turn the text I copied into a clear bulleted list, one point per line starting with "- ".'+keep+body};
   if(intent.task==='actions')return {type:'ai',fromClipboard:true,text:'List every task or action item in the text I copied, one per line starting with "- ", with the person responsible and the deadline when the text says them. If there are none, say so.'+keep+body};
