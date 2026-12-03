@@ -4142,12 +4142,22 @@
       "examples": {
         "en": [
           "Pause my music."
+        ],
+        "el": [
+          "Παύσε τη μουσική"
         ]
       },
-      "expect": null,
-      "limitations": "Spotify via Windows media session (\"Pause Spotify\"); \"Pause my music\" asks which player.",
-      "dependencies": [],
-      "evidence": []
+      "expect": {
+        "type": "media",
+        "key": "pause"
+      },
+      "limitations": "Pauses or resumes whatever is playing (Spotify, a YouTube or podcast tab, VLC, Media Player and any app in Windows’ media controls) and Windows confirms the new state. Says so when it is already paused. Without a media session it presses the media key and reports a handoff.",
+      "dependencies": [
+        "TalbySystemHost.exe"
+      ],
+      "evidence": [
+        "tests/productivity.test.cjs"
+      ]
     },
     {
       "id": 167,
@@ -4160,12 +4170,22 @@
       "examples": {
         "en": [
           "Play the next song."
+        ],
+        "el": [
+          "Επόμενο τραγούδι"
         ]
       },
-      "expect": null,
-      "limitations": "As 166.",
-      "dependencies": [],
-      "evidence": []
+      "expect": {
+        "type": "media",
+        "key": "next"
+      },
+      "limitations": "Next, previous or restart on the playing app; Windows confirms the track changed and Talby names the new track.",
+      "dependencies": [
+        "TalbySystemHost.exe"
+      ],
+      "evidence": [
+        "tests/productivity.test.cjs"
+      ]
     },
     {
       "id": 168,
@@ -4186,7 +4206,7 @@
       "expect": {
         "type": "now-playing"
       },
-      "limitations": "Read from window titles: Spotify, VLC, and YouTube, Netflix, SoundCloud or Twitch when they're the active browser tab. Live Windows check pending.",
+      "limitations": "Title, artist, app and play state from Windows’ media sessions (any player, including background browser tabs), then Spotify, VLC and YouTube/Netflix/SoundCloud/Twitch window titles. Nothing is recorded.",
       "dependencies": [
         "TalbySystemHost.exe"
       ],
@@ -4251,9 +4271,9 @@
       },
       "expect": {
         "type": "media",
-        "key": "play-pause"
+        "key": "pause"
       },
-      "limitations": "Presses the media keys; Windows doesn't confirm the result, so it reports a handoff. Songs and music keep the Spotify flow, or Talby asks which player. Live Windows check pending.",
+      "limitations": "Pause, play, next, previous or stop for videos and podcasts through the playing app’s Windows media session, confirmed by Windows. Falls back to the media keys (a handoff) when the app has no session.",
       "dependencies": [
         "TalbySystemHost.exe"
       ],
