@@ -271,7 +271,12 @@ async function lighthouseChecks() {
   const scores = {};
   try {
     for (const p of ['/', '/download/', '/privacy/']) {
-      const r = await lighthouse(BASE + p, { port: chrome.port, output: 'json', logLevel: 'error', onlyCategories: Object.keys(min) });
+      // A headless run now and then returns no paint metrics (NO_FCP); measure such a page once more
+      // before judging it, and report a missing metric as a failed check instead of crashing.
+      const measured = (run) => Number.isFinite(run?.lhr?.audits?.['largest-contentful-paint']?.numericValue) && Number.isFinite(run?.lhr?.audits?.['cumulative-layout-shift']?.numericValue);
+      let r = await lighthouse(BASE + p, { port: chrome.port, output: 'json', logLevel: 'error', onlyCategories: Object.keys(min) });
+      if (!measured(r)) r = await lighthouse(BASE + p, { port: chrome.port, output: 'json', logLevel: 'error', onlyCategories: Object.keys(min) });
+      if (!measured(r)) { check(false, `Lighthouse ${p} measured the page`, r?.lhr?.runtimeError?.message || 'no paint metrics after two runs'); continue; }
       const c = r.lhr.categories;
       scores[p] = Object.fromEntries(Object.keys(min).map((k) => [k, Math.round(c[k].score * 100)]));
       scores[p].lcp = Math.round(r.lhr.audits['largest-contentful-paint'].numericValue);
