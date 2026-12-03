@@ -114,7 +114,9 @@ const clipboardState={undo:undefined};
 const clipHistory=new ClipboardHistory({read:()=>clip.readText(),formats:()=>clip.formats()});let clipHistoryTimer=null;
 function syncClipHistoryTimer(){if(clipHistory.on&&!clipHistoryTimer){clipHistoryTimer=setInterval(()=>{clipHistory.poll().then(changed=>{if(changed)broadcast();},()=>{});},1000);clipHistoryTimer.unref?.();}else if(!clipHistory.on&&clipHistoryTimer){clearInterval(clipHistoryTimer);clipHistoryTimer=null;}}
 const {stopwatchStep,humanDuration}=require('./core/everyday-commands.cjs');let stopwatchState=null;
-const {toGreek}=require('./core/reply-language.cjs');const {fromGreeklish}=require('./core/greeklish.cjs');const {DictationSession,cleanDictation,normalizeDictionary,describeResult,dictationStyle,expandSnippet}=require('./core/dictation.cjs');const {runSiteFind,runBookmarkSearch,readBookmarks}=require('./core/site-finder.cjs');const {runHistorySearch,readHistory}=require('./core/browser-history.cjs');const {runTabTools}=require('./core/tab-tools.cjs');const {parseCorrection,planCorrection,describeCorrection,MAX_AGE_MS:CORRECTION_AGE_MS}=require('./core/dictation-corrections.cjs');const {reviewRequest,writeIntent,plainWriting,rewriteRequest,describeRewrite,styleRequest,styleIntent,normalizeStyle,MAX_SELECTION,MIN_STYLE_WORDS}=require('./core/write-mode.cjs');const {watchHold,shortcutKey}=require('./core/hold-to-talk.cjs');
+const {toGreek}=require('./core/reply-language.cjs');const {fromGreeklish}=require('./core/greeklish.cjs');const {secureFile}=require('./core/secure-file.cjs');let accountStore=null;let freeKeyFile=null;
+const freeKeyStore=()=>freeKeyFile||=secureFile({file:path.join(app.getPath('userData'),'free-ai.enc'),safeStorage,unavailable:'Secure storage is unavailable on this computer, so free AI was not connected.'});
+const {DictationSession,cleanDictation,normalizeDictionary,describeResult,dictationStyle,expandSnippet,terminalTypingError}=require('./core/dictation.cjs');const {runSiteFind,runBookmarkSearch,readBookmarks}=require('./core/site-finder.cjs');const {runHistorySearch,readHistory}=require('./core/browser-history.cjs');const {runTabTools}=require('./core/tab-tools.cjs');const {parseCorrection,planCorrection,describeCorrection,MAX_AGE_MS:CORRECTION_AGE_MS}=require('./core/dictation-corrections.cjs');const {reviewRequest,writeIntent,plainWriting,rewriteRequest,describeRewrite,styleRequest,styleIntent,normalizeStyle,MAX_SELECTION,MIN_STYLE_WORDS}=require('./core/write-mode.cjs');const {watchHold,shortcutKey}=require('./core/hold-to-talk.cjs');
 const desktopEvidence=require('./core/desktop-evidence.cjs');
 const {AgentPlans,compactCatalog,proposalSchema,parseProposal}=require('./core/agent-plan.cjs');const {explicitAction,writingRequest}=require('./core/command-request.cjs');const agentPlans=new AgentPlans();
 const {sourceDigest}=require('./core/build-identity.cjs');
@@ -1060,6 +1062,7 @@ async function toggleDictation(mode='dictate'){
   watchShortcutHold(binding,session);
 }
 async function typeInto(session,text,keptHint,{snippet=null,style=null,rewrite=null}={}){
+  const terminal=terminalTypingError(text,session.target);if(terminal)return dictationStatus(terminal+keptHint,'error');
   if(!runtime.controller)runtime.set('executing',(rewrite?'Rewriting in ':'Typing into ')+(session.target.app||'the active app')+'…');broadcast();
   try{await systemHost.call({action:'type',text,target:session.target,talbyPid:process.pid},{timeout:30000});dictation.typed={text,target:session.target,at:Date.now()};dictationStatus(rewrite?describeRewrite({original:rewrite.original,text,target:session.target}):describeResult({typed:true,text,target:session.target,snippet,style}),'idle');}
   catch(error){dictationStatus(error.message+(error.mayHaveRun?'':keptHint),'error');}
@@ -1283,7 +1286,8 @@ app.whenReady().then(async()=>{
   const firebaseOnly=!serviceConfig.gatewayOrigin && Boolean(serviceConfig.firebase);
   const AccountClient=firebaseOnly?require('./core/firebase-account.cjs').FirebaseAccount:Gateway;
   const sessionFile=path.join(app.getPath('userData'),firebaseOnly?'firebase-account.enc':'account.enc');
-  gateway=new AccountClient({firebase:serviceConfig.firebase,origin:serviceConfig.gatewayOrigin,previewBillingOrigin:serviceConfig.previewBillingOrigin,previewBillingKey,development:!app.isPackaged,open:url=>shell.openExternal(url),load:async()=>{if(!fs.existsSync(sessionFile))return null;if(!await safeStorage.isAsyncEncryptionAvailable())throw new Error('Secure account storage unavailable.');return JSON.parse((await safeStorage.decryptStringAsync(fs.readFileSync(sessionFile))).result);},save:async value=>{if(!value){fs.rmSync(sessionFile,{force:true});return;}if(!await safeStorage.isAsyncEncryptionAvailable())throw new Error('Secure account storage unavailable. Sign-in was not saved.');const encrypted=await safeStorage.encryptStringAsync(JSON.stringify(value));fs.writeFileSync(sessionFile+'.tmp',encrypted,{mode:0o600});fs.renameSync(sessionFile+'.tmp',sessionFile);}});
+  accountStore=secureFile({file:sessionFile,safeStorage,unavailable:'Secure account storage is unavailable on this computer, so sign-in was not saved.'});
+  gateway=new AccountClient({firebase:serviceConfig.firebase,origin:serviceConfig.gatewayOrigin,previewBillingOrigin:serviceConfig.previewBillingOrigin,previewBillingKey,development:!app.isPackaged,open:url=>shell.openExternal(url),load:async()=>{const text=await accountStore.read();return text==null?null:JSON.parse(text);},save:async value=>accountStore.write(value?JSON.stringify(value):null)});
   gateway.on('update',()=>{const nextScope=memoryScope();if(observedVoiceScope!==undefined&&nextScope!==observedVoiceScope){selectedFile=null;browserBridge?.resetContext();desktopBridge?.resetContext().catch(()=>{});resetVoiceRequests('Voice input was cancelled when the account changed.');commandAdmission?.abort();if(runtime.controller)runtime.cancel();else if(runtime.state==='waiting')runtime.set('idle','Ready when you are');}observedVoiceScope=nextScope;syncPersonalMemory().catch(()=>{});syncFolderAccess().catch(()=>{});broadcast();scheduleVoiceDrain();});await gateway.initialize();
   const vault=new MemoryVault({dir:path.join(app.getPath('userData'),'personal-memory'),encrypt:async value=>{if(!await safeStorage.isAsyncEncryptionAvailable())throw new Error('Secure memory storage is unavailable.');return safeStorage.encryptStringAsync(value);},decrypt:async bytes=>(await safeStorage.decryptStringAsync(bytes)).result});
   personalMemory=new PersonalMemory({load:id=>vault.load(id),save:(id,data)=>vault.save(id,data)});await syncPersonalMemory();
@@ -1356,8 +1360,8 @@ app.whenReady().then(async()=>{
     if(path.resolve(installedProfile).toLowerCase()!==path.resolve(localDir).toLowerCase())setTimeout(()=>localAI.importFrom(installedProfile).catch(()=>{}),3000).unref();}
   freeCloud=new FreeCloud({
     openUrl:url=>shell.openExternal(url),
-    loadKey:async()=>{const file=path.join(app.getPath('userData'),'free-ai.enc');if(!fs.existsSync(file))return null;if(!await safeStorage.isAsyncEncryptionAvailable())throw new Error('Secure storage unavailable.');return (await safeStorage.decryptStringAsync(fs.readFileSync(file))).result;},
-    saveKey:async key=>{const file=path.join(app.getPath('userData'),'free-ai.enc');if(!key){fs.rmSync(file,{force:true});return;}if(!await safeStorage.isAsyncEncryptionAvailable())throw new Error('Secure storage unavailable. Free AI was not connected.');const encrypted=await safeStorage.encryptStringAsync(key);fs.writeFileSync(file+'.tmp',encrypted,{mode:0o600});fs.renameSync(file+'.tmp',file);},
+    loadKey:()=>freeKeyStore().read(),
+    saveKey:key=>freeKeyStore().write(key||null),
     loadUsage:async()=>{const file=path.join(app.getPath('userData'),'free-ai-usage.json');return fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):null;},
     saveUsage:async value=>{const file=path.join(app.getPath('userData'),'free-ai-usage.json');fs.writeFileSync(file+'.tmp',JSON.stringify(value),{mode:0o600});fs.renameSync(file+'.tmp',file);}
   });freeCloud.on('update',broadcast);freeCloud.initialize().then(()=>freeCloud.refresh()).catch(()=>{});
@@ -1874,6 +1878,8 @@ app.whenReady().then(async()=>{
       const actual=pill.getBounds(),expected=pillBounds(screen.getDisplayMatching(actual),pillLayout);assert('Native pill is top centered',Object.keys(expected).every(k=>actual[k]===expected[k]));
       assert('Renderer sandbox enabled',main.webContents.getLastWebPreferences().sandbox===true&&main.webContents.getLastWebPreferences().nodeIntegration===false);
       assert('Encrypted account storage available',await safeStorage.isAsyncEncryptionAvailable());
+      {const probe=secureFile({file:path.join(app.getPath('userData'),'secure-probe.enc'),safeStorage});const canary=JSON.stringify({access:'canary-'+randomUUID(),email:'probe@example.invalid'});await probe.write(canary);const raw=fs.readFileSync(probe.file);
+       assert('Stored session file is encrypted with DPAPI: no plaintext on disk, reads back exactly (SEC-009)',!raw.includes(Buffer.from('canary-'))&&!raw.includes(Buffer.from('probe@'))&&raw[0]!==0x7b&&await probe.read()===canary);await probe.write(null);}
       selectedFile={name:'verified-table.csv',text:'Item,Revenue\nOne,12.5\nTwo,7.5',size:40};
       await command('Analyze this CSV');assert('Local table analysis uses actual selected data',currentChat().messages.at(-1).text.includes('total 20'));
       const pdf=await createPDFReport(new AbortController().signal,path.join(app.getPath('userData'),'verified-report.pdf'));assert('Native PDF generated, saved and byte-verified',pdf.saved===true);

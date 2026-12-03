@@ -97,7 +97,9 @@ function validateSystemStep(step){
 }
 
 class SystemHost {
-  constructor({resources,manifest,platform=process.platform,arch=process.arch,spawnProcess=spawn,timeout=6000}){Object.assign(this,{resources,manifest,platform,arch,spawnProcess,timeout});this.verified=null;}
+  // The first call can wait on Windows Defender scanning the helper and .NET starting cold, which takes
+  // longer than 6 s on a slow or freshly started PC; later calls are quick.
+  constructor({resources,manifest,platform=process.platform,arch=process.arch,spawnProcess=spawn,timeout=6000,coldTimeout=20000}){Object.assign(this,{resources,manifest,platform,arch,spawnProcess,timeout,coldTimeout});this.verified=null;this.warm=false;}
   get available(){return this.platform==='win32'&&this.arch==='x64'&&!!this.manifest;}
   async #verify(){
     if(!this.available)throw Object.assign(new Error('Quick computer controls need Talby on 64-bit Windows.'),{notStarted:true});
@@ -108,7 +110,7 @@ class SystemHost {
     })().catch(error=>{this.verified=null;throw Object.assign(error,{notStarted:true});});
     return this.verified;
   }
-  async call(packet,{signal,timeout=this.timeout}={}){
+  async call(packet,{signal,timeout=this.warm?this.timeout:Math.max(this.timeout,this.coldTimeout)}={}){
     await this.#verify();signal?.throwIfAborted();
     const binary=path.join(this.resources,'native-host/TalbySystemHost.exe');
     return new Promise((resolve,reject)=>{
@@ -120,7 +122,7 @@ class SystemHost {
       child.stdin.on('error',()=>{});child.stderr.on('data',()=>{});
       child.stdout.on('data',chunk=>{size+=chunk.length;if(size>65536)finish(new Error('Windows returned too much information.'));else parts.push(chunk);});
       child.once('error',()=>finish(Object.assign(new Error('The Windows controls helper could not start.'),{notStarted:true})));
-      child.once('close',()=>{if(done)return;try{const result=JSON.parse(Buffer.concat(parts).toString('utf8'));if(result.ok===true)return finish(null,result.data);const e=result.error;if(!e||typeof e.message!=='string'||e.message.length>300)throw new Error();finish(Object.assign(new Error(e.message),{code:typeof e.code==='string'&&/^[a-z_]{1,40}$/.test(e.code)?e.code:'unavailable',mayHaveRun:e.mayHaveRun===true,notStarted:e.mayHaveRun!==true}));}catch{finish(new Error('Windows returned an invalid result.'));}});
+      child.once('close',()=>{if(done)return;try{const result=JSON.parse(Buffer.concat(parts).toString('utf8'));this.warm=true;if(result.ok===true)return finish(null,result.data);const e=result.error;if(!e||typeof e.message!=='string'||e.message.length>300)throw new Error();finish(Object.assign(new Error(e.message),{code:typeof e.code==='string'&&/^[a-z_]{1,40}$/.test(e.code)?e.code:'unavailable',mayHaveRun:e.mayHaveRun===true,notStarted:e.mayHaveRun!==true}));}catch{finish(new Error('Windows returned an invalid result.'));}});
       signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)return abort();
       try{sent=true;child.stdin.end(JSON.stringify(packet));}catch{finish(new Error('The request could not be delivered to Windows.'));}
     });

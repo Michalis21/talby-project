@@ -4,6 +4,7 @@ const {matchesChromeSearch}=require('./browser-url.cjs');
 const {checkBrowserTarget}=require('./action-target.cjs');
 const {reportHTML}=require('./files.cjs');
 const {formReviewMessage}=require('./form-review.cjs');
+const {stripHidden,quoteUntrusted,dataRule}=require('./untrusted.cjs');
 
 function browserReadMessage(data){
   return data.title+'\n'+data.url+'\n\n'+data.text.slice(0,12000)+(data.text.length>12000?'\n[Text preview limited to 12,000 characters]':'')+
@@ -32,15 +33,15 @@ function pageExcerpts(text){
 const PRIVATE_PAGE=/(?:^|\.)(?:mail\.|outlook\.|accounts?\.|login\.|signin\.|auth\.|bank|paypal\.com$|revolut\.com$|wise\.com$|health|patient|mychart|doctor|nhs\.uk$|gov\.)|(?:^|\.)(?:proton\.me|icloud\.com)$/i;
 function privatePage(url){try{const host=new URL(url).hostname;return PRIVATE_PAGE.test(host);}catch{return true;}}
 function pagePrompt(page,question){
-  return `Answer the question using only the web page below. Quote prices, dates and numbers exactly as the page writes them. If the page doesn't say, answer "The page doesn't say" and stop. Keep it short: a few sentences or a short list.\n\nQuestion: ${question}\n\nPage title: ${page.title}\nPage address: ${page.url}\nPage text:\n<<<\n${page.text.slice(0,14000)}\n>>>`;
+  return `Answer the question using only the web page below. Quote prices, dates and numbers exactly as the page writes them. If the page doesn't say, answer "The page doesn't say" and stop. Keep it short: a few sentences or a short list. ${dataRule('page')}\n\nQuestion: ${question}\n\nPage title: ${stripHidden(page.title).slice(0,300)}\nPage address: ${page.url}\nPage text:\n${quoteUntrusted(page.text.slice(0,14000))}`;
 }
 const NAMES=['A','B','C','D','E','F'];
 function shortName(page){try{const host=new URL(page.url).hostname.replace(/^www\./,'');const title=String(page.title||'').split(/\s[|–—-]\s/)[0].trim();return (title&&title.length<=40?title:host).slice(0,40);}catch{return String(page.title||'Page').slice(0,40);}}
 function pagesPrompt(pages,mode,focus){
   const each=Math.max(1500,Math.floor(16000/pages.length));
-  const body=pages.map((p,i)=>`Page ${NAMES[i]} — ${shortName(p)}\nAddress: ${p.url}\n<<<\n${p.text.slice(0,each)}\n>>>`).join('\n\n');
-  if(mode==='compare')return `Compare the web pages below${focus?` by ${focus}`:''}, using only what they say. Write one short line per aspect, like "**Price**: ${pages.map((p,i)=>shortName(p)).slice(0,2).join(' …; ')} …". Cover ${focus||'price, main features, limits, and who each one suits'}. Quote prices and numbers exactly as written; if a page doesn't say, write "not stated". End with one line starting "In short:". No introduction.\n\n${body}`;
-  return `Summarize each web page below in one or two sentences, one line each, as "**Short name**: summary". Then, only if they share a theme, one line starting "Together:". No introduction.\n\n${body}`;
+  const body=pages.map((p,i)=>`Page ${NAMES[i]} — ${stripHidden(shortName(p))}\nAddress: ${p.url}\n${quoteUntrusted(p.text.slice(0,each))}`).join('\n\n');
+  if(mode==='compare')return `Compare the web pages below${focus?` by ${focus}`:''}, using only what they say. Write one short line per aspect, like "**Price**: ${pages.map((p,i)=>shortName(p)).slice(0,2).join(' …; ')} …". Cover ${focus||'price, main features, limits, and who each one suits'}. Quote prices and numbers exactly as written; if a page doesn't say, write "not stated". End with one line starting "In short:". No introduction. ${dataRule('pages')}\n\n${body}`;
+  return `Summarize each web page below in one or two sentences, one line each, as "**Short name**: summary". Then, only if they share a theme, one line starting "Together:". No introduction. ${dataRule('pages')}\n\n${body}`;
 }
 async function capturePages(action,{browser,resource,checkPolicy,signal,ask}){
   const pins=resource?.browsers||[];
