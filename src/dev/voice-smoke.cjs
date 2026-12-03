@@ -124,11 +124,13 @@ async function run(ctx){
   r=await hear('time',1,{open:false});
   assert(`“Start listening” opens the microphone and “${lines.time}” (heard “${r.heard}”) gets the time`,r.matched&&/\b\d{1,2}[:.]\d{2}\b/.test(r.reply||''));
   // 5. CAT-A016: saying “Keep listening for my next instruction” reopens the microphone by itself.
-  r=await hear('keep',0);
+  // It answers by opening the microphone, not with a chat reply, so don't wait for one: waiting
+  // would let the reopened microphone time out before the next request is spoken.
+  r=await hear('keep',0,{answer:false});
   const reopened=r.matched&&await until(()=>ctx.phase()==='capturing',5000);
   const phaseAfter=ctx.phase();
   const next=reopened?await hear('timer3',0,{open:false}):{};
-  assert(`“Keep listening for my next instruction” (heard “${r.heard}”, reply “${r.reply}”) reopens the microphone (phase ${phaseAfter}) and the next request runs (heard “${next.heard}”, ${next.outcome})`,reopened&&next.matched&&ctx.snapshot().timers.some(t=>t.seconds===180));
+  assert(`“Keep listening for my next instruction” (heard “${r.heard}”) reopens the microphone (phase ${phaseAfter}) and the next request runs (heard “${next.heard}”, ${next.outcome})`,reopened&&next.matched&&ctx.snapshot().timers.some(t=>t.seconds===180));
   // 6. CAT-A017 and CAT-A005: speaking over a running request stops it.
   for(const [key,id,index] of [['stop','CAT-A017',0],['cancel','CAT-A005',1]]){
     const before=ctx.personalMemory.snapshot;let release;
