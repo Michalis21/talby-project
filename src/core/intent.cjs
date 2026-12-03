@@ -1,7 +1,7 @@
 'use strict';
 const {parseSystemCommand,validateSystemStep}=require('./system-controls.cjs');
 const {parseWindowCommand,validateWindowStep}=require('./window-control.cjs');
-const {parseClipboardCommand,validateClipboardStep}=require('./clipboard-tools.cjs');
+const {parseClipboardCommand,validateClipboardStep,parseCopiedTextRequest}=require('./clipboard-tools.cjs');
 const {parseScreenshotCommand,validateScreenshotStep}=require('./screenshots.cjs');
 const {parseScreenTextCommand,validateScreenTextStep}=require('./screen-text.cjs');
 const {parseNotesCommand,validateNotesStep}=require('./quick-notes.cjs');
@@ -311,6 +311,7 @@ function parseIntent(raw) {
     {type:'clarify',message:'Which app or site should I open? Try “Open Spotify”, “Open PowerPoint”, or “Open YouTube”.',clarification:{kind:'open'}};
   // A known app or site said on its own ("Spotify", "YouTube") means open it.
   if(s.split(' ').length<=3){const bare=parseOpenTarget(s);if(bare)return bare;}
+  const copied=parseCopiedTextRequest(clean);if(copied)return copied;
   return {type:'ai',text:raw.trim()};
 }
 function resolveSpotifyFollowup(raw,messages,now=Date.now()){

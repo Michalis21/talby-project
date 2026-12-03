@@ -1,0 +1,53 @@
+name: Media live check (Windows)
+
+# Music, media and meetings on a real windows-latest machine: a test player shares a playlist
+# with Windows' media flyout, and Talby's real routing and executor pause, resume, skip and read
+# it, each confirmed by a separate Windows read and by the player itself (scripts/media-live-check.cjs).
+
+on:
+  pull_request:
+    paths:
+      - 'src/core/media-*.cjs'
+      - 'src/core/system-controls.cjs'
+      - 'src/core/request-routing.cjs'
+      - 'src/core/intent.cjs'
+      - 'src/core/action-registry.cjs'
+      - 'scripts/media-live-check.cjs'
+      - 'tests/fixtures/media/**'
+      - '.github/workflows/media-smoke.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'src/core/media-*.cjs'
+      - 'scripts/media-live-check.cjs'
+      - 'tests/fixtures/media/**'
+  workflow_dispatch:
+
+concurrency:
+  group: media-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  media:
+    name: Media controls on real Windows
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      # Runners have no speaker, so the music-volume check (CAT-A169) proves Talby says so
+      # honestly instead of claiming a level; a real PC check covers the read-back.
+      - name: Live media checks
+        run: node scripts/media-live-check.cjs --json "$env:RUNNER_TEMP\media-live.json"
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: media-live-report
+          retention-days: 14
+          path: ${{ runner.temp }}/media-live.json
