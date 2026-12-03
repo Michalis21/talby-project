@@ -527,7 +527,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
     };
     const localAnswer=async(fallbackReason)=>{
       try{const spoken=await localEngine().ask(intent.text,history,signal,personal?.preferences,onText,{taskId,sessionId:usageSessionId,cloudFallback:Boolean(fallbackReason),fallbackReason});noteLocalUse();return spoken;}
-      catch(error){if(streamMessage){streamMessage.status='interrupted';streamMessage.revision++;streamMessage.updatedAt=Date.now();save();broadcast();}throw error;}
+      catch(error){if(streamMessage){streamMessage.status='interrupted';streamMessage.revision++;streamMessage.updatedAt=Date.now();save();broadcast();if(error&&typeof error==='object')error.shownInterrupted=true;}throw error;}
       finally{clearTimeout(patchTimer);}
     };
     if(useFree){
@@ -540,7 +540,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       }catch(e){
         clearTimeout(patchTimer);
         // Words already shown stay, marked as interrupted; another model never finishes them.
-        if(streamMessage){streamMessage.status='interrupted';streamMessage.revision++;streamMessage.updatedAt=Date.now();save();broadcast();}
+        if(streamMessage){streamMessage.status='interrupted';streamMessage.revision++;streamMessage.updatedAt=Date.now();save();broadcast();if(e&&typeof e==='object')e.shownInterrupted=true;}
         if(signal.aborted||streamMessage)throw e;
         const why=typeof e?.code==='string'?e.code:'failed';
         if(!localEngine()?.installed())throw Object.assign(new Error((e?.message||'Free AI could not answer.')+' Set up on-device AI to keep going without limits.'),{reason:'free-ai-'+why,notStarted:true});
@@ -553,7 +553,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
     });kind='ai';clearTimeout(patchTimer);}catch(e){
       clearTimeout(patchTimer);
       // Words already shown stay, marked as interrupted; another model never finishes them.
-      if(streamMessage){streamMessage.status='interrupted';streamMessage.revision++;streamMessage.updatedAt=Date.now();save();broadcast();}
+      if(streamMessage){streamMessage.status='interrupted';streamMessage.revision++;streamMessage.updatedAt=Date.now();save();broadcast();if(e&&typeof e==='object')e.shownInterrupted=true;}
       if(signal.aborted||streamMessage||!localEngine()?.installed()||!allowsOnDeviceFallback(e)||route.quality==='high')throw e;
       const fallbackReason=['quota','budget','free_capacity','capacity','unavailable','auth','rate','free_local'].includes(e?.code)?e.code:'cloud_failed';
       trace({stage:'escalation',reason:'local-fallback',model:localTextModel.identifier});runtime.set('thinking','Continuing with on-device AI…');answer=await localAnswer(fallbackReason);
@@ -561,7 +561,8 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
     else{runtime.set('thinking',localWarm()?'Thinking on your device…':'Starting on-device AI…');answer=await localAnswer();}
     signal.throwIfAborted();if(intent.fromClipboard)answer=unwrapAnswer(answer);if(typeof intent.note==='string'&&intent.note)answer=`${answer}\n\n${intent.note}`;if(intent.deliver){runtime.set('executing','Saving the file…');answer=`${answer}\n\n${await saveDeliverable(intent.deliver,answer,signal)}`;}const answerMeta={route:kind==='ai'?'cloud':'local',...(kind==='ai-local'&&answerChoice.lowAccuracy?{lowAccuracy:true}:{}),...(kind==='ai'&&cloudRoute?{model:{label:cloudRoute.label,tier:cloudRoute.tier,escalated:cloudRoute.escalated}}:{})};
     lastRouting=kind==='ai'&&cloudRoute?{...cloudRoute,at:Date.now()}:{route:'local',label:localEngine()===ollama?ollama.label()+' on this PC':'On this PC',at:Date.now()};if(streamMessage){Object.assign(streamMessage,answerMeta);streamMessage.kind=kind;streamMessage.text=answer;streamMessage.status='completed';streamMessage.revision++;streamMessage.updatedAt=Date.now();save();broadcast();return {message:answer,kind,messageId:streamMessage.id,...answerMeta};}const done=complete(answer,kind),stored=currentChat()?.messages.find(m=>m.id===done.messageId);if(stored){Object.assign(stored,answerMeta);save();}return {...done,...answerMeta};
-  },{taskId,kind:intent.type==='blocked'?'task':intent.type,scope,conversationId:db.active,actions:taskActions});taskOutcome=taskResult.awaitingClarification?'waiting':'success';traceOutcome=traceOutcome||taskResult.evidence?.state||(taskOutcome==='waiting'?'waiting':intent.type==='ai'?'answered':'completed');if(continuing&&taskOutcome==='success'){currentChat().pendingClarification=null;save();broadcast();}return taskResult;}catch(e){e.commandAdmitted=true;if(e.cancelled===true||e.message==='Task cancelled.')taskOutcome='cancelled';else if(e.needsInput===true)taskOutcome='waiting';stopReason=e.reason||(intent.type==='ai'&&taskOutcome==='failed'?'provider-failure':failureReason(e,'execution'));traceOutcome=traceOutcome||(taskOutcome==='failed'&&e.mayHaveRun===true?'uncertain':taskOutcome);addMessage('assistant',e.message,e.needsInput===true?'action-needed':'error');if(e.needsInput===true)showPill();broadcast();throw e;}
+  },{taskId,kind:intent.type==='blocked'?'task':intent.type,scope,conversationId:db.active,actions:taskActions});taskOutcome=taskResult.awaitingClarification?'waiting':'success';traceOutcome=traceOutcome||taskResult.evidence?.state||(taskOutcome==='waiting'?'waiting':intent.type==='ai'?'answered':'completed');if(continuing&&taskOutcome==='success'){currentChat().pendingClarification=null;save();broadcast();}return taskResult;}catch(e){e.commandAdmitted=true;if(e.cancelled===true||e.message==='Task cancelled.')taskOutcome='cancelled';else if(e.needsInput===true)taskOutcome='waiting';stopReason=e.reason||(intent.type==='ai'&&taskOutcome==='failed'?'provider-failure':failureReason(e,'execution'));traceOutcome=traceOutcome||(taskOutcome==='failed'&&e.mayHaveRun===true?'uncertain':taskOutcome);// An answer cut off mid-stream already shows its words marked as interrupted, so no second bubble repeats it.
+    if(e.shownInterrupted!==true)addMessage('assistant',e.message,e.needsInput===true?'action-needed':'error');if(e.needsInput===true)showPill();broadcast();throw e;}
   finally{trace({stage:'finished',outcome:traceOutcome||taskOutcome,reason:stopReason,elapsedMs:performance.now()-started});latencyLog.record({kind:latencyKind(intent.type),route:intent.type==='ai'&&taskOutcome==='success'?(lastRouting?.provider==='openrouter'?'free':lastRouting?.route==='cloud'?'cloud':'local'):'none',source,ms:performance.now()-entered,firstWordMs:firstWordAt===null?null:firstWordAt-entered,outcome:taskOutcome});if(taskOutcome!=='waiting'&&scope&&personalMemory&&personal?.enabled&&!['preference','help','clarify','blocked','calculation'].includes(intent.type)){const writing=personalMemory.record(scope,{id:taskId,kind:intent.type==='ai'?'ai':'tool',outcome:intent.type==='ai'&&taskOutcome==='success'?'answered':taskOutcome,steps:intent.type==='plan'?intent.steps:[intent],shortcutId:learned?.id,durationMs:performance.now()-started,source:learned?'shortcut':source,category:taskOutcome==='failed'?(intent.type==='ai'?'inference':'tool'):taskOutcome==='cancelled'?'cancelled':null}).catch(()=>{memoryWarning='The task finished, but its learning signal could not be saved.';}).finally(()=>{memoryWrites.delete(writing);broadcast();});memoryWrites.add(writing);}activeTaskId=null;if(activationEpoch===voiceEpoch){voice?.send({type:'resume'});broadcast();}}
 }
 // The on-device engine for answers and plans. Ollama is used only when the person chose it
@@ -2266,6 +2267,34 @@ app.whenReady().then(async()=>{
             const finished=currentChat().messages.slice(before).some(m=>m.role==='assistant'&&m.status==='completed');
             r=await ask('Translate "thank you" into Spanish.');
             assert(`“Cancel that.” stops a long on-device answer within 3 s and the next request still answers (CAT-A005) · ${outcome} · stopped in ${stopS} s · next ${r.s} s`,outcome!=='finished'&&Number(stopS)<3&&!runtime.controller&&!commandPending&&!finished&&r.local&&/gracias/i.test(r.text));}
+          // Free cloud outage drills (AI-004): the real OpenRouter catalogue and a real refusal, then a network outage and a
+          // stream cut mid-answer. Talby must finish on this PC with the same conversation, or keep the shown words and stop.
+          {const {chooseModels,API:FREE_API}=require('./core/free-cloud.cjs'),realFetch=freeCloud.fetcher,saved={key:freeCloud.key,models:freeCloud.models,modelsAt:freeCloud.modelsAt};
+            const catalogue=await realFetch(FREE_API+'/models?max_price=0',{redirect:'error',signal:AbortSignal.timeout(15000)}).then(res=>res.json()).catch(()=>null);
+            const models=chooseModels(catalogue?.data);
+            assert(`The live OpenRouter catalogue offers free models that keep no prompts · ${models.length} · ${models.map(m=>m.id).join(', ').slice(0,160)}`,models.length>0);
+            const connect=()=>{freeCloud.key='sk-or-v1-'+'0'.repeat(64);freeCloud.error=null;freeCloud.offline=false;freeCloud.models=models.length?models:[{id:'talby/drill:free',label:'Drill'}];freeCloud.modelsAt=Date.now();};
+            const assistants=()=>currentChat().messages.filter(m=>m.role==='assistant').length;
+            try{
+              // A fresh conversation: earlier answers in this run hold times and numbers, which rightly keep a chat off the cloud.
+              newChat();
+              r=await ask('Answer with just the word: what is the capital of France?');
+              connect();const hard='Write a one-sentence travel strategy for visiting that city.';
+              assert('The drill question would go to free cloud AI',isHardRequest(hard)&&freeCloud.usable()&&freeEligibility({text:hard,history:cloudHistory(currentChat().messages.filter(m=>['ai','ai-local'].includes(m.kind))),hard:true,localAvailable:true}).ok);
+              r=await ask(hard);
+              aiCheck('A real OpenRouter refusal (invalid key) falls back to the on-device AI with the same conversation (AI-004)',r,r.local&&/paris/i.test(r.text)&&lastRouting?.route==='local');
+              assert('After the refusal Talby asks to connect free AI again instead of retrying it',freeCloud.snapshot().state==='reconnect');
+              connect();freeCloud.fetcher=async()=>{throw new TypeError('fetch failed');};
+              r=await ask('Write a one-sentence strategy for learning to cook.');
+              aiCheck('A network outage before any words falls back to the on-device AI (AI-004)',r,r.local&&/cook|recipe|kitchen|dish/i.test(r.text));
+              assert('The outage shows free AI as offline',freeCloud.snapshot().state==='offline');
+              connect();const encoder=new TextEncoder();
+              freeCloud.fetcher=async()=>new Response(new ReadableStream({start(c){c.enqueue(encoder.encode('data: '+JSON.stringify({model:freeCloud.models[0].id,choices:[{delta:{content:'A good strategy is to'}}]})+'\n\n'));setTimeout(()=>c.error(new TypeError('network lost')),50);}}),{status:200,headers:{'content-type':'text/event-stream'}});
+              const before=assistants();let thrown='';try{await command('Write a one-sentence strategy for learning to swim.');}catch(error){thrown=error.message;}
+              const last=currentChat().messages.at(-1);
+              assert(`A stream cut mid-answer keeps the shown words, marks them interrupted and is never finished by another model (AI-004) · ${last.status} · ${JSON.stringify(String(last.text).slice(0,60))} · ${thrown.slice(0,80)}`,assistants()===before+1&&last.status==='interrupted'&&String(last.text).trim()==='A good strategy is to');
+            }finally{freeCloud.fetcher=realFetch;Object.assign(freeCloud,saved);freeCloud.error=null;freeCloud.offline=false;}
+          }
         }}
       else{
         assert('First-run native UI offers direct on-device AI setup',await main.webContents.executeJavaScript(`!document.getElementById('ai-setup').hidden&&document.getElementById('ai-setup-start').textContent==='Enable AI'`));
@@ -2288,7 +2317,7 @@ app.whenReady().then(async()=>{
 });
 app.on('before-quit',event=>{
   closing=true;
-  try{require('./core/spotify-media.cjs').warmShell.close();}catch{}
+  try{require('./core/spotify-media.cjs').warmShell.close();}catch{}try{require('./core/media-session.cjs').warmShell.close();}catch{}
   try{require('./core/screen-text.cjs').closeOcr();}catch{}
   try{require('./core/radios.cjs').closeRadios();}catch{}
   if(shutdownComplete)return;

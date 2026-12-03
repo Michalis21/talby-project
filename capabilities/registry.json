@@ -4251,7 +4251,7 @@
       },
       "expect": {
         "type": "media",
-        "key": "play-pause"
+        "key": "pause"
       },
       "limitations": "Presses the media keys; Windows doesn't confirm the result, so it reports a handoff. Songs and music keep the Spotify flow, or Talby asks which player. Live Windows check pending.",
       "dependencies": [
