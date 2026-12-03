@@ -124,7 +124,7 @@ const {prepareTarget,checkBrowserTarget}=require('./core/action-target.cjs');
 const {appendMessage,interactionView,setQuestion,restoreQuestion,resolveSplit,resolveNamedPosition}=require('./core/interaction.cjs');
 const {WindowsApps}=require('./core/windows-apps.cjs');
 const portableInstance=require('./core/portable-instance.cjs');
-const {Updater}=require('./core/updater.cjs');const feedback=require('./core/feedback.cjs');
+const {Updater}=require('./core/updater.cjs');const selfCheck=require('./core/self-check.cjs');const feedback=require('./core/feedback.cjs');
 let updater=null;
 function releaseConfig(){try{return JSON.parse(fs.readFileSync(path.join(__dirname,'release-config.json'),'utf8'));}catch{return {};}}
 // The installed build has electron-builder's uninstaller next to Talby.exe; the portable exe and dev runs do not.
@@ -136,7 +136,8 @@ function profileView(){
     problem:profilePointer.exists&&!profilePointer.ok?{target:profilePointer.target||null,reason:profilePointer.reason}:null,
     offer:!profileOfferShown&&profileLocation.shouldOffer({appData:app.getPath('appData'),current,installed:installKind()==='installed',pointer:profilePointer,currentHadData:profileHadData})};
 }
-function feedbackDiagnostics(){return {...diagnosticBundle(),install:installKind(),os:`${process.platform} ${require('node:os').release()}`};}
+let runSelfCheck=null;
+function feedbackDiagnostics(){let check=null;try{check=runSelfCheck?.()||null;}catch{}return {...diagnosticBundle(),install:installKind(),os:`${process.platform} ${require('node:os').release()}`,...(check?{check:{summary:check.summary,items:check.items.map(({id,status,title})=>({id,status,title}))}}:{})};}
 function feedbackReport(value){const os=require('node:os');let username='';try{username=os.userInfo().username;}catch{}return feedback.buildReport({message:typeof value?.message==='string'?value.message:'',diagnostics:feedbackDiagnostics(),includeDetails:value?.includeDetails!==false,home:os.homedir(),username});}
 const {executeAction,failureReason}=require('./core/action-executor.cjs');
 const {interpretRequest,routeMetadata,answerRoute,isHardRequest,localTextModel}=require('./core/request-routing.cjs');const {FreeCloud}=require('./core/free-cloud.cjs');const {LatencyLog}=require('./core/latency.cjs');const {eligibility:freeEligibility,useFreeCloud}=require('./core/free-eligibility.cjs');
@@ -1482,7 +1483,9 @@ app.whenReady().then(async()=>{
     throw new Error('Choose what to do with Talby\'s data folder.');
   });
   if(profilePointer.exists&&!profilePointer.ok&&Notification.isSupported())setTimeout(()=>{try{new Notification({title:'Talby opened its standard data folder',body:'Your chosen data folder isn\'t available right now. Nothing was changed there. Reconnect the drive, then restart Talby.'}).show();}catch{}},4000).unref?.();
-  updater=new Updater({config:releaseConfig(),currentVersion:app.getVersion(),dir:path.join(app.getPath('userData'),'updates'),installed:!smokeMode&&installKind()==='installed'});
+  // Chromium's network stack (net.fetch) follows the Windows proxy and certificate settings, so updates
+  // also arrive on office and school networks that block direct connections.
+  updater=new Updater({config:releaseConfig(),currentVersion:app.getVersion(),dir:path.join(app.getPath('userData'),'updates'),installed:!smokeMode&&installKind()==='installed',fetchImpl:(url,options)=>net.fetch(url,{...options,cache:'no-store'})});
   updater.on('change',()=>broadcast());updater.schedule();
   handle('updates',async(action,event)=>{
     if(event.sender!==main.webContents)throw new Error('Open updates in Talby\'s About window.');
@@ -1506,6 +1509,25 @@ app.whenReady().then(async()=>{
     if(kind==='email'){await clip.writeText(report.text);const link=feedback.mailtoLink(config.email,report,{detailsCopied:true});if(!link)throw new Error('No feedback email address is set up yet. Copy or save the report instead.');await shell.openExternal(link);return {opened:true,copied:true};}
     if(kind==='form'){const link=feedback.formLink(config.formUrl);if(!link)throw new Error('No feedback form is set up yet. Copy or save the report instead.');await clip.writeText(report.text);await shell.openExternal(link);return {opened:true,copied:true};}
     throw new Error('Choose what to do with the feedback.');
+  });
+  // Check Talby: reads local state only (no network request), changes nothing, returns plain-words results.
+  const SELF_FIX={'mic-privacy':'ms-settings:privacy-microphone','sound-settings':'ms-settings:sound','storage-settings':'ms-settings:storagesense','network-settings':'ms-settings:network-status'};
+  runSelfCheck=function(){
+    const dir=app.getPath('userData');let profileWritable=true,freeBytes;
+    try{const probe=path.join(dir,`.write-check-${process.pid}`);fs.writeFileSync(probe,'ok');fs.unlinkSync(probe);}catch{profileWritable=false;}
+    try{const st=fs.statfsSync(dir);freeBytes=st.bavail*st.bsize;}catch{}
+    let micPermission=null;try{micPermission=require('electron').systemPreferences.getMediaAccessStatus('microphone');}catch{}
+    const fc=freeCloud?.snapshot()||{},od=localAI?.snapshot()||{},ol=ollama?.snapshot()||{};
+    return selfCheck.evaluate({profileWritable,freeBytes,aiInstalled:localAI?.installed()===true,aiState:od.state,ollamaReady:ol.state==='ready'&&Boolean(ol.model),freeCloudConnected:fc.connected===true,signedIn:gateway?.snapshot()?.signedIn===true,
+      online:net.isOnline(),voiceEnabled:db.settings.voiceEnabled!==false&&Boolean(voice),micPermission,
+      shortcut:shortcutBinding?shortcutBinding.replace('CommandOrControl','Ctrl').split('+').join(' + '):(smokeMode?null:false),updates:updater?.status()||null});
+  };
+  handle('self-check',async(value,event)=>{
+    if(event.sender!==main.webContents)throw new Error('Run the check from Talby\'s About window.');
+    if(!value||value.action==='run')return runSelfCheck();
+    if(value.action==='fix'&&SELF_FIX[value.fix]){await shell.openExternal(SELF_FIX[value.fix]);return {opened:true};}
+    if(value.action==='fix'&&value.fix==='restart'){if(runtime.controller||commandPending)throw new Error('Finish or cancel the current request first.');app.relaunch();closing=true;setImmediate(()=>app.quit());return {restarting:true};}
+    throw new Error('Choose a check action.');
   });
   handle('voice-diagnostics',async(action,event)=>{if(event.sender!==main.webContents)throw new Error('Open diagnostics in Talby Settings.');if(action==='copy'){await clip.writeText(JSON.stringify(diagnosticBundle(),null,2));return {copied:true};}if(action==='view')return diagnosticBundle();throw new Error('Choose a diagnostics action.');});
   handle('speech',async(value,event)=>{
