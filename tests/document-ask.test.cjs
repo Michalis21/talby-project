@@ -117,3 +117,8 @@ test('comparing two documents lists changed, added and removed lines',()=>{
   const big=Array.from({length:3000},(_,i)=>'line '+i),t=performance.now();
   const d=diffLines(big,big.map((l,i)=>i%500===0?l+' edited':l));assert.equal(d.changes.length,6);assert.ok(performance.now()-t<1000);
 });
+
+test('a computed file preview or comparison is routed as a local control, not an unknown tool',()=>{
+  const {routeMetadata}=require('../src/core/request-routing.cjs');
+  assert.deepEqual(routeMetadata({type:'document-result',result:{message:'x',kind:'file'}},{}),{route:'control',category:'control',reason:'local-control'});
+});
