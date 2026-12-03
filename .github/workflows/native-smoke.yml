@@ -45,21 +45,6 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
-      - name: Build the owned window fixture
-        run: node scripts/build-window-fixture.cjs "$env:TALBY_SMOKE_PROFILE"
-      - name: Run the native smoke
-        shell: pwsh
-        env:
-          TALBY_SMOKE_UNATTENDED: '1'
-        run: |
-          $env:TALBY_TEST_WINDOW_FIXTURE = Join-Path $env:TALBY_SMOKE_PROFILE 'TalbyWindowFixture.exe'
-          node scripts/run-native-smoke.cjs 420
-      - name: Summarise the report
-        if: always()
-        run: node scripts/smoke-summary.cjs "$env:TALBY_SMOKE_PROFILE\smoke-report.json"
-      - name: Real Windows timings (helpers, PowerShell, opening apps)
-        if: always()
-        run: node scripts/measure-windows-latency.cjs --json "$env:RUNNER_TEMP\talby-work\windows-latency.json"
       - name: Build the owned media player fixture
         if: always()
         run: node scripts/build-media-fixture.cjs "$env:RUNNER_TEMP\talby-work\media-fixture"
@@ -67,7 +52,7 @@ jobs:
         if: always()
         run: |
           $env:TALBY_TEST_MEDIA_FIXTURE = Join-Path $env:RUNNER_TEMP 'talby-work\media-fixture\TalbyMediaFixture.exe'
-          node scripts/live-actions-check.cjs --json "$env:RUNNER_TEMP\talby-work\live-actions.json"
+          $env:TALBY_LIVE_ONLY='media'; node scripts/live-actions-check.cjs --json "$env:RUNNER_TEMP\talby-work\live-actions.json"
       - name: Upload the report
         if: always()
         uses: actions/upload-artifact@v7

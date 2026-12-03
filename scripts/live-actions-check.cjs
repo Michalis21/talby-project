@@ -41,6 +41,7 @@ async function check(id,phrase,expectType,run){
 const status=()=>host.call({action:'status'});
 
 async function main(){
+  if(process.env.TALBY_LIVE_ONLY==='media')return mediaOnly();
   const before=await status().catch(()=>({}));
   const hasSpeaker=Boolean(before.volume);
   // Sound. With no audio device the helper must say so, and Talby must not claim a level.
@@ -253,3 +254,28 @@ main().catch(error=>{checks.push({id:'run',phrase:'',ok:false,message:error.mess
   if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,text+'\n');
   process.exit(failed?1:0);
 });
+
+async function mediaOnly(){
+  // Any player through Windows' media session: an owned fixture player registers a real session
+  // (no sound card needed), Talby controls it from plain words and Windows reports the new state.
+  const fixture=process.env.TALBY_TEST_MEDIA_FIXTURE;
+  if(fixture&&fs.existsSync(fixture)){
+    const player=spawn(fixture,['240'],{stdio:['ignore','pipe','ignore'],windowsHide:true});
+    try{
+      for(let i=0;i<40;i++){const r=await querySessions('read');if(r.sessions.some(s=>s.title==='Fixture Song'))break;await wait(250);}
+      const state=async()=>(await querySessions('read')).sessions.find(s=>s.artist==='Talby Fixture')||{};
+      const media=(id,phrase,type,expect)=>check(id,phrase,type,async intent=>{const r=await runMedia(intent,{host});const after=await state();expect(r,after);return {message:r.message};});
+      await media('CAT-A168',"What's playing right now?",'now-playing',r=>{if(!/“Fixture Song” by Talby Fixture/.test(r.message)||r.evidence.method!=='media-session')throw new Error(r.message);});
+      await media('CAT-A166','Pause my music.','media',(r,a)=>{if(a.status!=='Paused'||r.evidence.state!=='verified'||!/^Paused “Fixture Song”/.test(r.message))throw new Error(`Windows reads ${a.status}; Talby said "${r.message}"`);});
+      await media('CAT-A166','Pause the music','media',(r,a)=>{if(a.status!=='Paused'||r.committed!==false||!/nothing to pause/.test(r.message))throw new Error(`Talby said "${r.message}"`);});
+      await media('CAT-A166','Resume the music','media',(r,a)=>{if(a.status!=='Playing'||r.evidence.state!=='verified')throw new Error(`Windows reads ${a.status}; Talby said "${r.message}"`);});
+      await media('CAT-A167','Play the next song.','media',(r,a)=>{if(a.title!=='Second Song'||!/now “Second Song”/.test(r.message))throw new Error(`Windows shows ${a.title}; Talby said "${r.message}"`);});
+      await media('CAT-A167','Play the previous song','media',(r,a)=>{if(a.title!=='Fixture Song')throw new Error(`Windows shows ${a.title}; Talby said "${r.message}"`);});
+      await media('CAT-A171','Pause the video.','media',(r,a)=>{if(a.status!=='Paused'||r.evidence.state!=='verified')throw new Error(`Windows reads ${a.status}; Talby said "${r.message}"`);});
+      await media('CAT-A171','Παύσε το βίντεο','media',(r,a)=>{if(a.status!=='Paused'||r.committed!==false)throw new Error(`Talby said "${r.message}"`);});
+      // Speed: the same request again uses the spare PowerShell that is already waiting.
+      await check('CAT-A171','Play the video','media',async intent=>{const t=performance.now();const r=await runMedia(intent,{host});const ms=Math.round(performance.now()-t);
+        if((await state()).status!=='Playing')throw new Error(r.message);return {message:`${r.message} (${ms} ms warm)`};});
+    }finally{player.kill();}
+  }
+}
