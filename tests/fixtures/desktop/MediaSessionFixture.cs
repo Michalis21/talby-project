@@ -4,7 +4,9 @@
 // needing a sound card. Talby's live check controls it and reads the state back from Windows.
 // Usage: TalbyMediaFixture.exe [seconds-to-live]
 using System;
+using System.Runtime.InteropServices.WindowsRuntime;
 using System.Threading;
+using Windows.Foundation;
 using Windows.Media;
 using Windows.Media.Playback;
 class MediaSessionFixture {
@@ -21,7 +23,8 @@ class MediaSessionFixture {
         controls=player.SystemMediaTransportControls;controls.IsEnabled=true;
         controls.IsPlayEnabled=true;controls.IsPauseEnabled=true;controls.IsNextEnabled=true;controls.IsPreviousEnabled=true;controls.IsStopEnabled=true;
         Show();controls.PlaybackStatus=MediaPlaybackStatus.Playing;
-        controls.ButtonPressed+=(sender,e)=>{
+        // C# 5 can't use '+=' on a Windows Runtime event from .NET Framework, so subscribe through the marshaller.
+        TypedEventHandler<SystemMediaTransportControls,SystemMediaTransportControlsButtonPressedEventArgs> pressed=(sender,e)=>{
             switch(e.Button){
                 case SystemMediaTransportControlsButton.Play:controls.PlaybackStatus=MediaPlaybackStatus.Playing;break;
                 case SystemMediaTransportControlsButton.Pause:controls.PlaybackStatus=MediaPlaybackStatus.Paused;break;
@@ -31,6 +34,8 @@ class MediaSessionFixture {
             }
             Console.WriteLine("button "+e.Button+" -> "+controls.PlaybackStatus+" "+Titles[track]);
         };
+        WindowsRuntimeMarshal.AddEventHandler<TypedEventHandler<SystemMediaTransportControls,SystemMediaTransportControlsButtonPressedEventArgs>>(
+            h=>controls.add_ButtonPressed(h),t=>controls.remove_ButtonPressed(t),pressed);
         Console.WriteLine("ready");
         Thread.Sleep(Math.Max(5,Math.Min(seconds,3600))*1000);
         GC.KeepAlive(player);return 0;

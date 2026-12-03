@@ -13,10 +13,11 @@ const kits=path.join(process.env['ProgramFiles(x86)']||'C:\\Program Files (x86)'
 const sdk=fs.existsSync(kits)?fs.readdirSync(kits).filter(v=>/^10\./.test(v)&&fs.existsSync(path.join(kits,v,'Windows.winmd'))).sort().map(v=>path.join(kits,v,'Windows.winmd')).pop():null;
 const metadata=sdk?[sdk]:['Windows.Foundation.winmd','Windows.Media.winmd'].map(f=>path.join(windir,'System32','WinMetadata',f));
 const refs=path.join(process.env['ProgramFiles(x86)']||'C:\\Program Files (x86)','Reference Assemblies','Microsoft','Framework','.NETFramework');
-const facade=fs.existsSync(refs)?fs.readdirSync(refs).filter(v=>/^v4\.[5-9]/.test(v)).sort().map(v=>path.join(refs,v,'Facades','System.Runtime.dll')).filter(f=>fs.existsSync(f)).pop():null;
+const facadeDir=fs.existsSync(refs)?fs.readdirSync(refs).filter(v=>/^v4\.[5-9]/.test(v)).sort().map(v=>path.join(refs,v,'Facades')).filter(f=>fs.existsSync(path.join(f,'System.Runtime.dll'))).pop():null;
+const facades=facadeDir?['System.Runtime.dll','System.Runtime.InteropServices.WindowsRuntime.dll','System.Threading.Tasks.dll'].map(f=>path.join(facadeDir,f)).filter(f=>fs.existsSync(f)):[];
 const binary=path.join(out,'TalbyMediaFixture.exe');
 const args=['/nologo','/target:exe','/platform:x64','/out:'+binary,...metadata.map(m=>'/reference:'+m),'/reference:'+path.join(framework,'System.Runtime.WindowsRuntime.dll'),
-  ...(facade?['/reference:'+facade]:[]),path.join(root,'tests','fixtures','desktop','MediaSessionFixture.cs')];
+  ...facades.map(f=>'/reference:'+f),path.join(root,'tests','fixtures','desktop','MediaSessionFixture.cs')];
 try{execFileSync(path.join(framework,'csc.exe'),args,{stdio:'pipe',windowsHide:true});}
 catch(error){console.error(String(error.stdout||'')+String(error.stderr||''));throw new Error('Could not build the media session fixture.');}
 console.log(JSON.stringify({binary,scope:'Owned temporary media session fixture only; not a consumer app or shipped resource.'}));
