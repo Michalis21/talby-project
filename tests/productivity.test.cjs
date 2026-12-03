@@ -212,3 +212,11 @@ test('a snippet saved "called" or "named" something keeps just the name',()=>{
   assert.deepEqual(parseIntent('Save this as a snippet called greeting'),{type:'snippet',op:'save',name:'greeting',source:'clipboard'});
   assert.deepEqual(parseIntent('Save this as a snippet named sign off'),{type:'snippet',op:'save',name:'sign off',source:'clipboard'});
 });
+
+test('alarms, reminders and focus sessions in everyday words',()=>{
+  for(const t of ['Stop the alarm','Dismiss the alarm','Silence the alarm'])assert.deepEqual(parseIntent(t),{type:'timer-cancel',all:false,alarm:true},t);
+  for(const t of ['List my reminders','What reminders do I have','Show reminders','What are my reminders'])assert.deepEqual(parseIntent(t),{type:'timer-list'},t);
+  assert.deepEqual(parseIntent('Focus for 25 minutes'),{type:'timer',seconds:1500,label:'Focus session'});
+  assert.deepEqual(parseIntent('Focus mode for 1 hour'),{type:'timer',seconds:3600,label:'Focus session'});
+  assert.notEqual(parseIntent('Focus for real').type,'timer');
+});
