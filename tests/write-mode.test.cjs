@@ -180,3 +180,13 @@ test('asking to review a draft first is recognised and the review words are remo
   assert.deepEqual(reviewRequest("Write a message saying hi, don't type it yet"),{request:'Write a message saying hi'});
   for(const t of ['Write a reply saying I will be late','Write a review of the movie','Let me review it','',null])assert.equal(reviewRequest(t),null,String(t));
 });
+
+test('the main box saves a writing style from what was copied, not as a snippet',()=>{
+  const {styleRequest,styleLine}=require('../src/core/write-mode.cjs');const {parseIntent}=require('../src/core/intent.cjs');
+  for(const phrase of ['Save what I copied as my writing style.','Save the copied text as my preferred writing style','Learn my style from what I copied','Save this as my preferred writing style.'])
+    {assert.equal(styleRequest(phrase),'save',phrase);assert.deepEqual(parseIntent(phrase),{type:'style-save'},phrase);}
+  assert.equal(parseIntent('Save this as a snippet called greeting').type,'snippet');
+  assert.equal(parseIntent('Forget my writing style').topic,'forget-style');
+  assert.match(styleLine('Short, warm sentences.'),/write the way they do: Short, warm sentences\.$/);
+  assert.equal(styleLine(''),'');
+});
