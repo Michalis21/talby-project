@@ -207,3 +207,8 @@ test('everyday music and timer wording reaches a real action instead of the AI',
   // Knowledge questions that merely mention music stay with the AI.
   assert.equal(interpretRequest('Find out the music history of Greece',{messages:[]}).type,'ai');
 });
+
+test('a snippet saved "called" or "named" something keeps just the name',()=>{
+  assert.deepEqual(parseIntent('Save this as a snippet called greeting'),{type:'snippet',op:'save',name:'greeting',source:'clipboard'});
+  assert.deepEqual(parseIntent('Save this as a snippet named sign off'),{type:'snippet',op:'save',name:'sign off',source:'clipboard'});
+});
