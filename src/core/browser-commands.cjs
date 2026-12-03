@@ -65,13 +65,14 @@ function pageQuestion(text){
   let m=f.match(/^read (?:this|the) (?:article|page)(?: for me)?,? and (.+)$/);
   if(m)return t.replace(/^read (?:this|the) (?:article|page)(?: for me)?,? and /i,'').replace(/^./,c=>c.toUpperCase());
   if(new RegExp(`^(?:what|which|who|when|where|why|how|is|are|does|do|can|list|find|get|extract|pull out|give me|tell me|show me)\\b.*\\b${PAGE}$`).test(f))return t;
-  if(/^(?:what|how) (?:does|do) (?:this|the) (?:page|article|tab|site|post) (?:say|says|explain|describe)\b|\baccording to (?:this|the) (?:page|article|tab|site)\b/.test(f))return t;
+  if(/^(?:what|how) (?:does|do) (?:this|the) (?:page|article|tab|site|post) (?:say|says|explain|describe)\b|^(?:does|did|do|is|are) (?:this|the) (?:page|article|tab|site|post) (?:say|mention|list|state|claim|show|include)\b|\baccording to (?:this|the) (?:page|article|tab|site)\b/.test(f))return t;
   // A bare "here" counts only with page words: "what time is it here" is not about the page.
   if(/\bhere$/.test(f)&&/\b(?:points?|arguments?|price|prices|dates?|says?|said|mentioned|author|important|main|key|details|listed|written|summary|claims?|conclusions?|steps)\b/.test(f)&&/^(?:what|which|who|when|where|why|how|is|are|does|do|list|find|get|extract|give me|tell me|show me)\b/.test(f))return t;
   if(/^(?:what are|give me|list|tell me) (?:the )?(?:key|main|most important) (?:points|arguments|ideas|takeaways|facts)(?: (?:of|in|from) (?:this|the) (?:article|page|tab))?$/.test(f))return t;
   return null;
 }
 const {parseTabCommand,validateTabStep}=require('./tab-tools.cjs');
+const {parseFill,parseDownload,validateWebTask}=require('./web-tasks.cjs');
 // "Compare these three products", "compare these companies by features, pricing and
 // limitations", "summarize everything I have open": several open pages at once.
 const WEB_THINGS='(?:pages|tabs|products|sites|websites|articles|options|offers|plans|companies|services|tools|apps|deals|listings|models|phones|laptops|hotels|flights|reviews|courses|cars|subscriptions|providers|brands|items)';
@@ -90,6 +91,8 @@ function parseBrowserCommand(clean,websites={}){
   if(several)return several;
   const tabs=parseTabCommand(clean);
   if(tabs)return tabs;
+  const task=parseFill(clean)||parseDownload(clean);
+  if(task)return task;
   const capture=captureCommand(clean,websites);
   if(capture)return capture;
   const question=pageQuestion(clean);
@@ -108,6 +111,7 @@ function parseBrowserCommand(clean,websites={}){
 }
 function validateBrowserStep(step){
   const tabStep=validateTabStep(step);if(tabStep)return tabStep;
+  const taskStep=validateWebTask(step);if(taskStep)return taskStep;
   if(!['browser-tabs','browser-read','browser-capture','browser-click','browser-type','browser-scroll'].includes(step.type))return null;
   const out={type:step.type};
   if(['browser-read','browser-capture'].includes(step.type)&&step.tab!==undefined){if(!Number.isInteger(step.tab)||step.tab<1||step.tab>20)throw new Error('Choose a shared browser tab between 1 and 20.');out.tab=step.tab;}
