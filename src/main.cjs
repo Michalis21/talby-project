@@ -2299,7 +2299,7 @@ app.whenReady().then(async()=>{
 });
 app.on('before-quit',event=>{
   closing=true;
-  try{require('./core/spotify-media.cjs').warmShell.close();}catch{}
+  try{require('./core/spotify-media.cjs').warmShell.close();}catch{}try{require('./core/media-session.cjs').warmShell.close();}catch{}
   try{require('./core/screen-text.cjs').closeOcr();}catch{}
   try{require('./core/radios.cjs').closeRadios();}catch{}
   if(shutdownComplete)return;

@@ -45,7 +45,7 @@ test('timer control by voice, and timer words never ask which music player',()=>
   assert.deepEqual(route('πάγωσε το χρονόμετρο'),{type:'timer-control',op:'pause'});
   assert.deepEqual(route('πρόσθεσε 5 λεπτά στο χρονόμετρο'),{type:'timer-control',op:'extend',minutes:5});
   assert.equal(route('add 500 minutes to the timer').type,'clarify');
-  assert.deepEqual(route('pause'),{type:'media',key:'play-pause'});
+  assert.deepEqual(route('pause'),{type:'media',key:'pause'});
   assert.equal(route('stop the timer').type,'timer-cancel');
   for(const t of ['pause the stopwatch timer','skip the reminder','play the alarm'])assert.notEqual(route(t).clarification?.kind,'player',t);
 });

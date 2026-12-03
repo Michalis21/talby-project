@@ -18,7 +18,7 @@ test('1. site searches open the site’s own results page (English and Greek)',(
   const el=parseIntent('ψάξε στο youtube mrbeast');assert.equal(el.type,'search');assert.equal(el.site,'youtube');assert.equal(el.query,'mrbeast');
 });
 test('2. “pause the music” pauses the active media session without asking which player',()=>{
-  for(const t of ['pause the music','Pause the song','stop the music','παύσε τη μουσική','σταμάτα τη μουσική'])assert.deepEqual(parseIntent(t),{type:'media',key:'play-pause'},t);
+  for(const t of ['pause the music','Pause the song','stop the music','παύσε τη μουσική','σταμάτα τη μουσική'])assert.deepEqual(parseIntent(t),{type:'media',key:'pause'},t);
   assert.notEqual(parseIntent('stop')?.type,'media');
 });
 test('3. “create a pdf explaining …” is written by AI and saved as a matching PDF',()=>{

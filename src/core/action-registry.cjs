@@ -11,7 +11,7 @@ const {OPS:CLIPBOARD_OPS,TRANSFORMS}=require('./clipboard-tools.cjs');
 const {OPS:FILE_OPS,KINDS:FILE_KINDS}=require('./file-operations.cjs');
 const {EDITS:IMAGE_EDITS,FORMATS:IMAGE_FORMATS}=require('./images.cjs');
 const {OPS:SPEECH_OPS}=require('./speech-output.cjs');
-const {KEYS:MEDIA_KEYS}=require('./media-controls.cjs');
+const {KEYS:MEDIA_KEYS,APPS:MEDIA_APPS}=require('./media-controls.cjs');
 const {STOPWATCH_OPS}=require('./everyday-commands.cjs');
 const advertised=require('../ui/commands.json');
 const plain=value=>value!==null&&typeof value==='object'&&!Array.isArray(value)&&(Object.getPrototypeOf(value)===Object.prototype||Object.getPrototypeOf(value)===null);
@@ -63,8 +63,8 @@ const definitions={
   briefing:['local-utilities','read','low',['tasks.read','weather.network'],{},[],'Builds the briefing from your saved tasks, repeating reminders and running timers, plus the forecast for your saved home place (only the place is sent to Open-Meteo). Calendar and email are not included until they are connected.'],
   speak:['local-utilities','execute','low',['audio.output','conversation.read'],{op:choice(SPEECH_OPS),change:choice(['slower','faster']),value:{type:'number',minimum:0.5,maximum:2},gender:choice(['female','male']),next:{const:true},name:string(60),enabled:{type:'boolean'}},['op'],'Reads the last answer with a voice installed in Windows, only when asked or after a voice request with Read answers aloud on. Reading counts only once speech has actually started. Speed, voice and the read-aloud setting are saved and read back.'],
   weather:['local-utilities','read','low',['web.weather'],{op:choice(['forecast','home']),day:choice(['today','tomorrow','week']),question:choice(['general','rain','snow','temperature']),part:choice(['morning','afternoon','evening','night']),place:string(60)},['op'],'Reads the forecast from Open-Meteo. Only the place name and its coordinates are sent.'],
-  media:['local-utilities','execute','low',['media.keys'],{key:choice(MEDIA_KEYS)},['key'],'Sends a media key. Windows does not confirm what the player did, so the result is a handoff.'],
-  'now-playing':['local-utilities','read','low',['windows.titles'],{},[],'Reads Spotify, VLC and media browser-tab window titles. Nothing is recorded.'],
+  media:['local-utilities','execute','low',['media.keys'],{key:choice(MEDIA_KEYS),app:choice(MEDIA_APPS)},['key'],'Controls the player through Windows’ media session and reads its state back; falls back to a media key (a handoff) only when Windows’ media sessions are unavailable.'],
+  'now-playing':['local-utilities','read','low',['windows.titles'],{},[],'Reads the title and artist players share with Windows, then Spotify, VLC and media browser-tab window titles. Nothing is recorded.'],
   stopwatch:['local-utilities','execute','low',['stopwatch'],{op:choice(STOPWATCH_OPS)},['op'],'Stopwatch state is kept in Talby while it runs and read back for each answer.'],
   'mic-off':['local-utilities','execute','low',['microphone.pause'],{},[],'Stop the local audio worker; this does not change Windows microphone policy.'],
   'folder-connections':['local-files','read','low',['folders.grants.read'],{},[],'Read grants only for the current local or verified account scope.'],
@@ -102,7 +102,7 @@ const resultSchema=freeze({type:'object',required:['message','kind'],additionalP
   message:string(100000),kind:string(40),saved:{type:'boolean'},committed:{type:'boolean'},commitMessage:string(1000),
   evidence:{type:'object',additionalProperties:false,required:['state','method'],properties:{
     state:choice(['verified','handoff','partial','unchanged']),
-    method:choice(['wiktionary','chrome-tab-read-back','history-scan','bookmark-scan','system-read-back','system-lock-event','system-settings-uri','win32-window','win32-window-state','win32-foreground','win32-geometry','spotify-session','spotify-uri','browser-url-handoff','timer-read-back','local-state','clipboard-read-back','open-meteo','media-key','speech-started','start-menu-scan','built-in-check','spotify-search-results','chrome-page-load','chrome-current-page','file-read-back','windows-ocr','uia-read-back','uia-dispatch','shell-launch','shell-open-folder','shell-open-file','wikipedia-sources','power-command']),
+    method:choice(['wiktionary','chrome-tab-read-back','history-scan','bookmark-scan','system-read-back','system-lock-event','system-settings-uri','win32-window','win32-window-state','win32-foreground','win32-geometry','spotify-session','media-session','spotify-uri','browser-url-handoff','timer-read-back','local-state','clipboard-read-back','open-meteo','media-key','speech-started','start-menu-scan','built-in-check','spotify-search-results','chrome-page-load','chrome-current-page','file-read-back','windows-ocr','uia-read-back','uia-dispatch','shell-launch','shell-open-folder','shell-open-file','wikipedia-sources','power-command']),
     checks:windowChecks
   }},
   visual:{type:'object',additionalProperties:false,required:['values','rows','columns'],properties:{values:{type:'array',maxItems:6,items:{type:'number',minimum:0,maximum:1}},rows:integer(0,1000000),columns:integer(0,1000000)}}
@@ -162,7 +162,7 @@ const requiredEvidence={
   'screen-text':[['verified','windows-ocr'],['unchanged','windows-ocr'],['verified','clipboard-read-back']],
   files:[['verified','file-read-back'],['handoff','file-read-back']],
   task:[['verified','local-state'],['unchanged','local-state']],recurring:[['verified','local-state'],['unchanged','local-state']],snippet:[['verified','local-state'],['verified','clipboard-read-back']],
-  weather:[['verified','open-meteo'],['verified','local-state']],speak:[['verified','local-state'],['verified','speech-started']],briefing:[['verified','local-state']],schedule:[['verified','local-state'],['unchanged','local-state']],'clip-history':[['verified','local-state'],['unchanged','local-state'],['verified','clipboard-read-back']],'app-search':[['verified','start-menu-scan'],['unchanged','start-menu-scan'],['verified','built-in-check']],media:[['handoff','media-key']],'now-playing':[['verified','win32-window-state']],
+  weather:[['verified','open-meteo'],['verified','local-state']],speak:[['verified','local-state'],['verified','speech-started']],briefing:[['verified','local-state']],schedule:[['verified','local-state'],['unchanged','local-state']],'clip-history':[['verified','local-state'],['unchanged','local-state'],['verified','clipboard-read-back']],'app-search':[['verified','start-menu-scan'],['unchanged','start-menu-scan'],['verified','built-in-check']],media:[['handoff','media-key'],['verified','media-session'],['unchanged','media-session'],['handoff','media-session']],'now-playing':[['verified','win32-window-state'],['verified','media-session']],
   'spotify-media':[['verified','spotify-session'],['handoff','spotify-session']],
   'spotify-find':[['verified','spotify-session'],['handoff','spotify-uri'],['partial','spotify-uri'],['partial','spotify-search-results']],
   'desktop-focus':[['verified','win32-foreground']],
