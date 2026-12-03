@@ -95,3 +95,18 @@ test('the pill shows the song Windows confirmed',()=>{
   assert.deepEqual(m('Now playing in Chrome: “Lo-fi beats” by YouTube.\nPaused in Spotify: “Song One”.'),{type:'media',caption:'YouTube',title:'Lo-fi beats',playing:true});
   assert.equal(m('Now playing “Song Two” in Spotify.').title,'Song Two');
 });
+
+test('“find a playlist for studying” searches music in the person’s player, never files or the AI',()=>{
+  const {rememberPlayer,playerFollowup}=require('../src/core/player-followup.cjs');
+  for(const [phrase,query] of [['Find a playlist for studying.','playlist for studying'],['Search for music to focus to','music to focus to'],['Find some jazz music','jazz music'],
+    ['Recommend a chill playlist','chill playlist'],['Get some songs like Bohemian Rhapsody','songs like Bohemian Rhapsody']]){
+    const intent=interpretRequest(phrase);assert.equal(intent.clarification?.kind,'player',phrase);
+    assert.deepEqual(rememberPlayer({text:phrase,intent,preferred:'spotify'}).intent,{type:'spotify-find',query,play:true},phrase+' (Spotify remembered)');
+    assert.deepEqual(playerFollowup(intent.clarification.slots.request,'YouTube',[]),{type:'search',site:'youtube',query},phrase+' (YouTube)');
+  }
+  assert.deepEqual(interpretRequest('Find lofi in Spotify'),{type:'spotify-find',query:'lofi',play:true},'a named player skips the question');
+  assert.equal(interpretRequest('Find a playlist for studying on YouTube').site,'youtube');
+  assert.equal(interpretRequest('Find my music folder').type,'files');assert.equal(interpretRequest('Find songs.xlsx').type,'files');
+  assert.equal(interpretRequest('Search for flights to Paris').type,'search','not every search is music');
+  assert.deepEqual(playerFollowup('Play some music','spotify',[]),{type:'spotify-media',action:'play'},'“some music” just resumes');
+});

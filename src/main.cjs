@@ -858,7 +858,9 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
     if(intent.type==='screenshot'){runtime.set('executing','Taking the screenshot…');return takeScreenshot(intent,{capturer:desktopCapturer,screen,dir:path.join(app.getPath('pictures'),'Screenshots'),
       // Talby's own windows step aside for the capture and come back afterwards.
       hideTalby:async()=>{const shown=[main,pill].filter(w=>w&&!w.isDestroyed()&&w.isVisible());shown.forEach(w=>w.setOpacity(0));await new Promise(r=>setTimeout(r,180));return async()=>shown.forEach(w=>{if(!w.isDestroyed())w.setOpacity(1);});},
-      windowsFor:async name=>{if(!systemHost?.available)return null;const want=processesFor(name);const {windows=[]}=await systemHost.call({action:'apps'},{signal,timeout:3000});return windows.filter(w=>w.pid!==process.pid&&want.processes.includes(String(w.app).toLowerCase())).map(w=>({handle:w.handle,label:want.label,width:w.width,height:w.height}));}});}
+      windowsFor:async name=>{if(!systemHost?.available)return null;const want=processesFor(name);
+        // If Windows is slow to list its windows, match the window by its title instead of failing the capture.
+        let windows=[];try{({windows=[]}=await systemHost.call({action:'apps'},{signal,timeout:3000}));}catch(error){if(error.cancelled)throw error;return null;}return windows.filter(w=>w.pid!==process.pid&&want.processes.includes(String(w.app).toLowerCase())).map(w=>({handle:w.handle,label:want.label,width:w.width,height:w.height}));}});}
     if(intent.type==='window'){if(!systemHost)throw new Error('App window control is unavailable.');runtime.set('executing',intent.op==='list'?'Checking your open apps…':'Updating the app window…');return runWindowAction(intent,{host:systemHost,signal,remembered:rememberedWindow(signal),talbyPid:process.pid});}
     throw new Error('Unsupported local action.');
 }
@@ -2248,6 +2250,14 @@ app.whenReady().then(async()=>{
           aiCheck('“Summarize the transcript I copied and extract the decisions” names the decision from the meeting (CAT-A174)',r,r.local&&/dark theme/i.test(r.text));
           r=await ask('List every task and its assigned owner in what I copied.',meeting);
           aiCheck('“List every task and its assigned owner in what I copied” pairs each task with its owner (CAT-A175)',r,r.local&&/Anna/.test(r.text)&&/Ben/.test(r.text)&&/login/i.test(r.text)&&/Chris/.test(r.text)&&/demo room/i.test(r.text));
+          // “Create meeting notes from what I copied as a Word document” writes a real .docx from the copied transcript (CAT-A173).
+          {const notesRoot=path.join(app.getPath('userData'),'Meeting notes check');fs.mkdirSync(notesRoot,{recursive:true});
+            const notesFolder=await folderAccess.connect(memoryScope(),{root:notesRoot,name:'Meeting Notes',mode:'create'});
+            try{r=await ask('Create meeting notes from what I copied as a Word document.',meeting);
+              const saved=fs.readdirSync(notesRoot).filter(f=>f.endsWith('.docx'));
+              const text=saved.length===1?extractDocumentText('.docx',fs.readFileSync(path.join(notesRoot,saved[0]))):'';
+              aiCheck(`“Create meeting notes from what I copied as a Word document” saves a real .docx with the decisions and owners (CAT-A173) · ${saved[0]||'no file'}`,{...r,text:text||r.text},r.local&&/Saved as Meeting Notes\//.test(r.text)&&/dark theme/i.test(text)&&/Anna/.test(text)&&/Ben/.test(text)&&/login/i.test(text));}
+            finally{await folderAccess.revoke(memoryScope(),notesFolder.id).catch(()=>{});}}
           r=await ask('Explain what I copied in simple words.','The API rate limiter uses a token bucket: each client gets 100 tokens per minute, every request consumes one token, and when the bucket is empty further requests are rejected with HTTP 429 until tokens refill.');
           aiCheck('“Explain what I copied in simple words” explains the copied text plainly (CAT-A099)',r,r.local&&/100/.test(r.text)&&/minute/i.test(r.text));
           const brief='Backups: keep three copies, on two kinds of storage, with one copy off-site.';
