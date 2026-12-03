@@ -38,7 +38,7 @@ function greekToEnglish(text){
   let t=' '+text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   // Keep the casing of Latin names ("Notion") from the original.
   for(const [re,to] of GREEK)t=t.replace(re,to);
-  return t.replace(/\s+/g,' ').trim().replace(/[a-z][a-z0-9.+-]*/g,w=>{const m=new RegExp(`\\b${w.replace(/[.+]/g,'\\$&')}\\b`,'i').exec(text);return m&&!/^(?:research|compare|them|analyze|prepare|spreadsheet|document|presentation|and|in|parallel)$/.test(w)?m[0]:w;});
+  return t.replace(/\s+/g,' ').trim().replace(/[a-z][a-z0-9.+-]*/g,w=>{const m=new RegExp(`\\b${w.replace(/[\\^$.*+?()[\]{}|-]/g,'\\$&')}\\b`,'i').exec(text);return m&&!/^(?:research|compare|them|analyze|prepare|spreadsheet|document|presentation|and|in|parallel)$/.test(w)?m[0]:w;});
 }
 function parseWorkstreams(text){
   if(typeof text!=='string')return null;
