@@ -80,6 +80,14 @@
     "offline": true
   },
   {
+    "id": "dictionary",
+    "title": "Teach Talby a word",
+    "example": "Add Kubernetes to my dictionary",
+    "greek": "Πρόσθεσε το Kubernetes στο λεξικό μου",
+    "permission": "Change your dictation dictionary",
+    "offline": true
+  },
+  {
     "id": "recycle-bin",
     "title": "Open the Recycle Bin",
     "example": "Open the Recycle Bin",

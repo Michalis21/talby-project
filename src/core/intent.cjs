@@ -35,6 +35,7 @@ const {parseSpotifyLookup,parseSpotifyFollowup,spotifyQuery,mediaActions}=requir
 const {appNames,appKey}=require('./app-catalog.cjs');
 const {webAddress,knownFolder,plausibleAppName,KNOWN_FOLDERS}=require('./open-anything.cjs');
 const {parseEverydayExtras,validateEverydayStep}=require('./everyday-extras.cjs');
+const {parseDictionaryCommand,validateDictionaryStep}=require('./dictionary-learning.cjs');
 const {parseKeyCommand,validateKeyStep,parseClickCommand,validateClickStep,parseNumbersCommand,validateNumbersStep}=require('./key-press.cjs');
 const WEBSITES = Object.freeze({youtube:'https://www.youtube.com/', 'youtube analytics':'https://studio.youtube.com/', spotify:'https://open.spotify.com/', google:'https://www.google.com/', gmail:'https://mail.google.com/', calendar:'https://calendar.google.com/', notion:'https://www.notion.so/',
   // Everyday sites people open by name. Apps that also have a website (Discord, Teams…) open the installed app first.
@@ -181,6 +182,8 @@ function parseIntent(raw) {
   // "Go to the top" is scrolling, not an app called Top.
   {const k=/^(?:go to|jump to|scroll to) (?:the )?(?:top|bottom|start|beginning|end)(?: of (?:the|this) page)?[.!]?$/i.test(raw.trim().replace(/^(?:hey |ok |okay )?talby[,!]?\s*/i,'').replace(/\s+please$/i,''))?parseKeyCommand('go to the '+(/bottom|end/i.test(raw)?'bottom':'top')):null;if(k)return validateKeyStep(k);}
   const desktopCommand=parseDesktopCommand(clean);if(desktopCommand)return desktopCommand.type==='clarify'?desktopCommand:validateDesktopStep(desktopCommand);
+  // "Add Kubernetes to my dictionary": the spelling is kept exactly as written.
+  const dictionaryCommand=parseDictionaryCommand(clean);if(dictionaryCommand)return validateDictionaryStep(dictionaryCommand);
   // “Search X and open the first result” goes straight to the top result.
   const searchOpen=parseSearchOpen(clean);if(searchOpen)return searchOpen;
   const chromeSearch=parseChromeSearch(clean);if(chromeSearch)return chromeSearch;
@@ -371,6 +374,7 @@ function validatePlanStep(step) {
   const keyStep=validateKeyStep(step);if(keyStep)return keyStep;
   const clickStep=validateClickStep(step);if(clickStep)return clickStep;
   const numbersStep=validateNumbersStep(step);if(numbersStep)return numbersStep;
+  const dictionaryStep=validateDictionaryStep(step);if(dictionaryStep)return dictionaryStep;
   if(step.type==='address'&&typeof step.host==='string'){const a=webAddress(step.url||'');if(!a||a.host!==step.host||Object.keys(step).some(k=>!['type','host','url'].includes(k)))throw new Error('This web address is not valid.');return {type:'address',host:a.host,url:a.url};}
   if(step.type==='known-folder'&&Object.hasOwn(KNOWN_FOLDERS,step.folder)&&Object.keys(step).length===2)return {type:'known-folder',folder:step.folder};
   if(step.type==='start-app'&&typeof step.name==='string'&&plausibleAppName(step.name)&&Object.keys(step).length===2)return {type:'start-app',name:step.name.trim().slice(0,40)};

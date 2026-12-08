@@ -116,7 +116,7 @@ function syncClipHistoryTimer(){if(clipHistory.on&&!clipHistoryTimer){clipHistor
 const {stopwatchStep,humanDuration}=require('./core/everyday-commands.cjs');let stopwatchState=null;
 const {toGreek}=require('./core/reply-language.cjs');const {fromGreeklish}=require('./core/greeklish.cjs');const {secureFile}=require('./core/secure-file.cjs');let accountStore=null;let freeKeyFile=null;
 const freeKeyStore=()=>freeKeyFile||=secureFile({file:path.join(app.getPath('userData'),'free-ai.enc'),safeStorage,unavailable:'Secure storage is unavailable on this computer, so free AI was not connected.'});
-const {DictationSession,cleanDictation,normalizeDictionary,describeResult,dictationStyle,expandSnippet,terminalTypingError}=require('./core/dictation.cjs');const {runSiteFind,runBookmarkSearch,readBookmarks}=require('./core/site-finder.cjs');const {runHistorySearch,readHistory}=require('./core/browser-history.cjs');const {runTabTools}=require('./core/tab-tools.cjs');const {parseCorrection,planCorrection,describeCorrection,MAX_AGE_MS:CORRECTION_AGE_MS}=require('./core/dictation-corrections.cjs');const {reviewRequest,writeIntent,plainWriting,rewriteRequest,describeRewrite,styleRequest,styleIntent,styleLine,normalizeStyle,MAX_SELECTION,MIN_STYLE_WORDS}=require('./core/write-mode.cjs');const {watchHold,shortcutKey}=require('./core/hold-to-talk.cjs');
+const {DictationSession,cleanDictation,normalizeDictionary,describeResult,dictationStyle,expandSnippet,terminalTypingError}=require('./core/dictation.cjs');const {runSiteFind,runBookmarkSearch,readBookmarks}=require('./core/site-finder.cjs');const {runHistorySearch,readHistory}=require('./core/browser-history.cjs');const {runTabTools}=require('./core/tab-tools.cjs');const {parseCorrection,planCorrection,describeCorrection,findSwap,MAX_AGE_MS:CORRECTION_AGE_MS}=require('./core/dictation-corrections.cjs');const {learnFromCorrection,addEntry:addDictionaryEntry,removeEntry:removeDictionaryEntry}=require('./core/dictionary-learning.cjs');const {reviewRequest,writeIntent,plainWriting,rewriteRequest,describeRewrite,styleRequest,styleIntent,styleLine,normalizeStyle,MAX_SELECTION,MIN_STYLE_WORDS}=require('./core/write-mode.cjs');const {watchHold,shortcutKey}=require('./core/hold-to-talk.cjs');
 const desktopEvidence=require('./core/desktop-evidence.cjs');
 const {AgentPlans,compactCatalog,proposalSchema,parseProposal}=require('./core/agent-plan.cjs');const {explicitAction,writingRequest}=require('./core/command-request.cjs');const agentPlans=new AgentPlans();
 const {sourceDigest}=require('./core/build-identity.cjs');
@@ -689,6 +689,21 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       }});
     if(intent.type==='task'){const r=runTask(intent,{tasks:db.tasks,lastId:lastTaskId,now:new Date()});lastTaskId=r.lastId;const changed=JSON.stringify(r.tasks)!==JSON.stringify(db.tasks);if(changed)persistField('tasks',r.tasks);return {message:r.message,kind:'task',evidence:{state:changed?'verified':'unchanged',method:'local-state'}};}
     if(intent.type==='recurring'){const r=runRecurring(intent,{reminders:db.reminders,now:new Date()});const changed=JSON.stringify(r.reminders)!==JSON.stringify(db.reminders);if(changed)persistField('reminders',r.reminders);return {message:r.message,kind:'timer',evidence:{state:changed?'verified':'unchanged',method:'local-state'}};}
+    if(intent.type==='dictionary'){
+      const words=db.settings.dictationDictionary||[];
+      const line=e=>e.write+(e.heard?.length?` (heard as ${e.heard.join(', ')})`:'');
+      if(intent.op==='list')return {message:words.length?`Talby knows ${words.length} ${words.length===1?'word':'words'} and types them exactly like this:\n`+words.map((e,i)=>`${i+1}. ${line(e)}`).join('\n')+'\n\nSay “Forget the word …” to remove one.':'Your dictionary is empty. Say “Add Kubernetes to my dictionary”, or correct a word after dictating (“replace the last word with Kubernetes”) and Talby learns it.',kind:'dictionary',evidence:{state:'verified',method:'local-state'}};
+      const result=intent.op==='add'?addDictionaryEntry(words,{write:intent.word,heard:intent.heard||[]}):removeDictionaryEntry(words,intent.word);
+      if(intent.op==='add'&&result.full)throw Object.assign(new Error('Your dictionary has 200 words. That’s the limit; remove one first.'),{notStarted:true});
+      const changed=intent.op==='add'?result.added:result.removed>0;
+      if(!changed)return {message:intent.op==='add'?`“${result.entry?.write||intent.word}” is already in your dictionary.`:`“${intent.word}” isn’t in your dictionary. Say “Show my dictionary” to see the words.`,kind:'dictionary',evidence:{state:'unchanged',method:'local-state'}};
+      const next=normalizeDictionary(result.dictionary);
+      if(intent.op==='add'&&!next.some(e=>e.write===result.entry.write))throw Object.assign(new Error('A dictionary word can be up to 60 characters, without line breaks or angle brackets.'),{notStarted:true});
+      persistField('settings',{...db.settings,dictationDictionary:next});voice?.setHints(dictionaryHints());broadcast();
+      const saved=(db.settings.dictationDictionary||[]).some(e=>e.write.toLowerCase()===intent.word.toLowerCase());
+      if(saved!==(intent.op==='add'))throw new Error('Talby couldn’t save your dictionary. Try again.');
+      return {message:intent.op==='add'?`Added “${result.entry.write}” to your dictionary${result.existed?' with the new way it’s heard':''}. Talby will type it exactly like that when you dictate.`:`Removed “${intent.word}” from your dictionary.`,kind:'dictionary',evidence:{state:'verified',method:'local-state'}};
+    }
     if(intent.type==='snippet'){
       if(intent.op==='list')return {message:db.snippets.length?'Your snippets:\n'+db.snippets.map((s,i)=>`${i+1}. ${s.name} (${s.text.length} characters)`).join('\n'):'You have no snippets yet. Copy some text and say “Save the copied text as my email intro snippet”.',kind:'snippet',evidence:{state:'verified',method:'local-state'}};
       const key=intent.name.normalize('NFC').toLowerCase(),found=db.snippets.find(s=>s.name.normalize('NFC').toLowerCase()===key);
@@ -1186,7 +1201,8 @@ async function deliverDictation(event){
     const style=session.mode==='write'?'prose':dictationStyle(session.target);
     const {text,changes}=cleanDictation(event.text,{language:event.language==='el'?'el':'en',dictionary:db.settings.dictationDictionary,style});
     // "Scratch that" or "replace the last word with Thursday" corrects what Talby just typed there.
-    const correction=parseCorrection(text);if(correction&&correctable(session.target))return await deliverCorrection(session,correction);
+    // "Replace cuban eighties with Kubernetes" is a correction only when those words are in what Talby typed.
+    const correction=parseCorrection(text);if(correction&&correctable(session.target)&&(correction.op!=='swap'||findSwap(dictation.typed.text,correction)))return await deliverCorrection(session,correction);
     if(session.mode==='write')return await deliverWriting(session,text);
     if(!text)return dictationStatus('No words were captured, so nothing was typed.');
     // "Insert my email intro snippet" types the saved snippet text instead of the words.
@@ -1276,7 +1292,18 @@ async function deliverCorrection(session,correction){
     else await keys('delete');
   }catch(error){return dictationStatus(error.message+(error.mayHaveRun?'':' Nothing was changed.'),'error');}
   dictation.typed={...dictation.typed,text:plan.after,at:Date.now()};if(plan.after)dictation.remember(plan.after);
-  dictationStatus(describeCorrection(correction,{target,words:plan.words}));
+  dictationStatus(describeCorrection(correction,{target,words:plan.words})+learnCorrection(correction,plan));
+}
+// A corrected name or term (a sound-alike, or new capitals) goes into the dictation dictionary,
+// so Talby types it right next time. Returns the sentence to add to the status, or ''.
+function learnCorrection(correction,plan){
+  if(!(correction.op==='swap'||(correction.op==='replace'&&correction.unit==='word'))||!plan.old||!plan.text)return '';
+  const learned=learnFromCorrection(plan.old,plan.text,{atSentenceStart:plan.sentenceStart});if(!learned)return '';
+  const result=addDictionaryEntry(db.settings.dictationDictionary||[],learned);if(!result.added)return '';
+  const previous=db.settings;db.settings={...previous,dictationDictionary:normalizeDictionary(result.dictionary)};
+  try{save();}catch{db.settings=previous;return '';}
+  voice?.setHints(dictionaryHints());broadcast();
+  return ` Talby learned “${learned.write}” and will type it that way next time (say “forget the word ${learned.write}” to undo).`;
 }
 async function saveWritingStyle(session){
   if(!runtime.controller)runtime.set('executing','Reading your sample in '+(session.target.app?require('./core/window-control.cjs').labelFor(session.target.app):'the active app')+'…');broadcast();
