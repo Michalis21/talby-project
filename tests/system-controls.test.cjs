@@ -164,3 +164,10 @@ test('the first helper call waits for a cold Windows start, later calls keep the
   await assert.rejects(host.call({action:'status'}),/did not respond in time/);
   delay=0;assert.deepEqual(await host.call({action:'status'}),{done:true});
 });
+test('a caller’s own short limit still gets the cold-start allowance on the first call',async()=>{
+  const {dir,manifest}=helperDir();
+  let delay=60;const slow=(binary,args,options)=>{const child=fakeSpawn({ok:true,data:{done:true}})(binary,args,options);const end=child.stdin.end;child.stdin.end=data=>setTimeout(()=>end(data),delay);return child;};
+  const host=new SystemHost({resources:dir,manifest,platform:'win32',arch:'x64',spawnProcess:slow,timeout:30,coldTimeout:500});
+  assert.deepEqual(await host.call({action:'apps'},{timeout:20}),{done:true});
+  await assert.rejects(host.call({action:'apps'},{timeout:20}),/did not respond in time/);
+});

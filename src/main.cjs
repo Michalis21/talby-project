@@ -826,6 +826,10 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       const message=op==='pause'?`Paused ${name(saved)} with ${leftText} left. Say “resume the timer” to continue.`:op==='resume'?`Resumed ${name(saved)}. ${leftText} left.`:`Added ${intent.minutes} ${intent.minutes===1?'minute':'minutes'} to ${name(saved)}. ${leftText} left.`;
       return {message,kind:'timer',committed:true,commitMessage:'The timer change was saved before cancellation completed.',evidence:{state:'verified',method:'timer-read-back'}};
     }
+    // "Stop the alarm" right after one went off means that alarm, which has already finished:
+    // never cancel tomorrow's alarm by mistake.
+    if(intent.type==='timer-cancel'&&intent.alarm===true&&!intent.all&&db.timers.some(t=>t.fired&&/^(?:Alarm|Ξυπνητήρι)(?: \(|$)/.test(t.label||'')&&Date.now()-t.due>=0&&Date.now()-t.due<120000))
+      return {message:'That alarm has already gone off, so nothing is ringing. Your other alarms are unchanged.',kind:'timer',committed:false,evidence:{state:'unchanged',method:'local-state'}};
     if(intent.type==='timer-cancel'){const alarm=intent.alarm===true,active=db.timers.filter(t=>!t.fired&&(!alarm||/^(?:Alarm|Ξυπνητήρι)(?: \(|$)/.test(t.label||'')));if(!active.length)return {message:alarm?'No alarms are set.':'No active timers or reminders to cancel.',kind:'timer',evidence:{state:'unchanged',method:'local-state'}};if(!intent.all&&active.length>1)return {message:alarm?'There are '+active.length+' alarms set. Choose one from Timers & Actions, or say “Cancel all alarms”.':'There are '+active.length+' active timers. Choose one from Timers & Actions, or say “Cancel all timers”.',kind:'clarify'};const ids=new Set((intent.all?active:[active[0]]).map(t=>t.id));saveTimers(db.timers.filter(t=>!ids.has(t.id)));return {message:alarm?(ids.size===1?((at)=>at?'Alarm for '+at+' cancelled.':'Alarm cancelled.')(String(active[0].label).match(/\((\d{2}:\d{2})\)/)?.[1]):ids.size+' alarms cancelled.'):ids.size+' timer'+(ids.size===1?'':'s')+' cancelled.',kind:'timer',committed:true,commitMessage:'The timer changes were saved before cancellation completed.',evidence:{state:'verified',method:'timer-read-back'}};}
     if(intent.type==='search'){
       if(intent.browser==='talby-chrome')return searchChrome(intent.query,{browser:browserBridge,resource,signal,checkPermission});
@@ -851,7 +855,9 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
     if(intent.type==='screenshot'){runtime.set('executing','Taking the screenshot…');return takeScreenshot(intent,{capturer:desktopCapturer,screen,dir:path.join(app.getPath('pictures'),'Screenshots'),
       // Talby's own windows step aside for the capture and come back afterwards.
       hideTalby:async()=>{const shown=[main,pill].filter(w=>w&&!w.isDestroyed()&&w.isVisible());shown.forEach(w=>w.setOpacity(0));await new Promise(r=>setTimeout(r,180));return async()=>shown.forEach(w=>{if(!w.isDestroyed())w.setOpacity(1);});},
-      windowsFor:async name=>{if(!systemHost?.available)return null;const want=processesFor(name);const {windows=[]}=await systemHost.call({action:'apps'},{signal,timeout:3000});return windows.filter(w=>w.pid!==process.pid&&want.processes.includes(String(w.app).toLowerCase())).map(w=>({handle:w.handle,label:want.label,width:w.width,height:w.height}));}});}
+      windowsFor:async name=>{if(!systemHost?.available)return null;const want=processesFor(name);
+        // If Windows is slow to list its windows, match the window by its title instead of failing the capture.
+        let windows=[];try{({windows=[]}=await systemHost.call({action:'apps'},{signal,timeout:3000}));}catch(error){if(error.cancelled)throw error;return null;}return windows.filter(w=>w.pid!==process.pid&&want.processes.includes(String(w.app).toLowerCase())).map(w=>({handle:w.handle,label:want.label,width:w.width,height:w.height}));}});}
     if(intent.type==='window'){if(!systemHost)throw new Error('App window control is unavailable.');runtime.set('executing',intent.op==='list'?'Checking your open apps…':'Updating the app window…');return runWindowAction(intent,{host:systemHost,signal,remembered:rememberedWindow(signal),talbyPid:process.pid});}
     throw new Error('Unsupported local action.');
 }
