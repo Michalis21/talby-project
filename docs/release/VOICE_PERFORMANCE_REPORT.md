@@ -26,7 +26,7 @@ Measured in the real app on GitHub's windows-latest runner (4 vCPU, no GPU) with
 
 Two causes, both fixed: (1) with "auto" language, every request first ran a language-detection pass, a whole extra run of the model; English-only speakers (the default) now decode as English directly. (2) A "pause probe" decoded each short request once more while the person paused, and the final decode had to wait for it; probes now run only where a full decode takes about a second (GPU or a fast CPU).
 
-Smaller English models on the same clips, English decoding: base.en 0.8 s but 17 % word errors; distil-small.en 2.2 s, 3 % errors; small.en 2.5 s, 8 % errors; shipped turbo 2.5 s, 0 % errors. The shipped model stays: it is now as fast as the smaller ones and the most accurate. Still to do: a GPU and a typical laptop CPU on Mike's PC (A-4), and human voices.
+Smaller English models on the same clips, English decoding: base.en 0.8 s but 17 % word errors; distil-small.en 2.2 s, 3 % errors; small.en 2.5 s, 8 % errors; shipped turbo 2.5 s, 0 % errors. The shipped model stays: it is now as fast as the smaller ones and the most accurate. Search width does not matter any more (English with beam 1, 3 or 5: 2.5–2.6 s): almost all of the time is the model listening to the audio once, so the next gain needs a GPU, a faster CPU, or starting that work during the end-of-speech pause (about 0.6 s). Still to do: a GPU and a typical laptop CPU on Mike's PC (A-4), and human voices.
 
 ## Decisions
 
