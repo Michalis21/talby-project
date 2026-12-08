@@ -24,7 +24,7 @@ const {SystemHost,runSystemAction,SETTINGS:SYSTEM_SETTINGS,PAGES:SETTINGS_PAGES}
 // The only Windows Settings addresses Talby may open.
 const SETTINGS_URIS=new Set([...Object.values(SYSTEM_SETTINGS),...Object.values(SETTINGS_PAGES)].map(([uri])=>uri));
 const {runWindowAction,processesFor,findUserWindow}=require('./core/window-control.cjs');
-const {documentPrompt}=require('./core/document-ask.cjs');
+const {documentPrompt,documentPreview,documentCompare}=require('./core/document-ask.cjs');
 const {createImageCodec}=require('./core/image-codec.cjs');
 const {runSpeech,speakableText,languageOf,pickVoice,genderOf}=require('./core/speech-output.cjs');
 const {buildBriefing,planPrompt}=require('./core/planning.cjs');
@@ -44,7 +44,7 @@ function windowsStartAppIds({signal}={}){if(process.platform!=='win32')return Pr
 const START_MENU_DIRS=()=>[process.env.APPDATA&&path.join(process.env.APPDATA,'Microsoft','Windows','Start Menu','Programs'),process.env.ProgramData&&path.join(process.env.ProgramData,'Microsoft','Windows','Start Menu','Programs')];
 const {StartIndex,startEntries,runStartApp,KNOWN_FOLDERS}=require('./core/open-anything.cjs');
 const startIndex=new StartIndex({load:({signal}={})=>startEntries({dirs:START_MENU_DIRS(),startApps:windowsStartAppIds,signal})});
-const {deliverablePrompt,buildDeliverable,safeFileName,FORMATS:DELIVERABLE_FORMATS}=require('./core/deliverables.cjs');
+const {deliverablePrompt,buildDeliverable,safeFileName,FORMATS:DELIVERABLE_FORMATS}=require('./core/deliverables.cjs');const {runWorkstreams}=require('./core/workstreams.cjs');
 const {extractDocumentText}=require('./core/document-text.cjs');
 const {readZip}=require('./core/zip.cjs');
 const {runClipboardAction,unwrapAnswer}=require('./core/clipboard-tools.cjs');
@@ -116,7 +116,7 @@ function syncClipHistoryTimer(){if(clipHistory.on&&!clipHistoryTimer){clipHistor
 const {stopwatchStep,humanDuration}=require('./core/everyday-commands.cjs');let stopwatchState=null;
 const {toGreek}=require('./core/reply-language.cjs');const {fromGreeklish}=require('./core/greeklish.cjs');const {secureFile}=require('./core/secure-file.cjs');let accountStore=null;let freeKeyFile=null;
 const freeKeyStore=()=>freeKeyFile||=secureFile({file:path.join(app.getPath('userData'),'free-ai.enc'),safeStorage,unavailable:'Secure storage is unavailable on this computer, so free AI was not connected.'});
-const {DictationSession,cleanDictation,normalizeDictionary,describeResult,dictationStyle,expandSnippet,terminalTypingError}=require('./core/dictation.cjs');const {runSiteFind,runBookmarkSearch,readBookmarks}=require('./core/site-finder.cjs');const {runHistorySearch,readHistory}=require('./core/browser-history.cjs');const {runTabTools}=require('./core/tab-tools.cjs');const {parseCorrection,planCorrection,describeCorrection,MAX_AGE_MS:CORRECTION_AGE_MS}=require('./core/dictation-corrections.cjs');const {reviewRequest,writeIntent,plainWriting,rewriteRequest,describeRewrite,styleRequest,styleIntent,normalizeStyle,MAX_SELECTION,MIN_STYLE_WORDS}=require('./core/write-mode.cjs');const {watchHold,shortcutKey}=require('./core/hold-to-talk.cjs');
+const {DictationSession,cleanDictation,normalizeDictionary,describeResult,dictationStyle,expandSnippet,terminalTypingError}=require('./core/dictation.cjs');const {runSiteFind,runBookmarkSearch,readBookmarks}=require('./core/site-finder.cjs');const {runHistorySearch,readHistory}=require('./core/browser-history.cjs');const {runTabTools}=require('./core/tab-tools.cjs');const {parseCorrection,planCorrection,describeCorrection,MAX_AGE_MS:CORRECTION_AGE_MS}=require('./core/dictation-corrections.cjs');const {reviewRequest,writeIntent,plainWriting,rewriteRequest,describeRewrite,styleRequest,styleIntent,styleLine,normalizeStyle,MAX_SELECTION,MIN_STYLE_WORDS}=require('./core/write-mode.cjs');const {watchHold,shortcutKey}=require('./core/hold-to-talk.cjs');
 const desktopEvidence=require('./core/desktop-evidence.cjs');
 const {AgentPlans,compactCatalog,proposalSchema,parseProposal}=require('./core/agent-plan.cjs');const {explicitAction,writingRequest}=require('./core/command-request.cjs');const agentPlans=new AgentPlans();
 const {sourceDigest}=require('./core/build-identity.cjs');
@@ -311,6 +311,13 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   if(intent.type==='document-ask')intent=await documentRequest(intent,scope);
   if(intent.type==='deliverable')intent=deliverablePrompt(intent,{greek:/[\u0370-\u03ff]/.test(text)});
   if(intent.type==='plan-ask')intent=planPrompt({span:intent.span,tasks:db.tasks,reminders:db.reminders,greek:/[\u0370-\u03ff]/.test(text)});
+  // "Save what I copied as my writing style": the copied text is the sample, sent once to the AI; only its short description is kept.
+  if(intent.type==='style-save'){const sample=String(await clip.readText().catch(()=>'')||'').trim(),count=sample.split(/\s+/).filter(Boolean).length;
+    intent=count<MIN_STYLE_WORDS?{type:'clarify',message:`Copy at least ${MIN_STYLE_WORDS} words you wrote yourself, such as an email, then say “Save what I copied as my writing style”.${count?` What you copied has ${count}.`:''}`,clarification:{kind:'command'}}
+      :sample.length>MAX_SELECTION?{type:'clarify',message:'What you copied is longer than 4,000 characters. Copy one or two emails or paragraphs, then ask again.',clarification:{kind:'command'}}
+      :{...styleIntent(sample),saveStyle:{words:count}};}
+  // A saved writing style shapes emails, messages and posts asked for in the main box too, as it does in Write mode.
+  if(intent.type==='ai'&&!intent.fromWrite&&!intent.fromClipboard&&!intent.fromDocument&&!intent.fromTasks&&!intent.fromDeliverable&&db.settings.writingStyle?.text&&writingRequest(text))intent={...intent,text:intent.text+styleLine(db.settings.writingStyle.text)};
   if(intent.type==='listen'){
     if(db.settings.voiceEnabled===false)return {message:'Voice is off. Turn it on in Settings, then say “Start listening” again.'};
     setTimeout(()=>{try{activate(true);}catch{}},60);return {message:'Listening. Say your request.'};
@@ -417,6 +424,8 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       return complete('Open Access & extensions in Talby and turn on Chrome access. This opens Talby Chrome, where I can search, read a page, or save it as a PDF. “Search in Chrome” opens results in your regular Chrome.');
     }
     if(intent.type==='help')return complete('Here are the commands I can run locally:\n\n'+capabilities.map(c=>c.title+' — “'+c.example+'”').join('\n')+'\n\nFile tools ask you to choose a file or save location. Timers and reminders need Talby running; missed reminders appear when you reopen it. On-device AI answers short questions without sign-in. Cloud accounts are optional when that service is available.');
+    // A file preview or comparison was already computed locally from the connected folder.
+    if(intent.type==='document-result')return {...complete(intent.result.message,intent.result.kind),...intent.result};
     if(intent.type==='clarify'){
       const detail=intent.clarification||{kind:'command'};let question=intent.message,slots={...(detail?.requested?{requested:detail.requested}:{}),...(detail?.slots||{})},needsWindowAccess=detail.needsWindowAccess===true;
       if(detail?.kind==='desktop-split'){
@@ -502,7 +511,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
     }
     const answerChoice=answerRoute(intent.text,gateway.snapshot(),{mode:db.settings.routeMode,manualRoute:db.settings.manualRoute,localReady:localEngine()?.installed()===true,localWarm:localWarm()});
     // A request about copied text carries everything it needs, so earlier turns only slow it down.
-    const history=intent.fromWrite||intent.fromClipboard?[]:currentChat().messages.slice(0,-1).filter(m=>['ai','ai-local'].includes(m.kind));
+    const history=intent.fromWrite||intent.fromClipboard||intent.selfContained?[]:currentChat().messages.slice(0,-1).filter(m=>['ai','ai-local'].includes(m.kind));
     // The person's own free cloud AI: only for general, non-personal questions that are hard or that
     // no on-device AI can answer, never in
     // Local only or Manual, and never when Talby's own cloud already answers.
@@ -562,9 +571,9 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       trace({stage:'escalation',reason:'local-fallback',model:localTextModel.identifier});runtime.set('thinking','Continuing with on-device AI…');answer=await localAnswer(fallbackReason);
     }}
     else{runtime.set('thinking',localWarm()?'Thinking on your device…':'Starting on-device AI…');answer=await localAnswer();}
-    signal.throwIfAborted();if(intent.fromClipboard)answer=unwrapAnswer(answer);if(typeof intent.note==='string'&&intent.note)answer=`${answer}\n\n${intent.note}`;if(intent.deliver){runtime.set('executing','Saving the file…');answer=`${answer}\n\n${await saveDeliverable(intent.deliver,answer,signal)}`;}const answerMeta={route:kind==='ai'?'cloud':'local',...(kind==='ai-local'&&answerChoice.lowAccuracy?{lowAccuracy:true}:{}),...(kind==='ai'&&cloudRoute?{model:{label:cloudRoute.label,tier:cloudRoute.tier,escalated:cloudRoute.escalated}}:{})};
+    signal.throwIfAborted();if(intent.fromClipboard)answer=unwrapAnswer(answer);if(intent.saveStyle)answer=storeWritingStyle(answer,intent.saveStyle.words);if(typeof intent.note==='string'&&intent.note)answer=`${answer}\n\n${intent.note}`;if(intent.deliver){runtime.set('executing','Saving the file…');answer=`${answer}\n\n${await saveDeliverable(intent.deliver,answer,signal)}`;}const answerMeta={route:kind==='ai'?'cloud':'local',...(kind==='ai-local'&&answerChoice.lowAccuracy?{lowAccuracy:true}:{}),...(kind==='ai'&&cloudRoute?{model:{label:cloudRoute.label,tier:cloudRoute.tier,escalated:cloudRoute.escalated}}:{})};
     lastRouting=kind==='ai'&&cloudRoute?{...cloudRoute,at:Date.now()}:{route:'local',label:localEngine()===ollama?ollama.label()+' on this PC':'On this PC',at:Date.now()};if(streamMessage){Object.assign(streamMessage,answerMeta);streamMessage.kind=kind;streamMessage.text=answer;streamMessage.status='completed';streamMessage.revision++;streamMessage.updatedAt=Date.now();save();broadcast();return {message:answer,kind,messageId:streamMessage.id,...answerMeta};}const done=complete(answer,kind),stored=currentChat()?.messages.find(m=>m.id===done.messageId);if(stored){Object.assign(stored,answerMeta);save();}return {...done,...answerMeta};
-  },{taskId,kind:intent.type==='blocked'?'task':intent.type,scope,conversationId:db.active,actions:taskActions});taskOutcome=taskResult.awaitingClarification?'waiting':'success';traceOutcome=traceOutcome||taskResult.evidence?.state||(taskOutcome==='waiting'?'waiting':intent.type==='ai'?'answered':'completed');if(continuing&&taskOutcome==='success'){currentChat().pendingClarification=null;save();broadcast();}return taskResult;}catch(e){e.commandAdmitted=true;if(e.cancelled===true||e.message==='Task cancelled.')taskOutcome='cancelled';else if(e.needsInput===true)taskOutcome='waiting';stopReason=e.reason||(intent.type==='ai'&&taskOutcome==='failed'?'provider-failure':failureReason(e,'execution'));traceOutcome=traceOutcome||(taskOutcome==='failed'&&e.mayHaveRun===true?'uncertain':taskOutcome);// An answer cut off mid-stream already shows its words marked as interrupted, so no second bubble repeats it.
+  },{taskId,kind:['blocked','document-result'].includes(intent.type)?'task':intent.type,scope,conversationId:db.active,actions:taskActions});taskOutcome=taskResult.awaitingClarification?'waiting':'success';traceOutcome=traceOutcome||taskResult.evidence?.state||(taskOutcome==='waiting'?'waiting':intent.type==='ai'?'answered':'completed');if(continuing&&taskOutcome==='success'){currentChat().pendingClarification=null;save();broadcast();}return taskResult;}catch(e){e.commandAdmitted=true;if(e.cancelled===true||e.message==='Task cancelled.')taskOutcome='cancelled';else if(e.needsInput===true)taskOutcome='waiting';stopReason=e.reason||(intent.type==='ai'&&taskOutcome==='failed'?'provider-failure':failureReason(e,'execution'));traceOutcome=traceOutcome||(taskOutcome==='failed'&&e.mayHaveRun===true?'uncertain':taskOutcome);// An answer cut off mid-stream already shows its words marked as interrupted, so no second bubble repeats it.
     if(e.shownInterrupted!==true)addMessage('assistant',e.message,e.needsInput===true?'action-needed':'error');if(e.needsInput===true)showPill();broadcast();throw e;}
   finally{trace({stage:'finished',outcome:traceOutcome||taskOutcome,reason:stopReason,elapsedMs:performance.now()-started});latencyLog.record({kind:latencyKind(intent.type),route:intent.type==='ai'&&taskOutcome==='success'?(lastRouting?.provider==='openrouter'?'free':lastRouting?.route==='cloud'?'cloud':'local'):'none',source,ms:performance.now()-entered,firstWordMs:firstWordAt===null?null:firstWordAt-entered,outcome:taskOutcome});if(taskOutcome!=='waiting'&&scope&&personalMemory&&personal?.enabled&&!['preference','help','clarify','blocked','calculation'].includes(intent.type)){const writing=personalMemory.record(scope,{id:taskId,kind:intent.type==='ai'?'ai':'tool',outcome:intent.type==='ai'&&taskOutcome==='success'?'answered':taskOutcome,steps:intent.type==='plan'?intent.steps:[intent],shortcutId:learned?.id,durationMs:performance.now()-started,source:learned?'shortcut':source,category:taskOutcome==='failed'?(intent.type==='ai'?'inference':'tool'):taskOutcome==='cancelled'?'cancelled':null}).catch(()=>{memoryWarning='The task finished, but its learning signal could not be saved.';}).finally(()=>{memoryWrites.delete(writing);broadcast();});memoryWrites.add(writing);}activeTaskId=null;if(activationEpoch===voiceEpoch){voice?.send({type:'resume'});broadcast();}}
 }
@@ -752,6 +761,8 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
         if(normalizeMode(db.settings.routeMode)!=='local'&&freeCloud?.usable()===true){try{return (await freeCloud.ask(prompt,[],signal)).answer;}catch(error){if(signal.aborted)throw error;}}
         if(localEngine()?.installed()===true){const answer=await localEngine().ask(prompt,[],signal,{},()=>{});noteLocalUse();return answer;}
         return null;}});}
+    // "Research A and B, compare them, and prepare a document": sources for every workstream at once, one cited file.
+    if(intent.type==='workstreams')return runWorkstreams(intent,{fetch:(url,options)=>net.fetch(url,options),signal,progress:text=>runtime.set('executing',text),save:saveDeliverable,ask:askOwnAI});
     if(intent.type==='research'){runtime.set('executing','Reading the sources…');
       return runResearch(intent,{fetch:(url,options)=>net.fetch(url,options),signal,saveReport:saveResearchFile,ask:async(prompt,{signal})=>{
         runtime.set('executing',intent.mode==='report'?'Writing your report with citations…':'Writing your brief with citations…');
@@ -983,20 +994,35 @@ async function renderSvg(svg,{width,height}){
   try{await win.loadURL('data:image/svg+xml;base64,'+Buffer.from(svg,'utf8').toString('base64'));await new Promise(r=>setTimeout(r,150));return (await win.webContents.capturePage({x:0,y:0,width,height})).toPNG();}
   finally{if(!win.isDestroyed())win.destroy();}
 }
+const deliverablesDir=()=>smokeMode?path.join(app.getPath('userData'),'smoke-documents'):path.join(app.getPath('documents'),'Talby documents');
+// The person's own AI for a prompt built from public sources: their free cloud when allowed, else on this PC; null when neither is available.
+async function askOwnAI(prompt,{signal}){
+  if(normalizeMode(db.settings.routeMode)!=='local'&&freeCloud?.usable()===true){try{return (await freeCloud.ask(prompt,[],signal)).answer;}catch(error){if(signal.aborted)throw error;}}
+  if(localEngine()?.installed()===true){const answer=await localEngine().ask(prompt,[],signal,{},()=>{});noteLocalUse();return answer;}
+  return null;
+}
+// Writes a new file in dir: "Plan.docx", then "Plan (2).docx" and so on, never replacing one.
+async function saveNewFile(dir,name,data){
+  await fs.promises.mkdir(dir,{recursive:true});
+  const ext=path.extname(name),stem=name.slice(0,name.length-ext.length);
+  for(let i=1;i<=50;i++){
+    const file=path.join(dir,i===1?name:`${stem} (${i})${ext}`);
+    try{await fs.promises.writeFile(file,data,{flag:'wx'});return {path:file,name:path.basename(file)};}catch(error){if(error.code==='EEXIST')continue;throw error;}
+  }
+  throw new Error('There are already 50 files with that name in Documents › Talby documents.');
+}
 // Saves an AI-written Word, Excel or PowerPoint file: into the one connected folder that
-// allows new files (or the folder named), otherwise where the person chooses. Never replaces
-// a file without the person confirming it in the Save dialog. Returns a line for the answer.
+// allows new files (or the folder named), otherwise Documents\Talby documents. Never replaces
+// a file. Returns a line for the answer.
 async function saveDeliverable(deliver,answer,signal){
   let built;try{built=buildDeliverable(deliver,answer);if(built.html)built.data=await htmlToPdf(built.html,signal);}catch(error){return `No file was saved: ${error.message}`;}
   const base=safeFileName(built.title)+built.ext;let target,label,folderSave=false;
   const scope=memoryScope();
   if(scope&&folderAccess){try{const folder=await fileOps().folderFor(scope,deliver.folder,'create');const name=await fileOps().saveNew(scope,folder.root,base,built.data);target=path.join(folder.root,name);label=`${folder.label}/${name}`;folderSave=true;}catch(error){if(deliver.folder)return `No file was saved: ${error.message}`;}}
+  // No folder allows new files: save straight to Documents\Talby documents as a new file, with no Save window to answer.
   if(!folderSave){
-    if(smokeMode)return 'No file was saved (no folder allows new files).';
-    main.show();const pick=await dialog.showSaveDialog(main,{title:`Save your ${DELIVERABLE_FORMATS[deliver.format]}`,defaultPath:path.join(app.getPath('documents'),base),filters:[{name:DELIVERABLE_FORMATS[deliver.format],extensions:[built.ext.slice(1)]}]});
-    if(pick.canceled||!pick.filePath)return 'No file was saved because you closed the Save window. Ask again to save it.';
-    target=pick.filePath.toLowerCase().endsWith(built.ext)?pick.filePath:pick.filePath+built.ext;
-    await fs.promises.writeFile(target,built.data);label=target;
+    try{const saved=await saveNewFile(deliverablesDir(),base,built.data);target=saved.path;label=smokeMode?saved.name:`Documents › Talby documents › ${saved.name}`;}
+    catch(error){return `No file was saved: ${error.message}`;}
   }
   signal?.throwIfAborted();
   // Read the file back and open it the way Talby reads documents, to be sure it is valid.
@@ -1010,7 +1036,10 @@ async function saveDeliverable(deliver,answer,signal){
 async function documentRequest(intent,scope){
   if(!scope||!folderAccess)return {type:'clarify',message:'Wait for a verified profile before using connected folders.',clarification:{kind:'command'}};
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
-  try{runtime.set('executing',`Reading ${intent.name}…`);const file=await fileOps().readNamed(scope,intent,controller.signal);return documentPrompt(intent,file);}
+  try{runtime.set('executing',`Reading ${intent.name}…`);const file=await fileOps().readNamed(scope,intent,controller.signal);
+    if(intent.op==='preview')return {type:'document-result',result:documentPreview(file)};
+    if(intent.op==='compare')return {type:'document-result',result:documentCompare(file,await fileOps().readNamed(scope,{name:intent.other,folder:intent.folder},controller.signal))};
+    return documentPrompt(intent,file);}
   catch(error){return {type:'clarify',message:controller.signal.aborted?`Reading ${intent.name} took too long.`:String(error?.message||'That file couldn’t be read.'),clarification:{kind:'command'}};}
   finally{clearTimeout(timer);if(!runtime.controller)runtime.set('idle','Ready when you are');}
 }
@@ -1172,6 +1201,14 @@ async function saveWritingStyle(session){
   const previous=db.settings;db.settings={...previous,writingStyle:{text,words,at:Date.now()}};
   try{save();}catch(error){db.settings=previous;return dictationStatus('Talby couldn’t save your writing style. '+error.message,'error');}
   dictationStatus(`Saved your writing style from ${words} words. Write mode now writes like you: ${text}`);
+}
+// The main-box version: the AI's description of the copied sample becomes the saved style.
+function storeWritingStyle(answer,words){
+  const text=normalizeStyle(answer);
+  if(text.length<20)return 'The AI didn’t describe a style, so nothing was saved. Copy a longer sample and try again.';
+  const previous=db.settings;db.settings={...previous,writingStyle:{text,words,at:Date.now()}};
+  try{save();}catch(error){db.settings=previous;return 'Talby couldn’t save your writing style. '+error.message;}
+  return `Saved your writing style from ${words} words. Emails, messages and Write mode now sound like you: ${text}\n\nSay “Forget my writing style” to go back to a neutral voice.`;
 }
 function forgetWritingStyle(){
   if(!db.settings.writingStyle)return dictationStatus('There is no saved writing style.');
@@ -2016,6 +2053,14 @@ app.whenReady().then(async()=>{
       const restoredFolders=new FolderAccess({load:id=>folderVault.load(id),save:(id,data)=>folderVault.save(id,data)});
       assert('Folder grants persist through actual Windows encryption and reload',!permissionBytes.includes(Buffer.from(folderRoot))&&(await restoredFolders.view(memoryScope())).folders[0].id===granted.id);
       await command('List files in "Smoke Project"');assert('Folder-list command reads actual directory entries',currentChat().messages.at(-1).text.includes('report.csv'));
+      // Preview (CAT-A064) and compare (CAT-A080) a named file in the connected folder, with no AI.
+      fs.copyFileSync(path.join(app.getPath('userData'),'natural-report.pdf'),path.join(folderRoot,'report.pdf'));
+      fs.writeFileSync(path.join(folderRoot,'plan v1.txt'),'Launch plan\nPrice is 10 euro.\nShip on Monday.\nThanks');fs.writeFileSync(path.join(folderRoot,'plan v2.txt'),'Launch plan\nPrice is 12 euro.\nThanks\nInvite the press.');
+      let looked=performance.now();await command('Show me what’s inside report.pdf');const preview=currentChat().messages.at(-1).text;looked=Math.round(performance.now()-looked);
+      assert(`“Show me what’s inside report.pdf” shows its type, size and opening text from the connected folder (CAT-A064, ${looked} ms)`,/^report\.pdf · PDF · .+ words in Smoke Project/.test(preview)&&/One|Item|12/.test(preview));
+      looked=performance.now();await command('Compare plan v1.txt and plan v2.txt');const compared=currentChat().messages.at(-1).text;looked=Math.round(performance.now()-looked);
+      assert(`“Compare plan v1.txt and plan v2.txt” lists what changed, was added and was removed (CAT-A080, ${looked} ms)`,/^From plan v1\.txt to plan v2\.txt: 3 differences/.test(compared)&&compared.includes('“Price is 10 euro.” → “Price is 12 euro.”')&&compared.includes('Removed: “Ship on Monday.”')&&compared.includes('Added: “Invite the press.”'));
+      for(const name of ['report.pdf','plan v1.txt','plan v2.txt'])fs.rmSync(path.join(folderRoot,name));
       const secondTable=path.join(folderRoot,'second.tsv'),combinedPDF=path.join(app.getPath('userData'),'combined-verified.pdf');
       fs.writeFileSync(secondTable,'Name\tCount\nAlpha\t13\nBeta\t7');
       const foundFiles=await command('Find files matching ".tsv" in "Smoke Project"');
@@ -2309,6 +2354,8 @@ app.whenReady().then(async()=>{
             const finished=currentChat().messages.slice(before).some(m=>m.role==='assistant'&&m.status==='completed');
             r=await ask('Translate "thank you" into Spanish.');
             assert(`“Cancel that.” stops a long on-device answer within 3 s and the next request still answers (CAT-A005) · ${outcome} · stopped in ${stopS} s · next ${r.s} s`,outcome!=='finished'&&Number(stopS)<3&&!runtime.controller&&!commandPending&&!finished&&r.local&&/gracias/i.test(r.text));}
+          // Writing, plans and real Office files (src/dev/writing-smoke.cjs).
+          await require('./dev/writing-smoke.cjs')({command,currentChat,clipboard,settings:()=>db.settings,profile:app.getPath('userData'),assert});
           // Free cloud outage drills (AI-004): the real OpenRouter catalogue and a real refusal, then a network outage and a
           // stream cut mid-answer. Talby must finish on this PC with the same conversation, or keep the shown words and stop.
           {const {chooseModels,API:FREE_API}=require('./core/free-cloud.cjs'),realFetch=freeCloud.fetcher,saved={key:freeCloud.key,models:freeCloud.models,modelsAt:freeCloud.modelsAt};

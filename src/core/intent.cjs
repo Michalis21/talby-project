@@ -15,6 +15,7 @@ const {parseSpeechCommand,validateSpeechStep}=require('./speech-output.cjs');
 const {parsePlanning}=require('./planning.cjs');
 const {parseAppSearch,validateAppSearch}=require('./installed-apps.cjs');
 const {parseDeliverable,validateDeliverable}=require('./deliverables.cjs');
+const {parseWorkstreams,validateWorkstreams}=require('./workstreams.cjs');
 const {parseSchedule,validateScheduleStep}=require('./scheduled.cjs');
 const {parseSiteSearch,SITES:SEARCH_SITES}=require('./site-search.cjs');
 const {parseSearchOpen,canOpenTop}=require('./search-open.cjs');
@@ -183,6 +184,8 @@ function parseIntent(raw) {
   const control=sessionControl(clean);if(control==='typing')return {type:'help',topic:'typing'};if(control==='listen')return {type:'listen'};
   // “Forget my writing style” works from the main box too, not only in Write mode.
   if(styleRequest(clean)==='forget')return {type:'help',topic:'forget-style'};
+  // "Save what I copied as my writing style": the copied text is the sample (main.cjs reads it).
+  if(styleRequest(clean)==='save')return {type:'style-save'};
   const subject=normalize(clean);
   if(/^(?:how (?:can|do) (?:i|we)|πως)(?:\s|$)/.test(subject)&&/\bchrome\b/.test(subject)&&/permission|access|προσβαση/.test(subject)){
     return {type:'help',topic:'chrome'};
@@ -192,6 +195,8 @@ function parseIntent(raw) {
     return {type:'help',topic:'dictation'};
   const browserCommand=parseBrowserCommand(clean,WEBSITES);if(browserCommand)return browserCommand.type==='clarify'?browserCommand:validateBrowserStep(browserCommand);
   const folderCommand=parseFolderCommand(clean);if(folderCommand)return folderCommand.type==='clarify'?folderCommand:validateFolderStep(folderCommand);
+  // "Research A and B, compare them, and prepare a document": several steps into one file.
+  const streams=parseWorkstreams(clean);if(streams)return streams;
   const deliverable=parseDeliverable(clean);if(deliverable)return deliverable.type==='clarify'?deliverable:deliverable.type==='deliverable'?validateDeliverable(deliverable):validateFileStep(deliverable);
   const docAsk=parseDocumentAsk(clean);if(docAsk)return docAsk.type==='clarify'?docAsk:validateDocumentAsk(docAsk);
   // "Find my saved design references" searches bookmarks before files.
@@ -340,6 +345,7 @@ function validatePlanStep(step) {
   const historyStep=validateHistorySearchStep(step);if(historyStep)return historyStep;
   const bookmarkStep=validateBookmarkSearchStep(step);if(bookmarkStep)return bookmarkStep;
   const researchStep=validateResearchStep(step);if(researchStep)return researchStep;
+  const streamsStep=validateWorkstreams(step);if(streamsStep)return streamsStep;
   const defineStep=validateDefineStep(step);if(defineStep)return defineStep;
   const fileStep=validateFileStep(step);if(fileStep)return fileStep;
   const personalStep=validateProductivityStep(step);if(personalStep)return personalStep;

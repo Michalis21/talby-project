@@ -66,3 +66,59 @@ test('a named PDF is found in connected folders, read, and searched',async t=>{
   const found=await ops.run('local',{type:'files',op:'search',query:'Θεσσαλονίκη'});
   assert.match(found.message,/Q3 report\.pdf/);assert.doesNotMatch(found.message,/PDFs aren’t searched/);
 });
+
+test('preview and compare requests name their files, in English and Greek',()=>{
+  const {documentPreview,documentCompare}=require('../src/core/document-ask.cjs');void documentPreview;void documentCompare;
+  const cases=[
+    ['Show me what’s inside report.pdf',{op:'preview',name:'report.pdf'}],
+    ["Show me what's inside Q3 Report.PDF from Work",{op:'preview',name:'Q3 Report.PDF',folder:'Work'}],
+    ['Preview budget.xlsx',{op:'preview',name:'budget.xlsx'}],
+    ['Read notes.md',{op:'preview',name:'notes.md'}],
+    ['Δείξε μου τι έχει το Αναφορά.pdf',{op:'preview',name:'Αναφορά.pdf'}],
+    ['Compare draft.docx and final.docx',{op:'compare',name:'draft.docx',other:'final.docx'}],
+    ['What changed between plan v1.txt and plan v2.txt?',{op:'compare',name:'plan v1.txt',other:'plan v2.txt'}],
+    ['Compare a.csv with b.csv in Work',{op:'compare',name:'a.csv',other:'b.csv',folder:'Work'}],
+    ['Σύγκρινε το a.docx με το b.docx',{op:'compare',name:'a.docx',other:'b.docx'}],
+  ];
+  for(const [text,want] of cases)assert.deepEqual(parseIntent(text),{type:'document-ask',...want},text);
+  // No file named: ask for it instead of letting the AI guess.
+  assert.match(parseIntent('Show me what\'s inside this PDF.').message,/Which file\?/);
+  assert.match(parseIntent('Compare these two versions and tell me what changed.').message,/Which two files\?/);
+  assert.equal(parseIntent('What is in budget.xlsx?').op,'summarize');
+  assert.equal(parseIntent('Read report.csv from "Smoke Project"').type,'folder-read');
+  assert.throws(()=>validateDocumentAsk({type:'document-ask',op:'compare',name:'a.txt'}));
+  assert.throws(()=>validateDocumentAsk({type:'document-ask',op:'compare',name:'a.txt',other:'../b.txt'}));
+});
+
+test('a preview shows what the file is and its opening, without AI',()=>{
+  const {documentPreview}=require('../src/core/document-ask.cjs');
+  const r=documentPreview({name:'a.pdf',folder:'Work',relative:'Reports/a.pdf',size:34000,document:'pdf',text:'Quarterly report\n\n'+'Sales grew in every region. '.repeat(80)});
+  assert.match(r.message,/^a\.pdf · PDF · 33 KB · [\d,]+ words in Work › Reports\n\nQuarterly report/);
+  assert.match(r.message,/more words\. Say “Summarize a\.pdf” for a summary\.\)$/);assert.equal(r.evidence.state,'verified');
+  assert.ok(r.message.length<1300);
+  const short=documentPreview({name:'n.txt',folder:'Work',relative:'n.txt',size:5,text:'Hello'});
+  assert.equal(short.message,'n.txt · text file · 5 bytes · 1 word in Work\n\nHello');
+  assert.match(documentPreview({name:'s.pdf',size:10,text:''}).message,/no text I can read \(it may be a scanned PDF\)/);
+});
+
+test('comparing two documents lists changed, added and removed lines',()=>{
+  const {documentCompare,diffLines}=require('../src/core/document-ask.cjs');
+  const r=documentCompare({name:'v1.txt',size:1,text:'Intro\nPrice is 10 euro.\nOld line\nEnd'},{name:'v2.txt',size:2,text:'Intro\nPrice is 12 euro.\nEnd\nNew closing line'});
+  assert.equal(r.message,'From v1.txt to v2.txt: 3 differences (1 changed, 1 added, 1 removed), 2 lines the same.\n1. Changed: “Price is 10 euro.” → “Price is 12 euro.”\n2. Removed: “Old line”\n3. Added: “New closing line”');
+  assert.match(documentCompare({name:'a.docx',size:1,text:'Same\ntext'},{name:'b.docx',size:2,text:'Same \n text'}).message,/same text \(2 lines checked\)\. The files differ only in formatting/);
+  assert.match(documentCompare({name:'a.pdf',size:1,text:''},{name:'b.pdf',size:1,text:'x'}).message,/a\.pdf has no text/);
+  // Long changed lines show just the differing words with a little context.
+  const base='The supplier will deliver all ordered goods to the main warehouse within thirty days of the signed purchase order, and any delay must be reported in writing to the buyer.';
+  const msg=documentCompare({name:'a.txt',size:1,text:base},{name:'b.txt',size:1,text:base.replace('thirty','fourteen')}).message;
+  assert.match(msg,/Changed: “… main warehouse within thirty days of the …” → “… main warehouse within fourteen days of the …”/);
+  // Many changes are capped, and large inputs stay fast.
+  const many=documentCompare({name:'a.txt',size:1,text:Array.from({length:40},(_,i)=>'a'+i).join('\n')},{name:'b.txt',size:1,text:Array.from({length:40},(_,i)=>'b'+i).join('\n')}).message;
+  assert.match(many,/40 differences \(40 changed\)/);assert.match(many,/…and 25 more\.$/);
+  const big=Array.from({length:3000},(_,i)=>'line '+i),t=performance.now();
+  const d=diffLines(big,big.map((l,i)=>i%500===0?l+' edited':l));assert.equal(d.changes.length,6);assert.ok(performance.now()-t<1000);
+});
+
+test('a computed file preview or comparison is routed as a local control, not an unknown tool',()=>{
+  const {routeMetadata}=require('../src/core/request-routing.cjs');
+  assert.deepEqual(routeMetadata({type:'document-result',result:{message:'x',kind:'file'}},{}),{route:'control',category:'control',reason:'local-control'});
+});

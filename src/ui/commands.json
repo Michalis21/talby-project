@@ -320,6 +320,14 @@
     "offline": false
   },
   {
+    "id": "workstreams",
+    "title": "Research into a file",
+    "example": "Research Notion, Obsidian and Evernote, compare them, and prepare a document",
+    "greek": "Ερεύνησε το Notion και το Obsidian, σύγκρινέ τα και φτιάξε ένα έγγραφο",
+    "permission": "Only the topics go to Wikipedia, read at the same time; your own AI writes one cited Word, PowerPoint or Excel file, saved as a new file in Documents",
+    "offline": false
+  },
+  {
     "id": "define",
     "title": "Define a word",
     "example": "What does ephemeral mean?",
