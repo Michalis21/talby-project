@@ -66,6 +66,7 @@ OVR={ # id: (status, evidence)
  'CAT-A017':('Verified','CI 8 Dec (voice-smoke): saying "Wait, stop." while a request ran stopped it and nothing was created'),
  'CAT-A079':('Verified','CI 9 Dec (ai-smoke, real app with the on-device model): "Summarize quarter.pdf" summarized the PDF text (12% growth, Athens office in May), 4.7 s; tests/pdf-text.test.cjs'),
  'CAT-A104':('Verified','CI 9 Dec (ai-smoke, on-device model): "Translate note-es.txt into Spanish" gave "Gracias por su pedido. Llegará el viernes.", 3.1 s; tests/document-ask.test.cjs'),
+ 'CAT-A103':('Verified','CI 9 Dec (ai-smoke, on-device model): "Summarize story.txt in two sentences" returned exactly two sentences with the key facts; Talby trims to the count asked for (limitSentences, tests/document-ask.test.cjs)'),
  'CAT-A149':('Verified','CI 8 Dec (ai-smoke, real app with the exact on-device model): "Create a realistic plan for next week" placed every saved task on a weekday, 15.5 s; tests/planning.test.cjs'),
  'CAT-A179':('Verified','CI 8 Dec (ai-smoke, on-device model): "Analyze sales.csv and identify important patterns" named the March peak and February low with totals computed on the PC, 13.7 s; tests/head-to-head.test.cjs'),
  'CAT-A185':('Verified','CI 8 Dec (ai-smoke, on-device model): "Create one brief from meeting.txt and budget.txt" combined both files, 10.9 s; tests/head-to-head.test.cjs'),

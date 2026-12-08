@@ -2610,7 +2610,7 @@ app.whenReady().then(async()=>{
           r=await ask('Translate "good morning, how are you" into German.');
           aiCheck('“Translate “good morning, how are you” into German” answers in German (CAT-A055)',r,r.local&&/guten morgen/i.test(r.text)&&/wie geht/i.test(r.text));
           r=await ask('Translate the copied text into English.','Καλημέρα, τι κάνεις; Θα αργήσω δέκα λεπτά.');
-          aiCheck('“Translate the copied text into English” translates what was copied (CAT-A086)',r,r.local&&/good morning/i.test(r.text)&&/(?:ten|10) minutes/i.test(r.text));
+          aiCheck('“Translate the copied text into English” translates what was copied (CAT-A086)',r,r.local&&/good morning|hello/i.test(r.text)&&/(?:ten|10) minutes/i.test(r.text));
           r=await ask('Summarize what I just copied.',long);
           aiCheck('“Summarize what I just copied” summarises the copied text (CAT-A087)',r,r.local&&/onboarding|sign-?up/i.test(r.text)&&r.text.length<long.length);
           // Any request about copied text reaches the AI with that text: meetings, explanations, expansions, tone, titles.

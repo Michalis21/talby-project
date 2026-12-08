@@ -7,8 +7,8 @@ Generated from `registry.json` (updated 2026-12-01). 190 actions.
 | NOT STARTED | 1 |
 | PLANNED | 0 |
 | IN DEVELOPMENT | 0 |
-| IMPLEMENTED | 31 |
-| VERIFIED | 138 |
+| IMPLEMENTED | 30 |
+| VERIFIED | 139 |
 | BLOCKED | 20 |
 | DEFERRED | 0 |
 
@@ -146,7 +146,7 @@ Generated from `registry.json` (updated 2026-12-01). 190 actions.
 | 100 | Text to bullet points | 1 | VERIFIED | Turn this into a structured list. | As 94. Checked on a real Windows PC with the shipped on-device model (Qwen3 4B, CPU): “Turn what I copied into bullet points” answered correctly in 5.2 s. Evidence: src/main.cjs#smoke-test |
 | 101 | Extract action items | 2 | VERIFIED | Find all the tasks mentioned here. | As 94. Checked on a real Windows PC with the shipped on-device model (Qwen3 4B, CPU): “Find all the tasks in what I copied” answered correctly in 4.1 s. Evidence: src/main.cjs#smoke-test |
 | 102 | Generate a title | 1 | VERIFIED | Give this document a better title. | As 94. Evidence: src/main.cjs#smoke-test |
-| 103 | Summarize long text | 1 | IMPLEMENTED | Summarize this in five sentences. | As 94; local model input is capped at 8 KB. |
+| 103 | Summarize long text | 1 | VERIFIED | Summarize this in five sentences. | As 94; local model input is capped at 8 KB. Evidence: tests/document-ask.test.cjs, src/main.cjs#smoke-test |
 | 104 | Translate a document | 2 | VERIFIED | Translate contract.docx into Greek. / Μετάφρασε το report.pdf στα αγγλικά | PDF, Word, Excel and text files in a connected folder. The translation is shown in chat, not saved as a file. Long documents: only the first part (about 5,000 characters) is translated, and the reply says so. Quality depends on the AI provider and is not benchmarked. Evidence: tests/document-ask.test.cjs, src/main.cjs#smoke-test |
 | 105 | Draft an email | 2 | VERIFIED | Write an email asking for more information. | Text drafted in chat; not placed in a mail client. Evidence: src/main.cjs#smoke-test |
 | 106 | Write a quick message | 1 | VERIFIED | Write a quick message explaining that I will be late. / Γράψε ένα σύντομο μήνυμα ότι θα αργήσω | The AI drafts it in the chat; Talby never sends it. Copy it with “Copy that”. Quality depends on the AI provider and is not benchmarked. Checked on a real Windows PC with the shipped on-device model (Qwen3 4B, CPU): “Write a quick message explaining that I will be late” answered correctly in 39.8 s. Evidence: tests/planning.test.cjs, src/main.cjs#smoke-test |

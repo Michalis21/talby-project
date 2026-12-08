@@ -2676,7 +2676,7 @@
       "name": "Summarize long text",
       "difficulty": 1,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Summarize this in five sentences."
@@ -2685,7 +2685,10 @@
       "expect": null,
       "limitations": "As 94; local model input is capped at 8 KB.",
       "dependencies": [],
-      "evidence": []
+      "evidence": [
+        "tests/document-ask.test.cjs",
+        "src/main.cjs#smoke-test"
+      ]
     },
     {
       "id": 104,
