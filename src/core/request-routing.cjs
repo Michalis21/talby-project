@@ -115,6 +115,7 @@ function interpretRequest(text,{messages=[],now=Date.now(),pending=false,prepare
   const timing=/\b(?:timers?|alarms?|stopwatch|reminders?|countdown)\b|χρονομετρ|ξυπνητηρ|υπενθυμισ/.test(folded);
   if(!timing&&(/^(?:(?:okay|ok)[,:]\s*)?(?:play|resume|pause|skip|next)\b/i.test(clean)||
      /^(?:(?:okay|ok)[,:]\s*)?(?:stop (?:the |my )?(?:music|song|track|playback)|(?:go back to |play )?(?:the )?previous (?:song|track))\b/i.test(clean)||
+     /^(?:(?:okay|ok)[,:]\s*)?(?:find|search for|look for|recommend)(?: me)? (?:a |an |some )?(?:(?:good|nice|new|chill|relaxing|upbeat) )?(?:playlists?|music|songs?|albums?)\b/i.test(clean)||
      /^(?:παιξε|παιξε μου|παυσε|επομενο|προηγουμενο)(?:\s|$)|^συνεχισε (?:τη|την) (?:μουσικη|αναπαραγωγη)|^παυση$|^σταματα (?:τη|την|το) (?:μουσικη|τραγουδι|αναπαραγωγη)/.test(folded))){
     // "Play Drake on YouTube" already names the player.
     const player=/\s(?:on|in|with|στο)\s+(you ?tube|γιουτιουμπ|spotify|σποτιφαι)[.!?]*$/i.exec(clean);

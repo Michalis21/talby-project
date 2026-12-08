@@ -13,7 +13,7 @@ function playerOf(reply){
 }
 // The title in "play X", without the verb, the player and polite words.
 function titleOf(request){
-  return String(request||'').trim().replace(/[.!?;]+$/,'').replace(/^(?:ok(?:ay)?[,:]?\s*)?(?:(?:can|could) you\s+|please\s+)?(?:play|put on|start playing|πα[ίι]ξε(?: μου)?|β[άα]λε(?: μου)?)\s+/iu,'').replace(/\s+(?:on|in|στο)\s+(?:spotify|youtube|σποτιφ[άα][ιϊ])$/iu,'').replace(/\s+please$/i,'').replace(/^some\s+(?=\S)/i,'').trim();
+  return String(request||'').trim().replace(/[.!?;]+$/,'').replace(/^(?:ok(?:ay)?[,:]?\s*)?(?:(?:can|could) you\s+|please\s+)?(?:play|put on|start playing|(?:find|search for|look for|recommend)(?: me)?(?:\s+(?:a|an|some))?|πα[ίι]ξε(?: μου)?|β[άα]λε(?: μου)?)\s+/iu,'').replace(/\s+(?:on|in|στο)\s+(?:spotify|youtube|σποτιφ[άα][ιϊ])$/iu,'').replace(/\s+please$/i,'').replace(/^some\s+(?=\S)/i,'').trim();
 }
 // Looks back through the conversation (newest first) for a named song: "X by Y" or "play X".
 function earlierSong(messages,skipText){
@@ -32,7 +32,9 @@ function playerFollowup(request,reply,messages){
   let title=titleOf(request);
   if(GENERIC.test(fold(title)))title='';
   else if(!title||VAGUE.test(fold(title))||title===String(request||'').trim())title=earlierSong(messages,request)||'';
-  if(player==='spotify')return title?{type:'spotify-find',query:title.slice(0,200),play:true}:{type:'spotify-media',action:'play'};
+  // "Find a playlist for studying" opens the search for the person to choose; "Play …" starts it.
+  const browse=/^(?:(?:ok(?:ay)?[,:]?\s*)?(?:find|search for|look for|recommend))\b/i.test(String(request||'').trim());
+  if(player==='spotify')return title?{type:'spotify-find',query:title.slice(0,200),play:!browse}:{type:'spotify-media',action:'play'};
   return title?{type:'search',site:'youtube',query:title.slice(0,500)}:{type:'website',target:'youtube',url:'https://www.youtube.com/'};
 }
 // "Play Drake" asks which player once; after that the person's choice is remembered.
