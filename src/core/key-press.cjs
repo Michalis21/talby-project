@@ -112,13 +112,29 @@ function parseNumbersCommand(input){
   const s=input.replace(/[.!?]+$/,'').replace(/\s+/g,' ').trim().replace(/^(?:please )/,'');let m;
   if(/^(?:show|display)(?: me)? (?:the )?numbers(?: here| on (?:this|the) (?:window|app|screen))?$|^number (?:the )?(?:buttons|controls)$|^δειξε (?:τους )?αριθμους$/.test(s))return {type:'numbers',op:'show'};
   if(/^(?:hide|close|remove|clear|stop showing) (?:the )?numbers$|^κρυψε (?:τους )?αριθμους$/.test(s))return {type:'numbers',op:'hide'};
+  // "Where's the share button?", "Show me how to share this in this app": point at it, don't click.
+  const find=parseFindCommand(s);if(find)return find;
   if((m=s.match(/^(?:(?:click|tap|press)(?: on)?(?: number)?|number) (\d{1,2})$|^(?:πατα|πατησε) (?:τον )?(?:αριθμο )?(\d{1,2})$/)))return {type:'numbers',op:'click',number:Number(m[1]||m[2])};
   return null;
 }
+const CONTROL='(?:button|menu|tab|link|icon|option|setting|switch|toggle|checkbox|check box|field|box|control)s?';
+const HERE='(?: (?:here|on (?:this|the|my) (?:screen|window|page)|in (?:this|the) (?:app|window|program|page)))';
+function parseFindCommand(s){
+  const t=s.replace(/^(?:can you |could you |please )/,'').replace(/ please$/,'');let m;
+  m=t.match(new RegExp(`^(?:where(?:'s| is| are)|show me where|find|point (?:me )?(?:to|at)|highlight|show me) (?:the |a |an )?(.{1,60}?) ${CONTROL}(?: is| are)?${HERE}?$`))
+    ||t.match(new RegExp(`^(?:where(?:'s| is| are)|show me where|point (?:me )?(?:to|at)|highlight) (?:the |a |an )?(.{1,60}?)(?: is| are)?${HERE}$`))
+    ||t.match(new RegExp(`^(?:show|tell) me how (?:to|do i|can i) (.{2,80}?)${HERE}$`))
+    ||t.match(/^(?:δειξε μου|που ειναι) (?:το |τη |την )?(?:κουμπι )(.{1,60})$/);
+  if(!m)return null;
+  let query=m[1].replace(/^(?:the|a|an|my) /,'').replace(/^(?:the|a|an|my)$/,'').trim();
+  if(!query)query=(t.match(new RegExp(`(${CONTROL})(?: is| are)?${HERE}?$`))||[])[1]||'';
+  return query&&query.length<=80?{type:'numbers',op:'find',query}:null;
+}
 function validateNumbersStep(step){
   if(!step||step.type!=='numbers')return null;
-  if(!['show','hide','click'].includes(step.op))throw new Error('Choose show, hide or click a number.');
+  if(!['show','hide','click','find'].includes(step.op))throw new Error('Choose show, hide or click a number.');
   const keys=Object.keys(step).filter(k=>!['type','op'].includes(k));
+  if(step.op==='find'){if(typeof step.query!=='string'||!step.query.trim()||step.query.length>80||/[\n\r<>]/.test(step.query)||keys.some(k=>k!=='query'))throw new Error('Say what you’re looking for.');return {type:'numbers',op:'find',query:step.query.trim()};}
   if(step.op==='click'){if(!Number.isInteger(step.number)||step.number<1||step.number>99||keys.some(k=>k!=='number'))throw new Error('Choose a number from 1 to 99.');return {type:'numbers',op:'click',number:step.number};}
   if(keys.length)throw new Error('Invalid request.');return {type:'numbers',op:step.op};
 }
@@ -159,4 +175,23 @@ function describeKeys(step){
   return `Press ${pretty(a.combo)}${a.repeat>1?` ${a.repeat} times`:''}`;
 }
 
-module.exports={parseNumbersCommand,validateNumbersStep,parseClickCommand,validateClickStep,parseKeyCommand,validateKeyStep,keyCodes,describeKeys,KEYS,MODIFIERS,MAX_REPEAT};
+// Ranks the controls of the app in front for "show me how to …": words of the request
+// (and a few everyday synonyms) against each control's name. Returns up to `max` items.
+const STOP=new Set('a an the this that these those it its my me i to do can how in on of for with and or here app window page screen program please'.split(' '));
+const SYNONYMS={share:['send','invite'],send:['share'],settings:['options','preferences','gear'],options:['settings','preferences'],preferences:['settings','options'],delete:['remove','trash','bin'],remove:['delete'],search:['find'],find:['search'],new:['create','add','compose'],create:['new','add'],add:['new','insert','create'],print:['printer'],save:['download'],download:['save'],close:['exit'],undo:['revert'],reply:['respond'],bold:['strong'],picture:['image','photo','insert'],image:['picture','photo'],font:['text'],zoom:['magnify'],help:['support']};
+const stem=w=>w.replace(/(?:ing|ed|es|s)$/,'')||w;
+function rankControls(items,query,max=3){
+  const fold=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const words=fold(query).split(/[^\p{L}\p{N}]+/u).filter(w=>w&&!STOP.has(w));if(!words.length)return [];
+  const wanted=new Map();for(const w of words){wanted.set(stem(w),1);for(const s of SYNONYMS[w]||SYNONYMS[stem(w)]||[])if(!wanted.has(stem(s)))wanted.set(stem(s),0.6);}
+  const scored=[];
+  (Array.isArray(items)?items:[]).forEach((item,index)=>{
+    const name=fold(item?.name);if(!name)return;const parts=name.split(/[^\p{L}\p{N}]+/u).filter(Boolean).map(stem);if(!parts.length||parts.length>12)return;
+    let score=0;for(const p of new Set(parts))score+=wanted.get(p)||0;
+    if(!score)return;
+    if(name===fold(query))score+=2;
+    scored.push({item,index,score:score/Math.sqrt(parts.length)});
+  });
+  return scored.sort((a,b)=>b.score-a.score||a.index-b.index).slice(0,max).map(s=>s.item);
+}
+module.exports={rankControls,parseFindCommand,parseNumbersCommand,validateNumbersStep,parseClickCommand,validateClickStep,parseKeyCommand,validateKeyStep,keyCodes,describeKeys,KEYS,MODIFIERS,MAX_REPEAT};

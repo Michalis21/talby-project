@@ -49,3 +49,14 @@ test('show numbers, click a number, hide numbers',()=>{
   assert.equal(route('Number 12').number,12);assert.notEqual(route('7').type,'numbers');
   assert.throws(()=>validateNumbersStep({type:'numbers',op:'click',number:100}));assert.throws(()=>validateNumbersStep({type:'numbers',op:'show',number:1}));
 });
+test('"show me how" points at a control in the app in front and never clicks',()=>{
+  const {parseIntent}=require('../src/core/intent.cjs');const {rankControls}=require('../src/core/key-press.cjs');
+  for(const [s,q] of [['Where is the share button?','share'],['Show me where the print button is','print'],['Show me how to share this in this app','share this'],['Highlight the send button','send'],['Show me the menu','menu'],['Where is the bold option','bold']])assert.deepEqual(parseIntent(s),{type:'numbers',op:'find',query:q},s);
+  for(const s of ['Where is Settings?','Where is my resume?','Show me how to bake bread','Where is Paris?'])assert.notEqual(parseIntent(s).type,'numbers',s);
+  const items=[{name:'Share'},{name:'File'},{name:'Insert picture'},{name:'Settings and more'},{name:'Print'},{name:'Send'}];
+  assert.deepEqual(rankControls(items,'share this').map(i=>i.name),['Share','Send']);
+  assert.deepEqual(rankControls(items,'to add a picture').map(i=>i.name),['Insert picture']);
+  assert.deepEqual(rankControls(items,'preferences').map(i=>i.name),['Settings and more']);
+  assert.deepEqual(rankControls(items,'zzz'),[]);
+  assert.throws(()=>require('../src/core/key-press.cjs').validateNumbersStep({type:'numbers',op:'find',query:'x',number:2}));
+});

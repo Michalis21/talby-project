@@ -118,6 +118,7 @@ const {toGreek}=require('./core/reply-language.cjs');const {fromGreeklish}=requi
 const freeKeyStore=()=>freeKeyFile||=secureFile({file:path.join(app.getPath('userData'),'free-ai.enc'),safeStorage,unavailable:'Secure storage is unavailable on this computer, so free AI was not connected.'});
 const {DictationSession,cleanDictation,normalizeDictionary,describeResult,dictationStyle,expandSnippet,terminalTypingError}=require('./core/dictation.cjs');const {runSiteFind,runBookmarkSearch,readBookmarks}=require('./core/site-finder.cjs');const {runHistorySearch,readHistory}=require('./core/browser-history.cjs');const {runTabTools}=require('./core/tab-tools.cjs');const {parseCorrection,planCorrection,describeCorrection,findSwap,MAX_AGE_MS:CORRECTION_AGE_MS}=require('./core/dictation-corrections.cjs');const {UndoJournal,snapshot:undoSnapshot,changedFields:undoChanged,labelFrom:undoLabel}=require('./core/undo-journal.cjs');const undoJournal=new UndoJournal();
 const {contextTerms}=require('./core/dictation-context.cjs');
+const {rankControls}=require('./core/key-press.cjs');
 const {learnFromCorrection,addEntry:addDictionaryEntry,removeEntry:removeDictionaryEntry}=require('./core/dictionary-learning.cjs');const {reviewRequest,writeIntent,plainWriting,rewriteRequest,describeRewrite,styleRequest,styleIntent,styleLine,normalizeStyle,MAX_SELECTION,MIN_STYLE_WORDS}=require('./core/write-mode.cjs');const {watchHold,shortcutKey}=require('./core/hold-to-talk.cjs');
 const desktopEvidence=require('./core/desktop-evidence.cjs');
 const {AgentPlans,compactCatalog,proposalSchema,parseProposal}=require('./core/agent-plan.cjs');const {explicitAction,writingRequest}=require('./core/command-request.cjs');const agentPlans=new AgentPlans();
@@ -788,6 +789,14 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
         if(!items.length)throw Object.assign(new Error('This window doesn’t share any clickable controls with Windows. Try “click” with the button’s name.'),{notStarted:true});
         showNumbers(w,items);const app=require('./core/window-control.cjs').labelFor(w.app)||w.app;
         return {message:`Showing ${items.length} numbers in ${app}. Say “click” and a number, for example “click 3”. Say “hide numbers” to clear them.`,kind:'window',evidence:{state:'unchanged',method:'uia-read'}};}
+      if(intent.op==='find'){runtime.set('executing','Looking for it…');
+        const {window:w,items}=await desktopBridge.listFront({talbyPid:process.pid,signal});
+        const app=require('./core/window-control.cjs').labelFor(w.app)||w.app||'this app';
+        const picks=rankControls(items,intent.query,3);
+        if(!picks.length)return {message:`I couldn’t find “${intent.query}” among the controls ${app} shares with Windows. Say “show numbers” to see everything you can click there.`,kind:'window',evidence:{state:'unchanged',method:'uia-read'}};
+        showNumbers(w,picks,{highlight:true});
+        const list=picks.map((p,i)=>`${i+1}. ${p.name||'Unnamed'} (${p.kind.replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase()})`).join('\n');
+        return {message:picks.length===1?`Here it is in ${app}: “${picks[0].name}”, marked 1. Say “click 1” to press it, or “hide numbers”.`:`Here’s where to look in ${app}, best match first:\n${list}\nSay “click” and a number to press one, or “hide numbers”.`,kind:'window',evidence:{state:'unchanged',method:'uia-read'}};}
       const shown=numberOverlay;if(!shown)throw Object.assign(new Error('Say “show numbers” first, then “click” and a number.'),{notStarted:true});
       const item=shown.items[intent.number-1];if(!item)throw Object.assign(new Error(`There’s no number ${intent.number}. The numbers go up to ${shown.items.length}.`),{notStarted:true});
       hideNumbers();runtime.set('executing',`Clicking ${intent.number}…`);
@@ -1172,7 +1181,7 @@ async function projectReview(intent,scope){
 // physical pixels; Electron places windows in DIPs, so each rectangle is converted per display.
 let numberOverlay=null;
 function hideNumbers(){if(!numberOverlay)return;clearTimeout(numberOverlay.timer);const w=numberOverlay.win;numberOverlay=null;if(w&&!w.isDestroyed())w.destroy();}
-function showNumbers(target,items){
+function showNumbers(target,items,{highlight=false}={}){
   hideNumbers();
   const toDip=r=>process.platform==='win32'&&screen.screenToDipRect?screen.screenToDipRect(null,r):r;
   const area=toDip(target.bounds),rects=items.map(i=>toDip(i.bounds));
@@ -1180,7 +1189,9 @@ function showNumbers(target,items){
   win.setAlwaysOnTop(true,'screen-saver');win.setIgnoreMouseEvents(true);
   const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
   const badges=rects.map((r,i)=>`<b style="left:${Math.max(0,Math.round(r.x-area.x))}px;top:${Math.max(0,Math.round(r.y-area.y))}px" title="${esc(items[i].name)}">${i+1}</b>`).join('');
-  const html=`<!doctype html><meta charset="utf-8"><style>html,body{margin:0;background:transparent;overflow:hidden}b{position:absolute;min-width:18px;padding:1px 5px;border-radius:9px;background:#1f3a2a;color:#fff;font:600 12px/16px Segoe UI,sans-serif;text-align:center;box-shadow:0 0 0 2px #f3efe2}@media (forced-colors:active){b{background:Highlight;color:HighlightText;box-shadow:none;border:1px solid CanvasText}}</style><body>${badges}</body>`;
+  // "Show me where Share is": a ring around each match as well as its number.
+  const rings=highlight?rects.map(r=>`<i style="left:${Math.max(0,Math.round(r.x-area.x)-4)}px;top:${Math.max(0,Math.round(r.y-area.y)-4)}px;width:${Math.round(r.width)+8}px;height:${Math.round(r.height)+8}px"></i>`).join(''):'';
+  const html=`<!doctype html><meta charset="utf-8"><style>html,body{margin:0;background:transparent;overflow:hidden}b{position:absolute;min-width:18px;padding:1px 5px;border-radius:9px;background:#1f3a2a;color:#fff;font:600 12px/16px Segoe UI,sans-serif;text-align:center;box-shadow:0 0 0 2px #f3efe2}i{position:absolute;border:3px solid #e8a33d;border-radius:8px;box-shadow:0 0 0 3px rgba(31,58,42,.55);animation:p 1.2s ease-in-out 3}@keyframes p{50%{transform:scale(1.06)}}@media (prefers-reduced-motion:reduce){i{animation:none}}@media (forced-colors:active){b{background:Highlight;color:HighlightText;box-shadow:none;border:1px solid CanvasText}i{border-color:Highlight;box-shadow:none}}</style><body>${rings}${badges}</body>`;
   win.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(html)).then(()=>{if(!win.isDestroyed())win.showInactive();}).catch(()=>{});
   numberOverlay={win,window:target,items,timer:setTimeout(hideNumbers,60000)};
 }
