@@ -55,3 +55,10 @@ test('"replace X with Y" corrects words Talby just typed, and only those',()=>{
   const word=planCorrection('Send it to alevisos. ',parseCorrection('replace the last word with Alevizos'));
   assert.equal(word.old,'alevisos');assert.equal(word.text,'Alevizos');assert.equal(word.sentenceStart,false);
 });
+test('learns names the person fixed by hand in what Talby typed, and nothing from unrelated text',()=>{
+  const {learnFromEdits}=require('../src/core/dictionary-learning.cjs');
+  assert.deepEqual(learnFromEdits('We deploy on cuban eighties every Friday and Alevisos reviews it.',['Subject','We deploy on Kubernetes every Friday and Alevizos reviews it. Thanks']),[{write:'Kubernetes',heard:['cuban eighties']},{write:'Alevizos',heard:['alevisos']}]);
+  assert.deepEqual(learnFromEdits('I will meet their team.',['I will meet there team.']),[]);
+  assert.deepEqual(learnFromEdits('totally different text here',['nothing in common at all ok']),[]);
+  assert.deepEqual(learnFromEdits('',['x y z']),[]);
+});

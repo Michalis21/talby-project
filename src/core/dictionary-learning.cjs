@@ -126,3 +126,38 @@ function validateDictionaryStep(step){
 }
 
 module.exports={learnFromCorrection,addEntry,removeEntry,parseDictionaryCommand,validateDictionaryStep,likeness,soundKey,distance,EVERYDAY};
+
+// Learning from edits made by hand. When the person fixes a word Talby typed with the keyboard
+// and then dictates into the same field again, the field's text (read on this PC for context)
+// is compared word by word with what Talby typed. Each replaced run of 1 to 3 words is checked
+// with learnFromCorrection. Returns [{write, heard}] (at most 3), or [] when the texts don't line up.
+function learnFromEdits(typed,fieldTexts){
+  const words=s=>String(s||'').match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu)||[];
+  const a=words(typed).slice(-120);if(a.length<3)return [];
+  let best=null;
+  for(const text of Array.isArray(fieldTexts)?fieldTexts:[]){
+    const b=words(text).slice(-160);if(b.length<3)continue;
+    // Longest common subsequence of words (case-insensitive).
+    const n=a.length,m=b.length,L=Array.from({length:n+1},()=>new Uint16Array(m+1));
+    for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)L[i][j]=a[i].toLowerCase()===b[j].toLowerCase()?L[i+1][j+1]+1:Math.max(L[i+1][j],L[i][j+1]);
+    const same=L[0][0]/n;if(same<0.6||(best&&same<=best.same))continue;
+    const edits=[];let i=0,j=0,from=[],to=[];
+    const flush=()=>{if(from.length&&to.length)edits.push([from.join(' '),to.join(' '),i-from.length]);from=[];to=[];};
+    while(i<n&&j<m){
+      if(a[i].toLowerCase()===b[j].toLowerCase()){flush();if(a[i]!==b[j])edits.push([a[i],b[j],i]);i++;j++;}
+      else if(L[i+1][j]>=L[i][j+1])from.push(a[i++]);else to.push(b[j++]);
+    }
+    flush();
+    best={same,edits};
+  }
+  if(!best)return [];
+  const out=[];
+  for(const [heard,write,at] of best.edits){
+    if(heard.split(' ').length>3||write.split(' ').length>3)continue;
+    const learned=learnFromCorrection(heard,write,{atSentenceStart:at===0});
+    if(learned&&!out.some(x=>x.write===learned.write))out.push(learned);
+    if(out.length>=3)break;
+  }
+  return out;
+}
+module.exports.learnFromEdits=learnFromEdits;

@@ -123,7 +123,7 @@ const {MeetingSession,parseMeetingCommand,notesIntent,transcriptText,CONSENT:MEE
 // Meeting notes stay off in released builds until the owner has approved the consent wording
 // (docs/release/OWNER_GUARDIAN_ACTIONS.md). TALBY_MEETING_NOTES=1 turns them on for testing.
 const MEETING_NOTES_RELEASED=process.env.TALBY_MEETING_NOTES==='1';const meeting=new MeetingSession();let meetingConsentAsked=0;
-const {learnFromCorrection,addEntry:addDictionaryEntry,removeEntry:removeDictionaryEntry}=require('./core/dictionary-learning.cjs');const {reviewRequest,writeIntent,plainWriting,rewriteRequest,describeRewrite,styleRequest,styleIntent,styleLine,normalizeStyle,MAX_SELECTION,MIN_STYLE_WORDS}=require('./core/write-mode.cjs');const {watchHold,shortcutKey}=require('./core/hold-to-talk.cjs');
+const {learnFromCorrection,learnFromEdits,addEntry:addDictionaryEntry,removeEntry:removeDictionaryEntry}=require('./core/dictionary-learning.cjs');const {reviewRequest,writeIntent,plainWriting,rewriteRequest,describeRewrite,styleRequest,styleIntent,styleLine,normalizeStyle,MAX_SELECTION,MIN_STYLE_WORDS}=require('./core/write-mode.cjs');const {watchHold,shortcutKey}=require('./core/hold-to-talk.cjs');
 const desktopEvidence=require('./core/desktop-evidence.cjs');
 const {AgentPlans,compactCatalog,proposalSchema,parseProposal}=require('./core/agent-plan.cjs');const {explicitAction,writingRequest}=require('./core/command-request.cjs');const agentPlans=new AgentPlans();
 const {sourceDigest}=require('./core/build-identity.cjs');
@@ -1295,10 +1295,24 @@ function readDictationContext(session){
   const started=Date.now();
   desktopBridge.contextFront(session.target.handle,{signal:AbortSignal.timeout(1500)}).then(({window,texts})=>{
     if(dictation.current!==session||window?.pid!==session.target.pid)return;
+    learnFromFieldEdits(session,texts);
     const terms=contextTerms([session.target.title||'',...texts]);
     session.context=terms;session.contextMs=Date.now()-started;
     if(terms.length)voice?.setHints([...dictionaryHints(),...terms].slice(0,200));
   }).catch(()=>{});
+}
+// The person fixed a word Talby typed with the keyboard: learn it like a voice correction.
+function learnFromFieldEdits(session,texts){
+  try{
+    const typed=dictation.typed;if(!typed||!correctable(session.target))return;
+    const learned=learnFromEdits(typed.text,texts);if(!learned.length)return;
+    const fields=undoSnapshot(db,['settings']);let list=db.settings.dictationDictionary||[];const added=[];
+    for(const entry of learned){const r=addDictionaryEntry(list,entry);if(r.added){list=r.dictionary;added.push(entry.write);}}
+    if(!added.length)return;
+    persistField('settings',{...db.settings,dictationDictionary:normalizeDictionary(list)});
+    const changed=undoChanged(fields,db,['settings']);if(changed)undoJournal.record({label:`Talby learned ${added.map(w=>`“${w}”`).join(', ')} from your edit.`,run:async()=>restoreFields(changed)});
+    voiceNotice=`Talby learned ${added.map(w=>`“${w}”`).join(' and ')} from your edit and will type ${added.length===1?'it':'them'} that way. Say “undo that” or “forget the word …” to undo.`;broadcast();
+  }catch{}
 }
 function endDictationContext(session){if(session?.context?.length){session.context=null;voice?.setHints(dictionaryHints());}}
 async function typeInto(session,text,keptHint,{snippet=null,style=null,rewrite=null}={}){
