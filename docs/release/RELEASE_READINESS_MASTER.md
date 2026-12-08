@@ -1,6 +1,6 @@
 # Talby release-readiness master register
 
-Single source of truth for release readiness. Re-scored 08 December 2026 against PR 79 at 4b5d7d8 (Round 8). The CSV next to this file holds the same rows for sorting.
+Single source of truth for release readiness. Re-scored 08 December 2026 against PR 79 at aeef4fb (Round 8). The CSV next to this file holds the same rows for sorting.
 
 **337 items.** Verified: 215, Implemented: 75, In progress: 5, Not started: 6, Blocked: 36.
 
@@ -18,7 +18,7 @@ Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **C
 
 Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.
 
-## Changes in this re-score (PR 79 at 4b5d7d8 (Round 8))
+## Changes in this re-score (PR 79 at aeef4fb (Round 8))
 
 - CAT-A003: Implemented → Verified
 - CAT-A016: Implemented → Verified
@@ -72,7 +72,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
 | ACT-001 | Each of the 190 catalogue actions has an honest status in capabilities/registry.json | P0 | Verified | T: registry 190 entries: 14 verified, 129 implemented, 23 not started, 4 planned, 20 blocked |  | Registry and code agree | Misleading claims |
-| ACT-002 | Every v1.0 P0 action is VERIFIED live on Windows, not only implemented | P0 | In progress | 32 of 190 actions verified (capabilities/registry.json); scripts/live-actions-check.cjs runs 39 live checks on Windows per PR (EN and EL), including research with real Wikipedia sources and Open-Meteo forecasts. Hardware-bound controls (volume, brightness, battery, radios) need the PC test A-3 | PC testing | All v1.0 P0 actions verified with evidence | Broken core features at launch |
+| ACT-002 | Every v1.0 P0 action is VERIFIED live on Windows, not only implemented | P0 | In progress | 136 of 190 actions verified (capabilities/registry.json, 9 Dec; was 32 on 1 Dec); scripts/live-actions-check.cjs runs 39 live checks on Windows per PR (EN and EL), including research with real Wikipedia sources and Open-Meteo forecasts. Hardware-bound controls (volume, brightness, battery, radios) need the PC test A-3 | PC testing | All v1.0 P0 actions verified with evidence | Broken core features at launch |
 | ACT-003 | Unbuilt actions answer honestly instead of inventing a refusal or fake result | P0 | Implemented | mike-fixes 5 (Chrome tabs), registry limitations text |  | Live check of 5 unbuilt phrases | Hallucinated capability |
 | ACT-004 | Calendar actions (A132–A140) work with Google and Microsoft accounts | P2 | Blocked | Need OAuth app registration and verification | Owner app registration | Live calendar read and create in a test account | Missing headline feature |
 | ACT-005 | Email actions (A152–A160) work with Gmail and Outlook | P2 | Blocked | Restricted Gmail scopes need Google security assessment | Owner app registration | Live search in a test mailbox | Missing headline feature |
