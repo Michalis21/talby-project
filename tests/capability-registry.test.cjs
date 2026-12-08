@@ -41,7 +41,7 @@ test('verified actions cite test evidence that exists',()=>{
 // (this caught file search, "open my latest…" and numbering, which parsed but were refused).
 test('every catalogued example that becomes a local action passes the action schema and has review text',()=>{
   const {validateAction,actionReview}=require('../src/core/action-registry.cjs');
-  const routed=new Set(['ai','clarify','plan','cancel','help','preference','calculation','blocked','document-ask','listen','plan-ask','deliverable','style-save']);
+  const routed=new Set(['ai','clarify','plan','cancel','help','preference','calculation','blocked','document-ask','listen','plan-ask','deliverable','style-save','project-review']);
   for(const a of registry.actions)for(const phrase of [...a.examples.en,...(a.examples.el||[])]){
     const got=interpretRequest(phrase,{readClipboard:()=>'Sample copied text'});if(routed.has(got.type))continue;
     assert.doesNotThrow(()=>validateAction(got),`${a.key} "${phrase}" → ${JSON.stringify(got)}`);

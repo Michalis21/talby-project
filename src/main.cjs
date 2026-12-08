@@ -312,6 +312,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   // A scheduled request only ever runs requests that change nothing, checked again at run time.
   if(source==='schedule'&&!SCHEDULE_SAFE.has(intent.type))throw Object.assign(new Error('That scheduled request would change something, so Talby did not run it.'),{notStarted:true});
   if(intent.type==='document-ask')intent=await documentRequest(intent,scope);
+  if(intent.type==='project-review')intent=await projectReview(intent,scope);
   if(intent.type==='deliverable')intent=deliverablePrompt(intent,{greek:/[\u0370-\u03ff]/.test(text)});
   if(intent.type==='plan-ask')intent=planPrompt({span:intent.span,tasks:db.tasks,reminders:db.reminders,greek:/[\u0370-\u03ff]/.test(text)});
   // "Save what I copied as my writing style": the copied text is the sample, sent once to the AI; only its short description is kept.
@@ -1049,6 +1050,31 @@ async function saveDeliverable(deliver,answer,signal){
 }
 // "Summarize report.pdf": reads the named file from a connected folder on this PC and turns
 // the request into an AI question about its text. Problems become a plain question back.
+// "Review the project documents, update my task list, and prepare a status report" (CAT-A186):
+// read the connected folder's documents, add the action items to Talby's tasks, then the AI writes
+// the report and it is saved as a Word file in that folder. Each step is shown as it happens.
+async function projectReview(intent,scope){
+  const {reviewPlan,DOC,MAX_FILES}=require('./core/project-review.cjs');
+  if(!scope||!folderAccess)return {type:'clarify',message:'Wait for a verified profile before using connected folders.',clarification:{kind:'command'}};
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),30000);
+  try{
+    runtime.set('executing','Finding the project documents…');
+    const folders=await fileOps().chosenFolders(scope,intent.folder);
+    const {files:found}=await fileOps().walkFiles(folders,{signal:controller.signal,filter:name=>DOC.test(name)&&!/status report/i.test(name)});
+    if(!found.length)return {type:'clarify',message:`I found no documents (Word, PDF, text or Markdown) in ${intent.folder?`“${intent.folder}”`:'your connected folders'}.`,clarification:{kind:'command'}};
+    const files=[];
+    for(const f of found.slice(0,MAX_FILES)){runtime.set('executing',`Reading ${path.basename(f.relative)} (${files.length+1} of ${Math.min(found.length,MAX_FILES)})…`);
+      try{const read=await folderAccess.read(scope,f.folder.id,f.relative,controller.signal);if(String(read?.text||'').trim())files.push({name:path.basename(f.relative),text:String(read.text)});}catch{}}
+    if(!files.length)return {type:'clarify',message:'None of the project documents had text I could read.',clarification:{kind:'command'}};
+    const {tasks,intent:next}=reviewPlan(files,{existing:(db.tasks||[]).filter(t=>!t.done).map(t=>t.title),folder:intent.folder||folders[0].label});
+    let list=db.tasks;for(const t of tasks){const r=runTask({type:'task',op:'add',title:t.title},{tasks:list,lastId:lastTaskId,now:new Date()});list=r.tasks;lastTaskId=r.lastId;}
+    if(tasks.length)persistField('tasks',list);
+    runtime.set('executing','Writing the status report…');
+    const added=tasks.length?`Added ${tasks.length} task${tasks.length===1?'':'s'} to your list: ${tasks.map(t=>`“${t.title}”`).join(', ')}.`:'No new action items were found, so your task list is unchanged.';
+    return {...next,note:`Reviewed ${files.length} document${files.length===1?'':'s'}${found.length>MAX_FILES?` (the first ${MAX_FILES} of ${found.length})`:''}: ${files.map(f=>f.name).join(', ')}. ${added}`};
+  }catch(error){return {type:'clarify',message:controller.signal.aborted?'Reading the project documents took too long.':String(error?.message||'The project documents couldn’t be read.'),clarification:{kind:'command'}};}
+  finally{clearTimeout(timer);}
+}
 async function documentRequest(intent,scope){
   if(!scope||!folderAccess)return {type:'clarify',message:'Wait for a verified profile before using connected folders.',clarification:{kind:'command'}};
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
@@ -2217,7 +2243,13 @@ app.whenReady().then(async()=>{
           fs.writeFileSync(at('meeting.txt'),'Team meeting, 3 March. Anna will finish the landing page by Friday. Ben is fixing the login bug.');
           fs.writeFileSync(at('budget.txt'),'Budget update: design costs 4,000 euros; hosting costs 600 euros a year.');
           r=await reply('Create one brief from meeting.txt and budget.txt.');
-          assert(`“Create one brief from meeting.txt and budget.txt” brings both files into one brief (CAT-A185) · ${r.s} s · ${brief(r.text)}`,r.local&&/landing page|login/i.test(r.text)&&/4,?000|hosting/i.test(r.text));}}
+          assert(`“Create one brief from meeting.txt and budget.txt” brings both files into one brief (CAT-A185) · ${r.s} s · ${brief(r.text)}`,r.local&&/landing page|login/i.test(r.text)&&/4,?000|hosting/i.test(r.text));
+          // A workflow across apps: documents in the folder → Talby's task list → a Word status report saved back in the folder (CAT-A186).
+          r=await reply('Review the project documents in Smoke Project, update my task list, and prepare a status report.');
+          const report=fs.readdirSync(folderRoot).find(n=>/status report.*\.docx$/i.test(n));let reportText='';
+          try{reportText=report?require('./core/document-text.cjs').extractDocumentText('.docx',fs.readFileSync(at(report))):'';}catch{}
+          const added=(db.tasks||[]).some(t=>/landing page/i.test(t.title));
+          assert(`“Review the project documents, update my task list, and prepare a status report” reads the folder, adds the action items and saves a Word report (CAT-A186) · ${r.s} s · ${report||'no report'} · task ${added?'added':'missing'} · ${brief(reportText)}`,r.local&&added&&!!report&&/landing page/i.test(reportText));}}
       await main.webContents.executeJavaScript(`window.TalbyAccess.open().then(()=>{document.querySelector('[id^="access-revoke-"]').click();return new Promise((resolve,reject)=>{const end=performance.now()+3000;function check(){if(!document.querySelector('.access-folder'))resolve();else if(performance.now()>end)reject(new Error('Folder revocation did not render'));else requestAnimationFrame(check);}check();});})`);
       let revokedRead=false;try{await command('Read "report.csv" from "Smoke Project"');}catch(error){revokedRead=error.message.includes('Connect that folder');}assert('Remove access revokes later commands and clears the cached selection',revokedRead&&selectedFile===null&&folderAccess.peek(memoryScope()).folders.length===0&&fs.existsSync(path.join(folderRoot,'native-note.txt')));await main.webContents.executeJavaScript(`document.getElementById('modal').close()`);
       await require('./dev/browser-smoke.cjs')({bridge:browserBridge,main,profile:app.getPath('userData'),command,snapshot,assert,

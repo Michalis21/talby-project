@@ -4615,16 +4615,22 @@
       "name": "Workflow across applications",
       "difficulty": 4,
       "permission": "modify",
-      "status": "NOT STARTED",
+      "status": "IMPLEMENTED",
       "examples": {
         "en": [
           "Review these project documents, update the project task list, and prepare a status report."
         ]
       },
-      "expect": null,
-      "limitations": null,
+      "expect": {
+        "type": "project-review"
+      },
+      "limitations": "Reads up to 8 Word, PDF, text or Markdown files in a connected folder; action items are found without AI (checkboxes, TODO/Action lines, \"will/needs to\" sentences); the report is written by the person's AI and saved as a Word file in that folder.",
       "dependencies": [],
-      "evidence": []
+      "evidence": [
+        "src/core/project-review.cjs",
+        "tests/head-to-head.test.cjs",
+        "src/main.cjs --smoke-test (TALBY_SMOKE_AI_SUITE)"
+      ]
     },
     {
       "id": 187,

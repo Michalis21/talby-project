@@ -11,6 +11,7 @@ const {parseResearchCommand,validateResearchStep}=require('./research.cjs');
 const {parseDefineCommand,validateDefineStep}=require('./definitions.cjs');
 const {parseFileCommand,validateFileStep}=require('./file-operations.cjs');
 const {parseDocumentAsk,validateDocumentAsk}=require('./document-ask.cjs');
+const {parseProjectReview,validateProjectReview}=require('./project-review.cjs');
 const {parseSpeechCommand,validateSpeechStep}=require('./speech-output.cjs');
 const {parsePlanning}=require('./planning.cjs');
 const {parseAppSearch,validateAppSearch}=require('./installed-apps.cjs');
@@ -201,6 +202,7 @@ function parseIntent(raw) {
   // "Research A and B, compare them, and prepare a document": several steps into one file.
   const streams=parseWorkstreams(clean);if(streams)return streams;
   const deliverable=parseDeliverable(clean);if(deliverable)return deliverable.type==='clarify'?deliverable:deliverable.type==='deliverable'?validateDeliverable(deliverable):validateFileStep(deliverable);
+  const review=parseProjectReview(clean);if(review)return validateProjectReview(review);
   const docAsk=parseDocumentAsk(clean);if(docAsk)return docAsk.type==='clarify'?docAsk:validateDocumentAsk(docAsk);
   // "Find my saved design references" searches bookmarks before files.
   const historySearch=parseHistorySearch(clean);if(historySearch)return validateHistorySearchStep(historySearch);

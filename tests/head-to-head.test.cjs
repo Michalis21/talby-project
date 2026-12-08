@@ -66,3 +66,13 @@ test('analyze a table with exact figures, and one brief from several files',()=>
   const b=d.briefPrompt([{name:'m.txt',text:'Anna finishes the page.'},{name:'b.txt',text:'Hosting costs 600.'}]);
   assert.match(b.text,/File "m\.txt"/);assert.match(b.text,/File "b\.txt"/);
 });
+test('a project review reads documents, adds only real action items, and asks for a Word report',()=>{
+  const {parseIntent}=require('../src/core/intent.cjs'),r=require('../src/core/project-review.cjs');
+  assert.deepEqual(parseIntent('Review these project documents, update the project task list, and prepare a status report.'),{type:'project-review'});
+  assert.deepEqual(parseIntent('Review the documents in Website, update my task list and write a status report'),{type:'project-review',folder:'Website'});
+  assert.deepEqual(r.actionItems('Anna will finish the landing page by Friday. Ben is fixing the login bug.\n- [ ] Book the venue\n- [x] Send invoice\nTODO: renew the domain\nWill this work?'),['Anna will finish the landing page by Friday','Book the venue','renew the domain']);
+  const plan=r.reviewPlan([{name:'meeting.txt',text:'Anna will finish the landing page by Friday.'},{name:'notes.md',text:'- [ ] Book the venue'}],{existing:['book the venue'],folder:'Website'});
+  assert.deepEqual(plan.tasks,[{title:'Anna will finish the landing page by Friday',from:'meeting.txt'}]);
+  assert.equal(plan.intent.deliver.format,'docx');assert.equal(plan.intent.deliver.folder,'Website');assert.match(plan.intent.text,/## " headings/);
+  assert.throws(()=>r.validateProjectReview({type:'project-review',folder:'x',extra:1}));
+});
