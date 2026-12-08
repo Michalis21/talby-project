@@ -260,7 +260,7 @@ function render(next){
   setText($('mascot-bubble'),mascotCopy[visualState]||mascotCopy.idle);
   mascot.setAttribute('aria-label','Talby turtle. '+(mascotCopy[visualState]||mascotCopy.idle));
   $('mic-status').dataset.active=next.mic.state==='ready';
-  setText($('mic-status-text'),next.voice?.phase==='capturing'?'Recording on this device':next.mic.state==='ready'?(next.settings?.wakeWordEnabled===false?'Voice ready':'Listening for “Hey Talby”'):next.mic.message);
+  setText($('mic-status-text'),next.voice?.phase==='capturing'?'Recording on this device':next.mic.state==='ready'?(next.settings?.wakeWordEnabled===false?'Voice ready':'Listening for “Hey Talby”'):(next.mic.message||(next.mic.state==='off'?'Voice is off':'Voice settings')));
   setText($('file-count'),next.files.length||'');setText($('timer-count'),next.timers.length||'');
   $('export').disabled=exporting||next.messages.length===0;
   setText($('shortcut-label'),next.native?next.shortcut:'Desktop app');

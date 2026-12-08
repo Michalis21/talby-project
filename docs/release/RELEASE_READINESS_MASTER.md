@@ -214,12 +214,12 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | UX-003 | Extra-large text reaches setup and main screens | P1 | Verified | T: electron text 7/7 |  | Evidence recorded as described | Accessibility |
 | UX-004 | Keyboard operation and visible focus on dialogs | P1 | Verified | T: UI checks (Escape, arrow keys, focus return) |  | Evidence recorded as described | Accessibility |
 | UX-005 | Reduced motion respected | P1 | Verified | T: UI check reduced motion |  | Evidence recorded as described |  |
-| UX-006 | Mascot states (idle, listening, thinking, done, error) consistent | P1 | Implemented | mascot.js, mascot-motion.css |  | Visual review of each state |  |
+| UX-006 | Mascot states (idle, listening, thinking, done, error) consistent | P1 | Verified | CI 2 Dec: scripts/ui-tour-check.cjs drives the real window through idle, listening, thinking, working, waiting, done and error; each state has its own look, bubble words and screen-reader label, and with reduced motion no endless animation runs. Screenshots saved with TALBY_SHOTS |  | Visual review of each state |  |
 | UX-007 | Account dialog: data rights section | P0 | Verified | NEW r5.3 screenshot account-rights-1280.png / 390.png |  | Evidence recorded as described |  |
-| UX-008 | Empty, loading, offline and error states for every main screen | P1 | Implemented | r6.6 ui-states patch: empty, loading, error and offline states; scripts/ui-states-check.cjs 3/3 |  | Inventory with screenshots | Dead ends |
+| UX-008 | Empty, loading, offline and error states for every main screen | P1 | Verified | CI 2 Dec: scripts/ui-tour-check.cjs opens the workspace and 12 main screens with data, empty, offline and every background call failing (52 situations): each shows real words, no blank panel, no stuck Loading line and no uncaught error; ui-states-check covers start-up and recovery. Screenshots per situation with TALBY_SHOTS |  | Inventory with screenshots | Dead ends |
 | UX-009 | Website: simulator, menu, FAQ, 404 work at 1280 and 390 | P1 | Verified | T: UI checks website |  | Evidence recorded as described |  |
 | UX-010 | Figma file mirrors the shipped design system | P2 | Blocked | CONN: Figma seat is View on a Starter team; cannot create or edit files | Owner upgrades seat | Tokens and screens in Figma | Design drift |
-| UX-011 | No placeholder copy or broken buttons in release screens | P0 | Implemented | r6.6 removed leftover placeholder copy; UI check 35/35 on r6.7. Needs a final read-through on the PC |  | Final sweep | Unprofessional |
+| UX-011 | No placeholder copy or broken buttons in release screens | P0 | Verified | CI 2 Dec: scripts/ui-tour-check.cjs scans every main screen for placeholder copy (lorem, TODO, undefined, [object …]) and presses every visible button on each: none is nameless, dead or throws; axe-core WCAG 2.1 AA finds no serious or critical issue (fixed: nameless microphone status button, 4.0:1 text in the chosen route option) |  | Final sweep | Unprofessional |
 
 ## Website & hosting
 
