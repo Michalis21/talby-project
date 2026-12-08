@@ -41,11 +41,11 @@ function parseSystemCommand(s){
   const step=v=>v===undefined?undefined:level(v)||undefined;
   const out=(control,extra={})=>({type:'system',control,...extra});
   // Volume
-  if((m=s.match(new RegExp(`^(?:(?:set|turn|put|change)\\s+)?(?:the\\s+)?(?:volume|sound)(?:\\s+level)?\\s+(?:to\\s+|at\\s+)?${PERCENT}$`)))||(m=s.match(new RegExp(`^(?:(?:βαλε|γυρνα|αλλαξε)\\s+)?(?:την\\s+)?(?:ενταση|ηχο)\\s+(?:στο\\s+|στα\\s+)?${PERCENT}$`)))){const n=level(m[1]);return n===null?{type:'clarify',message:'Choose a volume between 0 and 100%.'}:out('volume-set',{level:n});}
+  if((m=s.match(new RegExp(`^(?:(?:set|turn|put|change)\\s+)?(?:the\\s+)?(?:(?:music|media)\\s+)?(?:volume|sound)(?:\\s+level)?\\s+(?:to\\s+|at\\s+)?${PERCENT}$`)))||(m=s.match(new RegExp(`^(?:(?:βαλε|γυρνα|αλλαξε)\\s+)?(?:την\\s+)?(?:ενταση|ηχο)\\s+(?:στο\\s+|στα\\s+)?${PERCENT}$`)))){const n=level(m[1]);return n===null?{type:'clarify',message:'Choose a volume between 0 and 100%.'}:out('volume-set',{level:n});}
   if((m=s.match(new RegExp(`^(?:(?:turn|crank)\\s+(?:the\\s+)?(?:volume|sound|it|music)\\s+up|turn\\s+up\\s+(?:the\\s+)?(?:volume|sound|music)|volume\\s+up|louder|(?:make\\s+(?:it|sound|music|volume)\\s+louder)|(?:increase|raise)\\s+(?:the\\s+)?(?:volume|sound))${BY}$`)))||(m=s.match(new RegExp(`^(?:δυναμωσε|αυξησε|ανεβασε)(?:\\s+(?:την\\s+ενταση|τον\\s+ηχο|τη\\s+μουσικη))?${BY}$`))))return out('volume-up',step(m[1])?{step:step(m[1])}:{});
   if((m=s.match(new RegExp(`^(?:turn\\s+(?:the\\s+)?(?:volume|sound|it|music)\\s+down|turn\\s+down\\s+(?:the\\s+)?(?:volume|sound|music)|volume\\s+down|quieter|(?:make\\s+(?:it|sound|music|volume)\\s+(?:quieter|softer))|(?:decrease|lower|reduce)\\s+(?:the\\s+)?(?:volume|sound))${BY}$`)))||(m=s.match(new RegExp(`^(?:χαμηλωσε|μειωσε|κατεβασε)(?:\\s+(?:την\\s+ενταση|τον\\s+ηχο|τη\\s+μουσικη))?${BY}$`))))return out('volume-down',step(m[1])?{step:step(m[1])}:{});
-  if(/^(?:mute(?: the)?(?: sound| volume| audio| speakers| computer| pc)?|turn (?:the )?(?:sound|volume|audio) off|turn off (?:the )?(?:sound|volume|audio)|silence(?: the computer)?)$|^(?:σιγαση|βαλε (?:σε )?σιγαση|κλεισε τον ηχο|κανε σιγαση)$/.test(s))return out('mute');
-  if(/^(?:unmute(?: the)?(?: sound| volume| audio| speakers| computer| pc)?|turn (?:the )?(?:sound|volume|audio) (?:back )?on|turn on (?:the )?(?:sound|volume|audio))$|^(?:ανοιξε τον ηχο|βγαλε (?:απο )?(?:τη )?σιγαση|αναιρεση σιγασης)$/.test(s))return out('unmute');
+  if(/^(?:mute(?: the| my)?(?: sound| volume| audio| speakers| computer| pc| music)?|turn (?:the )?(?:sound|volume|audio) off|turn off (?:the )?(?:sound|volume|audio)|silence(?: the computer)?)$|^(?:σιγαση|βαλε (?:σε )?σιγαση|κλεισε τον ηχο|κανε σιγαση)$/.test(s))return out('mute');
+  if(/^(?:unmute(?: the| my)?(?: sound| volume| audio| speakers| computer| pc| music)?|turn (?:the )?(?:sound|volume|audio) (?:back )?on|turn on (?:the )?(?:sound|volume|audio))$|^(?:ανοιξε τον ηχο|βγαλε (?:απο )?(?:τη )?σιγαση|αναιρεση σιγασης)$/.test(s))return out('unmute');
   // Brightness
   if((m=s.match(new RegExp(`^(?:(?:set|turn|put|change)\\s+)?(?:the\\s+)?(?:screen\\s+)?brightness\\s+(?:to\\s+|at\\s+)?${PERCENT}$`)))||(m=s.match(new RegExp(`^(?:(?:βαλε|αλλαξε)\\s+)?(?:τη\\s+|την\\s+)?φωτεινοτητα\\s+(?:στο\\s+|στα\\s+)?${PERCENT}$`)))){const n=level(m[1]);return n===null?{type:'clarify',message:'Choose a brightness between 0 and 100%.'}:out('brightness-set',{level:n});}
   if((m=s.match(new RegExp(`^(?:(?:make )?(?:the )?screen brighter|brighter|brightness up|turn (?:the )?brightness up|turn up (?:the )?brightness|(?:increase|raise) (?:the )?(?:screen )?brightness)${BY}$`)))||(m=s.match(new RegExp(`^(?:(?:αυξησε|ανεβασε|δυναμωσε) (?:τη |την )?φωτεινοτητα|πιο φωτεινη οθονη|φωτεινοτερη οθονη)${BY}$`))))return out('brightness-up',step(m[1])?{step:step(m[1])}:{});
@@ -110,7 +110,9 @@ class SystemHost {
     })().catch(error=>{this.verified=null;throw Object.assign(error,{notStarted:true});});
     return this.verified;
   }
-  async call(packet,{signal,timeout=this.warm?this.timeout:Math.max(this.timeout,this.coldTimeout)}={}){
+  // A caller's own shorter limit (a quick lookup) also gets the cold-start allowance on the first call.
+  async call(packet,{signal,timeout:limit}={}){
+    const base=limit??this.timeout,timeout=this.warm?base:Math.max(base,this.coldTimeout);
     await this.#verify();signal?.throwIfAborted();
     const binary=path.join(this.resources,'native-host/TalbySystemHost.exe');
     return new Promise((resolve,reject)=>{

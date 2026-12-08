@@ -74,3 +74,11 @@ test('bookmark search lists matches by title, site and folder, and opens nothing
   const empty=await runBookmarkSearch({type:'bookmark-search',query:'recipes'},{bookmarks:async()=>[]});
   assert.match(empty.message,/found none/);
 });
+
+test('Greek descriptions map to the same purposes as English ones',()=>{
+  const {rank}=require('../src/core/site-finder.cjs');
+  const list=[{title:'Team board',url:'https://trello.com/b/x',folder:'Work',browser:'Chrome'},{title:'My bank',url:'https://www.revolut.com/',folder:'Home',browser:'Edge'}];
+  assert.equal(rank('οργανωνω τα εργα μου',list).matches[0].title,'Team board');
+  assert.equal(rank('πληρωμες',list).purpose,'money');
+  assert.equal(rank('το ημερολογιο μου',[]).purpose,'calendar');
+});

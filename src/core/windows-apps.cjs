@@ -247,15 +247,15 @@ class WindowsApps {
     const detectionMs=['registered','package','chrome'].includes(apps[target].selector)?12000:6500;
     const deadline=this.now()+detectionMs,detection=AbortSignal.timeout(detectionMs);
     const verificationSignal=signal?AbortSignal.any([signal,detection]):detection;
+    // One slow or failed look (a busy helper while the browser starts) is not a verdict:
+    // keep looking until the deadline. Only the person's cancel ends the wait early.
+    const stopped=()=>uncertain('Windows could not verify a '+appNames[target]+' window after requesting it. Check the app before trying again.');
     do{
-      try{
-        signal?.throwIfAborted();
-        const state=await this.observe(target,executable,verificationSignal);
-        if(state.visible)return {existing:before.visible,verified:true};
-        await this.waitFor(200,undefined,{signal:verificationSignal});
-      }catch{
-        throw uncertain('Windows could not verify a '+appNames[target]+' window after requesting it. Check the app before trying again.');
-      }
+      if(signal?.aborted)throw stopped();
+      let state=null;
+      try{state=await this.observe(target,executable,verificationSignal);}catch{if(signal?.aborted)throw stopped();if(detection.aborted)break;}
+      if(state?.visible)return {existing:before.visible,verified:true};
+      try{await this.waitFor(200,undefined,{signal:verificationSignal});}catch{if(signal?.aborted)throw stopped();break;}
     }while(this.now()<deadline);
     throw uncertain('Windows accepted the launch request, but Talby could not verify a '+appNames[target]+' window. Check the app before trying again.');
   }

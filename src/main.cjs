@@ -24,7 +24,7 @@ const {SystemHost,runSystemAction,SETTINGS:SYSTEM_SETTINGS,PAGES:SETTINGS_PAGES}
 // The only Windows Settings addresses Talby may open.
 const SETTINGS_URIS=new Set([...Object.values(SYSTEM_SETTINGS),...Object.values(SETTINGS_PAGES)].map(([uri])=>uri));
 const {runWindowAction,processesFor,findUserWindow}=require('./core/window-control.cjs');
-const {documentPrompt}=require('./core/document-ask.cjs');
+const {documentPrompt,documentPreview,documentCompare}=require('./core/document-ask.cjs');
 const {createImageCodec}=require('./core/image-codec.cjs');
 const {runSpeech,speakableText,languageOf,pickVoice,genderOf}=require('./core/speech-output.cjs');
 const {buildBriefing,planPrompt}=require('./core/planning.cjs');
@@ -420,6 +420,8 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       return complete('Open Access & extensions in Talby and turn on Chrome access. This opens Talby Chrome, where I can search, read a page, or save it as a PDF. “Search in Chrome” opens results in your regular Chrome.');
     }
     if(intent.type==='help')return complete('Here are the commands I can run locally:\n\n'+capabilities.map(c=>c.title+' — “'+c.example+'”').join('\n')+'\n\nFile tools ask you to choose a file or save location. Timers and reminders need Talby running; missed reminders appear when you reopen it. On-device AI answers short questions without sign-in. Cloud accounts are optional when that service is available.');
+    // A file preview or comparison was already computed locally from the connected folder.
+    if(intent.type==='document-result')return {...complete(intent.result.message,intent.result.kind),...intent.result};
     if(intent.type==='clarify'){
       const detail=intent.clarification||{kind:'command'};let question=intent.message,slots={...(detail?.requested?{requested:detail.requested}:{}),...(detail?.slots||{})},needsWindowAccess=detail.needsWindowAccess===true;
       if(detail?.kind==='desktop-split'){
@@ -567,7 +569,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
     else{runtime.set('thinking',localWarm()?'Thinking on your device…':'Starting on-device AI…');answer=await localAnswer();}
     signal.throwIfAborted();if(intent.fromClipboard)answer=unwrapAnswer(answer);if(typeof intent.note==='string'&&intent.note)answer=`${answer}\n\n${intent.note}`;if(intent.deliver){runtime.set('executing','Saving the file…');answer=`${answer}\n\n${await saveDeliverable(intent.deliver,answer,signal)}`;}const answerMeta={route:kind==='ai'?'cloud':'local',...(kind==='ai-local'&&answerChoice.lowAccuracy?{lowAccuracy:true}:{}),...(kind==='ai'&&cloudRoute?{model:{label:cloudRoute.label,tier:cloudRoute.tier,escalated:cloudRoute.escalated}}:{})};
     lastRouting=kind==='ai'&&cloudRoute?{...cloudRoute,at:Date.now()}:{route:'local',label:localEngine()===ollama?ollama.label()+' on this PC':'On this PC',at:Date.now()};if(streamMessage){Object.assign(streamMessage,answerMeta);streamMessage.kind=kind;streamMessage.text=answer;streamMessage.status='completed';streamMessage.revision++;streamMessage.updatedAt=Date.now();save();broadcast();return {message:answer,kind,messageId:streamMessage.id,...answerMeta};}const done=complete(answer,kind),stored=currentChat()?.messages.find(m=>m.id===done.messageId);if(stored){Object.assign(stored,answerMeta);save();}return {...done,...answerMeta};
-  },{taskId,kind:intent.type==='blocked'?'task':intent.type,scope,conversationId:db.active,actions:taskActions});taskOutcome=taskResult.awaitingClarification?'waiting':'success';traceOutcome=traceOutcome||taskResult.evidence?.state||(taskOutcome==='waiting'?'waiting':intent.type==='ai'?'answered':'completed');if(continuing&&taskOutcome==='success'){currentChat().pendingClarification=null;save();broadcast();}return taskResult;}catch(e){e.commandAdmitted=true;if(e.cancelled===true||e.message==='Task cancelled.')taskOutcome='cancelled';else if(e.needsInput===true)taskOutcome='waiting';stopReason=e.reason||(intent.type==='ai'&&taskOutcome==='failed'?'provider-failure':failureReason(e,'execution'));traceOutcome=traceOutcome||(taskOutcome==='failed'&&e.mayHaveRun===true?'uncertain':taskOutcome);// An answer cut off mid-stream already shows its words marked as interrupted, so no second bubble repeats it.
+  },{taskId,kind:['blocked','document-result'].includes(intent.type)?'task':intent.type,scope,conversationId:db.active,actions:taskActions});taskOutcome=taskResult.awaitingClarification?'waiting':'success';traceOutcome=traceOutcome||taskResult.evidence?.state||(taskOutcome==='waiting'?'waiting':intent.type==='ai'?'answered':'completed');if(continuing&&taskOutcome==='success'){currentChat().pendingClarification=null;save();broadcast();}return taskResult;}catch(e){e.commandAdmitted=true;if(e.cancelled===true||e.message==='Task cancelled.')taskOutcome='cancelled';else if(e.needsInput===true)taskOutcome='waiting';stopReason=e.reason||(intent.type==='ai'&&taskOutcome==='failed'?'provider-failure':failureReason(e,'execution'));traceOutcome=traceOutcome||(taskOutcome==='failed'&&e.mayHaveRun===true?'uncertain':taskOutcome);// An answer cut off mid-stream already shows its words marked as interrupted, so no second bubble repeats it.
     if(e.shownInterrupted!==true)addMessage('assistant',e.message,e.needsInput===true?'action-needed':'error');if(e.needsInput===true)showPill();broadcast();throw e;}
   finally{trace({stage:'finished',outcome:traceOutcome||taskOutcome,reason:stopReason,elapsedMs:performance.now()-started});latencyLog.record({kind:latencyKind(intent.type),route:intent.type==='ai'&&taskOutcome==='success'?(lastRouting?.provider==='openrouter'?'free':lastRouting?.route==='cloud'?'cloud':'local'):'none',source,ms:performance.now()-entered,firstWordMs:firstWordAt===null?null:firstWordAt-entered,outcome:taskOutcome});if(taskOutcome!=='waiting'&&scope&&personalMemory&&personal?.enabled&&!['preference','help','clarify','blocked','calculation'].includes(intent.type)){const writing=personalMemory.record(scope,{id:taskId,kind:intent.type==='ai'?'ai':'tool',outcome:intent.type==='ai'&&taskOutcome==='success'?'answered':taskOutcome,steps:intent.type==='plan'?intent.steps:[intent],shortcutId:learned?.id,durationMs:performance.now()-started,source:learned?'shortcut':source,category:taskOutcome==='failed'?(intent.type==='ai'?'inference':'tool'):taskOutcome==='cancelled'?'cancelled':null}).catch(()=>{memoryWarning='The task finished, but its learning signal could not be saved.';}).finally(()=>{memoryWrites.delete(writing);broadcast();});memoryWrites.add(writing);}activeTaskId=null;if(activationEpoch===voiceEpoch){voice?.send({type:'resume'});broadcast();}}
 }
@@ -829,6 +831,10 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       const message=op==='pause'?`Paused ${name(saved)} with ${leftText} left. Say “resume the timer” to continue.`:op==='resume'?`Resumed ${name(saved)}. ${leftText} left.`:`Added ${intent.minutes} ${intent.minutes===1?'minute':'minutes'} to ${name(saved)}. ${leftText} left.`;
       return {message,kind:'timer',committed:true,commitMessage:'The timer change was saved before cancellation completed.',evidence:{state:'verified',method:'timer-read-back'}};
     }
+    // "Stop the alarm" right after one went off means that alarm, which has already finished:
+    // never cancel tomorrow's alarm by mistake.
+    if(intent.type==='timer-cancel'&&intent.alarm===true&&!intent.all&&db.timers.some(t=>t.fired&&/^(?:Alarm|Ξυπνητήρι)(?: \(|$)/.test(t.label||'')&&Date.now()-t.due>=0&&Date.now()-t.due<120000))
+      return {message:'That alarm has already gone off, so nothing is ringing. Your other alarms are unchanged.',kind:'timer',committed:false,evidence:{state:'unchanged',method:'local-state'}};
     if(intent.type==='timer-cancel'){const alarm=intent.alarm===true,active=db.timers.filter(t=>!t.fired&&(!alarm||/^(?:Alarm|Ξυπνητήρι)(?: \(|$)/.test(t.label||'')));if(!active.length)return {message:alarm?'No alarms are set.':'No active timers or reminders to cancel.',kind:'timer',evidence:{state:'unchanged',method:'local-state'}};if(!intent.all&&active.length>1)return {message:alarm?'There are '+active.length+' alarms set. Choose one from Timers & Actions, or say “Cancel all alarms”.':'There are '+active.length+' active timers. Choose one from Timers & Actions, or say “Cancel all timers”.',kind:'clarify'};const ids=new Set((intent.all?active:[active[0]]).map(t=>t.id));saveTimers(db.timers.filter(t=>!ids.has(t.id)));return {message:alarm?(ids.size===1?((at)=>at?'Alarm for '+at+' cancelled.':'Alarm cancelled.')(String(active[0].label).match(/\((\d{2}:\d{2})\)/)?.[1]):ids.size+' alarms cancelled.'):ids.size+' timer'+(ids.size===1?'':'s')+' cancelled.',kind:'timer',committed:true,commitMessage:'The timer changes were saved before cancellation completed.',evidence:{state:'verified',method:'timer-read-back'}};}
     if(intent.type==='search'){
       if(intent.browser==='talby-chrome')return searchChrome(intent.query,{browser:browserBridge,resource,signal,checkPermission});
@@ -854,7 +860,9 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
     if(intent.type==='screenshot'){runtime.set('executing','Taking the screenshot…');return takeScreenshot(intent,{capturer:desktopCapturer,screen,dir:path.join(app.getPath('pictures'),'Screenshots'),
       // Talby's own windows step aside for the capture and come back afterwards.
       hideTalby:async()=>{const shown=[main,pill].filter(w=>w&&!w.isDestroyed()&&w.isVisible());shown.forEach(w=>w.setOpacity(0));await new Promise(r=>setTimeout(r,180));return async()=>shown.forEach(w=>{if(!w.isDestroyed())w.setOpacity(1);});},
-      windowsFor:async name=>{if(!systemHost?.available)return null;const want=processesFor(name);const {windows=[]}=await systemHost.call({action:'apps'},{signal,timeout:3000});return windows.filter(w=>w.pid!==process.pid&&want.processes.includes(String(w.app).toLowerCase())).map(w=>({handle:w.handle,label:want.label,width:w.width,height:w.height}));}});}
+      windowsFor:async name=>{if(!systemHost?.available)return null;const want=processesFor(name);
+        // If Windows is slow to list its windows, match the window by its title instead of failing the capture.
+        let windows=[];try{({windows=[]}=await systemHost.call({action:'apps'},{signal,timeout:3000}));}catch(error){if(error.cancelled)throw error;return null;}return windows.filter(w=>w.pid!==process.pid&&want.processes.includes(String(w.app).toLowerCase())).map(w=>({handle:w.handle,label:want.label,width:w.width,height:w.height}));}});}
     if(intent.type==='window'){if(!systemHost)throw new Error('App window control is unavailable.');runtime.set('executing',intent.op==='list'?'Checking your open apps…':'Updating the app window…');return runWindowAction(intent,{host:systemHost,signal,remembered:rememberedWindow(signal),talbyPid:process.pid});}
     throw new Error('Unsupported local action.');
 }
@@ -1008,7 +1016,10 @@ async function saveDeliverable(deliver,answer,signal){
 async function documentRequest(intent,scope){
   if(!scope||!folderAccess)return {type:'clarify',message:'Wait for a verified profile before using connected folders.',clarification:{kind:'command'}};
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
-  try{runtime.set('executing',`Reading ${intent.name}…`);const file=await fileOps().readNamed(scope,intent,controller.signal);return documentPrompt(intent,file);}
+  try{runtime.set('executing',`Reading ${intent.name}…`);const file=await fileOps().readNamed(scope,intent,controller.signal);
+    if(intent.op==='preview')return {type:'document-result',result:documentPreview(file)};
+    if(intent.op==='compare')return {type:'document-result',result:documentCompare(file,await fileOps().readNamed(scope,{name:intent.other,folder:intent.folder},controller.signal))};
+    return documentPrompt(intent,file);}
   catch(error){return {type:'clarify',message:controller.signal.aborted?`Reading ${intent.name} took too long.`:String(error?.message||'That file couldn’t be read.'),clarification:{kind:'command'}};}
   finally{clearTimeout(timer);if(!runtime.controller)runtime.set('idle','Ready when you are');}
 }
@@ -2020,6 +2031,14 @@ app.whenReady().then(async()=>{
       const restoredFolders=new FolderAccess({load:id=>folderVault.load(id),save:(id,data)=>folderVault.save(id,data)});
       assert('Folder grants persist through actual Windows encryption and reload',!permissionBytes.includes(Buffer.from(folderRoot))&&(await restoredFolders.view(memoryScope())).folders[0].id===granted.id);
       await command('List files in "Smoke Project"');assert('Folder-list command reads actual directory entries',currentChat().messages.at(-1).text.includes('report.csv'));
+      // Preview (CAT-A064) and compare (CAT-A080) a named file in the connected folder, with no AI.
+      fs.copyFileSync(path.join(app.getPath('userData'),'natural-report.pdf'),path.join(folderRoot,'report.pdf'));
+      fs.writeFileSync(path.join(folderRoot,'plan v1.txt'),'Launch plan\nPrice is 10 euro.\nShip on Monday.\nThanks');fs.writeFileSync(path.join(folderRoot,'plan v2.txt'),'Launch plan\nPrice is 12 euro.\nThanks\nInvite the press.');
+      let looked=performance.now();await command('Show me what’s inside report.pdf');const preview=currentChat().messages.at(-1).text;looked=Math.round(performance.now()-looked);
+      assert(`“Show me what’s inside report.pdf” shows its type, size and opening text from the connected folder (CAT-A064, ${looked} ms)`,/^report\.pdf · PDF · .+ words in Smoke Project/.test(preview)&&/One|Item|12/.test(preview));
+      looked=performance.now();await command('Compare plan v1.txt and plan v2.txt');const compared=currentChat().messages.at(-1).text;looked=Math.round(performance.now()-looked);
+      assert(`“Compare plan v1.txt and plan v2.txt” lists what changed, was added and was removed (CAT-A080, ${looked} ms)`,/^From plan v1\.txt to plan v2\.txt: 3 differences/.test(compared)&&compared.includes('“Price is 10 euro.” → “Price is 12 euro.”')&&compared.includes('Removed: “Ship on Monday.”')&&compared.includes('Added: “Invite the press.”'));
+      for(const name of ['report.pdf','plan v1.txt','plan v2.txt'])fs.rmSync(path.join(folderRoot,name));
       const secondTable=path.join(folderRoot,'second.tsv'),combinedPDF=path.join(app.getPath('userData'),'combined-verified.pdf');
       fs.writeFileSync(secondTable,'Name\tCount\nAlpha\t13\nBeta\t7');
       const foundFiles=await command('Find files matching ".tsv" in "Smoke Project"');

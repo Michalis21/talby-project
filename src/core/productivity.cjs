@@ -171,9 +171,9 @@ function parseSnippetCommand(clean){
   if(typeof clean!=='string')return null;
   const t=clean.trim().replace(/[.!;?]+$/,''),s=fold(t);let m;
   const nameAt=(re)=>{const mm=t.match(re);return mm?mm[1].replace(/^["“']|["”']$/g,'').trim():null;};
-  if((m=s.match(/^save (?:the copied text|what i copied|this|that|the last answer|your last answer|that answer) as (?:my |a )?(?:snippet )?(.{1,60}?)(?: snippet)?$/))){
+  if((m=s.match(/^save (?:the copied text|what i copied|this|that|the last answer|your last answer|that answer) as (?:my |a )?(?:snippet )?(?:(?:called|named) )?(.{1,60}?)(?: snippet)?$/))){
     const source=/answer/.test(s.split(' as ')[0])?'last-answer':'clipboard';
-    const name=nameAt(/ as (?:my |a )?(?:snippet )?(.{1,60}?)(?: snippet)?$/i);return {type:'snippet',op:'save',name:normName(name),source};
+    const name=nameAt(/ as (?:my |a )?(?:snippet )?(?:(?:called|named) )?(.{1,60}?)(?: snippet)?$/i);return {type:'snippet',op:'save',name:normName(name),source};
   }
   if((m=s.match(/^αποθηκευσε (?:το αντιγραμμενο κειμενο|αυτο που αντεγραψα|αυτο|την τελευταια απαντηση) ως (?:το )?(?:αποσπασμα |snippet )?(.{1,60})$/))){
     const source=/απαντηση/.test(s)?'last-answer':'clipboard';return {type:'snippet',op:'save',name:normName(nameAt(/ ως (?:το )?(?:απ[οό]σπασμα |snippet )?(.{1,60})$/i)),source};

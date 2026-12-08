@@ -90,6 +90,7 @@ function interpretRequest(text,{messages=[],now=Date.now(),pending=false,prepare
   const timing=/\b(?:timers?|alarms?|stopwatch|reminders?|countdown)\b|χρονομετρ|ξυπνητηρ|υπενθυμισ/.test(folded);
   if(!timing&&(/^(?:(?:okay|ok)[,:]\s*)?(?:play|resume|pause|skip|next)\b/i.test(clean)||
      /^(?:(?:okay|ok)[,:]\s*)?(?:stop (?:the |my )?(?:music|song|track|playback)|(?:go back to |play )?(?:the )?previous (?:song|track))\b/i.test(clean)||
+     /^(?:(?:okay|ok)[,:]\s*)?(?:find|search for|look for|recommend)(?: me)? (?:a |an |some )?(?:(?:good|nice|new|chill|relaxing|upbeat) )?(?:playlists?|music|songs?|albums?)\b/i.test(clean)||
      /^(?:παιξε|παιξε μου|παυσε|επομενο|προηγουμενο)(?:\s|$)|^συνεχισε (?:τη|την) (?:μουσικη|αναπαραγωγη)|^παυση$|^σταματα (?:τη|την|το) (?:μουσικη|τραγουδι|αναπαραγωγη)/.test(folded))){
     // "Play Drake on YouTube" already names the player.
     const player=/\s(?:on|in|with|στο)\s+(you ?tube|γιουτιουμπ|spotify|σποτιφαι)[.!?]*$/i.exec(clean);
@@ -146,6 +147,7 @@ function previewRoute(text,context={}){
   if(intent.type==='ai')return answerRoute(intent.text,context.account,{mode:context.routeMode,localReady:context.localReady!==false,localWarm:context.localWarm===true,manualRoute:context.manualRoute});
   if(intent.type==='plan')return {route:'workflow',types:intent.steps.map(step=>step.type),browser:intent.steps[0].browser};
   if(intent.type==='clarify')return {route:'clarification',kind:intent.clarification?.kind,requested:intent.clarification?.requested};
+  if(intent.type==='document-result')return {route:'control',category:'control',reason:'local-control'};
   if(intent.type==='blocked')return {route:'blocked',reason:intent.reason};
   if(['cancel','help','preference','calculation','listen'].includes(intent.type))return {route:'control',type:intent.type};
   return {route:'local',...intent};
@@ -157,6 +159,7 @@ function routeMetadata(intent,account){
   if(intent.type==='clarify')return {route:'clarification',category:'clarification',reason:'missing-input'};
   if(intent.type==='blocked')return {route:'blocked',category:'unsupported-action',reason:intent.reason};
   if(['cancel','help','preference','calculation','listen'].includes(intent.type))return {route:'control',category:'control',reason:'local-control'};
+  if(intent.type==='document-result')return {route:'control',category:'control',reason:'local-control'};
   const tool=actionContract(intent.type);
   return {route:'local',category:tool.risk==='high'?'consequential-action':tool.extension,reason:'validated-local-action',required:tool.scopes};
 }
