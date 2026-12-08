@@ -142,6 +142,22 @@ Send back for each: "done" plus any app ID the page shows (IDs are not secrets).
 
 ---
 
+## New from the 8 Dec round (PULSE thread)
+
+Everything below needs a person. Nothing here costs money unless marked.
+
+**You (Mike):**
+- **A-8. Try the new voice and setup on your PC (15 minutes, with A-3).** After installing the newest build: (1) say a long sentence with pauses and check the live words no longer jump around and you aren't cut off after "open" or "remind me"; (2) ask a question, say "Hey Talby" while Talby is reading the answer aloud, and check it goes quiet at once; (3) maximize Talby and check it fills the screen; (4) open Access & extensions and press **Enable recommended access**; (5) in Personal memory, open "Bring memory from another assistant", copy the prompt into ChatGPT or Claude, paste the reply back, edit anything wrong and save. Send back anything that felt wrong.
+- **A-9. Confirm the artwork is yours.** Reply with who made the turtle mascot, logo and scene pictures (you, a friend, an AI image tool, which one). The legal register needs it; AI-generated art has its own terms.
+
+**Your guardian:**
+- **B-8. Brand check with a lawyer before a paid or wide launch.** The name "Talby" is registered by KDDI in Japan (phones, class 9), and an unrelated AI app already uses "Talby" (gettalbyapp.store). No EU or US mark was found. Ask whether to clear and file an EU trademark (about €850 for one class, *costs money, optional*). Details: `LEGAL_AND_LICENSING_REGISTER.md` section 4.
+- **B-9. Lawyer questions from the licensing register.** Three short questions in `LEGAL_AND_LICENSING_REGISTER.md`: NVIDIA runtime downloaded from PyPI, EU AI Act art. 50 wording, and the minimum age for the cloud route.
+
+**Optional, later:** fill the licence column of `notices/python-inventory.json` (I can do this in the next round).
+
+---
+
 ## D. Optional, can wait until after launch
 
 - **D-1.** Figma: your seat is "View", so I can read but not create designs. A paid Figma edit seat would let me keep a Figma copy of the design system. Not needed for launch.

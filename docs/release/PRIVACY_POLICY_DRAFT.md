@@ -20,6 +20,7 @@ Talby is made by [[legal name of the person or company responsible, address]] ("
 | Microphone audio | Only in memory while you speak | Never |
 | Conversations and transcripts | Your Talby profile folder | Only the parts of a request you send to cloud AI |
 | Personal memory (things you ask Talby to remember) | Encrypted on your PC | Only as context for a cloud answer, if you allow it |
+| Facts you import from another assistant (you review each one first) | Encrypted on your PC, inside personal memory. Talby drops health, beliefs, sexuality, contact details, passwords and ID numbers before you see them, and you can remove any fact | Only as context for a cloud answer, if you allow it |
 | Files and folders you give Talby access to | Where they already are | Only if you ask a cloud question about a file |
 | Settings, word list, diagnostics | Your Talby profile folder | No (feedback is sent only by you, see below) |
 

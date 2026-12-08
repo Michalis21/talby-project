@@ -20,3 +20,10 @@ test('build and dist run the package guard before sealing resources',()=>{
   for(const k of ['build','dist'])assert.match(pkg.scripts['pre'+k],/package-guard\.cjs.*seal-resources/);
   const runtime=pkg.build.extraResources.find(r=>r.from==='.local-ai/runtime');assert.ok(runtime.filter.includes('!**/work/**'));
 });
+test('PyAV codecs and openWakeWord or Piper assets in package sources stop the build',t=>{
+  const root=makeTempDir('package-guard-licence');t.after(()=>removeTempDir(root));
+  const site=path.join(root,'.voice-runtime','Lib','site-packages');fs.mkdirSync(path.join(site,'faster_whisper'),{recursive:true});
+  assert.deepEqual(findLeftovers(root),[]);
+  fs.mkdirSync(path.join(site,'av.libs'));fs.mkdirSync(path.join(site,'av'));fs.writeFileSync(path.join(root,'.voice-runtime','hey_jarvis_openwakeword.onnx'),'x');
+  assert.deepEqual(findLeftovers(root).map(f=>f.why).sort(),['PyAV with GPL codecs (excluded by package-voice.py)','PyAV with GPL codecs (excluded by package-voice.py)','asset with an unchecked or non-commercial licence']);
+});
