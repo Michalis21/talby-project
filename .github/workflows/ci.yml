@@ -73,8 +73,8 @@ jobs:
           cd audio && python -m pytest -q tests test_install_model.py
       - name: Dependency audit (app and gateway)
         run: |
-          npm audit --audit-level=moderate
-          cd server && npm audit --audit-level=moderate
+          node scripts/audit-check.cjs .
+          node scripts/audit-check.cjs server
 
   ui:
     name: Rendered UI and Electron (Linux)
