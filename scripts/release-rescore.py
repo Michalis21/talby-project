@@ -159,7 +159,36 @@ OVR={ # id: (status, evidence)
  'CAT-A108':('Verified','Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Create an outline for a presentation about remote work” answered correctly in 45.8 s on the CI processor (#63)'),
  'CAT-A174':('Verified','Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Summarize the transcript I copied and extract the decisions” named the decision in 8.0 s on the CI processor (#63)'),
  'CAT-A175':('Verified','Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “List every task and its assigned owner in what I copied” paired each owner with a task in 9.3 s on the CI processor (#63)'),
+ 'AI-004':('Verified','Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test, CI 8 Dec on 35d4724): a real OpenRouter 401, a network outage and a cut-off stream each fell back to the on-device AI with the same conversation (#66, tests/free-cloud.test.cjs)'),
+ 'AI-012':('Verified','CI “Talby with a real Ollama server” (.github/workflows/ollama-live.yml, scripts/ollama-live-check.cjs) passed 16/16 live checks, including cancel under 2 s and fallback; runs weekly (#66)'),
+ 'CAT-A029':('Verified','Real app on a fresh Windows profile (.github/workflows/native-smoke.yml, CI 8 Dec on 35d4724): “Open the website where I manage my projects” opened the matching Chrome bookmark (github.com)'),
+ 'CAT-A064':('Verified','Real app on a fresh Windows profile (.github/workflows/native-smoke.yml, CI 8 Dec on 35d4724): “Show me what’s inside report.pdf” showed type, size and opening text in 73 ms'),
+ 'CAT-A080':('Verified','Real app on a fresh Windows profile (.github/workflows/native-smoke.yml, CI 8 Dec on 35d4724): “Compare plan v1.txt and plan v2.txt” listed changed, added and removed lines in 30 ms'),
+ 'CAT-A111':('Verified','Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test, CI 8 Dec on 35d4724): “Save what I copied as my writing style” kept a short description and never the sample; “Forget my writing style” removed it'),
+ 'CAT-A155':('Verified','Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test, CI 8 Dec on 35d4724): “Draft an email asking for an update on the invoice” drafted it in 6.7 s'),
+ 'CAT-A161':('Verified','Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test, CI 8 Dec on 35d4724): “Write an announcement for this project update” kept version, offline mode and Monday in 11.0 s'),
+ 'CAT-A162':('Verified','Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test, CI 8 Dec on 35d4724): “Prepare a message for the project channel” drafted a short message in 4.0 s'),
+ 'CAT-A166':('Verified','Media controls on real Windows (scripts/media-live-check.cjs with TalbyMediaFixture sharing a real GSMTC session, CI 8 Dec on 35d4724): “Pause my music” and “Resume the music” paused and resumed the real session in under 1 s each'),
+ 'CAT-A167':('Verified','Media controls on real Windows (scripts/media-live-check.cjs with TalbyMediaFixture sharing a real GSMTC session, CI 8 Dec on 35d4724): “Play the next song” and “Previous song” changed the real track in under 1 s'),
+ 'CAT-A168':('Verified','Media controls on real Windows (scripts/media-live-check.cjs with TalbyMediaFixture sharing a real GSMTC session, CI 8 Dec on 35d4724): “What’s playing right now?” named the track and artist in 933 ms'),
+ 'CAT-A171':('Verified','Media controls on real Windows (scripts/media-live-check.cjs with TalbyMediaFixture sharing a real GSMTC session, CI 8 Dec on 35d4724): “Pause/Play/Stop the video” controlled the real session in under 1 s'),
+ 'CAT-A173':('Verified','Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test, CI 8 Dec on 35d4724): “Create meeting notes from what I copied as a Word document” saved a real .docx with the decisions and every owner (#77)'),
+ 'CAT-A176':('Verified','Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test, CI 8 Dec on 35d4724): “Create a polished document using these notes” saved a Word file containing the notes'),
+ 'CAT-A178':('Verified','Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test, CI 8 Dec on 35d4724): “Build a spreadsheet with working formulas and summary metrics” saved an .xlsx with real formulas'),
+ 'CAT-A181':('Verified','Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test, CI 8 Dec on 35d4724): “Make a presentation about solar power for homes” saved a 10-slide PowerPoint deck'),
+ 'CAT-A182':('Verified','Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test, CI 8 Dec on 35d4724): “Create a roadmap for this project” returned phased milestones in 31.7 s'),
+ 'CAT-A183':('Verified','Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test, CI 8 Dec on 35d4724): “Convert these notes into tasks, owners, milestones, and dependencies” kept every owner and the dependency in 20.1 s'),
+ 'CAT-A187':('Verified','Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test, CI 8 Dec on 35d4724): “Research Notion and Obsidian, compare them, and prepare the final information in a document” ran every step into one cited Word file (#69)'),
+ 'CAT-A188':('Verified','Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test, CI 8 Dec on 35d4724): “Research the competitors…, analyze the market, and prepare the presentation as separate workstreams” ran parallel workstreams into one deck (#69)'),
+ 'SEC-009':('Verified','Real app on a fresh Windows profile (.github/workflows/native-smoke.yml, CI 8 Dec on 35d4724): the stored session file is DPAPI-encrypted with no plaintext on disk and reads back exactly'),
 }
+NEXT=[
+ 'Agentic work: CAT-A186 (workflow across applications) is Not started; build it on the #69 multi-step runner and prove it in ai-smoke like CAT-A187 and A188.',
+ 'CAT-A179 (analyze a spreadsheet) and CAT-A185 (one brief from several files): add real-app checks in ai-smoke against a connected folder, then mark Verified.',
+ 'CAT-A149 (realistic weekly plan) failed once on 8 Dec because the on-device model said no tasks remained; pass the saved task list more explicitly before marking it Verified.',
+ 'Hardware rows (volume, brightness, Wi-Fi, Bluetooth, Night Light, CAT-A169) pass only their honest fallback in CI; they need one run on Mike\'s PC.',
+ 'Then design UX-001 and the browser follow-ups from #72.',
+]
 NEW=[
  ('PKG-011','Installer, signing & updates','Installer download is small enough: the speech model downloads on first voice use instead of shipping inside','P1','Not required','Verified','PC r6.4: installer 217 MB, portable 192 MB (speech model removed from extraResources); dist:offline keeps a full build','','Installer under 250 MB','Abandoned downloads'),
  ('PKG-009','Installer, signing & updates','Installed Talby finds an existing profile and offers to use it with a backup and no data loss','P0','Not required','Implemented','src/core/profile-location.cjs; tests/profile-location.test.cjs (5); UI checks. Needs Mike to switch to D:\\Talby-dev\\current\\profile on the PC','','Existing conversations and memory open in the installed app','Lost user data on upgrade'),
@@ -200,7 +229,7 @@ for p in ['P0','P1','P2']:
     c=collections.Counter(r['Status'] for r in rows if r['Priority']==p); lines.append(f'| {p} | '+' | '.join(str(c[s]) for s in ST)+' |')
 lines+=['','Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike\'s PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.','',
 'Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.','',
-f'## Changes in this re-score ({LABEL})','']+[f'- {i}: {a} → {b}' for i,a,b in changed]+['']
+f'## Changes in this re-score ({LABEL})','']+[f'- {i}: {a} → {b}' for i,a,b in changed]+['']+['## Next steps (handoff, 8 Dec 2026)','']+[f'- {n}' for n in NEXT]+['']
 cats=[]
 for r in rows:
     if r['Category'] not in cats: cats.append(r['Category'])
