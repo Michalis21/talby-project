@@ -182,6 +182,13 @@ OVR={ # id: (status, evidence)
  'CAT-A188':('Verified','Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test, CI 8 Dec on 35d4724): “Research the competitors…, analyze the market, and prepare the presentation as separate workstreams” ran parallel workstreams into one deck (#69)'),
  'SEC-009':('Verified','Real app on a fresh Windows profile (.github/workflows/native-smoke.yml, CI 8 Dec on 35d4724): the stored session file is DPAPI-encrypted with no plaintext on disk and reads back exactly'),
 }
+NEXT=[
+ 'Agentic work: CAT-A186 (workflow across applications) is Not started; build it on the #69 multi-step runner and prove it in ai-smoke like CAT-A187 and A188.',
+ 'CAT-A179 (analyze a spreadsheet) and CAT-A185 (one brief from several files): add real-app checks in ai-smoke against a connected folder, then mark Verified.',
+ 'CAT-A149 (realistic weekly plan) failed once on 8 Dec because the on-device model said no tasks remained; pass the saved task list more explicitly before marking it Verified.',
+ 'Hardware rows (volume, brightness, Wi-Fi, Bluetooth, Night Light, CAT-A169) pass only their honest fallback in CI; they need one run on Mike\'s PC.',
+ 'Then design UX-001 and the browser follow-ups from #72.',
+]
 NEW=[
  ('PKG-011','Installer, signing & updates','Installer download is small enough: the speech model downloads on first voice use instead of shipping inside','P1','Not required','Verified','PC r6.4: installer 217 MB, portable 192 MB (speech model removed from extraResources); dist:offline keeps a full build','','Installer under 250 MB','Abandoned downloads'),
  ('PKG-009','Installer, signing & updates','Installed Talby finds an existing profile and offers to use it with a backup and no data loss','P0','Not required','Implemented','src/core/profile-location.cjs; tests/profile-location.test.cjs (5); UI checks. Needs Mike to switch to D:\\Talby-dev\\current\\profile on the PC','','Existing conversations and memory open in the installed app','Lost user data on upgrade'),
@@ -222,7 +229,7 @@ for p in ['P0','P1','P2']:
     c=collections.Counter(r['Status'] for r in rows if r['Priority']==p); lines.append(f'| {p} | '+' | '.join(str(c[s]) for s in ST)+' |')
 lines+=['','Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike\'s PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.','',
 'Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.','',
-f'## Changes in this re-score ({LABEL})','']+[f'- {i}: {a} → {b}' for i,a,b in changed]+['']
+f'## Changes in this re-score ({LABEL})','']+[f'- {i}: {a} → {b}' for i,a,b in changed]+['']+['## Next steps (handoff, 8 Dec 2026)','']+[f'- {n}' for n in NEXT]+['']
 cats=[]
 for r in rows:
     if r['Category'] not in cats: cats.append(r['Category'])

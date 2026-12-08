@@ -46,6 +46,14 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 - CAT-A187: Not started → Verified
 - CAT-A188: Not started → Verified
 
+## Next steps (handoff, 8 Dec 2026)
+
+- Agentic work: CAT-A186 (workflow across applications) is Not started; build it on the #69 multi-step runner and prove it in ai-smoke like CAT-A187 and A188.
+- CAT-A179 (analyze a spreadsheet) and CAT-A185 (one brief from several files): add real-app checks in ai-smoke against a connected folder, then mark Verified.
+- CAT-A149 (realistic weekly plan) failed once on 8 Dec because the on-device model said no tasks remained; pass the saved task list more explicitly before marking it Verified.
+- Hardware rows (volume, brightness, Wi-Fi, Bluetooth, Night Light, CAT-A169) pass only their honest fallback in CI; they need one run on Mike's PC.
+- Then design UX-001 and the browser follow-ups from #72.
+
 
 ## Repository & source control
 
