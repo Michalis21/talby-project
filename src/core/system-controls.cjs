@@ -5,7 +5,7 @@
 const path=require('node:path'),fs=require('node:fs/promises'),crypto=require('node:crypto');
 const {spawn}=require('node:child_process');
 
-const CONTROLS=Object.freeze(['volume-set','volume-up','volume-down','mute','unmute','brightness-set','brightness-up','brightness-down','battery','disk','dark-mode','lock','wifi-settings','bluetooth-settings','nightlight-settings','keyboard','settings']);
+const CONTROLS=Object.freeze(['volume-set','volume-up','volume-down','mute','unmute','brightness-set','brightness-up','brightness-down','battery','disk','dark-mode','memory','windows-version','ip','computer-name','uptime','cpu','internet','health','lock','wifi-settings','bluetooth-settings','nightlight-settings','keyboard','settings']);
 const SETTINGS=Object.freeze({'wifi-settings':['ms-settings:network-wifi','Wi-Fi'],'bluetooth-settings':['ms-settings:bluetooth','Bluetooth'],'nightlight-settings':['ms-settings:nightlight','Night light']});
 const DEFAULT_STEP=10;
 // Keyboard languages Talby can switch to. Windows only switches to layouts that are
@@ -68,6 +68,7 @@ function parseSystemCommand(s){
     return out('dark-mode',{state:(word==='dark')!==off?'on':'off'});
   }
   if(/^(?:disk cleanup|clean ?up (?:my )?(?:disk|drive|storage|pc|computer)|free up (?:some )?(?:disk )?space|make (?:more )?space(?: on (?:my )?(?:pc|computer|laptop|disk))?)$/.test(s))return out('settings',{page:'storage'});
+  {const info=require('./pc-info.cjs').parsePcInfo(s);if(info)return info;}
   // Disk space is read straight from the drive, so the answer is instant and needs no window.
   if(/^(?:how much (?:storage|disk space|disk|space|free space|room|hard drive space|ssd space)(?: do i have| is left| have i got| is free| left| is there)?(?: (?:left|free))?(?: on (?:(?:my|this|the) )?(?:pc|computer|laptop|disk|drive|hard drive|ssd|c drive))?|is (?:my )?(?:disk|drive|hard drive|ssd|computer|pc|laptop|c drive) (?:full|nearly full|almost full|running out of space)|am i running (?:out|low) (?:of|on) (?:space|storage|disk space)|(?:check|show)(?: me)?(?: my| the)? (?:storage|disk space|free space|disk)|(?:free|disk|storage) space(?: left)?|disk usage|storage left|ποσο (?:χωρο|ελευθερο χωρο) (?:εχω|εχει)(?: ο δισκος| ο υπολογιστης)?|χωρος (?:στο )?δισκο)$/.test(s))return out('disk');
   // Settings pages: "open my settings", "open sound settings", "show display settings".
@@ -161,7 +162,7 @@ function batteryMessage(b){
   return parts.join(' ')+(b.saver?'. Battery saver is on.':'.');
 }
 
-async function runSystemAction(action,{host,openSettings,setRadio,waitForLock,signal,remembered,diskSpace}={}){
+async function runSystemAction(action,{host,openSettings,setRadio,waitForLock,signal,remembered,diskSpace,pcInfo}={}){
   const a=validateSystemStep(action);
   if(a.control==='settings'){
     const [uri,name]=PAGES[a.page];
@@ -197,6 +198,7 @@ async function runSystemAction(action,{host,openSettings,setRadio,waitForLock,si
     await openSettings(uri);
     return {message:a.control==='nightlight-settings'?`Opened ${name} settings. Windows doesn’t let apps flip ${name}, so use the switch there.`:`Opened ${name} settings.`,kind:'system',evidence:{state:'handoff',method:'system-settings-uri'}};
   }
+  if(require('./pc-info.cjs').INFO_CONTROLS.includes(a.control))return {...await require('./pc-info.cjs').runPcInfo(a.control,{signal,disk:diskSpace||readDiskSpace,...(pcInfo||{})}),kind:'system'};
   if(a.control==='dark-mode'){
     const data=await host.call({action:'theme',dark:a.state==='on'},{signal});
     const now=data?.dark===true?'on':'off',was=data?.before===true?'on':data?.before===false?'off':null;
@@ -230,7 +232,7 @@ async function runSystemAction(action,{host,openSettings,setRadio,waitForLock,si
 
 function describeControl(action){
   const a=validateSystemStep(action);
-  const labels={'volume-set':`Set the volume to ${a.level}%`,'volume-up':`Turn the volume up ${a.step||DEFAULT_STEP}%`,'volume-down':`Turn the volume down ${a.step||DEFAULT_STEP}%`,mute:'Mute the sound',unmute:'Unmute the sound','brightness-set':`Set screen brightness to ${a.level}%`,'brightness-up':`Raise brightness ${a.step||DEFAULT_STEP}%`,'brightness-down':`Lower brightness ${a.step||DEFAULT_STEP}%`,disk:'Check how much disk space is free','dark-mode':`Switch dark mode ${a.state}`,battery:'Check the battery',lock:'Lock the computer',keyboard:`Switch the keyboard to ${KEYBOARDS[a.language]?.[1]}`,settings:`Open ${PAGES[a.page]?.[1]} in Windows Settings`,'wifi-settings':a.state?`Turn Wi-Fi ${a.state}`:'Open Wi-Fi settings','bluetooth-settings':a.state?`Turn Bluetooth ${a.state}`:'Open Bluetooth settings','nightlight-settings':'Open Night light settings'};
+  const labels={'volume-set':`Set the volume to ${a.level}%`,'volume-up':`Turn the volume up ${a.step||DEFAULT_STEP}%`,'volume-down':`Turn the volume down ${a.step||DEFAULT_STEP}%`,mute:'Mute the sound',unmute:'Unmute the sound','brightness-set':`Set screen brightness to ${a.level}%`,'brightness-up':`Raise brightness ${a.step||DEFAULT_STEP}%`,'brightness-down':`Lower brightness ${a.step||DEFAULT_STEP}%`,disk:'Check how much disk space is free','dark-mode':`Switch dark mode ${a.state}`,memory:'Check memory (RAM)','windows-version':'Check the Windows version',ip:'Show this PC’s network address','computer-name':'Show the PC’s name',uptime:'Check how long the PC has been on',cpu:'Check the processor',internet:'Test the internet connection',health:'Check why the PC is slow',battery:'Check the battery',lock:'Lock the computer',keyboard:`Switch the keyboard to ${KEYBOARDS[a.language]?.[1]}`,settings:`Open ${PAGES[a.page]?.[1]} in Windows Settings`,'wifi-settings':a.state?`Turn Wi-Fi ${a.state}`:'Open Wi-Fi settings','bluetooth-settings':a.state?`Turn Bluetooth ${a.state}`:'Open Bluetooth settings','nightlight-settings':'Open Night light settings'};
   return labels[a.control];
 }
 
