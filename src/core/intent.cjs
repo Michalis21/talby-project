@@ -34,6 +34,7 @@ const {parseSpotifyLookup,parseSpotifyFollowup,spotifyQuery,mediaActions}=requir
 const {appNames,appKey}=require('./app-catalog.cjs');
 const {webAddress,knownFolder,plausibleAppName,KNOWN_FOLDERS}=require('./open-anything.cjs');
 const {parseEverydayExtras,validateEverydayStep}=require('./everyday-extras.cjs');
+const {parseKeyCommand,validateKeyStep}=require('./key-press.cjs');
 const WEBSITES = Object.freeze({youtube:'https://www.youtube.com/', 'youtube analytics':'https://studio.youtube.com/', spotify:'https://open.spotify.com/', google:'https://www.google.com/', gmail:'https://mail.google.com/', calendar:'https://calendar.google.com/', notion:'https://www.notion.so/',
   // Everyday sites people open by name. Apps that also have a website (Discord, Teams…) open the installed app first.
   reddit:'https://www.reddit.com/',netflix:'https://www.netflix.com/',amazon:'https://www.amazon.com/',wikipedia:'https://www.wikipedia.org/','google maps':'https://www.google.com/maps',
@@ -176,6 +177,8 @@ function parseIntent(raw) {
   // salutation. This does not add “Toby” to the always-listening wake detector.
   const capturedOpen=clean.match(/^(?:hey|hi)\s+toby[, :]\s*(open (?:spotify|(?:google )?chrome|notepad|calculator)[.!?]*)$/i);
   if(capturedOpen)clean=capturedOpen[1];
+  // "Go to the top" is scrolling, not an app called Top.
+  {const k=/^(?:go to|jump to|scroll to) (?:the )?(?:top|bottom|start|beginning|end)(?: of (?:the|this) page)?[.!]?$/i.test(raw.trim().replace(/^(?:hey |ok |okay )?talby[,!]?\s*/i,'').replace(/\s+please$/i,''))?parseKeyCommand('go to the '+(/bottom|end/i.test(raw)?'bottom':'top')):null;if(k)return validateKeyStep(k);}
   const desktopCommand=parseDesktopCommand(clean);if(desktopCommand)return desktopCommand.type==='clarify'?desktopCommand:validateDesktopStep(desktopCommand);
   // “Search X and open the first result” goes straight to the top result.
   const searchOpen=parseSearchOpen(clean);if(searchOpen)return searchOpen;
@@ -248,6 +251,7 @@ function parseIntent(raw) {
   if(/^(?:(?:please |ok(?:ay)? )?start listening|listen to me|(?:i want to|let me) (?:speak|talk)|ξεκινα να ακους|ακουσε με|ακου με)$/.test(s))return {type:'listen'};
   if(/^(?:mute|turn off|disable|stop)(?: the| my)? (?:microphone|mic|voice|listening)$|^(?:κλεισε|απενεργοποιησε)(?: το)? μικροφωνο$/.test(s))return {type:'mic-off'};
   const extra=parseEverydayExtras(s,{durationNumbers});if(extra)return extra.type==='clarify'?extra:extra.type==='system'?extra:validateEverydayStep(extra);
+  const keys=parseKeyCommand(s);if(keys)return keys.type==='clarify'?keys:validateKeyStep(keys);
   // "Wake me up in an hour" is a reminder with a duration, not a clock alarm.
   // "Show me my pictures": a standard folder, only with "my" so "show me pictures of cats" stays a question.
   const showFolder=clean.match(/^(?:show|take)\s+me\s+(?:to\s+)?(my\s+(?:pictures|photos|downloads|documents|music|videos|desktop)(?:\s+folder)?)[.!]?$/i)||clean.match(/^(?:δε[ιί]ξε|δε[ιί]ξ)\s+μου\s+(τις\s+(?:φωτογραφ[ιί]ες|λ[ηή]ψεις)\s+μου|τα\s+(?:[εέ]γγραφ[αά]|βιντε[οό])\s+μου)$/i);
@@ -360,6 +364,7 @@ function validatePlanStep(step) {
   if(step.type==='website' && Object.hasOwn(WEBSITES,step.target) && (step.browser===undefined || step.browser==='chrome')) return {type:'website',target:step.target,url:WEBSITES[step.target],...(step.browser?{browser:step.browser}:{})};
   if(step.type==='app' && Object.hasOwn(appNames,step.target)) return {type:'app',target:step.target};
   const everydayStep=validateEverydayStep(step);if(everydayStep)return everydayStep;
+  const keyStep=validateKeyStep(step);if(keyStep)return keyStep;
   if(step.type==='address'&&typeof step.host==='string'){const a=webAddress(step.url||'');if(!a||a.host!==step.host||Object.keys(step).some(k=>!['type','host','url'].includes(k)))throw new Error('This web address is not valid.');return {type:'address',host:a.host,url:a.url};}
   if(step.type==='known-folder'&&Object.hasOwn(KNOWN_FOLDERS,step.folder)&&Object.keys(step).length===2)return {type:'known-folder',folder:step.folder};
   if(step.type==='start-app'&&typeof step.name==='string'&&plausibleAppName(step.name)&&Object.keys(step).length===2)return {type:'start-app',name:step.name.trim().slice(0,40)};

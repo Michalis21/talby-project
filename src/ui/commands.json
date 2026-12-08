@@ -56,6 +56,14 @@
     "offline": true
   },
   {
+    "id": "keys",
+    "title": "Press keys and scroll",
+    "example": "Scroll down",
+    "greek": "Κύλισε προς τα κάτω",
+    "permission": "Press keys in the app in front",
+    "offline": true
+  },
+  {
     "id": "recycle-bin",
     "title": "Open the Recycle Bin",
     "example": "Open the Recycle Bin",

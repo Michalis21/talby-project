@@ -1,0 +1,120 @@
+'use strict';
+// Keys and scrolling for the app in front: "press Enter", "scroll down", "save this file",
+// "zoom in", "go back". The same everyday controls Windows Voice Access offers, without
+// turning on a separate mode. Only a fixed list of keys and shortcuts is allowed: nothing
+// here can sign out, close Windows, switch users or open the Task Manager. The system
+// helper re-checks that the same window is still in front and refuses password managers
+// and sign-in screens before it presses anything.
+
+const MAX_REPEAT=20;
+// Virtual-key codes the helper accepts. Names are what people say.
+const KEYS=Object.freeze({
+  enter:0x0D,escape:0x1B,tab:0x09,space:0x20,backspace:0x08,delete:0x2E,home:0x24,end:0x23,
+  'page up':0x21,'page down':0x22,up:0x26,down:0x28,left:0x25,right:0x27,
+  ...Object.fromEntries(Array.from({length:12},(_,i)=>['f'+(i+1),0x70+i])),
+  ...Object.fromEntries([...'abcdefghijklmnopqrstuvwxyz'].map(c=>[c,c.toUpperCase().charCodeAt(0)])),
+  ...Object.fromEntries([...'0123456789'].map(c=>[c,c.charCodeAt(0)])),
+  plus:0xBB,minus:0xBD,
+});
+const MODIFIERS=Object.freeze({ctrl:0x11,shift:0x10,alt:0x12});
+// Shortcuts that act on Windows itself rather than the app in front are never sent.
+const FORBIDDEN=new Set(['alt+f4','ctrl+alt+delete','ctrl+shift+escape','alt+tab','ctrl+alt+tab','alt+escape','alt+space']);
+const KEY_WORDS=[[/^(?:enter|return)(?: key)?$/,'enter'],[/^(?:escape|esc)(?: key)?$/,'escape'],[/^tab(?: key)?$/,'tab'],[/^(?:space|spacebar|space bar)$/,'space'],[/^(?:backspace|back space)$/,'backspace'],[/^(?:delete|del)(?: key)?$/,'delete'],[/^home(?: key)?$/,'home'],[/^end(?: key)?$/,'end'],[/^page ?up$/,'page up'],[/^page ?down$/,'page down'],[/^(?:the )?(up|down|left|right)(?: arrow)?(?: key)?$/,null],[/^f ?([1-9]|1[0-2])$/,null],[/^([a-z0-9])$/,null],[/^(?:plus|equals)$/,'plus'],[/^(?:minus|dash|hyphen)$/,'minus']];
+const MOD_WORDS={ctrl:'ctrl',control:'ctrl',shift:'shift',alt:'alt'};
+const COUNT_WORDS={once:1,twice:2,'two times':2,'three times':3,'four times':4,'five times':5,'ten times':10};
+
+function keyName(word){
+  for(const [re,name] of KEY_WORDS){const m=word.match(re);if(!m)continue;if(name)return name;return re.source.startsWith('^f')?'f'+m[1]:m[1];}
+  return null;
+}
+// "ctrl s", "control+shift+t", "alt left arrow" → {mods:['ctrl'],key:'s'}
+function parseCombo(text){
+  const parts=text.replace(/\s*\+\s*/g,' ').trim().split(/\s+/),mods=[];
+  while(parts.length>1&&MOD_WORDS[parts[0]]){const m=MOD_WORDS[parts.shift()];if(!mods.includes(m))mods.push(m);}
+  const key=keyName(parts.join(' '));
+  if(!key)return null;
+  return {mods:['ctrl','shift','alt'].filter(m=>mods.includes(m)),key};
+}
+const comboName=({mods,key})=>[...mods,key].join('+');
+
+// Everyday names for shortcuts. Each maps to the standard Windows shortcut.
+const NAMED=[
+  [/^save(?: (?:this|the|my) (?:file|document|page|work|changes))?(?: now)?$/,{mods:['ctrl'],key:'s'},'Save'],
+  [/^select (?:all|everything)(?: (?:the |of the )?text)?$/,{mods:['ctrl'],key:'a'},'Select all'],
+  [/^paste(?: (?:it|that|this|what i copied)(?: here)?)?$/,{mods:['ctrl'],key:'v'},'Paste'],
+  [/^(?:refresh|reload)(?: (?:the|this) page)?$/,{mods:[],key:'f5'},'Refresh'],
+  [/^go back(?: a page)?$|^(?:previous|last) page$/,{mods:['alt'],key:'left'},'Back'],
+  [/^go forward(?: a page)?$/,{mods:['alt'],key:'right'},'Forward'],
+  [/^close (?:this|the|current) tab$/,{mods:['ctrl'],key:'w'},'Close the tab'],
+  [/^(?:reopen|restore|bring back) (?:the )?(?:last )?closed tab$/,{mods:['ctrl','shift'],key:'t'},'Reopen the closed tab'],
+  [/^zoom in(?: (?:a bit|more))?$|^make (?:this|the page|it) bigger$/,{mods:['ctrl'],key:'plus'},'Zoom in'],
+  [/^zoom out(?: (?:a bit|more))?$|^make (?:this|the page|it) smaller$/,{mods:['ctrl'],key:'minus'},'Zoom out'],
+  [/^(?:reset (?:the )?zoom|zoom (?:to )?(?:100(?:%| percent)?|normal|actual size))$/,{mods:['ctrl'],key:'0'},'Reset zoom'],
+  [/^(?:find|search) (?:on|in) (?:this|the) (?:page|document)$/,{mods:['ctrl'],key:'f'},'Find on page'],
+  [/^(?:go to|jump to|scroll to) (?:the )?(?:top|start|beginning)(?: of (?:the|this) page)?$/,{mods:['ctrl'],key:'home'},'Go to the top'],
+  [/^(?:go to|jump to|scroll to) (?:the )?(?:bottom|end)(?: of (?:the|this) page)?$/,{mods:['ctrl'],key:'end'},'Go to the bottom'],
+  [/^page (up|down)$/,null,null],
+];
+
+// Input: accent-free lower case, as intent.cjs passes it.
+function parseKeyCommand(input){
+  if(typeof input!=='string')return null;
+  let s=input.replace(/[.!?]+$/,'').replace(/\s+/g,' ').trim().replace(/^(?:please )/,'').replace(/ please$/,'');
+  let m;
+  // Scrolling
+  // Greek is kept for the advertised example only: "κύλισε προς τα κάτω".
+  if((m=s.match(/^(?:κυλισε|κυλησε)(?: (?:προς τα|πιο))? (κατω|πανω)$/)))return {type:'keys',scroll:m[1]==='κατω'?'down':'up',repeat:3};
+  if((m=s.match(/^scroll(?: the page| this page| it)? (up|down)(?: (a (?:bit|little)|a lot|more|(\d{1,2}) times))?$/))){
+    const amount=m[2]?/bit|little/.test(m[2])?1:/lot/.test(m[2])?10:m[3]?Math.min(Number(m[3]),MAX_REPEAT):3:3;
+    return {type:'keys',scroll:m[1],repeat:amount};
+  }
+  for(const [re,combo] of NAMED){
+    if((m=s.match(re))){
+      if(!combo)return {type:'keys',combo:'page '+m[1],repeat:1};
+      return {type:'keys',combo:comboName(combo),repeat:1};
+    }
+  }
+  // "press enter", "hit ctrl s", "press tab three times", "press the down arrow 5 times"
+  if((m=s.match(/^(?:press|hit|tap|push|type the|use)(?: the)? (.+?)(?: key| keys| button)?(?: (once|twice|two times|three times|four times|five times|ten times|(\d{1,2}) times))?$/))){
+    const combo=parseCombo(m[1].replace(/ key$/,''));
+    if(!combo)return null;
+    const repeat=m[3]?Number(m[3]):COUNT_WORDS[m[2]]||1;
+    if(repeat<1||repeat>MAX_REPEAT)return {type:'clarify',message:`I can press a key up to ${MAX_REPEAT} times at once.`};
+    if(FORBIDDEN.has(comboName(combo)))return {type:'clarify',message:'Talby doesn’t press shortcuts that control Windows itself. Say “close Chrome” or “switch to Chrome” instead.'};
+    // A lone letter or digit is typing, not a shortcut: "press a" would type "a". Dictation does that.
+    if(!combo.mods.length&&/^[a-z0-9]$/.test(combo.key))return null;
+    return {type:'keys',combo:comboName(combo),repeat};
+  }
+  return null;
+}
+
+function validateKeyStep(step){
+  if(!step||step.type!=='keys')return null;
+  const keys=Object.keys(step).filter(k=>k!=='type');
+  if(!Number.isInteger(step.repeat)||step.repeat<1||step.repeat>MAX_REPEAT)throw new Error(`Choose 1 to ${MAX_REPEAT} presses.`);
+  if(step.scroll!==undefined){
+    if(!['up','down'].includes(step.scroll)||keys.some(k=>!['scroll','repeat'].includes(k)))throw new Error('Choose to scroll up or down.');
+    return {type:'keys',scroll:step.scroll,repeat:step.repeat};
+  }
+  if(typeof step.combo!=='string'||keys.some(k=>!['combo','repeat'].includes(k)))throw new Error('Choose a key to press.');
+  const parts=step.combo.split('+'),key=parts.pop();
+  if(!Object.hasOwn(KEYS,key)||parts.some(p=>!Object.hasOwn(MODIFIERS,p))||new Set(parts).size!==parts.length||FORBIDDEN.has(step.combo))throw new Error('That key can’t be pressed.');
+  if(!parts.length&&/^[a-z0-9]$/.test(key))throw new Error('That key can’t be pressed.');
+  return {type:'keys',combo:step.combo,repeat:step.repeat};
+}
+
+// The helper packet: modifiers first, then the key. Only codes from the lists above.
+function keyCodes(step){
+  const a=validateKeyStep(step);if(a.scroll)return null;
+  const parts=a.combo.split('+'),key=parts.pop();
+  // Modifiers travel as a bitmask (1 Ctrl, 2 Shift, 4 Alt): the helper maps it to its own key codes.
+  return {mods:parts.reduce((m,p)=>m|({ctrl:1,shift:2,alt:4})[p],0),key:KEYS[key]};
+}
+const pretty=combo=>combo.split('+').map(p=>({ctrl:'Ctrl',shift:'Shift',alt:'Alt',plus:'+',minus:'−','page up':'Page Up','page down':'Page Down'})[p]||(p.length===1?p.toUpperCase():p[0].toUpperCase()+p.slice(1))).join('+');
+function describeKeys(step){
+  const a=validateKeyStep(step);
+  if(a.scroll)return `Scroll ${a.scroll}`;
+  return `Press ${pretty(a.combo)}${a.repeat>1?` ${a.repeat} times`:''}`;
+}
+
+module.exports={parseKeyCommand,validateKeyStep,keyCodes,describeKeys,KEYS,MODIFIERS,MAX_REPEAT};

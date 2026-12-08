@@ -720,6 +720,18 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
         openUrl:url=>launch(()=>shell.openExternal(url)),
         listWindows:systemHost?async()=>((await systemHost.call({action:'apps'},{signal,timeout:3000}))?.windows||[]):undefined},{signal});
     }
+    // Keys and scrolling go to the app in front, the one the person was using when they spoke.
+    if(intent.type==='keys'){
+      if(!systemHost?.available)throw Object.assign(new Error('Pressing keys needs Talby on 64-bit Windows.'),{notStarted:true});
+      const {keyCodes,describeKeys}=require('./core/key-press.cjs');
+      const target=(await systemHost.call({action:'foreground'},{timeout:2000}))?.window;
+      if(!target||target.pid===process.pid)throw Object.assign(new Error('Click into the app you want, then say it by voice, for example “Hey Talby, scroll down”.'),{notStarted:true});
+      checkPermission?.();signal.throwIfAborted();runtime.set('executing',describeKeys(intent)+'…');
+      const codes=keyCodes(intent);
+      const result=await systemHost.call(codes?{action:'press-keys',mods:codes.mods,key:codes.key,repeat:intent.repeat,target,talbyPid:process.pid}:{action:'scroll',direction:intent.scroll,amount:intent.repeat,target,talbyPid:process.pid},{timeout:6000});
+      const app=result?.window?.app||target.app||'the app in front';
+      return {message:`${describeKeys(intent)} in ${require('./core/window-control.cjs').labelFor?.(app)||app}.`,kind:'window',evidence:{state:'handoff',method:'send-input'}};
+    }
     if(intent.type==='show-desktop'||intent.type==='recycle-bin'||intent.type==='power'){
       if(process.platform!=='win32')throw Object.assign(new Error('This needs Talby on Windows.'),{notStarted:true});
       const windowsDir=process.env.SystemRoot||'C:\\Windows',exec=(file,args,timeout=8000)=>new Promise((resolve,reject)=>require('node:child_process').execFile(file,args,{windowsHide:true,timeout},(error,stdout)=>error?reject(error):resolve(String(stdout||''))));

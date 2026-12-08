@@ -1,0 +1,33 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {parseKeyCommand,validateKeyStep,keyCodes,describeKeys}=require('../src/core/key-press.cjs');
+const {previewRoute}=require('../src/core/request-routing.cjs');
+const route=t=>previewRoute(t,{messages:[],now:200000});
+
+test('everyday key and scroll requests reach the app in front',()=>{
+  const cases={'Press Enter':'enter','Hit Ctrl+S':'ctrl+s','Press control shift T':'ctrl+shift+t','Save this file':'ctrl+s','Select all':'ctrl+a','Paste it':'ctrl+v','Refresh the page':'f5','Go back':'alt+left','Go forward':'alt+right','Close this tab':'ctrl+w','Zoom in':'ctrl+plus','Zoom out':'ctrl+minus','Reset zoom':'ctrl+0','Page down':'page down','Go to the top':'ctrl+home','Press F5':'f5','Press escape':'escape'};
+  for(const [said,combo] of Object.entries(cases)){const r=route(said);assert.equal(r.type,'keys',said);assert.equal(r.combo,combo,said);}
+  assert.deepEqual(route('Hey Talby, scroll down please'),{route:'local',type:'keys',scroll:'down',repeat:3});
+  assert.equal(route('Scroll up a lot').repeat,10);assert.equal(route('Scroll down a bit').repeat,1);
+  assert.equal(route('Press tab three times').repeat,3);assert.equal(route('Press the down arrow 5 times').combo,'down');
+});
+test('shortcuts that control Windows itself, and plain letters, are never pressed',()=>{
+  for(const t of ['press alt f4','press alt tab'])assert.equal(parseKeyCommand(t).type,'clarify',t);
+  assert.equal(parseKeyCommand('press a'),null);
+  assert.equal(parseKeyCommand('press enter 25 times').type,'clarify');
+  for(const bad of [{type:'keys',combo:'alt+f4',repeat:1},{type:'keys',combo:'win+l',repeat:1},{type:'keys',combo:'ctrl+ctrl+s',repeat:1},{type:'keys',combo:'q',repeat:1},{type:'keys',combo:'enter',repeat:21},{type:'keys',scroll:'left',repeat:1},{type:'keys',combo:'enter',repeat:1,extra:1}])
+    assert.throws(()=>validateKeyStep(bad),JSON.stringify(bad));
+});
+test('nearby requests keep their meaning',()=>{
+  assert.equal(route('Copy that').op,'copy-answer');assert.equal(route('Minimize all windows').type,'show-desktop');
+  assert.equal(route('Open Chrome').type,'app');assert.equal(route('Pause the music').type,'media');
+  assert.notEqual(route('Save my notes as a PDF').type,'keys');
+});
+test('helper packet and wording',()=>{
+  assert.deepEqual(keyCodes({type:'keys',combo:'ctrl+shift+t',repeat:1}),{mods:3,key:0x54});
+  assert.deepEqual(keyCodes({type:'keys',combo:'alt+left',repeat:1}),{mods:4,key:0x25});
+  assert.equal(keyCodes({type:'keys',scroll:'down',repeat:3}),null);
+  assert.equal(describeKeys({type:'keys',combo:'ctrl+s',repeat:1}),'Press Ctrl+S');
+  assert.equal(describeKeys({type:'keys',combo:'tab',repeat:3}),'Press Tab 3 times');
+  assert.equal(describeKeys({type:'keys',scroll:'up',repeat:3}),'Scroll up');
+});

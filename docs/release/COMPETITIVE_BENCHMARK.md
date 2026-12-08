@@ -39,6 +39,15 @@ Fixed this round, each with a test in `tests/head-to-head.test.cjs`:
 
 Decision time for local actions stays sub-millisecond at the median (p50 0.75 ms, 42/42 action checks pass). The 100-persona phrasing test still passes 500/500 (simulated).
 
+## 2b. Round 5: controlling the app in front (vs Windows Voice Access)
+
+Windows 11's built-in Voice Access is free, works offline and accepts "press Enter", "scroll down" and "click Save". Talby refused all of these. Now (`tests/key-press.test.cjs`):
+- "Press Enter / Escape / Tab three times / Ctrl+Shift+T / F5", "Save this file", "Select all", "Paste it", "Refresh the page", "Go back / forward", "Close this tab", "Zoom in / out / reset", "Page down", "Go to the top", "Scroll down (a bit / a lot)".
+- Safety: a fixed key list in both Talby and the Windows helper; Alt+F4, Alt+Tab, Ctrl+Alt+Delete and Windows-key shortcuts are refused; lone letters are refused (that is dictation); the same window must still be in front; never sign-in screens or password managers.
+- Scrolling uses the mouse wheel only when the pointer is over the window in front, otherwise arrow keys, so it never scrolls another window.
+- Not yet verified on a real PC: the helper change compiles and runs only in the Windows CI and on Mike's PC (A-8).
+- Still behind Voice Access: "click <button name>" on any app without connecting the window first, and number overlays ("show numbers").
+
 ## 3. Where Talby is behind (honest)
 
 1. **Calendar and email**: Copilot reads both; Talby is blocked on Google app verification (owner action B-1).

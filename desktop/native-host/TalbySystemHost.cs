@@ -60,6 +60,10 @@ internal static class TalbySystemHost {
     [StructLayout(LayoutKind.Sequential)] struct PowerStatus { public byte AcLine; public byte BatteryFlag; public byte Percent; public byte SystemStatus; public int LifeTime; public int FullLifeTime; }
 
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [StructLayout(LayoutKind.Sequential)] struct POINT { public int X; public int Y; }
+    [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT point);
+    [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(POINT point);
+    [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr hwnd,uint flags);
     [DllImport("user32.dll")] static extern uint GetClipboardSequenceNumber();
     [DllImport("user32.dll")] static extern bool IsWindow(IntPtr hwnd);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd,out uint pid);
@@ -260,6 +264,53 @@ internal static class TalbySystemHost {
         return new {op=op,window=window,verified=false};
     }
 
+    // Keys and scrolling for the app in front ("press Enter", "scroll down"). Same checks as edit-keys:
+    // the window must still be in front, never Talby, a sign-in screen or a password manager. Only the
+    // fixed key list below is accepted, so no shortcut can reach Windows itself.
+    static readonly HashSet<int> PressableKeys=BuildPressable();
+    static HashSet<int> BuildPressable(){var set=new HashSet<int>{0x0D,0x1B,0x09,0x20,0x08,0x2E,0x24,0x23,0x21,0x22,0x26,0x28,0x25,0x27,0xBB,0xBD};for(int k=0x70;k<=0x7B;k++)set.Add(k);for(int k=0x41;k<=0x5A;k++)set.Add(k);for(int k=0x30;k<=0x39;k++)set.Add(k);return set;}
+    static Dictionary<string,object> FrontTarget(Dictionary<string,object> request,out IntPtr hwnd){
+        var target=Obj(request["target"]);string handle=Str(target,"handle",16);int pid=Int(target,"pid",1,int.MaxValue);
+        int talby=request.ContainsKey("talbyPid")?Int(request,"talbyPid",1,int.MaxValue):0;
+        if(!Regex.IsMatch(handle,"^[0-9A-Fa-f]{1,16}$"))throw new Failure("request","Invalid system request.");
+        hwnd=new IntPtr(Int64.Parse(handle,NumberStyles.HexNumber,CultureInfo.InvariantCulture));
+        IntPtr fg=GetForegroundWindow();uint now;GetWindowThreadProcessId(fg,out now);
+        if(fg!=hwnd||(int)now!=pid)throw new Failure("focus_changed","That window is no longer in front, so nothing was pressed.");
+        var window=Describe(hwnd);string app=(string)window["app"];
+        if(Blocked.Contains(app)||pid==talby)throw new Failure("blocked_app","Talby doesn't press keys in this window.");
+        var watch=Stopwatch.StartNew();while(ModifiersHeld()){if(watch.ElapsedMilliseconds>2000)throw new Failure("modifiers","Let go of the shortcut keys, then try again. Nothing was pressed.");Thread.Sleep(20);}
+        return window;
+    }
+    static object PressKeys(Dictionary<string,object> request){
+        int mods=Int(request,"mods",0,7),key=Int(request,"key",1,0xFE),repeat=Int(request,"repeat",1,20);
+        if(!PressableKeys.Contains(key))throw new Failure("request","That key can't be pressed.");
+        if((mods&4)!=0&&(key==0x73||key==0x09||key==0x1B||key==0x20))throw new Failure("request","That shortcut controls Windows itself.");
+        if(mods==0&&((key>=0x41&&key<=0x5A)||(key>=0x30&&key<=0x39)))throw new Failure("request","That key can't be pressed.");
+        IntPtr hwnd;var window=FrontTarget(request,out hwnd);
+        var order=new List<ushort>();if((mods&1)!=0)order.Add(0x11);if((mods&2)!=0)order.Add(0x10);if((mods&4)!=0)order.Add(0x12);
+        var keys=new List<INPUT>();
+        for(int r=0;r<repeat;r++){foreach(var m in order)keys.Add(Key(m,false));keys.Add(Key((ushort)key,false));keys.Add(Key((ushort)key,true));for(int i=order.Count-1;i>=0;i--)keys.Add(Key(order[i],true));}
+        SideEffectStarted=true;var arr=keys.ToArray();
+        if(SendInput((uint)arr.Length,arr,Marshal.SizeOf(typeof(INPUT)))!=arr.Length)throw new Failure("blocked","Windows blocked Talby's keys in this app. Apps running as administrator can't receive them.",true);
+        Thread.Sleep(20);
+        return new {window=window,verified=false};
+    }
+    static object Scroll(Dictionary<string,object> request){
+        string direction=Str(request,"direction",4);int amount=Int(request,"amount",1,20);
+        if(direction!="up"&&direction!="down")throw new Failure("request","Invalid system request.");
+        IntPtr hwnd;var window=FrontTarget(request,out hwnd);
+        // The mouse wheel scrolls whatever is under the pointer. When the pointer is over the window in
+        // front, use the wheel (three lines a notch, like a person); otherwise use arrow keys so the
+        // scroll never lands in a different window.
+        POINT at;bool over=GetCursorPos(out at)&&GetAncestor(WindowFromPoint(at),2)==hwnd;
+        INPUT[] inputs;
+        if(over){inputs=new INPUT[amount];for(int i=0;i<amount;i++){inputs[i]=new INPUT{Type=0};inputs[i].U.Mouse=new MOUSEINPUT{Data=unchecked((uint)(direction=="up"?120:-120)),Flags=0x0800};}}
+        else{ushort vk=(ushort)(direction=="up"?0x26:0x28);var list=new List<INPUT>();for(int i=0;i<amount*3;i++){list.Add(Key(vk,false));list.Add(Key(vk,true));}inputs=list.ToArray();}
+        SideEffectStarted=true;
+        if(SendInput((uint)inputs.Length,inputs,Marshal.SizeOf(typeof(INPUT)))!=inputs.Length)throw new Failure("blocked","Windows blocked Talby's scrolling in this app.",true);
+        return new {window=window,verified=false,method=over?"wheel":"arrows"};
+    }
+
     // ---- Windows of running apps ------------------------------------------
     static bool AppWindow(IntPtr hwnd){
         if(!IsWindowVisible(hwnd)||GetWindow(hwnd,4)!=IntPtr.Zero)return false; // owned windows are dialogs
@@ -325,7 +376,7 @@ internal static class TalbySystemHost {
 
     static object Execute(Dictionary<string,object> request){
         string action=Str(request,"action",24);
-        if(action=="version")return new {protocol=1,platform="windows-x64",capabilities=new[]{"volume","mute","brightness","battery","lock","media","foreground","type","apps","window","keyboard","key-wait","copy-selection","edit-keys"}};
+        if(action=="version")return new {protocol=1,platform="windows-x64",capabilities=new[]{"volume","mute","brightness","battery","lock","media","foreground","type","apps","window","keyboard","key-wait","copy-selection","edit-keys","press-keys","scroll"}};
         if(action=="status"){object volume=null;try{volume=ReadVolume(Endpoint());}catch{}return new {volume=volume,brightness=ReadBrightness(),battery=Battery()};}
         if(action=="foreground")return new {window=Describe(GetForegroundWindow())};
         if(action=="volume")return SetVolume(request);
@@ -336,6 +387,8 @@ internal static class TalbySystemHost {
         if(action=="type")return Type(request);
         if(action=="copy-selection")return CopySelection(request);
         if(action=="edit-keys")return EditKeys(request);
+        if(action=="press-keys")return PressKeys(request);
+        if(action=="scroll")return Scroll(request);
         if(action=="key-wait")return KeyWait(request);
         if(action=="apps")return new {windows=AppWindows()};
         if(action=="window")return WindowOp(request);
