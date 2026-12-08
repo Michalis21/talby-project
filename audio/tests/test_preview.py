@@ -91,8 +91,8 @@ def test_start_publishes_new_text_once_for_the_current_generation():
     preview.reset(3)
     lock = threading.Lock()
     audio = np.zeros(16000, dtype=np.float32)
-    preview.start(lambda: FakeEngine("set a timer"), audio, lock, 3, lambda t, g: published.append((t, g))).join()
-    preview.start(lambda: FakeEngine("set a timer"), audio, lock, 3, lambda t, g: published.append((t, g))).join()
+    preview.start(lambda: FakeEngine("set a timer"), audio, lock, 3, lambda t, g, **k: published.append((t, g))).join()
+    preview.start(lambda: FakeEngine("set a timer"), audio, lock, 3, lambda t, g, **k: published.append((t, g))).join()
     assert published == [("set a timer", 3)]
     assert preview.busy is False
 
@@ -102,7 +102,7 @@ def test_start_drops_text_from_an_old_capture():
     preview = LivePreview(True, Clock())
     preview.reset(5)
     preview.start(lambda: FakeEngine("old words"), np.zeros(16000, dtype=np.float32), threading.Lock(), 4,
-                  lambda t, g: published.append(t)).join()
+                  lambda t, g, **k: published.append(t)).join()
     assert published == []
 
 
@@ -110,7 +110,7 @@ def test_no_model_loaded_means_no_preview():
     published = []
     preview = LivePreview(True, Clock())
     preview.reset(1)
-    preview.start(lambda: None, np.zeros(16000, dtype=np.float32), threading.Lock(), 1, lambda t, g: published.append(t)).join()
+    preview.start(lambda: None, np.zeros(16000, dtype=np.float32), threading.Lock(), 1, lambda t, g, **k: published.append(t)).join()
     assert published == [] and preview.busy is False
 
 

@@ -264,8 +264,8 @@ def main():
         def preview_engine():
             # Never load a model just for a preview.
             return enhanced.engine or local_engine.model
-        def publish_preview(text, stamp):
-            emit("partial", id=f"{session_id}:{stamp}", text=text)
+        def publish_preview(text, stamp, stable_chars=0):
+            emit("partial", id=f"{session_id}:{stamp}", text=text, stable_chars=stable_chars)
         last_voice_position = 0
         # Adaptive endpointing state (see endpointing.py).
         endpoint_generation, voice_until, last_seen_voice, capture_pause = None, None, 0, args.endpoint_seconds
