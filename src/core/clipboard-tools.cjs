@@ -4,7 +4,7 @@ const {quoteUntrusted,dataRule}=require('./untrusted.cjs');
 // the copied text (upper case, tidy spaces, sort lines…), save it as a note, or have
 // it translated or summarized. Talby reads the clipboard only when asked and keeps no
 // history of it. A change keeps the previous text in memory so "undo" can put it back.
-const OPS=Object.freeze(['read','transform','note','undo','clear']);
+const OPS=Object.freeze(['read','transform','note','undo','clear','copy-answer']);
 const TRANSFORMS=Object.freeze(['upper','lower','title','sentence','tidy','single-line','sort','dedupe','plain','count']);
 const LANGUAGES=Object.freeze({english:'English',greek:'Greek',german:'German',french:'French',spanish:'Spanish',italian:'Italian',portuguese:'Portuguese',dutch:'Dutch',turkish:'Turkish',russian:'Russian',chinese:'Chinese',japanese:'Japanese',arabic:'Arabic'});
 const LANGUAGE_WORDS=Object.freeze({english:'english',αγγλικα:'english',greek:'greek',ελληνικα:'greek',german:'german',γερμανικα:'german',french:'french',γαλλικα:'french',spanish:'spanish',ισπανικα:'spanish',italian:'italian',ιταλικα:'italian',portuguese:'portuguese',πορτογαλικα:'portuguese',dutch:'dutch',ολλανδικα:'dutch',turkish:'turkish',τουρκικα:'turkish',russian:'russian',ρωσικα:'russian',chinese:'chinese',κινεζικα:'chinese',japanese:'japanese',ιαπωνικα:'japanese',arabic:'arabic',αραβικα:'arabic'});
@@ -21,6 +21,8 @@ function parseClipboardCommand(s){
   let m;
   if(/^(?:what(?:'s| is)(?: currently)? (?:copied|on (?:my |the )?clipboard|in (?:my |the )?clipboard)|what did i (?:just )?copy|(?:read|show)(?: me)? (?:my |the )?clipboard|(?:read|show)(?: me)? what i(?:'ve| have| just)? copied)(?: right now| now)?$|^(?:τι (?:εχω )?(?:αντιγραψει|αντεγραψα)|τι εχει (?:το )?προχειρο|(?:διαβασε|δειξε)(?: μου)? (?:το )?προχειρο|(?:διαβασε|δειξε)(?: μου)? τι (?:εχω )?αντιγραψει)$/.test(s))return {type:'clipboard',op:'read'};
   // "Clear the clipboard" after pasting a password or an address.
+  // "Copy that", "copy your answer": the last answer goes on the clipboard, ready to paste.
+  if(/^(?:copy|grab)(?: (?:that|it|this|your (?:last )?(?:answer|reply|response)|the (?:last )?(?:answer|reply|response|result)))(?: (?:to|onto|on) (?:the |my )?clipboard)?(?: for me)?$|^(?:put|add) (?:that|it|the (?:last )?answer|your answer) (?:on|onto|in|to) (?:the |my )?clipboard$|^(?:αντεγραψε|αντιγραψε)(?: την απαντηση| το| αυτο)?$/.test(s))return {type:'clipboard',op:'copy-answer'};
   if(/^(?:clear|empty|wipe|erase)(?: out)?(?: the| my)? clipboard$|^(?:αδειασε|καθαρισε|σβησε)(?: το)? προχειρο$/.test(s))return {type:'clipboard',op:'clear'};
   if(new RegExp(`^(?:undo|revert)(?: the| that| my)? clipboard(?: change)?$|^(?:put back|restore) (?:what i copied|the (?:original|previous) (?:copied )?text)$|^(?:αναιρεσε|επαναφερε)(?: την αλλαγη)? (?:στο |το )?προχειρο$`).test(s))return {type:'clipboard',op:'undo'};
   if(new RegExp(`^(?:save|put|add|keep) ${COPIED} (?:to|in|into|as) (?:a |my )?notes?$|^(?:save|make) (?:a )?note (?:from|of|with) ${COPIED}$|^(?:αποθηκευσε|κρατα|βαλε) ${COPIED} (?:σε |στις |ως )?(?:μια )?σημειωσ(?:η|εις)$`).test(s))return {type:'clipboard',op:'note'};
@@ -96,9 +98,18 @@ const LABEL={upper:'upper case',lower:'lower case',title:'title case',sentence:'
 const preview=t=>t.length>MAX_SHOW?t.slice(0,MAX_SHOW)+`\n[Showing ${MAX_SHOW.toLocaleString('en-US')} of ${t.length.toLocaleString('en-US')} characters]`:t;
 
 // clipboard: {readText, writeText, availableFormats?, readImage?}; state: {undo} kept by the caller.
-async function runClipboardAction(action,{clipboard,state={},saveNote}){
+async function runClipboardAction(action,{clipboard,state={},saveNote,lastAnswer}){
   const a=validateClipboardStep(action);
   const copied=await clipboard.readText(),text=typeof copied==='string'?copied:'';
+  if(a.op==='copy-answer'){
+    const answer=unwrapAnswer(typeof lastAnswer==='string'?lastAnswer:'').trim();
+    if(!answer)throw Object.assign(new Error('There’s no answer to copy yet. Ask something first.'),{notStarted:true});
+    if(answer===text)return {message:'That answer is already on the clipboard. Press Ctrl+V to paste it.',kind:'clipboard',evidence:{state:'unchanged',method:'clipboard-read-back'}};
+    await clipboard.writeText(answer);
+    if((await clipboard.readText())!==answer)throw Object.assign(new Error('Windows did not keep the copied answer.'),{mayHaveRun:true});
+    state.undo=text;
+    return {message:`Copied the answer (${words(answer).toLocaleString('en-US')} words). Press Ctrl+V to paste it.`,kind:'clipboard',evidence:{state:'verified',method:'clipboard-read-back'}};
+  }
   if(a.op==='undo'){
     if(typeof state.undo!=='string')throw Object.assign(new Error('There is no clipboard change to undo.'),{notStarted:true});
     await clipboard.writeText(state.undo);const back=(await clipboard.readText());if(back!==state.undo)throw Object.assign(new Error('Windows did not keep the restored clipboard text.'),{mayHaveRun:true});

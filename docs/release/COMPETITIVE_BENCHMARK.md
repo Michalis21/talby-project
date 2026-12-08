@@ -21,10 +21,10 @@ Sources: support.microsoft.com "Hey Copilot" page; OpenAI's ChatGPT desktop voic
 
 | | Before this round | After |
 |---|---|---|
-| Done instantly on the PC, no AI call | 29 / 40 | 34 / 40 |
+| Done instantly on the PC, no AI call | 29 / 40 | 35 / 40 (Round 4) |
 | Sent to AI by design (translate, write an email) | 2 | 2 |
 | Asks a short question by design (which player; "close all windows") | 1 | 2 |
-| Wrongly sent to AI or refused | 8 | 1 ("Copy that" with no context) |
+| Wrongly sent to AI or refused | 8 | 0 |
 | Not available | 1 (calendar) | 1 (calendar, waiting on Google verification) |
 
 Fixed this round, each with a test in `tests/head-to-head.test.cjs`:
@@ -34,6 +34,8 @@ Fixed this round, each with a test in `tests/head-to-head.test.cjs`:
 - "Make the text bigger": opens Windows Text size.
 - "Close all windows": no longer passed to the AI. Talby explains it won't risk unsaved work and offers "minimize all windows".
 - "Read the selected text aloud" (new): reads the text highlighted in the app in front, restoring the clipboard afterwards. Copilot and Gemini advertise no equivalent; Windows Narrator does it with a key combination.
+
+- Round 4: "Copy that" / "Copy your answer" puts the last answer on the clipboard (undo with "Undo the clipboard change").
 
 Decision time for local actions stays sub-millisecond at the median (p50 0.75 ms, 42/42 action checks pass). The 100-persona phrasing test still passes 500/500 (simulated).
 

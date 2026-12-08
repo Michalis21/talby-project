@@ -36,3 +36,13 @@ test('"read the selected text" reads the selection, not the last answer',async()
   await assert.rejects(runSpeech({type:'speak',op:'selection'},{engine,readSelection:async()=>''}),/Nothing is selected/);
   await assert.rejects(runSpeech({type:'speak',op:'selection'},{engine}),/64-bit Windows/);
 });
+test('"copy that" puts the last answer on the clipboard and can be undone',async()=>{
+  const {runClipboardAction}=require('../src/core/clipboard-tools.cjs');
+  for(const t of ['Copy that','Copy your answer','Copy the last answer to the clipboard'])assert.deepEqual(route(t),{route:'local',type:'clipboard',op:'copy-answer'},t);
+  assert.equal(route('Copy the file report.pdf to Documents').type,'files');
+  let board='before';const clipboard={readText:async()=>board,writeText:async t=>{board=t;}},state={};
+  const r=await runClipboardAction({type:'clipboard',op:'copy-answer'},{clipboard,state,lastAnswer:'Paris is the capital of France.'});
+  assert.equal(board,'Paris is the capital of France.');assert.match(r.message,/6 words/);assert.equal(state.undo,'before');
+  const again=await runClipboardAction({type:'clipboard',op:'copy-answer'},{clipboard,state,lastAnswer:'Paris is the capital of France.'});assert.equal(again.evidence.state,'unchanged');
+  await assert.rejects(runClipboardAction({type:'clipboard',op:'copy-answer'},{clipboard,state,lastAnswer:''}),/no answer to copy/);
+});

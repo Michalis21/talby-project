@@ -12,3 +12,6 @@
 .motion-ready[data-state=success] .turtle-sparkles{transform-origin:60px 42px;transform:scale(calc(1 + var(--t-spark,0)*.2));opacity:calc(.45 + var(--t-spark,0)*.55)}
 .motion-ready .turtle-blush{opacity:calc(.65 + var(--t-shell,0)*.3)}
 @media(prefers-reduced-motion:reduce){.motion-ready .turtle-body,.motion-ready .turtle-head,.motion-ready .eye-normal,.motion-ready .leg-front,.motion-ready .leg-back,.motion-ready .leg-far{transform:none!important}}
+/* Turtle colours follow the Organic palette (paper skin, forest shell, sage shading), set in mascot.js
+   as custom properties, so a theme can recolour the turtle without new art. */
+@media (forced-colors:active){.turtle-svg{--turtle-skin:Canvas;--turtle-skin-shade:GrayText;--turtle-shell-rim:Canvas;--turtle-shell:CanvasText;--turtle-shell-line:Canvas;--turtle-head:Canvas;--turtle-chin:GrayText;--turtle-ink:CanvasText;--turtle-blush:GrayText}}
