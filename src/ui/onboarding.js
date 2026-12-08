@@ -75,11 +75,11 @@
         }
       };
     }else if(draft.complete){
-      const nextSteps=`${draft.voice==='voice'&&latest.settings?.voiceEnabled===false?'<button class="onboard-secondary" id="onboard-voice">Set up voice</button>':''}${draft.tools.includes('browser')?'<button class="onboard-secondary" id="onboard-chrome">Set up Chrome access</button>':''}${draft.tools.includes('files')?'<button class="onboard-secondary" id="onboard-files">Connect a folder</button>':''}`;
+      // One step instead of three: the recommended-access card covers voice, windows, a folder and Chrome.
+      const nextSteps=window.TalbyAccess?'<button class="onboard-secondary" id="onboard-access">Enable recommended access</button>':'';
       dialog.innerHTML=`<div class="onboard-finish"><img class="onboard-wordmark" src="assets/brand/talby-wordmark-black.png" alt="Talby" width="1772" height="886"><h1 id="onboard-title" tabindex="-1">Welcome to Talby.</h1><p>Your preferences are saved. You can change them in Personal memory.</p><button class="onboard-primary" id="onboard-open">Open Talby</button>${nextSteps?`<div class="onboard-next-steps" role="group" aria-label="Optional setup">${nextSteps}</div>`:''}</div>`;
       $('onboard-open').onclick=leave;
-      if($('onboard-voice'))$('onboard-voice').onclick=()=>{leave();$('settings-button').click();};
-      for(const [id,section] of [['onboard-chrome','chrome'],['onboard-files','files']])if($(id))$(id).onclick=()=>{leave();window.TalbyAccess.open(section);};
+      if($('onboard-access'))$('onboard-access').onclick=()=>{leave();window.TalbyAccess.open('recommended');};
     }else{
       const step=Math.min(4,draft.step),[title,copy]=stages[step];
       const chapters=['Tone','Aims','Language','Boundaries','Your tools'],letters=['T','A','L','B','Y'];

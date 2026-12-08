@@ -130,10 +130,33 @@
     catch(failure){if(current(panel,token)){status('');error(failure.message);}}
     finally{for(const [control,disabled] of controls)if(control.isConnected)control.disabled=disabled;if(current(panel,token)&&panel.contains(focused))focused.focus({preventScroll:true});}
   }
+  // "Enable recommended access": one button that runs each normal permission flow in turn.
+  function recommendedCard(){
+    const R=window.TalbyRecommendedAccess;if(!R)return '';
+    return `<section class="recommended-access" aria-labelledby="recommended-title"><h3 id="recommended-title">Recommended access</h3><p class="access-note">So requests don’t fail later for a missing permission. Windows and Google still ask you to confirm. You can turn anything off here at any time.</p><ul class="recommended-steps">${R.STEPS.map(s=>`<li><label><input type="checkbox" data-recommended="${s.id}" ${s.recommended?'checked':''}><span><b>${esc(s.title)}</b><small>${esc(s.why)}</small></span></label><small class="recommended-result" id="recommended-${s.id}" role="status"></small></li>`).join('')}</ul><button class="primary-button" type="button" id="recommended-run">Enable recommended access</button><p class="access-note" id="recommended-summary" role="status"></p></section>`;
+  }
+  function wireRecommended(autostart){
+    const button=$('recommended-run');if(!button)return;
+    const words={working:'Waiting for you…',granted:'Ready',skipped:'Skipped',pending:'Starting',blocked:'Needs attention',unavailable:'Not available'};
+    button.onclick=async()=>{
+      const ids=[...document.querySelectorAll('[data-recommended]:checked')].map(box=>box.dataset.recommended);
+      if(!ids.length){setText($('recommended-summary'),'Choose at least one item.');return;}
+      button.disabled=true;button.textContent='Setting up…';setText($('recommended-summary'),'');
+      const api={snapshot:()=>window.talby.snapshot(),audio:on=>window.talby.audio(on),desktop:v=>window.talby.desktop(v),access:v=>window.talby.access(v),browser:v=>window.talby.browser(v),account:a=>window.talby.account(a)};
+      try{
+        const out=await window.TalbyRecommendedAccess.run(api,ids,(id,r)=>{const cell=$('recommended-'+id);if(!cell)return;cell.dataset.state=r.state;cell.textContent=`${words[r.state]||''}${r.message&&r.state!=='working'?' · '+r.message:''}`;
+          if(r.fix==='microphone-settings'){const fix=document.createElement('button');fix.type='button';fix.className='link-button';fix.textContent='Open Windows microphone settings';fix.onclick=()=>window.talby.access({action:'microphone-settings'}).catch(e=>error(e.message));cell.append(' ',fix);}});
+        if(!ownsModal(button))return;setText($('recommended-summary'),out.summary);
+        window.talby.snapshot().then(s=>{if(ownsModal(button))update(s);},()=>{});load();
+      }finally{if(ownsModal(button)){button.disabled=false;button.textContent='Run again';}}
+    };
+    if(autostart)button.focus({preventScroll:true});
+  }
   async function open(section){
     if(!window.talby.access){openModal('Access & extensions',`<p class="dialog-copy">Connected folders and device permissions are available in the Windows app. This browser preview has no access to your files.</p>`);return;}
-    openModal('Access & extensions',`<section class="access-overview"><div><h3>What Talby can access</h3><p>Choose a connection to review or revoke its access.</p></div><button class="primary-button" type="button" id="access-setup" aria-expanded="false" aria-controls="access-setup-list">Manage access</button></section><dl class="access-scope-summary" aria-label="Current access"><div><dt>Files</dt><dd id="access-scope-files">Checking</dd></div><div><dt>Chrome</dt><dd id="access-scope-browser">Checking</dd></div><div><dt>Windows</dt><dd id="access-scope-windows">Checking</dd></div></dl><ul id="access-setup-list" class="access-setup-list" hidden>${connections.map(([id,name])=>`<li><button type="button" class="secondary-button" data-access-setup="${id}"><span>${name}</span><small id="access-summary-${id}">Checking</small></button></li>`).join('')}</ul><section id="access-browser" aria-label="Chrome access"></section><section id="access-google" class="access-system" aria-label="Google integration"></section><div class="access-feedback"><p id="access-error" class="inline-error" role="alert"></p><p id="access-status" class="access-note" role="status"></p></div><section id="access-panel"></section>`);
+    openModal('Access & extensions',`<section class="access-overview"><div><h3>What Talby can access</h3><p>Choose a connection to review or revoke its access.</p></div><button class="secondary-button" type="button" id="access-setup" aria-expanded="false" aria-controls="access-setup-list">Manage access</button></section>${recommendedCard()}<dl class="access-scope-summary" aria-label="Current access"><div><dt>Files</dt><dd id="access-scope-files">Checking</dd></div><div><dt>Chrome</dt><dd id="access-scope-browser">Checking</dd></div><div><dt>Windows</dt><dd id="access-scope-windows">Checking</dd></div></dl><ul id="access-setup-list" class="access-setup-list" hidden>${connections.map(([id,name])=>`<li><button type="button" class="secondary-button" data-access-setup="${id}"><span>${name}</span><small id="access-summary-${id}">Checking</small></button></li>`).join('')}</ul><section id="access-browser" aria-label="Chrome access"></section><section id="access-google" class="access-system" aria-label="Google integration"></section><div class="access-feedback"><p id="access-error" class="inline-error" role="alert"></p><p id="access-status" class="access-note" role="status"></p></div><section id="access-panel"></section>`);
     const panel=$('access-panel');
+    wireRecommended(section==='recommended');
     const setup=$('access-setup'),list=$('access-setup-list');
     setup.onclick=()=>{
       list.hidden=!list.hidden;setup.setAttribute('aria-expanded',String(!list.hidden));
