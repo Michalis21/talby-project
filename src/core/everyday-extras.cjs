@@ -19,7 +19,7 @@ function seconds(durationText,durationNumbers){
 // s: the folded, punctuation-free request. Returns an intent or null.
 function parseEverydayExtras(s,{durationNumbers}={}){
   let m;
-  if(/^(?:(?:turn on|turn off|switch (?:to|on|off)|enable|disable|use|go)\s+)?(?:dark|light|night) (?:mode|theme)$|^(?:σκοτειν|φωτειν)(?:ο|η) (?:θεμα|λειτουργια)$/.test(s))
+  if(/^(?:(?:turn on|turn off|switch (?:to|on|off)|enable|disable|use|go)\s+)?night (?:mode|theme)$/.test(s))
     return {type:'system',control:'settings',page:'colors'};
   if(/^(?:(?:turn on|turn off|switch on|switch off|enable|disable|start|stop|use)\s+)?(?:do not disturb|dnd|focus assist|focus mode|notifications? off)(?: mode)?(?: (?:on|off))?$|^(?:turn|switch) (?:do not disturb|focus assist) (?:on|off)$|^(?:mute|silence|pause|stop) (?:all )?notifications$|^μην ενοχλειτε$/.test(s))
     return {type:'system',control:'settings',page:'notifications'};

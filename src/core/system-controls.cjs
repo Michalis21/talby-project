@@ -5,7 +5,7 @@
 const path=require('node:path'),fs=require('node:fs/promises'),crypto=require('node:crypto');
 const {spawn}=require('node:child_process');
 
-const CONTROLS=Object.freeze(['volume-set','volume-up','volume-down','mute','unmute','brightness-set','brightness-up','brightness-down','battery','lock','wifi-settings','bluetooth-settings','nightlight-settings','keyboard','settings']);
+const CONTROLS=Object.freeze(['volume-set','volume-up','volume-down','mute','unmute','brightness-set','brightness-up','brightness-down','battery','disk','dark-mode','lock','wifi-settings','bluetooth-settings','nightlight-settings','keyboard','settings']);
 const SETTINGS=Object.freeze({'wifi-settings':['ms-settings:network-wifi','Wi-Fi'],'bluetooth-settings':['ms-settings:bluetooth','Bluetooth'],'nightlight-settings':['ms-settings:nightlight','Night light']});
 const DEFAULT_STEP=10;
 // Keyboard languages Talby can switch to. Windows only switches to layouts that are
@@ -61,7 +61,15 @@ function parseSystemCommand(s){
   }
   // Questions Windows Settings answers on its own page; Talby opens it and says so.
   if(/^(?:check for(?: windows)? updates|(?:are there|any)(?: windows)? updates(?: available)?|update windows|install(?: windows)? updates|is windows up to date)$/.test(s))return out('settings',{page:'update'});
-  if(/^(?:how much (?:storage|disk space|space|free space|room)(?: do i have| is left| have i got| is free| left)?(?: on (?:my|this) (?:pc|computer|laptop|disk|drive))?|is my (?:disk|drive|hard drive|ssd) full|(?:check|show)(?: my)? (?:storage|disk space))$/.test(s))return out('settings',{page:'storage'});
+  if(/^(?:open |show )?(?:dark|light) (?:mode|theme) settings$|^(?:open |show )?(?:colou?rs?|theme|personali[sz]ation) settings$/.test(s))return out('settings',{page:'colors'});
+  // Dark mode: switched for real (apps and the taskbar), not just a Settings page.
+  if((m=s.match(/^(?:(turn on|switch on|switch to|enable|use|go|change to|put on|set to|activate)\s+)?(dark|light)(?: mode| theme| colou?rs?)(?: (on|off))?(?: please)?$|^(turn off|switch off|disable|deactivate|stop)\s+(dark|light)(?: mode| theme)$|^(?:make|set|turn)(?: windows| (?:the )?(?:computer|pc|laptop))? (dark|light)(?: mode)?$|^(?:βαλε |ενεργοποιησε )?(σκοτειν|φωτειν)(?:ο|η) (?:θεμα|λειτουργια)$/))){
+    const word=m[2]||m[5]||m[6]||(m[7]==='σκοτειν'?'dark':m[7]?'light':''),off=!!m[4]||m[3]==='off';
+    return out('dark-mode',{state:(word==='dark')!==off?'on':'off'});
+  }
+  if(/^(?:disk cleanup|clean ?up (?:my )?(?:disk|drive|storage|pc|computer)|free up (?:some )?(?:disk )?space|make (?:more )?space(?: on (?:my )?(?:pc|computer|laptop|disk))?)$/.test(s))return out('settings',{page:'storage'});
+  // Disk space is read straight from the drive, so the answer is instant and needs no window.
+  if(/^(?:how much (?:storage|disk space|disk|space|free space|room|hard drive space|ssd space)(?: do i have| is left| have i got| is free| left| is there)?(?: (?:left|free))?(?: on (?:(?:my|this|the) )?(?:pc|computer|laptop|disk|drive|hard drive|ssd|c drive))?|is (?:my )?(?:disk|drive|hard drive|ssd|computer|pc|laptop|c drive) (?:full|nearly full|almost full|running out of space)|am i running (?:out|low) (?:of|on) (?:space|storage|disk space)|(?:check|show)(?: me)?(?: my| the)? (?:storage|disk space|free space|disk)|(?:free|disk|storage) space(?: left)?|disk usage|storage left|ποσο (?:χωρο|ελευθερο χωρο) (?:εχω|εχει)(?: ο δισκος| ο υπολογιστης)?|χωρος (?:στο )?δισκο)$/.test(s))return out('disk');
   // Settings pages: "open my settings", "open sound settings", "show display settings".
   if((m=s.match(/^(?:open|show|go to|take me to|bring up)(?: (?:windows|computer|pc|system))? (.+?)$|^(?:ανοιξε|δειξε|πηγαινε στις)(?: (?:τις|μου τις))? (.+?)$/))&&/settings|ρυθμισεις|control panel|windows update|^(?:open|show) about|πληροφοριες/.test(s)&&!/wi-?fi|bluetooth|night ?light|νυχτερινο/.test(s)){
     let word=(m[1]||m[2]).replace(/^(?:windows |pc |computer |system )/,'').trim();
@@ -91,7 +99,7 @@ function validateSystemStep(step){
   if(relative){if(step.step!==undefined&&(!Number.isInteger(step.step)||step.step<1||step.step>100)||keys.some(k=>k!=='step'))throw new Error('Choose a step between 1 and 100.');return {type:'system',control:step.control,...(step.step!==undefined?{step:step.step}:{})};}
   if(step.control==='keyboard'){if(!Object.hasOwn(KEYBOARDS,step.language)||keys.some(k=>k!=='language'))throw new Error('Choose a supported keyboard language.');return {type:'system',control:'keyboard',language:step.language};}
   if(step.control==='settings'){if(!Object.hasOwn(PAGES,step.page)||keys.some(k=>k!=='page'))throw new Error('Choose a Windows Settings page Talby knows.');return {type:'system',control:'settings',page:step.page};}
-  if((step.control==='wifi-settings'||step.control==='bluetooth-settings')&&step.state!==undefined){if(!['on','off'].includes(step.state)||keys.some(k=>k!=='state'))throw new Error('Choose on or off.');return {type:'system',control:step.control,state:step.state};}
+  if((step.control==='wifi-settings'||step.control==='bluetooth-settings')&&step.state!==undefined||step.control==='dark-mode'){if(!['on','off'].includes(step.state)||keys.some(k=>k!=='state'))throw new Error('Choose on or off.');return {type:'system',control:step.control,state:step.state};}
   if(keys.length)throw new Error('This computer control takes no options.');
   return {type:'system',control:step.control};
 }
@@ -132,6 +140,19 @@ class SystemHost {
 }
 
 const readBack=state=>({state,method:'system-read-back'});
+// The system drive (C: on Windows), read with the operating system's own numbers.
+async function readDiskSpace(){
+  const root=process.platform==='win32'?(process.env.SystemDrive||'C:')+'\\':'/';
+  const st=await require('node:fs').promises.statfs(root);
+  return {drive:process.platform==='win32'?root.slice(0,2):root,free:st.bavail*st.bsize,total:st.blocks*st.bsize};
+}
+function gigabytes(bytes){const gb=bytes/1e9;return gb>=100?Math.round(gb)+' GB':gb>=10?gb.toFixed(0)+' GB':gb>=1?gb.toFixed(1)+' GB':Math.round(bytes/1e6)+' MB';}
+function diskMessage(info){
+  if(!info||!(info.total>0)||!(info.free>=0))return 'Windows did not report the free space.';
+  const pct=Math.round(info.free/info.total*100),on=info.drive?` on ${info.drive}`:'';
+  const tip=info.free<5e9||pct<5?' That’s very low: Windows may slow down and updates can fail. Say “Open storage settings” to free up space.':pct<15?' It’s getting low. Say “Open storage settings” to see what’s using it.':'';
+  return `You have ${gigabytes(info.free)} free${on}, out of ${gigabytes(info.total)} (${pct}% free).${tip}`;
+}
 function batteryMessage(b){
   if(!b||b.present===false)return 'This computer has no battery. It is running on mains power.';
   if(b.percent===null||b.percent===undefined)return 'Windows did not report a battery level.';
@@ -140,7 +161,7 @@ function batteryMessage(b){
   return parts.join(' ')+(b.saver?'. Battery saver is on.':'.');
 }
 
-async function runSystemAction(action,{host,openSettings,setRadio,waitForLock,signal,remembered}={}){
+async function runSystemAction(action,{host,openSettings,setRadio,waitForLock,signal,remembered,diskSpace}={}){
   const a=validateSystemStep(action);
   if(a.control==='settings'){
     const [uri,name]=PAGES[a.page];
@@ -176,6 +197,12 @@ async function runSystemAction(action,{host,openSettings,setRadio,waitForLock,si
     await openSettings(uri);
     return {message:a.control==='nightlight-settings'?`Opened ${name} settings. Windows doesn’t let apps flip ${name}, so use the switch there.`:`Opened ${name} settings.`,kind:'system',evidence:{state:'handoff',method:'system-settings-uri'}};
   }
+  if(a.control==='dark-mode'){
+    const data=await host.call({action:'theme',dark:a.state==='on'},{signal});
+    const now=data?.dark===true?'on':'off',was=data?.before===true?'on':data?.before===false?'off':null;
+    return {message:was===now?`Dark mode was already ${now}.`:`Dark mode is ${now}.`+(now==='on'?' Say “Light mode” to switch back.':''),kind:'system',evidence:readBack('verified'),...(was&&was!==now?{undo:{type:'system',control:'dark-mode',state:was}}:{})};
+  }
+  if(a.control==='disk'){const info=await (diskSpace||readDiskSpace)();return {message:diskMessage(info),kind:'system',evidence:readBack('verified')};}
   if(a.control==='battery'){const data=await host.call({action:'status'},{signal});return {message:batteryMessage(data?.battery),kind:'system',evidence:readBack('verified')};}
   if(a.control==='lock'){
     const locked=typeof waitForLock==='function'?waitForLock(4000):Promise.resolve(false);
@@ -203,8 +230,8 @@ async function runSystemAction(action,{host,openSettings,setRadio,waitForLock,si
 
 function describeControl(action){
   const a=validateSystemStep(action);
-  const labels={'volume-set':`Set the volume to ${a.level}%`,'volume-up':`Turn the volume up ${a.step||DEFAULT_STEP}%`,'volume-down':`Turn the volume down ${a.step||DEFAULT_STEP}%`,mute:'Mute the sound',unmute:'Unmute the sound','brightness-set':`Set screen brightness to ${a.level}%`,'brightness-up':`Raise brightness ${a.step||DEFAULT_STEP}%`,'brightness-down':`Lower brightness ${a.step||DEFAULT_STEP}%`,battery:'Check the battery',lock:'Lock the computer',keyboard:`Switch the keyboard to ${KEYBOARDS[a.language]?.[1]}`,settings:`Open ${PAGES[a.page]?.[1]} in Windows Settings`,'wifi-settings':a.state?`Turn Wi-Fi ${a.state}`:'Open Wi-Fi settings','bluetooth-settings':a.state?`Turn Bluetooth ${a.state}`:'Open Bluetooth settings','nightlight-settings':'Open Night light settings'};
+  const labels={'volume-set':`Set the volume to ${a.level}%`,'volume-up':`Turn the volume up ${a.step||DEFAULT_STEP}%`,'volume-down':`Turn the volume down ${a.step||DEFAULT_STEP}%`,mute:'Mute the sound',unmute:'Unmute the sound','brightness-set':`Set screen brightness to ${a.level}%`,'brightness-up':`Raise brightness ${a.step||DEFAULT_STEP}%`,'brightness-down':`Lower brightness ${a.step||DEFAULT_STEP}%`,disk:'Check how much disk space is free','dark-mode':`Switch dark mode ${a.state}`,battery:'Check the battery',lock:'Lock the computer',keyboard:`Switch the keyboard to ${KEYBOARDS[a.language]?.[1]}`,settings:`Open ${PAGES[a.page]?.[1]} in Windows Settings`,'wifi-settings':a.state?`Turn Wi-Fi ${a.state}`:'Open Wi-Fi settings','bluetooth-settings':a.state?`Turn Bluetooth ${a.state}`:'Open Bluetooth settings','nightlight-settings':'Open Night light settings'};
   return labels[a.control];
 }
 
-module.exports={CONTROLS,SETTINGS,PAGES,KEYBOARDS,parseSystemCommand,validateSystemStep,SystemHost,runSystemAction,describeControl,batteryMessage};
+module.exports={CONTROLS,SETTINGS,PAGES,KEYBOARDS,parseSystemCommand,validateSystemStep,SystemHost,runSystemAction,describeControl,batteryMessage,diskMessage,readDiskSpace};

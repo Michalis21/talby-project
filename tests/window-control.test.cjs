@@ -59,7 +59,7 @@ test('nearby phrases keep their existing meaning',()=>{
   assert.equal(parseIntent('Exit full screen').type,'ai');
   assert.deepEqual(parseIntent('Switch to dictation mode'),{type:'help',topic:'dictation'});
   // Dark mode is a Windows setting, never a window to switch to.
-  assert.deepEqual(parseIntent('Switch to dark mode'),{type:'system',control:'settings',page:'colors'});
+  assert.deepEqual(parseIntent('Switch to dark mode'),{type:'system',control:'dark-mode',state:'on'});
   assert.equal(parseIntent('Maximize current window').type,'desktop-position');
   assert.equal(parseIntent('Put Chrome on the left').type,'clarify');
   // Moving a window to one side stays with the connected-window flow, which checks access.

@@ -128,6 +128,32 @@ internal static class TalbySystemHost {
         var after=ReadVolume(v);if(Math.Abs((int)after["level"]-target)>1)throw new Failure("not_verified","The volume did not reach "+target+"%.",true);
         return new {volume=after,before=before,verified=true};
     }
+    // ---- Dark mode (the same two per-user values the Settings app writes) -----
+    [DllImport("user32.dll",CharSet=CharSet.Unicode,SetLastError=true)] static extern IntPtr SendMessageTimeout(IntPtr hwnd,uint msg,IntPtr w,string l,uint flags,uint timeout,out IntPtr result);
+    const string ThemeKey=@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
+    static bool? ReadDark(){
+        using(var key=Microsoft.Win32.Registry.CurrentUser.OpenSubKey(ThemeKey,false)){
+            if(key==null)return null;var apps=key.GetValue("AppsUseLightTheme");if(!(apps is int))return null;return (int)apps==0;
+        }
+    }
+    static object SetTheme(Dictionary<string,object> request){
+        object raw;if(!request.TryGetValue("dark",out raw)||!(raw is bool))throw new Failure("request","Invalid system request.");bool dark=(bool)raw;
+        bool? before=ReadDark();
+        if(before!=dark){
+            SideEffectStarted=true;
+            using(var key=Microsoft.Win32.Registry.CurrentUser.CreateSubKey(ThemeKey)){
+                if(key==null)throw new Failure("theme","Windows did not let Talby change the theme.",true);
+                key.SetValue("AppsUseLightTheme",dark?0:1,Microsoft.Win32.RegistryValueKind.DWord);
+                key.SetValue("SystemUsesLightTheme",dark?0:1,Microsoft.Win32.RegistryValueKind.DWord);
+            }
+            // Tell open apps and the taskbar, as the Settings app does, so the change shows without signing out.
+            IntPtr ignored;SendMessageTimeout((IntPtr)0xffff,0x001A,IntPtr.Zero,"ImmersiveColorSet",0x0002,1000,out ignored);
+        }
+        bool? after=ReadDark();
+        if(after!=dark)throw new Failure("not_verified","Windows did not confirm the theme change.",true);
+        return new {dark=after,before=before,verified=true};
+    }
+
     static object SetMute(Dictionary<string,object> request){
         object raw;if(!request.TryGetValue("muted",out raw)||!(raw is bool))throw new Failure("request","Invalid system request.");bool muted=(bool)raw;
         var v=Endpoint();Guid context=Guid.Empty;SideEffectStarted=true;if(v.SetMute(muted,ref context)!=0)throw new Failure("audio","Windows rejected the mute change.",true);
@@ -376,11 +402,12 @@ internal static class TalbySystemHost {
 
     static object Execute(Dictionary<string,object> request){
         string action=Str(request,"action",24);
-        if(action=="version")return new {protocol=1,platform="windows-x64",capabilities=new[]{"volume","mute","brightness","battery","lock","media","foreground","type","apps","window","keyboard","key-wait","copy-selection","edit-keys","press-keys","scroll"}};
+        if(action=="version")return new {protocol=1,platform="windows-x64",capabilities=new[]{"volume","mute","brightness","battery","lock","media","foreground","type","apps","window","keyboard","key-wait","copy-selection","edit-keys","press-keys","scroll","theme"}};
         if(action=="status"){object volume=null;try{volume=ReadVolume(Endpoint());}catch{}return new {volume=volume,brightness=ReadBrightness(),battery=Battery()};}
         if(action=="foreground")return new {window=Describe(GetForegroundWindow())};
         if(action=="volume")return SetVolume(request);
         if(action=="mute")return SetMute(request);
+        if(action=="theme")return SetTheme(request);
         if(action=="brightness")return SetBrightness(request);
         if(action=="lock"){SideEffectStarted=true;if(!LockWorkStation())throw new Failure("lock","Windows did not lock the computer.",true);return new {requested=true,verified=false};}
         if(action=="media")return Media(request);

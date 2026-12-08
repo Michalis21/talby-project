@@ -10,7 +10,7 @@ const {parseProposal}=require('../src/core/agent-plan.cjs');
 test('everyday phrasings become instant actions',()=>{
   const cases={
     'google cats':{type:'search',query:'cats'},'wake me up in an hour':{type:'timer',seconds:3600,label:'wake up'},'new document in word':{type:'app',target:'word'},
-    'new spreadsheet':{type:'app',target:'excel'},'show my desktop':{type:'show-desktop'},'turn on dark mode':{type:'system',control:'settings',page:'colors'},
+    'new spreadsheet':{type:'app',target:'excel'},'show my desktop':{type:'show-desktop'},'turn on dark mode':{type:'system',control:'dark-mode',state:'on'},
     'do not disturb':{type:'system',control:'settings',page:'notifications'},'open the recycle bin':{type:'recycle-bin',op:'open'},'empty the recycle bin':{type:'recycle-bin',op:'empty'},
     'shut down in 30 minutes':{type:'power',op:'shutdown',delay:1800},'restart the computer':{type:'power',op:'restart',delay:0},'put the computer to sleep':{type:'power',op:'sleep'},
     'cancel the shutdown':{type:'power',op:'cancel'},'open youtube and search lofi':{type:'search',query:'lofi',site:'youtube'},'ανέβασε την ένταση':{type:'system',control:'volume-up'},

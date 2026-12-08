@@ -171,3 +171,28 @@ test('a caller’s own short limit still gets the cold-start allowance on the fi
   assert.deepEqual(await host.call({action:'apps'},{timeout:20}),{done:true});
   await assert.rejects(host.call({action:'apps'},{timeout:20}),/did not respond in time/);
 });
+test('disk space is answered on the device, with a nudge only when it is low',async()=>{
+  const {parseSystemCommand,runSystemAction,diskMessage}=require('../src/core/system-controls.cjs');
+  for(const t of ['how much disk space do i have','is my disk full','am i running out of space','how much space is left on my laptop','free space'])assert.deepEqual(parseSystemCommand(t),{type:'system',control:'disk'},t);
+  for(const t of ['disk cleanup','free up space','open storage settings'])assert.deepEqual(parseSystemCommand(t),{type:'system',control:'settings',page:'storage'},t);
+  assert.equal(diskMessage({drive:'C:',free:120e9,total:512e9}),'You have 120 GB free on C:, out of 512 GB (23% free).');
+  assert.match(diskMessage({drive:'C:',free:3.2e9,total:256e9}),/^You have 3\.2 GB free on C:.*very low.*Open storage settings/);
+  assert.match(diskMessage({drive:'C:',free:30e9,total:256e9}),/getting low/);
+  assert.equal(diskMessage(null),'Windows did not report the free space.');
+  const r=await runSystemAction({type:'system',control:'disk'},{diskSpace:async()=>({drive:'C:',free:50e9,total:100e9})});
+  assert.equal(r.message,'You have 50 GB free on C:, out of 100 GB (50% free).');assert.equal(r.evidence.state,'verified');
+  const real=await runSystemAction({type:'system',control:'disk'},{});assert.match(real.message,/^You have /);
+});
+test('dark mode switches for real, reads back, and can be undone',async()=>{
+  const {parseSystemCommand,runSystemAction,describeControl}=require('../src/core/system-controls.cjs');
+  for(const [t,state] of [['turn on dark mode','on'],['dark mode','on'],['dark mode off','off'],['turn off dark mode','off'],['light mode','off'],['switch to light theme','off'],['turn off light mode','on'],['make windows dark','on']])assert.deepEqual(parseSystemCommand(t),{type:'system',control:'dark-mode',state},t);
+  assert.deepEqual(parseSystemCommand('dark mode settings'),{type:'system',control:'settings',page:'colors'});
+  assert.notEqual(parseSystemCommand('make the screen darker')?.control,'dark-mode');
+  const calls=[];const host={call:async p=>{calls.push(p);return {dark:p.dark,before:false,verified:true};}};
+  const r=await runSystemAction({type:'system',control:'dark-mode',state:'on'},{host});
+  assert.deepEqual(calls,[{action:'theme',dark:true}]);assert.equal(r.message,'Dark mode is on. Say “Light mode” to switch back.');
+  assert.deepEqual(r.undo,{type:'system',control:'dark-mode',state:'off'});assert.equal(r.evidence.state,'verified');
+  const same=await runSystemAction({type:'system',control:'dark-mode',state:'off'},{host});
+  assert.equal(same.message,'Dark mode was already off.');assert.equal(same.undo,undefined);
+  assert.equal(describeControl({type:'system',control:'dark-mode',state:'on'}),'Switch dark mode on');
+});
