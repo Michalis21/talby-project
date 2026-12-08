@@ -371,4 +371,12 @@ function describeResult({typed,text,target,snippet,style}){
   return `Typed ${words} ${words===1?'word':'words'} into ${where}.${note}`;
 }
 
-module.exports={cleanDictation,DictationSession,normalizeDictionary,wordCount,describeResult,dictationStyle,expandSnippet,MAX_TEXT};
+// A new line typed into a terminal presses Enter there, which runs whatever is on the line.
+// Talby types at most one line into a terminal and never a line break, so text it typed is
+// never run without the person pressing Enter themselves (SEC-005: AI-written text or a
+// prompt-injected answer can't run commands).
+function terminalTypingError(text,target){
+  if(dictationStyle(target)!=='terminal'||!/[\r\n]/.test(String(text??'')))return null;
+  return 'Talby types only one line into a terminal, because a new line there would run it as a command. Nothing was typed.';
+}
+module.exports={cleanDictation,DictationSession,normalizeDictionary,wordCount,describeResult,dictationStyle,expandSnippet,terminalTypingError,MAX_TEXT};

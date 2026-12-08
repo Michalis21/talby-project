@@ -12,6 +12,7 @@ contextBridge.exposeInMainWorld('talby',Object.freeze({
   updates:action=>invoke('updates',action),
   profile:value=>invoke('profile',value),
   feedback:value=>invoke('feedback',value),
+  selfCheck:value=>invoke('self-check',value),
   voiceQueue:value=>invoke('voice-queue',value),
   voiceReview:action=>invoke('voice-review',action),
   access:value=>invoke('access',value),extensions:value=>invoke('extensions',value),

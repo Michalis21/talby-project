@@ -190,3 +190,8 @@ test('free cloud is used only where the answer mode and the request allow it',()
   assert.equal(useFreeCloud({...base,answerChoice:{route:'blocked',reason:'reasoning-unavailable'}}),true);
   assert.equal(useFreeCloud({...base,answerChoice:{route:'blocked',reason:'research-unavailable'}}),false,'blocked research is never rescued');
 });
+test('times and date ranges in a day plan do not count as a phone number, but real numbers still keep a chat on this PC',()=>{
+  const {personalReason}=require('../src/core/free-eligibility.cjs');
+  for(const t of ['9.00 - 10.30 Talby design, 10.30 - 12.00 email','The trip runs 2026-12-02 to 2026-12-05','From 1990 to 2000 sales doubled'])assert.equal(personalReason(t),null,t);
+  for(const t of ['Call me on +30 694 123 4567','My card is 4111 1111 1111 1111','Ring 020 7946 0958 tomorrow'])assert.equal(personalReason(t),'number-sequence',t);
+});

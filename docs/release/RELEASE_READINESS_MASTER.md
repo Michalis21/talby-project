@@ -2,14 +2,16 @@
 
 Single source of truth for release readiness. Re-scored 02 December 2026 against r7.3 on GitHub (1.0.0-rc.47-dev.23). The CSV next to this file holds the same rows for sorting.
 
-**337 items.** Verified: 170, Implemented: 116, In progress: 5, Not started: 10, Blocked: 36.
+**337 items.** Verified: 181, Implemented: 105, In progress: 5, Not started: 10, Blocked: 36.
 
-**Readiness score:** 75% overall, 85% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 40, of which Blocked 9 (owner or guardian actions).
+**Readiness score:** 76% overall, 85% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 38, of which Blocked 9 (owner or guardian actions).
+
+**Proven (Verified only):** 54% (181 of 337) overall, 70% (88 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 61% (181 of 299) overall, 77% (88 of 115) for P0.
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
-| P0 | 86 | 28 | 3 | 0 | 9 |
-| P1 | 74 | 65 | 2 | 3 | 4 |
+| P0 | 88 | 26 | 3 | 0 | 9 |
+| P1 | 83 | 56 | 2 | 3 | 4 |
 | P2 | 10 | 23 | 0 | 7 | 23 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
@@ -18,17 +20,17 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 ## Changes in this re-score (r7.3 on GitHub (1.0.0-rc.47-dev.23))
 
-- CAT-A010: Implemented → Verified
-- CAT-A055: Implemented → Verified
-- CAT-A086: Implemented → Verified
-- CAT-A087: Implemented → Verified
-- CAT-A094: Implemented → Verified
-- CAT-A095: Implemented → Verified
-- CAT-A096: Implemented → Verified
-- CAT-A100: Implemented → Verified
-- CAT-A101: Implemented → Verified
-- CAT-A106: Implemented → Verified
-- CAT-A148: Implemented → Verified
+- AUTH-001: Implemented → Verified
+- CAT-A005: Implemented → Verified
+- CAT-A097: Implemented → Verified
+- CAT-A098: Implemented → Verified
+- CAT-A099: Implemented → Verified
+- CAT-A102: Implemented → Verified
+- CAT-A105: Implemented → Verified
+- CAT-A107: Implemented → Verified
+- CAT-A108: Implemented → Verified
+- CAT-A174: Implemented → Verified
+- CAT-A175: Implemented → Verified
 
 
 ## Repository & source control
@@ -148,7 +150,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
-| AUTH-001 | Google sign-in through Firebase works end to end | P0 | Implemented | firebase-account.cjs; earlier PC runs | Owner Firebase config | Live sign-in on PC | No accounts |
+| AUTH-001 | Google sign-in through Firebase works end to end | P0 | Verified | Owner confirmed a live Google sign-in through Firebase works end to end on the PC (2 Dec 2026, project chat) | Owner Firebase config | Live sign-in on PC | No accounts |
 | AUTH-002 | Sign-out revokes the session on device and server | P0 | Verified | T: gateway signOut tests |  | Evidence recorded as described | Session theft |
 | AUTH-003 | Refresh tokens rotate and reuse kills the family | P0 | Verified | T: store.refresh reuse deletes family |  | Evidence recorded as described | Session theft |
 | AUTH-004 | Users can download a copy of their account data | P0 | Verified | NEW r5.3: GET /v1/account/export, Firebase export, Download my data button; tests/account-rights 4/4; UI 28/28 |  | Live export on PC | GDPR Art. 15/20 |
@@ -178,13 +180,13 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | SEC-002 | Strict Content Security Policy on app pages | P0 | Verified | src/ui/index.html CSP default-src self |  | Evidence recorded as described | XSS |
 | SEC-003 | Gateway sends security headers (CSP, nosniff, frame deny, no-referrer) | P0 | Verified | server/http.cjs |  | Evidence recorded as described |  |
 | SEC-004 | Admin endpoint requires a strong operator token, constant-time compare | P0 | Verified | server/admin.cjs; T: hybrid-engine (403 for consumer sessions) |  | Evidence recorded as described | Data exposure |
-| SEC-005 | Web pages, files and emails treated as untrusted (prompt injection) | P0 | Implemented | browser-source/document tests; untrusted wrapping |  | Red-team set of 20 injections | Agent hijack |
+| SEC-005 | Web pages, files and emails treated as untrusted (prompt injection) | P0 | Verified | T 2 Dec: tests/prompt-injection.test.cjs, 20 attacks across web pages, compared tabs, research extracts, documents, copied text, selections and style samples. src/core/untrusted.cjs strips hidden Unicode (tag characters, bidi overrides, zero-width), grows fences so text can't close them, and labels the text as data; the planner never sees it; AI text with a line break is never typed into a terminal (JS and system helper) |  | Red-team set of 20 injections | Agent hijack |
 | SEC-006 | The model cannot grant itself permissions; folder and extension access gated by the app | P0 | Verified | T: folder-access, extension-policy tests |  | Evidence recorded as described | Unauthorised file access |
 | SEC-007 | Destructive actions need explicit confirmation | P0 | Verified | T: scheduled ACTION_VERB guard; plan review runs only on Run plan (UI check) |  | Evidence recorded as described | Data loss |
 | SEC-008 | Delete-folder safety lock in test and file tools | P0 | Verified | safe-temp tests; link-guard |  | Evidence recorded as described | Repeat of the 28 Nov folder loss |
-| SEC-009 | Secrets stored with Windows DPAPI (safeStorage) | P0 | Implemented | safeStorage in main.cjs |  | Inspect stored session file is encrypted | Token theft |
-| SEC-010 | Logs contain no tokens, prompts or personal data | P1 | Implemented | Reviewed r6.8: the desktop app writes no log files (stderr only); the gateway logs fixed event codes and error categories. tests/log-hygiene.test.cjs fails if any console call names tokens, prompts, messages, transcripts or emails, or if a log file is opened |  | Log scan of a day of use | Privacy |
-| SEC-011 | Formal threat model written | P1 | Implemented | docs/release/SECURITY_THREAT_MODEL.md (r5.3) |  | Reviewed |  |
+| SEC-009 | Secrets stored with Windows DPAPI (safeStorage) | P0 | Implemented | Session and free AI key go through src/core/secure-file.cjs: DPAPI via safeStorage only, no plaintext fallback, private temp file then atomic rename, refuses an encryptor that returns plaintext; tests/secure-file.test.cjs (5). The Windows smoke now writes a canary session and checks the bytes on disk hold no plaintext and read back exactly (turns Verified on the next green native smoke) |  | Inspect stored session file is encrypted | Token theft |
+| SEC-010 | Logs contain no tokens, prompts or personal data | P1 | Verified | T 2 Dec: tests/log-scan.test.cjs runs a day of gateway use (answers, plans, a provider failure echoing the prompt, malformed and unauthorised requests, refresh, export, delete, sign-out) with planted prompts, emails and tokens and captures all console, stdout and stderr: none appear. tests/log-hygiene.test.cjs keeps every console call and log file in check |  | Log scan of a day of use | Privacy |
+| SEC-011 | Formal threat model written | P1 | Verified | Reviewed 2 Dec against main (rc.47-dev.23): rows added for terminal typing, style-sample injection, link and image exfiltration, key theft and undisclosed data flows; every cited test exists (tests/threat-model.test.cjs) |  | Reviewed |  |
 | SEC-012 | OWASP ASVS 5.0 level 1 self-assessment for the gateway | P1 | Implemented | docs/release/GATEWAY_ASVS_L1_SELF_ASSESSMENT.md: no level 1 code gaps; 4 deployment checks wait for B-3. tests/gateway-auth.test.cjs (6), tests/gateway-security-headers.test.cjs (4). Self-assessment only: SEC-013 outside review still open |  | Checklist completed |  |
 | SEC-013 | Independent security review before public launch | P1 | In progress | Free route r7.3 (#41): CodeQL security-extended for JavaScript, the C# helpers and the workflows runs on every PR, on main and weekly (.github/workflows/codeql.yml, first scan green). Dependabot opens weekly npm and monthly Actions updates. SECURITY.md gives private reporting to librys2026@gmail.com or GitHub. An outside human review is still wanted before broad launch | Budget | Report with no criticals | Unknown vulnerabilities |
 
@@ -194,14 +196,14 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 |---|---|---|---|---|---|---|---|
 | PRIV-001 | Privacy policy published, plain language, lists every processor | P0 | In progress | docs/release/PRIVACY_POLICY_DRAFT.md written (contact librys2026@gmail.com). Needs controller (PRIV-005), legal review (B-7) and publishing | Guardian and legal review | Published URL | GDPR Art. 13 breach |
 | PRIV-002 | Terms of service published | P0 | In progress | docs/release/TERMS_OF_USE_DRAFT.md written. Needs legal owner, review (B-7) and publishing | Guardian and legal review | Published URL | Unenforceable terms |
-| PRIV-003 | Data map: what stays local and what goes to which provider | P0 | Implemented | docs/release/PRIVACY_AND_DATA_MAP.md |  | Reviewed against code |  |
+| PRIV-003 | Data map: what stays local and what goes to which provider | P0 | Verified | T 2 Dec: tests/privacy-data-map.test.cjs fails if any web address in app or gateway code is missing from PRIVACY_AND_DATA_MAP.md, or if the map lists one the code no longer uses. Map now adds OpenRouter, Open-Meteo, wttr.in, Wikipedia and Wiktionary with what each receives |  | Reviewed against code |  |
 | PRIV-004 | Age requirement decided and enforced at sign-up (EDPB: children need specific protection) | P0 | Blocked | Not decided | Guardian and legal review | Age gate or 16+ statement in terms | Children's data processed unlawfully |
 | PRIV-005 | Data controller identity (a legal person or responsible adult) named | P0 | Blocked | Owner is a minor; controller must be a responsible adult or company | Guardian | Named in privacy policy | No lawful controller |
 | PRIV-006 | AI transparency: users told they interact with AI and when output is AI-generated (EU AI Act Art. 50) | P1 | Implemented | Answers labelled with route; onboarding text | Legal review | Reviewed wording | Transparency breach from Aug 2026 |
 | PRIV-007 | Retention: request metadata deleted after 93 days, events after 180 | P1 | Verified | server/store.cjs clean() |  | Evidence recorded as described | Storage limitation |
 | PRIV-008 | Provider data processing agreements accepted for each cloud provider | P0 | Blocked |  | Guardian accepts DPAs | DPA list in privacy policy | GDPR Art. 28 |
 | PRIV-009 | Local memory and conversations can be exported and erased on the device | P1 | Implemented | memory-transfer.cjs; export conversation |  | Live check |  |
-| PRIV-010 | Cookie and analytics consent (only if analytics are added) | P2 | Not started | No analytics in product |  | Evidence recorded as described |  |
+| PRIV-010 | Cookie and analytics consent (only if analytics are added) | P2 | Verified | T 2 Dec: no analytics. tests/privacy-data-map.test.cjs fails on any analytics or crash-reporting dependency (app, gateway, website), any analytics script in app or site pages, any gateway cookie, or an app window that can call third-party servers (CSP connect-src) |  | Evidence recorded as described |  |
 
 ## Design & UX
 
@@ -212,12 +214,12 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | UX-003 | Extra-large text reaches setup and main screens | P1 | Verified | T: electron text 7/7 |  | Evidence recorded as described | Accessibility |
 | UX-004 | Keyboard operation and visible focus on dialogs | P1 | Verified | T: UI checks (Escape, arrow keys, focus return) |  | Evidence recorded as described | Accessibility |
 | UX-005 | Reduced motion respected | P1 | Verified | T: UI check reduced motion |  | Evidence recorded as described |  |
-| UX-006 | Mascot states (idle, listening, thinking, done, error) consistent | P1 | Implemented | mascot.js, mascot-motion.css |  | Visual review of each state |  |
+| UX-006 | Mascot states (idle, listening, thinking, done, error) consistent | P1 | Verified | CI 2 Dec: scripts/ui-tour-check.cjs drives the real window through idle, listening, thinking, working, waiting, done and error; each state has its own look, bubble words and screen-reader label, and with reduced motion no endless animation runs. Screenshots saved with TALBY_SHOTS |  | Visual review of each state |  |
 | UX-007 | Account dialog: data rights section | P0 | Verified | NEW r5.3 screenshot account-rights-1280.png / 390.png |  | Evidence recorded as described |  |
-| UX-008 | Empty, loading, offline and error states for every main screen | P1 | Implemented | r6.6 ui-states patch: empty, loading, error and offline states; scripts/ui-states-check.cjs 3/3 |  | Inventory with screenshots | Dead ends |
+| UX-008 | Empty, loading, offline and error states for every main screen | P1 | Verified | CI 2 Dec: scripts/ui-tour-check.cjs opens the workspace and 12 main screens with data, empty, offline and every background call failing (52 situations): each shows real words, no blank panel, no stuck Loading line and no uncaught error; ui-states-check covers start-up and recovery. Screenshots per situation with TALBY_SHOTS |  | Inventory with screenshots | Dead ends |
 | UX-009 | Website: simulator, menu, FAQ, 404 work at 1280 and 390 | P1 | Verified | T: UI checks website |  | Evidence recorded as described |  |
 | UX-010 | Figma file mirrors the shipped design system | P2 | Blocked | CONN: Figma seat is View on a Starter team; cannot create or edit files | Owner upgrades seat | Tokens and screens in Figma | Design drift |
-| UX-011 | No placeholder copy or broken buttons in release screens | P0 | Implemented | r6.6 removed leftover placeholder copy; UI check 35/35 on r6.7. Needs a final read-through on the PC |  | Final sweep | Unprofessional |
+| UX-011 | No placeholder copy or broken buttons in release screens | P0 | Verified | CI 2 Dec: scripts/ui-tour-check.cjs scans every main screen for placeholder copy (lorem, TODO, undefined, [object …]) and presses every visible button on each: none is nameless, dead or throws; axe-core WCAG 2.1 AA finds no serious or critical issue (fixed: nameless microphone status button, 4.0:1 text in the chosen route option) |  | Final sweep | Unprofessional |
 
 ## Website & hosting
 
@@ -256,7 +258,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A002 | Activate by keyboard shortcut (e.g. "Open Talby.") | P0 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Ctrl+Shift+Space is registered at start; the live run used a test shortcut, so the real one still needs a live check. |
 | CAT-A003 | Start a listening session (e.g. "Start listening.") | P0 | Implemented | tests/speech-output.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Typing or saying “Start listening” opens the microphone the same way as the mic button. Needs voice turned on in Settings. |
 | CAT-A004 | Stop listening (e.g. "Stop listening.") | P0 | Verified | tests/command-language.test.cjs; registry: VERIFIED |  | Keep regression test green | Stops the local audio worker; covered by unit tests. |
-| CAT-A005 | Cancel the current operation (e.g. "Cancel that.") | P0 | Implemented | tests/speech-output.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | “Cancel that”, “Never mind”, “Forget it”, “Άκυρο” and “Ξέχνα το” cancel the running request and stop any reading aloud. Steps that already finished are not undone. |
+| CAT-A005 | Cancel the current operation (e.g. "Cancel that.") | P0 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Cancel that.” stopped a long answer in 0.0 s with no completed answer kept, and the next request answered (#61) |  | Live run on Windows in EN and EL with permission prompt where relevant | “Cancel that”, “Never mind”, “Forget it”, “Άκυρο” and “Ξέχνα το” cancel the running request and stop any reading aloud. Steps that already finished are not undone. |
 | CAT-A006 | Pause an ongoing operation (e.g. "Pause what you're doing.") | P0 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test): “Pause what you’re doing.” said while a two-step workflow runs pauses it after the first verified timer and keeps the second unsent (src/core/session-controls.cjs, tests/session-controls.test.cjs) |  | Live run on Windows in EN and EL with permission prompt where relevant | Workflow pause exists in the app (Pause button); spoken "pause what you're doing" is misrouted to the music player. |
 | CAT-A007 | Resume a paused operation (e.g. "Continue.") | P0 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test): a bare “Continue.” resumes the paused workflow from its checkpoint and completes the second timer exactly once; with nothing paused it stays a media key |  | Live run on Windows in EN and EL with permission prompt where relevant | "Resume my workflow" resumes a saved checkpoint; bare "Continue" is not recognized. |
 | CAT-A008 | Repeat the previous response (e.g. "Repeat that.") | P0 | Verified | Native smoke: after a local answer, “Repeat that” shows exactly the same answer again. |  | Live run on Windows in EN and EL with permission prompt where relevant | Shows Talby's last answer in this conversation again. Reading it aloud needs text-to-speech (#12). |
@@ -373,18 +375,18 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A094 | Fix spelling and grammar (e.g. "Fix the grammar in this paragraph.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Fix the grammar in what I copied” answered correctly in 2.6 s on the CI processor |  | Live run on Windows in EN and EL with permission prompt where relevant | Language model on text pasted into Talby; no selected-text pickup yet. |
 | CAT-A095 | Make text more professional (e.g. "Make this sound more professional.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Make what I copied more professional” answered correctly in 4.3 s on the CI processor |  | Live run on Windows in EN and EL with permission prompt where relevant | As 94. |
 | CAT-A096 | Shorten text (e.g. "Make this much shorter.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Make the copied text shorter” answered correctly in 6.4 s on the CI processor |  | Live run on Windows in EN and EL with permission prompt where relevant | As 94. |
-| CAT-A097 | Expand text (e.g. "Expand this into a detailed explanation.") | P1 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | As 94. |
-| CAT-A098 | Change tone (e.g. "Make this friendlier.") | P1 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | As 94. |
-| CAT-A099 | Simplify text (e.g. "Explain this in simple words.") | P1 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | As 94. |
+| CAT-A097 | Expand text (e.g. "Expand this into a detailed explanation.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Expand what I copied into a detailed explanation” answered correctly in 16.0 s on the CI processor (#63) |  | Live run on Windows in EN and EL with permission prompt where relevant | As 94. |
+| CAT-A098 | Change tone (e.g. "Make this friendlier.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Make what I copied friendlier” answered correctly in 5.4 s on the CI processor (#63) |  | Live run on Windows in EN and EL with permission prompt where relevant | As 94. |
+| CAT-A099 | Simplify text (e.g. "Explain this in simple words.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Explain what I copied in simple words” answered correctly in 8.5 s on the CI processor (#63) |  | Live run on Windows in EN and EL with permission prompt where relevant | As 94. |
 | CAT-A100 | Text to bullet points (e.g. "Turn this into a structured list.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Turn what I copied into bullet points” answered correctly in 5.2 s on the CI processor |  | Live run on Windows in EN and EL with permission prompt where relevant | As 94. |
 | CAT-A101 | Extract action items (e.g. "Find all the tasks mentioned here.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Find all the tasks in what I copied” answered correctly in 4.1 s on the CI processor |  | Live run on Windows in EN and EL with permission prompt where relevant | As 94. |
-| CAT-A102 | Generate a title (e.g. "Give this document a better title.") | P1 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | As 94. |
+| CAT-A102 | Generate a title (e.g. "Give this document a better title.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Give what I copied a better title” answered correctly in 4.7 s on the CI processor (#63) |  | Live run on Windows in EN and EL with permission prompt where relevant | As 94. |
 | CAT-A103 | Summarize long text (e.g. "Summarize this in five sentences.") | P1 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | As 94; local model input is capped at 8 KB. |
 | CAT-A104 | Translate a document (e.g. "Translate contract.docx into Greek.") | P1 | Implemented | tests/document-ask.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | PDF, Word, Excel and text files in a connected folder. The translation is shown in chat, not saved as a file. Long documents: only the first part (about 5,000 characters) is translated, and the reply says so. Quality depends on the AI provider and is not benchmarked. |
-| CAT-A105 | Draft an email (e.g. "Write an email asking for more information.") | P1 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Text drafted in chat; not placed in a mail client. |
-| CAT-A106 | Write a quick message (e.g. "Write a quick message explaining that I will be late.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Write a quick message explaining that I will be late” answered correctly in 39.8 s on the CI processor |  | Live run on Windows in EN and EL with permission prompt where relevant | The AI drafts it in the chat; Talby never sends it. Copy it with “Copy that”. Quality depends on the AI provider and is not benchmarked. |
-| CAT-A107 | Social media copy (e.g. "Write a professional LinkedIn announcement.") | P1 | Implemented | tests/planning.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Drafted in the chat, never posted. Quality depends on the AI provider and is not benchmarked. |
-| CAT-A108 | Generate an outline (e.g. "Create an outline for this presentation.") | P1 | Implemented | tests/planning.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Drafted in the chat. “This presentation” isn’t read automatically: paste or describe it, or ask about a file with “Summarize deck.pdf”. Quality not benchmarked. |
+| CAT-A105 | Draft an email (e.g. "Write an email asking for more information.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Write an email asking for more information about the pricing” answered correctly in 17.9 s on the CI processor (#63) |  | Live run on Windows in EN and EL with permission prompt where relevant | Text drafted in chat; not placed in a mail client. |
+| CAT-A106 | Write a quick message (e.g. "Write a quick message explaining that I will be late.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Write a quick message explaining that I will be late” answered correctly in 7.8 s after #60 (was 39.8 s) on the CI processor |  | Live run on Windows in EN and EL with permission prompt where relevant | The AI drafts it in the chat; Talby never sends it. Copy it with “Copy that”. Quality depends on the AI provider and is not benchmarked. |
+| CAT-A107 | Social media copy (e.g. "Write a professional LinkedIn announcement.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Write a professional LinkedIn announcement” answered correctly in 21.1 s on the CI processor (#63) |  | Live run on Windows in EN and EL with permission prompt where relevant | Drafted in the chat, never posted. Quality depends on the AI provider and is not benchmarked. |
+| CAT-A108 | Generate an outline (e.g. "Create an outline for this presentation.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Create an outline for a presentation about remote work” answered correctly in 45.8 s on the CI processor (#63) |  | Live run on Windows in EN and EL with permission prompt where relevant | Drafted in the chat. “This presentation” isn’t read automatically: paste or describe it, or ask about a file with “Summarize deck.pdf”. Quality not benchmarked. |
 | CAT-A109 | Rewrite selected text in place (e.g. "Rewrite only the highlighted paragraph.") | P2 | Verified | Write mode rewrite in place (PR #17): Talby copies the selection, your own AI rewrites it, and Talby types it over it; refused in terminals and password fields. Live on Windows CI in real Notepad with read-back, terminal refusal checked (scripts/live-actions-check.cjs) |  | Live run on Windows in EN and EL with permission prompt where relevant | Needs selection read and replace through the typing helper. |
 | CAT-A110 | Correct dictated words (e.g. "Replace the last sentence with this one.") | P2 | Verified | Voice corrections (PR #19): "scratch that", "delete/replace the last sentence or word" change only text Talby typed in that window, after reading it back; live on Windows CI in real Notepad ("Hi Anna. I will be late to the call.") |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A111 | Save a writing style (e.g. "Save this as my preferred writing style.") | P2 | Implemented | Write mode “save this as my writing style”: a 60-word description from a 30+ word sample, kept in settings without the sample, shown in Settings with Forget; shapes later writing and rewrites, never corrections (tests/write-mode.test.cjs) |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
@@ -470,8 +472,8 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A171 | Control other media playback (e.g. "Pause the video.") | P1 | Implemented | tests/productivity.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Presses the media keys; Windows doesn't confirm the result, so it reports a handoff. Songs and music keep the Spotify flow, or Talby asks which player. Live Windows check pending. |
 | CAT-A172 | Meeting briefing (e.g. "Prepare me for my next meeting using the relevant documents and messages.") | P2 | Blocked | registry: BLOCKED | Needs calendar and mail connectors. | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A173 | Create meeting notes (e.g. "Create a document for this meeting.") | P1 | Implemented | tests/deliverables.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | The AI writes the notes from what you tell it or paste; Talby saves a real .docx (headings, lists, tables), reads it back and never overwrites. It does not join or record meetings. Live Windows check pending. |
-| CAT-A174 | Summarize a transcript (e.g. "Summarize this transcript and extract decisions.") | P1 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Language model on pasted transcript; 8 KB local limit. |
-| CAT-A175 | Meeting action items with owners (e.g. "List every task and its assigned owner.") | P1 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | As 174. |
+| CAT-A174 | Summarize a transcript (e.g. "Summarize this transcript and extract decisions.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Summarize the transcript I copied and extract the decisions” named the decision in 8.0 s on the CI processor (#63) |  | Live run on Windows in EN and EL with permission prompt where relevant | Language model on pasted transcript; 8 KB local limit. |
+| CAT-A175 | Meeting action items with owners (e.g. "List every task and its assigned owner.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “List every task and its assigned owner in what I copied” paired each owner with a task in 9.3 s on the CI processor (#63) |  | Live run on Windows in EN and EL with permission prompt where relevant | As 174. |
 
 ## Action: Deliverables and agentic work
 

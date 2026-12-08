@@ -16,7 +16,7 @@ test('English and Greek speech requests',()=>{
     ['Use a female voice',{op:'voice',gender:'female'}],['Βάλε ανδρική φωνή',{op:'voice',gender:'male'}],['Change your voice',{op:'voice',next:true}],['Use the voice David',{op:'voice',name:'david'}],
     ['List voices',{op:'voices'}],['Always read answers aloud',{op:'auto',enabled:true}],['Stop reading answers aloud',{op:'auto',enabled:false}]];
   for(const [text,want] of cases){const got=parseIntent(text);assert.deepEqual(got,{type:'speak',...want},text);validateAction(got);}
-  for(const [text,type] of [['Cancel that','cancel'],['Never mind','cancel'],['Wait, stop','cancel'],['Άκυρο','cancel'],['Ξέχνα το','cancel'],['Start listening','listen'],['Άκουσέ με','listen'],['Stop listening','mic-off'],['Stop the timer','timer-cancel']])
+  for(const [text,type] of [['Cancel that','cancel'],['Never mind','cancel'],['Wait, stop','cancel'],['Wait. Stop.','cancel'],['Hold on! Cancel that.','cancel'],['Άκυρο','cancel'],['Ξέχνα το','cancel'],['Start listening','listen'],['Άκουσέ με','listen'],['Stop listening','mic-off'],['Stop the timer','timer-cancel']])
     assert.equal(parseIntent(text).type,type,text);
   assert.equal(parseSpeechCommand('Use Chrome'),null);assert.equal(parseSpeechCommand('Read report.pdf'),null);
 });
