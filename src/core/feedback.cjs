@@ -27,6 +27,7 @@ function summaryLines(d={}){
     `Install: ${d.install||'unknown'}`,
     `Voice: ${v.enabled?'on':'off'}${v.ready?', ready':''}${v.running?', running':''}`,
     `On-device AI: ${d.onDeviceAI?.state||'unknown'}`,
+    ...(d.check?[`Check Talby: ${d.check.summary}`,...d.check.items.filter(i=>i.status==='problem'||i.status==='warning').map(i=>`  - ${i.title}`)]:[]),
   ];
 }
 

@@ -260,7 +260,7 @@ function render(next){
   setText($('mascot-bubble'),mascotCopy[visualState]||mascotCopy.idle);
   mascot.setAttribute('aria-label','Talby turtle. '+(mascotCopy[visualState]||mascotCopy.idle));
   $('mic-status').dataset.active=next.mic.state==='ready';
-  setText($('mic-status-text'),next.voice?.phase==='capturing'?'Recording on this device':next.mic.state==='ready'?(next.settings?.wakeWordEnabled===false?'Voice ready':'Listening for “Hey Talby”'):next.mic.message);
+  setText($('mic-status-text'),next.voice?.phase==='capturing'?'Recording on this device':next.mic.state==='ready'?(next.settings?.wakeWordEnabled===false?'Voice ready':'Listening for “Hey Talby”'):(next.mic.message||(next.mic.state==='off'?'Voice is off':'Voice settings')));
   setText($('file-count'),next.files.length||'');setText($('timer-count'),next.timers.length||'');
   $('export').disabled=exporting||next.messages.length===0;
   setText($('shortcut-label'),next.native?next.shortcut:'Desktop app');
@@ -1154,6 +1154,7 @@ function openAbout(){
   <label class="check-row" hidden><input type="checkbox" id="update-auto"> Download updates automatically</label>
   <div class="dialog-actions"><button class="secondary-button" id="update-check" data-needs-internet hidden>Check for updates</button><button class="secondary-button" id="update-download" data-needs-internet hidden>Download update</button><button class="primary-button" id="update-install" hidden>Restart and update</button></div></section>
   ${state.profile?`<section class="about-profile" aria-labelledby="about-profile-title"><h3 class="settings-section-title" id="about-profile-title">Your Talby data</h3>${state.profile.problem?`<p class="dialog-copy profile-problem" role="alert">Your chosen data folder isn't available, so Talby opened the standard one. Nothing was changed in your folder. Reconnect the drive, then restart Talby.</p>`:''}<p class="dialog-copy">Saved in <span class="profile-path">${escapeHTML(state.profile.current)}</span></p>${state.profile.canSwitch?'<div class="dialog-actions"><button class="secondary-button" id="open-profile">Change…</button></div>':''}</section>`:''}
+  <section class="about-check" aria-labelledby="about-check-title"><h3 class="settings-section-title" id="about-check-title">Check Talby</h3><p class="dialog-copy" id="check-line" role="status" aria-live="polite">Something not working? Talby checks this PC in a second and tells you the one step that fixes it. Nothing leaves your PC.</p><ul class="check-list" id="check-list" hidden></ul><div class="dialog-actions"><button class="secondary-button" id="run-check">Run a check</button></div></section>
   <section class="about-feedback" aria-labelledby="about-feedback-title"><h3 class="settings-section-title" id="about-feedback-title">Feedback</h3><p class="dialog-copy">Tell us what worked and what didn't. You see everything before it goes anywhere.</p><div class="dialog-actions"><button class="secondary-button" id="open-feedback">Send feedback…</button></div></section>`);
   renderUpdates(state.updates);
   $('update-auto').onchange=e=>act(async()=>{renderUpdates(await window.talby.updates(e.target.checked?'auto-on':'auto-off'));});
@@ -1161,6 +1162,7 @@ function openAbout(){
   $('update-download').onclick=()=>act(async()=>{$('update-download').hidden=true;renderUpdates(await window.talby.updates('download'));});
   $('update-install').onclick=()=>act(async()=>{$('update-install').disabled=true;await window.talby.updates('install-now');});
   $('open-feedback').onclick=openFeedback;
+  $('run-check').onclick=()=>runCheck();
   if($('open-profile'))$('open-profile').onclick=()=>openProfile(false);
 }
 let profileOffered=false;
@@ -1191,6 +1193,16 @@ async function openProfile(first){
   $('profile-use').onclick=()=>switchTo(selected());
   if($('profile-later'))$('profile-later').onclick=async()=>{await act(()=>window.talby.profile({action:'keep'}));closeModal();toast('You can change Talby’s data folder later in About.');};
   if($('profile-standard'))$('profile-standard').onclick=async()=>{$('profile-standard').disabled=true;toast('Talby is restarting with its standard data folder…');const r=await act(()=>window.talby.profile({action:'standard'}));if(!r)$('profile-standard').disabled=false;};
+}
+const CHECK_FIX_LABEL={'mic-privacy':'Open microphone privacy','sound-settings':'Open sound settings','storage-settings':'Open Storage Sense','network-settings':'Open network status','setup-ai':'Set up AI','restart':'Restart Talby'};
+async function runCheck(){
+  const button=$('run-check');if(!button)return;button.disabled=true;setText($('check-line'),'Checking…');
+  const r=await act(()=>window.talby.selfCheck({action:'run'}));button.disabled=false;
+  if(!r||!$('check-list'))return;
+  setText($('check-line'),r.summary+'.');button.textContent='Check again';
+  const list=$('check-list');list.hidden=false;
+  list.innerHTML=r.items.map(i=>`<li class="check-item" data-status="${escapeHTML(i.status)}"><span class="check-dot" aria-hidden="true"></span><span><b>${escapeHTML(i.title)}</b><span class="check-detail">${escapeHTML(i.detail)}</span>${i.fix&&CHECK_FIX_LABEL[i.fix]&&i.status!=='ok'?`<button class="text-button check-fix" data-fix="${escapeHTML(i.fix)}">${escapeHTML(CHECK_FIX_LABEL[i.fix])}</button>`:''}</span><span class="sr-only">${escapeHTML({problem:'Problem',warning:'Worth a look',ok:'OK',info:'Note'}[i.status]||'')}</span></li>`).join('');
+  for(const b of list.querySelectorAll('.check-fix'))b.onclick=()=>{const fix=b.dataset.fix;if(fix==='setup-ai'){openIntelligence();return;}act(()=>window.talby.selfCheck({action:'fix',fix}));};
 }
 async function openFeedback(){
   openModal('Send feedback',`<p class="dialog-copy">Write what happened or what you'd like. Talby doesn't send this by itself: you copy it, save it, or open your email with it.</p>

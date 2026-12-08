@@ -1,4 +1,5 @@
 'use strict';
+const {quoteUntrusted,dataRule}=require('./untrusted.cjs');
 // Clipboard actions the person asks for by voice or text: read what is copied, change
 // the copied text (upper case, tidy spaces, sort lines…), save it as a note, or have
 // it translated or summarized. Talby reads the clipboard only when asked and keeps no
@@ -134,12 +135,12 @@ async function runClipboardAction(action,{clipboard,state={},saveNote}){
 function clipboardPrompt(intent,text){
   if(typeof text!=='string'||!text.trim())return {type:'clarify',message:'Nothing is copied. Copy some text first, then ask again.',clarification:{kind:'command'}};
   if(text.length>MAX_AI)return {type:'clarify',message:`The copied text is ${text.length.toLocaleString('en-US')} characters. I can work with up to ${MAX_AI.toLocaleString('en-US')} at a time. Copy a shorter part.`,clarification:{kind:'command'}};
-  const body='\n\n"""\n'+text+'\n"""';
+  const body=' '+dataRule('copied')+'\n\n'+quoteUntrusted(text,{open:'"""',close:'"""'});
   if(intent.task==='summarize')return {type:'ai',fromClipboard:true,text:'Summarize the text I copied in at most three short bullet points, much shorter than the original, in the language it is written in. Reply with the bullet points only.'+body};
   const keep=' Keep it in the language it is written in. Reply with the result only, no introduction.';
   const STYLES={professional:'Rewrite the text I copied so it sounds professional and polite, keeping its meaning.',friendly:'Rewrite the text I copied so it sounds warm and friendly, keeping its meaning.',
     shorter:'Rewrite the text I copied much shorter, keeping only what matters.',longer:'Expand the text I copied into a fuller, more detailed version without inventing facts.',simpler:'Rewrite the text I copied in plain, simple words anyone can understand.'};
-  if(intent.task==='grammar')return {type:'ai',fromClipboard:true,text:'Fix the spelling, grammar and punctuation in the text I copied. Change nothing else.'+keep+body};
+  if(intent.task==='grammar')return {type:'ai',fromClipboard:true,text:'Fix the spelling, grammar and punctuation in the text I copied with the smallest possible changes. Keep its meaning, and keep verbs in the tense its time words need (for example present or future for “tomorrow”). Change nothing else.'+keep+body};
   if(intent.task==='rewrite'&&STYLES[intent.style])return {type:'ai',fromClipboard:true,text:STYLES[intent.style]+keep+body};
   if(intent.task==='bullets')return {type:'ai',fromClipboard:true,text:'Turn the text I copied into a clear bulleted list, one point per line starting with "- ".'+keep+body};
   if(intent.task==='actions')return {type:'ai',fromClipboard:true,text:'List every task or action item in the text I copied, one per line starting with "- ", with the person responsible and the deadline when the text says them. If there are none, say so.'+keep+body};

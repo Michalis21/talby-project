@@ -19,7 +19,15 @@ const PERSONAL=[
 // First private reason found in a piece of text, or null.
 function personalReason(text){
   const s=fold(text);
-  for(const [pattern,reason] of PERSONAL)if(pattern.test(s))return reason;
+  for(const [pattern,reason] of PERSONAL){
+    if(reason==='number-sequence'){
+      // A phone, card or account number has at least nine digits; times and date ranges ("10.30 - 12.00") do not.
+      const found=s.match(new RegExp(pattern.source,'g'))||[];
+      if(found.some(m=>(m.match(/\d/g)||[]).length>=9))return reason;
+      continue;
+    }
+    if(pattern.test(s))return reason;
+  }
   return null;
 }
 function eligibility({text,history=[],hard=false,localAvailable=true,fromClipboard=false,fromDocument=false,hasFile=false}={}){

@@ -139,7 +139,12 @@ def main():
         parser.error("Choose supported capture limits.")
     try:
         import numpy as np
-        import sounddevice as sd
+        # Automated checks only: TALBY_VIRTUAL_MIC replaces the sound card with WAV files (virtual_mic.py).
+        from virtual_mic import from_environment
+        sd = from_environment()
+        virtual_input = sd is not None
+        if sd is None:
+            import sounddevice as sd
         from faster_whisper import WhisperModel
         if args.devices:
             emit("devices", devices=[{"index": i, "name": d["name"], "channels": d["max_input_channels"]} for i, d in enumerate(sd.query_devices()) if d["max_input_channels"] > 0])
@@ -404,7 +409,7 @@ def main():
         # On "Default", follow Windows when the default microphone changes or the current
         # one stops (a headset plugged in or out), by reopening only the input stream.
         # The speech models stay loaded. A microphone the person chose is never replaced.
-        follow_default = not args.device
+        follow_default = not args.device and not virtual_input
         input_watch = DefaultInputWatcher().start() if follow_default else None
         def input_name(stream):
             try:

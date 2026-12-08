@@ -24,8 +24,8 @@
     },
     {
       "path": "extension/page.mjs",
-      "bytes": 7969,
-      "sha256": "1fe52faefc2fcd953d13c5a667d9ad46aed2c6eb31da068c28f8c79d2f1e356b"
+      "bytes": 10191,
+      "sha256": "7885290d9c287529b7206fa8d2fe79e1ca2a9faa4bae481905818857476f7d2e"
     },
     {
       "path": "extension/popup.html",

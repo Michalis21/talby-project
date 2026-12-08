@@ -191,6 +191,8 @@ internal static class TalbySystemHost {
         if(!same())throw new Failure("focus_changed","The window you were typing in is no longer in front, so nothing was typed.");
         var window=Describe(hwnd);if(Blocked.Contains((string)window["app"])||pid==talby)throw new Failure("blocked_app","Talby doesn't type into this window.");
         if(FocusedIsPassword()==true)throw new Failure("password","Talby doesn't type into password fields.");
+        // A line break in a terminal presses Enter and runs the line, so a terminal gets one line at most.
+        if(text.IndexOf('\n')>=0&&Consoles.Contains((string)window["app"]))throw new Failure("terminal_multiline","Talby types only one line into a terminal, because a new line there would run it as a command. Nothing was typed.");
         var watch=Stopwatch.StartNew();while(ModifiersHeld()){if(watch.ElapsedMilliseconds>2000)throw new Failure("modifiers","Let go of the shortcut keys, then try again. Nothing was typed.");Thread.Sleep(20);}
         int size=Marshal.SizeOf(typeof(INPUT)),typed=0;var batch=new List<INPUT>();
         Action flush=()=>{if(batch.Count==0)return;if(!same())throw new Failure("focus_changed","You switched windows, so Talby stopped after "+typed+" characters.",typed>0);
