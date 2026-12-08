@@ -1380,6 +1380,10 @@ app.whenReady().then(async()=>{
   pill.setIgnoreMouseEvents(true,{forward:true});
   secureWindow(main);secureWindow(pill);main.webContents.on('did-fail-load',(_e,code,description)=>console.error('Talby load:',code,description));main.webContents.on('console-message',event=>{if(event.level==='error')console.error('Renderer:',event.message);});
   main.on('close',event=>{if(!closing){event.preventDefault();main.hide();}});
+  // Tell the page how the window is shown, so a maximized Talby uses the whole screen (window.css).
+  const windowState=()=>{if(!main||main.isDestroyed())return;main.webContents.send('talby:window-state',main.isFullScreen()?'fullscreen':main.isMaximized()?'maximized':'normal');};
+  for(const name of ['maximize','unmaximize','enter-full-screen','leave-full-screen','restore'])main.on(name,windowState);
+  main.webContents.on('did-finish-load',windowState);
   screen.on('display-metrics-changed',positionPill);screen.on('display-removed',positionPill);
   const toggleActivation=()=>{if(inputTest){void showMain();return;}if(!db.settings.voiceEnabled){try{activate();}catch{void showMain();}return;}if(voicePhase==='capturing')voice.send({type:'stop'});else if(voicePhase==='starting')dismiss();else activate();};
   for(const binding of (smokeMode?['CommandOrControl+Alt+Shift+F12']:['CommandOrControl+Shift+Space','CommandOrControl+Alt+Space'])){if(globalShortcut.register(binding,toggleActivation)){shortcutBinding=binding;shortcutReady=true;break;}}

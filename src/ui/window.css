@@ -1,0 +1,17 @@
+/* Maximized, full-screen and very wide windows.
+   A maximized Talby fills the screen edge to edge like a native Windows app instead of
+   floating a capped card in the middle of empty space. The reading column grows a
+   little with the window, but stays at a comfortable line length. Loaded last. */
+html[data-window-state=maximized] .app-frame,
+html[data-window-state=fullscreen] .app-frame{margin:0;width:100%;max-width:none;height:100vh;height:100dvh;min-height:0;border-radius:0;box-shadow:none}
+html[data-window-state=maximized] body,
+html[data-window-state=fullscreen] body{overflow:hidden}
+@media (min-width:1700px){
+  .app-frame{max-width:none}
+  .app-frame{grid-template-columns:76px minmax(0,1fr) 300px}
+  .welcome,.messages,.composer-meta,.composer,.composer-footnote{max-width:720px}
+}
+@media (min-width:2300px){
+  .app-frame{grid-template-columns:84px minmax(0,1fr) 340px}
+  .welcome,.messages,.composer-meta,.composer,.composer-footnote{max-width:800px}
+}

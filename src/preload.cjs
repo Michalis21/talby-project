@@ -1,6 +1,8 @@
 'use strict';
 const {contextBridge,ipcRenderer,webFrame}=require('electron');
 const invoke=async(name,arg)=>{const r=await ipcRenderer.invoke(`talby:${name}`,arg);if(!r.ok)throw new Error(r.error);return r.data;};
+// Maximized / full-screen / normal, for window.css. Set before first paint where possible.
+ipcRenderer.on('talby:window-state',(_event,value)=>{if(['normal','maximized','fullscreen'].includes(value))document.documentElement.dataset.windowState=value;});
 contextBridge.exposeInMainWorld('talby',Object.freeze({
   zoomFactor:()=>webFrame.getZoomFactor(),
   snapshot:()=>invoke('snapshot'), command:text=>invoke('command',text), submitCommand:text=>ipcRenderer.invoke('talby:command',text), activate:()=>invoke('activate'),
