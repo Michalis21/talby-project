@@ -24,7 +24,7 @@ const {SystemHost,runSystemAction,SETTINGS:SYSTEM_SETTINGS,PAGES:SETTINGS_PAGES}
 // The only Windows Settings addresses Talby may open.
 const SETTINGS_URIS=new Set([...Object.values(SYSTEM_SETTINGS),...Object.values(SETTINGS_PAGES)].map(([uri])=>uri));
 const {runWindowAction,processesFor,findUserWindow}=require('./core/window-control.cjs');
-const {documentPrompt,documentPreview,documentCompare}=require('./core/document-ask.cjs');
+const {documentPrompt,documentPreview,documentCompare,analyzePrompt,briefPrompt}=require('./core/document-ask.cjs');
 const {createImageCodec}=require('./core/image-codec.cjs');
 const {runSpeech,speakableText,languageOf,pickVoice,genderOf}=require('./core/speech-output.cjs');
 const {buildBriefing,planPrompt}=require('./core/planning.cjs');
@@ -574,7 +574,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       trace({stage:'escalation',reason:'local-fallback',model:localTextModel.identifier});runtime.set('thinking','Continuing with on-device AI…');answer=await localAnswer(fallbackReason);
     }}
     else{runtime.set('thinking',localWarm()?'Thinking on your device…':'Starting on-device AI…');answer=await localAnswer();}
-    signal.throwIfAborted();if(intent.fromClipboard)answer=unwrapAnswer(answer);if(intent.listShape==='bullets')answer=ensureBullets(answer);if(intent.saveStyle)answer=storeWritingStyle(answer,intent.saveStyle.words);if(typeof intent.note==='string'&&intent.note)answer=`${answer}\n\n${intent.note}`;if(intent.deliver){runtime.set('executing','Saving the file…');answer=`${answer}\n\n${await saveDeliverable(intent.deliver,answer,signal)}`;}const answerMeta={route:kind==='ai'?'cloud':'local',...(kind==='ai-local'&&answerChoice.lowAccuracy?{lowAccuracy:true}:{}),...(kind==='ai'&&cloudRoute?{model:{label:cloudRoute.label,tier:cloudRoute.tier,escalated:cloudRoute.escalated}}:{})};
+    signal.throwIfAborted();if(intent.fromClipboard)answer=unwrapAnswer(answer);if(intent.listShape==='bullets')answer=ensureBullets(answer);if(intent.planDraft&&!intent.planDraft.titles.some(t=>answer.toLowerCase().includes(t.toLowerCase())))answer=`Here’s a plan for next week from your tasks:\n\n${intent.planDraft.draft}`;if(intent.saveStyle)answer=storeWritingStyle(answer,intent.saveStyle.words);if(typeof intent.note==='string'&&intent.note)answer=`${answer}\n\n${intent.note}`;if(intent.deliver){runtime.set('executing','Saving the file…');answer=`${answer}\n\n${await saveDeliverable(intent.deliver,answer,signal)}`;}const answerMeta={route:kind==='ai'?'cloud':'local',...(kind==='ai-local'&&answerChoice.lowAccuracy?{lowAccuracy:true}:{}),...(kind==='ai'&&cloudRoute?{model:{label:cloudRoute.label,tier:cloudRoute.tier,escalated:cloudRoute.escalated}}:{})};
     lastRouting=kind==='ai'&&cloudRoute?{...cloudRoute,at:Date.now()}:{route:'local',label:localEngine()===ollama?ollama.label()+' on this PC':'On this PC',at:Date.now()};if(streamMessage){Object.assign(streamMessage,answerMeta);streamMessage.kind=kind;streamMessage.text=answer;streamMessage.status='completed';streamMessage.revision++;streamMessage.updatedAt=Date.now();save();broadcast();return {message:answer,kind,messageId:streamMessage.id,...answerMeta};}const done=complete(answer,kind),stored=currentChat()?.messages.find(m=>m.id===done.messageId);if(stored){Object.assign(stored,answerMeta);save();}return {...done,...answerMeta};
   },{taskId,kind:['blocked','document-result'].includes(intent.type)?'task':intent.type,scope,conversationId:db.active,actions:taskActions});taskOutcome=taskResult.awaitingClarification?'waiting':'success';traceOutcome=traceOutcome||taskResult.evidence?.state||(taskOutcome==='waiting'?'waiting':intent.type==='ai'?'answered':'completed');if(continuing&&taskOutcome==='success'){currentChat().pendingClarification=null;save();broadcast();}return taskResult;}catch(e){e.commandAdmitted=true;if(e.cancelled===true||e.message==='Task cancelled.')taskOutcome='cancelled';else if(e.needsInput===true)taskOutcome='waiting';stopReason=e.reason||(intent.type==='ai'&&taskOutcome==='failed'?'provider-failure':failureReason(e,'execution'));traceOutcome=traceOutcome||(taskOutcome==='failed'&&e.mayHaveRun===true?'uncertain':taskOutcome);// An answer cut off mid-stream already shows its words marked as interrupted, so no second bubble repeats it.
     if(e.shownInterrupted!==true)addMessage('assistant',e.message,e.needsInput===true?'action-needed':'error');if(e.needsInput===true)showPill();broadcast();throw e;}
@@ -1055,6 +1055,8 @@ async function documentRequest(intent,scope){
   try{runtime.set('executing',`Reading ${intent.name}…`);const file=await fileOps().readNamed(scope,intent,controller.signal);
     if(intent.op==='preview')return {type:'document-result',result:documentPreview(file)};
     if(intent.op==='compare')return {type:'document-result',result:documentCompare(file,await fileOps().readNamed(scope,{name:intent.other,folder:intent.folder},controller.signal))};
+    if(intent.op==='analyze')return analyzePrompt(file);
+    if(intent.op==='brief'){const files=[file];for(const name of intent.others){runtime.set('executing',`Reading ${name}…`);files.push(await fileOps().readNamed(scope,{name,folder:intent.folder},controller.signal));}return briefPrompt(files);}
     return documentPrompt(intent,file);}
   catch(error){return {type:'clarify',message:controller.signal.aborted?`Reading ${intent.name} took too long.`:String(error?.message||'That file couldn’t be read.'),clarification:{kind:'command'}};}
   finally{clearTimeout(timer);if(!runtime.controller)runtime.set('idle','Ready when you are');}
@@ -2204,7 +2206,18 @@ app.whenReady().then(async()=>{
           const table=fs.readFileSync(at('report.csv'));await command('Turn report.csv into an Excel spreadsheet');const made=/Made “([^”]+\.xlsx)”/.exec(last())?.[1];let sheet='';
           try{const {readZip,entryData}=require('./core/zip.cjs');const bytes=fs.readFileSync(at(made));sheet=readZip(bytes).filter(e=>/\.xml$/.test(e.name)).map(e=>entryData(bytes,e).toString('utf8')).join('');}catch{}
           assert('“Turn report.csv into an Excel spreadsheet” saves a real .xlsx with the rows and working Total formulas (CAT-A177) · '+(made||'no file'),
-            !!made&&sheet.includes('Two')&&/<f>SUM\(/.test(sheet)&&fs.readFileSync(at('report.csv')).equals(table));}}
+            !!made&&sheet.includes('Two')&&/<f>SUM\(/.test(sheet)&&fs.readFileSync(at('report.csv')).equals(table));}
+        // With the shipped on-device model: analyze a table from the connected folder, and one brief from several files (CAT-A179, CAT-A185).
+        if(process.env.TALBY_SMOKE_AI_SUITE==='1'){
+          const reply=async request=>{const begun=performance.now();let error='';try{await command(request);}catch(e){error=String(e?.message||e);}const m=currentChat().messages.at(-1)||{};return {text:error||String(m.text||''),local:!error&&m.kind==='ai-local',s:((performance.now()-begun)/1000).toFixed(1)};};
+          const brief=t=>t.replace(/\s+/g,' ').slice(0,160);
+          fs.writeFileSync(at('sales.csv'),'Month,Sales,Returns\nJanuary,1200,30\nFebruary,950,25\nMarch,1810,40\nApril,1020,95\n');
+          let r=await reply('Analyze sales.csv and identify important patterns.');
+          assert(`“Analyze sales.csv and identify important patterns” names the pattern with figures computed on this PC (CAT-A179) · ${r.s} s · ${brief(r.text)}`,r.local&&/total 4,980/.test(r.text)&&/March/.test(r.text)&&/April/.test(r.text));
+          fs.writeFileSync(at('meeting.txt'),'Team meeting, 3 March. Anna will finish the landing page by Friday. Ben is fixing the login bug.');
+          fs.writeFileSync(at('budget.txt'),'Budget update: design costs 4,000 euros; hosting costs 600 euros a year.');
+          r=await reply('Create one brief from meeting.txt and budget.txt.');
+          assert(`“Create one brief from meeting.txt and budget.txt” brings both files into one brief (CAT-A185) · ${r.s} s · ${brief(r.text)}`,r.local&&/landing page|login/i.test(r.text)&&/4,?000|hosting/i.test(r.text));}}
       await main.webContents.executeJavaScript(`window.TalbyAccess.open().then(()=>{document.querySelector('[id^="access-revoke-"]').click();return new Promise((resolve,reject)=>{const end=performance.now()+3000;function check(){if(!document.querySelector('.access-folder'))resolve();else if(performance.now()>end)reject(new Error('Folder revocation did not render'));else requestAnimationFrame(check);}check();});})`);
       let revokedRead=false;try{await command('Read "report.csv" from "Smoke Project"');}catch(error){revokedRead=error.message.includes('Connect that folder');}assert('Remove access revokes later commands and clears the cached selection',revokedRead&&selectedFile===null&&folderAccess.peek(memoryScope()).folders.length===0&&fs.existsSync(path.join(folderRoot,'native-note.txt')));await main.webContents.executeJavaScript(`document.getElementById('modal').close()`);
       await require('./dev/browser-smoke.cjs')({bridge:browserBridge,main,profile:app.getPath('userData'),command,snapshot,assert,

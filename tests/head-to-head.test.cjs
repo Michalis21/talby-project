@@ -53,3 +53,16 @@ test('a list request always comes back as a list, even from a small model',()=>{
   assert.equal(ensureBullets('Just one point'),'Just one point');
   assert.equal(clipboardPrompt({task:'bullets'},'Hello there. Bye.').listShape,'bullets');
 });
+test('analyze a table with exact figures, and one brief from several files',()=>{
+  const d=require('../src/core/document-ask.cjs'),{parseIntent}=require('../src/core/intent.cjs');
+  assert.deepEqual(parseIntent('Analyze sales.csv and identify important patterns.'),{type:'document-ask',op:'analyze',name:'sales.csv'});
+  assert.deepEqual(parseIntent('Create one brief from meeting.txt and budget.txt.'),{type:'document-ask',op:'brief',name:'meeting.txt',others:['budget.txt']});
+  assert.equal(parseIntent('Combine a.txt, b.pdf and c.docx into one brief').others.length,2);
+  assert.throws(()=>d.validateDocumentAsk({type:'document-ask',op:'brief',name:'a.txt',others:['a.txt']}));
+  assert.throws(()=>d.validateDocumentAsk({type:'document-ask',op:'analyze',name:'notes.txt'}));
+  const p=d.analyzePrompt({name:'sales.csv',text:'Month,Sales,Returns\nJanuary,1200,30\nFebruary,950,25\nMarch,1810,40\nApril,1020,95\n'});
+  assert.match(p.note,/Sales: total 4,980, average 1,245, highest 1,810 \(March\), lowest 950 \(February\)/);assert.match(p.note,/Returns: .*highest 95 \(April\)/);
+  assert.equal(d.analyzePrompt({name:'x.csv',text:'a,b\nx,y'}).type,'clarify');
+  const b=d.briefPrompt([{name:'m.txt',text:'Anna finishes the page.'},{name:'b.txt',text:'Hosting costs 600.'}]);
+  assert.match(b.text,/File "m\.txt"/);assert.match(b.text,/File "b\.txt"/);
+});

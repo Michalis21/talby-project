@@ -47,14 +47,32 @@ function planPrompt({span,now=new Date(),tasks=[],reminders=[],greek=false}){
   const list=open(tasks).slice(0,60),today=isoDay(now);
   // Each task carries its status in words, so a small on-device model can't mistake next week for today.
   const days=due=>Math.round((new Date(due+'T12:00')-new Date(today+'T12:00'))/86400000);
-  const status=t=>!t.due?'no due date':t.due<today?`OVERDUE, was due ${t.due}`:t.due===today?'DUE TODAY':`due ${t.due}, in ${days(t.due)} day${days(t.due)===1?'':'s'}, not due today`;
+  const status=t=>!t.due?'no due date':t.due<today?`OVERDUE, was due ${t.due}`:t.due===today?'DUE TODAY':`due ${t.due}, in ${days(t.due)} day${days(t.due)===1?'':'s'}${span==='day'?', not due today':''}`;
   const rank=t=>!t.due?3:t.due<today?0:t.due===today?1:2;
   const lines=[...list].sort((a,b)=>rank(a)-rank(b)||String(a.due||'').localeCompare(String(b.due||''))).map(t=>`- ${t.title} (${status(t)})`).join('\n');
   // Reminder times in the person's own time zone, not UTC.
   const local=ms=>{const d=new Date(ms);return `${isoDay(d)} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;};
   const rem=(Array.isArray(reminders)?reminders:[]).slice(0,20).map(r=>`- ${r.text} (next ${local(r.next)})`).join('\n');
   const when=span==='day'?`today, ${now.toDateString()} (${today})`:`the week starting ${new Date(now.getFullYear(),now.getMonth(),now.getDate()+((8-now.getDay())%7||7)).toDateString()}`;
-  const text=`Make a realistic plan for ${when}${greek?', written in Greek':''}. Use only the tasks and reminders below; do not invent meetings or events. Put overdue and due items first, group small tasks, leave breaks, and keep it short.${span==='week'?' Spread the work across the weekdays.':''}\n\nTasks:\n${lines||'- (none)'}\n\nRepeating reminders:\n${rem||'- (none)'}`;
-  return {type:'ai',fromTasks:true,text,note:list.length?(greek?'Το ημερολόγιό σου δεν έχει συνδεθεί, οπότε το πλάνο βασίζεται μόνο στις εργασίες και τις υπενθυμίσεις σου.':'Your calendar isn’t connected, so this plan uses only your tasks and reminders.'):(greek?'Η λίστα εργασιών σου είναι άδεια. Πρόσθεσε εργασίες με «Πρόσθεσε … στις εργασίες μου».':'Your task list is empty. Add tasks with “Add … to my tasks” for a more useful plan.')};
+  // A week plan gets a draft that already places every task on a weekday, so a small on-device model
+  // reshapes a schedule instead of deciding there is nothing to plan (seen once on 8 Dec, CAT-A149).
+  const draft=span==='week'&&list.length?weekDraft(list,now):'';
+  const text=`Make a realistic plan for ${when}${greek?', written in Greek':''}. Use only the tasks and reminders below; do not invent meetings or events. Put overdue and due items first, group small tasks, leave breaks, and keep it short.${span==='week'?' Spread the work across the weekdays.':''}\n\nTasks:\n${lines||'- (none)'}\n\nRepeating reminders:\n${rem||'- (none)'}${draft?`\n\nEvery task above must appear in the plan. Start from this draft and improve it:\n${draft}`:''}`;
+  return {type:'ai',fromTasks:true,text,...(draft?{planDraft:{draft,titles:list.map(t=>t.title)}}:{}),note:list.length?(greek?'Το ημερολόγιό σου δεν έχει συνδεθεί, οπότε το πλάνο βασίζεται μόνο στις εργασίες και τις υπενθυμίσεις σου.':'Your calendar isn’t connected, so this plan uses only your tasks and reminders.'):(greek?'Η λίστα εργασιών σου είναι άδεια. Πρόσθεσε εργασίες με «Πρόσθεσε … στις εργασίες μου».':'Your task list is empty. Add tasks with “Add … to my tasks” for a more useful plan.')};
 }
-module.exports={parsePlanning,buildBriefing,planPrompt};
+// Monday to Friday of the coming week: overdue and undated work fills the earliest, lightest days;
+// a task due that week goes on (or before) its due day; later tasks get a start on Friday.
+function weekDraft(tasks,now){
+  const start=new Date(now.getFullYear(),now.getMonth(),now.getDate()+((8-now.getDay())%7||7));
+  const days=Array.from({length:5},(_,i)=>{const d=new Date(start.getFullYear(),start.getMonth(),start.getDate()+i);return {iso:isoDay(d),name:d.toLocaleDateString('en-GB',{weekday:'long'}),items:[]};});
+  const lightest=upTo=>days.slice(0,upTo+1).reduce((a,b)=>b.items.length<a.items.length?b:a);
+  const sorted=[...tasks].sort((a,b)=>String(a.due||'9').localeCompare(String(b.due||'9')));
+  for(const t of sorted){
+    if(t.due&&t.due>=days[0].iso&&t.due<=days[4].iso){const i=days.findIndex(d=>d.iso===t.due);lightest(i).items.push(`${t.title} (due ${days[i].name})`);}
+    else if(t.due&&t.due>days[4].iso)days[4].items.push(`start ${t.title} (due ${t.due})`);
+    else if(t.due&&t.due<days[0].iso)days[0].items.push(`${t.title} (overdue)`);
+    else lightest(4).items.push(t.title);
+  }
+  return days.map(d=>`- ${d.name}: ${d.items.join('; ')||'catch-up and buffer time'}`).join('\n');
+}
+module.exports={parsePlanning,buildBriefing,planPrompt,weekDraft};

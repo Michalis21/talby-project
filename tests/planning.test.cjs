@@ -70,3 +70,13 @@ test('a day plan states each task’s status in words, most urgent first, with l
   assert.match(p,/Tasks:\n- pay rent \(OVERDUE, was due 2026-12-01\)\n- call mum \(DUE TODAY\)\n- finish the design \(due 2026-12-09, in 7 days, not due today\)\n- read book \(no due date\)\n/);
   assert.doesNotMatch(p,/old/);assert.match(p,/review my week \(next 2026-12-06 09:30\)/);
 });
+test('a week plan carries a draft that places every task on a weekday',()=>{
+  const {planPrompt,weekDraft}=require('../src/core/planning.cjs');const now=new Date(2026,11,8,10);
+  const tasks=[{id:'1',title:'Talby design review',due:'2026-12-16'},{id:'2',title:'pay rent',due:'2026-12-05'},{id:'3',title:'call Anna'},{id:'4',title:'tax forms',due:'2027-01-10'}];
+  const p=planPrompt({span:'week',now,tasks});
+  for(const t of tasks)assert.ok(p.planDraft.draft.includes(t.title),t.title);
+  assert.match(p.text,/Every task above must appear/);assert.doesNotMatch(p.text,/not due today/);
+  assert.match(weekDraft(tasks,now),/^- Monday: pay rent \(overdue\)/);assert.match(weekDraft(tasks,now),/Friday: start tax forms/);
+  assert.equal(planPrompt({span:'week',now,tasks:[]}).planDraft,undefined);
+  assert.match(planPrompt({span:'day',now,tasks}).text,/not due today/);
+});
