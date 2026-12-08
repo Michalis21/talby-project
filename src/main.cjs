@@ -293,7 +293,7 @@ async function command(text,{source='text',utteranceId=null,sessionToken=null,re
 // write: Write mode (see core/write-mode.cjs). The spoken description becomes one AI writing
 // request; shortcuts, saved workflows, preferences and pending questions are not consulted.
 async function executeCommand(text,{source='text',utteranceId=null,reviewId=null,agentPlan=null,write=null,admissionSignal}={}){
-  const entered=performance.now();let firstWordAt=null;
+  const entered=performance.now(),enteredWall=Date.now();let firstWordAt=null;
   if(typeof text!=='string'||!text.trim()||text.length>16000)throw new Error('Enter a command up to 16,000 characters.');
   const scope=memoryScope(),conversationId=db.active;
   const control=!write&&source!=='schedule'?sessionControl(text):null;
@@ -581,7 +581,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
     lastRouting=kind==='ai'&&cloudRoute?{...cloudRoute,at:Date.now()}:{route:'local',label:localEngine()===ollama?ollama.label()+' on this PC':'On this PC',at:Date.now()};if(streamMessage){Object.assign(streamMessage,answerMeta);streamMessage.kind=kind;streamMessage.text=answer;streamMessage.status='completed';streamMessage.revision++;streamMessage.updatedAt=Date.now();save();broadcast();return {message:answer,kind,messageId:streamMessage.id,...answerMeta};}const done=complete(answer,kind),stored=currentChat()?.messages.find(m=>m.id===done.messageId);if(stored){Object.assign(stored,answerMeta);save();}return {...done,...answerMeta};
   },{taskId,kind:['blocked','document-result'].includes(intent.type)?'task':intent.type,scope,conversationId:db.active,actions:taskActions});taskOutcome=taskResult.awaitingClarification?'waiting':'success';traceOutcome=traceOutcome||taskResult.evidence?.state||(taskOutcome==='waiting'?'waiting':intent.type==='ai'?'answered':'completed');if(continuing&&taskOutcome==='success'){currentChat().pendingClarification=null;save();broadcast();}return taskResult;}catch(e){e.commandAdmitted=true;if(e.cancelled===true||e.message==='Task cancelled.')taskOutcome='cancelled';else if(e.needsInput===true)taskOutcome='waiting';stopReason=e.reason||(intent.type==='ai'&&taskOutcome==='failed'?'provider-failure':failureReason(e,'execution'));traceOutcome=traceOutcome||(taskOutcome==='failed'&&e.mayHaveRun===true?'uncertain':taskOutcome);// An answer cut off mid-stream already shows its words marked as interrupted, so no second bubble repeats it.
     if(e.shownInterrupted!==true)addMessage('assistant',e.message,e.needsInput===true?'action-needed':'error');if(e.needsInput===true)showPill();broadcast();throw e;}
-  finally{trace({stage:'finished',outcome:traceOutcome||taskOutcome,reason:stopReason,elapsedMs:performance.now()-started});latencyLog.record({kind:latencyKind(intent.type),route:intent.type==='ai'&&taskOutcome==='success'?(lastRouting?.provider==='openrouter'?'free':lastRouting?.route==='cloud'?'cloud':'local'):'none',source,ms:performance.now()-entered,firstWordMs:firstWordAt===null?null:firstWordAt-entered,outcome:taskOutcome});if(taskOutcome!=='waiting'&&scope&&personalMemory&&personal?.enabled&&!['preference','help','clarify','blocked','calculation'].includes(intent.type)){const writing=personalMemory.record(scope,{id:taskId,kind:intent.type==='ai'?'ai':'tool',outcome:intent.type==='ai'&&taskOutcome==='success'?'answered':taskOutcome,steps:intent.type==='plan'?intent.steps:[intent],shortcutId:learned?.id,durationMs:performance.now()-started,source:learned?'shortcut':source,category:taskOutcome==='failed'?(intent.type==='ai'?'inference':'tool'):taskOutcome==='cancelled'?'cancelled':null}).catch(()=>{memoryWarning='The task finished, but its learning signal could not be saved.';}).finally(()=>{memoryWrites.delete(writing);broadcast();});memoryWrites.add(writing);}activeTaskId=null;if(activationEpoch===voiceEpoch){voice?.send({type:'resume'});broadcast();}}
+  finally{if(taskOutcome==='success')stampSpeed(enteredWall,performance.now()-entered,firstWordAt===null?null:firstWordAt-entered,intent.type==='ai');trace({stage:'finished',outcome:traceOutcome||taskOutcome,reason:stopReason,elapsedMs:performance.now()-started});latencyLog.record({kind:latencyKind(intent.type),route:intent.type==='ai'&&taskOutcome==='success'?(lastRouting?.provider==='openrouter'?'free':lastRouting?.route==='cloud'?'cloud':'local'):'none',source,ms:performance.now()-entered,firstWordMs:firstWordAt===null?null:firstWordAt-entered,outcome:taskOutcome});if(taskOutcome!=='waiting'&&scope&&personalMemory&&personal?.enabled&&!['preference','help','clarify','blocked','calculation'].includes(intent.type)){const writing=personalMemory.record(scope,{id:taskId,kind:intent.type==='ai'?'ai':'tool',outcome:intent.type==='ai'&&taskOutcome==='success'?'answered':taskOutcome,steps:intent.type==='plan'?intent.steps:[intent],shortcutId:learned?.id,durationMs:performance.now()-started,source:learned?'shortcut':source,category:taskOutcome==='failed'?(intent.type==='ai'?'inference':'tool'):taskOutcome==='cancelled'?'cancelled':null}).catch(()=>{memoryWarning='The task finished, but its learning signal could not be saved.';}).finally(()=>{memoryWrites.delete(writing);broadcast();});memoryWrites.add(writing);}activeTaskId=null;if(activationEpoch===voiceEpoch){voice?.send({type:'resume'});broadcast();}}
 }
 // The on-device engine for answers and plans. Ollama is used only when the person chose it
 // and it is running with the chosen model; otherwise the built-in engine answers. Both run on this PC.
@@ -1067,6 +1067,16 @@ async function savePDFReport(content,signal,{destination,defaultPath='Talby repo
     const message=combinedCount?`Verified a local PDF with ${combinedCount} table summaries.\n${destination}`:'PDF report created locally and verified: '+path.basename(destination);
     return {message,kind:'report',saved:true,committed:true};
   }finally{reports.delete(id);win.destroy();}
+}
+// The speed badge: how long the request took, from reaching Talby to the checked result (or,
+// for answers, to the first words). Measured here, shown under the reply, never estimated.
+function stampSpeed(since,ms,firstWordMs,answer){
+  try{
+    const message=[...(currentChat()?.messages||[])].reverse().find(m=>m.role==='assistant'&&m.time>=since-5);
+    if(!message||message.kind==='error'||message.status==='interrupted'||!Number.isFinite(ms)||ms<0||ms>600000)return;
+    message.doneMs=Math.round(ms);if(answer&&Number.isFinite(firstWordMs)&&firstWordMs>=0&&firstWordMs<ms)message.firstWordMs=Math.round(firstWordMs);
+    save();broadcast();
+  }catch{}
 }
 function complete(message,kind){const created=addMessage('assistant',message,kind);return {message,kind,messageId:created.id};}
 runtime.on('state',()=>{clearTimeout(hideTimer);broadcast();});
@@ -2142,7 +2152,8 @@ app.whenReady().then(async()=>{
         await command('Every Monday at 9, give me my briefing');const briefing=stored().schedules?.find(x=>x.text==='give me my briefing');
         assert('“Every Monday at 9, give me my briefing” saves a schedule that next runs on a Monday at 09:00 (CAT-A189)',briefing?.rule?.weekday===1&&new Date(briefing.next).getDay()===1&&new Date(briefing.next).getHours()===9);
         // One “undo that” for Talby’s own changes, read back from the saved profile (improvement 3).
-        {await command('Add water the plants to my tasks');const added=stored().tasks?.some(t=>t.title==='water the plants');
+        {await command('Add water the plants to my tasks');const added=stored().tasks?.some(t=>t.title==='water the plants'),speed=currentChat().messages.at(-1).doneMs;
+          assert('The reply carries the measured time for the request (speed badge) · '+speed+' ms',Number.isInteger(speed)&&speed>=0&&speed<5000);
           await command('Undo that');const undone=!stored().tasks?.some(t=>t.title==='water the plants')&&/^Undone/.test(said())&&!!stored().schedules?.find(x=>x.text==='give me my briefing');
           await command('Add Kubernetes to my dictionary');const learned=stored().settings?.dictationDictionary?.some(e=>e.write==='Kubernetes');
           await command('Undo that');const forgot=!stored().settings?.dictationDictionary?.some(e=>e.write==='Kubernetes');

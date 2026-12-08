@@ -40,3 +40,14 @@ test('system changes carry how to put them back',async()=>{
   assert.deepEqual((await runSystemAction({type:'system',control:'volume-set',level:40},{host})).undo,{type:'system',control:'volume-set',level:70});
   assert.equal((await runSystemAction({type:'system',control:'brightness-set',level:30},{host})).undo,undefined);
 });
+test('the speed badge shows measured time only',()=>{
+  const src=require('node:fs').readFileSync(require('node:path').join(__dirname,'../src/ui/app.js'),'utf8');
+  const seconds=new Function(src.match(/const seconds=(ms=>[^;]+);/)[0]+'return seconds;')();
+  const speedLabel=new Function('seconds',src.match(/function speedLabel\(message\)\{[\s\S]*?\n\}/)[0]+'return speedLabel;')(seconds);
+  assert.equal(speedLabel({doneMs:412}),'Done in 0.4 s');
+  assert.equal(speedLabel({doneMs:30}),'Done in 0.1 s');
+  assert.equal(speedLabel({doneMs:2300,route:'local'}),'Answered in 2.3 s');
+  assert.equal(speedLabel({doneMs:2300,firstWordMs:640,route:'local'}),'First words in 0.6 s');
+  assert.equal(speedLabel({doneMs:14500}),'Done in 15 s');
+  assert.equal(speedLabel({}),'');assert.equal(speedLabel({doneMs:90000}),'');
+});

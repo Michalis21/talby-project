@@ -126,6 +126,13 @@ function answerProvenance(message){
   if(message.route!=='local')return '';
   return message.lowAccuracy===true?'Answered on this PC without cloud AI. Double-check important details.':'Answered on this PC';
 }
+// "Done in 0.4 s": measured by Talby for this request (see stampSpeed in main).
+const seconds=ms=>ms<10000?(Math.max(ms,100)/1000).toFixed(1)+' s':Math.round(ms/1000)+' s';
+function speedLabel(message){
+  if(!Number.isFinite(message.doneMs)||message.doneMs>60000)return '';
+  if(Number.isFinite(message.firstWordMs))return `First words in ${seconds(message.firstWordMs)}`;
+  return `${message.route?'Answered':'Done'} in ${seconds(message.doneMs)}`;
+}
 function updateMessageRow(row,message){
   let changed=false;
   if(row.value!==message.text||row.status!==message.status){
@@ -135,10 +142,11 @@ function updateMessageRow(row,message){
     changed=true;
   }
   if(row.kind!==message.kind){row.kind=message.kind;row.article.classList.toggle('error',message.kind==='error');}
-  const provenance=row.route?answerProvenance(message):'';
+  const provenance=row.route?[answerProvenance(message),speedLabel(message)].filter(Boolean).join(' · '):'';
   if(row.route&&row.provenance!==provenance){
     row.provenance=provenance;setText(row.route,provenance);row.route.hidden=!provenance;
     row.route.toggleAttribute('data-low-accuracy',message.lowAccuracy===true&&message.route==='local');
+    row.route.toggleAttribute('data-instant',Number.isFinite(message.doneMs)&&message.doneMs<=500);row.route.title=message.doneMs?'Measured on this PC, from your request reaching Talby to the checked result.':'';
     changed=true;
   }
   if(row.timestamp!==message.time){
