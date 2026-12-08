@@ -64,6 +64,21 @@ Measured here: unit tests (`tests/key-press.test.cjs`, `dictionary-learning`, `u
 
 **Speech speed (Round 8):** end of speech to words on a 4-core CPU with no GPU fell from 9.0 s to 3.4 s (p50) with no loss of accuracy (VOICE_PERFORMANCE_REPORT.md). Cloud dictation such as Wispr Flow or Gemini advertises well under a second; Talby is still slower on CPU-only PCs, but nothing leaves the PC.
 
+## 2d. Rounds 10 to 12: questions about the PC itself (9 December 2026, night)
+
+Measured here: unit tests (`tests/pc-info.test.cjs`, `system-controls`, `undo-journal`) and new real-app checks in the Windows smoke run. Competitor behaviour is what each product advertises; not timed side by side (A-8).
+
+| Request | Before | Now | Competitors (advertised) |
+|---|---|---|---|
+| "How much disk space do I have?" | Opened Storage settings | Answers from the drive in milliseconds, warns below 15% free | Copilot opens Settings or answers generally |
+| "Turn on dark mode" | Opened Colors settings | Switches Windows and apps to dark, reads it back, "undo that" switches back | Copilot on Windows can switch it; ChatGPT and Gemini desktop can't |
+| "How much RAM do I have?", "What version of Windows?", "What's my IP?", "How long has my PC been on?" | Went to the AI, which could guess | Read from Windows on this PC, nothing sent | Cloud assistants can't see the PC and answer generally |
+| "Is my internet working?" | Went to the AI | One request to Microsoft's own connection test, reports time, spots hotel sign-in pages | — |
+| "Why is my computer slow?" | Went to the AI | Processor, memory, disk and uptime read on this PC, with only the advice that applies | Generic advice |
+| "Do that again", "undo the last two things", "what did you just do?" | Not available | Repeats quick actions with the same checks; lists and reverses recent changes | Voice Access has "undo that" (Ctrl+Z) only |
+
+"Run a speed test" is answered with the connection check and says plainly that it is not a download speed test.
+
 ## 3. Where Talby is behind (honest)
 
 1. **Calendar and email**: Copilot reads both; Talby is blocked on Google app verification (owner action B-1).
