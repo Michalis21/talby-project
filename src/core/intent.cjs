@@ -35,6 +35,7 @@ const {parseSpotifyLookup,parseSpotifyFollowup,spotifyQuery,mediaActions}=requir
 const {appNames,appKey}=require('./app-catalog.cjs');
 const {webAddress,knownFolder,plausibleAppName,KNOWN_FOLDERS}=require('./open-anything.cjs');
 const {parseEverydayExtras,validateEverydayStep}=require('./everyday-extras.cjs');
+const {parseMeetingCommand}=require('./meeting-notes.cjs');
 const {parseUndoCommand,validateUndoStep}=require('./undo-journal.cjs');
 const {parseDictionaryCommand,validateDictionaryStep}=require('./dictionary-learning.cjs');
 const {parseKeyCommand,validateKeyStep,parseClickCommand,validateClickStep,parseNumbersCommand,validateNumbersStep}=require('./key-press.cjs');
@@ -186,6 +187,8 @@ function parseIntent(raw) {
   // "Add Kubernetes to my dictionary": the spelling is kept exactly as written.
   // "Undo that": Talby reverses its own most recent change.
   const undoCommand=parseUndoCommand(clean);if(undoCommand)return undoCommand;
+  // "Start meeting notes" / "Stop meeting notes": on-device notes, handled before any AI.
+  const meetingCommand=parseMeetingCommand(clean);if(meetingCommand)return meetingCommand;
   const dictionaryCommand=parseDictionaryCommand(clean);if(dictionaryCommand)return validateDictionaryStep(dictionaryCommand);
   // “Search X and open the first result” goes straight to the top result.
   const searchOpen=parseSearchOpen(clean);if(searchOpen)return searchOpen;

@@ -156,6 +156,16 @@ Everything below needs a person. Nothing here costs money unless marked.
 
 **Optional, later:** fill the licence column of `notices/python-inventory.json` (I can do this in the next round).
 
+**You and your guardian (legal check before meeting notes ship):**
+- **B-10. Approve the meeting-notes consent notice.** Talby can now take meeting notes on this PC ("start meeting notes" … "stop meeting notes"): it transcribes speech with the on-device recognizer, saves no audio, and writes notes as a Word document. It is **switched off in every build** until you approve the wording below, because recording or transcribing other people needs their consent in many places (in Greece and most of the EU, everyone in a private conversation; in some US states, everyone too). Talby shows this before the first meeting and asks the person to say "start meeting notes" again:
+
+  > Before Talby starts: tell everyone in the meeting that you're taking notes with Talby, and stop if anyone objects. In some places recording or transcribing a conversation needs everyone's consent. Talby transcribes on this PC, saves no audio and keeps the words only until your notes are written. Say "start meeting notes" again to begin.
+
+  Questions for the lawyer: (1) is a spoken heads-up from the user enough, or must Talby also show a visible "notes on" sign to others (for example a line the user can paste into the meeting chat); (2) should the privacy policy name meeting transcripts as a separate category; (3) a minimum age for this feature.
+
+  Send back: "meeting notes approved" (with any wording changes), and I'll switch it on.
+
+
 ---
 
 ## D. Optional, can wait until after launch

@@ -119,6 +119,10 @@ const freeKeyStore=()=>freeKeyFile||=secureFile({file:path.join(app.getPath('use
 const {DictationSession,cleanDictation,normalizeDictionary,describeResult,dictationStyle,expandSnippet,terminalTypingError}=require('./core/dictation.cjs');const {runSiteFind,runBookmarkSearch,readBookmarks}=require('./core/site-finder.cjs');const {runHistorySearch,readHistory}=require('./core/browser-history.cjs');const {runTabTools}=require('./core/tab-tools.cjs');const {parseCorrection,planCorrection,describeCorrection,findSwap,MAX_AGE_MS:CORRECTION_AGE_MS}=require('./core/dictation-corrections.cjs');const {UndoJournal,snapshot:undoSnapshot,changedFields:undoChanged,labelFrom:undoLabel}=require('./core/undo-journal.cjs');const undoJournal=new UndoJournal();
 const {contextTerms}=require('./core/dictation-context.cjs');
 const {rankControls}=require('./core/key-press.cjs');
+const {MeetingSession,parseMeetingCommand,notesIntent,transcriptText,CONSENT:MEETING_CONSENT,minutes:meetingMinutes}=require('./core/meeting-notes.cjs');
+// Meeting notes stay off in released builds until the owner has approved the consent wording
+// (docs/release/OWNER_GUARDIAN_ACTIONS.md). TALBY_MEETING_NOTES=1 turns them on for testing.
+const MEETING_NOTES_RELEASED=process.env.TALBY_MEETING_NOTES==='1';const meeting=new MeetingSession();let meetingConsentAsked=0;
 const {learnFromCorrection,addEntry:addDictionaryEntry,removeEntry:removeDictionaryEntry}=require('./core/dictionary-learning.cjs');const {reviewRequest,writeIntent,plainWriting,rewriteRequest,describeRewrite,styleRequest,styleIntent,styleLine,normalizeStyle,MAX_SELECTION,MIN_STYLE_WORDS}=require('./core/write-mode.cjs');const {watchHold,shortcutKey}=require('./core/hold-to-talk.cjs');
 const desktopEvidence=require('./core/desktop-evidence.cjs');
 const {AgentPlans,compactCatalog,proposalSchema,parseProposal}=require('./core/agent-plan.cjs');const {explicitAction,writingRequest}=require('./core/command-request.cjs');const agentPlans=new AgentPlans();
@@ -316,6 +320,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   if(source==='schedule'&&!SCHEDULE_SAFE.has(intent.type))throw Object.assign(new Error('That scheduled request would change something, so Talby did not run it.'),{notStarted:true});
   if(intent.type==='document-ask')intent=await documentRequest(intent,scope);
   if(intent.type==='project-review')intent=await projectReview(intent,scope);
+  if(intent.type==='meeting')intent=meetingRequest(intent);
   if(intent.type==='deliverable')intent=deliverablePrompt(intent,{greek:/[\u0370-\u03ff]/.test(text)});
   if(intent.type==='plan-ask')intent=planPrompt({span:intent.span,tasks:db.tasks,reminders:db.reminders,greek:/[\u0370-\u03ff]/.test(text)});
   // "Save what I copied as my writing style": the copied text is the sample, sent once to the AI; only its short description is kept.
@@ -1195,6 +1200,35 @@ function showNumbers(target,items,{highlight=false}={}){
   win.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(html)).then(()=>{if(!win.isDestroyed())win.showInactive();}).catch(()=>{});
   numberOverlay={win,window:target,items,timer:setTimeout(hideNumbers,60000)};
 }
+// "Start meeting notes" / "Stop meeting notes" (core/meeting-notes.cjs).
+function meetingRequest(intent){
+  const say=message=>({type:'document-result',result:{message,kind:'note'}});
+  if(intent.op==='status')return say(meeting.active?`Taking meeting notes for ${meetingMinutes(meeting.elapsedMs)} so far (${meeting.segments.length} ${meeting.segments.length===1?'stretch':'stretches'} of speech). Say “stop meeting notes” to finish.`:'Talby isn’t taking meeting notes. Say “start meeting notes” to begin.');
+  if(intent.op==='stop'){
+    if(!meeting.active)return say('Talby isn’t taking meeting notes, so there’s nothing to stop.');
+    const result=meeting.stop();voice?.send({type:'cancel'});voicePhase='wake';mic.level=0;broadcast();
+    if(!result.segments.length)return say('No speech was picked up, so there are no notes. Nothing was saved.');
+    // Without any AI to write the notes, the transcript itself is the result, so nothing is lost.
+    if(localEngine()?.installed()!==true&&freeCloud?.usable()!==true&&answerRoute('Write meeting notes',gateway.snapshot(),{mode:db.settings.routeMode,manualRoute:db.settings.manualRoute,localReady:false,localWarm:false}).route==='blocked')return say(`No AI is set up to write the notes, so here is the transcript (${meetingMinutes(result.ms)}). Copy it before you close Talby; it isn’t saved anywhere.\n\n${transcriptText(result.segments)}`);
+    return notesIntent(result);
+  }
+  if(!MEETING_NOTES_RELEASED)return say('Meeting notes are built but switched off in this version until the recording-consent wording is checked. Nothing was recorded.');
+  if(meeting.active)return say('Talby is already taking meeting notes. Say “stop meeting notes” to finish.');
+  if(dictation.active||['starting','capturing','transcribing'].includes(voicePhase))return say('Finish what Talby is listening to first, then start meeting notes.');
+  if(!db.settings.meetingConsentAt){
+    if(Date.now()-meetingConsentAsked>10*60*1000){meetingConsentAsked=Date.now();return say(MEETING_CONSENT);}
+    persistField('settings',{...db.settings,meetingConsentAt:Date.now()});
+  }
+  meeting.start();
+  if(!voice?.running)audioStart();
+  voicePhase='capturing';
+  if(!voice?.send({type:'capture',endpoint:1.2})){meeting.stop();voicePhase='wake';return say('The microphone isn’t available. Turn on voice in Settings, then try again. Nothing was recorded.');}
+  runtime.set('listening','Taking meeting notes on this PC…');broadcast();
+  return say('Taking meeting notes on this PC. Say or type “stop meeting notes” when the meeting ends, and Talby will write the notes and save them as a Word document. No audio is saved.');
+}
+// The next stretch of speech; when the microphone can't continue, the notes are written from what was heard.
+function meetingNext(){if(!meeting.active)return;voicePhase='capturing';if(!voice?.send({type:'capture',endpoint:1.2}))meetingFinish();}
+function meetingFinish(){if(meeting.active)command('Stop meeting notes').catch(()=>{});}
 async function documentRequest(intent,scope){
   if(!scope||!folderAccess)return {type:'clarify',message:'Wait for a verified profile before using connected folders.',clarification:{kind:'command'}};
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
@@ -1235,6 +1269,7 @@ async function toggleDictation(mode='dictate'){
   const shortcut=mode==='write'?dictationView().writeShortcut:dictationView().shortcut;
   const what=mode==='write'?'Write':'dictation';
   if(dictation.active){if(voicePhase==='capturing'&&dictation.current.mode===mode)voice?.send({type:'stop'});return;}
+  if(meeting.active)return dictationStatus('Talby is taking meeting notes. Say “stop meeting notes” first.','error');
   if(db.settings.dictationEnabled===false)return dictationStatus((mode==='write'?'Write mode':'Dictation')+' is off. Turn dictation on in Settings.','error');
   if(!systemHost?.available)return dictationStatus((mode==='write'?'Write mode':'Dictation')+' needs Talby on 64-bit Windows.','error');
   if(commandPending||runtime.controller||voicePreview||['starting','capturing','transcribing'].includes(voicePhase))return dictationStatus('Finish the current request first, then '+(mode==='write'?'use Write.':'dictate.'),'error');
@@ -1445,6 +1480,13 @@ function audioEvent(event){
   if(event.type==='input'){mic.input={hostApi:event.host_api==='wasapi'?'wasapi':'default',category:event.category==='speech'?'speech':'default',sampleRate:Number.isInteger(event.sample_rate)?event.sample_rate:null,effectsVerified:false,fallback:event.fallback===true};broadcast();return;}
   if(event.type==='inference'){mic.inference={device:event.device,computeType:event.computeType,quality:event.quality,reason:event.reason};actionDiagnostics?.record(null,{stage:'speech',route:'speech',reason:'voice-ready',model:event.device==='cuda'&&event.quality==='enhanced'?'local-speech-enhanced':'local-speech-standard'});broadcast();return;}
   if(['review','empty','capture-error'].includes(event.type))actionDiagnostics?.record(null,{stage:'speech',route:'speech',reason:event.type==='review'?'voice-review':event.type==='empty'?'voice-empty':'voice-error'});
+  if(meeting.active){
+    if(['wake','capture-started','capture-resumed','processing'].includes(event.type))return;
+    if(event.type==='transcript'&&event.text){if(parseMeetingCommand(event.text)?.op==='stop'){meetingFinish();return;}if(!meeting.add(event.text))meetingFinish();else meetingNext();return;}
+    if(event.type==='review'){if(!meeting.add(event.text,{unsure:true}))meetingFinish();else meetingNext();return;}
+    if(event.type==='empty'){meetingNext();return;}
+    if(['capture-error','error'].includes(event.type)||event.type==='status'&&['off','error','reconnecting'].includes(event.state)){meetingFinish();}
+  }
   if(dictation.active){
     if(event.type==='wake')return;
     if(event.type==='transcript'&&event.text){deliverDictation(event).catch(()=>{});return;}
@@ -1511,7 +1553,7 @@ app.whenReady().then(async()=>{
   if(saved){
     db.chats=saved.chats.filter(c=>c&&typeof c.id==='string'&&typeof c.title==='string'&&Array.isArray(c.messages)).slice(0,100).map(c=>({...c,pendingClarification:restoreQuestion(c.pendingClarification,c.id),pausedClarification:restoreQuestion(c.pausedClarification,c.id),messages:c.messages.filter(m=>m&&['user','assistant'].includes(m.role)&&typeof m.text==='string'&&Number.isFinite(m.time)).slice(-300).map(m=>({...m,status:m.status==='streaming'?'interrupted':m.status||'completed'}))}));
     db.active=typeof saved.active==='string'?saved.active:null;db.timers=saved.timers.filter(t=>t&&typeof t.id==='string'&&Number.isFinite(t.due)&&Number.isFinite(t.seconds)&&t.seconds>0&&t.seconds<=86400&&typeof t.fired==='boolean'&&(!t.paused||(t.paused===true&&Number.isFinite(t.remainingMs)&&t.remainingMs>=0&&t.remainingMs<=86400000))).slice(-100);db.files=Array.isArray(saved.files)?saved.files.filter(f=>f&&typeof f.name==='string'&&Number.isFinite(f.size)).slice(-100):[];db.tasks=cleanTasks(saved.tasks);db.reminders=cleanReminders(saved.reminders);db.snippets=cleanSnippets(saved.snippets);db.schedules=cleanSchedules(saved.schedules);db.watchState=cleanWatchState(saved.watchState,db.schedules);db.weatherPlace=validPlace(saved.weatherPlace)?saved.weatherPlace:null;
-    const old=saved.settings||{};db.settings={...defaults,interfaceLanguage:'en',speechLanguages:Array.isArray(old.speechLanguages)&&old.speechLanguages.length&&old.speechLanguages.length<=8&&old.speechLanguages.every(v=>typeof v==='string'&&/^[a-z]{2,3}$/.test(v))?old.speechLanguages:['en'],followUpEnabled:old.followUpEnabled!==false,followUpSeconds:Number.isInteger(old.followUpSeconds)&&old.followUpSeconds>=3&&old.followUpSeconds<=15?old.followUpSeconds:3,clarificationSeconds:Number.isInteger(old.clarificationSeconds)&&old.clarificationSeconds>=10&&old.clarificationSeconds<=60?old.clarificationSeconds:30,language:['auto','el','en'].includes(old.language)?old.language:'auto',voiceEnabled:old.voiceEnabled===true,wakeSensitivity:['low','balanced','high'].includes(old.wakeSensitivity)?old.wakeSensitivity:'balanced',microphone:typeof old.microphone==='string'&&/^\d{0,4}$/.test(old.microphone)?old.microphone:'',enhancedSpeech:old.enhancedSpeech===true,routeMode:normalizeMode(old.routeMode),manualRoute:normalizeManualRoute(old.manualRoute),localEngine:['built-in','ollama'].includes(old.localEngine)?old.localEngine:'auto',ollamaModel:typeof old.ollamaModel==='string'&&old.ollamaModel.length<=200?old.ollamaModel:null,wakeWordEnabled:typeof old.wakeWordEnabled==='boolean'?old.wakeWordEnabled:old.voiceEnabled===true,dictationEnabled:old.dictationEnabled!==false,dictationContext:old.dictationContext!==false,dictationDictionary:normalizeDictionary(old.dictationDictionary),writingStyle:old.writingStyle&&typeof old.writingStyle.text==='string'&&normalizeStyle(old.writingStyle.text)?{text:normalizeStyle(old.writingStyle.text),words:Number.isInteger(old.writingStyle.words)?old.writingStyle.words:0,at:Number.isFinite(old.writingStyle.at)?old.writingStyle.at:0}:null,speechRate:Number.isFinite(old.speechRate)&&old.speechRate>=0.5&&old.speechRate<=2?old.speechRate:1,speechVoice:typeof old.speechVoice==='string'&&old.speechVoice.length<=120?old.speechVoice:'',readAloud:old.readAloud===true};
+    const old=saved.settings||{};db.settings={...defaults,interfaceLanguage:'en',speechLanguages:Array.isArray(old.speechLanguages)&&old.speechLanguages.length&&old.speechLanguages.length<=8&&old.speechLanguages.every(v=>typeof v==='string'&&/^[a-z]{2,3}$/.test(v))?old.speechLanguages:['en'],followUpEnabled:old.followUpEnabled!==false,followUpSeconds:Number.isInteger(old.followUpSeconds)&&old.followUpSeconds>=3&&old.followUpSeconds<=15?old.followUpSeconds:3,clarificationSeconds:Number.isInteger(old.clarificationSeconds)&&old.clarificationSeconds>=10&&old.clarificationSeconds<=60?old.clarificationSeconds:30,language:['auto','el','en'].includes(old.language)?old.language:'auto',voiceEnabled:old.voiceEnabled===true,wakeSensitivity:['low','balanced','high'].includes(old.wakeSensitivity)?old.wakeSensitivity:'balanced',microphone:typeof old.microphone==='string'&&/^\d{0,4}$/.test(old.microphone)?old.microphone:'',enhancedSpeech:old.enhancedSpeech===true,routeMode:normalizeMode(old.routeMode),manualRoute:normalizeManualRoute(old.manualRoute),localEngine:['built-in','ollama'].includes(old.localEngine)?old.localEngine:'auto',ollamaModel:typeof old.ollamaModel==='string'&&old.ollamaModel.length<=200?old.ollamaModel:null,wakeWordEnabled:typeof old.wakeWordEnabled==='boolean'?old.wakeWordEnabled:old.voiceEnabled===true,dictationEnabled:old.dictationEnabled!==false,dictationContext:old.dictationContext!==false,meetingConsentAt:Number.isFinite(old.meetingConsentAt)?old.meetingConsentAt:null,dictationDictionary:normalizeDictionary(old.dictationDictionary),writingStyle:old.writingStyle&&typeof old.writingStyle.text==='string'&&normalizeStyle(old.writingStyle.text)?{text:normalizeStyle(old.writingStyle.text),words:Number.isInteger(old.writingStyle.words)?old.writingStyle.words:0,at:Number.isFinite(old.writingStyle.at)?old.writingStyle.at:0}:null,speechRate:Number.isFinite(old.speechRate)&&old.speechRate>=0.5&&old.speechRate<=2?old.speechRate:1,speechVoice:typeof old.speechVoice==='string'&&old.speechVoice.length<=120?old.speechVoice:'',readAloud:old.readAloud===true};
     Object.assign(db.settings,normalizePresentation(old));
     db.settings.preferredPlayer=['spotify','youtube'].includes(old.preferredPlayer)?old.preferredPlayer:null;
     if(JSON.stringify(saved)!==JSON.stringify(db))save(); // Persist only an actual migration.
@@ -2168,6 +2210,7 @@ app.whenReady().then(async()=>{
           await command('Undo that');const undone=!stored().tasks?.some(t=>t.title==='water the plants')&&/^Undone/.test(said())&&!!stored().schedules?.find(x=>x.text==='give me my briefing');
           await command('Add Kubernetes to my dictionary');const learned=stored().settings?.dictationDictionary?.some(e=>e.write==='Kubernetes');
           await command('Undo that');const forgot=!stored().settings?.dictationDictionary?.some(e=>e.write==='Kubernetes');
+          await command('Start meeting notes');assert('Meeting notes stay switched off until the consent wording is approved, and nothing is recorded',MEETING_NOTES_RELEASED||/switched off.*Nothing was recorded/.test(said())&&!meeting.active);
           assert('“Undo that” takes back the last task and then the last dictionary word, read back from the saved profile, and leaves older changes alone',added&&undone&&learned&&forgot);}
         {const begun=performance.now();await command('Give me my daily briefing');const ms=Math.round(performance.now()-begun),brief=said(),day=new Date().toLocaleDateString('en-GB',{weekday:'long'});
           assert('“Give me my daily briefing” builds today’s briefing on this PC from the saved tasks, without AI, and says what isn’t connected (CAT-A151) · '+ms+' ms',
