@@ -116,7 +116,8 @@ function syncClipHistoryTimer(){if(clipHistory.on&&!clipHistoryTimer){clipHistor
 const {stopwatchStep,humanDuration}=require('./core/everyday-commands.cjs');let stopwatchState=null;
 const {toGreek}=require('./core/reply-language.cjs');const {fromGreeklish}=require('./core/greeklish.cjs');const {secureFile}=require('./core/secure-file.cjs');let accountStore=null;let freeKeyFile=null;
 const freeKeyStore=()=>freeKeyFile||=secureFile({file:path.join(app.getPath('userData'),'free-ai.enc'),safeStorage,unavailable:'Secure storage is unavailable on this computer, so free AI was not connected.'});
-const {DictationSession,cleanDictation,normalizeDictionary,describeResult,dictationStyle,expandSnippet,terminalTypingError}=require('./core/dictation.cjs');const {runSiteFind,runBookmarkSearch,readBookmarks}=require('./core/site-finder.cjs');const {runHistorySearch,readHistory}=require('./core/browser-history.cjs');const {runTabTools}=require('./core/tab-tools.cjs');const {parseCorrection,planCorrection,describeCorrection,findSwap,MAX_AGE_MS:CORRECTION_AGE_MS}=require('./core/dictation-corrections.cjs');const {learnFromCorrection,addEntry:addDictionaryEntry,removeEntry:removeDictionaryEntry}=require('./core/dictionary-learning.cjs');const {reviewRequest,writeIntent,plainWriting,rewriteRequest,describeRewrite,styleRequest,styleIntent,styleLine,normalizeStyle,MAX_SELECTION,MIN_STYLE_WORDS}=require('./core/write-mode.cjs');const {watchHold,shortcutKey}=require('./core/hold-to-talk.cjs');
+const {DictationSession,cleanDictation,normalizeDictionary,describeResult,dictationStyle,expandSnippet,terminalTypingError}=require('./core/dictation.cjs');const {runSiteFind,runBookmarkSearch,readBookmarks}=require('./core/site-finder.cjs');const {runHistorySearch,readHistory}=require('./core/browser-history.cjs');const {runTabTools}=require('./core/tab-tools.cjs');const {parseCorrection,planCorrection,describeCorrection,findSwap,MAX_AGE_MS:CORRECTION_AGE_MS}=require('./core/dictation-corrections.cjs');const {UndoJournal,snapshot:undoSnapshot,changedFields:undoChanged,labelFrom:undoLabel}=require('./core/undo-journal.cjs');const undoJournal=new UndoJournal();
+const {learnFromCorrection,addEntry:addDictionaryEntry,removeEntry:removeDictionaryEntry}=require('./core/dictionary-learning.cjs');const {reviewRequest,writeIntent,plainWriting,rewriteRequest,describeRewrite,styleRequest,styleIntent,styleLine,normalizeStyle,MAX_SELECTION,MIN_STYLE_WORDS}=require('./core/write-mode.cjs');const {watchHold,shortcutKey}=require('./core/hold-to-talk.cjs');
 const desktopEvidence=require('./core/desktop-evidence.cjs');
 const {AgentPlans,compactCatalog,proposalSchema,parseProposal}=require('./core/agent-plan.cjs');const {explicitAction,writingRequest}=require('./core/command-request.cjs');const agentPlans=new AgentPlans();
 const {sourceDigest}=require('./core/build-identity.cjs');
@@ -654,7 +655,7 @@ async function executeLocal(intent,signal,beforeDispatch,prepared,index=0){
       },
       authorize:extensionPolicy?(action,options)=>extensionPolicy.authorize(action,{...options,forceAsk:forceAsk(action)}):null,
       checkPermission:extensionPolicy?(action,receipt)=>extensionPolicy.assertDispatchAllowed(action,{scope,taskId,receipt,forceAsk:forceAsk(action)}):null,
-      dispatch:dispatchLocal,onStage:event=>{
+      dispatch:journaledDispatch,onStage:event=>{
         const {preview,timerId,...diagnostic}=event;
         if(event.stage!=='returned')actionDiagnostics?.record(taskId,diagnostic);
         runtime.actionStage(index,event);
@@ -664,6 +665,38 @@ async function executeLocal(intent,signal,beforeDispatch,prepared,index=0){
 function windowReadMessage(view){
   const rows=view.elements.map(e=>e.number+'. '+e.role+(e.name?' “'+e.name+'”':'')+(e.value?' = '+e.value:'')+(e.password?' (password, hidden)':'')+(e.enabled?'':' (off)')+(e.actions.length?' · '+e.actions.join(', '):''));
   return 'Window '+view.index+' · '+view.title+'\n'+(rows.length?rows.join('\n'):'Windows reported no readable controls for this window.')+(view.truncated?'\nShowing the first '+rows.length+' controls.':'')+'\nTo use one, say for example “Click control 3 in window '+view.index+'”.';
+}
+// Every action that changes something leaves a way back for “undo that” (see core/undo-journal.cjs).
+const UNDO_FIELDS=['tasks','timers','reminders','snippets','schedules','settings','weatherPlace'];
+const NOT_UNDOABLE={app:'Close the app yourself, or say “Close” and its name.','start-app':'Close the app yourself, or say “Close” and its name.',website:'Close the tab yourself.',address:'Close the tab yourself.',search:'Close the tab yourself.',keys:'To undo it in that app, say “Press Ctrl+Z”.',click:'To undo it in that app, say “Press Ctrl+Z”.',numbers:'To undo it in that app, say “Press Ctrl+Z”.','desktop-act':'To undo it in that app, say “Press Ctrl+Z”.','browser-click':'Go back in the browser if you need to.','browser-type':'To undo it on the page, say “Press Ctrl+Z”.','browser-fill':'To undo it on the page, say “Press Ctrl+Z”.',media:'Press the media key again.',window:'Arrange the window yourself.','desktop-position':'Arrange the window yourself.','desktop-split':'Arrange the windows yourself.',power:'Say “Cancel the shutdown” if it hasn’t happened yet.'};
+async function journaledDispatch(intent,signal,resource,checkPermission){
+  if(intent?.type==='undo')return dispatchLocal(intent,signal,resource,checkPermission);
+  const fields=undoSnapshot(db,UNDO_FIELDS),fileMark=fileOperations?.journal?.at(-1),clipMark=clipboardState.undo;
+  const result=await dispatchLocal(intent,signal,resource,checkPermission);
+  try{recordUndo(intent,result,{fields,fileMark,clipMark});}catch{}
+  if(result&&typeof result==='object'&&'undo' in result){const {undo,...rest}=result;return rest;}
+  return result;
+}
+function recordUndo(intent,result,{fields,fileMark,clipMark}){
+  const state=result?.evidence?.state;if(!['verified','handoff'].includes(state))return;
+  const label=undoLabel(result.message,intent.type);
+  if(result.undo?.type==='system'){const step=result.undo;undoJournal.record({label,self:true,run:async signal=>(await dispatchLocal(step,signal)).message});return;}
+  const fileEntry=fileOperations?.journal?.at(-1);
+  if(fileEntry&&fileEntry!==fileMark){undoJournal.record({label,self:true,run:async signal=>(await dispatchLocal({type:'files',op:'undo'},signal)).message});return;}
+  if(intent.type==='clipboard'&&typeof clipboardState.undo==='string'&&clipboardState.undo!==clipMark){undoJournal.record({label,self:true,run:async signal=>(await dispatchLocal({type:'clipboard',op:'undo'},signal)).message});return;}
+  const changed=undoChanged(fields,db,UNDO_FIELDS);
+  if(changed){undoJournal.record({label,run:async()=>restoreFields(changed)});return;}
+  if(state==='verified'||state==='handoff'){const hint=NOT_UNDOABLE[intent.type];if(hint)undoJournal.record({label,undoable:false,hint});}
+}
+// Puts saved lists and settings back, only if nothing has changed them since.
+function restoreFields(changed){
+  for(const [field,{after}] of Object.entries(changed))if(JSON.stringify(db[field]??null)!==after)throw Object.assign(new Error('That has changed since, so Talby left it as it is.'),{notStarted:true});
+  for(const [field,{before}] of Object.entries(changed)){
+    if(field==='timers')saveTimers(before||[]);else persistField(field,before);
+  }
+  if(changed.settings){voice?.setHints(dictionaryHints());}
+  broadcast();
+  return 'It’s back the way it was.';
 }
 async function dispatchLocal(intent,signal,resource,checkPermission){
     runtime.set('executing',intent.type==='timer'?'Setting your timer…':intent.type==='app'||intent.type==='start-app'?'Opening your app…':intent.type==='address'?'Opening your website…':intent.type==='website'?'Opening your website…':intent.type==='note'?'Saving your note…':'Preparing your answer…');
@@ -689,6 +722,14 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       }});
     if(intent.type==='task'){const r=runTask(intent,{tasks:db.tasks,lastId:lastTaskId,now:new Date()});lastTaskId=r.lastId;const changed=JSON.stringify(r.tasks)!==JSON.stringify(db.tasks);if(changed)persistField('tasks',r.tasks);return {message:r.message,kind:'task',evidence:{state:changed?'verified':'unchanged',method:'local-state'}};}
     if(intent.type==='recurring'){const r=runRecurring(intent,{reminders:db.reminders,now:new Date()});const changed=JSON.stringify(r.reminders)!==JSON.stringify(db.reminders);if(changed)persistField('reminders',r.reminders);return {message:r.message,kind:'timer',evidence:{state:changed?'verified':'unchanged',method:'local-state'}};}
+    if(intent.type==='undo'){
+      const entry=undoJournal.take();
+      if(!entry)return {message:'There’s nothing for Talby to undo. Talby can undo its own changes from the last 30 minutes: tasks, reminders, timers, snippets, settings, volume, brightness, Wi-Fi, Bluetooth, the clipboard and file changes.',kind:'undo',evidence:{state:'unchanged',method:'local-state'}};
+      if(entry.undoable===false)return {message:`Talby can’t undo “${entry.label}” itself. ${entry.hint}`,kind:'undo',evidence:{state:'unchanged',method:'local-state'}};
+      runtime.set('executing','Undoing your last change…');
+      const done=await entry.run(signal);
+      return {message:entry.self?`Undone. ${done||''}`.trim():`Undone: ${entry.label} ${done||''}`.trim(),kind:'undo',evidence:{state:'verified',method:'local-state'}};
+    }
     if(intent.type==='dictionary'){
       const words=db.settings.dictationDictionary||[];
       const line=e=>e.write+(e.heard?.length?` (heard as ${e.heard.join(', ')})`:'');
@@ -1300,8 +1341,9 @@ function learnCorrection(correction,plan){
   if(!(correction.op==='swap'||(correction.op==='replace'&&correction.unit==='word'))||!plan.old||!plan.text)return '';
   const learned=learnFromCorrection(plan.old,plan.text,{atSentenceStart:plan.sentenceStart});if(!learned)return '';
   const result=addDictionaryEntry(db.settings.dictationDictionary||[],learned);if(!result.added)return '';
-  const previous=db.settings;db.settings={...previous,dictationDictionary:normalizeDictionary(result.dictionary)};
+  const previous=db.settings,fields=undoSnapshot(db,['settings']);db.settings={...previous,dictationDictionary:normalizeDictionary(result.dictionary)};
   try{save();}catch{db.settings=previous;return '';}
+  const changed=undoChanged(fields,db,['settings']);if(changed)undoJournal.record({label:`Talby learned “${learned.write}”.`,run:async()=>restoreFields(changed)});
   voice?.setHints(dictionaryHints());broadcast();
   return ` Talby learned “${learned.write}” and will type it that way next time (say “forget the word ${learned.write}” to undo).`;
 }
@@ -2082,6 +2124,12 @@ app.whenReady().then(async()=>{
         assert('“Remind me every Sunday to review my week” saves a weekly reminder for the next Sunday and answers in the user’s terms (CAT-A142)',weekly?.rule?.weekday===0&&new Date(weekly.next).getDay()===0&&weekly.next>Date.now()&&/to review your week/.test(said()));
         await command('Every Monday at 9, give me my briefing');const briefing=stored().schedules?.find(x=>x.text==='give me my briefing');
         assert('“Every Monday at 9, give me my briefing” saves a schedule that next runs on a Monday at 09:00 (CAT-A189)',briefing?.rule?.weekday===1&&new Date(briefing.next).getDay()===1&&new Date(briefing.next).getHours()===9);
+        // One “undo that” for Talby’s own changes, read back from the saved profile (improvement 3).
+        {await command('Add water the plants to my tasks');const added=stored().tasks?.some(t=>t.title==='water the plants');
+          await command('Undo that');const undone=!stored().tasks?.some(t=>t.title==='water the plants')&&/^Undone/.test(said())&&!!stored().schedules?.find(x=>x.text==='give me my briefing');
+          await command('Add Kubernetes to my dictionary');const learned=stored().settings?.dictationDictionary?.some(e=>e.write==='Kubernetes');
+          await command('Undo that');const forgot=!stored().settings?.dictationDictionary?.some(e=>e.write==='Kubernetes');
+          assert('“Undo that” takes back the last task and then the last dictionary word, read back from the saved profile, and leaves older changes alone',added&&undone&&learned&&forgot);}
         {const begun=performance.now();await command('Give me my daily briefing');const ms=Math.round(performance.now()-begun),brief=said(),day=new Date().toLocaleDateString('en-GB',{weekday:'long'});
           assert('“Give me my daily briefing” builds today’s briefing on this PC from the saved tasks, without AI, and says what isn’t connected (CAT-A151) · '+ms+' ms',
             brief.startsWith(day)&&/^Tasks: .*\(1 open in total\)\.$/m.test(brief)&&/^1\. finish the Talby design · due /m.test(brief)&&!/book the dentist/.test(brief)&&/Calendar and email aren’t connected yet/.test(brief)&&ms<5000);}

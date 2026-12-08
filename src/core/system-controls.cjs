@@ -165,7 +165,7 @@ async function runSystemAction(action,{host,openSettings,setRadio,waitForLock,si
       const kind=a.control==='wifi-settings'?'wifi':'bluetooth',want=a.state==='on'?'On':'Off';
       let radio=null,why='';
       try{radio=await setRadio(kind,a.state,{signal});}catch(error){if(signal?.aborted)throw error;why=` Windows didn’t answer, so I opened ${name} settings instead.`;}
-      if(radio?.found&&radio.state===want)return {message:radio.before===want?`${name} was already ${a.state}.`:`${name} is ${a.state}.`+(kind==='wifi'&&a.state==='off'?' Cloud AI and web lookups wait until it’s back on.':''),kind:'system',evidence:readBack('verified')};
+      if(radio?.found&&radio.state===want)return {...(radio.before&&radio.before!==want?{undo:{type:'system',control:a.control,state:a.state==='on'?'off':'on'}}:{}),message:radio.before===want?`${name} was already ${a.state}.`:`${name} is ${a.state}.`+(kind==='wifi'&&a.state==='off'?' Cloud AI and web lookups wait until it’s back on.':''),kind:'system',evidence:readBack('verified')};
       if(radio&&!radio.found)why=` This PC has no ${name} radio Talby can switch, so I opened ${name} settings.`;
       else if(radio)why=radio.access==='Allowed'?` Windows didn’t switch it (airplane mode or a policy may hold it), so I opened ${name} settings.`:` Windows doesn’t let apps switch ${name} on this PC (check Settings > Privacy & security > Radios), so I opened ${name} settings.`;
       if(typeof openSettings!=='function')throw new Error('Windows settings are unavailable.');
@@ -185,7 +185,8 @@ async function runSystemAction(action,{host,openSettings,setRadio,waitForLock,si
   }
   if(a.control==='mute'||a.control==='unmute'){
     const data=await host.call({action:'mute',muted:a.control==='mute'},{signal});
-    return {message:a.control==='mute'?'Sound is muted.':`Sound is on at ${data.volume.level}%.`,kind:'system',evidence:readBack('verified')};
+    const was=data?.before?.muted;
+    return {message:a.control==='mute'?'Sound is muted.':`Sound is on at ${data.volume.level}%.`,kind:'system',evidence:readBack('verified'),...(typeof was==='boolean'&&was!==(a.control==='mute')?{undo:{type:'system',control:was?'mute':'unmute'}}:{})};
   }
   const [what,how]=a.control.split('-');const packet={action:what};
   if(how==='set')packet.level=a.level;else packet.delta=(how==='up'?1:-1)*(a.step||DEFAULT_STEP);
@@ -193,11 +194,11 @@ async function runSystemAction(action,{host,openSettings,setRadio,waitForLock,si
   if(what==='volume'){
     const level=data.volume.level,before=data.before?.level;
     const edge=how!=='set'&&before===level?(level===100?' It was already at the maximum.':level===0?' It was already at zero.':''):'';
-    return {message:`Volume is at ${level}%.${edge}`,kind:'system',evidence:readBack('verified')};
+    return {message:`Volume is at ${level}%.${edge}`,kind:'system',evidence:readBack('verified'),...(Number.isInteger(before)&&before!==level?{undo:{type:'system',control:'volume-set',level:before}}:{})};
   }
   const level=data.brightness,before=data.before;
   const edge=how!=='set'&&before===level?(level>=100?' It was already at the maximum.':level<=0?' It was already at the lowest level.':''):'';
-  return {message:`Screen brightness is at ${level}%.${edge}`,kind:'system',evidence:readBack('verified')};
+  return {message:`Screen brightness is at ${level}%.${edge}`,kind:'system',evidence:readBack('verified'),...(Number.isInteger(before)&&before!==level?{undo:{type:'system',control:'brightness-set',level:before}}:{})};
 }
 
 function describeControl(action){

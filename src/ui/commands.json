@@ -88,6 +88,14 @@
     "offline": true
   },
   {
+    "id": "undo",
+    "title": "Undo Talby’s last change",
+    "example": "Undo that",
+    "greek": "Αναίρεσε το",
+    "permission": "Put back what Talby changed",
+    "offline": true
+  },
+  {
     "id": "recycle-bin",
     "title": "Open the Recycle Bin",
     "example": "Open the Recycle Bin",
