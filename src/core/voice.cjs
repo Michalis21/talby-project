@@ -109,7 +109,7 @@ class VoiceService extends EventEmitter {
     if(!this.enabled||this.blocked||this.child)return;
     const config=this.getConfig();this.currentUtterance=null;this.expectedControl=null;this.microphoneReady=false;this.modelReady=false;this.captureActive=false;this.stage=null;this.workerResponsiveAt=null;this.warmupStarted=Date.now();this.lastPacket=this.warmupStarted;
     this.emit('update',{type:'status',state:'starting',message:this.standardFallback?'Enhanced speech could not start. Preparing standard speech…':'Starting local voice engine…'});
-    const args=['-u',config.script,'--language',config.language,'--preferred-languages',(config.speechLanguages||['el','en']).join(','),'--model-cache',config.modelCache,'--sensitivity',config.sensitivity||'balanced','--device',config.device||''];
+    const args=['-u',config.script,'--language',config.language,'--preferred-languages',(config.speechLanguages||['en']).join(','),'--model-cache',config.modelCache,'--sensitivity',config.sensitivity||'balanced','--device',config.device||''];
     const enhanced=['qualityModel','qualityManifest','gpuRuntime','gpuManifest'];
     const usingEnhanced=!this.standardFallback&&enhanced.every(key=>typeof config[key]==='string'&&config[key].length>0&&config[key].length<2048);
     if(usingEnhanced){for(const [key,flag] of [['qualityModel','--quality-model'],['qualityManifest','--quality-manifest'],['gpuRuntime','--gpu-runtime'],['gpuManifest','--gpu-manifest']])args.push(flag,config[key]);}

@@ -12,9 +12,9 @@ const maxHeight=()=>currentCard?232:160;
 const measure=document.createElement('div');measure.className='pill-measure';measure.setAttribute('aria-hidden','true');document.body.append(measure);
 const words={
   en:{typeDraft:app=>app?'Type into '+app:'Type it in',typedDraft:'Typing…',dictation:'Dictation',copyDictation:'Copy last dictation',copyOriginal:'Copy original',rewritten:'Rewritten',copiedDictation:'Copied',ready:'Ready for “Hey Talby”',readyNoWake:'Talby is ready',paused:'Microphone paused',listening:'Listening',thinking:'Thinking',transcribing:'Understanding',working:'Working',answer:'Talby',approval:'Approval needed',question:'Your turn',review:'Check what I heard',error:'Something needs attention',speak:'Speak to Talby',finish:'Finish recording',cancel:'Cancel task',dismiss:'Dismiss Talby',handoff:'Continue in Talby ↗',reviewMain:'Review in Talby',plan:'Review the plan',choose:'Choose windows',resume:'Resume question',retry:'Speak again',window:'Bring window forward',interrupted:'Response interrupted'},
-  el:{typeDraft:app=>app?'Πληκτρολόγηση στο '+app:'Πληκτρολόγησέ το',typedDraft:'Πληκτρολόγηση…',dictation:'Υπαγόρευση',copyDictation:'Αντιγραφή τελευταίας υπαγόρευσης',copyOriginal:'Αντιγραφή αρχικού',rewritten:'Ξαναγράφτηκε',copiedDictation:'Αντιγράφηκε',ready:'Έτοιμο για «Hey Talby»',readyNoWake:'Το Talby είναι έτοιμο',paused:'Μικρόφωνο σε παύση',listening:'Σε ακούω',thinking:'Σκέφτομαι',transcribing:'Καταλαβαίνω',working:'Εκτέλεση',answer:'Talby',approval:'Χρειάζεται έγκριση',question:'Η σειρά σου',review:'Έλεγξε τι άκουσα',error:'Χρειάζεται προσοχή',speak:'Μίλησε στο Talby',finish:'Ολοκλήρωση εγγραφής',cancel:'Ακύρωση εργασίας',dismiss:'Κλείσιμο του pill',handoff:'Συνέχεια στο Talby ↗',reviewMain:'Έλεγχος στο Talby',plan:'Έλεγξε το σχέδιο',choose:'Επιλογή παραθύρων',resume:'Συνέχεια ερώτησης',retry:'Μίλησε ξανά',window:'Bring window forward',interrupted:'Η απάντηση διακόπηκε'}
 };
-const copy=()=>words[currentState?.settings?.interfaceLanguage==='el'?'el':'en'];
+// English is the only published interface language; add a table here to localise.
+const copy=()=>words.en;
 function report(error,resize=true){$('pill-label').textContent=error?.message||String(error);pillEl.dataset.mode='error';pillEl.dataset.state='error';setLevel(0);if(resize)scheduleSize();}
 function main(){return window.talby.show().catch(report);}
 function renderInline(text){
@@ -106,7 +106,7 @@ function render(state){
     userReduced=nextReduced;document.documentElement.dataset.motion=userReduced?'reduce':'system';
     if(calm()){reveal.flush();morph.finish();}
   }
-  const view=currentView,t=copy();document.documentElement.lang=state.settings?.interfaceLanguage||'en';
+  const view=currentView,t=copy();document.documentElement.lang='en';
   // The glance card is laid out first so the words below it are fitted to the space that is left.
   const now=Date.now();
   currentCard=window.TalbyGlance.derive(state,view,now);currentMini=view.compact?window.TalbyGlance.mini(state,now):null;
@@ -122,7 +122,7 @@ function render(state){
   if(view.rewriteDone)label=t.rewritten;
   const step=state.interaction?.task?.step;
   pillEl.dataset.progress=view.mode==='working'&&step?.total>1?String(Math.min(1,(step.current-.5)/step.total)):'';
-  if(view.mode==='working'&&step?.total>1)label=state.settings?.interfaceLanguage==='el'?`Βήμα ${step.current} από ${step.total}`:`Step ${step.current} of ${step.total}`;
+  if(view.mode==='working'&&step?.total>1)label=`Step ${step.current} of ${step.total}`;
   if(!view.text&&state.mic?.state&&state.mic.state!=='ready'&&view.mode==='idle')label=state.mic.message||t.paused;
   $('pill-label').textContent=label;$('pill-label').title=state.voice?.notice||label;
   // Live words show while the person speaks; only an earlier answer is hidden during a capture.

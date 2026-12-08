@@ -114,7 +114,7 @@
       panel('preferences').innerHTML=`<p class="dialog-copy">Set defaults for on-device answers. You can ask for a different language or length in any question.</p>
         <form id="personal-preferences" class="settings-form">
           <label class="field">Answer length<select id="personal-length">${lengthChoices.map(value=>`<option value="${value}">${value[0].toUpperCase()+value.slice(1)}</option>`).join('')}</select></label>
-          <label class="field">Preferred language<select id="personal-language"><option value="auto">Follow my question</option><option value="el" lang="el">Ελληνικά</option><option value="en">English</option></select></label>
+          <label class="field">Preferred language<select id="personal-language"><option value="auto">Follow my question</option><option value="el">Greek</option><option value="en">English</option></select></label>
           <div class="dialog-actions">
             <button type="button" class="text-button" id="personal-undo">Undo last preference change</button>
             <button class="primary-button" type="submit">Save preferences</button>
