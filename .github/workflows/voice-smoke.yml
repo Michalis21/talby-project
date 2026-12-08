@@ -11,6 +11,7 @@ on:
     paths:
       - '.github/workflows/voice-smoke.yml'
       - 'audio/**'
+      - 'scripts/benchmark-speech-*.py'
       - 'src/dev/voice-smoke.cjs'
       - 'src/core/voice.cjs'
       - 'src/core/voice-inbox.cjs'
@@ -75,6 +76,11 @@ jobs:
         if: always()
         shell: pwsh
         run: .runtime\Scripts\python scripts\benchmark-speech-options.py "$env:TALBY_SMOKE_PROFILE\models" "$env:TALBY_TEST_WORK\voice-clips"
+      - name: Time smaller English speech models on the same clips
+        if: always()
+        continue-on-error: true
+        shell: pwsh
+        run: .runtime\Scripts\python scripts\benchmark-speech-models.py "$env:TALBY_SMOKE_PROFILE\models" "$env:TALBY_TEST_WORK\voice-clips" "$env:RUNNER_TEMP\speech-candidates"
       - name: Summarise the report
         if: always()
         run: node scripts/smoke-summary.cjs "$env:TALBY_SMOKE_PROFILE\smoke-report.json"
