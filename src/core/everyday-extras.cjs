@@ -21,10 +21,16 @@ function parseEverydayExtras(s,{durationNumbers}={}){
   let m;
   if(/^(?:(?:turn on|turn off|switch (?:to|on|off)|enable|disable|use|go)\s+)?(?:dark|light|night) (?:mode|theme)$|^(?:σκοτειν|φωτειν)(?:ο|η) (?:θεμα|λειτουργια)$/.test(s))
     return {type:'system',control:'settings',page:'colors'};
-  if(/^(?:(?:turn on|turn off|switch on|switch off|enable|disable|start|stop|use)\s+)?(?:do not disturb|dnd|focus assist|notifications? off)(?: mode)?$|^μην ενοχλειτε$/.test(s))
+  if(/^(?:(?:turn on|turn off|switch on|switch off|enable|disable|start|stop|use)\s+)?(?:do not disturb|dnd|focus assist|focus mode|notifications? off)(?: mode)?(?: (?:on|off))?$|^(?:turn|switch) (?:do not disturb|focus assist) (?:on|off)$|^(?:mute|silence|pause|stop) (?:all )?notifications$|^μην ενοχλειτε$/.test(s))
     return {type:'system',control:'settings',page:'notifications'};
   if(/^(?:show(?: me)?|go to|take me to)(?: the| my)? desktop$|^(?:minimi[sz]e|hide) (?:all|everything)(?: windows| apps)?$|^(?:δειξε|πηγαινε)(?: μου)?(?: στην| την)? επιφανεια εργασιας$/.test(s))
     return {type:'show-desktop'};
+  // Text size is one Windows-wide setting; app zoom (Ctrl and +) differs per app, so Talby opens Text size.
+  if(/^(?:make|set)(?: the| all| my)? (?:text|font|letters|writing)(?: on (?:the|my) screen| everywhere)? (?:bigger|larger|smaller|easier to read)$|^(?:increase|decrease|change|adjust)(?: the| my)? (?:text|font) size$|^(?:bigger|larger|smaller) (?:text|font|letters)$|^text size(?: settings)?$|^(?:μεγαλωσε|μικρυνε) (?:τα )?γραμματα$/.test(s))
+    return {type:'system',control:'settings',page:'text-size'};
+  // Closing every window at once could lose unsaved work, so Talby asks for something narrower.
+  if(/^(?:close|quit|shut|exit)(?: down)? (?:all|every|everything)(?: (?:open|of (?:my|the)))?(?: windows| apps| programs)?$|^κλεισε (?:ολα|ολες)(?: τα παραθυρα| τις εφαρμογες)?$/.test(s))
+    return {type:'clarify',message:'I won’t close every window at once, because unsaved work could be lost. Say “close Chrome”, or “minimize all windows” to clear the screen.'};
   if(/^(?:open|show)(?: me)?(?: the| my)? (?:recycle bin|trash|bin)$|^(?:ανοιξε|δειξε)(?: τον| το)? καδο(?: ανακυκλωσης)?$/.test(s))return {type:'recycle-bin',op:'open'};
   if(/^(?:empty|clear|clean)(?: out)?(?: the| my)? (?:recycle bin|trash)$|^(?:αδειασε|καθαρισε)(?: τον| το)? καδο(?: ανακυκλωσης)?$/.test(s))return {type:'recycle-bin',op:'empty'};
   // Power. "Turn off" alone or "go to sleep" could be meant for Talby, so the computer must be named.

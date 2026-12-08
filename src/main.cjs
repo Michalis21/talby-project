@@ -748,8 +748,8 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       if(db.weatherPlace){try{weather=(await runWeather({type:'weather',op:'forecast',day:'today',question:'general'},{fetch:(url,options)=>net.fetch(url,options),home:db.weatherPlace,saveHome:place=>persistField('weatherPlace',place),signal,greek})).message;}catch{weatherNote=greek?'Ο καιρός δεν είναι διαθέσιμος αυτή τη στιγμή.':'The weather isn’t available right now.';}}
       else weatherNote=greek?'Πες «Μένω στην Αθήνα» για να περιλαμβάνεται ο καιρός.':'Say “I live in Athens” (or your town) to include the weather.';
       return {message:buildBriefing({tasks:db.tasks,reminders:db.reminders,timers:db.timers.filter(t=>!t.fired).map(t=>({label:t.label,remainingMs:remaining(t)})),weather,weatherNote,greek}),kind:'briefing',evidence:{state:'verified',method:'local-state'}};}
-    if(intent.type==='speak'){runtime.set('executing',intent.op==='read'?'Starting to read…':'Updating Talby’s voice…');
-      return runSpeech(intent,{engine:speechEngine,settings:db.settings,lastAnswer:lastAnswerText(),save:async patch=>{persistField('settings',{...db.settings,...patch});return db.settings;}});}
+    if(intent.type==='speak'){runtime.set('executing',intent.op==='read'?'Starting to read…':intent.op==='selection'?'Reading your selection…':'Updating Talby’s voice…');
+      return runSpeech(intent,{engine:speechEngine,settings:db.settings,lastAnswer:lastAnswerText(),readSelection:systemHost?.available?readForegroundSelection:undefined,save:async patch=>{persistField('settings',{...db.settings,...patch});return db.settings;}});}
     if(intent.type==='repeat'){const messages=currentChat()?.messages||[];const last=[...messages].reverse().find(m=>m.role==='assistant'&&m.status!=='streaming'&&m.kind!=='repeat');if(!last)throw Object.assign(new Error('There’s nothing to repeat yet.'),{notStarted:true});return {message:last.text,kind:'repeat'};}
     // Research: sources from Wikipedia, written up by the person's own AI (free cloud first, then this PC).
     if(intent.type==='define'){runtime.set('executing','Looking it up…');
@@ -1105,6 +1105,13 @@ async function copySelection(target){
     await clip.restore(saved).catch(()=>{});
     await clipHistory.resume();
   }
+}
+// "Read the selected text aloud": the selection in the window in front, which is the person's
+// app when they spoke through the pill. Talby's own window has no selection to read.
+async function readForegroundSelection(){
+  const target=(await systemHost.call({action:'foreground'},{timeout:2000}))?.window;
+  if(!target||target.pid===process.pid)throw Object.assign(new Error('Highlight the text in the app you’re reading, then say “Hey Talby, read the selected text”.'),{notStarted:true});
+  return copySelection(target);
 }
 async function deliverWriting(session,request){
   if(!request)return dictationStatus('No words were captured, so nothing was written.');

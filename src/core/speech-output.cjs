@@ -4,7 +4,7 @@
 // Talby's own window). Nothing is sent anywhere. Talby reads only when asked, or after a
 // voice request when "Read answers aloud" is turned on.
 
-const OPS=Object.freeze(['read','stop','rate','voice','voices','auto']);
+const OPS=Object.freeze(['read','selection','stop','rate','voice','voices','auto']);
 const RATE=Object.freeze({min:0.5,max:2,step:0.25,normal:1});
 const FEMALE=/\b(zira|hazel|susan|heera|aria|jenny|eva|catherine|linda|helena|hedda|katja|julie|hortense|elsa|sabina|paulina|ayumi|haruka|huihui|yaoyao|irina|heami|maria|sonia|libby|clara|natasha|emma|michelle|ana|elena|female|γυναικ)/i;
 const MALE=/\b(david|mark|george|ravi|guy|stefanos|james|richard|sean|stefan|paul|pablo|raul|claude|cosimo|ichiro|kangkang|pavel|ryan|thomas|daniel|male|ανδρ)/i;
@@ -13,6 +13,8 @@ const fold=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase(
 function parseSpeechCommand(text){
   const s=fold(text);let m;
   if(/^(?:please )?(?:read|say|speak) (?:that|it|this|the (?:last )?(?:answer|reply|response)|your (?:last )?(?:answer|reply)) (?:out loud|aloud|to me|again out loud)$|^(?:read (?:it )?(?:out loud|aloud)|read me (?:that|the answer|your answer))$|^(?:διαβασε|πες) (?:μου )?(?:το|την απαντηση)?(?: μου)? ?(?:δυνατα|φωναχτα)$|^διαβασε μου την απαντηση$|^(?:please )?(?:read|say) (?:that|it)(?: again)?(?: please)?$|^(?:read|say) (?:that|it) (?:back|back to me)$|^διαβασε (?:μου )?(?:το|αυτο|αυτο που ειπες)(?: ξανα)?$/.test(s))return {type:'speak',op:'read'};
+  // "Read the selected text aloud": the text highlighted in the app the person is using.
+  if(/^(?:please )?(?:read|say|speak) (?:out |aloud )?(?:the |my |this |that )?(?:selected|highlighted|marked) (?:text|words|paragraph|part|bit|lines?)(?: (?:out loud|aloud|to me))?$|^(?:please )?read (?:out |aloud )?(?:my |the |this )?(?:selection|highlight)(?: (?:out loud|aloud|to me))?$|^(?:please )?read (?:out loud |aloud )?what i(?:'ve| have)? (?:selected|highlighted)(?: (?:out loud|aloud|to me))?$|^διαβασε (?:μου )?(?:δυνατα )?(?:το |τα )?(?:επιλεγμενο|επιλεγμενα|επισημασμενο)(?: κειμενο)?(?: δυνατα)?$/.test(s))return {type:'speak',op:'selection'};
   if(/^(?:stop|quit|stop the) (?:talking|reading|speaking)(?: (?:out loud|aloud))?$|^(?:be quiet|shush|hush|silence)$|^σταματα να (?:μιλας|διαβαζεις)$|^(?:σωπα|σκασε|ησυχια)$/.test(s))return {type:'speak',op:'stop'};
   if(/^(?:speak|talk|read)(?: a bit| a little)? (slower|more slowly|faster|quicker|more quickly)$|^(?:μιλα|διαβαζε)(?: λιγο)? πιο (αργα|γρηγορα)$/.test(s)){const slower=/slow|αργα/.test(s);return {type:'speak',op:'rate',change:slower?'slower':'faster'};}
   if((m=/^(?:set|change)(?: the| your)? (?:speaking|speech|reading|voice) (?:speed|rate) to (\d(?:\.\d{1,2})?)(?:x| times)?$/.exec(s))||(m=/^(?:ορισε|αλλαξε) (?:την )?ταχυτητα (?:ομιλιας|φωνης) (?:σε|στο) (\d(?:[.,]\d{1,2})?)$/.exec(s))){const v=Number(m[1].replace(',','.'));return {type:'speak',op:'rate',value:v};}
@@ -28,7 +30,7 @@ function parseSpeechCommand(text){
 function validateSpeechStep(step){
   if(!step||step.type!=='speak'||!OPS.includes(step.op))throw new Error('Unsupported speech request.');
   const out={type:'speak',op:step.op};
-  const allowed={read:[],stop:[],voices:[],rate:['change','value'],voice:['gender','next','name'],auto:['enabled']}[step.op];
+  const allowed={read:[],selection:[],stop:[],voices:[],rate:['change','value'],voice:['gender','next','name'],auto:['enabled']}[step.op];
   if(Object.keys(step).some(k=>!['type','op',...allowed].includes(k)))throw new Error('Invalid speech request.');
   if(step.op==='rate'){
     if(step.change!==undefined){if(!['slower','faster'].includes(step.change)||step.value!==undefined)throw new Error('Choose slower or faster.');out.change=step.change;}
@@ -63,7 +65,7 @@ const LANG_NAME={el:'Greek',en:'English'};
 
 // engine: {voices():Promise<[{name,lang,default}]>, speak({text,voice,rate,lang}):Promise<{started:boolean}>, stop():Promise<boolean>}
 // settings: {speechRate, speechVoice, readAloud}; save(patch) stores settings and reads them back.
-async function runSpeech(action,{engine,settings={},save,lastAnswer}){
+async function runSpeech(action,{engine,settings={},save,lastAnswer,readSelection}){
   const a=validateSpeechStep(action);
   const local=(message,extra={})=>({message,kind:'speech',evidence:{state:'verified',method:'local-state'},...extra});
   if(a.op==='rate'){
@@ -96,14 +98,16 @@ async function runSpeech(action,{engine,settings={},save,lastAnswer}){
     const said=await engine.speak({text:sample,voice:chosen.name,rate:settings.speechRate||RATE.normal,lang:chosen.lang}).catch(()=>({started:false}));
     return local(`Voice changed to ${chosen.name.replace(/^Microsoft /,'').replace(/ - .*$/,'')}.${said.started?'':' (The sample couldn’t be played.)'}`);
   }
-  // read
-  const text=speakableText(lastAnswer);
-  if(!text)throw Object.assign(new Error('There’s no answer to read yet.'),{notStarted:true});
+  // read, or read the selection in the app the person is using
+  const selection=a.op==='selection';
+  if(selection&&typeof readSelection!=='function')throw Object.assign(new Error('Reading selected text needs Talby on 64-bit Windows.'),{notStarted:true});
+  const text=speakableText(selection?await readSelection():lastAnswer);
+  if(!text)throw Object.assign(new Error(selection?'Nothing is selected. Highlight the text in the app you’re using, then ask again.':'There’s no answer to read yet.'),{notStarted:true});
   const lang=languageOf(text),voice=pickVoice(voices,{lang,preferred:settings.speechVoice});
   if(!voice)throw Object.assign(new Error(`No ${LANG_NAME[lang]} voice is installed in Windows, so Talby can’t read this aloud. Add one in Settings > Time & language > Speech.`),{notStarted:true});
   const r=await engine.speak({text,voice:voice.name,rate:settings.speechRate||RATE.normal,lang:voice.lang});
   if(!r?.started)throw Object.assign(new Error('Windows didn’t start speaking. Check that your speakers are on and try again.'),{notStarted:true});
-  return {message:`Reading the last answer aloud with ${voice.name.replace(/^Microsoft /,'').replace(/ - .*$/,'')}. Say “Stop talking” to stop.`,kind:'speech',evidence:{state:'verified',method:'speech-started'}};
+  return {message:`Reading ${selection?`your selection (${text.split(/\s+/).length.toLocaleString('en-US')} words)`:'the last answer'} aloud with ${voice.name.replace(/^Microsoft /,'').replace(/ - .*$/,'')}. Say “Stop talking” to stop.`,kind:'speech',evidence:{state:'verified',method:'speech-started'}};
 }
 
 module.exports={OPS,RATE,parseSpeechCommand,validateSpeechStep,speakableText,languageOf,pickVoice,nextRate,genderOf,runSpeech};

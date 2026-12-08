@@ -5,7 +5,8 @@
 // instantly. Anything this module is unsure about returns null and goes elsewhere.
 const {randomInt}=require('node:crypto');
 
-const fold=s=>s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[’']/g,"'").replace(/[?!;\u037e]+$/,'').replace(/\.$/,'').replace(/\s+/g,' ').trim();
+// Speech recognition often writes "15 percent"; the patterns below expect "15%".
+const fold=s=>s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/(\d)\s*(?:percent|per cent|pc)(?![\p{L}])/gu,'$1%').replace(/[’']/g,"'").replace(/[?!;\u037e]+$/,'').replace(/\.$/,'').replace(/\s+/g,' ').trim();
 const isGreek=s=>/[Ͱ-Ͽ]/.test(s);
 const num=v=>Number(String(v).replace(',','.'));
 function fmt(n,greek,max=4){
