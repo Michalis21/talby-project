@@ -2,14 +2,16 @@
 
 Single source of truth for release readiness. Re-scored 02 December 2026 against r7.3 on GitHub (1.0.0-rc.47-dev.23). The CSV next to this file holds the same rows for sorting.
 
-**337 items.** Verified: 170, Implemented: 116, In progress: 5, Not started: 10, Blocked: 36.
+**337 items.** Verified: 181, Implemented: 105, In progress: 5, Not started: 10, Blocked: 36.
 
-**Readiness score:** 75% overall, 85% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 40, of which Blocked 9 (owner or guardian actions).
+**Readiness score:** 76% overall, 85% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 38, of which Blocked 9 (owner or guardian actions).
+
+**Proven (Verified only):** 54% (181 of 337) overall, 70% (88 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 61% (181 of 299) overall, 77% (88 of 115) for P0.
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
-| P0 | 86 | 28 | 3 | 0 | 9 |
-| P1 | 74 | 65 | 2 | 3 | 4 |
+| P0 | 88 | 26 | 3 | 0 | 9 |
+| P1 | 83 | 56 | 2 | 3 | 4 |
 | P2 | 10 | 23 | 0 | 7 | 23 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
@@ -18,17 +20,17 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 ## Changes in this re-score (r7.3 on GitHub (1.0.0-rc.47-dev.23))
 
-- CAT-A010: Implemented → Verified
-- CAT-A055: Implemented → Verified
-- CAT-A086: Implemented → Verified
-- CAT-A087: Implemented → Verified
-- CAT-A094: Implemented → Verified
-- CAT-A095: Implemented → Verified
-- CAT-A096: Implemented → Verified
-- CAT-A100: Implemented → Verified
-- CAT-A101: Implemented → Verified
-- CAT-A106: Implemented → Verified
-- CAT-A148: Implemented → Verified
+- AUTH-001: Implemented → Verified
+- CAT-A005: Implemented → Verified
+- CAT-A097: Implemented → Verified
+- CAT-A098: Implemented → Verified
+- CAT-A099: Implemented → Verified
+- CAT-A102: Implemented → Verified
+- CAT-A105: Implemented → Verified
+- CAT-A107: Implemented → Verified
+- CAT-A108: Implemented → Verified
+- CAT-A174: Implemented → Verified
+- CAT-A175: Implemented → Verified
 
 
 ## Repository & source control
@@ -148,7 +150,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
-| AUTH-001 | Google sign-in through Firebase works end to end | P0 | Implemented | firebase-account.cjs; earlier PC runs | Owner Firebase config | Live sign-in on PC | No accounts |
+| AUTH-001 | Google sign-in through Firebase works end to end | P0 | Verified | Owner confirmed a live Google sign-in through Firebase works end to end on the PC (2 Dec 2026, project chat) | Owner Firebase config | Live sign-in on PC | No accounts |
 | AUTH-002 | Sign-out revokes the session on device and server | P0 | Verified | T: gateway signOut tests |  | Evidence recorded as described | Session theft |
 | AUTH-003 | Refresh tokens rotate and reuse kills the family | P0 | Verified | T: store.refresh reuse deletes family |  | Evidence recorded as described | Session theft |
 | AUTH-004 | Users can download a copy of their account data | P0 | Verified | NEW r5.3: GET /v1/account/export, Firebase export, Download my data button; tests/account-rights 4/4; UI 28/28 |  | Live export on PC | GDPR Art. 15/20 |
@@ -256,7 +258,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A002 | Activate by keyboard shortcut (e.g. "Open Talby.") | P0 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Ctrl+Shift+Space is registered at start; the live run used a test shortcut, so the real one still needs a live check. |
 | CAT-A003 | Start a listening session (e.g. "Start listening.") | P0 | Implemented | tests/speech-output.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Typing or saying “Start listening” opens the microphone the same way as the mic button. Needs voice turned on in Settings. |
 | CAT-A004 | Stop listening (e.g. "Stop listening.") | P0 | Verified | tests/command-language.test.cjs; registry: VERIFIED |  | Keep regression test green | Stops the local audio worker; covered by unit tests. |
-| CAT-A005 | Cancel the current operation (e.g. "Cancel that.") | P0 | Implemented | tests/speech-output.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | “Cancel that”, “Never mind”, “Forget it”, “Άκυρο” and “Ξέχνα το” cancel the running request and stop any reading aloud. Steps that already finished are not undone. |
+| CAT-A005 | Cancel the current operation (e.g. "Cancel that.") | P0 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Cancel that.” stopped a long answer in 0.0 s with no completed answer kept, and the next request answered (#61) |  | Live run on Windows in EN and EL with permission prompt where relevant | “Cancel that”, “Never mind”, “Forget it”, “Άκυρο” and “Ξέχνα το” cancel the running request and stop any reading aloud. Steps that already finished are not undone. |
 | CAT-A006 | Pause an ongoing operation (e.g. "Pause what you're doing.") | P0 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test): “Pause what you’re doing.” said while a two-step workflow runs pauses it after the first verified timer and keeps the second unsent (src/core/session-controls.cjs, tests/session-controls.test.cjs) |  | Live run on Windows in EN and EL with permission prompt where relevant | Workflow pause exists in the app (Pause button); spoken "pause what you're doing" is misrouted to the music player. |
 | CAT-A007 | Resume a paused operation (e.g. "Continue.") | P0 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test): a bare “Continue.” resumes the paused workflow from its checkpoint and completes the second timer exactly once; with nothing paused it stays a media key |  | Live run on Windows in EN and EL with permission prompt where relevant | "Resume my workflow" resumes a saved checkpoint; bare "Continue" is not recognized. |
 | CAT-A008 | Repeat the previous response (e.g. "Repeat that.") | P0 | Verified | Native smoke: after a local answer, “Repeat that” shows exactly the same answer again. |  | Live run on Windows in EN and EL with permission prompt where relevant | Shows Talby's last answer in this conversation again. Reading it aloud needs text-to-speech (#12). |
@@ -373,18 +375,18 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A094 | Fix spelling and grammar (e.g. "Fix the grammar in this paragraph.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Fix the grammar in what I copied” answered correctly in 2.6 s on the CI processor |  | Live run on Windows in EN and EL with permission prompt where relevant | Language model on text pasted into Talby; no selected-text pickup yet. |
 | CAT-A095 | Make text more professional (e.g. "Make this sound more professional.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Make what I copied more professional” answered correctly in 4.3 s on the CI processor |  | Live run on Windows in EN and EL with permission prompt where relevant | As 94. |
 | CAT-A096 | Shorten text (e.g. "Make this much shorter.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Make the copied text shorter” answered correctly in 6.4 s on the CI processor |  | Live run on Windows in EN and EL with permission prompt where relevant | As 94. |
-| CAT-A097 | Expand text (e.g. "Expand this into a detailed explanation.") | P1 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | As 94. |
-| CAT-A098 | Change tone (e.g. "Make this friendlier.") | P1 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | As 94. |
-| CAT-A099 | Simplify text (e.g. "Explain this in simple words.") | P1 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | As 94. |
+| CAT-A097 | Expand text (e.g. "Expand this into a detailed explanation.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Expand what I copied into a detailed explanation” answered correctly in 16.0 s on the CI processor (#63) |  | Live run on Windows in EN and EL with permission prompt where relevant | As 94. |
+| CAT-A098 | Change tone (e.g. "Make this friendlier.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Make what I copied friendlier” answered correctly in 5.4 s on the CI processor (#63) |  | Live run on Windows in EN and EL with permission prompt where relevant | As 94. |
+| CAT-A099 | Simplify text (e.g. "Explain this in simple words.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Explain what I copied in simple words” answered correctly in 8.5 s on the CI processor (#63) |  | Live run on Windows in EN and EL with permission prompt where relevant | As 94. |
 | CAT-A100 | Text to bullet points (e.g. "Turn this into a structured list.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Turn what I copied into bullet points” answered correctly in 5.2 s on the CI processor |  | Live run on Windows in EN and EL with permission prompt where relevant | As 94. |
 | CAT-A101 | Extract action items (e.g. "Find all the tasks mentioned here.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Find all the tasks in what I copied” answered correctly in 4.1 s on the CI processor |  | Live run on Windows in EN and EL with permission prompt where relevant | As 94. |
-| CAT-A102 | Generate a title (e.g. "Give this document a better title.") | P1 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | As 94. |
+| CAT-A102 | Generate a title (e.g. "Give this document a better title.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Give what I copied a better title” answered correctly in 4.7 s on the CI processor (#63) |  | Live run on Windows in EN and EL with permission prompt where relevant | As 94. |
 | CAT-A103 | Summarize long text (e.g. "Summarize this in five sentences.") | P1 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | As 94; local model input is capped at 8 KB. |
 | CAT-A104 | Translate a document (e.g. "Translate contract.docx into Greek.") | P1 | Implemented | tests/document-ask.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | PDF, Word, Excel and text files in a connected folder. The translation is shown in chat, not saved as a file. Long documents: only the first part (about 5,000 characters) is translated, and the reply says so. Quality depends on the AI provider and is not benchmarked. |
-| CAT-A105 | Draft an email (e.g. "Write an email asking for more information.") | P1 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Text drafted in chat; not placed in a mail client. |
-| CAT-A106 | Write a quick message (e.g. "Write a quick message explaining that I will be late.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Write a quick message explaining that I will be late” answered correctly in 39.8 s on the CI processor |  | Live run on Windows in EN and EL with permission prompt where relevant | The AI drafts it in the chat; Talby never sends it. Copy it with “Copy that”. Quality depends on the AI provider and is not benchmarked. |
-| CAT-A107 | Social media copy (e.g. "Write a professional LinkedIn announcement.") | P1 | Implemented | tests/planning.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Drafted in the chat, never posted. Quality depends on the AI provider and is not benchmarked. |
-| CAT-A108 | Generate an outline (e.g. "Create an outline for this presentation.") | P1 | Implemented | tests/planning.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Drafted in the chat. “This presentation” isn’t read automatically: paste or describe it, or ask about a file with “Summarize deck.pdf”. Quality not benchmarked. |
+| CAT-A105 | Draft an email (e.g. "Write an email asking for more information.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Write an email asking for more information about the pricing” answered correctly in 17.9 s on the CI processor (#63) |  | Live run on Windows in EN and EL with permission prompt where relevant | Text drafted in chat; not placed in a mail client. |
+| CAT-A106 | Write a quick message (e.g. "Write a quick message explaining that I will be late.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Write a quick message explaining that I will be late” answered correctly in 7.8 s after #60 (was 39.8 s) on the CI processor |  | Live run on Windows in EN and EL with permission prompt where relevant | The AI drafts it in the chat; Talby never sends it. Copy it with “Copy that”. Quality depends on the AI provider and is not benchmarked. |
+| CAT-A107 | Social media copy (e.g. "Write a professional LinkedIn announcement.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Write a professional LinkedIn announcement” answered correctly in 21.1 s on the CI processor (#63) |  | Live run on Windows in EN and EL with permission prompt where relevant | Drafted in the chat, never posted. Quality depends on the AI provider and is not benchmarked. |
+| CAT-A108 | Generate an outline (e.g. "Create an outline for this presentation.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Create an outline for a presentation about remote work” answered correctly in 45.8 s on the CI processor (#63) |  | Live run on Windows in EN and EL with permission prompt where relevant | Drafted in the chat. “This presentation” isn’t read automatically: paste or describe it, or ask about a file with “Summarize deck.pdf”. Quality not benchmarked. |
 | CAT-A109 | Rewrite selected text in place (e.g. "Rewrite only the highlighted paragraph.") | P2 | Verified | Write mode rewrite in place (PR #17): Talby copies the selection, your own AI rewrites it, and Talby types it over it; refused in terminals and password fields. Live on Windows CI in real Notepad with read-back, terminal refusal checked (scripts/live-actions-check.cjs) |  | Live run on Windows in EN and EL with permission prompt where relevant | Needs selection read and replace through the typing helper. |
 | CAT-A110 | Correct dictated words (e.g. "Replace the last sentence with this one.") | P2 | Verified | Voice corrections (PR #19): "scratch that", "delete/replace the last sentence or word" change only text Talby typed in that window, after reading it back; live on Windows CI in real Notepad ("Hi Anna. I will be late to the call.") |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A111 | Save a writing style (e.g. "Save this as my preferred writing style.") | P2 | Implemented | Write mode “save this as my writing style”: a 60-word description from a 30+ word sample, kept in settings without the sample, shown in Settings with Forget; shapes later writing and rewrites, never corrections (tests/write-mode.test.cjs) |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
@@ -470,8 +472,8 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A171 | Control other media playback (e.g. "Pause the video.") | P1 | Implemented | tests/productivity.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Presses the media keys; Windows doesn't confirm the result, so it reports a handoff. Songs and music keep the Spotify flow, or Talby asks which player. Live Windows check pending. |
 | CAT-A172 | Meeting briefing (e.g. "Prepare me for my next meeting using the relevant documents and messages.") | P2 | Blocked | registry: BLOCKED | Needs calendar and mail connectors. | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A173 | Create meeting notes (e.g. "Create a document for this meeting.") | P1 | Implemented | tests/deliverables.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | The AI writes the notes from what you tell it or paste; Talby saves a real .docx (headings, lists, tables), reads it back and never overwrites. It does not join or record meetings. Live Windows check pending. |
-| CAT-A174 | Summarize a transcript (e.g. "Summarize this transcript and extract decisions.") | P1 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Language model on pasted transcript; 8 KB local limit. |
-| CAT-A175 | Meeting action items with owners (e.g. "List every task and its assigned owner.") | P1 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | As 174. |
+| CAT-A174 | Summarize a transcript (e.g. "Summarize this transcript and extract decisions.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Summarize the transcript I copied and extract the decisions” named the decision in 8.0 s on the CI processor (#63) |  | Live run on Windows in EN and EL with permission prompt where relevant | Language model on pasted transcript; 8 KB local limit. |
+| CAT-A175 | Meeting action items with owners (e.g. "List every task and its assigned owner.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “List every task and its assigned owner in what I copied” paired each owner with a task in 9.3 s on the CI processor (#63) |  | Live run on Windows in EN and EL with permission prompt where relevant | As 174. |
 
 ## Action: Deliverables and agentic work
 
