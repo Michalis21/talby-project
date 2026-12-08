@@ -80,3 +80,11 @@ test('spreadsheets and charts from a CSV are saved as new files beside it',async
   await ops.run('local',{type:'files',op:'undo'});assert.match(trashed[0],/sales chart\.png$/);
   await assert.rejects(ops.run('local',{type:'files',op:'chart',name:'notes.txt'}),/CSV or TSV/);
 });
+
+test('notes written into the request are the whole source: no earlier chat, no invented facts',()=>{
+  const {deliverablePrompt}=require('../src/core/deliverables.cjs');
+  const inline=deliverablePrompt({type:'deliverable',format:'docx',topic:'these notes: kickoff on 3 March, budget 12,000 euros, Anna leads design'});
+  assert.equal(inline.selfContained,true);assert.match(inline.text,/Use only the notes given here/);assert.doesNotMatch(inline.text,/conversation so far/);
+  const topic=deliverablePrompt({type:'deliverable',format:'pptx',topic:'solar power for homes'});
+  assert.equal(topic.selfContained,undefined);
+});

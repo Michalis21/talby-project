@@ -2864,7 +2864,7 @@
         ]
       },
       "expect": null,
-      "limitations": "Write mode: select 30+ words you wrote, press the Write shortcut and say “save this as my writing style”. Your own AI describes the style in under 60 words; only that description is kept (Settings › Dictation shows it, with Forget). Later Write mode writing and rewrites follow it; corrections never restyle.",
+      "limitations": "Copy 30+ words you wrote and say “save what I copied as my writing style” in the main box, or in Write mode select them and say “save this as my writing style”. Your own AI describes the style in under 60 words; only that description is kept (Settings › Dictation shows it, with Forget). Emails, messages and posts you ask for, and Write mode writing and rewrites, follow it; corrections and translations never restyle.",
       "dependencies": [
         "TalbySystemHost.exe",
         "AI provider (cloud or on-device)"
@@ -4388,7 +4388,7 @@
         "type": "deliverable",
         "format": "docx"
       },
-      "limitations": "Word (.docx) built on this PC from the AI's answer, with headings, lists and tables. Saved to a connected folder or through a Save dialog, read back to confirm, never overwriting. Opened with LibreOffice in testing; live Word check pending.",
+      "limitations": "Word (.docx) built on this PC from the AI's answer, with headings, lists and tables. Saved to a connected folder, or to Documents\\Talby documents with no Save window, read back to confirm, never overwriting. Opened with LibreOffice in testing; live Word check pending.",
       "dependencies": [],
       "evidence": [
         "tests/deliverables.test.cjs"

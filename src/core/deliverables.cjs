@@ -2,7 +2,7 @@
 // "Create a Word document about our Q3 plan", "Make a presentation about solar power",
 // "Build a spreadsheet with formulas for my budget": the AI writes the content, then Talby
 // turns it into a real .docx, .pptx or .xlsx file and saves it in a connected folder (or
-// where you choose). The file is read back before Talby says it was saved.
+// Documents\Talby documents). The file is read back before Talby says it was saved.
 const {makeDocx,makeXlsx,makePptx,slidesFromMarkdown,tablesFromText,withSummary,markdownBlocks,plain,runs}=require('./office-files.cjs');
 
 const fold=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim().replace(/[.!?;]+$/,'').replace(/\s+/g,' ');
@@ -52,7 +52,9 @@ function deliverablePrompt(intent,{greek=false}={}){
     pptx:`Write a presentation about ${about}.${lang} Use Markdown: start with one "# " deck title, then 5 to 10 slides, each starting with "## " and the slide title, followed by 3 to 5 short bullet points. If the request refers to "this research", use the conversation so far. Reply with the slides only.`,
     xlsx:`Create spreadsheet data about ${about}.${lang} Reply with one or more Markdown tables (a "## " heading before each becomes the sheet name). The first row of each table is the header. ${wantsFormulas(a.topic)?'Include working formulas where useful, written as Excel formulas starting with "=" (for example =SUM(B2:B6)); use only SUM, AVERAGE, MIN, MAX, COUNT, ROUND and IF with cell references. ':''}Use plain numbers without currency symbols. Reply with the tables only.`,
   }[a.format];
-  return {type:'ai',fromDeliverable:true,deliver:{format:a.format,topic:a.topic,...(a.folder?{folder:a.folder}:{})},text:ask};
+  // Notes given in the request itself ("…using these notes: kickoff on 3 March…") are the whole source: earlier chat stays out.
+  const selfContained=/:\s*\S/.test(a.topic)&&a.topic.length>=20;
+  return {type:'ai',fromDeliverable:true,...(selfContained?{selfContained:true}:{}),deliver:{format:a.format,topic:a.topic,...(a.folder?{folder:a.folder}:{})},text:selfContained?ask.replace(/ If the request refers to [^.]*use the conversation so far\./,' Use only the notes given here; do not add facts from elsewhere.'):ask};
 }
 const safeFileName=s=>String(s||'').replace(/[\\/:*?"<>|\u0000-\u001f]/g,' ').replace(/\s+/g,' ').trim().replace(/^\.+/,'').slice(0,80)||'Talby';
 function titleOf(answer,fallback){const h=markdownBlocks(answer).find(b=>b.type==='heading');return plain(h?.text||'')||fallback;}

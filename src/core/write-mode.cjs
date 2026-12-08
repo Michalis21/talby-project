@@ -42,7 +42,8 @@ function styleRequest(request){
   if(typeof request!=='string')return null;
   const t=request.replace(/\s+/g,' ').trim().toLowerCase().replace(/[.!]+$/,'');
   if(/^(?:please )?(?:forget|delete|remove|clear|reset) my (?:preferred |saved )?writing style$/.test(t))return 'forget';
-  if(/^(?:please )?(?:save|remember|use|keep|set) (?:this|that|it|the selected text|the selection) as my (?:preferred |default |usual )?(?:writing )?style$|^(?:please )?(?:learn|copy|match) my (?:writing )?style from (?:this|that|it|the selection)$|^(?:please )?(?:learn|save|remember) (?:how|the way) i write from (?:this|that|it)$/.test(t))return 'save';
+  // In the main box "this" is what was copied; in Write mode it is the selection.
+  if(/^(?:please )?(?:save|remember|use|keep|set) (?:this|that|it|the selected text|the selection|what i(?:'ve| have| just)? copied|the (?:text i(?:'ve| have| just)? )?copied(?: text)?|my clipboard) as my (?:preferred |default |usual )?(?:writing )?style$|^(?:please )?(?:learn|copy|match) my (?:writing )?style from (?:this|that|it|the selection|what i(?:'ve| have| just)? copied|the copied text)$|^(?:please )?(?:learn|save|remember) (?:how|the way) i write from (?:this|that|it)$/.test(t))return 'save';
   return null;
 }
 const MIN_STYLE_WORDS=30,MAX_STYLE=400;
@@ -120,4 +121,4 @@ function describeRewrite({original,text,target}){
   return `Rewrote your selection in ${where} (${change}). Ctrl+Z there undoes it.`;
 }
 
-module.exports={reviewRequest,writeIntent,plainWriting,rewriteRequest,describeRewrite,styleRequest,styleIntent,normalizeStyle,MAX_TYPED,MAX_SELECTION,MIN_STYLE_WORDS};
+module.exports={styleLine,reviewRequest,writeIntent,plainWriting,rewriteRequest,describeRewrite,styleRequest,styleIntent,normalizeStyle,MAX_TYPED,MAX_SELECTION,MIN_STYLE_WORDS};
