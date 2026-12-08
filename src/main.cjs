@@ -116,7 +116,7 @@ function syncClipHistoryTimer(){if(clipHistory.on&&!clipHistoryTimer){clipHistor
 const {stopwatchStep,humanDuration}=require('./core/everyday-commands.cjs');let stopwatchState=null;
 const {toGreek}=require('./core/reply-language.cjs');const {fromGreeklish}=require('./core/greeklish.cjs');const {secureFile}=require('./core/secure-file.cjs');let accountStore=null;let freeKeyFile=null;
 const freeKeyStore=()=>freeKeyFile||=secureFile({file:path.join(app.getPath('userData'),'free-ai.enc'),safeStorage,unavailable:'Secure storage is unavailable on this computer, so free AI was not connected.'});
-const {DictationSession,cleanDictation,normalizeDictionary,describeResult,dictationStyle,expandSnippet,terminalTypingError}=require('./core/dictation.cjs');const {runSiteFind,runBookmarkSearch,readBookmarks}=require('./core/site-finder.cjs');const {runHistorySearch,readHistory}=require('./core/browser-history.cjs');const {runTabTools}=require('./core/tab-tools.cjs');const {parseCorrection,planCorrection,describeCorrection,findSwap,MAX_AGE_MS:CORRECTION_AGE_MS}=require('./core/dictation-corrections.cjs');const {UndoJournal,snapshot:undoSnapshot,changedFields:undoChanged,labelFrom:undoLabel}=require('./core/undo-journal.cjs');const undoJournal=new UndoJournal();
+const {DictationSession,cleanDictation,normalizeDictionary,describeResult,dictationStyle,expandSnippet,terminalTypingError}=require('./core/dictation.cjs');const {runSiteFind,runBookmarkSearch,readBookmarks}=require('./core/site-finder.cjs');const {runHistorySearch,readHistory}=require('./core/browser-history.cjs');const {runTabTools}=require('./core/tab-tools.cjs');const {parseCorrection,planCorrection,describeCorrection,findSwap,MAX_AGE_MS:CORRECTION_AGE_MS}=require('./core/dictation-corrections.cjs');const {UndoJournal,snapshot:undoSnapshot,changedFields:undoChanged,labelFrom:undoLabel,MAX_AGE_MS:MAX_UNDO_AGE}=require('./core/undo-journal.cjs');const undoJournal=new UndoJournal();
 const {contextTerms}=require('./core/dictation-context.cjs');
 const {rankControls}=require('./core/key-press.cjs');const {limitSentences}=require('./core/document-ask.cjs');
 const {MeetingSession,parseMeetingCommand,notesIntent,transcriptText,CONSENT:MEETING_CONSENT,minutes:meetingMinutes}=require('./core/meeting-notes.cjs');
@@ -321,6 +321,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   if(intent.type==='document-ask')intent=await documentRequest(intent,scope);
   if(intent.type==='project-review')intent=await projectReview(intent,scope);
   if(intent.type==='meeting')intent=meetingRequest(intent);
+  if(intent.type==='undo'&&intent.op)intent=undoRequest(intent);
   if(intent.type==='deliverable')intent=deliverablePrompt(intent,{greek:/[\u0370-\u03ff]/.test(text)});
   if(intent.type==='plan-ask')intent=planPrompt({span:intent.span,tasks:db.tasks,reminders:db.reminders,greek:/[\u0370-\u03ff]/.test(text)});
   // "Save what I copied as my writing style": the copied text is the sample, sent once to the AI; only its short description is kept.
@@ -676,11 +677,28 @@ function windowReadMessage(view){
 // Every action that changes something leaves a way back for “undo that” (see core/undo-journal.cjs).
 const UNDO_FIELDS=['tasks','timers','reminders','snippets','schedules','settings','weatherPlace'];
 const NOT_UNDOABLE={app:'Close the app yourself, or say “Close” and its name.','start-app':'Close the app yourself, or say “Close” and its name.',website:'Close the tab yourself.',address:'Close the tab yourself.',search:'Close the tab yourself.',keys:'To undo it in that app, say “Press Ctrl+Z”.',click:'To undo it in that app, say “Press Ctrl+Z”.',numbers:'To undo it in that app, say “Press Ctrl+Z”.','desktop-act':'To undo it in that app, say “Press Ctrl+Z”.','browser-click':'Go back in the browser if you need to.','browser-type':'To undo it on the page, say “Press Ctrl+Z”.','browser-fill':'To undo it on the page, say “Press Ctrl+Z”.',media:'Press the media key again.',window:'Arrange the window yourself.','desktop-position':'Arrange the window yourself.','desktop-split':'Arrange the windows yourself.',power:'Say “Cancel the shutdown” if it hasn’t happened yet.'};
+// "Do that again" repeats only quick actions that are safe to run twice; the repeat goes through the same checks as the first time.
+const REPEATABLE=new Set(['keys','click','system','media','window','timer','browser-scroll','speak','desktop-focus','desktop-position','show-desktop']);
+let lastRepeatable=null;
+function undoRequest(intent){
+  const say=message=>({type:'document-result',result:{message,kind:'undo'}});
+  if(intent.op==='list'){
+    const items=undoJournal.recent();
+    if(!items.length)return say('Talby hasn’t changed anything in the last 30 minutes.');
+    return say('In the last 30 minutes, newest first:\n'+items.map((e,i)=>`${i+1}. ${e.label}${e.undoable===false?' (can’t be undone by Talby)':''}`).join('\n')+'\n\nSay “Undo that” to reverse the newest one.');
+  }
+  if(intent.op==='again'){
+    if(!lastRepeatable||Date.now()-lastRepeatable.at>MAX_UNDO_AGE)return say('There’s nothing recent for Talby to repeat. “Do that again” works for keys, clicks, volume, brightness, media, windows and timers from the last 30 minutes.');
+    return structuredClone(lastRepeatable.intent);
+  }
+  return intent;
+}
 async function journaledDispatch(intent,signal,resource,checkPermission){
   if(intent?.type==='undo')return dispatchLocal(intent,signal,resource,checkPermission);
   const fields=undoSnapshot(db,UNDO_FIELDS),fileMark=fileOperations?.journal?.at(-1),clipMark=clipboardState.undo;
   const result=await dispatchLocal(intent,signal,resource,checkPermission);
   try{recordUndo(intent,result,{fields,fileMark,clipMark});}catch{}
+  if(REPEATABLE.has(intent.type)&&['verified','handoff'].includes(result?.evidence?.state))lastRepeatable={intent:structuredClone(intent),at:Date.now()};
   if(result&&typeof result==='object'&&'undo' in result){const {undo,...rest}=result;return rest;}
   return result;
 }
@@ -729,6 +747,20 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       }});
     if(intent.type==='task'){const r=runTask(intent,{tasks:db.tasks,lastId:lastTaskId,now:new Date()});lastTaskId=r.lastId;const changed=JSON.stringify(r.tasks)!==JSON.stringify(db.tasks);if(changed)persistField('tasks',r.tasks);return {message:r.message,kind:'task',evidence:{state:changed?'verified':'unchanged',method:'local-state'}};}
     if(intent.type==='recurring'){const r=runRecurring(intent,{reminders:db.reminders,now:new Date()});const changed=JSON.stringify(r.reminders)!==JSON.stringify(db.reminders);if(changed)persistField('reminders',r.reminders);return {message:r.message,kind:'timer',evidence:{state:changed?'verified':'unchanged',method:'local-state'}};}
+    if(intent.type==='undo'&&intent.count>1){
+      runtime.set('executing','Undoing your last changes…');
+      const done=[];
+      for(let i=0;i<intent.count;i++){
+        const entry=undoJournal.peek();
+        if(!entry)break;
+        if(entry.undoable===false){done.push(`Stopped at “${entry.label}”: Talby can’t undo that itself. ${entry.hint}`);break;}
+        undoJournal.take();
+        try{await entry.run(signal);done.push(`Undone: ${entry.label}`);}catch(e){done.push(`Couldn’t undo “${entry.label}”: ${e.message}`);break;}
+      }
+      if(!done.length)return {message:'There’s nothing for Talby to undo from the last 30 minutes.',kind:'undo',evidence:{state:'unchanged',method:'local-state'}};
+      const undone=done.filter(t=>t.startsWith('Undone')).length;
+      return {message:(undone<intent.count?`Undid ${undone} of ${intent.count}.\n`:'')+done.join('\n'),kind:'undo',evidence:{state:undone?'verified':'unchanged',method:'local-state'}};
+    }
     if(intent.type==='undo'){
       const entry=undoJournal.take();
       if(!entry)return {message:'There’s nothing for Talby to undo. Talby can undo its own changes from the last 30 minutes: tasks, reminders, timers, snippets, settings, volume, brightness, Wi-Fi, Bluetooth, the clipboard and file changes.',kind:'undo',evidence:{state:'unchanged',method:'local-state'}};
@@ -2230,6 +2262,10 @@ app.whenReady().then(async()=>{
           await command('Switch to dictation mode');assert('“Switch to dictation mode” explains how to dictate with the shortcut, or says plainly that the shortcut could not be registered (CAT-A015) · '+said().slice(0,90),dictationView().shortcut?/press Ctrl \+ (?:Shift|Alt) \+ D and speak/.test(said()):/could not be registered/.test(said()));
           await command('Start meeting notes');assert('Meeting notes stay switched off until the consent wording is approved, and nothing is recorded',MEETING_NOTES_RELEASED||/switched off.*Nothing was recorded/.test(said())&&!meeting.active);
           assert('“Undo that” takes back the last task and then the last dictionary word, read back from the saved profile, and leaves older changes alone',added&&undone&&learned&&forgot);}
+        {await command('Add buy milk to my tasks');await command('Add call the bank to my tasks');
+          await command('What did you just do?');const listed=said();
+          await command('Undo the last two things');const gone=!stored().tasks?.some(t=>['buy milk','call the bank'].includes(t.title))&&!!stored().tasks?.some(t=>t.title==='finish the Talby design');
+          assert('“What did you just do?” lists the newest change first, and “Undo the last two things” takes back exactly two tasks and nothing older',/^In the last 30 minutes/.test(listed)&&/^1\. .*call the bank/m.test(listed)&&gone&&/Undone: .*call the bank/.test(said())&&/Undone: .*buy milk/.test(said()));}
         {const begun=performance.now();await command('Give me my daily briefing');const ms=Math.round(performance.now()-begun),brief=said(),day=new Date().toLocaleDateString('en-GB',{weekday:'long'});
           assert('“Give me my daily briefing” builds today’s briefing on this PC from the saved tasks, without AI, and says what isn’t connected (CAT-A151) · '+ms+' ms',
             brief.startsWith(day)&&/^Tasks: .*\(1 open in total\)\.$/m.test(brief)&&/^1\. finish the Talby design · due /m.test(brief)&&!/book the dentist/.test(brief)&&/Calendar and email aren’t connected yet/.test(brief)&&ms<5000);}

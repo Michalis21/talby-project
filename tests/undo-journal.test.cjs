@@ -52,3 +52,28 @@ test('the speed badge shows measured time only',()=>{
   assert.equal(speedLabel({doneMs:14500}),'Done in 15 s');
   assert.equal(speedLabel({}),'');assert.equal(speedLabel({doneMs:90000},'Answered on this PC'),'Answered on this PC');
 });
+test('“do that again”, “undo the last N things” and “what did you just do” parse and validate',()=>{
+  const {parseUndoCommand,validateUndoStep}=require('../src/core/undo-journal.cjs');
+  for(const t of ['Do that again','again','one more time','repeat the last command','redo'])assert.deepEqual(parseUndoCommand(t),{type:'undo',op:'again'},t);
+  for(const t of ['What did you just do?','show me your recent changes','what have you done so far'])assert.deepEqual(parseUndoCommand(t),{type:'undo',op:'list'},t);
+  assert.deepEqual(parseUndoCommand('Undo the last two things'),{type:'undo',count:2});
+  assert.deepEqual(parseUndoCommand('undo the last 3 things'),{type:'undo',count:3});
+  assert.equal(parseUndoCommand('do that again tomorrow'),null);
+  assert.deepEqual(parseIntent('Repeat that'),{type:'repeat'});
+  assert.equal(parseUndoCommand('undo the last 9 things'),null);
+  assert.throws(()=>validateUndoStep({type:'undo',op:'again',count:2}));
+  assert.throws(()=>validateUndoStep({type:'undo',count:9}));
+  assert.doesNotThrow(()=>validateUndoStep({type:'undo',op:'list'}));
+});
+test('the journal lists recent changes newest first',()=>{
+  const {UndoJournal}=require('../src/core/undo-journal.cjs');
+  let now=1000;const j=new UndoJournal({now:()=>now});
+  j.record({label:'First',run:()=>''});now+=10;j.record({label:'Second',run:()=>''});
+  assert.deepEqual(j.recent().map(e=>e.label),['Second','First']);
+  now+=31*60*1000;assert.deepEqual(j.recent(),[]);
+});
+test('“What can I say?” opens help instead of asking the AI',()=>{
+  const {parseIntent}=require('../src/core/intent.cjs');
+  assert.deepEqual(parseIntent('What can I say?'),{type:'help'});
+  assert.deepEqual(parseIntent('what commands can I use'),{type:'help'});
+});

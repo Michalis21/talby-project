@@ -89,7 +89,7 @@
   },
   {
     "id": "undo",
-    "title": "Undo Talby’s last change",
+    "title": "Undo Talby’s last change, or say “Do that again”",
     "example": "Undo that",
     "greek": "Αναίρεσε το",
     "permission": "Put back what Talby changed",
