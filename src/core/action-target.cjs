@@ -65,7 +65,7 @@ async function prepareTarget(intent,{scope,folders,desktop,browser,signal}){
     if(!id)throw blocked('Turn on Chrome access in Access & extensions and open a webpage in Talby Chrome. Choose a tab there if several are open.');
     const grant=browser.grant(id);
     const pinned={id,url:grant.url,mode:grant.mode,clientId:grant.clientId};
-    if(['browser-click','browser-type'].includes(action.type)&&grant.mode!=='interact')throw blocked('This browser tab is read only. Share it with interactions before using this action.');
+    if(['browser-click','browser-type','browser-fill'].includes(action.type)&&grant.mode!=='interact')throw blocked('This browser tab is read only. Share it with interactions before using this action.');
     return {action,target:{label:label(grant.title||grant.url||'Shared Chrome tab'),resourceId:id,url:grant.url,mode:grant.mode},browser:pinned,
       check:()=>checkBrowserTarget(browser,pinned)};
   }

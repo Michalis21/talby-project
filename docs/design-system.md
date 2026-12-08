@@ -41,3 +41,4 @@ The older `--talby-*` names are mapped onto these, so earlier layers follow the 
 - `npm run check:electron-studio`: first-run letters, finish contrast, display font, 1366 x 768 welcome, in real Electron.
 - `npm run check:electron-text`: text size in real Electron.
 - `node scripts/ui-interface-check.cjs`: rendered checks in Chrome.
+- `node scripts/ui-tour-check.cjs`: every main screen with data, empty, offline and failing; no placeholder copy; no serious or critical axe-core (WCAG 2.1 AA) violation; fits 390 px; no dead buttons; each turtle state has its own look, words and label; reduced motion stops every endless animation.

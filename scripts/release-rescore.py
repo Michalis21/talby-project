@@ -146,8 +146,19 @@ OVR={ # id: (status, evidence)
  'CAT-A096':('Verified','Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Make the copied text shorter” answered correctly in 6.4 s on the CI processor'),
  'CAT-A100':('Verified','Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Turn what I copied into bullet points” answered correctly in 5.2 s on the CI processor'),
  'CAT-A101':('Verified','Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Find all the tasks in what I copied” answered correctly in 4.1 s on the CI processor'),
- 'CAT-A106':('Verified','Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Write a quick message explaining that I will be late” answered correctly in 39.8 s on the CI processor'),
+ 'CAT-A106':('Verified','Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Write a quick message explaining that I will be late” answered correctly in 7.8 s after #60 (was 39.8 s) on the CI processor'),
  'CAT-A148':('Verified','Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Plan my day” with saved tasks answered correctly in 18.5 s on the CI processor'),
+ 'AUTH-001':('Verified','Owner confirmed a live Google sign-in through Firebase works end to end on the PC (2 Dec 2026, project chat)'),
+ 'CAT-A005':('Verified','Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Cancel that.” stopped a long answer in 0.0 s with no completed answer kept, and the next request answered (#61)'),
+ 'CAT-A097':('Verified','Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Expand what I copied into a detailed explanation” answered correctly in 16.0 s on the CI processor (#63)'),
+ 'CAT-A098':('Verified','Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Make what I copied friendlier” answered correctly in 5.4 s on the CI processor (#63)'),
+ 'CAT-A099':('Verified','Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Explain what I copied in simple words” answered correctly in 8.5 s on the CI processor (#63)'),
+ 'CAT-A102':('Verified','Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Give what I copied a better title” answered correctly in 4.7 s on the CI processor (#63)'),
+ 'CAT-A105':('Verified','Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Write an email asking for more information about the pricing” answered correctly in 17.9 s on the CI processor (#63)'),
+ 'CAT-A107':('Verified','Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Write a professional LinkedIn announcement” answered correctly in 21.1 s on the CI processor (#63)'),
+ 'CAT-A108':('Verified','Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Create an outline for a presentation about remote work” answered correctly in 45.8 s on the CI processor (#63)'),
+ 'CAT-A174':('Verified','Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Summarize the transcript I copied and extract the decisions” named the decision in 8.0 s on the CI processor (#63)'),
+ 'CAT-A175':('Verified','Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “List every task and its assigned owner in what I copied” paired each owner with a task in 9.3 s on the CI processor (#63)'),
 }
 NEW=[
  ('PKG-011','Installer, signing & updates','Installer download is small enough: the speech model downloads on first voice use instead of shipping inside','P1','Not required','Verified','PC r6.4: installer 217 MB, portable 192 MB (speech model removed from extraResources); dist:offline keeps a full build','','Installer under 250 MB','Abandoned downloads'),
@@ -174,12 +185,16 @@ with open(CSV,'w',newline='',encoding='utf-8') as f:
 ST=['Verified','Implemented','In progress','Not started','Blocked']
 W={'Verified':1.0,'Implemented':0.7,'In progress':0.3,'Not started':0,'Blocked':0}
 cnt=collections.Counter(r['Status'] for r in rows)
+def proven(rs):
+  v=sum(1 for r in rs if r["Status"]=="Verified");return f'{round(100*v/len(rs)) if rs else 0}% ({v} of {len(rs)})'
+def own(rs):return [r for r in rs if r["Status"]!="Blocked" and r["ID"] not in ("PRIV-001","PRIV-002")]
 def score(rs): return round(100*sum(W[r['Status']] for r in rs)/len(rs))
 p0=[r for r in rows if r['Priority']=='P0']
 lines=['# Talby release-readiness master register','',
 f'Single source of truth for release readiness. Re-scored {datetime.date.today():%d %B %Y} against {LABEL}. The CSV next to this file holds the same rows for sorting.','',
 f'**{len(rows)} items.** '+', '.join(f'{s}: {cnt[s]}' for s in ST)+'.','',
 f'**Readiness score:** {score(rows)}% overall, {score(p0)}% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** {sum(1 for r in p0 if r["Status"]!="Verified")}, of which Blocked {sum(1 for r in p0 if r["Status"]=="Blocked")} (owner or guardian actions).','',
+f'**Proven (Verified only):** {proven(rows)} overall, {proven(p0)} for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): {proven(own(rows))} overall, {proven(own(p0))} for P0.','',
 '| Priority | '+' | '.join(ST)+' |','|---|'+'---|'*len(ST)]
 for p in ['P0','P1','P2']:
     c=collections.Counter(r['Status'] for r in rows if r['Priority']==p); lines.append(f'| {p} | '+' | '.join(str(c[s]) for s in ST)+' |')

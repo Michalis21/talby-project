@@ -7,7 +7,7 @@ const {parseIntent,parseOpenTarget,appNames}=require('./core/intent.cjs');const 
 const previewBillingKey=process.env.TALBY_PREVIEW_BILLING_KEY;
 delete process.env.TALBY_PREVIEW_BILLING_KEY;
 const {controlSpotify,findSpotify}=require('./core/spotify-media.cjs');
-const {browserReadMessage,captureBrowserPage,searchChrome}=require('./core/browser-source.cjs');
+const {searchChrome}=require('./core/browser-source.cjs');const {runBrowserAction}=require('./core/browser-actions.cjs');
 const {chromeSearchURL}=require('./core/browser-url.cjs');
 const {runPlan}=require('./core/plans.cjs');const {VoiceService}=require('./core/voice.cjs');const {StandardSpeech}=require('./core/standard-speech.cjs');const {analyzeTable,tableSummary,reportHTML,atomicDocument}=require('./core/files.cjs');const capabilities=require('./ui/commands.json');const {LocalAI}=require('./core/local-ai.cjs');const {OllamaAI}=require('./core/ollama.cjs');const {LocalSpeech}=require('./core/local-speech.cjs');const localManifest=require('./local-ai-manifest.json');const {remaining,controlTimer,updateTimerRecords}=require('./core/timers.cjs');
 const {PersonalMemory,preferenceCommand}=require('./core/personal-memory.cjs');const {MemoryVault}=require('./core/memory-vault.cjs');
@@ -114,7 +114,9 @@ const clipboardState={undo:undefined};
 const clipHistory=new ClipboardHistory({read:()=>clip.readText(),formats:()=>clip.formats()});let clipHistoryTimer=null;
 function syncClipHistoryTimer(){if(clipHistory.on&&!clipHistoryTimer){clipHistoryTimer=setInterval(()=>{clipHistory.poll().then(changed=>{if(changed)broadcast();},()=>{});},1000);clipHistoryTimer.unref?.();}else if(!clipHistory.on&&clipHistoryTimer){clearInterval(clipHistoryTimer);clipHistoryTimer=null;}}
 const {stopwatchStep,humanDuration}=require('./core/everyday-commands.cjs');let stopwatchState=null;
-const {toGreek}=require('./core/reply-language.cjs');const {fromGreeklish}=require('./core/greeklish.cjs');const {DictationSession,cleanDictation,normalizeDictionary,describeResult,dictationStyle,expandSnippet}=require('./core/dictation.cjs');const {runSiteFind,runBookmarkSearch,readBookmarks}=require('./core/site-finder.cjs');const {runHistorySearch,readHistory}=require('./core/browser-history.cjs');const {runTabTools}=require('./core/tab-tools.cjs');const {parseCorrection,planCorrection,describeCorrection,MAX_AGE_MS:CORRECTION_AGE_MS}=require('./core/dictation-corrections.cjs');const {reviewRequest,writeIntent,plainWriting,rewriteRequest,describeRewrite,styleRequest,styleIntent,normalizeStyle,MAX_SELECTION,MIN_STYLE_WORDS}=require('./core/write-mode.cjs');const {watchHold,shortcutKey}=require('./core/hold-to-talk.cjs');
+const {toGreek}=require('./core/reply-language.cjs');const {fromGreeklish}=require('./core/greeklish.cjs');const {secureFile}=require('./core/secure-file.cjs');let accountStore=null;let freeKeyFile=null;
+const freeKeyStore=()=>freeKeyFile||=secureFile({file:path.join(app.getPath('userData'),'free-ai.enc'),safeStorage,unavailable:'Secure storage is unavailable on this computer, so free AI was not connected.'});
+const {DictationSession,cleanDictation,normalizeDictionary,describeResult,dictationStyle,expandSnippet,terminalTypingError}=require('./core/dictation.cjs');const {runSiteFind,runBookmarkSearch,readBookmarks}=require('./core/site-finder.cjs');const {runHistorySearch,readHistory}=require('./core/browser-history.cjs');const {runTabTools}=require('./core/tab-tools.cjs');const {parseCorrection,planCorrection,describeCorrection,MAX_AGE_MS:CORRECTION_AGE_MS}=require('./core/dictation-corrections.cjs');const {reviewRequest,writeIntent,plainWriting,rewriteRequest,describeRewrite,styleRequest,styleIntent,normalizeStyle,MAX_SELECTION,MIN_STYLE_WORDS}=require('./core/write-mode.cjs');const {watchHold,shortcutKey}=require('./core/hold-to-talk.cjs');
 const desktopEvidence=require('./core/desktop-evidence.cjs');
 const {AgentPlans,compactCatalog,proposalSchema,parseProposal}=require('./core/agent-plan.cjs');const {explicitAction,writingRequest}=require('./core/command-request.cjs');const agentPlans=new AgentPlans();
 const {sourceDigest}=require('./core/build-identity.cjs');
@@ -124,7 +126,7 @@ const {prepareTarget,checkBrowserTarget}=require('./core/action-target.cjs');
 const {appendMessage,interactionView,setQuestion,restoreQuestion,resolveSplit,resolveNamedPosition}=require('./core/interaction.cjs');
 const {WindowsApps}=require('./core/windows-apps.cjs');
 const portableInstance=require('./core/portable-instance.cjs');
-const {Updater}=require('./core/updater.cjs');const feedback=require('./core/feedback.cjs');
+const {Updater}=require('./core/updater.cjs');const selfCheck=require('./core/self-check.cjs');const feedback=require('./core/feedback.cjs');
 let updater=null;
 function releaseConfig(){try{return JSON.parse(fs.readFileSync(path.join(__dirname,'release-config.json'),'utf8'));}catch{return {};}}
 // The installed build has electron-builder's uninstaller next to Talby.exe; the portable exe and dev runs do not.
@@ -136,7 +138,8 @@ function profileView(){
     problem:profilePointer.exists&&!profilePointer.ok?{target:profilePointer.target||null,reason:profilePointer.reason}:null,
     offer:!profileOfferShown&&profileLocation.shouldOffer({appData:app.getPath('appData'),current,installed:installKind()==='installed',pointer:profilePointer,currentHadData:profileHadData})};
 }
-function feedbackDiagnostics(){return {...diagnosticBundle(),install:installKind(),os:`${process.platform} ${require('node:os').release()}`};}
+let runSelfCheck=null;
+function feedbackDiagnostics(){let check=null;try{check=runSelfCheck?.()||null;}catch{}return {...diagnosticBundle(),install:installKind(),os:`${process.platform} ${require('node:os').release()}`,...(check?{check:{summary:check.summary,items:check.items.map(({id,status,title})=>({id,status,title}))}}:{})};}
 function feedbackReport(value){const os=require('node:os');let username='';try{username=os.userInfo().username;}catch{}return feedback.buildReport({message:typeof value?.message==='string'?value.message:'',diagnostics:feedbackDiagnostics(),includeDetails:value?.includeDetails!==false,home:os.homedir(),username});}
 const {executeAction,failureReason}=require('./core/action-executor.cjs');
 const {interpretRequest,routeMetadata,answerRoute,isHardRequest,localTextModel}=require('./core/request-routing.cjs');const {FreeCloud}=require('./core/free-cloud.cjs');const {LatencyLog}=require('./core/latency.cjs');const {eligibility:freeEligibility,useFreeCloud}=require('./core/free-eligibility.cjs');
@@ -665,26 +668,15 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       if(intent.type==='desktop-inspect'){const result=await desktopBridge.inspect(intent.index,signal),b=result.bounds;return {message:'Window '+result.index+' · '+result.title+'\nPosition '+b.x+', '+b.y+' · '+b.width+' × '+b.height+' physical pixels. Geometry checked on this computer.',kind:'desktop'};}
       return desktopEvidence.dispatchWindowAction(desktopBridge,intent,signal);
     }
-    if(intent.type.startsWith('browser-')){
-      const view=browserBridge?.snapshot();if(intent.type==='browser-tabs')return {message:view?.shared.length?view.shared.map((g,i)=>(i+1)+'. '+g.title+' · '+g.url+' · '+(g.mode==='interact'?'Interactions with approval':'Read only')).join('\n'):!view||!view.enabled||!view.connected?'Chrome isn’t connected to Talby yet. Open Access & extensions → Chrome access and choose Connect Chrome, then share a tab from the Talby button in Chrome.':'Chrome is connected, but no tab is shared. Click the Talby button in Chrome and choose Share this tab.',kind:'browser'};
-      if(intent.type==='browser-manage'){runtime.set('executing',intent.op==='switch'?'Switching tabs…':'Closing tabs…');return runTabTools(intent,{browser:browserBridge,resource,signal,checkPermission});}
-      if(intent.type==='browser-capture'){
-        runtime.activity=intent.mode==='pdf'?'report':'browser-read';
-        runtime.set('executing',intent.url?'Opening and verifying the Chrome page…':intent.mode==='compare'||intent.mode==='tabs'?'Reading your open pages…':intent.mode==='form'?'Reading the form…':'Reading the shared Chrome page…');
-        return captureBrowserPage(intent,{browser:browserBridge,resource,save:savePDFReport,checkPolicy:checkPermission,signal,ask:async(prompt,{signal:askSignal,privateOnly}={})=>{
-          runtime.set('executing',intent.mode==='compare'?'Comparing the pages…':intent.mode==='tabs'?'Summarizing your open pages…':'Answering from the page…');
-          if(localEngine()?.installed()===true){const answer=await localEngine().ask(prompt,[],askSignal||signal,{},()=>{});noteLocalUse();return answer;}
-          if(!privateOnly&&normalizeMode(db.settings.routeMode)!=='local'&&freeCloud?.usable()===true)return (await freeCloud.ask(prompt,[],askSignal||signal)).answer;
-          return null;
-        }});
-      }
-      const id=checkBrowserTarget(browserBridge,resource?.browser);
-      browserBridge.select(id);
-      if(intent.type==='browser-read')return {message:browserReadMessage(await browserBridge.read(id,signal,checkPermission)),kind:'browser'};
-      if(intent.type==='browser-scroll'){const result=await browserBridge.scroll(id,intent.direction,signal,checkPermission);return {message:result.moved?'Scrolled the shared page '+intent.direction+'. Read it again for current page items.':'The shared page is already at this edge.',kind:'browser',committed:result.moved===true,commitMessage:'The page view changed before cancellation completed.'};}
-      runtime.set('executing','Review this browser action before it runs…');await browserBridge.interact(id,{action:intent.type==='browser-click'?'click':'type',index:intent.index,value:intent.value},signal,checkPermission);
-      return {message:intent.type==='browser-click'?'Click dispatched to the approved page item. Read the page again to check the result.':'Updated the approved page field. Some pages save automatically; no Enter key or separate Submit action was sent.',kind:'browser',committed:true,commitMessage:'The browser interaction was already dispatched before cancellation completed.'};
-    }
+    if(intent.type.startsWith('browser-'))return runBrowserAction(intent,{browser:browserBridge,resource,signal,checkPermission,save:savePDFReport,
+      context:intent.type==='browser-fill'?(currentChat()?.messages||[]).filter(m=>m.role==='user'&&typeof m.text==='string').slice(-6).map(m=>m.text).join('\n'):'',
+      fetch:(url,options)=>net.fetch(url,options),downloads:app.getPath('downloads'),
+      status:(text,activity)=>{if(activity)runtime.activity=activity;runtime.set('executing',text);},
+      ask:async(prompt,{signal:askSignal,privateOnly}={})=>{
+        if(localEngine()?.installed()===true){const answer=await localEngine().ask(prompt,[],askSignal||signal,{},()=>{});noteLocalUse();return answer;}
+        if(!privateOnly&&normalizeMode(db.settings.routeMode)!=='local'&&freeCloud?.usable()===true)return (await freeCloud.ask(prompt,[],askSignal||signal)).answer;
+        return null;
+      }});
     if(intent.type==='task'){const r=runTask(intent,{tasks:db.tasks,lastId:lastTaskId,now:new Date()});lastTaskId=r.lastId;const changed=JSON.stringify(r.tasks)!==JSON.stringify(db.tasks);if(changed)persistField('tasks',r.tasks);return {message:r.message,kind:'task',evidence:{state:changed?'verified':'unchanged',method:'local-state'}};}
     if(intent.type==='recurring'){const r=runRecurring(intent,{reminders:db.reminders,now:new Date()});const changed=JSON.stringify(r.reminders)!==JSON.stringify(db.reminders);if(changed)persistField('reminders',r.reminders);return {message:r.message,kind:'timer',evidence:{state:changed?'verified':'unchanged',method:'local-state'}};}
     if(intent.type==='snippet'){
@@ -1065,6 +1057,7 @@ async function toggleDictation(mode='dictate'){
   watchShortcutHold(binding,session);
 }
 async function typeInto(session,text,keptHint,{snippet=null,style=null,rewrite=null}={}){
+  const terminal=terminalTypingError(text,session.target);if(terminal)return dictationStatus(terminal+keptHint,'error');
   if(!runtime.controller)runtime.set('executing',(rewrite?'Rewriting in ':'Typing into ')+(session.target.app||'the active app')+'…');broadcast();
   try{await systemHost.call({action:'type',text,target:session.target,talbyPid:process.pid},{timeout:30000});dictation.typed={text,target:session.target,at:Date.now()};dictationStatus(rewrite?describeRewrite({original:rewrite.original,text,target:session.target}):describeResult({typed:true,text,target:session.target,snippet,style}),'idle');}
   catch(error){dictationStatus(error.message+(error.mayHaveRun?'':keptHint),'error');}
@@ -1288,7 +1281,8 @@ app.whenReady().then(async()=>{
   const firebaseOnly=!serviceConfig.gatewayOrigin && Boolean(serviceConfig.firebase);
   const AccountClient=firebaseOnly?require('./core/firebase-account.cjs').FirebaseAccount:Gateway;
   const sessionFile=path.join(app.getPath('userData'),firebaseOnly?'firebase-account.enc':'account.enc');
-  gateway=new AccountClient({firebase:serviceConfig.firebase,origin:serviceConfig.gatewayOrigin,previewBillingOrigin:serviceConfig.previewBillingOrigin,previewBillingKey,development:!app.isPackaged,open:url=>shell.openExternal(url),load:async()=>{if(!fs.existsSync(sessionFile))return null;if(!await safeStorage.isAsyncEncryptionAvailable())throw new Error('Secure account storage unavailable.');return JSON.parse((await safeStorage.decryptStringAsync(fs.readFileSync(sessionFile))).result);},save:async value=>{if(!value){fs.rmSync(sessionFile,{force:true});return;}if(!await safeStorage.isAsyncEncryptionAvailable())throw new Error('Secure account storage unavailable. Sign-in was not saved.');const encrypted=await safeStorage.encryptStringAsync(JSON.stringify(value));fs.writeFileSync(sessionFile+'.tmp',encrypted,{mode:0o600});fs.renameSync(sessionFile+'.tmp',sessionFile);}});
+  accountStore=secureFile({file:sessionFile,safeStorage,unavailable:'Secure account storage is unavailable on this computer, so sign-in was not saved.'});
+  gateway=new AccountClient({firebase:serviceConfig.firebase,origin:serviceConfig.gatewayOrigin,previewBillingOrigin:serviceConfig.previewBillingOrigin,previewBillingKey,development:!app.isPackaged,open:url=>shell.openExternal(url),load:async()=>{const text=await accountStore.read();return text==null?null:JSON.parse(text);},save:async value=>accountStore.write(value?JSON.stringify(value):null)});
   gateway.on('update',()=>{const nextScope=memoryScope();if(observedVoiceScope!==undefined&&nextScope!==observedVoiceScope){selectedFile=null;browserBridge?.resetContext();desktopBridge?.resetContext().catch(()=>{});resetVoiceRequests('Voice input was cancelled when the account changed.');commandAdmission?.abort();if(runtime.controller)runtime.cancel();else if(runtime.state==='waiting')runtime.set('idle','Ready when you are');}observedVoiceScope=nextScope;syncPersonalMemory().catch(()=>{});syncFolderAccess().catch(()=>{});broadcast();scheduleVoiceDrain();});await gateway.initialize();
   const vault=new MemoryVault({dir:path.join(app.getPath('userData'),'personal-memory'),encrypt:async value=>{if(!await safeStorage.isAsyncEncryptionAvailable())throw new Error('Secure memory storage is unavailable.');return safeStorage.encryptStringAsync(value);},decrypt:async bytes=>(await safeStorage.decryptStringAsync(bytes)).result});
   personalMemory=new PersonalMemory({load:id=>vault.load(id),save:(id,data)=>vault.save(id,data)});await syncPersonalMemory();
@@ -1341,7 +1335,7 @@ app.whenReady().then(async()=>{
   standardSpeech=new StandardSpeech({python:voiceConfig().python,script:path.join(audioDir,'install_model.py'),manifest:path.join(audioDir,'speech-standard-manifest.json'),destination:standardModelDir(),
     onProgress:({percent,received,total})=>{if(!db.settings.voiceEnabled)return;mic.state='starting';mic.message=`Downloading the speech model: ${Math.round(received/1e6)} of ${Math.round(total/1e6)} MB (${percent}%). You can keep using Talby by typing.`;mic.progress=percent;broadcast();},
     onRetry:({delayMs,percent})=>{if(!db.settings.voiceEnabled)return;mic.state='starting';mic.message=`The connection dropped at ${percent}%. Talby will continue the speech model download in ${Math.round(delayMs/1000)} seconds.`;broadcast();}});
-  const prepareSpeech=async()=>{if(!smokeMode&&!standardSpeech.ready()){mic.state='starting';mic.message='Downloading the speech model (about '+Math.round(standardSpeech.downloadBytes/1e6)+' MB)…';broadcast();await standardSpeech.ensure();}if(db.settings.enhancedSpeech)await speechPreparation;};
+  const prepareSpeech=async()=>{if((!smokeMode||process.env.TALBY_SMOKE_VOICE_SUITE==='1')&&!standardSpeech.ready()){mic.state='starting';mic.message='Downloading the speech model (about '+Math.round(standardSpeech.downloadBytes/1e6)+' MB)…';broadcast();await standardSpeech.ensure();}if(db.settings.enhancedSpeech)await speechPreparation;};
   voice=new VoiceService({getConfig:voiceConfig,prepareConfig:prepareSpeech,preparationTimeoutMs:45*60*1000});voice.on('update',audioEvent);voice.setHints(dictionaryHints());
   const localDir=smokeMode&&process.env.TALBY_SMOKE_AI_DIR?path.resolve(process.env.TALBY_SMOKE_AI_DIR):app.isPackaged?path.join(app.getPath('userData'),'on-device-ai'):path.join(ROOT,'.local-ai');const packagedEngine=path.join(process.resourcesPath,'local-ai-runtime');
   const usageRecorder=smokeMode?null:openUsageRecorder(path.join(app.getPath('userData'),'ai-usage.sqlite'),{
@@ -1361,8 +1355,8 @@ app.whenReady().then(async()=>{
     if(path.resolve(installedProfile).toLowerCase()!==path.resolve(localDir).toLowerCase())setTimeout(()=>localAI.importFrom(installedProfile).catch(()=>{}),3000).unref();}
   freeCloud=new FreeCloud({
     openUrl:url=>shell.openExternal(url),
-    loadKey:async()=>{const file=path.join(app.getPath('userData'),'free-ai.enc');if(!fs.existsSync(file))return null;if(!await safeStorage.isAsyncEncryptionAvailable())throw new Error('Secure storage unavailable.');return (await safeStorage.decryptStringAsync(fs.readFileSync(file))).result;},
-    saveKey:async key=>{const file=path.join(app.getPath('userData'),'free-ai.enc');if(!key){fs.rmSync(file,{force:true});return;}if(!await safeStorage.isAsyncEncryptionAvailable())throw new Error('Secure storage unavailable. Free AI was not connected.');const encrypted=await safeStorage.encryptStringAsync(key);fs.writeFileSync(file+'.tmp',encrypted,{mode:0o600});fs.renameSync(file+'.tmp',file);},
+    loadKey:()=>freeKeyStore().read(),
+    saveKey:key=>freeKeyStore().write(key||null),
     loadUsage:async()=>{const file=path.join(app.getPath('userData'),'free-ai-usage.json');return fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):null;},
     saveUsage:async value=>{const file=path.join(app.getPath('userData'),'free-ai-usage.json');fs.writeFileSync(file+'.tmp',JSON.stringify(value),{mode:0o600});fs.renameSync(file+'.tmp',file);}
   });freeCloud.on('update',broadcast);freeCloud.initialize().then(()=>freeCloud.refresh()).catch(()=>{});
@@ -1491,7 +1485,9 @@ app.whenReady().then(async()=>{
     throw new Error('Choose what to do with Talby\'s data folder.');
   });
   if(profilePointer.exists&&!profilePointer.ok&&Notification.isSupported())setTimeout(()=>{try{new Notification({title:'Talby opened its standard data folder',body:'Your chosen data folder isn\'t available right now. Nothing was changed there. Reconnect the drive, then restart Talby.'}).show();}catch{}},4000).unref?.();
-  updater=new Updater({config:releaseConfig(),currentVersion:app.getVersion(),dir:path.join(app.getPath('userData'),'updates'),installed:!smokeMode&&installKind()==='installed'});
+  // Chromium's network stack (net.fetch) follows the Windows proxy and certificate settings, so updates
+  // also arrive on office and school networks that block direct connections.
+  updater=new Updater({config:releaseConfig(),currentVersion:app.getVersion(),dir:path.join(app.getPath('userData'),'updates'),installed:!smokeMode&&installKind()==='installed',fetchImpl:(url,options)=>net.fetch(url,{...options,cache:'no-store'})});
   updater.on('change',()=>broadcast());updater.schedule();
   handle('updates',async(action,event)=>{
     if(event.sender!==main.webContents)throw new Error('Open updates in Talby\'s About window.');
@@ -1515,6 +1511,25 @@ app.whenReady().then(async()=>{
     if(kind==='email'){await clip.writeText(report.text);const link=feedback.mailtoLink(config.email,report,{detailsCopied:true});if(!link)throw new Error('No feedback email address is set up yet. Copy or save the report instead.');await shell.openExternal(link);return {opened:true,copied:true};}
     if(kind==='form'){const link=feedback.formLink(config.formUrl);if(!link)throw new Error('No feedback form is set up yet. Copy or save the report instead.');await clip.writeText(report.text);await shell.openExternal(link);return {opened:true,copied:true};}
     throw new Error('Choose what to do with the feedback.');
+  });
+  // Check Talby: reads local state only (no network request), changes nothing, returns plain-words results.
+  const SELF_FIX={'mic-privacy':'ms-settings:privacy-microphone','sound-settings':'ms-settings:sound','storage-settings':'ms-settings:storagesense','network-settings':'ms-settings:network-status'};
+  runSelfCheck=function(){
+    const dir=app.getPath('userData');let profileWritable=true,freeBytes;
+    try{const probe=path.join(dir,`.write-check-${process.pid}`);fs.writeFileSync(probe,'ok');fs.unlinkSync(probe);}catch{profileWritable=false;}
+    try{const st=fs.statfsSync(dir);freeBytes=st.bavail*st.bsize;}catch{}
+    let micPermission=null;try{micPermission=require('electron').systemPreferences.getMediaAccessStatus('microphone');}catch{}
+    const fc=freeCloud?.snapshot()||{},od=localAI?.snapshot()||{},ol=ollama?.snapshot()||{};
+    return selfCheck.evaluate({profileWritable,freeBytes,aiInstalled:localAI?.installed()===true,aiState:od.state,ollamaReady:ol.state==='ready'&&Boolean(ol.model),freeCloudConnected:fc.connected===true,signedIn:gateway?.snapshot()?.signedIn===true,
+      online:net.isOnline(),voiceEnabled:db.settings.voiceEnabled!==false&&Boolean(voice),micPermission,
+      shortcut:shortcutBinding?shortcutBinding.replace('CommandOrControl','Ctrl').split('+').join(' + '):(smokeMode?null:false),updates:updater?.status()||null});
+  };
+  handle('self-check',async(value,event)=>{
+    if(event.sender!==main.webContents)throw new Error('Run the check from Talby\'s About window.');
+    if(!value||value.action==='run')return runSelfCheck();
+    if(value.action==='fix'&&SELF_FIX[value.fix]){await shell.openExternal(SELF_FIX[value.fix]);return {opened:true};}
+    if(value.action==='fix'&&value.fix==='restart'){if(runtime.controller||commandPending)throw new Error('Finish or cancel the current request first.');app.relaunch();closing=true;setImmediate(()=>app.quit());return {restarting:true};}
+    throw new Error('Choose a check action.');
   });
   handle('voice-diagnostics',async(action,event)=>{if(event.sender!==main.webContents)throw new Error('Open diagnostics in Talby Settings.');if(action==='copy'){await clip.writeText(JSON.stringify(diagnosticBundle(),null,2));return {copied:true};}if(action==='view')return diagnosticBundle();throw new Error('Choose a diagnostics action.');});
   handle('speech',async(value,event)=>{
@@ -1774,7 +1789,7 @@ app.whenReady().then(async()=>{
     // The owned-window flow can require two genuine Windows clicks, each with
     // its own 60-second bound. Keep those within an explicit total budget,
     // rather than cancelling a later real AI check because the user waited.
-    const smokeStarted=performance.now(),smokeLimitMs=process.env.TALBY_SMOKE_AI_SUITE==='1'?2100000:300000;
+    const smokeStarted=performance.now(),smokeLimitMs=process.env.TALBY_SMOKE_AI_SUITE==='1'||process.env.TALBY_SMOKE_VOICE_SUITE==='1'?2100000:300000;
     const report={version:app.getVersion(),sourceDigest:sourceDigest(__dirname),scope:'Actual isolated-profile Windows app. Picker selections, Chrome peer and Windows Forms targets are explicit owned fixtures; real local I/O, DPAPI, native window APIs, UI controls and optionally installed local language inference run. No human speech or arbitrary-app content automation is established.',timing:{limitMs:smokeLimitMs,scope:'Wall time includes up to two separately bounded 60-second physical Windows activation waits; not a product response-time target.'},checks:[],errors:[],voiceResets:smokeVoiceResets,observations:[]};const assert=(name,passed)=>{report.checks.push({name,passed,elapsedMs:Math.round(performance.now()-smokeStarted)});if(!passed)report.errors.push(name);};
     let smokeFinished=false;const smokeDeadline=setTimeout(async()=>{if(smokeFinished)return;smokeFinished=true;closing=true;report.errors.push('Native verification exceeded its 300-second deadline, including physical activation waits.');commandAdmission?.abort();runtime.cancel();browserBridge?.dispose();voice?.dispose();localAI?.dispose();globalShortcut.unregisterAll();await desktopBridge?.dispose().catch(()=>{});report.finalSourceDigest=sourceDigest(__dirname);fs.writeFileSync(path.join(app.getPath('userData'),'smoke-report.json'),JSON.stringify(report,null,2));app.exit(1);},smokeLimitMs);smokeDeadline.unref();
     setTimeout(async()=>{try{
@@ -1883,6 +1898,8 @@ app.whenReady().then(async()=>{
       const actual=pill.getBounds(),expected=pillBounds(screen.getDisplayMatching(actual),pillLayout);assert('Native pill is top centered',Object.keys(expected).every(k=>actual[k]===expected[k]));
       assert('Renderer sandbox enabled',main.webContents.getLastWebPreferences().sandbox===true&&main.webContents.getLastWebPreferences().nodeIntegration===false);
       assert('Encrypted account storage available',await safeStorage.isAsyncEncryptionAvailable());
+      {const probe=secureFile({file:path.join(app.getPath('userData'),'secure-probe.enc'),safeStorage});const canary=JSON.stringify({access:'canary-'+randomUUID(),email:'probe@example.invalid'});await probe.write(canary);const raw=fs.readFileSync(probe.file);
+       assert('Stored session file is encrypted with DPAPI: no plaintext on disk, reads back exactly (SEC-009)',!raw.includes(Buffer.from('canary-'))&&!raw.includes(Buffer.from('probe@'))&&raw[0]!==0x7b&&await probe.read()===canary);await probe.write(null);}
       selectedFile={name:'verified-table.csv',text:'Item,Revenue\nOne,12.5\nTwo,7.5',size:40};
       await command('Analyze this CSV');assert('Local table analysis uses actual selected data',currentChat().messages.at(-1).text.includes('total 20'));
       const pdf=await createPDFReport(new AbortController().signal,path.join(app.getPath('userData'),'verified-report.pdf'));assert('Native PDF generated, saved and byte-verified',pdf.saved===true);
@@ -2319,6 +2336,8 @@ app.whenReady().then(async()=>{
         assert('First-run native UI offers direct on-device AI setup',await main.webContents.executeJavaScript(`!document.getElementById('ai-setup').hidden&&document.getElementById('ai-setup-start').textContent==='Enable AI'`));
         try{await command('Answer with just the number: What is 12 plus 15?');assert('Missing AI assets require an explicit download',false);}catch(error){assert('Missing AI assets explain account-free activation',error.message.includes('one-time 2.5 GB download')&&!error.message.includes('Sign in'));}
       }
+      // Real voice pipeline with a virtual microphone and the shipped speech model (TALBY_SMOKE_VOICE_SUITE).
+      if(process.env.TALBY_SMOKE_VOICE_SUITE==='1')await require('./dev/voice-smoke.cjs').run({assert,report,app,db,mic,voice,standardSpeech,audioStart,audioStop,activate,command,snapshot,currentChat,cancelInteraction,personalMemory,phase:()=>voicePhase,busy:()=>commandPending||!!runtime.controller});
     }catch(error){report.errors.push(error.message+(error instanceof TypeError&&error.stack?' at '+error.stack.split('\n').slice(1,4).map(l=>l.trim().replace(/^at\s+/,'')).join(' < '):''));}finally{smokeFinished=true;clearTimeout(smokeDeadline);await desktopBridge?.dispose().catch(()=>{});report.finalSourceDigest=sourceDigest(__dirname);if(report.finalSourceDigest!==report.sourceDigest)report.errors.push('Application sources changed during verification; rerun against frozen sources.');fs.writeFileSync(path.join(app.getPath('userData'),'smoke-report.json'),JSON.stringify(report,null,2));console.log('Smoke result:',report.errors.length?'FAIL':'PASS');closing=true;browserBridge?.dispose();voice?.dispose();localAI?.dispose();globalShortcut.unregisterAll();app.exit(report.errors.length?1:0);}},2200);
   }
 }).catch(error=>{

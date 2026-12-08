@@ -13,9 +13,27 @@ Not legal advice. A responsible adult owner and a qualified professional must re
 | Gateway account and usage metadata (no prompts; a hash only) | Gateway SQLite | – | Allowance, billing, abuse limits | Requests 93 days, events 180 days | **Download my data, Delete account (new)** |
 | Payment details | Stripe | Stripe | Subscription | Stripe's legal retention | Customer portal |
 | Model downloads | Hugging Face, GitHub, PyPI (nvidia wheels) | Those hosts see the PC's IP | Fetch models | – | Optional downloads |
+| Free cloud AI questions | Local profile; OpenRouter key encrypted with Windows DPAPI | OpenRouter, only after the person signs in to it, and never for private pages or in Local only mode | Answering | Not stored by Talby | Disconnect free cloud, Local only mode |
+| Weather place name | – | Open-Meteo (place name, then its coordinates); wttr.in as a backup | Forecast | Not stored | Don't ask for weather |
+| Word to define, research topic | – | Wiktionary, Wikipedia | Definitions and research with sources | Not stored | Ask without "define" or "research" |
+
+## Network destinations (checked by tests/privacy-data-map.test.cjs)
+Every web address in Talby's app and gateway code is listed here. A new one fails the test until it is added with what it receives.
+
+**Talby contacts these itself**
+- `openrouter.ai`: free cloud AI questions, after one-click sign-in (question and recent turns). The app identifies itself with `talby.app` as its referrer.
+- `api.open-meteo.com`, `geocoding-api.open-meteo.com`, `wttr.in`: weather (place name or coordinates only).
+- `en.wiktionary.org`: definitions (the word only).
+- `en.wikipedia.org`, `el.wikipedia.org`: research with sources (the topic only).
+- `identitytoolkit.googleapis.com`, `securetoken.googleapis.com`, `securetoken.google.com`, `accounts.google.com`, `oauth2.googleapis.com`, `www.googleapis.com`, `apis.google.com`, `www.gstatic.com`: Google sign-in through Firebase (identity tokens).
+- `huggingface.co`, `github.com`, `files.pythonhosted.org`: optional model and speech downloads (the PC's IP address).
+- Gateway only, for cloud plans: `api.anthropic.com`, `api.openai.com`, `generativelanguage.googleapis.com`, `api.groq.com`, `api.mistral.ai`, `api.deepseek.com`, `api.x.ai`, `api.moonshot.ai` (the question and bounded recent turns, never stored by the gateway); `checkout.stripe.com`, `billing.stripe.com` (payments).
+
+**Only opened in the person's own browser when they ask** (Talby sends nothing to these itself)
+`www.google.com`, `news.google.com`, `translate.google.com`, `mail.google.com`, `drive.google.com`, `docs.google.com`, `sheets.google.com`, `slides.google.com`, `calendar.google.com`, `photos.google.com`, `consent.google.com`, `www.youtube.com`, `studio.youtube.com`, `www.bing.com`, `duckduckgo.com`, `www.wikipedia.org`, `www.reddit.com`, `www.notion.so`, `www.ebay.com`, `www.amazon.com`, `open.spotify.com`, `x.com`, `www.twitch.tv`, `www.tiktok.com`, `www.skroutz.gr`, `www.primevideo.com`, `www.pinterest.com`, `www.onenote.com`, `www.netflix.com`, `www.messenger.com`, `www.linkedin.com`, `www.instagram.com`, `www.facebook.com`, `www.disneyplus.com`, `www.canva.com`, `www.figma.com`, `web.whatsapp.com`, `web.telegram.org`, `web.skype.com`, `trello.com`, `teams.microsoft.com`, `outlook.live.com`, `discord.com`, `app.zoom.us`, `app.slack.com`, `claude.ai`, `chatgpt.com`, `docs.nvidia.com`, `www.electronjs.org`, `open-meteo.com`, `typescale.com`, `anyascii.com`, `hunterwb.com`.
 
 ## Processors to list in the privacy policy
-Google (Firebase Auth), Stripe, Anthropic, OpenAI, Google (Gemini, if enabled), any other enabled model provider, the gateway host, Vercel (website).
+Google (Firebase Auth), Stripe, OpenRouter (free cloud, when the person connects it), Anthropic, OpenAI, Google (Gemini, if enabled), any other enabled model provider (Groq, Mistral, DeepSeek, xAI, Moonshot), the gateway host, Cloudflare (website). Open-Meteo, wttr.in, Wikipedia and Wiktionary receive only a place name, word or topic and no identity, so they are listed as services Talby uses rather than processors.
 
 ## Principles applied in code
 Local first; no analytics; no audio leaves the device; prompts not stored server-side; storage limitation by automatic cleanup; access and erasure endpoints; source label on every answer (EU AI Act Art. 50 transparency).

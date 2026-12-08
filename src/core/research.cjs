@@ -1,4 +1,5 @@
 'use strict';
+const {stripHidden,quoteUntrusted,dataRule}=require('./untrusted.cjs');
 // Research with sources: "Research the history of the euro", "Create a research brief on
 // solar panels", "Check whether the Great Wall is visible from space". Talby gathers
 // sources from Wikipedia's free public API, then has the person's own AI (on this PC or
@@ -69,13 +70,13 @@ async function findSources(topic,{fetch:fetchFn,signal,greek=/[Ͱ-Ͽ]/.test(topi
 }
 
 function researchPrompt(a,sources){
-  const list=sources.map(s=>`[${s.n}] ${s.title}\n${s.extract}`).join('\n\n');
+  const list=quoteUntrusted(sources.map(s=>`[${s.n}] ${stripHidden(s.title)}\n${s.extract}`).join('\n\n'));
   const task=a.mode==='verify'
     ?`Check this claim against the sources: "${a.topic}". Start with one verdict word: Supported, Not supported, or Unclear. Then explain in 2 to 4 sentences.`
     :a.mode==='report'
       ?`Write a detailed research report on "${a.topic}" in Markdown, 300 to 600 words, with these sections: "## Overview", "## Key facts", "## Different views and open questions" (only if the sources show any), and "## Summary".`
       :`Write a short research brief on "${a.topic}": 4 to 7 sentences or bullet points covering the key facts.`;
-  return `${task} Use only the numbered sources below and cite them like [1] or [2] after each fact. If the sources don't cover something, say so plainly. Don't add a source list; it is added for you.\n\nSources:\n${list}`;
+  return `${task} Use only the numbered sources below and cite them like [1] or [2] after each fact. If the sources don't cover something, say so plainly. Don't add a source list; it is added for you. ${dataRule('sources')}\n\nSources:\n${list}`;
 }
 const sourceList=sources=>'Sources:\n'+sources.map(s=>`[${s.n}] ${s.title} — ${s.url}`).join('\n');
 const firstSentences=(text,max=2)=>(text.match(/[^.!?]+[.!?]+(?:\s|$)/g)||[text]).slice(0,max).join('').trim();
