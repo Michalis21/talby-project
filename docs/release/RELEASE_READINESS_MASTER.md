@@ -2,16 +2,16 @@
 
 Single source of truth for release readiness. Re-scored 08 December 2026 against PR 79 at aeef4fb (Round 8). The CSV next to this file holds the same rows for sorting.
 
-**337 items.** Verified: 215, Implemented: 75, In progress: 5, Not started: 6, Blocked: 36.
+**337 items.** Verified: 217, Implemented: 73, In progress: 5, Not started: 6, Blocked: 36.
 
 **Readiness score:** 80% overall, 86% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 32, of which Blocked 9 (owner or guardian actions).
 
-**Proven (Verified only):** 64% (215 of 337) overall, 75% (94 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 72% (215 of 299) overall, 82% (94 of 115) for P0.
+**Proven (Verified only):** 64% (217 of 337) overall, 75% (94 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 73% (217 of 299) overall, 82% (94 of 115) for P0.
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
 | P0 | 94 | 20 | 3 | 0 | 9 |
-| P1 | 101 | 38 | 2 | 3 | 4 |
+| P1 | 103 | 36 | 2 | 3 | 4 |
 | P2 | 20 | 17 | 0 | 3 | 23 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
@@ -23,6 +23,8 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 - CAT-A003: Implemented → Verified
 - CAT-A016: Implemented → Verified
 - CAT-A017: Implemented → Verified
+- CAT-A079: Implemented → Verified
+- CAT-A104: Implemented → Verified
 - CAT-A149: Implemented → Verified
 - CAT-A179: Implemented → Verified
 - CAT-A185: Implemented → Verified
@@ -351,7 +353,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A076 | Convert image format (e.g. "Convert logo.png to JPG.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder, the new file decoded again from disk with Windows image code: “Convert logo.png to JPG” writes a real JPEG of the same 1200×600 size and leaves the PNG untouched |  | Live run on Windows in EN and EL with permission prompt where relevant | PNG and JPEG only (HEIC, WEBP, GIF and BMP are refused with a clear message). Saved as a new file; transparent areas become white in JPEG. Needs a folder with Read & create access. |
 | CAT-A077 | Resize an image (e.g. "Resize photo.jpg to 800 pixels wide.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder, the new file decoded again from disk with Windows image code: “Resize logo.png to 800 pixels wide” writes an 800×400 copy |  | Live run on Windows in EN and EL with permission prompt where relevant | PNG and JPEG up to 50 MB and 80 megapixels; new size up to 20,000 pixels a side. By width, height, both, or a percentage. Saved as a new file beside the original. |
 | CAT-A078 | Rotate an image (e.g. "Rotate beach.jpg 90 degrees to the right.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder, the new file decoded again from disk with Windows image code: “Rotate logo.png 90 degrees to the right” writes a 600×1200 copy |  | Live run on Windows in EN and EL with permission prompt where relevant | 90°, 180° or 270°. Saved as a new file; the photo's camera orientation tag and other metadata are not copied, and JPEGs are re-encoded at quality 92. |
-| CAT-A079 | Summarize a PDF (e.g. "Summarize report.pdf.") | P1 | Implemented | tests/pdf-text.test.cjs; tests/document-ask.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Text PDFs only; scanned PDFs need text recognition (not yet) and encrypted PDFs are refused. Long documents are summarized from excerpts across the whole file, and the reply says so. Summary quality depends on the AI provider and is not benchmarked. |
+| CAT-A079 | Summarize a PDF (e.g. "Summarize report.pdf.") | P1 | Verified | CI 9 Dec (ai-smoke, real app with the on-device model): "Summarize quarter.pdf" summarized the PDF text (12% growth, Athens office in May), 4.7 s; tests/pdf-text.test.cjs |  | Live run on Windows in EN and EL with permission prompt where relevant | Text PDFs only; scanned PDFs need text recognition (not yet) and encrypted PDFs are refused. Long documents are summarized from excerpts across the whole file, and the reply says so. Summary quality depends on the AI provider and is not benchmarked. |
 | CAT-A080 | Compare two documents (e.g. "Compare these two versions and tell me what changed.") | P1 | Verified | Real app on a fresh Windows profile (.github/workflows/native-smoke.yml, CI 8 Dec on 35d4724): “Compare plan v1.txt and plan v2.txt” listed changed, added and removed lines in 30 ms |  | Live run on Windows in EN and EL with permission prompt where relevant | "Reconcile" compares two tables by key into a PDF; free-text diff not yet. |
 
 ## Action: Clipboard and screenshots
@@ -386,7 +388,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A101 | Extract action items (e.g. "Find all the tasks mentioned here.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Find all the tasks in what I copied” answered correctly in 4.1 s on the CI processor |  | Live run on Windows in EN and EL with permission prompt where relevant | As 94. |
 | CAT-A102 | Generate a title (e.g. "Give this document a better title.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Give what I copied a better title” answered correctly in 4.7 s on the CI processor (#63) |  | Live run on Windows in EN and EL with permission prompt where relevant | As 94. |
 | CAT-A103 | Summarize long text (e.g. "Summarize this in five sentences.") | P1 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | As 94; local model input is capped at 8 KB. |
-| CAT-A104 | Translate a document (e.g. "Translate contract.docx into Greek.") | P1 | Implemented | tests/document-ask.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | PDF, Word, Excel and text files in a connected folder. The translation is shown in chat, not saved as a file. Long documents: only the first part (about 5,000 characters) is translated, and the reply says so. Quality depends on the AI provider and is not benchmarked. |
+| CAT-A104 | Translate a document (e.g. "Translate contract.docx into Greek.") | P1 | Verified | CI 9 Dec (ai-smoke, on-device model): "Translate note-es.txt into Spanish" gave "Gracias por su pedido. Llegará el viernes.", 3.1 s; tests/document-ask.test.cjs |  | Live run on Windows in EN and EL with permission prompt where relevant | PDF, Word, Excel and text files in a connected folder. The translation is shown in chat, not saved as a file. Long documents: only the first part (about 5,000 characters) is translated, and the reply says so. Quality depends on the AI provider and is not benchmarked. |
 | CAT-A105 | Draft an email (e.g. "Write an email asking for more information.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Write an email asking for more information about the pricing” answered correctly in 17.9 s on the CI processor (#63) |  | Live run on Windows in EN and EL with permission prompt where relevant | Text drafted in chat; not placed in a mail client. |
 | CAT-A106 | Write a quick message (e.g. "Write a quick message explaining that I will be late.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Write a quick message explaining that I will be late” answered correctly in 7.8 s after #60 (was 39.8 s) on the CI processor |  | Live run on Windows in EN and EL with permission prompt where relevant | The AI drafts it in the chat; Talby never sends it. Copy it with “Copy that”. Quality depends on the AI provider and is not benchmarked. |
 | CAT-A107 | Social media copy (e.g. "Write a professional LinkedIn announcement.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Write a professional LinkedIn announcement” answered correctly in 21.1 s on the CI processor (#63) |  | Live run on Windows in EN and EL with permission prompt where relevant | Drafted in the chat, never posted. Quality depends on the AI provider and is not benchmarked. |

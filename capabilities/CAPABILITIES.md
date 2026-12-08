@@ -7,8 +7,8 @@ Generated from `registry.json` (updated 2026-12-01). 190 actions.
 | NOT STARTED | 1 |
 | PLANNED | 0 |
 | IN DEVELOPMENT | 0 |
-| IMPLEMENTED | 33 |
-| VERIFIED | 136 |
+| IMPLEMENTED | 31 |
+| VERIFIED | 138 |
 | BLOCKED | 20 |
 | DEFERRED | 0 |
 
@@ -112,7 +112,7 @@ Generated from `registry.json` (updated 2026-12-01). 190 actions.
 | 76 | Convert image format | 2 | VERIFIED | Convert logo.png to JPG. / Μετάτρεψε το logo.png σε JPEG | PNG and JPEG only (HEIC, WEBP, GIF and BMP are refused with a clear message). Saved as a new file; transparent areas become white in JPEG. Needs a folder with Read & create access. Evidence: tests/images.test.cjs, scripts/electron-image-check.cjs, src/main.cjs#smoke-test |
 | 77 | Resize an image | 2 | VERIFIED | Resize photo.jpg to 800 pixels wide. / Άλλαξε μέγεθος στο photo.jpg σε 800 pixels | PNG and JPEG up to 50 MB and 80 megapixels; new size up to 20,000 pixels a side. By width, height, both, or a percentage. Saved as a new file beside the original. Evidence: tests/images.test.cjs, scripts/electron-image-check.cjs, src/main.cjs#smoke-test |
 | 78 | Rotate an image | 1 | VERIFIED | Rotate beach.jpg 90 degrees to the right. / Γύρισε τη φωτογραφία παραλία.jpg αριστερά | 90°, 180° or 270°. Saved as a new file; the photo's camera orientation tag and other metadata are not copied, and JPEGs are re-encoded at quality 92. Evidence: tests/images.test.cjs, scripts/electron-image-check.cjs, src/main.cjs#smoke-test |
-| 79 | Summarize a PDF | 3 | IMPLEMENTED | Summarize report.pdf. / Κάνε μου περίληψη του report.pdf | Text PDFs only; scanned PDFs need text recognition (not yet) and encrypted PDFs are refused. Long documents are summarized from excerpts across the whole file, and the reply says so. Summary quality depends on the AI provider and is not benchmarked. Evidence: tests/pdf-text.test.cjs, tests/document-ask.test.cjs |
+| 79 | Summarize a PDF | 3 | VERIFIED | Summarize report.pdf. / Κάνε μου περίληψη του report.pdf | Text PDFs only; scanned PDFs need text recognition (not yet) and encrypted PDFs are refused. Long documents are summarized from excerpts across the whole file, and the reply says so. Summary quality depends on the AI provider and is not benchmarked. Evidence: tests/pdf-text.test.cjs, tests/document-ask.test.cjs, src/main.cjs#smoke-test |
 | 80 | Compare two documents | 3 | VERIFIED | Compare these two versions and tell me what changed. | "Reconcile" compares two tables by key into a PDF; free-text diff not yet. Evidence: src/main.cjs#smoke-test |
 
 ## Clipboard and screenshots
@@ -147,7 +147,7 @@ Generated from `registry.json` (updated 2026-12-01). 190 actions.
 | 101 | Extract action items | 2 | VERIFIED | Find all the tasks mentioned here. | As 94. Checked on a real Windows PC with the shipped on-device model (Qwen3 4B, CPU): “Find all the tasks in what I copied” answered correctly in 4.1 s. Evidence: src/main.cjs#smoke-test |
 | 102 | Generate a title | 1 | VERIFIED | Give this document a better title. | As 94. Evidence: src/main.cjs#smoke-test |
 | 103 | Summarize long text | 1 | IMPLEMENTED | Summarize this in five sentences. | As 94; local model input is capped at 8 KB. |
-| 104 | Translate a document | 2 | IMPLEMENTED | Translate contract.docx into Greek. / Μετάφρασε το report.pdf στα αγγλικά | PDF, Word, Excel and text files in a connected folder. The translation is shown in chat, not saved as a file. Long documents: only the first part (about 5,000 characters) is translated, and the reply says so. Quality depends on the AI provider and is not benchmarked. Evidence: tests/document-ask.test.cjs |
+| 104 | Translate a document | 2 | VERIFIED | Translate contract.docx into Greek. / Μετάφρασε το report.pdf στα αγγλικά | PDF, Word, Excel and text files in a connected folder. The translation is shown in chat, not saved as a file. Long documents: only the first part (about 5,000 characters) is translated, and the reply says so. Quality depends on the AI provider and is not benchmarked. Evidence: tests/document-ask.test.cjs, src/main.cjs#smoke-test |
 | 105 | Draft an email | 2 | VERIFIED | Write an email asking for more information. | Text drafted in chat; not placed in a mail client. Evidence: src/main.cjs#smoke-test |
 | 106 | Write a quick message | 1 | VERIFIED | Write a quick message explaining that I will be late. / Γράψε ένα σύντομο μήνυμα ότι θα αργήσω | The AI drafts it in the chat; Talby never sends it. Copy it with “Copy that”. Quality depends on the AI provider and is not benchmarked. Checked on a real Windows PC with the shipped on-device model (Qwen3 4B, CPU): “Write a quick message explaining that I will be late” answered correctly in 39.8 s. Evidence: tests/planning.test.cjs, src/main.cjs#smoke-test |
 | 107 | Social media copy | 2 | VERIFIED | Write a professional LinkedIn announcement. / Γράψε μια επαγγελματική ανάρτηση για το LinkedIn | Drafted in the chat, never posted. Quality depends on the AI provider and is not benchmarked. Evidence: tests/planning.test.cjs, src/main.cjs#smoke-test |

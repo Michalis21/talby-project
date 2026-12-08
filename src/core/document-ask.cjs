@@ -109,6 +109,7 @@ function documentPrompt(intent,file){
     const long=text.length>BUDGET,body=long?excerpts(text,BUDGET):text;
     return {type:'ai',fromDocument:true,document:name,
       text:`Summarize the document "${name}" ${intent.length?`in ${intent.length.unit==='word'?'at most ':''}${intent.length.count} ${intent.length.unit}${intent.length.count===1?'':'s'}`:'in a few short bullet points'}, in the language it is written in.${long?' The text below is excerpts taken from across the whole document (headings and the start of each paragraph).':''} ${dataRule('document')}\n\n${quoteUntrusted(body,{open:'"""',close:'"""'})}`,
+      ...(intent.length?.unit==='sentence'?{sentenceLimit:intent.length.count}:{}),
       ...(long?{note:`Note: ${name} is long (${size} characters), so this summary is based on excerpts from across the whole document, not every sentence.`}:{})};
   }
   const target=intent.language?LANGUAGES[intent.language]:greekShare(text)>0.4?'English':'Greek';
@@ -247,4 +248,12 @@ function briefPrompt(files){
     text:`Write one short brief that brings together the ${files.length} files below: a one-line overview, then the key points as bullet points, and name the file each point comes from in brackets. Use only what the files say. ${dataRule('document')}\n\n${parts.join('\n\n')}`,
     note:`Brief from ${files.map(f=>f.name).join(', ')}.`};
 }
-module.exports={tableFacts,analyzePrompt,briefPrompt,parseDocumentAsk,validateDocumentAsk,documentPrompt,documentPreview,documentCompare,diffLines,excerpts,BUDGET};
+// A small on-device model sometimes writes one sentence more than asked; keep the first N.
+function limitSentences(text,n){
+  const body=String(text||'').replace(/\s+/g,' ').trim();
+  const parts=body.match(/[^.!?…]+(?:[.!?…]+["”’)]*|$)/g)||[];
+  const sentences=parts.map(p=>p.trim()).filter(p=>/[\p{L}\p{N}]/u.test(p));
+  if(!Number.isInteger(n)||n<1||sentences.length<=n||/^\s*[-*•\d]/m.test(String(text)))return text;
+  return sentences.slice(0,n).join(' ');
+}
+module.exports={limitSentences,tableFacts,analyzePrompt,briefPrompt,parseDocumentAsk,validateDocumentAsk,documentPrompt,documentPreview,documentCompare,diffLines,excerpts,BUDGET};

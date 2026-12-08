@@ -129,3 +129,10 @@ test('a summary length is a length, not a folder',()=>{
   assert.equal(parseIntent('Summarize report.pdf in Projects').folder,'Projects');
   assert.match(documentPrompt({op:'summarize',length:{count:2,unit:'sentence'}},{name:'a.txt',text:'Hello there.'}).text,/in 2 sentences/);
 });
+test('a summary keeps to the number of sentences asked for',()=>{
+  const {limitSentences,documentPrompt}=require('../src/core/document-ask.cjs');
+  assert.equal(limitSentences('One. Two! Three?',2),'One. Two!');
+  assert.equal(limitSentences('One. Two.',2),'One. Two.');
+  assert.equal(limitSentences('- a\n- b',1),'- a\n- b');
+  assert.equal(documentPrompt({op:'summarize',length:{count:2,unit:'sentence'}},{name:'a.txt',text:'Hello there.'}).sentenceLimit,2);
+});
