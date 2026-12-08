@@ -48,9 +48,23 @@ Windows 11's built-in Voice Access is free, works offline and accepts "press Ent
 - Not yet verified on a real PC: the helper change compiles and runs only in the Windows CI and on Mike's PC (A-8).
 - Still behind Voice Access: "click <button name>" on any app without connecting the window first, and number overlays ("show numbers").
 
+## 2c. Round 7: the seven approved improvements (8 December 2026, night)
+
+Measured here: unit tests (`tests/key-press.test.cjs`, `dictionary-learning`, `undo-journal`, `dictation-context`, `meeting-notes`) and real-app checks in the Windows smoke run. Not yet tried on a real PC by a person (A-8).
+
+| Improvement | Closest competitor (advertised) | Where Talby is ahead | Where Talby is still behind |
+|---|---|---|---|
+| "Click Save" by name, "show numbers", "click 7" | Windows Voice Access (same commands) | Same commands plus answers, timers and files in one app; refuses system shortcuts and password fields | Voice Access also has "show grid" and mouse control |
+| Dictionary learns from corrections | Wispr Flow auto-adds words you correct | Learns on this PC from voice fixes ("replace cuban eighties with Kubernetes"), never everyday homophones, "forget the word …" | Flow also learns when you edit by hand with the keyboard; Talby only learns from voice corrections |
+| One "undo that" | Voice Access "undo that" sends Ctrl+Z to the app | Reverses Talby's own change (task, setting, volume, Wi-Fi, clipboard, files) only if nothing changed it since, and says what it can't undo | Can't undo a click or typing in another app itself (it tells you to say "press Ctrl+Z") |
+| Context-aware dictation | Wispr Flow context awareness (cloud dictation) | Names from the app in front, read on this PC and forgotten after each dictation; setting to turn off | Flow covers more apps and also adapts tone; Talby only fixes spellings |
+| "Done in 0.4 s" badge | None found | Every reply shows its measured time | — |
+| "Where's the share button?" | None found on Windows assistants | Rings the best matches in any app that shares controls with Windows, then "click 1" | Apps that draw their own controls (some games, Electron canvases) share nothing |
+| On-device meeting notes | Copilot and Gemini meeting notes run in the cloud, inside Teams/Meet | Transcribed on this PC, no audio saved, notes as a Word document; asks for everyone's consent first | Off until the consent wording is approved (B-10); mic only, so remote voices are heard only through speakers; no speaker names |
+
 ## 3. Where Talby is behind (honest)
 
 1. **Calendar and email**: Copilot reads both; Talby is blocked on Google app verification (owner action B-1).
-2. **Acting inside arbitrary apps** ("click the blue button"): ChatGPT's Computer Use does this; Talby only runs known actions. Deliberate for v1.0 safety, but a real gap.
+2. **Acting inside arbitrary apps**: Talby now clicks named controls and numbered controls in any app that shares them with Windows, but it can't see pixels ("click the blue button") the way ChatGPT's Computer Use does.
 3. **Answer quality**: a 4B on-device model is weaker than cloud GPT or Gemini. Optional OpenRouter sign-in narrows it; never benchmarked with real keys.
 4. **No hands-on competitor timing.** The next fair step is timing the same 10 tasks on one Windows PC with each app (owner action A-8).

@@ -1,50 +1,31 @@
 # Talby release-readiness master register
 
-Single source of truth for release readiness. Re-scored 08 December 2026 against r7.3 on GitHub (1.0.0-rc.47-dev.23). The CSV next to this file holds the same rows for sorting.
+Single source of truth for release readiness. Re-scored 08 December 2026 against PR 79 at 409a66a (Round 7). The CSV next to this file holds the same rows for sorting.
 
-**337 items.** Verified: 208, Implemented: 81, In progress: 5, Not started: 7, Blocked: 36.
+**337 items.** Verified: 214, Implemented: 76, In progress: 5, Not started: 6, Blocked: 36.
 
-**Readiness score:** 79% overall, 86% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 35, of which Blocked 9 (owner or guardian actions).
+**Readiness score:** 80% overall, 86% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 33, of which Blocked 9 (owner or guardian actions).
 
-**Proven (Verified only):** 62% (208 of 337) overall, 72% (91 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 70% (208 of 299) overall, 79% (91 of 115) for P0.
+**Proven (Verified only):** 64% (214 of 337) overall, 74% (93 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 72% (214 of 299) overall, 81% (93 of 115) for P0.
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
-| P0 | 91 | 23 | 3 | 0 | 9 |
-| P1 | 98 | 41 | 2 | 3 | 4 |
-| P2 | 19 | 17 | 0 | 4 | 23 |
+| P0 | 93 | 21 | 3 | 0 | 9 |
+| P1 | 101 | 38 | 2 | 3 | 4 |
+| P2 | 20 | 17 | 0 | 3 | 23 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
 
 Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.
 
-## Changes in this re-score (r7.3 on GitHub (1.0.0-rc.47-dev.23))
+## Changes in this re-score (PR 79 at 409a66a (Round 7))
 
-- AI-004: Implemented → Verified
-- AI-012: Implemented → Verified
-- SEC-009: Implemented → Verified
-- SEC-010: Verified → Implemented
-- UX-008: Verified → Implemented
-- UX-011: Verified → Implemented
-- CAT-A029: Implemented → Verified
-- CAT-A064: Implemented → Verified
-- CAT-A080: Implemented → Verified
-- CAT-A111: Implemented → Verified
-- CAT-A155: Implemented → Verified
-- CAT-A161: Implemented → Verified
-- CAT-A162: Implemented → Verified
-- CAT-A166: Implemented → Verified
-- CAT-A167: Implemented → Verified
-- CAT-A168: Implemented → Verified
-- CAT-A171: Implemented → Verified
-- CAT-A173: Implemented → Verified
-- CAT-A176: Implemented → Verified
-- CAT-A178: Implemented → Verified
-- CAT-A181: Implemented → Verified
-- CAT-A182: Implemented → Verified
-- CAT-A183: Implemented → Verified
-- CAT-A187: Not started → Verified
-- CAT-A188: Not started → Verified
+- CAT-A003: Implemented → Verified
+- CAT-A017: Implemented → Verified
+- CAT-A149: Implemented → Verified
+- CAT-A179: Implemented → Verified
+- CAT-A185: Implemented → Verified
+- CAT-A186: Not started → Verified
 
 ## Next steps (handoff, 8 Dec 2026)
 
@@ -278,7 +259,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 |---|---|---|---|---|---|---|---|
 | CAT-A001 | Activate Talby by wake phrase (e.g. "Hey Talby, wake up.") | P0 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | "Hey Talby" works locally but is a beta setting, off by default: it still misses in noisy rooms (noisy-room trial open). |
 | CAT-A002 | Activate by keyboard shortcut (e.g. "Open Talby.") | P0 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Ctrl+Shift+Space is registered at start; the live run used a test shortcut, so the real one still needs a live check. |
-| CAT-A003 | Start a listening session (e.g. "Start listening.") | P0 | Implemented | tests/speech-output.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Typing or saying “Start listening” opens the microphone the same way as the mic button. Needs voice turned on in Settings. |
+| CAT-A003 | Start a listening session (e.g. "Start listening.") | P0 | Verified | CI 8 Dec (voice-smoke, real app, shipped speech model, virtual microphone, Windows voices): "Start listening" opened the microphone and "What time is it?" was heard word for word and answered |  | Live run on Windows in EN and EL with permission prompt where relevant | Typing or saying “Start listening” opens the microphone the same way as the mic button. Needs voice turned on in Settings. |
 | CAT-A004 | Stop listening (e.g. "Stop listening.") | P0 | Verified | tests/command-language.test.cjs; registry: VERIFIED |  | Keep regression test green | Stops the local audio worker; covered by unit tests. |
 | CAT-A005 | Cancel the current operation (e.g. "Cancel that.") | P0 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Cancel that.” stopped a long answer in 0.0 s with no completed answer kept, and the next request answered (#61) |  | Live run on Windows in EN and EL with permission prompt where relevant | “Cancel that”, “Never mind”, “Forget it”, “Άκυρο” and “Ξέχνα το” cancel the running request and stop any reading aloud. Steps that already finished are not undone. |
 | CAT-A006 | Pause an ongoing operation (e.g. "Pause what you're doing.") | P0 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test): “Pause what you’re doing.” said while a two-step workflow runs pauses it after the first verified timer and keeps the second unsent (src/core/session-controls.cjs, tests/session-controls.test.cjs) |  | Live run on Windows in EN and EL with permission prompt where relevant | Workflow pause exists in the app (Pause button); spoken "pause what you're doing" is misrouted to the music player. |
@@ -292,7 +273,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A014 | Change the assistant's voice (e.g. "Use a female voice.") | P0 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test): “Use a female voice” picks and saves an installed female Windows voice (Microsoft Zira of 3 voices on windows-latest), read back from the saved profile |  | Live run on Windows in EN and EL with permission prompt where relevant | Chooses among the voices installed in Windows: next voice, female or male (by known voice names), or a voice by name. Plays a short sample. “List voices” shows the choices. |
 | CAT-A015 | Switch command and dictation modes (e.g. "Switch to dictation mode.") | P0 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Separate shortcuts: Ctrl+Shift+Space for commands, Ctrl+Shift+D for dictation. No spoken mode switch. |
 | CAT-A016 | Keep listening for a follow-up (e.g. "Keep listening for my next instruction.") | P0 | Implemented | “Keep listening for my next instruction”, “one more thing”, “keep the mic on” open the microphone for the next request (tests/session-controls.test.cjs) |  | Live run on Windows in EN and EL with permission prompt where relevant | Follow-up window (3–60 s) setting; spoken request not mapped. |
-| CAT-A017 | Handle interruptions (e.g. "Wait, stop.") | P0 | Implemented | tests/speech-output.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | “Wait, stop”, “Stop talking” and “Never mind” stop the current request or reading. A sentence that is half-spoken while Talby is still recording is handled when recording ends, not instantly. |
+| CAT-A017 | Handle interruptions (e.g. "Wait, stop.") | P0 | Verified | CI 8 Dec (voice-smoke): saying "Wait, stop." while a request ran stopped it and nothing was created |  | Live run on Windows in EN and EL with permission prompt where relevant | “Wait, stop”, “Stop talking” and “Never mind” stop the current request or reading. A sentence that is half-spoken while Talby is still recording is handled when recording ends, not instantly. |
 | CAT-A018 | Natural-language corrections to an instruction (e.g. "No, I meant Excel.") | P0 | Verified | Native smoke: “Set a timer for 5 minutes” then “Actually, make it 10 minutes” creates the corrected 10-minute timer. |  | Live run on Windows in EN and EL with permission prompt where relevant | “No, I meant Excel”, “Actually, make it 10 minutes”, “No, I meant 70” and “Όχι, εννοούσα Θεσσαλονίκη” re-read the previous request with the change and run it through the usual checks. The first action is not undone. If the change is unclear, Talby asks for the whole request. |
 
 ## Action: Apps and operating system
@@ -459,7 +440,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A146 | Overdue tasks (e.g. "Show me everything overdue.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), read back from the saved profile: “Show me everything overdue” answers from the saved tasks |  | Live run on Windows in EN and EL with permission prompt where relevant | Local tasks only. |
 | CAT-A147 | Prioritize tasks (e.g. "Which three tasks should I do first?") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), read back from the saved profile: “Which three tasks should I do first?” puts the task with a deadline first |  | Live run on Windows in EN and EL with permission prompt where relevant | Orders by a stated rule (overdue, then soonest deadline, then oldest added). It doesn't judge importance; the answer says so. |
 | CAT-A148 | Daily plan (e.g. "Organize my day based on my calendar and task list.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Plan my day” with saved tasks answered correctly in 18.5 s on the CI processor |  | Live run on Windows in EN and EL with permission prompt where relevant | Uses your Talby tasks and repeating reminders only; calendar events are not included until a calendar is connected (the reply says so). The AI is told not to invent events. Quality not benchmarked. |
-| CAT-A149 | Weekly plan (e.g. "Create a realistic plan for next week.") | P1 | Implemented | tests/planning.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | As #148, spread across the weekdays. |
+| CAT-A149 | Weekly plan (e.g. "Create a realistic plan for next week.") | P1 | Verified | CI 8 Dec (ai-smoke, real app with the exact on-device model): "Create a realistic plan for next week" placed every saved task on a weekday, 15.5 s; tests/planning.test.cjs |  | Live run on Windows in EN and EL with permission prompt where relevant | As #148, spread across the weekdays. |
 | CAT-A150 | Focus session on a task (e.g. "Help me focus on this assignment for 40 minutes.") | P1 | Verified | tests/everyday-utilities.test.cjs; tests/timers.test.cjs; registry: VERIFIED |  | Keep regression test green | A labelled timer. |
 | CAT-A151 | Daily briefing (e.g. "Give me a briefing of today's schedule, tasks, and important updates.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test): “Give me my daily briefing” builds today’s briefing from the saved tasks on this PC without AI, leaves out finished tasks and says calendar and email aren’t connected |  | Live run on Windows in EN and EL with permission prompt where relevant | Date, weather for your saved place, overdue and due tasks, today’s reminders and running timers, built on this PC without AI. Calendar and email are listed as not connected. Live Windows check pending. |
 
@@ -504,14 +485,14 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A176 | Professional document (e.g. "Create a polished document using these notes.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test, CI 8 Dec on 35d4724): “Create a polished document using these notes” saved a Word file containing the notes |  | Live run on Windows in EN and EL with permission prompt where relevant | Word (.docx) built on this PC from the AI's answer, with headings, lists and tables. Saved to a connected folder or through a Save dialog, read back to confirm, never overwriting. Opened with LibreOffice in testing; live Word check pending. |
 | CAT-A177 | Create a spreadsheet (e.g. "Turn this information into a structured spreadsheet.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder: “Turn report.csv into an Excel spreadsheet” saves a new .xlsx whose rows and SUM formulas are read back, and the CSV is unchanged |  | Live run on Windows in EN and EL with permission prompt where relevant | From a CSV/TSV in a connected folder Talby builds the .xlsx itself (no AI). From a description, the AI writes the table and Talby saves it. New file only, read back to confirm. Live Excel check pending. |
 | CAT-A178 | Spreadsheet with formulas (e.g. "Build a spreadsheet with working formulas and summary metrics.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test, CI 8 Dec on 35d4724): “Build a spreadsheet with working formulas and summary metrics” saved an .xlsx with real formulas |  | Live run on Windows in EN and EL with permission prompt where relevant | Total, Average, Min and Max rows use real SUM/AVERAGE/MIN/MAX formulas. Only a safe set of functions and plain cell references is written as formulas; links, web calls, DDE and other sheets are refused. Formulas computed correctly in LibreOffice; live Excel check pending. |
-| CAT-A179 | Analyze spreadsheet data (e.g. "Analyze this spreadsheet and identify important patterns.") | P1 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | CSV/TSV totals and folder reports; Excel read-only text. |
+| CAT-A179 | Analyze spreadsheet data (e.g. "Analyze this spreadsheet and identify important patterns.") | P1 | Verified | CI 8 Dec (ai-smoke, on-device model): "Analyze sales.csv and identify important patterns" named the March peak and February low with totals computed on the PC, 13.7 s; tests/head-to-head.test.cjs |  | Live run on Windows in EN and EL with permission prompt where relevant | CSV/TSV totals and folder reports; Excel read-only text. |
 | CAT-A180 | Charts from data (e.g. "Make a chart from sales.csv") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder, the new file decoded again from disk with Windows image code: “Make a chart from report.csv” saves a chart PNG of at least 600×300 beside the table |  | Live run on Windows in EN and EL with permission prompt where relevant | Bar chart from a CSV/TSV in a connected folder: a label column and up to 3 numeric columns, at most 24 bars, saved as a new PNG beside the file. Without a named data file Talby asks for one and never invents numbers. Rendering verified in Electron; live Windows check pending. |
 | CAT-A181 | Create a presentation (e.g. "Turn this research into a professional presentation.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test, CI 8 Dec on 35d4724): “Make a presentation about solar power for homes” saved a 10-slide PowerPoint deck |  | Live run on Windows in EN and EL with permission prompt where relevant | PowerPoint (.pptx) with a Talby-styled cover and one slide per section, built on this PC from the AI's outline. No images or speaker notes yet. Opened in LibreOffice; live PowerPoint check pending. |
 | CAT-A182 | Project roadmap (e.g. "Create a roadmap for this project.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test, CI 8 Dec on 35d4724): “Create a roadmap for this project” returned phased milestones in 31.7 s |  | Live run on Windows in EN and EL with permission prompt where relevant | Drafted as text in the chat (not a Gantt chart or file). Describe the project or ask about a file first. Quality not benchmarked. |
 | CAT-A183 | Notes into a project plan (e.g. "Convert these notes into tasks, owners, milestones, and dependencies.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test, CI 8 Dec on 35d4724): “Convert these notes into tasks, owners, milestones, and dependencies” kept every owner and the dependency in 20.1 s |  | Live run on Windows in EN and EL with permission prompt where relevant | Language model on pasted notes; no structured file. |
 | CAT-A184 | Market research report (e.g. "Research this market and produce a detailed report with evidence.") | P2 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test): “Research the electric scooter market and produce a detailed report with evidence” saves a cited Markdown report from live Wikipedia sources; no paid market data |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
-| CAT-A185 | Brief from multiple files (e.g. "Use these documents to create one consolidated project brief.") | P1 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Folder brief: up to eight notes into a cited PDF. |
-| CAT-A186 | Workflow across applications (e.g. "Review these project documents, update the project task list, and prepare a status report.") | P2 | Implemented | src/core/project-review.cjs (folder documents → action items added to Talby's tasks → Word status report saved in the folder), tests/head-to-head.test.cjs; real-app check added to ai-smoke (PR 79), Verified once it passes |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
+| CAT-A185 | Brief from multiple files (e.g. "Use these documents to create one consolidated project brief.") | P1 | Verified | CI 8 Dec (ai-smoke, on-device model): "Create one brief from meeting.txt and budget.txt" combined both files, 10.9 s; tests/head-to-head.test.cjs |  | Live run on Windows in EN and EL with permission prompt where relevant | Folder brief: up to eight notes into a cited PDF. |
+| CAT-A186 | Workflow across applications (e.g. "Review these project documents, update the project task list, and prepare a status report.") | P2 | Verified | CI 8 Dec (ai-smoke, on-device model): "Review the project documents, update my task list, and prepare a status report" read the folder, added the action item to tasks and saved Project status report.docx, 17.0 s; src/core/project-review.cjs |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A187 | Multi-step browser workflow (e.g. "Research these options, compare them, and prepare the final information in a document.") | P2 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test, CI 8 Dec on 35d4724): “Research Notion and Obsidian, compare them, and prepare the final information in a document” ran every step into one cited Word file (#69) |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A188 | Parallel subtasks (e.g. "Research the competitors, analyze the market, and prepare the presentation as separate workstreams.") | P2 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test, CI 8 Dec on 35d4724): “Research the competitors…, analyze the market, and prepare the presentation as separate workstreams” ran parallel workstreams into one deck (#69) |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A189 | Recurring scheduled task (e.g. "Every Monday at 9, give me my briefing") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), read back from the saved profile: “Every Monday at 9, give me my briefing” saves a schedule whose next run is Monday 09:00, and “Stop my briefing schedule” (new r7.3) stops it |  | Live run on Windows in EN and EL with permission prompt where relevant | Runs only requests that change nothing (briefings, weather, plans, questions and summaries), checked when saved and again before each run; anything that would delete, move, send or buy is refused. Runs while Talby is open and idle; a run more than 3 hours late is skipped. Up to 30. The AI has no access to project files unless you name a document. Live Windows check pending. |
