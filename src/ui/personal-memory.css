@@ -126,3 +126,5 @@
   .personal-tabs button { padding-inline: 4px; }
   .personal-metrics { gap: 8px; }
 }
+.memory-fact-edit{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}.memory-fact-edit small{opacity:.7;font-size:11px}.memory-fact-edit input{font:inherit;padding:6px 8px;border:1px solid var(--talby-line,#dfe1eb);border-radius:8px;background:transparent;color:inherit;min-width:0}
+.memory-facts{list-style:none;padding:0;margin:6px 0 0;display:grid;gap:4px}.memory-facts li{display:flex;justify-content:space-between;align-items:center;gap:10px}.memory-facts-title{margin:18px 0 4px}

@@ -532,7 +532,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       },32);
     };
     const localAnswer=async(fallbackReason)=>{
-      try{const spoken=await localEngine().ask(intent.text,history,signal,personal?.preferences,onText,{taskId,sessionId:usageSessionId,cloudFallback:Boolean(fallbackReason),fallbackReason});noteLocalUse();return spoken;}
+      try{const spoken=await localEngine().ask(intent.text,history,signal,{...personal?.preferences,facts:personal?.facts},onText,{taskId,sessionId:usageSessionId,cloudFallback:Boolean(fallbackReason),fallbackReason});noteLocalUse();return spoken;}
       catch(error){if(streamMessage){streamMessage.status='interrupted';streamMessage.revision++;streamMessage.updatedAt=Date.now();save();broadcast();if(error&&typeof error==='object')error.shownInterrupted=true;}throw error;}
       finally{clearTimeout(patchTimer);}
     };
@@ -1734,6 +1734,8 @@ app.whenReady().then(async()=>{
     else if(value.action==='preference')await personalMemory.setPreference(scope,value.key,value.value);
     else if(value.action==='undo')await personalMemory.undoPreference(scope);
     else if(value.action==='save-shortcut')await personalMemory.saveShortcut(scope,value);
+    else if(value.action==='remove-fact')await personalMemory.removeFact(scope,value.id);
+    else if(value.action==='save-fact')await personalMemory.saveFact(scope,value);
     else if(value.action==='remove-shortcut')await personalMemory.removeShortcut(scope,value.id);
     else if(value.action==='rollback-shortcut')await personalMemory.rollbackShortcut(scope,value.id);
     else if(value.action==='reject')await personalMemory.reject(scope,value.id);
