@@ -106,6 +106,22 @@ function parseClickCommand(input){
   if(/\b(?:window \d|current window|link (?:number )?\d|result)\b/.test(name))return null;
   return {type:'click',name,...(pick?{pick}:{})};
 }
+// "Show numbers" / "hide numbers" / "click 7" (after numbers are shown).
+function parseNumbersCommand(input){
+  if(typeof input!=='string')return null;
+  const s=input.replace(/[.!?]+$/,'').replace(/\s+/g,' ').trim().replace(/^(?:please )/,'');let m;
+  if(/^(?:show|display)(?: me)? (?:the )?numbers(?: here| on (?:this|the) (?:window|app|screen))?$|^number (?:the )?(?:buttons|controls)$|^δειξε (?:τους )?αριθμους$/.test(s))return {type:'numbers',op:'show'};
+  if(/^(?:hide|close|remove|clear|stop showing) (?:the )?numbers$|^κρυψε (?:τους )?αριθμους$/.test(s))return {type:'numbers',op:'hide'};
+  if((m=s.match(/^(?:(?:click|tap|press)(?: on)?(?: number)?|number) (\d{1,2})$|^(?:πατα|πατησε) (?:τον )?(?:αριθμο )?(\d{1,2})$/)))return {type:'numbers',op:'click',number:Number(m[1]||m[2])};
+  return null;
+}
+function validateNumbersStep(step){
+  if(!step||step.type!=='numbers')return null;
+  if(!['show','hide','click'].includes(step.op))throw new Error('Choose show, hide or click a number.');
+  const keys=Object.keys(step).filter(k=>!['type','op'].includes(k));
+  if(step.op==='click'){if(!Number.isInteger(step.number)||step.number<1||step.number>99||keys.some(k=>k!=='number'))throw new Error('Choose a number from 1 to 99.');return {type:'numbers',op:'click',number:step.number};}
+  if(keys.length)throw new Error('Invalid request.');return {type:'numbers',op:step.op};
+}
 function validateClickStep(step){
   if(!step||step.type!=='click')return null;
   const keys=Object.keys(step).filter(k=>k!=='type');
@@ -143,4 +159,4 @@ function describeKeys(step){
   return `Press ${pretty(a.combo)}${a.repeat>1?` ${a.repeat} times`:''}`;
 }
 
-module.exports={parseClickCommand,validateClickStep,parseKeyCommand,validateKeyStep,keyCodes,describeKeys,KEYS,MODIFIERS,MAX_REPEAT};
+module.exports={parseNumbersCommand,validateNumbersStep,parseClickCommand,validateClickStep,parseKeyCommand,validateKeyStep,keyCodes,describeKeys,KEYS,MODIFIERS,MAX_REPEAT};

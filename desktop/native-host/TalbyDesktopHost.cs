@@ -318,7 +318,38 @@ internal static class TalbyDesktopHost {
     // items, check boxes and list items whose visible name matches what was said. Several matches are
     // listed back instead of guessing; protected windows, sign-in screens and Talby itself are refused.
     static string Fold(string text){if(String.IsNullOrEmpty(text))return "";var d=text.Normalize(NormalizationForm.FormD);var b=new StringBuilder();foreach(char c in d){if(CharUnicodeInfo.GetUnicodeCategory(c)==UnicodeCategory.NonSpacingMark)continue;b.Append(Char.IsLetterOrDigit(c)?Char.ToLowerInvariant(c):' ');}return Regex.Replace(b.ToString(),"\\s+"," ").Trim();}
+    static AndCondition ClickableCondition(){return new AndCondition(new PropertyCondition(AutomationElement.IsEnabledProperty,true),new PropertyCondition(AutomationElement.IsOffscreenProperty,false),new OrCondition(new Condition[]{
+            new PropertyCondition(AutomationElement.IsInvokePatternAvailableProperty,true),new PropertyCondition(AutomationElement.IsTogglePatternAvailableProperty,true),new PropertyCondition(AutomationElement.IsSelectionItemPatternAvailableProperty,true)}));}
+    // "Show numbers": every clickable control in the app in front, with its place on screen (physical pixels).
+    static object ClickRef(Dictionary<string,object> request){
+        string key=Str(request,"ref",200);if(!Regex.IsMatch(key,"^-?[0-9]{1,10}(\\.-?[0-9]{1,10}){0,15}$"))throw new Failure("request","Invalid control.");
+        string handle=Str(request,"handle",16);if(!Regex.IsMatch(handle,"^[0-9A-Fa-f]{1,16}$"))throw new Failure("request","Invalid window.");
+        IntPtr window=GetForegroundWindow();if(window.ToInt64().ToString("X",CultureInfo.InvariantCulture)!=handle.ToUpperInvariant())throw new Failure("focus_changed","A different window is in front now. Say “show numbers” again.");
+        var described=Describe(window);string[] parts=key.Split('.');var id=new int[parts.Length];for(int i=0;i<parts.Length;i++)id[i]=Int32.Parse(parts[i],NumberStyles.AllowLeadingSign,CultureInfo.InvariantCulture);
+        var root=AutomationElement.FromHandle(window);var element=root==null?null:root.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.RuntimeIdProperty,id));
+        if(element==null)throw new Failure("stale","That control has gone. Say “show numbers” again.");
+        var info=element.Current;if(!info.IsEnabled)throw new Failure("disabled","That control is turned off right now, so nothing was clicked.");if(info.IsPassword)throw new Failure("password","Talby doesn't click in password fields.");
+        string kind=info.ControlType.ProgrammaticName.Replace("ControlType.","");object pattern;
+        if(element.TryGetCurrentPattern(InvokePattern.Pattern,out pattern)){SideEffectStarted=true;((InvokePattern)pattern).Invoke();return new {window=described,clicked=String.IsNullOrEmpty(info.Name)?kind:info.Name,kind=kind,verified=false};}
+        if(element.TryGetCurrentPattern(TogglePattern.Pattern,out pattern)){var t=(TogglePattern)pattern;var before=t.Current.ToggleState;SideEffectStarted=true;t.Toggle();var after=t.Current.ToggleState;return new {window=described,clicked=String.IsNullOrEmpty(info.Name)?kind:info.Name,kind=kind,verified=after!=before,state=after==ToggleState.On?"On":after==ToggleState.Off?"Off":"Mixed"};}
+        if(element.TryGetCurrentPattern(SelectionItemPattern.Pattern,out pattern)){var item=(SelectionItemPattern)pattern;SideEffectStarted=true;item.Select();return new {window=described,clicked=String.IsNullOrEmpty(info.Name)?kind:info.Name,kind=kind,verified=item.Current.IsSelected,state="Selected"};}
+        throw new Failure("unsupported","Talby can't click that control.");
+    }
+    static object ListFront(Dictionary<string,object> request){
+        int talby=0;object rawTalby;if(request.TryGetValue("talbyPid",out rawTalby)&&rawTalby is int)talby=(int)rawTalby;
+        IntPtr window=GetForegroundWindow();var described=Describe(window);
+        if((int)described["pid"]==talby)throw new Failure("talby","Click into the app you want first, then say “show numbers”.");
+        var root=AutomationElement.FromHandle(window);if(root==null)throw new Failure("unreadable","Windows did not share this window's contents.");
+        var items=new List<object>();int scanned=0;
+        foreach(AutomationElement e in root.FindAll(TreeScope.Descendants,ClickableCondition())){
+            if(++scanned>2000||items.Count>=99)break;
+            try{var c=e.Current;if(c.IsPassword)continue;var r=c.BoundingRectangle;if(r.IsEmpty||r.Width<4||r.Height<4)continue;
+                items.Add(new {@ref=String.Join(".",Array.ConvertAll(e.GetRuntimeId(),i=>i.ToString(CultureInfo.InvariantCulture))),name=(c.Name??"").Length>80?c.Name.Substring(0,80):(c.Name??""),kind=c.ControlType.ProgrammaticName.Replace("ControlType.",""),bounds=new {x=(int)r.X,y=(int)r.Y,width=(int)r.Width,height=(int)r.Height}});}catch{}
+        }
+        return new {window=described,items=items};
+    }
     static object ClickFront(Dictionary<string,object> request){
+        if(request.ContainsKey("ref"))return ClickRef(request);
         string wanted=Fold(Str(request,"name",80));if(wanted.Length==0)throw new Failure("request","Say the name of the button to click.");
         int pick=0;object rawPick;if(request.TryGetValue("pick",out rawPick)){if(!(rawPick is int)||(int)rawPick<1||(int)rawPick>9)throw new Failure("request","Choose 1 to 9.");pick=(int)rawPick;}
         int talby=0;object rawTalby;if(request.TryGetValue("talbyPid",out rawTalby)&&rawTalby is int)talby=(int)rawTalby;
@@ -351,10 +382,11 @@ internal static class TalbyDesktopHost {
         if(action=="probe-app")return ProbeApp(request);
         if(action=="locate-app")return LocateApp(request);
         if(action=="launch-package")return LaunchPackage(request);
-        if(action=="version")return new { protocol=1,platform="windows-x64",capabilities=new[]{"windows","geometry","focus","position","app-registration","app-launch","read","controls","click-front"} };
+        if(action=="version")return new { protocol=1,platform="windows-x64",capabilities=new[]{"windows","geometry","focus","position","app-registration","app-launch","read","controls","click-front","list-front"} };
         if(action=="display"){var display=ActiveDisplay();return new { device=display.Device,workArea=Bounds(display.Work) };}
         if(action=="foreground")return new { window=Describe(GetForegroundWindow()) };
         if(action=="click-front")return ClickFront(request);
+        if(action=="list-front")return ListFront(request);
         if(action=="check"){
             object supplied;if(!request.TryGetValue("windows",out supplied))throw new Failure("request","Choose connected windows to check.");var entries=supplied as object[];if(entries==null||entries.Length>12)throw new Failure("request","Too many connected windows.");var results=new List<object>();
             foreach(object entry in entries){var item=Obj(entry);string id=Str(item,"id",36);Guid parsed;if(!Guid.TryParse(id,out parsed))throw new Failure("request","Invalid window connection.");try{var checkTarget=Obj(item["target"]);var checkedWindow=Verify(checkTarget);if(GetProp(Handle(checkTarget),Property(item))!=new IntPtr(1))throw new Failure("expired","Window access ended.");results.Add(new {id=id,available=true,window=checkedWindow});}catch{results.Add(new {id=id,available=false});}}

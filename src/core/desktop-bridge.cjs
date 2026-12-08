@@ -65,6 +65,18 @@ class DesktopBridge extends EventEmitter {
     if(!text(data?.clicked,120))throw new Error('Windows did not confirm the click.');
     return {window,clicked:data.clicked,kind:text(data.kind,40)?data.kind:'Control',verified:data.verified===true,...(typeof data.state==='string'?{state:data.state.slice(0,20)}:{})};
   }
+  // "Show numbers": clickable controls of the app in front with their screen rectangles (physical pixels).
+  async listFront({talbyPid,signal}={}){
+    const data=await this.#call({action:'list-front',...(talbyPid?{talbyPid}:{})},{signal});const window=cleanWindow(data?.window);
+    const items=(Array.isArray(data?.items)?data.items:[]).slice(0,99).filter(i=>text(i?.ref,200)&&/^-?\d{1,10}(?:\.-?\d{1,10}){0,15}$/.test(i.ref)).map(i=>{try{return {ref:i.ref,name:typeof i.name==='string'?i.name.slice(0,80):'',kind:text(i.kind,40)?i.kind:'Control',bounds:bounds(i.bounds)};}catch{return null;}}).filter(Boolean);
+    return {window,items};
+  }
+  async clickRef(ref,handle,{signal}={}){
+    if(!text(ref,200)||!/^-?\d{1,10}(?:\.-?\d{1,10}){0,15}$/.test(ref)||!text(handle,16)||!/^[A-Fa-f0-9]+$/.test(handle))throw Object.assign(new Error('Say “show numbers” again.'),{notStarted:true});
+    const data=await this.#call({action:'click-front',ref,handle},{signal,mutating:true});
+    if(!text(data?.clicked,120))throw new Error('Windows did not confirm the click.');
+    return {window:cleanWindow(data?.window),clicked:data.clicked,kind:text(data.kind,40)?data.kind:'Control',verified:data.verified===true,...(typeof data.state==='string'?{state:data.state.slice(0,20)}:{})};
+  }
   async rememberForeground(signal){if(!this.enabled)return;const generation=this.#generation;try{const data=await this.#call({action:'foreground'},{signal}),window=cleanWindow(data?.window);if(generation===this.#generation&&this.enabled&&this.#scope===this.scope()&&window.pid!==process.pid)this.#rememberedIndex=this.#matching(window)?.index??null;}catch{if(generation===this.#generation)this.#rememberedIndex=null;}}
   async currentIndex(signal){this.#assertEnabled();const data=await this.#call({action:'foreground'},{signal}),window=cleanWindow(data?.window);this.#assertEnabled();const index=window.pid===process.pid?this.#rememberedIndex:this.#matching(window)?.index;if(!index)throw new Error('The current window is not connected. Choose it in Access & extensions, or use a connected window number.');this.#grant(index);return index;}
   async #operate(index,action,args,signal){

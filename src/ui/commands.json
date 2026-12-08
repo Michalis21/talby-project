@@ -72,6 +72,14 @@
     "offline": true
   },
   {
+    "id": "numbers",
+    "title": "Show numbers to click",
+    "example": "Show numbers",
+    "greek": "Δείξε αριθμούς",
+    "permission": "Read and click controls in the app in front",
+    "offline": true
+  },
+  {
     "id": "recycle-bin",
     "title": "Open the Recycle Bin",
     "example": "Open the Recycle Bin",

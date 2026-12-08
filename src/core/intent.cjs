@@ -35,7 +35,7 @@ const {parseSpotifyLookup,parseSpotifyFollowup,spotifyQuery,mediaActions}=requir
 const {appNames,appKey}=require('./app-catalog.cjs');
 const {webAddress,knownFolder,plausibleAppName,KNOWN_FOLDERS}=require('./open-anything.cjs');
 const {parseEverydayExtras,validateEverydayStep}=require('./everyday-extras.cjs');
-const {parseKeyCommand,validateKeyStep,parseClickCommand,validateClickStep}=require('./key-press.cjs');
+const {parseKeyCommand,validateKeyStep,parseClickCommand,validateClickStep,parseNumbersCommand,validateNumbersStep}=require('./key-press.cjs');
 const WEBSITES = Object.freeze({youtube:'https://www.youtube.com/', 'youtube analytics':'https://studio.youtube.com/', spotify:'https://open.spotify.com/', google:'https://www.google.com/', gmail:'https://mail.google.com/', calendar:'https://calendar.google.com/', notion:'https://www.notion.so/',
   // Everyday sites people open by name. Apps that also have a website (Discord, Teams…) open the installed app first.
   reddit:'https://www.reddit.com/',netflix:'https://www.netflix.com/',amazon:'https://www.amazon.com/',wikipedia:'https://www.wikipedia.org/','google maps':'https://www.google.com/maps',
@@ -254,6 +254,7 @@ function parseIntent(raw) {
   if(/^(?:mute|turn off|disable|stop)(?: the| my)? (?:microphone|mic|voice|listening)$|^(?:κλεισε|απενεργοποιησε)(?: το)? μικροφωνο$/.test(s))return {type:'mic-off'};
   const extra=parseEverydayExtras(s,{durationNumbers});if(extra)return extra.type==='clarify'?extra:extra.type==='system'?extra:validateEverydayStep(extra);
   const keys=parseKeyCommand(s);if(keys)return keys.type==='clarify'?keys:validateKeyStep(keys);
+  const numbers=parseNumbersCommand(s);if(numbers)return validateNumbersStep(numbers);
   const click=parseClickCommand(s);if(click)return validateClickStep(click);
   // "Wake me up in an hour" is a reminder with a duration, not a clock alarm.
   // "Show me my pictures": a standard folder, only with "my" so "show me pictures of cats" stays a question.
@@ -369,6 +370,7 @@ function validatePlanStep(step) {
   const everydayStep=validateEverydayStep(step);if(everydayStep)return everydayStep;
   const keyStep=validateKeyStep(step);if(keyStep)return keyStep;
   const clickStep=validateClickStep(step);if(clickStep)return clickStep;
+  const numbersStep=validateNumbersStep(step);if(numbersStep)return numbersStep;
   if(step.type==='address'&&typeof step.host==='string'){const a=webAddress(step.url||'');if(!a||a.host!==step.host||Object.keys(step).some(k=>!['type','host','url'].includes(k)))throw new Error('This web address is not valid.');return {type:'address',host:a.host,url:a.url};}
   if(step.type==='known-folder'&&Object.hasOwn(KNOWN_FOLDERS,step.folder)&&Object.keys(step).length===2)return {type:'known-folder',folder:step.folder};
   if(step.type==='start-app'&&typeof step.name==='string'&&plausibleAppName(step.name)&&Object.keys(step).length===2)return {type:'start-app',name:step.name.trim().slice(0,40)};

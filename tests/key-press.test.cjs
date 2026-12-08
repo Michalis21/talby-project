@@ -41,3 +41,11 @@ test('click a button by name in the app in front',()=>{
   assert.equal(parseClickCommand('click it'),null);assert.equal(parseClickCommand('press play'),null);
   assert.throws(()=>validateClickStep({type:'click',name:'x',pick:10}));assert.throws(()=>validateClickStep({type:'click',name:''}));
 });
+test('show numbers, click a number, hide numbers',()=>{
+  const {validateNumbersStep}=require('../src/core/key-press.cjs');
+  assert.deepEqual(route('Show numbers'),{route:'local',type:'numbers',op:'show'});
+  assert.deepEqual(route('Hide numbers'),{route:'local',type:'numbers',op:'hide'});
+  assert.deepEqual(route('Click 7'),{route:'local',type:'numbers',op:'click',number:7});
+  assert.equal(route('Number 12').number,12);assert.notEqual(route('7').type,'numbers');
+  assert.throws(()=>validateNumbersStep({type:'numbers',op:'click',number:100}));assert.throws(()=>validateNumbersStep({type:'numbers',op:'show',number:1}));
+});

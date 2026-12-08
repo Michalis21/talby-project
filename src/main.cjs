@@ -721,6 +721,22 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
         openUrl:url=>launch(()=>shell.openExternal(url)),
         listWindows:systemHost?async()=>((await systemHost.call({action:'apps'},{signal,timeout:3000}))?.windows||[]):undefined},{signal});
     }
+    // "Show numbers" then "click 7": numbered badges over the app in front, in a window that never takes clicks.
+    if(intent.type==='numbers'){
+      if(intent.op==='hide'){const was=!!numberOverlay;hideNumbers();return {message:was?'Numbers hidden.':'No numbers are showing.',kind:'window',evidence:{state:'unchanged',method:'uia-read'}};}
+      if(!desktopBridge||process.platform!=='win32')throw Object.assign(new Error('Numbers need Talby on Windows.'),{notStarted:true});
+      checkPermission?.();signal.throwIfAborted();
+      if(intent.op==='show'){runtime.set('executing','Finding what you can click…');
+        const {window:w,items}=await desktopBridge.listFront({talbyPid:process.pid,signal});
+        if(!items.length)throw Object.assign(new Error('This window doesn’t share any clickable controls with Windows. Try “click” with the button’s name.'),{notStarted:true});
+        showNumbers(w,items);const app=require('./core/window-control.cjs').labelFor(w.app)||w.app;
+        return {message:`Showing ${items.length} numbers in ${app}. Say “click” and a number, for example “click 3”. Say “hide numbers” to clear them.`,kind:'window',evidence:{state:'unchanged',method:'uia-read'}};}
+      const shown=numberOverlay;if(!shown)throw Object.assign(new Error('Say “show numbers” first, then “click” and a number.'),{notStarted:true});
+      const item=shown.items[intent.number-1];if(!item)throw Object.assign(new Error(`There’s no number ${intent.number}. The numbers go up to ${shown.items.length}.`),{notStarted:true});
+      hideNumbers();runtime.set('executing',`Clicking ${intent.number}…`);
+      const r=await desktopBridge.clickRef(item.ref,shown.window.handle,{signal});
+      return {message:`Clicked ${intent.number} (“${r.clicked}”).${r.state?` It’s now ${r.state.toLowerCase()}.`:''}`,kind:'window',evidence:r.verified?{state:'verified',method:'uia-read-back'}:{state:'handoff',method:'uia-invoke'}};
+    }
     // "Click Save": the named control in the app in front (TalbyDesktopHost, UI Automation).
     if(intent.type==='click'){
       if(!desktopBridge||process.platform!=='win32')throw Object.assign(new Error('Clicking needs Talby on Windows.'),{notStarted:true});
@@ -1084,6 +1100,22 @@ async function projectReview(intent,scope){
     return {...next,note:`Reviewed ${files.length} document${files.length===1?'':'s'}${found.length>MAX_FILES?` (the first ${MAX_FILES} of ${found.length})`:''}: ${files.map(f=>f.name).join(', ')}. ${added}`};
   }catch(error){return {type:'clarify',message:controller.signal.aborted?'Reading the project documents took too long.':String(error?.message||'The project documents couldn’t be read.'),clarification:{kind:'command'}};}
   finally{clearTimeout(timer);}
+}
+// The number overlay: a transparent, click-through window over the app in front. UI Automation gives
+// physical pixels; Electron places windows in DIPs, so each rectangle is converted per display.
+let numberOverlay=null;
+function hideNumbers(){if(!numberOverlay)return;clearTimeout(numberOverlay.timer);const w=numberOverlay.win;numberOverlay=null;if(w&&!w.isDestroyed())w.destroy();}
+function showNumbers(target,items){
+  hideNumbers();
+  const toDip=r=>process.platform==='win32'&&screen.screenToDipRect?screen.screenToDipRect(null,r):r;
+  const area=toDip(target.bounds),rects=items.map(i=>toDip(i.bounds));
+  const win=new BrowserWindow({x:Math.round(area.x),y:Math.round(area.y),width:Math.max(1,Math.round(area.width)),height:Math.max(1,Math.round(area.height)),transparent:true,frame:false,focusable:false,skipTaskbar:true,resizable:false,hasShadow:false,alwaysOnTop:true,show:false,webPreferences:{javascript:false,sandbox:true,contextIsolation:true}});
+  win.setAlwaysOnTop(true,'screen-saver');win.setIgnoreMouseEvents(true);
+  const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
+  const badges=rects.map((r,i)=>`<b style="left:${Math.max(0,Math.round(r.x-area.x))}px;top:${Math.max(0,Math.round(r.y-area.y))}px" title="${esc(items[i].name)}">${i+1}</b>`).join('');
+  const html=`<!doctype html><meta charset="utf-8"><style>html,body{margin:0;background:transparent;overflow:hidden}b{position:absolute;min-width:18px;padding:1px 5px;border-radius:9px;background:#1f3a2a;color:#fff;font:600 12px/16px Segoe UI,sans-serif;text-align:center;box-shadow:0 0 0 2px #f3efe2}@media (forced-colors:active){b{background:Highlight;color:HighlightText;box-shadow:none;border:1px solid CanvasText}}</style><body>${badges}</body>`;
+  win.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(html)).then(()=>{if(!win.isDestroyed())win.showInactive();}).catch(()=>{});
+  numberOverlay={win,window:target,items,timer:setTimeout(hideNumbers,60000)};
 }
 async function documentRequest(intent,scope){
   if(!scope||!folderAccess)return {type:'clarify',message:'Wait for a verified profile before using connected folders.',clarification:{kind:'command'}};
