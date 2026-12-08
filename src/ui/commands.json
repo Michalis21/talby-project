@@ -64,6 +64,14 @@
     "offline": true
   },
   {
+    "id": "click",
+    "title": "Click a button by name",
+    "example": "Click Save",
+    "greek": "Πάτα το κουμπί Αποθήκευση",
+    "permission": "Click in the app in front",
+    "offline": true
+  },
+  {
     "id": "recycle-bin",
     "title": "Open the Recycle Bin",
     "example": "Open the Recycle Bin",

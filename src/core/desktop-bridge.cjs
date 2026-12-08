@@ -54,6 +54,17 @@ class DesktopBridge extends EventEmitter {
   }
   refresh(){return this.#exclusive(()=>this.#refresh());}
   #matching(window){return [...this.#grants.values()].find(g=>g.expiresAt>this.now()&&['handle','pid','started','className'].every(k=>g.window[k]===window[k]));}
+  // "Click Save" in the app in front (no connected window needed, like Windows Voice Access).
+  // Returns {clicked, kind, window} or {choices:[{name,kind}], total} when several controls match.
+  async clickFront(name,{pick,talbyPid,signal}={}){
+    if(typeof name!=='string'||!name.trim()||name.length>80)throw Object.assign(new Error('Say the name of the button to click.'),{notStarted:true});
+    if(pick!==undefined&&!(Number.isInteger(pick)&&pick>=1&&pick<=9))throw Object.assign(new Error('Choose 1 to 9.'),{notStarted:true});
+    const data=await this.#call({action:'click-front',name:name.trim(),...(pick?{pick}:{}),...(talbyPid?{talbyPid}:{})},{signal,mutating:true});
+    const window=cleanWindow(data?.window);
+    if(Array.isArray(data?.choices)){const choices=data.choices.slice(0,9).filter(c=>text(c?.name,120)).map(c=>({name:c.name,kind:text(c.kind,40)?c.kind:'Control'}));return {window,choices,total:Number.isSafeInteger(data.total)?data.total:choices.length};}
+    if(!text(data?.clicked,120))throw new Error('Windows did not confirm the click.');
+    return {window,clicked:data.clicked,kind:text(data.kind,40)?data.kind:'Control',verified:data.verified===true,...(typeof data.state==='string'?{state:data.state.slice(0,20)}:{})};
+  }
   async rememberForeground(signal){if(!this.enabled)return;const generation=this.#generation;try{const data=await this.#call({action:'foreground'},{signal}),window=cleanWindow(data?.window);if(generation===this.#generation&&this.enabled&&this.#scope===this.scope()&&window.pid!==process.pid)this.#rememberedIndex=this.#matching(window)?.index??null;}catch{if(generation===this.#generation)this.#rememberedIndex=null;}}
   async currentIndex(signal){this.#assertEnabled();const data=await this.#call({action:'foreground'},{signal}),window=cleanWindow(data?.window);this.#assertEnabled();const index=window.pid===process.pid?this.#rememberedIndex:this.#matching(window)?.index;if(!index)throw new Error('The current window is not connected. Choose it in Access & extensions, or use a connected window number.');this.#grant(index);return index;}
   async #operate(index,action,args,signal){

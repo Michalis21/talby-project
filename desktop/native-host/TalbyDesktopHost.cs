@@ -314,14 +314,47 @@ internal static class TalbyDesktopHost {
         throw new Failure("request","Choose click, toggle, select, expand or type.");
     }
 
+    // "Click Save" in the app in front, like Windows Voice Access: only buttons, links, tabs, menu
+    // items, check boxes and list items whose visible name matches what was said. Several matches are
+    // listed back instead of guessing; protected windows, sign-in screens and Talby itself are refused.
+    static string Fold(string text){if(String.IsNullOrEmpty(text))return "";var d=text.Normalize(NormalizationForm.FormD);var b=new StringBuilder();foreach(char c in d){if(CharUnicodeInfo.GetUnicodeCategory(c)==UnicodeCategory.NonSpacingMark)continue;b.Append(Char.IsLetterOrDigit(c)?Char.ToLowerInvariant(c):' ');}return Regex.Replace(b.ToString(),"\\s+"," ").Trim();}
+    static object ClickFront(Dictionary<string,object> request){
+        string wanted=Fold(Str(request,"name",80));if(wanted.Length==0)throw new Failure("request","Say the name of the button to click.");
+        int pick=0;object rawPick;if(request.TryGetValue("pick",out rawPick)){if(!(rawPick is int)||(int)rawPick<1||(int)rawPick>9)throw new Failure("request","Choose 1 to 9.");pick=(int)rawPick;}
+        int talby=0;object rawTalby;if(request.TryGetValue("talbyPid",out rawTalby)&&rawTalby is int)talby=(int)rawTalby;
+        IntPtr window=GetForegroundWindow();var described=Describe(window);
+        if((int)described["pid"]==talby)throw new Failure("talby","Click into the app you want first, then say it by voice.");
+        var root=AutomationElement.FromHandle(window);if(root==null)throw new Failure("unreadable","Windows did not share this window's contents.");
+        var clickable=new OrCondition(new Condition[]{
+            new PropertyCondition(AutomationElement.IsInvokePatternAvailableProperty,true),
+            new PropertyCondition(AutomationElement.IsTogglePatternAvailableProperty,true),
+            new PropertyCondition(AutomationElement.IsSelectionItemPatternAvailableProperty,true)});
+        var found=root.FindAll(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.IsEnabledProperty,true),new PropertyCondition(AutomationElement.IsOffscreenProperty,false),clickable));
+        var exact=new List<AutomationElement>();var partial=new List<AutomationElement>();int scanned=0;
+        foreach(AutomationElement e in found){if(++scanned>2000)break;string name;try{name=Fold(e.Current.Name);}catch{continue;}if(name.Length==0||name.Length>120)continue;
+            if(name==wanted)exact.Add(e);else if((" "+name+" ").Contains(" "+wanted+" "))partial.Add(e);}
+        var matches=exact.Count>0?exact:partial;
+        if(matches.Count==0)throw new Failure("not_found","I couldn't find a button called that in this window.");
+        if(matches.Count>1&&pick==0){var names=new List<object>();for(int i=0;i<matches.Count&&i<9;i++){var c=matches[i].Current;names.Add(new {name=c.Name,kind=c.ControlType.ProgrammaticName.Replace("ControlType.","")});}return new {window=described,choices=names,total=matches.Count};}
+        if(pick>matches.Count)throw new Failure("request","There aren't that many matches.");
+        var element=matches[pick>0?pick-1:0];var info=element.Current;object pattern;
+        if(info.IsPassword)throw new Failure("password","Talby doesn't click in password fields.");
+        string kind=info.ControlType.ProgrammaticName.Replace("ControlType.","");
+        if(element.TryGetCurrentPattern(InvokePattern.Pattern,out pattern)){SideEffectStarted=true;((InvokePattern)pattern).Invoke();return new {window=described,clicked=info.Name,kind=kind,verified=false};}
+        if(element.TryGetCurrentPattern(TogglePattern.Pattern,out pattern)){var t=(TogglePattern)pattern;var before=t.Current.ToggleState;SideEffectStarted=true;t.Toggle();var after=t.Current.ToggleState;return new {window=described,clicked=info.Name,kind=kind,verified=after!=before,state=after==ToggleState.On?"On":after==ToggleState.Off?"Off":"Mixed"};}
+        if(element.TryGetCurrentPattern(SelectionItemPattern.Pattern,out pattern)){var item=(SelectionItemPattern)pattern;SideEffectStarted=true;item.Select();return new {window=described,clicked=info.Name,kind=kind,verified=item.Current.IsSelected,state="Selected"};}
+        throw new Failure("unsupported","Talby can't click that control.");
+    }
+
     static object Execute(Dictionary<string,object> request){
         string action=Str(request,"action",24);
         if(action=="probe-app")return ProbeApp(request);
         if(action=="locate-app")return LocateApp(request);
         if(action=="launch-package")return LaunchPackage(request);
-        if(action=="version")return new { protocol=1,platform="windows-x64",capabilities=new[]{"windows","geometry","focus","position","app-registration","app-launch","read","controls"} };
+        if(action=="version")return new { protocol=1,platform="windows-x64",capabilities=new[]{"windows","geometry","focus","position","app-registration","app-launch","read","controls","click-front"} };
         if(action=="display"){var display=ActiveDisplay();return new { device=display.Device,workArea=Bounds(display.Work) };}
         if(action=="foreground")return new { window=Describe(GetForegroundWindow()) };
+        if(action=="click-front")return ClickFront(request);
         if(action=="check"){
             object supplied;if(!request.TryGetValue("windows",out supplied))throw new Failure("request","Choose connected windows to check.");var entries=supplied as object[];if(entries==null||entries.Length>12)throw new Failure("request","Too many connected windows.");var results=new List<object>();
             foreach(object entry in entries){var item=Obj(entry);string id=Str(item,"id",36);Guid parsed;if(!Guid.TryParse(id,out parsed))throw new Failure("request","Invalid window connection.");try{var checkTarget=Obj(item["target"]);var checkedWindow=Verify(checkTarget);if(GetProp(Handle(checkTarget),Property(item))!=new IntPtr(1))throw new Failure("expired","Window access ended.");results.Add(new {id=id,available=true,window=checkedWindow});}catch{results.Add(new {id=id,available=false});}}

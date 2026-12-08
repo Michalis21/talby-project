@@ -88,6 +88,32 @@ function parseKeyCommand(input){
   return null;
 }
 
+// "Click Save", "press the Send button", "tap OK", "click Save 2" / "click the second Save".
+const ORDINAL={first:1,second:2,third:3,fourth:4,fifth:5,'1st':1,'2nd':2,'3rd':3};
+const KINDS='button|link|tab|checkbox|check box|menu item|menu|option|item|icon|box|πλήκτρο|κουμπι';
+function parseClickCommand(input){
+  if(typeof input!=='string')return null;
+  const s=input.replace(/[.!?]+$/,'').replace(/\s+/g,' ').trim().replace(/^(?:please )/,'').replace(/ please$/,'');
+  let m=s.match(new RegExp(`^(?:click|tap|hit|press|push|select)(?: on)?(?: the)?(?: (first|second|third|fourth|fifth|1st|2nd|3rd))? (.+?)(?: (?:${KINDS}))?(?: ([1-9]))?$`));
+  let greek=false;
+  if(!m){m=s.match(/^(?:πατα|πατησε|κανε κλικ (?:στο|στη|στην))(?: (?:το|τη|την))?(?: κουμπι)? (.+)$/);greek=!!m;}
+  if(!m)return null;
+  const name=(greek?m[1]:m[2]).replace(/^["“]|["”]$/g,'').trim(),pick=greek?undefined:(m[3]?Number(m[3]):ORDINAL[m[1]]);
+  const press=/^(?:press|push|hit)\b/.test(s);
+  // "press enter" and other keys belong to key presses; "press play" alone is a media key elsewhere.
+  if(press&&!new RegExp(`(?: (?:${KINDS}))$`).test(s.replace(/ [1-9]$/,'')))return null;
+  if(!name||name.length>80||/^(?:it|that|this|here|there|me|control \d+|item \d+|all|everything)$/.test(name))return null;
+  if(/\b(?:window \d|current window|link (?:number )?\d|result)\b/.test(name))return null;
+  return {type:'click',name,...(pick?{pick}:{})};
+}
+function validateClickStep(step){
+  if(!step||step.type!=='click')return null;
+  const keys=Object.keys(step).filter(k=>k!=='type');
+  if(typeof step.name!=='string'||!step.name.trim()||step.name.length>80||keys.some(k=>!['name','pick'].includes(k)))throw new Error('Say the name of the button to click.');
+  if(step.pick!==undefined&&!(Number.isInteger(step.pick)&&step.pick>=1&&step.pick<=9))throw new Error('Choose 1 to 9.');
+  return {type:'click',name:step.name.trim(),...(step.pick?{pick:step.pick}:{})};
+}
+
 function validateKeyStep(step){
   if(!step||step.type!=='keys')return null;
   const keys=Object.keys(step).filter(k=>k!=='type');
@@ -117,4 +143,4 @@ function describeKeys(step){
   return `Press ${pretty(a.combo)}${a.repeat>1?` ${a.repeat} times`:''}`;
 }
 
-module.exports={parseKeyCommand,validateKeyStep,keyCodes,describeKeys,KEYS,MODIFIERS,MAX_REPEAT};
+module.exports={parseClickCommand,validateClickStep,parseKeyCommand,validateKeyStep,keyCodes,describeKeys,KEYS,MODIFIERS,MAX_REPEAT};

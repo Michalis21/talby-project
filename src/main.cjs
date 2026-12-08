@@ -721,6 +721,16 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
         openUrl:url=>launch(()=>shell.openExternal(url)),
         listWindows:systemHost?async()=>((await systemHost.call({action:'apps'},{signal,timeout:3000}))?.windows||[]):undefined},{signal});
     }
+    // "Click Save": the named control in the app in front (TalbyDesktopHost, UI Automation).
+    if(intent.type==='click'){
+      if(!desktopBridge||process.platform!=='win32')throw Object.assign(new Error('Clicking needs Talby on Windows.'),{notStarted:true});
+      checkPermission?.();signal.throwIfAborted();runtime.set('executing',`Clicking “${intent.name}”…`);
+      let r;try{r=await desktopBridge.clickFront(intent.name,{pick:intent.pick,talbyPid:process.pid,signal});}
+      catch(error){if(/not_found|couldn't find/i.test(error.message))throw Object.assign(new Error(`I couldn’t find “${intent.name}” in ${'the app in front'}. Say the name exactly as it appears on the button.`),{notStarted:true});throw error;}
+      const app=require('./core/window-control.cjs').labelFor(r.window?.app||'')||'the app in front';
+      if(r.choices)return {message:`${r.total} controls in ${app} are called “${intent.name}”:\n${r.choices.map((c,i)=>`${i+1}. ${c.name} (${c.kind.replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase()})`).join('\n')}\n\nSay “click ${intent.name} 2” to choose one. Nothing was clicked.`,kind:'window',evidence:{state:'unchanged',method:'uia-read'}};
+      return {message:`Clicked “${r.clicked}” in ${app}.${r.state?` It’s now ${r.state.toLowerCase()}.`:''}`,kind:'window',evidence:r.verified?{state:'verified',method:'uia-read-back'}:{state:'handoff',method:'uia-invoke'}};
+    }
     // Keys and scrolling go to the app in front, the one the person was using when they spoke.
     if(intent.type==='keys'){
       if(!systemHost?.available)throw Object.assign(new Error('Pressing keys needs Talby on 64-bit Windows.'),{notStarted:true});

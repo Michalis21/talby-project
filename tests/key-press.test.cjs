@@ -31,3 +31,13 @@ test('helper packet and wording',()=>{
   assert.equal(describeKeys({type:'keys',combo:'tab',repeat:3}),'Press Tab 3 times');
   assert.equal(describeKeys({type:'keys',scroll:'up',repeat:3}),'Scroll up');
 });
+test('click a button by name in the app in front',()=>{
+  const {parseClickCommand,validateClickStep}=require('../src/core/key-press.cjs');
+  assert.deepEqual(route('Click Save'),{route:'local',type:'click',name:'save'});
+  assert.equal(route('Click on the Send button').name,'send');assert.equal(route('Tap OK').name,'ok');assert.equal(route('Press the play button').name,'play');
+  assert.equal(route('Click Save 2').pick,2);assert.equal(route('Click the second Save').pick,2);
+  assert.equal(route('Press Enter').type,'keys');assert.equal(route('Click control 5 in window 1').type,'desktop-act');
+  assert.equal(route('Click the first link').route,'clarification');
+  assert.equal(parseClickCommand('click it'),null);assert.equal(parseClickCommand('press play'),null);
+  assert.throws(()=>validateClickStep({type:'click',name:'x',pick:10}));assert.throws(()=>validateClickStep({type:'click',name:''}));
+});
