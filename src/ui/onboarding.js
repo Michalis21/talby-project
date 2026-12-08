@@ -85,7 +85,7 @@
       const chapters=['Tone','Aims','Language','Boundaries','Your tools'],letters=['T','A','L','B','Y'];
       dialog.innerHTML=`<div class="onboard-shell"><header><img class="onboard-signature" src="assets/brand/talby-wordmark-black.png" alt="Talby" width="1772" height="886"><button class="onboard-later" id="onboard-later">Save & finish later</button></header>
         <div class="onboard-body" data-step="${step}"><section class="onboard-direction">
-        <span class="onboard-letter" aria-hidden="true">${letters[step]}</span><p class="onboard-eyebrow">${chapters[step]}</p><h1 id="onboard-title" tabindex="-1">${title}</h1><p class="onboard-subtitle">${copy}</p>
+        <span class="onboard-letter" aria-hidden="true" data-letter="${letters[step]}">${letters[step]}</span><p class="onboard-eyebrow">${chapters[step]}</p><h1 id="onboard-title" tabindex="-1">${title}</h1><p class="onboard-subtitle">${copy}</p>
         <ol class="onboard-rail" aria-label="Personalization progress">${chapters.map((label,i)=>`<li ${i===step?'aria-current="step"':''}><span class="${i<step?'done':i===step?'active':''}" aria-hidden="true">${letters[i]}</span><span class="sr-only">${label}${i<step?' complete':''}</span></li>`).join('')}</ol>
         <small>Step ${step+1} of ${chapters.length}</small></section>
         <div class="onboard-form-wrap"><form id="onboard-form">${fields(step)}<footer><button class="onboard-secondary" type="button" id="onboard-back">Back</button><button class="onboard-primary" type="submit">${step===4?'Finish setup':'Continue'}</button></footer></form><p id="onboard-status" class="onboard-status" role="status"></p><p id="onboard-error" role="alert"></p></div></div></div>`;
