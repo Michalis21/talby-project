@@ -46,3 +46,10 @@ test('"copy that" puts the last answer on the clipboard and can be undone',async
   const again=await runClipboardAction({type:'clipboard',op:'copy-answer'},{clipboard,state,lastAnswer:'Paris is the capital of France.'});assert.equal(again.evidence.state,'unchanged');
   await assert.rejects(runClipboardAction({type:'clipboard',op:'copy-answer'},{clipboard,state,lastAnswer:''}),/no answer to copy/);
 });
+test('a list request always comes back as a list, even from a small model',()=>{
+  const {ensureBullets,clipboardPrompt}=require('../src/core/clipboard-tools.cjs');
+  assert.equal(ensureBullets('- Team notes. Anna will send the slides by Friday. Ben books the room.'),'- Team notes.\n- Anna will send the slides by Friday.\n- Ben books the room.');
+  assert.equal(ensureBullets('- One\n- Two'),'- One\n- Two');
+  assert.equal(ensureBullets('Just one point'),'Just one point');
+  assert.equal(clipboardPrompt({task:'bullets'},'Hello there. Bye.').listShape,'bullets');
+});

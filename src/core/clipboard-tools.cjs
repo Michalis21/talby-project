@@ -153,7 +153,7 @@ function clipboardPrompt(intent,text){
     shorter:'Rewrite the text I copied much shorter, keeping only what matters.',longer:'Expand the text I copied into a fuller, more detailed version without inventing facts.',simpler:'Rewrite the text I copied in plain, simple words anyone can understand.'};
   if(intent.task==='grammar')return {type:'ai',fromClipboard:true,text:'Fix the spelling, grammar and punctuation in the text I copied with the smallest possible changes. Keep its meaning, and keep verbs in the tense its time words need (for example present or future for “tomorrow”). Change nothing else.'+keep+body};
   if(intent.task==='rewrite'&&STYLES[intent.style])return {type:'ai',fromClipboard:true,text:STYLES[intent.style]+keep+body};
-  if(intent.task==='bullets')return {type:'ai',fromClipboard:true,text:'Turn the text I copied into a clear bulleted list, one point per line starting with "- ".'+keep+body};
+  if(intent.task==='bullets')return {type:'ai',fromClipboard:true,listShape:'bullets',text:'Turn the text I copied into a clear bulleted list, one point per line starting with "- ".'+keep+body};
   if(intent.task==='actions')return {type:'ai',fromClipboard:true,text:'List every task or action item in the text I copied, one per line starting with "- ", with the person responsible and the deadline when the text says them. If there are none, say so.'+keep+body};
   if(intent.task==='title')return {type:'ai',fromClipboard:true,text:'Suggest one short, clear title for the text I copied.'+keep+body};
   if(intent.task==='custom'&&typeof intent.request==='string'){
@@ -166,9 +166,19 @@ function clipboardPrompt(intent,text){
 
 // The prompt wraps copied text in triple quotes; small models sometimes echo them (or a code fence)
 // around the whole result. Strip only a wrapper that encloses the entire answer.
+// A small on-device model sometimes returns one long "- " line instead of a list. When a list was
+// asked for and fewer than two points came back, split the answer into one point per sentence.
+function ensureBullets(answer){
+  if(typeof answer!=='string')return answer;
+  const lines=answer.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+  if(lines.filter(l=>/^[-•*]\s+\S/.test(l)).length>=2)return answer;
+  const flat=lines.map(l=>l.replace(/^(?:[-•*]|\d+[.)])\s+/,'')).join(' ');
+  const points=flat.split(/(?<=[.!?;])\s+(?=[\p{Lu}\p{N}"“'‘(])/u).map(p=>p.trim()).filter(Boolean);
+  return points.length>=2?points.map(p=>'- '+p).join('\n'):answer;
+}
 function unwrapAnswer(answer){
   if(typeof answer!=='string')return answer;
   const t=answer.trim(),m=t.match(/^"""([\s\S]*?)"""$/)||t.match(/^```[\w-]*\n([\s\S]*?)\n?```$/);
   return m&&m[1].trim()&&!m[1].includes('"""')?m[1].trim():answer;
 }
-module.exports={parseCopiedTextRequest,unwrapAnswer,OPS,TRANSFORMS,LANGUAGES,parseClipboardCommand,validateClipboardStep,transformText,runClipboardAction,clipboardPrompt,wordCount:words};
+module.exports={parseCopiedTextRequest,unwrapAnswer,ensureBullets,OPS,TRANSFORMS,LANGUAGES,parseClipboardCommand,validateClipboardStep,transformText,runClipboardAction,clipboardPrompt,wordCount:words};
