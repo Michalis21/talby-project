@@ -2864,7 +2864,7 @@
         ]
       },
       "expect": null,
-      "limitations": "Write mode: select 30+ words you wrote, press the Write shortcut and say “save this as my writing style”. Your own AI describes the style in under 60 words; only that description is kept (Settings › Dictation shows it, with Forget). Later Write mode writing and rewrites follow it; corrections never restyle.",
+      "limitations": "Copy 30+ words you wrote and say “save what I copied as my writing style” in the main box, or in Write mode select them and say “save this as my writing style”. Your own AI describes the style in under 60 words; only that description is kept (Settings › Dictation shows it, with Forget). Emails, messages and posts you ask for, and Write mode writing and rewrites, follow it; corrections and translations never restyle.",
       "dependencies": [
         "TalbySystemHost.exe",
         "AI provider (cloud or on-device)"
@@ -4138,26 +4138,24 @@
       "name": "Play or pause music",
       "difficulty": 1,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
-          "Pause my music."
+          "Pause my music.",
+          "Resume the music."
         ],
         "el": [
-          "Παύσε τη μουσική"
+          "Συνέχισε τη μουσική"
         ]
       },
       "expect": {
-        "type": "media",
-        "key": "pause"
+        "type": "media"
       },
-      "limitations": "Pauses or resumes whatever is playing (Spotify, a YouTube or podcast tab, VLC, Media Player and any app in Windows’ media controls) and Windows confirms the new state. Says so when it is already paused. Without a media session it presses the media key and reports a handoff.",
-      "dependencies": [
-        "TalbySystemHost.exe"
-      ],
+      "limitations": "Works with any player that shares its media with Windows (Spotify, browsers, Media Player, VLC and others). Each pause or play is read back from Windows before Talby reports it; a second “pause” never resumes. Proven live on Windows CI with a test player.",
+      "dependencies": [],
       "evidence": [
-        "tests/productivity.test.cjs",
-        "tests/media-session.test.cjs"
+        "tests/media-session.test.cjs",
+        "scripts/media-live-check.cjs"
       ]
     },
     {
@@ -4167,26 +4165,24 @@
       "name": "Skip a track",
       "difficulty": 1,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
-          "Play the next song."
+          "Play the next song.",
+          "Previous song."
         ],
         "el": [
           "Επόμενο τραγούδι"
         ]
       },
       "expect": {
-        "type": "media",
-        "key": "next"
+        "type": "media"
       },
-      "limitations": "Next or previous on the playing app; Windows confirms the track changed and Talby names the new track.",
-      "dependencies": [
-        "TalbySystemHost.exe"
-      ],
+      "limitations": "The new title is read back from Windows and named in the reply. If the player doesn't allow skipping, Talby says so. Proven live on Windows CI with a test player.",
+      "dependencies": [],
       "evidence": [
-        "tests/productivity.test.cjs",
-        "tests/media-session.test.cjs"
+        "tests/media-session.test.cjs",
+        "scripts/media-live-check.cjs"
       ]
     },
     {
@@ -4196,7 +4192,7 @@
       "name": "What's playing",
       "difficulty": 1,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "What's playing right now?"
@@ -4208,13 +4204,14 @@
       "expect": {
         "type": "now-playing"
       },
-      "limitations": "Title, artist, app and play state from Windows’ media sessions (any player, including background browser tabs), then Spotify, VLC and YouTube/Netflix/SoundCloud/Twitch window titles. Nothing is recorded.",
+      "limitations": "Title and artist from Windows' media sessions, paused players marked; players that don't share their media fall back to window titles. Proven live on Windows CI with a test player.",
       "dependencies": [
         "TalbySystemHost.exe"
       ],
       "evidence": [
         "tests/productivity.test.cjs",
-        "tests/media-session.test.cjs"
+        "tests/media-session.test.cjs",
+        "scripts/media-live-check.cjs"
       ]
     },
     {
@@ -4234,9 +4231,11 @@
         "type": "system",
         "control": "volume-down"
       },
-      "limitations": "Changes the system volume (“Turn the music down”, “Set music volume to 30”, “Mute the music”), not the player’s own volume.",
+      "limitations": "Changes the system volume, not the player's own volume, and reports the level Windows reads back. With no speaker or headphones Talby says so instead of claiming a level (proven live on Windows CI); the level read-back on real speakers still needs a PC run.",
       "dependencies": [],
-      "evidence": []
+      "evidence": [
+        "scripts/media-live-check.cjs"
+      ]
     },
     {
       "id": 170,
@@ -4248,14 +4247,17 @@
       "status": "IMPLEMENTED",
       "examples": {
         "en": [
-          "Find a playlist for studying."
+          "Find a playlist for studying.",
+          "Search for music to focus to"
         ]
       },
-      "expect": null,
-      "limitations": "“Find a playlist for studying” opens a Spotify or YouTube search for you to choose; “Play …” starts it. Talby asks which player once and remembers it.",
+      "expect": {
+        "type": "clarify"
+      },
+      "limitations": "Searches in Spotify or YouTube. Talby asks which player once, then remembers it; naming the player (“Find lofi in Spotify”) skips the question.",
       "dependencies": [],
       "evidence": [
-        "tests/productivity.test.cjs"
+        "tests/media-session.test.cjs"
       ]
     },
     {
@@ -4265,26 +4267,27 @@
       "name": "Control other media playback",
       "difficulty": 2,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
-          "Pause the video."
+          "Pause the video.",
+          "Stop the video."
         ],
         "el": [
           "Παύσε το βίντεο"
         ]
       },
       "expect": {
-        "type": "media",
-        "key": "pause"
+        "type": "media"
       },
-      "limitations": "Pause, play, next, previous or stop for videos and podcasts through the playing app’s Windows media session, confirmed by Windows. Falls back to the media keys (a handoff) when the app has no session.",
+      "limitations": "Controls the media session Windows reports (YouTube, Netflix and Twitch mean the browser), read back before Talby reports it. Only when Windows' media sessions can't be reached does it press a media key, and then says it can't confirm. Proven live on Windows CI with a test player.",
       "dependencies": [
         "TalbySystemHost.exe"
       ],
       "evidence": [
         "tests/productivity.test.cjs",
-        "tests/media-session.test.cjs"
+        "tests/media-session.test.cjs",
+        "scripts/media-live-check.cjs"
       ]
     },
     {
@@ -4326,10 +4329,11 @@
         "type": "deliverable",
         "format": "docx"
       },
-      "limitations": "The AI writes the notes from what you tell it or paste; Talby saves a real .docx (headings, lists, tables), reads it back and never overwrites. It does not join or record meetings. Live Windows check pending.",
+      "limitations": "The AI writes the notes from what you copied (a transcript or rough notes), or from the conversation, as a summary, decisions and action items with owners; Talby saves a real .docx, reads it back and never overwrites. It does not join or record meetings. Checked with the shipped on-device AI on Windows CI.",
       "dependencies": [],
       "evidence": [
-        "tests/deliverables.test.cjs"
+        "tests/deliverables.test.cjs",
+        "tests/meeting-notes.test.cjs"
       ]
     },
     {
@@ -4388,7 +4392,7 @@
         "type": "deliverable",
         "format": "docx"
       },
-      "limitations": "Word (.docx) built on this PC from the AI's answer, with headings, lists and tables. Saved to a connected folder or through a Save dialog, read back to confirm, never overwriting. Opened with LibreOffice in testing; live Word check pending.",
+      "limitations": "Word (.docx) built on this PC from the AI's answer, with headings, lists and tables. Saved to a connected folder, or to Documents\\Talby documents with no Save window, read back to confirm, never overwriting. Opened with LibreOffice in testing; live Word check pending.",
       "dependencies": [],
       "evidence": [
         "tests/deliverables.test.cjs"

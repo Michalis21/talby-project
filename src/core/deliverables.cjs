@@ -2,7 +2,7 @@
 // "Create a Word document about our Q3 plan", "Make a presentation about solar power",
 // "Build a spreadsheet with formulas for my budget": the AI writes the content, then Talby
 // turns it into a real .docx, .pptx or .xlsx file and saves it in a connected folder (or
-// where you choose). The file is read back before Talby says it was saved.
+// Documents\Talby documents). The file is read back before Talby says it was saved.
 const {makeDocx,makeXlsx,makePptx,slidesFromMarkdown,tablesFromText,withSummary,markdownBlocks,plain,runs}=require('./office-files.cjs');
 
 const fold=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim().replace(/[.!?;]+$/,'').replace(/\s+/g,' ');
@@ -36,23 +36,34 @@ function parseDeliverable(text){
   }
   return null;
 }
+const MAX_SOURCE=12000;
+// Meeting notes get the shape people expect: summary, decisions, then who does what by when.
+const MEETING=/\b(?:meetings?|minutes|transcript|stand-?up|call notes)\b|συναντησ|πρακτικ/;
 function validateDeliverable(step){
   if(!step||step.type!=='deliverable'||!Object.hasOwn(FORMATS,step.format))throw new Error('Choose a Word, Excel or PowerPoint file.');
   if(typeof step.topic!=='string'||step.topic.length>300)throw new Error('Describe the content in up to 300 characters.');
-  return {type:'deliverable',format:step.format,topic:step.topic.trim(),...(typeof step.folder==='string'&&step.folder.trim()?{folder:step.folder.trim().slice(0,60)}:{})};
+  if(step.source!==undefined&&(typeof step.source!=='string'||!step.source.trim()||step.source.length>MAX_SOURCE))throw new Error(`Copy up to ${MAX_SOURCE.toLocaleString('en-US')} characters of text for the file.`);
+  return {type:'deliverable',format:step.format,topic:step.topic.trim(),...(typeof step.folder==='string'&&step.folder.trim()?{folder:step.folder.trim().slice(0,60)}:{}),...(step.source?{source:step.source}:{})};
 }
 const wantsFormulas=t=>/formula|total|sum|average|metric|budget|τυπο|συνολο|προυπολογισμ/i.test(fold(t));
 // The AI request: content in a shape Talby can turn into the file.
 function deliverablePrompt(intent,{greek=false}={}){
   const a=validateDeliverable(intent);const about=a.topic||'what we have been discussing in this conversation';
   const lang=greek?' Write it in Greek.':'';
-  const ask={
+  let ask={
     pdf:`Write a well-structured document about ${about}.${lang} Use Markdown: start with one "# " title that names the subject, use "## " section headings, short paragraphs, bullet lists, and a table only if it helps. If the request refers to "this", use the conversation so far. Reply with the document only.`,
     docx:`Write a well-structured document about ${about}.${lang} Use Markdown: start with one "# " title, use "## " section headings, short paragraphs, bullet lists, and a table only if it helps. If the request refers to "this" or "these notes", use the conversation so far. Reply with the document only.`,
     pptx:`Write a presentation about ${about}.${lang} Use Markdown: start with one "# " deck title, then 5 to 10 slides, each starting with "## " and the slide title, followed by 3 to 5 short bullet points. If the request refers to "this research", use the conversation so far. Reply with the slides only.`,
     xlsx:`Create spreadsheet data about ${about}.${lang} Reply with one or more Markdown tables (a "## " heading before each becomes the sheet name). The first row of each table is the header. ${wantsFormulas(a.topic)?'Include working formulas where useful, written as Excel formulas starting with "=" (for example =SUM(B2:B6)); use only SUM, AVERAGE, MIN, MAX, COUNT, ROUND and IF with cell references. ':''}Use plain numbers without currency symbols. Reply with the tables only.`,
   }[a.format];
-  return {type:'ai',fromDeliverable:true,deliver:{format:a.format,topic:a.topic,...(a.folder?{folder:a.folder}:{})},text:ask};
+  const meeting=['docx','pdf'].includes(a.format)&&MEETING.test(fold(a.topic))?' Organise it as meeting notes: a short summary, then "## Decisions", then "## Action items" with each task, its owner and its deadline when known.':'';
+  // Notes given in the request itself ("…using these notes: kickoff on 3 March…") are the whole source: earlier chat stays out.
+  const selfContained=!a.source&&/:\s*\S/.test(a.topic)&&a.topic.length>=20;
+  if(selfContained)ask=ask.replace(/ If the request refers to [^.]*use the conversation so far\./,' Use only the notes given here; do not add facts from elsewhere.');
+  // Copied notes or a transcript: the file is written from that text only, never invented.
+  const source=a.source?' Use only the facts in the text I copied below. Do not invent names, dates, decisions or tasks.\n\n"""\n'+a.source+'\n"""':'';
+  if(meeting||source)ask=ask.replace(/ Reply with the [^.]+ only\.$/,m=>meeting+m)+source;
+  return {type:'ai',fromDeliverable:true,...(selfContained?{selfContained:true}:{}),deliver:{format:a.format,topic:a.topic,...(a.folder?{folder:a.folder}:{})},text:ask};
 }
 const safeFileName=s=>String(s||'').replace(/[\\/:*?"<>|\u0000-\u001f]/g,' ').replace(/\s+/g,' ').trim().replace(/^\.+/,'').slice(0,80)||'Talby';
 function titleOf(answer,fallback){const h=markdownBlocks(answer).find(b=>b.type==='heading');return plain(h?.text||'')||fallback;}

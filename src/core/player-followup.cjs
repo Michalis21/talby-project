@@ -13,7 +13,7 @@ function playerOf(reply){
 }
 // The title in "play X", without the verb, the player and polite words.
 function titleOf(request){
-  return String(request||'').trim().replace(/[.!?;]+$/,'').replace(/^(?:ok(?:ay)?[,:]?\s*)?(?:(?:can|could) you\s+|please\s+)?(?:play|put on|start playing|(?:find|search for|look for|recommend)(?: me)?(?:\s+(?:a|an|some))?|πα[ίι]ξε(?: μου)?|β[άα]λε(?: μου)?)\s+/iu,'').replace(/\s+(?:on|in|στο)\s+(?:spotify|youtube|σποτιφ[άα][ιϊ])$/iu,'').replace(/\s+please$/i,'').trim();
+  return String(request||'').trim().replace(/[.!?;]+$/,'').replace(/^(?:ok(?:ay)?[,:]?\s*)?(?:(?:can|could) you\s+|please\s+)?(?:play|put on|start playing|(?:find|search for|look for|recommend)(?: me)?(?:\s+(?:a|an|some))?|πα[ίι]ξε(?: μου)?|β[άα]λε(?: μου)?)\s+/iu,'').replace(/\s+(?:on|in|στο)\s+(?:spotify|youtube|σποτιφ[άα][ιϊ])$/iu,'').replace(/\s+please$/i,'').replace(/^some\s+(?=\S)/i,'').trim();
 }
 // Looks back through the conversation (newest first) for a named song: "X by Y" or "play X".
 function earlierSong(messages,skipText){
