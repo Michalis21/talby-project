@@ -34,6 +34,8 @@ Publishing an update (owner only, after A-7 and B-6):
 1. Build and test the installer on Windows. Sign it with the code-signing certificate once B-4 is done.
 2. `npm run release:sign -- --key D:\Talby-keys\talby-update-private.pem --installer release\Talby-Setup-<v>.exe` writes `release\latest.json`.
 3. Upload the installer, then `latest.json`, to the update address. Installed copies check a minute after start and every 6 hours, download in the background, verify the signature and SHA-512, and install when the person quits Talby (or presses Restart and update).
+Proof on every packaging change (installer.yml): CI installs an older build made for a test update channel, serves the new installer and a `latest.json` signed with a throwaway key over local https, and the installed app refuses a tampered offer, then downloads, verifies, installs in place, restarts and keeps the person's tasks and conversations (`scripts/update-e2e-check.cjs`). The same run writes and verifies `SHA256SUMS.txt` (`scripts/release-checksums.cjs`); publish that file next to every download.
+Updates go through Chromium's network stack, so they follow the Windows proxy and certificate settings on office and school networks.
 Rollback: Talby never installs an older version automatically. To pull a bad release, put back the previous `latest.json` (installs stop at once), then publish a fixed, higher version.
 
 Uninstall (from 1.0.0-rc.47-dev.17): after a normal uninstall Talby shows one note saying conversations, memory and settings were kept, and where. The note never shows during an automatic update or a silent (`/S`) uninstall, and the uninstaller never deletes the data folder.

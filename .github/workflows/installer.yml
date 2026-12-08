@@ -16,6 +16,8 @@ on:
       - 'src/preload.cjs'
       - 'src/core/profile-location.cjs'
       - 'src/core/portable-instance.cjs'
+      - 'src/core/updater.cjs'
+      - 'src/release-config.json'
       - 'desktop/**'
       - 'browser/**'
       - '.github/workflows/installer.yml'
@@ -31,6 +33,8 @@ on:
       - 'src/preload.cjs'
       - 'src/core/profile-location.cjs'
       - 'src/core/portable-instance.cjs'
+      - 'src/core/updater.cjs'
+      - 'src/release-config.json'
       - 'desktop/**'
       - 'browser/**'
       - '.github/workflows/installer.yml'
@@ -47,7 +51,7 @@ jobs:
   installer:
     name: Build, install, use and uninstall
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - name: Use a long temp path
@@ -87,6 +91,30 @@ jobs:
           if (-not $setup) { Write-Host '::error::No installer was built.'; exit 1 }
           Write-Host ("Installer: {0} ({1:N0} MB)" -f $setup.Name, ($setup.Length / 1MB))
           node scripts/installed-check.cjs $setup.FullName "$env:RUNNER_TEMP\talby-install" "$env:RUNNER_TEMP\installed-check.json"
+      - name: Write and verify the SHA-256 checksums people can check downloads with
+        run: |
+          node scripts/release-checksums.cjs write release installer
+          node scripts/release-checksums.cjs verify release
+      - name: Build an older installer for a test update channel
+        # Same code, a lower version and a throwaway update key, so the installed copy can
+        # update itself to the installer built above. The key lives only in this run's temp folder.
+        shell: pwsh
+        run: |
+          $key = node scripts/release-update.cjs keygen --out "$env:RUNNER_TEMP\update-key" | Select-Object -Last 1
+          $config = Get-Content src\release-config.json -Raw | ConvertFrom-Json
+          $config.updates.feedUrl = 'https://localhost:47443/feed/'
+          $config.updates.publicKey = $key.Trim()
+          $config | ConvertTo-Json -Depth 5 | Set-Content src\release-config.json -Encoding utf8
+          npx electron-builder --win nsis --publish never "-c.extraMetadata.version=0.9.0"
+          git checkout -- src/release-config.json
+          if (-not (Test-Path release\Talby-Setup-0.9.0.exe)) { Write-Host '::error::The older test installer was not built.'; exit 1 }
+      - name: Update the installed older version to the new one
+        shell: pwsh
+        run: |
+          $version = node -p "require('./package.json').version"
+          $new = (Resolve-Path "release\Talby-Setup-$version.exe").Path
+          $old = (Resolve-Path release\Talby-Setup-0.9.0.exe).Path
+          node scripts/update-e2e-check.cjs $old $new $version "$env:RUNNER_TEMP\update-key\talby-update-private.pem" "$env:RUNNER_TEMP\talby-update" "$env:RUNNER_TEMP\update-check.json"
       - name: Upload the installer and report
         if: always()
         uses: actions/upload-artifact@v7
@@ -95,5 +123,7 @@ jobs:
           retention-days: 3
           if-no-files-found: ignore
           path: |
-            release/Talby-Setup-*.exe
+            release/Talby-Setup-1*.exe
+            release/SHA256SUMS.txt
             ${{ runner.temp }}/installed-check.json
+            ${{ runner.temp }}/update-check.json

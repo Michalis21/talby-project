@@ -62,3 +62,26 @@ test('cancelling while the AI answers stops the request',async()=>{
   const b=fakeBrowser(article),controller=new AbortController();
   await assert.rejects(captureBrowserPage({type:'browser-capture',mode:'ask',question:'Price?'},{browser:b,resource:b.resource,signal:controller.signal,ask:async()=>{controller.abort();throw new Error('aborted');}}));
 });
+
+test('without AI, page questions get the sentences that answer them, not just the opening lines', async()=>{
+  const {answerLines}=require('../src/core/browser-source.cjs');
+  const text='Nimbus X2 wireless headphones.\nActive noise cancelling with 38 hours of battery life. Weighs 254 g.\nLimitations: no aptX support.\nPrice: €249.00. Release date: 14 March 2026.';
+  const lines=answerLines(text,'Find the price and release date on this page.');
+  assert.ok(lines.some(l=>l.includes('€249.00'))&&lines.some(l=>l.includes('14 March 2026')),JSON.stringify(lines));
+  assert.equal(lines.some(l=>/aptX/.test(l)),false,'unrelated lines are left out');
+  assert.deepEqual(answerLines(text,'How long does the battery last?'),['Active noise cancelling with 38 hours of battery life.']);
+  // A general question falls back to the page's own key lines.
+  assert.ok(answerLines('A long first sentence that explains what this whole page is about in detail.','What are the three most important points here?').length>=1);
+});
+test('"Summarize this page" asks the person\'s own AI and names the page as the source', async()=>{
+  const {summaryPrompt}=require('../src/core/browser-source.cjs');
+  const page={title:'Why cities plant street trees',url:'https://example.test/trees',text:'Street trees cool neighbourhoods by 4.2 °C in a study of Athens streets in summer afternoons.',elements:[]};
+  let prompt;const browser=fakeBrowser(page);
+  const done=await captureBrowserPage({type:'browser-capture',mode:'brief'},{browser,resource:browser.resource,ask:async p=>{prompt=p;return 'Street trees cool cities by about 4.2 °C.';}});
+  assert.equal(prompt,summaryPrompt(page));
+  assert.match(done.message,/^Street trees cool cities by about 4\.2 °C\.\n\nFrom: Why cities plant street trees\nhttps:\/\/example\.test\/trees$/);
+  const fallback=await captureBrowserPage({type:'browser-capture',mode:'brief'},{browser,resource:browser.resource,ask:async()=>null});
+  assert.match(fallback.message,/^No AI is available for a summary right now/);assert.match(fallback.message,/4\.2 °C/);
+});
+
+test('"Does this page say …" is a question about the page',()=>{for(const t of ['Does this page say it supports aptX?','Does the article mention the price?'])assert.equal(parseIntent(t).mode,'ask',t);assert.equal(parseIntent('Does it rain today?').type==='browser-capture',false);});

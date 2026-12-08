@@ -1,0 +1,173 @@
+'use strict';
+require('./link-guard.cjs').assertPackageClean(); // refuse to run if a link points outside the Talby folder
+// Screen tour: opens every main screen of the app window in the browser preview and proves, for each one,
+//  - it shows a real state in four situations: with data, on a fresh install (empty), offline, and when every
+//    background call fails (error), never a blank panel, a stuck "Loading…" or an uncaught error;
+//  - no placeholder or broken copy (lorem, TODO, undefined, [object Object] …);
+//  - no serious or critical accessibility violation (axe-core, WCAG 2.1 A and AA);
+//  - it fits a 390 px window without sideways scrolling;
+//  - every visible button does something when pressed (no dead buttons) and never throws;
+// and that the turtle shows each assistant state with its own look, words and screen-reader label, and stands still
+// with reduced motion. Browser preview only: it proves what the window shows, not Windows behaviour.
+// Usage: node scripts/ui-tour-check.cjs   (TALBY_CHROME=<chrome path>, TALBY_SHOTS=<folder> saves screenshots)
+const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),crypto=require('node:crypto');
+const {chromium}=require('playwright-core');
+const axeSource=fs.readFileSync(require.resolve('axe-core/axe.min.js'),'utf8');
+const base=path.resolve(__dirname,'..','src','ui');
+const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png','.webp':'image/webp','.svg':'image/svg+xml','.woff2':'font/woff2','.ico':'image/x-icon'};
+const server=http.createServer((req,res)=>{
+  const file=path.join(base,decodeURIComponent(new URL(req.url,'http://localhost').pathname));
+  // Read in one step (a folder or missing file throws), so nothing can change between a check and the read.
+  let body;try{if(!file.startsWith(base+path.sep))throw new Error('outside');body=fs.readFileSync(file);}catch{res.writeHead(404).end();return;}
+  res.writeHead(200,{'content-type':types[path.extname(file)]||'application/octet-stream'}).end(body);
+});
+const shots=process.env.TALBY_SHOTS;if(shots)fs.mkdirSync(shots,{recursive:true});
+
+// Every main screen reachable from the window: id of the control that opens it, and the dialog title it must show.
+const SCREENS=[
+  ['search','Find a conversation'],['explore','Commands'],['apps','Quick actions'],['history','Your conversations'],
+  ['memory-button','Personal memory'],['extensions-button','Extensions'],['settings-button','Settings'],['brand','About Talby'],
+  ['provider-button',/^Talby/],['intelligence-chip','Intelligence'],['calendar-tool','Calendar'],['timer-tool',/Timer/]];
+// Copy that must never reach a release screen.
+const PLACEHOLDER=/\blorem\b|\bipsum\b|\bTODO\b|\bTBD\b|\bFIXME\b|\bXXX\b|coming soon|\bundefined\b|\bNaN\b|\[object [A-Z]|\{\{|\}\}|\$\{/;
+const STUCK=/Loading[^.]*…|Checking[^.]*…/;
+
+// Situations each screen is shown in. `init` runs before the app loads.
+const seed=()=>{const t=Date.now(),id='c1',messages=[{id:'m1',role:'user',text:'Set a timer for 5 minutes',time:t},{id:'m2',role:'assistant',text:'Timer set for 5 minutes.',kind:'timer',route:'local',time:t}];
+  localStorage.setItem('talby-preview-v1',JSON.stringify({state:'idle',message:'Ready',mic:{state:'off',message:'',level:0},settings:{language:'auto',wakeSensitivity:'balanced',routeMode:'auto'},chats:[{id,title:'Timer',created:t,count:2,messages}],active:id,messages,timers:[{id:'t1',seconds:300,due:t+300000}],files:[],native:false,shortcut:'Desktop app required'}));};
+const failEverything=()=>{let real;Object.defineProperty(window,'talby',{configurable:true,get:()=>real,set:value=>{
+  const keep=new Set(['snapshot','subscribe','subscribeLevel','subscribeMessage']);real={};
+  for(const [key,fn] of Object.entries(value))real[key]=keep.has(key)||typeof fn!=='function'?fn:async()=>{throw new Error('Talby’s background service stopped.');};}});};
+const SITUATIONS={
+  data:{init:seed},
+  empty:{init:()=>{}},
+  offline:{init:seed,offline:true},
+  error:{init:[seed,failEverything]},
+};
+
+const results=[],only=process.env.TALBY_TOUR_ONLY;
+async function check(name,fn){if(only&&!name.includes(only))return;const started=Date.now();try{await fn();results.push(['pass',`${name} (${Date.now()-started} ms)`]);}catch(error){results.push(['fail',name,error.message.split('\n').slice(0,6).join('\n      ')]);}}
+
+(async()=>{
+  const port=await new Promise(r=>server.listen(0,'127.0.0.1',()=>r(server.address().port)));
+  const app=`http://127.0.0.1:${port}/index.html`;
+  const browser=await chromium.launch(process.env.TALBY_CHROME?{executablePath:process.env.TALBY_CHROME}:{channel:'chrome'});
+  const open=async(situation,{width=1280,height=800,reducedMotion='no-preference'}={})=>{
+    const context=await browser.newContext({viewport:{width,height},reducedMotion,bypassCSP:true});
+    const p=await context.newPage();p.errors=[];p.on('pageerror',e=>p.errors.push(e.message));
+    for(const init of [].concat(situation.init||[]))await p.addInitScript(init);
+    await p.goto(app);await p.waitForFunction(()=>!document.body.classList.contains('booting'),null,{timeout:8000});
+    if(situation.offline){await context.setOffline(true);await p.waitForFunction(()=>!document.getElementById('app-notice').hidden);}
+    return p;};
+  const openScreen=async(p,id)=>{await p.click('#'+id);await p.waitForFunction(()=>document.getElementById('modal').open,null,{timeout:4000});await p.waitForTimeout(500);};
+  const axe=async(p,selector)=>{
+    if(!(await p.evaluate(()=>!!window.axe)))await p.addScriptTag({content:axeSource});
+    const r=await p.evaluate(async sel=>{const out=await window.axe.run(sel?document.querySelector(sel):document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']},resultTypes:['violations']});
+      return out.violations.filter(v=>['serious','critical'].includes(v.impact)).map(v=>`${v.id}: ${v.nodes.slice(0,3).map(n=>n.target.join(' ')).join(', ')}`);},selector);
+    return r;};
+  const screenText=p=>p.$eval('#modal',m=>m.innerText);
+
+  // 1. The workspace itself, in every situation.
+  for(const [name,situation] of Object.entries(SITUATIONS))await check(`workspace shows a real ${name} state`,async()=>{
+    const p=await open(situation);await p.waitForTimeout(600);
+    const text=await p.evaluate(()=>document.body.innerText);
+    assert.doesNotMatch(text,PLACEHOLDER);
+    if(name==='empty')assert.equal(await p.isVisible('#welcome'),true,'a fresh install shows the welcome');
+    if(name==='data')assert.match(await p.textContent('#messages'),/Timer set for 5 minutes/);
+    if(name==='offline')assert.match(await p.textContent('#app-notice-text'),/offline/);
+    assert.deepEqual(await axe(p),[]);
+    if(shots)await p.screenshot({path:path.join(shots,`workspace-${name}.png`)});
+    assert.deepEqual(p.errors,[]);await p.context().close();
+  });
+
+  // 2. Every main screen, in every situation.
+  for(const [id,title] of SCREENS)for(const [name,situation] of Object.entries(SITUATIONS))await check(`${id}: ${name} state`,async()=>{
+    const p=await open(situation);await openScreen(p,id);
+    const heading=await p.textContent('#modal-title');
+    if(title instanceof RegExp)assert.match(heading,title);else assert.equal(heading,title);
+    await p.waitForTimeout(name==='error'?1200:300);
+    const text=await screenText(p);
+    assert.ok(text.replace(heading,'').trim().length>=20,`the screen is nearly blank: “${text.trim()}”`);
+    assert.doesNotMatch(text,PLACEHOLDER);
+    assert.doesNotMatch(text,STUCK,'a loading line never resolved');
+    assert.deepEqual(await axe(p,'#modal'),[]);
+    if(shots)await p.screenshot({path:path.join(shots,`${id}-${name}.png`)});
+    assert.deepEqual(p.errors,[]);await p.context().close();
+  });
+
+  // 3. Every screen fits a narrow window.
+  for(const [id] of SCREENS)await check(`${id}: fits 390 px without sideways scrolling`,async()=>{
+    const p=await open(SITUATIONS.data,{width:390,height:844});
+    const opener=id==='settings-button'?'mobile-settings':id;
+    if(!(await p.isVisible('#'+opener))){await p.context().close();return;} // not offered on a phone-width window
+    await openScreen(p,opener);
+    const overflow=await p.$eval('#modal',d=>d.scrollWidth-d.clientWidth);assert.ok(overflow<=0,`overflows by ${overflow}px`);
+    const page=await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth);assert.ok(page<=0,`page overflows by ${page}px`);
+    if(shots)await p.screenshot({path:path.join(shots,`${id}-390.png`)});
+    assert.deepEqual(p.errors,[]);await p.context().close();
+  });
+
+  // 4. No dead buttons: every visible button on every screen visibly does something and never throws.
+  for(const [id] of SCREENS)await check(`${id}: every button responds`,async()=>{
+    const probe=await open(SITUATIONS.data);await openScreen(probe,id);
+    const count=await probe.$$eval('#modal button',b=>b.length);await probe.context().close();
+    const dead=[];
+    for(let i=0;i<count;i++){
+      const p=await open(SITUATIONS.data);await openScreen(p,id);
+      const label=await p.evaluate(i=>{const b=document.querySelectorAll('#modal button')[i];if(!b||b.disabled||!b.checkVisibility())return null;
+        window.__changes=0;new MutationObserver(m=>{window.__changes+=m.length;}).observe(document.body,{subtree:true,childList:true,attributes:true,characterData:true});
+        window.__focusBefore=document.activeElement;window.__opened=0;const original=window.open;window.open=(...a)=>{window.__opened++;return original?null:null;};
+        return (b.getAttribute('aria-label')||b.textContent||b.title||'').trim().replace(/\s+/g,' ').slice(0,40);},i);
+      if(label===null){await p.context().close();continue;}
+      assert.ok(label,`button ${i} has no name`);
+      await p.evaluate(i=>document.querySelectorAll('#modal button')[i].click(),i);
+      await p.waitForTimeout(350);
+      const reacted=await p.evaluate(()=>window.__changes>0||window.__opened>0||document.activeElement!==window.__focusBefore||!document.getElementById('modal').open);
+      if(!reacted)dead.push(label);
+      if(p.errors.length)dead.push(`${label} (threw: ${p.errors[0]})`);
+      await p.context().close();
+    }
+    assert.deepEqual(dead,[],'buttons that did nothing or threw');
+  });
+
+  // 5. The turtle shows each assistant state distinctly and stands still with reduced motion.
+  const drive=()=>{let real,listeners=[];window.__setState=s=>listeners.forEach(fn=>fn(s));
+    Object.defineProperty(window,'talby',{configurable:true,get:()=>real,set:value=>{const subscribe=value.subscribe;real={...value,subscribe:fn=>{listeners.push(fn);return subscribe(fn);}};}});};
+  const STATES={idle:[{},'Ready when you are.'],listening:[{voice:{phase:'capturing'},mic:{state:'ready',message:'',level:0.4}},'Listening…'],
+    thinking:[{state:'thinking'},'Thinking…'],executing:[{state:'executing'},'Working on it…'],waiting:[{state:'waiting'},'Waiting for your reply.'],
+    success:[{state:'success'},'Done.'],error:[{state:'error'},'Needs your attention.']};
+  await check('the turtle shows every state with its own look, words and label',async()=>{
+    const p=await open({init:[seed,drive]});const looks={};
+    for(const [state,[patch,words]] of Object.entries(STATES)){
+      await p.evaluate(async patch=>{const snap=await window.talby.snapshot();window.__setState({...snap,state:'idle',...patch,mic:{...snap.mic,...(patch.mic||{})}});},patch);
+      await p.waitForTimeout(500);
+      assert.equal(await p.$eval('#hero-mascot',m=>m.dataset.state),state);
+      assert.equal(await p.textContent('#mascot-bubble'),words);
+      assert.equal(await p.getAttribute('#hero-mascot','aria-label'),'Talby turtle. '+words);
+      const style=await p.$eval('#hero-mascot',m=>{const s=getComputedStyle(m),parts=[s.filter,s.boxShadow,s.backgroundImage,s.borderColor,s.opacity];for(const el of m.querySelectorAll('*')){const c=getComputedStyle(el);parts.push(c.display,c.visibility,c.transform,c.fill,c.stroke,c.backgroundColor,c.filter,c.opacity,c.animationName);}return parts.join('|');});
+      looks[state]=crypto.createHash('sha1').update(style).digest('hex');
+      if(shots)await p.locator('.companion-area').screenshot({path:path.join(shots,`turtle-${state}.png`),animations:'disabled'});
+    }
+    const groups=new Map();for(const [s,h] of Object.entries(looks))groups.set(h,[...(groups.get(h)||[]),s]);
+    // Thinking and working may share the “busy” look; everything else must be told apart at a glance.
+    const shared=[...groups.values()].filter(g=>g.length>1&&!(g.length===2&&g.includes('thinking')&&g.includes('executing')));
+    assert.deepEqual(shared,[],'states that look identical');
+    assert.deepEqual(p.errors,[]);await p.context().close();
+  });
+  await check('with reduced motion the turtle and the window stand still',async()=>{
+    const p=await open({init:[seed,drive]},{reducedMotion:'reduce'});
+    for(const [patch] of Object.values(STATES)){
+      await p.evaluate(async patch=>{const snap=await window.talby.snapshot();window.__setState({...snap,state:'idle',...patch,mic:{...snap.mic,...(patch.mic||{})}});},patch);
+      await p.waitForTimeout(300);
+      const moving=await p.evaluate(()=>document.getAnimations().filter(a=>a.playState==='running'&&a.effect?.getComputedTiming().iterations===Infinity).map(a=>(a.animationName||a.id||'animation')+' on '+(a.effect.target?.id||a.effect.target?.className||'?')));
+      assert.deepEqual(moving,[],'endless animations still run');
+    }
+    assert.deepEqual(p.errors,[]);await p.context().close();
+  });
+
+  await browser.close();server.close();
+  for(const [status,name,message] of results)console.log(`${status==='pass'?'PASS':'FAIL'}  ${name}${message?`\n      ${message}`:''}`);
+  const failed=results.filter(r=>r[0]==='fail').length;
+  console.log(`\n${results.length-failed}/${results.length} screen tour checks passed`);
+  process.exitCode=failed?1:0;
+})().catch(error=>{console.error(error);process.exitCode=1;server.close();});
