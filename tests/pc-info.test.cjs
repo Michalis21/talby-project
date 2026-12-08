@@ -41,3 +41,7 @@ test('the internet check reaches Windows’ own test address, reports time, and 
   assert.match((await runPcInfo('internet',{os,fetch:async()=>({ok:true,text:async()=>'portal'})})).message,/sign-in page/);
   assert.match((await runPcInfo('internet',{os:fakeOs({networkInterfaces:()=>({})}),fetch:async()=>{throw new Error('x');}})).message,/isn’t connected to any network/);
 });
+test('“turn up the volume a lot” and “how long until my timer is done” are instant',()=>{
+  assert.deepEqual(parseIntent('Turn up the volume a lot'),{type:'system',control:'volume-up',step:20});
+  assert.deepEqual(parseIntent('How long until my timer is done'),{type:'timer-list'});
+});

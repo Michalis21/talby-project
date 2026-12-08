@@ -34,6 +34,7 @@ function parseSystemCommand(s){
     .replace(/^(?:a (?:little|bit|tad|touch)(?: bit)?|slightly|little) (louder|quieter|softer|brighter|dimmer|darker)$/,(m,w)=>(w==='darker'?'dimmer':w)+' by 5')
     .replace(/^(turn (?:it|volume|sound|music|brightness) (?:up|down)|turn (?:up|down) (?:volume|sound|music|brightness)) (?:a (?:little|bit|tad|touch)(?: bit)?|slightly)$/,'$1 by 5')
     .replace(/^(?:much|a lot|way) (louder|quieter|brighter|dimmer)$/,'$1 by 20')
+    .replace(/^(turn (?:it|volume|sound|music|brightness) (?:up|down)|turn (?:up|down) (?:volume|sound|music|brightness)|(?:louder|quieter|brighter|dimmer)) (?:a lot|lots|loads|way more|much more)$/,'$1 by 20')
     // Greek "λίγο" (a bit): "δυνάμωσε λίγο", "χαμήλωσε λίγο την ένταση".
     .replace(/^(δυναμωσε|αυξησε|ανεβασε|χαμηλωσε|μειωσε|κατεβασε)(?: λιγο( την ενταση| τον ηχο| τη μουσικη)?|( την ενταση| τον ηχο| τη μουσικη) λιγο)$/,(m,v,a,b)=>v+(a||b||'')+' κατα 5');
   let m;
