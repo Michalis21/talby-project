@@ -34,6 +34,11 @@ async function main(){
   const desktop=path.join(os.homedir(),'Desktop','Talby.lnk');
   record('Start menu shortcut is created',fs.existsSync(startMenu));
   record('Desktop shortcut is created',fs.existsSync(desktop)||fs.existsSync(path.join(process.env.PUBLIC||'C:\\Users\\Public','Desktop','Talby.lnk')));
+  // PKG-003: Windows shows product, company and version in the file's Properties > Details.
+  const info=spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',`$v=(Get-Item -LiteralPath '${exe.replace(/'/g,"''")}').VersionInfo;[pscustomobject]@{product=$v.ProductName;company=$v.CompanyName;description=$v.FileDescription;fileVersion=$v.FileVersion;productVersion=$v.ProductVersion;copyright=$v.LegalCopyright}|ConvertTo-Json -Compress`],{encoding:'utf8',windowsHide:true,timeout:60000});
+  let details=null;try{details=JSON.parse(info.stdout);}catch{}
+  const pkg=require(path.join(root,'package.json'));
+  record('Talby.exe carries its product name, company and version in Windows file properties',details&&details.product==='Talby'&&Boolean(details.company)&&Boolean(details.productVersion)&&details.fileVersion===pkg.build.buildVersion,details||{stderr:(info.stderr||'').slice(-200)});
   record('Installing does not create user data before the first start',!fs.existsSync(path.join(standardProfile,'talby.json')));
 
   // 1b. The bundled voice runtime starts from the install folder (decoder, speech import, VAD, audio devices).
@@ -93,6 +98,13 @@ async function main(){
     const child=app.process(),gone=exited(child);
     let page;await until(()=>{page=app.windows().find(w=>w.url().endsWith('/index.html'));return Boolean(page);},20000);
     await page.waitForFunction(async()=>Boolean(await window.talby?.snapshot()),{},{timeout:20000});
+    // OPS-001/002/003: Check Talby and Send feedback work in the installed app and leak nothing personal.
+    const check=await page.evaluate(()=>window.talby.selfCheck({action:'run'})).catch(e=>({error:e.message}));
+    record('Check Talby runs in the installed app and explains each result',Array.isArray(check.items)&&check.items.length>=4&&check.items.every(i=>i.title&&i.detail)&&['data','space','ai','microphone'].every(id=>check.items.some(i=>i.id===id)),{summary:check.summary,items:check.items?.map(i=>`${i.status}:${i.id}`),error:check.error});
+    const fb=await page.evaluate(()=>window.talby.feedback({kind:'preview',message:'Installed check',includeDetails:true})).catch(e=>({error:e.message}));
+    const user=os.userInfo().username,home=os.homedir();
+    record('Send feedback builds a report with the check summary, addressed to the support email, without the Windows user name or home folder',
+      typeof fb.text==='string'&&fb.text.includes('Check Talby:')&&fb.channels?.email===true&&!fb.text.includes(home)&&!(user.length>=3&&new RegExp(`\\b${user.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}\\b`,'i').test(fb.text)),{chars:fb.text?.length,email:fb.channels?.email,error:fb.error});
     started=Date.now();
     void page.evaluate(()=>window.talby.window('quit')).catch(()=>{});
     const code=await Promise.race([gone,wait(10000).then(()=>'timeout')]);

@@ -49,9 +49,10 @@ function ordinaryPage(target,context){
 const refused=message=>Object.assign(new Error(message),{notStarted:true});
 
 class ChromeWorkspace extends EventEmitter{
-  constructor({profile,resources}){
+  // `chrome` replaces the signed-Chrome lookup in checks that run on Linux; the app never passes it.
+  constructor({profile,resources,chrome}){
     super();
-    this.profile=profile;this.resources=resources;this.epoch=0;this.active=false;
+    this.profile=profile;this.resources=resources;this.findChrome=chrome||findChrome;this.epoch=0;this.active=false;
     this.sessions=new Map();this.targets=new Map();
   }
   async enable(){
@@ -59,7 +60,7 @@ class ChromeWorkspace extends EventEmitter{
     let pipe=this.pipe;
     try{
       if(!pipe||pipe.closed){
-        const [executable,functions]=await Promise.all([findChrome(),pageFunctions(this.resources)]);
+        const [executable,functions]=await Promise.all([this.findChrome(),pageFunctions(this.resources)]);
         if(epoch!==this.epoch)throw refused('Chrome access was cancelled.');
         await fs.mkdir(this.profile,{recursive:true});
         if(epoch!==this.epoch)throw refused('Chrome access was cancelled.');
@@ -71,7 +72,7 @@ class ChromeWorkspace extends EventEmitter{
           this.pipe=null;this.suspend();
           if(wasActive)this.emit('ended');
         });
-        const version=await pipe.send('Browser.getVersion');
+        const version=await pipe.send('Browser.getVersion',{},undefined,undefined,30000);
         const {targetInfos}=await pipe.send('Target.getTargets');
         const initial=targetInfos.find(tab=>tab.type==='page'&&tab.url==='about:blank'&&!tab.subtype);
         if(!/^Chrome\/\d/.test(version.product)||!initial?.browserContextId)throw new Error('Talby could not verify its own Chrome window.');
@@ -206,7 +207,7 @@ class ChromeWorkspace extends EventEmitter{
       if(session&&pipe===this.pipe)this.detach({id:session});
     }
   }
-  async perform({targetId,url,action,direction,snapshotId,ref,value},signal,checkPermission){
+  async perform({targetId,url,action,direction,snapshotId,ref,value,entries},signal,checkPermission){
     const pipe=this.pipe,epoch=this.epoch;
     const check=()=>{
       if(!this.active||pipe!==this.pipe||epoch!==this.epoch||signal.aborted||this.targets.get(targetId)?.url!==url)throw refused('The Chrome tab or its access changed. Read the current page again.');
@@ -235,7 +236,7 @@ class ChromeWorkspace extends EventEmitter{
     const world=await pipe.send('Page.createIsolatedWorld',{frameId:frame.id,worldName:'Talby workspace'},session.id);
     check();
     const {inspectPage,actOnPage,scrollPage}=this.functions;
-    const [fn,args]=action==='read'?[inspectPage,url]:action==='scroll'?[scrollPage,{url,direction}]:[actOnPage,{url,snapshotId,ref,action,value}];
+    const [fn,args]=action==='read'?[inspectPage,url]:action==='scroll'?[scrollPage,{url,direction}]:[actOnPage,action==='fill'?{url,snapshotId,action,entries}:{url,snapshotId,ref,action,value}];
     checkPermission?.();
     const response=await pipe.send('Runtime.evaluate',{
       expression:'('+fn.toString()+')('+JSON.stringify(args)+')',

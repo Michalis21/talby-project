@@ -93,6 +93,8 @@ jobs:
         run: node scripts/ui-interface-check.cjs
       - name: UI state checks (Chrome)
         run: node scripts/ui-states-check.cjs
+      - name: Screen tour - states, copy, accessibility, buttons and turtle (Chrome)
+        run: node scripts/ui-tour-check.cjs
       - name: Pill glance cards and automatic sizing (Chrome)
         run: node scripts/pill-glance-check.cjs
       - name: Form review on a real page (Chrome)

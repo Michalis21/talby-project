@@ -512,6 +512,22 @@
     "offline": false
   },
   {
+    "id": "browser-fill",
+    "title": "Fill in a web form",
+    "example": "Fill in this form with my name Anna Example and email anna@example.com",
+    "greek": "Συμπλήρωσε τη φόρμα με όνομα: Άννα Παπαδοπούλου",
+    "permission": "Talby Chrome page with interactions; one approval names every field; protected fields excluded; never submits",
+    "offline": false
+  },
+  {
+    "id": "browser-download",
+    "title": "Download a file from a page",
+    "example": "Download the PDF from this page",
+    "greek": "Κατέβασε το PDF από αυτή τη σελίδα",
+    "permission": "Current Talby Chrome page; saves a new file in Downloads",
+    "offline": false
+  },
+  {
     "id": "browser-scroll",
     "title": "Scroll a shared page",
     "example": "Scroll browser down",

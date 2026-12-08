@@ -39,11 +39,32 @@ export function inspectPage(expectedURL){
   }
   const submitter=scope.querySelector('button[type="submit"],input[type="submit"],button:not([type])');
   const form={fields,submit:submitter&&visible(submitter)?clip(submitter.innerText||submitter.value||submitter.getAttribute('aria-label'),80):''};
-  return {url:location.href,title:document.title.slice(0,180),text:(document.body?.innerText||'').slice(0,20000),snapshotId,elements,form};
+  // Documents the page links to (PDF, Office, CSV, ZIP), or the page itself when Chrome shows a PDF.
+  const files=[],seenFiles=new Set(),DOC=/\.(?:pdf|docx?|xlsx?|pptx?|csv|zip|epub|odt|ods|txt)$/i;
+  if(document.contentType==='application/pdf')files.push({label:clip(document.title||location.pathname.split('/').pop(),180)||'PDF',url:location.href});
+  for(const a of document.querySelectorAll('a[href]')){
+    if(files.length>=20)break;let u;try{u=new URL(a.href);}catch{continue;}
+    if(!['http:','https:'].includes(u.protocol)||u.username||u.password||u.href.length>2048||seenFiles.has(u.href))continue;
+    if(!DOC.test(u.pathname)&&!/pdf/i.test(a.type||''))continue;
+    seenFiles.add(u.href);files.push({label:clip(a.innerText||a.getAttribute('aria-label')||a.title||u.pathname.split('/').pop(),180)||'File',url:u.href});
+  }
+  return {url:location.href,title:document.title.slice(0,180),text:(document.body?.innerText||'').slice(0,20000),snapshotId,elements,form,files};
   }catch(error){return {talbyError:String(error?.message||'The page could not be read.').slice(0,240)};}
 }
-export function actOnPage({url,snapshotId,ref,action,value}){
+export function actOnPage({url,snapshotId,ref,action,value,entries}){
   let started=false;try{
+  if(action==='fill'){
+    // Several approved text fields at once; each value is read back from the page.
+    const snapshot=globalThis.__talbyPage;
+    if(!snapshot||snapshot.snapshotId!==snapshotId||snapshot.expectedURL!==url||location.href!==url||!Array.isArray(entries)||!entries.length||entries.length>30)throw new Error('The page target changed. Read the page again.');
+    const targets=entries.map(({ref,value})=>{const entry=snapshot.refs.get(ref),element=entry?.element;
+      if(!element?.isConnected||!snapshot.visible(element)||JSON.stringify(snapshot.info(element))!==entry.fingerprint||element.disabled||snapshot.sensitive(element)||!snapshot.info(element).editable||typeof value!=='string'||!value||value.length>2000||value.includes('\0'))throw new Error('A field changed or is protected. Read the page again.');
+      return {element,value,ref};});
+    globalThis.__talbyPage=null;started=true;
+    const filled=targets.map(({element,value,ref})=>{const prototype=element.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(prototype,'value').set.call(element,value);
+      element.dispatchEvent(new Event('input',{bubbles:true}));element.dispatchEvent(new Event('change',{bubbles:true}));return {ref,ok:element.value===value};});
+    return {completed:true,url,filled};
+  }
   const snapshot=globalThis.__talbyPage,entry=snapshot?.refs.get(ref);
   if(!snapshot||snapshot.snapshotId!==snapshotId||snapshot.expectedURL!==url||location.href!==url||!entry?.element?.isConnected||!snapshot.visible(entry.element))throw new Error('The page target changed. Read the page again.');
   const element=entry.element,info=snapshot.info(element);if(JSON.stringify(info)!==entry.fingerprint||element.disabled||element.getAttribute('aria-disabled')==='true'||snapshot.sensitive(element))throw new Error('The page target changed or is protected.');
