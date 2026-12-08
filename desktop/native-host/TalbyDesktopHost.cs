@@ -348,6 +348,25 @@ internal static class TalbyDesktopHost {
         }
         return new {window=described,items=items};
     }
+    // Context for dictation: the window title and short visible texts of the app in front
+    // (names in a To: field, a document's headings, a chat's member names). Talby uses them
+    // only to spell names it hears; they stay in memory for one dictation. Password fields and
+    // long text are skipped; the scan stops after 3,000 elements or 700 ms.
+    static object ContextFront(Dictionary<string,object> request){
+        string handle=Str(request,"handle",16);if(!Regex.IsMatch(handle,"^[0-9A-Fa-f]{1,16}$"))throw new Failure("request","Invalid window.");
+        IntPtr window=GetForegroundWindow();if(window.ToInt64().ToString("X",CultureInfo.InvariantCulture)!=handle.ToUpperInvariant())throw new Failure("focus_changed","A different window is in front now.");
+        var described=Describe(window);
+        var root=AutomationElement.FromHandle(window);if(root==null)throw new Failure("unreadable","Windows did not share this window's contents.");
+        var texts=new List<string>();var seen=new HashSet<string>();int scanned=0;var clock=System.Diagnostics.Stopwatch.StartNew();
+        Action<string> add=t=>{if(String.IsNullOrWhiteSpace(t))return;t=t.Trim();if(t.Length>160)t=t.Substring(0,160);if(seen.Add(t))texts.Add(t);};
+        foreach(AutomationElement e in root.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.IsOffscreenProperty,false))){
+            if(++scanned>3000||texts.Count>=400||clock.ElapsedMilliseconds>700)break;
+            try{var c=e.Current;if(c.IsPassword)continue;add(c.Name);
+                if(c.ControlType==ControlType.Edit||c.ControlType==ControlType.ComboBox){object pattern;if(e.TryGetCurrentPattern(ValuePattern.Pattern,out pattern)){string v=((ValuePattern)pattern).Current.Value;if(!String.IsNullOrEmpty(v))add(v.Length>400?v.Substring(0,400):v);}}
+            }catch{}
+        }
+        return new {window=described,texts=texts};
+    }
     static object ClickFront(Dictionary<string,object> request){
         if(request.ContainsKey("ref"))return ClickRef(request);
         string wanted=Fold(Str(request,"name",80));if(wanted.Length==0)throw new Failure("request","Say the name of the button to click.");
@@ -382,11 +401,12 @@ internal static class TalbyDesktopHost {
         if(action=="probe-app")return ProbeApp(request);
         if(action=="locate-app")return LocateApp(request);
         if(action=="launch-package")return LaunchPackage(request);
-        if(action=="version")return new { protocol=1,platform="windows-x64",capabilities=new[]{"windows","geometry","focus","position","app-registration","app-launch","read","controls","click-front","list-front"} };
+        if(action=="version")return new { protocol=1,platform="windows-x64",capabilities=new[]{"windows","geometry","focus","position","app-registration","app-launch","read","controls","click-front","list-front","context-front"} };
         if(action=="display"){var display=ActiveDisplay();return new { device=display.Device,workArea=Bounds(display.Work) };}
         if(action=="foreground")return new { window=Describe(GetForegroundWindow()) };
         if(action=="click-front")return ClickFront(request);
         if(action=="list-front")return ListFront(request);
+        if(action=="context-front")return ContextFront(request);
         if(action=="check"){
             object supplied;if(!request.TryGetValue("windows",out supplied))throw new Failure("request","Choose connected windows to check.");var entries=supplied as object[];if(entries==null||entries.Length>12)throw new Failure("request","Too many connected windows.");var results=new List<object>();
             foreach(object entry in entries){var item=Obj(entry);string id=Str(item,"id",36);Guid parsed;if(!Guid.TryParse(id,out parsed))throw new Failure("request","Invalid window connection.");try{var checkTarget=Obj(item["target"]);var checkedWindow=Verify(checkTarget);if(GetProp(Handle(checkTarget),Property(item))!=new IntPtr(1))throw new Failure("expired","Window access ended.");results.Add(new {id=id,available=true,window=checkedWindow});}catch{results.Add(new {id=id,available=false});}}

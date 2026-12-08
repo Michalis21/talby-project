@@ -117,6 +117,7 @@ const {stopwatchStep,humanDuration}=require('./core/everyday-commands.cjs');let 
 const {toGreek}=require('./core/reply-language.cjs');const {fromGreeklish}=require('./core/greeklish.cjs');const {secureFile}=require('./core/secure-file.cjs');let accountStore=null;let freeKeyFile=null;
 const freeKeyStore=()=>freeKeyFile||=secureFile({file:path.join(app.getPath('userData'),'free-ai.enc'),safeStorage,unavailable:'Secure storage is unavailable on this computer, so free AI was not connected.'});
 const {DictationSession,cleanDictation,normalizeDictionary,describeResult,dictationStyle,expandSnippet,terminalTypingError}=require('./core/dictation.cjs');const {runSiteFind,runBookmarkSearch,readBookmarks}=require('./core/site-finder.cjs');const {runHistorySearch,readHistory}=require('./core/browser-history.cjs');const {runTabTools}=require('./core/tab-tools.cjs');const {parseCorrection,planCorrection,describeCorrection,findSwap,MAX_AGE_MS:CORRECTION_AGE_MS}=require('./core/dictation-corrections.cjs');const {UndoJournal,snapshot:undoSnapshot,changedFields:undoChanged,labelFrom:undoLabel}=require('./core/undo-journal.cjs');const undoJournal=new UndoJournal();
+const {contextTerms}=require('./core/dictation-context.cjs');
 const {learnFromCorrection,addEntry:addDictionaryEntry,removeEntry:removeDictionaryEntry}=require('./core/dictionary-learning.cjs');const {reviewRequest,writeIntent,plainWriting,rewriteRequest,describeRewrite,styleRequest,styleIntent,styleLine,normalizeStyle,MAX_SELECTION,MIN_STYLE_WORDS}=require('./core/write-mode.cjs');const {watchHold,shortcutKey}=require('./core/hold-to-talk.cjs');
 const desktopEvidence=require('./core/desktop-evidence.cjs');
 const {AgentPlans,compactCatalog,proposalSchema,parseProposal}=require('./core/agent-plan.cjs');const {explicitAction,writingRequest}=require('./core/command-request.cjs');const agentPlans=new AgentPlans();
@@ -1189,7 +1190,7 @@ async function documentRequest(intent,scope){
 // starting the helper during activate() stopped Windows from handing focus over.
 function rememberedWindow(signal){return ()=>systemHost?.available?findUserWindow(systemHost,{talbyPid:process.pid,signal}):Promise.resolve(null);}const dictation=new DictationSession();
 const shortcutLabel=binding=>binding?binding.replace('CommandOrControl','Ctrl').split('+').join(' + '):null;
-function dictationView(){return {enabled:db.settings.dictationEnabled!==false,available:!!systemHost?.available,active:dictation.active,mode:dictation.active?dictation.current.mode:null,shortcut:shortcutLabel(dictationBinding),writeShortcut:shortcutLabel(writeBinding),dictionary:db.settings.dictationDictionary||[],last:dictation.last?{words:dictation.last.text.split(/\s+/).filter(Boolean).length,at:dictation.last.at}:null,original:!!dictation.original,draft:dictation.draft&&Date.now()-dictation.draft.at<DRAFT_AGE_MS?{app:dictation.draft.target.app||'',messageId:dictation.draft.messageId}:null,style:db.settings.writingStyle?{text:db.settings.writingStyle.text,words:db.settings.writingStyle.words}:null};}
+function dictationView(){return {enabled:db.settings.dictationEnabled!==false,context:db.settings.dictationContext!==false,available:!!systemHost?.available,active:dictation.active,mode:dictation.active?dictation.current.mode:null,shortcut:shortcutLabel(dictationBinding),writeShortcut:shortcutLabel(writeBinding),dictionary:db.settings.dictationDictionary||[],last:dictation.last?{words:dictation.last.text.split(/\s+/).filter(Boolean).length,at:dictation.last.at}:null,original:!!dictation.original,draft:dictation.draft&&Date.now()-dictation.draft.at<DRAFT_AGE_MS?{app:dictation.draft.target.app||'',messageId:dictation.draft.messageId}:null,style:db.settings.writingStyle?{text:db.settings.writingStyle.text,words:db.settings.writingStyle.words}:null};}
 // Words from the person's dictionary are also spelling hints for the speech recognizer.
 function dictionaryHints(){return (db.settings.dictationDictionary||[]).map(entry=>entry.write);}
 function dictationStatus(message,state='idle'){if(!runtime.controller)runtime.set(state,message);showPill();broadcast();}
@@ -1220,6 +1221,7 @@ async function toggleDictation(mode='dictate'){
   try{target=(await systemHost.call({action:'foreground'},{timeout:2000}))?.window;}catch(error){return dictationStatus(error.message,'error');}
   if(!target||target.pid===process.pid)return dictationStatus('Click into the app you want to type in, then press '+(shortcut||'the '+what+' shortcut')+'.','error');
   let session;try{session=dictation.begin({target,mode});}catch(error){return dictationStatus(error.message,'error');}
+  readDictationContext(session);
   // A new dictation or Write replaces any draft still waiting for review.
   dictation.draft=null;
   if(!voice?.running)audioStart();
@@ -1229,6 +1231,20 @@ async function toggleDictation(mode='dictate'){
   if(!voice?.send({type:'capture',endpoint:2.5})){dictation.cancel();voicePhase='wake';return dictationStatus('Microphone unavailable. Enable voice in Settings, then try again.','error');}
   watchShortcutHold(binding,session);
 }
+// Context-aware dictation: names on screen in the target window become spelling hints for
+// this one dictation (core/dictation-context.cjs). Read in the background so listening starts
+// at once; memory only, dropped when the dictation ends. Off with the setting.
+function readDictationContext(session){
+  if(db.settings.dictationContext===false||!desktopBridge||!session?.target?.handle)return;
+  const started=Date.now();
+  desktopBridge.contextFront(session.target.handle,{signal:AbortSignal.timeout(1500)}).then(({window,texts})=>{
+    if(dictation.current!==session||window?.pid!==session.target.pid)return;
+    const terms=contextTerms([session.target.title||'',...texts]);
+    session.context=terms;session.contextMs=Date.now()-started;
+    if(terms.length)voice?.setHints([...dictionaryHints(),...terms].slice(0,200));
+  }).catch(()=>{});
+}
+function endDictationContext(session){if(session?.context?.length){session.context=null;voice?.setHints(dictionaryHints());}}
 async function typeInto(session,text,keptHint,{snippet=null,style=null,rewrite=null}={}){
   const terminal=terminalTypingError(text,session.target);if(terminal)return dictationStatus(terminal+keptHint,'error');
   if(!runtime.controller)runtime.set('executing',(rewrite?'Rewriting in ':'Typing into ')+(session.target.app||'the active app')+'…');broadcast();
@@ -1240,7 +1256,7 @@ async function deliverDictation(event){
   try{
     // Write mode sends a description to AI, so only plain dictation is styled for the app.
     const style=session.mode==='write'?'prose':dictationStyle(session.target);
-    const {text,changes}=cleanDictation(event.text,{language:event.language==='el'?'el':'en',dictionary:db.settings.dictationDictionary,style});
+    const {text,changes}=cleanDictation(event.text,{language:event.language==='el'?'el':'en',dictionary:db.settings.dictationDictionary,style,context:session.context||[]});endDictationContext(session);
     // "Scratch that" or "replace the last word with Thursday" corrects what Talby just typed there.
     // "Replace cuban eighties with Kubernetes" is a correction only when those words are in what Talby typed.
     const correction=parseCorrection(text);if(correction&&correctable(session.target)&&(correction.op!=='swap'||findSwap(dictation.typed.text,correction)))return await deliverCorrection(session,correction);
@@ -1412,7 +1428,7 @@ function audioEvent(event){
     if(event.type==='wake')return;
     if(event.type==='transcript'&&event.text){deliverDictation(event).catch(()=>{});return;}
     if(event.type==='review'){dictation.take();voicePhase='wake';voice?.send({type:'cancel'});if(event.text)dictation.remember(event.text);dictationStatus('I wasn’t sure about those words, so nothing was typed. Use Copy last dictation to paste them yourself, or try again.','error');return;}
-    if(['empty','capture-error','error'].includes(event.type)||event.type==='status'&&['off','error','reconnecting'].includes(event.state))dictation.cancel();
+    if(['empty','capture-error','error'].includes(event.type)||event.type==='status'&&['off','error','reconnecting'].includes(event.state)){endDictationContext(dictation.current);dictation.cancel();}
   }
   if(event.type==='wake'){activate(false);return;}
   if(event.type==='capture-started'||event.type==='capture-resumed'){voicePhase='capturing';if(!runtime.controller)runtime.set('listening','I’m listening…');broadcast();return;}
@@ -1474,7 +1490,7 @@ app.whenReady().then(async()=>{
   if(saved){
     db.chats=saved.chats.filter(c=>c&&typeof c.id==='string'&&typeof c.title==='string'&&Array.isArray(c.messages)).slice(0,100).map(c=>({...c,pendingClarification:restoreQuestion(c.pendingClarification,c.id),pausedClarification:restoreQuestion(c.pausedClarification,c.id),messages:c.messages.filter(m=>m&&['user','assistant'].includes(m.role)&&typeof m.text==='string'&&Number.isFinite(m.time)).slice(-300).map(m=>({...m,status:m.status==='streaming'?'interrupted':m.status||'completed'}))}));
     db.active=typeof saved.active==='string'?saved.active:null;db.timers=saved.timers.filter(t=>t&&typeof t.id==='string'&&Number.isFinite(t.due)&&Number.isFinite(t.seconds)&&t.seconds>0&&t.seconds<=86400&&typeof t.fired==='boolean'&&(!t.paused||(t.paused===true&&Number.isFinite(t.remainingMs)&&t.remainingMs>=0&&t.remainingMs<=86400000))).slice(-100);db.files=Array.isArray(saved.files)?saved.files.filter(f=>f&&typeof f.name==='string'&&Number.isFinite(f.size)).slice(-100):[];db.tasks=cleanTasks(saved.tasks);db.reminders=cleanReminders(saved.reminders);db.snippets=cleanSnippets(saved.snippets);db.schedules=cleanSchedules(saved.schedules);db.watchState=cleanWatchState(saved.watchState,db.schedules);db.weatherPlace=validPlace(saved.weatherPlace)?saved.weatherPlace:null;
-    const old=saved.settings||{};db.settings={...defaults,interfaceLanguage:'en',speechLanguages:Array.isArray(old.speechLanguages)&&old.speechLanguages.length&&old.speechLanguages.length<=8&&old.speechLanguages.every(v=>typeof v==='string'&&/^[a-z]{2,3}$/.test(v))?old.speechLanguages:['en'],followUpEnabled:old.followUpEnabled!==false,followUpSeconds:Number.isInteger(old.followUpSeconds)&&old.followUpSeconds>=3&&old.followUpSeconds<=15?old.followUpSeconds:3,clarificationSeconds:Number.isInteger(old.clarificationSeconds)&&old.clarificationSeconds>=10&&old.clarificationSeconds<=60?old.clarificationSeconds:30,language:['auto','el','en'].includes(old.language)?old.language:'auto',voiceEnabled:old.voiceEnabled===true,wakeSensitivity:['low','balanced','high'].includes(old.wakeSensitivity)?old.wakeSensitivity:'balanced',microphone:typeof old.microphone==='string'&&/^\d{0,4}$/.test(old.microphone)?old.microphone:'',enhancedSpeech:old.enhancedSpeech===true,routeMode:normalizeMode(old.routeMode),manualRoute:normalizeManualRoute(old.manualRoute),localEngine:['built-in','ollama'].includes(old.localEngine)?old.localEngine:'auto',ollamaModel:typeof old.ollamaModel==='string'&&old.ollamaModel.length<=200?old.ollamaModel:null,wakeWordEnabled:typeof old.wakeWordEnabled==='boolean'?old.wakeWordEnabled:old.voiceEnabled===true,dictationEnabled:old.dictationEnabled!==false,dictationDictionary:normalizeDictionary(old.dictationDictionary),writingStyle:old.writingStyle&&typeof old.writingStyle.text==='string'&&normalizeStyle(old.writingStyle.text)?{text:normalizeStyle(old.writingStyle.text),words:Number.isInteger(old.writingStyle.words)?old.writingStyle.words:0,at:Number.isFinite(old.writingStyle.at)?old.writingStyle.at:0}:null,speechRate:Number.isFinite(old.speechRate)&&old.speechRate>=0.5&&old.speechRate<=2?old.speechRate:1,speechVoice:typeof old.speechVoice==='string'&&old.speechVoice.length<=120?old.speechVoice:'',readAloud:old.readAloud===true};
+    const old=saved.settings||{};db.settings={...defaults,interfaceLanguage:'en',speechLanguages:Array.isArray(old.speechLanguages)&&old.speechLanguages.length&&old.speechLanguages.length<=8&&old.speechLanguages.every(v=>typeof v==='string'&&/^[a-z]{2,3}$/.test(v))?old.speechLanguages:['en'],followUpEnabled:old.followUpEnabled!==false,followUpSeconds:Number.isInteger(old.followUpSeconds)&&old.followUpSeconds>=3&&old.followUpSeconds<=15?old.followUpSeconds:3,clarificationSeconds:Number.isInteger(old.clarificationSeconds)&&old.clarificationSeconds>=10&&old.clarificationSeconds<=60?old.clarificationSeconds:30,language:['auto','el','en'].includes(old.language)?old.language:'auto',voiceEnabled:old.voiceEnabled===true,wakeSensitivity:['low','balanced','high'].includes(old.wakeSensitivity)?old.wakeSensitivity:'balanced',microphone:typeof old.microphone==='string'&&/^\d{0,4}$/.test(old.microphone)?old.microphone:'',enhancedSpeech:old.enhancedSpeech===true,routeMode:normalizeMode(old.routeMode),manualRoute:normalizeManualRoute(old.manualRoute),localEngine:['built-in','ollama'].includes(old.localEngine)?old.localEngine:'auto',ollamaModel:typeof old.ollamaModel==='string'&&old.ollamaModel.length<=200?old.ollamaModel:null,wakeWordEnabled:typeof old.wakeWordEnabled==='boolean'?old.wakeWordEnabled:old.voiceEnabled===true,dictationEnabled:old.dictationEnabled!==false,dictationContext:old.dictationContext!==false,dictationDictionary:normalizeDictionary(old.dictationDictionary),writingStyle:old.writingStyle&&typeof old.writingStyle.text==='string'&&normalizeStyle(old.writingStyle.text)?{text:normalizeStyle(old.writingStyle.text),words:Number.isInteger(old.writingStyle.words)?old.writingStyle.words:0,at:Number.isFinite(old.writingStyle.at)?old.writingStyle.at:0}:null,speechRate:Number.isFinite(old.speechRate)&&old.speechRate>=0.5&&old.speechRate<=2?old.speechRate:1,speechVoice:typeof old.speechVoice==='string'&&old.speechVoice.length<=120?old.speechVoice:'',readAloud:old.readAloud===true};
     Object.assign(db.settings,normalizePresentation(old));
     db.settings.preferredPlayer=['spotify','youtube'].includes(old.preferredPlayer)?old.preferredPlayer:null;
     if(JSON.stringify(saved)!==JSON.stringify(db))save(); // Persist only an actual migration.
@@ -1844,6 +1860,7 @@ app.whenReady().then(async()=>{
     if(value.action==='discard-draft'){dictation.draft=null;broadcast();return dictationView();}
     if(value.action==='copy-original'){if(!dictation.original)throw new Error('There is no original text to copy.');await clip.writeText(dictation.original.text);return {copied:true};}
     if(value.action==='enabled'){if(typeof value.enabled!=='boolean')throw new Error('Choose dictation on or off.');const previous=db.settings;db.settings={...previous,dictationEnabled:value.enabled};try{save();}catch(error){db.settings=previous;throw error;}if(!value.enabled)dictation.cancel();broadcast();return dictationView();}
+    if(value.action==='context'){if(typeof value.enabled!=='boolean')throw new Error('Choose on or off.');persistField('settings',{...db.settings,dictationContext:value.enabled});broadcast();return dictationView();}
     if(value.action==='dictionary'){const words=normalizeDictionary(value.words);if(!Array.isArray(value.words)||words.length!==Math.min(value.words.length,200))throw new Error('Each word can be up to 60 characters, without line breaks or angle brackets.');const previous=db.settings;db.settings={...previous,dictationDictionary:words};try{save();}catch(error){db.settings=previous;throw error;}voice?.setHints(dictionaryHints());broadcast();return dictationView();}
     throw new Error('Choose a dictation action.');
   });

@@ -125,4 +125,4 @@ function validateDictionaryStep(step){
   return out;
 }
 
-module.exports={learnFromCorrection,addEntry,removeEntry,parseDictionaryCommand,validateDictionaryStep,likeness,soundKey,EVERYDAY};
+module.exports={learnFromCorrection,addEntry,removeEntry,parseDictionaryCommand,validateDictionaryStep,likeness,soundKey,distance,EVERYDAY};

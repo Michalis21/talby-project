@@ -71,6 +71,12 @@ class DesktopBridge extends EventEmitter {
     const items=(Array.isArray(data?.items)?data.items:[]).slice(0,99).filter(i=>text(i?.ref,200)&&/^-?\d{1,10}(?:\.-?\d{1,10}){0,15}$/.test(i.ref)).map(i=>{try{return {ref:i.ref,name:typeof i.name==='string'?i.name.slice(0,80):'',kind:text(i.kind,40)?i.kind:'Control',bounds:bounds(i.bounds)};}catch{return null;}}).filter(Boolean);
     return {window,items};
   }
+  // Dictation context: short visible texts of the window Talby is about to type into.
+  async contextFront(handle,{signal}={}){
+    if(!text(handle,16)||!/^[A-Fa-f0-9]+$/.test(handle))throw Object.assign(new Error('Invalid window.'),{notStarted:true});
+    const data=await this.#call({action:'context-front',handle},{signal});
+    return {window:cleanWindow(data?.window),texts:(Array.isArray(data?.texts)?data.texts:[]).slice(0,400).filter(t=>typeof t==='string'&&t.trim()&&t.length<=400)};
+  }
   async clickRef(ref,handle,{signal}={}){
     if(!text(ref,200)||!/^-?\d{1,10}(?:\.-?\d{1,10}){0,15}$/.test(ref)||!text(handle,16)||!/^[A-Fa-f0-9]+$/.test(handle))throw Object.assign(new Error('Say “show numbers” again.'),{notStarted:true});
     const data=await this.#call({action:'click-front',ref,handle},{signal,mutating:true});
