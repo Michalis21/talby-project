@@ -45,6 +45,21 @@ function standaloneOpen(text){
   return action.type==='app'?action:null;
 }
 
+// "Find a playlist for studying", "Search for music to focus to": a music search, played in the
+// person's player (asked once, then remembered) instead of an AI answer about playlists.
+const MUSIC_NOUN='(?:playlists?|mix(?:es|tape)?|radio station|(?:some |a few )?(?:music|songs|tracks|tunes|albums?))';
+const MUSIC_FIND=new RegExp('^(?:(?:can|could) you\\s+|please\\s+)?(?:find|search(?: for)?|look for|look up|get|recommend|suggest|put on)\\s+(?:me\\s+)?(?:a\\s+|an\\s+|some\\s+|good\\s+)?((?:[\\w&\'-]+\\s+){0,3}?'+MUSIC_NOUN+'(?:\\s+(?:for|to|while|like|by|from|with|that)\\s+.{2,120})?)$','i');
+const COPIED=/\s*\b(?:(?:from|of|using|based on|out of)\s+)?(?:what i(?: just| have)? copied|the (?:text|notes|transcript) i(?: just)? copied|the copied (?:text|notes|transcript)|(?:my|the) clipboard)\b/i;
+function musicSearch(text){
+  const clean=normalizeRequest(text).replace(/[.!?]+$/,'').trim();
+  if(/\s(?:on|in|with)\s+(?:spotify|you ?tube)$/i.test(clean))return null;
+  const m=MUSIC_FIND.exec(clean);if(!m)return null;
+  // A file or folder is not music: "find my music folder", "search songs.xlsx".
+  if(/\b(?:folder|files?|\.\w{2,4})\b|\bmy (?:music|songs)\b/i.test(clean))return null;
+  const query=m[1].replace(/^(?:some|a few)\s+/i,'').trim();
+  return {type:'clarify',message:'Which player should I use? Say “Spotify” or “YouTube”.',clarification:{kind:'player',slots:{request:('Play '+query).slice(0,300)}}};
+}
+
 function interpretRequest(text,{messages=[],now=Date.now(),pending=false,preparedPlan,readClipboard}={}){
   if(preparedPlan)return {type:'plan',steps:preparedPlan.map(validateAction)};
   // "No, I meant Discord" re-reads the previous request with the correction.
@@ -57,6 +72,13 @@ function interpretRequest(text,{messages=[],now=Date.now(),pending=false,prepare
   if(intent.type==='clarify'&&intent.clarification?.kind==='search-open'){const top=resolveSearchFollowup(intent,messages,parseIntent,now);if(top)return top;}
   // "Translate what I copied" becomes an ordinary question carrying the copied text, read only now.
   if(intent.type==='clipboard-ask')intent=typeof readClipboard==='function'?clipboardPrompt(intent,readClipboard()):{type:'clarify',message:'Talby can’t read the clipboard here.',clarification:{kind:'command'}};
+  // "Create meeting notes from what I copied as a Word document": the file is written from the copied text.
+  if(intent.type==='deliverable'&&COPIED.test(intent.topic)){
+    const copied=typeof readClipboard==='function'?readClipboard():'';
+    if(typeof copied!=='string'||!copied.trim())return {type:'clarify',message:'Nothing is copied. Copy the notes or transcript first, then ask again.',clarification:{kind:'command'}};
+    if(copied.length>12000)return {type:'clarify',message:`The copied text is ${copied.length.toLocaleString('en-US')} characters. I can work with up to 12,000 at a time. Copy a shorter part.`,clarification:{kind:'command'}};
+    intent={...intent,topic:intent.topic.replace(COPIED,'').replace(/^(?:create|make|write|draft|turn)\s+(?:me\s+)?/i,'').replace(/\s+(?:into|as)$/i,'').trim(),source:copied};
+  }
   if(intent.type==='ai'&&intent.fromClipboard)return intent;
   if(pending&&intent.type==='ai')return intent;
   if(intent.type==='ai'){
@@ -78,6 +100,7 @@ function interpretRequest(text,{messages=[],now=Date.now(),pending=false,prepare
     'A browser handoff cannot choose a shared Chrome tab. Open the page, share or select it in Talby, then ask me to read or use that tab. No steps ran.');
   if(compound?.failedStep)return blocked('incomplete-workflow',
     'Step '+compound.failedStep+' needs a supported action or more detail. No steps ran. Use Explore commands to check what Talby can do.');
+  if(intent.type==='search'&&!intent.site){const music=musicSearch(text);if(music)return music;}
   if(intent.type!=='ai')return intent;
   const technical=textRequirements(text);
   if(technical.quality==='high')return intent;
@@ -87,6 +110,8 @@ function interpretRequest(text,{messages=[],now=Date.now(),pending=false,prepare
   const folded=clean.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   // Transport phrases without a named player ask which player, in both languages.
   // Timers, alarms and the stopwatch are not players: "pause the timer" never asks for Spotify.
+  const music=musicSearch(text);
+  if(music)return music;
   const timing=/\b(?:timers?|alarms?|stopwatch|reminders?|countdown)\b|χρονομετρ|ξυπνητηρ|υπενθυμισ/.test(folded);
   if(!timing&&(/^(?:(?:okay|ok)[,:]\s*)?(?:play|resume|pause|skip|next)\b/i.test(clean)||
      /^(?:(?:okay|ok)[,:]\s*)?(?:stop (?:the |my )?(?:music|song|track|playback)|(?:go back to |play )?(?:the )?previous (?:song|track))\b/i.test(clean)||
