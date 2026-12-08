@@ -284,7 +284,7 @@ function parseIntent(raw) {
   if(newDoc){const kind=newDoc[2],app=newDoc[3]||newDoc[1]||(/sheet/.test(kind)?'excel':/doc/.test(kind)?'word':'powerpoint');if(!(app==='word'&&/sheet|deck|presentation/.test(kind))&&!(app==='excel'&&/doc|deck|presentation/.test(kind)))return {type:'app',target:app};}
   // Opening a web page in the default browser is a new tab, so "open a new tab" opens Google in one.
   if(/^(?:open|start|create|make|give me)?\s*(?:a |another )?new (?:browser )?tab(?: in (?:my |the )?browser)?$|^ανοιξε (?:μια )?(?:νεα|καινουρια|καινουργια) καρτελα$/.test(s))return {type:'website',target:'google',url:WEBSITES.google};
-  if(/^(?:check|show|open|see)(?: me)? my calendar$|^(?:what's|what is) on my calendar$/.test(s))return {type:'website',target:'calendar',url:WEBSITES.calendar};
+  if(/^(?:check|show|open|see)(?: me)? my (?:calendar|schedule)(?: for)?(?: today| tomorrow| this week)?$|^(?:what's|what is) (?:on )?my (?:calendar|schedule)(?: for| like)?(?: today| tomorrow| this week)?$|^(?:what|which) meetings do i have(?: today| tomorrow| this week)?$|^do i have (?:any )?meetings(?: today| tomorrow| this week)?$/.test(s))return {type:'website',target:'calendar',url:WEBSITES.calendar};
   if(/^(?:open|show me|launch) (?:the |my )?(?:file manager|files|windows explorer)$|^ανοιξε (?:τα αρχεια μου|την εξερευνηση αρχειων)$/.test(s))return {type:'app',target:'explorer'};
   if(/^(?:open|check|show me|go to) (?:my )?(?:email|e-mail|mail|inbox)$|^(?:start|open) (?:a )?new (?:email|e-mail|mail)$|^new (?:email|e-mail)$/.test(s))return {type:'start-app',name:'email'};
   const systemControl=parseSystemCommand(durationNumbers(s));if(systemControl)return systemControl;
