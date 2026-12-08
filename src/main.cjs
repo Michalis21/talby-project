@@ -244,6 +244,9 @@ function schedulePillDismiss(){clearTimeout(hideTimer);hideTimer=null;}
 function dismiss(){followupSession.clear();voiceSessionToken=null;voiceCaptureAutomatic=false;voiceInbox.discardAutomatic();pillDismissed=true;voiceEpoch++;voice?.send({type:'cancel'});voicePhase=voicePreview?'review':'wake';followUpMessageId=null;pill?.setIgnoreMouseEvents(true,{forward:true});hideTimer=setTimeout(()=>pill?.hide(),240);broadcast();}
 function cancelInteraction(){speechEngine.stop().catch(()=>{});clearTimeout(pillRestTimer);pillCompact=true;resetVoiceRequests();followUpMessageId=null;currentChat().pendingClarification=null;currentChat().pausedClarification=null;save();commandAdmission?.abort();runtime.cancel();broadcast();}
 function activate(sendCapture=true){
+  // Barge-in: speaking to Talby silences Talby at once, so its own voice is not recorded
+  // into the new request. Only the speech stops; finished actions are never undone.
+  speechEngine.stop().catch(()=>{});
   warmLocal();
   if(inputTest)throw new Error('Wait for the microphone test to finish.');
   if(sendCapture&&['starting','capturing','transcribing'].includes(voicePhase)){showPill();return;}
@@ -976,7 +979,8 @@ const speechEngine={
 function lastAnswerText(){return [...(currentChat()?.messages||[])].reverse().find(m=>m.role==='assistant'&&m.status!=='streaming'&&!['speech','error','repeat'].includes(m.kind))?.text||'';}
 async function readAloud(message){
   try{const text=speakableText(message);if(!text)return;const voices=await speechEngine.voices();const voice=pickVoice(voices,{lang:languageOf(text),preferred:db.settings.speechVoice});
-    if(voice)await speechEngine.speak({text,voice:voice.name,rate:db.settings.speechRate||1,lang:voice.lang});}catch{}
+    // Never start talking over a person who has already begun a new request.
+    if(voice&&!['starting','capturing'].includes(voicePhase))await speechEngine.speak({text,voice:voice.name,rate:db.settings.speechRate||1,lang:voice.lang});}catch{}
 }
 function fileOps(){return fileOperations??=new FileOperations({access:folderAccess,trash:file=>shell.trashItem(file),reveal:file=>shell.showItemInFolder(file),open:file=>shell.openPath(file),images:createImageCodec(nativeImage),renderChart:renderSvg});}
 // Draws an SVG (a chart) into a PNG in a hidden window with scripts off.
