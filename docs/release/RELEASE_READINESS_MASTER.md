@@ -1,16 +1,16 @@
 # Talby release-readiness master register
 
-Single source of truth for release readiness. Re-scored 08 December 2026 against PR 79 at 409a66a (Round 7). The CSV next to this file holds the same rows for sorting.
+Single source of truth for release readiness. Re-scored 08 December 2026 against PR 79 at 4b5d7d8 (Round 8). The CSV next to this file holds the same rows for sorting.
 
-**337 items.** Verified: 214, Implemented: 76, In progress: 5, Not started: 6, Blocked: 36.
+**337 items.** Verified: 215, Implemented: 75, In progress: 5, Not started: 6, Blocked: 36.
 
-**Readiness score:** 80% overall, 86% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 33, of which Blocked 9 (owner or guardian actions).
+**Readiness score:** 80% overall, 86% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 32, of which Blocked 9 (owner or guardian actions).
 
-**Proven (Verified only):** 64% (214 of 337) overall, 74% (93 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 72% (214 of 299) overall, 81% (93 of 115) for P0.
+**Proven (Verified only):** 64% (215 of 337) overall, 75% (94 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 72% (215 of 299) overall, 82% (94 of 115) for P0.
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
-| P0 | 93 | 21 | 3 | 0 | 9 |
+| P0 | 94 | 20 | 3 | 0 | 9 |
 | P1 | 101 | 38 | 2 | 3 | 4 |
 | P2 | 20 | 17 | 0 | 3 | 23 |
 
@@ -18,9 +18,10 @@ Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **C
 
 Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.
 
-## Changes in this re-score (PR 79 at 409a66a (Round 7))
+## Changes in this re-score (PR 79 at 4b5d7d8 (Round 8))
 
 - CAT-A003: Implemented → Verified
+- CAT-A016: Implemented → Verified
 - CAT-A017: Implemented → Verified
 - CAT-A149: Implemented → Verified
 - CAT-A179: Implemented → Verified
@@ -272,7 +273,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A013 | Change speaking speed (e.g. "Speak slower.") | P0 | Verified | Native smoke: “Speak slower” saves 0.75× to the profile on disk and “Speak faster” restores 1×. |  | Live run on Windows in EN and EL with permission prompt where relevant | From 0.5× to 2× in steps of 0.25, or an exact value. Saved and read back. |
 | CAT-A014 | Change the assistant's voice (e.g. "Use a female voice.") | P0 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test): “Use a female voice” picks and saves an installed female Windows voice (Microsoft Zira of 3 voices on windows-latest), read back from the saved profile |  | Live run on Windows in EN and EL with permission prompt where relevant | Chooses among the voices installed in Windows: next voice, female or male (by known voice names), or a voice by name. Plays a short sample. “List voices” shows the choices. |
 | CAT-A015 | Switch command and dictation modes (e.g. "Switch to dictation mode.") | P0 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Separate shortcuts: Ctrl+Shift+Space for commands, Ctrl+Shift+D for dictation. No spoken mode switch. |
-| CAT-A016 | Keep listening for a follow-up (e.g. "Keep listening for my next instruction.") | P0 | Implemented | “Keep listening for my next instruction”, “one more thing”, “keep the mic on” open the microphone for the next request (tests/session-controls.test.cjs) |  | Live run on Windows in EN and EL with permission prompt where relevant | Follow-up window (3–60 s) setting; spoken request not mapped. |
+| CAT-A016 | Keep listening for a follow-up (e.g. "Keep listening for my next instruction.") | P0 | Verified | CI 8 Dec (voice-smoke): "Keep listening for my next instruction" reopened the microphone and the next spoken request ("Set a timer for three minutes") ran |  | Live run on Windows in EN and EL with permission prompt where relevant | Follow-up window (3–60 s) setting; spoken request not mapped. |
 | CAT-A017 | Handle interruptions (e.g. "Wait, stop.") | P0 | Verified | CI 8 Dec (voice-smoke): saying "Wait, stop." while a request ran stopped it and nothing was created |  | Live run on Windows in EN and EL with permission prompt where relevant | “Wait, stop”, “Stop talking” and “Never mind” stop the current request or reading. A sentence that is half-spoken while Talby is still recording is handled when recording ends, not instantly. |
 | CAT-A018 | Natural-language corrections to an instruction (e.g. "No, I meant Excel.") | P0 | Verified | Native smoke: “Set a timer for 5 minutes” then “Actually, make it 10 minutes” creates the corrected 10-minute timer. |  | Live run on Windows in EN and EL with permission prompt where relevant | “No, I meant Excel”, “Actually, make it 10 minutes”, “No, I meant 70” and “Όχι, εννοούσα Θεσσαλονίκη” re-read the previous request with the change and run it through the usual checks. The first action is not undone. If the change is unclear, Talby asks for the whole request. |
 

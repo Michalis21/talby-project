@@ -2227,6 +2227,7 @@ app.whenReady().then(async()=>{
           await command('Undo that');const undone=!stored().tasks?.some(t=>t.title==='water the plants')&&/^Undone/.test(said())&&!!stored().schedules?.find(x=>x.text==='give me my briefing');
           await command('Add Kubernetes to my dictionary');const learned=stored().settings?.dictationDictionary?.some(e=>e.write==='Kubernetes');
           await command('Undo that');const forgot=!stored().settings?.dictationDictionary?.some(e=>e.write==='Kubernetes');
+          await command('Switch to dictation mode');assert('“Switch to dictation mode” explains how to dictate into the app in front with the dictation shortcut (CAT-A015) · '+said().slice(0,90),/press Ctrl \+ (?:Shift|Alt) \+ D and speak/.test(said()));
           await command('Start meeting notes');assert('Meeting notes stay switched off until the consent wording is approved, and nothing is recorded',MEETING_NOTES_RELEASED||/switched off.*Nothing was recorded/.test(said())&&!meeting.active);
           assert('“Undo that” takes back the last task and then the last dictionary word, read back from the saved profile, and leaves older changes alone',added&&undone&&learned&&forgot);}
         {const begun=performance.now();await command('Give me my daily briefing');const ms=Math.round(performance.now()-begun),brief=said(),day=new Date().toLocaleDateString('en-GB',{weekday:'long'});
@@ -2460,6 +2461,17 @@ app.whenReady().then(async()=>{
           fs.writeFileSync(at('budget.txt'),'Budget update: design costs 4,000 euros; hosting costs 600 euros a year.');
           r=await reply('Create one brief from meeting.txt and budget.txt.');
           assert(`“Create one brief from meeting.txt and budget.txt” brings both files into one brief (CAT-A185) · ${r.s} s · ${brief(r.text)}`,r.local&&/landing page|login/i.test(r.text)&&/4,?000|hosting/i.test(r.text));
+          // A PDF summary, a length-limited summary and a translation, all from files in the folder (CAT-A079, CAT-A103, CAT-A104).
+          {const body='BT /F1 12 Tf 72 720 Td (Quarterly report: revenue grew 12 percent to 4.2 million euros. The Athens office opens in May.) Tj ET';
+            fs.writeFileSync(at('quarter.pdf'),Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj\n4 0 obj<</Length '+body.length+'>>stream\n'+body+'\nendstream endobj\n5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF','latin1'));
+            let d=await reply('Summarize quarter.pdf.');
+            assert(`“Summarize quarter.pdf” summarizes the PDF's own text on this PC (CAT-A079) · ${d.s} s · ${brief(d.text)}`,d.local&&/12/.test(d.text)&&/Athens|May/i.test(d.text));
+            fs.writeFileSync(at('story.txt'),'The library opened in 1901. It was paid for by the town. In 1950 a new wing was added. In 1999 the roof was repaired after a storm. Today it lends ebooks as well as books. It is open every day except Sunday. Volunteers run a reading club on Thursdays. The town plans a café for next year.');
+            d=await reply('Summarize story.txt in two sentences.');const sentences=(d.text.replace(/\n+/g,' ').match(/[^.!?]+[.!?]/g)||[]).length;
+            assert(`“Summarize story.txt in two sentences” keeps to the length asked for (CAT-A103) · ${d.s} s · ${sentences} sentences · ${brief(d.text)}`,d.local&&sentences>=1&&sentences<=3&&/1901|library/i.test(d.text));
+            fs.writeFileSync(at('note-es.txt'),'Thank you for your order. It will arrive on Friday.');
+            d=await reply('Translate note-es.txt into Spanish.');
+            assert(`“Translate note-es.txt into Spanish” translates the file on this PC (CAT-A104) · ${d.s} s · ${brief(d.text)}`,d.local&&/gracias/i.test(d.text)&&/viernes/i.test(d.text));}
           // A workflow across apps: documents in the folder → Talby's task list → a Word status report saved back in the folder (CAT-A186).
           r=await reply('Review the project documents in Smoke Project, update my task list, and prepare a status report.');
           const report=fs.readdirSync(folderRoot).find(n=>/status report.*\.docx$/i.test(n));let reportText='';

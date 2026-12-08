@@ -52,7 +52,11 @@ function parseDocumentAsk(text){
   m=PREVIEW.exec(clean);
   if(m)return {type:'document-ask',op:'preview',name:pick(m,1),...(m[2]?{folder:pick(m,2)}:{})};
   m=SUMMARY.exec(clean);
-  if(m)return {type:'document-ask',op:'summarize',name:pick(m,1),...(m[2]?{folder:pick(m,2)}:{})};
+  if(m){
+    // "Summarize notes.txt in five sentences": a length, not a folder called "five sentences".
+    const folder=m[2]?pick(m,2):null,size=folder&&summaryLength(folder);
+    return {type:'document-ask',op:'summarize',name:pick(m,1),...(size?{length:size}:folder?{folder}:{})};
+  }
   m=TRANSLATE.exec(clean);
   if(m){
     let folder=m[2]?pick(m,2):null,lang=null;
@@ -62,6 +66,13 @@ function parseDocumentAsk(text){
     return {type:'document-ask',op:'translate',name:pick(m,1),...(folder?{folder}:{}),...(lang?{language:lang}:{})};
   }
   return null;
+}
+const COUNTS={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,a:1};
+const UNITS={sentence:'sentence',sentences:'sentence',bullet:'bullet point',bullets:'bullet point','bullet point':'bullet point','bullet points':'bullet point',point:'bullet point',points:'bullet point',paragraph:'paragraph',paragraphs:'paragraph',line:'line',lines:'line',word:'word',words:'word'};
+function summaryLength(text){
+  const m=/^(?:about |up to |no more than )?(\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|a)\s+(sentences?|bullets?|bullet points?|points?|paragraphs?|lines?|words?)$/i.exec(String(text).trim());
+  if(!m)return null;const count=/^\d/.test(m[1])?Number(m[1]):COUNTS[m[1].toLowerCase()],unit=UNITS[m[2].toLowerCase()];
+  return count>=1&&count<=(unit==='word'?300:20)?{count,unit}:null;
 }
 function validateDocumentAsk(step){
   if(!step||step.type!=='document-ask'||!['summarize','translate','preview','compare','analyze','brief'].includes(step.op))throw new Error('Unsupported document request.');
@@ -73,6 +84,7 @@ function validateDocumentAsk(step){
   if(step.op==='brief'){if(!Array.isArray(step.others)||step.others.length<1||step.others.length>4||!step.others.every(fileName)||new Set([step.name,...step.others].map(n=>n.toLowerCase())).size!==step.others.length+1)throw new Error('Name two to five different files for one brief.');out.others=[...step.others];}
   if(step.folder!=null){if(typeof step.folder!=='string'||!step.folder.trim()||step.folder.length>60)throw new Error('Invalid folder.');out.folder=step.folder;}
   if(step.language!=null){if(!LANGUAGES[step.language])throw new Error('Unsupported language.');out.language=step.language;}
+  if(step.length!=null){if(step.op!=='summarize'||!step.length||!Number.isInteger(step.length.count)||step.length.count<1||step.length.count>300||!Object.values(UNITS).includes(step.length.unit))throw new Error('Invalid summary length.');out.length={count:step.length.count,unit:step.length.unit};}
   return out;
 }
 
@@ -96,7 +108,7 @@ function documentPrompt(intent,file){
   if(intent.op==='summarize'){
     const long=text.length>BUDGET,body=long?excerpts(text,BUDGET):text;
     return {type:'ai',fromDocument:true,document:name,
-      text:`Summarize the document "${name}" in a few short bullet points, in the language it is written in.${long?' The text below is excerpts taken from across the whole document (headings and the start of each paragraph).':''} ${dataRule('document')}\n\n${quoteUntrusted(body,{open:'"""',close:'"""'})}`,
+      text:`Summarize the document "${name}" ${intent.length?`in ${intent.length.unit==='word'?'at most ':''}${intent.length.count} ${intent.length.unit}${intent.length.count===1?'':'s'}`:'in a few short bullet points'}, in the language it is written in.${long?' The text below is excerpts taken from across the whole document (headings and the start of each paragraph).':''} ${dataRule('document')}\n\n${quoteUntrusted(body,{open:'"""',close:'"""'})}`,
       ...(long?{note:`Note: ${name} is long (${size} characters), so this summary is based on excerpts from across the whole document, not every sentence.`}:{})};
   }
   const target=intent.language?LANGUAGES[intent.language]:greekShare(text)>0.4?'English':'Greek';
