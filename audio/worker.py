@@ -297,9 +297,14 @@ def main():
                     blocks.put_nowait(packet)
                 except (queue.Empty, queue.Full):
                     pass
+        # How long the last full decode took. A pause probe holds the model, and the final
+        # decode waits for it, so probes run only where a decode is quick (about a second).
+        decode_speed = {"last": None}
         def transcribe(audio, stamp, wake_capture, limited, language_audio=None,command_audio=None,foreground_floor=0):
             try:
+                begun = time.perf_counter()
                 result = recognize(audio, wake_capture, language_audio,command_audio,foreground_floor)
+                decode_speed["last"] = time.perf_counter() - begun
                 if limited and result.text:
                     result = replace(result, status="unclear")
                 results.put((stamp, result, None))
@@ -737,7 +742,8 @@ def main():
                         # Right after the speaker pauses, decode at once so the pause decision has fresh words.
                         _, covered = live_preview.heard
                         paused = now - last_voice >= 0.2 and voice_until is not None and (covered is None or covered + 0.25 < voice_until)
-                        if live_preview.due(captured_seconds, generation, force=paused, probe=args.live_preview != "off"):
+                        quick = decode_speed["last"] is not None and decode_speed["last"] <= 1.2
+                        if live_preview.due(captured_seconds, generation, force=paused, probe=args.live_preview != "off" and quick):
                             preview_audio = np.frombuffer(b"".join(capture[-int(12/.08)-2:]), dtype=np.int16).astype(np.float32)/32768
                             live_preview.start(preview_engine, preview_audio, model_lock, generation, publish_preview, args.language, capture_origin == "wake", covered=captured_seconds)
                     if command_endpoint is not None:
