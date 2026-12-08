@@ -3,12 +3,15 @@ const fold=text=>text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCas
 // Shared request grammar for every local tool. Only leading request syntax is
 // rewritten; note bodies, search queries, negations and quoted instructions remain data.
 function normalizeRequest(raw){
-  let clean=raw.normalize('NFC').trim().replace(/^(?:(?:hey|hi|hei)[,\s]+talb[yi](?=$|[.,:\s])|(?:hey|hi)[,\s]+taubay(?=[,:])|γει[αά]\s+τ[αά]λμπι(?=$|[.,:\s]))[.,:\s]*/i,'');
+  let clean=raw.normalize('NFC').trim().replace(/^(?:(?:hey|hi|hei|yo|hello|ok|okay)[,\s]+talb[yi](?=$|[.,:\s])|(?:hey|hi)[,\s]+taubay(?=[,:])|γει[αά]\s+τ[αά]λμπι(?=$|[.,:\s]))[.,:\s]*/i,'');
   // Greek speech recognition ends a question with ";" (the Greek question mark): "Τι ώρα είναι;".
   if(/[\u0370-\u03ff]/.test(clean))clean=clean.replace(/\s*[;\u037e]+$/,'');
   // The name alone before a command: "Talby open Notepad", "Talby, what time is it". Without a comma
   // it is dropped only before a command word, so "Talby is great" stays as written.
-  clean=clean.replace(/^(?:talb[yi]|τ[αά]λμπι)(?:[,:.!]\s*|\s+(?=(?:open|launch|start|set|play|pause|resume|mute|unmute|turn|close|take|lock|skip|stop|cancel|what|what's|how|remind|show|search|find|add|make|put|volume|next|previous|minimi[sz]e|maximi[sz]e|switch|go|ανοιξε|άνοιξε|βαλε|βάλε|κλεισε|κλείσε|παιξε|παίξε|τι|δυναμωσε|δυνάμωσε|χαμηλωσε|χαμήλωσε|θυμισε|θύμισε)(?![\p{L}])))/iu,'');
+  clean=clean.replace(/^(?:talb[yi]|τ[αά]λμπι)(?:[,:.!]\s*|\s+(?=(?:open|launch|start|set|play|pause|resume|mute|unmute|turn|close|take|lock|skip|stop|cancel|what|what's|how|remind|show|search|find|add|make|put|volume|next|previous|minimi[sz]e|maximi[sz]e|switch|go|ανοιξε|άνοιξε|βαλε|βάλε|κλεισε|κλείσε|παιξε|παίξε|τι|δυναμωσε|δυνάμωσε|χαμηλωσε|χαμήλωσε|θυμισε|θύμισε|could|can|would|will|please|i)(?![\p{L}])))/iu,'');
+  // A greeting with no name before the request: "Hey, could you…", "Hi, open…". Only with a comma, or right before a
+  // polite opener, so "Hey Jude" or "Hello world" as a search stays whole.
+  clean=clean.replace(/^(?:hey|hi|hello|yo)(?:[,!.]+\s*|\s+(?=(?:could|can|would|will|please)\s))(?=\S)/i,'');
   // Speech recognizers split brand names: "you tube", "g mail", "face book".
   clean=clean.replace(/(?<![\p{L}])(you tube|g mail|face book|linked in|net flix|tik tok|drop box|power point|one note|out look|what's app|whats app|chat gpt|chat g p t|spot ify|insta gram)(?![\p{L}])/giu,m=>({'you tube':'YouTube','g mail':'Gmail','face book':'Facebook','linked in':'LinkedIn','net flix':'Netflix','tik tok':'TikTok','drop box':'Dropbox','power point':'PowerPoint','one note':'OneNote','out look':'Outlook',"what's app":'WhatsApp','whats app':'WhatsApp','chat gpt':'ChatGPT','chat g p t':'ChatGPT','spot ify':'Spotify','insta gram':'Instagram'})[m.toLowerCase()]||m);
   // Speech recognition can keep a false start before the corrected verb.
@@ -28,14 +31,23 @@ function normalizeRequest(raw){
   }
   // "Can you like open Chrome": a spoken "like" before a command verb carries no meaning.
   clean=clean.replace(/^like\s+(?=(?:open|launch|start|set|play|pause|turn|close|take|lock|mute|skip|show|make|put)\s)/i,'');
-  if(gerundAllowed){const forms={focusing:'focus',moving:'move',placing:'place',putting:'put',splitting:'split',maximizing:'maximize',inspecting:'inspect',opening:'open',setting:'set',starting:'start',making:'make',creating:'create',reading:'read',choosing:'choose',selecting:'select',attaching:'attach',analyzing:'analyze',analysing:'analyse',summarizing:'summarize',saving:'save',exporting:'export',downloading:'download',muting:'mute',stopping:'stop',searching:'search',reminding:'remind'};const form=fold(clean).match(/^(\w+)\s+/);if(form&&Object.hasOwn(forms,form[1]))clean=forms[form[1]]+' '+clean.slice(form[0].length);}
+  if(gerundAllowed){const forms={focusing:'focus',moving:'move',placing:'place',putting:'put',splitting:'split',maximizing:'maximize',inspecting:'inspect',opening:'open',setting:'set',starting:'start',making:'make',creating:'create',reading:'read',choosing:'choose',selecting:'select',attaching:'attach',analyzing:'analyze',analysing:'analyse',summarizing:'summarize',saving:'save',exporting:'export',downloading:'download',muting:'mute',stopping:'stop',searching:'search',reminding:'remind',taking:'take',showing:'show',adding:'add',locking:'lock',closing:'close',pausing:'pause',playing:'play',turning:'turn',finding:'find',minimizing:'minimize',minimising:'minimise',launching:'launch',skipping:'skip',unmuting:'unmute',cancelling:'cancel',canceling:'cancel',checking:'check',writing:'write',translating:'translate'};const form=fold(clean).match(/^(\w+)\s+/);if(form&&Object.hasOwn(forms,form[1]))clean=forms[form[1]]+' '+clean.slice(form[0].length);}
   const leading=[[/^μετακινησεις(?=\s)/,'μετακίνησε'],[/^εστιασεις(?=\s)/,'εστίασε'],[/^ελεγξεις(?=\s)/,'έλεγξε'],[/^χωρισεις(?=\s)/,'χώρισε'],[/^μεγιστοποιησεις(?=\s)/,'μεγιστοποίησε'],[/^(?:(?:i (?:want|would like|'d like|wanna) to|i wanna|let me|let's|lets) )?listen to\s+(?!(?:me|you|this|that|it|him|her|them|what|how|why)\b)(?=\S)/i,'Play '],[/^(?:take me to|bring up|pull up|go to|visit|open up|fire up|boot up|load up)\s+/i,'Open '],[/^put on\s+(?!(?:an?|the|my)?\s*(?:timer|reminder|alarm|note|coat|jacket|shoes|weight)\b)(?=\S)/i,'Play '],
     [/^πατησεις(?=\s)/,'πάτησε'],[/^κυλησεις(?=\s)/,'κύλησε'],[/^δειξεις(?=\s)/,'δείξε'],[/^εμφανισεις(?=\s)/,'εμφάνισε'],[/^ανοιξεις(?=\s)/,'άνοιξε'],[/^βαλεις(?=\s)/,'βάλε'],[/^διαβασεις(?=\s)/,'διάβασε'],[/^φτιαξεις(?=\s)/,'φτιάξε'],[/^αναλυσεις(?=\s)/,'ανάλυσε'],[/^δημιουργησεις(?=\s)/,'δημιούργησε'],[/^αποθηκευσεις(?=\s)/,'αποθήκευσε'],[/^γραψεις(?=\s)/,'γράψε'],[/^κανεις(?=\s)/,'κάνε'],[/^κλεισεις(?=\s)/,'κλείσε'],[/^ακυρωσεις(?=\s)/,'ακύρωσε']];
   for(const [pattern,replacement] of leading){const match=fold(clean).match(pattern);if(match){clean=replacement+clean.slice(match[0].length);break;}}
   // Spoken politeness after a direct device command ("open Spotify now", "mute it please") carries no
   // meaning. Only after these verbs, so a search query or a question keeps its last word.
-  if(/^(?:open|launch|start|set|play|pause|resume|mute|unmute|turn|close|minimi[sz]e|maximi[sz]e|take|lock|skip|stop|cancel|make)\s|^(?:volume|brightness|screenshot|next|previous|mute|unmute|pause|timer)\b/i.test(clean))
-    for(let i=0;i<3;i++){const tail=clean.match(/[,\s]+(?:right now|now|for me|please|thanks|thank you|real quick|quickly)[.!]*$/i);if(!tail||tail.index<4)break;clean=clean.slice(0,tail.index);}
+  const device=/^(?:open|launch|start|set|play|pause|resume|mute|unmute|turn|close|minimi[sz]e|maximi[sz]e|take|lock|skip|stop|cancel|make)\s|^(?:volume|brightness|screenshot|next|previous|mute|unmute|pause|timer)\b/i.test(clean);
+  // Other commands ("create a folder called X", "remind me…", "search the web for…", "show my timers") lose only
+  // plain courtesy ("please", "for me", "thanks"), never "now", which can belong to a reminder or a query.
+  const command=device||/^(?:create|add|remind|show|read|search|find|look up|define|tell me|give me|what does \S+(?: \S+)? mean|morning briefing|daily briefing)\b/i.test(clean);
+  if(command){
+    const polite='for me|please|thanks|thank you(?: so much| very much)?|thanks a lot|many thanks|cheers|if you can|if you could|if possible|when you get a chance|when you can|real quick|quickly|asap|would you|will you|ok(?:ay)?';
+    const courtesy=new RegExp(`[,\\s]+(?:${device?'right now|now|':''}${polite})[.!?]*$`,'i');
+    for(let i=0;i<4;i++){const tail=clean.match(courtesy);if(!tail||tail.index<4)break;clean=clean.slice(0,tail.index);}
+    // A spoken command's closing "." or "?" is not part of a folder name, a search or a reminder.
+    clean=clean.replace(/(?<=[\p{L}\p{N})\]"'’])[.!?]+$/u,'');
+  }
   return clean;
 }
 
