@@ -33,7 +33,7 @@ const PLACEHOLDER=/\blorem\b|\bipsum\b|\bTODO\b|\bTBD\b|\bFIXME\b|\bXXX\b|coming
 const STUCK=/Loading[^.]*…|Checking[^.]*…/;
 
 // Situations each screen is shown in. `init` runs before the app loads.
-const seed=()=>{const t=Date.now(),id='c1',messages=[{id:'m1',role:'user',text:'Set a timer for 5 minutes',time:t},{id:'m2',role:'assistant',text:'Timer set for 5 minutes.',kind:'timer',route:'local',time:t}];
+const seed=()=>{const t=Date.now(),id='c1',messages=[{id:'m1',role:'user',text:'Set a timer for 5 minutes',time:t},{id:'m2',role:'assistant',text:'Timer set for 5 minutes.',kind:'timer',route:'local',doneMs:412,time:t}];
   localStorage.setItem('talby-preview-v1',JSON.stringify({state:'idle',message:'Ready',mic:{state:'off',message:'',level:0},settings:{language:'auto',wakeSensitivity:'balanced',routeMode:'auto'},chats:[{id,title:'Timer',created:t,count:2,messages}],active:id,messages,timers:[{id:'t1',seconds:300,due:t+300000}],files:[],native:false,shortcut:'Desktop app required'}));};
 const failEverything=()=>{let real;Object.defineProperty(window,'talby',{configurable:true,get:()=>real,set:value=>{
   const keep=new Set(['snapshot','subscribe','subscribeLevel','subscribeMessage']);real={};

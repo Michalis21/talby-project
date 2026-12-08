@@ -128,10 +128,12 @@ function answerProvenance(message){
 }
 // "Done in 0.4 s": measured by Talby for this request (see stampSpeed in main).
 const seconds=ms=>ms<10000?(Math.max(ms,100)/1000).toFixed(1)+' s':Math.round(ms/1000)+' s';
-function speedLabel(message){
-  if(!Number.isFinite(message.doneMs)||message.doneMs>60000)return '';
-  if(Number.isFinite(message.firstWordMs))return `First words in ${seconds(message.firstWordMs)}`;
-  return `${message.route?'Answered':'Done'} in ${seconds(message.doneMs)}`;
+function speedLabel(message,provenance=''){
+  const timed=Number.isFinite(message.doneMs)&&message.doneMs<=60000;
+  if(!timed)return provenance;
+  if(Number.isFinite(message.firstWordMs))return [provenance,`first words in ${seconds(message.firstWordMs)}`].filter(Boolean).join(' · ');
+  if(!provenance)return `Done in ${seconds(message.doneMs)}`;
+  return /[.!?]$/.test(provenance)?`${provenance} Took ${seconds(message.doneMs)}.`:`${provenance} in ${seconds(message.doneMs)}`;
 }
 function updateMessageRow(row,message){
   let changed=false;
@@ -142,7 +144,7 @@ function updateMessageRow(row,message){
     changed=true;
   }
   if(row.kind!==message.kind){row.kind=message.kind;row.article.classList.toggle('error',message.kind==='error');}
-  const provenance=row.route?[answerProvenance(message),speedLabel(message)].filter(Boolean).join(' · '):'';
+  const provenance=row.route?speedLabel(message,answerProvenance(message)):'';
   if(row.route&&row.provenance!==provenance){
     row.provenance=provenance;setText(row.route,provenance);row.route.hidden=!provenance;
     row.route.toggleAttribute('data-low-accuracy',message.lowAccuracy===true&&message.route==='local');
