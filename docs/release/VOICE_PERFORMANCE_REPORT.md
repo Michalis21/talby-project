@@ -14,6 +14,20 @@ All numbers are real measurements from Mike's PC recorded in `CURRENT_STATE.md` 
 | Wake word, quiet room | pass | packaged | ≥ 90 % of 20 human attempts |
 | Wake word, 5 dB noise | **fail** (second activation missed) | packaged | ≥ 80 % or keep off by default |
 
+## Speech speed on CPU (CI, 9 December 2026)
+
+Measured in the real app on GitHub's windows-latest runner (4 vCPU, no GPU) with the shipped large-v3-turbo model, a virtual microphone and 9 English requests spoken by 2 Windows voices (synthetic speech). `voice-smoke.yml`, `scripts/benchmark-speech-options.py`, `scripts/benchmark-speech-models.py`.
+
+| | Before (8 Dec) | After (9 Dec) |
+|---|---|---|
+| End of speech to words, p50 / p95 | 9.0 s / 9.3 s | **3.4 s / 3.5 s** |
+| Decode, p50 | 8.4 s | **2.7 s** |
+| Understood word for word | 9 of 9 | 9 of 9 |
+
+Two causes, both fixed: (1) with "auto" language, every request first ran a language-detection pass, a whole extra run of the model; English-only speakers (the default) now decode as English directly. (2) A "pause probe" decoded each short request once more while the person paused, and the final decode had to wait for it; probes now run only where a full decode takes about a second (GPU or a fast CPU).
+
+Smaller English models on the same clips, English decoding: base.en 0.8 s but 17 % word errors; distil-small.en 2.2 s, 3 % errors; small.en 2.5 s, 8 % errors; shipped turbo 2.5 s, 0 % errors. The shipped model stays: it is now as fast as the smaller ones and the most accurate. Still to do: a GPU and a typical laptop CPU on Mike's PC (A-4), and human voices.
+
 ## Decisions
 
 - Push-to-talk (Ctrl+Space by default) is the v1.0 entry point. The wake word stays a beta setting, off by default, until the noisy-room target is met with real recordings.

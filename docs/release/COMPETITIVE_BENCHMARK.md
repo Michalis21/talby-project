@@ -62,9 +62,12 @@ Measured here: unit tests (`tests/key-press.test.cjs`, `dictionary-learning`, `u
 | "Where's the share button?" | None found on Windows assistants | Rings the best matches in any app that shares controls with Windows, then "click 1" | Apps that draw their own controls (some games, Electron canvases) share nothing |
 | On-device meeting notes | Copilot and Gemini meeting notes run in the cloud, inside Teams/Meet | Transcribed on this PC, no audio saved, notes as a Word document; asks for everyone's consent first | Off until the consent wording is approved (B-10); mic only, so remote voices are heard only through speakers; no speaker names |
 
+**Speech speed (Round 8):** end of speech to words on a 4-core CPU with no GPU fell from 9.0 s to 3.4 s (p50) with no loss of accuracy (VOICE_PERFORMANCE_REPORT.md). Cloud dictation such as Wispr Flow or Gemini advertises well under a second; Talby is still slower on CPU-only PCs, but nothing leaves the PC.
+
 ## 3. Where Talby is behind (honest)
 
 1. **Calendar and email**: Copilot reads both; Talby is blocked on Google app verification (owner action B-1).
 2. **Acting inside arbitrary apps**: Talby now clicks named controls and numbered controls in any app that shares them with Windows, but it can't see pixels ("click the blue button") the way ChatGPT's Computer Use does.
-3. **Answer quality**: a 4B on-device model is weaker than cloud GPT or Gemini. Optional OpenRouter sign-in narrows it; never benchmarked with real keys.
-4. **No hands-on competitor timing.** The next fair step is timing the same 10 tasks on one Windows PC with each app (owner action A-8).
+3. **Speech speed on CPU-only PCs**: about 3.4 s from the end of speech to words on a 4-core CPU (cloud tools are under a second). A GPU or faster CPU is much quicker; not yet measured on Mike's PC.
+4. **Answer quality**: a 4B on-device model is weaker than cloud GPT or Gemini. Optional OpenRouter sign-in narrows it; never benchmarked with real keys.
+5. **No hands-on competitor timing.** The next fair step is timing the same 10 tasks on one Windows PC with each app (owner action A-8).
