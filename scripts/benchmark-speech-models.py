@@ -2,7 +2,7 @@
 
 python benchmark-speech-models.py SHIPPED_MODEL_DIR CLIPS_DIR CACHE_DIR [HF_REPO ...]
 Downloads each candidate (CTranslate2 faster-whisper builds) into CACHE_DIR, decodes every
-clip the way the app does (shipped decode options, CPU int8, 4 threads) and prints model
+clip the way the app does for English speakers (shipped decode options, English, CPU int8, 4 threads) and prints model
 size, load time, median and worst decode seconds and word error rate. Measurement only:
 nothing here changes which model Talby ships.
 """
@@ -42,11 +42,11 @@ for name in ["shipped"] + candidates:
         begun = time.perf_counter()
         model = WhisperModel(str(folder), device="cpu", compute_type="int8", cpu_threads=4, local_files_only=True)
         loaded = time.perf_counter() - begun
-        recognize_pcm(model, audio[0][0])  # warm-up
+        recognize_pcm(model, audio[0][0], language="en")  # warm-up
         times, errors = [], []
         for samples, text in audio:
             begun = time.perf_counter()
-            heard = recognize_pcm(model, samples).text
+            heard = recognize_pcm(model, samples, language="en").text
             times.append(time.perf_counter() - begun)
             errors.append(word_error_rate(text, heard))
         row = {"model": name, "size_mb": size(folder), "load_s": round(loaded, 2), "median_s": round(statistics.median(times), 2), "max_s": round(max(times), 2), "wer": round(statistics.mean(errors), 3)}

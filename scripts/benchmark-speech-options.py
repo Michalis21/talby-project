@@ -47,6 +47,8 @@ def plain(overrides):
 
 variants = {
     "shipped (recognize_pcm, beam 5, auto language)": lambda s: recognize_pcm(model, s).text,
+    "shipped, English only (no language detection)": lambda s: recognize_pcm(model, s, language="en").text,
+    "shipped as the app runs it (language detected first)": lambda s: recognize_pcm(model, s, language_audio=s).text,
     "beam 1": plain({"beam_size": 1}),
     "beam 5, without timestamps": plain({"without_timestamps": True}),
     "beam 1, without timestamps": plain({"beam_size": 1, "without_timestamps": True}),
