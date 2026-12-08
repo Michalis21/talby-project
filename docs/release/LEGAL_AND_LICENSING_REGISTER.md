@@ -17,7 +17,7 @@ Status key: **OK** checked and no action needed · **Done** fixed in this round 
 | pocketsphinx (wake pre-filter) | 5.0.4 | BSD-2-Clause | Yes | Keep licence | OK |
 | webrtcvad-wheels | 2.0.14 | MIT (wrapper) + BSD-3 (WebRTC VAD code) | Yes | Keep both notices | OK |
 | sounddevice + PortAudio | 0.5.6 | MIT / MIT-style | Yes | Keep licence | OK |
-| numpy, huggingface_hub, PyYAML, httpx2, others in `notices/python-inventory.json` | see inventory | MIT / BSD / Apache-2.0 | Yes | Keep licences. The inventory has no licence column yet | Open: fill the licence column from each wheel's METADATA during `package-voice.py` |
+| numpy, huggingface_hub, PyYAML, httpx2, others in `notices/python-inventory.json` | see inventory | MIT, BSD, Apache-2.0, PSF-2.0; tqdm is MPL-2.0 AND MIT (file-level copyleft: shipped unmodified, source link noted) | Yes | Keep licences | Done: licence column filled from PyPI metadata on 8 Dec |
 | **PyAV (`av`)** | 16.1.0 | BSD-3 wrapper, **but the Windows wheel bundles FFmpeg with libx264 and libx265 (GPL-2.0+), libopenh264, libmp3lame** (checked by listing the wheel on 8 Dec) | GPL and codec-patent obligations if shipped | **Not shipped**: `scripts/package-voice.py` excludes `av`, `av.libs` and `av-*.dist-info`, and the PCM adapter removes the import. Keep it that way | OK, and now enforced by package-guard |
 | Instrument Serif font | 400 normal/italic | SIL OFL 1.1 (`notices/upstream/InstrumentSerif-OFL.txt`) | Yes, not sold alone | Ship OFL text | OK |
 | Inter Tight font | latin, greek subsets | SIL OFL 1.1 | Yes, not sold alone | Ship OFL text | **Done**: `notices/upstream/InterTight-OFL.txt` added (was missing) |
@@ -62,4 +62,4 @@ Status key: **OK** checked and no action needed · **Done** fixed in this round 
 
 - Done: Inter Tight OFL notice.
 - Done: `scripts/package-guard.cjs` (runs before every build) now refuses to package PyAV (`av`, `av.libs`) or any openWakeWord or Piper file. Test: `tests/package-guard.test.cjs`.
-- Open (small): a licence column in `notices/python-inventory.json`.
+- Done: licence column in `notices/python-inventory.json` (PyPI metadata, 8 Dec).
