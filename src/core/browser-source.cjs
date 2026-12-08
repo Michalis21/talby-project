@@ -29,11 +29,38 @@ function pageExcerpts(text){
   return excerpts;
 }
 
+// Without AI, the page's own sentences that best answer the question: words in common, plus
+// prices, dates or numbers when the question asks for them. Instant, local, nothing invented.
+const STOP=new Set('the a an and or of on in at to for is are was were be this that these those here page what which who how me my give find show tell its it about from with does do did please there their they them you your can could would should main three most important point points key thing things here'.split(' '));
+const stem=w=>w.replace(/(?:ing|ed|es|s)$/,'');
+function answerLines(text,question,limit=4){
+  const q=String(question||'').toLowerCase();
+  const want=new Set((q.match(/[\p{L}\p{N}]+/gu)||[]).filter(w=>w.length>2&&!STOP.has(w)).map(stem));
+  const kinds=[[/\b(?:price|cost|costs|how much|cheap|expensive|fee|fees)\b/,/[€$£¥]\s?\d|\d[\d.,]*\s?(?:€|eur|usd|gbp|dollars?|euros?)\b/i],
+    [/\b(?:date|when|release|released|launch|year|day)\b/,/\b\d{1,2}(?:st|nd|rd|th)? (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? \d{4}\b|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? \d{1,2},? \d{4}\b|\b\d{4}-\d{2}-\d{2}\b|\b(?:19|20)\d{2}\b/i],
+    [/\b(?:how many|how long|how big|number|percent|weight|weigh|battery|size)\b/,/\d/,1],
+    [/\b(?:argu|claim|conclu|critic|verdict|opinion)/,/\b(?:argue|conclude|critics?|because|therefore|however|but|so that|means)\b/i]];
+  const segmenter=new Intl.Segmenter(undefined,{granularity:'sentence'}),seen=new Set(),scored=[];
+  let order=0;
+  for(const line of String(text||'').split(/\n+/))for(const {segment} of segmenter.segment(line)){
+    const value=segment.trim().replace(/\s+/g,' ');if(value.length<12||seen.has(value))continue;seen.add(value);
+    const words=new Set((value.toLowerCase().match(/[\p{L}\p{N}]+/gu)||[]).map(stem));
+    let score=0;for(const w of want)if(words.has(w))score+=2;
+    for(const [asks,shows,weight=3] of kinds)if(asks.test(q)&&shows.test(value))score+=weight;
+    scored.push({value:value.length<=360?value:value.slice(0,359)+'…',score,order:order++});
+  }
+  const top=Math.max(0,...scored.map(s=>s.score));
+  const best=scored.filter(s=>s.score>0&&s.score*2>=top+1).sort((a,b)=>b.score-a.score||a.order-b.order).slice(0,limit).sort((a,b)=>a.order-b.order).map(s=>s.value);
+  return best.length?best:pageExcerpts(text);
+}
 // Pages that are usually private stay with on-device AI only.
 const PRIVATE_PAGE=/(?:^|\.)(?:mail\.|outlook\.|accounts?\.|login\.|signin\.|auth\.|bank|paypal\.com$|revolut\.com$|wise\.com$|health|patient|mychart|doctor|nhs\.uk$|gov\.)|(?:^|\.)(?:proton\.me|icloud\.com)$/i;
 function privatePage(url){try{const host=new URL(url).hostname;return PRIVATE_PAGE.test(host);}catch{return true;}}
 function pagePrompt(page,question){
   return `Answer the question using only the web page below. Quote prices, dates and numbers exactly as the page writes them. If the page doesn't say, answer "The page doesn't say" and stop. Keep it short: a few sentences or a short list. ${dataRule('page')}\n\nQuestion: ${question}\n\nPage title: ${stripHidden(page.title).slice(0,300)}\nPage address: ${page.url}\nPage text:\n${quoteUntrusted(page.text.slice(0,14000))}`;
+}
+function summaryPrompt(page){
+  return `Summarize the web page below for someone who hasn't read it. Start with one sentence saying what it is, then 3 to 5 short bullet points with the most important facts. Use only what the page says; quote prices, dates and numbers exactly as written. No introduction.\n\nPage title: ${page.title}\nPage address: ${page.url}\nPage text:\n<<<\n${page.text.slice(0,14000)}\n>>>`;
 }
 const NAMES=['A','B','C','D','E','F'];
 function shortName(page){try{const host=new URL(page.url).hostname.replace(/^www\./,'');const title=String(page.title||'').split(/\s[|–—-]\s/)[0].trim();return (title&&title.length<=40?title:host).slice(0,40);}catch{return String(page.title||'Page').slice(0,40);}}
@@ -93,13 +120,19 @@ async function captureBrowserPage(action,{browser,resource,save,checkPolicy,sign
       if(typeof ask==='function'){try{answer=await ask(pagePrompt(page,action.question),{signal,privateOnly:privatePage(page.url)});}catch(error){if(signal?.aborted)throw error;answer=null;}}
       check();
       if(typeof answer==='string'&&answer.trim())return {...opening,kind:'browser',evidence,message:`${answer.trim()}\n\nFrom: ${page.title}\n${page.url}`};
-      const lines=pageExcerpts(page.text);
+      const lines=answerLines(page.text,action.question);
       return {...opening,kind:'browser',evidence,message:`${privatePage(page.url)?'This looks like a private page, so only on-device AI may read it. Turn on on-device AI to ask about it.':'No AI is available to answer that right now. Turn on on-device AI or connect free AI.'} Here are the page’s key lines instead:\n\n${lines.join('\n\n')||page.text.slice(0,600)}\n\nFrom: ${page.title}\n${page.url}`};
     }
     const excerpts=pageExcerpts(page.text);
     if(!excerpts.length)throw Object.assign(new Error('The verified page has no readable text. Open the article or sign in on the page, then try again.'),{notStarted:true});
     if(action.mode==='brief'){
-      return {...opening,kind:'browser',evidence,message:page.title+'\n'+page.url+'\n\nKey excerpts from the page\n'+excerpts.join('\n\n')};
+      // A real summary from the person's own AI; without AI, the page's own key lines.
+      let answer=null;
+      if(typeof ask==='function'){try{answer=await ask(summaryPrompt(page),{signal,privateOnly:privatePage(page.url)});}catch(error){if(signal?.aborted)throw error;answer=null;}}
+      check();
+      if(typeof answer==='string'&&answer.trim())return {...opening,kind:'browser',evidence,message:`${answer.trim()}\n\nFrom: ${page.title}\n${page.url}`};
+      const why=typeof ask!=='function'?'':privatePage(page.url)?'This looks like a private page, so only on-device AI may summarize it. Here are its key lines.\n\n':'No AI is available for a summary right now, so here are the page’s key lines. Turn on on-device AI or connect free AI for a summary.\n\n';
+      return {...opening,kind:'browser',evidence,message:why+page.title+'\n'+page.url+'\n\nKey excerpts from the page\n'+excerpts.join('\n\n')};
     }
     const result=await save(reportHTML({name:'Page brief · '+page.title,sections:[
       {heading:'Source',lines:[page.url]},
@@ -127,4 +160,4 @@ async function searchChrome(query,{browser,resource,signal,checkPermission}){
     commitMessage:'The search page opened before cancellation completed.',evidence:{state:'verified',method:'chrome-page-load'}};
 }
 
-module.exports={pagesPrompt,shortName,pagePrompt,privatePage,browserReadMessage,captureBrowserPage,searchChrome};
+module.exports={answerLines,summaryPrompt,pagesPrompt,shortName,pagePrompt,privatePage,browserReadMessage,captureBrowserPage,searchChrome};

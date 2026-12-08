@@ -7,7 +7,7 @@ const {parseIntent,parseOpenTarget,appNames}=require('./core/intent.cjs');const 
 const previewBillingKey=process.env.TALBY_PREVIEW_BILLING_KEY;
 delete process.env.TALBY_PREVIEW_BILLING_KEY;
 const {controlSpotify,findSpotify}=require('./core/spotify-media.cjs');
-const {browserReadMessage,captureBrowserPage,searchChrome}=require('./core/browser-source.cjs');
+const {searchChrome}=require('./core/browser-source.cjs');const {runBrowserAction}=require('./core/browser-actions.cjs');
 const {chromeSearchURL}=require('./core/browser-url.cjs');
 const {runPlan}=require('./core/plans.cjs');const {VoiceService}=require('./core/voice.cjs');const {StandardSpeech}=require('./core/standard-speech.cjs');const {analyzeTable,tableSummary,reportHTML,atomicDocument}=require('./core/files.cjs');const capabilities=require('./ui/commands.json');const {LocalAI}=require('./core/local-ai.cjs');const {OllamaAI}=require('./core/ollama.cjs');const {LocalSpeech}=require('./core/local-speech.cjs');const localManifest=require('./local-ai-manifest.json');const {remaining,controlTimer,updateTimerRecords}=require('./core/timers.cjs');
 const {PersonalMemory,preferenceCommand}=require('./core/personal-memory.cjs');const {MemoryVault}=require('./core/memory-vault.cjs');
@@ -665,26 +665,15 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       if(intent.type==='desktop-inspect'){const result=await desktopBridge.inspect(intent.index,signal),b=result.bounds;return {message:'Window '+result.index+' · '+result.title+'\nPosition '+b.x+', '+b.y+' · '+b.width+' × '+b.height+' physical pixels. Geometry checked on this computer.',kind:'desktop'};}
       return desktopEvidence.dispatchWindowAction(desktopBridge,intent,signal);
     }
-    if(intent.type.startsWith('browser-')){
-      const view=browserBridge?.snapshot();if(intent.type==='browser-tabs')return {message:view?.shared.length?view.shared.map((g,i)=>(i+1)+'. '+g.title+' · '+g.url+' · '+(g.mode==='interact'?'Interactions with approval':'Read only')).join('\n'):!view||!view.enabled||!view.connected?'Chrome isn’t connected to Talby yet. Open Access & extensions → Chrome access and choose Connect Chrome, then share a tab from the Talby button in Chrome.':'Chrome is connected, but no tab is shared. Click the Talby button in Chrome and choose Share this tab.',kind:'browser'};
-      if(intent.type==='browser-manage'){runtime.set('executing',intent.op==='switch'?'Switching tabs…':'Closing tabs…');return runTabTools(intent,{browser:browserBridge,resource,signal,checkPermission});}
-      if(intent.type==='browser-capture'){
-        runtime.activity=intent.mode==='pdf'?'report':'browser-read';
-        runtime.set('executing',intent.url?'Opening and verifying the Chrome page…':intent.mode==='compare'||intent.mode==='tabs'?'Reading your open pages…':intent.mode==='form'?'Reading the form…':'Reading the shared Chrome page…');
-        return captureBrowserPage(intent,{browser:browserBridge,resource,save:savePDFReport,checkPolicy:checkPermission,signal,ask:async(prompt,{signal:askSignal,privateOnly}={})=>{
-          runtime.set('executing',intent.mode==='compare'?'Comparing the pages…':intent.mode==='tabs'?'Summarizing your open pages…':'Answering from the page…');
-          if(localEngine()?.installed()===true){const answer=await localEngine().ask(prompt,[],askSignal||signal,{},()=>{});noteLocalUse();return answer;}
-          if(!privateOnly&&normalizeMode(db.settings.routeMode)!=='local'&&freeCloud?.usable()===true)return (await freeCloud.ask(prompt,[],askSignal||signal)).answer;
-          return null;
-        }});
-      }
-      const id=checkBrowserTarget(browserBridge,resource?.browser);
-      browserBridge.select(id);
-      if(intent.type==='browser-read')return {message:browserReadMessage(await browserBridge.read(id,signal,checkPermission)),kind:'browser'};
-      if(intent.type==='browser-scroll'){const result=await browserBridge.scroll(id,intent.direction,signal,checkPermission);return {message:result.moved?'Scrolled the shared page '+intent.direction+'. Read it again for current page items.':'The shared page is already at this edge.',kind:'browser',committed:result.moved===true,commitMessage:'The page view changed before cancellation completed.'};}
-      runtime.set('executing','Review this browser action before it runs…');await browserBridge.interact(id,{action:intent.type==='browser-click'?'click':'type',index:intent.index,value:intent.value},signal,checkPermission);
-      return {message:intent.type==='browser-click'?'Click dispatched to the approved page item. Read the page again to check the result.':'Updated the approved page field. Some pages save automatically; no Enter key or separate Submit action was sent.',kind:'browser',committed:true,commitMessage:'The browser interaction was already dispatched before cancellation completed.'};
-    }
+    if(intent.type.startsWith('browser-'))return runBrowserAction(intent,{browser:browserBridge,resource,signal,checkPermission,save:savePDFReport,
+      context:intent.type==='browser-fill'?(currentChat()?.messages||[]).filter(m=>m.role==='user'&&typeof m.text==='string').slice(-6).map(m=>m.text).join('\n'):'',
+      fetch:(url,options)=>net.fetch(url,options),downloads:app.getPath('downloads'),
+      status:(text,activity)=>{if(activity)runtime.activity=activity;runtime.set('executing',text);},
+      ask:async(prompt,{signal:askSignal,privateOnly}={})=>{
+        if(localEngine()?.installed()===true){const answer=await localEngine().ask(prompt,[],askSignal||signal,{},()=>{});noteLocalUse();return answer;}
+        if(!privateOnly&&normalizeMode(db.settings.routeMode)!=='local'&&freeCloud?.usable()===true)return (await freeCloud.ask(prompt,[],askSignal||signal)).answer;
+        return null;
+      }});
     if(intent.type==='task'){const r=runTask(intent,{tasks:db.tasks,lastId:lastTaskId,now:new Date()});lastTaskId=r.lastId;const changed=JSON.stringify(r.tasks)!==JSON.stringify(db.tasks);if(changed)persistField('tasks',r.tasks);return {message:r.message,kind:'task',evidence:{state:changed?'verified':'unchanged',method:'local-state'}};}
     if(intent.type==='recurring'){const r=runRecurring(intent,{reminders:db.reminders,now:new Date()});const changed=JSON.stringify(r.reminders)!==JSON.stringify(db.reminders);if(changed)persistField('reminders',r.reminders);return {message:r.message,kind:'timer',evidence:{state:changed?'verified':'unchanged',method:'local-state'}};}
     if(intent.type==='snippet'){

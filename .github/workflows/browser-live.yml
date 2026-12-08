@@ -1,0 +1,71 @@
+name: Live browser actions (Windows)
+
+# Runs the browser and web research catalogue phrases through Talby's real parser and browser
+# actions against the signed Google Chrome on a fresh windows-latest runner (Talby Chrome, owned
+# debugging pipe, local fixture pages), and checks the AI-written answers with the exact
+# on-device AI Talby ships. The 2.5 GB model is shared with ai-smoke.yml through the cache.
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/browser-live.yml'
+      - 'scripts/live-browser-check.cjs'
+      - 'src/core/browser-*.cjs'
+      - 'src/core/chrome-*.cjs'
+      - 'src/core/tab-tools.cjs'
+      - 'src/core/form-review.cjs'
+      - 'src/core/action-target.cjs'
+      - 'src/core/intent.cjs'
+      - 'browser/**'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/live-browser-check.cjs'
+      - 'src/core/browser-*.cjs'
+      - 'src/core/chrome-*.cjs'
+      - 'src/core/tab-tools.cjs'
+      - 'browser/**'
+  workflow_dispatch:
+
+concurrency:
+  group: browser-live-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    name: Talby Chrome on a fresh Windows profile
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Use a long temp path
+        shell: bash
+        run: |
+          echo "TEMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
+          echo "TMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Restore the on-device AI
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/talby-ai
+          key: talby-ai-${{ hashFiles('src/local-ai-manifest.json') }}
+      - name: Download and verify the on-device AI (skipped when cached)
+        run: node scripts/fetch-local-ai.cjs "$env:RUNNER_TEMP\talby-ai"
+      - name: Live browser actions with and without AI
+        run: |
+          $env:TALBY_AI_DIR = Join-Path $env:RUNNER_TEMP 'talby-ai'
+          node scripts/live-browser-check.cjs --json "$env:RUNNER_TEMP\live-browser.json"
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: live-browser-report
+          retention-days: 14
+          path: ${{ runner.temp }}/live-browser.json
