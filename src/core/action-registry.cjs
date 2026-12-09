@@ -164,7 +164,7 @@ const requiredEvidence={
   app:[['verified','win32-window']],website:[['handoff','browser-url-handoff']],'start-app':[['verified','win32-window'],['handoff','shell-launch'],['handoff','browser-url-handoff'],['unchanged','start-menu-scan']],address:[['handoff','browser-url-handoff']],'known-folder':[['handoff','shell-open-folder']],'show-desktop':[['handoff','shell-launch']],keys:[['handoff','send-input']],click:[['handoff','uia-invoke'],['verified','uia-read-back'],['unchanged','uia-read']],numbers:[['handoff','uia-invoke'],['verified','uia-read-back'],['unchanged','uia-read']],dictionary:[['verified','local-state'],['unchanged','local-state']],undo:[['verified','local-state'],['unchanged','local-state']],'recycle-bin':[['handoff','shell-open-folder']],power:[['handoff','power-command'],['verified','power-command'],['unchanged','power-command']],
   timer:[['verified','timer-read-back']],
   'timer-control':[['verified','timer-read-back'],['unchanged','timer-read-back'],['unchanged','local-state']],
-  system:[['verified','system-read-back'],['verified','local-state'],['handoff','system-read-back'],['verified','system-lock-event'],['handoff','system-lock-event'],['handoff','system-settings-uri']],
+  system:[['verified','system-read-back'],['verified','local-state'],['unchanged','local-state'],['handoff','system-read-back'],['verified','system-lock-event'],['handoff','system-lock-event'],['handoff','system-settings-uri']],
   window:[['verified','win32-window-state'],['handoff','win32-window-state']],
   screenshot:[['verified','file-read-back']],
   workstreams:[['verified','file-read-back'],['partial','file-read-back']],
@@ -206,7 +206,9 @@ function validateActionResult(type,value,action){
     // Only a keyboard switch may report an unconfirmed read-back; every other value is confirmed or the action fails.
     // A radio switch is either confirmed by reading the radio back or handed to its Settings page.
     const radio=settings&&action?.state!==undefined&&(method==='system-read-back'&&value.evidence.state==='verified'||method==='system-settings-uri');
-    if(!radio&&(settings?method!=='system-settings-uri':lock?method!=='system-lock-event':method!=='system-read-back'||value.evidence.state!=='verified'&&control!=='keyboard'&&control!=='screen-off'))throw new Error('Invalid result.evidence for this control.');
+    // Keep-awake is Talby's own wake request, so it reports Talby's state: held (verified) or nothing to release (unchanged).
+    const awake=control==='keep-awake';if(awake&&(method!=='local-state'||!['verified','unchanged'].includes(value.evidence.state)))throw new Error('Invalid result.evidence for this control.');
+    if(!awake&&!radio&&(settings?method!=='system-settings-uri':lock?method!=='system-lock-event':method!=='system-read-back'||value.evidence.state!=='verified'&&control!=='keyboard'&&control!=='screen-off'))throw new Error('Invalid result.evidence for this control.');
   }
   // Every clipboard result except a saved note reports what the clipboard holds now.
   if(type==='clipboard'&&action?.op!=='note'&&!(value.evidence?.method==='clipboard-read-back'&&['verified','unchanged'].includes(value.evidence.state)))throw new Error('Invalid result.evidence for this clipboard action.');

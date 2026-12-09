@@ -238,3 +238,10 @@ test('Screen recording opens Snipping Tool’s recorder; “keep my PC awake” 
   assert.deepEqual(validateSystemStep({type:'system',control:'keep-awake',minutes:90}),{type:'system',control:'keep-awake',minutes:90});
   for(const bad of [{minutes:-1},{minutes:721},{minutes:1.5},{},{minutes:5,page:'x'}])assert.throws(()=>validateSystemStep({type:'system',control:'keep-awake',...bad}));
 });
+
+test('Keep-awake results pass Talby’s result check, and only keep-awake may report its own state',()=>{
+  const {validateActionResult}=require('../src/core/action-registry.cjs');const a={type:'system',control:'keep-awake',minutes:60};
+  for(const state of ['verified','unchanged'])validateActionResult('system',{message:'ok',kind:'system',evidence:{state,method:'local-state'}},a);
+  assert.throws(()=>validateActionResult('system',{message:'ok',kind:'system',evidence:{state:'verified',method:'system-read-back'}},a));
+  assert.throws(()=>validateActionResult('system',{message:'ok',kind:'system',evidence:{state:'verified',method:'local-state'}},{type:'system',control:'mute'}));
+});
