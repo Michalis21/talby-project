@@ -100,3 +100,6 @@ The window helper (app checks, window access, "click by name") now stays running
 | Open Notepad end to end, warm | 206 ms / 174 ms | 211 ms (unchanged: the window appearing dominates) |
 
 The end-to-end opens include the app itself starting, so they vary between runners; the "get ready" steps are Talby's own work and dropped by 95–98%.
+
+Helpers now also start while the person is still speaking (capture start), so the first action of a session skips process start-up: first request 58–60 ms → 29–32 ms on Windows CI (778c277, all 14 jobs green). The remaining ~30 ms is .NET compiling the reply code on first use; the helpers now answer one request to themselves at start to remove it (measurement pending on the next run).
+
