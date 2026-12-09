@@ -4,7 +4,7 @@
 // instead of a guess from the AI. Only the internet check sends anything: one request to the same address
 // Windows itself uses to test the connection.
 
-const INFO_CONTROLS=Object.freeze(['memory','windows-version','ip','computer-name','uptime','cpu','internet','health','architecture','mac','gpu','battery-health','screen']);
+const INFO_CONTROLS=Object.freeze(['memory','windows-version','ip','computer-name','uptime','cpu','internet','health','architecture','mac','gpu','battery-health','screen','username']);
 const CONNECT_TEST='http://www.msftconnecttest.com/connecttest.txt';
 const CONNECT_TEXT='Microsoft Connect Test';
 
@@ -24,6 +24,7 @@ function parsePcInfo(s){
   if(/^(?:what|which) (?:graphics card|gpu|video card|graphics)(?: do i have| does (?:pc|computer|laptop) have| is (?:in )?(?:pc|computer|this))?$|^(?:what(?:'s| is) )?(?:graphics card|gpu|video card)(?: model| name| driver(?: version)?)?$|^how much (?:vram|video memory|graphics memory)(?: do i have)?$/.test(s))return out('gpu');
   if(/^(?:check |what(?:'s| is) |how(?:'s| is) )?battery (?:health|condition|wear|capacity)$|^how (?:healthy|good|worn) is battery$|^(?:is|does) battery (?:need replacing|worn out|degraded|dying)$|^(?:battery report|battery cycle count)$/.test(s))return out('battery-health');
   if(/^(?:what(?:'s| is) )?(?:screen|display|monitor)(?:'s)? (?:resolution|refresh rate|hz|scaling|scale|size)$|^(?:what|which) (?:resolution|refresh rate|scaling)(?: is| does)?(?: (?:screen|display|monitor|it))?(?: (?:set to|running at|using|have))?$|^(?:what resolution|how many hertz|how many hz) is (?:screen|display|monitor)$|^how many (?:monitors|screens|displays)(?: do i have| are (?:connected|plugged in))?$|^(?:check|show)(?: me)? (?:screen|display|monitor) (?:resolution|refresh rate|settings info)$|^(?:screen|display) resolution$|^(?:what(?:'s| is) )?(?:refresh rate|display scaling|screen scaling)$/.test(s))return out('screen');
+  if(/^(?:what(?:'s| is) )?(?:windows |pc |computer )?(?:user ?name|user account|account name)(?: on (?:pc|computer|this pc))?$|^who am i (?:logged|signed) in as$|^which (?:user|account) am i (?:using|logged in as|signed in as)$/.test(s))return out('username');
   return null;
 }
 
@@ -85,6 +86,11 @@ async function runPcInfo(control,{os=require('node:os'),fetch=globalThis.fetch,d
     if(!list.length)throw new Error('Windows didn’t report a graphics card. Device Manager > Display adapters lists it.');
     const real=list.filter(x=>!/basic display|remote display|virtual/i.test(x.Name)),show=real.length?real:list;
     return {message:`This PC’s graphics: ${show.map(x=>x.Name.trim()+(x.DriverVersion?` (driver ${x.DriverVersion})`:'')).join(' and ')}.`+' For its video memory, open Task Manager > Performance > GPU.',evidence:verified('os-read')};
+  }
+  if(control==='username'){
+    let name='';try{name=os.userInfo().username;}catch{}
+    if(!name)throw new Error('Windows didn’t report the user name.');
+    return {message:`You’re signed in to Windows as “${name}”${os.hostname?.()?` on ${os.hostname()}`:''}.`,evidence:verified('os-read')};
   }
   if(control==='screen'){
     let list=[];try{list=displays?await displays():[];}catch{}

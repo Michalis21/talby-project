@@ -229,6 +229,45 @@ function everyday(s){
   return null;
 }
 
+// Calendar facts, time differences, the moon and passwords: worked out on this PC, no model or network.
+function isoWeek(d){const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));const day=t.getUTCDay()||7;t.setUTCDate(t.getUTCDate()+4-day);const y=new Date(Date.UTC(t.getUTCFullYear(),0,1));return Math.ceil(((t-y)/86400000+1)/7);}
+const leap=y=>y%4===0&&(y%100!==0||y%400===0);
+const MONTH_NAMES=['January','February','March','April','May','June','July','August','September','October','November','December'];
+function offsetMinutes(zone,now){const parts=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:zone,hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric'}).formatToParts(now).map(p=>[p.type,p.value]));return Math.round((Date.UTC(+parts.year,+parts.month-1,+parts.day,+parts.hour,+parts.minute)-Math.floor(now.getTime()/60000)*60000)/60000);}
+const PASSWORD_SETS=['ABCDEFGHJKLMNPQRSTUVWXYZ','abcdefghijkmnopqrstuvwxyz','23456789','!@#$%&*?-_=+'];
+function makePassword(length){const all=PASSWORD_SETS.join('');const chars=PASSWORD_SETS.map(set=>set[randomInt(set.length)]);while(chars.length<length)chars.push(all[randomInt(all.length)]);for(let i=chars.length-1;i>0;i--){const j=randomInt(i+1);[chars[i],chars[j]]=[chars[j],chars[i]];}return chars.join('');}
+function facts(s,now,localZone){
+  let m;
+  if(/^(?:what(?:'s| is) (?:the |this )?week(?: number)?(?: (?:is it|is this|today|of the year))?|what week (?:number )?(?:is it|is this|are we in)(?: today)?|which week (?:is it|are we in)|week number)$/.test(s))
+    return answer(`It’s week ${isoWeek(now)} of ${now.getFullYear()} (ISO week).`);
+  if((m=s.match(/^is (?:it |this year |(\d{4}) )?a leap year$|^is (\d{4}) a leap year$/))){const y=+(m[1]||m[2]||now.getFullYear());const next=[...Array(8)].map((_,i)=>y+1+i).find(leap);
+    return answer(leap(y)?`Yes, ${y} is a leap year: February has 29 days.`:`No, ${y} isn’t a leap year. The next one is ${next}.`);}
+  if((m=s.match(/^how many days (?:are )?(?:there )?in ([a-z]+)(?: (\d{4}))?$|^how many days does ([a-z]+)(?: (\d{4}))? have$/))&&Object.hasOwn(MONTHS,m[1]||m[3])){
+    const mo=MONTHS[m[1]||m[3]],y=+(m[2]||m[4]||now.getFullYear()),n=new Date(y,mo+1,0).getDate();
+    return answer(`${MONTH_NAMES[mo]} ${y} has ${n} days.`+(mo===1&&!(m[2]||m[4])?` (${leap(y)?'It’s a leap year.':`It has 29 in leap years; the next is ${[...Array(8)].map((_,i)=>y+1+i).find(leap)}.`})`:''));}
+  if((m=s.match(/^how many days (?:are )?(?:there )?(?:in|left in) (?:this |the )?year$/))){const y=now.getFullYear();const left=Math.round((new Date(y+1,0,1)-startOfDay(now))/86400000);return answer(`${y} has ${leap(y)?366:365} days, and ${left} are left including today.`);}
+  if((m=s.match(/^what(?:'s| is) the date (?:on |for |of )?(.+)$|^what date is (.+)$/))){const d=parseDate(m[1]||m[2],now);if(d)return answer(dateText(d,false)+'.');}
+  if((m=s.match(/^(?:what(?:'s| is) the )?time difference (?:with|between here and|to|from|for) (.+)$|^how (?:many hours|far) (?:ahead|behind) is (.+?)(?: from here| of us)?$/))){
+    const city=(m[1]||m[2]).replace(/^the /,''),zone=CITIES[city];if(!zone)return null;
+    const diff=offsetMinutes(zone,now)-offsetMinutes(localZone,now),label=asWritten(ORIGINAL,city).replace(/(^|\s)\p{L}/gu,c=>c.toLocaleUpperCase());
+    const h=Math.abs(diff)/60,amount=`${fmt(h,false,2)} hour${h===1?'':'s'}`;
+    return answer(diff===0?`${label} is on the same time as you (${clockText(now,zone,false)}).`:`${label} is ${amount} ${diff>0?'ahead of':'behind'} you: it’s ${clockText(now,zone,false)} there.`);
+  }
+  if(/^(?:what(?:'s| is) )?(?:the |tonight's |today's )?(?:moon phase|phase of the moon)(?: (?:today|tonight))?$|^is (?:it|there) a full moon (?:today|tonight)$|^when is the next full moon$/.test(s)){
+    const synodic=29.530588853,age=(((now.getTime()-Date.UTC(2000,0,6,18,14))/86400000)%synodic+synodic)%synodic;
+    const names=[[1.85,'a new moon'],[5.54,'a waxing crescent'],[9.23,'a first quarter moon'],[12.92,'a waxing gibbous'],[16.61,'a full moon'],[20.3,'a waning gibbous'],[23.99,'a last quarter moon'],[27.68,'a waning crescent'],[99,'a new moon']];
+    const name=names.find(([limit])=>age<limit)[1],lit=Math.round((1-Math.cos(2*Math.PI*age/synodic))/2*100);
+    const toFull=((14.765-age)%synodic+synodic)%synodic,full=new Date(now.getTime()+toFull*86400000);
+    const asked=/full moon (?:today|tonight)$/.test(s)?(name==='a full moon'?'Yes. ':'No. '):'';
+    return answer(`${asked}Tonight it’s ${name}, about ${lit}% lit.`+(name==='a full moon'?'':` The next full moon is ${dateText(full,false)}.`));
+  }
+  if((m=s.match(/^(?:generate|make|create|give me|suggest|i need)(?: me)? (?:a )?(?:new |random |strong |secure |good )*password(?: (?:with |of )?(\d{1,2}) (?:characters|chars|letters))?$|^(?:random|strong|new) password$/))){
+    const n=Math.min(64,Math.max(12,+(m[1]||16)));
+    return answer(`${makePassword(n)}\nThat’s ${n} characters, made on this PC with a secure random generator. Copy it into your password manager; this chat keeps it until you delete the conversation.`);
+  }
+  return null;
+}
+
 function quickAnswer(input,{now=new Date(),timeZone=Intl.DateTimeFormat().resolvedOptions().timeZone,pick=n=>randomInt(n)}={}){
   if(typeof input!=='string'||input.length>400)return null;
   // Keep the original options' spelling for random picks.
@@ -236,7 +275,7 @@ function quickAnswer(input,{now=new Date(),timeZone=Intl.DateTimeFormat().resolv
   const s=fold(input).replace(/^(?:work out|compute|figure out) /,'calculate '),greek=isGreek(input);ORIGINAL=input;
   const r=random(s,greek,pick);
   if(r){const m=original.match(/:\s*(.+)$/);if(m&&r.result.startsWith(greek?'Διάλεξα':'I picked')){const options=m[1].split(SPLIT).filter(Boolean);const folded=r.result.replace(/^[^:]+:\s*/,'').replace(/\.$/,'');const same=options.find(o=>fold(o)===folded);if(same)return answer((greek?'Διάλεξα: ':'I picked: ')+same+'.');}return r;}
-  return everyday(s)||percentages(s,greek)||units(s,greek)||roots(s,greek)||dates(s,greek,now)||worldClock(s,greek,now,timeZone)||null;
+  return everyday(s)||facts(s,now,timeZone)||percentages(s,greek)||units(s,greek)||roots(s,greek)||dates(s,greek,now)||worldClock(s,greek,now,timeZone)||null;
 }
 
 module.exports={quickAnswer,CITIES,UNITS};

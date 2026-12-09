@@ -307,3 +307,11 @@ test('Screen resolution is read from the displays Windows reports, and Caps Lock
   const stuck=await runSystemAction({type:'system',control:'caps-lock',state:'off'},{host:host(true,true)});assert.match(stuck.message,/still reads on/);ok('caps-lock',stuck,{state:'off'});
   await assert.rejects(runSystemAction({type:'system',control:'caps-lock'},{host:host(undefined,undefined)}),/didn’t report Caps Lock/);
 });
+
+test('“What’s my username?” is read from Windows',async()=>{
+  const {runPcInfo}=require('../src/core/pc-info.cjs');
+  for(const t of ['what\'s my username','who am i logged in as','What’s my user name?'])assert.deepEqual(parseIntent(t),{type:'system',control:'username'},t);
+  const r=await runPcInfo('username',{os:{userInfo:()=>({username:'mike'}),hostname:()=>'DESKTOP-1'}});
+  assert.equal(r.message,'You’re signed in to Windows as “mike” on DESKTOP-1.');validateActionResult('system',{...r,kind:'system'},{type:'system',control:'username'});
+  await assert.rejects(runPcInfo('username',{os:{userInfo:()=>{throw new Error('x');}}}),/didn’t report/);
+});

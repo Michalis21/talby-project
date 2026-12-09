@@ -132,3 +132,25 @@ test('Curly apostrophes from phones and keyboards are understood like plain ones
   for(const [curly,type] of [['What’s my screen resolution?','system'],['What’s on my shopping list','task'],['What’s playing right now?','now-playing'],['I’m feeling lucky: Rust','search'],['What’s currently copied?','clipboard']])assert.equal(parseIntent(curly).type,type,curly);
   assert.equal(parseIntent('Write a poem about Mike’s cat').type,'ai');
 });
+
+test('Calendar facts, time differences, the moon and passwords are worked out on this PC',()=>{
+  const at=new Date('2026-12-09T12:00:00Z'),r=t=>quickAnswer(t,{now:at,timeZone:'Europe/Athens'})?.result??null;
+  assert.equal(r('what week number is it'),'It’s week 50 of 2026 (ISO week).');
+  assert.equal(r('is it a leap year'),'No, 2026 isn’t a leap year. The next one is 2028.');
+  assert.equal(r('is 2000 a leap year'),'Yes, 2000 is a leap year: February has 29 days.');
+  assert.equal(r('is 2100 a leap year'),'No, 2100 isn’t a leap year. The next one is 2104.');
+  assert.equal(r('how many days in february'),'February 2026 has 28 days. (It has 29 in leap years; the next is 2028.)');
+  assert.equal(r('how many days in april 2027'),'April 2027 has 30 days.');
+  assert.equal(r('how many days left in the year'),'2026 has 365 days, and 23 are left including today.');
+  assert.equal(r('what\'s the date next friday'),'Friday, 11 December 2026.');
+  assert.equal(r('what\'s the time difference with new york'),'New York is 7 hours behind you: it’s 07:00 there.');
+  assert.equal(r('how many hours ahead is tokyo'),'Tokyo is 7 hours ahead of you: it’s 21:00 there.');
+  assert.equal(r('what\'s the moon phase'),'Tonight it’s a new moon, about 0% lit. The next full moon is Thursday, 24 December 2026.');
+  assert.match(r('is it a full moon tonight'),/^No\. Tonight it’s a new moon/);
+  assert.match(quickAnswer('is it a full moon tonight',{now:new Date('2026-12-24T20:00:00Z')}).result,/^Yes\. Tonight it’s a full moon, about 100% lit\.$/);
+  const pw=r('generate a password').split('\n')[0];assert.equal(pw.length,16);for(const set of [/[A-Z]/,/[a-z]/,/[2-9]/,/[!@#$%&*?\-_=+]/])assert.match(pw,set);
+  assert.notEqual(r('generate a password'),r('generate a password'));
+  assert.equal(r('give me a strong password with 30 characters').split('\n')[0].length,30);
+  assert.equal(r('make a password with 4 characters').split('\n')[0].length,12);
+  assert.equal(interpretRequest('read me a joke').type,'ai');
+});

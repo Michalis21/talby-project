@@ -70,7 +70,7 @@ function writingRequest(text){
 }
 function explicitAction(text){
   const clean=fold(normalizeRequest(text));
-  if(/^(?:explain|why|how|what|who|where|which|tell me|describe|compare|translate|write code|εξηγησε|γιατι|πως|τι |ποιος|μεταφρασε)\b|^(?:[“"'‘]|do not|don['’]t|never|μην?\s)/i.test(clean))return false;
+  if(/^(?:explain|why|how|what|who|where|which|tell me|describe|compare|translate|write code|εξηγησε|γιατι|πως|τι |ποιος|μεταφρασε)\b|^(?:read me|tell me|give me) (?:a |an |another )?(?:joke|story|poem|riddle|quote|fun fact|fact)s?\b|^(?:[“"'‘]|do not|don['’]t|never|μην?\s)/i.test(clean))return false;
   return actionRequest(clean);
 }
 function textRequirements(text){
