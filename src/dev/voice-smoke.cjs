@@ -155,15 +155,16 @@ async function run(ctx){
     const keep=observation.utterances.length;
     db.settings.wakeWordEnabled=true;ctx.audioStop();ctx.audioStart();
     const armed=await until(()=>voice.ready&&mic.state==='ready'&&ctx.phase()==='wake'&&!ctx.busy(),120000,200);
-    const clip=clips.find(c=>c.key==='wake'),messages=ctx.currentChat().messages.length,from=events.length;
+    const clip=clips.find(c=>c.key==='wake'),startSeq=ctx.currentChat().sequence||0,startChat=ctx.currentChat().id,from=events.length;
     const name=String(++sequence).padStart(3,'0'),temp=path.join(micDir,name+'.tmp');
     if(armed){fs.copyFileSync(clip.file,temp);fs.renameSync(temp,path.join(micDir,name+'.wav'));}
     const heard=()=>events.slice(from).find(e=>e.type==='transcript');
     // Read the reply by content, not position: a timer from an earlier step can ring in between.
-    const answer=()=>ctx.currentChat().messages.slice(messages).find(m=>m.role==='assistant'&&!/timer is complete/i.test(String(m.text)));
+    // Messages are found by sequence, not array length: a chat keeps only its last 300 messages.
+    const answer=()=>ctx.currentChat().messages.find(m=>m.sequence>startSeq&&m.role==='assistant'&&!/timer is complete/i.test(String(m.text)));
     await until(()=>heard()&&answer()&&!ctx.busy(),90000,200);
     const reply=String(answer()?.text||'');
-    assert(`“Hey Talby” turned on: saying “${lines.wake}” with no shortcut wakes Talby and the request runs (heard “${heard()?.text||'nothing'}”, reply “${reply.slice(0,40)}”) (CAT-A001)`,armed&&!!heard()&&/\b\d{1,2}[:.]\d{2}\b/.test(reply));
+    assert(`“Hey Talby” turned on: saying “${lines.wake}” with no shortcut wakes Talby and the request runs (heard “${heard()?.text||'nothing'}”, reply “${reply.slice(0,40)}”${reply?'':`; chat ${ctx.currentChat().id===startChat?'same':'changed'}, phase ${ctx.phase()}, busy ${ctx.busy()}, queued ${ctx.snapshot().voice?.queue?.length??'?'}, notice “${ctx.snapshot().voice?.notice||''}”, new: ${ctx.currentChat().messages.filter(m=>m.sequence>startSeq).map(m=>m.role[0]+':'+String(m.text).slice(0,30)).join(' | ')||'none'}`}) (CAT-A001)`,armed&&!!heard()&&/\b\d{1,2}[:.]\d{2}\b/.test(reply));
     observation.utterances.length=keep;
     db.settings.wakeWordEnabled=false;
   }
