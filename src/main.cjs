@@ -2417,10 +2417,11 @@ app.whenReady().then(async()=>{
         assert('“Minutes until midnight”, “how long until 5:30 pm”, fractions as percentages and back, and “yes or no” answer on this PC instead of the AI (CAT-A207) · '+ms+' ms for 5 · '+got.map((g,i)=>want[i].test(g)?'':'✗'+asks[i]+'→'+g.slice(0,40)).join(''),got.every((g,i)=>want[i].test(g)));}
       await command('Remind me in five minutes to drink water');assert('Reminder retains its actual message',snapshot().timers.some(t=>t.label==='drink water'&&t.reminder));
       await command('Cancel all timers');assert('Timer cancellation changes persistent state',snapshot().timers.length===0);
-      await command('Set a timer for 20 seconds');const interactiveTimer=snapshot().timers[0];
+      // Pick the new timer by id: a timer that already rang earlier in the run can still be listed first.
+      const timersBefore=new Set(snapshot().timers.map(t=>t.id));await command('Set a timer for 20 seconds');const interactiveTimer=snapshot().timers.find(t=>!timersBefore.has(t.id)&&!t.fired);const liveTimer=()=>snapshot().timers.find(t=>t.id===interactiveTimer.id);
       await main.webContents.executeJavaScript(`window.talby.timerControl({id:${JSON.stringify(interactiveTimer.id)},action:'pause'})`);
-      const paused=snapshot().timers[0],pausedLeft=paused.remainingMs;await new Promise(resolve=>setTimeout(resolve,1100));
-      assert('Native timer IPC pauses the actual persistent timer',paused.paused&&remaining(paused)===pausedLeft&&JSON.parse(fs.readFileSync(dataPath(),'utf8')).timers[0].paused===true);
+      const paused=liveTimer(),pausedLeft=paused.remainingMs;await new Promise(resolve=>setTimeout(resolve,1100));
+      assert('Native timer IPC pauses the actual persistent timer',paused.paused&&remaining(paused)===pausedLeft&&JSON.parse(fs.readFileSync(dataPath(),'utf8')).timers.find(t=>t.id===interactiveTimer.id)?.paused===true);
       // Hidden windows intentionally suspend visualization updates. Verify the
       // visible renderer against the actual retained duration, not an assumed
       // zero-latency pause at exactly twenty seconds.
@@ -2431,9 +2432,9 @@ app.whenReady().then(async()=>{
       report.observations.push({feature:'paused-timer-renderer',remainingMs:pausedLeft,expectedClock,...widget});
       assert('Native renderer shows paused timer and all 108 visual recipes',pausedLeft>0&&pausedLeft<=20000&&widget.visible&&widget.clock===expectedClock&&widget.phase?.includes('phase-paused')&&widget.count===108);
       await main.webContents.executeJavaScript(`window.talby.timerControl({id:${JSON.stringify(interactiveTimer.id)},action:'extend'})`);
-      assert('Native timer adds a minute while paused',snapshot().timers[0].remainingMs===pausedLeft+60000);
+      assert('Native timer adds a minute while paused',liveTimer().remainingMs===pausedLeft+60000);
       await main.webContents.executeJavaScript(`window.talby.timerControl({id:${JSON.stringify(interactiveTimer.id)},action:'resume'})`);
-      assert('Native timer resumes with its retained duration',snapshot().timers[0].paused===false&&Math.abs(remaining(snapshot().timers[0])-(pausedLeft+60000))<1000);
+      assert('Native timer resumes with its retained duration',liveTimer().paused===false&&Math.abs(remaining(liveTimer())-(pausedLeft+60000))<1000);
       await command('Cancel all timers');
       await main.webContents.executeJavaScript(`window.talby.memory({action:'preference',key:'language',value:'el'})`);
       const memoryFiles=fs.readdirSync(path.join(app.getPath('userData'),'personal-memory')).filter(name=>name.endsWith('.enc'));
