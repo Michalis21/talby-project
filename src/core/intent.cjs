@@ -214,6 +214,9 @@ function parseIntentOnce(raw) {
   // Dictation types into the app in front, so it starts from its shortcut there, not from Talby's own box.
   if(/^(?:start|begin|turn on|enable|use|open|switch to|go to|change to|switch into)?\s*(?:the )?(?:voice )?(?:dictation|dictating|dictate)(?: mode)?(?: now| please)?$|^(?:switch|change|go) (?:to )?(?:the )?(?:voice )?(?:dictation|typing by voice)(?: mode)?$|^(?:περασε|αλλαξε|γυρνα) σε (?:λειτουργια )?υπαγορευσης$|^(?:how (?:do|can) i|can i|i want to) (?:dictate|use dictation|type with my voice|start dictation)(?:\s.*)?$|^(?:type|write) (?:with|using) my voice$/.test(subject.replace(/[.!?]+$/,'')))
     return {type:'help',topic:'dictation'};
+  // Talby is always in command mode in its own window; saying so is quicker than a mode switch.
+  if(/^(?:switch|change|go|get) (?:back )?(?:to|into) (?:the )?(?:command|commands|normal|assistant|talking)(?: mode)?$|^(?:stop|exit|leave|end) (?:the )?dictation(?: mode)?$/.test(subject.replace(/[.!]+$/,"")))
+    return {type:'help',topic:'command-mode'};
   const browserCommand=parseBrowserCommand(clean,WEBSITES);if(browserCommand)return browserCommand.type==='clarify'?browserCommand:validateBrowserStep(browserCommand);
   const folderCommand=parseFolderCommand(clean);if(folderCommand)return folderCommand.type==='clarify'?folderCommand:validateFolderStep(folderCommand);
   // "Research A and B, compare them, and prepare a document": several steps into one file.

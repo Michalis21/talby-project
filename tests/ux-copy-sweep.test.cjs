@@ -45,3 +45,10 @@ test('ACT-003: mail, chat and tab requests Talby cannot do yet get an honest ans
   // Still handled elsewhere: opening the app, writing, questions about email, pasted text.
   for(const t of ['Open Gmail','Write an email to my boss asking for Friday off','What is a good email subject line for a job application?','Summarize this email I pasted: hello there'])assert.notEqual(ask(t).type,'blocked',t);
 });
+
+test('CAT-A015: switching back to command mode is understood, not sent to the AI',()=>{
+  const {interpretRequest}=require('../src/core/request-routing.cjs');
+  for(const t of ['Switch to command mode.','Go back to command mode','Stop dictation.','Exit dictation mode'])assert.deepEqual(interpretRequest(t,{readClipboard:()=>''}),{type:'help',topic:'command-mode'},t);
+  assert.equal(interpretRequest('Switch to dictation mode.',{readClipboard:()=>''}).topic,'dictation');
+  assert.equal(interpretRequest('switch to chrome',{readClipboard:()=>''}).type,'window');
+});

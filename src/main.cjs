@@ -425,6 +425,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
     }
     if(intent.type==='preference'){if(!scope||!personalMemory)throw new Error('Personal memory is not available for this profile.');await personalMemory.setPreference(scope,intent.key,intent.value);return complete('Remembered on this device. You can change or undo this in Personal memory.','memory');}
     if(intent.type==='help'&&intent.topic==='forget-style'){if(!db.settings.writingStyle)return complete('There’s no saved writing style to forget.');forgetWritingStyle();return complete(db.settings.writingStyle?'Talby couldn’t forget your writing style. Try again from Settings.':'Your writing style is forgotten. Write mode goes back to a neutral style.');}
+    if(intent.type==='help'&&intent.topic==='command-mode'){const view=dictationView();return complete(dictation.active?`Dictation stops when you press ${view.shortcut||'its shortcut'} again. Talby then listens for requests as usual.`:'You’re already in command mode: just type or speak a request. Dictation only runs in other apps, from its shortcut.');}
     if(intent.type==='help'&&intent.topic==='dictation'){
       const view=dictationView();
       if(!view.enabled)return complete('Dictation is turned off. Turn it on in Settings, then press its shortcut in the app where you want the words.');
@@ -2329,6 +2330,7 @@ app.whenReady().then(async()=>{
           await command('Add Kubernetes to my dictionary');const learned=stored().settings?.dictationDictionary?.some(e=>e.write==='Kubernetes');
           await command('Undo that');const forgot=!stored().settings?.dictationDictionary?.some(e=>e.write==='Kubernetes');
           await command('Switch to dictation mode');assert('“Switch to dictation mode” explains how to dictate with the shortcut, or says plainly that the shortcut could not be registered (CAT-A015) · '+said().slice(0,90),dictationView().shortcut?/press Ctrl \+ (?:Shift|Alt) \+ D and speak/.test(said()):/could not be registered/.test(said()));
+          await command('Switch to command mode.');assert('“Switch to command mode” says Talby is already listening for requests (CAT-A015) · '+said().slice(0,70),/already in command mode/.test(said()));
           await command('Start meeting notes');assert('Meeting notes stay switched off until the consent wording is approved, and nothing is recorded',MEETING_NOTES_RELEASED||/switched off.*Nothing was recorded/.test(said())&&!meeting.active);
           assert('“Undo that” takes back the last task and then the last dictionary word, read back from the saved profile, and leaves older changes alone',added&&undone&&learned&&forgot);}
         {await command('Add buy milk to my tasks');await command('Add call the bank to my tasks');
