@@ -4,7 +4,7 @@
 // instead of a guess from the AI. Only the internet check sends anything: one request to the same address
 // Windows itself uses to test the connection.
 
-const INFO_CONTROLS=Object.freeze(['memory','windows-version','ip','computer-name','uptime','cpu','internet','health','architecture','mac']);
+const INFO_CONTROLS=Object.freeze(['memory','windows-version','ip','computer-name','uptime','cpu','internet','health','architecture','mac','gpu','battery-health']);
 const CONNECT_TEST='http://www.msftconnecttest.com/connecttest.txt';
 const CONNECT_TEXT='Microsoft Connect Test';
 
@@ -21,6 +21,8 @@ function parsePcInfo(s){
   if(/^why is (?:pc|computer|laptop|windows|it) (?:so |being |running )?(?:slow|sluggish|laggy|lagging|freezing)(?: today| right now| lately)?$|^(?:pc|computer|laptop|windows) is (?:so |really |very )?(?:slow|sluggish|laggy|lagging)$|^(?:check|how is|how's)(?: health of)? (?:pc|computer|laptop)(?: health| doing| running)?$|^(?:pc|computer|system) (?:health|check|health check)$|^(?:speed up|make (?:pc|computer|laptop) faster)$|^γιατι (?:ειναι )?αργος ο υπολογιστης$/.test(s))return out('health');
   if(/^(?:is (?:pc|computer|laptop|windows|it) (?:64|32)[- ]?bit|(?:is|are) (?:pc|computer|laptop|windows) (?:64|32)[- ]?bit or (?:64|32)[- ]?bit|(?:do i have|am i (?:on|running)) (?:64|32)[- ]?bit(?: windows)?|(?:what|which) (?:system type|architecture|bit version)(?: do i have| is (?:pc|computer|this))?|(?:is (?:pc|computer|it) )?(?:64|32)[- ]?bit or (?:64|32)[- ]?bit)$/.test(s))return out('architecture');
   if(/^(?:what(?:'s| is) )?(?:pc's |computer's |laptop's |wi-?fi |network )?mac(?: address)?$|^(?:show|find|tell me)(?: me)? (?:pc's |computer's )?mac address$|^what is (?:pc's|computer's|laptop's) mac address$/.test(s))return out('mac');
+  if(/^(?:what|which) (?:graphics card|gpu|video card|graphics)(?: do i have| does (?:pc|computer|laptop) have| is (?:in )?(?:pc|computer|this))?$|^(?:what(?:'s| is) )?(?:graphics card|gpu|video card)(?: model| name| driver(?: version)?)?$|^how much (?:vram|video memory|graphics memory)(?: do i have)?$/.test(s))return out('gpu');
+  if(/^(?:check |what(?:'s| is) |how(?:'s| is) )?battery (?:health|condition|wear|capacity)$|^how (?:healthy|good|worn) is battery$|^(?:is|does) battery (?:need replacing|worn out|degraded|dying)$|^(?:battery report|battery cycle count)$/.test(s))return out('battery-health');
   return null;
 }
 
@@ -60,7 +62,14 @@ async function checkInternet({fetch,signal,now=()=>performance.now()}){
   }catch(error){if(signal?.aborted)throw error;return {ok:false,reason:'offline'};}
 }
 
-async function runPcInfo(control,{os=require('node:os'),fetch=globalThis.fetch,disk,signal,sleep}={}){
+// Windows' own tools by full path (never a PATH lookup), with no shell and a time limit.
+function runTool(file,args,{signal,timeout=8000}={}){
+  const {execFile}=require('node:child_process'),path=require('node:path');
+  const exe=path.join(process.env.SystemRoot||'C:\\Windows','System32',file);
+  return new Promise((resolve,reject)=>{execFile(exe,args,{timeout,signal,windowsHide:true,shell:false,maxBuffer:4*1024*1024},(error,stdout)=>error?reject(error):resolve(String(stdout)));});
+}
+const xmlNumber=(xml,tag)=>{const m=String(xml).match(new RegExp(`<${tag}>\\s*(\\d+)\\s*</${tag}>`));return m?+m[1]:null;};
+async function runPcInfo(control,{os=require('node:os'),fetch=globalThis.fetch,disk,signal,sleep,run=runTool,readFile=require('node:fs/promises').readFile,tempFile}={}){
   const verified=()=>({state:'verified',method:'system-read-back'});
   if(control==='memory'){
     const total=os.totalmem(),free=os.freemem(),used=Math.round((total-free)/total*100);
@@ -69,6 +78,21 @@ async function runPcInfo(control,{os=require('node:os'),fetch=globalThis.fetch,d
   if(control==='windows-version'){
     const {name,build}=windowsName(os);
     return {message:build?`This PC runs ${name} (build ${build}).`:`This computer runs ${name}.`,evidence:verified('os-read')};
+  }
+  if(control==='gpu'){
+    let list=[];try{const out=await run('WindowsPowerShell\\v1.0\\powershell.exe',['-NoProfile','-NonInteractive','-Command','Get-CimInstance Win32_VideoController | Select-Object Name,DriverVersion | ConvertTo-Json -Compress'],{signal});const data=JSON.parse(out||'[]');list=(Array.isArray(data)?data:[data]).filter(x=>x&&x.Name);}catch(error){if(signal?.aborted)throw error;}
+    if(!list.length)throw new Error('Windows didn’t report a graphics card. Device Manager > Display adapters lists it.');
+    const real=list.filter(x=>!/basic display|remote display|virtual/i.test(x.Name)),show=real.length?real:list;
+    return {message:`This PC’s graphics: ${show.map(x=>x.Name.trim()+(x.DriverVersion?` (driver ${x.DriverVersion})`:'')).join(' and ')}.`+' For its video memory, open Task Manager > Performance > GPU.',evidence:verified('os-read')};
+  }
+  if(control==='battery-health'){
+    const file=tempFile||require('node:path').join(os.tmpdir(),`talby-battery-${process.pid}-${Date.now()}.xml`);let xml='';
+    try{await run('powercfg.exe',['/batteryreport','/xml','/output',file],{signal});xml=await readFile(file,'utf8');}catch(error){if(signal?.aborted)throw error;}finally{if(!tempFile)require('node:fs/promises').rm(file,{force:true}).catch(()=>{});}
+    const design=xmlNumber(xml,'DesignCapacity'),full=xmlNumber(xml,'FullChargeCapacity'),cycles=xmlNumber(xml,'CycleCount');
+    if(!xml)throw new Error('Windows couldn’t produce a battery report on this PC.');
+    if(!design||!full)return {message:'This PC has no battery, so there’s no battery health to check.',evidence:verified('os-read')};
+    const pct=Math.min(100,Math.round(full/design*100)),verdict=pct>=80?'That’s healthy.':pct>=60?'It’s worn: expect noticeably shorter battery life than when new.':'It’s heavily worn; a battery replacement would bring back most of its life.';
+    return {message:`Your battery holds ${pct}% of the charge it held when new (${Math.round(full/1000)} of ${Math.round(design/1000)} Wh)${cycles?`, after ${cycles} charge cycles`:''}. ${verdict}`,evidence:verified('os-read')};
   }
   if(control==='architecture'){
     const arch=os.arch(),bits=/64/.test(arch)?'64-bit':'32-bit',chip=arch==='arm64'?' on an ARM processor':'';

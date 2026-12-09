@@ -266,3 +266,19 @@ test('Is my PC 64-bit and what is my MAC address are read from Windows itself',a
   const r=await runPcInfo('mac',{os});assert.match(r.message,/^This PC’s MAC address is A4-5E-60-01-02-03 \(Wi-Fi\)\. Other adapters: 00-11-22-33-44-55 \(Ethernet\)\./);assert.equal(r.evidence.state,'verified');
   assert.match((await runPcInfo('mac',{os:{networkInterfaces:()=>({})}})).message,/No network adapter is connected/);
 });
+
+test('Graphics card and battery health come from Windows’ own tools and pass the result check',async()=>{
+  const {parsePcInfo,runPcInfo}=require('../src/core/pc-info.cjs');const {validateActionResult}=require('../src/core/action-registry.cjs');
+  const ok=(control,r)=>validateActionResult('system',{...r,kind:'system'},{type:'system',control});
+  for(const t of ['what graphics card do i have','which gpu does pc have','how much vram do i have'])assert.deepEqual(parsePcInfo(t),{type:'system',control:'gpu'},t);
+  for(const t of ['check battery health','how healthy is battery','does battery need replacing','battery report'])assert.deepEqual(parsePcInfo(t),{type:'system',control:'battery-health'},t);
+  const calls=[];const gpu=await runPcInfo('gpu',{run:async(file,args)=>{calls.push([file,args]);return JSON.stringify([{Name:'Microsoft Basic Display Adapter',DriverVersion:'10.0'},{Name:'NVIDIA GeForce RTX 4060 ',DriverVersion:'32.0.15.6094'}]);}});
+  assert.equal(gpu.message,'This PC’s graphics: NVIDIA GeForce RTX 4060 (driver 32.0.15.6094). For its video memory, open Task Manager > Performance > GPU.');assert.match(calls[0][0],/powershell\.exe$/);ok('gpu',gpu);
+  await assert.rejects(runPcInfo('gpu',{run:async()=>'[]'}),/Display adapters/);
+  const report=x=>runPcInfo('battery-health',{run:async()=>'',readFile:async()=>x,tempFile:'t.xml'});
+  const worn=await report('<BatteryReport><Batteries><Battery><DesignCapacity>56000</DesignCapacity><FullChargeCapacity>41440</FullChargeCapacity><CycleCount>412</CycleCount></Battery></Batteries></BatteryReport>');
+  assert.equal(worn.message,'Your battery holds 74% of the charge it held when new (41 of 56 Wh), after 412 charge cycles. It’s worn: expect noticeably shorter battery life than when new.');ok('battery-health',worn);
+  assert.match((await report('<DesignCapacity>50000</DesignCapacity><FullChargeCapacity>48000</FullChargeCapacity>')).message,/96%.*That’s healthy\./);
+  const none=await report('<BatteryReport><Batteries/></BatteryReport>');assert.match(none.message,/no battery/);ok('battery-health',none);
+  await assert.rejects(report(''),/couldn’t produce a battery report/);
+});
