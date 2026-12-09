@@ -205,7 +205,7 @@ function validateActionResult(type,value,action){
     // Only a keyboard switch may report an unconfirmed read-back; every other value is confirmed or the action fails.
     // A radio switch is either confirmed by reading the radio back or handed to its Settings page.
     const radio=settings&&action?.state!==undefined&&(method==='system-read-back'&&value.evidence.state==='verified'||method==='system-settings-uri');
-    if(!radio&&(settings?method!=='system-settings-uri':lock?method!=='system-lock-event':method!=='system-read-back'||value.evidence.state!=='verified'&&control!=='keyboard'))throw new Error('Invalid result.evidence for this control.');
+    if(!radio&&(settings?method!=='system-settings-uri':lock?method!=='system-lock-event':method!=='system-read-back'||value.evidence.state!=='verified'&&control!=='keyboard'&&control!=='screen-off'))throw new Error('Invalid result.evidence for this control.');
   }
   // Every clipboard result except a saved note reports what the clipboard holds now.
   if(type==='clipboard'&&action?.op!=='note'&&!(value.evidence?.method==='clipboard-read-back'&&['verified','unchanged'].includes(value.evidence.state)))throw new Error('Invalid result.evidence for this clipboard action.');

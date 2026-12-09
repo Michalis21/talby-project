@@ -207,3 +207,11 @@ test('“Change my wallpaper” opens Background settings',()=>{
   const {parseSystemCommand}=require('../src/core/system-controls.cjs');
   for(const t of ['change wallpaper','change desktop background','wallpaper settings'])assert.deepEqual(parseSystemCommand(t),{type:'system',control:'settings',page:'background'},t);
 });
+test('every new system answer passes the result check the app runs',async()=>{
+  const {validateActionResult}=require('../src/core/action-registry.cjs');const {runSystemAction}=require('../src/core/system-controls.cjs');
+  const host={call:async p=>p.action==='theme'?{dark:p.dark,before:!p.dark}:{requested:true}};
+  for(const a of [{type:'system',control:'screen-off'},{type:'system',control:'dark-mode',state:'on'},{type:'system',control:'disk'},{type:'system',control:'memory'},{type:'system',control:'windows-version'},{type:'system',control:'ip'},{type:'system',control:'computer-name'},{type:'system',control:'uptime'},{type:'system',control:'health'},{type:'system',control:'settings',page:'airplane'},{type:'system',control:'settings',page:'background'}]){
+    const {undo,...result}=await runSystemAction(a,{host,openSettings:async()=>{},pcInfo:{sleep:async()=>{}}});
+    assert.doesNotThrow(()=>validateActionResult('system',result,a),a.control);
+  }
+});
