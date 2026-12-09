@@ -18,6 +18,7 @@ Not legal advice. A responsible adult owner and a qualified professional must re
 | Calendar link and events | Private iCal link encrypted with Windows DPAPI; events read in memory, kept up to 2 minutes | The person's calendar provider receives the download request | “What’s on my calendar?” and the daily briefing | Link kept until “Disconnect my calendar” | Don't connect a calendar |
 | Word to define, research topic | – | Wiktionary, Wikipedia | Definitions and research with sources | Not stored | Ask without "define" or "research" |
 | Recently opened file names (Windows' own Recent list), running-app memory use, spoken bookmarks (window title, app, page address) | Read from Windows only when asked ("What file was I working on?", "Why is my PC slow?") | **Nobody** | Lost and found; naming what slows the PC; "Remember this" | Recent list and memory use not stored; bookmarks kept in the local profile until "Forget my saved places" | Don't ask; clear Windows' recent files in File Explorer |
+| Text under the mouse ("What's this?", "Read this") | Read through UI Automation only when asked; never password fields | On-device AI, or the free cloud AI only when the person allowed it, for longer text to explain | Explain a message or label in place | Not stored | Window access off; don't ask |
 
 ## Network destinations (checked by tests/privacy-data-map.test.cjs)
 Every web address in Talby's app and gateway code is listed here. A new one fails the test until it is added with what it receives.
