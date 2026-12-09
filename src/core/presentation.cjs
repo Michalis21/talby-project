@@ -5,7 +5,7 @@ const choices = {
   textSize: ['standard', 'large', 'extra-large'],
   contrast: ['system', 'strong'],
   surfaces: ['layered', 'opaque'],
-  mascot: ['reactive', 'still'],
+  mascot: ['reactive', 'seasonal', 'still'],
   lineSpacing: ['standard', 'relaxed'],
   reduceMotion: [false, true]
 };

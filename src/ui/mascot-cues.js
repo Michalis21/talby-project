@@ -12,6 +12,31 @@
   const QUESTION=/^(?:hey talby[, ]+)?(?:what|what's|whats|who|whom|whose|where|when|why|how|which|is|are|am|was|were|can|could|do|does|did|will|would|should|shall|may|might|have|has|had|isn't|aren't|don't|doesn't|won't)\b/i;
   const PROUD_MS=1000,RELIEF_MS=5000,MOOD_WINDOW=20;
   const TONES={calm:{pace:.8,size:.85},warm:{pace:1,size:1.15},direct:{pace:1.2,size:.9},analytical:{pace:.95,size:.85}};
+  // Feelings in your own words. A small, readable list rather than a model: it runs instantly, and a
+  // negation just before the word ("not tired") cancels it, so the turtle never guesses wildly.
+  const SOFT=/\b(sad|tired|exhausted|stressed|anxious|lonely|sick|ill|worried|upset|overwhelmed|rough day|bad day|long day|hard day|miss (?:you|her|him|them))\b/i;
+  const BRIGHT=/\b(thanks|thank you|thx|awesome|great news|yay|woo+hoo|love it|amazing|perfect|nice one|good job|well done|i passed|we won|got the job)\b/i;
+  function feeling(text){
+    const t=String(text||'').toLowerCase().replace(/[’]/g,"'");
+    for(const [name,re] of [['soft',SOFT],['bright',BRIGHT]]){
+      const m=t.match(re);if(!m)continue;
+      const before=t.slice(Math.max(0,m.index-14),m.index);
+      if(/\b(not|never|no longer|isn't|aren't|wasn't|don't|didn't|n't)\s*(?:\w+\s*)?$/.test(before))continue;
+      return name;
+    }
+    return '';
+  }
+  // What the turtle holds: an umbrella when the latest forecast says rain, study glasses while Talby
+  // researches or thinks with AI, a stopwatch while one of your timers is running.
+  const RAIN=/\b(rain|rainy|showers?|drizzle|thunder(?:storms?)?|storms?)\b/i;
+  function propOf(state,visual){
+    const busy=visual==='thinking'||visual==='executing',activity=state?.activity||'idle';
+    const msgs=Array.isArray(state?.messages)?state.messages:[],last=msgs.at(-1),asked=msgs.filter(m=>m?.role==='user').at(-1);
+    if(last?.role==='assistant'&&RAIN.test(String(last.text||''))&&/\b(weather|forecast|umbrella|temperature|will it rain|is it raining|raining)\b/i.test(String(asked?.text||'')))return 'umbrella';
+    if(busy&&(activity==='research'||activity==='ai'))return 'glasses';
+    if(Array.isArray(state?.timers)&&state.timers.some(t=>t&&!t.paused&&!t.fired))return 'stopwatch';
+    return '';
+  }
   function isQuestion(text){
     const t=String(text||'').trim().replace(/[’]/g,"'");
     return !!t&&(/\?\s*$/.test(t)||QUESTION.test(t));
@@ -27,7 +52,8 @@
     const live=state?.voice?.live||null,last=Array.isArray(state?.messages)?state.messages.at(-1):null;
     const chip=live?.chip&&typeof live.chip.label==='string'?live.chip.icon+'|'+live.chip.label:'';
     const style=state?.personal?.onboarding?.complete?state.personal.onboarding.style:'';
-    return {at,mood:moodOf(state?.messages),tone:TONES[style]||{pace:1,size:1},words:Array.isArray(state?.dictation?.dictionary)?state.dictation.dictionary.length:null,
+    const asked=Array.isArray(state?.messages)?state.messages.filter(m=>m?.role==='user').at(-1):null;
+    return {at,prop:propOf(state,visual),userId:asked?String(asked.id||''):'',feeling:feeling(asked?.text),mood:moodOf(state?.messages),tone:TONES[style]||{pace:1,size:1},words:Array.isArray(state?.dictation?.dictionary)?state.dictation.dictionary.length:null,
       notice:String(state?.voice?.notice||''),kind:last?.role==='assistant'?String(last.kind||''):'',visual:visual||'idle',chat:String(state?.active||''),liveId:live?.id||'',chip,question:visual==='listening'&&isQuestion(live?.text),
       // A reply counts once it is complete: streamed replies finish later under the same id.
       doneId:last?.role==='assistant'&&last.status!=='streaming'&&last.status!=='checkpoint'?String(last.id||''):'',
@@ -42,6 +68,8 @@
     if(now==='listening'&&was!=='listening')cues.push('eye-contact');
     if(now==='executing'&&was!=='executing')cues.push('anticipate');
     if(now==='error'&&was!=='error')cues.push('startle');
+    // Something you just said carried a feeling: a softer face for a rough day, a brighter one for good news.
+    if(prev&&next.chat===prev.chat&&next.userId&&next.userId!==prev.userId&&next.feeling)cues.push(next.feeling);
     // Voice trouble ("I didn't catch that") gets a puzzled look, not an alarm.
     if(next.notice&&next.notice!==prev?.notice&&now!=='error')cues.push('puzzled');
     // The dictionary grew: Talby just learned a word from your correction.
@@ -58,5 +86,5 @@
     }
     return cues;
   }
-  return {derive,summary,isQuestion,moodOf,TONES,PROUD_MS,RELIEF_MS};
+  return {derive,summary,isQuestion,feeling,propOf,moodOf,TONES,PROUD_MS,RELIEF_MS};
 });

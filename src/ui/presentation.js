@@ -7,7 +7,7 @@ window.TalbyPresentation = (() => {
     ['lineSpacing', 'Conversation spacing', [['standard','Standard'],['relaxed','Relaxed']]],
     ['contrast', 'Contrast', [['system','Standard'],['strong','Stronger contrast']]],
     ['surfaces', 'Window surfaces', [['layered','Translucent'],['opaque','Opaque']]],
-    ['mascot', 'Turtle reactions', [['reactive','Reactive'],['still','Still']]],
+    ['mascot', 'Turtle reactions', [['reactive','Reactive'],['seasonal','Reactive, with a seasonal shell'],['still','Still']]],
     ['reduceMotion', 'Motion', [['system','Follow Windows'],['reduce','Reduce motion']]]
   ];
 

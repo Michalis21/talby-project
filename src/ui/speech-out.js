@@ -22,6 +22,8 @@
       let settled=false;const settle=value=>{if(!settled){settled=true;resolve(value);}};
       const list=chunks(text);if(!list.length)return settle({started:false});
       list.forEach((part,i)=>{const u=new SpeechSynthesisUtterance(part);if(v)u.voice=v;if(lang)u.lang=lang;u.rate=Math.min(2,Math.max(0.5,Number(rate)||1));
+        // Word boundaries drive the turtle's mouth; voices that send none leave it closed.
+        u.onboundary=event=>{if(gen===generation&&event.name!=='sentence')window.TalbyMotion?.speak?.(part.slice(event.charIndex,event.charIndex+(event.charLength||part.slice(event.charIndex).search(/\s|$/))));};
         if(i===0){u.onstart=()=>settle({started:gen===generation});u.onerror=()=>settle({started:false});}
         synth.speak(u);});
       setTimeout(()=>settle({started:synth.speaking&&gen===generation}),3000);

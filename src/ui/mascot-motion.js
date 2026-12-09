@@ -21,7 +21,7 @@
   // Seeded, so blinks vary like a person's (2.5–7 s apart, some double, slow when calm) yet tests
   // can replay them exactly. Variation is natural; reactions themselves are never random.
   function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
-  const CUE_MS={'eye-contact':650,anticipate:420,startle:700,nod:420,pride:800,puzzled:900,aha:700,wince:600,relief:1100,yawn:1500,stretch:1400,duck:1300,pet:700};
+  const CUE_MS={soft:1400,bright:900,wiggle:1100,hop:900,'eye-contact':650,anticipate:420,startle:700,nod:420,pride:800,puzzled:900,aha:700,wince:600,relief:1100,yawn:1500,stretch:1400,duck:1300,pet:700};
   const REST_MS=10*60*1000,STRETCH_MS=2*60*60*1000;
   // Context that changes how the turtle carries itself, all read on this PC: your tone choice, how the
   // last replies went, the clock, the battery, and how long since you last did anything.
@@ -73,7 +73,10 @@
       this.observer=new MutationObserver(()=>{const next=el.dataset.state||'idle',action=el.dataset.action||'idle';if(next!==this.state||action!==this.action){this.state=next;this.action=action;this.react(next);if(next==='thinking'){this.glance=-1;this.glanceAt=performance.now()+260;}else this.glanceAt=Infinity;if(next!=='listening')this.question=0;}});this.observer.observe(el,{attributes:true,attributeFilter:['data-state','data-action']});
       // A turtle with no size (hidden in the calm layout) counts as not visible: zero-area boxes still
       // report isIntersecting, and animating one only costs style work nobody sees.
-      this.intersection=new IntersectionObserver(entries=>{const e=entries[0];this.visible=e.isIntersecting&&e.boundingClientRect.width>0&&e.boundingClientRect.height>0;if(this.visible)schedule();},{threshold:.05});this.intersection.observe(el);
+      // A ResizeObserver catches a turtle that gains its size later, which crosses no intersection threshold.
+      this.onScreen=false;this.sized=false;const update=()=>{const was=this.visible;this.visible=this.onScreen&&this.sized;if(this.visible&&!was)schedule();};
+      this.intersection=new IntersectionObserver(entries=>{this.onScreen=entries.at(-1).isIntersecting;update();},{threshold:.05});this.intersection.observe(el);
+      this.resize=new ResizeObserver(entries=>{const box=entries.at(-1).contentRect;this.sized=box.width>0&&box.height>0;update();});this.resize.observe(el);
       if(!calm())el.classList.add('motion-ready');
     }
     needsFrame(now){return this.blinkStart>=0||now<this.wakeUntil&&!this.settled||!this.quiet&&now>=this.nextEventAt();}
@@ -130,6 +133,8 @@
       const nod=on('nod')?bump(cueT):0;
       const size=mood.tone.size,pride=on('pride')?bump(cueT)*size:0;
       const puzzled=on('puzzled')?bump(cueT)*size:0,aha=on('aha')?bump(Math.min(1,cueT*1.4))*size:0,wince=on('wince')?bump(cueT)*size:0;
+      const soft=on('soft')?bump(cueT):0,bright=on('bright')?bump(cueT)*size:0,wiggle=on('wiggle')?Math.sin(cueT*TAU*3)*bump(cueT):0,hop=on('hop')?Math.abs(Math.sin(cueT*TAU))*bump(cueT):0;
+      const mouthT=this.mouthAt?(now-this.mouthAt)/(this.mouthMs||1):1,mouth=mouthT<1?(this.mouthAmp||0)*bump(mouthT):0;
       const relief=on('relief')?bump(cueT):0,yawn=on('yawn')?bump(cueT):0,stretch=on('stretch')?bump(cueT):0,pet=on('pet')?bump(cueT):0;
       // Duck: the head pulls into the shell, waits, then peeks back out.
       const duck=on('duck')?(cueT<.25?cueT/.25:cueT<.7?1:1-(cueT-.7)/.3):0;
@@ -142,24 +147,24 @@
       const tilt=this.state==='listening'?this.question:0;
       const typing=this.reaction==='typing'?Math.exp(-age*5):0;
       const actionTilt=this.action==='timer'?1.5:this.action==='file'?-1.5:this.action==='website'?.8:0;
-      const targets={head:profile.head+this.pointer.x*3.5+greeting*5-impulse*2+voice*2.8+actionTilt*impulse-tilt*5+nod*3.2-pride*4+startle*3+puzzled*6-aha*4+wince*4-yawn*6-stretch*3-pet*3,
+      const targets={head:profile.head+this.pointer.x*3.5+greeting*5-impulse*2+voice*2.8+actionTilt*impulse-tilt*5+nod*3.2-pride*4+startle*3+puzzled*6-aha*4+wince*4-yawn*6-stretch*3-pet*3+soft*4-bright*3,
         headX:this.pointer.x*1.25+profile.lean+tilt*.4-windup*.9-startle*1.2+puzzled*.3-wince*.8+stretch*2.5-duck*4,headY:breath*.35-voice*.7-typing*.6+nod*1.4-pride*.8-contact*.4-aha*.6+relief*.8+duck*1.2,
-        lean:profile.lean+this.pointer.x*.55+gait*.6-windup*1.8-startle*1.4,bodyY:profile.bodyY+breath-Math.abs(gait)*1.35-success*3.4+windup*.9-startle*2.2-pride*1.2-aha*1.5+relief*1.2-lift,
+        lean:profile.lean+this.pointer.x*.55+gait*.6-windup*1.8-startle*1.4+wiggle*3,bodyY:-hop*4-bright*1+profile.bodyY+breath-Math.abs(gait)*1.35-success*3.4+windup*.9-startle*2.2-pride*1.2-aha*1.5+relief*1.2-lift,
         bodyScale:1+voice*.012+success*.012-relief*.01+yawn*.012+stretch*.02,gazeX,gazeY:gazeY+typing*.7,front:gait*3.4,back:-gait*3,far:-gait*1.6,shell:voice*.9+success*.8};
       // Settled: every channel has arrived and its target has stopped moving (breathing aside),
       // so the clock can sleep until the next blink or cue instead of drawing identical frames.
-      let settled=age>.25&&now-this.cueAt>(CUE_MS[this.cue]||0);const prior=this.targets||targets;this.targets=targets;
+      let settled=age>.25&&now-this.cueAt>(CUE_MS[this.cue]||0)&&mouthT>=1;const prior=this.targets||targets;this.targets=targets;
       for(const [name,target] of Object.entries(targets)){const p=this.pose[name];if(Math.abs(target-prior[name])>.01||Math.abs(target-p.x)>.02||Math.abs(p.v)>.05)settled=false;}
       this.settled=settled;
       for(const [name,target] of Object.entries(targets)){const value=spring(this.pose[name],target,dt,(name.startsWith('gaze')?26:name==='bodyY'?15:19)*mood.tone.pace,name==='head'||name==='lean'||name==='bodyY'?.72:1);this.write(name,value,['head','lean'].includes(name)?'deg':['headX','headY','bodyY','gazeX','gazeY','front','back','far'].includes(name)?'px':'');}
       if((!this.quiet||age<1.1)&&now>=this.blinkAt&&this.blinkStart<0){this.blinkStart=now;this.blinkLength=this.blinkMs;this.nextBlink(now);}
       // Resting eyes: a little heavier late at night, on a low battery, or after ten quiet minutes.
       const heavy=lateNight()||mood.battery!==null&&mood.battery<.15?.9:1,resting=now-mood.lastSeen>REST_MS&&this.state==='idle'?.78:1;
-      let open=Math.min(heavy,resting)*(1+contact*.08+startle*.12+aha*.15)*(1-wince*.45-relief*.4-yawn*.85-pet*.55-(duck>.5?.9:duck*1.8*.9));if(this.blinkStart>=0){const t=(now-this.blinkStart)/this.blinkLength;if(t>=1)this.blinkStart=-1;else open=Math.min(heavy,resting)*(1-Math.sin(t*Math.PI)*.97);}
-      this.write('eyeOpen',open);this.write('attention',this.state==='listening'?.55+voice*.45:.3);this.write('spark',success);this.write('greet',greeting,'deg');
+      let open=Math.min(heavy,resting)*(1+contact*.08+startle*.12+aha*.15)*(1-wince*.45-relief*.4-yawn*.85-pet*.55-soft*.3-(duck>.5?.9:duck*1.8*.9));if(this.blinkStart>=0){const t=(now-this.blinkStart)/this.blinkLength;if(t>=1)this.blinkStart=-1;else open=Math.min(heavy,resting)*(1-Math.sin(t*Math.PI)*.97);}
+      this.write('eyeOpen',open);this.write('mouth',mouth);this.write('attention',this.state==='listening'?.55+voice*.45:.3);this.write('spark',success);this.write('greet',greeting,'deg');
       if(this.debug){this.sample.push(actualDt*1000);if(this.sample.length===240){const mean=this.sample.reduce((a,b)=>a+b,0)/this.sample.length;console.info('[Talby motion sample]',JSON.stringify({frames:240,meanFrameMs:+mean.toFixed(2),estimatedFps:+(1000/mean).toFixed(1),maxFrameMs:+Math.max(...this.sample).toFixed(2),note:'One visible browser sample; not a device-wide performance guarantee.'}));this.debug=false;}}
     }
-    destroy(){this.observer.disconnect();this.intersection.disconnect();this.el.removeEventListener('keydown',this.onKey);this.stage.removeEventListener('pointermove',this.onMove);this.stage.removeEventListener('pointerleave',this.onLeave);this.stage.removeEventListener('click',this.onPress);this.stage.removeEventListener('focusin',this.onFocus);this.el.classList.remove('motion-ready');}
+    destroy(){this.observer.disconnect();this.intersection.disconnect();this.resize.disconnect();this.el.removeEventListener('keydown',this.onKey);this.stage.removeEventListener('pointermove',this.onMove);this.stage.removeEventListener('pointerleave',this.onLeave);this.stage.removeEventListener('click',this.onPress);this.stage.removeEventListener('focusin',this.onFocus);this.el.classList.remove('motion-ready');}
   }
   let seen=null;
   // Talby's state goes in; only real changes come out as cues (src/ui/mascot-cues.js).
@@ -169,8 +174,20 @@
     mood.value=next.mood;mood.tone=next.tone;if(next.visual!=='idle')mood.lastSeen=performance.now();
     instances.forEach(i=>i.listen(next.question));
     if(calm())return cues;
-    for(const cue of cues){if(cue==='ripple')ripple();else instances.forEach(i=>i.play(cue));}
+    setProp(next.prop);
+    for(const cue of cues){if(cue==='ripple'){ripple();const surprise=milestone();if(surprise)instances.forEach(i=>i.play(surprise));}else instances.forEach(i=>i.play(cue));}
     return cues;
+  }
+  function setProp(prop){instances.forEach(i=>{if((i.el.dataset.prop||'')!==prop){if(prop)i.el.dataset.prop=prop;else delete i.el.dataset.prop;}});}
+  // Rare surprises, earned rather than random: the 10th, 25th, 50th and 100th finished reply of a day.
+  function milestone(){
+    let n=1;try{const key='talby-replies',saved=JSON.parse(localStorage.getItem(key)||'{}');n=saved.day===today()?saved.n+1:1;localStorage.setItem(key,JSON.stringify({day:today(),n}));}catch{}
+    return {10:'wiggle',25:'hop',50:'wiggle',100:'hop'}[n]||'';
+  }
+  // Lip-sync: each spoken word opens the mouth, sized by the word, then closes over its length.
+  function speak(word){
+    if(calm())return;const now=performance.now(),len=String(word||'').replace(/[^\p{L}\p{N}]/gu,'').length;
+    instances.forEach(i=>{if(i.quiet)return;i.mouthAt=now;i.mouthAmp=len?clamp(.45+len*.07,.45,1):0;i.mouthMs=clamp(70*len,140,520);i.wakeUntil=Math.max(i.wakeUntil,now+i.mouthMs+120);i.settled=false;});schedule();
   }
   // A soft ring spreads through the glow behind the conversation when a result lands.
   function ripple(){
@@ -178,8 +195,10 @@
     glow.removeAttribute('data-ripple');void glow.offsetWidth;glow.setAttribute('data-ripple','');
     clearTimeout(ripple.timer);ripple.timer=setTimeout(()=>glow.removeAttribute('data-ripple'),1300);
   }
-  const api={observe,cue(kind,el){if(calm())return;(el?[instances.get(el)]:[...instances.values()]).forEach(i=>i?.play(kind));},mount(root=document){root.querySelectorAll('[data-reactive]').forEach(el=>{if(!instances.has(el))instances.set(el,new TurtleMotion(el));});document.querySelectorAll('.talby-glow').forEach(glow=>glow.style.setProperty('--breath-delay',-(performance.now()%BREATH_MS).toFixed(0)+'ms'));schedule();},input(level){instances.forEach(i=>i.input(level));},react(kind){instances.forEach(i=>i.react(kind));},setReduced(value){if(userReduced!==value){userReduced=value;reduced();}}};
+  const api={observe,speak,cue(kind,el){if(calm())return;(el?[instances.get(el)]:[...instances.values()]).forEach(i=>i?.play(kind));},mount(root=document){root.querySelectorAll('[data-reactive]').forEach(el=>{if(!instances.has(el))instances.set(el,new TurtleMotion(el));});document.querySelectorAll('.talby-glow').forEach(glow=>glow.style.setProperty('--breath-delay',-(performance.now()%BREATH_MS).toFixed(0)+'ms'));schedule();},input(level){instances.forEach(i=>i.input(level));},react(kind){instances.forEach(i=>i.react(kind));},setReduced(value){if(userReduced!==value){userReduced=value;reduced();}}};
   window.TalbyMotion=api;api.mount();
+  // The seasonal shell (an opt-in in Display & accessibility) shows snow from December to February.
+  {const m=new Date().getMonth();document.documentElement.dataset.season=m===11||m<2?'winter':'';}
   // The first time Talby opens each day, the turtle says hello once (the welcome line greets you by name).
   if(!calm()&&once('talby-greeted'))setTimeout(()=>api.react('greeting'),600);
   const visibility=()=>{if(document.hidden)stop();else schedule();};document.addEventListener('visibilitychange',visibility);

@@ -66,3 +66,29 @@ Idea 11 (look at the window being acted on) moves to Wave 3, because it needs th
 screen position from the Windows helper.
 
 Every Wave 2 signal is read on the PC; nothing new leaves the device.
+
+## Wave 3: it delights
+
+| # | Idea | Real signal | Notes |
+|---|---|---|---|
+| 1 | Lip-sync | `SpeechSynthesisUtterance` word boundaries while Talby speaks a reply | Mouth opens per word, sized by word length (Duolingo's approach, with word timing instead of full visemes). Voices that send no boundaries leave the mouth closed rather than faking it |
+| 17 | Props | Umbrella: the latest forecast reply mentions rain after a weather question. Glasses: researching or thinking with AI. Stopwatch: one of your timers is running | One prop at a time; fades in 240 ms. "Play Purple Rain" does not count as a forecast (tested) |
+| 25 | Feelings in your words | Your newest message: "rough day", "tired", "stressed" → a softer face; "thanks", "got the job" → a brighter one | A small word list, not a model, so it is instant and predictable; a negation just before ("not tired") cancels it |
+| 28 | Earned surprises | The 10th, 25th, 50th and 100th finished reply of the day | A wiggle or a happy hop. Earned, never random (the Cozmo rule) |
+| 29 | Seasonal shell | Opt-in: Display & accessibility → Turtle reactions → "Reactive, with a seasonal shell"; snow on the shell from December to February | Off by default |
+| 31 | Peek from the pill | The pill turtle shares every cue through the same `observe` call | |
+
+Not built, with reasons:
+- 11 (look at the window being acted on) needs the target window's screen position from the Windows helper, which does not report it yet.
+- 27 (drag the turtle) conflicts with the calm layout, where the turtle is the voice button: dragging would fight click-to-talk.
+
+Also fixed in Wave 3: a turtle that gains its size after load (zero-size at first) now starts animating. Zero-size boxes cross no intersection threshold, so a ResizeObserver tracks size as well.
+
+### Measured after all three waves (same scripted sequence)
+
+| | Before Wave 1 | After Wave 3 |
+|---|---|---|
+| Main thread busy at rest (10 s) | 0.07% | 0.07% |
+| Frame rate while reacting | 60 fps, p95 16.8 ms | 60 fps, p95 16.7–16.8 ms |
+| Turtle style writes | 1,384 | 1,180 (−15%) |
+| Style recalculation | ~196 ms | ~200 ms (within noise; the turtle now draws its full colours and more parts) |

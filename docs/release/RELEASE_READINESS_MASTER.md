@@ -1,25 +1,26 @@
 # Talby release-readiness master register
 
-Single source of truth for release readiness. Re-scored 09 December 2026 against CAT-A212 evidence wording. The CSV next to this file holds the same rows for sorting.
+Single source of truth for release readiness. Re-scored 09 December 2026 against Round 31: turtle Wave 3. The CSV next to this file holds the same rows for sorting.
 
-**361 items.** Verified: 242, Implemented: 76, In progress: 6, Not started: 5, Blocked: 32.
+**362 items.** Verified: 242, Implemented: 77, In progress: 6, Not started: 5, Blocked: 32.
 
 **Readiness score:** 82% overall, 87% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 31, of which Blocked 9 (owner or guardian actions).
 
-**Proven (Verified only):** 67% (242 of 361) overall, 75% (95 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 74% (242 of 327) overall, 83% (95 of 115) for P0.
+**Proven (Verified only):** 67% (242 of 362) overall, 75% (95 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 74% (242 of 328) overall, 83% (95 of 115) for P0.
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
 | P0 | 95 | 19 | 3 | 0 | 9 |
 | P1 | 115 | 39 | 3 | 2 | 4 |
-| P2 | 32 | 18 | 0 | 3 | 19 |
+| P2 | 32 | 19 | 0 | 3 | 19 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
 
 Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.
 
-## Changes in this re-score (CAT-A212 evidence wording)
+## Changes in this re-score (Round 31: turtle Wave 3)
 
+- CAT-A215: new → Implemented
 
 ## Next steps (handoff, 8 Dec 2026)
 
@@ -575,3 +576,9 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
 | CAT-A214 | Fixed: the turtle's colours were inline style attributes that the strict CSP blocked since 8 Dec (26 violations in the window, 15 in the pill, the turtle drew only its eye); now data-tc hooks in mascot-motion.css, 0 violations. Wave 2: greets you by your first-run name with the time of day, mood from the last 20 real results, tone-matched pace, puzzled on voice trouble, aha when a word is learned, wince on undo, relief after 5 s+ tasks, late-night yawn, stretch after 2 h, tired on low battery, resting eyes after 10 quiet minutes, tap to pet / triple tap to duck | P1 | Implemented | src/ui/mascot.js, mascot-motion.css, mascot-motion.js, mascot-cues.js, app.js; tests/mascot-cues.test.cjs (10); ui-tour 83/83, interface 35/35, pill 63/63, DPI 27/27, studio 5/5, image 6/6; pose sheet /mnt/project-files/talby/turtle-reactions.png |  | Software rendering only; lovability needs real testers | Low |
+
+## UX: Turtle delights (Wave 3)
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A215 | Lip-sync from speech word boundaries; props from real state (umbrella after a rainy forecast, glasses while researching or thinking with AI, stopwatch while a timer runs); a softer or brighter face from feelings in your newest message (negation-aware word list); earned surprises on the 10th/25th/50th/100th reply of the day; opt-in winter shell (Dec–Feb); the pill turtle shares every cue. Fixed: a turtle that gets its size after load now animates (ResizeObserver). Not built: look at the target window (needs helper coordinates), drag (the turtle is the voice button) | P2 | Implemented | src/ui/mascot.js, mascot-motion.js/.css, mascot-cues.js, speech-out.js, presentation; tests/mascot-cues.test.cjs (13); ui-tour 83/83, interface 35/35, pill 63/63, DPI 27/27, studio 5/5, image 6/6, text-size 7/7; style writes -15% vs before Wave 1 (docs/release/MASCOT_DESIGN.md) |  | Lip-sync depends on the voice sending word boundaries; software rendering only | Low |

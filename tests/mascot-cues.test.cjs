@@ -98,3 +98,37 @@ test('turtle markup carries no inline styles, which the strict CSP would block',
   for(const tc of new Set(src.match(/data-tc="[a-z-]+"/g)))assert.ok(css.includes(`.turtle-svg [${tc}]`),tc);
   for(const page of ['index.html','pill.html'])assert.match(fs.readFileSync(path.join(__dirname,'../src/ui',page),'utf8'),/style-src 'self'[;"]/);
 });
+
+test('wave 3: feelings in your words, with negation',()=>{
+  const {feeling}=require('../src/ui/mascot-cues.js');
+  assert.equal(feeling('ugh, rough day at work'),'soft');assert.equal(feeling('I’m so tired'),'soft');
+  assert.equal(feeling('thanks Talby!'),'bright');assert.equal(feeling('I got the job'),'bright');
+  assert.equal(feeling('I am not tired at all'),'');assert.equal(feeling("I'm not really stressed"),'');
+  assert.equal(feeling('set a timer for 5 minutes'),'');assert.equal(feeling('thanksgiving recipes'),'');
+  const said=(id,text)=>({messages:[{role:'user',id,text}]});
+  assert.deepEqual(derive(S('idle',said('u1','open notes')),S('thinking',said('u2','rough day, play something calm'))),['soft']);
+  assert.deepEqual(derive(S('idle',said('u2','rough day')),S('idle',said('u2','rough day'))),[],'only a new message counts');
+});
+
+test('wave 3: props follow what is really happening',()=>{
+  const {propOf}=require('../src/ui/mascot-cues.js');
+  const chat=(q,a)=>({messages:[{role:'user',id:'u',text:q},{role:'assistant',id:'a',text:a}]});
+  assert.equal(propOf(chat('What’s the weather tomorrow?','Athens tomorrow: light rain, 14°C.'),'idle'),'umbrella');
+  assert.equal(propOf(chat('What’s the weather tomorrow?','Athens tomorrow: sunny, 18°C.'),'idle'),'');
+  assert.equal(propOf(chat('Play Purple Rain','Playing Purple Rain.'),'idle'),'','a song title is not a forecast');
+  assert.equal(propOf({activity:'research'},'executing'),'glasses');
+  assert.equal(propOf({activity:'research'},'idle'),'');
+  assert.equal(propOf({timers:[{due:1,paused:false}]},'idle'),'stopwatch');
+  assert.equal(propOf({timers:[{due:1,paused:true}]},'idle'),'');
+});
+
+test('wave 3: lip-sync, props and the seasonal shell are wired',()=>{
+  const speech=fs.readFileSync(path.join(__dirname,'../src/ui/speech-out.js'),'utf8');
+  assert.match(speech,/onboundary=.*TalbyMotion\?\.speak\?\./);
+  const svg=fs.readFileSync(path.join(__dirname,'../src/ui/mascot.js'),'utf8');
+  for(const part of ['turtle-mouth','prop-glasses','prop-umbrella','prop-stopwatch','turtle-snow'])assert.ok(svg.includes(part),part);
+  const {normalizePresentation}=require('../src/core/presentation.cjs');
+  assert.equal(normalizePresentation({mascot:'seasonal'}).mascot,'seasonal');
+  const css=fs.readFileSync(path.join(__dirname,'../src/ui/mascot-motion.css'),'utf8');
+  assert.match(css,/html\[data-mascot="seasonal"\]\[data-season="winter"\] \.turtle-snow\{display:inline\}/);
+});

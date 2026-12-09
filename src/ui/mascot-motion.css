@@ -25,6 +25,16 @@
 .turtle-svg [data-tc="tc-stroke-ink"]{stroke:var(--turtle-ink,#15281e)}
 .turtle-svg [data-tc="tc-blush"]{fill:var(--turtle-blush,#e6b4a2)}
 .turtle-svg [data-tc="tc-skin-light"]{fill:var(--turtle-skin,#f3efe2)}
+.turtle-svg [data-tc="tc-prop"]{fill:var(--turtle-prop,#1d6f86)}
+.turtle-svg [data-tc="tc-snow"]{fill:var(--turtle-snow,#f4f7f8)}
+/* Wave 3: a mouth that moves with Talby's spoken words, small props for what it is doing, and an
+   opt-in winter shell. Props fade; the mouth scales from its top edge. */
+.turtle-mouth{transform-origin:101px 49px;transform:scaleY(var(--t-mouth,0));opacity:min(1,calc(var(--t-mouth,0)*8))}
+.turtle-prop{opacity:0;transition:opacity 240ms ease}
+.mascot[data-prop~="glasses"] .prop-glasses,.mascot[data-prop~="umbrella"] .prop-umbrella,.mascot[data-prop~="stopwatch"] .prop-stopwatch{opacity:1}
+.turtle-snow{display:none}
+html[data-mascot="seasonal"][data-season="winter"] .turtle-snow{display:inline}
+@media(prefers-reduced-motion:reduce){.turtle-prop{transition:none}}
 /* Turtle colours follow the Organic palette (paper skin, forest shell, sage shading), set in mascot.js
    as custom properties, so a theme can recolour the turtle without new art. */
 @media (forced-colors:active){.turtle-svg{--turtle-skin:Canvas;--turtle-skin-shade:GrayText;--turtle-shell-rim:Canvas;--turtle-shell:CanvasText;--turtle-shell-line:Canvas;--turtle-head:Canvas;--turtle-chin:GrayText;--turtle-ink:CanvasText;--turtle-blush:GrayText}}
