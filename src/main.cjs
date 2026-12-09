@@ -2335,7 +2335,7 @@ app.whenReady().then(async()=>{
         assert('“Turn on dark mode” switches Windows to dark for real and reads it back, and “Undo that” puts the old theme back · '+on.slice(0,40)+' / '+back.slice(0,40),/^Dark mode (?:is|was already) on\./.test(on)&&(/^Dark mode was already on/.test(on)?/nothing for Talby to undo|can’t undo/.test(back)||/^Undone/.test(back):/^Undone\. Dark mode is off\./.test(back)));}
       // A calendar from its private iCal link: a public test feed with one event every day (tests/fixtures/talby-test-calendar.ics).
       {const feed='https://raw.githubusercontent.com/Michalis21/talby-project/claude/project-thread-49t4ts/tests/fixtures/talby-test-calendar.ics';
-        await command(feed);const connected=currentChat().messages.at(-1).text,hidden=currentChat().messages.at(-2).text;
+        await command(feed);const connected=currentChat().messages.at(-1).text,hidden=currentChat().messages.filter(m=>m.role==='user').at(-1)?.text;
         const begun=performance.now();await command('What’s on my calendar this week?');const week=currentChat().messages.at(-1).text,ms=Math.round(performance.now()-begun);
         await command('When am I free tomorrow?');const free=currentChat().messages.at(-1).text;await command('Do I have any overlapping events?');const clash=currentChat().messages.at(-1).text;
         assert('“When am I free tomorrow?” and “Do I have any overlapping events?” are worked out from the connected calendar · '+free.split('\n').at(-1)+' · '+clash,/^Free between 9:00 and 18:00/.test(free)&&/^Tomorrow: /m.test(free)&&/^No overlapping events in the next 7 days\./.test(clash));
