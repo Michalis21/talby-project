@@ -143,8 +143,11 @@ function dates(s,greek,now){
     const weeks=/week|εβδομ/.test(m[1]);const val=weeks?fmt(days/7,greek,1):String(days);
     return answer(greek?`${val} ${weeks?'εβδομάδες':'μέρες'} μέχρι ${dateText(d,true)}.`:`${val} ${weeks?'weeks':days===1?'day':'days'} until ${dateText(d,false)}.`);
   }
-  if((m=s.match(/^what day (?:of the week )?(?:is|was|will be) (.+)$/))||(m=s.match(/^τι μερα (?:ειναι|ηταν|θα ειναι) (?:η |στις )?(.+)$/))){
-    const d=parseDate(m[1],now);if(!d)return null;return answer(dateText(d,greek)+'.');
+  if((m=s.match(/^what day (?:of the week )?(?:is|was|will be) (.+)$/))||(m=s.match(/^what day (?:does|will) (.+?) (?:fall on|be on|land on)(?: this year)?$/))||(m=s.match(/^when(?: is|'s) (.+?)(?: this year)?$/))||(m=s.match(/^τι μερα (?:ειναι|ηταν|θα ειναι) (?:η |στις )?(.+)$/))){
+    // "this year" is the coming one; "next year" moves a holiday a year on.
+    const next=/ next year$/.test(m[1]),text=m[1].replace(/ (?:this|next) year$/,'');
+    let d=parseDate(text,now);if(!d)return null;if(next&&Object.hasOwn(HOLIDAYS,text)){const [mo,da]=HOLIDAYS[text];d=new Date(now.getFullYear()+1,mo,da);}
+    return answer(dateText(d,greek)+'.');
   }
   return null;
 }

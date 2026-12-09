@@ -60,3 +60,10 @@ test('Everyday calculator wording: repeating decimals, x, powers and more lead w
   assert.equal(quickAnswer('Work out 15% of 80')?.result, '15% of 80 is 12.');
   assert.equal(calculationRequest('Box 2 x 4'), null, 'words around an x are not a sum');
 });
+
+test('Which day a holiday falls on, however it is asked', () => {
+  const {quickAnswer} = require('../src/core/quick-answers.cjs');const now = new Date(2026, 11, 9);
+  for (const [said, result] of [['What day is Christmas this year?', 'Friday, 25 December 2026.'], ['When is Christmas?', 'Friday, 25 December 2026.'], ['What day does Christmas fall on?', 'Friday, 25 December 2026.'], ['What day is Christmas next year?', 'Saturday, 25 December 2027.'], ['When is New Year?', 'Friday, 1 January 2027.']])
+    assert.equal(quickAnswer(said, {now})?.result, result, said);
+  for (const said of ['When is my meeting?', 'When is the next bus?']) assert.equal(quickAnswer(said, {now}), null, said);
+});

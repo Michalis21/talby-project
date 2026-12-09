@@ -227,3 +227,14 @@ test('Pages Windows keeps for the person: startup apps, hotspot, hidden files, u
   }
   for(const t of ['uninstall it','get rid of it','remove this'])assert.notEqual(parseSystemCommand(t)?.page,'uninstall',t);
 });
+
+test('Screen recording opens Snipping Tool’s recorder; “keep my PC awake” takes a time and stops on request',async()=>{
+  for(const t of ['record my screen','start a screen recording','screen record'])assert.deepEqual(parseSystemCommand(t),{type:'system',control:'settings',page:'screen-record'},t);
+  const opened=[];const r=await runSystemAction({type:'system',control:'settings',page:'screen-record'},{openSettings:async u=>opened.push(u)});
+  assert.match(opened[0],/^ms-screenclip:\/\/capture\/video\?enabledModes=RecordAllModes&auto-save&user-agent=Talby$/);assert.match(r.message,/Screen Recordings/);
+  for(const [t,minutes] of [['keep my screen on',60],['keep my pc awake for 2 hours',120],['turn off sleep for 2 hours',120],["don't let my computer sleep",60],['keep the screen on for 30 minutes',30],['keep screen on for half an hour',30],['keep my laptop awake for an hour',60],['let my pc sleep',0],['stop keeping my pc awake',0]])
+    assert.deepEqual(parseSystemCommand(t),{type:'system',control:'keep-awake',minutes},t);
+  assert.equal(parseSystemCommand('keep awake for 13 hours').type,'clarify');
+  assert.deepEqual(validateSystemStep({type:'system',control:'keep-awake',minutes:90}),{type:'system',control:'keep-awake',minutes:90});
+  for(const bad of [{minutes:-1},{minutes:721},{minutes:1.5},{},{minutes:5,page:'x'}])assert.throws(()=>validateSystemStep({type:'system',control:'keep-awake',...bad}));
+});
