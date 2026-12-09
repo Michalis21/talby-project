@@ -88,6 +88,14 @@
     "offline": true
   },
   {
+    "id": "calendar",
+    "title": "Read your calendar",
+    "example": "What’s on my calendar today?",
+    "greek": "Τι έχω στο ημερολόγιο σήμερα;",
+    "permission": "Read your calendar from its private link",
+    "offline": false
+  },
+  {
     "id": "undo",
     "title": "Undo Talby’s last change, or say “Do that again”",
     "example": "Undo that",

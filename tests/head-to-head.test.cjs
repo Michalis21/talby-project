@@ -76,8 +76,8 @@ test('a project review reads documents, adds only real action items, and asks fo
   assert.equal(plan.intent.deliver.format,'docx');assert.equal(plan.intent.deliver.folder,'Website');assert.match(plan.intent.text,/## " headings/);
   assert.throws(()=>r.validateProjectReview({type:'project-review',folder:'x',extra:1}));
 });
-test('calendar questions with a day open the calendar at once instead of waiting for AI',()=>{
+test('calendar questions with a day are answered from the calendar at once instead of waiting for AI',()=>{
   const {parseIntent}=require('../src/core/intent.cjs');
-  for(const s of ['What is on my calendar today','What meetings do I have tomorrow?','Do I have any meetings today','What is my schedule like this week'])assert.equal(parseIntent(s).target,'calendar',s);
+  for(const s of ['What is on my calendar today','What meetings do I have tomorrow?','Do I have any meetings today','What is my schedule like this week'])assert.equal(parseIntent(s).type,'calendar',s);
   assert.equal(parseIntent('What is a calendar').type,'ai');
 });

@@ -116,7 +116,9 @@ function syncClipHistoryTimer(){if(clipHistory.on&&!clipHistoryTimer){clipHistor
 const {stopwatchStep,humanDuration}=require('./core/everyday-commands.cjs');let stopwatchState=null;
 const {toGreek}=require('./core/reply-language.cjs');const {fromGreeklish}=require('./core/greeklish.cjs');const {secureFile}=require('./core/secure-file.cjs');let accountStore=null;let freeKeyFile=null;
 const freeKeyStore=()=>freeKeyFile||=secureFile({file:path.join(app.getPath('userData'),'free-ai.enc'),safeStorage,unavailable:'Secure storage is unavailable on this computer, so free AI was not connected.'});
-const {DictationSession,cleanDictation,normalizeDictionary,describeResult,dictationStyle,expandSnippet,terminalTypingError}=require('./core/dictation.cjs');const {runSiteFind,runBookmarkSearch,readBookmarks}=require('./core/site-finder.cjs');const {runHistorySearch,readHistory}=require('./core/browser-history.cjs');const {runTabTools}=require('./core/tab-tools.cjs');const {parseCorrection,planCorrection,describeCorrection,findSwap,MAX_AGE_MS:CORRECTION_AGE_MS}=require('./core/dictation-corrections.cjs');const {UndoJournal,snapshot:undoSnapshot,changedFields:undoChanged,labelFrom:undoLabel,MAX_AGE_MS:MAX_UNDO_AGE}=require('./core/undo-journal.cjs');const undoJournal=new UndoJournal();
+const {DictationSession,cleanDictation,normalizeDictionary,describeResult,dictationStyle,expandSnippet,terminalTypingError}=require('./core/dictation.cjs');const {runSiteFind,runBookmarkSearch,readBookmarks}=require('./core/site-finder.cjs');const {runHistorySearch,readHistory}=require('./core/browser-history.cjs');const {runTabTools}=require('./core/tab-tools.cjs');const {parseCorrection,planCorrection,describeCorrection,findSwap,MAX_AGE_MS:CORRECTION_AGE_MS}=require('./core/dictation-corrections.cjs');const {feedUrl:calendarFeedUrl,feedLabel:calendarFeedLabel,parseICS,calendarAnswer,fetchFeed:fetchCalendarFeed,CONNECT_HELP:CALENDAR_HELP}=require('./core/ics-calendar.cjs');let calendarCache=null,calendarFile=null;
+const calendarStore=()=>calendarFile||=secureFile({file:path.join(app.getPath('userData'),'calendar-link.enc'),safeStorage,unavailable:'Secure storage is unavailable on this computer, so the calendar link was not saved.'});
+const {UndoJournal,snapshot:undoSnapshot,changedFields:undoChanged,labelFrom:undoLabel,MAX_AGE_MS:MAX_UNDO_AGE}=require('./core/undo-journal.cjs');const undoJournal=new UndoJournal();
 const {contextTerms}=require('./core/dictation-context.cjs');
 const {rankControls}=require('./core/key-press.cjs');const {limitSentences}=require('./core/document-ask.cjs');
 const {MeetingSession,parseMeetingCommand,notesIntent,transcriptText,CONSENT:MEETING_CONSENT,minutes:meetingMinutes}=require('./core/meeting-notes.cjs');
@@ -316,6 +318,8 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
     preparedPlan:agentPlan?.steps||saved?.steps||learned?.steps,messages:scope?currentChat()?.messages:[],pending:!!pending,readClipboard:()=>clipText
   });
   if(intent.type==='cancel'){cancelInteraction();return {message:'Cancelled'};}
+  // A pasted private calendar link (alone, or after “connect my calendar”) connects the calendar.
+  if(!write&&source!=='schedule'){const url=calendarFeedUrl(text.trim().replace(/^(?:connect|use|add|link)(?: my)? calendar[:\s]+/i,''));if(url)intent={type:'calendar',op:'connect',url};}
   // A scheduled request only ever runs requests that change nothing, checked again at run time.
   if(source==='schedule'&&!SCHEDULE_SAFE.has(intent.type))throw Object.assign(new Error('That scheduled request would change something, so Talby did not run it.'),{notStarted:true});
   if(intent.type==='document-ask')intent=await documentRequest(intent,scope);
@@ -378,7 +382,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   activeTaskId=taskId;
   try{
     if(pending&&!continuing){chat.pausedClarification=pending;chat.pendingClarification=null;}
-    addMessage('user',text,intent.type,{source,utteranceId});
+    addMessage('user',intent.type==='calendar'&&intent.url?'(Your private calendar link, hidden)':text,intent.type,{source,utteranceId});
   }catch(error){
     if(pending&&!continuing){chat.pausedClarification=previousPaused;chat.pendingClarification=pending;}
     activeTaskId=null;
@@ -769,6 +773,24 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       const done=await entry.run(signal);
       return {message:entry.self?`Undone. ${done||''}`.trim():`Undone: ${entry.label} ${done||''}`.trim(),kind:'undo',evidence:{state:'verified',method:'local-state'}};
     }
+    if(intent.type==='calendar'){
+      const store=calendarStore(),done=(message,state='verified',method='calendar-feed')=>({message,kind:'calendar',evidence:{state,method}});
+      if(intent.op==='disconnect'){const had=!!await store.read().catch(()=>null);await store.write(null);calendarCache=null;return done(had?'Forgot your calendar link. Talby no longer reads your calendar.':'No calendar is connected.',had?'verified':'unchanged','local-state');}
+      if(intent.op==='connect'&&!intent.url)return done(CALENDAR_HELP,'unchanged','local-state');
+      runtime.set('executing',intent.op==='connect'?'Checking your calendar link…':'Reading your calendar…');
+      const url=intent.op==='connect'?intent.url:await store.read().catch(()=>null);
+      if(!url)return done('Your calendar isn’t connected yet. '+CALENDAR_HELP+'\nTo look right now, say “Open Google Calendar”.','unchanged','local-state');
+      let text;
+      if(intent.op==='list'&&calendarCache?.url===url&&Date.now()-calendarCache.at<120000)text=calendarCache.text;
+      else{text=await fetchCalendarFeed(url,{fetch:(u,o)=>net.fetch(u,o),signal});calendarCache={url,text,at:Date.now()};}
+      const events=parseICS(text);
+      if(intent.op==='connect'){
+        await store.write(url);
+        if(await store.read()!==url)throw new Error('Talby couldn’t save your calendar link. Try again.');
+        return done(`Connected your ${calendarFeedLabel(url)}. ${calendarAnswer(events,'today')}\n\nAsk “What’s on my calendar tomorrow?” or “When is my next meeting?” any time.`);
+      }
+      return done(calendarAnswer(events,intent.span));
+    }
     if(intent.type==='dictionary'){
       const words=db.settings.dictationDictionary||[];
       const line=e=>e.write+(e.heard?.length?` (heard as ${e.heard.join(', ')})`:'');
@@ -896,7 +918,9 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       const greek=/[\u0370-\u03ff]/.test(currentChat()?.messages.filter(m=>m.role==='user').at(-1)?.text||'');let weather=null,weatherNote='';
       if(db.weatherPlace){try{weather=(await runWeather({type:'weather',op:'forecast',day:'today',question:'general'},{fetch:(url,options)=>net.fetch(url,options),home:db.weatherPlace,saveHome:place=>persistField('weatherPlace',place),signal,greek})).message;}catch{weatherNote=greek?'Ο καιρός δεν είναι διαθέσιμος αυτή τη στιγμή.':'The weather isn’t available right now.';}}
       else weatherNote=greek?'Πες «Μένω στην Αθήνα» για να περιλαμβάνεται ο καιρός.':'Say “I live in Athens” (or your town) to include the weather.';
-      return {message:buildBriefing({tasks:db.tasks,reminders:db.reminders,timers:db.timers.filter(t=>!t.fired).map(t=>({label:t.label,remainingMs:remaining(t)})),weather,weatherNote,greek}),kind:'briefing',evidence:{state:'verified',method:'local-state'}};}
+      // A connected calendar adds today's events; a slow or broken feed never holds the briefing up.
+      let calendar=null;try{const url=await calendarStore().read();if(url){const text=calendarCache?.url===url&&Date.now()-calendarCache.at<120000?calendarCache.text:await fetchCalendarFeed(url,{fetch:(u,o)=>net.fetch(u,o),signal:AbortSignal.any([signal,AbortSignal.timeout(4000)])});calendarCache={url,text,at:Date.now()};calendar=calendarAnswer(parseICS(text),'today').replace(/^You have/,'Calendar: you have').replace(/^Your calendar is clear today\./,'Calendar: nothing today.');}}catch{calendar=null;}
+      return {message:buildBriefing({tasks:db.tasks,reminders:db.reminders,timers:db.timers.filter(t=>!t.fired).map(t=>({label:t.label,remainingMs:remaining(t)})),weather,weatherNote,calendar,greek}),kind:'briefing',evidence:{state:'verified',method:'local-state'}};}
     if(intent.type==='speak'){runtime.set('executing',intent.op==='read'?'Starting to read…':intent.op==='selection'?'Reading your selection…':'Updating Talby’s voice…');
       return runSpeech(intent,{engine:speechEngine,settings:db.settings,lastAnswer:lastAnswerText(),readSelection:systemHost?.available?readForegroundSelection:undefined,save:async patch=>{persistField('settings',{...db.settings,...patch});return db.settings;}});}
     if(intent.type==='repeat'){const messages=currentChat()?.messages||[];const last=[...messages].reverse().find(m=>m.role==='assistant'&&m.status!=='streaming'&&m.kind!=='repeat');if(!last)throw Object.assign(new Error('There’s nothing to repeat yet.'),{notStarted:true});return {message:last.text,kind:'repeat'};}
@@ -2309,6 +2333,12 @@ app.whenReady().then(async()=>{
         assert('“How much battery do I have?” answers from Windows’ own power status (CAT-A039) · '+said.slice(0,100),/^This computer has no battery|^Windows did not report a battery level|\d{1,3}%/.test(said));}
       {await command('Turn on dark mode');const on=currentChat().messages.at(-1).text;await command('Undo that');const back=currentChat().messages.at(-1).text;
         assert('“Turn on dark mode” switches Windows to dark for real and reads it back, and “Undo that” puts the old theme back · '+on.slice(0,40)+' / '+back.slice(0,40),/^Dark mode (?:is|was already) on\./.test(on)&&(/^Dark mode was already on/.test(on)?/nothing for Talby to undo|can’t undo/.test(back)||/^Undone/.test(back):/^Undone\. Dark mode is off\./.test(back)));}
+      // A calendar from its private iCal link: a public test feed with one event every day (tests/fixtures/talby-test-calendar.ics).
+      {const feed='https://raw.githubusercontent.com/Michalis21/talby-project/claude/project-thread-49t4ts/tests/fixtures/talby-test-calendar.ics';
+        await command(feed);const connected=currentChat().messages.at(-1).text,hidden=currentChat().messages.at(-2).text;
+        const begun=performance.now();await command('What’s on my calendar this week?');const week=currentChat().messages.at(-1).text,ms=Math.round(performance.now()-begun);
+        await command('Disconnect my calendar');const gone=currentChat().messages.at(-1).text;
+        assert('Pasting a private calendar link connects it (the link is hidden in the chat), “What’s on my calendar this week?” lists the events from the feed, and “Disconnect my calendar” forgets it · '+ms+' ms · '+week.slice(0,70),/^Connected your /.test(connected)&&hidden==='(Your private calendar link, hidden)'&&/Talby calendar check \(Test room\)/.test(week)&&/^Forgot your calendar link/.test(gone));}
       {const begun=performance.now();await command('How much RAM do I have?');const ram=currentChat().messages.at(-1).text;await command('What version of Windows do I have?');const ver=currentChat().messages.at(-1).text;await command('Why is my computer slow?');const health=currentChat().messages.at(-1).text;const ms=Math.round(performance.now()-begun);
         assert('PC questions (RAM, Windows version, “why is my computer slow”) are answered from Windows’ own numbers on this PC, not by AI · '+ms+' ms for three · '+ver.slice(0,60),/^This PC has \d+ GB of memory \(RAM\)\./.test(ram)&&/^This PC runs Windows (?:10|11|Server)/.test(ver)&&/^Processor: /.test(health)&&/^Memory: \d+% in use/m.test(health)&&ms<4000);}
       {const begun=performance.now();await command('How much disk space do I have?');const said=currentChat().messages.at(-1).text,ms=Math.round(performance.now()-begun);

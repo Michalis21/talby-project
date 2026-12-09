@@ -19,7 +19,7 @@ const open=tasks=>(Array.isArray(tasks)?tasks:[]).filter(t=>t&&!t.done&&typeof t
 const timeOf=ms=>{const d=new Date(ms);return `${pad(d.getHours())}:${pad(d.getMinutes())}`;};
 
 // weather: the forecast message, or null. timers: [{label, remainingMs}].
-function buildBriefing({now=new Date(),tasks=[],reminders=[],timers=[],weather=null,weatherNote='',greek=false}){
+function buildBriefing({now=new Date(),tasks=[],reminders=[],timers=[],weather=null,weatherNote='',calendar=null,greek=false}){
   const today=isoDay(now),end=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1).getTime();
   const list=open(tasks),overdue=list.filter(t=>t.due&&t.due<today),due=list.filter(t=>t.due===today),later=list.filter(t=>!t.due||t.due>today);
   const todays=(Array.isArray(reminders)?reminders:[]).filter(r=>Number.isFinite(r.next)&&r.next<end).sort((a,b)=>a.next-b.next);
@@ -28,6 +28,7 @@ function buildBriefing({now=new Date(),tasks=[],reminders=[],timers=[],weather=n
     :{tasks:'Tasks',over:'overdue',today:'due today',none:'nothing due today',empty:'Your task list is empty.',rem:'Reminders today',timers:'Timers running',open:'open in total',left:'min left',conn:'Calendar and email aren’t connected yet, so they’re not included.'};
   const out=[date.charAt(0).toUpperCase()+date.slice(1)+'.'];
   if(weather)out.push(weather);else if(weatherNote)out.push(weatherNote);
+  if(calendar)out.push(calendar);
   if(!list.length)out.push(L.empty);
   else{
     const head=[overdue.length?`${overdue.length} ${L.over}`:'',due.length?`${due.length} ${L.today}`:''].filter(Boolean).join(', ');
@@ -38,7 +39,7 @@ function buildBriefing({now=new Date(),tasks=[],reminders=[],timers=[],weather=n
   if(todays.length)out.push(`${L.rem}: `+todays.slice(0,6).map(r=>`${timeOf(r.next)} ${r.text}`).join('; ')+'.');
   const active=(Array.isArray(timers)?timers:[]).filter(t=>Number.isFinite(t.remainingMs)&&t.remainingMs>0);
   if(active.length)out.push(`${L.timers}: `+active.slice(0,4).map(t=>`${t.label} (${Math.ceil(t.remainingMs/60000)} ${L.left})`).join(', ')+'.');
-  out.push(L.conn);
+  out.push(calendar?(greek?'Το email δεν έχει συνδεθεί ακόμα.':'Email isn’t connected yet, so it’s not included.'):L.conn);
   return out.join('\n');
 }
 

@@ -14,7 +14,7 @@ test('everyday phrasings become instant actions',()=>{
     'do not disturb':{type:'system',control:'settings',page:'notifications'},'open the recycle bin':{type:'recycle-bin',op:'open'},'empty the recycle bin':{type:'recycle-bin',op:'empty'},
     'shut down in 30 minutes':{type:'power',op:'shutdown',delay:1800},'restart the computer':{type:'power',op:'restart',delay:0},'put the computer to sleep':{type:'power',op:'sleep'},
     'cancel the shutdown':{type:'power',op:'cancel'},'open youtube and search lofi':{type:'search',query:'lofi',site:'youtube'},'ανέβασε την ένταση':{type:'system',control:'volume-up'},
-    'open my email':{type:'start-app',name:'email'},'check my calendar':{type:'website',target:'calendar',url:'https://calendar.google.com/'},'spotify':{type:'app',target:'spotify'},
+    'open my email':{type:'start-app',name:'email'},'check my calendar':{type:'calendar',op:'list',span:'today'},'spotify':{type:'app',target:'spotify'},
     'good morning':{type:'briefing'},'clear the clipboard':{type:'clipboard',op:'clear'},'Κλείσε τον υπολογιστή σε 30 λεπτά':{type:'power',op:'shutdown',delay:1800},
   };
   for(const [text,want] of Object.entries(cases))assert.deepEqual(interpretRequest(text),want,text);
