@@ -1,26 +1,26 @@
 # Talby release-readiness master register
 
-Single source of truth for release readiness. Re-scored 09 December 2026 against Round 28: Talby glow + cinematic first run. The CSV next to this file holds the same rows for sorting.
+Single source of truth for release readiness. Re-scored 09 December 2026 against CAT-A210 verified on CI. The CSV next to this file holds the same rows for sorting.
 
-**358 items.** Verified: 239, Implemented: 76, In progress: 6, Not started: 5, Blocked: 32.
+**358 items.** Verified: 240, Implemented: 75, In progress: 6, Not started: 5, Blocked: 32.
 
 **Readiness score:** 82% overall, 87% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 31, of which Blocked 9 (owner or guardian actions).
 
-**Proven (Verified only):** 67% (239 of 358) overall, 75% (95 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 74% (239 of 324) overall, 83% (95 of 115) for P0.
+**Proven (Verified only):** 67% (240 of 358) overall, 75% (95 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 74% (240 of 324) overall, 83% (95 of 115) for P0.
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
 | P0 | 95 | 19 | 3 | 0 | 9 |
-| P1 | 113 | 40 | 3 | 2 | 4 |
+| P1 | 114 | 39 | 3 | 2 | 4 |
 | P2 | 31 | 17 | 0 | 3 | 19 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
 
 Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.
 
-## Changes in this re-score (Round 28: Talby glow + cinematic first run)
+## Changes in this re-score (CAT-A210 verified on CI)
 
-- CAT-A211: new → Implemented
+- CAT-A210: Implemented → Verified
 
 ## Next steps (handoff, 8 Dec 2026)
 
@@ -551,7 +551,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
-| CAT-A210 | Intro and personalization upgrade: live tone preview that rewrites a sample reply per style, a Look choice (Follow Windows, Light, Night) that switches the whole app through Electron nativeTheme, Recommended defaults so Enter completes setup, 1–9 keyboard choices, a T·A·L·B·Y profile card with Change links, and a Try it now box that runs a real first command and shows its measured time; night mode fixed on every step | P1 | Implemented | src/ui/onboarding.js, intro.css, presentation.js; src/core/presentation.cjs themeSource; tests/intro.test.cjs; electron-dpi 27/27, text-size 7/7, studio 5/5; docs/release/INTRO_DESIGN.md with sources |  | Reduced motion stops the restyle fade; forced colours keep borders; every new text style grows with --refine-step | Low |
+| CAT-A210 | Intro and personalization upgrade: live tone preview that rewrites a sample reply per style, a Look choice (Follow Windows, Light, Night) that switches the whole app through Electron nativeTheme, Recommended defaults so Enter completes setup, 1–9 keyboard choices, a T·A·L·B·Y profile card with Change links, and a Try it now box that runs a real first command and shows its measured time; night mode fixed on every step | P1 | Verified | All 15 CI jobs green on f489dc8 (Windows smoke, Electron studio/DPI/text-size with the new first run) |  | Reduced motion stops the restyle fade; forced colours keep borders; every new text style grows with --refine-step | Low |
 
 ## UX: Talby glow and cinematic first run
 
