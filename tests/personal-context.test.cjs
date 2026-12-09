@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-const {personalContext,ownPhrases}=require('../src/core/personal-context.cjs');
+const {personalContext,ownPhrases,closeDay}=require('../src/core/personal-context.cjs');
 const at=s=>new Date(s).getTime(),H=3600000,D=24*H;
 const chat=(...pairs)=>({messages:pairs.flatMap(([text,time,kind='action'])=>[{role:'user',text,time},{role:'assistant',text:'ok',kind,time:time+400,doneMs:400}])});
 
@@ -73,4 +73,22 @@ test('the first visit of a new morning is a morning page (up to three facts)',()
   const now=at('2026-12-10T08:30');
   const c=personalContext({now,chats:[chat(['Open Notepad',at('2026-12-09T18:00')])],tasks:[{title:'A',due:'2026-12-09'},{title:'B',due:'2026-12-10'}]});
   assert.equal(c.morning,true);assert.equal(c.facts.length,2);
+});
+
+test('closing the day counts what got done, offers to carry the rest, and names tomorrow',()=>{
+  const now=new Date('2026-12-09T21:00');const ms=now.getTime();
+  const tasks=[{title:'Send invoice',done:true,doneAt:ms-H,due:'2026-12-09'},{title:'Call the bank',done:false,due:'2026-12-09'},{title:'Book dentist',done:false,due:'2026-12-10'}];
+  const text=closeDay({now,tasks,timers:[],reminders:[]});
+  assert.match(text,/Call the bank/);assert.match(text,/tomorrow/i);assert.match(text,/Good night/);
+});
+test('closing an empty day stays short and invents nothing',()=>{
+  const text=closeDay({now:new Date('2026-12-09T21:00'),tasks:[],timers:[],reminders:[]});
+  assert.ok(text.length<160,text);assert.doesNotMatch(text,/undefined|NaN/);
+});
+test('"Close the day" is the day summary and "Start my day" is the briefing, while "Close Notepad" still closes a window',()=>{
+  const {parseIntent}=require('../src/core/intent.cjs');
+  assert.deepEqual(parseIntent('Close the day'),{type:'help',topic:'close-day'});
+  assert.deepEqual(parseIntent('Wrap up my day'),{type:'help',topic:'close-day'});
+  assert.deepEqual(parseIntent('Start my day'),{type:'briefing'});
+  assert.equal(parseIntent('Close Notepad').type,'window');
 });

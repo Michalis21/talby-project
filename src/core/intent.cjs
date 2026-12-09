@@ -234,6 +234,8 @@ function parseIntentOnce(raw) {
     return {type:'help',topic:'command-mode'};
   // Transparency on demand (authentic Talby, innovations 12–14).
   {const q=subject.replace(/[?.!]+$/,"");
+    if(/^(?:i(?:'m| am) (?:done|finished) (?:for (?:today|the day|tonight)|with (?:today|the day))|close (?:the|my) day|end (?:the|my) day|wrap up (?:my day|the day|for (?:today|the day))|that'?s it for today|good ?night(?: talby)?|clock(?:ing)? off|i(?:'m| am) (?:logging|signing) off(?: for (?:today|the day))?)$/.test(q))return {type:'help',topic:'close-day'};
+    if(/^(?:start|open|begin) (?:my|the) day|let'?s start the day|morning briefing$/.test(q))return {type:'briefing'};
     if(/^(?:what can you (?:see|access|read)(?: right now| now)?|what (?:are you|is talby) (?:using|watching|seeing)(?: right now| now)?|what do you have access to|privacy check|show (?:me )?(?:your |the )?privacy glass)$/.test(q))return {type:'help',topic:'privacy-glass'};
     if(/^(?:what (?:did|have) you (?:send|sent|upload(?:ed)?)(?: online| to the cloud| to the internet)?(?: this week| today)?|privacy report|what (?:left|has left) my (?:pc|computer)|did anything (?:leave|go off) my (?:pc|computer)|how much (?:stays|stayed) on (?:my|this) (?:pc|computer))$/.test(q))return {type:'help',topic:'kept-local'};
     if(/^(?:why did you (?:say|answer|do) (?:that|this|it)|how did you (?:get|work out|come up with) (?:that|this)|where did (?:that|this) (?:answer )?come from|show (?:me )?your working)$/.test(q))return {type:'help',topic:'why-answer'};

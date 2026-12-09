@@ -133,4 +133,21 @@ function explain(context){
   if(!lines.length)return 'Right now I’m not using anything personal: no tasks, timers or habits of yours are shown. What I notice stays on this PC.';
   return 'Here’s what I used, all from this PC:\n'+lines.map(l=>'• '+l).join('\n')+'\nTo drop any of it, open What I know and choose Forget.';
 }
-module.exports={explain,personalContext,ownPhrases,lastActive,routines,prefersShort};
+// "I'm done for today": what got done, what carries over, what is still running, and tomorrow's first
+// thing, from this PC's own lists (innovation 10, close the day).
+function closeDay({now=Date.now(),tasks=[],timers=[],reminders=[]}={}){
+  const date=new Date(now),today=isoDay(date),tomorrow=isoDay(new Date(date.getFullYear(),date.getMonth(),date.getDate()+1));
+  const list=Array.isArray(tasks)?tasks:[];
+  const done=list.filter(t=>t?.done&&Number.isFinite(t.completedAt)&&isoDay(new Date(t.completedAt))===today);
+  const carry=list.filter(t=>t&&!t.done&&t.due&&t.due<=today);
+  const next=list.filter(t=>t&&!t.done&&t.due===tomorrow);
+  const running=(Array.isArray(timers)?timers:[]).filter(t=>t&&!t.fired);
+  const morning=(Array.isArray(reminders)?reminders:[]).filter(r=>Number.isFinite(r?.next)&&isoDay(new Date(r.next))===tomorrow).sort((a,b)=>a.next-b.next)[0];
+  const out=[done.length?`Done today: ${done.slice(0,4).map(t=>`“${clip(t.title,40)}”`).join(', ')}${done.length>4?` and ${done.length-4} more`:''}.`:'Nothing was ticked off today, and that’s fine.'];
+  if(carry.length)out.push(`Carrying over: ${carry.slice(0,3).map(t=>`“${clip(t.title,40)}”`).join(', ')}${carry.length>3?` and ${carry.length-3} more`:''}. Say “Move them to tomorrow” if you like.`);
+  if(running.length)out.push(`Still running: ${plural(running.length,'timer')}. Say “Cancel all timers” to stop ${running.length===1?'it':'them'}.`);
+  if(next.length||morning)out.push(`Tomorrow starts with ${next.length?`“${clip(next[0].title,40)}”`:''}${next.length&&morning?' and ':''}${morning?`“${clip(morning.text,40)}” at ${new Date(morning.next).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}`:''}.`);
+  out.push('Good night.');
+  return out.join('\n');
+}
+module.exports={closeDay,explain,personalContext,ownPhrases,lastActive,routines,prefersShort};

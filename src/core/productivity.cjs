@@ -82,6 +82,8 @@ function parseTaskCommand(clean,now=new Date()){
   // Lists.
   if(/^(?:show|list|what are|what's)(?: me)?(?: all| everything)? (?:(?:my|the) )?(?:overdue|late)(?: tasks| things| items)?$|^(?:show|list)(?: me)? everything (?:that's |that is )?overdue$|^what(?:'s| is) overdue$|^(?:δειξε|ποιες ειναι)(?: μου)? (?:τις )?(?:εκπροθεσμες|καθυστερημενες) (?:εργασιες)?$/.test(s))return {type:'task',op:'list',filter:'overdue'};
   if(/^(?:show|list|read|what(?:'s| is) on|open|check)(?: me)?(?: my| the)? (?:shopping|grocery|groceries)(?: list)?$|^what(?:'s| is| do i have) (?:on|in) (?:my|the) (?:shopping|grocery) list$|^what do i need to buy$/.test(s))return {type:'task',op:'list',filter:'shopping'};
+  // "Move them to tomorrow" (after closing the day): everything open and due today or earlier moves to tomorrow.
+  if(/^(?:move|push|carry|shift) (?:them|those|it all|everything|(?:all )?(?:my |the )?(?:open |unfinished |remaining |overdue )?(?:tasks|to-?dos|things)(?: (?:due|for) today| left)?) (?:over )?(?:to|until|till) tomorrow$|^carry (?:them|everything|it) over$/.test(s))return {type:'task',op:'carry'};
   if(/^(?:show|list|read|what are|what's on|open)(?: me)?(?: all)? (?:my |the )?(?:tasks|task list|to[- ]?dos?(?: list)?)(?: for today)?$|^(?:what do i (?:have|need) to do(?: today)?)$|^what(?:'s| is) (?:on )?my (?:list|to[- ]?do list|plate)(?: today)?$|^what(?:'s| is) left (?:on my list|to do)(?: today)?$|^(?:δειξε|διαβασε|ποιες ειναι)(?: μου)? (?:τις )?(?:εργασιες|δουλειες) μου$|^τι (?:εχω|πρεπει) να κανω(?: σημερα)?$/.test(s))return {type:'task',op:'list',filter:/today|σημερα/.test(s)?'today':'open'};
   if((m=s.match(/^(?:which|what)(?: (\d|one|two|three|four|five))? (?:tasks?|things?) should i (?:do|work on|start with|focus on)(?: first| next| today)?$|^what should i (?:do|work on) (?:first|next)$|^(?:prioriti[sz]e|rank) (?:my )?tasks$|^(?:ποιες|ποια)(?: (\d|δυο|τρεις|τρια))? (?:εργασιες|δουλειες) (?:να κανω|πρεπει να κανω) πρωτα$/))){
     const n=Number(m[1]||m[2])||NUM[m[1]||m[2]]||3;return {type:'task',op:'prioritize',count:Math.min(10,n)};
@@ -201,6 +203,7 @@ function validateProductivityStep(step){
     if(step.op==='due'){only('op','ref','due');if(!str(step.ref,LIMITS.title)||!date(step.due))throw new Error('Name the task and a date.');return {type:'task',op:'due',ref:step.ref,due:step.due};}
     if(step.op==='done'){only('op','ref');if(!str(step.ref,LIMITS.title))throw new Error('Name the task.');return {type:'task',op:'done',ref:step.ref};}
     if(step.op==='list'){only('op','filter');if(!['open','overdue','today','shopping'].includes(step.filter))throw new Error('Invalid task list.');return {type:'task',op:'list',filter:step.filter};}
+    if(step.op==='carry'){only('op');return {type:'task',op:'carry'};}
     if(step.op==='prioritize'){only('op','count');if(!Number.isInteger(step.count)||step.count<1||step.count>10)throw new Error('Choose 1 to 10 tasks.');return {type:'task',op:'prioritize',count:step.count};}
     throw new Error('This task action is not supported.');
   }
@@ -253,6 +256,12 @@ function runTask(action,{tasks,lastId,now=new Date()}){
     if(list.filter(t=>!t.done).length>=LIMITS.tasks)throw Object.assign(new Error('You have 500 open tasks. Finish some first.'),{notStarted:true});
     const task={id:crypto.randomUUID(),title:a.title,done:false,createdAt:now.getTime(),...(a.due?{due:a.due}:{})};list.push(task);
     return {tasks:list,lastId:task.id,message:`Added to your tasks: “${task.title}”${task.due?`, due ${describeDue(task.due,now)}`:''}.`};
+  }
+  if(a.op==='carry'){
+    const tomorrow=isoDay(new Date(now.getFullYear(),now.getMonth(),now.getDate()+1)),moved=list.filter(t=>!t.done&&t.due&&t.due<=today);
+    if(!moved.length)return {tasks:list,lastId,message:'Nothing is due today or earlier, so nothing needs moving.',unchanged:true};
+    for(const t of moved)t.due=tomorrow;
+    return {tasks:list,lastId:moved.at(-1).id,message:`Moved ${moved.length===1?`“${moved[0].title}”`:`${moved.length} tasks`} to tomorrow. Say “Undo that” to put ${moved.length===1?'it':'them'} back.`};
   }
   if(a.op==='due'){const t=findTask(list,a.ref,lastId);t.due=a.due;return {tasks:list,lastId:t.id,message:`“${t.title}” is now due ${describeDue(a.due,now)} (${a.due}).`};}
   if(a.op==='done'){const t=findTask(list,a.ref,lastId);t.done=true;t.completedAt=now.getTime();const left=list.filter(x=>!x.done).length;return {tasks:list,lastId:t.id,message:`Marked “${t.title}” as done. ${left?`${left} open ${left===1?'task':'tasks'} left.`:'Nothing else is open.'}`};}
