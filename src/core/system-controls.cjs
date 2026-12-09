@@ -21,7 +21,7 @@ const BY=`(?:\\s+(?:by|κατα)\\s+${PERCENT})?`;
 // Input is accent-free lower case with number words already turned into digits.
 function parseSystemCommand(s){
   if(typeof s!=='string')return null;
-  s=s.replace(/[.!?]+$/,'').replace(/\s+/g,' ').trim().replace(/^(?:please |παρακαλω )/,'').replace(/ please$/,'');
+  s=s.replace(/[’‘]/g,"'").replace(/[.!?]+$/,'').replace(/\s+/g,' ').trim().replace(/^(?:please |παρακαλω )/,'').replace(/ please$/,'');
   // Determiners carry no meaning here: "mute my computer" = "mute computer".
   s=s.replace(/(^|\s)(?:my|the|this|our)(?=\s)/g,'$1').replace(/\s+/g,' ').trim();
   s=s.replace(/^(?:can you|could you|would you|please)\s+/,'');

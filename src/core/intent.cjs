@@ -174,7 +174,15 @@ function parseTimerControl(s){
   if(/^snooze(?: (?:the |my |this )?(?:alarm|timer|reminder))?(?: for 5 minutes)?$|^αναβολη$/.test(s))return {type:'timer',seconds:300,label:/αναβολη/.test(s)?'Αναβολή ξυπνητηριού':'Snoozed alarm'};
   return null;
 }
-function parseIntent(raw) {
+// Phones and many keyboards type ’ in contractions (“What’s playing?”). When a request with one is not
+// understood, read it again with a plain apostrophe; text that already worked keeps its typography.
+function parseIntent(raw){
+  const first=parseIntentOnce(raw);
+  if(first?.type!=='ai'||typeof raw!=='string'||!/[\u2018\u2019]/.test(raw))return first;
+  const again=parseIntentOnce(raw.replace(/[\u2018\u2019]/g,"'"));
+  return again?.type==='ai'?first:again;
+}
+function parseIntentOnce(raw) {
   if(typeof raw !== 'string' || !raw.trim() || raw.length>8000) throw new Error('Write a command between 1 and 8,000 characters.');
   let clean=normalizeRequest(raw);
   // An already captured, narrow app-open request may contain a misheard

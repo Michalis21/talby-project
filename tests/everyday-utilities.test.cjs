@@ -127,3 +127,8 @@ test('Countdowns, spelling, tips and splitting a bill answer instantly',()=>{
   assert.equal(q('split 50 between 1 people'),null);
   assert.deepEqual(parseIntent('unmute my mic'),{type:'listen'});assert.deepEqual(parseIntent('turn on the microphone'),{type:'listen'});
 });
+
+test('Curly apostrophes from phones and keyboards are understood like plain ones',()=>{
+  for(const [curly,type] of [['What’s my screen resolution?','system'],['What’s on my shopping list','task'],['What’s playing right now?','now-playing'],['I’m feeling lucky: Rust','search'],['What’s currently copied?','clipboard']])assert.equal(parseIntent(curly).type,type,curly);
+  assert.equal(parseIntent('Write a poem about Mike’s cat').type,'ai');
+});
