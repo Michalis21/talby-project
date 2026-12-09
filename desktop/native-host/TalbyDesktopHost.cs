@@ -43,6 +43,8 @@ internal static class TalbyDesktopHost {
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hwnd);
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern bool GetCursorPos(out Point point);
+    [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point point);
+    [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr hwnd,uint flags);
     [DllImport("user32.dll")] static extern IntPtr MonitorFromPoint(Point point,uint flags);
     [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr hwnd,uint flags);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern bool GetMonitorInfo(IntPtr monitor,ref MonitorInfo info);
@@ -352,6 +354,25 @@ internal static class TalbyDesktopHost {
     // (names in a To: field, a document's headings, a chat's member names). Talby uses them
     // only to spell names it hears; they stay in memory for one dictation. Password fields and
     // long text are skipped; the scan stops after 3,000 elements or 700 ms.
+    // "What's this?": the element under the mouse pointer (or at a given point, for tests), read through UI Automation.
+    // Passwords are never read. Text is capped; nothing is clicked or changed.
+    static object PointElement(Dictionary<string,object> request){
+        Point at;object rx,ry;
+        if(request.TryGetValue("x",out rx)&&request.TryGetValue("y",out ry)){if(!(rx is int)||!(ry is int))throw new Failure("request","Invalid point.");at=new Point{X=(int)rx,Y=(int)ry};}
+        else if(!GetCursorPos(out at))throw new Failure("pointer","Windows did not report the mouse position.");
+        IntPtr top=GetAncestor(WindowFromPoint(at),2);if(top==IntPtr.Zero)throw new Failure("unreadable","There's no window under the mouse.");
+        var described=Describe(top);
+        AutomationElement e=null;try{e=AutomationElement.FromPoint(new System.Windows.Point(at.X,at.Y));}catch{}
+        if(e==null)throw new Failure("unreadable","Windows did not share what's under the mouse.");
+        string name="",kind="",value="",help="",parent="";
+        try{var c=e.Current;if(c.IsPassword)throw new Failure("password","That's a password field, so Talby doesn't read it.");name=c.Name??"";kind=c.ControlType.ProgrammaticName.Replace("ControlType.","");help=c.HelpText??"";
+            object pattern;if(e.TryGetCurrentPattern(ValuePattern.Pattern,out pattern))value=((ValuePattern)pattern).Current.Value??"";
+            if(value.Length==0&&e.TryGetCurrentPattern(TextPattern.Pattern,out pattern))value=((TextPattern)pattern).DocumentRange.GetText(1200)??"";
+        }catch(Failure){throw;}catch{}
+        try{var walker=TreeWalker.ControlViewWalker;var up=walker.GetParent(e);for(int i=0;i<3&&up!=null&&parent.Length==0;i++){parent=up.Current.Name??"";up=walker.GetParent(up);}}catch{}
+        Func<string,int,string> cap=(t,n)=>{t=(t??"").Trim();return t.Length>n?t.Substring(0,n):t;};
+        return new {window=described,element=new {name=cap(name,600),kind=cap(kind,40),value=cap(value,1200),help=cap(help,300),parent=cap(parent,200)},x=at.X,y=at.Y};
+    }
     static object ContextFront(Dictionary<string,object> request){
         string handle=Str(request,"handle",16);if(!Regex.IsMatch(handle,"^[0-9A-Fa-f]{1,16}$"))throw new Failure("request","Invalid window.");
         IntPtr window=GetForegroundWindow();if(window.ToInt64().ToString("X",CultureInfo.InvariantCulture)!=handle.ToUpperInvariant())throw new Failure("focus_changed","A different window is in front now.");
@@ -407,6 +428,7 @@ internal static class TalbyDesktopHost {
         if(action=="click-front")return ClickFront(request);
         if(action=="list-front")return ListFront(request);
         if(action=="context-front")return ContextFront(request);
+        if(action=="point")return PointElement(request);
         if(action=="check"){
             object supplied;if(!request.TryGetValue("windows",out supplied))throw new Failure("request","Choose connected windows to check.");var entries=supplied as object[];if(entries==null||entries.Length>12)throw new Failure("request","Too many connected windows.");var results=new List<object>();
             foreach(object entry in entries){var item=Obj(entry);string id=Str(item,"id",36);Guid parsed;if(!Guid.TryParse(id,out parsed))throw new Failure("request","Invalid window connection.");try{var checkTarget=Obj(item["target"]);var checkedWindow=Verify(checkTarget);if(GetProp(Handle(checkTarget),Property(item))!=new IntPtr(1))throw new Failure("expired","Window access ended.");results.Add(new {id=id,available=true,window=checkedWindow});}catch{results.Add(new {id=id,available=false});}}

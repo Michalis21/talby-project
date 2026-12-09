@@ -100,6 +100,14 @@ class DesktopBridge extends EventEmitter {
     const items=(Array.isArray(data?.items)?data.items:[]).slice(0,99).filter(i=>text(i?.ref,200)&&/^-?\d{1,10}(?:\.-?\d{1,10}){0,15}$/.test(i.ref)).map(i=>{try{return {ref:i.ref,name:typeof i.name==='string'?i.name.slice(0,80):'',kind:text(i.kind,40)?i.kind:'Control',bounds:bounds(i.bounds)};}catch{return null;}}).filter(Boolean);
     return {window,items};
   }
+  // "What's this?": the UI element under the mouse pointer (x/y only for tests). Read-only; passwords are refused by the helper.
+  async pointElement({x,y}={},{signal}={}){
+    this.#assertEnabled();
+    const at=Number.isInteger(x)&&Number.isInteger(y)&&Math.abs(x)<100000&&Math.abs(y)<100000?{x,y}:{};
+    const data=await this.#call({action:'point',...at},{signal});
+    const e=data?.element||{},str=(v,n)=>typeof v==='string'?v.replace(/\s+/g,' ').trim().slice(0,n):'';
+    return {window:cleanWindow(data?.window),element:{name:str(e.name,600),kind:str(e.kind,40),value:str(e.value,1200),help:str(e.help,300),parent:str(e.parent,200)}};
+  }
   // Dictation context: short visible texts of the window Talby is about to type into.
   async contextFront(handle,{signal}={}){
     if(!text(handle,16)||!/^[A-Fa-f0-9]+$/.test(handle))throw Object.assign(new Error('Invalid window.'),{notStarted:true});

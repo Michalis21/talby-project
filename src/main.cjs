@@ -337,6 +337,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   // A scheduled request only ever runs requests that change nothing, checked again at run time.
   if(source==='schedule'&&!SCHEDULE_SAFE.has(intent.type))throw Object.assign(new Error('That scheduled request would change something, so Talby did not run it.'),{notStarted:true});
   if(intent.type==='document-ask')intent=await documentRequest(intent,scope);
+  if(intent.type==='help'&&intent.topic==='point')intent=await pointRequest(intent);
   if(intent.type==='project-review')intent=await projectReview(intent,scope);
   if(intent.type==='meeting')intent=meetingRequest(intent);
   if(intent.type==='undo'&&intent.op)intent=undoRequest(intent);
@@ -462,6 +463,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       if(!target||!lf.REOPEN.has(path.extname(target).toLowerCase())||!fs.existsSync(target))throw Object.assign(new Error(`“${item.name}” isn’t there any more. It may have been moved, renamed or deleted.`),{notStarted:true});
       const failed=await shell.openPath(target);if(failed)throw Object.assign(new Error(`Windows couldn’t open “${item.name}”: ${failed}`),{notStarted:true});
       return {...complete(`Opened “${item.name}”.`,'file'),evidence:{state:'handoff',method:'shell-open'}};}
+    if(intent.type==='help'&&intent.topic==='point-answer'){if(intent.read)readAloud(intent.read);return complete(intent.message,'answer');}
     if(intent.type==='help'&&intent.topic==='close-day')return complete(require('./core/personal-context.cjs').closeDay({tasks:db.tasks,timers:db.timers,reminders:db.reminders}),'answer');
     if(intent.type==='help'&&intent.topic==='how-i-knew')return complete(require('./core/personal-context.cjs').explain(moments()),'answer');
     if(intent.type==='help'&&intent.topic==='command-mode'){const view=dictationView();return complete(dictation.active?`Dictation stops when you press ${view.shortcut||'its shortcut'} again. Talby then listens for requests as usual.`:'You’re already in command mode: just type or speak a request. Dictation only runs in other apps, from its shortcut.');}
@@ -1357,6 +1359,14 @@ function meetingRequest(intent){
 // The next stretch of speech; when the microphone can't continue, the notes are written from what was heard.
 function meetingNext(){if(!meeting.active)return;voicePhase='capturing';if(!voice?.send({type:'capture',endpoint:1.2}))meetingFinish();}
 function meetingFinish(){if(meeting.active)command('Stop meeting notes').catch(()=>{});}
+// "What's this?": read the element under the mouse, then answer on the PC or hand the text to the AI route.
+async function pointRequest(intent){
+  const {pointerAnswer}=require('./core/pointer-ask.cjs');let read;
+  try{if(!desktopBridge||process.platform!=='win32')throw new Error('“What’s this?” needs Talby on Windows.');read=await desktopBridge.pointElement({},{signal:AbortSignal.timeout(2500)});}
+  catch(error){return {type:'help',topic:'point-answer',message:/Window access/.test(error.message)?'To read what’s under the mouse, turn on Window access in Access & extensions. Talby reads only that one spot, and only when you ask.':error.message};}
+  const r=pointerAnswer(intent,read,{talbyPid:process.pid});
+  return r.ask?{type:'ai',text:r.ask,fromPointer:true}:{type:'help',topic:'point-answer',message:r.answer,...(r.read?{read:r.read}:{})};
+}
 async function documentRequest(intent,scope){
   if(!scope||!folderAccess)return {type:'clarify',message:'Wait for a verified profile before using connected folders.',clarification:{kind:'command'}};
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
