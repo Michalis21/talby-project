@@ -4,7 +4,7 @@
 // Anything that can lose work (shut down, restart, sleep) always asks first and never forces apps
 // to close: Windows still asks to save open documents.
 
-const POWER_OPS=Object.freeze(['shutdown','restart','sleep','cancel']);
+const POWER_OPS=Object.freeze(['shutdown','restart','sleep','signout','cancel']);
 const PC='(?:the |my |this )?(?:computer|pc|laptop|windows|machine)';
 
 function seconds(durationText,durationNumbers){
@@ -45,6 +45,7 @@ function parseEverydayExtras(s,{durationNumbers}={}){
     const delay=durationNumbers?seconds(m[1],durationNumbers):null;
     return delay?{type:'power',op:'restart',delay}:{type:'clarify',message:'When should the computer restart? For example “Restart in 10 minutes”.',clarification:{kind:'command'}};
   }
+  if(/^(?:sign|log) (?:me )?(?:out|off)(?: (?:of|from) (?:windows|(?:the |my |this )?(?:computer|pc|laptop)))?(?: now)?$|^(?:sign|log) out of my account$|^αποσυνδεσε με$|^αποσυνδεση$/.test(s))return {type:'power',op:'signout'};
   if(new RegExp(`^(?:put ${PC} to sleep|sleep ${PC}|${PC} sleep|(?:turn on )?sleep mode)$`).test(s)||/^(?:βαλε (?:τον υπολογιστη|το pc|το λαπτοπ|το laptop) σε (?:αναστολη|υπνο)|(?:αναστολη|υπνος) (?:υπολογιστη|λαπτοπ))$/.test(s))return {type:'power',op:'sleep'};
   return null;
 }
@@ -65,12 +66,14 @@ function powerArgs(action){
   if(a.op==='shutdown')return ['/s','/t',String(a.delay)];
   if(a.op==='restart')return ['/r','/t',String(a.delay)];
   if(a.op==='cancel')return ['/a'];
+  if(a.op==='signout')return ['/l'];
   return null;
 }
 function humanDelay(total){const h=Math.floor(total/3600),m=Math.floor(total%3600/60),s=total%60;return [h&&`${h} hour${h>1?'s':''}`,m&&`${m} minute${m>1?'s':''}`,s&&`${s} second${s>1?'s':''}`].filter(Boolean).join(' ');}
 function powerMessage(a){
   if(a.op==='cancel')return 'Cancelled the scheduled shutdown or restart.';
   if(a.op==='sleep')return 'Putting the computer to sleep.';
+  if(a.op==='signout')return 'Signing you out of Windows. Windows will ask before closing apps with unsaved work.';
   const verb=a.op==='shutdown'?'shut down':'restart';
   return a.delay?`The computer will ${verb} in ${humanDelay(a.delay)}. Say “Cancel the ${a.op==='shutdown'?'shutdown':'restart'}” to stop it.`:`The computer is ${a.op==='shutdown'?'shutting down':'restarting'}. Windows will ask before closing apps with unsaved work.`;
 }

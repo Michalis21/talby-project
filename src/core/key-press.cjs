@@ -39,7 +39,8 @@ const comboName=({mods,key})=>[...mods,key].join('+');
 
 // Everyday names for shortcuts. Each maps to the standard Windows shortcut.
 const NAMED=[
-  [/^save(?: (?:this|the|my) (?:file|document|page|work|changes))?(?: now)?$/,{mods:['ctrl'],key:'s'},'Save'],
+  [/^save(?: (?:this|it|that)|(?: (?:this|the|my) (?:file|document|page|work|changes)))?(?: now)?$/,{mods:['ctrl'],key:'s'},'Save'],
+  [/^print(?: (?:this|it|that|(?:this|the) (?:page|document|file|email)))?$/,{mods:['ctrl'],key:'p'},'Print'],
   [/^select (?:all|everything)(?: (?:the |of the )?text)?$/,{mods:['ctrl'],key:'a'},'Select all'],
   [/^paste(?: (?:it|that|this|what i copied)(?: here)?)?$/,{mods:['ctrl'],key:'v'},'Paste'],
   [/^(?:refresh|reload)(?: (?:the|this) page)?$/,{mods:[],key:'f5'},'Refresh'],

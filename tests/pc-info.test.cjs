@@ -45,3 +45,17 @@ test('“turn up the volume a lot” and “how long until my timer is done” a
   assert.deepEqual(parseIntent('Turn up the volume a lot'),{type:'system',control:'volume-up',step:20});
   assert.deepEqual(parseIntent('How long until my timer is done'),{type:'timer-list'});
 });
+test('print, save and airplane mode get the right instant action',async()=>{
+  assert.deepEqual(parseIntent('Print this'),{type:'keys',combo:'ctrl+p',repeat:1});
+  assert.deepEqual(parseIntent('Save this'),{type:'keys',combo:'ctrl+s',repeat:1});
+  assert.equal(parseIntent('Print my resume').type,'ai');
+  assert.deepEqual(parseIntent('Turn on airplane mode'),{type:'system',control:'settings',page:'airplane'});
+  const {runSystemAction}=require('../src/core/system-controls.cjs');let opened;
+  const r=await runSystemAction({type:'system',control:'settings',page:'airplane'},{openSettings:async u=>{opened=u;}});
+  assert.equal(opened,'ms-settings:network-airplanemode');assert.match(r.message,/doesn’t let apps flip it/);
+});
+test('“Sign out” is a power action that always asks first and never forces apps closed',()=>{
+  for(const t of ['Log me out','Sign out','Sign out of Windows','Log off'])assert.deepEqual(parseIntent(t),{type:'power',op:'signout'},t);
+  assert.deepEqual(e.powerArgs({type:'power',op:'signout'}),['/l']);
+  assert.match(e.powerMessage({type:'power',op:'signout'}),/ask before closing apps with unsaved work/);
+});
