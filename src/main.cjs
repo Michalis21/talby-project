@@ -2351,9 +2351,9 @@ app.whenReady().then(async()=>{
       {const yesterday=new Date(Date.now()-86400000),iso=`${yesterday.getFullYear()}-${String(yesterday.getMonth()+1).padStart(2,'0')}-${String(yesterday.getDate()).padStart(2,'0')}`,probe={id:'smoke-personal',title:'Send the invoice to Nikos',done:false,createdAt:Date.now(),due:iso};
         db.tasks.push(probe);save();broadcast();await new Promise(r=>setTimeout(r,400));
         const m=snapshot().moments,shown=await main.webContents.executeJavaScript("({hint:document.getElementById('command').placeholder,fact:document.getElementById('welcome-fact')?.textContent||'',opening:document.getElementById('thread-opening').textContent})");
-        const knewBefore=currentChat().messages.length;await command('How did you know?');const knew=currentChat().messages.slice(knewBefore).filter(m=>m.role==='assistant').map(m=>m.text).join(' ');
+        const knewBefore=currentChat().sequence||0;await command('How did you know?');const knew=currentChat().messages.filter(m=>m.role==='assistant'&&m.sequence>knewBefore).map(m=>m.text).join(' ');
         assert('“How did you know?” names the signal behind each personal line (task list on this PC) · '+knew.slice(0,90),/Send the invoice to Nikos/.test(knew)&&/task list on this PC/.test(knew));
-        const ask=async q=>{const b=currentChat().messages.length;await command(q);return currentChat().messages.slice(b).filter(m=>m.role==='assistant').map(m=>m.text).join(' ');};
+        const ask=async q=>{const since=currentChat().sequence||0;await command(q);return currentChat().messages.filter(m=>m.role==='assistant'&&m.sequence>since).map(m=>m.text).join(' ');};// by sequence, never by length: a chat keeps at most 300 messages
         const glass=await ask('What can you see right now?'),meter=await ask('What did you send online this week?'),log=await ask('What did you get wrong this week?');
         assert('Privacy glass, kept-local meter and learning log answer on this PC from real state · '+[glass,meter,log].map(x=>x.slice(0,40)).join(' | '),/Microphone:/.test(glass)&&/Windows:/.test(glass)&&/(?:requests? answered|Nothing to report)/.test(meter)&&/(?:wrong|Nothing went wrong)/.test(log));
         const closed=await ask('Close the day'),carried=await ask('Move them to tomorrow'),moved=db.tasks.find(t=>t.id==='smoke-personal');
