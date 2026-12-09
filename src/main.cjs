@@ -2496,7 +2496,7 @@ app.whenReady().then(async()=>{
       if(snapshot().personal.metrics.recorded!==1)report.observations.push({feature:'learning-record',metrics:snapshot().personal.metrics,sources:snapshot().personal.events.map(e=>e.source)});
       assert('Learning records actual local outcomes without raw prompts',snapshot().personal.metrics.recorded===1&&snapshot().personal.events[0].source==='shortcut'&&!('text' in snapshot().personal.events[0]));
       await main.webContents.executeJavaScript(`window.TalbyPersonal.open()`);
-      assert('Native Personal memory preferences and Quicker Actions UI opens',await main.webContents.executeJavaScript(`document.getElementById('modal').open&&document.querySelectorAll('[data-personal-tab]').length===3`));
+      assert('Native Personal memory preferences and Quicker Actions UI opens',await main.webContents.executeJavaScript(`document.getElementById('modal').open&&document.querySelectorAll('[data-personal-tab]').length===4`));
       await main.webContents.executeJavaScript(`document.querySelector('[data-personal-tab="shortcuts"]').click()`);
       assert('Native Quicker Action UI shows the saved real workflow',await main.webContents.executeJavaScript(`document.querySelector('.personal-shortcut')?.textContent.includes('My smoke focus')===true`));
       await main.webContents.executeJavaScript(`document.getElementById('modal').close();window.talby.memory({action:'reset'})`);
