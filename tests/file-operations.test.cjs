@@ -333,3 +333,14 @@ test('everyday ways to ask for a file’s folder all show it in File Explorer',(
   for(const text of ['Show this file in its folder','Open the folder of this file'])assert.equal(parseIntent(text).type,'clarify',text);
   for(const text of ['Show me the file','Open the file'])assert.notEqual(parseIntent(text).op,'reveal',text);
 });
+
+test('“Find large files” lists the biggest files in connected folders, biggest first, and deletes nothing',async t=>{
+  const {parseFileCommand}=require('../src/core/file-operations.cjs');
+  const f=await fixture(t);await fs.mkdir(path.join(f.roots.Work,'videos'));
+  await fs.writeFile(path.join(f.roots.Work,'videos','holiday.mp4'),Buffer.alloc(3*1048576));await fs.writeFile(path.join(f.roots.Work,'big.zip'),Buffer.alloc(2*1048576));await fs.writeFile(path.join(f.roots.Work,'note.txt'),'hi');
+  const r=await f.run({type:'files',op:'largest'});
+  assert.match(r.message,/^The 3 largest files in /);assert.match(r.message,/1\. videos\/holiday\.mp4 · 3\.0 MB\n2\. big\.zip · 2\.0 MB\n3\. note\.txt · 1 KB/);
+  assert.match(r.message,/hasn’t deleted anything/);assert.match(r.message,/Show holiday\.mp4 in File Explorer/);assert.equal(f.trashed.length,0);
+  const inside=await f.run({type:'files',op:'largest',name:'videos'});assert.match(inside.message,/^The largest file in videos/);
+  if(typeof parseFileCommand==='function')for(const [said,step] of [['Find large files',{type:'files',op:'largest'}],['Show me the biggest files',{type:'files',op:'largest'}],['What is taking up space',{type:'files',op:'largest'}],['Find large files in Downloads',{type:'files',op:'largest',name:'Downloads'}]])assert.deepEqual(parseFileCommand(said),step,said);
+});

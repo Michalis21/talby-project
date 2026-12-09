@@ -14,7 +14,7 @@ const {parseImageCommand,validateImageFields,editImage,LIMITS:IMAGE_LIMITS}=requ
 const {parseCsv,withSummary,makeXlsx}=require('./office-files.cjs');
 const {chartData,buildChartSvg}=require('./charts.cjs');
 
-const OPS=Object.freeze(['mkdir','copy','move','rename','zip','extract','recent','reveal','undo','open','search','duplicates','number','sort','confirm','image','spreadsheet','chart','newfile']);
+const OPS=Object.freeze(['mkdir','copy','move','rename','zip','extract','recent','reveal','undo','open','search','duplicates','largest','number','sort','confirm','image','spreadsheet','chart','newfile']);
 // Files Talby may open with their usual app. Programs, scripts and shortcuts are never opened.
 const OPENABLE=new Set(['.pdf','.doc','.docx','.rtf','.odt','.txt','.md','.csv','.tsv','.json','.xls','.xlsx','.ods','.ppt','.pptx','.odp','.png','.jpg','.jpeg','.gif','.webp','.bmp','.heic','.svg','.mp3','.wav','.m4a','.flac','.ogg','.mp4','.mov','.mkv','.avi','.webm','.epub']);
 const LIST_KINDS={pdf:'pdf',pdfs:'pdf','pdf files':'pdf',documents:'document',docs:'document','word documents':'document',spreadsheets:'spreadsheet','excel files':'spreadsheet',presentations:'presentation','slide decks':'presentation',images:'image',pictures:'image',photos:'photo',videos:'video','audio files':'audio','music files':'audio',recordings:'audio',csv:'csv',csvs:'csv','csv files':'csv','text files':'text','txt files':'text','markdown files':'text','zip files':'archive',zips:'archive',archives:'archive',powerpoints:'presentation','excel spreadsheets':'spreadsheet'};
@@ -78,6 +78,11 @@ function parseFileCommand(clean){
   // "find my resume", "where is my tax return file", "find budget.xlsx": by name or content in connected folders.
   if((m=t.match(/^(?:find|locate|where(?:'s| is)) (?:my ([\p{L}\d][\p{L}\d' -]{1,40}?)(?: (?:file|document|doc|pdf|spreadsheet))?|the ([\p{L}\d][\p{L}\d' -]{1,40}?) (?:file|document|doc|pdf|spreadsheet))$/iu))&&(m[1]=m[1]||m[2])&&!/^(?:phone|keys?|wallet|car|location|ip(?: address)?|mouse|cursor|way|voice|password|glasses|charger|device|computer|pc|laptop|tv|remote|order|package|friends?|family|mom|dad)$/i.test(m[1].trim())||(m=t.match(/^(?:find|locate|where(?:'s| is)) (?:the file |my file )?([\w ()-]{1,80}\.(?:pdf|docx?|xlsx?|csv|txt|md|json|pptx?))$/i)))
     return {type:'files',op:'search',query:m[1].trim()};
+  // "find large files", "what's taking up space": the biggest files in the connected folders, nothing deleted.
+  if((m=t.match(/^(?:find|show|list|what are)(?: me)?(?: my| the)? (?:large|largest|big|biggest|huge|largest)(?: files| documents| videos)?(?: (?:in|inside) (?:the |my |this )?(?:folder )?(.{1,60}))?$/i))||(m=t.match(/^what(?:'s| is) (?:taking up|using|eating)(?: all)?(?: (?:the|my))? (?:space|storage|disk space)(?: (?:in|inside) (?:the |my |this )?(?:folder )?(.{1,60}))?$/i))){
+    if(m[1]&&(vague(m[1])||/^(?:folder|φ[αά]κελο)$/i.test(strip(m[1]))))return {type:'files',op:'largest'};
+    return {type:'files',op:'largest',...(m[1]?{name:strip(m[1])}:{})};
+  }
   if((m=t.match(/^(?:find|show|look for)(?: me)?(?: any| the)? duplicates?(?: (?:documents?|files?|photos?|images?|copies))?(?: (?:in|inside) (?:the |my |this )?(?:folder )?(.{1,60}))?$/i))||(m=t.match(/^(?:find|show)(?: me)? duplicate (?:documents|files|photos|images)(?: (?:in|inside) (?:the |my |this )?(?:folder )?(.{1,60}))?$/i))||(m=t.match(/^β[ρρ][εέ]ς (?:τα )?διπλ[οό]τυπα(?: αρχε[ιί]α)?(?: (?:στον φ[αά]κελο|στο) (.{1,60}))?$/i))){
     if(m[1]&&(vague(m[1])||/^(?:folder|φ[αά]κελο)$/i.test(strip(m[1]))))return {type:'files',op:'duplicates'};
     return {type:'files',op:'duplicates',...(m[1]?{name:strip(m[1])}:{})};
@@ -130,11 +135,11 @@ function validateFileStep(step){
   if(!step||step.type!=='files')return null;
   if(!OPS.includes(step.op))throw new Error('This file action is not supported.');
   const allowed={mkdir:['name','folder'],copy:['name','to','folder'],move:['name','to','folder'],rename:['name','to','folder'],zip:['name','folder'],extract:['name','folder'],recent:['days','only','folder','kind'],reveal:['name','folder'],undo:[],
-    open:['name','kind','folder'],search:['query','folder'],duplicates:['name','folder'],number:['name','kind','folder'],sort:['name','folder'],confirm:[],image:['name','folder','edit','degrees','width','height','percent','format'],spreadsheet:['name','folder'],chart:['name','folder'],newfile:['name','folder','text']}[step.op];
+    open:['name','kind','folder'],search:['query','folder'],duplicates:['name','folder'],largest:['name','folder'],number:['name','kind','folder'],sort:['name','folder'],confirm:[],image:['name','folder','edit','degrees','width','height','percent','format'],spreadsheet:['name','folder'],chart:['name','folder'],newfile:['name','folder','text']}[step.op];
   const keys=Object.keys(step).filter(k=>!['type','op'].includes(k));
   if(keys.some(k=>!allowed.includes(k)))throw new Error('Invalid file action.');
   const out={type:'files',op:step.op};
-  const optionalName=['open','duplicates'].includes(step.op);
+  const optionalName=['open','duplicates','largest'].includes(step.op);
   if(allowed.includes('name')&&(!optionalName||step.name!==undefined)){if(!textField(step.name,120))throw new Error('Name the file or folder in up to 120 characters.');out.name=step.name.trim();}
   if(step.op==='open'){if(step.kind!==undefined){if(!Object.hasOwn(KINDS,step.kind)||out.name)throw new Error('Name a file or a kind of file, not both.');out.kind=step.kind;}else if(!out.name)throw new Error('Name the file to open.');}
   if(step.op==='number'){if(!['images','all'].includes(step.kind))throw new Error('Choose images or all files.');out.kind=step.kind;}
@@ -208,7 +213,7 @@ class FileOperations{
   async run(scope,action,{signal}={}){
     const a=validateFileStep(action);signal?.throwIfAborted();
     const run={mkdir:this.mkdir,copy:this.copy,move:this.move,rename:this.rename,zip:this.zip,extract:this.extract,recent:this.recent,reveal:this.reveal,undo:this.undo,
-      open:this.open,search:this.search,duplicates:this.duplicates,number:this.number,sort:this.sort,confirm:this.confirm,image:this.image,spreadsheet:this.spreadsheet,chart:this.chart,newfile:this.newfile}[a.op];
+      open:this.open,search:this.search,duplicates:this.duplicates,largest:this.largest,number:this.number,sort:this.sort,confirm:this.confirm,image:this.image,spreadsheet:this.spreadsheet,chart:this.chart,newfile:this.newfile}[a.op];
     return run.call(this,scope,a,signal);
   }
   async mkdir(scope,a,signal){
@@ -481,6 +486,18 @@ class FileOperations{
     groups.sort((x,y)=>y[0].size*y.length-x[0].size*x.length);
     const wasted=groups.reduce((n,g)=>n+g[0].size*(g.length-1),0);
     return {message:`${plural(groups.length,'set')} of identical files in ${where} (${(wasted/1048576).toFixed(1)} MB in extra copies). Talby hasn’t deleted anything:\n`+groups.slice(0,10).map((g,i)=>`${i+1}. ${g.map(f=>f.relative).join('  =  ')}`).join('\n'),kind:'file',evidence:verified};
+  }
+  async largest(scope,a,signal){
+    let folders=await this.chosenFolders(scope,a.folder),roots=null;
+    if(a.name){const named=await this.access.folder(scope,a.name).catch(()=>null);
+      if(named)folders=[named];else{const base=folders[0];const found=await this.locate(base,a.name,{directory:true,signal});roots={folder:base,dir:found.target,label:found.relative};}}
+    const {files,capped}=await this.walkFiles(roots?[{...roots.folder,root:roots.dir}]:folders,{signal});
+    const sized=[];for(const f of files.slice(0,20000)){signal?.throwIfAborted();const st=await fs.stat(f.full).catch(()=>null);if(st?.size)sized.push({...f,size:st.size});}
+    const where=roots?roots.label:folders.length===1?folders[0].label:`your ${folders.length} connected folders`;
+    if(!sized.length)return {message:`There are no files in ${where}.`,kind:'file',evidence:verified};
+    sized.sort((x,y)=>y.size-x.size);const top=sized.slice(0,10),total=sized.reduce((n,f)=>n+f.size,0),topTotal=top.reduce((n,f)=>n+f.size,0);
+    const size=b=>b>=1073741824?(b/1073741824).toFixed(1)+' GB':b>=1048576?(b/1048576).toFixed(1)+' MB':Math.max(1,Math.round(b/1024))+' KB';
+    return {message:`The ${top.length===1?'largest file':top.length+' largest files'} in ${where} (${size(topTotal)} of ${size(total)}${capped?', in the first files Talby checked':''}). Talby hasn’t deleted anything:\n`+top.map((f,i)=>`${i+1}. ${f.relative} · ${size(f.size)}`).join('\n')+'\n\nSay “Show '+path.basename(top[0].relative)+' in File Explorer” to look at one.',kind:'file',evidence:verified};
   }
   // Batch changes are shown first and only run after "Go ahead" (within 2 minutes).
   async number(scope,a,signal){
