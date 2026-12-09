@@ -1046,12 +1046,14 @@ async function chooseTextFile(signal){
   if(!smokeMode){main.show();main.focus();}
   const result=smokeSelection('open')||await dialog.showOpenDialog(main,{title:'Choose a file for Talby to read',properties:['openFile'],filters:[{name:'Documents, text and tables',extensions:['txt','md','csv','tsv','json','pdf','docx','xlsx']},{name:'All files',extensions:['*']}]});signal?.throwIfAborted();
   if(result.canceled||!result.filePaths?.length)throw Object.assign(new Error('The file window was closed without choosing a file. Say “Read a file” to try again, or name it, for example “Summarize report.pdf” from a connected folder.'),{notStarted:true});
-  const file=result.filePaths[0],ext=path.extname(file).toLowerCase(),stat=await fs.promises.stat(file),textual=['.txt','.md','.csv','.tsv','.json'].includes(ext);
+  const file=result.filePaths[0],ext=path.extname(file).toLowerCase(),textual=['.txt','.md','.csv','.tsv','.json'].includes(ext);
   if(!textual&&!['.pdf','.docx','.xlsx'].includes(ext))throw Object.assign(new Error('Choose a text, Markdown, CSV, TSV, JSON, PDF, Word (.docx) or Excel (.xlsx) file.'),{notStarted:true});
-  if(!stat.isFile()||stat.size>(textual?256000:25*1024*1024))throw Object.assign(new Error(textual?'Choose a text file smaller than 256 KB.':'Choose a document smaller than 25 MB.'),{notStarted:true});
+  // One open handle for the size check and the read, so the file can’t be swapped in between.
+  const handle=await fs.promises.open(file,'r');let stat,bytes;
+  try{stat=await handle.stat();if(!stat.isFile()||stat.size>(textual?256000:25*1024*1024))throw Object.assign(new Error(textual?'Choose a text file smaller than 256 KB.':'Choose a document smaller than 25 MB.'),{notStarted:true});bytes=await handle.readFile();}finally{await handle.close();}
   let text;
-  if(textual){text=await fs.promises.readFile(file,'utf8');if(text.includes('\0'))throw new Error('This appears to be a binary file. Choose a text file.');}
-  else{try{text=extractDocumentText(ext,await fs.promises.readFile(file));}catch(error){throw Object.assign(new Error(`${path.basename(file)} couldn’t be read: ${error.message}`),{notStarted:true});}if(text.length>256000)text=text.slice(0,256000);}
+  if(textual){text=bytes.toString('utf8');if(text.includes('\0'))throw new Error('This appears to be a binary file. Choose a text file.');}
+  else{try{text=extractDocumentText(ext,bytes);}catch(error){throw Object.assign(new Error(`${path.basename(file)} couldn’t be read: ${error.message}`),{notStarted:true});}if(text.length>256000)text=text.slice(0,256000);}
   signal?.throwIfAborted();selectedFile={name:path.basename(file),size:stat.size,text};db.files.push({name:selectedFile.name,size:stat.size});db.files=db.files.slice(-100);save();return selectedFile;
 }
 async function refreshConnectedSelection(signal){if(!selectedFile?.folderId)return;const scope=memoryScope();if(!scope||scope!==selectedFile.accessScope){selectedFile=null;throw new Error('Choose the file again in the current profile.');}selectedFile={...await folderAccess.read(scope,selectedFile.folderId,selectedFile.relative,signal),accessScope:scope};}
