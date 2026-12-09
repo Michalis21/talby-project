@@ -103,6 +103,8 @@ function createMessageRow(message){
   const article=document.createElement('article');
   article.dataset.messageId=message.id;
   article.className='message '+message.role;
+  // Spoken just now: the words glide down from the pill into the conversation (old messages stay still).
+  if(message.role==='user'&&message.source==='voice'&&Date.now()-Number(message.time)<6000)article.classList.add('from-voice');
   if(message.role==='assistant'){
     const badge=document.createElement('span');
     badge.className='mini-brand';badge.setAttribute('aria-hidden','true');badge.textContent='t.';article.append(badge);
@@ -144,6 +146,14 @@ function updateMessageRow(row,message){
     changed=true;
   }
   if(row.kind!==message.kind){row.kind=message.kind;row.article.classList.toggle('error',message.kind==='error');}
+  // Answer-first: a quick answer's figure, large, above its sentence (decorative; the sentence is read out).
+  const hero=message.role==='assistant'&&message.kind==='calculation'&&message.status!=='streaming'?(window.TalbyHero?.heroOf(message.text)||''):'';
+  if(row.hero!==hero){
+    row.hero=hero;let node=row.article.querySelector('.answer-hero');
+    if(hero){if(!node){node=document.createElement('p');node.className='answer-hero';node.setAttribute('aria-hidden','true');node.dir='auto';row.text.before(node);}setText(node,hero);}
+    else node?.remove();
+    row.article.classList.toggle('has-hero',Boolean(hero));changed=true;
+  }
   const provenance=row.route?speedLabel(message,answerProvenance(message)):'';
   if(row.route&&row.provenance!==provenance){
     row.provenance=provenance;setText(row.route,provenance);row.route.hidden=!provenance;
@@ -227,6 +237,8 @@ function renderStatus(next){
     setText(button,label);
     if(id==='desktop-focus-request')button.disabled=Boolean(next.requestPending||next.desktop.busy);
   }
+  // Calm: the status line only shows when it says something new or offers an action.
+  const meta=host.closest('.composer-meta');if(meta)meta.dataset.quiet=String((next.state==='idle'||!next.state)&&!next.voice?.notice&&!['capturing','transcribing','starting'].includes(next.voice?.phase)&&!host.querySelector('button')&&$('cancel-task').hidden&&$('retry').hidden);
 }
 function render(next){
   if(document.body.classList.contains('booting')||bootFailed){document.body.classList.remove('booting');bootFailed=false;queueMicrotask(renderNotice);}
@@ -265,6 +277,8 @@ function render(next){
   const mascot=$('hero-mascot'),activity=next.activity||'idle';
   if(mascot.dataset.state!==visualState)mascot.dataset.state=visualState;
   if(mascot.dataset.action!==activity)mascot.dataset.action=activity;
+  for(const mini of document.querySelectorAll('.mic-turtle'))if(mini.dataset.state!==visualState)mini.dataset.state=visualState;
+  $('mic').dataset.state=visualState;
   window.TalbyMotion?.input(next.mic.level);
   const mascotCopy={idle:'Ready when you are.',listening:'Listening…',waiting:'Waiting for your reply.',thinking:'Thinking…',executing:'Working on it…',success:'Done.',error:'Needs your attention.'};
   setText($('mascot-bubble'),mascotCopy[visualState]||mascotCopy.idle);
@@ -934,7 +948,7 @@ function renderHistory(next){
   if(ownsModal($('dialog-history')))renderHistoryResults();
 }
 function history(search=false){
-  openModal(search?'Find a conversation':'Your conversations',`${search?'<label class="field">Search your local history<input type="search" class="search-field" id="search-conversations" placeholder="Search conversations…" autofocus aria-controls="dialog-history"></label>':''}<p class="dialog-copy" id="history-result-count" role="status"></p><div id="dialog-history" class="history-results"></div>${!search&&window.talby?.workflows?'<div class="dialog-actions"><button class="secondary-button" id="workflow-history">Workflow history</button></div>':''}`);
+  openModal(search?'Search Talby':'Your conversations',`${search?'<label class="field">Conversations, tools and settings<input type="search" class="search-field" id="search-conversations" placeholder="Search or ask Talby…" autofocus aria-controls="dialog-history"></label>':''}<p class="dialog-copy" id="history-result-count" role="status"></p><div id="dialog-history" class="history-results"></div>${!search&&window.talby?.workflows?'<div class="dialog-actions"><button class="secondary-button" id="workflow-history">Workflow history</button></div>':''}`);
   if($('workflow-history'))$('workflow-history').onclick=showWorkflows;
   const input=$('search-conversations');
   if(input){
@@ -994,14 +1008,42 @@ async function showWorkflows(){
   }
   await refresh();
 }
+// Everything the calm window keeps out of sight, one search away. Each entry opens the same screen
+// its old button did, so nothing was lost by removing the buttons.
+const PLACES=[
+  ['Calendar','calendar events schedule',()=>$('calendar-tool').click()],
+  ['Timers','timer alarm countdown',()=>timers()],
+  ['Attach a file','file files attach upload document',()=>attachFile()],
+  ['Create a PDF report','pdf report document',()=>send('Create a PDF report')],
+  ['Export this conversation','export save share download conversation',()=>$('export').click()],
+  ['Quick actions','quick actions apps shortcuts',()=>quickActions()],
+  ['All commands','commands explore help what can you do',()=>explore()],
+  ['All conversations','history conversations chats past',()=>history(false)],
+  ['Personal memory','memory remember preferences personal',()=>window.TalbyPersonal?.open()],
+  ['Extensions and permissions','extensions permissions browser access',()=>window.TalbyExtensions?.open()],
+  ['Settings','settings preferences voice microphone language text size',()=>settingsModal()],
+  ['AI and account','account ai model openrouter sign in cloud provider',()=>account()],
+  ['Intelligence and usage','intelligence usage speed privacy local cloud',()=>openIntelligence()],
+  ['About Talby','about version updates feedback help',()=>openAbout()],
+  ['Focus mode','focus distraction calm hide zen',()=>toggleFocus()],
+];
 function renderHistoryResults(){
-  const host=$('dialog-history'),query=searchKey($('search-conversations')?.value||'');
+  const host=$('dialog-history'),raw=$('search-conversations')?.value||'',query=searchKey(raw),searching=Boolean($('search-conversations'));
   const matches=state.chats.filter(chat=>searchKey(chatTitle(chat)).includes(query));
-  const key=JSON.stringify([state.active,query,matches.map(chat=>[chat.id,chat.title])]);
+  // An empty search lists every place, so nothing hidden is undiscoverable (NN/g: hidden features need a visible way in).
+  const places=searching&&!query?PLACES:searching&&query?PLACES.filter(([label,words])=>` ${searchKey(label+' '+words)}`.includes(' '+query)):[];
+  const ask=searching&&raw.trim().length>=3&&!places.length&&!matches.length?raw.trim():'';
+  const key=JSON.stringify([state.active,query,matches.map(chat=>[chat.id,chat.title]),places.map(p=>p[0]),ask]);
   if(host.dataset.results===key)return;
   const previousId=document.activeElement?.dataset.chatId;
   host.dataset.results=key;host.replaceChildren();
-  setText($('history-result-count'),matches.length?matches.length+(matches.length===1?' conversation':' conversations'):query?'No matching conversations.':'No conversations yet.');
+  for(const [label,,run] of places){
+    const button=document.createElement('button');button.type='button';button.className='action-tile place-result';button.textContent=label;
+    button.onclick=()=>{closeModal();run();};host.append(button);
+  }
+  if(ask){const button=document.createElement('button');button.type='button';button.className='action-tile place-result ask-result';button.textContent=`Ask Talby: “${ask}”`;button.dir='auto';button.onclick=()=>{closeModal();send(ask);};host.append(button);}
+  const found=[places.length&&(places.length===1?'1 place':places.length+' places'),matches.length&&(matches.length===1?'1 conversation':matches.length+' conversations')].filter(Boolean).join(' and ');
+  setText($('history-result-count'),found?found+'.':ask?'Nothing found. Press Enter to ask Talby.':query?'No matching conversations.':'No conversations yet.');
   for(const chat of matches){
     const button=document.createElement('button');button.type='button';button.className='action-tile';
     button.dataset.chatId=chat.id;button.textContent=chatTitle(chat);button.dir='auto';
@@ -1234,6 +1276,14 @@ async function openFeedback(){
   await refresh();
 }
 $('brand').onclick=openAbout;
+// Focus mode: only the conversation and the message box. Remembered on this PC.
+function toggleFocus(force){
+  const on=typeof force==='boolean'?force:!document.body.classList.contains('focus-mode');
+  document.body.classList.toggle('focus-mode',on);
+  try{localStorage.setItem('talby-focus-mode',on?'1':'0');}catch{}
+  toast(on?'Focus mode on. Press Ctrl+. to show everything again.':'Focus mode off.');
+}
+try{if(localStorage.getItem('talby-focus-mode')==='1')document.body.classList.add('focus-mode');}catch{}
 document.addEventListener('visibilitychange',()=>{
   document.body.classList.toggle('page-hidden',document.hidden);
   if(!document.hidden){updateCalendar();updateLatest();if(ownsModal($('timer-list')))renderTimers();}
@@ -1245,6 +1295,7 @@ document.addEventListener('keydown',event=>{
     event.preventDefault();
     history(true);
   }
+  if((event.ctrlKey||event.metaKey)&&!event.altKey&&!event.shiftKey&&event.key==='.'){event.preventDefault();toggleFocus();}
 });
 window.talby.subscribeLevel?.(level=>{
   window.TalbyMotion?.input(level);

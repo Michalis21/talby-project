@@ -1,0 +1,112 @@
+/* Calm Talby (9 Dec 2026). One side rail with four buttons, one floating sheet, no side panel.
+   Everything that left the screen is one search away (Ctrl+K). Loaded last, so it wins over
+   the older layers without !important. Sections: layout, chrome, voice turtle, answer-first,
+   light language, focus mode, night, reduced motion, forced colours. */
+
+/* ---- Layout: rail + sheet, nothing on the right -------------------------------------- */
+html:root body.nocturne-app.calm .app-frame{grid-template-columns:64px minmax(0,1fr);max-width:1180px;margin-inline:auto}
+@media(min-width:1450px){html:root body.nocturne-app.calm .app-frame{grid-template-columns:75px minmax(0,1fr)}}
+@media(max-width:1050px){html:root body.nocturne-app.calm .app-frame{grid-template-columns:55px minmax(0,1fr)}}
+@media(max-width:780px){html:root body.nocturne-app.calm .app-frame{grid-template-columns:50px minmax(0,1fr)}}
+@media(max-width:480px){html:root body.nocturne-app.calm .app-frame{grid-template-columns:40px minmax(0,1fr)}}
+html:root body.nocturne-app.calm .sidebar,html:root body.nocturne-app.calm .restore-sidebar{display:none}
+html:root body.nocturne-app.calm .rail{gap:12px}
+
+/* ---- Quiet chrome ------------------------------------------------------------------------ */
+/* The heading stays for screen readers; the words "Talby | Workspace" and the orbit leave the screen. */
+html:root body.nocturne-app.calm .conversation-header{border-bottom:0;min-height:0;padding-block:0}
+html:root body.nocturne-app.calm .conversation-header :is(.workspace-name,.workspace-rule,.shell-wake){display:none}
+html:root body.nocturne-app.calm #chat-heading{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* The status line appears only when it has something to say, and fades rather than jumps. */
+html:root body.nocturne-app.calm .composer-meta{transition:opacity var(--talby-motion-open,220ms) var(--talby-ease,ease),max-height var(--talby-motion-open,220ms) var(--talby-ease,ease);max-height:48px;overflow:hidden}
+html:root body.nocturne-app.calm .composer-meta[data-quiet="true"]{opacity:0;max-height:0;margin-block:0;pointer-events:none}
+/* One line under the message box: where answers come from. The shortcut lives in the mic's tooltip. */
+html:root body.nocturne-app.calm #shortcut-label{display:none}
+html:root body.nocturne-app.calm .composer-footnote{justify-content:center;opacity:.72;transition:opacity 160ms ease}
+html:root body.nocturne-app.calm .composer-area:is(:hover,:focus-within) .composer-footnote{opacity:1}
+/* The welcome keeps the three things to say; the turtle and Ctrl+K replace its two buttons. */
+html:root body.nocturne-app.calm .welcome-actions{display:none}
+
+/* ---- The turtle is the voice button ------------------------------------------------------- */
+html:root body.nocturne-app.calm #mic{width:44px;height:36px;border-radius:12px;display:grid;place-items:center;position:relative}
+html:root body.nocturne-app.calm #mic > i[data-icon]{display:none}
+html:root body.nocturne-app.calm #mic .mic-turtle{width:34px;height:26px;display:block;pointer-events:none}
+html:root body.nocturne-app.calm #mic .mic-turtle svg{width:100%;height:100%;display:block}
+html:root body.nocturne-app.calm #mic:hover .mic-turtle{transform:translateY(-1px)}
+html:root body.nocturne-app.calm #mic .mic-turtle{transition:transform 160ms var(--talby-ease,ease)}
+
+/* ---- Answer-first: the figure, large ------------------------------------------------------ */
+html:root body.nocturne-app.calm .message.assistant .answer-hero{margin:0 0 2px;font-size:calc(clamp(30px,3.2vw,40px) + 2 * var(--refine-step,0px));line-height:1.05;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:#17352d;animation:calm-hero-in 260ms var(--talby-ease,ease) both}
+html:root body.nocturne-app.calm .message.assistant.has-hero .message-text{color:#4b5452;font-size:.95em}
+
+/* ---- One light language (same light as the pill's ring) ---------------------------------- */
+/* Listening: the message box breathes. Working: a thin light runs along the top of the sheet.
+   Done: one warm pulse. Colours: listening green, working violet, done warm gold. */
+html:root body.nocturne-app.calm .composer{transition:box-shadow 240ms var(--talby-ease,ease)}
+html:root body.nocturne-app.calm[data-assistant-state="listening"] .composer{animation:calm-composer-breathe 1.8s ease-in-out infinite}
+html:root body.nocturne-app.calm .conversation::before{content:"";position:absolute;left:24px;right:24px;top:0;height:2px;border-radius:2px;z-index:3;pointer-events:none;opacity:0;
+  background:linear-gradient(90deg,transparent,#8f7ae0 45%,#c5b5f3 55%,transparent);background-size:40% 100%;background-repeat:no-repeat;transition:opacity 200ms ease}
+/* Fluent 2: motion stays on the element in focus. WCAG 2.2.2: automatic movement stops after a few
+   seconds, so after six sweeps (about 8 s) the light rests as a steady glow until the work ends. */
+html:root body.nocturne-app.calm:is([data-assistant-state="thinking"],[data-assistant-state="executing"]) .conversation::before{opacity:1;animation:calm-edge 1.4s ease-in-out 6,calm-rest 400ms ease-out 8.4s forwards}
+html:root body.nocturne-app.calm[data-assistant-state="success"] .conversation{animation:calm-done 700ms ease-out 1}
+@keyframes calm-composer-breathe{0%,100%{box-shadow:0 0 0 1px #2f8f6f33,0 0 0 0 #2f8f6f00}50%{box-shadow:0 0 0 1px #2f8f6f66,0 0 22px 2px #2f8f6f33}}
+@keyframes calm-edge{from{background-position:-40% 0}to{background-position:140% 0}}
+@keyframes calm-rest{to{background-size:100% 100%;background-position:0 0;opacity:.55}}
+@keyframes calm-done{0%{box-shadow:0 0 0 0 #e7b95a00}35%{box-shadow:0 0 0 3px #e7b95a55,0 10px 40px #e7b95a33}100%{box-shadow:0 0 0 0 #e7b95a00}}
+@keyframes calm-hero-in{from{opacity:0;transform:translateY(6px)}}
+
+/* ---- One floating sheet ------------------------------------------------------------------ */
+html:root body.nocturne-app.calm .conversation{border:0;box-shadow:0 1px 2px #1a2b2608,0 24px 64px -24px #1a2b2633}
+html:root body.nocturne-app.calm .composer{border-color:#dfe5e1}
+
+/* ---- Words glide from the pill into the window ------------------------------------------- */
+/* A request that arrived by voice enters from the top centre, where the pill sits. */
+html:root body.nocturne-app.calm .message.user.from-voice{animation:calm-glide 320ms var(--talby-ease,ease) both;transform-origin:50% 0}
+@keyframes calm-glide{from{opacity:0;transform:translate(-12%,-48px) scale(.92)}}
+
+/* ---- Focus mode (Ctrl+.) ----------------------------------------------------------------- */
+html:root body.nocturne-app.calm.focus-mode .rail,html:root body.nocturne-app.calm.focus-mode .composer-footnote{display:none}
+html:root body.nocturne-app.calm.focus-mode .app-frame{grid-template-columns:minmax(0,1fr);max-width:900px}
+
+/* ---- Search results: places first, then conversations ------------------------------------ */
+html:root body.nocturne-app.calm .history-results .place-result{font-weight:600}
+html:root body.nocturne-app.calm .history-results .ask-result{font-style:italic}
+
+/* ---- Night: follows Windows' dark mode ---------------------------------------------------- */
+/* The light theme is built on --shore-* colours, so night swaps the palette instead of patching
+   each element: deep green-black paper, soft ink, the same lagoon accent a little brighter. */
+@media (prefers-color-scheme:dark){
+  html:root body.nocturne-app.calm{
+    --shore-sand:#0e1312;--shore-sand-2:#141a19;--shore-white:#161d1b;
+    --shore-ink:#e8eeeb;--shore-ink-2:#d6dfdb;--shore-ink-3:#c3cec9;--shore-text-2:#b3c0bb;--shore-muted:#93a29c;
+    --shore-line:#26302d;--shore-line-2:#33403c;
+    --shore-lagoon:#3fbfa8;--shore-lagoon-deep:#5fd6c0;--shore-lagoon-soft:#173a33;--shore-lagoon-glow:#3fd0b6;
+    --shore-shadow-1:0 1px 2px #0008,0 0 0 1px #ffffff0d;--shore-shadow-2:0 1px 2px #0008,0 18px 40px -20px #000c;--shore-shadow-3:0 2px 8px #0008,0 36px 72px -28px #000d;
+    background:var(--shore-sand);color:var(--shore-ink);color-scheme:dark}
+  html:root body.nocturne-app.calm .conversation,html:root body.nocturne-app.calm .conversation:has(.welcome:not([hidden])){background:var(--shore-white);box-shadow:var(--shore-shadow-3)}
+  html:root body.nocturne-app.calm .composer{background:#1b2321;border-color:var(--shore-line-2)}
+  html:root body.nocturne-app.calm .composer input{color:var(--shore-ink)}
+  html:root body.nocturne-app.calm .message.assistant .answer-hero{color:#bfe8d6}
+  html:root body.nocturne-app.calm .message.assistant.has-hero .message-text{color:var(--shore-text-2)}
+  html:root body.nocturne-app.calm .home-wordmark{filter:invert(1) brightness(1.6)}
+  html:root body.nocturne-app.calm #messages .message.user .message-text{background:#253230;color:var(--shore-ink)}
+  html:root body.nocturne-app.calm #action-moment :is(.moment-clock,.moment-copy b,.moment-copy strong,.moment-title){color:var(--shore-ink)}
+  html:root body.nocturne-app.calm .round.dark{background:var(--shore-ink);color:#0e1312}
+  html:root body.nocturne-app.calm :is(.action-moment,.action-panel,.plan-review){background:#1b2321;color:var(--shore-ink);border-color:var(--shore-line-2)}
+  html:root body.nocturne-app.calm .action-moment :is(button,.secondary-button){background:transparent;color:var(--shore-ink);border-color:var(--shore-line-2)}
+}
+
+/* ---- Reduced motion and high contrast ----------------------------------------------------- */
+@media (prefers-reduced-motion:reduce){
+  html:root body.nocturne-app.calm :is(.composer,.conversation,.conversation::before,.message.user.from-voice,.answer-hero){animation:none!important}
+}
+html:root[data-motion=reduce] body.nocturne-app.calm :is(.composer,.conversation,.message.user.from-voice,.answer-hero){animation:none}
+html:root body.nocturne-app.calm .welcome-hint{margin-top:18px;font-size:calc(13px + var(--refine-step,0px));color:var(--shore-muted,#6b7670)}
+html:root body.nocturne-app.calm .welcome-hint kbd{font:inherit;font-weight:600;padding:1px 6px;border-radius:6px;border:1px solid var(--shore-line-2,#d6cec1)}
+html:root[data-motion=reduce] body.nocturne-app.calm .conversation::before{animation:none}
+@media (forced-colors:active){
+  html:root body.nocturne-app.calm .conversation::before{display:none}
+  html:root body.nocturne-app.calm .message.assistant .answer-hero{color:CanvasText}
+  html:root body.nocturne-app.calm #mic .mic-turtle{forced-color-adjust:auto}
+}

@@ -45,7 +45,7 @@
   }
   class TurtleMotion {
     constructor(el){
-      this.el=el;this.stage=el.closest('.companion-area,.pill-mascot-button')||el;
+      this.el=el;this.stage=el.closest('.companion-area,.pill-mascot-button,.mic-button')||el;
       this.state=el.dataset.state||'idle';this.action=el.dataset.action||'idle';this.visible=true;this.audio=0;this.level=0;this.quiet=el.dataset.quiet==='true';this.wakeUntil=performance.now()+1100;this.styles=Object.create(null);
       this.pointer={x:0,y:0,inside:false};this.lastReaction=performance.now();this.reaction='arrival';this.blinkAt=performance.now()+3600;this.blinkStart=-1;this.phase=0;this.sample=[];this.debug=location.search.includes('motion-debug=1');
       this.pose=Object.fromEntries(['head','headX','headY','lean','bodyY','bodyScale','gazeX','gazeY','front','back','far','shell'].map(name=>[name,{x:name==='bodyScale'?1:0,v:0}]));

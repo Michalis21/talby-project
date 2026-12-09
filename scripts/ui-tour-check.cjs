@@ -25,7 +25,7 @@ const shots=process.env.TALBY_SHOTS;if(shots)fs.mkdirSync(shots,{recursive:true}
 
 // Every main screen reachable from the window: id of the control that opens it, and the dialog title it must show.
 const SCREENS=[
-  ['search','Find a conversation'],['explore','Commands'],['apps','Quick actions'],['history','Your conversations'],
+  ['search','Search Talby'],['explore','Commands'],['apps','Quick actions'],['history','Your conversations'],
   ['memory-button','Personal memory'],['extensions-button','Extensions'],['settings-button','Settings'],['brand','About Talby'],
   ['provider-button',/^Talby/],['intelligence-chip','Intelligence'],['calendar-tool','Calendar'],['timer-tool',/Timer/]];
 // Copy that must never reach a release screen.
@@ -59,7 +59,9 @@ async function check(name,fn){if(only&&!name.includes(only))return;const started
     await p.goto(app);await p.waitForFunction(()=>!document.body.classList.contains('booting'),null,{timeout:8000});
     if(situation.offline){await context.setOffline(true);await p.waitForFunction(()=>!document.getElementById('app-notice').hidden);}
     return p;};
-  const openScreen=async(p,id)=>{await p.click('#'+id);await p.waitForFunction(()=>document.getElementById('modal').open,null,{timeout:4000});await p.waitForTimeout(500);};
+  // Calm layout: screens whose rail or panel button left the screen open through Ctrl+K; the hidden
+  // button keeps the same handler, so clicking it in the page tests that screen exactly as before.
+  const openScreen=async(p,id)=>{if(await p.isVisible('#'+id))await p.click('#'+id);else await p.evaluate(id=>document.getElementById(id).click(),id);await p.waitForFunction(()=>document.getElementById('modal').open,null,{timeout:4000});await p.waitForTimeout(500);};
   const axe=async(p,selector)=>{
     if(!(await p.evaluate(()=>!!window.axe)))await p.addScriptTag({content:axeSource});
     const r=await p.evaluate(async sel=>{const out=await window.axe.run(sel?document.querySelector(sel):document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']},resultTypes:['violations']});
@@ -77,6 +79,57 @@ async function check(name,fn){if(only&&!name.includes(only))return;const started
     if(name==='offline')assert.match(await p.textContent('#app-notice-text'),/offline/);
     assert.deepEqual(await axe(p),[]);
     if(shots)await p.screenshot({path:path.join(shots,`workspace-${name}.png`)});
+    assert.deepEqual(p.errors,[]);await p.context().close();
+  });
+
+  // 1b. Calm layout (9 Dec 2026): few controls, night look, one search for everything, focus mode.
+  const visibleControls=p=>p.evaluate(()=>[...document.querySelectorAll('button,a[href],input,[role=button]')].filter(e=>{const r=e.getClientRects();if(!r.length||!r[0].width)return false;const s=getComputedStyle(e);return s.visibility!=='hidden'&&+s.opacity>0;}).length);
+  await check('calm window shows at most 12 controls and no side panel',async()=>{
+    const p=await open(SITUATIONS.data);await p.waitForTimeout(400);
+    const n=await visibleControls(p);assert.ok(n<=12,`${n} visible controls`);
+    assert.equal(await p.isVisible('#assistant-sidebar'),false);
+    assert.deepEqual(p.errors,[]);await p.context().close();
+  });
+  await check('night look follows Windows dark mode with no accessibility violations',async()=>{
+    const context=await browser.newContext({viewport:{width:1280,height:800},colorScheme:'dark',bypassCSP:true});const p=await context.newPage();p.errors=[];p.on('pageerror',e=>p.errors.push(e.message));
+    await p.addInitScript(seed);await p.goto(app);await p.waitForFunction(()=>!document.body.classList.contains('booting'));await p.waitForTimeout(500);
+    const bg=await p.$eval('.conversation',e=>getComputedStyle(e).backgroundColor);
+    const [r,g,b]=bg.match(/\d+/g).map(Number);assert.ok(r+g+b<120,`sheet is not dark: ${bg}`);
+    assert.deepEqual(await axe(p),[]);
+    if(shots)await p.screenshot({path:path.join(shots,'workspace-night.png')});
+    assert.deepEqual(p.errors,[]);await context.close();
+  });
+  await check('Ctrl+K finds tools, settings and conversations, and offers to ask Talby',async()=>{
+    const p=await open(SITUATIONS.data);await p.keyboard.press('Control+k');
+    await p.waitForFunction(()=>document.getElementById('modal').open&&document.getElementById('modal-title').textContent==='Search Talby');
+    const empty=await p.$$eval('#dialog-history .place-result',n=>n.length);assert.ok(empty>=12,`an empty search lists every place (${empty})`);
+    await p.fill('#search-conversations','timer');await p.waitForTimeout(150);
+    assert.deepEqual(await p.$$eval('#dialog-history button',n=>n.map(b=>b.textContent)),['Timers','Timer']);
+    await p.press('#search-conversations','Enter');await p.waitForFunction(()=>/Timer/.test(document.getElementById('modal-title').textContent));
+    await p.keyboard.press('Escape');await p.keyboard.press('Control+k');await p.waitForFunction(()=>document.getElementById('modal').open);
+    await p.fill('#search-conversations','dark');await p.waitForTimeout(150);
+    assert.deepEqual(await p.$$eval('#dialog-history button',n=>n.map(b=>b.textContent)),['Ask Talby: “dark”']);
+    assert.match(await p.textContent('#history-result-count'),/Press Enter to ask Talby/);
+    assert.deepEqual(await axe(p,'#modal'),[]);
+    if(shots)await p.screenshot({path:path.join(shots,'search-everything.png')});
+    assert.deepEqual(p.errors,[]);await p.context().close();
+  });
+  await check('Ctrl+. focus mode hides everything but the conversation, and is remembered',async()=>{
+    const p=await open(SITUATIONS.data);await p.locator('#thread').focus();await p.keyboard.press('Control+.');
+    assert.equal(await p.isVisible('.rail'),false);assert.equal(await p.isVisible('#command'),true);
+    await p.reload();await p.waitForFunction(()=>!document.body.classList.contains('booting'));
+    assert.equal(await p.evaluate(()=>document.body.classList.contains('focus-mode')),true,'focus mode is remembered');
+    await p.locator('#thread').focus();await p.keyboard.press('Control+.');assert.equal(await p.isVisible('.rail'),true);
+    assert.deepEqual(p.errors,[]);await p.context().close();
+  });
+  await check('a quick answer shows its figure large, and screen readers hear the sentence once',async()=>{
+    const p=await open({init:()=>{const t=Date.now(),id='c1',messages=[{id:'m1',role:'user',text:'What is 3/4 as a percentage?',time:t},{id:'m2',role:'assistant',text:'3/4 is 75%.',kind:'calculation',route:'local',doneMs:31,time:t}];
+      localStorage.setItem('talby-preview-v1',JSON.stringify({state:'idle',message:'Ready',mic:{state:'off',message:'',level:0},settings:{language:'auto'},chats:[{id,title:'Maths',created:t,count:2,messages}],active:id,messages,timers:[],files:[]}));}});
+    assert.equal(await p.textContent('.message.assistant .answer-hero'),'75%');
+    assert.equal(await p.getAttribute('.message.assistant .answer-hero','aria-hidden'),'true');
+    const size=await p.$eval('.message.assistant .answer-hero',e=>parseFloat(getComputedStyle(e).fontSize));assert.ok(size>=28,`figure is ${size}px`);
+    assert.deepEqual(await axe(p),[]);
+    if(shots)await p.screenshot({path:path.join(shots,'answer-first.png')});
     assert.deepEqual(p.errors,[]);await p.context().close();
   });
 
@@ -144,9 +197,11 @@ async function check(name,fn){if(only&&!name.includes(only))return;const started
       assert.equal(await p.$eval('#hero-mascot',m=>m.dataset.state),state);
       assert.equal(await p.textContent('#mascot-bubble'),words);
       assert.equal(await p.getAttribute('#hero-mascot','aria-label'),'Talby turtle. '+words);
-      const style=await p.$eval('#hero-mascot',m=>{const s=getComputedStyle(m),parts=[s.filter,s.boxShadow,s.backgroundImage,s.borderColor,s.opacity];for(const el of m.querySelectorAll('*')){const c=getComputedStyle(el);parts.push(c.display,c.visibility,c.transform,c.fill,c.stroke,c.backgroundColor,c.filter,c.opacity,c.animationName);}return parts.join('|');});
+      // The visible turtle is the one in the voice button (calm layout); it must look different in every state.
+      assert.equal(await p.$eval('#mic .mic-turtle',m=>m.dataset.state),state);
+      const style=await p.$eval('#mic .mic-turtle',m=>{const s=getComputedStyle(m),parts=[s.filter,s.boxShadow,s.backgroundImage,s.borderColor,s.opacity];for(const el of m.querySelectorAll('*')){const c=getComputedStyle(el);parts.push(c.display,c.visibility,c.transform,c.fill,c.stroke,c.backgroundColor,c.filter,c.opacity,c.animationName);}return parts.join('|');});
       looks[state]=crypto.createHash('sha1').update(style).digest('hex');
-      if(shots)await p.locator('.companion-area').screenshot({path:path.join(shots,`turtle-${state}.png`),animations:'disabled'});
+      if(shots)await p.locator('#mic').screenshot({path:path.join(shots,`turtle-${state}.png`),animations:'disabled'});
     }
     const groups=new Map();for(const [s,h] of Object.entries(looks))groups.set(h,[...(groups.get(h)||[]),s]);
     // Thinking and working may share the “busy” look; everything else must be told apart at a glance.
