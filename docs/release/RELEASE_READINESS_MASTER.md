@@ -1,28 +1,29 @@
 # Talby release-readiness master register
 
-Single source of truth for release readiness. Re-scored 09 December 2026 against Round 23. The CSV next to this file holds the same rows for sorting.
+Single source of truth for release readiness. Re-scored 09 December 2026 against Round 23 verified. The CSV next to this file holds the same rows for sorting.
 
-**350 items.** Verified: 230, Implemented: 77, In progress: 6, Not started: 5, Blocked: 32.
+**350 items.** Verified: 234, Implemented: 73, In progress: 6, Not started: 5, Blocked: 32.
 
 **Readiness score:** 82% overall, 87% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 31, of which Blocked 9 (owner or guardian actions).
 
-**Proven (Verified only):** 66% (230 of 350) overall, 75% (95 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 73% (230 of 316) overall, 83% (95 of 115) for P0.
+**Proven (Verified only):** 67% (234 of 350) overall, 75% (95 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 74% (234 of 316) overall, 83% (95 of 115) for P0.
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
 | P0 | 95 | 19 | 3 | 0 | 9 |
 | P1 | 111 | 37 | 3 | 2 | 4 |
-| P2 | 24 | 21 | 0 | 3 | 19 |
+| P2 | 28 | 17 | 0 | 3 | 19 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
 
 Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.
 
-## Changes in this re-score (Round 23)
+## Changes in this re-score (Round 23 verified)
 
-- CAT-A201: new → Implemented
-- CAT-A202: new → Implemented
-- CAT-A203: new → Implemented
+- CAT-A200: Implemented → Verified
+- CAT-A201: Implemented → Verified
+- CAT-A202: Implemented → Verified
+- CAT-A203: Implemented → Verified
 
 ## Next steps (handoff, 8 Dec 2026)
 
@@ -513,17 +514,17 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A197 | Keep the PC awake for a while (“Keep my PC awake for 2 hours”, “Turn off sleep for an hour”, “Let my PC sleep”), record the screen (“Record my screen”) and say which day a holiday falls on (“When is Christmas?”) | P1 | Verified | Windows CI 9 Dec on cfea8d5 (native smoke, 209/209): “Keep my PC awake for 2 hours” held a real Windows wake request (Electron powerSaveBlocker, read back as started) and “Let my PC sleep” released it. Screen recording and holiday answers are unit-tested only |  | Wake request held and released; recorder opens; holiday weekday right | Low |
 | CAT-A198 | Find the biggest files (“Find large files”, “What is taking up space”) and keep a window above the others (“Pin this window on top”, “Keep Notepad on top”, “Unpin this window”) | P1 | Verified | Windows CI 9 Dec on 5af3519 (native smoke, 210/210): “Keep Notepad on top” set the real Notepad window topmost (WS_EX_TOPMOST read back by the helper) and “Stop keeping Notepad on top” cleared it. “Find large files” is unit-tested only (temporary folders) | Connected folder for large files | Biggest files listed largest first; topmost flag read back | Low |
 | CAT-A199 | A second probe of 98 everyday desktop requests: 56 that went to the AI now act directly. 35 Settings requests open the exact page and say what to click (battery saver, battery use by app, cursor size, Magnifier, Narrator, contrast, refresh rate, HDR, audio output and microphone test, driver updates, Wi-Fi password and forgetting networks, network reset, virus scan and firewall, password/PIN/Windows Hello, adding a user, clipboard sync, backup, Game Bar, file extensions, time zone, keyboard layout, mouse speed, rotation and scale); “Is my PC 64-bit?” and “What is my MAC address?” answer from Windows; “Turn off the timer” now cancels it (it was refused) | P1 | Implemented | src/core/system-controls.cjs, pc-info.cjs, intent.cjs; tests/system-controls.test.cjs, calculator.test.cjs. Windows smoke check added for 64-bit and MAC; Settings pages are unit-tested only (opening Settings would take the foreground on CI) |  | Each phrase routes to a local action, no AI call | Low |
-| CAT-A202 | Caps Lock: “Turn off caps lock”, “Is caps lock on?”, “Why am I typing in capitals?” read and set the real key state, with undo | P2 | Implemented | desktop/native-host/TalbySystemHost.cs (caps-lock action, read back after toggle); src/core/system-controls.cjs; tests/system-controls.test.cjs. Windows smoke check added |  | Reports “still reads on” honestly when Windows blocks the key | Low |
+| CAT-A202 | Caps Lock: “Turn off caps lock”, “Is caps lock on?”, “Why am I typing in capitals?” read and set the real key state, with undo | P2 | Verified | Real app on a fresh Windows profile (.github/workflows/native-smoke.yml, src/main.cjs --smoke-test, CI 9 Dec on ee70129, 215/215 checks): Caps Lock turned on, read back as on, turned off and read back as off through the Windows helper |  | Reports “still reads on” honestly when Windows blocks the key | Low |
 
 ## Action: PC questions
 
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
-| CAT-A200 | Graphics card and battery health (“What graphics card do I have?”, “How healthy is my battery?”): read from Windows’ own tools (Win32_VideoController; powercfg /batteryreport design vs full-charge capacity and cycle count) | P2 | Implemented | src/core/pc-info.cjs (tools run by full System32 path, no shell, 8 s limit); tests/system-controls.test.cjs. Windows smoke check added |  | Real values from this PC; clear message when there is no battery | Low |
-| CAT-A201 | Screen resolution, refresh rate, scaling and number of monitors (“What’s my screen resolution?”, “How many monitors do I have?”) read from the displays Windows reports | P2 | Implemented | src/core/pc-info.cjs; tests/system-controls.test.cjs. Windows smoke check added |  | Real values; points to “Change my screen resolution” | Low |
+| CAT-A200 | Graphics card and battery health (“What graphics card do I have?”, “How healthy is my battery?”): read from Windows’ own tools (Win32_VideoController; powercfg /batteryreport design vs full-charge capacity and cycle count) | P2 | Verified | Real app on a fresh Windows profile (.github/workflows/native-smoke.yml, src/main.cjs --smoke-test, CI 9 Dec on ee70129, 215/215 checks): graphics adapter and driver read via Win32_VideoController; a runner with no battery says so (powercfg fails, Win32_Battery count 0) |  | Real values from this PC; clear message when there is no battery | Low |
+| CAT-A201 | Screen resolution, refresh rate, scaling and number of monitors (“What’s my screen resolution?”, “How many monitors do I have?”) read from the displays Windows reports | P2 | Verified | Real app on a fresh Windows profile (.github/workflows/native-smoke.yml, src/main.cjs --smoke-test, CI 9 Dec on ee70129, 215/215 checks): “What’s my screen resolution?” answered 1024 × 768 at 64 Hz, scaled to 100% from the real display |  | Real values; points to “Change my screen resolution” | Low |
 
 ## Action: Quick answers
 
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
-| CAT-A203 | Instant everyday answers: “How long until Christmas?”/“days until Friday”, tip on a bill (15/18/20% or a given %), splitting a bill, and spelling a word letter by letter | P2 | Implemented | src/core/quick-answers.cjs; tests/everyday-utilities.test.cjs. Windows smoke check added |  | No model call; answers in under 50 ms | Low |
+| CAT-A203 | Instant everyday answers: “How long until Christmas?”/“days until Friday”, tip on a bill (15/18/20% or a given %), splitting a bill, and spelling a word letter by letter | P2 | Verified | Real app on a fresh Windows profile (.github/workflows/native-smoke.yml, src/main.cjs --smoke-test, CI 9 Dec on ee70129, 215/215 checks): countdown to Christmas, tip on $45, splitting 120 four ways and spelling answered in 16 ms for all four |  | No model call; answers in under 50 ms | Low |
