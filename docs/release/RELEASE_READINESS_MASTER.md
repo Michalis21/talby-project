@@ -1,26 +1,26 @@
 # Talby release-readiness master register
 
-Single source of truth for release readiness. Re-scored 09 December 2026 against Round 30: turtle Wave 2 + CSP colour fix. The CSV next to this file holds the same rows for sorting.
+Single source of truth for release readiness. Re-scored 09 December 2026 against CAT-A212 verified on CI. The CSV next to this file holds the same rows for sorting.
 
-**361 items.** Verified: 241, Implemented: 77, In progress: 6, Not started: 5, Blocked: 32.
+**361 items.** Verified: 242, Implemented: 76, In progress: 6, Not started: 5, Blocked: 32.
 
 **Readiness score:** 82% overall, 87% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 31, of which Blocked 9 (owner or guardian actions).
 
-**Proven (Verified only):** 67% (241 of 361) overall, 75% (95 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 74% (241 of 327) overall, 83% (95 of 115) for P0.
+**Proven (Verified only):** 67% (242 of 361) overall, 75% (95 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 74% (242 of 327) overall, 83% (95 of 115) for P0.
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
 | P0 | 95 | 19 | 3 | 0 | 9 |
 | P1 | 115 | 39 | 3 | 2 | 4 |
-| P2 | 31 | 19 | 0 | 3 | 19 |
+| P2 | 32 | 18 | 0 | 3 | 19 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
 
 Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.
 
-## Changes in this re-score (Round 30: turtle Wave 2 + CSP colour fix)
+## Changes in this re-score (CAT-A212 verified on CI)
 
-- CAT-A214: new → Implemented
+- CAT-A212: Implemented → Verified
 
 ## Next steps (handoff, 8 Dec 2026)
 
@@ -563,7 +563,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
-| CAT-A212 | Optional "What should I call you?" on the opening scene (validated in the UI and in onboarding.cjs, 0–40 letters, prefilled from the account first name) used in the finish title; welcome back with choices left when setup resumes; time left on every step; Backspace goes back; typing a name never skips the cold open | P2 | Implemented | src/core/onboarding.cjs name field; src/ui/onboarding.js; tests/intro.test.cjs; electron-dpi 27/27, text-size 7/7, studio 5/5 |  | Name is stored with the local profile only | Low |
+| CAT-A212 | Optional "What should I call you?" on the opening scene (validated in the UI and in onboarding.cjs, 0–40 letters, prefilled from the account first name) used in the finish title; welcome back with choices left when setup resumes; time left on every step; Backspace goes back; typing a name never skips the cold open | P2 | Verified | All CI jobs green on bfb1cce (first-run name, resume line, time left: Windows smoke, Electron studio/DPI/text-size, rendered UI) |  | Name is stored with the local profile only | Low |
 
 ## UX: Turtle reacts like it cares (Wave 1)
 
