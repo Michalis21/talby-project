@@ -18,7 +18,7 @@ function parseSpokenBookmark(text){
   if(/^(?:forget|delete|clear|remove) (?:all )?(?:my )?(?:spoken bookmarks|saved places|saved things|things i saved)$/.test(t))return {type:'help',topic:'bookmark-clear'};
   if(/^(?:show|list) (?:me )?(?:my )?(?:spoken bookmarks|saved places|saved things|things i saved|what i saved)$|^what (?:did i|have i) (?:save|saved|bookmark|bookmarked|ask you to remember)(?: (?:today|this week|recently))?$/.test(t))
     return {type:'help',topic:'bookmark-list'};
-  if((m=t.match(/^where (?:was|did i (?:put|save|leave)) (?:that|the|my) (.{2,48}?)(?: thing| page| one| file| window| doc| document| tab)?(?: i (?:saved|bookmarked|was looking at|had))?$/)||t.match(/^where (?:is|are) (?:that|the|my) (.{2,48}?)(?: thing| page| one| file| window| doc| document| tab)? (?:i|that i) (?:saved|bookmarked|marked)$/))&&!/^(?:file|page|window|tab|thing)$/.test(m[1]))
+  if((m=t.match(/^where (?:was|did i (?:put|save|leave)) (?:that|the|my) (.{2,48}?)(?: thing| page| one| file| window| doc| document| tab)?(?: i (?:saved|bookmarked|was looking at|had))?$/)||t.match(/^where (?:is|are) (?:that|the|my) (.{2,48}?)(?: thing| page| one| file| window| doc| document| tab)? (?:i|that i) (?:saved|bookmarked|marked)$/))&&!/^(?:thing|one)$/.test(m[1]))
     return {type:'help',topic:'bookmark-find',query:m[1]};
   if((m=t.match(/^(?:go back to|bring back|reopen|open) (?:that|the|my) (.{2,48}?) (?:i|that i) (?:saved|bookmarked|marked)$/)))
     return {type:'help',topic:'bookmark-find',query:m[1],go:true};
@@ -62,7 +62,10 @@ function findBookmarks(list,query){
     .filter(x=>x.score>0).sort((x,y)=>y.score-x.score||y.b.at-x.b.at).map(x=>x.b);
 }
 
+// The word to say to find it again: the first distinctive word of its own name.
+const GENERIC=new Set(['window','file','page','untitled','new','tab','document','google','microsoft','home','talby','with','from','your']);
+function cueWord(bookmark){const words=String(bookmark.name||bookmark.title||'').split(/[\s\-–—_|:.,]+/).filter(w=>w.length>=4&&/^[A-Za-z]/.test(w)&&!GENERIC.has(w.toLowerCase()));return (words[0]||bookmark.app||'saved').toLowerCase();}
 function ago(ms,now=Date.now()){const m=Math.round((now-ms)/60000);if(m<1)return 'just now';if(m<60)return `${m} min ago`;const h=Math.round(m/60);if(h<24)return `${h} h ago`;const d=Math.round(h/24);return d===1?'yesterday':`${d} days ago`;}
 function describe(b,now){return `“${b.name||b.title}” in ${b.app}, saved ${ago(b.at,now)}`;}
 
-module.exports={parseSpokenBookmark,coreTitle,appLabel,pageFor,makeBookmark,cleanBookmarks,addBookmark,findBookmarks,describe,BROWSERS,MAX};
+module.exports={cueWord,parseSpokenBookmark,coreTitle,appLabel,pageFor,makeBookmark,cleanBookmarks,addBookmark,findBookmarks,describe,BROWSERS,MAX};

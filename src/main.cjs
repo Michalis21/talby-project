@@ -444,8 +444,8 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       if(intent.topic==='bookmark-save'){const win=await rememberedWindow(signal)();let url=null;
         if(win&&sb.BROWSERS.has(String(win.app||'').toLowerCase().replace(/\.exe$/,''))){try{const now=Date.now();url=sb.pageFor(win.title,(await readHistory({from:now-6*3600000,to:now+60000})).pages);}catch{}}
         const mark=sb.makeBookmark({window:win,name:intent.name,url});persistField('settings',{...db.settings,spokenBookmarks:sb.addBookmark(list,mark)});
-        const cue=(mark.name||mark.title).split(/\s+/).find(w=>w.length>=4&&/^[A-Za-z]/.test(w))||mark.app;
-        return {...complete(`Saved “${mark.name||mark.title}” from ${mark.app}${mark.url?' with its web address':''}. Say “Where was that ${cue.toLowerCase()} thing?” to bring it back.`,'memory'),evidence:{state:'verified',method:'local-state'}};}
+        const cue=sb.cueWord(mark);
+        return {...complete(`Saved “${mark.name||mark.title}” from ${mark.app}${mark.url?' with its web address':''}. Say “Where was that ${cue} thing?” to bring it back.`,'memory'),evidence:{state:'verified',method:'local-state'}};}
       if(intent.topic==='bookmark-clear'){if(!list.length)return complete('There’s nothing saved to forget.','answer');persistField('settings',{...db.settings,spokenBookmarks:[]});return {...complete(`Forgot ${list.length===1?'the one thing':`all ${list.length} things`} you asked me to remember. Say “Undo that” to bring them back.`,'memory'),evidence:{state:'verified',method:'local-state'}};}
       if(intent.topic==='bookmark-list'){if(!list.length)return complete('You haven’t saved anything yet. In any app, say “Remember this” and I’ll keep your place.','answer');return complete(list.slice(-8).reverse().map((b,i)=>`${i+1}. ${sb.describe(b)}`).join('\n')+(list.length>8?`\n…and ${list.length-8} older.`:''),'answer');}
       const hits=sb.findBookmarks(list,intent.query);
@@ -2358,7 +2358,7 @@ app.whenReady().then(async()=>{
         const m=snapshot().moments,shown=await main.webContents.executeJavaScript("({hint:document.getElementById('command').placeholder,fact:document.getElementById('welcome-fact')?.textContent||'',opening:document.getElementById('thread-opening').textContent})");
         const knewBefore=currentChat().sequence||0;await command('How did you know?');const knew=currentChat().messages.filter(m=>m.role==='assistant'&&m.sequence>knewBefore).map(m=>m.text).join(' ');
         assert('“How did you know?” names the signal behind each personal line (task list on this PC) · '+knew.slice(0,90),/Send the invoice to Nikos/.test(knew)&&/task list on this PC/.test(knew));
-        const ask=async q=>{const since=currentChat().sequence||0;await command(q);return currentChat().messages.filter(m=>m.role==='assistant'&&m.sequence>since).map(m=>m.text).join(' ');};// by sequence, never by length: a chat keeps at most 300 messages
+        const ask=async q=>{const since=currentChat().sequence||0;await command(q).catch(()=>{});return currentChat().messages.filter(m=>m.role==='assistant'&&m.sequence>since).map(m=>m.text).join(' ');};// by sequence, never by length: a chat keeps at most 300 messages
         const glass=await ask('What can you see right now?'),meter=await ask('What did you send online this week?'),log=await ask('What did you get wrong this week?');
         assert('Privacy glass, kept-local meter and learning log answer on this PC from real state · '+[glass,meter,log].map(x=>x.slice(0,40)).join(' | '),/Microphone:/.test(glass)&&/Windows:/.test(glass)&&/(?:requests? answered|Nothing to report)/.test(meter)&&/(?:wrong|Nothing went wrong)/.test(log));
         const closed=await ask('Close the day'),carried=await ask('Move them to tomorrow'),moved=db.tasks.find(t=>t.id==='smoke-personal');
