@@ -2418,19 +2418,19 @@ app.whenReady().then(async()=>{
       await command('Remind me in five minutes to drink water');assert('Reminder retains its actual message',snapshot().timers.some(t=>t.label==='drink water'&&t.reminder));
       await command('Cancel all timers');assert('Timer cancellation changes persistent state',snapshot().timers.length===0);
       // Pick the new timer by id: a timer that already rang earlier in the run can still be listed first.
-      const timersBefore=new Set(snapshot().timers.map(t=>t.id));await command('Set a timer for 20 seconds');const interactiveTimer=snapshot().timers.find(t=>!timersBefore.has(t.id)&&!t.fired);const liveTimer=()=>snapshot().timers.find(t=>t.id===interactiveTimer.id);
+      const timersBefore=new Set(snapshot().timers.map(t=>t.id));await command('Set a timer for 90 seconds');const interactiveTimer=snapshot().timers.find(t=>!timersBefore.has(t.id)&&!t.fired);const liveTimer=()=>snapshot().timers.find(t=>t.id===interactiveTimer.id);
       await main.webContents.executeJavaScript(`window.talby.timerControl({id:${JSON.stringify(interactiveTimer.id)},action:'pause'})`);
       const paused=liveTimer(),pausedLeft=paused.remainingMs;await new Promise(resolve=>setTimeout(resolve,1100));
       assert('Native timer IPC pauses the actual persistent timer',paused.paused&&remaining(paused)===pausedLeft&&JSON.parse(fs.readFileSync(dataPath(),'utf8')).timers.find(t=>t.id===interactiveTimer.id)?.paused===true);
       // Hidden windows intentionally suspend visualization updates. Verify the
       // visible renderer against the actual retained duration, not an assumed
-      // zero-latency pause at exactly twenty seconds.
+      // zero-latency pause at exactly ninety seconds. (90 s, not 20: on a slow runner Windows speech can hold the reply long enough for a short timer to ring first.)
       main.show();
       await main.webContents.executeJavaScript('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))');
       const widget=await main.webContents.executeJavaScript(`({clock:document.querySelector('.moment-clock')?.textContent,phase:document.querySelector('#action-moment .action-viz')?.getAttribute('class'),count:window.TalbyActionVisuals.recipes.length,visible:!document.hidden})`);
       const pausedSeconds=Math.ceil(pausedLeft/1000),expectedClock=String(Math.floor(pausedSeconds/60)).padStart(2,'0')+':'+String(pausedSeconds%60).padStart(2,'0');
       report.observations.push({feature:'paused-timer-renderer',remainingMs:pausedLeft,expectedClock,...widget});
-      assert('Native renderer shows paused timer and all 108 visual recipes',pausedLeft>0&&pausedLeft<=20000&&widget.visible&&widget.clock===expectedClock&&widget.phase?.includes('phase-paused')&&widget.count===108);
+      assert('Native renderer shows paused timer and all 108 visual recipes',pausedLeft>0&&pausedLeft<=90000&&widget.visible&&widget.clock===expectedClock&&widget.phase?.includes('phase-paused')&&widget.count===108);
       await main.webContents.executeJavaScript(`window.talby.timerControl({id:${JSON.stringify(interactiveTimer.id)},action:'extend'})`);
       assert('Native timer adds a minute while paused',liveTimer().remainingMs===pausedLeft+60000);
       await main.webContents.executeJavaScript(`window.talby.timerControl({id:${JSON.stringify(interactiveTimer.id)},action:'resume'})`);
