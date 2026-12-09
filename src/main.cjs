@@ -3,7 +3,7 @@ const {app,BrowserWindow,ipcMain,screen,globalShortcut,Tray,Menu,nativeImage,nat
 // Electron 44+ clipboard calls are promises; every clipboard use goes through this async wrapper.
 const {createClipboard}=require('./core/clipboard-io.cjs');const clip=createClipboard(clipboard,{ClipboardItem:require('electron').ClipboardItem,nativeImage});
 const fs=require('node:fs');const path=require('node:path');const {pathToFileURL}=require('node:url');const {spawn}=require('node:child_process');const {randomUUID}=require('node:crypto');const {createInterface}=require('node:readline');
-const {parseIntent,parseOpenTarget,appNames}=require('./core/intent.cjs');const {TaskRuntime,pillBounds,pillView}=require('./core/runtime.cjs');const {externalLink}=require('./core/external-link.cjs');const {Gateway,allowsOnDeviceFallback}=require('./core/gateway.cjs');const serviceConfig=require('./service-config.json');
+const {parseIntent,parseOpenTarget,appNames}=require('./core/intent.cjs');const {liveChip}=require('./core/intent-chip.cjs');const {TaskRuntime,pillBounds,pillView}=require('./core/runtime.cjs');const {externalLink}=require('./core/external-link.cjs');const {Gateway,allowsOnDeviceFallback}=require('./core/gateway.cjs');const serviceConfig=require('./service-config.json');
 const previewBillingKey=process.env.TALBY_PREVIEW_BILLING_KEY;
 delete process.env.TALBY_PREVIEW_BILLING_KEY;
 const {controlSpotify,findSpotify}=require('./core/spotify-media.cjs');
@@ -1573,7 +1573,11 @@ async function deliverRewrite(session,request){
 function audioEvent(event){
   if(!['level','heartbeat'].includes(event.type))scheduleVoiceHealth();
   if(event.type==='wake'&&inputTest)return;
-  if(event.type==='partial'){if(voicePhase==='capturing'||dictation.active){voiceLive={id:event.id,text:event.text};broadcast();}return;}
+  if(event.type==='partial'){if(voicePhase==='capturing'||dictation.active){
+    // Dictation types what was said, so it shows no action chip; a command shows what Talby understood so far.
+    let chip=null;if(!dictation.active){try{chip=liveChip(event.text);}catch{}}
+    voiceLive={id:event.id,text:event.text,stable:Number.isSafeInteger(event.stable)?event.stable:0,chip,pause:voiceLive?.id===event.id?voiceLive.pause:null};broadcast();}return;}
+  if(event.type==='endpoint'){if(voicePhase==='capturing'&&!dictation.active&&voiceLive?.id===event.id){voiceLive={...voiceLive,pause:event.state==='waiting'&&Number.isFinite(event.remaining)?{remaining:event.remaining,at:Date.now()}:null};broadcast();}return;}
   if(['capture-started','capture-resumed','wake','processing','transcript','review','empty','capture-error','error'].includes(event.type))voiceLive=null;
   if(event.type==='level'){mic.level=Math.min(1,Math.max(0,Number(event.level)||0));for(const win of [main,pill])if(win&&!win.isDestroyed())win.webContents.send('talby:level',mic.level);return;}
   if(event.type==='model')return;

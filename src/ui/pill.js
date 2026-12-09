@@ -45,12 +45,16 @@ function writeResponse(text,meta){
   $('pill-response').dataset.revealing=String(!meta.complete);
   $('pill-response').dataset.generating=String(meta.generating);
 }
+const live=window.TalbyLive.create({host:$('pill-live'),words:$('pill-live-words'),chip:$('pill-chip'),ring:$('pill-ring'),reduced:()=>calm()||document.hidden});
+const liveShown=()=>!$('pill-live').hidden;
 const reveal=presenter.createReveal({write:writeResponse,schedule:fn=>requestAnimationFrame(fn),cancel:cancelAnimationFrame,now:()=>performance.now(),reduced:()=>calm()||document.hidden,onSettled:()=>{scheduleSize();acknowledge();}});
 const morph=window.TalbyPillMorph.create({element:pillEl,surface:$('pill-surface'),mascot:$('pill-open'),content:document.querySelector('.pill-content'),requestView:value=>window.talby.pillView?window.talby.pillView(value):Promise.resolve(value),zoom:zoomFactor,reduced:calm,onSettled:()=>{if(currentState&&!disposed)render(currentState);}});
 function desiredWidth(view){
   if(view.compact)return currentMini?Math.max(92,Math.ceil(46+$('pill-mini').getBoundingClientRect().width+30)):92;
   // A card sets its own comfortable width; long or list-like results take the full width.
   if(currentCard)return ['timer','writing','steps','answer','done','define'].includes(currentCard.type)&&(view.text||'').length<60?300:364;
+  // Live words: the pill widens smoothly with what was said, then the oldest words fade at the left.
+  if(view.live&&liveShown())return Math.min(364,Math.max(224,Math.ceil(live.width()/zoomFactor())+104));
   return !view.text?224:view.text.length<42?280:364;
 }
 function scheduleSize(){
@@ -62,7 +66,7 @@ function scheduleSize(){
     const width=Math.min(364,Math.ceil(desiredWidth(currentView)*(currentView.compact?scale:1)));measure.style.width=Math.max(30,width/scale-92)+'px';measure.replaceChildren(renderInline(plannedText));
     const textHeight=plannedText?measure.getBoundingClientRect().height+3:0;
     const contextHeight=$('pill-context').hidden?0:$('pill-context').getBoundingClientRect().height+5;
-    const reserved=Math.max(38,14+document.querySelector('.pill-status').getBoundingClientRect().height+glanceHeight()+textHeight+(plannedHandoff&&(currentView.mode!=='responding'||!plannedText||currentView.response?.status==='interrupted')?32:0)+contextHeight);
+    const reserved=Math.max(38,14+document.querySelector('.pill-status').getBoundingClientRect().height+glanceHeight()+textHeight+(liveShown()?22:0)+(plannedHandoff&&(currentView.mode!=='responding'||!plannedText||currentView.response?.status==='interrupted')?32:0)+contextHeight);
     const height=currentView.compact?Math.ceil(44*scale):Math.min(maxHeight(),Math.max(56,Math.ceil((Math.max(rect.height,reserved)*scale+12)/4)*4));
     const value={mode:currentView.mode,width,height},key=JSON.stringify(value);
     if(key!==lastSize){
@@ -130,7 +134,9 @@ function render(state){
   // Live words change several times a second: mark them, and keep screen readers from announcing each one.
   $('pill-history').dataset.live=String(!!view.live);$('pill-history').setAttribute('aria-busy',String(!!view.live));
   // A card that already shows the list or the sources keeps only its lead sentence as words.
-  const text=suppressPrevious?'':currentCard?.caption!==undefined&&view.mode==='responding'?currentCard.caption:view.text;
+  // Live words have their own line (word by word, with the understood chip); the answer area stays empty meanwhile.
+  live.update(view.live?state.voice.live:null);
+  const text=suppressPrevious||view.live?'':currentCard?.caption!==undefined&&view.mode==='responding'?currentCard.caption:view.text;
   // Context is laid out before fitting the current text. This matters at large
   // text zoom: two review controls must not consume the excerpt's space later.
   const isQuestion=!!view.pending&&!view.preview,isReview=!!view.preview;
@@ -192,6 +198,8 @@ async function speak(){
   catch(error){report(error);}
 }
 $('pill-open').onclick=speak;
+// Tapping the live words sends the request now instead of waiting out the pause.
+$('pill-live').onclick=()=>{if(currentView?.phase==='capturing')window.talby.voiceStop().catch(report);};
 $('pill-close').onclick=()=>currentView?.planReview&&currentView.mode==='approval'&&!currentView.pending&&typeof window.talby.plan==='function'?window.talby.plan({id:currentView.planReview.id,action:'cancel'}).catch(report):currentView?.canCancel?window.talby.cancel().catch(report):dismiss();
 $('pill-handoff').onclick=main;$('pill-glance').onclick=main;$('pill-glance').addEventListener('keydown',event=>{if(event.key==='Enter'&&event.target===$('pill-glance')){event.preventDefault();main();}});$('pill-question').onclick=main;
 $('pill-history').onclick=event=>{const link=event.target.closest('a[data-external]');if(link){event.preventDefault();event.stopPropagation();const url=presenter.safeLink(link.href);if(url)(window.talby.openLink?window.talby.openLink(url):window.talby.show()).catch(report);}else main();};
@@ -201,7 +209,21 @@ $('pill-connect-windows').onclick=()=>window.talby.connectWindows().catch(report
 $('pill-review-main').onclick=()=>{if(currentView?.preview||currentView?.browserApproval||currentView?.policyApproval)(window.talby.reviewApproval?.(currentView.preview?'voice':undefined)||window.talby.show()).catch(report);else main();};$('pill-retry').onclick=speak;$('pill-type-draft').onclick=async()=>{const button=$('pill-type-draft'),t=copy();if(button.disabled||typeof window.talby.dictation!=='function')return;button.disabled=true;button.textContent=t.typedDraft;try{await window.talby.dictation({action:'insert-draft'});}catch(error){button.disabled=false;report(error);}};$('pill-copy-dictation').onclick=async()=>{const button=$('pill-copy-dictation'),t=copy();if(button.disabled||typeof window.talby.dictation!=='function')return;button.disabled=true;try{await window.talby.dictation({action:button.dataset.copy==='original'?'copy-original':'copy-last'});button.textContent=t.copiedDictation;}catch(error){button.disabled=false;report(error);}};
 $('pill-resume-question').onclick=()=>window.talby.clarificationResume().catch(report);
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!event.isComposing&&!event.repeat){event.preventDefault();dismiss();}});
-const unsubscribe=window.talby.subscribe(render);
+// Fast path for live words: a preview arrives several times a second while the person speaks. When nothing
+// but the live words changed, only the word line and the size are updated, not the whole pill.
+let lastShape='';
+function shapeOf(state){
+  const voice=state.voice||{};const last=state.messages?.at?.(-1);
+  return JSON.stringify([state.active,state.state,state.message,state.requestPending,state.activity,voice.phase,voice.preview?.id||null,voice.notice||null,voice.queued,!!voice.live,state.interaction,state.mic?.state,state.mic?.message,state.settings,state.messages?.length,last?.id,last?.status,last?.revision,state.timers?.length,state.plan?.state,state.desktop?.focusRequest?.id||null,state.dictation?.active]);
+}
+function onState(state){
+  const shape=shapeOf(state);
+  if(currentState&&currentView?.live&&state.voice?.live&&shape===lastShape&&!document.hidden){
+    currentState=state;live.update(state.voice.live);scheduleSize();return;
+  }
+  lastShape=shape;render(state);
+}
+const unsubscribe=window.talby.subscribe(onState);
 const unsubscribeLevel=window.talby.subscribeLevel?.(setLevel);
 const unsubscribeMessage=window.talby.subscribeMessage?.(patch=>{
   if(!currentState||patch.conversationId!==currentState.active)return;
@@ -209,7 +231,7 @@ const unsubscribeMessage=window.talby.subscribeMessage?.(patch=>{
   if(!message||message.status!=='streaming'||!Number.isSafeInteger(patch.revision)||patch.revision<=(message.revision||0))return;
   Object.assign(message,patch);render(currentState);
 });
-window.talby.snapshot().then(render).catch(report);
+window.talby.snapshot().then(onState).catch(report);
 function visibility(){document.body.classList.toggle('page-hidden',document.hidden);if(document.hidden){reveal.flush();morph.finish();clearTimeout(sizeTimer);sizeTimer=null;setLevel(0);glance.pause();}else{pillEl.classList.remove('closing');if(currentState)render(currentState);}}
 document.addEventListener('visibilitychange',visibility);
 const onReduced=()=>{if(calm()){reveal.flush();morph.finish();}setLevel(currentState?.mic?.level);};reduced.addEventListener('change',onReduced);
@@ -222,5 +244,5 @@ let densityQuery=null;
 const densityChanged=()=>{densityQuery?.removeEventListener('change',densityChanged);densityQuery=matchMedia('(resolution: '+devicePixelRatio+'dppx)');densityQuery.addEventListener('change',densityChanged);onResize();};
 densityChanged();
 pillEl.addEventListener('mouseenter',()=>window.talby.pointer?.(true).catch(report));pillEl.addEventListener('mouseleave',()=>window.talby.pointer?.(false).catch(report));
-addEventListener('pagehide',()=>{disposed=true;glance.dispose();clearTimeout(sizeTimer);clearTimeout(waveDecay);morph.dispose();reveal.dispose();observer.disconnect();densityQuery?.removeEventListener('change',densityChanged);removeEventListener('resize',onResize);window.visualViewport?.removeEventListener('resize',onResize);unsubscribe?.();unsubscribeLevel?.();unsubscribeMessage?.();reduced.removeEventListener('change',onReduced);document.removeEventListener('visibilitychange',visibility);},{once:true});
+addEventListener('pagehide',()=>{disposed=true;glance.dispose();live.clear();clearTimeout(sizeTimer);clearTimeout(waveDecay);morph.dispose();reveal.dispose();observer.disconnect();densityQuery?.removeEventListener('change',densityChanged);removeEventListener('resize',onResize);window.visualViewport?.removeEventListener('resize',onResize);unsubscribe?.();unsubscribeLevel?.();unsubscribeMessage?.();reduced.removeEventListener('change',onReduced);document.removeEventListener('visibilitychange',visibility);},{once:true});
 

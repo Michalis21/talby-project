@@ -1,0 +1,66 @@
+'use strict';
+// The pill's live "understood" chip: while the person is still speaking, the words heard so far are
+// read with the same instant command reader, and a recognised action is shown as a short label
+// ("Timer · 10 min"). Display only: nothing runs until the final transcript of the whole capture,
+// which is read again from scratch. Requests for the AI, questions back and refusals show no chip.
+const {interpretRequest}=require('./request-routing.cjs');
+
+const cap=(s,n=34)=>{s=String(s||'').replace(/\s+/g,' ').trim();return s.length>n?s.slice(0,n-1).trimEnd()+'…':s;};
+const title=s=>String(s||'').replace(/(^|[\s-])\p{Ll}/gu,c=>c.toUpperCase());
+function duration(seconds){
+  const s=Math.round(seconds);if(s<60)return s+' s';
+  const h=Math.floor(s/3600),m=Math.round(s%3600/60);
+  return h?(m?`${h} h ${m} min`:`${h} h`):`${m} min`;
+}
+const MEDIA={'play-pause':'Play or pause',pause:'Pause',play:'Play',next:'Next track',previous:'Previous track',stop:'Stop'};
+const WINDOW={minimize:'Minimise',maximize:'Maximise',close:'Close',focus:'Switch to',restore:'Restore',pin:'Keep on top',unpin:'Stop keeping on top',snap:'Snap'};
+
+// action → {icon, label} or null. icon is a short name the pill maps to a glyph.
+function chipFor(action){
+  if(!action||typeof action!=='object')return null;
+  switch(action.type){
+    case 'timer':{
+      const alarm=/^Alarm \((\d{2}:\d{2})\)$/.exec(action.label||'');
+      if(alarm)return {icon:'alarm',label:'Alarm · '+alarm[1]};
+      return {icon:'timer',label:(action.label?'Reminder · ':'Timer · ')+duration(action.seconds)+(action.label?': '+cap(action.label,18):'')};
+    }
+    case 'timer-cancel':return {icon:'timer',label:action.all?'Cancel all timers':'Cancel timer'};
+    case 'timer-list':return {icon:'timer',label:'Show timers'};
+    case 'stopwatch':return {icon:'timer',label:'Stopwatch · '+action.op};
+    case 'app':case 'start-app':return {icon:'open',label:'Open '+cap(title(action.target||action.name),26)};
+    case 'calculation':return typeof action.result==='string'&&action.result.length<=48?{icon:'answer',label:cap(action.result,48)}:{icon:'answer',label:'Quick answer'};
+    case 'weather':return {icon:'weather',label:'Weather'+(action.place?' · '+cap(action.place,16):'')+(action.day&&action.day!=='today'?' · '+action.day:'')};
+    case 'media':return {icon:'media',label:MEDIA[action.key]||'Media'};
+    case 'now-playing':return {icon:'media',label:'What’s playing'};
+    case 'search':return {icon:'search',label:'Search “'+cap(action.query,22)+'”'};
+    case 'address':return {icon:'open',label:'Go to '+cap(action.host,24)};
+    case 'screenshot':return {icon:'capture',label:action.target==='window'?'Screenshot · window':'Screenshot'};
+    case 'window':return {icon:'window',label:(WINDOW[action.op]||'Window')+(action.app&&action.app!=='this'?' '+cap(title(action.app),18):'')};
+    case 'show-desktop':return {icon:'window',label:'Show desktop'};
+    case 'task':return {icon:'list',label:action.op==='add'&&action.title?'Add “'+cap(action.title,20)+'”':'Your list'};
+    case 'define':return {icon:'answer',label:'Define “'+cap(action.word,20)+'”'};
+    case 'research':return {icon:'search',label:'Research · '+cap(action.topic,22)};
+    case 'calendar':return {icon:'calendar',label:action.op==='add'?'Add to calendar':'Calendar'+(action.span?' · '+action.span:'')};
+    case 'files':return {icon:'list',label:action.query?'Find “'+cap(action.query,20)+'”':'Files'};
+    case 'clipboard':return {icon:'list',label:'Clipboard'};
+    case 'recycle-bin':return {icon:'list',label:action.op==='empty'?'Empty Recycle Bin':'Recycle Bin'};
+    case 'power':return {icon:'system',label:{restart:'Restart',shutdown:'Shut down',cancel:'Cancel shutdown',sleep:'Sleep'}[action.op]||'Power'};
+    case 'undo':return {icon:'system',label:'Undo'};
+    case 'listen':return {icon:'system',label:'Listen'};
+    case 'mic-off':return {icon:'system',label:'Microphone off'};
+    case 'system':{
+      try{const {describeControl}=require('./system-controls.cjs');const text=describeControl(action);if(typeof text==='string'&&text)return {icon:'system',label:cap(text,34)};}catch{}
+      return {icon:'system',label:'Computer setting'};
+    }
+    case 'plan':return Array.isArray(action.steps)&&action.steps.length>1?{icon:'list',label:action.steps.length+' steps'}:null;
+    default:return null;
+  }
+}
+// Live words → chip. Two words at least, so "set" or "open" alone shows nothing.
+function liveChip(text){
+  if(typeof text!=='string')return null;
+  const words=text.trim().split(/\s+/).filter(Boolean);
+  if(words.length<2||text.length>280)return null;
+  try{return chipFor(interpretRequest(text));}catch{return null;}
+}
+module.exports={chipFor,liveChip,duration};

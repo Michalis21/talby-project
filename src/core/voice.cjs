@@ -157,7 +157,9 @@ class VoiceService extends EventEmitter {
         if(!this.ready||this.expectedControl||!validId(event.id)||this.seen.has(event.id))return;this.currentUtterance=event.id;
       }
       // Live words while speaking: display only, current capture only. They never reach command parsing.
-      if(event.type==='partial'){const text=typeof event.text==='string'?event.text.replace(/\s+/g,' ').trim():'';if(text&&this.currentUtterance&&event.id===this.currentUtterance&&!this.expectedControl&&this.stage==='capture')this.emit('update',{type:'partial',id:event.id,text:text.slice(-280)});return;}
+      if(event.type==='partial'){const text=typeof event.text==='string'?event.text.replace(/\s+/g,' ').trim():'';if(text&&this.currentUtterance&&event.id===this.currentUtterance&&!this.expectedControl&&this.stage==='capture'){const shown=text.slice(-280),stable=Number.isSafeInteger(event.stable_chars)?Math.max(0,Math.min(shown.length,event.stable_chars-(text.length-shown.length))):0;this.emit('update',{type:'partial',id:event.id,text:shown,stable});}return;}
+      // The pause before Talby acts (display only): "waiting" with the seconds left, or "speaking" again.
+      if(event.type==='endpoint'){if(this.currentUtterance&&event.id===this.currentUtterance&&!this.expectedControl&&this.stage==='capture'&&['waiting','speaking'].includes(event.state)){const remaining=Number(event.remaining);this.emit('update',{type:'endpoint',id:event.id,state:event.state,...(event.state==='waiting'&&Number.isFinite(remaining)?{remaining:Math.max(0,Math.min(3,remaining))}:{})});}return;}
       if(['capture-resumed','processing','transcript','review','empty','capture-error'].includes(event.type)&&(!this.currentUtterance||event.id!==this.currentUtterance||this.expectedControl))return;
       if(event.type==='capture-resumed'&&(this.stage!=='transcribing'||event.reason!=='awaiting-command'))return;
       if(['transcript','review'].includes(event.type)){

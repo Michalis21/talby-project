@@ -1,27 +1,26 @@
 # Talby release-readiness master register
 
-Single source of truth for release readiness. Re-scored 09 December 2026 against Round 25. The CSV next to this file holds the same rows for sorting.
+Single source of truth for release readiness. Re-scored 09 December 2026 against Pill live words. The CSV next to this file holds the same rows for sorting.
 
-**352 items.** Verified: 235, Implemented: 74, In progress: 6, Not started: 5, Blocked: 32.
+**353 items.** Verified: 235, Implemented: 75, In progress: 6, Not started: 5, Blocked: 32.
 
 **Readiness score:** 82% overall, 87% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 31, of which Blocked 9 (owner or guardian actions).
 
-**Proven (Verified only):** 67% (235 of 352) overall, 75% (95 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 74% (235 of 318) overall, 83% (95 of 115) for P0.
+**Proven (Verified only):** 67% (235 of 353) overall, 75% (95 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 74% (235 of 319) overall, 83% (95 of 115) for P0.
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
 | P0 | 95 | 19 | 3 | 0 | 9 |
-| P1 | 111 | 37 | 3 | 2 | 4 |
+| P1 | 111 | 38 | 3 | 2 | 4 |
 | P2 | 29 | 18 | 0 | 3 | 19 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
 
 Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.
 
-## Changes in this re-score (Round 25)
+## Changes in this re-score (Pill live words)
 
-- CAT-A204: Implemented → Verified
-- CAT-A205: new → Implemented
+- CAT-A206: new → Implemented
 
 ## Next steps (handoff, 8 Dec 2026)
 
@@ -528,3 +527,9 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A203 | Instant everyday answers: “How long until Christmas?”/“days until Friday”, tip on a bill (15/18/20% or a given %), splitting a bill, and spelling a word letter by letter | P2 | Verified | Real app on a fresh Windows profile (.github/workflows/native-smoke.yml, src/main.cjs --smoke-test, CI 9 Dec on ee70129, 215/215 checks): countdown to Christmas, tip on $45, splitting 120 four ways and spelling answered in 16 ms for all four |  | No model call; answers in under 50 ms | Low |
 | CAT-A204 | More instant answers worked out on this PC: ISO week number, leap years, days in a month or left in the year, “what’s the date next Friday”, time difference with a city, moon phase and next full moon, a strong random password (crypto, all four character kinds), and “What’s my username?” | P2 | Verified | Real app on a fresh Windows profile (.github/workflows/native-smoke.yml, src/main.cjs --smoke-test, CI 9 Dec on d6375df, 216/216 checks): week number, leap year, New York time difference, moon phase, a 16-character password and the Windows user name answered in 21 ms for five |  | Password warns that the chat keeps it until deleted | Low |
 | CAT-A205 | Shop and school maths without a model: “25% off 80”, “add 24% VAT to 100”, “what percentage is 30 of 120”, rounding, primes, factorials, binary/hex, Roman numerals both ways, BMI with the WHO band, feet-and-inches, kitchen and time units, “what year is it”, age from a birth date, days since a date, “what time will it be in 3 hours” | P2 | Implemented | src/core/quick-answers.cjs; tests/everyday-utilities.test.cjs. Windows smoke check added |  | BMI says it is a rough guide | Low |
+
+## UX: Voice pill
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A206 | Live pill while speaking: words fade in one by one on a single line that grows, the oldest fade at the left edge, words still settling are lighter, a chip shows what Talby understood so far (“Timer · 10 min”), a ring traces the pill during the pause before it acts (tap the words to send now), and on completion the words lift away and the chip turns into a tick | P1 | Implemented | src/ui/pill-live.js, pill-live.css, src/core/intent-chip.cjs, audio/worker.py endpoint events; tests/pill-live.test.cjs; scripts/pill-glance-check.cjs (rendered: 10 live checks, live update median 1.3 ms vs 1.7 ms before) |  | Reduced motion: no animation; screen readers hear only the final sentence | Low |
