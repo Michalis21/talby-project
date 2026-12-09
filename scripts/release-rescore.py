@@ -33,7 +33,6 @@ OVR={ # id: (status, evidence)
  'PKG-006':('Implemented','scripts/nsis/installer.nsh uninstall note says data was kept and where; deleteAppDataOnUninstall false; tests/installer-uninstall-note.test.cjs (r6.7). Needs Windows uninstall run'),
  'OPS-001':('Implemented','About > Send feedback: redacted preview, copy/save/email to librys2026@gmail.com; tests/feedback-and-packaging.test.cjs; UI check'),
  'UX-008':('Implemented','r6.6 ui-states patch: empty, loading, error and offline states; scripts/ui-states-check.cjs 3/3'),
- 'UX-011':('Implemented','r6.6 removed leftover placeholder copy; UI check 35/35 on r6.7. Needs a final read-through on the PC'),
  'VOICE-013':('Implemented','r6.2 voice patch: headset change recovery with tests. Needs a real unplug test on the PC'),
  'WIN-003':('Implemented','scripts/electron-dpi-check.cjs: real app at 125/150/200% scaling, 27/27 on r6.7 (simulated display). Needs a real high-DPI laptop'),
  'WEB-005':('Implemented','server/backup.cjs restore: verifies backup and copy first, keeps the live db as .before-restore-<time>; tests/gateway-restore-drill.test.cjs (2). Needs a drill on the hosted gateway'),

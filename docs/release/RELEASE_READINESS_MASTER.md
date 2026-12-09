@@ -1,16 +1,16 @@
 # Talby release-readiness master register
 
-Single source of truth for release readiness. Re-scored 09 December 2026 against UX-011 verified; ACT-003 honest gaps. The CSV next to this file holds the same rows for sorting.
+Single source of truth for release readiness. Re-scored 09 December 2026 against UX-011 verified. The CSV next to this file holds the same rows for sorting.
 
-**362 items.** Verified: 242, Implemented: 77, In progress: 6, Not started: 5, Blocked: 32.
+**362 items.** Verified: 243, Implemented: 76, In progress: 6, Not started: 5, Blocked: 32.
 
-**Readiness score:** 82% overall, 87% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 31, of which Blocked 9 (owner or guardian actions).
+**Readiness score:** 82% overall, 87% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 30, of which Blocked 9 (owner or guardian actions).
 
-**Proven (Verified only):** 67% (242 of 362) overall, 75% (95 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 74% (242 of 328) overall, 83% (95 of 115) for P0.
+**Proven (Verified only):** 67% (243 of 362) overall, 76% (96 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 74% (243 of 328) overall, 83% (96 of 115) for P0.
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
-| P0 | 95 | 19 | 3 | 0 | 9 |
+| P0 | 96 | 18 | 3 | 0 | 9 |
 | P1 | 115 | 39 | 3 | 2 | 4 |
 | P2 | 32 | 19 | 0 | 3 | 19 |
 
@@ -18,8 +18,9 @@ Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **C
 
 Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.
 
-## Changes in this re-score (UX-011 verified; ACT-003 honest gaps)
+## Changes in this re-score (UX-011 verified)
 
+- UX-011: Implemented → Verified
 
 ## Next steps (handoff, 8 Dec 2026)
 
@@ -216,7 +217,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | UX-008 | Empty, loading, offline and error states for every main screen | P1 | Implemented | r6.6 ui-states patch: empty, loading, error and offline states; scripts/ui-states-check.cjs 3/3 |  | Inventory with screenshots | Dead ends |
 | UX-009 | Website: simulator, menu, FAQ, 404 work at 1280 and 390 | P1 | Verified | T: UI checks website |  | Evidence recorded as described |  |
 | UX-010 | Figma file mirrors the shipped design system | P2 | Blocked | CONN: Figma seat is View on a Starter team; cannot create or edit files | Owner upgrades seat | Tokens and screens in Figma | Design drift |
-| UX-011 | No placeholder copy or broken buttons in release screens | P0 | Implemented | r6.6 removed leftover placeholder copy; UI check 35/35 on r6.7. Needs a final read-through on the PC |  | Final sweep | Unprofessional |
+| UX-011 | No placeholder copy or broken buttons in release screens | P0 | Verified | Automated release sweep tests/ux-copy-sweep.test.cjs: no placeholder copy in any window, pill or dialog source or main-process reply, every button in the window and pill wired to a handler; rendered tour 83/83 and interface 35/35 on every UI change |  | Final sweep | Unprofessional |
 
 ## Website & hosting
 
