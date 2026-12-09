@@ -77,7 +77,18 @@ function prefersShort(chats,now){
   return n>=2?{key:'short',kind:'short',line:'You like short answers, so Talby keeps them brief.',why:`You asked for shorter answers ${n} times in the last 30 days.`}:null;
 }
 
-function personalContext({now=Date.now(),tasks=[],reminders=[],timers=[],chats=[],name='',shortcut='',native=true,forgotten=[]}={}){
+// First-run examples from apps actually installed on this PC (Windows Start menu names), never a stock list.
+const STARTER_APPS=[['spotify','Spotify'],['google chrome','Chrome'],['microsoft teams','Teams'],['teams','Teams'],['visual studio code','VS Code'],['word','Word'],['excel','Excel'],['powerpoint','PowerPoint'],['outlook','Outlook'],['discord','Discord'],['slack','Slack'],['zoom','Zoom'],['whatsapp','WhatsApp'],['steam','Steam'],['figma','Figma'],['photoshop','Photoshop'],['obs studio','OBS Studio']];
+function installedStarters(apps){
+  const names=new Set((Array.isArray(apps)?apps:[]).map(a=>String(a||'').toLowerCase().replace(/^(?:microsoft|adobe) /,'').replace(/ \(.*\)$/,'').replace(/ \d{4}$/,'').trim()).filter(Boolean));
+  const found=[];for(const [start,label] of STARTER_APPS)if((names.has(start)||names.has(start.replace(/^(?:microsoft|google) /,'')))&&!found.includes(label))found.push(label);
+  if(!found.length)return [];
+  const out=[{key:'starter:open '+found[0].toLowerCase(),say:`Open ${found[0]}`,result:'Windows opens it.',why:`${found[0]} is installed on this PC (Windows Start menu).`},
+    {key:'starter:timer',say:'Set a timer for 25 minutes',result:'A countdown starts right away.',why:'Works on every PC, offline.'}];
+  if(found[1])out.push({key:'starter:open '+found[1].toLowerCase(),say:`Open ${found[1]}`,result:'Windows opens it.',why:`${found[1]} is installed on this PC (Windows Start menu).`});
+  return out;
+}
+function personalContext({now=Date.now(),tasks=[],reminders=[],timers=[],chats=[],name='',shortcut='',native=true,forgotten=[],apps=[]}={}){
   const forget=new Set(Array.isArray(forgotten)?forgotten:[]);
   const date=new Date(now),today=isoDay(date),hour=date.getHours();
   const t=openTasks(tasks,today),phrases=ownPhrases(chats,now).filter(p=>!forget.has('say:'+p.say.toLowerCase()));
@@ -121,13 +132,14 @@ function personalContext({now=Date.now(),tasks=[],reminders=[],timers=[],chats=[
   // The first visit of a new day gets up to three facts (the morning page); later visits get one.
   const morning=Boolean(last)&&isoDay(new Date(last))!==today&&hour>=5&&hour<12;
 
-  return {today:todayStats,composerHint,greeting,opening:facts[0]?.line||'',facts:facts.slice(0,3),says,noticed,morning,short:noticed.some(n=>n.kind==='short'),late:hour>=23||hour<5};
+  return {today:todayStats,composerHint,greeting,opening:facts[0]?.line||'',facts:facts.slice(0,3),says,starters:says.length>=2?[]:installedStarters(apps),noticed,morning,short:noticed.some(n=>n.kind==='short'),late:hour>=23||hour<5};
 }
 
 // The answer to "How did you know?": every personal thing Talby is showing, with where it came from.
 function explain(context){
   const c=context||{},lines=[];
   for(const f of c.facts||[])lines.push(`${f.line} ${f.why}`);
+  for(const s of (c.starters||[]).filter(x=>x.key!=='starter:timer'))lines.push(`“${s.say}” is suggested: ${s.why}`);
   for(const s of c.says||[])lines.push(`“${s.say}” is on your opening screen because ${s.why.charAt(0).toLowerCase()+s.why.slice(1)}`);
   for(const n of c.noticed||[])lines.push(`${n.line} ${n.why}`);
   if(!lines.length)return 'Right now I’m not using anything personal: no tasks, timers or habits of yours are shown. What I notice stays on this PC.';
@@ -150,4 +162,4 @@ function closeDay({now=Date.now(),tasks=[],timers=[],reminders=[]}={}){
   out.push('Good night.');
   return out.join('\n');
 }
-module.exports={closeDay,explain,personalContext,ownPhrases,lastActive,routines,prefersShort};
+module.exports={installedStarters,closeDay,explain,personalContext,ownPhrases,lastActive,routines,prefersShort};

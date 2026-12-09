@@ -92,3 +92,12 @@ test('"Close the day" is the day summary and "Start my day" is the briefing, whi
   assert.deepEqual(parseIntent('Start my day'),{type:'briefing'});
   assert.equal(parseIntent('Close Notepad').type,'window');
 });
+test('first-run examples come from apps installed on this PC, and give way to the person’s own phrases',()=>{
+  const {installedStarters,explain}=require('../src/core/personal-context.cjs');
+  const s=installedStarters(['Microsoft Edge','Spotify','Microsoft Word','Google Chrome']);
+  assert.deepEqual(s.map(x=>x.say),['Open Spotify','Set a timer for 25 minutes','Open Chrome']);assert.match(s[0].why,/installed on this PC/);
+  assert.deepEqual(installedStarters(['Notepad','Calculator']),[]);
+  const c=personalContext({now:at('2026-12-10T09:00'),apps:['Spotify','Slack']});assert.deepEqual(c.starters.map(x=>x.say),['Open Spotify','Set a timer for 25 minutes','Open Slack']);
+  assert.match(explain(c),/“Open Spotify” is suggested: Spotify is installed on this PC/);
+  for(const x of c.starters)assert.notEqual(require('../src/core/intent.cjs').parseIntent(x.say).type,'ai',x.say);
+});

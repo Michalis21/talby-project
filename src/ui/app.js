@@ -44,12 +44,12 @@ function updateWelcomePreferences(onboarding){
 }
 // Every line on the opening screen comes from next.moments (src/core/personal-context.cjs): what is
 // true about this person on this PC right now, or nothing. No stock openers, no "Type your message".
-function renderOwnSays(says){
+function renderOwnSays(says,starters){
   const list=document.querySelector('.welcome-says'),title=$('welcome-say-title');if(!list)return;
-  const own=Array.isArray(says)&&says.length>=2?says:null,key=own?JSON.stringify(own.map(x=>[x.say,x.result])):'defaults';
+  const mine=Array.isArray(says)&&says.length>=2,own=mine?says:Array.isArray(starters)&&starters.length>=2?starters:null,key=own?JSON.stringify(own.map(x=>[x.say,x.result])):'defaults';
   if(list.dataset.says===key)return;
   if(!list.dataset.defaults)list.dataset.defaults=list.innerHTML;
-  list.dataset.says=key;setText(title,own?'Your usual':'Try saying');
+  list.dataset.says=key;setText(title,mine?'Your usual':'Try saying');
   if(!own){list.innerHTML=list.dataset.defaults;}
   else list.replaceChildren(...own.map(item=>{
     const li=document.createElement('li'),button=document.createElement('button'),words=document.createElement('span'),result=document.createElement('span');
@@ -74,7 +74,7 @@ function updateChatOpening(next){
   setText(opening,moments.opening||'');opening.title=moments.facts?.[0]?.why||'';opening.hidden=!next.messages.length||!moments.opening;
   const hint=moments.composerHint||(shortcutKeys()?`Ask Talby, or press ${shortcutKeys()} and talk`:'Ask Talby');
   if(commandInput.placeholder!==hint)commandInput.placeholder=hint;
-  renderOwnSays(moments.says);
+  renderOwnSays(moments.says,moments.starters);
 }
 function toast(message){
   setText($('toast'),message);setText($('toast-announcement'),message);$('toast').hidden=false;
