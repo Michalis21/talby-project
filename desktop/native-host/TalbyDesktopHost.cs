@@ -462,6 +462,9 @@ internal static class TalbyDesktopHost {
         // --serve: stay running and answer one request per line (JSON never contains a raw newline),
         // so Talby pays .NET and UI Automation start-up once instead of on every window action.
         if(args.Length==1&&args[0]=="--serve"){
+            // Answer one version request before reading stdin, so the JSON and dispatch code is compiled
+            // while the person is still speaking and the first real request is as quick as the rest.
+            Answer("{\"action\":\"version\"}");
             var output=Console.Out;string line;
             while((line=Console.In.ReadLine())!=null){if(line.Length==0)continue;output.Write(Answer(line));output.Write("\n");output.Flush();}
             return 0;

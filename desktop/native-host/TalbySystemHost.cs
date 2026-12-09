@@ -461,6 +461,9 @@ internal static class TalbySystemHost {
         // --serve: stay running and answer one request per line, so Talby pays process start-up
         // (about 75 ms on Windows) once instead of on every action. Ends when Talby closes stdin.
         if(args.Length==1&&args[0]=="--serve"){
+            // Answer one version request before reading stdin, so the JSON and dispatch code is compiled
+            // while the person is still speaking and the first real request is as quick as the rest.
+            Answer("{\"action\":\"version\"}");
             var output=Console.Out;string line;
             while((line=Console.In.ReadLine())!=null){if(line.Length==0)continue;output.Write(Answer(line));output.Write("\n");output.Flush();}
             return 0;
