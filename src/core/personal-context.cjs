@@ -56,9 +56,31 @@ function openTasks(tasks,today){
 
 function timerName(t){return t.label?clip(t.label,24):`${Math.round((t.seconds||0)/60)||1}-minute`;}
 
-function personalContext({now=Date.now(),tasks=[],reminders=[],timers=[],chats=[],name='',shortcut='',native=true}={}){
+// Requests the person repeats at about the same time of day, on 3+ different days in two weeks.
+function routines(chats,now){
+  const seen=new Map();
+  for(const chat of Array.isArray(chats)?chats:[])for(const m of Array.isArray(chat?.messages)?chat.messages:[]){
+    if(m?.role!=='user'||typeof m.text!=='string'||!Number.isFinite(m.time)||now-m.time>14*DAY)continue;
+    const text=m.text.replace(/\s+/g,' ').trim().replace(/[.!]+$/,'');if(!OFFERABLE.test(text)||PRIVATE.test(text)||text.length>48)continue;
+    const d=new Date(m.time),key=text.toLowerCase()+'@'+d.getHours(),item=seen.get(key)||{text:text[0].toUpperCase()+text.slice(1),hour:d.getHours(),days:new Set()};
+    item.days.add(isoDay(d));seen.set(key,item);
+  }
+  return [...seen.entries()].filter(([,x])=>x.days.size>=3).sort((a,b)=>b[1].days.size-a[1].days.size).slice(0,3).map(([key,x])=>{
+    const h=x.hour%12||12,ampm=x.hour<12?'AM':'PM';
+    return {key:'routine:'+key,kind:'routine',line:`You often say “${x.text}” around ${h} ${ampm}.`,why:`Seen on ${x.days.size} different days in the last 2 weeks.`,say:x.text,hour:x.hour};
+  });
+}
+// Someone who keeps asking for shorter answers gets them without having to find a setting.
+const SHORTER=/^(?:shorter|(?:make it |be |keep it |much )?(?:shorter|brief|briefer)(?: please)?|too long|tl;? ?dr|less detail|fewer words|just the answer)[.!]*$/i;
+function prefersShort(chats,now){
+  let n=0;for(const chat of Array.isArray(chats)?chats:[])for(const m of Array.isArray(chat?.messages)?chat.messages:[])if(m?.role==='user'&&Number.isFinite(m.time)&&now-m.time<=30*DAY&&SHORTER.test(String(m.text||'').trim()))n++;
+  return n>=2?{key:'short',kind:'short',line:'You like short answers, so Talby keeps them brief.',why:`You asked for shorter answers ${n} times in the last 30 days.`}:null;
+}
+
+function personalContext({now=Date.now(),tasks=[],reminders=[],timers=[],chats=[],name='',shortcut='',native=true,forgotten=[]}={}){
+  const forget=new Set(Array.isArray(forgotten)?forgotten:[]);
   const date=new Date(now),today=isoDay(date),hour=date.getHours();
-  const t=openTasks(tasks,today),phrases=ownPhrases(chats,now);
+  const t=openTasks(tasks,today),phrases=ownPhrases(chats,now).filter(p=>!forget.has('say:'+p.say.toLowerCase()));
   const paused=(Array.isArray(timers)?timers:[]).find(x=>x&&x.paused&&!x.fired);
   const nextReminder=(Array.isArray(reminders)?reminders:[]).filter(r=>Number.isFinite(r?.next)&&r.next>now&&r.next-now<=3*HOUR).sort((a,b)=>a.next-b.next)[0];
   const facts=[];
@@ -86,7 +108,7 @@ function personalContext({now=Date.now(),tasks=[],reminders=[],timers=[],chats=[
   }
 
   // "Try saying": the person's own requests once they have some; until then none (the defaults stay).
-  const says=phrases.slice(0,3).map(p=>({say:p.say,result:`You’ve asked this ${p.count} times.`,why:`Your own request, used ${p.count} times in the last 30 days.`}));
+  const says=phrases.slice(0,3).map(p=>({key:'say:'+p.say.toLowerCase(),say:p.say,result:`You’ve asked this ${p.count} times.`,why:`Your own request, used ${p.count} times in the last 30 days.`}));
 
   // Today's real numbers, for the status line instead of a slogan.
   const times=[];
@@ -94,7 +116,21 @@ function personalContext({now=Date.now(),tasks=[],reminders=[],timers=[],chats=[
   times.sort((a,b)=>a-b);
   const todayStats=times.length?{done:times.length,typicalMs:times[Math.floor((times.length-1)/2)]}:null;
 
-  return {today:todayStats,composerHint,greeting,opening:facts[0]?.line||'',facts:facts.slice(0,3),says,late:hour>=23||hour<5};
+  // What Talby has noticed, for "What I know" and "How did you know?": each with its reason and a key to forget it.
+  const noticed=[...routines(chats,now),prefersShort(chats,now)].filter(Boolean).filter(n=>!forget.has(n.key));
+  // The first visit of a new day gets up to three facts (the morning page); later visits get one.
+  const morning=Boolean(last)&&isoDay(new Date(last))!==today&&hour>=5&&hour<12;
+
+  return {today:todayStats,composerHint,greeting,opening:facts[0]?.line||'',facts:facts.slice(0,3),says,noticed,morning,short:noticed.some(n=>n.kind==='short'),late:hour>=23||hour<5};
 }
 
-module.exports={personalContext,ownPhrases,lastActive};
+// The answer to "How did you know?": every personal thing Talby is showing, with where it came from.
+function explain(context){
+  const c=context||{},lines=[];
+  for(const f of c.facts||[])lines.push(`${f.line} ${f.why}`);
+  for(const s of c.says||[])lines.push(`“${s.say}” is on your opening screen because ${s.why.charAt(0).toLowerCase()+s.why.slice(1)}`);
+  for(const n of c.noticed||[])lines.push(`${n.line} ${n.why}`);
+  if(!lines.length)return 'Right now I’m not using anything personal: no tasks, timers or habits of yours are shown. What I notice stays on this PC.';
+  return 'Here’s what I used, all from this PC:\n'+lines.map(l=>'• '+l).join('\n')+'\nTo drop any of it, open What I know and choose Forget.';
+}
+module.exports={explain,personalContext,ownPhrases,lastActive,routines,prefersShort};

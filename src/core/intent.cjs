@@ -217,6 +217,9 @@ function parseIntentOnce(raw) {
   // Talby is always in command mode in its own window; saying so is quicker than a mode switch.
   if(/^(?:switch|change|go|get) (?:back )?(?:to|into) (?:the )?(?:command|commands|normal|assistant|talking)(?: mode)?$|^(?:stop|exit|leave|end) (?:the )?dictation(?: mode)?$/.test(subject.replace(/[.!]+$/,"")))
     return {type:'help',topic:'command-mode'};
+  // "How did you know?": Talby names the signal behind anything personal it said (authentic Talby, rule 2).
+  if(/^(?:how (?:did|do) you know(?: (?:that|this|about (?:that|this|it)))?|why (?:did|do) you (?:say|show|mention|suggest) (?:that|this)|what (?:do you|did you) know about me|what have you (?:noticed|learned) about me)$/.test(subject.replace(/[?.!]+$/,"")))
+    return {type:'help',topic:'how-i-knew'};
   const browserCommand=parseBrowserCommand(clean,WEBSITES);if(browserCommand)return browserCommand.type==='clarify'?browserCommand:validateBrowserStep(browserCommand);
   const folderCommand=parseFolderCommand(clean);if(folderCommand)return folderCommand.type==='clarify'?folderCommand:validateFolderStep(folderCommand);
   // "Research A and B, compare them, and prepare a document": several steps into one file.

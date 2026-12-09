@@ -48,3 +48,29 @@ test('late at night Talby knows to be brief',()=>{
 test('a task overdue by more than a week names the date, not an ambiguous weekday',()=>{
   assert.equal(personalContext({now:at('2026-12-10T09:00'),tasks:[{title:'Tax form',due:'2026-11-20'}]}).opening,'“Tax form” was due 20 Nov.');
 });
+const {explain}=require('../src/core/personal-context.cjs');
+test('a request said at about the same time on 3+ days is noticed, with its reason, and can be forgotten',()=>{
+  const now=at('2026-12-10T12:00'),day=n=>at(`2026-12-0${n}T09:10`);
+  const chats=[chat(['Open Outlook',day(5)],['Open Outlook',day(7)],['Open Outlook',day(8)])];
+  const c=personalContext({now,chats});
+  assert.equal(c.noticed[0].line,'You often say “Open Outlook” around 9 AM.');assert.equal(c.noticed[0].why,'Seen on 3 different days in the last 2 weeks.');
+  assert.deepEqual(personalContext({now,chats,forgotten:[c.noticed[0].key]}).noticed,[]);
+  assert.deepEqual(personalContext({now,chats:[chat(['Open Outlook',day(5)],['Open Outlook',day(7)])]}).noticed,[],'twice is not a routine');
+});
+test('asking for shorter answers twice makes Talby brief without a setting',()=>{
+  const now=at('2026-12-10T12:00');
+  const c=personalContext({now,chats:[chat(['Shorter please',now-3*H],['too long',now-D])]});
+  assert.equal(c.short,true);assert.match(c.noticed[0].why,/2 times/);
+  assert.equal(personalContext({now,chats:[chat(['Shorter',now-3*H])]}).short,false);
+});
+test('"How did you know?" names every signal, or says nothing personal is in use',()=>{
+  const now=at('2026-12-10T09:00');
+  const text=explain(personalContext({now,tasks:[{title:'Tax form',due:'2026-12-10'}]}));
+  assert.match(text,/“Tax form” is due today\. From your task list on this PC\./);assert.match(text,/Forget/);
+  assert.match(explain(personalContext({now})),/not using anything personal/);
+});
+test('the first visit of a new morning is a morning page (up to three facts)',()=>{
+  const now=at('2026-12-10T08:30');
+  const c=personalContext({now,chats:[chat(['Open Notepad',at('2026-12-09T18:00')])],tasks:[{title:'A',due:'2026-12-09'},{title:'B',due:'2026-12-10'}]});
+  assert.equal(c.morning,true);assert.equal(c.facts.length,2);
+});

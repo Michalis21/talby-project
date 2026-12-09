@@ -21,7 +21,7 @@ contextBridge.exposeInMainWorld('talby',Object.freeze({
   workflows:action=>invoke('workflows',action),
   browser:value=>invoke('browser',value), desktop:value=>invoke('desktop',value),
   cancel:()=>invoke('cancel'), dismiss:()=>invoke('dismiss'), show:()=>invoke('show'),openLink:url=>invoke('open-link',url),reviewApproval:kind=>invoke('review-approval',kind),
-  account:action=>invoke('account',action), memory:value=>invoke('memory',value), settings:value=>invoke('settings',value), routeMode:value=>invoke('route-mode',value), intelligenceUsage:()=>invoke('intelligence-usage'), localEngine:value=>invoke('local-engine',value),freeAI:action=>invoke('free-ai',action),warm:()=>invoke('warm'),latency:()=>invoke('latency'), plan:value=>invoke('plan',value), wakeWord:enabled=>invoke('wake-word',enabled), dictation:value=>invoke('dictation',value), audio:enabled=>invoke('audio',enabled),
+  account:action=>invoke('account',action), memory:value=>invoke('memory',value), settings:value=>invoke('settings',value), notice:value=>invoke('notice',value), routeMode:value=>invoke('route-mode',value), intelligenceUsage:()=>invoke('intelligence-usage'), localEngine:value=>invoke('local-engine',value),freeAI:action=>invoke('free-ai',action),warm:()=>invoke('warm'),latency:()=>invoke('latency'), plan:value=>invoke('plan',value), wakeWord:enabled=>invoke('wake-word',enabled), dictation:value=>invoke('dictation',value), audio:enabled=>invoke('audio',enabled),
   attach:()=>invoke('attach'), export:()=>invoke('export'), newChat:()=>invoke('new-chat'),
   selectChat:id=>invoke('select-chat',id), timerCancel:id=>invoke('timer-cancel',id),
   timerControl:value=>invoke('timer-control',value), window:action=>invoke('window',action),

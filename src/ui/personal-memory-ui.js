@@ -4,7 +4,7 @@
   const escape=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const $=id=>document.getElementById(id);
   const labels={chrome:'Chrome',spotify:'Spotify',calculator:'Calculator',notepad:'Notepad',calendar:'Calendar'};
-  const panelNames=['preferences','shortcuts','learning'];
+  const panelNames=['noticed','preferences','shortcuts','learning'];
   const lengthChoices=['concise','balanced','detailed'];
   const feedbackChoices=[['tool','Tool result'],['speech','Speech recognition'],['intent','Interpretation'],['inference','AI answer'],['personalization','Personalization']];
 
@@ -21,7 +21,7 @@
     ? `Set a timer for ${step.seconds} seconds`
     : `Open ${step.target}`).join(' and ');
 
-  async function open(initialTab='preferences'){
+  async function open(initialTab='noticed'){
     if(!window.talby.memory){
       openModal('What I know','<p class="dialog-copy">Open the Talby Windows app to manage your preferences and Quicker Actions.</p>');
       return;
@@ -40,6 +40,7 @@
     if(!ownsModal(loading))return;
     openModal('What I know',`<div class="personal-intro"><span class="personal-symbol" aria-hidden="true">${window.TalbyVisual.icon('memory')}</span><p>Your preferences and Quicker Actions stay on this device, protected by your Windows account.</p></div>
       <div class="personal-tabs" role="tablist" aria-label="Personal memory">
+        <button type="button" id="personal-tab-noticed" role="tab" aria-controls="personal-noticed-panel" data-personal-tab="noticed">Noticed</button>
         <button type="button" id="personal-tab-preferences" role="tab" aria-controls="personal-preferences-panel" data-personal-tab="preferences">Preferences</button>
         <button type="button" id="personal-tab-shortcuts" role="tab" aria-controls="personal-shortcuts-panel" data-personal-tab="shortcuts">Quicker Actions <small id="personal-shortcut-count"></small></button>
         <button type="button" id="personal-tab-learning" role="tab" aria-controls="personal-learning-panel" data-personal-tab="learning">Learning</button>
@@ -317,7 +318,21 @@
       };
     }
 
+    // "Noticed": everything personal Talby is using right now, each with where it came from and a way to forget it.
+    function renderNoticed(){
+      const m=(typeof state!=='undefined'&&state?.moments)||{},items=[
+        ...(m.facts||[]).map(f=>({line:f.line,why:f.why})),
+        ...(m.says||[]).map(x=>({line:`“${x.say}” is one of your usual requests.`,why:x.why,key:x.key})),
+        ...(m.noticed||[]).map(n=>({line:n.line,why:n.why,key:n.key}))];
+      panel('noticed').innerHTML=`<p class="dialog-copy">What Talby is using about you right now. All of it comes from this PC and never leaves it.</p>
+        ${items.length?`<ul class="noticed-list">${items.map(i=>`<li><b>${escape(i.line)}</b><span>${escape(i.why||'')}</span>${i.key?`<button type="button" class="text-button" data-forget="${escape(i.key)}">Forget</button>`:''}</li>`).join('')}</ul>`:'<p class="dialog-copy">Nothing yet. As you use Talby, what it notices shows up here, with the reason.</p>'}
+        <p class="dialog-copy">Ask “How did you know?” any time to hear this list.</p>`;
+      for(const button of panel('noticed').querySelectorAll('[data-forget]'))button.onclick=async()=>{
+        button.disabled=true;try{const next=await window.talby.notice({forget:button.dataset.forget});if(next&&typeof state!=='undefined')state.moments=next.moments;renderNoticed();status.textContent='Forgotten. Talby won’t use that again.';}catch(error){errorBox.textContent=error.message;button.disabled=false;}
+      };
+    }
     refreshCount();
+    renderNoticed();
     renderPreferences();
     renderShortcuts();
     renderLearning();

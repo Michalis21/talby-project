@@ -211,7 +211,7 @@ function save(){atomicWrite(dataPath(),JSON.stringify(db));savedVersion++;}
 let savedVersion=0,momentsCache=null;
 // What Talby can truthfully say about this person right now (src/core/personal-context.cjs), recomputed
 // at most once a minute or after a change, so the snapshot stays cheap with many conversations.
-function moments(){const now=Date.now(),key=Math.floor(now/60000)+'|'+savedVersion+'|'+db.timers.length;if(momentsCache?.key===key)return momentsCache.value;const memo=personalMemory?.peek(memoryScope()),value=require('./core/personal-context.cjs').personalContext({now,tasks:db.tasks,reminders:db.reminders,timers:db.timers,chats:db.chats,name:memo?.onboarding?.name||'',shortcut:shortcutBinding?shortcutBinding.replace('CommandOrControl','Ctrl').split('+').join(' + '):'',native:true});momentsCache={key,value};return value;}
+function moments(){const now=Date.now(),key=Math.floor(now/60000)+'|'+savedVersion+'|'+db.timers.length;if(momentsCache?.key===key)return momentsCache.value;const memo=personalMemory?.peek(memoryScope()),value=require('./core/personal-context.cjs').personalContext({now,tasks:db.tasks,reminders:db.reminders,timers:db.timers,chats:db.chats,forgotten:db.settings.forgottenNotices||[],name:memo?.onboarding?.name||'',shortcut:shortcutBinding?shortcutBinding.replace('CommandOrControl','Ctrl').split('+').join(' + '):'',native:true});momentsCache={key,value};return value;}
 const saveTimers=next=>updateTimerRecords(db,next,{save,read:()=>JSON.parse(fs.readFileSync(dataPath(),'utf8')).timers});
 function currentChat(){return db.chats.find(c=>c.id===db.active);}
 function newChat(){const chat={id:randomUUID(),title:'New conversation',created:Date.now(),messages:[]};db.chats.unshift(chat);db.chats=db.chats.slice(0,100);db.active=chat.id;save();return chat;}
@@ -429,6 +429,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
     }
     if(intent.type==='preference'){if(!scope||!personalMemory)throw new Error('Personal memory is not available for this profile.');await personalMemory.setPreference(scope,intent.key,intent.value);return complete('Remembered on this device. You can change or undo this in Personal memory.','memory');}
     if(intent.type==='help'&&intent.topic==='forget-style'){if(!db.settings.writingStyle)return complete('There’s no saved writing style to forget.');forgetWritingStyle();return complete(db.settings.writingStyle?'Talby couldn’t forget your writing style. Try again from Settings.':'Your writing style is forgotten. Write mode goes back to a neutral style.');}
+    if(intent.type==='help'&&intent.topic==='how-i-knew')return complete(require('./core/personal-context.cjs').explain(moments()),'answer');
     if(intent.type==='help'&&intent.topic==='command-mode'){const view=dictationView();return complete(dictation.active?`Dictation stops when you press ${view.shortcut||'its shortcut'} again. Talby then listens for requests as usual.`:'You’re already in command mode: just type or speak a request. Dictation only runs in other apps, from its shortcut.');}
     if(intent.type==='help'&&intent.topic==='dictation'){
       const view=dictationView();
@@ -560,7 +561,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       },32);
     };
     const localAnswer=async(fallbackReason)=>{
-      try{const spoken=await localEngine().ask(intent.text,history,signal,{...personal?.preferences,facts:personal?.facts,late:(h=>h>=23||h<5)(new Date().getHours())},onText,{taskId,sessionId:usageSessionId,cloudFallback:Boolean(fallbackReason),fallbackReason});noteLocalUse();return spoken;}
+      try{const spoken=await localEngine().ask(intent.text,history,signal,{...personal?.preferences,facts:personal?.facts,late:(h=>h>=23||h<5)(new Date().getHours()),short:moments().short===true},onText,{taskId,sessionId:usageSessionId,cloudFallback:Boolean(fallbackReason),fallbackReason});noteLocalUse();return spoken;}
       catch(error){if(streamMessage){streamMessage.status='interrupted';streamMessage.revision++;streamMessage.updatedAt=Date.now();save();broadcast();if(error&&typeof error==='object')error.shownInterrupted=true;}throw error;}
       finally{clearTimeout(patchTimer);}
     };
@@ -2088,6 +2089,15 @@ app.whenReady().then(async()=>{
     return {available:Boolean(aiLedger),session:aiLedger?.summary({since:0,sessionId:usageSessionId})??null,month:aiLedger?.summary({since:month.getTime()})??null,
       allowance:gateway?.snapshot().usage??null};
   });
+  // Forget something Talby noticed ("You often say … around 9 AM", a usual request), or bring all of it back.
+  handle('notice',async value=>{
+    const list=Array.isArray(db.settings.forgottenNotices)?db.settings.forgottenNotices:[];
+    let next=list;
+    if(value?.restoreAll===true)next=[];
+    else if(typeof value?.forget==='string'&&/^(?:say|routine):[^\n]{1,80}$|^short$/.test(value.forget))next=[...new Set([...list,value.forget])].slice(-100);
+    else throw new Error('Choose something Talby noticed.');
+    persistField('settings',{...db.settings,forgottenNotices:next});momentsCache=null;broadcast();return snapshot();
+  });
   handle('settings',async value=>{
     if(value && Object.hasOwn(value,'presentation')){
       const previous=db.settings;
@@ -2312,8 +2322,10 @@ app.whenReady().then(async()=>{
       {const yesterday=new Date(Date.now()-86400000),iso=`${yesterday.getFullYear()}-${String(yesterday.getMonth()+1).padStart(2,'0')}-${String(yesterday.getDate()).padStart(2,'0')}`,probe={id:'smoke-personal',title:'Send the invoice to Nikos',done:false,createdAt:Date.now(),due:iso};
         db.tasks.push(probe);save();broadcast();await new Promise(r=>setTimeout(r,400));
         const m=snapshot().moments,shown=await main.webContents.executeJavaScript("({hint:document.getElementById('command').placeholder,fact:document.getElementById('welcome-fact')?.textContent||'',opening:document.getElementById('thread-opening').textContent})");
+        const knewBefore=currentChat().messages.length;await command('How did you know?');const knew=currentChat().messages.slice(knewBefore).filter(m=>m.role==='assistant').map(m=>m.text).join(' ');
+        assert('“How did you know?” names the signal behind each personal line (task list on this PC) · '+knew.slice(0,90),/Send the invoice to Nikos/.test(knew)&&/task list on this PC/.test(knew));
         db.tasks=db.tasks.filter(t=>t.id!=='smoke-personal');save();broadcast();
-        assert('The message box and opening line come from this PC’s real state, not stock copy (overdue task shown, no “Type your message”) · '+shown.hint+' | '+(shown.fact||shown.opening),/Send the invoice to Nikos/.test(m.opening)&&/send the invoice to Nikos/i.test(shown.hint)&&/Send the invoice to Nikos/.test(shown.fact+shown.opening)&&!/Type your message/i.test(shown.hint));}
+        assert('The message box and opening line come from this PC’s real state, not stock copy (overdue task shown, no stock placeholder) · '+shown.hint+' | '+(shown.fact||shown.opening),/Send the invoice to Nikos/.test(m.opening)&&/send the invoice to Nikos/i.test(shown.hint)&&/Send the invoice to Nikos/.test(shown.fact+shown.opening)&&!/your message/i.test(shown.hint));}
       const pdf=await createPDFReport(new AbortController().signal,path.join(app.getPath('userData'),'verified-report.pdf'));assert('Native PDF generated, saved and byte-verified',pdf.saved===true);
       const fixturePath=path.join(app.getPath('userData'),'command-fixture.csv');fs.writeFileSync(fixturePath,'Item,Value\nOne,12\nTwo,8');smokeIO={open:fixturePath};
       await main.webContents.executeJavaScript(`window.talby.command('I want you to read the file I attached')`);assert('Natural file request reaches the actual reader using an isolated picker selection',selectedFile.name==='command-fixture.csv'&&selectedFile.text.includes('One,12'));

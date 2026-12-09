@@ -69,7 +69,7 @@ function updateChatOpening(next){
   setText($('chat-welcome-title'),greeting||'');$('chat-welcome-title').hidden=!greeting;
   const talk=shortcutKeys()?`Press ${shortcutKeys()} to talk, or type below.`:next.native?'Use the microphone button to talk, or type below.':'Type below. Talking needs the Windows app.';
   setText(line,talk);
-  const fact=$('welcome-fact');setText(fact,moments.opening||'');fact.title=moments.facts?.[0]?.why||'';fact.hidden=!moments.opening;
+  const fact=$('welcome-fact');setText(fact,(moments.morning&&moments.facts?.length>1?moments.facts.map(f=>f.line).join(' '):moments.opening)||'');fact.title=moments.facts?.[0]?.why||'';fact.hidden=!moments.opening;
   // Inside a conversation the opening line is only shown when there is something real to say.
   setText(opening,moments.opening||'');opening.title=moments.facts?.[0]?.why||'';opening.hidden=!next.messages.length||!moments.opening;
   const hint=moments.composerHint||(shortcutKeys()?`Ask Talby, or press ${shortcutKeys()} and talk`:'Ask Talby');

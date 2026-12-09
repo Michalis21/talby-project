@@ -114,3 +114,9 @@ html:root[data-motion=reduce] body.nocturne-app.calm .conversation::before{anima
 html:root body.nocturne-app #modal .dialog-subhead{margin:18px 0 6px;font-size:calc(12px + var(--refine-step,0px));font-weight:600;letter-spacing:.02em;text-transform:uppercase;color:var(--shore-muted,#6b7670)}
 /* The one true thing worth knowing right now (a task due, a paused timer), under the greeting. */
 html:root body.nocturne-app .welcome-fact{margin:4px 0 14px;font-size:calc(15px + var(--refine-step,0px));line-height:1.4;color:var(--shore-ink,#1d2522)}
+/* What I know → Noticed: one line per thing Talby uses, its reason underneath, Forget on the right. */
+html:root body.nocturne-app .noticed-list{list-style:none;margin:8px 0;padding:0;display:grid;gap:10px}
+html:root body.nocturne-app .noticed-list li{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:start}
+html:root body.nocturne-app .noticed-list li b{font-weight:600;font-size:calc(14px + var(--refine-step,0px))}
+html:root body.nocturne-app .noticed-list li span{grid-column:1;font-size:calc(13px + var(--refine-step,0px));color:var(--shore-muted,#6b7670)}
+html:root body.nocturne-app .noticed-list li button{grid-column:2;grid-row:1 / span 2}
