@@ -159,8 +159,10 @@ async function run(ctx){
     const name=String(++sequence).padStart(3,'0'),temp=path.join(micDir,name+'.tmp');
     if(armed){fs.copyFileSync(clip.file,temp);fs.renameSync(temp,path.join(micDir,name+'.wav'));}
     const heard=()=>events.slice(from).find(e=>e.type==='transcript');
-    await until(()=>heard()&&ctx.currentChat().messages.length>messages&&ctx.currentChat().messages.at(-1).role==='assistant'&&!ctx.busy(),90000,200);
-    const reply=String(ctx.currentChat().messages.at(-1)?.text||'');
+    // Read the reply by content, not position: a timer from an earlier step can ring in between.
+    const answer=()=>ctx.currentChat().messages.slice(messages).find(m=>m.role==='assistant'&&!/timer is complete/i.test(String(m.text)));
+    await until(()=>heard()&&answer()&&!ctx.busy(),90000,200);
+    const reply=String(answer()?.text||'');
     assert(`“Hey Talby” turned on: saying “${lines.wake}” with no shortcut wakes Talby and the request runs (heard “${heard()?.text||'nothing'}”, reply “${reply.slice(0,40)}”) (CAT-A001)`,armed&&!!heard()&&/\b\d{1,2}[:.]\d{2}\b/.test(reply));
     observation.utterances.length=keep;
     db.settings.wakeWordEnabled=false;
