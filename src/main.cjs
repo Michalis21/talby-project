@@ -116,7 +116,7 @@ function syncClipHistoryTimer(){if(clipHistory.on&&!clipHistoryTimer){clipHistor
 const {stopwatchStep,humanDuration}=require('./core/everyday-commands.cjs');let stopwatchState=null;
 const {toGreek}=require('./core/reply-language.cjs');const {fromGreeklish}=require('./core/greeklish.cjs');const {secureFile}=require('./core/secure-file.cjs');let accountStore=null;let freeKeyFile=null;
 const freeKeyStore=()=>freeKeyFile||=secureFile({file:path.join(app.getPath('userData'),'free-ai.enc'),safeStorage,unavailable:'Secure storage is unavailable on this computer, so free AI was not connected.'});
-const {DictationSession,cleanDictation,normalizeDictionary,describeResult,dictationStyle,expandSnippet,terminalTypingError}=require('./core/dictation.cjs');const {runSiteFind,runBookmarkSearch,readBookmarks}=require('./core/site-finder.cjs');const {runHistorySearch,readHistory}=require('./core/browser-history.cjs');const {runTabTools}=require('./core/tab-tools.cjs');const {parseCorrection,planCorrection,describeCorrection,findSwap,MAX_AGE_MS:CORRECTION_AGE_MS}=require('./core/dictation-corrections.cjs');const {freeAnswer:calendarFreeAnswer,conflictsAnswer:calendarConflictsAnswer,feedUrl:calendarFeedUrl,feedLabel:calendarFeedLabel,parseICS,calendarAnswer,fetchFeed:fetchCalendarFeed,CONNECT_HELP:CALENDAR_HELP}=require('./core/ics-calendar.cjs');let calendarCache=null,calendarFile=null;
+const {DictationSession,cleanDictation,normalizeDictionary,describeResult,dictationStyle,expandSnippet,terminalTypingError}=require('./core/dictation.cjs');const {runSiteFind,runBookmarkSearch,readBookmarks}=require('./core/site-finder.cjs');const {runHistorySearch,readHistory}=require('./core/browser-history.cjs');const {runTabTools}=require('./core/tab-tools.cjs');const {parseCorrection,planCorrection,describeCorrection,findSwap,MAX_AGE_MS:CORRECTION_AGE_MS}=require('./core/dictation-corrections.cjs');const {freeAnswer:calendarFreeAnswer,conflictsAnswer:calendarConflictsAnswer,feedUrl:calendarFeedUrl,feedLabel:calendarFeedLabel,parseICS,calendarAnswer,fetchFeed:fetchCalendarFeed,CONNECT_HELP:CALENDAR_HELP,addEventLinks,describeNewEvent,eventsBetween:calendarEventsBetween}=require('./core/ics-calendar.cjs');let calendarCache=null,calendarFile=null;
 const calendarStore=()=>calendarFile||=secureFile({file:path.join(app.getPath('userData'),'calendar-link.enc'),safeStorage,unavailable:'Secure storage is unavailable on this computer, so the calendar link was not saved.'});
 const {UndoJournal,snapshot:undoSnapshot,changedFields:undoChanged,labelFrom:undoLabel,MAX_AGE_MS:MAX_UNDO_AGE}=require('./core/undo-journal.cjs');const undoJournal=new UndoJournal();
 const {contextTerms}=require('./core/dictation-context.cjs');
@@ -777,6 +777,26 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       const store=calendarStore(),done=(message,state='verified',method='calendar-feed')=>({message,kind:'calendar',evidence:{state,method}});
       if(intent.op==='disconnect'){const had=!!await store.read().catch(()=>null);await store.write(null);calendarCache=null;return done(had?'Forgot your calendar link. Talby no longer reads your calendar.':'No calendar is connected.',had?'verified':'unchanged','local-state');}
       if(intent.op==='connect'&&!intent.url)return done(CALENDAR_HELP,'unchanged','local-state');
+      if(intent.op==='add'){
+        // Talby fills in the event and opens it in the person's own calendar; they click Save.
+        const feed=await store.read().catch(()=>null),links=addEventLinks(intent,feed||''),what=describeNewEvent(intent);
+        if(links.endAt<=Date.now())return done(`${what} is already over. Say a later day or time.`,'unchanged','local-state');
+        // With a connected calendar, warn about a clash before the person saves (best effort, never blocks).
+        let clash='';
+        if(feed&&!links.allDay){try{const text=calendarCache?.url===feed&&Date.now()-calendarCache.at<120000?calendarCache.text:await fetchCalendarFeed(feed,{fetch:(u,o)=>net.fetch(u,o),signal:AbortSignal.any([signal,AbortSignal.timeout(4000)].filter(Boolean))});calendarCache={url:feed,text,at:Date.now()};
+          const hm=t=>new Date(t).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}),hit=calendarEventsBetween(parseICS(text),links.startAt.getTime(),links.endAt.getTime()).filter(e=>!e.allDay&&e.end>e.start);
+          if(hit.length)clash=`\nHeads-up: it overlaps “${hit[0].title}” (${hm(hit[0].start)}–${hm(hit[0].end)})${hit.length>1?` and ${hit.length-1} more`:''}.`;}catch{}}
+        signal?.throwIfAborted();
+        if(links.web){checkPermission?.();await shell.openExternal(links.web);return done(`Opened ${what} in ${links.app}. Click Save there to add it.${clash}`,'handoff','browser-url-handoff');}
+        const folder=path.join(app.getPath('userData'),'calendar-events');await fs.promises.mkdir(folder,{recursive:true});
+        for(const old of await fs.promises.readdir(folder).catch(()=>[]))if(/\.ics$/.test(old))await fs.promises.rm(path.join(folder,old),{force:true}).catch(()=>{});
+        const file=path.join(folder,(intent.title.replace(/[^\p{L}\p{N} _-]+/gu,'').trim().slice(0,60)||'Event')+'.ics');
+        await fs.promises.writeFile(file,links.ics,{encoding:'utf8',flag:'w'});checkPermission?.();
+        // The self-test checks the file and the clash warning but opens no app, so later checks keep the foreground.
+        const problem=smokeMode?'self-test':await shell.openPath(file);
+        if(problem)return done(`Windows has no calendar app to open the event. I saved it as ${file}; open it from your calendar to add ${what}.${clash}`,'unchanged','local-state');
+        return done(`Opened ${what} in your calendar app. Click Save there to add it.${clash}`,'handoff','shell-open-file');
+      }
       runtime.set('executing',intent.op==='connect'?'Checking your calendar link…':'Reading your calendar…');
       const url=intent.op==='connect'?intent.url:await store.read().catch(()=>null);
       if(!url)return done('Your calendar isn’t connected yet. '+CALENDAR_HELP+'\nTo look right now, say “Open Google Calendar”.','unchanged','local-state');
@@ -2343,6 +2363,10 @@ app.whenReady().then(async()=>{
         const begun=performance.now();await command('What’s on my calendar this week?');const week=currentChat().messages.at(-1).text,ms=Math.round(performance.now()-begun);
         await command('When am I free tomorrow?');const free=currentChat().messages.at(-1).text;await command('Do I have any overlapping events?');const clash=currentChat().messages.at(-1).text;
         assert('“When am I free tomorrow?” and “Do I have any overlapping events?” are worked out from the connected calendar · '+free.split('\n').at(-1)+' · '+clash,/^Free between 9:00 and 18:00/.test(free)&&/^Tomorrow: /m.test(free)&&/^No overlapping events in the next 7 days\./.test(clash));
+        {const at=new Date();at.setUTCDate(at.getUTCDate()+1);at.setUTCHours(23,0,0,0);const local=at.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}),day=at.toLocaleDateString('en-GB',{day:'numeric',month:'long'}).toLowerCase();
+          await command(`Add Talby smoke event on ${day} at ${local} for 30 minutes to my calendar`);const said=currentChat().messages.filter(m=>m.role==='assistant').at(-1)?.text||'';
+          const file=path.join(app.getPath('userData'),'calendar-events','Talby smoke event.ics'),ics=await fs.promises.readFile(file,'utf8').catch(()=>''),back=parseICS(ics)[0];
+          assert('“Add … to my calendar” writes a standard event file for the calendar app and warns about a clash with the connected calendar (CAT-A195) · '+said.slice(0,140).replace(/\n/g,' / '),back?.summary==='Talby smoke event'&&!!back.start&&/overlaps “Talby calendar check”/.test(said));}
         await command('Disconnect my calendar');const gone=currentChat().messages.at(-1).text;
         assert('Pasting a private calendar link connects it (the link is hidden in the chat), “What’s on my calendar this week?” lists the events from the feed, and “Disconnect my calendar” forgets it · '+ms+' ms · '+[connected.slice(0,50),hidden.slice(0,40),week.split('\n').slice(0,3).join(' / ').slice(0,120),gone.slice(0,50)].join(' | '),/^Connected your /.test(connected)&&hidden==='(Your private calendar link, hidden)'&&/Talby calendar check \(Test room\)/.test(week)&&/^Forgot your calendar link/.test(gone));}
       {const begun=performance.now();await command('How much RAM do I have?');const ram=currentChat().messages.at(-1).text;await command('What version of Windows do I have?');const ver=currentChat().messages.at(-1).text;await command('Why is my computer slow?');const health=currentChat().messages.at(-1).text;const ms=Math.round(performance.now()-begun);

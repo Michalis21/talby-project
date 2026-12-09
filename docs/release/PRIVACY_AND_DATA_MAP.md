@@ -27,6 +27,7 @@ Every web address in Talby's app and gateway code is listed here. A new one fail
 - `en.wiktionary.org`: definitions (the word only).
 - The person's own calendar feed (for example `calendar.google.com` or `outlook.live.com`), only after they paste its private iCal link: Talby downloads the feed to read their events on this PC. The link is stored encrypted with Windows DPAPI and hidden in the chat. Nothing is sent back.
 - `www.msftconnecttest.com` (plain http, Windows' own connection test): only when the person asks “Is my internet working?”. Receives nothing but the request.
+- `calendar.google.com`, `outlook.live.com` and `outlook.office.com` when the person says “Add … to my calendar”: Talby opens a filled-in new event (name, day and time only) in their browser for them to save. Talby sends nothing itself; without a Google or Outlook link it writes a standard `.ics` file under Talby's data folder and Windows opens it in the calendar app.
 - `raw.githubusercontent.com`: only in Talby's own automated self-test on CI (a public test calendar in this repository), never in normal use.
 - `en.wikipedia.org`, `el.wikipedia.org`: research with sources (the topic only).
 - `identitytoolkit.googleapis.com`, `securetoken.googleapis.com`, `securetoken.google.com`, `accounts.google.com`, `oauth2.googleapis.com`, `www.googleapis.com`, `apis.google.com`, `www.gstatic.com`: Google sign-in through Firebase (identity tokens).

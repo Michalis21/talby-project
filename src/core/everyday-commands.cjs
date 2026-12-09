@@ -165,4 +165,4 @@ function stopwatchStep(state,op,now=Date.now()){
 }
 function validStopwatchState(v){return v&&typeof v==='object'&&typeof v.running==='boolean'&&(v.startedAt===null||Number.isFinite(v.startedAt))&&Number.isFinite(v.elapsedMs)&&v.elapsedMs>=0&&Array.isArray(v.laps)&&v.laps.length<=50&&v.laps.every(Number.isFinite)?{running:v.running,startedAt:v.running?v.startedAt:null,elapsedMs:v.elapsedMs,laps:v.laps}:null;}
 
-module.exports={humanDuration,parseClock,secondsUntil,parseClockReminder,parseClockAlarm,parseFocus,parseMultipleTimers,parseStopwatch,stopwatchStep,validStopwatchState,formatElapsed,STOPWATCH_OPS};
+module.exports={original,humanDuration,parseClock,secondsUntil,parseClockReminder,parseClockAlarm,parseFocus,parseMultipleTimers,parseStopwatch,stopwatchStep,validStopwatchState,formatElapsed,STOPWATCH_OPS};

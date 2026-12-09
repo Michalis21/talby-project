@@ -78,3 +78,52 @@ test('free time and clashes are worked out from the same events',()=>{
   assert.equal(c.conflictsAnswer([],'today',now),'No overlapping events today.');
   for(const [t,op] of [['When am I free tomorrow?','free'],['Do I have any overlapping events?','conflicts'],['Am I double booked?','conflicts']])assert.equal(parseIntent(t).op,op,t);
 });
+
+// ---- Adding an event (opens a filled-in event for the person to save) ----
+{
+  const {parseAddEvent,addEventLinks,describeNewEvent,validateCalendarStep}=require('../src/core/ics-calendar.cjs');
+  const {parseIntent}=require('../src/core/intent.cjs');
+  const wed=new Date(2026,11,9,8,0);// Wednesday 9 December 2026, 08:00
+  const add=s=>parseAddEvent(s.toLowerCase(),wed,s);
+  test('“Add lunch with Sara tomorrow at 1 PM to my calendar” fills name, day, time and a one-hour default',()=>{
+    assert.deepEqual(add('Add lunch with Sara tomorrow at 1 PM to my calendar'),{type:'calendar',op:'add',title:'Lunch with Sara',date:'2026-12-10',time:'13:00',minutes:60});
+  });
+  test('Weekdays, durations, ranges, dates and all-day events',()=>{
+    assert.deepEqual(add('Schedule a meeting with the design team on Friday at 3 for 30 minutes'),{type:'calendar',op:'add',title:'Meeting with the design team',date:'2026-12-11',time:'15:00',minutes:30});
+    assert.deepEqual(add('Book an appointment called Haircut next Tuesday from 4 to 5:30'),{type:'calendar',op:'add',title:'Haircut',date:'2026-12-15',time:'16:00',minutes:90});
+    assert.deepEqual(add('Put dentist on 15 December at 10:30 am in my calendar'),{type:'calendar',op:'add',title:'Dentist',date:'2026-12-15',time:'10:30',minutes:60});
+    assert.deepEqual(add('Add Mum’s birthday on 20 December to my calendar'),{type:'calendar',op:'add',title:'Mum’s birthday',date:'2026-12-20'});
+    assert.equal(add('Add yoga on 3 March at 7 pm to my calendar').date,'2027-03-03','a past date this year means next year');
+    assert.equal(add('Add a meeting tomorrow afternoon').time,'15:00');
+    assert.equal(add('Set up a call with Alex tomorrow at 4').time,'16:00','a bare 4 means the afternoon');
+    assert.equal(add('Add yoga on Wednesday at 7 am to my calendar').date,'2026-12-16','a time already past today moves to next week');
+    assert.equal(add('Add standup at 7 am to my calendar').date,'2026-12-10','a time already past today with no day means tomorrow');
+    assert.equal(add('Add lunch with Sara for an hour and a half tomorrow at 1 to my calendar').minutes,90);
+  });
+  test('No day or time asks when; impossible dates are refused',()=>{
+    assert.equal(add('Schedule a meeting').type,'clarify');
+    assert.match(add('Add party on 31 February to my calendar').message,/doesn’t exist/);
+  });
+  test('Everyday phrases that aren’t events stay out',()=>{
+    assert.notEqual(parseIntent('Make a call to Mom').type,'calendar');
+    assert.equal(parseIntent('Add milk to my shopping list').type,'task');
+    assert.equal(parseIntent('add calendar').op,'connect');
+    assert.equal(parseIntent('Add lunch with Sara tomorrow at 1 PM to my calendar').op,'add');
+  });
+  test('Google and Outlook links open a pre-filled event; others get a valid .ics',()=>{
+    const step={type:'calendar',op:'add',title:'Lunch, with Sara',date:'2026-12-10',time:'13:00',minutes:60};
+    const g=new URL(addEventLinks(step,'https://calendar.google.com/calendar/ical/x/private-abc/basic.ics').web);
+    assert.equal(g.origin+g.pathname,'https://calendar.google.com/calendar/render');assert.equal(g.searchParams.get('action'),'TEMPLATE');assert.equal(g.searchParams.get('text'),'Lunch, with Sara');assert.match(g.searchParams.get('dates'),/^\d{8}T\d{6}Z\/\d{8}T\d{6}Z$/);
+    assert.equal(new URL(addEventLinks(step,'https://outlook.office365.com/owa/calendar/x/reachcalendar.ics').web).origin,'https://outlook.office.com');
+    assert.equal(new URL(addEventLinks(step,'https://outlook.live.com/owa/calendar/x/calendar.ics').web).origin,'https://outlook.live.com');
+    const other=addEventLinks(step,'https://p01-caldav.icloud.com/x.ics');assert.equal(other.web,null);
+    assert.match(other.ics,/^BEGIN:VCALENDAR\r\n/);assert.match(other.ics,/SUMMARY:Lunch\\, with Sara\r\n/);assert.match(other.ics,/DTSTART:\d{8}T\d{6}Z/);
+    const day=addEventLinks({type:'calendar',op:'add',title:'Holiday',date:'2026-12-24'},'');assert.match(day.ics,/DTSTART;VALUE=DATE:20261224\r\nDTEND;VALUE=DATE:20261225/);
+    assert.equal(describeNewEvent(step,wed),'“Lunch, with Sara” tomorrow, 13:00–14:00');
+  });
+  test('Planner steps for adding an event are validated',()=>{
+    assert.deepEqual(validateCalendarStep({type:'calendar',op:'add',title:' Gym ',date:'2026-12-10',time:'18:00',minutes:45}),{type:'calendar',op:'add',title:'Gym',date:'2026-12-10',time:'18:00',minutes:45});
+    for(const bad of [{title:''},{title:'x'.repeat(121)},{date:'10/12/2026'},{time:'25:00'},{minutes:0},{time:undefined},{extra:1},{title:'a\nb'}])
+      assert.throws(()=>validateCalendarStep({type:'calendar',op:'add',title:'Gym',date:'2026-12-10',time:'18:00',minutes:45,...bad}));
+  });
+}

@@ -45,6 +45,10 @@ function validateCalendarStep(step){
   const keys=Object.keys(step).filter(k=>k!=='type');
   if(['list','free','conflicts'].includes(step.op)){if(!['today','tomorrow','week','next'].includes(step.span)||keys.some(k=>!['op','span'].includes(k)))throw new Error('Choose today, tomorrow, this week or your next meeting.');return {type:'calendar',op:step.op,span:step.span};}
   if(step.op==='connect'){if(step.url!==undefined&&!feedUrl(step.url)||keys.some(k=>!['op','url'].includes(k)))throw new Error('That isn’t a calendar link Talby can read.');return {type:'calendar',op:'connect',...(step.url?{url:feedUrl(step.url)}:{})};}
+  if(step.op==='add'){
+    if(keys.some(k=>!['op','title','date','time','minutes'].includes(k))||typeof step.title!=='string'||!step.title.trim()||step.title.length>120||/[\x00-\x1f]/.test(step.title)||!/^\d{4}-\d{2}-\d{2}$/.test(step.date||'')||isNaN(new Date(step.date+'T00:00'))||(step.time!==undefined)!==(step.minutes!==undefined)||step.time!==undefined&&(!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(step.time)||!Number.isInteger(step.minutes)||step.minutes<1||step.minutes>1440))throw new Error('Give the event a name, a day and, if you like, a time.');
+    return {type:'calendar',op:'add',title:step.title.trim(),date:step.date,...(step.time?{time:step.time,minutes:step.minutes}:{})};
+  }
   if(step.op==='disconnect'){if(keys.length!==1)throw new Error('Disconnecting takes no details.');return {type:'calendar',op:'disconnect'};}
   throw new Error('This calendar action is not supported.');
 }
@@ -223,4 +227,72 @@ async function fetchFeed(url,{fetch,signal}){
   return text;
 }
 
-module.exports={freeAnswer,conflictsAnswer,feedUrl,feedLabel,parseCalendarCommand,validateCalendarStep,parseICS,eventsBetween,occurrenceStarts,calendarAnswer,spanRange,wallToMs,zoneOffset,fetchFeed,CONNECT_HELP};
+// ---- Adding an event: Talby fills in the event and opens it in the person's own calendar ----
+// Talby never writes to the calendar itself: Google or Outlook (from the connected link) opens
+// a pre-filled event, any other calendar gets a standard .ics file Windows opens in its calendar
+// app. The person clicks Save there, so nothing is added without them seeing it.
+const DAY_NAMES=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
+const MONTHS=['january','february','march','april','may','june','july','august','september','october','november','december'];
+const CLOCK='(?:\\d{1,2}(?::\\d{2})?(?: ?[ap] ?m)?|noon|midday|midnight)(?: in the (?:morning|afternoon|evening))?';
+const ADD_VERB=/^(?:please )?(?:add|put|schedule|create|book|set up|make|plan)(?: me)? /;
+const CAL_WORD=/ ?\b(?:to|on|in|into) (?:my |the )?(?:google |outlook |icloud )?calendar\b/g;
+const pad=n=>String(n).padStart(2,'0');
+const isoDate=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+function eventClock(text){
+  const {parseClock}=require('./everyday-commands.cjs');const c=parseClock(text);if(!c)return null;
+  // A bare "at 3" for an event means the afternoon; "at 9" means the morning.
+  if(!c.fixed&&c.hour>=1&&c.hour<=7)c.hour+=12;return c;
+}
+function parseAddEvent(s,now=new Date(),clean){
+  if(!ADD_VERB.test(s))return null;
+  const onCalendar=/\b(?:to|on|in|into) (?:my |the )?(?:google |outlook |icloud )?calendar\b/.test(s);
+  const kind=(s.match(/^(?:please )?(?:schedule|book|set up|create|add|plan)(?: me)? (?:a |an )?(?:new )?(meeting|appointment|event|call)\b/)||[])[1];
+  if(!onCalendar&&!kind)return null;
+  let rest=' '+s.replace(ADD_VERB,'').replace(CAL_WORD,' ')+' ',start=null,end=null,minutes=null,day=null,m;
+  const cut=re=>{const x=rest.match(re);if(x)rest=rest.replace(x[0],' ');return x;};
+  if((m=cut(new RegExp(` (?:from|between) (${CLOCK}) (?:to|until|till|and|-) (${CLOCK}) `)))){start=eventClock(m[1]);end=eventClock(m[2]);if(!start||!end)return {type:'clarify',message:'I couldn’t read those times. Try “from 2 PM to 3 PM”.'};}
+  else if((m=cut(new RegExp(` at (${CLOCK}) `)))){start=eventClock(m[1]);if(!start)return {type:'clarify',message:'I couldn’t read that time. Try “at 2 PM” or “at 14:30”.'};}
+  if((m=cut(/ for (\d{1,3}) ?(minutes?|mins?|hours?|hrs?|h) /)))minutes=+m[1]*(/^h/.test(m[2])?60:1);
+  else if((m=cut(/ for (?:an|one|1) hour and a half | for (?:an|one|1) and a half hours? /)))minutes=90;
+  else if((m=cut(/ for half an hour /)))minutes=30;
+  else if((m=cut(/ for (?:an|one|a) hour /)))minutes=60;
+  else if((m=cut(/ (?:all day|for the whole day|for the day) /)))minutes='day';
+  const today=new Date(now);today.setHours(0,0,0,0);const plus=n=>{const d=new Date(today);d.setDate(d.getDate()+n);return d;};
+  if((m=cut(/ (?:the )?day after tomorrow /)))day=plus(2);
+  else if((m=cut(/ (today|tonight|tomorrow)(?: (morning|afternoon|evening|night))? /))){day=m[1]==='tomorrow'?plus(1):plus(0);if(!start&&m[2])start={hour:{morning:9,afternoon:15,evening:19,night:20}[m[2]],minute:0};if(m[1]==='tonight'&&!start)start={hour:20,minute:0};if(m[1]==='tonight'&&start&&start.hour<12)start.hour+=12;}
+  else if((m=cut(new RegExp(` (?:on |this |next |coming )?(${DAY_NAMES.join('|')}) `)))){const want=DAY_NAMES.indexOf(m[1]);let n=(want-today.getDay()+7)%7;if(n===0&&(/next/.test(m[0])||!start||start.hour*60+start.minute<=now.getHours()*60+now.getMinutes()))n=7;day=plus(n);}
+  else if((m=cut(new RegExp(` on (?:the )?(\\d{1,2})(?:st|nd|rd|th)?(?: of)? (${MONTHS.join('|')}) | on (${MONTHS.join('|')}) (?:the )?(\\d{1,2})(?:st|nd|rd|th)? `)))){
+    const date=+(m[1]||m[4]),month=MONTHS.indexOf(m[2]||m[3]);let d=new Date(today.getFullYear(),month,date);if(d.getMonth()!==month)return {type:'clarify',message:'That date doesn’t exist. Check the day and month.'};if(d<today)d=new Date(today.getFullYear()+1,month,date);day=d;}
+  if(!day&&!start)return {type:'clarify',message:'When should it be? For example: “Add lunch with Sara tomorrow at 1 PM to my calendar”.'};
+  if(!day){day=plus(0);if(start.hour*60+start.minute<=now.getHours()*60+now.getMinutes())day=plus(1);}
+  // Whatever is left is the event's name, in the person's own spelling.
+  let title=rest.replace(/\s+/g,' ').trim().replace(/^(?:a |an |the )/,'').replace(/^(?:new )?(?:event|appointment|meeting|call) (?:called|named|titled) /,'').replace(/^(?:new )?(?:event|appointment) (?:for|about) /,'').replace(/^(?:new )?event$/,'').replace(/[.!?]+$/,'').trim();
+  if(title){const {original}=require('./everyday-commands.cjs');title=original(clean,s,title);}
+  title=(title||(kind?kind[0].toUpperCase()+kind.slice(1):'Event')).slice(0,120);title=title[0].toUpperCase()+title.slice(1);
+  const step={type:'calendar',op:'add',title,date:isoDate(day)};
+  if(minutes==='day'||!start)return step;
+  let length=minutes||(end?(end.hour*60+end.minute)-(start.hour*60+start.minute):60);if(length<=0)length+=24*60;
+  return {...step,time:`${pad(start.hour)}:${pad(start.minute)}`,minutes:Math.min(length,24*60)};
+}
+function addEventLinks(step,feed){
+  const [y,mo,d]=step.date.split('-').map(Number),allDay=!step.time;
+  const startAt=allDay?new Date(y,mo-1,d):new Date(y,mo-1,d,...step.time.split(':').map(Number)),endAt=allDay?new Date(y,mo-1,d+1):new Date(startAt.getTime()+step.minutes*60000);
+  const utc=t=>t.toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,''),day=t=>isoDate(t).replace(/-/g,'');
+  const host=(()=>{try{return new URL(feed).hostname;}catch{return '';}})();
+  const esc=v=>String(v).replace(/[\;,]/g,x=>'\\'+x).replace(/\r?\n/g,'\\n');
+  const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Talby//Calendar//EN','METHOD:PUBLISH','BEGIN:VEVENT',`UID:${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}@talby.local`,`DTSTAMP:${utc(new Date())}`,
+    allDay?`DTSTART;VALUE=DATE:${day(startAt)}`:`DTSTART:${utc(startAt)}`,allDay?`DTEND;VALUE=DATE:${day(endAt)}`:`DTEND:${utc(endAt)}`,`SUMMARY:${esc(step.title)}`,'END:VEVENT','END:VCALENDAR'].join('\r\n')+'\r\n';
+  let web=null,app='your calendar app';
+  if(host==='calendar.google.com'){app='Google Calendar';web='https://calendar.google.com/calendar/render?'+new URLSearchParams({action:'TEMPLATE',text:step.title,dates:allDay?`${day(startAt)}/${day(endAt)}`:`${utc(startAt)}/${utc(endAt)}`});}
+  else if(/outlook\.(?:live|office|office365)\.com$/.test(host)){const base=/live/.test(host)?'https://outlook.live.com':'https://outlook.office.com';app='Outlook';web=base+'/calendar/0/deeplink/compose?'+new URLSearchParams({path:'/calendar/action/compose',rru:'addevent',subject:step.title,startdt:allDay?step.date:startAt.toISOString(),enddt:allDay?isoDate(endAt):endAt.toISOString(),...(allDay?{allday:'true'}:{})});}
+  return {web,ics,app,startAt,endAt,allDay};
+}
+function describeNewEvent(step,now=new Date()){
+  const {startAt,endAt,allDay}=addEventLinks(step,'');
+  const today=new Date(now);today.setHours(0,0,0,0);const diff=Math.round((new Date(startAt).setHours(0,0,0,0)-today)/86400000);
+  const when=diff===0?'today':diff===1?'tomorrow':startAt.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
+  const hm=t=>t.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+  return `“${step.title}” ${when}${allDay?', all day':`, ${hm(startAt)}–${hm(endAt)}`}`;
+}
+
+module.exports={parseAddEvent,addEventLinks,describeNewEvent,freeAnswer,conflictsAnswer,feedUrl,feedLabel,parseCalendarCommand,validateCalendarStep,parseICS,eventsBetween,occurrenceStarts,calendarAnswer,spanRange,wallToMs,zoneOffset,fetchFeed,CONNECT_HELP};
