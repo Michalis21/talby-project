@@ -1,16 +1,16 @@
 # Talby release-readiness master register
 
-Single source of truth for release readiness. Re-scored 09 December 2026 against Turtle waves verified on CI. The CSV next to this file holds the same rows for sorting.
+Single source of truth for release readiness. Re-scored 09 December 2026 against 9 Dec night: window helper kept running, rollback drill. The CSV next to this file holds the same rows for sorting.
 
-**362 items.** Verified: 246, Implemented: 73, In progress: 6, Not started: 5, Blocked: 32.
+**362 items.** Verified: 250, Implemented: 69, In progress: 6, Not started: 5, Blocked: 32.
 
-**Readiness score:** 83% overall, 87% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 30, of which Blocked 9 (owner or guardian actions).
+**Readiness score:** 83% overall, 88% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 26, of which Blocked 9 (owner or guardian actions).
 
-**Proven (Verified only):** 68% (246 of 362) overall, 76% (96 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 75% (246 of 328) overall, 83% (96 of 115) for P0.
+**Proven (Verified only):** 69% (250 of 362) overall, 79% (100 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 76% (250 of 328) overall, 87% (100 of 115) for P0.
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
-| P0 | 96 | 18 | 3 | 0 | 9 |
+| P0 | 100 | 14 | 3 | 0 | 9 |
 | P1 | 116 | 38 | 3 | 2 | 4 |
 | P2 | 34 | 17 | 0 | 3 | 19 |
 
@@ -18,11 +18,12 @@ Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **C
 
 Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.
 
-## Changes in this re-score (Turtle waves verified on CI)
+## Changes in this re-score (9 Dec night: window helper kept running, rollback drill)
 
-- CAT-A213: Implemented → Verified
-- CAT-A214: Implemented → Verified
-- CAT-A215: Implemented → Verified
+- ACT-003: Implemented → Verified
+- OPS-004: Implemented → Verified
+- CAT-A015: Implemented → Verified
+- CAT-A038: Implemented → Verified
 
 ## Next steps (handoff, 8 Dec 2026)
 
@@ -69,7 +70,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 |---|---|---|---|---|---|---|---|
 | ACT-001 | Each of the 190 catalogue actions has an honest status in capabilities/registry.json | P0 | Verified | T: registry 190 entries: 14 verified, 129 implemented, 23 not started, 4 planned, 20 blocked |  | Registry and code agree | Misleading claims |
 | ACT-002 | Every v1.0 P0 action is VERIFIED live on Windows, not only implemented | P0 | In progress | 136 of 190 actions verified (capabilities/registry.json, 9 Dec; was 32 on 1 Dec); scripts/live-actions-check.cjs runs 39 live checks on Windows per PR (EN and EL), including research with real Wikipedia sources and Open-Meteo forecasts. Hardware-bound controls (volume, brightness, battery, radios) need the PC test A-3 | PC testing | All v1.0 P0 actions verified with evidence | Broken core features at launch |
-| ACT-003 | Unbuilt actions answer honestly instead of inventing a refusal or fake result | P0 | Implemented | mike-fixes 5 (Chrome tabs), registry limitations text |  | Live check of 5 unbuilt phrases | Hallucinated capability |
+| ACT-003 | Unbuilt actions answer honestly instead of inventing a refusal or fake result | P0 | Verified | Real app on a fresh Windows profile (native-smoke, acad0d8): five unbuilt requests (read my email, Slack, browser tabs and two more) each answer honestly with a way forward and invent nothing; tests/ux-copy-sweep.test.cjs |  | Live check of 5 unbuilt phrases | Hallucinated capability |
 | ACT-004 | Calendar actions (A132–A140) work with Google and Microsoft accounts | P2 | Blocked | Need OAuth app registration and verification | Owner app registration | Live calendar read and create in a test account | Missing headline feature |
 | ACT-005 | Email actions (A152–A160) work with Gmail and Outlook | P2 | Blocked | Restricted Gmail scopes need Google security assessment | Owner app registration | Live search in a test mailbox | Missing headline feature |
 | ACT-006 | Browser research actions (A115–A131) work through the Chrome connection | P2 | Not started | registry |  | Live cited summary of two tabs | Weaker than competitors |
@@ -246,7 +247,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | OPS-001 | Support contact and feedback channel in the app | P1 | Implemented | About > Send feedback: redacted preview, copy/save/email to librys2026@gmail.com; tests/feedback-and-packaging.test.cjs; UI check | Owner support email | Link in Settings | Users stuck |
 | OPS-002 | Troubleshooting guide for common failures | P1 | Implemented | TROUBLESHOOTING.md |  | Linked from app |  |
 | OPS-003 | In-app diagnostics export for machine-specific problems | P1 | Implemented | action-diagnostics.cjs |  | Live export |  |
-| OPS-004 | Release and rollback runbook | P0 | Implemented | docs/release/RELEASE_AND_ROLLBACK_RUNBOOK.md |  | Dry run | Bad release stuck |
+| OPS-004 | Release and rollback runbook | P0 | Verified | Dry run on every packaging change (installer.yml, scripts/update-e2e-check.cjs, acad0d8, 16/16): signed update from an older installed build, then the runbook rollback (previous installer over the new one, same folder, 16.8 s); the older app starts and keeps conversations written before and after the update. Gateway restore drill: tests/gateway-restore-drill.test.cjs |  | Dry run | Bad release stuck |
 | OPS-005 | Known limitations published to users | P1 | Implemented | docs/release/KNOWN_LIMITATIONS.md |  | In release notes | Misleading claims |
 | OPS-006 | Real response timings visible so slow steps can be found | P1 | Implemented | r6.7 speed patch (src/core/latency.cjs, Intelligence > Speed); CI 1 Dec: scripts/measure-windows-latency.cjs measures real helper, PowerShell and open-app timings on windows-latest every PR, and installed-check budgets dashboard-ready time (0.6-1.0 s measured). See SPEED_REPORT.md. PC numbers still to come |  | Timings shown for the main request types | Slow app nobody can diagnose |
 
@@ -268,7 +269,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A012 | Read an answer aloud (e.g. "Read that aloud.") | P0 | Implemented | tests/speech-output.test.cjs. Real app on windows-latest (no audio output): “Read that aloud” honestly says Windows didn’t start speaking instead of claiming it is reading. Needs a PC with speakers to verify speech itself |  | Live run on Windows in EN and EL with permission prompt where relevant | Uses the voices installed in Windows. Greek needs a Greek voice (Settings > Time & language > Speech). Talby says it is reading only once speech has started. Long answers are read up to about 4,000 characters. “Always read answers aloud” reads replies to spoken requests. Live Windows check pending. |
 | CAT-A013 | Change speaking speed (e.g. "Speak slower.") | P0 | Verified | Native smoke: “Speak slower” saves 0.75× to the profile on disk and “Speak faster” restores 1×. |  | Live run on Windows in EN and EL with permission prompt where relevant | From 0.5× to 2× in steps of 0.25, or an exact value. Saved and read back. |
 | CAT-A014 | Change the assistant's voice (e.g. "Use a female voice.") | P0 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test): “Use a female voice” picks and saves an installed female Windows voice (Microsoft Zira of 3 voices on windows-latest), read back from the saved profile |  | Live run on Windows in EN and EL with permission prompt where relevant | Chooses among the voices installed in Windows: next voice, female or male (by known voice names), or a voice by name. Plays a short sample. “List voices” shows the choices. |
-| CAT-A015 | Switch command and dictation modes (e.g. "Switch to dictation mode.") | P0 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Separate shortcuts: Ctrl+Shift+Space for commands, Ctrl+Shift+D for dictation. No spoken mode switch. |
+| CAT-A015 | Switch command and dictation modes (e.g. "Switch to dictation mode.") | P0 | Verified | Real app on a fresh Windows profile (native-smoke, acad0d8): "Switch to command mode" says Talby is already listening for requests and explains dictation, without the AI; tests/intent tests |  | Live run on Windows in EN and EL with permission prompt where relevant | Separate shortcuts: Ctrl+Shift+Space for commands, Ctrl+Shift+D for dictation. No spoken mode switch. |
 | CAT-A016 | Keep listening for a follow-up (e.g. "Keep listening for my next instruction.") | P0 | Verified | CI 8 Dec (voice-smoke): "Keep listening for my next instruction" reopened the microphone and the next spoken request ("Set a timer for three minutes") ran |  | Live run on Windows in EN and EL with permission prompt where relevant | Follow-up window (3–60 s) setting; spoken request not mapped. |
 | CAT-A017 | Handle interruptions (e.g. "Wait, stop.") | P0 | Verified | CI 8 Dec (voice-smoke): saying "Wait, stop." while a request ran stopped it and nothing was created |  | Live run on Windows in EN and EL with permission prompt where relevant | “Wait, stop”, “Stop talking” and “Never mind” stop the current request or reading. A sentence that is half-spoken while Talby is still recording is handled when recording ends, not instantly. |
 | CAT-A018 | Natural-language corrections to an instruction (e.g. "No, I meant Excel.") | P0 | Verified | Native smoke: “Set a timer for 5 minutes” then “Actually, make it 10 minutes” creates the corrected 10-minute timer. |  | Live run on Windows in EN and EL with permission prompt where relevant | “No, I meant Excel”, “Actually, make it 10 minutes”, “No, I meant 70” and “Όχι, εννοούσα Θεσσαλονίκη” re-read the previous request with the change and run it through the usual checks. The first action is not undone. If the change is unclear, Talby asks for the whole request. |
@@ -297,7 +298,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A035 | Toggle Wi-Fi (e.g. "Turn Wi-Fi off.") | P0 | Implemented | CI 1 Dec (native-smoke.yml, scripts/live-actions-check.cjs): opens exactly ms-settings:network-wifi and says Talby cannot flip the switch itself yet |  | Live run on Windows in EN and EL with permission prompt where relevant | Opens Wi-Fi settings and says so; Talby can't flip the radio itself yet (WinRT Radio API needed). |
 | CAT-A036 | Toggle Bluetooth (e.g. "Turn Bluetooth on.") | P0 | Implemented | CI 1 Dec (native-smoke.yml, scripts/live-actions-check.cjs): opens exactly ms-settings:bluetooth and says Talby cannot flip the switch itself yet |  | Live run on Windows in EN and EL with permission prompt where relevant | As 35. |
 | CAT-A037 | Toggle Night Light (e.g. "Enable Night Light.") | P0 | Implemented | CI 1 Dec (native-smoke.yml, scripts/live-actions-check.cjs): opens exactly ms-settings:nightlight and says Talby cannot flip the switch itself yet |  | Live run on Windows in EN and EL with permission prompt where relevant | Opens Night light settings; no public API to flip it. |
-| CAT-A038 | Lock the computer (e.g. "Lock my computer.") | P0 | Implemented | tests/system-controls.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Verified by the lock-screen event; live check pending. |
+| CAT-A038 | Lock the computer (e.g. "Lock my computer.") | P0 | Verified | Installed app on a clean Windows account (installer.yml, acad0d8): "Lock my computer." locks Windows and Talby confirms it from the lock-screen event (LogonUI seen, 266 ms) |  | Live run on Windows in EN and EL with permission prompt where relevant | Verified by the lock-screen event; live check pending. |
 | CAT-A039 | Check battery status (e.g. "How much battery do I have?") | P0 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test): “How much battery do I have?” answers from Windows’ own power status; laptop wording is unit-tested |  | Live run on Windows in EN and EL with permission prompt where relevant | Live check pending. |
 | CAT-A040 | Change keyboard language (e.g. "Switch my keyboard to Greek.") | P0 | Verified | CI 1 Dec (native-smoke.yml, scripts/live-actions-check.cjs): switches the layout of the app in front (Notepad) to English (US) and Windows confirms it; a layout that is not installed gets the Win + Space hint |  | Live run on Windows in EN and EL with permission prompt where relevant | Greek, English (US/UK), German, French, Spanish and Italian, only if that layout is already installed in Windows. Switches the app that was in front when Talby was summoned. Live Windows check pending. |
 | CAT-A191 | Answer questions about the PC itself on the device (e.g. "How much RAM do I have?", "What version of Windows?", "Why is my computer slow?") | P1 | Verified | Real app on a fresh Windows profile (.github/workflows/native-smoke.yml and ai-smoke.yml, src/main.cjs --smoke-test, CI 9 Dec on 93200fc): RAM, Windows version and a slow-PC check answered from Windows' own numbers in 413 ms for all three, no AI; tests/pc-info.test.cjs |  | Answer from the OS, never guessed | Wrong answers from the AI about the user's PC |
