@@ -103,3 +103,19 @@ The end-to-end opens include the app itself starting, so they vary between runne
 
 Helpers now also start while the person is still speaking (capture start), so the first action of a session skips process start-up: first request 58–60 ms → 29–32 ms on Windows CI (778c277, all 14 jobs green). The remaining ~30 ms is .NET compiling the reply code on first use; the helpers now answer one request to themselves at start, and on the next Windows run (efac03b) the first request after a prestart measured 0 ms for both helpers.
 
+
+## Authentic Talby features cost nothing in speed (10 Dec, night)
+
+Every new "knows you" feature answers on this PC, from data already in memory, so none adds a network
+round trip or a model call. Measured with Node on the CI Linux runner (200 runs each, median of runs):
+
+| Step | Time |
+|---|---|
+| Recognising "What file was I working on this morning?" | 0.23 ms |
+| Lost-and-found answer over 300 messages and 400 recent files | 0.04 ms |
+| Finding a spoken bookmark among 100 saved | 0.12 ms |
+| Opening-screen personal context (facts, own phrases, installed-app examples, next reminder) | 0.33 ms, cached per minute |
+| Reading Windows' Recent list (600 shortcuts) | 19.6 → 12.6 ms (times now read together) |
+| "Why is my PC slow?" naming the apps | +0 ms: the process list is read during the 400 ms processor sample it already takes |
+
+Before/after for this round: Recent-list read 19.6 → 12.6 ms; everything else is new and adds under a millisecond.
