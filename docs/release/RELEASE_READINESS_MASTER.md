@@ -1,8 +1,8 @@
 # Talby release-readiness master register
 
-Single source of truth for release readiness. Re-scored 09 December 2026 against Overnight rounds 10–12 (9 Dec). The CSV next to this file holds the same rows for sorting.
+Single source of truth for release readiness. Re-scored 09 December 2026 against Round 14 false wake-ups (9 Dec). The CSV next to this file holds the same rows for sorting.
 
-**341 items.** Verified: 222, Implemented: 72, In progress: 5, Not started: 6, Blocked: 36.
+**341 items.** Verified: 222, Implemented: 72, In progress: 6, Not started: 5, Blocked: 36.
 
 **Readiness score:** 80% overall, 86% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 32, of which Blocked 9 (owner or guardian actions).
 
@@ -11,19 +11,16 @@ Single source of truth for release readiness. Re-scored 09 December 2026 against
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
 | P0 | 94 | 20 | 3 | 0 | 9 |
-| P1 | 108 | 35 | 2 | 3 | 4 |
+| P1 | 108 | 35 | 3 | 2 | 4 |
 | P2 | 20 | 17 | 0 | 3 | 23 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
 
 Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.
 
-## Changes in this re-score (Overnight rounds 10–12 (9 Dec))
+## Changes in this re-score (Round 14 false wake-ups (9 Dec))
 
-- CAT-A191: new → Verified
-- CAT-A192: new → Verified
-- CAT-A193: new → Verified
-- CAT-A194: new → Verified
+- VOICE-009: Not started → In progress
 
 ## Next steps (handoff, 8 Dec 2026)
 
@@ -106,7 +103,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | VOICE-006 | Mixed Greek-English utterances handled | P1 | Implemented | command-language tests (text) | Human test | 10 mixed phrases on PC mic |  |
 | VOICE-007 | Wake word "Hey Talby" works in a quiet room | P1 | Verified | CS: packaged wake 3/4, quiet activation passes | Human test | Human trial 20 attempts >= 90% |  |
 | VOICE-008 | Wake word works in a noisy room (5 dB SNR) | P1 | Blocked | CS: second noisy activation fails; wake word is a beta setting, off by default | Real-room recordings | >= 80% at 5 dB | Missed activations; mitigated by off-by-default |
-| VOICE-009 | Wake word false activations under 1 per hour of normal speech | P1 | Not started | No long-run negative test | PC overnight run | Measured rate | Privacy annoyance |
+| VOICE-009 | Wake word false activations under 1 per hour of normal speech | P1 | In progress | Windows CI 9 Dec on d95ca45 (voice-smoke.yml, scripts/benchmark-false-wake.py): 0 false wake-ups in 50 sentences (1.8 min) of everyday synthetic speech with two Windows voices, including 15 near-misses ("Hey Toby", "Hey Shelby", "Tell Bea", "Hey Tabby", "Hey Albie"). Still needs an hour of real room audio on Mike's PC to claim under 1 per hour | PC overnight run | Measured rate | Privacy annoyance |
 | VOICE-010 | Enhanced voice ready time after launch measured | P1 | Verified | CS: 11–59 s across runs; first start slow |  | p95 < 20 s target | Slow first command |
 | VOICE-011 | Only one speech worker runs at a time | P0 | Verified | CS: exactly one worker per sample |  | Evidence recorded as described | Memory and CPU waste |
 | VOICE-012 | Microphone audio never leaves the PC | P0 | Verified | Architecture: local Whisper worker; account dialog states it |  | Network capture during voice shows no audio upload | Privacy |

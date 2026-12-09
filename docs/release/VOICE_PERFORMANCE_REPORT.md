@@ -37,3 +37,7 @@ Smaller English models on the same clips, English decoding: base.en 0.8 s but 17
 ## What is needed to finish this report
 
 A 15-minute session at the PC (owner action A-6): 30 English and 30 Greek push-to-talk requests, 20 wake attempts quiet and 20 with music playing, and a 1-hour idle false-activation log. The diagnostic script records timings automatically; no audio is uploaded.
+
+## False wake-ups (9 December 2026, Windows CI)
+
+`scripts/benchmark-false-wake.py` renders everyday sentences with the Windows voices and decodes each one the way the wake check does. On d95ca45: **0 false wake-ups in 50 sentences (1.8 minutes)**, including 15 near-misses such as "Hey Toby", "Hey Shelby", "Tell Bea", "Hey Tabby" and "Hey Albie" (heard as "Albi"). Synthetic speech in a quiet file is much easier than a real room with a TV on, so this is not yet the one-hour real-audio test VOICE-009 asks for.

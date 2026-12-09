@@ -4,6 +4,7 @@ import csv,sys,collections,datetime
 CSV,MD,LABEL=sys.argv[1:4]
 BASE=sys.argv[4] if len(sys.argv)>4 else None  # optional earlier CSV to list status changes against
 OVR={ # id: (status, evidence)
+ 'VOICE-009':('In progress','Windows CI 9 Dec on d95ca45 (voice-smoke.yml, scripts/benchmark-false-wake.py): 0 false wake-ups in 50 sentences (1.8 min) of everyday synthetic speech with two Windows voices, including 15 near-misses ("Hey Toby", "Hey Shelby", "Tell Bea", "Hey Tabby", "Hey Albie"). Still needs an hour of real room audio on Mike\'s PC to claim under 1 per hour'),
  'PKG-001':('Verified','PC r6.4: npm run dist built Talby-Setup (217 MB) with Start menu entry and uninstaller; installed and opened on Mike\'s PC'),
  'PKG-004':('Implemented','src/core/updater.cjs: Ed25519-signed latest.json, SHA-512 check twice, newer versions only; tests/updater.test.cjs (10). Off until owner key and https feed (A-7, B-6)'),
  'OPS-006':('Implemented','r6.7 speed patch (src/core/latency.cjs, Intelligence > Speed); CI 1 Dec: scripts/measure-windows-latency.cjs measures real helper, PowerShell and open-app timings on windows-latest every PR, and installed-check budgets dashboard-ready time (0.6-1.0 s measured). See SPEED_REPORT.md. PC numbers still to come'),
