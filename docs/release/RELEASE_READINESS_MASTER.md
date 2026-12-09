@@ -1,26 +1,28 @@
 # Talby release-readiness master register
 
-Single source of truth for release readiness. Re-scored 09 December 2026 against UX-011 verified. The CSV next to this file holds the same rows for sorting.
+Single source of truth for release readiness. Re-scored 09 December 2026 against Turtle waves verified on CI. The CSV next to this file holds the same rows for sorting.
 
-**362 items.** Verified: 243, Implemented: 76, In progress: 6, Not started: 5, Blocked: 32.
+**362 items.** Verified: 246, Implemented: 73, In progress: 6, Not started: 5, Blocked: 32.
 
-**Readiness score:** 82% overall, 87% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 30, of which Blocked 9 (owner or guardian actions).
+**Readiness score:** 83% overall, 87% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 30, of which Blocked 9 (owner or guardian actions).
 
-**Proven (Verified only):** 67% (243 of 362) overall, 76% (96 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 74% (243 of 328) overall, 83% (96 of 115) for P0.
+**Proven (Verified only):** 68% (246 of 362) overall, 76% (96 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 75% (246 of 328) overall, 83% (96 of 115) for P0.
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
 | P0 | 96 | 18 | 3 | 0 | 9 |
-| P1 | 115 | 39 | 3 | 2 | 4 |
-| P2 | 32 | 19 | 0 | 3 | 19 |
+| P1 | 116 | 38 | 3 | 2 | 4 |
+| P2 | 34 | 17 | 0 | 3 | 19 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
 
 Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.
 
-## Changes in this re-score (UX-011 verified)
+## Changes in this re-score (Turtle waves verified on CI)
 
-- UX-011: Implemented → Verified
+- CAT-A213: Implemented → Verified
+- CAT-A214: Implemented → Verified
+- CAT-A215: Implemented → Verified
 
 ## Next steps (handoff, 8 Dec 2026)
 
@@ -569,16 +571,16 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
-| CAT-A213 | Cues only from real events (mascot-cues.js): eye contact when listening starts, a head tilt on spoken questions, a nod when the live intent chip appears, a wind-up before acting, a gentle startle on errors, chin-up pride when a reply lands under 1 s, a ripple through the glow when a reply completes; thinking glances up and aside; natural blinks (2.5–7 s, some double, slow at rest); follow-through springs; the glow breathes on the turtle's 6.2 s clock. Motion clock sleeps once settled | P2 | Implemented | src/ui/mascot-cues.js, mascot-motion.js, glow.css; tests/mascot-cues.test.cjs (6); ui-tour 83/83, interface 35/35, pill 63/63, DPI 27/27, studio 5/5; style writes -13%, style time -12%, 60 fps, rest ~0.1% main thread (docs/release/MASCOT_DESIGN.md) |  | Lovability needs real tester sessions; measured in software rendering only | Low |
+| CAT-A213 | Cues only from real events (mascot-cues.js): eye contact when listening starts, a head tilt on spoken questions, a nod when the live intent chip appears, a wind-up before acting, a gentle startle on errors, chin-up pride when a reply lands under 1 s, a ripple through the glow when a reply completes; thinking glances up and aside; natural blinks (2.5–7 s, some double, slow at rest); follow-through springs; the glow breathes on the turtle's 6.2 s clock. Motion clock sleeps once settled | P2 | Verified | 12 CI jobs green on 974744e incl. Windows smoke on a fresh profile, install/uninstall, Electron and rendered UI checks; voice and on-device AI jobs were superseded by a newer push (turtle Wave 1) |  | Lovability needs real tester sessions; measured in software rendering only | Low |
 
 ## UX: Turtle knows you (Wave 2) and its colours render again
 
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
-| CAT-A214 | Fixed: the turtle's colours were inline style attributes that the strict CSP blocked since 8 Dec (26 violations in the window, 15 in the pill, the turtle drew only its eye); now data-tc hooks in mascot-motion.css, 0 violations. Wave 2: greets you by your first-run name with the time of day, mood from the last 20 real results, tone-matched pace, puzzled on voice trouble, aha when a word is learned, wince on undo, relief after 5 s+ tasks, late-night yawn, stretch after 2 h, tired on low battery, resting eyes after 10 quiet minutes, tap to pet / triple tap to duck | P1 | Implemented | src/ui/mascot.js, mascot-motion.css, mascot-motion.js, mascot-cues.js, app.js; tests/mascot-cues.test.cjs (10); ui-tour 83/83, interface 35/35, pill 63/63, DPI 27/27, studio 5/5, image 6/6; pose sheet /mnt/project-files/talby/turtle-reactions.png |  | Software rendering only; lovability needs real testers | Low |
+| CAT-A214 | Fixed: the turtle's colours were inline style attributes that the strict CSP blocked since 8 Dec (26 violations in the window, 15 in the pill, the turtle drew only its eye); now data-tc hooks in mascot-motion.css, 0 violations. Wave 2: greets you by your first-run name with the time of day, mood from the last 20 real results, tone-matched pace, puzzled on voice trouble, aha when a word is learned, wince on undo, relief after 5 s+ tasks, late-night yawn, stretch after 2 h, tired on low battery, resting eyes after 10 quiet minutes, tap to pet / triple tap to duck | P1 | Verified | 12 CI jobs green on 974744e incl. Windows smoke on a fresh profile, install/uninstall, Electron and rendered UI checks; voice and on-device AI jobs were superseded by a newer push (turtle Wave 2 and CSP colour fix) |  | Software rendering only; lovability needs real testers | Low |
 
 ## UX: Turtle delights (Wave 3)
 
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
-| CAT-A215 | Lip-sync from speech word boundaries; props from real state (umbrella after a rainy forecast, glasses while researching or thinking with AI, stopwatch while a timer runs); a softer or brighter face from feelings in your newest message (negation-aware word list); earned surprises on the 10th/25th/50th/100th reply of the day; opt-in winter shell (Dec–Feb); the pill turtle shares every cue. Fixed: a turtle that gets its size after load now animates (ResizeObserver). Not built: look at the target window (needs helper coordinates), drag (the turtle is the voice button) | P2 | Implemented | src/ui/mascot.js, mascot-motion.js/.css, mascot-cues.js, speech-out.js, presentation; tests/mascot-cues.test.cjs (13); ui-tour 83/83, interface 35/35, pill 63/63, DPI 27/27, studio 5/5, image 6/6, text-size 7/7; style writes -15% vs before Wave 1 (docs/release/MASCOT_DESIGN.md) |  | Lip-sync depends on the voice sending word boundaries; software rendering only | Low |
+| CAT-A215 | Lip-sync from speech word boundaries; props from real state (umbrella after a rainy forecast, glasses while researching or thinking with AI, stopwatch while a timer runs); a softer or brighter face from feelings in your newest message (negation-aware word list); earned surprises on the 10th/25th/50th/100th reply of the day; opt-in winter shell (Dec–Feb); the pill turtle shares every cue. Fixed: a turtle that gets its size after load now animates (ResizeObserver). Not built: look at the target window (needs helper coordinates), drag (the turtle is the voice button) | P2 | Verified | 12 CI jobs green on 974744e incl. Windows smoke on a fresh profile, install/uninstall, Electron and rendered UI checks; voice and on-device AI jobs were superseded by a newer push (turtle Wave 3) |  | Lip-sync depends on the voice sending word boundaries; software rendering only | Low |

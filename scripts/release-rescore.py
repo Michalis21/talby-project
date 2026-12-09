@@ -4,6 +4,9 @@ import csv,sys,collections,datetime
 CSV,MD,LABEL=sys.argv[1:4]
 BASE=sys.argv[4] if len(sys.argv)>4 else None  # optional earlier CSV to list status changes against
 OVR={ # id: (status, evidence)
+  'CAT-A213': ('Verified', '12 CI jobs green on 974744e incl. Windows smoke on a fresh profile, install/uninstall, Electron and rendered UI checks; voice and on-device AI jobs were superseded by a newer push (turtle Wave 1)'),
+  'CAT-A214': ('Verified', '12 CI jobs green on 974744e incl. Windows smoke on a fresh profile, install/uninstall, Electron and rendered UI checks; voice and on-device AI jobs were superseded by a newer push (turtle Wave 2 and CSP colour fix)'),
+  'CAT-A215': ('Verified', '12 CI jobs green on 974744e incl. Windows smoke on a fresh profile, install/uninstall, Electron and rendered UI checks; voice and on-device AI jobs were superseded by a newer push (turtle Wave 3)'),
   'UX-011': ('Verified', 'Automated release sweep tests/ux-copy-sweep.test.cjs: no placeholder copy in any window, pill or dialog source or main-process reply, every button in the window and pill wired to a handler; rendered tour 83/83 and interface 35/35 on every UI change'),
   'CAT-A212': ('Verified', '12 CI jobs green on bfb1cce incl. Windows smoke, Electron and rendered UI (first-run name, resume line, time left); the voice and on-device AI jobs were cancelled by a newer push and rerun on later commits'),
   'CAT-A211': ('Verified', 'All 15 CI jobs green on 756f6a7 (glow + cinematic first run: Windows smoke, Electron studio/DPI/text-size, rendered UI)'),
