@@ -192,8 +192,8 @@ class SystemHost {
         let result;
         try{result=await pending;}
         catch(error){
-          // It never started (bad binary, blocked spawn): stop using the server and answer one-shot.
-          if(!sent&&error.notStarted){this.server=null;}
+          // The helper never started (bad binary, blocked spawn), so nothing ran: stop using the server and answer one-shot.
+          if(error.notStarted){this.server=null;}
           else{if(sent&&error.mayHaveRun===undefined&&!error.notStarted)error.mayHaveRun=true;throw error;}
         }
         if(result!==undefined)return this.#settle(result);

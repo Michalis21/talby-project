@@ -8,5 +8,5 @@ rl.on('line',line=>{
   if(req.action==='slow')return;
   if(req.action==='boom')process.exit(3);
   if(req.action==='fail')return process.stdout.write(JSON.stringify({ok:false,error:{code:'denied',message:'Not allowed.',mayHaveRun:false}})+'\n');
-  process.stdout.write(JSON.stringify({ok:true,data:{protocol:1,pid:process.pid,served}})+'\n');
+  process.stdout.write(JSON.stringify({ok:true,data:{protocol:1,platform:'windows-x64',pid:process.pid,served,action:req.action}})+'\n');
 });
