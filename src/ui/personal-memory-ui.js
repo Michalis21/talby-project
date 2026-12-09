@@ -23,22 +23,22 @@
 
   async function open(initialTab='preferences'){
     if(!window.talby.memory){
-      openModal('Personal memory','<p class="dialog-copy">Open the Talby Windows app to manage your preferences and Quicker Actions.</p>');
+      openModal('What I know','<p class="dialog-copy">Open the Talby Windows app to manage your preferences and Quicker Actions.</p>');
       return;
     }
     let data;
     // Opening reads encrypted data and can take a moment: say so at once, and offer a retry on failure.
-    openModal('Personal memory','<p class="dialog-copy state-line" id="personal-loading" aria-busy="true">Opening your personal memory…</p>');
+    openModal('What I know','<p class="dialog-copy state-line" id="personal-loading" aria-busy="true">Opening your personal memory…</p>');
     const loading=document.getElementById('personal-loading');
     try{data=await window.talby.memory({action:'view'});}
     catch(error){
       if(!ownsModal(loading))return; // Closed while it was opening.
-      openModal('Personal memory',`<p class="dialog-copy state-line" role="alert">${escape(error.message||'Your personal memory couldn’t be opened.')} <button type="button" class="text-button" id="personal-retry">Try again</button></p>`);
+      openModal('What I know',`<p class="dialog-copy state-line" role="alert">${escape(error.message||'Your personal memory couldn’t be opened.')} <button type="button" class="text-button" id="personal-retry">Try again</button></p>`);
       document.getElementById('personal-retry').onclick=()=>open(initialTab);
       return;
     }
     if(!ownsModal(loading))return;
-    openModal('Personal memory',`<div class="personal-intro"><span class="personal-symbol" aria-hidden="true">${window.TalbyVisual.icon('memory')}</span><p>Your preferences and Quicker Actions stay on this device, protected by your Windows account.</p></div>
+    openModal('What I know',`<div class="personal-intro"><span class="personal-symbol" aria-hidden="true">${window.TalbyVisual.icon('memory')}</span><p>Your preferences and Quicker Actions stay on this device, protected by your Windows account.</p></div>
       <div class="personal-tabs" role="tablist" aria-label="Personal memory">
         <button type="button" id="personal-tab-preferences" role="tab" aria-controls="personal-preferences-panel" data-personal-tab="preferences">Preferences</button>
         <button type="button" id="personal-tab-shortcuts" role="tab" aria-controls="personal-shortcuts-panel" data-personal-tab="shortcuts">Quicker Actions <small id="personal-shortcut-count"></small></button>

@@ -1,0 +1,100 @@
+'use strict';
+// What Talby can truthfully say about this person from what is already on this PC: their open
+// tasks, timers and reminders, and their own past requests. Used for the opening screen, the
+// message box hint and the greeting, so that no line is one another app could show unchanged.
+// Every line carries `why`, the signal it came from, so the person can always ask how Talby knew.
+// Pure: no I/O, no clock of its own. Nothing here leaves the PC.
+
+const HOUR=3600000,DAY=24*HOUR;
+const isoDay=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const clip=(text,max)=>{const t=String(text||'').replace(/\s+/g,' ').trim();return t.length>max?t.slice(0,max-1).trimEnd()+'…':t;};
+// "Mark send the invoice done": a title's capital reads wrong mid-sentence (but keep "Mark NASA form done").
+const lower=t=>/^[A-Z][a-z]/.test(t)?t[0].toLowerCase()+t.slice(1):t;
+const plural=(n,word)=>`${n} ${word}${n===1?'':'s'}`;
+// A weekday reads naturally within a week either way; further out, a date is clearer than "Monday".
+const weekday=(iso,today)=>{const d=new Date(iso+'T12:00'),days=Math.abs(Math.round((d-new Date((today||iso)+'T12:00'))/86400000));return days<=6?d.toLocaleDateString('en-GB',{weekday:'long'}):d.toLocaleDateString('en-GB',{day:'numeric',month:'short'});};
+
+// Replies that mean the request did not work: those phrasings are never offered back.
+const FAILED=new Set(['error','clarification','action-needed','recovery','permission']);
+// Requests worth offering back: short, a real command, not a one-off question or private text.
+const OFFERABLE=/^(?:open|play|pause|start|set|turn|mute|unmute|show|split|snap|lock|find|search|launch|switch|close|minimi[sz]e|maximi[sz]e|take|add|remind|what(?:'s| is) the (?:weather|time|date)|how much (?:disk|battery))\b/i;
+const PRIVATE=/\b(?:password|passcode|pin|iban|card number|ssn|social security|bank)\b/i;
+
+function lastActive(chats){
+  let at=0;
+  for(const chat of Array.isArray(chats)?chats:[])for(const m of Array.isArray(chat?.messages)?chat.messages:[])if(m?.role==='user'&&Number.isFinite(m.time)&&m.time>at)at=m.time;
+  return at||null;
+}
+
+// The person's own phrasings that worked, most used first (at least twice, in the last 30 days).
+function ownPhrases(chats,now){
+  const counts=new Map();
+  for(const chat of Array.isArray(chats)?chats:[]){
+    const list=Array.isArray(chat?.messages)?chat.messages:[];
+    list.forEach((m,i)=>{
+      if(m?.role!=='user'||typeof m.text!=='string'||!Number.isFinite(m.time)||now-m.time>30*DAY)return;
+      const text=m.text.replace(/\s+/g,' ').trim().replace(/[.!]+$/,'');
+      if(text.length<4||text.length>48||!OFFERABLE.test(text)||PRIVATE.test(text))return;
+      const reply=list.slice(i+1).find(r=>r?.role!=='user');
+      if(!reply||FAILED.has(reply.kind)||FAILED.has(reply.contentType)||reply.status==='failed')return;
+      const key=text.toLowerCase(),item=counts.get(key)||{say:text[0].toUpperCase()+text.slice(1),count:0,last:0};
+      item.count++;item.last=Math.max(item.last,m.time);counts.set(key,item);
+    });
+  }
+  return [...counts.values()].filter(x=>x.count>=2).sort((a,b)=>b.count-a.count||b.last-a.last);
+}
+
+function openTasks(tasks,today){
+  const list=(Array.isArray(tasks)?tasks:[]).filter(t=>t&&!t.done&&typeof t.title==='string');
+  return {
+    overdue:list.filter(t=>t.due&&t.due<today).sort((a,b)=>a.due.localeCompare(b.due)),
+    today:list.filter(t=>t.due===today),
+    soon:list.filter(t=>t.due&&t.due>today).sort((a,b)=>a.due.localeCompare(b.due)),
+    all:list
+  };
+}
+
+function timerName(t){return t.label?clip(t.label,24):`${Math.round((t.seconds||0)/60)||1}-minute`;}
+
+function personalContext({now=Date.now(),tasks=[],reminders=[],timers=[],chats=[],name='',shortcut='',native=true}={}){
+  const date=new Date(now),today=isoDay(date),hour=date.getHours();
+  const t=openTasks(tasks,today),phrases=ownPhrases(chats,now);
+  const paused=(Array.isArray(timers)?timers:[]).find(x=>x&&x.paused&&!x.fired);
+  const nextReminder=(Array.isArray(reminders)?reminders:[]).filter(r=>Number.isFinite(r?.next)&&r.next>now&&r.next-now<=3*HOUR).sort((a,b)=>a.next-b.next)[0];
+  const facts=[];
+  if(paused)facts.push({kind:'timer',line:`Your ${timerName(paused)} timer is paused.`,hint:'Resume the timer?',why:'A timer you paused is still waiting.'});
+  if(t.overdue.length)facts.push({kind:'overdue',line:t.overdue.length===1?`“${clip(t.overdue[0].title,40)}” was due ${weekday(t.overdue[0].due,today)}.`:`${plural(t.overdue.length,'task')} are past their due date.`,hint:`“Mark ${lower(clip(t.overdue[0].title,30))} done”`,why:'From your task list on this PC.'});
+  if(t.today.length)facts.push({kind:'today',line:t.today.length===1?`“${clip(t.today[0].title,40)}” is due today.`:`${plural(t.today.length,'task')} are due today.`,hint:`“Mark ${lower(clip(t.today[0].title,30))} done”`,why:'From your task list on this PC.'});
+  if(nextReminder){const mins=Math.max(1,Math.round((nextReminder.next-now)/60000));facts.push({kind:'reminder',line:`“${clip(nextReminder.text,36)}” comes up in ${mins<60?plural(mins,'minute'):plural(Math.round(mins/60),'hour')}.`,hint:'“Show my reminders”',why:'From your reminders on this PC.'});}
+  if(!facts.length&&t.soon.length)facts.push({kind:'soon',line:`Next up: “${clip(t.soon[0].title,40)}”, due ${weekday(t.soon[0].due,today)}.`,hint:'“What’s on my list?”',why:'From your task list on this PC.'});
+
+  // Message box hint: a real next step, else one of the person's own requests, else how to talk.
+  const talk=shortcut&&native?`press ${shortcut} and talk`:native?'use the microphone':'';
+  const composerHint=facts[0]?.hint?`${facts[0].hint}${facts[0].hint.startsWith('“')?' or ask anything':''}`
+    :phrases[0]?`“${clip(phrases[0].say,30)}” or ask anything`
+    :talk?`Ask Talby, or ${talk}`:'Ask Talby';
+
+  // Greeting: only after time away, and with something true to say. Otherwise nothing.
+  const last=lastActive(chats),away=last?now-last:null,who=clip(name,24);
+  let greeting='';
+  if(!last)greeting=who?`Hi ${who}.`:'';
+  else if(away>=8*HOUR){
+    const named=who?`, ${who}`:'';
+    if(away>=2*DAY)greeting=`Welcome back${named}. It’s been ${plural(Math.floor(away/DAY),'day')}.`;
+    else if(hour>=5&&hour<12&&new Date(last).getDate()!==date.getDate())greeting=`Good morning${named}.`;
+    else greeting=`Welcome back${named}.`;
+  }
+
+  // "Try saying": the person's own requests once they have some; until then none (the defaults stay).
+  const says=phrases.slice(0,3).map(p=>({say:p.say,result:`You’ve asked this ${p.count} times.`,why:`Your own request, used ${p.count} times in the last 30 days.`}));
+
+  // Today's real numbers, for the status line instead of a slogan.
+  const times=[];
+  for(const chat of Array.isArray(chats)?chats:[])for(const m of Array.isArray(chat?.messages)?chat.messages:[])if(m?.role==='assistant'&&Number.isFinite(m.doneMs)&&Number.isFinite(m.time)&&isoDay(new Date(m.time))===today)times.push(m.doneMs);
+  times.sort((a,b)=>a-b);
+  const todayStats=times.length?{done:times.length,typicalMs:times[Math.floor((times.length-1)/2)]}:null;
+
+  return {today:todayStats,composerHint,greeting,opening:facts[0]?.line||'',facts:facts.slice(0,3),says,late:hour>=23||hour<5};
+}
+
+module.exports={personalContext,ownPhrases,lastActive};

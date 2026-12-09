@@ -8,22 +8,6 @@ const calendarMonth=new Intl.DateTimeFormat(undefined,{month:'short'});
 const jumpLatest=$('jump-latest');
 const escapeHTML=value=>String(value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 function setText(node,value){const text=String(value??'');if(node&&node.textContent!==text)node.textContent=text;}
-const openingLines=[
-  'Start with one small thing.',
-  'A rough idea is enough to begin.',
-  'Let’s make a little room for what matters.',
-  'Bring the unfinished thought.',
-  'One good question is a place to start.',
-  'Take your time. We can work through it.',
-  'What would make today a little easier?',
-  'Pick a loose end. We’ll start there.'
-];
-const openingByStyle={
-  calm:['Take a moment. What would make today easier?', 'We can start with one small thing.'],
-  warm:['Tell me what you’re working on.', 'Bring whatever is on your mind.'],
-  direct:['What should we tackle first?', 'What do you want to get done?'],
-  analytical:['What should we break down?', 'What would you like to understand first?']
-};
 const routinesByGoal={
   study:['Start a study timer','Set a timer for 25 minutes'],
   focus:['Start a focus timer','Set a timer for 25 minutes'],
@@ -58,25 +42,39 @@ function updateWelcomePreferences(onboarding){
   $('voice-invitation').classList.toggle('secondary-button',Boolean(textFirst));
   $('voice-invitation').classList.toggle('primary-button',!textFirst);
 }
-function greetingFor(date){const h=date.getHours();return h>=5&&h<12?'Good morning':h>=12&&h<18?'Good afternoon':h>=18&&h<23?'Good evening':'Hello';}
+// Every line on the opening screen comes from next.moments (src/core/personal-context.cjs): what is
+// true about this person on this PC right now, or nothing. No stock openers, no "Type your message".
+function renderOwnSays(says){
+  const list=document.querySelector('.welcome-says'),title=$('welcome-say-title');if(!list)return;
+  const own=Array.isArray(says)&&says.length>=2?says:null,key=own?JSON.stringify(own.map(x=>[x.say,x.result])):'defaults';
+  if(list.dataset.says===key)return;
+  if(!list.dataset.defaults)list.dataset.defaults=list.innerHTML;
+  list.dataset.says=key;setText(title,own?'Your usual':'Try saying');
+  if(!own){list.innerHTML=list.dataset.defaults;}
+  else list.replaceChildren(...own.map(item=>{
+    const li=document.createElement('li'),button=document.createElement('button'),words=document.createElement('span'),result=document.createElement('span');
+    button.type='button';button.className='welcome-say';button.dataset.say=item.say;button.title=item.why||'';
+    words.className='welcome-say-words';words.dir='auto';words.textContent=`“${item.say}”`;
+    result.className='welcome-say-result';result.textContent=item.result;
+    button.append(words,result);li.append(button);return li;
+  }));
+  for(const say of list.querySelectorAll('.welcome-say'))say.onclick=()=>stageCommand(say.dataset.say);
+}
 function updateChatOpening(next){
-  const line=$('welcome-line'),opening=$('thread-opening');
+  const line=$('welcome-line'),opening=$('thread-opening'),moments=next.moments||{};
   const onboarding=next.personal?.onboarding;
-  const style=onboarding?.complete?onboarding.style:'';
-  const openingKey=String(next.active)+'/'+(style||'');
-  if(line.dataset.chat!==openingKey){
-    let hash=0;
-    for(const letter of String(next.active))hash=(Math.imul(hash,31)+letter.charCodeAt(0))>>>0;
-    const lines=openingByStyle[style]||openingLines;
-    const copy=lines[hash%lines.length];
-    setText(line,copy);setText(opening,copy);line.dataset.chat=openingKey;
-  }
   updateWelcomePreferences(onboarding);
-  // The name chosen in the first run wins over the account name; the greeting follows the clock.
   const name=(onboarding?.name||'').trim()||(next.account?.signedIn&&next.account.displayName?.trim().split(/\s+/u)[0])||'';
-  setText($('chat-welcome-title'),name?`${greetingFor(new Date())}, ${name}.`:'');$('chat-welcome-title').hidden=!name;
-  setText(line,shortcutKeys()?`Press ${shortcutKeys()} to talk, or type below.`:next.native?'Use the microphone button to talk, or type below.':'Type below. Talking needs the Windows app.');
-  opening.hidden=!next.messages.length;
+  const greeting=next.moments?moments.greeting:(name?`Hi ${name}.`:'');
+  setText($('chat-welcome-title'),greeting||'');$('chat-welcome-title').hidden=!greeting;
+  const talk=shortcutKeys()?`Press ${shortcutKeys()} to talk, or type below.`:next.native?'Use the microphone button to talk, or type below.':'Type below. Talking needs the Windows app.';
+  setText(line,talk);
+  const fact=$('welcome-fact');setText(fact,moments.opening||'');fact.title=moments.facts?.[0]?.why||'';fact.hidden=!moments.opening;
+  // Inside a conversation the opening line is only shown when there is something real to say.
+  setText(opening,moments.opening||'');opening.title=moments.facts?.[0]?.why||'';opening.hidden=!next.messages.length||!moments.opening;
+  const hint=moments.composerHint||(shortcutKeys()?`Ask Talby, or press ${shortcutKeys()} and talk`:'Ask Talby');
+  if(commandInput.placeholder!==hint)commandInput.placeholder=hint;
+  renderOwnSays(moments.says);
 }
 function toast(message){
   setText($('toast'),message);setText($('toast-announcement'),message);$('toast').hidden=false;
@@ -697,6 +695,9 @@ function baseIntelligenceLine(next){
   if(mode==='local')return {place:'local',text:'Local only · everything stays on this PC'};
   if(next.account?.signedIn)return {place:'idle',text:`${label} · cloud AI when it helps`};
   if(next.onDevice?.installed)return {place:'local',text:`${label} · on-device AI`};
+  // After the first request of the day, a real number replaces the privacy slogan.
+  const today=next.moments?.today;
+  if(today?.done)return {place:'idle',text:`${mode==='auto'?'Today':label}: ${today.done} ${today.done===1?'request':'requests'} done, typically in ${today.typicalMs<1000?today.typicalMs+' ms':(today.typicalMs/1000).toFixed(1)+' s'}`};
   return {place:'idle',text:mode==='auto'?'Quick actions stay on your device.':`${label} · quick actions stay on your device`};
 }
 function renderIntelligenceLine(next){
@@ -904,7 +905,7 @@ function account(){
   }
 }
 function quickActions(){openModal('Quick actions',`<p class="dialog-copy">These commands work locally in the Windows app, without an AI account.</p><div class="action-grid">${[['timer','Focus for 25 minutes','Set a timer for 25 minutes'],['timer','Take a 5-minute break','Set a timer for 5 minutes'],['grid','Open Calculator','Open calculator'],['file','Open Notepad','Open notepad'],['compass','Open YouTube','Open YouTube'],['compass','Open Spotify','Open Spotify']].map(([i,label,command])=>`<button class="action-tile" data-command="${command}">${icon(i)}<span class="action-tile-text"><b>${label}</b>${command.toLowerCase()===label.toLowerCase()?'':`<small>“${command}”</small>`}</span></button>`).join('')}</div>`);wireCommands(modal);}
-function explore(){openModal('Commands',`<p class="dialog-copy">${shortcutKeys()?`Press ${escapeHTML(shortcutKeys())} or say`:'Say'} “Hey Talby”, then your request. These are the actions Talby supports in this build.</p><ul class="dialog-list">${(state.capabilities||[]).map(c=>`<li><strong>${escapeHTML(c.title)}</strong><br>“${escapeHTML(c.example)}”<br><span class="dialog-copy">${escapeHTML(c.permission)}</span></li>`).join('')}</ul><p class="dialog-copy">On-device AI answers short questions without sign-in. Browser searches open results; they do not read them. Arbitrary desktop control and synchronized calendars are not connected.</p><div class="dialog-actions"><button class="primary-button" id="explore-try">Try a command</button></div>`);$('explore-try').onclick=()=>{closeModal();$('command').focus();};}
+function explore(){openModal('Commands',`<p class="dialog-copy">${shortcutKeys()?`Press ${escapeHTML(shortcutKeys())} or say`:'Say'} “Hey Talby”, then your request. These are the actions Talby supports in this build.</p>${(state.moments?.says||[]).length?`<h3 class="dialog-subhead">Your usual</h3><ul class="dialog-list">${state.moments.says.map(x=>`<li><strong>“${escapeHTML(x.say)}”</strong><br><span class="dialog-copy">${escapeHTML(x.result)}</span></li>`).join('')}</ul><h3 class="dialog-subhead">Everything Talby can do</h3>`:''}<ul class="dialog-list">${(state.capabilities||[]).map(c=>`<li><strong>${escapeHTML(c.title)}</strong><br>“${escapeHTML(c.example)}”<br><span class="dialog-copy">${escapeHTML(c.permission)}</span></li>`).join('')}</ul><p class="dialog-copy">On-device AI answers short questions without sign-in. Browser searches open results; they do not read them. Arbitrary desktop control and synchronized calendars are not connected.</p><div class="dialog-actions"><button class="primary-button" id="explore-try">Try a command</button></div>`);$('explore-try').onclick=()=>{closeModal();$('command').focus();};}
 const chatTitle=chat=>chat.title?.trim()||'Untitled conversation';
 const searchKey=text=>text.normalize('NFD').replace(/\p{M}/gu,'').trim().replace(/\s+/g,' ').toLowerCase();
 async function navigateChat(id,origin){
@@ -1021,7 +1022,7 @@ const PLACES=[
   ['Quick actions','quick actions apps shortcuts',()=>quickActions()],
   ['All commands','commands explore help what can you do',()=>explore()],
   ['All conversations','history conversations chats past',()=>history(false)],
-  ['Personal memory','memory remember preferences personal',()=>window.TalbyPersonal?.open()],
+  ['What I know','what i know memory remember preferences personal',()=>window.TalbyPersonal?.open()],
   ['Extensions and permissions','extensions permissions browser access',()=>window.TalbyExtensions?.open()],
   ['Settings','settings preferences voice microphone language text size',()=>settingsModal()],
   ['AI and account','account ai model openrouter sign in cloud provider',()=>account()],

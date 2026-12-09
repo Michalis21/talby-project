@@ -82,7 +82,7 @@ function parseTaskCommand(clean,now=new Date()){
   // Lists.
   if(/^(?:show|list|what are|what's)(?: me)?(?: all| everything)? (?:(?:my|the) )?(?:overdue|late)(?: tasks| things| items)?$|^(?:show|list)(?: me)? everything (?:that's |that is )?overdue$|^what(?:'s| is) overdue$|^(?:δειξε|ποιες ειναι)(?: μου)? (?:τις )?(?:εκπροθεσμες|καθυστερημενες) (?:εργασιες)?$/.test(s))return {type:'task',op:'list',filter:'overdue'};
   if(/^(?:show|list|read|what(?:'s| is) on|open|check)(?: me)?(?: my| the)? (?:shopping|grocery|groceries)(?: list)?$|^what(?:'s| is| do i have) (?:on|in) (?:my|the) (?:shopping|grocery) list$|^what do i need to buy$/.test(s))return {type:'task',op:'list',filter:'shopping'};
-  if(/^(?:show|list|read|what are|what's on|open)(?: me)?(?: all)? (?:my |the )?(?:tasks|task list|to[- ]?dos?(?: list)?)(?: for today)?$|^(?:what do i (?:have|need) to do(?: today)?)$|^(?:δειξε|διαβασε|ποιες ειναι)(?: μου)? (?:τις )?(?:εργασιες|δουλειες) μου$|^τι (?:εχω|πρεπει) να κανω(?: σημερα)?$/.test(s))return {type:'task',op:'list',filter:/today|σημερα/.test(s)?'today':'open'};
+  if(/^(?:show|list|read|what are|what's on|open)(?: me)?(?: all)? (?:my |the )?(?:tasks|task list|to[- ]?dos?(?: list)?)(?: for today)?$|^(?:what do i (?:have|need) to do(?: today)?)$|^what(?:'s| is) (?:on )?my (?:list|to[- ]?do list|plate)(?: today)?$|^what(?:'s| is) left (?:on my list|to do)(?: today)?$|^(?:δειξε|διαβασε|ποιες ειναι)(?: μου)? (?:τις )?(?:εργασιες|δουλειες) μου$|^τι (?:εχω|πρεπει) να κανω(?: σημερα)?$/.test(s))return {type:'task',op:'list',filter:/today|σημερα/.test(s)?'today':'open'};
   if((m=s.match(/^(?:which|what)(?: (\d|one|two|three|four|five))? (?:tasks?|things?) should i (?:do|work on|start with|focus on)(?: first| next| today)?$|^what should i (?:do|work on) (?:first|next)$|^(?:prioriti[sz]e|rank) (?:my )?tasks$|^(?:ποιες|ποια)(?: (\d|δυο|τρεις|τρια))? (?:εργασιες|δουλειες) (?:να κανω|πρεπει να κανω) πρωτα$/))){
     const n=Number(m[1]||m[2])||NUM[m[1]||m[2]]||3;return {type:'task',op:'prioritize',count:Math.min(10,n)};
   }
@@ -237,7 +237,7 @@ function cleanSnippets(list){return (Array.isArray(list)?list:[]).filter(s=>s&&t
 function findTask(tasks,ref,lastId){
   const open=tasks.filter(t=>!t.done);
   if(ref==='last'){const t=tasks.find(x=>x.id===lastId)||open.at(-1);if(!t)throw Object.assign(new Error('There are no tasks yet. Say “Add … to my tasks”.'),{notStarted:true});return t;}
-  const want=fold(ref);const exact=open.filter(t=>fold(t.title)===want);if(exact.length===1)return exact[0];
+  const want=fold(String(ref).replace(/(?:…|\.\.\.)$/,"").trim());const exact=open.filter(t=>fold(t.title)===want);if(exact.length===1)return exact[0];
   const partial=open.filter(t=>fold(t.title).includes(want));
   if(partial.length===1)return partial[0];
   if(partial.length>1)throw Object.assign(new Error(`More than one task matches “${ref}”: ${partial.slice(0,4).map(t=>'“'+t.title+'”').join(', ')}. Say more of the name.`),{notStarted:true,code:'clarify'});

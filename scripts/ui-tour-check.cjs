@@ -26,7 +26,7 @@ const shots=process.env.TALBY_SHOTS;if(shots)fs.mkdirSync(shots,{recursive:true}
 // Every main screen reachable from the window: id of the control that opens it, and the dialog title it must show.
 const SCREENS=[
   ['search','Search Talby'],['explore','Commands'],['apps','Quick actions'],['history','Your conversations'],
-  ['memory-button','Personal memory'],['extensions-button','Extensions'],['settings-button','Settings'],['brand','About Talby'],
+  ['memory-button','What I know'],['extensions-button','Extensions'],['settings-button','Settings'],['brand','About Talby'],
   ['provider-button',/^Talby/],['intelligence-chip','Intelligence'],['calendar-tool','Calendar'],['timer-tool',/Timer/]];
 // Copy that must never reach a release screen.
 const PLACEHOLDER=/\blorem\b|\bipsum\b|\bTODO\b|\bTBD\b|\bFIXME\b|\bXXX\b|coming soon|\bundefined\b|\bNaN\b|\[object [A-Z]|\{\{|\}\}|\$\{/;

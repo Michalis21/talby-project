@@ -83,12 +83,13 @@ test('mood follows real results and tone follows the personalization choice',()=
   assert.ok(TONES.calm.pace<1&&TONES.direct.pace>1);
 });
 
-test('the welcome line greets by the first-run name with the time of day',()=>{
-  const app=fs.readFileSync(path.join(__dirname,'../src/ui/app.js'),'utf8');
-  assert.match(app,/onboarding\?\.name\|\|''\)\.trim\(\)\|\|/);
-  const greetingFor=new Function('date',app.match(/function greetingFor\(date\)\{([^\n]*)\}\n/)[1]);
-  const at=h=>greetingFor(new Date(2026,11,9,h));
-  assert.equal(at(8),'Good morning');assert.equal(at(14),'Good afternoon');assert.equal(at(20),'Good evening');assert.equal(at(2),'Hello');
+test('the welcome line greets by the first-run name, only after time away (personal-context)',()=>{
+  const app=fs.readFileSync(path.join(__dirname,'../src/ui/app.js'),'utf8'),main=fs.readFileSync(path.join(__dirname,'../src/main.cjs'),'utf8');
+  assert.match(app,/onboarding\?\.name\|\|''\)\.trim\(\)\|\|/);assert.match(app,/moments\.greeting/);
+  assert.match(main,/name:memo\?\.onboarding\?\.name/);
+  const {personalContext}=require('../src/core/personal-context.cjs'),now=new Date(2026,11,10,8).getTime();
+  const away={messages:[{role:'user',text:'Open Notepad',time:now-14*3600000}]};
+  assert.equal(personalContext({now,name:'Mike',chats:[away]}).greeting,'Good morning, Mike.');
 });
 
 test('turtle markup carries no inline styles, which the strict CSP would block',()=>{
