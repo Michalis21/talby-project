@@ -121,7 +121,7 @@ function render(state){
   if(state.interaction?.dismissed===false)pillEl.classList.remove('closing');
   pillEl.dataset.mode=view.mode;pillEl.dataset.compact=String(view.compact);
   const visual=view.mode==='working'?'executing':view.mode==='approval'||view.mode==='review'?'waiting':view.mode==='responding'?'idle':view.mode==='listening'?'listening':view.mode==='thinking'?'thinking':view.mode==='error'?'error':'idle';
-  pillEl.dataset.state=visual;$('pill-mascot').dataset.state=visual;$('pill-mascot').dataset.action=state.activity||'idle';
+  pillEl.dataset.state=visual;$('pill-mascot').dataset.state=visual;$('pill-mascot').dataset.action=state.activity||'idle';window.TalbyMotion?.observe?.(state,visual);
   let label=view.fromDictation&&['listening','working'].includes(view.mode)?t.dictation:view.preview?t.review:view.focus||view.browserApproval||view.policyApproval?t.approval:view.pending?t.question:view.planReview&&view.mode==='approval'?t.plan:view.mode==='listening'?t.listening:view.mode==='thinking'?(view.phase==='transcribing'?t.transcribing:t.thinking):view.mode==='working'?t.working:view.mode==='error'?t.error:view.text?t.answer:state.settings?.voiceEnabled===false?t.paused:state.settings?.wakeWordEnabled===false?t.readyNoWake:t.ready;
   if(view.rewriteDone)label=t.rewritten;
   const step=state.interaction?.task?.step;
@@ -219,7 +219,7 @@ function shapeOf(state){
 function onState(state){
   const shape=shapeOf(state);
   if(currentState&&currentView?.live&&state.voice?.live&&shape===lastShape&&!document.hidden){
-    currentState=state;live.update(state.voice.live);scheduleSize();return;
+    currentState=state;live.update(state.voice.live);window.TalbyMotion?.observe?.(state,'listening');scheduleSize();return;
   }
   lastShape=shape;render(state);
 }

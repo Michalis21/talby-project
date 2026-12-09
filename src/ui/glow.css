@@ -35,6 +35,17 @@
   background: radial-gradient(closest-side at 40% 60%, rgb(var(--glow-moon) / .40), transparent 70%),
               radial-gradient(closest-side at 82% 70%, rgb(var(--glow-sand) / .30), transparent);
   animation: talby-crest 13s ease-in-out infinite alternate; }
+/* Breath: one soft lagoon wash rising and falling every 6.2 s, on the same clock as the turtle's
+   breathing (mascot-motion.js sets --breath-delay so the two stay in phase). Opacity only. */
+.talby-glow::before { content: ""; position: absolute; left: -10%; right: -10%; bottom: -30%; height: 60%; border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(var(--glow-lagoon) / .26), transparent); opacity: .5;
+  animation: talby-breath 6.2s linear infinite; animation-delay: var(--breath-delay, 0ms); }
+@keyframes talby-breath { 0% { opacity: .5; } 25% { opacity: .9; } 75% { opacity: .1; } 100% { opacity: .5; } }
+/* Ripple: when a result lands, a ring of light spreads once from the bottom (mascot-cues.js). */
+.talby-glow::after { content: ""; position: absolute; left: 50%; bottom: -40%; width: 70%; aspect-ratio: 1; margin-left: -35%; border-radius: 50%;
+  background: radial-gradient(closest-side, transparent 52%, rgb(var(--glow-lagoon) / .34) 68%, transparent 82%); opacity: 0; transform: scale(.4); }
+.talby-glow[data-ripple]::after { animation: talby-ripple 1.2s cubic-bezier(.2,.7,.2,1) 1 both; }
+@keyframes talby-ripple { 0% { opacity: 0; transform: scale(.4); } 18% { opacity: 1; } 100% { opacity: 0; transform: scale(1.9); } }
 @keyframes talby-swell { 0% { transform: translate3d(-4%, 2%, 0) scale(1); } 100% { transform: translate3d(4%, -3%, 0) scale(1.1, 1.16); } }
 @keyframes talby-current { 0% { transform: translate3d(0, 4%, 0) scale(1); } 100% { transform: translate3d(18%, -2%, 0) scale(1.12); } }
 @keyframes talby-crest { 0% { transform: translate3d(3%, 6%, 0); opacity: .55; } 100% { transform: translate3d(-6%, -4%, 0); opacity: 1; } }
@@ -63,8 +74,8 @@ html:root body.nocturne-app #modal .state-line[aria-busy=true]::before {
 @keyframes talby-breathe { 0%, 100% { opacity: .35; transform: scale(.8); } 50% { opacity: 1; transform: scale(1); } }
 
 /* ---- Motion preferences ------------------------------------------------------------------- */
-@media (prefers-reduced-motion: reduce) { .talby-glow, .talby-glow i, html:root body.nocturne-app #modal .state-line[aria-busy=true]::before { animation: none !important; transition: none !important; } }
-html[data-motion="reduce"] :is(.talby-glow, .talby-glow i), html[data-motion="reduce"] body.nocturne-app #modal .state-line[aria-busy=true]::before { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .talby-glow, .talby-glow i, .talby-glow::before, .talby-glow::after, html:root body.nocturne-app #modal .state-line[aria-busy=true]::before { animation: none !important; transition: none !important; } }
+html[data-motion="reduce"] :is(.talby-glow, .talby-glow i, .talby-glow::before, .talby-glow::after), html[data-motion="reduce"] body.nocturne-app #modal .state-line[aria-busy=true]::before { animation: none !important; transition: none !important; }
 @media (forced-colors: active) { .talby-glow { display: none !important; } }
 /* Words that sit over the light keep their contrast at night */
 @media (prefers-color-scheme: dark) { html:root body.nocturne-app.calm :is(#thread-opening, #welcome-line) { color: var(--shore-text-2); } }

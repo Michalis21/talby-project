@@ -279,7 +279,7 @@ function render(next){
   if(mascot.dataset.action!==activity)mascot.dataset.action=activity;
   for(const mini of document.querySelectorAll('.mic-turtle'))if(mini.dataset.state!==visualState)mini.dataset.state=visualState;
   $('mic').dataset.state=visualState;
-  window.TalbyMotion?.input(next.mic.level);
+  window.TalbyMotion?.input(next.mic.level);window.TalbyMotion?.observe?.(next,visualState);
   const mascotCopy={idle:'Ready when you are.',listening:'Listening…',waiting:'Waiting for your reply.',thinking:'Thinking…',executing:'Working on it…',success:'Done.',error:'Needs your attention.'};
   setText($('mascot-bubble'),mascotCopy[visualState]||mascotCopy.idle);
   mascot.setAttribute('aria-label','Talby turtle. '+(mascotCopy[visualState]||mascotCopy.idle));
