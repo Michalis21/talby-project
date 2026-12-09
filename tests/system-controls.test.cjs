@@ -203,3 +203,7 @@ test('“Turn off the screen” asks the helper and says how to wake it',async()
   const calls=[];const r=await runSystemAction({type:'system',control:'screen-off'},{host:{call:async p=>{calls.push(p);return {requested:true};}}});
   assert.deepEqual(calls,[{action:'screen-off'}]);assert.equal(r.evidence.state,'handoff');assert.match(r.message,/Move the mouse or press a key/);
 });
+test('“Change my wallpaper” opens Background settings',()=>{
+  const {parseSystemCommand}=require('../src/core/system-controls.cjs');
+  for(const t of ['change wallpaper','change desktop background','wallpaper settings'])assert.deepEqual(parseSystemCommand(t),{type:'system',control:'settings',page:'background'},t);
+});
