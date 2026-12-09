@@ -1,16 +1,16 @@
 # Talby release-readiness master register
 
-Single source of truth for release readiness. Re-scored 09 December 2026 against Round 15b free time and clashes (9 Dec). The CSV next to this file holds the same rows for sorting.
+Single source of truth for release readiness. Re-scored 09 December 2026 against 9 Dec: Hey Talby wake proven on Windows CI. The CSV next to this file holds the same rows for sorting.
 
-**341 items.** Verified: 226, Implemented: 72, In progress: 6, Not started: 5, Blocked: 32.
+**341 items.** Verified: 227, Implemented: 71, In progress: 6, Not started: 5, Blocked: 32.
 
-**Readiness score:** 82% overall, 86% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 32, of which Blocked 9 (owner or guardian actions).
+**Readiness score:** 82% overall, 87% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 31, of which Blocked 9 (owner or guardian actions).
 
-**Proven (Verified only):** 66% (226 of 341) overall, 75% (94 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 74% (226 of 307) overall, 82% (94 of 115) for P0.
+**Proven (Verified only):** 67% (227 of 341) overall, 75% (95 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 74% (227 of 307) overall, 83% (95 of 115) for P0.
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
-| P0 | 94 | 20 | 3 | 0 | 9 |
+| P0 | 95 | 19 | 3 | 0 | 9 |
 | P1 | 108 | 35 | 3 | 2 | 4 |
 | P2 | 24 | 17 | 0 | 3 | 19 |
 
@@ -18,10 +18,9 @@ Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **C
 
 Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.
 
-## Changes in this re-score (Round 15b free time and clashes (9 Dec))
+## Changes in this re-score (9 Dec: Hey Talby wake proven on Windows CI)
 
-- CAT-A134: Implemented → Verified
-- CAT-A140: Implemented → Verified
+- CAT-A001: Implemented → Verified
 
 ## Next steps (handoff, 8 Dec 2026)
 
@@ -253,7 +252,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
-| CAT-A001 | Activate Talby by wake phrase (e.g. "Hey Talby, wake up.") | P0 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | "Hey Talby" works locally but is a beta setting, off by default: it still misses in noisy rooms (noisy-room trial open). |
+| CAT-A001 | Activate Talby by wake phrase (e.g. "Hey Talby, wake up.") | P0 | Verified | Windows CI 9 Dec on 67e50ad (voice-smoke step 7b): with “Hey Talby” turned on and no shortcut pressed, the spoken “Hey Talby, what time is it?” played into a virtual microphone woke Talby, was heard as “What time is it?” and answered “It's 04:01.”; 221/221 voice checks passed |  | Live run on Windows in EN and EL with permission prompt where relevant | "Hey Talby" works locally but is a beta setting, off by default: it still misses in noisy rooms (noisy-room trial open). |
 | CAT-A002 | Activate by keyboard shortcut (e.g. "Open Talby.") | P0 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Ctrl+Shift+Space is registered at start; the live run used a test shortcut, so the real one still needs a live check. |
 | CAT-A003 | Start a listening session (e.g. "Start listening.") | P0 | Verified | CI 8 Dec (voice-smoke, real app, shipped speech model, virtual microphone, Windows voices): "Start listening" opened the microphone and "What time is it?" was heard word for word and answered |  | Live run on Windows in EN and EL with permission prompt where relevant | Typing or saying “Start listening” opens the microphone the same way as the mic button. Needs voice turned on in Settings. |
 | CAT-A004 | Stop listening (e.g. "Stop listening.") | P0 | Verified | tests/command-language.test.cjs; registry: VERIFIED |  | Keep regression test green | Stops the local audio worker; covered by unit tests. |
