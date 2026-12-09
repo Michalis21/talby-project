@@ -1,26 +1,26 @@
 # Talby release-readiness master register
 
-Single source of truth for release readiness. Re-scored 09 December 2026 against 9 Dec: add calendar events. The CSV next to this file holds the same rows for sorting.
+Single source of truth for release readiness. Re-scored 09 December 2026 against 9 Dec: add calendar events verified on Windows CI. The CSV next to this file holds the same rows for sorting.
 
-**342 items.** Verified: 227, Implemented: 72, In progress: 6, Not started: 5, Blocked: 32.
+**342 items.** Verified: 228, Implemented: 71, In progress: 6, Not started: 5, Blocked: 32.
 
 **Readiness score:** 82% overall, 87% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 31, of which Blocked 9 (owner or guardian actions).
 
-**Proven (Verified only):** 66% (227 of 342) overall, 75% (95 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 74% (227 of 308) overall, 83% (95 of 115) for P0.
+**Proven (Verified only):** 67% (228 of 342) overall, 75% (95 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 74% (228 of 308) overall, 83% (95 of 115) for P0.
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
 | P0 | 95 | 19 | 3 | 0 | 9 |
-| P1 | 108 | 36 | 3 | 2 | 4 |
+| P1 | 109 | 35 | 3 | 2 | 4 |
 | P2 | 24 | 17 | 0 | 3 | 19 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
 
 Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.
 
-## Changes in this re-score (9 Dec: add calendar events)
+## Changes in this re-score (9 Dec: add calendar events verified on Windows CI)
 
-- CAT-A195: new → Implemented
+- CAT-A195: Implemented → Verified
 
 ## Next steps (handoff, 8 Dec 2026)
 
@@ -501,4 +501,4 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
-| CAT-A195 | Add an event by voice or text (e.g. "Add lunch with Sara tomorrow at 1 PM to my calendar", "Schedule a meeting on Friday at 3 for 30 minutes") | P1 | Implemented | src/core/ics-calendar.cjs parseAddEvent/addEventLinks, tests/ics-calendar.test.cjs (names, weekdays, dates, ranges, durations, all-day, next-year dates, impossible dates, non-event phrases, Google/Outlook links, .ics escaping, planner validation). Opens a filled-in event in Google Calendar or Outlook (from the connected link) or an .ics file for the calendar app; the person clicks Save, so Talby never writes to the calendar on its own. Warns before saving when the new event overlaps one in the connected calendar. Windows smoke check added (src/main.cjs) | Calendar link (optional) | Event opens pre-filled with the right name, day and time; overlap warning when connected | Low: nothing is saved until the person clicks Save |
+| CAT-A195 | Add an event by voice or text (e.g. "Add lunch with Sara tomorrow at 1 PM to my calendar", "Schedule a meeting on Friday at 3 for 30 minutes") | P1 | Verified | Windows CI 9 Dec on c7bd013 (native smoke, 207/207): with the test calendar connected, “Add Talby smoke event on <tomorrow> at <23:00 UTC> for 30 minutes to my calendar” wrote a standard .ics that parses back to the same event, and warned that it overlaps “Talby calendar check”. Opening the event in Google Calendar, Outlook or the calendar app is not run on CI (it would take the foreground); unit-tested only | Calendar link (optional) | Event opens pre-filled with the right name, day and time; overlap warning when connected | Low: nothing is saved until the person clicks Save |
