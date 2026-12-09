@@ -15,6 +15,7 @@ Not legal advice. A responsible adult owner and a qualified professional must re
 | Model downloads | Hugging Face, GitHub, PyPI (nvidia wheels) | Those hosts see the PC's IP | Fetch models | – | Optional downloads |
 | Free cloud AI questions | Local profile; OpenRouter key encrypted with Windows DPAPI | OpenRouter, only after the person signs in to it, and never for private pages or in Local only mode | Answering | Not stored by Talby | Disconnect free cloud, Local only mode |
 | Weather place name | – | Open-Meteo (place name, then its coordinates); wttr.in as a backup | Forecast | Not stored | Don't ask for weather |
+| Calendar link and events | Private iCal link encrypted with Windows DPAPI; events read in memory, kept up to 2 minutes | The person's calendar provider receives the download request | “What’s on my calendar?” and the daily briefing | Link kept until “Disconnect my calendar” | Don't connect a calendar |
 | Word to define, research topic | – | Wiktionary, Wikipedia | Definitions and research with sources | Not stored | Ask without "define" or "research" |
 
 ## Network destinations (checked by tests/privacy-data-map.test.cjs)
@@ -24,6 +25,9 @@ Every web address in Talby's app and gateway code is listed here. A new one fail
 - `openrouter.ai`: free cloud AI questions, after one-click sign-in (question and recent turns). The app identifies itself with `talby.app` as its referrer.
 - `api.open-meteo.com`, `geocoding-api.open-meteo.com`, `wttr.in`: weather (place name or coordinates only).
 - `en.wiktionary.org`: definitions (the word only).
+- The person's own calendar feed (for example `calendar.google.com` or `outlook.live.com`), only after they paste its private iCal link: Talby downloads the feed to read their events on this PC. The link is stored encrypted with Windows DPAPI and hidden in the chat. Nothing is sent back.
+- `www.msftconnecttest.com` (plain http, Windows' own connection test): only when the person asks “Is my internet working?”. Receives nothing but the request.
+- `raw.githubusercontent.com`: only in Talby's own automated self-test on CI (a public test calendar in this repository), never in normal use.
 - `en.wikipedia.org`, `el.wikipedia.org`: research with sources (the topic only).
 - `identitytoolkit.googleapis.com`, `securetoken.googleapis.com`, `securetoken.google.com`, `accounts.google.com`, `oauth2.googleapis.com`, `www.googleapis.com`, `apis.google.com`, `www.gstatic.com`: Google sign-in through Firebase (identity tokens).
 - `huggingface.co`, `github.com`, `files.pythonhosted.org`: optional model and speech downloads (the PC's IP address).
