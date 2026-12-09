@@ -196,3 +196,10 @@ test('dark mode switches for real, reads back, and can be undone',async()=>{
   assert.equal(same.message,'Dark mode was already off.');assert.equal(same.undo,undefined);
   assert.equal(describeControl({type:'system',control:'dark-mode',state:'on'}),'Switch dark mode on');
 });
+test('“Turn off the screen” asks the helper and says how to wake it',async()=>{
+  const {parseSystemCommand,runSystemAction}=require('../src/core/system-controls.cjs');
+  for(const t of ['turn off the screen','screen off','turn off my monitor','turn the display off'])assert.deepEqual(parseSystemCommand(t),{type:'system',control:'screen-off'},t);
+  assert.equal(parseSystemCommand('turn off the computer'),null);
+  const calls=[];const r=await runSystemAction({type:'system',control:'screen-off'},{host:{call:async p=>{calls.push(p);return {requested:true};}}});
+  assert.deepEqual(calls,[{action:'screen-off'}]);assert.equal(r.evidence.state,'handoff');assert.match(r.message,/Move the mouse or press a key/);
+});

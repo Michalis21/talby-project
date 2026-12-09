@@ -55,6 +55,7 @@ test('print, save and airplane mode get the right instant action',async()=>{
   assert.equal(opened,'ms-settings:network-airplanemode');assert.match(r.message,/doesn’t let apps flip it/);
 });
 test('“Sign out” is a power action that always asks first and never forces apps closed',()=>{
+  const e=require('../src/core/everyday-extras.cjs');
   for(const t of ['Log me out','Sign out','Sign out of Windows','Log off'])assert.deepEqual(parseIntent(t),{type:'power',op:'signout'},t);
   assert.deepEqual(e.powerArgs({type:'power',op:'signout'}),['/l']);
   assert.match(e.powerMessage({type:'power',op:'signout'}),/ask before closing apps with unsaved work/);

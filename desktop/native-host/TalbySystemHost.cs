@@ -402,12 +402,14 @@ internal static class TalbySystemHost {
 
     static object Execute(Dictionary<string,object> request){
         string action=Str(request,"action",24);
-        if(action=="version")return new {protocol=1,platform="windows-x64",capabilities=new[]{"volume","mute","brightness","battery","lock","media","foreground","type","apps","window","keyboard","key-wait","copy-selection","edit-keys","press-keys","scroll","theme"}};
+        if(action=="version")return new {protocol=1,platform="windows-x64",capabilities=new[]{"volume","mute","brightness","battery","lock","media","foreground","type","apps","window","keyboard","key-wait","copy-selection","edit-keys","press-keys","scroll","theme","screen-off"}};
         if(action=="status"){object volume=null;try{volume=ReadVolume(Endpoint());}catch{}return new {volume=volume,brightness=ReadBrightness(),battery=Battery()};}
         if(action=="foreground")return new {window=Describe(GetForegroundWindow())};
         if(action=="volume")return SetVolume(request);
         if(action=="mute")return SetMute(request);
         if(action=="theme")return SetTheme(request);
+        // Screens go dark until the mouse moves or a key is pressed, as with the power button on many laptops.
+        if(action=="screen-off"){SideEffectStarted=true;PostMessage((IntPtr)0xffff,0x0112,(IntPtr)0xF170,(IntPtr)2);return new {requested=true,verified=false};}
         if(action=="brightness")return SetBrightness(request);
         if(action=="lock"){SideEffectStarted=true;if(!LockWorkStation())throw new Failure("lock","Windows did not lock the computer.",true);return new {requested=true,verified=false};}
         if(action=="media")return Media(request);

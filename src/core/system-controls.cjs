@@ -5,7 +5,7 @@
 const path=require('node:path'),fs=require('node:fs/promises'),crypto=require('node:crypto');
 const {spawn}=require('node:child_process');
 
-const CONTROLS=Object.freeze(['volume-set','volume-up','volume-down','mute','unmute','brightness-set','brightness-up','brightness-down','battery','disk','dark-mode','memory','windows-version','ip','computer-name','uptime','cpu','internet','health','lock','wifi-settings','bluetooth-settings','nightlight-settings','keyboard','settings']);
+const CONTROLS=Object.freeze(['volume-set','volume-up','volume-down','mute','unmute','brightness-set','brightness-up','brightness-down','battery','disk','dark-mode','memory','windows-version','ip','computer-name','uptime','cpu','internet','health','screen-off','lock','wifi-settings','bluetooth-settings','nightlight-settings','keyboard','settings']);
 const SETTINGS=Object.freeze({'wifi-settings':['ms-settings:network-wifi','Wi-Fi'],'bluetooth-settings':['ms-settings:bluetooth','Bluetooth'],'nightlight-settings':['ms-settings:nightlight','Night light']});
 const DEFAULT_STEP=10;
 // Keyboard languages Talby can switch to. Windows only switches to layouts that are
@@ -53,6 +53,7 @@ function parseSystemCommand(s){
   if((m=s.match(new RegExp(`^(?:(?:make )?(?:the )?screen dimmer|dimmer|dim (?:the )?screen|brightness down|turn (?:the )?brightness down|turn down (?:the )?brightness|(?:decrease|lower|reduce) (?:the )?(?:screen )?brightness)${BY}$`)))||(m=s.match(new RegExp(`^(?:(?:μειωσε|χαμηλωσε|κατεβασε) (?:τη |την )?φωτεινοτητα|πιο σκοτεινη οθονη|σκοτεινιασε (?:την )?οθονη|σκοτεινιασε)${BY}$`))))return out('brightness-down',step(m[1])?{step:step(m[1])}:{});
   // Battery
   if(/^(?:(?:what(?:'s| is) (?:my |the )?)?battery(?: level| status| percentage| life)?|how much battery(?: do i have| is left| have i got)?(?: left)?|check (?:my |the )?battery|(?:is|am) (?:(?:my )?(?:laptop|pc|computer|battery) |i |it )?(?:charging|plugged in)|(?:laptop|pc|computer|battery) charging)$|^(?:μπαταρια|ποση μπαταρια (?:εχω|εχει μεινει|μου εμεινε)|ποσο (?:εχει )?μπαταρια|φορτιζει;?)$/.test(s))return out('battery');
+  if(/^(?:turn|switch|shut) off (?:screen|display|monitors?|screens)(?: now)?$|^(?:turn|switch) (?:screen|display|monitors?) off$|^(?:screen|display|monitor) off$|^(?:sleep|blank) (?:screen|display|monitors?)$|^κλεισε (?:την )?οθονη$/.test(s))return out('screen-off');
   // Lock
   if(/^lock(?: (?:my|the|this))? (?:computer|pc|screen|laptop|windows|workstation)(?: now)?$|^(?:κλειδωσε|κλειδωμα)(?: (?:τον|το|την))? (?:υπολογιστη|pc|οθονη|λαπτοπ)$/.test(s))return out('lock');
   // Keyboard language: "switch my keyboard to Greek", "change the keyboard language to English".
@@ -209,6 +210,7 @@ async function runSystemAction(action,{host,openSettings,setRadio,waitForLock,si
   }
   if(a.control==='disk'){const info=await (diskSpace||readDiskSpace)();return {message:diskMessage(info),kind:'system',evidence:readBack('verified')};}
   if(a.control==='battery'){const data=await host.call({action:'status'},{signal});return {message:batteryMessage(data?.battery),kind:'system',evidence:readBack('verified')};}
+  if(a.control==='screen-off'){await host.call({action:'screen-off'},{signal});return {message:'Turned the screen off. Move the mouse or press a key to wake it.',kind:'system',evidence:readBack('handoff')};}
   if(a.control==='lock'){
     const locked=typeof waitForLock==='function'?waitForLock(4000):Promise.resolve(false);
     await host.call({action:'lock'},{signal});
@@ -235,7 +237,7 @@ async function runSystemAction(action,{host,openSettings,setRadio,waitForLock,si
 
 function describeControl(action){
   const a=validateSystemStep(action);
-  const labels={'volume-set':`Set the volume to ${a.level}%`,'volume-up':`Turn the volume up ${a.step||DEFAULT_STEP}%`,'volume-down':`Turn the volume down ${a.step||DEFAULT_STEP}%`,mute:'Mute the sound',unmute:'Unmute the sound','brightness-set':`Set screen brightness to ${a.level}%`,'brightness-up':`Raise brightness ${a.step||DEFAULT_STEP}%`,'brightness-down':`Lower brightness ${a.step||DEFAULT_STEP}%`,disk:'Check how much disk space is free','dark-mode':`Switch dark mode ${a.state}`,memory:'Check memory (RAM)','windows-version':'Check the Windows version',ip:'Show this PC’s network address','computer-name':'Show the PC’s name',uptime:'Check how long the PC has been on',cpu:'Check the processor',internet:'Test the internet connection',health:'Check why the PC is slow',battery:'Check the battery',lock:'Lock the computer',keyboard:`Switch the keyboard to ${KEYBOARDS[a.language]?.[1]}`,settings:`Open ${PAGES[a.page]?.[1]} in Windows Settings`,'wifi-settings':a.state?`Turn Wi-Fi ${a.state}`:'Open Wi-Fi settings','bluetooth-settings':a.state?`Turn Bluetooth ${a.state}`:'Open Bluetooth settings','nightlight-settings':'Open Night light settings'};
+  const labels={'volume-set':`Set the volume to ${a.level}%`,'volume-up':`Turn the volume up ${a.step||DEFAULT_STEP}%`,'volume-down':`Turn the volume down ${a.step||DEFAULT_STEP}%`,mute:'Mute the sound',unmute:'Unmute the sound','brightness-set':`Set screen brightness to ${a.level}%`,'brightness-up':`Raise brightness ${a.step||DEFAULT_STEP}%`,'brightness-down':`Lower brightness ${a.step||DEFAULT_STEP}%`,disk:'Check how much disk space is free','dark-mode':`Switch dark mode ${a.state}`,memory:'Check memory (RAM)','windows-version':'Check the Windows version',ip:'Show this PC’s network address','computer-name':'Show the PC’s name',uptime:'Check how long the PC has been on',cpu:'Check the processor',internet:'Test the internet connection',health:'Check why the PC is slow','screen-off':'Turn the screen off',battery:'Check the battery',lock:'Lock the computer',keyboard:`Switch the keyboard to ${KEYBOARDS[a.language]?.[1]}`,settings:`Open ${PAGES[a.page]?.[1]} in Windows Settings`,'wifi-settings':a.state?`Turn Wi-Fi ${a.state}`:'Open Wi-Fi settings','bluetooth-settings':a.state?`Turn Bluetooth ${a.state}`:'Open Bluetooth settings','nightlight-settings':'Open Night light settings'};
   return labels[a.control];
 }
 
