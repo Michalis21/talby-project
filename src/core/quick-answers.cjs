@@ -44,6 +44,36 @@ function percentages(s,greek){
   return null;
 }
 
+// Shop and school maths: discounts, rounding, primes, factorials, number bases, Roman numerals, BMI.
+const ROMAN=[[1000,'M'],[900,'CM'],[500,'D'],[400,'CD'],[100,'C'],[90,'XC'],[50,'L'],[40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']];
+function toRoman(n){let out='';for(const [v,r] of ROMAN)while(n>=v){out+=r;n-=v;}return out;}
+function fromRoman(t){const v={I:1,V:5,X:10,L:50,C:100,D:500,M:1000};let n=0;for(let i=0;i<t.length;i++){const a=v[t[i]],b=v[t[i+1]]||0;n+=a<b?-a:a;}return toRoman(n)===t?n:null;}
+function maths(s){
+  let m;const N='(\\d+(?:[.,]\\d+)?)',P=`${N} ?(?:%|percent|per cent)`;
+  if((m=s.match(new RegExp(`^(?:what(?:'s| is) |calculate )?${P} off (?:of )?(?:[$€£] ?)?${N}$|^(?:what(?:'s| is) |calculate )?(?:[$€£] ?)?${N} (?:minus|less|with) ${P}(?: off| discount)?$`)))){
+    const p=num(m[1]??m[4]),v=num(m[2]??m[3]);if(p>100)return null;const cut=v*p/100;return answer(`${fmt(p)}% off ${money(v)} is ${money(v-cut)} (you save ${money(cut)}).`);}
+  if((m=s.match(new RegExp(`^(?:what(?:'s| is) |calculate )?(?:[$€£] ?)?${N} (?:plus|\\+|with|and) ${P}(?: (?:vat|tax|on top))?$|^(?:add )?${P} (?:vat |tax )?(?:to|on) (?:[$€£] ?)?${N}$`)))){
+    const v=num(m[1]??m[4]),p=num(m[2]??m[3]),add=v*p/100;return answer(`${money(v)} plus ${fmt(p)}% is ${money(v+add)} (${money(add)} added).`);}
+  if((m=s.match(new RegExp(`^what (?:percent(?:age)?|%) (?:is|of) ${N} (?:is |of |out of )?${N}$|^${N} out of ${N} (?:as a |in )?(?:percent(?:age)?|%)$`)))){
+    let part=num(m[1]??m[3]),whole=num(m[2]??m[4]);if(/^what (?:percent(?:age)?|%) of/.test(s))[part,whole]=[whole,part];if(whole===0)return answer('A percentage of zero is undefined.');
+    return answer(`${fmt(part)} is ${fmt(part/whole*100,false,2)}% of ${fmt(whole)}.`);}
+  if((m=s.match(/^round (-?\d+(?:[.,]\d+)?) to (?:the nearest )?(?:(\d{1,2}) (?:decimal(?: place)?s?|dp|places?)|(whole number|integer|ten|hundred|thousand))$/))){
+    const v=num(m[1]);let r;if(m[2]!=null)r=Number(v.toFixed(+m[2]));else{const step={'whole number':1,integer:1,ten:10,hundred:100,thousand:1000}[m[3]];r=Math.round(v/step)*step;}
+    return answer(`${m[1]} rounded is ${m[2]!=null?r.toFixed(+m[2]):r}.`);}
+  if((m=s.match(/^is (\d{1,15}) (?:a )?prime(?: number)?$/))){const n=+m[1];if(n<2)return answer(`No, ${n} isn’t prime.`);for(let d=2;d*d<=n;d++)if(n%d===0)return answer(`No, ${n} isn’t prime: it divides by ${d} (${d} × ${n/d}).`);return answer(`Yes, ${n} is a prime number.`);}
+  if((m=s.match(/^(?:what(?:'s| is) )?(\d{1,3}) factorial$|^(?:what(?:'s| is) )?(\d{1,3})!$|^factorial of (\d{1,3})$/))){const n=+(m[1]??m[2]??m[3]);if(n>170)return null;let f=1n;for(let i=2n;i<=BigInt(n);i++)f*=i;const t=f.toString();return answer(`${n}! = ${t.length>21?Number(t).toExponential(6):t.replace(/\B(?=(\d{3})+(?!\d))/g,',')}`);}
+  if((m=s.match(/^(?:convert |what(?:'s| is) )?(0x[0-9a-f]{1,12}|0b[01]{1,48}|\d{1,15}) (?:in|to|into) (binary|hex|hexadecimal|decimal|octal)$/))){
+    const src=m[1],n=src.startsWith('0x')?parseInt(src.slice(2),16):src.startsWith('0b')?parseInt(src.slice(2),2):+src;const base={binary:2,hex:16,hexadecimal:16,decimal:10,octal:8}[m[2]];
+    return answer(`${src} = ${base===16?'0x'+n.toString(16).toUpperCase():base===2?n.toString(2):n.toString(base)}${base===10?'':` (${m[2].replace('hexadecimal','hex')})`}`);}
+  if((m=s.match(/^(?:what(?:'s| is) )?(?:(\d{1,4}) (?:in|to|as) roman(?: numerals?)?|roman numerals? (?:for|of) (\d{1,4}))$/))){const n=+(m[1]??m[2]);if(n<1||n>3999)return answer('Roman numerals go from 1 to 3999.');return answer(`${n} in Roman numerals is ${toRoman(n)}.`);}
+  if((m=String(ORIGINAL).trim().replace(/[?!.]+$/,'').replace(/^(?:what(?:'s|’s| is)|what number is) /i,'').match(/^([MDCLXVI]{2,15})(?: in (?:numbers|decimal|arabic numerals))?$/))&&/^what|in (?:numbers|decimal|arabic)/i.test(String(ORIGINAL).trim())){const n=fromRoman(m[1]);if(n)return answer(`${m[1]} is ${n}.`);}
+  if((m=s.match(/^(?:what(?:'s| is) )?(?:my )?bmi (?:if i (?:weigh|am)|for|at|with) (\d{2,3}(?:[.,]\d+)?) ?(?:kg|kilos?) (?:and|at|,)? ?(?:i'm |i am |am )?(\d{3}(?:[.,]\d+)?) ?cm(?: tall)?$|^(?:calculate |what(?:'s| is) )?(?:my )?bmi (?:if i(?:'m| am) )?(\d{3}(?:[.,]\d+)?) ?cm (?:and |tall and )?(?:i weigh )?(\d{2,3}(?:[.,]\d+)?) ?(?:kg|kilos?)$/))){
+    const kg=num(m[1]??m[4]),cm=num(m[2]??m[3]),bmi=kg/((cm/100)**2);if(cm<100||cm>250||kg<20||kg>400)return null;
+    const v=fmt(bmi,false,1),band=bmi<18.5?'underweight':bmi<25?null:bmi<30?'overweight':'obese';
+    return answer((band?`That’s a BMI of ${v}, which the WHO classes as ${band} (healthy is 18.5–24.9).`:`That’s a BMI of ${v}, in the WHO’s healthy range (18.5–24.9).`)+' BMI doesn’t account for muscle, age or build, so treat it as a rough guide.');}
+  return null;
+}
+
 // ---- Units ----------------------------------------------------------------
 // factor converts to the base unit of the dimension.
 const UNITS={};
@@ -66,6 +96,8 @@ unit('volume',1,['liters','liter','litres','litre','l','λιτρα','λιτρο'
 unit('volume',3.785411784,['gallons','gallon','gal','γαλονια']);
 unit('volume',0.0295735295625,['fluid ounces','fluid ounce','fl oz']);
 unit('volume',0.2365882365,['cups','cup','φλιτζανια']);
+unit('volume',0.01478676478125,['tablespoons','tablespoon','tbsp']);unit('volume',0.00492892159375,['teaspoons','teaspoon','tsp']);unit('volume',0.473176473,['pints','pint','pt']);unit('volume',0.946352946,['quarts','quart','qt']);
+unit('time',1,['seconds','second','secs','sec','s']);unit('time',60,['minutes','minute','mins','min']);unit('time',3600,['hours','hour','hrs','hr','h']);unit('time',86400,['days','day']);unit('time',604800,['weeks','week']);unit('time',31556952,['years','year','yrs']);
 unit('speed',1/3.6,['kilometers per hour','km/h','kph','χιλιομετρα την ωρα']);
 unit('speed',0.44704,['miles per hour','mph','μιλια την ωρα']);
 unit('speed',1,['meters per second','m/s']);
@@ -90,6 +122,10 @@ function units(s,greek){
   // "how many ounces in a pound" = "how many ounces in 1 pound".
   s=s.replace(/^(how many .{1,30}? (?:are )?(?:in|per)) (?:an?|one) /,'$1 1 ');
   const re=new RegExp(`^(?:convert |how (?:many|much) (?:is )?|what(?: is|'s) |μετατρεψε |ποσα? (?:ειναι )?|ποσο (?:ειναι )?)?${NUMBER} ?(?:degrees )?(${unitAlternation}) (?:to|in|into|σε|στα|στους|ειναι σε) (?:degrees )?(${unitAlternation})$`);
+  // "5 feet 10 in cm", "5'10 in cm", "5 ft 10 in to cm": feet and inches together.
+  const fi=s.match(new RegExp(`^(?:convert |what(?: is|'s) |how (?:tall|much) is )?(\\d{1,2})(?: ?(?:feet|foot|ft)|')(?: (?:and )?)?(\\d{1,2}(?:[.,]\\d+)?)(?: ?(?:inches|inch|in|"))? (?:to|in|into) (${unitAlternation})$`));
+  if(fi&&UNITS[fi[3]]?.dim==='length'){const meters=+fi[1]*0.3048+num(fi[2])*0.0254,b=UNITS[fi[3]];return answer(`${fi[1]} ft ${fmt(num(fi[2]))} in = ${fmt(meters/b.factor)} ${asWritten(ORIGINAL,fi[3])}`);}
+  s=s.replace(/^how (?:tall|long|far|heavy|big) is /,'what is ');
   let m=s.match(re);
   // "how many centimeters are in 12 inches"
   if(!m){const r=s.match(new RegExp(`^how many (${unitAlternation}) (?:are )?(?:in|is) ${NUMBER} ?(${unitAlternation})$`));if(r)m=[r[0],r[2],r[3],r[1]];}
@@ -105,6 +141,8 @@ function units(s,greek){
   if(!a||!b)return null;
   if(a.dim!==b.dim)return answer(greek?'Αυτές οι μονάδες μετρούν διαφορετικά πράγματα και δεν μετατρέπονται.':`${a.name} and ${b.name} measure different things, so they can't be converted.`);
   const out=value*a.factor/b.factor;
+  if(a.name==='years'&&b.name==='weeks'&&value===1)return answer('A year has 52 weeks and 1 day (52 weeks and 2 days in a leap year).');
+  if(b.name==='feet'&&a.dim==='length'&&a.name!=='inches'&&out<10){const inches=value*a.factor/0.0254,ft=Math.floor(inches/12),rest=Math.round((inches-ft*12)*10)/10;return answer(`${fmt(value,greek)} ${asWritten(ORIGINAL,from)} = ${fmt(out,greek)} ${asWritten(ORIGINAL,to)} (${rest>=12?ft+1:ft} ft ${rest>=12?0:fmt(rest)} in)`);}
   return answer(`${fmt(value,greek)} ${asWritten(ORIGINAL,from)} = ${fmt(out,greek)} ${asWritten(ORIGINAL,to)}`+(a.dim==='data'?(greek?' (δεκαδικές μονάδες)':' (decimal units)'):''));
 }
 
@@ -246,6 +284,26 @@ function facts(s,now,localZone){
     const mo=MONTHS[m[1]||m[3]],y=+(m[2]||m[4]||now.getFullYear()),n=new Date(y,mo+1,0).getDate();
     return answer(`${MONTH_NAMES[mo]} ${y} has ${n} days.`+(mo===1&&!(m[2]||m[4])?` (${leap(y)?'It’s a leap year.':`It has 29 in leap years; the next is ${[...Array(8)].map((_,i)=>y+1+i).find(leap)}.`})`:''));}
   if((m=s.match(/^how many days (?:are )?(?:there )?(?:in|left in) (?:this |the )?year$/))){const y=now.getFullYear();const left=Math.round((new Date(y+1,0,1)-startOfDay(now))/86400000);return answer(`${y} has ${leap(y)?366:365} days, and ${left} are left including today.`);}
+  if(/^(?:what|which) year is (?:it|this)(?: now)?$|^what(?:'s| is) (?:the (?:current )?|this )year$|^current year$/.test(s))return answer(`It’s ${now.getFullYear()}.`);
+  if((m=s.match(/^how old (?:am i|will i be|is (?:someone|a person)(?: who was)?)(?: (?:this year|now))? if (?:i was |i'm |they were |he was |she was )?born (?:in |on )?(.+)$|^how old is (?:someone|a person) born (?:in |on )?(.+)$/))){
+    const t=(m[1]||m[2]).trim();let y,d=null;if(/^\d{4}$/.test(t))y=+t;else{d=parseDate(t.replace(/ (\d{4})$/,' $1'),new Date(0));if(!d)return null;y=d.getFullYear();}
+    if(y>now.getFullYear()||y<now.getFullYear()-130)return null;
+    if(!d){const age=now.getFullYear()-y;return answer(`You turn ${age} in ${now.getFullYear()}, so you’re ${age-1} or ${age} now, depending on whether your birthday has passed.`);}
+    let age=now.getFullYear()-y;if(now.getMonth()<d.getMonth()||now.getMonth()===d.getMonth()&&now.getDate()<d.getDate())age--;
+    return answer(`You’re ${age}.`+(now.getMonth()===d.getMonth()&&now.getDate()===d.getDate()?' Happy birthday!':''));
+  }
+  if((m=s.match(/^how (?:many|long) (days|weeks)? ?(?:has it been |is it |ago (?:was|is) |have passed )?since (.+?)(?: (?:was|has passed))?$/))){
+    const d=parseDate(m[2].replace(/^(?:the )?/,''),new Date(now.getFullYear()-1,11,31));if(!d)return null;let past=d;if(startOfDay(past)>startOfDay(now))past=new Date(d.getFullYear()-1,d.getMonth(),d.getDate());
+    const days=Math.round((startOfDay(now)-startOfDay(past))/86400000);
+    return answer(m[1]==='weeks'?`${fmt(days/7,false,1)} weeks since ${dateText(past,false)}.`:`${days} ${days===1?'day':'days'} since ${dateText(past,false)}.`);
+  }
+  if((m=s.match(/^(?:what time (?:will it be|is it) in|what(?:'s| is) (?:the time )?|what time is it )(\d{1,3}(?:[.,]\d+)?|an?|one|two|three|half an) (hours?|minutes?|mins?|days?)(?: and (\d{1,2}) minutes)? (from now|later)?$|^what time (?:will it be|is it) in (\d{1,3}(?:[.,]\d+)?|an?|one|two|three|half an) (hours?|minutes?|mins?)(?: and (\d{1,2}) minutes)?$|^what time (?:was it|is it) (\d{1,3}) (hours?|minutes?) ago$/))){
+    const W={a:1,an:1,one:1,two:2,three:3,'half an':0.5},n=m[1]??m[5]??m[8],u=m[2]??m[6]??m[9],extra=+(m[3]??m[7]??0),back=m[8]!=null;
+    if(m[1]!=null&&!m[4]&&!/^what time/.test(s))return null;
+    const amount=W[n]??num(n),ms=(/^h/.test(u)?amount*3600000:/^d/.test(u)?amount*86400000:amount*60000)+extra*60000,t=new Date(now.getTime()+(back?-ms:ms));
+    const sameDay=t.toLocaleDateString('en-CA',{timeZone:localZone})===now.toLocaleDateString('en-CA',{timeZone:localZone});
+    return answer(`It ${back?'was':'will be'} ${clockText(t,localZone,false)}${sameDay?'':` on ${t.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',timeZone:localZone})}`}.`);
+  }
   if((m=s.match(/^what(?:'s| is) the date (?:on |for |of )?(.+)$|^what date is (.+)$/))){const d=parseDate(m[1]||m[2],now);if(d)return answer(dateText(d,false)+'.');}
   if((m=s.match(/^(?:what(?:'s| is) the )?time difference (?:with|between here and|to|from|for) (.+)$|^how (?:many hours|far) (?:ahead|behind) is (.+?)(?: from here| of us)?$/))){
     const city=(m[1]||m[2]).replace(/^the /,''),zone=CITIES[city];if(!zone)return null;
@@ -275,7 +333,7 @@ function quickAnswer(input,{now=new Date(),timeZone=Intl.DateTimeFormat().resolv
   const s=fold(input).replace(/^(?:work out|compute|figure out) /,'calculate '),greek=isGreek(input);ORIGINAL=input;
   const r=random(s,greek,pick);
   if(r){const m=original.match(/:\s*(.+)$/);if(m&&r.result.startsWith(greek?'Διάλεξα':'I picked')){const options=m[1].split(SPLIT).filter(Boolean);const folded=r.result.replace(/^[^:]+:\s*/,'').replace(/\.$/,'');const same=options.find(o=>fold(o)===folded);if(same)return answer((greek?'Διάλεξα: ':'I picked: ')+same+'.');}return r;}
-  return everyday(s)||facts(s,now,timeZone)||percentages(s,greek)||units(s,greek)||roots(s,greek)||dates(s,greek,now)||worldClock(s,greek,now,timeZone)||null;
+  return everyday(s)||facts(s,now,timeZone)||maths(s)||percentages(s,greek)||units(s,greek)||roots(s,greek)||dates(s,greek,now)||worldClock(s,greek,now,timeZone)||null;
 }
 
 module.exports={quickAnswer,CITIES,UNITS};
