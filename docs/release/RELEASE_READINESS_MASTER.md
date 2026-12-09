@@ -1,26 +1,26 @@
 # Talby release-readiness master register
 
-Single source of truth for release readiness. Re-scored 09 December 2026 against 9 Dec: add calendar events verified on Windows CI. The CSV next to this file holds the same rows for sorting.
+Single source of truth for release readiness. Re-scored 09 December 2026 against 9 Dec: everyday request gaps. The CSV next to this file holds the same rows for sorting.
 
-**342 items.** Verified: 228, Implemented: 71, In progress: 6, Not started: 5, Blocked: 32.
+**343 items.** Verified: 228, Implemented: 72, In progress: 6, Not started: 5, Blocked: 32.
 
 **Readiness score:** 82% overall, 87% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 31, of which Blocked 9 (owner or guardian actions).
 
-**Proven (Verified only):** 67% (228 of 342) overall, 75% (95 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 74% (228 of 308) overall, 83% (95 of 115) for P0.
+**Proven (Verified only):** 66% (228 of 343) overall, 75% (95 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 74% (228 of 309) overall, 83% (95 of 115) for P0.
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
 | P0 | 95 | 19 | 3 | 0 | 9 |
-| P1 | 109 | 35 | 3 | 2 | 4 |
+| P1 | 109 | 36 | 3 | 2 | 4 |
 | P2 | 24 | 17 | 0 | 3 | 19 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
 
 Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.
 
-## Changes in this re-score (9 Dec: add calendar events verified on Windows CI)
+## Changes in this re-score (9 Dec: everyday request gaps)
 
-- CAT-A195: Implemented → Verified
+- CAT-A196: new → Implemented
 
 ## Next steps (handoff, 8 Dec 2026)
 
@@ -502,3 +502,9 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
 | CAT-A195 | Add an event by voice or text (e.g. "Add lunch with Sara tomorrow at 1 PM to my calendar", "Schedule a meeting on Friday at 3 for 30 minutes") | P1 | Verified | Windows CI 9 Dec on c7bd013 (native smoke, 207/207): with the test calendar connected, “Add Talby smoke event on <tomorrow> at <23:00 UTC> for 30 minutes to my calendar” wrote a standard .ics that parses back to the same event, and warned that it overlaps “Talby calendar check”. Opening the event in Google Calendar, Outlook or the calendar app is not run on CI (it would take the foreground); unit-tested only | Calendar link (optional) | Event opens pre-filled with the right name, day and time; overlap warning when connected | Low: nothing is saved until the person clicks Save |
+
+## Action: Everyday Windows tasks
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A196 | Everyday requests that used to fall through to the AI now act directly: repeating decimals show a number (“100 divided by 7” = 100/7 ≈ 14.2857142857, was “100/7”), “12 x 37”, powers, squared/cubed, “work out/compute”; “Which apps start with Windows”, “Turn on hotspot”, “Show hidden files”, “Uninstall Spotify”, “Delete temporary files”, “Open settings for display” open the exact Settings page with what to click; “Bookmark this page”, “Open an incognito window”, “Paste as plain text” press the shortcut | P1 | Implemented | src/core/calculator.cjs, quick-answers.cjs, system-controls.cjs, key-press.cjs; tests/calculator.test.cjs, system-controls.test.cjs, key-press.test.cjs. Windows smoke check added for the sums. Still to do: caps lock, screen recording, eject USB, large files, pin on top, keep awake |  | Each phrase routes to a local action, no AI call | Low |

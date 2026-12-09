@@ -60,3 +60,8 @@ test('"show me how" points at a control in the app in front and never clicks',()
   assert.deepEqual(rankControls(items,'zzz'),[]);
   assert.throws(()=>require('../src/core/key-press.cjs').validateNumbersStep({type:'numbers',op:'find',query:'x',number:2}));
 });
+
+test('Browser shortcuts by name: bookmark, private window, paste as plain text',()=>{
+  for(const [said,combo] of [['bookmark this page','ctrl+d'],['add this page to my favorites','ctrl+d'],['open a new incognito window','ctrl+shift+n'],['go incognito','ctrl+shift+n'],['open an inprivate window','ctrl+shift+n'],['paste as plain text','ctrl+shift+v'],['paste without formatting','ctrl+shift+v']])
+    assert.equal(parseKeyCommand(said)?.combo,combo,said);
+});

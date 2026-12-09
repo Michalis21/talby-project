@@ -54,6 +54,9 @@ const NAMED=[
   [/^(?:find|search) (?:on|in) (?:this|the) (?:page|document)$/,{mods:['ctrl'],key:'f'},'Find on page'],
   [/^(?:go to|jump to|scroll to) (?:the )?(?:top|start|beginning)(?: of (?:the|this) page)?$/,{mods:['ctrl'],key:'home'},'Go to the top'],
   [/^(?:go to|jump to|scroll to) (?:the )?(?:bottom|end)(?: of (?:the|this) page)?$/,{mods:['ctrl'],key:'end'},'Go to the bottom'],
+  [/^(?:bookmark|favou?rite) (?:this|the) (?:page|site|tab)$|^add (?:this|the) (?:page|site|tab) to (?:my )?(?:bookmarks|favou?rites)$/,{mods:['ctrl'],key:'d'},'Bookmark this page'],
+  [/^(?:open )?(?:an? )?(?:new )?(?:incognito|private|inprivate)(?: browsing)? (?:window|tab|mode)$|^go incognito$|^(?:start|turn on) (?:incognito|private browsing)(?: mode)?$/,{mods:['ctrl','shift'],key:'n'},'New private window'],
+  [/^paste (?:it |this |that )?(?:as |in )?(?:plain|unformatted|clean) text$|^paste (?:it |this |that )?without (?:the )?formatting$/,{mods:['ctrl','shift'],key:'v'},'Paste as plain text'],
   [/^page (up|down)$/,null,null],
 ];
 

@@ -215,3 +215,15 @@ test('every new system answer passes the result check the app runs',async()=>{
     assert.doesNotThrow(()=>validateActionResult('system',result,a),a.control);
   }
 });
+
+test('Pages Windows keeps for the person: startup apps, hotspot, hidden files, uninstalling and temporary files open with what to click',async()=>{
+  const cases=[['Which apps start with Windows','startup','ms-settings:startupapps',/Impact/],['Stop apps from starting with Windows','startup','ms-settings:startupapps',/Startup apps/],['Turn on hotspot','hotspot','ms-settings:network-mobilehotspot',/doesn’t let apps switch it/],['Share my internet with my phone','hotspot','ms-settings:network-mobilehotspot',/password/],
+    ['Show me hidden files','hidden-files','ms-settings:developers',/Show hidden and system files/],['Uninstall Spotify','uninstall','ms-settings:appsfeatures',/Uninstall\. Windows asks you to confirm/],['Remove the app Zoom','uninstall','ms-settings:appsfeatures',/Installed apps/],['Delete temporary files','temp-files','ms-settings:storagesense',/Temporary files/],
+    ['Open settings for display','display','ms-settings:display',/Display/],['Open startup apps settings','startup','ms-settings:startupapps',/Startup apps/]];
+  for(const [said,page,uri,message] of cases){
+    const a=parseSystemCommand(said.toLowerCase());assert.deepEqual(a,{type:'system',control:'settings',page},said);
+    const opened=[];const r=await runSystemAction(validateSystemStep(a),{openSettings:async u=>opened.push(u)});
+    assert.deepEqual(opened,[uri],said);assert.match(r.message,message,said);assert.equal(r.evidence.state,'handoff');
+  }
+  for(const t of ['uninstall it','get rid of it','remove this'])assert.notEqual(parseSystemCommand(t)?.page,'uninstall',t);
+});

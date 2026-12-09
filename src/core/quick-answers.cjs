@@ -197,7 +197,7 @@ function quickAnswer(input,{now=new Date(),timeZone=Intl.DateTimeFormat().resolv
   if(typeof input!=='string'||input.length>400)return null;
   // Keep the original options' spelling for random picks.
   const original=input.trim().replace(/[?!.;\u037e]+$/,'');
-  const s=fold(input),greek=isGreek(input);ORIGINAL=input;
+  const s=fold(input).replace(/^(?:work out|compute|figure out) /,'calculate '),greek=isGreek(input);ORIGINAL=input;
   const r=random(s,greek,pick);
   if(r){const m=original.match(/:\s*(.+)$/);if(m&&r.result.startsWith(greek?'Διάλεξα':'I picked')){const options=m[1].split(SPLIT).filter(Boolean);const folded=r.result.replace(/^[^:]+:\s*/,'').replace(/\.$/,'');const same=options.find(o=>fold(o)===folded);if(same)return answer((greek?'Διάλεξα: ':'I picked: ')+same+'.');}return r;}
   return percentages(s,greek)||units(s,greek)||roots(s,greek)||dates(s,greek,now)||worldClock(s,greek,now,timeZone)||null;
