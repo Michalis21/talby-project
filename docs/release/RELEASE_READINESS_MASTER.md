@@ -1,35 +1,29 @@
 # Talby release-readiness master register
 
-Single source of truth for release readiness. Re-scored 08 December 2026 against PR 79 at 0f726c5 (Round 9). The CSV next to this file holds the same rows for sorting.
+Single source of truth for release readiness. Re-scored 09 December 2026 against Overnight rounds 10–12 (9 Dec). The CSV next to this file holds the same rows for sorting.
 
-**337 items.** Verified: 218, Implemented: 72, In progress: 5, Not started: 6, Blocked: 36.
+**341 items.** Verified: 222, Implemented: 72, In progress: 5, Not started: 6, Blocked: 36.
 
 **Readiness score:** 80% overall, 86% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 32, of which Blocked 9 (owner or guardian actions).
 
-**Proven (Verified only):** 65% (218 of 337) overall, 75% (94 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 73% (218 of 299) overall, 82% (94 of 115) for P0.
+**Proven (Verified only):** 65% (222 of 341) overall, 75% (94 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 73% (222 of 303) overall, 82% (94 of 115) for P0.
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
 | P0 | 94 | 20 | 3 | 0 | 9 |
-| P1 | 104 | 35 | 2 | 3 | 4 |
+| P1 | 108 | 35 | 2 | 3 | 4 |
 | P2 | 20 | 17 | 0 | 3 | 23 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
 
 Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.
 
-## Changes in this re-score (PR 79 at 0f726c5 (Round 9))
+## Changes in this re-score (Overnight rounds 10–12 (9 Dec))
 
-- CAT-A003: Implemented → Verified
-- CAT-A016: Implemented → Verified
-- CAT-A017: Implemented → Verified
-- CAT-A079: Implemented → Verified
-- CAT-A103: Implemented → Verified
-- CAT-A104: Implemented → Verified
-- CAT-A149: Implemented → Verified
-- CAT-A179: Implemented → Verified
-- CAT-A185: Implemented → Verified
-- CAT-A186: Not started → Verified
+- CAT-A191: new → Verified
+- CAT-A192: new → Verified
+- CAT-A193: new → Verified
+- CAT-A194: new → Verified
 
 ## Next steps (handoff, 8 Dec 2026)
 
@@ -279,6 +273,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A016 | Keep listening for a follow-up (e.g. "Keep listening for my next instruction.") | P0 | Verified | CI 8 Dec (voice-smoke): "Keep listening for my next instruction" reopened the microphone and the next spoken request ("Set a timer for three minutes") ran |  | Live run on Windows in EN and EL with permission prompt where relevant | Follow-up window (3–60 s) setting; spoken request not mapped. |
 | CAT-A017 | Handle interruptions (e.g. "Wait, stop.") | P0 | Verified | CI 8 Dec (voice-smoke): saying "Wait, stop." while a request ran stopped it and nothing was created |  | Live run on Windows in EN and EL with permission prompt where relevant | “Wait, stop”, “Stop talking” and “Never mind” stop the current request or reading. A sentence that is half-spoken while Talby is still recording is handled when recording ends, not instantly. |
 | CAT-A018 | Natural-language corrections to an instruction (e.g. "No, I meant Excel.") | P0 | Verified | Native smoke: “Set a timer for 5 minutes” then “Actually, make it 10 minutes” creates the corrected 10-minute timer. |  | Live run on Windows in EN and EL with permission prompt where relevant | “No, I meant Excel”, “Actually, make it 10 minutes”, “No, I meant 70” and “Όχι, εννοούσα Θεσσαλονίκη” re-read the previous request with the change and run it through the usual checks. The first action is not undone. If the change is unclear, Talby asks for the whole request. |
+| CAT-A194 | Repeat the last action, undo several changes and list recent changes (e.g. "Do that again", "Undo the last two things", "What did you just do?") | P1 | Verified | Real app on a fresh Windows profile (.github/workflows/native-smoke.yml and ai-smoke.yml, src/main.cjs --smoke-test, CI 9 Dec on 93200fc): listed the newest change first and undid exactly two tasks while an older task stayed; repeat re-runs only quick actions through the same checks (tests/undo-journal.test.cjs) |  | Exact, honest and bounded | Undoing or repeating the wrong thing |
 
 ## Action: Apps and operating system
 
@@ -306,6 +301,9 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A038 | Lock the computer (e.g. "Lock my computer.") | P0 | Implemented | tests/system-controls.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Verified by the lock-screen event; live check pending. |
 | CAT-A039 | Check battery status (e.g. "How much battery do I have?") | P0 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test): “How much battery do I have?” answers from Windows’ own power status; laptop wording is unit-tested |  | Live run on Windows in EN and EL with permission prompt where relevant | Live check pending. |
 | CAT-A040 | Change keyboard language (e.g. "Switch my keyboard to Greek.") | P0 | Verified | CI 1 Dec (native-smoke.yml, scripts/live-actions-check.cjs): switches the layout of the app in front (Notepad) to English (US) and Windows confirms it; a layout that is not installed gets the Win + Space hint |  | Live run on Windows in EN and EL with permission prompt where relevant | Greek, English (US/UK), German, French, Spanish and Italian, only if that layout is already installed in Windows. Switches the app that was in front when Talby was summoned. Live Windows check pending. |
+| CAT-A191 | Answer questions about the PC itself on the device (e.g. "How much RAM do I have?", "What version of Windows?", "Why is my computer slow?") | P1 | Verified | Real app on a fresh Windows profile (.github/workflows/native-smoke.yml and ai-smoke.yml, src/main.cjs --smoke-test, CI 9 Dec on 93200fc): RAM, Windows version and a slow-PC check answered from Windows' own numbers in 413 ms for all three, no AI; tests/pc-info.test.cjs |  | Answer from the OS, never guessed | Wrong answers from the AI about the user's PC |
+| CAT-A192 | Check free disk space (e.g. "How much disk space do I have?") | P1 | Verified | Real app on a fresh Windows profile (.github/workflows/native-smoke.yml and ai-smoke.yml, src/main.cjs --smoke-test, CI 9 Dec on 93200fc): answered from the drive in 6–8 ms ("You have 28 GB free on C:, out of 161 GB (18% free)."); warns when low |  | Instant answer with the real numbers | Full disk slows Windows |
+| CAT-A193 | Switch dark mode on or off (e.g. "Turn on dark mode.") | P1 | Verified | Real app on a fresh Windows profile (.github/workflows/native-smoke.yml and ai-smoke.yml, src/main.cjs --smoke-test, CI 9 Dec on 93200fc): Windows switched to dark and read back by the helper, then "Undo that" switched it back ("Undone. Dark mode is off.") |  | Theme actually changes and can be undone | Only opening Settings |
 
 ## Action: Quick utilities
 
