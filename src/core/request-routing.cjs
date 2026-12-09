@@ -122,6 +122,9 @@ function interpretRequest(text,{messages=[],now=Date.now(),pending=false,prepare
     if(player){const joined=playerFollowup(clean.slice(0,player.index),player[1],messages);if(joined)return joined;}
     return {type:'clarify',message:/[\u0370-\u03ff]/.test(clean)?'Σε ποια εφαρμογή; Πες «Spotify» ή «YouTube».':'Which player should I use? Say “Spotify” or “YouTube”.',clarification:{kind:'player',slots:{request:clean.slice(0,300)}}};
   }
+  // Requests that need a mail, chat or tab connector Talby doesn't have yet get an honest answer and a
+  // way forward, never an AI guess at what your inbox says (ACT-003).
+  const missing=connectorGap(clean);if(missing)return blocked('integration-unavailable',missing);
   // Writing requests are questions for the AI: it drafts the text in the chat. Talby never sends it.
   if(writingRequest(text))return intent;
   if(explicitAction(text))return blocked('unsupported-action','That action is not connected to a Talby tool. Open Explore commands for the actions available on this PC.');
@@ -189,4 +192,18 @@ function routeMetadata(intent,account){
   return {route:'local',category:tool.risk==='high'?'consequential-action':tool.extension,reason:'validated-local-action',required:tool.scopes};
 }
 
+const GAP_MAIL='Talby can’t read your email yet, so it won’t guess what’s in it. Say “Open Gmail” or “Open Outlook” to check it yourself, or paste an email here and I’ll summarise it or draft a reply.';
+const GAP_CHAT='Talby isn’t connected to Slack or Teams yet, so it won’t guess what was said. Paste the conversation here and I’ll summarise it or pull out the decisions.';
+const GAP_TABS='Talby can’t group browser tabs yet. In Talby Chrome it can open, search, read and save pages: say “Search in Chrome for …”.';
+function connectorGap(clean){
+  const t=String(clean||'').toLowerCase().replace(/[’]/g,"'");
+  if(/\b(?:paste|pasted|copied|this text|below|write|draft|compose)\b/.test(t))return '';
+  const reading=/\b(?:find|show|search|summari[sz]e|read|check|list|label|archive|forward|prepare|go through|any|latest|last|new|unread|received|got|replied|answer)\b/;
+  if(/\b(?:e-?mails?|inbox|gmail|outlook mail)\b/.test(t)&&reading.test(t)&&!/^(?:open|launch|start|go to)\b/.test(t))return GAP_MAIL;
+  if(/\bmessages? (?:i(?:'ve)? (?:received|got)|i haven't (?:replied|answered)|from today|today)\b|\b(?:important|unread) messages\b|\blabel (?:these|those|the) messages\b/.test(t))return GAP_MAIL;
+  if(/\b(?:slack|teams|discord)\b/.test(t)&&reading.test(t)&&!/^(?:open|launch|start|go to)\b/.test(t))return GAP_CHAT;
+  if(/\b(?:latest|last|recent) (?:discussion|conversation|thread) (?:about|on|in)\b/.test(t))return GAP_CHAT;
+  if(/\bgroup\b.*\btabs?\b|\btab groups?\b/.test(t))return GAP_TABS;
+  return '';
+}
 module.exports={interpretRequest,answerRoute,isHardRequest,previewRoute,routeMetadata,localTextModel};

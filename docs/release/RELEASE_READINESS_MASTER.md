@@ -1,6 +1,6 @@
 # Talby release-readiness master register
 
-Single source of truth for release readiness. Re-scored 09 December 2026 against Round 31: turtle Wave 3. The CSV next to this file holds the same rows for sorting.
+Single source of truth for release readiness. Re-scored 09 December 2026 against UX-011 verified; ACT-003 honest gaps. The CSV next to this file holds the same rows for sorting.
 
 **362 items.** Verified: 242, Implemented: 77, In progress: 6, Not started: 5, Blocked: 32.
 
@@ -18,9 +18,8 @@ Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **C
 
 Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.
 
-## Changes in this re-score (Round 31: turtle Wave 3)
+## Changes in this re-score (UX-011 verified; ACT-003 honest gaps)
 
-- CAT-A215: new → Implemented
 
 ## Next steps (handoff, 8 Dec 2026)
 
