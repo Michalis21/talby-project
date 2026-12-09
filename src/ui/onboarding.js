@@ -1,7 +1,7 @@
 'use strict';
 (()=>{
   const $=id=>document.getElementById(id);
-  let stage=null,latest=null,dialog=null,profile=null,draft=null,entry=true,playedIntro=false,busy=false,dismissed=null,pendingSave=null,signIn=null;
+  let resuming=false,stage=null,latest=null,dialog=null,profile=null,draft=null,entry=true,playedIntro=false,busy=false,dismissed=null,pendingSave=null,signIn=null;
   const stages=[
     ['How should I respond?','Choose the style you want Talby to use by default.'],
     ['What brings you here?','Pick the kinds of work you want help with.'],
@@ -52,7 +52,8 @@
   // Keys 1–9 pick the matching option in the question that has focus (or the first one); Enter continues.
   function shortcut(event){
     const cold=dialog.querySelector('.onboard-entry.cold-open:not(.intro-skipped)');
-    if(cold&&!event.altKey&&!event.ctrlKey&&!event.metaKey&&event.key!=='Tab'){$('onboard-skip')?.click();if(event.key===' '||event.key==='Enter')event.preventDefault();return;}
+    if(cold&&!event.altKey&&!event.ctrlKey&&!event.metaKey&&event.key!=='Tab'&&event.target.id!=='onboard-name'){$('onboard-skip')?.click();if(event.key===' '||event.key==='Enter')event.preventDefault();return;}
+    if(!entry&&!draft?.complete&&!busy&&event.key==='Backspace'&&!event.target.matches?.('input[type=text],input:not([type]),textarea')){event.preventDefault();$('onboard-back')?.click();return;}
     if(entry||draft?.complete||busy||event.altKey||event.ctrlKey||event.metaKey||!/^[1-9]$/.test(event.key))return;
     if(event.target.matches?.('input[type=text],input:not([type]),textarea'))return;
     const set=document.activeElement?.closest?.('#onboard-form fieldset')||dialog.querySelector('#onboard-form fieldset');
@@ -84,6 +85,7 @@
       stage.innerHTML=`<div class="onboard-entry"><button class="onboard-skip" id="onboard-skip">Skip intro</button><button class="onboard-later" id="onboard-later">Set up later</button>
         <div class="onboard-entry-copy"><img class="onboard-wordmark" src="assets/brand/talby-wordmark-black.png" alt="Talby" width="1772" height="886"><h1 id="onboard-title" tabindex="-1"></h1>
         <p>${signedIn?'Your Talby account is ready. Choose how you want to work together.':canSignIn?'Use Google to sign in, or set up a local profile on this device.':'Choose how Talby responds and when it asks before acting.'}</p>
+        <label class="onboard-name"><span>What should I call you?</span><input id="onboard-name" type="text" maxlength="40" autocomplete="given-name" spellcheck="false" placeholder="Your first name (optional)"></label>
         <div class="onboard-entry-actions">${canSignIn?'<button class="onboard-primary" id="onboard-google">Continue with Google</button>':''}
         <button class="${canSignIn?'onboard-secondary':'onboard-primary'}" id="onboard-local">${signedIn?'Begin personalization':canSignIn?'Continue on this device':'Get started'}</button></div>
         <p class="onboard-promise">Five quick choices · about a minute · change anything later</p>
@@ -103,7 +105,10 @@
       }
       playedIntro=true;
       skip.onclick=()=>{stopIntro();$('onboard-local').focus();};
-      $('onboard-later').onclick=leave;$('onboard-local').onclick=()=>{if(!busy){entry=false;draw();}};
+      const nameInput=$('onboard-name');nameInput.value=draft.name||latest.account?.displayName?.trim().split(/\s+/u)[0]||'';
+      const begin=()=>{if(busy)return;const name=nameInput.value.trim().replace(/\s+/gu,' ');if(name&&!/^[\p{L}\p{M} .'’-]{1,40}$/u.test(name)){setText($('onboard-error'),'Use letters only for your name, or leave it empty.');nameInput.focus();return;}draft.name=name;entry=false;draw();};
+      nameInput.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();begin();}};
+      $('onboard-later').onclick=leave;$('onboard-local').onclick=begin;
       const google=$('onboard-google');
       if(google)google.onclick=async()=>{
         if(busy)return;
@@ -136,6 +141,7 @@
         <div class="onboard-try-chips">${TRY.map(text=>`<button type="button" class="onboard-chip" data-try="${text}">${text}</button>`).join('')}</div>
         <p class="onboard-try-result" id="onboard-try-result" role="status" aria-live="polite"></p></form>
         <div class="onboard-finish-actions"><button class="onboard-primary" id="onboard-open">Open Talby</button>${nextSteps}</div></div>`;
+      if(draft.name)setText($('onboard-title'),`You’re all set, ${draft.name}.`);
       $('onboard-open').onclick=leave;
       if($('onboard-access'))$('onboard-access').onclick=()=>{leave();window.TalbyAccess.open('recommended');};
       dialog.querySelectorAll('[data-edit-step]').forEach(button=>button.onclick=()=>save(Number(button.dataset.editStep),false));
@@ -143,13 +149,13 @@
       $('onboard-try').onsubmit=event=>{event.preventDefault();tryIt();};
       dialog.querySelector('.onboard-look').onchange=event=>setAppearance(event.target.value);
     }else{
-      const step=Math.min(4,draft.step),[title,copy]=stages[step];
+      const step=Math.min(4,draft.step),[title,copy]=stages[step];const resumed=resuming;resuming=false;
       const chapters=['Tone','Aims','Language','Boundaries','Your tools'],letters=['T','A','L','B','Y'];
       stage.innerHTML=`<div class="onboard-shell"><header><img class="onboard-signature" src="assets/brand/talby-wordmark-black.png" alt="Talby" width="1772" height="886"><button class="onboard-later" id="onboard-later">Save & finish later</button></header>
         <div class="onboard-body" data-step="${step}"><section class="onboard-direction">
         <span class="onboard-letter" aria-hidden="true" data-letter="${letters[step]}">${letters[step]}</span><p class="onboard-eyebrow">${chapters[step]}</p><h1 id="onboard-title" tabindex="-1">${title}</h1><p class="onboard-subtitle">${copy}</p>
         <ol class="onboard-rail" aria-label="Personalization progress">${chapters.map((label,i)=>`<li ${i===step?'aria-current="step"':''}><span class="${i<step?'done':i===step?'active':''}" aria-hidden="true">${letters[i]}</span><span class="sr-only">${label}${i<step?' complete':''}</span></li>`).join('')}</ol>
-        <small>Step ${step+1} of ${chapters.length}</small></section>
+        <small>Step ${step+1} of ${chapters.length} · about ${(chapters.length-step)*10} seconds left</small>${resumed?`<p class="onboard-resume" role="status">Welcome back. ${chapters.length-step===1?'One choice':`${chapters.length-step} choices`} left.</p>`:''}</section>
         <div class="onboard-form-wrap"><form id="onboard-form">${fields(step)}<footer><button class="onboard-secondary" type="button" id="onboard-back">Back</button><span class="onboard-keys" aria-hidden="true"><kbd>1</kbd>–<kbd>${fieldCount(step)}</kbd> to choose · <kbd>Enter</kbd> to continue</span><button class="onboard-primary" type="submit">${step===4?'Finish setup':'Continue'}</button></footer></form><p id="onboard-status" class="onboard-status" role="status"></p><p id="onboard-error" role="alert"></p></div></div></div>`;
       $('onboard-form').addEventListener('change',event=>{const {name,value,type}=event.target;if(!name)return;if(name==='appearance'){setAppearance(value);return;}if(name==='style')restyle(value);if(type==='checkbox')draft[name]=[...dialog.querySelectorAll(`input[name="${name}"]:checked`)].map(input=>input.value);else draft[name]=value;});
       $('onboard-form').onsubmit=event=>{event.preventDefault();save(step+1,step===4);};
@@ -242,7 +248,7 @@
     // Sensible defaults: pressing Enter through every step gives a good setup (each is marked Recommended).
     for(const [key,options] of Object.entries(OPTIONS)){const rec=options.find(o=>o[3]);if(rec&&key in draft&&!draft[key])draft[key]=rec[0];}
     if(draft.language==='el')draft.language='auto';
-    entry=draft.step===0;playedIntro=false;
+    entry=draft.step===0;playedIntro=false;resuming=!entry;
     if(!dialog.open)dialog.showModal();
     draw();
   }

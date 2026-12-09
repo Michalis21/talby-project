@@ -24,3 +24,13 @@ test('every new first-run text style grows with Display & accessibility text siz
   for(const size of sizes)assert.ok(/var\(--refine-step|clamp\(/.test(size),`fixed font-size ${size}`);
   assert.match(css,/prefers-reduced-motion/);assert.match(css,/forced-colors:active/);assert.match(css,/prefers-color-scheme:dark/);
 });
+test('first run keeps an optional name, validated on both sides, and resumes with a welcome back',()=>{
+  const o=require('../src/core/onboarding.cjs');
+  let s=o.advance(o.initial(),{revision:0,step:1,name:'  Anna  Maria '});
+  assert.equal(s.name,'Anna Maria');
+  assert.throws(()=>o.advance(s,{revision:1,step:1,name:'<b>x</b>'}));
+  assert.throws(()=>o.advance(s,{revision:1,step:1,name:'x'.repeat(41)}));
+  const legacy={...o.initial()};delete legacy.name;assert.doesNotThrow(()=>o.validate(legacy));
+  const js=ui('onboarding.js');
+  assert.match(js,/What should I call you\?/);assert.match(js,/Welcome back\./);assert.match(js,/seconds left/);assert.match(js,/Backspace/);
+});

@@ -68,3 +68,5 @@ html[data-motion="reduce"] :is(.talby-glow, .talby-glow i), html[data-motion="re
 @media (forced-colors: active) { .talby-glow { display: none !important; } }
 /* Words that sit over the light keep their contrast at night */
 @media (prefers-color-scheme: dark) { html:root body.nocturne-app.calm :is(#thread-opening, #welcome-line) { color: var(--shore-text-2); } }
+/* While the first run covers the window, the app's own light is hidden behind it: stop drawing it. */
+html:root body.nocturne-app:has(#talby-onboarding[open]) .conversation > .talby-glow { display: none; }

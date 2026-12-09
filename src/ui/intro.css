@@ -205,7 +205,7 @@ html:root body.nocturne-app #talby-onboarding:not([data-scene="finish"]) #onboar
   html:not([data-motion="reduce"]) #talby-onboarding .onboard-entry.cold-open .onboard-entry-copy>:nth-child(1){animation-delay:700ms}
   html:not([data-motion="reduce"]) #talby-onboarding .onboard-entry.cold-open .onboard-entry-copy>:nth-child(2){animation-delay:1000ms}
   html:not([data-motion="reduce"]) #talby-onboarding .onboard-entry.cold-open .onboard-entry-copy>:nth-child(n+3){animation-delay:1400ms}
-  html:not([data-motion="reduce"]) #talby-onboarding[data-scene="intro"] > .talby-glow{animation:glow-rise 2.2s cubic-bezier(.2,.7,.2,1) both}
+  html:not([data-motion="reduce"]) #talby-onboarding[data-scene="intro"] > .talby-glow{animation:glow-rise 2.2s cubic-bezier(.2,.7,.2,1) backwards}
   /* The finish: colour blooms up from the light, then the card and the first action arrive */
   html:not([data-motion="reduce"]) #talby-onboarding .onboard-finish>*{animation:scene-rise 700ms cubic-bezier(.2,.7,.2,1) both}
   html:not([data-motion="reduce"]) #talby-onboarding .onboard-finish>:nth-child(1){animation-delay:500ms}
@@ -250,3 +250,12 @@ html:root body.nocturne-app #talby-onboarding .onboard-entry{isolation:auto}
   #talby-onboarding .onboard-body[data-step="4"] .onboard-note{display:none}
   #talby-onboarding .onboard-body[data-step="4"] .onboard-option small{display:none}
 }
+/* "What should I call you?" on the opening scene, and a quiet welcome back when setup resumes */
+#talby-onboarding .onboard-name{display:flex;flex-direction:column;align-items:center;gap:8px;margin:18px auto 4px;max-width:320px}
+#talby-onboarding .onboard-name span{font-size:calc(13px + var(--refine-step,0px));letter-spacing:.04em;color:var(--stage-silver)}
+#talby-onboarding .onboard-name input{width:100%;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid rgb(200 210 220 / .22);background:rgb(255 255 255 / .05);color:var(--stage-title);font:inherit;font-size:calc(16px + var(--refine-step,0px));text-align:center}
+#talby-onboarding .onboard-name input::placeholder{color:var(--stage-dim)}
+#talby-onboarding .onboard-name input:focus-visible{outline:2px solid var(--stage-title);outline-offset:3px}
+#talby-onboarding .onboard-resume{order:0;margin:0 0 10px;font-size:calc(13px + var(--refine-step,0px));color:var(--stage-accent)}
+@media (max-height:640px){#talby-onboarding .onboard-name{margin-top:8px}}
+@media (max-height:700px){#talby-onboarding .onboard-entry .onboard-wordmark{width:min(40vw,190px)!important;margin-bottom:0}#talby-onboarding .onboard-entry{padding-top:48px;padding-bottom:24px}}

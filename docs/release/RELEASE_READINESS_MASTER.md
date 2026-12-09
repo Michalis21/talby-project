@@ -1,26 +1,26 @@
 # Talby release-readiness master register
 
-Single source of truth for release readiness. Re-scored 09 December 2026 against CAT-A211 verified on CI. The CSV next to this file holds the same rows for sorting.
+Single source of truth for release readiness. Re-scored 09 December 2026 against Round 29: first-run personal touches. The CSV next to this file holds the same rows for sorting.
 
-**358 items.** Verified: 241, Implemented: 74, In progress: 6, Not started: 5, Blocked: 32.
+**359 items.** Verified: 241, Implemented: 75, In progress: 6, Not started: 5, Blocked: 32.
 
 **Readiness score:** 82% overall, 87% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 31, of which Blocked 9 (owner or guardian actions).
 
-**Proven (Verified only):** 67% (241 of 358) overall, 75% (95 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 74% (241 of 324) overall, 83% (95 of 115) for P0.
+**Proven (Verified only):** 67% (241 of 359) overall, 75% (95 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 74% (241 of 325) overall, 83% (95 of 115) for P0.
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
 | P0 | 95 | 19 | 3 | 0 | 9 |
 | P1 | 115 | 38 | 3 | 2 | 4 |
-| P2 | 31 | 17 | 0 | 3 | 19 |
+| P2 | 31 | 18 | 0 | 3 | 19 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
 
 Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.
 
-## Changes in this re-score (CAT-A211 verified on CI)
+## Changes in this re-score (Round 29: first-run personal touches)
 
-- CAT-A211: Implemented → Verified
+- CAT-A212: new → Implemented
 
 ## Next steps (handoff, 8 Dec 2026)
 
@@ -558,3 +558,9 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
 | CAT-A211 | The wavy line drawings are gone everywhere; a soft living light rises from the bottom of the window (lagoon, deep sea, silver crest, a touch of sand; three layers drifting at 21/29/13 s, brighter while Talby listens or works, still under reduced motion). The first run is one centred stage that opens on black with silver words, gains colour scene by scene (--act) and blooms into the app palette at the finish; Enable recommended access sits inside personalization; the Look choice moved to the finish | P1 | Verified | All 15 CI jobs green on 756f6a7 (glow + cinematic first run: Windows smoke, Electron studio/DPI/text-size, rendered UI) |  | Cold open measured 27 fps under CI software rendering (no GPU); needs a real-GPU check | Low |
+
+## UX: First run, personal touches
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A212 | Optional "What should I call you?" on the opening scene (validated in the UI and in onboarding.cjs, 0–40 letters, prefilled from the account first name) used in the finish title; welcome back with choices left when setup resumes; time left on every step; Backspace goes back; typing a name never skips the cold open | P2 | Implemented | src/core/onboarding.cjs name field; src/ui/onboarding.js; tests/intro.test.cjs; electron-dpi 27/27, text-size 7/7, studio 5/5 |  | Name is stored with the local profile only | Low |
