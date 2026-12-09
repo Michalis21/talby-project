@@ -375,7 +375,13 @@ internal static class TalbySystemHost {
             ok=WaitFor(()=>{Rect f=Frame(h);return Math.Abs(f.Left-want.Left)<=2&&Math.Abs(f.Right-want.Right)<=2&&Math.Abs(f.Top-want.Top)<=2&&Math.Abs(f.Bottom-want.Bottom)<=2;},1500);
             if(ok)Focus(h);
         }
-        else throw new Failure("request","Choose minimize, maximize, restore, focus, close, left or right.");
+        else if(op=="pin"||op=="unpin"){
+            // Always on top: set or clear the topmost flag without moving, resizing or activating, then read the style back.
+            SideEffectStarted=true;bool want=op=="pin";
+            if(!SetWindowPos(h,new IntPtr(want?-1:-2),0,0,0,0,0x0013))throw new Failure("position","Windows rejected the change.",true);
+            ok=WaitFor(()=>((GetWindowLongPtr(h,-20).ToInt64()&0x8)!=0)==want,1000);
+        }
+        else throw new Failure("request","Choose minimize, maximize, restore, focus, close, left, right, pin or unpin.");
         return new {window=Describe(h),op=op,verified=ok};
     }
     // Windows only lets the foreground app hand over focus; a synthetic Alt tap
