@@ -275,7 +275,7 @@ def main():
         # Adaptive endpointing state (see endpointing.py).
         endpoint_generation, voice_until, last_seen_voice, capture_pause = None, None, 0, args.endpoint_seconds
         # The pill's "about to act" ring: one event when a pause starts, one if speech resumes. Display only.
-        ring = {"voice": None, "waiting": False}
+        pause_ring = {"voice": None, "waiting": False}
         speech_run = 0
         recent_speech = 0
         def read_controls():
@@ -772,11 +772,11 @@ def main():
                         speech_heard = command_endpoint.has_speech if command_endpoint is not None else voiced >= 1600
                         pause_total = command_endpoint.endpoint_seconds if command_endpoint is not None else capture_pause
                         quiet_for = now - last_voice
-                        if speech_heard and quiet_for >= 0.2 and ring["voice"] != last_voice and pause_total - quiet_for > 0.1:
-                            ring["voice"], ring["waiting"] = last_voice, True
+                        if speech_heard and quiet_for >= 0.2 and pause_ring["voice"] != last_voice and pause_total - quiet_for > 0.1:
+                            pause_ring["voice"], pause_ring["waiting"] = last_voice, True
                             emit("endpoint", id=f"{session_id}:{generation}", state="waiting", remaining=round(pause_total - quiet_for, 2))
-                        elif ring["waiting"] and quiet_for < 0.2 and ring["voice"] != last_voice:
-                            ring["waiting"] = False
+                        elif pause_ring["waiting"] and quiet_for < 0.2 and pause_ring["voice"] != last_voice:
+                            pause_ring["waiting"] = False
                             emit("endpoint", id=f"{session_id}:{generation}", state="speaking")
                     finished = finish_requested or duration_limit or (not capture_held and (command_endpoint.finished(now) if command_endpoint is not None else (voiced >= 1600 and now-last_voice > capture_pause) or (voiced < 1600 and now-started > 6)))
                     if finished and mode == "capture":

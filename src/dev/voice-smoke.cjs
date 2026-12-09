@@ -66,7 +66,7 @@ async function run(ctx){
   assert(`Turning voice on again continues the download where it stopped (${Math.round(stoppedAt/1e6)} MB kept, resumed at ${Math.round(firstAfter/1e6)} MB)`,firstAfter>=Math.min(stoppedAt,partial)*0.9&&firstAfter>0);
   const ready=await until(()=>voice.ready&&mic.state==='ready',20*60000,200);
   observation.download={megabytes:Math.round(standardSpeech.downloadBytes/1e6),stoppedAtMB:Math.round(stoppedAt/1e6),resumedAtMB:Math.round(firstAfter/1e6),readyAfterS:Math.round((Date.now()-begun)/1000)};
-  assert('The speech model is verified and the voice engine reports ready'+(ready?'':` · not ready: mic ${mic.state} “${String(mic.message||'').slice(0,120)}”, model ${standardSpeech.ready()}, running ${!!voice.running}, mic open ${!!voice.microphoneReady}, model loaded ${!!voice.modelReady}, last events ${events.slice(-6).map(e=>e.type+(e.state?':'+e.state:'')).join(' ')}, worker said “${String(voice.stderrTail||'').replace(/\s+/g,' ').slice(-400)}”`),ready&&standardSpeech.ready());
+  assert('The speech model is verified and the voice engine reports ready'+(ready?'':` · not ready: mic ${mic.state} “${String(mic.message||'').slice(0,120)}”, model ${standardSpeech.ready()}, running ${!!voice.running}, mic open ${!!voice.microphoneReady}, model loaded ${!!voice.modelReady}, last events ${events.slice(-6).map(e=>e.type+(e.state?':'+e.state:'')).join(' ')}, last error “${String(events.filter(e=>e.type==='error').at(-1)?.message||'none').slice(0,160)}”, worker said “${String(voice.stderrTail||'').replace(/\s+/g,' ').slice(-400)}”`),ready&&standardSpeech.ready());
   standardSpeech.onProgress=original;
   if(!ready)return;
 
