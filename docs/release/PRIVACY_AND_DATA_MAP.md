@@ -17,6 +17,7 @@ Not legal advice. A responsible adult owner and a qualified professional must re
 | Weather place name | – | Open-Meteo (place name, then its coordinates); wttr.in as a backup | Forecast | Not stored | Don't ask for weather |
 | Calendar link and events | Private iCal link encrypted with Windows DPAPI; events read in memory, kept up to 2 minutes | The person's calendar provider receives the download request | “What’s on my calendar?” and the daily briefing | Link kept until “Disconnect my calendar” | Don't connect a calendar |
 | Word to define, research topic | – | Wiktionary, Wikipedia | Definitions and research with sources | Not stored | Ask without "define" or "research" |
+| Recently opened file names (Windows' own Recent list) and running-app memory use | Read from Windows only when asked ("What file was I working on?", "Why is my PC slow?") | **Nobody** | Lost and found; naming what slows the PC | Not stored; the list is read fresh each time | Don't ask; clear Windows' recent files in File Explorer |
 
 ## Network destinations (checked by tests/privacy-data-map.test.cjs)
 Every web address in Talby's app and gateway code is listed here. A new one fails the test until it is added with what it receives.

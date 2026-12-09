@@ -232,6 +232,8 @@ function parseIntentOnce(raw) {
   // Talby is always in command mode in its own window; saying so is quicker than a mode switch.
   if(/^(?:switch|change|go|get) (?:back )?(?:to|into) (?:the )?(?:command|commands|normal|assistant|talking)(?: mode)?$|^(?:stop|exit|leave|end) (?:the )?dictation(?: mode)?$/.test(subject.replace(/[.!]+$/,"")))
     return {type:'help',topic:'command-mode'};
+  // Lost and found (innovation 5): files Windows saw opened, and what the person asked Talby, by time.
+  {const lost=require('./lost-found.cjs').parseLostFound(clean);if(lost)return lost;}
   // Transparency on demand (authentic Talby, innovations 12–14).
   {const q=subject.replace(/[?.!]+$/,"");
     if(/^(?:i(?:'m| am) (?:done|finished) (?:for (?:today|the day|tonight)|with (?:today|the day))|close (?:the|my) day|end (?:the|my) day|wrap up (?:my day|the day|for (?:today|the day))|that'?s it for today|good ?night(?: talby)?|clock(?:ing)? off|i(?:'m| am) (?:logging|signing) off(?: for (?:today|the day))?)$/.test(q))return {type:'help',topic:'close-day'};
