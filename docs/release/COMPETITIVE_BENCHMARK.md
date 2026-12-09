@@ -79,6 +79,17 @@ Measured here: unit tests (`tests/pc-info.test.cjs`, `system-controls`, `undo-jo
 
 "Run a speed test" is answered with the connection check and says plainly that it is not a download speed test.
 
+## 2e. Rounds 22 and 23: more PC questions and instant everyday answers (9 December 2026)
+
+Measured here: unit tests and Windows smoke checks CAT-A200 to CAT-A203. Competitor behaviour is what each product advertises.
+
+| Request | Before | Now | Competitors (advertised) |
+|---|---|---|---|
+| "What graphics card do I have?", "How healthy is my battery?" | Went to the AI | Read from Windows' own tools: adapter and driver; design vs full charge capacity and cycle count | Cloud assistants can't see the PC |
+| "What's my screen resolution?", "How many monitors do I have?" | Went to the AI | Real pixels, refresh rate and scaling for each screen | Cloud assistants can't see the PC |
+| "Turn off caps lock", "Why am I typing in capitals?" | Not understood | Reads and sets the real key, with "undo that" | Voice Access can press keys; it doesn't explain stuck Caps Lock |
+| "How long until Christmas?", "What's the tip on $45?", "Split 120 between 4", "How do you spell necessary?" | Went to the AI (slow, could miscount) | Answered on the spot, no model | Siri, Google and Alexa answer these instantly; ChatGPT and Gemini desktop use a model |
+
 ## 3. Where Talby is behind (honest)
 
 1. **Calendar and email**: Talby now reads a calendar from its private iCal link (Google, Outlook, iCloud): today, tomorrow, this week, the next meeting, free time and clashes, plus the daily briefing, verified on Windows CI on 9 Dec. Since 9 Dec it also adds events: “Add lunch with Sara tomorrow at 1 PM to my calendar” opens the event filled in, in Google Calendar, Outlook or the Windows calendar app, and warns first if it clashes with something already there; the person clicks Save. It can't move or delete events, and email still waits on Google app verification (owner action B-1). Copilot reads and writes both through Microsoft accounts.
