@@ -195,7 +195,7 @@ function smokeSelection(kind){
 }
 const runtime=new TaskRuntime(),voiceInbox=new VoiceInbox(),followupSession=new FollowupSession();let voiceSessionToken=null,voiceCaptureAutomatic=false,voiceLive=null;let main,pill,tray,voice,closing=false,hideTimer;let voicePhase='wake',voiceEpoch=0,voicePreview=null,voiceNotice='',commandPending=false,commandAdmission=null,voiceDraining=false,voiceDrainScheduled=false,observedVoiceScope;let mic={state:'off',message:'Microphone is off',level:0};
 let inputTest=null,screenLocked=false,suspended=false;
-const {normalizePresentation}=require('./core/presentation.cjs');
+const {normalizePresentation,themeSource}=require('./core/presentation.cjs');
 const defaults={...normalizePresentation(),writingStyle:null,language:'auto',interfaceLanguage:'en',speechLanguages:['en'],followUpEnabled:true,followUpSeconds:3,clarificationSeconds:30,voiceEnabled:false,wakeSensitivity:'balanced',microphone:'',enhancedSpeech:false,reduceMotion:false,routeMode:'auto',manualRoute:null,localEngine:'auto',ollamaModel:null,wakeWordEnabled:false,dictationEnabled:true,dictationDictionary:[],speechRate:1,speechVoice:'',readAloud:false,preferredPlayer:null};let db={settings:{...defaults},chats:[],active:null,timers:[],files:[],tasks:[],reminders:[],snippets:[],schedules:[],watchState:{},weatherPlace:null};const latencyLog=new LatencyLog(),memoryWrites=new Set();
 const latencyKind=type=>['ai','plan','clarify','blocked','calculation','system','folder'].includes(type)?type:/^timer|^stopwatch/.test(type)?'timer':['app','spotify-media'].includes(type)?'app':['website','search'].includes(type)?'browser':'local';
 let gateway,localAI,ollama,freeCloud,localSpeech,speechRestartPending=false,personalMemory,memoryWarning='';
@@ -1754,8 +1754,8 @@ app.whenReady().then(async()=>{
   // language model. ask() starts it on demand and releases it after idle time.
   session.defaultSession.setPermissionRequestHandler((_wc,_permission,callback)=>callback(false));session.defaultSession.setPermissionCheckHandler(()=>false);
   const workArea=screen.getPrimaryDisplay().workArea;
-  nativeTheme.themeSource='dark';
-  main=new BrowserWindow({title:'Talby',width:Math.min(1320,workArea.width-40),height:Math.min(900,workArea.height-40),minWidth:720,minHeight:560,show:false,backgroundColor:'#0d0c08',autoHideMenuBar:true,webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
+  nativeTheme.themeSource=themeSource(db.settings.appearance);
+  main=new BrowserWindow({title:'Talby',width:Math.min(1320,workArea.width-40),height:Math.min(900,workArea.height-40),minWidth:720,minHeight:560,show:false,backgroundColor:nativeTheme.shouldUseDarkColors?'#0e1312':'#f5f2ec',autoHideMenuBar:true,webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
   // Hidden functional-QA windows must keep DOM-frame checks running. Normal
   // dashboards retain Electron's default background resource policy.
   if(smokeMode)main.webContents.setBackgroundThrottling(false);
@@ -2090,6 +2090,7 @@ app.whenReady().then(async()=>{
       if(JSON.stringify(next)===JSON.stringify(previous))return snapshot();
       db.settings=next;
       try{save();}catch(error){db.settings=previous;throw error;}
+      nativeTheme.themeSource=themeSource(next.appearance);
       broadcast();return snapshot();
     }
     if(inputTest)throw new Error('Finish the microphone test before saving changes.');

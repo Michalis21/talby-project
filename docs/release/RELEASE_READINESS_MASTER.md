@@ -1,27 +1,27 @@
 # Talby release-readiness master register
 
-Single source of truth for release readiness. Re-scored 09 December 2026 against Calm Talby. The CSV next to this file holds the same rows for sorting.
+Single source of truth for release readiness. Re-scored 09 December 2026 against Round 27: first-run upgrade; Calm Talby verified. The CSV next to this file holds the same rows for sorting.
 
-**356 items.** Verified: 237, Implemented: 76, In progress: 6, Not started: 5, Blocked: 32.
+**357 items.** Verified: 239, Implemented: 75, In progress: 6, Not started: 5, Blocked: 32.
 
 **Readiness score:** 82% overall, 87% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 31, of which Blocked 9 (owner or guardian actions).
 
-**Proven (Verified only):** 67% (237 of 356) overall, 75% (95 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 74% (237 of 322) overall, 83% (95 of 115) for P0.
+**Proven (Verified only):** 67% (239 of 357) overall, 75% (95 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 74% (239 of 323) overall, 83% (95 of 115) for P0.
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
 | P0 | 95 | 19 | 3 | 0 | 9 |
-| P1 | 111 | 40 | 3 | 2 | 4 |
+| P1 | 113 | 39 | 3 | 2 | 4 |
 | P2 | 31 | 17 | 0 | 3 | 19 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
 
 Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.
 
-## Changes in this re-score (Calm Talby)
+## Changes in this re-score (Round 27: first-run upgrade; Calm Talby verified)
 
-- CAT-A208: new → Implemented
-- CAT-A209: new → Implemented
+- CAT-A208: Implemented → Verified
+- CAT-A209: Implemented → Verified
 
 ## Next steps (handoff, 8 Dec 2026)
 
@@ -540,10 +540,16 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
-| CAT-A208 | Calm layout: no side panel, a 4-button rail (New, Search, Memory, Settings), one Ctrl+K search that finds every tool, screen, setting and conversation (empty search lists them all; no match asks Talby), quiet chrome, the turtle as the voice button, and focus mode (Ctrl+.). Visible controls 28 → 12 in use, 30 → 14 on a fresh install | P1 | Implemented | src/ui/index.html, app.js, calm.css; docs/release/CALM_DESIGN.md; scripts/ui-tour-check.cjs (83/83, 5 new calm checks incl. control count and Ctrl+K), ui-interface-check 35/35 |  | Every removed button is still one search away; axe finds no serious violations | Low |
+| CAT-A208 | Calm layout: no side panel, a 4-button rail (New, Search, Memory, Settings), one Ctrl+K search that finds every tool, screen, setting and conversation (empty search lists them all; no match asks Talby), quiet chrome, the turtle as the voice button, and focus mode (Ctrl+.). Visible controls 28 → 12 in use, 30 → 14 on a fresh install | P1 | Verified | All 15 CI jobs green on 25775d1 (Windows smoke, rendered UI + Electron: 12 controls, Ctrl+K, focus mode) |  | Every removed button is still one search away; axe finds no serious violations | Low |
 
 ## UX: Visual language
 
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
-| CAT-A209 | One light language with the pill (listening breathes, working edge light that settles after 8 s per WCAG 2.2.2, done pulse), answer-first figures for quick answers (“75%”), one floating sheet, a night look that follows Windows dark mode, and spoken words that glide in from the pill | P1 | Implemented | src/ui/calm.css, answer-hero.js; tests/answer-hero.test.cjs; ui-tour night-mode axe check; docs/release/CALM_DESIGN.md with sources (Fluent 2 Motion, NN/g, WCAG 2.2) |  | Reduced motion stops every new animation; forced colours drop the edge light | Low |
+| CAT-A209 | One light language with the pill (listening breathes, working edge light that settles after 8 s per WCAG 2.2.2, done pulse), answer-first figures for quick answers (“75%”), one floating sheet, a night look that follows Windows dark mode, and spoken words that glide in from the pill | P1 | Verified | All 15 CI jobs green on 25775d1 (night axe check, answer-first figure, light language) |  | Reduced motion stops every new animation; forced colours drop the edge light | Low |
+
+## UX: First run
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A210 | Intro and personalization upgrade: live tone preview that rewrites a sample reply per style, a Look choice (Follow Windows, Light, Night) that switches the whole app through Electron nativeTheme, Recommended defaults so Enter completes setup, 1–9 keyboard choices, a T·A·L·B·Y profile card with Change links, and a Try it now box that runs a real first command and shows its measured time; night mode fixed on every step | P1 | Implemented | src/ui/onboarding.js, intro.css, presentation.js; src/core/presentation.cjs themeSource; tests/intro.test.cjs; electron-dpi 27/27, text-size 7/7, studio 5/5; docs/release/INTRO_DESIGN.md with sources |  | Reduced motion stops the restyle fade; forced colours keep borders; every new text style grows with --refine-step | Low |

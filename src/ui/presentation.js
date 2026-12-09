@@ -2,6 +2,7 @@
 
 window.TalbyPresentation = (() => {
   const fields = [
+    ['appearance', 'Appearance', [['system','Follow Windows'],['light','Light'],['night','Night']]],
     ['textSize', 'Text size', [['standard','Standard'],['large','Large'],['extra-large','Extra large']]],
     ['lineSpacing', 'Conversation spacing', [['standard','Standard'],['relaxed','Relaxed']]],
     ['contrast', 'Contrast', [['system','Standard'],['strong','Stronger contrast']]],

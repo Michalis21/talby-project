@@ -103,11 +103,11 @@ async function check(name,fn){if(only&&!name.includes(only))return;const started
     const p=await open(SITUATIONS.data);await p.keyboard.press('Control+k');
     await p.waitForFunction(()=>document.getElementById('modal').open&&document.getElementById('modal-title').textContent==='Search Talby');
     const empty=await p.$$eval('#dialog-history .place-result',n=>n.length);assert.ok(empty>=12,`an empty search lists every place (${empty})`);
-    await p.fill('#search-conversations','timer');await p.waitForTimeout(150);
+    await p.fill('#search-conversations','timer');await p.waitForFunction(()=>[...document.querySelectorAll('#dialog-history button')].map(b=>b.textContent).join('|')==='Timers|Timer',null,{timeout:3000}).catch(()=>{});
     assert.deepEqual(await p.$$eval('#dialog-history button',n=>n.map(b=>b.textContent)),['Timers','Timer']);
     await p.press('#search-conversations','Enter');await p.waitForFunction(()=>/Timer/.test(document.getElementById('modal-title').textContent));
     await p.keyboard.press('Escape');await p.keyboard.press('Control+k');await p.waitForFunction(()=>document.getElementById('modal').open);
-    await p.fill('#search-conversations','dark');await p.waitForTimeout(150);
+    await p.fill('#search-conversations','dark');await p.waitForFunction(()=>/Ask Talby/.test(document.querySelector('#dialog-history button')?.textContent||''),null,{timeout:3000}).catch(()=>{});
     assert.deepEqual(await p.$$eval('#dialog-history button',n=>n.map(b=>b.textContent)),['Ask Talby: “dark”']);
     assert.match(await p.textContent('#history-result-count'),/Press Enter to ask Talby/);
     assert.deepEqual(await axe(p,'#modal'),[]);

@@ -1,0 +1,110 @@
+/* First run: intro and personalization, the last layer.
+   Built only on the --shore-* palette, so day and night (calm.css swaps the palette) both read
+   correctly without a second set of colours. Sizes use --refine-step so Display & accessibility
+   text sizes reach every new line. Research and sources: docs/release/INTRO_DESIGN.md. */
+
+/* ---- One palette for every surface and every line of text ---------------------------------- */
+html:root body.nocturne-app #talby-onboarding{color:var(--shore-ink);accent-color:var(--shore-lagoon)}
+html:root body.nocturne-app #talby-onboarding :is(.onboard-body h1,.onboard-entry h1,.onboard-finish h1,.onboard-body legend,.onboard-option,.onboard-option span){color:var(--shore-ink)}
+html:root body.nocturne-app #talby-onboarding :is(.onboard-subtitle,.onboard-eyebrow,.onboard-direction small,.onboard-note,.onboard-option small,.onboard-entry-copy>p,.onboard-finish>p,.onboard-later,.onboard-skip,.onboard-display,.onboard-status){color:var(--shore-muted)}
+html:root body.nocturne-app #talby-onboarding .onboard-option{background:var(--shore-white);border-color:var(--shore-line)}
+html:root body.nocturne-app #talby-onboarding .onboard-option:has(input:checked){background:var(--shore-lagoon-soft);border-color:var(--shore-lagoon)}
+html:root body.nocturne-app #talby-onboarding .onboard-option i{border-color:var(--shore-muted)}
+html:root body.nocturne-app #talby-onboarding .onboard-option:has(input:checked) i{background:var(--shore-lagoon);border-color:var(--shore-lagoon)}
+html:root body.nocturne-app #talby-onboarding .onboard-secondary{color:var(--shore-ink);border-color:var(--shore-line-2);background:transparent}
+html:root body.nocturne-app #talby-onboarding :focus-visible:not(h1){outline:2px solid var(--shore-lagoon);outline-offset:3px}
+html:root body.nocturne-app #talby-onboarding .onboard-option:focus-within{outline:2px solid var(--shore-lagoon);outline-offset:2px}
+
+#talby-onboarding fieldset:has(input[name="appearance"]) .onboard-option{flex:1 1 28%}
+
+/* ---- Night: brighten the monogram and lift the black wordmark off the dark paper ------------ */
+@media (prefers-color-scheme:dark){
+  html:root body.nocturne-app.calm #talby-onboarding .onboard-body .onboard-direction .onboard-letter.onboard-letter{background-image:linear-gradient(160deg,#8fe0cc 0%,#4fb59d 50%,#2f8a75 100%)}
+  html:root body.nocturne-app.calm #talby-onboarding .onboard-rail span.active{color:var(--shore-lagoon-deep)}
+  html:root body.nocturne-app.calm #talby-onboarding :is(.onboard-signature,.onboard-wordmark){filter:brightness(.92) sepia(.12);mix-blend-mode:screen}
+}
+
+/* The welcome card sits on the same paper as the steps, in both looks. */
+html:root body.nocturne-app #talby-onboarding .onboard-entry-copy{background:color-mix(in srgb,var(--shore-white) 88%,transparent);border-color:var(--shore-line);box-shadow:var(--shore-shadow-2)}
+
+/* ---- Entry: say what it costs before asking anything (NN/g: set expectations) --------------- */
+#talby-onboarding .onboard-promise{margin:4px 0 12px;font-size:calc(13px + var(--refine-step,0px));letter-spacing:.01em;color:var(--shore-muted)}
+
+/* ---- Recommended defaults: Enter through every step and still get a good setup -------------- */
+#talby-onboarding .onboard-rec{display:inline-block;margin-inline-start:8px;padding:1px 7px;border-radius:999px;font-style:normal;font-size:calc(11px + var(--refine-step,0px));font-weight:600;letter-spacing:.02em;vertical-align:1px;color:var(--shore-lagoon-deep);background:color-mix(in srgb,var(--shore-lagoon) 14%,transparent)}
+
+/* ---- Live tone preview: the choice is felt, not described ----------------------------------- */
+#talby-onboarding .onboard-preview{margin:16px 0 8px;padding:14px 16px;border-radius:var(--shore-r-md,14px);background:var(--shore-sand-2,var(--shore-sand));border:1px solid var(--shore-line)}
+#talby-onboarding .onboard-preview figcaption{font-size:calc(11px + var(--refine-step,0px));font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--shore-muted);margin-bottom:10px}
+#talby-onboarding .onboard-preview p{margin:0;font-size:calc(14px + var(--refine-step,0px));line-height:1.5;max-width:52ch}
+#talby-onboarding .onboard-preview-ask{margin-inline-start:auto!important;width:fit-content;padding:7px 12px;border-radius:14px 14px 4px 14px;background:var(--shore-ink);color:var(--shore-sand)}
+#talby-onboarding .onboard-preview-reply{margin-top:8px!important;padding:8px 12px;border-radius:14px 14px 14px 4px;background:var(--shore-white);color:var(--shore-ink);box-shadow:var(--shore-shadow-1)}
+@media (prefers-reduced-motion:no-preference){
+  html:not([data-motion="reduce"]) #talby-onboarding .onboard-preview-reply.restyled{animation:intro-restyle 220ms var(--shore-spring,ease-out) both}
+}
+@keyframes intro-restyle{from{opacity:.35;transform:translateY(3px)}to{opacity:1;transform:none}}
+
+/* ---- Keyboard: 1–9 choose, Enter continues ------------------------------------------------- */
+#talby-onboarding .onboard-body footer{gap:16px}
+#talby-onboarding .onboard-keys{flex:1;text-align:center;font-size:calc(12px + var(--refine-step,0px));color:var(--shore-muted)}
+#talby-onboarding kbd{font:inherit;font-weight:600;padding:0 5px;border-radius:5px;border:1px solid var(--shore-line-2)}
+@media (hover:none),(max-width:760px){#talby-onboarding .onboard-keys{visibility:hidden}}
+
+/* ---- Finish: your T·A·L·B·Y card, then a real first command -------------------------------- */
+html:root body.nocturne-app #talby-onboarding .onboard-finish{justify-content:center;gap:16px;padding:48px 24px}
+html:root body.nocturne-app #talby-onboarding .onboard-finish h1{font-size:clamp(36px,4.4vw,60px);margin:0}
+#talby-onboarding .onboard-finish>p{margin:0;font-size:calc(15px + var(--refine-step,0px))}
+#talby-onboarding .onboard-card{width:min(100%,560px);margin:8px 0 0;padding:6px 20px;border-radius:var(--shore-r-lg,20px);background:var(--shore-white);border:1px solid var(--shore-line);box-shadow:var(--shore-shadow-2);text-align:start}
+#talby-onboarding .onboard-card-row{display:grid;grid-template-columns:40px 104px 1fr auto;align-items:baseline;gap:12px;padding:11px 0}
+#talby-onboarding .onboard-card-row+.onboard-card-row{border-top:1px solid var(--shore-line)}
+#talby-onboarding .onboard-card-letter{font-family:"Instrument Serif",Georgia,serif;font-style:italic;font-size:calc(28px + var(--refine-step,0px));line-height:1;color:var(--shore-lagoon)}
+#talby-onboarding .onboard-card dt{font-size:calc(12px + var(--refine-step,0px));font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--shore-muted)}
+#talby-onboarding .onboard-card dd{margin:0;font-size:calc(15px + var(--refine-step,0px));line-height:1.4;color:var(--shore-ink);min-width:0}
+#talby-onboarding .onboard-link{min-height:32px!important;padding:0 4px;border:0;background:none;font-size:calc(13px + var(--refine-step,0px));font-weight:600;color:var(--shore-lagoon-deep);text-decoration:underline;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,currentColor 35%,transparent)}
+#talby-onboarding .onboard-link:hover{text-decoration-color:currentColor}
+#talby-onboarding .onboard-try{width:min(100%,560px);text-align:start}
+#talby-onboarding .onboard-try .onboard-eyebrow{margin:8px 0 8px;font-size:calc(12px + var(--refine-step,0px));font-weight:600;letter-spacing:.08em;text-transform:uppercase}
+#talby-onboarding .onboard-try-row{display:flex;gap:8px}
+#talby-onboarding .onboard-try-row input{flex:1;min-width:0;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--shore-line-2);background:var(--shore-white);color:var(--shore-ink);font-size:calc(15px + var(--refine-step,0px))}
+#talby-onboarding .onboard-try-row input::placeholder{color:var(--shore-muted)}
+#talby-onboarding .onboard-try-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#talby-onboarding .onboard-chip{min-height:32px!important;padding:0 12px;border-radius:999px;border:1px solid var(--shore-line);background:transparent;color:var(--shore-ink);font-size:calc(13px + var(--refine-step,0px))}
+#talby-onboarding .onboard-chip:hover{border-color:var(--shore-lagoon)}
+#talby-onboarding .onboard-try-result{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px;min-height:24px;margin:10px 4px 0;font-size:calc(14px + var(--refine-step,0px));line-height:1.45;color:var(--shore-ink)}
+#talby-onboarding .onboard-try-result:empty{min-height:0;margin:0}
+#talby-onboarding .onboard-try-result[data-state="working"],#talby-onboarding .onboard-try-result[data-state="slow"]{color:var(--shore-muted)}
+#talby-onboarding .onboard-try-result[data-state="error"]{color:var(--shore-ink);border-inline-start:2px solid currentColor;padding-inline-start:10px}
+#talby-onboarding .onboard-speed{padding:2px 9px;border-radius:999px;font-size:calc(12px + var(--refine-step,0px));font-weight:600;color:var(--shore-lagoon-deep);background:color-mix(in srgb,var(--shore-lagoon) 14%,transparent);font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:no-preference){
+  html:not([data-motion="reduce"]) #talby-onboarding .onboard-try-result[data-state="done"]{animation:intro-restyle 260ms var(--shore-spring,ease-out) both}
+}
+#talby-onboarding .onboard-finish-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:8px}
+@media (max-width:560px){
+  #talby-onboarding .onboard-card-row{grid-template-columns:32px 1fr auto;row-gap:2px}
+  #talby-onboarding .onboard-card-row dt{grid-column:2}
+  #talby-onboarding .onboard-card-row dd:not(.onboard-card-edit){grid-column:2}
+  #talby-onboarding .onboard-card-edit{grid-column:3;grid-row:1}
+}
+@media (forced-colors:active){
+  #talby-onboarding :is(.onboard-card,.onboard-preview,.onboard-preview-ask,.onboard-preview-reply,.onboard-rec,.onboard-speed){border:1px solid CanvasText;forced-color-adjust:auto}
+}
+
+/* ---- Short windows (1366×768 at 125 %, 1920×1080 at 150 %): the whole step fits without scrolling */
+@media (max-height:760px){
+  #talby-onboarding .onboard-shell header{min-height:48px}
+  #talby-onboarding .onboard-body{padding-top:8px;min-height:calc(100dvh - 96px)}
+  #talby-onboarding .onboard-body fieldset{margin:10px 0}
+  #talby-onboarding .onboard-body legend{margin-bottom:8px}
+  #talby-onboarding .onboard-option{min-height:44px;padding:10px 14px}
+  #talby-onboarding .onboard-preview{margin:10px 0 4px;padding:10px 12px}
+  #talby-onboarding .onboard-preview figcaption{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  #talby-onboarding .onboard-preview-ask{margin:0!important;padding:0;background:none;color:var(--shore-muted);font-size:calc(13px + var(--refine-step,0px))!important}
+  #talby-onboarding .onboard-preview-ask::before{content:"You: "}
+  #talby-onboarding .onboard-preview-reply{margin-top:6px!important;padding:6px 10px}
+  #talby-onboarding fieldset:has(input[name="appearance"]) .onboard-option{min-height:40px;padding:8px 12px}
+  #talby-onboarding .onboard-body footer{margin-top:12px}
+  html:root body.nocturne-app #talby-onboarding .onboard-entry-copy{padding:24px 28px}
+  #talby-onboarding .onboard-entry-copy h1{margin-bottom:10px}
+  #talby-onboarding .onboard-entry-actions{margin:12px 0 8px}
+  #talby-onboarding .onboard-promise{margin:0 0 6px}
+}
