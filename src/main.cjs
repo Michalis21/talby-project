@@ -54,7 +54,7 @@ let fileOperations=null;
 const {runTask,runRecurring,dueReminders,cleanTasks,cleanReminders,cleanSnippets}=require('./core/productivity.cjs');
 const {runWeather}=require('./core/weather.cjs');
 const {runMedia}=require('./core/media-controls.cjs');
-let lostFoundPick=null;
+let lostFoundPick=null,lastPower=null;
 const recentItemsDir=()=>process.platform==='win32'&&process.env.APPDATA?path.join(process.env.APPDATA,'Microsoft','Windows','Recent'):(process.env.TALBY_RECENT_DIR||'');
 let lastTaskId=null;
 const validPlace=p=>!!p&&typeof p.name==='string'&&p.name.length<=80&&typeof p.country==='string'&&Number.isFinite(p.lat)&&Number.isFinite(p.lon)&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180;
@@ -290,6 +290,8 @@ async function command(text,{source='text',utteranceId=null,sessionToken=null,re
   if(typeof text!=='string'||!text.trim()||text.length>8000)throw new Error('Enter a command up to 8,000 characters.');
   if(!['text','voice','schedule'].includes(source)||utteranceId!==null&&!validUtteranceId(utteranceId))throw new Error('Invalid command source.');
   if(reviewId!==null)requireVoiceReview(reviewId);
+  // Silent confirm: “Stop” in the seconds after a shutdown or restart cancels it, before any other meaning of “stop”.
+  if(require('./core/everyday-extras.cjs').graceCancel(text,lastPower)){lastPower=null;text='Cancel the shutdown';}
   if(parseIntent(text).type==='cancel'){cancelInteraction();return {message:'Cancelled'};}
   // “Pause what you're doing” reaches a running workflow, which stops at its next safe checkpoint.
   if(sessionControl(text)==='pause'){
@@ -956,7 +958,7 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
         await exec(path.join(windowsDir,'System32','WindowsPowerShell','v1.0','powershell.exe'),['-NoProfile','-NonInteractive','-Command','Add-Type -AssemblyName System.Windows.Forms;[void][System.Windows.Forms.Application]::SetSuspendState([System.Windows.Forms.PowerState]::Suspend,$false,$false)'],20000).catch(()=>{});
         return {message:powerMessage(intent),kind:'system',committed:true,evidence:{state:'handoff',method:'power-command'}};
       }
-      try{await exec(path.join(windowsDir,'System32','shutdown.exe'),powerArgs(intent));}
+      try{await exec(path.join(windowsDir,'System32','shutdown.exe'),powerArgs(intent));lastPower=['shutdown','restart'].includes(intent.op)&&!intent.delay?{at:Date.now()}:null;}
       catch(error){
         // 1116: nothing was scheduled. 1190: a shutdown is already scheduled.
         if(intent.op==='cancel'&&error.code===1116)return {message:'There’s no scheduled shutdown or restart to cancel.',kind:'system',evidence:{state:'unchanged',method:'power-command'}};

@@ -60,11 +60,17 @@ function validateEverydayStep(step){
   }
   return null;
 }
+const GRACE_SECONDS=15;
+// "Stop", "wait" or "no" right after a shutdown or restart cancels it.
+const STOP_WORDS=/^(?:stop|wait|no|nope|don'?t|cancel|cancel (?:it|that)|hold on|stop (?:it|that)|never ?mind|not now|keep working)$/;
+function graceCancel(text,lastPower,now=Date.now()){if(!lastPower||now-lastPower.at>(GRACE_SECONDS+5)*1000)return null;const t=String(text||'').toLowerCase().replace(/[’‘]/g,"'").replace(/[.!?,]+/g,'').replace(/\s+/g,' ').trim();return STOP_WORDS.test(t)?{type:'power',op:'cancel'}:null;}
 function powerArgs(action){
   const a=validateEverydayStep(action);
   // No /f: Windows still asks apps with unsaved work, so nothing is lost silently.
-  if(a.op==='shutdown')return ['/s','/t',String(a.delay)];
-  if(a.op==='restart')return ['/r','/t',String(a.delay)];
+  // "Shut down" with no time gets a short grace period instead of a dialog (silent confirm, innovation 22):
+  // Windows shows its own notice, and "Stop" within it cancels.
+  if(a.op==='shutdown')return ['/s','/t',String(a.delay||GRACE_SECONDS)];
+  if(a.op==='restart')return ['/r','/t',String(a.delay||GRACE_SECONDS)];
   if(a.op==='cancel')return ['/a'];
   if(a.op==='signout')return ['/l'];
   return null;
@@ -75,6 +81,6 @@ function powerMessage(a){
   if(a.op==='sleep')return 'Putting the computer to sleep.';
   if(a.op==='signout')return 'Signing you out of Windows. Windows will ask before closing apps with unsaved work.';
   const verb=a.op==='shutdown'?'shut down':'restart';
-  return a.delay?`The computer will ${verb} in ${humanDelay(a.delay)}. Say “Cancel the ${a.op==='shutdown'?'shutdown':'restart'}” to stop it.`:`The computer is ${a.op==='shutdown'?'shutting down':'restarting'}. Windows will ask before closing apps with unsaved work.`;
+  return a.delay?`The computer will ${verb} in ${humanDelay(a.delay)}. Say “Cancel the ${a.op==='shutdown'?'shutdown':'restart'}” to stop it.`:`The computer will ${verb} in ${GRACE_SECONDS} seconds. Say “Stop” to keep working. Windows will ask before closing apps with unsaved work.`;
 }
-module.exports={parseEverydayExtras,validateEverydayStep,powerArgs,powerMessage,POWER_OPS,humanDelay};
+module.exports={graceCancel,GRACE_SECONDS,parseEverydayExtras,validateEverydayStep,powerArgs,powerMessage,POWER_OPS,humanDelay};
