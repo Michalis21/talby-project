@@ -85,6 +85,18 @@ Windows and voice: first passing runs on 8 Dec 15:00 UTC (none passed on 7 Dec) 
 
 The window-action and system-control gains come from the system helper staying alive between requests (`src/core/helper-server.cjs`); the voice gain from English decoding without a language pass and dropping the pause probe; the AI gain from the prompt and generation changes of 8–9 Dec.
 
-## In progress (9 Dec night)
+## Window helper kept running (9 Dec night)
 
-The window helper (app checks, window access, "click by name") now also stays running between requests, as the system helper already did. The helper build on Windows checked serve mode (two requests in, two replies out) before recording it. The before/after round-trip numbers will be added here from the next Windows latency run; until then this change is not counted as faster.
+The window helper (app checks, window access, "click by name") now stays running between requests, as the system helper already did, and its file check runs once per session instead of on every request. Measured on Windows CI (native smoke run on 8269721 against c976ee7 and f1cc929, same runner type):
+
+| What | Before | After |
+|---|---|---|
+| Window helper round trip, warm | 78 ms / 65 ms (one process per request) | 0 ms p50 (kept running; first request 71 ms) |
+| Get ready to open Notepad, warm | 88 ms / 74 ms | 3 ms |
+| Get ready to open Chrome, warm | 89 ms / 75 ms | 3 ms |
+| Get ready to open Edge, warm | 170 ms / 142 ms | 4 ms |
+| Open Chrome end to end, warm | 1,983 ms / 1,583 ms | 1,260 ms |
+| Open Edge end to end, warm | 638 ms / 696 ms | 425 ms |
+| Open Notepad end to end, warm | 206 ms / 174 ms | 211 ms (unchanged: the window appearing dominates) |
+
+The end-to-end opens include the app itself starting, so they vary between runners; the "get ready" steps are Talby's own work and dropped by 95–98%.
