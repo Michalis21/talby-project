@@ -281,4 +281,7 @@ test('Graphics card and battery health come from Windows’ own tools and pass t
   assert.match((await report('<DesignCapacity>50000</DesignCapacity><FullChargeCapacity>48000</FullChargeCapacity>')).message,/96%.*That’s healthy\./);
   const none=await report('<BatteryReport><Batteries/></BatteryReport>');assert.match(none.message,/no battery/);ok('battery-health',none);
   await assert.rejects(report(''),/couldn’t produce a battery report/);
+  const failing=count=>runPcInfo('battery-health',{run:async(f)=>{if(/powercfg/.test(f))throw new Error('no battery');return count;},readFile:async()=>'',tempFile:'t.xml'});
+  const desktop=await failing('0\r\n');assert.match(desktop.message,/no battery/);ok('battery-health',desktop);
+  await assert.rejects(failing('1'),/couldn’t produce a battery report/);
 });

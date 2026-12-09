@@ -89,7 +89,12 @@ async function runPcInfo(control,{os=require('node:os'),fetch=globalThis.fetch,d
     const file=tempFile||require('node:path').join(os.tmpdir(),`talby-battery-${process.pid}-${Date.now()}.xml`);let xml='';
     try{await run('powercfg.exe',['/batteryreport','/xml','/output',file],{signal});xml=await readFile(file,'utf8');}catch(error){if(signal?.aborted)throw error;}finally{if(!tempFile)require('node:fs/promises').rm(file,{force:true}).catch(()=>{});}
     const design=xmlNumber(xml,'DesignCapacity'),full=xmlNumber(xml,'FullChargeCapacity'),cycles=xmlNumber(xml,'CycleCount');
-    if(!xml)throw new Error('Windows couldn’t produce a battery report on this PC.');
+    if(!xml){
+      // powercfg fails outright on desktops and virtual machines with no battery: ask Windows whether one exists before calling it an error.
+      let count=null;try{const n=String(await run('WindowsPowerShell\\v1.0\\powershell.exe',['-NoProfile','-NonInteractive','-Command','@(Get-CimInstance Win32_Battery).Count'],{signal})).trim();if(/^\d+$/.test(n))count=+n;}catch(error){if(signal?.aborted)throw error;}
+      if(count===0)return {message:'This PC has no battery, so there’s no battery health to check.',evidence:verified('os-read')};
+      throw new Error('Windows couldn’t produce a battery report on this PC.');
+    }
     if(!design||!full)return {message:'This PC has no battery, so there’s no battery health to check.',evidence:verified('os-read')};
     const pct=Math.min(100,Math.round(full/design*100)),verdict=pct>=80?'That’s healthy.':pct>=60?'It’s worn: expect noticeably shorter battery life than when new.':'It’s heavily worn; a battery replacement would bring back most of its life.';
     return {message:`Your battery holds ${pct}% of the charge it held when new (${Math.round(full/1000)} of ${Math.round(design/1000)} Wh)${cycles?`, after ${cycles} charge cycles`:''}. ${verdict}`,evidence:verified('os-read')};
