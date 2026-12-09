@@ -4,7 +4,7 @@
 // instead of a guess from the AI. Only the internet check sends anything: one request to the same address
 // Windows itself uses to test the connection.
 
-const INFO_CONTROLS=Object.freeze(['memory','windows-version','ip','computer-name','uptime','cpu','internet','health','architecture','mac','gpu','battery-health']);
+const INFO_CONTROLS=Object.freeze(['memory','windows-version','ip','computer-name','uptime','cpu','internet','health','architecture','mac','gpu','battery-health','screen']);
 const CONNECT_TEST='http://www.msftconnecttest.com/connecttest.txt';
 const CONNECT_TEXT='Microsoft Connect Test';
 
@@ -23,6 +23,7 @@ function parsePcInfo(s){
   if(/^(?:what(?:'s| is) )?(?:pc's |computer's |laptop's |wi-?fi |network )?mac(?: address)?$|^(?:show|find|tell me)(?: me)? (?:pc's |computer's )?mac address$|^what is (?:pc's|computer's|laptop's) mac address$/.test(s))return out('mac');
   if(/^(?:what|which) (?:graphics card|gpu|video card|graphics)(?: do i have| does (?:pc|computer|laptop) have| is (?:in )?(?:pc|computer|this))?$|^(?:what(?:'s| is) )?(?:graphics card|gpu|video card)(?: model| name| driver(?: version)?)?$|^how much (?:vram|video memory|graphics memory)(?: do i have)?$/.test(s))return out('gpu');
   if(/^(?:check |what(?:'s| is) |how(?:'s| is) )?battery (?:health|condition|wear|capacity)$|^how (?:healthy|good|worn) is battery$|^(?:is|does) battery (?:need replacing|worn out|degraded|dying)$|^(?:battery report|battery cycle count)$/.test(s))return out('battery-health');
+  if(/^(?:what(?:'s| is) )?(?:screen|display|monitor)(?:'s)? (?:resolution|refresh rate|hz|scaling|scale|size)$|^(?:what|which) (?:resolution|refresh rate|scaling)(?: is| does)?(?: (?:screen|display|monitor|it))?(?: (?:set to|running at|using|have))?$|^(?:what resolution|how many hertz|how many hz) is (?:screen|display|monitor)$|^how many (?:monitors|screens|displays)(?: do i have| are (?:connected|plugged in))?$|^(?:check|show)(?: me)? (?:screen|display|monitor) (?:resolution|refresh rate|settings info)$|^(?:screen|display) resolution$|^(?:what(?:'s| is) )?(?:refresh rate|display scaling|screen scaling)$/.test(s))return out('screen');
   return null;
 }
 
@@ -69,7 +70,7 @@ function runTool(file,args,{signal,timeout=8000}={}){
   return new Promise((resolve,reject)=>{execFile(exe,args,{timeout,signal,windowsHide:true,shell:false,maxBuffer:4*1024*1024},(error,stdout)=>error?reject(error):resolve(String(stdout)));});
 }
 const xmlNumber=(xml,tag)=>{const m=String(xml).match(new RegExp(`<${tag}>\\s*(\\d+)\\s*</${tag}>`));return m?+m[1]:null;};
-async function runPcInfo(control,{os=require('node:os'),fetch=globalThis.fetch,disk,signal,sleep,run=runTool,readFile=require('node:fs/promises').readFile,tempFile}={}){
+async function runPcInfo(control,{os=require('node:os'),fetch=globalThis.fetch,disk,signal,sleep,run=runTool,readFile=require('node:fs/promises').readFile,tempFile,displays}={}){
   const verified=()=>({state:'verified',method:'system-read-back'});
   if(control==='memory'){
     const total=os.totalmem(),free=os.freemem(),used=Math.round((total-free)/total*100);
@@ -84,6 +85,15 @@ async function runPcInfo(control,{os=require('node:os'),fetch=globalThis.fetch,d
     if(!list.length)throw new Error('Windows didn’t report a graphics card. Device Manager > Display adapters lists it.');
     const real=list.filter(x=>!/basic display|remote display|virtual/i.test(x.Name)),show=real.length?real:list;
     return {message:`This PC’s graphics: ${show.map(x=>x.Name.trim()+(x.DriverVersion?` (driver ${x.DriverVersion})`:'')).join(' and ')}.`+' For its video memory, open Task Manager > Performance > GPU.',evidence:verified('os-read')};
+  }
+  if(control==='screen'){
+    let list=[];try{list=displays?await displays():[];}catch{}
+    if(!list?.length)throw new Error('Windows didn’t report a screen. Settings > System > Display shows it.');
+    const describe=(d,i)=>{const sf=d.scaleFactor||1,w=Math.round(d.size.width*sf),h=Math.round(d.size.height*sf),hz=Math.round(d.displayFrequency||0);
+      const name=list.length>1?`${d.internal?'Built-in screen':d.label||`Screen ${i+1}`}: `:'';
+      return `${name}${w} × ${h}${hz?` at ${hz} Hz`:''}, scaled to ${Math.round(sf*100)}%`;};
+    const lines=list.map(describe);
+    return {message:(list.length>1?`You have ${list.length} screens. ${lines.join('. ')}.`:`Your screen is ${lines[0]}.`)+' To change it, say “Change my screen resolution”.',evidence:verified('os-read')};
   }
   if(control==='battery-health'){
     const file=tempFile||require('node:path').join(os.tmpdir(),`talby-battery-${process.pid}-${Date.now()}.xml`);let xml='';

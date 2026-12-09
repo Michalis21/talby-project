@@ -71,6 +71,8 @@ internal static class TalbySystemHost {
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr hwnd,StringBuilder text,int max);
     [DllImport("user32.dll",SetLastError=true)] static extern uint SendInput(uint count,INPUT[] inputs,int size);
     [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
+    [DllImport("user32.dll")] static extern short GetKeyState(int key);
+    [DllImport("user32.dll")] static extern bool GetKeyboardState(byte[] state);
     [DllImport("user32.dll",SetLastError=true)] static extern bool LockWorkStation();
     [DllImport("kernel32.dll")] static extern bool GetSystemPowerStatus(out PowerStatus status);
     [StructLayout(LayoutKind.Sequential)] struct Rect { public int Left,Top,Right,Bottom; }
@@ -321,6 +323,18 @@ internal static class TalbySystemHost {
         Thread.Sleep(20);
         return new {window=window,verified=false};
     }
+    // Caps Lock is global (not tied to the window in front), so it is read and toggled directly. A console
+    // thread's key state only refreshes when asked, so it is re-synced before every read.
+    static bool CapsOn(){GetKeyState(0x14);var keys=new byte[256];GetKeyboardState(keys);return (keys[0x14]&1)!=0;}
+    static object CapsLock(Dictionary<string,object> request){
+        string want=Str(request,"state",4);if(want!="on"&&want!="off"&&want!="read")throw new Failure("request","Invalid system request.");
+        bool before=CapsOn();if(want=="read")return new {on=before,before=before};
+        if(before==(want=="on"))return new {on=before,before=before};
+        var arr=new[]{Key(0x14,false),Key(0x14,true)};SideEffectStarted=true;
+        if(SendInput((uint)arr.Length,arr,Marshal.SizeOf(typeof(INPUT)))!=arr.Length)throw new Failure("blocked","Windows blocked Talby from pressing Caps Lock.",true);
+        bool now=before;var watch=Stopwatch.StartNew();while(watch.ElapsedMilliseconds<400){Thread.Sleep(25);now=CapsOn();if(now==(want=="on"))break;}
+        return new {on=now,before=before};
+    }
     static object Scroll(Dictionary<string,object> request){
         string direction=Str(request,"direction",4);int amount=Int(request,"amount",1,20);
         if(direction!="up"&&direction!="down")throw new Failure("request","Invalid system request.");
@@ -408,12 +422,13 @@ internal static class TalbySystemHost {
 
     static object Execute(Dictionary<string,object> request){
         string action=Str(request,"action",24);
-        if(action=="version")return new {protocol=1,platform="windows-x64",capabilities=new[]{"volume","mute","brightness","battery","lock","media","foreground","type","apps","window","keyboard","key-wait","copy-selection","edit-keys","press-keys","scroll","theme","screen-off"}};
+        if(action=="version")return new {protocol=1,platform="windows-x64",capabilities=new[]{"volume","mute","brightness","battery","lock","media","foreground","type","apps","window","keyboard","key-wait","copy-selection","edit-keys","press-keys","scroll","theme","screen-off","caps-lock"}};
         if(action=="status"){object volume=null;try{volume=ReadVolume(Endpoint());}catch{}return new {volume=volume,brightness=ReadBrightness(),battery=Battery()};}
         if(action=="foreground")return new {window=Describe(GetForegroundWindow())};
         if(action=="volume")return SetVolume(request);
         if(action=="mute")return SetMute(request);
         if(action=="theme")return SetTheme(request);
+        if(action=="caps-lock")return CapsLock(request);
         // Screens go dark until the mouse moves or a key is pressed, as with the power button on many laptops.
         if(action=="screen-off"){SideEffectStarted=true;PostMessage((IntPtr)0xffff,0x0112,(IntPtr)0xF170,(IntPtr)2);return new {requested=true,verified=false};}
         if(action=="brightness")return SetBrightness(request);

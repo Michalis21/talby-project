@@ -109,3 +109,21 @@ test('everyday "what day is it" phrasings answer instantly without a model',()=>
     assert.match(q(t)??'',/Saturday|Σάββατο/,t);
   assert.equal(q('what day is it in tokyo'),null);
 });
+
+test('Countdowns, spelling, tips and splitting a bill answer instantly',()=>{
+  assert.equal(q('how long until christmas'),'27 days until Friday, 25 December 2026. That’s 3.9 weeks.');
+  assert.equal(q('how many sleeps till christmas eve'),'26 sleeps until Thursday, 24 December 2026.');
+  assert.equal(q('how many days until friday'),'6 days until Friday, 4 December 2026.');
+  assert.equal(q('days until next monday'),'2 days until Monday, 30 November 2026.');
+  assert.equal(q('how spell'),null);
+  assert.equal(q('how do you spell necessary'),'N-E-C-E-S-S-A-R-Y (necessary).');
+  assert.equal(q('Spell Mississippi'),'M-I-S-S-I-S-S-I-P-P-I (Mississippi).');
+  assert.equal(q('what\'s the tip on $45'),'Tip on 45: 15% is 6.75 (51.75 total), 18% is 8.10 (53.10), 20% is 9 (54).');
+  assert.equal(q('what\'s a 15% tip on a $82.50 bill'),'A 15% tip on 82.50 is 12.38, so 94.88 in total.');
+  assert.equal(q('tip on 45 at 18%'),'An 18% tip on 45 is 8.10, so 53.10 in total.');
+  assert.equal(q('what\'s 15% of 80'),'15% of 80 is 12.');
+  assert.equal(q('split 120 between 4 people'),'120 split 4 ways is 30 each.');
+  assert.equal(q('split the bill of 100 three ways'),'100 split 3 ways is 33.34 each. (Rounded up, that covers 100.02.)');
+  assert.equal(q('split 50 between 1 people'),null);
+  assert.deepEqual(parseIntent('unmute my mic'),{type:'listen'});assert.deepEqual(parseIntent('turn on the microphone'),{type:'listen'});
+});

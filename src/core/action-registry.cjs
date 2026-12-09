@@ -208,7 +208,7 @@ function validateActionResult(type,value,action){
     const radio=settings&&action?.state!==undefined&&(method==='system-read-back'&&value.evidence.state==='verified'||method==='system-settings-uri');
     // Keep-awake is Talby's own wake request, so it reports Talby's state: held (verified) or nothing to release (unchanged).
     const awake=control==='keep-awake';if(awake&&(method!=='local-state'||!['verified','unchanged'].includes(value.evidence.state)))throw new Error('Invalid result.evidence for this control.');
-    if(!awake&&!radio&&(settings?method!=='system-settings-uri':lock?method!=='system-lock-event':method!=='system-read-back'||value.evidence.state!=='verified'&&control!=='keyboard'&&control!=='screen-off'))throw new Error('Invalid result.evidence for this control.');
+    if(!awake&&!radio&&(settings?method!=='system-settings-uri':lock?method!=='system-lock-event':method!=='system-read-back'||value.evidence.state!=='verified'&&control!=='keyboard'&&control!=='screen-off'&&control!=='caps-lock'))throw new Error('Invalid result.evidence for this control.');
   }
   // Every clipboard result except a saved note reports what the clipboard holds now.
   if(type==='clipboard'&&action?.op!=='note'&&!(value.evidence?.method==='clipboard-read-back'&&['verified','unchanged'].includes(value.evidence.state)))throw new Error('Invalid result.evidence for this clipboard action.');

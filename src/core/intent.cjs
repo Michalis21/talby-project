@@ -259,6 +259,7 @@ function parseIntent(raw) {
   if(/^(?:show|list|check|read)(?: me)?(?: all)?(?: my| the| all my)? (?:upcoming |active )?reminders$|^what(?: are|'re)(?: all)?(?: my| the)? (?:upcoming |active )?reminders$|^what reminders (?:do i have|are set|have i set)(?: today| for today)?$|^(?:do i have|have i set) any reminders(?: set)?$/.test(s))return {type:'timer-list'};
   if(/^(?:what|which|show|list|show me|check)(?: are)?(?: my| the)? alarms?(?: do i have| are set| have i set)?$|^(?:do i have|have i set|is there) (?:an? |any )?alarms?(?: set)?(?: for tomorrow)?$/.test(s))return {type:'timer-list'};
   const speech=parseSpeechCommand(s);if(speech)return validateSpeechStep(speech);
+  if(/^(?:unmute|turn on|switch on|enable)(?: the| my)? (?:microphone|mic)$/.test(s))return {type:'listen'};
   if(/^(?:(?:please |ok(?:ay)? )?start listening|listen to me|(?:i want to|let me) (?:speak|talk)|ξεκινα να ακους|ακουσε με|ακου με)$/.test(s))return {type:'listen'};
   if(/^(?:mute|turn off|disable|stop)(?: the| my)? (?:microphone|mic|voice|listening)$|^(?:κλεισε|απενεργοποιησε)(?: το)? μικροφωνο$/.test(s))return {type:'mic-off'};
   const extra=parseEverydayExtras(s,{durationNumbers});if(extra)return extra.type==='clarify'?extra:extra.type==='system'?extra:validateEverydayStep(extra);

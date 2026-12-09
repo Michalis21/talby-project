@@ -112,10 +112,12 @@ function units(s,greek){
 const EN_DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 function dateText(d,greek,timeZone){return d.toLocaleDateString(greek?'el-GR':'en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric',...(timeZone?{timeZone}:{})});}
 const MONTHS={january:0,jan:0,february:1,feb:1,march:2,mar:2,april:3,apr:3,may:4,june:5,jun:5,july:6,jul:6,august:7,aug:7,september:8,sep:8,sept:8,october:9,oct:9,november:10,nov:10,december:11,dec:11,ιανουαριου:0,φεβρουαριου:1,μαρτιου:2,απριλιου:3,μαιου:4,ιουνιου:5,ιουλιου:6,αυγουστου:7,σεπτεμβριου:8,οκτωβριου:9,νοεμβριου:10,δεκεμβριου:11};
-const HOLIDAYS={christmas:[11,25],'christmas day':[11,25],'new year':[0,1],"new year's day":[0,1],'new years day':[0,1],'halloween':[9,31],'valentine\'s day':[1,14],'valentines day':[1,14],χριστουγεννα:[11,25],πρωτοχρονια:[0,1]};
+const HOLIDAYS={christmas:[11,25],'christmas day':[11,25],'new year':[0,1],"new year's day":[0,1],'new years day':[0,1],'halloween':[9,31],'valentine\'s day':[1,14],'valentines day':[1,14],'christmas eve':[11,24],"new year's eve":[11,31],'new years eve':[11,31],'boxing day':[11,26],χριστουγεννα:[11,25],πρωτοχρονια:[0,1]};
+const WEEKDAY_NAMES=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
 function startOfDay(d){const x=new Date(d);x.setHours(0,0,0,0);return x;}
 function parseDate(text,now){
   let m;text=text.replace(/^(?:the )?/,'');
+  if((m=text.match(/^(?:(?:next|this|coming|this coming) )?(sunday|monday|tuesday|wednesday|thursday|friday|saturday)$/))){const d=startOfDay(now);d.setDate(d.getDate()+((WEEKDAY_NAMES.indexOf(m[1])-d.getDay()+7)%7||7));return d;}
   if(Object.hasOwn(HOLIDAYS,text)){const [mo,da]=HOLIDAYS[text];let d=new Date(now.getFullYear(),mo,da);if(startOfDay(d)<startOfDay(now))d=new Date(now.getFullYear()+1,mo,da);return d;}
   if((m=text.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/)))return valid(new Date(+m[1],+m[2]-1,+m[3]),+m[2]-1,+m[3]);
   if((m=text.match(/^(\d{1,2})[/.](\d{1,2})[/.](\d{4})$/)))return valid(new Date(+m[3],+m[2]-1,+m[1]),+m[2]-1,+m[1]); // day first (Europe)
@@ -136,6 +138,14 @@ function dates(s,greek,now){
     const d=new Date(now);const sign=past?-1:1;
     if(/^month|^μην/.test(u))d.setMonth(d.getMonth()+sign*n);else if(/^year|^χρον/.test(u))d.setFullYear(d.getFullYear()+sign*n);else d.setDate(d.getDate()+sign*n*(UNIT_DAYS[u]||(/week|εβδομ/.test(u)?7:1)));
     return answer(dateText(d,greek)+'.');
+  }
+  if((m=s.match(/^(?:how long|how many (days|weeks|sleeps)|(days|weeks|sleeps)|countdown)(?: is it| are there| left| to go| remaining)? (?:until|till|til|to|before) (.+?)(?: is it| are there| left| to go)?$/))){
+    const d=parseDate(m[3],now);if(!d)return null;const days=Math.round((startOfDay(d)-startOfDay(now))/86400000);
+    if(days<0)return answer('That date has already passed.');
+    if(days===0)return answer(`That’s today, ${dateText(d,false)}.`);
+    const unit=m[1]||m[2]||'days',weeks=unit==='weeks',val=weeks?fmt(days/7,false,1):String(days);
+    const word=weeks?'weeks':unit==='sleeps'?(days===1?'sleep':'sleeps'):(days===1?'day':'days');
+    return answer(`${val} ${word} until ${dateText(d,false)}.`+(!m[1]&&!m[2]&&days>=14?` That’s ${fmt(days/7,false,1)} weeks.`:''));
   }
   if((m=s.match(/^how many (days|weeks) (?:are there )?(?:until|till|to|before) (.+)$/))||(m=s.match(/^ποσες (μερες|ημερες|εβδομαδες) (?:μενουν )?(?:μεχρι|ως) (?:τα |την |τη |το )?(.+)$/))){
     const d=parseDate(m[2],now);if(!d)return null;const days=Math.round((startOfDay(d)-startOfDay(now))/86400000);
@@ -196,6 +206,29 @@ function random(s,greek,pick){
   return null;
 }
 
+// Everyday helpers that should never wait on a model: spelling, tips and splitting a bill.
+const N='(\\d+(?:[.,]\\d+)?)',CUR='(?:[$€£] ?)?',MONEY_WORDS='(?: (?:dollars?|euros?|pounds?|bucks|quid))?';
+function money(n){return Number.isInteger(Math.round(n*100)/100)?String(Math.round(n*100)/100):(Math.round(n*100)/100).toFixed(2);}
+function everyday(s){
+  let m;
+  if((m=s.match(/^(?:how (?:do (?:you|i)|to|does one) spell|spell(?: out)?|what(?:'s| is) the spelling (?:of|for)|can you spell) ([a-z][a-z' -]{0,39}?)(?: for me)?$/))){
+    const words=m[1].trim().split(/\s+/);if(words.length>4)return null;
+    return answer(words.map(w=>w.replace(/'/g,'').toUpperCase().split('').join('-')).join('  ·  ')+` (${(String(ORIGINAL).match(new RegExp(m[1].trim().replace(/[^a-z' -]/g,''),'i'))||[m[1].trim()])[0]}).`);
+  }
+  if((m=s.match(new RegExp(`^(?:what(?:'s| is| would be| should i) |calculate |work out |how much (?:is|should i) )?(?:(?:the|a|my) )?(?:${N} ?% )?tip(?: should i (?:leave|give))? (?:on|for) (?:a |an |my )?${CUR}${N}${MONEY_WORDS}(?: bill| meal| check| tab)?(?: (?:at|with) ${N} ?%)?$`)))||
+     (m=s.match(new RegExp(`^(?:what(?:'s| is) (?:a )?|calculate (?:a )?)?${N} ?% tip (?:on|for) (?:a |an |my )?${CUR}${N}${MONEY_WORDS}(?: bill| meal| check| tab)?()$`)))){
+    const pct=m[1]??m[3],bill=num(m[2]);if(!(bill>0)||bill>1e7)return null;
+    if(pct!=null){const p=num(pct);if(!(p>=0&&p<=100))return null;const t=bill*p/100;return answer(`${/^(?:8|11(?!\d)|18(?!\d))/.test(fmt(p,false))?'An':'A'} ${fmt(p,false)}% tip on ${money(bill)} is ${money(t)}, so ${money(bill+t)} in total.`);}
+    return answer(`Tip on ${money(bill)}: 15% is ${money(bill*.15)} (${money(bill*1.15)} total), 18% is ${money(bill*.18)} (${money(bill*1.18)}), 20% is ${money(bill*.2)} (${money(bill*1.2)}).`);
+  }
+  if((m=s.match(new RegExp(`^(?:split|divide) (?:a |the |my )?(?:bill (?:of )?)?${CUR}${N}${MONEY_WORDS}(?: bill)? (?:(?:between|among|amongst|by|with|for|into) )?(\\d{1,3}|two|three|four|five|six|seven|eight|nine|ten)(?: (?:people|persons|ways|friends|of us|guests))?$`)))){
+    const WORDS={two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10};const total=num(m[1]),n=WORDS[m[2]]||+m[2];
+    if(!(total>0)||!(n>=2&&n<=100))return null;const each=Math.ceil(total/n*100)/100;
+    return answer(`${money(total)} split ${n} ways is ${money(each)} each.`+(Math.abs(each*n-total)>0.001?` (Rounded up, that covers ${money(each*n)}.)`:''));
+  }
+  return null;
+}
+
 function quickAnswer(input,{now=new Date(),timeZone=Intl.DateTimeFormat().resolvedOptions().timeZone,pick=n=>randomInt(n)}={}){
   if(typeof input!=='string'||input.length>400)return null;
   // Keep the original options' spelling for random picks.
@@ -203,7 +236,7 @@ function quickAnswer(input,{now=new Date(),timeZone=Intl.DateTimeFormat().resolv
   const s=fold(input).replace(/^(?:work out|compute|figure out) /,'calculate '),greek=isGreek(input);ORIGINAL=input;
   const r=random(s,greek,pick);
   if(r){const m=original.match(/:\s*(.+)$/);if(m&&r.result.startsWith(greek?'Διάλεξα':'I picked')){const options=m[1].split(SPLIT).filter(Boolean);const folded=r.result.replace(/^[^:]+:\s*/,'').replace(/\.$/,'');const same=options.find(o=>fold(o)===folded);if(same)return answer((greek?'Διάλεξα: ':'I picked: ')+same+'.');}return r;}
-  return percentages(s,greek)||units(s,greek)||roots(s,greek)||dates(s,greek,now)||worldClock(s,greek,now,timeZone)||null;
+  return everyday(s)||percentages(s,greek)||units(s,greek)||roots(s,greek)||dates(s,greek,now)||worldClock(s,greek,now,timeZone)||null;
 }
 
 module.exports={quickAnswer,CITIES,UNITS};

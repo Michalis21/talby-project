@@ -285,3 +285,25 @@ test('Graphics card and battery health come from Windows’ own tools and pass t
   const desktop=await failing('0\r\n');assert.match(desktop.message,/no battery/);ok('battery-health',desktop);
   await assert.rejects(failing('1'),/couldn’t produce a battery report/);
 });
+
+test('Screen resolution is read from the displays Windows reports, and Caps Lock is read and set for real',async()=>{
+  const {parsePcInfo,runPcInfo}=require('../src/core/pc-info.cjs');
+  const ok=(control,r,extra={})=>validateActionResult('system',{...r,kind:'system'},{type:'system',control,...extra});
+  for(const t of ['what\'s my screen resolution','what resolution is my monitor','how many monitors do i have','what\'s my refresh rate'])assert.deepEqual(parseIntent(t),{type:'system',control:'screen'},t);
+  assert.deepEqual(parseIntent('change my screen resolution'),{type:'system',control:'settings',page:'display'});
+  const one=await runPcInfo('screen',{displays:async()=>[{size:{width:1707,height:960},scaleFactor:1.5,displayFrequency:143.9,internal:true}]});
+  assert.equal(one.message,'Your screen is 2561 × 1440 at 144 Hz, scaled to 150%. To change it, say “Change my screen resolution”.');ok('screen',one);
+  const two=await runPcInfo('screen',{displays:async()=>[{size:{width:1920,height:1080},scaleFactor:1,displayFrequency:60,internal:true},{size:{width:2560,height:1440},scaleFactor:1,displayFrequency:0,label:'DELL U2723QE'}]});
+  assert.match(two.message,/^You have 2 screens\. Built-in screen: 1920 × 1080 at 60 Hz, scaled to 100%\. DELL U2723QE: 2560 × 1440, scaled to 100%\./);
+  await assert.rejects(runPcInfo('screen',{displays:async()=>[]}),/didn’t report a screen/);
+  for(const [t,state] of [['turn on caps lock','on'],['Turn off caps lock','off'],['caps lock off','off'],['disable caps lock','off']])assert.deepEqual(parseIntent(t),{type:'system',control:'caps-lock',state},t);
+  for(const t of ['is caps lock on','why is everything typing in capitals','why am i typing in all caps'])assert.deepEqual(parseIntent(t),{type:'system',control:'caps-lock'},t);
+  assert.throws(()=>validateSystemStep({type:'system',control:'caps-lock',state:'maybe'}),/on or off/);
+  const host=(on,before)=>({calls:[],async call(p){this.calls.push(p);return {on,before};}});
+  let h=host(false,true);const off=await runSystemAction({type:'system',control:'caps-lock',state:'off'},{host:h});
+  assert.deepEqual(h.calls[0],{action:'caps-lock',state:'off'});assert.equal(off.message,'Caps Lock is off.');assert.deepEqual(off.undo,{type:'system',control:'caps-lock',state:'on'});ok('caps-lock',off,{state:'off'});
+  const same=await runSystemAction({type:'system',control:'caps-lock',state:'off'},{host:host(false,false)});assert.equal(same.message,'Caps Lock was already off.');assert.equal(same.undo,undefined);
+  const read=await runSystemAction({type:'system',control:'caps-lock'},{host:host(true,true)});assert.match(read.message,/^Caps Lock is on, so letters come out in CAPITALS/);ok('caps-lock',read);
+  const stuck=await runSystemAction({type:'system',control:'caps-lock',state:'off'},{host:host(true,true)});assert.match(stuck.message,/still reads on/);ok('caps-lock',stuck,{state:'off'});
+  await assert.rejects(runSystemAction({type:'system',control:'caps-lock'},{host:host(undefined,undefined)}),/didn’t report Caps Lock/);
+});
