@@ -36,3 +36,13 @@ test('“Paste the link I copied this morning” searches clipboard history',()=
   assert.deepEqual(parseIntent('Paste the link I copied this morning'),{type:'clip-history',op:'find',kind:'link'});
   assert.deepEqual(parseIntent('Give me the email I copied earlier'),{type:'clip-history',op:'find',kind:'email'});
 });
+const {provenance}=require('../src/core/transparency.cjs');
+test('"Why did you say that?" tells where the last answer came from',()=>{
+  const u=t=>({role:'user',text:t});
+  assert.match(provenance([u('100 divided by 7'),{role:'assistant',kind:'calculation',text:'100/7 ≈ 14.2857142857',doneMs:30}]),/worked it out on this PC from “100 divided by 7” in 30 ms.*No AI was used/);
+  assert.match(provenance([u('Who wrote Dune?'),{role:'assistant',kind:'ai-local',text:'Frank Herbert'}]),/AI model on this PC.*can be wrong/);
+  assert.match(provenance([u('x'),{role:'assistant',kind:'ai',route:'cloud',model:{label:'Gemini Flash'},text:'y'}]),/cloud AI \(Gemini Flash\).*Only your question was sent/);
+  assert.match(provenance([]),/no earlier answer/);
+  assert.deepEqual(parseIntent('Why did you say that?'),{type:'help',topic:'why-answer'});
+  assert.notDeepEqual(parseIntent('Is that right?'),{type:'help',topic:'why-answer'},'a request to check stays a question');
+});

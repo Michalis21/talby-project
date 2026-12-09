@@ -236,10 +236,11 @@ function parseIntentOnce(raw) {
   {const q=subject.replace(/[?.!]+$/,"");
     if(/^(?:what can you (?:see|access|read)(?: right now| now)?|what (?:are you|is talby) (?:using|watching|seeing)(?: right now| now)?|what do you have access to|privacy check|show (?:me )?(?:your |the )?privacy glass)$/.test(q))return {type:'help',topic:'privacy-glass'};
     if(/^(?:what (?:did|have) you (?:send|sent|upload(?:ed)?)(?: online| to the cloud| to the internet)?(?: this week| today)?|privacy report|what (?:left|has left) my (?:pc|computer)|did anything (?:leave|go off) my (?:pc|computer)|how much (?:stays|stayed) on (?:my|this) (?:pc|computer))$/.test(q))return {type:'help',topic:'kept-local'};
+    if(/^(?:why did you (?:say|answer|do) (?:that|this|it)|how did you (?:get|work out|come up with) (?:that|this)|where did (?:that|this) (?:answer )?come from|show (?:me )?your working)$/.test(q))return {type:'help',topic:'why-answer'};
     if(/^(?:what did you get wrong(?: this week| today| lately)?|what have you learned(?: this week| lately)?|(?:show )?your mistakes(?: this week)?|learning log)$/.test(q))return {type:'help',topic:'learning-log'};
   }
   // "How did you know?": Talby names the signal behind anything personal it said (authentic Talby, rule 2).
-  if(/^(?:how (?:did|do) you know(?: (?:that|this|about (?:that|this|it)))?|why (?:did|do) you (?:say|show|mention|suggest) (?:that|this)|what (?:do you|did you) know about me|what have you (?:noticed|learned) about me)$/.test(subject.replace(/[?.!]+$/,"")))
+  if(/^(?:how (?:did|do) you know(?: (?:that|this|about (?:that|this|it)))?|why (?:did|do) you (?:show|mention|suggest) (?:that|this)|what (?:do you|did you) know about me|what have you (?:noticed|learned) about me)$/.test(subject.replace(/[?.!]+$/,"")))
     return {type:'help',topic:'how-i-knew'};
   const browserCommand=parseBrowserCommand(clean,WEBSITES);if(browserCommand)return browserCommand.type==='clarify'?browserCommand:validateBrowserStep(browserCommand);
   const folderCommand=parseFolderCommand(clean);if(folderCommand)return folderCommand.type==='clarify'?folderCommand:validateFolderStep(folderCommand);

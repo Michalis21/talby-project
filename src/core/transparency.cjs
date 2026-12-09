@@ -64,4 +64,17 @@ function learningLog(chats=[],dictionary=[],now=Date.now()){
   return out.join('\n');
 }
 
-module.exports={privacyGlass,keptLocal,learningLog};
+// "Why did you say that?": where the last answer came from, in plain words (innovation 23).
+function provenance(messages=[]){
+  const list=Array.isArray(messages)?messages:[];
+  const i=list.map(m=>m?.role).lastIndexOf('assistant');if(i<0)return 'There’s no earlier answer in this conversation to explain yet.';
+  const a=list[i],asked=[...list.slice(0,i)].reverse().find(m=>m?.role==='user'),q=asked?`“${clip(asked.text,60)}”`:'your request';
+  const time=Number.isFinite(a.doneMs)?` in ${a.doneMs<1000?a.doneMs+' ms':(a.doneMs/1000).toFixed(1)+' s'}`:'';
+  if(a.kind==='calculation')return `I worked it out on this PC from ${q}${time}, with exact arithmetic: ${clip(a.text,80)}. No AI was used, so it isn’t a guess.`;
+  if(a.kind==='ai-local')return `That answer came from the AI model on this PC, written from ${q}${time}. Models can be wrong: ask me to double-check anything important.`;
+  if(a.kind==='ai'||a.route==='cloud')return `That answer came from a cloud AI${a.model?.label?` (${a.model.label})`:''}, written from ${q}${time}. Only your question was sent. Models can be wrong: ask me to double-check anything important.`;
+  if(a.kind==='error')return `I couldn’t do ${q}. What I said is what Windows or the app reported back, not a guess.`;
+  return `You asked ${q}. I did it on this PC${time} and checked the result before saying so: ${clip(a.text,90)}`;
+}
+
+module.exports={privacyGlass,keptLocal,learningLog,provenance};

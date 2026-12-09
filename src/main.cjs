@@ -208,7 +208,7 @@ function diagnosticBundle(){return {...voiceDiagnostics(),actions:actionDiagnost
 function scheduleVoiceHealth(){if(voiceHealthTimer||closing)return;voiceHealthTimer=setTimeout(()=>{voiceHealthTimer=null;try{const file=path.join(app.getPath('userData'),'voice-health.json');fs.writeFileSync(file+'.tmp',JSON.stringify(voiceDiagnostics(),null,2),{mode:0o600});fs.renameSync(file+'.tmp',file);}catch{}},5000);voiceHealthTimer.unref();}
 const dataPath=()=>path.join(app.getPath('userData'),'talby.json');
 function save(){atomicWrite(dataPath(),JSON.stringify(db));savedVersion++;}
-let savedVersion=0,momentsCache=null;
+let savedVersion=0,momentsCache=null,trayTip='';
 // What Talby can truthfully say about this person right now (src/core/personal-context.cjs), recomputed
 // at most once a minute or after a change, so the snapshot stays cheap with many conversations.
 function moments(){const now=Date.now(),key=Math.floor(now/60000)+'|'+savedVersion+'|'+db.timers.length;if(momentsCache?.key===key)return momentsCache.value;const memo=personalMemory?.peek(memoryScope()),value=require('./core/personal-context.cjs').personalContext({now,tasks:db.tasks,reminders:db.reminders,timers:db.timers,chats:db.chats,forgotten:db.settings.forgottenNotices||[],name:memo?.onboarding?.name||'',shortcut:shortcutBinding?shortcutBinding.replace('CommandOrControl','Ctrl').split('+').join(' + '):'',native:true});momentsCache={key,value};return value;}
@@ -246,6 +246,8 @@ function broadcast(){
     broadcastScheduled=false;
     if(closing)return;
     const state=snapshot();
+    // The tray shows the one thing worth knowing (a task due, a paused timer) without opening Talby.
+    try{if(tray&&!tray.isDestroyed?.()){const tip=['Talby',state.moments?.opening||'',state.shortcut&&!/unavailable/i.test(state.shortcut)?state.shortcut+' to talk':''].filter(Boolean).join(' · ').slice(0,127);if(tip!==trayTip){tray.setToolTip(tip);trayTip=tip;}}}catch{}
     for(const win of [main,pill])if(win&&!win.isDestroyed())win.webContents.send('talby:update',state);
   });
 }
@@ -429,7 +431,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
     }
     if(intent.type==='preference'){if(!scope||!personalMemory)throw new Error('Personal memory is not available for this profile.');await personalMemory.setPreference(scope,intent.key,intent.value);return complete('Remembered on this device. You can change or undo this in Personal memory.','memory');}
     if(intent.type==='help'&&intent.topic==='forget-style'){if(!db.settings.writingStyle)return complete('There’s no saved writing style to forget.');forgetWritingStyle();return complete(db.settings.writingStyle?'Talby couldn’t forget your writing style. Try again from Settings.':'Your writing style is forgotten. Write mode goes back to a neutral style.');}
-    if(intent.type==='help'&&['privacy-glass','kept-local','learning-log'].includes(intent.topic)){const t=require('./core/transparency.cjs');return complete(intent.topic==='privacy-glass'?t.privacyGlass(snapshot()):intent.topic==='kept-local'?t.keptLocal(db.chats):t.learningLog(db.chats,db.settings.dictationDictionary),'answer');}
+    if(intent.type==='help'&&['privacy-glass','kept-local','learning-log','why-answer'].includes(intent.topic)){const t=require('./core/transparency.cjs');return complete(intent.topic==='why-answer'?t.provenance(currentChat()?.messages):intent.topic==='privacy-glass'?t.privacyGlass(snapshot()):intent.topic==='kept-local'?t.keptLocal(db.chats):t.learningLog(db.chats,db.settings.dictationDictionary),'answer');}
     if(intent.type==='help'&&intent.topic==='how-i-knew')return complete(require('./core/personal-context.cjs').explain(moments()),'answer');
     if(intent.type==='help'&&intent.topic==='command-mode'){const view=dictationView();return complete(dictation.active?`Dictation stops when you press ${view.shortcut||'its shortcut'} again. Talby then listens for requests as usual.`:'You’re already in command mode: just type or speak a request. Dictation only runs in other apps, from its shortcut.');}
     if(intent.type==='help'&&intent.topic==='dictation'){
