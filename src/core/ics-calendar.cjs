@@ -30,6 +30,8 @@ function parseCalendarCommand(s){
   let m;
   if(/^(?:connect|link|add|set up|hook up|sync)(?: my| a)? (?:google |outlook |icloud )?calendar(?: to talby)?$|^(?:how (?:do|can) i )?(?:connect|link) (?:my )?calendar$/.test(s))return {type:'calendar',op:'connect'};
   if((m=s.match(/^(?:τι (?:εχω|ραντεβου εχω) (?:στο ημερολογιο(?: μου)?)?|τι ραντεβου εχω|δειξε (?:μου )?το ημερολογιο(?: μου)?)( σημερα| αυριο| αυτη την εβδομαδα)?[;?]?$/)))return {type:'calendar',op:'list',span:/αυριο/.test(m[1]||'')?'tomorrow':/εβδομαδα/.test(m[1]||'')?'week':'today'};
+  if((m=s.match(/^(?:when am i free|when(?:'s| is) my free time|find (?:me )?(?:some )?free time|what(?:'s| is) my free time|when do i have (?:free time|time)|do i have (?:any )?free time)( today| tomorrow| this week)?$/)))return {type:'calendar',op:'free',span:span(m[1]||'')};
+  if((m=s.match(/^(?:do i have (?:any )?(?:overlapping|conflicting|clashing) (?:events|meetings)|(?:are there |any )?(?:calendar )?(?:conflicts|clashes|overlaps)(?: on my calendar)?|am i double[- ]?booked|check (?:my calendar )?for (?:conflicts|clashes|overlaps))( today| tomorrow| this week)?$/)))return {type:'calendar',op:'conflicts',span:m[1]?span(m[1]):'week'};
   if(/^(?:disconnect|unlink|remove|forget)(?: my)? (?:google |outlook )?calendar(?: link)?$/.test(s))return {type:'calendar',op:'disconnect'};
   if(/^(?:when(?:'s| is)|what(?:'s| is)) my next (?:meeting|event|appointment|call)$|^(?:do i have|what is) (?:a |any )?(?:meeting|event|call) (?:next|soon|coming up)$|^what(?:'s| is) next on my calendar$/.test(s))return {type:'calendar',op:'list',span:'next'};
   if((m=s.match(/^(?:check|show|open|see|read)(?: me)? my (?:calendar|schedule|agenda)( for)?( today| tomorrow| this week)?$|^(?:what['’]?s|what is) (?:on )?my (?:calendar|schedule|agenda)(?: for| like)?( today| tomorrow| this week)?$|^(?:what|which) (?:meetings|events|appointments) do i have( today| tomorrow| this week)?$|^do i have (?:any )?(?:meetings|events|appointments)( today| tomorrow| this week)?$|^(?:what do i have|what have i got|what's happening)( today| tomorrow| this week)$|^am i (?:free|busy)( today| tomorrow| this afternoon| this morning)?$/))){
@@ -41,7 +43,7 @@ function parseCalendarCommand(s){
 function validateCalendarStep(step){
   if(!step||step.type!=='calendar')return null;
   const keys=Object.keys(step).filter(k=>k!=='type');
-  if(step.op==='list'){if(!['today','tomorrow','week','next'].includes(step.span)||keys.some(k=>!['op','span'].includes(k)))throw new Error('Choose today, tomorrow, this week or your next meeting.');return {type:'calendar',op:'list',span:step.span};}
+  if(['list','free','conflicts'].includes(step.op)){if(!['today','tomorrow','week','next'].includes(step.span)||keys.some(k=>!['op','span'].includes(k)))throw new Error('Choose today, tomorrow, this week or your next meeting.');return {type:'calendar',op:step.op,span:step.span};}
   if(step.op==='connect'){if(step.url!==undefined&&!feedUrl(step.url)||keys.some(k=>!['op','url'].includes(k)))throw new Error('That isn’t a calendar link Talby can read.');return {type:'calendar',op:'connect',...(step.url?{url:feedUrl(step.url)}:{})};}
   if(step.op==='disconnect'){if(keys.length!==1)throw new Error('Disconnecting takes no details.');return {type:'calendar',op:'disconnect'};}
   throw new Error('This calendar action is not supported.');
@@ -182,6 +184,30 @@ function calendarAnswer(events,span,now=new Date()){
   return `You have ${list.length} ${list.length===1?'event':'events'} ${when}:\n`+list.map(line).join('\n')+tail;
 }
 
+// Free time between 9:00 and 18:00 on each day, around timed events; gaps under 30 minutes don't count.
+function freeAnswer(events,span,now=new Date()){
+  const days=span==='week'?5:1,first=new Date(now.getFullYear(),now.getMonth(),now.getDate()+(span==='tomorrow'?1:0));
+  const lines=[];
+  for(let i=0;i<days;i++){
+    const d=new Date(first.getFullYear(),first.getMonth(),first.getDate()+i);
+    let from=new Date(d.getFullYear(),d.getMonth(),d.getDate(),9).getTime();const to=new Date(d.getFullYear(),d.getMonth(),d.getDate(),18).getTime();
+    if(to<=now.getTime())continue;from=Math.max(from,Math.ceil(now.getTime()/900000)*900000);
+    const busy=eventsBetween(events,from,to).filter(e=>!e.allDay).map(e=>[Math.max(e.start,from),Math.min(Math.max(e.end,e.start+1),to)]).sort((a,b)=>a[0]-b[0]);
+    const gaps=[];let t=from;for(const [s,e] of busy){if(s-t>=30*60000)gaps.push([t,s]);t=Math.max(t,e);}if(to-t>=30*60000)gaps.push([t,to]);
+    const label=span==='week'?dayName(d.getTime()):span==='tomorrow'?'Tomorrow':'Today';
+    lines.push(gaps.length?`${label}: ${gaps.map(([a,b])=>`${clock(a)}–${clock(b)}`).join(', ')}`:`${label}: no free time between 9:00 and 18:00`);
+  }
+  if(!lines.length)return 'The working day is over. Ask “When am I free tomorrow?”.';
+  return 'Free between 9:00 and 18:00 (30 minutes or more):\n'+lines.join('\n');
+}
+function conflictsAnswer(events,span,now=new Date()){
+  const {from,to}=spanRange(span==='next'?'week':span,now),list=eventsBetween(events,from,to).filter(e=>!e.allDay&&e.end>e.start);
+  const pairs=[];for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length&&list[j].start<list[i].end;j++)pairs.push([list[i],list[j]]);
+  const when=span==='today'?'today':span==='tomorrow'?'tomorrow':'in the next 7 days';
+  if(!pairs.length)return `No overlapping events ${when}.`;
+  return `${pairs.length} ${pairs.length===1?'clash':'clashes'} ${when}:\n`+pairs.slice(0,10).map(([a,b])=>`${dayName(a.start)}: ${a.title} (${clock(a.start)}–${clock(a.end)}) overlaps ${b.title} (${clock(b.start)}–${clock(b.end)})`).join('\n');
+}
+
 const CONNECT_HELP='Paste your calendar’s private link here and Talby will read it on this PC.\n'+
   '• Google Calendar: Settings › your calendar › Integrate calendar › copy “Secret address in iCal format”.\n'+
   '• Outlook.com: Settings › Calendar › Shared calendars › Publish a calendar › copy the ICS link.\n'+
@@ -197,4 +223,4 @@ async function fetchFeed(url,{fetch,signal}){
   return text;
 }
 
-module.exports={feedUrl,feedLabel,parseCalendarCommand,validateCalendarStep,parseICS,eventsBetween,occurrenceStarts,calendarAnswer,spanRange,wallToMs,zoneOffset,fetchFeed,CONNECT_HELP};
+module.exports={freeAnswer,conflictsAnswer,feedUrl,feedLabel,parseCalendarCommand,validateCalendarStep,parseICS,eventsBetween,occurrenceStarts,calendarAnswer,spanRange,wallToMs,zoneOffset,fetchFeed,CONNECT_HELP};

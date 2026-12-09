@@ -116,7 +116,7 @@ function syncClipHistoryTimer(){if(clipHistory.on&&!clipHistoryTimer){clipHistor
 const {stopwatchStep,humanDuration}=require('./core/everyday-commands.cjs');let stopwatchState=null;
 const {toGreek}=require('./core/reply-language.cjs');const {fromGreeklish}=require('./core/greeklish.cjs');const {secureFile}=require('./core/secure-file.cjs');let accountStore=null;let freeKeyFile=null;
 const freeKeyStore=()=>freeKeyFile||=secureFile({file:path.join(app.getPath('userData'),'free-ai.enc'),safeStorage,unavailable:'Secure storage is unavailable on this computer, so free AI was not connected.'});
-const {DictationSession,cleanDictation,normalizeDictionary,describeResult,dictationStyle,expandSnippet,terminalTypingError}=require('./core/dictation.cjs');const {runSiteFind,runBookmarkSearch,readBookmarks}=require('./core/site-finder.cjs');const {runHistorySearch,readHistory}=require('./core/browser-history.cjs');const {runTabTools}=require('./core/tab-tools.cjs');const {parseCorrection,planCorrection,describeCorrection,findSwap,MAX_AGE_MS:CORRECTION_AGE_MS}=require('./core/dictation-corrections.cjs');const {feedUrl:calendarFeedUrl,feedLabel:calendarFeedLabel,parseICS,calendarAnswer,fetchFeed:fetchCalendarFeed,CONNECT_HELP:CALENDAR_HELP}=require('./core/ics-calendar.cjs');let calendarCache=null,calendarFile=null;
+const {DictationSession,cleanDictation,normalizeDictionary,describeResult,dictationStyle,expandSnippet,terminalTypingError}=require('./core/dictation.cjs');const {runSiteFind,runBookmarkSearch,readBookmarks}=require('./core/site-finder.cjs');const {runHistorySearch,readHistory}=require('./core/browser-history.cjs');const {runTabTools}=require('./core/tab-tools.cjs');const {parseCorrection,planCorrection,describeCorrection,findSwap,MAX_AGE_MS:CORRECTION_AGE_MS}=require('./core/dictation-corrections.cjs');const {freeAnswer:calendarFreeAnswer,conflictsAnswer:calendarConflictsAnswer,feedUrl:calendarFeedUrl,feedLabel:calendarFeedLabel,parseICS,calendarAnswer,fetchFeed:fetchCalendarFeed,CONNECT_HELP:CALENDAR_HELP}=require('./core/ics-calendar.cjs');let calendarCache=null,calendarFile=null;
 const calendarStore=()=>calendarFile||=secureFile({file:path.join(app.getPath('userData'),'calendar-link.enc'),safeStorage,unavailable:'Secure storage is unavailable on this computer, so the calendar link was not saved.'});
 const {UndoJournal,snapshot:undoSnapshot,changedFields:undoChanged,labelFrom:undoLabel,MAX_AGE_MS:MAX_UNDO_AGE}=require('./core/undo-journal.cjs');const undoJournal=new UndoJournal();
 const {contextTerms}=require('./core/dictation-context.cjs');
@@ -789,7 +789,7 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
         if(await store.read()!==url)throw new Error('Talby couldn’t save your calendar link. Try again.');
         return done(`Connected your ${calendarFeedLabel(url)}. ${calendarAnswer(events,'today')}\n\nAsk “What’s on my calendar tomorrow?” or “When is my next meeting?” any time.`);
       }
-      return done(calendarAnswer(events,intent.span));
+      return done(intent.op==='free'?calendarFreeAnswer(events,intent.span):intent.op==='conflicts'?calendarConflictsAnswer(events,intent.span):calendarAnswer(events,intent.span));
     }
     if(intent.type==='dictionary'){
       const words=db.settings.dictationDictionary||[];
@@ -2337,6 +2337,8 @@ app.whenReady().then(async()=>{
       {const feed='https://raw.githubusercontent.com/Michalis21/talby-project/claude/project-thread-49t4ts/tests/fixtures/talby-test-calendar.ics';
         await command(feed);const connected=currentChat().messages.at(-1).text,hidden=currentChat().messages.at(-2).text;
         const begun=performance.now();await command('What’s on my calendar this week?');const week=currentChat().messages.at(-1).text,ms=Math.round(performance.now()-begun);
+        await command('When am I free tomorrow?');const free=currentChat().messages.at(-1).text;await command('Do I have any overlapping events?');const clash=currentChat().messages.at(-1).text;
+        assert('“When am I free tomorrow?” and “Do I have any overlapping events?” are worked out from the connected calendar · '+free.split('\n').at(-1)+' · '+clash,/^Free between 9:00 and 18:00/.test(free)&&/^Tomorrow: /m.test(free)&&/^No overlapping events in the next 7 days\./.test(clash));
         await command('Disconnect my calendar');const gone=currentChat().messages.at(-1).text;
         assert('Pasting a private calendar link connects it (the link is hidden in the chat), “What’s on my calendar this week?” lists the events from the feed, and “Disconnect my calendar” forgets it · '+ms+' ms · '+week.slice(0,70),/^Connected your /.test(connected)&&hidden==='(Your private calendar link, hidden)'&&/Talby calendar check \(Test room\)/.test(week)&&/^Forgot your calendar link/.test(gone));}
       {const begun=performance.now();await command('How much RAM do I have?');const ram=currentChat().messages.at(-1).text;await command('What version of Windows do I have?');const ver=currentChat().messages.at(-1).text;await command('Why is my computer slow?');const health=currentChat().messages.at(-1).text;const ms=Math.round(performance.now()-begun);

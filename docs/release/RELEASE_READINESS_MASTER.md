@@ -1,26 +1,29 @@
 # Talby release-readiness master register
 
-Single source of truth for release readiness. Re-scored 09 December 2026 against Round 14 false wake-ups (9 Dec). The CSV next to this file holds the same rows for sorting.
+Single source of truth for release readiness. Re-scored 09 December 2026 against Round 15 calendar from a private link (9 Dec). The CSV next to this file holds the same rows for sorting.
 
-**341 items.** Verified: 222, Implemented: 72, In progress: 6, Not started: 5, Blocked: 36.
+**341 items.** Verified: 224, Implemented: 74, In progress: 6, Not started: 5, Blocked: 32.
 
-**Readiness score:** 80% overall, 86% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 32, of which Blocked 9 (owner or guardian actions).
+**Readiness score:** 81% overall, 86% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 32, of which Blocked 9 (owner or guardian actions).
 
-**Proven (Verified only):** 65% (222 of 341) overall, 75% (94 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 73% (222 of 303) overall, 82% (94 of 115) for P0.
+**Proven (Verified only):** 66% (224 of 341) overall, 75% (94 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 73% (224 of 307) overall, 82% (94 of 115) for P0.
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
 | P0 | 94 | 20 | 3 | 0 | 9 |
 | P1 | 108 | 35 | 3 | 2 | 4 |
-| P2 | 20 | 17 | 0 | 3 | 23 |
+| P2 | 22 | 19 | 0 | 3 | 19 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
 
 Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.
 
-## Changes in this re-score (Round 14 false wake-ups (9 Dec))
+## Changes in this re-score (Round 15 calendar from a private link (9 Dec))
 
-- VOICE-009: Not started → In progress
+- CAT-A132: Blocked → Verified
+- CAT-A133: Blocked → Verified
+- CAT-A134: Blocked → Implemented
+- CAT-A140: Blocked → Implemented
 
 ## Next steps (handoff, 8 Dec 2026)
 
@@ -422,15 +425,15 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
-| CAT-A132 | Today's schedule (e.g. "What's on my calendar today?") | P2 | Blocked | registry: BLOCKED | No calendar connector yet (needs Google/Microsoft sign-in and API approval). | Live run on Windows in EN and EL with permission prompt where relevant |  |
-| CAT-A133 | Upcoming events (e.g. "What meetings do I have this week?") | P2 | Blocked | registry: BLOCKED | As 132. | Live run on Windows in EN and EL with permission prompt where relevant |  |
-| CAT-A134 | Find free time (e.g. "When am I free tomorrow?") | P2 | Blocked | registry: BLOCKED | As 132. | Live run on Windows in EN and EL with permission prompt where relevant |  |
+| CAT-A132 | Today's schedule (e.g. "What's on my calendar today?") | P2 | Verified | Real app on a fresh Windows profile (.github/workflows/native-smoke.yml, src/main.cjs --smoke-test, CI 9 Dec on 5e21150): a pasted private iCal link connected (hidden in the chat, stored with DPAPI), "What’s on my calendar this week?" listed the feed’s events in 7 ms from cache; works with Google, Outlook and iCloud private iCal links without Google app verification (src/core/ics-calendar.cjs, tests/ics-calendar.test.cjs) | No calendar connector yet (needs Google/Microsoft sign-in and API approval). | Live run on Windows in EN and EL with permission prompt where relevant |  |
+| CAT-A133 | Upcoming events (e.g. "What meetings do I have this week?") | P2 | Verified | Real app on a fresh Windows profile (.github/workflows/native-smoke.yml, src/main.cjs --smoke-test, CI 9 Dec on 5e21150): a pasted private iCal link connected (hidden in the chat, stored with DPAPI), upcoming events for the week listed by day, and the next meeting with time until it; repeats, time zones, moved and cancelled events in tests/ics-calendar.test.cjs | As 132. | Live run on Windows in EN and EL with permission prompt where relevant |  |
+| CAT-A134 | Find free time (e.g. "When am I free tomorrow?") | P2 | Implemented | src/core/ics-calendar.cjs freeAnswer (9:00–18:00 gaps of 30 min or more), tests/ics-calendar.test.cjs; real-app check added to the smoke run | As 132. | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A135 | Create a calendar event (e.g. "Schedule a meeting for Friday at 3 PM.") | P2 | Blocked | registry: BLOCKED | As 132. | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A136 | Move a calendar event (e.g. "Move my meeting to 4 PM.") | P2 | Blocked | registry: BLOCKED | As 132. | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A137 | Cancel a calendar event (e.g. "Cancel the meeting tomorrow.") | P2 | Blocked | registry: BLOCKED | As 132. | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A138 | Add a location (e.g. "Add the office address to that meeting.") | P2 | Blocked | registry: BLOCKED | As 132. | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A139 | Find a time for everyone (e.g. "Find a time when everyone is available.") | P2 | Blocked | registry: BLOCKED | As 132. | Live run on Windows in EN and EL with permission prompt where relevant |  |
-| CAT-A140 | Check conflicts (e.g. "Do I have any overlapping events?") | P2 | Blocked | registry: BLOCKED | As 132. | Live run on Windows in EN and EL with permission prompt where relevant |  |
+| CAT-A140 | Check conflicts (e.g. "Do I have any overlapping events?") | P2 | Implemented | src/core/ics-calendar.cjs conflictsAnswer, tests/ics-calendar.test.cjs; real-app check added to the smoke run | As 132. | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A141 | Reminder at a clock time (e.g. "Remind me to study at 6 PM.") | P1 | Verified | tests/everyday-utilities.test.cjs; tests/timers.test.cjs; registry: VERIFIED |  | Keep regression test green | Up to 24 hours ahead. A bare hour picks the next of morning or evening. Needs Talby running to notify. |
 | CAT-A142 | Recurring reminder (e.g. "Remind me every Sunday to review my week.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), read back from the saved profile: “Remind me every Sunday to review my week” saves a weekly reminder whose next time is a Sunday, and the reply says “review your week” |  | Live run on Windows in EN and EL with permission prompt where relevant | Daily, weekday or weekly reminders that fire while Talby is running; one missed while it was closed fires once when it starts. |
 | CAT-A143 | Create a task (e.g. "Add finish the Talby design to my tasks.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), read back from the saved profile: “Add finish the Talby design to my tasks” saves the task |  | Live run on Windows in EN and EL with permission prompt where relevant | A local task list on this computer. It doesn't sync with Microsoft To Do or Google Tasks yet. |

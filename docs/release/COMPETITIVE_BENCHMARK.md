@@ -81,7 +81,7 @@ Measured here: unit tests (`tests/pc-info.test.cjs`, `system-controls`, `undo-jo
 
 ## 3. Where Talby is behind (honest)
 
-1. **Calendar and email**: Copilot reads both; Talby is blocked on Google app verification (owner action B-1).
+1. **Calendar and email**: Talby now reads a calendar from its private iCal link (Google, Outlook, iCloud): today, tomorrow, this week, the next meeting, free time and clashes, plus the daily briefing, verified on Windows CI on 9 Dec. It can't add or move events, and email still waits on Google app verification (owner action B-1). Copilot reads and writes both through Microsoft accounts.
 2. **Acting inside arbitrary apps**: Talby now clicks named controls and numbered controls in any app that shares them with Windows, but it can't see pixels ("click the blue button") the way ChatGPT's Computer Use does.
 3. **Speech speed on CPU-only PCs**: about 3.4 s from the end of speech to words on a 4-core CPU (cloud tools are under a second). A GPU or faster CPU is much quicker; not yet measured on Mike's PC.
 4. **Answer quality**: a 4B on-device model is weaker than cloud GPT or Gemini. Optional OpenRouter sign-in narrows it; never benchmarked with real keys.

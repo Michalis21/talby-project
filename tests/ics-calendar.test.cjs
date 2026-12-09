@@ -67,3 +67,14 @@ test('the daily briefing includes today’s events once a calendar is connected'
   assert.match(with_,/Calendar: you have 1 event today/);assert.match(with_,/Email isn’t connected yet/);assert.doesNotMatch(with_,/Calendar and email aren’t connected/);
   assert.match(buildBriefing({now:new Date(2026,11,9,8)}),/Calendar and email aren’t connected yet/);
 });
+test('free time and clashes are worked out from the same events',()=>{
+  const ics=['BEGIN:VCALENDAR','BEGIN:VEVENT','UID:a','DTSTART:20261210T090000','DTEND:20261210T103000','SUMMARY:Planning','END:VEVENT',
+    'BEGIN:VEVENT','UID:b','DTSTART:20261210T100000','DTEND:20261210T110000','SUMMARY:Dentist','END:VEVENT',
+    'BEGIN:VEVENT','UID:c','DTSTART:20261210T140000','DTEND:20261210T174500','SUMMARY:Workshop','END:VEVENT','END:VCALENDAR'].join('\n');
+  const ev=c.parseICS(ics),now=new Date(2026,11,9,20,0);
+  assert.equal(c.freeAnswer(ev,'tomorrow',now),'Free between 9:00 and 18:00 (30 minutes or more):\nTomorrow: 11:00–14:00');
+  assert.match(c.freeAnswer(ev,'today',now),/working day is over/);
+  assert.match(c.conflictsAnswer(ev,'week',now),/^1 clash in the next 7 days:\n.*Planning \(09:00–10:30\) overlaps Dentist \(10:00–11:00\)/);
+  assert.equal(c.conflictsAnswer([],'today',now),'No overlapping events today.');
+  for(const [t,op] of [['When am I free tomorrow?','free'],['Do I have any overlapping events?','conflicts'],['Am I double booked?','conflicts']])assert.equal(parseIntent(t).op,op,t);
+});

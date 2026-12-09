@@ -4,6 +4,10 @@ import csv,sys,collections,datetime
 CSV,MD,LABEL=sys.argv[1:4]
 BASE=sys.argv[4] if len(sys.argv)>4 else None  # optional earlier CSV to list status changes against
 OVR={ # id: (status, evidence)
+ 'CAT-A132':('Verified','Real app on a fresh Windows profile (.github/workflows/native-smoke.yml, src/main.cjs --smoke-test, CI 9 Dec on 5e21150): a pasted private iCal link connected (hidden in the chat, stored with DPAPI), "What’s on my calendar this week?" listed the feed’s events in 7 ms from cache; works with Google, Outlook and iCloud private iCal links without Google app verification (src/core/ics-calendar.cjs, tests/ics-calendar.test.cjs)'),
+ 'CAT-A133':('Verified','Real app on a fresh Windows profile (.github/workflows/native-smoke.yml, src/main.cjs --smoke-test, CI 9 Dec on 5e21150): a pasted private iCal link connected (hidden in the chat, stored with DPAPI), upcoming events for the week listed by day, and the next meeting with time until it; repeats, time zones, moved and cancelled events in tests/ics-calendar.test.cjs'),
+ 'CAT-A134':('Implemented','src/core/ics-calendar.cjs freeAnswer (9:00–18:00 gaps of 30 min or more), tests/ics-calendar.test.cjs; real-app check added to the smoke run'),
+ 'CAT-A140':('Implemented','src/core/ics-calendar.cjs conflictsAnswer, tests/ics-calendar.test.cjs; real-app check added to the smoke run'),
  'VOICE-009':('In progress','Windows CI 9 Dec on d95ca45 (voice-smoke.yml, scripts/benchmark-false-wake.py): 0 false wake-ups in 50 sentences (1.8 min) of everyday synthetic speech with two Windows voices, including 15 near-misses ("Hey Toby", "Hey Shelby", "Tell Bea", "Hey Tabby", "Hey Albie"). Still needs an hour of real room audio on Mike\'s PC to claim under 1 per hour'),
  'PKG-001':('Verified','PC r6.4: npm run dist built Talby-Setup (217 MB) with Start menu entry and uninstaller; installed and opened on Mike\'s PC'),
  'PKG-004':('Implemented','src/core/updater.cjs: Ed25519-signed latest.json, SHA-512 check twice, newer versions only; tests/updater.test.cjs (10). Off until owner key and https feed (A-7, B-6)'),
