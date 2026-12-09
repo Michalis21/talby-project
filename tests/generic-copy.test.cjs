@@ -17,7 +17,7 @@ test('no stock assistant phrases in anything Talby shows',()=>{
   const targets=[...files(path.join(root,'src/ui'),/\.(?:js|html)$/),...files(path.join(root,'src/core'),/\.cjs$/),path.join(root,'src/main.cjs')];
   const hits=[];
   // Words people say to Talby ("oops, undo that") are recognised, not shown: the undo pattern may contain them.
-  const allowed=new Set(['src/core/undo-journal.cjs: “oops”']);
+  const allowed=new Set(['src/core/undo-journal.cjs: “oops”','src/core/transparency.cjs: “oops”']);
   for(const file of targets){const text=stripComments(fs.readFileSync(file,'utf8'));for(const re of BANNED){const m=text.match(re);const hit=`${path.relative(root,file)}: “${m?.[0]}”`;if(m&&!allowed.has(hit))hits.push(hit);}}
   assert.deepEqual(hits,[],'Generic copy found:\n'+hits.join('\n'));
 });

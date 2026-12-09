@@ -176,7 +176,22 @@ function parseTimerControl(s){
 }
 // Phones and many keyboards type ’ in contractions (“What’s playing?”). When a request with one is not
 // understood, read it again with a plain apostrophe; text that already worked keeps its typography.
+// People correct themselves mid-sentence: "Open Spotify, no, YouTube", "Set a timer for 5 minutes,
+// actually 10". Only the correction runs. The part after the correction word is read alone, then with
+// the first part's verb ("open") or with the number swapped in, and only a confident action is taken.
+const CORRECTION=/^(.{3,120}?)(?:,\s*|\s+)(?:no|nope|sorry|i mean|actually|wait|scratch that|make (?:that|it)|or rather)[,.]?\s+(.{2,120})$/i;
+function corrected(raw){
+  const m=CORRECTION.exec(raw.trim().replace(/[.!]+$/,''));if(!m)return null;
+  const before=m[1],after=m[2].replace(/^(?:(?:no|wait|sorry|actually|i mean)[,.]?\s+)+/i,''),earlier=parseIntentOnce(before);if(!earlier||earlier.type==='ai'||!after)return null;
+  const tries=[after];
+  const verb=/^(open|play|launch|start|close|search for|search|set|turn|switch to|go to|show|find)\b/i.exec(before.trim());
+  if(verb)tries.push(verb[1]+' '+after);
+  if(/^\d+(?:[.,]\d+)?(?:\s*(?:minutes?|mins?|seconds?|secs?|hours?|percent|%))?$/i.test(after))tries.push(before.replace(/\d+(?:[.,]\d+)?(?=[^\d]*$)/,after.replace(/\s*(minutes?|mins?|seconds?|secs?|hours?|percent|%)$/i,'')));
+  for(const text of tries){let next;try{next=parseIntentOnce(text);}catch{continue;}if(next&&next.type!=='ai'&&next.type!=='clarify')return next;}
+  return null;
+}
 function parseIntent(raw){
+  const fixed=typeof raw==='string'&&raw.length<=260?corrected(raw):null;if(fixed)return fixed;
   const first=parseIntentOnce(raw);
   if(first?.type!=='ai'||typeof raw!=='string'||!/[\u2018\u2019]/.test(raw))return first;
   const again=parseIntentOnce(raw.replace(/[\u2018\u2019]/g,"'"));
@@ -217,6 +232,12 @@ function parseIntentOnce(raw) {
   // Talby is always in command mode in its own window; saying so is quicker than a mode switch.
   if(/^(?:switch|change|go|get) (?:back )?(?:to|into) (?:the )?(?:command|commands|normal|assistant|talking)(?: mode)?$|^(?:stop|exit|leave|end) (?:the )?dictation(?: mode)?$/.test(subject.replace(/[.!]+$/,"")))
     return {type:'help',topic:'command-mode'};
+  // Transparency on demand (authentic Talby, innovations 12–14).
+  {const q=subject.replace(/[?.!]+$/,"");
+    if(/^(?:what can you (?:see|access|read)(?: right now| now)?|what (?:are you|is talby) (?:using|watching|seeing)(?: right now| now)?|what do you have access to|privacy check|show (?:me )?(?:your |the )?privacy glass)$/.test(q))return {type:'help',topic:'privacy-glass'};
+    if(/^(?:what (?:did|have) you (?:send|sent|upload(?:ed)?)(?: online| to the cloud| to the internet)?(?: this week| today)?|privacy report|what (?:left|has left) my (?:pc|computer)|did anything (?:leave|go off) my (?:pc|computer)|how much (?:stays|stayed) on (?:my|this) (?:pc|computer))$/.test(q))return {type:'help',topic:'kept-local'};
+    if(/^(?:what did you get wrong(?: this week| today| lately)?|what have you learned(?: this week| lately)?|(?:show )?your mistakes(?: this week)?|learning log)$/.test(q))return {type:'help',topic:'learning-log'};
+  }
   // "How did you know?": Talby names the signal behind anything personal it said (authentic Talby, rule 2).
   if(/^(?:how (?:did|do) you know(?: (?:that|this|about (?:that|this|it)))?|why (?:did|do) you (?:say|show|mention|suggest) (?:that|this)|what (?:do you|did you) know about me|what have you (?:noticed|learned) about me)$/.test(subject.replace(/[?.!]+$/,"")))
     return {type:'help',topic:'how-i-knew'};
