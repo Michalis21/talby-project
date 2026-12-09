@@ -57,6 +57,14 @@ function maths(s){
   if((m=s.match(new RegExp(`^what (?:percent(?:age)?|%) (?:is|of) ${N} (?:is |of |out of )?${N}$|^${N} out of ${N} (?:as a |in )?(?:percent(?:age)?|%)$`)))){
     let part=num(m[1]??m[3]),whole=num(m[2]??m[4]);if(/^what (?:percent(?:age)?|%) of/.test(s))[part,whole]=[whole,part];if(whole===0)return answer('A percentage of zero is undefined.');
     return answer(`${fmt(part)} is ${fmt(part/whole*100,false,2)}% of ${fmt(whole)}.`);}
+  if((m=s.match(/^(?:what(?:'s| is) |convert )?(\d{1,9}) ?\/ ?(\d{1,9}) (?:as an? |in |to )?(percent(?:age)?|%|decimal)$/))){
+    const a=+m[1],b=+m[2];if(!b)return answer('You can’t divide by zero.');const v=a/b;
+    return answer(m[3]==='decimal'?`${a}/${b} is ${fmt(v,false,6)}.`:`${a}/${b} is ${fmt(v*100,false,2)}%.`);}
+  if((m=s.match(/^(?:what(?:'s| is) |convert )?(\d{0,6}[.,]\d{1,6}|\d{1,3} ?(?:%|percent)) (?:as an? |in |to )?(?:fraction|simplest form)$/))){
+    const pct=/%|percent/.test(m[1]);const raw=m[1].replace(/ ?(?:%|percent)/,'').replace(',','.');const dec=(raw.split('.')[1]||'').length+(pct?2:0);
+    let n=Math.round(+raw*10**(pct?0:dec)),d=10**dec;if(pct){n=+raw;d=100;}
+    const g=(x,y)=>y?g(y,x%y):x;const k=g(n,d)||1;n/=k;d/=k;const whole=Math.floor(n/d);
+    return answer(`${m[1].trim()} is ${n}/${d}`+(whole>=1&&n%d?` (${whole} ${n%d}/${d})`:'')+'.');}
   if((m=s.match(/^round (-?\d+(?:[.,]\d+)?) to (?:the nearest )?(?:(\d{1,2}) (?:decimal(?: place)?s?|dp|places?)|(whole number|integer|ten|hundred|thousand))$/))){
     const v=num(m[1]);let r;if(m[2]!=null)r=Number(v.toFixed(+m[2]));else{const step={'whole number':1,integer:1,ten:10,hundred:100,thousand:1000}[m[3]];r=Math.round(v/step)*step;}
     return answer(`${m[1]} rounded is ${m[2]!=null?r.toFixed(+m[2]):r}.`);}
@@ -177,6 +185,15 @@ function dates(s,greek,now){
     if(/^month|^μην/.test(u))d.setMonth(d.getMonth()+sign*n);else if(/^year|^χρον/.test(u))d.setFullYear(d.getFullYear()+sign*n);else d.setDate(d.getDate()+sign*n*(UNIT_DAYS[u]||(/week|εβδομ/.test(u)?7:1)));
     return answer(dateText(d,greek)+'.');
   }
+  if((m=s.match(/^(?:how (?:long|many (hours|minutes|mins))|(hours|minutes|mins)) (?:is it |are there |left |to go )?(?:until|till|til|before) (midnight|noon|midday|(\d{1,2})(?:[:.](\d{2}))? ?(am|pm|a\.m\.|p\.m\.)?(?: (?:today|tonight|this (?:morning|afternoon|evening)))?)$/))){
+    let h,mi=0;if(m[3]==='midnight')h=24;else if(m[3]==='noon'||m[3]==='midday')h=12;else{h=+m[4];mi=+(m[5]||0);const ap=(m[6]||'').replace(/\./g,'');if(h>23||mi>59||(ap&&(h<1||h>12)))return null;if(ap==='pm'&&h<12)h+=12;if(ap==='am'&&h===12)h=0;
+      if(!ap&&!m[5]&&h>=1&&h<=12){const am=new Date(now);am.setHours(h,0,0,0);if(am<=now&&h<12)h+=12;}}
+    const t=new Date(now);t.setHours(0,0,0,0);t.setMinutes(h*60+mi);if(t<=now)t.setDate(t.getDate()+1);
+    const total=Math.round((t-now)/60000),hh=Math.floor(total/60),mm=total%60;const unit=m[1]||m[2]||'';
+    const label=m[3]==='midnight'?'midnight':m[3]==='noon'||m[3]==='midday'?'noon':t.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
+    const span=/min/.test(unit)?`${total} ${total===1?'minute':'minutes'}`:/hour/.test(unit)&&mm===0?`${hh} ${hh===1?'hour':'hours'}`:[hh&&`${hh} ${hh===1?'hour':'hours'}`,mm&&`${mm} ${mm===1?'minute':'minutes'}`].filter(Boolean).join(' and ')||'Less than a minute';
+    return answer(`${span[0].toUpperCase()+span.slice(1)} until ${label}.`);
+  }
   if((m=s.match(/^(?:how long|how many (days|weeks|sleeps)|(days|weeks|sleeps)|countdown)(?: is it| are there| left| to go| remaining)? (?:until|till|til|to|before) (.+?)(?: is it| are there| left| to go)?$/))){
     const d=parseDate(m[3],now);if(!d)return null;const days=Math.round((startOfDay(d)-startOfDay(now))/86400000);
     if(days<0)return answer('That date has already passed.');
@@ -231,6 +248,7 @@ const SPLIT=/\s*[,;]\s*(?:(?:or|and|ή|η|και)\s+)?|\s+(?:or|and|ή|η|και
 function random(s,greek,pick){
   let m;s=s.replace(/\s+(?:randomly|at random|τυχαια)(?=\s*:|$)/,'');
   if(/^(?:flip|toss) a coin$|^(?:στριψε|ριξε) (?:ενα )?(?:κερμα|νομισμα)$|^κορωνα (?:η|ή) γραμματα$/.test(s))return answer(pick(2)?(greek?'Γράμματα.':'Tails.'):(greek?'Κορώνα.':'Heads.'));
+  if(/^(?:yes or no|say yes or no|just say yes or no|answer yes or no)$/.test(s))return answer(pick(2)?'Yes.':'No.');
   if((m=s.match(/^roll (?:a|one|two|three|\d) (?:die|dice|d6)$|^roll (?:the )?dice$|^ριξε (?:ενα |δυο )?ζαρια?$/))){const n=/two|δυο|2/.test(s)?2:/three|3/.test(s)?3:1;const r=Array.from({length:n},()=>pick(6)+1);return answer(r.join(', ')+(n>1?` (${greek?'σύνολο':'total'} ${r.reduce((a,b)=>a+b,0)})`:'')+'.');}
   if((m=s.match(/^(?:(?:pick|give me|choose|generate|think of|tell me)(?: me)? a (?:random )?number|(?:a )?random number) (?:between|from) (-?\d+) (?:and|to) (-?\d+)$|^(?:διαλεξε|δωσε μου) (?:εναν )?τυχαιο αριθμο (?:απο|μεταξυ) (-?\d+) (?:μεχρι|εως|και) (-?\d+)$/))){
     const a=+(m[1]??m[3]),b=+(m[2]??m[4]);const lo=Math.min(a,b),hi=Math.max(a,b);if(hi-lo>1e12)return null;return answer(String(lo+pick(hi-lo+1))+'.');

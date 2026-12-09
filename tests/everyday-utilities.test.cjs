@@ -188,3 +188,21 @@ test('Shop and school maths, more units and time-of-day sums answer without a mo
   assert.equal(r('what\'s 12 hours from now'),'It will be 02:00 on Thursday 10 December.');
   assert.equal(r('what time was it 5 hours ago'),'It was 09:00.');
 });
+
+test('time-of-day countdowns, fractions and yes/no answer on the device',()=>{
+  const at=new Date(2026,11,9,14,59,0);const r=t=>quickAnswer(t,{now:at,pick:()=>1})?.result;
+  assert.equal(r('how many minutes until midnight'),'541 minutes until midnight.');
+  assert.match(r('how many hours until 5pm'),/^2 hours and 1 minute until /);
+  assert.match(r('how long until 5:30 pm?'),/^2 hours and 31 minutes until /);
+  assert.equal(r('how long until noon'),'21 hours and 1 minute until noon.');
+  assert.match(r('how long until 3'),/^1 minute until /); // 3 without am/pm means the next 3 o’clock
+  assert.equal(r('how long until 25:00'),undefined);
+  assert.equal(r('what’s 3/4 as a percentage'),'3/4 is 75%.');
+  assert.equal(r('what is 1/8 as a decimal'),'1/8 is 0.125.');
+  assert.equal(r('1/0 as a percentage'),'You can’t divide by zero.');
+  assert.equal(r('what is 0.25 as a fraction'),'0.25 is 1/4.');
+  assert.equal(r('what’s 1.5 as a fraction'),'1.5 is 3/2 (1 1/2).');
+  assert.equal(r('what is 40% as a fraction'),'40% is 2/5.');
+  assert.equal(r('yes or no'),'Yes.');
+  assert.equal(quickAnswer('yes or no',{now:at,pick:()=>0}).result,'No.');
+});
