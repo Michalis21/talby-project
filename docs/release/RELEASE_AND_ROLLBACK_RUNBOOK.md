@@ -19,7 +19,7 @@ Never use production as a test bed. Live Stripe needs `NODE_ENV=production` and 
 7. Publish release notes with KNOWN_LIMITATIONS.
 
 ## Rollback
-- **Desktop:** keep the previous signed installer and the previous install folder (already done for 0.2.11 → 0.2.12). Reinstall N-1; user data in AppData is forward-compatible because store migrations are additive.
+- **Desktop:** keep the previous signed installer and the previous install folder (already done for 0.2.11 → 0.2.12). Reinstall N-1; user data in AppData is forward-compatible because store migrations are additive. Rehearsed on every packaging change: `scripts/update-e2e-check.cjs` (installer.yml) updates an installed older build to the new one, writes a conversation in each version, runs the previous installer silently over the new one in the same folder, and checks that the older app starts and still has both conversations.
 - **Gateway:** redeploy previous build; restore the pre-release backup only if a migration damaged data (migrations are additive and idempotent, tested across reopen). Restore with `node server/backup.cjs restore <backup.db> <live.db>` while the gateway is stopped. It checks the backup and a copy of it first, then renames the live database (and its -wal/-shm files) to `.before-restore-<time>` instead of deleting it, so a wrong restore can be undone. The drill is `tests/gateway-restore-drill.test.cjs`.
 - **Website:** Vercel "Instant Rollback" to the previous production deployment.
 - **Payments:** set `TALBY_PAYMENTS_MODE=test` to stop new checkouts; existing subscriptions continue in Stripe.
