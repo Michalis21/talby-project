@@ -252,7 +252,7 @@ function parseIntent(raw) {
   if(note){const text=clean.slice(note[0].length).trim();return text?{type:'note',text}:{type:'clarify',message:'What would you like to save in your note?',clarification:{kind:'note'}};}
   // Pause, resume or add time to a running timer or alarm: "pause the timer", "add 5 minutes to my timer".
   const timerControl=parseTimerControl(durationNumbers(s));if(timerControl)return timerControl;
-  if(/^(cancel|stop|delete|remove|clear|ακυρωσε|σβησε|σταματα)\s+(?:(all|all my|all the|the|my|last|ολα τα|το|τα|το τελευταιο)\s+)?(?:timers?|χρονομετρα|χρονομετρο)$/.test(s))return {type:'timer-cancel',all:/\ball\b|ολα/.test(s)};
+  if(/^(cancel|stop|delete|remove|clear|turn off|switch off|dismiss|silence|end|ακυρωσε|σβησε|σταματα)\s+(?:(all|all my|all the|the|my|last|ολα τα|το|τα|το τελευταιο)\s+)?(?:timers?|χρονομετρα|χρονομετρο)$/.test(s))return {type:'timer-cancel',all:/\ball\b|ολα/.test(s)};
   // "Cancel my alarm" touches only alarms, never a cooking timer that is also running.
   if(/^(?:cancel|delete|remove|clear|turn off|switch off|disable|stop|dismiss|silence)\s+(?:(?:all|the|my|all my|all the|tomorrow's|the morning|this|that)\s+)?(?:alarms?|wake[- ]?up(?: alarms?| calls?)?)(?: for tomorrow)?$|^(?:ακυρωσε|σβησε|κλεισε)\s+(?:(?:ολα )?(?:το|τα) )?ξυπνητηρια?$/.test(s))return {type:'timer-cancel',all:/\ball\b|alarms\b|ολα|ξυπνητηρια/.test(s),alarm:true};
   // One-off reminders are timers with a label, so asking for them lists the timers.

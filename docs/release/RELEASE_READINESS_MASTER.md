@@ -1,26 +1,26 @@
 # Talby release-readiness master register
 
-Single source of truth for release readiness. Re-scored 09 December 2026 against 9 Dec: pin on top verified. The CSV next to this file holds the same rows for sorting.
+Single source of truth for release readiness. Re-scored 09 December 2026 against 9 Dec: second everyday probe. The CSV next to this file holds the same rows for sorting.
 
-**345 items.** Verified: 230, Implemented: 72, In progress: 6, Not started: 5, Blocked: 32.
+**346 items.** Verified: 230, Implemented: 73, In progress: 6, Not started: 5, Blocked: 32.
 
 **Readiness score:** 82% overall, 87% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 31, of which Blocked 9 (owner or guardian actions).
 
-**Proven (Verified only):** 67% (230 of 345) overall, 75% (95 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 74% (230 of 311) overall, 83% (95 of 115) for P0.
+**Proven (Verified only):** 66% (230 of 346) overall, 75% (95 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 74% (230 of 312) overall, 83% (95 of 115) for P0.
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
 | P0 | 95 | 19 | 3 | 0 | 9 |
-| P1 | 111 | 36 | 3 | 2 | 4 |
+| P1 | 111 | 37 | 3 | 2 | 4 |
 | P2 | 24 | 17 | 0 | 3 | 19 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
 
 Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.
 
-## Changes in this re-score (9 Dec: pin on top verified)
+## Changes in this re-score (9 Dec: second everyday probe)
 
-- CAT-A198: Implemented → Verified
+- CAT-A199: new → Implemented
 
 ## Next steps (handoff, 8 Dec 2026)
 
@@ -510,3 +510,4 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A196 | Everyday requests that used to fall through to the AI now act directly: repeating decimals show a number (“100 divided by 7” = 100/7 ≈ 14.2857142857, was “100/7”), “12 x 37”, powers, squared/cubed, “work out/compute”; “Which apps start with Windows”, “Turn on hotspot”, “Show hidden files”, “Uninstall Spotify”, “Delete temporary files”, “Open settings for display” open the exact Settings page with what to click; “Bookmark this page”, “Open an incognito window”, “Paste as plain text” press the shortcut | P1 | Implemented | src/core/calculator.cjs, quick-answers.cjs, system-controls.cjs, key-press.cjs; tests/calculator.test.cjs, system-controls.test.cjs, key-press.test.cjs. Windows smoke check added for the sums. Still to do: caps lock, screen recording, eject USB, large files, pin on top, keep awake |  | Each phrase routes to a local action, no AI call | Low |
 | CAT-A197 | Keep the PC awake for a while (“Keep my PC awake for 2 hours”, “Turn off sleep for an hour”, “Let my PC sleep”), record the screen (“Record my screen”) and say which day a holiday falls on (“When is Christmas?”) | P1 | Verified | Windows CI 9 Dec on cfea8d5 (native smoke, 209/209): “Keep my PC awake for 2 hours” held a real Windows wake request (Electron powerSaveBlocker, read back as started) and “Let my PC sleep” released it. Screen recording and holiday answers are unit-tested only |  | Wake request held and released; recorder opens; holiday weekday right | Low |
 | CAT-A198 | Find the biggest files (“Find large files”, “What is taking up space”) and keep a window above the others (“Pin this window on top”, “Keep Notepad on top”, “Unpin this window”) | P1 | Verified | Windows CI 9 Dec on 5af3519 (native smoke, 210/210): “Keep Notepad on top” set the real Notepad window topmost (WS_EX_TOPMOST read back by the helper) and “Stop keeping Notepad on top” cleared it. “Find large files” is unit-tested only (temporary folders) | Connected folder for large files | Biggest files listed largest first; topmost flag read back | Low |
+| CAT-A199 | A second probe of 98 everyday desktop requests: 56 that went to the AI now act directly. 35 Settings requests open the exact page and say what to click (battery saver, battery use by app, cursor size, Magnifier, Narrator, contrast, refresh rate, HDR, audio output and microphone test, driver updates, Wi-Fi password and forgetting networks, network reset, virus scan and firewall, password/PIN/Windows Hello, adding a user, clipboard sync, backup, Game Bar, file extensions, time zone, keyboard layout, mouse speed, rotation and scale); “Is my PC 64-bit?” and “What is my MAC address?” answer from Windows; “Turn off the timer” now cancels it (it was refused) | P1 | Implemented | src/core/system-controls.cjs, pc-info.cjs, intent.cjs; tests/system-controls.test.cjs, calculator.test.cjs. Windows smoke check added for 64-bit and MAC; Settings pages are unit-tested only (opening Settings would take the foreground on CI) |  | Each phrase routes to a local action, no AI call | Low |

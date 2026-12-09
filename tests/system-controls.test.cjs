@@ -245,3 +245,24 @@ test('Keep-awake results pass Talby’s result check, and only keep-awake may re
   assert.throws(()=>validateActionResult('system',{message:'ok',kind:'system',evidence:{state:'verified',method:'system-read-back'}},a));
   assert.throws(()=>validateActionResult('system',{message:'ok',kind:'system',evidence:{state:'verified',method:'local-state'}},{type:'system',control:'mute'}));
 });
+
+test('Round 21: everyday Settings requests open the exact page and say what to click there',async()=>{
+  const cases=[['turn on battery saver','battery-saver','ms-settings:batterysaver'],['how long will my battery last','battery-saver','ms-settings:batterysaver'],['what apps are using my battery','battery-use','ms-settings:batterysaver-usagedetails'],['make my cursor bigger','pointer','ms-settings:easeofaccess-mousepointer'],['turn on magnifier','magnifier','ms-settings:easeofaccess-magnifier'],['turn on narrator','narrator','ms-settings:easeofaccess-narrator'],['turn on high contrast','contrast','ms-settings:easeofaccess-highcontrast'],['change refresh rate','display-advanced','ms-settings:display-advanced'],['turn on hdr','hdr','ms-settings:display-hdr'],['switch audio to headphones','sound-output','ms-settings:sound'],['test my microphone','sound-output','ms-settings:sound'],['check for driver updates','driver-updates','ms-settings:windowsupdate-optionalupdates'],['show my wifi password','wifi-networks','ms-settings:network-wifisettings'],['forget this wifi network','wifi-networks','ms-settings:network-wifisettings'],['reset my network','network-reset','ms-settings:network-advancedsettings'],['run a virus scan','security','ms-settings:windowsdefender'],['check my firewall','security','ms-settings:windowsdefender'],['change my password','sign-in','ms-settings:signinoptions'],['turn on windows hello','sign-in','ms-settings:signinoptions'],['add a new user','other-users','ms-settings:otherusers'],['turn on clipboard sync','clipboard','ms-settings:clipboard'],['back up my files','backup','ms-settings:backup'],['record the last 30 seconds','game-bar','ms-settings:gaming-gamebar'],['show file extensions','hidden-files','ms-settings:developers'],['change my time zone','time','ms-settings:dateandtime'],['add a keyboard layout','language','ms-settings:regionlanguage'],['change my mouse speed','mouse','ms-settings:mousetouchpad'],['rotate my screen','display','ms-settings:display']];
+  for(const [said,page,uri] of cases){
+    const a=parseSystemCommand(said);assert.deepEqual(a,{type:'system',control:'settings',page},said);
+    const opened=[];const r=await runSystemAction(validateSystemStep(a),{openSettings:async u=>opened.push(u)});
+    assert.deepEqual(opened,[uri],said);assert.match(r.message,/^Opened .+ in Windows Settings\./,said);assert.equal(r.evidence.method,'system-settings-uri');
+  }
+  assert.match((await runSystemAction({type:'system',control:'settings',page:'network-reset'},{openSettings:async()=>{}})).message,/save your work first/);
+});
+
+test('Is my PC 64-bit and what is my MAC address are read from Windows itself',async()=>{
+  const {parsePcInfo,runPcInfo}=require('../src/core/pc-info.cjs');
+  for(const t of ['is pc 64 bit','is computer 64-bit or 32-bit','do i have 64 bit windows','what system type is this'])assert.deepEqual(parsePcInfo(t),{type:'system',control:'architecture'},t);
+  for(const t of ['what is mac address','mac address',"what's mac address"])assert.deepEqual(parsePcInfo(t),{type:'system',control:'mac'},t);
+  assert.match((await runPcInfo('architecture',{os:{arch:()=>'x64'}})).message,/^This PC runs 64-bit Windows\. Choose the 64-bit \(x64\) download/);
+  assert.match((await runPcInfo('architecture',{os:{arch:()=>'arm64'}})).message,/64-bit Windows on an ARM processor/);
+  const os={networkInterfaces:()=>({'Wi-Fi':[{internal:false,mac:'a4:5e:60:01:02:03'}],Loopback:[{internal:true,mac:'00:00:00:00:00:00'}],Ethernet:[{internal:false,mac:'00:11:22:33:44:55'}]})};
+  const r=await runPcInfo('mac',{os});assert.match(r.message,/^This PC’s MAC address is A4-5E-60-01-02-03 \(Wi-Fi\)\. Other adapters: 00-11-22-33-44-55 \(Ethernet\)\./);assert.equal(r.evidence.state,'verified');
+  assert.match((await runPcInfo('mac',{os:{networkInterfaces:()=>({})}})).message,/No network adapter is connected/);
+});

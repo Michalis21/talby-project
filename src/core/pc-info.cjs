@@ -4,7 +4,7 @@
 // instead of a guess from the AI. Only the internet check sends anything: one request to the same address
 // Windows itself uses to test the connection.
 
-const INFO_CONTROLS=Object.freeze(['memory','windows-version','ip','computer-name','uptime','cpu','internet','health']);
+const INFO_CONTROLS=Object.freeze(['memory','windows-version','ip','computer-name','uptime','cpu','internet','health','architecture','mac']);
 const CONNECT_TEST='http://www.msftconnecttest.com/connecttest.txt';
 const CONNECT_TEXT='Microsoft Connect Test';
 
@@ -19,6 +19,8 @@ function parsePcInfo(s){
   if(/^(?:check|show|what(?:'s| is))(?: me)? (?:cpu|processor)(?: usage| load| use)?$|^how (?:busy|hard) is (?:cpu|processor|computer|pc)(?: working)?$|^(?:cpu|processor) (?:usage|load)$|^(?:what|which) (?:cpu|processor)(?: do i have| does (?:pc|computer|laptop) have)?$/.test(s))return out('cpu');
   if(/^(?:is|are) (?:internet|wi-?fi|connection|network|i)(?: connection)? (?:working|connected|online|down|ok|okay)$|^am i (?:online|connected)(?: to (?:internet|wi-?fi))?$|^(?:check|test)(?: internet| connection| network| wi-?fi)(?: connection)?$|^do i have internet(?: access| connection)?$|^(?:is|are) (?:internet|wi-?fi) (?:working|down)$|^how (?:fast |good )?is (?:internet|connection|wi-?fi)(?: connection)?(?: today| right now)?$|^(?:run|do) (?:a |an )?(?:speed ?test|internet speed test|internet test)$|^(?:internet )?speed ?test$|^εχω (?:ιντερνετ|internet)$|^δουλευει το (?:ιντερνετ|internet|wi-?fi)$/.test(s))return out('internet');
   if(/^why is (?:pc|computer|laptop|windows|it) (?:so |being |running )?(?:slow|sluggish|laggy|lagging|freezing)(?: today| right now| lately)?$|^(?:pc|computer|laptop|windows) is (?:so |really |very )?(?:slow|sluggish|laggy|lagging)$|^(?:check|how is|how's)(?: health of)? (?:pc|computer|laptop)(?: health| doing| running)?$|^(?:pc|computer|system) (?:health|check|health check)$|^(?:speed up|make (?:pc|computer|laptop) faster)$|^γιατι (?:ειναι )?αργος ο υπολογιστης$/.test(s))return out('health');
+  if(/^(?:is (?:pc|computer|laptop|windows|it) (?:64|32)[- ]?bit|(?:is|are) (?:pc|computer|laptop|windows) (?:64|32)[- ]?bit or (?:64|32)[- ]?bit|(?:do i have|am i (?:on|running)) (?:64|32)[- ]?bit(?: windows)?|(?:what|which) (?:system type|architecture|bit version)(?: do i have| is (?:pc|computer|this))?|(?:is (?:pc|computer|it) )?(?:64|32)[- ]?bit or (?:64|32)[- ]?bit)$/.test(s))return out('architecture');
+  if(/^(?:what(?:'s| is) )?(?:pc's |computer's |laptop's |wi-?fi |network )?mac(?: address)?$|^(?:show|find|tell me)(?: me)? (?:pc's |computer's )?mac address$|^what is (?:pc's|computer's|laptop's) mac address$/.test(s))return out('mac');
   return null;
 }
 
@@ -67,6 +69,16 @@ async function runPcInfo(control,{os=require('node:os'),fetch=globalThis.fetch,d
   if(control==='windows-version'){
     const {name,build}=windowsName(os);
     return {message:build?`This PC runs ${name} (build ${build}).`:`This computer runs ${name}.`,evidence:verified('os-read')};
+  }
+  if(control==='architecture'){
+    const arch=os.arch(),bits=/64/.test(arch)?'64-bit':'32-bit',chip=arch==='arm64'?' on an ARM processor':'';
+    return {message:`This PC runs ${bits} Windows${chip}.`+(bits==='64-bit'?' Choose the 64-bit (x64'+(arch==='arm64'?' or ARM64':'')+') download when an app offers a choice.':''),evidence:verified('os-read')};
+  }
+  if(control==='mac'){
+    const seen=new Map();for(const [name,list] of Object.entries(os.networkInterfaces()||{}))for(const x of list||[])if(!x.internal&&x.mac&&x.mac!=='00:00:00:00:00:00'&&!seen.has(x.mac))seen.set(x.mac,name);
+    const all=[...seen].map(([mac,name])=>({mac:mac.toUpperCase().replace(/:/g,'-'),name}));
+    if(!all.length)return {message:'No network adapter is connected right now, so Windows shows no MAC address.',evidence:verified('os-read')};
+    return {message:`This PC’s MAC address is ${all[0].mac} (${all[0].name}).`+(all.length>1?` Other adapters: ${all.slice(1,3).map(x=>`${x.mac} (${x.name})`).join(', ')}.`:'')+' Windows may use a different, random address on some Wi-Fi networks for privacy.',evidence:verified('os-read')};
   }
   if(control==='computer-name')return {message:`This PC is called “${os.hostname()}”.`,evidence:verified('os-read')};
   if(control==='uptime'){

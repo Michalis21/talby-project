@@ -67,3 +67,7 @@ test('Which day a holiday falls on, however it is asked', () => {
     assert.equal(quickAnswer(said, {now})?.result, result, said);
   for (const said of ['When is my meeting?', 'When is the next bus?']) assert.equal(quickAnswer(said, {now}), null, said);
 });
+
+test('“Turn off the timer” cancels it instead of being refused', () => {
+  for (const said of ['Turn off the timer', 'Switch off all timers', 'Silence the timer']) assert.equal(interpretRequest(said).type, 'timer-cancel', said);
+});
