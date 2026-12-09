@@ -76,7 +76,7 @@ async function run(ctx){
   const voices=pick.length?pick:available.slice(0,2);observation.voices=voices;
   const lines={
     timer2:'Set a timer for two minutes.',listen:'Start listening.',time:'What time is it?',keep:'Keep listening for my next instruction.',
-    timer3:'Set a timer for three minutes.',stop:'Wait, stop.',cancel:'Cancel that.',slower:'Speak slower.',faster:'Speak faster.',help:'What can you do?'
+    timer3:'Set a timer for three minutes.',stop:'Wait, stop.',cancel:'Cancel that.',slower:'Speak slower.',faster:'Speak faster.',help:'What can you do?',wake:'Hey Talby, what time is it?'
   };
   const clips=[];for(const [key,text] of Object.entries(lines))voices.forEach((name,i)=>clips.push({key,text,voice:name,file:path.join(staging,`${key}-${i}.wav`)}));
   synthesize(clips);
@@ -148,6 +148,23 @@ async function run(ctx){
   r=await hear('slower',1);const slower=db.settings.speechRate;
   const r2=await hear('faster',0);
   assert(`“${lines.slower}” and “${lines.faster}” (heard “${r.heard}”, “${r2.heard}”) change the reading speed to 0.75× and back to 1×`,r.matched&&r2.matched&&slower===0.75&&db.settings.speechRate===1);
+
+  // 7b. CAT-A001: with “Hey Talby” turned on, saying it with a request, no shortcut, runs the request.
+  //     Kept out of the word-for-word statistics below because the wake phrase is trimmed from the words.
+  {
+    const keep=observation.utterances.length;
+    db.settings.wakeWordEnabled=true;ctx.audioStop();ctx.audioStart();
+    const armed=await until(()=>voice.ready&&mic.state==='ready'&&ctx.phase()==='wake'&&!ctx.busy(),120000,200);
+    const clip=clips.find(c=>c.key==='wake'),messages=ctx.currentChat().messages.length,from=events.length;
+    const name=String(++sequence).padStart(3,'0'),temp=path.join(micDir,name+'.tmp');
+    if(armed){fs.copyFileSync(clip.file,temp);fs.renameSync(temp,path.join(micDir,name+'.wav'));}
+    const heard=()=>events.slice(from).find(e=>e.type==='transcript');
+    await until(()=>heard()&&ctx.currentChat().messages.length>messages&&ctx.currentChat().messages.at(-1).role==='assistant'&&!ctx.busy(),90000,200);
+    const reply=String(ctx.currentChat().messages.at(-1)?.text||'');
+    assert(`“Hey Talby” turned on: saying “${lines.wake}” with no shortcut wakes Talby and the request runs (heard “${heard()?.text||'nothing'}”, reply “${reply.slice(0,40)}”) (CAT-A001)`,armed&&!!heard()&&/\b\d{1,2}[:.]\d{2}\b/.test(reply));
+    observation.utterances.length=keep;
+    db.settings.wakeWordEnabled=false;
+  }
 
   // 8. Every spoken request was understood exactly, and the timings are recorded (VOICE-016).
   const all=observation.utterances,heard=all.filter(u=>u.matched).length;
