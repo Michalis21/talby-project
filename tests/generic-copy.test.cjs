@@ -18,7 +18,7 @@ test('no stock assistant phrases in anything Talby shows',()=>{
   const hits=[];
   // Words people say to Talby ("oops, undo that") are recognised, not shown: the undo pattern may contain them.
   const allowed=new Set(['src/core/undo-journal.cjs: “oops”','src/core/transparency.cjs: “oops”']);
-  for(const file of targets){const text=stripComments(fs.readFileSync(file,'utf8'));for(const re of BANNED){const m=text.match(re);const hit=`${path.relative(root,file)}: “${m?.[0]}”`;if(m&&!allowed.has(hit))hits.push(hit);}}
+  for(const file of targets){const text=stripComments(fs.readFileSync(file,'utf8'));for(const re of BANNED){const m=text.match(re);const hit=`${path.relative(root,file).split(path.sep).join("/")}: “${m?.[0]}”`;if(m&&!allowed.has(hit))hits.push(hit);}}
   assert.deepEqual(hits,[],'Generic copy found:\n'+hits.join('\n'));
 });
 test('the opening screen and message box take their words from personal-context, not stock lines',()=>{
