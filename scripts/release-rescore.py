@@ -4,6 +4,7 @@ import csv,sys,collections,datetime
 CSV,MD,LABEL=sys.argv[1:4]
 BASE=sys.argv[4] if len(sys.argv)>4 else None  # optional earlier CSV to list status changes against
 OVR={ # id: (status, evidence)
+ 'CAT-A207':('Verified','Real app on a fresh Windows profile (src/main.cjs --smoke-test, CI 9 Dec on 479139e, 218/218 checks): minutes until midnight, how long until 5:30 pm, 3/4 as a percentage, 0.25 as a fraction and yes or no all answered on the PC, 32 ms for 5'),
  'CAT-A205':('Verified','Real app on a fresh Windows profile (.github/workflows/native-smoke.yml, src/main.cjs --smoke-test, CI 9 Dec on af09929, 217/217 checks): discount, VAT, prime, feet and inches, tablespoons, factorial, Roman numerals, BMI, year and “time in 3 hours” answered in 46 ms for ten'),
  'CAT-A204':('Verified','Real app on a fresh Windows profile (.github/workflows/native-smoke.yml, src/main.cjs --smoke-test, CI 9 Dec on d6375df, 216/216 checks): week number, leap year, New York time difference, moon phase, a 16-character password and the Windows user name answered in 21 ms for five'),
  'CAT-A200':('Verified','Real app on a fresh Windows profile (.github/workflows/native-smoke.yml, src/main.cjs --smoke-test, CI 9 Dec on ee70129, 215/215 checks): graphics adapter and driver read via Win32_VideoController; a runner with no battery says so (powercfg fails, Win32_Battery count 0)'),
