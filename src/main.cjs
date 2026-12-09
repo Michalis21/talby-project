@@ -210,7 +210,10 @@ function diagnosticBundle(){return {...voiceDiagnostics(),actions:actionDiagnost
 function scheduleVoiceHealth(){if(voiceHealthTimer||closing)return;voiceHealthTimer=setTimeout(()=>{voiceHealthTimer=null;try{const file=path.join(app.getPath('userData'),'voice-health.json');fs.writeFileSync(file+'.tmp',JSON.stringify(voiceDiagnostics(),null,2),{mode:0o600});fs.renameSync(file+'.tmp',file);}catch{}},5000);voiceHealthTimer.unref();}
 const dataPath=()=>path.join(app.getPath('userData'),'talby.json');
 function save(){atomicWrite(dataPath(),JSON.stringify(db));savedVersion++;}
-let savedVersion=0,momentsCache=null,trayTip='';
+let savedVersion=0,momentsCache=null,trayTip='',trayWarm=false,trayIconBase=null,trayIconWarm=null;
+// The tray turtle warms (amber) in the 10 minutes before a reminder; built once from the same icon.
+function updateTray(m,shortcut){try{if(tray&&!tray.isDestroyed?.()){const state={moments:m,shortcut};const soon=state.moments?.soon;const tip=['Talby',soon?'Next: '+soon.line:state.moments?.opening||'',state.shortcut&&!/unavailable/i.test(state.shortcut)?state.shortcut+' to talk':''].filter(Boolean).join(' · ').slice(0,127);if(tip!==trayTip){tray.setToolTip(tip);trayTip=tip;}if(!!soon!==trayWarm){trayWarm=!!soon;tray.setImage(trayWarm?warmTrayIcon():trayIconBase);}}}catch{}}
+function warmTrayIcon(){if(!trayIconWarm&&trayIconBase){const size=trayIconBase.getSize();trayIconWarm=nativeImage.createFromBitmap(require('./core/tray-tint.cjs').warmBitmap(trayIconBase.toBitmap()),{width:size.width,height:size.height});}return trayIconWarm||trayIconBase;}
 // What Talby can truthfully say about this person right now (src/core/personal-context.cjs), recomputed
 // at most once a minute or after a change, so the snapshot stays cheap with many conversations.
 function moments(){const now=Date.now(),key=Math.floor(now/60000)+'|'+savedVersion+'|'+db.timers.length;if(momentsCache?.key===key)return momentsCache.value;const memo=personalMemory?.peek(memoryScope()),value=require('./core/personal-context.cjs').personalContext({now,tasks:db.tasks,reminders:db.reminders,timers:db.timers,chats:db.chats,forgotten:db.settings.forgottenNotices||[],name:memo?.onboarding?.name||'',shortcut:shortcutBinding?shortcutBinding.replace('CommandOrControl','Ctrl').split('+').join(' + '):'',native:true,apps:(startIndex.entries||[]).map(e=>e.name)});momentsCache={key,value};return value;}
@@ -249,7 +252,7 @@ function broadcast(){
     if(closing)return;
     const state=snapshot();
     // The tray shows the one thing worth knowing (a task due, a paused timer) without opening Talby.
-    try{if(tray&&!tray.isDestroyed?.()){const tip=['Talby',state.moments?.opening||'',state.shortcut&&!/unavailable/i.test(state.shortcut)?state.shortcut+' to talk':''].filter(Boolean).join(' · ').slice(0,127);if(tip!==trayTip){tray.setToolTip(tip);trayTip=tip;}}}catch{}
+    updateTray(state.moments,state.shortcut);
     for(const win of [main,pill])if(win&&!win.isDestroyed())win.webContents.send('talby:update',state);
   });
 }
@@ -1808,7 +1811,7 @@ app.whenReady().then(async()=>{
   if(!smokeMode)for(const binding of ['CommandOrControl+Shift+D','CommandOrControl+Alt+D']){if(globalShortcut.register(binding,()=>{toggleDictation().catch(()=>{});})){dictationBinding=binding;break;}}
   // Write mode. Not Ctrl+Shift+W: browsers close the window with it.
   if(!smokeMode)for(const binding of ['CommandOrControl+Shift+E','CommandOrControl+Alt+Shift+W']){if(globalShortcut.register(binding,()=>{toggleDictation('write').catch(()=>{});})){writeBinding=binding;break;}}
-  const icon=nativeImage.createFromPath(path.join(UI,'assets','tray.png'));tray=new Tray(icon);tray.setToolTip(shortcutBinding?`Talby · ${shortcutBinding.replace('CommandOrControl','Ctrl').split('+').join(' + ')} to talk`:'Talby');
+  const icon=nativeImage.createFromPath(path.join(UI,'assets','tray.png'));trayIconBase=icon;tray=new Tray(icon);setInterval(()=>updateTray(moments(),shortcutBinding?shortcutBinding.replace('CommandOrControl','Ctrl').split('+').join(' + '):''),60000).unref?.();tray.setToolTip(shortcutBinding?`Talby · ${shortcutBinding.replace('CommandOrControl','Ctrl').split('+').join(' + ')} to talk`:'Talby');
   const quitFromMenu=async()=>{
     try{
       if(closing||!main||main.isDestroyed())return;
@@ -2363,6 +2366,8 @@ app.whenReady().then(async()=>{
           assert('Lost and found lists the file Windows saw opened, with its time, and “Open the first one” reopens it (innovation 5) · '+lost.replace(/\n/g,' ').slice(0,80)+' | '+opened.slice(0,40),made&&/1\. lost-found-probe\.txt · \d{1,2}:\d\d/.test(lost)&&/^Opened “lost-found-probe\.txt”/.test(opened));}
         {const saved=await ask('Remember this'),cue=(saved.match(/Say “(Where was that [^”]+)”/)||[])[1]||'Where was that nothing thing?',listed=await ask('Show my saved places'),back=await ask(cue),forgot=await ask('Forget my saved places');
           assert('Spoken bookmarks: “Remember this” keeps the window you were using and its own words bring it back (innovation 7) · '+saved.slice(0,70)+' | '+back.slice(0,50),/^Saved “.+” from /.test(saved)&&/^1\. “/.test(listed)&&/^(?:Back to|Opened) “|isn’t open any more/.test(back)&&/^Forgot /.test(forgot)&&!(db.settings.spokenBookmarks||[]).length);}
+        {await ask('Remind me in 5 minutes to stretch');updateTray(moments(),'');const warm=trayWarm,tip=trayTip;db.timers=db.timers.filter(t=>t.label!=='stretch');save();broadcast();updateTray(moments(),'');
+          assert('The tray turtle warms and names the next reminder in the 10 minutes before it, then cools (innovation 19) · '+tip,warm&&/Next: stretch at \d{1,2}:\d\d/.test(tip)&&!trayWarm);}
         db.tasks=db.tasks.filter(t=>t.id!=='smoke-personal');save();broadcast();
         assert('The message box and opening line come from this PC’s real state, not stock copy (overdue task shown, no stock placeholder) · '+shown.hint+' | '+(shown.fact||shown.opening),/Send the invoice to Nikos/.test(m.opening)&&/send the invoice to Nikos/i.test(shown.hint)&&/Send the invoice to Nikos/.test(shown.fact+shown.opening)&&!/your message/i.test(shown.hint));}
       const pdf=await createPDFReport(new AbortController().signal,path.join(app.getPath('userData'),'verified-report.pdf'));assert('Native PDF generated, saved and byte-verified',pdf.saved===true);

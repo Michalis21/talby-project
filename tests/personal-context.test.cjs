@@ -101,3 +101,10 @@ test('first-run examples come from apps installed on this PC, and give way to th
   assert.match(explain(c),/“Open Spotify” is suggested: Spotify is installed on this PC/);
   for(const x of c.starters)assert.notEqual(require('../src/core/intent.cjs').parseIntent(x.say).type,'ai',x.say);
 });
+test('the next thing within 10 minutes is named for the tray, and the warm icon keeps transparency',()=>{
+  const now=at('2026-12-10T09:52');
+  const c=personalContext({now,reminders:[{text:'Stand-up call',next:at('2026-12-10T10:00')}],timers:[{label:'Tea',due:now+60000,reminder:false}]});
+  assert.deepEqual(c.soon,{label:'Stand-up call',at:at('2026-12-10T10:00'),line:'Stand-up call at 10:00'});
+  assert.equal(personalContext({now,reminders:[{text:'Later',next:now+30*60000}]}).soon,null);
+  const {warmBitmap}=require('../src/core/tray-tint.cjs');const px=warmBitmap(Buffer.from([0,0,0,255,9,9,9,0]));assert.equal(px[3],255);assert.ok(px[2]>px[0]);assert.deepEqual([...px.subarray(4)],[9,9,9,0]);
+});

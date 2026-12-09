@@ -88,11 +88,15 @@ function installedStarters(apps){
   if(found[1])out.push({key:'starter:open '+found[1].toLowerCase(),say:`Open ${found[1]}`,result:'Windows opens it.',why:`${found[1]} is installed on this PC (Windows Start menu).`});
   return out;
 }
+function clockOf(ms){const d=new Date(ms);return `${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`;}
 function personalContext({now=Date.now(),tasks=[],reminders=[],timers=[],chats=[],name='',shortcut='',native=true,forgotten=[],apps=[]}={}){
   const forget=new Set(Array.isArray(forgotten)?forgotten:[]);
   const date=new Date(now),today=isoDay(date),hour=date.getHours();
   const t=openTasks(tasks,today),phrases=ownPhrases(chats,now).filter(p=>!forget.has('say:'+p.say.toLowerCase()));
   const paused=(Array.isArray(timers)?timers:[]).find(x=>x&&x.paused&&!x.fired);
+  // The next thing within 10 minutes (innovation 19): the tray turtle warms and its tooltip names it.
+  const soonList=[...(Array.isArray(reminders)?reminders:[]).filter(r=>Number.isFinite(r?.next)).map(r=>({label:clip(r.text,40),at:r.next})),...(Array.isArray(timers)?timers:[]).filter(t=>t&&t.reminder&&!t.fired&&!t.paused&&Number.isFinite(t.due)).map(t=>({label:clip(t.label||'Reminder',40),at:t.due}))].filter(x=>x.at>now&&x.at-now<=10*60000).sort((a,b)=>a.at-b.at);
+  const soon=soonList[0]?{label:soonList[0].label,at:soonList[0].at,line:`${soonList[0].label} at ${clockOf(soonList[0].at)}`}:null;
   const nextReminder=(Array.isArray(reminders)?reminders:[]).filter(r=>Number.isFinite(r?.next)&&r.next>now&&r.next-now<=3*HOUR).sort((a,b)=>a.next-b.next)[0];
   const facts=[];
   if(paused)facts.push({kind:'timer',line:`Your ${timerName(paused)} timer is paused.`,hint:'Resume the timer?',why:'A timer you paused is still waiting.'});
@@ -132,7 +136,7 @@ function personalContext({now=Date.now(),tasks=[],reminders=[],timers=[],chats=[
   // The first visit of a new day gets up to three facts (the morning page); later visits get one.
   const morning=Boolean(last)&&isoDay(new Date(last))!==today&&hour>=5&&hour<12;
 
-  return {today:todayStats,composerHint,greeting,opening:facts[0]?.line||'',facts:facts.slice(0,3),says,starters:says.length>=2?[]:installedStarters(apps),noticed,morning,short:noticed.some(n=>n.kind==='short'),late:hour>=23||hour<5};
+  return {today:todayStats,composerHint,greeting,opening:facts[0]?.line||'',facts:facts.slice(0,3),says,starters:says.length>=2?[]:installedStarters(apps),soon,noticed,morning,short:noticed.some(n=>n.kind==='short'),late:hour>=23||hour<5};
 }
 
 // The answer to "How did you know?": every personal thing Talby is showing, with where it came from.
