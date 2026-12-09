@@ -35,3 +35,34 @@ hundredth of a pixel instead of a thousandth. A turtle with zero size (hidden by
 also treated as invisible.
 
 Not measured yet: how real people respond. Only real tester sessions can show whether it feels lovable.
+
+## Bug found while checking: the turtle was missing its colours
+
+Round 4 (8 Dec) recoloured the turtle with inline `style="fill:var(--turtle-…)"` attributes. The window
+and pill Content-Security-Policy is `style-src 'self'`, which blocks inline style attributes, so in both
+windows the turtle drew only its eye highlight (26 CSP violations in the window, 15 in the pill). The
+colours are now `data-tc` hooks styled in mascot-motion.css; the CSP stays strict and a unit test
+forbids inline styles in the turtle markup. Violations: 26 → 0 and 15 → 0 (the pill preview's remaining
+two are its offline preview fetch, which the real app doesn't make).
+
+## Wave 2: it knows you
+
+| # | Idea | Real signal | Notes |
+|---|---|---|---|
+| 6 | Puzzled look | A new voice notice ("I didn't catch that") | Not used for errors, which startle |
+| 10 | Relief exhale | Reply took 5 s or more (`doneMs`, else time since work began) | Replaces pride for slow tasks |
+| 15 | "Aha" | Your dictionary grew (a word learned from a correction) | Removing a word does nothing |
+| 18 | Undo wince | Reply kind `undo` | |
+| 19 | Greets you by name | Name from the first run (else the account name) with morning/afternoon/evening; a hello once a day | Name stays on this PC |
+| 20 | Mood from results | Share of failed replies among the last 20 | Brighter after successes, a touch lower after failures, never sad |
+| 21 | Late-night drowsy | 11 p.m.–5 a.m. | Heavier eyes, slower blinks, one yawn a night |
+| 22 | Stretch | Two hours in one session | Once per session, only when idle |
+| 23 | Tired on low battery | Battery under 15% and not charging (`navigator.getBattery`) | Heavier eyes |
+| 24 | Tone-matched motion | First-run tone: Calm slower and smaller, Warm bigger, Direct quicker | |
+| 26 | Tap to pet | One tap: happy squint. Three quick taps: ducks into the shell and peeks out | |
+| 33 | Resting, never needy | Ten quiet minutes | Relaxed eyes; any touch, typing or voice wakes it. No badges, no prompts |
+
+Idea 11 (look at the window being acted on) moves to Wave 3, because it needs the target window's
+screen position from the Windows helper.
+
+Every Wave 2 signal is read on the PC; nothing new leaves the device.

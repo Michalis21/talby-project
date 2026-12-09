@@ -58,6 +58,7 @@ function updateWelcomePreferences(onboarding){
   $('voice-invitation').classList.toggle('secondary-button',Boolean(textFirst));
   $('voice-invitation').classList.toggle('primary-button',!textFirst);
 }
+function greetingFor(date){const h=date.getHours();return h>=5&&h<12?'Good morning':h>=12&&h<18?'Good afternoon':h>=18&&h<23?'Good evening':'Hello';}
 function updateChatOpening(next){
   const line=$('welcome-line'),opening=$('thread-opening');
   const onboarding=next.personal?.onboarding;
@@ -71,8 +72,9 @@ function updateChatOpening(next){
     setText(line,copy);setText(opening,copy);line.dataset.chat=openingKey;
   }
   updateWelcomePreferences(onboarding);
-  const name=next.account?.signedIn&&next.account.displayName?.trim().split(/\s+/u)[0];
-  setText($('chat-welcome-title'),name?`Hello, ${name}.`:'');$('chat-welcome-title').hidden=!name;
+  // The name chosen in the first run wins over the account name; the greeting follows the clock.
+  const name=(onboarding?.name||'').trim()||(next.account?.signedIn&&next.account.displayName?.trim().split(/\s+/u)[0])||'';
+  setText($('chat-welcome-title'),name?`${greetingFor(new Date())}, ${name}.`:'');$('chat-welcome-title').hidden=!name;
   setText(line,shortcutKeys()?`Press ${shortcutKeys()} to talk, or type below.`:next.native?'Use the microphone button to talk, or type below.':'Type below. Talking needs the Windows app.');
   opening.hidden=!next.messages.length;
 }

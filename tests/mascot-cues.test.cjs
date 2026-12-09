@@ -56,3 +56,45 @@ test('cues load before the motion clock in the window and the pill, and the glow
   // Calm mode returns before any cue plays.
   assert.match(motion,/if\(calm\(\)\)return cues;/);
 });
+
+test('wave 2: puzzled on voice trouble, aha when a word is learned, wince on undo, relief after a long task',()=>{
+  const {RELIEF_MS}=require('../src/ui/mascot-cues.js');
+  assert.deepEqual(derive(S('idle'),S('idle',{voice:{notice:'I didn’t catch that.'}})),['puzzled']);
+  assert.deepEqual(derive(S('idle',{voice:{notice:'I didn’t catch that.'}}),S('idle',{voice:{notice:'I didn’t catch that.'}})),[]);
+  const dict=n=>({dictation:{dictionary:Array.from({length:n},(_,i)=>({write:'w'+i}))}});
+  assert.deepEqual(derive(S('idle',dict(2)),S('idle',dict(3))),['aha']);
+  assert.deepEqual(derive(S('idle',dict(3)),S('idle',dict(2))),[],'forgetting a word is not a discovery');
+  const undo={messages:[{role:'assistant',id:'u1',kind:'undo',doneMs:200,status:'success'}]};
+  assert.deepEqual(derive(S('thinking'),S('success',undo)),['ripple','wince']);
+  // Relief: the reply took RELIEF_MS or longer; measured from doneMs, else from when work started.
+  assert.deepEqual(derive(S('executing'),S('success',reply('r1',RELIEF_MS+100))),['ripple','relief']);
+  const start=summary({active:'c1'},'executing',1000);derive(S('idle'),start);
+  const end=summary({active:'c1',messages:[{role:'assistant',id:'r2',status:'success'}]},'success',1000+RELIEF_MS+1);
+  assert.deepEqual(derive(start,end),['ripple','relief']);
+});
+
+test('mood follows real results and tone follows the personalization choice',()=>{
+  const {moodOf,TONES}=require('../src/ui/mascot-cues.js');
+  const msgs=(ok,bad)=>[...Array(ok).fill({role:'assistant',status:'success'}),...Array(bad).fill({role:'assistant',kind:'error'})];
+  assert.equal(moodOf(msgs(10,0)),1);assert.equal(moodOf(msgs(5,5)),0);assert.equal(moodOf(msgs(1,1)),.5,'too few replies to judge');
+  assert.ok(moodOf(msgs(18,2))>.7);
+  assert.deepEqual(S('idle',{personal:{onboarding:{complete:true,style:'calm'}}}).tone,TONES.calm);
+  assert.deepEqual(S('idle',{personal:{onboarding:{complete:false,style:'calm'}}}).tone,{pace:1,size:1});
+  assert.ok(TONES.calm.pace<1&&TONES.direct.pace>1);
+});
+
+test('the welcome line greets by the first-run name with the time of day',()=>{
+  const app=fs.readFileSync(path.join(__dirname,'../src/ui/app.js'),'utf8');
+  assert.match(app,/onboarding\?\.name\|\|''\)\.trim\(\)\|\|/);
+  const greetingFor=new Function('date',app.match(/function greetingFor\(date\)\{([^\n]*)\}\n/)[1]);
+  const at=h=>greetingFor(new Date(2026,11,9,h));
+  assert.equal(at(8),'Good morning');assert.equal(at(14),'Good afternoon');assert.equal(at(20),'Good evening');assert.equal(at(2),'Hello');
+});
+
+test('turtle markup carries no inline styles, which the strict CSP would block',()=>{
+  const src=fs.readFileSync(path.join(__dirname,'../src/ui/mascot.js'),'utf8');
+  assert.doesNotMatch(src,/style="/);
+  const css=fs.readFileSync(path.join(__dirname,'../src/ui/mascot-motion.css'),'utf8');
+  for(const tc of new Set(src.match(/data-tc="[a-z-]+"/g)))assert.ok(css.includes(`.turtle-svg [${tc}]`),tc);
+  for(const page of ['index.html','pill.html'])assert.match(fs.readFileSync(path.join(__dirname,'../src/ui',page),'utf8'),/style-src 'self'[;"]/);
+});

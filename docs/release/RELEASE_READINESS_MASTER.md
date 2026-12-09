@@ -1,26 +1,26 @@
 # Talby release-readiness master register
 
-Single source of truth for release readiness. Re-scored 09 December 2026 against Round 29: turtle Wave 1. The CSV next to this file holds the same rows for sorting.
+Single source of truth for release readiness. Re-scored 09 December 2026 against Round 30: turtle Wave 2 + CSP colour fix. The CSV next to this file holds the same rows for sorting.
 
-**360 items.** Verified: 241, Implemented: 76, In progress: 6, Not started: 5, Blocked: 32.
+**361 items.** Verified: 241, Implemented: 77, In progress: 6, Not started: 5, Blocked: 32.
 
 **Readiness score:** 82% overall, 87% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 31, of which Blocked 9 (owner or guardian actions).
 
-**Proven (Verified only):** 67% (241 of 360) overall, 75% (95 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 74% (241 of 326) overall, 83% (95 of 115) for P0.
+**Proven (Verified only):** 67% (241 of 361) overall, 75% (95 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 74% (241 of 327) overall, 83% (95 of 115) for P0.
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
 | P0 | 95 | 19 | 3 | 0 | 9 |
-| P1 | 115 | 38 | 3 | 2 | 4 |
+| P1 | 115 | 39 | 3 | 2 | 4 |
 | P2 | 31 | 19 | 0 | 3 | 19 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
 
 Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.
 
-## Changes in this re-score (Round 29: turtle Wave 1)
+## Changes in this re-score (Round 30: turtle Wave 2 + CSP colour fix)
 
-- CAT-A213: new → Implemented
+- CAT-A214: new → Implemented
 
 ## Next steps (handoff, 8 Dec 2026)
 
@@ -570,3 +570,9 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
 | CAT-A213 | Cues only from real events (mascot-cues.js): eye contact when listening starts, a head tilt on spoken questions, a nod when the live intent chip appears, a wind-up before acting, a gentle startle on errors, chin-up pride when a reply lands under 1 s, a ripple through the glow when a reply completes; thinking glances up and aside; natural blinks (2.5–7 s, some double, slow at rest); follow-through springs; the glow breathes on the turtle's 6.2 s clock. Motion clock sleeps once settled | P2 | Implemented | src/ui/mascot-cues.js, mascot-motion.js, glow.css; tests/mascot-cues.test.cjs (6); ui-tour 83/83, interface 35/35, pill 63/63, DPI 27/27, studio 5/5; style writes -13%, style time -12%, 60 fps, rest ~0.1% main thread (docs/release/MASCOT_DESIGN.md) |  | Lovability needs real tester sessions; measured in software rendering only | Low |
+
+## UX: Turtle knows you (Wave 2) and its colours render again
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A214 | Fixed: the turtle's colours were inline style attributes that the strict CSP blocked since 8 Dec (26 violations in the window, 15 in the pill, the turtle drew only its eye); now data-tc hooks in mascot-motion.css, 0 violations. Wave 2: greets you by your first-run name with the time of day, mood from the last 20 real results, tone-matched pace, puzzled on voice trouble, aha when a word is learned, wince on undo, relief after 5 s+ tasks, late-night yawn, stretch after 2 h, tired on low battery, resting eyes after 10 quiet minutes, tap to pet / triple tap to duck | P1 | Implemented | src/ui/mascot.js, mascot-motion.css, mascot-motion.js, mascot-cues.js, app.js; tests/mascot-cues.test.cjs (10); ui-tour 83/83, interface 35/35, pill 63/63, DPI 27/27, studio 5/5, image 6/6; pose sheet /mnt/project-files/talby/turtle-reactions.png |  | Software rendering only; lovability needs real testers | Low |

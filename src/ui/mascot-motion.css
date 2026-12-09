@@ -12,6 +12,19 @@
 .motion-ready[data-state=success] .turtle-sparkles{transform-origin:60px 42px;transform:scale(calc(1 + var(--t-spark,0)*.2));opacity:calc(.45 + var(--t-spark,0)*.55)}
 .motion-ready .turtle-blush{opacity:calc(.65 + var(--t-shell,0)*.3)}
 @media(prefers-reduced-motion:reduce){.motion-ready .turtle-body,.motion-ready .turtle-head,.motion-ready .eye-normal,.motion-ready .leg-front,.motion-ready .leg-back,.motion-ready .leg-far{transform:none!important}}
+/* Turtle colours. They used to be inline style attributes, which the window's Content-Security-Policy
+   (style-src 'self') blocks, so the turtle drew without its shell and skin. Classes keep the CSP strict. */
+.turtle-svg [data-tc="tc-skin"]{fill:var(--turtle-skin,#dfe5cf)}
+.turtle-svg [data-tc="tc-skin-shade"]{fill:var(--turtle-skin-shade,#afbf9f)}
+.turtle-svg [data-tc="tc-shell-rim"]{fill:var(--turtle-shell-rim,#d3dcc2)}
+.turtle-svg [data-tc="tc-shell"]{fill:var(--turtle-shell,#2b4d38)}
+.turtle-svg [data-tc="tc-stroke-shell-line"]{stroke:var(--turtle-shell-line,#9fbe9c)}
+.turtle-svg [data-tc="tc-head"]{fill:var(--turtle-head,#e6ebd7)}
+.turtle-svg [data-tc="tc-chin"]{fill:var(--turtle-chin,#c3cfb0)}
+.turtle-svg [data-tc="tc-ink"]{fill:var(--turtle-ink,#15281e)}
+.turtle-svg [data-tc="tc-stroke-ink"]{stroke:var(--turtle-ink,#15281e)}
+.turtle-svg [data-tc="tc-blush"]{fill:var(--turtle-blush,#e6b4a2)}
+.turtle-svg [data-tc="tc-skin-light"]{fill:var(--turtle-skin,#f3efe2)}
 /* Turtle colours follow the Organic palette (paper skin, forest shell, sage shading), set in mascot.js
    as custom properties, so a theme can recolour the turtle without new art. */
 @media (forced-colors:active){.turtle-svg{--turtle-skin:Canvas;--turtle-skin-shade:GrayText;--turtle-shell-rim:Canvas;--turtle-shell:CanvasText;--turtle-shell-line:Canvas;--turtle-head:Canvas;--turtle-chin:GrayText;--turtle-ink:CanvasText;--turtle-blush:GrayText}}
