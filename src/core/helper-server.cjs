@@ -32,6 +32,9 @@ class HelperServer {
   // An idle helper must not keep Talby (or a test run) from exiting; a busy one must.
   #hold(on){const child=this.child;if(!child)return;for(const handle of [child,child.stdin,child.stdout,child.stderr])try{on?handle?.ref?.():handle?.unref?.();}catch{}}
   #idle(){this.#hold(false);clearTimeout(this.idleTimer);this.idleTimer=setTimeout(()=>this.stop(),this.idleMs);this.idleTimer.unref?.();}
+  // Start the helper ahead of a likely request (someone began speaking), so the first action of a
+  // session doesn't pay start-up either. No-op if it is already running or busy; never throws.
+  prestart(){if(this.child||this.busy)return false;try{this.#start();this.#idle();return true;}catch{return false;}}
   // Resolves with the helper's parsed reply, or null when the server is busy (use a one-shot helper).
   // started(): called once the request is written, so callers know it may have run.
   request(packet,{timeout,signal,started}={}){

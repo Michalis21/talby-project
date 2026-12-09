@@ -96,6 +96,12 @@ class WindowsApps {
     return this.helperChecked;
   }
 
+  prestart(){
+    if(!this.serve||this.platform!=='win32')return;
+    const binary=path.resolve(this.resources,helperEntry.path);
+    this.#checkHelper(binary).then(()=>HelperServer.shared(binary,this.spawnProcess).prestart()).catch(()=>{});
+  }
+
   async packet(request,signal,beforeSend){
     const binary=path.resolve(this.resources,helperEntry.path);
     await this.#checkHelper(binary);

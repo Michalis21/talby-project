@@ -37,7 +37,10 @@ async function main(){
   for(const [name,file,manifestFile] of [['system helper served','TalbySystemHost.exe','system-host-manifest.json'],['desktop helper served','TalbyDesktopHost.exe','desktop-host-manifest.json']]){
     const binary=path.join(root,'desktop','native-host',file);const manifest=JSON.parse(fs.readFileSync(path.join(root,'src',manifestFile),'utf8'));
     if(fs.existsSync(binary)&&manifest.serve===true){const {HelperServer}=require(path.join(root,'src/core/helper-server.cjs'));const server=new HelperServer({binary,spawnProcess:spawn});
-      try{out[name]=await series(name,async()=>{const t=performance.now();const reply=await server.request({action:'version'},{timeout:20000});return {ms:performance.now()-t,ok:reply?.ok===true};},8);}finally{server.stop();}}}
+      try{out[name]=await series(name,async()=>{const t=performance.now();const reply=await server.request({action:'version'},{timeout:20000});return {ms:performance.now()-t,ok:reply?.ok===true};},8);}finally{server.stop();}
+      // Started while the person is still speaking (Talby does this on capture start): the first request no longer pays start-up.
+      const early=new HelperServer({binary,spawnProcess:spawn});
+      try{early.prestart();await new Promise(r=>setTimeout(r,800));const t=performance.now();const reply=await early.request({action:'version'},{timeout:20000});out[name+' prestarted']={label:name+' prestarted',firstMs:Math.round(performance.now()-t),ok:reply?.ok===true};}finally{early.stop();}}}
   // 2. PowerShell: a cold start per request versus Talby's warm spare.
   const run=promisify(execFile),script=Buffer.from('exit 0','utf16le').toString('base64'),args=['-NoProfile','-NonInteractive','-EncodedCommand',script];
   out.powershellCold=await series('cold PowerShell',async()=>{const t=performance.now();await run(powershell,args,{windowsHide:true});return {ms:performance.now()-t};},4);
@@ -74,7 +77,7 @@ main().catch(error=>{out.error=error.message;}).finally(()=>{
   const row=s=>s?`first ${s.firstMs} ms · then p50 ${s.warmP50Ms} ms · max ${s.maxMs} ms${s.ok?'':' · FAILED'}`:'not measured';
   const lines=['## Real Windows timings','',
     `- Desktop helper round trip: ${row(out['desktop helper'])}`,`- System helper round trip: ${row(out['system helper'])}`,
-    `- System helper kept running (--serve): ${row(out['system helper served'])}`,`- Desktop helper kept running (--serve): ${row(out['desktop helper served'])}`,
+    `- System helper kept running (--serve): ${row(out['system helper served'])}`,`- Desktop helper kept running (--serve): ${row(out['desktop helper served'])}`,`- First request when the helper was started during speech: system ${out['system helper served prestarted']?.firstMs??'n/a'} ms, desktop ${out['desktop helper served prestarted']?.firstMs??'n/a'} ms`,
     `- PowerShell per request: cold ${row(out.powershellCold)}; warm spare ${row(out.powershellWarm)}`,
     ...Object.entries(out.openApp||{}).map(([t,r])=>`- Open ${t} (prepare + open + window check): ${r.map(x=>x.error?`error after ${x.ms} ms (window appeared ${x.windowAppearedAfterMs===null?'never within 30 s':'at '+x.windowAppearedAfterMs+' ms'}): `+x.error:`${x.ms} ms (prepare ${x.prepareMs} ms)`).join(' → ')}`)];
   if(out.error)lines.push('','Error: '+out.error);

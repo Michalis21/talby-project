@@ -1601,7 +1601,7 @@ function audioEvent(event){
     if(['empty','capture-error','error'].includes(event.type)||event.type==='status'&&['off','error','reconnecting'].includes(event.state)){endDictationContext(dictation.current);dictation.cancel();}
   }
   if(event.type==='wake'){activate(false);return;}
-  if(event.type==='capture-started'||event.type==='capture-resumed'){voicePhase='capturing';if(!runtime.controller)runtime.set('listening','I’m listening…');broadcast();return;}
+  if(event.type==='capture-started'||event.type==='capture-resumed'){voicePhase='capturing';/* speech takes a second or more: start the Windows helpers now so the action doesn't wait for them */try{systemHost?.prestart?.();windowsApps?.prestart?.();}catch{}if(!runtime.controller)runtime.set('listening','I’m listening…');broadcast();return;}
   if(event.type==='review'){voicePhase='review';voicePreview={id:event.id,text:event.text,originalText:event.original_text||event.text,language:event.language,reason:event.review_reason,alternative:event.alternative||null};if(!runtime.controller)runtime.set('idle',event.review_reason==='language-conflict'?(db.settings.interfaceLanguage==='el'?'Δεν είμαι σίγουρος για τη γλώσσα. Έλεγξε τη μεταγραφή ή μίλησε ξανά.':'The speech language is uncertain. Review the words or speak again.'):'Check the captured words before sending.');showPill();broadcast();scheduleVoiceDrain();return;}
   if(event.type==='capture-error'){addMessage('assistant',event.message,'error');showPill();voicePhase='wake';mic.level=0;if(!runtime.controller)runtime.set('error',event.message);broadcast();scheduleVoiceDrain();return;}
   if(event.type==='transcript'){

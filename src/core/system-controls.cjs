@@ -172,6 +172,7 @@ class SystemHost {
     this.warm=true;throw Object.assign(new Error(e.message),{code:typeof e.code==='string'&&/^[a-z_]{1,40}$/.test(e.code)?e.code:'unavailable',mayHaveRun:e.mayHaveRun===true,notStarted:e.mayHaveRun!==true});
   }
   stop(){this.server?.stop();}
+  prestart(){if(!this.available||!this.server)return;this.#verify().then(()=>this.server?.prestart()).catch(()=>{});}
   get available(){return this.platform==='win32'&&this.arch==='x64'&&!!this.manifest;}
   async #verify(){
     if(!this.available)throw Object.assign(new Error('Quick computer controls need Talby on 64-bit Windows.'),{notStarted:true});

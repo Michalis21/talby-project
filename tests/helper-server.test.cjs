@@ -101,3 +101,16 @@ test('window access uses the kept-running helper and keeps error truth',{skip:pr
   await bridge.disable();await bridge.enable();
   assert.deepEqual(spawned,[['--serve']],'one helper process served both enables');
 });
+
+test('prestart runs the helper ahead of the first request, once',async t=>{
+  const {server,spawned}=make();t.after(()=>server.stop());
+  assert.equal(server.prestart(),true);assert.equal(server.prestart(),false,'already running');
+  const reply=await server.request({action:'version'},{timeout:5000});
+  assert.equal(spawned.length,1);assert.equal(reply.data.served,1);
+});
+
+test('SystemHost.prestart is a no-op off Windows and never throws',()=>{
+  const {SystemHost}=require('../src/core/system-controls.cjs');
+  const host=new SystemHost({resources:'r',manifest:{protocol:1,serve:true},platform:'linux',arch:'x64'});
+  assert.doesNotThrow(()=>host.prestart());assert.equal(host.server.child,null);
+});
