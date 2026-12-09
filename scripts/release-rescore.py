@@ -4,6 +4,7 @@ import csv,sys,collections,datetime
 CSV,MD,LABEL=sys.argv[1:4]
 BASE=sys.argv[4] if len(sys.argv)>4 else None  # optional earlier CSV to list status changes against
 OVR={ # id: (status, evidence)
+  'CAT-A211': ('Verified', 'All 15 CI jobs green on 756f6a7 (glow + cinematic first run: Windows smoke, Electron studio/DPI/text-size, rendered UI)'),
   'CAT-A210': ('Verified', 'All 15 CI jobs green on f489dc8 (Windows smoke, Electron studio/DPI/text-size with the new first run)'),
   'CAT-A208': ('Verified', 'All 15 CI jobs green on 25775d1 (Windows smoke, rendered UI + Electron: 12 controls, Ctrl+K, focus mode)'),
   'CAT-A209': ('Verified', 'All 15 CI jobs green on 25775d1 (night axe check, answer-first figure, light language)'),
