@@ -78,6 +78,32 @@ function researchPrompt(a,sources){
       :`Write a short research brief on "${a.topic}": 4 to 7 sentences or bullet points covering the key facts.`;
   return `${task} Use only the numbered sources below and cite them like [1] or [2] after each fact. If the sources don't cover something, say so plainly. Don't add a source list; it is added for you. ${dataRule('sources')}\n\nSources:\n${list}`;
 }
+// On-device AI takes at most 8 KB per question, and every source sentence it reads costs time on a
+// laptop processor. Sources are cut to the sentences that best match the topic (each keeps its opening
+// sentence and its original order) until the whole prompt fits the budget, so the AI always gets the
+// most relevant facts and starts writing sooner.
+const PROMPT_BUDGET=6800;
+const STOP=new Set(['the','a','an','of','and','or','in','on','for','to','is','are','about','with','what','how','market','history']);
+function fitSources(a,sources,budget=PROMPT_BUDGET){
+  if(Buffer.byteLength(researchPrompt(a,sources))<=budget)return sources;
+  const words=fold(a.topic).split(/[^a-z0-9α-ω]+/).filter(w=>w.length>2&&!STOP.has(w));
+  const split=t=>t.match(/[^.!?]+[.!?]+(?:\s|$)|[^.!?]+$/g)||[t];
+  const ranked=sources.map(src=>split(src.extract).map((text,i)=>{const f=fold(text);const hits=words.filter(w=>f.includes(w)).length;return {text,i,score:i===0?1e6:hits*10-i*0.01};}));
+  // Grow every source together, best sentences first, until the next sentence would not fit.
+  const keep=ranked.map(list=>new Set(list.length?[0]:[]));const order=ranked.map(list=>[...list].sort((x,y)=>y.score-x.score).filter(x=>x.i!==0));
+  const build=()=>sources.map((src,k)=>({...src,extract:ranked[k].filter(x=>keep[k].has(x.i)).map(x=>x.text.trim()).join(' ')}));
+  let current=build();
+  while(Buffer.byteLength(researchPrompt(a,current))>budget&&current.some(s=>s.extract.length>200)){
+    // Even the opening sentences are too long: shorten the longest source.
+    const k=current.reduce((m,s,i)=>s.extract.length>current[m].extract.length?i:m,0);current[k]={...current[k],extract:current[k].extract.slice(0,Math.floor(current[k].extract.length*0.8)).replace(/\s\S*$/,'')+'…'};
+  }
+  if(Buffer.byteLength(researchPrompt(a,current))>budget)return current;
+  for(let progress=true;progress;){progress=false;
+    for(let k=0;k<sources.length;k++){const next=order[k].find(x=>!keep[k].has(x.i));if(!next)continue;keep[k].add(next.i);const trial=build();
+      if(Buffer.byteLength(researchPrompt(a,trial))<=budget){current=trial;progress=true;}else{keep[k].delete(next.i);order[k]=order[k].filter(x=>x!==next);progress=progress||order[k].some(x=>!keep[k].has(x.i));}}
+  }
+  return current;
+}
 const sourceList=sources=>'Sources:\n'+sources.map(s=>`[${s.n}] ${s.title} — ${s.url}`).join('\n');
 const firstSentences=(text,max=2)=>(text.match(/[^.!?]+[.!?]+(?:\s|$)/g)||[text]).slice(0,max).join('').trim();
 
@@ -92,7 +118,7 @@ async function runResearch(action,{fetch:fetchFn,ask,signal,saveReport,now=new D
   signal?.throwIfAborted();
   let written=null;
   if(typeof ask==='function'){
-    try{written=await ask(researchPrompt(a,sources),{signal});}catch(error){if(signal?.aborted)throw error;written=null;}
+    try{written=await ask(researchPrompt(a,fitSources(a,sources)),{signal});}catch(error){if(signal?.aborted)throw error;written=null;}
   }
   const cited=typeof written==='string'&&/\[\d\]/.test(written)?written.trim():null;
   if(report)return saveResearchReport(a,sources,cited,{saveReport,now});
@@ -122,4 +148,4 @@ async function saveResearchReport(a,sources,cited,{saveReport,now}){
   return {message:`Saved your report on “${a.topic}” to Documents › Talby reports › ${saved.name} (${words} words, ${sources.length} sources${cited?'':', without AI'}).\n\n${markdown}`,kind:'research',evidence:{state:'verified',method:'wikipedia-sources'}};
 }
 
-module.exports={safeFileName,reportMarkdown,parseResearchCommand,validateResearchStep,findSources,researchPrompt,runResearch,UA};
+module.exports={fitSources,PROMPT_BUDGET,safeFileName,reportMarkdown,parseResearchCommand,validateResearchStep,findSources,researchPrompt,runResearch,UA};

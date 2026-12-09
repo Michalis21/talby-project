@@ -948,7 +948,7 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
     if(intent.type==='define'){runtime.set('executing','Looking it up…');
       return runDefine(intent,{fetch:(url,options)=>net.fetch(url,options),signal,ask:async(prompt,{signal})=>{
         if(normalizeMode(db.settings.routeMode)!=='local'&&freeCloud?.usable()===true){try{return (await freeCloud.ask(prompt,[],signal)).answer;}catch(error){if(signal.aborted)throw error;}}
-        if(localEngine()?.installed()===true){const answer=await localEngine().ask(prompt,[],signal,{},()=>{});noteLocalUse();return answer;}
+        if(localEngine()?.installed()===true){let shown=0;const label=intent.mode==='report'?'Writing your report':'Writing your brief';const answer=await localEngine().ask(prompt,[],signal,{},text=>{const words=String(text).split(/\s+/).filter(Boolean).length;if(words-shown>=15){shown=words;runtime.set('executing',`${label}… ${words} words so far`);}});noteLocalUse();return answer;}
         return null;}});}
     // "Research A and B, compare them, and prepare a document": sources for every workstream at once, one cited file.
     if(intent.type==='workstreams')return runWorkstreams(intent,{fetch:(url,options)=>net.fetch(url,options),signal,progress:text=>runtime.set('executing',text),save:saveDeliverable,ask:askOwnAI});
@@ -2362,9 +2362,9 @@ app.whenReady().then(async()=>{
           /^2 pages you visited .* match “electron”/.test(history)&&/\]\(https:\/\/www\.electronjs\.org\/blog\/electron-45-0\)/.test(history)&&/\]\(https:\/\/www\.electronjs\.org\/docs\/latest\/api\/browser-window\)/.test(history)&&!/open-meteo/.test(history));
         assert('“Find my saved design references” searches real Chrome bookmarks, folders included, and opens nothing (CAT-A120) · '+(marks.split('\n')[0]||'').slice(0,90),
           /^One bookmark matches “design references”/.test(marks)&&marks.includes('typescale.com · Design')&&!/pasta/i.test(marks));}
-      {await command('Research the electric scooter market and produce a detailed report with evidence');const said=currentChat().messages.at(-1).text,name=/Talby reports › ([^(]+?\.md) \(/.exec(said)?.[1];
+      {const begun=performance.now();await command('Research the electric scooter market and produce a detailed report with evidence');const took=((performance.now()-begun)/1000).toFixed(1);const said=currentChat().messages.at(-1).text,name=/Talby reports › ([^(]+?\.md) \(/.exec(said)?.[1];
         let saved='';try{saved=fs.readFileSync(path.join(app.getPath('userData'),'smoke-reports',name||'-'),'utf8');}catch{}
-        assert('“Research the electric scooter market and produce a detailed report with evidence” saves a cited report on that market from live Wikipedia sources (CAT-A184) · '+said.split('\n')[0].slice(0,120),
+        assert('“Research the electric scooter market and produce a detailed report with evidence” saves a cited report on that market from live Wikipedia sources (CAT-A184) · '+took+' s · '+(/without AI/.test(said.split('\n')[0])?'without AI':'AI-written')+' · '+said.split('\n')[0].slice(0,120),
           !!name&&/electric scooter/i.test(said.split('\n')[0])&&/\[1\]/.test(saved)&&/^1\. \[[^\]]+\]\(https:\/\/en\.wikipedia\.org\/wiki\/[^)\s]+\)/m.test(saved));}
       {await command('How much battery do I have?');const said=currentChat().messages.at(-1).text;
         assert('“How much battery do I have?” answers from Windows’ own power status (CAT-A039) · '+said.slice(0,100),/^This computer has no battery|^Windows did not report a battery level|\d{1,3}%/.test(said));}
