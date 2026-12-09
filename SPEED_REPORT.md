@@ -84,3 +84,7 @@ Windows and voice: first passing runs on 8 Dec 15:00 UTC (none passed on 7 Dec) 
 | Push-to-talk visible feedback | 9 ms | 11 ms | same, under the 150 ms target |
 
 The window-action and system-control gains come from the system helper staying alive between requests (`src/core/helper-server.cjs`); the voice gain from English decoding without a language pass and dropping the pause probe; the AI gain from the prompt and generation changes of 8–9 Dec.
+
+## In progress (9 Dec night)
+
+The window helper (app checks, window access, "click by name") now also stays running between requests, as the system helper already did. The helper build on Windows checked serve mode (two requests in, two replies out) before recording it. The before/after round-trip numbers will be added here from the next Windows latency run; until then this change is not counted as faster.
