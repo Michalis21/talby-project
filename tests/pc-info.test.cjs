@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test');const assert=require('node:assert/strict');
-const {parsePcInfo,runPcInfo,windowsName,localAddresses,duration,checkInternet,CONNECT_TEST}=require('../src/core/pc-info.cjs');
+const {topMemory,parsePcInfo,runPcInfo,windowsName,localAddresses,duration,checkInternet,CONNECT_TEST}=require('../src/core/pc-info.cjs');
 const {parseIntent}=require('../src/core/intent.cjs');
 const fakeOs=(over={})=>({platform:()=>'win32',release:()=>'10.0.22631',version:()=>'Windows 10 Pro',type:()=>'Windows_NT',hostname:()=>'ANNA-LAPTOP',uptime:()=>3*86400+7200,
   totalmem:()=>16*1073741824,freemem:()=>4*1073741824,cpus:()=>Array.from({length:8},()=>({model:'Intel(R) Core(TM) i7-1165G7 @ 2.80GHz',times:{user:100,nice:0,sys:0,idle:900,irq:0}})),
@@ -59,4 +59,12 @@ test('“Sign out” is a power action that always asks first and never forces a
   for(const t of ['Log me out','Sign out','Sign out of Windows','Log off'])assert.deepEqual(parseIntent(t),{type:'power',op:'signout'},t);
   assert.deepEqual(e.powerArgs({type:'power',op:'signout'}),['/l']);
   assert.match(e.powerMessage({type:'power',op:'signout'}),/ask before closing apps with unsaved work/);
+});
+test('“Why is my PC slow?” names the apps holding memory from Windows’ own process list, adding up each app and leaving Windows services out',async()=>{
+  const csv=['"chrome.exe","100","Console","1","1,200,000 K"','"chrome.exe","101","Console","1","2,000,000 K"','"svchost.exe","4","Services","0","900,000 K"','"Memory Compression","5","Services","0","1,500,000 K"','"Teams.exe","7","Console","1","700,000 K"','"notepad.exe","9","Console","1","20,000 K"'].join('\r\n');
+  const top=topMemory(csv);assert.deepEqual(top.map(t=>t.name),['Chrome','Teams','Notepad']);
+  const sleep=async()=>{};let asked;
+  const h=(await runPcInfo('health',{os:fakeOs({freemem:()=>1073741824}),sleep,run:async(file,args)=>{asked=[file,...args].join(' ');return csv;}})).message;
+  assert.equal(asked,'tasklist.exe /fo csv /nh');assert.match(h,/Using the most memory: Chrome 3\.1 GB, Teams 684 MB/);assert.match(h,/Chrome holds 3\.1 GB of it\. Say “Close Chrome”/);
+  const quiet=(await runPcInfo('health',{os:fakeOs(),sleep,run:async()=>{throw new Error('no tasklist');}})).message;assert.doesNotMatch(quiet,/Using the most memory/);
 });

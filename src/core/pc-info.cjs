@@ -70,6 +70,15 @@ function runTool(file,args,{signal,timeout=8000}={}){
   const exe=path.join(process.env.SystemRoot||'C:\\Windows','System32',file);
   return new Promise((resolve,reject)=>{execFile(exe,args,{timeout,signal,windowsHide:true,shell:false,maxBuffer:4*1024*1024},(error,stdout)=>error?reject(error):resolve(String(stdout)));});
 }
+// "Why is my PC slow?" names the apps holding the memory, from Windows' own process list (tasklist, built in).
+// Processes of one app are added together; Windows' own services are left out because closing them is not the fix.
+const FRIENDLY={chrome:'Chrome',msedge:'Edge',firefox:'Firefox',brave:'Brave',opera:'Opera','ms-teams':'Teams',teams:'Teams',code:'VS Code',outlook:'Outlook',olk:'Outlook',winword:'Word',excel:'Excel',powerpnt:'PowerPoint',spotify:'Spotify',discord:'Discord',slack:'Slack',zoom:'Zoom',steam:'Steam',explorer:'File Explorer',photoshop:'Photoshop',figma:'Figma',notion:'Notion',onedrive:'OneDrive',whatsapp:'WhatsApp',obs64:'OBS'};
+const SYSTEM_PROCS=new Set(['system','system idle process','registry','memory compression','svchost','csrss','smss','wininit','winlogon','services','lsass','dwm','fontdrvhost','sihost','ctfmon','taskhostw','runtimebroker','searchhost','startmenuexperiencehost','textinputhost','shellexperiencehost','msmpeng','nissrv','securityhealthservice','spoolsv','audiodg','conhost','dllhost','wmiprvse','tasklist','smartscreen','lsaiso','wudfhost','unsecapp','searchindexer','widgets','widgetservice','phoneexperiencehost','gamebar','crashpad_handler','talby','talbysystemhost','talbydesktophost']);
+function topMemory(csv,limit=3){
+  const sum=new Map();
+  for(const line of String(csv).split(/\r?\n/)){const cols=line.match(/"([^"]*)"/g);if(!cols||cols.length<5)continue;const name=cols[0].slice(1,-1).replace(/\.exe$/i,''),kb=+cols[4].slice(1,-1).replace(/[^\d]/g,'');if(!name||!Number.isFinite(kb))continue;const key=name.toLowerCase();if(SYSTEM_PROCS.has(key))continue;const label=FRIENDLY[key]||name.charAt(0).toUpperCase()+name.slice(1);sum.set(label,(sum.get(label)||0)+kb*1024);}
+  return [...sum].map(([name,bytes])=>({name,bytes})).sort((a,b)=>b.bytes-a.bytes).slice(0,limit);
+}
 const xmlNumber=(xml,tag)=>{const m=String(xml).match(new RegExp(`<${tag}>\\s*(\\d+)\\s*</${tag}>`));return m?+m[1]:null;};
 async function runPcInfo(control,{os=require('node:os'),fetch=globalThis.fetch,disk,signal,sleep,run=runTool,readFile=require('node:fs/promises').readFile,tempFile,displays}={}){
   const verified=()=>({state:'verified',method:'system-read-back'});
@@ -147,13 +156,14 @@ async function runPcInfo(control,{os=require('node:os'),fetch=globalThis.fetch,d
     return {message:net?'Your internet isn’t working: this PC is on a network, but Talby couldn’t reach the internet. Restarting your router usually fixes it.':'Your internet isn’t working: this PC isn’t connected to any network. Say “Turn on Wi-Fi” or check the cable.',evidence:verified('network-probe')};
   }
   if(control==='health'){
-    const total=os.totalmem(),free=os.freemem(),mem=Math.round((total-free)/total*100),busy=await cpuBusy(os,{sleep}),up=os.uptime();
+    const procs=(process.platform==='win32'||run!==runTool)?run('tasklist.exe',['/fo','csv','/nh'],{signal,timeout:4000}).then(out=>topMemory(out)).catch(error=>{if(signal?.aborted)throw error;return [];}):Promise.resolve([]);
+    const total=os.totalmem(),free=os.freemem(),mem=Math.round((total-free)/total*100),busy=await cpuBusy(os,{sleep}),up=os.uptime(),top=await procs;
     let space=null;try{space=disk?await disk():null;}catch{}
     const diskPct=space&&space.total>0?Math.round(space.free/space.total*100):null;
-    const lines=[`Processor: ${busy===null?'not reported':busy+'% busy'}`,`Memory: ${mem}% in use (${gigabytes(free)} free of ${gigabytes(total)})`,...(diskPct===null?[]:[`Disk: ${diskPct}% free`]),`On for ${duration(up)}`];
+    const lines=[`Processor: ${busy===null?'not reported':busy+'% busy'}`,`Memory: ${mem}% in use (${gigabytes(free)} free of ${gigabytes(total)})`,...(top.length?[`Using the most memory: ${top.map(t=>`${t.name} ${gigabytes(t.bytes)}`).join(', ')}`]:[]),...(diskPct===null?[]:[`Disk: ${diskPct}% free`]),`On for ${duration(up)}`];
     const tips=[];
     if(busy!==null&&busy>=85)tips.push('The processor is very busy. Open Task Manager (say “Open Task Manager”) to see which app is using it.');
-    if(mem>=85)tips.push('Memory is nearly full. Closing browser tabs and apps you aren’t using frees it fastest.');
+    if(mem>=85)tips.push(top[0]&&top[0].bytes>=total*0.15?`Memory is nearly full, and ${top[0].name} holds ${gigabytes(top[0].bytes)} of it. Say “Close ${top[0].name}” if you’re done with it, or close tabs you aren’t using.`:'Memory is nearly full. Closing browser tabs and apps you aren’t using frees it fastest.');
     if(diskPct!==null&&diskPct<10)tips.push('The disk is nearly full, which slows Windows down. Say “Free up space” to open storage settings.');
     if(up>7*86400)tips.push(`It hasn’t restarted in ${duration(up)}. A restart clears memory and finishes updates.`);
     return {message:lines.join('\n')+'\n\n'+(tips.length?tips.join('\n'):'Nothing looks wrong right now. If one app feels slow, it may be that app; restarting it usually helps.'),evidence:verified('os-read')};
@@ -161,4 +171,4 @@ async function runPcInfo(control,{os=require('node:os'),fetch=globalThis.fetch,d
   throw new Error('This computer control is not supported.');
 }
 
-module.exports={INFO_CONTROLS,parsePcInfo,runPcInfo,windowsName,localAddresses,duration,cpuBusy,checkInternet,CONNECT_TEST};
+module.exports={topMemory,INFO_CONTROLS,parsePcInfo,runPcInfo,windowsName,localAddresses,duration,cpuBusy,checkInternet,CONNECT_TEST};
