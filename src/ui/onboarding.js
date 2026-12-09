@@ -1,7 +1,7 @@
 'use strict';
 (()=>{
   const $=id=>document.getElementById(id);
-  let latest=null,dialog=null,profile=null,draft=null,entry=true,playedIntro=false,busy=false,dismissed=null,pendingSave=null,signIn=null;
+  let stage=null,latest=null,dialog=null,profile=null,draft=null,entry=true,playedIntro=false,busy=false,dismissed=null,pendingSave=null,signIn=null;
   const stages=[
     ['How should I respond?','Choose the style you want Talby to use by default.'],
     ['What brings you here?','Pick the kinds of work you want help with.'],
@@ -36,11 +36,12 @@
     return `<figure class="onboard-preview" aria-label="Preview of Talby’s replies"><figcaption>Preview</figcaption><p class="onboard-preview-ask">${SAMPLE.question}</p><p class="onboard-preview-reply" id="onboard-preview-reply" aria-live="polite" data-style="${style}">${SAMPLE.answers[style]||SAMPLE.answers.calm}</p></figure>`;
   }
   function fields(step){
-    if(step===0)return group('style','What should working together feel like?',OPTIONS.style)+preview(draft.style)+group('appearance','Look',OPTIONS.appearance,false,latest.settings?.appearance||'system');
+    if(step===0)return group('style','What should working together feel like?',OPTIONS.style)+preview(draft.style);
     if(step===1)return group('goals','What matters most? Choose any.',OPTIONS.goals,true);
     if(step===2)return group('language','Answer language',OPTIONS.language)+group('responseLength','Answer length',OPTIONS.responseLength)+group('voice','Preferred input',OPTIONS.voice);
     if(step===3)return group('boundaries','Before acting, Talby should…',OPTIONS.boundaries);
-    return group('tools','Where would you like to begin? Optional.',OPTIONS.tools,true)+`<p class="onboard-note">Choosing a tool here doesn’t connect it or grant access: Talby asks you first. To see your calendar, paste your private calendar link into Talby any time.</p>`;
+    const access=window.TalbyAccess?`<div class="onboard-access"><p><strong>Recommended access</strong> sets up voice, window control, a folder and Chrome in one go. Windows asks you to confirm each one.</p><button type="button" class="onboard-secondary" id="onboard-access-now">Enable recommended access</button></div>`:'';
+    return access+group('tools','Where would you like to begin? Optional.',OPTIONS.tools,true)+`<p class="onboard-note">Choosing a tool here doesn’t connect it or grant access: Talby asks you first. To see your calendar, paste your private calendar link into Talby any time.</p>`;
   }
   // Appearance is a device setting, not part of the profile: it saves at once so the whole screen previews it.
   async function setAppearance(value){
@@ -50,6 +51,8 @@
   }
   // Keys 1–9 pick the matching option in the question that has focus (or the first one); Enter continues.
   function shortcut(event){
+    const cold=dialog.querySelector('.onboard-entry.cold-open:not(.intro-skipped)');
+    if(cold&&!event.altKey&&!event.ctrlKey&&!event.metaKey&&event.key!=='Tab'){$('onboard-skip')?.click();if(event.key===' '||event.key==='Enter')event.preventDefault();return;}
     if(entry||draft?.complete||busy||event.altKey||event.ctrlKey||event.metaKey||!/^[1-9]$/.test(event.key))return;
     if(event.target.matches?.('input[type=text],input:not([type]),textarea'))return;
     const set=document.activeElement?.closest?.('#onboard-form fieldset')||dialog.querySelector('#onboard-form fieldset');
@@ -59,20 +62,26 @@
   }
   function ensure(){
     if(dialog)return;
-    dialog=document.createElement('dialog');dialog.id='talby-onboarding';dialog.setAttribute('aria-labelledby','onboard-title');document.body.append(dialog);
+    dialog=document.createElement('dialog');dialog.id='talby-onboarding';dialog.setAttribute('aria-labelledby','onboard-title');
+    // The glow stays mounted across scenes so its slow motion never restarts; scenes render into the stage.
+    dialog.innerHTML='<div class="talby-glow" aria-hidden="true"><i></i><i></i><i></i></div><div class="onboard-stage"></div>';stage=dialog.lastElementChild;document.body.append(dialog);
     dialog.addEventListener('cancel',event=>{event.preventDefault();if(!busy)leave();});
     dialog.addEventListener('keydown',shortcut);
   }
   function leave(){dismissed=profile;dialog?.close();const mic=$('mic');const target=draft?.voice==='voice'&&mic&&!mic.disabled?mic:$('command');target?.focus();}
   function draw(){
     if(!dialog?.open)return;
+    // The colour arc: one value from 0 (black and silver) to 1 (the full Talby palette at the finish).
+    // CSS registers --act so every colour that reads it eases over 1.6 s between scenes.
+    const scene=entry?'intro':draft.complete?'finish':'step';
+    dialog.dataset.scene=scene;
+    dialog.style.setProperty('--act',scene==='intro'?'0':scene==='finish'?'1':String([.12,.28,.46,.64,.82][Math.min(4,draft.step)]));
     const previousStep=dialog.querySelector('.onboard-body')?.dataset.step;
     dialog.dataset.travel=previousStep!==undefined&&draft.step<Number(previousStep)?'back':'forward';
     if(entry){
       const signedIn=latest.account?.signedIn;
       const canSignIn=latest.account?.configured&&!signedIn;
-      dialog.innerHTML=`<div class="onboard-entry"><button class="onboard-skip" id="onboard-skip">Skip intro</button><button class="onboard-later" id="onboard-later">Set up later</button>
-        <talby-awakening aria-hidden="true"></talby-awakening>
+      stage.innerHTML=`<div class="onboard-entry"><button class="onboard-skip" id="onboard-skip">Skip intro</button><button class="onboard-later" id="onboard-later">Set up later</button>
         <div class="onboard-entry-copy"><img class="onboard-wordmark" src="assets/brand/talby-wordmark-black.png" alt="Talby" width="1772" height="886"><h1 id="onboard-title" tabindex="-1"></h1>
         <p>${signedIn?'Your Talby account is ready. Choose how you want to work together.':canSignIn?'Use Google to sign in, or set up a local profile on this device.':'Choose how Talby responds and when it asks before acting.'}</p>
         <div class="onboard-entry-actions">${canSignIn?'<button class="onboard-primary" id="onboard-google">Continue with Google</button>':''}
@@ -84,11 +93,13 @@
       const firstName=latest.account?.displayName?.trim().split(/\s+/u)[0];
       $('onboard-title').textContent=signedIn&&firstName?`Hey, ${firstName}.`:'Welcome to Talby.';
       const intro=dialog.querySelector('.onboard-entry'),skip=$('onboard-skip');
-      const scene=intro.querySelector('talby-awakening');
-      const stopIntro=()=>{if(!intro.isConnected)return;intro.classList.add('intro-skipped');skip.hidden=true;scene.finish?.();};
-      if(playedIntro||latest.settings?.reduceMotion||matchMedia('(prefers-reduced-motion: reduce)').matches||!scene.play)stopIntro();
+      // Cold open: black, then the glow rises and the words fade in (CSS, 2.6 s). Any key or Skip ends it.
+      let coldOpen=0;
+      const stopIntro=()=>{clearTimeout(coldOpen);if(!intro.isConnected)return;intro.classList.add('intro-skipped');skip.hidden=true;};
+      if(playedIntro||latest.settings?.reduceMotion||matchMedia('(prefers-reduced-motion: reduce)').matches)stopIntro();
       else{
-        scene.play(()=>{if(document.activeElement===skip&&!busy)$('onboard-local')?.focus();stopIntro();});
+        intro.classList.add('cold-open');
+        coldOpen=setTimeout(()=>{if(document.activeElement===skip&&!busy)$('onboard-local')?.focus();stopIntro();},2600);
       }
       playedIntro=true;
       skip.onclick=()=>{stopIntro();$('onboard-local').focus();};
@@ -117,8 +128,9 @@
     }else if(draft.complete){
       // One step instead of three: the recommended-access card covers voice, windows, a folder and Chrome.
       const nextSteps=window.TalbyAccess?'<button class="onboard-secondary" id="onboard-access">Enable recommended access</button>':'';
-      dialog.innerHTML=`<div class="onboard-finish"><h1 id="onboard-title" tabindex="-1">You’re all set.</h1><p>This is your Talby. Change any line now, or later in Personal memory.</p>
+      stage.innerHTML=`<div class="onboard-finish"><h1 id="onboard-title" tabindex="-1">You’re all set.</h1><p>This is your Talby. Change any line now, or later in Personal memory.</p>
         ${profileCard()}
+        <fieldset class="onboard-look"><legend>Look</legend><div class="onboard-look-options">${OPTIONS.appearance.map(([v,text])=>`<label><input type="radio" name="appearance" value="${v}" ${(latest.settings?.appearance||'system')===v?'checked':''}><span>${text}</span></label>`).join('')}</div></fieldset>
         <form class="onboard-try" id="onboard-try" aria-labelledby="onboard-try-title"><p class="onboard-eyebrow" id="onboard-try-title">Try it now</p>
         <div class="onboard-try-row"><input id="onboard-try-input" type="text" autocomplete="off" aria-label="Ask Talby something" placeholder="${TRY[0]}"><button class="onboard-primary" type="submit">Run</button></div>
         <div class="onboard-try-chips">${TRY.map(text=>`<button type="button" class="onboard-chip" data-try="${text}">${text}</button>`).join('')}</div>
@@ -129,10 +141,11 @@
       dialog.querySelectorAll('[data-edit-step]').forEach(button=>button.onclick=()=>save(Number(button.dataset.editStep),false));
       dialog.querySelectorAll('[data-try]').forEach(button=>button.onclick=()=>{$('onboard-try-input').value=button.dataset.try;tryIt();});
       $('onboard-try').onsubmit=event=>{event.preventDefault();tryIt();};
+      dialog.querySelector('.onboard-look').onchange=event=>setAppearance(event.target.value);
     }else{
       const step=Math.min(4,draft.step),[title,copy]=stages[step];
       const chapters=['Tone','Aims','Language','Boundaries','Your tools'],letters=['T','A','L','B','Y'];
-      dialog.innerHTML=`<div class="onboard-shell"><header><img class="onboard-signature" src="assets/brand/talby-wordmark-black.png" alt="Talby" width="1772" height="886"><button class="onboard-later" id="onboard-later">Save & finish later</button></header>
+      stage.innerHTML=`<div class="onboard-shell"><header><img class="onboard-signature" src="assets/brand/talby-wordmark-black.png" alt="Talby" width="1772" height="886"><button class="onboard-later" id="onboard-later">Save & finish later</button></header>
         <div class="onboard-body" data-step="${step}"><section class="onboard-direction">
         <span class="onboard-letter" aria-hidden="true" data-letter="${letters[step]}">${letters[step]}</span><p class="onboard-eyebrow">${chapters[step]}</p><h1 id="onboard-title" tabindex="-1">${title}</h1><p class="onboard-subtitle">${copy}</p>
         <ol class="onboard-rail" aria-label="Personalization progress">${chapters.map((label,i)=>`<li ${i===step?'aria-current="step"':''}><span class="${i<step?'done':i===step?'active':''}" aria-hidden="true">${letters[i]}</span><span class="sr-only">${label}${i<step?' complete':''}</span></li>`).join('')}</ol>
@@ -142,6 +155,7 @@
       $('onboard-form').onsubmit=event=>{event.preventDefault();save(step+1,step===4);};
       $('onboard-back').onclick=()=>step?save(step-1,false):showEntry();
       $('onboard-later').onclick=()=>save(step,false,true);
+      if($('onboard-access-now'))$('onboard-access-now').onclick=()=>window.TalbyAccess.open('recommended');
     }
     dialog.scrollTop=0;
     $('onboard-title')?.focus({preventScroll:true});

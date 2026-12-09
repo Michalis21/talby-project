@@ -55,10 +55,13 @@ async function check(name,fn){
 
     await win.waitForSelector('#talby-onboarding .onboard-finish #onboard-open');
     await check('Finish screen has dark text on a light background',async()=>{
+      await win.waitForTimeout(1800); // the 1.4 s colour bloom
       const result=await win.evaluate(()=>{
-        const lum=value=>{const [r,g,b]=value.match(/[\d.]+/g).slice(0,3).map(Number).map(c=>{c/=255;return c<=.03928?c/12.92:((c+.055)/1.055)**2.4;});return .2126*r+.7152*g+.0722*b;};
-        const finish=document.querySelector('#talby-onboarding .onboard-finish'),title=finish.querySelector('h1');
-        return {text:lum(getComputedStyle(title).color),background:lum(getComputedStyle(finish).backgroundColor)};
+        const lum=value=>{const scale=/^color\(/.test(value)?1:255; // color-mix() computes to color(srgb 0–1 …)
+          const [r,g,b]=value.match(/[\d.]+/g).slice(0,3).map(Number).map(c=>{c/=scale;return c<=.03928?c/12.92:((c+.055)/1.055)**2.4;});return .2126*r+.7152*g+.0722*b;};
+        // The finish blooms from the black stage into the app palette; the dialog itself carries the colour.
+        const dialog=document.querySelector('#talby-onboarding'),title=dialog.querySelector('.onboard-finish h1');
+        return {text:lum(getComputedStyle(title).color),background:lum(getComputedStyle(dialog).backgroundColor)};
       });
       assert.ok(result.text<.05,`title luminance ${result.text}`);
       // Talby Shore (approved 29 Nov): the finish screen is warm sand, not the old meadow picture or the dark stage.

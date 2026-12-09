@@ -40,3 +40,13 @@ Round 27, 9 December 2026. Before/after screenshots: `/mnt/project-files/talby/i
 
 - The timing badge measures the real pipeline only in the desktop app. The browser preview has no engine.
 - The competitor comparison comes from public documentation, not hands-on timing on Mike's PC (owner item A-8).
+
+## Round 28: the Talby glow and the cinematic first run (CAT-A211)
+
+Mike asked for a living light like the glow under Gemini's home screen, made Talby's own, everywhere in the app; no line drawings; and a centred, cinematic first run that starts black and silver and gains colour until the finish matches the app.
+
+- **Lines removed:** the shoreline canvas at the foot of the window (its renderer no longer runs), the squiggles under dialog titles and the setup header, the line under the setup header, the wave over empty lists, and the running squiggle while loading (now a breathing dot).
+- **The glow (`glow.css`):** three blurred-gradient layers rising from the bottom edge: a lagoon swell, a deep-sea current from the left moving against it, and a silver crest with a warm-sand edge. They drift at 21, 29 and 13 s, so the motion never repeats the same way. Only transform and opacity animate. It brightens and rises while Talby listens, thinks or works. Reduced motion keeps the light still; forced colours remove it.
+- **Colour arc:** `--act` goes 0 → .12 → .28 → .46 → .64 → .82 → 1 across the scenes. It is registered with `@property`, so the glow's colour eases from silver-grey to lagoon over 1.6 s per cut. At the finish, `--bloom` turns the black stage into the app's paper, light or night.
+- **Centred stage:** monogram, title, choices and footer sit on one axis, with the T·A·L·B·Y letters at the bottom like a film strip. Each scene rises in line by line (70 ms stagger). The cold open fades the glow up from black, then the words.
+- **Measured (headless Chromium, software rendering, 1280×800):** main window with the glow at 60 fps, p95 frame 16.8 ms. Scene cuts at 60 fps. The intro scene runs at 27 fps in software rendering with the main thread idle, so the cost is raster, not script. It must be confirmed on a real GPU before we claim it is smooth everywhere.

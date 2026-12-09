@@ -1,27 +1,26 @@
 # Talby release-readiness master register
 
-Single source of truth for release readiness. Re-scored 09 December 2026 against Round 27: first-run upgrade; Calm Talby verified. The CSV next to this file holds the same rows for sorting.
+Single source of truth for release readiness. Re-scored 09 December 2026 against Round 28: Talby glow + cinematic first run. The CSV next to this file holds the same rows for sorting.
 
-**357 items.** Verified: 239, Implemented: 75, In progress: 6, Not started: 5, Blocked: 32.
+**358 items.** Verified: 239, Implemented: 76, In progress: 6, Not started: 5, Blocked: 32.
 
 **Readiness score:** 82% overall, 87% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 31, of which Blocked 9 (owner or guardian actions).
 
-**Proven (Verified only):** 67% (239 of 357) overall, 75% (95 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 74% (239 of 323) overall, 83% (95 of 115) for P0.
+**Proven (Verified only):** 67% (239 of 358) overall, 75% (95 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 74% (239 of 324) overall, 83% (95 of 115) for P0.
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
 | P0 | 95 | 19 | 3 | 0 | 9 |
-| P1 | 113 | 39 | 3 | 2 | 4 |
+| P1 | 113 | 40 | 3 | 2 | 4 |
 | P2 | 31 | 17 | 0 | 3 | 19 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
 
 Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.
 
-## Changes in this re-score (Round 27: first-run upgrade; Calm Talby verified)
+## Changes in this re-score (Round 28: Talby glow + cinematic first run)
 
-- CAT-A208: Implemented → Verified
-- CAT-A209: Implemented → Verified
+- CAT-A211: new → Implemented
 
 ## Next steps (handoff, 8 Dec 2026)
 
@@ -553,3 +552,9 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
 | CAT-A210 | Intro and personalization upgrade: live tone preview that rewrites a sample reply per style, a Look choice (Follow Windows, Light, Night) that switches the whole app through Electron nativeTheme, Recommended defaults so Enter completes setup, 1–9 keyboard choices, a T·A·L·B·Y profile card with Change links, and a Try it now box that runs a real first command and shows its measured time; night mode fixed on every step | P1 | Implemented | src/ui/onboarding.js, intro.css, presentation.js; src/core/presentation.cjs themeSource; tests/intro.test.cjs; electron-dpi 27/27, text-size 7/7, studio 5/5; docs/release/INTRO_DESIGN.md with sources |  | Reduced motion stops the restyle fade; forced colours keep borders; every new text style grows with --refine-step | Low |
+
+## UX: Talby glow and cinematic first run
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A211 | The wavy line drawings are gone everywhere; a soft living light rises from the bottom of the window (lagoon, deep sea, silver crest, a touch of sand; three layers drifting at 21/29/13 s, brighter while Talby listens or works, still under reduced motion). The first run is one centred stage that opens on black with silver words, gains colour scene by scene (--act) and blooms into the app palette at the finish; Enable recommended access sits inside personalization; the Look choice moved to the finish | P1 | Implemented | src/ui/glow.css, intro.css, onboarding.js, tide.js; electron-dpi 27/27, text-size 7/7, studio 5/5; ui-tour 83/83 (night axe); 60 fps main window and scene cuts in software rendering |  | Cold open measured 27 fps under CI software rendering (no GPU); needs a real-GPU check | Low |

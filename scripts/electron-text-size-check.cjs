@@ -37,7 +37,8 @@ async function setTextSize(win,size){
 const measureIntro=win=>win.evaluate(()=>{
   const px=el=>parseFloat(getComputedStyle(el).fontSize);
   const dialog=document.querySelector('#talby-onboarding[open]');
-  const buttons=[...dialog.querySelectorAll('.onboard-entry button')].filter(b=>!b.hidden&&b.getClientRects().length);
+  // Skip intro is only on screen during the 2.6 s cold open, so it is left out of the size comparison.
+  const buttons=[...dialog.querySelectorAll('.onboard-entry button:not(#onboard-skip)')].filter(b=>!b.hidden&&b.getClientRects().length);
   return {
     intro:px(dialog.querySelector('.onboard-entry-copy>p:not(.onboard-eyebrow)')),
     buttons:Object.fromEntries(buttons.map(b=>[b.id,{size:px(b),height:Math.round(b.getBoundingClientRect().height),right:b.getBoundingClientRect().right}])),
