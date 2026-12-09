@@ -1,6 +1,6 @@
 # Talby release-readiness master register
 
-Single source of truth for release readiness. Re-scored 09 December 2026 against CAT-A212 verified on CI. The CSV next to this file holds the same rows for sorting.
+Single source of truth for release readiness. Re-scored 09 December 2026 against CAT-A212 evidence wording. The CSV next to this file holds the same rows for sorting.
 
 **361 items.** Verified: 242, Implemented: 76, In progress: 6, Not started: 5, Blocked: 32.
 
@@ -18,9 +18,8 @@ Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **C
 
 Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.
 
-## Changes in this re-score (CAT-A212 verified on CI)
+## Changes in this re-score (CAT-A212 evidence wording)
 
-- CAT-A212: Implemented → Verified
 
 ## Next steps (handoff, 8 Dec 2026)
 
@@ -563,7 +562,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
-| CAT-A212 | Optional "What should I call you?" on the opening scene (validated in the UI and in onboarding.cjs, 0–40 letters, prefilled from the account first name) used in the finish title; welcome back with choices left when setup resumes; time left on every step; Backspace goes back; typing a name never skips the cold open | P2 | Verified | All CI jobs green on bfb1cce (first-run name, resume line, time left: Windows smoke, Electron studio/DPI/text-size, rendered UI) |  | Name is stored with the local profile only | Low |
+| CAT-A212 | Optional "What should I call you?" on the opening scene (validated in the UI and in onboarding.cjs, 0–40 letters, prefilled from the account first name) used in the finish title; welcome back with choices left when setup resumes; time left on every step; Backspace goes back; typing a name never skips the cold open | P2 | Verified | 12 CI jobs green on bfb1cce incl. Windows smoke, Electron and rendered UI (first-run name, resume line, time left); the voice and on-device AI jobs were cancelled by a newer push and rerun on later commits |  | Name is stored with the local profile only | Low |
 
 ## UX: Turtle reacts like it cares (Wave 1)
 
