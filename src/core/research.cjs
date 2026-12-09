@@ -82,7 +82,7 @@ function researchPrompt(a,sources){
 // laptop processor. Sources are cut to the sentences that best match the topic (each keeps its opening
 // sentence and its original order) until the whole prompt fits the budget, so the AI always gets the
 // most relevant facts and starts writing sooner.
-const PROMPT_BUDGET=6800;
+const PROMPT_BUDGET=5000;
 const STOP=new Set(['the','a','an','of','and','or','in','on','for','to','is','are','about','with','what','how','market','history']);
 function fitSources(a,sources,budget=PROMPT_BUDGET){
   if(Buffer.byteLength(researchPrompt(a,sources))<=budget)return sources;
