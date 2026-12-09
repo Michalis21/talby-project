@@ -446,12 +446,27 @@ internal static class TalbySystemHost {
         throw new Failure("request","Unsupported system action.");
     }
 
+    // One request in, one JSON reply out. Shared by the one-shot mode and the serve loop.
+    static string Answer(string input){
+        SideEffectStarted=false;
+        try{if(input.Length>MaxInput)throw new Failure("request","System request is too large.");
+            var result=Execute(Obj(Json.DeserializeObject(input)));return Json.Serialize(new {ok=true,data=result});}
+        catch(Failure error){return Json.Serialize(new {ok=false,error=new {code=error.Code,message=error.Message,mayHaveRun=error.MayHaveRun||SideEffectStarted}});}
+        catch{return Json.Serialize(new {ok=false,error=new {code="unavailable",message="This Windows control is unavailable right now.",mayHaveRun=SideEffectStarted}});}
+    }
+
     [STAThread]
-    public static int Main(){
+    public static int Main(string[] args){
         Console.InputEncoding=new UTF8Encoding(false);Console.OutputEncoding=new UTF8Encoding(false);
-        try{var input=new StringBuilder();var buffer=new char[1024];int count;while((count=Console.In.Read(buffer,0,buffer.Length))>0){input.Append(buffer,0,count);if(input.Length>MaxInput)throw new Failure("request","System request is too large.");}
-            var result=Execute(Obj(Json.DeserializeObject(input.ToString())));Console.Write(Json.Serialize(new {ok=true,data=result}));return 0;}
-        catch(Failure error){Console.Write(Json.Serialize(new {ok=false,error=new {code=error.Code,message=error.Message,mayHaveRun=error.MayHaveRun||SideEffectStarted}}));return 2;}
-        catch{Console.Write(Json.Serialize(new {ok=false,error=new {code="unavailable",message="This Windows control is unavailable right now.",mayHaveRun=SideEffectStarted}}));return 2;}
+        // --serve: stay running and answer one request per line, so Talby pays process start-up
+        // (about 75 ms on Windows) once instead of on every action. Ends when Talby closes stdin.
+        if(args.Length==1&&args[0]=="--serve"){
+            var output=Console.Out;string line;
+            while((line=Console.In.ReadLine())!=null){if(line.Length==0)continue;output.Write(Answer(line));output.Write("\n");output.Flush();}
+            return 0;
+        }
+        var input=new StringBuilder();var buffer=new char[1024];int count;
+        while((count=Console.In.Read(buffer,0,buffer.Length))>0){input.Append(buffer,0,count);if(input.Length>MaxInput)break;}
+        var reply=Answer(input.ToString());Console.Write(reply);return reply.StartsWith("{\"ok\":true")?0:2;
     }
 }

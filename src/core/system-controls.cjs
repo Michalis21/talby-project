@@ -3,6 +3,7 @@
 // and the typing half of dictation. Everything goes through TalbySystemHost.exe, a
 // small helper that reads each value back so Talby only reports what Windows confirms.
 const path=require('node:path'),fs=require('node:fs/promises'),crypto=require('node:crypto');
+const {HelperServer}=require('./helper-server.cjs');
 const {spawn}=require('node:child_process');
 
 const CONTROLS=Object.freeze(['volume-set','volume-up','volume-down','mute','unmute','brightness-set','brightness-up','brightness-down','battery','disk','dark-mode','memory','windows-version','ip','computer-name','uptime','cpu','internet','health','architecture','mac','gpu','battery-health','screen','username','caps-lock','screen-off','lock','wifi-settings','bluetooth-settings','nightlight-settings','keyboard','settings','keep-awake']);
@@ -161,7 +162,16 @@ function validateSystemStep(step){
 class SystemHost {
   // The first call can wait on Windows Defender scanning the helper and .NET starting cold, which takes
   // longer than 6 s on a slow or freshly started PC; later calls are quick.
-  constructor({resources,manifest,platform=process.platform,arch=process.arch,spawnProcess=spawn,timeout=6000,coldTimeout=20000}){Object.assign(this,{resources,manifest,platform,arch,spawnProcess,timeout,coldTimeout});this.verified=null;this.warm=false;}
+  constructor({resources,manifest,platform=process.platform,arch=process.arch,spawnProcess=spawn,timeout=6000,coldTimeout=20000}){Object.assign(this,{resources,manifest,platform,arch,spawnProcess,timeout,coldTimeout});this.verified=null;this.warm=false;
+    // Helpers built with --serve support (manifest.serve) stay running between requests.
+    this.server=manifest?.serve===true?new HelperServer({binary:path.join(resources||'','native-host/TalbySystemHost.exe'),spawnProcess}):null;}
+  // The helper's reply, checked the same way for both transports.
+  #settle(result){
+    if(result?.ok===true){this.warm=true;return result.data;}
+    const e=result?.error;if(!e||typeof e.message!=='string'||e.message.length>300)throw new Error('Windows returned an invalid result.');
+    this.warm=true;throw Object.assign(new Error(e.message),{code:typeof e.code==='string'&&/^[a-z_]{1,40}$/.test(e.code)?e.code:'unavailable',mayHaveRun:e.mayHaveRun===true,notStarted:e.mayHaveRun!==true});
+  }
+  stop(){this.server?.stop();}
   get available(){return this.platform==='win32'&&this.arch==='x64'&&!!this.manifest;}
   async #verify(){
     if(!this.available)throw Object.assign(new Error('Quick computer controls need Talby on 64-bit Windows.'),{notStarted:true});
@@ -176,6 +186,19 @@ class SystemHost {
   async call(packet,{signal,timeout:limit}={}){
     const base=limit??this.timeout,timeout=this.warm?base:Math.max(base,this.coldTimeout);
     await this.#verify();signal?.throwIfAborted();
+    if(this.server){
+      let sent=false;const pending=this.server.request(packet,{timeout,signal,started:()=>{sent=true;}});
+      if(pending){
+        let result;
+        try{result=await pending;}
+        catch(error){
+          // It never started (bad binary, blocked spawn): stop using the server and answer one-shot.
+          if(!sent&&error.notStarted){this.server=null;}
+          else{if(sent&&error.mayHaveRun===undefined&&!error.notStarted)error.mayHaveRun=true;throw error;}
+        }
+        if(result!==undefined)return this.#settle(result);
+      }
+    }
     const binary=path.join(this.resources,'native-host/TalbySystemHost.exe');
     return new Promise((resolve,reject)=>{
       let child,done=false,sent=false,parts=[],size=0;

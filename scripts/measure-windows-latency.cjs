@@ -33,6 +33,10 @@ async function main(){
     const binary=path.join(root,'desktop','native-host',file);
     if(fs.existsSync(binary))out[name]=await series(name,()=>roundTrip(binary,{action:'version'}),8);
   }
+  // 1b. The same request on a helper kept running (--serve), as Talby pays it after the first action.
+  {const binary=path.join(root,'desktop','native-host','TalbySystemHost.exe');const manifest=JSON.parse(fs.readFileSync(path.join(root,'src/system-host-manifest.json'),'utf8'));
+    if(fs.existsSync(binary)&&manifest.serve===true){const {HelperServer}=require(path.join(root,'src/core/helper-server.cjs'));const server=new HelperServer({binary,spawnProcess:spawn});
+      try{out['system helper served']=await series('system helper served',async()=>{const t=performance.now();const reply=await server.request({action:'version'},{timeout:20000});return {ms:performance.now()-t,ok:reply?.ok===true};},8);}finally{server.stop();}}}
   // 2. PowerShell: a cold start per request versus Talby's warm spare.
   const run=promisify(execFile),script=Buffer.from('exit 0','utf16le').toString('base64'),args=['-NoProfile','-NonInteractive','-EncodedCommand',script];
   out.powershellCold=await series('cold PowerShell',async()=>{const t=performance.now();await run(powershell,args,{windowsHide:true});return {ms:performance.now()-t};},4);
@@ -69,6 +73,7 @@ main().catch(error=>{out.error=error.message;}).finally(()=>{
   const row=s=>s?`first ${s.firstMs} ms · then p50 ${s.warmP50Ms} ms · max ${s.maxMs} ms${s.ok?'':' · FAILED'}`:'not measured';
   const lines=['## Real Windows timings','',
     `- Desktop helper round trip: ${row(out['desktop helper'])}`,`- System helper round trip: ${row(out['system helper'])}`,
+    `- System helper kept running (--serve): ${row(out['system helper served'])}`,
     `- PowerShell per request: cold ${row(out.powershellCold)}; warm spare ${row(out.powershellWarm)}`,
     ...Object.entries(out.openApp||{}).map(([t,r])=>`- Open ${t} (prepare + open + window check): ${r.map(x=>x.error?`error after ${x.ms} ms (window appeared ${x.windowAppearedAfterMs===null?'never within 30 s':'at '+x.windowAppearedAfterMs+' ms'}): `+x.error:`${x.ms} ms (prepare ${x.prepareMs} ms)`).join(' → ')}`)];
   if(out.error)lines.push('','Error: '+out.error);
