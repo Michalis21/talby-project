@@ -116,7 +116,7 @@ class VoiceService extends EventEmitter {
     if(this.standardFallback)args.push('--inference-device','cpu');
     if(config.wakeWord===false)args.push('--no-wake');
     let child;try{child=this.spawnProcess(config.python,args,{stdio:['pipe','pipe','pipe'],windowsHide:true,shell:false});}catch{this.fail('Voice runtime unavailable. Run Setup Voice.',false);return;}
-    this.child=child;child.stdin.on('error',()=>{});child.stderr.on('data',()=>{});if(this.hints.length)this.#sendHints(child);
+    this.child=child;child.stdin.on('error',()=>{});this.stderrTail='';child.stderr.on('data',chunk=>{if(this.child===child)this.stderrTail=(this.stderrTail+chunk.toString('utf8')).slice(-2000);});if(this.hints.length)this.#sendHints(child);
     const retryWithStandard=()=>{
       if(!usingEnhanced||this.modelReady||!this.enabled||this.child!==child)return false;
       this.standardFallback=true;this.child=null;
