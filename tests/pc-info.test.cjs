@@ -68,3 +68,6 @@ test('“Why is my PC slow?” names the apps holding memory from Windows’ own
   assert.equal(asked,'tasklist.exe /fo csv /nh');assert.match(h,/Using the most memory: Chrome 3\.1 GB, Teams 684 MB/);assert.match(h,/Chrome holds 3\.1 GB of it\. Say “Close Chrome”/);
   const quiet=(await runPcInfo('health',{os:fakeOs(),sleep,run:async()=>{throw new Error('no tasklist');}})).message;assert.doesNotMatch(quiet,/Using the most memory/);
 });
+test('everyday “what is slowing my PC / using my memory” questions get the health check, not the AI',()=>{
+  for(const q of ['What is slowing down my computer?','What is using all my memory?','Which app uses the most memory?','What’s eating my RAM?'])assert.deepEqual(parseIntent(q),{type:'system',control:'health'},q);
+});

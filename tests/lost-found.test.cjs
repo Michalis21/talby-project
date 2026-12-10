@@ -34,3 +34,7 @@ test('the answer lists real files and the person’s own requests in the window,
   const empty=lostFound({chats:[],recent,now,when:'this evening',what:'file'});assert.match(empty.message,/^Nothing I can see this evening\. The closest earlier files:/);
   const none=lostFound({chats:[],recent:[],now,when:'yesterday',platform:'win32'});assert.equal(none.items.length,0);assert.match(none.message,/^Nothing I can see yesterday/);
 });
+test('“Which apps did I open this morning?” and “Explain this error message” stay on the PC',()=>{
+  assert.deepEqual(parseIntent('Which apps did I open this morning?'),{type:'help',topic:'lost-found',when:'this morning',what:'open'});
+  assert.deepEqual(parseIntent('Explain this error message'),{type:'help',topic:'point',ask:'explain'});
+});

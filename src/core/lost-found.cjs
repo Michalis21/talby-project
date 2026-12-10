@@ -27,6 +27,8 @@ function parseLostFound(text){
     return {type:'help',topic:'lost-found',when:pick(m[2]),what:/clos/.test(m[1])?'file':/open/.test(m[1])?'open':'any'};
   if((m=t.match(new RegExp(`^(?:what|which) (?:file|document|doc|spreadsheet) (?:was i|did i have) (?:working on|using|looking at|editing|open)(?: ${WHEN})?$`))))
     return {type:'help',topic:'lost-found',when:pick(m[1]),what:'file'};
+  if((m=t.match(new RegExp(`^(?:what|which) (?:apps|programs|websites|sites|things) did i (?:open|use|start)(?: ${WHEN})?$`))))
+    return {type:'help',topic:'lost-found',when:pick(m[1]),what:'open'};
   if((m=t.match(new RegExp(`^what was i (?:working on|doing|looking at) ${WHEN}$`))))
     return {type:'help',topic:'lost-found',when:pick(m[1]),what:'any'};
   if((m=t.match(new RegExp(`^(?:find|show me|show) (?:the )?(?:file|document)s? i (?:had open|opened|closed|was working on) ${WHEN}$`))))

@@ -6,7 +6,7 @@ function fold(s){return String(s||'').toLowerCase().replace(/[’‘]/g,"'").rep
 function parsePointerAsk(text){
   const t=fold(text).replace(/^(?:hey |ok |okay )?talby[,!]?\s*/,'');
   if(/^(?:read this(?: to me| for me)?|read (?:what'?s|what is) under (?:my|the) (?:mouse|pointer|cursor)|read this (?:error|message|word|line))$/.test(t))return {type:'help',topic:'point',ask:'read'};
-  if(/^(?:what(?:'s| is) this|what(?:'s| is) this (?:error|message|button|icon|word|thing|setting|option|warning|popup|box)|what does this (?:mean|say|do|button do|error mean|message mean|icon do|setting do|option do|word mean)|explain this(?: error| message| warning| setting| word)?|what am i pointing at|what(?:'s| is) under (?:my|the) (?:mouse|pointer|cursor))$/.test(t))
+  if(/^(?:what(?:'s| is) this|what(?:'s| is) this (?:error|message|button|icon|word|thing|setting|option|warning|popup|box)|what does this (?:mean|say|do|button do|error mean|message mean|icon do|setting do|option do|word mean)|explain this(?: error| message| warning| setting| word| error message| popup)?|what am i pointing at|what(?:'s| is) under (?:my|the) (?:mouse|pointer|cursor))$/.test(t))
     return {type:'help',topic:'point',ask:(t.startsWith('explain')||t.endsWith('mean'))?'explain':'what'};
   return null;
 }

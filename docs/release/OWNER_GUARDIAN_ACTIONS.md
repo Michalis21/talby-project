@@ -169,6 +169,17 @@ Everything below needs a person. Nothing here costs money unless marked.
 
 ---
 
+## New from the 10 Dec night round (authentic Talby)
+
+- **A-11 · Decide on "acts while you speak" (about 2.5 s faster for "Open Notepad").** Talby could start
+  opening an app from the live words the moment you stop talking, instead of waiting for the final
+  transcript, and keep the result only if the final words agree. The risk is a wrong app opening when the
+  live words were misheard (it would then say so and leave it open). It touches the core voice path, so it
+  was not built unattended. Send back: "build acts-while-speaking" or "skip it".
+- **A-12 · Try three things on your own PC (5 minutes).** Point at any button or error and say "What's
+  this?" (Window access must be on); say "Remember this" in a browser tab, then later "Where was that …
+  thing?"; ask "What file was I working on this morning?". Tell me anything that felt wrong or creepy.
+
 ## D. Optional, can wait until after launch
 
 - **D-1.** Figma: your seat is "View", so I can read but not create designs. A paid Figma edit seat would let me keep a Figma copy of the design system. Not needed for launch.
