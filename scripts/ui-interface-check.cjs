@@ -33,15 +33,18 @@ async function check(name,fn){try{await fn();results.push(['pass',name]);}catch(
       {id:'m3',role:'assistant',text:'A longer comparison.',route:'local',lowAccuracy:true,time:t},
       {id:'m4',role:'assistant',text:'A cloud answer.',route:'cloud',time:t},
       {id:'m6',role:'assistant',text:'An escalated answer.',route:'cloud',model:{label:'Claude Sonnet 5.5',tier:'advanced',escalated:true},time:t},
-      {id:'m5',role:'assistant',text:'Timer set for 5 minutes.',kind:'timer',time:t}];
+      {id:'m5',role:'assistant',text:'Timer set for 5 minutes.',kind:'timer',time:t},
+      {id:'m7',role:'assistant',text:'Volume set to 40%.',kind:'system',route:'pc',doneMs:212,time:t},
+      {id:'m8',role:'assistant',text:'Searching Google for 100 USD to EUR.',route:'web',doneMs:380,time:t},
+      {id:'m9',role:'assistant',text:'Athens: 14 °C, clear.',kind:'weather',route:'web',time:t}];
       localStorage.setItem('talby-preview-v1',JSON.stringify({state:'idle',message:'Ready',mic:{state:'off',message:'',level:0},settings:{language:'auto',wakeSensitivity:'balanced',routeMode:'auto'},chats:[{id,title:'Check',created:t,count:messages.length,messages}],active:id,messages,timers:[],files:[],native:false,shortcut:'Desktop app required'}));});
     await p.reload({waitUntil:'networkidle'});
   };
 
-  await check('answers show where they came from; actions show nothing',async()=>{
+  await check('answers and actions show where they came from; old unmarked actions show nothing',async()=>{
     const p=await page(1280,800);await seedConversation(p);
     const rows=await p.$$eval('#thread article.message.assistant',nodes=>nodes.map(n=>{const r=n.querySelector('.message-route');return r&&!r.hidden?r.textContent+(r.hasAttribute('data-low-accuracy')?' [caution]':''):'';}));
-    assert.deepEqual(rows,['Answered on this PC','Answered on this PC without cloud AI. Double-check important details. [caution]','Answered with cloud AI','Answered by Claude Sonnet 5.5 in the cloud · moved to a stronger model to finish','']);
+    assert.deepEqual(rows,['Answered on this PC','Answered on this PC without cloud AI. Double-check important details. [caution]','Answered with cloud AI','Answered by Claude Sonnet 5.5 in the cloud · moved to a stronger model to finish','','Done on this PC in 0.2 s','Live results from the web in 0.4 s','Live weather']);
     assert.deepEqual(p.errors,[]);
   });
 

@@ -1,25 +1,28 @@
 # Talby release-readiness master register
 
-Single source of truth for release readiness. Re-scored 10 December 2026 against Round 37 (close phrasings). The CSV next to this file holds the same rows for sorting.
+Single source of truth for release readiness. Re-scored 10 December 2026 against Polish phase 1a. The CSV next to this file holds the same rows for sorting.
 
-**377 items.** Verified: 260, Implemented: 74, In progress: 6, Not started: 5, Blocked: 32.
+**380 items.** Verified: 260, Implemented: 77, In progress: 6, Not started: 5, Blocked: 32.
 
 **Readiness score:** 83% overall, 88% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 26, of which Blocked 9 (owner or guardian actions).
 
-**Proven (Verified only):** 69% (260 of 377) overall, 79% (100 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 76% (260 of 343) overall, 87% (100 of 115) for P0.
+**Proven (Verified only):** 68% (260 of 380) overall, 79% (100 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 75% (260 of 346) overall, 87% (100 of 115) for P0.
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
 | P0 | 100 | 14 | 3 | 0 | 9 |
-| P1 | 125 | 41 | 3 | 2 | 4 |
+| P1 | 125 | 44 | 3 | 2 | 4 |
 | P2 | 35 | 19 | 0 | 3 | 19 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
 
 Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.
 
-## Changes in this re-score (Round 37 (close phrasings))
+## Changes in this re-score (Polish phase 1a)
 
+- CAT-A231: new → Implemented
+- CAT-A232: new → Implemented
+- CAT-A233: new → Implemented
 
 ## Next steps (handoff, 8 Dec 2026)
 
@@ -671,3 +674,21 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
 | CAT-A230 | News, crypto/metal/stock prices, exchange rates ("convert 100 dollars to euros"), sports scores and traffic change by the hour, so instead of letting the on-device model answer from old training data Talby opens a live web search with a clean query ("100 USD to EUR"); unit conversions, history and the weather keep their own routes | P1 | Implemented | src/core/live-data.cjs, intent.cjs hook; tests/live-data.test.cjs |  | Opens the browser instead of answering in the chat; an in-chat answer needs a live data source | Low |
+
+## Trust: every result says where it came from
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A231 | Under each reply: "Done on this PC in 0.2 s" for actions, "Live results from the web" for searches, "Live weather", and the existing on-device/cloud AI labels; clarifying questions and errors carry none | P1 | Implemented | main.cjs stampSpeed source, ui/app.js answerProvenance; scripts/ui-interface-check.cjs; Windows smoke check |  | Older messages saved before this change show only the time | Low |
+
+## Trust: "What did you hear?"
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A232 | Lists the last 5 voice requests, newest first, with how long ago, says no audio is kept, and "Forget what you heard" removes every voice request (typed messages and answers stay) | P1 | Implemented | src/core/voice-heard.cjs; tests/voice-heard.test.cjs; Windows smoke check |  | Wake-word audio was never stored, so there is nothing more to show | Low |
+
+## Support: "Is Talby OK?" by voice
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A233 | Runs the same local self-check as About (data, disk, AI, internet, voice, shortcut, updates) and says the verdict and each problem's one step in plain words | P1 | Implemented | src/core/self-check.cjs parseSelfCheckAsk/toSpoken; tests/voice-heard.test.cjs; Windows smoke check |  | One-click fixes stay in About | Low |

@@ -56,4 +56,17 @@ function toText(result){
   return [`Check Talby: ${result.summary}`,...result.items.map(i=>`${mark[i.status]} ${i.title}`)].join('\n');
 }
 
-module.exports={evaluate,toText,FIXES};
+// "Is Talby OK?", "Check Talby": the same check, asked out loud.
+function parseSelfCheckAsk(text){
+  const t=String(text||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[’‘]/g,"'").replace(/[?.!]+$/,'').replace(/\s+/g,' ').trim().replace(/^(?:hey |ok |okay )?talby[,!]?\s*/,'');
+  if(/^(?:is talby (?:ok|okay|working(?: (?:ok|okay|properly|right))?|alright|healthy|broken)|are you (?:ok|okay|working(?: (?:ok|okay|properly|right))?|alright|broken)|check talby|run (?:a )?(?:talby (?:health|self)|self)[- ]?check|talby (?:health|self)[- ]?check|(?:run )?talby diagnostics|why (?:isn'?t|is not) talby working|what'?s wrong with talby|is (?:everything|something) wrong with talby)$/.test(t))return {type:'help',topic:'self-check'};
+  return null;
+}
+// A spoken-length summary: the verdict, then each problem or warning with its one step.
+function toSpoken(result){
+  const todo=(result.items||[]).filter(i=>i.status==='problem'||i.status==='warning');
+  if(!todo.length)return `${result.summary}. I checked your data, disk space, AI, internet, voice, shortcut and updates.`;
+  return `${result.summary}:\n`+todo.map((i,n)=>`${n+1}. ${i.title}. ${i.detail}`).join('\n')+'\nOpen About and press Check Talby for one-click fixes.';
+}
+
+module.exports={evaluate,toText,FIXES,parseSelfCheckAsk,toSpoken};

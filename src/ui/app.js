@@ -125,6 +125,8 @@ function answerProvenance(message){
     if(!label)return 'Answered with cloud AI';
     return `Answered by ${label} in the cloud`+(message.model.escalated===true?' · moved to a stronger model to finish':'');
   }
+  if(message.route==='pc')return 'Done on this PC';
+  if(message.route==='web')return message.kind==='weather'?'Live weather':'Live results from the web';
   if(message.route!=='local')return '';
   return message.lowAccuracy===true?'Answered on this PC without cloud AI. Double-check important details.':'Answered on this PC';
 }
