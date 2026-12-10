@@ -1,4 +1,5 @@
 'use strict';
+const {parseLiveData}=require('./live-data.cjs');
 const {parseSystemCommand,validateSystemStep}=require('./system-controls.cjs');
 const {parseWindowCommand,validateWindowStep}=require('./window-control.cjs');
 const {parseClipboardCommand,validateClipboardStep,parseCopiedTextRequest}=require('./clipboard-tools.cjs');
@@ -377,6 +378,8 @@ function parseIntentOnce(raw) {
   if(/^(?:(?:create|make|generate|save|give)(?: me)?(?: a| the| my)?)?\s*(?:pdf(?: report)?|report as pdf)(?: (?:from|of|for) (?:this|my|the|selected|attached)(?: selected| attached)? (?:file|data|table|conversation))?$|^(?:φτιαξε|κανε|δημιουργησε|αποθηκευσε)(?: μου)?(?: μια| ενα)?(?: αναφορα)? pdf$/.test(s))return {type:'report'};
   if(/^(?:export|save|download)(?: the| my| this)? (?:conversation|chat)(?: as markdown)?$|^εξαγωγη συνομιλιας$|^(?:αποθηκευσε|εξαγε)(?: μου)? (?:τη|την) συνομιλια$/.test(s))return {type:'export'};
   if(/^(?:mute|turn off|disable)(?: the| my)? (?:microphone|voice)$|^(?:κλεισε|απενεργοποιησε)(?: το)? μικροφωνο$/.test(s))return {type:'mic-off'};
+  // News, prices, scores, exchange rates and traffic change by the hour: a live search, never stale model memory.
+  const live=parseLiveData(clean);if(live)return live;
   const search=clean.match(/^(?:search(?: the web)? for|look up|find on the web|google(?: search)?(?: for)?(?=\s+\S)(?!\s+(?:it|that|this|me|is|was|are|were|has|had|does|did|will|can|could|should|would|makes?|made|owns?|bought|says?|said|announced|chrome|calendar|maps|docs|drive|sheets|translate|play|home|photos|meet|pixel)\b)|αναζ[ηή]τησε|ψ[αά]ξε(?: για)?)\s+(.+)$/i);if(search)return {type:'search',query:search[1].slice(0,1000)};
   const launch=s.match(openTarget);
   if(launch)return parseOpenTarget(s.slice(launch[0].length))||(/^(?:open|launch|ανοιξε)\s/.test(launch[0])?openAnything(s.slice(launch[0].length)):null)||
