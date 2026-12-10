@@ -109,6 +109,8 @@ html:root[data-motion=reduce] body.nocturne-app.calm .conversation::before{anima
   html:root body.nocturne-app.calm .conversation::before{display:none}
   html:root body.nocturne-app.calm .message.assistant .answer-hero{color:CanvasText}
   html:root body.nocturne-app.calm #mic .mic-turtle{forced-color-adjust:auto}
+  /* Hint text takes the theme's own muted colour (GrayText), never a fixed brand tint. */
+  html:root body.nocturne-app :is(input,textarea)::placeholder{color:GrayText;opacity:1}
 }
 /* Commands sheet: the person's own requests come first, under "Your usual". */
 html:root body.nocturne-app #modal .dialog-subhead{margin:18px 0 6px;font-size:calc(12px + var(--refine-step,0px));font-weight:600;letter-spacing:.02em;text-transform:uppercase;color:var(--shore-muted,#6b7670)}

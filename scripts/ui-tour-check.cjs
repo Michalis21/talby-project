@@ -52,8 +52,8 @@ async function check(name,fn){if(only&&!name.includes(only))return;const started
   const port=await new Promise(r=>server.listen(0,'127.0.0.1',()=>r(server.address().port)));
   const app=`http://127.0.0.1:${port}/index.html`;
   const browser=await chromium.launch(process.env.TALBY_CHROME?{executablePath:process.env.TALBY_CHROME}:{channel:'chrome'});
-  const open=async(situation,{width=1280,height=800,reducedMotion='no-preference'}={})=>{
-    const context=await browser.newContext({viewport:{width,height},reducedMotion,bypassCSP:true});
+  const open=async(situation,{width=1280,height=800,reducedMotion='no-preference',forcedColors='none'}={})=>{
+    const context=await browser.newContext({viewport:{width,height},reducedMotion,forcedColors,bypassCSP:true});
     const p=await context.newPage();p.errors=[];p.on('pageerror',e=>p.errors.push(e.message));
     for(const init of [].concat(situation.init||[]))await p.addInitScript(init);
     await p.goto(app);await p.waitForFunction(()=>!document.body.classList.contains('booting'),null,{timeout:8000});
@@ -157,6 +157,35 @@ async function check(name,fn){if(only&&!name.includes(only))return;const started
     const overflow=await p.$eval('#modal',d=>d.scrollWidth-d.clientWidth);assert.ok(overflow<=0,`overflows by ${overflow}px`);
     const page=await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth);assert.ok(page<=0,`page overflows by ${page}px`);
     if(shots)await p.screenshot({path:path.join(shots,`${id}-390.png`)});
+    assert.deepEqual(p.errors,[]);await p.context().close();
+  });
+
+  // 3b. Windows high-contrast themes (forced colors). Every visible control must still show itself:
+  // words, a border, or an icon drawn in a system colour, and nothing may opt out of the person's theme
+  // except the turtle's artwork. Microsoft: "Respect the user's contrast theme"; WCAG 1.4.11.
+  const forcedProblems=p=>p.evaluate(()=>{
+    const out=[];const visible=e=>{const r=e.getClientRects();if(!r.length||r[0].width<2||r[0].height<2)return false;const s=getComputedStyle(e);return s.visibility!=='hidden'&&s.display!=='none'&&Number(s.opacity)>.05;};
+    const label=e=>(e.id?'#'+e.id:e.tagName.toLowerCase()+(e.className&&typeof e.className==='string'?'.'+e.className.trim().split(/\s+/)[0]:''));
+    for(const e of document.querySelectorAll('button,input:not([type=hidden]),select,textarea,[role=button],a[href]')){
+      if(!visible(e))continue;const s=getComputedStyle(e);
+      const text=(e.innerText||e.value||e.getAttribute('placeholder')||'').trim();
+      const border=['Top','Right','Bottom','Left'].some(k=>parseFloat(s['border'+k+'Width'])>0&&s['border'+k+'Style']!=='none');
+      const icon=[...e.querySelectorAll('svg,img,i,span')].some(i=>{if(!visible(i))return false;const t=getComputedStyle(i);return i.tagName==='IMG'||t.fill!=='none'&&t.fill!=='transparent'||t.stroke!=='none'&&t.stroke!=='transparent'||t.backgroundImage!=='none'||parseFloat(t.borderTopWidth)>0;});
+      if(!text&&!border&&!icon)out.push(label(e)+' has no visible text, border or icon');
+    }
+    for(const e of document.querySelectorAll('*')){if(!visible(e))continue;if(e.tagName!=='OPTION'&&getComputedStyle(e).forcedColorAdjust==='none'&&!e.closest('.mic-turtle,.turtle,[data-art],.talby-glow,svg'))out.push(label(e)+' opts out of the contrast theme');}
+    return [...new Set(out)].slice(0,8);
+  });
+  await check('high contrast: the workspace keeps every control visible',async()=>{
+    const p=await open(SITUATIONS.data,{forcedColors:'active'});await p.waitForTimeout(400);
+    assert.deepEqual(await forcedProblems(p),[]);
+    if(shots)await p.screenshot({path:path.join(shots,'workspace-contrast.png')});
+    assert.deepEqual(p.errors,[]);await p.context().close();
+  });
+  for(const [id] of SCREENS)await check(`${id}: high contrast keeps every control visible`,async()=>{
+    const p=await open(SITUATIONS.data,{forcedColors:'active'});await openScreen(p,id);await p.waitForTimeout(300);
+    assert.deepEqual(await forcedProblems(p),[]);
+    if(shots)await p.screenshot({path:path.join(shots,`${id}-contrast.png`)});
     assert.deepEqual(p.errors,[]);await p.context().close();
   });
 
