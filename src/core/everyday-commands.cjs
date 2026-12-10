@@ -68,7 +68,7 @@ function parseClockReminder(s,now=new Date(),clean){
   }
   // A weekday with a clock time rings that day: "remind me on Friday at 10 to pay rent".
   let weekday=null;
-  if(/^remind me /.test(s)&&/ at /.test(s)){const w=s.match(/ (?:on |this |next |coming |this coming )*(sunday|monday|tuesday|wednesday|thursday|friday|saturday)(?= |$)/);
+  if(/^remind me /.test(s)&&/ at /.test(s)){const w=s.match(/ (?:on )?(?:(?:this |next )?coming |this |next )?(sunday|monday|tuesday|wednesday|thursday|friday|saturday)(?= |$)/);
     if(w){weekday=weekdayOffset(w[1],now);s=s.slice(0,w.index)+' tomorrow'+s.slice(w.index+w[0].length);s=s.replace(/\s+/g,' ').trim();}}
   let m=s.match(/^remind me (?:to |about )(.+?) (tomorrow |today |tonight )?at (.+?)( tomorrow| today| tonight)?$/)||s.match(/^remind me (tomorrow |today |tonight )?at (.+?) (?:to|about) (.+)$/);
   let label,clockText,day;
