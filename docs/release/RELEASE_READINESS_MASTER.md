@@ -1,26 +1,26 @@
 # Talby release-readiness master register
 
-Single source of truth for release readiness. Re-scored 10 December 2026 against Phase 2 B6 playback. The CSV next to this file holds the same rows for sorting.
+Single source of truth for release readiness. Re-scored 10 December 2026 against Phase 2 N5 rescue. The CSV next to this file holds the same rows for sorting.
 
-**386 items.** Verified: 263, Implemented: 80, In progress: 6, Not started: 5, Blocked: 32.
+**387 items.** Verified: 263, Implemented: 81, In progress: 6, Not started: 5, Blocked: 32.
 
 **Readiness score:** 83% overall, 88% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 26, of which Blocked 9 (owner or guardian actions).
 
-**Proven (Verified only):** 68% (263 of 386) overall, 79% (100 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 75% (263 of 352) overall, 87% (100 of 115) for P0.
+**Proven (Verified only):** 68% (263 of 387) overall, 79% (100 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 75% (263 of 353) overall, 87% (100 of 115) for P0.
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
 | P0 | 100 | 14 | 3 | 0 | 9 |
-| P1 | 128 | 46 | 3 | 2 | 4 |
+| P1 | 128 | 47 | 3 | 2 | 4 |
 | P2 | 35 | 20 | 0 | 3 | 19 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
 
 Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.
 
-## Changes in this re-score (Phase 2 B6 playback)
+## Changes in this re-score (Phase 2 N5 rescue)
 
-- CAT-A239: new → Implemented
+- CAT-A240: new → Implemented
 
 ## Next steps (handoff, 8 Dec 2026)
 
@@ -726,3 +726,9 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
 | CAT-A239 | "Play back what you heard" plays the last spoken request from the voice engine's memory (last 5, up to 30 s each, never on disk, gone on close or "Forget what you heard"), and "Why did you mishear me?" adds a plain diagnosis: too quiet, too loud, or how many dB the voice was above the room, with the next step | P1 | Implemented | audio/worker.py replays + send_replay, voice.cjs replay(), voice-heard.cjs replayMessage, app.js Web Audio playback; tests/voice-heard.test.cjs; voice smoke B6; privacy data map rows |  | Voice smoke on Windows: last request in memory with its level | Low |
+
+## Recovery: second-try rescue
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A240 | When the same request fails twice within 10 minutes, the second error adds a different way that works, as a phrase Talby runs itself: "Find Photoshop on this PC" or "Search the web for Photoshop download", the right Settings page for a system control, the folder for a file, the web for anything else, plus "Is Talby OK?"; a success forgets it | P1 | Implemented | src/core/rescue.cjs, main.cjs executeCommand catch; tests/rescue.test.cjs checks every suggestion routes locally; Windows smoke N5 |  | Windows smoke: a missing app failing twice gets the rescue line | Low |
