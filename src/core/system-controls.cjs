@@ -118,7 +118,7 @@ function parseSystemCommand(s){
     if(/^(?:let (?:screen|pc|computer|laptop|it) (?:sleep|go to sleep|turn off)(?: again)?|(?:stop|cancel|end) keep(?:ing)? (?:screen|pc|computer|laptop|it) (?:on|awake)|(?:turn|switch) sleep (?:back )?on|allow sleep(?: again)?)$/.test(s))return out('keep-awake',{minutes:0});
   }
   // Things Windows keeps for the person to switch themselves: Talby opens the exact page and says what to click.
-  if(/^(?:which|what) (?:apps|programs) (?:start|run|open|launch) (?:with|when) (?:windows|my (?:pc|computer|laptop))(?: starts| boots)?$|^(?:manage|change|show|see|stop|disable)(?: my)? (?:startup|start-?up) (?:apps|programs|items)$|^(?:stop|keep) (?:apps|programs) (?:from )?(?:starting|opening|launching) (?:with|at|when) (?:windows|startup)(?: starts)?$|^(?:make|speed up) (?:my )?(?:pc|computer|laptop) (?:start|boot) faster$/.test(s))return out('settings',{page:'startup'});
+  if(/^(?:which|what) (?:apps|programs) (?:start|run|open|launch) (?:with|when) (?:windows|my (?:pc|computer|laptop))(?: starts| boots)?$|^(?:manage|change|show|see|stop|disable)(?: my)? (?:startup|start-?up) (?:apps|programs|items)$|^(?:turn|switch) off (?:startup|start-?up) (?:apps|programs|items)$|^(?:stop|keep) (?:apps|programs) (?:from )?(?:starting|opening|launching) (?:with|at|when) (?:windows|startup)(?: starts)?$|^(?:make|speed up) (?:my )?(?:pc|computer|laptop) (?:start|boot) faster$/.test(s))return out('settings',{page:'startup'});
   if(/^(?:turn|switch) (?:on|off) (?:the |my )?(?:mobile )?hotspot$|^(?:turn|switch) (?:the |my )?(?:mobile )?hotspot (?:on|off)$|^(?:enable|disable|start|stop) (?:the |my )?(?:mobile )?hotspot$|^share (?:pc'?s |computer'?s |laptop'?s )?(?:internet|connection|wi-?fi)(?: with (?:my )?(?:phone|tablet|other devices?))?$/.test(s))return out('settings',{page:'hotspot'});
   if(/^(?:show|see|reveal|unhide|display) (?:me )?(?:the )?hidden (?:files|folders|files and folders)$|^(?:turn on|enable) hidden (?:files|folders)$/.test(s))return out('settings',{page:'hidden-files'});
   if(/^(?:uninstall|remove|delete|get rid of) (?:an? )?(?:app|apps|program|programs|software)$|^(?:uninstall|get rid of) (?!this |that |it$)[a-z0-9][\w .+&-]{1,40}$|^(?:remove|delete) (?:the )?(?:app|program) [a-z0-9][\w .+&-]{1,40}$/.test(s))return out('settings',{page:'uninstall'});
@@ -138,6 +138,8 @@ function parseSystemCommand(s){
     let m=s.match(new RegExp(`^(?:turn|switch) (on|off) (?:the )?${word}$|^(?:turn|switch) (?:the )?${word} (on|off)$|^(enable|disable) (?:the )?${word}$|^(ανοιξε|κλεισε|ενεργοποιησε|απενεργοποιησε) (?:το )?${word}$`));
     if(m){const w=m[1]||m[2]||m[3]||m[4];return out(control,{state:/^(?:on|enable|ανοιξε|ενεργοποιησε)$/.test(w)?'on':'off'});}
   }
+  // "Connect my headphones": pairing happens on the Bluetooth page.
+  if(/^(?:connect|pair|add)(?: (?:new|wireless|bluetooth))? (?:headphones|headset|earbuds|earphones|airpods|speakers?|mouse|keyboard|controller)(?: (?:to|with) (?:computer|pc|laptop))?$/.test(s))return out('bluetooth-settings');
   // Night light has no public switch: Talby opens its settings page and says so.
   if(/^(?:(?:open|show)(?: the)? )?night ?light(?: settings)?$|^(?:turn (?:on|off)|enable|disable|switch (?:on|off)) (?:the )?night ?light$|^turn (?:the )?night ?light (?:on|off)$|^(?:ανοιξε |κλεισε )?(?:το )?νυχτερινο φως$/.test(s))return out('nightlight-settings');
   return null;

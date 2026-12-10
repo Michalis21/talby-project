@@ -21,7 +21,7 @@ function parseEverydayExtras(s,{durationNumbers}={}){
   let m;
   if(/^(?:(?:turn on|turn off|switch (?:to|on|off)|enable|disable|use|go)\s+)?night (?:mode|theme)$/.test(s))
     return {type:'system',control:'settings',page:'colors'};
-  if(/^(?:(?:turn on|turn off|switch on|switch off|enable|disable|start|stop|use)\s+)?(?:do not disturb|dnd|focus assist|focus mode|notifications? off)(?: mode)?(?: (?:on|off))?$|^(?:turn|switch) (?:do not disturb|focus assist) (?:on|off)$|^(?:mute|silence|pause|stop) (?:all )?notifications$|^μην ενοχλειτε$/.test(s))
+  if(/^(?:(?:turn on|turn off|switch on|switch off|enable|disable|start|stop|use)\s+)?(?:do not disturb|dnd|focus assist|focus mode|notifications? off)(?: mode)?(?: (?:on|off))?$|^(?:turn|switch) (?:do not disturb|focus assist) (?:on|off)$|^(?:mute|silence|pause|stop) (?:all )?notifications$|^(?:turn|switch) (?:off|on) (?:all |my |the )?notifications$|^(?:turn|switch) (?:all |my |the )?notifications (?:off|on)$|^(?:disable|enable|block) (?:all |my |the )?notifications$|^no (?:more )?notifications$|^μην ενοχλειτε$/.test(s))
     return {type:'system',control:'settings',page:'notifications'};
   if(/^(?:show(?: me)?|go to|take me to)(?: the| my)? desktop$|^(?:minimi[sz]e|hide) (?:all|everything)(?: windows| apps)?$|^(?:δειξε|πηγαινε)(?: μου)?(?: στην| την)? επιφανεια εργασιας$/.test(s))
     return {type:'show-desktop'};

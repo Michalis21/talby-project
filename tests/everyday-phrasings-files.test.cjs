@@ -39,3 +39,11 @@ test('nearby phrases keep their old meaning',()=>{
   assert.equal(interpretRequest('check for updates').page,'update');
   assert.notEqual(interpretRequest('download the conversation').type,'files');
 });
+
+test('notifications, startup apps and headphones open the right Windows page',()=>{
+  for(const q of ['turn off notifications','Turn notifications off','disable notifications','no more notifications'])
+    assert.deepEqual(interpretRequest(q),{type:'system',control:'settings',page:'notifications'},q);
+  assert.deepEqual(interpretRequest('turn off startup apps'),{type:'system',control:'settings',page:'startup'});
+  for(const q of ['connect my headphones','pair my AirPods','connect my bluetooth speaker'])
+    assert.deepEqual(interpretRequest(q),{type:'system',control:'bluetooth-settings'},q);
+});
