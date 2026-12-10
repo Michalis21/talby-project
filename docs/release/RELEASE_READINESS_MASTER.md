@@ -1,29 +1,35 @@
 # Talby release-readiness master register
 
-Single source of truth for release readiness. Re-scored 09 December 2026 against 9 Dec night: window helper kept running, rollback drill. The CSV next to this file holds the same rows for sorting.
+Single source of truth for release readiness. Re-scored 10 December 2026 against Authentic Talby (b349718). The CSV next to this file holds the same rows for sorting.
 
-**362 items.** Verified: 250, Implemented: 69, In progress: 6, Not started: 5, Blocked: 32.
+**372 items.** Verified: 258, Implemented: 71, In progress: 6, Not started: 5, Blocked: 32.
 
 **Readiness score:** 83% overall, 88% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 26, of which Blocked 9 (owner or guardian actions).
 
-**Proven (Verified only):** 69% (250 of 362) overall, 79% (100 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 76% (250 of 328) overall, 87% (100 of 115) for P0.
+**Proven (Verified only):** 69% (258 of 372) overall, 79% (100 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 76% (258 of 338) overall, 87% (100 of 115) for P0.
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
 | P0 | 100 | 14 | 3 | 0 | 9 |
-| P1 | 116 | 38 | 3 | 2 | 4 |
-| P2 | 34 | 17 | 0 | 3 | 19 |
+| P1 | 123 | 39 | 3 | 2 | 4 |
+| P2 | 35 | 18 | 0 | 3 | 19 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
 
 Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.
 
-## Changes in this re-score (9 Dec night: window helper kept running, rollback drill)
+## Changes in this re-score (Authentic Talby (b349718))
 
-- ACT-003: Implemented → Verified
-- OPS-004: Implemented → Verified
-- CAT-A015: Implemented → Verified
-- CAT-A038: Implemented → Verified
+- CAT-A216: new → Verified
+- CAT-A217: new → Verified
+- CAT-A218: new → Verified
+- CAT-A219: new → Verified
+- CAT-A220: new → Verified
+- CAT-A221: new → Verified
+- CAT-A222: new → Implemented
+- CAT-A223: new → Verified
+- CAT-A224: new → Implemented
+- CAT-A225: new → Verified
 
 ## Next steps (handoff, 8 Dec 2026)
 
@@ -585,3 +591,63 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
 | CAT-A215 | Lip-sync from speech word boundaries; props from real state (umbrella after a rainy forecast, glasses while researching or thinking with AI, stopwatch while a timer runs); a softer or brighter face from feelings in your newest message (negation-aware word list); earned surprises on the 10th/25th/50th/100th reply of the day; opt-in winter shell (Dec–Feb); the pill turtle shares every cue. Fixed: a turtle that gets its size after load now animates (ResizeObserver). Not built: look at the target window (needs helper coordinates), drag (the turtle is the voice button) | P2 | Verified | 12 CI jobs green on 974744e incl. Windows smoke on a fresh profile, install/uninstall, Electron and rendered UI checks; voice and on-device AI jobs were superseded by a newer push (turtle Wave 3) |  | Lip-sync depends on the voice sending word boundaries; software rendering only | Low |
+
+## UX: No stock copy (authentic Talby, phase 1)
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A216 | Every opening line, placeholder and greeting comes from real state on this PC or is left out: no "Type your message", no stock openers, greeting only after a gap or a new morning; memory renamed "What I know" with a notebook mark; timer status "Rings at h:mm"; tests/generic-copy.test.cjs bans stock phrases in src/ui, src/core and main.cjs | P1 | Verified | Windows native smoke, installer smoke on a clean account and unit tests green on b349718 (opening line and message box from real state, banned-phrase test) |  | Copy judged against the banned list, not user research | Low |
+
+## UX: Feels known, with "How did you know?" and one-tap forget (phase 2)
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A217 | Opening facts (paused timer, overdue/due-today task, reminder within 3 h), own phrases said twice in 30 days, routines at the same hour on 3+ days, "shorter" preference, quiet late-night replies; every personal line carries its source, "How did you know?" names it, Forget drops it for good (now kept across restarts; settings-persist guard test) | P1 | Verified | Windows native smoke, installer smoke on a clean account and unit tests green on b349718 ("How did you know?" names the task list on this PC) |  | Signals are heuristics on local history; no user study yet | Low |
+
+## UX: Privacy glass, kept-local meter, honest learning log, why this answer
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A218 | "What can you see right now?" lists mic, windows, folders, browser, clipboard history and AI route live; "What did you send online this week?" counts local vs cloud answers and voice; "What did you get wrong this week?" lists errors, undos, corrections and learned words; "Why did you say that?" explains the last answer's route | P1 | Verified | Windows native smoke, installer smoke on a clean account and unit tests green on b349718 (privacy glass, kept-local meter and learning log from real state) |  | Counts only what Talby itself recorded | Low |
+
+## Actions: Mid-sentence corrections and close the day
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A219 | "Open Spotify, no, YouTube" does only YouTube (corrected() in intent.cjs); "Close the day" sums up done, carried and running items and tomorrow's first one; "Move them to tomorrow" carries open tasks due today or earlier (undoable); "Start my day" opens the briefing; "Close Notepad" still closes the window | P1 | Verified | Windows native smoke, installer smoke on a clean account and unit tests green on b349718 ("Close the day" and "Move them to tomorrow" on real tasks) |  | Correction words are English only | Low |
+
+## Actions: Why is my PC slow names the apps
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A220 | "Why is my computer slow?" adds "Using the most memory: Chrome 3.1 GB, Teams 684 MB…" from Windows' own process list (tasklist, run in parallel with the processor sample, so no added wait), adds up each app, leaves Windows services out, and offers "Close Chrome" when one app holds most memory | P1 | Verified | Windows native smoke, installer smoke on a clean account and unit tests green on b349718 ("Why is my computer slow?" named the top apps from tasklist) |  | Memory only; per-app processor use is not measured | Low |
+
+## Actions: Lost and found and spoken bookmarks
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A221 | "What file was I working on this morning?" lists files from Windows' own Recent list (documents only, never stored) and the person's own requests with clock times; "Open the first one" reopens it through its shortcut; "Remember this" keeps the window in use (its own title, app, and a browser page's address matched from local history); "Where was that pricing thing?" brings it back or finds it in recent files; "Forget my saved places" | P1 | Verified | Windows native smoke, installer smoke on a clean account and unit tests green on b349718 (lost and found reopened a file from Windows' Recent list; "Remember this" saved and brought back a real window) |  | Recent list is Windows' own and can be cleared by the person | Low |
+
+## UX: First-run examples from installed apps
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A222 | A new person sees "Open Spotify" only when Spotify is in their Start menu (and a second installed app), with the stock list only as a fallback; "How did you know?" names the Start menu as the source; own phrases replace them once said twice | P2 | Implemented | src/core/personal-context.cjs installedStarters, app.js renderOwnSays; tests/personal-context.test.cjs (every starter parses to a local action) |  | Start menu index warms 6 s after launch, so the very first frame can show the fallback | Low |
+
+## UX: Tray turtle warms before the next reminder
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A223 | In the 10 minutes before a reminder (or a labelled timer) the tray icon blends toward amber, keeping its outline, and its tooltip says "Next: Stand-up call at 10:00"; it cools after; refreshed once a minute at no visible cost | P2 | Verified | Windows native smoke, installer smoke on a clean account and unit tests green on b349718 (tray tooltip "Next: stretch at …" then cooled) |  | Calendar events are not included yet (read on request only) | Low |
+
+## Safety: Silent confirm for shut down and restart
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A224 | "Shut down" or "Restart" with no time waits 15 seconds, announced by Windows itself, instead of a confirmation dialog; "Stop", "wait" or "no" inside that window cancels (shutdown /a); a named delay still works as before | P1 | Implemented | src/core/everyday-extras.cjs graceCancel, powerArgs; tests/everyday-extras.test.cjs |  | Not exercised on CI because it would power off the runner; unit-tested arguments only | Low |
+
+## Actions: "What's this?" means what is under the mouse
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A225 | A new read-only helper action reads the UI element under the pointer through UI Automation (passwords refused, behind Window access, nothing clicked); a button or label is described at once with its tooltip ("That's the Save button in Notepad"); an error or long text goes to the person's AI route with its app and context; "Read this" speaks it; pointing at Talby itself gets a next step | P1 | Verified | Windows native smoke, installer smoke on a clean account and unit tests green on b349718 (helper read a real fixture window element through UI Automation) |  | Apps without UI Automation (some games, canvas apps) give no text | Low |

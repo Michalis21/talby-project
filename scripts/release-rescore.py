@@ -6,6 +6,14 @@ BASE=sys.argv[4] if len(sys.argv)>4 else None  # optional earlier CSV to list st
 OVR={ # id: (status, evidence)
   'CAT-A213': ('Verified', '12 CI jobs green on 974744e incl. Windows smoke on a fresh profile, install/uninstall, Electron and rendered UI checks; voice and on-device AI jobs were superseded by a newer push (turtle Wave 1)'),
   'CAT-A214': ('Verified', '12 CI jobs green on 974744e incl. Windows smoke on a fresh profile, install/uninstall, Electron and rendered UI checks; voice and on-device AI jobs were superseded by a newer push (turtle Wave 2 and CSP colour fix)'),
+  'CAT-A216': ('Verified', 'Windows native smoke, installer smoke on a clean account and unit tests green on b349718 (opening line and message box from real state, banned-phrase test)'),
+  'CAT-A217': ('Verified', 'Windows native smoke, installer smoke on a clean account and unit tests green on b349718 ("How did you know?" names the task list on this PC)'),
+  'CAT-A218': ('Verified', 'Windows native smoke, installer smoke on a clean account and unit tests green on b349718 (privacy glass, kept-local meter and learning log from real state)'),
+  'CAT-A219': ('Verified', 'Windows native smoke, installer smoke on a clean account and unit tests green on b349718 ("Close the day" and "Move them to tomorrow" on real tasks)'),
+  'CAT-A220': ('Verified', 'Windows native smoke, installer smoke on a clean account and unit tests green on b349718 ("Why is my computer slow?" named the top apps from tasklist)'),
+  'CAT-A221': ('Verified', 'Windows native smoke, installer smoke on a clean account and unit tests green on b349718 (lost and found reopened a file from Windows\' Recent list; "Remember this" saved and brought back a real window)'),
+  'CAT-A223': ('Verified', 'Windows native smoke, installer smoke on a clean account and unit tests green on b349718 (tray tooltip "Next: stretch at …" then cooled)'),
+  'CAT-A225': ('Verified', 'Windows native smoke, installer smoke on a clean account and unit tests green on b349718 (helper read a real fixture window element through UI Automation)'),
   'CAT-A215': ('Verified', '12 CI jobs green on 974744e incl. Windows smoke on a fresh profile, install/uninstall, Electron and rendered UI checks; voice and on-device AI jobs were superseded by a newer push (turtle Wave 3)'),
   'ACT-003': ('Verified', 'Real app on a fresh Windows profile (native-smoke, acad0d8): five unbuilt requests (read my email, Slack, browser tabs and two more) each answer honestly with a way forward and invent nothing; tests/ux-copy-sweep.test.cjs'),
   'CAT-A015': ('Verified', 'Real app on a fresh Windows profile (native-smoke, acad0d8): "Switch to command mode" says Talby is already listening for requests and explains dictation, without the AI; tests/intent tests'),
@@ -272,12 +280,13 @@ rows=list(csv.DictReader(open(CSV,encoding='utf-8')))
 fields=list(rows[0].keys())
 byid={r['ID']:r for r in rows}
 changed=[]
-for i,(st,ev) in OVR.items():
-    r=byid[i]
-    if r['Status']!=st or r['Evidence']!=ev: changed.append((i,r['Status'],st)); r['Status'],r['Evidence']=st,ev
+# New rows first, so an OVR entry can promote a row added in the same round.
 for n in NEW:
     if n[0] not in byid:
         r=dict(zip(fields,n)); rows.append(r); byid[n[0]]=r; changed.append((n[0],'new',r['Status']))
+for i,(st,ev) in OVR.items():
+    r=byid[i]
+    if r['Status']!=st or r['Evidence']!=ev: changed.append((i,r['Status'],st)); r['Status'],r['Evidence']=st,ev
 if BASE:
     old={r['ID']:r['Status'] for r in csv.DictReader(open(BASE,encoding='utf-8'))}
     changed=[(r['ID'],old.get(r['ID'],'new'),r['Status']) for r in rows if old.get(r['ID'])!=r['Status']]
