@@ -7,7 +7,7 @@ function parsePointerAsk(text){
   const t=fold(text).replace(/^(?:hey |ok |okay )?talby[,!]?\s*/,'');
   if(/^(?:read this(?: to me| for me)?|read (?:what'?s|what is) under (?:my|the) (?:mouse|pointer|cursor)|read this (?:error|message|word|line))$/.test(t))return {type:'help',topic:'point',ask:'read'};
   if(/^(?:what(?:'s| is) this|what(?:'s| is) this (?:error|message|button|icon|word|thing|setting|option|warning|popup|box)|what does this (?:mean|say|do|button do|error mean|message mean|icon do|setting do|option do|word mean)|explain this(?: error| message| warning| setting| word)?|what am i pointing at|what(?:'s| is) under (?:my|the) (?:mouse|pointer|cursor))$/.test(t))
-    return {type:'help',topic:'point',ask:/(?:^explain|mean$)/.test(t)?'explain':'what'};
+    return {type:'help',topic:'point',ask:(t.startsWith('explain')||t.endsWith('mean'))?'explain':'what'};
   return null;
 }
 const KIND={Button:'button',Hyperlink:'link',MenuItem:'menu item',CheckBox:'checkbox',RadioButton:'option',ComboBox:'drop-down',Edit:'text box',Text:'text',TabItem:'tab',ListItem:'list item',TreeItem:'item',Image:'picture',Slider:'slider',SplitButton:'button',Document:'document',Window:'window',TitleBar:'title bar',ToolBar:'toolbar',MenuBar:'menu bar',Pane:'area',Group:'group',StatusBar:'status bar',DataItem:'cell',Header:'header',HeaderItem:'column header',ScrollBar:'scroll bar',Spinner:'number box',ToolTip:'tip'};
