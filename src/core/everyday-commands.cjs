@@ -1,4 +1,5 @@
 'use strict';
+const {dateFormat}=require('./intl-cache.cjs');
 // Everyday timing commands built on the existing timer action: focus sessions,
 // reminders at a clock time, several timers at once, and a stopwatch.
 // Input to the parsers is accent-free lower case (intent.cjs normalize()).
@@ -32,14 +33,14 @@ function secondsUntil(clock,now=new Date(),dayOffset=0){
   const target=options.sort((a,b)=>a-b)[0];
   return {seconds:Math.round((target-now)/1000),target};
 }
-function clockLabel(date,greek){return date.toLocaleTimeString(greek?'el-GR':'en-GB',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});}
+function clockLabel(date,greek){return dateFormat(greek?'el-GR':'en-GB',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(date);}
 // "tomorrow 09:00" when the time falls on the next calendar day; a time after midnight but before
 // 5 AM stays plain ("tonight at 12:30" is still tonight to the person).
 function dayClockLabel(date,now,greek){
   const days=Math.round((new Date(date).setHours(0,0,0,0)-new Date(now).setHours(0,0,0,0))/86400000);
   if(days<=0||days===1&&date.getHours()<5)return clockLabel(date,greek);
   if(days===1)return (greek?'αύριο ':'tomorrow ')+clockLabel(date,greek);
-  return date.toLocaleDateString(greek?'el-GR':'en-GB',{weekday:'long'})+' '+clockLabel(date,greek);
+  return dateFormat(greek?'el-GR':'en-GB',{weekday:'long'}).format(date)+' '+clockLabel(date,greek);
 }
 // "on Friday", "next Monday", "this Sunday": days until that weekday (1–7; the same weekday is a week away).
 const WEEKDAYS=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];

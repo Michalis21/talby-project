@@ -93,17 +93,21 @@ function parseAppList(text){
   if(actions.length>6)throw new Error('Split your request into at most six local actions.');
   return actions;
 }
+const DURATION_WORDS={zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,thirty:30,forty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90,ενα:1,ενας:1,μια:1,δυο:2,τρια:3,τρεις:3,τεσσερα:4,τεσσερις:4,πεντε:5,εξι:6,επτα:7,εφτα:7,οκτω:8,οχτω:8,εννεα:9,εννια:9,δεκα:10,εντεκα:11,δωδεκα:12,δεκατρια:13,δεκατεσσερα:14,δεκαπεντε:15,δεκαεξι:16,δεκαεπτα:17,δεκαοκτω:18,δεκαεννεα:19,εικοσι:20,τριαντα:30,σαραντα:40,πενηντα:50,εξηντα:60,εβδομηντα:70,ογδοντα:80,ενενηντα:90,εκατο:100,δεκατρεις:13,δεκατεσσερις:14,δεκαεφτα:17,δεκαοχτω:18,δεκαεννια:19,εναμιση:1.5,εναμισι:1.5,μιαμιση:1.5,μιαμισι:1.5,δυομισι:2.5,τρεισημισι:3.5,τρισημισι:3.5,τεσσερισημισι:4.5,πεντεμισι:5.5,μιση:0.5,μισο:0.5};
+const DURATION_UNITS='hours?|hrs?|minutes?|mins?|seconds?|secs?|ωρες|ωρα|ωρων|λεπτα|λεπτο|λεπτων|δευτερολεπτα|δευτερολεπτο|δευτερολεπτων';
+// Built once: these used to be rebuilt on every request.
+const HALF_AFTER=new RegExp('(\\d+(?:\\.\\d+)?) (?:and|και) (?:a half|0\\.5) ('+DURATION_UNITS+')(?=$|[\\s,])','gu');
+const HALF_TRAILING=new RegExp('(\\d+(?:\\.\\d+)?) ('+DURATION_UNITS+') (?:and|και) (?:a half|0\\.5)(?! (?:'+DURATION_UNITS+'))(?=$|[\\s,])','gu');
 function durationNumbers(text){
-  const words={zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,thirty:30,forty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90,ενα:1,ενας:1,μια:1,δυο:2,τρια:3,τρεις:3,τεσσερα:4,τεσσερις:4,πεντε:5,εξι:6,επτα:7,εφτα:7,οκτω:8,οχτω:8,εννεα:9,εννια:9,δεκα:10,εντεκα:11,δωδεκα:12,δεκατρια:13,δεκατεσσερα:14,δεκαπεντε:15,δεκαεξι:16,δεκαεπτα:17,δεκαοκτω:18,δεκαεννεα:19,εικοσι:20,τριαντα:30,σαραντα:40,πενηντα:50,εξηντα:60,εβδομηντα:70,ογδοντα:80,ενενηντα:90,εκατο:100,δεκατρεις:13,δεκατεσσερις:14,δεκαεφτα:17,δεκαοχτω:18,δεκαεννια:19,εναμιση:1.5,εναμισι:1.5,μιαμιση:1.5,μιαμισι:1.5,δυομισι:2.5,τρεισημισι:3.5,τρισημισι:3.5,τεσσερισημισι:4.5,πεντεμισι:5.5,μιση:0.5,μισο:0.5};
+  const words=DURATION_WORDS;
   const prepared=text.replace(/\b(\d{1,2})h ?(\d{1,2})\b( ?(?:minutes?|mins?|m)\b)?/g,(m,h,min)=>h+' hours '+min+' minutes').replace(/\b(\d{1,3})m\b/g,'$1 minutes').replace(/\b(?:one|a) hundred\b|\bhundred\b/g,'100').replace(/\ba couple of (?=(?:seconds|minutes|hours)\b)/g,'2 ').replace(/one and a half/g,'1.5').replace(/half an? hour/g,'0.5 hour').replace(/half an? minute/g,'0.5 minute')
     .replace(/\bthree quarters of an hour\b/g,'0.75 hour').replace(/\b(?:an? )?quarter (?:of an )?hour\b/g,'0.25 hour')
     .replace(/(?:^|\s)τρια τεταρτα(?: της ωρας)?(?=\s|$)/gu,' 0.75 ωρα').replace(/(?:^|\s)(?:ενα )?τεταρτο(?: της ωρας)?(?=\s|$)/gu,' 0.25 ωρα')
     .replace(/\b(?:an?) (?=(?:hours?|minutes?|seconds?)\b)/g,'1 ');
   const output=[];let value=null;for(const token of prepared.split(/\s+/)){if(Object.hasOwn(words,token)){value=(value??0)+words[token];}else{if(value!==null){output.push(String(value));value=null;}output.push(token);}}if(value!==null)output.push(String(value));
   // "2 and a half hours", "3 minutes and a half", "δύο ώρες και μισή" are one duration.
-  const unit='hours?|hrs?|minutes?|mins?|seconds?|secs?|ωρες|ωρα|ωρων|λεπτα|λεπτο|λεπτων|δευτερολεπτα|δευτερολεπτο|δευτερολεπτων';
-  return halves(output.join(' ').replace(new RegExp('(\\d+(?:\\.\\d+)?) (?:and|και) (?:a half|0\\.5) ('+unit+')(?=$|[\\s,])','gu'),(_,n,u)=>(Number(n)+0.5)+' '+u)
-    .replace(new RegExp('(\\d+(?:\\.\\d+)?) ('+unit+') (?:and|και) (?:a half|0\\.5)(?! (?:'+unit+'))(?=$|[\\s,])','gu'),(_,n,u)=>(Number(n)+0.5)+' '+u));
+  return halves(output.join(' ').replace(HALF_AFTER,(_,n,u)=>(Number(n)+0.5)+' '+u)
+    .replace(HALF_TRAILING,(_,n,u)=>(Number(n)+0.5)+' '+u));
 }
 // “An hour and a half”, “2 and a half minutes” and “1 ώρα και μισή” are one
 // duration, never two clauses or a whole-hour truncation.

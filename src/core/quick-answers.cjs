@@ -1,4 +1,5 @@
 'use strict';
+const {dateFormat,numberFormat}=require('./intl-cache.cjs');
 // Deterministic everyday answers that never need a language model: percentages,
 // unit conversions, date arithmetic, world clock and random choices. Each returns
 // {type:'calculation', result} like the calculator, so it is answered locally and
@@ -11,7 +12,7 @@ const isGreek=s=>/[Ͱ-Ͽ]/.test(s);
 const num=v=>Number(String(v).replace(',','.'));
 function fmt(n,greek,max=4){
   if(!Number.isFinite(n))return String(n);
-  const r=Math.abs(n)>=1e15||(Math.abs(n)<1e-6&&n!==0)?n.toExponential(3):Number(n.toFixed(max)).toLocaleString(greek?'el-GR':'en-US',{maximumFractionDigits:max});
+  const r=Math.abs(n)>=1e15||(Math.abs(n)<1e-6&&n!==0)?n.toExponential(3):numberFormat(greek?'el-GR':'en-US',{maximumFractionDigits:max}).format(Number(n.toFixed(max)));
   return r;
 }
 // Find a folded token in the original text so replies keep the user's spelling and accents.
@@ -230,8 +231,8 @@ const CITIES={
   'karachi':'Asia/Karachi','delhi':'Asia/Kolkata','new delhi':'Asia/Kolkata','mumbai':'Asia/Kolkata','bangalore':'Asia/Kolkata','india':'Asia/Kolkata','dhaka':'Asia/Dhaka','bangkok':'Asia/Bangkok','μπανγκοκ':'Asia/Bangkok','jakarta':'Asia/Jakarta','singapore':'Asia/Singapore','σινγκαπουρη':'Asia/Singapore','kuala lumpur':'Asia/Kuala_Lumpur','hong kong':'Asia/Hong_Kong','χονγκ κονγκ':'Asia/Hong_Kong','beijing':'Asia/Shanghai','πεκινο':'Asia/Shanghai','shanghai':'Asia/Shanghai','taipei':'Asia/Taipei','manila':'Asia/Manila','seoul':'Asia/Seoul','σεουλ':'Asia/Seoul','tokyo':'Asia/Tokyo','τοκιο':'Asia/Tokyo','osaka':'Asia/Tokyo',
   'sydney':'Australia/Sydney','σιδνεϋ':'Australia/Sydney','σιδνει':'Australia/Sydney','melbourne':'Australia/Melbourne','μελβουρνη':'Australia/Melbourne','brisbane':'Australia/Brisbane','perth':'Australia/Perth','auckland':'Pacific/Auckland','honolulu':'Pacific/Honolulu','hawaii':'Pacific/Honolulu',
 };
-function clockText(now,zone,greek){return now.toLocaleTimeString(greek?'el-GR':'en-GB',{hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:zone});}
-function dayDiff(now,zone,localZone){const f=z=>now.toLocaleDateString('en-CA',{timeZone:z});const a=f(zone),b=f(localZone);return a===b?0:a>b?1:-1;}
+function clockText(now,zone,greek){return dateFormat(greek?'el-GR':'en-GB',{hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:zone}).format(now);}
+function dayDiff(now,zone,localZone){const f=z=>dateFormat('en-CA',{timeZone:z}).format(now);const a=f(zone),b=f(localZone);return a===b?0:a>b?1:-1;}
 function worldClock(s,greek,now,localZone){
   let m=s.match(/^(?:what(?: is|'s) the )?(?:current )?(?:local )?time (?:is it )?(?:in|at) (.+?)(?: (?:right )?now)?$/)||s.match(/^what time is it (?:in|at) (.+?)(?: (?:right )?now)?$/)||s.match(/^(?:τι ωρα ειναι|ποια ειναι η ωρα|τι ωρα εχει) (?:τωρα )?(?:στη |στην |στο |στον |στα |στις |στους |σε )(.+?)(?: τωρα)?$/);
   if(m){const city=m[1].replace(/^(?:the )/,'');const zone=CITIES[city];if(!zone)return null;
@@ -344,7 +345,11 @@ function facts(s,now,localZone){
   return null;
 }
 
-function quickAnswer(input,{now=new Date(),timeZone=Intl.DateTimeFormat().resolvedOptions().timeZone,pick=n=>randomInt(n)}={}){
+// Building an Intl formatter costs more than the rest of a routing decision, so the PC's time zone
+// is read once a minute rather than on every request (a time-zone change shows within a minute).
+let zoneCache={at:0,zone:'UTC'};
+function systemZone(){const t=Date.now();if(t-zoneCache.at>60000){try{zoneCache={at:t,zone:Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'};}catch{zoneCache={at:t,zone:'UTC'};}}return zoneCache.zone;}
+function quickAnswer(input,{now=new Date(),timeZone=systemZone(),pick=n=>randomInt(n)}={}){
   if(typeof input!=='string'||input.length>400)return null;
   // Keep the original options' spelling for random picks.
   const original=input.trim().replace(/[?!.;\u037e]+$/,'');
