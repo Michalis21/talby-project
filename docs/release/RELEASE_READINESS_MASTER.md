@@ -1,26 +1,26 @@
 # Talby release-readiness master register
 
-Single source of truth for release readiness. Re-scored 10 December 2026 against Phase 2 B1 change your mind. The CSV next to this file holds the same rows for sorting.
+Single source of truth for release readiness. Re-scored 10 December 2026 against Phase 2 N4 mic doctor. The CSV next to this file holds the same rows for sorting.
 
-**384 items.** Verified: 263, Implemented: 78, In progress: 6, Not started: 5, Blocked: 32.
+**385 items.** Verified: 263, Implemented: 79, In progress: 6, Not started: 5, Blocked: 32.
 
 **Readiness score:** 83% overall, 88% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 26, of which Blocked 9 (owner or guardian actions).
 
-**Proven (Verified only):** 68% (263 of 384) overall, 79% (100 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 75% (263 of 350) overall, 87% (100 of 115) for P0.
+**Proven (Verified only):** 68% (263 of 385) overall, 79% (100 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 75% (263 of 351) overall, 87% (100 of 115) for P0.
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
 | P0 | 100 | 14 | 3 | 0 | 9 |
-| P1 | 128 | 44 | 3 | 2 | 4 |
+| P1 | 128 | 45 | 3 | 2 | 4 |
 | P2 | 35 | 20 | 0 | 3 | 19 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
 
 Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.
 
-## Changes in this re-score (Phase 2 B1 change your mind)
+## Changes in this re-score (Phase 2 N4 mic doctor)
 
-- CAT-A237: new → Implemented
+- CAT-A238: new → Implemented
 
 ## Next steps (handoff, 8 Dec 2026)
 
@@ -714,3 +714,9 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
 | CAT-A237 | "Set a timer for 10, no, 15 minutes", "Remind me at 5, no, 6 to call Mom", "Open Spotify, no, Chrome", "Turn the volume up, no, down" run only the correction, never both or a two-step plan; "with no dragons" and "Spotify no ads" stay as said; decided in about 0.6 ms | P1 | Implemented | src/core/intent.cjs correctionTries + isSelfCorrected, request-routing.cjs; tests/self-correction.test.cjs; Windows smoke B1 reminder check |  | Windows smoke: "Remind me in 10, no, 15 minutes" sets one 900 s reminder | Low |
+
+## Voice: mic doctor picks the clearest microphone
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A238 | "Find my best microphone" (or "Why do you keep mishearing me?") opens every microphone at once for one sentence, measures each one's speech-to-noise ratio and switches only when another is 3 dB or more clearer, saying why in one line ("Switched to the Jabra headset: it hears you 17 dB more clearly than the Realtek microphone"); loopback inputs are skipped, clipping is flagged, audio stays in memory for 4 s | P1 | Implemented | audio/mic_doctor.py, worker.py --compare-inputs, src/core/mic-doctor.cjs, voice.cjs compareInputs; tests/mic-doctor.test.cjs, audio/tests/test_mic_doctor.py; Windows smoke N4 |  | Real two-mic run on Mike's PC | Low |

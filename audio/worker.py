@@ -90,6 +90,44 @@ def speech_input(sd, requested, **stream_args):
     return stream, rate, {'host_api':'default','category':'default','effects_verified':False,'fallback':candidate is not None}
 
 @contextmanager
+def compare_inputs(sd, np, seconds=4.0):
+    """Open every microphone at once for one spoken sentence and report each one's clarity."""
+    import mic_doctor
+    devices = list(sd.query_devices())
+    try:
+        default_index = sd.default.device[0]
+    except Exception:
+        default_index = None
+    indexes = mic_doctor.candidates(devices, [], default_index if isinstance(default_index, int) and default_index >= 0 else None)
+    streams, buffers, rates = [], {}, {}
+    with ExitStack() as stack:
+        for index in indexes:
+            try:
+                device, rate = input_settings(sd, str(index))
+                chunks = buffers.setdefault(index, [])
+                def keep(data, frames, time_info, status, chunks=chunks):
+                    chunks.append(bytes(data))
+                stream = sd.RawInputStream(device=device, samplerate=rate, blocksize=round(rate * .02), dtype="int16", channels=1, callback=keep)
+                stack.enter_context(stream)
+                rates[index] = rate
+                streams.append(index)
+            except Exception:
+                buffers.pop(index, None)
+        if not streams:
+            emit("input_compare", results=[], default=default_index if isinstance(default_index, int) else -1)
+            return
+        emit("input_compare_listening", seconds=seconds, count=len(streams))
+        time.sleep(seconds)
+    results = []
+    for index in streams:
+        samples = np.frombuffer(b"".join(buffers.get(index, [])), dtype=np.int16).astype(np.float32) / 32768
+        measured = mic_doctor.clarity(samples, rates[index])
+        if measured:
+            results.append({"index": index, "name": str(devices[index]["name"])[:120], **measured})
+        buffers[index] = []
+    emit("input_compare", results=results, default=default_index if isinstance(default_index, int) else -1)
+
+
 def speech_stream(sd, requested, **stream_args):
     stream, rate, info = speech_input(sd, requested, **stream_args)
     with ExitStack() as stack:
@@ -124,6 +162,8 @@ def main():
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--check-input", action="store_true")
     parser.add_argument("--test-input", action="store_true")
+    # Mic doctor: every microphone listens to the same sentence; the clearest wins.
+    parser.add_argument("--compare-inputs", action="store_true")
     parser.add_argument("--fixture")
     parser.add_argument("--transcribe-fixture")
     parser.add_argument("--endpoint-seconds", type=float, default=1.4)
@@ -145,6 +185,9 @@ def main():
         virtual_input = sd is not None
         if sd is None:
             import sounddevice as sd
+        if args.compare_inputs:
+            compare_inputs(sd, np)
+            return
         from faster_whisper import WhisperModel
         if args.devices:
             emit("devices", devices=[{"index": i, "name": d["name"], "channels": d["max_input_channels"]} for i, d in enumerate(sd.query_devices()) if d["max_input_channels"] > 0])

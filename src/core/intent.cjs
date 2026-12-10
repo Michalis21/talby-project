@@ -269,6 +269,7 @@ function parseIntentOnce(raw) {
   {const mark=require('./spoken-bookmarks.cjs').parseSpokenBookmark(clean);if(mark)return mark;}
   {const point=require('./pointer-ask.cjs').parsePointerAsk(clean);if(point)return point;}
   {const heard=require('./voice-heard.cjs').parseVoiceHeard(clean);if(heard)return heard;}
+  {const doctor=require('./mic-doctor.cjs').parseMicDoctor(clean);if(doctor)return doctor;}
   {const check=require('./self-check.cjs').parseSelfCheckAsk(clean);if(check)return check;}
   // Transparency on demand (authentic Talby, innovations 12–14).
   {const q=subject.replace(/[?.!]+$/,"");

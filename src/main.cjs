@@ -458,6 +458,18 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       try{const r=await dispatchLocal({type:'window',op:'focus',app:b.title.slice(0,60)},signal);if(r?.evidence?.state==='verified'||r?.evidence?.state==='handoff')return {...complete(`Back to ${sb.describe(b)}.`,'window'),evidence:r.evidence};}catch(error){if(signal?.aborted)throw error;}
       return complete(`Found ${sb.describe(b)}, but that window isn’t open any more.`+(hits.length>1?` Also saved: ${hits.slice(1,3).map(x=>`“${x.name||x.title}”`).join(', ')}.`:''),'answer');}
     if(intent.type==='help'&&intent.topic==='self-check'){if(typeof runSelfCheck!=='function')throw Object.assign(new Error('Talby is still starting. Ask again in a moment.'),{notStarted:true});return complete(selfCheck.toSpoken(runSelfCheck()),'answer');}
+    if(intent.type==='help'&&intent.topic==='mic-doctor'){
+      const doctor=require('./core/mic-doctor.cjs');
+      if(inputTest||screenLocked||suspended||closing)return complete('The microphone check isn’t available right now. Try again in a moment.','answer');
+      const restart=db.settings.voiceEnabled;voice.disable();inputTest={};
+      try{
+        const measured=await voice.compareInputs({onListening:()=>{try{runtime.set('listening','Say one full sentence now. Every microphone is listening…');}catch{}}});
+        const result=doctor.verdict(measured.results,{current:db.settings.microphone||'',defaultIndex:measured.defaultIndex});
+        if(result.switchTo!==null){db.settings.microphone=String(result.switchTo);save();}
+        return {...complete(result.message,'answer'),evidence:{method:'mic-doctor',compared:measured.results.length,switched:result.switchTo!==null}};
+      }catch(error){return complete(error?.message||'I couldn’t compare the microphones. Try again.','answer');}
+      finally{inputTest=null;if(restart&&db.settings.voiceEnabled&&!screenLocked&&!suspended&&!closing)voice.enable();broadcast();}
+    }
     if(intent.type==='help'&&intent.topic==='voice-heard')return complete(require('./core/voice-heard.cjs').heardMessage(db.chats),'answer');
     if(intent.type==='help'&&intent.topic==='voice-forget'){const n=require('./core/voice-heard.cjs').forgetVoice(db.chats);save();broadcast();return {...complete(n?`Forgot ${n} voice request${n===1?'':'s'}. Typed messages and my answers stay.`:'There were no voice requests to forget.','answer'),evidence:{state:n?'verified':'unchanged',method:'local-state'}};}
     if(intent.type==='help'&&intent.topic==='lost-found'){const lf=require('./core/lost-found.cjs');const recent=await lf.readRecent({dir:recentItemsDir()});const r=lf.lostFound({chats:db.chats,recent,when:intent.when,what:intent.what});lostFoundPick=r.items.length?{items:r.items,at:Date.now()}:null;return complete(r.message,'answer');}
@@ -2428,6 +2440,8 @@ app.whenReady().then(async()=>{
             assert('“Is Talby OK?” runs the self-check and answers in plain words (B7) · '+said.slice(0,70),/Everything looks good|problems? found|things? to look at/.test(said));}
           {const since=currentChat().sequence||0;await command('What did you hear?').catch(()=>{});const said=currentChat().messages.filter(m=>m.role==='assistant'&&m.sequence>since).map(m=>m.text).join(' ');
             assert('“What did you hear?” lists voice requests or says none, and says no audio is kept (N7) · '+said.slice(0,70),/No audio is kept|keeps no recordings/.test(said));}
+          {const since=currentChat().sequence||0;const started=Date.now();await command('Find my best microphone').catch(()=>{});const said=currentChat().messages.filter(m=>m.role==='assistant'&&m.sequence>since).map(m=>m.text).join(' ');
+            assert('“Find my best microphone” compares the inputs and answers in plain words, then frees the microphone (N4) · '+said.slice(0,70),/Switched to the|already the clearest|Only one microphone|didn’t hear a sentence|couldn’t (?:open|compare)|took too long/.test(said)&&inputTest===null&&Date.now()-started<20000);}
           await command('Undo that');const undone=!stored().tasks?.some(t=>t.title==='water the plants')&&/^Undone/.test(said())&&!!stored().schedules?.find(x=>x.text==='give me my briefing');
           await command('Add Kubernetes to my dictionary');const learned=stored().settings?.dictationDictionary?.some(e=>e.write==='Kubernetes');
           await command('Undo that');const forgot=!stored().settings?.dictationDictionary?.some(e=>e.write==='Kubernetes');

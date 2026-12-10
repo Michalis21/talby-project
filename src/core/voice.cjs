@@ -71,6 +71,32 @@ class VoiceService extends EventEmitter {
       });
     });
   }
+  // Mic doctor: every microphone listens to one sentence at once; returns each one's clarity.
+  compareInputs({onListening}={}){
+    if(this.inputTest)return Promise.reject(new Error('A microphone test is already running.'));
+    const config=this.getConfig(),failure='I couldn’t compare the microphones. Check Windows microphone access and try again.';
+    return new Promise((resolve,reject)=>{
+      let child,done=false,buffer='';
+      const finish=(error,result)=>{if(done)return;done=true;clearTimeout(timeout);this.inputTest=null;if(error){child?.kill();reject(error);}else resolve(result);};
+      const timeout=setTimeout(()=>finish(new Error('Comparing the microphones took too long. Try again.')),15000);timeout.unref?.();
+      this.inputTest={cancel:()=>finish(new Error('Microphone check cancelled.'))};
+      try{child=this.spawnProcess(config.python,['-u',config.script,'--compare-inputs'],{stdio:['ignore','pipe','pipe'],windowsHide:true,shell:false});}catch{finish(new Error(failure));return;}
+      child.stdout.setEncoding('utf8');
+      child.stdout.on('data',data=>{
+        if(done)return;buffer+=data;if(buffer.length>65536){finish(new Error(failure));return;}
+        let line;while((line=buffer.indexOf('\n'))>=0){const text=buffer.slice(0,line).trim();buffer=buffer.slice(line+1);if(!text)continue;
+          let packet;try{packet=JSON.parse(text);}catch{continue;}
+          if(packet.type==='input_compare_listening'){try{onListening?.();}catch{}}
+          if(packet.type==='input_compare'){
+            const results=(Array.isArray(packet.results)?packet.results:[]).slice(0,4).filter(r=>Number.isInteger(r?.index)&&r.index>=0&&r.index<=4096&&typeof r.name==='string'&&Number.isFinite(r.snr_db)&&Number.isFinite(r.voice)&&Number.isFinite(r.room)).map(r=>({index:r.index,name:r.name.slice(0,120),snr_db:Math.max(-60,Math.min(120,r.snr_db)),voice:r.voice,room:r.room,clipped:r.clipped===true}));
+            finish(null,{results,defaultIndex:Number.isInteger(packet.default)?packet.default:-1});}
+        }
+      });
+      child.stderr.on('data',()=>{});
+      child.once('error',()=>finish(new Error(failure)));
+      child.once('close',()=>finish(new Error(failure)));
+    });
+  }
   cancelInputTest(){this.inputTest?.cancel();}
   enable(){if(!this.enabled||this.blocked)this.standardFallback=false;this.enabled=true;this.blocked=false;this.start();}
   disable(){this.cancelInputTest();this.enabled=false;this.standardFallback=false;this.preparation=null;clearTimeout(this.preparationTimer);this.preparationTimer=null;clearTimeout(this.retryTimer);this.retryTimer=null;const child=this.child;this.child=null;this.currentUtterance=null;this.expectedControl=null;this.capturePending=false;this.captureActive=false;this.stage=null;this.microphoneReady=false;this.modelReady=false;child?.kill();this.emit('update',{type:'status',state:'off',message:'Microphone is off'});}
