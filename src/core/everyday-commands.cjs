@@ -4,6 +4,9 @@
 // Input to the parsers is accent-free lower case (intent.cjs normalize()).
 
 const MAX_SECONDS=86400;
+// Reminders and alarms at a clock time may reach into tomorrow (up to 48 hours), so “Remind me
+// tomorrow at 9” always works. Plain timers stay within 24 hours.
+const CLOCK_MAX_SECONDS=2*86400;
 
 // "6 pm", "6:30pm", "18:30", "6", "στις 6 το απογευμα"
 function parseClock(text){
@@ -30,6 +33,11 @@ function secondsUntil(clock,now=new Date(),dayOffset=0){
   return {seconds:Math.round((target-now)/1000),target};
 }
 function clockLabel(date,greek){return date.toLocaleTimeString(greek?'el-GR':'en-GB',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});}
+// "tomorrow 09:00" when the time falls on the next calendar day; a time after midnight but before
+// 5 AM stays plain ("tonight at 12:30" is still tonight to the person).
+function dayClockLabel(date,now,greek){const next=date.getHours()>=5&&(date.getFullYear()!==now.getFullYear()||date.getMonth()!==now.getMonth()||date.getDate()!==now.getDate());return (next?(greek?'αύριο ':'tomorrow '):'')+clockLabel(date,greek);}
+// Before dawn, "tomorrow at 6" may mean this morning: Talby asks instead of guessing a day.
+function predawnAmbiguous(clock,now,tomorrow){if(!tomorrow||now.getHours()>=6)return false;const today=secondsUntil(clock,now,0);return today.target.getDate()===now.getDate()&&today.seconds>0;}
 
 // "remind me to study at 6 pm", "remind me at 6 to study", "θυμισε μου στις 6 να διαβασω"
 // Map a span of accent-free text back to the user's own spelling.
@@ -72,16 +80,16 @@ function parseClockReminder(s,now=new Date(),clean){
   // Just after midnight, "tomorrow at 9" means the coming morning.
   if(tomorrow&&now.getHours()<4){const today=secondsUntil(clock,now,0);if(today.target.getDate()===now.getDate())next=today;}
   const {seconds,target}=next;
-  if(seconds<1||seconds>MAX_SECONDS){
+  if(seconds<1||seconds>CLOCK_MAX_SECONDS||seconds>MAX_SECONDS&&predawnAmbiguous(clock,now,tomorrow)){
     const today=tomorrow&&secondsUntil(clock,now,0);const soon=today&&today.target.getDate()===now.getDate()?clockLabel(today.target,greek):null;
-    return {type:'clarify',message:greek?'Μπορώ να ορίσω υπενθυμίσεις έως 24 ώρες από τώρα.':'Talby reminders can be up to 24 hours ahead for now.'+(soon?` For ${soon} today, say “Remind me at ${soon} to ${label.trim()}”.`:' Pick a time within the next day.'),clarification:{kind:'timer'}};
+    return {type:'clarify',message:greek?'Μπορώ να ορίσω υπενθυμίσεις έως αύριο.':(soon?`Before dawn, “tomorrow” could mean this morning. For ${soon} today, say “Remind me at ${soon} to ${label.trim()}”. For the next morning, ask again after 6 AM.`:'Talby reminders at a time can be for today or tomorrow. Pick a time within the next two days.'),clarification:{kind:'timer'}};
   }
-  return {type:'timer',seconds,label:(original(clean,s,label.trim())+' ('+clockLabel(target,greek)+')').slice(0,240)};
+  return {type:'timer',seconds,label:(original(clean,s,label.trim())+' ('+dayClockLabel(target,now,greek)+')').slice(0,240)};
 }
 
 // "set an alarm for 7 am", "wake me up at 6:30 tomorrow", "ξυπνα με στις 7 το πρωι".
 // An alarm rings at the next occurrence of that time (tomorrow when it has passed today),
-// as a labelled timer, so it is limited to 24 hours ahead like every other reminder.
+// as a labelled timer, so it can reach into tomorrow, up to 48 hours ahead.
 function parseClockAlarm(rest,greek,now=new Date()){
   if(typeof rest!=='string')return null;
   let t=rest.trim().replace(/\s+/g,' '),tomorrow=false;
@@ -93,10 +101,10 @@ function parseClockAlarm(rest,greek,now=new Date()){
   // Just after midnight, "tomorrow at 7" means the coming morning, not the day after.
   if(tomorrow&&now.getHours()<4){const today=secondsUntil(clock,now,0);if(today.target.getDate()===now.getDate())next=today;}
   const {seconds,target}=next;
-  if(seconds<1||seconds>MAX_SECONDS){
+  if(seconds<1||seconds>CLOCK_MAX_SECONDS||seconds>MAX_SECONDS&&predawnAmbiguous(clock,now,tomorrow)){
     // Awake before dawn, "tomorrow at 6" often means this morning: say which one Talby can set.
     const today=tomorrow&&secondsUntil(clock,now,0);const soon=today&&today.target.getDate()===now.getDate()?clockLabel(today.target,greek):null;
-    return {type:'clarify',message:greek?'Μπορώ να βάλω ξυπνητήρι έως 24 ώρες από τώρα.'+(soon?` Για σήμερα στις ${soon}, πες «Ξύπνα με στις ${soon}».`:''):'Talby alarms can be up to 24 hours ahead.'+(soon?` For ${soon} this morning, say “Wake me up at ${soon}”.`:' Pick a time within the next day.'),clarification:{kind:'timer',slots:{alarm:true}}};
+    return {type:'clarify',message:greek?'Μπορώ να βάλω ξυπνητήρι έως αύριο.'+(soon?` Για σήμερα στις ${soon}, πες «Ξύπνα με στις ${soon}».`:''):(soon?`Before dawn, “tomorrow” could mean this morning. For ${soon} this morning, say “Wake me up at ${soon}”. For the next morning, ask again after 6 AM.`:'Talby alarms can be for today or tomorrow. Pick a time within the next two days.'),clarification:{kind:'timer',slots:{alarm:true}}};
   }
   return {type:'timer',seconds,label:(greek?'Ξυπνητήρι':'Alarm')+' ('+clockLabel(target,greek)+')'};
 }

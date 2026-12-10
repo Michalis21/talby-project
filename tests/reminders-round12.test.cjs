@@ -11,14 +11,15 @@ test('"tonight at 8" rings at 20:00, and "tonight at 12:30" just after midnight'
   assert.equal(a.label,'take pills (20:00)');assert.equal(a.seconds,6*3600);
   assert.equal(parseClockReminder('remind me at 7 tonight to cook',at(14)).label,'cook (19:00)');
   assert.equal(parseClockReminder('remind me tonight at 12:30 to sleep',at(14)).label,'sleep (00:30)');
-  assert.equal(parseClockReminder('remind me tonight at 9 am to x',at(14)).label,'x (09:00)');
+  assert.equal(parseClockReminder('remind me tonight at 9 am to x',at(14)).label,'x (tomorrow 09:00)');
 });
 
 test('a day word after the time still counts: "at 4 tomorrow" is not today',()=>{
   const a=parseClockReminder('remind me at 4 pm tomorrow to call the bank',at(18));
-  assert.equal(a.seconds,22*3600);assert.equal(a.label,'call the bank (16:00)');
-  // 26 hours ahead is past the timer limit: Talby says so instead of ringing today.
-  assert.match(parseClockReminder('remind me at 4 pm tomorrow to call the bank',at(14)).message,/24 hours/);
+  assert.equal(a.seconds,22*3600);assert.equal(a.label,'call the bank (tomorrow 16:00)');
+  // 26 hours ahead: reminders at a time reach into tomorrow, so it is set, not refused.
+  const b=parseClockReminder('remind me at 4 pm tomorrow to call the bank',at(14));
+  assert.equal(b.seconds,26*3600);assert.equal(b.label,'call the bank (tomorrow 16:00)');
 });
 
 test('a reminder with a time but no task still rings, labelled Reminder',()=>{
@@ -28,7 +29,7 @@ test('a reminder with a time but no task still rings, labelled Reminder',()=>{
 
 test('reminders past 24 hours say so and offer a dated task phrasing that Talby reads',()=>{
   for(const text of ['remind me on friday to pay rent','remind me next monday at 10 am to email sara','remind me in 3 days to renew']){
-    const r=route(text);assert.equal(r.type,'clarify');assert.match(r.message,/up to 24 hours ahead/);
+    const r=route(text);assert.equal(r.type,'clarify');assert.match(r.message,/today or tomorrow for now/);
     const offer=r.message.match(/Say “(.+?)”/);assert.ok(offer,text);
     const step=route(offer[1]);assert.equal(step.type,'task');assert.ok(step.due,offer[1]);
   }
@@ -51,5 +52,17 @@ test('before dawn, a "tomorrow" time more than 24 hours away names the time Talb
   assert.match(parseClockAlarm('tomorrow at 6',false,at4).message,/For 06:00 this morning, say “Wake me up at 06:00”/);
   assert.match(parseClockAlarm('for tomorrow at 6',false,at4).message,/For 06:00 this morning/);
   assert.equal(parseClockAlarm('for tomorrow at 6',false,new Date(2026,10,30,20)).label,'Alarm (06:00)');
-  assert.match(parseClockReminder('remind me tomorrow at 6 to call the bank',at4).message,/For 06:00 today, say “Remind me at 06:00 to call the bank”/);
+  assert.match(parseClockReminder('remind me tomorrow at 6 to call the bank',at4).message,/Before dawn, “tomorrow” could mean this morning\. For 06:00 today, say “Remind me at 06:00 to call the bank”/);
+});
+
+test('reminders at a time reach into tomorrow; plain timers stay within 24 hours',()=>{
+  const {validatePlanStep}=require('../src/core/intent.cjs');
+  const day=new Date(2026,11,10,10,0);
+  const r=parseClockReminder('remind me tomorrow at 9 to call mom',day);
+  assert.deepEqual(r,{type:'timer',seconds:23*3600,label:'call mom (tomorrow 09:00)'});
+  const late=parseClockReminder('remind me tomorrow at 11 pm to lock up',new Date(2026,11,10,22,0));
+  assert.equal(late.seconds,25*3600);assert.equal(late.label,'lock up (tomorrow 23:00)');
+  assert.deepEqual(validatePlanStep(late),late,'a 25-hour labelled reminder is a valid step');
+  assert.throws(()=>validatePlanStep({type:'timer',seconds:25*3600}),'an unlabelled 25-hour timer is not');
+  assert.match(route('set a timer for 30 hours').message,/24 hours/);
 });

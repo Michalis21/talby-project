@@ -41,7 +41,7 @@
 - **Dictation style:** Talby adjusts punctuation for chat apps and terminals only. Spoken email and web addresses ("anna at gmail dot com") work in English only.
 
 ## Added in 1.0.0-rc.47-dev.21
-- **Alarms:** "wake me up at 7" works up to 24 hours ahead. It rings only while the PC is awake and Talby is running.
+- **Alarms and reminders at a time:** "Wake me up at 7" and "Remind me tomorrow at 9 to call mom" work for today and tomorrow (up to 48 hours ahead); a weekday or "in 3 days" goes on the task list instead. They ring only while the PC is awake and Talby is running; one that came due while the PC was off rings when Talby next starts.
 
 ## Added in 1.0.0-rc.47-dev.22
 - **Hourly reminders** ring only between 08:00 and 22:00. "Tomorrow morning" and "tonight" use a default time, and Talby says which time it picked.

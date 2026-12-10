@@ -143,7 +143,7 @@ function parseReminder(clean) {
     // Only suggest a phrasing that Talby itself reads as a dated task.
     const offer = task && task.length <= 60 && (/^in /.test(when) ? [`Add task ${task} ${when}`] : [`Add task ${task} by ${when}`]).find(text => { const step = parseIntent(text); return step.type === 'task' && step.due && step.title === task; });
     const hint = offer ? ` Say “${offer}” to keep it on your task list.` : ' You can keep it on your task list instead.';
-    return {type:'clarify', message:'Talby reminders can ring up to 24 hours ahead for now, so I can’t set that one.' + hint};
+    return {type:'clarify', message:'Talby reminders can ring today or tomorrow for now, so I can’t set that one.' + hint};
   }
   if (/(?:^|\s)tomorrow(?:\s|$)/.test(folded) && !/\d|noon|midnight/.test(folded))
     return {type:'clarify', message:'What time tomorrow? Try “Remind me tomorrow at 9 to call the bank”.'};
@@ -416,7 +416,7 @@ function validatePlanStep(step) {
   const appSearchStep=validateAppSearch(step);if(appSearchStep)return appSearchStep;
   const scheduleStep=validateScheduleStep(step);if(scheduleStep)return scheduleStep;
   const clipHistoryStep=validateClipHistoryStep(step);if(clipHistoryStep)return clipHistoryStep;
-  if(step.type==='timer' && Number.isFinite(step.seconds) && step.seconds>=1 && step.seconds<=86400){if(step.label!==undefined&&(typeof step.label!=='string'||step.label.length>240))throw new Error('Invalid reminder text.');return {type:'timer',seconds:step.seconds,...(step.label?{label:step.label}:{})};}
+  if(step.type==='timer' && Number.isFinite(step.seconds) && step.seconds>=1 && step.seconds<=(step.label?172800:86400)){if(step.label!==undefined&&(typeof step.label!=='string'||step.label.length>240))throw new Error('Invalid reminder text.');return {type:'timer',seconds:step.seconds,...(step.label?{label:step.label}:{})};}
   if(step.type==='website' && Object.hasOwn(WEBSITES,step.target) && (step.browser===undefined || step.browser==='chrome')) return {type:'website',target:step.target,url:WEBSITES[step.target],...(step.browser?{browser:step.browser}:{})};
   if(step.type==='app' && Object.hasOwn(appNames,step.target)) return {type:'app',target:step.target};
   const everydayStep=validateEverydayStep(step);if(everydayStep)return everydayStep;
