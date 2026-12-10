@@ -2527,6 +2527,8 @@ app.whenReady().then(async()=>{
       await command('Remind me in five minutes to drink water');assert('Reminder retains its actual message',snapshot().timers.some(t=>t.label==='drink water'&&t.reminder));
       {await command('Set a timer for 10 minutes');await command('Remind me in 20 minutes to water the plants');await command('Remind me on Sunday at 6 pm to call Dad');const weekly=snapshot().timers.find(t=>/^call Dad \((?:tomorrow|Sunday) 18:00\)$/.test(t.label||'')&&t.reminder);
         assert('“Remind me on Sunday at 6 PM” rings on that day, labelled with the day (CAT-A229) · '+(weekly?.label||'none'),!!weekly&&weekly.seconds<=608400);
+        await command('Remind me in 10, no, 15 minutes to stretch');const fixed=snapshot().timers.filter(t=>/^stretch/i.test(t.label||'')&&t.reminder);
+        assert('“Remind me in 10, no, 15 minutes” sets only the corrected 15-minute reminder (B1) · '+fixed.map(t=>t.seconds).join(','),fixed.length===1&&fixed[0].seconds===900);
         await command('Cancel all reminders');const left=snapshot().timers.filter(t=>!t.fired);
         assert('“Cancel all reminders” removes reminders and keeps a running timer (CAT-A228)',!left.some(t=>t.reminder)&&left.some(t=>!t.reminder&&t.seconds===600));}
       if(new Date().getHours()<6){const since=currentChat().sequence||0;await command('Remind me tomorrow at 11 pm to lock up').catch(()=>{});const said=currentChat().messages.filter(m=>m.role==='assistant'&&m.sequence>since).map(m=>m.text).join(' ');

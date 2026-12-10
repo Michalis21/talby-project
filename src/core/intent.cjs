@@ -187,15 +187,39 @@ function parseTimerControl(s){
 // People correct themselves mid-sentence: "Open Spotify, no, YouTube", "Set a timer for 5 minutes,
 // actually 10". Only the correction runs. The part after the correction word is read alone, then with
 // the first part's verb ("open") or with the number swapped in, and only a confident action is taken.
-const CORRECTION=/^(.{3,120}?)(?:,\s*|\s+)(?:no|nope|sorry|i mean|actually|wait|scratch that|make (?:that|it)|or rather)[,.]?\s+(.{2,120})$/i;
+const CORRECTION=/^(.{3,120}?)(?:,\s*|\s+)(?:no(?:,? no)?(?:,? wait)?|nope|sorry|i mean|i meant|actually|wait(?:,? no)?|scratch that|make (?:that|it)|or rather)[,.]?\s+(.{1,120})$/i;
+// A marker said between commas ("10, no, 15") or a spoken repair phrase is a deliberate correction;
+// only these may swap words, so "open Spotify no ads" never becomes "open ads".
+const DELIBERATE=/(?:,\s*(?:no|nope|sorry|wait)\b|\b(?:i mean|i meant|actually|scratch that|make (?:that|it)|or rather|no,? wait|wait,? no)\b)/i;
+const NUM_WORD='zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|ninety|half';
+const NUMBER=new RegExp(`(?:\\d+(?:[.:,]\\d+)?|\\b(?:${NUM_WORD})\\b)`,'i');
+const LAST_NUMBER=new RegExp(`(?:\\d+(?:[.:,]\\d+)?|\\b(?:${NUM_WORD})\\b)(?!.*(?:\\d|\\b(?:${NUM_WORD})\\b))`,'i');
+const BARE_NUMBER=new RegExp(`^(?:\\d+(?:[.:,]\\d+)?|${NUM_WORD})(?:\\s*(?:am|pm|a\\.m\\.|p\\.m\\.))?$`,'i');
+const SELF_CORRECTED=new WeakSet();
+const isSelfCorrected=intent=>!!intent&&typeof intent==='object'&&SELF_CORRECTED.has(intent);
+// Candidate readings of "<before>, no, <after>", most specific first:
+// "timer for 10 minutes, no, 15" keeps "minutes"; "timer for 10, no, 15 minutes" and
+// "remind me at 5, no, 6 to call Mom" replace from the old number on; "turn the volume up, no,
+// down" swaps the last word(s) but never the verb.
+function correctionTries(before,after,deliberate){
+  const tries=[];const b=before.trim();
+  const last=LAST_NUMBER.exec(b);
+  if(last&&NUMBER.test(after.split(/\s+/)[0])&&new RegExp(`^${NUMBER.source}`,'i').test(after)){
+    const head=b.slice(0,last.index),tail=b.slice(last.index+last[0].length);
+    if(BARE_NUMBER.test(after))tries.push(head+after+tail);
+    tries.push(head+after);
+  }
+  tries.push(after);
+  const verb=/^(open|play|launch|start|close|search for|search|set|turn|switch to|go to|show|find)\b/i.exec(b);
+  if(verb&&deliberate)tries.push(verb[1]+' '+after);
+  const words=b.split(/\s+/),n=after.split(/\s+/).length;
+  if(deliberate&&words.length>=2&&n<=3&&!NUMBER.test(after))for(const k of new Set([Math.min(n,words.length-1),1]))tries.push(words.slice(0,words.length-k).join(' ')+' '+after);
+  return tries;
+}
 function corrected(raw){
-  const m=CORRECTION.exec(raw.trim().replace(/[.!]+$/,''));if(!m)return null;
-  const before=m[1],after=m[2].replace(/^(?:(?:no|wait|sorry|actually|i mean)[,.]?\s+)+/i,''),earlier=parseIntentOnce(before);if(!earlier||earlier.type==='ai'||!after)return null;
-  const tries=[after];
-  const verb=/^(open|play|launch|start|close|search for|search|set|turn|switch to|go to|show|find)\b/i.exec(before.trim());
-  if(verb)tries.push(verb[1]+' '+after);
-  if(/^\d+(?:[.,]\d+)?(?:\s*(?:minutes?|mins?|seconds?|secs?|hours?|percent|%))?$/i.test(after))tries.push(before.replace(/\d+(?:[.,]\d+)?(?=[^\d]*$)/,after.replace(/\s*(minutes?|mins?|seconds?|secs?|hours?|percent|%)$/i,'')));
-  for(const text of tries){let next;try{next=parseIntentOnce(text);}catch{continue;}if(next&&next.type!=='ai'&&next.type!=='clarify')return next;}
+  const text=raw.trim().replace(/[.!]+$/,'');const m=CORRECTION.exec(text);if(!m)return null;
+  const before=m[1],after=m[2].replace(/^(?:(?:no|wait|sorry|actually|i mean|i meant)[,.]?\s+)+/i,'').trim(),earlier=parseIntentOnce(before);if(!earlier||earlier.type==='ai'||!after)return null;
+  for(const attempt of correctionTries(before,after,DELIBERATE.test(text))){let next;try{next=parseIntentOnce(attempt);}catch{continue;}if(next&&next.type!=='ai'&&next.type!=='clarify'){if(typeof next==='object')SELF_CORRECTED.add(next);return next;}}
   return null;
 }
 function parseIntent(raw){
@@ -455,4 +479,4 @@ function validatePlanStep(step) {
     (step.lucky===undefined||step.lucky===true&&step.browser!=='talby-chrome'&&step.query.length<=500&&canOpenTop(step.site)))return {type:'search',query:step.query,...(step.site?{site:step.site}:{}),...(step.browser?{browser:step.browser}:{}),...(step.lucky?{lucky:true}:{})};
   throw new Error('This action is outside Talby’s supported tools.');
 }
-module.exports={WEBSITES,appNames,durationNumbers,durationFragment,parseOpenTarget,parseAppList,normalize,parseIntent,resolveSpotifyFollowup,validatePlanStep};
+module.exports={isSelfCorrected,WEBSITES,appNames,durationNumbers,durationFragment,parseOpenTarget,parseAppList,normalize,parseIntent,resolveSpotifyFollowup,validatePlanStep};

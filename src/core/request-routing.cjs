@@ -1,6 +1,6 @@
 'use strict';
 
-const {parseIntent,resolveSpotifyFollowup}=require('./intent.cjs');
+const {parseIntent,resolveSpotifyFollowup,isSelfCorrected}=require('./intent.cjs');
 const {resolveSearchFollowup}=require('./search-open.cjs');
 const {inspectLocalPlan,analyticsWorkflowGap}=require('./plans.cjs');
 const {actionContract,validateAction}=require('./action-registry.cjs');
@@ -92,6 +92,8 @@ function interpretRequest(text,{messages=[],now=Date.now(),pending=false,prepare
   }
   const gap=analyticsWorkflowGap(text);
   if(gap&&['ai','clarify'].includes(intent.type))return blocked('integration-unavailable',gap);
+  // "Open Spotify, no, Chrome" is one corrected request, never a two-step plan.
+  if(isSelfCorrected(intent))return intent;
   const compound=inspectLocalPlan(text,intent);
   // Shutting down, restarting or sleeping ends everything else, so it is only ever asked for on its own.
   if(compound?.steps?.some(step=>step.type==='power'))return blocked('power-in-plan','Ask for shut down, restart or sleep on its own, after the other steps. No steps ran.');
