@@ -1,28 +1,27 @@
 # Talby release-readiness master register
 
-Single source of truth for release readiness. Re-scored 10 December 2026 against Polish phase 1a. The CSV next to this file holds the same rows for sorting.
+Single source of truth for release readiness. Re-scored 10 December 2026 against Polish phase 1b. The CSV next to this file holds the same rows for sorting.
 
-**380 items.** Verified: 260, Implemented: 77, In progress: 6, Not started: 5, Blocked: 32.
+**382 items.** Verified: 260, Implemented: 79, In progress: 6, Not started: 5, Blocked: 32.
 
 **Readiness score:** 83% overall, 88% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 26, of which Blocked 9 (owner or guardian actions).
 
-**Proven (Verified only):** 68% (260 of 380) overall, 79% (100 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 75% (260 of 346) overall, 87% (100 of 115) for P0.
+**Proven (Verified only):** 68% (260 of 382) overall, 79% (100 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 75% (260 of 348) overall, 87% (100 of 115) for P0.
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
 | P0 | 100 | 14 | 3 | 0 | 9 |
-| P1 | 125 | 44 | 3 | 2 | 4 |
-| P2 | 35 | 19 | 0 | 3 | 19 |
+| P1 | 125 | 45 | 3 | 2 | 4 |
+| P2 | 35 | 20 | 0 | 3 | 19 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
 
 Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.
 
-## Changes in this re-score (Polish phase 1a)
+## Changes in this re-score (Polish phase 1b)
 
-- CAT-A231: new → Implemented
-- CAT-A232: new → Implemented
-- CAT-A233: new → Implemented
+- CAT-A234: new → Implemented
+- CAT-A235: new → Implemented
 
 ## Next steps (handoff, 8 Dec 2026)
 
@@ -692,3 +691,15 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
 | CAT-A233 | Runs the same local self-check as About (data, disk, AI, internet, voice, shortcut, updates) and says the verdict and each problem's one step in plain words | P1 | Implemented | src/core/self-check.cjs parseSelfCheckAsk/toSpoken; tests/voice-heard.test.cjs; Windows smoke check |  | One-click fixes stay in About | Low |
+
+## Speed: warm the AI before you usually ask
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A234 | Talby learns the half-hours when you ask the on-device AI (weekdays and weekends apart, 3+ days in the last 3 weeks) and starts the model 3 minutes before, so the first answer skips the model load (10 s or more on a cold start); only times are kept, no text; still refused when memory is tight | P1 | Implemented | src/core/warm-schedule.cjs, main.cjs predictedWarm/noteAiTime; tests/warm-schedule.test.cjs; privacy data map row |  | The saved load time needs a measurement on a real PC (owner check) | Low |
+
+## Polish: "What's new" after an update
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A235 | The first start after an update posts one short message with up to three new things to try; a fresh install and the same version show nothing | P2 | Implemented | src/core/whats-new.cjs, main.cjs startup, settings lastSeenVersion; tests/whats-new.test.cjs |  | Proven on the next real update | Low |
