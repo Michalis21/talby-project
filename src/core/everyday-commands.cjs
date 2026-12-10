@@ -4,9 +4,9 @@
 // Input to the parsers is accent-free lower case (intent.cjs normalize()).
 
 const MAX_SECONDS=86400;
-// Reminders and alarms at a clock time may reach into tomorrow (up to 48 hours), so “Remind me
-// tomorrow at 9” always works. Plain timers stay within 24 hours.
-const CLOCK_MAX_SECONDS=2*86400;
+// Reminders and alarms at a clock time may reach into the coming week, so “Remind me tomorrow at 9”
+// and “Remind me on Friday at 10” work. Plain timers stay within 24 hours.
+const CLOCK_MAX_SECONDS=7*86400+3600;
 
 // "6 pm", "6:30pm", "18:30", "6", "στις 6 το απογευμα"
 function parseClock(text){
@@ -35,7 +35,15 @@ function secondsUntil(clock,now=new Date(),dayOffset=0){
 function clockLabel(date,greek){return date.toLocaleTimeString(greek?'el-GR':'en-GB',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});}
 // "tomorrow 09:00" when the time falls on the next calendar day; a time after midnight but before
 // 5 AM stays plain ("tonight at 12:30" is still tonight to the person).
-function dayClockLabel(date,now,greek){const next=date.getHours()>=5&&(date.getFullYear()!==now.getFullYear()||date.getMonth()!==now.getMonth()||date.getDate()!==now.getDate());return (next?(greek?'αύριο ':'tomorrow '):'')+clockLabel(date,greek);}
+function dayClockLabel(date,now,greek){
+  const days=Math.round((new Date(date).setHours(0,0,0,0)-new Date(now).setHours(0,0,0,0))/86400000);
+  if(days<=0||days===1&&date.getHours()<5)return clockLabel(date,greek);
+  if(days===1)return (greek?'αύριο ':'tomorrow ')+clockLabel(date,greek);
+  return date.toLocaleDateString(greek?'el-GR':'en-GB',{weekday:'long'})+' '+clockLabel(date,greek);
+}
+// "on Friday", "next Monday", "this Sunday": days until that weekday (1–7; the same weekday is a week away).
+const WEEKDAYS=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
+function weekdayOffset(word,now){const i=WEEKDAYS.indexOf(word);if(i<0)return null;const d=(i-now.getDay()+7)%7;return d||7;}
 // Before dawn, "tomorrow at 6" may mean this morning: Talby asks instead of guessing a day.
 function predawnAmbiguous(clock,now,tomorrow){if(!tomorrow||now.getHours()>=6)return false;const today=secondsUntil(clock,now,0);return today.target.getDate()===now.getDate()&&today.seconds>0;}
 
@@ -58,6 +66,10 @@ function parseClockReminder(s,now=new Date(),clean){
     for(const k of keys){const re=new RegExp(`^((?:remind me|(?:υπεν)?θυμισε(?: μου)?)) ${k} ((?:to|about|να|για) .+)$|^((?:remind me|(?:υπεν)?θυμισε(?: μου)?) (?:to|about|να|για) .+?) ${k}$`);const m=s.match(re);
       if(m){s=m[1]?`${m[1]} ${PARTS[k]} ${m[2]}`:`${m[3]} ${PARTS[k]}`;break;}}
   }
+  // A weekday with a clock time rings that day: "remind me on Friday at 10 to pay rent".
+  let weekday=null;
+  if(/^remind me /.test(s)&&/ at /.test(s)){const w=s.match(/ (?:on |this |next |coming |this coming )*(sunday|monday|tuesday|wednesday|thursday|friday|saturday)(?= |$)/);
+    if(w){weekday=weekdayOffset(w[1],now);s=s.slice(0,w.index)+' tomorrow'+s.slice(w.index+w[0].length);s=s.replace(/\s+/g,' ').trim();}}
   let m=s.match(/^remind me (?:to |about )(.+?) (tomorrow |today |tonight )?at (.+?)( tomorrow| today| tonight)?$/)||s.match(/^remind me (tomorrow |today |tonight )?at (.+?) (?:to|about) (.+)$/);
   let label,clockText,day;
   if(m&&/^remind me (?:to|about) /.test(s)){label=m[1];day=(m[2]||m[4]||'').trim();clockText=m[3];}
@@ -76,12 +88,12 @@ function parseClockReminder(s,now=new Date(),clean){
   // "tonight at 8" is 20:00, never 08:00 tomorrow.
   if(day==='tonight'&&!clock.fixed){if(clock.hour>=1&&clock.hour<12)clock.hour+=12;else if(clock.hour===12)clock.hour=0;clock.fixed=true;}
   const tomorrow=/tomorrow|αυριο/.test(day);
-  let next=secondsUntil(clock,now,tomorrow?1:0);
+  let next=secondsUntil(clock,now,weekday||(tomorrow?1:0));
   // Just after midnight, "tomorrow at 9" means the coming morning.
-  if(tomorrow&&now.getHours()<4){const today=secondsUntil(clock,now,0);if(today.target.getDate()===now.getDate())next=today;}
+  if(tomorrow&&!weekday&&now.getHours()<4){const today=secondsUntil(clock,now,0);if(today.target.getDate()===now.getDate())next=today;}
   const {seconds,target}=next;
-  if(seconds<1||seconds>CLOCK_MAX_SECONDS||seconds>MAX_SECONDS&&predawnAmbiguous(clock,now,tomorrow)){
-    const today=tomorrow&&secondsUntil(clock,now,0);const soon=today&&today.target.getDate()===now.getDate()?clockLabel(today.target,greek):null;
+  if(seconds<1||seconds>CLOCK_MAX_SECONDS||!weekday&&seconds>2*86400||seconds>MAX_SECONDS&&!weekday&&predawnAmbiguous(clock,now,tomorrow)){
+    const today=tomorrow&&!weekday&&secondsUntil(clock,now,0);const soon=today&&today.target.getDate()===now.getDate()?clockLabel(today.target,greek):null;
     return {type:'clarify',message:greek?'Μπορώ να ορίσω υπενθυμίσεις έως αύριο.':(soon?`Before dawn, “tomorrow” could mean this morning. For ${soon} today, say “Remind me at ${soon} to ${label.trim()}”. For the next morning, ask again after 6 AM.`:'Talby reminders at a time can be for today or tomorrow. Pick a time within the next two days.'),clarification:{kind:'timer'}};
   }
   return {type:'timer',seconds,label:(original(clean,s,label.trim())+' ('+dayClockLabel(target,now,greek)+')').slice(0,240)};

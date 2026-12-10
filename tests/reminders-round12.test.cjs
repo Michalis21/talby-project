@@ -28,8 +28,8 @@ test('a reminder with a time but no task still rings, labelled Reminder',()=>{
 });
 
 test('reminders past 24 hours say so and offer a dated task phrasing that Talby reads',()=>{
-  for(const text of ['remind me on friday to pay rent','remind me next monday at 10 am to email sara','remind me in 3 days to renew']){
-    const r=route(text);assert.equal(r.type,'clarify');assert.match(r.message,/today or tomorrow for now/);
+  for(const text of ['remind me in 3 days to renew','remind me in two weeks at 10 am to renew']){
+    const r=route(text);assert.equal(r.type,'clarify');assert.match(r.message,/within the next week/);
     const offer=r.message.match(/Say “(.+?)”/);assert.ok(offer,text);
     const step=route(offer[1]);assert.equal(step.type,'task');assert.ok(step.due,offer[1]);
   }
@@ -76,4 +76,18 @@ test('“Cancel all reminders” is its own action that leaves timers and alarms
   assert.throws(()=>validatePlanStep({type:'timer-cancel',all:true,reminder:true,alarm:true}));
   const {chipFor}=(()=>{try{return require('../src/core/intent-chip.cjs');}catch{return {};}})();
   if(typeof chipFor==='function')assert.equal(chipFor({type:'timer-cancel',all:true,reminder:true})?.label,'Cancel all reminders');
+});
+
+test('a weekday with a time rings that day, labelled with the day; without a time it still offers a task',()=>{
+  const thu=new Date(2026,11,10,10,0);
+  assert.deepEqual(parseClockReminder('remind me next monday at 10 am to email sara',thu),{type:'timer',seconds:4*86400,label:'email sara (Monday 10:00)'});
+  assert.deepEqual(parseClockReminder('remind me on friday at 10 am to pay rent',thu),{type:'timer',seconds:86400,label:'pay rent (tomorrow 10:00)'});
+  assert.equal(parseClockReminder('remind me to water the plants on sunday at 6 pm',thu).label,'water the plants (Sunday 18:00)');
+  assert.equal(parseClockReminder('remind me at 9 am on thursday to call',thu).seconds,7*86400-3600,'the same weekday means next week');
+  const {validatePlanStep}=require('../src/core/intent.cjs');
+  const step=parseClockReminder('remind me on wednesday at 8 pm to call dad',thu);
+  assert.ok(step.seconds>6*86400);assert.deepEqual(validatePlanStep(step),step);
+  const ask=route('remind me on friday to pay rent').message;
+  assert.match(ask,/^What time on Friday\? Say “Remind me on Friday at 9 AM to pay rent”\. Or say “Add task pay rent by Friday”/);
+  const said=ask.match(/Say “(.+?)”/)[1];assert.equal(route(said).type,'timer',said);
 });
