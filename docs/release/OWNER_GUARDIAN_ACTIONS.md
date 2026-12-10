@@ -176,9 +176,10 @@ Everything below needs a person. Nothing here costs money unless marked.
   transcript, and keep the result only if the final words agree. The risk is a wrong app opening when the
   live words were misheard (it would then say so and leave it open). It touches the core voice path, so it
   was not built unattended. Send back: "build acts-while-speaking" or "skip it".
-- **A-12 · Try three things on your own PC (5 minutes).** Point at any button or error and say "What's
+- **A-12 · Try four things on your own PC (5 minutes).** Point at any button or error and say "What's
   this?" (Window access must be on); say "Remember this" in a browser tab, then later "Where was that …
-  thing?"; ask "What file was I working on this morning?". Tell me anything that felt wrong or creepy.
+  thing?"; ask "What file was I working on this morning?". With Read aloud on, ask a few things in your
+  normal voice, then whisper one: the answer should come back softly. Tell me anything that felt wrong or creepy.
 
 ## D. Optional, can wait until after launch
 
