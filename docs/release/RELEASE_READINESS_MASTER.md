@@ -1,26 +1,26 @@
 # Talby release-readiness master register
 
-Single source of truth for release readiness. Re-scored 10 December 2026 against Round 35 (weekday reminders). The CSV next to this file holds the same rows for sorting.
+Single source of truth for release readiness. Re-scored 10 December 2026 against Round 35 verified on CI. The CSV next to this file holds the same rows for sorting.
 
-**376 items.** Verified: 259, Implemented: 74, In progress: 6, Not started: 5, Blocked: 32.
+**376 items.** Verified: 260, Implemented: 73, In progress: 6, Not started: 5, Blocked: 32.
 
 **Readiness score:** 83% overall, 88% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 26, of which Blocked 9 (owner or guardian actions).
 
-**Proven (Verified only):** 69% (259 of 376) overall, 79% (100 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 76% (259 of 342) overall, 87% (100 of 115) for P0.
+**Proven (Verified only):** 69% (260 of 376) overall, 79% (100 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 76% (260 of 342) overall, 87% (100 of 115) for P0.
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
 | P0 | 100 | 14 | 3 | 0 | 9 |
-| P1 | 124 | 41 | 3 | 2 | 4 |
+| P1 | 125 | 40 | 3 | 2 | 4 |
 | P2 | 35 | 19 | 0 | 3 | 19 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
 
 Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.
 
-## Changes in this re-score (Round 35 (weekday reminders))
+## Changes in this re-score (Round 35 verified on CI)
 
-- CAT-A229: new → Implemented
+- CAT-A229: Implemented → Verified
 
 ## Next steps (handoff, 8 Dec 2026)
 
@@ -665,4 +665,4 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
-| CAT-A229 | A weekday with a clock time ("on Sunday at 6 PM", "next Monday at 10", "at 9 on Thursday") rings that day, up to a week ahead, labelled "Monday 10:00" (or "tomorrow 10:00" when that is tomorrow); the same weekday means next week; with no time it still offers a dated task | P1 | Implemented | src/core/everyday-commands.cjs weekdayOffset/dayClockLabel; tests/reminders-round12.test.cjs; Windows smoke check in main.cjs |  | Rings only while the PC is awake and Talby runs; dates ("on the 14th") still go to the task list | Low |
+| CAT-A229 | A weekday with a clock time ("on Sunday at 6 PM", "next Monday at 10", "at 9 on Thursday") rings that day, up to a week ahead, labelled "Monday 10:00" (or "tomorrow 10:00" when that is tomorrow); the same weekday means next week; with no time it still offers a dated task | P1 | Verified | Windows native smoke green on 7c52ba9: "Remind me on Sunday at 6 PM" saved "call Dad (Sunday 18:00)"; the daytime "tomorrow at 11 PM" reminder was also set and listed in minutes |  | Rings only while the PC is awake and Talby runs; dates ("on the 14th") still go to the task list | Low |

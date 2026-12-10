@@ -13,6 +13,7 @@ OVR={ # id: (status, evidence)
   'CAT-A220': ('Verified', 'Windows native smoke, installer smoke on a clean account and unit tests green on b349718 ("Why is my computer slow?" named the top apps from tasklist)'),
   'CAT-A221': ('Verified', 'Windows native smoke, installer smoke on a clean account and unit tests green on b349718 (lost and found reopened a file from Windows\' Recent list; "Remember this" saved and brought back a real window)'),
   'CAT-A223': ('Verified', 'Windows native smoke, installer smoke on a clean account and unit tests green on b349718 (tray tooltip "Next: stretch at …" then cooled)'),
+  'CAT-A229': ('Verified', 'Windows native smoke green on 7c52ba9: "Remind me on Sunday at 6 PM" saved "call Dad (Sunday 18:00)"; the daytime "tomorrow at 11 PM" reminder was also set and listed in minutes'),
   'CAT-A228': ('Verified', 'Windows native smoke green on 00c8114: "Cancel all reminders" kept a running timer, and before dawn "Remind me tomorrow at 11 PM" asked instead of guessing; daytime path unit-tested'),
   'CAT-A225': ('Verified', 'Windows native smoke, installer smoke on a clean account and unit tests green on b349718 (helper read a real fixture window element through UI Automation)'),
   'CAT-A215': ('Verified', '12 CI jobs green on 974744e incl. Windows smoke on a fresh profile, install/uninstall, Electron and rendered UI checks; voice and on-device AI jobs were superseded by a newer push (turtle Wave 3)'),
