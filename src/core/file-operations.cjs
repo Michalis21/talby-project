@@ -48,6 +48,15 @@ function parseFileCommand(clean){
     const range=days?{days}:when==='today'?{days:0}:when==='yesterday'?{days:1,only:true}:when==='this week'?{days:7}:{days:3};
     return {type:'files',op:'recent',...range,...(folder?{folder:folder.trim()}:{})};
   }
+  // Downloads: "what did I download today", "open the file I just downloaded".
+  const q=s.replace(/\s*\?$/,'');
+  if((m=q.match(/^(?:what|which files?) (?:did|have) i (?:just )?download(?:ed)?(?: (today|yesterday|this week|recently|lately))?$|^(?:show|list)(?: me)? (?:my |the )?(?:recent|latest|newest) downloads$|^(?:show|list)(?: me)? (?:what|the files?) i (?:just )?downloaded(?: (today|yesterday|this week|recently|lately))?$/))){
+    const when=m[1]||m[2]||'recently';
+    return {type:'files',op:'recent',folder:'downloads',...(when==='today'?{days:0}:when==='yesterday'?{days:1,only:true}:when==='this week'?{days:7}:{days:3})};
+  }
+  if(/^open (?:my |the )?(?:latest|last|most recent|newest) download(?:ed file)?$|^open (?:the file|what) i (?:just )?downloaded$/.test(q))return {type:'files',op:'open',kind:'file',folder:'downloads'};
+  // "Open the last file I worked on": the newest changed file in the folders Talby can see.
+  if(/^(?:re-?open|open) (?:the |my )?(?:last|latest|most recent) (?:file|document) i (?:edited|changed|saved|worked on|was working on)$/.test(q))return {type:'files',op:'open',kind:'file'};
   // Files of one kind: "find all PDFs in my Downloads folder", "show me the spreadsheets I saved this week".
   if((m=s.match(/^(?:find|show|list|get)(?: me)?(?: all)?(?: (?:the|my))?(?: all)?(?: (?:recent|latest|newest))? (pdfs?|pdf files|documents|docs|word documents|spreadsheets|excel files|presentations|slide decks|images|pictures|photos|videos|audio files|music files|recordings|csvs?|csv files|text files|txt files|markdown files|zip files|zips|archives|powerpoints|excel spreadsheets)(?: (?:i (?:saved|got|downloaded|changed|edited)|from)(?: (today|yesterday|this week|recently|lately|in the last (\d{1,2}) days))?)?(?: (?:in|from|on) (?:my |the )?(.{1,60}?)(?: folder)?)?$/))){
     // “Show me my photos” opens the Pictures folder (known-folder); only a filter or a place lists files.

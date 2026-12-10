@@ -20,7 +20,7 @@ function parseSpokenBookmark(text){
     return {type:'help',topic:'bookmark-list'};
   if((m=t.match(/^where (?:was|did i (?:put|save|leave)) (?:that|the|my) (.{2,48}?)(?: thing| page| one| file| window| doc| document| tab)?(?: i (?:saved|bookmarked|was looking at|had))?$/)||t.match(/^where (?:is|are) (?:that|the|my) (.{2,48}?)(?: thing| page| one| file| window| doc| document| tab)? (?:i|that i) (?:saved|bookmarked|marked)$/))&&!/^(?:thing|one)$/.test(m[1]))
     return {type:'help',topic:'bookmark-find',query:m[1]};
-  if((m=t.match(/^(?:go back to|bring back|reopen|open) (?:that|the|my) (.{2,48}?) (?:i|that i) (?:saved|bookmarked|marked)$/)))
+  if((m=t.match(/^(?:go back to|bring back|reopen|open) (?:that|the|my) (.{2,48}?) (?:i|that i) (?:saved|bookmarked|marked)$/))&&!/^(?:last|latest|most recent|newest) (?:file|document|doc)s?$/.test(m[1]))
     return {type:'help',topic:'bookmark-find',query:m[1],go:true};
   if((m=t.match(/^(?:find|show me) (?:the |my )?(?:bookmark|saved (?:page|window|place|thing)) (?:about|for|called|named|with) (.{2,48})$/)))
     return {type:'help',topic:'bookmark-find',query:m[1]};

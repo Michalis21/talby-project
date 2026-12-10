@@ -29,6 +29,7 @@ function parseLostFound(text){
     return {type:'help',topic:'lost-found',when:pick(m[1]),what:'file'};
   if((m=t.match(new RegExp(`^(?:what|which) (?:apps|programs|websites|sites|things) did i (?:open|use|start)(?: ${WHEN})?$`))))
     return {type:'help',topic:'lost-found',when:pick(m[1]),what:'open'};
+  if(/^what was i (?:just )?(?:working on|doing)$/.test(t))return {type:'help',topic:'lost-found',when:'recently',what:'any'};
   if((m=t.match(new RegExp(`^what was i (?:working on|doing|looking at) ${WHEN}$`))))
     return {type:'help',topic:'lost-found',when:pick(m[1]),what:'any'};
   if((m=t.match(new RegExp(`^(?:find|show me|show) (?:the )?(?:file|document)s? i (?:had open|opened|closed|was working on) ${WHEN}$`))))

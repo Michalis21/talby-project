@@ -63,7 +63,7 @@ function parseSystemCommand(s){
     return language?out('keyboard',{language}):{type:'clarify',message:'I can switch the keyboard to Greek, English, German, French, Spanish or Italian, if that layout is installed in Windows.'};
   }
   // Questions Windows Settings answers on its own page; Talby opens it and says so.
-  if(/^(?:check for(?: windows)? updates|(?:are there|any)(?: windows)? updates(?: available)?|update windows|install(?: windows)? updates|is windows up to date)$/.test(s))return out('settings',{page:'update'});
+  if(/^(?:check for(?: windows)? updates|(?:are there|any)(?: windows)? updates(?: available)?|update windows|install(?: windows)? updates|is windows up to date|is (?:computer|pc|laptop|windows) up to date|do i (?:have|need) (?:any |windows )?updates|does (?:computer|pc|laptop) need (?:an |any )?updates?)$/.test(s))return out('settings',{page:'update'});
   if(/^(?:open |show )?(?:dark|light) (?:mode|theme) settings$|^(?:open |show )?(?:colou?rs?|theme|personali[sz]ation) settings$/.test(s))return out('settings',{page:'colors'});
   // Caps Lock: read and set for real, so "TURN OFF CAPS LOCK" works without hunting for the key.
   if((m=s.match(/^(?:(turn|switch|put|set) )?caps ?lock(?: key)? (on|off)$|^(turn on|turn off|switch on|switch off|enable|disable|unlock|lock|release|undo|stop) caps ?lock(?: key)?$/)))return out('caps-lock',{state:m[2]||(/on|enable|^lock/.test(m[3])?'on':'off')});
