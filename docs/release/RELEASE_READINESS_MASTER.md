@@ -1,27 +1,29 @@
 # Talby release-readiness master register
 
-Single source of truth for release readiness. Re-scored 10 December 2026 against Polish phase 1b. The CSV next to this file holds the same rows for sorting.
+Single source of truth for release readiness. Re-scored 10 December 2026 against Phase 1 polish + speed pass (8a7781e). The CSV next to this file holds the same rows for sorting.
 
-**382 items.** Verified: 260, Implemented: 79, In progress: 6, Not started: 5, Blocked: 32.
+**383 items.** Verified: 263, Implemented: 77, In progress: 6, Not started: 5, Blocked: 32.
 
 **Readiness score:** 83% overall, 88% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 26, of which Blocked 9 (owner or guardian actions).
 
-**Proven (Verified only):** 68% (260 of 382) overall, 79% (100 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 75% (260 of 348) overall, 87% (100 of 115) for P0.
+**Proven (Verified only):** 69% (263 of 383) overall, 79% (100 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 75% (263 of 349) overall, 87% (100 of 115) for P0.
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
 | P0 | 100 | 14 | 3 | 0 | 9 |
-| P1 | 125 | 45 | 3 | 2 | 4 |
+| P1 | 128 | 43 | 3 | 2 | 4 |
 | P2 | 35 | 20 | 0 | 3 | 19 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
 
 Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.
 
-## Changes in this re-score (Polish phase 1b)
+## Changes in this re-score (Phase 1 polish + speed pass (8a7781e))
 
-- CAT-A234: new → Implemented
-- CAT-A235: new → Implemented
+- CAT-A231: Implemented → Verified
+- CAT-A232: Implemented → Verified
+- CAT-A233: Implemented → Verified
+- CAT-A236: new → Implemented
 
 ## Next steps (handoff, 8 Dec 2026)
 
@@ -678,19 +680,19 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
-| CAT-A231 | Under each reply: "Done on this PC in 0.2 s" for actions, "Live results from the web" for searches, "Live weather", and the existing on-device/cloud AI labels; clarifying questions and errors carry none | P1 | Implemented | main.cjs stampSpeed source, ui/app.js answerProvenance; scripts/ui-interface-check.cjs; Windows smoke check |  | Older messages saved before this change show only the time | Low |
+| CAT-A231 | Under each reply: "Done on this PC in 0.2 s" for actions, "Live results from the web" for searches, "Live weather", and the existing on-device/cloud AI labels; clarifying questions and errors carry none | P1 | Verified | Windows native smoke green on 17671ed: an action reply carried route "pc" and the window showed "Done on this PC". |  | Older messages saved before this change show only the time | Low |
 
 ## Trust: "What did you hear?"
 
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
-| CAT-A232 | Lists the last 5 voice requests, newest first, with how long ago, says no audio is kept, and "Forget what you heard" removes every voice request (typed messages and answers stay) | P1 | Implemented | src/core/voice-heard.cjs; tests/voice-heard.test.cjs; Windows smoke check |  | Wake-word audio was never stored, so there is nothing more to show | Low |
+| CAT-A232 | Lists the last 5 voice requests, newest first, with how long ago, says no audio is kept, and "Forget what you heard" removes every voice request (typed messages and answers stay) | P1 | Verified | Windows native smoke green on 17671ed: "What did you hear?" listed the spoken request and "Forget what you heard" cleared it. |  | Wake-word audio was never stored, so there is nothing more to show | Low |
 
 ## Support: "Is Talby OK?" by voice
 
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
-| CAT-A233 | Runs the same local self-check as About (data, disk, AI, internet, voice, shortcut, updates) and says the verdict and each problem's one step in plain words | P1 | Implemented | src/core/self-check.cjs parseSelfCheckAsk/toSpoken; tests/voice-heard.test.cjs; Windows smoke check |  | One-click fixes stay in About | Low |
+| CAT-A233 | Runs the same local self-check as About (data, disk, AI, internet, voice, shortcut, updates) and says the verdict and each problem's one step in plain words | P1 | Verified | Windows native smoke green on 17671ed: "Is Talby OK?" ran the local self-check and answered with a verdict. |  | One-click fixes stay in About | Low |
 
 ## Speed: warm the AI before you usually ask
 
@@ -703,3 +705,9 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
 | CAT-A235 | The first start after an update posts one short message with up to three new things to try; a fresh install and the same version show nothing | P2 | Implemented | src/core/whats-new.cjs, main.cjs startup, settings lastSeenVersion; tests/whats-new.test.cjs |  | Proven on the next real update | Low |
+
+## Speed: local routing about twice as fast
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A236 | Deciding what a request is now takes 0.37 ms for AI questions (was 0.73) and 0.23 ms for commands (was 0.38): clock and number formatters are reused, hot patterns compiled once, the time zone cached; no behaviour change | P1 | Implemented | src/core/intl-cache.cjs, deliverables.cjs, intent.cjs, desktop-commands.cjs, clipboard-tools.cjs; tests/intl-cache.test.cjs; 1203 tests, persona sim 500/500 |  | Median of 5 runs x 2000 requests on CI CPU | Low |
