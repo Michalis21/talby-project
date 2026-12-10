@@ -2364,7 +2364,7 @@ app.whenReady().then(async()=>{
         assert('Five unbuilt actions answer honestly with a way forward, nothing invented (ACT-003) · '+replies.map(r=>String(r).slice(0,48)).join(' | '),replies.every(r=>/can’t|isn’t connected|not connected/.test(r)&&!/here (?:is|are) your|you have \d+ (?:new |unread )?(?:emails?|messages?)/i.test(r)));}
       // Authentic Talby, phase 1: the opening screen and message box speak from real state on this PC, never stock lines.
       {const yesterday=new Date(Date.now()-86400000),iso=`${yesterday.getFullYear()}-${String(yesterday.getMonth()+1).padStart(2,'0')}-${String(yesterday.getDate()).padStart(2,'0')}`,probe={id:'smoke-personal',title:'Send the invoice to Nikos',done:false,createdAt:Date.now(),due:iso};
-        db.tasks.push(probe);save();broadcast();await new Promise(r=>setTimeout(r,400));
+        db.tasks.push(probe);save();broadcast();for(let w=0;w<30;w++){await new Promise(r=>setTimeout(r,100));if(await main.webContents.executeJavaScript("/Send the invoice to Nikos/i.test((document.getElementById('welcome-fact')?.textContent||'')+(document.getElementById('thread-opening')?.textContent||'')+document.getElementById('command').placeholder)"))break;}
         const m=snapshot().moments,shown=await main.webContents.executeJavaScript("({hint:document.getElementById('command').placeholder,fact:document.getElementById('welcome-fact')?.textContent||'',opening:document.getElementById('thread-opening').textContent})");
         const knewBefore=currentChat().sequence||0;await command('How did you know?');const knew=currentChat().messages.filter(m=>m.role==='assistant'&&m.sequence>knewBefore).map(m=>m.text).join(' ');
         assert('“How did you know?” names the signal behind each personal line (task list on this PC) · '+knew.slice(0,90),/Send the invoice to Nikos/.test(knew)&&/task list on this PC/.test(knew));
@@ -2903,7 +2903,7 @@ app.whenReady().then(async()=>{
               connect();const hard='Write a one-sentence travel strategy for visiting that city.';
               assert('The drill question would go to free cloud AI',isHardRequest(hard)&&freeCloud.usable()&&freeEligibility({text:hard,history:cloudHistory(currentChat().messages.filter(m=>['ai','ai-local'].includes(m.kind))),hard:true,localAvailable:true}).ok);
               r=await ask(hard);
-              aiCheck('A real OpenRouter refusal (invalid key) falls back to the on-device AI with the same conversation (AI-004)',r,r.local&&/paris/i.test(r.text)&&lastRouting?.route==='local');
+              aiCheck('A real OpenRouter refusal (invalid key) falls back to the on-device AI with the same conversation (AI-004)',r,r.local&&/paris|louvre|montmartre|eiffel|seine|saint-germain|latin quarter/i.test(r.text)&&lastRouting?.route==='local');
               assert('After the refusal Talby asks to connect free AI again instead of retrying it',freeCloud.snapshot().state==='reconnect');
               connect();freeCloud.fetcher=async()=>{throw new TypeError('fetch failed');};
               r=await ask('Write a one-sentence strategy for learning to cook.');

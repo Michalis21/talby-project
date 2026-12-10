@@ -108,3 +108,9 @@ test('the next thing within 10 minutes is named for the tray, and the warm icon 
   assert.equal(personalContext({now,reminders:[{text:'Later',next:now+30*60000}]}).soon,null);
   const {warmBitmap}=require('../src/core/tray-tint.cjs');const px=warmBitmap(Buffer.from([0,0,0,255,9,9,9,0]));assert.equal(px[3],255);assert.ok(px[2]>px[0]);assert.deepEqual([...px.subarray(4)],[9,9,9,0]);
 });
+test('a learned short or late-night style never shortens a request that asks for detail',()=>{
+  const {contextMessages}=require('../src/core/local-ai.cjs');
+  const sys=(t,p)=>JSON.stringify(contextMessages(t,[],p));
+  assert.match(sys('What is DNS?',{short:true}),/shorter answers/);
+  assert.doesNotMatch(sys('Expand what I copied into a detailed explanation',{short:true,late:true}),/shorter answers|late at night/);
+});
