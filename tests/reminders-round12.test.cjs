@@ -66,3 +66,14 @@ test('reminders at a time reach into tomorrow; plain timers stay within 24 hours
   assert.throws(()=>validatePlanStep({type:'timer',seconds:25*3600}),'an unlabelled 25-hour timer is not');
   assert.match(route('set a timer for 30 hours').message,/24 hours/);
 });
+
+test('“Cancel all reminders” is its own action that leaves timers and alarms alone',()=>{
+  const {validatePlanStep}=require('../src/core/intent.cjs');
+  assert.deepEqual(route('Cancel all reminders'),{type:'timer-cancel',all:true,reminder:true});
+  assert.deepEqual(route('cancel my reminder'),{type:'timer-cancel',all:false,reminder:true});
+  assert.deepEqual(route('cancel all timers'),{type:'timer-cancel',all:true});
+  assert.deepEqual(validatePlanStep({type:'timer-cancel',all:true,reminder:true}),{type:'timer-cancel',all:true,reminder:true});
+  assert.throws(()=>validatePlanStep({type:'timer-cancel',all:true,reminder:true,alarm:true}));
+  const {chipFor}=(()=>{try{return require('../src/core/intent-chip.cjs');}catch{return {};}})();
+  if(typeof chipFor==='function')assert.equal(chipFor({type:'timer-cancel',all:true,reminder:true})?.label,'Cancel all reminders');
+});

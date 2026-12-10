@@ -24,7 +24,7 @@ function chipFor(action){
       if(alarm)return {icon:'alarm',label:'Alarm · '+alarm[1]};
       return {icon:'timer',label:(action.label?'Reminder · ':'Timer · ')+duration(action.seconds)+(action.label?': '+cap(action.label,18):'')};
     }
-    case 'timer-cancel':return {icon:'timer',label:action.all?'Cancel all timers':'Cancel timer'};
+    case 'timer-cancel':return {icon:'timer',label:action.reminder?(action.all?'Cancel all reminders':'Cancel reminder'):action.all?'Cancel all timers':'Cancel timer'};
     case 'timer-list':return {icon:'timer',label:'Show timers'};
     case 'stopwatch':return {icon:'timer',label:'Stopwatch · '+action.op};
     case 'app':case 'start-app':return {icon:'open',label:'Open '+cap(title(action.target||action.name),26)};

@@ -295,6 +295,8 @@ function parseIntentOnce(raw) {
   // Pause, resume or add time to a running timer or alarm: "pause the timer", "add 5 minutes to my timer".
   const timerControl=parseTimerControl(durationNumbers(s));if(timerControl)return timerControl;
   if(/^(cancel|stop|delete|remove|clear|turn off|switch off|dismiss|silence|end|ακυρωσε|σβησε|σταματα)\s+(?:(all|all my|all the|the|my|last|ολα τα|το|τα|το τελευταιο)\s+)?(?:timers?|χρονομετρα|χρονομετρο)$/.test(s))return {type:'timer-cancel',all:/\ball\b|ολα/.test(s)};
+  // "Cancel all reminders" leaves a running cooking timer alone.
+  if(/^(?:cancel|delete|remove|clear|dismiss)\s+(?:(all|all my|all the|the|my|that|this)\s+)?reminders?$/.test(s))return {type:'timer-cancel',all:/\ball\b/.test(s),reminder:true};
   // "Cancel my alarm" touches only alarms, never a cooking timer that is also running.
   if(/^(?:cancel|delete|remove|clear|turn off|switch off|disable|stop|dismiss|silence)\s+(?:(?:all|the|my|all my|all the|tomorrow's|the morning|this|that)\s+)?(?:alarms?|wake[- ]?up(?: alarms?| calls?)?)(?: for tomorrow)?$|^(?:ακυρωσε|σβησε|κλεισε)\s+(?:(?:ολα )?(?:το|τα) )?ξυπνητηρια?$/.test(s))return {type:'timer-cancel',all:/\ball\b|alarms\b|ολα|ξυπνητηρια/.test(s),alarm:true};
   // One-off reminders are timers with a label, so asking for them lists the timers.
@@ -433,7 +435,7 @@ function validatePlanStep(step) {
   if(step.type==='spotify-find'&&typeof step.play==='boolean')return {type:step.type,query:spotifyQuery(step.query),play:step.play};
   if(step.type==='note' && typeof step.text==='string' && step.text.length>0 && step.text.length<=40000) return {type:'note',text:step.text};
   if(['file','analyze','report','export','timer-list','mic-off'].includes(step.type))return {type:step.type};
-  if(step.type==='timer-cancel'&&typeof step.all==='boolean'&&(step.alarm===undefined||typeof step.alarm==='boolean'))return {type:step.type,all:step.all,...(step.alarm?{alarm:true}:{})};
+  if(step.type==='timer-cancel'&&typeof step.all==='boolean'&&(step.alarm===undefined||typeof step.alarm==='boolean')&&(step.reminder===undefined||typeof step.reminder==='boolean')&&!(step.alarm&&step.reminder))return {type:step.type,all:step.all,...(step.alarm?{alarm:true}:{}),...(step.reminder?{reminder:true}:{})};
   if(step.type==='timer-control'&&['pause','resume','extend'].includes(step.op)&&Object.keys(step).every(k=>['type','op','minutes'].includes(k))&&(step.op==='extend'?Number.isInteger(step.minutes)&&step.minutes>=1&&step.minutes<=240:step.minutes===undefined))return step.op==='extend'?{type:step.type,op:'extend',minutes:step.minutes}:{type:step.type,op:step.op};
   if(step.type==='stopwatch'&&STOPWATCH_OPS.includes(step.op)&&Object.keys(step).length===2)return {type:'stopwatch',op:step.op};
   if(step.type==='search'&&typeof step.query==='string'&&step.query.trim()&&step.query.length<=1000&&

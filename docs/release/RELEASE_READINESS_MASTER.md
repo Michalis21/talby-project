@@ -1,6 +1,6 @@
 # Talby release-readiness master register
 
-Single source of truth for release readiness. Re-scored 10 December 2026 against Round 33 (reminders into tomorrow). The CSV next to this file holds the same rows for sorting.
+Single source of truth for release readiness. Re-scored 10 December 2026 against Round 34 (cancel reminders). The CSV next to this file holds the same rows for sorting.
 
 **375 items.** Verified: 258, Implemented: 74, In progress: 6, Not started: 5, Blocked: 32.
 
@@ -18,9 +18,8 @@ Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **C
 
 Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.
 
-## Changes in this re-score (Round 33 (reminders into tomorrow))
+## Changes in this re-score (Round 34 (cancel reminders))
 
-- CAT-A228: new → Implemented
 
 ## Next steps (handoff, 8 Dec 2026)
 
@@ -659,4 +658,4 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
-| CAT-A228 | Reminders and alarms at a clock time now reach into tomorrow (up to 48 hours) instead of refusing anything past 24 hours, so "Remind me tomorrow at 9 to call mom" is set from any time of day. Labels say "tomorrow 09:00"; before dawn Talby asks whether "tomorrow" means this morning; the timer list says "23 h 10 min left" instead of seconds; plain timers stay within 24 hours | P1 | Implemented | src/core/everyday-commands.cjs CLOCK_MAX_SECONDS/dayClockLabel/predawnAmbiguous, intent.cjs, action-registry.cjs, main.cjs list; tests/reminders-round12.test.cjs; Windows smoke check in main.cjs |  | Rings only while the PC is awake and Talby runs; weekdays still go to the task list | Low |
+| CAT-A228 | Reminders and alarms at a clock time now reach into tomorrow (up to 48 hours) instead of refusing anything past 24 hours, so "Remind me tomorrow at 9 to call mom" is set from any time of day. Labels say "tomorrow 09:00"; before dawn Talby asks whether "tomorrow" means this morning; the timer list says "23 h 10 min left" instead of seconds; plain timers stay within 24 hours. "Cancel all reminders" removes only reminders, never a running cooking timer | P1 | Implemented | src/core/everyday-commands.cjs CLOCK_MAX_SECONDS/dayClockLabel/predawnAmbiguous, intent.cjs, action-registry.cjs, main.cjs list; tests/reminders-round12.test.cjs; Windows smoke check in main.cjs |  | Rings only while the PC is awake and Talby runs; weekdays still go to the task list | Low |
