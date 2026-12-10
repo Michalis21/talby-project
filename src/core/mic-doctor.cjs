@@ -5,7 +5,7 @@
 // more, about twice the signal power), so a near tie never changes a working setup.
 const fold=s=>String(s||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[’']/g,"'").replace(/[?!.]+$/,'').replace(/\s+/g,' ').trim();
 const MIC='(?:microphones?|mics?)';
-const ASK=new RegExp(`^(?:find|pick|choose|use|switch to|select|get)(?: me)? (?:my |the )?(?:best|clearest) ${MIC}(?: for me)?$|^which (?:of my )?${MIC} (?:is|sounds|works) (?:the )?(?:best|clearest)$|^(?:compare|check|test) (?:all )?(?:my |the )?${MIC}$|^mic(?:rophone)? doctor$|^(?:why do you|why did you|why does talby) (?:keep )?mis(?:hear|heard|understand|understood)(?:ing)?(?: me)?$`);
+const ASK=new RegExp(`^(?:find|pick|choose|use|switch to|select|get)(?: me)? (?:my |the )?(?:best|clearest) ${MIC}(?: for me)?$|^which (?:of my )?${MIC} (?:is|sounds|works) (?:the )?(?:best|clearest)$|^(?:compare|check|test) (?:all )?(?:my |the )?${MIC}$|^mic(?:rophone)? doctor$|^(?:why do you|why does talby) (?:keep )?mis(?:hear|understand)(?:ing)?(?: me)?(?: so much| all the time)?$`);
 function parseMicDoctor(text){return ASK.test(fold(text))?{type:'help',topic:'mic-doctor'}:null;}
 const MARGIN_DB=3;
 function friendly(name){

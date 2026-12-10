@@ -1365,3 +1365,17 @@ window.talby.subscribeMessage?.(patch=>{
   if(updateMessageRow(row,message)&&follow)thread.scrollTop=thread.scrollHeight;
   updateLatest();
 });
+
+// B6 "Play back what you heard": the main process hands over the recording's 16-bit PCM; it is played
+// through Web Audio (no file, no URL, nothing stored) and dropped as soon as it ends.
+window.talby.subscribeReplay?.(({pcm,rate}={})=>{
+  try{
+    if(!pcm||!pcm.byteLength||!Number.isInteger(rate)||rate<8000||rate>48000)return;
+    const bytes=pcm instanceof Uint8Array?pcm:new Uint8Array(pcm);const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+    const count=Math.floor(bytes.byteLength/2);if(!count||count>rate*30)return;
+    const context=new AudioContext();const buffer=context.createBuffer(1,count,rate);const channel=buffer.getChannelData(0);
+    for(let i=0;i<count;i++)channel[i]=view.getInt16(i*2,true)/32768;
+    const source=context.createBufferSource();source.buffer=buffer;source.connect(context.destination);
+    source.onended=()=>{context.close().catch(()=>{});};source.start();
+  }catch{}
+});

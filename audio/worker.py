@@ -321,10 +321,36 @@ def main():
         pause_ring = {"voice": None, "waiting": False}
         speech_run = 0
         recent_speech = 0
+        # B6 "Play back what you heard": the last five spoken requests, in memory only. Nothing is
+        # written to disk and everything is gone when Talby closes or on "Forget what you heard".
+        replays = deque(maxlen=5)
+        def send_replay(wanted):
+            import base64
+            import mic_doctor
+            found = next((item for item in reversed(replays) if not wanted or item[0] == wanted), None)
+            if found is None:
+                emit("replay", id=wanted or "", found=False)
+                return
+            replay_id, pcm = found
+            samples = np.frombuffer(pcm, dtype=np.int16).astype(np.float32) / 32768
+            stats = mic_doctor.clarity(samples, 16000) or {}
+            step = 36000
+            chunks = 0
+            for start in range(0, len(pcm), step):
+                emit("replay-chunk", id=replay_id, seq=chunks, data=base64.b64encode(pcm[start:start + step]).decode("ascii"))
+                chunks += 1
+            emit("replay", id=replay_id, found=True, seconds=round(len(pcm) / 32000, 2), chunks=chunks, **stats)
         def read_controls():
             for line in sys.stdin:
                 try:
                     packet = json.loads(line)
+                    if isinstance(packet, dict) and packet.get("type") == "replay":
+                        wanted = packet.get("id")
+                        send_replay(wanted if isinstance(wanted, str) and len(wanted) <= 120 else None)
+                        continue
+                    if isinstance(packet, dict) and packet.get("type") == "forget-replays":
+                        replays.clear()
+                        continue
                     if isinstance(packet, dict) and packet.get("type") in ("quit", "capture", "followup", "stop", "cancel", "resume", "pause", "hotwords", "hold"):
                         controls.put(packet)
                 except (ValueError, TypeError):
@@ -836,6 +862,7 @@ def main():
                             inference_end = pcm_position
                             recover_empty = capture_origin == "wake" and not finish_requested
                             emit("processing", id=f"{session_id}:{generation}", audio_seconds=round(sum(len(x) for x in capture)/32000, 3), duration_limit=duration_limit)
+                            replays.append((f"{session_id}:{generation}", b"".join(capture)[-30 * 32000:]))
                             audio = np.frombuffer(b"".join(capture), dtype=np.int16).astype(np.float32)/32768
                             try:
                                 # Keep all captured PCM in memory for recovery.

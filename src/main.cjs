@@ -470,8 +470,14 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       }catch(error){return complete(error?.message||'I couldn’t compare the microphones. Try again.','answer');}
       finally{inputTest=null;if(restart&&db.settings.voiceEnabled&&!screenLocked&&!suspended&&!closing)voice.enable();broadcast();}
     }
+    if(intent.type==='help'&&intent.topic==='voice-replay'){
+      const heard=require('./core/voice-heard.cjs');let replay=null;
+      try{replay=await voice.replay();}catch{}
+      if(replay&&main&&!main.isDestroyed()){try{main.webContents.send('talby:replay',{pcm:new Uint8Array(replay.pcm.buffer,replay.pcm.byteOffset,replay.pcm.byteLength),rate:replay.rate});}catch{}}
+      return {...complete(heard.replayMessage(replay),'answer'),evidence:{method:'voice-replay',played:!!replay}};
+    }
     if(intent.type==='help'&&intent.topic==='voice-heard')return complete(require('./core/voice-heard.cjs').heardMessage(db.chats),'answer');
-    if(intent.type==='help'&&intent.topic==='voice-forget'){const n=require('./core/voice-heard.cjs').forgetVoice(db.chats);save();broadcast();return {...complete(n?`Forgot ${n} voice request${n===1?'':'s'}. Typed messages and my answers stay.`:'There were no voice requests to forget.','answer'),evidence:{state:n?'verified':'unchanged',method:'local-state'}};}
+    if(intent.type==='help'&&intent.topic==='voice-forget'){try{voice.forgetReplays();}catch{}const n=require('./core/voice-heard.cjs').forgetVoice(db.chats);save();broadcast();return {...complete(n?`Forgot ${n} voice request${n===1?'':'s'}. Typed messages and my answers stay.`:'There were no voice requests to forget.','answer'),evidence:{state:n?'verified':'unchanged',method:'local-state'}};}
     if(intent.type==='help'&&intent.topic==='lost-found'){const lf=require('./core/lost-found.cjs');const recent=await lf.readRecent({dir:recentItemsDir()});const r=lf.lostFound({chats:db.chats,recent,when:intent.when,what:intent.what});lostFoundPick=r.items.length?{items:r.items,at:Date.now()}:null;return complete(r.message,'answer');}
     if(intent.type==='help'&&intent.topic==='lost-found-open'){const item=lostFoundPick?.items?.[intent.index];if(!item)throw Object.assign(new Error(`There’s no number ${intent.index+1} in that list.`),{notStarted:true});
       const lf=require('./core/lost-found.cjs');let target='';try{target=shell.readShortcutLink(item.link).target||'';}catch{}
@@ -2439,7 +2445,9 @@ app.whenReady().then(async()=>{
           {const since=currentChat().sequence||0;await command('Is Talby OK?').catch(()=>{});const said=currentChat().messages.filter(m=>m.role==='assistant'&&m.sequence>since).map(m=>m.text).join(' ');
             assert('“Is Talby OK?” runs the self-check and answers in plain words (B7) · '+said.slice(0,70),/Everything looks good|problems? found|things? to look at/.test(said));}
           {const since=currentChat().sequence||0;await command('What did you hear?').catch(()=>{});const said=currentChat().messages.filter(m=>m.role==='assistant'&&m.sequence>since).map(m=>m.text).join(' ');
-            assert('“What did you hear?” lists voice requests or says none, and says no audio is kept (N7) · '+said.slice(0,70),/No audio is kept|keeps no recordings/.test(said));}
+            assert('“What did you hear?” lists voice requests or says none, and says audio is never saved (N7) · '+said.slice(0,70),/Audio is never saved|never saves recordings/.test(said));}
+          {const since=currentChat().sequence||0;await command('Play back what you heard').catch(()=>{});const said=currentChat().messages.filter(m=>m.role==='assistant'&&m.sequence>since).map(m=>m.text).join(' ');
+            assert('“Play back what you heard” plays the last recording from memory or says there is none, never saved (B6) · '+said.slice(0,70),/Playing what I heard|nothing to play back/.test(said)&&/never saved|only while it is running/.test(said));}
           {const since=currentChat().sequence||0;const started=Date.now();await command('Find my best microphone').catch(()=>{});const said=currentChat().messages.filter(m=>m.role==='assistant'&&m.sequence>since).map(m=>m.text).join(' ');
             assert('“Find my best microphone” compares the inputs and answers in plain words, then frees the microphone (N4) · '+said.slice(0,70),/Switched to the|already the clearest|Only one microphone|didn’t hear a sentence|couldn’t (?:open|compare)|took too long/.test(said)&&inputTest===null&&Date.now()-started<20000);}
           await command('Undo that');const undone=!stored().tasks?.some(t=>t.title==='water the plants')&&/^Undone/.test(said())&&!!stored().schedules?.find(x=>x.text==='give me my briefing');

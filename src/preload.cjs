@@ -27,6 +27,7 @@ contextBridge.exposeInMainWorld('talby',Object.freeze({
   timerControl:value=>invoke('timer-control',value), window:action=>invoke('window',action),
   pointer:inside=>invoke('pointer',inside),
   subscribeLevel:callback=>{const fn=(_event,value)=>callback(value);ipcRenderer.on('talby:level',fn);return()=>ipcRenderer.removeListener('talby:level',fn);},
+  subscribeReplay:callback=>{const fn=(_event,value)=>callback(value);ipcRenderer.on('talby:replay',fn);return()=>ipcRenderer.removeListener('talby:replay',fn);},
   subscribeMessage:callback=>{const fn=(_event,value)=>callback(value);ipcRenderer.on('talby:message',fn);return()=>ipcRenderer.removeListener('talby:message',fn);},
   subscribe:callback=>{const fn=(_event,value)=>callback(value);ipcRenderer.on('talby:update',fn);return()=>ipcRenderer.removeListener('talby:update',fn);}
 }));

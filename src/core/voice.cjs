@@ -97,6 +97,17 @@ class VoiceService extends EventEmitter {
       child.once('close',()=>finish(new Error(failure)));
     });
   }
+  // B6: the audio of a recent spoken request, from the worker's memory (last five, never on disk).
+  replay(id=null){
+    if(this.pendingReplay)return Promise.reject(new Error('Already playing back.'));
+    if(!this.child||this.child.stdin?.destroyed)return Promise.resolve(null);
+    return new Promise(resolve=>{
+      const timer=setTimeout(()=>{if(this.pendingReplay===entry){this.pendingReplay=null;resolve(null);}},5000);timer.unref?.();
+      const entry={chunks:[],bytes:0,resolve,timer};this.pendingReplay=entry;
+      try{this.child.stdin.write(JSON.stringify({type:'replay',...(id?{id:String(id).slice(0,120)}:{})})+'\n');}catch{clearTimeout(timer);this.pendingReplay=null;resolve(null);}
+    });
+  }
+  forgetReplays(){try{if(this.child&&!this.child.stdin?.destroyed)this.child.stdin.write(JSON.stringify({type:'forget-replays'})+'\n');}catch{}}
   cancelInputTest(){this.inputTest?.cancel();}
   enable(){if(!this.enabled||this.blocked)this.standardFallback=false;this.enabled=true;this.blocked=false;this.start();}
   disable(){this.cancelInputTest();this.enabled=false;this.standardFallback=false;this.preparation=null;clearTimeout(this.preparationTimer);this.preparationTimer=null;clearTimeout(this.retryTimer);this.retryTimer=null;const child=this.child;this.child=null;this.currentUtterance=null;this.expectedControl=null;this.capturePending=false;this.captureActive=false;this.stage=null;this.microphoneReady=false;this.modelReady=false;child?.kill();this.emit('update',{type:'status',state:'off',message:'Microphone is off'});}
@@ -159,6 +170,11 @@ class VoiceService extends EventEmitter {
       if(!event||typeof event!=='object'||Array.isArray(event)||typeof event.type!=='string'){invalid();return;}this.lastPacket=Date.now();
       if(this.workerResponsiveAt===null&&(event.type==='heartbeat'||event.type==='input'||event.type==='status'&&event.state==='ready'))this.workerResponsiveAt=this.lastPacket;
       if(event.type==='heartbeat')return;
+      if(event.type==='replay-chunk'){const r=this.pendingReplay;if(r&&typeof event.data==='string'&&event.seq===r.chunks.length&&r.bytes+event.data.length<=1400000){r.chunks.push(event.data);r.bytes+=event.data.length;}return;}
+      if(event.type==='replay'){const r=this.pendingReplay;if(!r)return;this.pendingReplay=null;clearTimeout(r.timer);
+        if(event.found!==true||!r.chunks.length||event.chunks!==r.chunks.length){r.resolve(null);return;}
+        const pcm=Buffer.concat(r.chunks.map(c=>Buffer.from(c,'base64')));const num=v=>Number.isFinite(v)?v:null;
+        r.resolve({id:String(event.id||'').slice(0,120),pcm,rate:16000,seconds:pcm.length/32000,voice:num(event.voice),room:num(event.room),snrDb:num(event.snr_db),clipped:event.clipped===true});return;}
       if(event.type==='status'&&event.state==='ready'){this.microphoneReady=true;if(this.modelReady)this.announceReady();else this.emit('update',{type:'status',state:'starting',message:'Microphone connected. Preparing local speech recognition…'});return;}
       if(event.type==='model'&&event.ready===true){
         const wasReady=this.ready;this.modelReady=true;const info=event.inference;

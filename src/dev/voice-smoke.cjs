@@ -114,6 +114,8 @@ async function run(ctx){
   // 3. Push-to-talk: the shortcut opens the microphone, the request runs.
   let r=await hear('timer2',0);
   assert(`Push-to-talk: “${lines.timer2}” is heard (“${r.heard}”) and creates a 2-minute timer`,r.matched&&ctx.snapshot().timers.some(t=>t.seconds===120));
+  {const rp=await voice.replay().catch(()=>null);
+    assert(`“Play back what you heard” has the last spoken request in memory (${rp?rp.seconds.toFixed(1)+' s, '+Math.round(rp.snrDb)+' dB over the room':'none'}) (B6)`,!!rp&&rp.seconds>=0.5&&rp.seconds<=30&&Number.isFinite(rp.snrDb));}
   // Clear it now: slow CPU decoding can take two minutes to reach step 5, and the finished-timer
   // notice would replace that step's reply and close the reopened microphone.
   await ctx.command('Cancel all timers');
