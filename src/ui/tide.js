@@ -234,14 +234,15 @@
     if(signal)tides.push(create(makeCanvas(signal,'tide-status'),{floor:.4,amplitude:.8,origin:{x:.5,y:.5}}));
     const conversation=document.querySelector('.conversation'),welcome=document.getElementById('welcome');
     let shoreline=null;
-    if(conversation){const well=document.createElement('span');well.className='tide-well tide-shore-well';well.setAttribute('aria-hidden','true');conversation.prepend(well);shoreline=create(makeCanvas(well,'tide-shore'),{style:'shore',origin:{x:.5,y:.72},fps:30,maxRatio:1.25});}
-    const live=tides.filter(Boolean);if(shoreline)live.push(shoreline);if(!live.length)return;
+    // The old shoreline lines are gone: the Talby glow (glow.css) is the room's light now, so no canvas runs here.
+    const live=tides.filter(Boolean);
     let previous=body.dataset.assistantState;
     const sync=()=>{
       const s=body.classList.contains('booting')?'thinking':body.dataset.assistantState||'idle';
       const mapped=s==='listening'?'listen':s==='thinking'?'think':s==='executing'?'work':'off';
       for(const tide of live)if(tide!==shoreline)tide.set({mode:mapped});
-      if(shoreline){const resting=welcome&&!welcome.hidden;const m=mapped!=='off'?mapped:resting?'swell':'off';shoreline.set({mode:m});body.dataset.tideShore=m;}
+      // The glow brightens and quickens while Talby listens, thinks or works (glow.css reads data-glow).
+      body.dataset.glow=mapped!=='off'?mapped:welcome&&!welcome.hidden?'welcome':'rest';
       if(s!==previous){
         const tone=s==='success'||(s==='idle'&&['executing','thinking'].includes(previous))?'lagoon':s==='error'?'coral':null;
         if(tone)for(const tide of live)tide.ripple(tone);

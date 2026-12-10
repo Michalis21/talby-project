@@ -14,7 +14,7 @@ test('a failed encrypted save cannot silently commit a preference in memory',asy
 test('external handoff previews without writes, isolates profiles and resolves confirmed routines after restart',async()=>{
   const f=fixture(),m=f.make('one'),profileId=scopeId('local');
   const line='Routine | My focus ritual | Open Chrome and set a timer for 25 minutes';
-  const review=m.reviewTransfer('local',{profileId,text:[line,'Language | Greek','Language | Greek','Routine | My mailbox | send email','private free text'].join('\n')});
+  const review=await m.reviewTransfer('local',{profileId,text:[line,'Language | Greek','Language | Greek','Routine | My mailbox | send email','| ???'].join('\n')});
   assert.equal(review.items.length,2);assert.equal(review.skipped,3);assert.equal(f.disk.size,0);
   await assert.rejects(m.saveTransfer('other',{profileId,line}),/profile changed/);
   await assert.rejects(m.saveTransfer('local',{profileId,line:'Routine | My mailbox | send email'}),/unsupported/);
@@ -22,5 +22,19 @@ test('external handoff previews without writes, isolates profiles and resolves c
   const reopen=f.make('two');assert.equal((await reopen.snapshot('local')).preferences.language,'el');
   assert.deepEqual((await reopen.resolve('local','My focus ritual')).steps,[{type:'app',target:'chrome'},{type:'timer',seconds:1500}]);
   await assert.rejects(reopen.saveTransfer('local',{profileId,line}),/already in use/);
-  assert(!JSON.stringify([...f.disk.values()]).includes('private free text'));
+  assert(!JSON.stringify([...f.disk.values()]).includes('???'));
+});
+
+test('imported facts are reviewed, private details dropped, repeats merged, edits kept and removable',async()=>{
+  const f=fixture(),m=f.make('one'),profileId=scopeId('local');
+  const reply='Sure, here you go:\n```\nWork | Teaches physics at a high school.\nAbout | Phone is +30 694 123 4567\nAbout | Was diagnosed with asthma.\nInterests | Chess\nInterests | chess\n```\nHope this helps!';
+  const review=await m.reviewTransfer('local',{profileId,text:reply});
+  assert.deepEqual(review.items.map(i=>i.text),['Teaches physics at a high school.','Chess']);
+  assert.deepEqual(review.skippedBy,{sensitive:2,duplicate:1,unsupported:0});assert.equal(f.disk.size,0);
+  await m.saveTransfer('local',{profileId,line:review.items[0].line,text:'Teaches physics and maths.'});
+  await m.saveTransfer('local',{profileId,line:review.items[1].line});
+  let snap=await f.make('two').snapshot('local');assert.deepEqual(snap.facts.map(x=>[x.category,x.text]),[['Work','Teaches physics and maths.'],['Interests','Chess']]);
+  const again=await m.reviewTransfer('local',{profileId,text:'Interests | Chess'});assert.equal(again.items.length,0);assert.equal(again.skippedBy.duplicate,1);
+  await assert.rejects(m.saveFact('local',{category:'About',text:'My password is hunter2'}),/private information/);
+  await m.removeFact('local',snap.facts[1].id);snap=await m.snapshot('local');assert.equal(snap.facts.length,1);
 });

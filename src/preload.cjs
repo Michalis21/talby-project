@@ -1,6 +1,8 @@
 'use strict';
 const {contextBridge,ipcRenderer,webFrame}=require('electron');
 const invoke=async(name,arg)=>{const r=await ipcRenderer.invoke(`talby:${name}`,arg);if(!r.ok)throw new Error(r.error);return r.data;};
+// Maximized / full-screen / normal, for window.css. Set before first paint where possible.
+ipcRenderer.on('talby:window-state',(_event,value)=>{if(['normal','maximized','fullscreen'].includes(value))document.documentElement.dataset.windowState=value;});
 contextBridge.exposeInMainWorld('talby',Object.freeze({
   zoomFactor:()=>webFrame.getZoomFactor(),
   snapshot:()=>invoke('snapshot'), command:text=>invoke('command',text), submitCommand:text=>ipcRenderer.invoke('talby:command',text), activate:()=>invoke('activate'),
@@ -19,12 +21,13 @@ contextBridge.exposeInMainWorld('talby',Object.freeze({
   workflows:action=>invoke('workflows',action),
   browser:value=>invoke('browser',value), desktop:value=>invoke('desktop',value),
   cancel:()=>invoke('cancel'), dismiss:()=>invoke('dismiss'), show:()=>invoke('show'),openLink:url=>invoke('open-link',url),reviewApproval:kind=>invoke('review-approval',kind),
-  account:action=>invoke('account',action), memory:value=>invoke('memory',value), settings:value=>invoke('settings',value), routeMode:value=>invoke('route-mode',value), intelligenceUsage:()=>invoke('intelligence-usage'), localEngine:value=>invoke('local-engine',value),freeAI:action=>invoke('free-ai',action),warm:()=>invoke('warm'),latency:()=>invoke('latency'), plan:value=>invoke('plan',value), wakeWord:enabled=>invoke('wake-word',enabled), dictation:value=>invoke('dictation',value), audio:enabled=>invoke('audio',enabled),
+  account:action=>invoke('account',action), memory:value=>invoke('memory',value), settings:value=>invoke('settings',value), notice:value=>invoke('notice',value), routeMode:value=>invoke('route-mode',value), intelligenceUsage:()=>invoke('intelligence-usage'), localEngine:value=>invoke('local-engine',value),freeAI:action=>invoke('free-ai',action),warm:()=>invoke('warm'),latency:()=>invoke('latency'), plan:value=>invoke('plan',value), wakeWord:enabled=>invoke('wake-word',enabled), dictation:value=>invoke('dictation',value), audio:enabled=>invoke('audio',enabled),
   attach:()=>invoke('attach'), export:()=>invoke('export'), newChat:()=>invoke('new-chat'),
   selectChat:id=>invoke('select-chat',id), timerCancel:id=>invoke('timer-cancel',id),
   timerControl:value=>invoke('timer-control',value), window:action=>invoke('window',action),
   pointer:inside=>invoke('pointer',inside),
   subscribeLevel:callback=>{const fn=(_event,value)=>callback(value);ipcRenderer.on('talby:level',fn);return()=>ipcRenderer.removeListener('talby:level',fn);},
+  subscribeReplay:callback=>{const fn=(_event,value)=>callback(value);ipcRenderer.on('talby:replay',fn);return()=>ipcRenderer.removeListener('talby:replay',fn);},
   subscribeMessage:callback=>{const fn=(_event,value)=>callback(value);ipcRenderer.on('talby:message',fn);return()=>ipcRenderer.removeListener('talby:message',fn);},
   subscribe:callback=>{const fn=(_event,value)=>callback(value);ipcRenderer.on('talby:update',fn);return()=>ipcRenderer.removeListener('talby:update',fn);}
 }));

@@ -90,6 +90,44 @@ def speech_input(sd, requested, **stream_args):
     return stream, rate, {'host_api':'default','category':'default','effects_verified':False,'fallback':candidate is not None}
 
 @contextmanager
+def compare_inputs(sd, np, seconds=4.0):
+    """Open every microphone at once for one spoken sentence and report each one's clarity."""
+    import mic_doctor
+    devices = list(sd.query_devices())
+    try:
+        default_index = sd.default.device[0]
+    except Exception:
+        default_index = None
+    indexes = mic_doctor.candidates(devices, [], default_index if isinstance(default_index, int) and default_index >= 0 else None)
+    streams, buffers, rates = [], {}, {}
+    with ExitStack() as stack:
+        for index in indexes:
+            try:
+                device, rate = input_settings(sd, str(index))
+                chunks = buffers.setdefault(index, [])
+                def keep(data, frames, time_info, status, chunks=chunks):
+                    chunks.append(bytes(data))
+                stream = sd.RawInputStream(device=device, samplerate=rate, blocksize=round(rate * .02), dtype="int16", channels=1, callback=keep)
+                stack.enter_context(stream)
+                rates[index] = rate
+                streams.append(index)
+            except Exception:
+                buffers.pop(index, None)
+        if not streams:
+            emit("input_compare", results=[], default=default_index if isinstance(default_index, int) else -1)
+            return
+        emit("input_compare_listening", seconds=seconds, count=len(streams))
+        time.sleep(seconds)
+    results = []
+    for index in streams:
+        samples = np.frombuffer(b"".join(buffers.get(index, [])), dtype=np.int16).astype(np.float32) / 32768
+        measured = mic_doctor.clarity(samples, rates[index])
+        if measured:
+            results.append({"index": index, "name": str(devices[index]["name"])[:120], **measured})
+        buffers[index] = []
+    emit("input_compare", results=results, default=default_index if isinstance(default_index, int) else -1)
+
+
 def speech_stream(sd, requested, **stream_args):
     stream, rate, info = speech_input(sd, requested, **stream_args)
     with ExitStack() as stack:
@@ -124,6 +162,8 @@ def main():
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--check-input", action="store_true")
     parser.add_argument("--test-input", action="store_true")
+    # Mic doctor: every microphone listens to the same sentence; the clearest wins.
+    parser.add_argument("--compare-inputs", action="store_true")
     parser.add_argument("--fixture")
     parser.add_argument("--transcribe-fixture")
     parser.add_argument("--endpoint-seconds", type=float, default=1.4)
@@ -145,6 +185,9 @@ def main():
         virtual_input = sd is not None
         if sd is None:
             import sounddevice as sd
+        if args.compare_inputs:
+            compare_inputs(sd, np)
+            return
         from faster_whisper import WhisperModel
         if args.devices:
             emit("devices", devices=[{"index": i, "name": d["name"], "channels": d["max_input_channels"]} for i, d in enumerate(sd.query_devices()) if d["max_input_channels"] > 0])
@@ -269,17 +312,45 @@ def main():
         def preview_engine():
             # Never load a model just for a preview.
             return enhanced.engine or local_engine.model
-        def publish_preview(text, stamp):
-            emit("partial", id=f"{session_id}:{stamp}", text=text)
+        def publish_preview(text, stamp, stable_chars=0):
+            emit("partial", id=f"{session_id}:{stamp}", text=text, stable_chars=stable_chars)
         last_voice_position = 0
         # Adaptive endpointing state (see endpointing.py).
         endpoint_generation, voice_until, last_seen_voice, capture_pause = None, None, 0, args.endpoint_seconds
+        # The pill's "about to act" ring: one event when a pause starts, one if speech resumes. Display only.
+        pause_ring = {"voice": None, "waiting": False}
         speech_run = 0
         recent_speech = 0
+        # B6 "Play back what you heard": the last five spoken requests, in memory only. Nothing is
+        # written to disk and everything is gone when Talby closes or on "Forget what you heard".
+        replays = deque(maxlen=5)
+        def send_replay(wanted):
+            import base64
+            import mic_doctor
+            found = next((item for item in reversed(replays) if not wanted or item[0] == wanted), None)
+            if found is None:
+                emit("replay", id=wanted or "", found=False)
+                return
+            replay_id, pcm = found
+            samples = np.frombuffer(pcm, dtype=np.int16).astype(np.float32) / 32768
+            stats = mic_doctor.clarity(samples, 16000) or {}
+            step = 36000
+            chunks = 0
+            for start in range(0, len(pcm), step):
+                emit("replay-chunk", id=replay_id, seq=chunks, data=base64.b64encode(pcm[start:start + step]).decode("ascii"))
+                chunks += 1
+            emit("replay", id=replay_id, found=True, seconds=round(len(pcm) / 32000, 2), chunks=chunks, **stats)
         def read_controls():
             for line in sys.stdin:
                 try:
                     packet = json.loads(line)
+                    if isinstance(packet, dict) and packet.get("type") == "replay":
+                        wanted = packet.get("id")
+                        send_replay(wanted if isinstance(wanted, str) and len(wanted) <= 120 else None)
+                        continue
+                    if isinstance(packet, dict) and packet.get("type") == "forget-replays":
+                        replays.clear()
+                        continue
                     if isinstance(packet, dict) and packet.get("type") in ("quit", "capture", "followup", "stop", "cancel", "resume", "pause", "hotwords", "hold"):
                         controls.put(packet)
                 except (ValueError, TypeError):
@@ -297,9 +368,14 @@ def main():
                     blocks.put_nowait(packet)
                 except (queue.Empty, queue.Full):
                     pass
+        # How long the last full decode took. A pause probe holds the model, and the final
+        # decode waits for it, so probes run only where a decode is quick (about a second).
+        decode_speed = {"last": None}
         def transcribe(audio, stamp, wake_capture, limited, language_audio=None,command_audio=None,foreground_floor=0):
             try:
+                begun = time.perf_counter()
                 result = recognize(audio, wake_capture, language_audio,command_audio,foreground_floor)
+                decode_speed["last"] = time.perf_counter() - begun
                 if limited and result.text:
                     result = replace(result, status="unclear")
                 results.put((stamp, result, None))
@@ -737,7 +813,8 @@ def main():
                         # Right after the speaker pauses, decode at once so the pause decision has fresh words.
                         _, covered = live_preview.heard
                         paused = now - last_voice >= 0.2 and voice_until is not None and (covered is None or covered + 0.25 < voice_until)
-                        if live_preview.due(captured_seconds, generation, force=paused, probe=args.live_preview != "off"):
+                        quick = decode_speed["last"] is not None and decode_speed["last"] <= 1.2
+                        if live_preview.due(captured_seconds, generation, force=paused, probe=args.live_preview != "off" and quick):
                             preview_audio = np.frombuffer(b"".join(capture[-int(12/.08)-2:]), dtype=np.int16).astype(np.float32)/32768
                             live_preview.start(preview_engine, preview_audio, model_lock, generation, publish_preview, args.language, capture_origin == "wake", covered=captured_seconds)
                     if command_endpoint is not None:
@@ -760,6 +837,16 @@ def main():
                     else:
                         capture_pause = capture_endpoint
                     duration_limit = now-started >= args.max_capture_seconds
+                    if mode == "capture" and not capture_held:
+                        speech_heard = command_endpoint.has_speech if command_endpoint is not None else voiced >= 1600
+                        pause_total = command_endpoint.endpoint_seconds if command_endpoint is not None else capture_pause
+                        quiet_for = now - last_voice
+                        if speech_heard and quiet_for >= 0.2 and pause_ring["voice"] != last_voice and pause_total - quiet_for > 0.1:
+                            pause_ring["voice"], pause_ring["waiting"] = last_voice, True
+                            emit("endpoint", id=f"{session_id}:{generation}", state="waiting", remaining=round(pause_total - quiet_for, 2))
+                        elif pause_ring["waiting"] and quiet_for < 0.2 and pause_ring["voice"] != last_voice:
+                            pause_ring["waiting"] = False
+                            emit("endpoint", id=f"{session_id}:{generation}", state="speaking")
                     finished = finish_requested or duration_limit or (not capture_held and (command_endpoint.finished(now) if command_endpoint is not None else (voiced >= 1600 and now-last_voice > capture_pause) or (voiced < 1600 and now-started > 6)))
                     if finished and mode == "capture":
                         if not (command_endpoint.has_speech if command_endpoint is not None else voiced>=1600):
@@ -775,6 +862,7 @@ def main():
                             inference_end = pcm_position
                             recover_empty = capture_origin == "wake" and not finish_requested
                             emit("processing", id=f"{session_id}:{generation}", audio_seconds=round(sum(len(x) for x in capture)/32000, 3), duration_limit=duration_limit)
+                            replays.append((f"{session_id}:{generation}", b"".join(capture)[-30 * 32000:]))
                             audio = np.frombuffer(b"".join(capture), dtype=np.int16).astype(np.float32)/32768
                             try:
                                 # Keep all captured PCM in memory for recovery.

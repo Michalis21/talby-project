@@ -10,11 +10,11 @@ const {parseProposal}=require('../src/core/agent-plan.cjs');
 test('everyday phrasings become instant actions',()=>{
   const cases={
     'google cats':{type:'search',query:'cats'},'wake me up in an hour':{type:'timer',seconds:3600,label:'wake up'},'new document in word':{type:'app',target:'word'},
-    'new spreadsheet':{type:'app',target:'excel'},'show my desktop':{type:'show-desktop'},'turn on dark mode':{type:'system',control:'settings',page:'colors'},
+    'new spreadsheet':{type:'app',target:'excel'},'show my desktop':{type:'show-desktop'},'turn on dark mode':{type:'system',control:'dark-mode',state:'on'},
     'do not disturb':{type:'system',control:'settings',page:'notifications'},'open the recycle bin':{type:'recycle-bin',op:'open'},'empty the recycle bin':{type:'recycle-bin',op:'empty'},
     'shut down in 30 minutes':{type:'power',op:'shutdown',delay:1800},'restart the computer':{type:'power',op:'restart',delay:0},'put the computer to sleep':{type:'power',op:'sleep'},
     'cancel the shutdown':{type:'power',op:'cancel'},'open youtube and search lofi':{type:'search',query:'lofi',site:'youtube'},'ανέβασε την ένταση':{type:'system',control:'volume-up'},
-    'open my email':{type:'start-app',name:'email'},'check my calendar':{type:'website',target:'calendar',url:'https://calendar.google.com/'},'spotify':{type:'app',target:'spotify'},
+    'open my email':{type:'start-app',name:'email'},'check my calendar':{type:'calendar',op:'list',span:'today'},'spotify':{type:'app',target:'spotify'},
     'good morning':{type:'briefing'},'clear the clipboard':{type:'clipboard',op:'clear'},'Κλείσε τον υπολογιστή σε 30 λεπτά':{type:'power',op:'shutdown',delay:1800},
   };
   for(const [text,want] of Object.entries(cases))assert.deepEqual(interpretRequest(text),want,text);
@@ -31,7 +31,7 @@ test('power never rides along in a plan or an AI proposal, and always asks first
   assert.match(actionReview({type:'power',op:'restart',delay:0}).reversibility,/save open work/);
 });
 test('shutdown.exe arguments never force apps closed, and messages say how to cancel',()=>{
-  assert.deepEqual(powerArgs({type:'power',op:'shutdown',delay:1800}),['/s','/t','1800']);assert.deepEqual(powerArgs({type:'power',op:'restart',delay:0}),['/r','/t','0']);assert.deepEqual(powerArgs({type:'power',op:'cancel'}),['/a']);
+  assert.deepEqual(powerArgs({type:'power',op:'shutdown',delay:1800}),['/s','/t','1800']);assert.deepEqual(powerArgs({type:'power',op:'restart',delay:0}),['/r','/t','15']);assert.deepEqual(powerArgs({type:'power',op:'cancel'}),['/a']);
   for(const op of ['shutdown','restart'])assert.ok(!powerArgs({type:'power',op,delay:5}).includes('/f'));
   assert.match(powerMessage({type:'power',op:'shutdown',delay:5400}),/1 hour 30 minutes.*Cancel the shutdown/);
   assert.equal(validateEverydayStep({type:'timer'}),null);
@@ -54,4 +54,11 @@ test('the music player is asked once, then remembered; naming a player switches 
   assert.deepEqual(next.intent,{type:'spotify-find',query:'drake',play:true});assert.match(next.note,/Using Spotify, like last time\. Say “on YouTube” to switch/);
   const switched=rememberPlayer({text:'play drake on youtube',intent:interpretRequest('play drake on youtube'),preferred:'spotify'});assert.equal(switched.preferred,'youtube');
   assert.equal(rememberPlayer({text:'what is on spotify today',intent:{type:'ai'},preferred:'youtube'}).preferred,'youtube');
+});
+test('“Shut down” now gets a 15-second grace instead of a dialog, and “Stop” inside it cancels (silent confirm)',()=>{
+  const {graceCancel}=require('../src/core/everyday-extras.cjs');
+  assert.deepEqual(powerArgs({type:'power',op:'shutdown',delay:0}),['/s','/t','15']);
+  assert.match(powerMessage({type:'power',op:'shutdown',delay:0}),/^The computer will shut down in 15 seconds\. Say “Stop” to keep working\./);
+  const at=1e6;assert.deepEqual(graceCancel('Stop!',{at},at+8000),{type:'power',op:'cancel'});assert.deepEqual(graceCancel('wait',{at},at+3000),{type:'power',op:'cancel'});
+  assert.equal(graceCancel('Stop',{at},at+60000),null);assert.equal(graceCancel('Stop',null,at),null);assert.equal(graceCancel('Stop the music',{at},at+1000),null);
 });

@@ -142,6 +142,45 @@ Send back for each: "done" plus any app ID the page shows (IDs are not secrets).
 
 ---
 
+## New from the 8 Dec round (PULSE thread)
+
+Everything below needs a person. Nothing here costs money unless marked.
+
+**You (Mike):**
+- **A-8. Try the new voice and setup on your PC (15 minutes, with A-3).** After installing the newest build: (1) say a long sentence with pauses and check the live words no longer jump around and you aren't cut off after "open" or "remind me"; (2) ask a question, say "Hey Talby" while Talby is reading the answer aloud, and check it goes quiet at once; (3) maximize Talby and check it fills the screen; (4) open Access & extensions and press **Enable recommended access**; (5) in Personal memory, open "Bring memory from another assistant", copy the prompt into ChatGPT or Claude, paste the reply back, edit anything wrong and save. Send back anything that felt wrong.
+- **A-10. Leave “Hey Talby” on for an hour of normal life (no effort).** With the wake phrase on, leave Talby running for an hour while the TV, a call or family talk is going on, then tell me whether it ever started listening or answered when nobody said “Hey Talby”. CI found no false wake-ups in 50 synthetic sentences, including near-misses like “Hey Toby”, but only a real room proves it (VOICE-009).
+- **A-9. Confirm the artwork is yours.** Reply with who made the turtle mascot, logo and scene pictures (you, a friend, an AI image tool, which one). The legal register needs it; AI-generated art has its own terms.
+
+**Your guardian:**
+- **B-8. Brand check with a lawyer before a paid or wide launch.** The name "Talby" is registered by KDDI in Japan (phones, class 9), and an unrelated AI app already uses "Talby" (gettalbyapp.store). No EU or US mark was found. Ask whether to clear and file an EU trademark (about €850 for one class, *costs money, optional*). Details: `LEGAL_AND_LICENSING_REGISTER.md` section 4.
+- **B-9. Lawyer questions from the licensing register.** Three short questions in `LEGAL_AND_LICENSING_REGISTER.md`: NVIDIA runtime downloaded from PyPI, EU AI Act art. 50 wording, and the minimum age for the cloud route.
+
+**Optional, later:** fill the licence column of `notices/python-inventory.json` (I can do this in the next round).
+
+**You and your guardian (legal check before meeting notes ship):**
+- **B-10. Approve the meeting-notes consent notice.** Talby can now take meeting notes on this PC ("start meeting notes" … "stop meeting notes"): it transcribes speech with the on-device recognizer, saves no audio, and writes notes as a Word document. It is **switched off in every build** until you approve the wording below, because recording or transcribing other people needs their consent in many places (in Greece and most of the EU, everyone in a private conversation; in some US states, everyone too). Talby shows this before the first meeting and asks the person to say "start meeting notes" again:
+
+  > Before Talby starts: tell everyone in the meeting that you're taking notes with Talby, and stop if anyone objects. In some places recording or transcribing a conversation needs everyone's consent. Talby transcribes on this PC, saves no audio and keeps the words only until your notes are written. Say "start meeting notes" again to begin.
+
+  Questions for the lawyer: (1) is a spoken heads-up from the user enough, or must Talby also show a visible "notes on" sign to others (for example a line the user can paste into the meeting chat); (2) should the privacy policy name meeting transcripts as a separate category; (3) a minimum age for this feature.
+
+  Send back: "meeting notes approved" (with any wording changes), and I'll switch it on.
+
+
+---
+
+## New from the 10 Dec night round (authentic Talby)
+
+- **A-11 · Decide on "acts while you speak" (about 2.5 s faster for "Open Notepad").** Talby could start
+  opening an app from the live words the moment you stop talking, instead of waiting for the final
+  transcript, and keep the result only if the final words agree. The risk is a wrong app opening when the
+  live words were misheard (it would then say so and leave it open). It touches the core voice path, so it
+  was not built unattended. Send back: "build acts-while-speaking" or "skip it".
+- **A-12 · Try four things on your own PC (5 minutes).** Point at any button or error and say "What's
+  this?" (Window access must be on); say "Remember this" in a browser tab, then later "Where was that …
+  thing?"; ask "What file was I working on this morning?". With Read aloud on, ask a few things in your
+  normal voice, then whisper one: the answer should come back softly. Tell me anything that felt wrong or creepy.
+
 ## D. Optional, can wait until after launch
 
 - **D-1.** Figma: your seat is "View", so I can read but not create designs. A paid Figma edit seat would let me keep a Figma copy of the design system. Not needed for launch.

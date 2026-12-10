@@ -20,6 +20,7 @@ Talby is made by [[legal name of the person or company responsible, address]] ("
 | Microphone audio | Only in memory while you speak | Never |
 | Conversations and transcripts | Your Talby profile folder | Only the parts of a request you send to cloud AI |
 | Personal memory (things you ask Talby to remember) | Encrypted on your PC | Only as context for a cloud answer, if you allow it |
+| Facts you import from another assistant (you review each one first) | Encrypted on your PC, inside personal memory. Talby drops health, beliefs, sexuality, contact details, passwords and ID numbers before you see them, and you can remove any fact | Only as context for a cloud answer, if you allow it |
 | Files and folders you give Talby access to | Where they already are | Only if you ask a cloud question about a file |
 | Settings, word list, diagnostics | Your Talby profile folder | No (feedback is sent only by you, see below) |
 
@@ -29,6 +30,8 @@ Talby is made by [[legal name of the person or company responsible, address]] ("
 | You sign in with Google (optional) | Your Google account email, name and id | Google (Firebase Authentication) and our service | To give you a Talby account |
 | You use cloud AI through a Talby account | The request text and a few recent messages. We keep usage records (time, model, size, cost) and a one-way fingerprint of the request, **not the request itself** | Our service, then the AI provider that answers ([[list: e.g. Anthropic, OpenAI, Google]]) | To answer and to count your allowance |
 | You connect "free AI" (optional) | Hard, general questions only, never personal text, files or actions | OpenRouter, using **your own** OpenRouter account. Talby asks for providers that don't keep or train on the data | Free answers |
+| You paste your calendar's private link | Talby downloads your calendar feed from your calendar provider to read your events on your PC. The link stays encrypted on your PC | Your calendar provider (for example Google or Microsoft) | To answer questions about your calendar |
+| You ask whether your internet works | Nothing about you; one request to Microsoft's connection test | Microsoft (www.msftconnecttest.com) | To check the connection |
 | You ask about the weather | The place you name, or your saved city's map position. Nothing else about you | Open-Meteo (open-meteo.com), or wttr.in if Open-Meteo doesn't answer | To get the forecast |
 | You ask Talby to research a topic or check a fact | The topic only, never your files or conversation | Wikipedia (Wikimedia Foundation) | To find cited sources |
 | You ask what a word means | The word only | Wiktionary (Wikimedia Foundation) | To give the dictionary definition |

@@ -12,6 +12,7 @@ const {findChrome}=require('./chrome-workspace.cjs');
 const {shared:verified}=require('./verification-cache.cjs');
 const {isChromeSearchURL}=require('./browser-url.cjs');
 const manifest=require('../desktop-host-manifest.json');
+const {HelperServer}=require('./helper-server.cjs');
 
 const helperEntry=manifest.files.find(file=>file.path==='native-host/TalbyDesktopHost.exe');
 const unavailable=message=>Object.assign(new Error(message),{code:'app-unavailable',notStarted:true});
@@ -78,20 +79,58 @@ class WindowsApps {
   constructor({resources,platform=process.platform,runProcess=run,spawnProcess=spawn,verifyChrome=findChrome,
     verifySpotify=signedSpotify,verifyRegistered=signedMicrosoft,inspectFile=inspectExecutable,
     isFile=async file=>(await fs.lstat(file)).isFile(),waitFor=wait,now=()=>performance.now(),
-    roaming=process.env.APPDATA,systemRoot=process.env.SystemRoot||'C:\\Windows'}){
-    Object.assign(this,{resources,platform,runProcess,spawnProcess,verifyChrome,verifySpotify,verifyRegistered,inspectFile,isFile,waitFor,now,roaming,systemRoot});
+    roaming=process.env.APPDATA,systemRoot=process.env.SystemRoot||'C:\\Windows',serve=manifest.serve===true}){
+    Object.assign(this,{resources,platform,runProcess,spawnProcess,verifyChrome,verifySpotify,verifyRegistered,inspectFile,isFile,waitFor,now,roaming,systemRoot,serve});
+  }
+
+  // The helper's bytes are checked once per run (it was read and hashed on every app request before).
+  // A failed check is not remembered, so a repaired install works without restarting Talby.
+  #checkHelper(binary){
+    if(!this.helperChecked)this.helperChecked=(async()=>{
+      const bytes=await fs.readFile(binary).catch(()=>null);
+      if(!bytes)throw unavailable(RESOURCES_MISSING);
+      if(bytes.length!==helperEntry.bytes||createHash('sha256').update(bytes).digest('hex')!==helperEntry.sha256){
+        throw unavailable('The Windows app verifier could not be verified. Open the app directly or reinstall Talby.');
+      }
+    })().catch(error=>{this.helperChecked=null;throw error;});
+    return this.helperChecked;
+  }
+
+  prestart(){
+    if(!this.serve||this.platform!=='win32')return;
+    const binary=path.resolve(this.resources,helperEntry.path);
+    this.#checkHelper(binary).then(()=>HelperServer.shared(binary,this.spawnProcess).prestart()).catch(()=>{});
   }
 
   async packet(request,signal,beforeSend){
     const binary=path.resolve(this.resources,helperEntry.path);
-    const bytes=await fs.readFile(binary).catch(()=>null);
-    if(!bytes)throw unavailable(RESOURCES_MISSING);
-    if(bytes.length!==helperEntry.bytes||createHash('sha256').update(bytes).digest('hex')!==helperEntry.sha256){
-      throw unavailable('The Windows app verifier could not be verified. Open the app directly or reinstall Talby.');
-    }
+    await this.#checkHelper(binary);
     signal?.throwIfAborted();
     const name=appNames[request.target]||'the requested app';
     const timeout=request.action==='launch-package'&&apps[request.target]?.selector==='package'?8000:2300;
+    const launch=request.action==='launch-package';
+    // Kept-running helper first (no process start per request); busy or never started: one-shot below.
+    const server=this.serve?HelperServer.shared(binary,this.spawnProcess):null;
+    if(server&&!server.busy){
+      beforeSend?.();
+      let sent=false;
+      const pending=server.request(request,{timeout,signal,started:()=>{sent=true;}});
+      if(pending){
+        let reply;
+        try{reply=await pending;}
+        catch(error){
+          if(error.notStarted&&!error.cancelled)this.serve=false;
+          else if(error.cancelled)throw launch&&sent?uncertain('Windows could not confirm the launch request for '+name+'. Check the app before retrying.'):signal.reason;
+          else throw launch&&sent?uncertain('Windows could not confirm the launch request for '+name+'. Check the app before retrying.'):unavailable('The Windows app verifier did not respond.');
+        }
+        if(reply!==undefined){
+          if(reply?.ok)return reply.data;
+          if(reply?.error?.code==='app_unavailable'&&reply.error.mayHaveRun===false)throw unavailable(name+' is no longer registered for this Windows user.');
+          throw launch?uncertain('Windows could not confirm the launch request for '+name+'. Check the app before retrying.'):unavailable('The Windows app verifier did not respond.');
+        }
+        beforeSend=null; // already checked before the server attempt
+      }
+    }
     return new Promise((resolve,reject)=>{
       let child,timer,settled=false,sent=false,output='';
       const finish=(error,value)=>{

@@ -23,7 +23,14 @@ COVER_SLACK = 0.25  # the preview may end this much before the last voiced audio
 
 _FILLER_END = re.compile(
     r"(?:^|\s)(?:and|or|but|then|so|because|the|a|an|to|for|with|of|in|on|at|from|into|my|your|this|that|"
-    r"um+|uh+|erm+|hmm+|like|also|plus|και|ή|αλλά|μετά|να|το|τη|την|τον|τα|στο|στη|στην|στον|για|με|από|μου|εε+|εμ+)$")
+    r"um+|uh+|erm+|hmm+|like|also|plus|about|named|called|titled|saying|says|than|until|after|before|if|when|where|which|who|whether|"
+    r"και|ή|αλλά|μετά|να|το|τη|την|τον|τα|στο|στη|στην|στον|για|με|από|μου|εε+|εμ+)$")
+
+# A verb that still needs its object: "open", "remind me", "search". Ends never come
+# this early, so the speaker gets the longer pause to finish.
+_NEEDS_OBJECT = re.compile(
+    r"^(?:(?:can|could|would) you |please )?(?:open|launch|close|search|find|look up|email|message|text|call|write|type|remind me|"
+    r"translate|summari[sz]e|explain|rewrite|create|make|move|set|turn|add|show me|tell me|go to|switch to|άνοιξε|ανοιξε|βάλε|βαλε|βρες|κλείσε)$")
 
 _NUMBER = r"(?:\d+(?:[.,]\d+)?|a|an|one|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty|forty|forty-five|sixty|half an?)"
 _UNIT = r"(?:seconds?|secs?|minutes?|mins?|hours?|hrs?)"
@@ -46,6 +53,12 @@ _COMPLETE = [re.compile(p) for p in (
     r"^(?:cancel|stop) (?:the |my |all )?timers?$|^(?:cancel|never ?mind|stop listening)$",
     r"^(?:minimi[sz]e|maximi[sz]e|close) (?:the )?[\w.+'-]+(?: window)?$",
     r"^(?:άνοιξε|ανοιξε) (?:το |την |τον |τα )?[\w.+'-]+(?: [\w.+'-]+)?$",
+    r"^what(?:'s| is) the weather (?:in|for) [\w'-]+(?: [\w'-]+){0,2}(?: today| tomorrow| now| this weekend)?$",
+    r"^what time is it (?:in|for) [\w'-]+(?: [\w'-]+){0,2}$",
+    r"^show (?:me )?(?:my |the )?(?:timers|notes|tasks|snippets|reminders|desktop|clipboard history|alarms)$",
+    r"^(?:read (?:it|that|this) (?:aloud|out loud)|repeat(?: that)?|say (?:that|it) again)$",
+    r"^(?:start|stop|reset|pause) (?:a |the )?stopwatch$|^what(?:'s| is) playing(?: now)?$",
+    r"^add " + _NUMBER + r" " + _UNIT + r" to (?:the |my )?timer$",
     r"^(?:βάλε |βαλε )?χρονόμετρο (?:για )?" + _GREEK_NUMBER + r" " + _GREEK_UNIT + r"$",
     r"^(?:δυνάμωσε|χαμήλωσε|σίγαση)(?: (?:την ένταση|τον ήχο))?$|^(?:επόμενο|προηγούμενο) τραγούδι$",
 )]
@@ -69,7 +82,7 @@ def classify(text):
     words = normalize(raw)
     if not words:
         return "open"
-    if _FILLER_END.search(words):
+    if _FILLER_END.search(words) or _NEEDS_OBJECT.match(words):
         return "continues"
     if len(words) <= 60 and any(p.match(words) for p in _COMPLETE):
         return "complete"

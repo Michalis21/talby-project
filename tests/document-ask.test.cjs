@@ -122,3 +122,17 @@ test('a computed file preview or comparison is routed as a local control, not an
   const {routeMetadata}=require('../src/core/request-routing.cjs');
   assert.deepEqual(routeMetadata({type:'document-result',result:{message:'x',kind:'file'}},{}),{route:'control',category:'control',reason:'local-control'});
 });
+test('a summary length is a length, not a folder',()=>{
+  const {parseIntent}=require('../src/core/intent.cjs');const {documentPrompt}=require('../src/core/document-ask.cjs');
+  assert.deepEqual(parseIntent('Summarize notes.txt in five sentences.'),{type:'document-ask',op:'summarize',name:'notes.txt',length:{count:5,unit:'sentence'}});
+  assert.deepEqual(parseIntent('Summarize report.pdf in 3 bullet points').length,{count:3,unit:'bullet point'});
+  assert.equal(parseIntent('Summarize report.pdf in Projects').folder,'Projects');
+  assert.match(documentPrompt({op:'summarize',length:{count:2,unit:'sentence'}},{name:'a.txt',text:'Hello there.'}).text,/in 2 sentences/);
+});
+test('a summary keeps to the number of sentences asked for',()=>{
+  const {limitSentences,documentPrompt}=require('../src/core/document-ask.cjs');
+  assert.equal(limitSentences('One. Two! Three?',2),'One. Two!');
+  assert.equal(limitSentences('One. Two.',2),'One. Two.');
+  assert.equal(limitSentences('- a\n- b',1),'- a\n- b');
+  assert.equal(documentPrompt({op:'summarize',length:{count:2,unit:'sentence'}},{name:'a.txt',text:'Hello there.'}).sentenceLimit,2);
+});

@@ -8,22 +8,6 @@ const calendarMonth=new Intl.DateTimeFormat(undefined,{month:'short'});
 const jumpLatest=$('jump-latest');
 const escapeHTML=value=>String(value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 function setText(node,value){const text=String(value??'');if(node&&node.textContent!==text)node.textContent=text;}
-const openingLines=[
-  'Start with one small thing.',
-  'A rough idea is enough to begin.',
-  'Let’s make a little room for what matters.',
-  'Bring the unfinished thought.',
-  'One good question is a place to start.',
-  'Take your time. We can work through it.',
-  'What would make today a little easier?',
-  'Pick a loose end. We’ll start there.'
-];
-const openingByStyle={
-  calm:['Take a moment. What would make today easier?', 'We can start with one small thing.'],
-  warm:['Tell me what you’re working on.', 'Bring whatever is on your mind.'],
-  direct:['What should we tackle first?', 'What do you want to get done?'],
-  analytical:['What should we break down?', 'What would you like to understand first?']
-};
 const routinesByGoal={
   study:['Start a study timer','Set a timer for 25 minutes'],
   focus:['Start a focus timer','Set a timer for 25 minutes'],
@@ -58,23 +42,39 @@ function updateWelcomePreferences(onboarding){
   $('voice-invitation').classList.toggle('secondary-button',Boolean(textFirst));
   $('voice-invitation').classList.toggle('primary-button',!textFirst);
 }
+// Every line on the opening screen comes from next.moments (src/core/personal-context.cjs): what is
+// true about this person on this PC right now, or nothing. No stock openers, no "Type your message".
+function renderOwnSays(says,starters){
+  const list=document.querySelector('.welcome-says'),title=$('welcome-say-title');if(!list)return;
+  const mine=Array.isArray(says)&&says.length>=2,own=mine?says:Array.isArray(starters)&&starters.length>=2?starters:null,key=own?JSON.stringify(own.map(x=>[x.say,x.result])):'defaults';
+  if(list.dataset.says===key)return;
+  if(!list.dataset.defaults)list.dataset.defaults=list.innerHTML;
+  list.dataset.says=key;setText(title,mine?'Your usual':'Try saying');
+  if(!own){list.innerHTML=list.dataset.defaults;}
+  else list.replaceChildren(...own.map(item=>{
+    const li=document.createElement('li'),button=document.createElement('button'),words=document.createElement('span'),result=document.createElement('span');
+    button.type='button';button.className='welcome-say';button.dataset.say=item.say;button.title=item.why||'';
+    words.className='welcome-say-words';words.dir='auto';words.textContent=`“${item.say}”`;
+    result.className='welcome-say-result';result.textContent=item.result;
+    button.append(words,result);li.append(button);return li;
+  }));
+  for(const say of list.querySelectorAll('.welcome-say'))say.onclick=()=>stageCommand(say.dataset.say);
+}
 function updateChatOpening(next){
-  const line=$('welcome-line'),opening=$('thread-opening');
+  const line=$('welcome-line'),opening=$('thread-opening'),moments=next.moments||{};
   const onboarding=next.personal?.onboarding;
-  const style=onboarding?.complete?onboarding.style:'';
-  const openingKey=String(next.active)+'/'+(style||'');
-  if(line.dataset.chat!==openingKey){
-    let hash=0;
-    for(const letter of String(next.active))hash=(Math.imul(hash,31)+letter.charCodeAt(0))>>>0;
-    const lines=openingByStyle[style]||openingLines;
-    const copy=lines[hash%lines.length];
-    setText(line,copy);setText(opening,copy);line.dataset.chat=openingKey;
-  }
   updateWelcomePreferences(onboarding);
-  const name=next.account?.signedIn&&next.account.displayName?.trim().split(/\s+/u)[0];
-  setText($('chat-welcome-title'),name?`Hello, ${name}.`:'');$('chat-welcome-title').hidden=!name;
-  setText(line,shortcutKeys()?`Press ${shortcutKeys()} to talk, or type below.`:next.native?'Use the microphone button to talk, or type below.':'Type below. Talking needs the Windows app.');
-  opening.hidden=!next.messages.length;
+  const name=(onboarding?.name||'').trim()||(next.account?.signedIn&&next.account.displayName?.trim().split(/\s+/u)[0])||'';
+  const greeting=next.moments?moments.greeting:(name?`Hi ${name}.`:'');
+  setText($('chat-welcome-title'),greeting||'');$('chat-welcome-title').hidden=!greeting;
+  const talk=shortcutKeys()?`Press ${shortcutKeys()} to talk, or type below.`:next.native?'Use the microphone button to talk, or type below.':'Type below. Talking needs the Windows app.';
+  setText(line,talk);
+  const fact=$('welcome-fact');setText(fact,(moments.morning&&moments.facts?.length>1?moments.facts.map(f=>f.line).join(' '):moments.opening)||'');fact.title=moments.facts?.[0]?.why||'';fact.hidden=!moments.opening;
+  // Inside a conversation the opening line is only shown when there is something real to say.
+  setText(opening,moments.opening||'');opening.title=moments.facts?.[0]?.why||'';opening.hidden=!next.messages.length||!moments.opening;
+  const hint=moments.composerHint||(shortcutKeys()?`Ask Talby, or press ${shortcutKeys()} and talk`:'Ask Talby');
+  if(commandInput.placeholder!==hint)commandInput.placeholder=hint;
+  renderOwnSays(moments.says,moments.starters);
 }
 function toast(message){
   setText($('toast'),message);setText($('toast-announcement'),message);$('toast').hidden=false;
@@ -103,6 +103,8 @@ function createMessageRow(message){
   const article=document.createElement('article');
   article.dataset.messageId=message.id;
   article.className='message '+message.role;
+  // Spoken just now: the words glide down from the pill into the conversation (old messages stay still).
+  if(message.role==='user'&&message.source==='voice'&&Date.now()-Number(message.time)<6000)article.classList.add('from-voice');
   if(message.role==='assistant'){
     const badge=document.createElement('span');
     badge.className='mini-brand';badge.setAttribute('aria-hidden','true');badge.textContent='t.';article.append(badge);
@@ -123,8 +125,19 @@ function answerProvenance(message){
     if(!label)return 'Answered with cloud AI';
     return `Answered by ${label} in the cloud`+(message.model.escalated===true?' · moved to a stronger model to finish':'');
   }
+  if(message.route==='pc')return 'Done on this PC';
+  if(message.route==='web')return message.kind==='weather'?'Live weather':'Live results from the web';
   if(message.route!=='local')return '';
   return message.lowAccuracy===true?'Answered on this PC without cloud AI. Double-check important details.':'Answered on this PC';
+}
+// "Done in 0.4 s": measured by Talby for this request (see stampSpeed in main).
+const seconds=ms=>ms<10000?(Math.max(ms,100)/1000).toFixed(1)+' s':Math.round(ms/1000)+' s';
+function speedLabel(message,provenance=''){
+  const timed=Number.isFinite(message.doneMs)&&message.doneMs<=60000;
+  if(!timed)return provenance;
+  if(Number.isFinite(message.firstWordMs))return [provenance,`first words in ${seconds(message.firstWordMs)}`].filter(Boolean).join(' · ');
+  if(!provenance)return `Done in ${seconds(message.doneMs)}`;
+  return /[.!?]$/.test(provenance)?`${provenance} Took ${seconds(message.doneMs)}.`:`${provenance} in ${seconds(message.doneMs)}`;
 }
 function updateMessageRow(row,message){
   let changed=false;
@@ -135,10 +148,19 @@ function updateMessageRow(row,message){
     changed=true;
   }
   if(row.kind!==message.kind){row.kind=message.kind;row.article.classList.toggle('error',message.kind==='error');}
-  const provenance=row.route?answerProvenance(message):'';
+  // Answer-first: a quick answer's figure, large, above its sentence (decorative; the sentence is read out).
+  const hero=message.role==='assistant'&&message.kind==='calculation'&&message.status!=='streaming'?(window.TalbyHero?.heroOf(message.text)||''):'';
+  if(row.hero!==hero){
+    row.hero=hero;let node=row.article.querySelector('.answer-hero');
+    if(hero){if(!node){node=document.createElement('p');node.className='answer-hero';node.setAttribute('aria-hidden','true');node.dir='auto';row.text.before(node);}setText(node,hero);}
+    else node?.remove();
+    row.article.classList.toggle('has-hero',Boolean(hero));changed=true;
+  }
+  const provenance=row.route?speedLabel(message,answerProvenance(message)):'';
   if(row.route&&row.provenance!==provenance){
     row.provenance=provenance;setText(row.route,provenance);row.route.hidden=!provenance;
     row.route.toggleAttribute('data-low-accuracy',message.lowAccuracy===true&&message.route==='local');
+    row.route.toggleAttribute('data-instant',Number.isFinite(message.doneMs)&&message.doneMs<=500);row.route.title=message.doneMs?'Measured on this PC, from your request reaching Talby to the checked result.':'';
     changed=true;
   }
   if(row.timestamp!==message.time){
@@ -217,6 +239,8 @@ function renderStatus(next){
     setText(button,label);
     if(id==='desktop-focus-request')button.disabled=Boolean(next.requestPending||next.desktop.busy);
   }
+  // Calm: the status line only shows when it says something new or offers an action.
+  const meta=host.closest('.composer-meta');if(meta)meta.dataset.quiet=String((next.state==='idle'||!next.state)&&!next.voice?.notice&&!['capturing','transcribing','starting'].includes(next.voice?.phase)&&!host.querySelector('button')&&$('cancel-task').hidden&&$('retry').hidden);
 }
 function render(next){
   if(document.body.classList.contains('booting')||bootFailed){document.body.classList.remove('booting');bootFailed=false;queueMicrotask(renderNotice);}
@@ -255,7 +279,9 @@ function render(next){
   const mascot=$('hero-mascot'),activity=next.activity||'idle';
   if(mascot.dataset.state!==visualState)mascot.dataset.state=visualState;
   if(mascot.dataset.action!==activity)mascot.dataset.action=activity;
-  window.TalbyMotion?.input(next.mic.level);
+  for(const mini of document.querySelectorAll('.mic-turtle'))if(mini.dataset.state!==visualState)mini.dataset.state=visualState;
+  $('mic').dataset.state=visualState;
+  window.TalbyMotion?.input(next.mic.level);window.TalbyMotion?.observe?.(next,visualState);
   const mascotCopy={idle:'Ready when you are.',listening:'Listening…',waiting:'Waiting for your reply.',thinking:'Thinking…',executing:'Working on it…',success:'Done.',error:'Needs your attention.'};
   setText($('mascot-bubble'),mascotCopy[visualState]||mascotCopy.idle);
   mascot.setAttribute('aria-label','Talby turtle. '+(mascotCopy[visualState]||mascotCopy.idle));
@@ -438,7 +464,8 @@ function dictationSection(){
   return `<section class="dictation-settings" aria-labelledby="dictation-title">
     <div class="dictation-head"><h3 id="dictation-title">Dictation</h3><label class="dictation-switch"><input type="checkbox" id="dictation-enabled"${d.enabled?' checked':''}${d.available?'':' disabled'}> <span>On</span></label></div>
     <p class="dialog-copy" id="dictation-help">${d.shortcut?`Press <kbd>${escapeHTML(d.shortcut)}</kbd> in any app and speak. Talby types clean text where your cursor is. Press it again to stop, or hold it while you talk and let go to finish. To fix what Talby just typed, press it again and say “scratch that”, “delete the last sentence” or “replace the last word with …”.`:'The dictation shortcut is in use by another app, so dictation can’t start right now.'}${d.writeShortcut?` To have Talby write for you, press <kbd>${escapeHTML(d.writeShortcut)}</kbd> and say what you want, for example “a short reply saying I’ll be late”. Talby writes it with AI and types it in. Add “let me review it first” and Talby shows the draft and waits until you choose Type it in. To change text you wrote, select it first and say how, for example “make this more polite” or “fix the typos”: Talby rewrites it in place, and Ctrl+Z in that app undoes it.`:''}${d.available?'':' Dictation needs the Talby Windows helper, which isn’t running.'}</p>
-    <label class="field">Your words<textarea id="dictation-words" rows="4" spellcheck="false" aria-describedby="dictation-words-help">${escapeHTML(dictionaryText(d.dictionary))}</textarea><small id="dictation-words-help">One per line. Talby listens for these names and terms and types them exactly as written. To fix something Talby mishears, add what it hears after an equals sign, for example: Alevizos = alevisos, alevizo</small></label>
+    <label class="field">Your words<textarea id="dictation-words" rows="4" spellcheck="false" aria-describedby="dictation-words-help">${escapeHTML(dictionaryText(d.dictionary))}</textarea><small id="dictation-words-help">One per line. Talby listens for these names and terms and types them exactly as written. To fix something Talby mishears, add what it hears after an equals sign, for example: Alevizos = alevisos, alevizo. Talby also learns a name when you correct it by voice (“replace alevisos with Alevizos”).</small></label>
+    <label class="check-row"><input type="checkbox" id="dictation-context"${d.context!==false?' checked':''} aria-describedby="dictation-context-help"> <span>Spell names the way they appear on screen</span></label><p class="dialog-copy" id="dictation-context-help">While you dictate, Talby looks at the app you’re typing into (names in a To: line, a chat, a document) so it spells them right, and learns a name you fixed by hand in what Talby typed. It all stays on this PC and is forgotten when you finish.</p>
     <div class="dictation-actions"><button type="button" class="secondary-button" id="dictation-save-words">Save words</button>${d.last?`<button type="button" class="text-button" id="dictation-copy-last">Copy last dictation (${d.last.words} ${d.last.words===1?'word':'words'})</button>`:''}</div>
     ${d.writeShortcut?(d.style?`<figure class="writing-style" aria-labelledby="writing-style-title"><figcaption id="writing-style-title">Your writing style <span>learned from ${d.style.words} words</span></figcaption><blockquote>${escapeHTML(d.style.text)}</blockquote><button type="button" class="text-button" id="dictation-forget-style">Forget my style</button></figure>`:`<p class="dialog-copy writing-style-hint">Teach Talby how you write: select an email or paragraph you wrote, press <kbd>${escapeHTML(d.writeShortcut)}</kbd> and say “save this as my writing style”. Only a short description is kept, never your text.</p>`):''}
     <p id="dictation-status" class="dialog-copy" role="status"></p><p id="dictation-error" class="inline-error" role="alert"></p>
@@ -455,6 +482,7 @@ function bindDictationSettings(){
     return true;
   };
   toggle.onchange=async()=>{const enabled=toggle.checked;if(await call(toggle,{action:'enabled',enabled},enabled?'Dictation is on.':'Dictation is off.')===false&&ownsModal(toggle))toggle.checked=!enabled;};
+  const context=$('dictation-context');if(context)context.onchange=async()=>{const enabled=context.checked;if(await call(context,{action:'context',enabled},enabled?'Talby will spell names from your screen.':'Talby won’t look at your screen while you dictate.')===false&&ownsModal(context))context.checked=!enabled;};
   save.onclick=()=>call(save,{action:'dictionary',words:parseDictionary($('dictation-words').value)},'Words saved.');
   if(copyLast)copyLast.onclick=()=>call(copyLast,{action:'copy-last'},'Copied to the clipboard.');
   const forget=$('dictation-forget-style');if(forget)forget.onclick=()=>call(forget,{action:'forget-style'},'Your writing style is forgotten.');
@@ -496,7 +524,7 @@ if(typeof ResizeObserver==='function'){let fitFrame=0;new ResizeObserver(()=>{ca
 if(typeof ResizeObserver==='function'&&document.getElementById('welcome')){let fitFrame=0;new ResizeObserver(()=>{cancelAnimationFrame(fitFrame);fitFrame=requestAnimationFrame(fitWelcome);}).observe(document.getElementById('welcome'));}
 function shortcutKeys(){return state.native&&/^Ctrl \+ /.test(state.shortcut||'')?state.shortcut:'';}
 function settingsModal(){
-  const s=state.settings;openModal('Settings',`<p class="dialog-copy">Your voice stays on this computer. Quick actions and standard speech work on this device. On-device AI is an optional download.</p>${state.native?`<div class="access-row-actions access-settings-actions"><button type="button" class="secondary-button" id="settings-intro" ${state.personal?.ready?'':'disabled'}>Replay intro</button><button type="button" class="text-button" id="settings-quit">Quit Talby</button></div><p id="settings-local-error" class="inline-error" role="alert"></p>`:''}<div class="voice-control"><div><b>Local voice activation</b><p><span id="settings-mic-status" role="status">${escapeHTML(state.mic.message)}</span><br>${shortcutKeys()?`Press ${escapeHTML(shortcutKeys())} to talk anytime.`:state.native?'Use the microphone button to talk.':'In the Windows app, press Ctrl + Shift + Space to talk anytime.'} The “Hey Talby” wake word${typeof s.wakeWordEnabled==='boolean'?' below':''} is in beta and works best in a quiet room.</p></div><button type="button" class="secondary-button" id="voice-toggle">Enable voice</button></div>${state.dictation?dictationSection():''}<form class="settings-form" id="settings-form"><label class="field">Microphone<select id="microphone" disabled aria-describedby="microphone-detail"><option value="">System default</option></select><small id="microphone-detail">Checking connected inputs…</small></label><label class="field">Speech language<select id="language"><option value="auto"${s.language==='auto'?' selected':''}>Detect automatically</option><option value="el"${s.language==='el'?' selected':''}>Ελληνικά</option><option value="en"${s.language==='en'?' selected':''}>English</option></select></label><label class="field">Preferred speech languages<select id="speech-languages" multiple size="4">${[['el','Ελληνικά'],['en','English'],['de','Deutsch'],['fr','Français'],['es','Español'],['it','Italiano'],['pt','Português'],['ar','العربية']].map(([code,title])=>`<option value="${code}"${(s.speechLanguages||['el','en']).includes(code)?' selected':''}>${title}</option>`).join('')}</select><small>Unexpected languages are kept for review. Talby never silently substitutes a different sentence.</small></label><label class="field">Follow-up listening<select id="followup-listening"><option value="on"${s.followUpEnabled!==false?' selected':''}>On · after voice requests, up to 2 follow-ups</option><option value="off"${s.followUpEnabled===false?' selected':''}>Off · use Speak or Hey Talby</option></select><small>After a wake or microphone request: 3 seconds to reply, up to 30 for a question, within a bounded 30-second conversation. Typed replies do not open the microphone. Pause mic stops hands-free listening.</small></label>${typeof s.wakeWordEnabled==='boolean'?`<label class="field">“Hey Talby” wake word<select id="wake-word" aria-describedby="wake-word-help"><option value="off"${s.wakeWordEnabled!==true?' selected':''}>Off · press the shortcut or the microphone button to talk</option><option value="on"${s.wakeWordEnabled===true?' selected':''}>On (beta) · listen for “Hey Talby” while voice is on</option></select><small id="wake-word-help">Beta. It works best in a quiet room with the microphone close. Background noise can cause missed or accidental activations.</small></label>`:''}<label class="field">Wake sensitivity<select id="wake-sensitivity"><option value="low"${s.wakeSensitivity==='low'?' selected':''}>Low — fewer accidental activations</option><option value="balanced"${!s.wakeSensitivity||s.wakeSensitivity==='balanced'?' selected':''}>Balanced</option><option value="high"${s.wakeSensitivity==='high'?' selected':''}>High — quieter or distant speech</option></select><small>Recognition changes take effect after the current request. For clearer results, keep the microphone close and reduce background speech.</small></label><label class="field">Motion<select id="motion-mode" aria-describedby="motion-mode-help"><option value="system">Follow Windows</option><option value="reduce"${s.reduceMotion?' selected':''}>Reduce motion</option></select><small id="motion-mode-help">Keep state changes visible with fewer animations. Windows reduced motion always applies.</small></label><section id="speech-settings"></section><p id="settings-error" class="inline-error" role="alert"></p><div class="dialog-actions access-settings-actions"><button class="secondary-button" type="button" id="settings-presentation">Display & accessibility</button><button class="secondary-button" type="button" id="settings-access">Access & extensions</button><button class="secondary-button" type="button" id="settings-intelligence">Intelligence</button><button class="secondary-button" type="button" id="settings-account">Account & plan</button><button class="primary-button" type="submit" id="settings-save">Save settings</button></div></form>`);
+  const s=state.settings;openModal('Settings',`<p class="dialog-copy">Your voice stays on this computer. Quick actions and standard speech work on this device. On-device AI is an optional download.</p>${state.native?`<div class="access-row-actions access-settings-actions"><button type="button" class="secondary-button" id="settings-intro" ${state.personal?.ready?'':'disabled'}>Replay intro</button><button type="button" class="text-button" id="settings-quit">Quit Talby</button></div><p id="settings-local-error" class="inline-error" role="alert"></p>`:''}<div class="voice-control"><div><b>Local voice activation</b><p><span id="settings-mic-status" role="status">${escapeHTML(state.mic.message)}</span><br>${shortcutKeys()?`Press ${escapeHTML(shortcutKeys())} to talk anytime.`:state.native?'Use the microphone button to talk.':'In the Windows app, press Ctrl + Shift + Space to talk anytime.'} The “Hey Talby” wake word${typeof s.wakeWordEnabled==='boolean'?' below':''} is in beta and works best in a quiet room.</p></div><button type="button" class="secondary-button" id="voice-toggle">Enable voice</button></div>${state.dictation?dictationSection():''}<form class="settings-form" id="settings-form"><label class="field">Microphone<select id="microphone" disabled aria-describedby="microphone-detail"><option value="">System default</option></select><small id="microphone-detail">Checking connected inputs…</small></label><label class="field">Speech language<select id="language"><option value="auto"${s.language==='auto'?' selected':''}>Detect automatically</option><option value="el"${s.language==='el'?' selected':''}>Greek</option><option value="en"${s.language==='en'?' selected':''}>English</option></select></label><label class="field">Preferred speech languages<select id="speech-languages" multiple size="4">${[['en','English'],['el','Greek'],['de','German'],['fr','French'],['es','Spanish'],['it','Italian'],['pt','Portuguese'],['ar','Arabic']].map(([code,title])=>`<option value="${code}"${(s.speechLanguages||['en']).includes(code)?' selected':''}>${title}</option>`).join('')}</select><small>Unexpected languages are kept for review. Talby never silently substitutes a different sentence.</small></label><label class="field">Follow-up listening<select id="followup-listening"><option value="on"${s.followUpEnabled!==false?' selected':''}>On · after voice requests, up to 2 follow-ups</option><option value="off"${s.followUpEnabled===false?' selected':''}>Off · use Speak or Hey Talby</option></select><small>After a wake or microphone request: 3 seconds to reply, up to 30 for a question, within a bounded 30-second conversation. Typed replies do not open the microphone. Pause mic stops hands-free listening.</small></label>${typeof s.wakeWordEnabled==='boolean'?`<label class="field">“Hey Talby” wake word<select id="wake-word" aria-describedby="wake-word-help"><option value="off"${s.wakeWordEnabled!==true?' selected':''}>Off · press the shortcut or the microphone button to talk</option><option value="on"${s.wakeWordEnabled===true?' selected':''}>On (beta) · listen for “Hey Talby” while voice is on</option></select><small id="wake-word-help">Beta. It works best in a quiet room with the microphone close. Background noise can cause missed or accidental activations.</small></label>`:''}<label class="field">Wake sensitivity<select id="wake-sensitivity"><option value="low"${s.wakeSensitivity==='low'?' selected':''}>Low — fewer accidental activations</option><option value="balanced"${!s.wakeSensitivity||s.wakeSensitivity==='balanced'?' selected':''}>Balanced</option><option value="high"${s.wakeSensitivity==='high'?' selected':''}>High — quieter or distant speech</option></select><small>Recognition changes take effect after the current request. For clearer results, keep the microphone close and reduce background speech.</small></label><label class="field">Motion<select id="motion-mode" aria-describedby="motion-mode-help"><option value="system">Follow Windows</option><option value="reduce"${s.reduceMotion?' selected':''}>Reduce motion</option></select><small id="motion-mode-help">Keep state changes visible with fewer animations. Windows reduced motion always applies.</small></label><section id="speech-settings"></section><p id="settings-error" class="inline-error" role="alert"></p><div class="dialog-actions access-settings-actions"><button class="secondary-button" type="button" id="settings-presentation">Display & accessibility</button><button class="secondary-button" type="button" id="settings-access">Access & extensions</button><button class="secondary-button" type="button" id="settings-intelligence">Intelligence</button><button class="secondary-button" type="button" id="settings-account">Account & plan</button><button class="primary-button" type="submit" id="settings-save">Save settings</button></div></form>`);
   window.TalbySpeech?.mount($('speech-settings'));
   const microphoneSelect=$('microphone'),deviceDetail=$('microphone-detail');
   microphoneSelect.value='';
@@ -669,6 +697,9 @@ function baseIntelligenceLine(next){
   if(mode==='local')return {place:'local',text:'Local only · everything stays on this PC'};
   if(next.account?.signedIn)return {place:'idle',text:`${label} · cloud AI when it helps`};
   if(next.onDevice?.installed)return {place:'local',text:`${label} · on-device AI`};
+  // After the first request of the day, a real number replaces the privacy slogan.
+  const today=next.moments?.today;
+  if(today?.done)return {place:'idle',text:`${mode==='auto'?'Today':label}: ${today.done} ${today.done===1?'request':'requests'} done, typically in ${today.typicalMs<1000?today.typicalMs+' ms':(today.typicalMs/1000).toFixed(1)+' s'}`};
   return {place:'idle',text:mode==='auto'?'Quick actions stay on your device.':`${label} · quick actions stay on your device`};
 }
 function renderIntelligenceLine(next){
@@ -876,7 +907,7 @@ function account(){
   }
 }
 function quickActions(){openModal('Quick actions',`<p class="dialog-copy">These commands work locally in the Windows app, without an AI account.</p><div class="action-grid">${[['timer','Focus for 25 minutes','Set a timer for 25 minutes'],['timer','Take a 5-minute break','Set a timer for 5 minutes'],['grid','Open Calculator','Open calculator'],['file','Open Notepad','Open notepad'],['compass','Open YouTube','Open YouTube'],['compass','Open Spotify','Open Spotify']].map(([i,label,command])=>`<button class="action-tile" data-command="${command}">${icon(i)}<span class="action-tile-text"><b>${label}</b>${command.toLowerCase()===label.toLowerCase()?'':`<small>“${command}”</small>`}</span></button>`).join('')}</div>`);wireCommands(modal);}
-function explore(){openModal('Commands',`<p class="dialog-copy">${shortcutKeys()?`Press ${escapeHTML(shortcutKeys())} or say`:'Say'} “Hey Talby”, then your request. These are the actions Talby supports in this build.</p><ul class="dialog-list">${(state.capabilities||[]).map(c=>`<li><strong>${escapeHTML(c.title)}</strong><br>“${escapeHTML(c.example)}”<br><span class="dialog-copy">${escapeHTML(c.greek)} · ${escapeHTML(c.permission)}</span></li>`).join('')}</ul><p class="dialog-copy">On-device AI answers short questions without sign-in. Browser searches open results; they do not read them. Arbitrary desktop control and synchronized calendars are not connected.</p><div class="dialog-actions"><button class="primary-button" id="explore-try">Try a command</button></div>`);$('explore-try').onclick=()=>{closeModal();$('command').focus();};}
+function explore(){openModal('Commands',`<p class="dialog-copy">${shortcutKeys()?`Press ${escapeHTML(shortcutKeys())} or say`:'Say'} “Hey Talby”, then your request. These are the actions Talby supports in this build.</p>${(state.moments?.says||[]).length?`<h3 class="dialog-subhead">Your usual</h3><ul class="dialog-list">${state.moments.says.map(x=>`<li><strong>“${escapeHTML(x.say)}”</strong><br><span class="dialog-copy">${escapeHTML(x.result)}</span></li>`).join('')}</ul><h3 class="dialog-subhead">Everything Talby can do</h3>`:''}<ul class="dialog-list">${(state.capabilities||[]).map(c=>`<li><strong>${escapeHTML(c.title)}</strong><br>“${escapeHTML(c.example)}”<br><span class="dialog-copy">${escapeHTML(c.permission)}</span></li>`).join('')}</ul><p class="dialog-copy">On-device AI answers short questions without sign-in. Browser searches open results; they do not read them. Arbitrary desktop control and synchronized calendars are not connected.</p><div class="dialog-actions"><button class="primary-button" id="explore-try">Try a command</button></div>`);$('explore-try').onclick=()=>{closeModal();$('command').focus();};}
 const chatTitle=chat=>chat.title?.trim()||'Untitled conversation';
 const searchKey=text=>text.normalize('NFD').replace(/\p{M}/gu,'').trim().replace(/\s+/g,' ').toLowerCase();
 async function navigateChat(id,origin){
@@ -922,7 +953,7 @@ function renderHistory(next){
   if(ownsModal($('dialog-history')))renderHistoryResults();
 }
 function history(search=false){
-  openModal(search?'Find a conversation':'Your conversations',`${search?'<label class="field">Search your local history<input type="search" class="search-field" id="search-conversations" placeholder="Search conversations…" autofocus aria-controls="dialog-history"></label>':''}<p class="dialog-copy" id="history-result-count" role="status"></p><div id="dialog-history" class="history-results"></div>${!search&&window.talby?.workflows?'<div class="dialog-actions"><button class="secondary-button" id="workflow-history">Workflow history</button></div>':''}`);
+  openModal(search?'Search Talby':'Your conversations',`${search?'<label class="field">Conversations, tools and settings<input type="search" class="search-field" id="search-conversations" placeholder="Search or ask Talby…" autofocus aria-controls="dialog-history"></label>':''}<p class="dialog-copy" id="history-result-count" role="status"></p><div id="dialog-history" class="history-results"></div>${!search&&window.talby?.workflows?'<div class="dialog-actions"><button class="secondary-button" id="workflow-history">Workflow history</button></div>':''}`);
   if($('workflow-history'))$('workflow-history').onclick=showWorkflows;
   const input=$('search-conversations');
   if(input){
@@ -982,14 +1013,42 @@ async function showWorkflows(){
   }
   await refresh();
 }
+// Everything the calm window keeps out of sight, one search away. Each entry opens the same screen
+// its old button did, so nothing was lost by removing the buttons.
+const PLACES=[
+  ['Calendar','calendar events schedule',()=>$('calendar-tool').click()],
+  ['Timers','timer alarm countdown',()=>timers()],
+  ['Attach a file','file files attach upload document',()=>attachFile()],
+  ['Create a PDF report','pdf report document',()=>send('Create a PDF report')],
+  ['Export this conversation','export save share download conversation',()=>$('export').click()],
+  ['Quick actions','quick actions apps shortcuts',()=>quickActions()],
+  ['All commands','commands explore help what can you do',()=>explore()],
+  ['All conversations','history conversations chats past',()=>history(false)],
+  ['What I know','what i know memory remember preferences personal',()=>window.TalbyPersonal?.open()],
+  ['Extensions and permissions','extensions permissions browser access',()=>window.TalbyExtensions?.open()],
+  ['Settings','settings preferences voice microphone language text size',()=>settingsModal()],
+  ['AI and account','account ai model openrouter sign in cloud provider',()=>account()],
+  ['Intelligence and usage','intelligence usage speed privacy local cloud',()=>openIntelligence()],
+  ['About Talby','about version updates feedback help',()=>openAbout()],
+  ['Focus mode','focus distraction calm hide zen',()=>toggleFocus()],
+];
 function renderHistoryResults(){
-  const host=$('dialog-history'),query=searchKey($('search-conversations')?.value||'');
+  const host=$('dialog-history'),raw=$('search-conversations')?.value||'',query=searchKey(raw),searching=Boolean($('search-conversations'));
   const matches=state.chats.filter(chat=>searchKey(chatTitle(chat)).includes(query));
-  const key=JSON.stringify([state.active,query,matches.map(chat=>[chat.id,chat.title])]);
+  // An empty search lists every place, so nothing hidden is undiscoverable (NN/g: hidden features need a visible way in).
+  const places=searching&&!query?PLACES:searching&&query?PLACES.filter(([label,words])=>` ${searchKey(label+' '+words)}`.includes(' '+query)):[];
+  const ask=searching&&raw.trim().length>=3&&!places.length&&!matches.length?raw.trim():'';
+  const key=JSON.stringify([state.active,query,matches.map(chat=>[chat.id,chat.title]),places.map(p=>p[0]),ask]);
   if(host.dataset.results===key)return;
   const previousId=document.activeElement?.dataset.chatId;
   host.dataset.results=key;host.replaceChildren();
-  setText($('history-result-count'),matches.length?matches.length+(matches.length===1?' conversation':' conversations'):query?'No matching conversations.':'No conversations yet.');
+  for(const [label,,run] of places){
+    const button=document.createElement('button');button.type='button';button.className='action-tile place-result';button.textContent=label;
+    button.onclick=()=>{closeModal();run();};host.append(button);
+  }
+  if(ask){const button=document.createElement('button');button.type='button';button.className='action-tile place-result ask-result';button.textContent=`Ask Talby: “${ask}”`;button.dir='auto';button.onclick=()=>{closeModal();send(ask);};host.append(button);}
+  const found=[places.length&&(places.length===1?'1 place':places.length+' places'),matches.length&&(matches.length===1?'1 conversation':matches.length+' conversations')].filter(Boolean).join(' and ');
+  setText($('history-result-count'),found?found+'.':ask?'Nothing found. Press Enter to ask Talby.':query?'No matching conversations.':'No conversations yet.');
   for(const chat of matches){
     const button=document.createElement('button');button.type='button';button.className='action-tile';
     button.dataset.chatId=chat.id;button.textContent=chatTitle(chat);button.dir='auto';
@@ -1222,6 +1281,14 @@ async function openFeedback(){
   await refresh();
 }
 $('brand').onclick=openAbout;
+// Focus mode: only the conversation and the message box. Remembered on this PC.
+function toggleFocus(force){
+  const on=typeof force==='boolean'?force:!document.body.classList.contains('focus-mode');
+  document.body.classList.toggle('focus-mode',on);
+  try{localStorage.setItem('talby-focus-mode',on?'1':'0');}catch{}
+  toast(on?'Focus mode on. Press Ctrl+. to show everything again.':'Focus mode off.');
+}
+try{if(localStorage.getItem('talby-focus-mode')==='1')document.body.classList.add('focus-mode');}catch{}
 document.addEventListener('visibilitychange',()=>{
   document.body.classList.toggle('page-hidden',document.hidden);
   if(!document.hidden){updateCalendar();updateLatest();if(ownsModal($('timer-list')))renderTimers();}
@@ -1233,6 +1300,7 @@ document.addEventListener('keydown',event=>{
     event.preventDefault();
     history(true);
   }
+  if((event.ctrlKey||event.metaKey)&&!event.altKey&&!event.shiftKey&&event.key==='.'){event.preventDefault();toggleFocus();}
 });
 window.talby.subscribeLevel?.(level=>{
   window.TalbyMotion?.input(level);
@@ -1296,4 +1364,18 @@ window.talby.subscribeMessage?.(patch=>{
   Object.assign(message,patch);
   if(updateMessageRow(row,message)&&follow)thread.scrollTop=thread.scrollHeight;
   updateLatest();
+});
+
+// B6 "Play back what you heard": the main process hands over the recording's 16-bit PCM; it is played
+// through Web Audio (no file, no URL, nothing stored) and dropped as soon as it ends.
+window.talby.subscribeReplay?.(({pcm,rate}={})=>{
+  try{
+    if(!pcm||!pcm.byteLength||!Number.isInteger(rate)||rate<8000||rate>48000)return;
+    const bytes=pcm instanceof Uint8Array?pcm:new Uint8Array(pcm);const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+    const count=Math.floor(bytes.byteLength/2);if(!count||count>rate*30)return;
+    const context=new AudioContext();const buffer=context.createBuffer(1,count,rate);const channel=buffer.getChannelData(0);
+    for(let i=0;i<count;i++)channel[i]=view.getInt16(i*2,true)/32768;
+    const source=context.createBufferSource();source.buffer=buffer;source.connect(context.destination);
+    source.onended=()=>{context.close().catch(()=>{});};source.start();
+  }catch{}
 });

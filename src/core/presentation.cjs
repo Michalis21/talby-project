@@ -1,10 +1,11 @@
 'use strict';
 
 const choices = {
+  appearance: ['system', 'light', 'night'],
   textSize: ['standard', 'large', 'extra-large'],
   contrast: ['system', 'strong'],
   surfaces: ['layered', 'opaque'],
-  mascot: ['reactive', 'still'],
+  mascot: ['reactive', 'seasonal', 'still'],
   lineSpacing: ['standard', 'relaxed'],
   reduceMotion: [false, true]
 };
@@ -19,4 +20,10 @@ function normalizePresentation(input, fallback = {}, strict = false) {
   ]));
 }
 
-module.exports = {normalizePresentation};
+// Electron's nativeTheme drives prefers-color-scheme for every window (main, pill, dialogs),
+// so one setting switches the whole app and 'system' follows Windows live.
+function themeSource(appearance) {
+  return appearance === 'light' ? 'light' : appearance === 'night' ? 'dark' : 'system';
+}
+
+module.exports = {normalizePresentation, themeSource};

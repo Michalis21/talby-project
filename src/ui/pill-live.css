@@ -1,0 +1,39 @@
+/* Live words while the person speaks: one calm line that grows, new words fade in, the oldest fade out at
+   the left edge, words that may still change are lighter, and a chip shows what Talby understood so far.
+   Only opacity, transform and filter animate, so the graphics chip does the work. */
+.pill-live{display:flex;align-items:center;gap:6px;min-width:0;height:20px;margin-top:1px}
+.pill-live[hidden],.pill-chip[hidden],.pill-ring[hidden]{display:none!important}
+.pill-live-words{flex:1 1 auto;min-width:0;display:flex;justify-content:flex-end;overflow:hidden;white-space:nowrap;
+  font-family:var(--talby-font, Georgia, serif);font-size:12.5px;line-height:20px;color:var(--pill-text,#eef3f8);letter-spacing:.02px}
+.pill-live-words[data-overflow=true]{-webkit-mask-image:linear-gradient(to right,transparent 0,#000 34px);mask-image:linear-gradient(to right,transparent 0,#000 34px)}
+.pill-live-words>span{display:inline-block;padding-right:.28em;transition:opacity .28s ease,color .28s ease}
+.pill-live-words>span[data-tentative=true]{opacity:.62}
+.pill-live-words>span.enter{animation:live-word-in .26s cubic-bezier(.2,.8,.2,1) both}
+.pill-live-words>span.swap{animation:live-word-swap .3s ease both}
+@keyframes live-word-in{from{opacity:0;transform:translateY(4px);filter:blur(3px)}to{transform:none;filter:none}}
+@keyframes live-word-swap{from{opacity:.15;filter:blur(2px)}to{filter:none}}
+.pill-live.leaving .pill-live-words{animation:live-leave .24s ease forwards}
+@keyframes live-leave{to{opacity:0;transform:translateY(-6px);filter:blur(3px)}}
+
+/* What Talby understood so far ("Timer · 10 min"). It appears softly and never blocks the words. */
+.pill-chip{flex:0 1 auto;max-width:62%;margin-left:6px;height:18px;line-height:18px;display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 8px;border-radius:10px;
+  font:600 11px/20px var(--talby-ui-font, system-ui, sans-serif);color:#0f1722;background:color-mix(in srgb,var(--talby-signal,#9fd3ff) 88%,#fff);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;animation:chip-in .22s cubic-bezier(.2,.8,.2,1) both}
+.pill-chip>.chip-glyph{font-size:11px;opacity:.85}
+.pill-chip>.chip-text{overflow:hidden;text-overflow:ellipsis}
+.pill-chip.changed{animation:chip-change .26s ease both}
+.pill-chip[data-done=true]{background:color-mix(in srgb,#7fe0a8 85%,#fff)}
+@keyframes chip-in{from{opacity:0;transform:scale(.92)}}
+@keyframes chip-change{from{opacity:.35;transform:scale(.96)}}
+
+/* "About to act": a thin line traces the pill's edge during the pause before Talby acts. Tap the pill to send now. */
+.pill-ring{position:absolute;inset:0;pointer-events:none;overflow:visible;width:100%;height:100%}
+.pill-ring rect{fill:none;stroke:var(--talby-signal,#9fd3ff);stroke-width:2;stroke-linecap:round;opacity:.9;
+  stroke-dasharray:100 100;stroke-dashoffset:100;x:1px;y:1px;width:calc(100% - 2px);height:calc(100% - 2px);rx:999px}
+.pill-ring[data-running=true] rect{stroke-dashoffset:0;transition:stroke-dashoffset var(--ring-seconds,1s) linear}
+
+html[data-motion=reduce] .pill-live-words>span,html[data-motion=reduce] .pill-chip,html[data-motion=reduce] .pill-live.leaving .pill-live-words{animation:none!important;transition:none!important}
+html[data-motion=reduce] .pill-ring[data-running=true] rect{transition:none;stroke-dashoffset:0;opacity:.5}
+@media(prefers-reduced-motion:reduce){.pill-live-words>span,.pill-chip,.pill-live.leaving .pill-live-words{animation:none!important;transition:none!important}.pill-ring[data-running=true] rect{transition:none;opacity:.5}}
+@media(forced-colors:active){.pill-chip{background:Highlight;color:HighlightText}.pill-ring rect{stroke:Highlight}.pill-live-words{-webkit-mask-image:none;mask-image:none}}
+.pill-status>.pill-chip{margin-right:auto}

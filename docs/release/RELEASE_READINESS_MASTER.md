@@ -1,50 +1,26 @@
 # Talby release-readiness master register
 
-Single source of truth for release readiness. Re-scored 08 December 2026 against r7.3 on GitHub (1.0.0-rc.47-dev.23). The CSV next to this file holds the same rows for sorting.
+Single source of truth for release readiness. Re-scored 10 December 2026 against Phase 3 P2 high contrast. The CSV next to this file holds the same rows for sorting.
 
-**337 items.** Verified: 208, Implemented: 81, In progress: 5, Not started: 7, Blocked: 36.
+**388 items.** Verified: 263, Implemented: 82, In progress: 6, Not started: 5, Blocked: 32.
 
-**Readiness score:** 79% overall, 86% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 35, of which Blocked 9 (owner or guardian actions).
+**Readiness score:** 83% overall, 88% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 26, of which Blocked 9 (owner or guardian actions).
 
-**Proven (Verified only):** 62% (208 of 337) overall, 72% (91 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 70% (208 of 299) overall, 79% (91 of 115) for P0.
+**Proven (Verified only):** 68% (263 of 388) overall, 79% (100 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 74% (263 of 354) overall, 87% (100 of 115) for P0.
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
-| P0 | 91 | 23 | 3 | 0 | 9 |
-| P1 | 98 | 41 | 2 | 3 | 4 |
-| P2 | 19 | 17 | 0 | 4 | 23 |
+| P0 | 100 | 14 | 3 | 0 | 9 |
+| P1 | 128 | 48 | 3 | 2 | 4 |
+| P2 | 35 | 20 | 0 | 3 | 19 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
 
 Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.
 
-## Changes in this re-score (r7.3 on GitHub (1.0.0-rc.47-dev.23))
+## Changes in this re-score (Phase 3 P2 high contrast)
 
-- AI-004: Implemented → Verified
-- AI-012: Implemented → Verified
-- SEC-009: Implemented → Verified
-- SEC-010: Verified → Implemented
-- UX-008: Verified → Implemented
-- UX-011: Verified → Implemented
-- CAT-A029: Implemented → Verified
-- CAT-A064: Implemented → Verified
-- CAT-A080: Implemented → Verified
-- CAT-A111: Implemented → Verified
-- CAT-A155: Implemented → Verified
-- CAT-A161: Implemented → Verified
-- CAT-A162: Implemented → Verified
-- CAT-A166: Implemented → Verified
-- CAT-A167: Implemented → Verified
-- CAT-A168: Implemented → Verified
-- CAT-A171: Implemented → Verified
-- CAT-A173: Implemented → Verified
-- CAT-A176: Implemented → Verified
-- CAT-A178: Implemented → Verified
-- CAT-A181: Implemented → Verified
-- CAT-A182: Implemented → Verified
-- CAT-A183: Implemented → Verified
-- CAT-A187: Not started → Verified
-- CAT-A188: Not started → Verified
+- CAT-A241: new → Implemented
 
 ## Next steps (handoff, 8 Dec 2026)
 
@@ -90,8 +66,8 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
 | ACT-001 | Each of the 190 catalogue actions has an honest status in capabilities/registry.json | P0 | Verified | T: registry 190 entries: 14 verified, 129 implemented, 23 not started, 4 planned, 20 blocked |  | Registry and code agree | Misleading claims |
-| ACT-002 | Every v1.0 P0 action is VERIFIED live on Windows, not only implemented | P0 | In progress | 32 of 190 actions verified (capabilities/registry.json); scripts/live-actions-check.cjs runs 39 live checks on Windows per PR (EN and EL), including research with real Wikipedia sources and Open-Meteo forecasts. Hardware-bound controls (volume, brightness, battery, radios) need the PC test A-3 | PC testing | All v1.0 P0 actions verified with evidence | Broken core features at launch |
-| ACT-003 | Unbuilt actions answer honestly instead of inventing a refusal or fake result | P0 | Implemented | mike-fixes 5 (Chrome tabs), registry limitations text |  | Live check of 5 unbuilt phrases | Hallucinated capability |
+| ACT-002 | Every v1.0 P0 action is VERIFIED live on Windows, not only implemented | P0 | In progress | 136 of 190 actions verified (capabilities/registry.json, 9 Dec; was 32 on 1 Dec); scripts/live-actions-check.cjs runs 39 live checks on Windows per PR (EN and EL), including research with real Wikipedia sources and Open-Meteo forecasts. Hardware-bound controls (volume, brightness, battery, radios) need the PC test A-3 | PC testing | All v1.0 P0 actions verified with evidence | Broken core features at launch |
+| ACT-003 | Unbuilt actions answer honestly instead of inventing a refusal or fake result | P0 | Verified | Real app on a fresh Windows profile (native-smoke, acad0d8): five unbuilt requests (read my email, Slack, browser tabs and two more) each answer honestly with a way forward and invent nothing; tests/ux-copy-sweep.test.cjs |  | Live check of 5 unbuilt phrases | Hallucinated capability |
 | ACT-004 | Calendar actions (A132–A140) work with Google and Microsoft accounts | P2 | Blocked | Need OAuth app registration and verification | Owner app registration | Live calendar read and create in a test account | Missing headline feature |
 | ACT-005 | Email actions (A152–A160) work with Gmail and Outlook | P2 | Blocked | Restricted Gmail scopes need Google security assessment | Owner app registration | Live search in a test mailbox | Missing headline feature |
 | ACT-006 | Browser research actions (A115–A131) work through the Chrome connection | P2 | Not started | registry |  | Live cited summary of two tabs | Weaker than competitors |
@@ -127,7 +103,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | VOICE-006 | Mixed Greek-English utterances handled | P1 | Implemented | command-language tests (text) | Human test | 10 mixed phrases on PC mic |  |
 | VOICE-007 | Wake word "Hey Talby" works in a quiet room | P1 | Verified | CS: packaged wake 3/4, quiet activation passes | Human test | Human trial 20 attempts >= 90% |  |
 | VOICE-008 | Wake word works in a noisy room (5 dB SNR) | P1 | Blocked | CS: second noisy activation fails; wake word is a beta setting, off by default | Real-room recordings | >= 80% at 5 dB | Missed activations; mitigated by off-by-default |
-| VOICE-009 | Wake word false activations under 1 per hour of normal speech | P1 | Not started | No long-run negative test | PC overnight run | Measured rate | Privacy annoyance |
+| VOICE-009 | Wake word false activations under 1 per hour of normal speech | P1 | In progress | Windows CI 9 Dec on d95ca45 (voice-smoke.yml, scripts/benchmark-false-wake.py): 0 false wake-ups in 50 sentences (1.8 min) of everyday synthetic speech with two Windows voices, including 15 near-misses ("Hey Toby", "Hey Shelby", "Tell Bea", "Hey Tabby", "Hey Albie"). Still needs an hour of real room audio on Mike's PC to claim under 1 per hour | PC overnight run | Measured rate | Privacy annoyance |
 | VOICE-010 | Enhanced voice ready time after launch measured | P1 | Verified | CS: 11–59 s across runs; first start slow |  | p95 < 20 s target | Slow first command |
 | VOICE-011 | Only one speech worker runs at a time | P0 | Verified | CS: exactly one worker per sample |  | Evidence recorded as described | Memory and CPU waste |
 | VOICE-012 | Microphone audio never leaves the PC | P0 | Verified | Architecture: local Whisper worker; account dialog states it |  | Network capture during voice shows no audio upload | Privacy |
@@ -241,7 +217,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | UX-008 | Empty, loading, offline and error states for every main screen | P1 | Implemented | r6.6 ui-states patch: empty, loading, error and offline states; scripts/ui-states-check.cjs 3/3 |  | Inventory with screenshots | Dead ends |
 | UX-009 | Website: simulator, menu, FAQ, 404 work at 1280 and 390 | P1 | Verified | T: UI checks website |  | Evidence recorded as described |  |
 | UX-010 | Figma file mirrors the shipped design system | P2 | Blocked | CONN: Figma seat is View on a Starter team; cannot create or edit files | Owner upgrades seat | Tokens and screens in Figma | Design drift |
-| UX-011 | No placeholder copy or broken buttons in release screens | P0 | Implemented | r6.6 removed leftover placeholder copy; UI check 35/35 on r6.7. Needs a final read-through on the PC |  | Final sweep | Unprofessional |
+| UX-011 | No placeholder copy or broken buttons in release screens | P0 | Verified | Automated release sweep tests/ux-copy-sweep.test.cjs: no placeholder copy in any window, pill or dialog source or main-process reply, every button in the window and pill wired to a handler; rendered tour 83/83 and interface 35/35 on every UI change |  | Final sweep | Unprofessional |
 
 ## Website & hosting
 
@@ -268,7 +244,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | OPS-001 | Support contact and feedback channel in the app | P1 | Implemented | About > Send feedback: redacted preview, copy/save/email to librys2026@gmail.com; tests/feedback-and-packaging.test.cjs; UI check | Owner support email | Link in Settings | Users stuck |
 | OPS-002 | Troubleshooting guide for common failures | P1 | Implemented | TROUBLESHOOTING.md |  | Linked from app |  |
 | OPS-003 | In-app diagnostics export for machine-specific problems | P1 | Implemented | action-diagnostics.cjs |  | Live export |  |
-| OPS-004 | Release and rollback runbook | P0 | Implemented | docs/release/RELEASE_AND_ROLLBACK_RUNBOOK.md |  | Dry run | Bad release stuck |
+| OPS-004 | Release and rollback runbook | P0 | Verified | Dry run on every packaging change (installer.yml, scripts/update-e2e-check.cjs, acad0d8, 16/16): signed update from an older installed build, then the runbook rollback (previous installer over the new one, same folder, 16.8 s); the older app starts and keeps conversations written before and after the update. Gateway restore drill: tests/gateway-restore-drill.test.cjs |  | Dry run | Bad release stuck |
 | OPS-005 | Known limitations published to users | P1 | Implemented | docs/release/KNOWN_LIMITATIONS.md |  | In release notes | Misleading claims |
 | OPS-006 | Real response timings visible so slow steps can be found | P1 | Implemented | r6.7 speed patch (src/core/latency.cjs, Intelligence > Speed); CI 1 Dec: scripts/measure-windows-latency.cjs measures real helper, PowerShell and open-app timings on windows-latest every PR, and installed-check budgets dashboard-ready time (0.6-1.0 s measured). See SPEED_REPORT.md. PC numbers still to come |  | Timings shown for the main request types | Slow app nobody can diagnose |
 
@@ -276,9 +252,9 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
-| CAT-A001 | Activate Talby by wake phrase (e.g. "Hey Talby, wake up.") | P0 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | "Hey Talby" works locally but is a beta setting, off by default: it still misses in noisy rooms (noisy-room trial open). |
+| CAT-A001 | Activate Talby by wake phrase (e.g. "Hey Talby, wake up.") | P0 | Verified | Windows CI 9 Dec on 67e50ad (voice-smoke step 7b): with “Hey Talby” turned on and no shortcut pressed, the spoken “Hey Talby, what time is it?” played into a virtual microphone woke Talby, was heard as “What time is it?” and answered “It's 04:01.”; 221/221 voice checks passed |  | Live run on Windows in EN and EL with permission prompt where relevant | "Hey Talby" works locally but is a beta setting, off by default: it still misses in noisy rooms (noisy-room trial open). |
 | CAT-A002 | Activate by keyboard shortcut (e.g. "Open Talby.") | P0 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Ctrl+Shift+Space is registered at start; the live run used a test shortcut, so the real one still needs a live check. |
-| CAT-A003 | Start a listening session (e.g. "Start listening.") | P0 | Implemented | tests/speech-output.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Typing or saying “Start listening” opens the microphone the same way as the mic button. Needs voice turned on in Settings. |
+| CAT-A003 | Start a listening session (e.g. "Start listening.") | P0 | Verified | CI 8 Dec (voice-smoke, real app, shipped speech model, virtual microphone, Windows voices): "Start listening" opened the microphone and "What time is it?" was heard word for word and answered |  | Live run on Windows in EN and EL with permission prompt where relevant | Typing or saying “Start listening” opens the microphone the same way as the mic button. Needs voice turned on in Settings. |
 | CAT-A004 | Stop listening (e.g. "Stop listening.") | P0 | Verified | tests/command-language.test.cjs; registry: VERIFIED |  | Keep regression test green | Stops the local audio worker; covered by unit tests. |
 | CAT-A005 | Cancel the current operation (e.g. "Cancel that.") | P0 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Cancel that.” stopped a long answer in 0.0 s with no completed answer kept, and the next request answered (#61) |  | Live run on Windows in EN and EL with permission prompt where relevant | “Cancel that”, “Never mind”, “Forget it”, “Άκυρο” and “Ξέχνα το” cancel the running request and stop any reading aloud. Steps that already finished are not undone. |
 | CAT-A006 | Pause an ongoing operation (e.g. "Pause what you're doing.") | P0 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test): “Pause what you’re doing.” said while a two-step workflow runs pauses it after the first verified timer and keeps the second unsent (src/core/session-controls.cjs, tests/session-controls.test.cjs) |  | Live run on Windows in EN and EL with permission prompt where relevant | Workflow pause exists in the app (Pause button); spoken "pause what you're doing" is misrouted to the music player. |
@@ -290,10 +266,11 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A012 | Read an answer aloud (e.g. "Read that aloud.") | P0 | Implemented | tests/speech-output.test.cjs. Real app on windows-latest (no audio output): “Read that aloud” honestly says Windows didn’t start speaking instead of claiming it is reading. Needs a PC with speakers to verify speech itself |  | Live run on Windows in EN and EL with permission prompt where relevant | Uses the voices installed in Windows. Greek needs a Greek voice (Settings > Time & language > Speech). Talby says it is reading only once speech has started. Long answers are read up to about 4,000 characters. “Always read answers aloud” reads replies to spoken requests. Live Windows check pending. |
 | CAT-A013 | Change speaking speed (e.g. "Speak slower.") | P0 | Verified | Native smoke: “Speak slower” saves 0.75× to the profile on disk and “Speak faster” restores 1×. |  | Live run on Windows in EN and EL with permission prompt where relevant | From 0.5× to 2× in steps of 0.25, or an exact value. Saved and read back. |
 | CAT-A014 | Change the assistant's voice (e.g. "Use a female voice.") | P0 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test): “Use a female voice” picks and saves an installed female Windows voice (Microsoft Zira of 3 voices on windows-latest), read back from the saved profile |  | Live run on Windows in EN and EL with permission prompt where relevant | Chooses among the voices installed in Windows: next voice, female or male (by known voice names), or a voice by name. Plays a short sample. “List voices” shows the choices. |
-| CAT-A015 | Switch command and dictation modes (e.g. "Switch to dictation mode.") | P0 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Separate shortcuts: Ctrl+Shift+Space for commands, Ctrl+Shift+D for dictation. No spoken mode switch. |
-| CAT-A016 | Keep listening for a follow-up (e.g. "Keep listening for my next instruction.") | P0 | Implemented | “Keep listening for my next instruction”, “one more thing”, “keep the mic on” open the microphone for the next request (tests/session-controls.test.cjs) |  | Live run on Windows in EN and EL with permission prompt where relevant | Follow-up window (3–60 s) setting; spoken request not mapped. |
-| CAT-A017 | Handle interruptions (e.g. "Wait, stop.") | P0 | Implemented | tests/speech-output.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | “Wait, stop”, “Stop talking” and “Never mind” stop the current request or reading. A sentence that is half-spoken while Talby is still recording is handled when recording ends, not instantly. |
+| CAT-A015 | Switch command and dictation modes (e.g. "Switch to dictation mode.") | P0 | Verified | Real app on a fresh Windows profile (native-smoke, acad0d8): "Switch to command mode" says Talby is already listening for requests and explains dictation, without the AI; tests/intent tests |  | Live run on Windows in EN and EL with permission prompt where relevant | Separate shortcuts: Ctrl+Shift+Space for commands, Ctrl+Shift+D for dictation. No spoken mode switch. |
+| CAT-A016 | Keep listening for a follow-up (e.g. "Keep listening for my next instruction.") | P0 | Verified | CI 8 Dec (voice-smoke): "Keep listening for my next instruction" reopened the microphone and the next spoken request ("Set a timer for three minutes") ran |  | Live run on Windows in EN and EL with permission prompt where relevant | Follow-up window (3–60 s) setting; spoken request not mapped. |
+| CAT-A017 | Handle interruptions (e.g. "Wait, stop.") | P0 | Verified | CI 8 Dec (voice-smoke): saying "Wait, stop." while a request ran stopped it and nothing was created |  | Live run on Windows in EN and EL with permission prompt where relevant | “Wait, stop”, “Stop talking” and “Never mind” stop the current request or reading. A sentence that is half-spoken while Talby is still recording is handled when recording ends, not instantly. |
 | CAT-A018 | Natural-language corrections to an instruction (e.g. "No, I meant Excel.") | P0 | Verified | Native smoke: “Set a timer for 5 minutes” then “Actually, make it 10 minutes” creates the corrected 10-minute timer. |  | Live run on Windows in EN and EL with permission prompt where relevant | “No, I meant Excel”, “Actually, make it 10 minutes”, “No, I meant 70” and “Όχι, εννοούσα Θεσσαλονίκη” re-read the previous request with the change and run it through the usual checks. The first action is not undone. If the change is unclear, Talby asks for the whole request. |
+| CAT-A194 | Repeat the last action, undo several changes and list recent changes (e.g. "Do that again", "Undo the last two things", "What did you just do?") | P1 | Verified | Real app on a fresh Windows profile (.github/workflows/native-smoke.yml and ai-smoke.yml, src/main.cjs --smoke-test, CI 9 Dec on 93200fc): listed the newest change first and undid exactly two tasks while an older task stayed; repeat re-runs only quick actions through the same checks (tests/undo-journal.test.cjs) |  | Exact, honest and bounded | Undoing or repeating the wrong thing |
 
 ## Action: Apps and operating system
 
@@ -318,9 +295,12 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A035 | Toggle Wi-Fi (e.g. "Turn Wi-Fi off.") | P0 | Implemented | CI 1 Dec (native-smoke.yml, scripts/live-actions-check.cjs): opens exactly ms-settings:network-wifi and says Talby cannot flip the switch itself yet |  | Live run on Windows in EN and EL with permission prompt where relevant | Opens Wi-Fi settings and says so; Talby can't flip the radio itself yet (WinRT Radio API needed). |
 | CAT-A036 | Toggle Bluetooth (e.g. "Turn Bluetooth on.") | P0 | Implemented | CI 1 Dec (native-smoke.yml, scripts/live-actions-check.cjs): opens exactly ms-settings:bluetooth and says Talby cannot flip the switch itself yet |  | Live run on Windows in EN and EL with permission prompt where relevant | As 35. |
 | CAT-A037 | Toggle Night Light (e.g. "Enable Night Light.") | P0 | Implemented | CI 1 Dec (native-smoke.yml, scripts/live-actions-check.cjs): opens exactly ms-settings:nightlight and says Talby cannot flip the switch itself yet |  | Live run on Windows in EN and EL with permission prompt where relevant | Opens Night light settings; no public API to flip it. |
-| CAT-A038 | Lock the computer (e.g. "Lock my computer.") | P0 | Implemented | tests/system-controls.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Verified by the lock-screen event; live check pending. |
+| CAT-A038 | Lock the computer (e.g. "Lock my computer.") | P0 | Verified | Installed app on a clean Windows account (installer.yml, acad0d8): "Lock my computer." locks Windows and Talby confirms it from the lock-screen event (LogonUI seen, 266 ms) |  | Live run on Windows in EN and EL with permission prompt where relevant | Verified by the lock-screen event; live check pending. |
 | CAT-A039 | Check battery status (e.g. "How much battery do I have?") | P0 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test): “How much battery do I have?” answers from Windows’ own power status; laptop wording is unit-tested |  | Live run on Windows in EN and EL with permission prompt where relevant | Live check pending. |
 | CAT-A040 | Change keyboard language (e.g. "Switch my keyboard to Greek.") | P0 | Verified | CI 1 Dec (native-smoke.yml, scripts/live-actions-check.cjs): switches the layout of the app in front (Notepad) to English (US) and Windows confirms it; a layout that is not installed gets the Win + Space hint |  | Live run on Windows in EN and EL with permission prompt where relevant | Greek, English (US/UK), German, French, Spanish and Italian, only if that layout is already installed in Windows. Switches the app that was in front when Talby was summoned. Live Windows check pending. |
+| CAT-A191 | Answer questions about the PC itself on the device (e.g. "How much RAM do I have?", "What version of Windows?", "Why is my computer slow?") | P1 | Verified | Real app on a fresh Windows profile (.github/workflows/native-smoke.yml and ai-smoke.yml, src/main.cjs --smoke-test, CI 9 Dec on 93200fc): RAM, Windows version and a slow-PC check answered from Windows' own numbers in 413 ms for all three, no AI; tests/pc-info.test.cjs |  | Answer from the OS, never guessed | Wrong answers from the AI about the user's PC |
+| CAT-A192 | Check free disk space (e.g. "How much disk space do I have?") | P1 | Verified | Real app on a fresh Windows profile (.github/workflows/native-smoke.yml and ai-smoke.yml, src/main.cjs --smoke-test, CI 9 Dec on 93200fc): answered from the drive in 6–8 ms ("You have 28 GB free on C:, out of 161 GB (18% free)."); warns when low |  | Instant answer with the real numbers | Full disk slows Windows |
+| CAT-A193 | Switch dark mode on or off (e.g. "Turn on dark mode.") | P1 | Verified | Real app on a fresh Windows profile (.github/workflows/native-smoke.yml and ai-smoke.yml, src/main.cjs --smoke-test, CI 9 Dec on 93200fc): Windows switched to dark and read back by the helper, then "Undo that" switched it back ("Undone. Dark mode is off.") |  | Theme actually changes and can be undone | Only opening Settings |
 
 ## Action: Quick utilities
 
@@ -369,7 +349,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A076 | Convert image format (e.g. "Convert logo.png to JPG.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder, the new file decoded again from disk with Windows image code: “Convert logo.png to JPG” writes a real JPEG of the same 1200×600 size and leaves the PNG untouched |  | Live run on Windows in EN and EL with permission prompt where relevant | PNG and JPEG only (HEIC, WEBP, GIF and BMP are refused with a clear message). Saved as a new file; transparent areas become white in JPEG. Needs a folder with Read & create access. |
 | CAT-A077 | Resize an image (e.g. "Resize photo.jpg to 800 pixels wide.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder, the new file decoded again from disk with Windows image code: “Resize logo.png to 800 pixels wide” writes an 800×400 copy |  | Live run on Windows in EN and EL with permission prompt where relevant | PNG and JPEG up to 50 MB and 80 megapixels; new size up to 20,000 pixels a side. By width, height, both, or a percentage. Saved as a new file beside the original. |
 | CAT-A078 | Rotate an image (e.g. "Rotate beach.jpg 90 degrees to the right.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder, the new file decoded again from disk with Windows image code: “Rotate logo.png 90 degrees to the right” writes a 600×1200 copy |  | Live run on Windows in EN and EL with permission prompt where relevant | 90°, 180° or 270°. Saved as a new file; the photo's camera orientation tag and other metadata are not copied, and JPEGs are re-encoded at quality 92. |
-| CAT-A079 | Summarize a PDF (e.g. "Summarize report.pdf.") | P1 | Implemented | tests/pdf-text.test.cjs; tests/document-ask.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Text PDFs only; scanned PDFs need text recognition (not yet) and encrypted PDFs are refused. Long documents are summarized from excerpts across the whole file, and the reply says so. Summary quality depends on the AI provider and is not benchmarked. |
+| CAT-A079 | Summarize a PDF (e.g. "Summarize report.pdf.") | P1 | Verified | CI 9 Dec (ai-smoke, real app with the on-device model): "Summarize quarter.pdf" summarized the PDF text (12% growth, Athens office in May), 4.7 s; tests/pdf-text.test.cjs |  | Live run on Windows in EN and EL with permission prompt where relevant | Text PDFs only; scanned PDFs need text recognition (not yet) and encrypted PDFs are refused. Long documents are summarized from excerpts across the whole file, and the reply says so. Summary quality depends on the AI provider and is not benchmarked. |
 | CAT-A080 | Compare two documents (e.g. "Compare these two versions and tell me what changed.") | P1 | Verified | Real app on a fresh Windows profile (.github/workflows/native-smoke.yml, CI 8 Dec on 35d4724): “Compare plan v1.txt and plan v2.txt” listed changed, added and removed lines in 30 ms |  | Live run on Windows in EN and EL with permission prompt where relevant | "Reconcile" compares two tables by key into a PDF; free-text diff not yet. |
 
 ## Action: Clipboard and screenshots
@@ -403,8 +383,8 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A100 | Text to bullet points (e.g. "Turn this into a structured list.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Turn what I copied into bullet points” answered correctly in 5.2 s on the CI processor |  | Live run on Windows in EN and EL with permission prompt where relevant | As 94. |
 | CAT-A101 | Extract action items (e.g. "Find all the tasks mentioned here.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Find all the tasks in what I copied” answered correctly in 4.1 s on the CI processor |  | Live run on Windows in EN and EL with permission prompt where relevant | As 94. |
 | CAT-A102 | Generate a title (e.g. "Give this document a better title.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Give what I copied a better title” answered correctly in 4.7 s on the CI processor (#63) |  | Live run on Windows in EN and EL with permission prompt where relevant | As 94. |
-| CAT-A103 | Summarize long text (e.g. "Summarize this in five sentences.") | P1 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | As 94; local model input is capped at 8 KB. |
-| CAT-A104 | Translate a document (e.g. "Translate contract.docx into Greek.") | P1 | Implemented | tests/document-ask.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | PDF, Word, Excel and text files in a connected folder. The translation is shown in chat, not saved as a file. Long documents: only the first part (about 5,000 characters) is translated, and the reply says so. Quality depends on the AI provider and is not benchmarked. |
+| CAT-A103 | Summarize long text (e.g. "Summarize this in five sentences.") | P1 | Verified | CI 9 Dec (ai-smoke, on-device model): "Summarize story.txt in two sentences" returned exactly two sentences with the key facts; Talby trims to the count asked for (limitSentences, tests/document-ask.test.cjs) |  | Live run on Windows in EN and EL with permission prompt where relevant | As 94; local model input is capped at 8 KB. |
+| CAT-A104 | Translate a document (e.g. "Translate contract.docx into Greek.") | P1 | Verified | CI 9 Dec (ai-smoke, on-device model): "Translate note-es.txt into Spanish" gave "Gracias por su pedido. Llegará el viernes.", 3.1 s; tests/document-ask.test.cjs |  | Live run on Windows in EN and EL with permission prompt where relevant | PDF, Word, Excel and text files in a connected folder. The translation is shown in chat, not saved as a file. Long documents: only the first part (about 5,000 characters) is translated, and the reply says so. Quality depends on the AI provider and is not benchmarked. |
 | CAT-A105 | Draft an email (e.g. "Write an email asking for more information.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Write an email asking for more information about the pricing” answered correctly in 17.9 s on the CI processor (#63) |  | Live run on Windows in EN and EL with permission prompt where relevant | Text drafted in chat; not placed in a mail client. |
 | CAT-A106 | Write a quick message (e.g. "Write a quick message explaining that I will be late.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Write a quick message explaining that I will be late” answered correctly in 7.8 s after #60 (was 39.8 s) on the CI processor |  | Live run on Windows in EN and EL with permission prompt where relevant | The AI drafts it in the chat; Talby never sends it. Copy it with “Copy that”. Quality depends on the AI provider and is not benchmarked. |
 | CAT-A107 | Social media copy (e.g. "Write a professional LinkedIn announcement.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Write a professional LinkedIn announcement” answered correctly in 21.1 s on the CI processor (#63) |  | Live run on Windows in EN and EL with permission prompt where relevant | Drafted in the chat, never posted. Quality depends on the AI provider and is not benchmarked. |
@@ -442,15 +422,15 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
-| CAT-A132 | Today's schedule (e.g. "What's on my calendar today?") | P2 | Blocked | registry: BLOCKED | No calendar connector yet (needs Google/Microsoft sign-in and API approval). | Live run on Windows in EN and EL with permission prompt where relevant |  |
-| CAT-A133 | Upcoming events (e.g. "What meetings do I have this week?") | P2 | Blocked | registry: BLOCKED | As 132. | Live run on Windows in EN and EL with permission prompt where relevant |  |
-| CAT-A134 | Find free time (e.g. "When am I free tomorrow?") | P2 | Blocked | registry: BLOCKED | As 132. | Live run on Windows in EN and EL with permission prompt where relevant |  |
+| CAT-A132 | Today's schedule (e.g. "What's on my calendar today?") | P2 | Verified | Real app on a fresh Windows profile (.github/workflows/native-smoke.yml, src/main.cjs --smoke-test, CI 9 Dec on 5e21150): a pasted private iCal link connected (hidden in the chat, stored with DPAPI), "What’s on my calendar this week?" listed the feed’s events in 7 ms from cache; works with Google, Outlook and iCloud private iCal links without Google app verification (src/core/ics-calendar.cjs, tests/ics-calendar.test.cjs) | No calendar connector yet (needs Google/Microsoft sign-in and API approval). | Live run on Windows in EN and EL with permission prompt where relevant |  |
+| CAT-A133 | Upcoming events (e.g. "What meetings do I have this week?") | P2 | Verified | Real app on a fresh Windows profile (.github/workflows/native-smoke.yml, src/main.cjs --smoke-test, CI 9 Dec on 5e21150): a pasted private iCal link connected (hidden in the chat, stored with DPAPI), upcoming events for the week listed by day, and the next meeting with time until it; repeats, time zones, moved and cancelled events in tests/ics-calendar.test.cjs | As 132. | Live run on Windows in EN and EL with permission prompt where relevant |  |
+| CAT-A134 | Find free time (e.g. "When am I free tomorrow?") | P2 | Verified | Real app on a fresh Windows profile (.github/workflows/native-smoke.yml, CI 9 Dec on 888e199) with a connected test calendar: “When am I free tomorrow?” answered “Tomorrow: 09:00–18:00” around the feed’s events (gaps of 30 min or more, src/core/ics-calendar.cjs freeAnswer) | As 132. | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A135 | Create a calendar event (e.g. "Schedule a meeting for Friday at 3 PM.") | P2 | Blocked | registry: BLOCKED | As 132. | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A136 | Move a calendar event (e.g. "Move my meeting to 4 PM.") | P2 | Blocked | registry: BLOCKED | As 132. | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A137 | Cancel a calendar event (e.g. "Cancel the meeting tomorrow.") | P2 | Blocked | registry: BLOCKED | As 132. | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A138 | Add a location (e.g. "Add the office address to that meeting.") | P2 | Blocked | registry: BLOCKED | As 132. | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A139 | Find a time for everyone (e.g. "Find a time when everyone is available.") | P2 | Blocked | registry: BLOCKED | As 132. | Live run on Windows in EN and EL with permission prompt where relevant |  |
-| CAT-A140 | Check conflicts (e.g. "Do I have any overlapping events?") | P2 | Blocked | registry: BLOCKED | As 132. | Live run on Windows in EN and EL with permission prompt where relevant |  |
+| CAT-A140 | Check conflicts (e.g. "Do I have any overlapping events?") | P2 | Verified | Real app on a fresh Windows profile (.github/workflows/native-smoke.yml, CI 9 Dec on 888e199) with a connected test calendar: “Do I have any overlapping events?” answered “No overlapping events in the next 7 days.”; a real clash is named with both times in tests/ics-calendar.test.cjs | As 132. | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A141 | Reminder at a clock time (e.g. "Remind me to study at 6 PM.") | P1 | Verified | tests/everyday-utilities.test.cjs; tests/timers.test.cjs; registry: VERIFIED |  | Keep regression test green | Up to 24 hours ahead. A bare hour picks the next of morning or evening. Needs Talby running to notify. |
 | CAT-A142 | Recurring reminder (e.g. "Remind me every Sunday to review my week.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), read back from the saved profile: “Remind me every Sunday to review my week” saves a weekly reminder whose next time is a Sunday, and the reply says “review your week” |  | Live run on Windows in EN and EL with permission prompt where relevant | Daily, weekday or weekly reminders that fire while Talby is running; one missed while it was closed fires once when it starts. |
 | CAT-A143 | Create a task (e.g. "Add finish the Talby design to my tasks.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), read back from the saved profile: “Add finish the Talby design to my tasks” saves the task |  | Live run on Windows in EN and EL with permission prompt where relevant | A local task list on this computer. It doesn't sync with Microsoft To Do or Google Tasks yet. |
@@ -459,7 +439,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A146 | Overdue tasks (e.g. "Show me everything overdue.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), read back from the saved profile: “Show me everything overdue” answers from the saved tasks |  | Live run on Windows in EN and EL with permission prompt where relevant | Local tasks only. |
 | CAT-A147 | Prioritize tasks (e.g. "Which three tasks should I do first?") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), read back from the saved profile: “Which three tasks should I do first?” puts the task with a deadline first |  | Live run on Windows in EN and EL with permission prompt where relevant | Orders by a stated rule (overdue, then soonest deadline, then oldest added). It doesn't judge importance; the answer says so. |
 | CAT-A148 | Daily plan (e.g. "Organize my day based on my calendar and task list.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test): “Plan my day” with saved tasks answered correctly in 18.5 s on the CI processor |  | Live run on Windows in EN and EL with permission prompt where relevant | Uses your Talby tasks and repeating reminders only; calendar events are not included until a calendar is connected (the reply says so). The AI is told not to invent events. Quality not benchmarked. |
-| CAT-A149 | Weekly plan (e.g. "Create a realistic plan for next week.") | P1 | Implemented | tests/planning.test.cjs; registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | As #148, spread across the weekdays. |
+| CAT-A149 | Weekly plan (e.g. "Create a realistic plan for next week.") | P1 | Verified | CI 8 Dec (ai-smoke, real app with the exact on-device model): "Create a realistic plan for next week" placed every saved task on a weekday, 15.5 s; tests/planning.test.cjs |  | Live run on Windows in EN and EL with permission prompt where relevant | As #148, spread across the weekdays. |
 | CAT-A150 | Focus session on a task (e.g. "Help me focus on this assignment for 40 minutes.") | P1 | Verified | tests/everyday-utilities.test.cjs; tests/timers.test.cjs; registry: VERIFIED |  | Keep regression test green | A labelled timer. |
 | CAT-A151 | Daily briefing (e.g. "Give me a briefing of today's schedule, tasks, and important updates.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test): “Give me my daily briefing” builds today’s briefing from the saved tasks on this PC without AI, leaves out finished tasks and says calendar and email aren’t connected |  | Live run on Windows in EN and EL with permission prompt where relevant | Date, weather for your saved place, overdue and due tasks, today’s reminders and running timers, built on this PC without AI. Calendar and email are listed as not connected. Live Windows check pending. |
 
@@ -504,15 +484,257 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | CAT-A176 | Professional document (e.g. "Create a polished document using these notes.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test, CI 8 Dec on 35d4724): “Create a polished document using these notes” saved a Word file containing the notes |  | Live run on Windows in EN and EL with permission prompt where relevant | Word (.docx) built on this PC from the AI's answer, with headings, lists and tables. Saved to a connected folder or through a Save dialog, read back to confirm, never overwriting. Opened with LibreOffice in testing; live Word check pending. |
 | CAT-A177 | Create a spreadsheet (e.g. "Turn this information into a structured spreadsheet.") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder: “Turn report.csv into an Excel spreadsheet” saves a new .xlsx whose rows and SUM formulas are read back, and the CSV is unchanged |  | Live run on Windows in EN and EL with permission prompt where relevant | From a CSV/TSV in a connected folder Talby builds the .xlsx itself (no AI). From a description, the AI writes the table and Talby saves it. New file only, read back to confirm. Live Excel check pending. |
 | CAT-A178 | Spreadsheet with formulas (e.g. "Build a spreadsheet with working formulas and summary metrics.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test, CI 8 Dec on 35d4724): “Build a spreadsheet with working formulas and summary metrics” saved an .xlsx with real formulas |  | Live run on Windows in EN and EL with permission prompt where relevant | Total, Average, Min and Max rows use real SUM/AVERAGE/MIN/MAX formulas. Only a safe set of functions and plain cell references is written as formulas; links, web calls, DDE and other sheets are refused. Formulas computed correctly in LibreOffice; live Excel check pending. |
-| CAT-A179 | Analyze spreadsheet data (e.g. "Analyze this spreadsheet and identify important patterns.") | P1 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | CSV/TSV totals and folder reports; Excel read-only text. |
+| CAT-A179 | Analyze spreadsheet data (e.g. "Analyze this spreadsheet and identify important patterns.") | P1 | Verified | CI 8 Dec (ai-smoke, on-device model): "Analyze sales.csv and identify important patterns" named the March peak and February low with totals computed on the PC, 13.7 s; tests/head-to-head.test.cjs |  | Live run on Windows in EN and EL with permission prompt where relevant | CSV/TSV totals and folder reports; Excel read-only text. |
 | CAT-A180 | Charts from data (e.g. "Make a chart from sales.csv") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), on a connected folder, the new file decoded again from disk with Windows image code: “Make a chart from report.csv” saves a chart PNG of at least 600×300 beside the table |  | Live run on Windows in EN and EL with permission prompt where relevant | Bar chart from a CSV/TSV in a connected folder: a label column and up to 3 numeric columns, at most 24 bars, saved as a new PNG beside the file. Without a named data file Talby asks for one and never invents numbers. Rendering verified in Electron; live Windows check pending. |
 | CAT-A181 | Create a presentation (e.g. "Turn this research into a professional presentation.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test, CI 8 Dec on 35d4724): “Make a presentation about solar power for homes” saved a 10-slide PowerPoint deck |  | Live run on Windows in EN and EL with permission prompt where relevant | PowerPoint (.pptx) with a Talby-styled cover and one slide per section, built on this PC from the AI's outline. No images or speaker notes yet. Opened in LibreOffice; live PowerPoint check pending. |
 | CAT-A182 | Project roadmap (e.g. "Create a roadmap for this project.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test, CI 8 Dec on 35d4724): “Create a roadmap for this project” returned phased milestones in 31.7 s |  | Live run on Windows in EN and EL with permission prompt where relevant | Drafted as text in the chat (not a Gantt chart or file). Describe the project or ask about a file first. Quality not benchmarked. |
 | CAT-A183 | Notes into a project plan (e.g. "Convert these notes into tasks, owners, milestones, and dependencies.") | P1 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test, CI 8 Dec on 35d4724): “Convert these notes into tasks, owners, milestones, and dependencies” kept every owner and the dependency in 20.1 s |  | Live run on Windows in EN and EL with permission prompt where relevant | Language model on pasted notes; no structured file. |
 | CAT-A184 | Market research report (e.g. "Research this market and produce a detailed report with evidence.") | P2 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test): “Research the electric scooter market and produce a detailed report with evidence” saves a cited Markdown report from live Wikipedia sources; no paid market data |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
-| CAT-A185 | Brief from multiple files (e.g. "Use these documents to create one consolidated project brief.") | P1 | Implemented | registry: IMPLEMENTED |  | Live run on Windows in EN and EL with permission prompt where relevant | Folder brief: up to eight notes into a cited PDF. |
-| CAT-A186 | Workflow across applications (e.g. "Review these project documents, update the project task list, and prepare a status report.") | P2 | Not started | registry: NOT STARTED |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
+| CAT-A185 | Brief from multiple files (e.g. "Use these documents to create one consolidated project brief.") | P1 | Verified | CI 8 Dec (ai-smoke, on-device model): "Create one brief from meeting.txt and budget.txt" combined both files, 10.9 s; tests/head-to-head.test.cjs |  | Live run on Windows in EN and EL with permission prompt where relevant | Folder brief: up to eight notes into a cited PDF. |
+| CAT-A186 | Workflow across applications (e.g. "Review these project documents, update the project task list, and prepare a status report.") | P2 | Verified | CI 8 Dec (ai-smoke, on-device model): "Review the project documents, update my task list, and prepare a status report" read the folder, added the action item to tasks and saved Project status report.docx, 17.0 s; src/core/project-review.cjs |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A187 | Multi-step browser workflow (e.g. "Research these options, compare them, and prepare the final information in a document.") | P2 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test, CI 8 Dec on 35d4724): “Research Notion and Obsidian, compare them, and prepare the final information in a document” ran every step into one cited Word file (#69) |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A188 | Parallel subtasks (e.g. "Research the competitors, analyze the market, and prepare the presentation as separate workstreams.") | P2 | Verified | Real app on a fresh Windows profile with the shipped on-device model (.github/workflows/ai-smoke.yml, src/main.cjs --smoke-test, CI 8 Dec on 35d4724): “Research the competitors…, analyze the market, and prepare the presentation as separate workstreams” ran parallel workstreams into one deck (#69) |  | Live run on Windows in EN and EL with permission prompt where relevant |  |
 | CAT-A189 | Recurring scheduled task (e.g. "Every Monday at 9, give me my briefing") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test), read back from the saved profile: “Every Monday at 9, give me my briefing” saves a schedule whose next run is Monday 09:00, and “Stop my briefing schedule” (new r7.3) stops it |  | Live run on Windows in EN and EL with permission prompt where relevant | Runs only requests that change nothing (briefings, weather, plans, questions and summaries), checked when saved and again before each run; anything that would delete, move, send or buy is refused. Runs while Talby is open and idle; a run more than 3 hours late is skipped. Up to 30. The AI has no access to project files unless you name a document. Live Windows check pending. |
 | CAT-A190 | Monitor a topic (e.g. "Watch https://example.com/prices and tell me when it changes") | P1 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test): “Watch <page> and tell me when it changes” saves the watch, the scheduler fetches a baseline, a real change on the page is reported with the new sentence quoted, and “Stop watching” removes it |  | Live run on Windows in EN and EL with permission prompt where relevant | Watches one web page you name (hourly or daily, 20-second limit, 3 MB cap) and notifies you when its text changes, quoting new sentences. Watching a whole topic across the web is not supported; Talby says so and offers a page watch. Up to 20 pages, while Talby is open. Live Windows check pending. |
+
+## Action: Calendar
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A195 | Add an event by voice or text (e.g. "Add lunch with Sara tomorrow at 1 PM to my calendar", "Schedule a meeting on Friday at 3 for 30 minutes") | P1 | Verified | Windows CI 9 Dec on c7bd013 (native smoke, 207/207): with the test calendar connected, “Add Talby smoke event on <tomorrow> at <23:00 UTC> for 30 minutes to my calendar” wrote a standard .ics that parses back to the same event, and warned that it overlaps “Talby calendar check”. Opening the event in Google Calendar, Outlook or the calendar app is not run on CI (it would take the foreground); unit-tested only | Calendar link (optional) | Event opens pre-filled with the right name, day and time; overlap warning when connected | Low: nothing is saved until the person clicks Save |
+
+## Action: Everyday Windows tasks
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A196 | Everyday requests that used to fall through to the AI now act directly: repeating decimals show a number (“100 divided by 7” = 100/7 ≈ 14.2857142857, was “100/7”), “12 x 37”, powers, squared/cubed, “work out/compute”; “Which apps start with Windows”, “Turn on hotspot”, “Show hidden files”, “Uninstall Spotify”, “Delete temporary files”, “Open settings for display” open the exact Settings page with what to click; “Bookmark this page”, “Open an incognito window”, “Paste as plain text” press the shortcut | P1 | Implemented | src/core/calculator.cjs, quick-answers.cjs, system-controls.cjs, key-press.cjs; tests/calculator.test.cjs, system-controls.test.cjs, key-press.test.cjs. Windows smoke check added for the sums. Still to do: caps lock, screen recording, eject USB, large files, pin on top, keep awake |  | Each phrase routes to a local action, no AI call | Low |
+| CAT-A197 | Keep the PC awake for a while (“Keep my PC awake for 2 hours”, “Turn off sleep for an hour”, “Let my PC sleep”), record the screen (“Record my screen”) and say which day a holiday falls on (“When is Christmas?”) | P1 | Verified | Windows CI 9 Dec on cfea8d5 (native smoke, 209/209): “Keep my PC awake for 2 hours” held a real Windows wake request (Electron powerSaveBlocker, read back as started) and “Let my PC sleep” released it. Screen recording and holiday answers are unit-tested only |  | Wake request held and released; recorder opens; holiday weekday right | Low |
+| CAT-A198 | Find the biggest files (“Find large files”, “What is taking up space”) and keep a window above the others (“Pin this window on top”, “Keep Notepad on top”, “Unpin this window”) | P1 | Verified | Windows CI 9 Dec on 5af3519 (native smoke, 210/210): “Keep Notepad on top” set the real Notepad window topmost (WS_EX_TOPMOST read back by the helper) and “Stop keeping Notepad on top” cleared it. “Find large files” is unit-tested only (temporary folders) | Connected folder for large files | Biggest files listed largest first; topmost flag read back | Low |
+| CAT-A199 | A second probe of 98 everyday desktop requests: 56 that went to the AI now act directly. 35 Settings requests open the exact page and say what to click (battery saver, battery use by app, cursor size, Magnifier, Narrator, contrast, refresh rate, HDR, audio output and microphone test, driver updates, Wi-Fi password and forgetting networks, network reset, virus scan and firewall, password/PIN/Windows Hello, adding a user, clipboard sync, backup, Game Bar, file extensions, time zone, keyboard layout, mouse speed, rotation and scale); “Is my PC 64-bit?” and “What is my MAC address?” answer from Windows; “Turn off the timer” now cancels it (it was refused) | P1 | Implemented | src/core/system-controls.cjs, pc-info.cjs, intent.cjs; tests/system-controls.test.cjs, calculator.test.cjs. Windows smoke check added for 64-bit and MAC; Settings pages are unit-tested only (opening Settings would take the foreground on CI) |  | Each phrase routes to a local action, no AI call | Low |
+| CAT-A202 | Caps Lock: “Turn off caps lock”, “Is caps lock on?”, “Why am I typing in capitals?” read and set the real key state, with undo | P2 | Verified | Real app on a fresh Windows profile (.github/workflows/native-smoke.yml, src/main.cjs --smoke-test, CI 9 Dec on ee70129, 215/215 checks): Caps Lock turned on, read back as on, turned off and read back as off through the Windows helper |  | Reports “still reads on” honestly when Windows blocks the key | Low |
+
+## Action: PC questions
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A200 | Graphics card and battery health (“What graphics card do I have?”, “How healthy is my battery?”): read from Windows’ own tools (Win32_VideoController; powercfg /batteryreport design vs full-charge capacity and cycle count) | P2 | Verified | Real app on a fresh Windows profile (.github/workflows/native-smoke.yml, src/main.cjs --smoke-test, CI 9 Dec on ee70129, 215/215 checks): graphics adapter and driver read via Win32_VideoController; a runner with no battery says so (powercfg fails, Win32_Battery count 0) |  | Real values from this PC; clear message when there is no battery | Low |
+| CAT-A201 | Screen resolution, refresh rate, scaling and number of monitors (“What’s my screen resolution?”, “How many monitors do I have?”) read from the displays Windows reports | P2 | Verified | Real app on a fresh Windows profile (.github/workflows/native-smoke.yml, src/main.cjs --smoke-test, CI 9 Dec on ee70129, 215/215 checks): “What’s my screen resolution?” answered 1024 × 768 at 64 Hz, scaled to 100% from the real display |  | Real values; points to “Change my screen resolution” | Low |
+
+## Action: Quick answers
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A203 | Instant everyday answers: “How long until Christmas?”/“days until Friday”, tip on a bill (15/18/20% or a given %), splitting a bill, and spelling a word letter by letter | P2 | Verified | Real app on a fresh Windows profile (.github/workflows/native-smoke.yml, src/main.cjs --smoke-test, CI 9 Dec on ee70129, 215/215 checks): countdown to Christmas, tip on $45, splitting 120 four ways and spelling answered in 16 ms for all four |  | No model call; answers in under 50 ms | Low |
+| CAT-A204 | More instant answers worked out on this PC: ISO week number, leap years, days in a month or left in the year, “what’s the date next Friday”, time difference with a city, moon phase and next full moon, a strong random password (crypto, all four character kinds), and “What’s my username?” | P2 | Verified | Real app on a fresh Windows profile (.github/workflows/native-smoke.yml, src/main.cjs --smoke-test, CI 9 Dec on d6375df, 216/216 checks): week number, leap year, New York time difference, moon phase, a 16-character password and the Windows user name answered in 21 ms for five |  | Password warns that the chat keeps it until deleted | Low |
+| CAT-A205 | Shop and school maths without a model: “25% off 80”, “add 24% VAT to 100”, “what percentage is 30 of 120”, rounding, primes, factorials, binary/hex, Roman numerals both ways, BMI with the WHO band, feet-and-inches, kitchen and time units, “what year is it”, age from a birth date, days since a date, “what time will it be in 3 hours” | P2 | Verified | Real app on a fresh Windows profile (.github/workflows/native-smoke.yml, src/main.cjs --smoke-test, CI 9 Dec on af09929, 217/217 checks): discount, VAT, prime, feet and inches, tablespoons, factorial, Roman numerals, BMI, year and “time in 3 hours” answered in 46 ms for ten |  | BMI says it is a rough guide | Low |
+| CAT-A207 | Clock and fraction answers on this PC instead of the AI: “how many minutes until midnight”, “how long until 5:30 pm” (bare “3” means the next 3 o’clock), “3/4 as a percentage”, “1/8 as a decimal”, “0.25 / 40% as a fraction” (simplest form, mixed number), and “yes or no” | P2 | Verified | Real app on a fresh Windows profile (src/main.cjs --smoke-test, CI 9 Dec on 479139e, 218/218 checks): minutes until midnight, how long until 5:30 pm, 3/4 as a percentage, 0.25 as a fraction and yes or no all answered on the PC, 32 ms for 5 |  | Times shown in the PC’s own clock format | Low |
+
+## UX: Voice pill
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A206 | Live pill while speaking: words fade in one by one on a single line that grows, the oldest fade at the left edge, words still settling are lighter, a chip shows what Talby understood so far (“Timer · 10 min”), a ring traces the pill during the pause before it acts (tap the words to send now), and on completion the words lift away and the chip turns into a tick | P1 | Implemented | src/ui/pill-live.js, pill-live.css, src/core/intent-chip.cjs, audio/worker.py endpoint events; tests/pill-live.test.cjs; scripts/pill-glance-check.cjs (rendered: 10 live checks, live update median 1.3 ms vs 1.7 ms before) |  | Reduced motion: no animation; screen readers hear only the final sentence | Low |
+
+## UX: Calm window
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A208 | Calm layout: no side panel, a 4-button rail (New, Search, Memory, Settings), one Ctrl+K search that finds every tool, screen, setting and conversation (empty search lists them all; no match asks Talby), quiet chrome, the turtle as the voice button, and focus mode (Ctrl+.). Visible controls 28 → 12 in use, 30 → 14 on a fresh install | P1 | Verified | All 15 CI jobs green on 25775d1 (Windows smoke, rendered UI + Electron: 12 controls, Ctrl+K, focus mode) |  | Every removed button is still one search away; axe finds no serious violations | Low |
+
+## UX: Visual language
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A209 | One light language with the pill (listening breathes, working edge light that settles after 8 s per WCAG 2.2.2, done pulse), answer-first figures for quick answers (“75%”), one floating sheet, a night look that follows Windows dark mode, and spoken words that glide in from the pill | P1 | Verified | All 15 CI jobs green on 25775d1 (night axe check, answer-first figure, light language) |  | Reduced motion stops every new animation; forced colours drop the edge light | Low |
+
+## UX: First run
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A210 | Intro and personalization upgrade: live tone preview that rewrites a sample reply per style, a Look choice (Follow Windows, Light, Night) that switches the whole app through Electron nativeTheme, Recommended defaults so Enter completes setup, 1–9 keyboard choices, a T·A·L·B·Y profile card with Change links, and a Try it now box that runs a real first command and shows its measured time; night mode fixed on every step | P1 | Verified | All 15 CI jobs green on f489dc8 (Windows smoke, Electron studio/DPI/text-size with the new first run) |  | Reduced motion stops the restyle fade; forced colours keep borders; every new text style grows with --refine-step | Low |
+
+## UX: Talby glow and cinematic first run
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A211 | The wavy line drawings are gone everywhere; a soft living light rises from the bottom of the window (lagoon, deep sea, silver crest, a touch of sand; three layers drifting at 21/29/13 s, brighter while Talby listens or works, still under reduced motion). The first run is one centred stage that opens on black with silver words, gains colour scene by scene (--act) and blooms into the app palette at the finish; Enable recommended access sits inside personalization; the Look choice moved to the finish | P1 | Verified | All 15 CI jobs green on 756f6a7 (glow + cinematic first run: Windows smoke, Electron studio/DPI/text-size, rendered UI) |  | Cold open measured 27 fps under CI software rendering (no GPU); needs a real-GPU check | Low |
+
+## UX: First run, personal touches
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A212 | Optional "What should I call you?" on the opening scene (validated in the UI and in onboarding.cjs, 0–40 letters, prefilled from the account first name) used in the finish title; welcome back with choices left when setup resumes; time left on every step; Backspace goes back; typing a name never skips the cold open | P2 | Verified | 12 CI jobs green on bfb1cce incl. Windows smoke, Electron and rendered UI (first-run name, resume line, time left); the voice and on-device AI jobs were cancelled by a newer push and rerun on later commits |  | Name is stored with the local profile only | Low |
+
+## UX: Turtle reacts like it cares (Wave 1)
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A213 | Cues only from real events (mascot-cues.js): eye contact when listening starts, a head tilt on spoken questions, a nod when the live intent chip appears, a wind-up before acting, a gentle startle on errors, chin-up pride when a reply lands under 1 s, a ripple through the glow when a reply completes; thinking glances up and aside; natural blinks (2.5–7 s, some double, slow at rest); follow-through springs; the glow breathes on the turtle's 6.2 s clock. Motion clock sleeps once settled | P2 | Verified | 12 CI jobs green on 974744e incl. Windows smoke on a fresh profile, install/uninstall, Electron and rendered UI checks; voice and on-device AI jobs were superseded by a newer push (turtle Wave 1) |  | Lovability needs real tester sessions; measured in software rendering only | Low |
+
+## UX: Turtle knows you (Wave 2) and its colours render again
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A214 | Fixed: the turtle's colours were inline style attributes that the strict CSP blocked since 8 Dec (26 violations in the window, 15 in the pill, the turtle drew only its eye); now data-tc hooks in mascot-motion.css, 0 violations. Wave 2: greets you by your first-run name with the time of day, mood from the last 20 real results, tone-matched pace, puzzled on voice trouble, aha when a word is learned, wince on undo, relief after 5 s+ tasks, late-night yawn, stretch after 2 h, tired on low battery, resting eyes after 10 quiet minutes, tap to pet / triple tap to duck | P1 | Verified | 12 CI jobs green on 974744e incl. Windows smoke on a fresh profile, install/uninstall, Electron and rendered UI checks; voice and on-device AI jobs were superseded by a newer push (turtle Wave 2 and CSP colour fix) |  | Software rendering only; lovability needs real testers | Low |
+
+## UX: Turtle delights (Wave 3)
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A215 | Lip-sync from speech word boundaries; props from real state (umbrella after a rainy forecast, glasses while researching or thinking with AI, stopwatch while a timer runs); a softer or brighter face from feelings in your newest message (negation-aware word list); earned surprises on the 10th/25th/50th/100th reply of the day; opt-in winter shell (Dec–Feb); the pill turtle shares every cue. Fixed: a turtle that gets its size after load now animates (ResizeObserver). Not built: look at the target window (needs helper coordinates), drag (the turtle is the voice button) | P2 | Verified | 12 CI jobs green on 974744e incl. Windows smoke on a fresh profile, install/uninstall, Electron and rendered UI checks; voice and on-device AI jobs were superseded by a newer push (turtle Wave 3) |  | Lip-sync depends on the voice sending word boundaries; software rendering only | Low |
+
+## UX: No stock copy (authentic Talby, phase 1)
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A216 | Every opening line, placeholder and greeting comes from real state on this PC or is left out: no "Type your message", no stock openers, greeting only after a gap or a new morning; memory renamed "What I know" with a notebook mark; timer status "Rings at h:mm"; tests/generic-copy.test.cjs bans stock phrases in src/ui, src/core and main.cjs | P1 | Verified | Windows native smoke, installer smoke on a clean account and unit tests green on b349718 (opening line and message box from real state, banned-phrase test) |  | Copy judged against the banned list, not user research | Low |
+
+## UX: Feels known, with "How did you know?" and one-tap forget (phase 2)
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A217 | Opening facts (paused timer, overdue/due-today task, reminder within 3 h), own phrases said twice in 30 days, routines at the same hour on 3+ days, "shorter" preference, quiet late-night replies; every personal line carries its source, "How did you know?" names it, Forget drops it for good (now kept across restarts; settings-persist guard test) | P1 | Verified | Windows native smoke, installer smoke on a clean account and unit tests green on b349718 ("How did you know?" names the task list on this PC) |  | Signals are heuristics on local history; no user study yet | Low |
+
+## UX: Privacy glass, kept-local meter, honest learning log, why this answer
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A218 | "What can you see right now?" lists mic, windows, folders, browser, clipboard history and AI route live; "What did you send online this week?" counts local vs cloud answers and voice; "What did you get wrong this week?" lists errors, undos, corrections and learned words; "Why did you say that?" explains the last answer's route | P1 | Verified | Windows native smoke, installer smoke on a clean account and unit tests green on b349718 (privacy glass, kept-local meter and learning log from real state) |  | Counts only what Talby itself recorded | Low |
+
+## Actions: Mid-sentence corrections and close the day
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A219 | "Open Spotify, no, YouTube" does only YouTube (corrected() in intent.cjs); "Close the day" sums up done, carried and running items and tomorrow's first one; "Move them to tomorrow" carries open tasks due today or earlier (undoable); "Start my day" opens the briefing; "Close Notepad" still closes the window | P1 | Verified | Windows native smoke, installer smoke on a clean account and unit tests green on b349718 ("Close the day" and "Move them to tomorrow" on real tasks) |  | Correction words are English only | Low |
+
+## Actions: Why is my PC slow names the apps
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A220 | "Why is my computer slow?" adds "Using the most memory: Chrome 3.1 GB, Teams 684 MB…" from Windows' own process list (tasklist, run in parallel with the processor sample, so no added wait), adds up each app, leaves Windows services out, and offers "Close Chrome" when one app holds most memory | P1 | Verified | Windows native smoke, installer smoke on a clean account and unit tests green on b349718 ("Why is my computer slow?" named the top apps from tasklist) |  | Memory only; per-app processor use is not measured | Low |
+
+## Actions: Lost and found and spoken bookmarks
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A221 | "What file was I working on this morning?" lists files from Windows' own Recent list (documents only, never stored) and the person's own requests with clock times; "Open the first one" reopens it through its shortcut; "Remember this" keeps the window in use (its own title, app, and a browser page's address matched from local history); "Where was that pricing thing?" brings it back or finds it in recent files; "Forget my saved places" | P1 | Verified | Windows native smoke, installer smoke on a clean account and unit tests green on b349718 (lost and found reopened a file from Windows' Recent list; "Remember this" saved and brought back a real window) |  | Recent list is Windows' own and can be cleared by the person | Low |
+
+## UX: First-run examples from installed apps
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A222 | A new person sees "Open Spotify" only when Spotify is in their Start menu (and a second installed app), with the stock list only as a fallback; "How did you know?" names the Start menu as the source; own phrases replace them once said twice | P2 | Implemented | src/core/personal-context.cjs installedStarters, app.js renderOwnSays; tests/personal-context.test.cjs (every starter parses to a local action) |  | Start menu index warms 6 s after launch, so the very first frame can show the fallback | Low |
+
+## UX: Tray turtle warms before the next reminder
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A223 | In the 10 minutes before a reminder (or a labelled timer) the tray icon blends toward amber, keeping its outline, and its tooltip says "Next: Stand-up call at 10:00"; it cools after; refreshed once a minute at no visible cost | P2 | Verified | Windows native smoke, installer smoke on a clean account and unit tests green on b349718 (tray tooltip "Next: stretch at …" then cooled) |  | Calendar events are not included yet (read on request only) | Low |
+
+## Safety: Silent confirm for shut down and restart
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A224 | "Shut down" or "Restart" with no time waits 15 seconds, announced by Windows itself, instead of a confirmation dialog; "Stop", "wait" or "no" inside that window cancels (shutdown /a); a named delay still works as before | P1 | Implemented | src/core/everyday-extras.cjs graceCancel, powerArgs; tests/everyday-extras.test.cjs |  | Not exercised on CI because it would power off the runner; unit-tested arguments only | Low |
+
+## Actions: "What's this?" means what is under the mouse
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A225 | A new read-only helper action reads the UI element under the pointer through UI Automation (passwords refused, behind Window access, nothing clicked); a button or label is described at once with its tooltip ("That's the Save button in Notepad"); an error or long text goes to the person's AI route with its app and context; "Read this" speaks it; pointing at Talby itself gets a next step | P1 | Verified | Windows native smoke, installer smoke on a clean account and unit tests green on b349718 (helper read a real fixture window element through UI Automation) |  | Apps without UI Automation (some games, canvas apps) give no text | Low |
+
+## Actions: everyday file questions stay on the PC
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A226 | "What did I download today?", "Open the file I just downloaded", "Open the last file I edited", "What was I working on?", "Is my computer up to date?" and "Read this page to me" used to go to the AI (which cannot see the PC) or to a vague "Which app?"; they now route locally in 0.27 ms to the Downloads list, the newest file, lost and found, Windows Update or the selection reader, and reading with nothing selected says Ctrl+A selects a page | P1 | Implemented | src/core/file-operations.cjs, system-controls.cjs, lost-found.cjs, speech-output.cjs, intent.cjs; tests/everyday-phrasings-files.test.cjs |  | Downloads must be a folder Talby can see; the newest file is by change time | Low |
+
+## Voice: whisper and Talby answers softly
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A227 | Each voice request's loudest level is compared with the person's own last 20 requests; one under 45% of their usual (and quiet in absolute terms) is a whisper, so the spoken answer plays at 35% volume. A quiet microphone is learned as normal, whispers never lower the baseline, and only numbers are kept, in memory | P2 | Implemented | src/core/whisper.cjs, main.cjs voice events and readAloud, ui/speech-out.js volume; tests/whisper.test.cjs |  | Needs a real whisper on a real microphone to tune the 45% threshold (owner check A-12) | Low |
+
+## Action: "Remind me tomorrow at 9" just works
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A228 | Reminders and alarms at a clock time now reach into tomorrow (up to 48 hours) instead of refusing anything past 24 hours, so "Remind me tomorrow at 9 to call mom" is set from any time of day. Labels say "tomorrow 09:00"; before dawn Talby asks whether "tomorrow" means this morning; the timer list says "23 h 10 min left" instead of seconds; plain timers stay within 24 hours. "Cancel all reminders" removes only reminders, never a running cooking timer | P1 | Verified | Windows native smoke green on 00c8114: "Cancel all reminders" kept a running timer, and before dawn "Remind me tomorrow at 11 PM" asked instead of guessing; daytime path unit-tested |  | Rings only while the PC is awake and Talby runs; weekdays still go to the task list | Low |
+
+## Action: "Remind me on Friday at 10" rings on Friday
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A229 | A weekday with a clock time ("on Sunday at 6 PM", "next Monday at 10", "at 9 on Thursday") rings that day, up to a week ahead, labelled "Monday 10:00" (or "tomorrow 10:00" when that is tomorrow); the same weekday means next week; with no time it still offers a dated task | P1 | Verified | Windows native smoke green on 7c52ba9: "Remind me on Sunday at 6 PM" saved "call Dad (Sunday 18:00)"; the daytime "tomorrow at 11 PM" reminder was also set and listed in minutes |  | Rings only while the PC is awake and Talby runs; dates ("on the 14th") still go to the task list | Low |
+
+## AI quality: live questions get live answers, never stale ones
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A230 | News, crypto/metal/stock prices, exchange rates ("convert 100 dollars to euros"), sports scores and traffic change by the hour, so instead of letting the on-device model answer from old training data Talby opens a live web search with a clean query ("100 USD to EUR"); unit conversions, history and the weather keep their own routes | P1 | Implemented | src/core/live-data.cjs, intent.cjs hook; tests/live-data.test.cjs |  | Opens the browser instead of answering in the chat; an in-chat answer needs a live data source | Low |
+
+## Trust: every result says where it came from
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A231 | Under each reply: "Done on this PC in 0.2 s" for actions, "Live results from the web" for searches, "Live weather", and the existing on-device/cloud AI labels; clarifying questions and errors carry none | P1 | Verified | Windows native smoke green on 17671ed: an action reply carried route "pc" and the window showed "Done on this PC". |  | Older messages saved before this change show only the time | Low |
+
+## Trust: "What did you hear?"
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A232 | Lists the last 5 voice requests, newest first, with how long ago, says no audio is kept, and "Forget what you heard" removes every voice request (typed messages and answers stay) | P1 | Verified | Windows native smoke green on 17671ed: "What did you hear?" listed the spoken request and "Forget what you heard" cleared it. |  | Wake-word audio was never stored, so there is nothing more to show | Low |
+
+## Support: "Is Talby OK?" by voice
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A233 | Runs the same local self-check as About (data, disk, AI, internet, voice, shortcut, updates) and says the verdict and each problem's one step in plain words | P1 | Verified | Windows native smoke green on 17671ed: "Is Talby OK?" ran the local self-check and answered with a verdict. |  | One-click fixes stay in About | Low |
+
+## Speed: warm the AI before you usually ask
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A234 | Talby learns the half-hours when you ask the on-device AI (weekdays and weekends apart, 3+ days in the last 3 weeks) and starts the model 3 minutes before, so the first answer skips the model load (10 s or more on a cold start); only times are kept, no text; still refused when memory is tight | P1 | Implemented | src/core/warm-schedule.cjs, main.cjs predictedWarm/noteAiTime; tests/warm-schedule.test.cjs; privacy data map row |  | The saved load time needs a measurement on a real PC (owner check) | Low |
+
+## Polish: "What's new" after an update
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A235 | The first start after an update posts one short message with up to three new things to try; a fresh install and the same version show nothing | P2 | Implemented | src/core/whats-new.cjs, main.cjs startup, settings lastSeenVersion; tests/whats-new.test.cjs |  | Proven on the next real update | Low |
+
+## Speed: local routing about twice as fast
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A236 | Deciding what a request is now takes 0.37 ms for AI questions (was 0.73) and 0.23 ms for commands (was 0.38): clock and number formatters are reused, hot patterns compiled once, the time zone cached; no behaviour change | P1 | Implemented | src/core/intl-cache.cjs, deliverables.cjs, intent.cjs, desktop-commands.cjs, clipboard-tools.cjs; tests/intl-cache.test.cjs; 1203 tests, persona sim 500/500 |  | Median of 5 runs x 2000 requests on CI CPU | Low |
+
+## Voice: change your mind mid-sentence
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A237 | "Set a timer for 10, no, 15 minutes", "Remind me at 5, no, 6 to call Mom", "Open Spotify, no, Chrome", "Turn the volume up, no, down" run only the correction, never both or a two-step plan; "with no dragons" and "Spotify no ads" stay as said; decided in about 0.6 ms | P1 | Implemented | src/core/intent.cjs correctionTries + isSelfCorrected, request-routing.cjs; tests/self-correction.test.cjs; Windows smoke B1 reminder check |  | Windows smoke: "Remind me in 10, no, 15 minutes" sets one 900 s reminder | Low |
+
+## Voice: mic doctor picks the clearest microphone
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A238 | "Find my best microphone" (or "Why do you keep mishearing me?") opens every microphone at once for one sentence, measures each one's speech-to-noise ratio and switches only when another is 3 dB or more clearer, saying why in one line ("Switched to the Jabra headset: it hears you 17 dB more clearly than the Realtek microphone"); loopback inputs are skipped, clipping is flagged, audio stays in memory for 4 s | P1 | Implemented | audio/mic_doctor.py, worker.py --compare-inputs, src/core/mic-doctor.cjs, voice.cjs compareInputs; tests/mic-doctor.test.cjs, audio/tests/test_mic_doctor.py; Windows smoke N4 |  | Real two-mic run on Mike's PC | Low |
+
+## Voice: play back what Talby heard
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A239 | "Play back what you heard" plays the last spoken request from the voice engine's memory (last 5, up to 30 s each, never on disk, gone on close or "Forget what you heard"), and "Why did you mishear me?" adds a plain diagnosis: too quiet, too loud, or how many dB the voice was above the room, with the next step | P1 | Implemented | audio/worker.py replays + send_replay, voice.cjs replay(), voice-heard.cjs replayMessage, app.js Web Audio playback; tests/voice-heard.test.cjs; voice smoke B6; privacy data map rows |  | Voice smoke on Windows: last request in memory with its level | Low |
+
+## Recovery: second-try rescue
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A240 | When the same request fails twice within 10 minutes, the second error adds a different way that works, as a phrase Talby runs itself: "Find Photoshop on this PC" or "Search the web for Photoshop download", the right Settings page for a system control, the folder for a file, the web for anything else, plus "Is Talby OK?"; a success forgets it | P1 | Implemented | src/core/rescue.cjs, main.cjs executeCommand catch; tests/rescue.test.cjs checks every suggestion routes locally; Windows smoke N5 |  | Windows smoke: a missing app failing twice gets the rescue line | Low |
+
+## Accessibility: Windows high-contrast themes checked on every screen
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A241 | The screen tour now opens the workspace and all 12 main screens with Windows contrast themes on (forced colors) and fails if any visible control has no words, border or icon, or if anything except the turtle artwork opts out of the theme; hint text uses the theme's GrayText | P1 | Implemented | scripts/ui-tour-check.cjs section 3b (CI Rendered UI job), calm.css placeholder rule |  | Rendered UI job green with 13 contrast checks | Low |

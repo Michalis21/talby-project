@@ -28,7 +28,7 @@
     const actions=[
       {label:'Focus time',detail:'25-minute timer',family:'timer',command:'Set a timer for 25 minutes'},
       {label:favorite?.name||'Calculator',detail:favorite?'Run your Quicker Action':'Open the Windows app',family:favorite?'plan':'app',command:favorite?.name||'Open calculator'},
-      {label:'Personal memory',detail:'Manage preferences',family:'note'}
+      {label:'What I know',detail:'What Talby has learned, and why',family:'note'}
     ];
     const focused=document.activeElement?.dataset.quickIndex;
     dock.replaceChildren();
@@ -48,7 +48,7 @@
     if(timerOperation?.id===timerId){
       setText(status,({pause:'Pausing timer…',resume:'Resuming timer…',extend:'Adding one minute…',cancel:'Cancelling timer…'})[timerOperation.action]);
     }else if(timer){
-      setText(status,timer.paused?'Paused':timerRemaining(timer)>0?'Running on this device':'Finishing…');
+      setText(status,timer.paused?'Paused':timerRemaining(timer)>0?(Number.isFinite(timer.due)?'Rings at '+new Date(timer.due).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):'Counting down'):'Finishing…');
     }
     host.querySelector('.moment-actions').setAttribute('aria-busy',String(Boolean(timerOperation)));
   }

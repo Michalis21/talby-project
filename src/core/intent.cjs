@@ -1,4 +1,5 @@
 'use strict';
+const {parseLiveData}=require('./live-data.cjs');
 const {parseSystemCommand,validateSystemStep}=require('./system-controls.cjs');
 const {parseWindowCommand,validateWindowStep}=require('./window-control.cjs');
 const {parseClipboardCommand,validateClipboardStep,parseCopiedTextRequest}=require('./clipboard-tools.cjs');
@@ -11,6 +12,7 @@ const {parseResearchCommand,validateResearchStep}=require('./research.cjs');
 const {parseDefineCommand,validateDefineStep}=require('./definitions.cjs');
 const {parseFileCommand,validateFileStep}=require('./file-operations.cjs');
 const {parseDocumentAsk,validateDocumentAsk}=require('./document-ask.cjs');
+const {parseProjectReview,validateProjectReview}=require('./project-review.cjs');
 const {parseSpeechCommand,validateSpeechStep}=require('./speech-output.cjs');
 const {parsePlanning}=require('./planning.cjs');
 const {parseAppSearch,validateAppSearch}=require('./installed-apps.cjs');
@@ -34,6 +36,10 @@ const {parseSpotifyLookup,parseSpotifyFollowup,spotifyQuery,mediaActions}=requir
 const {appNames,appKey}=require('./app-catalog.cjs');
 const {webAddress,knownFolder,plausibleAppName,KNOWN_FOLDERS}=require('./open-anything.cjs');
 const {parseEverydayExtras,validateEverydayStep}=require('./everyday-extras.cjs');
+const {parseMeetingCommand}=require('./meeting-notes.cjs');
+const {parseUndoCommand,validateUndoStep}=require('./undo-journal.cjs');
+const {parseDictionaryCommand,validateDictionaryStep}=require('./dictionary-learning.cjs');
+const {parseKeyCommand,validateKeyStep,parseClickCommand,validateClickStep,parseNumbersCommand,validateNumbersStep}=require('./key-press.cjs');
 const WEBSITES = Object.freeze({youtube:'https://www.youtube.com/', 'youtube analytics':'https://studio.youtube.com/', spotify:'https://open.spotify.com/', google:'https://www.google.com/', gmail:'https://mail.google.com/', calendar:'https://calendar.google.com/', notion:'https://www.notion.so/',
   // Everyday sites people open by name. Apps that also have a website (Discord, Teams…) open the installed app first.
   reddit:'https://www.reddit.com/',netflix:'https://www.netflix.com/',amazon:'https://www.amazon.com/',wikipedia:'https://www.wikipedia.org/','google maps':'https://www.google.com/maps',
@@ -87,17 +93,21 @@ function parseAppList(text){
   if(actions.length>6)throw new Error('Split your request into at most six local actions.');
   return actions;
 }
+const DURATION_WORDS={zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,thirty:30,forty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90,ενα:1,ενας:1,μια:1,δυο:2,τρια:3,τρεις:3,τεσσερα:4,τεσσερις:4,πεντε:5,εξι:6,επτα:7,εφτα:7,οκτω:8,οχτω:8,εννεα:9,εννια:9,δεκα:10,εντεκα:11,δωδεκα:12,δεκατρια:13,δεκατεσσερα:14,δεκαπεντε:15,δεκαεξι:16,δεκαεπτα:17,δεκαοκτω:18,δεκαεννεα:19,εικοσι:20,τριαντα:30,σαραντα:40,πενηντα:50,εξηντα:60,εβδομηντα:70,ογδοντα:80,ενενηντα:90,εκατο:100,δεκατρεις:13,δεκατεσσερις:14,δεκαεφτα:17,δεκαοχτω:18,δεκαεννια:19,εναμιση:1.5,εναμισι:1.5,μιαμιση:1.5,μιαμισι:1.5,δυομισι:2.5,τρεισημισι:3.5,τρισημισι:3.5,τεσσερισημισι:4.5,πεντεμισι:5.5,μιση:0.5,μισο:0.5};
+const DURATION_UNITS='hours?|hrs?|minutes?|mins?|seconds?|secs?|ωρες|ωρα|ωρων|λεπτα|λεπτο|λεπτων|δευτερολεπτα|δευτερολεπτο|δευτερολεπτων';
+// Built once: these used to be rebuilt on every request.
+const HALF_AFTER=new RegExp('(\\d+(?:\\.\\d+)?) (?:and|και) (?:a half|0\\.5) ('+DURATION_UNITS+')(?=$|[\\s,])','gu');
+const HALF_TRAILING=new RegExp('(\\d+(?:\\.\\d+)?) ('+DURATION_UNITS+') (?:and|και) (?:a half|0\\.5)(?! (?:'+DURATION_UNITS+'))(?=$|[\\s,])','gu');
 function durationNumbers(text){
-  const words={zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,thirty:30,forty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90,ενα:1,ενας:1,μια:1,δυο:2,τρια:3,τρεις:3,τεσσερα:4,τεσσερις:4,πεντε:5,εξι:6,επτα:7,εφτα:7,οκτω:8,οχτω:8,εννεα:9,εννια:9,δεκα:10,εντεκα:11,δωδεκα:12,δεκατρια:13,δεκατεσσερα:14,δεκαπεντε:15,δεκαεξι:16,δεκαεπτα:17,δεκαοκτω:18,δεκαεννεα:19,εικοσι:20,τριαντα:30,σαραντα:40,πενηντα:50,εξηντα:60,εβδομηντα:70,ογδοντα:80,ενενηντα:90,εκατο:100,δεκατρεις:13,δεκατεσσερις:14,δεκαεφτα:17,δεκαοχτω:18,δεκαεννια:19,εναμιση:1.5,εναμισι:1.5,μιαμιση:1.5,μιαμισι:1.5,δυομισι:2.5,τρεισημισι:3.5,τρισημισι:3.5,τεσσερισημισι:4.5,πεντεμισι:5.5,μιση:0.5,μισο:0.5};
+  const words=DURATION_WORDS;
   const prepared=text.replace(/\b(\d{1,2})h ?(\d{1,2})\b( ?(?:minutes?|mins?|m)\b)?/g,(m,h,min)=>h+' hours '+min+' minutes').replace(/\b(\d{1,3})m\b/g,'$1 minutes').replace(/\b(?:one|a) hundred\b|\bhundred\b/g,'100').replace(/\ba couple of (?=(?:seconds|minutes|hours)\b)/g,'2 ').replace(/one and a half/g,'1.5').replace(/half an? hour/g,'0.5 hour').replace(/half an? minute/g,'0.5 minute')
     .replace(/\bthree quarters of an hour\b/g,'0.75 hour').replace(/\b(?:an? )?quarter (?:of an )?hour\b/g,'0.25 hour')
     .replace(/(?:^|\s)τρια τεταρτα(?: της ωρας)?(?=\s|$)/gu,' 0.75 ωρα').replace(/(?:^|\s)(?:ενα )?τεταρτο(?: της ωρας)?(?=\s|$)/gu,' 0.25 ωρα')
     .replace(/\b(?:an?) (?=(?:hours?|minutes?|seconds?)\b)/g,'1 ');
   const output=[];let value=null;for(const token of prepared.split(/\s+/)){if(Object.hasOwn(words,token)){value=(value??0)+words[token];}else{if(value!==null){output.push(String(value));value=null;}output.push(token);}}if(value!==null)output.push(String(value));
   // "2 and a half hours", "3 minutes and a half", "δύο ώρες και μισή" are one duration.
-  const unit='hours?|hrs?|minutes?|mins?|seconds?|secs?|ωρες|ωρα|ωρων|λεπτα|λεπτο|λεπτων|δευτερολεπτα|δευτερολεπτο|δευτερολεπτων';
-  return halves(output.join(' ').replace(new RegExp('(\\d+(?:\\.\\d+)?) (?:and|και) (?:a half|0\\.5) ('+unit+')(?=$|[\\s,])','gu'),(_,n,u)=>(Number(n)+0.5)+' '+u)
-    .replace(new RegExp('(\\d+(?:\\.\\d+)?) ('+unit+') (?:and|και) (?:a half|0\\.5)(?! (?:'+unit+'))(?=$|[\\s,])','gu'),(_,n,u)=>(Number(n)+0.5)+' '+u));
+  return halves(output.join(' ').replace(HALF_AFTER,(_,n,u)=>(Number(n)+0.5)+' '+u)
+    .replace(HALF_TRAILING,(_,n,u)=>(Number(n)+0.5)+' '+u));
 }
 // “An hour and a half”, “2 and a half minutes” and “1 ώρα και μισή” are one
 // duration, never two clauses or a whole-hour truncation.
@@ -138,7 +148,10 @@ function parseReminder(clean) {
     // Only suggest a phrasing that Talby itself reads as a dated task.
     const offer = task && task.length <= 60 && (/^in /.test(when) ? [`Add task ${task} ${when}`] : [`Add task ${task} by ${when}`]).find(text => { const step = parseIntent(text); return step.type === 'task' && step.due && step.title === task; });
     const hint = offer ? ` Say “${offer}” to keep it on your task list.` : ' You can keep it on your task list instead.';
-    return {type:'clarify', message:'Talby reminders can ring up to 24 hours ahead for now, so I can’t set that one.' + hint};
+    // A bare weekday only lacks a time: ask for one, and still offer the task list.
+    if (/^(?:this |next |coming )?(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)$/.test(when) && task && task.length <= 60)
+      return {type:'clarify', message:`What time on ${when.replace(/^(?:this|next|coming) /,'')}? Say “Remind me on ${when.replace(/^(?:this|next|coming) /,'')} at 9 AM to ${task}”.` + (offer ? ` Or say “${offer}” to keep it on your task list.` : ''), clarification:{kind:'timer'}};
+    return {type:'clarify', message:'Talby reminders ring at a time within the next week, so I can’t set that one yet.' + hint};
   }
   if (/(?:^|\s)tomorrow(?:\s|$)/.test(folded) && !/\d|noon|midnight/.test(folded))
     return {type:'clarify', message:'What time tomorrow? Try “Remind me tomorrow at 9 to call the bank”.'};
@@ -169,14 +182,69 @@ function parseTimerControl(s){
   if(/^snooze(?: (?:the |my |this )?(?:alarm|timer|reminder))?(?: for 5 minutes)?$|^αναβολη$/.test(s))return {type:'timer',seconds:300,label:/αναβολη/.test(s)?'Αναβολή ξυπνητηριού':'Snoozed alarm'};
   return null;
 }
-function parseIntent(raw) {
+// Phones and many keyboards type ’ in contractions (“What’s playing?”). When a request with one is not
+// understood, read it again with a plain apostrophe; text that already worked keeps its typography.
+// People correct themselves mid-sentence: "Open Spotify, no, YouTube", "Set a timer for 5 minutes,
+// actually 10". Only the correction runs. The part after the correction word is read alone, then with
+// the first part's verb ("open") or with the number swapped in, and only a confident action is taken.
+const CORRECTION=/^(.{3,120}?)(?:,\s*|\s+)(?:no(?:,? no)?(?:,? wait)?|nope|sorry|i mean|i meant|actually|wait(?:,? no)?|scratch that|make (?:that|it)|or rather)[,.]?\s+(.{1,120})$/i;
+// A marker said between commas ("10, no, 15") or a spoken repair phrase is a deliberate correction;
+// only these may swap words, so "open Spotify no ads" never becomes "open ads".
+const DELIBERATE=/(?:,\s*(?:no|nope|sorry|wait)\b|\b(?:i mean|i meant|actually|scratch that|make (?:that|it)|or rather|no,? wait|wait,? no)\b)/i;
+const NUM_WORD='zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|ninety|half';
+const NUMBER=new RegExp(`(?:\\d+(?:[.:,]\\d+)?|\\b(?:${NUM_WORD})\\b)`,'i');
+const LAST_NUMBER=new RegExp(`(?:\\d+(?:[.:,]\\d+)?|\\b(?:${NUM_WORD})\\b)(?!.*(?:\\d|\\b(?:${NUM_WORD})\\b))`,'i');
+const BARE_NUMBER=new RegExp(`^(?:\\d+(?:[.:,]\\d+)?|${NUM_WORD})(?:\\s*(?:am|pm|a\\.m\\.|p\\.m\\.))?$`,'i');
+const SELF_CORRECTED=new WeakSet();
+const isSelfCorrected=intent=>!!intent&&typeof intent==='object'&&SELF_CORRECTED.has(intent);
+// Candidate readings of "<before>, no, <after>", most specific first:
+// "timer for 10 minutes, no, 15" keeps "minutes"; "timer for 10, no, 15 minutes" and
+// "remind me at 5, no, 6 to call Mom" replace from the old number on; "turn the volume up, no,
+// down" swaps the last word(s) but never the verb.
+function correctionTries(before,after,deliberate){
+  const tries=[];const b=before.trim();
+  const last=LAST_NUMBER.exec(b);
+  if(last&&NUMBER.test(after.split(/\s+/)[0])&&new RegExp(`^${NUMBER.source}`,'i').test(after)){
+    const head=b.slice(0,last.index),tail=b.slice(last.index+last[0].length);
+    if(BARE_NUMBER.test(after))tries.push(head+after+tail);
+    tries.push(head+after);
+  }
+  tries.push(after);
+  const verb=/^(open|play|launch|start|close|search for|search|set|turn|switch to|go to|show|find)\b/i.exec(b);
+  if(verb&&deliberate)tries.push(verb[1]+' '+after);
+  const words=b.split(/\s+/),n=after.split(/\s+/).length;
+  if(deliberate&&words.length>=2&&n<=3&&!NUMBER.test(after))for(const k of new Set([Math.min(n,words.length-1),1]))tries.push(words.slice(0,words.length-k).join(' ')+' '+after);
+  return tries;
+}
+function corrected(raw){
+  const text=raw.trim().replace(/[.!]+$/,'');const m=CORRECTION.exec(text);if(!m)return null;
+  const before=m[1],after=m[2].replace(/^(?:(?:no|wait|sorry|actually|i mean|i meant)[,.]?\s+)+/i,'').trim(),earlier=parseIntentOnce(before);if(!earlier||earlier.type==='ai'||!after)return null;
+  for(const attempt of correctionTries(before,after,DELIBERATE.test(text))){let next;try{next=parseIntentOnce(attempt);}catch{continue;}if(next&&next.type!=='ai'&&next.type!=='clarify'){if(typeof next==='object')SELF_CORRECTED.add(next);return next;}}
+  return null;
+}
+function parseIntent(raw){
+  const fixed=typeof raw==='string'&&raw.length<=260?corrected(raw):null;if(fixed)return fixed;
+  const first=parseIntentOnce(raw);
+  if(first?.type!=='ai'||typeof raw!=='string'||!/[\u2018\u2019]/.test(raw))return first;
+  const again=parseIntentOnce(raw.replace(/[\u2018\u2019]/g,"'"));
+  return again?.type==='ai'?first:again;
+}
+function parseIntentOnce(raw) {
   if(typeof raw !== 'string' || !raw.trim() || raw.length>8000) throw new Error('Write a command between 1 and 8,000 characters.');
   let clean=normalizeRequest(raw);
   // An already captured, narrow app-open request may contain a misheard
   // salutation. This does not add “Toby” to the always-listening wake detector.
   const capturedOpen=clean.match(/^(?:hey|hi)\s+toby[, :]\s*(open (?:spotify|(?:google )?chrome|notepad|calculator)[.!?]*)$/i);
   if(capturedOpen)clean=capturedOpen[1];
+  // "Go to the top" is scrolling, not an app called Top.
+  {const k=/^(?:go to|jump to|scroll to) (?:the )?(?:top|bottom|start|beginning|end)(?: of (?:the|this) page)?[.!]?$/i.test(raw.trim().replace(/^(?:hey |ok |okay )?talby[,!]?\s*/i,'').replace(/\s+please$/i,''))?parseKeyCommand('go to the '+(/bottom|end/i.test(raw)?'bottom':'top')):null;if(k)return validateKeyStep(k);}
   const desktopCommand=parseDesktopCommand(clean);if(desktopCommand)return desktopCommand.type==='clarify'?desktopCommand:validateDesktopStep(desktopCommand);
+  // "Add Kubernetes to my dictionary": the spelling is kept exactly as written.
+  // "Undo that": Talby reverses its own most recent change.
+  const undoCommand=parseUndoCommand(clean);if(undoCommand)return undoCommand;
+  // "Start meeting notes" / "Stop meeting notes": on-device notes, handled before any AI.
+  const meetingCommand=parseMeetingCommand(clean);if(meetingCommand)return meetingCommand;
+  const dictionaryCommand=parseDictionaryCommand(clean);if(dictionaryCommand)return validateDictionaryStep(dictionaryCommand);
   // “Search X and open the first result” goes straight to the top result.
   const searchOpen=parseSearchOpen(clean);if(searchOpen)return searchOpen;
   const chromeSearch=parseChromeSearch(clean);if(chromeSearch)return chromeSearch;
@@ -193,11 +261,34 @@ function parseIntent(raw) {
   // Dictation types into the app in front, so it starts from its shortcut there, not from Talby's own box.
   if(/^(?:start|begin|turn on|enable|use|open|switch to|go to|change to|switch into)?\s*(?:the )?(?:voice )?(?:dictation|dictating|dictate)(?: mode)?(?: now| please)?$|^(?:switch|change|go) (?:to )?(?:the )?(?:voice )?(?:dictation|typing by voice)(?: mode)?$|^(?:περασε|αλλαξε|γυρνα) σε (?:λειτουργια )?υπαγορευσης$|^(?:how (?:do|can) i|can i|i want to) (?:dictate|use dictation|type with my voice|start dictation)(?:\s.*)?$|^(?:type|write) (?:with|using) my voice$/.test(subject.replace(/[.!?]+$/,'')))
     return {type:'help',topic:'dictation'};
+  // Talby is always in command mode in its own window; saying so is quicker than a mode switch.
+  if(/^(?:switch|change|go|get) (?:back )?(?:to|into) (?:the )?(?:command|commands|normal|assistant|talking)(?: mode)?$|^(?:stop|exit|leave|end) (?:the )?dictation(?: mode)?$/.test(subject.replace(/[.!]+$/,"")))
+    return {type:'help',topic:'command-mode'};
+  // Lost and found (innovation 5): files Windows saw opened, and what the person asked Talby, by time.
+  {const lost=require('./lost-found.cjs').parseLostFound(clean);if(lost)return lost;}
+  {const mark=require('./spoken-bookmarks.cjs').parseSpokenBookmark(clean);if(mark)return mark;}
+  {const point=require('./pointer-ask.cjs').parsePointerAsk(clean);if(point)return point;}
+  {const heard=require('./voice-heard.cjs').parseVoiceHeard(clean);if(heard)return heard;}
+  {const doctor=require('./mic-doctor.cjs').parseMicDoctor(clean);if(doctor)return doctor;}
+  {const check=require('./self-check.cjs').parseSelfCheckAsk(clean);if(check)return check;}
+  // Transparency on demand (authentic Talby, innovations 12–14).
+  {const q=subject.replace(/[?.!]+$/,"");
+    if(/^(?:i(?:'m| am) (?:done|finished) (?:for (?:today|the day|tonight)|with (?:today|the day))|close (?:the|my) day|end (?:the|my) day|wrap up (?:my day|the day|for (?:today|the day))|that'?s it for today|good ?night(?: talby)?|clock(?:ing)? off|i(?:'m| am) (?:logging|signing) off(?: for (?:today|the day))?)$/.test(q))return {type:'help',topic:'close-day'};
+    if(/^(?:(?:start|open|begin) (?:my|the) day|let'?s start the day|morning briefing)$/.test(q))return {type:'briefing'};
+    if(/^(?:what can you (?:see|access|read)(?: right now| now)?|what (?:are you|is talby) (?:using|watching|seeing)(?: right now| now)?|what do you have access to|privacy check|show (?:me )?(?:your |the )?privacy glass)$/.test(q))return {type:'help',topic:'privacy-glass'};
+    if(/^(?:what (?:did|have) you (?:send|sent|upload(?:ed)?)(?: online| to the cloud| to the internet)?(?: this week| today)?|privacy report|what (?:left|has left) my (?:pc|computer)|did anything (?:leave|go off) my (?:pc|computer)|how much (?:stays|stayed) on (?:my|this) (?:pc|computer))$/.test(q))return {type:'help',topic:'kept-local'};
+    if(/^(?:why did you (?:say|answer|do) (?:that|this|it)|how did you (?:get|work out|come up with) (?:that|this)|where did (?:that|this) (?:answer )?come from|show (?:me )?your working)$/.test(q))return {type:'help',topic:'why-answer'};
+    if(/^(?:what did you get wrong(?: this week| today| lately)?|what have you learned(?: this week| lately)?|(?:show )?your mistakes(?: this week)?|learning log)$/.test(q))return {type:'help',topic:'learning-log'};
+  }
+  // "How did you know?": Talby names the signal behind anything personal it said (authentic Talby, rule 2).
+  if(/^(?:how (?:did|do) you know(?: (?:that|this|about (?:that|this|it)))?|why (?:did|do) you (?:show|mention|suggest) (?:that|this)|what (?:do you|did you) know about me|what have you (?:noticed|learned) about me)$/.test(subject.replace(/[?.!]+$/,"")))
+    return {type:'help',topic:'how-i-knew'};
   const browserCommand=parseBrowserCommand(clean,WEBSITES);if(browserCommand)return browserCommand.type==='clarify'?browserCommand:validateBrowserStep(browserCommand);
   const folderCommand=parseFolderCommand(clean);if(folderCommand)return folderCommand.type==='clarify'?folderCommand:validateFolderStep(folderCommand);
   // "Research A and B, compare them, and prepare a document": several steps into one file.
   const streams=parseWorkstreams(clean);if(streams)return streams;
   const deliverable=parseDeliverable(clean);if(deliverable)return deliverable.type==='clarify'?deliverable:deliverable.type==='deliverable'?validateDeliverable(deliverable):validateFileStep(deliverable);
+  const review=parseProjectReview(clean);if(review)return validateProjectReview(review);
   const docAsk=parseDocumentAsk(clean);if(docAsk)return docAsk.type==='clarify'?docAsk:validateDocumentAsk(docAsk);
   // "Find my saved design references" searches bookmarks before files.
   const historySearch=parseHistorySearch(clean);if(historySearch)return validateHistorySearchStep(historySearch);
@@ -238,19 +329,25 @@ function parseIntent(raw) {
   if(note){const text=clean.slice(note[0].length).trim();return text?{type:'note',text}:{type:'clarify',message:'What would you like to save in your note?',clarification:{kind:'note'}};}
   // Pause, resume or add time to a running timer or alarm: "pause the timer", "add 5 minutes to my timer".
   const timerControl=parseTimerControl(durationNumbers(s));if(timerControl)return timerControl;
-  if(/^(cancel|stop|delete|remove|clear|ακυρωσε|σβησε|σταματα)\s+(?:(all|all my|all the|the|my|last|ολα τα|το|τα|το τελευταιο)\s+)?(?:timers?|χρονομετρα|χρονομετρο)$/.test(s))return {type:'timer-cancel',all:/\ball\b|ολα/.test(s)};
+  if(/^(cancel|stop|delete|remove|clear|turn off|switch off|dismiss|silence|end|ακυρωσε|σβησε|σταματα)\s+(?:(all|all my|all the|the|my|last|ολα τα|το|τα|το τελευταιο)\s+)?(?:timers?|χρονομετρα|χρονομετρο)$/.test(s))return {type:'timer-cancel',all:/\ball\b|ολα/.test(s)};
+  // "Cancel all reminders" leaves a running cooking timer alone.
+  if(/^(?:cancel|delete|remove|clear|dismiss)\s+(?:(all|all my|all the|the|my|that|this)\s+)?reminders?$/.test(s))return {type:'timer-cancel',all:/\ball\b/.test(s),reminder:true};
   // "Cancel my alarm" touches only alarms, never a cooking timer that is also running.
   if(/^(?:cancel|delete|remove|clear|turn off|switch off|disable|stop|dismiss|silence)\s+(?:(?:all|the|my|all my|all the|tomorrow's|the morning|this|that)\s+)?(?:alarms?|wake[- ]?up(?: alarms?| calls?)?)(?: for tomorrow)?$|^(?:ακυρωσε|σβησε|κλεισε)\s+(?:(?:ολα )?(?:το|τα) )?ξυπνητηρια?$/.test(s))return {type:'timer-cancel',all:/\ball\b|alarms\b|ολα|ξυπνητηρια/.test(s),alarm:true};
   // One-off reminders are timers with a label, so asking for them lists the timers.
   if(/^(?:show|list|check|read)(?: me)?(?: all)?(?: my| the| all my)? (?:upcoming |active )?reminders$|^what(?: are|'re)(?: all)?(?: my| the)? (?:upcoming |active )?reminders$|^what reminders (?:do i have|are set|have i set)(?: today| for today)?$|^(?:do i have|have i set) any reminders(?: set)?$/.test(s))return {type:'timer-list'};
   if(/^(?:what|which|show|list|show me|check)(?: are)?(?: my| the)? alarms?(?: do i have| are set| have i set)?$|^(?:do i have|have i set|is there) (?:an? |any )?alarms?(?: set)?(?: for tomorrow)?$/.test(s))return {type:'timer-list'};
   const speech=parseSpeechCommand(s);if(speech)return validateSpeechStep(speech);
+  if(/^(?:unmute|turn on|switch on|enable)(?: the| my)? (?:microphone|mic)$/.test(s))return {type:'listen'};
   if(/^(?:(?:please |ok(?:ay)? )?start listening|listen to me|(?:i want to|let me) (?:speak|talk)|ξεκινα να ακους|ακουσε με|ακου με)$/.test(s))return {type:'listen'};
   if(/^(?:mute|turn off|disable|stop)(?: the| my)? (?:microphone|mic|voice|listening)$|^(?:κλεισε|απενεργοποιησε)(?: το)? μικροφωνο$/.test(s))return {type:'mic-off'};
   const extra=parseEverydayExtras(s,{durationNumbers});if(extra)return extra.type==='clarify'?extra:extra.type==='system'?extra:validateEverydayStep(extra);
+  const keys=parseKeyCommand(s);if(keys)return keys.type==='clarify'?keys:validateKeyStep(keys);
+  const numbers=parseNumbersCommand(s);if(numbers)return validateNumbersStep(numbers);
+  const click=parseClickCommand(s);if(click)return validateClickStep(click);
   // "Wake me up in an hour" is a reminder with a duration, not a clock alarm.
   // "Show me my pictures": a standard folder, only with "my" so "show me pictures of cats" stays a question.
-  const showFolder=clean.match(/^(?:show|take)\s+me\s+(?:to\s+)?(my\s+(?:pictures|photos|downloads|documents|music|videos|desktop)(?:\s+folder)?)[.!]?$/i)||clean.match(/^(?:δε[ιί]ξε|δε[ιί]ξ)\s+μου\s+(τις\s+(?:φωτογραφ[ιί]ες|λ[ηή]ψεις)\s+μου|τα\s+(?:[εέ]γγραφ[αά]|βιντε[οό])\s+μου)$/i);
+  const showFolder=clean.match(/^(?:show|take)\s+(?:me\s+)?(?:to\s+)?(my\s+(?:pictures|photos|downloads|documents|music|videos|desktop)(?:\s+folder)?)[.!]?$/i)||clean.match(/^(?:δε[ιί]ξε|δε[ιί]ξ)\s+μου\s+(τις\s+(?:φωτογραφ[ιί]ες|λ[ηή]ψεις)\s+μου|τα\s+(?:[εέ]γγραφ[αά]|βιντε[οό])\s+μου)$/i);
   if(showFolder){const named=showFolder[1].normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\bphotos\b/,'pictures').replace(/φωτογραφιες/,'εικονες');const folder=knownFolder(named);if(folder)return {type:'known-folder',folder};}
   // "Μπες στο YouTube", "πήγαινε στο google.com": a site or address opens; an app name stays a window switch.
   const goGreek=s.match(/^(?:μπες|μπειτε|πηγαινε|πανε|παμε) (?:στο|στην|στη|στον) (.{1,80})$/);
@@ -267,16 +364,16 @@ function parseIntent(raw) {
   if(newDoc){const kind=newDoc[2],app=newDoc[3]||newDoc[1]||(/sheet/.test(kind)?'excel':/doc/.test(kind)?'word':'powerpoint');if(!(app==='word'&&/sheet|deck|presentation/.test(kind))&&!(app==='excel'&&/doc|deck|presentation/.test(kind)))return {type:'app',target:app};}
   // Opening a web page in the default browser is a new tab, so "open a new tab" opens Google in one.
   if(/^(?:open|start|create|make|give me)?\s*(?:a |another )?new (?:browser )?tab(?: in (?:my |the )?browser)?$|^ανοιξε (?:μια )?(?:νεα|καινουρια|καινουργια) καρτελα$/.test(s))return {type:'website',target:'google',url:WEBSITES.google};
-  if(/^(?:check|show|open|see)(?: me)? my calendar$|^(?:what's|what is) on my calendar$/.test(s))return {type:'website',target:'calendar',url:WEBSITES.calendar};
+  {const ics=require('./ics-calendar.cjs'),cal=ics.parseCalendarCommand(s)||ics.parseAddEvent(durationNumbers(s),new Date(),clean);if(cal)return cal;}
   if(/^(?:open|show me|launch) (?:the |my )?(?:file manager|files|windows explorer)$|^ανοιξε (?:τα αρχεια μου|την εξερευνηση αρχειων)$/.test(s))return {type:'app',target:'explorer'};
   if(/^(?:open|check|show me|go to) (?:my )?(?:email|e-mail|mail|inbox)$|^(?:start|open) (?:a )?new (?:email|e-mail|mail)$|^new (?:email|e-mail)$/.test(s))return {type:'start-app',name:'email'};
   const systemControl=parseSystemCommand(durationNumbers(s));if(systemControl)return systemControl;
   const everyday=parseStopwatch(s)||parseFocus(durationNumbers(s))||parseMultipleTimers(durationNumbers(s));if(everyday)return everyday;
   const windowCommand=parseWindowCommand(s);if(windowCommand)return windowCommand.type==='clarify'?windowCommand:windowCommand.type==='desktop-position'?validateDesktopStep(windowCommand):validateWindowStep(windowCommand);
   if(/^ποσος (?:χρονος|ωρα) (?:εμεινε|μενει|απομενει)(?: (?:στο|στα) (?:χρονομετρο|χρονομετρα))?$|^ποση ωρα εμεινε$/.test(s))return {type:'timer-list'};
-  if(/^(?:show|list)(?: me)?(?: my| the| all| active| all my)? (?:active )?(?:timers|reminders and timers|timers and reminders)$|^what(?: are|'re)(?: my| the) (?:active )?timers$|^(?:what timers|how much time)(?:.*)$|^how long(?: is| 's)? left(?: on| for| in)?(?: my| the)? (?:timers?|countdown)$|^(?:check|how's|how is)(?: my| the) timers?$|^(?:δειξε|ποια ειναι)(?: τα)? χρονομετρα$/.test(s))return {type:'timer-list'};
+  if(/^(?:show|list)(?: me)?(?: my| the| all| active| all my)? (?:active )?(?:timers|reminders and timers|timers and reminders)$|^what(?: are|'re)(?: my| the) (?:active )?timers$|^(?:what timers|how much time)(?:.*)$|^how long until (?:my |the )?(?:timer|alarm|reminder)(?: is)? (?:done|up|finished|over|goes off|ends)$|^how long(?: is| 's)? left(?: on| for| in)?(?: my| the)? (?:timers?|countdown)$|^(?:check|how's|how is)(?: my| the) timers?$|^(?:δειξε|ποια ειναι)(?: τα)? χρονομετρα$/.test(s))return {type:'timer-list'};
   if(/^(?:(?:cancel|stop)(?: (?:this|the|current|my) (?:task|request|action|workflow)| (?:it|that|this|everything|now))?|(?:ακυρωσε|σταματα)(?: (?:το|την) (?:εργασια|ενεργεια|αιτημα))?)$/.test(s)||/^(?:never ?mind|forget (?:it|that)|scratch that|(?:wait|hold on|no)[,.!]? (?:stop|cancel)(?: (?:it|that))?|stop[,.!]? (?:wait|stop)|ακυρο|ασ ?το|αστο|ξεχνα το|(?:περιμενε|οχι)[,]? (?:σταματα|ακυρωσε))$/.test(s.replace(/[.!]+$/,'').replace(/['’]/g,' ').replace(/\s+/g,' ').trim()))return {type:'cancel'};
-  if(/^(?:help|help me|βοηθεια|what can you do|what else can you do|what are you able to do|τι μπορεις(?: να κανεις)?)(?:\s+(?:talby|for me|here|now))?[;;]?$|^(?:what can you do|τι μπορεις να κανεις)(?![\p{L}])/u.test(s)) return {type:'help'};
+  if(/^(?:help|help me|βοηθεια|what can you do|what else can you do|what are you able to do|what can i (?:say|ask|do here)|what (?:commands|things) can i (?:say|use)|what do i say|how do i use (?:you|talby)|τι μπορεις(?: να κανεις)?)(?:\s+(?:talby|for me|here|now))?[;;]?$|^(?:what can you do|τι μπορεις να κανεις)(?![\p{L}])/u.test(s)) return {type:'help'};
   // "In ten minutes remind me to call mom": the duration first, as people often say it.
   const durationFirst=clean.match(/^in\s+(.{1,40}?),?\s+remind me\s+(?:to|about)\s+(.{1,200})$/i);
   if(durationFirst){const timer=parseIntent('Remind me in '+durationFirst[1]+' to '+durationFirst[2]);if(timer.type==='timer')return timer;}
@@ -312,6 +409,8 @@ function parseIntent(raw) {
   if(/^(?:(?:create|make|generate|save|give)(?: me)?(?: a| the| my)?)?\s*(?:pdf(?: report)?|report as pdf)(?: (?:from|of|for) (?:this|my|the|selected|attached)(?: selected| attached)? (?:file|data|table|conversation))?$|^(?:φτιαξε|κανε|δημιουργησε|αποθηκευσε)(?: μου)?(?: μια| ενα)?(?: αναφορα)? pdf$/.test(s))return {type:'report'};
   if(/^(?:export|save|download)(?: the| my| this)? (?:conversation|chat)(?: as markdown)?$|^εξαγωγη συνομιλιας$|^(?:αποθηκευσε|εξαγε)(?: μου)? (?:τη|την) συνομιλια$/.test(s))return {type:'export'};
   if(/^(?:mute|turn off|disable)(?: the| my)? (?:microphone|voice)$|^(?:κλεισε|απενεργοποιησε)(?: το)? μικροφωνο$/.test(s))return {type:'mic-off'};
+  // News, prices, scores, exchange rates and traffic change by the hour: a live search, never stale model memory.
+  const live=parseLiveData(clean);if(live)return live;
   const search=clean.match(/^(?:search(?: the web)? for|look up|find on the web|google(?: search)?(?: for)?(?=\s+\S)(?!\s+(?:it|that|this|me|is|was|are|were|has|had|does|did|will|can|could|should|would|makes?|made|owns?|bought|says?|said|announced|chrome|calendar|maps|docs|drive|sheets|translate|play|home|photos|meet|pixel)\b)|αναζ[ηή]τησε|ψ[αά]ξε(?: για)?)\s+(.+)$/i);if(search)return {type:'search',query:search[1].slice(0,1000)};
   const launch=s.match(openTarget);
   if(launch)return parseOpenTarget(s.slice(launch[0].length))||(/^(?:open|launch|ανοιξε)\s/.test(launch[0])?openAnything(s.slice(launch[0].length)):null)||
@@ -356,10 +455,16 @@ function validatePlanStep(step) {
   const appSearchStep=validateAppSearch(step);if(appSearchStep)return appSearchStep;
   const scheduleStep=validateScheduleStep(step);if(scheduleStep)return scheduleStep;
   const clipHistoryStep=validateClipHistoryStep(step);if(clipHistoryStep)return clipHistoryStep;
-  if(step.type==='timer' && Number.isFinite(step.seconds) && step.seconds>=1 && step.seconds<=86400){if(step.label!==undefined&&(typeof step.label!=='string'||step.label.length>240))throw new Error('Invalid reminder text.');return {type:'timer',seconds:step.seconds,...(step.label?{label:step.label}:{})};}
+  if(step.type==='timer' && Number.isFinite(step.seconds) && step.seconds>=1 && step.seconds<=(step.label?608400:86400)){if(step.label!==undefined&&(typeof step.label!=='string'||step.label.length>240))throw new Error('Invalid reminder text.');return {type:'timer',seconds:step.seconds,...(step.label?{label:step.label}:{})};}
   if(step.type==='website' && Object.hasOwn(WEBSITES,step.target) && (step.browser===undefined || step.browser==='chrome')) return {type:'website',target:step.target,url:WEBSITES[step.target],...(step.browser?{browser:step.browser}:{})};
   if(step.type==='app' && Object.hasOwn(appNames,step.target)) return {type:'app',target:step.target};
   const everydayStep=validateEverydayStep(step);if(everydayStep)return everydayStep;
+  const keyStep=validateKeyStep(step);if(keyStep)return keyStep;
+  const clickStep=validateClickStep(step);if(clickStep)return clickStep;
+  const numbersStep=validateNumbersStep(step);if(numbersStep)return numbersStep;
+  const undoStep=validateUndoStep(step);if(undoStep)return undoStep;
+  const calendarStep=require('./ics-calendar.cjs').validateCalendarStep(step);if(calendarStep)return calendarStep;
+  const dictionaryStep=validateDictionaryStep(step);if(dictionaryStep)return dictionaryStep;
   if(step.type==='address'&&typeof step.host==='string'){const a=webAddress(step.url||'');if(!a||a.host!==step.host||Object.keys(step).some(k=>!['type','host','url'].includes(k)))throw new Error('This web address is not valid.');return {type:'address',host:a.host,url:a.url};}
   if(step.type==='known-folder'&&Object.hasOwn(KNOWN_FOLDERS,step.folder)&&Object.keys(step).length===2)return {type:'known-folder',folder:step.folder};
   if(step.type==='start-app'&&typeof step.name==='string'&&plausibleAppName(step.name)&&Object.keys(step).length===2)return {type:'start-app',name:step.name.trim().slice(0,40)};
@@ -367,7 +472,7 @@ function validatePlanStep(step) {
   if(step.type==='spotify-find'&&typeof step.play==='boolean')return {type:step.type,query:spotifyQuery(step.query),play:step.play};
   if(step.type==='note' && typeof step.text==='string' && step.text.length>0 && step.text.length<=40000) return {type:'note',text:step.text};
   if(['file','analyze','report','export','timer-list','mic-off'].includes(step.type))return {type:step.type};
-  if(step.type==='timer-cancel'&&typeof step.all==='boolean'&&(step.alarm===undefined||typeof step.alarm==='boolean'))return {type:step.type,all:step.all,...(step.alarm?{alarm:true}:{})};
+  if(step.type==='timer-cancel'&&typeof step.all==='boolean'&&(step.alarm===undefined||typeof step.alarm==='boolean')&&(step.reminder===undefined||typeof step.reminder==='boolean')&&!(step.alarm&&step.reminder))return {type:step.type,all:step.all,...(step.alarm?{alarm:true}:{}),...(step.reminder?{reminder:true}:{})};
   if(step.type==='timer-control'&&['pause','resume','extend'].includes(step.op)&&Object.keys(step).every(k=>['type','op','minutes'].includes(k))&&(step.op==='extend'?Number.isInteger(step.minutes)&&step.minutes>=1&&step.minutes<=240:step.minutes===undefined))return step.op==='extend'?{type:step.type,op:'extend',minutes:step.minutes}:{type:step.type,op:step.op};
   if(step.type==='stopwatch'&&STOPWATCH_OPS.includes(step.op)&&Object.keys(step).length===2)return {type:'stopwatch',op:step.op};
   if(step.type==='search'&&typeof step.query==='string'&&step.query.trim()&&step.query.length<=1000&&
@@ -375,4 +480,4 @@ function validatePlanStep(step) {
     (step.lucky===undefined||step.lucky===true&&step.browser!=='talby-chrome'&&step.query.length<=500&&canOpenTop(step.site)))return {type:'search',query:step.query,...(step.site?{site:step.site}:{}),...(step.browser?{browser:step.browser}:{}),...(step.lucky?{lucky:true}:{})};
   throw new Error('This action is outside Talby’s supported tools.');
 }
-module.exports={WEBSITES,appNames,durationNumbers,durationFragment,parseOpenTarget,parseAppList,normalize,parseIntent,resolveSpotifyFollowup,validatePlanStep};
+module.exports={isSelfCorrected,WEBSITES,appNames,durationNumbers,durationFragment,parseOpenTarget,parseAppList,normalize,parseIntent,resolveSpotifyFollowup,validatePlanStep};

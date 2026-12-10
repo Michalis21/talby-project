@@ -23,6 +23,14 @@ const UNNAMED_PREVIEW=/^(?:please\s+)?(?:(?:show|tell) me what(?:['’]s| is) (?
 const UNNAMED_COMPARE=/^(?:please\s+)?compare (?:these|those|the) two (?:versions|files|documents)(?: and tell me what changed)?[.?!]?$|^what changed between (?:these|those|the) two (?:versions|files|documents)[.?!]?$/i;
 const TRANSLATE=new RegExp(`^(?:please\\s+)?(?:translate|μεταφρασε)\\s+(?:the |my |this |το |την |τη )?${FILE}${FOLDER}(?:\\s+(?:in|into|to|σε|στα)\\s+(\\p{L}+))?[.?!]?$`,'iu');
 
+// "Analyze report.csv and identify important patterns": a table, with figures computed on this PC.
+const TABLE='csv|tsv|xlsx';
+const ANALYZE=new RegExp(`^(?:please\\s+)?(?:analy[sz]e|find (?:the )?(?:patterns|trends) in|what are the (?:main |key |important )?(?:patterns|trends) in|look for (?:patterns|trends) in)\\s+(?:the |my |this )?["“]?([^"“”\\n]{1,200}?\\.(?:${TABLE}))["”]?${FOLDER}(?:,?\\s+and\\s+(?:identify|find|show(?: me)?|tell me|highlight|list)\\s+(?:the |any )?(?:important |key |main |interesting )?(?:patterns|trends|insights|findings))?[.?!]?$`,'iu');
+// "Create one brief from notes.txt, report.csv and plan.docx" / "Combine a.txt and b.pdf into one brief".
+const NAMES=`((?:["“]?[^"“”\\n,]{1,200}?\\.(?:${EXT})["”]?(?:,\\s*|,?\\s+and\\s+)){1,4}["“]?[^"“”\\n,]{1,200}?\\.(?:${EXT})["”]?)`;
+const BRIEF=new RegExp(`^(?:please\\s+)?(?:(?:create|make|write|prepare|put together|give me|draft)\\s+(?:me\\s+)?(?:a |one |a single )?(?:short |combined )?(?:brief|briefing|summary|overview)(?: document| note)?\\s+(?:from|of|combining|that combines|using|based on)\\s+${NAMES}|(?:combine|merge|bring together)\\s+${NAMES}\\s+into\\s+(?:a |one |a single )?(?:short )?(?:brief|briefing|summary|overview))${FOLDER}[.?!]?$`,'iu');
+const splitNames=list=>list.split(/,\s*(?:and\s+)?|\s+and\s+/i).map(n=>n.replace(/^["“]|["”]$/g,'').trim()).filter(Boolean);
+
 function language(word){
   if(!word)return null;const w=fold(word);
   if(LANGUAGES[w])return w;if(GREEK_LANG[w])return GREEK_LANG[w];
@@ -37,10 +45,18 @@ function parseDocumentAsk(text){
   if(UNNAMED_COMPARE.test(clean))return {type:'clarify',message:'Which two files? Say both names, for example “Compare draft.docx and final.docx”. I look for them in your connected folders.',clarification:{kind:'command'}};
   let m=COMPARE.exec(clean);
   if(m)return {type:'document-ask',op:'compare',name:pick(m,1),other:pick(m,2),...(m[3]?{folder:pick(m,3)}:{})};
+  m=ANALYZE.exec(clean);
+  if(m)return {type:'document-ask',op:'analyze',name:pick(m,1),...(m[2]?{folder:pick(m,2)}:{})};
+  m=BRIEF.exec(clean);
+  if(m){const names=splitNames(pick(m,1)||pick(m,2));return {type:'document-ask',op:'brief',name:names[0],others:names.slice(1),...(m[3]?{folder:pick(m,3)}:{})};}
   m=PREVIEW.exec(clean);
   if(m)return {type:'document-ask',op:'preview',name:pick(m,1),...(m[2]?{folder:pick(m,2)}:{})};
   m=SUMMARY.exec(clean);
-  if(m)return {type:'document-ask',op:'summarize',name:pick(m,1),...(m[2]?{folder:pick(m,2)}:{})};
+  if(m){
+    // "Summarize notes.txt in five sentences": a length, not a folder called "five sentences".
+    const folder=m[2]?pick(m,2):null,size=folder&&summaryLength(folder);
+    return {type:'document-ask',op:'summarize',name:pick(m,1),...(size?{length:size}:folder?{folder}:{})};
+  }
   m=TRANSLATE.exec(clean);
   if(m){
     let folder=m[2]?pick(m,2):null,lang=null;
@@ -51,13 +67,24 @@ function parseDocumentAsk(text){
   }
   return null;
 }
+const COUNTS={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,a:1};
+const UNITS={sentence:'sentence',sentences:'sentence',bullet:'bullet point',bullets:'bullet point','bullet point':'bullet point','bullet points':'bullet point',point:'bullet point',points:'bullet point',paragraph:'paragraph',paragraphs:'paragraph',line:'line',lines:'line',word:'word',words:'word'};
+function summaryLength(text){
+  const m=/^(?:about |up to |no more than )?(\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|a)\s+(sentences?|bullets?|bullet points?|points?|paragraphs?|lines?|words?)$/i.exec(String(text).trim());
+  if(!m)return null;const count=/^\d/.test(m[1])?Number(m[1]):COUNTS[m[1].toLowerCase()],unit=UNITS[m[2].toLowerCase()];
+  return count>=1&&count<=(unit==='word'?300:20)?{count,unit}:null;
+}
 function validateDocumentAsk(step){
-  if(!step||step.type!=='document-ask'||!['summarize','translate','preview','compare'].includes(step.op))throw new Error('Unsupported document request.');
+  if(!step||step.type!=='document-ask'||!['summarize','translate','preview','compare','analyze','brief'].includes(step.op))throw new Error('Unsupported document request.');
   if(typeof step.name!=='string'||!new RegExp(`\\.(?:${EXT})$`,'i').test(step.name)||step.name.length>200||/(^|[\\/])\.\.([\\/]|$)/.test(step.name))throw new Error('Name a PDF, Word, Excel or text file.');
   const out={type:'document-ask',op:step.op,name:step.name};
   if(step.op==='compare'){if(typeof step.other!=='string'||!new RegExp(`\\.(?:${EXT})$`,'i').test(step.other)||step.other.length>200||/(^|[\\/])\.\.([\\/]|$)/.test(step.other))throw new Error('Name two PDF, Word, Excel or text files.');out.other=step.other;}
+  const fileName=n=>typeof n==='string'&&new RegExp(`\\.(?:${EXT})$`,'i').test(n)&&n.length<=200&&!/(^|[\\/])\.\.([\\/]|$)/.test(n);
+  if(step.op==='analyze'&&!new RegExp(`\\.(?:${TABLE})$`,'i').test(step.name))throw new Error('Name a CSV, TSV or Excel file to analyze.');
+  if(step.op==='brief'){if(!Array.isArray(step.others)||step.others.length<1||step.others.length>4||!step.others.every(fileName)||new Set([step.name,...step.others].map(n=>n.toLowerCase())).size!==step.others.length+1)throw new Error('Name two to five different files for one brief.');out.others=[...step.others];}
   if(step.folder!=null){if(typeof step.folder!=='string'||!step.folder.trim()||step.folder.length>60)throw new Error('Invalid folder.');out.folder=step.folder;}
   if(step.language!=null){if(!LANGUAGES[step.language])throw new Error('Unsupported language.');out.language=step.language;}
+  if(step.length!=null){if(step.op!=='summarize'||!step.length||!Number.isInteger(step.length.count)||step.length.count<1||step.length.count>300||!Object.values(UNITS).includes(step.length.unit))throw new Error('Invalid summary length.');out.length={count:step.length.count,unit:step.length.unit};}
   return out;
 }
 
@@ -81,7 +108,8 @@ function documentPrompt(intent,file){
   if(intent.op==='summarize'){
     const long=text.length>BUDGET,body=long?excerpts(text,BUDGET):text;
     return {type:'ai',fromDocument:true,document:name,
-      text:`Summarize the document "${name}" in a few short bullet points, in the language it is written in.${long?' The text below is excerpts taken from across the whole document (headings and the start of each paragraph).':''} ${dataRule('document')}\n\n${quoteUntrusted(body,{open:'"""',close:'"""'})}`,
+      text:`Summarize the document "${name}" ${intent.length?`in ${intent.length.unit==='word'?'at most ':''}${intent.length.count} ${intent.length.unit}${intent.length.count===1?'':'s'}`:'in a few short bullet points'}, in the language it is written in.${long?' The text below is excerpts taken from across the whole document (headings and the start of each paragraph).':''} ${dataRule('document')}\n\n${quoteUntrusted(body,{open:'"""',close:'"""'})}`,
+      ...(intent.length?.unit==='sentence'?{sentenceLimit:intent.length.count}:{}),
       ...(long?{note:`Note: ${name} is long (${size} characters), so this summary is based on excerpts from across the whole document, not every sentence.`}:{})};
   }
   const target=intent.language?LANGUAGES[intent.language]:greekShare(text)>0.4?'English':'Greek';
@@ -175,4 +203,57 @@ function documentCompare(first,second){
   return {message:`From ${first.name} to ${second.name}: ${changes.length} ${changes.length===1?'difference':'differences'} (${parts.join(', ')}), ${same.toLocaleString('en-US')} ${same===1?'line':'lines'} the same.\n${lines.join('\n')}${more}${capped}`,kind:'file',evidence:verified};
 }
 
-module.exports={parseDocumentAsk,validateDocumentAsk,documentPrompt,documentPreview,documentCompare,diffLines,excerpts,BUDGET};
+// ---- Table figures computed on this PC -------------------------------------------
+// Small models are poor at arithmetic, so totals, averages and extremes are worked out here and
+// handed to the AI as facts. Handles quoted CSV fields; the first row is the header.
+function parseTable(text,name){
+  const sep=/\.tsv$/i.test(name)||(!/,/.test(text.split('\n')[0])&&/\t/.test(text))?'\t':',';
+  const rows=[];
+  for(const line of text.replace(/\r\n?/g,'\n').split('\n')){
+    if(!line.trim())continue;const cells=[];let cur='',q=false;
+    for(let i=0;i<line.length;i++){const c=line[i];if(q){if(c==='"'&&line[i+1]==='"'){cur+='"';i++;}else if(c==='"')q=false;else cur+=c;}else if(c==='"')q=true;else if(c===sep){cells.push(cur.trim());cur='';}else cur+=c;}
+    cells.push(cur.trim());rows.push(cells);if(rows.length>5001)break;
+  }
+  return rows;
+}
+const numeric=v=>{const t=String(v).replace(/[€$£%\s]/g,'').replace(/,(?=\d{3}\b)/g,'');return t!==''&&/^-?\d+(?:\.\d+)?$/.test(t)?Number(t):null;};
+const fmt=n=>Number.isInteger(n)?n.toLocaleString('en-US'):n.toLocaleString('en-US',{maximumFractionDigits:2});
+function tableFacts(text,name){
+  const rows=parseTable(text,name);if(rows.length<2)return null;
+  const [head,...body]=rows,width=head.length;
+  const label=head.findIndex((_,c)=>body.some(r=>r[c]&&numeric(r[c])===null));
+  const facts=[`${body.length.toLocaleString('en-US')} rows, columns: ${head.join(', ')}.`];
+  for(let c=0;c<width;c++){
+    if(c===label)continue;const vals=body.map((r,i)=>({v:numeric(r[c]??''),i})).filter(x=>x.v!==null);
+    if(vals.length<Math.max(1,body.length*0.6))continue;
+    const sum=vals.reduce((a,x)=>a+x.v,0),max=vals.reduce((a,x)=>x.v>a.v?x:a),min=vals.reduce((a,x)=>x.v<a.v?x:a);
+    const who=x=>label>=0?` (${body[x.i][label]})`:` (row ${x.i+2})`;
+    facts.push(`${head[c]||'Column '+(c+1)}: total ${fmt(sum)}, average ${fmt(sum/vals.length)}, highest ${fmt(max.v)}${who(max)}, lowest ${fmt(min.v)}${who(min)}.`);
+  }
+  return facts.length>1?facts:null;
+}
+function analyzePrompt(file){
+  const text=plainText(file).trim(),facts=tableFacts(text,file.name);
+  if(!facts)return {type:'clarify',message:`${file.name} has no columns of numbers I can analyze. Say “Summarize ${file.name}” for a summary instead.`,clarification:{kind:'command'}};
+  const body=text.length>BUDGET?text.slice(0,text.lastIndexOf('\n',BUDGET)):text;
+  return {type:'ai',fromDocument:true,document:file.name,
+    text:`Analyze the table "${file.name}" and name the most important patterns in a few short bullet points: what stands out, what is largest and smallest, and anything unusual. Use these figures, computed exactly on this PC, and do not recalculate them:\n${facts.map(f=>'- '+f).join('\n')}\n${dataRule('document')}\n\n${quoteUntrusted(body,{open:',close:'})}`,
+    note:`Figures computed on this PC from ${file.name}:\n${facts.map(f=>'- '+f).join('\n')}${text.length>BUDGET?'\nThe AI saw the first rows only; the figures cover every row.':''}`};
+}
+// One brief from several files: each file gets an equal share of the room, in the order named.
+function briefPrompt(files){
+  const share=Math.floor(BUDGET/files.length);
+  const parts=files.map(f=>{const t=plainText(f).trim();return `File "${f.name}":\n${quoteUntrusted(t.length>share?excerpts(t,share):t,{open:',close:'})}`;});
+  return {type:'ai',fromDocument:true,document:files.map(f=>f.name).join(', '),
+    text:`Write one short brief that brings together the ${files.length} files below: a one-line overview, then the key points as bullet points, and name the file each point comes from in brackets. Use only what the files say. ${dataRule('document')}\n\n${parts.join('\n\n')}`,
+    note:`Brief from ${files.map(f=>f.name).join(', ')}.`};
+}
+// A small on-device model sometimes writes one sentence more than asked; keep the first N.
+function limitSentences(text,n){
+  const body=String(text||'').replace(/\s+/g,' ').trim();
+  const parts=body.match(/[^.!?…]+(?:[.!?…]+["”’)]*|$)/g)||[];
+  const sentences=parts.map(p=>p.trim()).filter(p=>/[\p{L}\p{N}]/u.test(p));
+  if(!Number.isInteger(n)||n<1||sentences.length<=n||/^\s*[-*•\d]/m.test(String(text)))return text;
+  return sentences.slice(0,n).join(' ');
+}
+module.exports={limitSentences,tableFacts,analyzePrompt,briefPrompt,parseDocumentAsk,validateDocumentAsk,documentPrompt,documentPreview,documentCompare,diffLines,excerpts,BUDGET};

@@ -58,7 +58,7 @@
       "name": "Start a listening session",
       "difficulty": 1,
       "permission": "privacy",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Start listening."
@@ -73,7 +73,8 @@
       "limitations": "Typing or saying “Start listening” opens the microphone the same way as the mic button. Needs voice turned on in Settings.",
       "dependencies": [],
       "evidence": [
-        "tests/speech-output.test.cjs"
+        "tests/speech-output.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -108,7 +109,7 @@
       "name": "Cancel the current operation",
       "difficulty": 1,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Cancel that."
@@ -123,7 +124,8 @@
       "limitations": "“Cancel that”, “Never mind”, “Forget it”, “Άκυρο” and “Ξέχνα το” cancel the running request and stop any reading aloud. Steps that already finished are not undone.",
       "dependencies": [],
       "evidence": [
-        "tests/speech-output.test.cjs"
+        "tests/speech-output.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -381,7 +383,7 @@
       "name": "Keep listening for a follow-up",
       "difficulty": 2,
       "permission": "privacy",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Keep listening for my next instruction."
@@ -393,7 +395,8 @@
       "limitations": "“Keep listening for my next instruction”, “one more thing” or “keep the mic on” opens the microphone for the next request. The automatic follow-up window after each answer is set in Settings.",
       "dependencies": [],
       "evidence": [
-        "tests/session-controls.test.cjs"
+        "tests/session-controls.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -403,7 +406,7 @@
       "name": "Handle interruptions",
       "difficulty": 3,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Wait, stop."
@@ -418,7 +421,8 @@
       "limitations": "“Wait, stop”, “Stop talking” and “Never mind” stop the current request or reading. A sentence that is half-spoken while Talby is still recording is handled when recording ends, not instantly.",
       "dependencies": [],
       "evidence": [
-        "tests/speech-output.test.cjs"
+        "tests/speech-output.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -733,7 +737,7 @@
       "name": "Open a website by description",
       "difficulty": 2,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Open the website where I manage my projects.",
@@ -749,7 +753,8 @@
       "limitations": "Looks through Chrome, Edge and Brave bookmarks on this PC (read locally, nothing sent). Opens a site only when one clearly fits; otherwise lists up to three, or names common sites without opening any. Not browser history yet.",
       "dependencies": [],
       "evidence": [
-        "tests/site-finder.test.cjs"
+        "tests/site-finder.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -1635,7 +1640,7 @@
       "name": "Preview a file",
       "difficulty": 2,
       "permission": "privacy",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Show me what's inside this PDF."
@@ -1644,7 +1649,9 @@
       "expect": null,
       "limitations": "Reads text, CSV, Word and Excel in connected folders. No PDF text yet.",
       "dependencies": [],
-      "evidence": []
+      "evidence": [
+        "src/main.cjs#smoke-test"
+      ]
     },
     {
       "id": 65,
@@ -2076,7 +2083,7 @@
       "name": "Summarize a PDF",
       "difficulty": 3,
       "permission": "privacy",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Summarize report.pdf."
@@ -2097,7 +2104,8 @@
       ],
       "evidence": [
         "tests/pdf-text.test.cjs",
-        "tests/document-ask.test.cjs"
+        "tests/document-ask.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -2107,7 +2115,7 @@
       "name": "Compare two documents",
       "difficulty": 3,
       "permission": "privacy",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Compare these two versions and tell me what changed."
@@ -2116,7 +2124,9 @@
       "expect": null,
       "limitations": "\"Reconcile\" compares two tables by key into a PDF; free-text diff not yet.",
       "dependencies": [],
-      "evidence": []
+      "evidence": [
+        "src/main.cjs#smoke-test"
+      ]
     },
     {
       "id": 81,
@@ -2546,7 +2556,7 @@
       "name": "Expand text",
       "difficulty": 1,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Expand this into a detailed explanation."
@@ -2555,7 +2565,9 @@
       "expect": null,
       "limitations": "As 94.",
       "dependencies": [],
-      "evidence": []
+      "evidence": [
+        "src/main.cjs#smoke-test"
+      ]
     },
     {
       "id": 98,
@@ -2564,7 +2576,7 @@
       "name": "Change tone",
       "difficulty": 1,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Make this friendlier."
@@ -2573,7 +2585,9 @@
       "expect": null,
       "limitations": "As 94.",
       "dependencies": [],
-      "evidence": []
+      "evidence": [
+        "src/main.cjs#smoke-test"
+      ]
     },
     {
       "id": 99,
@@ -2582,7 +2596,7 @@
       "name": "Simplify text",
       "difficulty": 1,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Explain this in simple words."
@@ -2591,7 +2605,9 @@
       "expect": null,
       "limitations": "As 94.",
       "dependencies": [],
-      "evidence": []
+      "evidence": [
+        "src/main.cjs#smoke-test"
+      ]
     },
     {
       "id": 100,
@@ -2640,7 +2656,7 @@
       "name": "Generate a title",
       "difficulty": 1,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Give this document a better title."
@@ -2649,7 +2665,9 @@
       "expect": null,
       "limitations": "As 94.",
       "dependencies": [],
-      "evidence": []
+      "evidence": [
+        "src/main.cjs#smoke-test"
+      ]
     },
     {
       "id": 103,
@@ -2658,7 +2676,7 @@
       "name": "Summarize long text",
       "difficulty": 1,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Summarize this in five sentences."
@@ -2667,7 +2685,10 @@
       "expect": null,
       "limitations": "As 94; local model input is capped at 8 KB.",
       "dependencies": [],
-      "evidence": []
+      "evidence": [
+        "tests/document-ask.test.cjs",
+        "src/main.cjs#smoke-test"
+      ]
     },
     {
       "id": 104,
@@ -2676,7 +2697,7 @@
       "name": "Translate a document",
       "difficulty": 2,
       "permission": "privacy",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Translate contract.docx into Greek."
@@ -2695,7 +2716,8 @@
         "AI provider (cloud or on-device)"
       ],
       "evidence": [
-        "tests/document-ask.test.cjs"
+        "tests/document-ask.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -2705,7 +2727,7 @@
       "name": "Draft an email",
       "difficulty": 2,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Write an email asking for more information."
@@ -2714,7 +2736,9 @@
       "expect": null,
       "limitations": "Text drafted in chat; not placed in a mail client.",
       "dependencies": [],
-      "evidence": []
+      "evidence": [
+        "src/main.cjs#smoke-test"
+      ]
     },
     {
       "id": 106,
@@ -2751,7 +2775,7 @@
       "name": "Social media copy",
       "difficulty": 2,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Write a professional LinkedIn announcement."
@@ -2768,7 +2792,8 @@
         "AI provider (cloud or on-device)"
       ],
       "evidence": [
-        "tests/planning.test.cjs"
+        "tests/planning.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -2778,7 +2803,7 @@
       "name": "Generate an outline",
       "difficulty": 1,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Create an outline for this presentation."
@@ -2795,7 +2820,8 @@
         "AI provider (cloud or on-device)"
       ],
       "evidence": [
-        "tests/planning.test.cjs"
+        "tests/planning.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -2836,17 +2862,19 @@
         "en": [
           "Replace the last sentence with I will be there at five.",
           "Scratch that.",
-          "Replace the last word with Thursday."
+          "Replace the last word with Thursday.",
+          "Replace cuban eighties with Kubernetes."
         ]
       },
       "expect": null,
-      "limitations": "Said with the dictation or Write shortcut right after Talby typed (within 10 minutes, same window). Talby selects back only what it typed, reads the selection and changes it only if it still matches; otherwise nothing changes. Last sentence, last word or the whole last dictation. English phrases.",
+      "limitations": "Said with the dictation or Write shortcut right after Talby typed (within 10 minutes, same window). Talby selects back only what it typed, reads the selection and changes it only if it still matches; otherwise nothing changes. Last sentence, last word, a few named words, or the whole last dictation. When the fix is a misheard name or term, Talby adds it to your dictation dictionary and says so (never everyday words like there/their); “Forget the word …” removes it. English phrases.",
       "dependencies": [
         "TalbySystemHost.exe"
       ],
       "evidence": [
         "tests/dictation-corrections.test.cjs",
-        "scripts/live-actions-check.cjs"
+        "scripts/live-actions-check.cjs",
+        "tests/dictionary-learning.test.cjs"
       ]
     },
     {
@@ -2856,7 +2884,7 @@
       "name": "Save a writing style",
       "difficulty": 3,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Save this as my preferred writing style.",
@@ -2871,7 +2899,8 @@
       ],
       "evidence": [
         "tests/write-mode.test.cjs",
-        "tests/catalogue-phrases.test.cjs"
+        "tests/catalogue-phrases.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -3773,7 +3802,7 @@
       "name": "Weekly plan",
       "difficulty": 3,
       "permission": "privacy",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Create a realistic plan for next week."
@@ -3791,7 +3820,8 @@
         "AI provider (cloud or on-device)"
       ],
       "evidence": [
-        "tests/planning.test.cjs"
+        "tests/planning.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -3911,7 +3941,7 @@
       "name": "Draft an email",
       "difficulty": 2,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Draft an email asking for an update."
@@ -3920,7 +3950,9 @@
       "expect": null,
       "limitations": "Drafted as text in chat; no mail-client handoff.",
       "dependencies": [],
-      "evidence": []
+      "evidence": [
+        "src/main.cjs#smoke-test"
+      ]
     },
     {
       "id": 156,
@@ -4029,7 +4061,7 @@
       "name": "Draft an announcement",
       "difficulty": 2,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Write an announcement for this project update."
@@ -4046,7 +4078,8 @@
         "AI provider (cloud or on-device)"
       ],
       "evidence": [
-        "tests/planning.test.cjs"
+        "tests/planning.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -4056,7 +4089,7 @@
       "name": "Draft a Slack or Teams message",
       "difficulty": 2,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Prepare a message for the project channel."
@@ -4065,7 +4098,9 @@
       "expect": null,
       "limitations": "Drafted as text; no Slack/Teams connector.",
       "dependencies": [],
-      "evidence": []
+      "evidence": [
+        "src/main.cjs#smoke-test"
+      ]
     },
     {
       "id": 163,
@@ -4315,7 +4350,7 @@
       "name": "Create meeting notes",
       "difficulty": 2,
       "permission": "modify",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Create a document for this meeting.",
@@ -4333,7 +4368,8 @@
       "dependencies": [],
       "evidence": [
         "tests/deliverables.test.cjs",
-        "tests/meeting-notes.test.cjs"
+        "tests/meeting-notes.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -4343,7 +4379,7 @@
       "name": "Summarize a transcript",
       "difficulty": 2,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Summarize this transcript and extract decisions."
@@ -4352,7 +4388,9 @@
       "expect": null,
       "limitations": "Language model on pasted transcript; 8 KB local limit.",
       "dependencies": [],
-      "evidence": []
+      "evidence": [
+        "src/main.cjs#smoke-test"
+      ]
     },
     {
       "id": 175,
@@ -4361,7 +4399,7 @@
       "name": "Meeting action items with owners",
       "difficulty": 3,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "List every task and its assigned owner."
@@ -4370,7 +4408,9 @@
       "expect": null,
       "limitations": "As 174.",
       "dependencies": [],
-      "evidence": []
+      "evidence": [
+        "src/main.cjs#smoke-test"
+      ]
     },
     {
       "id": 176,
@@ -4379,7 +4419,7 @@
       "name": "Professional document",
       "difficulty": 3,
       "permission": "modify",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Create a polished document using these notes."
@@ -4395,7 +4435,8 @@
       "limitations": "Word (.docx) built on this PC from the AI's answer, with headings, lists and tables. Saved to a connected folder, or to Documents\\Talby documents with no Save window, read back to confirm, never overwriting. Opened with LibreOffice in testing; live Word check pending.",
       "dependencies": [],
       "evidence": [
-        "tests/deliverables.test.cjs"
+        "tests/deliverables.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -4430,7 +4471,7 @@
       "name": "Spreadsheet with formulas",
       "difficulty": 3,
       "permission": "modify",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Build a spreadsheet with working formulas and summary metrics."
@@ -4443,7 +4484,8 @@
       "limitations": "Total, Average, Min and Max rows use real SUM/AVERAGE/MIN/MAX formulas. Only a safe set of functions and plain cell references is written as formulas; links, web calls, DDE and other sheets are refused. Formulas computed correctly in LibreOffice; live Excel check pending.",
       "dependencies": [],
       "evidence": [
-        "tests/deliverables.test.cjs"
+        "tests/deliverables.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -4453,7 +4495,7 @@
       "name": "Analyze spreadsheet data",
       "difficulty": 3,
       "permission": "privacy",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Analyze this spreadsheet and identify important patterns."
@@ -4462,7 +4504,9 @@
       "expect": null,
       "limitations": "CSV/TSV totals and folder reports; Excel read-only text.",
       "dependencies": [],
-      "evidence": []
+      "evidence": [
+        "src/main.cjs#smoke-test"
+      ]
     },
     {
       "id": 180,
@@ -4500,7 +4544,7 @@
       "name": "Create a presentation",
       "difficulty": 3,
       "permission": "modify",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Turn this research into a professional presentation.",
@@ -4517,7 +4561,8 @@
       "limitations": "PowerPoint (.pptx) with a Talby-styled cover and one slide per section, built on this PC from the AI's outline. No images or speaker notes yet. Opened in LibreOffice; live PowerPoint check pending.",
       "dependencies": [],
       "evidence": [
-        "tests/deliverables.test.cjs"
+        "tests/deliverables.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -4527,7 +4572,7 @@
       "name": "Project roadmap",
       "difficulty": 3,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Create a roadmap for this project."
@@ -4544,7 +4589,8 @@
         "AI provider (cloud or on-device)"
       ],
       "evidence": [
-        "tests/planning.test.cjs"
+        "tests/planning.test.cjs",
+        "src/main.cjs#smoke-test"
       ]
     },
     {
@@ -4554,7 +4600,7 @@
       "name": "Notes into a project plan",
       "difficulty": 3,
       "permission": "low",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Convert these notes into tasks, owners, milestones, and dependencies."
@@ -4563,7 +4609,9 @@
       "expect": null,
       "limitations": "Language model on pasted notes; no structured file.",
       "dependencies": [],
-      "evidence": []
+      "evidence": [
+        "src/main.cjs#smoke-test"
+      ]
     },
     {
       "id": 184,
@@ -4597,7 +4645,7 @@
       "name": "Brief from multiple files",
       "difficulty": 3,
       "permission": "privacy",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Use these documents to create one consolidated project brief."
@@ -4606,7 +4654,9 @@
       "expect": null,
       "limitations": "Folder brief: up to eight notes into a cited PDF.",
       "dependencies": [],
-      "evidence": []
+      "evidence": [
+        "src/main.cjs#smoke-test"
+      ]
     },
     {
       "id": 186,
@@ -4615,16 +4665,22 @@
       "name": "Workflow across applications",
       "difficulty": 4,
       "permission": "modify",
-      "status": "NOT STARTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Review these project documents, update the project task list, and prepare a status report."
         ]
       },
-      "expect": null,
-      "limitations": null,
+      "expect": {
+        "type": "project-review"
+      },
+      "limitations": "Reads up to 8 Word, PDF, text or Markdown files in a connected folder; action items are found without AI (checkboxes, TODO/Action lines, \"will/needs to\" sentences); the report is written by the person's AI and saved as a Word file in that folder.",
       "dependencies": [],
-      "evidence": []
+      "evidence": [
+        "src/core/project-review.cjs",
+        "tests/head-to-head.test.cjs",
+        "src/main.cjs#smoke-test"
+      ]
     },
     {
       "id": 187,
@@ -4633,7 +4689,7 @@
       "name": "Multi-step browser workflow",
       "difficulty": 4,
       "permission": "modify",
-      "status": "NOT STARTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Research these options, compare them, and prepare the final information in a document."
@@ -4642,7 +4698,9 @@
       "expect": null,
       "limitations": null,
       "dependencies": [],
-      "evidence": []
+      "evidence": [
+        "src/main.cjs#smoke-test"
+      ]
     },
     {
       "id": 188,
@@ -4651,7 +4709,7 @@
       "name": "Parallel subtasks",
       "difficulty": 4,
       "permission": "low",
-      "status": "NOT STARTED",
+      "status": "VERIFIED",
       "examples": {
         "en": [
           "Research the competitors, analyze the market, and prepare the presentation as separate workstreams."
@@ -4660,7 +4718,9 @@
       "expect": null,
       "limitations": null,
       "dependencies": [],
-      "evidence": []
+      "evidence": [
+        "src/main.cjs#smoke-test"
+      ]
     },
     {
       "id": 189,

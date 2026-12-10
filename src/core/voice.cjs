@@ -71,6 +71,43 @@ class VoiceService extends EventEmitter {
       });
     });
   }
+  // Mic doctor: every microphone listens to one sentence at once; returns each one's clarity.
+  compareInputs({onListening}={}){
+    if(this.inputTest)return Promise.reject(new Error('A microphone test is already running.'));
+    const config=this.getConfig(),failure='I couldn’t compare the microphones. Check Windows microphone access and try again.';
+    return new Promise((resolve,reject)=>{
+      let child,done=false,buffer='';
+      const finish=(error,result)=>{if(done)return;done=true;clearTimeout(timeout);this.inputTest=null;if(error){child?.kill();reject(error);}else resolve(result);};
+      const timeout=setTimeout(()=>finish(new Error('Comparing the microphones took too long. Try again.')),15000);timeout.unref?.();
+      this.inputTest={cancel:()=>finish(new Error('Microphone check cancelled.'))};
+      try{child=this.spawnProcess(config.python,['-u',config.script,'--compare-inputs'],{stdio:['ignore','pipe','pipe'],windowsHide:true,shell:false});}catch{finish(new Error(failure));return;}
+      child.stdout.setEncoding('utf8');
+      child.stdout.on('data',data=>{
+        if(done)return;buffer+=data;if(buffer.length>65536){finish(new Error(failure));return;}
+        let line;while((line=buffer.indexOf('\n'))>=0){const text=buffer.slice(0,line).trim();buffer=buffer.slice(line+1);if(!text)continue;
+          let packet;try{packet=JSON.parse(text);}catch{continue;}
+          if(packet.type==='input_compare_listening'){try{onListening?.();}catch{}}
+          if(packet.type==='input_compare'){
+            const results=(Array.isArray(packet.results)?packet.results:[]).slice(0,4).filter(r=>Number.isInteger(r?.index)&&r.index>=0&&r.index<=4096&&typeof r.name==='string'&&Number.isFinite(r.snr_db)&&Number.isFinite(r.voice)&&Number.isFinite(r.room)).map(r=>({index:r.index,name:r.name.slice(0,120),snr_db:Math.max(-60,Math.min(120,r.snr_db)),voice:r.voice,room:r.room,clipped:r.clipped===true}));
+            finish(null,{results,defaultIndex:Number.isInteger(packet.default)?packet.default:-1});}
+        }
+      });
+      child.stderr.on('data',()=>{});
+      child.once('error',()=>finish(new Error(failure)));
+      child.once('close',()=>finish(new Error(failure)));
+    });
+  }
+  // B6: the audio of a recent spoken request, from the worker's memory (last five, never on disk).
+  replay(id=null){
+    if(this.pendingReplay)return Promise.reject(new Error('Already playing back.'));
+    if(!this.child||this.child.stdin?.destroyed)return Promise.resolve(null);
+    return new Promise(resolve=>{
+      const timer=setTimeout(()=>{if(this.pendingReplay===entry){this.pendingReplay=null;resolve(null);}},5000);timer.unref?.();
+      const entry={chunks:[],bytes:0,resolve,timer};this.pendingReplay=entry;
+      try{this.child.stdin.write(JSON.stringify({type:'replay',...(id?{id:String(id).slice(0,120)}:{})})+'\n');}catch{clearTimeout(timer);this.pendingReplay=null;resolve(null);}
+    });
+  }
+  forgetReplays(){try{if(this.child&&!this.child.stdin?.destroyed)this.child.stdin.write(JSON.stringify({type:'forget-replays'})+'\n');}catch{}}
   cancelInputTest(){this.inputTest?.cancel();}
   enable(){if(!this.enabled||this.blocked)this.standardFallback=false;this.enabled=true;this.blocked=false;this.start();}
   disable(){this.cancelInputTest();this.enabled=false;this.standardFallback=false;this.preparation=null;clearTimeout(this.preparationTimer);this.preparationTimer=null;clearTimeout(this.retryTimer);this.retryTimer=null;const child=this.child;this.child=null;this.currentUtterance=null;this.expectedControl=null;this.capturePending=false;this.captureActive=false;this.stage=null;this.microphoneReady=false;this.modelReady=false;child?.kill();this.emit('update',{type:'status',state:'off',message:'Microphone is off'});}
@@ -109,14 +146,14 @@ class VoiceService extends EventEmitter {
     if(!this.enabled||this.blocked||this.child)return;
     const config=this.getConfig();this.currentUtterance=null;this.expectedControl=null;this.microphoneReady=false;this.modelReady=false;this.captureActive=false;this.stage=null;this.workerResponsiveAt=null;this.warmupStarted=Date.now();this.lastPacket=this.warmupStarted;
     this.emit('update',{type:'status',state:'starting',message:this.standardFallback?'Enhanced speech could not start. Preparing standard speech…':'Starting local voice engine…'});
-    const args=['-u',config.script,'--language',config.language,'--preferred-languages',(config.speechLanguages||['el','en']).join(','),'--model-cache',config.modelCache,'--sensitivity',config.sensitivity||'balanced','--device',config.device||''];
+    const args=['-u',config.script,'--language',config.language,'--preferred-languages',(config.speechLanguages||['en']).join(','),'--model-cache',config.modelCache,'--sensitivity',config.sensitivity||'balanced','--device',config.device||''];
     const enhanced=['qualityModel','qualityManifest','gpuRuntime','gpuManifest'];
     const usingEnhanced=!this.standardFallback&&enhanced.every(key=>typeof config[key]==='string'&&config[key].length>0&&config[key].length<2048);
     if(usingEnhanced){for(const [key,flag] of [['qualityModel','--quality-model'],['qualityManifest','--quality-manifest'],['gpuRuntime','--gpu-runtime'],['gpuManifest','--gpu-manifest']])args.push(flag,config[key]);}
     if(this.standardFallback)args.push('--inference-device','cpu');
     if(config.wakeWord===false)args.push('--no-wake');
     let child;try{child=this.spawnProcess(config.python,args,{stdio:['pipe','pipe','pipe'],windowsHide:true,shell:false});}catch{this.fail('Voice runtime unavailable. Run Setup Voice.',false);return;}
-    this.child=child;child.stdin.on('error',()=>{});child.stderr.on('data',()=>{});if(this.hints.length)this.#sendHints(child);
+    this.child=child;child.stdin.on('error',()=>{});this.stderrTail='';child.stderr.on('data',chunk=>{if(this.child===child)this.stderrTail=(this.stderrTail+chunk.toString('utf8')).slice(-2000);});if(this.hints.length)this.#sendHints(child);
     const retryWithStandard=()=>{
       if(!usingEnhanced||this.modelReady||!this.enabled||this.child!==child)return false;
       this.standardFallback=true;this.child=null;
@@ -133,6 +170,11 @@ class VoiceService extends EventEmitter {
       if(!event||typeof event!=='object'||Array.isArray(event)||typeof event.type!=='string'){invalid();return;}this.lastPacket=Date.now();
       if(this.workerResponsiveAt===null&&(event.type==='heartbeat'||event.type==='input'||event.type==='status'&&event.state==='ready'))this.workerResponsiveAt=this.lastPacket;
       if(event.type==='heartbeat')return;
+      if(event.type==='replay-chunk'){const r=this.pendingReplay;if(r&&typeof event.data==='string'&&event.seq===r.chunks.length&&r.bytes+event.data.length<=1400000){r.chunks.push(event.data);r.bytes+=event.data.length;}return;}
+      if(event.type==='replay'){const r=this.pendingReplay;if(!r)return;this.pendingReplay=null;clearTimeout(r.timer);
+        if(event.found!==true||!r.chunks.length||event.chunks!==r.chunks.length){r.resolve(null);return;}
+        const pcm=Buffer.concat(r.chunks.map(c=>Buffer.from(c,'base64')));const num=v=>Number.isFinite(v)?v:null;
+        r.resolve({id:String(event.id||'').slice(0,120),pcm,rate:16000,seconds:pcm.length/32000,voice:num(event.voice),room:num(event.room),snrDb:num(event.snr_db),clipped:event.clipped===true});return;}
       if(event.type==='status'&&event.state==='ready'){this.microphoneReady=true;if(this.modelReady)this.announceReady();else this.emit('update',{type:'status',state:'starting',message:'Microphone connected. Preparing local speech recognition…'});return;}
       if(event.type==='model'&&event.ready===true){
         const wasReady=this.ready;this.modelReady=true;const info=event.inference;
@@ -157,7 +199,9 @@ class VoiceService extends EventEmitter {
         if(!this.ready||this.expectedControl||!validId(event.id)||this.seen.has(event.id))return;this.currentUtterance=event.id;
       }
       // Live words while speaking: display only, current capture only. They never reach command parsing.
-      if(event.type==='partial'){const text=typeof event.text==='string'?event.text.replace(/\s+/g,' ').trim():'';if(text&&this.currentUtterance&&event.id===this.currentUtterance&&!this.expectedControl&&this.stage==='capture')this.emit('update',{type:'partial',id:event.id,text:text.slice(-280)});return;}
+      if(event.type==='partial'){const text=typeof event.text==='string'?event.text.replace(/\s+/g,' ').trim():'';if(text&&this.currentUtterance&&event.id===this.currentUtterance&&!this.expectedControl&&this.stage==='capture'){const shown=text.slice(-280),stable=Number.isSafeInteger(event.stable_chars)?Math.max(0,Math.min(shown.length,event.stable_chars-(text.length-shown.length))):0;this.emit('update',{type:'partial',id:event.id,text:shown,stable});}return;}
+      // The pause before Talby acts (display only): "waiting" with the seconds left, or "speaking" again.
+      if(event.type==='endpoint'){if(this.currentUtterance&&event.id===this.currentUtterance&&!this.expectedControl&&this.stage==='capture'&&['waiting','speaking'].includes(event.state)){const remaining=Number(event.remaining);this.emit('update',{type:'endpoint',id:event.id,state:event.state,...(event.state==='waiting'&&Number.isFinite(remaining)?{remaining:Math.max(0,Math.min(3,remaining))}:{})});}return;}
       if(['capture-resumed','processing','transcript','review','empty','capture-error'].includes(event.type)&&(!this.currentUtterance||event.id!==this.currentUtterance||this.expectedControl))return;
       if(event.type==='capture-resumed'&&(this.stage!=='transcribing'||event.reason!=='awaiting-command'))return;
       if(['transcript','review'].includes(event.type)){

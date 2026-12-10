@@ -65,3 +65,57 @@ The cloud now measures what this report could only assume. `scripts/measure-wind
 | Quit | 0.18–0.45 s | < 5 s | good |
 
 Fix made from these numbers: Chrome now gets 12 s to show its first window before Talby calls the result uncertain. It had 6.5 s, and one cold start took longer than that. Next: start the signature check in the background at launch, so the first "open Edge/Word" doesn't pay for it.
+
+## Two-day comparison (CI, Windows runners, 7–9 Dec 2026)
+
+Windows and voice: first passing runs on 8 Dec 15:00 UTC (none passed on 7 Dec) against 9 Dec 20:30 UTC. On-device AI: 7 Dec 15:55 UTC against 9 Dec 20:30 UTC. Same jobs and phrases on both sides; synthetic speech; 4-vCPU runners without a GPU.
+
+| What | Then | Now | Change |
+|---|---|---|---|
+| Voice, end of speech to words, p50 | 9.0 s | 3.4 s | 2.6× faster |
+| Speech decode, p50 | 8.4 s | 2.7 s | 3.1× faster |
+| On-device AI, 19 everyday requests, median | 6.2 s | 4.0 s | 35% faster |
+| Window actions (minimise, maximise, switch, close, list), median | 160 ms | 15 ms | ~10× faster |
+| System helper per action | 63 ms (spawn) | 0 ms (kept running, `--serve`) | start-up removed |
+| Volume / mute / battery / brightness | 69–191 ms | 1–108 ms | most under 10 ms |
+| Open Notepad end to end | 181 ms | 174 ms | same |
+| Open Chrome, warm | 1.68 s | 1.58 s | 6% faster |
+| Open Edge, warm | 0.59 s | 0.70 s | slower (runner noise, watched) |
+| Push-to-talk visible feedback | 9 ms | 11 ms | same, under the 150 ms target |
+
+The window-action and system-control gains come from the system helper staying alive between requests (`src/core/helper-server.cjs`); the voice gain from English decoding without a language pass and dropping the pause probe; the AI gain from the prompt and generation changes of 8–9 Dec.
+
+## Window helper kept running (9 Dec night)
+
+The window helper (app checks, window access, "click by name") now stays running between requests, as the system helper already did, and its file check runs once per session instead of on every request. Measured on Windows CI (native smoke run on 8269721 against c976ee7 and f1cc929, same runner type):
+
+| What | Before | After |
+|---|---|---|
+| Window helper round trip, warm | 78 ms / 65 ms (one process per request) | 0 ms p50 (kept running; first request 71 ms) |
+| Get ready to open Notepad, warm | 88 ms / 74 ms | 3 ms |
+| Get ready to open Chrome, warm | 89 ms / 75 ms | 3 ms |
+| Get ready to open Edge, warm | 170 ms / 142 ms | 4 ms |
+| Open Chrome end to end, warm | 1,983 ms / 1,583 ms | 1,260 ms |
+| Open Edge end to end, warm | 638 ms / 696 ms | 425 ms |
+| Open Notepad end to end, warm | 206 ms / 174 ms | 211 ms (unchanged: the window appearing dominates) |
+
+The end-to-end opens include the app itself starting, so they vary between runners; the "get ready" steps are Talby's own work and dropped by 95–98%.
+
+Helpers now also start while the person is still speaking (capture start), so the first action of a session skips process start-up: first request 58–60 ms → 29–32 ms on Windows CI (778c277, all 14 jobs green). The remaining ~30 ms is .NET compiling the reply code on first use; the helpers now answer one request to themselves at start, and on the next Windows run (efac03b) the first request after a prestart measured 0 ms for both helpers.
+
+
+## Authentic Talby features cost nothing in speed (10 Dec, night)
+
+Every new "knows you" feature answers on this PC, from data already in memory, so none adds a network
+round trip or a model call. Measured with Node on the CI Linux runner (200 runs each, median of runs):
+
+| Step | Time |
+|---|---|
+| Recognising "What file was I working on this morning?" | 0.23 ms |
+| Lost-and-found answer over 300 messages and 400 recent files | 0.04 ms |
+| Finding a spoken bookmark among 100 saved | 0.12 ms |
+| Opening-screen personal context (facts, own phrases, installed-app examples, next reminder) | 0.33 ms, cached per minute |
+| Reading Windows' Recent list (600 shortcuts) | 19.6 → 12.6 ms (times now read together) |
+| "Why is my PC slow?" naming the apps | +0 ms: the process list is read during the 400 ms processor sample it already takes |
+
+Before/after for this round: Recent-list read 19.6 → 12.6 ms; everything else is new and adds under a millisecond.

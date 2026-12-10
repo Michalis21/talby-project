@@ -15,7 +15,14 @@ Not legal advice. A responsible adult owner and a qualified professional must re
 | Model downloads | Hugging Face, GitHub, PyPI (nvidia wheels) | Those hosts see the PC's IP | Fetch models | – | Optional downloads |
 | Free cloud AI questions | Local profile; OpenRouter key encrypted with Windows DPAPI | OpenRouter, only after the person signs in to it, and never for private pages or in Local only mode | Answering | Not stored by Talby | Disconnect free cloud, Local only mode |
 | Weather place name | – | Open-Meteo (place name, then its coordinates); wttr.in as a backup | Forecast | Not stored | Don't ask for weather |
+| Calendar link and events | Private iCal link encrypted with Windows DPAPI; events read in memory, kept up to 2 minutes | The person's calendar provider receives the download request | “What’s on my calendar?” and the daily briefing | Link kept until “Disconnect my calendar” | Don't connect a calendar |
 | Word to define, research topic | – | Wiktionary, Wikipedia | Definitions and research with sources | Not stored | Ask without "define" or "research" |
+| Recently opened file names (Windows' own Recent list), running-app memory use, spoken bookmarks (window title, app, page address) | Read from Windows only when asked ("What file was I working on?", "Why is my PC slow?") | **Nobody** | Lost and found; naming what slows the PC; "Remember this" | Recent list and memory use not stored; bookmarks kept in the local profile until "Forget my saved places" | Don't ask; clear Windows' recent files in File Explorer |
+| Text under the mouse ("What's this?", "Read this") | Read through UI Automation only when asked; never password fields | On-device AI, or the free cloud AI only when the person allowed it, for longer text to explain | Explain a message or label in place | Not stored | Window access off; don't ask |
+| Voice loudness (whisper mode) | The loudest level of each voice request, a number from 0 to 1 | Nowhere | Answer aloud softly when you whisper | Last 20 numbers in memory, gone when Talby closes | Read aloud off, or type instead |
+| Sound of recent voice requests (playback) | The audio of your last 5 spoken requests, up to 30 s each | Nowhere (voice engine memory only, never written to disk) | “Play back what you heard” and “Why did you mishear me?” | Last 5 in memory, gone when Talby closes or on “Forget what you heard” | Type instead, or say “Forget what you heard” |
+| Microphone comparison (mic doctor) | 4 seconds from each microphone while you say one sentence; only the levels are kept | Nowhere | “Find my best microphone” picks the clearest input | Audio discarded after 4 s; the chosen microphone is saved in Settings | Don’t ask for it; choose the microphone in Settings |
+| Times you asked the on-device AI (warm before you ask) | The time of each on-device AI question, at most one per 10 minutes; no text | Nowhere | Start the on-device AI a few minutes before the half-hours you usually ask | Last 21 days, at most 200 times, in ai-times.json on this PC | Use cloud AI only, or delete the file |
 
 ## Network destinations (checked by tests/privacy-data-map.test.cjs)
 Every web address in Talby's app and gateway code is listed here. A new one fails the test until it is added with what it receives.
@@ -24,6 +31,10 @@ Every web address in Talby's app and gateway code is listed here. A new one fail
 - `openrouter.ai`: free cloud AI questions, after one-click sign-in (question and recent turns). The app identifies itself with `talby.app` as its referrer.
 - `api.open-meteo.com`, `geocoding-api.open-meteo.com`, `wttr.in`: weather (place name or coordinates only).
 - `en.wiktionary.org`: definitions (the word only).
+- The person's own calendar feed (for example `calendar.google.com` or `outlook.live.com`), only after they paste its private iCal link: Talby downloads the feed to read their events on this PC. The link is stored encrypted with Windows DPAPI and hidden in the chat. Nothing is sent back.
+- `www.msftconnecttest.com` (plain http, Windows' own connection test): only when the person asks “Is my internet working?”. Receives nothing but the request.
+- `calendar.google.com`, `outlook.live.com` and `outlook.office.com` when the person says “Add … to my calendar”: Talby opens a filled-in new event (name, day and time only) in their browser for them to save. Talby sends nothing itself; without a Google or Outlook link it writes a standard `.ics` file under Talby's data folder and Windows opens it in the calendar app.
+- `raw.githubusercontent.com`: only in Talby's own automated self-test on CI (a public test calendar in this repository), never in normal use.
 - `en.wikipedia.org`, `el.wikipedia.org`: research with sources (the topic only).
 - `identitytoolkit.googleapis.com`, `securetoken.googleapis.com`, `securetoken.google.com`, `accounts.google.com`, `oauth2.googleapis.com`, `www.googleapis.com`, `apis.google.com`, `www.gstatic.com`: Google sign-in through Firebase (identity tokens).
 - `huggingface.co`, `github.com`, `files.pythonhosted.org`: optional model and speech downloads (the PC's IP address).

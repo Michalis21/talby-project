@@ -317,8 +317,8 @@ function applyAddresses(text,language,changes){
   return out;
 }
 
-function cleanDictation(input,{language='en',dictionary=[],style='prose'}={}){
-  const changes={fillers:0,corrections:0,punctuation:0,dictionary:0,list:false,style:null,addresses:0};
+function cleanDictation(input,{language='en',dictionary=[],style='prose',context=[]}={}){
+  const changes={fillers:0,corrections:0,punctuation:0,dictionary:0,context:0,list:false,style:null,addresses:0};
   if(typeof input!=='string')return {text:'',changes};
   let text=input.normalize('NFC').replace(/\r\n?/g,'\n').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g,'').slice(0,MAX_TEXT*2);
   text=removeFillers(text,changes);
@@ -327,11 +327,13 @@ function cleanDictation(input,{language='en',dictionary=[],style='prose'}={}){
   text=applyCorrections(text,changes);
   text=applyLists(text,language,changes);
   text=applyDictionary(text,normalizeDictionary(dictionary),changes);
+  // Names on screen in the app being typed into (core/dictation-context.cjs); the person's own dictionary wins.
+  if(Array.isArray(context)&&context.length)text=require('./dictation-context.cjs').applyContext(text,context,changes);
   text=applyAddresses(text,language,changes);
   text=tidy(text);
   // Sentence capitals never change a name that starts in lower case on purpose: "iPhone", "eBay".
-  for(const {write} of normalizeDictionary(dictionary)){
-    if(!/^\p{Ll}/u.test(write)||!/\p{Lu}/u.test(write))continue;
+  for(const write of [...normalizeDictionary(dictionary).map(e=>e.write),...(Array.isArray(context)?context:[])]){
+    if(typeof write!=='string'||!/^\p{Ll}/u.test(write)||!/\p{Lu}/u.test(write))continue;
     const capital=write[0].toLocaleUpperCase()+write.slice(1);
     text=text.replace(new RegExp(`(?<![${L}])${esc(capital)}(?![${L}])`,'gu'),write);
   }

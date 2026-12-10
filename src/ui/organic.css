@@ -76,6 +76,8 @@ html:not([data-motion=reduce]) #talby-onboarding .onboard-entry-copy {animation:
 /* RC46 interface: where an answer came from, under assistant messages. */
 .message .message-route {display:block;margin-top:4px;font-size:calc(11px + var(--personal-text-step,0px));line-height:1.5;color:var(--talby-muted)}
 .message .message-route[data-low-accuracy] {color:var(--talby-caution)}
+.message .message-route[data-instant] {color:var(--talby-positive)}
+@media (forced-colors: active) {.message .message-route[data-instant] {color:CanvasText}}
 /* RC46 interface: keep the browser-preview label above the workspace name instead of on top of it. */
 .nocturne-app .conversation-header .preview-badge {top:2px;left:0;font-size:10px;line-height:12px}
 /* RC46 interface: the allowance and on-device AI panels follow the Text size setting like the rest of the dialog. */

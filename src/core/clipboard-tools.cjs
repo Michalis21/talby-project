@@ -4,13 +4,16 @@ const {quoteUntrusted,dataRule}=require('./untrusted.cjs');
 // the copied text (upper case, tidy spaces, sort lines…), save it as a note, or have
 // it translated or summarized. Talby reads the clipboard only when asked and keeps no
 // history of it. A change keeps the previous text in memory so "undo" can put it back.
-const OPS=Object.freeze(['read','transform','note','undo','clear']);
+const OPS=Object.freeze(['read','transform','note','undo','clear','copy-answer']);
 const TRANSFORMS=Object.freeze(['upper','lower','title','sentence','tidy','single-line','sort','dedupe','plain','count']);
 const LANGUAGES=Object.freeze({english:'English',greek:'Greek',german:'German',french:'French',spanish:'Spanish',italian:'Italian',portuguese:'Portuguese',dutch:'Dutch',turkish:'Turkish',russian:'Russian',chinese:'Chinese',japanese:'Japanese',arabic:'Arabic'});
 const LANGUAGE_WORDS=Object.freeze({english:'english',αγγλικα:'english',greek:'greek',ελληνικα:'greek',german:'german',γερμανικα:'german',french:'french',γαλλικα:'french',spanish:'spanish',ισπανικα:'spanish',italian:'italian',ιταλικα:'italian',portuguese:'portuguese',πορτογαλικα:'portuguese',dutch:'dutch',ολλανδικα:'dutch',turkish:'turkish',τουρκικα:'turkish',russian:'russian',ρωσικα:'russian',chinese:'chinese',κινεζικα:'chinese',japanese:'japanese',ιαπωνικα:'japanese',arabic:'arabic',αραβικα:'arabic'});
 const MAX_AI=12000,MAX_SHOW=2000;
 
 // What the person calls the clipboard text, in English and Greek (accent-free).
+// Patterns are built from constants, so each is compiled once and reused (was rebuilt on every request).
+const REGEX_CACHE=new Map();
+function cachedRegExp(source){let re=REGEX_CACHE.get(source);if(!re){re=new RegExp(source);REGEX_CACHE.set(source,re);}return re;}
 const COPIED='(?:(?:the |my |this |what i(?:\'ve| have| just)? )?(?:copied|clipboard)(?: text| content| contents)?|what i(?:\'ve| have| just)? copied|(?:το |αυτο )?(?:κειμενο )?(?:που )?(?:εχω )?(?:αντιγραψα|αντεγραψα|αντιγραψει)|(?:το )?προχειρο|(?:το )?αντιγραμμενο(?: κειμενο)?)';
 const ask=(task,extra={})=>({type:'clipboard-ask',task,...extra});
 
@@ -21,35 +24,37 @@ function parseClipboardCommand(s){
   let m;
   if(/^(?:what(?:'s| is)(?: currently)? (?:copied|on (?:my |the )?clipboard|in (?:my |the )?clipboard)|what did i (?:just )?copy|(?:read|show)(?: me)? (?:my |the )?clipboard|(?:read|show)(?: me)? what i(?:'ve| have| just)? copied)(?: right now| now)?$|^(?:τι (?:εχω )?(?:αντιγραψει|αντεγραψα)|τι εχει (?:το )?προχειρο|(?:διαβασε|δειξε)(?: μου)? (?:το )?προχειρο|(?:διαβασε|δειξε)(?: μου)? τι (?:εχω )?αντιγραψει)$/.test(s))return {type:'clipboard',op:'read'};
   // "Clear the clipboard" after pasting a password or an address.
+  // "Copy that", "copy your answer": the last answer goes on the clipboard, ready to paste.
+  if(/^(?:copy|grab)(?: (?:that|it|this|your (?:last )?(?:answer|reply|response)|the (?:last )?(?:answer|reply|response|result)))(?: (?:to|onto|on) (?:the |my )?clipboard)?(?: for me)?$|^(?:put|add) (?:that|it|the (?:last )?answer|your answer) (?:on|onto|in|to) (?:the |my )?clipboard$|^(?:αντεγραψε|αντιγραψε)(?: την απαντηση| το| αυτο)?$/.test(s))return {type:'clipboard',op:'copy-answer'};
   if(/^(?:clear|empty|wipe|erase)(?: out)?(?: the| my)? clipboard$|^(?:αδειασε|καθαρισε|σβησε)(?: το)? προχειρο$/.test(s))return {type:'clipboard',op:'clear'};
-  if(new RegExp(`^(?:undo|revert)(?: the| that| my)? clipboard(?: change)?$|^(?:put back|restore) (?:what i copied|the (?:original|previous) (?:copied )?text)$|^(?:αναιρεσε|επαναφερε)(?: την αλλαγη)? (?:στο |το )?προχειρο$`).test(s))return {type:'clipboard',op:'undo'};
-  if(new RegExp(`^(?:save|put|add|keep) ${COPIED} (?:to|in|into|as) (?:a |my )?notes?$|^(?:save|make) (?:a )?note (?:from|of|with) ${COPIED}$|^(?:αποθηκευσε|κρατα|βαλε) ${COPIED} (?:σε |στις |ως )?(?:μια )?σημειωσ(?:η|εις)$`).test(s))return {type:'clipboard',op:'note'};
+  if(cachedRegExp(`^(?:undo|revert)(?: the| that| my)? clipboard(?: change)?$|^(?:put back|restore) (?:what i copied|the (?:original|previous) (?:copied )?text)$|^(?:αναιρεσε|επαναφερε)(?: την αλλαγη)? (?:στο |το )?προχειρο$`).test(s))return {type:'clipboard',op:'undo'};
+  if(cachedRegExp(`^(?:save|put|add|keep) ${COPIED} (?:to|in|into|as) (?:a |my )?notes?$|^(?:save|make) (?:a )?note (?:from|of|with) ${COPIED}$|^(?:αποθηκευσε|κρατα|βαλε) ${COPIED} (?:σε |στις |ως )?(?:μια )?σημειωσ(?:η|εις)$`).test(s))return {type:'clipboard',op:'note'};
   // Translate / summarize go to the person's AI provider with the copied text.
-  if((m=s.match(new RegExp(`^translate ${COPIED}(?: (?:in)?to (.+))?$|^(?:μεταφρασε) ${COPIED}(?: (?:σε|στα) (.+))?$`)))){const word=(m[1]||m[2]||'').replace(/^the /,'').trim();if(!word)return ask('translate');const language=LANGUAGE_WORDS[word];return language?ask('translate',{language}):{type:'clarify',message:'Which language should I translate the copied text into?',clarification:{kind:'command'}};}
-  if(new RegExp(`^(?:summari[sz]e|give me (?:a |the )?(?:summary|gist) of|tl;?dr) ${COPIED}$|^(?:συνοψισε|κανε (?:μου )?(?:μια )?περιληψη (?:σε |του |για )?) ?${COPIED}$|^περιληψη ${COPIED}$`).test(s))return ask('summarize');
+  if((m=s.match(cachedRegExp(`^translate ${COPIED}(?: (?:in)?to (.+))?$|^(?:μεταφρασε) ${COPIED}(?: (?:σε|στα) (.+))?$`)))){const word=(m[1]||m[2]||'').replace(/^the /,'').trim();if(!word)return ask('translate');const language=LANGUAGE_WORDS[word];return language?ask('translate',{language}):{type:'clarify',message:'Which language should I translate the copied text into?',clarification:{kind:'command'}};}
+  if(cachedRegExp(`^(?:summari[sz]e|give me (?:a |the )?(?:summary|gist) of|tl;?dr) ${COPIED}$|^(?:συνοψισε|κανε (?:μου )?(?:μια )?περιληψη (?:σε |του |για )?) ?${COPIED}$|^περιληψη ${COPIED}$`).test(s))return ask('summarize');
   // Rewrites of the copied text by the person's own AI: grammar, tone, length, lists, tasks, a title.
-  if(new RegExp(`^(?:fix|correct|proofread)(?: the)?(?: (?:spelling|grammar|typos|mistakes|errors)(?: and (?:spelling|grammar|punctuation))?)?(?: (?:in|of))? ${COPIED}$|^check (?:the )?(?:spelling|grammar)(?: and (?:spelling|grammar))? (?:in|of) ${COPIED}$|^(?:διορθωσε) ${COPIED}$`).test(s))return ask('grammar');
-  if((m=s.match(new RegExp(`^(?:make|rewrite) ${COPIED} (?:sound |to sound |to be |so it sounds )?(?:more |a lot |much |a bit )?(professional|formal|polite|friendlier|friendly|warmer|more casual|casual|shorter|concise|more concise|longer|more detailed|simpler|clearer|easier to understand)$|^(shorten|simplify|expand|elaborate on) ${COPIED}$`)))){
+  if(cachedRegExp(`^(?:fix|correct|proofread)(?: the)?(?: (?:spelling|grammar|typos|mistakes|errors)(?: and (?:spelling|grammar|punctuation))?)?(?: (?:in|of))? ${COPIED}$|^check (?:the )?(?:spelling|grammar)(?: and (?:spelling|grammar))? (?:in|of) ${COPIED}$|^(?:διορθωσε) ${COPIED}$`).test(s))return ask('grammar');
+  if((m=s.match(cachedRegExp(`^(?:make|rewrite) ${COPIED} (?:sound |to sound |to be |so it sounds )?(?:more |a lot |much |a bit )?(professional|formal|polite|friendlier|friendly|warmer|more casual|casual|shorter|concise|more concise|longer|more detailed|simpler|clearer|easier to understand)$|^(shorten|simplify|expand|elaborate on) ${COPIED}$`)))){
     const word=(m[1]||m[2]).replace(/^more /,'');
     const style={professional:'professional',formal:'professional',polite:'professional',friendlier:'friendly',friendly:'friendly',warmer:'friendly',casual:'friendly',shorter:'shorter',concise:'shorter',shorten:'shorter',longer:'longer','more detailed':'longer',detailed:'longer',expand:'longer','elaborate on':'longer',simpler:'simpler',clearer:'simpler','easier to understand':'simpler',simplify:'simpler'}[word];
     if(style)return ask('rewrite',{style});
   }
-  if(new RegExp(`^(?:turn|convert|make|put|rewrite) ${COPIED} (?:into|as|in) (?:a )?(?:bullet(?: points| list)?|bulleted list|list|bullets|points)$|^(?:list|bullet) ${COPIED}$`).test(s))return ask('bullets');
-  if(new RegExp(`^(?:find|list|extract|pull out|get|show)(?: me)?(?: all)? (?:the )?(?:tasks|action items|to-?dos|next steps)(?: (?:mentioned|listed))? (?:in|from) ${COPIED}$|^what (?:are the|do i need to do|tasks are)(?: action items| tasks)? (?:in|from) ${COPIED}$`).test(s))return ask('actions');
-  if(new RegExp(`^(?:give|suggest|write|make|come up with)(?: me)? (?:a )?(?:good |better |short )?(?:title|headline|subject line) for ${COPIED}$|^give ${COPIED} a (?:good |better |short )?(?:title|headline)$`).test(s))return ask('title');
+  if(cachedRegExp(`^(?:turn|convert|make|put|rewrite) ${COPIED} (?:into|as|in) (?:a )?(?:bullet(?: points| list)?|bulleted list|list|bullets|points)$|^(?:list|bullet) ${COPIED}$`).test(s))return ask('bullets');
+  if(cachedRegExp(`^(?:find|list|extract|pull out|get|show)(?: me)?(?: all)? (?:the )?(?:tasks|action items|to-?dos|next steps)(?: (?:mentioned|listed))? (?:in|from) ${COPIED}$|^what (?:are the|do i need to do|tasks are)(?: action items| tasks)? (?:in|from) ${COPIED}$`).test(s))return ask('actions');
+  if(cachedRegExp(`^(?:give|suggest|write|make|come up with)(?: me)? (?:a )?(?:good |better |short )?(?:title|headline|subject line) for ${COPIED}$|^give ${COPIED} a (?:good |better |short )?(?:title|headline)$`).test(s))return ask('title');
   // Text changes.
   const T=(transform)=>({type:'clipboard',op:'transform',transform});
   const target=` ${COPIED}`;
-  if(new RegExp(`^(?:convert|change|make|turn) ${COPIED} (?:(?:to|into|in) )?(?:all )?(?:upper ?case|capitals|caps|capital letters)$|^(?:uppercase|capitali[sz]e)${target}$|^(?:κανε|μετετρεψε) ${COPIED} (?:σε )?κεφαλαια$`).test(s))return T('upper');
-  if(new RegExp(`^(?:convert|change|make|turn) ${COPIED} (?:(?:to|into|in) )?(?:all )?(?:lower ?case|small letters)$|^lowercase${target}$|^(?:κανε|μετετρεψε) ${COPIED} (?:σε )?(?:μικρα|πεζα)$`).test(s))return T('lower');
-  if(new RegExp(`^(?:convert|change|make|turn) ${COPIED} (?:(?:to|into|in) )?title ?case$|^title ?case${target}$`).test(s))return T('title');
-  if(new RegExp(`^(?:convert|change|make|turn) ${COPIED} (?:(?:to|into|in) )?sentence ?case$|^sentence ?case${target}$`).test(s))return T('sentence');
-  if(new RegExp(`^(?:clean up|tidy(?: up)?|fix the spacing in|remove (?:extra|double) spaces (?:from|in)) ${COPIED}$|^(?:καθαρισε|τακτοποιησε) ${COPIED}$`).test(s))return T('tidy');
-  if(new RegExp(`^(?:remove|strip) (?:the )?(?:line breaks|new ?lines|line endings) (?:from|in) ${COPIED}$|^(?:make|put) ${COPIED} (?:on )?(?:one|a single) line$|^(?:βγαλε|αφαιρεσε) τις αλλαγες γραμμης (?:απο )?${COPIED}$`).test(s))return T('single-line');
-  if(new RegExp(`^(?:sort|alphabeti[sz]e) (?:the )?(?:lines (?:in|of) )?${COPIED}(?: alphabetically)?$|^(?:ταξινομησε) ${COPIED}$`).test(s))return T('sort');
-  if(new RegExp(`^(?:remove|delete) (?:the )?duplicate(?: lines)? (?:from|in) ${COPIED}$|^(?:dedupe|deduplicate) ${COPIED}$|^(?:βγαλε|αφαιρεσε) τα διπλοτυπα (?:απο )?${COPIED}$`).test(s))return T('dedupe');
-  if(new RegExp(`^(?:make|convert|turn) ${COPIED} (?:into |to )?plain(?: text)?$|^(?:remove|strip|clear) (?:the )?formatting (?:from|in|of) ${COPIED}$|^(?:βγαλε|αφαιρεσε) (?:τη )?μορφοποιηση (?:απο )?${COPIED}$`).test(s))return T('plain');
-  if(new RegExp(`^(?:count (?:the )?(?:words|characters) (?:in|of) ${COPIED}|how many (?:words|characters) (?:are |is )?(?:in )?${COPIED})$|^(?:ποσες λεξεις (?:εχει )?${COPIED}|μετρησε (?:τις )?λεξεις (?:σε |στο |απο )?${COPIED})$`).test(s))return T('count');
+  if(cachedRegExp(`^(?:convert|change|make|turn) ${COPIED} (?:(?:to|into|in) )?(?:all )?(?:upper ?case|capitals|caps|capital letters)$|^(?:uppercase|capitali[sz]e)${target}$|^(?:κανε|μετετρεψε) ${COPIED} (?:σε )?κεφαλαια$`).test(s))return T('upper');
+  if(cachedRegExp(`^(?:convert|change|make|turn) ${COPIED} (?:(?:to|into|in) )?(?:all )?(?:lower ?case|small letters)$|^lowercase${target}$|^(?:κανε|μετετρεψε) ${COPIED} (?:σε )?(?:μικρα|πεζα)$`).test(s))return T('lower');
+  if(cachedRegExp(`^(?:convert|change|make|turn) ${COPIED} (?:(?:to|into|in) )?title ?case$|^title ?case${target}$`).test(s))return T('title');
+  if(cachedRegExp(`^(?:convert|change|make|turn) ${COPIED} (?:(?:to|into|in) )?sentence ?case$|^sentence ?case${target}$`).test(s))return T('sentence');
+  if(cachedRegExp(`^(?:clean up|tidy(?: up)?|fix the spacing in|remove (?:extra|double) spaces (?:from|in)) ${COPIED}$|^(?:καθαρισε|τακτοποιησε) ${COPIED}$`).test(s))return T('tidy');
+  if(cachedRegExp(`^(?:remove|strip) (?:the )?(?:line breaks|new ?lines|line endings) (?:from|in) ${COPIED}$|^(?:make|put) ${COPIED} (?:on )?(?:one|a single) line$|^(?:βγαλε|αφαιρεσε) τις αλλαγες γραμμης (?:απο )?${COPIED}$`).test(s))return T('single-line');
+  if(cachedRegExp(`^(?:sort|alphabeti[sz]e) (?:the )?(?:lines (?:in|of) )?${COPIED}(?: alphabetically)?$|^(?:ταξινομησε) ${COPIED}$`).test(s))return T('sort');
+  if(cachedRegExp(`^(?:remove|delete) (?:the )?duplicate(?: lines)? (?:from|in) ${COPIED}$|^(?:dedupe|deduplicate) ${COPIED}$|^(?:βγαλε|αφαιρεσε) τα διπλοτυπα (?:απο )?${COPIED}$`).test(s))return T('dedupe');
+  if(cachedRegExp(`^(?:make|convert|turn) ${COPIED} (?:into |to )?plain(?: text)?$|^(?:remove|strip|clear) (?:the )?formatting (?:from|in|of) ${COPIED}$|^(?:βγαλε|αφαιρεσε) (?:τη )?μορφοποιηση (?:απο )?${COPIED}$`).test(s))return T('plain');
+  if(cachedRegExp(`^(?:count (?:the )?(?:words|characters) (?:in|of) ${COPIED}|how many (?:words|characters) (?:are |is )?(?:in )?${COPIED})$|^(?:ποσες λεξεις (?:εχει )?${COPIED}|μετρησε (?:τις )?λεξεις (?:σε |στο |απο )?${COPIED})$`).test(s))return T('count');
   return null;
 }
 
@@ -96,9 +101,18 @@ const LABEL={upper:'upper case',lower:'lower case',title:'title case',sentence:'
 const preview=t=>t.length>MAX_SHOW?t.slice(0,MAX_SHOW)+`\n[Showing ${MAX_SHOW.toLocaleString('en-US')} of ${t.length.toLocaleString('en-US')} characters]`:t;
 
 // clipboard: {readText, writeText, availableFormats?, readImage?}; state: {undo} kept by the caller.
-async function runClipboardAction(action,{clipboard,state={},saveNote}){
+async function runClipboardAction(action,{clipboard,state={},saveNote,lastAnswer}){
   const a=validateClipboardStep(action);
   const copied=await clipboard.readText(),text=typeof copied==='string'?copied:'';
+  if(a.op==='copy-answer'){
+    const answer=unwrapAnswer(typeof lastAnswer==='string'?lastAnswer:'').trim();
+    if(!answer)throw Object.assign(new Error('There’s no answer to copy yet. Ask something first.'),{notStarted:true});
+    if(answer===text)return {message:'That answer is already on the clipboard. Press Ctrl+V to paste it.',kind:'clipboard',evidence:{state:'unchanged',method:'clipboard-read-back'}};
+    await clipboard.writeText(answer);
+    if((await clipboard.readText())!==answer)throw Object.assign(new Error('Windows did not keep the copied answer.'),{mayHaveRun:true});
+    state.undo=text;
+    return {message:`Copied the answer (${words(answer).toLocaleString('en-US')} words). Press Ctrl+V to paste it.`,kind:'clipboard',evidence:{state:'verified',method:'clipboard-read-back'}};
+  }
   if(a.op==='undo'){
     if(typeof state.undo!=='string')throw Object.assign(new Error('There is no clipboard change to undo.'),{notStarted:true});
     await clipboard.writeText(state.undo);const back=(await clipboard.readText());if(back!==state.undo)throw Object.assign(new Error('Windows did not keep the restored clipboard text.'),{mayHaveRun:true});
@@ -142,7 +156,7 @@ function clipboardPrompt(intent,text){
     shorter:'Rewrite the text I copied much shorter, keeping only what matters.',longer:'Expand the text I copied into a fuller, more detailed version without inventing facts.',simpler:'Rewrite the text I copied in plain, simple words anyone can understand.'};
   if(intent.task==='grammar')return {type:'ai',fromClipboard:true,text:'Fix the spelling, grammar and punctuation in the text I copied with the smallest possible changes. Keep its meaning, and keep verbs in the tense its time words need (for example present or future for “tomorrow”). Change nothing else.'+keep+body};
   if(intent.task==='rewrite'&&STYLES[intent.style])return {type:'ai',fromClipboard:true,text:STYLES[intent.style]+keep+body};
-  if(intent.task==='bullets')return {type:'ai',fromClipboard:true,text:'Turn the text I copied into a clear bulleted list, one point per line starting with "- ".'+keep+body};
+  if(intent.task==='bullets')return {type:'ai',fromClipboard:true,listShape:'bullets',text:'Turn the text I copied into a clear bulleted list, one point per line starting with "- ".'+keep+body};
   if(intent.task==='actions')return {type:'ai',fromClipboard:true,text:'List every task or action item in the text I copied, one per line starting with "- ", with the person responsible and the deadline when the text says them. If there are none, say so.'+keep+body};
   if(intent.task==='title')return {type:'ai',fromClipboard:true,text:'Suggest one short, clear title for the text I copied.'+keep+body};
   if(intent.task==='custom'&&typeof intent.request==='string'){
@@ -155,9 +169,19 @@ function clipboardPrompt(intent,text){
 
 // The prompt wraps copied text in triple quotes; small models sometimes echo them (or a code fence)
 // around the whole result. Strip only a wrapper that encloses the entire answer.
+// A small on-device model sometimes returns one long "- " line instead of a list. When a list was
+// asked for and fewer than two points came back, split the answer into one point per sentence.
+function ensureBullets(answer){
+  if(typeof answer!=='string')return answer;
+  const lines=answer.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+  if(lines.filter(l=>/^[-•*]\s+\S/.test(l)).length>=2)return answer;
+  const flat=lines.map(l=>l.replace(/^(?:[-•*]|\d+[.)])\s+/,'')).join(' ');
+  const points=flat.split(/(?<=[.!?;])\s+(?=[\p{Lu}\p{N}"“'‘(])/u).map(p=>p.trim()).filter(Boolean);
+  return points.length>=2?points.map(p=>'- '+p).join('\n'):answer;
+}
 function unwrapAnswer(answer){
   if(typeof answer!=='string')return answer;
   const t=answer.trim(),m=t.match(/^"""([\s\S]*?)"""$/)||t.match(/^```[\w-]*\n([\s\S]*?)\n?```$/);
   return m&&m[1].trim()&&!m[1].includes('"""')?m[1].trim():answer;
 }
-module.exports={parseCopiedTextRequest,unwrapAnswer,OPS,TRANSFORMS,LANGUAGES,parseClipboardCommand,validateClipboardStep,transformText,runClipboardAction,clipboardPrompt,wordCount:words};
+module.exports={parseCopiedTextRequest,unwrapAnswer,ensureBullets,OPS,TRANSFORMS,LANGUAGES,parseClipboardCommand,validateClipboardStep,transformText,runClipboardAction,clipboardPrompt,wordCount:words};

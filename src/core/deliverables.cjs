@@ -15,7 +15,16 @@ const DOC=String.raw`(?:word (?:document|doc|file)|document|doc|docx|memo|report
 const DECK=String.raw`(?:presentation|slide ?deck|deck|slideshow|slides|powerpoint(?: presentation| deck| file)?|pptx|παρουσιαση(?: powerpoint)?|διαφανειες)`;
 const SHEET=String.raw`(?:spreadsheet|excel (?:file|sheet|spreadsheet|workbook)|excel|workbook|xlsx|υπολογιστικο φυλλο|αρχειο excel|excel)`;
 
+// Compiled once at load (they were rebuilt for every request, 8+ patterns per message).
+let FORMAT_PATTERNS,WRITING_VERB;
+function compilePatterns(){
+  FORMAT_PATTERNS=[['pdf',PDFN],['pptx',DECK],['xlsx',SHEET],['docx',DOC]].map(([format,noun])=>({format,
+    direct:new RegExp(`^${VERB}\\s+${ART}${noun}${TOPIC}$`,'i'),
+    trailing:new RegExp(`^(.{4,300}?)\\s+(?:as|into|in|to)\\s+(?:an? |ενα |μια )?${noun}$`,'i')}));
+  WRITING_VERB=new RegExp(`^${VERB}|^(?:write|summari[sz]e|list|put|γραψε)`,'i');
+}
 function parseDeliverable(text){
+  if(!FORMAT_PATTERNS)compilePatterns();
   const original=String(text||'').trim().replace(/[.!?;]+$/,'');const s=fold(original);let m;
   const topicFrom=(m,i)=>{if(!m[i])return '';const at=s.indexOf(m[i]);return at>=0?original.slice(at,at+m[i].length).trim():m[i];};
   // A local data file is turned into a spreadsheet or chart directly, with no AI.
@@ -26,13 +35,13 @@ function parseDeliverable(text){
   // A chart needs real numbers from a file; Talby never draws one from invented data.
   if(/^(?:create|make|draw|build|show me|plot|generate)\s+(?:me )?(?:an? |some )?(?:bar |line |pie )?(?:charts?|graphs?|plots?)\b/i.test(original)||/^(?:φτιαξε|κανε|δημιουργησε)(?: μου)?\s+(?:ενα |μερικα )?(?:γραφημα|γραφηματα|διαγραμμα|διαγραμματα)(?:\s|$)/.test(s))
     return {type:'clarify',message:/[\u0370-\u03ff]/.test(original)?'Από ποιο αρχείο δεδομένων; Πες «Φτιάξε γράφημα από το sales.csv». Το Talby φτιάχνει γραφήματα από αρχεία CSV ή TSV σε συνδεδεμένο φάκελο.':'Which data file? Say “Make a chart from sales.csv”. Talby charts CSV or TSV files in a connected folder.',clarification:{kind:'command'}};
-  for(const [format,noun] of [['pdf',PDFN],['pptx',DECK],['xlsx',SHEET],['docx',DOC]]){
-    if((m=new RegExp(`^${VERB}\\s+${ART}${noun}${TOPIC}$`,'i').exec(s))){
+  for(const {format,direct,trailing} of FORMAT_PATTERNS){
+    if((m=direct.exec(s))){
       // A PDF of an existing file, chat or answer is the PDF report, not new writing.
       if(format==='pdf'&&(!m[1]||/(?:from|of|απο)\s+\S/.test(s.slice(0,s.length-m[1].length).slice(-6))||/^(?:this|that|the|my|our|αυτο|το|τη|την)\s+(?:file|document|doc|chat|conversation|page|tab|answer|reply|data|results?|αρχειο|συνομιλια|απαντηση)\b|\.[a-z0-9]{2,5}$/i.test(m[1])))continue;
       return {type:'deliverable',format,topic:topicFrom(m,1)};
     }
-    if((m=new RegExp(`^(.{4,300}?)\\s+(?:as|into|in|to)\\s+(?:an? |ενα |μια )?${noun}$`,'i').exec(s))&&new RegExp(`^${VERB}|^(?:write|summari[sz]e|list|put|γραψε)`,'i').test(s))return {type:'deliverable',format,topic:topicFrom(m,1)};
+    if((m=trailing.exec(s))&&WRITING_VERB.test(s))return {type:'deliverable',format,topic:topicFrom(m,1)};
   }
   return null;
 }

@@ -109,3 +109,100 @@ test('everyday "what day is it" phrasings answer instantly without a model',()=>
     assert.match(q(t)??'',/Saturday|Σάββατο/,t);
   assert.equal(q('what day is it in tokyo'),null);
 });
+
+test('Countdowns, spelling, tips and splitting a bill answer instantly',()=>{
+  assert.equal(q('how long until christmas'),'27 days until Friday, 25 December 2026. That’s 3.9 weeks.');
+  assert.equal(q('how many sleeps till christmas eve'),'26 sleeps until Thursday, 24 December 2026.');
+  assert.equal(q('how many days until friday'),'6 days until Friday, 4 December 2026.');
+  assert.equal(q('days until next monday'),'2 days until Monday, 30 November 2026.');
+  assert.equal(q('how spell'),null);
+  assert.equal(q('how do you spell necessary'),'N-E-C-E-S-S-A-R-Y (necessary).');
+  assert.equal(q('Spell Mississippi'),'M-I-S-S-I-S-S-I-P-P-I (Mississippi).');
+  assert.equal(q('what\'s the tip on $45'),'Tip on 45: 15% is 6.75 (51.75 total), 18% is 8.10 (53.10), 20% is 9 (54).');
+  assert.equal(q('what\'s a 15% tip on a $82.50 bill'),'A 15% tip on 82.50 is 12.38, so 94.88 in total.');
+  assert.equal(q('tip on 45 at 18%'),'An 18% tip on 45 is 8.10, so 53.10 in total.');
+  assert.equal(q('what\'s 15% of 80'),'15% of 80 is 12.');
+  assert.equal(q('split 120 between 4 people'),'120 split 4 ways is 30 each.');
+  assert.equal(q('split the bill of 100 three ways'),'100 split 3 ways is 33.34 each. (Rounded up, that covers 100.02.)');
+  assert.equal(q('split 50 between 1 people'),null);
+  assert.deepEqual(parseIntent('unmute my mic'),{type:'listen'});assert.deepEqual(parseIntent('turn on the microphone'),{type:'listen'});
+});
+
+test('Curly apostrophes from phones and keyboards are understood like plain ones',()=>{
+  for(const [curly,type] of [['What’s my screen resolution?','system'],['What’s on my shopping list','task'],['What’s playing right now?','now-playing'],['I’m feeling lucky: Rust','search'],['What’s currently copied?','clipboard']])assert.equal(parseIntent(curly).type,type,curly);
+  assert.equal(parseIntent('Write a poem about Mike’s cat').type,'ai');
+});
+
+test('Calendar facts, time differences, the moon and passwords are worked out on this PC',()=>{
+  const at=new Date('2026-12-09T12:00:00Z'),r=t=>quickAnswer(t,{now:at,timeZone:'Europe/Athens'})?.result??null;
+  assert.equal(r('what week number is it'),'It’s week 50 of 2026 (ISO week).');
+  assert.equal(r('is it a leap year'),'No, 2026 isn’t a leap year. The next one is 2028.');
+  assert.equal(r('is 2000 a leap year'),'Yes, 2000 is a leap year: February has 29 days.');
+  assert.equal(r('is 2100 a leap year'),'No, 2100 isn’t a leap year. The next one is 2104.');
+  assert.equal(r('how many days in february'),'February 2026 has 28 days. (It has 29 in leap years; the next is 2028.)');
+  assert.equal(r('how many days in april 2027'),'April 2027 has 30 days.');
+  assert.equal(r('how many days left in the year'),'2026 has 365 days, and 23 are left including today.');
+  assert.equal(r('what\'s the date next friday'),'Friday, 11 December 2026.');
+  assert.equal(r('what\'s the time difference with new york'),'New York is 7 hours behind you: it’s 07:00 there.');
+  assert.equal(r('how many hours ahead is tokyo'),'Tokyo is 7 hours ahead of you: it’s 21:00 there.');
+  assert.equal(r('what\'s the moon phase'),'Tonight it’s a new moon, about 0% lit. The next full moon is Thursday, 24 December 2026.');
+  assert.match(r('is it a full moon tonight'),/^No\. Tonight it’s a new moon/);
+  assert.match(quickAnswer('is it a full moon tonight',{now:new Date('2026-12-24T20:00:00Z')}).result,/^Yes\. Tonight it’s a full moon, about 100% lit\.$/);
+  const pw=r('generate a password').split('\n')[0];assert.equal(pw.length,16);for(const set of [/[A-Z]/,/[a-z]/,/[2-9]/,/[!@#$%&*?\-_=+]/])assert.match(pw,set);
+  assert.notEqual(r('generate a password'),r('generate a password'));
+  assert.equal(r('give me a strong password with 30 characters').split('\n')[0].length,30);
+  assert.equal(r('make a password with 4 characters').split('\n')[0].length,12);
+  assert.equal(interpretRequest('read me a joke').type,'ai');
+});
+
+test('Shop and school maths, more units and time-of-day sums answer without a model',()=>{
+  const at=new Date('2026-12-09T12:00:00Z'),r=t=>quickAnswer(t,{now:at,timeZone:'Europe/Athens'})?.result??null;
+  assert.equal(r('what\'s 5 feet 10 in cm'),'5 ft 10 in = 177.8 cm');
+  assert.equal(r('how tall is 180 cm in feet'),'180 cm = 5.9055 feet (5 ft 10.9 in)');
+  assert.equal(r('how many tablespoons in a cup'),'1 cup = 16 tablespoons');
+  assert.equal(r('how many seconds in a day'),'1 day = 86,400 seconds');
+  assert.equal(r('how many weeks in a year'),'A year has 52 weeks and 1 day (52 weeks and 2 days in a leap year).');
+  assert.equal(r('what\'s 25 percent off 80'),'25% off 80 is 60 (you save 20).');
+  assert.equal(r('add 24% vat to 100'),'100 plus 24% is 124 (24 added).');
+  assert.equal(r('what percentage is 30 of 120'),'30 is 25% of 120.');
+  assert.equal(r('what\'s 15% of 80'),'15% of 80 is 12.');
+  assert.equal(r('round 3.14159 to 2 decimals'),'3.14159 rounded is 3.14.');
+  assert.equal(r('round 1234 to the nearest hundred'),'1234 rounded is 1200.');
+  assert.equal(r('is 17 a prime number'),'Yes, 17 is a prime number.');
+  assert.equal(r('is 91 prime'),'No, 91 isn’t prime: it divides by 7 (7 × 13).');
+  assert.equal(r('what\'s 7 factorial'),'7! = 5,040');
+  assert.equal(r('convert 255 to binary'),'255 = 11111111 (binary)');
+  assert.equal(r('what\'s 0xff in decimal'),'0xff = 255');
+  assert.equal(r('roman numerals for 2026'),'2026 in Roman numerals is MMXXVI.');
+  assert.equal(r('What is MMXXVI?'),'MMXXVI is 2026.');
+  assert.equal(r('What is IIII?'),null);
+  assert.match(r('what\'s my bmi if i weigh 70 kg and am 175 cm'),/^That’s a BMI of 22\.9, in the WHO’s healthy range/);
+  assert.match(r('bmi 180 cm 90 kg'),/27\.8, which the WHO classes as overweight/);
+  assert.equal(r('what year is it'),'It’s 2026.');
+  assert.match(r('how old am i if i was born in 1990'),/^You turn 36 in 2026, so you’re 35 or 36 now/);
+  assert.equal(r('how old am i if i was born on 15 march 1990'),'You’re 36.');
+  assert.equal(r('how old am i if i was born on 9 december 1990'),'You’re 36. Happy birthday!');
+  assert.equal(r('how many days since january 1'),'342 days since Thursday, 1 January 2026.');
+  assert.equal(r('what time will it be in 3 hours'),'It will be 17:00.');
+  assert.equal(r('what time will it be in 2 hours and 30 minutes'),'It will be 16:30.');
+  assert.equal(r('what\'s 12 hours from now'),'It will be 02:00 on Thursday 10 December.');
+  assert.equal(r('what time was it 5 hours ago'),'It was 09:00.');
+});
+
+test('time-of-day countdowns, fractions and yes/no answer on the device',()=>{
+  const at=new Date(2026,11,9,14,59,0);const r=t=>quickAnswer(t,{now:at,pick:()=>1})?.result;
+  assert.equal(r('how many minutes until midnight'),'541 minutes until midnight.');
+  assert.match(r('how many hours until 5pm'),/^2 hours and 1 minute until /);
+  assert.match(r('how long until 5:30 pm?'),/^2 hours and 31 minutes until /);
+  assert.equal(r('how long until noon'),'21 hours and 1 minute until noon.');
+  assert.match(r('how long until 3'),/^1 minute until /); // 3 without am/pm means the next 3 o’clock
+  assert.equal(r('how long until 25:00'),undefined);
+  assert.equal(r('what’s 3/4 as a percentage'),'3/4 is 75%.');
+  assert.equal(r('what is 1/8 as a decimal'),'1/8 is 0.125.');
+  assert.equal(r('1/0 as a percentage'),'You can’t divide by zero.');
+  assert.equal(r('what is 0.25 as a fraction'),'0.25 is 1/4.');
+  assert.equal(r('what’s 1.5 as a fraction'),'1.5 is 3/2 (1 1/2).');
+  assert.equal(r('what is 40% as a fraction'),'40% is 2/5.');
+  assert.equal(r('yes or no'),'Yes.');
+  assert.equal(quickAnswer('yes or no',{now:at,pick:()=>0}).result,'No.');
+});

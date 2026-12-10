@@ -59,7 +59,7 @@ test('nearby phrases keep their existing meaning',()=>{
   assert.equal(parseIntent('Exit full screen').type,'ai');
   assert.deepEqual(parseIntent('Switch to dictation mode'),{type:'help',topic:'dictation'});
   // Dark mode is a Windows setting, never a window to switch to.
-  assert.deepEqual(parseIntent('Switch to dark mode'),{type:'system',control:'settings',page:'colors'});
+  assert.deepEqual(parseIntent('Switch to dark mode'),{type:'system',control:'dark-mode',state:'on'});
   assert.equal(parseIntent('Maximize current window').type,'desktop-position');
   assert.equal(parseIntent('Put Chrome on the left').type,'clarify');
   // Moving a window to one side stays with the connected-window flow, which checks access.
@@ -214,4 +214,16 @@ test('keyboard switching targets the app the person was using and reports honest
   validateActionResult('system',r,{type:'system',control:'keyboard',language:'english'});
   // Only the keyboard switch may come back unconfirmed.
   assert.throws(()=>validateActionResult('system',{message:'x',kind:'system',evidence:{state:'handoff',method:'system-read-back'}},{type:'system',control:'volume-set',level:3}));
+});
+
+test('Always on top: pin and unpin a window, read back by the helper',async()=>{
+  const {parseWindowCommand,runWindowAction,validateWindowStep}=require('../src/core/window-control.cjs');
+  for(const [said,step] of [['pin this window on top',{type:'window',op:'pin',target:'current'}],['keep notepad on top',{type:'window',op:'pin',app:'notepad'}],['make this window always on top',{type:'window',op:'pin',target:'current'}],['pin it',{type:'window',op:'pin',target:'current'}],['unpin this window',{type:'window',op:'unpin',target:'current'}],['stop keeping notepad on top',{type:'window',op:'unpin',app:'notepad'}],['unpin notepad from the top',{type:'window',op:'unpin',app:'notepad'}]])
+    assert.deepEqual(parseWindowCommand(said),step,said);
+  for(const said of ['pin calculator','pin this tab','keep the tab on top','unpin this tab'])assert.ok(!['pin','unpin'].includes(parseWindowCommand(said)?.op),said);
+  assert.deepEqual(validateWindowStep({type:'window',op:'pin',target:'current'}),{type:'window',op:'pin',target:'current'});
+  const calls=[];const host={call:async r=>{calls.push(r);return {verified:true,window:{}};}};
+  const r=await runWindowAction({type:'window',op:'pin',target:'current'},{host,remembered:{handle:'1A',pid:42,app:'Notepad'},talbyPid:1});
+  assert.equal(calls[0].op,'pin');assert.match(r.message,/^Pinned Notepad on top: it stays above other windows\. Say “Unpin Notepad” to stop\.$/);assert.equal(r.evidence.state,'verified');
+  const u=await runWindowAction({type:'window',op:'unpin',target:'current'},{host,remembered:{handle:'1A',pid:42,app:'Notepad'},talbyPid:1});assert.equal(u.message,'Notepad is no longer kept on top.');
 });

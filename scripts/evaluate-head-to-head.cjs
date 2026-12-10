@@ -1,0 +1,7 @@
+'use strict';
+// Round 3 head-to-head task set: 40 everyday PC requests taken from what Copilot, ChatGPT desktop voice,
+// Gemini for Windows and Nixi advertise. Prints how Talby's real router handles each one.
+// Usage: node scripts/evaluate-head-to-head.cjs
+const {previewRoute}=require('../src/core/request-routing.cjs');
+const T=['Open Spotify','Pause the music','Skip this song','Set a timer for 5 minutes','Remind me at 3pm to call the dentist','What time is it in Tokyo','What is the weather tomorrow','Turn on dark mode','Turn the brightness down','Turn on Bluetooth','Connect to wifi','Open my downloads folder','Find the PDF I downloaded yesterday','Copy that','Show my clipboard history','Take a screenshot of this window','Snap this window to the left','Close all windows','Switch to Chrome','Open a new tab','Summarize this page','Translate hello to Spanish','What is 15 percent of 240','Convert 10 miles to kilometers','Define serendipity','Write an email to Anna saying I am late','What is on my calendar today','Check my email','Empty the recycle bin','Shut down the computer in 10 minutes','Start a stopwatch','Read my selected text aloud','Make the text bigger','Open settings','Battery level','How much disk space do I have','Search YouTube for lofi music','Play my liked songs','Do not disturb on','Restart the computer'];
+for(const t of T){let r;try{r=previewRoute(t,{messages:[],now:200000});}catch(e){r={err:e.message}}console.log(t.padEnd(44),'→',JSON.stringify(r).slice(0,130));}

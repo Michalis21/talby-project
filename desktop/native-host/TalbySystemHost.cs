@@ -60,6 +60,10 @@ internal static class TalbySystemHost {
     [StructLayout(LayoutKind.Sequential)] struct PowerStatus { public byte AcLine; public byte BatteryFlag; public byte Percent; public byte SystemStatus; public int LifeTime; public int FullLifeTime; }
 
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [StructLayout(LayoutKind.Sequential)] struct POINT { public int X; public int Y; }
+    [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT point);
+    [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(POINT point);
+    [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr hwnd,uint flags);
     [DllImport("user32.dll")] static extern uint GetClipboardSequenceNumber();
     [DllImport("user32.dll")] static extern bool IsWindow(IntPtr hwnd);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd,out uint pid);
@@ -67,6 +71,8 @@ internal static class TalbySystemHost {
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr hwnd,StringBuilder text,int max);
     [DllImport("user32.dll",SetLastError=true)] static extern uint SendInput(uint count,INPUT[] inputs,int size);
     [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
+    [DllImport("user32.dll")] static extern short GetKeyState(int key);
+    [DllImport("user32.dll")] static extern bool GetKeyboardState(byte[] state);
     [DllImport("user32.dll",SetLastError=true)] static extern bool LockWorkStation();
     [DllImport("kernel32.dll")] static extern bool GetSystemPowerStatus(out PowerStatus status);
     [StructLayout(LayoutKind.Sequential)] struct Rect { public int Left,Top,Right,Bottom; }
@@ -124,6 +130,32 @@ internal static class TalbySystemHost {
         var after=ReadVolume(v);if(Math.Abs((int)after["level"]-target)>1)throw new Failure("not_verified","The volume did not reach "+target+"%.",true);
         return new {volume=after,before=before,verified=true};
     }
+    // ---- Dark mode (the same two per-user values the Settings app writes) -----
+    [DllImport("user32.dll",CharSet=CharSet.Unicode,SetLastError=true)] static extern IntPtr SendMessageTimeout(IntPtr hwnd,uint msg,IntPtr w,string l,uint flags,uint timeout,out IntPtr result);
+    const string ThemeKey=@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
+    static bool? ReadDark(){
+        using(var key=Microsoft.Win32.Registry.CurrentUser.OpenSubKey(ThemeKey,false)){
+            if(key==null)return null;var apps=key.GetValue("AppsUseLightTheme");if(!(apps is int))return null;return (int)apps==0;
+        }
+    }
+    static object SetTheme(Dictionary<string,object> request){
+        object raw;if(!request.TryGetValue("dark",out raw)||!(raw is bool))throw new Failure("request","Invalid system request.");bool dark=(bool)raw;
+        bool? before=ReadDark();
+        if(before!=dark){
+            SideEffectStarted=true;
+            using(var key=Microsoft.Win32.Registry.CurrentUser.CreateSubKey(ThemeKey)){
+                if(key==null)throw new Failure("theme","Windows did not let Talby change the theme.",true);
+                key.SetValue("AppsUseLightTheme",dark?0:1,Microsoft.Win32.RegistryValueKind.DWord);
+                key.SetValue("SystemUsesLightTheme",dark?0:1,Microsoft.Win32.RegistryValueKind.DWord);
+            }
+            // Tell open apps and the taskbar, as the Settings app does, so the change shows without signing out.
+            IntPtr ignored;SendMessageTimeout((IntPtr)0xffff,0x001A,IntPtr.Zero,"ImmersiveColorSet",0x0002,1000,out ignored);
+        }
+        bool? after=ReadDark();
+        if(after!=dark)throw new Failure("not_verified","Windows did not confirm the theme change.",true);
+        return new {dark=after,before=before,verified=true};
+    }
+
     static object SetMute(Dictionary<string,object> request){
         object raw;if(!request.TryGetValue("muted",out raw)||!(raw is bool))throw new Failure("request","Invalid system request.");bool muted=(bool)raw;
         var v=Endpoint();Guid context=Guid.Empty;SideEffectStarted=true;if(v.SetMute(muted,ref context)!=0)throw new Failure("audio","Windows rejected the mute change.",true);
@@ -260,6 +292,65 @@ internal static class TalbySystemHost {
         return new {op=op,window=window,verified=false};
     }
 
+    // Keys and scrolling for the app in front ("press Enter", "scroll down"). Same checks as edit-keys:
+    // the window must still be in front, never Talby, a sign-in screen or a password manager. Only the
+    // fixed key list below is accepted, so no shortcut can reach Windows itself.
+    static readonly HashSet<int> PressableKeys=BuildPressable();
+    static HashSet<int> BuildPressable(){var set=new HashSet<int>{0x0D,0x1B,0x09,0x20,0x08,0x2E,0x24,0x23,0x21,0x22,0x26,0x28,0x25,0x27,0xBB,0xBD};for(int k=0x70;k<=0x7B;k++)set.Add(k);for(int k=0x41;k<=0x5A;k++)set.Add(k);for(int k=0x30;k<=0x39;k++)set.Add(k);return set;}
+    static Dictionary<string,object> FrontTarget(Dictionary<string,object> request,out IntPtr hwnd){
+        var target=Obj(request["target"]);string handle=Str(target,"handle",16);int pid=Int(target,"pid",1,int.MaxValue);
+        int talby=request.ContainsKey("talbyPid")?Int(request,"talbyPid",1,int.MaxValue):0;
+        if(!Regex.IsMatch(handle,"^[0-9A-Fa-f]{1,16}$"))throw new Failure("request","Invalid system request.");
+        hwnd=new IntPtr(Int64.Parse(handle,NumberStyles.HexNumber,CultureInfo.InvariantCulture));
+        IntPtr fg=GetForegroundWindow();uint now;GetWindowThreadProcessId(fg,out now);
+        if(fg!=hwnd||(int)now!=pid)throw new Failure("focus_changed","That window is no longer in front, so nothing was pressed.");
+        var window=Describe(hwnd);string app=(string)window["app"];
+        if(Blocked.Contains(app)||pid==talby)throw new Failure("blocked_app","Talby doesn't press keys in this window.");
+        var watch=Stopwatch.StartNew();while(ModifiersHeld()){if(watch.ElapsedMilliseconds>2000)throw new Failure("modifiers","Let go of the shortcut keys, then try again. Nothing was pressed.");Thread.Sleep(20);}
+        return window;
+    }
+    static object PressKeys(Dictionary<string,object> request){
+        int mods=Int(request,"mods",0,7),key=Int(request,"key",1,0xFE),repeat=Int(request,"repeat",1,20);
+        if(!PressableKeys.Contains(key))throw new Failure("request","That key can't be pressed.");
+        if((mods&4)!=0&&(key==0x73||key==0x09||key==0x1B||key==0x20))throw new Failure("request","That shortcut controls Windows itself.");
+        if(mods==0&&((key>=0x41&&key<=0x5A)||(key>=0x30&&key<=0x39)))throw new Failure("request","That key can't be pressed.");
+        IntPtr hwnd;var window=FrontTarget(request,out hwnd);
+        var order=new List<ushort>();if((mods&1)!=0)order.Add(0x11);if((mods&2)!=0)order.Add(0x10);if((mods&4)!=0)order.Add(0x12);
+        var keys=new List<INPUT>();
+        for(int r=0;r<repeat;r++){foreach(var m in order)keys.Add(Key(m,false));keys.Add(Key((ushort)key,false));keys.Add(Key((ushort)key,true));for(int i=order.Count-1;i>=0;i--)keys.Add(Key(order[i],true));}
+        SideEffectStarted=true;var arr=keys.ToArray();
+        if(SendInput((uint)arr.Length,arr,Marshal.SizeOf(typeof(INPUT)))!=arr.Length)throw new Failure("blocked","Windows blocked Talby's keys in this app. Apps running as administrator can't receive them.",true);
+        Thread.Sleep(20);
+        return new {window=window,verified=false};
+    }
+    // Caps Lock is global (not tied to the window in front), so it is read and toggled directly. A console
+    // thread's key state only refreshes when asked, so it is re-synced before every read.
+    static bool CapsOn(){GetKeyState(0x14);var keys=new byte[256];GetKeyboardState(keys);return (keys[0x14]&1)!=0;}
+    static object CapsLock(Dictionary<string,object> request){
+        string want=Str(request,"state",4);if(want!="on"&&want!="off"&&want!="read")throw new Failure("request","Invalid system request.");
+        bool before=CapsOn();if(want=="read")return new {on=before,before=before};
+        if(before==(want=="on"))return new {on=before,before=before};
+        var arr=new[]{Key(0x14,false),Key(0x14,true)};SideEffectStarted=true;
+        if(SendInput((uint)arr.Length,arr,Marshal.SizeOf(typeof(INPUT)))!=arr.Length)throw new Failure("blocked","Windows blocked Talby from pressing Caps Lock.",true);
+        bool now=before;var watch=Stopwatch.StartNew();while(watch.ElapsedMilliseconds<400){Thread.Sleep(25);now=CapsOn();if(now==(want=="on"))break;}
+        return new {on=now,before=before};
+    }
+    static object Scroll(Dictionary<string,object> request){
+        string direction=Str(request,"direction",4);int amount=Int(request,"amount",1,20);
+        if(direction!="up"&&direction!="down")throw new Failure("request","Invalid system request.");
+        IntPtr hwnd;var window=FrontTarget(request,out hwnd);
+        // The mouse wheel scrolls whatever is under the pointer. When the pointer is over the window in
+        // front, use the wheel (three lines a notch, like a person); otherwise use arrow keys so the
+        // scroll never lands in a different window.
+        POINT at;bool over=GetCursorPos(out at)&&GetAncestor(WindowFromPoint(at),2)==hwnd;
+        INPUT[] inputs;
+        if(over){inputs=new INPUT[amount];for(int i=0;i<amount;i++){inputs[i]=new INPUT{Type=0};inputs[i].U.Mouse=new MOUSEINPUT{Data=unchecked((uint)(direction=="up"?120:-120)),Flags=0x0800};}}
+        else{ushort vk=(ushort)(direction=="up"?0x26:0x28);var list=new List<INPUT>();for(int i=0;i<amount*3;i++){list.Add(Key(vk,false));list.Add(Key(vk,true));}inputs=list.ToArray();}
+        SideEffectStarted=true;
+        if(SendInput((uint)inputs.Length,inputs,Marshal.SizeOf(typeof(INPUT)))!=inputs.Length)throw new Failure("blocked","Windows blocked Talby's scrolling in this app.",true);
+        return new {window=window,verified=false,method=over?"wheel":"arrows"};
+    }
+
     // ---- Windows of running apps ------------------------------------------
     static bool AppWindow(IntPtr hwnd){
         if(!IsWindowVisible(hwnd)||GetWindow(hwnd,4)!=IntPtr.Zero)return false; // owned windows are dialogs
@@ -298,7 +389,13 @@ internal static class TalbySystemHost {
             ok=WaitFor(()=>{Rect f=Frame(h);return Math.Abs(f.Left-want.Left)<=2&&Math.Abs(f.Right-want.Right)<=2&&Math.Abs(f.Top-want.Top)<=2&&Math.Abs(f.Bottom-want.Bottom)<=2;},1500);
             if(ok)Focus(h);
         }
-        else throw new Failure("request","Choose minimize, maximize, restore, focus, close, left or right.");
+        else if(op=="pin"||op=="unpin"){
+            // Always on top: set or clear the topmost flag without moving, resizing or activating, then read the style back.
+            SideEffectStarted=true;bool want=op=="pin";
+            if(!SetWindowPos(h,new IntPtr(want?-1:-2),0,0,0,0,0x0013))throw new Failure("position","Windows rejected the change.",true);
+            ok=WaitFor(()=>((GetWindowLongPtr(h,-20).ToInt64()&0x8)!=0)==want,1000);
+        }
+        else throw new Failure("request","Choose minimize, maximize, restore, focus, close, left, right, pin or unpin.");
         return new {window=Describe(h),op=op,verified=ok};
     }
     // Windows only lets the foreground app hand over focus; a synthetic Alt tap
@@ -325,17 +422,23 @@ internal static class TalbySystemHost {
 
     static object Execute(Dictionary<string,object> request){
         string action=Str(request,"action",24);
-        if(action=="version")return new {protocol=1,platform="windows-x64",capabilities=new[]{"volume","mute","brightness","battery","lock","media","foreground","type","apps","window","keyboard","key-wait","copy-selection","edit-keys"}};
+        if(action=="version")return new {protocol=1,platform="windows-x64",capabilities=new[]{"volume","mute","brightness","battery","lock","media","foreground","type","apps","window","keyboard","key-wait","copy-selection","edit-keys","press-keys","scroll","theme","screen-off","caps-lock"}};
         if(action=="status"){object volume=null;try{volume=ReadVolume(Endpoint());}catch{}return new {volume=volume,brightness=ReadBrightness(),battery=Battery()};}
         if(action=="foreground")return new {window=Describe(GetForegroundWindow())};
         if(action=="volume")return SetVolume(request);
         if(action=="mute")return SetMute(request);
+        if(action=="theme")return SetTheme(request);
+        if(action=="caps-lock")return CapsLock(request);
+        // Screens go dark until the mouse moves or a key is pressed, as with the power button on many laptops.
+        if(action=="screen-off"){SideEffectStarted=true;PostMessage((IntPtr)0xffff,0x0112,(IntPtr)0xF170,(IntPtr)2);return new {requested=true,verified=false};}
         if(action=="brightness")return SetBrightness(request);
         if(action=="lock"){SideEffectStarted=true;if(!LockWorkStation())throw new Failure("lock","Windows did not lock the computer.",true);return new {requested=true,verified=false};}
         if(action=="media")return Media(request);
         if(action=="type")return Type(request);
         if(action=="copy-selection")return CopySelection(request);
         if(action=="edit-keys")return EditKeys(request);
+        if(action=="press-keys")return PressKeys(request);
+        if(action=="scroll")return Scroll(request);
         if(action=="key-wait")return KeyWait(request);
         if(action=="apps")return new {windows=AppWindows()};
         if(action=="window")return WindowOp(request);
@@ -343,12 +446,30 @@ internal static class TalbySystemHost {
         throw new Failure("request","Unsupported system action.");
     }
 
+    // One request in, one JSON reply out. Shared by the one-shot mode and the serve loop.
+    static string Answer(string input){
+        SideEffectStarted=false;
+        try{if(input.Length>MaxInput)throw new Failure("request","System request is too large.");
+            var result=Execute(Obj(Json.DeserializeObject(input)));return Json.Serialize(new {ok=true,data=result});}
+        catch(Failure error){return Json.Serialize(new {ok=false,error=new {code=error.Code,message=error.Message,mayHaveRun=error.MayHaveRun||SideEffectStarted}});}
+        catch{return Json.Serialize(new {ok=false,error=new {code="unavailable",message="This Windows control is unavailable right now.",mayHaveRun=SideEffectStarted}});}
+    }
+
     [STAThread]
-    public static int Main(){
+    public static int Main(string[] args){
         Console.InputEncoding=new UTF8Encoding(false);Console.OutputEncoding=new UTF8Encoding(false);
-        try{var input=new StringBuilder();var buffer=new char[1024];int count;while((count=Console.In.Read(buffer,0,buffer.Length))>0){input.Append(buffer,0,count);if(input.Length>MaxInput)throw new Failure("request","System request is too large.");}
-            var result=Execute(Obj(Json.DeserializeObject(input.ToString())));Console.Write(Json.Serialize(new {ok=true,data=result}));return 0;}
-        catch(Failure error){Console.Write(Json.Serialize(new {ok=false,error=new {code=error.Code,message=error.Message,mayHaveRun=error.MayHaveRun||SideEffectStarted}}));return 2;}
-        catch{Console.Write(Json.Serialize(new {ok=false,error=new {code="unavailable",message="This Windows control is unavailable right now.",mayHaveRun=SideEffectStarted}}));return 2;}
+        // --serve: stay running and answer one request per line, so Talby pays process start-up
+        // (about 75 ms on Windows) once instead of on every action. Ends when Talby closes stdin.
+        if(args.Length==1&&args[0]=="--serve"){
+            // Answer one version request before reading stdin, so the JSON and dispatch code is compiled
+            // while the person is still speaking and the first real request is as quick as the rest.
+            Answer("{\"action\":\"version\"}");
+            var output=Console.Out;string line;
+            while((line=Console.In.ReadLine())!=null){if(line.Length==0)continue;output.Write(Answer(line));output.Write("\n");output.Flush();}
+            return 0;
+        }
+        var input=new StringBuilder();var buffer=new char[1024];int count;
+        while((count=Console.In.Read(buffer,0,buffer.Length))>0){input.Append(buffer,0,count);if(input.Length>MaxInput)break;}
+        var reply=Answer(input.ToString());Console.Write(reply);return reply.StartsWith("{\"ok\":true")?0:2;
     }
 }
