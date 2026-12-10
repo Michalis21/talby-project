@@ -1,24 +1,24 @@
 # Talby release-readiness master register
 
-Single source of truth for release readiness. Re-scored 10 December 2026 against Round 31 (settings phrasings). The CSV next to this file holds the same rows for sorting.
+Single source of truth for release readiness. Re-scored 10 December 2026 against Round 32 (whisper mode). The CSV next to this file holds the same rows for sorting.
 
-**373 items.** Verified: 258, Implemented: 72, In progress: 6, Not started: 5, Blocked: 32.
+**374 items.** Verified: 258, Implemented: 73, In progress: 6, Not started: 5, Blocked: 32.
 
 **Readiness score:** 83% overall, 88% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 26, of which Blocked 9 (owner or guardian actions).
 
-**Proven (Verified only):** 69% (258 of 373) overall, 79% (100 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 76% (258 of 339) overall, 87% (100 of 115) for P0.
+**Proven (Verified only):** 69% (258 of 374) overall, 79% (100 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 76% (258 of 340) overall, 87% (100 of 115) for P0.
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
 | P0 | 100 | 14 | 3 | 0 | 9 |
 | P1 | 123 | 40 | 3 | 2 | 4 |
-| P2 | 35 | 18 | 0 | 3 | 19 |
+| P2 | 35 | 19 | 0 | 3 | 19 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
 
 Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.
 
-## Changes in this re-score (Round 31 (settings phrasings))
+## Changes in this re-score (Round 32 (whisper mode))
 
 
 ## Next steps (handoff, 8 Dec 2026)
@@ -647,3 +647,9 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
 | CAT-A226 | "What did I download today?", "Open the file I just downloaded", "Open the last file I edited", "What was I working on?", "Is my computer up to date?" and "Read this page to me" used to go to the AI (which cannot see the PC) or to a vague "Which app?"; they now route locally in 0.27 ms to the Downloads list, the newest file, lost and found, Windows Update or the selection reader, and reading with nothing selected says Ctrl+A selects a page | P1 | Implemented | src/core/file-operations.cjs, system-controls.cjs, lost-found.cjs, speech-output.cjs, intent.cjs; tests/everyday-phrasings-files.test.cjs |  | Downloads must be a folder Talby can see; the newest file is by change time | Low |
+
+## Voice: whisper and Talby answers softly
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A227 | Each voice request's loudest level is compared with the person's own last 20 requests; one under 45% of their usual (and quiet in absolute terms) is a whisper, so the spoken answer plays at 35% volume. A quiet microphone is learned as normal, whispers never lower the baseline, and only numbers are kept, in memory | P2 | Implemented | src/core/whisper.cjs, main.cjs voice events and readAloud, ui/speech-out.js volume; tests/whisper.test.cjs |  | Needs a real whisper on a real microphone to tune the 45% threshold (owner check A-12) | Low |

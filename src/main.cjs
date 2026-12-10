@@ -307,7 +307,7 @@ async function command(text,{source='text',utteranceId=null,sessionToken=null,re
     if(write)return result;
     // With Read answers aloud on, a spoken request gets a spoken answer. The follow-up microphone
     // is not reopened then, so Talby doesn't hear itself.
-    if(source==='voice'&&db.settings.readAloud&&result?.message&&result.kind!=='speech'){readAloud(result.message);}
+    if(source==='voice'&&db.settings.readAloud&&result?.message&&result.kind!=='speech'){readAloud(result.message,{quiet:lastLoudness.whisper});}
     else if(source==='voice'&&result?.messageId)followupSession.bind(sessionToken,voiceContext(),result.messageId);return result;}finally{if(commandAdmission===admission)commandAdmission=null;commandPending=false;broadcast();scheduleVoiceDrain();maybeRestartSpeech();}
 }
 // write: Write mode (see core/write-mode.cjs). The spoken description becomes one AI writing
@@ -1229,6 +1229,7 @@ runtime.on('settled',()=>{scheduleVoiceDrain();if(voicePhase==='capturing')runti
 // The words are never sent as a command and are not saved to the conversation.
 let systemHost=null,dictationBinding=null,writeBinding=null;
 // Speech output runs in Talby's main window, using the voices installed in Windows.
+const loudness=new (require('./core/whisper.cjs').Loudness)();let lastLoudness={whisper:false};
 const speechEngine={
   async call(code){if(!main||main.isDestroyed())throw new Error('Talby’s window is not ready.');return main.webContents.executeJavaScript(code,true);},
   voices(){return this.call('window.talbySpeech?window.talbySpeech.voices():[]');},
@@ -1236,10 +1237,10 @@ const speechEngine={
   stop(){return this.call('window.talbySpeech?window.talbySpeech.stop():false');},
 };
 function lastAnswerText(){return [...(currentChat()?.messages||[])].reverse().find(m=>m.role==='assistant'&&m.status!=='streaming'&&!['speech','error','repeat'].includes(m.kind))?.text||'';}
-async function readAloud(message){
+async function readAloud(message,{quiet=false}={}){
   try{const text=speakableText(message);if(!text)return;const voices=await speechEngine.voices();const voice=pickVoice(voices,{lang:languageOf(text),preferred:db.settings.speechVoice});
     // Never start talking over a person who has already begun a new request.
-    if(voice&&!['starting','capturing'].includes(voicePhase))await speechEngine.speak({text,voice:voice.name,rate:db.settings.speechRate||1,lang:voice.lang});}catch{}
+    if(voice&&!['starting','capturing'].includes(voicePhase))await speechEngine.speak({text,voice:voice.name,rate:db.settings.speechRate||1,lang:voice.lang,...(quiet?{volume:require('./core/whisper.cjs').SOFT_VOLUME}:{})});}catch{}
 }
 function fileOps(){return fileOperations??=new FileOperations({access:folderAccess,trash:file=>shell.trashItem(file),reveal:file=>shell.showItemInFolder(file),open:file=>shell.openPath(file),images:createImageCodec(nativeImage),renderChart:renderSvg});}
 // Draws an SVG (a chart) into a PNG in a hidden window with scripts off.
@@ -1629,6 +1630,11 @@ function audioEvent(event){
     voiceLive={id:event.id,text:event.text,stable:Number.isSafeInteger(event.stable)?event.stable:0,chip,pause:voiceLive?.id===event.id?voiceLive.pause:null};broadcast();}return;}
   if(event.type==='endpoint'){if(voicePhase==='capturing'&&!dictation.active&&voiceLive?.id===event.id){voiceLive={...voiceLive,pause:event.state==='waiting'&&Number.isFinite(event.remaining)?{remaining:event.remaining,at:Date.now()}:null};broadcast();}return;}
   if(['capture-started','capture-resumed','wake','processing','transcript','review','empty','capture-error','error'].includes(event.type))voiceLive=null;
+  // Whisper mode: each request's loudest moment against the person's usual (numbers only, in memory).
+  if(['capture-started','wake'].includes(event.type))loudness.start();
+  if(event.type==='processing')lastLoudness=loudness.finish();
+  if(['empty','capture-error','error'].includes(event.type))loudness.finish();
+  if(event.type==='level'&&voicePhase==='capturing')loudness.observe(event.level);
   if(event.type==='level'){mic.level=Math.min(1,Math.max(0,Number(event.level)||0));for(const win of [main,pill])if(win&&!win.isDestroyed())win.webContents.send('talby:level',mic.level);return;}
   if(event.type==='model')return;
   // On "Default" the speech worker follows Windows to a newly plugged or newly default microphone.
