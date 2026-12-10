@@ -47,3 +47,10 @@ test('notifications, startup apps and headphones open the right Windows page',()
   for(const q of ['connect my headphones','pair my AirPods','connect my bluetooth speaker'])
     assert.deepEqual(interpretRequest(q),{type:'system',control:'bluetooth-settings'},q);
 });
+
+test('kill, force quit and close-all-windows close the app the normal way',()=>{
+  for(const [q,name] of [['close all chrome windows','chrome'],['kill spotify','spotify'],['force quit Word','word'],['end task for Teams','teams']])
+    assert.deepEqual(interpretRequest(q),{type:'window',op:'close',app:name},q);
+  assert.equal(interpretRequest('close all windows').type,'clarify');
+  assert.notEqual(interpretRequest('kill the computer').type,'window');
+});

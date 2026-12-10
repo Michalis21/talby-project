@@ -53,6 +53,10 @@ function parseWindowCommand(s){
   if((m=s.match(new RegExp(`^(?:unpin|stop pinning) (${THIS})(?: from (?:the )?top)?$|^(?:unpin|stop pinning) (?!.*\\b(?:tab|taskbar|start)\\b)(.+?) from (?:the )?top$|^(?:don'?t keep|stop keeping) (${THIS}|.+?) on top$|^(?:make|set) (${THIS}|.+?) (?:not always on top|normal again)$`))))return {type:'window',op:'unpin',...app(m[1]||m[2]||m[3]||m[4])};
   // Side-by-side positioning belongs to the connected-window flow, which checks window access.
   if((m=s.match(new RegExp(`^(?:put|move|snap|dock) (?:${THIS}) (?:on |to )?(?:the )?(left|right)(?: side| half)?(?: of (?:the |my )?screen)?$|^(?:βαλε|μετακινησε) (?:${THIS}) (?:στα )?(αριστερα|δεξια)$`))))return {type:'desktop-position',index:'current',position:/left|αριστερα/.test(m[1]||m[2])?'left':'right'};
+  // "Close all Chrome windows", "kill Spotify", "force quit Word": Talby closes the app the normal way,
+  // so unsaved work still gets the app's own "Save?" prompt.
+  if((m=s.match(/^(?:close|quit|exit) all (?:the |my |of )?(?!tabs?\b)(.+?) windows$|^(?:kill|force (?:quit|close|stop)|end task(?: for| on)?|terminate) (?:the )?(.+?)(?: app| application| process| window)?$/))&&!/^(?:all|everything|it|that|this|(?:my )?(?:computer|pc|laptop)|windows|explorer|talby)$/.test((m[1]||m[2]).trim()))
+    return {type:'window',op:'close',...app((m[1]||m[2]).trim())};
   // "close Spotify" closes an app; "close that"/"close it" is too vague to guess.
   if((m=s.match(/^(?:close|quit|exit) (?:the )?(.+?)(?: app| application| window)?$|^(?:κλεισε) (?:το |τον |την )?(.+)$/))){
     const name=(m[1]||m[2]).trim();
