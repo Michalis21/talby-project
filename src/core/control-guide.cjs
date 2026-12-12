@@ -58,6 +58,17 @@ function callout(area,box,label,step){
     <path class="tip" transform="translate(${ex} ${ey}) rotate(${angle})" d="M-9 -6 L0 0 L-9 6"/></g></svg>
     <aside style="left:${x}px;top:${y}px;width:${w}px;height:${h}px">${progress||'<b>1</b>'}<strong dir="auto">${escapeLabel(label)}</strong>${step?.hints?'<small>'+escapeLabel(step.hints[step.index])+'</small>':''}</aside>`;
 }
+function inkLoop(x,y,w,h){
+  const r=Math.min(17,w/2,h/2),right=x+w,bottom=y+h;
+  const mid=x+w*.54,flex=Math.min(2,w/35,h/18);
+  return [
+    'M',mid,y,'Q',x+w*.74,y+flex,right-r,y,
+    'Q',right,y,right,y+r,'Q',right-flex,y+h*.63,right,bottom-r,
+    'Q',right,bottom,right-r,bottom,'Q',mid,bottom-flex,x+r,bottom,
+    'Q',x,bottom,x,bottom-r,'Q',x+flex,y+h*.36,x,y+r,
+    'Q',x,y,x+r,y,'Q',x+w*.32,y+flex,mid,y
+  ].join(' ');
+}
 function overlayHTML(area,items,rects,{highlight=false,guide=null,settings={},redraw=false}={}){
   const boxes=rects.map(r=>clip(area,r));
   if(!boxes.some(Boolean))throw new Error('The control is outside the visible window. Scroll it into view and try again.');
@@ -70,8 +81,10 @@ function overlayHTML(area,items,rects,{highlight=false,guide=null,settings={},re
     const left=Math.max(3,b.left-5),top=Math.max(3,b.top-5);
     const width=Math.max(1,Math.min(area.width-3,b.right+5)-left);
     const height=Math.max(1,Math.min(area.height-3,b.bottom+5)-top);
-    const rect=`x="${left}" y="${top}" width="${width}" height="${height}" rx="${Math.min(16,height/2)}"`;
-    return `<svg width="100%" height="100%" fill="none"><rect ${rect} class="edge" pathLength="1"/><rect ${rect} class="trace" pathLength="1"/></svg>${badge}`;
+    const shape=items.length===1&&width>36&&height>20
+      ?`path d="${inkLoop(left,top,width,height)}"`
+      :`rect x="${left}" y="${top}" width="${width}" height="${height}" rx="${Math.min(16,height/2)}"`;
+    return `<svg width="100%" height="100%" fill="none"><${shape} class="edge" pathLength="1"/><${shape} class="trace" pathLength="1"/></svg>${badge}`;
   }).join('');
   return `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline'">
   <style>
@@ -96,6 +109,7 @@ function overlayHTML(area,items,rects,{highlight=false,guide=null,settings={},re
     ${redraw||settings.reduceMotion?'':`
     .trace,.edge,.ink{stroke-dasharray:1;animation:draw 310ms cubic-bezier(.22,.6,.35,1) both}
     .ink{animation-duration:190ms}.tip{animation:reveal 90ms 110ms both}
+    .trace,.edge{animation-delay:85ms;animation-duration:365ms}
     aside{animation:arrive 210ms cubic-bezier(.2,.8,.2,1)}`}
   }
   @media(forced-colors:active){aside,b,aside b{border-color:CanvasText}svg{stroke:Highlight}.edge{stroke:Canvas}g{filter:none}}

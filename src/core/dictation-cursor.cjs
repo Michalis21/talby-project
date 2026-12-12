@@ -9,6 +9,18 @@ function position(point,area){
   return {x:axis(point.x,area.x,area.width,width),y:axis(point.y,area.y,area.height,height)};
 }
 
+// Ease short movements. Snap across displays and whenever lag would cover the cursor.
+function glide(previous,point,display,elapsed){
+  const target=position(point,display.workArea);
+  const snap={...target,display:display.id,fx:target.x,fy:target.y};
+  if(!previous||previous.display!==display.id||Math.hypot(previous.x-target.x,previous.y-target.y)>165)return snap;
+  const alpha=1-Math.exp(-Math.max(1,elapsed)/38);
+  const fx=previous.fx+(target.x-previous.fx)*alpha,fy=previous.fy+(target.y-previous.fy)*alpha;
+  const x=Math.round(fx),y=Math.round(fy);
+  if(point.x>=x-6&&point.x<=x+width+6&&point.y>=y-6&&point.y<=y+height+6)return snap;
+  return {x,y,fx,fy,display:display.id};
+}
+
 // This window only receives amplitude. It never sees the transcript or input target.
 function createCursor({BrowserWindow,screen}){
   let active=null;
@@ -23,11 +35,12 @@ function createCursor({BrowserWindow,screen}){
     if(session!==active)return;
     try{
       const p=screen.getCursorScreenPoint();
-      const next=position(p,screen.getDisplayNearestPoint(p).workArea);
-      if(next.x!==session.x||next.y!==session.y){
+      const now=performance.now();
+      const next=glide(session.last,p,screen.getDisplayNearestPoint(p),now-session.at);
+      if(next.x!==session.last?.x||next.y!==session.last?.y){
         session.win.setPosition(next.x,next.y,false);
-        Object.assign(session,next);
       }
+      session.at=now;session.last=next;
     }catch{stop();}
   }
   async function start(token,opaque,still){
@@ -50,7 +63,7 @@ function createCursor({BrowserWindow,screen}){
       follow(session);
       if(active!==session)return;
       win.showInactive();
-      if(!fixed)session.timer=setInterval(()=>follow(session),33);
+      if(!fixed)session.timer=setInterval(()=>follow(session),16);
     }catch{if(session===active)stop();}
   }
   return {
@@ -67,4 +80,4 @@ function createCursor({BrowserWindow,screen}){
     stop
   };
 }
-module.exports={position,createCursor};
+module.exports={position,createCursor,glide};

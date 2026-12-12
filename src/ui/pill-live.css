@@ -15,13 +15,16 @@
     box-shadow:inset 0 1px 0 #e7fff24d,inset 0 0 0 1px #b1ffda30,0 6px 16px -6px #012d2580;
   }
   @media (prefers-reduced-motion:no-preference){
-    html:not([data-surfaces=opaque],[data-contrast=strong],[data-motion=reduce]) .desktop-pill[data-mode=listening] .voice-reflection{
+    :where(html:not([data-surfaces=opaque],[data-contrast=strong],[data-motion=reduce])) .voice-reflection{
       position:absolute;inset:0;pointer-events:none;border-radius:inherit;
       background:radial-gradient(ellipse 42% 2px at 26% 0%,#d1fff1,transparent),
         radial-gradient(ellipse 48% 65% at 20% 118%,#43f0ae9c,transparent);
-      opacity:calc(.22 + var(--voice-light,0) * .78);
-      transition:opacity 150ms ease-out;
+      opacity:0;
+      transition:opacity 200ms ease-out,transform 340ms cubic-bezier(.22,.75,.22,1);
     }
+    .desktop-pill[data-mode=listening] .pill-surface .voice-reflection{opacity:calc(.22 + var(--voice-light,0) * .78)}
+    .desktop-pill:is([data-mode=thinking],[data-mode=working]) .pill-surface .voice-reflection{opacity:.68;transform:translateX(26%)}
+    .desktop-pill[data-mode=responding] .pill-surface .voice-reflection{opacity:.32;transform:translateX(52%)}
   }
 }
 .pill-live-words>span.enter{animation:live-word-in .26s cubic-bezier(.2,.8,.2,1) both}

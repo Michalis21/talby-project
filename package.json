@@ -7,6 +7,7 @@
   "main": "src/main.cjs",
   "scripts": {
     "start": "electron .",
+    "voice:runtime": "node scripts/voice-runtime.cjs",
     "test": "node --require ./scripts/link-guard.cjs --test --test-concurrency=2 tests/*.test.cjs",
     "evaluate:actions": "node scripts/evaluate-actions.cjs",
     "evaluate:routing": "node scripts/evaluate-routing.cjs",

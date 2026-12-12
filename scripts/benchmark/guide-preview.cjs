@@ -5,7 +5,7 @@ const fs=require('node:fs'),path=require('node:path');
 const guideSource=fs.readFileSync(require.resolve('../../src/core/control-guide.cjs'),'utf8');
 const drawing=guideSource.slice(guideSource.indexOf('function escapeLabel'),guideSource.indexOf('function matches'));
 if(!drawing.includes('function overlayHTML'))throw Error('Missing guide renderer');
-const {position}=require('../../src/core/dictation-cursor.cjs');
+const {position,glide}=require('../../src/core/dictation-cursor.cjs');
 const mic=fs.readFileSync(path.resolve(__dirname,'../../src/ui/dictation-cursor.html'),'utf8');
 const out=path.resolve(process.argv[2]||'guide-preview.html');
 fs.writeFileSync(out,`<!doctype html><html lang="en"><meta charset="utf-8">
@@ -35,7 +35,7 @@ iframe{position:fixed;pointer-events:none;border:0;inset:0;width:100%;height:100
 <iframe id="mic" title="Microphone" tabindex="-1" aria-hidden="true"></iframe>
 <script>
 ${drawing}
-const position=${position.toString()},width=74,height=48,gap=12;
+const position=${position.toString()},glide=${glide.toString()},width=74,height=48,gap=12;
 const mic=document.querySelector('#mic'),guide=document.querySelector('#guide');
 const calm=matchMedia('(prefers-reduced-motion:reduce)');
 const targets=[document.querySelector('#print'),document.querySelector('#share')];
@@ -53,17 +53,23 @@ targets.forEach((button,i)=>button.onclick=()=>{
   index++;note.textContent=index===1?'Next, choose Share.':'Practice complete. Nothing was printed or shared.';draw();
 });
 document.querySelector('#replay').onclick=()=>{index=0;note.textContent=initial;draw()};
-function move(x,y){
-  const p=position({x,y},{x:0,y:0,width:innerWidth,height:innerHeight});
-  mic.style.transform='translate('+p.x+'px,'+p.y+'px)';
+let last,at=0,frame=0,point={x:innerWidth*.67,y:innerHeight*.47};
+function move(now){
+  const display={id:1,workArea:{x:0,y:0,width:innerWidth,height:innerHeight}};
+  last=glide(last,point,display,now-at);at=now;
+  mic.style.transform='translate('+last.x+'px,'+last.y+'px)';
+  const end=position(point,display.workArea);
+  frame=!calm.matches&&(end.x!==last.x||end.y!==last.y)?requestAnimationFrame(move):0;
 }
 mic.srcdoc=${JSON.stringify(mic)};
-move(innerWidth*.67,innerHeight*.47);
-onpointermove=e=>{if(!calm.matches)move(e.clientX,e.clientY)};
+move(0);
+onpointermove=e=>{if(!calm.matches){point={x:e.clientX,y:e.clientY};if(!frame)frame=requestAnimationFrame(move)}};
+const trail=[0,0,0,0,0];
 setInterval(()=>{
   if(calm.matches||document.hidden)return;
   const level=.45+.4*Math.sin(performance.now()/180);
-  mic.contentDocument.querySelectorAll('i').forEach((bar,i)=>bar.style.transform='scaleY('+(1+[2,4,5,3,1][i]*level)+')');
+  trail.pop();trail.unshift(level);
+  mic.contentDocument.querySelectorAll('i').forEach((bar,i)=>bar.style.transform='scaleY('+(1+[2,4,5,4,2][i]*trail[i])+')');
 },95);
 onresize=onscroll=()=>{cancelAnimationFrame(handle);handle=requestAnimationFrame(()=>draw(true))};
 draw();

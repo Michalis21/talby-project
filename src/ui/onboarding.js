@@ -61,6 +61,32 @@
     if(!input)return;
     event.preventDefault();input.click();input.focus({preventScroll:true});
   }
+  function rehearse(){
+    const root=$('guide-rehearsal'),button=root.querySelector('button');
+    const status=root.querySelector('[role=status]');
+    const scenes=[
+      ['File','Try “Guide me from File to Print.” Start by choosing File.'],
+      ['Print','Choose Print. On your desktop, say “Next guide step” to move the arrow.'],
+      ['Replay','You found Print. This practice run left your printer alone.']
+    ];
+    let index=0;
+    function show(){
+      root.dataset.step=String(index);
+      button.querySelector('span').textContent=scenes[index][0];
+      status.textContent=scenes[index][1];
+      const path=root.querySelector('.lesson-ink');
+      path.setAttribute('d',index===0?'M 198 47 Q 161 17 111 42 M 117 32 L 110 42 L 123 44':
+        index===1?'M 102 46 Q 143 15 189 42 M 181 31 L 190 42 L 177 44':'M 133 27 L 146 40 Q 159 21 171 14');
+      const still=matchMedia('(prefers-reduced-motion: reduce)').matches||latest?.settings?.reduceMotion;
+      if(root.open&&!still&&path.animate){
+        path.getAnimations().forEach(a=>a.cancel());
+        path.animate([{strokeDashoffset:1},{strokeDashoffset:0}],{duration:380,easing:'cubic-bezier(.22,.62,.35,1)'});
+      }
+    }
+    button.onclick=()=>{index=(index+1)%scenes.length;show();};
+    root.ontoggle=()=>{index=0;show();};
+    show();
+  }
   function ensure(){
     if(dialog)return;
     dialog=document.createElement('dialog');dialog.id='talby-onboarding';dialog.setAttribute('aria-labelledby','onboard-title');
@@ -134,6 +160,15 @@
       // One step instead of three: the recommended-access card covers voice, windows, a folder and Chrome.
       const nextSteps=window.TalbyAccess?'<button class="onboard-secondary" id="onboard-access">Enable recommended access</button>':'';
       stage.innerHTML=`<div class="onboard-finish"><h1 id="onboard-title" tabindex="-1">You’re all set.</h1><p>This is your Talby. Change any line now, or later in Personal memory.</p>
+        <details id="guide-rehearsal"><summary>Try a screen guide</summary>
+          <div class="lesson-stage">
+            <svg viewBox="0 0 300 94" preserveAspectRatio="none" aria-hidden="true">
+              <path class="lesson-ink" pathLength="1" stroke-dasharray="1" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+            </svg>
+            <button type="button"><span>File</span></button>
+          </div>
+          <p role="status" aria-live="polite"></p>
+        </details>
         ${profileCard()}
         <fieldset class="onboard-look"><legend>Look</legend><div class="onboard-look-options">${OPTIONS.appearance.map(([v,text])=>`<label><input type="radio" name="appearance" value="${v}" ${(latest.settings?.appearance||'system')===v?'checked':''}><span>${text}</span></label>`).join('')}</div></fieldset>
         <form class="onboard-try" id="onboard-try" aria-labelledby="onboard-try-title"><p class="onboard-eyebrow" id="onboard-try-title">Try it now</p>
@@ -143,6 +178,7 @@
         <div class="onboard-finish-actions"><button class="onboard-primary" id="onboard-open">Open Talby</button>${nextSteps}</div></div>`;
       if(draft.name)setText($('onboard-title'),`You’re all set, ${draft.name}.`);
       $('onboard-open').onclick=leave;
+      rehearse();
       if($('onboard-access'))$('onboard-access').onclick=()=>{leave();window.TalbyAccess.open('recommended');};
       dialog.querySelectorAll('[data-edit-step]').forEach(button=>button.onclick=()=>save(Number(button.dataset.editStep),false));
       dialog.querySelectorAll('[data-try]').forEach(button=>button.onclick=()=>{$('onboard-try-input').value=button.dataset.try;tryIt();});
