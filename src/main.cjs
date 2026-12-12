@@ -245,6 +245,7 @@ async function drainVoiceInbox(){
 async function syncPersonalMemory(){const scope=memoryScope();if(!personalMemory||!scope)return;try{await personalMemory.read(scope);memoryWarning='';}catch{memoryWarning='Your personal memory could not be opened. Existing encrypted data was preserved.';}broadcast();}
 async function syncFolderAccess(){const scope=memoryScope();if(!folderAccess||!scope)return;try{await folderAccess.view(scope);accessWarning='';}catch{accessWarning='Folder permissions could not be opened. Existing encrypted data was preserved.';}broadcast();}
 function snapshot(){return {profile:profileView(),updates:updater?.status()||null,install:app.isPackaged?installKind():'development',workflow:{canPause:!!pausableWorkflow,pausing:pausableWorkflow?.requested===true},version:app.getVersion(),onboardingSuppressed:smokeMode,localSpeech:localSpeech?.snapshot()||{state:'not-installed',installed:false},extensionPolicy:{...(extensionPolicy?.peek(memoryScope())||{ready:false,policies:{},pending:null}),warning:extensionPolicyWarning},actions:describeActions(),extensions:extensionCatalog({access:folderAccess?.peek(memoryScope()),browser:browserBridge?.snapshot(),desktop:desktopBridge?.snapshot()}),interaction:{...interactionView(currentChat(),memoryScope(),runtime.taskSnapshot(voiceContext())),compact:pillCompact,dismissed:pillDismissed},requestPending:commandPending,state:runtime.state,message:runtime.message,activity:runtime.activity||'idle',visual:runtime.visual||null,voice:{phase:voicePhase,live:voicePhase==='capturing'||dictation.active?voiceLive:null,queued:voiceInbox.size>0,queue:voiceInbox.view(voiceContext()),queueLimit:voiceInbox.limit,preview:voicePreview,notice:voiceNotice},mic,settings:{...db.settings},account:gateway?.snapshot()||{configured:false,signedIn:false},chats:db.chats.map(({messages,pendingClarification,pausedClarification,...rest})=>({...rest,count:messages.length})),active:db.active,messages:currentChat()?.messages||[],timers:db.timers.filter(t=>!t.fired),plan:agentPlans.view({scope:memoryScope(),conversationId:db.active}),files:db.files.map(f=>({name:f.name,size:f.size})),native:true,onDevice:localAI?.snapshot()||{state:'not-installed',installed:false,modelBytes:localManifest.model.bytes},personal:{...(personalMemory?.peek(memoryScope())||{ready:false}),warning:memoryWarning},desktop:desktopBridge?.snapshot()||{state:'off',enabled:false,windows:[]},browser:browserBridge?.snapshot()||{state:'off',enabled:false,connected:0,shared:[],approval:null},access:{...(folderAccess?.peek(memoryScope())||{ready:false,folders:[]}),warning:accessWarning},capabilities,intelligence:{mode:normalizeMode(db.settings.routeMode),manualRoute:db.settings.manualRoute,last:lastRouting,localEngine:db.settings.localEngine,ollama:ollama?.snapshot()||{state:'unchecked',model:null,models:[]},freeCloud:freeCloud?.snapshot()||{state:'disconnected',connected:false,usable:false,remaining:null,limit:null}},dictation:dictationView(),moments:moments(),clipboardHistory:clipHistory.view(),shortcut:shortcutBinding?shortcutBinding.replace('CommandOrControl','Ctrl').split('+').join(' + '):'Shortcut unavailable — use the microphone button'};}
+const dictationCursor=require('./core/dictation-cursor.cjs').createCursor({BrowserWindow,screen});
 function broadcast(){
   if(broadcastScheduled||closing||!main&&!pill)return;
   broadcastScheduled=true;
@@ -252,6 +253,7 @@ function broadcast(){
     broadcastScheduled=false;
     if(closing)return;
     const state=snapshot();
+    dictationCursor.sync(!smokeMode&&process.platform==='win32'&&state.dictation.active&&voicePhase==='capturing'?voiceEpoch+1:null,state.settings);
     // The tray shows the one thing worth knowing (a task due, a paused timer) without opening Talby.
     updateTray(state.moments,state.shortcut);
     for(const win of [main,pill])if(win&&!win.isDestroyed())win.webContents.send('talby:update',state);
@@ -1386,16 +1388,33 @@ async function showNumbers(target,items,{highlight=false,guide=null,signal}={}){
   hideNumbers();
   const toDip=r=>process.platform==='win32'&&screen.screenToDipRect?screen.screenToDipRect(null,r):r;
   const area=toDip(target.bounds),rects=items.map(i=>toDip(i.bounds));
-  const html=controlGuide.overlayHTML(area,items,rects,{highlight,guide});
+  const html=controlGuide.overlayHTML(area,items,rects,{highlight,guide,settings:db.settings});
   const win=new BrowserWindow({x:Math.round(area.x),y:Math.round(area.y),width:Math.max(1,Math.round(area.width)),height:Math.max(1,Math.round(area.height)),transparent:true,frame:false,focusable:false,skipTaskbar:true,resizable:false,hasShadow:false,alwaysOnTop:true,show:false,webPreferences:{javascript:false,sandbox:true,contextIsolation:true}});
   win.setAlwaysOnTop(true,'screen-saver');win.setIgnoreMouseEvents(true);
   const shown=numberOverlay={win,window:target,items,guide,scope:memoryScope(),timer:setTimeout(hideNumbers,60000)};
   const stillHere=async()=>shown.scope===memoryScope()&&desktopBridge.foregroundMatches(target,{signal:AbortSignal.timeout(1500)});
   async function watch(){
     if(numberOverlay!==shown)return;
-    const valid=await stillHere().catch(()=>false);
+    try{
+      if(shown.scope!==memoryScope())return hideNumbers();
+      if(highlight&&items.length===1&&desktopBridge.serve){
+        const bounds=await desktopBridge.locateGuide(target,items[0],{
+          signal:AbortSignal.timeout(1500),current:()=>shown===numberOverlay&&shown.scope===memoryScope()
+        });
+        if(numberOverlay!==shown)return;
+        if(!bounds||shown.scope!==memoryScope())return hideNumbers();
+        const next=toDip(bounds);
+        if(['x','y','width','height'].some(k=>rects[0][k]!==next[k])){
+          rects[0]=next;
+          const moved=controlGuide.overlayHTML(area,items,rects,{highlight,guide,settings:db.settings,redraw:true});
+          await win.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(moved));
+        }
+      }else if(!await stillHere()){
+        if(numberOverlay===shown)hideNumbers();
+        return;
+      }
+    }catch{if(numberOverlay===shown)hideNumbers();return;}
     if(numberOverlay!==shown)return;
-    if(!valid){hideNumbers();return;}
     shown.watch=setTimeout(watch,desktopBridge.serve?450:1250);
   }
   try{
@@ -1730,7 +1749,13 @@ function audioEvent(event){
   if(event.type==='processing')lastLoudness=loudness.finish();
   if(['empty','capture-error','error'].includes(event.type))loudness.finish();
   if(event.type==='level'&&voicePhase==='capturing')loudness.observe(event.level);
-  if(event.type==='level'){mic.level=Math.min(1,Math.max(0,Number(event.level)||0));for(const win of [main,pill])if(win&&!win.isDestroyed())win.webContents.send('talby:level',mic.level);return;}
+  if(event.type==='level'){
+    mic.level=Math.min(1,Math.max(0,Number(event.level)||0));
+    dictationCursor.level(mic.level);
+    for(const win of [main,pill])if(win&&!win.isDestroyed())win.webContents.send('talby:level',mic.level);
+    return;
+  }
+  if(['processing','transcript','review','empty','capture-error','error'].includes(event.type))dictationCursor.stop();
   if(event.type==='model')return;
   // On "Default" the speech worker follows Windows to a newly plugged or newly default microphone.
   if(event.type==='input-switched'){const name=typeof event.name==='string'?event.name.replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,120):'';voiceNotice=(name?'Switched to '+name:'Switched to your new microphone')+'. Voice keeps working.';broadcast();return;}
@@ -3066,6 +3091,7 @@ app.whenReady().then(async()=>{
 });
 app.on('before-quit',event=>{
   closing=true;
+  dictationCursor.stop();
   try{require('./core/spotify-media.cjs').warmShell.close();}catch{}try{require('./core/media-session.cjs').warmShell.close();}catch{}
   try{require('./core/screen-text.cjs').closeOcr();}catch{}
   try{require('./core/radios.cjs').closeRadios();}catch{}try{systemHost?.stop?.();}catch{}try{require('./core/helper-server.cjs').HelperServer.stopAll();}catch{}

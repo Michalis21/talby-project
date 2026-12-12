@@ -2,7 +2,19 @@
 
 On Windows, keep the target app in front and use the Talby voice shortcut. Try “Circle the Share button”, “What’s this?” or “Guide me from File to Print”. For the last example, open File yourself, then say “Next guide step”. “Previous guide step” goes back one label and “Stop guide” dismisses the overlay. Both controls must be available through Windows UI Automation when requested. A changed window ends the guide.
 
-Guides are local, user-paced lookups for up to five labels. They do not operate controls, capture screenshots, infer a complete workflow or verify that the user performed a step. Ambiguous matches require a more specific label. A label can move inside a window between requests. Ask again after scrolling.
+Guides are local, user-paced lookups for up to five labels. They do not operate controls, capture screenshots, infer a complete workflow or verify that the user performed a step. Ambiguous matches require a more specific label.
+
+On Windows with the persistent helper, a single highlight refreshes after each 450 ms pause between checks for up to a minute. Talby checks the foreground window, reads its accessible control list again and redraws only if the original Windows reference, name and control type still match. This can lag fast scrolling. If a target disappears or the window moves, ask again. Number grids and fallback mode still require a fresh request after scrolling.
+
+During Windows dictation the pointer carries a small microphone meter. Its isolated renderer receives numeric volume only. Reduce motion keeps the meter at its starting point with still bars. The floating command pill remains available.
+
+## Reproduce the visual check
+
+Run `node scripts/benchmark/guide-preview.cjs` to create an offline sample with simulated levels and two harmless buttons. This illustrates the artwork. The sample advances on click while real guides wait for the next command.
+
+Run `electron scripts/benchmark/guide-visuals.cjs` in an interactive Windows session with the project Electron version. The fixture checks keyboard focus, redraw using sample DOM bounds, the actual cursor window with simulated positions and volume, reduced motion and cleanup. It does not record audio. The live Windows accessibility lookup needs further runs in real applications. Check that long lists stay responsive, especially during scrolling, and verify physical mouse click-through on multiple displays.
+
+For comparison, collect independent ratings of target clarity, obstruction and motion comfort using the same sample tasks on both products. Keep native results separate from preview ratings.
 
 ## Evidence and comparison
 

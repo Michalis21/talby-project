@@ -31,7 +31,7 @@ function clip(area,r){
 }
 function callout(area,box,label,step){
   const cx=(box.left+box.right)/2,cy=(box.top+box.bottom)/2;
-  const w=Math.min(246,area.width-16),h=step?.hints?88:step?66:46;
+  const w=Math.min(step?254:Math.max(136,76+String(label).length*9),area.width-16),h=step?.hints?88:step?66:46;
   if(w<126)return '';
   const clamp=(n,max)=>Math.max(8,Math.min(n,max-8));
   let x=clamp(cx-w/2,area.width-w),y=clamp(cy-h/2,area.height-h);
@@ -45,38 +45,60 @@ function callout(area,box,label,step){
   }else if(box.left>=w+50&&area.height>=h+16){
     x=box.left-w-40;start=[x+w,y+h/2];end=[box.left-8,cy];
   }else return '';
-  const angle=Math.atan2(end[1]-start[1],end[0]-start[0])*180/Math.PI;
+  const [sx,sy]=start,[ex,ey]=end;
+  const dx=ex-sx,dy=ey-sy;
+  const bend=Math.min(.36,24/Math.hypot(dx,dy));
+  const mx=(sx+ex)/2-dy*bend,my=(sy+ey)/2+dx*bend;
+  const vertical=ex===cx;
+  const tx=vertical?ex:ex-Math.sign(dx)*13,ty=vertical?ey-Math.sign(dy)*13:ey;
+  const angle=(Math.atan2(ey-ty,ex-tx)*180/Math.PI+360)%360;
   const progress=step?'<small>Step '+(step.index+1)+' of '+step.steps.length+' · '+(step.index+1===step.steps.length?'Stop guide':'Next guide step')+'</small>':'';
   return `<svg width="100%" height="100%"><g stroke-linecap="round" stroke-linejoin="round" fill="none">
-    <path d="M${start.join(' ')} L${end.join(' ')}" /><path transform="translate(${end.join(' ')}) rotate(${angle})" d="M-9 -7 L0 0 L-9 7"/></g></svg>
-    <aside style="left:${x}px;top:${y}px;width:${w}px;height:${h}px">${progress}<strong dir="auto">${escapeLabel(label)}</strong>${step?.hints?'<small>'+escapeLabel(step.hints[step.index])+'</small>':''}</aside>`;
+    <path class="ink" pathLength="1" d="M${sx} ${sy} C${mx} ${my} ${tx} ${ty} ${ex} ${ey}" />
+    <path class="tip" transform="translate(${ex} ${ey}) rotate(${angle})" d="M-9 -6 L0 0 L-9 6"/></g></svg>
+    <aside style="left:${x}px;top:${y}px;width:${w}px;height:${h}px">${progress||'<b>1</b>'}<strong dir="auto">${escapeLabel(label)}</strong>${step?.hints?'<small>'+escapeLabel(step.hints[step.index])+'</small>':''}</aside>`;
 }
-function overlayHTML(area,items,rects,{highlight=false,guide=null}={}){
+function overlayHTML(area,items,rects,{highlight=false,guide=null,settings={},redraw=false}={}){
   const boxes=rects.map(r=>clip(area,r));
   if(!boxes.some(Boolean))throw new Error('The control is outside the visible window. Scroll it into view and try again.');
+  const arrow=highlight&&items.length===1?callout(area,boxes[0],items[0].name||items[0].kind,guide):'';
   const marks=boxes.map((b,i)=>{
     if(!b)return '';
     const x=Math.max(0,Math.min(area.width-26,b.left)),y=Math.max(0,Math.min(area.height-24,b.top));
-    const badge=guide&&items.length===1?'':`<b style="left:${x}px;top:${y}px">${i+1}</b>`;
+    const badge=arrow||guide&&items.length===1?'':`<b style="left:${x}px;top:${y}px">${i+1}</b>`;
     if(!highlight)return badge;
-    return `<i style="left:${b.left}px;top:${b.top}px;width:${b.right-b.left}px;height:${b.bottom-b.top}px"></i>${badge}`;
+    const left=Math.max(3,b.left-5),top=Math.max(3,b.top-5);
+    const width=Math.max(1,Math.min(area.width-3,b.right+5)-left);
+    const height=Math.max(1,Math.min(area.height-3,b.bottom+5)-top);
+    const rect=`x="${left}" y="${top}" width="${width}" height="${height}" rx="${Math.min(16,height/2)}"`;
+    return `<svg width="100%" height="100%" fill="none"><rect ${rect} class="edge" pathLength="1"/><rect ${rect} class="trace" pathLength="1"/></svg>${badge}`;
   }).join('');
-  const arrow=highlight&&items.length===1?callout(area,boxes[0],items[0].name||items[0].kind,guide):'';
   return `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline'">
   <style>
   *{box-sizing:border-box}body{margin:0;overflow:hidden;font:600 14px/20px "Segoe UI",sans-serif}
-  b,i,svg,aside{position:absolute}i{border-radius:8px;outline:3px solid #095b47;box-shadow:0 0 0 5px white,inset 0 0 0 2px white}
+  b,svg,aside{position:absolute}body{pointer-events:none}
   b,aside{background:#0d342c;color:white;border:2px solid white;box-shadow:0 4px 12px #112c2733}
   @media(prefers-reduced-transparency:no-preference) and (forced-colors:none){
-    aside{background:linear-gradient(155deg,#204f43f7,#0d342cf5 65%);box-shadow:inset 0 1px #b1ffdb45,0 6px 16px #0a362d30}
+    ${settings.surfaces==='opaque'||settings.contrast==='strong'?'':`aside{background:radial-gradient(ellipse at 10% 110%,#0d86587a,transparent 70%),linear-gradient(155deg,#15493eee,#052b26f5 65%);box-shadow:inset 0 1px #b1ffdb45,0 6px 16px #0a362d30}`}
   }
   b{min-width:24px;padding:0 4px;border-radius:12px;text-align:center;font-size:13px}
-  aside{display:grid;align-content:center;padding:0 14px;border-radius:15px;animation:arrive 230ms cubic-bezier(.2,.8,.2,1)}
+  aside{display:grid;align-content:center;padding:0 14px;border-radius:17px}
+  aside:has(b){padding-left:46px;border-radius:24px}
+  aside b{left:10px;top:9px;background:#a6f7ce;color:#063b2b;border-color:transparent;box-shadow:none}
   small{color:#a7f0cd;font-size:12px}strong,small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  svg{inset:0;stroke:#095b47;stroke-width:4;filter:drop-shadow(0 1px 1px white)}
-  @keyframes arrive{from{opacity:.5;transform:translateY(4px)}}
-  @media(prefers-reduced-motion:reduce){aside{animation:none}}
-  @media(forced-colors:active){i{outline-color:Highlight}aside,b{border-color:CanvasText}svg{stroke:Highlight}}
+  svg{inset:0;stroke:#007454;stroke-width:3;stroke-linecap:round}
+  .edge{stroke:white;stroke-width:6}
+  g{filter:drop-shadow(0 1px 1px white) drop-shadow(0 -1px 1px white)}
+  @keyframes draw{from{stroke-dashoffset:1}}
+  @keyframes arrive{from{opacity:.25;transform:translateY(3px)}}
+  @keyframes reveal{from{opacity:0}}
+  @media(prefers-reduced-motion:no-preference) and (forced-colors:none){
+    ${redraw||settings.reduceMotion?'':`
+    .trace,.edge,.ink{stroke-dasharray:1;animation:draw 310ms cubic-bezier(.22,.6,.35,1) both}
+    .ink{animation-duration:190ms}.tip{animation:reveal 90ms 110ms both}
+    aside{animation:arrive 210ms cubic-bezier(.2,.8,.2,1)}`}
+  }
+  @media(forced-colors:active){aside,b,aside b{border-color:CanvasText}svg{stroke:Highlight}.edge{stroke:Canvas}g{filter:none}}
   </style>${marks}${arrow}`;
 }
 function matches(items,label){

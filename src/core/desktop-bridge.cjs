@@ -99,6 +99,15 @@ class DesktopBridge extends EventEmitter {
     const data=await this.#call({action:'foreground'},{signal});
     return require('./control-guide.cjs').aligned(target,cleanWindow(data?.window));
   }
+  async locateGuide(target,item,{signal,current=()=>true}={}){
+    if(!item.ref||!await this.foregroundMatches(target,{signal}))return null;
+    if(!current())return null;
+    const front=await this.listFront({talbyPid:process.pid,signal});
+    if(!require('./control-guide.cjs').aligned(target,front.window))return null;
+    const matches=front.items.filter(candidate=>candidate.ref===item.ref);
+    if(matches.length!==1||matches[0].name!==item.name||matches[0].kind!==item.kind)return null;
+    return matches[0].bounds;
+  }
   async listFront({talbyPid,signal}={}){
     const data=await this.#call({action:'list-front',...(talbyPid?{talbyPid}:{})},{signal});const window=cleanWindow(data?.window);
     const items=(Array.isArray(data?.items)?data.items:[]).slice(0,99).filter(i=>text(i?.ref,200)&&/^-?\d{1,10}(?:\.-?\d{1,10}){0,15}$/.test(i.ref)).map(i=>{try{return {ref:i.ref,name:typeof i.name==='string'?i.name.slice(0,80):'',kind:text(i.kind,40)?i.kind:'Control',bounds:bounds(i.bounds)};}catch{return null;}}).filter(Boolean);

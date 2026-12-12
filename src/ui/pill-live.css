@@ -7,7 +7,23 @@
   font-family:var(--talby-font, Georgia, serif);font-size:12.5px;line-height:20px;color:var(--pill-text,#eef3f8);letter-spacing:.02px}
 .pill-live-words[data-overflow=true]{-webkit-mask-image:linear-gradient(to right,transparent 0,#000 34px);mask-image:linear-gradient(to right,transparent 0,#000 34px)}
 .pill-live-words>span{display:inline-block;padding-right:.28em;transition:opacity .28s ease,color .28s ease}
-.pill-live-words>span[data-tentative=true]{opacity:.62}
+.pill-live-words>span[data-tentative=true]{opacity:.82}
+/* Keep the words steady while the rim and the water below them respond. */
+@media (forced-colors:none) and (prefers-reduced-transparency:no-preference){
+  html:not([data-surfaces=opaque],[data-contrast=strong]) body.pill-page .desktop-pill:is([data-mode=listening],[data-mode=thinking],[data-mode=working]) .pill-surface{
+    background:linear-gradient(164deg,rgb(26 63 55 / .94),rgb(7 31 27 / .94) 56%,rgb(9 40 33 / .91));
+    box-shadow:inset 0 1px 0 #e7fff24d,inset 0 0 0 1px #b1ffda30,0 6px 16px -6px #012d2580;
+  }
+  @media (prefers-reduced-motion:no-preference){
+    html:not([data-surfaces=opaque],[data-contrast=strong],[data-motion=reduce]) .desktop-pill[data-mode=listening] .voice-reflection{
+      position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+      background:radial-gradient(ellipse 42% 2px at 26% 0%,#d1fff1,transparent),
+        radial-gradient(ellipse 48% 65% at 20% 118%,#43f0ae9c,transparent);
+      opacity:calc(.22 + var(--voice-light,0) * .78);
+      transition:opacity 150ms ease-out;
+    }
+  }
+}
 .pill-live-words>span.enter{animation:live-word-in .26s cubic-bezier(.2,.8,.2,1) both}
 .pill-live-words>span.swap{animation:live-word-swap .3s ease both}
 @keyframes live-word-in{from{opacity:0;transform:translateY(4px);filter:blur(3px)}to{transform:none;filter:none}}
@@ -17,7 +33,7 @@
 
 /* What Talby understood so far ("Timer · 10 min"). It appears softly and never blocks the words. */
 .pill-chip{flex:0 1 auto;max-width:62%;margin-left:6px;height:18px;line-height:18px;display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 8px;border-radius:10px;
-  font:600 11px/20px var(--talby-ui-font, system-ui, sans-serif);color:#0f1722;background:color-mix(in srgb,var(--talby-signal,#9fd3ff) 88%,#fff);
+  font:600 11px/20px var(--talby-ui-font, system-ui, sans-serif);color:#08372d;background:#aff2d5;text-shadow:none;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;animation:chip-in .22s cubic-bezier(.2,.8,.2,1) both}
 .pill-chip>.chip-glyph{font-size:11px;opacity:.85}
 .pill-chip>.chip-text{overflow:hidden;text-overflow:ellipsis}
