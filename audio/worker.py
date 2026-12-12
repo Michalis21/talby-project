@@ -89,7 +89,6 @@ def speech_input(sd, requested, **stream_args):
     stream = sd.RawInputStream(device=device, samplerate=rate, blocksize=round(rate*.08), dtype='int16', channels=1, **stream_args)
     return stream, rate, {'host_api':'default','category':'default','effects_verified':False,'fallback':candidate is not None}
 
-@contextmanager
 def compare_inputs(sd, np, seconds=4.0):
     """Open every microphone at once for one spoken sentence and report each one's clarity."""
     import mic_doctor
@@ -128,6 +127,7 @@ def compare_inputs(sd, np, seconds=4.0):
     emit("input_compare", results=results, default=default_index if isinstance(default_index, int) else -1)
 
 
+@contextmanager
 def speech_stream(sd, requested, **stream_args):
     stream, rate, info = speech_input(sd, requested, **stream_args)
     with ExitStack() as stack:

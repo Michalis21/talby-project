@@ -95,6 +95,10 @@ class DesktopBridge extends EventEmitter {
     return {window,clicked:data.clicked,kind:text(data.kind,40)?data.kind:'Control',verified:data.verified===true,...(typeof data.state==='string'?{state:data.state.slice(0,20)}:{})};
   }
   // "Show numbers": clickable controls of the app in front with their screen rectangles (physical pixels).
+  async foregroundMatches(target,{signal}={}){
+    const data=await this.#call({action:'foreground'},{signal});
+    return require('./control-guide.cjs').aligned(target,cleanWindow(data?.window));
+  }
   async listFront({talbyPid,signal}={}){
     const data=await this.#call({action:'list-front',...(talbyPid?{talbyPid}:{})},{signal});const window=cleanWindow(data?.window);
     const items=(Array.isArray(data?.items)?data.items:[]).slice(0,99).filter(i=>text(i?.ref,200)&&/^-?\d{1,10}(?:\.-?\d{1,10}){0,15}$/.test(i.ref)).map(i=>{try{return {ref:i.ref,name:typeof i.name==='string'?i.name.slice(0,80):'',kind:text(i.kind,40)?i.kind:'Control',bounds:bounds(i.bounds)};}catch{return null;}}).filter(Boolean);

@@ -100,6 +100,8 @@ function interpretRequest(text,{messages=[],now=Date.now(),pending=false,prepare
   if(compound?.steps)return {type:'plan',steps:compound.steps};
   if(compound?.reason==='share-browser-after-handoff')return blocked('incomplete-workflow',
     'A browser handoff cannot choose a shared Chrome tab. Open the page, share or select it in Talby, then ask me to read or use that tab. No steps ran.');
+  if(compound?.reason==='interactive-guide')return blocked('incomplete-workflow',
+    'Ask for the guide on its own. You control each step. No actions ran.');
   if(compound?.failedStep)return blocked('incomplete-workflow',
     'Step '+compound.failedStep+' needs a supported action or more detail. No steps ran. Use Explore commands to check what Talby can do.');
   if(intent.type==='search'&&!intent.site){const music=musicSearch(text);if(music)return music;}
