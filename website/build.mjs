@@ -52,6 +52,10 @@ const fmtDate = (d) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { 
 mkdirSync(OUT, { recursive: true });
 // empty the folder instead of deleting it, so a running `wrangler dev` keeps watching it
 for (const f of readdirSync(OUT)) rmSync(join(OUT, f), { recursive: true, force: true });
+// Use the same Instrument Serif file as the desktop app.
+const shore = '/assets/fonts/shore.woff2';
+mkdirSync(join(OUT, 'assets/fonts'), { recursive: true });
+copyFileSync(join(root, '../src/ui/assets/instrument-serif-latin-400-italic.woff2'), join(OUT, shore));
 const assetMap = {};
 function walk(dir) { return readdirSync(dir).flatMap((f) => { const p = join(dir, f); return statSync(p).isDirectory() ? walk(p) : [p]; }); }
 for (const file of walk(join(SRC, 'assets'))) {
@@ -63,7 +67,7 @@ for (const file of walk(join(SRC, 'assets'))) {
   const out = rel.includes('/fonts/') ? rel : rel.slice(0, -ext.length) + '.' + hash + ext;
   assetMap[rel] = out;
 }
-const asset = (p) => assetMap[p] || fail('unknown asset ' + p);
+const asset = (p) => p === shore ? shore : assetMap[p] || fail('unknown asset ' + p);
 for (const [from, to] of Object.entries(assetMap)) {
   const dest = join(OUT, to);
   mkdirSync(dirname(dest), { recursive: true });
@@ -98,7 +102,7 @@ function header(current) {
   <div class="wrap bar">
     <a class="brand" href="/" aria-label="Talby home"><span class="brand-mark">${turtle()}</span>Talby</a>
     <nav class="nav" aria-label="Main">${links}</nav>
-    <a class="btn btn-sm" href="/download/"${current === 'download' ? ' aria-current="page"' : ''}>${dlLabel} for Windows</a>
+    <a class="preview-link btn btn-sm" href="/app/">App preview <span aria-hidden="true">↗</span></a>
     <div class="menu">
       <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="menu-panel" aria-label="Open menu">
         <svg class="open" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
@@ -319,6 +323,12 @@ mkdirSync(join(OUT, '.well-known'), { recursive: true });
 writeFileSync(join(OUT, '.well-known/security.txt'), `Contact: mailto:${EMAIL}\nExpires: ${expires}\nPreferred-Languages: en\nCanonical: ${SITE_URL}/.well-known/security.txt\nPolicy: ${SITE_URL}/support/#security\n`);
 
 // ---------- Self-check: every internal link and asset must resolve ----------
+// Standalone, simulated workspace. It uses no Electron APIs or real user data.
+const workspace = readFileSync(join(SRC, 'workspace.html'), 'utf8')
+  .replace(/\{\{asset:([^}]+)\}\}/g, (_, file) => asset(file));
+mkdirSync(join(OUT, 'app'), { recursive: true });
+writeFileSync(join(OUT, 'app/index.html'), workspace);
+
 const htmlFiles = walk(OUT).filter((f) => f.endsWith('.html'));
 const exists = (p) => {
   const clean = decodeURIComponent(p.split('#')[0].split('?')[0]);

@@ -200,6 +200,37 @@ async function browserChecks(browser) {
 }
 
 async function behaviourChecks(browser) {
+  // The standalone workspace is a website simulation, never a native integration.
+  {
+    const ctx = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 390, height: 844 } });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    await page.goto(BASE + '/');
+    const slider = page.locator('.slider input');
+    await slider.focus();
+    await page.keyboard.press('End');
+    check(await slider.inputValue() === '100', 'comparison responds to keyboard');
+    await page.keyboard.press('Home');
+    check(await slider.evaluate(el => el.parentNode.style.getPropertyValue('--pct') === '0%'), 'divider follows range');
+    check(await page.locator('.field').evaluate(el => !el.getAnimations({subtree:true}).some(a => a.playState === 'running')), 'landscape honours reduced motion');
+    await page.locator('.preview-link').click();
+    await page.waitForURL(BASE + '/app/');
+    check(await page.locator('meta[name=robots]').getAttribute('content') === 'noindex', 'sample workspace is noindex');
+    const policy = await page.evaluate(() => document.featurePolicy?.allowsFeature('microphone'));
+    check(policy === false, 'workspace cannot access the microphone');
+    await page.locator('#theme').click();
+    check(await page.locator('html.dark').count() === 1, 'preview toggles the theme');
+    await page.locator('#mic').click();
+    await page.waitForSelector('.counting', { timeout: 8000 });
+    check(await page.locator('.counting').isVisible(), 'sample voice request creates an in-page timer');
+    check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'workspace fits a phone');
+    await page.locator('.topbar a').click();
+    await page.waitForURL(BASE + '/');
+    check(!errors.length, 'workspace round trip has no errors', errors.join(' | '));
+    await ctx.close();
+  }
   // Mobile menu: keyboard operable, Escape closes it and returns focus.
   {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
