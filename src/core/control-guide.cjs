@@ -17,7 +17,7 @@ function stepFor(intent,previous){
   if(!previous)throw new Error('Start a guide first. Try “Guide me from File to Export”.');
   const index=previous.index+(intent.op==='advance'?1:-1);
   if(index<0)throw new Error('You’re already at the first step.');
-  return index>=previous.steps.length?null:{steps:previous.steps,index};
+  return index>=previous.steps.length?null:{...previous,index};
 }
 function escapeLabel(s){
   return String(s).replace(/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/g,' ').slice(0,64)
@@ -31,7 +31,7 @@ function clip(area,r){
 }
 function callout(area,box,label,step){
   const cx=(box.left+box.right)/2,cy=(box.top+box.bottom)/2;
-  const w=Math.min(246,area.width-16),h=step?66:46;
+  const w=Math.min(246,area.width-16),h=step?.hints?88:step?66:46;
   if(w<126)return '';
   const clamp=(n,max)=>Math.max(8,Math.min(n,max-8));
   let x=clamp(cx-w/2,area.width-w),y=clamp(cy-h/2,area.height-h);
@@ -49,7 +49,7 @@ function callout(area,box,label,step){
   const progress=step?'<small>Step '+(step.index+1)+' of '+step.steps.length+' · '+(step.index+1===step.steps.length?'Stop guide':'Next guide step')+'</small>':'';
   return `<svg width="100%" height="100%"><g stroke-linecap="round" stroke-linejoin="round" fill="none">
     <path d="M${start.join(' ')} L${end.join(' ')}" /><path transform="translate(${end.join(' ')}) rotate(${angle})" d="M-9 -7 L0 0 L-9 7"/></g></svg>
-    <aside style="left:${x}px;top:${y}px;width:${w}px;height:${h}px">${progress}<strong dir="auto">${escapeLabel(label)}</strong></aside>`;
+    <aside style="left:${x}px;top:${y}px;width:${w}px;height:${h}px">${progress}<strong dir="auto">${escapeLabel(label)}</strong>${step?.hints?'<small>'+escapeLabel(step.hints[step.index])+'</small>':''}</aside>`;
 }
 function overlayHTML(area,items,rects,{highlight=false,guide=null}={}){
   const boxes=rects.map(r=>clip(area,r));
@@ -67,6 +67,9 @@ function overlayHTML(area,items,rects,{highlight=false,guide=null}={}){
   *{box-sizing:border-box}body{margin:0;overflow:hidden;font:600 14px/20px "Segoe UI",sans-serif}
   b,i,svg,aside{position:absolute}i{border-radius:8px;outline:3px solid #095b47;box-shadow:0 0 0 5px white,inset 0 0 0 2px white}
   b,aside{background:#0d342c;color:white;border:2px solid white;box-shadow:0 4px 12px #112c2733}
+  @media(prefers-reduced-transparency:no-preference) and (forced-colors:none){
+    aside{background:linear-gradient(155deg,#204f43f7,#0d342cf5 65%);box-shadow:inset 0 1px #b1ffdb45,0 6px 16px #0a362d30}
+  }
   b{min-width:24px;padding:0 4px;border-radius:12px;text-align:center;font-size:13px}
   aside{display:grid;align-content:center;padding:0 14px;border-radius:15px;animation:arrive 230ms cubic-bezier(.2,.8,.2,1)}
   small{color:#a7f0cd;font-size:12px}strong,small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -81,4 +84,24 @@ function matches(items,label){
   const exact=items.filter(item=>fold(item.name)===fold(label));
   return exact.length?exact.slice(0,3):require('./key-press.cjs').rankControls(items,label,3);
 }
-module.exports={matches,labels,sameWindow,aligned,stepFor,overlayHTML};
+// A small vocabulary avoids treating arbitrary document names or messages as UI instructions.
+const landmarks=[
+  ['File','Open the file menu.'],['Edit','Find editing commands.'],['View','Change how the window looks.'],
+  ['Home','Go to the main view.'],['Insert','Add content.'],['Format','Change formatting.'],
+  ['Search','Look for something in this app.'],['Find','Find text in this view.'],
+  ['Settings','Change app preferences.'],['Preferences','Change app preferences.'],
+  ['Help','Find help for this app.'],['Αρχείο','Άνοιξε το μενού αρχείων.'],
+  ['Επεξεργασία','Βρες εργαλεία επεξεργασίας.'],['Προβολή','Άλλαξε την προβολή.'],
+  ['Αναζήτηση','Αναζήτησε στην εφαρμογή.'],['Ρυθμίσεις','Άλλαξε τις ρυθμίσεις.'],['Βοήθεια','Βρες βοήθεια.']
+];
+function landmark(items,name){
+  const wanted=name.toLowerCase();
+  const picks=items.filter(item=>['MenuItem','Button','TabItem','SplitButton','Edit'].includes(item.kind)&&
+    String(item.name).replace(/&/g,'').trim().toLowerCase()===wanted);
+  return picks.length===1?picks[0]:null;
+}
+function tour(items){
+  const found=landmarks.filter(([label])=>landmark(items,label)).slice(0,5);
+  return found.length?{steps:found.map(([label])=>label),hints:found.map(([,hint])=>hint),index:0}:null;
+}
+module.exports={matches,labels,sameWindow,aligned,stepFor,overlayHTML,tour,landmark};

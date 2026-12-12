@@ -934,11 +934,11 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       if(intent.op==='hide'){const was=!!numberOverlay,guiding=!!numberOverlay?.guide;hideNumbers();return {message:guiding?'Guide closed.':was?'Numbers hidden.':'No numbers are showing.',kind:'window',evidence:{state:'unchanged',method:'uia-read'}};}
       if(!desktopBridge||process.platform!=='win32')throw Object.assign(new Error('Numbers need Talby on Windows.'),{notStarted:true});
       checkPermission?.();signal.throwIfAborted();
-      if(['guide','advance','previous'].includes(intent.op)){
+      if(['guide','advance','previous','tour'].includes(intent.op)){
         const reply=message=>({message,kind:'window',evidence:{state:'unchanged',method:'uia-read'}});
-        const prior=numberOverlay,scope=memoryScope(),continuing=intent.op!=='guide';
-        const step=controlGuide.stepFor(intent,prior?.guide);
-        if(!step){hideNumbers();return reply('Guide finished.');}
+        const prior=numberOverlay,scope=memoryScope(),touring=intent.op==='tour',continuing=!touring&&intent.op!=='guide';
+        let step=touring?null:controlGuide.stepFor(intent,prior?.guide);
+        if(!touring&&!step){hideNumbers();return reply('Guide finished.');}
         if(continuing&&(prior.scope!==scope||!await desktopBridge.foregroundMatches(prior.window,{signal}))){
           hideNumbers();return reply('The window changed. Start the guide again in the window you want.');
         }
@@ -948,7 +948,12 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
         if(scope!==memoryScope()||prior!==numberOverlay||continuing&&!controlGuide.aligned(prior.window,w)){
           hideNumbers();return reply('The original window or guide changed. Start the guide again.');
         }
-        const label=step.steps[step.index],matches=controlGuide.matches(items,label);
+        if(touring){
+          step=controlGuide.tour(items);
+          if(!step){hideNumbers();return reply('I couldn’t identify the main controls here. Try “show numbers” or point at a control and ask “What’s this?”.');}
+        }
+        const label=step.steps[step.index];
+        const matches=step.hints?[controlGuide.landmark(items,label)].filter(Boolean):controlGuide.matches(items,label);
         if(matches.length!==1){
           if(!continuing)hideNumbers();
           const reason=matches.length?'Several controls match':'I can’t see';
@@ -956,6 +961,7 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
         }
         await showNumbers(w,matches,{highlight:true,guide:step,signal});
         const next=step.steps[step.index+1];
+        if(step.hints)return reply('Step '+(step.index+1)+' of '+step.steps.length+' · '+label+'. '+step.hints[step.index]+(next?' Say “next guide step” to see '+next+'.':' Say “stop guide” to finish.'));
         return reply('Step '+(step.index+1)+' of '+step.steps.length+': “'+matches[0].name+'”. '+(next?'When “'+next+'” is visible, say “next guide step”.':'This is the last step. Say “stop guide” to clear it.'));
       }
       if(intent.op==='show'){runtime.set('executing','Finding what you can click…');
@@ -1047,7 +1053,10 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
         if(localEngine()?.installed()===true){let shown=0;const label=intent.mode==='report'?'Writing your report':'Writing your brief';const answer=await localEngine().ask(prompt,[],signal,{},text=>{const words=String(text).split(/\s+/).filter(Boolean).length;if(words-shown>=15){shown=words;runtime.set('executing',`${label}… ${words} words so far`);}});noteLocalUse();return answer;}
         return null;}});}
     // "Research A and B, compare them, and prepare a document": sources for every workstream at once, one cited file.
-    if(intent.type==='workstreams')return runWorkstreams(intent,{fetch:(url,options)=>net.fetch(url,options),signal,progress:text=>runtime.set('executing',text),save:saveDeliverable,ask:askOwnAI});
+    if(intent.type==='workstreams')return runWorkstreams(intent,{fetch:(url,options)=>net.fetch(url,options),signal,progress:text=>runtime.set('executing',text),
+      onTopic:({topic,completed,total,count,failed})=>runtime.set('executing',
+        'Research · '+completed+' of '+total+' · '+topic+' · '+(failed?'unavailable':count===1?'1 source':count+' sources')),
+      save:saveDeliverable,ask:askOwnAI});
     if(intent.type==='research'){runtime.set('executing','Reading the sources…');
       return runResearch(intent,{fetch:(url,options)=>net.fetch(url,options),signal,saveReport:saveResearchFile,ask:async(prompt,{signal})=>{
         runtime.set('executing',intent.mode==='report'?'Writing your report with citations…':'Writing your brief with citations…');

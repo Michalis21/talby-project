@@ -9,3 +9,11 @@ Guides are local, user-paced lookups for up to five labels. They do not operate 
 On 12 December 2026 a temporary Windows Electron fixture exposed File through UI Automation. The overlay displayed without taking focus and cleared after the window moved. Keyboard disclosure and reduced motion were checked in Edge. Physical mouse click-through, real microphone input and third-party app menus still need hands-on comparison.
 
 For a matched trial use the same PC, app versions, window size, spoken prompts and synthetic documents with both assistants. Alternate order. Record the first correct target, elapsed time, retries, unintended actions and whether the target stayed visible. Use duplicate Share controls, a moved window and a missing menu in addition to the happy path. Separately rate legibility, distraction and clarity of the next step from unlabeled clips. Report failures and abstentions. No HeyClicky run has been measured yet.
+
+## December 13 follow-up
+
+“Show me around this window” starts a user-paced tour of up to five uniquely named controls exposed by Windows. “What can I click here?” opens the existing numbered view. Landmarks use a short English and Greek vocabulary. When a control disappears or has multiple matches, ask again or stop the guide. The command bar retains Talby’s own glow with a pointer response and a listening accent driven by the existing microphone level. Transparency, contrast and motion preferences take priority.
+
+“Research agent, compare Python and JavaScript in a spreadsheet” invokes the existing public research workflow. Progress is reported per topic. Missing topics appear in the saved output and unknown numeric citation indices stop saving. This does not validate the substance of the cited claims. The focused tests used simulated sources.
+
+For the next collaborator, compare the desktop branch with the head of PR 79 and keep the website branch separate. Test a real menu in two Windows programs and run the same tasks against HeyClicky before scoring. The workflow permission is still needed for the proposed virtual microphone preflight in the Windows voice job. The worker and regression tests are present independently of that CI step.

@@ -37,3 +37,15 @@ test('safe labels, edge-aware arrows and no injected markup on a second monitor'
   assert.match(html,/rotate\([0-9.]+\)/);assert.match(html,/prefers-reduced-motion/);
   assert.throws(()=>overlayHTML(area,[item],[{x:500,y:0,width:5,height:5}]));
 });
+
+test('window tour shows only unambiguous navigation landmarks in the current window',()=>{
+  const {tour,landmark}=require('../src/core/control-guide.cjs');
+  assert.equal(route('Show me around this window').op,'tour');
+  const controls=['&File','Search','Search','Delete','Help','Private document'].map(name=>({kind:'Button',name}));
+  const first=tour(controls);
+  assert.deepEqual(first.steps,['File','Help']);
+  const next=stepFor(route('Next guide step'),first);
+  assert.equal(next.hints[1],'Find help for this app.');
+  assert.equal(landmark(controls.slice(0,1),next.steps[1]),null);
+  assert.equal(tour([{kind:'Document',name:'File'}]),null);
+});

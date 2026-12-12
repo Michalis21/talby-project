@@ -116,6 +116,8 @@ function parseNumbersCommand(input){
   const s=input.replace(/[.!?]+$/,'').replace(/\s+/g,' ').trim().replace(/^(?:please )/,'');let m;
   if(/^(?:show|display)(?: me)? (?:the )?numbers(?: here| on (?:this|the) (?:window|app|screen))?$|^number (?:the )?(?:buttons|controls)$|^δειξε (?:τους )?αριθμους$/.test(s))return {type:'numbers',op:'show'};
   if(/^(?:hide|close|remove|clear|stop showing) (?:the )?numbers$|^κρυψε (?:τους )?αριθμους$/.test(s))return {type:'numbers',op:'hide'};
+  if(/^(?:show me around (?:this|the) (?:window|app)|give me a tour of this (?:window|app)|ξεναγησε με στο παραθυρο)$/.test(s))return {type:'numbers',op:'tour'};
+  if(s==='what can i click here')return {type:'numbers',op:'show'};
   if(/^(?:stop|end|close|hide) (?:the )?guide$|^σταματα τον οδηγο$/.test(s))return {type:'numbers',op:'hide'};
   if(/^(?:next guide step|continue (?:the )?guide|επομενο βημα οδηγου)$/.test(s))return {type:'numbers',op:'advance'};
   if(/^(?:previous guide step|go back one guide step|προηγουμενο βημα οδηγου)$/.test(s))return {type:'numbers',op:'previous'};
@@ -148,7 +150,7 @@ function parseFindCommand(s){
 }
 function validateNumbersStep(step){
   if(!step||step.type!=='numbers')return null;
-  if(!['show','hide','click','find','guide','advance','previous'].includes(step.op))throw new Error('Choose show, hide or click a number.');
+  if(!['show','hide','click','find','guide','advance','previous','tour'].includes(step.op))throw new Error('Choose show, hide or click a number.');
   const keys=Object.keys(step).filter(k=>!['type','op'].includes(k));
   if(step.op==='guide'){
     if(keys.length!==1||keys[0]!=='query')throw new Error('Invalid guide request.');

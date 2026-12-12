@@ -255,7 +255,27 @@
     if(notice){let shown=!notice.hidden;new MutationObserver(()=>{const now=!notice.hidden;if(now!==shown){shown=now;const tone=now?(notice.dataset.tone==='error'?'coral':null):'lagoon';if(tone)for(const tide of live)tide.ripple(tone);}}).observe(notice,{attributes:true,attributeFilter:['hidden','data-tone']});}
     if(welcome)new MutationObserver(sync).observe(welcome,{attributes:true,attributeFilter:['hidden']});
     sync();
-    window.talby?.subscribeLevel?.(value=>{for(const tide of live)tide.level(value);});
+    const form=document.getElementById('command-form'),light=conversation?.querySelector('.talby-glow');
+    const quiet=matchMedia('(prefers-reduced-motion: reduce), (prefers-reduced-transparency: reduce), (forced-colors: active)');
+    const calm=()=>document.hidden||quiet.matches||document.documentElement.dataset.motion==='reduce'||
+      document.documentElement.dataset.surfaces==='opaque'||document.documentElement.dataset.contrast==='strong';
+    let frame=0,x=0;
+    form?.addEventListener('pointermove',event=>{
+      if(event.pointerType!=='mouse'||calm())return;
+      x=event.clientX;
+      if(!frame)frame=requestAnimationFrame(()=>{
+        frame=0;
+        const rect=form.getBoundingClientRect();
+        if(rect.width)form.style.setProperty('--light-x',Math.round(100*Math.max(0,Math.min(1,(x-rect.left)/rect.width)))+'%');
+      });
+    },{passive:true});
+    let lastLift=0;
+    window.talby?.subscribeLevel?.(value=>{
+      for(const tide of live)tide.level(value);
+      if(!light||body.dataset.glow!=='listen'||calm()||!Number.isFinite(value))return;
+      const lift=1+Math.round(Math.sqrt(Math.max(0,Math.min(1,value)))*10)*.055;
+      if(lift!==lastLift){light.style.setProperty('--voice-lift',String(lift));lastLift=lift;}
+    });
     window.TalbyTide.app=live;
   }
 
