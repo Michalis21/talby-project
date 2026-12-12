@@ -80,9 +80,19 @@ function overlayHTML(area,items,rects,{highlight=false,guide=null}={}){
   </style>${marks}${arrow}`;
 }
 function matches(items,label){
-  const fold=s=>String(s||'').trim().toLowerCase().replace(/&/g,'').replace(/(?:\.{3}|…)$/,'');
+  const fold=s=>String(s||'').normalize('NFD').replace(/\p{M}/gu,'').trim().toLowerCase().replace(/&/g,'').replace(/(?:\.{3}|…)$/,'');
   const exact=items.filter(item=>fold(item.name)===fold(label));
-  return exact.length?exact.slice(0,3):require('./key-press.cjs').rankControls(items,label,3);
+  if(exact.length)return exact.slice(0,3);
+  // Keep "as", "in", "out" and other distinguishing words together on one
+  // control. A partial match is misleading when the action has an object.
+  const words=s=>fold(s).match(/[\p{L}\p{N}]+/gu)||[];
+  const wanted=words(label).filter(w=>!['the','a','an','this','my','please','to'].includes(w));
+  if(!wanted.length)return [];
+  const candidates=wanted.length===1?items:items.filter(item=>{
+    const available=new Set(words(item.name));
+    return wanted.every(word=>available.has(word));
+  });
+  return require('./key-press.cjs').rankControls(candidates,label,3);
 }
 // A small vocabulary avoids treating arbitrary document names or messages as UI instructions.
 const landmarks=[
