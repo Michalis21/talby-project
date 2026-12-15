@@ -268,6 +268,8 @@ function parseIntentOnce(raw) {
   {const lost=require('./lost-found.cjs').parseLostFound(clean);if(lost)return lost;}
   // Tolby (V3): "What did I miss?", its permission level, and running what it prepared.
   {const tolby=require('./tolby.cjs').parseTolby(clean);if(tolby)return tolby;}
+  // Tolby routines (Premium): a morning brief and an evening wrap on a schedule, or right now.
+  {const routine=require('./tolby-agent.cjs').parseRoutine(clean);if(routine)return routine.type==='schedule'?validateScheduleStep(routine):routine;}
   {const mark=require('./spoken-bookmarks.cjs').parseSpokenBookmark(clean);if(mark)return mark;}
   {const point=require('./pointer-ask.cjs').parsePointerAsk(clean);if(point)return point;}
   {const heard=require('./voice-heard.cjs').parseVoiceHeard(clean);if(heard)return heard;}

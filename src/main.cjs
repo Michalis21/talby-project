@@ -103,6 +103,16 @@ async function scheduleTick(now=new Date()){
   try{
     for(const item of take){
       if(item.kind==='watch'){await checkWatch(item);continue;}
+      const tolbyAgent=require('./core/tolby-agent.cjs');
+      if(tolbyAgent.isRoutine(item.text)){
+        // A brief that was due while Talby was closed still arrives once the same day, marked late.
+        const late=now.getTime()-item.next;if(late>SCHEDULE_LATE&&!tolbyAgent.catchUp(item,now))continue;
+        try{const text=await runTolbyRoutine(tolbyAgent.routineKind(item.text),{late});addMessage('assistant',text,'answer');
+          if(!smokeMode&&Notification.isSupported())new Notification({title:'Talby · '+item.text,body:text.split('\n').slice(1,3).join(' ').slice(0,180)||'Nothing needs you yet.',silent:false}).show();
+          if(talbyIdle()){showPill();schedulePillDismiss(8000);}}
+        catch(error){addMessage('assistant',`Tolby couldn’t put the ${tolbyAgent.routineKind(item.text)==='wrap'?'evening wrap':'brief'} together: ${error.message}`,'error');}
+        continue;
+      }
       if(now.getTime()-item.next>SCHEDULE_LATE||!talbyIdle())continue;
       try{const result=await command(item.text,{source:'schedule'});
         if(!smokeMode&&Notification.isSupported())new Notification({title:'Talby · Scheduled: '+item.text.slice(0,60),body:String(result?.message||'Done.').slice(0,180),silent:false}).show();
@@ -127,7 +137,7 @@ let tolbyOffer=null,tolbyCache=null,tolbyScanning=false;
 // At “suggest” or “act with your OK”, Tolby refreshes in the background every 15 minutes while
 // Talby runs, so the opening line can mention one thing it noticed. Observe and off never scan unasked.
 function tolbyNoticed(){const level=require('./core/tolby.cjs').normalizeLevel(db.settings.tolby);if(level!=='suggest'&&level!=='execute')return [];
-  if((!tolbyCache||Date.now()-tolbyCache.at>15*60000)&&!tolbyScanning){tolbyScanning=true;tolbySignals(AbortSignal.timeout(8000)).then(s=>{const dismissed=new Set(db.settings.tolbyDismissed||[]);tolbyCache={at:Date.now(),findings:require('./core/tolby.cjs').scan(s).filter(f=>!dismissed.has(f.id))};momentsCache=null;}).catch(()=>{tolbyCache={at:Date.now(),findings:[]};}).finally(()=>{tolbyScanning=false;});}
+  if((!tolbyCache||Date.now()-tolbyCache.at>15*60000)&&!tolbyScanning){tolbyScanning=true;tolbySignals(AbortSignal.timeout(8000)).then(s=>{const dismissed=new Set(db.settings.tolbyDismissed||[]);tolbyCache={at:Date.now(),findings:tolbyFindings(s).filter(f=>!dismissed.has(f.id))};momentsCache=null;}).catch(()=>{tolbyCache={at:Date.now(),findings:[]};}).finally(()=>{tolbyScanning=false;});}
   return tolbyCache?.findings||[];}
 async function tolbySignals(signal){
   const now=new Date();let events=[],calendarConnected=false,disk=null,downloads=null;
@@ -136,6 +146,25 @@ async function tolbySignals(signal){
   try{const dir=app.getPath('downloads'),names=(await fs.promises.readdir(dir)).slice(0,400);downloads=[];for(const name of names){if(!/\.(?:exe|msi|msix|msixbundle|appx|iso|dmg)$/i.test(name))continue;try{const st=await fs.promises.stat(path.join(dir,name));if(st.isFile())downloads.push({name,size:st.size,mtimeMs:st.mtimeMs});}catch{}}}catch{}
   return {now,tasks:db.tasks,reminders:db.reminders,events,disk,downloads,calendarConnected};
 }
+// Tolby as a scheduled agent (core/tolby-agent.cjs): follow-ups from your own words, and the
+// morning brief / evening wrap, run on demand or from a routine in the schedule list.
+function tolbyUserMessages(){const out=[];for(const chat of db.chats.slice(0,30))for(const m of chat.messages||[])if(m.role==='user')out.push(m);return out;}
+function tolbyFindings(signals){const tolby=require('./core/tolby.cjs'),agent=require('./core/tolby-agent.cjs');
+  return [...tolby.scan(signals),...agent.findPromises(tolbyUserMessages(),{now:signals.now,tasks:db.tasks,reminders:db.reminders})].sort((a,b)=>(a.rank||9)-(b.rank||9));}
+async function runTolbyRoutine(kind,{late=0,signal=AbortSignal.timeout(10000)}={}){
+  const tolby=require('./core/tolby.cjs'),agent=require('./core/tolby-agent.cjs'),level=tolby.normalizeLevel(db.settings.tolby);
+  const signals=await tolbySignals(signal),dismissed=new Set(db.settings.tolbyDismissed||[]);
+  const findings=level==='off'?[]:tolbyFindings(signals).filter(f=>!dismissed.has(f.id));
+  const promises=findings.filter(f=>/^promise:/.test(f.id)),others=findings.filter(f=>!/^promise:/.test(f.id));
+  const allMessages=db.chats.slice(0,30).flatMap(c=>c.messages||[]);
+  const since=Number(db.settings.tolbyLastBrief)||Date.now()-DAY_MS;
+  const text=agent.composeBrief({kind,now:signals.now,tasks:db.tasks,reminders:db.reminders,timers:db.timers,events:signals.events,calendarConnected:signals.calendarConnected,findings:others,promises,changes:agent.watchChanges(allMessages,{since,now:Date.now()}),late});
+  persistField('settings',{...db.settings,tolbyLastBrief:Date.now()});
+  // At “act with your OK”, follow-ups and meeting reminders can be added with “Tolby, do them”.
+  if(level==='execute'){const r=tolby.report(findings,{level,dismissed:[...dismissed]});tolbyOffer={at:Date.now(),level,steps:r.steps,shown:r.shown};}
+  return text;
+}
+const DAY_MS=86400000;
 const {UndoJournal,snapshot:undoSnapshot,changedFields:undoChanged,labelFrom:undoLabel,MAX_AGE_MS:MAX_UNDO_AGE}=require('./core/undo-journal.cjs');const undoJournal=new UndoJournal();
 const {contextTerms}=require('./core/dictation-context.cjs');
 const {rankControls}=require('./core/key-press.cjs');const {limitSentences}=require('./core/document-ask.cjs');
@@ -524,6 +553,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
     if(intent.type==='help'&&intent.topic==='how-i-knew')return complete(require('./core/personal-context.cjs').explain(moments()),'answer');
     // Tolby (V3, core/tolby.cjs): notices what you might have missed, from what Talby already keeps on this PC.
     if(intent.type==='help'&&intent.topic&&intent.topic.startsWith('tolby-')){const tolby=require('./core/tolby.cjs');const level=tolby.normalizeLevel(db.settings.tolby);
+      if(intent.topic==='tolby-brief'){runtime.set('executing',intent.kind==='wrap'?'Tolby is wrapping up your day…':'Tolby is putting your brief together…');return complete(await runTolbyRoutine(intent.kind,{signal}),'answer');}
       if(intent.topic==='tolby-about')return complete(tolby.ABOUT+' Right now it’s set to '+(level==='execute'?'act with your OK':level)+'.','answer');
       if(intent.topic==='tolby-level'){persistField('settings',{...db.settings,tolby:intent.level});tolbyOffer=null;tolbyCache=null;momentsCache=null;broadcast();return complete(tolby.LEVEL_TEXT[intent.level],'answer');}
       if(intent.topic==='tolby-dismiss'){if(intent.which==='reset'){persistField('settings',{...db.settings,tolbyDismissed:[]});return complete('Tolby will show everything again.','answer');}
@@ -535,7 +565,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
         return complete('Doing '+(queue.length===1?'it':'these '+queue.length)+' now: '+queue.map(t=>'“'+t+'”').join(', ')+'.','answer');}
       if(level==='off')return complete(tolby.report([],{level}).text,'answer');
       runtime.set('executing','Tolby is looking…');const signals=await tolbySignals(signal);
-      const r=tolby.report(tolby.scan(signals),{level,dismissed:db.settings.tolbyDismissed||[],calendarConnected:signals.calendarConnected});
+      const r=tolby.report(tolbyFindings(signals),{level,dismissed:db.settings.tolbyDismissed||[],calendarConnected:signals.calendarConnected});
       tolbyOffer={at:Date.now(),level,steps:r.steps,shown:r.shown};return complete(r.text,'answer');}
     if(intent.type==='help'&&intent.topic==='command-mode'){const view=dictationView();return complete(dictation.active?`Dictation stops when you press ${view.shortcut||'its shortcut'} again. Talby then listens for requests as usual.`:'You’re already in command mode: just type or speak a request. Dictation only runs in other apps, from its shortcut.');}
     if(intent.type==='help'&&intent.topic==='dictation'){
@@ -968,7 +998,13 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       finally{syncClipHistoryTimer();broadcast();}
     }
     if(intent.type==='schedule'){
-      if(intent.op==='add'){const check=interpretRequest(intent.text,{messages:[]});if(!SCHEDULE_SAFE.has(check.type))throw Object.assign(new Error('Scheduled requests can only do things that change nothing: briefings, weather, plans, questions and summaries. For actions, set a reminder instead.'),{notStarted:true});}
+      const tolbyAgent=require('./core/tolby-agent.cjs');
+      if(intent.op==='add'&&tolbyAgent.isRoutine(intent.text)){
+        if(!tolbyAgent.routinesAllowed(gateway?.snapshot?.()))throw Object.assign(new Error(tolbyAgent.UPSELL),{notStarted:true});
+        // One routine of each kind: a new time replaces the old one.
+        const kept=db.schedules.filter(x=>x.text!==intent.text);if(kept.length!==db.schedules.length)db.schedules=kept;
+      }
+      if(intent.op==='add'&&!tolbyAgent.isRoutine(intent.text)){const check=interpretRequest(intent.text,{messages:[]});if(!SCHEDULE_SAFE.has(check.type))throw Object.assign(new Error('Scheduled requests can only do things that change nothing: briefings, weather, plans, questions and summaries. For actions, set a reminder instead.'),{notStarted:true});}
       const r=runSchedule(intent,{schedules:db.schedules,now:new Date()});
       if(!r.unchanged){persistField('schedules',r.schedules);const keep=cleanWatchState(db.watchState,r.schedules);if(JSON.stringify(keep)!==JSON.stringify(db.watchState)){db.watchState=keep;try{save();}catch{}}}
       return {message:r.message,kind:'schedule',evidence:{state:r.unchanged?'unchanged':'verified',method:'local-state'}};}
@@ -1805,7 +1841,7 @@ app.whenReady().then(async()=>{
   if(saved){
     db.chats=saved.chats.filter(c=>c&&typeof c.id==='string'&&typeof c.title==='string'&&Array.isArray(c.messages)).slice(0,100).map(c=>({...c,pendingClarification:restoreQuestion(c.pendingClarification,c.id),pausedClarification:restoreQuestion(c.pausedClarification,c.id),messages:c.messages.filter(m=>m&&['user','assistant'].includes(m.role)&&typeof m.text==='string'&&Number.isFinite(m.time)).slice(-300).map(m=>({...m,status:m.status==='streaming'?'interrupted':m.status||'completed'}))}));
     db.active=typeof saved.active==='string'?saved.active:null;db.timers=saved.timers.filter(t=>t&&typeof t.id==='string'&&Number.isFinite(t.due)&&Number.isFinite(t.seconds)&&t.seconds>0&&t.seconds<=608400&&typeof t.fired==='boolean'&&(!t.paused||(t.paused===true&&Number.isFinite(t.remainingMs)&&t.remainingMs>=0&&t.remainingMs<=86400000))).slice(-100);db.files=Array.isArray(saved.files)?saved.files.filter(f=>f&&typeof f.name==='string'&&Number.isFinite(f.size)).slice(-100):[];db.tasks=cleanTasks(saved.tasks);db.reminders=cleanReminders(saved.reminders);db.snippets=cleanSnippets(saved.snippets);db.schedules=cleanSchedules(saved.schedules);db.watchState=cleanWatchState(saved.watchState,db.schedules);db.weatherPlace=validPlace(saved.weatherPlace)?saved.weatherPlace:null;
-    const old=saved.settings||{};db.settings={...defaults,interfaceLanguage:'en',tolby:require('./core/tolby.cjs').normalizeLevel(old.tolby),tolbyDismissed:Array.isArray(old.tolbyDismissed)?old.tolbyDismissed.filter(v=>typeof v==='string'&&v.length<=200).slice(-100):[],speechLanguages:Array.isArray(old.speechLanguages)&&old.speechLanguages.length&&old.speechLanguages.length<=8&&old.speechLanguages.every(v=>typeof v==='string'&&/^[a-z]{2,3}$/.test(v))?old.speechLanguages:['en'],followUpEnabled:old.followUpEnabled!==false,followUpSeconds:Number.isInteger(old.followUpSeconds)&&old.followUpSeconds>=3&&old.followUpSeconds<=15?old.followUpSeconds:3,clarificationSeconds:Number.isInteger(old.clarificationSeconds)&&old.clarificationSeconds>=10&&old.clarificationSeconds<=60?old.clarificationSeconds:30,language:['auto','el','en'].includes(old.language)?old.language:'auto',voiceEnabled:old.voiceEnabled===true,wakeSensitivity:['low','balanced','high'].includes(old.wakeSensitivity)?old.wakeSensitivity:'balanced',microphone:typeof old.microphone==='string'&&/^\d{0,4}$/.test(old.microphone)?old.microphone:'',enhancedSpeech:old.enhancedSpeech===true,routeMode:normalizeMode(old.routeMode),manualRoute:normalizeManualRoute(old.manualRoute),localEngine:['built-in','ollama'].includes(old.localEngine)?old.localEngine:'auto',ollamaModel:typeof old.ollamaModel==='string'&&old.ollamaModel.length<=200?old.ollamaModel:null,wakeWordEnabled:typeof old.wakeWordEnabled==='boolean'?old.wakeWordEnabled:old.voiceEnabled===true,dictationEnabled:old.dictationEnabled!==false,dictationContext:old.dictationContext!==false,meetingConsentAt:Number.isFinite(old.meetingConsentAt)?old.meetingConsentAt:null,dictationDictionary:normalizeDictionary(old.dictationDictionary),writingStyle:old.writingStyle&&typeof old.writingStyle.text==='string'&&normalizeStyle(old.writingStyle.text)?{text:normalizeStyle(old.writingStyle.text),words:Number.isInteger(old.writingStyle.words)?old.writingStyle.words:0,at:Number.isFinite(old.writingStyle.at)?old.writingStyle.at:0}:null,speechRate:Number.isFinite(old.speechRate)&&old.speechRate>=0.5&&old.speechRate<=2?old.speechRate:1,speechVoice:typeof old.speechVoice==='string'&&old.speechVoice.length<=120?old.speechVoice:'',readAloud:old.readAloud===true,lastSeenVersion:typeof old.lastSeenVersion==='string'&&old.lastSeenVersion.length<=60?old.lastSeenVersion:null,spokenBookmarks:require('./core/spoken-bookmarks.cjs').cleanBookmarks(old.spokenBookmarks),forgottenNotices:Array.isArray(old.forgottenNotices)?old.forgottenNotices.filter(k=>typeof k==='string'&&/^(?:say|routine):[^\n]{1,80}$|^short$/.test(k)).slice(-100):[]};
+    const old=saved.settings||{};db.settings={...defaults,interfaceLanguage:'en',tolby:require('./core/tolby.cjs').normalizeLevel(old.tolby),tolbyDismissed:Array.isArray(old.tolbyDismissed)?old.tolbyDismissed.filter(v=>typeof v==='string'&&v.length<=200).slice(-100):[],tolbyLastBrief:Number.isFinite(old.tolbyLastBrief)&&old.tolbyLastBrief>0?old.tolbyLastBrief:0,speechLanguages:Array.isArray(old.speechLanguages)&&old.speechLanguages.length&&old.speechLanguages.length<=8&&old.speechLanguages.every(v=>typeof v==='string'&&/^[a-z]{2,3}$/.test(v))?old.speechLanguages:['en'],followUpEnabled:old.followUpEnabled!==false,followUpSeconds:Number.isInteger(old.followUpSeconds)&&old.followUpSeconds>=3&&old.followUpSeconds<=15?old.followUpSeconds:3,clarificationSeconds:Number.isInteger(old.clarificationSeconds)&&old.clarificationSeconds>=10&&old.clarificationSeconds<=60?old.clarificationSeconds:30,language:['auto','el','en'].includes(old.language)?old.language:'auto',voiceEnabled:old.voiceEnabled===true,wakeSensitivity:['low','balanced','high'].includes(old.wakeSensitivity)?old.wakeSensitivity:'balanced',microphone:typeof old.microphone==='string'&&/^\d{0,4}$/.test(old.microphone)?old.microphone:'',enhancedSpeech:old.enhancedSpeech===true,routeMode:normalizeMode(old.routeMode),manualRoute:normalizeManualRoute(old.manualRoute),localEngine:['built-in','ollama'].includes(old.localEngine)?old.localEngine:'auto',ollamaModel:typeof old.ollamaModel==='string'&&old.ollamaModel.length<=200?old.ollamaModel:null,wakeWordEnabled:typeof old.wakeWordEnabled==='boolean'?old.wakeWordEnabled:old.voiceEnabled===true,dictationEnabled:old.dictationEnabled!==false,dictationContext:old.dictationContext!==false,meetingConsentAt:Number.isFinite(old.meetingConsentAt)?old.meetingConsentAt:null,dictationDictionary:normalizeDictionary(old.dictationDictionary),writingStyle:old.writingStyle&&typeof old.writingStyle.text==='string'&&normalizeStyle(old.writingStyle.text)?{text:normalizeStyle(old.writingStyle.text),words:Number.isInteger(old.writingStyle.words)?old.writingStyle.words:0,at:Number.isFinite(old.writingStyle.at)?old.writingStyle.at:0}:null,speechRate:Number.isFinite(old.speechRate)&&old.speechRate>=0.5&&old.speechRate<=2?old.speechRate:1,speechVoice:typeof old.speechVoice==='string'&&old.speechVoice.length<=120?old.speechVoice:'',readAloud:old.readAloud===true,lastSeenVersion:typeof old.lastSeenVersion==='string'&&old.lastSeenVersion.length<=60?old.lastSeenVersion:null,spokenBookmarks:require('./core/spoken-bookmarks.cjs').cleanBookmarks(old.spokenBookmarks),forgottenNotices:Array.isArray(old.forgottenNotices)?old.forgottenNotices.filter(k=>typeof k==='string'&&/^(?:say|routine):[^\n]{1,80}$|^short$/.test(k)).slice(-100):[]};
     Object.assign(db.settings,normalizePresentation(old));
     db.settings.preferredPlayer=['spotify','youtube'].includes(old.preferredPlayer)?old.preferredPlayer:null;
     // What's new (P1): one plain message after an update; a fresh install says nothing.
@@ -2470,6 +2506,13 @@ app.whenReady().then(async()=>{
         assert('Privacy glass, kept-local meter and learning log answer on this PC from real state · '+[glass,meter,log].map(x=>x.slice(0,40)).join(' | '),/Microphone:/.test(glass)&&/Windows:/.test(glass)&&/(?:requests? answered|Nothing to report)/.test(meter)&&/(?:wrong|Nothing went wrong)/.test(log));
         {const missed=await ask('What did I miss?');await ask('Let Tolby suggest');const suggested=await ask('What did I miss?');await ask('Turn off Tolby');const off=await ask('What did I miss?');await ask('Turn on Tolby');
           assert('Tolby: “What did I miss?” names the overdue task and how it knew, suggest adds the words to act, off looks at nothing (CAT-A244) · '+missed.replace(/\n/g,' ').slice(0,90),/overdue, the oldest is “Send the invoice to Nikos”/.test(missed)&&/\(Your task list on this PC\)/.test(missed)&&/Say “Plan my day”/.test(suggested)&&/^Tolby is off/.test(off)&&db.settings.tolby==='observe');}
+        {const set=await ask('Tolby, brief me every morning at 7:30'),routine=db.schedules.find(x=>x.text==='Tolby morning brief');
+          const now=await ask('Tolby, brief me');
+          if(routine){db.schedules=db.schedules.map(x=>x.id===routine.id?{...x,next:Date.now()-1000}:x);save();}
+          const before=currentChat().sequence||0;await scheduleTick(new Date());const ran=currentChat().messages.filter(m=>m.role==='assistant'&&m.sequence>before).map(m=>m.text).join(' ');
+          const stop=await ask('Stop my morning brief');
+          assert('Tolby routines: “Tolby, brief me every morning at 7:30” saves a routine, the brief names the overdue task, the scheduled run posts it, and “Stop my morning brief” removes it (CAT-A246) · '+now.replace(/\n/g,' ').slice(0,90),
+            /Tolby morning brief/.test(set)&&routine?.rule?.time==='07:30'&&/^Tolby’s morning brief for /.test(now)&&/overdue task/.test(now)&&/Nothing was sent anywhere\./.test(now)&&/Tolby’s morning brief for /.test(ran)&&/^Stopped/.test(stop)&&!db.schedules.some(x=>x.text==='Tolby morning brief'));}
         const closed=await ask('Close the day'),carried=await ask('Move them to tomorrow'),moved=db.tasks.find(t=>t.id==='smoke-personal');
         assert('“Close the day” sums up the day and “Move them to tomorrow” carries the overdue task (innovation 10) · '+closed.slice(0,60)+' | '+carried.slice(0,50),/Send the invoice to Nikos/.test(closed)&&/Good night/.test(closed)&&moved&&moved.due>iso&&/tomorrow/.test(carried));
         {const probeFile=path.join(app.getPath('userData'),'lost-found-probe.txt'),lnk=path.join(recentItemsDir(),'lost-found-probe.txt.lnk');fs.writeFileSync(probeFile,'Lost and found probe\n');const made=shell.writeShortcutLink(lnk,'create',{target:probeFile});

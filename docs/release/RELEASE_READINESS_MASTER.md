@@ -1,31 +1,30 @@
 # Talby release-readiness master register
 
-Single source of truth for release readiness. Re-scored 15 December 2026 against Talby V3: PULSE phase 2 and P4 rows from Windows CI. The CSV next to this file holds the same rows for sorting.
+Single source of truth for release readiness. Re-scored 15 December 2026 against V3 round 2 (Premium decided, Tolby routines). The CSV next to this file holds the same rows for sorting.
 
-**392 items.** Verified: 267, Implemented: 82, In progress: 6, Not started: 5, Blocked: 32.
+**395 items.** Verified: 267, Implemented: 84, In progress: 6, Not started: 5, Blocked: 33.
 
 **Readiness score:** 83% overall, 88% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 27, of which Blocked 9 (owner or guardian actions).
 
-**Proven (Verified only):** 68% (267 of 392) overall, 79% (100 of 127) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 75% (267 of 358) overall, 86% (100 of 116) for P0.
+**Proven (Verified only):** 68% (267 of 395) overall, 79% (101 of 128) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 74% (267 of 360) overall, 86% (101 of 117) for P0.
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
-| P0 | 100 | 15 | 3 | 0 | 9 |
-| P1 | 132 | 47 | 3 | 2 | 4 |
+| P0 | 101 | 15 | 3 | 0 | 9 |
+| P1 | 131 | 49 | 3 | 2 | 5 |
 | P2 | 35 | 20 | 0 | 3 | 19 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
 
 Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.
 
-## Changes in this re-score (Talby V3: PULSE phase 2 and P4 rows from Windows CI)
+## Changes in this re-score (V3 round 2 (Premium decided, Tolby routines))
 
-- CAT-A237: Implemented → Verified
-- CAT-A241: Implemented → Verified
-- CAT-A242: Implemented → Verified
-- CAT-A238: Implemented → Implemented
-- CAT-A239: Implemented → Implemented
-- CAT-A240: Implemented → Implemented
+- CAT-A246: new → Implemented
+- CAT-A247: new → Implemented
+- CAT-A248: new → Implemented
+- CAT-A243: Implemented → Verified
+- PAY-002: Verified → Blocked
 
 ## Next steps (handoff, 8 Dec 2026)
 
@@ -168,7 +167,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
 | PAY-001 | Stripe stays in test mode until the owner approves live | P0 | Verified | CONN: only "Librys sandbox" (livemode false); code refuses live without production gate |  | Evidence recorded as described | Real charges |
-| PAY-002 | Sandbox price matches the launch offer (EUR 14.99/month, tax inclusive) | P1 | Verified | CONN: price_1UdUke... 1499 eur month inclusive; plan-policy LAUNCH_OFFER |  | Evidence recorded as described | Wrong price |
+| PAY-002 | Sandbox price matches the launch offer (EUR 14.99/month, tax inclusive) | P1 | Blocked | Launch offer changed by the owner on 15 Dec 2026 to EUR 9.99 / USD 9.99 a month and EUR 89.99 / USD 89.99 a year (server/plan-policy.cjs LAUNCH_OFFERS, tests/billing-offers.test.cjs). The old EUR 14.99 sandbox price no longer passes; create the monthly and yearly prices with a USD currency option in Stripe and set STRIPE_PRICE_ID and STRIPE_YEARLY_PRICE_ID |  | Evidence recorded as described | Wrong price |
 | PAY-003 | Customer portal configured with cancel at period end | P1 | Verified | CONN: bpc_1UdUkf... cancel at_period_end, invoice history |  | Evidence recorded as described |  |
 | PAY-004 | Portal shows privacy and terms URLs | P1 | Not started | CONN: privacy_policy_url and terms_of_service_url null | Published legal pages | Both URLs set | Consumer-law gap |
 | PAY-005 | Webhook endpoint registered for the hosted gateway | P0 | Blocked | CONN: no webhook endpoints in sandbox | Hosted gateway URL | Test webhook delivers and subscription activates | Paid users stay Free |
@@ -754,7 +753,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
-| CAT-A243 | After using a control in a connected window, Talby reads the window again (250 ms, then 700 ms) and says what changed in words: a new dialog, the title, a value, a control turned on or off, or that nothing changed yet; evidence is verified only when a change is seen, and the fresh reading renews the control numbers | P0 | Implemented | src/core/outcome-check.cjs, main.cjs desktop-act, desktop-bridge before-reading; tests/outcome-check.test.cjs (11) |  | Windows smoke clicks a fixture button and reports the new dialog | Medium |
+| CAT-A243 | After using a control in a connected window, Talby reads the window again (250 ms, then 700 ms) and says what changed in words: a new dialog, the title, a value, a control turned on or off, or that nothing changed yet; evidence is verified only when a change is seen, and the fresh reading renews the control numbers | P0 | Verified | Windows CI (6f0e432, desktop smoke on a real WinForms fixture): “Clicked “Save draft”. What changed: New text: “Draft saved”. The controls are numbered again from this new reading.”; tests/outcome-check.test.cjs (11) |  | Windows smoke clicks a fixture button and reports the new dialog | Medium |
 
 ## Tolby: what did I miss?
 
@@ -767,3 +766,21 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
 | CAT-A245 | "Open Word and Excel side by side", "Put Word and Excel side by side" and "Word on the left and Chrome on the right" become the named split instead of an AI answer or an incomplete-plan refusal | P1 | Implemented | src/core/desktop-commands.cjs; tests/outcome-check.test.cjs; scripts/benchmark-v3.cjs |  | Windows smoke splits two fixture windows from the phrase | Low |
+
+## Tolby: scheduled morning brief and evening wrap
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A246 | "Tolby, brief me every morning at 7:30" and "Tolby, wrap up my day at 6" save a routine in the schedule list (one of each, a new time replaces the old); the brief covers calendar, tasks, reminders, pages you watch that changed, follow-ups and what Tolby noticed, and names one thing to do first; a brief missed while Talby was closed arrives once the same day, marked late; built on the PC, nothing sent; Premium (early access open to all until Checkout) | P1 | Implemented | src/core/tolby-agent.cjs, intent.cjs, main.cjs runTolbyRoutine and scheduleTick; tests/tolby-agent.test.cjs (9) |  | Windows smoke saves, runs from the schedule and stops a routine | Low |
+
+## Tolby: follow-ups on things you said you would do
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A247 | Your own words in Talby from the last 7 days ("I need to call the dentist", "I’ll email Sarah the slides") with no matching task or reminder appear in "What did I miss?" and the brief with the words to add a reminder; at act-with-your-OK "Tolby, do them" adds it; never from AI text | P1 | Implemented | src/core/tolby-agent.cjs findPromises; tests/tolby-agent.test.cjs |  | Unit tests | Low |
+
+## Premium: monthly and yearly, EUR and USD
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A248 | Premium is EUR 9.99 / USD 9.99 a month or EUR 89.99 / USD 89.99 a year (save 25%); live mode refuses any other Stripe price; the account dialog offers yearly first with the full yearly amount stated, keyboard and forced-colour friendly; Premium AI is a hard EUR 2.50 cap with no overage | P0 | Implemented | server/plan-policy.cjs, billing.cjs, stripe-config.cjs, http.cjs, preview-billing.cjs, src/ui/app.js; tests/billing-offers.test.cjs (6) |  | Stripe test Checkout opens for both intervals | Medium |

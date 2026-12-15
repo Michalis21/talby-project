@@ -163,7 +163,7 @@ function parseTolby(text){
   return null;
 }
 
-const ABOUT='Tolby is the part of Talby that notices what you might have missed: overdue tasks, a meeting with no reminder, two meetings that overlap, an early start tomorrow, a nearly full disk, old installers in Downloads. It reads only what Talby already keeps on this PC, sends nothing anywhere, and never acts on its own. Levels: off, observe (answers when asked), suggest (tells you what to say), act with your OK (prepares reminders you approve with “Tolby, do them”). Ask “What did I miss?”.';
+const ABOUT='Tolby is the part of Talby that notices what you might have missed: overdue tasks, a meeting with no reminder, two meetings that overlap, an early start tomorrow, a nearly full disk, old installers in Downloads. It also catches things you said you’d do that have no reminder. With Premium, Tolby briefs you on a schedule: “Tolby, brief me every morning at 8” and “Tolby, wrap up my day at 6”. It reads only what Talby already keeps on this PC, sends nothing anywhere, and never acts on its own. Levels: off, observe (answers when asked), suggest (tells you what to say), act with your OK (prepares reminders you approve with “Tolby, do them”). Ask “What did I miss?”.';
 const LEVEL_TEXT={off:'Tolby is off. It won’t look at anything until you say “Turn on Tolby”.',observe:'Tolby will observe: it answers when you ask “What did I miss?” and adds a line to your briefing.',suggest:'Tolby will suggest: each thing it notices comes with the exact words to act on it.',execute:'Tolby can act with your OK: it prepares reminders, and adds them only when you say “Tolby, do them”. It never does anything consequential.'};
 
 // Remember which steps were offered, for 10 minutes, so "do them" means what was just shown.

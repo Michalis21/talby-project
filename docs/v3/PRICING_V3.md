@@ -1,5 +1,7 @@
 # Talby V3 pricing and unit economics
 
+> **Superseded by the owner's decision (15 Dec 2026, 17:47 Athens).** Premium is **€9.99 / US$9.99 a month or €89.99 / US$89.99 a year** (save 25%), and Talby buys the cloud AI for Premium users with a hard cap of about €2.50 per user a month (2.7 M micro-USD, `server/plan-policy.cjs`). Free stays on-device plus the person's own OpenRouter sign-in. The economics, margin audit and feature list are in `TOLBY_AND_PREMIUM_PLAN.md` and on the Premium board. The analysis below is kept for the record of the €4.99 option.
+
 15 December 2026. Replaces the 10 November proposal (`PRICING_MODEL.md`, €14.99 with up to US$4 of company-paid cloud AI per user), which breaks the standing rule that the owner pays for no AI inference. This is a proposal for the owner's decision; nothing is live, and no conversion or retention data exists yet.
 
 ## 1. The principle
