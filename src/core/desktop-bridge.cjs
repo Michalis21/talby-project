@@ -94,6 +94,15 @@ class DesktopBridge extends EventEmitter {
     if(!text(data?.clicked,120))throw new Error('Windows did not confirm the click.');
     return {window,clicked:data.clicked,kind:text(data.kind,40)?data.kind:'Control',verified:data.verified===true,...(typeof data.state==='string'?{state:data.state.slice(0,20)}:{})};
   }
+  // The window in front, as the window helper describes it (frame bounds in physical pixels).
+  async foregroundWindow({signal}={}){const data=await this.#call({action:'foreground'},{signal});return cleanWindow(data?.window);}
+  // A click at a screen point found by reading the window (click-by-sight.cjs). The helper re-checks the window.
+  async clickPoint({x,y,handle},{talbyPid,signal}={}){
+    if(![x,y].every(Number.isSafeInteger)||typeof handle!=='string'||!/^[0-9A-F]{1,16}$/i.test(handle))throw Object.assign(new Error('Invalid point to click.'),{notStarted:true});
+    const data=await this.#call({action:'click-point',x,y,handle,...(talbyPid?{talbyPid}:{})},{signal,mutating:true});
+    if(data?.clicked!==true)throw new Error('Windows did not confirm the click.');
+    return {window:cleanWindow(data?.window)};
+  }
   // "Show numbers": clickable controls of the app in front with their screen rectangles (physical pixels).
   async foregroundMatches(target,{signal}={}){
     const data=await this.#call({action:'foreground'},{signal});

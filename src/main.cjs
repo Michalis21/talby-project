@@ -919,7 +919,7 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
     }
     if(intent.type.startsWith('browser-'))return runBrowserAction(intent,{browser:browserBridge,resource,signal,checkPermission,save:savePDFReport,
       // "Copy this page into a new Word document": saved like any Talby document, then read back.
-      saveDoc:async(markdown,{title,signal:docSignal})=>{const message=await saveDeliverable({format:'docx',topic:title},markdown,docSignal);if(/^No file was saved|couldn’t verify/.test(message))throw new Error(message.replace(/^No file was saved: /,''));return {message};},
+      saveDoc:async(markdown,{title,signal:docSignal})=>{const message=await saveDeliverable({format:'docx',topic:title},markdown,docSignal);if(/^(?:No file was saved|Talby wrote .* couldn’t verify)/.test(message))throw new Error(message.replace(/^No file was saved: /,''));return {message};},
       context:intent.type==='browser-fill'?(currentChat()?.messages||[]).filter(m=>m.role==='user'&&typeof m.text==='string').slice(-6).map(m=>m.text).join('\n'):'',
       fetch:(url,options)=>net.fetch(url,options),downloads:app.getPath('downloads'),
       status:(text,activity)=>{if(activity)runtime.activity=activity;runtime.set('executing',text);},
@@ -1103,7 +1103,14 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       if(!desktopBridge||process.platform!=='win32')throw Object.assign(new Error('Clicking needs Talby on Windows.'),{notStarted:true});
       checkPermission?.();signal.throwIfAborted();runtime.set('executing',`Clicking “${intent.name}”…`);
       let r;try{r=await desktopBridge.clickFront(intent.name,{pick:intent.pick,talbyPid:process.pid,signal});}
-      catch(error){if(/not_found|couldn't find/i.test(error.message))throw Object.assign(new Error(`I couldn’t find “${intent.name}” in ${'the app in front'}. Say the name exactly as it appears on the button.`),{notStarted:true});throw error;}
+      catch(error){if(!/not_found|couldn't find/i.test(error.message))throw error;
+        // The app doesn't name that control for Windows: read the window's own pixels on this PC and click the words (goal S8).
+        runtime.set('executing',`Looking for “${intent.name}” on screen…`);
+        try{r=await clickBySightFront(intent,signal);}
+        catch(sightError){if(signal.aborted||sightError.cancelled)throw sightError;if(sightError.code==='not_found'||sightError.notStarted)throw Object.assign(new Error(`I couldn’t find “${intent.name}” in the app in front, by name or on screen. Say it exactly as it’s written.`),{notStarted:true});throw sightError;}}
+      if(r.sight){const app=require('./core/window-control.cjs').labelFor(r.window?.app||'')||'the app in front';
+        if(r.choices)return {message:`“${intent.name}” appears ${r.total} times in ${app}:\n${r.choices.map((c,i)=>`${i+1}. ${c.name}`).join('\n')}\n\nSay “click ${intent.name} 2” to choose one. Nothing was clicked.`,kind:'window',evidence:{state:'unchanged',method:'ocr-read'}};
+        return {message:`Clicked “${r.clicked}” in ${app}. This app doesn’t name its buttons for Windows, so I found the words on screen. The picture was read on this PC and deleted.`,kind:'window',evidence:{state:'handoff',method:'ocr-click'}};}
       const app=require('./core/window-control.cjs').labelFor(r.window?.app||'')||'the app in front';
       if(r.choices)return {message:`${r.total} controls in ${app} are called “${intent.name}”:\n${r.choices.map((c,i)=>`${i+1}. ${c.name} (${c.kind.replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase()})`).join('\n')}\n\nSay “click ${intent.name} 2” to choose one. Nothing was clicked.`,kind:'window',evidence:{state:'unchanged',method:'uia-read'}};
       return {message:`Clicked “${r.clicked}” in ${app}.${r.state?` It’s now ${r.state.toLowerCase()}.`:''}`,kind:'window',evidence:r.verified?{state:'verified',method:'uia-read-back'}:{state:'handoff',method:'uia-invoke'}};
@@ -1730,6 +1737,23 @@ async function copySelection(target){
 }
 // "Read the selected text aloud": the selection in the window in front, which is the person's
 // app when they spoke through the pill. Talby's own window has no selection to read.
+// Click by sight: capture only the window in front, read its words with Windows OCR, click their middle.
+async function clickBySightFront(intent,signal){
+  const {clickBySight}=require('./core/click-by-sight.cjs'),{windowsOcr}=require('./core/screen-text.cjs'),{handleOf}=require('./core/screenshots.cjs');
+  return clickBySight(intent.name,{pick:intent.pick,signal,talbyPid:process.pid,
+    front:()=>desktopBridge.foregroundWindow({signal}),
+    capture:async window=>{
+      const b=window.bounds||{},size={width:Math.max(1,Math.min(7680,b.width|0)),height:Math.max(1,Math.min(4320,b.height|0))};
+      const sources=await desktopCapturer.getSources({types:['window'],thumbnailSize:size,fetchWindowIcons:false});
+      const source=sources.find(x=>handleOf(x.id)===String(window.handle).toUpperCase());
+      if(!source||source.thumbnail.isEmpty())throw Object.assign(new Error('Windows didn’t share a picture of this window.'),{notStarted:true});
+      const dir=await fs.promises.mkdtemp(path.join(app.getPath('temp'),'talby-sight-')),file=path.join(dir,'window.png');
+      await fs.promises.writeFile(file,source.thumbnail.toPNG());
+      return {file,cleanup:()=>fs.promises.rm(dir,{recursive:true,force:true})};
+    },
+    ocr:async(file,{signal:s})=>{const {results:[one]=[]}=await windowsOcr([file],{signal:s,words:true});if(!one?.ok)throw Object.assign(new Error('Windows could not read this window.'),{notStarted:true});return one;},
+    click:point=>desktopBridge.clickPoint(point,{talbyPid:process.pid,signal})});
+}
 async function readForegroundSelection(){
   const target=(await systemHost.call({action:'foreground'},{timeout:2000}))?.window;
   if(!target||target.pid===process.pid)throw Object.assign(new Error('Highlight the text in the app you’re reading, then say “Hey Talby, read the selected text”.'),{notStarted:true});

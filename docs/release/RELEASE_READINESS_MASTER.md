@@ -1,26 +1,26 @@
 # Talby release-readiness master register
 
-Single source of truth for release readiness. Re-scored 15 December 2026 against V3 S7 round. The CSV next to this file holds the same rows for sorting.
+Single source of truth for release readiness. Re-scored 15 December 2026 against S8 click by sight. The CSV next to this file holds the same rows for sorting.
 
-**398 items.** Verified: 268, Implemented: 86, In progress: 6, Not started: 5, Blocked: 33.
+**399 items.** Verified: 270, Implemented: 85, In progress: 6, Not started: 5, Blocked: 33.
 
 **Readiness score:** 83% overall, 88% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 28, of which Blocked 9 (owner or guardian actions).
 
-**Proven (Verified only):** 67% (268 of 398) overall, 78% (101 of 129) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 74% (268 of 363) overall, 86% (101 of 118) for P0.
+**Proven (Verified only):** 68% (270 of 399) overall, 78% (101 of 129) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 74% (270 of 364) overall, 86% (101 of 118) for P0.
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
 | P0 | 101 | 16 | 3 | 0 | 9 |
-| P1 | 132 | 49 | 3 | 2 | 5 |
-| P2 | 35 | 21 | 0 | 3 | 19 |
+| P1 | 133 | 49 | 3 | 2 | 5 |
+| P2 | 36 | 20 | 0 | 3 | 19 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
 
 Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.
 
-## Changes in this re-score (V3 S7 round)
+## Changes in this re-score (S8 click by sight)
 
-- CAT-A251: new → Implemented
+- CAT-A252: new → Implemented
 
 ## Next steps (handoff, 8 Dec 2026)
 
@@ -785,16 +785,22 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
-| CAT-A249 | "Watch https://… and tell me when the price drops below 80" (or goes above) checks that page once a day or hourly, names the first price it found on the first check so a wrong pick is visible, tells you once when the price crosses your target (with a Windows notification) and stays quiet while it stays there; the change also appears in the next Tolby brief; EU and US number formats | P1 | Implemented | src/core/scheduled.cjs firstPrice/checkPrice, main.cjs checkWatch; tests/price-watch.test.cjs (4) |  | Windows smoke against a local page: baseline, drop reported once, quiet, stop | Low |
+| CAT-A249 | "Watch https://… and tell me when the price drops below 80" (or goes above) checks that page once a day or hourly, names the first price it found on the first check so a wrong pick is visible, tells you once when the price crosses your target (with a Windows notification) and stays quiet while it stays there; the change also appears in the next Tolby brief; EU and US number formats | P1 | Verified | Real app on a fresh Windows profile (native-smoke, 27bea30): a local shop page priced €89.99 was watched, the drop to €74.99 below €80 was reported once ("127.0.0.1 changed. New: the price is €74.99, below €80."), no repeat while it stayed low, and the watch stopped on request. |  | Windows smoke against a local page: baseline, drop reported once, quiet, stop | Low |
 
 ## Tolby: tell me when a new file lands
 
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
-| CAT-A250 | "Tell me when a new file appears in Downloads" (or Desktop, Documents, Pictures, Screenshots) checks the folder once a minute while Talby runs and reports new files by name once (chat, a quiet notification and the next Tolby brief); partial downloads, Office lock files and hidden files are ignored; only names are read; known folders only, no arbitrary paths | P2 | Implemented | src/core/scheduled.cjs newFiles, main.cjs checkFolder, action-registry schema; tests/price-watch.test.cjs |  | Windows smoke: a real file in Downloads is reported, a .crdownload is not | Low |
+| CAT-A250 | "Tell me when a new file appears in Downloads" (or Desktop, Documents, Pictures, Screenshots) checks the folder once a minute while Talby runs and reports new files by name once (chat, a quiet notification and the next Tolby brief); partial downloads, Office lock files and hidden files are ignored; only names are read; known folders only, no arbitrary paths | P2 | Verified | Real app on a fresh Windows profile (native-smoke, 27bea30): a real PDF written to Downloads was reported once by name ("Downloads changed. New: “talby-smoke-….pdf”."), a .crdownload partial was ignored, and the watch stopped on request. |  | Windows smoke: a real file in Downloads is reported, a .crdownload is not | Low |
 
 ## One sentence, several apps
 
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
 | CAT-A251 | "Open Notepad and type …", "Open Notepad, type "Shopping list" and press enter", "Mute notifications, open Word and set a timer for 25 minutes", "Open Spotify, then play some jazz", "Take a screenshot and save it to my desktop" and "Copy the text from this page into a new Word document" each run as one plan; typed text keeps its own "and", commas split only before a command, app lists stay app lists, the page goes to Word word for word with no AI | P0 | Implemented | src/core/key-press.cjs parseTypeCommand, plans.cjs clauses, screenshots.cjs SAVE_TO, browser-commands.cjs pageDocx, browser-source.cjs docx mode; tests/compound-commands.test.cjs |  | Windows smoke: screenshot lands on the Desktop; Notepad holds the exact typed words (Ctrl+A, Ctrl+C read-back) | Medium |
+
+## Click by sight
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A252 | "Click Archive now" when the app does not name that button for Windows: Talby captures only the window in front, reads its words with the OCR built into Windows on this PC, deletes the picture, and clicks the middle of the words; the helper re-checks that the same window is in front, nothing covers the spot and it is not a password field, then puts the pointer back; several matches are listed and nothing is clicked | P1 | Implemented | src/core/click-by-sight.cjs, screen-text.cjs word boxes, TalbyDesktopHost click-point, main.cjs clickBySightFront; tests/click-by-sight.test.cjs |  | Windows smoke against a custom-drawn fixture button (needs the fixture in front; unattended CI may block focus) | Medium |
