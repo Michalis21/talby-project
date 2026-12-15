@@ -133,6 +133,28 @@ async function check(name,fn){if(only&&!name.includes(only))return;const started
     assert.deepEqual(p.errors,[]);await p.context().close();
   });
 
+  await check('Premium plan card: yearly first with the full yearly price, monthly one arrow key away, accessible',async()=>{
+    const p=await open(SITUATIONS.data);
+    await p.evaluate(()=>{const t=Date.now(),offer=(amount,interval)=>({interval,amount,currency:'eur',tax:'Tax included.',prices:{eur:{amount,tax:'Tax included.'}}});
+      state.account={configured:true,signedIn:true,email:'you@example.com',usage:{plan:'free',name:'Talby Free',remaining:10,limit:10,dailyRemaining:10,dailyResetAt:t+3600000,resetAt:t+86400000},
+        plans:{free:{cloudAvailable:false},premium:{cloudAvailable:true,periodRequests:1000,dailyRequests:100}},
+        catalog:{available:true,amount:999,currency:'eur',interval:'month',tax:'Tax included.',test:false,offers:{month:offer(999,'month'),year:offer(8999,'year')},yearlySavingPercent:25}};account();});
+    await p.waitForFunction(()=>document.getElementById('modal').open);await p.waitForTimeout(600); // let the dialog finish fading in before contrast is measured
+    const card=()=>p.textContent('.plan-card.premium');
+    let text=await card();
+    assert.match(text,/€7\.49 \/ month/);assert.match(text,/€89\.99 billed once a year\. Renews yearly\./);assert.match(text,/Save 25%/);
+    assert.equal(await p.getAttribute('.plan-interval-option[data-interval="year"]','aria-checked'),'true');
+    assert.deepEqual(await axe(p,'#modal'),[]);
+    if(shots)await p.screenshot({path:path.join(shots,'premium-yearly.png')});
+    await p.focus('.plan-interval-option[data-interval="year"]');await p.keyboard.press('ArrowRight');
+    await p.waitForFunction(()=>document.querySelector('.plan-interval-option[data-interval="month"]')?.getAttribute('aria-checked')==='true');
+    await p.waitForTimeout(600);text=await card();assert.match(text,/€9\.99 \/ month/);assert.match(text,/Renews monthly\./);
+    assert.equal(await p.evaluate(()=>document.activeElement?.dataset?.interval),'month','focus follows the choice');
+    assert.deepEqual(await axe(p,'#modal'),[]);
+    if(shots)await p.screenshot({path:path.join(shots,'premium-monthly.png')});
+    assert.deepEqual(p.errors,[]);await p.context().close();
+  });
+
   // 2. Every main screen, in every situation.
   for(const [id,title] of SCREENS)for(const [name,situation] of Object.entries(SITUATIONS))await check(`${id}: ${name} state`,async()=>{
     const p=await open(situation);await openScreen(p,id);

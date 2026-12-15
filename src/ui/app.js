@@ -878,8 +878,8 @@ function account(){
       :`<li>Everything in Free</li><li>Tolby, your scheduled agent: a morning brief, an evening wrap and watches on what matters</li><li>Cloud AI included, paid by Talby: no sign-in or keys</li><li>Deeper answers and research when you ask for them</li>${premiumLimits}`;
     const plans=`<div class="plan-grid">
       <article class="plan-card">${testBilling?'':'<span class="eyebrow">ON YOUR PC</span>'}<h3>Talby Free</h3><p class="plan-price">Free</p>
-        <ul><li>Local voice, timers and quick actions</li><li>On-device AI without sign-in</li>${freeCloud}</ul></article>
-      <article class="plan-card premium">${testBilling?'':'<span class="eyebrow">MORE ROOM TO THINK</span>'}<h3>${testBilling?'Talby Premium test':'Talby Premium'}</h3><p class="plan-price">${premiumPrice}</p>${intervalPick}
+        <ul><li>Local voice, timers and quick actions</li><li>On-device AI without sign-in</li><li>Tolby’s “What did I miss?” whenever you ask</li>${freeCloud}</ul></article>
+      <article class="plan-card premium">${testBilling?'':'<span class="eyebrow">TOLBY + CLOUD AI INCLUDED</span>'}<h3>${testBilling?'Talby Premium test':'Talby Premium'}</h3><p class="plan-price">${premiumPrice}</p>${intervalPick}
         <ul>${premiumDetails}</ul>${terms}</article>
       </div>`;
     const usage=u&&a.plans?.[u.plan]?.cloudAvailable!==false?`<div class="usage-panel"><b>${count(u.remaining)} of ${count(u.limit)} cloud requests left</b>
