@@ -9,6 +9,8 @@ const crypto=require('node:crypto');
 const {nextOccurrence,describeRule,parseClock}=require('./productivity.cjs');
 
 const LIMITS=Object.freeze({schedules:30,watches:20,text:300});
+const FOLDERS=Object.freeze(['downloads','desktop','documents','pictures','screenshots']);
+const FOLDER_NAME={downloads:'Downloads',desktop:'Desktop',documents:'Documents',pictures:'Pictures',screenshots:'Screenshots'};
 const SAFE=Object.freeze(new Set(['briefing','weather','ai','plan-ask','document-ask','timer-list','now-playing']));
 // Requests that would change, send or buy something are never scheduled, even when they would only reach the AI.
 const ACTION_VERB=/^(?:please )?(?:delete|remove|erase|empty|clear|wipe|move|rename|copy|send|email|text|message|post|publish|submit|share|upload|buy|order|pay|book|cancel|close|quit|kill|shut ?down|restart|reboot|log ?off|sign out|install|uninstall|format|overwrite|replace|turn (?:on|off)|open|launch|start|run|type|click|press|σβησε|διαγραψε|αδειασε|μετακινησε|μετονομασε|αντιγραψε|στειλε|δημοσιευσε|αγορασε|πληρωσε|κλεισε|τερματισε|επανεκκινησε|εγκατεστησε|ανοιξε|τρεξε)\b/;
@@ -25,6 +27,10 @@ function parseSchedule(text,parse){
   const t=String(text||'').trim().replace(/[.!;]+$/,'');const s=fold(t);let m;
   if(/^(?:show|list|what are)(?: me)? (?:my )?(?:scheduled|recurring) (?:tasks|requests|jobs)$|^(?:show|list)(?: me)? (?:my )?(?:page )?watches$|^(?:δειξε|ποιες ειναι)(?: μου)? (?:τις )?(?:προγραμματισμενες εργασιες|παρακολουθησεις)(?: μου)?$/.test(s))return {type:'schedule',op:'list'};
   if((m=/^(?:stop|cancel|delete|remove) (?:the |my )?(?:scheduled (?:task|request) |watch(?: on)? |page watch )(?:for |about |on )?(.{2,80})$/.exec(s))||(m=/^(?:stop|cancel) watching (.{2,200})$/.exec(s))||(m=/^(?:stop|cancel|delete|remove) (?!(?:(?:the|my|our|this|that) )?(?:(?:whole|entire|daily|weekly|today['’]?s?|tomorrow['’]?s?|work|class|school|shift) )?schedule$)(?:the |my )?(?:scheduled )?(.{2,80}?) schedule$/.exec(s))||(m=/^(?:stop|cancel|delete|remove) (?:the |my )?schedule (?:for |to |about )(?!(?:today|tomorrow|tonight|this|next|the rest|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b)(.{2,80})$/.exec(s))||(m=/^(?:σταματα|ακυρωσε) (?:την )?(?:προγραμματισμενη εργασια|παρακολουθηση) (.{2,80})$/.exec(s)))return {type:'schedule',op:'stop',match:m[1].replace(/^(?:the|το|την)\s+/,'').trim()};
+  // "Tell me when a new file appears in Downloads", "Watch my Downloads folder" (Tolby, V3): known folders only.
+  if((m=/^(?:tell me|let me know|notify me) (?:when|if) (?:a |any )?(?:new )?(?:file|download|something|anything)s? (?:appears?|lands?|arrives?|shows? up|is added|gets added|comes in) (?:in|to|on) (?:my |the )?(downloads|desktop|documents|pictures|screenshots)(?: folder)?$|^(?:watch|monitor|keep an eye on) (?:my |the )?(downloads|desktop|documents|pictures|screenshots)(?: folder)?(?: for (?:new )?(?:files|downloads))?$/.exec(s)))
+    return {type:'schedule',op:'watch-folder',folder:(m[1]||m[2])};
+  if((m=/^(?:stop|cancel) watching (?:my |the )?(downloads|desktop|documents|pictures|screenshots)(?: folder)?$/.exec(s)))return {type:'schedule',op:'stop',match:m[1]};
   // "Watch https://shop/x and tell me when the price drops below 80": a price threshold (Tolby, V3).
   if((m=/^(?:watch|monitor|keep an eye on|track) (?:the (?:page|price (?:on|at)) |this page |the website )?(https?:\/\/\S{3,500}?)(?:,? (?:and )?(?:tell|notify|let) me (?:when|if) (?:the |its )?price (?:drops |goes |falls |gets |is |comes |rises |climbs )?(below|under|less than|above|over|more than) ([€$£]?\s?\d[\d,]*(?:\.\d{1,2})?)(?:\s?(?:€|eur|euros?|usd|dollars?|£|gbp|pounds?))?)(?: (hourly|daily|every hour|every day|once a day))?$/i.exec(t))){
     let url;try{url=new URL(m[1]);}catch{return {type:'clarify',message:'That web address doesn’t look right. Say the full address, starting with https://.',clarification:{kind:'command'}};}
@@ -57,21 +63,27 @@ function validateScheduleStep(step){
   if(step.op==='watch'&&keys.every(k=>['op','url','interval','when'].includes(k))&&['hourly','daily'].includes(step.interval)){let u;try{u=new URL(step.url);}catch{throw new Error('Invalid web address.');}if(!/^https?:$/.test(u.protocol)||u.username||u.password||u.href.length>600)throw new Error('Invalid web address.');
     if(step.when!==undefined&&!(step.when&&['below','above'].includes(step.when.op)&&Number.isFinite(step.when.value)&&step.when.value>0&&step.when.value<=1e9&&Object.keys(step.when).length===2))throw new Error('Invalid price condition.');
     return {type:'schedule',op:'watch',url:u.href,interval:step.interval,...(step.when?{when:{op:step.when.op,value:step.when.value}}:{})};}
+  if(step.op==='watch-folder'&&keys.length===2&&FOLDERS.includes(step.folder))return {type:'schedule',op:'watch-folder',folder:step.folder};
   if(step.op==='add'&&keys.every(k=>['op','text','rule'].includes(k))&&typeof step.text==='string'&&step.text.trim()&&step.text.length<=LIMITS.text&&step.rule&&/^\d{2}:\d{2}$/.test(step.rule.time||'')&&['daily','weekdays','weekly'].includes(step.rule.freq)&&(step.rule.freq!=='weekly'||Number.isInteger(step.rule.weekday)&&step.rule.weekday>=0&&step.rule.weekday<=6))
     return {type:'schedule',op:'add',text:step.text.trim(),rule:{freq:step.rule.freq,time:step.rule.time,...(step.rule.freq==='weekly'?{weekday:step.rule.weekday}:{})}};
   throw new Error('Invalid scheduled request.');
 }
-function cleanSchedules(list){return (Array.isArray(list)?list:[]).filter(x=>{try{if(!x||typeof x.id!=='string'||!Number.isFinite(x.next))return false;return x.kind==='watch'?!!validateScheduleStep({type:'schedule',op:'watch',url:x.url,interval:x.interval,...(x.when?{when:x.when}:{})}):!!validateScheduleStep({type:'schedule',op:'add',text:x.text,rule:x.rule});}catch{return false;}}).slice(-(LIMITS.schedules+LIMITS.watches));}
+function cleanSchedules(list){return (Array.isArray(list)?list:[]).filter(x=>{try{if(!x||typeof x.id!=='string'||!Number.isFinite(x.next))return false;return x.kind==='folder'?FOLDERS.includes(x.folder):x.kind==='watch'?!!validateScheduleStep({type:'schedule',op:'watch',url:x.url,interval:x.interval,...(x.when?{when:x.when}:{})}):!!validateScheduleStep({type:'schedule',op:'add',text:x.text,rule:x.rule});}catch{return false;}}).slice(-(LIMITS.schedules+LIMITS.watches));}
 const HOUR=3600000,DAY=24*HOUR;
 function runSchedule(action,{schedules,now=new Date()}){
   const a=validateScheduleStep(action);const list=cleanSchedules(schedules).map(x=>({...x}));
-  const label=x=>x.kind==='watch'?`watching ${x.url}${x.when?` for a price ${x.when.op} ${formatAmount(x.when.value)}`:''} (${x.interval==='hourly'?'every hour':'once a day'})`:`“${x.text}” ${describeRule(x.rule)}`;
+  const label=x=>x.kind==='folder'?`watching your ${FOLDER_NAME[x.folder]} folder for new files`:x.kind==='watch'?`watching ${x.url}${x.when?` for a price ${x.when.op} ${formatAmount(x.when.value)}`:''} (${x.interval==='hourly'?'every hour':'once a day'})`:`“${x.text}” ${describeRule(x.rule)}`;
   if(a.op==='list')return {schedules:list,message:list.length?'Scheduled:\n'+list.map((x,i)=>`${i+1}. ${label(x)}`).join('\n'):'Nothing is scheduled.',unchanged:true};
   if(a.op==='stop'){
-    const want=fold(a.match),hits=list.filter(x=>fold(x.kind==='watch'?x.url:x.text).includes(want));
+    const want=fold(a.match),hits=list.filter(x=>fold(x.kind==='folder'?x.folder:x.kind==='watch'?x.url:x.text).includes(want));
     if(!hits.length)throw Object.assign(new Error(`Nothing scheduled matches “${a.match}”. Say “Show my scheduled tasks”.`),{notStarted:true});
     if(hits.length>1)throw Object.assign(new Error(`More than one matches: ${hits.map(label).join('; ')}. Say more of it.`),{notStarted:true,code:'clarify'});
     return {schedules:list.filter(x=>x!==hits[0]),message:`Stopped ${label(hits[0])}.`};
+  }
+  if(a.op==='watch-folder'){
+    if(list.some(x=>x.kind==='folder'&&x.folder===a.folder))return {schedules:list,message:`Talby is already watching your ${FOLDER_NAME[a.folder]} folder.`,unchanged:true};
+    list.push({id:crypto.randomUUID(),kind:'folder',folder:a.folder,next:now.getTime()+5000,createdAt:now.getTime()});
+    return {schedules:list,message:`Talby will tell you when a new file appears in your ${FOLDER_NAME[a.folder]} folder, checking every minute while it’s running. Only file names are read, never their contents. Say “Stop watching ${FOLDER_NAME[a.folder]}” to stop.`};
   }
   if(a.op==='watch'){
     if(list.filter(x=>x.kind==='watch').length>=LIMITS.watches)throw Object.assign(new Error('You are watching 20 pages. Stop one first.'),{notStarted:true});
@@ -88,7 +100,7 @@ function runSchedule(action,{schedules,now=new Date()}){
 }
 // Clock tick: returns due items and the list with their next times.
 function dueSchedules(schedules,now=new Date()){
-  const due=[];const list=cleanSchedules(schedules).map(x=>{if(x.next>now.getTime())return x;due.push(x);return {...x,next:x.kind==='watch'?now.getTime()+(x.interval==='hourly'?HOUR:DAY):nextOccurrence(x.rule,now)};});
+  const due=[];const list=cleanSchedules(schedules).map(x=>{if(x.next>now.getTime())return x;due.push(x);return {...x,next:x.kind==='folder'?now.getTime()+60000:x.kind==='watch'?now.getTime()+(x.interval==='hourly'?HOUR:DAY):nextOccurrence(x.rule,now)};});
   return {due,schedules:list};
 }
 // Page text for change detection: scripts, styles and tags removed, spaces collapsed.
@@ -125,4 +137,11 @@ function checkPrice(when,text,previous){
   const was=previous?.price?(when.op==='below'?previous.price.amount<when.value:previous.price.amount>when.value):false;
   return {price,met,notify:met&&!was,first:!previous?.price};
 }
-module.exports={SAFE,LIMITS,parseSchedule,validateScheduleStep,cleanSchedules,runSchedule,dueSchedules,pageText,compareWatch,firstPrice,checkPrice};
+// New files in a watched folder: names only, partial downloads and hidden/temporary files ignored.
+const PARTIAL=/\.(?:crdownload|part|partial|download|tmp|temp)$|^~\$|^\.|^desktop\.ini$|^thumbs\.db$/i;
+function newFiles(previous,names){
+  const now=(Array.isArray(names)?names:[]).filter(n=>typeof n==='string'&&!PARTIAL.test(n)).slice(0,2000);
+  if(!Array.isArray(previous))return {first:true,added:[],names:now.slice(0,2000)};
+  const before=new Set(previous);return {first:false,added:now.filter(n=>!before.has(n)),names:now};
+}
+module.exports={SAFE,LIMITS,FOLDERS,FOLDER_NAME,newFiles,parseSchedule,validateScheduleStep,cleanSchedules,runSchedule,dueSchedules,pageText,compareWatch,firstPrice,checkPrice};

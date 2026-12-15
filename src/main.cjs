@@ -67,8 +67,20 @@ function persistField(field,value){
   if(JSON.stringify(written)!==JSON.stringify(value))throw Object.assign(new Error('Talby saved the change but could not read it back. Check before trying again.'),{mayHaveRun:true});
 }
 // Last seen text of each watched page (hash plus up to 20,000 characters), kept only for watches that exist.
-function cleanWatchState(state,schedules){const out={};if(!state||typeof state!=='object')return out;for(const x of schedules||[]){const v=state[x.id];if(x.kind!=='watch'||!v||typeof v!=='object')continue;const hash=typeof v.hash==='string'&&/^[0-9a-f]{64}$/.test(v.hash)?v.hash:'';const failures=Number.isInteger(v.failures)&&v.failures>0?Math.min(v.failures,1000):0;const price=v.price&&Number.isFinite(v.price.amount)&&['€','$','£'].includes(v.price.currency)&&typeof v.price.label==='string'?{amount:v.price.amount,currency:v.price.currency,label:v.price.label.slice(0,30)}:null;if(hash||failures)out[x.id]={hash,text:hash&&typeof v.text==='string'?v.text.slice(0,20000):'',checkedAt:Number.isFinite(v.checkedAt)?v.checkedAt:0,failures,...(price?{price}:{})};}return out;}
+function cleanWatchState(state,schedules){const out={};if(!state||typeof state!=='object')return out;for(const x of schedules||[]){const v=state[x.id];if(x.kind==='folder'&&v&&Array.isArray(v.names)){out[x.id]={names:v.names.filter(n=>typeof n==='string'&&n.length<=260).slice(0,2000)};continue;}if(x.kind!=='watch'||!v||typeof v!=='object')continue;const hash=typeof v.hash==='string'&&/^[0-9a-f]{64}$/.test(v.hash)?v.hash:'';const failures=Number.isInteger(v.failures)&&v.failures>0?Math.min(v.failures,1000):0;const price=v.price&&Number.isFinite(v.price.amount)&&['€','$','£'].includes(v.price.currency)&&typeof v.price.label==='string'?{amount:v.price.amount,currency:v.price.currency,label:v.price.label.slice(0,30)}:null;if(hash||failures)out[x.id]={hash,text:hash&&typeof v.text==='string'?v.text.slice(0,20000):'',checkedAt:Number.isFinite(v.checkedAt)?v.checkedAt:0,failures,...(price?{price}:{})};}return out;}
 const WATCH_BYTES=3*1024*1024,SCHEDULE_LATE=3*3600000;
+// A watched known folder (Tolby, V3): names only, compared with the last look; new files are reported once.
+async function checkFolder(item){
+  const {newFiles,FOLDER_NAME}=require('./core/scheduled.cjs');let dir;
+  try{dir=item.folder==='screenshots'?path.join(app.getPath('pictures'),'Screenshots'):app.getPath(item.folder);}catch{return;}
+  let names;try{names=(await fs.promises.readdir(dir)).slice(0,4000);}catch{return;}
+  const previous=db.watchState[item.id]?.names,diff=newFiles(previous,names);
+  db.watchState={...db.watchState,[item.id]:{names:diff.names}};try{save();}catch{}
+  if(diff.first||!diff.added.length)return;
+  const shown=diff.added.slice(0,3).map(n=>'“'+n.slice(0,80)+'”').join(', ')+(diff.added.length>3?` and ${diff.added.length-3} more`:'');
+  addMessage('assistant',`${FOLDER_NAME[item.folder]} changed. New: ${shown}.`,'schedule');
+  if(!smokeMode&&Notification.isSupported())new Notification({title:'Talby · New in '+FOLDER_NAME[item.folder],body:diff.added.slice(0,3).join(', ').slice(0,180),silent:true}).show();
+}
 // Fetches one watched page (only that address, 20-second limit, 3 MB cap) and compares its text.
 async function checkWatch(item){
   const previous=db.watchState[item.id]||{};let outcome;
@@ -104,12 +116,13 @@ let scheduleRunning=false;
 async function scheduleTick(now=new Date()){
   if(scheduleRunning||!db.schedules.length)return;
   const {due,schedules}=dueSchedules(db.schedules,now);if(!due.length)return;
-  const idle=talbyIdle(),take=due.filter(x=>x.kind==='watch'||idle||now.getTime()-x.next>SCHEDULE_LATE);if(!take.length)return;
+  const idle=talbyIdle(),take=due.filter(x=>x.kind==='watch'||x.kind==='folder'||idle||now.getTime()-x.next>SCHEDULE_LATE);if(!take.length)return;
   const ids=new Set(take.map(x=>x.id));db.schedules=db.schedules.map(x=>ids.has(x.id)?schedules.find(y=>y.id===x.id)||x:x);try{save();}catch{}
   scheduleRunning=true;
   try{
     for(const item of take){
       if(item.kind==='watch'){await checkWatch(item);continue;}
+      if(item.kind==='folder'){await checkFolder(item);continue;}
       const tolbyAgent=require('./core/tolby-agent.cjs');
       if(tolbyAgent.isRoutine(item.text)){
         // A brief that was due while Talby was closed still arrives once the same day, marked late.
@@ -2606,6 +2619,16 @@ app.whenReady().then(async()=>{
         finally{server.close();}
         assert('Price watch: names the first price it found, tells once when it drops below the target, stays quiet while it stays low, and stops (CAT-A249) · '+dropped.split('\n')[0].slice(0,100),
           saved?.when?.op==='below'&&saved.when.value===80&&/the first price on the page is €89\.99/.test(first)&&/the price is €74\.99, below €80/.test(dropped)&&!/price is/.test(again)&&stopped);}
+      // Folder watch (CAT-A250): a new file in Downloads is reported once by name; a partial download is ignored.
+      {const dir=app.getPath('downloads'),stamp=Date.now(),done=path.join(dir,`talby-smoke-${stamp}.pdf`),partial=path.join(dir,`talby-smoke-${stamp}.zip.crdownload`);let saved=null,reported='',stopped=false;
+        const newText=since=>currentChat().messages.filter(m=>m.role==='assistant'&&m.sequence>since).map(m=>m.text).join(' ');
+        try{await fs.promises.mkdir(dir,{recursive:true});await command('Tell me when a new file appears in Downloads');saved=db.schedules.find(x=>x.kind==='folder')||null;
+          if(saved){await scheduleTick(new Date(saved.next+1000));await fs.promises.writeFile(done,'%PDF-1.4 smoke');await fs.promises.writeFile(partial,'x');
+            const since=currentChat().sequence||0,item=db.schedules.find(x=>x.id===saved.id);await scheduleTick(new Date(item.next+1000));reported=newText(since);}
+          await command('Stop watching Downloads');stopped=!db.schedules.some(x=>x.kind==='folder');}
+        finally{await fs.promises.rm(done,{force:true});await fs.promises.rm(partial,{force:true});}
+        assert('Folder watch: “Tell me when a new file appears in Downloads” reports a new file by name once, ignores a partial download, and stops (CAT-A250) · '+reported.slice(0,100),
+          !!saved&&new RegExp(`^Downloads changed\\. New: “talby-smoke-${stamp}\\.pdf”\\.$`).test(reported)&&!/crdownload/.test(reported)&&stopped);}
       {const begun=performance.now();await command('What does ephemeral mean?');const ms=Math.round(performance.now()-begun),said=currentChat().messages.at(-1).text;
         assert('“What does ephemeral mean?” answers from Wiktionary without waiting for an AI, with the source (CAT-A054) · '+ms+' ms · '+said.split('\n').slice(0,2).join(' ').slice(0,110),
           /^\*\*ephemeral\*\*\n\*adjective\*: /.test(said)&&/Source: Wiktionary/.test(said)&&ms<5000);}

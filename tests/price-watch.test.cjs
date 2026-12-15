@@ -48,3 +48,19 @@ test('a price watch and a Tolby routine pass the action contract the real app ch
     assert.doesNotThrow(()=>validateAction(parseIntent(say)),say);
   assert.throws(()=>validateAction({type:'schedule',op:'watch',url:'https://a.example/',interval:'daily',when:{op:'below',value:80,extra:1}}));
 });
+
+test('folder watch: known folders only, names only, partial downloads ignored, reported once',()=>{
+  const {validateAction}=require('../src/core/action-registry.cjs');
+  const step=parseIntent('Tell me when a new file appears in Downloads');
+  assert.deepEqual(step,{type:'schedule',op:'watch-folder',folder:'downloads'});assert.doesNotThrow(()=>validateAction(step));
+  assert.throws(()=>S.validateScheduleStep({type:'schedule',op:'watch-folder',folder:'C:\\\\Windows'}));
+  const now=new Date(2027,0,5,10);
+  let r=S.runSchedule(step,{schedules:[],now});assert.match(r.message,/new file appears in your Downloads folder.*Only file names are read/);
+  assert.equal(S.runSchedule(step,{schedules:r.schedules,now}).unchanged,true);
+  assert.match(S.runSchedule({type:'schedule',op:'list'},{schedules:r.schedules,now}).message,/watching your Downloads folder for new files/);
+  assert.equal(S.cleanSchedules(r.schedules).length,1);
+  const due=S.dueSchedules(r.schedules,new Date(now.getTime()+10000));assert.equal(due.due.length,1);assert.equal(due.schedules[0].next,now.getTime()+70000);
+  const first=S.newFiles(undefined,['a.pdf','b.exe']);assert.equal(first.first,true);
+  const next=S.newFiles(first.names,['a.pdf','b.exe','c.zip','d.zip.crdownload','~$draft.docx','desktop.ini']);assert.deepEqual(next.added,['c.zip']);
+  assert.equal(S.runSchedule(parseIntent('Stop watching Downloads'),{schedules:r.schedules,now}).schedules.length,0);
+});

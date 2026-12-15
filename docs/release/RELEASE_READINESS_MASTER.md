@@ -1,26 +1,26 @@
 # Talby release-readiness master register
 
-Single source of truth for release readiness. Re-scored 15 December 2026 against V3 round 2 (Premium decided, Tolby routines, price watch). The CSV next to this file holds the same rows for sorting.
+Single source of truth for release readiness. Re-scored 15 December 2026 against V3 round 2 (Premium decided, Tolby routines, price and folder watch). The CSV next to this file holds the same rows for sorting.
 
-**396 items.** Verified: 268, Implemented: 84, In progress: 6, Not started: 5, Blocked: 33.
+**397 items.** Verified: 268, Implemented: 85, In progress: 6, Not started: 5, Blocked: 33.
 
 **Readiness score:** 83% overall, 88% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 27, of which Blocked 9 (owner or guardian actions).
 
-**Proven (Verified only):** 68% (268 of 396) overall, 79% (101 of 128) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 74% (268 of 361) overall, 86% (101 of 117) for P0.
+**Proven (Verified only):** 68% (268 of 397) overall, 79% (101 of 128) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 74% (268 of 362) overall, 86% (101 of 117) for P0.
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
 | P0 | 101 | 15 | 3 | 0 | 9 |
 | P1 | 132 | 49 | 3 | 2 | 5 |
-| P2 | 35 | 20 | 0 | 3 | 19 |
+| P2 | 35 | 21 | 0 | 3 | 19 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
 
 Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.
 
-## Changes in this re-score (V3 round 2 (Premium decided, Tolby routines, price watch))
+## Changes in this re-score (V3 round 2 (Premium decided, Tolby routines, price and folder watch))
 
-- CAT-A246: Implemented → Verified
+- CAT-A250: new → Implemented
 
 ## Next steps (handoff, 8 Dec 2026)
 
@@ -786,3 +786,9 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
 | CAT-A249 | "Watch https://… and tell me when the price drops below 80" (or goes above) checks that page once a day or hourly, names the first price it found on the first check so a wrong pick is visible, tells you once when the price crosses your target (with a Windows notification) and stays quiet while it stays there; the change also appears in the next Tolby brief; EU and US number formats | P1 | Implemented | src/core/scheduled.cjs firstPrice/checkPrice, main.cjs checkWatch; tests/price-watch.test.cjs (4) |  | Windows smoke against a local page: baseline, drop reported once, quiet, stop | Low |
+
+## Tolby: tell me when a new file lands
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A250 | "Tell me when a new file appears in Downloads" (or Desktop, Documents, Pictures, Screenshots) checks the folder once a minute while Talby runs and reports new files by name once (chat, a quiet notification and the next Tolby brief); partial downloads, Office lock files and hidden files are ignored; only names are read; known folders only, no arbitrary paths | P2 | Implemented | src/core/scheduled.cjs newFiles, main.cjs checkFolder, action-registry schema; tests/price-watch.test.cjs |  | Windows smoke: a real file in Downloads is reported, a .crdownload is not | Low |
