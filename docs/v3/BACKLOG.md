@@ -4,7 +4,7 @@ Rule (Mike, 15 Dec): new asks are added here in priority order. Nothing in progr
 Before starting anything new, finish or explicitly park the open items. Morning report = this list.
 
 ## In progress
-1. macOS version (Mike 15 Dec 20:27): platform layer done; macOS CI first run pending; next Swift helper (AX click, type, screenshot, Vision OCR), app boot, dmg target.
+1. macOS version (Mike 15 Dec 20:27): DONE so far: platform layer, macOS CI (1312/1337 engine tests pass, 0 fail), Swift helper (AX click, type, screenshot, Vision OCR proven on Mac runner), mac-bridge, unsigned Talby.app builds. OPEN: AX click proof via a fixture app, app launch smoke on Mac, route helper into click/screen actions via platform.cjs, 1024 px icon, mic/voice on Mac.
 2. Click by sight (CAT-A252): implemented, unit-tested; needs Windows proof (fixture button + smoke).
 
 ## Open, in priority order

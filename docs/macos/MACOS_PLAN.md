@@ -21,3 +21,14 @@ Skydive (which is macOS only today). Windows stays the primary, fully verified b
 - macOS asks the user for Accessibility, Screen Recording and Microphone permissions; Talby
   must guide this in one screen and cannot bypass it.
 - Skydive can only be benchmarked on a Mac with a ChatGPT Pro plan (owner action).
+
+## Measured status (macOS CI, GitHub macos-latest arm64, 15 Dec 2026, sha 0422d35)
+- Engine suite: 1,337 tests, 1,312 pass, 25 skipped, 0 fail (first run had 8 failures: macOS memory
+  figure counted only untouched pages, so on-device AI refused to start on a healthy Mac; and a
+  /var vs /private/var temp path test. Both fixed).
+- Swift helper: compiles; runs; reports Accessibility trusted; screenshot saved; Vision OCR read 11 text
+  items from the runner's screen. Calls answered in under 1 ms after start.
+- Unsigned Talby.app bundle builds (electron-builder 26, Electron 45, arm64).
+- Not yet proven on a Mac: click by name through AXUIElement, typing, voice (microphone), full app launch
+  and UI, Cmd shortcuts. No Mac available to the owner's tooling here; CI is the only proof.
+- Not done: app icon at 1024 px (current 256 px), signing and notarization (needs Apple Developer ID).
