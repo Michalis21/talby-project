@@ -23,7 +23,8 @@ function parseClock(text){
   const am=/am|πμ/.test(ampm)||/morning|πρωι/.test(part);
   if((pm||am)&&(hour<1||hour>12))return null;
   if(pm&&hour<12)hour+=12;if(am&&hour===12)hour=0;
-  return {hour,minute,fixed:pm||am||hour>12||hour===0||m[2]!==undefined&&hour>=13};
+  // A leading zero ("09:50", "07:30") is how a 24-hour clock is written, so it is never moved to the evening.
+  return {hour,minute,fixed:pm||am||hour>12||hour===0||m[2]!==undefined&&hour>=13||/^0\d$/.test(m[1])};
 }
 // Seconds from now until the next occurrence. A bare "6" means whichever of
 // 06:00 and 18:00 comes first.
