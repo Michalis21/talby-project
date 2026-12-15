@@ -266,6 +266,8 @@ function parseIntentOnce(raw) {
     return {type:'help',topic:'command-mode'};
   // Lost and found (innovation 5): files Windows saw opened, and what the person asked Talby, by time.
   {const lost=require('./lost-found.cjs').parseLostFound(clean);if(lost)return lost;}
+  // Tolby (V3): "What did I miss?", its permission level, and running what it prepared.
+  {const tolby=require('./tolby.cjs').parseTolby(clean);if(tolby)return tolby;}
   {const mark=require('./spoken-bookmarks.cjs').parseSpokenBookmark(clean);if(mark)return mark;}
   {const point=require('./pointer-ask.cjs').parsePointerAsk(clean);if(point)return point;}
   {const heard=require('./voice-heard.cjs').parseVoiceHeard(clean);if(heard)return heard;}
