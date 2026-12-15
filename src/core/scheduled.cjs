@@ -25,6 +25,13 @@ function parseSchedule(text,parse){
   const t=String(text||'').trim().replace(/[.!;]+$/,'');const s=fold(t);let m;
   if(/^(?:show|list|what are)(?: me)? (?:my )?(?:scheduled|recurring) (?:tasks|requests|jobs)$|^(?:show|list)(?: me)? (?:my )?(?:page )?watches$|^(?:δειξε|ποιες ειναι)(?: μου)? (?:τις )?(?:προγραμματισμενες εργασιες|παρακολουθησεις)(?: μου)?$/.test(s))return {type:'schedule',op:'list'};
   if((m=/^(?:stop|cancel|delete|remove) (?:the |my )?(?:scheduled (?:task|request) |watch(?: on)? |page watch )(?:for |about |on )?(.{2,80})$/.exec(s))||(m=/^(?:stop|cancel) watching (.{2,200})$/.exec(s))||(m=/^(?:stop|cancel|delete|remove) (?!(?:(?:the|my|our|this|that) )?(?:(?:whole|entire|daily|weekly|today['’]?s?|tomorrow['’]?s?|work|class|school|shift) )?schedule$)(?:the |my )?(?:scheduled )?(.{2,80}?) schedule$/.exec(s))||(m=/^(?:stop|cancel|delete|remove) (?:the |my )?schedule (?:for |to |about )(?!(?:today|tomorrow|tonight|this|next|the rest|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b)(.{2,80})$/.exec(s))||(m=/^(?:σταματα|ακυρωσε) (?:την )?(?:προγραμματισμενη εργασια|παρακολουθηση) (.{2,80})$/.exec(s)))return {type:'schedule',op:'stop',match:m[1].replace(/^(?:the|το|την)\s+/,'').trim()};
+  // "Watch https://shop/x and tell me when the price drops below 80": a price threshold (Tolby, V3).
+  if((m=/^(?:watch|monitor|keep an eye on|track) (?:the (?:page|price (?:on|at)) |this page |the website )?(https?:\/\/\S{3,500}?)(?:,? (?:and )?(?:tell|notify|let) me (?:when|if) (?:the |its )?price (?:drops |goes |falls |gets |is |comes |rises |climbs )?(below|under|less than|above|over|more than) ([€$£]?\s?\d[\d,]*(?:\.\d{1,2})?)(?:\s?(?:€|eur|euros?|usd|dollars?|£|gbp|pounds?))?)(?: (hourly|daily|every hour|every day|once a day))?$/i.exec(t))){
+    let url;try{url=new URL(m[1]);}catch{return {type:'clarify',message:'That web address doesn’t look right. Say the full address, starting with https://.',clarification:{kind:'command'}};}
+    if(!/^https?:$/.test(url.protocol)||url.username||url.password)return {type:'clarify',message:'Talby can only watch ordinary http or https pages.',clarification:{kind:'command'}};
+    const value=Number(m[3].replace(/[€$£\s,]/g,''));if(!Number.isFinite(value)||value<=0||value>1e9)return {type:'clarify',message:'What price should Talby watch for? For example “below 80”.',clarification:{kind:'command'}};
+    return {type:'schedule',op:'watch',url:url.href,interval:/hour/i.test(m[4]||'')?'hourly':'daily',when:{op:/below|under|less/i.test(m[2])?'below':'above',value}};
+  }
   if((m=/^(?:watch|monitor|keep an eye on|track) (?:the page |this page |the website )?(https?:\/\/\S{3,500}?)(?: (?:and|to) (?:tell|notify|let) me (?:when|if) (?:it|anything|something)(?: important)? changes)?(?: (hourly|daily|every hour|every day|once a day))?$/i.exec(t))||(m=/^(?:παρακολουθησε|προσεχε) (?:τη σελιδα )?(https?:\/\/\S{3,500}?)(?: και πες μου (?:οταν|αν) αλλαξει)?$/i.exec(s.replace(/https?:\/\/\S+/,u=>t.match(/https?:\/\/\S+/)?.[0]||u)))){
     let url;try{url=new URL(m[1]);}catch{return {type:'clarify',message:'That web address doesn’t look right. Say the full address, starting with https://.',clarification:{kind:'command'}};}
     if(!/^https?:$/.test(url.protocol)||url.username||url.password)return {type:'clarify',message:'Talby can only watch ordinary http or https pages.',clarification:{kind:'command'}};
@@ -47,16 +54,18 @@ function validateScheduleStep(step){
   const keys=Object.keys(step).filter(k=>k!=='type');
   if(step.op==='list'&&keys.length===1)return {type:'schedule',op:'list'};
   if(step.op==='stop'&&keys.length===2&&typeof step.match==='string'&&step.match.trim()&&step.match.length<=200)return {type:'schedule',op:'stop',match:step.match.trim()};
-  if(step.op==='watch'&&keys.every(k=>['op','url','interval'].includes(k))&&['hourly','daily'].includes(step.interval)){let u;try{u=new URL(step.url);}catch{throw new Error('Invalid web address.');}if(!/^https?:$/.test(u.protocol)||u.username||u.password||u.href.length>600)throw new Error('Invalid web address.');return {type:'schedule',op:'watch',url:u.href,interval:step.interval};}
+  if(step.op==='watch'&&keys.every(k=>['op','url','interval','when'].includes(k))&&['hourly','daily'].includes(step.interval)){let u;try{u=new URL(step.url);}catch{throw new Error('Invalid web address.');}if(!/^https?:$/.test(u.protocol)||u.username||u.password||u.href.length>600)throw new Error('Invalid web address.');
+    if(step.when!==undefined&&!(step.when&&['below','above'].includes(step.when.op)&&Number.isFinite(step.when.value)&&step.when.value>0&&step.when.value<=1e9&&Object.keys(step.when).length===2))throw new Error('Invalid price condition.');
+    return {type:'schedule',op:'watch',url:u.href,interval:step.interval,...(step.when?{when:{op:step.when.op,value:step.when.value}}:{})};}
   if(step.op==='add'&&keys.every(k=>['op','text','rule'].includes(k))&&typeof step.text==='string'&&step.text.trim()&&step.text.length<=LIMITS.text&&step.rule&&/^\d{2}:\d{2}$/.test(step.rule.time||'')&&['daily','weekdays','weekly'].includes(step.rule.freq)&&(step.rule.freq!=='weekly'||Number.isInteger(step.rule.weekday)&&step.rule.weekday>=0&&step.rule.weekday<=6))
     return {type:'schedule',op:'add',text:step.text.trim(),rule:{freq:step.rule.freq,time:step.rule.time,...(step.rule.freq==='weekly'?{weekday:step.rule.weekday}:{})}};
   throw new Error('Invalid scheduled request.');
 }
-function cleanSchedules(list){return (Array.isArray(list)?list:[]).filter(x=>{try{if(!x||typeof x.id!=='string'||!Number.isFinite(x.next))return false;return x.kind==='watch'?!!validateScheduleStep({type:'schedule',op:'watch',url:x.url,interval:x.interval}):!!validateScheduleStep({type:'schedule',op:'add',text:x.text,rule:x.rule});}catch{return false;}}).slice(-(LIMITS.schedules+LIMITS.watches));}
+function cleanSchedules(list){return (Array.isArray(list)?list:[]).filter(x=>{try{if(!x||typeof x.id!=='string'||!Number.isFinite(x.next))return false;return x.kind==='watch'?!!validateScheduleStep({type:'schedule',op:'watch',url:x.url,interval:x.interval,...(x.when?{when:x.when}:{})}):!!validateScheduleStep({type:'schedule',op:'add',text:x.text,rule:x.rule});}catch{return false;}}).slice(-(LIMITS.schedules+LIMITS.watches));}
 const HOUR=3600000,DAY=24*HOUR;
 function runSchedule(action,{schedules,now=new Date()}){
   const a=validateScheduleStep(action);const list=cleanSchedules(schedules).map(x=>({...x}));
-  const label=x=>x.kind==='watch'?`watching ${x.url} (${x.interval==='hourly'?'every hour':'once a day'})`:`“${x.text}” ${describeRule(x.rule)}`;
+  const label=x=>x.kind==='watch'?`watching ${x.url}${x.when?` for a price ${x.when.op} ${formatAmount(x.when.value)}`:''} (${x.interval==='hourly'?'every hour':'once a day'})`:`“${x.text}” ${describeRule(x.rule)}`;
   if(a.op==='list')return {schedules:list,message:list.length?'Scheduled:\n'+list.map((x,i)=>`${i+1}. ${label(x)}`).join('\n'):'Nothing is scheduled.',unchanged:true};
   if(a.op==='stop'){
     const want=fold(a.match),hits=list.filter(x=>fold(x.kind==='watch'?x.url:x.text).includes(want));
@@ -66,8 +75,11 @@ function runSchedule(action,{schedules,now=new Date()}){
   }
   if(a.op==='watch'){
     if(list.filter(x=>x.kind==='watch').length>=LIMITS.watches)throw Object.assign(new Error('You are watching 20 pages. Stop one first.'),{notStarted:true});
-    if(list.some(x=>x.kind==='watch'&&x.url===a.url))return {schedules:list,message:'Talby is already watching that page.',unchanged:true};
-    const item={id:crypto.randomUUID(),kind:'watch',url:a.url,interval:a.interval,next:now.getTime()+60000,createdAt:now.getTime()};list.push(item);
+    const same=list.find(x=>x.kind==='watch'&&x.url===a.url);
+    if(same&&JSON.stringify(same.when||null)===JSON.stringify(a.when||null))return {schedules:list,message:'Talby is already watching that page.',unchanged:true};
+    if(same)list.splice(list.indexOf(same),1); // a new price condition replaces the old one
+    const item={id:crypto.randomUUID(),kind:'watch',url:a.url,interval:a.interval,...(a.when?{when:a.when}:{}),next:now.getTime()+60000,createdAt:now.getTime()};list.push(item);
+    if(a.when)return {schedules:list,message:`Talby will check the price on ${new URL(a.url).hostname} ${a.interval==='hourly'?'every hour':'once a day'} and tell you when it is ${a.when.op} ${formatAmount(a.when.value)}. It reads the first price on the page and tells you which one it found on the first check. Only that page is fetched, and only while Talby is running.`};
     return {schedules:list,message:`Talby will check ${a.url} ${a.interval==='hourly'?'every hour':'once a day'} and tell you when its text changes. Only that page is fetched, and only while Talby is running. Say “Stop watching ${new URL(a.url).hostname}” to stop.`};
   }
   if(list.filter(x=>x.kind!=='watch').length>=LIMITS.schedules)throw Object.assign(new Error('You have 30 scheduled requests. Stop one first.'),{notStarted:true});
@@ -90,4 +102,27 @@ function compareWatch(previous,html){
   const before=new Set(String(previous.text||'').split(/(?<=[.!?])\s+/)),added=text.split(/(?<=[.!?])\s+/).filter(x=>x.length>3&&!before.has(x)).slice(0,3);
   return {changed:true,first:false,hash,text,summary:added.length?added.map(x=>x.slice(0,160)).join(' … '):'Some text was removed or reordered.'};
 }
-module.exports={SAFE,LIMITS,parseSchedule,validateScheduleStep,cleanSchedules,runSchedule,dueSchedules,pageText,compareWatch};
+// Prices on a page: "€89.99", "89,99 €", "$1,299.00", "EUR 45". The first one is the
+// product price on most shop pages; Talby names the one it found so a wrong pick is visible.
+const MONEY=/(?:([€$£])\s?(\d{1,3}(?:[.,\s]\d{3})*(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)|(\d{1,3}(?:[.,\s]\d{3})*(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)\s?(€|eur\b|usd\b|£|gbp\b)|\b(eur|usd|gbp)\s?(\d+(?:[.,]\d{1,2})?))/i;
+function amountOf(raw){
+  let v=String(raw).replace(/\s/g,'');
+  // "1.299,00" or "89,99": comma is the decimal mark; "1,299.00": the comma groups thousands.
+  if(/,\d{1,2}$/.test(v))v=v.replace(/\./g,'').replace(',','.');else v=v.replace(/,/g,'');
+  const n=Number(v);return Number.isFinite(n)?n:null;
+}
+function firstPrice(text){
+  const m=MONEY.exec(String(text||''));if(!m)return null;
+  const sym=(m[1]||m[4]||m[5]||'').toLowerCase(),raw=m[2]||m[3]||m[6];const amount=amountOf(raw);if(amount===null||amount<=0)return null;
+  const currency=sym==='€'||sym==='eur'?'€':sym==='£'||sym==='gbp'?'£':'$';
+  return {amount,currency,label:currency+amount.toLocaleString('en-GB',{minimumFractionDigits:amount%1?2:0,maximumFractionDigits:2})};
+}
+function formatAmount(v){return Number(v).toFixed(v%1?2:0);}
+// Price watch: tells only when the condition starts to hold (not on every check while it holds).
+function checkPrice(when,text,previous){
+  const price=firstPrice(text);if(!price)return {price:null,met:false,notify:false,first:!previous?.price};
+  const met=when.op==='below'?price.amount<when.value:price.amount>when.value;
+  const was=previous?.price?(when.op==='below'?previous.price.amount<when.value:previous.price.amount>when.value):false;
+  return {price,met,notify:met&&!was,first:!previous?.price};
+}
+module.exports={SAFE,LIMITS,parseSchedule,validateScheduleStep,cleanSchedules,runSchedule,dueSchedules,pageText,compareWatch,firstPrice,checkPrice};

@@ -1,30 +1,26 @@
 # Talby release-readiness master register
 
-Single source of truth for release readiness. Re-scored 15 December 2026 against V3 round 2 (Premium decided, Tolby routines). The CSV next to this file holds the same rows for sorting.
+Single source of truth for release readiness. Re-scored 15 December 2026 against V3 round 2 (Premium decided, Tolby routines, price watch). The CSV next to this file holds the same rows for sorting.
 
-**395 items.** Verified: 267, Implemented: 84, In progress: 6, Not started: 5, Blocked: 33.
+**396 items.** Verified: 267, Implemented: 85, In progress: 6, Not started: 5, Blocked: 33.
 
 **Readiness score:** 83% overall, 88% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 27, of which Blocked 9 (owner or guardian actions).
 
-**Proven (Verified only):** 68% (267 of 395) overall, 79% (101 of 128) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 74% (267 of 360) overall, 86% (101 of 117) for P0.
+**Proven (Verified only):** 67% (267 of 396) overall, 79% (101 of 128) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 74% (267 of 361) overall, 86% (101 of 117) for P0.
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
 | P0 | 101 | 15 | 3 | 0 | 9 |
-| P1 | 131 | 49 | 3 | 2 | 5 |
+| P1 | 131 | 50 | 3 | 2 | 5 |
 | P2 | 35 | 20 | 0 | 3 | 19 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
 
 Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.
 
-## Changes in this re-score (V3 round 2 (Premium decided, Tolby routines))
+## Changes in this re-score (V3 round 2 (Premium decided, Tolby routines, price watch))
 
-- CAT-A246: new → Implemented
-- CAT-A247: new → Implemented
-- CAT-A248: new → Implemented
-- CAT-A243: Implemented → Verified
-- PAY-002: Verified → Blocked
+- CAT-A249: new → Implemented
 
 ## Next steps (handoff, 8 Dec 2026)
 
@@ -784,3 +780,9 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
 | CAT-A248 | Premium is EUR 9.99 / USD 9.99 a month or EUR 89.99 / USD 89.99 a year (save 25%); live mode refuses any other Stripe price; the account dialog offers yearly first with the full yearly amount stated, keyboard and forced-colour friendly; Premium AI is a hard EUR 2.50 cap with no overage | P0 | Implemented | server/plan-policy.cjs, billing.cjs, stripe-config.cjs, http.cjs, preview-billing.cjs, src/ui/app.js; tests/billing-offers.test.cjs (6) |  | Stripe test Checkout opens for both intervals | Medium |
+
+## Tolby: tell me when a price drops
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A249 | "Watch https://… and tell me when the price drops below 80" (or goes above) checks that page once a day or hourly, names the first price it found on the first check so a wrong pick is visible, tells you once when the price crosses your target (with a Windows notification) and stays quiet while it stays there; the change also appears in the next Tolby brief; EU and US number formats | P1 | Implemented | src/core/scheduled.cjs firstPrice/checkPrice, main.cjs checkWatch; tests/price-watch.test.cjs (4) |  | Windows smoke against a local page: baseline, drop reported once, quiet, stop | Low |

@@ -67,7 +67,7 @@ function persistField(field,value){
   if(JSON.stringify(written)!==JSON.stringify(value))throw Object.assign(new Error('Talby saved the change but could not read it back. Check before trying again.'),{mayHaveRun:true});
 }
 // Last seen text of each watched page (hash plus up to 20,000 characters), kept only for watches that exist.
-function cleanWatchState(state,schedules){const out={};if(!state||typeof state!=='object')return out;for(const x of schedules||[]){const v=state[x.id];if(x.kind!=='watch'||!v||typeof v!=='object')continue;const hash=typeof v.hash==='string'&&/^[0-9a-f]{64}$/.test(v.hash)?v.hash:'';const failures=Number.isInteger(v.failures)&&v.failures>0?Math.min(v.failures,1000):0;if(hash||failures)out[x.id]={hash,text:hash&&typeof v.text==='string'?v.text.slice(0,20000):'',checkedAt:Number.isFinite(v.checkedAt)?v.checkedAt:0,failures};}return out;}
+function cleanWatchState(state,schedules){const out={};if(!state||typeof state!=='object')return out;for(const x of schedules||[]){const v=state[x.id];if(x.kind!=='watch'||!v||typeof v!=='object')continue;const hash=typeof v.hash==='string'&&/^[0-9a-f]{64}$/.test(v.hash)?v.hash:'';const failures=Number.isInteger(v.failures)&&v.failures>0?Math.min(v.failures,1000):0;const price=v.price&&Number.isFinite(v.price.amount)&&['€','$','£'].includes(v.price.currency)&&typeof v.price.label==='string'?{amount:v.price.amount,currency:v.price.currency,label:v.price.label.slice(0,30)}:null;if(hash||failures)out[x.id]={hash,text:hash&&typeof v.text==='string'?v.text.slice(0,20000):'',checkedAt:Number.isFinite(v.checkedAt)?v.checkedAt:0,failures,...(price?{price}:{})};}return out;}
 const WATCH_BYTES=3*1024*1024,SCHEDULE_LATE=3*3600000;
 // Fetches one watched page (only that address, 20-second limit, 3 MB cap) and compares its text.
 async function checkWatch(item){
@@ -84,7 +84,14 @@ async function checkWatch(item){
     if(failures===3)addMessage('assistant',`Talby could not check ${item.url} three times in a row (${error.message}). It will keep trying.`,'schedule');
     return;
   }
-  db.watchState={...db.watchState,[item.id]:{hash:outcome.hash,text:outcome.text.slice(0,20000),checkedAt:Date.now(),failures:0}};try{save();}catch{}
+  // Price watch (Tolby, V3): only the crossing of the price you named is worth a message.
+  const priced=item.when?require('./core/scheduled.cjs').checkPrice(item.when,outcome.text,previous):null;
+  db.watchState={...db.watchState,[item.id]:{hash:outcome.hash,text:outcome.text.slice(0,20000),checkedAt:Date.now(),failures:0,...(priced?.price?{price:priced.price}:previous.price?{price:previous.price}:{})}};try{save();}catch{}
+  if(priced){const host=new URL(item.url).hostname,goal=`${item.when.op} ${priced.price?.currency||''}${item.when.value}`;
+    if(priced.first)addMessage('assistant',priced.price?`Watching ${host}: the first price on the page is ${priced.price.label}. Talby will tell you when it is ${goal}.`:`Talby couldn’t find a price on ${host}. It will keep checking, and tell you if one appears ${goal}.`,'schedule');
+    if(priced.notify){const message=`${host} changed. New: the price is ${priced.price.label}, ${item.when.op} ${priced.price.currency}${item.when.value}.\n${item.url}`;addMessage('assistant',message,'schedule');
+      if(!smokeMode&&Notification.isSupported())new Notification({title:'Talby · '+host+' price '+priced.price.label,body:`It’s now ${item.when.op} ${priced.price.currency}${item.when.value}.`,silent:false}).show();}
+    return;}
   if(!outcome.changed)return;
   const host=new URL(item.url).hostname,message=`${host} changed. New: ${outcome.summary}\n${item.url}`;
   addMessage('assistant',message,'schedule');
@@ -2587,6 +2594,18 @@ app.whenReady().then(async()=>{
         finally{server.close();}
         assert('“Watch this page and tell me when it changes” saves the watch, notices a real change on the page, quotes it, and stops on request (CAT-A190) · '+(reported.split('\n')[0]||'no report').slice(0,120),
           !!saved&&saved.interval==='daily'&&baseline&&/^127\.0\.0\.1 changed\. New: .*Tea now costs 2 euros/.test(reported)&&stopped);}
+      // Price watch (CAT-A249): baseline names the first price, a drop below the target is reported once, then stopped.
+      {let page='<html><body><h1>Kettle</h1><p>Now €89.99</p></body></html>';const server=require('node:http').createServer((req,res)=>{res.writeHead(200,{'content-type':'text/html; charset=utf-8'});res.end(page);});
+        await new Promise(r=>server.listen(0,'127.0.0.1',r));const url=`http://127.0.0.1:${server.address().port}/kettle`;let saved=null,first='',dropped='',again='',stopped=false;
+        const newText=since=>currentChat().messages.filter(m=>m.role==='assistant'&&m.sequence>since).map(m=>m.text).join(' ');
+        try{await command(`Watch ${url} and tell me when the price drops below 80`);saved=db.schedules.find(x=>x.kind==='watch'&&x.url===url)||null;
+          if(saved){let since=currentChat().sequence||0;await scheduleTick(new Date(saved.next+1000));first=newText(since);
+            page=page.replace('€89.99','€74.99');since=currentChat().sequence||0;let item=db.schedules.find(x=>x.id===saved.id);await scheduleTick(new Date(item.next+1000));dropped=newText(since);
+            page=page.replace('€74.99','€72.00');since=currentChat().sequence||0;item=db.schedules.find(x=>x.id===saved.id);await scheduleTick(new Date(item.next+1000));again=newText(since);}
+          await command('Stop watching 127.0.0.1');stopped=!db.schedules.some(x=>x.kind==='watch');}
+        finally{server.close();}
+        assert('Price watch: names the first price it found, tells once when it drops below the target, stays quiet while it stays low, and stops (CAT-A249) · '+dropped.split('\n')[0].slice(0,100),
+          saved?.when?.op==='below'&&saved.when.value===80&&/the first price on the page is €89\.99/.test(first)&&/the price is €74\.99, below €80/.test(dropped)&&!/price is/.test(again)&&stopped);}
       {const begun=performance.now();await command('What does ephemeral mean?');const ms=Math.round(performance.now()-begun),said=currentChat().messages.at(-1).text;
         assert('“What does ephemeral mean?” answers from Wiktionary without waiting for an AI, with the source (CAT-A054) · '+ms+' ms · '+said.split('\n').slice(0,2).join(' ').slice(0,110),
           /^\*\*ephemeral\*\*\n\*adjective\*: /.test(said)&&/Source: Wiktionary/.test(said)&&ms<5000);}
