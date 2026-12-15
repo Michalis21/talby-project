@@ -4,6 +4,13 @@ import csv,sys,collections,datetime
 CSV,MD,LABEL=sys.argv[1:4]
 BASE=sys.argv[4] if len(sys.argv)>4 else None  # optional earlier CSV to list status changes against
 OVR={ # id: (status, evidence)
+  'CAT-A237': ('Verified', 'Real app on a fresh Windows profile (native-smoke, ca8eb6f): “Remind me in 10, no, 15 minutes” set only the 900-second reminder (B1); tests'),
+  'CAT-A241': ('Verified', 'Rendered UI CI (ca8eb6f): the workspace and every main screen pass with forced colors on (13 contrast checks)'),
+  'CAT-A242': ('Verified', 'Real app on a fresh Windows profile (native-smoke, ca8eb6f): a crash is noted on this PC only, shown without folders, mailed only through the person’s own email app, and deleted on request'),
+  'CAT-A238': ('Implemented', 'Unit tests; Windows CI (ca8eb6f) proves only the honest fallback (“I couldn’t compare the microphones”) because the runner has no microphones; needs a PC run with two mics (A-8)'),
+  'CAT-A239': ('Implemented', 'Unit tests; Windows CI (ca8eb6f) proves the no-recording path (“I have nothing to play back”) and that nothing is saved; real playback needs a spoken request on a PC'),
+  'CAT-A240': ('Implemented', 'Unit tests; the Windows smoke step ran but its first try was not an error on the runner, so the rescue path itself is not yet proven live'),
+  'CAT-A244': ('Verified', 'Real app on a fresh Windows profile (native-smoke, 951eaf9): “What did I miss?” named the seeded overdue task with “(Your task list on this PC)”, “Let Tolby suggest” added “Say “Plan my day””, “Turn off Tolby” answered “Tolby is off”; tests/tolby.test.cjs (13)'),
   'CAT-A213': ('Verified', '12 CI jobs green on 974744e incl. Windows smoke on a fresh profile, install/uninstall, Electron and rendered UI checks; voice and on-device AI jobs were superseded by a newer push (turtle Wave 1)'),
   'CAT-A214': ('Verified', '12 CI jobs green on 974744e incl. Windows smoke on a fresh profile, install/uninstall, Electron and rendered UI checks; voice and on-device AI jobs were superseded by a newer push (turtle Wave 2 and CSP colour fix)'),
   'CAT-A216': ('Verified', 'Windows native smoke, installer smoke on a clean account and unit tests green on b349718 (opening line and message box from real state, banned-phrase test)'),

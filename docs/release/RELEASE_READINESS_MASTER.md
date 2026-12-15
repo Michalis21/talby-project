@@ -1,29 +1,31 @@
 # Talby release-readiness master register
 
-Single source of truth for release readiness. Re-scored 15 December 2026 against Talby V3: outcome check, Tolby, side by side. The CSV next to this file holds the same rows for sorting.
+Single source of truth for release readiness. Re-scored 15 December 2026 against Talby V3: PULSE phase 2 and P4 rows from Windows CI. The CSV next to this file holds the same rows for sorting.
 
-**392 items.** Verified: 263, Implemented: 86, In progress: 6, Not started: 5, Blocked: 32.
+**392 items.** Verified: 267, Implemented: 82, In progress: 6, Not started: 5, Blocked: 32.
 
 **Readiness score:** 83% overall, 88% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 27, of which Blocked 9 (owner or guardian actions).
 
-**Proven (Verified only):** 67% (263 of 392) overall, 79% (100 of 127) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 73% (263 of 358) overall, 86% (100 of 116) for P0.
+**Proven (Verified only):** 68% (267 of 392) overall, 79% (100 of 127) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 75% (267 of 358) overall, 86% (100 of 116) for P0.
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
 | P0 | 100 | 15 | 3 | 0 | 9 |
-| P1 | 128 | 51 | 3 | 2 | 4 |
+| P1 | 132 | 47 | 3 | 2 | 4 |
 | P2 | 35 | 20 | 0 | 3 | 19 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
 
 Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.
 
-## Changes in this re-score (Talby V3: outcome check, Tolby, side by side)
+## Changes in this re-score (Talby V3: PULSE phase 2 and P4 rows from Windows CI)
 
-- CAT-A242: new → Implemented
-- CAT-A243: new → Implemented
-- CAT-A244: new → Implemented
-- CAT-A245: new → Implemented
+- CAT-A237: Implemented → Verified
+- CAT-A241: Implemented → Verified
+- CAT-A242: Implemented → Verified
+- CAT-A238: Implemented → Implemented
+- CAT-A239: Implemented → Implemented
+- CAT-A240: Implemented → Implemented
 
 ## Next steps (handoff, 8 Dec 2026)
 
@@ -716,37 +718,37 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
-| CAT-A237 | "Set a timer for 10, no, 15 minutes", "Remind me at 5, no, 6 to call Mom", "Open Spotify, no, Chrome", "Turn the volume up, no, down" run only the correction, never both or a two-step plan; "with no dragons" and "Spotify no ads" stay as said; decided in about 0.6 ms | P1 | Implemented | src/core/intent.cjs correctionTries + isSelfCorrected, request-routing.cjs; tests/self-correction.test.cjs; Windows smoke B1 reminder check |  | Windows smoke: "Remind me in 10, no, 15 minutes" sets one 900 s reminder | Low |
+| CAT-A237 | "Set a timer for 10, no, 15 minutes", "Remind me at 5, no, 6 to call Mom", "Open Spotify, no, Chrome", "Turn the volume up, no, down" run only the correction, never both or a two-step plan; "with no dragons" and "Spotify no ads" stay as said; decided in about 0.6 ms | P1 | Verified | Real app on a fresh Windows profile (native-smoke, ca8eb6f): “Remind me in 10, no, 15 minutes” set only the 900-second reminder (B1); tests |  | Windows smoke: "Remind me in 10, no, 15 minutes" sets one 900 s reminder | Low |
 
 ## Voice: mic doctor picks the clearest microphone
 
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
-| CAT-A238 | "Find my best microphone" (or "Why do you keep mishearing me?") opens every microphone at once for one sentence, measures each one's speech-to-noise ratio and switches only when another is 3 dB or more clearer, saying why in one line ("Switched to the Jabra headset: it hears you 17 dB more clearly than the Realtek microphone"); loopback inputs are skipped, clipping is flagged, audio stays in memory for 4 s | P1 | Implemented | audio/mic_doctor.py, worker.py --compare-inputs, src/core/mic-doctor.cjs, voice.cjs compareInputs; tests/mic-doctor.test.cjs, audio/tests/test_mic_doctor.py; Windows smoke N4 |  | Real two-mic run on Mike's PC | Low |
+| CAT-A238 | "Find my best microphone" (or "Why do you keep mishearing me?") opens every microphone at once for one sentence, measures each one's speech-to-noise ratio and switches only when another is 3 dB or more clearer, saying why in one line ("Switched to the Jabra headset: it hears you 17 dB more clearly than the Realtek microphone"); loopback inputs are skipped, clipping is flagged, audio stays in memory for 4 s | P1 | Implemented | Unit tests; Windows CI (ca8eb6f) proves only the honest fallback (“I couldn’t compare the microphones”) because the runner has no microphones; needs a PC run with two mics (A-8) |  | Real two-mic run on Mike's PC | Low |
 
 ## Voice: play back what Talby heard
 
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
-| CAT-A239 | "Play back what you heard" plays the last spoken request from the voice engine's memory (last 5, up to 30 s each, never on disk, gone on close or "Forget what you heard"), and "Why did you mishear me?" adds a plain diagnosis: too quiet, too loud, or how many dB the voice was above the room, with the next step | P1 | Implemented | audio/worker.py replays + send_replay, voice.cjs replay(), voice-heard.cjs replayMessage, app.js Web Audio playback; tests/voice-heard.test.cjs; voice smoke B6; privacy data map rows |  | Voice smoke on Windows: last request in memory with its level | Low |
+| CAT-A239 | "Play back what you heard" plays the last spoken request from the voice engine's memory (last 5, up to 30 s each, never on disk, gone on close or "Forget what you heard"), and "Why did you mishear me?" adds a plain diagnosis: too quiet, too loud, or how many dB the voice was above the room, with the next step | P1 | Implemented | Unit tests; Windows CI (ca8eb6f) proves the no-recording path (“I have nothing to play back”) and that nothing is saved; real playback needs a spoken request on a PC |  | Voice smoke on Windows: last request in memory with its level | Low |
 
 ## Recovery: second-try rescue
 
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
-| CAT-A240 | When the same request fails twice within 10 minutes, the second error adds a different way that works, as a phrase Talby runs itself: "Find Photoshop on this PC" or "Search the web for Photoshop download", the right Settings page for a system control, the folder for a file, the web for anything else, plus "Is Talby OK?"; a success forgets it | P1 | Implemented | src/core/rescue.cjs, main.cjs executeCommand catch; tests/rescue.test.cjs checks every suggestion routes locally; Windows smoke N5 |  | Windows smoke: a missing app failing twice gets the rescue line | Low |
+| CAT-A240 | When the same request fails twice within 10 minutes, the second error adds a different way that works, as a phrase Talby runs itself: "Find Photoshop on this PC" or "Search the web for Photoshop download", the right Settings page for a system control, the folder for a file, the web for anything else, plus "Is Talby OK?"; a success forgets it | P1 | Implemented | Unit tests; the Windows smoke step ran but its first try was not an error on the runner, so the rescue path itself is not yet proven live |  | Windows smoke: a missing app failing twice gets the rescue line | Low |
 
 ## Accessibility: Windows high-contrast themes checked on every screen
 
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
-| CAT-A241 | The screen tour now opens the workspace and all 12 main screens with Windows contrast themes on (forced colors) and fails if any visible control has no words, border or icon, or if anything except the turtle artwork opts out of the theme; hint text uses the theme's GrayText | P1 | Implemented | scripts/ui-tour-check.cjs section 3b (CI Rendered UI job), calm.css placeholder rule |  | Rendered UI job green with 13 contrast checks | Low |
+| CAT-A241 | The screen tour now opens the workspace and all 12 main screens with Windows contrast themes on (forced colors) and fails if any visible control has no words, border or icon, or if anything except the turtle artwork opts out of the theme; hint text uses the theme's GrayText | P1 | Verified | Rendered UI CI (ca8eb6f): the workspace and every main screen pass with forced colors on (13 contrast checks) |  | Rendered UI job green with 13 contrast checks | Low |
 
 ## Trust: a crash report you control
 
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
-| CAT-A242 | When Talby, its window or a helper stops unexpectedly, Talby keeps a short local report (what failed, file and line, version; no conversations, files or audio; folders, user names and emails hidden) that you can read, copy or delete; nothing is sent | P1 | Implemented | PULSE P4 (ca8eb6f): crash report module and tests; privacy data map row |  | Windows CI green on the PR head | Low |
+| CAT-A242 | When Talby, its window or a helper stops unexpectedly, Talby keeps a short local report (what failed, file and line, version; no conversations, files or audio; folders, user names and emails hidden) that you can read, copy or delete; nothing is sent | P1 | Verified | Real app on a fresh Windows profile (native-smoke, ca8eb6f): a crash is noted on this PC only, shown without folders, mailed only through the person’s own email app, and deleted on request |  | Windows CI green on the PR head | Low |
 
 ## Computer use: Talby checks that a click worked
 
@@ -758,7 +760,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
-| CAT-A244 | "What did I miss?" lists overdue tasks, a meeting soon with no reminder, overlapping meetings, an early start tomorrow, a reminder during a meeting, duplicate or stale tasks, a nearly full disk and old installers in Downloads, each with how Tolby knew; levels off, observe (default), suggest, act with your OK (prepares reminders only, run after "Tolby, do them" as ordinary requests); the briefing adds a short Tolby section; nothing leaves the PC | P1 | Implemented | src/core/tolby.cjs, intent.cjs, main.cjs help topics and briefing; tests/tolby.test.cjs (12); PRIVACY_AND_DATA_MAP.md row |  | Real app answers "What did I miss?" with a seeded overdue task on Windows CI | Low |
+| CAT-A244 | "What did I miss?" lists overdue tasks, a meeting soon with no reminder, overlapping meetings, an early start tomorrow, a reminder during a meeting, duplicate or stale tasks, a nearly full disk and old installers in Downloads, each with how Tolby knew; levels off, observe (default), suggest, act with your OK (prepares reminders only, run after "Tolby, do them" as ordinary requests); the briefing adds a short Tolby section; nothing leaves the PC | P1 | Verified | Real app on a fresh Windows profile (native-smoke, 951eaf9): “What did I miss?” named the seeded overdue task with “(Your task list on this PC)”, “Let Tolby suggest” added “Say “Plan my day””, “Turn off Tolby” answered “Tolby is off”; tests/tolby.test.cjs (13) |  | Real app answers "What did I miss?" with a seeded overdue task on Windows CI | Low |
 
 ## Computer use: two apps side by side in plain words
 
