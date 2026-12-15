@@ -9,6 +9,7 @@ function fixture(t,{responseDelay=0,startupDelay=0,idleMs=40,freeMemory=2*1024**
   // The engine is synthetic; isolate lifecycle checks from unrelated desktop
   // memory pressure. A separate test below exercises the real admission guard.
   t.mock.method(require('node:os'),'freemem',()=>freeMemory);
+  t.mock.method(require('../src/core/platform.cjs'),'availableMemory',()=>freeMemory);
   const directory=makeTempDir('ai-idle');fs.mkdirSync(path.join(directory,'runtime'));fs.writeFileSync(path.join(directory,'runtime/llama-server.exe'),'fixture, never executed');fs.writeFileSync(path.join(directory,'model.gguf'),'x');
   const servers=[],children=[],keys=new Set();let requests=0;
   const model=new LocalAI({dir:directory,manifest:{model:{bytes:1}},idleMs,spawnProcess:(_binary,args)=>{
