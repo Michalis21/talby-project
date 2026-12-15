@@ -61,7 +61,7 @@ Rules: record on a real build; show the actual reply text; no sped-up footage wi
 - Hero: "Say it. It's done, on your PC." Sub: "Free voice control for Windows. Works offline. No hourly limits."
 - Three proof tiles with live numbers from the benchmark file (instant share, offline, outcome check).
 - A plain comparison table (Talby / Skydive / Copilot / Gemini for Windows) with dates and sources, including rows where Talby is behind.
-- Pricing: Free and Premium side by side, "We never charge for AI usage. You'll never see an overage."
+- Pricing: Free and Premium side by side, yearly first ("€7.49 a month, billed €89.99 a year, save 25%"), monthly one tap away, "No overage charges, ever."
 
 ## 7. Launch plan
 
@@ -69,3 +69,26 @@ Rules: record on a real build; show the actual reply text; no sped-up footage wi
 2. Publish the benchmark file and the comparison table first, the videos second.
 3. Premium opens only after live payments, signing and the legal review are done (owner actions).
 4. Premium conversion: show Premium only at moments of value (after the 3rd repeated multi-step task: "Save this as a routine? Premium"), never as a nag; 14-day trial of Premium features with no card.
+
+## 8. Premium marketing (decided price, 15 Dec 2026)
+
+Price: **€9.99 / US$9.99 a month, €89.99 / US$89.99 a year.** Talby pays for Premium users' cloud AI, capped at about €2.50 a user a month, so the worst case still keeps about €4.63 (see the Premium board and `TOLBY_AND_PREMIUM_PLAN.md`).
+
+**The one-line pitch:** "Tolby keeps an eye on your day, so you don't have to. Half the price of ChatGPT Plus, and it works on your PC."
+
+**Why these choices persuade without tricks** (each is a documented pricing effect, used honestly):
+
+| Choice | Effect | Guard rail |
+|---|---|---|
+| Yearly shown first as "€7.49 a month" | Framing a yearly price per month makes the saving concrete; leading with the annual plan is common on SaaS pricing pages | The full "€89.99 a year" is always printed next to it, and monthly is one tap away (no pre-ticked boxes, no hidden totals: the Consumer Rights Directive 2011/83/EU requires the total price before purchase) |
+| "Save 25%" badge on yearly | A named saving beats a bare number | The figure is computed from the live Stripe prices, never hard-coded |
+| ChatGPT Plus US$20 and Skydive Pro US$100+ next to Talby's price | Anchoring: the first price seen sets the reference | Comparative advertising is lawful in the EU when it compares like with like and is verifiable (Directive 2006/114/EC art. 4): the site names the date of the prices and the difference (Mac only, metered hours) |
+| "Cancel anytime. No overage charges, ever." | Removes the two biggest subscription fears | True by construction: the AI cap stops usage, it never bills more |
+| Value shown at the moment it's felt | Upsell only when someone asks for a scheduled brief after early access ends ("Scheduled Tolby briefs are part of Premium… 'What did I miss?' stays free") | Never a pop-up or a nag; Free keeps everything it has today |
+| Free keeps "What did I miss?" | Lets people taste Tolby before paying (reciprocity, endowment) | — |
+
+**Taglines to test:** "Your day, briefed. On your PC." · "Tolby noticed." · "The assistant that remembers what you said you'd do." · "Faster than the cloud, because it isn't in it."
+
+**Short video for Premium (20 s, real screen recording):** 7:30, the PC wakes; the pill rises with "Tolby's morning brief": one meeting at 10, one overdue task, "the kettle you watch dropped to €74.99", "You said you'd call the dentist". Voice: "Tolby, do them." The reminder appears. End card: "Talby Premium. €7.49 a month, billed yearly."
+
+**Not to claim yet:** that Tolby runs while the PC is off (it doesn't: phase C, a cloud Tolby, is not built), any accuracy or speed number against Skydive (we have no Mac or Pro account to measure), or "unlimited" AI (it is capped).
