@@ -61,6 +61,19 @@ const NAMED=[
 ];
 
 // Input: accent-free lower case, as intent.cjs passes it.
+// "Type hello world", 'Type "Dear Anna,"': literal text typed into the app in front (Skydive types
+// for you too). Case is kept, so this reads the request as written, not the folded form.
+// Quotes around the text are removed; "type of …" and questions about typing are not commands.
+const MAX_TYPE=2000;
+function parseTypeCommand(raw){
+  if(typeof raw!=='string')return null;
+  const s=raw.trim().replace(/^(?:please |can you |could you )/i,'').replace(/ please$/i,'');
+  const m=/^(?:type|type out|type in|write out|enter the text) (?!of\b|a (?:letter|message|email|note|reply|story|poem)\b|an? (?:email|essay)\b|something\b|faster\b|slower\b)([\s\S]{1,2000})$/i.exec(s);if(!m)return null;
+  let text=m[1].trim();
+  const quoted=/^["“](.+)["”]$/s.exec(text);if(quoted)text=quoted[1];else text=text.replace(/[.!]$/,'');
+  if(!text||/^(?:it|this|that|here|for me)$/i.test(text))return null;
+  return {type:'keys',text,repeat:1};
+}
 function parseKeyCommand(input){
   if(typeof input!=='string')return null;
   let s=input.replace(/[.!?]+$/,'').replace(/\s+/g,' ').trim().replace(/^(?:please )/,'').replace(/ please$/,'');
@@ -173,6 +186,10 @@ function validateKeyStep(step){
   if(!step||step.type!=='keys')return null;
   const keys=Object.keys(step).filter(k=>k!=='type');
   if(!Number.isInteger(step.repeat)||step.repeat<1||step.repeat>MAX_REPEAT)throw new Error(`Choose 1 to ${MAX_REPEAT} presses.`);
+  if(step.text!==undefined){
+    if(typeof step.text!=='string'||!step.text.trim()||step.text.length>MAX_TYPE||/[\u0000-\u0008\u000b-\u001f\u007f]/.test(step.text)||keys.some(k=>!['text','repeat'].includes(k))||step.repeat!==1)throw new Error('Say the words to type, up to 2,000 characters.');
+    return {type:'keys',text:step.text,repeat:1};
+  }
   if(step.scroll!==undefined){
     if(!['up','down'].includes(step.scroll)||keys.some(k=>!['scroll','repeat'].includes(k)))throw new Error('Choose to scroll up or down.');
     return {type:'keys',scroll:step.scroll,repeat:step.repeat};
@@ -186,7 +203,7 @@ function validateKeyStep(step){
 
 // The helper packet: modifiers first, then the key. Only codes from the lists above.
 function keyCodes(step){
-  const a=validateKeyStep(step);if(a.scroll)return null;
+  const a=validateKeyStep(step);if(a.scroll||a.text)return null;
   const parts=a.combo.split('+'),key=parts.pop();
   // Modifiers travel as a bitmask (1 Ctrl, 2 Shift, 4 Alt): the helper maps it to its own key codes.
   return {mods:parts.reduce((m,p)=>m|({ctrl:1,shift:2,alt:4})[p],0),key:KEYS[key]};
@@ -195,6 +212,7 @@ const pretty=combo=>combo.split('+').map(p=>({ctrl:'Ctrl',shift:'Shift',alt:'Alt
 function describeKeys(step){
   const a=validateKeyStep(step);
   if(a.scroll)return `Scroll ${a.scroll}`;
+  if(a.text)return `Type “${a.text.length>40?a.text.slice(0,39)+'…':a.text}”`;
   return `Press ${pretty(a.combo)}${a.repeat>1?` ${a.repeat} times`:''}`;
 }
 
@@ -217,4 +235,4 @@ function rankControls(items,query,max=3){
   });
   return scored.sort((a,b)=>b.score-a.score||a.index-b.index).slice(0,max).map(s=>s.item);
 }
-module.exports={rankControls,parseFindCommand,parseNumbersCommand,validateNumbersStep,parseClickCommand,validateClickStep,parseKeyCommand,validateKeyStep,keyCodes,describeKeys,KEYS,MODIFIERS,MAX_REPEAT};
+module.exports={parseTypeCommand,MAX_TYPE,rankControls,parseFindCommand,parseNumbersCommand,validateNumbersStep,parseClickCommand,validateClickStep,parseKeyCommand,validateKeyStep,keyCodes,describeKeys,KEYS,MODIFIERS,MAX_REPEAT};

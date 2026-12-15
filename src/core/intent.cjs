@@ -80,12 +80,15 @@ function openAnything(rawName){
   if(plausibleAppName(app))return {type:'start-app',name:app.slice(0,40)};
   return null;
 }
+const COMMAND_VERB=/^(?:type|press|hit|set|play|search|turn|mute|unmute|take|save|write|close|show|remind|snap|put|go|minimi[sz]e|maximi[sz]e|pause|resume|lock|switch|scroll|click|copy|paste|start|stop|move|arrange|split|tell|watch|give|read|find|make|add|send|start)\b/;
 function parseAppList(text){
   const request=normalize(text);
   const prefix=request.match(openTarget);
   if(!prefix)return null;
   const names=request.slice(prefix[0].length).split(/\s*,\s*(?:(?:and|και)\s+)?|\s+(?:and|και|&)\s+/);
   if(names.length<2||names.some(name=>!name))return null;
+  // "Open Notepad and type hello", "Open Word, set a timer…": a later command verb ends the app list.
+  if(names.slice(1).some(name=>COMMAND_VERB.test(name)))return null;
   // "Open Discord and Spotify": built-in apps first, then any Start menu app (only after open or launch).
   const anyApp=/^(?:open|launch|ανοιξε)\s/.test(prefix[0]);
   const actions=names.map(name=>parseOpenTarget(name,{onlyNative:true})||(anyApp&&plausibleAppName(name)?{type:'start-app',name:name.trim().slice(0,40)}:null));
@@ -347,6 +350,7 @@ function parseIntentOnce(raw) {
   if(/^(?:(?:please |ok(?:ay)? )?start listening|listen to me|(?:i want to|let me) (?:speak|talk)|ξεκινα να ακους|ακουσε με|ακου με)$/.test(s))return {type:'listen'};
   if(/^(?:mute|turn off|disable|stop)(?: the| my)? (?:microphone|mic|voice|listening)$|^(?:κλεισε|απενεργοποιησε)(?: το)? μικροφωνο$/.test(s))return {type:'mic-off'};
   const extra=parseEverydayExtras(s,{durationNumbers});if(extra)return extra.type==='clarify'?extra:extra.type==='system'?extra:validateEverydayStep(extra);
+  {const typed=require('./key-press.cjs').parseTypeCommand(clean);if(typed)return validateKeyStep(typed);}
   const keys=parseKeyCommand(s);if(keys)return keys.type==='clarify'?keys:validateKeyStep(keys);
   const numbers=parseNumbersCommand(s);if(numbers)return validateNumbersStep(numbers);
   const click=parseClickCommand(s);if(click)return validateClickStep(click);

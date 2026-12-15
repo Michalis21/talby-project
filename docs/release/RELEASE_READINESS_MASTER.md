@@ -1,16 +1,16 @@
 # Talby release-readiness master register
 
-Single source of truth for release readiness. Re-scored 15 December 2026 against V3 round 2 (Premium decided, Tolby routines, price and folder watch). The CSV next to this file holds the same rows for sorting.
+Single source of truth for release readiness. Re-scored 15 December 2026 against V3 S7 round. The CSV next to this file holds the same rows for sorting.
 
-**397 items.** Verified: 268, Implemented: 85, In progress: 6, Not started: 5, Blocked: 33.
+**398 items.** Verified: 268, Implemented: 86, In progress: 6, Not started: 5, Blocked: 33.
 
-**Readiness score:** 83% overall, 88% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 27, of which Blocked 9 (owner or guardian actions).
+**Readiness score:** 83% overall, 88% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 28, of which Blocked 9 (owner or guardian actions).
 
-**Proven (Verified only):** 68% (268 of 397) overall, 79% (101 of 128) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 74% (268 of 362) overall, 86% (101 of 117) for P0.
+**Proven (Verified only):** 67% (268 of 398) overall, 78% (101 of 129) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 74% (268 of 363) overall, 86% (101 of 118) for P0.
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
-| P0 | 101 | 15 | 3 | 0 | 9 |
+| P0 | 101 | 16 | 3 | 0 | 9 |
 | P1 | 132 | 49 | 3 | 2 | 5 |
 | P2 | 35 | 21 | 0 | 3 | 19 |
 
@@ -18,9 +18,9 @@ Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **C
 
 Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.
 
-## Changes in this re-score (V3 round 2 (Premium decided, Tolby routines, price and folder watch))
+## Changes in this re-score (V3 S7 round)
 
-- CAT-A250: new → Implemented
+- CAT-A251: new → Implemented
 
 ## Next steps (handoff, 8 Dec 2026)
 
@@ -792,3 +792,9 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
 | CAT-A250 | "Tell me when a new file appears in Downloads" (or Desktop, Documents, Pictures, Screenshots) checks the folder once a minute while Talby runs and reports new files by name once (chat, a quiet notification and the next Tolby brief); partial downloads, Office lock files and hidden files are ignored; only names are read; known folders only, no arbitrary paths | P2 | Implemented | src/core/scheduled.cjs newFiles, main.cjs checkFolder, action-registry schema; tests/price-watch.test.cjs |  | Windows smoke: a real file in Downloads is reported, a .crdownload is not | Low |
+
+## One sentence, several apps
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A251 | "Open Notepad and type …", "Open Notepad, type "Shopping list" and press enter", "Mute notifications, open Word and set a timer for 25 minutes", "Open Spotify, then play some jazz", "Take a screenshot and save it to my desktop" and "Copy the text from this page into a new Word document" each run as one plan; typed text keeps its own "and", commas split only before a command, app lists stay app lists, the page goes to Word word for word with no AI | P0 | Implemented | src/core/key-press.cjs parseTypeCommand, plans.cjs clauses, screenshots.cjs SAVE_TO, browser-commands.cjs pageDocx, browser-source.cjs docx mode; tests/compound-commands.test.cjs |  | Windows smoke: screenshot lands on the Desktop; Notepad holds the exact typed words (Ctrl+A, Ctrl+C read-back) | Medium |

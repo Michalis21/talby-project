@@ -89,6 +89,8 @@ function parseSpotifyFollowup(text){
   const match=request.match(searchVerb);
   if(match)return lookup(match[1],false);
   const named=request.match(/^(?:play|πα[ίι]ξε|β[άα]λε)\s+(.+)$/iu);
+  // "Play some jazz" searches for jazz; "play some music" stays a plain play request.
+  if(named&&/^some\s+(?!music\b|songs?\b|tunes\b|thing\b)\S/iu.test(named[1]))named[1]=named[1].replace(/^some\s+/iu,'');
   if(named&&!/^(?:it|this|that|some|something|anything|music|the music|playback|αυτο|κάτι)(?:\s|$)/iu.test(named[1])&&
     !/\b(?:on|in)\s+(?!spotify\b)(?:apple music|youtube|deezer|tidal|soundcloud)\b/iu.test(named[1])){
     return lookup(named[1],true);

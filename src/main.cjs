@@ -918,6 +918,8 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       return desktopEvidence.dispatchWindowAction(desktopBridge,intent,signal);
     }
     if(intent.type.startsWith('browser-'))return runBrowserAction(intent,{browser:browserBridge,resource,signal,checkPermission,save:savePDFReport,
+      // "Copy this page into a new Word document": saved like any Talby document, then read back.
+      saveDoc:async(markdown,{title,signal:docSignal})=>{const message=await saveDeliverable({format:'docx',topic:title},markdown,docSignal);if(/^No file was saved|couldn’t verify/.test(message))throw new Error(message.replace(/^No file was saved: /,''));return {message};},
       context:intent.type==='browser-fill'?(currentChat()?.messages||[]).filter(m=>m.role==='user'&&typeof m.text==='string').slice(-6).map(m=>m.text).join('\n'):'',
       fetch:(url,options)=>net.fetch(url,options),downloads:app.getPath('downloads'),
       status:(text,activity)=>{if(activity)runtime.activity=activity;runtime.set('executing',text);},
@@ -1113,6 +1115,12 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       const target=(await systemHost.call({action:'foreground'},{timeout:2000}))?.window;
       if(!target||target.pid===process.pid)throw Object.assign(new Error('Click into the app you want, then say it by voice, for example “Hey Talby, scroll down”.'),{notStarted:true});
       checkPermission?.();signal.throwIfAborted();runtime.set('executing',describeKeys(intent)+'…');
+      if(intent.text){
+        // Typed into the app in front, with the dictation helper's checks: same window, never a password field or Talby itself.
+        const result=await systemHost.call({action:'type',text:intent.text,target,talbyPid:process.pid},{timeout:30000});
+        const app=result?.window?.app||target.app||'the app in front',n=[...intent.text].length;
+        return {message:`Typed ${n} character${n===1?'':'s'} in ${require('./core/window-control.cjs').labelFor?.(app)||app}. Ctrl+Z in that app takes it back.`,kind:'window',evidence:{state:'handoff',method:'send-input'}};
+      }
       const codes=keyCodes(intent);
       const result=await systemHost.call(codes?{action:'press-keys',mods:codes.mods,key:codes.key,repeat:intent.repeat,target,talbyPid:process.pid}:{action:'scroll',direction:intent.scroll,amount:intent.repeat,target,talbyPid:process.pid},{timeout:6000});
       const app=result?.window?.app||target.app||'the app in front';
@@ -1281,7 +1289,7 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
         copyText:async text=>{await clip.writeText(text);if(await clip.readText()!==text)throw new Error('The text could not be copied. Try again.');}});}
     // A screenshot is often read next: have the text reader ready.
     if(intent.type==='screenshot')warmOcr();
-    if(intent.type==='screenshot'){runtime.set('executing','Taking the screenshot…');return takeScreenshot(intent,{capturer:desktopCapturer,screen,dir:path.join(app.getPath('pictures'),'Screenshots'),
+    if(intent.type==='screenshot'){runtime.set('executing','Taking the screenshot…');return takeScreenshot(intent,{capturer:desktopCapturer,screen,dir:intent.folder?app.getPath(intent.folder):path.join(app.getPath('pictures'),'Screenshots'),
       // Talby's own windows step aside for the capture and come back afterwards.
       hideTalby:async()=>{const shown=[main,pill].filter(w=>w&&!w.isDestroyed()&&w.isVisible());shown.forEach(w=>w.setOpacity(0));await new Promise(r=>setTimeout(r,180));return async()=>shown.forEach(w=>{if(!w.isDestroyed())w.setOpacity(1);});},
       windowsFor:async name=>{if(!systemHost?.available)return null;const want=processesFor(name);
@@ -2574,6 +2582,18 @@ app.whenReady().then(async()=>{
         {const pad=require('node:child_process').spawn('notepad.exe',[],{detached:false,stdio:'ignore'});let on='',off='';
           try{await new Promise(r=>setTimeout(r,1500));await command('Keep Notepad on top');on=currentChat().messages.filter(m=>m.role==='assistant').at(-1)?.text||'';await command('Stop keeping Notepad on top');off=currentChat().messages.filter(m=>m.role==='assistant').at(-1)?.text||'';}finally{try{pad.kill();}catch{}}
           assert('“Keep Notepad on top” pins the real Notepad window above others (topmost flag read back) and “Stop keeping Notepad on top” unpins it (CAT-A198) · '+on.slice(0,60)+' | '+off.slice(0,50),/^Pinned Notepad on top/.test(on)&&/^Notepad is no longer kept on top\./.test(off));}
+        // Goal S7 (CAT-A251): one sentence, two apps' worth of work, checked on the real desktop.
+        {await command('Take a screenshot and save it to my desktop.');const reply=currentChat().messages.at(-1).text,name=/ to Desktop: ([^:]+\.png)\.$/.exec(reply)?.[1];
+          const file=name?path.join(app.getPath('desktop'),name):null,size=file&&fs.existsSync(file)?nativeImage.createFromPath(file).getSize():null;if(file)fs.rmSync(file,{force:true});
+          assert('“Take a screenshot and save it to my desktop” saves one real picture on the Desktop, with no extra Ctrl+S step (CAT-A251) · '+reply.slice(0,110),size?.width>=640&&size.height>=480);}
+        if(systemHost?.available){const words='Talby typed this '+Date.now().toString(36);let reply='',read='',front='';
+          try{await command('Open Notepad and type '+words);reply=currentChat().messages.filter(m=>m.role==='assistant').at(-1)?.text||'';await new Promise(r=>setTimeout(r,500));
+            const target=(await systemHost.call({action:'foreground'},{timeout:2000}))?.window;front=target?.app||'';
+            if(target&&/notepad/i.test(front)){const {keyCodes}=require('./core/key-press.cjs'),all=keyCodes({type:'keys',combo:'ctrl+a',repeat:1});
+              await systemHost.call({action:'press-keys',mods:all.mods,key:all.key,repeat:1,target,talbyPid:process.pid},{timeout:6000});read=await copySelection(target);}}
+          finally{try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}}
+          report.observations.push({feature:'open-and-type',reply:reply.slice(0,200),app:front,read:read.slice(0,80)});
+          assert('“Open Notepad and type …” opens Notepad and the exact words are in its window, read back with Ctrl+A, Ctrl+C (CAT-A251) · '+(read.trim()===words?'read back':'read “'+read.slice(0,40)+'” from '+(front||'nothing')+' · '+reply.slice(0,80)),read.trim()===words);}
       {const intro='Hi, thanks for reaching out. I will get back to you today.';await clip.writeText(intro);await command('Save the copied text as my email intro snippet.');const saved=db.snippets.find(x=>x.name==='email intro');await clip.writeText('something else');await command('Paste my email intro snippet');const back=await clip.readText(),answer=[...currentChat().messages].reverse().find(m=>m.role==='assistant'&&m.kind!=='timer'&&!/timer is complete/i.test(String(m.text)))||{};assert('“Save the copied text as my email intro snippet” stores the real clipboard text and puts it back on request (CAT-A058)'+(saved?.text===intro&&back===intro&&answer.kind==='snippet'?'':` · saved ${saved?saved.text===intro?'right text':'other text':'nothing'} · clipboard ${back===intro?'intro':back==='something else'?'unchanged':'other'} · reply ${answer.kind}: ${String(answer.text).slice(0,80)}`),saved?.text===intro&&back===intro&&answer.kind==='snippet');}
       await command('Cancel all timers');await command('Set one timer for 10 minutes and another for 25.');{const left=snapshot().timers.filter(t=>!t.fired).map(t=>Math.round((t.due-Date.now())/60000)).sort((a,b)=>a-b);assert('“Set one timer for 10 minutes and another for 25” creates both real timers (CAT-A049)',left.length===2&&left[0]===10&&left[1]===25);}
       {await command('Cancel all timers');await command('Set a timer for 5 minutes.');await command('Actually, make it 10 minutes.');const live=snapshot().timers.filter(t=>!t.fired).map(t=>t.seconds);
