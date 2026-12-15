@@ -2,7 +2,15 @@
 const fold=text=>text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 // Shared request grammar for every local tool. Only leading request syntax is
 // rewritten; note bodies, search queries, negations and quoted instructions remain data.
+// One request is normalised by several parsers; the result depends only on the text, so the
+// last few are remembered (a pure string-to-string cache, 32 entries).
+const NORMALIZED=new Map();
 function normalizeRequest(raw){
+  if(typeof raw!=='string')return normalizeRequestOnce(raw);
+  const hit=NORMALIZED.get(raw);if(hit!==undefined)return hit;
+  const out=normalizeRequestOnce(raw);if(NORMALIZED.size>=32)NORMALIZED.delete(NORMALIZED.keys().next().value);NORMALIZED.set(raw,out);return out;
+}
+function normalizeRequestOnce(raw){
   let clean=raw.normalize('NFC').trim().replace(/^(?:(?:hey|hi|hei|yo|hello|ok|okay)[,\s]+talb[yi](?=$|[.,:\s])|(?:hey|hi)[,\s]+taubay(?=[,:])|γει[αά]\s+τ[αά]λμπι(?=$|[.,:\s]))[.,:\s]*/i,'');
   // Greek speech recognition ends a question with ";" (the Greek question mark): "Τι ώρα είναι;".
   if(/[\u0370-\u03ff]/.test(clean))clean=clean.replace(/\s*[;\u037e]+$/,'');

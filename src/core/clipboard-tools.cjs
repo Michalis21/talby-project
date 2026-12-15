@@ -15,6 +15,7 @@ const MAX_AI=12000,MAX_SHOW=2000;
 const REGEX_CACHE=new Map();
 function cachedRegExp(source){let re=REGEX_CACHE.get(source);if(!re){re=new RegExp(source);REGEX_CACHE.set(source,re);}return re;}
 const COPIED='(?:(?:the |my |this |what i(?:\'ve| have| just)? )?(?:copied|clipboard)(?: text| content| contents)?|what i(?:\'ve| have| just)? copied|(?:το |αυτο )?(?:κειμενο )?(?:που )?(?:εχω )?(?:αντιγραψα|αντεγραψα|αντιγραψει)|(?:το )?προχειρο|(?:το )?αντιγραμμενο(?: κειμενο)?)';
+const CLIP_WORD=/copied|clipboard|αντιγρα|αντεγρα|προχει/;
 const ask=(task,extra={})=>({type:'clipboard-ask',task,...extra});
 
 // Input is accent-free lower case.
@@ -28,6 +29,8 @@ function parseClipboardCommand(s){
   if(/^(?:copy|grab)(?: (?:that|it|this|your (?:last )?(?:answer|reply|response)|the (?:last )?(?:answer|reply|response|result)))(?: (?:to|onto|on) (?:the |my )?clipboard)?(?: for me)?$|^(?:put|add) (?:that|it|the (?:last )?answer|your answer) (?:on|onto|in|to) (?:the |my )?clipboard$|^(?:αντεγραψε|αντιγραψε)(?: την απαντηση| το| αυτο)?$/.test(s))return {type:'clipboard',op:'copy-answer'};
   if(/^(?:clear|empty|wipe|erase)(?: out)?(?: the| my)? clipboard$|^(?:αδειασε|καθαρισε|σβησε)(?: το)? προχειρο$/.test(s))return {type:'clipboard',op:'clear'};
   if(cachedRegExp(`^(?:undo|revert)(?: the| that| my)? clipboard(?: change)?$|^(?:put back|restore) (?:what i copied|the (?:original|previous) (?:copied )?text)$|^(?:αναιρεσε|επαναφερε)(?: την αλλαγη)? (?:στο |το )?προχειρο$`).test(s))return {type:'clipboard',op:'undo'};
+  // Every pattern below names the copied text, so a request without one of these words skips them all (speed).
+  if(!CLIP_WORD.test(s))return null;
   if(cachedRegExp(`^(?:save|put|add|keep) ${COPIED} (?:to|in|into|as) (?:a |my )?notes?$|^(?:save|make) (?:a )?note (?:from|of|with) ${COPIED}$|^(?:αποθηκευσε|κρατα|βαλε) ${COPIED} (?:σε |στις |ως )?(?:μια )?σημειωσ(?:η|εις)$`).test(s))return {type:'clipboard',op:'note'};
   // Translate / summarize go to the person's AI provider with the copied text.
   if((m=s.match(cachedRegExp(`^translate ${COPIED}(?: (?:in)?to (.+))?$|^(?:μεταφρασε) ${COPIED}(?: (?:σε|στα) (.+))?$`)))){const word=(m[1]||m[2]||'').replace(/^the /,'').trim();if(!word)return ask('translate');const language=LANGUAGE_WORDS[word];return language?ask('translate',{language}):{type:'clarify',message:'Which language should I translate the copied text into?',clarification:{kind:'command'}};}
