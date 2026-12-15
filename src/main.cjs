@@ -162,7 +162,12 @@ const ROOT=path.resolve(__dirname,'..'),UI=path.join(__dirname,'ui');
 const smokeMode=process.argv.includes('--smoke-test')&&!!process.env.TALBY_SMOKE_PROFILE;let bridgeReady=false;
 const usageSessionId=randomUUID();
 const smokeVoiceResets=[];
-process.on('uncaughtException',error=>console.error('Talby startup:',error.message));
+// P4 Crash report you control: crashes are noted on this PC only (crash-log.cjs) and offered once on the next start.
+let crashLogStore=null;const crashLog=()=>crashLogStore||=new (require('./core/crash-log.cjs').CrashLog)(path.join(app.getPath('userData'),'crash-log.json'));
+function noteCrash(item){try{const os=require('node:os');let username='';try{username=os.userInfo().username;}catch{}crashLog().record(item,{version:app.getVersion(),home:os.homedir(),username});}catch{}}
+process.on('uncaughtException',error=>{console.error('Talby startup:',error.message);noteCrash({where:'main',kind:'uncaught',error});});
+app.on('render-process-gone',(_event,_contents,details)=>{if(details&&details.reason!=='clean-exit')noteCrash({where:'window',kind:details.reason,detail:`The window stopped (${details.reason}, exit code ${details.exitCode}).`});});
+app.on('child-process-gone',(_event,details)=>{if(details&&['crashed','oom','launch-failed','integrity-failure'].includes(details.reason))noteCrash({where:'helper',kind:details.reason,detail:`${details.type||'helper'} process stopped (${details.reason}, exit code ${details.exitCode}).`});});
 if(smokeMode)app.setPath('userData',process.env.TALBY_SMOKE_PROFILE);else if(!app.isPackaged)app.setPath('userData',path.join(ROOT,'.talby-data'));
 // Packaged Talby opens the data folder the person chose (profile-location.cjs), or the standard one.
 const profileLocation=require('./core/profile-location.cjs');let profilePointer={exists:false},profileHadData=false,profileOfferShown=false;
@@ -478,6 +483,19 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       return {...complete(heard.replayMessage(replay),'answer'),evidence:{method:'voice-replay',played:!!replay}};
     }
     if(intent.type==='help'&&intent.topic==='voice-heard')return complete(require('./core/voice-heard.cjs').heardMessage(db.chats),'answer');
+    if(intent.type==='help'&&/^crash-(?:send|show|delete)$/.test(intent.topic)){
+      const crash=require('./core/crash-log.cjs'),entries=crashLog().read().entries;
+      if(!entries.length)return {...complete('There’s no crash report on this PC. Talby hasn’t stopped unexpectedly in the last 30 days.','answer'),evidence:{state:'unchanged',method:'local-state'}};
+      if(intent.topic==='crash-delete'){crashLog().clear();return {...complete(`Deleted the crash report (${entries.length} record${entries.length===1?'':'s'}). Nothing had been sent.`,'answer'),evidence:{state:'verified',method:'local-state'}};}
+      const text=crash.reportText(entries);
+      if(intent.topic==='crash-show')return {...complete(`This is everything in the crash report. It has no conversations, files or audio, and names and folders are hidden:\n\n${text}`,'answer'),evidence:{state:'verified',method:'local-state'}};
+      const config=releaseConfig().feedback||{},report=feedbackReport({message:`Talby stopped unexpectedly.\n\n${text}`,includeDetails:false});
+      const link=feedback.mailtoLink(config.email||'librys2026@gmail.com',report);
+      if(!link)return {...complete('I couldn’t prepare the email. Say “Show the crash report” to copy the details instead.','answer'),evidence:{state:'unchanged',method:'local-state'}};
+      if(smokeMode)return {...complete('Your email app would open now with the crash report for you to read before sending.','answer'),evidence:{state:'verified',method:'local-state'}};
+      await shell.openExternal(link);
+      return {...complete('Your email app is open with the crash report filled in. Read it, then press Send if you’re happy with it. Talby itself sends nothing.','answer'),evidence:{state:'verified',method:'local-state'}};
+    }
     if(intent.type==='help'&&intent.topic==='voice-forget'){try{voice.forgetReplays();}catch{}const n=require('./core/voice-heard.cjs').forgetVoice(db.chats);save();broadcast();return {...complete(n?`Forgot ${n} voice request${n===1?'':'s'}. Typed messages and my answers stay.`:'There were no voice requests to forget.','answer'),evidence:{state:n?'verified':'unchanged',method:'local-state'}};}
     if(intent.type==='help'&&intent.topic==='lost-found'){const lf=require('./core/lost-found.cjs');const recent=await lf.readRecent({dir:recentItemsDir()});const r=lf.lostFound({chats:db.chats,recent,when:intent.when,what:intent.what});lostFoundPick=r.items.length?{items:r.items,at:Date.now()}:null;return complete(r.message,'answer');}
     if(intent.type==='help'&&intent.topic==='lost-found-open'){const item=lostFoundPick?.items?.[intent.index];if(!item)throw Object.assign(new Error(`There’s no number ${intent.index+1} in that list.`),{notStarted:true});
@@ -1755,6 +1773,7 @@ app.whenReady().then(async()=>{
     // What's new (P1): one plain message after an update; a fresh install says nothing.
     {const wn=require('./core/whats-new.cjs'),now=app.getVersion(),was=wn.valid(old.lastSeenVersion)?old.lastSeenVersion:null;db.settings.lastSeenVersion=now;
       const note=was&&wn.whatsNew(was,now);if(note&&!smokeMode){try{addMessage('assistant',note,'whats-new');}catch{}}}
+    if(!smokeMode){try{const offer=require('./core/crash-log.cjs').offerMessage(crashLog().takeNew());if(offer)addMessage('assistant',offer,'crash-offer');}catch{}}
     if(JSON.stringify(saved)!==JSON.stringify(db))save(); // Persist only an actual migration.
   }
   const firebaseOnly=!serviceConfig.gatewayOrigin && Boolean(serviceConfig.firebase);
@@ -2452,6 +2471,9 @@ app.whenReady().then(async()=>{
           {const tries=[];for(let i=0;i<2;i++){const since=currentChat().sequence||0;await command('Open Zyxqwa Studio').catch(()=>{});tries.push(currentChat().messages.filter(m=>m.role==='assistant'&&m.sequence>since));}
             const firstFailed=tries[0].some(m=>m.kind==='error'),second=tries[1].map(m=>m.text).join(' ');
             assert('A request that fails twice offers another way that works, not the same error again (N5) · '+(firstFailed?second.slice(-90):'first try was not an error: '+tries[0].map(m=>m.kind).join(',')),!firstFailed||/That didn’t work twice, so let’s try another way: say “Find Zyxqwa Studio on this PC”/.test(second));}
+          {noteCrash({where:'window',kind:'crashed',detail:'Smoke check crash at C:\\Users\\smoke\\file.txt'});const said=[];
+            for(const ask of ['Show the crash report','Send the crash report','Delete the crash report']){const since=currentChat().sequence||0;await command(ask).catch(()=>{});said.push(currentChat().messages.filter(m=>m.role==='assistant'&&m.sequence>since).map(m=>m.text).join(' '));}
+            assert('A crash is noted on this PC only, shown without folders, mailed only through the person’s own email app, and deleted on request (P4) · '+said.map(t=>t.slice(0,40)).join(' | '),/everything in the crash report/.test(said[0])&&/window/.test(said[0])&&!/Users\\smoke/.test(said[0])&&/email app would open/.test(said[1])&&/Deleted the crash report/.test(said[2])&&crashLog().read().entries.length===0);}
           {const since=currentChat().sequence||0;await command('Play back what you heard').catch(()=>{});const said=currentChat().messages.filter(m=>m.role==='assistant'&&m.sequence>since).map(m=>m.text).join(' ');
             assert('“Play back what you heard” plays the last recording from memory or says there is none, never saved (B6) · '+said.slice(0,70),/Playing what I heard|nothing to play back/.test(said)&&/never saved|only while it is running/.test(said));}
           {const since=currentChat().sequence||0;const started=Date.now();await command('Find my best microphone').catch(()=>{});const said=currentChat().messages.filter(m=>m.role==='assistant'&&m.sequence>since).map(m=>m.text).join(' ');
