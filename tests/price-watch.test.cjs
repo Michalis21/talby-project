@@ -41,3 +41,10 @@ test('a new condition on the same page replaces the old watch; the list names th
   assert.match(list.message,/watching https:\/\/shop\.example\/x for a price below 70 \(once a day\)/);
   assert.equal(S.cleanSchedules(r.schedules).length,1,'a stored price watch survives a restart');
 });
+
+test('a price watch and a Tolby routine pass the action contract the real app checks',()=>{
+  const {validateAction}=require('../src/core/action-registry.cjs');
+  for(const say of ['Watch https://shop.example/x and tell me when the price drops below 80','Tolby, brief me every morning at 7:30','Stop my morning brief','Tolby routines'])
+    assert.doesNotThrow(()=>validateAction(parseIntent(say)),say);
+  assert.throws(()=>validateAction({type:'schedule',op:'watch',url:'https://a.example/',interval:'daily',when:{op:'below',value:80,extra:1}}));
+});

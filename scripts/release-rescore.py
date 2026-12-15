@@ -4,6 +4,7 @@ import csv,sys,collections,datetime
 CSV,MD,LABEL=sys.argv[1:4]
 BASE=sys.argv[4] if len(sys.argv)>4 else None  # optional earlier CSV to list status changes against
 OVR={ # id: (status, evidence)
+  'CAT-A246': ('Verified', 'Real app on a fresh Windows profile (native-smoke, 7008cf0): “Tolby, brief me every morning at 7:30” saved the routine, “Tolby, brief me” answered “Tolby’s morning brief for Tuesday 15 December. • Tasks: 1 overdue task. If you do one thing first: …”, the scheduled run posted it and “Stop my morning brief” removed it; tests/tolby-agent.test.cjs (9)'),
   'CAT-A243': ('Verified', 'Windows CI (6f0e432, desktop smoke on a real WinForms fixture): “Clicked “Save draft”. What changed: New text: “Draft saved”. The controls are numbered again from this new reading.”; tests/outcome-check.test.cjs (11)'),
   'PAY-002': ('Blocked', 'Launch offer changed by the owner on 15 Dec 2026 to EUR 9.99 / USD 9.99 a month and EUR 89.99 / USD 89.99 a year (server/plan-policy.cjs LAUNCH_OFFERS, tests/billing-offers.test.cjs). The old EUR 14.99 sandbox price no longer passes; create the monthly and yearly prices with a USD currency option in Stripe and set STRIPE_PRICE_ID and STRIPE_YEARLY_PRICE_ID'),
   'CAT-A237': ('Verified', 'Real app on a fresh Windows profile (native-smoke, ca8eb6f): “Remind me in 10, no, 15 minutes” set only the 900-second reminder (B1); tests'),
