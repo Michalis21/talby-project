@@ -1,0 +1,26 @@
+# Talby backlog (single source of truth)
+
+Rule (Mike, 15 Dec): new asks are added here in priority order. Nothing in progress is dropped.
+Before starting anything new, finish or explicitly park the open items. Morning report = this list.
+
+## In progress
+1. macOS version (Mike 15 Dec 20:27): platform layer done; macOS CI first run pending; next Swift helper (AX click, type, screenshot, Vision OCR), app boot, dmg target.
+2. Click by sight (CAT-A252): implemented, unit-tested; needs Windows proof (fixture button + smoke).
+
+## Open, in priority order
+3. Tolby over ChatGPT "dots": cloud Tolby when PC is off (needs server deploy), email brief, watches (phase B), follow-ups (D).
+4. S10 speak-and-act (acts as you speak): plan carefully, high risk.
+5. S9/S11 from GOAL_SCORECARD.md.
+6. Cloud answers leftovers: research Together, Fireworks, DeepInfra, NVIDIA NIM, SambaNova, Hugging Face, startup programs; quality benchmark (needs keys); admin UI for quotas.
+7. CodeQL alert on server/providers.cjs line 64 (outbound request; fixed hosts from constant map): review and dismiss or restructure.
+8. Product vs ChatGPT/Claude/Nixi/HeyClicky: design, experience, publish readiness (register: 271/399 Verified, 83% weighted, P0 88%).
+9. Skydive proven benchmarks (needs a Mac with ChatGPT Pro, owner action).
+
+## Needs Mike (morning report only)
+- Live Stripe prices (go-ahead or live account); website still says Talby is free.
+- Fund free cloud pool ($0.25/day recommended), Free 20/day.
+- Provider API keys; startup-program applications.
+- Timed head-to-head on his PC (A-8) and a Mac; recording-consent text (B-10); Google verification (B-1); Apple Developer ID.
+
+## Done this session
+S7 compound commands (Verified), Tolby routines, price watch, Premium prices (Stripe test), quota manager, answer cache, Cerebras route, 7 cloud docs, platform layer + macOS CI.
