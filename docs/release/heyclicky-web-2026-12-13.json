@@ -1,0 +1,96 @@
+{
+  "date": "2026-12-12T22:20:13.130Z",
+  "browser": "159.0.4402.55",
+  "results": [
+    {
+      "name": "talby",
+      "width": 1440,
+      "height": 900,
+      "url": "https://talby.pages.dev/",
+      "title": "Talby · Free voice assistant for Windows, private by default",
+      "overflow": 0,
+      "runningLongAnimations": 0,
+      "missingAlt": 0,
+      "h1": 1,
+      "firstTab": "A",
+      "axe": {
+        "version": "4.14.1",
+        "violations": [],
+        "incomplete": 1
+      }
+    },
+    {
+      "name": "heyclicky",
+      "width": 1440,
+      "height": 900,
+      "url": "https://www.heyclicky.com/",
+      "title": "heyclicky · an ai buddy for mac and windows",
+      "overflow": 0,
+      "runningLongAnimations": 1,
+      "missingAlt": 2,
+      "h1": 1,
+      "firstTab": "A",
+      "axe": {
+        "version": "4.14.1",
+        "violations": [
+          {
+            "rule": "color-contrast",
+            "nodes": 15,
+            "impact": "serious"
+          },
+          {
+            "rule": "nested-interactive",
+            "nodes": 1,
+            "impact": "serious"
+          }
+        ],
+        "incomplete": 2
+      }
+    },
+    {
+      "name": "heyclicky",
+      "width": 390,
+      "height": 844,
+      "url": "https://www.heyclicky.com/",
+      "title": "heyclicky · an ai buddy for mac and windows",
+      "overflow": 0,
+      "runningLongAnimations": 1,
+      "missingAlt": 2,
+      "h1": 1,
+      "firstTab": "A",
+      "axe": {
+        "version": "4.14.1",
+        "violations": [
+          {
+            "rule": "color-contrast",
+            "nodes": 12,
+            "impact": "serious"
+          },
+          {
+            "rule": "nested-interactive",
+            "nodes": 1,
+            "impact": "serious"
+          }
+        ],
+        "incomplete": 3
+      }
+    },
+    {
+      "name": "talby",
+      "width": 390,
+      "height": 844,
+      "url": "https://talby.pages.dev/",
+      "title": "Talby · Free voice assistant for Windows, private by default",
+      "overflow": 0,
+      "runningLongAnimations": 0,
+      "missingAlt": 0,
+      "h1": 1,
+      "firstTab": "A",
+      "axe": {
+        "version": "4.14.1",
+        "violations": [],
+        "incomplete": 1
+      }
+    }
+  ]
+}

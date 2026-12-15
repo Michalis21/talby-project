@@ -116,8 +116,22 @@ function parseNumbersCommand(input){
   const s=input.replace(/[.!?]+$/,'').replace(/\s+/g,' ').trim().replace(/^(?:please )/,'');let m;
   if(/^(?:show|display)(?: me)? (?:the )?numbers(?: here| on (?:this|the) (?:window|app|screen))?$|^number (?:the )?(?:buttons|controls)$|^δειξε (?:τους )?αριθμους$/.test(s))return {type:'numbers',op:'show'};
   if(/^(?:hide|close|remove|clear|stop showing) (?:the )?numbers$|^κρυψε (?:τους )?αριθμους$/.test(s))return {type:'numbers',op:'hide'};
+  if(/^(?:show me around (?:this|the) (?:window|app)|give me a tour of this (?:window|app)|ξεναγησε με στο παραθυρο)$/.test(s))return {type:'numbers',op:'tour'};
+  if(s==='what can i click here')return {type:'numbers',op:'show'};
+  if(/^(?:stop|end|close|hide) (?:the )?guide$|^σταματα τον οδηγο$/.test(s))return {type:'numbers',op:'hide'};
+  if(/^(?:next guide step|continue (?:the )?guide|επομενο βημα οδηγου)$/.test(s))return {type:'numbers',op:'advance'};
+  if(/^(?:previous guide step|go back one guide step|προηγουμενο βημα οδηγου)$/.test(s))return {type:'numbers',op:'previous'};
+  // Only names of controls enter the guide. It cannot run any of the steps.
+  const lesson=s.match(/^(?:show me how to|guide me through|walk me through) (print(?:ing)?|sav(?:e|ing) as|export(?:ing)?|open(?:ing)? settings)$/);
+  if(lesson){
+    const target=lesson[1].replace(/ing$/,'').replace('saving as','save as');
+    return {type:'numbers',op:'guide',query:target.endsWith('settings')?'menu to settings':'file to '+target};
+  }
+  if((m=s.match(/^(?:guide me from|walk me from) (.{1,80})$/))&&m[1].includes(' to '))return {type:'numbers',op:'guide',query:m[1]};
+  if((m=s.match(/^(?:circle|draw an arrow to|point out) (?:the )?(.{1,60}?)(?: button| menu| icon| tab)?(?: here)?$/)))return {type:'numbers',op:'find',query:m[1]};
   // "Where's the share button?", "Show me how to share this in this app": point at it, don't click.
   const find=parseFindCommand(s);if(find)return find;
+  if((m=s.match(/^highlight (?:the )?(.{1,60})$/)))return {type:'numbers',op:'find',query:m[1]};
   if((m=s.match(/^(?:(?:click|tap|press)(?: on)?(?: number)?|number) (\d{1,2})$|^(?:πατα|πατησε) (?:τον )?(?:αριθμο )?(\d{1,2})$/)))return {type:'numbers',op:'click',number:Number(m[1]||m[2])};
   return null;
 }
@@ -136,8 +150,13 @@ function parseFindCommand(s){
 }
 function validateNumbersStep(step){
   if(!step||step.type!=='numbers')return null;
-  if(!['show','hide','click','find'].includes(step.op))throw new Error('Choose show, hide or click a number.');
+  if(!['show','hide','click','find','guide','advance','previous','tour'].includes(step.op))throw new Error('Choose show, hide or click a number.');
   const keys=Object.keys(step).filter(k=>!['type','op'].includes(k));
+  if(step.op==='guide'){
+    if(keys.length!==1||keys[0]!=='query')throw new Error('Invalid guide request.');
+    require('./control-guide.cjs').labels(step.query);
+    return {type:'numbers',op:'guide',query:step.query};
+  }
   if(step.op==='find'){if(typeof step.query!=='string'||!step.query.trim()||step.query.length>80||/[\n\r<>]/.test(step.query)||keys.some(k=>k!=='query'))throw new Error('Say what you’re looking for.');return {type:'numbers',op:'find',query:step.query.trim()};}
   if(step.op==='click'){if(!Number.isInteger(step.number)||step.number<1||step.number>99||keys.some(k=>k!=='number'))throw new Error('Choose a number from 1 to 99.');return {type:'numbers',op:'click',number:step.number};}
   if(keys.length)throw new Error('Invalid request.');return {type:'numbers',op:step.op};

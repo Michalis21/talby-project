@@ -95,16 +95,15 @@
     }
     function progressTide(){
       const edge=width*Math.max(0,Math.min(1,shownProgress));
-      ctx.beginPath();ctx.moveTo(0,0);
-      const steps=12;
-      for(let i=0;i<=steps;i++){const y=i/steps*height;ctx.lineTo(edge+3*ratio*Math.sin(i*.9+t*5),y);}
-      ctx.lineTo(0,height);ctx.closePath();
-      const g=ctx.createLinearGradient(0,0,Math.max(1,edge),0);
-      g.addColorStop(0,rgba(colour,.05));g.addColorStop(1,rgba(colour,.2));
-      ctx.fillStyle=g;ctx.fill();
-      ctx.beginPath();
-      for(let i=0;i<=steps;i++){const y=i/steps*height,x=edge+3*ratio*Math.sin(i*.9+t*5);if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}
-      ctx.strokeStyle=rgba(colour,.75);ctx.lineWidth=1.25*ratio;ctx.stroke();
+      // Pool light at the real progress position without drawing across words.
+      if(edge<=0)return;
+      const radius=Math.min(width*.32,height*.78);
+      if(radius<=0)return;
+      const g=ctx.createRadialGradient(edge,height,0,edge,height,radius);
+      g.addColorStop(0,rgba(colour,.28+.03*Math.sin(t*2)));
+      g.addColorStop(.55,rgba(colour,.09));g.addColorStop(1,rgba(colour,0));
+      ctx.fillStyle=g;ctx.fillRect(edge-radius,height-radius,2*radius,radius);
+      ctx.fillStyle=rgba(colour,.68);ctx.fillRect(0,height-2*ratio,edge,2*ratio);
     }
     function glint(alpha,period){
       // A bright run of light travelling along a crest: Talby is thinking.
@@ -255,7 +254,27 @@
     if(notice){let shown=!notice.hidden;new MutationObserver(()=>{const now=!notice.hidden;if(now!==shown){shown=now;const tone=now?(notice.dataset.tone==='error'?'coral':null):'lagoon';if(tone)for(const tide of live)tide.ripple(tone);}}).observe(notice,{attributes:true,attributeFilter:['hidden','data-tone']});}
     if(welcome)new MutationObserver(sync).observe(welcome,{attributes:true,attributeFilter:['hidden']});
     sync();
-    window.talby?.subscribeLevel?.(value=>{for(const tide of live)tide.level(value);});
+    const form=document.getElementById('command-form'),light=conversation?.querySelector('.talby-glow');
+    const quiet=matchMedia('(prefers-reduced-motion: reduce), (prefers-reduced-transparency: reduce), (forced-colors: active)');
+    const calm=()=>document.hidden||quiet.matches||document.documentElement.dataset.motion==='reduce'||
+      document.documentElement.dataset.surfaces==='opaque'||document.documentElement.dataset.contrast==='strong';
+    let frame=0,x=0;
+    form?.addEventListener('pointermove',event=>{
+      if(event.pointerType!=='mouse'||calm())return;
+      x=event.clientX;
+      if(!frame)frame=requestAnimationFrame(()=>{
+        frame=0;
+        const rect=form.getBoundingClientRect();
+        if(rect.width)form.style.setProperty('--light-x',Math.round(100*Math.max(0,Math.min(1,(x-rect.left)/rect.width)))+'%');
+      });
+    },{passive:true});
+    let lastLift=0;
+    window.talby?.subscribeLevel?.(value=>{
+      for(const tide of live)tide.level(value);
+      if(!light||body.dataset.glow!=='listen'||calm()||!Number.isFinite(value))return;
+      const lift=1+Math.round(Math.sqrt(Math.max(0,Math.min(1,value)))*10)*.055;
+      if(lift!==lastLift){light.style.setProperty('--voice-lift',String(lift));lastLift=lift;}
+    });
     window.TalbyTide.app=live;
   }
 

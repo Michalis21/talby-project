@@ -19,7 +19,7 @@ Audio engine tests (Python 3.13, `pip install -r audio/tests/requirements-test.t
 cd audio; python -m pytest tests test_install_model.py
 ```
 
-Expected for this candidate: 237 engine test cases, of which 3 Spotify media-session cases run only on Windows; 42/42 utterance routes; 14/14 sequence routes; 182 audio cases. The routing fixtures, including `tests/fixtures/everyday-routes.json`, use text and mock decisions. They do not execute actions, use the microphone or call a model, and are not voice reliability evidence. Live measurement uses `scripts/benchmark` (see its README).
+Run the suites on the exact checkout and record the commit with each result. The routing fixtures, including `tests/fixtures/everyday-routes.json`, use text and mock decisions. They do not execute actions, use the microphone or call a model, and are not voice reliability evidence. Live measurement uses `scripts/benchmark` (see its README).
 
 ## Cloud checks (GitHub Actions)
 
@@ -44,6 +44,6 @@ Every pull request and every push to `main` runs `.github/workflows/ci.yml`, so 
 | Windows and Chrome adapters | `desktop/native-host`, `browser/native-host` C#; Chrome protocol workers in `browser/extension` |
 | Personal workflow shortcuts | `src/core/personal-memory.cjs`, `memory-vault.cjs`, `memory-transfer.cjs` |
 
-`src/ui/commands.json` is a machine-readable runtime dependency, with no renderer in the archive. The Electron application composition stays in the full repository. For reintegration, start in `src/main.cjs` at `command`, `executeCommand`, `executeLocal` and `dispatchLocal`; the latter two connect validation and runtime receipts to the platform adapters. The optional gateway likewise needs its separately configured dependencies and deployment setup. Hosted auth and billing are represented by server source only. Native helpers require the full repo build pipeline, sealed extension assets and generated binaries. Firebase adapter source is present; the sign-in page and live service configuration are outside this bundle. No installed executable is supplied.
+The Electron renderer and commands.json live under src/ui. Start in src/main.cjs at command, executeCommand, executeLocal and dispatchLocal for validation and runtime receipts. The Firebase browser page is tracked in src/core/firebase-signin.html. Verify that it ships in the installer. Hosted authentication, gateway deployment, billing configuration and native builds need separate verification. See [the release audit](docs/release/TALBY_FINAL_TRANSFORMATION_AUDIT.md).
 
 `SOURCE_MANIFEST.json` gives the exact source paths and SHA-256 hashes, including this README and `package.json`. `node scripts/benchmark/build-hash.cjs` checks the tree and prints the build hash. This snapshot identifies working-tree content by hashes. It does not claim that every source file came from a single clean commit. Keep the archive private and check ownership and third-party terms before redistribution.

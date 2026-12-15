@@ -33,6 +33,12 @@ function installedVoices(){
   return String(run.stdout||'').trim().split('|').filter(Boolean);
 }
 
+function replyAfter(chat, chatId, sequence) {
+  if (chat.id !== chatId) return undefined;
+  return chat.messages.find(message => message.sequence > sequence &&
+    message.role === 'assistant' && !/timer is complete/i.test(String(message.text)));
+}
+
 async function run(ctx){
   const {assert,report,app,db,mic,voice,standardSpeech}=ctx;
   const micDir=process.env.TALBY_VIRTUAL_MIC;
@@ -90,7 +96,7 @@ async function run(ctx){
     await until(()=>(!idle||!ctx.busy())&&['wake','capturing'].includes(ctx.phase()),30000);
     if(open&&ctx.phase()==='wake')ctx.activate(true);
     if(!await until(()=>ctx.phase()==='capturing',20000)){record.error='microphone did not open';return record;}
-    const messages=ctx.currentChat().messages.length,from=events.length;
+    const {id:chatId, sequence:startSeq=0}=ctx.currentChat(),from=events.length;
     const name=String(++sequence).padStart(3,'0'),temp=path.join(micDir,name+'.tmp');
     fs.copyFileSync(clip.file,temp);fs.renameSync(temp,path.join(micDir,name+'.wav'));
     const verdict=()=>events.slice(from).find(e=>['transcript','review','empty','capture-error','error'].includes(e.type));
@@ -104,8 +110,10 @@ async function run(ctx){
     if(processing&&spokenEnd){record.endpointMs=processing.at-spokenEnd;record.audioSeconds=processing.audio_seconds;if(result)record.decodeMs=result.at-processing.at;}
     record.matched=!!result&&result.type==='transcript'&&words(result.text)===words(clip.text);
     if(answer&&result?.type==='transcript'){
-      await until(()=>ctx.currentChat().messages.length>messages&&ctx.currentChat().messages.at(-1).role==='assistant'&&!ctx.busy(),30000);
-      const reply=ctx.currentChat().messages.at(-1);record.reply=String(reply?.text||'').slice(0,160);
+      const answerAfterSpeech=()=>replyAfter(ctx.currentChat(),chatId,startSeq);
+      const answered=await until(()=>!ctx.busy()&&answerAfterSpeech(),30000);
+      if(!answered){record.error='No new answer in the original conversation';return record;}
+      record.reply=String(answerAfterSpeech().text||'').slice(0,160);
       if(spokenEnd)record.speechEndToAnswerMs=Date.now()-spokenEnd;
     }
     return record;
@@ -163,7 +171,7 @@ async function run(ctx){
     const heard=()=>events.slice(from).find(e=>e.type==='transcript');
     // Read the reply by content, not position: a timer from an earlier step can ring in between.
     // Messages are found by sequence, not array length: a chat keeps only its last 300 messages.
-    const answer=()=>ctx.currentChat().messages.find(m=>m.sequence>startSeq&&m.role==='assistant'&&!/timer is complete/i.test(String(m.text)));
+    const answer=()=>replyAfter(ctx.currentChat(),startChat,startSeq);
     await until(()=>heard()&&answer()&&!ctx.busy(),90000,200);
     const reply=String(answer()?.text||'');
     assert(`“Hey Talby” turned on: saying “${lines.wake}” with no shortcut wakes Talby and the request runs (heard “${heard()?.text||'nothing'}”, reply “${reply.slice(0,40)}”${reply?'':`; chat ${ctx.currentChat().id===startChat?'same':'changed'}, phase ${ctx.phase()}, busy ${ctx.busy()}, queued ${ctx.snapshot().voice?.queue?.length??'?'}, notice “${ctx.snapshot().voice?.notice||''}”, new: ${ctx.currentChat().messages.filter(m=>m.sequence>startSeq).map(m=>m.role[0]+':'+String(m.text).slice(0,30)).join(' | ')||'none'}`}) (CAT-A001)`,armed&&!!heard()&&/\b\d{1,2}[:.]\d{2}\b/.test(reply));
@@ -179,4 +187,4 @@ async function run(ctx){
   assert(`English requests in ${voices.length} Windows voice(s) were understood word for word: ${heard} of ${all.length} (end of speech to words p50 ${observation.timing.speechEndToWords.p50} ms, p95 ${observation.timing.speechEndToWords.p95} ms; end-of-speech wait p50 ${observation.timing.endpoint.p50} ms; decode p50 ${observation.timing.decode.p50} ms)`,all.length>0&&heard===all.length);
   if(!process.env.TALBY_TEST_WORK)fs.rmSync(staging,{recursive:true,force:true});
 }
-module.exports={run,words,percentile};
+module.exports={run,words,percentile,replyAfter};

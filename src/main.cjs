@@ -187,7 +187,7 @@ async function runTolbyRoutine(kind,{late=0,signal=AbortSignal.timeout(10000)}={
 const DAY_MS=86400000;
 const {UndoJournal,snapshot:undoSnapshot,changedFields:undoChanged,labelFrom:undoLabel,MAX_AGE_MS:MAX_UNDO_AGE}=require('./core/undo-journal.cjs');const undoJournal=new UndoJournal();
 const {contextTerms}=require('./core/dictation-context.cjs');
-const {rankControls}=require('./core/key-press.cjs');const {limitSentences}=require('./core/document-ask.cjs');
+const controlGuide=require('./core/control-guide.cjs');const {limitSentences}=require('./core/document-ask.cjs');
 const {MeetingSession,parseMeetingCommand,notesIntent,transcriptText,CONSENT:MEETING_CONSENT,minutes:meetingMinutes}=require('./core/meeting-notes.cjs');
 // Meeting notes stay off in released builds until the owner has approved the consent wording
 // (docs/release/OWNER_GUARDIAN_ACTIONS.md). TALBY_MEETING_NOTES=1 turns them on for testing.
@@ -315,6 +315,7 @@ async function drainVoiceInbox(){
 async function syncPersonalMemory(){const scope=memoryScope();if(!personalMemory||!scope)return;try{await personalMemory.read(scope);memoryWarning='';}catch{memoryWarning='Your personal memory could not be opened. Existing encrypted data was preserved.';}broadcast();}
 async function syncFolderAccess(){const scope=memoryScope();if(!folderAccess||!scope)return;try{await folderAccess.view(scope);accessWarning='';}catch{accessWarning='Folder permissions could not be opened. Existing encrypted data was preserved.';}broadcast();}
 function snapshot(){return {profile:profileView(),updates:updater?.status()||null,install:app.isPackaged?installKind():'development',workflow:{canPause:!!pausableWorkflow,pausing:pausableWorkflow?.requested===true},version:app.getVersion(),onboardingSuppressed:smokeMode,localSpeech:localSpeech?.snapshot()||{state:'not-installed',installed:false},extensionPolicy:{...(extensionPolicy?.peek(memoryScope())||{ready:false,policies:{},pending:null}),warning:extensionPolicyWarning},actions:describeActions(),extensions:extensionCatalog({access:folderAccess?.peek(memoryScope()),browser:browserBridge?.snapshot(),desktop:desktopBridge?.snapshot()}),interaction:{...interactionView(currentChat(),memoryScope(),runtime.taskSnapshot(voiceContext())),compact:pillCompact,dismissed:pillDismissed},requestPending:commandPending,state:runtime.state,message:runtime.message,activity:runtime.activity||'idle',visual:runtime.visual||null,voice:{phase:voicePhase,live:voicePhase==='capturing'||dictation.active?voiceLive:null,queued:voiceInbox.size>0,queue:voiceInbox.view(voiceContext()),queueLimit:voiceInbox.limit,preview:voicePreview,notice:voiceNotice},mic,settings:{...db.settings},account:gateway?.snapshot()||{configured:false,signedIn:false},chats:db.chats.map(({messages,pendingClarification,pausedClarification,...rest})=>({...rest,count:messages.length})),active:db.active,messages:currentChat()?.messages||[],timers:db.timers.filter(t=>!t.fired),plan:agentPlans.view({scope:memoryScope(),conversationId:db.active}),files:db.files.map(f=>({name:f.name,size:f.size})),native:true,onDevice:localAI?.snapshot()||{state:'not-installed',installed:false,modelBytes:localManifest.model.bytes},personal:{...(personalMemory?.peek(memoryScope())||{ready:false}),warning:memoryWarning},desktop:desktopBridge?.snapshot()||{state:'off',enabled:false,windows:[]},browser:browserBridge?.snapshot()||{state:'off',enabled:false,connected:0,shared:[],approval:null},access:{...(folderAccess?.peek(memoryScope())||{ready:false,folders:[]}),warning:accessWarning},capabilities,intelligence:{mode:normalizeMode(db.settings.routeMode),manualRoute:db.settings.manualRoute,last:lastRouting,localEngine:db.settings.localEngine,ollama:ollama?.snapshot()||{state:'unchecked',model:null,models:[]},freeCloud:freeCloud?.snapshot()||{state:'disconnected',connected:false,usable:false,remaining:null,limit:null}},dictation:dictationView(),moments:moments(),clipboardHistory:clipHistory.view(),shortcut:shortcutBinding?shortcutBinding.replace('CommandOrControl','Ctrl').split('+').join(' + '):'Shortcut unavailable — use the microphone button'};}
+const dictationCursor=require('./core/dictation-cursor.cjs').createCursor({BrowserWindow,screen});
 function broadcast(){
   if(broadcastScheduled||closing||!main&&!pill)return;
   broadcastScheduled=true;
@@ -322,6 +323,7 @@ function broadcast(){
     broadcastScheduled=false;
     if(closing)return;
     const state=snapshot();
+    dictationCursor.sync(!smokeMode&&process.platform==='win32'&&state.dictation.active&&voicePhase==='capturing'?voiceEpoch+1:null,state.settings);
     // The tray shows the one thing worth knowing (a task due, a paused timer) without opening Talby.
     updateTray(state.moments,state.shortcut);
     for(const win of [main,pill])if(win&&!win.isDestroyed())win.webContents.send('talby:update',state);
@@ -336,7 +338,7 @@ function schedulePillRest(messageId){
 // Kept for older callers: completed responses have no dismissal deadline.
 function schedulePillDismiss(){clearTimeout(hideTimer);hideTimer=null;}
 function dismiss(){followupSession.clear();voiceSessionToken=null;voiceCaptureAutomatic=false;voiceInbox.discardAutomatic();pillDismissed=true;voiceEpoch++;voice?.send({type:'cancel'});voicePhase=voicePreview?'review':'wake';followUpMessageId=null;pill?.setIgnoreMouseEvents(true,{forward:true});hideTimer=setTimeout(()=>pill?.hide(),240);broadcast();}
-function cancelInteraction(){speechEngine.stop().catch(()=>{});clearTimeout(pillRestTimer);pillCompact=true;resetVoiceRequests();followUpMessageId=null;currentChat().pendingClarification=null;currentChat().pausedClarification=null;save();commandAdmission?.abort();runtime.cancel();broadcast();}
+function cancelInteraction(){hideNumbers();speechEngine.stop().catch(()=>{});clearTimeout(pillRestTimer);pillCompact=true;resetVoiceRequests();followUpMessageId=null;currentChat().pendingClarification=null;currentChat().pausedClarification=null;save();commandAdmission?.abort();runtime.cancel();broadcast();}
 function activate(sendCapture=true){
   // Barge-in: speaking to Talby silences Talby at once, so its own voice is not recorded
   // into the new request. Only the speech stops; finished actions are never undone.
@@ -1041,23 +1043,54 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
     }
     // "Show numbers" then "click 7": numbered badges over the app in front, in a window that never takes clicks.
     if(intent.type==='numbers'){
-      if(intent.op==='hide'){const was=!!numberOverlay;hideNumbers();return {message:was?'Numbers hidden.':'No numbers are showing.',kind:'window',evidence:{state:'unchanged',method:'uia-read'}};}
+      if(intent.op==='hide'){const was=!!numberOverlay,guiding=!!numberOverlay?.guide;hideNumbers();return {message:guiding?'Guide closed.':was?'Numbers hidden.':'No numbers are showing.',kind:'window',evidence:{state:'unchanged',method:'uia-read'}};}
       if(!desktopBridge||process.platform!=='win32')throw Object.assign(new Error('Numbers need Talby on Windows.'),{notStarted:true});
       checkPermission?.();signal.throwIfAborted();
+      if(['guide','advance','previous','tour'].includes(intent.op)){
+        const reply=message=>({message,kind:'window',evidence:{state:'unchanged',method:'uia-read'}});
+        const prior=numberOverlay,scope=memoryScope(),touring=intent.op==='tour',continuing=!touring&&intent.op!=='guide';
+        let step=touring?null:controlGuide.stepFor(intent,prior?.guide);
+        if(!touring&&!step){hideNumbers();return reply('Guide finished.');}
+        if(continuing&&(prior.scope!==scope||!await desktopBridge.foregroundMatches(prior.window,{signal}))){
+          hideNumbers();return reply('The window changed. Start the guide again in the window you want.');
+        }
+        checkPermission?.();signal.throwIfAborted();
+        const {window:w,items}=await desktopBridge.listFront({talbyPid:process.pid,signal});
+        signal.throwIfAborted();checkPermission?.();
+        if(scope!==memoryScope()||prior!==numberOverlay||continuing&&!controlGuide.aligned(prior.window,w)){
+          hideNumbers();return reply('The original window or guide changed. Start the guide again.');
+        }
+        if(touring){
+          step=controlGuide.tour(items);
+          if(!step){hideNumbers();return reply('I couldn’t identify the main controls here. Try “show numbers” or point at a control and ask “What’s this?”.');}
+        }
+        const label=step.steps[step.index];
+        const matches=step.hints?[controlGuide.landmark(items,label)].filter(Boolean):controlGuide.matches(items,label);
+        if(matches.length!==1){
+          if(!continuing)hideNumbers();
+          const reason=matches.length?'Several controls match':'I can’t see';
+          return reply(reason+' “'+label+'”. '+(continuing?'Keep the last step open and say “'+(intent.op==='advance'?'next':'previous')+' guide step” to retry.':'Try a more specific label or say “show numbers”.'));
+        }
+        await showNumbers(w,matches,{highlight:true,guide:step,signal});
+        const next=step.steps[step.index+1];
+        if(step.hints)return reply('Step '+(step.index+1)+' of '+step.steps.length+' · '+label+'. '+step.hints[step.index]+(next?' Say “next guide step” to see '+next+'.':' Say “stop guide” to finish.'));
+        return reply('Step '+(step.index+1)+' of '+step.steps.length+': “'+matches[0].name+'”. '+(next?'When “'+next+'” is visible, say “next guide step”.':'This is the last step. Say “stop guide” to clear it.'));
+      }
       if(intent.op==='show'){runtime.set('executing','Finding what you can click…');
         const {window:w,items}=await desktopBridge.listFront({talbyPid:process.pid,signal});
         if(!items.length)throw Object.assign(new Error('This window doesn’t share any clickable controls with Windows. Try “click” with the button’s name.'),{notStarted:true});
-        showNumbers(w,items);const app=require('./core/window-control.cjs').labelFor(w.app)||w.app;
+        signal.throwIfAborted();checkPermission?.();await showNumbers(w,items,{signal});const app=require('./core/window-control.cjs').labelFor(w.app)||w.app;
         return {message:`Showing ${items.length} numbers in ${app}. Say “click” and a number, for example “click 3”. Say “hide numbers” to clear them.`,kind:'window',evidence:{state:'unchanged',method:'uia-read'}};}
       if(intent.op==='find'){runtime.set('executing','Looking for it…');
         const {window:w,items}=await desktopBridge.listFront({talbyPid:process.pid,signal});
         const app=require('./core/window-control.cjs').labelFor(w.app)||w.app||'this app';
-        const picks=rankControls(items,intent.query,3);
+        signal.throwIfAborted();checkPermission?.();hideNumbers();const picks=controlGuide.matches(items,intent.query);
         if(!picks.length)return {message:`I couldn’t find “${intent.query}” among the controls ${app} shares with Windows. Say “show numbers” to see everything you can click there.`,kind:'window',evidence:{state:'unchanged',method:'uia-read'}};
-        showNumbers(w,picks,{highlight:true});
+        await showNumbers(w,picks,{highlight:true,signal});
         const list=picks.map((p,i)=>`${i+1}. ${p.name||'Unnamed'} (${p.kind.replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase()})`).join('\n');
         return {message:picks.length===1?`Here it is in ${app}: “${picks[0].name}”, marked 1. Say “click 1” to press it, or “hide numbers”.`:`Here’s where to look in ${app}, best match first:\n${list}\nSay “click” and a number to press one, or “hide numbers”.`,kind:'window',evidence:{state:'unchanged',method:'uia-read'}};}
       const shown=numberOverlay;if(!shown)throw Object.assign(new Error('Say “show numbers” first, then “click” and a number.'),{notStarted:true});
+      if(shown.guide)return {message:'This guide only points. Say “next guide step” or “stop guide”.',kind:'window',evidence:{state:'unchanged',method:'uia-read'}};
       const item=shown.items[intent.number-1];if(!item)throw Object.assign(new Error(`There’s no number ${intent.number}. The numbers go up to ${shown.items.length}.`),{notStarted:true});
       hideNumbers();runtime.set('executing',`Clicking ${intent.number}…`);
       const r=await desktopBridge.clickRef(item.ref,shown.window.handle,{signal});
@@ -1134,7 +1167,10 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
         if(localEngine()?.installed()===true){let shown=0;const label=intent.mode==='report'?'Writing your report':'Writing your brief';const answer=await localEngine().ask(prompt,[],signal,{},text=>{const words=String(text).split(/\s+/).filter(Boolean).length;if(words-shown>=15){shown=words;runtime.set('executing',`${label}… ${words} words so far`);}});noteLocalUse();return answer;}
         return null;}});}
     // "Research A and B, compare them, and prepare a document": sources for every workstream at once, one cited file.
-    if(intent.type==='workstreams')return runWorkstreams(intent,{fetch:(url,options)=>net.fetch(url,options),signal,progress:text=>runtime.set('executing',text),save:saveDeliverable,ask:askOwnAI});
+    if(intent.type==='workstreams')return runWorkstreams(intent,{fetch:(url,options)=>net.fetch(url,options),signal,progress:text=>runtime.set('executing',text),
+      onTopic:({topic,completed,total,count,failed})=>runtime.set('executing',
+        'Research · '+completed+' of '+total+' · '+topic+' · '+(failed?'unavailable':count===1?'1 source':count+' sources')),
+      save:saveDeliverable,ask:askOwnAI});
     if(intent.type==='research'){runtime.set('executing','Reading the sources…');
       return runResearch(intent,{fetch:(url,options)=>net.fetch(url,options),signal,saveReport:saveResearchFile,ask:async(prompt,{signal})=>{
         runtime.set('executing',intent.mode==='report'?'Writing your report with citations…':'Writing your brief with citations…');
@@ -1459,20 +1495,47 @@ async function projectReview(intent,scope){
 // The number overlay: a transparent, click-through window over the app in front. UI Automation gives
 // physical pixels; Electron places windows in DIPs, so each rectangle is converted per display.
 let numberOverlay=null;
-function hideNumbers(){if(!numberOverlay)return;clearTimeout(numberOverlay.timer);const w=numberOverlay.win;numberOverlay=null;if(w&&!w.isDestroyed())w.destroy();}
-function showNumbers(target,items,{highlight=false}={}){
+function hideNumbers(){if(!numberOverlay)return;clearTimeout(numberOverlay.timer);clearTimeout(numberOverlay.watch);const w=numberOverlay.win;numberOverlay=null;if(w&&!w.isDestroyed())w.destroy();}
+async function showNumbers(target,items,{highlight=false,guide=null,signal}={}){
   hideNumbers();
   const toDip=r=>process.platform==='win32'&&screen.screenToDipRect?screen.screenToDipRect(null,r):r;
   const area=toDip(target.bounds),rects=items.map(i=>toDip(i.bounds));
+  const html=controlGuide.overlayHTML(area,items,rects,{highlight,guide,settings:db.settings});
   const win=new BrowserWindow({x:Math.round(area.x),y:Math.round(area.y),width:Math.max(1,Math.round(area.width)),height:Math.max(1,Math.round(area.height)),transparent:true,frame:false,focusable:false,skipTaskbar:true,resizable:false,hasShadow:false,alwaysOnTop:true,show:false,webPreferences:{javascript:false,sandbox:true,contextIsolation:true}});
   win.setAlwaysOnTop(true,'screen-saver');win.setIgnoreMouseEvents(true);
-  const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
-  const badges=rects.map((r,i)=>`<b style="left:${Math.max(0,Math.round(r.x-area.x))}px;top:${Math.max(0,Math.round(r.y-area.y))}px" title="${esc(items[i].name)}">${i+1}</b>`).join('');
-  // "Show me where Share is": a ring around each match as well as its number.
-  const rings=highlight?rects.map(r=>`<i style="left:${Math.max(0,Math.round(r.x-area.x)-4)}px;top:${Math.max(0,Math.round(r.y-area.y)-4)}px;width:${Math.round(r.width)+8}px;height:${Math.round(r.height)+8}px"></i>`).join(''):'';
-  const html=`<!doctype html><meta charset="utf-8"><style>html,body{margin:0;background:transparent;overflow:hidden}b{position:absolute;min-width:18px;padding:1px 5px;border-radius:9px;background:#1f3a2a;color:#fff;font:600 12px/16px Segoe UI,sans-serif;text-align:center;box-shadow:0 0 0 2px #f3efe2}i{position:absolute;border:3px solid #e8a33d;border-radius:8px;box-shadow:0 0 0 3px rgba(31,58,42,.55);animation:p 1.2s ease-in-out 3}@keyframes p{50%{transform:scale(1.06)}}@media (prefers-reduced-motion:reduce){i{animation:none}}@media (forced-colors:active){b{background:Highlight;color:HighlightText;box-shadow:none;border:1px solid CanvasText}i{border-color:Highlight;box-shadow:none}}</style><body>${rings}${badges}</body>`;
-  win.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(html)).then(()=>{if(!win.isDestroyed())win.showInactive();}).catch(()=>{});
-  numberOverlay={win,window:target,items,timer:setTimeout(hideNumbers,60000)};
+  const shown=numberOverlay={win,window:target,items,guide,scope:memoryScope(),timer:setTimeout(hideNumbers,60000)};
+  const stillHere=async()=>shown.scope===memoryScope()&&desktopBridge.foregroundMatches(target,{signal:AbortSignal.timeout(1500)});
+  async function watch(){
+    if(numberOverlay!==shown)return;
+    try{
+      if(shown.scope!==memoryScope())return hideNumbers();
+      if(highlight&&items.length===1&&desktopBridge.serve){
+        const bounds=await desktopBridge.locateGuide(target,items[0],{
+          signal:AbortSignal.timeout(1500),current:()=>shown===numberOverlay&&shown.scope===memoryScope()
+        });
+        if(numberOverlay!==shown)return;
+        if(!bounds||shown.scope!==memoryScope())return hideNumbers();
+        const next=toDip(bounds);
+        if(['x','y','width','height'].some(k=>rects[0][k]!==next[k])){
+          rects[0]=next;
+          const moved=controlGuide.overlayHTML(area,items,rects,{highlight,guide,settings:db.settings,redraw:true});
+          await win.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(moved));
+        }
+      }else if(!await stillHere()){
+        if(numberOverlay===shown)hideNumbers();
+        return;
+      }
+    }catch{if(numberOverlay===shown)hideNumbers();return;}
+    if(numberOverlay!==shown)return;
+    shown.watch=setTimeout(watch,desktopBridge.serve?450:1250);
+  }
+  try{
+    await win.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(html));
+    if(!await stillHere()||shown!==numberOverlay||win.isDestroyed())throw new Error('The active window changed. Try again.');
+    signal?.throwIfAborted();
+    win.showInactive();
+    shown.watch=setTimeout(watch,500);
+  }catch(error){if(shown===numberOverlay)hideNumbers();throw error;}
 }
 // "Start meeting notes" / "Stop meeting notes" (core/meeting-notes.cjs).
 function meetingRequest(intent){
@@ -1504,11 +1567,31 @@ function meetingRequest(intent){
 function meetingNext(){if(!meeting.active)return;voicePhase='capturing';if(!voice?.send({type:'capture',endpoint:1.2}))meetingFinish();}
 function meetingFinish(){if(meeting.active)command('Stop meeting notes').catch(()=>{});}
 // "What's this?": read the element under the mouse, then answer on the PC or hand the text to the AI route.
+// A short, click-through acknowledgement of the exact spot that was read.
+function markPointer(at){
+  const here=screen.getCursorScreenPoint();
+  if(Math.hypot(at.x-here.x,at.y-here.y)>6||numberOverlay)return;
+  const ring=new BrowserWindow({x:at.x-27,y:at.y-27,width:54,height:54,frame:false,transparent:true,
+    focusable:false,skipTaskbar:true,resizable:false,hasShadow:false,alwaysOnTop:true,show:false,
+    webPreferences:{javascript:false,sandbox:true,contextIsolation:true}});
+  ring.setIgnoreMouseEvents(true);
+  const close=()=>{if(!ring.isDestroyed())ring.destroy();};
+  const timer=setTimeout(close,1300);
+  ring.once('closed',()=>clearTimeout(timer));
+  const html='<style>body{margin:8px;border-radius:50%;height:32px;border:3px solid #09624d;box-shadow:0 0 0 2px white,inset 0 0 0 2px white;animation:mark 320ms ease-out}@keyframes mark{from{transform:scale(1.23);opacity:.2}}@media(prefers-reduced-motion:reduce){body{animation:none}}</style>';
+  ring.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(html)).then(()=>{
+    const p=screen.getCursorScreenPoint();
+    if(Math.hypot(p.x-at.x,p.y-at.y)>6)return close();
+    if(!ring.isDestroyed())ring.showInactive();
+  }).catch(close);
+}
 async function pointRequest(intent){
+  const at=screen.getCursorScreenPoint();
   const {pointerAnswer}=require('./core/pointer-ask.cjs');let read;
   try{if(!desktopBridge||process.platform!=='win32')throw new Error('“What’s this?” needs Talby on Windows.');read=await desktopBridge.pointElement({},{signal:AbortSignal.timeout(2500)});}
   catch(error){return {type:'help',topic:'point-answer',message:/Window access/.test(error.message)?'To read what’s under the mouse, turn on Window access in Access & extensions. Talby reads only that one spot, and only when you ask.':error.message};}
   const r=pointerAnswer(intent,read,{talbyPid:process.pid});
+  if(read.window.pid!==process.pid&&!smokeMode){try{markPointer(at);}catch{/* An unavailable visual cue must not block the answer. */}}
   return r.ask?{type:'ai',text:r.ask,fromPointer:true}:{type:'help',topic:'point-answer',message:r.answer,...(r.read?{read:r.read}:{})};
 }
 async function documentRequest(intent,scope){
@@ -1778,7 +1861,13 @@ function audioEvent(event){
   if(event.type==='processing')lastLoudness=loudness.finish();
   if(['empty','capture-error','error'].includes(event.type))loudness.finish();
   if(event.type==='level'&&voicePhase==='capturing')loudness.observe(event.level);
-  if(event.type==='level'){mic.level=Math.min(1,Math.max(0,Number(event.level)||0));for(const win of [main,pill])if(win&&!win.isDestroyed())win.webContents.send('talby:level',mic.level);return;}
+  if(event.type==='level'){
+    mic.level=Math.min(1,Math.max(0,Number(event.level)||0));
+    dictationCursor.level(mic.level);
+    for(const win of [main,pill])if(win&&!win.isDestroyed())win.webContents.send('talby:level',mic.level);
+    return;
+  }
+  if(['processing','transcript','review','empty','capture-error','error'].includes(event.type))dictationCursor.stop();
   if(event.type==='model')return;
   // On "Default" the speech worker follows Windows to a newly plugged or newly default microphone.
   if(event.type==='input-switched'){const name=typeof event.name==='string'?event.name.replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,120):'';voiceNotice=(name?'Switched to '+name:'Switched to your new microphone')+'. Voice keeps working.';broadcast();return;}
@@ -2193,11 +2282,11 @@ app.whenReady().then(async()=>{
   handle('desktop',async value=>{
     if(!value||typeof value.action!=='string'||!desktopBridge)throw new Error('Choose a window access action.');
     if(value.action==='enable')return desktopBridge.enable();
-    if(value.action==='disable')return desktopBridge.disable();
+    if(value.action==='disable'){hideNumbers();return desktopBridge.disable();}
     if(value.action==='candidates')return desktopBridge.candidates();
     if(value.action==='refresh')return desktopBridge.refresh();if(value.action==='focus-request'){if(commandPending||runtime.controller)throw new Error('Finish or cancel the current task first.');const index=desktopBridge.consumeFocusRequest(value.id);return command('Focus window '+index);}
     if(value.action==='allow')return desktopBridge.allow(value.id,value.mode);
-    if(value.action==='revoke')return desktopBridge.revoke(value.id);
+    if(value.action==='revoke'){hideNumbers();return desktopBridge.revoke(value.id);}
     throw new Error('Unsupported window access action.');
   });
   handle('access',async value=>{
@@ -3149,6 +3238,7 @@ app.whenReady().then(async()=>{
 });
 app.on('before-quit',event=>{
   closing=true;
+  dictationCursor.stop();
   try{require('./core/spotify-media.cjs').warmShell.close();}catch{}try{require('./core/media-session.cjs').warmShell.close();}catch{}
   try{require('./core/screen-text.cjs').closeOcr();}catch{}
   try{require('./core/radios.cjs').closeRadios();}catch{}try{systemHost?.stop?.();}catch{}try{require('./core/helper-server.cjs').HelperServer.stopAll();}catch{}

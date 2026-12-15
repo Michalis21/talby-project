@@ -44,6 +44,10 @@ function parseWorkstreams(text){
   if(typeof text!=='string')return null;
   let s=greekToEnglish(text.replace(/\s+/g,' ').trim().replace(/[.!?;]+$/,'')).replace(/^(?:please |can you |could you )/i,'');
   if(s.length>400)return null;
+  // Voice shortcut for an explicit multi-topic deliverable. Existing validation
+  // and permission checks still decide whether the research can run.
+  const agent=s.match(/^(?:talby[, ]+)?research agent[:,]?\s+(compare|research) (.+?) (?:in|as|into) (?:a |an )?(document|spreadsheet|presentation|slide deck|report|brief)$/i);
+  if(agent)s=agent[1]+' '+agent[2]+', and prepare a '+agent[3]+' in parallel';
   const parallel=PARALLEL.test(s);s=s.replace(PARALLEL,'');
   // Clauses: "A, B, and C" or "A and then C", where each clause starts with its own verb.
   const verbs='(?:research|look into|investigate|analy[sz]e|study|compare|evaluate|explore|find out about|read up on|prepare|create|make|write|put|turn|build|produce|draft|compile|summari[sz]e|present|deliver|save)\\b';
@@ -104,14 +108,23 @@ function sourceSection(groups,format){
 }
 
 // deps: {fetch, ask(prompt,{signal})->string|null, save(deliver,answer,signal)->line, progress(text), signal, now()}
-async function runWorkstreams(action,{fetch:fetchFn,ask,save,progress=()=>{},signal,now=()=>Date.now()}={}){
+async function runWorkstreams(action,{fetch:fetchFn,ask,save,progress=()=>{},onTopic=()=>{},signal,now=()=>Date.now()}={}){
   const a=validateWorkstreams(action);
   const personal=a.streams.find(t=>personalReason(t));
   if(personal)throw Object.assign(new Error(`“${personal}” looks personal, so Talby won’t send it to Wikipedia or an AI. Ask about public topics instead.`),{notStarted:true,code:'personal'});
   const steps=[];const begun=now();
   progress(`Step 1 of 3: reading sources for ${listWords(a.streams)}…`);
   // Every workstream's sources at the same time; one that fails doesn't stop the others.
-  const found=await Promise.all(a.streams.map(topic=>findSources(topic,{fetch:fetchFn,signal,limit:SOURCES_PER_STREAM,chars:SOURCE_CHARS}).then(sources=>({topic,sources}),error=>{if(signal?.aborted)throw error;return {topic,sources:[],error:true};})));
+  signal?.throwIfAborted();
+  let completed=0;
+  const found=await Promise.all(a.streams.map(async topic=>{
+    let sources=[],failed=false;
+    try{sources=await findSources(topic,{fetch:fetchFn,signal,limit:SOURCES_PER_STREAM,chars:SOURCE_CHARS});}
+    catch(error){if(signal?.aborted)throw error;failed=true;}
+    signal?.throwIfAborted();
+    onTopic({topic,completed:++completed,total:a.streams.length,count:sources.length,failed});
+    return {topic,sources,error:failed};
+  }));
   signal?.throwIfAborted();
   let n=0;const groups=found.map(g=>({...g,sources:g.sources.map(s=>({...s,n:++n}))}));
   const total=n,empty=groups.filter(g=>!g.sources.length).map(g=>g.topic);
@@ -121,10 +134,16 @@ async function runWorkstreams(action,{fetch:fetchFn,ask,save,progress=()=>{},sig
   let written=null;
   try{written=await ask(workstreamPrompt(a,groups),{signal});}catch(error){if(signal?.aborted)throw error;written=null;}
   if(typeof written!=='string'||!written.trim())throw Object.assign(new Error(`The sources are ready, but writing the ${FORMAT_NAME[a.format]} needs AI and none answered. Turn on on-device AI or connect free AI, then ask again.`),{notStarted:true,code:'no-ai'});
-  const cited=/\[\d+\]/.test(written);
+  signal?.throwIfAborted();
+  const references=Array.from(written.matchAll(/\[(\d+)\]/g),m=>Number(m[1]));
+  if(references.some(id=>id<1||id>total))throw Object.assign(
+    new Error('The draft cites a source outside the research results. Nothing was saved. Try the research again.'),{code:'unknown-citation'});
+  const cited=references.length>0;
   steps.push(`Wrote the ${a.compare?'comparison':'content'}${cited?' with citations':''}`);
   progress(`Step 3 of 3: saving the ${FORMAT_NAME[a.format]}…`);
-  const content=written.trim()+sourceSection(groups,a.format);
+  const gap=empty.length?'\n\n## Coverage\n\nNo sources were available for '+listWords(empty)+'.':'';
+  const content=written.trim()+gap+sourceSection(groups,a.format);
+  signal?.throwIfAborted();
   const saved=await save({format:a.format,topic:a.compare?`Comparison of ${listWords(a.streams)}`:listWords(a.streams)},content,signal);
   const ok=/^Saved as /.test(saved);
   steps.push(ok?saved.replace(/\.$/,'')+', read back to confirm':saved);

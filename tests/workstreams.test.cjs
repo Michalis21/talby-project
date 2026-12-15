@@ -73,3 +73,17 @@ test('a failed save is reported as step 3 and keeps the written content',async()
   assert.equal(result.evidence.state,'partial');
   assert.match(workstreamPrompt({streams:['Notion'],format:'pptx',compare:false},[{topic:'Notion',sources:[]}]),/\(no sources found\)/);
 });
+
+test('research agent shortcut collects topic progress and rejects unknown references before saving',async()=>{
+  const action=interpretRequest('Research agent, compare Notion and Obsidian in a document');
+  assert.equal(action.type,'workstreams');
+  assert.deepEqual(action.streams,['Notion','Obsidian']);
+  const topics=[];let saves=0;
+  await assert.rejects(runWorkstreams(action,{fetch:wiki().fetch,onTopic:data=>topics.push(data),
+    ask:async()=>'Draft [999]',save:async()=>saves++}),{code:'unknown-citation'});
+  assert.equal(saves,0);assert.deepEqual(topics.map(t=>t.completed),[1,2]);
+  const controller=new AbortController();
+  await assert.rejects(runWorkstreams(action,{fetch:wiki().fetch,signal:controller.signal,
+    ask:async()=>{controller.abort();return 'Draft [1]';},save:async()=>saves++}),{name:'AbortError'});
+  assert.equal(saves,0);
+});

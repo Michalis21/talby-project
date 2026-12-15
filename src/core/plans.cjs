@@ -78,6 +78,9 @@ function inspectLocalPlan(text,whole=parseIntent(text)){
     !explicitAction(parts[index+1])&&(timerQuestion||
     /^(?:[\p{L}\d.,-]+\s+){1,4}(?:seconds?|secs?|minutes?|mins?|hours?|hrs?|δευτερ\p{L}+|λεπτ\p{L}+|[ωώ]ρ\p{L}+)[.!?;]?$/iu.test(parts[index+1])||
     /^(?:a half|half|a quarter|μισ[ηήοό])[.!?;]?$/iu.test(parts[index+1]))))return null;
+  // A teaching request must wait for the user rather than dispatch later clauses.
+  const teaching=steps.findIndex(s=>s.type==='numbers'&&['guide','advance','previous','find','tour'].includes(s.op));
+  if(teaching>=0&&steps.length>1)return {failedStep:teaching+1,reason:'interactive-guide'};
   let firstUnsupported=-1;
   const validated=steps.map((step,index)=>{
     try{return validateAction(step);}
