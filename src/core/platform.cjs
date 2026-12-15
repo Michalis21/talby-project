@@ -39,4 +39,22 @@ function describe(platform = process.platform) {
   return { platform: p, modifier: modifierKey(p), features };
 }
 
-module.exports = { FEATURES, current, supports, modifierKey, describe };
+// Memory the system can hand out without hurting anything. os.freemem() on macOS counts only
+// untouched pages, so a healthy Mac looks "full"; add reclaimable pages from vm_stat there.
+let memoryCache = { at: 0, value: 0 };
+function availableMemory(os = require('node:os'), platform = process.platform, run = require('node:child_process').execFileSync, now = Date.now) {
+  const free = os.freemem();
+  if (current(platform) !== 'darwin') return free;
+  if (now() - memoryCache.at < 3000) return memoryCache.value;
+  let value = free;
+  try {
+    const out = String(run('/usr/bin/vm_stat', [], { timeout: 1500, encoding: 'utf8' }));
+    const size = Number(/page size of (\d+) bytes/.exec(out)?.[1]) || 16384;
+    const pages = key => Number(new RegExp('Pages ' + key + ':\\s+(\\d+)').exec(out)?.[1]) || 0;
+    value = Math.max(free, (pages('free') + pages('inactive') + pages('speculative') + pages('purgeable')) * size);
+  } catch { /* keep the plain figure */ }
+  memoryCache = { at: now(), value };
+  return value;
+}
+
+module.exports = { availableMemory, FEATURES, current, supports, modifierKey, describe };

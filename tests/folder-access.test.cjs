@@ -4,7 +4,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const {FolderAccess}=require('../src/core/folder-access.cjs'),{parseIntent}=require('../src/core/intent.cjs'),{parseLocalPlan}=require('../src/core/plans.cjs'),{TaskRuntime}=require('../src/core/runtime.cjs');
 async function fixture(t){
   const temp=makeTempDir('folder-tests'),root=path.join(temp,'project'),outside=path.join(temp,'outside');await fs.mkdir(root);await fs.mkdir(outside);
-  t.after(async()=>{assert.equal(path.dirname(temp),os.tmpdir());assert.ok(path.basename(temp).startsWith('talby-folder-tests-'));removeTempDir(temp);});
+  t.after(async()=>{assert.equal(require('node:fs').realpathSync(path.dirname(temp)),require('node:fs').realpathSync(os.tmpdir()));assert.ok(path.basename(temp).startsWith('talby-folder-tests-'));removeTempDir(temp);});
   const data=new Map(),load=async id=>structuredClone(data.get(id)||null),save=async(id,value)=>data.set(id,structuredClone(value));
   return {temp,root,outside,data,load,save,broker:new FolderAccess({load,save})};
 }
