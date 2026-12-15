@@ -31,7 +31,7 @@ test('a part of the day becomes a stated time; "set a reminder for" works; tomor
   assert.equal(parseClockReminder('remind me to take my pills tonight',new Date(2026,10,29,10,0)).label,'take my pills (20:00)');
   assert.equal(parseClockReminder('remind me in the evening to call mom',new Date(2026,10,29,10,0)).label,'call mom (19:00)');
   assert.equal(parseClockReminder('remind me tomorrow at 9 to call',new Date(2026,10,30,0,30)).seconds,8.5*3600);
-  assert.match(route('set a reminder for 5 pm to leave').label,/^leave \(17:00\)$/);
+  assert.match(route('set a reminder for 5 pm to leave').label,/^leave \((?:tomorrow )?17:00\)$/);  // after 5 pm today it is tomorrow's 17:00
   assert.deepEqual(route('set a reminder for 10 minutes to check the oven'),{type:'timer',seconds:600,label:'check the oven'});
   assert.equal(route('do i need a jacket').type,'weather');
 });
