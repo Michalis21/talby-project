@@ -152,8 +152,9 @@ class DesktopBridge extends EventEmitter {
     const {grant,window,result}=await this.#content(index,{action:'read'},signal,false);
     const raw=result?.contents;if(!raw||!Array.isArray(raw.elements)||raw.elements.length>MAX_ELEMENTS)throw new Error('Windows returned unreadable window contents.');
     const elements=raw.elements.map(cleanElement).filter(Boolean).slice(0,MAX_ELEMENTS).map((item,i)=>({number:i+1,...item}));
-    this.#elements.set(grant.id,{at:this.now(),refs:new Map(elements.map(item=>[item.number,item.ref]))});
-    return {index:grant.index,title:window.title,app:window.app,truncated:raw.truncated===true,elements:elements.map(({ref,...item})=>item)};
+    const view={index:grant.index,title:window.title,app:window.app,truncated:raw.truncated===true,elements:elements.map(({ref,...item})=>item)};
+    this.#elements.set(grant.id,{at:this.now(),refs:new Map(elements.map(item=>[item.number,item.ref])),view});
+    return view;
   });}
   act(index,element,op,text,signal){return this.#exclusive(async()=>{
     if(!ACT_OPS.has(op))throw new Error('Choose click, toggle, select, expand or type.');
@@ -164,7 +165,8 @@ class DesktopBridge extends EventEmitter {
     const {result}=await this.#content(index,{action:'act',ref:read.refs.get(element),op,...(op==='type'?{text}:{})},signal,true);
     this.#elements.delete(grant.id);// controls may have changed; a new reading is needed
     if(result?.done!==true)throw Object.assign(new Error('Windows did not confirm the action.'),{mayHaveRun:true});
-    return {index:grant.index,element,op,verified:result.verified===true,state:typeof result.state==='string'?result.state.slice(0,40):null};
+    // The reading the person chose from, so the caller can compare it with a fresh one.
+    return {index:grant.index,element,op,verified:result.verified===true,state:typeof result.state==='string'?result.state.slice(0,40):null,before:read.view||null};
   });}
   dispose(){clearInterval(this.expiry);clearInterval(this.monitor);return this.resetContext().finally(()=>{if(this.serve)HelperServer.shared(path.join(this.resources,'native-host/TalbyDesktopHost.exe'),this.spawnProcess).stop();});}
 }

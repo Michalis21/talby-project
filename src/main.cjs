@@ -20,6 +20,7 @@ const {makeBrief,reconcileTables}=require('./core/folder-workflows.cjs');
 const {BrowserBridge}=require('./core/browser-bridge.cjs');
 const {findChrome}=require('./core/chrome-workspace.cjs');
 const {DesktopBridge}=require('./core/desktop-bridge.cjs');
+const {checkOutcome}=require('./core/outcome-check.cjs');
 const {SystemHost,runSystemAction,SETTINGS:SYSTEM_SETTINGS,PAGES:SETTINGS_PAGES}=require('./core/system-controls.cjs');
 // The only Windows Settings addresses Talby may open.
 const SETTINGS_URIS=new Set([...Object.values(SYSTEM_SETTINGS),...Object.values(SETTINGS_PAGES)].map(([uri])=>uri));
@@ -824,8 +825,13 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       if(!desktopBridge)throw new Error('Window access is unavailable.');runtime.set('executing',intent.type==='desktop-split'?'Arranging your connected windows…':intent.type==='desktop-inspect'?'Checking the connected window…':'Updating the connected window…');
       if(intent.type==='desktop-read'){runtime.set('executing','Reading the connected window…');return {message:windowReadMessage(await desktopBridge.read(intent.index,signal)),kind:'desktop'};}
       if(intent.type==='desktop-act'){runtime.set('executing','Using the approved control…');const r=await desktopBridge.act(intent.index,intent.element,intent.op,intent.text,signal);
-        const said=r.op==='type'?(r.verified?'Typed the text into control '+r.element+' and read it back.':'Sent the text to control '+r.element+'. The app didn’t report it back, so check the field.'):r.op==='click'?'Clicked control '+r.element+'. Read the window again to see what changed.':(r.verified?'Done: control '+r.element+(r.state?' is now '+r.state.toLowerCase():' changed')+'.':'Sent '+r.op+' to control '+r.element+'. Read the window again to check it.');
-        return {message:said+' (Window '+r.index+')',kind:'desktop',committed:true,commitMessage:'The control was already used before cancellation completed.',evidence:{state:r.verified?'verified':'handoff',method:r.verified?'uia-read-back':'uia-dispatch'}};}
+        // Clicks and unconfirmed steps are checked by reading the window again (core/outcome-check.cjs).
+        const check=!r.verified&&r.before?await checkOutcome({before:r.before,read:()=>desktopBridge.read(r.index,signal),signal,element:r.element}).catch(error=>{if(error?.cancelled||signal.aborted)throw error;return null;}):null;
+        const name=r.before?.elements?.[r.element-1]?.name,which=name?'“'+name.slice(0,60)+'”':'control '+r.element;
+        const fresh=check?.after?' The controls are numbered again from this new reading.':'';
+        const said=r.op==='type'?(r.verified?'Typed the text into '+which+' and read it back.':check?.changed?'Typed into '+which+'. '+check.summary:'Sent the text to '+which+'. The app didn’t report it back, so check the field.'):r.op==='click'?(check?.changed?'Clicked '+which+'. '+check.summary+fresh:check?'Clicked '+which+'. '+check.summary:'Clicked '+which+'. Read the window again to see what changed.'):(r.verified?'Done: '+which+(r.state?' is now '+r.state.toLowerCase():' changed')+'.':check?.changed?'Used '+which+'. '+check.summary+fresh:'Sent '+r.op+' to '+which+'. Read the window again to check it.');
+        const evidence=r.verified?{state:'verified',method:'uia-read-back'}:check?.changed?{state:'verified',method:'uia-reread'}:{state:'handoff',method:'uia-dispatch'};
+        return {message:said+' (Window '+r.index+')',kind:'desktop',committed:true,commitMessage:'The control was already used before cancellation completed.',evidence};}
       if(intent.type==='desktop-inspect'){const result=await desktopBridge.inspect(intent.index,signal),b=result.bounds;return {message:'Window '+result.index+' · '+result.title+'\nPosition '+b.x+', '+b.y+' · '+b.width+' × '+b.height+' physical pixels. Geometry checked on this computer.',kind:'desktop'};}
       return desktopEvidence.dispatchWindowAction(desktopBridge,intent,signal);
     }
