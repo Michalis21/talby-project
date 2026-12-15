@@ -46,6 +46,8 @@ function planJob({catalog,types}){
 class Router {
   // Optional QuotaManager (quota.cjs): skips routes whose published request/token limits are used up.
   quota=null;
+  // Optional AnswerCache (answer-cache.cjs): timeless, non-personal questions are answered once an hour per wording.
+  cache=null;
   constructor({store,routes,keys=process.env,dailyBudgetMicro=10000000,freeDailyBudgetMicro=dailyBudgetMicro,maxRequestMicro=500000,request=requestProvider,policy,wait=delay,usageRecorder}){if(!Number.isSafeInteger(maxRequestMicro)||maxRequestMicro<1)throw new Error('Set a finite per-request cost ceiling.');Object.assign(this,{store,routes,keys,dailyBudgetMicro,freeDailyBudgetMicro,maxRequestMicro,request,wait,usageRecorder});this.policy=validatePolicy(policy);this.busy=new Set();this.affinity=new Affinity(()=>store.now());store.registerPolicy(this.policy);}
   // Models a signed-in person can pick in Manual mode: configured, keyed, on their plan.
   availableModels(user){
@@ -106,6 +108,9 @@ class Router {
       if(task.quality==='high')fail(503,'reasoning_unavailable','A model configured for advanced reasoning is unavailable on this plan.');
       fail(503,'unavailable','Talby AI is temporarily unavailable. Local actions still work.');
     }
+    // A cached answer to the same timeless question: free, instant, and no provider is called.
+    const cached=!job&&!manualRoute&&this.cache?.get(text,{history:requirements.history?.length||0});
+    if(cached){if(trace)trace.common.routing_reason='answer_cache';if(typeof onDelta==='function')onDelta(cached.answer);return {answer:cached.answer,usage:this.store.usage(user),routing:{provider:cached.provider,model:cached.model,label:'Saved answer',tier:'efficient',quality:task.quality,mode,attempts:0,escalated:false,switched:false,partial:false,cached:true,tokens:null,estimatedCostMicro:0,costStatus:'cached'}};}
     const reserved=selected.reduce((sum,x)=>sum+x.cost,0);
     this.store.reserve(user,id,hash(text),reserved,this.dailyBudgetMicro,this.freeDailyBudgetMicro);
     if(trace){
@@ -160,6 +165,7 @@ class Router {
         meterAttempt(trace,route,attemptStarted,result,bounded.aborted?statusFor(null,bounded):'success');
         bounded.throwIfAborted();
         this.store.healthy(route.id);this.store.settle(user.id,id,'done',consumed);
+        if(!job&&!manualRoute&&result.partial!==true)this.cache?.set(text,result.answer,{history:requirements.history?.length||0,provider:route.provider,model:route.model});
         if(!manualRoute)this.affinity.set(stickyKey,route.id);
         const u=result.usage;
         return {answer:result.answer,usage:this.store.usage(user),routing:{

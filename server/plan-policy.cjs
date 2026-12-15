@@ -1,7 +1,7 @@
 'use strict';
 const DEFAULT_PLANS=Object.freeze({
   free:Object.freeze({name:'Talby Free',dailyRequests:10,periodRequests:10,period:'day',maxInput:6000,maxOutput:1200,budgetMicro:100000}),
-  premium:Object.freeze({name:'Talby Premium',dailyRequests:100,periodRequests:1000,period:'subscription',maxInput:12000,maxOutput:2400,budgetMicro:2700000})
+  premium:Object.freeze({name:'Talby Premium',dailyRequests:150,periodRequests:3000,period:'subscription',maxInput:12000,maxOutput:2400,budgetMicro:2700000})
 });
 // Launch prices decided by the owner on 15 Dec 2026: EUR 9.99 / USD 9.99 a month,
 // EUR 89.99 / USD 89.99 a year (25% off twelve months). EUR is tax inclusive

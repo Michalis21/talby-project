@@ -1,0 +1,133 @@
+{
+  "assumptions": {
+    "inputTokens": 700,
+    "outputTokens": 350,
+    "efficientShare": 0.9,
+    "cacheHit": 0.1,
+    "efficient": "anthropic:claude-haiku-5-5",
+    "advanced": "anthropic:claude-sonnet-5-5",
+    "cheapOpen": "groq:openai/gpt-oss-120b",
+    "cerebras": "cerebras:gpt-oss-120b",
+    "premiumBudgetUsd": 2.7,
+    "freeCloudDailyUsd": 0.01,
+    "dauShare": 0.25,
+    "infraBaseUsd": 25,
+    "infraPerThousandUsersUsd": 3,
+    "usage": {
+      "light": 5,
+      "average": 20,
+      "heavy": 80
+    }
+  },
+  "perAnswerUsd": {
+    "haiku": 0.000245,
+    "sonnet": 0.0049,
+    "groq": 0.000315,
+    "cerebras": 0.0005075,
+    "blendedHaikuSonnet": 0.0006394499999999998,
+    "blendedGroqSonnet": 0.0006961499999999999
+  },
+  "freePooledAnswersPerDay": {
+    "groq": 100,
+    "openrouterUnpaid": 50,
+    "openrouterAfter10Usd": 1000,
+    "cerebrasTrial": 952,
+    "verifiedProductionSafe": 150,
+    "note": "Cerebras trial and OpenRouter-after-credit are shown for reference; Cerebras trial commercial terms are not verified, OpenRouter free models are labelled by OpenRouter as not suitable for production."
+  },
+  "premium": {
+    "answersPerMonthBudgetCapped": 4222,
+    "answersPerDay": 140,
+    "efficientOnlyPerMonth": 12244,
+    "openEfficientPerMonth": 3878
+  },
+  "freeSponsoredPool": {
+    "answersPerDayPerCent": 15
+  },
+  "scenarios": [
+    {
+      "users": 100,
+      "dailyActive": 25,
+      "answersPerActiveUserPerDayMean": 23,
+      "dailyRequestsAll": 575,
+      "monthlyRequestsAll": 17250,
+      "aiCostUsdMonth": 2.51,
+      "infraUsdMonth": 25.3,
+      "totalUsdMonth": 27.81,
+      "premiumUsers": 5,
+      "premiumRevenueEurMonth": 49.95,
+      "costPerCloudAnswerUsd": 0.000639,
+      "costPerPremiumUserUsdMonth": 0.44
+    },
+    {
+      "users": 1000,
+      "dailyActive": 250,
+      "answersPerActiveUserPerDayMean": 23,
+      "dailyRequestsAll": 5750,
+      "monthlyRequestsAll": 172500,
+      "aiCostUsdMonth": 22.36,
+      "infraUsdMonth": 28,
+      "totalUsdMonth": 50.36,
+      "premiumUsers": 50,
+      "premiumRevenueEurMonth": 499.5,
+      "costPerCloudAnswerUsd": 0.000639,
+      "costPerPremiumUserUsdMonth": 0.44
+    },
+    {
+      "users": 5000,
+      "dailyActive": 1250,
+      "answersPerActiveUserPerDayMean": 23,
+      "dailyRequestsAll": 28750,
+      "monthlyRequestsAll": 862500,
+      "aiCostUsdMonth": 111.81,
+      "infraUsdMonth": 40,
+      "totalUsdMonth": 151.81,
+      "premiumUsers": 250,
+      "premiumRevenueEurMonth": 2497.5,
+      "costPerCloudAnswerUsd": 0.000639,
+      "costPerPremiumUserUsdMonth": 0.44
+    },
+    {
+      "users": 10000,
+      "dailyActive": 2500,
+      "answersPerActiveUserPerDayMean": 23,
+      "dailyRequestsAll": 57500,
+      "monthlyRequestsAll": 1725000,
+      "aiCostUsdMonth": 223.61,
+      "infraUsdMonth": 55,
+      "totalUsdMonth": 278.61,
+      "premiumUsers": 500,
+      "premiumRevenueEurMonth": 4995,
+      "costPerCloudAnswerUsd": 0.000639,
+      "costPerPremiumUserUsdMonth": 0.44
+    },
+    {
+      "users": 50000,
+      "dailyActive": 12500,
+      "answersPerActiveUserPerDayMean": 23,
+      "dailyRequestsAll": 287500,
+      "monthlyRequestsAll": 8625000,
+      "aiCostUsdMonth": 1118.05,
+      "infraUsdMonth": 175,
+      "totalUsdMonth": 1293.05,
+      "premiumUsers": 2500,
+      "premiumRevenueEurMonth": 24975,
+      "costPerCloudAnswerUsd": 0.000639,
+      "costPerPremiumUserUsdMonth": 0.44
+    },
+    {
+      "users": 100000,
+      "dailyActive": 25000,
+      "answersPerActiveUserPerDayMean": 23,
+      "dailyRequestsAll": 575000,
+      "monthlyRequestsAll": 17250000,
+      "aiCostUsdMonth": 2236.1,
+      "infraUsdMonth": 325,
+      "totalUsdMonth": 2561.1,
+      "premiumUsers": 5000,
+      "premiumRevenueEurMonth": 49950,
+      "costPerCloudAnswerUsd": 0.000639,
+      "costPerPremiumUserUsdMonth": 0.44
+    }
+  ]
+}

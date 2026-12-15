@@ -37,6 +37,7 @@ async function main(){
   const {QuotaManager}=require('./quota.cjs');
   const router=new Router({store,routes,dailyBudgetMicro,freeDailyBudgetMicro,maxRequestMicro,usageRecorder,policy:process.env.TALBY_ROUTING_POLICY?JSON.parse(process.env.TALBY_ROUTING_POLICY):undefined});
   router.quota=new QuotaManager();
+  router.cache=new (require('./answer-cache.cjs').AnswerCache)();
   if(live&&(!billing.configured()||!auth.configured()||!router.planOffers().premium.cloudAvailable))throw new Error('Live billing requires Google sign-in and a configured Premium cloud route.');
   if(live&&['dailyRequests','periodRequests','maxInput','maxOutput','budgetMicro'].some(key=>store.plans.premium[key]!==DEFAULT_PLANS.premium[key]))throw new Error('The live Premium policy must match the verified launch offer.');
   const server=createServer({store,auth,billing,router,stripe,webhookSecret,adminToken:process.env.TALBY_ADMIN_TOKEN,trustLoopbackProxy,previewBilling});
