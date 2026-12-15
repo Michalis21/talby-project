@@ -1,16 +1,16 @@
 # Talby release-readiness master register
 
-Single source of truth for release readiness. Re-scored 15 December 2026 against S8 click by sight. The CSV next to this file holds the same rows for sorting.
+Single source of truth for release readiness. Re-scored 15 December 2026 against A251 verified. The CSV next to this file holds the same rows for sorting.
 
-**399 items.** Verified: 270, Implemented: 85, In progress: 6, Not started: 5, Blocked: 33.
+**399 items.** Verified: 271, Implemented: 84, In progress: 6, Not started: 5, Blocked: 33.
 
-**Readiness score:** 83% overall, 88% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 28, of which Blocked 9 (owner or guardian actions).
+**Readiness score:** 83% overall, 88% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 27, of which Blocked 9 (owner or guardian actions).
 
-**Proven (Verified only):** 68% (270 of 399) overall, 78% (101 of 129) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 74% (270 of 364) overall, 86% (101 of 118) for P0.
+**Proven (Verified only):** 68% (271 of 399) overall, 79% (102 of 129) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 74% (271 of 364) overall, 86% (102 of 118) for P0.
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
-| P0 | 101 | 16 | 3 | 0 | 9 |
+| P0 | 102 | 15 | 3 | 0 | 9 |
 | P1 | 133 | 49 | 3 | 2 | 5 |
 | P2 | 36 | 20 | 0 | 3 | 19 |
 
@@ -18,9 +18,9 @@ Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **C
 
 Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.
 
-## Changes in this re-score (S8 click by sight)
+## Changes in this re-score (A251 verified)
 
-- CAT-A252: new → Implemented
+- CAT-A251: Implemented → Verified
 
 ## Next steps (handoff, 8 Dec 2026)
 
@@ -797,7 +797,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
-| CAT-A251 | "Open Notepad and type …", "Open Notepad, type "Shopping list" and press enter", "Mute notifications, open Word and set a timer for 25 minutes", "Open Spotify, then play some jazz", "Take a screenshot and save it to my desktop" and "Copy the text from this page into a new Word document" each run as one plan; typed text keeps its own "and", commas split only before a command, app lists stay app lists, the page goes to Word word for word with no AI | P0 | Implemented | src/core/key-press.cjs parseTypeCommand, plans.cjs clauses, screenshots.cjs SAVE_TO, browser-commands.cjs pageDocx, browser-source.cjs docx mode; tests/compound-commands.test.cjs |  | Windows smoke: screenshot lands on the Desktop; Notepad holds the exact typed words (Ctrl+A, Ctrl+C read-back) | Medium |
+| CAT-A251 | "Open Notepad and type …", "Open Notepad, type "Shopping list" and press enter", "Mute notifications, open Word and set a timer for 25 minutes", "Open Spotify, then play some jazz", "Take a screenshot and save it to my desktop" and "Copy the text from this page into a new Word document" each run as one plan; typed text keeps its own "and", commas split only before a command, app lists stay app lists, the page goes to Word word for word with no AI | P0 | Verified | Real app on a fresh Windows profile (native-smoke, 8cee315): “Take a screenshot and save it to my desktop” saved one real 1024×768 picture on the Desktop with no extra Ctrl+S step, and “Open Notepad and type …” left the exact typed words in Notepad (read back with Ctrl+A, Ctrl+C). The Word-from-page step is unit-tested only. |  | Windows smoke: screenshot lands on the Desktop; Notepad holds the exact typed words (Ctrl+A, Ctrl+C read-back) | Medium |
 
 ## Click by sight
 
