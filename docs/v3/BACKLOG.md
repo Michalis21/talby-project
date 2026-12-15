@@ -24,3 +24,9 @@ Before starting anything new, finish or explicitly park the open items. Morning 
 
 ## Done this session
 S7 compound commands (Verified), Tolby routines, price watch, Premium prices (Stripe test), quota manager, answer cache, Cerebras route, 7 cloud docs, platform layer + macOS CI.
+
+## Final phase (Mike 15 Dec 21:08)
+When the backlog above is done: run real, reproducible comparison tests and benchmarks vs competitors
+(ChatGPT, Claude, Gemini, Nixi, HeyClicky, Skydive). Wherever Talby loses or only ties, fix it creatively
+and re-run, until it wins every factor. Mark honestly any factor that cannot be measured without a Mac
+or Pro plan. Everything needing Mike goes in the 8:30 Athens morning report.
