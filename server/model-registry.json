@@ -1,7 +1,7 @@
 {
  "schema": 2,
- "version": "2026-11-28.3",
- "researchedAt": "2026-11-28",
+ "version": "2026-12-15.1",
+ "researchedAt": "2026-12-15",
  "currency": "USD",
  "priceUnit": "per million tokens",
  "activation": "Catalog only. No model runs until the operator adds it to TALBY_ROUTES with a server-side key and commercial authorization. Null means unverified, not free or unsupported. liveCallVerified stays false until a real call has been checked.",
@@ -153,16 +153,22 @@
    "freeTier": true,
    "freeTierTrainsOnInputs": null,
    "sensitiveContentAllowed": true,
-   "limits": "Open-weight model served by Groq for very low latency. Tool and JSON support on this host not verified for Talby. Free plan published base limits: 30 requests/min, 1,000/day, 8K tokens/min, 200K tokens/day; the account console is authoritative. Groq states it does not retain inference data by default but does not state a training policy for the free plan, so free-tier use is treated as possibly training and never gets private requests.",
-   "priceSource": "https://console.groq.com/docs/models",
+   "limits": "Free plan published limits on 2026-12-15 (console.groq.com/docs/rate-limits): 10 requests/min, 100 requests/day, 8K tokens/min, 200K tokens/day. These are far below the 30/1,000 recorded on 2026-11-28, so Groq's free plan can serve about 100 answers a day for the whole organization, not per user. The account console is authoritative. Groq does not state a training policy for the free plan, so free-tier use is treated as possibly training and never gets private requests.",
+   "priceSource": "https://console.groq.com/docs/rate-limits",
    "capabilitySource": "https://console.groq.com/docs/models",
    "privacySource": "https://console.groq.com/docs/your-data",
-   "verifiedAt": "2026-11-28",
+   "verifiedAt": "2026-12-15",
    "accessVerified": false,
    "liveCallVerified": false,
    "measuredQuality": null,
    "measuredLatencyMs": null,
-   "accountQuota": null
+   "accountQuota": null,
+   "rateLimits": {
+    "rpm": 10,
+    "rpd": 100,
+    "tpm": 8000,
+    "tpd": 200000
+   }
   },
   {
    "provider": "mistral",
@@ -623,6 +629,47 @@
    "capabilitySource": "https://www.alibabacloud.com/help/en/model-studio/qwen3-8-max",
    "privacySource": null,
    "verifiedAt": "2026-11-28",
+   "accessVerified": false,
+   "liveCallVerified": false,
+   "measuredQuality": null,
+   "measuredLatencyMs": null,
+   "accountQuota": null
+  },
+  {
+   "provider": "cerebras",
+   "model": "gpt-oss-120b",
+   "label": "GPT-OSS 120B on Cerebras",
+   "tier": "efficient",
+   "rank": 3,
+   "enabled": false,
+   "prices": {
+    "input": 0.35,
+    "output": 0.75,
+    "cachedInput": null
+   },
+   "contextWindow": 131072,
+   "maxOutput": 40000,
+   "capabilities": {
+    "text": true,
+    "streaming": true,
+    "tools": true,
+    "structured": true,
+    "vision": false,
+    "audio": false
+   },
+   "effortLevels": null,
+   "freeTier": false,
+   "freeTierTrainsOnInputs": null,
+   "sensitiveContentAllowed": true,
+   "limits": "Paid Developer tier (inference-docs.cerebras.ai, 2026-12-15): 1K requests/min, 500K input tokens/min, 1.5M total tokens/min, no daily token cap; 131K context, 40K output; about 3,000 tokens/s. The Free Trial tier (5 requests/min, 1M tokens/day, 65K context) is not treated as a production route: its commercial-use terms were not verified. Data-retention and training terms not verified, so private requests are not sent until they are.",
+   "rateLimits": {
+    "rpm": 1000,
+    "tpm": 1500000
+   },
+   "priceSource": "https://inference-docs.cerebras.ai/models/openai-oss",
+   "capabilitySource": "https://inference-docs.cerebras.ai/models/openai-oss",
+   "privacySource": null,
+   "verifiedAt": "2026-12-15",
    "accessVerified": false,
    "liveCallVerified": false,
    "measuredQuality": null,
