@@ -53,11 +53,15 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
       - name: Compile the helper
         run: |
           if [ -d desktop/macos-host ]; then
             swiftc -O -o /tmp/TalbyMacHost desktop/macos-host/*.swift
-            echo '{"id":"1","action":"ping"}' | /tmp/TalbyMacHost --once || true
+            echo '{"id":"1","action":"ping"}' | /tmp/TalbyMacHost --once
+            node scripts/mac-helper-smoke.cjs /tmp/TalbyMacHost
           else
             echo "No Swift helper yet"
           fi
