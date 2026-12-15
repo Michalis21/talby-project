@@ -825,12 +825,27 @@ function openIntelligence(){
   openModal('Intelligence',`<p class="intelligence-now" data-place="${now.place}"><span class="place-dot" aria-hidden="true"></span><span>${escapeHTML(now.text)}</span></p>${routeModePanel(a)}<p id="intelligence-error" class="inline-error" role="alert"></p><section class="usage-panel intelligence-usage-panel" aria-labelledby="usage-title"><h3 id="usage-title">Usage</h3><div id="intelligence-usage" aria-live="polite"><p class="usage-empty state-line" aria-busy="true">Loading usage…</p></div></section>${speedPanel()}${freePanel()}${enginePanel()}<details class="model-details"><summary>Cloud models Talby can use</summary>${list}</details>`);
   bindRouteMode($('intelligence-error'));bindFree();bindEngine();renderUsage();renderSpeed();
 }
+// The Premium offer to show: yearly first when Stripe offers it (the lower
+// monthly figure, with the full yearly amount stated beside it), in the
+// person's currency when the price carries it (USD for US locales).
+function premiumOffer(catalog,chosen){
+  if(!catalog?.available||!Number.isSafeInteger(catalog.amount))return null;
+  const yearRaw=catalog.offers?.year||(catalog.yearly?{amount:catalog.yearly.amount,currency:catalog.yearly.currency,tax:catalog.tax}:null);
+  const region=(navigator.language||'').split('-')[1]||'';
+  const pickIn=o=>{const usd=o.prices?.usd;return region==='US'&&usd?{amount:usd.amount,currency:'usd',tax:usd.tax}:{amount:o.amount,currency:o.currency,tax:o.tax||catalog.tax};};
+  const interval=yearRaw&&chosen!=='month'?'year':'month';
+  const base=pickIn(interval==='year'?yearRaw:(catalog.offers?.month||catalog));
+  const money=v=>new Intl.NumberFormat(undefined,{style:'currency',currency:base.currency}).format(v/100);
+  const saving=Number(catalog.yearlySavingPercent)||(yearRaw?Math.round(100*(1-yearRaw.amount/(12*catalog.amount))):0);
+  return {interval,hasYearly:!!yearRaw,saving,price:money(base.amount),perMonth:money(interval==='year'?Math.floor(base.amount/12):base.amount),tax:base.tax};
+}
 function account(){
   const a=state.account||{},u=a.usage;
   const testBilling=a.catalog?.test===true;
   const localDate=value=>new Date(value).toLocaleString([],{dateStyle:'medium',timeStyle:'short'});
   const count=value=>value.toLocaleString();
-  const price=a.catalog?.available?new Intl.NumberFormat(undefined,{style:'currency',currency:a.catalog.currency}).format(a.catalog.amount/100):null;
+  const offer=premiumOffer(a.catalog,state.billingInterval);
+  const price=offer?offer.price:null;
   const free=a.plans?.free,premium=a.plans?.premium;
   const localPanel=`<section class="usage-panel account-local-ai" aria-labelledby="local-ai-title">
     <h3 id="local-ai-title">On-device AI</h3>
@@ -851,15 +866,20 @@ function account(){
     const summary=a.signedIn?`<div class="account-summary"><span>${escapeHTML(a.email||'Your Talby account')}</span><b>${escapeHTML(u?.name||'Talby Free')}</b></div>`:'';
     const freeCloud=free?.cloudAvailable?`<li>Up to ${count(free.dailyRequests)} sponsored cloud requests per day, while shared capacity lasts</li>`:'';
     const premiumLimits=premium&&premium.cloudAvailable?`<li>Up to ${count(premium.periodRequests)} cloud requests per billing month and ${count(premium.dailyRequests)} per day</li>`:'';
-    const premiumPrice=price?`${escapeHTML(price)}<small> / month</small>`:a.signedIn?'Currently unavailable':'See price after sign-in';
-    const terms=price?`<p class="plan-fineprint">Renews monthly. ${escapeHTML(a.catalog.tax||'Taxes shown at checkout.')} ${testBilling?'Cancel at the end of the billing period.':'Cancel from your account. No automatic overage charges.'}</p>`:'';
+    const premiumPrice=price?`${escapeHTML(offer.perMonth)}<small> / month</small>`:a.signedIn?'Currently unavailable':'See price after sign-in';
+    const intervalPick=offer?.hasYearly?`<div class="plan-interval" role="radiogroup" aria-label="Billing period">
+        <button type="button" role="radio" class="plan-interval-option" data-interval="year" aria-checked="${offer.interval==='year'}">Yearly <span class="plan-save">Save ${offer.saving}%</span></button>
+        <button type="button" role="radio" class="plan-interval-option" data-interval="month" aria-checked="${offer.interval==='month'}">Monthly</button>
+      </div>`:'';
+    const billed=offer?(offer.interval==='year'?`${escapeHTML(offer.price)} billed once a year. Renews yearly.`:'Renews monthly.'):'';
+    const terms=price?`<p class="plan-fineprint">${billed} ${escapeHTML(offer.tax||'Taxes shown at checkout.')} ${testBilling?'Cancel at the end of the billing period.':'Cancel anytime from your account. No overage charges, ever.'}</p>`:'';
     const premiumDetails=testBilling
       ?'<li>Try hosted Checkout and verify the subscription here</li><li>Manage test payments and cancellation</li>'
-      :`<li>Everything in Free</li><li>Cloud AI for longer questions and answers</li>${premiumLimits}`;
+      :`<li>Everything in Free</li><li>Tolby, your scheduled agent: a morning brief, an evening wrap and watches on what matters</li><li>Cloud AI included, paid by Talby: no sign-in or keys</li><li>Deeper answers and research when you ask for them</li>${premiumLimits}`;
     const plans=`<div class="plan-grid">
       <article class="plan-card">${testBilling?'':'<span class="eyebrow">ON YOUR PC</span>'}<h3>Talby Free</h3><p class="plan-price">Free</p>
         <ul><li>Local voice, timers and quick actions</li><li>On-device AI without sign-in</li>${freeCloud}</ul></article>
-      <article class="plan-card premium">${testBilling?'':'<span class="eyebrow">MORE ROOM TO THINK</span>'}<h3>${testBilling?'Talby Premium test':'Talby Premium'}</h3><p class="plan-price">${premiumPrice}</p>
+      <article class="plan-card premium">${testBilling?'':'<span class="eyebrow">MORE ROOM TO THINK</span>'}<h3>${testBilling?'Talby Premium test':'Talby Premium'}</h3><p class="plan-price">${premiumPrice}</p>${intervalPick}
         <ul>${premiumDetails}</ul>${terms}</article>
       </div>`;
     const usage=u&&a.plans?.[u.plan]?.cloudAvailable!==false?`<div class="usage-panel"><b>${count(u.remaining)} of ${count(u.limit)} cloud requests left</b>
@@ -882,12 +902,19 @@ function account(){
   renderAccountDownload(state);
   const panelError=$('account-error');
   bindRouteMode(panelError);
-  for(const [id,action] of [['install-local','install-local'],['pause-local','pause-local'],['signin','signin'],['signout','signout'],['refresh-account','refresh'],['upgrade-plan','checkout'],['manage-plan','manage'],['export-account','export'],['delete-account','delete']]){
+  const pickInterval=value=>{state.billingInterval=value;account();document.querySelector(`.plan-interval-option[data-interval="${value}"]`)?.focus();};
+  for(const option of document.querySelectorAll('.plan-interval-option')){
+    option.tabIndex=option.getAttribute('aria-checked')==='true'?0:-1;
+    option.onclick=()=>pickInterval(option.dataset.interval);
+    // Radio-group keys: arrows move the choice, as screen-reader users expect.
+    option.onkeydown=event=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)){event.preventDefault();pickInterval(option.dataset.interval==='year'?'month':'year');}};
+  }
+  for(const [id,action] of [['install-local','install-local'],['pause-local','pause-local'],['signin','signin'],['signout','signout'],['refresh-account','refresh'],['upgrade-plan',premiumOffer(state.account?.catalog,state.billingInterval)?.interval==='year'?'checkout-year':'checkout'],['manage-plan','manage'],['export-account','export'],['delete-account','delete']]){
     const button=$(id);if(!button)continue;
     button.onclick=async()=>{
       if(button.disabled)return;
       const downloadAction=action==='install-local'||action==='pause-local';
-      const openingBilling=action==='checkout'||action==='manage';
+      const openingBilling=action==='checkout'||action==='checkout-year'||action==='manage';
       const label=button.textContent;
       if(!downloadAction)button.disabled=true;
       if(openingBilling)button.textContent='Opening Stripe…';

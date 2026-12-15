@@ -71,7 +71,7 @@ function createServer({store,auth,billing,router,stripe,webhookSecret,adminToken
       if(route==='GET /v1/account/export'){res.setHeader('Content-Disposition','attachment; filename="talby-account-export.json"');return send(200,store.exportAccount(user.id));}
       if(route==='POST /v1/account/delete'){const body=await read(req);if(body.confirm!=='DELETE MY TALBY ACCOUNT')fail(400,'confirm','Type DELETE MY TALBY ACCOUNT to confirm.');return send(200,store.deleteAccount(user.id));}
       if(route==='POST /v1/logout'){store.logout(bearer);return send(200,{ok:true});}
-      if(route==='POST /v1/checkout'){await read(req);return send(200,await billing.checkout(user));}
+      if(route==='POST /v1/checkout'){const body=await read(req);return send(200,await billing.checkout(user,{interval:body?.interval==='year'?'year':'month'}));}
       if(route==='POST /v1/portal'){await read(req);return send(200,await billing.portal(user));}
       if(route==='POST /v1/answer'){
         const data=await read(req),abort=new AbortController();res.on('close',()=>{if(!res.writableEnded)abort.abort();});

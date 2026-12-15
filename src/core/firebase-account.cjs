@@ -72,20 +72,20 @@ class FirebaseAccount extends Gateway {
     return account;
   }
 
-  async openBillingPreview(endpoint){
+  async openBillingPreview(endpoint,options={}){
     if(this.signing||this.signingOut||!this.session||!this.account?.catalog?.test||!this.account.catalog.available){
       throw new Error('Sign in and refresh your account to open Stripe test billing.');
     }
     const generation=this.accountGeneration;
     if(this.session.expiresAt<Date.now()+30000)await this.refresh();
     if(!this.session||this.signingOut||generation!==this.accountGeneration)throw new Error('Your account changed. Try again.');
-    const page=await this.billingPreview.hostedPage(endpoint,this.session.access);
+    const page=await this.billingPreview.hostedPage(endpoint,this.session.access,options);
     if(this.signing||this.signingOut||generation!==this.accountGeneration)throw new Error('Your account changed. Try again.');
     await this.open(page);
     return {opened:true};
   }
 
-  async checkout(){return this.billingPreview.enabled?this.openBillingPreview('checkout'):super.checkout();}
+  async checkout(interval='month'){return this.billingPreview.enabled?this.openBillingPreview('checkout',{interval}):super.checkout(interval);}
   async portal(){return this.billingPreview.enabled?this.openBillingPreview('portal'):super.portal();}
 
   async signIn(){

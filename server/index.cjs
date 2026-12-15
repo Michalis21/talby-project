@@ -15,13 +15,13 @@ async function main(){
   if(trustLoopbackProxy&&host!=='127.0.0.1')throw new Error('Trusted proxy mode requires a loopback-only gateway listener.');
   const routes=validateRoutes(resolveRoutes(JSON.parse(process.env.TALBY_ROUTES||'[]')),{strict:true});
   const preview=readPreviewSettings(process.env,{origin:origin.origin,host,port,routes,trustLoopbackProxy});
-  const {stripe,live,priceId,portalId,webhookSecret}=await verifyStripeConfiguration();
+  const {stripe,live,priceId,yearlyPriceId,portalId,webhookSecret}=await verifyStripeConfiguration();
   if(preview&&(!stripe||live||!webhookSecret))throw new Error('Configure verified Stripe test resources before enabling preview billing.');
   const data=path.resolve(process.env.TALBY_DATA||path.join(__dirname,'data'));fs.mkdirSync(data,{recursive:true,mode:0o700});const store=new Store(path.join(data,preview?'talby-billing-preview.sqlite':'talby.sqlite'),Date.now,process.env.TALBY_PLAN_POLICY?JSON.parse(process.env.TALBY_PLAN_POLICY):undefined);
   store.syncModelCatalog(validateCatalog(require('./model-registry.json')));
   const {createRemoteJWKSet,jwtVerify}=await import('jose'),jwks=createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'));
   const auth=new Auth({store,origin:origin.origin,clientId:process.env.GOOGLE_CLIENT_ID,clientSecret:process.env.GOOGLE_CLIENT_SECRET,verifyIdentity:async id=>{const {payload}=await jwtVerify(id,jwks,{issuer:['https://accounts.google.com','accounts.google.com'],audience:process.env.GOOGLE_CLIENT_ID,algorithms:['RS256'],maxTokenAge:'10m'});return payload;}});
-  const billing=new Billing({store,stripe,priceId,portalId,origin:origin.origin,live,preview:Boolean(preview)});
+  const billing=new Billing({store,stripe,priceId,yearlyPriceId,portalId,origin:origin.origin,live,preview:Boolean(preview)});
   const previewBilling=preview?createPreviewBilling({key:preview.key,verifyIdentity:createFirebaseVerifier({jwtVerify,createRemoteJWKSet},preview.projectId),store,billing}):null;
   const budget=Number(process.env.TALBY_DAILY_BUDGET_USD||(process.env.NODE_ENV==='production'&&routes.length?'0':'10'));
   const dailyBudgetMicro=Math.floor(budget*1000000);

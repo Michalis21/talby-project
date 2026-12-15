@@ -129,7 +129,7 @@ class Gateway extends EventEmitter {
     if(failure)throw new Error('Signed out on this device. Talby could not confirm server-side revocation.');
     return this.snapshot();
   }
-  async checkout(){const data=await this.authorized('/v1/checkout',{});await this.open(hostedURL(data.url,'payment'));return {opened:true};}
+  async checkout(interval='month'){const data=await this.authorized('/v1/checkout',{interval:interval==='year'?'year':'month'});await this.open(hostedURL(data.url,'payment'));return {opened:true};}
   // Account rights: a copy of what the service keeps, and permanent deletion that also clears this device's session.
   async exportAccount(){return this.authorized('/v1/account/export');}
   async deleteAccount(confirm){
