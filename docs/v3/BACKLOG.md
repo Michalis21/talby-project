@@ -30,3 +30,5 @@ When the backlog above is done: run real, reproducible comparison tests and benc
 (ChatGPT, Claude, Gemini, Nixi, HeyClicky, Skydive). Wherever Talby loses or only ties, fix it creatively
 and re-run, until it wins every factor. Mark honestly any factor that cannot be measured without a Mac
 or Pro plan. Everything needing Mike goes in the 8:30 Athens morning report.
+
+Morning report moved to 7:30 Athens (Mike 15 Dec 21:31). Do not stop after it; keep working the backlog and benchmarks.
