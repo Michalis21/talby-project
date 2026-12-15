@@ -62,10 +62,14 @@ func typeText(_ s: String) {
 }
 
 func screenshotPath(_ path: String) -> Bool {
-    guard let image = CGWindowListCreateImage(CGRect.infinite, .optionOnScreenOnly, kCGNullWindowID, .bestResolution) else { return false }
-    let rep = NSBitmapImageRep(cgImage: image)
-    guard let png = rep.representation(using: .png, properties: [:]) else { return false }
-    return (try? png.write(to: URL(fileURLWithPath: path))) != nil
+    // CGWindowListCreateImage is unavailable in current macOS SDKs; the system tool uses the same
+    // Screen Recording permission and returns a non-zero status when it is missing.
+    let task = Process()
+    task.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+    task.arguments = ["-x", "-t", "png", path]
+    do { try task.run() } catch { return false }
+    task.waitUntilExit()
+    return task.terminationStatus == 0 && FileManager.default.fileExists(atPath: path)
 }
 
 func ocr(_ path: String) -> [[String: Any]]? {
