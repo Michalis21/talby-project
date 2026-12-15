@@ -61,3 +61,25 @@ jobs:
           else
             echo "No Swift helper yet"
           fi
+
+  package:
+    name: Unsigned app bundle (macOS)
+    runs-on: macos-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '0'
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: Build the helper
+        run: node scripts/build-mac-host.cjs
+      - name: Build an unsigned .app
+        run: npx electron-builder --mac --dir --publish never
+      - name: Show the bundle
+        run: ls -la release/mac*/ || true

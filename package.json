@@ -31,7 +31,9 @@
     "voice-model": "python audio/install_model.py --destination .voice-model",
     "build:system-host": "node scripts/build-system-host.cjs",
     "release:keygen": "node scripts/release-update.cjs keygen",
-    "release:sign": "node scripts/release-update.cjs sign"
+    "release:sign": "node scripts/release-update.cjs sign",
+    "build:mac-host": "node scripts/build-mac-host.cjs",
+    "dist:mac": "electron-builder --mac dmg"
   },
   "devDependencies": {
     "@puppeteer/browsers": "3.2.6",
@@ -143,6 +145,28 @@
       "include": "scripts/nsis/installer.nsh"
     },
     "buildNumber": "4723",
-    "buildVersion": "1.0.0.4723"
+    "buildVersion": "1.0.0.4723",
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "category": "public.app-category.productivity",
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
+      "identity": null,
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Talby listens for your voice commands and dictation. Audio is processed on this Mac.",
+        "NSAppleEventsUsageDescription": "Talby can control apps when you ask it to.",
+        "NSScreenCaptureDescription": "Talby reads the screen only when you ask it to."
+      }
+    }
   }
 }
