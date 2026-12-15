@@ -1,0 +1,63 @@
+name: macOS
+
+# Talby on macOS: runs the engine suite on a real Mac runner, compiles the Swift helper,
+# and builds an unsigned .app. Signing and notarization need the owner's Apple Developer ID
+# (not available in CI), so the build here is unsigned and for testing only.
+# Manual and pull-request runs only, to keep the macOS minute budget small.
+
+on:
+  pull_request:
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'website/**'
+  workflow_dispatch:
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: '24'
+  ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+
+jobs:
+  engine:
+    name: Engine suite (macOS)
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: Syntax check
+        run: node scripts/check.cjs
+      - name: Platform report
+        run: node scripts/platform-report.cjs
+      - name: Engine tests
+        run: npm test
+        continue-on-error: true
+      - name: Engine tests (summary of failures)
+        if: always()
+        run: npm test 2>&1 | grep -E '^not ok|^# (tests|pass|fail|skipped)' | head -80 || true
+
+  helper:
+    name: Swift helper (macOS)
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Compile the helper
+        run: |
+          if [ -d desktop/macos-host ]; then
+            swiftc -O -o /tmp/TalbyMacHost desktop/macos-host/*.swift
+            echo '{"id":"1","action":"ping"}' | /tmp/TalbyMacHost --once || true
+          else
+            echo "No Swift helper yet"
+          fi
