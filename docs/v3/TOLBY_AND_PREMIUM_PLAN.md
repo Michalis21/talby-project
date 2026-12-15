@@ -1,4 +1,21 @@
-# Tolby as a scheduled agent, and Premium with cloud credits (plan for Mike's decision)
+# Tolby as a scheduled agent, and Premium with cloud credits
+
+**Decided 15 Dec 2026 (Mike):** Premium €9.99 / US$9.99 a month, €89.99 / US$89.99 a year, Talby-paid cloud AI capped at about €2.50 a user a month.
+
+## 0. Status (15 Dec 2026, evening)
+
+| Plan item | State | Evidence |
+|---|---|---|
+| A. Schedules: morning brief, evening wrap | Built | CAT-A246, Verified on Windows (native smoke 7008cf0) |
+| A. Catch-up when the PC was off at brief time | Built | tests/tolby-agent.test.cjs; brief says “late” |
+| B. Watches: page change (existed), price threshold | Built | CAT-A190 Verified, CAT-A249 (Windows smoke added) |
+| B. Watched pages in the brief | Built | composeBrief “Pages you watch” |
+| C. Cloud Tolby while the PC is off | Not built | Needs a server job and the person’s consent to keep data in the cloud; do not claim it |
+| D. Follow-ups on things you said you’d do | Built | CAT-A247, unit tests |
+| Prices in code, checkout for both intervals | Built | CAT-A248, tests/billing-offers.test.cjs; Stripe prices still to be created by the owner (PAY-002) |
+
+**Tolby vs ChatGPT dots, honestly:** dots runs in OpenAI’s cloud, so it works with the PC off and reaches connected cloud apps; Tolby needs Talby running (it catches up the same day) and reads only what is on the PC. Tolby wins on price (€9.99 vs US$20), privacy (nothing uploaded to build a brief), speed (the brief is built in milliseconds with no AI call), follow-ups from your own words, price thresholds, and “how I knew” on every line. Dots wins on email and cloud-app reach until Talby has mail connectors (B-1).
+
 
 15 December 2026, after Mike asked for Tolby "just like Dots, plus innovations", a richer Premium, and Talby-paid cloud credits. Plan only; nothing here is built yet.
 
