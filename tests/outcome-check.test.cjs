@@ -86,3 +86,13 @@ test('the bridge hands back the reading the person chose from, and main checks t
   assert.match(main,/checkOutcome\(\{before:r\.before,read:\(\)=>desktopBridge\.read\(r\.index,signal\)/);
   assert.doesNotMatch(main,/'Clicked control '\+r\.element\+'\. Read the window again to see what changed\.'/);
 });
+
+test('everyday side-by-side phrasings become a named split instead of an AI answer or a refusal',()=>{
+  const {previewRoute}=require('../src/core/request-routing.cjs');
+  for(const [text,left,right] of [['Open Word and Excel side by side','word','excel'],['Put Word and Excel side by side','word','excel'],['Word on the left and Chrome on the right','word','chrome'],['Show my Notepad and Chrome side by side','notepad','chrome']]){
+    const r=previewRoute(text,{messages:[],now:200000});
+    assert.equal(r.route,'clarification',text);assert.equal(r.kind,'desktop-split',text);
+    assert.deepEqual(r.requested,{left,right},text);
+  }
+  assert.notEqual(previewRoute('Salt and pepper side by side recipe',{messages:[],now:200000}).kind,'desktop-split');
+});
