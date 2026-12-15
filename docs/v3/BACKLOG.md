@@ -5,11 +5,11 @@ Before starting anything new, finish or explicitly park the open items. Morning 
 
 ## In progress
 1. macOS version (Mike 15 Dec 20:27): DONE so far: platform layer, macOS CI (1312/1337 engine tests pass, 0 fail), Swift helper (AX click, type, screenshot, Vision OCR proven on Mac runner), mac-bridge, unsigned Talby.app builds. OPEN: AX click proof via a fixture app, app launch smoke on Mac, route helper into click/screen actions via platform.cjs, 1024 px icon, mic/voice on Mac.
-2. Click by sight (CAT-A252): implemented, unit-tested; needs Windows proof (fixture button + smoke).
+2. PARKED (explicit): click by sight (CAT-A252) Windows proof; the existing desktop smoke needs foreground focus and a custom-drawn fixture button, risky to change unattended. Next attempt: new fixture + smoke in a separate CI step.
 
 ## Open, in priority order
 3. Tolby over ChatGPT "dots": cloud Tolby when PC is off (needs server deploy), email brief, watches (phase B), follow-ups (D).
-4. S10 speak-and-act (acts as you speak): plan carefully, high risk.
+4. PARKED (explicit): S10 speak-and-act; benefit unmeasurable without a Windows PC and mic; plan: prepare-only (no side effects) warm-up on stable live chip.
 5. S9/S11 from GOAL_SCORECARD.md.
 6. Cloud answers leftovers: research Together, Fireworks, DeepInfra, NVIDIA NIM, SambaNova, Hugging Face, startup programs; quality benchmark (needs keys); admin UI for quotas.
 7. CodeQL alert on server/providers.cjs line 64 (outbound request; fixed hosts from constant map): review and dismiss or restructure.
