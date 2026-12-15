@@ -1,3 +1,4 @@
+@property --reflect-shift{syntax:'<percentage>';inherits:false;initial-value:0%}
 /* Live words while the person speaks: one calm line that grows, new words fade in, the oldest fade out at
    the left edge, words that may still change are lighter, and a chip shows what Talby understood so far.
    Only opacity, transform and filter animate, so the graphics chip does the work. */
@@ -17,14 +18,15 @@
   @media (prefers-reduced-motion:no-preference){
     :where(html:not([data-surfaces=opaque],[data-contrast=strong],[data-motion=reduce])) .voice-reflection{
       position:absolute;inset:0;pointer-events:none;border-radius:inherit;
-      background:radial-gradient(ellipse 42% 2px at 26% 0%,#d1fff1,transparent),
-        radial-gradient(ellipse 48% 65% at 20% 118%,#43f0ae9c,transparent);
+      /* The light slides inside the pill (the gradient moves, not the box), so nothing spills past the window edge. */
+      background:radial-gradient(ellipse 42% 2px at calc(26% + var(--reflect-shift)) 0%,#d1fff1,transparent),
+        radial-gradient(ellipse 48% 65% at calc(20% + var(--reflect-shift)) 118%,#43f0ae9c,transparent);
       opacity:0;
-      transition:opacity 200ms ease-out,transform 340ms cubic-bezier(.22,.75,.22,1);
+      transition:opacity 200ms ease-out,--reflect-shift 340ms cubic-bezier(.22,.75,.22,1);
     }
     .desktop-pill[data-mode=listening] .pill-surface .voice-reflection{opacity:calc(.22 + var(--voice-light,0) * .78)}
-    .desktop-pill:is([data-mode=thinking],[data-mode=working]) .pill-surface .voice-reflection{opacity:.68;transform:translateX(26%)}
-    .desktop-pill[data-mode=responding] .pill-surface .voice-reflection{opacity:.32;transform:translateX(52%)}
+    .desktop-pill:is([data-mode=thinking],[data-mode=working]) .pill-surface .voice-reflection{opacity:.68;--reflect-shift:26%}
+    .desktop-pill[data-mode=responding] .pill-surface .voice-reflection{opacity:.32;--reflect-shift:52%}
   }
 }
 .pill-live-words>span.enter{animation:live-word-in .26s cubic-bezier(.2,.8,.2,1) both}
