@@ -119,3 +119,16 @@ test('main wires Tolby with saved settings, the briefing, and steps that run as 
   const map=fs.readFileSync(path.join(__dirname,'../docs/release/PRIVACY_AND_DATA_MAP.md'),'utf8');
   assert.match(map,/\| Tolby: what you might have missed/);
 });
+
+test('at suggest, the opening line can carry one thing Tolby noticed, never a task fact twice',()=>{
+  const {personalContext}=require('../src/core/personal-context.cjs');
+  const found=tolby.scan({now,disk:{drive:'C:',free:2e9,total:256e9},tasks:[{title:'Old',due:'2026-12-01',done:false}]});
+  const c=personalContext({now:t,tasks:[{title:'Old',due:'2026-12-01',done:false}],tolby:found});
+  const fact=c.facts.find(f=>f.kind==='tolby');
+  assert.ok(fact);assert.match(fact.line,/^Drive C: has only 2\.0 GB free/);
+  assert.equal(fact.hint,'“Free up space”');assert.match(fact.why,/^Tolby noticed this from free space Windows reports/);
+  assert.equal(c.facts.filter(f=>/Old/.test(f.line)).length,1,'the overdue task appears once, from the task facts');
+  assert.ok(!personalContext({now:t,tolby:[]}).facts.some(f=>f.kind==='tolby'));
+  const main=fs.readFileSync(path.join(__dirname,'../src/main.cjs'),'utf8');
+  assert.match(main,/if\(level!=='suggest'&&level!=='execute'\)return \[\];/,'observe and off never scan in the background');
+});

@@ -89,7 +89,7 @@ function installedStarters(apps){
   return out;
 }
 function clockOf(ms){const d=new Date(ms);return `${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`;}
-function personalContext({now=Date.now(),tasks=[],reminders=[],timers=[],chats=[],name='',shortcut='',native=true,forgotten=[],apps=[]}={}){
+function personalContext({now=Date.now(),tasks=[],reminders=[],timers=[],chats=[],name='',shortcut='',native=true,forgotten=[],apps=[],tolby=[]}={}){
   const forget=new Set(Array.isArray(forgotten)?forgotten:[]);
   const date=new Date(now),today=isoDay(date),hour=date.getHours();
   const t=openTasks(tasks,today),phrases=ownPhrases(chats,now).filter(p=>!forget.has('say:'+p.say.toLowerCase()));
@@ -103,6 +103,9 @@ function personalContext({now=Date.now(),tasks=[],reminders=[],timers=[],chats=[
   if(t.overdue.length)facts.push({kind:'overdue',line:t.overdue.length===1?`“${clip(t.overdue[0].title,40)}” was due ${weekday(t.overdue[0].due,today)}.`:`${plural(t.overdue.length,'task')} are past their due date.`,hint:`“Mark ${lower(clip(t.overdue[0].title,30))} done”`,why:'From your task list on this PC.'});
   if(t.today.length)facts.push({kind:'today',line:t.today.length===1?`“${clip(t.today[0].title,40)}” is due today.`:`${plural(t.today.length,'task')} are due today.`,hint:`“Mark ${lower(clip(t.today[0].title,30))} done”`,why:'From your task list on this PC.'});
   if(nextReminder){const mins=Math.max(1,Math.round((nextReminder.next-now)/60000));facts.push({kind:'reminder',line:`“${clip(nextReminder.text,36)}” comes up in ${mins<60?plural(mins,'minute'):plural(Math.round(mins/60),'hour')}.`,hint:'“Show my reminders”',why:'From your reminders on this PC.'});}
+  // Tolby at the suggest level or above (V3): one thing it noticed that the facts above don't already cover.
+  {const n=(Array.isArray(tolby)?tolby:[]).find(f=>f&&typeof f.text==='string'&&!/^(?:overdue|duplicate|stale)/.test(f.id||'')&&!forget.has('tolby:'+f.id));
+    if(n)facts.push({kind:'tolby',line:n.text,hint:n.say?`“${clip(n.say,40)}”`:'“What did I miss?”',why:'Tolby noticed this from '+String(n.why||'this PC.').replace(/^Your /,'your ').replace(/^(?:Free|File)/,m=>m.toLowerCase())});}
   if(!facts.length&&t.soon.length)facts.push({kind:'soon',line:`Next up: “${clip(t.soon[0].title,40)}”, due ${weekday(t.soon[0].due,today)}.`,hint:'“What’s on my list?”',why:'From your task list on this PC.'});
 
   // Message box hint: a real next step, else one of the person's own requests, else how to talk.

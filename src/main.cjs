@@ -123,7 +123,12 @@ const {DictationSession,cleanDictation,normalizeDictionary,describeResult,dictat
 const calendarStore=()=>calendarFile||=secureFile({file:path.join(app.getPath('userData'),'calendar-link.enc'),safeStorage,unavailable:'Secure storage is unavailable on this computer, so the calendar link was not saved.'});
 // What Tolby reads: only data Talby already holds, gathered on this PC. A slow calendar feed or
 // an unreadable folder is skipped, never waited on.
-let tolbyOffer=null;
+let tolbyOffer=null,tolbyCache=null,tolbyScanning=false;
+// At “suggest” or “act with your OK”, Tolby refreshes in the background every 15 minutes while
+// Talby runs, so the opening line can mention one thing it noticed. Observe and off never scan unasked.
+function tolbyNoticed(){const level=require('./core/tolby.cjs').normalizeLevel(db.settings.tolby);if(level!=='suggest'&&level!=='execute')return [];
+  if((!tolbyCache||Date.now()-tolbyCache.at>15*60000)&&!tolbyScanning){tolbyScanning=true;tolbySignals(AbortSignal.timeout(8000)).then(s=>{const dismissed=new Set(db.settings.tolbyDismissed||[]);tolbyCache={at:Date.now(),findings:require('./core/tolby.cjs').scan(s).filter(f=>!dismissed.has(f.id))};momentsCache=null;}).catch(()=>{tolbyCache={at:Date.now(),findings:[]};}).finally(()=>{tolbyScanning=false;});}
+  return tolbyCache?.findings||[];}
 async function tolbySignals(signal){
   const now=new Date();let events=[],calendarConnected=false,disk=null,downloads=null;
   try{const url=await calendarStore().read();if(url){calendarConnected=true;const text=calendarCache?.url===url&&Date.now()-calendarCache.at<120000?calendarCache.text:await fetchCalendarFeed(url,{fetch:(u,o)=>net.fetch(u,o),signal:AbortSignal.any([signal,AbortSignal.timeout(4000)])});calendarCache={url,text,at:Date.now()};events=calendarEventsBetween(parseICS(text),now.getTime()-3600000,now.getTime()+48*3600000);}}catch{}
@@ -233,7 +238,7 @@ function updateTray(m,shortcut){try{if(tray&&!tray.isDestroyed?.()){const state=
 function warmTrayIcon(){if(!trayIconWarm&&trayIconBase){const size=trayIconBase.getSize();trayIconWarm=nativeImage.createFromBitmap(require('./core/tray-tint.cjs').warmBitmap(trayIconBase.toBitmap()),{width:size.width,height:size.height});}return trayIconWarm||trayIconBase;}
 // What Talby can truthfully say about this person right now (src/core/personal-context.cjs), recomputed
 // at most once a minute or after a change, so the snapshot stays cheap with many conversations.
-function moments(){const now=Date.now(),key=Math.floor(now/60000)+'|'+savedVersion+'|'+db.timers.length;if(momentsCache?.key===key)return momentsCache.value;const memo=personalMemory?.peek(memoryScope()),value=require('./core/personal-context.cjs').personalContext({now,tasks:db.tasks,reminders:db.reminders,timers:db.timers,chats:db.chats,forgotten:db.settings.forgottenNotices||[],name:memo?.onboarding?.name||'',shortcut:shortcutBinding?shortcutBinding.replace('CommandOrControl','Ctrl').split('+').join(' + '):'',native:true,apps:(startIndex.entries||[]).map(e=>e.name)});momentsCache={key,value};return value;}
+function moments(){const now=Date.now(),key=Math.floor(now/60000)+'|'+savedVersion+'|'+db.timers.length;if(momentsCache?.key===key)return momentsCache.value;const memo=personalMemory?.peek(memoryScope()),value=require('./core/personal-context.cjs').personalContext({now,tasks:db.tasks,reminders:db.reminders,timers:db.timers,chats:db.chats,forgotten:db.settings.forgottenNotices||[],name:memo?.onboarding?.name||'',shortcut:shortcutBinding?shortcutBinding.replace('CommandOrControl','Ctrl').split('+').join(' + '):'',native:true,apps:(startIndex.entries||[]).map(e=>e.name),tolby:tolbyNoticed()});momentsCache={key,value};return value;}
 const saveTimers=next=>updateTimerRecords(db,next,{save,read:()=>JSON.parse(fs.readFileSync(dataPath(),'utf8')).timers});
 function currentChat(){return db.chats.find(c=>c.id===db.active);}
 function newChat(){const chat={id:randomUUID(),title:'New conversation',created:Date.now(),messages:[]};db.chats.unshift(chat);db.chats=db.chats.slice(0,100);db.active=chat.id;save();return chat;}
@@ -520,7 +525,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
     // Tolby (V3, core/tolby.cjs): notices what you might have missed, from what Talby already keeps on this PC.
     if(intent.type==='help'&&intent.topic&&intent.topic.startsWith('tolby-')){const tolby=require('./core/tolby.cjs');const level=tolby.normalizeLevel(db.settings.tolby);
       if(intent.topic==='tolby-about')return complete(tolby.ABOUT+' Right now it’s set to '+(level==='execute'?'act with your OK':level)+'.','answer');
-      if(intent.topic==='tolby-level'){persistField('settings',{...db.settings,tolby:intent.level});tolbyOffer=null;broadcast();return complete(tolby.LEVEL_TEXT[intent.level],'answer');}
+      if(intent.topic==='tolby-level'){persistField('settings',{...db.settings,tolby:intent.level});tolbyOffer=null;tolbyCache=null;momentsCache=null;broadcast();return complete(tolby.LEVEL_TEXT[intent.level],'answer');}
       if(intent.topic==='tolby-dismiss'){if(intent.which==='reset'){persistField('settings',{...db.settings,tolbyDismissed:[]});return complete('Tolby will show everything again.','answer');}
         const f=tolbyOffer&&Date.now()-tolbyOffer.at<tolby.OFFER_TTL?tolbyOffer.shown[intent.which-1]:null;if(!f)return complete('Ask “What did I miss?” first, then say “Tolby, forget number 1”.','answer');
         persistField('settings',{...db.settings,tolbyDismissed:[...(db.settings.tolbyDismissed||[]).filter(id=>id!==f.id),f.id].slice(-100)});return complete('Tolby won’t mention “'+f.text.slice(0,80)+'” again. Say “Tolby, forget what you dismissed” to undo this.','answer');}
