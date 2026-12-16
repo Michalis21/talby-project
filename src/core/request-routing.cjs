@@ -63,12 +63,12 @@ function musicSearch(text){
 
 const STOP=new Set('the a an to of on in my me for and or please can you i it is this that with at from do some'.split(' '));
 function nearestCommands(clean,limit=2){
-  const words=String(clean||'').toLowerCase().match(/[a-z]{3,}/g)?.filter(w=>!STOP.has(w))||[];
+  const words=String(clean||'').toLowerCase().match(/[a-z]{4,}/g)?.filter(w=>!STOP.has(w))||[];
   if(!words.length)return [];
   let list;try{list=require('../ui/commands.json');}catch{return [];}
   return list.map(c=>{const hay=new Set(((c.title+' '+c.example).toLowerCase().match(/[a-z]{3,}/g)||[]).filter(w=>!STOP.has(w)));
       const score=words.reduce((n,w)=>n+(hay.has(w)||w.length>=5&&[...hay].some(h=>h.length>=5&&(h.startsWith(w.slice(0,5))))?1:0),0);return {example:c.example,score};})
-    .filter(c=>c.score>=2||c.score===1&&words.length<=2).sort((a,b)=>b.score-a.score).slice(0,limit).map(c=>c.example);
+    .filter(c=>c.score>=2||c.score===1&&words.length===1).sort((a,b)=>b.score-a.score).slice(0,limit).map(c=>c.example);
 }
 
 // "email anna about lunch" / "send a message to george on whatsapp saying hi" become a drafting question for the AI.
@@ -88,7 +88,19 @@ function messageDraft(clean){
   return {type:'ai',text:prompt,fromWrite:true,draftOf:kind};
 }
 
-function interpretRequest(text,{messages=[],now=Date.now(),pending=false,preparedPlan,readClipboard}={}){
+// "Could you please open Notepad for me?" -> "open Notepad". Only used as a retry when the request as written was not understood.
+function stripPolite(text){
+  let t=String(text||'').trim();
+  for(let i=0;i<3;i++){
+    const before=t;
+    t=t.replace(/^(?:hey |hi |ok |okay )?(?:talby[,:]?\s+)?(?:(?:can|could|would|will) you(?: please)?|please|i(?:'d| would) like you to|i want you to|i need you to|go ahead and|just)[,\s]+/i,'')
+      .replace(/[\s,]*(?:please|pls|plz|thanks|thank you|for me|if you can|if you don'?t mind|right now|now)?[\s.!?]*$/i,'').trim();
+    if(t===before)break;
+  }
+  return t.length>=2&&t.length<=200?t:'';
+}
+
+function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,preparedPlan,readClipboard}={}){
   if(preparedPlan)return {type:'plan',steps:preparedPlan.map(validateAction)};
   // "No, I meant Discord" re-reads the previous request with the correction.
   const previous=[...messages].reverse().find(m=>m?.role==='user'&&typeof m.text==='string');
@@ -125,6 +137,8 @@ function interpretRequest(text,{messages=[],now=Date.now(),pending=false,prepare
     const spoken=normalizeRequest(text);
     const calculation=calculationRequest(text)||quickAnswer(text,{now:new Date(now)})||(spoken!==text.trim()?calculationRequest(spoken)||quickAnswer(spoken,{now:new Date(now)}):null);
     if(calculation)return calculation;
+    // Politeness and punctuation around a command ("snap this window left please", "organize my desktop?"): read the plain request.
+    {const plain=stripPolite(text);if(plain&&plain!==text.trim()){const again=interpretRequest(plain,{now,messages,pending,readClipboard});if(again&&!['ai','blocked'].includes(again.type))return again;}}
     // Typed typos ("opne chrome", "set a timmer"): accepted only when the corrected words become a real local action.
     {const fixed=fixTypos(text);if(fixed){const again=interpretRequest(fixed,{now});if(again&&!['ai','blocked','clarify','plan'].includes(again.type))return again;}}
     // Greeklish ("anoixe to spotify"): re-read in Greek, keeping only a real local action.
@@ -184,10 +198,24 @@ function interpretRequest(text,{messages=[],now=Date.now(),pending=false,prepare
   }
   if(explicitAction(text)){
     // Never a dead end (CAT-A268): the refusal names the closest things Talby can do right now.
-    const close=nearestCommands(clean);
+    // A web search always works, so it is always one of the options.
+    const close=[...nearestCommands(clean),...(clean.length>=4&&clean.length<=80?['Search the web for '+clean.replace(/[.!?]+$/,'')]:[])].slice(0,3);
     return blocked('unsupported-action','That action is not connected to a Talby tool yet.'+(close.length?' Closest things I can do: '+close.map(c=>'“'+c+'”').join(' or ')+'.':' Open Explore commands for the actions available on this PC.'));
   }
   return intent;
+}
+
+// A trailing "please", "thanks" or "?" is not part of a name or target: "switch to Word please" is "switch to Word",
+// "rename a.txt to b.txt?" is not a file called "b.txt?". A question stays a question for the AI, with its original words.
+function interpretRequest(text,options={}){
+  if(typeof text==='string'&&!options.preparedPlan){
+    const tail=/[\s,]*(?:please|pls|plz|thanks|thank you)?[\s.!?]*$/i.exec(text);
+    if(tail&&tail[0].trim()&&/[?!]|please|pls|plz|thanks|thank you/i.test(tail[0])){
+      const bare=text.slice(0,tail.index).trim();
+      if(bare.length>=2){const inner=interpretRequestCore(bare,options);if(inner.type!=='ai')return inner;}
+    }
+  }
+  return interpretRequestCore(text,options);
 }
 
 // Local text input is capped at 8 KB of question and history; longer requests suit cloud.

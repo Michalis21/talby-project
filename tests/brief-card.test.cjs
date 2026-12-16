@@ -16,4 +16,10 @@ test('Pip settles for the evening wrap and stays up for the morning brief, with 
   assert.equal(c.isEvening('Iggy’s evening wrap.\n• x'),true);
   assert.equal(c.isEvening('Tolby’s morning brief.\n• x'),false);
   assert.equal(c.isEvening('hello'),false);
+
+test('a refusal that names the closest working commands becomes one-tap chips',()=>{
+  const card=load();
+  const chips=card.tryChips('That action is not connected to a Talby tool yet. Closest things I can do: “Show my desktop” or “Take a screenshot”.');
+  assert.equal(JSON.stringify(chips.map(c=>c.say)),JSON.stringify(['Show my desktop','Take a screenshot']));
+  assert.equal(card.tryChips('Anything else').length,0);
 });

@@ -43,6 +43,11 @@ function parseFileCommand(clean){
   const image=parseImageCommand(t);if(image)return image;
   if(/^undo (?:the |my )?(?:last )?(?:file|folder) (?:change|action|operation)$|^undo that (?:file )?(?:change|move|rename|copy)$|^αναιρεσε (?:την )?(?:τελευταια )?αλλαγη (?:στα )?αρχει(?:α|ου)$/.test(s))return {type:'files',op:'undo'};
   // Recently changed files.
+  // "what files changed today", "which files did I change this week", "show files from today".
+  if((m=s.match(/^(?:what|which) (?:files|documents) (?:did i |have i |were |was |got )?(?:change|changed|edit|edited|modify|modified|save|saved|touch|touched)(?: (today|yesterday|this week|recently|lately))?[?]?$|^(?:show|list)(?: me)? (?:the |my )?(?:files|documents) from (today|yesterday|this week)[?]?$/))){
+    const when=m[1]||m[2]||'recently';
+    return {type:'files',op:'recent',...(when==='today'?{days:0}:when==='yesterday'?{days:1,only:true}:when==='this week'?{days:7}:{days:3})};
+  }
   if((m=s.match(/^(?:show|list|find)(?: me)? (?:the |my )?(?:files|documents) (?:i |that i |i've |i have )?(?:edited|changed|modified|worked on|saved)(?: (today|yesterday|this week|recently|lately|in the last (\d{1,2}) days))?(?: in (.{1,60}))?$|^(?:show|list)(?: me)? (?:my )?recent(?:ly (?:edited|changed|modified))? files(?: in (.{1,60}))?$/))){
     const when=m[1]||'recently',days=m[2]?Number(m[2]):null;const folder=m[3]||m[4];
     const range=days?{days}:when==='today'?{days:0}:when==='yesterday'?{days:1,only:true}:when==='this week'?{days:7}:{days:3};
@@ -108,7 +113,7 @@ function parseFileCommand(clean){
     if(/^(?:these|those)$/i.test(m[1]))return {type:'clarify',message:'Which folder are they in? Say, for example, “Number the photos in Holiday”.',clarification:{kind:'command'}};
     return {type:'files',op:'number',name:strip(m[2]),kind:/image|photo|picture/i.test(m[1])?'images':'all'};
   }
-  if((m=t.match(/^(?:organi[sz]e|sort|tidy up|arrange) (?:the |all the |my )?(?:documents|files)?(?: in)? ?(?:the |my )?(?:folder )?(.{1,60}?) by (?:file )?type$/i))||(m=t.match(/^(?:organi[sz]e|sort) (these|those) (?:documents|files) by (?:file )?type$/i))||(m=t.match(/^(?:ταξιν[οό]μησε|οργ[αά]νωσε) (?:τα αρχε[ιί]α )?(?:στον φ[αά]κελο |στο )?(.{1,60}?) (?:αν[αά]|κατ[αά]) τ[υύ]πο$/i))){
+  if((m=t.match(/^(?:organi[sz]e|sort|tidy up|tidy|clean up|clean out|arrange) (?:the |all the |my )?(?:documents|files)?(?: in)? ?(?:the |my )?(?:folder )?(.{1,60}?)(?: by (?:file )?type)?$/i))&&(/ by (?:file )?type$/i.test(t)||/^(?:downloads|desktop|documents|pictures)(?: folder)?$/i.test(strip(m[1])))||(m=t.match(/^(?:organi[sz]e|sort) (these|those) (?:documents|files) by (?:file )?type$/i))||(m=t.match(/^(?:ταξιν[οό]μησε|οργ[αά]νωσε) (?:τα αρχε[ιί]α )?(?:στον φ[αά]κελο |στο )?(.{1,60}?) (?:αν[αά]|κατ[αά]) τ[υύ]πο$/i))){
     if(!m[1]||/^(?:these|those)\b/i.test(m[1]))return {type:'clarify',message:'Which folder should I sort? Say, for example, “Sort Downloads by type”.',clarification:{kind:'command'}};
     return {type:'files',op:'sort',name:strip(m[1].replace(/^(?:documents|files) in /i,''))};
   }

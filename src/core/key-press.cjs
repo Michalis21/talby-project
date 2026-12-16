@@ -58,6 +58,15 @@ const NAMED=[
   [/^(?:bookmark|favou?rite) (?:this|the) (?:page|site|tab)$|^add (?:this|the) (?:page|site|tab) to (?:my )?(?:bookmarks|favou?rites)$/,{mods:['ctrl'],key:'d'},'Bookmark this page'],
   [/^(?:open )?(?:an? )?(?:new )?(?:incognito|private|inprivate)(?: browsing)? (?:window|tab|mode)$|^go incognito$|^(?:start|turn on) (?:incognito|private browsing)(?: mode)?$/,{mods:['ctrl','shift'],key:'n'},'New private window'],
   [/^paste (?:it |this |that )?(?:as |in )?(?:plain|unformatted|clean) text$|^paste (?:it |this |that )?without (?:the )?formatting$/,{mods:['ctrl','shift'],key:'v'},'Paste as plain text'],
+  // Browser tabs and pages: the same shortcuts every browser has. Clearing history only opens the dialog; nothing is deleted.
+  [/^(?:go to |switch to |move to |show |open )?(?:the )?next tab$/,{mods:['ctrl'],key:'tab'},'Next tab'],
+  [/^(?:go to |switch to |move to |show |open )?(?:the )?(?:previous|prior|last used) tab$|^(?:go|switch|move) back a tab$/,{mods:['ctrl','shift'],key:'tab'},'Previous tab'],
+  [/^(?:open |make |start )?(?:a |another )?new tab (?:in|on) (?:chrome|the browser|my browser|edge|firefox)$/,{mods:['ctrl'],key:'t'},'New tab'],
+  [/^(?:show|open|bring up)(?: me)?(?: my| the)? (?:browsing |browser |chrome )?history(?: page)?$/,{mods:['ctrl'],key:'h'},'Open history'],
+  [/^(?:clear|delete|erase|wipe) (?:my |the )?(?:browsing |browser |chrome )?history$/,{mods:['ctrl','shift'],key:'delete'},'Clear browsing data (a dialog opens; nothing is deleted until you confirm)'],
+  [/^(?:show|open|bring up)(?: me)?(?: my| the)? downloads (?:page|list)$|^(?:show|open|bring up)(?: me)?(?: my| the)? (?:chrome |browser )?downloads in (?:chrome|the browser)$/,{mods:['ctrl'],key:'j'},'Open downloads'],
+  [/^(?:go to|switch to|open|show) (?:the )?tab (?:number )?([1-8])$|^(?:go to|switch to) (?:the )?(first|second|third|fourth|fifth|sixth|seventh|eighth) tab$/,'tabn',null],
+  [/^(?:go to|switch to|jump to) (?:the )?last tab$/,{mods:['ctrl'],key:'9'},'Last tab'],
   [/^page (up|down)$/,null,null],
 ];
 
@@ -88,6 +97,7 @@ function parseKeyCommand(input){
   }
   for(const [re,combo] of NAMED){
     if((m=s.match(re))){
+      if(combo==='tabn'){const n=m[1]||({first:1,second:2,third:3,fourth:4,fifth:5,sixth:6,seventh:7,eighth:8})[m[2]];return {type:'keys',combo:'ctrl+'+n,repeat:1};}
       if(!combo)return {type:'keys',combo:'page '+m[1],repeat:1};
       return {type:'keys',combo:comboName(combo),repeat:1};
     }

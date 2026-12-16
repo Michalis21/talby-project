@@ -591,3 +591,29 @@ html[data-motion="reduce"] body.pill-page .pill-processing::after { animation: n
 
 /* The chosen route option has a tinted fill; its description keeps 4.5:1 there (axe colour-contrast, screen tour). */
 #modal .route-option:has(input:checked) small{color:var(--oi-text-2)}
+
+/* News stories: one card per story, outlet avatar tinted from its name, a green check when several outlets agree. */
+:root body.nocturne-app .message-text.rich ol.stories { list-style: none; padding: 0; display: grid; gap: 8px; margin-top: .9em; }
+:root body.nocturne-app .message-text.rich ol.stories li.story { margin: 0; display: grid; grid-template-columns: 34px 1fr; gap: 12px; align-items: start; padding: 12px 14px; border: 1px solid var(--oi-border); border-radius: var(--oi-r-md); background: var(--oi-surface-raised); transition: transform var(--oi-fast) var(--oi-ease), border-color var(--oi-fast) var(--oi-ease), box-shadow var(--oi-fast) var(--oi-ease); }
+:root body.nocturne-app .message-text.rich ol.stories li.story:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--oi-accent) 45%, var(--oi-border)); box-shadow: 0 6px 18px -10px color-mix(in srgb, var(--oi-accent) 55%, transparent); }
+.story-avatar { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font: 650 14px/1 var(--oi-sans, system-ui); color: hsl(var(--hue) 45% 28%); background: hsl(var(--hue) 60% 90%); }
+.story-body { display: grid; gap: 4px; min-width: 0; }
+.rich a.story-title { text-decoration: none; font-weight: 600; line-height: 1.32; color: var(--oi-text); }
+.rich a.story-title:hover { color: var(--oi-accent); text-decoration: underline; }
+.story-meta { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: .82em; color: var(--oi-text-muted); }
+.story-outlet { font-weight: 600; color: var(--oi-text-2); }
+.story-check { padding: 1px 8px; border-radius: 999px; color: var(--oi-success); background: color-mix(in srgb, var(--oi-success) 12%, transparent); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { :root body.nocturne-app .message-text.rich ol.stories li.story { transition: none; } :root body.nocturne-app .message-text.rich ol.stories li.story:hover { transform: none; } }
+
+.try-card { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.try-lead { font-size: .78em; letter-spacing: .04em; text-transform: uppercase; opacity: .55; }
+
+/* Settings map, crafted: one calm row that never wraps, fades at the edge, follows your scroll. */
+:root body.nocturne-app #modal .settings-map {
+  flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity;
+  box-shadow: 0 -30px 0 var(--shore-white, var(--oi-surface));
+}
+:root body.nocturne-app #modal .settings-map::-webkit-scrollbar { display: none; }
+:root body.nocturne-app #modal .settings-map button { white-space: nowrap; scroll-snap-align: start; transition: background-color 160ms, color 160ms; }
+:root body.nocturne-app #modal .settings-map button[aria-current="true"] { box-shadow: inset 0 -2px 0 var(--oi-accent, currentColor); }
+@media (prefers-reduced-motion: reduce) { :root body.nocturne-app #modal .settings-map button { transition: none; } }

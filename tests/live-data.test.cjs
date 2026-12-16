@@ -6,7 +6,6 @@ const {validatePlanStep}=require('../src/core/intent.cjs');
 
 // These answers change by the hour; an on-device model would answer them from old training data.
 const CASES={
-  "What's the news?":'news today',"today's headlines":'news today','latest news about Apple':'apple news',
   'bitcoin price':'bitcoin price',"what's the price of gold":'gold price','stock price of Apple':'apple stock price','Tesla stock price':'tesla stock price','how is the stock market doing':'stock market today',
   'convert 100 dollars to euros':'100 USD to EUR','how much is 50 euros in pounds':'50 EUR to GBP','exchange rate euro to dollar':'EUR to USD','what is 1,000 yen in dollars':'1000 JPY to USD',
   'who won the game last night':'who won game yesterday',"what's the score":'live scores','did the Yankees win':'yankees score',

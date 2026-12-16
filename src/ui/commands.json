@@ -64,6 +64,14 @@
     "offline": true
   },
   {
+    "id": "news",
+    "title": "Latest news on a topic",
+    "example": "What’s the latest on OpenAI?",
+    "greek": "Τι νέα υπάρχουν για την OpenAI;",
+    "permission": "Send the topic to Google News",
+    "offline": false
+  },
+  {
     "id": "keys",
     "title": "Press keys and scroll",
     "example": "Scroll down",

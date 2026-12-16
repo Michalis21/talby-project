@@ -36,6 +36,7 @@ function chipFor(action){
     case 'address':return {icon:'open',label:'Go to '+cap(action.host,24)};
     case 'screenshot':return {icon:'capture',label:action.target==='window'?'Screenshot · window':'Screenshot'};
     case 'window':return {icon:'window',label:(WINDOW[action.op]||'Window')+(action.app&&action.app!=='this'?' '+cap(title(action.app),18):'')};
+    case 'news':return {icon:'search',label:action.topic?'News: '+action.topic:'Top news'};
     case 'start-menu':return {icon:'window',label:'Start menu'};
     case 'show-desktop':return {icon:'window',label:'Show desktop'};
     case 'task':return {icon:'list',label:action.op==='add'&&action.title?'Add “'+cap(action.title,20)+'”':'Your list'};

@@ -200,3 +200,12 @@ test('one failed window look while the browser starts does not end the check ear
   const original=apps.packet;apps.packet=async request=>request.action==='probe-app'&&looks.length?looks.shift()():original(request);
   assert.deepEqual(await apps.open(prepared),{existing:false,verified:true});
 });
+
+test('after another step closed a window, the earlier look at the app is not reused (restart an app)',async()=>{
+  // prepare() saw Notepad open; a step then closed it; open() must look again and launch it, not say "already open".
+  const {apps,sent}=setup([true,false,true],{standalone:true});
+  const prepared=await apps.prepare('notepad');
+  apps.noteWindowChange();
+  const opened=await apps.open(prepared);
+  assert.equal(opened.existing,false);
+});

@@ -14,5 +14,10 @@ window.TalbyBriefCard=(function(){
     chips.push({icon:'hush',label:'Not useful',say:'That wasn’t useful',quiet:true});
     return chips.slice(0,4);
   }
-  return {isBrief,isEvening,chipsFor};
+  // "Closest things I can do: “A” or “B”." under a refusal: one tap says the nearest command that works (never a dead end).
+  function tryChips(text){
+    const m=/Closest things I can do: ([^\n]+?)\.?$/m.exec(String(text||''));
+    return m?[...m[1].matchAll(/“([^”]{2,80})”/g)].map(x=>({label:x[1],say:x[1]})).slice(0,3):[];
+  }
+  return {isBrief,isEvening,chipsFor,tryChips};
 })();

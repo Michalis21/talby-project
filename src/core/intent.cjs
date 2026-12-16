@@ -9,6 +9,7 @@ const {parseNotesCommand,validateNotesStep}=require('./quick-notes.cjs');
 const {parseSiteFind,validateSiteFindStep,parseBookmarkSearch,validateBookmarkSearchStep}=require('./site-finder.cjs');
 const {parseHistorySearch,validateHistorySearchStep}=require('./browser-history.cjs');
 const {parseResearchCommand,validateResearchStep}=require('./research.cjs');
+const {parseNewsCommand,validateNewsStep}=require('./news.cjs');
 const {parseDefineCommand,validateDefineStep}=require('./definitions.cjs');
 const {parseFileCommand,validateFileStep}=require('./file-operations.cjs');
 const {parseDocumentAsk,validateDocumentAsk}=require('./document-ask.cjs');
@@ -168,13 +169,30 @@ function parseReminder(clean) {
 }
 // An alarm is a labelled timer: "in 20 minutes" counts down, "for 7 am" rings at the next 07:00
 // (parseClockAlarm). Anything else asks again instead of guessing.
+// Spoken clock times: "six thirty" -> "6:30", "half past seven" -> "7:30", "quarter to seven" -> "6:45", "eight o'clock" -> "8".
+const HOUR_WORDS={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12};
+const MINUTE_WORDS={'fifty five':55,'fifty':50,'forty five':45,'forty':40,'thirty five':35,'thirty':30,'twenty five':25,'twenty':20,'fifteen':15,'ten':10,'oh five':5,'oh ten':10,'oh one':1,'oh two':2,'oh three':3,'oh four':4,'oh six':6,'oh seven':7,'oh eight':8,'oh nine':9};
+// "six thirty" would otherwise be added up as a duration (36): read hour + minute words as a clock first.
+function clockWords(text){
+  const minute=Object.keys(MINUTE_WORDS).sort((a,b)=>b.length-a.length).join('|').replace(/ /g,'[ -]');
+  return String(text).replace(new RegExp(`\\b(${Object.keys(HOUR_WORDS).join('|')}) (${minute})(?! ?(?:minutes?|mins?|hours?|hrs?|seconds?|secs?|days?|weeks?|percent|%))\\b`,'gi'),
+    (_m,h,mm)=>HOUR_WORDS[h.toLowerCase()]+':'+String(MINUTE_WORDS[mm.toLowerCase().replace(/-/g,' ')]).padStart(2,'0'));
+}
+function spokenClock(text){
+  return String(text)
+    .replace(/\b(?:half past|half after) (\d{1,2})\b/g,'$1:30')
+    .replace(/\bquarter (?:past|after) (\d{1,2})\b/g,'$1:15')
+    .replace(/\bquarter (?:to|till|before) (\d{1,2})\b/g,(_m,h)=>((Number(h)+10)%12+1)+':45')
+    .replace(/\b(\d{1,2}) o'?clock\b/g,'$1')
+    .replace(/\b(\d{1,2}) (\d{2})(?= ?(?:am|pm|a\.m\.|p\.m\.|in the (?:morning|evening|afternoon)|tonight|tomorrow|$))/g,(m,h,mm)=>Number(h)<=24&&Number(mm)<60?h+':'+mm:m);
+}
 function parseAlarm(rest,greek){
   const relative=rest.match(/^(?:in|for|after|σε|για|μετα απο)\s+(.+)$/u);
   if(relative){
     const timer=parseIntent('Set a timer for '+relative[1]);
     if(timer.type==='timer')return {...timer,label:greek?'Ξυπνητήρι':'Alarm'};
   }
-  const clock=parseClockAlarm(durationNumbers(rest),greek);if(clock)return clock;
+  const clock=parseClockAlarm(spokenClock(durationNumbers(clockWords(rest))),greek);if(clock)return clock;
   return {type:'clarify',message:greek?'Πότε να χτυπήσει; Πες «Βάλε ξυπνητήρι στις 7 το πρωί» ή «σε 20 λεπτά».':
     'When should it ring? Say “Set an alarm for 7 AM” or “Set an alarm in 20 minutes”.',clarification:{kind:'timer',slots:{alarm:true}}};
 }
@@ -246,6 +264,7 @@ function parseIntentOnce(raw) {
   const capturedOpen=clean.match(/^(?:hey|hi)\s+toby[, :]\s*(open (?:spotify|(?:google )?chrome|notepad|calculator)[.!?]*)$/i);
   if(capturedOpen)clean=capturedOpen[1];
   // "Go to the top" is scrolling, not an app called Top.
+  {const t=/^(?:go to|switch to|jump to) (?:the )?(?:(?:first|second|third|fourth|fifth|sixth|seventh|eighth|last) tab|tab (?:number )?\d)[.!]?$/i.exec(raw.trim().replace(/^(?:hey |ok |okay )?talby[,!]?\s*/i,'').replace(/\s+please$/i,''));if(t){const k=parseKeyCommand(t[0].toLowerCase().replace(/[.!]$/,''));if(k)return validateKeyStep(k);}}
   {const k=/^(?:go to|jump to|scroll to) (?:the )?(?:top|bottom|start|beginning|end)(?: of (?:the|this) page)?[.!]?$/i.test(raw.trim().replace(/^(?:hey |ok |okay )?talby[,!]?\s*/i,'').replace(/\s+please$/i,''))?parseKeyCommand('go to the '+(/bottom|end/i.test(raw)?'bottom':'top')):null;if(k)return validateKeyStep(k);}
   const desktopCommand=parseDesktopCommand(clean);if(desktopCommand)return desktopCommand.type==='clarify'?desktopCommand:validateDesktopStep(desktopCommand);
   // "Add Kubernetes to my dictionary": the spelling is kept exactly as written.
@@ -277,6 +296,8 @@ function parseIntentOnce(raw) {
   {const lost=require('./lost-found.cjs').parseLostFound(clean);if(lost)return lost;}
   {const week=require('./week-recap.cjs').parseWeek(clean);if(week)return week;}
   {const note=require('./screen-note.cjs').parseNote(clean);if(note)return note;}
+  {const sa=require('./screen-ask.cjs').parseScreenAsk(clean);if(sa)return sa;}
+  {const gs=require('./control-guide.cjs').parseGuideSpeed(clean);if(gs)return gs;}
   if(require('./teach.cjs').isPickUp(clean))return {type:'help',topic:'pick-up'};
   // Email glance (T7): connect with an app password, then "Any unread email?".
   {const mail=require('./imap-mail.cjs').parseMail(clean);if(mail)return mail;}
@@ -335,6 +356,7 @@ function parseIntentOnce(raw) {
   // "Define ephemeral", "What does ubiquitous mean?": an instant dictionary answer.
   const define=parseDefineCommand(clean);if(define)return define;
   // "Research …", "Check whether …": a cited brief from public sources.
+  const news=parseNewsCommand(s,clean);if(news)return validateNewsStep(news);
   const research=parseResearchCommand(s,clean);if(research)return research.type==='clarify'?research:validateResearchStep(research);
   const shot=parseScreenshotCommand(s);if(shot)return validateScreenshotStep(shot);
   // Tasks, repeating reminders, snippets and "repeat that" (before one-off reminders and notes).
@@ -399,7 +421,7 @@ function parseIntentOnce(raw) {
   // "In ten minutes remind me to call mom": the duration first, as people often say it.
   const durationFirst=clean.match(/^in\s+(.{1,40}?),?\s+remind me\s+(?:to|about)\s+(.{1,200})$/i);
   if(durationFirst){const timer=parseIntent('Remind me in '+durationFirst[1]+' to '+durationFirst[2]);if(timer.type==='timer')return timer;}
-  if (/^remind me\b|^(?:υπεν)?θυμισε(?:\s|$)/u.test(s)) return parseClockReminder(durationNumbers(s),new Date(),clean) || parseReminder(clean);
+  if (/^remind me\b|^(?:υπεν)?θυμισε(?:\s|$)/u.test(s)) return parseClockReminder(spokenClock(durationNumbers(clockWords(s))),new Date(),clean) || parseReminder(clean);
   const alarm=s.match(/^(?:(?:set|start|create|make|give|put|βαλε|ορισε|φτιαξε|κανε)(?: me| μου)?\s+)?(?:(?:an?|the|my|ενα|το)\s+)?(alarm|ξυπνητηρι)(?:\s+(.*))?$/);
   if(alarm)return parseAlarm(alarm[2]||'',alarm[1]==='ξυπνητηρι');
   // An alarm time that could not be read asks again instead of guessing.
@@ -466,6 +488,7 @@ function validatePlanStep(step) {
   const historyStep=validateHistorySearchStep(step);if(historyStep)return historyStep;
   const bookmarkStep=validateBookmarkSearchStep(step);if(bookmarkStep)return bookmarkStep;
   const researchStep=validateResearchStep(step);if(researchStep)return researchStep;
+  const newsStep=validateNewsStep(step);if(newsStep)return newsStep;
   const streamsStep=validateWorkstreams(step);if(streamsStep)return streamsStep;
   const defineStep=validateDefineStep(step);if(defineStep)return defineStep;
   const fileStep=validateFileStep(step);if(fileStep)return fileStep;

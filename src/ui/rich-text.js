@@ -37,12 +37,35 @@
   }
   // Plain sentences stay a single text node, so short answers and streaming stay cheap.
   function isPlain(value){const text=String(value||'');return !/\n/u.test(text)&&!/\*\*[^*\n]+\*\*/u.test(text)&&!/\[[^\]\n]+\]\(https?:\/\//u.test(text)&&!BULLET.test(text)&&!NUMBER.test(text);}
+  // News stories ("[Headline](link) — Outlet · 1 h ago · ✓ 3 outlets") become cards: outlet avatar, headline, time and a
+  // ✓ badge when several outlets agree. Any list that is not entirely stories stays a plain list.
+  const STORY=/^\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\) — (.+)$/u;
+  function hue(name){let h=0;for(const c of String(name))h=(h*31+c.codePointAt(0))%360;return h;}
+  function storyList(doc,fragment,block){
+    const rows=block.items.map(item=>item.match(STORY));
+    if(rows.length<2||rows.some(row=>!row||!safeLink(row[2])))return false;
+    const list=doc.createElement('ol');list.className='stories';
+    for(const [,title,url,meta] of rows){
+      const [outlet='',...rest]=meta.split(' · '),badge=rest.find(x=>x.startsWith('✓')),time=rest.find(x=>!x.startsWith('✓'))||'';
+      const li=doc.createElement('li');li.className='story';
+      const avatar=doc.createElement('span');avatar.className='story-avatar';avatar.setAttribute('aria-hidden','true');avatar.textContent=(outlet.trim()[0]||'•').toUpperCase();avatar.style?.setProperty('--hue',String(hue(outlet)));
+      const body=doc.createElement('span');body.className='story-body';
+      const a=doc.createElement('a');a.className='story-title';a.href=safeLink(url);a.textContent=title;a.rel='noreferrer noopener';a.dataset.external='true';a.title=new URL(a.href).hostname.replace(/^www\./,'');
+      const line=doc.createElement('span');line.className='story-meta';
+      const o=doc.createElement('span');o.className='story-outlet';o.textContent=outlet;line.append(o);
+      if(time){const t=doc.createElement('span');t.className='story-time';t.textContent=time;line.append(t);}
+      if(badge){const b=doc.createElement('span');b.className='story-check';b.textContent=badge;b.title='Several outlets report this story';line.append(b);}
+      body.append(a,line);li.append(avatar,body);list.append(li);
+    }
+    fragment.append(list);return true;
+  }
   function render(element,value){
     const doc=element.ownerDocument;
     if(isPlain(value)){if(element.childElementCount||element.textContent!==String(value||''))element.textContent=String(value||'');element.classList.remove('rich');return;}
     const fragment=doc.createDocumentFragment();
     for(const block of blocks(value)){
       if(block.type==='p'){const p=doc.createElement('p');block.lines.forEach((line,i)=>{if(i)p.append(doc.createElement('br'));inline(doc,p,line);});fragment.append(p);continue;}
+      if(block.type==='ol'&&storyList(doc,fragment,block))continue;
       const list=doc.createElement(block.type);if(block.type==='ol'&&block.start!==1)list.start=block.start;
       for(const item of block.items){const li=doc.createElement('li');inline(doc,li,item);list.append(li);}
       fragment.append(list);

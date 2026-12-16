@@ -44,13 +44,25 @@ function updateWelcomePreferences(onboarding){
 }
 // Every line on the opening screen comes from next.moments (src/core/personal-context.cjs): what is
 // true about this person on this PC right now, or nothing. No stock openers, no "Type your message".
+const DISCOVER=[
+  {say:'What’s the latest on OpenAI?',result:'Headlines from several outlets, with a ✓ when they agree.'},
+  {say:'Read my screen',result:'The words in the window in front, read on this PC.'},
+  {say:'What files changed today?',result:'Your connected folders, newest first.'},
+  {say:'Remind me tomorrow to call mom',result:'Rings at 9 AM unless you say another time.'},
+  {say:'Open the Start menu',result:'One Windows key press, no mouse.'},
+  {say:'Clean up my downloads',result:'A preview first. Nothing moves until you say go ahead.'},
+  {say:'Split my screen between Chrome and Notepad',result:'Both windows move, and Windows confirms where.'}];
 function renderOwnSays(says,starters){
   const list=document.querySelector('.welcome-says'),title=$('welcome-say-title');if(!list)return;
   const mine=Array.isArray(says)&&says.length>=2,own=mine?says:Array.isArray(starters)&&starters.length>=2?starters:null,key=own?JSON.stringify(own.map(x=>[x.say,x.result])):'defaults';
   if(list.dataset.says===key)return;
   if(!list.dataset.defaults)list.dataset.defaults=list.innerHTML;
   list.dataset.says=key;setText(title,mine?'Your usual':'Try saying');
-  if(!own){list.innerHTML=list.dataset.defaults;}
+  if(!own){list.innerHTML=list.dataset.defaults;
+    // The third line rotates daily through things people rarely find on their own, so the opening screen keeps teaching.
+    const third=list.querySelectorAll('.welcome-say')[2];
+    if(third){const day=Math.floor(Date.now()/864e5),pick=DISCOVER[day%DISCOVER.length];
+      third.dataset.say=pick.say;third.querySelector('.welcome-say-words').textContent=`“${pick.say}”`;third.querySelector('.welcome-say-result').textContent=pick.result;}}
   else list.replaceChildren(...own.map(item=>{
     const li=document.createElement('li'),button=document.createElement('button'),words=document.createElement('span'),result=document.createElement('span');
     button.type='button';button.className='welcome-say';button.dataset.say=item.say;button.title=item.why||'';
@@ -153,6 +165,13 @@ function updateMessageRow(row,message){
     if(window.TalbyPip){const span=document.createElement('span');span.setAttribute('aria-hidden','true');span.innerHTML=window.TalbyPip.svg(window.TalbyBriefCard.isEvening(message.text)?'sleep':'found',state?.tolby?.tone||'sand');card.append(span);}
     for(const chip of window.TalbyBriefCard.chipsFor(message.text)){const b=document.createElement('button');b.type='button';b.className='brief-chip';b.textContent=chip.label;if(chip.icon)b.dataset.icon=chip.icon;if(chip.quiet)b.dataset.quiet='1';b.onclick=()=>{send(chip.say);};card.append(b);}
     row.text.after(card);row.briefCard=card;changed=true;
+  }
+  // A refusal that names the closest working commands gets them as one-tap chips.
+  if(message.role==='assistant'&&message.status!=='streaming'&&!row.tryCard&&window.TalbyBriefCard?.tryChips(message.text).length){
+    const card=document.createElement('div');card.className='brief-card try-card';card.setAttribute('role','group');card.setAttribute('aria-label','Try instead');
+    const lead=document.createElement('span');lead.className='try-lead';lead.textContent='Try instead';card.append(lead);
+    for(const chip of window.TalbyBriefCard.tryChips(message.text)){const b=document.createElement('button');b.type='button';b.className='brief-chip';b.textContent=chip.label;b.onclick=()=>{send(chip.say);};card.append(b);}
+    row.text.after(card);row.tryCard=card;changed=true;
   }
   if(row.kind!==message.kind){row.kind=message.kind;row.article.classList.toggle('error',message.kind==='error');}
   // Answer-first: a quick answer's figure, large, above its sentence (decorative; the sentence is read out).
@@ -506,6 +525,7 @@ function organizeSettings(){
     ['Motion',field('motion-mode'),true],
     ['More settings',form.querySelector('.dialog-actions'),true]
   ].filter(([,node])=>node);
+  const chips=new Map();
   const nav=document.createElement('nav');nav.className='settings-map';nav.setAttribute('aria-label','Settings sections');
   sections.forEach(([title,node,needsHeading],index)=>{
     let heading=node.querySelector?.('h3');
@@ -514,9 +534,22 @@ function organizeSettings(){
     heading.id=heading.id||'settings-section-'+index;heading.tabIndex=-1;
     const link=document.createElement('button');link.type='button';link.textContent=title;
     link.onclick=()=>{for(const other of nav.children)other.removeAttribute('aria-current');link.setAttribute('aria-current','true');heading.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches||document.documentElement.dataset.motion==='reduce'?'auto':'smooth'});heading.focus({preventScroll:true});};
-    nav.append(link);
+    nav.append(link);chips.set(heading,link);
   });
   nav.firstElementChild?.setAttribute('aria-current','true');
+  // Scroll-spy: the chip for the section you are reading lights up on its own.
+  const scroller=form.closest('dialog,#modal')||form.parentElement;
+  if(typeof IntersectionObserver==='function'&&scroller){
+    const headings=[...chips.keys()];
+    const spy=new IntersectionObserver(entries=>{
+      const hit=entries.filter(entry=>entry.isIntersecting).sort((a,b)=>a.boundingClientRect.top-b.boundingClientRect.top)[0];
+      if(!hit)return;const chip=chips.get(hit.target);
+      if(!chip||chip.getAttribute('aria-current')==='true')return;
+      for(const other of nav.children)other.removeAttribute('aria-current');
+      chip.setAttribute('aria-current','true');chip.scrollIntoView?.({inline:'nearest',block:'nearest'});
+    },{root:scroller,rootMargin:'0px 0px -70% 0px',threshold:0});
+    headings.forEach(h=>spy.observe(h));
+  }
   const intro=form.parentElement.querySelector('.dialog-copy');(intro||form).before(nav);
 }
 // Steps the welcome down until it fits the conversation area, measured, not guessed:

@@ -61,3 +61,50 @@ test('typed typos still run the command, questions are never rewritten',()=>{
   assert.equal(interpretRequest('pls open chrome').type,'app');
   for(const q of ['what is a timer','explain volume knobs','the cat sat','how do I open a bank account'])assert.equal(interpretRequest(q).type,'ai',q);
 });
+
+test('files, windows and folders: more everyday phrasings',()=>{
+  assert.deepEqual(interpretRequest('what files changed today'),{type:'files',op:'recent',days:0});
+  assert.deepEqual(interpretRequest('which files did i edit this week'),{type:'files',op:'recent',days:7});
+  assert.deepEqual(interpretRequest('bring chrome to the front'),{type:'window',op:'focus',app:'chrome'});
+  assert.deepEqual(interpretRequest('focus chrome'),{type:'window',op:'focus',app:'chrome'});
+  assert.deepEqual(interpretRequest('clean up my downloads'),{type:'files',op:'sort',name:'downloads'});
+  assert.equal(interpretRequest('organize my thoughts').type,'ai');
+  assert.equal(interpretRequest('clean up my room').type,'ai');
+});
+
+test('every discovery suggestion on the opening screen runs a real local action',()=>{
+  const src=require('node:fs').readFileSync(require.resolve('../src/ui/app.js'),'utf8');
+  const says=[...src.matchAll(/\{say:'([^']+)',result:/g)].map(m=>m[1]);
+  assert.ok(says.length>=6);
+  for(const say of says){const r=interpretRequest(say);assert.ok(!['ai','blocked'].includes(r.type),say+' -> '+r.type);}
+});
+
+test('trailing please, thanks and question marks never end up inside a name; questions keep their words',()=>{
+  assert.equal(interpretRequest('switch to word please').app,'word');
+  assert.equal(interpretRequest('rename todo.txt to shopping.txt?').to,'shopping.txt');
+  assert.equal(interpretRequest('Could you please open Notepad for me?').target,'notepad');
+  assert.equal(interpretRequest('What is the capital of France?').text,'What is the capital of France?');
+  assert.equal(interpretRequest('organize my desktop?').op,'sort');
+});
+
+test('spoken clock times are clocks, not sums ("eight fifteen" is 8:15, not 23)',()=>{
+  const label=t=>interpretRequest(t).label;
+  assert.equal(label('set an alarm for six thirty'),'Alarm (06:30)');
+  assert.equal(label('set an alarm for six oh five'),'Alarm (06:05)');
+  assert.match(label('remind me tomorrow at eight fifteen to call'),/tomorrow 08:15/);
+  assert.match(label('remind me at six thirty to call mom'),/06:30/);
+  assert.match(label('remind me at half past five to stretch'),/05:30/);
+  assert.equal(interpretRequest('set a timer for one hour thirty minutes').seconds,5400);
+  assert.equal(interpretRequest('remind me in twenty five minutes to call').seconds,1500);
+  assert.equal(interpretRequest('volume sixty five').level,65);
+});
+
+test('browser tab and page shortcuts by name',()=>{
+  const combo=t=>interpretRequest(t).combo;
+  assert.equal(combo('next tab'),'ctrl+tab');assert.equal(combo('previous tab'),'ctrl+shift+tab');
+  assert.equal(combo('go to the second tab'),'ctrl+2');assert.equal(combo('go to the last tab'),'ctrl+9');
+  assert.equal(combo('go to tab 3'),'ctrl+3');assert.equal(combo('show my browsing history'),'ctrl+h');
+  assert.equal(combo('clear my browsing history'),'ctrl+shift+delete');assert.equal(combo('open the downloads page'),'ctrl+j');
+  assert.equal(combo('open a new tab in chrome'),'ctrl+t');
+  assert.equal(interpretRequest('show my downloads').type,'known-folder');
+});

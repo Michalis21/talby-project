@@ -257,12 +257,15 @@ class WindowsApps {
     return data;
   }
 
+  // A window was closed, moved or opened by another step: looks taken before it no longer count as fresh.
+  noteWindowChange(){this.changedAt=this.now();}
+
   async open(prepared,signal,checkPermission){
     if(!this.#prepared.has(prepared))throw unavailable('Prepare the requested Windows app again before opening it.');
     const {target,executable,packaged,request,identity}=prepared;
     validateRequest(target,request);
     // prepare() looked a moment ago; a second look right away only costs another helper process.
-    const recent=prepared.observation&&this.now()-prepared.observedAt<1500&&this.now()>=prepared.observedAt;
+    const recent=prepared.observation&&this.now()-prepared.observedAt<1500&&this.now()>=prepared.observedAt&&!(this.changedAt>=prepared.observedAt);
     const before=recent?prepared.observation:await this.observe(target,executable,signal);
     if(packaged&&before.registered!==true)throw unavailable('Windows can no longer find '+appNames[target]+'.');
     if(identity){
