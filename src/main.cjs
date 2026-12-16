@@ -2632,7 +2632,7 @@ app.whenReady().then(async()=>{
           assert('“Open Notepad and type …” opens Notepad and the exact words are in its window, read back with Ctrl+A, Ctrl+C (CAT-A251) · '+(read.trim()===words?'read back':'read “'+read.slice(0,40)+'” from '+(front||'nothing')+' · '+reply.slice(0,80)),read.trim()===words);}
         // Goal S8 (CAT-A252): Notepad's text area is not a named button, so UI Automation finds nothing and Talby reads the window's pixels, finds the words and clicks them.
         if(systemHost?.available&&desktopBridge){let reply='',front='';
-          try{await command('Open Notepad and type Archive now please');await new Promise(r=>setTimeout(r,2500));front=(await systemHost.call({action:'foreground'},{timeout:2000}))?.window?.app||'';
+          try{await command('Open Notepad and type Archive now button');await new Promise(r=>setTimeout(r,2500));front=(await systemHost.call({action:'foreground'},{timeout:2000}))?.window?.app||'';
             try{await command('Click Archive now');const m=currentChat().messages.filter(x=>x.role==='assistant').at(-1);reply=m?.text||'';}catch(error){reply='ERROR '+error.message+' · saw: “'+(error.seen||'')+'” · app '+(error.frontApp||'?')+' · picture '+(error.pictureSize||'?');}}
           finally{try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}}
           report.observations.push({feature:'click-by-sight',reply:reply.slice(0,200),app:front});
