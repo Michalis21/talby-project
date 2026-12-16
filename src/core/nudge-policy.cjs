@@ -12,12 +12,17 @@ const kindOf=id=>{const p=String(id||'').split(':');return (p[0]==='event'&&/^[a
 const dayKey=(now)=>{const d=new Date(now);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
 function cleanStats(value){
   const out={useful:{},dismissed:{}};if(!value||typeof value!=='object')return out;
-  for(const key of ['useful','dismissed']){const src=value[key];if(!src||typeof src!=='object')continue;for(const [k,n] of Object.entries(src).slice(0,40)){if(/^[a-z-]{1,24}$/.test(k)&&Number.isFinite(n)&&n>=0)out[key][k]=Math.min(1000,Math.floor(n));}}
+  for(const key of ['useful','dismissed']){const src=value[key];if(!src||typeof src!=='object')continue;for(const [k,n] of Object.entries(src).slice(0,100)){if(/^[a-z-]{1,24}$/.test(k)&&Number.isFinite(n)&&n>=0)out[key][k]=Math.min(1000,Math.floor(n));}}
   return out;
 }
+// Time of day: Tolby also learns WHEN you wave a kind of nudge away (counts per kind and part of the day, nothing else).
+const slotOf=now=>{const h=new Date(now).getHours();return h>=5&&h<12?'morning':h>=12&&h<17?'afternoon':h>=17&&h<22?'evening':'night';};
+const slotKey=(kind,now)=>(kind+'-'+slotOf(now)).slice(0,24);
 function score(stats,kind){const u=stats.useful[kind]||0,d=stats.dismissed[kind]||0;return (u+1)/(u+d+2);}
 function muted(stats,kind){const d=stats.dismissed[kind]||0;return d>=MUTE_AFTER&&score(stats,kind)<MUTE_BELOW;}
-function budget(stats){const d=Object.values(stats.dismissed).reduce((a,b)=>a+b,0),u=Object.values(stats.useful).reduce((a,b)=>a+b,0);
+const isSlot=k=>/-(?:morning|afternoon|evening|night)$/.test(k);
+const total=o=>Object.entries(o).filter(([k])=>!isSlot(k)).reduce((a,[,b])=>a+b,0);
+function budget(stats){const d=total(stats.dismissed),u=total(stats.useful);
   return Math.max(MIN_PER_DAY,Math.min(MAX_PER_DAY,MAX_PER_DAY-Math.floor(Math.max(0,d-u)/2)));}
 // context: {fullscreen, screenShare, inMeeting}; shown: {day, ids:[...]} what has already been shown today.
 function allow({id,now=Date.now(),stats,shown,context={},rules=[]}){
@@ -28,10 +33,11 @@ function allow({id,now=Date.now(),stats,shown,context={},rules=[]}){
   if(rules.includes(kind))return {ok:false,reason:'You told Tolby to stop mentioning this.'};
   if(seen.includes(id))return {ok:true,reason:'Already shown today.'};
   if(muted(s,kind))return {ok:false,reason:'You marked this kind of nudge not useful, so Tolby only mentions it when you ask.'};
+  {const sk=slotKey(kind,now),d=s.dismissed[sk]||0;if(d>=2&&score(s,sk)<=MUTE_BELOW&&!(s.useful[kind]>3*d))return {ok:false,reason:'You usually wave this kind of nudge away in the '+slotOf(now)+', so Tolby waits for another time of day.'};}
   if(seen.length>=budget(s))return {ok:false,reason:'Tolby has used today’s '+budget(s)+' nudge'+(budget(s)===1?'':'es')+'.'};
   return {ok:true,reason:'Within today’s budget of '+budget(s)+'.'};
 }
-function mark(stats,id,useful){const s=cleanStats(stats),kind=kindOf(id),key=useful?'useful':'dismissed';s[key][kind]=Math.min(1000,(s[key][kind]||0)+1);return s;}
+function mark(stats,id,useful,now=Date.now()){const s=cleanStats(stats),kind=kindOf(id),key=useful?'useful':'dismissed',sk=slotKey(kind,now);s[key][kind]=Math.min(1000,(s[key][kind]||0)+1);s[key][sk]=Math.min(1000,(s[key][sk]||0)+1);return s;}
 function remember(shown,id,now=Date.now()){const today=dayKey(now),base=shown?.day===today?shown.ids||[]:[];return {day:today,ids:base.includes(id)?base:[...base,id].slice(-20)};}
 function explain({finding,stats,context={},now=Date.now(),shown}){
   if(!finding)return 'Tolby hasn’t told you anything lately.';
@@ -59,6 +65,7 @@ function parseRule(text){
   if(m){const kind=kindFromWords(m[1]||m[2]);if(kind)return {type:'help',topic:'tolby-rule',kind,mute:false};}
   return null;
 }
+function slotsLearned(s){return Object.keys(s.dismissed).filter(k=>isSlot(k)&&s.dismissed[k]>=2&&score(s,k)<=MUTE_BELOW).map(k=>{const m=/^(.*)-(morning|afternoon|evening|night)$/.exec(k),kind=Object.keys(KINDS).find(x=>(x+'-'+m[2]).slice(0,24)===k);return kind?KINDS[kind]+' in the '+m[2]:null;}).filter(Boolean).join(', ');}
 function describeRules({level,muted=[],stats,name='Tolby'}){
   const s=cleanStats(stats),lv={off:'off',observe:'observe only (it answers when you ask)',suggest:'suggest (it offers, you decide)',execute:'act with your OK'}[level]||level;
   const learned=Object.keys(KINDS).filter(k=>muted_(s,k)&&!muted.includes(k)).map(k=>KINDS[k]);
@@ -66,8 +73,9 @@ function describeRules({level,muted=[],stats,name='Tolby'}){
     `• Budget: up to ${budget(s)} offers a day, one at a time, never the same one twice in a day.`,
     '• Quiet: nothing while you are in a full-screen app or a meeting.',
     `• Stopped by you: ${muted.length?muted.map(k=>KINDS[k]||k).join(', '):'nothing'}. Say “Tolby, stop telling me about disk space”, or “Tell me about disk space again”.`,
+    `• Times of day: ${slotsLearned(s)||'nothing learned yet'}.`,
     `• Stopped because you marked them not useful: ${learned.length?learned.join(', '):'nothing'}.`,
     '• Asking “What did I miss?” always shows everything.'].join('\n');
 }
 const muted_=muted;
-module.exports={KINDS,parseRule,describeRules,kindFromWords,MAX_PER_DAY,MIN_PER_DAY,MUTE_AFTER,kindOf,dayKey,cleanStats,score,muted,budget,allow,mark,remember,explain,parseFeedback};
+module.exports={slotOf,slotKey,KINDS,parseRule,describeRules,kindFromWords,MAX_PER_DAY,MIN_PER_DAY,MUTE_AFTER,kindOf,dayKey,cleanStats,score,muted,budget,allow,mark,remember,explain,parseFeedback};
