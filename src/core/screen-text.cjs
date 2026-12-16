@@ -61,12 +61,6 @@ Add-Type -AssemblyName System.Runtime.WindowsRuntime
 $null=[Windows.Storage.StorageFile,Windows.Storage,ContentType=WindowsRuntime]
 $null=[Windows.Media.Ocr.OcrEngine,Windows.Foundation,ContentType=WindowsRuntime]
 $null=[Windows.Graphics.Imaging.BitmapDecoder,Windows.Graphics,ContentType=WindowsRuntime]
-$null=[Windows.Graphics.Imaging.BitmapTransform,Windows.Graphics,ContentType=WindowsRuntime]
-$null=[Windows.Graphics.Imaging.BitmapPixelFormat,Windows.Graphics,ContentType=WindowsRuntime]
-$null=[Windows.Graphics.Imaging.BitmapAlphaMode,Windows.Graphics,ContentType=WindowsRuntime]
-$null=[Windows.Graphics.Imaging.BitmapInterpolationMode,Windows.Graphics,ContentType=WindowsRuntime]
-$null=[Windows.Graphics.Imaging.ExifOrientationMode,Windows.Graphics,ContentType=WindowsRuntime]
-$null=[Windows.Graphics.Imaging.ColorManagementMode,Windows.Graphics,ContentType=WindowsRuntime]
 $asTask=([System.WindowsRuntimeSystemExtensions].GetMethods()|Where-Object{$_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`+"`"+`1'})[0]
 function Await($op,[Type]$type){$t=$asTask.MakeGenericMethod($type).Invoke($null,@($op));$null=$t.Wait(-1);$t.Result}
 $engine=[Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()
@@ -79,15 +73,9 @@ foreach($p in (ConvertFrom-Json ([Text.Encoding]::UTF8.GetString([Convert]::From
     $stream=Await ($file.OpenAsync([Windows.Storage.FileAccessMode]::Read)) ([Windows.Storage.Streams.IRandomAccessStream])
     try{
       $decoder=Await ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder])
-      # Small text is read far better when enlarged first (the engine wants roughly 20 px letters); box positions are scaled back.
-      $scale=1
-      if('__WORDS__' -eq '1'){if($decoder.PixelWidth -lt 900){$scale=3}elseif($decoder.PixelWidth -lt 1800){$scale=2}}
-      if($scale -gt 1){
-        $tf=[Windows.Graphics.Imaging.BitmapTransform]::new();$tf.ScaledWidth=[uint32]($decoder.PixelWidth*$scale);$tf.ScaledHeight=[uint32]($decoder.PixelHeight*$scale);$tf.InterpolationMode=[Windows.Graphics.Imaging.BitmapInterpolationMode]::Fant
-        $bitmap=Await ($decoder.GetSoftwareBitmapAsync([Windows.Graphics.Imaging.BitmapPixelFormat]::Bgra8,[Windows.Graphics.Imaging.BitmapAlphaMode]::Premultiplied,$tf,[Windows.Graphics.Imaging.ExifOrientationMode]::IgnoreExifOrientation,[Windows.Graphics.Imaging.ColorManagementMode]::DoNotColorManage)) ([Windows.Graphics.Imaging.SoftwareBitmap])
-      }else{$bitmap=Await ($decoder.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])}
+      $bitmap=Await ($decoder.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
       $result=Await ($engine.RecognizeAsync($bitmap)) ([Windows.Media.Ocr.OcrResult])
-      if('__WORDS__' -eq '1'){$out+=@{path=$p;ok=$true;width=[int]($bitmap.PixelWidth/$scale);height=[int]($bitmap.PixelHeight/$scale);boxes=@($result.Lines|ForEach-Object{@{text=$_.Text;words=@($_.Words|ForEach-Object{$r=$_.BoundingRect;@{t=$_.Text;x=[int]($r.X/$scale);y=[int]($r.Y/$scale);w=[int]($r.Width/$scale);h=[int]($r.Height/$scale)}})}})}}
+      if('__WORDS__' -eq '1'){$out+=@{path=$p;ok=$true;width=$bitmap.PixelWidth;height=$bitmap.PixelHeight;boxes=@($result.Lines|ForEach-Object{@{text=$_.Text;words=@($_.Words|ForEach-Object{$r=$_.BoundingRect;@{t=$_.Text;x=[int]$r.X;y=[int]$r.Y;w=[int]$r.Width;h=[int]$r.Height}})}})}}
       else{$out+=@{path=$p;ok=$true;lines=@($result.Lines|ForEach-Object{$_.Text})}}
     }finally{$stream.Dispose()}
   }catch{$out+=@{path=$p;ok=$false}}
