@@ -9,5 +9,11 @@ window.TalbyReceipts=(function(){
   // Ask the screen: "Read 18 words from your notepad window on this PC." becomes a small privacy chip.
   const READ=/Read (\d+) words from your (.{1,40}?) window on this PC\./;
   const readChip=text=>{const m=READ.exec(String(text||''));return m?{words:+m[1],app:m[2]}:null;};
-  return {isReceipts,rows,readChip};
+  // Rehearse: "Rehearsal for “…” (nothing has run):" then "1. Operation: what. Touches: X. Undo hint".
+  const isRehearsal=text=>/^Rehearsal for “/.test(String(text||''));
+  function rehearsalSteps(text){
+    return String(text||'').split('\n').map(l=>/^(\d)\. ([^:]+): (.+?)\. Touches: (.+?)\. (.+)$/.exec(l.trim())).filter(Boolean)
+      .map(m=>({n:+m[1],op:m[2],what:m[3],touches:m[4],undo:m[5].replace(/\.$/,'')}));
+  }
+  return {isReceipts,rows,readChip,isRehearsal,rehearsalSteps};
 })();

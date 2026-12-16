@@ -13,3 +13,8 @@ test('read chip parses the Ask the screen provenance line',()=>{
   const R=load();assert.deepEqual({...R.readChip('Total is 42.\n\n_Read 18 words from your notepad window on this PC. The picture was deleted; only these words were used._')},{words:18,app:'notepad'});
   assert.equal(R.readChip('Hello'),null);
 });
+test('rehearsal card parses what Rehearse writes',()=>{
+  const R=load(),{buildRehearsal}=require('../src/core/rehearse.cjs'),{interpretRequest}=require('../src/core/request-routing.cjs'),{actionReview}=require('../src/core/action-registry.cjs');
+  const m=buildRehearsal('Open Spotify and set a timer for 25 minutes',{interpret:interpretRequest,review:actionReview}).message;
+  assert.ok(R.isRehearsal(m));const steps=R.rehearsalSteps(m);assert.equal(steps.length,2);assert.equal(steps[1].n,2);assert.match(steps[1].what,/1500-second timer/);assert.match(steps[0].touches,/spotify/i);
+});
