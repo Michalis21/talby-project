@@ -46,3 +46,4 @@ Skydive streams the screen to a cloud; ChatGPT/Claude/Gemini have no screen memo
 - Signature #1 Screen memory: built and wired (CAT-A253, src/core/screen-memory.cjs, 7 unit tests, Windows smoke added); Verified on Windows CI (11a0675). Next: #2 Teach Talby by doing, #3 receipts / ask the screen.
 - Signature #2 Teach Talby by doing: built (CAT-A254, src/core/teach.cjs, 'Save what I just did as X'); awaiting Windows CI. Next #3 receipts / ask the screen.
 - STANDING RULE (Mike, 16 Dec 12:48 UTC): every addition must ship with a new signature innovation of its own (something practical no competitor has), not only the feature itself.
+- Signature #3 (screen-memory recap, "Recap my day" / "Where did my time go today"): built on top of #1; awaiting CI. Next: pick the next signature from research (e.g. Tolby offers learned routines at your usual time).

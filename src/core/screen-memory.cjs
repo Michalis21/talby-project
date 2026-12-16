@@ -42,7 +42,7 @@ class ScreenMemory{
     const clean=redact(text);if(clean.replace(/\s/g,'').length<12)return 'empty';
     const w=words(clean),last=this.entries.find(e=>e.app===app&&e.title===title);
     if(last&&similarity(w,last.words)>0.85){last.at=at??this.now();return 'same';}
-    this.entries.unshift({app:String(app||'').slice(0,60),title:String(title||'').slice(0,120),text:clean,words:w,at:at??this.now()});
+    this.entries.unshift({app:String(app||'').slice(0,60),title:String(title||'').slice(0,120),text:clean,words:w,at:at??this.now(),first:at??this.now()});
     this.prune();return 'kept';
   }
   prune(){const cutoff=this.now()-LIMITS.retentionMs;this.entries=this.entries.filter(e=>e.at>=cutoff).slice(0,LIMITS.entries);}
@@ -52,6 +52,12 @@ class ScreenMemory{
     const need=q.length<=2?q.length:Math.ceil(q.length*0.6);
     return this.entries.map(e=>({e,hits:q.filter(w=>e.words.has(w)||[...e.words].some(x=>x.startsWith(w)&&w.length>=4)).length}))
       .filter(x=>x.hits>=need).sort((a,b)=>b.hits-a.hits||b.e.at-a.e.at).slice(0,limit).map(x=>({app:x.e.app,title:x.e.title,at:x.e.at,snippet:snippet(x.e.text,q)}));
+  }
+  // Where the time went: minutes per app (and the main windows in it), from how long each window stayed in front.
+  recap(){
+    const apps=new Map();
+    for(const e of this.entries){const mins=Math.max(1,Math.round(((e.at-(e.first??e.at))+60000)/60000)),a=apps.get(e.app||'An app')||{app:e.app||'An app',mins:0,titles:new Map()};a.mins+=mins;if(e.title)a.titles.set(e.title,(a.titles.get(e.title)||0)+mins);apps.set(a.app,a);}
+    return [...apps.values()].sort((x,y)=>y.mins-x.mins).slice(0,6).map(a=>({app:a.app,mins:a.mins,top:[...a.titles.entries()].sort((x,y)=>y[1]-x[1]).slice(0,2).map(([t])=>t.slice(0,50))}));
   }
   forget(minutes){
     const before=this.entries.length;
@@ -78,6 +84,7 @@ function parseScreenMemory(text){
   if(m)return {type:'screen-memory',op:'forget',all:true};
   m=/^(?:forget|clear|erase|delete) (?:what you saw (?:in )?|everything (?:from )?|(?:my )?screen memory (?:from )?)?(?:the )?last (an?|one|two|three|five|ten|fifteen|twenty|thirty|sixty|\d{1,3}) (minutes?|hours?|hour)(?: of (?:my )?screen(?: memory)?)?$/.exec(s);
   if(m){const n=NUM[m[1]]||Number(m[1]),minutes=/hour/.test(m[2])?n*60:n;if(minutes>=1&&minutes<=LIMITS.minutes)return {type:'screen-memory',op:'forget',minutes};}
+  if(/^(?:recap my (?:day|screen)|(?:what|which apps?) did i (?:work on|use|spend (?:my )?time (?:on|in)) (?:today|so far|this (?:morning|afternoon))|where did my time go(?: today)?|how did i spend my (?:time|day)(?: today)?)$/.test(s))return {type:'screen-memory',op:'recap'};
   if(/^forget the last hour$/.test(s))return {type:'screen-memory',op:'forget',minutes:60};
   m=/^(?:what was i (?:reading|looking at|working on|doing|watching)|what did i (?:see|read|look at|watch)|where did i (?:see|read|find)|find (?:what|the thing|that thing|the page|that page) (?:i (?:saw|read|was reading|was looking at)|about)|search (?:my )?screen memory for|do you remember (?:seeing|reading)|remember (?:seeing|reading)) (?:about |on |with |for |the |a |an )*(.{2,100}?)(?: (?:earlier|before|today|(?:an|a|\d+|two|three) hours? ago|(?:\d+|ten|fifteen|twenty|thirty) minutes ago|on my screen))*$/.exec(s);
   if(m&&m[1]&&/[a-z0-9]{3}/.test(m[1]))return {type:'screen-memory',op:'find',query:m[1].trim()};
@@ -86,7 +93,7 @@ function parseScreenMemory(text){
 function validateScreenMemoryStep(step){
   if(!step||step.type!=='screen-memory')return null;
   const only=(...keys)=>{if(Object.keys(step).some(k=>k!=='type'&&!keys.includes(k)))throw new Error('Screen memory does not take that option.');};
-  if(['on','off','status'].includes(step.op)){only('op');return {type:'screen-memory',op:step.op};}
+  if(['on','off','status','recap'].includes(step.op)){only('op');return {type:'screen-memory',op:step.op};}
   if(step.op==='forget'){only('op','minutes','all');
     if(step.all===true&&step.minutes===undefined)return {type:'screen-memory',op:'forget',all:true};
     if(Number.isInteger(step.minutes)&&step.minutes>=1&&step.minutes<=LIMITS.minutes&&step.all===undefined)return {type:'screen-memory',op:'forget',minutes:step.minutes};
@@ -107,6 +114,12 @@ function runScreenMemory(step,{memory,now=Date.now}){
   if(a.op==='forget'){
     const n=memory.forget(a.all?0:a.minutes);
     return {message:n?`Forgotten: ${n} ${n===1?'moment':'moments'}${a.all?'':` from the last ${a.minutes>=60&&a.minutes%60===0?a.minutes/60+(a.minutes===60?' hour':' hours'):a.minutes+' minutes'}`}.`:'There was nothing to forget.',kind:'screen-memory',evidence:ev(n?'verified':'unchanged')};
+  }
+  if(a.op==='recap'){
+    if(!memory.on)return {message:'Screen memory is off, so I can’t recap your time. Say “Turn on screen memory” and ask again later: it keeps only words, only in memory.',kind:'screen-memory',evidence:ev('unchanged')};
+    const rows=memory.recap();if(!rows.length)return {message:'Screen memory hasn’t seen enough yet to recap. Give it a few minutes.',kind:'screen-memory',evidence:ev('unchanged')};
+    const span=Math.max(1,Math.round((now()-memory.since)/60000));
+    return {message:`Since screen memory started (${span<60?span+' minutes':Math.round(span/60*10)/10+' hours'} ago), roughly:\n${rows.map(r=>`• ${r.app}: about ${r.mins} min${r.top.length?` — ${r.top.join('; ')}`:''}`).join('\n')}\nThese are estimates from what was in front of you, kept only in memory.`,kind:'screen-memory',evidence:ev('verified')};
   }
   if(!memory.on)return {message:'Screen memory is off, so there is nothing to search. Say “Turn on screen memory”: it keeps only words, only in memory, and you can erase it any time.',kind:'screen-memory',evidence:ev('unchanged')};
   const hits=memory.find(a.query);

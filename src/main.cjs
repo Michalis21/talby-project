@@ -2666,16 +2666,17 @@ app.whenReady().then(async()=>{
           report.observations.push({feature:'click-by-sight',reply:reply.slice(0,200),app:front});
           assert('“Click Archive now” on words that are only pixels in Notepad: Windows OCR finds them and the click lands (CAT-A252) · '+front+' · '+reply.slice(0,420),/^Clicked “Archive now”/.test(reply));}
         // Signature feature (CAT-A253): Screen memory reads only words, keeps them in memory, finds them later, and forgets on request.
-        if(systemHost?.available&&desktopBridge){let found='',gone='',off='',on='';
+        if(systemHost?.available&&desktopBridge){let found='',gone='',off='',on='',recap='';
           try{await command('Turn on screen memory');on=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
             await command('Open Notepad and type zebra harbor telescope proof memory');
             for(let i=0;i<14&&!screenMemory.find('telescope').length;i++)await new Promise(r=>setTimeout(r,1000));
             await command('What was I reading about telescope');found=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+            await command('Recap my day');recap=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
             await command('Forget everything in screen memory');await command('What was I reading about telescope');gone=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
             await command('Turn off screen memory');off=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';}
           finally{try{screenMemory.stop();syncScreenMemoryTimer();}catch{}try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}}
           report.observations.push({feature:'screen-memory',on:on.slice(0,80),found:found.slice(0,200),off:off.slice(0,80)});
-          assert('Screen memory: “What was I reading about telescope” finds the words from the real Notepad window, “Forget everything” erases them, and turning it off leaves nothing (CAT-A253) · '+found.slice(0,160)+' | '+gone.slice(0,60)+' | '+off.slice(0,60),/^Found .*notepad/is.test(found)&&/telescope/i.test(found)&&/^I don’t remember/.test(gone)&&/is off/.test(off)&&!screenMemory.on&&screenMemory.entries.length===0);}
+          assert('Screen memory: “What was I reading about telescope” finds the words from the real Notepad window, “Forget everything” erases them, “Recap my day” adds up the time per app, and turning it off leaves nothing (CAT-A253) · '+recap.slice(0,100)+' · '+found.slice(0,160)+' | '+gone.slice(0,60)+' | '+off.slice(0,60),/^Found .*notepad/is.test(found)&&/telescope/i.test(found)&&/^I don’t remember/.test(gone)&&/notepad/i.test(recap)&&/is off/.test(off)&&!screenMemory.on&&screenMemory.entries.length===0);}
         // Signature feature (CAT-A254): teach by doing. Open an app, say "Save what I just did as …", and the name runs it later.
         if(systemHost?.available&&personalMemory&&memoryScope()){let said='',back=null;
           try{await command('Open Notepad');await command('Save what I just did as zebra focus time');said=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';back=await personalMemory.resolve(memoryScope(),'zebra focus time');}

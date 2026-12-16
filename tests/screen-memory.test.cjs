@@ -38,3 +38,12 @@ test('runs and passes the result contract',()=>{
   }
 });
 test('rejects extra options',()=>{assert.throws(()=>validateScreenMemoryStep({type:'screen-memory',op:'on',x:1}));});
+test('recap adds up time per app from what stayed in front',()=>{
+  let now=1e12;const m=new ScreenMemory({now:()=>now});m.start();
+  m.add({app:'Word',title:'Report',text:'Quarterly report draft about sales numbers'});
+  now+=10*60000;m.add({app:'Word',title:'Report',text:'Quarterly report draft about sales numbers'});
+  now+=60000;m.add({app:'Edge',title:'News',text:'Headlines about the weather this week'});
+  const rows=m.recap();assert.equal(rows[0].app,'Word');assert.ok(rows[0].mins>=10);
+  assert.equal(parseScreenMemory('Recap my day').op,'recap');assert.equal(parseScreenMemory('Where did my time go today').op,'recap');
+  const step={type:'screen-memory',op:'recap'},out=runScreenMemory(step,{memory:m,now:()=>now});assert.match(out.message,/Word/);validateActionResult('screen-memory',out,step);
+});
