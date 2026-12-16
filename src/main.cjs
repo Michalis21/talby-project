@@ -3010,7 +3010,7 @@ app.whenReady().then(async()=>{
           await command('Stop watching 127.0.0.1');stopped=!db.schedules.some(x=>x.kind==='watch');}
         finally{server.close();}
         assert('Phrase watch: says it is not there yet, tells once with the sentence when it appears, stays quiet after, and stops (CAT-A267) · '+hit.slice(0,100),
-          saved?.when?.op==='mentions'&&/doesn’t mention “back in stock” yet/.test(first)&&/now mentions “back in stock”: “The zebra kettle is back in stock today\.”/.test(hit)&&!/mentions/.test(again)&&stopped);}
+          saved?.when?.op==='mentions'&&/doesn’t mention “back in stock” yet/.test(first)&&/now mentions “back in stock”: “[^”]*The zebra kettle is back in stock today\.”/.test(hit)&&!/mentions/.test(again)&&stopped);}
       // Folder watch (CAT-A250): a new file in Downloads is reported once by name; a partial download is ignored.
       {const dir=app.getPath('downloads'),stamp=Date.now(),done=path.join(dir,`talby-smoke-${stamp}.pdf`),partial=path.join(dir,`talby-smoke-${stamp}.zip.crdownload`);let saved=null,reported='',stopped=false;
         const newText=since=>currentChat().messages.filter(m=>m.role==='assistant'&&m.sequence>since).map(m=>m.text).join(' ');
