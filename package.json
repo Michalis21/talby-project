@@ -45,7 +45,10 @@
   "overrides": {
     "minimatch@^9.0.3": "11.0.10",
     "minimatch@^10.0.0": "11.0.10",
-    "tar": "8.0.4"
+    "tar": "8.0.4",
+    "app-builder-lib": {
+      "semver": "7.8.6"
+    }
   },
   "build": {
     "appId": "com.talby.desktop",
