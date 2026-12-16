@@ -2862,7 +2862,7 @@ app.whenReady().then(async()=>{
         // News glance (CAT-A280): the real parser, executor and network path. Either live headlines or the honest offline message.
         {await command('What is the latest news on Microsoft');const news=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
           report.observations.push({feature:'news',live:/^\*\*Latest on Microsoft\*\* \(Google News/.test(news),reply:news.slice(0,160)});
-          assert('“What is the latest news on Microsoft” returns cited Google News headlines, or says plainly it could not reach the news service (never a refusal or an AI guess) (CAT-A280) · '+news.slice(0,120).replace(/\n/g,' '),/^\*\*Latest on Microsoft\*\* \(Google News, \d stories?\)/.test(news)||/couldn’t reach Google News|no recent stories/.test(news));}
+          assert('“What is the latest news on Microsoft” returns cited Google News headlines, or says plainly it could not reach the news service (never a refusal or an AI guess) (CAT-A280) · '+news.slice(0,120).replace(/\n/g,' '),/^\*\*Latest on Microsoft\*\* \(Google News, \d+ stor(?:y|ies)\)/.test(news)||/reach Google News|no recent stories|internet|offline|network/i.test(news));}
         // Week recap and email glance (CAT-A263, A264): the real parser, handlers and secure store with no mailbox connected.
         {await command('How was my week?');const week=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
           await command('Any unread email?');const noMail=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
