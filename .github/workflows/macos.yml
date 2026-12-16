@@ -89,3 +89,24 @@ jobs:
         run: npx electron-builder --mac --dir --publish never
       - name: Show the bundle
         run: ls -la release/mac*/ || true
+
+  ui:
+    name: Electron window checks (macOS)
+    runs-on: macos-latest
+    timeout-minutes: 25
+    continue-on-error: true
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '0'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: Text size, images, studio and display scaling in a real Electron window
+        run: |
+          npm run check:electron-text
+          npm run check:electron-images
+          npm run check:electron-studio
+          npm run check:electron-dpi
