@@ -33,7 +33,7 @@ const clarify=message=>Object.assign(new Error(message),{notStarted:true,code:'c
 const notFound=message=>Object.assign(new Error(message),{notStarted:true,code:'not_found'});
 
 // ---- Parsing (English and Greek) -------------------------------------------
-const strip=v=>v.trim().replace(/^(?:the|my|το|τον|την|τη|τα)\s+/i,'').replace(/^(?:φ[αά]κελο|αρχε[ιί]ο)\s+/i,'').replace(/\s+(?:file|folder|αρχε[ιί]ο|φ[αά]κελο)$/i,'').trim();
+const strip=v=>v.trim().replace(/^(?:the|my|το|τον|την|τη|τα)\s+/i,'').replace(/^(?:φ[αά]κελο|αρχε[ιί]ο)\s+/i,'').replace(/^(?:file|folder|document)\s+(?:named|called)\s+/i,'').replace(/\s+(?:file|folder|αρχε[ιί]ο|φ[αά]κελο)$/i,'').trim();
 // "this file", "that PDF", "αυτό το αρχείο": Talby can't see a selection yet, so it asks for the name.
 const vague=v=>/^(?:this|that|it|these|those|αυτ[οόήη]|αυτ[οό] το|αυτ[οό]ν τον|αυτ[ήη] την)(?:\s|$)/i.test(v.trim());
 function parseFileCommand(clean){

@@ -117,6 +117,12 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
   // "Next window" is not a music command: Alt+Tab is never pressed for you, so name the app instead.
   if(/^(?:please )?(?:next|previous|other|switch|change)(?: the)? window$|^switch windows$|^alt tab$/i.test(text.trim().replace(/[.!?]+$/,'')))
     return {type:'clarify',message:'Which window? Say “Switch to Chrome” or “Switch to Notepad”. I never press Alt+Tab for you, so nothing jumps to the wrong place.',clarification:{kind:'command'}};
+  // Deleting is never done silently, and there is no undo for a bin that is emptied: point to the safe path.
+  {const d=/^(?:please )?(?:delete|remove|erase|trash)\s+(?:the |my )?(?:(?:file|folder|document)s? (?:named |called )?|(?:file|folder)\s+)?(?:named |called )?(.{2,60})$/i.exec(text.trim().replace(/[.!?]+$/,''));const fileish=d&&(/^(?:please )?(?:delete|remove|erase|trash)\s+(?:the |my )?(?:files?|folders?|documents?)\b|\b(?:named|called)\b|\.[a-z0-9]{2,4}$/i.test(text.trim().replace(/[.!?]+$/,'')));
+   if(fileish&&!/\b(?:tab|window|app|everything|all|history|cookies|cache|text|that|this|it|word|line|sentence|reminder|alarm|timer|note|task|event|meeting)\b/i.test(d[1]))
+    return {type:'clarify',message:`I don’t delete files for you, so nothing disappears by mistake. I can find it so you can press Delete yourself: say “Find files named ${d[1].trim()}”.`,clarification:{kind:'command'}};}
+  if(/^(?:please )?(?:mute|unmute) (?:this|the|my|that) (?:tab|site|page|video)$/i.test(text.trim().replace(/[.!?]+$/,'')))
+    return {type:'clarify',message:'Chrome has no keyboard shortcut for muting one tab. Right-click the tab and choose “Mute site”. To silence everything, say “Mute”.',clarification:{kind:'command'}};
   // Moving a window between monitors is a Windows shortcut Talby does not press for you: say so, and teach it.
   if(/^(?:please )?(?:move|send|put|throw|push|shift)\s+(?:this|it|that|\S+)(?:\s+window)?\s+(?:to|onto|on)\s+(?:my |the )?(?:other|second|2nd|next|left|right|external|another|primary|main|first)\s+(?:monitor|screen|display)$/i.test(text.trim().replace(/[.!?]+$/,'')))
     return {type:'clarify',message:'I don’t move windows between screens yet. Windows does it in one move: click the window, then press Win + Shift + Left or Right arrow. I can also snap it to a side of this screen: say “Snap this window to the left”.',clarification:{kind:'command'}};
