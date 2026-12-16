@@ -8,7 +8,7 @@
 //   - one nudge at a time, never the same one twice in a day.
 // Only counts are kept (per kind of nudge), never what the nudge said or what you were doing.
 const MAX_PER_DAY=5,MIN_PER_DAY=1,MUTE_AFTER=3,MUTE_BELOW=0.25;
-const kindOf=id=>String(id||'').split(':')[0].slice(0,24)||'other';
+const kindOf=id=>{const p=String(id||'').split(':');return (p[0]==='event'&&/^[a-z]{3,12}$/.test(p[1]||'')?'event-'+p[1]:p[0]).slice(0,24)||'other';};
 const dayKey=(now)=>{const d=new Date(now);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
 function cleanStats(value){
   const out={useful:{},dismissed:{}};if(!value||typeof value!=='object')return out;
@@ -47,8 +47,8 @@ function parseFeedback(text){
 }
 
 // Rules you set by voice ("Tolby, stop telling me about disk space"). They only change what Tolby volunteers: asking "What did I miss?" still shows everything.
-const KINDS={overdue:'overdue tasks',soon:'meetings with no reminder',clash:'overlapping meetings',disk:'disk space',installers:'old installers',duplicate:'duplicate files',stale:'old files',early:'early meetings',promise:'promises you made',routine:'routines you usually start'};
-const KIND_WORDS={overdue:/overdue|late tasks?|tasks?/,soon:/meetings? (?:with(?:out)? (?:a )?reminders?)|reminders? for meetings?|upcoming meetings?/,clash:/overlap|clash|double.?booked|conflicting meetings?/,disk:/disk|storage|space/,installers:/installers?|setup files?/,duplicate:/duplicates?/,stale:/old files?|stale/,early:/early meetings?/,promise:/promises?|follow.?ups?/,routine:/routines?|shortcuts?/};
+const KINDS={overdue:'overdue tasks',soon:'meetings with no reminder',clash:'overlapping meetings',disk:'disk space',installers:'old installers',duplicate:'duplicate files',stale:'old files',early:'early meetings',promise:'promises you made','event-download':'finished downloads','event-meeting':'meeting heads-ups',routine:'routines you usually start'};
+const KIND_WORDS={overdue:/overdue|late tasks?|tasks?/,'event-meeting':/meeting heads.?ups?|meeting alerts?/,soon:/meetings? (?:with(?:out)? (?:a )?reminders?)|reminders? for meetings?|upcoming meetings?/,clash:/overlap|clash|double.?booked|conflicting meetings?/,disk:/disk|storage|space/,installers:/installers?|setup files?/,duplicate:/duplicates?/,stale:/old files?|stale/,early:/early meetings?/,promise:/promises?|follow.?ups?/,'event-download':/downloads?/,'event-meeting':/meeting heads.?ups?|meeting alerts?/,routine:/routines?|shortcuts?/};
 function kindFromWords(phrase){const p=String(phrase||'').toLowerCase();for(const [k,re] of Object.entries(KIND_WORDS))if(re.test(p))return k;return null;}
 function parseRule(text){
   const s=String(text||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[’']/g,'').replace(/[^a-z ]+/g,' ').replace(/\s+/g,' ').trim().replace(/^(?:hey )?(?:talby|tolby) /,'').replace(/^tolby /,'');

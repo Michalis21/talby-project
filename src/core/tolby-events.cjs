@@ -1,0 +1,42 @@
+'use strict';
+// Tolby reacts to what happens on this PC within seconds, not at the next scheduled check. Two events, both local:
+//  - a download finishes (a file in Downloads whose size stopped changing), and
+//  - a meeting starts in 10 minutes or less.
+// It looks at file names, sizes and times only, never at what is inside a file. Cloud agents see your world through
+// connected apps on a schedule; Tolby sees your PC as it changes.
+const PARTIAL=/\.(?:crdownload|part|partial|download|tmp|temp|opdownload)$|^~\$|^\.|^desktop\.ini$|^thumbs\.db$/i;
+const fmtSize=b=>b>=1e9?(b/1e9).toFixed(1)+' GB':b>=1e6?Math.max(1,Math.round(b/1e6))+' MB':Math.max(1,Math.round(b/1e3))+' KB';
+const clock=ms=>{const d=new Date(ms);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');};
+class EventWatcher{
+  constructor({now=()=>Date.now()}={}){this.now=now;this.seen=null;this.pending=new Map();this.told=new Set();this.offers=[];}
+  // files: [{name,size,mtime}] from one listing of Downloads. The first listing is the baseline: nothing in it counts as new.
+  scanDownloads(files){
+    const list=(Array.isArray(files)?files:[]).filter(f=>f&&typeof f.name==='string'&&Number.isFinite(f.size)&&f.size>0&&!PARTIAL.test(f.name)).slice(0,2000);
+    const names=new Set(list.map(f=>f.name)),found=[];
+    if(this.seen===null){this.seen=names;return found;}
+    for(const f of list){
+      if(this.seen.has(f.name))continue;
+      const before=this.pending.get(f.name);
+      if(before&&before.size===f.size){this.pending.delete(f.name);this.seen.add(f.name);found.push(this.offer('download:'+f.name,`Download finished: “${f.name.slice(0,60)}” (${fmtSize(f.size)}).`,'Open my downloads folder','A file appeared in Downloads and its size stopped changing.'));}
+      else this.pending.set(f.name,{size:f.size,at:this.now()});
+    }
+    for(const k of [...this.pending.keys()])if(!names.has(k))this.pending.delete(k);
+    for(const n of [...this.seen])if(!names.has(n))this.seen.delete(n);
+    return found;
+  }
+  // events: [{title,start,allDay}] from the calendar link you connected.
+  scanMeetings(events,{window=10*60000}={}){
+    const t=this.now(),found=[];
+    for(const e of Array.isArray(events)?events:[]){
+      if(!e||e.allDay||!Number.isFinite(e.start)||typeof e.title!=='string')continue;
+      const id='meeting:'+e.start+':'+e.title.slice(0,40);
+      if(e.start>t&&e.start-t<=window&&!this.told.has(id)){this.told.add(id);found.push(this.offer(id,`“${e.title.slice(0,60)}” starts at ${clock(e.start)}, in ${Math.max(1,Math.round((e.start-t)/60000))} min.`,null,'A meeting on the calendar link you connected starts soon.'));}
+    }
+    if(this.told.size>200)this.told=new Set([...this.told].slice(-100));
+    return found;
+  }
+  offer(id,text,say,why){const o={id:'event:'+id,text,say,why,at:this.now(),expires:this.now()+10*60000};this.offers=[o,...this.offers.filter(x=>x.id!==o.id)].slice(0,5);return o;}
+  current(){const t=this.now();this.offers=this.offers.filter(o=>o.expires>t);return this.offers[0]||null;}
+  dismiss(id){this.offers=this.offers.filter(o=>o.id!==id);}
+}
+module.exports={EventWatcher,PARTIAL,fmtSize};

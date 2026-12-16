@@ -176,6 +176,18 @@ let tolbyOffer=null,tolbyCache=null,tolbyScanning=false;
 // At “suggest” or “act with your OK”, Tolby refreshes in the background every 15 minutes while
 // Talby runs, so the opening line can mention one thing it noticed. Observe and off never scan unasked.
 // When Tolby may speak up (src/core/nudge-policy.cjs): a daily budget, silence in full-screen apps and meetings, and a kind you keep marking not useful stops on its own.
+const {EventWatcher}=require('./core/tolby-events.cjs');const eventWatcher=new EventWatcher();let eventTimer=null,eventBusy=false;
+// Local events (a finished download, a meeting about to start) are noticed within seconds, only when Tolby is set to suggest or act.
+async function pollTolbyEvents(){
+  const level=require('./core/tolby.cjs').normalizeLevel(db.settings.tolby);if((level!=='suggest'&&level!=='execute')||eventBusy)return;eventBusy=true;
+  try{
+    const dir=app.getPath('downloads'),names=(await fs.promises.readdir(dir)).slice(0,300),files=[];
+    for(const name of names){try{const st=await fs.promises.stat(path.join(dir,name));if(st.isFile())files.push({name,size:st.size,mtime:st.mtimeMs});}catch{}}
+    const found=[...eventWatcher.scanDownloads(files),...eventWatcher.scanMeetings(tolbyCache?.events||[])];
+    if(found.length){momentsCache=null;broadcast();}
+  }catch{}finally{eventBusy=false;}
+}
+function syncEventTimer(){const level=require('./core/tolby.cjs').normalizeLevel(db.settings.tolby);const want=level==='suggest'||level==='execute';if(want&&!eventTimer){eventTimer=setInterval(pollTolbyEvents,smokeMode?2000:10000);eventTimer.unref?.();}else if(!want&&eventTimer){clearInterval(eventTimer);eventTimer=null;}}
 let nudgeShown=null,lastOffer=null,quietCache={at:0,fullscreen:false,inMeeting:false},quietBusy=false;
 const MEETING_APPS=/(?:teams|zoom|webex|skype|meet|slack huddle|discord)/i;
 function refreshQuiet(){
@@ -186,12 +198,12 @@ function refreshQuiet(){
   }).catch(()=>{quietCache={...quietCache,at:Date.now()};}).finally(()=>{quietBusy=false;});
 }
 function tolbyView(){const t=require('./core/tolby.cjs'),policy=require('./core/nudge-policy.cjs'),name=db.settings.tolbyName||'Tolby',tone=t.TONES.includes(db.settings.tolbyTone)?db.settings.tolbyTone:t.toneFor(name);
-  let offer=null;try{refreshQuiet();const f=tolbyNoticed().find(x=>String(x.id).startsWith('routine:'));
+  let offer=null;try{refreshQuiet();const f=tolbyNoticed().find(x=>String(x.id).startsWith('routine:'))||eventWatcher.current();
     if(f){const verdict=policy.allow({id:f.id,stats:db.settings.nudgeStats,shown:nudgeShown,rules:db.settings.tolbyMuted||[],context:{fullscreen:quietCache.fullscreen,inMeeting:quietCache.inMeeting}});
-      if(verdict.ok){if(!(nudgeShown?.day===policy.dayKey(Date.now())&&nudgeShown.ids.includes(f.id))){nudgeShown=policy.remember(nudgeShown,f.id);shoreAdd('noticed',f.text,f.why);}lastOffer=f;offer={text:f.text,say:f.say};}}}catch{}
+      if(verdict.ok){if(!(nudgeShown?.day===policy.dayKey(Date.now())&&nudgeShown.ids.includes(f.id))){nudgeShown=policy.remember(nudgeShown,f.id);shoreAdd('noticed',f.text,f.why);}lastOffer=f;offer={text:f.text,say:f.say||null};}}}catch{}
   return {name,tone,level:t.normalizeLevel(db.settings.tolby),offer};}
 function tolbyNoticed(){const level=require('./core/tolby.cjs').normalizeLevel(db.settings.tolby);if(level!=='suggest'&&level!=='execute')return [];
-  if((!tolbyCache||Date.now()-tolbyCache.at>15*60000)&&!tolbyScanning){tolbyScanning=true;tolbySignals(AbortSignal.timeout(8000)).then(s=>{quietCache.meetingEvent=(s.events||[]).some(e=>e.start<=Date.now()&&(e.end||e.start+3600000)>Date.now());const dismissed=new Set(db.settings.tolbyDismissed||[]);tolbyCache={at:Date.now(),findings:tolbyFindings(s).filter(f=>!dismissed.has(f.id))};momentsCache=null;}).catch(()=>{tolbyCache={at:Date.now(),findings:[]};}).finally(()=>{tolbyScanning=false;});}
+  if((!tolbyCache||Date.now()-tolbyCache.at>15*60000)&&!tolbyScanning){tolbyScanning=true;tolbySignals(AbortSignal.timeout(8000)).then(s=>{quietCache.meetingEvent=(s.events||[]).some(e=>e.start<=Date.now()&&(e.end||e.start+3600000)>Date.now());const dismissed=new Set(db.settings.tolbyDismissed||[]);tolbyCache={at:Date.now(),events:s.events||[],findings:tolbyFindings(s).filter(f=>!dismissed.has(f.id))};momentsCache=null;}).catch(()=>{tolbyCache={at:Date.now(),findings:[]};}).finally(()=>{tolbyScanning=false;});}
   const muted=db.settings.tolbyMuted||[];return (tolbyCache?.findings||[]).filter(f=>!muted.includes(require('./core/nudge-policy.cjs').kindOf(f.id)));}
 const shoreLog=require('./core/shore-log.cjs');
 function shoreAdd(kind,text,why){try{const next=shoreLog.add(db.settings.shoreLog,{kind,text,why});persistField('settings',{...db.settings,shoreLog:next});}catch{}}
@@ -647,7 +659,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       if(intent.topic==='tolby-why'){const policy=require('./core/nudge-policy.cjs');return complete(policy.explain({finding:lastOffer,stats:db.settings.nudgeStats,shown:nudgeShown,context:{fullscreen:quietCache.fullscreen,inMeeting:quietCache.inMeeting}}),'answer');}
       if(intent.topic==='tolby-name'){const nm=intent.name;persistField('settings',{...db.settings,tolbyName:nm,tolbyTone:db.settings.tolbyTone||tolby.toneFor(nm)});shoreAdd('name','You named your Tolby '+nm+'.','');broadcast();return complete(`Your Tolby is now ${nm}. It will use that name when it speaks up, and Pip, its sandpiper, stands beside it. Say “Make ${nm} blue” to change its colour.`,'answer');}
       if(intent.topic==='tolby-tone'){persistField('settings',{...db.settings,tolbyTone:intent.tone});broadcast();return complete(`Done: ${db.settings.tolbyName||'Tolby'} is now ${({sand:'sandy',sky:'blue',moss:'green',rose:'pink',violet:'violet'})[intent.tone]}.`,'answer');}
-      if(intent.topic==='tolby-level'){persistField('settings',{...db.settings,tolby:intent.level});tolbyOffer=null;tolbyCache=null;momentsCache=null;broadcast();return complete(tolby.LEVEL_TEXT[intent.level],'answer');}
+      if(intent.topic==='tolby-level'){persistField('settings',{...db.settings,tolby:intent.level});syncEventTimer();tolbyOffer=null;tolbyCache=null;momentsCache=null;broadcast();return complete(tolby.LEVEL_TEXT[intent.level],'answer');}
       if(intent.topic==='tolby-dismiss'){if(intent.which==='reset'){persistField('settings',{...db.settings,tolbyDismissed:[]});return complete('Tolby will show everything again.','answer');}
         const f=tolbyOffer&&Date.now()-tolbyOffer.at<tolby.OFFER_TTL?tolbyOffer.shown[intent.which-1]:null;if(!f)return complete('Ask “What did I miss?” first, then say “Tolby, forget number 1”.','answer');
         persistField('settings',{...db.settings,tolbyDismissed:[...(db.settings.tolbyDismissed||[]).filter(id=>id!==f.id),f.id].slice(-100)});return complete('Tolby won’t mention “'+f.text.slice(0,80)+'” again. Say “Tolby, forget what you dismissed” to undo this.','answer');}
@@ -2163,7 +2175,7 @@ app.whenReady().then(async()=>{
     saveKey:key=>freeKeyStore().write(key||null),
     loadUsage:async()=>{const file=path.join(app.getPath('userData'),'free-ai-usage.json');return fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):null;},
     saveUsage:async value=>{const file=path.join(app.getPath('userData'),'free-ai-usage.json');fs.writeFileSync(file+'.tmp',JSON.stringify(value),{mode:0o600});fs.renameSync(file+'.tmp',file);}
-  });freeCloud.on('update',broadcast);syncCloudTimer();freeCloud.initialize().then(()=>freeCloud.refresh()).catch(()=>{});
+  });freeCloud.on('update',broadcast);syncCloudTimer();syncEventTimer();freeCloud.initialize().then(()=>freeCloud.refresh()).catch(()=>{});
   ollama=new OllamaAI({usageRecorder,model:db.settings.ollamaModel});ollama.on('update',broadcast);ollama.autoSelect=db.settings.localEngine==='auto';if(db.settings.localEngine!=='built-in')ollama.refresh().catch(()=>{});
   // Voice and direct actions must not pay the memory/startup cost of an unused
   // language model. ask() starts it on demand and releases it after idle time.
