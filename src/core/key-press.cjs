@@ -131,6 +131,8 @@ const KINDS='button|link|tab|checkbox|check box|menu item|menu|option|item|icon|
 function parseClickCommand(input){
   if(typeof input!=='string')return null;
   const s=input.replace(/[.!?]+$/,'').replace(/\s+/g,' ').trim().replace(/^(?:please )/,'').replace(/ please$/,'');
+  {const c=s.match(/^(?:check|tick|toggle)(?: the)?(?: (first|second|third|fourth|fifth|1st|2nd|3rd))? (?:check ?box|box)$/);
+   if(c)return {type:'click',name:'checkbox',...(ORDINAL[c[1]]?{pick:ORDINAL[c[1]]}:{})};}
   let m=s.match(new RegExp(`^(?:click|tap|hit|press|push|select)(?: on)?(?: the)?(?: (first|second|third|fourth|fifth|1st|2nd|3rd))? (.+?)(?: (?:${KINDS}))?(?: ([1-9]))?$`));
   let greek=false;
   if(!m){m=s.match(/^(?:πατα|πατησε|κανε κλικ (?:στο|στη|στην))(?: (?:το|τη|την))?(?: κουμπι)? (.+)$/);greek=!!m;}

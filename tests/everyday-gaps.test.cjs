@@ -136,3 +136,9 @@ test('deleting a file is never silent; muting a tab explains Chrome; "file named
   assert.match(interpretRequest('mute this tab').message,/Mute site/);
   assert.equal(interpretRequest('move the file named taxes to documents').name,'taxes');
 });
+test('"check the box" clicks a checkbox; "type X in the first field" explains instead of typing the sentence',()=>{
+  assert.deepEqual(interpretRequest('check the box'),{type:'click',name:'checkbox'});
+  assert.deepEqual(interpretRequest('tick the second checkbox'),{type:'click',name:'checkbox',pick:2});
+  const r=interpretRequest('type my name in the first field');assert.equal(r.type,'clarify');assert.match(r.message,/Click the field first/);
+  assert.equal(interpretRequest('type hello world').text,'hello world');
+});
