@@ -6,6 +6,9 @@
 // connected apps on a schedule; Tolby sees your PC as it changes.
 const PARTIAL=/\.(?:crdownload|part|partial|download|tmp|temp|opdownload)$|^~\$|^\.|^desktop\.ini$|^thumbs\.db$/i;
 const fmtSize=b=>b>=1e9?(b/1e9).toFixed(1)+' GB':b>=1e6?Math.max(1,Math.round(b/1e6))+' MB':Math.max(1,Math.round(b/1e3))+' KB';
+// A meeting whose location is a call link on a well-known host gets a one-tap Join (the link is opened like “Open <address>”).
+const CALL_HOST=/^(?:meet\.google\.com|(?:[a-z0-9-]+\.)?zoom\.us|teams\.microsoft\.com|teams\.live\.com|whereby\.com|(?:[a-z0-9-]+\.)?webex\.com)$/i;
+function callLink(location){const m=/https:\/\/[^\s<>"]{4,300}/.exec(String(location||''));if(!m)return null;try{const u=new URL(m[0]);return !u.username&&!u.password&&CALL_HOST.test(u.hostname)?u.href:null;}catch{return null;}}
 const clock=ms=>{const d=new Date(ms);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');};
 class EventWatcher{
   constructor({now=()=>Date.now()}={}){this.now=now;this.seen=null;this.pending=new Map();this.told=new Set();this.offers=[];}
@@ -30,7 +33,7 @@ class EventWatcher{
     for(const e of Array.isArray(events)?events:[]){
       if(!e||e.allDay||!Number.isFinite(e.start)||typeof e.title!=='string')continue;
       const id='meeting:'+e.start+':'+e.title.slice(0,40);
-      if(e.start>t&&e.start-t<=window&&!this.told.has(id)){this.told.add(id);found.push(this.offer(id,`“${e.title.slice(0,60)}” starts at ${clock(e.start)}, in ${Math.max(1,Math.round((e.start-t)/60000))} min.`,null,'A meeting on the calendar link you connected starts soon.'));}
+      if(e.start>t&&e.start-t<=window&&!this.told.has(id)){this.told.add(id);found.push(this.offer(id,`“${e.title.slice(0,60)}” starts at ${clock(e.start)}, in ${Math.max(1,Math.round((e.start-t)/60000))} min.`,(()=>{const l=callLink(e.location);return l?'Open '+l:null;})(),'A meeting on the calendar link you connected starts soon.'));}
     }
     if(this.told.size>200)this.told=new Set([...this.told].slice(-100));
     return found;
@@ -39,4 +42,4 @@ class EventWatcher{
   current(){const t=this.now();this.offers=this.offers.filter(o=>o.expires>t);return this.offers[0]||null;}
   dismiss(id){this.offers=this.offers.filter(o=>o.id!==id);}
 }
-module.exports={EventWatcher,PARTIAL,fmtSize};
+module.exports={EventWatcher,callLink,PARTIAL,fmtSize};

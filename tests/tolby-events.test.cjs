@@ -25,3 +25,15 @@ test('offers expire, are bounded and still pass through the nudge policy',()=>{
   const o=w.current();assert.ok(policy.allow({id:o.id,now:t,context:{fullscreen:true}}).ok===false);assert.ok(policy.allow({id:o.id,now:t}).ok);
   t+=11*60000;assert.equal(w.current(),null);
 });
+test('a meeting with a call link offers a one-tap Join, other locations do not',()=>{
+  const {EventWatcher,callLink}=require('../src/core/tolby-events.cjs');
+  assert.equal(callLink('https://meet.google.com/abc-defg-hij'),'https://meet.google.com/abc-defg-hij');
+  assert.equal(callLink('Join: https://acme.zoom.us/j/123?pwd=x'),'https://acme.zoom.us/j/123?pwd=x');
+  assert.equal(callLink('https://evil.example/meet.google.com'),null);
+  assert.equal(callLink('Room 4'),null);
+  const w=new EventWatcher({now:()=>1e12});
+  const [o]=w.scanMeetings([{title:'Standup',start:1e12+5*60000,location:'https://meet.google.com/abc-defg-hij'}]);
+  assert.equal(o.say,'Open https://meet.google.com/abc-defg-hij');
+  const [p]=new EventWatcher({now:()=>1e12}).scanMeetings([{title:'Lunch',start:1e12+5*60000,location:'Cafe'}]);
+  assert.equal(p.say,null);
+});

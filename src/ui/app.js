@@ -1352,7 +1352,7 @@ function renderNotice(){
   let text='',action=null,tone='';
   if(bootFailed){text='Talby’s window can’t reach the app running in the background.';action=['Try again',boot];tone='error';}
   else if(!navigator.onLine){text='You’re offline. Timers, windows, files, voice and on-device AI still work.';tone='offline';}
-  else if(state?.tolby?.offer&&window.TalbyPip){const o=state.tolby.offer;text=(state.tolby.name||'Tolby')+': '+o.text;action=o.say?[o.say==='Pick up where I left off'?'Reopen':'Start',()=>window.talby.command(o.say)]:null;tone='tolby';}
+  else if(state?.tolby?.offer&&window.TalbyPip){const o=state.tolby.offer;text=(state.tolby.name||'Tolby')+': '+o.text;action=o.say?[o.say==='Pick up where I left off'?'Reopen':/^Open https:\/\//.test(o.say)?'Join':'Start',()=>window.talby.command(o.say)]:null;tone='tolby';}
   else if(state?.screenMemory?.on){const n=state.screenMemory.count;text='Screen memory is on: '+n+(n===1?' moment':' moments')+', kept in memory only.';action=['Turn off',()=>window.talby.command('Turn off screen memory')];tone='privacy';}
   notice.hidden=!text;notice.dataset.tone=tone;setText($('app-notice-text'),text);
   // Pip, Tolby's sandpiper, stands in for the dot while Tolby has something to say.
