@@ -255,7 +255,7 @@ function render(next){
     for(const id of drafts.keys())if(!activeChats.has(id))drafts.delete(id);
     lastCommand='';
   }
-  state=next;
+  state=next;renderNotice();
   window.TalbyPresentation.apply(next.settings);
   document.documentElement.dataset.motion=next.settings.reduceMotion?'reduce':'system';
   window.TalbyMotion?.setReduced(next.settings.reduceMotion===true||next.settings.mascot==='still');
@@ -1345,6 +1345,7 @@ function renderNotice(){
   let text='',action=null,tone='';
   if(bootFailed){text='Talby’s window can’t reach the app running in the background.';action=['Try again',boot];tone='error';}
   else if(!navigator.onLine){text='You’re offline. Timers, windows, files, voice and on-device AI still work.';tone='offline';}
+  else if(state?.screenMemory?.on){const n=state.screenMemory.count;text='Screen memory is on: '+n+(n===1?' moment':' moments')+', kept in memory only.';action=['Turn off',()=>window.talby.command('Turn off screen memory')];tone='privacy';}
   notice.hidden=!text;notice.dataset.tone=tone;setText($('app-notice-text'),text);
   const button=$('app-notice-action');button.hidden=!action;
   if(action){setText(button,action[0]);button.onclick=action[1];}

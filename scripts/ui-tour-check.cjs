@@ -99,6 +99,15 @@ async function check(name,fn){if(only&&!name.includes(only))return;const started
     if(shots)await p.screenshot({path:path.join(shots,'workspace-night.png')});
     assert.deepEqual(p.errors,[]);await context.close();
   });
+  await check('screen memory shows a quiet “on” light with a Turn off button, and nothing when it is off',async()=>{
+    const withMemory=()=>{const k='talby-preview-v1',v=JSON.parse(localStorage.getItem(k));v.screenMemory={on:true,count:12,skipped:1,since:Date.now()-600000};localStorage.setItem(k,JSON.stringify(v));};
+    const p=await open({init:[seed,withMemory]});await p.waitForTimeout(500);
+    const text=await p.textContent('#app-notice-text');assert.match(text,/Screen memory is on: 12 moments, kept in memory only/);
+    assert.equal(await p.getAttribute('#app-notice','data-tone'),'privacy');assert.equal(await p.isVisible('#app-notice-action'),true);
+    assert.deepEqual(await axe(p),[]);if(shots)await p.screenshot({path:path.join(shots,'screen-memory-light.png')});
+    assert.deepEqual(p.errors,[]);await p.context().close();
+    const q=await open(SITUATIONS.data);await q.waitForTimeout(400);assert.equal(await q.isVisible('#app-notice'),false);await q.context().close();
+  });
   await check('Ctrl+K finds tools, settings and conversations, and offers to ask Talby',async()=>{
     const p=await open(SITUATIONS.data);await p.keyboard.press('Control+k');
     await p.waitForFunction(()=>document.getElementById('modal').open&&document.getElementById('modal-title').textContent==='Search Talby');
