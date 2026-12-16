@@ -123,6 +123,14 @@ async function check(name,fn){if(only&&!name.includes(only))return;const started
     assert.match(await p.textContent('#app-notice-text'),/Last time you had notepad and github open\. Reopen them\?/);assert.equal(await p.textContent('#app-notice-action'),'Reopen');
     assert.deepEqual(await axe(p),[]);if(shots)await p.screenshot({path:path.join(shots,'tolby-pick-up.png')});assert.deepEqual(p.errors,[]);await p.context().close();
   });
+  await check('Tolby’s log shows as a timeline with the reason under each line',async()=>{
+    const p=await open({init:()=>{const t=Date.now(),id='c1',messages=[{id:'m1',role:'assistant',text:'Pip’s log (newest first):\n19:01  📏 You stopped disk nudges.\n         why: You said so.\n18:40  👀 Download finished: “invoice.pdf” (4 KB).\n         why: A file appeared in Downloads and its size stopped changing.\n18:02  ▶ You started “focus time”.\n         why: You said it.\nSay “Clear Tolby’s log” to erase it.',kind:'answer',route:'local',time:t}];
+      localStorage.setItem('talby-preview-v1',JSON.stringify({state:'idle',message:'Ready',mic:{state:'off',message:'',level:0},settings:{language:'auto'},chats:[{id,title:'Log',created:t,count:1,messages}],active:id,messages,timers:[],files:[],tolby:{name:'Pip',tone:'sky',level:'suggest'}}));}});
+    await p.waitForSelector('.shore-log li');
+    assert.equal(await p.locator('.shore-log li').count(),3);assert.match(await p.textContent('.shore-log li:nth-child(2) small'),/^Why: A file appeared in Downloads/);
+    assert.deepEqual(await axe(p),[]);if(shots)await p.screenshot({path:path.join(shots,'tolby-shore-log.png')});
+    assert.deepEqual(p.errors,[]);await p.context().close();
+  });
   await check('A Tolby brief shows Pip and one-tap chips that send what you could say',async()=>{
     const p=await open({init:()=>{const t=Date.now(),id='c1',messages=[{id:'m1',role:'assistant',text:'Tolby’s evening wrap.\n• Done today: “call mum”.\n• Still open: “taxes”. Say “Move them to tomorrow” to carry them.\nGood night.',kind:'answer',route:'local',time:t}];
       localStorage.setItem('talby-preview-v1',JSON.stringify({state:'idle',message:'Ready',mic:{state:'off',message:'',level:0},settings:{language:'auto'},chats:[{id,title:'Wrap',created:t,count:1,messages}],active:id,messages,timers:[],files:[],tolby:{name:'Pip',tone:'moss',level:'suggest'}}));}});

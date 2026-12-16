@@ -44,3 +44,21 @@ body.nocturne-app .app-notice[data-tone=tolby] .text-button { background: var(--
 body.nocturne-app .app-notice[data-tone=tolby] .text-button:hover, body.nocturne-app .app-notice[data-tone=tolby] .text-button:focus-visible { transform: translateY(-1px); box-shadow: 0 6px 14px -8px var(--tint); }
 body.nocturne-app .app-notice[data-tone=tolby] #app-notice-secondary { background: transparent; color: var(--shore-text-2, #4b5852); font-weight: 500; }
 @media (prefers-reduced-motion: reduce) { body.nocturne-app .app-notice[data-tone=tolby] .text-button { transition: none; } body.nocturne-app .app-notice[data-tone=tolby] .text-button:hover { transform: none; } }
+
+/* Shore log: Tolby's activity as a timeline. */
+.shore-log { --tint: #c9a66b; padding: 14px 16px 12px; border-radius: 18px; border: 1px solid color-mix(in srgb, var(--tint) 30%, transparent);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--tint) 10%, var(--shore-white, #fff)), var(--shore-white, #fff) 60%); animation: card-rise .38s cubic-bezier(.2, .8, .2, 1) both; }
+.shore-log[data-tone=sky] { --tint: #5f9dbd; } .shore-log[data-tone=moss] { --tint: #7ba466; } .shore-log[data-tone=rose] { --tint: #cf7f98; } .shore-log[data-tone=violet] { --tint: #9078c8; }
+.shore-log-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.shore-log-head > span:first-child { display: grid; place-items: center; width: 44px; height: 38px; border-radius: 14px; background: color-mix(in srgb, var(--tint) 20%, transparent); }
+.shore-log-head strong { display: block; color: var(--shore-ink, #13201b); } .shore-log-head small { color: var(--shore-text-2, #4b5852); }
+.shore-log-list { list-style: none; margin: 0; padding: 0 0 0 4px; position: relative; }
+.shore-log-list::before { content: ''; position: absolute; left: 62px; top: 6px; bottom: 6px; width: 2px; border-radius: 2px; background: color-mix(in srgb, var(--tint) 30%, transparent); }
+.shore-log-list li { display: grid; grid-template-columns: 52px 1fr; gap: 20px; position: relative; padding: 6px 0; }
+.shore-log-list li::before { content: ''; position: absolute; left: 54px; top: 14px; width: 10px; height: 10px; border-radius: 50%; background: var(--tint); box-shadow: 0 0 0 3px var(--shore-white, #fff); }
+.shore-log-list li[data-kind=ran]::before { border-radius: 3px; } .shore-log-list li[data-kind=rule]::before { background: var(--shore-ink, #13201b); } .shore-log-list li[data-kind=feedback]::before { background: transparent; border: 2px solid var(--tint); }
+.shore-log-list time { color: var(--shore-text-2, #4b5852); font-variant-numeric: tabular-nums; padding-top: 2px; }
+.shore-log-list p { margin: 0; color: var(--shore-ink, #13201b); } .shore-log-list p b { margin-right: 4px; color: color-mix(in srgb, var(--tint) 55%, var(--shore-ink, #13201b)); }
+.shore-log-list small { display: block; margin-top: 2px; color: var(--shore-text-2, #4b5852); }
+.shore-log footer { margin-top: 8px; color: var(--shore-text-2, #4b5852); font-size: 12px; }
+@media (prefers-reduced-motion: reduce) { .shore-log { animation: none; } }

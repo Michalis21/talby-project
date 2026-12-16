@@ -143,7 +143,7 @@ function updateMessageRow(row,message){
   let changed=false;
   if(row.value!==message.text||row.status!==message.status){
     row.value=message.text;row.status=message.status;
-    const shown=message.text+(message.status==='interrupted'?' [Response interrupted]':'');if(window.TalbyRich&&message.role==='assistant')window.TalbyRich.render(row.text,shown);else setText(row.text,shown);
+    const shown=message.text+(message.status==='interrupted'?' [Response interrupted]':'');if(message.role==='assistant'&&message.status!=='streaming'&&window.TalbyShoreLog?.isLog(message.text)&&window.TalbyShoreLog.render(row.text,message.text,state?.tolby?.tone))row.text.dataset.shoreLog='1';else if(window.TalbyRich&&message.role==='assistant')window.TalbyRich.render(row.text,shown);else setText(row.text,shown);
     row.text.setAttribute('aria-live',message.status==='streaming'?'off':'polite');
     changed=true;
   }
