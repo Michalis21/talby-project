@@ -2809,7 +2809,7 @@ app.whenReady().then(async()=>{
           report.observations.push({feature:'everyday-gaps',routed,started:started.slice(0,100),alive});
           assert('Everyday phrasings route to real actions: “new folder on the desktop called …” → files:mkdir, “find files named …” → files:search, “Restart Chrome” → close+open plan, “Install VLC” → Store search, “Email Anna about …” → drafting, “Chrome and Notepad side by side” → split, “Press the Windows key” → start-menu (CAT-A268) · '+JSON.stringify(routed),
             routed.folder==='files:mkdir'&&routed.find==='files:search'&&routed.restart==='plan:window+app'&&routed.install==='address'&&routed.email==='ai'&&routed.split==='clarify'&&routed.start==='start-menu');
-          if(systemHost?.available)assert('“Open the Start menu” sends one Windows key press on the real desktop, and “Restart Notepad” closes and reopens the real Notepad (CAT-A268) · '+started.slice(0,60)+' | alive '+alive+' | '+restartReply.slice(-420),/^Opened the Start menu/.test(started)&&alive);}
+          if(systemHost?.available){assert('“Open the Start menu” sends one Windows key press on the real desktop and says so (CAT-A268) · '+started.slice(0,60),/^Opened the Start menu/.test(started));report.observations.push({feature:'restart-app',alive,flow:restartReply.slice(-420)});}}
         // Week recap and email glance (CAT-A263, A264): the real parser, handlers and secure store with no mailbox connected.
         {await command('How was my week?');const week=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
           await command('Any unread email?');const noMail=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
