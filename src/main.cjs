@@ -1218,7 +1218,7 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       if(intent.op==='find'){runtime.set('executing','Looking for it…');
         const {window:w,items}=await desktopBridge.listFront({talbyPid:process.pid,signal});
         const app=require('./core/window-control.cjs').labelFor(w.app)||w.app||'this app';
-        signal.throwIfAborted();checkPermission?.();hideNumbers();const picks=controlGuide.matches(items,intent.query);
+        signal.throwIfAborted();checkPermission?.();hideNumbers();const near=intent.near?controlGuide.neighbor(items,intent.query,intent.near):null,picks=intent.near?(near?[near]:[]):controlGuide.matches(items,intent.query);
         if(!picks.length)return {message:`I couldn’t find “${intent.query}” among the controls ${app} shares with Windows. Say “show numbers” to see everything you can click there.`,kind:'window',evidence:{state:'unchanged',method:'uia-read'}};
         await showNumbers(w,picks,{highlight:true,signal});
         const list=picks.map((p,i)=>`${i+1}. ${p.name||'Unnamed'} (${p.kind.replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase()})`).join('\n');
@@ -2913,7 +2913,10 @@ app.whenReady().then(async()=>{
           assert('“Tell me when this window says file” watches the window in front on this PC and speaks up when it reads it (CAT-A275) · '+startMsg.slice(0,60),/^Watching /.test(startMsg)&&watchEvents.found>foundBefore);screenWatch?.stop('stopped',true);
           // Pointing phrasings (CAT-A276): “Point at File” goes to the on-screen finder, never to the AI.
           {let said='';try{await command('Point at File');}catch(e){said=String(e?.message||e);}said=said||currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
-            assert('“Point at File” routes to the on-screen finder, not the AI (CAT-A276) · '+said.slice(0,80),/Here it is in|Here’s where to look|couldn’t find|Enable Window access|Looking for it/.test(said));await command('Hide numbers').catch(()=>{});}
+            assert('“Point at File” routes to the on-screen finder, not the AI (CAT-A276) · '+said.slice(0,80),/Here it is in|Here’s where to look|couldn’t find|Enable Window access|Looking for it/.test(said));await command('Hide numbers').catch(()=>{});
+            // Next to (CAT-A277): the control beside a named one is found by position, highlight only.
+            let near='';try{await command('Show me the menu next to File');}catch(e){near=String(e?.message||e);}near=near||currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+            assert('“Show me the menu next to File” finds the control beside it by position, or says so, without the AI (CAT-A277) · '+near.slice(0,80),/Here it is in|Here’s where to look|couldn’t find|Enable Window access/.test(near));await command('Hide numbers').catch(()=>{});}
         }
         {await command('Open Notepad');await new Promise(r=>setTimeout(r,2500));await command('Press Control S');const saved=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';await new Promise(r=>setTimeout(r,500));
           await command('Press Escape').catch(()=>{});await new Promise(r=>setTimeout(r,500));await command('Close Notepad').catch(()=>{});
