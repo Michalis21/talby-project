@@ -44,7 +44,7 @@ function parseFileCommand(clean){
   if(/^undo (?:the |my )?(?:last )?(?:file|folder) (?:change|action|operation)$|^undo that (?:file )?(?:change|move|rename|copy)$|^αναιρεσε (?:την )?(?:τελευταια )?αλλαγη (?:στα )?αρχει(?:α|ου)$/.test(s))return {type:'files',op:'undo'};
   // Recently changed files.
   // "what files changed today", "which files did I change this week", "show files from today".
-  if((m=s.match(/^(?:what|which) (?:files|documents) (?:did i |have i |were |was |got )?(?:change|changed|edit|edited|modify|modified|save|saved|touch|touched)(?: (today|yesterday|this week|recently|lately))?$|^(?:show|list)(?: me)? (?:the |my )?(?:files|documents) from (today|yesterday|this week)$/))){
+  if((m=s.match(/^(?:what|which) (?:files|documents) (?:did i |have i |were |was |got )?(?:change|changed|edit|edited|modify|modified|save|saved|touch|touched)(?: (today|yesterday|this week|recently|lately))?[?]?$|^(?:show|list)(?: me)? (?:the |my )?(?:files|documents) from (today|yesterday|this week)[?]?$/))){
     const when=m[1]||m[2]||'recently';
     return {type:'files',op:'recent',...(when==='today'?{days:0}:when==='yesterday'?{days:1,only:true}:when==='this week'?{days:7}:{days:3})};
   }
