@@ -1243,7 +1243,7 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
     if(intent.type==='click'){
       if(!desktopBridge||process.platform!=='win32')throw Object.assign(new Error('Clicking needs Talby on Windows.'),{notStarted:true});
       checkPermission?.();signal.throwIfAborted();runtime.set('executing',`Clicking “${intent.name}”…`);
-      let r;try{r=await desktopBridge.clickFront(intent.name,{pick:intent.pick,talbyPid:process.pid,signal});}
+      let r;try{if(intent.how)throw Object.assign(new Error('not_found'),{code:'not_found'});r=await desktopBridge.clickFront(intent.name,{pick:intent.pick,talbyPid:process.pid,signal});}
       catch(error){if(!/not_found|couldn't find/i.test(error.message))throw error;
         // The app doesn't name that control for Windows: read the window's own pixels on this PC and click the words (goal S8).
         runtime.set('executing',`Looking for “${intent.name}” on screen…`);
@@ -1251,7 +1251,7 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
         catch(sightError){if(signal.aborted||sightError.cancelled)throw sightError;if(sightError.code==='not_found'||sightError.notStarted)throw Object.assign(new Error(`I couldn’t find “${intent.name}” in the app in front, by name or on screen. Say it exactly as it’s written.`),{notStarted:true,seen:sightError.seen,frontApp:sightError.frontApp,pictureSize:sightError.pictureSize});throw sightError;}}
       if(r.sight){const app=require('./core/window-control.cjs').labelFor(r.window?.app||'')||'the app in front';
         if(r.choices)return {message:`“${intent.name}” appears ${r.total} times in ${app}:\n${r.choices.map((c,i)=>`${i+1}. ${c.name}`).join('\n')}\n\nSay “click ${intent.name} 2” to choose one. Nothing was clicked.`,kind:'window',evidence:{state:'unchanged',method:'ocr-read'}};
-        return {message:`Clicked “${r.clicked}” in ${app}. This app doesn’t name its buttons for Windows, so I found the words on screen. The picture was read on this PC and deleted.`,kind:'window',evidence:{state:'handoff',method:'ocr-click'}};}
+        return {message:`${intent.how==='right'?'Right-clicked':intent.how==='double'?'Double-clicked':'Clicked'} “${r.clicked}” in ${app}. ${intent.how?'I found the words on screen':'This app doesn’t name its buttons for Windows, so I found the words on screen'}. The picture was read on this PC and deleted.`,kind:'window',evidence:{state:'handoff',method:'ocr-click'}};}
       const app=require('./core/window-control.cjs').labelFor(r.window?.app||'')||'the app in front';
       if(r.choices)return {message:`${r.total} controls in ${app} are called “${intent.name}”:\n${r.choices.map((c,i)=>`${i+1}. ${c.name} (${c.kind.replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase()})`).join('\n')}\n\nSay “click ${intent.name} 2” to choose one. Nothing was clicked.`,kind:'window',evidence:{state:'unchanged',method:'uia-read'}};
       return {message:`Clicked “${r.clicked}” in ${app}.${r.state?` It’s now ${r.state.toLowerCase()}.`:''}`,kind:'window',evidence:r.verified?{state:'verified',method:'uia-read-back'}:{state:'handoff',method:'uia-invoke'}};
@@ -1989,7 +1989,7 @@ async function captureWindowFile(window){
 }
 async function clickBySightFront(intent,signal){
   const {clickBySight}=require('./core/click-by-sight.cjs'),{windowsOcr}=require('./core/screen-text.cjs'),{handleOf}=require('./core/screenshots.cjs');
-  return clickBySight(intent.name,{pick:intent.pick,signal,talbyPid:process.pid,
+  return clickBySight(intent.name,{pick:intent.pick,how:intent.how,signal,talbyPid:process.pid,
     front:()=>desktopBridge.foregroundWindow({signal}),
     capture:window=>captureWindowFile(window),
     ocr:async(file,{signal:s})=>{const {results:[one]=[]}=await windowsOcr([file],{signal:s,words:true});if(!one?.ok)throw Object.assign(new Error('Windows could not read this window.'),{notStarted:true});return one;},
@@ -2870,6 +2870,16 @@ app.whenReady().then(async()=>{
           finally{try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}}
           report.observations.push({feature:'click-by-sight',reply:reply.slice(0,200),app:front});
           assert('“Click Archive now” on words that are only pixels in Notepad: Windows OCR finds them and the click lands (CAT-A252) · '+front+' · '+reply.slice(0,420),/^Clicked “Archive now”/.test(reply));}
+        // Double-click by name (CAT-A282): the helper double-clicks the found word; Notepad selects exactly that word, read back with Ctrl+C.
+        if(systemHost?.available&&desktopBridge){let reply='',picked='';
+          try{await command('Open Notepad and type alpha zebrafish gamma');await new Promise(r=>setTimeout(r,2500));
+            try{await command('Double click zebrafish');reply=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';}catch(error){reply='ERROR '+error.message;}
+            await new Promise(r=>setTimeout(r,500));
+            const target=(await systemHost.call({action:'foreground'},{timeout:2000}))?.window;
+            if(target&&/notepad/i.test(target.app||''))picked=await copySelection(target);}
+          finally{try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}}
+          report.observations.push({feature:'double-click',reply:reply.slice(0,200),picked:picked.slice(0,40)});
+          assert('“Double click zebrafish” double-clicks the word in the real Notepad and exactly that word ends up selected, read back with Ctrl+C (CAT-A282) · '+reply.slice(0,120)+' · selected “'+picked.trim()+'”',/^Double-clicked “zebrafish”/.test(reply)&&picked.trim()==='zebrafish');}
         // Signature feature (CAT-A253): Screen memory reads only words, keeps them in memory, finds them later, and forgets on request.
         if(systemHost?.available&&desktopBridge){let found='',gone='',off='',on='',recap='';
           try{await command('Turn on screen memory');on=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';

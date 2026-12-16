@@ -41,7 +41,7 @@ function toScreen(box,image,bounds){
 }
 
 // deps: {front()->window {handle,bounds,app,pid}, capture(window)->{file,cleanup}, ocr(file)->{width,height,lines}, click({x,y,handle})->{window}, talbyPid}
-async function clickBySight(name,{pick,front,capture,ocr,click,talbyPid,signal}={}){
+async function clickBySight(name,{pick,how,front,capture,ocr,click,talbyPid,signal}={}){
   const window=await front();
   if(!window||window.pid===talbyPid)throw Object.assign(new Error('Click into the app you want first, then say it by voice.'),{notStarted:true});
   const shot=await capture(window);
@@ -53,7 +53,7 @@ async function clickBySight(name,{pick,front,capture,ocr,click,talbyPid,signal}=
     return {choices:matches.slice(0,9).map(m=>({name:m.text,kind:'Text on screen'})),total:matches.length,window};
   if(pick&&pick>matches.length)throw Object.assign(new Error('There aren’t that many matches.'),{notStarted:true});
   const target=matches[pick?pick-1:0],point=toScreen(target.box,{width:read.width,height:read.height},window.bounds);
-  const done=await click({...point,handle:window.handle});
+  const done=await click({...point,handle:window.handle,...(how?{how}:{})});
   return {window:done?.window||window,clicked:target.text,kind:'Text on screen',point,verified:false,sight:true};
 }
 
