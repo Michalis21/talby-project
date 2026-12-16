@@ -113,7 +113,7 @@ async function check(name,fn){if(only&&!name.includes(only))return;const started
     const p=await open({init:[seed,withOffer]});await p.waitForTimeout(500);
     assert.match(await p.textContent('#app-notice-text'),/^Iggy: You usually start “focus time” around 09:00\./);
     assert.equal(await p.getAttribute('#app-notice','data-tone'),'tolby');assert.equal(await p.locator('#app-notice-pip svg.pip[data-tone=sky]').count(),1);
-    assert.equal(await p.textContent('#app-notice-action'),'Start');
+    assert.equal(await p.textContent('#app-notice-action'),'Start');assert.equal(await p.textContent('#app-notice-secondary'),'Not useful');assert.equal(await p.isVisible('#app-notice-secondary'),true);
     assert.deepEqual(await axe(p),[]);if(shots)await p.screenshot({path:path.join(shots,'tolby-pip.png')});
     assert.deepEqual(p.errors,[]);await p.context().close();
   });

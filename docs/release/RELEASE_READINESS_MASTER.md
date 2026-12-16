@@ -1,26 +1,26 @@
 # Talby release-readiness master register
 
-Single source of truth for release readiness. Re-scored 16 December 2026 against pip. The CSV next to this file holds the same rows for sorting.
+Single source of truth for release readiness. Re-scored 16 December 2026 against nudge policy. The CSV next to this file holds the same rows for sorting.
 
-**402 items.** Verified: 274, Implemented: 84, In progress: 6, Not started: 5, Blocked: 33.
+**403 items.** Verified: 274, Implemented: 85, In progress: 6, Not started: 5, Blocked: 33.
 
 **Readiness score:** 83% overall, 88% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 27, of which Blocked 9 (owner or guardian actions).
 
-**Proven (Verified only):** 68% (274 of 402) overall, 79% (102 of 129) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 75% (274 of 367) overall, 86% (102 of 118) for P0.
+**Proven (Verified only):** 68% (274 of 403) overall, 79% (102 of 129) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 74% (274 of 368) overall, 86% (102 of 118) for P0.
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
 | P0 | 102 | 15 | 3 | 0 | 9 |
-| P1 | 136 | 49 | 3 | 2 | 5 |
+| P1 | 136 | 50 | 3 | 2 | 5 |
 | P2 | 36 | 20 | 0 | 3 | 19 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
 
 Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.
 
-## Changes in this re-score (pip)
+## Changes in this re-score (nudge policy)
 
-- CAT-A255: new → Implemented
+- CAT-A256: new → Implemented
 
 ## Next steps (handoff, 8 Dec 2026)
 
@@ -822,3 +822,9 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
 | CAT-A255 | "Call Tolby Iggy" and "Make Tolby blue" name and colour your Tolby; when Tolby has an offer (a routine you usually start), Pip the sandpiper appears in the window with "Iggy: You usually start focus time around 09:00" and a Start button; Pip has four states, five colours, no inline styles, and stands still under reduced motion | P1 | Implemented | src/ui/pip.js, pip.css, app.js renderNotice, main.cjs tolbyView; tests/pip.test.cjs; ui-tour-check Pip check |  | Browser-preview screenshot and axe check; not yet seen on a real Windows window | Low |
+
+## Tolby knows when to speak: nudge budget and quiet context
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A256 | Tolby shows at most 5 offers a day (fewer if you keep dismissing), stays silent in a full-screen app or a meeting app or calendar meeting, stops a kind you marked not useful 3 times (and found useful under a quarter of the time), says nothing twice in a day; "Not useful" button, "Tolby, that wasn't useful / was useful", and "Why did you tell me that?" explains the signals and the decision; only per-kind counts are kept | P1 | Implemented | src/core/nudge-policy.cjs, main.cjs tolbyView/refreshQuiet; tests/nudge-policy.test.cjs |  | Unit tests (budget, mute, quiet context, counts only); Windows full-screen detection not yet proven on CI | Medium |

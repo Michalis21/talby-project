@@ -1354,6 +1354,7 @@ function renderNotice(){
   else if(pip)pip.remove();
   const button=$('app-notice-action');button.hidden=!action;
   if(action){setText(button,action[0]);button.onclick=action[1];}
+  const second=$('app-notice-secondary');if(second){second.hidden=tone!=='tolby';if(tone==='tolby'){setText(second,'Not useful');second.onclick=()=>window.talby.command('Tolby, that wasn’t useful');}}
 }
 async function boot(){
   bootFailed=false;renderNotice();
