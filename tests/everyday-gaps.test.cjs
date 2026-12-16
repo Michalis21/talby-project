@@ -71,3 +71,10 @@ test('files, windows and folders: more everyday phrasings',()=>{
   assert.equal(interpretRequest('organize my thoughts').type,'ai');
   assert.equal(interpretRequest('clean up my room').type,'ai');
 });
+
+test('every discovery suggestion on the opening screen runs a real local action',()=>{
+  const src=require('node:fs').readFileSync(require.resolve('../src/ui/app.js'),'utf8');
+  const says=[...src.matchAll(/\{say:'([^']+)',result:/g)].map(m=>m[1]);
+  assert.ok(says.length>=6);
+  for(const say of says){const r=interpretRequest(say);assert.ok(!['ai','blocked'].includes(r.type),say+' -> '+r.type);}
+});

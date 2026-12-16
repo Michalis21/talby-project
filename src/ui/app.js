@@ -44,13 +44,25 @@ function updateWelcomePreferences(onboarding){
 }
 // Every line on the opening screen comes from next.moments (src/core/personal-context.cjs): what is
 // true about this person on this PC right now, or nothing. No stock openers, no "Type your message".
+const DISCOVER=[
+  {say:'What’s the latest on OpenAI?',result:'Headlines from several outlets, with a ✓ when they agree.'},
+  {say:'Read my screen',result:'The words in the window in front, read on this PC.'},
+  {say:'What files changed today?',result:'Your connected folders, newest first.'},
+  {say:'Remind me tomorrow to call mom',result:'Rings at 9 AM unless you say another time.'},
+  {say:'Open the Start menu',result:'One Windows key press, no mouse.'},
+  {say:'Clean up my downloads',result:'A preview first. Nothing moves until you say go ahead.'},
+  {say:'Split my screen between Chrome and Notepad',result:'Both windows move, and Windows confirms where.'}];
 function renderOwnSays(says,starters){
   const list=document.querySelector('.welcome-says'),title=$('welcome-say-title');if(!list)return;
   const mine=Array.isArray(says)&&says.length>=2,own=mine?says:Array.isArray(starters)&&starters.length>=2?starters:null,key=own?JSON.stringify(own.map(x=>[x.say,x.result])):'defaults';
   if(list.dataset.says===key)return;
   if(!list.dataset.defaults)list.dataset.defaults=list.innerHTML;
   list.dataset.says=key;setText(title,mine?'Your usual':'Try saying');
-  if(!own){list.innerHTML=list.dataset.defaults;}
+  if(!own){list.innerHTML=list.dataset.defaults;
+    // The third line rotates daily through things people rarely find on their own, so the opening screen keeps teaching.
+    const third=list.querySelectorAll('.welcome-say')[2];
+    if(third){const day=Math.floor(Date.now()/864e5),pick=DISCOVER[day%DISCOVER.length];
+      third.dataset.say=pick.say;third.querySelector('.welcome-say-words').textContent=`“${pick.say}”`;third.querySelector('.welcome-say-result').textContent=pick.result;}}
   else list.replaceChildren(...own.map(item=>{
     const li=document.createElement('li'),button=document.createElement('button'),words=document.createElement('span'),result=document.createElement('span');
     button.type='button';button.className='welcome-say';button.dataset.say=item.say;button.title=item.why||'';
