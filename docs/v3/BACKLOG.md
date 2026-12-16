@@ -39,8 +39,9 @@ Skydive streams the screen to a cloud; ChatGPT/Claude/Gemini have no screen memo
 1. IN PROGRESS: **Screen memory**: opt-in, text-only (pictures are deleted right after reading), on-device,
    encrypted, 24 h, "What was I reading about X?", "Forget the last hour", blocklist for password managers,
    banks and private windows, pauses on lock/idle. Voice-controlled; off by default.
-2. NEXT: **Teach Talby by doing**: "Remember that as my focus time" saves the last actions as a named shortcut
+2. NEXT: **Teach Talby by doing**: "Save what I just did as my focus time" saves the last actions as a named shortcut
    (Quicker Actions exist for apps/websites/timers only; extend + voice creation), then Tolby offers it at your time.
 3. LATER: **Receipts view** (every action with its proof, undo in one tap) and **Ask the screen** (questions about what is on screen now, on-device).
 
 - Signature #1 Screen memory: built and wired (CAT-A253, src/core/screen-memory.cjs, 7 unit tests, Windows smoke added); Verified on Windows CI (11a0675). Next: #2 Teach Talby by doing, #3 receipts / ask the screen.
+- Signature #2 Teach Talby by doing: built (CAT-A254, src/core/teach.cjs, 'Save what I just did as X'); awaiting Windows CI. Next #3 receipts / ask the screen.

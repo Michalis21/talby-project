@@ -168,6 +168,14 @@
     "offline": true
   },
   {
+    "id": "teach",
+    "title": "Teach Talby by doing",
+    "example": "Save what I just did as my focus time",
+    "greek": "Θυμήσου αυτό ως ώρα συγκέντρωσης",
+    "permission": "Saves only the apps, websites and timers Talby just did, when you ask; stays on this PC",
+    "offline": true
+  },
+  {
     "id": "task",
     "title": "Keep a task list",
     "example": "Add finish the Talby design to my tasks",

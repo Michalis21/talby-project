@@ -24,6 +24,7 @@ const {parseSearchOpen,canOpenTop}=require('./search-open.cjs');
 const {sessionControl}=require('./session-controls.cjs');
 const {parseClipboardHistory,validateClipHistoryStep}=require('./clipboard-history.cjs');
 const {parseScreenMemory,validateScreenMemoryStep}=require('./screen-memory.cjs');
+const {parseTeach,validateTeachStep}=require('./teach.cjs');
 const {parseWeatherCommand,validateWeatherStep}=require('./weather.cjs');
 const {parseMediaCommand,validateMediaStep}=require('./media-controls.cjs');
 const {parseTaskCommand,parseRecurring,parseRecurringManage,parseSnippetCommand,parseRepeat,validateProductivityStep}=require('./productivity.cjs');
@@ -316,6 +317,7 @@ function parseIntentOnce(raw) {
   const siteFind=parseSiteFind(clean);if(siteFind)return validateSiteFindStep(siteFind);
   const siteSearch=parseSiteSearch(clean);if(siteSearch)return siteSearch;
   // Copied text and screenshots come before notes: "make a note from what I copied".
+  const teach=parseTeach(clean);if(teach)return validateTeachStep(teach);
   const screenMemory=parseScreenMemory(clean);if(screenMemory)return validateScreenMemoryStep(screenMemory);
   const clipHistory=parseClipboardHistory(clean);if(clipHistory)return validateClipHistoryStep(clipHistory);
   const clip=parseClipboardCommand(s);if(clip)return clip.type==='clipboard'?validateClipboardStep(clip):clip;
@@ -465,6 +467,7 @@ function validatePlanStep(step) {
   if(step.type==='briefing'&&Object.keys(step).length===1)return {type:'briefing'};
   const appSearchStep=validateAppSearch(step);if(appSearchStep)return appSearchStep;
   const scheduleStep=validateScheduleStep(step);if(scheduleStep)return scheduleStep;
+  const teachStep=validateTeachStep(step);if(teachStep)return teachStep;
   const screenMemoryStep=validateScreenMemoryStep(step);if(screenMemoryStep)return screenMemoryStep;
   const clipHistoryStep=validateClipHistoryStep(step);if(clipHistoryStep)return clipHistoryStep;
   if(step.type==='timer' && Number.isFinite(step.seconds) && step.seconds>=1 && step.seconds<=(step.label?608400:86400)){if(step.label!==undefined&&(typeof step.label!=='string'||step.label.length>240))throw new Error('Invalid reminder text.');return {type:'timer',seconds:step.seconds,...(step.label?{label:step.label}:{})};}
