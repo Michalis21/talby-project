@@ -15,6 +15,9 @@ const G={
  'search':['Search for the weather in Athens','google weather in athens','look up the weather in athens','search the web for cheap flights','weather in athens'],
  'system':['Turn on dark mode','dark mode on','switch to dark mode','turn off wifi','lock my screen','take a screenshot','screenshot please'],
  'time':['What time is it?','what is the time','tell me the time','whats the date today','what day is it'],
+ 'media':['Pause the music','pause','play','resume the music','next song','skip this track','previous track','stop the music'],
+ 'browser':['Go to youtube.com','open youtube','new tab','close this tab','go back','refresh the page','reload','open a new window'],
+ 'bright':['Make the screen brighter','brightness up','dim the screen','set brightness to 50','turn on night light'],
  'recover':['Undo that','stop','cancel that','never mind','do that again','repeat that','what did you hear'],
 };
 function classify(r){if(!r||r.err)return 'error';if(['local','deterministic','control','workflow'].includes(r.route))return 'on-pc';if(r.route==='clarification')return 'asks';if(r.route==='answer')return 'ai';return String(r.route||'other');}

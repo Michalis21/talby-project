@@ -15,3 +15,6 @@ Measured on the cloud Linux build machine with `node scripts/benchmark-v3.cjs` a
 
 ## Windows proofs added today (native smoke on a fresh profile)
 Hands off pause (A267), Write on my screen (A269), Guide pace (A270), Ask the screen (A271, read 18 words from Notepad on the PC), Show my receipts (A272).
+
+## Phrasing coverage (Talby side only, Linux, no AI call)
+`node scripts/benchmark-phrasings.cjs`: 101 of 103 everyday wordings (open, volume, scroll, timer, windows, keys, click, point, search, system, time, media, browser, brightness, recover) route on the PC. The two left ask one question by design ("close this window", bare "play"). Four wordings that went to the AI were fixed ("go down", "make this full screen", "tell me the time", "whats the date today"). No competitor was measured.
