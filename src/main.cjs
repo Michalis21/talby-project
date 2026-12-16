@@ -728,7 +728,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       const journal=scope?workflowHistory:null,prior=saved?.completed||[];
       const permissions=await extensionPolicy.view(scope);
       if(journal&&!saved)await journal.begin(scope,conversationId,{id:taskId,request:text,steps:intent.steps});
-      if(journal&&canResume({status:'checkpoint',completed:prior,steps:intent.steps}))pausableWorkflow={id:taskId,requested:false};
+      if(journal&&canResume({status:'checkpoint',completed:prior,steps:intent.steps})){pausableWorkflow={id:taskId,requested:false};syncHandsOff();}
       let result;
       try{
         result=await runPlan(intent.steps,async(step,stepSignal,index,prepared,mark)=>{
@@ -757,7 +757,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
           }:null,
           shouldPause:()=>pausableWorkflow?.requested===true
         });
-      }finally{pausableWorkflow=null;if(agentPlan){agentPlans.finish(agentPlan.id,result||{failedStep:1});broadcast();}}
+      }finally{pausableWorkflow=null;syncHandsOff();if(agentPlan){agentPlans.finish(agentPlan.id,result||{failedStep:1});broadcast();}}
       const summary=result.completed.map(item=>`${item.step}. ${item.result.message}`).join('\n');
       if(result.preflightFailed){
         runtime.actionStage(result.failedStep-1,{stage:'error',notStarted:true,reason:result.needsInput?'needs-input':'precondition'});
@@ -1540,6 +1540,18 @@ function stampSpeed(since,ms,firstWordMs,answer,source=null){
   }catch{}
 }
 function complete(message,kind){const created=addMessage('assistant',message,kind);return {message,kind,messageId:created.id};}
+// Hands off (CAT-A267): while a multi-step job runs, moving the mouse pauses it at the next safe step and Escape twice stops it.
+const {HandsOff}=require('./core/hands-off.cjs');const handsOff=new HandsOff();let handsOffTimer=null,escapeBound=false;
+function syncHandsOff(){
+  const active=!!pausableWorkflow&&!closing;
+  if(active&&!handsOffTimer){handsOff.reset();handsOffTimer=setInterval(()=>{try{if(!pausableWorkflow){syncHandsOff();return;}
+    if(handsOff.sample(screen.getCursorScreenPoint())==='takeover'&&!pausableWorkflow.requested){pausableWorkflow.requested=true;voiceNotice='You moved the mouse, so Talby will pause after this step. Say “continue” to pick up where it stopped.';handsOffEvents.takeover++;broadcast();}}catch{}},120);handsOffTimer.unref?.();}
+  if(!active&&handsOffTimer){clearInterval(handsOffTimer);handsOffTimer=null;}
+  if(active&&!escapeBound&&!smokeMode){try{escapeBound=globalShortcut.register('Escape',()=>{const v=handsOff.escape();if(v==='stop'){handsOffEvents.stopped++;voiceNotice='Stopped. Nothing else will run.';cancelInteraction();syncHandsOff();}else{voiceNotice='Press Escape again to stop.';broadcast();}});}catch{}}
+  if(!active&&escapeBound){try{globalShortcut.unregister('Escape');}catch{}escapeBound=false;}
+}
+const handsOffEvents={takeover:0,stopped:0};
+runtime.on('state',syncHandsOff);
 runtime.on('state',()=>{clearTimeout(hideTimer);broadcast();});
 runtime.on('settled',()=>{scheduleVoiceDrain();if(voicePhase==='capturing')runtime.set('listening','I’m listening…');});
 // Dictation types into the window that was in front when the shortcut was pressed.
