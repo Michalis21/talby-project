@@ -13,6 +13,7 @@ OVR={ # id: (status, evidence)
   'CAT-A238': ('Implemented', 'Unit tests; Windows CI (ca8eb6f) proves only the honest fallback (“I couldn’t compare the microphones”) because the runner has no microphones; needs a PC run with two mics (A-8)'),
   'CAT-A239': ('Implemented', 'Unit tests; Windows CI (ca8eb6f) proves the no-recording path (“I have nothing to play back”) and that nothing is saved; real playback needs a spoken request on a PC'),
   'CAT-A240': ('Implemented', 'Unit tests; the Windows smoke step ran but its first try was not an error on the runner, so the rescue path itself is not yet proven live'),
+  'CAT-A264': ('Verified', 'Real app on a fresh Windows profile (native-smoke, b8644b8): "How was my week?" answered from the local profile; the same check proved "Any unread email?" says email is not connected and "Connect my email" asks for a copied app password first.'),
   'CAT-A255': ('Verified', 'Real app on a fresh Windows profile (native-smoke, d64e7ac): "Call Tolby Iggy" renamed Tolby and the name came back in the next answer.'),
   'CAT-A257': ('Verified', 'Real app on a fresh Windows profile (native-smoke, d64e7ac): a spoken rule about Tolby was saved and listed back.'),
   'CAT-A258': ('Verified', 'Real app on a fresh Windows profile (native-smoke, d64e7ac): "Show Tolby’s log" listed the entries for the name change and rule with their reasons.'),
