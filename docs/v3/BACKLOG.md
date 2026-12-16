@@ -141,3 +141,4 @@ Skydive streams the screen to a cloud; ChatGPT/Claude/Gemini have no screen memo
 - Screen watch BUILT (CAT-A275 signature): 'Tell me when this window says X' polls one window by OCR every 8 s on the PC; smoke added in the Ctrl+S Save dialog block.
 - Cloud brief when the PC is off (CAT-A293): server answers scheduled public questions (weather/news/rates/scores, nothing personal) through the Premium router (briefAnswerFor, same budget); client syncs only those; unit-tested; needs deploy + live Premium route (Mike).
 - Preparable step #2 (CAT-A294): at 'act with my OK' the overdue finding prepares 'Move them to tomorrow'; 'Tolby, do them' runs it, 'Undo that' reverts; unit tests + Windows smoke added, awaiting CI.
+- Found and fixed a real bug via the A294 smoke: 'Tolby, do them' steps ran on the runtime 'settled' event while the command was still pending, so every step failed with 'A task is running'. They now wait until idle.
