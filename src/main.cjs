@@ -51,7 +51,7 @@ const {deliverablePrompt,buildDeliverable,safeFileName,FORMATS:DELIVERABLE_FORMA
 const {extractDocumentText}=require('./core/document-text.cjs');
 const {readZip}=require('./core/zip.cjs');
 const {runClipboardAction,unwrapAnswer,ensureBullets}=require('./core/clipboard-tools.cjs');
-const {takeScreenshot}=require('./core/screenshots.cjs');const {runQuickNote,runNotes,FILE_NAME:QUICK_NOTES_FILE}=require('./core/quick-notes.cjs');const {runResearch}=require('./core/research.cjs');const {runDefine}=require('./core/definitions.cjs');const {runScreenText,warmOcr}=require('./core/screen-text.cjs');const screenTextCache=new Map();
+const {takeScreenshot}=require('./core/screenshots.cjs');const {runQuickNote,runNotes,FILE_NAME:QUICK_NOTES_FILE}=require('./core/quick-notes.cjs');const {runResearch}=require('./core/research.cjs');const {runNews}=require('./core/news.cjs');const {runDefine}=require('./core/definitions.cjs');const {runScreenText,warmOcr}=require('./core/screen-text.cjs');const screenTextCache=new Map();
 const {FileOperations}=require('./core/file-operations.cjs');
 let fileOperations=null;
 const {runTask,runRecurring,dueReminders,cleanTasks,cleanReminders,cleanSnippets}=require('./core/productivity.cjs');
@@ -1317,6 +1317,7 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       onTopic:({topic,completed,total,count,failed})=>runtime.set('executing',
         'Research · '+completed+' of '+total+' · '+topic+' · '+(failed?'unavailable':count===1?'1 source':count+' sources')),
       save:saveDeliverable,ask:askOwnAI});
+    if(intent.type==='news'){runtime.set('executing','Reading the headlines…');return runNews(intent,{fetch:(url,options)=>net.fetch(url,options),signal});}
     if(intent.type==='research'){runtime.set('executing','Reading the sources…');
       return runResearch(intent,{fetch:(url,options)=>net.fetch(url,options),signal,saveReport:saveResearchFile,ask:async(prompt,{signal})=>{
         runtime.set('executing',intent.mode==='report'?'Writing your report with citations…':'Writing your brief with citations…');
@@ -2858,6 +2859,10 @@ app.whenReady().then(async()=>{
           assert('Everyday phrasings route to real actions: “new folder on the desktop called …” → files:mkdir, “find files named …” → files:search, “Restart Chrome” → close+open plan, “Install VLC” → Store search, “Email Anna about …” → drafting, “Chrome and Notepad side by side” → split, “Press the Windows key” → start-menu (CAT-A268) · '+JSON.stringify(routed),
             routed.folder==='files:mkdir'&&routed.find==='files:search'&&routed.restart==='plan:window+app'&&routed.install==='address'&&routed.email==='ai'&&routed.split==='clarify'&&routed.start==='start-menu');
           if(systemHost?.available){assert('“Open the Start menu” sends one Windows key press on the real desktop, and “Restart Notepad” closes the real Notepad and opens it again (CAT-A268) · '+started.slice(0,60)+' | alive '+alive+' | '+restartReply.slice(-300).replace(/\n/g,' '),/^Opened the Start menu/.test(started)&&alive);console.log('RESTART-FLOW alive='+alive+' :: '+restartReply.slice(-600));report.observations.push({feature:'restart-app',alive,flow:restartReply.slice(-420)});}}
+        // News glance (CAT-A280): the real parser, executor and network path. Either live headlines or the honest offline message.
+        {await command('What is the latest news on Microsoft');const news=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+          report.observations.push({feature:'news',live:/^\*\*Latest on Microsoft\*\* \(Google News/.test(news),reply:news.slice(0,160)});
+          assert('“What is the latest news on Microsoft” returns cited Google News headlines, or says plainly it could not reach the news service (never a refusal or an AI guess) (CAT-A280) · '+news.slice(0,120).replace(/\n/g,' '),/^\*\*Latest on Microsoft\*\* \(Google News, \d stories?\)/.test(news)||/couldn’t reach Google News|no recent stories/.test(news));}
         // Week recap and email glance (CAT-A263, A264): the real parser, handlers and secure store with no mailbox connected.
         {await command('How was my week?');const week=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
           await command('Any unread email?');const noMail=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
