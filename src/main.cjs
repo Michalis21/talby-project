@@ -484,6 +484,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   if(intent.type==='document-ask')intent=await documentRequest(intent,scope);
   if(intent.type==='help'&&intent.topic==='point')intent=await pointRequest(intent);
   if(intent.type==='help'&&intent.topic==='note')intent=noteRequest(intent);
+  if(intent.type==='help'&&intent.topic==='screen-ask')intent=await screenAskRequest(intent);
   if(intent.type==='help'&&intent.topic==='guide-speed'){db.settings.guideSpeed=intent.speed;save();intent={type:'help',topic:'note-answer',message:intent.speed==='slow'?'Okay, I’ll show you things slower. Say “Show me faster” to speed up.':intent.speed==='fast'?'Okay, I’ll show you things faster. Say “Show me slower” to slow down.':'Back to the normal pace.'};}
   if(intent.type==='project-review')intent=await projectReview(intent,scope);
   if(intent.type==='meeting')intent=meetingRequest(intent);
@@ -1759,6 +1760,25 @@ function noteRequest(intent){
   win.once('closed',()=>{clearTimeout(timer);const i=screenNotes.indexOf(win);if(i>=0)screenNotes.splice(i,1);});
   win.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(noteHTML(intent.text,intent.color))).then(()=>{if(!win.isDestroyed())win.showInactive();}).catch(()=>{if(!win.isDestroyed())win.destroy();});
   return say(`Wrote “${intent.text}” on your screen in ${intent.color}. It never takes clicks and goes away after two minutes. Say “Clear my screen notes” to remove it sooner.`);
+}
+// "Ask the screen" (CAT-A271): one private picture of the window in front, read on this PC, deleted, and only the words go to the AI.
+async function screenAskRequest(intent){
+  const say=message=>({type:'help',topic:'note-answer',message});
+  if(process.platform!=='win32'||!desktopBridge)return say('“Ask the screen” needs Talby on Windows with Window access turned on.');
+  let shot;
+  try{
+    const window=await desktopBridge.foregroundWindow({signal:AbortSignal.timeout(2500)});
+    if(!window||window.pid===process.pid)return say('Talby is in front. Click the window you mean, then ask again (press your Talby shortcut so it stays in front).');
+    const {blocked,fold}=require('./core/screen-memory.cjs'),{screenPrompt,wordCount}=require('./core/screen-ask.cjs');
+    if(blocked({app:window.app,title:window.title}))return say('That window looks private (a password manager, bank or private window), so I did not look at it. Nothing was captured.');
+    shot=await captureWindowFile(window);
+    const {windowsOcr}=require('./core/screen-text.cjs'),{results:[one]=[]}=await windowsOcr([shot.file],{});
+    if(!one?.ok)return say('Windows could not read that window. Nothing was saved.');
+    const text=one.text||(one.lines||[]).map(l=>l.text||(l.words||[]).map(w=>w.text).join(' ')).join('\n');
+    if(!text.trim())return say('I could not find any readable words in that window, so there is nothing to answer from.');
+    return {type:'ai',text:screenPrompt({question:intent.question,app:window.app,title:window.title,text}),fromScreen:{app:window.app,words:wordCount(text)}};
+  }catch(error){return say('I could not look at that window: '+String(error.message||error).slice(0,120));}
+  finally{try{await shot?.cleanup();}catch{}}
 }
 async function pointRequest(intent){
   const at=screen.getCursorScreenPoint();
