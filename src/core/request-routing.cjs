@@ -4,6 +4,7 @@ const {parseIntent,resolveSpotifyFollowup,isSelfCorrected}=require('./intent.cjs
 const {resolveSearchFollowup}=require('./search-open.cjs');
 const {inspectLocalPlan,analyticsWorkflowGap}=require('./plans.cjs');
 const {actionContract,validateAction}=require('./action-registry.cjs');
+const {fixTypos}=require('./typo-fix.cjs');
 const {explicitAction,normalizeRequest,textRequirements,writingRequest}=require('./command-request.cjs');const {fromGreeklish}=require('./greeklish.cjs');
 const {calculationRequest}=require('./calculator.cjs');
 const {quickAnswer}=require('./quick-answers.cjs');
@@ -124,6 +125,8 @@ function interpretRequest(text,{messages=[],now=Date.now(),pending=false,prepare
     const spoken=normalizeRequest(text);
     const calculation=calculationRequest(text)||quickAnswer(text,{now:new Date(now)})||(spoken!==text.trim()?calculationRequest(spoken)||quickAnswer(spoken,{now:new Date(now)}):null);
     if(calculation)return calculation;
+    // Typed typos ("opne chrome", "set a timmer"): accepted only when the corrected words become a real local action.
+    {const fixed=fixTypos(text);if(fixed){const again=interpretRequest(fixed,{now});if(again&&!['ai','blocked','clarify','plan'].includes(again.type))return again;}}
     // Greeklish ("anoixe to spotify"): re-read in Greek, keeping only a real local action.
     const greek=fromGreeklish(text);
     if(greek){const again=interpretRequest(greek,{now});if(again&&!['ai','blocked','clarify'].includes(again.type))return again;}
@@ -143,6 +146,7 @@ function interpretRequest(text,{messages=[],now=Date.now(),pending=false,prepare
   if(compound?.failedStep)return blocked('incomplete-workflow',
     'Step '+compound.failedStep+' needs a supported action or more detail. No steps ran. Use Explore commands to check what Talby can do.');
   if(intent.type==='search'&&!intent.site){const music=musicSearch(text);if(music)return music;}
+  if(intent.type==='blocked'){const fixed=fixTypos(text);if(fixed){const again=interpretRequest(fixed,{now});if(again&&!['ai','blocked','clarify','plan'].includes(again.type))return again;}}
   if(intent.type!=='ai')return intent;
   const technical=textRequirements(text);
   if(technical.quality==='high')return intent;
@@ -169,6 +173,7 @@ function interpretRequest(text,{messages=[],now=Date.now(),pending=false,prepare
   const missing=connectorGap(clean);if(missing)return blocked('integration-unavailable',missing);
   // Writing requests are questions for the AI: it drafts the text in the chat. Talby never sends it.
   if(writingRequest(text))return intent;
+  {const fixed=fixTypos(text);if(fixed){const again=interpretRequest(fixed,{now});if(again&&!['ai','blocked','clarify','plan'].includes(again.type))return again;}}
   // "email anna about lunch", "WhatsApp george hi": Talby never sends for you; it drafts the words and you send them.
   const message=messageDraft(clean);if(message)return message;
   // "install vlc": the Microsoft Store search, where install is one click you make yourself.

@@ -52,3 +52,12 @@ test('more everyday phrasings that used to fall to chat',()=>{
   const w=interpretRequest('next window');assert.equal(w.type,'clarify');assert.match(w.message,/Switch to Chrome/);
   assert.equal(interpretRequest('next song').type,'media');
 });
+
+test('typed typos still run the command, questions are never rewritten',()=>{
+  assert.deepEqual(interpretRequest('opne chrome'),{type:'app',target:'chrome'});
+  assert.equal(interpretRequest('set a timmer for 5 minutes').type,'timer');
+  assert.equal(interpretRequest('turn the volum up').type,'system');
+  assert.equal(interpretRequest('screnshot').type,'screenshot');
+  assert.equal(interpretRequest('pls open chrome').type,'app');
+  for(const q of ['what is a timer','explain volume knobs','the cat sat','how do I open a bank account'])assert.equal(interpretRequest(q).type,'ai',q);
+});
