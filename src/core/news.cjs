@@ -2,7 +2,7 @@
 // News glance: "What's the latest on OpenAI?", "Top news", "News about the euro". Talby reads Google News' public
 // RSS feed (headline, outlet, time, link) and shows the stories with how many outlets carry each one. Only the
 // topic is sent; no account, no key, nothing stored. A topic that looks personal is never sent anywhere.
-// Signature (CAT-A270): "Cross-checked" — near-identical headlines from different outlets are merged into one story
+// Signature (CAT-A280): "Cross-checked" — near-identical headlines from different outlets are merged into one story
 // and marked with how many outlets report it, so a single-source rumour looks different from a story everyone has.
 const {personalReason}=require('./free-eligibility.cjs');
 const UA='Talby/1.0 (desktop assistant; librys2026@gmail.com)';
