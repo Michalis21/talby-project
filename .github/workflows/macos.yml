@@ -62,6 +62,8 @@ jobs:
             swiftc -O -o /tmp/TalbyMacHost desktop/macos-host/*.swift
             echo '{"id":"1","action":"ping"}' | /tmp/TalbyMacHost --once
             node scripts/mac-helper-smoke.cjs /tmp/TalbyMacHost
+            swiftc -O -o /tmp/ButtonFixture tests/fixtures/macos/ButtonFixture.swift
+            node scripts/mac-click-proof.cjs /tmp/TalbyMacHost /tmp/ButtonFixture
           else
             echo "No Swift helper yet"
           fi
