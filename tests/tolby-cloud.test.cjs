@@ -60,3 +60,11 @@ test('a brief runs through the injected answer function and never without one',a
   await c.setJobs('u1',[{id:'b',kind:'brief',text:'What is on the news today?'}]);clock.t+=61000;await c.tick();
   assert.equal(calls.length,1);assert.equal(c.inbox('u1')[0].text,'Here is your brief.');
 });
+test('a phrase watch tells once, with the sentence, while the PC is off',async()=>{
+  let page='<p>Sold out for now.</p>';const {c,clock}=make({fetchText:async()=>page});
+  await c.setJobs('u1',[{id:'k',kind:'watch',url:'https://93.184.216.34/k',label:'Kettle',when:{op:'mentions',text:'back in stock'},everyMs:3600000}]);
+  clock.t+=61000;await c.tick();assert.equal(c.inbox('u1').length,0);
+  page='<p>The kettle is back in stock today.</p>';clock.t+=3600000;await c.tick();
+  assert.equal(c.inbox('u1').length,1);assert.match(c.inbox('u1')[0].text,/back in stock today/);
+  clock.t+=3600000;await c.tick();assert.equal(c.inbox('u1').length,1,'no repeat while it stays');
+});

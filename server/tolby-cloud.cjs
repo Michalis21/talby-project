@@ -8,7 +8,7 @@
 // What it stores per job: the address or question you chose, the last page fingerprint and a short text excerpt for comparison.
 const dns=require('node:dns').promises,net=require('node:net');
 const {fail}=require('./policy.cjs');
-const {pageText,compareWatch,checkPrice}=require('../src/core/scheduled.cjs');
+const {pageText,compareWatch,checkPrice,checkMention}=require('../src/core/scheduled.cjs');
 const LIMITS=Object.freeze({jobs:8,everyMin:3600000,everyDefault:6*3600000,everyMax:7*24*3600000,inbox:50,inboxDays:30,bytes:512*1024,timeout:8000,excerpt:2000,perTick:20});
 const clip=(s,n)=>String(s??'').replace(/[\r\n\t]+/g,' ').replace(/\s+/g,' ').trim().slice(0,n);
 
@@ -59,7 +59,7 @@ class TolbyCloud{
       const id=clip(j.id||'job'+i,40).replace(/[^\w-]/g,'');if(!id||clean.some(c=>c.id===id))fail(400,'jobs','Each job needs its own id.');
       const every=Math.min(LIMITS.everyMax,Math.max(LIMITS.everyMin,Number.isFinite(j.everyMs)?Math.floor(j.everyMs):LIMITS.everyDefault));
       if(j.kind==='watch'){
-        const u=await assertPublicHttps(String(j.url||''));const when=j.when&&['below','above'].includes(j.when.op)&&Number.isFinite(j.when.value)&&j.when.value>0&&j.when.value<=1e9?{op:j.when.op,value:j.when.value}:null;
+        const u=await assertPublicHttps(String(j.url||''));const when=j.when&&['below','above'].includes(j.when.op)&&Number.isFinite(j.when.value)&&j.when.value>0&&j.when.value<=1e9?{op:j.when.op,value:j.when.value}:j.when&&j.when.op==='mentions'&&typeof j.when.text==='string'&&j.when.text.trim().length>=2&&j.when.text.length<=60&&!/[\x00-\x1f]/.test(j.when.text)?{op:'mentions',text:j.when.text.trim()}:null;
         clean.push({id,kind:'watch',spec:{url:u.href.slice(0,600),label:clip(j.label||u.hostname,80),...(when?{when}:{})},every});
       }else if(j.kind==='brief'){
         const text=clip(j.text,300);if(text.length<5)fail(400,'jobs','A brief needs a question of at least 5 characters.');
@@ -98,7 +98,9 @@ class TolbyCloud{
         if(!isPremium(j.user_id)){next=t+24*3600000;}
         else if(j.kind==='watch'){
           const html=await this.fetchText(spec.url),text=pageText(html).slice(0,LIMITS.excerpt);
-          if(spec.when){const r=checkPrice(spec.when,text,prev.price?{price:prev.price}:null);state={price:r.price?{amount:r.price.amount,currency:r.price.currency,label:r.price.label}:null,fails:0};
+          if(spec.when?.op==='mentions'){const r=checkMention(spec.when,text,prev.text!==undefined?{text:prev.text}:null);state={text:text.slice(0,LIMITS.excerpt),fails:0};
+            if(r.notify)this.post(j.user_id,{title:spec.label+' mentions '+spec.when.text,text:`“${r.quote}”`,why:'A phrase watch you set; checked while your PC was off.'});}
+          else if(spec.when){const r=checkPrice(spec.when,text,prev.price?{price:prev.price}:null);state={price:r.price?{amount:r.price.amount,currency:r.price.currency,label:r.price.label}:null,fails:0};
             if(r.notify)this.post(j.user_id,{title:spec.label+': price condition met',text:`${spec.label} is now ${r.price.label} (you asked about ${spec.when.op} ${spec.when.value}).`,why:'A price watch you set; checked while your PC was off.'});}
           else{const r=compareWatch(prev.hash?{hash:prev.hash,text:prev.text}:null,html);state={hash:r.hash,text:r.text.slice(0,LIMITS.excerpt),fails:0};
             if(r.changed)this.post(j.user_id,{title:spec.label+' changed',text:r.summary||'The page changed.',why:'A page watch you set; checked while your PC was off.'});}
