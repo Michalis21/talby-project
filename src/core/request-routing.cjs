@@ -117,6 +117,9 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
   // "Next window" is not a music command: Alt+Tab is never pressed for you, so name the app instead.
   if(/^(?:please )?(?:next|previous|other|switch|change)(?: the)? window$|^switch windows$|^alt tab$/i.test(text.trim().replace(/[.!?]+$/,'')))
     return {type:'clarify',message:'Which window? Say “Switch to Chrome” or “Switch to Notepad”. I never press Alt+Tab for you, so nothing jumps to the wrong place.',clarification:{kind:'command'}};
+  // Moving a window between monitors is a Windows shortcut Talby does not press for you: say so, and teach it.
+  if(/^(?:please )?(?:move|send|put|throw|push|shift)\s+(?:this|it|that|\S+)(?:\s+window)?\s+(?:to|onto|on)\s+(?:my |the )?(?:other|second|2nd|next|left|right|external|another|primary|main|first)\s+(?:monitor|screen|display)$/i.test(text.trim().replace(/[.!?]+$/,'')))
+    return {type:'clarify',message:'I don’t move windows between screens yet. Windows does it in one move: click the window, then press Win + Shift + Left or Right arrow. I can also snap it to a side of this screen: say “Snap this window to the left”.',clarification:{kind:'command'}};
   // Music transport goes to Spotify right after Spotify was opened, otherwise to the active media session.
   if(intent.type==='media'){const spotify=resolveSpotifyFollowup(text,messages,now);if(spotify)return spotify;}
   // “Open the first result” right after a search opens that search’s top result.
