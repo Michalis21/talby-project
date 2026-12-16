@@ -1099,6 +1099,15 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       return {message:`Clicked ${intent.number} (“${r.clicked}”).${r.state?` It’s now ${r.state.toLowerCase()}.`:''}`,kind:'window',evidence:r.verified?{state:'verified',method:'uia-read-back'}:{state:'handoff',method:'uia-invoke'}};
     }
     // "Click Save": the named control in the app in front (TalbyDesktopHost, UI Automation).
+    if(intent.type==='click'&&process.platform==='darwin'){
+      // macOS: the Swift helper presses the named control through the Accessibility API.
+      const mac=macBridge();if(!mac.available())throw Object.assign(new Error('Clicking on a Mac needs the Talby helper, which is not installed in this build.'),{notStarted:true});
+      checkPermission?.();signal.throwIfAborted();runtime.set('executing',`Clicking “${intent.name}”…`);
+      let r;try{r=await mac.clickFront(intent.name,intent.pick);}catch(error){throw Object.assign(error,{notStarted:true});}
+      if(r.matches>1&&!r.clicked)return {message:`“${intent.name}” appears ${r.matches} times in the app in front. Say “click ${intent.name} 2” to choose one. Nothing was clicked.`,kind:'window',evidence:{state:'unchanged',method:'ax-read'}};
+      if(!r.clicked)throw Object.assign(new Error(`I couldn’t find “${intent.name}” in the app in front. Say it exactly as it’s written.`),{notStarted:true});
+      return {message:`Clicked “${intent.name}” in the app in front.`,kind:'window',evidence:{state:'handoff',method:'ax-press'}};
+    }
     if(intent.type==='click'){
       if(!desktopBridge||process.platform!=='win32')throw Object.assign(new Error('Clicking needs Talby on Windows.'),{notStarted:true});
       checkPermission?.();signal.throwIfAborted();runtime.set('executing',`Clicking “${intent.name}”…`);
@@ -1738,6 +1747,7 @@ async function copySelection(target){
 // "Read the selected text aloud": the selection in the window in front, which is the person's
 // app when they spoke through the pill. Talby's own window has no selection to read.
 // Click by sight: capture only the window in front, read its words with Windows OCR, click their middle.
+let macBridgeInstance=null;function macBridge(){if(!macBridgeInstance){const {MacBridge}=require('./core/mac-bridge.cjs');const helper=app.isPackaged?path.join(process.resourcesPath,'desktop','TalbyMacHost'):undefined;macBridgeInstance=new MacBridge({helperPath:helper});}return macBridgeInstance;}
 async function clickBySightFront(intent,signal){
   const {clickBySight}=require('./core/click-by-sight.cjs'),{windowsOcr}=require('./core/screen-text.cjs'),{handleOf}=require('./core/screenshots.cjs');
   return clickBySight(intent.name,{pick:intent.pick,signal,talbyPid:process.pid,

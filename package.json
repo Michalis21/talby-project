@@ -169,7 +169,13 @@
         "NSMicrophoneUsageDescription": "Talby listens for your voice commands and dictation. Audio is processed on this Mac.",
         "NSAppleEventsUsageDescription": "Talby can control apps when you ask it to.",
         "NSScreenCaptureDescription": "Talby reads the screen only when you ask it to."
-      }
+      },
+      "extraResources": [
+        {
+          "from": "desktop/macos-host/TalbyMacHost",
+          "to": "desktop/TalbyMacHost"
+        }
+      ]
     }
   }
 }
