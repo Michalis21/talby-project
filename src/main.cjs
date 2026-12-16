@@ -483,6 +483,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   if(source==='schedule'&&!SCHEDULE_SAFE.has(intent.type))throw Object.assign(new Error('That scheduled request would change something, so Talby did not run it.'),{notStarted:true});
   if(intent.type==='document-ask')intent=await documentRequest(intent,scope);
   if(intent.type==='help'&&intent.topic==='point')intent=await pointRequest(intent);
+  if(intent.type==='help'&&intent.topic==='note')intent=noteRequest(intent);
   if(intent.type==='project-review')intent=await projectReview(intent,scope);
   if(intent.type==='meeting')intent=meetingRequest(intent);
   if(intent.type==='undo'&&intent.op)intent=undoRequest(intent);
@@ -642,7 +643,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       if(!target||!lf.REOPEN.has(path.extname(target).toLowerCase())||!fs.existsSync(target))throw Object.assign(new Error(`“${item.name}” isn’t there any more. It may have been moved, renamed or deleted.`),{notStarted:true});
       const failed=await shell.openPath(target);if(failed)throw Object.assign(new Error(`Windows couldn’t open “${item.name}”: ${failed}`),{notStarted:true});
       return {...complete(`Opened “${item.name}”.`,'file'),evidence:{state:'handoff',method:'shell-open'}};}
-    if(intent.type==='help'&&intent.topic==='point-answer'){if(intent.read)readAloud(intent.read);return complete(intent.message,'answer');}
+    if(intent.type==='help'&&(intent.topic==='point-answer'||intent.topic==='note-answer')){if(intent.read)readAloud(intent.read);return complete(intent.message,'answer');}
     if(intent.type==='help'&&intent.topic==='close-day')return complete(require('./core/personal-context.cjs').closeDay({tasks:db.tasks,timers:db.timers,reminders:db.reminders}),'answer');
     if(intent.type==='help'&&intent.topic==='how-i-knew')return complete(require('./core/personal-context.cjs').explain(moments()),'answer');
     if(intent.type==='help'&&intent.topic==='pick-up')return complete('I don’t have a last session to reopen yet. Open a few apps or sites and I’ll remember them for next time.','answer');
@@ -1740,6 +1741,24 @@ function markPointer(at){
     if(!ring.isDestroyed())ring.showInactive();
   }).catch(close);
 }
+// "Write on my screen" (CAT-A269): click-through notes beside the pointer, in a colour chosen by voice.
+const screenNotes=[];
+function clearScreenNotes(){while(screenNotes.length){const w=screenNotes.pop();if(!w.isDestroyed())w.destroy();}}
+function noteRequest(intent){
+  const say=message=>({type:'help',topic:'note-answer',message});
+  if(intent.op==='clear'){const n=screenNotes.length;clearScreenNotes();return say(n?'Cleared the notes from your screen.':'There are no notes on your screen.');}
+  if(process.platform==='win32'&&smokeMode)return say(`Wrote “${intent.text}” on your screen in ${intent.color}.`);
+  const {noteHTML,noteSize,MAX_NOTES,LIFETIME_MS}=require('./core/screen-note.cjs');
+  while(screenNotes.length>=MAX_NOTES){const old=screenNotes.shift();if(!old.isDestroyed())old.destroy();}
+  const at=screen.getCursorScreenPoint(),{width,height}=noteSize(intent.text),area=screen.getDisplayNearestPoint(at).workArea;
+  const x=Math.max(area.x,Math.min(area.x+area.width-width,at.x+14)),y=Math.max(area.y,Math.min(area.y+area.height-height,at.y+18+screenNotes.length*4));
+  const win=new BrowserWindow({x,y,width,height,frame:false,transparent:true,focusable:false,skipTaskbar:true,resizable:false,hasShadow:false,alwaysOnTop:true,show:false,webPreferences:{javascript:false,sandbox:true,contextIsolation:true}});
+  win.setIgnoreMouseEvents(true);screenNotes.push(win);
+  const timer=setTimeout(()=>{if(!win.isDestroyed())win.destroy();},LIFETIME_MS);
+  win.once('closed',()=>{clearTimeout(timer);const i=screenNotes.indexOf(win);if(i>=0)screenNotes.splice(i,1);});
+  win.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(noteHTML(intent.text,intent.color))).then(()=>{if(!win.isDestroyed())win.showInactive();}).catch(()=>{if(!win.isDestroyed())win.destroy();});
+  return say(`Wrote “${intent.text}” on your screen in ${intent.color}. It never takes clicks and goes away after two minutes. Say “Clear my screen notes” to remove it sooner.`);
+}
 async function pointRequest(intent){
   const at=screen.getCursorScreenPoint();
   const {pointerAnswer}=require('./core/pointer-ask.cjs');let read;
@@ -2797,6 +2816,9 @@ app.whenReady().then(async()=>{
         // Pick up where I left off (CAT-A265): the session trail from the real actions above is stored and replayed by name.
         {const trail=db.settings.lastSession?.steps||[];await command('Pick up where I left off');const picked=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
           assert('“Pick up where I left off” replays the apps opened earlier from the stored session instead of saying there is none (CAT-A265) · '+picked.slice(0,80),trail.some(x=>x.type==='app')&&!/last session to reopen/.test(picked)&&Boolean(picked));}
+        // Write on my screen (CAT-A269): colour by voice, click-through, cleared by voice.
+        {await command('Write check the totals on my screen in red');const wrote=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';await command('Clear my screen notes');const cleared=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+          assert('“Write … on my screen in red” and “Clear my screen notes” answer in plain words (CAT-A269) · '+wrote.slice(0,60),/check the totals.*in red/.test(wrote)&&/Cleared the notes|no notes/.test(cleared));}
         // Everyday gaps (CAT-A268): phrasings that used to be refused or sent to chat now route and run for real.
         {const {interpretRequest}=require('./core/request-routing.cjs'),kinds=text=>{const i=interpretRequest(text);return i.type==='plan'?'plan:'+i.steps.map(x=>x.type).join('+'):i.type+(i.op?':'+i.op:'');};
           const routed={folder:kinds('Create a new folder on the desktop called Zebra'),find:kinds('Find files named invoice'),restart:kinds('Restart Chrome'),install:kinds('Install VLC'),email:kinds('Email Anna about lunch tomorrow'),split:kinds('Chrome and Notepad side by side'),start:kinds('Press the Windows key')};
