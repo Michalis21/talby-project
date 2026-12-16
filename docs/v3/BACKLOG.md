@@ -68,3 +68,18 @@ Skydive streams the screen to a cloud; ChatGPT/Claude/Gemini have no screen memo
 - THIS thread: "Make Talby better than Skydive" (all factors: design, reactiveness, engine, experience; borrow its philosophy, add researched innovations, honest measured benchmarks). First finish Windows CI proof for A260–A265.
 - HANDED OVER to "Make Tolby better than ChatGPT Dots": all Tolby/dots items: briefs, nudges, Pip, email glance (A263), week recap (A264), pick-up (A265), time-of-day learning (A266), cloud Tolby (A259), event triggers (A260), TOLBY_VS_DOTS.md, benchmark-tolby.cjs, backlog item 3.
 - HANDED OVER to "Fix Talby failed actions and polish product": failed actions from Mike's logs, general polish, item 8 (product vs ChatGPT/Claude/Nixi/HeyClicky), CodeQL alert parked item 7.
+
+## Failed-actions thread handover (16 Dec 17:40 UTC)
+- Mike's PC logs were NOT reachable (desktop bridge offline); asked Mike to paste Settings > Copy diagnostics plus which commands failed. Until then, router probe (about 160 everyday commands, `previewRoute`) found 117 routed correctly; `npm run evaluate:actions` 42/42.
+- Router gaps found, none fixed yet (first tasks for the next thread):
+  1. "create a new folder on the desktop called X" -> blocked:unsupported-action (but "make/create a folder called X" works; the "a new ... on the desktop" form fails).
+  2. "open the start menu" / "open start" -> clarification:open; should press the Windows key (keys intent).
+  3. "restart chrome" / "restart spotify" -> falls to chat; should close then reopen (workflow plan).
+  4. "press windows key" -> blocked:unsupported-action.
+  5. "find files named invoice" / "find invoice files" -> chat; "search my files for invoice" works.
+  6. "email anna", "send a message to X on whatsapp", "install vlc" -> blocked:unsupported-action (decide: open compose / open app, or an honest "can't yet" message with the nearest alternative).
+  7. "chrome and notepad side by side" -> incomplete-workflow; "put X and Y side by side" asks to connect windows first (permission design in desktop-bridge.cjs; consider a one-click "connect these two" prompt to cut steps).
+  8. "play music"/"play my liked songs" -> asks which player; "shuffle", "like this song", "what's on my screen", "translate this page" go to chat.
+- Probe script: /tmp/probe/p.cjs (throwaway; recreate from previewRoute in src/core/request-routing.cjs).
+- Each fix needs: parser change, action-registry schema entry if a new field, unit test, Windows smoke assertion, CAT register row, plus a signature innovation and design detail per the standing rules.
+- Windows CI on 1a9cc59: no failures at time of check. No code changes made in this thread yet.
