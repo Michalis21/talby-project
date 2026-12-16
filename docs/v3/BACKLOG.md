@@ -80,7 +80,7 @@ Skydive streams the screen to a cloud; ChatGPT/Claude/Gemini have no screen memo
 - Download offer now says "Show <file> in its folder" (one tap reveals the exact file) instead of opening the folder.
 - Next: more one-tap offers, Pip moments, activity log polish, voice rules polish; cloud Tolby deploy and real-mailbox test need Mike.
 - Pip design detail: on the evening wrap card Pip tucks its head in with a drifting z (still under reduced motion); morning keeps the found shell. Detector works with any Tolby name.
-- Phrase watch (CAT-A267): 'Watch <url> and tell me when it mentions back in stock' tells once and quotes the sentence it found (signature: evidence in the notice); unit-tested + Windows smoke added, awaiting CI. Also runs in cloud Tolby (server + sync, unit-tested).
+- Phrase watch (CAT-A267): 'Watch <url> and tell me when it mentions back in stock' tells once and quotes the sentence it found (signature: evidence in the notice); Verified on Windows CI. Also runs in cloud Tolby (server + sync, unit-tested).
 ## Failed-actions thread handover (16 Dec 17:40 UTC)
 - Mike's PC logs were NOT reachable (desktop bridge offline); asked Mike to paste Settings > Copy diagnostics plus which commands failed. Until then, router probe (about 160 everyday commands, `previewRoute`) found 117 routed correctly; `npm run evaluate:actions` 42/42.
 - Router gaps found, none fixed yet (first tasks for the next thread):
