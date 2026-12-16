@@ -9,6 +9,7 @@ const {parseNotesCommand,validateNotesStep}=require('./quick-notes.cjs');
 const {parseSiteFind,validateSiteFindStep,parseBookmarkSearch,validateBookmarkSearchStep}=require('./site-finder.cjs');
 const {parseHistorySearch,validateHistorySearchStep}=require('./browser-history.cjs');
 const {parseResearchCommand,validateResearchStep}=require('./research.cjs');
+const {parseNewsCommand,validateNewsStep}=require('./news.cjs');
 const {parseDefineCommand,validateDefineStep}=require('./definitions.cjs');
 const {parseFileCommand,validateFileStep}=require('./file-operations.cjs');
 const {parseDocumentAsk,validateDocumentAsk}=require('./document-ask.cjs');
@@ -335,6 +336,7 @@ function parseIntentOnce(raw) {
   // "Define ephemeral", "What does ubiquitous mean?": an instant dictionary answer.
   const define=parseDefineCommand(clean);if(define)return define;
   // "Research …", "Check whether …": a cited brief from public sources.
+  const news=parseNewsCommand(s,clean);if(news)return validateNewsStep(news);
   const research=parseResearchCommand(s,clean);if(research)return research.type==='clarify'?research:validateResearchStep(research);
   const shot=parseScreenshotCommand(s);if(shot)return validateScreenshotStep(shot);
   // Tasks, repeating reminders, snippets and "repeat that" (before one-off reminders and notes).
@@ -466,6 +468,7 @@ function validatePlanStep(step) {
   const historyStep=validateHistorySearchStep(step);if(historyStep)return historyStep;
   const bookmarkStep=validateBookmarkSearchStep(step);if(bookmarkStep)return bookmarkStep;
   const researchStep=validateResearchStep(step);if(researchStep)return researchStep;
+  const newsStep=validateNewsStep(step);if(newsStep)return newsStep;
   const streamsStep=validateWorkstreams(step);if(streamsStep)return streamsStep;
   const defineStep=validateDefineStep(step);if(defineStep)return defineStep;
   const fileStep=validateFileStep(step);if(fileStep)return fileStep;

@@ -39,6 +39,7 @@ Every web address in Talby's app and gateway code is listed here. A new one fail
 **Talby contacts these itself**
 - `openrouter.ai`: free cloud AI questions, after one-click sign-in (question and recent turns). The app identifies itself with `talby.app` as its referrer.
 - `api.open-meteo.com`, `geocoding-api.open-meteo.com`, `wttr.in`: weather (place name or coordinates only).
+- `news.google.com`: only when the person asks for news (“What’s the latest on OpenAI?”, “Top news”). Receives the topic words and the request’s normal network details; no account, nothing stored. A topic that looks personal is never sent.
 - `en.wiktionary.org`: definitions (the word only).
 - `apps.microsoft.com`: only when the person says “Install <app>”: Talby opens the Microsoft Store search for that app name in the default browser. The page receives the app name you said; Talby installs nothing itself.
 - The person's own calendar feed (for example `calendar.google.com` or `outlook.live.com`), only after they paste its private iCal link: Talby downloads the feed to read their events on this PC. The link is stored encrypted with Windows DPAPI and hidden in the chat. Nothing is sent back.
