@@ -1354,7 +1354,7 @@ function renderNotice(){
   else if(!navigator.onLine){text='You’re offline. Timers, windows, files, voice and on-device AI still work.';tone='offline';}
   else if(state?.tolby?.offer&&window.TalbyPip){const o=state.tolby.offer;text=(state.tolby.name||'Tolby')+': '+o.text;action=o.say?[o.say==='Pick up where I left off'?'Reopen':/^Open https:\/\//.test(o.say)?'Join':'Start',()=>window.talby.command(o.say)]:null;tone='tolby';}
   else if(state?.screenMemory?.on){const n=state.screenMemory.count;text='Screen memory is on: '+n+(n===1?' moment':' moments')+', kept in memory only.';action=['Turn off',()=>window.talby.command('Turn off screen memory')];tone='privacy';}
-  notice.hidden=!text;notice.dataset.tone=tone;setText($('app-notice-text'),text);
+  notice.hidden=!text;notice.dataset.tone=tone;if(tone==='tolby')notice.dataset.pip=state.tolby.tone||'sand';else delete notice.dataset.pip;setText($('app-notice-text'),text);
   // Pip, Tolby's sandpiper, stands in for the dot while Tolby has something to say.
   let pip=$('app-notice-pip');
   if(tone==='tolby'&&window.TalbyPip){if(!pip){pip=document.createElement('span');pip.id='app-notice-pip';pip.setAttribute('aria-hidden','true');notice.insertBefore(pip,notice.firstChild);}if(pip.dataset.tone!==state.tolby.tone){pip.dataset.tone=state.tolby.tone;pip.innerHTML=window.TalbyPip.svg('found',state.tolby.tone);}}
