@@ -2870,6 +2870,16 @@ app.whenReady().then(async()=>{
           finally{try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}}
           report.observations.push({feature:'click-by-sight',reply:reply.slice(0,200),app:front});
           assert('“Click Archive now” on words that are only pixels in Notepad: Windows OCR finds them and the click lands (CAT-A252) · '+front+' · '+reply.slice(0,420),/^Clicked “Archive now”/.test(reply));}
+        // Double-click by name (CAT-A282): the helper double-clicks the found word; Notepad selects exactly that word, read back with Ctrl+C.
+        if(systemHost?.available&&desktopBridge){let reply='',picked='';
+          try{await command('Open Notepad and type alpha zebrafish gamma');await new Promise(r=>setTimeout(r,2500));
+            try{await command('Double click zebrafish');reply=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';}catch(error){reply='ERROR '+error.message;}
+            await new Promise(r=>setTimeout(r,500));
+            const target=(await systemHost.call({action:'foreground'},{timeout:2000}))?.window;
+            if(target&&/notepad/i.test(target.app||''))picked=await copySelection(target);}
+          finally{try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}}
+          report.observations.push({feature:'double-click',reply:reply.slice(0,200),picked:picked.slice(0,40)});
+          assert('“Double click zebrafish” double-clicks the word in the real Notepad and exactly that word ends up selected, read back with Ctrl+C (CAT-A282) · '+reply.slice(0,120)+' · selected “'+picked.trim()+'”',/^Double-clicked “zebrafish”/.test(reply)&&picked.trim()==='zebrafish');}
         // Signature feature (CAT-A253): Screen memory reads only words, keeps them in memory, finds them later, and forgets on request.
         if(systemHost?.available&&desktopBridge){let found='',gone='',off='',on='',recap='';
           try{await command('Turn on screen memory');on=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
