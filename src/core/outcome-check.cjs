@@ -68,4 +68,12 @@ async function checkOutcome({before,read,wait=ms=>new Promise(r=>setTimeout(r,ms
   return {...result,after:latest};
 }
 
-module.exports={describeChange,checkOutcome,SETTLE_MS};
+// After a keyboard shortcut: compare the window in front before and after. Says something only when the title or the window changed.
+function keysChange(before,after){
+  if(!before||!after)return '';
+  const t=String(after.title||'').slice(0,70);
+  if(before.pid!==after.pid||(before.handle&&after.handle&&before.handle!==after.handle))return t?'What changed: the window in front is now '+quote(t)+'.':'';
+  if((before.title||'')!==(after.title||'')&&t)return 'What changed: the window is now '+quote(t)+'.';
+  return '';
+}
+module.exports={keysChange,describeChange,checkOutcome,SETTLE_MS};
