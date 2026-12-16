@@ -133,3 +133,15 @@ test('at suggest, the opening line can carry one thing Tolby noticed, never a ta
   const main=fs.readFileSync(path.join(__dirname,'../src/main.cjs'),'utf8');
   assert.match(main,/if\(level!=='suggest'&&level!=='execute'\)return \[\];/,'observe and off never scan in the background');
 });
+
+test('Tolby offers a taught routine around the time you usually start it, once a day',()=>{
+  const {scan}=require('../src/core/tolby.cjs');
+  const day=86400000,base=new Date(2026,11,10,9,5).getTime(),runs={'focus time':[base,base+day,base+2*day,base+3*day]};
+  const now=new Date(2026,11,14,9,20);
+  const found=scan({now,tasks:[],reminders:[],events:[],routineRuns:runs}).filter(f=>f.id.startsWith('routine:'));
+  assert.equal(found.length,1);assert.match(found[0].text,/focus time/);assert.equal(found[0].say,'focus time');
+  assert.equal(scan({now:new Date(2026,11,14,15,0),tasks:[],reminders:[],events:[],routineRuns:runs}).filter(f=>f.id.startsWith('routine:')).length,0);
+  const ranToday={'focus time':[...runs['focus time'],new Date(2026,11,14,9,10).getTime()]};
+  assert.equal(scan({now,tasks:[],reminders:[],events:[],routineRuns:ranToday}).filter(f=>f.id.startsWith('routine:')).length,0);
+  assert.equal(scan({now,tasks:[],reminders:[],events:[],routineRuns:{'focus time':[base,base+day]}}).filter(f=>f.id.startsWith('routine:')).length,0);
+});

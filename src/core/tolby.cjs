@@ -115,8 +115,27 @@ function scan(signals={}){
       why:'File names and dates in your Downloads folder (not their contents).',say:'Open my Downloads folder'});
   }
 
+  for(const f of routineFindings(signals.routineRuns,now))findings.push(f);
   findings.sort((a,b)=>a.rank-b.rank);
   return findings;
+}
+
+// A routine you taught and usually start around this time of day: needs 3 runs on 3 different days in the last 30 days,
+// the current time within 45 minutes of the median, and not yet run today. Only run times are kept, never what you did.
+function routineFindings(runs,now){
+  if(!runs||typeof runs!=='object')return [];
+  const out=[],t=now.getTime(),today=isoDay(now),mod=d=>d.getHours()*60+d.getMinutes();
+  for(const [name,list] of Object.entries(runs)){
+    if(!Array.isArray(list)||typeof name!=='string')continue;
+    const times=list.filter(x=>Number.isFinite(x)&&x>t-30*24*HOUR&&x<=t);
+    const days=new Set(times.map(x=>isoDay(new Date(x))));
+    if(times.length<3||days.size<3||days.has(today))continue;
+    const mins=times.map(x=>mod(new Date(x))).sort((a,b)=>a-b),median=mins[Math.floor(mins.length/2)];
+    if(Math.abs(mod(now)-median)>45)continue;
+    const hh=String(Math.floor(median/60)).padStart(2,'0')+':'+String(median%60).padStart(2,'0');
+    out.push({id:'routine:'+name,rank:3,text:'You usually start “'+clip(name,50)+'” around '+hh+'.',why:'Times you ran it before, kept on this PC (no details of what you did).',say:name});
+  }
+  return out.slice(0,2);
 }
 function gb(bytes){const g=bytes/1e9;return g>=10?Math.round(g)+' GB':g>=1?g.toFixed(1)+' GB':Math.max(1,Math.round(bytes/1e6))+' MB';}
 
