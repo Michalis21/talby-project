@@ -111,3 +111,10 @@ test('browser tab and page shortcuts by name',()=>{
 test('"new line" while dictating presses Enter',()=>{
   for(const t of ['new line','new paragraph','add a new line'])assert.deepEqual(interpretRequest(t),{type:'keys',combo:'enter',repeat:1},t);
 });
+test('dictation helpers: spoken punctuation, scratch that, stop dictating',()=>{
+  assert.deepEqual(interpretRequest('write dear john comma'),{type:'keys',text:'dear john,',repeat:1});
+  assert.deepEqual(interpretRequest('type thanks period'),{type:'keys',text:'thanks.',repeat:1});
+  assert.equal(interpretRequest('write an email to my boss').type===undefined||interpretRequest('write an email to my boss').type!=='keys',true);
+  assert.equal(interpretRequest('scratch that').combo,'ctrl+z');assert.equal(interpretRequest('delete that').combo,'ctrl+z');
+  assert.equal(interpretRequest('stop dictating').topic,'command-mode');
+});

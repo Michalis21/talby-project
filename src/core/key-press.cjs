@@ -39,6 +39,7 @@ const comboName=({mods,key})=>[...mods,key].join('+');
 
 // Everyday names for shortcuts. Each maps to the standard Windows shortcut.
 const NAMED=[
+  [/^(?:scratch|delete|undo) that(?: last (?:word|sentence|line))?$/,{mods:['ctrl'],key:'z'},'Scratch that'],
   [/^(?:insert |add |start )?(?:a )?new (?:line|paragraph)$/,{mods:[],key:'enter'},'New line'],
   [/^save(?: (?:this|it|that)|(?: (?:this|the|my) (?:file|document|page|work|changes)))?(?: now)?$/,{mods:['ctrl'],key:'s'},'Save'],
   [/^print(?: (?:this|it|that|(?:this|the) (?:page|document|file|email)))?$/,{mods:['ctrl'],key:'p'},'Print'],
@@ -76,13 +77,20 @@ const NAMED=[
 // for you too). Case is kept, so this reads the request as written, not the folded form.
 // Quotes around the text are removed; "type of …" and questions about typing are not commands.
 const MAX_TYPE=2000;
+const SPOKEN_PUNCT=/\s+(comma|period|full stop|question mark|exclamation (?:mark|point))\b/gi;
+function spokenPunctuation(text){
+  return text.replace(SPOKEN_PUNCT,(_,w)=>({comma:',',period:'.','full stop':'.','question mark':'?'})[w.toLowerCase()]||'!').replace(/\s+(?=[,.?!])/g,'');
+}
 function parseTypeCommand(raw){
   if(typeof raw!=='string')return null;
   const s=raw.trim().replace(/^(?:please |can you |could you )/i,'').replace(/ please$/i,'');
+  // "Write dear John comma": a short dictated line with spoken punctuation is typed, not drafted.
+  {const w=/^write ([\s\S]{1,200})$/i.exec(s);if(w&&SPOKEN_PUNCT.test(w[1])){SPOKEN_PUNCT.lastIndex=0;return {type:'keys',text:spokenPunctuation(w[1]),repeat:1};}SPOKEN_PUNCT.lastIndex=0;}
   const m=/^(?:type|type out|type in|write out|enter the text) (?!of\b|a (?:letter|message|email|note|reply|story|poem)\b|an? (?:email|essay)\b|something\b|faster\b|slower\b)([\s\S]{1,2000})$/i.exec(s);if(!m)return null;
   let text=m[1].trim();
   const quoted=/^["“](.+)["”]$/s.exec(text);if(quoted)text=quoted[1];else text=text.replace(/[.!]$/,'');
   if(!text||/^(?:it|this|that|here|for me)$/i.test(text))return null;
+  if(!quoted)text=spokenPunctuation(text);
   return {type:'keys',text,repeat:1};
 }
 function parseKeyCommand(input){
