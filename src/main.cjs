@@ -2911,6 +2911,9 @@ app.whenReady().then(async()=>{
           // Tell me when this window says … (CAT-A275): Notepad in front shows its File menu; the watcher must find it by reading that window.
           const foundBefore=watchEvents.found;await command('Tell me when this window says file');const startMsg=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';{const until=Date.now()+20000;while(watchEvents.found===foundBefore&&Date.now()<until){await screenWatch?.tick().catch(()=>{});await new Promise(r=>setTimeout(r,1500));}}
           assert('“Tell me when this window says file” watches the window in front on this PC and speaks up when it reads it (CAT-A275) · '+startMsg.slice(0,60),/^Watching /.test(startMsg)&&watchEvents.found>foundBefore);screenWatch?.stop('stopped',true);
+          // Pointing phrasings (CAT-A276): “Point at File” goes to the on-screen finder, never to the AI.
+          {let said='';try{await command('Point at File');}catch(e){said=String(e?.message||e);}said=said||currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+            assert('“Point at File” routes to the on-screen finder, not the AI (CAT-A276) · '+said.slice(0,80),/Here it is in|Here’s where to look|couldn’t find|Enable Window access|Looking for it/.test(said));await command('Hide numbers').catch(()=>{});}
         }
         {await command('Open Notepad');await new Promise(r=>setTimeout(r,2500));await command('Press Control S');const saved=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';await new Promise(r=>setTimeout(r,500));
           await command('Press Escape').catch(()=>{});await new Promise(r=>setTimeout(r,500));await command('Close Notepad').catch(()=>{});
