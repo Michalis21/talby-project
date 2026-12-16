@@ -22,7 +22,7 @@ Sources: openai.com/index/introducing-dots (read in full 16 Dec 2026, updated by
 ## 3. Where Tolby is today (honest)
 | Factor | dots | Tolby now |
 |---|---|---|
-| Runs while the PC is off | Yes (cloud computer) | **No** (needs Talby running; cloud Tolby is backlog T3, needs a server) |
+| Runs while the PC is off | Yes (cloud computer) | **Built, not deployed**: cloud Tolby runs page, price and phrase watches while the PC is off (server/tolby-cloud.cjs); needs hosting to go live |
 | Proactive briefs / watches / follow-ups | Yes | Yes: morning brief, evening wrap, catch-up, price watch, follow-ups from your own words, taught routines offered at your usual time |
 | Autonomy levels | Rules + auto-review | off / observe / suggest / execute (Verified) |
 | Acts on your PC | Only if you connect your laptop | Yes, natively, with outcome checks (Verified) |
@@ -30,9 +30,16 @@ Sources: openai.com/index/introducing-dots (read in full 16 Dec 2026, updated by
 | Privacy | Work happens on OpenAI's cloud | Nothing leaves the PC by default; screen memory is memory-only |
 | Price | Plus/Pro/Business | Free local; Premium €9.99/mo (decided) |
 | Identity / character | Named coloured dots | Turtle belongs to Talby; Tolby had none (now: sandpiper, chosen) |
-| Visibility | Activity View | "What did I miss?" and receipts for actions, no single log yet |
-| Custom rules | Yes | No (only the level) |
-| Feedback learning | Yes | Dismiss only; no learning yet |
+| Visibility | Activity View | Shore log as a timeline with the reason under every line (Verified in the real window tour), plus "Why did you tell me that?" on every nudge |
+| Custom rules | Yes | Yes, by voice ("Tolby, stop telling me about disk space"), listed in plain words; learned quiet times too (Verified on Windows) |
+| Feedback learning | Yes | "Not useful" / "More like this", per kind and per time of day, counts only (Verified on Windows) |
+
+### Added 16 Dec (all Verified on Windows CI unless noted)
+- Events within seconds: finished downloads (one tap shows the exact file), meetings in 10 minutes (one-tap Join for Meet/Zoom/Teams/Whereby/Webex links).
+- Phrase watch: "Watch <page> and tell me when it mentions back in stock" tells once and quotes the sentence it found; also in cloud Tolby.
+- Shore card, notice and log redesigned in one language (tint from Tolby's colour, Pip on a tideline, icon chips); Pip blinks, sleeps in the evening wrap.
+- Email glance and weekly recap in the brief; "Who emailed?" chip appears when the brief has an email line (real-mailbox test still needs Mike's app password).
+- Still Unverified: every dots cell (no Plus/Pro account), cloud Tolby live (needs hosting).
 
 ## 4. Innovations to build, across every factor (each is something dots do not state they do)
 **Design**

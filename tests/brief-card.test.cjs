@@ -10,10 +10,23 @@ test('only briefs get a card, with chips that fit what the brief says',()=>{
 test('every chip says something Talby already understands',()=>{
   const c=load();for(const x of c.chipsFor('Tolby’s evening wrap.\n• Still open: “a”. Say “Move them to tomorrow” to carry them.\n• Follow-up: x')){const i=parseIntent(x.say);assert.ok(i&&i.type!=='ai'||/Move them/.test(x.say),x.say+' → '+(i&&i.type));}
 });
+test('Pip settles for the evening wrap and stays up for the morning brief, with any Tolby name',()=>{
+  const c=load();
+  assert.equal(c.isEvening('Tolby’s evening wrap.\n• x'),true);
+  assert.equal(c.isEvening('Iggy’s evening wrap.\n• x'),true);
+  assert.equal(c.isEvening('Tolby’s morning brief.\n• x'),false);
+  assert.equal(c.isEvening('hello'),false);
+});
 
 test('a refusal that names the closest working commands becomes one-tap chips',()=>{
   const card=load();
   const chips=card.tryChips('That action is not connected to a Talby tool yet. Closest things I can do: “Show my desktop” or “Take a screenshot”.');
   assert.equal(JSON.stringify(chips.map(c=>c.say)),JSON.stringify(['Show my desktop','Take a screenshot']));
   assert.equal(card.tryChips('Anything else').length,0);
+});
+test('an email line in the brief adds a one-tap “Who emailed?” and “Not useful” always stays',()=>{
+  const c=load(),parse=require('../src/core/intent.cjs').parseIntent;
+  const chips=c.chipsFor('Tolby’s morning brief for Monday.\n• Follow-up: call mum\n• Email: 3 unread emails, newest from Ann.\n• Tasks: 1 open');
+  assert.equal(chips.length,4);assert.equal(chips.some(x=>x.label==='Who emailed?'),true);assert.equal(chips.at(-1).label,'Not useful');
+  const mail=chips.find(x=>x.label==='Who emailed?');assert.ok(parse(mail.say).type!=='ai',mail.say+' should be understood');
 });

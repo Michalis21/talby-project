@@ -155,15 +155,15 @@ function updateMessageRow(row,message){
   let changed=false;
   if(row.value!==message.text||row.status!==message.status){
     row.value=message.text;row.status=message.status;
-    const shown=message.text+(message.status==='interrupted'?' [Response interrupted]':'');if(window.TalbyRich&&message.role==='assistant')window.TalbyRich.render(row.text,shown);else setText(row.text,shown);
+    const shown=message.text+(message.status==='interrupted'?' [Response interrupted]':'');if(message.role==='assistant'&&message.status!=='streaming'&&window.TalbyShoreLog?.isLog(message.text)&&window.TalbyShoreLog.render(row.text,message.text,state?.tolby?.tone))row.text.dataset.shoreLog='1';else if(message.role==='assistant'&&message.status!=='streaming'&&window.TalbyShoreLog?.isRules(message.text)&&window.TalbyShoreLog.renderRules(row.text,message.text,state?.tolby?.tone,send))row.text.dataset.shoreLog='1';else if(window.TalbyRich&&message.role==='assistant')window.TalbyRich.render(row.text,shown);else setText(row.text,shown);
     row.text.setAttribute('aria-live',message.status==='streaming'?'off':'polite');
     changed=true;
   }
   // Tolby brief: Pip and one-tap chips below the words (they only send what you could have said).
   if(message.role==='assistant'&&message.status!=='streaming'&&window.TalbyBriefCard?.isBrief(message.text)&&!row.briefCard){
-    const card=document.createElement('div');card.className='brief-card';card.setAttribute('role','group');card.setAttribute('aria-label','Quick replies');
-    if(window.TalbyPip){const span=document.createElement('span');span.setAttribute('aria-hidden','true');span.innerHTML=window.TalbyPip.svg('found',state?.tolby?.tone||'sand');card.append(span);}
-    for(const chip of window.TalbyBriefCard.chipsFor(message.text)){const b=document.createElement('button');b.type='button';b.className='brief-chip';b.textContent=chip.label;if(chip.quiet)b.dataset.quiet='1';b.onclick=()=>{send(chip.say);};card.append(b);}
+    const card=document.createElement('div');card.className='brief-card';card.dataset.tone=state?.tolby?.tone||'sand';card.setAttribute('role','group');card.setAttribute('aria-label','Quick replies');
+    if(window.TalbyPip){const span=document.createElement('span');span.setAttribute('aria-hidden','true');span.innerHTML=window.TalbyPip.svg(window.TalbyBriefCard.isEvening(message.text)?'sleep':'found',state?.tolby?.tone||'sand');card.append(span);}
+    for(const chip of window.TalbyBriefCard.chipsFor(message.text)){const b=document.createElement('button');b.type='button';b.className='brief-chip';b.textContent=chip.label;if(chip.icon)b.dataset.icon=chip.icon;if(chip.quiet)b.dataset.quiet='1';b.onclick=()=>{card.classList.remove('pip-hop');void card.offsetWidth;card.classList.add('pip-hop');send(chip.say);};card.append(b);}
     row.text.after(card);row.briefCard=card;changed=true;
   }
   // Receipts: the same words, shown as a timeline with a proof chip per action.
@@ -1399,9 +1399,9 @@ function renderNotice(){
   let text='',action=null,tone='';
   if(bootFailed){text='Talby’s window can’t reach the app running in the background.';action=['Try again',boot];tone='error';}
   else if(!navigator.onLine){text='You’re offline. Timers, windows, files, voice and on-device AI still work.';tone='offline';}
-  else if(state?.tolby?.offer&&window.TalbyPip){const o=state.tolby.offer;text=(state.tolby.name||'Tolby')+': '+o.text;action=o.say?[o.say==='Pick up where I left off'?'Reopen':'Start',()=>window.talby.command(o.say)]:null;tone='tolby';}
+  else if(state?.tolby?.offer&&window.TalbyPip){const o=state.tolby.offer;text=(state.tolby.name||'Tolby')+': '+o.text;action=o.say?[o.say==='Pick up where I left off'?'Reopen':/^Open https:\/\//.test(o.say)?'Join':'Start',()=>window.talby.command(o.say)]:null;tone='tolby';}
   else if(state?.screenMemory?.on){const n=state.screenMemory.count;text='Screen memory is on: '+n+(n===1?' moment':' moments')+', kept in memory only.';action=['Turn off',()=>window.talby.command('Turn off screen memory')];tone='privacy';}
-  notice.hidden=!text;notice.dataset.tone=tone;setText($('app-notice-text'),text);
+  notice.hidden=!text;notice.dataset.tone=tone;if(tone==='tolby')notice.dataset.pip=state.tolby.tone||'sand';else delete notice.dataset.pip;setText($('app-notice-text'),text);
   // Pip, Tolby's sandpiper, stands in for the dot while Tolby has something to say.
   let pip=$('app-notice-pip');
   if(tone==='tolby'&&window.TalbyPip){if(!pip){pip=document.createElement('span');pip.id='app-notice-pip';pip.setAttribute('aria-hidden','true');notice.insertBefore(pip,notice.firstChild);}if(pip.dataset.tone!==state.tolby.tone){pip.dataset.tone=state.tolby.tone;pip.innerHTML=window.TalbyPip.svg('found',state.tolby.tone);}}
