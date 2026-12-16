@@ -96,3 +96,9 @@ test('everyday side-by-side phrasings become a named split instead of an AI answ
   }
   assert.notEqual(previewRoute('Salt and pepper side by side recipe',{messages:[],now:200000}).kind,'desktop-split');
 });
+test('keysChange names a new title or window and stays silent otherwise (CAT-A273)',()=>{
+  const {keysChange}=require('../src/core/outcome-check.cjs');
+  assert.match(keysChange({pid:1,title:'Untitled - Notepad'},{pid:1,title:'*Untitled - Notepad'}),/window is now “\*Untitled - Notepad”/);
+  assert.match(keysChange({pid:1,title:'A'},{pid:2,title:'Save As'}),/window in front is now “Save As”/);
+  assert.equal(keysChange({pid:1,title:'A'},{pid:1,title:'A'}),'');assert.equal(keysChange(null,{pid:1}),'');
+});

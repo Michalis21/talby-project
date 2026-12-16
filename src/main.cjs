@@ -1258,7 +1258,11 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       const codes=keyCodes(intent);
       const result=await systemHost.call(codes?{action:'press-keys',mods:codes.mods,key:codes.key,repeat:intent.repeat,target,talbyPid:process.pid}:{action:'scroll',direction:intent.scroll,amount:intent.repeat,target,talbyPid:process.pid},{timeout:6000});
       const app=result?.window?.app||target.app||'the app in front';
-      return {message:`${describeKeys(intent)} in ${require('./core/window-control.cjs').labelFor?.(app)||app}.`,kind:'window',evidence:{state:'handoff',method:'send-input'}};
+      // CAT-A273: after a shortcut, look at the window in front again; say what changed only when it really did (a new title or window), never a guess.
+      let seen='';
+      if(!codes||!intent.scroll){try{await new Promise(r=>setTimeout(r,320));const after=(await systemHost.call({action:'foreground'},{timeout:1500}))?.window;
+        const {keysChange}=require('./core/outcome-check.cjs');seen=keysChange(target,after);}catch{/* a missed read-back only means no claim */}}
+      return {message:`${describeKeys(intent)} in ${require('./core/window-control.cjs').labelFor?.(app)||app}.${seen?' '+seen:''}`,kind:'window',evidence:seen?{state:'verified',method:'win32-window'}:{state:'handoff',method:'send-input'}};
     }
     if(intent.type==='show-desktop'||intent.type==='start-menu'||intent.type==='recycle-bin'||intent.type==='power'){
       if(process.platform!=='win32')throw Object.assign(new Error('This needs Talby on Windows.'),{notStarted:true});
