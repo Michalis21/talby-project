@@ -98,6 +98,13 @@ async function checkWatch(item){
     if(failures===3)addMessage('assistant',`Talby could not check ${item.url} three times in a row (${error.message}). It will keep trying.`,'schedule');
     return;
   }
+  // Phrase watch (Tolby): tells you when the page newly mentions your words, and quotes the sentence it found.
+  if(item.when?.op==='mentions'){const sched=require('./core/scheduled.cjs'),host=new URL(item.url).hostname,r=sched.checkMention(item.when,outcome.text,previous?.hash?previous:null);
+    db.watchState={...db.watchState,[item.id]:{hash:outcome.hash,text:outcome.text.slice(0,20000),checkedAt:Date.now(),failures:0}};try{save();}catch{}
+    if(r.first)addMessage('assistant',r.found?`${host} already mentions “${item.when.text}”: “${r.quote}”. Talby will keep watching for it to come back after it goes.`:`Watching ${host}: it doesn’t mention “${item.when.text}” yet. Talby will tell you the moment it does.`,'schedule');
+    else if(r.notify){addMessage('assistant',`${host} now mentions “${item.when.text}”: “${r.quote}”\n${item.url}`,'schedule');
+      if(!smokeMode&&Notification.isSupported())new Notification({title:'Talby · '+host+' mentions '+item.when.text,body:r.quote.slice(0,180),silent:false}).show();}
+    return;}
   // Price watch (Tolby, V3): only the crossing of the price you named is worth a message.
   const priced=item.when?require('./core/scheduled.cjs').checkPrice(item.when,outcome.text,previous):null;
   db.watchState={...db.watchState,[item.id]:{hash:outcome.hash,text:outcome.text.slice(0,20000),checkedAt:Date.now(),failures:0,...(priced?.price?{price:priced.price}:previous.price?{price:previous.price}:{})}};try{save();}catch{}
@@ -2940,6 +2947,18 @@ app.whenReady().then(async()=>{
         finally{server.close();}
         assert('Price watch: names the first price it found, tells once when it drops below the target, stays quiet while it stays low, and stops (CAT-A249) · '+dropped.split('\n')[0].slice(0,100),
           saved?.when?.op==='below'&&saved.when.value===80&&/the first price on the page is €89\.99/.test(first)&&/the price is €74\.99, below €80/.test(dropped)&&!/price is/.test(again)&&stopped);}
+      // Phrase watch (CAT-A267): tells once when the page newly mentions the words, quoting the sentence; quiet while it stays.
+      {let page='<html><body><h1>Kettle</h1><p>Sold out for now.</p></body></html>';const server=require('node:http').createServer((req,res)=>{res.writeHead(200,{'content-type':'text/html; charset=utf-8'});res.end(page);});
+        await new Promise(r=>server.listen(0,'127.0.0.1',r));const url=`http://127.0.0.1:${server.address().port}/kettle`;let saved=null,first='',hit='',again='',stopped=false;
+        const newText=since=>currentChat().messages.filter(m=>m.role==='assistant'&&m.sequence>since).map(m=>m.text).join(' ');
+        try{await command(`Watch ${url} and tell me when it mentions back in stock`);saved=db.schedules.find(x=>x.kind==='watch'&&x.url===url)||null;
+          if(saved){let since=currentChat().sequence||0;await scheduleTick(new Date(saved.next+1000));first=newText(since);
+            page=page.replace('Sold out for now.','The zebra kettle is back in stock today.');since=currentChat().sequence||0;let item=db.schedules.find(x=>x.id===saved.id);await scheduleTick(new Date(item.next+1000));hit=newText(since);
+            since=currentChat().sequence||0;item=db.schedules.find(x=>x.id===saved.id);await scheduleTick(new Date(item.next+1000));again=newText(since);}
+          await command('Stop watching 127.0.0.1');stopped=!db.schedules.some(x=>x.kind==='watch');}
+        finally{server.close();}
+        assert('Phrase watch: says it is not there yet, tells once with the sentence when it appears, stays quiet after, and stops (CAT-A267) · '+hit.slice(0,100),
+          saved?.when?.op==='mentions'&&/doesn’t mention “back in stock” yet/.test(first)&&/now mentions “back in stock”: “The zebra kettle is back in stock today\.”/.test(hit)&&!/mentions/.test(again)&&stopped);}
       // Folder watch (CAT-A250): a new file in Downloads is reported once by name; a partial download is ignored.
       {const dir=app.getPath('downloads'),stamp=Date.now(),done=path.join(dir,`talby-smoke-${stamp}.pdf`),partial=path.join(dir,`talby-smoke-${stamp}.zip.crdownload`);let saved=null,reported='',stopped=false;
         const newText=since=>currentChat().messages.filter(m=>m.role==='assistant'&&m.sequence>since).map(m=>m.text).join(' ');

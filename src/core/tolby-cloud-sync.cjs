@@ -7,6 +7,7 @@ function buildJobs(schedules){
   const jobs=[];
   for(const x of Array.isArray(schedules)?schedules:[]){
     if(!x||x.kind!=='watch'||typeof x.url!=='string'||!/^https:\/\//i.test(x.url))continue;
+    if(x.when?.op==='mentions')continue; // phrase watches run on this PC for now
     let host='';try{host=new URL(x.url).hostname;}catch{continue;}
     jobs.push({id:String(x.id).replace(/[^\w-]/g,'').slice(0,40),kind:'watch',url:x.url.slice(0,600),label:host.slice(0,80),...(x.when?{when:{op:x.when.op,value:x.when.value}}:{}),everyMs:x.interval==='daily'?24*HOUR:HOUR});
     if(jobs.length>=8)break;
