@@ -40,3 +40,19 @@ Standing goal set by Mike on 15 Dec 2026: keep working until both hold. This pag
 - Tolby vs dots: 3 Ahead, 4 Parity, 2 Behind (1 P0: T3) → **not yet done**.
 
 Order of work: S7 cross-app workflows → T3 cloud Tolby (needs the server deployed, an owner action) → S10 speak-and-act → T7 email → S8 vision fallback.
+
+## Tolby measured (16 Dec 2026, `node scripts/benchmark-tolby.cjs`, this machine, Tolby side only)
+
+dots could not be tested (needs ChatGPT Plus/Pro), so dots cells are **Unverified**; the dots facts come from openai.com/index/introducing-dots (read 16 Dec).
+
+| Factor | Tolby measured | dots | Verdict |
+|---|---|---|---|
+| Event poll (500 downloads + 30 meetings) | 0.04 ms per 10 s poll, 0.0004 % CPU at rest | Cloud agent, not applicable | **Ahead** on local cost |
+| Finished download to nudge | ≤ 20 s worst case (two stable 10 s polls), no cloud round trip | Not published | **Unverified** |
+| Nudge budget | 5/day, shrinks to 2 after 6 dismissals, muted after 3 dismissals of a kind | "Better at knowing when to check in" (vendor claim) | **Parity** by design, unverified in use |
+| Quiet context | Silent in full-screen, screen share and meetings (tested) | Not published | **Unverified** |
+| Why did you tell me that? | Every nudge explains source, decision and your feedback counts | Activity View | **Parity**; explanation per nudge is ours |
+| Control | Rules by voice, mute, Pip name/colour, log you can clear | Custom Rules, named coloured dots | **Parity** |
+| Private by default | On the PC; cloud only for opted-in https watches (Premium, not deployed) | Cloud computer with connector access | **Ahead** |
+| Works when the PC is off | Built, not deployed | Yes | **Behind** until deployed |
+| Email and cloud apps | Calendar only | 4,000+ apps | **Behind** |
