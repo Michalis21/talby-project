@@ -78,3 +78,11 @@ test('every discovery suggestion on the opening screen runs a real local action'
   assert.ok(says.length>=6);
   for(const say of says){const r=interpretRequest(say);assert.ok(!['ai','blocked'].includes(r.type),say+' -> '+r.type);}
 });
+
+test('trailing please, thanks and question marks never end up inside a name; questions keep their words',()=>{
+  assert.equal(interpretRequest('switch to word please').app,'word');
+  assert.equal(interpretRequest('rename todo.txt to shopping.txt?').to,'shopping.txt');
+  assert.equal(interpretRequest('Could you please open Notepad for me?').target,'notepad');
+  assert.equal(interpretRequest('What is the capital of France?').text,'What is the capital of France?');
+  assert.equal(interpretRequest('organize my desktop?').op,'sort');
+});
