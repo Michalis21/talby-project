@@ -180,6 +180,13 @@ function updateMessageRow(row,message){
       row.text.after(card);row.text.classList.add('sr-only');row.receiptsCard=card;changed=true;
     }
   }
+  // Ask the screen: say plainly what was read and that the picture is gone.
+  if(message.role==='assistant'&&message.status!=='streaming'&&!row.readChip&&window.TalbyReceipts?.readChip(message.text)){
+    const info=window.TalbyReceipts.readChip(message.text),chip=document.createElement('div');chip.className='read-chip';
+    chip.innerHTML='<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2.5 16 5v4.5c0 3.7-2.4 6.3-6 8-3.6-1.7-6-4.3-6-8V5z"/><path d="m7.2 10 2 2 3.6-4"/></svg>';
+    chip.append(document.createTextNode('Read '+info.words+' words from '+info.app+' on this PC · picture deleted'));
+    row.text.after(chip);row.readChip=chip;changed=true;
+  }
   // A refusal that names the closest working commands gets them as one-tap chips.
   if(message.role==='assistant'&&message.status!=='streaming'&&!row.tryCard&&window.TalbyBriefCard?.tryChips(message.text).length){
     const card=document.createElement('div');card.className='brief-card try-card';card.setAttribute('role','group');card.setAttribute('aria-label','Try instead');

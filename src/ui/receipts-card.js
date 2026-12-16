@@ -6,5 +6,8 @@ window.TalbyReceipts=(function(){
     return String(text||'').split('\n').map(l=>/^(\d{1,2}[:.]\d{2}(?:\s?[AP]M)?) · ([^·]+?) · ([^(·]+?)(?: \(([^)]+)\))?(?: · (\d+(?:\.\d)? (?:ms|s)))?$/i.exec(l.trim()))
       .filter(Boolean).map(m=>({time:m[1],name:m[2].trim(),outcome:m[3].trim(),proof:m[4]||'',took:m[5]||'',good:/^(Confirmed|Done|Answered)$/.test(m[3].trim())}));
   }
-  return {isReceipts,rows};
+  // Ask the screen: "Read 18 words from your notepad window on this PC." becomes a small privacy chip.
+  const READ=/Read (\d+) words from your (.{1,40}?) window on this PC\./;
+  const readChip=text=>{const m=READ.exec(String(text||''));return m?{words:+m[1],app:m[2]}:null;};
+  return {isReceipts,rows,readChip};
 })();

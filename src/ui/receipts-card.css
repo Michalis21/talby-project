@@ -12,3 +12,8 @@
 @keyframes rc-in{from{opacity:0;transform:translateY(4px)}}
 @media(prefers-reduced-motion:reduce){.receipts-card .rc-row{animation:none}}
 @media(forced-colors:active){.receipts-card{border-color:CanvasText}.receipts-card .rc-chip{border:1px solid CanvasText;background:Canvas;color:CanvasText}}
+
+/* Ask the screen: a privacy chip under the answer */
+.read-chip{display:inline-flex;align-items:center;gap:7px;margin-top:8px;padding:5px 11px 5px 8px;border-radius:999px;background:#ffffffb8;border:1px solid #dfe3f0;font-size:10px;color:#4c5570}
+.read-chip svg{width:12px;height:12px;color:#2a9d6f}
+@media(forced-colors:active){.read-chip{border-color:CanvasText}}

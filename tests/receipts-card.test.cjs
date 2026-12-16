@@ -9,3 +9,7 @@ test('the card parses exactly what the receipts command writes',()=>{
   assert.equal(rows[1].proof,'Windows confirmed the window');assert.equal(rows[1].good,true);
   assert.equal(R.isReceipts('Receipts are great'),false);
 });
+test('read chip parses the Ask the screen provenance line',()=>{
+  const R=load();assert.deepEqual({...R.readChip('Total is 42.\n\n_Read 18 words from your notepad window on this PC. The picture was deleted; only these words were used._')},{words:18,app:'notepad'});
+  assert.equal(R.readChip('Hello'),null);
+});
