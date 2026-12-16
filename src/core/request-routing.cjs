@@ -60,12 +60,47 @@ function musicSearch(text){
   return {type:'clarify',message:'Which player should I use? Say “Spotify” or “YouTube”.',clarification:{kind:'player',slots:{request:('Play '+query).slice(0,300)}}};
 }
 
+const STOP=new Set('the a an to of on in my me for and or please can you i it is this that with at from do some'.split(' '));
+function nearestCommands(clean,limit=2){
+  const words=String(clean||'').toLowerCase().match(/[a-z]{3,}/g)?.filter(w=>!STOP.has(w))||[];
+  if(!words.length)return [];
+  let list;try{list=require('../ui/commands.json');}catch{return [];}
+  return list.map(c=>{const hay=new Set(((c.title+' '+c.example).toLowerCase().match(/[a-z]{3,}/g)||[]).filter(w=>!STOP.has(w)));
+      const score=words.reduce((n,w)=>n+(hay.has(w)||w.length>=5&&[...hay].some(h=>h.length>=5&&(h.startsWith(w.slice(0,5))))?1:0),0);return {example:c.example,score};})
+    .filter(c=>c.score>=2||c.score===1&&words.length<=2).sort((a,b)=>b.score-a.score).slice(0,limit).map(c=>c.example);
+}
+
+// "email anna about lunch" / "send a message to george on whatsapp saying hi" become a drafting question for the AI.
+function messageDraft(clean){
+  const t=String(clean||'').trim().replace(/[.!?]+$/,'');
+  const via='(?:e-?mail|mail|text|sms|message|msg|whats ?app|telegram|messenger|dm)';
+  let m=new RegExp('^(?:please )?(?:send|write|compose|shoot)(?: an?)?(?: quick| short)? '+via+'(?: message)? to ([a-z][a-z .\'-]{0,30}?)(?: (?:on|via|through|in) (whats ?app|telegram|messenger|e-?mail|sms))?(?: (?:about|saying|that says|that|to say|telling (?:him|her|them))\\s*(.+))?$','i').exec(t);
+  let channel=m&&(m[2]||t.match(new RegExp('\\b'+via+'\\b','i'))[0]),who=m&&m[1],body=m&&m[3];
+  if(!m){
+    m=/^(?:please )?(e-?mail|mail|text|whats ?app|telegram|message|dm) ([a-z][a-z'-]{1,20})(?: (?:on (whats ?app|telegram|messenger))?)?(?:\s*(?:about|saying|that|to say|:)?\s+(.+))?$/i.exec(t);
+    if(!m||/^(?:me|my|us|them|him|her|it|this|that|the|a|an|everyone|all)$/i.test(m[2]))return null;
+    channel=m[3]||m[1];who=m[2];body=m[4];
+  }
+  const kind=/mail/i.test(channel)?'email':'short message';
+  if(!body||!body.trim())return {type:'clarify',message:`What should the ${kind} to ${who.trim()} say? Tell me in a few words, like “${kind==='email'?'Email':'Text'} ${who.trim()} that I’m running late”. I’ll write it and you send it. Talby never sends messages for you.`,clarification:{kind:'command'}};
+  const prompt=`Write ${kind==='email'?'an email':'a short message'} to ${who.trim()}: ${body.trim()}. Keep it brief, friendly and ready to send. Reply with only the ${kind} text.`;
+  return {type:'ai',text:prompt,fromWrite:true,draftOf:kind};
+}
+
 function interpretRequest(text,{messages=[],now=Date.now(),pending=false,preparedPlan,readClipboard}={}){
   if(preparedPlan)return {type:'plan',steps:preparedPlan.map(validateAction)};
   // "No, I meant Discord" re-reads the previous request with the correction.
   const previous=[...messages].reverse().find(m=>m?.role==='user'&&typeof m.text==='string');
   if(previous&&parseCorrection(text)){const fixed=correctRequest(text,previous.text,parseIntent,{isAction:i=>i&&!['ai','clarify','cancel','help','preference','calculation','blocked','plan','listen'].includes(i.type)});if(fixed)return fixed.intent;}
   let intent=parseIntent(text);
+  // "Restart Chrome": close it, then open it again (a plain two-step plan, no new permissions).
+  if(intent.type==='ai'){
+    const again=/^(?:please )?(?:restart|relaunch|reopen|refresh)(?: the)? ([a-z0-9][a-z0-9 .+-]{1,30}?)(?: app)?[.!]?$/i.exec(text.trim());
+    if(again&&!/^(?:computer|pc|laptop|windows|machine|page|tab|it|this|that)$/i.test(again[1])){
+      const re=interpretRequest('close '+again[1]+' then open '+again[1],{now});
+      if(re?.type==='plan'&&re.steps.length===2&&re.steps[0].type==='window'&&re.steps[1].type==='app')return re;
+    }
+  }
   // Music transport goes to Spotify right after Spotify was opened, otherwise to the active media session.
   if(intent.type==='media'){const spotify=resolveSpotifyFollowup(text,messages,now);if(spotify)return spotify;}
   // “Open the first result” right after a search opens that search’s top result.
@@ -131,7 +166,19 @@ function interpretRequest(text,{messages=[],now=Date.now(),pending=false,prepare
   const missing=connectorGap(clean);if(missing)return blocked('integration-unavailable',missing);
   // Writing requests are questions for the AI: it drafts the text in the chat. Talby never sends it.
   if(writingRequest(text))return intent;
-  if(explicitAction(text))return blocked('unsupported-action','That action is not connected to a Talby tool. Open Explore commands for the actions available on this PC.');
+  // "email anna about lunch", "WhatsApp george hi": Talby never sends for you; it drafts the words and you send them.
+  const message=messageDraft(clean);if(message)return message;
+  // "install vlc": the Microsoft Store search, where install is one click you make yourself.
+  const install=/^(?:please )?(?:install|download|get me)(?: the)? ([a-z0-9][a-z0-9 .+-]{0,40}?)(?: app| for me| on my (?:pc|computer))?[.!]?$/i.exec(clean);
+  if(install&&!/^(?:it|that|this|them|something|an? .+|windows updates?|updates?)$/i.test(install[1])){
+    const url='https://apps.microsoft.com/search?query='+encodeURIComponent(install[1].trim());
+    try{return validateAction({type:'address',host:'apps.microsoft.com',url});}catch{/* fall through */}
+  }
+  if(explicitAction(text)){
+    // Never a dead end (CAT-A267): the refusal names the closest things Talby can do right now.
+    const close=nearestCommands(clean);
+    return blocked('unsupported-action','That action is not connected to a Talby tool yet.'+(close.length?' Closest things I can do: '+close.map(c=>'“'+c+'”').join(' or ')+'.':' Open Explore commands for the actions available on this PC.'));
+  }
   return intent;
 }
 

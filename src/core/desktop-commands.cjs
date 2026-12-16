@@ -25,7 +25,7 @@ function parseDesktopCommand(raw){
     original.match(/^(?:split|divide) (?:my |the )?screen (?:in|into) (?:two|2|half) and (?:in|on) (?:the )?(?:one|first|left) (?:window|side) (?:keep|put|place) (.{1,120}?) and (?:in|on) (?:the )?(?:other|second|right) (?:window|side) (?:keep|put|place) (.{1,120})$/);
   // V3: everyday ways to ask for two apps side by side ("Put Word and Excel side by side",
   // "Word on the left and Chrome on the right") use the same named split as "split my screen between".
-  const pair=named||original.match(/^(?:open|put|show|place|arrange|snap|have|i want|give me) (?:the |my )?(.{1,60}?) and (?:the |my )?(.{1,60}?) side by side(?: on (?:the|my) screen)?$/)||
+  const pair=named||original.match(/^(?:(?:open|put|show|place|arrange|snap|have|i want|give me) )?(?:the |my )?(.{1,60}?) and (?:the |my )?(.{1,60}?) (?:side by side|next to each other|beside each other)(?: on (?:the|my) screen)?$/)||
     original.match(/^(?:(?:put|place|move|snap|show) )?(?:the |my )?(.{1,60}?) (?:on|to|at) the left(?: side)?,? and (?:the |my )?(.{1,60}?) (?:on|to|at) the right(?: side)?$/);
   if(!named&&pair&&![pair[1],pair[2]].some(v=>/\bwindows?\b|^(?:screen|it|this|that)$/.test(v.trim()))){const bare=v=>v.replace(/^(?:the|my)\s+/,'').trim();return {type:'clarify',message:'I need access to the windows before arranging them.',clarification:{kind:'desktop-split',requested:{left:bare(pair[1]),right:bare(pair[2])}}};}
   if(named){const bare=v=>v.replace(/^(?:the|my|το|τον|την|τη|του|της)\s+/,'').trim();return {type:'clarify',message:'I need access to the windows before arranging them.',clarification:{kind:'desktop-split',requested:{left:bare(named[1]),right:bare(named[2])}}};}

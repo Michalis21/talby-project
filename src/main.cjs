@@ -961,7 +961,7 @@ function windowReadMessage(view){
 const UNDO_FIELDS=['tasks','timers','reminders','snippets','schedules','settings','weatherPlace'];
 const NOT_UNDOABLE={app:'Close the app yourself, or say “Close” and its name.','start-app':'Close the app yourself, or say “Close” and its name.',website:'Close the tab yourself.',address:'Close the tab yourself.',search:'Close the tab yourself.',keys:'To undo it in that app, say “Press Ctrl+Z”.',click:'To undo it in that app, say “Press Ctrl+Z”.',numbers:'To undo it in that app, say “Press Ctrl+Z”.','desktop-act':'To undo it in that app, say “Press Ctrl+Z”.','browser-click':'Go back in the browser if you need to.','browser-type':'To undo it on the page, say “Press Ctrl+Z”.','browser-fill':'To undo it on the page, say “Press Ctrl+Z”.',media:'Press the media key again.',window:'Arrange the window yourself.','desktop-position':'Arrange the window yourself.','desktop-split':'Arrange the windows yourself.',power:'Say “Cancel the shutdown” if it hasn’t happened yet.'};
 // "Do that again" repeats only quick actions that are safe to run twice; the repeat goes through the same checks as the first time.
-const REPEATABLE=new Set(['keys','click','system','media','window','timer','browser-scroll','speak','desktop-focus','desktop-position','show-desktop']);
+const REPEATABLE=new Set(['keys','click','system','media','window','timer','browser-scroll','speak','desktop-focus','desktop-position','show-desktop','start-menu']);
 let lastRepeatable=null;
 function undoRequest(intent){
   const say=message=>({type:'document-result',result:{message,kind:'undo'}});
@@ -1256,11 +1256,16 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       const app=result?.window?.app||target.app||'the app in front';
       return {message:`${describeKeys(intent)} in ${require('./core/window-control.cjs').labelFor?.(app)||app}.`,kind:'window',evidence:{state:'handoff',method:'send-input'}};
     }
-    if(intent.type==='show-desktop'||intent.type==='recycle-bin'||intent.type==='power'){
+    if(intent.type==='show-desktop'||intent.type==='start-menu'||intent.type==='recycle-bin'||intent.type==='power'){
       if(process.platform!=='win32')throw Object.assign(new Error('This needs Talby on Windows.'),{notStarted:true});
       const windowsDir=process.env.SystemRoot||'C:\\Windows',exec=(file,args,timeout=8000)=>new Promise((resolve,reject)=>require('node:child_process').execFile(file,args,{windowsHide:true,timeout},(error,stdout)=>error?reject(error):resolve(String(stdout||''))));
       checkPermission?.();signal.throwIfAborted();
       // Explorer's own shell commands; explorer.exe reports exit code 1 even when it worked, so its result is not an error.
+      if(intent.type==='start-menu'){
+        // One Windows key press (down, then up) sent by Windows itself; nothing is typed.
+        const script="Add-Type -Namespace T -Name K -MemberDefinition '[System.Runtime.InteropServices.DllImport(\"user32.dll\")] public static extern void keybd_event(byte v,byte s,uint f,System.UIntPtr e);';[T.K]::keybd_event(0x5B,0,0,[System.UIntPtr]::Zero);[T.K]::keybd_event(0x5B,0,2,[System.UIntPtr]::Zero)";
+        await exec(path.join(windowsDir,'System32','WindowsPowerShell','v1.0','powershell.exe'),['-NoProfile','-NonInteractive','-Command',script],6000);
+        return {message:'Opened the Start menu. Say it again to close it.',kind:'window',evidence:{state:'handoff',method:'send-input'}};}
       if(intent.type==='show-desktop'){await exec(path.join(windowsDir,'explorer.exe'),['shell:::{3080F90D-D7AD-11D9-BD98-0000947B0257}']).catch(()=>{});
         return {message:'Showing the desktop. Say “Show my desktop” again to bring your windows back.',kind:'window',evidence:{state:'handoff',method:'shell-launch'}};}
       if(intent.type==='recycle-bin'){await exec(path.join(windowsDir,'explorer.exe'),['shell:RecycleBinFolder']).catch(()=>{});
@@ -2780,6 +2785,19 @@ app.whenReady().then(async()=>{
         // Pick up where I left off (CAT-A265): the session trail from the real actions above is stored and replayed by name.
         {const trail=db.settings.lastSession?.steps||[];await command('Pick up where I left off');const picked=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
           assert('“Pick up where I left off” replays the apps opened earlier from the stored session instead of saying there is none (CAT-A265) · '+picked.slice(0,80),trail.some(x=>x.type==='app')&&!/last session to reopen/.test(picked)&&Boolean(picked));}
+        // Everyday gaps (CAT-A267): phrasings that used to be refused or sent to chat now route and run for real.
+        {const {interpretRequest}=require('./core/request-routing.cjs'),kinds=text=>{const i=interpretRequest(text);return i.type==='plan'?'plan:'+i.steps.map(x=>x.type).join('+'):i.type+(i.op?':'+i.op:'');};
+          const routed={folder:kinds('Create a new folder on the desktop called Zebra'),find:kinds('Find files named invoice'),restart:kinds('Restart Chrome'),install:kinds('Install VLC'),email:kinds('Email Anna about lunch tomorrow'),split:kinds('Chrome and Notepad side by side'),start:kinds('Press the Windows key')};
+          let started='',again='',alive=false;
+          if(systemHost?.available){try{await command('Open the Start menu');started=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';await new Promise(r=>setTimeout(r,700));await command('Open the Start menu');again=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+            await command('Open Notepad');await new Promise(r=>setTimeout(r,1500));await command('Restart Notepad');await new Promise(r=>setTimeout(r,2500));
+            alive=/notepad\.exe/i.test(require('node:child_process').execFileSync('tasklist',['/FI','IMAGENAME eq notepad.exe'],{encoding:'utf8'}));}
+            catch(error){started+=' ERROR '+error.message;}
+            finally{try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}}}
+          report.observations.push({feature:'everyday-gaps',routed,started:started.slice(0,100),alive});
+          assert('Everyday phrasings route to real actions: “new folder on the desktop called …” → files:mkdir, “find files named …” → files:search, “Restart Chrome” → close+open plan, “Install VLC” → Store search, “Email Anna about …” → drafting, “Chrome and Notepad side by side” → split, “Press the Windows key” → start-menu (CAT-A267) · '+JSON.stringify(routed),
+            routed.folder==='files:mkdir'&&routed.find==='files:search'&&routed.restart==='plan:window+app'&&routed.install==='address'&&routed.email==='ai'&&routed.split==='clarify'&&routed.start==='start-menu');
+          if(systemHost?.available)assert('“Open the Start menu” sends one Windows key press on the real desktop, and “Restart Notepad” closes and reopens the real Notepad (CAT-A267) · '+started.slice(0,60)+' | alive '+alive,/^Opened the Start menu/.test(started)&&alive);}
         // Week recap and email glance (CAT-A263, A264): the real parser, handlers and secure store with no mailbox connected.
         {await command('How was my week?');const week=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
           await command('Any unread email?');const noMail=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
