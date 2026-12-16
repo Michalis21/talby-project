@@ -98,4 +98,5 @@ Skydive streams the screen to a cloud; ChatGPT/Claude/Gemini have no screen memo
 - Guide pace by voice BUILT (CAT-A270): 'Show me slower/faster'. Work now on branch claude/skydive-sonnet-pr; merge into V3 branch after green Windows run.
 - Ask the screen BUILT (CAT-A271, src/core/screen-ask.cjs): question about the window in front, OCR on PC, picture deleted, private windows refused. Unit-tested only; needs a Windows smoke and a 'what I read' chip in the answer.
 - Ask the screen: answer now ends with 'Read N words from your <app> window on this PC. The picture was deleted' chip; fromScreen kept out of the action planner (prompt-injection test updated). Next: 36-task benchmark rerun, Hands off proof, screen-aware Tolby brief.
+- Design pass (Mike 18:37 rule): screen notes redone as frosted-glass chips with glowing colour pip and pointer tail; screenshot v3-report/screen-notes-v2.png.
 - CAT numbers: product thread uses A268, A269 and A280+ (other threads use A270-A279).
