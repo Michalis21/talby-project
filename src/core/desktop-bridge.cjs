@@ -97,9 +97,9 @@ class DesktopBridge extends EventEmitter {
   // The window in front, as the window helper describes it (frame bounds in physical pixels).
   async foregroundWindow({signal}={}){const data=await this.#call({action:'foreground'},{signal});return cleanWindow(data?.window);}
   // A click at a screen point found by reading the window (click-by-sight.cjs). The helper re-checks the window.
-  async clickPoint({x,y,handle},{talbyPid,signal}={}){
+  async clickPoint({x,y,handle,how},{talbyPid,signal}={}){
     if(![x,y].every(Number.isSafeInteger)||typeof handle!=='string'||!/^[0-9A-F]{1,16}$/i.test(handle))throw Object.assign(new Error('Invalid point to click.'),{notStarted:true});
-    const data=await this.#call({action:'click-point',x,y,handle,...(talbyPid?{talbyPid}:{})},{signal,mutating:true});
+    const data=await this.#call({action:'click-point',x,y,handle,...(how==='right'||how==='double'?{how}:{}),...(talbyPid?{talbyPid}:{})},{signal,mutating:true});
     if(data?.clicked!==true)throw new Error('Windows did not confirm the click.');
     return {window:cleanWindow(data?.window)};
   }

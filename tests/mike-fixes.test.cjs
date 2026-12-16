@@ -116,7 +116,7 @@ test('leading fillers ("Ok,", "Okay so", "Um", "Εντάξει,") never turn a c
     assert.deepEqual(interpretRequest(t),{type:'plan',steps:[want[0],{...want[1],query:"Marvin's Room"}]},t);
   assert.deepEqual(interpretRequest('Λοιπόν, βάλε χρονόμετρο για 5 λεπτά'),{type:'timer',seconds:300});
   assert.equal(interpretRequest('ok').type,'ai');
-  assert.equal(interpretRequest('right click the file').type,'ai','"right" without a comma stays part of the request');
+  assert.equal(interpretRequest('right click the file').how,'right','"right" without a comma stays part of the request (it is a right-click, not a filler)');
 });
 test('every evidence pair an action may return passes the global method check (no "could not verify the action result")',()=>{
   const reg=require('node:fs').readFileSync(require('node:path').join(__dirname,'..','src','core','action-registry.cjs'),'utf8');

@@ -131,6 +131,10 @@ const KINDS='button|link|tab|checkbox|check box|menu item|menu|option|item|icon|
 function parseClickCommand(input){
   if(typeof input!=='string')return null;
   const s=input.replace(/[.!?]+$/,'').replace(/\s+/g,' ').trim().replace(/^(?:please )/,'').replace(/ please$/,'');
+  {const r=new RegExp(`^(right|double)[ -]?(?:click|tap)(?: on)?(?: the)?(?: (first|second|third|fourth|fifth|1st|2nd|3rd))? (.+?)(?: (?:${KINDS}))?$`).exec(s);
+   if(r){const name=r[3].replace(/^["“]|["”]$/g,'').trim();
+     if(!name||name.length>80||/^(?:it|that|this|here|there|me|all|everything)$/.test(name))return null;
+     return {type:'click',name,how:r[1],...(ORDINAL[r[2]]?{pick:ORDINAL[r[2]]}:{})};}}
   {const c=s.match(/^(?:check|tick|toggle)(?: the)?(?: (first|second|third|fourth|fifth|1st|2nd|3rd))? (?:check ?box|box)$/);
    if(c)return {type:'click',name:'checkbox',...(ORDINAL[c[1]]?{pick:ORDINAL[c[1]]}:{})};}
   let m=s.match(new RegExp(`^(?:click|tap|hit|press|push|select)(?: on)?(?: the)?(?: (first|second|third|fourth|fifth|1st|2nd|3rd))? (.+?)(?: (?:${KINDS}))?(?: ([1-9]))?$`));
@@ -200,9 +204,10 @@ function validateNumbersStep(step){
 function validateClickStep(step){
   if(!step||step.type!=='click')return null;
   const keys=Object.keys(step).filter(k=>k!=='type');
-  if(typeof step.name!=='string'||!step.name.trim()||step.name.length>80||keys.some(k=>!['name','pick'].includes(k)))throw new Error('Say the name of the button to click.');
+  if(typeof step.name!=='string'||!step.name.trim()||step.name.length>80||keys.some(k=>!['name','pick','how'].includes(k)))throw new Error('Say the name of the button to click.');
   if(step.pick!==undefined&&!(Number.isInteger(step.pick)&&step.pick>=1&&step.pick<=9))throw new Error('Choose 1 to 9.');
-  return {type:'click',name:step.name.trim(),...(step.pick?{pick:step.pick}:{})};
+  if(step.how!==undefined&&!['right','double'].includes(step.how))throw new Error('Choose right or double click.');
+  return {type:'click',name:step.name.trim(),...(step.how?{how:step.how}:{}),...(step.pick?{pick:step.pick}:{})};
 }
 
 function validateKeyStep(step){
