@@ -98,6 +98,13 @@ async function checkWatch(item){
     if(failures===3)addMessage('assistant',`Talby could not check ${item.url} three times in a row (${error.message}). It will keep trying.`,'schedule');
     return;
   }
+  // Phrase watch (Tolby): tells you when the page newly mentions your words, and quotes the sentence it found.
+  if(item.when?.op==='mentions'){const sched=require('./core/scheduled.cjs'),host=new URL(item.url).hostname,r=sched.checkMention(item.when,outcome.text,previous?.hash?previous:null);
+    db.watchState={...db.watchState,[item.id]:{hash:outcome.hash,text:outcome.text.slice(0,20000),checkedAt:Date.now(),failures:0}};try{save();}catch{}
+    if(r.first)addMessage('assistant',r.found?`${host} already mentions “${item.when.text}”: “${r.quote}”. Talby will keep watching for it to come back after it goes.`:`Watching ${host}: it doesn’t mention “${item.when.text}” yet. Talby will tell you the moment it does.`,'schedule');
+    else if(r.notify){addMessage('assistant',`${host} now mentions “${item.when.text}”: “${r.quote}”\n${item.url}`,'schedule');
+      if(!smokeMode&&Notification.isSupported())new Notification({title:'Talby · '+host+' mentions '+item.when.text,body:r.quote.slice(0,180),silent:false}).show();}
+    return;}
   // Price watch (Tolby, V3): only the crossing of the price you named is worth a message.
   const priced=item.when?require('./core/scheduled.cjs').checkPrice(item.when,outcome.text,previous):null;
   db.watchState={...db.watchState,[item.id]:{hash:outcome.hash,text:outcome.text.slice(0,20000),checkedAt:Date.now(),failures:0,...(priced?.price?{price:priced.price}:previous.price?{price:previous.price}:{})}};try{save();}catch{}
@@ -177,7 +184,7 @@ let tolbyOffer=null,tolbyCache=null,tolbyScanning=false;
 // At “suggest” or “act with your OK”, Tolby refreshes in the background every 15 minutes while
 // Talby runs, so the opening line can mention one thing it noticed. Observe and off never scan unasked.
 // When Tolby may speak up (src/core/nudge-policy.cjs): a daily budget, silence in full-screen apps and meetings, and a kind you keep marking not useful stops on its own.
-const {EventWatcher}=require('./core/tolby-events.cjs');const eventWatcher=new EventWatcher();let eventTimer=null,eventBusy=false;
+const {EventWatcher}=require('./core/tolby-events.cjs');const eventWatcher=new EventWatcher();let eventTimer=null,eventBusy=false,quickTimer=null,quickLooks=0;
 // Local events (a finished download, a meeting about to start) are noticed within seconds, only when Tolby is set to suggest or act.
 async function pollTolbyEvents(){
   const level=require('./core/tolby.cjs').normalizeLevel(db.settings.tolby);if((level!=='suggest'&&level!=='execute')||eventBusy)return;eventBusy=true;
@@ -186,7 +193,9 @@ async function pollTolbyEvents(){
     for(const name of names){try{const st=await fs.promises.stat(path.join(dir,name));if(st.isFile())files.push({name,size:st.size,mtime:st.mtimeMs});}catch{}}
     const found=[...eventWatcher.scanDownloads(files),...eventWatcher.scanMeetings(tolbyCache?.events||[])];
     if(found.length){momentsCache=null;broadcast();}
-  }catch{}finally{eventBusy=false;}
+  }catch{}finally{eventBusy=false;
+    // A new file was just seen: look again in 1.5 s instead of waiting for the next 10 s tick, so the nudge lands about 1.5 s after it stops growing (at most 20 quick looks).
+    if(eventWatcher.pending.size&&quickLooks<20&&!quickTimer){quickLooks++;quickTimer=setTimeout(()=>{quickTimer=null;pollTolbyEvents();},1500);quickTimer.unref?.();}else if(!eventWatcher.pending.size)quickLooks=0;}
 }
 function syncEventTimer(){const level=require('./core/tolby.cjs').normalizeLevel(db.settings.tolby);const want=level==='suggest'||level==='execute';if(want&&!eventTimer){eventTimer=setInterval(pollTolbyEvents,smokeMode?2000:10000);eventTimer.unref?.();}else if(!want&&eventTimer){clearInterval(eventTimer);eventTimer=null;}}
 let nudgeShown=null,lastOffer=null,quietCache={at:0,fullscreen:false,inMeeting:false},quietBusy=false;
@@ -2885,6 +2894,30 @@ app.whenReady().then(async()=>{
           await command('Any unread email?');const noMail=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
           await clip.writeText('short');await command('Connect my email me@gmail.com');const noPass=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
           assert('“How was my week?” answers from local data, “Any unread email?” says email is not connected, and “Connect my email” asks for a copied app password first (CAT-A263, CAT-A264) · '+week.slice(0,60),/^(?:Your week, from what Talby keeps|There isn’t enough from this week)/.test(week)&&/^Email isn’t connected yet/.test(noMail)&&/^Copy your app password first/.test(noPass));}
+        // Tolby on the real profile (CAT-A247, A256, A260, A262, A266): a follow-up from your own words, a finished download
+        // noticed within seconds, "Why?" naming the budget, two "not useful" taps teaching the time of day, and the brief card's chips in the window.
+        {const said=()=>currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';const levelBefore=db.settings.tolby,statsBefore=db.settings.nudgeStats;
+          const proof=path.join(app.getPath('downloads'),'talby-proof-zebra-'+Date.now().toString(36)+'.pdf');let missed='',offer='',why='',rules='',blocked=null,chips=null;
+          try{currentChat().messages.push({id:'smoke-promise-'+Date.now(),role:'user',text:'I need to call the zebra plumber about the boiler',time:Date.now()-20*60000});tolbyCache=null;
+            await command('What did I miss?');missed=said();
+            await command('Let Tolby suggest');await pollTolbyEvents();
+            fs.writeFileSync(proof,Buffer.alloc(4096,7));
+            for(let i=0;i<20&&!/talby-proof-zebra/.test(offer);i++){await pollTolbyEvents();await new Promise(r=>setTimeout(r,250));offer=tolbyView().offer?.text||'';}
+            await command('Why did you tell me that?');why=said();
+            await command('That wasn’t useful');await command('That wasn’t useful');
+            blocked=require('./core/nudge-policy.cjs').allow({id:'event:download:another.pdf',stats:db.settings.nudgeStats,shown:null,context:{}});
+            await command('What are Tolby’s rules?');rules=said();
+            await command('Tolby, brief me');await new Promise(r=>setTimeout(r,800));
+            chips=await main.webContents.executeJavaScript("(()=>{const c=[...document.querySelectorAll('.brief-card')].at(-1);return c?{labels:[...c.querySelectorAll('.brief-chip')].map(b=>b.textContent),pip:Boolean(c.querySelector('svg'))}:null;})()",true).catch(()=>null);}
+          finally{fs.rmSync(proof,{force:true});persistField('settings',{...db.settings,tolby:levelBefore,nudgeStats:statsBefore});syncEventTimer();tolbyCache=null;}
+          report.observations.push({feature:'tolby-proof',missed:missed.slice(0,160),offer,why:why.slice(0,200),rules:rules.slice(0,300),blocked,chips});
+          assert('“What did I miss?” lists “call the zebra plumber” said 20 minutes ago with no task for it (CAT-A247) · '+missed.slice(0,90),/zebra plumber/.test(missed));
+          assert('A real file landing in Downloads becomes a Tolby offer within seconds, and “Why did you tell me that?” names the signal and the daily budget (CAT-A256, CAT-A260) · '+offer.slice(0,70)+' | '+why.slice(0,80),/^Download finished: “talby-proof-zebra/.test(offer)&&/size stopped changing/.test(why)&&/(?:budget of \d|Already shown today)/.test(why));
+          assert('Two “That wasn’t useful” on a download nudge teach the time of day: the next one waits, and the rules say so (CAT-A266) · '+(blocked?.reason||'').slice(0,90),blocked?.ok===false&&/another time of day/.test(blocked.reason)&&/finished downloads in the (?:morning|afternoon|evening|night)/.test(rules));
+          assert('The morning brief shows Pip and one-tap chips in the real window (CAT-A262) · '+(chips?chips.labels.join(', '):'no card'),chips?.pip===true&&chips.labels.includes('What did I miss?')&&chips.labels.length>=3);}
+          {const when=Date.now(),link=['https:','','meet.google.com/zeb-ra-proof'].join('/');eventWatcher.scanMeetings([{title:'Zebra standup',start:when+4*60000,location:link}]); // link built from parts: a fixture, not a destination Talby contacts
+const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
+            assert('A meeting in 4 minutes with a Meet link becomes an offer whose one tap opens the call (CAT-A290) · '+(o?.say||'no offer'),o?.say==='Open '+link);eventWatcher.dismiss(o?.id);}
       {const intro='Hi, thanks for reaching out. I will get back to you today.';await clip.writeText(intro);await command('Save the copied text as my email intro snippet.');const saved=db.snippets.find(x=>x.name==='email intro');await clip.writeText('something else');await command('Paste my email intro snippet');const back=await clip.readText(),answer=[...currentChat().messages].reverse().find(m=>m.role==='assistant'&&m.kind!=='timer'&&!/timer is complete/i.test(String(m.text)))||{};assert('“Save the copied text as my email intro snippet” stores the real clipboard text and puts it back on request (CAT-A058)'+(saved?.text===intro&&back===intro&&answer.kind==='snippet'?'':` · saved ${saved?saved.text===intro?'right text':'other text':'nothing'} · clipboard ${back===intro?'intro':back==='something else'?'unchanged':'other'} · reply ${answer.kind}: ${String(answer.text).slice(0,80)}`),saved?.text===intro&&back===intro&&answer.kind==='snippet');}
       await command('Cancel all timers');await command('Set one timer for 10 minutes and another for 25.');{const left=snapshot().timers.filter(t=>!t.fired).map(t=>Math.round((t.due-Date.now())/60000)).sort((a,b)=>a-b);assert('“Set one timer for 10 minutes and another for 25” creates both real timers (CAT-A049)',left.length===2&&left[0]===10&&left[1]===25);}
       {await command('Cancel all timers');await command('Set a timer for 5 minutes.');await command('Actually, make it 10 minutes.');const live=snapshot().timers.filter(t=>!t.fired).map(t=>t.seconds);
@@ -3019,6 +3052,18 @@ app.whenReady().then(async()=>{
         finally{server.close();}
         assert('Price watch: names the first price it found, tells once when it drops below the target, stays quiet while it stays low, and stops (CAT-A249) · '+dropped.split('\n')[0].slice(0,100),
           saved?.when?.op==='below'&&saved.when.value===80&&/the first price on the page is €89\.99/.test(first)&&/the price is €74\.99, below €80/.test(dropped)&&!/price is/.test(again)&&stopped);}
+      // Phrase watch (CAT-A291): tells once when the page newly mentions the words, quoting the sentence; quiet while it stays.
+      {let page='<html><body><h1>Kettle</h1><p>Sold out for now.</p></body></html>';const server=require('node:http').createServer((req,res)=>{res.writeHead(200,{'content-type':'text/html; charset=utf-8'});res.end(page);});
+        await new Promise(r=>server.listen(0,'127.0.0.1',r));const url=`http://127.0.0.1:${server.address().port}/kettle`;let saved=null,first='',hit='',again='',stopped=false;
+        const newText=since=>currentChat().messages.filter(m=>m.role==='assistant'&&m.sequence>since).map(m=>m.text).join(' ');
+        try{await command(`Watch ${url} and tell me when it mentions back in stock`);saved=db.schedules.find(x=>x.kind==='watch'&&x.url===url)||null;
+          if(saved){let since=currentChat().sequence||0;await scheduleTick(new Date(saved.next+1000));first=newText(since);
+            page=page.replace('Sold out for now.','The zebra kettle is back in stock today.');since=currentChat().sequence||0;let item=db.schedules.find(x=>x.id===saved.id);await scheduleTick(new Date(item.next+1000));hit=newText(since);
+            since=currentChat().sequence||0;item=db.schedules.find(x=>x.id===saved.id);await scheduleTick(new Date(item.next+1000));again=newText(since);}
+          await command('Stop watching 127.0.0.1');stopped=!db.schedules.some(x=>x.kind==='watch');}
+        finally{server.close();}
+        assert('Phrase watch: says it is not there yet, tells once with the sentence when it appears, stays quiet after, and stops (CAT-A291) · '+hit.slice(0,100),
+          saved?.when?.op==='mentions'&&/doesn’t mention “back in stock” yet/.test(first)&&/now mentions “back in stock”: “[^”]*The zebra kettle is back in stock today\.”/.test(hit)&&!/mentions/.test(again)&&stopped);}
       // Folder watch (CAT-A250): a new file in Downloads is reported once by name; a partial download is ignored.
       {const dir=app.getPath('downloads'),stamp=Date.now(),done=path.join(dir,`talby-smoke-${stamp}.pdf`),partial=path.join(dir,`talby-smoke-${stamp}.zip.crdownload`);let saved=null,reported='',stopped=false;
         const newText=since=>currentChat().messages.filter(m=>m.role==='assistant'&&m.sequence>since).map(m=>m.text).join(' ');

@@ -8,7 +8,7 @@ function buildJobs(schedules){
   for(const x of Array.isArray(schedules)?schedules:[]){
     if(!x||x.kind!=='watch'||typeof x.url!=='string'||!/^https:\/\//i.test(x.url))continue;
     let host='';try{host=new URL(x.url).hostname;}catch{continue;}
-    jobs.push({id:String(x.id).replace(/[^\w-]/g,'').slice(0,40),kind:'watch',url:x.url.slice(0,600),label:host.slice(0,80),...(x.when?{when:{op:x.when.op,value:x.when.value}}:{}),everyMs:x.interval==='daily'?24*HOUR:HOUR});
+    jobs.push({id:String(x.id).replace(/[^\w-]/g,'').slice(0,40),kind:'watch',url:x.url.slice(0,600),label:host.slice(0,80),...(x.when?{when:x.when.op==='mentions'?{op:'mentions',text:String(x.when.text).slice(0,60)}:{op:x.when.op,value:x.when.value}}:{}),everyMs:x.interval==='daily'?24*HOUR:HOUR});
     if(jobs.length>=8)break;
   }
   return jobs;

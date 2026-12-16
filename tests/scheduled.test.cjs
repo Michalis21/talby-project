@@ -68,3 +68,15 @@ test('a schedule can be stopped in everyday words, and vague calendar phrases ne
   assert.equal(runSchedule(parseIntent('Stop my briefing schedule'),{schedules,now}).schedules.length,0);
   for(const text of ['Cancel my schedule','Delete my work schedule','Cancel the whole schedule','Cancel this schedule','Cancel my schedule for tomorrow','Clear my schedule'])assert.notEqual(parseIntent(text).type,'schedule',text);
 });
+test('phrase watch parses, validates, and tells once with the sentence',()=>{
+  const s=require('../src/core/scheduled.cjs'),i=s.parseSchedule('Watch https://shop.example/x and tell me when it mentions back in stock hourly');
+  assert.deepEqual(i.when,{op:'mentions',text:'back in stock'});assert.equal(i.interval,'hourly');
+  assert.deepEqual(s.validateScheduleStep(i).when,{op:'mentions',text:'back in stock'});
+  assert.throws(()=>s.validateScheduleStep({...i,when:{op:'mentions',text:'x'}}));
+  assert.throws(()=>s.validateScheduleStep({...i,when:{op:'mentions',text:'ok ok',extra:1}}));
+  const r=s.checkMention(i.when,'Hi. The kettle is back in stock now. Bye.',{text:'Sold out.'});
+  assert.equal(r.notify,true);assert.equal(r.quote,'The kettle is back in stock now.');
+  assert.equal(s.checkMention(i.when,'back in stock',{text:'back in stock'}).notify,false);
+  assert.equal(s.checkMention(i.when,'sold out',{text:'sold out'}).notify,false);
+  assert.equal(s.checkMention(i.when,'back in stock',null).first,true);
+});
