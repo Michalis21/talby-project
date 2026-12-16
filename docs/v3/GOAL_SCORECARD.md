@@ -49,7 +49,7 @@ dots could not be tested (needs ChatGPT Plus/Pro), so dots cells are **Unverifie
 | Factor | Tolby measured | dots | Verdict |
 |---|---|---|---|
 | Event poll (500 downloads + 30 meetings) | 0.04 ms per 10 s poll, 0.0004 % CPU at rest | Cloud agent, not applicable | **Ahead** on local cost |
-| Finished download to nudge | ≤ 20 s worst case (two stable 10 s polls), no cloud round trip | Not published | **Unverified** |
+| Finished download to nudge | ≤ 11.5 s worst case (next 10 s poll, then a 1.5 s quick look), no cloud round trip | Not published | **Unverified** |
 | Nudge budget | 5/day, shrinks to 2 after 6 dismissals, muted after 3 dismissals of a kind | "Better at knowing when to check in" (vendor claim) | **Parity** by design, unverified in use |
 | Quiet context | Silent in full-screen, screen share and meetings (tested) | Not published | **Unverified** |
 | Why did you tell me that? | Every nudge explains source, decision and your feedback counts | Activity View | **Parity**; explanation per nudge is ours |

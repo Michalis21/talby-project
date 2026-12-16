@@ -184,7 +184,7 @@ let tolbyOffer=null,tolbyCache=null,tolbyScanning=false;
 // At “suggest” or “act with your OK”, Tolby refreshes in the background every 15 minutes while
 // Talby runs, so the opening line can mention one thing it noticed. Observe and off never scan unasked.
 // When Tolby may speak up (src/core/nudge-policy.cjs): a daily budget, silence in full-screen apps and meetings, and a kind you keep marking not useful stops on its own.
-const {EventWatcher}=require('./core/tolby-events.cjs');const eventWatcher=new EventWatcher();let eventTimer=null,eventBusy=false;
+const {EventWatcher}=require('./core/tolby-events.cjs');const eventWatcher=new EventWatcher();let eventTimer=null,eventBusy=false,quickTimer=null,quickLooks=0;
 // Local events (a finished download, a meeting about to start) are noticed within seconds, only when Tolby is set to suggest or act.
 async function pollTolbyEvents(){
   const level=require('./core/tolby.cjs').normalizeLevel(db.settings.tolby);if((level!=='suggest'&&level!=='execute')||eventBusy)return;eventBusy=true;
@@ -193,7 +193,9 @@ async function pollTolbyEvents(){
     for(const name of names){try{const st=await fs.promises.stat(path.join(dir,name));if(st.isFile())files.push({name,size:st.size,mtime:st.mtimeMs});}catch{}}
     const found=[...eventWatcher.scanDownloads(files),...eventWatcher.scanMeetings(tolbyCache?.events||[])];
     if(found.length){momentsCache=null;broadcast();}
-  }catch{}finally{eventBusy=false;}
+  }catch{}finally{eventBusy=false;
+    // A new file was just seen: look again in 1.5 s instead of waiting for the next 10 s tick, so the nudge lands about 1.5 s after it stops growing (at most 20 quick looks).
+    if(eventWatcher.pending.size&&quickLooks<20&&!quickTimer){quickLooks++;quickTimer=setTimeout(()=>{quickTimer=null;pollTolbyEvents();},1500);quickTimer.unref?.();}else if(!eventWatcher.pending.size)quickLooks=0;}
 }
 function syncEventTimer(){const level=require('./core/tolby.cjs').normalizeLevel(db.settings.tolby);const want=level==='suggest'||level==='execute';if(want&&!eventTimer){eventTimer=setInterval(pollTolbyEvents,smokeMode?2000:10000);eventTimer.unref?.();}else if(!want&&eventTimer){clearInterval(eventTimer);eventTimer=null;}}
 let nudgeShown=null,lastOffer=null,quietCache={at:0,fullscreen:false,inMeeting:false},quietBusy=false;
