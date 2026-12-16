@@ -166,6 +166,13 @@ function updateMessageRow(row,message){
     for(const chip of window.TalbyBriefCard.chipsFor(message.text)){const b=document.createElement('button');b.type='button';b.className='brief-chip';b.textContent=chip.label;if(chip.quiet)b.dataset.quiet='1';b.onclick=()=>{send(chip.say);};card.append(b);}
     row.text.after(card);row.briefCard=card;changed=true;
   }
+  // A refusal that names the closest working commands gets them as one-tap chips.
+  if(message.role==='assistant'&&message.status!=='streaming'&&!row.tryCard&&window.TalbyBriefCard?.tryChips(message.text).length){
+    const card=document.createElement('div');card.className='brief-card try-card';card.setAttribute('role','group');card.setAttribute('aria-label','Try instead');
+    const lead=document.createElement('span');lead.className='try-lead';lead.textContent='Try instead';card.append(lead);
+    for(const chip of window.TalbyBriefCard.tryChips(message.text)){const b=document.createElement('button');b.type='button';b.className='brief-chip';b.textContent=chip.label;b.onclick=()=>{send(chip.say);};card.append(b);}
+    row.text.after(card);row.tryCard=card;changed=true;
+  }
   if(row.kind!==message.kind){row.kind=message.kind;row.article.classList.toggle('error',message.kind==='error');}
   // Answer-first: a quick answer's figure, large, above its sentence (decorative; the sentence is read out).
   const hero=message.role==='assistant'&&message.kind==='calculation'&&message.status!=='streaming'?(window.TalbyHero?.heroOf(message.text)||''):'';

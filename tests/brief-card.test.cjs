@@ -10,3 +10,10 @@ test('only briefs get a card, with chips that fit what the brief says',()=>{
 test('every chip says something Talby already understands',()=>{
   const c=load();for(const x of c.chipsFor('Tolby’s evening wrap.\n• Still open: “a”. Say “Move them to tomorrow” to carry them.\n• Follow-up: x')){const i=parseIntent(x.say);assert.ok(i&&i.type!=='ai'||/Move them/.test(x.say),x.say+' → '+(i&&i.type));}
 });
+
+test('a refusal that names the closest working commands becomes one-tap chips',()=>{
+  const card=load();
+  const chips=card.tryChips('That action is not connected to a Talby tool yet. Closest things I can do: “Show my desktop” or “Take a screenshot”.');
+  assert.equal(JSON.stringify(chips.map(c=>c.say)),JSON.stringify(['Show my desktop','Take a screenshot']));
+  assert.equal(card.tryChips('Anything else').length,0);
+});
