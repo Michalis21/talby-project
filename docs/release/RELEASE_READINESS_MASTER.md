@@ -1,26 +1,26 @@
 # Talby release-readiness master register
 
-Single source of truth for release readiness. Re-scored 16 December 2026 against 16 December 2026, A252 verified. The CSV next to this file holds the same rows for sorting.
+Single source of truth for release readiness. Re-scored 16 December 2026 against screen memory. The CSV next to this file holds the same rows for sorting.
 
-**399 items.** Verified: 272, Implemented: 83, In progress: 6, Not started: 5, Blocked: 33.
+**400 items.** Verified: 272, Implemented: 84, In progress: 6, Not started: 5, Blocked: 33.
 
 **Readiness score:** 83% overall, 88% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 27, of which Blocked 9 (owner or guardian actions).
 
-**Proven (Verified only):** 68% (272 of 399) overall, 79% (102 of 129) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 75% (272 of 364) overall, 86% (102 of 118) for P0.
+**Proven (Verified only):** 68% (272 of 400) overall, 79% (102 of 129) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 75% (272 of 365) overall, 86% (102 of 118) for P0.
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
 | P0 | 102 | 15 | 3 | 0 | 9 |
-| P1 | 134 | 48 | 3 | 2 | 5 |
+| P1 | 134 | 49 | 3 | 2 | 5 |
 | P2 | 36 | 20 | 0 | 3 | 19 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
 
 Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.
 
-## Changes in this re-score (16 December 2026, A252 verified)
+## Changes in this re-score (screen memory)
 
-- CAT-A252: Implemented → Verified
+- CAT-A253: new → Implemented
 
 ## Next steps (handoff, 8 Dec 2026)
 
@@ -804,3 +804,9 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
 | CAT-A252 | "Click Archive now" when the app does not name that button for Windows: Talby captures only the window in front, reads its words with the OCR built into Windows on this PC, deletes the picture, and clicks the middle of the words; the helper re-checks that the same window is in front, nothing covers the spot and it is not a password field, then puts the pointer back; several matches are listed and nothing is clicked | P1 | Verified | Real app on a fresh Windows profile (native-smoke, a45536f): in a real Notepad window holding the typed words "Archive now button", "Click Archive now" captured the window, Windows OCR (picture enlarged 3x first, after small text was misread at 1x) found the words, the helper clicked them and Talby answered "Clicked Archive now in Notepad". Custom-drawn buttons on other apps remain to be tried by a person |  | Windows smoke against a custom-drawn fixture button (needs the fixture in front; unattended CI may block focus) | Medium |
+
+## Screen memory
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A253 | "Turn on screen memory" then later "What was I reading about X": about once a minute, while you are active, Talby reads only the words of the window in front (picture deleted at once), keeps them in memory on this PC, finds them by voice with app, window and time, and erases on "forget the last hour", "turn off" or closing; skips password managers, banks, private windows, secrets and card numbers, idle, locked and Talby itself; never written to disk or sent anywhere | P1 | Implemented | src/core/screen-memory.cjs, main.cjs screenMemoryTick/captureWindowFile; tests/screen-memory.test.cjs |  | Windows smoke: real Notepad words found, forgotten, and off leaves nothing (CAT-A253) | Medium |

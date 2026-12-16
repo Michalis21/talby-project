@@ -32,6 +32,7 @@ const {buildBriefing,planPrompt}=require('./core/planning.cjs');
 const {playerFollowup,rememberPlayer}=require('./core/player-followup.cjs');
 const {SITES:SEARCH_SITES,siteSearchURL}=require('./core/site-search.cjs');const {luckyURL}=require('./core/search-open.cjs');
 const {ClipboardHistory,runClipHistory}=require('./core/clipboard-history.cjs');
+const {ScreenMemory,runScreenMemory,blocked:screenBlocked}=require('./core/screen-memory.cjs');
 const {SAFE:SCHEDULE_SAFE,runSchedule,dueSchedules,compareWatch,cleanSchedules}=require('./core/scheduled.cjs');
 const {runAppSearch}=require('./core/installed-apps.cjs');
 // Every Start entry, including Store (AppX) apps such as Notepad and Paint on Windows 11. Names only; nothing is launched.
@@ -146,6 +147,23 @@ const clipboardState={undo:undefined};
 // Opt-in clipboard history: memory only, this session only, checked once a second while on.
 const clipHistory=new ClipboardHistory({read:()=>clip.readText(),formats:()=>clip.formats()});let clipHistoryTimer=null;
 function syncClipHistoryTimer(){if(clipHistory.on&&!clipHistoryTimer){clipHistoryTimer=setInterval(()=>{clipHistory.poll().then(changed=>{if(changed)broadcast();},()=>{});},1000);clipHistoryTimer.unref?.();}else if(!clipHistory.on&&clipHistoryTimer){clearInterval(clipHistoryTimer);clipHistoryTimer=null;}}
+const screenMemory=new ScreenMemory();let screenMemoryTimer=null,screenMemoryBusy=false;
+// Screen memory: about once a minute (every 3 on battery) while the person is active, read the words of the front window, keep them in RAM only, delete the picture.
+async function screenMemoryTick(){
+  if(!screenMemory.on||screenMemoryBusy||screenLocked||suspended||!desktopBridge)return;
+  if(!smokeMode&&powerMonitor.getSystemIdleTime()>120)return;
+  if(!smokeMode&&powerMonitor.isOnBatteryPower?.()&&Date.now()-(screenMemory.lastTick||0)<180000)return;
+  screenMemoryBusy=true;screenMemory.lastTick=Date.now();let shot;
+  try{
+    const window=await desktopBridge.foregroundWindow({});
+    if(!window||window.pid===process.pid||screenBlocked({app:window.app,title:window.title})){if(window&&window.pid!==process.pid)screenMemory.skipped++;return;}
+    shot=await captureWindowFile(window);
+    const {windowsOcr}=require('./core/screen-text.cjs'),{results:[one]=[]}=await windowsOcr([shot.file],{});
+    if(one?.ok){const text=one.text||(one.lines||[]).map(l=>l.text||(l.words||[]).map(w=>w.text).join(' ')).join('\n');if(screenMemory.add({app:window.app,title:window.title,text})==='kept')broadcast();}
+  }catch{/* a missed capture is simply skipped */}
+  finally{try{await shot?.cleanup();}catch{}screenMemoryBusy=false;}
+}
+function syncScreenMemoryTimer(){if(screenMemory.on&&!screenMemoryTimer){screenMemoryTimer=setInterval(screenMemoryTick,smokeMode?2000:60000);screenMemoryTimer.unref?.();setTimeout(screenMemoryTick,smokeMode?200:3000).unref?.();}else if(!screenMemory.on&&screenMemoryTimer){clearInterval(screenMemoryTimer);screenMemoryTimer=null;}}
 const {stopwatchStep,humanDuration}=require('./core/everyday-commands.cjs');let stopwatchState=null;
 const {toGreek}=require('./core/reply-language.cjs');const {fromGreeklish}=require('./core/greeklish.cjs');const {secureFile}=require('./core/secure-file.cjs');let accountStore=null;let freeKeyFile=null;
 const freeKeyStore=()=>freeKeyFile||=secureFile({file:path.join(app.getPath('userData'),'free-ai.enc'),safeStorage,unavailable:'Secure storage is unavailable on this computer, so free AI was not connected.'});
@@ -314,7 +332,7 @@ async function drainVoiceInbox(){
 }
 async function syncPersonalMemory(){const scope=memoryScope();if(!personalMemory||!scope)return;try{await personalMemory.read(scope);memoryWarning='';}catch{memoryWarning='Your personal memory could not be opened. Existing encrypted data was preserved.';}broadcast();}
 async function syncFolderAccess(){const scope=memoryScope();if(!folderAccess||!scope)return;try{await folderAccess.view(scope);accessWarning='';}catch{accessWarning='Folder permissions could not be opened. Existing encrypted data was preserved.';}broadcast();}
-function snapshot(){return {profile:profileView(),updates:updater?.status()||null,install:app.isPackaged?installKind():'development',workflow:{canPause:!!pausableWorkflow,pausing:pausableWorkflow?.requested===true},version:app.getVersion(),onboardingSuppressed:smokeMode,localSpeech:localSpeech?.snapshot()||{state:'not-installed',installed:false},extensionPolicy:{...(extensionPolicy?.peek(memoryScope())||{ready:false,policies:{},pending:null}),warning:extensionPolicyWarning},actions:describeActions(),extensions:extensionCatalog({access:folderAccess?.peek(memoryScope()),browser:browserBridge?.snapshot(),desktop:desktopBridge?.snapshot()}),interaction:{...interactionView(currentChat(),memoryScope(),runtime.taskSnapshot(voiceContext())),compact:pillCompact,dismissed:pillDismissed},requestPending:commandPending,state:runtime.state,message:runtime.message,activity:runtime.activity||'idle',visual:runtime.visual||null,voice:{phase:voicePhase,live:voicePhase==='capturing'||dictation.active?voiceLive:null,queued:voiceInbox.size>0,queue:voiceInbox.view(voiceContext()),queueLimit:voiceInbox.limit,preview:voicePreview,notice:voiceNotice},mic,settings:{...db.settings},account:gateway?.snapshot()||{configured:false,signedIn:false},chats:db.chats.map(({messages,pendingClarification,pausedClarification,...rest})=>({...rest,count:messages.length})),active:db.active,messages:currentChat()?.messages||[],timers:db.timers.filter(t=>!t.fired),plan:agentPlans.view({scope:memoryScope(),conversationId:db.active}),files:db.files.map(f=>({name:f.name,size:f.size})),native:true,onDevice:localAI?.snapshot()||{state:'not-installed',installed:false,modelBytes:localManifest.model.bytes},personal:{...(personalMemory?.peek(memoryScope())||{ready:false}),warning:memoryWarning},desktop:desktopBridge?.snapshot()||{state:'off',enabled:false,windows:[]},browser:browserBridge?.snapshot()||{state:'off',enabled:false,connected:0,shared:[],approval:null},access:{...(folderAccess?.peek(memoryScope())||{ready:false,folders:[]}),warning:accessWarning},capabilities,intelligence:{mode:normalizeMode(db.settings.routeMode),manualRoute:db.settings.manualRoute,last:lastRouting,localEngine:db.settings.localEngine,ollama:ollama?.snapshot()||{state:'unchecked',model:null,models:[]},freeCloud:freeCloud?.snapshot()||{state:'disconnected',connected:false,usable:false,remaining:null,limit:null}},dictation:dictationView(),moments:moments(),clipboardHistory:clipHistory.view(),shortcut:shortcutBinding?shortcutBinding.replace('CommandOrControl','Ctrl').split('+').join(' + '):'Shortcut unavailable — use the microphone button'};}
+function snapshot(){return {profile:profileView(),updates:updater?.status()||null,install:app.isPackaged?installKind():'development',workflow:{canPause:!!pausableWorkflow,pausing:pausableWorkflow?.requested===true},version:app.getVersion(),onboardingSuppressed:smokeMode,localSpeech:localSpeech?.snapshot()||{state:'not-installed',installed:false},extensionPolicy:{...(extensionPolicy?.peek(memoryScope())||{ready:false,policies:{},pending:null}),warning:extensionPolicyWarning},actions:describeActions(),extensions:extensionCatalog({access:folderAccess?.peek(memoryScope()),browser:browserBridge?.snapshot(),desktop:desktopBridge?.snapshot()}),interaction:{...interactionView(currentChat(),memoryScope(),runtime.taskSnapshot(voiceContext())),compact:pillCompact,dismissed:pillDismissed},requestPending:commandPending,state:runtime.state,message:runtime.message,activity:runtime.activity||'idle',visual:runtime.visual||null,voice:{phase:voicePhase,live:voicePhase==='capturing'||dictation.active?voiceLive:null,queued:voiceInbox.size>0,queue:voiceInbox.view(voiceContext()),queueLimit:voiceInbox.limit,preview:voicePreview,notice:voiceNotice},mic,settings:{...db.settings},account:gateway?.snapshot()||{configured:false,signedIn:false},chats:db.chats.map(({messages,pendingClarification,pausedClarification,...rest})=>({...rest,count:messages.length})),active:db.active,messages:currentChat()?.messages||[],timers:db.timers.filter(t=>!t.fired),plan:agentPlans.view({scope:memoryScope(),conversationId:db.active}),files:db.files.map(f=>({name:f.name,size:f.size})),native:true,onDevice:localAI?.snapshot()||{state:'not-installed',installed:false,modelBytes:localManifest.model.bytes},personal:{...(personalMemory?.peek(memoryScope())||{ready:false}),warning:memoryWarning},desktop:desktopBridge?.snapshot()||{state:'off',enabled:false,windows:[]},browser:browserBridge?.snapshot()||{state:'off',enabled:false,connected:0,shared:[],approval:null},access:{...(folderAccess?.peek(memoryScope())||{ready:false,folders:[]}),warning:accessWarning},capabilities,intelligence:{mode:normalizeMode(db.settings.routeMode),manualRoute:db.settings.manualRoute,last:lastRouting,localEngine:db.settings.localEngine,ollama:ollama?.snapshot()||{state:'unchecked',model:null,models:[]},freeCloud:freeCloud?.snapshot()||{state:'disconnected',connected:false,usable:false,remaining:null,limit:null}},dictation:dictationView(),moments:moments(),clipboardHistory:clipHistory.view(),screenMemory:screenMemory.view(),shortcut:shortcutBinding?shortcutBinding.replace('CommandOrControl','Ctrl').split('+').join(' + '):'Shortcut unavailable — use the microphone button'};}
 const dictationCursor=require('./core/dictation-cursor.cjs').createCursor({BrowserWindow,screen});
 function broadcast(){
   if(broadcastScheduled||closing||!main&&!pill)return;
@@ -1016,6 +1034,9 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       if(db.snippets.length>=100)throw Object.assign(new Error('You have 100 snippets. That’s the limit.'),{notStarted:true});
       persistField('snippets',[...db.snippets,{name:intent.name,text,createdAt:Date.now()}]);
       return {message:`Saved “${intent.name}” as a snippet (${text.length} characters). Say “Copy my ${intent.name} snippet” to use it.`,kind:'snippet',evidence:{state:'verified',method:'local-state'}};
+    }
+    if(intent.type==='screen-memory'){
+      try{return runScreenMemory(intent,{memory:screenMemory});}finally{syncScreenMemoryTimer();broadcast();}
     }
     if(intent.type==='clip-history'){
       try{return await runClipHistory(intent,{history:clipHistory,writeText:async text=>{await clip.writeText(text);clipHistory.last=text;return clip.readText();},snippetNames:db.snippets.map(s=>s.name),saveSnippet:async(name,text)=>persistField('snippets',[...db.snippets,{name,text,createdAt:Date.now()}])});}
@@ -1748,21 +1769,23 @@ async function copySelection(target){
 // app when they spoke through the pill. Talby's own window has no selection to read.
 // Click by sight: capture only the window in front, read its words with Windows OCR, click their middle.
 let macBridgeInstance=null;function macBridge(){if(!macBridgeInstance){const {MacBridge}=require('./core/mac-bridge.cjs');const helper=app.isPackaged?path.join(process.resourcesPath,'desktop','TalbyMacHost'):undefined;macBridgeInstance=new MacBridge({helperPath:helper});}return macBridgeInstance;}
+async function captureWindowFile(window){
+  const {handleOf}=require('./core/screenshots.cjs');
+  const b=window.bounds||{},size={width:Math.max(1,Math.min(7680,b.width|0)),height:Math.max(1,Math.min(4320,b.height|0))};
+  const sources=await desktopCapturer.getSources({types:['window'],thumbnailSize:size,fetchWindowIcons:false});
+  const source=sources.find(x=>handleOf(x.id)===String(window.handle).toUpperCase());
+  if(!source||source.thumbnail.isEmpty())throw Object.assign(new Error('Windows didn’t share a picture of this window.'),{notStarted:true});
+  const dir=await fs.promises.mkdtemp(path.join(app.getPath('temp'),'talby-sight-')),file=path.join(dir,'window.png');
+  // Small text reads far better when enlarged first (the OCR engine wants roughly 20 px letters); the boxes are mapped back to the window by ratio.
+  const grow=source.thumbnail.getSize().width<900?3:source.thumbnail.getSize().width<1800?2:1,picture=grow>1?source.thumbnail.resize({width:source.thumbnail.getSize().width*grow,height:source.thumbnail.getSize().height*grow,quality:'best'}):source.thumbnail;
+  await fs.promises.writeFile(file,picture.toPNG());
+  return {file,cleanup:()=>fs.promises.rm(dir,{recursive:true,force:true})};
+}
 async function clickBySightFront(intent,signal){
   const {clickBySight}=require('./core/click-by-sight.cjs'),{windowsOcr}=require('./core/screen-text.cjs'),{handleOf}=require('./core/screenshots.cjs');
   return clickBySight(intent.name,{pick:intent.pick,signal,talbyPid:process.pid,
     front:()=>desktopBridge.foregroundWindow({signal}),
-    capture:async window=>{
-      const b=window.bounds||{},size={width:Math.max(1,Math.min(7680,b.width|0)),height:Math.max(1,Math.min(4320,b.height|0))};
-      const sources=await desktopCapturer.getSources({types:['window'],thumbnailSize:size,fetchWindowIcons:false});
-      const source=sources.find(x=>handleOf(x.id)===String(window.handle).toUpperCase());
-      if(!source||source.thumbnail.isEmpty())throw Object.assign(new Error('Windows didn’t share a picture of this window.'),{notStarted:true});
-      const dir=await fs.promises.mkdtemp(path.join(app.getPath('temp'),'talby-sight-')),file=path.join(dir,'window.png');
-      // Small text reads far better when enlarged first (the OCR engine wants roughly 20 px letters); the boxes are mapped back to the window by ratio.
-      const grow=source.thumbnail.getSize().width<900?3:source.thumbnail.getSize().width<1800?2:1,picture=grow>1?source.thumbnail.resize({width:source.thumbnail.getSize().width*grow,height:source.thumbnail.getSize().height*grow,quality:'best'}):source.thumbnail;
-      await fs.promises.writeFile(file,picture.toPNG());
-      return {file,cleanup:()=>fs.promises.rm(dir,{recursive:true,force:true})};
-    },
+    capture:window=>captureWindowFile(window),
     ocr:async(file,{signal:s})=>{const {results:[one]=[]}=await windowsOcr([file],{signal:s,words:true});if(!one?.ok)throw Object.assign(new Error('Windows could not read this window.'),{notStarted:true});return one;},
     click:point=>desktopBridge.clickPoint(point,{talbyPid:process.pid,signal})});
 }
@@ -2637,6 +2660,17 @@ app.whenReady().then(async()=>{
           finally{try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}}
           report.observations.push({feature:'click-by-sight',reply:reply.slice(0,200),app:front});
           assert('“Click Archive now” on words that are only pixels in Notepad: Windows OCR finds them and the click lands (CAT-A252) · '+front+' · '+reply.slice(0,420),/^Clicked “Archive now”/.test(reply));}
+        // Signature feature (CAT-A253): Screen memory reads only words, keeps them in memory, finds them later, and forgets on request.
+        if(systemHost?.available&&desktopBridge){let found='',gone='',off='',on='';
+          try{await command('Turn on screen memory');on=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+            await command('Open Notepad and type zebra harbor telescope proof memory');
+            for(let i=0;i<14&&!screenMemory.find('telescope').length;i++)await new Promise(r=>setTimeout(r,1000));
+            await command('What was I reading about telescope');found=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+            await command('Forget everything in screen memory');await command('What was I reading about telescope');gone=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+            await command('Turn off screen memory');off=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';}
+          finally{try{screenMemory.stop();syncScreenMemoryTimer();}catch{}try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}}
+          report.observations.push({feature:'screen-memory',on:on.slice(0,80),found:found.slice(0,200),off:off.slice(0,80)});
+          assert('Screen memory: “What was I reading about telescope” finds the words from the real Notepad window, “Forget everything” erases them, and turning it off leaves nothing (CAT-A253) · '+found.slice(0,160)+' | '+gone.slice(0,60)+' | '+off.slice(0,60),/^Found .*notepad/is.test(found)&&/telescope/i.test(found)&&/^I don’t remember/.test(gone)&&/is off/.test(off)&&!screenMemory.on&&screenMemory.entries.length===0);}
       {const intro='Hi, thanks for reaching out. I will get back to you today.';await clip.writeText(intro);await command('Save the copied text as my email intro snippet.');const saved=db.snippets.find(x=>x.name==='email intro');await clip.writeText('something else');await command('Paste my email intro snippet');const back=await clip.readText(),answer=[...currentChat().messages].reverse().find(m=>m.role==='assistant'&&m.kind!=='timer'&&!/timer is complete/i.test(String(m.text)))||{};assert('“Save the copied text as my email intro snippet” stores the real clipboard text and puts it back on request (CAT-A058)'+(saved?.text===intro&&back===intro&&answer.kind==='snippet'?'':` · saved ${saved?saved.text===intro?'right text':'other text':'nothing'} · clipboard ${back===intro?'intro':back==='something else'?'unchanged':'other'} · reply ${answer.kind}: ${String(answer.text).slice(0,80)}`),saved?.text===intro&&back===intro&&answer.kind==='snippet');}
       await command('Cancel all timers');await command('Set one timer for 10 minutes and another for 25.');{const left=snapshot().timers.filter(t=>!t.fired).map(t=>Math.round((t.due-Date.now())/60000)).sort((a,b)=>a-b);assert('“Set one timer for 10 minutes and another for 25” creates both real timers (CAT-A049)',left.length===2&&left[0]===10&&left[1]===25);}
       {await command('Cancel all timers');await command('Set a timer for 5 minutes.');await command('Actually, make it 10 minutes.');const live=snapshot().timers.filter(t=>!t.fired).map(t=>t.seconds);
@@ -3301,6 +3335,7 @@ app.whenReady().then(async()=>{
 });
 app.on('before-quit',event=>{
   closing=true;
+  screenMemory.stop();
   dictationCursor.stop();
   try{require('./core/spotify-media.cjs').warmShell.close();}catch{}try{require('./core/media-session.cjs').warmShell.close();}catch{}
   try{require('./core/screen-text.cjs').closeOcr();}catch{}
