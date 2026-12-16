@@ -498,6 +498,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   if(intent.type==='help'&&intent.topic==='note')intent=noteRequest(intent);
   if(intent.type==='help'&&intent.topic==='receipts')intent={type:'help',topic:'note-answer',message:require('./core/receipts.cjs').buildReceipts(actionDiagnostics?.events||[],{locale:app.getLocale()||'en-GB'})};
   if(intent.type==='help'&&intent.topic==='rehearse'){const r=require('./core/rehearse.cjs').buildRehearsal(intent.request,{interpret:t=>interpretRequest(t,{messages:[]}),review:actionReview});lastRehearsal=r.ok?{request:intent.request,at:Date.now()}:null;intent={type:'help',topic:'note-answer',message:r.message};}
+  if(intent.type==='help'&&intent.topic==='screen-watch')intent=await screenWatchRequest(intent);
   if(intent.type==='help'&&intent.topic==='screen-ask')intent=await screenAskRequest(intent);
   if(intent.type==='help'&&intent.topic==='guide-speed'){db.settings.guideSpeed=intent.speed;save();intent={type:'help',topic:'note-answer',message:intent.speed==='slow'?'Okay, I’ll show you things slower. Say “Show me faster” to speed up.':intent.speed==='fast'?'Okay, I’ll show you things faster. Say “Show me slower” to slow down.':'Back to the normal pace.'};}
   if(intent.type==='project-review')intent=await projectReview(intent,scope);
@@ -1786,6 +1787,36 @@ function noteRequest(intent){
   spawnNote(intent.text,intent.color);
   return say(`Wrote “${intent.text}” on your screen in ${intent.color}. It never takes clicks and goes away after two minutes. Say “Clear my screen notes” to remove it sooner.`);
 }
+// "Tell me when this says Done" (CAT-A275): reads one window every 8 s on this PC and speaks up when the phrase appears.
+let screenWatch=null;
+function watcher(){
+  if(screenWatch)return screenWatch;
+  const {ScreenWatch}=require('./core/screen-watch.cjs');
+  screenWatch=new ScreenWatch({
+    read:async()=>{const w=screenWatch.target;let shot;try{shot=await captureWindowFile(w);const {windowsOcr}=require('./core/screen-text.cjs'),{results:[one]=[]}=await windowsOcr([shot.file],{});if(!one?.ok)return null;return one.text||(one.lines||[]).map(l=>l.text||(l.words||[]).map(x=>x.text).join(' ')).join('\n');}catch{return null;}finally{try{await shot?.cleanup();}catch{}}},
+    onFound:(phrase,label)=>{const msg=`“${phrase}” just appeared${label?' in '+label:''}.`;voiceNotice=msg;if(!smokeMode){try{spawnNote(msg,'green',20000);}catch{}if(Notification.isSupported())try{new Notification({title:'Talby saw it',body:msg,silent:false}).show();}catch{}}watchEvents.found++;broadcast();},
+    onEnd:reason=>{const msg=reason==='timeout'?'I stopped watching after 30 minutes. Ask again if you still need it.':reason==='gone'?'I lost sight of that window, so I stopped watching.':'';if(msg){voiceNotice=msg;if(!smokeMode){try{spawnNote(msg,'orange',8000);}catch{}}broadcast();}}
+  });
+  return screenWatch;
+}
+const watchEvents={found:0};
+async function screenWatchRequest(intent){
+  const say=message=>({type:'help',topic:'note-answer',message});
+  const w=watcher();
+  if(intent.op==='stop')return say(w.stop('stopped',true)?'Okay, I stopped watching.':'I wasn’t watching anything.');
+  if(intent.op==='status'){const st=w.status();return say(st?`I’m watching ${st.label||'a window'} for “${st.phrase}” (${Math.round(st.sinceMs/60000)} min so far). Say “Stop watching” to end it.`:'I’m not watching anything.');}
+  if(process.platform!=='win32'||!desktopBridge)return say('Watching a window needs Talby on Windows with Window access turned on.');
+  try{
+    const window=await desktopBridge.foregroundWindow({signal:AbortSignal.timeout(2500)});
+    if(!window||window.pid===process.pid)return say('Talby is in front. Click the window you want watched, then ask again (press your Talby shortcut so it stays in front).');
+    const {blocked}=require('./core/screen-memory.cjs');
+    if(blocked({app:window.app,title:window.title}))return say('That window looks private (a password manager, bank or private window), so I won’t watch it.');
+    const label=String(window.app||'').replace(/\.exe$/i,'')||'that window';
+    w.target=window;
+    if(!w.start(intent.phrase,label))return say('Tell me what to watch for, for example “Tell me when this window says Download complete”.');
+    return say(`Watching ${label} for “${intent.phrase}”. I read that one window on this PC every few seconds (the picture is deleted each time) and tell you the moment it appears. I stop after 30 minutes. Say “Stop watching” to end it.`);
+  }catch(error){return say('I could not start watching: '+String(error.message||error).slice(0,120));}
+}
 async function screenAskRequest(intent){
   const say=message=>({type:'help',topic:'note-answer',message});
   if(process.platform!=='win32'||!desktopBridge)return say('“Ask the screen” needs Talby on Windows with Window access turned on.');
@@ -2875,7 +2906,11 @@ app.whenReady().then(async()=>{
         {await command('Show my receipts');const rc=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
           assert('“Show my receipts” lists what Talby did with the proof it checked (CAT-A272) · '+rc.split('\n')[1]?.slice(0,80),/^Receipts from today/.test(rc)&&/Confirmed|Handed off|Done/.test(rc));}
         // Keyboard shortcuts say what changed (CAT-A273): Ctrl+S in a blank Notepad opens a Save dialog, so the window in front really changes.
-        {await command('Open Notepad');await new Promise(r=>setTimeout(r,2500));await command('Press Control S');const saved=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';await new Promise(r=>setTimeout(r,500));await command('Press Escape').catch(()=>{});await new Promise(r=>setTimeout(r,500));await command('Close Notepad').catch(()=>{});
+        {await command('Open Notepad');await new Promise(r=>setTimeout(r,2500));await command('Press Control S');const saved=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';await new Promise(r=>setTimeout(r,500));
+          // Tell me when this window says … (CAT-A275): the Save dialog in front says “file name”; the watcher must find it by reading that window.
+          const foundBefore=watchEvents.found;await command('Tell me when this window says file name');const startMsg=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';{const until=Date.now()+20000;while(watchEvents.found===foundBefore&&Date.now()<until){await screenWatch?.tick().catch(()=>{});await new Promise(r=>setTimeout(r,1500));}}
+          assert('“Tell me when this window says file name” watches the window in front on this PC and speaks up when it reads it (CAT-A275) · '+startMsg.slice(0,60),/^Watching /.test(startMsg)&&watchEvents.found>foundBefore);
+          await command('Press Escape').catch(()=>{});await new Promise(r=>setTimeout(r,500));await command('Close Notepad').catch(()=>{});
           assert('“Press Control S” names the Save window that opened, from re-reading the window in front (CAT-A273) · '+saved.slice(0,110),/What changed: the window in front is now|What changed: the window is now/.test(saved));}
         // Rehearse (CAT-A274): shows the steps, runs nothing; “Go ahead” then runs exactly that request.
         {const before=snapshot().timers.length;await command('Rehearse: set a timer for 9 minutes');const shown=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'',same=snapshot().timers.length===before;await command('Go ahead');const after=snapshot().timers.length;
