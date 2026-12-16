@@ -1,0 +1,11 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const load=()=>{const ctx={window:{}};vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../src/ui/receipts-card.js'),'utf8'),ctx);return ctx.window.TalbyReceipts;};
+const {buildReceipts}=require('../src/core/receipts.cjs');
+test('the card parses exactly what the receipts command writes',()=>{
+  const R=load(),now=Date.UTC(2026,11,16,12,0);
+  const text=buildReceipts([{at:now-60000,stage:'result',tool:'talby.app',outcome:'verified',verification:'win32-window',elapsedMs:420},{at:now-1000,stage:'result',tool:'talby.timer',outcome:'failed',elapsedMs:1500}],{now,locale:'en-US'});
+  assert.ok(R.isReceipts(text));const rows=R.rows(text);assert.equal(rows.length,2);
+  assert.equal(rows[0].name,'Set a timer');assert.equal(rows[0].good,false);assert.equal(rows[0].took,'1.5 s');
+  assert.equal(rows[1].proof,'Windows confirmed the window');assert.equal(rows[1].good,true);
+  assert.equal(R.isReceipts('Receipts are great'),false);
+});

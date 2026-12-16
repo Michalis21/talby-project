@@ -135,3 +135,4 @@ Skydive streams the screen to a cloud; ChatGPT/Claude/Gemini have no screen memo
 - Faster nudges: a new file in Downloads gets a 1.5 s quick look instead of waiting 10 s, so the offer lands at most ~11.5 s after the download stops (was ~20 s). Benchmark + scorecard updated.
 - Design: Tolby's rules as a card (rows of plain words, one-tap chips like 'Tell me about disk space again'), same shore language; unit-tested.
 - Receipts BUILT (CAT-A272, src/core/receipts.cjs): 'Show my receipts' from the local action trace; smoke added. Next: Receipts card design (Pip + proof chips), one-tap undo per row.
+- Receipts card designed (src/ui/receipts-card.js/css): timeline with green/amber proof chips; screenshot v3-report/receipts-card.png. Lost-and-found smoke made robust (no ^ anchor; a timer notice between steps no longer fails it).
