@@ -63,3 +63,8 @@ Skydive streams the screen to a cloud; ChatGPT/Claude/Gemini have no screen memo
 - Pick up where I left off BUILT (CAT-A265, SessionTrail in teach.cjs). Next: nudge learning by time of day, CodeQL alert, final benchmarks.
 - Nudge learning by time of day BUILT (CAT-A266). Next: CodeQL alert, final benchmarks, Windows proof for A260-A266 (A265 smoke assertion not seen in last log; recheck).
 - LOSS_REGISTER.md written (final phase list). CodeQL providers.cjs:64 alert cannot be read with this token (403); CI CodeQL passes; parked.
+
+## Thread split (16 Dec 17:36 UTC, from Mike via coordinator)
+- THIS thread: "Make Talby better than Skydive" (all factors: design, reactiveness, engine, experience; borrow its philosophy, add researched innovations, honest measured benchmarks). First finish Windows CI proof for A260–A265.
+- HANDED OVER to "Make Tolby better than ChatGPT Dots": all Tolby/dots items: briefs, nudges, Pip, email glance (A263), week recap (A264), pick-up (A265), time-of-day learning (A266), cloud Tolby (A259), event triggers (A260), TOLBY_VS_DOTS.md, benchmark-tolby.cjs, backlog item 3.
+- HANDED OVER to "Fix Talby failed actions and polish product": failed actions from Mike's logs, general polish, item 8 (product vs ChatGPT/Claude/Nixi/HeyClicky), CodeQL alert parked item 7.
