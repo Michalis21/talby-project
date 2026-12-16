@@ -1758,7 +1758,9 @@ async function clickBySightFront(intent,signal){
       const source=sources.find(x=>handleOf(x.id)===String(window.handle).toUpperCase());
       if(!source||source.thumbnail.isEmpty())throw Object.assign(new Error('Windows didn’t share a picture of this window.'),{notStarted:true});
       const dir=await fs.promises.mkdtemp(path.join(app.getPath('temp'),'talby-sight-')),file=path.join(dir,'window.png');
-      await fs.promises.writeFile(file,source.thumbnail.toPNG());
+      // Small text reads far better when enlarged first (the OCR engine wants roughly 20 px letters); the boxes are mapped back to the window by ratio.
+      const grow=source.thumbnail.getSize().width<900?3:source.thumbnail.getSize().width<1800?2:1,picture=grow>1?source.thumbnail.resize({width:source.thumbnail.getSize().width*grow,height:source.thumbnail.getSize().height*grow,quality:'best'}):source.thumbnail;
+      await fs.promises.writeFile(file,picture.toPNG());
       return {file,cleanup:()=>fs.promises.rm(dir,{recursive:true,force:true})};
     },
     ocr:async(file,{signal:s})=>{const {results:[one]=[]}=await windowsOcr([file],{signal:s,words:true});if(!one?.ok)throw Object.assign(new Error('Windows could not read this window.'),{notStarted:true});return one;},
