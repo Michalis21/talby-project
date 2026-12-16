@@ -86,3 +86,15 @@ test('trailing please, thanks and question marks never end up inside a name; que
   assert.equal(interpretRequest('What is the capital of France?').text,'What is the capital of France?');
   assert.equal(interpretRequest('organize my desktop?').op,'sort');
 });
+
+test('spoken clock times are clocks, not sums ("eight fifteen" is 8:15, not 23)',()=>{
+  const label=t=>interpretRequest(t).label;
+  assert.equal(label('set an alarm for six thirty'),'Alarm (06:30)');
+  assert.equal(label('set an alarm for six oh five'),'Alarm (06:05)');
+  assert.match(label('remind me tomorrow at eight fifteen to call'),/tomorrow 08:15/);
+  assert.match(label('remind me at six thirty to call mom'),/06:30/);
+  assert.match(label('remind me at half past five to stretch'),/05:30/);
+  assert.equal(interpretRequest('set a timer for one hour thirty minutes').seconds,5400);
+  assert.equal(interpretRequest('remind me in twenty five minutes to call').seconds,1500);
+  assert.equal(interpretRequest('volume sixty five').level,65);
+});
