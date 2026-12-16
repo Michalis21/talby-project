@@ -32,3 +32,9 @@ Skydive (which is macOS only today). Windows stays the primary, fully verified b
 - Not yet proven on a Mac: click by name through AXUIElement, typing, voice (microphone), full app launch
   and UI, Cmd shortcuts. No Mac available to the owner's tooling here; CI is the only proof.
 - Not done: app icon at 1024 px (current 256 px), signing and notarization (needs Apple Developer ID).
+
+## Update 16 Dec 2026: click by name proven on a Mac (sha 89a48d8)
+`scripts/mac-click-proof.cjs` launches a fixture window (`tests/fixtures/macos/ButtonFixture.swift`), the helper
+finds the button "Archive now" through the Accessibility API and presses it, and the button's own handler wrote
+its marker file: clicked true in 161 ms (first call includes helper start). Typing, voice, full app launch and
+Cmd shortcuts are still unproven on a Mac.
