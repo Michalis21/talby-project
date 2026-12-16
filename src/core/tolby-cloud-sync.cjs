@@ -3,9 +3,13 @@
 // set (their address, your price rule, how often) to Talby's cloud runner, and brings back what it found. Nothing else
 // leaves the PC: no files, screen words, clipboard, calendar or conversations. Turning it off asks the cloud to erase the jobs and inbox.
 const HOUR=3600000;
+// A scheduled question the cloud may answer while the PC is off: only public-knowledge topics, nothing personal.
+const PUBLIC_Q=/\b(?:weather|forecast|news|headlines|exchange rate|stock price|score)\b/i,PERSONAL=/\b(?:my|mine|our|tolby|talby|brief|miss|tasks?|reminders?|calendar|files?|clipboard|screen|email|mail)\b/i;
+const cloudQuestion=x=>x&&x.kind==='request'&&typeof x.text==='string'&&x.text.length>=5&&x.text.length<=200&&PUBLIC_Q.test(x.text)&&!PERSONAL.test(x.text);
 function buildJobs(schedules){
   const jobs=[];
   for(const x of Array.isArray(schedules)?schedules:[]){
+    if(cloudQuestion(x)&&jobs.length<8){jobs.push({id:String(x.id).replace(/[^\w-]/g,'').slice(0,40),kind:'brief',text:x.text.slice(0,200),label:x.text.slice(0,60),everyMs:(x.rule?.freq==='weekly'?7:1)*24*HOUR});continue;}
     if(!x||x.kind!=='watch'||typeof x.url!=='string'||!/^https:\/\//i.test(x.url))continue;
     let host='';try{host=new URL(x.url).hostname;}catch{continue;}
     jobs.push({id:String(x.id).replace(/[^\w-]/g,'').slice(0,40),kind:'watch',url:x.url.slice(0,600),label:host.slice(0,80),...(x.when?{when:x.when.op==='mentions'?{op:'mentions',text:String(x.when.text).slice(0,60)}:{op:x.when.op,value:x.when.value}}:{}),everyMs:x.interval==='daily'?24*HOUR:HOUR});
@@ -27,4 +31,4 @@ function intake(items){
   const list=Array.isArray(items)?items.filter(i=>i&&typeof i.id==='string'&&typeof i.title==='string').slice(0,50):[];
   return {lines:list.map(i=>({text:`${i.title}: ${String(i.text||'').slice(0,100)} (found while your PC was off)`,why:String(i.why||'').slice(0,160)})),ids:list.map(i=>i.id)};
 }
-module.exports={buildJobs,fingerprint,parseCloudToggle,intake};
+module.exports={cloudQuestion,buildJobs,fingerprint,parseCloudToggle,intake};

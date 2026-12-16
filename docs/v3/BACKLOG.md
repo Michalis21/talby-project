@@ -139,3 +139,4 @@ Skydive streams the screen to a cloud; ChatGPT/Claude/Gemini have no screen memo
 - Rehearse BUILT (CAT-A274 signature): 'Rehearse: ...' lists the steps from the action registry reviews, runs nothing; 'Go ahead' runs it. Smoke added. Next: rehearsal card design, S6 row update.
 - Email one-tap (CAT-A292): under 'Any unread email?' Tolby offers 'Reply to <sender> later' (reminder in 2 h, on this PC, nothing sent); unit + tour tested; screenshot tolby-mail-chips.png.
 - Screen watch BUILT (CAT-A275 signature): 'Tell me when this window says X' polls one window by OCR every 8 s on the PC; smoke added in the Ctrl+S Save dialog block.
+- Cloud brief when the PC is off (CAT-A293): server answers scheduled public questions (weather/news/rates/scores, nothing personal) through the Premium router (briefAnswerFor, same budget); client syncs only those; unit-tested; needs deploy + live Premium route (Mike).

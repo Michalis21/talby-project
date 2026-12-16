@@ -68,3 +68,17 @@ test('a phrase watch tells once, with the sentence, while the PC is off',async()
   assert.equal(c.inbox('u1').length,1);assert.match(c.inbox('u1')[0].text,/back in stock today/);
   clock.t+=3600000;await c.tick();assert.equal(c.inbox('u1').length,1,'no repeat while it stays');
 });
+test('a cloud brief is answered through the router only for a paid Premium user, and never leaks the router text format',async()=>{
+  const {briefAnswerFor}=require('../server/tolby-cloud.cjs');
+  const calls=[];const router={ask:async(user,args)=>{calls.push(args);return {answer:'Bring an umbrella.\n\nIt rains.'};}};
+  const users={p:{plan:'premium',paid_until:2e12},f:{plan:'free',paid_until:0},x:{plan:'premium',paid_until:1}};
+  const answer=briefAnswerFor({store:{now:()=>1e12,user:id=>users[id]},router});
+  assert.equal(await answer('p','Weather in Athens today?'),'Bring an umbrella. It rains.');
+  assert.match(calls[0].text,/cannot see the person/);assert.match(calls[0].text,/Weather in Athens today\?$/);
+  assert.equal(await answer('f','x'),'');assert.equal(await answer('x','x'),'');assert.equal(await answer('nobody','x'),'');assert.equal(calls.length,1);
+});
+test('with an answer function wired, a due brief job posts the answer to the inbox',async()=>{
+  const {c,clock}=make({answer:async()=> 'Bring an umbrella.'});
+  await c.setJobs('u1',[{id:'b',kind:'brief',text:'Weather in Athens today?',label:'Morning brief',everyMs:20*3600000}]);
+  clock.t+=61000;await c.tick();assert.equal(c.inbox('u1').length,1);assert.match(c.inbox('u1')[0].text,/umbrella/);
+});
