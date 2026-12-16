@@ -41,3 +41,10 @@ Cmd shortcuts are still unproven on a Mac.
 
 Typing proven too (sha 89deec5): the helper typed "Hello Talby" into the fixture's text field through keyboard events.
 "click <name>" in the app now routes through the helper on macOS (src/main.cjs, evidence method ax-press).
+
+## Update 16 Dec 2026: Talby's window runs on a Mac (sha a3cea10)
+The real Electron app opens and passes, on a Mac runner: first-run text-size checks 7/7, image tools 6/6,
+display-type and layout studio checks 5/5, and display scaling at real Mac screen sizes (2x, 1280x672 and
+1440x875). The Windows-only 1366x768 at 125% case overflowed by 10 px on step 3 of setup on a Mac, so the check
+uses Mac sizes on macOS (a Mac has no such screen). Still unproven on a Mac: microphone and voice, global
+shortcuts, tray, Retina icon at 1024 px, signing and notarization.
