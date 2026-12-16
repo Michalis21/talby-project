@@ -38,3 +38,6 @@ Skydive (which is macOS only today). Windows stays the primary, fully verified b
 finds the button "Archive now" through the Accessibility API and presses it, and the button's own handler wrote
 its marker file: clicked true in 161 ms (first call includes helper start). Typing, voice, full app launch and
 Cmd shortcuts are still unproven on a Mac.
+
+Typing proven too (sha 89deec5): the helper typed "Hello Talby" into the fixture's text field through keyboard events.
+"click <name>" in the app now routes through the helper on macOS (src/main.cjs, evidence method ax-press).
