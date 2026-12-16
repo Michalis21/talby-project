@@ -78,7 +78,7 @@ function messageDraft(clean){
   let m=new RegExp('^(?:please )?(?:send|write|compose|shoot)(?: an?)?(?: quick| short)? '+via+'(?: message)? to ([a-z][a-z .\'-]{0,30}?)(?: (?:on|via|through|in) (whats ?app|telegram|messenger|e-?mail|sms))?(?: (?:about|saying|that says|that|to say|telling (?:him|her|them))\\s*(.+))?$','i').exec(t);
   let channel=m&&(m[2]||t.match(new RegExp('\\b'+via+'\\b','i'))[0]),who=m&&m[1],body=m&&m[3];
   if(!m){
-    m=/^(?:please )?(e-?mail|mail|text|whats ?app|telegram|message|dm) ([a-z][a-z'-]{1,20})(?: (?:on (whats ?app|telegram|messenger))?)?(?:\s*(?:about|saying|that|to say|:)?\s+(.+))?$/i.exec(t);
+    m=/^(?:please )?(e-?mail|mail|text|whats ?app|telegram|message|dm) (my (?:landlord|boss|mom|mum|dad|mother|father|wife|husband|friend|teacher|manager|team|sister|brother|partner|doctor|colleague|client|girlfriend|boyfriend|son|daughter)|[a-z][a-z'-]{1,20})(?: (?:on (whats ?app|telegram|messenger))?)?(?:\s*(?:about|saying|that|to say|:)?\s+(.+))?$/i.exec(t);
     if(!m||/^(?:me|my|us|them|him|her|it|this|that|the|a|an|everyone|all)$/i.test(m[2]))return null;
     channel=m[3]||m[1];who=m[2];body=m[4];
   }

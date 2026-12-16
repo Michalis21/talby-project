@@ -118,3 +118,7 @@ test('dictation helpers: spoken punctuation, scratch that, stop dictating',()=>{
   assert.equal(interpretRequest('scratch that').combo,'ctrl+z');assert.equal(interpretRequest('delete that').combo,'ctrl+z');
   assert.equal(interpretRequest('stop dictating').topic,'command-mode');
 });
+test('messages to "my landlord/dad" are drafted, never sent',()=>{
+  for(const t of ['email my landlord that rent is late','text my dad I will be late']){const r=interpretRequest(t);assert.equal(r.type,'ai',t);assert.equal(r.fromWrite,true);}
+  assert.notEqual(interpretRequest('email my invoices to bob').type,'ai');
+});
