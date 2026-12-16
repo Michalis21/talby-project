@@ -101,3 +101,4 @@ Skydive streams the screen to a cloud; ChatGPT/Claude/Gemini have no screen memo
 - Design pass (Mike 18:37 rule): screen notes redone as frosted-glass chips with glowing colour pip and pointer tail; screenshot v3-report/screen-notes-v2.png.
 - CAT numbers: product thread uses A268, A269 and A280+ (other threads use A270-A279).
 - Receipts BUILT (CAT-A272, src/core/receipts.cjs): 'Show my receipts' from the local action trace; smoke added. Next: Receipts card design (Pip + proof chips), one-tap undo per row.
+- Receipts card designed (src/ui/receipts-card.js/css): timeline with green/amber proof chips; screenshot v3-report/receipts-card.png. Lost-and-found smoke made robust (no ^ anchor; a timer notice between steps no longer fails it).

@@ -166,6 +166,20 @@ function updateMessageRow(row,message){
     for(const chip of window.TalbyBriefCard.chipsFor(message.text)){const b=document.createElement('button');b.type='button';b.className='brief-chip';b.textContent=chip.label;if(chip.quiet)b.dataset.quiet='1';b.onclick=()=>{send(chip.say);};card.append(b);}
     row.text.after(card);row.briefCard=card;changed=true;
   }
+  // Receipts: the same words, shown as a timeline with a proof chip per action.
+  if(message.role==='assistant'&&message.status!=='streaming'&&!row.receiptsCard&&window.TalbyReceipts?.isReceipts(message.text)){
+    const list=window.TalbyReceipts.rows(message.text);
+    if(list.length){
+      const card=document.createElement('div');card.className='receipts-card';card.setAttribute('role','list');card.setAttribute('aria-hidden','true');
+      list.forEach((r,i)=>{const line=document.createElement('div');line.className='rc-row';line.setAttribute('role','listitem');line.style.setProperty('--i',i);
+        const t=document.createElement('span');t.className='rc-time';t.textContent=r.time;
+        const n=document.createElement('span');n.className='rc-name';n.textContent=r.name;if(r.took){const s=document.createElement('small');s.textContent='took '+r.took;n.append(s);}
+        const c=document.createElement('span');c.className='rc-chip';c.dataset.ok=r.good?'1':'0';c.textContent=r.proof?r.outcome+' · '+r.proof:r.outcome;
+        line.append(t,n,c);card.append(line);});
+      const foot=document.createElement('div');foot.className='rc-foot';foot.textContent='Kept on this PC only, with no names or file paths. Say “Undo that” to reverse the newest change.';card.append(foot);
+      row.text.after(card);row.text.classList.add('sr-only');row.receiptsCard=card;changed=true;
+    }
+  }
   // A refusal that names the closest working commands gets them as one-tap chips.
   if(message.role==='assistant'&&message.status!=='streaming'&&!row.tryCard&&window.TalbyBriefCard?.tryChips(message.text).length){
     const card=document.createElement('div');card.className='brief-card try-card';card.setAttribute('role','group');card.setAttribute('aria-label','Try instead');

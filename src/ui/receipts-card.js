@@ -1,0 +1,10 @@
+/* Receipts card (CAT-A272): "Show my receipts" as a tidy timeline with a proof chip per action. Pure parser; the words stay in the message for screen readers. */
+window.TalbyReceipts=(function(){
+  const HEAD=/^Receipts from today/;
+  const isReceipts=text=>HEAD.test(String(text||''));
+  function rows(text){
+    return String(text||'').split('\n').map(l=>/^(\d{1,2}[:.]\d{2}(?:\s?[AP]M)?) · ([^·]+?) · ([^(·]+?)(?: \(([^)]+)\))?(?: · (\d+(?:\.\d)? (?:ms|s)))?$/i.exec(l.trim()))
+      .filter(Boolean).map(m=>({time:m[1],name:m[2].trim(),outcome:m[3].trim(),proof:m[4]||'',took:m[5]||'',good:/^(Confirmed|Done|Answered)$/.test(m[3].trim())}));
+  }
+  return {isReceipts,rows};
+})();
