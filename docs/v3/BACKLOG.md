@@ -95,3 +95,5 @@ Skydive streams the screen to a cloud; ChatGPT/Claude/Gemini have no screen memo
 - Root cause found by CI: multi-step plans prepare every step first; "restart Notepad" reused a look taken before step 1 closed it (fixed, windows-apps.noteWindowChange).
 - CAT-A269 typo tolerance (unit-tested). "Play music" asks which player once, then remembers (by design, preferredPlayer).
 - Open: Mike's Copy diagnostics still not received; Windows proof for A269; competitor design/experience pass (item 8).
+- Guide pace by voice BUILT (CAT-A270): 'Show me slower/faster'. Work now on branch claude/skydive-sonnet-pr; merge into V3 branch after green Windows run.
+- Ask the screen BUILT (CAT-A271, src/core/screen-ask.cjs): question about the window in front, OCR on PC, picture deleted, private windows refused. Unit-tested only; needs a Windows smoke and a 'what I read' chip in the answer.

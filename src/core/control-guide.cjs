@@ -69,7 +69,18 @@ function inkLoop(x,y,w,h){
     'Q',x,y,x+r,y,'Q',x+w*.32,y+flex,mid,y
   ].join(' ');
 }
+// Guide pace (CAT-A270): “Show me slower” stretches every highlight animation, “faster” shortens it; never touches reduced motion.
+const SPEEDS={slow:2.2,normal:1,fast:.55};
+const speedFactor=v=>SPEEDS[v]||1;
+function parseGuideSpeed(text){
+  const t=String(text||'').toLowerCase().replace(/[’‘]/g,"'").replace(/[.!]+$/,'').replace(/^(?:hey |ok )?(?:talby|tolby)[,!]?\s*/,'').trim();
+  let m=t.match(/^(?:show|guide|point|walk)(?: me| me through| it| things)? (slower|slowly|more slowly|faster|quicker|quickly|at (?:a )?normal (?:speed|pace))$/)||t.match(/^(?:slow down|speed up) (?:the )?(?:guide|highlights?|pointer)$/);
+  if(!m)return null;
+  const w=m[1]||(t.startsWith('slow')?'slow':'fast');
+  return {type:'help',topic:'guide-speed',speed:/slow/.test(w)?'slow':/fast|quick|speed/.test(w)?'fast':'normal'};
+}
 function overlayHTML(area,items,rects,{highlight=false,guide=null,settings={},redraw=false}={}){
+  const ms=base=>Math.round(base*speedFactor(settings.guideSpeed));
   const boxes=rects.map(r=>clip(area,r));
   if(!boxes.some(Boolean))throw new Error('The control is outside the visible window. Scroll it into view and try again.');
   const arrow=highlight&&items.length===1?callout(area,boxes[0],items[0].name||items[0].kind,guide):'';
@@ -107,10 +118,10 @@ function overlayHTML(area,items,rects,{highlight=false,guide=null,settings={},re
   @keyframes reveal{from{opacity:0}}
   @media(prefers-reduced-motion:no-preference) and (forced-colors:none){
     ${redraw||settings.reduceMotion?'':`
-    .trace,.edge,.ink{stroke-dasharray:1;animation:draw 310ms cubic-bezier(.22,.6,.35,1) both}
-    .ink{animation-duration:190ms}.tip{animation:reveal 90ms 110ms both}
-    .trace,.edge{animation-delay:85ms;animation-duration:365ms}
-    aside{animation:arrive 210ms cubic-bezier(.2,.8,.2,1)}`}
+    .trace,.edge,.ink{stroke-dasharray:1;animation:draw ${ms(310)}ms cubic-bezier(.22,.6,.35,1) both}
+    .ink{animation-duration:${ms(190)}ms}.tip{animation:reveal ${ms(90)}ms ${ms(110)}ms both}
+    .trace,.edge{animation-delay:${ms(85)}ms;animation-duration:${ms(365)}ms}
+    aside{animation:arrive ${ms(210)}ms cubic-bezier(.2,.8,.2,1)}`}
   }
   @media(forced-colors:active){aside,b,aside b{border-color:CanvasText}svg{stroke:Highlight}.edge{stroke:Canvas}g{filter:none}}
   </style>${marks}${arrow}`;
@@ -150,4 +161,4 @@ function tour(items){
   const found=landmarks.filter(([label])=>landmark(items,label)).slice(0,5);
   return found.length?{steps:found.map(([label])=>label),hints:found.map(([,hint])=>hint),index:0}:null;
 }
-module.exports={matches,labels,sameWindow,aligned,stepFor,overlayHTML,tour,landmark};
+module.exports={parseGuideSpeed,speedFactor,matches,labels,sameWindow,aligned,stepFor,overlayHTML,tour,landmark};

@@ -277,6 +277,8 @@ function parseIntentOnce(raw) {
   {const lost=require('./lost-found.cjs').parseLostFound(clean);if(lost)return lost;}
   {const week=require('./week-recap.cjs').parseWeek(clean);if(week)return week;}
   {const note=require('./screen-note.cjs').parseNote(clean);if(note)return note;}
+  {const sa=require('./screen-ask.cjs').parseScreenAsk(clean);if(sa)return sa;}
+  {const gs=require('./control-guide.cjs').parseGuideSpeed(clean);if(gs)return gs;}
   if(require('./teach.cjs').isPickUp(clean))return {type:'help',topic:'pick-up'};
   // Email glance (T7): connect with an app password, then "Any unread email?".
   {const mail=require('./imap-mail.cjs').parseMail(clean);if(mail)return mail;}
