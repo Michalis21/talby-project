@@ -1814,6 +1814,7 @@ async function screenWatchRequest(intent){
     const label=String(window.app||'').replace(/\.exe$/i,'')||'that window';
     w.target=window;
     if(!w.start(intent.phrase,label))return say('Tell me what to watch for, for example “Tell me when this window says Download complete”.');
+    if(!smokeMode){try{spawnNote(`Watching ${label} for “${intent.phrase}”`,'blue',4500);}catch{}}
     return say(`Watching ${label} for “${intent.phrase}”. I read that one window on this PC every few seconds (the picture is deleted each time) and tell you the moment it appears. I stop after 30 minutes. Say “Stop watching” to end it.`);
   }catch(error){return say('I could not start watching: '+String(error.message||error).slice(0,120));}
 }
@@ -2906,10 +2907,12 @@ app.whenReady().then(async()=>{
         {await command('Show my receipts');const rc=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
           assert('“Show my receipts” lists what Talby did with the proof it checked (CAT-A272) · '+rc.split('\n')[1]?.slice(0,80),/^Receipts from today/.test(rc)&&/Confirmed|Handed off|Done/.test(rc));}
         // Keyboard shortcuts say what changed (CAT-A273): Ctrl+S in a blank Notepad opens a Save dialog, so the window in front really changes.
+        {await command('Open Notepad');await new Promise(r=>setTimeout(r,2500));
+          // Tell me when this window says … (CAT-A275): Notepad in front shows its File menu; the watcher must find it by reading that window.
+          const foundBefore=watchEvents.found;await command('Tell me when this window says file');const startMsg=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';{const until=Date.now()+20000;while(watchEvents.found===foundBefore&&Date.now()<until){await screenWatch?.tick().catch(()=>{});await new Promise(r=>setTimeout(r,1500));}}
+          assert('“Tell me when this window says file” watches the window in front on this PC and speaks up when it reads it (CAT-A275) · '+startMsg.slice(0,60),/^Watching /.test(startMsg)&&watchEvents.found>foundBefore);screenWatch?.stop('stopped',true);
+        }
         {await command('Open Notepad');await new Promise(r=>setTimeout(r,2500));await command('Press Control S');const saved=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';await new Promise(r=>setTimeout(r,500));
-          // Tell me when this window says … (CAT-A275): the Save dialog in front says “file name”; the watcher must find it by reading that window.
-          const foundBefore=watchEvents.found;await command('Tell me when this window says file name');const startMsg=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';{const until=Date.now()+20000;while(watchEvents.found===foundBefore&&Date.now()<until){await screenWatch?.tick().catch(()=>{});await new Promise(r=>setTimeout(r,1500));}}
-          assert('“Tell me when this window says file name” watches the window in front on this PC and speaks up when it reads it (CAT-A275) · '+startMsg.slice(0,60),/^Watching /.test(startMsg)&&watchEvents.found>foundBefore);
           await command('Press Escape').catch(()=>{});await new Promise(r=>setTimeout(r,500));await command('Close Notepad').catch(()=>{});
           assert('“Press Control S” names the Save window that opened, from re-reading the window in front (CAT-A273) · '+saved.slice(0,110),/What changed: the window in front is now|What changed: the window is now/.test(saved));}
         // Rehearse (CAT-A274): shows the steps, runs nothing; “Go ahead” then runs exactly that request.
