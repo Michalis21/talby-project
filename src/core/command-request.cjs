@@ -32,6 +32,14 @@ function normalizeRequestOnce(raw){
     const filler=fold(clean).match(/^(?:(?:ok(?:ay)?|o\.k\.|alright|all right|so|ενταξει|οκ|λοιπον|καλα)(?:[,.!]+\s*|\s+)|(?:um+|uh+|erm+|hmm+|εμ+|εεε*)(?:[,.!]+\s*|\s+)|(?:right|well|ε)[,.!]+\s*)(?=\S)/);
     if(!filler)break;clean=clean.slice(filler[0].length).trimStart();
   }
+  // "Let's open Notepad", "I wanna watch YouTube", "I need a calculator": the wish around the request carries no meaning.
+  {const f=fold(clean).replace(/[’]/g,"'"),V='(?:open|launch|start|play|go|search|find|check|look|watch|listen|set|turn|close|mute|take|call|see|send|write|use)';
+    const lead=f.match(new RegExp("^(?:let'?s|let us|i (?:wanna|want to|would like to|'d like to|need to|have to|gotta))\\s+(?=(?:to\\s+)?"+V+"\\b)"));
+    if(lead)clean=clean.slice(lead[0].length).replace(/^to\s+/i,'');
+    const need=f.match(/^i (?:need|want|would like) (?:to use )?(?:a |an |the |my )?(calculator|notepad|browser|timer|stopwatch|calendar)$/);
+    if(need)clean=(/^(?:timer|stopwatch)$/.test(need[1])?'start a ':'open ')+need[1];
+    const watch=fold(clean).match(/^(?:watch|go on|go onto|go to)\s+(youtube|netflix|twitch|spotify)$/);
+    if(watch)clean='open '+watch[1];}
   let gerundAllowed=false;
   for(let i=0;i<5;i++){
     const prefix=fold(clean).match(/^(?:(?:okay|ok)[,\s]+(?:so\s+)?now|(?:please|kindly|now|go ahead and|just)|would you mind|(?:can|could|would|will) you(?: please| kindly| possibly)?|(?:i (?:want|need)|i would like|i['’]d like)(?: you)? to|(?:i (?:want|need)|i would like|i['’]d like)|can i have|(?:μπορεις|θα μπορουσες) να(?: μου)?|(?:θελω|θα ηθελα) να(?: μου)?|σε παρακαλω|(?:θελω|χρειαζομαι))[,:\s]+/);
