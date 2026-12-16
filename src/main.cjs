@@ -1037,8 +1037,8 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       return {message:`Saved “${intent.name}” as a snippet (${text.length} characters). Say “Copy my ${intent.name} snippet” to use it.`,kind:'snippet',evidence:{state:'verified',method:'local-state'}};
     }
     if(intent.type==='teach'){
-      if(!scope||!personalMemory)throw Object.assign(new Error('Your private memory isn’t ready yet, so nothing was saved.'),{notStarted:true});
-      return runTeach(intent,{recent:recentActions,save:async(name,steps)=>{await personalMemory.putShortcut(scope,{name,steps});const back=await personalMemory.resolve(scope,name);if(!back||back.steps.length!==steps.length)throw new Error('Talby couldn’t verify the saved action, so it isn’t saved.');return back;}});
+      if(!memoryScope()||!personalMemory)throw Object.assign(new Error('Your private memory isn’t ready yet, so nothing was saved.'),{notStarted:true});
+      return runTeach(intent,{recent:recentActions,save:async(name,steps)=>{await personalMemory.putShortcut(memoryScope(),{name,steps});const back=await personalMemory.resolve(memoryScope(),name);if(!back||back.steps.length!==steps.length)throw new Error('Talby couldn’t verify the saved action, so it isn’t saved.');return back;}});
     }
     if(intent.type==='screen-memory'){
       try{return runScreenMemory(intent,{memory:screenMemory});}finally{syncScreenMemoryTimer();broadcast();}
