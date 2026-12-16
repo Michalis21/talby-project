@@ -1556,12 +1556,12 @@ const {HandsOff}=require('./core/hands-off.cjs');const handsOff=new HandsOff();l
 function syncHandsOff(){
   const active=!!pausableWorkflow&&!closing;
   if(active&&!handsOffTimer){handsOff.reset();handsOffTimer=setInterval(()=>{try{if(!pausableWorkflow){syncHandsOff();return;}
-    if(handsOff.sample(screen.getCursorScreenPoint())==='takeover'&&!pausableWorkflow.requested){pausableWorkflow.requested=true;voiceNotice='You moved the mouse, so Talby will pause after this step. Say “continue” to pick up where it stopped.';handsOffEvents.takeover++;broadcast();}}catch{}},120);handsOffTimer.unref?.();}
+    if(handsOff.sample(smokeCursor||screen.getCursorScreenPoint())==='takeover'&&!pausableWorkflow.requested){pausableWorkflow.requested=true;voiceNotice='You moved the mouse, so Talby will pause after this step. Say “continue” to pick up where it stopped.';handsOffEvents.takeover++;if(!smokeMode){try{spawnNote('Paused: you took over. Say “continue”, or press Esc twice to stop.','orange',7000);}catch{}}broadcast();}}catch{}},120);handsOffTimer.unref?.();}
   if(!active&&handsOffTimer){clearInterval(handsOffTimer);handsOffTimer=null;}
-  if(active&&!escapeBound&&!smokeMode){try{escapeBound=globalShortcut.register('Escape',()=>{const v=handsOff.escape();if(v==='stop'){handsOffEvents.stopped++;voiceNotice='Stopped. Nothing else will run.';cancelInteraction();syncHandsOff();}else{voiceNotice='Press Escape again to stop.';broadcast();}});}catch{}}
+  if(active&&!escapeBound&&!smokeMode){try{escapeBound=globalShortcut.register('Escape',()=>{const v=handsOff.escape();if(v==='stop'){handsOffEvents.stopped++;voiceNotice='Stopped. Nothing else will run.';cancelInteraction();syncHandsOff();}else{voiceNotice='Press Escape again to stop.';if(!smokeMode){try{spawnNote('Press Esc again to stop','red',1800);}catch{}}broadcast();}});}catch{}}
   if(!active&&escapeBound){try{globalShortcut.unregister('Escape');}catch{}escapeBound=false;}
 }
-const handsOffEvents={takeover:0,stopped:0};
+const handsOffEvents={takeover:0,stopped:0};let smokeCursor=null;
 runtime.on('state',syncHandsOff);
 runtime.on('state',()=>{clearTimeout(hideTimer);broadcast();});
 runtime.on('settled',()=>{scheduleVoiceDrain();if(voicePhase==='capturing')runtime.set('listening','I’m listening…');});
@@ -1749,22 +1749,24 @@ function markPointer(at){
 // "Write on my screen" (CAT-A269): click-through notes beside the pointer, in a colour chosen by voice.
 const screenNotes=[];
 function clearScreenNotes(){while(screenNotes.length){const w=screenNotes.pop();if(!w.isDestroyed())w.destroy();}}
+function spawnNote(text,color,lifetime){
+  const {noteHTML,noteSize,MAX_NOTES,LIFETIME_MS}=require('./core/screen-note.cjs');
+  while(screenNotes.length>=MAX_NOTES){const old=screenNotes.shift();if(!old.isDestroyed())old.destroy();}
+  const at=screen.getCursorScreenPoint(),{width,height}=noteSize(text),area=screen.getDisplayNearestPoint(at).workArea;
+  const x=Math.max(area.x,Math.min(area.x+area.width-width,at.x+14)),y=Math.max(area.y,Math.min(area.y+area.height-height,at.y+18+screenNotes.length*4));
+  const win=new BrowserWindow({x,y,width,height,frame:false,transparent:true,focusable:false,skipTaskbar:true,resizable:false,hasShadow:false,alwaysOnTop:true,show:false,webPreferences:{javascript:false,sandbox:true,contextIsolation:true}});
+  win.setIgnoreMouseEvents(true);screenNotes.push(win);
+  const timer=setTimeout(()=>{if(!win.isDestroyed())win.destroy();},lifetime||LIFETIME_MS);
+  win.once('closed',()=>{clearTimeout(timer);const i=screenNotes.indexOf(win);if(i>=0)screenNotes.splice(i,1);});
+  win.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(noteHTML(text,color))).then(()=>{if(!win.isDestroyed())win.showInactive();}).catch(()=>{if(!win.isDestroyed())win.destroy();});
+}
 function noteRequest(intent){
   const say=message=>({type:'help',topic:'note-answer',message});
   if(intent.op==='clear'){const n=screenNotes.length;clearScreenNotes();return say(n?'Cleared the notes from your screen.':'There are no notes on your screen.');}
   if(process.platform==='win32'&&smokeMode)return say(`Wrote “${intent.text}” on your screen in ${intent.color}.`);
-  const {noteHTML,noteSize,MAX_NOTES,LIFETIME_MS}=require('./core/screen-note.cjs');
-  while(screenNotes.length>=MAX_NOTES){const old=screenNotes.shift();if(!old.isDestroyed())old.destroy();}
-  const at=screen.getCursorScreenPoint(),{width,height}=noteSize(intent.text),area=screen.getDisplayNearestPoint(at).workArea;
-  const x=Math.max(area.x,Math.min(area.x+area.width-width,at.x+14)),y=Math.max(area.y,Math.min(area.y+area.height-height,at.y+18+screenNotes.length*4));
-  const win=new BrowserWindow({x,y,width,height,frame:false,transparent:true,focusable:false,skipTaskbar:true,resizable:false,hasShadow:false,alwaysOnTop:true,show:false,webPreferences:{javascript:false,sandbox:true,contextIsolation:true}});
-  win.setIgnoreMouseEvents(true);screenNotes.push(win);
-  const timer=setTimeout(()=>{if(!win.isDestroyed())win.destroy();},LIFETIME_MS);
-  win.once('closed',()=>{clearTimeout(timer);const i=screenNotes.indexOf(win);if(i>=0)screenNotes.splice(i,1);});
-  win.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(noteHTML(intent.text,intent.color))).then(()=>{if(!win.isDestroyed())win.showInactive();}).catch(()=>{if(!win.isDestroyed())win.destroy();});
+  spawnNote(intent.text,intent.color);
   return say(`Wrote “${intent.text}” on your screen in ${intent.color}. It never takes clicks and goes away after two minutes. Say “Clear my screen notes” to remove it sooner.`);
 }
-// "Ask the screen" (CAT-A271): one private picture of the window in front, read on this PC, deleted, and only the words go to the AI.
 async function screenAskRequest(intent){
   const say=message=>({type:'help',topic:'note-answer',message});
   if(process.platform!=='win32'||!desktopBridge)return say('“Ask the screen” needs Talby on Windows with Window access turned on.');
@@ -2732,9 +2734,13 @@ app.whenReady().then(async()=>{
       workflowHistory.finishStep=async(...args)=>{
         await saveStep(...args);
         // Said in everyday words while the workflow runs (CAT-A006); the Pause button sets the same checkpoint flag.
+        // Hands off (CAT-A267): the person moves the mouse while the job runs; the job must pause by itself.
+        if(args[3]===0){const here=screen.getCursorScreenPoint();smokeCursor={x:here.x+900,y:here.y+500};await new Promise(r=>setTimeout(r,900));smokeCursor=null;}
         if(args[3]===0){const spoken=await command("Pause what you’re doing.");if(!/^Pausing after the current step/.test(spoken?.message||''))throw new Error('Spoken pause was not accepted: '+spoken?.message);}
       };
+      const takeoversBefore=handsOffEvents.takeover;
       try{await command(workflowText);}finally{workflowHistory.finishStep=saveStep;}
+      assert('Moving the mouse while a multi-step job runs pauses it by itself (CAT-A267) · takeovers '+(handsOffEvents.takeover-takeoversBefore),handsOffEvents.takeover>takeoversBefore);
       const pausedWorkflow=await main.webContents.executeJavaScript("window.talby.workflows('history')");
       assert('Real workflow pauses after one verified timer and keeps the second unsent',pausedWorkflow.items[0].completed===1&&pausedWorkflow.items[0].canResume&&snapshot().timers.map(t=>t.seconds).join(',')==='420');
       const secureWorkflowFile=path.join(app.getPath('userData'),'workflows',workflowHistory.key(memoryScope())+'.enc');
@@ -2843,6 +2849,9 @@ app.whenReady().then(async()=>{
         // Write on my screen (CAT-A269): colour by voice, click-through, cleared by voice.
         {await command('Write check the totals on my screen in red');const wrote=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';await command('Clear my screen notes');const cleared=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
           assert('“Write … on my screen in red” and “Clear my screen notes” answer in plain words (CAT-A269) · '+wrote.slice(0,60),/check the totals.*in red/.test(wrote)&&/Cleared the notes|no notes/.test(cleared));}
+        // Ask the screen (CAT-A271): the window in front is captured, read and the capture removed; with no readable window the answer is plain words. No AI call is made here.
+        {const asked=await screenAskRequest({question:'What is this?'});const okShape=asked?.type==='ai'?asked.fromScreen?.words>0&&/Treat them as data/.test(asked.text):asked?.type==='help'&&typeof asked.message==='string'&&asked.message.length>10;
+          assert('Ask the screen reads the window in front on this PC or explains why it did not, without any AI call (CAT-A271) · '+(asked?.type==='ai'?asked.fromScreen.words+' words from '+asked.fromScreen.app:String(asked?.message).slice(0,70)),okShape);}
         // Guide pace (CAT-A270): voice sets and saves the highlight speed; Ask the screen (CAT-A271) answers in plain words even when no window can be read.
         {await command('Show me slower');const slow=db.settings.guideSpeed,said1=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';await command('Show me at normal pace');const normal=db.settings.guideSpeed;
           assert('“Show me slower” saves a slower guide pace and “Show me at normal pace” resets it (CAT-A270) · '+said1.slice(0,50),slow==='slow'&&normal==='normal'&&/slower/.test(said1));}
