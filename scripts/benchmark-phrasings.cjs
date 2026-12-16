@@ -21,6 +21,9 @@ const G={
  'text':['Type hello world','type in hello world','write hello world','dictate hello','clear the field','delete that word','new line','select all and delete'],
  'files':['Open my downloads folder','show my downloads','open the documents folder','open file explorer','empty the recycle bin','find my resume'],
  'switch':['Switch to Notepad','go to notepad','bring up notepad','alt tab','switch windows','show the desktop','what apps are open'],
+ 'remind':['Remind me at 5 pm to call mum','remind me tomorrow at 9 to send the report','set an alarm for 7 am','wake me up at 6:30','remind me in an hour to check the oven','cancel my timer','show my timers'],
+ 'math':['What is 12 times 7','12 x 7','whats 15 percent of 80','convert 10 miles to km','how many euros is 50 dollars','square root of 144'],
+ 'notes':['Take a note buy milk','note to self call the bank','remember that my locker code is 4412','what did I note','read my notes'],
  'recover':['Undo that','stop','cancel that','never mind','do that again','repeat that','what did you hear'],
 };
 function classify(r){if(!r||r.err)return 'error';if(['local','deterministic','control','workflow'].includes(r.route))return 'on-pc';if(r.route==='clarification')return 'asks';if(r.route==='answer')return 'ai';return String(r.route||'other');}

@@ -28,7 +28,7 @@ const NUMBER='(-?\\d+(?:[.,]\\d+)?)';
 // ---- Percentages ----------------------------------------------------------
 function percentages(s,greek){
   let m;
-  if((m=s.match(new RegExp(`^(?:what(?: is|'s)|how much is|calculate|ποσο (?:ειναι|κανει) (?:το )?)?\\s*${NUMBER}\\s?%\\s(?:of|του|απο)\\s${NUMBER}$`)))){
+  if((m=s.match(new RegExp(`^(?:what(?: is|'s)|whats|how much is|calculate|ποσο (?:ειναι|κανει) (?:το )?)?\\s*${NUMBER}\\s?%\\s(?:of|του|απο)\\s${NUMBER}$`)))){
     const v=num(m[1])/100*num(m[2]);return answer(`${fmt(num(m[1]),greek)}% ${greek?'του':'of'} ${fmt(num(m[2]),greek)} ${greek?'είναι':'is'} ${fmt(v,greek)}.`);
   }
   if((m=s.match(new RegExp(`^(?:what(?: is|'s) )?(?:the )?percent(?:age)? (increase|decrease|change|difference) (?:from|between) ${NUMBER} (?:to|and) ${NUMBER}$`)))||
