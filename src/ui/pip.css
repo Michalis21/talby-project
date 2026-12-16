@@ -26,6 +26,3 @@ body.nocturne-app .app-notice[data-tone=tolby] .pip { flex: none; }
 .brief-chip:hover, .brief-chip:focus-visible { opacity: 1; transform: translateY(-1px); }
 .brief-chip[data-quiet] { opacity: .55; border-style: dashed; }
 @media (prefers-reduced-motion: reduce) { .brief-chip { transition: none; } .brief-chip:hover, .brief-chip:focus-visible { transform: none; } }
-
-.try-card { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
-.try-lead { font-size: .78em; letter-spacing: .04em; text-transform: uppercase; opacity: .55; }
