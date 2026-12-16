@@ -175,7 +175,7 @@ function interpretRequest(text,{messages=[],now=Date.now(),pending=false,prepare
     try{return validateAction({type:'address',host:'apps.microsoft.com',url});}catch{/* fall through */}
   }
   if(explicitAction(text)){
-    // Never a dead end (CAT-A267): the refusal names the closest things Talby can do right now.
+    // Never a dead end (CAT-A268): the refusal names the closest things Talby can do right now.
     const close=nearestCommands(clean);
     return blocked('unsupported-action','That action is not connected to a Talby tool yet.'+(close.length?' Closest things I can do: '+close.map(c=>'“'+c+'”').join(' or ')+'.':' Open Explore commands for the actions available on this PC.'));
   }

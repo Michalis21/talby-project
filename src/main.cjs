@@ -728,7 +728,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       const journal=scope?workflowHistory:null,prior=saved?.completed||[];
       const permissions=await extensionPolicy.view(scope);
       if(journal&&!saved)await journal.begin(scope,conversationId,{id:taskId,request:text,steps:intent.steps});
-      if(journal&&canResume({status:'checkpoint',completed:prior,steps:intent.steps}))pausableWorkflow={id:taskId,requested:false};
+      if(journal&&canResume({status:'checkpoint',completed:prior,steps:intent.steps})){pausableWorkflow={id:taskId,requested:false};syncHandsOff();}
       let result;
       try{
         result=await runPlan(intent.steps,async(step,stepSignal,index,prepared,mark)=>{
@@ -757,7 +757,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
           }:null,
           shouldPause:()=>pausableWorkflow?.requested===true
         });
-      }finally{pausableWorkflow=null;if(agentPlan){agentPlans.finish(agentPlan.id,result||{failedStep:1});broadcast();}}
+      }finally{pausableWorkflow=null;syncHandsOff();if(agentPlan){agentPlans.finish(agentPlan.id,result||{failedStep:1});broadcast();}}
       const summary=result.completed.map(item=>`${item.step}. ${item.result.message}`).join('\n');
       if(result.preflightFailed){
         runtime.actionStage(result.failedStep-1,{stage:'error',notStarted:true,reason:result.needsInput?'needs-input':'precondition'});
@@ -1545,6 +1545,18 @@ function stampSpeed(since,ms,firstWordMs,answer,source=null){
   }catch{}
 }
 function complete(message,kind){const created=addMessage('assistant',message,kind);return {message,kind,messageId:created.id};}
+// Hands off (CAT-A267): while a multi-step job runs, moving the mouse pauses it at the next safe step and Escape twice stops it.
+const {HandsOff}=require('./core/hands-off.cjs');const handsOff=new HandsOff();let handsOffTimer=null,escapeBound=false;
+function syncHandsOff(){
+  const active=!!pausableWorkflow&&!closing;
+  if(active&&!handsOffTimer){handsOff.reset();handsOffTimer=setInterval(()=>{try{if(!pausableWorkflow){syncHandsOff();return;}
+    if(handsOff.sample(screen.getCursorScreenPoint())==='takeover'&&!pausableWorkflow.requested){pausableWorkflow.requested=true;voiceNotice='You moved the mouse, so Talby will pause after this step. Say “continue” to pick up where it stopped.';handsOffEvents.takeover++;broadcast();}}catch{}},120);handsOffTimer.unref?.();}
+  if(!active&&handsOffTimer){clearInterval(handsOffTimer);handsOffTimer=null;}
+  if(active&&!escapeBound&&!smokeMode){try{escapeBound=globalShortcut.register('Escape',()=>{const v=handsOff.escape();if(v==='stop'){handsOffEvents.stopped++;voiceNotice='Stopped. Nothing else will run.';cancelInteraction();syncHandsOff();}else{voiceNotice='Press Escape again to stop.';broadcast();}});}catch{}}
+  if(!active&&escapeBound){try{globalShortcut.unregister('Escape');}catch{}escapeBound=false;}
+}
+const handsOffEvents={takeover:0,stopped:0};
+runtime.on('state',syncHandsOff);
 runtime.on('state',()=>{clearTimeout(hideTimer);broadcast();});
 runtime.on('settled',()=>{scheduleVoiceDrain();if(voicePhase==='capturing')runtime.set('listening','I’m listening…');});
 // Dictation types into the window that was in front when the shortcut was pressed.
@@ -2785,7 +2797,7 @@ app.whenReady().then(async()=>{
         // Pick up where I left off (CAT-A265): the session trail from the real actions above is stored and replayed by name.
         {const trail=db.settings.lastSession?.steps||[];await command('Pick up where I left off');const picked=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
           assert('“Pick up where I left off” replays the apps opened earlier from the stored session instead of saying there is none (CAT-A265) · '+picked.slice(0,80),trail.some(x=>x.type==='app')&&!/last session to reopen/.test(picked)&&Boolean(picked));}
-        // Everyday gaps (CAT-A267): phrasings that used to be refused or sent to chat now route and run for real.
+        // Everyday gaps (CAT-A268): phrasings that used to be refused or sent to chat now route and run for real.
         {const {interpretRequest}=require('./core/request-routing.cjs'),kinds=text=>{const i=interpretRequest(text);return i.type==='plan'?'plan:'+i.steps.map(x=>x.type).join('+'):i.type+(i.op?':'+i.op:'');};
           const routed={folder:kinds('Create a new folder on the desktop called Zebra'),find:kinds('Find files named invoice'),restart:kinds('Restart Chrome'),install:kinds('Install VLC'),email:kinds('Email Anna about lunch tomorrow'),split:kinds('Chrome and Notepad side by side'),start:kinds('Press the Windows key')};
           let started='',again='',alive=false;
@@ -2795,9 +2807,9 @@ app.whenReady().then(async()=>{
             catch(error){started+=' ERROR '+error.message;}
             finally{try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}}}
           report.observations.push({feature:'everyday-gaps',routed,started:started.slice(0,100),alive});
-          assert('Everyday phrasings route to real actions: “new folder on the desktop called …” → files:mkdir, “find files named …” → files:search, “Restart Chrome” → close+open plan, “Install VLC” → Store search, “Email Anna about …” → drafting, “Chrome and Notepad side by side” → split, “Press the Windows key” → start-menu (CAT-A267) · '+JSON.stringify(routed),
+          assert('Everyday phrasings route to real actions: “new folder on the desktop called …” → files:mkdir, “find files named …” → files:search, “Restart Chrome” → close+open plan, “Install VLC” → Store search, “Email Anna about …” → drafting, “Chrome and Notepad side by side” → split, “Press the Windows key” → start-menu (CAT-A268) · '+JSON.stringify(routed),
             routed.folder==='files:mkdir'&&routed.find==='files:search'&&routed.restart==='plan:window+app'&&routed.install==='address'&&routed.email==='ai'&&routed.split==='clarify'&&routed.start==='start-menu');
-          if(systemHost?.available)assert('“Open the Start menu” sends one Windows key press on the real desktop, and “Restart Notepad” closes and reopens the real Notepad (CAT-A267) · '+started.slice(0,60)+' | alive '+alive,/^Opened the Start menu/.test(started)&&alive);}
+          if(systemHost?.available)assert('“Open the Start menu” sends one Windows key press on the real desktop, and “Restart Notepad” closes and reopens the real Notepad (CAT-A268) · '+started.slice(0,60)+' | alive '+alive,/^Opened the Start menu/.test(started)&&alive);}
         // Week recap and email glance (CAT-A263, A264): the real parser, handlers and secure store with no mailbox connected.
         {await command('How was my week?');const week=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
           await command('Any unread email?');const noMail=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
