@@ -3044,7 +3044,7 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
         finally{server.close();}
         assert('Price watch: names the first price it found, tells once when it drops below the target, stays quiet while it stays low, and stops (CAT-A249) · '+dropped.split('\n')[0].slice(0,100),
           saved?.when?.op==='below'&&saved.when.value===80&&/the first price on the page is €89\.99/.test(first)&&/the price is €74\.99, below €80/.test(dropped)&&!/price is/.test(again)&&stopped);}
-      // Phrase watch (CAT-A267): tells once when the page newly mentions the words, quoting the sentence; quiet while it stays.
+      // Phrase watch (CAT-A291): tells once when the page newly mentions the words, quoting the sentence; quiet while it stays.
       {let page='<html><body><h1>Kettle</h1><p>Sold out for now.</p></body></html>';const server=require('node:http').createServer((req,res)=>{res.writeHead(200,{'content-type':'text/html; charset=utf-8'});res.end(page);});
         await new Promise(r=>server.listen(0,'127.0.0.1',r));const url=`http://127.0.0.1:${server.address().port}/kettle`;let saved=null,first='',hit='',again='',stopped=false;
         const newText=since=>currentChat().messages.filter(m=>m.role==='assistant'&&m.sequence>since).map(m=>m.text).join(' ');
@@ -3054,7 +3054,7 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
             since=currentChat().sequence||0;item=db.schedules.find(x=>x.id===saved.id);await scheduleTick(new Date(item.next+1000));again=newText(since);}
           await command('Stop watching 127.0.0.1');stopped=!db.schedules.some(x=>x.kind==='watch');}
         finally{server.close();}
-        assert('Phrase watch: says it is not there yet, tells once with the sentence when it appears, stays quiet after, and stops (CAT-A267) · '+hit.slice(0,100),
+        assert('Phrase watch: says it is not there yet, tells once with the sentence when it appears, stays quiet after, and stops (CAT-A291) · '+hit.slice(0,100),
           saved?.when?.op==='mentions'&&/doesn’t mention “back in stock” yet/.test(first)&&/now mentions “back in stock”: “[^”]*The zebra kettle is back in stock today\.”/.test(hit)&&!/mentions/.test(again)&&stopped);}
       // Folder watch (CAT-A250): a new file in Downloads is reported once by name; a partial download is ignored.
       {const dir=app.getPath('downloads'),stamp=Date.now(),done=path.join(dir,`talby-smoke-${stamp}.pdf`),partial=path.join(dir,`talby-smoke-${stamp}.zip.crdownload`);let saved=null,reported='',stopped=false;
