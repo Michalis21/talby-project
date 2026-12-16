@@ -92,7 +92,7 @@ class Store {
     const sessions=this.db.prepare("SELECT count(*) AS n FROM sessions WHERE user_id=? AND expires>?").get(userId,this.now()).n;
     return {format:'talby-account-export',version:1,generatedAt:new Date(this.now()).toISOString(),
       account:{id:user.id,email:user.email,plan:user.plan,paidFrom:user.paid_from||null,paidUntil:user.paid_until||null,hasPaymentCustomer:!!user.customer,hasSubscription:!!user.subscription},
-      activeSessions:sessions,requests,providerAttempts:attempts,
+      activeSessions:sessions,requests,providerAttempts:attempts,tolbyCloud:this.tolbyCloud?this.tolbyCloud.exportData(userId):undefined,
       note:'Talby stores request metadata and costs, not your prompts or answers. Conversations stay on your device. Payment records are held by Stripe.'};
   }
   // GDPR erasure (Art. 17). Refuses while a paid subscription is still running so nobody keeps being charged for a deleted account.
@@ -103,6 +103,8 @@ class Store {
     counts.providerAttempts=Number(this.db.prepare('DELETE FROM provider_attempts WHERE user_id=?').run(userId).changes);
     counts.requests=Number(this.db.prepare('DELETE FROM requests WHERE user_id=?').run(userId).changes);
     counts.sessions=Number(this.db.prepare('DELETE FROM sessions WHERE user_id=?').run(userId).changes);
+    // Tolby while your PC is off (server/tolby-cloud.cjs): its tables exist only once the runner has started.
+    for(const table of ['tolby_jobs','tolby_inbox']){try{counts[table]=Number(this.db.prepare(`DELETE FROM ${table} WHERE user_id=?`).run(userId).changes);}catch{}}
     this.db.prepare('DELETE FROM users WHERE id=?').run(userId);
     return {deleted:true,counts};
   });}

@@ -23,7 +23,7 @@ function conversation(value){
   if(!Array.isArray(value)||value.length>24||value.some(t=>!t||!['user','assistant'].includes(t.role)||typeof t.text!=='string'||t.text.length>20000))fail(400,'history','Invalid conversation history.');
   return value.map(t=>({role:t.role,text:t.text}));
 }
-function createServer({store,auth,billing,router,stripe,webhookSecret,adminToken,trustLoopbackProxy=false,previewBilling=null}){
+function createServer({store,auth,billing,router,stripe,webhookSecret,adminToken,trustLoopbackProxy=false,previewBilling=null,tolbyCloud=null}){
   const server=http.createServer(async(req,res)=>{
     res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('Content-Security-Policy',"default-src 'none'; frame-ancestors 'none'; base-uri 'none'");
     res.setHeader('X-Frame-Options','DENY');
@@ -62,6 +62,16 @@ function createServer({store,auth,billing,router,stripe,webhookSecret,adminToken
       if(route==='POST /auth/exchange')return send(200,auth.exchange(await read(req)));
       if(route==='POST /auth/refresh'){const data=store.refresh((await read(req)).refresh);if(data.invalid)fail(401,'auth','Your session expired. Sign in again.');return send(200,data);}
       const bearer=req.headers.authorization?.match(/^Bearer ([A-Za-z0-9_-]{43})$/)?.[1],user=store.authenticate(bearer);
+      // Tolby while your PC is off: Premium only, opt-in, read-only jobs (server/tolby-cloud.cjs).
+      if(route.startsWith('POST /v1/tolby/')||route.startsWith('GET /v1/tolby/')){
+        if(!tolbyCloud)fail(404,'route','Not found.');
+        const premium=user.plan==='premium'&&user.paid_until>store.now();
+        if(route==='POST /v1/tolby/clear'){await read(req);return send(200,tolbyCloud.purge(user.id));}
+        if(!premium)fail(402,'premium','Tolby while your PC is off is part of Premium.');
+        if(route==='POST /v1/tolby/jobs'){const body=await read(req);return send(200,await tolbyCloud.setJobs(user.id,body?.jobs));}
+        if(route==='GET /v1/tolby/inbox')return send(200,{items:tolbyCloud.inbox(user.id),jobs:tolbyCloud.jobs(user.id).length});
+        if(route==='POST /v1/tolby/inbox/ack'){const body=await read(req);return send(200,tolbyCloud.ack(user.id,body?.ids));}
+      }
       if(route==='GET /v1/account'){
         const {costMicro,budgetMicro,...usage}=store.usage(user);
         // A payment-provider outage must not sign people out or hide their AI allowance.

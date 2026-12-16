@@ -40,9 +40,13 @@ async function main(){
   router.cache=new (require('./answer-cache.cjs').AnswerCache)();
   if(live&&(!billing.configured()||!auth.configured()||!router.planOffers().premium.cloudAvailable))throw new Error('Live billing requires Google sign-in and a configured Premium cloud route.');
   if(live&&['dailyRequests','periodRequests','maxInput','maxOutput','budgetMicro'].some(key=>store.plans.premium[key]!==DEFAULT_PLANS.premium[key]))throw new Error('The live Premium policy must match the verified launch offer.');
-  const server=createServer({store,auth,billing,router,stripe,webhookSecret,adminToken:process.env.TALBY_ADMIN_TOKEN,trustLoopbackProxy,previewBilling});
+  const {TolbyCloud}=require('./tolby-cloud.cjs');
+  // Cloud Tolby runs read-only page and price watches while a Premium PC is off. Briefs need an answer function wired to the router (left off until the Premium cloud route is configured).
+  const tolbyCloud=new TolbyCloud({db:store.db,now:store.now});store.tolbyCloud=tolbyCloud;
+  const tolbyTick=setInterval(()=>{tolbyCloud.tick(id=>{const u=store.user(id);return !!u&&u.plan==='premium'&&u.paid_until>store.now();}).catch(()=>{});},300000);tolbyTick.unref();
+  const server=createServer({store,auth,billing,router,stripe,webhookSecret,adminToken:process.env.TALBY_ADMIN_TOKEN,trustLoopbackProxy,previewBilling,tolbyCloud});
   server.listen(port,host,()=>console.log(JSON.stringify({event:'gateway_ready',port,accounts:!preview&&auth.configured(),billing:billing.configured(),previewBilling:!!preview,routes:routes.length,mode:live?'live':'test'})));
-  store.clean();const cleanup=setInterval(()=>{store.clean();usageRecorder?.clean();},3600000);cleanup.unref();
+  store.clean();const cleanup=setInterval(()=>{store.clean();tolbyCloud.clean();usageRecorder?.clean();},3600000);cleanup.unref();
   for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>{server.close(()=>{usageRecorder?.close();store.close();process.exit(0);});setTimeout(()=>process.exit(1),65000).unref();});
 }
 if(require.main===module)main().catch(e=>{console.error(e.message);process.exit(1);});
