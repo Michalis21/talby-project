@@ -432,7 +432,10 @@ internal static class TalbyDesktopHost {
         try{var e=AutomationElement.FromPoint(new System.Windows.Point(at.X,at.Y));if(e!=null&&e.Current.IsPassword)throw new Failure("password","Talby doesn't click in password fields.");}catch(Failure){throw;}catch{}
         Point back;bool had=GetCursorPos(out back);
         if(!SetCursorPos(at.X,at.Y))throw new Failure("pointer","Windows did not move the pointer.");
-        SideEffectStarted=true;mouse_event(0x0002,0,0,0,UIntPtr.Zero);mouse_event(0x0004,0,0,0,UIntPtr.Zero);
+        SideEffectStarted=true;
+        object rawHow;string how=request.TryGetValue("how",out rawHow)?rawHow as string:null;
+        if(how=="right"){mouse_event(0x0008,0,0,0,UIntPtr.Zero);mouse_event(0x0010,0,0,0,UIntPtr.Zero);}
+        else{mouse_event(0x0002,0,0,0,UIntPtr.Zero);mouse_event(0x0004,0,0,0,UIntPtr.Zero);if(how=="double"){Thread.Sleep(60);mouse_event(0x0002,0,0,0,UIntPtr.Zero);mouse_event(0x0004,0,0,0,UIntPtr.Zero);}}
         Thread.Sleep(40);if(had)SetCursorPos(back.X,back.Y);
         return new {window=described,clicked=true};
     }

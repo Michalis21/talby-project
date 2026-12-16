@@ -1219,7 +1219,7 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       if(intent.op==='find'){runtime.set('executing','Looking for it…');
         const {window:w,items}=await desktopBridge.listFront({talbyPid:process.pid,signal});
         const app=require('./core/window-control.cjs').labelFor(w.app)||w.app||'this app';
-        signal.throwIfAborted();checkPermission?.();hideNumbers();const picks=controlGuide.matches(items,intent.query);
+        signal.throwIfAborted();checkPermission?.();hideNumbers();const near=intent.near?controlGuide.neighbor(items,intent.query,intent.near):null,picks=intent.near?(near?[near]:[]):controlGuide.matches(items,intent.query);
         if(!picks.length)return {message:`I couldn’t find “${intent.query}” among the controls ${app} shares with Windows. Say “show numbers” to see everything you can click there.`,kind:'window',evidence:{state:'unchanged',method:'uia-read'}};
         await showNumbers(w,picks,{highlight:true,signal});
         const list=picks.map((p,i)=>`${i+1}. ${p.name||'Unnamed'} (${p.kind.replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase()})`).join('\n');
@@ -1244,7 +1244,7 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
     if(intent.type==='click'){
       if(!desktopBridge||process.platform!=='win32')throw Object.assign(new Error('Clicking needs Talby on Windows.'),{notStarted:true});
       checkPermission?.();signal.throwIfAborted();runtime.set('executing',`Clicking “${intent.name}”…`);
-      let r;try{r=await desktopBridge.clickFront(intent.name,{pick:intent.pick,talbyPid:process.pid,signal});}
+      let r;try{if(intent.how)throw Object.assign(new Error('not_found'),{code:'not_found'});r=await desktopBridge.clickFront(intent.name,{pick:intent.pick,talbyPid:process.pid,signal});}
       catch(error){if(!/not_found|couldn't find/i.test(error.message))throw error;
         // The app doesn't name that control for Windows: read the window's own pixels on this PC and click the words (goal S8).
         runtime.set('executing',`Looking for “${intent.name}” on screen…`);
@@ -1252,7 +1252,7 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
         catch(sightError){if(signal.aborted||sightError.cancelled)throw sightError;if(sightError.code==='not_found'||sightError.notStarted)throw Object.assign(new Error(`I couldn’t find “${intent.name}” in the app in front, by name or on screen. Say it exactly as it’s written.`),{notStarted:true,seen:sightError.seen,frontApp:sightError.frontApp,pictureSize:sightError.pictureSize});throw sightError;}}
       if(r.sight){const app=require('./core/window-control.cjs').labelFor(r.window?.app||'')||'the app in front';
         if(r.choices)return {message:`“${intent.name}” appears ${r.total} times in ${app}:\n${r.choices.map((c,i)=>`${i+1}. ${c.name}`).join('\n')}\n\nSay “click ${intent.name} 2” to choose one. Nothing was clicked.`,kind:'window',evidence:{state:'unchanged',method:'ocr-read'}};
-        return {message:`Clicked “${r.clicked}” in ${app}. This app doesn’t name its buttons for Windows, so I found the words on screen. The picture was read on this PC and deleted.`,kind:'window',evidence:{state:'handoff',method:'ocr-click'}};}
+        return {message:`${intent.how==='right'?'Right-clicked':intent.how==='double'?'Double-clicked':'Clicked'} “${r.clicked}” in ${app}. ${intent.how?'I found the words on screen':'This app doesn’t name its buttons for Windows, so I found the words on screen'}. The picture was read on this PC and deleted.`,kind:'window',evidence:{state:'handoff',method:'ocr-click'}};}
       const app=require('./core/window-control.cjs').labelFor(r.window?.app||'')||'the app in front';
       if(r.choices)return {message:`${r.total} controls in ${app} are called “${intent.name}”:\n${r.choices.map((c,i)=>`${i+1}. ${c.name} (${c.kind.replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase()})`).join('\n')}\n\nSay “click ${intent.name} 2” to choose one. Nothing was clicked.`,kind:'window',evidence:{state:'unchanged',method:'uia-read'}};
       return {message:`Clicked “${r.clicked}” in ${app}.${r.state?` It’s now ${r.state.toLowerCase()}.`:''}`,kind:'window',evidence:r.verified?{state:'verified',method:'uia-read-back'}:{state:'handoff',method:'uia-invoke'}};
@@ -1990,7 +1990,7 @@ async function captureWindowFile(window){
 }
 async function clickBySightFront(intent,signal){
   const {clickBySight}=require('./core/click-by-sight.cjs'),{windowsOcr}=require('./core/screen-text.cjs'),{handleOf}=require('./core/screenshots.cjs');
-  return clickBySight(intent.name,{pick:intent.pick,signal,talbyPid:process.pid,
+  return clickBySight(intent.name,{pick:intent.pick,how:intent.how,signal,talbyPid:process.pid,
     front:()=>desktopBridge.foregroundWindow({signal}),
     capture:window=>captureWindowFile(window),
     ocr:async(file,{signal:s})=>{const {results:[one]=[]}=await windowsOcr([file],{signal:s,words:true});if(!one?.ok)throw Object.assign(new Error('Windows could not read this window.'),{notStarted:true});return one;},
@@ -2871,6 +2871,16 @@ app.whenReady().then(async()=>{
           finally{try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}}
           report.observations.push({feature:'click-by-sight',reply:reply.slice(0,200),app:front});
           assert('“Click Archive now” on words that are only pixels in Notepad: Windows OCR finds them and the click lands (CAT-A252) · '+front+' · '+reply.slice(0,420),/^Clicked “Archive now”/.test(reply));}
+        // Double-click by name (CAT-A282): the helper double-clicks the found word; Notepad selects exactly that word, read back with Ctrl+C.
+        if(systemHost?.available&&desktopBridge){let reply='',picked='';
+          try{await command('Open Notepad and type alpha zebrafish gamma');await new Promise(r=>setTimeout(r,2500));
+            try{await command('Double click zebrafish');reply=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';}catch(error){reply='ERROR '+error.message;}
+            await new Promise(r=>setTimeout(r,500));
+            const target=(await systemHost.call({action:'foreground'},{timeout:2000}))?.window;
+            if(target&&/notepad/i.test(target.app||''))picked=await copySelection(target);}
+          finally{try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}}
+          report.observations.push({feature:'double-click',reply:reply.slice(0,200),picked:picked.slice(0,40)});
+          assert('“Double click zebrafish” double-clicks the word in the real Notepad and exactly that word ends up selected, read back with Ctrl+C (CAT-A282) · '+reply.slice(0,120)+' · selected “'+picked.trim()+'”',/^Double-clicked “zebrafish”/.test(reply)&&picked.trim()==='zebrafish');}
         // Signature feature (CAT-A253): Screen memory reads only words, keeps them in memory, finds them later, and forgets on request.
         if(systemHost?.available&&desktopBridge){let found='',gone='',off='',on='',recap='';
           try{await command('Turn on screen memory');on=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
@@ -2914,7 +2924,10 @@ app.whenReady().then(async()=>{
           assert('“Tell me when this window says file” watches the window in front on this PC and speaks up when it reads it (CAT-A275) · '+startMsg.slice(0,60),/^Watching /.test(startMsg)&&watchEvents.found>foundBefore);screenWatch?.stop('stopped',true);
           // Pointing phrasings (CAT-A276): “Point at File” goes to the on-screen finder, never to the AI.
           {let said='';try{await command('Point at File');}catch(e){said=String(e?.message||e);}said=said||currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
-            assert('“Point at File” routes to the on-screen finder, not the AI (CAT-A276) · '+said.slice(0,80),/Here it is in|Here’s where to look|couldn’t find|Enable Window access|Looking for it/.test(said));await command('Hide numbers').catch(()=>{});}
+            assert('“Point at File” routes to the on-screen finder, not the AI (CAT-A276) · '+said.slice(0,80),/Here it is in|Here’s where to look|couldn’t find|Enable Window access|Looking for it/.test(said));await command('Hide numbers').catch(()=>{});
+            // Next to (CAT-A277): the control beside a named one is found by position, highlight only.
+            let near='';try{await command('Show me the menu next to File');}catch(e){near=String(e?.message||e);}near=near||currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+            assert('“Show me the menu next to File” finds the control beside it by position, or says so, without the AI (CAT-A277) · '+near.slice(0,80),/Here it is in|Here’s where to look|couldn’t find|Enable Window access/.test(near));await command('Hide numbers').catch(()=>{});}
         }
         {await command('Open Notepad');await new Promise(r=>setTimeout(r,2500));await command('Press Control S');const saved=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';await new Promise(r=>setTimeout(r,500));
           await command('Press Escape').catch(()=>{});await new Promise(r=>setTimeout(r,500));await command('Close Notepad').catch(()=>{});
@@ -2939,7 +2952,7 @@ app.whenReady().then(async()=>{
             routed.folder==='files:mkdir'&&routed.find==='files:search'&&routed.restart==='plan:window+app'&&routed.install==='address'&&routed.email==='ai'&&routed.split==='clarify'&&routed.start==='start-menu'&&routed.cpu==='system'&&routed.monitor==='clarify'&&routed.landlord==='ai'&&routed.newline==='keys'&&routed.typoTimer==='timer'&&routed.typoApp==='app');
           if(systemHost?.available){assert('“Open the Start menu” sends one Windows key press on the real desktop, and “Restart Notepad” closes the real Notepad and opens it again (CAT-A268) · '+started.slice(0,60)+' | alive '+alive+' | '+restartReply.slice(-300).replace(/\n/g,' '),/^Opened the Start menu/.test(started)&&alive);console.log('RESTART-FLOW alive='+alive+' :: '+restartReply.slice(-600));report.observations.push({feature:'restart-app',alive,flow:restartReply.slice(-420)});}}
         // News glance (CAT-A280): the real parser, executor and network path. Either live headlines or the honest offline message.
-        {await command('What is the latest news on Microsoft');const news=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+        {let thrown='';try{await command('What is the latest news on Microsoft');}catch(error){thrown=String(error?.message||error);}const news=thrown||currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
           report.observations.push({feature:'news',live:/^\*\*Latest on Microsoft\*\* \(Google News/.test(news),reply:news.slice(0,160)});
           assert('“What is the latest news on Microsoft” returns cited Google News headlines, or says plainly it could not reach the news service (never a refusal or an AI guess) (CAT-A280) · '+news.slice(0,120).replace(/\n/g,' '),/^\*\*Latest on Microsoft\*\* \(Google News, \d+ stor(?:y|ies)\)/.test(news)||/reach Google News|no recent stories|internet|offline|network/i.test(news));}
         // Week recap and email glance (CAT-A263, A264): the real parser, handlers and secure store with no mailbox connected.

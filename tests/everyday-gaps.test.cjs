@@ -136,3 +136,21 @@ test('deleting a file is never silent; muting a tab explains Chrome; "file named
   assert.match(interpretRequest('mute this tab').message,/Mute site/);
   assert.equal(interpretRequest('move the file named taxes to documents').name,'taxes');
 });
+test('"check the box" clicks a checkbox; "type X in the first field" explains instead of typing the sentence',()=>{
+  assert.deepEqual(interpretRequest('check the box'),{type:'click',name:'checkbox'});
+  assert.deepEqual(interpretRequest('tick the second checkbox'),{type:'click',name:'checkbox',pick:2});
+  const r=interpretRequest('type my name in the first field');assert.equal(r.type,'clarify');assert.match(r.message,/Click the field first/);
+  assert.equal(interpretRequest('type hello world').text,'hello world');
+});
+test('right-click and double-click by name reach the sight click with how',async()=>{
+  assert.deepEqual(interpretRequest('double click Archive now'),{type:'click',name:'archive now',how:'double'});
+  assert.deepEqual(interpretRequest('right click the second item'),{type:'click',name:'item',how:'right',pick:2});
+  assert.equal(validateAction({type:'click',name:'Save',how:'right'}).how,'right');
+  assert.throws(()=>validateAction({type:'click',name:'Save',how:'middle'}));
+  const {clickBySight}=require('../src/core/click-by-sight.cjs');let seen;
+  const win={handle:'1F',bounds:{x:0,y:0,width:100,height:100},app:'notepad',pid:5};
+  const r=await clickBySight('Archive now',{how:'double',front:async()=>win,capture:async()=>({file:'x',cleanup:async()=>{}}),
+    ocr:async()=>({width:100,height:100,lines:[{text:'Archive now',words:[{text:'Archive',x:10,y:10,width:20,height:10},{text:'now',x:32,y:10,width:15,height:10}]}]}),
+    click:async p=>{seen=p;return {window:win};}});
+  assert.equal(seen.how,'double');assert.equal(r.sight,true);
+});
