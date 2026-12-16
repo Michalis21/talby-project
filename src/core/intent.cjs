@@ -290,7 +290,7 @@ function parseIntentOnce(raw) {
   if(/^(?:start|begin|turn on|enable|use|open|switch to|go to|change to|switch into)?\s*(?:the )?(?:voice )?(?:dictation|dictating|dictate)(?: mode)?(?: now| please)?$|^(?:switch|change|go) (?:to )?(?:the )?(?:voice )?(?:dictation|typing by voice)(?: mode)?$|^(?:περασε|αλλαξε|γυρνα) σε (?:λειτουργια )?υπαγορευσης$|^(?:how (?:do|can) i|can i|i want to) (?:dictate|use dictation|type with my voice|start dictation)(?:\s.*)?$|^(?:type|write) (?:with|using) my voice$/.test(subject.replace(/[.!?]+$/,'')))
     return {type:'help',topic:'dictation'};
   // Talby is always in command mode in its own window; saying so is quicker than a mode switch.
-  if(/^(?:switch|change|go|get) (?:back )?(?:to|into) (?:the )?(?:command|commands|normal|assistant|talking)(?: mode)?$|^(?:stop|exit|leave|end) (?:the )?dictation(?: mode)?$/.test(subject.replace(/[.!]+$/,"")))
+  if(/^(?:switch|change|go|get) (?:back )?(?:to|into) (?:the )?(?:command|commands|normal|assistant|talking)(?: mode)?$|^(?:stop|exit|leave|end) (?:the )?dictation(?: mode)?$|^(?:stop dictating|done dictating|i(?:'| a)?m done dictating)$/.test(subject.replace(/[.!]+$/,"")))
     return {type:'help',topic:'command-mode'};
   // Lost and found (innovation 5): files Windows saw opened, and what the person asked Talby, by time.
   {const lost=require('./lost-found.cjs').parseLostFound(clean);if(lost)return lost;}
