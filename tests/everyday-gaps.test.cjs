@@ -126,3 +126,8 @@ test('monitor moves and "what is using my CPU" are answered, not refused',()=>{
   for(const t of ['move this to my second monitor','move chrome to the other screen']){const r=interpretRequest(t);assert.equal(r.type,'clarify',t);assert.match(r.message,/Win \+ Shift/);}
   for(const t of ["what's using my cpu",'which app uses the most memory','what is eating my ram'])assert.deepEqual(interpretRequest(t),{type:'system',control:'health'},t);
 });
+test('focus mode and focus timer start a focus session, not a window switch',()=>{
+  assert.deepEqual(interpretRequest('set focus mode for 25 minutes'),{type:'timer',seconds:1500,label:'Focus session'});
+  assert.deepEqual(interpretRequest('focus timer 45 minutes'),{type:'timer',seconds:2700,label:'Focus session'});
+  assert.equal(interpretRequest('focus chrome').type,'window');
+});
