@@ -18,6 +18,9 @@ const G={
  'media':['Pause the music','pause','play','resume the music','next song','skip this track','previous track','stop the music'],
  'browser':['Go to youtube.com','open youtube','new tab','close this tab','go back','refresh the page','reload','open a new window'],
  'bright':['Make the screen brighter','brightness up','dim the screen','set brightness to 50','turn on night light'],
+ 'text':['Type hello world','type in hello world','write hello world','dictate hello','clear the field','delete that word','new line','select all and delete'],
+ 'files':['Open my downloads folder','show my downloads','open the documents folder','open file explorer','empty the recycle bin','find my resume'],
+ 'switch':['Switch to Notepad','go to notepad','bring up notepad','alt tab','switch windows','show the desktop','what apps are open'],
  'recover':['Undo that','stop','cancel that','never mind','do that again','repeat that','what did you hear'],
 };
 function classify(r){if(!r||r.err)return 'error';if(['local','deterministic','control','workflow'].includes(r.route))return 'on-pc';if(r.route==='clarification')return 'asks';if(r.route==='answer')return 'ai';return String(r.route||'other');}
