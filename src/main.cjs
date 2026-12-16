@@ -1431,7 +1431,9 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       windowsFor:async name=>{if(!systemHost?.available)return null;const want=processesFor(name);
         // If Windows is slow to list its windows, match the window by its title instead of failing the capture.
         let windows=[];try{({windows=[]}=await systemHost.call({action:'apps'},{signal,timeout:3000}));}catch(error){if(error.cancelled)throw error;return null;}return windows.filter(w=>w.pid!==process.pid&&want.processes.includes(String(w.app).toLowerCase())).map(w=>({handle:w.handle,label:want.label,width:w.width,height:w.height}));}});}
-    if(intent.type==='window'){if(!systemHost)throw new Error('App window control is unavailable.');runtime.set('executing',intent.op==='list'?'Checking your open apps…':'Updating the app window…');return runWindowAction(intent,{host:systemHost,signal,remembered:rememberedWindow(signal),talbyPid:process.pid});}
+    if(intent.type==='window'){if(!systemHost)throw new Error('App window control is unavailable.');runtime.set('executing',intent.op==='list'?'Checking your open apps…':'Updating the app window…');const done=await runWindowAction(intent,{host:systemHost,signal,remembered:rememberedWindow(signal),talbyPid:process.pid});
+      // Windows changed: an app look taken earlier in a multi-step plan (“restart Notepad”) is stale now.
+      if(intent.op!=='list')windowsApps?.noteWindowChange?.();return done;}
     throw new Error('Unsupported local action.');
 }
 async function chooseTextFile(signal){
@@ -2831,7 +2833,7 @@ app.whenReady().then(async()=>{
           report.observations.push({feature:'everyday-gaps',routed,started:started.slice(0,100),alive});
           assert('Everyday phrasings route to real actions: “new folder on the desktop called …” → files:mkdir, “find files named …” → files:search, “Restart Chrome” → close+open plan, “Install VLC” → Store search, “Email Anna about …” → drafting, “Chrome and Notepad side by side” → split, “Press the Windows key” → start-menu (CAT-A268) · '+JSON.stringify(routed),
             routed.folder==='files:mkdir'&&routed.find==='files:search'&&routed.restart==='plan:window+app'&&routed.install==='address'&&routed.email==='ai'&&routed.split==='clarify'&&routed.start==='start-menu');
-          if(systemHost?.available){assert('“Open the Start menu” sends one Windows key press on the real desktop and says so (CAT-A268) · '+started.slice(0,60),/^Opened the Start menu/.test(started));console.log('RESTART-FLOW alive='+alive+' :: '+restartReply.slice(-600));report.observations.push({feature:'restart-app',alive,flow:restartReply.slice(-420)});}}
+          if(systemHost?.available){assert('“Open the Start menu” sends one Windows key press on the real desktop, and “Restart Notepad” closes the real Notepad and opens it again (CAT-A268) · '+started.slice(0,60)+' | alive '+alive+' | '+restartReply.slice(-300).replace(/\n/g,' '),/^Opened the Start menu/.test(started)&&alive);console.log('RESTART-FLOW alive='+alive+' :: '+restartReply.slice(-600));report.observations.push({feature:'restart-app',alive,flow:restartReply.slice(-420)});}}
         // Week recap and email glance (CAT-A263, A264): the real parser, handlers and secure store with no mailbox connected.
         {await command('How was my week?');const week=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
           await command('Any unread email?');const noMail=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
