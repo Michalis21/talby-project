@@ -86,7 +86,7 @@ function parseTypeCommand(raw){
   const s=raw.trim().replace(/^(?:please |can you |could you )/i,'').replace(/ please$/i,'');
   // "Write dear John comma": a short dictated line with spoken punctuation is typed, not drafted.
   {const w=/^write ([\s\S]{1,200})$/i.exec(s);if(w&&SPOKEN_PUNCT.test(w[1])){SPOKEN_PUNCT.lastIndex=0;return {type:'keys',text:spokenPunctuation(w[1]),repeat:1};}SPOKEN_PUNCT.lastIndex=0;}
-  const m=/^(?:type|type out|type in|write out|enter the text) (?!of\b|a (?:letter|message|email|note|reply|story|poem)\b|an? (?:email|essay)\b|something\b|faster\b|slower\b)([\s\S]{1,2000})$/i.exec(s);if(!m)return null;
+  const m=/^(?:type|type out|type in|write out|enter the text|dictate) (?!of\b|a (?:letter|message|email|note|reply|story|poem)\b|an? (?:email|essay)\b|something\b|faster\b|slower\b)([\s\S]{1,2000})$/i.exec(s);if(!m)return null;
   let text=m[1].trim();
   const quoted=/^["“](.+)["”]$/s.exec(text);if(quoted)text=quoted[1];else text=text.replace(/[.!]$/,'');
   if(!text||/^(?:it|this|that|here|for me)$/i.test(text))return null;
