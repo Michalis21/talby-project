@@ -1,26 +1,26 @@
 # Talby release-readiness master register
 
-Single source of truth for release readiness. Re-scored 16 December 2026 against teach. The CSV next to this file holds the same rows for sorting.
+Single source of truth for release readiness. Re-scored 16 December 2026 against A254 verified. The CSV next to this file holds the same rows for sorting.
 
-**401 items.** Verified: 273, Implemented: 84, In progress: 6, Not started: 5, Blocked: 33.
+**401 items.** Verified: 274, Implemented: 83, In progress: 6, Not started: 5, Blocked: 33.
 
 **Readiness score:** 83% overall, 88% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 27, of which Blocked 9 (owner or guardian actions).
 
-**Proven (Verified only):** 68% (273 of 401) overall, 79% (102 of 129) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 75% (273 of 366) overall, 86% (102 of 118) for P0.
+**Proven (Verified only):** 68% (274 of 401) overall, 79% (102 of 129) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 75% (274 of 366) overall, 86% (102 of 118) for P0.
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
 | P0 | 102 | 15 | 3 | 0 | 9 |
-| P1 | 135 | 49 | 3 | 2 | 5 |
+| P1 | 136 | 48 | 3 | 2 | 5 |
 | P2 | 36 | 20 | 0 | 3 | 19 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
 
 Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.
 
-## Changes in this re-score (teach)
+## Changes in this re-score (A254 verified)
 
-- CAT-A254: new → Implemented
+- CAT-A254: Implemented → Verified
 
 ## Next steps (handoff, 8 Dec 2026)
 
@@ -815,4 +815,4 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
-| CAT-A254 | Open the apps, websites or timers you want once, then say "Save what I just did as my focus time": Talby keeps what it just did for you (last 10 minutes, up to 6, only apps, websites and timers, held in memory until you ask) as a named Quicker Action, reads it back before saying it is saved, and saying the name runs it all | P1 | Implemented | src/core/teach.cjs, main.cjs recentActions; tests/teach.test.cjs |  | Windows smoke: Open Notepad, save as a named action, it resolves by name (CAT-A254) | Medium |
+| CAT-A254 | Open the apps, websites or timers you want once, then say "Save what I just did as my focus time": Talby keeps what it just did for you (last 10 minutes, up to 6, only apps, websites and timers, held in memory until you ask) as a named Quicker Action, reads it back before saying it is saved, and saying the name runs it all | P1 | Verified | Real app on a fresh Windows profile (native-smoke): after real actions, "Save what I just did as zebra focus time" saved a named Quicker Action (timers and Notepad) that resolved by name from personal memory. |  | Windows smoke: Open Notepad, save as a named action, it resolves by name (CAT-A254) | Medium |
