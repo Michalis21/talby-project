@@ -100,7 +100,7 @@ function parseKeyCommand(input){
   // Scrolling
   // Greek is kept for the advertised example only: "κύλισε προς τα κάτω".
   if((m=s.match(/^(?:κυλισε|κυλησε)(?: (?:προς τα|πιο))? (κατω|πανω)$/)))return {type:'keys',scroll:m[1]==='κατω'?'down':'up',repeat:3};
-  if((m=s.match(/^scroll(?: the page| this page| it)? (up|down)(?: (a (?:bit|little)|a lot|more|(\d{1,2}) times))?$/))){
+  if((m=s.match(/^(?:scroll|go)(?: the page| this page| it)? (up|down)(?: (a (?:bit|little)|a lot|more|(\d{1,2}) times))?$/))){
     const amount=m[2]?/bit|little/.test(m[2])?1:/lot/.test(m[2])?10:m[3]?Math.min(Number(m[3]),MAX_REPEAT):3:3;
     return {type:'keys',scroll:m[1],repeat:amount};
   }
