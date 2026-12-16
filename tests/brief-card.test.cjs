@@ -24,3 +24,9 @@ test('a refusal that names the closest working commands becomes one-tap chips',(
   assert.equal(JSON.stringify(chips.map(c=>c.say)),JSON.stringify(['Show my desktop','Take a screenshot']));
   assert.equal(card.tryChips('Anything else').length,0);
 });
+test('an email line in the brief adds a one-tap “Who emailed?” and “Not useful” always stays',()=>{
+  const c=load(),parse=require('../src/core/intent.cjs').parseIntent;
+  const chips=c.chipsFor('Tolby’s morning brief for Monday.\n• Follow-up: call mum\n• Email: 3 unread emails, newest from Ann.\n• Tasks: 1 open');
+  assert.equal(chips.length,4);assert.equal(chips.some(x=>x.label==='Who emailed?'),true);assert.equal(chips.at(-1).label,'Not useful');
+  const mail=chips.find(x=>x.label==='Who emailed?');assert.ok(parse(mail.say).type!=='ai',mail.say+' should be understood');
+});

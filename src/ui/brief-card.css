@@ -65,3 +65,4 @@ body.nocturne-app .app-notice[data-tone=tolby] #app-notice-secondary { backgroun
 .shore-log-list small { display: block; margin-top: 2px; color: var(--shore-text-2, #4b5852); }
 .shore-log footer { margin-top: 8px; color: var(--shore-text-2, #4b5852); font-size: 12px; }
 @media (prefers-reduced-motion: reduce) { .shore-log { animation: none; } }
+.brief-chip[data-icon=mail] { --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1.8' y='3.5' width='12.4' height='9' rx='2' fill='none' stroke='black' stroke-width='1.6'/%3E%3Cpath d='M2.5 4.8L8 9l5.5-4.2' fill='none' stroke='black' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E"); }
