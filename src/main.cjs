@@ -225,12 +225,17 @@ async function syncTolbyCloud({force=false}={}){
 function syncCloudTimer(){if(db.settings.tolbyCloud&&!cloudTimer){cloudTimer=setInterval(()=>{syncTolbyCloud().catch(()=>{});},600000);cloudTimer.unref?.();setTimeout(()=>syncTolbyCloud().catch(()=>{}),15000).unref?.();}else if(!db.settings.tolbyCloud&&cloudTimer){clearInterval(cloudTimer);cloudTimer=null;}}
 function cleanRoutineRuns(value){const out={};if(!value||typeof value!=='object'||Array.isArray(value))return out;for(const [name,list] of Object.entries(value).slice(0,20)){if(typeof name==='string'&&name.length>=3&&name.length<=60&&Array.isArray(list))out[name]=list.filter(Number.isFinite).slice(-20);}return out;}
 function noteRoutineRun(name){try{const runs=cleanRoutineRuns(db.settings.routineRuns);runs[name]=[...(runs[name]||[]),Date.now()].slice(-20);persistField('settings',{...db.settings,routineRuns:runs});shoreAdd('ran','You started “'+name+'”.','You said its name.');tolbyCache=null;momentsCache=null;}catch{}}
+let mailCache=null;
+// Unread glance for the brief: only when email is connected, at most every 5 minutes, 5 s limit, never fails the brief.
+async function tolbyMail(signal){if(mailCache&&Date.now()-mailCache.at<300000)return mailCache.value;const saved=JSON.parse(await mailStore().read()||'null');if(!saved?.address)return null;
+  const value=await require('./core/imap-mail.cjs').unread({address:saved.address,password:saved.password,limit:3,timeoutMs:5000});mailCache={at:Date.now(),value};return value;}
 async function tolbySignals(signal){
   const now=new Date();let events=[],calendarConnected=false,disk=null,downloads=null;
   try{const url=await calendarStore().read();if(url){calendarConnected=true;const text=calendarCache?.url===url&&Date.now()-calendarCache.at<120000?calendarCache.text:await fetchCalendarFeed(url,{fetch:(u,o)=>net.fetch(u,o),signal:AbortSignal.any([signal,AbortSignal.timeout(4000)])});calendarCache={url,text,at:Date.now()};events=calendarEventsBetween(parseICS(text),now.getTime()-3600000,now.getTime()+48*3600000);}}catch{}
   try{disk=await require('./core/system-controls.cjs').readDiskSpace();}catch{}
   try{const dir=app.getPath('downloads'),names=(await fs.promises.readdir(dir)).slice(0,400);downloads=[];for(const name of names){if(!/\.(?:exe|msi|msix|msixbundle|appx|iso|dmg)$/i.test(name))continue;try{const st=await fs.promises.stat(path.join(dir,name));if(st.isFile())downloads.push({name,size:st.size,mtimeMs:st.mtimeMs});}catch{}}}catch{}
-  return {now,tasks:db.tasks,reminders:db.reminders,events,disk,downloads,calendarConnected,routineRuns:db.settings.routineRuns};
+  let mail=null;try{mail=await tolbyMail(signal);}catch{}
+  return {now,tasks:db.tasks,reminders:db.reminders,events,disk,downloads,calendarConnected,mail,routineRuns:db.settings.routineRuns};
 }
 // Tolby as a scheduled agent (core/tolby-agent.cjs): follow-ups from your own words, and the
 // morning brief / evening wrap, run on demand or from a routine in the schedule list.
@@ -244,7 +249,7 @@ async function runTolbyRoutine(kind,{late=0,signal=AbortSignal.timeout(10000)}={
   const promises=findings.filter(f=>/^promise:/.test(f.id)),others=findings.filter(f=>!/^promise:/.test(f.id));
   const allMessages=db.chats.slice(0,30).flatMap(c=>c.messages||[]);
   const since=Number(db.settings.tolbyLastBrief)||Date.now()-DAY_MS;
-  const text=agent.composeBrief({kind,now:signals.now,tasks:db.tasks,reminders:db.reminders,timers:db.timers,events:signals.events,calendarConnected:signals.calendarConnected,findings:others,promises,changes:agent.watchChanges(allMessages,{since,now:Date.now()}),late});
+  const text=agent.composeBrief({kind,now:signals.now,tasks:db.tasks,reminders:db.reminders,timers:db.timers,events:signals.events,calendarConnected:signals.calendarConnected,findings:others,promises,changes:agent.watchChanges(allMessages,{since,now:Date.now()}),late,mail:signals.mail});
   persistField('settings',{...db.settings,tolbyLastBrief:Date.now()});
   // At “act with your OK”, follow-ups and meeting reminders can be added with “Tolby, do them”.
   if(level==='execute'){const r=tolby.report(findings,{level,dismissed:[...dismissed]});tolbyOffer={at:Date.now(),level,steps:r.steps,shown:r.shown};}

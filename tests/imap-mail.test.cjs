@@ -41,3 +41,9 @@ test('email phrases route to the glance and never to the generic mail gap',()=>{
   assert.equal(parseIntent('Write an email to my boss').topic,undefined);
   assert.ok(['local','deterministic','control','workflow'].includes(previewRoute('Any unread email?',{messages:[],now:200000}).route));
 });
+test('the morning brief mentions unread email only when there is some, and says what it read',()=>{
+  const {composeBrief}=require('../src/core/tolby-agent.cjs'),now=new Date(2026,11,16,7,30);
+  const withMail=composeBrief({kind:'brief',now,mail:{count:4,items:[{from:'Ana'},{from:'Bo'},{from:'Ana'}]}});
+  assert.match(withMail,/• Email: 4 unread emails, newest from Ana, Bo\./);assert.match(withMail,/the senders of your unread email/);
+  assert.ok(!/Email:/.test(composeBrief({kind:'brief',now,mail:{count:0,items:[]}})));assert.ok(!/Email:/.test(composeBrief({kind:'brief',now})));
+});

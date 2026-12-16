@@ -126,7 +126,7 @@ function oneThing({kind,now,overdue,dueToday,todays,findings,promises}){
 }
 
 // The brief or wrap text. late: ms the routine ran after its time (Talby was closed).
-function composeBrief({kind='brief',now=new Date(),tasks=[],reminders=[],timers=[],events=[],calendarConnected=false,findings=[],promises=[],changes=[],late=0}={}){
+function composeBrief({kind='brief',now=new Date(),tasks=[],reminders=[],timers=[],events=[],calendarConnected=false,findings=[],promises=[],changes=[],late=0,mail=null}={}){
   const today=isoDay(now),tomorrowDate=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1),tomorrow=isoDay(tomorrowDate),t=now.getTime();
   const open=(Array.isArray(tasks)?tasks:[]).filter(x=>x&&!x.done&&typeof x.title==='string');
   const overdue=open.filter(x=>x.due&&x.due<today),dueToday=open.filter(x=>x.due===today),dueTomorrow=open.filter(x=>x.due===tomorrow);
@@ -137,6 +137,7 @@ function composeBrief({kind='brief',now=new Date(),tasks=[],reminders=[],timers=
   const lateNote=late>15*60000?' (late: Talby wasn’t running at '+clock(t-late)+')':'';
   if(kind==='brief'){
     lines.push('Tolby’s morning brief for '+date+lateNote+'.');
+    if(mail&&mail.count>0)lines.push('• Email: '+plural(mail.count,'unread email')+(mail.items?.length?', newest from '+[...new Set(mail.items.slice(0,3).map(i=>i.from))].join(', '):'')+'. Say “Any unread email?” for subjects.');
     const left=todays.filter(e=>e.allDay||e.start>t-30*60000);
     if(left.length)lines.push('• Calendar: '+plural(left.length,'event')+(left.find(e=>!e.allDay)?', first “'+clip(left.find(e=>!e.allDay).title,40)+'” at '+clock(left.find(e=>!e.allDay).start):'')+'.');
     else if(calendarConnected)lines.push('• Calendar: nothing else today.');
@@ -162,7 +163,7 @@ function composeBrief({kind='brief',now=new Date(),tasks=[],reminders=[],timers=
   if(lines.length===1)lines.push(kind==='brief'?'Nothing needs you yet. Enjoy the quiet start.':'Nothing is left hanging. Good night.');
   else if(first&&kind==='brief')lines.push('If you do one thing first: '+first+'.');
   if(kind==='wrap'&&lines.length>1&&!/Good night\.$/.test(lines.at(-1)))lines.push('Good night.');
-  lines.push('Built on this PC from your tasks, reminders'+(calendarConnected?', calendar':'')+(changes.length?', page watches':'')+' and your words in Talby. Nothing was sent anywhere.');
+  lines.push('Built on this PC from your tasks, reminders'+(calendarConnected?', calendar':'')+(mail&&mail.count>0?', the senders of your unread email':'')+(changes.length?', page watches':'')+' and your words in Talby. Nothing was sent anywhere.');
   return lines.join('\n');
 }
 

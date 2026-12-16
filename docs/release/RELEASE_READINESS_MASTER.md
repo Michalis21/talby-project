@@ -1,6 +1,6 @@
 # Talby release-readiness master register
 
-Single source of truth for release readiness. Re-scored 16 December 2026 against A263. The CSV next to this file holds the same rows for sorting.
+Single source of truth for release readiness. Re-scored 16 December 2026 against A263 brief. The CSV next to this file holds the same rows for sorting.
 
 **410 items.** Verified: 277, Implemented: 89, In progress: 6, Not started: 5, Blocked: 33.
 
@@ -18,9 +18,8 @@ Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **C
 
 Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.
 
-## Changes in this re-score (A263)
+## Changes in this re-score (A263 brief)
 
-- CAT-A263: new → Implemented
 
 ## Next steps (handoff, 8 Dec 2026)
 
