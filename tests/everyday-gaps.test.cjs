@@ -108,3 +108,6 @@ test('browser tab and page shortcuts by name',()=>{
   assert.equal(combo('open a new tab in chrome'),'ctrl+t');
   assert.equal(interpretRequest('show my downloads').type,'known-folder');
 });
+test('"new line" while dictating presses Enter',()=>{
+  for(const t of ['new line','new paragraph','add a new line'])assert.deepEqual(interpretRequest(t),{type:'keys',combo:'enter',repeat:1},t);
+});
