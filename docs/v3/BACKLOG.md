@@ -138,3 +138,4 @@ Skydive streams the screen to a cloud; ChatGPT/Claude/Gemini have no screen memo
 - Receipts card designed (src/ui/receipts-card.js/css): timeline with green/amber proof chips; screenshot v3-report/receipts-card.png. Lost-and-found smoke made robust (no ^ anchor; a timer notice between steps no longer fails it).
 - Rehearse BUILT (CAT-A274 signature): 'Rehearse: ...' lists the steps from the action registry reviews, runs nothing; 'Go ahead' runs it. Smoke added. Next: rehearsal card design, S6 row update.
 - Email one-tap (CAT-A292): under 'Any unread email?' Tolby offers 'Reply to <sender> later' (reminder in 2 h, on this PC, nothing sent); unit + tour tested; screenshot tolby-mail-chips.png.
+- Screen watch BUILT (CAT-A275 signature): 'Tell me when this window says X' polls one window by OCR every 8 s on the PC; smoke added in the Ctrl+S Save dialog block.

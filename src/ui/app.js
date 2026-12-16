@@ -180,6 +180,20 @@ function updateMessageRow(row,message){
       row.text.after(card);row.text.classList.add('sr-only');row.receiptsCard=card;changed=true;
     }
   }
+  // Rehearse: the plan as numbered steps with a Go ahead button; nothing has run.
+  if(message.role==='assistant'&&message.status!=='streaming'&&!row.rehearseCard&&window.TalbyReceipts?.isRehearsal(message.text)){
+    const steps=window.TalbyReceipts.rehearsalSteps(message.text);
+    if(steps.length){
+      const card=document.createElement('div');card.className='rehearse-card';
+      const tag=document.createElement('div');tag.className='rh-tag';tag.textContent='Rehearsal · nothing has run';card.append(tag);
+      steps.forEach((st,i)=>{const line=document.createElement('div');line.className='rh-step';line.style.setProperty('--i',i);
+        const n=document.createElement('span');n.className='rh-n';n.textContent=st.n;n.setAttribute('aria-hidden','true');
+        const w=document.createElement('span');w.className='rh-what';w.textContent=st.op+': '+st.what;const sm=document.createElement('small');sm.textContent='Touches '+st.touches+' · '+st.undo;w.append(sm);
+        line.append(n,w);card.append(line);});
+      const go=document.createElement('div');go.className='rh-go';const b=document.createElement('button');b.type='button';b.textContent='Go ahead';b.onclick=()=>{send('Go ahead');};go.append(b);card.append(go);
+      row.text.after(card);row.rehearseCard=card;changed=true;
+    }
+  }
   // Ask the screen: say plainly what was read and that the picture is gone.
   if(message.role==='assistant'&&message.status!=='streaming'&&!row.readChip&&window.TalbyReceipts?.readChip(message.text)){
     const info=window.TalbyReceipts.readChip(message.text),chip=document.createElement('div');chip.className='read-chip';

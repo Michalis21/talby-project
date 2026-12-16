@@ -1,0 +1,24 @@
+const test=require('node:test'),assert=require('node:assert/strict');
+const {parseWatch,ScreenWatch,found}=require('../src/core/screen-watch.cjs');
+test('parses watch phrasings',()=>{
+  assert.deepEqual(parseWatch('Tell me when this window says Download complete'),{type:'help',topic:'screen-watch',op:'start',phrase:'download complete'});
+  assert.equal(parseWatch('Watch this window for "Build succeeded"').phrase,'build succeeded');
+  assert.equal(parseWatch('Tolby, let me know when my screen shows done').phrase,'done');
+  assert.equal(parseWatch('Stop watching').op,'stop');assert.equal(parseWatch('What are you watching?').op,'status');
+  for(const t of ['Tell me a joke','Tell me when it is 5 pm','Watch a movie'])assert.equal(parseWatch(t),null,t);
+});
+test('matches phrases despite OCR spacing and case',()=>{
+  assert.ok(found('Files:  DOWNLOAD   Complete (3 of 3)','download complete'));assert.ok(found('Exported OK','ok'));
+  assert.ok(!found('Downloading… 40%','download complete'));
+});
+test('finds, stops itself, and times out',async()=>{
+  let t=0,text='working',timers=[];const ev=[];
+  const w=new ScreenWatch({read:async()=>text,onFound:(p)=>ev.push('found:'+p),onEnd:r=>ev.push('end:'+r),now:()=>t,everyMs:10,maxMs:100,setTimer:(f)=>{timers.push(f);return 1;},clearTimer:()=>{}});
+  assert.ok(w.start('all done'));assert.equal(await w.tick(),'looking');text='All done!';assert.equal(await w.tick(),'found');assert.deepEqual(ev,['found:all done']);assert.equal(w.status(),null);
+  w.start('never');t=200;assert.equal(await w.tick(),'timeout');assert.equal(ev.at(-1),'end:timeout');
+});
+test('gives up when the window cannot be read, and one watch at a time',async()=>{
+  const ev=[];const w=new ScreenWatch({read:async()=>null,onEnd:r=>ev.push(r),setTimer:()=>1,clearTimer:()=>{}});
+  w.start('x1');for(let i=0;i<5;i++)await w.tick();assert.equal(ev.at(-1),'gone');
+  w.start('one');w.start('two');assert.equal(w.status().phrase,'two');
+});

@@ -17,3 +17,16 @@
 .read-chip{display:inline-flex;align-items:center;gap:7px;margin-top:8px;padding:5px 11px 5px 8px;border-radius:999px;background:#ffffffb8;border:1px solid #dfe3f0;font-size:10px;color:#4c5570}
 .read-chip svg{width:12px;height:12px;color:#2a9d6f}
 @media(forced-colors:active){.read-chip{border-color:CanvasText}}
+
+/* Rehearse: numbered plan with a Go ahead button; nothing has run */
+.rehearse-card{margin-top:10px;border-radius:16px;background:#ffffffc9;border:1px dashed #aab3d6;overflow:hidden;max-width:100%}
+.rehearse-card .rh-tag{display:flex;align-items:center;gap:8px;padding:9px 14px;font-size:10px;letter-spacing:.04em;text-transform:uppercase;color:#5b6490;background:#eef0fb}
+.rehearse-card .rh-tag:before{content:"";width:8px;height:8px;border-radius:50%;border:2px solid #7b86c4;animation:rh-pulse 2.4s ease-in-out infinite}
+.rehearse-card .rh-step{display:grid;grid-template-columns:24px 1fr;gap:10px;padding:11px 14px;border-top:1px solid #eceff7;animation:rc-in 260ms var(--ease,ease) both;animation-delay:calc(var(--i,0)*60ms)}
+.rehearse-card .rh-n{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:10px;background:#e5e8f6;color:#4a5488}
+.rehearse-card .rh-what{font-size:12px;color:#252a3e}.rehearse-card .rh-what small{display:block;margin-top:3px;font-size:10px;color:#7a8199;line-height:1.5}
+.rehearse-card .rh-go{display:flex;justify-content:flex-end;padding:10px 14px;border-top:1px solid #eceff7;background:#f7f8fe}
+.rehearse-card .rh-go button{background:#25263a;color:#fff;border-radius:999px;padding:8px 16px;font-size:11px}
+@keyframes rh-pulse{50%{opacity:.35;transform:scale(.8)}}
+@media(prefers-reduced-motion:reduce){.rehearse-card .rh-tag:before,.rehearse-card .rh-step{animation:none}}
+@media(forced-colors:active){.rehearse-card{border-color:CanvasText}.rehearse-card .rh-go button{border:1px solid CanvasText}}
