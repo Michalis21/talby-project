@@ -26,8 +26,10 @@ const plural=(n,one,many=one+'s')=>n+' '+(n===1?one:many);
 const INSTALLER=/\.(?:exe|msi|msix|msixbundle|appx|iso|dmg)$/i;
 // Kinds of step Tolby may prepare. Only reversible, local ones: a reminder can be undone
 // with "undo that" or "cancel all reminders".
-const PREPARABLE=Object.freeze(new Set(['reminder']));
+const PREPARABLE=Object.freeze(new Set(['reminder','carry']));
 
+// What “do them” will do, in plain words: reminders are added, open tasks due today or earlier move to tomorrow.
+function stepWords(steps){const r=steps.filter(x=>x.kind==='reminder').length,c=steps.some(x=>x.kind==='carry'),parts=[];if(r)parts.push('add '+(r===1?'that reminder':r+' reminders'));if(c)parts.push('move your open tasks that are due today or earlier to tomorrow');return parts.join(' and ');}
 function normalizeLevel(value){return LEVELS.includes(value)?value:DEFAULT_LEVEL;}
 
 // signals: {now, tasks, reminders, events (from ics eventsBetween: {title,start,end,allDay}),
@@ -43,7 +45,7 @@ function scan(signals={}){
   const overdue=tasks.filter(x=>x.due&&x.due<today).sort((a,b)=>String(a.due).localeCompare(String(b.due)));
   if(overdue.length)findings.push({id:'overdue',rank:1,
     text:plural(overdue.length,'task')+' '+(overdue.length===1?'is':'are')+' overdue, the oldest is “'+clip(overdue[0].title)+'” (due '+overdue[0].due+').',
-    why:'Your task list on this PC.',say:'Plan my day'});
+    why:'Your task list on this PC.',say:'Plan my day',step:{kind:'carry',request:'Move them to tomorrow'}});
 
   // 2. A meeting soon with no reminder near it.
   for(const e of events.filter(e=>e.start>t+15*MIN&&e.start<t+4*HOUR).slice(0,2)){
@@ -159,7 +161,7 @@ function report(findings,{level=DEFAULT_LEVEL,dismissed=[],calendarConnected=fal
     return line;
   });
   const head=brief?'Tolby noticed:':'Tolby noticed '+plural(shown.length,'thing')+':';
-  const tail=brief?'':steps.length?'\nSay “Tolby, do them” to add '+(steps.length===1?'that reminder':'those '+steps.length+' reminders')+', or “Tolby, do '+steps[0].n+'” for one. “Undo that” takes it back.':level==='observe'?'\nTolby is set to observe. Say “Let Tolby suggest” to get the words to act on each one.':'';
+  const tail=brief?'':steps.length?'\nSay “Tolby, do them” to '+stepWords(steps)+', or “Tolby, do '+steps[0].n+'” for one. “Undo that” takes it back.':level==='observe'?'\nTolby is set to observe. Say “Let Tolby suggest” to get the words to act on each one.':'';
   return {text:head+'\n'+lines.join('\n')+tail+(brief?'':'\nSay “Tolby, forget number 1” to stop seeing one.'),steps,shown};
 }
 
@@ -198,7 +200,7 @@ function pickSteps(offer,which,now=Date.now()){
   if(!offer||!Array.isArray(offer.steps)||now-offer.at>OFFER_TTL)return {error:'There’s nothing from Tolby waiting. Ask “What did I miss?” first.'};
   if(offer.level!=='execute')return {error:'Tolby is set to '+(offer.level==='suggest'?'suggest':'observe')+', so it doesn’t act. Say “Let Tolby act with my OK” first, or say the words it suggested.'};
   const steps=which==='all'?offer.steps:offer.steps.filter(s=>s.n===which);
-  if(!steps.length)return {error:which==='all'?'None of those can be done for you. Tolby only prepares reminders.':'Number '+which+' isn’t something Tolby can do for you. It only prepares reminders.'};
+  if(!steps.length)return {error:which==='all'?'None of those can be done for you. Tolby only prepares reminders and carrying tasks over.':'Number '+which+' isn’t something Tolby can do for you. It only prepares reminders and carrying tasks over.'};
   return {steps:steps.filter(s=>PREPARABLE.has(s.kind))};
 }
 

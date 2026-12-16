@@ -73,14 +73,14 @@ test('duplicates, stale undated tasks, a full disk and old installers',()=>{
   assert.deepEqual(tolby.scan({now,downloads:downloads.slice(0,2)}).filter(x=>x.id==='installers'),[]);
 });
 
-test('levels: off looks at nothing, suggest adds words, execute prepares only reminders',()=>{
+test('levels: off looks at nothing, suggest adds words, execute prepares only reminders and carrying tasks over',()=>{
   const findings=tolby.scan({now,tasks:[{title:'Old',due:'2026-12-01',done:false}],events:[{title:'Standup',start:t+2*H,end:t+3*H,allDay:false}],disk:{free:1e9,total:100e9}});
   assert.match(tolby.report(findings,{level:'off'}).text,/^Tolby is off/);
   const suggest=tolby.report(findings,{level:'suggest'});
   assert.match(suggest.text,/Say “Plan my day”/);assert.equal(suggest.steps.length,0);
   const execute=tolby.report(findings,{level:'execute'});
-  assert.equal(execute.steps.length,1);assert.equal(execute.steps[0].kind,'reminder');
-  assert.match(execute.text,/Say “Tolby, do them” to add that reminder/);
+  assert.equal(JSON.stringify(execute.steps.map(x=>x.kind).sort()),JSON.stringify(['carry','reminder']));
+  assert.match(execute.text,/Say “Tolby, do them” to add that reminder and move your open tasks that are due today or earlier to tomorrow/);
   for(const s of execute.steps)assert.ok(tolby.PREPARABLE.has(s.kind));
   assert.equal(tolby.normalizeLevel('root'),'observe');
 });
@@ -144,4 +144,13 @@ test('Tolby offers a taught routine around the time you usually start it, once a
   const ranToday={'focus time':[...runs['focus time'],new Date(2026,11,14,9,10).getTime()]};
   assert.equal(scan({now,tasks:[],reminders:[],events:[],routineRuns:ranToday}).filter(f=>f.id.startsWith('routine:')).length,0);
   assert.equal(scan({now,tasks:[],reminders:[],events:[],routineRuns:{'focus time':[base,base+day]}}).filter(f=>f.id.startsWith('routine:')).length,0);
+});
+test('an overdue finding prepares “Move them to tomorrow” at execute level, and it parses to the task carry action',()=>{
+  const t=require('../src/core/tolby.cjs'),{parseIntent}=require('../src/core/intent.cjs'),day=new Date(Date.now()-86400000).toISOString().slice(0,10);
+  const f=t.scan({now:Date.now(),tasks:[{id:'1',title:'Send taxes',due:day,done:false}],reminders:[],events:[],disk:null,downloads:null,calendarConnected:false});
+  const r=t.report(f,{level:'execute'});assert.equal(r.steps.length,1);assert.equal(r.steps[0].kind,'carry');
+  assert.match(r.text,/move your open tasks that are due today or earlier to tomorrow/);
+  const i=parseIntent(r.steps[0].request);assert.equal(i.type,'task');assert.equal(i.op,'carry');
+  assert.equal(t.report(f,{level:'suggest'}).steps.length,0,'suggest level never prepares steps');
+  const picked=t.pickSteps({steps:r.steps,at:Date.now(),level:'execute'},'all');assert.equal(picked.steps.length,1);
 });
