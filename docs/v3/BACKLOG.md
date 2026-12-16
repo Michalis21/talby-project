@@ -58,3 +58,4 @@ Skydive streams the screen to a cloud; ChatGPT/Claude/Gemini have no screen memo
 - E2 cloud Tolby BUILT (CAT-A259): server/tolby-cloud.cjs (+routes, erase/export), src/core/tolby-cloud-sync.cjs, voice toggle. Not deployed: needs hosting; brief jobs need the Premium answer route wired (index.cjs). Next: R1 event triggers, then dots scorecard with measured numbers.
 - R1 event triggers BUILT (CAT-A260): src/core/tolby-events.cjs (finished download, meeting in <=10 min), polled every 10 s at Suggest/Execute. Next: dots scorecard with measured numbers, brief card buttons.
 - D4 brief card BUILT (CAT-A262): Pip + one-tap chips under briefs (src/ui/brief-card.js). Next: Pip on the pill/website, dots proof on Windows CI, S10 speak-and-act.
+- T7 email glance BUILT (CAT-A263): src/core/imap-mail.cjs read-only IMAP; unit-tested only. Next: put unread count into the morning brief; real-mailbox try needs Mike's app password.

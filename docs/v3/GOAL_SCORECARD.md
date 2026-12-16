@@ -30,7 +30,7 @@ Standing goal set by Mike on 15 Dec 2026: keep working until both hold. This pag
 | T4 | P0 | Private | Cloud agent with connector access | Built on the PC; nothing sent; every line says how it knew | **Ahead** | — |
 | T5 | P1 | Watches things for me | Watches and follow-ups in the cloud | Page change, price threshold (A249), new files in a folder (A250) | **Parity**, Ahead on local folders | — |
 | T6 | P1 | Follows up on what I said I'd do | Follow-ups | Own words with no reminder (A247), one-phrase reminder | **Parity** | — |
-| T7 | P1 | Reads my email and cloud apps | Gmail, Calendar and other connectors | Calendar through a private iCal link; no email | **Behind** | Email: Google verification (B-1) or IMAP app password |
+| T7 | P1 | Reads my email and cloud apps | Gmail, Calendar and other connectors | Calendar through a private iCal link; unread email by voice over read-only IMAP with an app password (CAT-A263, unit-tested, not yet tried on a real mailbox) | **Parity** on “what’s waiting” once tried on a real mailbox; **Behind** on cloud apps beyond mail and calendar | Try with a real app password (needs Mike) |
 | T8 | P1 | Acts on what it found | Can act in the cloud | Prepares reminders, runs after “Tolby, do them”, undo | **Parity** (narrower, safer) | More preparable steps (move tasks, carry over) |
 | T9 | P2 | Speed of the brief | Cloud model run | Built in milliseconds without AI | **Ahead** | — |
 

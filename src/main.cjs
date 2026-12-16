@@ -169,6 +169,7 @@ const {stopwatchStep,humanDuration}=require('./core/everyday-commands.cjs');let 
 const {toGreek}=require('./core/reply-language.cjs');const {fromGreeklish}=require('./core/greeklish.cjs');const {secureFile}=require('./core/secure-file.cjs');let accountStore=null;let freeKeyFile=null;
 const freeKeyStore=()=>freeKeyFile||=secureFile({file:path.join(app.getPath('userData'),'free-ai.enc'),safeStorage,unavailable:'Secure storage is unavailable on this computer, so free AI was not connected.'});
 const {DictationSession,cleanDictation,normalizeDictionary,describeResult,dictationStyle,expandSnippet,terminalTypingError}=require('./core/dictation.cjs');const {runSiteFind,runBookmarkSearch,readBookmarks}=require('./core/site-finder.cjs');const {runHistorySearch,readHistory}=require('./core/browser-history.cjs');const {runTabTools}=require('./core/tab-tools.cjs');const {parseCorrection,planCorrection,describeCorrection,findSwap,MAX_AGE_MS:CORRECTION_AGE_MS}=require('./core/dictation-corrections.cjs');const {freeAnswer:calendarFreeAnswer,conflictsAnswer:calendarConflictsAnswer,feedUrl:calendarFeedUrl,feedLabel:calendarFeedLabel,parseICS,calendarAnswer,fetchFeed:fetchCalendarFeed,CONNECT_HELP:CALENDAR_HELP,addEventLinks,describeNewEvent,eventsBetween:calendarEventsBetween}=require('./core/ics-calendar.cjs');let keepAwake=null,calendarCache=null,calendarFile=null;
+const mailStore=()=>mailFile||=secureFile({file:path.join(app.getPath('userData'),'mail-glance.enc'),safeStorage,unavailable:'Secure storage is unavailable on this computer, so nothing was saved.'});let mailFile=null;
 const calendarStore=()=>calendarFile||=secureFile({file:path.join(app.getPath('userData'),'calendar-link.enc'),safeStorage,unavailable:'Secure storage is unavailable on this computer, so the calendar link was not saved.'});
 // What Tolby reads: only data Talby already holds, gathered on this PC. A slow calendar feed or
 // an unreadable folder is skipped, never waited on.
@@ -638,6 +639,22 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
     if(intent.type==='help'&&intent.topic==='point-answer'){if(intent.read)readAloud(intent.read);return complete(intent.message,'answer');}
     if(intent.type==='help'&&intent.topic==='close-day')return complete(require('./core/personal-context.cjs').closeDay({tasks:db.tasks,timers:db.timers,reminders:db.reminders}),'answer');
     if(intent.type==='help'&&intent.topic==='how-i-knew')return complete(require('./core/personal-context.cjs').explain(moments()),'answer');
+    // Email glance (T7, core/imap-mail.cjs): read-only unread senders and subjects over IMAP with an app password kept encrypted on this PC.
+    if(intent.type==='help'&&intent.topic&&intent.topic.startsWith('mail-')){const imap=require('./core/imap-mail.cjs'),store=mailStore();
+      if(intent.topic==='mail-disconnect'){await store.write('');return complete('Disconnected. Your email app password was erased from this PC. You may also delete it in your provider’s security settings.','answer');}
+      if(intent.topic==='mail-connect'){
+        const address=intent.address;if(!address||!imap.hostFor(address))return complete(address?'Talby knows Gmail, Outlook, Yahoo and iCloud addresses. '+imap.CONNECT_HELP:imap.CONNECT_HELP,'answer');
+        const password=String(await clip.readText().catch(()=>'')||'').replace(/\s+/g,'');
+        if(password.length<8||password.length>100)return complete('Copy your app password first, then say it again. '+imap.CONNECT_HELP,'answer');
+        runtime.set('executing','Checking your mailbox…');
+        try{await imap.unread({address,password,limit:1});}catch(e){return complete('Your mail provider did not accept that sign-in: '+(e.message||'unknown error')+' Nothing was saved. '+imap.CONNECT_HELP,'answer');}
+        await store.write(JSON.stringify({address,password}));try{await clip.clear();}catch{}shoreAdd('rule','Email glance connected for '+address.replace(/^(.).*(@.*)$/,'$1…$2')+' (read-only).','You connected it.');
+        return complete('Connected. Talby stored your app password encrypted on this PC and cleared your clipboard. Ask “Any unread email?” any time. It only reads senders, subjects and dates.','answer');}
+      let saved=null;try{saved=JSON.parse(await store.read()||'null');}catch{}
+      if(!saved?.address)return complete('Email isn’t connected yet. '+imap.CONNECT_HELP,'answer');
+      runtime.set('executing','Checking your inbox…');
+      try{return complete(imap.describe(await imap.unread({address:saved.address,password:saved.password,limit:5})),'answer');}
+      catch(e){return complete('Talby couldn’t read your inbox: '+(e.message||'unknown error')+' Your email stayed untouched.','answer');}}
     // Tolby (V3, core/tolby.cjs): notices what you might have missed, from what Talby already keeps on this PC.
     if(intent.type==='help'&&intent.topic&&intent.topic.startsWith('tolby-')){const tolby=require('./core/tolby.cjs');const level=tolby.normalizeLevel(db.settings.tolby);
       if(intent.topic==='tolby-brief'){runtime.set('executing',intent.kind==='wrap'?'Tolby is wrapping up your day…':'Tolby is putting your brief together…');return complete(await runTolbyRoutine(intent.kind,{signal}),'answer');}
