@@ -174,7 +174,7 @@ function interpretRequest(text,{messages=[],now=Date.now(),pending=false,prepare
   // "install vlc": the Microsoft Store search, where install is one click you make yourself.
   const install=/^(?:please )?(?:install|download|get me)(?: the)? ([a-z0-9][a-z0-9 .+-]{0,40}?)(?: app| for me| on my (?:pc|computer))?[.!]?$/i.exec(clean);
   if(install&&!/^(?:it|that|this|them|something|an? .+|windows updates?|updates?)$/i.test(install[1])){
-    const url='https://apps.microsoft.com/search?query='+encodeURIComponent(install[1].trim());
+    const url='https://apps.microsoft.com/search?query='+encodeURIComponent(install[1].trim().toLowerCase());
     try{return validateAction({type:'address',host:'apps.microsoft.com',url});}catch{/* fall through */}
   }
   if(explicitAction(text)){
