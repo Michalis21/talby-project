@@ -133,3 +133,4 @@ Skydive streams the screen to a cloud; ChatGPT/Claude/Gemini have no screen memo
 - Design: shore log drawn as a timeline (src/ui/shore-log-view.js): kind labels, shapes per kind, the reason under each line; tour check + axe pass; screenshot /mnt/project-files/v3-report/tolby-shore-log.png (CAT-A258).
 - Pip blinks every ~6.5 s (eye pixel), eyes closed while asleep; still under reduced motion. Windows smoke green on the merged head (3 Tolby design commits).
 - Faster nudges: a new file in Downloads gets a 1.5 s quick look instead of waiting 10 s, so the offer lands at most ~11.5 s after the download stops (was ~20 s). Benchmark + scorecard updated.
+- Design: Tolby's rules as a card (rows of plain words, one-tap chips like 'Tell me about disk space again'), same shore language; unit-tested.

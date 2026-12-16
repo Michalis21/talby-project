@@ -73,3 +73,11 @@ body.nocturne-app .app-notice[data-tone=tolby] #app-notice-secondary { backgroun
 .brief-card.pip-hop > span:first-child .pip { animation: pip-hop .5s cubic-bezier(.3, .7, .4, 1); }
 .brief-card.pip-hop::after { animation: tide-drift 9s linear infinite, tide-ripple .6s ease-out 1; }
 @media (prefers-reduced-motion: reduce) { .brief-card.pip-hop > span:first-child .pip, .brief-card.pip-hop::after { animation: none !important; } }
+
+/* Rules card: rows of plain words with the one tap that changes each. */
+.shore-rules-list { margin: 0; display: grid; gap: 4px; }
+.shore-rules-list > div { padding: 8px 0; border-top: 1px solid color-mix(in srgb, var(--tint) 20%, transparent); }
+.shore-rules-list > div:first-child { border-top: 0; }
+.shore-rules-list dt { color: color-mix(in srgb, var(--tint) 55%, var(--shore-ink, #13201b)); font-weight: 600; font-size: 12px; letter-spacing: .03em; text-transform: uppercase; }
+.shore-rules-list dd { margin: 2px 0 0; color: var(--shore-ink, #13201b); }
+.shore-rules-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }

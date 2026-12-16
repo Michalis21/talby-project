@@ -11,3 +11,11 @@ test('other messages are not treated as a log, and an empty log stays plain text
   assert.equal(V.isLog('Tolby’s evening wrap.'),false);assert.equal(V.parse('hello'),null);
   assert.equal(V.parse(log.render([],{name:'Tolby'})),null);
 });
+test('Tolby’s rules text becomes rows, with one-tap chips only for things you can say',()=>{
+  const np=require('../src/core/nudge-policy.cjs');
+  const text=np.describeRules({level:'suggest',muted:['disk'],stats:{},name:'Pip'}),p=V.parseRules(text);
+  assert.equal(V.isRules(text),true);assert.equal(p.name,'Pip');
+  assert.ok(p.rows.some(r=>r.label==='Stopped by you'&&r.says.includes('Tell me about disk space again')));
+  assert.ok(p.rows.find(r=>r.label==='Level').says.length>=1);
+  assert.equal(V.isRules('Tolby’s evening wrap.'),false);
+});
