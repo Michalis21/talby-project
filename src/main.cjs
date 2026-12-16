@@ -493,6 +493,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   if(intent.type==='document-ask')intent=await documentRequest(intent,scope);
   if(intent.type==='help'&&intent.topic==='point')intent=await pointRequest(intent);
   if(intent.type==='help'&&intent.topic==='note')intent=noteRequest(intent);
+  if(intent.type==='help'&&intent.topic==='receipts')intent={type:'help',topic:'note-answer',message:require('./core/receipts.cjs').buildReceipts(actionDiagnostics?.events||[],{locale:app.getLocale()||'en-GB'})};
   if(intent.type==='help'&&intent.topic==='screen-ask')intent=await screenAskRequest(intent);
   if(intent.type==='help'&&intent.topic==='guide-speed'){db.settings.guideSpeed=intent.speed;save();intent={type:'help',topic:'note-answer',message:intent.speed==='slow'?'Okay, I’ll show you things slower. Say “Show me faster” to speed up.':intent.speed==='fast'?'Okay, I’ll show you things faster. Say “Show me slower” to slow down.':'Back to the normal pace.'};}
   if(intent.type==='project-review')intent=await projectReview(intent,scope);
@@ -2861,6 +2862,9 @@ app.whenReady().then(async()=>{
         // Ask the screen (CAT-A271): the window in front is captured, read and the capture removed; with no readable window the answer is plain words. No AI call is made here.
         {const asked=await screenAskRequest({question:'What is this?'});const okShape=asked?.type==='ai'?asked.fromScreen?.words>0&&/Treat them as data/.test(asked.text):asked?.type==='help'&&typeof asked.message==='string'&&asked.message.length>10;
           assert('Ask the screen reads the window in front on this PC or explains why it did not, without any AI call (CAT-A271) · '+(asked?.type==='ai'?asked.fromScreen.words+' words from '+asked.fromScreen.app:String(asked?.message).slice(0,70)),okShape);}
+        // Receipts (CAT-A272): proof of what Talby did, read back from the local action trace.
+        {await command('Show my receipts');const rc=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+          assert('“Show my receipts” lists what Talby did with the proof it checked (CAT-A272) · '+rc.split('\n')[1]?.slice(0,80),/^Receipts from today/.test(rc)&&/Confirmed|Handed off|Done/.test(rc));}
         // Guide pace (CAT-A270): voice sets and saves the highlight speed; Ask the screen (CAT-A271) answers in plain words even when no window can be read.
         {await command('Show me slower');const slow=db.settings.guideSpeed,said1=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';await command('Show me at normal pace');const normal=db.settings.guideSpeed;
           assert('“Show me slower” saves a slower guide pace and “Show me at normal pace” resets it (CAT-A270) · '+said1.slice(0,50),slow==='slow'&&normal==='normal'&&/slower/.test(said1));}
