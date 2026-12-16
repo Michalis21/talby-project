@@ -23,8 +23,11 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     out.ms = Date.now() - t;
     for (let i = 0; i < 30 && !fs.existsSync(marker); i++) await wait(100);
     out.clicked = fs.existsSync(marker);
+    await bridge.type('Hello Talby');
+    for (let i = 0; i < 30 && !(fs.existsSync(marker + '.text') && fs.readFileSync(marker + '.text', 'utf8').includes('Hello Talby')); i++) await wait(100);
+    out.typed = fs.existsSync(marker + '.text') ? fs.readFileSync(marker + '.text', 'utf8') : null;
   } catch (e) { out.error = e.message; }
   bridge.close(); child.kill();
   console.log(JSON.stringify(out, null, 2));
-  process.exit(out.clicked ? 0 : 1);
+  process.exit(out.clicked && out.typed === 'Hello Talby' ? 0 : 1);
 })();

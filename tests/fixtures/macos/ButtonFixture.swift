@@ -17,7 +17,14 @@ window.title = "Talby Fixture"
 let button = NSButton(title: "Archive now", target: handler, action: #selector(Handler.pressed))
 button.frame = NSRect(x: 80, y: 60, width: 160, height: 32)
 window.contentView?.addSubview(button)
+let field = NSTextField(frame: NSRect(x: 40, y: 110, width: 240, height: 24))
+window.contentView?.addSubview(field)
+// Mirror the text field into a file so the proof can read what was typed.
+Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { _ in
+    try? field.stringValue.write(toFile: marker + ".text", atomically: true, encoding: .utf8)
+}
 window.makeKeyAndOrderFront(nil)
+window.makeFirstResponder(field)
 app.activate(ignoringOtherApps: true)
 try? "ready".write(toFile: marker + ".ready", atomically: true, encoding: .utf8)
 app.run()
