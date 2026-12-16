@@ -2,6 +2,8 @@
 window.TalbyBriefCard=(function(){
   const BRIEF=/^[^\n]{1,40}’s (morning brief|evening wrap)\b/;
   const isBrief=text=>BRIEF.test(String(text||''));
+  // Pip greets the morning brief with a found shell and settles for the evening wrap (head tucked), so the card feels like the time of day.
+  const isEvening=text=>/^[^\n]{1,40}’s evening wrap\b/.test(String(text||''));
   function chipsFor(text){
     const t=String(text||''),chips=[];
     if(!isBrief(t))return chips;
@@ -12,5 +14,5 @@ window.TalbyBriefCard=(function(){
     chips.push({label:'Not useful',say:'That wasn’t useful',quiet:true});
     return chips.slice(0,4);
   }
-  return {isBrief,chipsFor};
+  return {isBrief,isEvening,chipsFor};
 })();

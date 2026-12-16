@@ -10,3 +10,10 @@ test('only briefs get a card, with chips that fit what the brief says',()=>{
 test('every chip says something Talby already understands',()=>{
   const c=load();for(const x of c.chipsFor('Tolby’s evening wrap.\n• Still open: “a”. Say “Move them to tomorrow” to carry them.\n• Follow-up: x')){const i=parseIntent(x.say);assert.ok(i&&i.type!=='ai'||/Move them/.test(x.say),x.say+' → '+(i&&i.type));}
 });
+test('Pip settles for the evening wrap and stays up for the morning brief, with any Tolby name',()=>{
+  const c=load();
+  assert.equal(c.isEvening('Tolby’s evening wrap.\n• x'),true);
+  assert.equal(c.isEvening('Iggy’s evening wrap.\n• x'),true);
+  assert.equal(c.isEvening('Tolby’s morning brief.\n• x'),false);
+  assert.equal(c.isEvening('hello'),false);
+});

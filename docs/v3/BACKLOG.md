@@ -79,3 +79,4 @@ Skydive streams the screen to a cloud; ChatGPT/Claude/Gemini have no screen memo
 - Windows CI PROVEN (PR #82, Native smoke run 49861763948): A247 follow-ups, A256/A260 download offer + Why?, A266 time-of-day learning, A262 brief card Pip + chips (renamed-Tolby detector fix). All green.
 - Download offer now says "Show <file> in its folder" (one tap reveals the exact file) instead of opening the folder.
 - Next: more one-tap offers, Pip moments, activity log polish, voice rules polish; cloud Tolby deploy and real-mailbox test need Mike.
+- Pip design detail: on the evening wrap card Pip tucks its head in with a drifting z (still under reduced motion); morning keeps the found shell. Detector works with any Tolby name.

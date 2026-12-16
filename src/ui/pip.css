@@ -11,11 +11,15 @@
 .pip[data-state=found] .pip-shell { opacity: 1; }
 .pip[data-state=sleep] .pip-head { transform: translate(-2px, 2px) rotate(-18deg); }
 .pip[data-state=sleep] .pip-o { opacity: .0; }
+/* A small z drifts up beside a sleeping Pip; static under reduced motion. */
+.brief-card .pip[data-state=sleep] { position: relative; }
+@keyframes pip-z { 0% { opacity: 0; transform: translate(0, 2px); } 40% { opacity: .8; } 100% { opacity: 0; transform: translate(3px, -6px); } }
+.brief-card span:has(> .pip[data-state=sleep])::after { content: 'z'; font-size: 11px; opacity: .6; margin-left: -6px; display: inline-block; animation: pip-z 3.2s ease-in-out infinite; }
 @keyframes pip-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(1.2px); } }
 @keyframes pip-lift { 0% { transform: translateY(1px); } 100% { transform: translateY(-.8px); } }
 .pip[data-state=scan] .pip-head { animation: pip-bob 1.1s ease-in-out infinite; }
 .pip[data-state=found] .pip-head { animation: pip-lift .5s ease-out 1 both; }
-@media (prefers-reduced-motion: reduce) { .pip .pip-head { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .pip .pip-head, .brief-card span::after { animation: none !important; } }
 /* In the notice above the composer, Pip takes the place of the dot. */
 body.nocturne-app .app-notice[data-tone=tolby] .app-notice-dot { display: none; }
 body.nocturne-app .app-notice[data-tone=tolby] .pip { flex: none; }
