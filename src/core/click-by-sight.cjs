@@ -48,7 +48,7 @@ async function clickBySight(name,{pick,front,capture,ocr,click,talbyPid,signal}=
   let read;try{read=await ocr(shot.file,{signal});}finally{await shot.cleanup?.().catch?.(()=>{});}
   signal?.throwIfAborted?.();
   const matches=findWords(read?.lines,name);
-  if(!matches.length)throw Object.assign(new Error(`I couldn’t find “${name}” in this window, by name or on screen. Say it exactly as it’s written.`),{notStarted:true,code:'not_found'});
+  if(!matches.length)throw Object.assign(new Error(`I couldn’t find “${name}” in this window, by name or on screen. Say it exactly as it’s written.`),{notStarted:true,code:'not_found',seen:(read?.lines||[]).map(l=>(l.words||[]).map(w=>w.text).join(' ')).join(' / ').slice(0,200),frontApp:window.app||'',pictureSize:`${read?.width}x${read?.height}`});
   if(matches.length>1&&!pick&&!(matches[0].exact&&!matches[1].exact))
     return {choices:matches.slice(0,9).map(m=>({name:m.text,kind:'Text on screen'})),total:matches.length,window};
   if(pick&&pick>matches.length)throw Object.assign(new Error('There aren’t that many matches.'),{notStarted:true});

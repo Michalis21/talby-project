@@ -1116,7 +1116,7 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
         // The app doesn't name that control for Windows: read the window's own pixels on this PC and click the words (goal S8).
         runtime.set('executing',`Looking for “${intent.name}” on screen…`);
         try{r=await clickBySightFront(intent,signal);}
-        catch(sightError){if(signal.aborted||sightError.cancelled)throw sightError;if(sightError.code==='not_found'||sightError.notStarted)throw Object.assign(new Error(`I couldn’t find “${intent.name}” in the app in front, by name or on screen. Say it exactly as it’s written.`),{notStarted:true});throw sightError;}}
+        catch(sightError){if(signal.aborted||sightError.cancelled)throw sightError;if(sightError.code==='not_found'||sightError.notStarted)throw Object.assign(new Error(`I couldn’t find “${intent.name}” in the app in front, by name or on screen. Say it exactly as it’s written.`),{notStarted:true,seen:sightError.seen,frontApp:sightError.frontApp,pictureSize:sightError.pictureSize});throw sightError;}}
       if(r.sight){const app=require('./core/window-control.cjs').labelFor(r.window?.app||'')||'the app in front';
         if(r.choices)return {message:`“${intent.name}” appears ${r.total} times in ${app}:\n${r.choices.map((c,i)=>`${i+1}. ${c.name}`).join('\n')}\n\nSay “click ${intent.name} 2” to choose one. Nothing was clicked.`,kind:'window',evidence:{state:'unchanged',method:'ocr-read'}};
         return {message:`Clicked “${r.clicked}” in ${app}. This app doesn’t name its buttons for Windows, so I found the words on screen. The picture was read on this PC and deleted.`,kind:'window',evidence:{state:'handoff',method:'ocr-click'}};}
@@ -2631,7 +2631,7 @@ app.whenReady().then(async()=>{
         // Goal S8 (CAT-A252): Notepad's text area is not a named button, so UI Automation finds nothing and Talby reads the window's pixels, finds the words and clicks them.
         if(systemHost?.available&&desktopBridge){let reply='',front='';
           try{await command('Open Notepad and type Archive now please');await new Promise(r=>setTimeout(r,800));front=(await systemHost.call({action:'foreground'},{timeout:2000}))?.window?.app||'';
-            await command('Click Archive now');const m=currentChat().messages.filter(x=>x.role==='assistant').at(-1);reply=m?.text||'';}
+            try{await command('Click Archive now');const m=currentChat().messages.filter(x=>x.role==='assistant').at(-1);reply=m?.text||'';}catch(error){reply='ERROR '+error.message+' · saw: “'+(error.seen||'')+'” · app '+(error.frontApp||'?')+' · picture '+(error.pictureSize||'?');}}
           finally{try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}}
           report.observations.push({feature:'click-by-sight',reply:reply.slice(0,200),app:front});
           assert('“Click Archive now” on words that are only pixels in Notepad: Windows OCR finds them and the click lands (CAT-A252) · '+front+' · '+reply.slice(0,140),/^Clicked “Archive now”/.test(reply));}
