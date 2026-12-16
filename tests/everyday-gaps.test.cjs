@@ -38,3 +38,17 @@ test('two apps side by side, with or without a verb',()=>{
 test('a refusal names the closest thing that works',()=>{
   const r=interpretRequest('delete my photos from onedrive');assert.equal(r.type,'blocked');assert.match(r.message,/not connected to a Talby tool yet/);
 });
+
+test('more everyday phrasings that used to fall to chat',()=>{
+  assert.equal(interpretRequest('remind me tomorrow to buy milk').label,'buy milk (tomorrow 09:00)');
+  assert.equal(interpretRequest('remind me tomorrow').type,'clarify');
+  assert.deepEqual(interpretRequest('close tab'),{type:'keys',combo:'ctrl+w',repeat:1});
+  assert.deepEqual(interpretRequest('open a new window'),{type:'keys',combo:'ctrl+n',repeat:1});
+  assert.deepEqual(interpretRequest('open the last file i downloaded'),{type:'files',op:'open',kind:'file',folder:'downloads'});
+  assert.equal(interpretRequest('make it brighter').control,'brightness-up');
+  assert.equal(interpretRequest('make it dimmer').control,'brightness-down');
+  assert.equal(interpretRequest('set a stopwatch').type,'stopwatch');
+  assert.equal(interpretRequest('move chrome to the left half').clarification.kind,'desktop-position');
+  const w=interpretRequest('next window');assert.equal(w.type,'clarify');assert.match(w.message,/Switch to Chrome/);
+  assert.equal(interpretRequest('next song').type,'media');
+});

@@ -165,7 +165,7 @@ function parseMultipleTimers(s){
 
 const STOPWATCH_OPS=Object.freeze(['start','stop','reset','status','lap']);
 function parseStopwatch(s){
-  if(/^(?:start|begin|run)(?: a| the| my)? stopwatch$|^(?:ξεκινα|βαλε)(?: ενα| το)? χρονομετρο αντιστροφης$|^(?:ξεκινα|βαλε) (?:το |ενα )?(?:χρονομετρο μετρησης|stopwatch)$/.test(s))return {type:'stopwatch',op:'start'};
+  if(/^(?:start|begin|run|set|set up|open)(?: a| the| my)? stopwatch$|^(?:ξεκινα|βαλε)(?: ενα| το)? χρονομετρο αντιστροφης$|^(?:ξεκινα|βαλε) (?:το |ενα )?(?:χρονομετρο μετρησης|stopwatch)$/.test(s))return {type:'stopwatch',op:'start'};
   if(/^(?:stop|pause|end)(?: the| my)? stopwatch$|^σταματα το stopwatch$/.test(s))return {type:'stopwatch',op:'stop'};
   if(/^(?:reset|clear)(?: the| my)? stopwatch$/.test(s))return {type:'stopwatch',op:'reset'};
   if(/^(?:lap|split|mark a lap)$|^(?:add a |record a )?lap(?: on the stopwatch)?$/.test(s))return {type:'stopwatch',op:'lap'};

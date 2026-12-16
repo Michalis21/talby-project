@@ -10,7 +10,7 @@ function parseDesktopCommand(raw){
     .replace(/\s+and (?:they(?:'re| are)|both (?:apps|windows) are) (?:also |already )?open(?:\s+(?:so you can do (?:this|it)|now))?$/,'');
   const text=spokenNumbers(original);let m;
   const name='(google chrome|chrome|notepad|σημειωματαριο|calculator|αριθμομηχανη|spotify|σποτιφαι|σποτιφι|powerpoint|word|excel|file explorer|explorer|edge|microsoft edge)';
-  const side='(?: (?:side of (?:the |my )?screen|screen|side))?';
+  const side='(?: (?:side of (?:the |my )?screen|screen|side|half|half of (?:the |my )?screen))?';
   const trailing=original.match(new RegExp('^(?:open|move|put|place|snap) (?:the )?'+name+' (?:on|to|at) (?:the )?(left|right)'+side+'$'))||
     original.match(new RegExp('^(?:move|put|place|snap) (?:the )?window titled (.{1,120}?) (?:on|to|at) (?:the )?(left|right)'+side+'$'))||
     original.match(new RegExp('^(?:ανοιξε|βαλε|μετακινησε) (?:(?:το|τον|την) )?'+name+' (?:στα )?(αριστερα|δεξια)(?: (?:της |στην )οθονης?)?$'));
@@ -45,7 +45,7 @@ function parseDesktopCommand(raw){
     return {type:'desktop-act',op:'type',text:m[1],element:Number(m[2]),index:index(fold(m[4]||m[5]||m[3]))};
   }
   if(m=text.match(new RegExp('^(?:focus|activate|bring up) ('+en+')$'))||text.match(/^εστιασε (?:στο |το )?(τρεχον παραθυρο|παραθυρο (\d{1,2}))$/))return {type:'desktop-focus',index:index(m[2]||m[1])};
-  if(m=text.match(new RegExp('^(?:move|put|place) ('+en+') (?:on |to )?(?:the )?(left|right|center)$'))||text.match(new RegExp('^(?:μετακινησε|βαλε) ('+el+') (?:στα |στο )?(αριστερα|δεξια|κεντρο)$')))return {type:'desktop-position',index:index(m[2]||m[1]),position:({αριστερα:'left',δεξια:'right',κεντρο:'center'})[m[3]]||m[3]};
+  if(m=text.match(new RegExp('^(?:move|put|place) ('+en+') (?:on |to )?(?:the )?(left|right|center)(?: (?:half|side))?$'))||text.match(new RegExp('^(?:μετακινησε|βαλε) ('+el+') (?:στα |στο )?(αριστερα|δεξια|κεντρο)$')))return {type:'desktop-position',index:index(m[2]||m[1]),position:({αριστερα:'left',δεξια:'right',κεντρο:'center'})[m[3]]||m[3]};
   if(m=text.match(new RegExp('^maximi[sz]e ('+en+')$'))||text.match(new RegExp('^μεγιστοποιησε ('+el+')$')))return {type:'desktop-position',index:index(m[2]||m[1]),position:'maximize'};
   if(m=text.match(/^split windows (\d{1,2}) and (\d{1,2})$|^χωρισε τα παραθυρα (\d{1,2}) και (\d{1,2})$/))return {type:'desktop-split',left:Number(m[1]||m[3]),right:Number(m[2]||m[4])};
   if(m=text.match(/^(?:put|place|move) (current window|window (\d{1,2})) (?:on |to )?(?:the )?left and window (\d{1,2}) (?:on |to )?(?:the )?right$/))return {type:'desktop-split',left:index(m[2]||m[1]),right:Number(m[3])};

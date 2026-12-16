@@ -75,6 +75,8 @@ function parseFileCommand(clean){
   }
   // Confirm a previewed batch change.
   if(/^(?:go ahead(?: with (?:the )?(?:renaming|numbering|sorting|file changes|it))?|yes,? (?:rename|sort|number) them|confirm (?:the )?(?:file changes|renaming|sorting))$|^προχωρα(?: με (?:τη μετονομασια|την ταξινομηση|τις αλλαγες))?$/.test(s))return {type:'files',op:'confirm'};
+  // "open the last file I downloaded" is the newest item in Downloads.
+  if(/^open (?:the |my )?(?:last|latest|newest|most recent) (?:file|thing|item|document) (?:i|you|we) (?:downloaded|saved|got)$/.test(s))return {type:'files',op:'open',kind:'file',folder:'downloads'};
   // Open: "open my latest presentation", "open budget.xlsx".
   if((m=s.match(/^open (?:my |the )?(?:latest|last|most recent|newest|recent) ([a-z]+?)s?(?: (?:in|from) (.{1,60}))?$|^ανοιξε (?:την |το )?(?:τελευταια|τελευταιο|πιο προσφατη|πιο προσφατο) ([α-ω]+)$/))){
     const kind=KIND_WORDS[m[1]||m[3]];if(kind)return {type:'files',op:'open',kind,...(m[2]?{folder:strip(m[2])}:{})};

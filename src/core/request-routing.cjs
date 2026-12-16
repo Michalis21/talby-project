@@ -101,6 +101,9 @@ function interpretRequest(text,{messages=[],now=Date.now(),pending=false,prepare
       if(re?.type==='plan'&&re.steps.length===2&&re.steps[0].type==='window'&&re.steps[1].type==='app')return re;
     }
   }
+  // "Next window" is not a music command: Alt+Tab is never pressed for you, so name the app instead.
+  if(/^(?:please )?(?:next|previous|other|switch|change)(?: the)? window$|^switch windows$|^alt tab$/i.test(text.trim().replace(/[.!?]+$/,'')))
+    return {type:'clarify',message:'Which window? Say “Switch to Chrome” or “Switch to Notepad”. I never press Alt+Tab for you, so nothing jumps to the wrong place.',clarification:{kind:'command'}};
   // Music transport goes to Spotify right after Spotify was opened, otherwise to the active media session.
   if(intent.type==='media'){const spotify=resolveSpotifyFollowup(text,messages,now);if(spotify)return spotify;}
   // “Open the first result” right after a search opens that search’s top result.
