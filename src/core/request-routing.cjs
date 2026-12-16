@@ -63,12 +63,12 @@ function musicSearch(text){
 
 const STOP=new Set('the a an to of on in my me for and or please can you i it is this that with at from do some'.split(' '));
 function nearestCommands(clean,limit=2){
-  const words=String(clean||'').toLowerCase().match(/[a-z]{3,}/g)?.filter(w=>!STOP.has(w))||[];
+  const words=String(clean||'').toLowerCase().match(/[a-z]{4,}/g)?.filter(w=>!STOP.has(w))||[];
   if(!words.length)return [];
   let list;try{list=require('../ui/commands.json');}catch{return [];}
   return list.map(c=>{const hay=new Set(((c.title+' '+c.example).toLowerCase().match(/[a-z]{3,}/g)||[]).filter(w=>!STOP.has(w)));
       const score=words.reduce((n,w)=>n+(hay.has(w)||w.length>=5&&[...hay].some(h=>h.length>=5&&(h.startsWith(w.slice(0,5))))?1:0),0);return {example:c.example,score};})
-    .filter(c=>c.score>=2||c.score===1&&words.length<=2).sort((a,b)=>b.score-a.score).slice(0,limit).map(c=>c.example);
+    .filter(c=>c.score>=2||c.score===1&&words.length===1).sort((a,b)=>b.score-a.score).slice(0,limit).map(c=>c.example);
 }
 
 // "email anna about lunch" / "send a message to george on whatsapp saying hi" become a drafting question for the AI.
@@ -198,7 +198,8 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
   }
   if(explicitAction(text)){
     // Never a dead end (CAT-A268): the refusal names the closest things Talby can do right now.
-    const close=nearestCommands(clean);
+    // A web search always works, so it is always one of the options.
+    const close=[...nearestCommands(clean),...(clean.length>=4&&clean.length<=80?['Search the web for '+clean.replace(/[.!?]+$/,'')]:[])].slice(0,3);
     return blocked('unsupported-action','That action is not connected to a Talby tool yet.'+(close.length?' Closest things I can do: '+close.map(c=>'“'+c+'”').join(' or ')+'.':' Open Explore commands for the actions available on this PC.'));
   }
   return intent;

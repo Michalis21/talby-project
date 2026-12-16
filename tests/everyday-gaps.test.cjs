@@ -98,3 +98,13 @@ test('spoken clock times are clocks, not sums ("eight fifteen" is 8:15, not 23)'
   assert.equal(interpretRequest('remind me in twenty five minutes to call').seconds,1500);
   assert.equal(interpretRequest('volume sixty five').level,65);
 });
+
+test('browser tab and page shortcuts by name',()=>{
+  const combo=t=>interpretRequest(t).combo;
+  assert.equal(combo('next tab'),'ctrl+tab');assert.equal(combo('previous tab'),'ctrl+shift+tab');
+  assert.equal(combo('go to the second tab'),'ctrl+2');assert.equal(combo('go to the last tab'),'ctrl+9');
+  assert.equal(combo('go to tab 3'),'ctrl+3');assert.equal(combo('show my browsing history'),'ctrl+h');
+  assert.equal(combo('clear my browsing history'),'ctrl+shift+delete');assert.equal(combo('open the downloads page'),'ctrl+j');
+  assert.equal(combo('open a new tab in chrome'),'ctrl+t');
+  assert.equal(interpretRequest('show my downloads').type,'known-folder');
+});
