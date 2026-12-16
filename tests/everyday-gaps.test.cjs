@@ -131,3 +131,8 @@ test('focus mode and focus timer start a focus session, not a window switch',()=
   assert.deepEqual(interpretRequest('focus timer 45 minutes'),{type:'timer',seconds:2700,label:'Focus session'});
   assert.equal(interpretRequest('focus chrome').type,'window');
 });
+test('deleting a file is never silent; muting a tab explains Chrome; "file named" is stripped',()=>{
+  const d=interpretRequest('delete the file named old notes');assert.equal(d.type,'clarify');assert.match(d.message,/Find files named old notes/);assert.equal(interpretRequest('delete all reminders').type,'timer-cancel');
+  assert.match(interpretRequest('mute this tab').message,/Mute site/);
+  assert.equal(interpretRequest('move the file named taxes to documents').name,'taxes');
+});
