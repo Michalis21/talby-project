@@ -62,3 +62,4 @@ Skydive streams the screen to a cloud; ChatGPT/Claude/Gemini have no screen memo
 - Week recap BUILT (CAT-A264). Overnight plan posted 16 Dec evening; see message.
 - Pick up where I left off BUILT (CAT-A265, SessionTrail in teach.cjs). Next: nudge learning by time of day, CodeQL alert, final benchmarks.
 - Nudge learning by time of day BUILT (CAT-A266). Next: CodeQL alert, final benchmarks, Windows proof for A260-A266 (A265 smoke assertion not seen in last log; recheck).
+- LOSS_REGISTER.md written (final phase list). CodeQL providers.cjs:64 alert cannot be read with this token (403); CI CodeQL passes; parked.
