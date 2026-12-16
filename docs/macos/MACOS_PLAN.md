@@ -48,3 +48,5 @@ display-type and layout studio checks 5/5, and display scaling at real Mac scree
 1440x875). The Windows-only 1366x768 at 125% case overflowed by 10 px on step 3 of setup on a Mac, so the check
 uses Mac sizes on macOS (a Mac has no such screen). Still unproven on a Mac: microphone and voice, global
 shortcuts, tray, Retina icon at 1024 px, signing and notarization.
+
+macOS audio tests: 320 passed on the Mac runner (pytest, a45536f).
