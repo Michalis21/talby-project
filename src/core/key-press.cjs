@@ -167,6 +167,9 @@ function parseNumbersCommand(input){
     return {type:'numbers',op:'guide',query:target.endsWith('settings')?'menu to settings':'file to '+target};
   }
   if((m=s.match(/^(?:guide me from|walk me from) (.{1,80})$/))&&m[1].includes(' to '))return {type:'numbers',op:'guide',query:m[1]};
+  if((m=s.match(/^(?:show me |point (?:at|to) |circle |highlight )(?:the )?(?:button|icon|field|box|control|tab|menu|link)? ?(next to|beside|left of|right of|above|below|under|after|before) (?:the )?(.{1,50}?)(?: (?:button|menu|icon|tab|field|box))?$/))){
+    const w=m[1],near=/left|before/.test(w)?'left':/right|next|beside|after/.test(w)?(/^right of/.test(w)?'right':'next'):/above/.test(w)?'above':'below';
+    return {type:'numbers',op:'find',query:m[2],near};}
   if((m=s.match(/^(?:circle|draw an arrow to|point out|point (?:at|to)|underline) (?:the )?(.{1,60}?)(?: button| menu| icon| tab)?(?: here)?$/)))return {type:'numbers',op:'find',query:m[1]};
   if((m=s.match(/^show me where (?:the )?(.{1,50}?) (?:button|menu|icon|tab|option|link|field|setting)(?: is)?$/)))return {type:'numbers',op:'find',query:m[1]};
   // "Where's the share button?", "Show me how to share this in this app": point at it, don't click.
@@ -197,7 +200,7 @@ function validateNumbersStep(step){
     require('./control-guide.cjs').labels(step.query);
     return {type:'numbers',op:'guide',query:step.query};
   }
-  if(step.op==='find'){if(typeof step.query!=='string'||!step.query.trim()||step.query.length>80||/[\n\r<>]/.test(step.query)||keys.some(k=>k!=='query'))throw new Error('Say what you’re looking for.');return {type:'numbers',op:'find',query:step.query.trim()};}
+  if(step.op==='find'){if(typeof step.query!=='string'||!step.query.trim()||step.query.length>80||/[\n\r<>]/.test(step.query)||keys.some(k=>!['query','near'].includes(k))||(step.near!==undefined&&!['right','left','above','below','next'].includes(step.near)))throw new Error('Say what you’re looking for.');return {type:'numbers',op:'find',query:step.query.trim(),...(step.near?{near:step.near}:{})};}
   if(step.op==='click'){if(!Number.isInteger(step.number)||step.number<1||step.number>99||keys.some(k=>k!=='number'))throw new Error('Choose a number from 1 to 99.');return {type:'numbers',op:'click',number:step.number};}
   if(keys.length)throw new Error('Invalid request.');return {type:'numbers',op:step.op};
 }

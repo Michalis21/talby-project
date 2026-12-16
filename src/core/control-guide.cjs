@@ -141,6 +141,17 @@ function matches(items,label){
   });
   return require('./key-press.cjs').rankControls(candidates,label,3);
 }
+// "The button next to Search": the control closest to the named one, in a direction (default: right, then left).
+// Only highlights; it never clicks. dir: right|left|above|below|next.
+function neighbor(items,label,dir='next'){
+  const anchor=matches(items,label)[0];if(!anchor?.bounds)return null;
+  const c=b=>({x:b.x+b.width/2,y:b.y+b.height/2}),a=c(anchor.bounds);
+  const ok={right:(dx,dy,b)=>dx>0&&Math.abs(dy)<b.height,left:(dx,dy,b)=>dx<0&&Math.abs(dy)<b.height,
+    above:(dx,dy,b)=>dy<0&&Math.abs(dx)<b.width,below:(dx,dy,b)=>dy>0&&Math.abs(dx)<b.width};
+  const pick=d=>items.filter(i=>i!==anchor&&i.bounds&&ok[d](c(i.bounds).x-a.x,c(i.bounds).y-a.y,anchor.bounds))
+    .sort((p,q)=>Math.hypot(c(p.bounds).x-a.x,c(p.bounds).y-a.y)-Math.hypot(c(q.bounds).x-a.x,c(q.bounds).y-a.y))[0];
+  return dir==='next'?(pick('right')||pick('left')||pick('below')):pick(dir)||null;
+}
 // A small vocabulary avoids treating arbitrary document names or messages as UI instructions.
 const landmarks=[
   ['File','Open the file menu.'],['Edit','Find editing commands.'],['View','Change how the window looks.'],
@@ -161,4 +172,4 @@ function tour(items){
   const found=landmarks.filter(([label])=>landmark(items,label)).slice(0,5);
   return found.length?{steps:found.map(([label])=>label),hints:found.map(([,hint])=>hint),index:0}:null;
 }
-module.exports={parseGuideSpeed,speedFactor,matches,labels,sameWindow,aligned,stepFor,overlayHTML,tour,landmark};
+module.exports={neighbor,parseGuideSpeed,speedFactor,matches,labels,sameWindow,aligned,stepFor,overlayHTML,tour,landmark};

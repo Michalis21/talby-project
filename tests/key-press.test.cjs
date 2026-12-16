@@ -70,3 +70,17 @@ test('pointing phrasings find the control instead of going to the AI (CAT-A276)'
   for(const [said,q] of [['Point at Save','save'],['Point to the Share button','share'],['Show me where the Save button is','save'],['Underline Export','export']]){const i=interpretRequest(said);assert.equal(i.type,'numbers',said);assert.equal(i.op,'find');assert.equal(i.query,q);}
   assert.notEqual(interpretRequest('Mark this email as read').op,'find');assert.equal(interpretRequest('Show me where my resume is').type!=='numbers',true);
 });
+
+test('pointing at a control next to another: parsed with a direction and found by position',()=>{
+  const {parseKeyPress}=require('../src/core/key-press.cjs');
+  const guide=require('../src/core/control-guide.cjs');
+  const r=require('../src/core/request-routing.cjs').previewRoute('Show me the icon next to Search',{messages:[],now:2e5});
+  assert.deepEqual([r.type,r.op,r.query,r.near],['numbers','find','search','next']);
+  assert.equal(require('../src/core/request-routing.cjs').previewRoute('highlight the field below Name',{messages:[],now:2e5}).near,'below');
+  const b=(x,y)=>({x,y,width:80,height:30});
+  const items=[{name:'Search',bounds:b(100,100)},{name:'Mic',bounds:b(190,100)},{name:'Menu',bounds:b(400,100)},{name:'Name',bounds:b(100,200)},{name:'Email',bounds:b(100,260)}];
+  assert.equal(guide.neighbor(items,'Search','next').name,'Mic');
+  assert.equal(guide.neighbor(items,'Mic','left').name,'Search');
+  assert.equal(guide.neighbor(items,'Name','below').name,'Email');
+  assert.equal(guide.neighbor(items,'Email','below'),null);
+});
