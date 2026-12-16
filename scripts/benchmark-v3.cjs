@@ -16,7 +16,7 @@ const TASKS=[
   ['6 Screen understanding','What’s this?'],['6 Screen understanding','Read the text on my screen'],['6 Screen understanding','Show numbers'],
   ['7 Changing interfaces','Click Save'],['7 Changing interfaces','Click 7'],['7 Changing interfaces','Press Enter'],
   ['8 Voice-driven','Remind me at 5 pm to call mum'],['8 Voice-driven','Set a timer for 10, no, 15 minutes'],['8 Voice-driven','What did you hear?'],
-  ['9 Error recovery','Undo that'],['9 Error recovery','No, I meant Discord'],['9 Error recovery','Why did you mishear me?'],
+  ['9 Error recovery','Undo that'],['9 Error recovery','No, I meant Discord',[{role:'user',text:'Open Spotify'}]],['9 Error recovery','Why did you mishear me?'],
   ['10 Intervention','Stop'],['10 Intervention','Cancel all reminders'],['10 Intervention','Do that again'],
   ['11 Verification','Is Talby OK?'],['11 Verification','What did I miss?'],['11 Verification','Why is my PC slow?'],
   ['12 Speed','What time is it?'],['12 Speed','What is 15 percent of 240'],['12 Speed','Pause the music'],
@@ -29,9 +29,9 @@ function classify(r){
   if(r.route==='answer')return 'ai';
   return String(r.route||'other');
 }
-const rows=TASKS.map(([category,text])=>{
-  let r;try{r=previewRoute(text,{messages:[],now:200000});}catch(e){r={err:e.message};}
-  const times=[];for(let i=0;i<200;i++){const s=process.hrtime.bigint();try{previewRoute(text,{messages:[],now:200000});}catch{}times.push(Number(process.hrtime.bigint()-s)/1e6);}
+const rows=TASKS.map(([category,text,messages=[]])=>{
+  let r;try{r=previewRoute(text,{messages,now:200000});}catch(e){r={err:e.message};}
+  const times=[];for(let i=0;i<200;i++){const s=process.hrtime.bigint();try{previewRoute(text,{messages,now:200000});}catch{}times.push(Number(process.hrtime.bigint()-s)/1e6);}
   times.sort((a,b)=>a-b);
   return {category,text,route:classify(r),type:r?.type||r?.kind||null,ms:+times[100].toFixed(3)};
 });
