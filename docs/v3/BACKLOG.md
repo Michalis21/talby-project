@@ -54,3 +54,4 @@ Skydive streams the screen to a cloud; ChatGPT/Claude/Gemini have no screen memo
 - D1/D2 BUILT (CAT-A255): Pip the sandpiper (src/ui/pip.js/css), 'Call Tolby <name>', 'Make Tolby blue', Tolby offer in the notice with Start; screenshots in /mnt/project-files/v3-report/. Next: D4 buttons in brief messages, R2 nudge budget, X2 Why?
 - R2 + X2 + E3(light) BUILT (CAT-A256): src/core/nudge-policy.cjs, Not useful button, 'Why did you tell me that?'. Next: X1 rules by voice, D3 shore log, R1 event triggers, E2 cloud Tolby server.
 - X1 rules by voice BUILT (CAT-A257). Next: D3 shore log, R1 event triggers, E2 cloud Tolby server.
+- D3 shore log BUILT (CAT-A258) with Windows smoke for A255/A257/A258. Next: R1 event triggers, E2 cloud Tolby server, final dots scorecard.

@@ -1,26 +1,26 @@
 # Talby release-readiness master register
 
-Single source of truth for release readiness. Re-scored 16 December 2026 against rules. The CSV next to this file holds the same rows for sorting.
+Single source of truth for release readiness. Re-scored 16 December 2026 against shore log. The CSV next to this file holds the same rows for sorting.
 
-**404 items.** Verified: 274, Implemented: 86, In progress: 6, Not started: 5, Blocked: 33.
+**405 items.** Verified: 274, Implemented: 87, In progress: 6, Not started: 5, Blocked: 33.
 
 **Readiness score:** 83% overall, 88% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 27, of which Blocked 9 (owner or guardian actions).
 
-**Proven (Verified only):** 68% (274 of 404) overall, 79% (102 of 129) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 74% (274 of 369) overall, 86% (102 of 118) for P0.
+**Proven (Verified only):** 68% (274 of 405) overall, 79% (102 of 129) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 74% (274 of 370) overall, 86% (102 of 118) for P0.
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
 | P0 | 102 | 15 | 3 | 0 | 9 |
-| P1 | 136 | 51 | 3 | 2 | 5 |
+| P1 | 136 | 52 | 3 | 2 | 5 |
 | P2 | 36 | 20 | 0 | 3 | 19 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
 
 Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.
 
-## Changes in this re-score (rules)
+## Changes in this re-score (shore log)
 
-- CAT-A257: new → Implemented
+- CAT-A258: new → Implemented
 
 ## Next steps (handoff, 8 Dec 2026)
 
@@ -834,3 +834,9 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
 | CAT-A257 | "Tolby, stop telling me about disk space", "Tell me about disk space again" and "What are Tolby's rules?" set and show rules for what Tolby volunteers (kept on this PC); asking "What did I miss?" still shows everything | P1 | Implemented | src/core/nudge-policy.cjs parseRule/describeRules, main.cjs tolby-rule; tests/nudge-policy.test.cjs |  | Unit tests only | Low |
+
+## Tolby shore log (activity view)
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A258 | "Show Tolby's log" lists, newest first, what Tolby noticed, ran, checked and what you told it, each with the time and the reason; kept on this PC (60 lines of 160 characters, no file contents or screen words); "Clear Tolby's log" erases it | P1 | Implemented | src/core/shore-log.cjs, main.cjs shoreAdd; tests/shore-log.test.cjs |  | Windows smoke (name, rule, rules list, log) added | Low |

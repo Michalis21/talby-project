@@ -173,7 +173,7 @@ function parseTolby(text){
   if(nm&&!/^(?:something|it|that|this)$/i.test(nm[1].trim()))return {type:'help',topic:'tolby-name',name:nm[1].trim().replace(/\s+/g,' ').replace(/^./u,c=>c.toUpperCase())};
   nm=/^make (?:my )?tolby (sand|sandy|brown|blue|sky|green|moss|pink|rose|violet|purple)$/i.exec(raw);
   if(nm)return {type:'help',topic:'tolby-tone',tone:({sand:'sand',sandy:'sand',brown:'sand',blue:'sky',sky:'sky',green:'moss',moss:'moss',pink:'rose',rose:'rose',violet:'violet',purple:'violet'})[nm[1].toLowerCase()]};
-  {const np=require('./nudge-policy.cjs'),fb=np.parseFeedback(text)||np.parseRule(text);if(fb)return fb;}
+  {const np=require('./nudge-policy.cjs'),fb=np.parseFeedback(text)||np.parseRule(text)||require('./shore-log.cjs').parse(text);if(fb)return fb;}
   if(/^(?:turn off|disable|stop|switch off) tolby$|^tolby off$/.test(s))return {type:'help',topic:'tolby-level',level:'off'};
   if(/^(?:turn on|enable|start|switch on) tolby$|^tolby on$|^(?:let )?tolby (?:only )?(?:observe|watch|look)(?: only)?$/.test(s))return {type:'help',topic:'tolby-level',level:'observe'};
   if(/^(?:let )?tolby (?:make )?suggest(?:ions?)?$|^tolby suggest(?:ions)? on$/.test(s))return {type:'help',topic:'tolby-level',level:'suggest'};
