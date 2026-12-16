@@ -2802,7 +2802,7 @@ app.whenReady().then(async()=>{
           const routed={folder:kinds('Create a new folder on the desktop called Zebra'),find:kinds('Find files named invoice'),restart:kinds('Restart Chrome'),install:kinds('Install VLC'),email:kinds('Email Anna about lunch tomorrow'),split:kinds('Chrome and Notepad side by side'),start:kinds('Press the Windows key')};
           let started='',again='',alive=false,restartReply='';
           if(systemHost?.available){try{await command('Open the Start menu');started=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';await new Promise(r=>setTimeout(r,700));await command('Open the Start menu');again=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
-            await command('Open Notepad');await new Promise(r=>setTimeout(r,1500));await command('Restart Notepad');restartReply=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';await new Promise(r=>setTimeout(r,4000));
+            await command('Open Notepad');await new Promise(r=>setTimeout(r,1500));await command('Restart Notepad');restartReply=currentChat().messages.filter(x=>x.role==='assistant').slice(-3).map(x=>x.text).join(' // ')+' [handsOff takeover '+handsOffEvents.takeover+']';await new Promise(r=>setTimeout(r,4000));restartReply+=' || later: '+(currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'');
             alive=/notepad\.exe/i.test(require('node:child_process').execFileSync('tasklist',['/FI','IMAGENAME eq notepad.exe'],{encoding:'utf8'}));}
             catch(error){started+=' ERROR '+error.message;}
             finally{try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}}}
