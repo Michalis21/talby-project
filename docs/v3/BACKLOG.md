@@ -60,3 +60,4 @@ Skydive streams the screen to a cloud; ChatGPT/Claude/Gemini have no screen memo
 - D4 brief card BUILT (CAT-A262): Pip + one-tap chips under briefs (src/ui/brief-card.js). Next: Pip on the pill/website, dots proof on Windows CI, S10 speak-and-act.
 - T7 email glance BUILT (CAT-A263): src/core/imap-mail.cjs read-only IMAP; unit-tested only. Next: put unread count into the morning brief; real-mailbox try needs Mike's app password.
 - Week recap BUILT (CAT-A264). Overnight plan posted 16 Dec evening; see message.
+- Pick up where I left off BUILT (CAT-A265, SessionTrail in teach.cjs). Next: nudge learning by time of day, CodeQL alert, final benchmarks.

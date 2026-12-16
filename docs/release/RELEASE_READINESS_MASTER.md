@@ -1,26 +1,26 @@
 # Talby release-readiness master register
 
-Single source of truth for release readiness. Re-scored 16 December 2026 against A264. The CSV next to this file holds the same rows for sorting.
+Single source of truth for release readiness. Re-scored 16 December 2026 against A265. The CSV next to this file holds the same rows for sorting.
 
-**411 items.** Verified: 277, Implemented: 90, In progress: 6, Not started: 5, Blocked: 33.
+**412 items.** Verified: 277, Implemented: 91, In progress: 6, Not started: 5, Blocked: 33.
 
 **Readiness score:** 83% overall, 88% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 27, of which Blocked 9 (owner or guardian actions).
 
-**Proven (Verified only):** 67% (277 of 411) overall, 79% (102 of 129) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 74% (277 of 376) overall, 86% (102 of 118) for P0.
+**Proven (Verified only):** 67% (277 of 412) overall, 79% (102 of 129) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 73% (277 of 377) overall, 86% (102 of 118) for P0.
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
 | P0 | 102 | 15 | 3 | 0 | 9 |
-| P1 | 139 | 54 | 3 | 2 | 5 |
+| P1 | 139 | 55 | 3 | 2 | 5 |
 | P2 | 36 | 21 | 0 | 3 | 19 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
 
 Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.
 
-## Changes in this re-score (A264)
+## Changes in this re-score (A265)
 
-- CAT-A264: new → Implemented
+- CAT-A265: new → Implemented
 
 ## Next steps (handoff, 8 Dec 2026)
 
@@ -876,3 +876,9 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
 | CAT-A264 | “How was my week?” answers from what Talby already keeps: tasks finished (busiest day), the routine you started most, how often Tolby spoke up and how you rated it; last 7 days only, nothing sent anywhere | P2 | Implemented | src/core/week-recap.cjs, main.cjs tolby-week; tests/week-recap.test.cjs |  | Unit-tested; Windows proof pending | Low |
+
+## Pick up where I left off
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A265 | Talby keeps the names of the apps and websites you opened (last six, no content, on this PC); after 30 minutes to 3 days away Tolby offers “Last time you had notepad and github open. Reopen them?” with a Reopen button, and “Pick up where I left off” reopens them in one go; under the same nudge budget and mute rules | P1 | Implemented | src/core/teach.cjs SessionTrail, main.cjs; tests/pick-up.test.cjs; tour check; Windows smoke |  | Unit, browser and Windows smoke added; Windows proof pending | Low |

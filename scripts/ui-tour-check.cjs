@@ -117,6 +117,12 @@ async function check(name,fn){if(only&&!name.includes(only))return;const started
     assert.deepEqual(await axe(p),[]);if(shots)await p.screenshot({path:path.join(shots,'tolby-pip.png')});
     assert.deepEqual(p.errors,[]);await p.context().close();
   });
+  await check('Tolby offers to pick up where you left off, with a Reopen button',async()=>{
+    const withOffer=()=>{const k='talby-preview-v1',v=JSON.parse(localStorage.getItem(k));v.tolby={name:'Tolby',tone:'moss',level:'suggest',offer:{text:'Last time you had notepad and github open. Reopen them?',say:'Pick up where I left off'}};localStorage.setItem(k,JSON.stringify(v));};
+    const p=await open({init:[seed,withOffer]});await p.waitForTimeout(500);
+    assert.match(await p.textContent('#app-notice-text'),/Last time you had notepad and github open\. Reopen them\?/);assert.equal(await p.textContent('#app-notice-action'),'Reopen');
+    assert.deepEqual(await axe(p),[]);if(shots)await p.screenshot({path:path.join(shots,'tolby-pick-up.png')});assert.deepEqual(p.errors,[]);await p.context().close();
+  });
   await check('A Tolby brief shows Pip and one-tap chips that send what you could say',async()=>{
     const p=await open({init:()=>{const t=Date.now(),id='c1',messages=[{id:'m1',role:'assistant',text:'Tolby’s evening wrap.\n• Done today: “call mum”.\n• Still open: “taxes”. Say “Move them to tomorrow” to carry them.\nGood night.',kind:'answer',route:'local',time:t}];
       localStorage.setItem('talby-preview-v1',JSON.stringify({state:'idle',message:'Ready',mic:{state:'off',message:'',level:0},settings:{language:'auto'},chats:[{id,title:'Wrap',created:t,count:1,messages}],active:id,messages,timers:[],files:[],tolby:{name:'Pip',tone:'moss',level:'suggest'}}));}});

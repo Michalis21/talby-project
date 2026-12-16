@@ -272,6 +272,7 @@ function parseIntentOnce(raw) {
   // Lost and found (innovation 5): files Windows saw opened, and what the person asked Talby, by time.
   {const lost=require('./lost-found.cjs').parseLostFound(clean);if(lost)return lost;}
   {const week=require('./week-recap.cjs').parseWeek(clean);if(week)return week;}
+  if(require('./teach.cjs').isPickUp(clean))return {type:'help',topic:'pick-up'};
   // Email glance (T7): connect with an app password, then "Any unread email?".
   {const mail=require('./imap-mail.cjs').parseMail(clean);if(mail)return mail;}
   // Tolby (V3): "What did I miss?", its permission level, and running what it prepared.
