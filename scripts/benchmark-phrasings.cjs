@@ -24,6 +24,9 @@ const G={
  'remind':['Remind me at 5 pm to call mum','remind me tomorrow at 9 to send the report','set an alarm for 7 am','wake me up at 6:30','remind me in an hour to check the oven','cancel my timer','show my timers'],
  'math':['What is 12 times 7','12 x 7','whats 15 percent of 80','convert 10 miles to km','how many euros is 50 dollars','square root of 144'],
  'notes':['Take a note buy milk','note to self call the bank','remember that my locker code is 4412','what did I note','read my notes'],
+ 'layout':['Put Chrome on the left and Notepad on the right','split the screen','snap this to the left','move this to the other monitor','minimize everything','restore all windows','tile my windows'],
+ 'email':['Open my email','check my email','compose a new email','write an email to mum','open gmail'],
+ 'misc':['Take me home','whats my battery','how much battery do I have','is my wifi connected','what is my ip address','how much disk space is left','open settings','open task manager'],
  'recover':['Undo that','stop','cancel that','never mind','do that again','repeat that','what did you hear'],
 };
 function classify(r){if(!r||r.err)return 'error';if(['local','deterministic','control','workflow'].includes(r.route))return 'on-pc';if(r.route==='clarification')return 'asks';if(r.route==='answer')return 'ai';return String(r.route||'other');}
