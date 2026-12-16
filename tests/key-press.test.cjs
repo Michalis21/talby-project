@@ -65,3 +65,8 @@ test('Browser shortcuts by name: bookmark, private window, paste as plain text',
   for(const [said,combo] of [['bookmark this page','ctrl+d'],['add this page to my favorites','ctrl+d'],['open a new incognito window','ctrl+shift+n'],['go incognito','ctrl+shift+n'],['open an inprivate window','ctrl+shift+n'],['paste as plain text','ctrl+shift+v'],['paste without formatting','ctrl+shift+v']])
     assert.equal(parseKeyCommand(said)?.combo,combo,said);
 });
+test('pointing phrasings find the control instead of going to the AI (CAT-A276)',()=>{
+  const {interpretRequest}=require('../src/core/request-routing.cjs');
+  for(const [said,q] of [['Point at Save','save'],['Point to the Share button','share'],['Show me where the Save button is','save'],['Underline Export','export']]){const i=interpretRequest(said);assert.equal(i.type,'numbers',said);assert.equal(i.op,'find');assert.equal(i.query,q);}
+  assert.notEqual(interpretRequest('Mark this email as read').op,'find');assert.equal(interpretRequest('Show me where my resume is').type!=='numbers',true);
+});

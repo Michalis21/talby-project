@@ -161,7 +161,8 @@ function parseNumbersCommand(input){
     return {type:'numbers',op:'guide',query:target.endsWith('settings')?'menu to settings':'file to '+target};
   }
   if((m=s.match(/^(?:guide me from|walk me from) (.{1,80})$/))&&m[1].includes(' to '))return {type:'numbers',op:'guide',query:m[1]};
-  if((m=s.match(/^(?:circle|draw an arrow to|point out) (?:the )?(.{1,60}?)(?: button| menu| icon| tab)?(?: here)?$/)))return {type:'numbers',op:'find',query:m[1]};
+  if((m=s.match(/^(?:circle|draw an arrow to|point out|point (?:at|to)|underline) (?:the )?(.{1,60}?)(?: button| menu| icon| tab)?(?: here)?$/)))return {type:'numbers',op:'find',query:m[1]};
+  if((m=s.match(/^show me where (?:the )?(.{1,50}?) (?:button|menu|icon|tab|option|link|field|setting)(?: is)?$/)))return {type:'numbers',op:'find',query:m[1]};
   // "Where's the share button?", "Show me how to share this in this app": point at it, don't click.
   const find=parseFindCommand(s);if(find)return find;
   if((m=s.match(/^highlight (?:the )?(.{1,60})$/)))return {type:'numbers',op:'find',query:m[1]};
