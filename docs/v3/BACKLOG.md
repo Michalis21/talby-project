@@ -100,5 +100,40 @@ Skydive streams the screen to a cloud; ChatGPT/Claude/Gemini have no screen memo
 - Ask the screen: answer now ends with 'Read N words from your <app> window on this PC. The picture was deleted' chip; fromScreen kept out of the action planner (prompt-injection test updated). Next: 36-task benchmark rerun, Hands off proof, screen-aware Tolby brief.
 - Design pass (Mike 18:37 rule): screen notes redone as frosted-glass chips with glowing colour pip and pointer tail; screenshot v3-report/screen-notes-v2.png.
 - CAT numbers: product thread uses A268, A269 and A280+ (other threads use A270-A279).
+
+## Tolby vs dots thread (Sonnet), 16 Dec 18:05 UTC
+- Windows CI PROVEN (PR #82, Native smoke run 49861763948): A247 follow-ups, A256/A260 download offer + Why?, A266 time-of-day learning, A262 brief card Pip + chips (renamed-Tolby detector fix). All green.
+- Download offer now says "Show <file> in its folder" (one tap reveals the exact file) instead of opening the folder.
+- Next: more one-tap offers, Pip moments, activity log polish, voice rules polish; cloud Tolby deploy and real-mailbox test need Mike.
+- Pip design detail: on the evening wrap card Pip tucks its head in with a drifting z (still under reduced motion); morning keeps the found shell. Detector works with any Tolby name.
+- Phrase watch (CAT-A291): 'Watch <url> and tell me when it mentions back in stock' tells once and quotes the sentence it found (signature: evidence in the notice); Verified on Windows CI. Also runs in cloud Tolby (server + sync, unit-tested).
+## Failed-actions thread handover (16 Dec 17:40 UTC)
+- Mike's PC logs were NOT reachable (desktop bridge offline); asked Mike to paste Settings > Copy diagnostics plus which commands failed. Until then, router probe (about 160 everyday commands, `previewRoute`) found 117 routed correctly; `npm run evaluate:actions` 42/42.
+- Router gaps found, none fixed yet (first tasks for the next thread):
+  1. "create a new folder on the desktop called X" -> blocked:unsupported-action (but "make/create a folder called X" works; the "a new ... on the desktop" form fails).
+  2. "open the start menu" / "open start" -> clarification:open; should press the Windows key (keys intent).
+  3. "restart chrome" / "restart spotify" -> falls to chat; should close then reopen (workflow plan).
+  4. "press windows key" -> blocked:unsupported-action.
+  5. "find files named invoice" / "find invoice files" -> chat; "search my files for invoice" works.
+  6. "email anna", "send a message to X on whatsapp", "install vlc" -> blocked:unsupported-action (decide: open compose / open app, or an honest "can't yet" message with the nearest alternative).
+  7. "chrome and notepad side by side" -> incomplete-workflow; "put X and Y side by side" asks to connect windows first (permission design in desktop-bridge.cjs; consider a one-click "connect these two" prompt to cut steps).
+  8. "play music"/"play my liked songs" -> asks which player; "shuffle", "like this song", "what's on my screen", "translate this page" go to chat.
+- Probe script: /tmp/probe/p.cjs (throwaway; recreate from previewRoute in src/core/request-routing.cjs).
+- Each fix needs: parser change, action-registry schema entry if a new field, unit test, Windows smoke assertion, CAT register row, plus a signature innovation and design detail per the standing rules.
+- Windows CI on 1a9cc59: no failures at time of check. No code changes made in this thread yet.
+## Handover state (16 Dec 17:40 UTC, thread to be replaced by a fresh Sonnet thread, same title)
+- Skydive research re-read 16 Dec (openai.com/index/meet-skydive, unchanged from SKYDIVE_COMPETITIVE_INTEL.md). Philosophy to borrow: speed you can watch, acts while you speak, overlay graphics and annotations you can recolour by asking, user input always wins (mouse, Esc twice, shortcut), adjustable cursor speed, switch voice/text mid-session, pause before send/delete, no screen storage.
+- BUILT this thread for Skydive: hands off (CAT-A267, S12), outcome check (A243), click by sight (A252), screen memory (A253), teach by doing (A254), compound commands (A251).
+- NEXT for the Skydive thread: (1) hand-test hands off on Windows; (2) on-screen overlay text/annotations with colour by asking ("make the words yellow"), reuse control-guide overlays; (3) adjustable visible cursor speed for "show me" mode; (4) mid-session voice/text switch polish; (5) honest timed benchmark of the 36 tasks on Mike's PC (A-8); (6) mark A260–A267 Verified once Windows CI proves them (Native smoke on latest head; macOS and installer jobs flake: rerun failed jobs).
+- CI note: pushing quickly cancels earlier runs; wait for the newest head's Native smoke before marking rows Verified. A265 (pick up) smoke assertion is in main.cjs and runs on 536016b and later.
+- Skydive thread (Sonnet, 16 Dec 18:00 UTC): A265 Verified (Windows CI e41cfe7). Write on my screen BUILT (CAT-A269, src/core/screen-note.cjs, smoke added, awaiting CI). A260/A262/A266/A267 still unit-only (no smoke). Next: smoke for A267 via injected cursor, signature design detail screenshot for A269, pointer speed in guide mode, 36-task benchmark rerun.
+- Join offer (CAT-A290): meeting-soon offers get a one-tap Join when the calendar location is a Meet/Zoom/Teams/Whereby/Webex link (allow-listed hosts only); notice button says Join. Unit-tested; real-window proof pending.
+- Design (Mike 16 Dec 18:37 rule: harder, more modern): brief card redesigned as a 'shore card' (src/ui/brief-card.css): tone-tinted surface, Pip on a tide-line wave, filled primary chip, line icons per chip, staggered entrance; still under reduced motion. Screenshot /mnt/project-files/v3-report/shore-card.png. Next: same treatment for the notice above the composer and the shore log.
+- Design: Tolby notice above the composer restyled in the shore language (tinted pill, Pip disc, filled action). Screenshot /mnt/project-files/v3-report/tolby-notice-shore.png. Next: shore log screen, Pip idle micro-animations.
+- Design: shore log drawn as a timeline (src/ui/shore-log-view.js): kind labels, shapes per kind, the reason under each line; tour check + axe pass; screenshot /mnt/project-files/v3-report/tolby-shore-log.png (CAT-A258).
+- Pip blinks every ~6.5 s (eye pixel), eyes closed while asleep; still under reduced motion. Windows smoke green on the merged head (3 Tolby design commits).
+- Faster nudges: a new file in Downloads gets a 1.5 s quick look instead of waiting 10 s, so the offer lands at most ~11.5 s after the download stops (was ~20 s). Benchmark + scorecard updated.
+- Design: Tolby's rules as a card (rows of plain words, one-tap chips like 'Tell me about disk space again'), same shore language; unit-tested.
 - Receipts BUILT (CAT-A272, src/core/receipts.cjs): 'Show my receipts' from the local action trace; smoke added. Next: Receipts card design (Pip + proof chips), one-tap undo per row.
 - Receipts card designed (src/ui/receipts-card.js/css): timeline with green/amber proof chips; screenshot v3-report/receipts-card.png. Lost-and-found smoke made robust (no ^ anchor; a timer notice between steps no longer fails it).
+- Rehearse BUILT (CAT-A274 signature): 'Rehearse: ...' lists the steps from the action registry reviews, runs nothing; 'Go ahead' runs it. Smoke added. Next: rehearsal card design, S6 row update.
