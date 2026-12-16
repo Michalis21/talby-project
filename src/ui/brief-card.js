@@ -7,11 +7,11 @@ window.TalbyBriefCard=(function(){
   function chipsFor(text){
     const t=String(text||''),chips=[];
     if(!isBrief(t))return chips;
-    if(/Say “Move them to tomorrow”/.test(t))chips.push({label:'Move them to tomorrow',say:'Move them to tomorrow'});
-    if(/• Follow-up:/.test(t))chips.push({label:'Do the follow-ups',say:'Tolby, do them'});
-    chips.push({label:'What did I miss?',say:'What did I miss?'});
-    chips.push({label:'Why this?',say:'Why did you tell me that'});
-    chips.push({label:'Not useful',say:'That wasn’t useful',quiet:true});
+    if(/Say “Move them to tomorrow”/.test(t))chips.push({icon:'moon',label:'Move them to tomorrow',say:'Move them to tomorrow'});
+    if(/• Follow-up:/.test(t))chips.push({icon:'check',label:'Do the follow-ups',say:'Tolby, do them'});
+    chips.push({icon:'eye',label:'What did I miss?',say:'What did I miss?'});
+    chips.push({icon:'why',label:'Why this?',say:'Why did you tell me that'});
+    chips.push({icon:'hush',label:'Not useful',say:'That wasn’t useful',quiet:true});
     return chips.slice(0,4);
   }
   return {isBrief,isEvening,chipsFor};

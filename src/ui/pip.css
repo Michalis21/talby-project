@@ -14,7 +14,7 @@
 /* A small z drifts up beside a sleeping Pip; static under reduced motion. */
 .brief-card .pip[data-state=sleep] { position: relative; }
 @keyframes pip-z { 0% { opacity: 0; transform: translate(0, 2px); } 40% { opacity: .8; } 100% { opacity: 0; transform: translate(3px, -6px); } }
-.brief-card span:has(> .pip[data-state=sleep])::after { content: 'z'; opacity: .6; margin-left: -6px; display: inline-block; animation: pip-z 3.2s ease-in-out infinite; }
+.brief-card span:has(> .pip[data-state=sleep])::after { content: 'z'; opacity: .7; position: absolute; top: 2px; right: 5px; line-height: 1; animation: pip-z 3.2s ease-in-out infinite; }
 @keyframes pip-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(1.2px); } }
 @keyframes pip-lift { 0% { transform: translateY(1px); } 100% { transform: translateY(-.8px); } }
 .pip[data-state=scan] .pip-head { animation: pip-bob 1.1s ease-in-out infinite; }
@@ -23,10 +23,3 @@
 /* In the notice above the composer, Pip takes the place of the dot. */
 body.nocturne-app .app-notice[data-tone=tolby] .app-notice-dot { display: none; }
 body.nocturne-app .app-notice[data-tone=tolby] .pip { flex: none; }
-/* Brief card: Pip waves from the corner of a brief, with one-tap chips that only say what you could say. */
-.brief-card { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
-.brief-card .pip { margin-right: 4px; }
-.brief-chip { font: inherit; padding: 4px 10px; border-radius: 999px; border: 1px solid currentColor; background: transparent; color: inherit; opacity: .82; cursor: pointer; transition: opacity .15s ease, transform .15s ease; }
-.brief-chip:hover, .brief-chip:focus-visible { opacity: 1; transform: translateY(-1px); }
-.brief-chip[data-quiet] { opacity: .55; border-style: dashed; }
-@media (prefers-reduced-motion: reduce) { .brief-chip { transition: none; } .brief-chip:hover, .brief-chip:focus-visible { transform: none; } }
