@@ -61,3 +61,13 @@ test('typed typos still run the command, questions are never rewritten',()=>{
   assert.equal(interpretRequest('pls open chrome').type,'app');
   for(const q of ['what is a timer','explain volume knobs','the cat sat','how do I open a bank account'])assert.equal(interpretRequest(q).type,'ai',q);
 });
+
+test('files, windows and folders: more everyday phrasings',()=>{
+  assert.deepEqual(interpretRequest('what files changed today'),{type:'files',op:'recent',days:0});
+  assert.deepEqual(interpretRequest('which files did i edit this week'),{type:'files',op:'recent',days:7});
+  assert.deepEqual(interpretRequest('bring chrome to the front'),{type:'window',op:'focus',app:'chrome'});
+  assert.deepEqual(interpretRequest('focus chrome'),{type:'window',op:'focus',app:'chrome'});
+  assert.deepEqual(interpretRequest('clean up my downloads'),{type:'files',op:'sort',name:'downloads'});
+  assert.equal(interpretRequest('organize my thoughts').type,'ai');
+  assert.equal(interpretRequest('clean up my room').type,'ai');
+});
