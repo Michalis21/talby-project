@@ -74,3 +74,8 @@ Skydive streams the screen to a cloud; ChatGPT/Claude/Gemini have no screen memo
 - Known risks to check in that block: (1) earlier smoke step renames Tolby to "Iggy", the brief card detector in src/ui/brief-card.js matches only "Tolby’s morning brief", so the chips assert may fail (fix: detector should accept the saved name or the brief text should carry a stable marker); (2) the injected user message needs the `time` field shape used by real chats; (3) the rules regexp expects "finished downloads in the <slot>" from describeRules slotsLearned.
 - After CI proof, rows still open (docs/v3/LOSS_REGISTER.md): T3 cloud Tolby deploy (needs hosting), T7 real-mailbox try (needs Mike's app password), every dots cell Unverified (needs ChatGPT Plus). Next build items: more preparable steps for T8, Pip moments, brief polish, voice rules polish.
 - Mike's rules: Sonnet only, work nonstop, heartbeat in thread every 30 min, every addition ships with a signature innovation and a design detail.
+
+## Tolby vs dots thread (Sonnet), 16 Dec 18:05 UTC
+- Windows CI PROVEN (PR #82, Native smoke run 49861763948): A247 follow-ups, A256/A260 download offer + Why?, A266 time-of-day learning, A262 brief card Pip + chips (renamed-Tolby detector fix). All green.
+- Download offer now says "Show <file> in its folder" (one tap reveals the exact file) instead of opening the folder.
+- Next: more one-tap offers, Pip moments, activity log polish, voice rules polish; cloud Tolby deploy and real-mailbox test need Mike.

@@ -17,7 +17,7 @@ class EventWatcher{
     for(const f of list){
       if(this.seen.has(f.name))continue;
       const before=this.pending.get(f.name);
-      if(before&&before.size===f.size){this.pending.delete(f.name);this.seen.add(f.name);found.push(this.offer('download:'+f.name,`Download finished: “${f.name.slice(0,60)}” (${fmtSize(f.size)}).`,'Open my downloads folder','A file appeared in Downloads and its size stopped changing.'));}
+      if(before&&before.size===f.size){this.pending.delete(f.name);this.seen.add(f.name);found.push(this.offer('download:'+f.name,`Download finished: “${f.name.slice(0,60)}” (${fmtSize(f.size)}).`,'Show '+f.name.slice(0,60).replace(/[“”"]/g,'')+' in its folder','A file appeared in Downloads and its size stopped changing.'));}
       else this.pending.set(f.name,{size:f.size,at:this.now()});
     }
     for(const k of [...this.pending.keys()])if(!names.has(k))this.pending.delete(k);

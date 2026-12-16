@@ -6,7 +6,7 @@ test('a finished download is announced on the second poll after it stops growing
   t=10000;assert.deepEqual(w.scanDownloads([{name:'old.pdf',size:10},{name:'setup.exe.crdownload',size:5}]),[],'partial files are ignored');
   t=20000;assert.deepEqual(w.scanDownloads([{name:'old.pdf',size:10},{name:'setup.exe',size:300e6}]),[],'first sight of the finished file');
   t=30000;const found=w.scanDownloads([{name:'old.pdf',size:10},{name:'setup.exe',size:300e6}]);
-  assert.equal(found.length,1);assert.match(found[0].text,/Download finished: “setup\.exe” \(300 MB\)/);assert.equal(found[0].say,'Open my downloads folder');
+  assert.equal(found.length,1);assert.match(found[0].text,/Download finished: “setup\.exe” \(300 MB\)/);assert.equal(found[0].say,'Show setup.exe in its folder');
   assert.ok(t-20000<=20000,'announced within 20 s of the file finishing (poll 10 s)');
   assert.deepEqual(w.scanDownloads([{name:'old.pdf',size:10},{name:'setup.exe',size:300e6}]),[],'never twice');
 });
