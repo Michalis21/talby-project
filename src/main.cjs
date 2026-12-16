@@ -276,7 +276,7 @@ const {learnFromCorrection,learnFromEdits,addEntry:addDictionaryEntry,removeEntr
 const desktopEvidence=require('./core/desktop-evidence.cjs');
 const {AgentPlans,compactCatalog,proposalSchema,parseProposal}=require('./core/agent-plan.cjs');const {explicitAction,writingRequest}=require('./core/command-request.cjs');const agentPlans=new AgentPlans();
 const {sourceDigest}=require('./core/build-identity.cjs');
-const {actionContract,validateAction,describeActions,extensionCatalog,policyTools}=require('./core/action-registry.cjs');
+const {actionContract,validateAction,describeActions,extensionCatalog,policyTools,actionReview}=require('./core/action-registry.cjs');
 const {ExtensionPolicy}=require('./core/extension-policy.cjs');
 const {prepareTarget,checkBrowserTarget}=require('./core/action-target.cjs');
 const {appendMessage,interactionView,setQuestion,restoreQuestion,resolveSplit,resolveNamedPosition}=require('./core/interaction.cjs');
@@ -465,9 +465,12 @@ async function command(text,{source='text',utteranceId=null,sessionToken=null,re
 }
 // write: Write mode (see core/write-mode.cjs). The spoken description becomes one AI writing
 // request; shortcuts, saved workflows, preferences and pending questions are not consulted.
+let lastRehearsal=null;
 async function executeCommand(text,{source='text',utteranceId=null,reviewId=null,agentPlan=null,write=null,admissionSignal}={}){
   const entered=performance.now(),enteredWall=Date.now();let firstWordAt=null;
   if(typeof text!=='string'||!text.trim()||text.length>16000)throw new Error('Enter a command up to 16,000 characters.');
+  // Rehearse (CAT-A274): “Go ahead” right after a rehearsal runs exactly that request.
+  if(!write&&source!=='schedule'&&lastRehearsal&&Date.now()-lastRehearsal.at<120000&&require('./core/rehearse.cjs').isGoAhead(text)){text=lastRehearsal.request;lastRehearsal=null;}
   const scope=memoryScope(),conversationId=db.active;
   const control=!write&&source!=='schedule'?sessionControl(text):null;
   let resumeRequested=!write&&(control==='resume'||/^(?:resume (?:the |my |last )?workflow|συνεχισε τη ροη εργασιας)[.!]?$/i.test(text.trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'')));
@@ -494,6 +497,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   if(intent.type==='help'&&intent.topic==='point')intent=await pointRequest(intent);
   if(intent.type==='help'&&intent.topic==='note')intent=noteRequest(intent);
   if(intent.type==='help'&&intent.topic==='receipts')intent={type:'help',topic:'note-answer',message:require('./core/receipts.cjs').buildReceipts(actionDiagnostics?.events||[],{locale:app.getLocale()||'en-GB'})};
+  if(intent.type==='help'&&intent.topic==='rehearse'){const r=require('./core/rehearse.cjs').buildRehearsal(intent.request,{interpret:t=>interpretRequest(t,{messages:[]}),review:actionReview});lastRehearsal=r.ok?{request:intent.request,at:Date.now()}:null;intent={type:'help',topic:'note-answer',message:r.message};}
   if(intent.type==='help'&&intent.topic==='screen-ask')intent=await screenAskRequest(intent);
   if(intent.type==='help'&&intent.topic==='guide-speed'){db.settings.guideSpeed=intent.speed;save();intent={type:'help',topic:'note-answer',message:intent.speed==='slow'?'Okay, I’ll show you things slower. Say “Show me faster” to speed up.':intent.speed==='fast'?'Okay, I’ll show you things faster. Say “Show me slower” to slow down.':'Back to the normal pace.'};}
   if(intent.type==='project-review')intent=await projectReview(intent,scope);
@@ -2872,6 +2876,9 @@ app.whenReady().then(async()=>{
         // Keyboard shortcuts say what changed (CAT-A273): Ctrl+S in a blank Notepad opens a Save dialog, so the window in front really changes.
         {await command('Open Notepad');await new Promise(r=>setTimeout(r,2500));await command('Press Control S');const saved=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';await new Promise(r=>setTimeout(r,500));await command('Press Escape').catch(()=>{});await new Promise(r=>setTimeout(r,500));await command('Close Notepad').catch(()=>{});
           assert('“Press Control S” names the Save window that opened, from re-reading the window in front (CAT-A273) · '+saved.slice(0,110),/What changed: the window in front is now|What changed: the window is now/.test(saved));}
+        // Rehearse (CAT-A274): shows the steps, runs nothing; “Go ahead” then runs exactly that request.
+        {const before=snapshot().timers.length;await command('Rehearse: set a timer for 9 minutes');const shown=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'',same=snapshot().timers.length===before;await command('Go ahead');const after=snapshot().timers.length;
+          assert('“Rehearse: …” lists the steps without running them, and “Go ahead” runs that request (CAT-A274) · '+shown.split('\n')[1]?.slice(0,70),/nothing has run/.test(shown)&&same&&after===before+1);await command('Cancel all timers').catch(()=>{});}
         // Guide pace (CAT-A270): voice sets and saves the highlight speed; Ask the screen (CAT-A271) answers in plain words even when no window can be read.
         {await command('Show me slower');const slow=db.settings.guideSpeed,said1=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';await command('Show me at normal pace');const normal=db.settings.guideSpeed;
           assert('“Show me slower” saves a slower guide pace and “Show me at normal pace” resets it (CAT-A270) · '+said1.slice(0,50),slow==='slow'&&normal==='normal'&&/slower/.test(said1));}
