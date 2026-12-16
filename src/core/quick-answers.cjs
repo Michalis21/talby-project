@@ -177,7 +177,7 @@ function nextOrYear(day,month,year,now){if(year)return valid(new Date(+year,mont
 const UNIT_DAYS={day:1,days:1,week:7,weeks:7,ημερες:1,μερες:1,μερα:1,ημερα:1,εβδομαδες:7,εβδομαδα:7};
 function dates(s,greek,now){
   let m;
-  if(/^(?:what(?: is|'s) (?:the )?(?:date )?today(?:'s date)?|what(?: is|'s) (?:the |today's )date(?: today)?|what day is (?:it )?today|what day is it|which day is (?:it|today)(?: today)?|what(?: is|'s) today|what day of the week is (?:it|today)|what(?: is|'s) (?:the )?day today|today's date|τι μερα ειναι(?: σημερα)?|τι ημερομηνια (?:εχουμε|ειναι)(?: σημερα)?|ποια ειναι η ημερομηνια σημερα|τι μερα ειναι σημερα)$/.test(s))
+  if(/^(?:whats (?:the )?(?:date )?today|what(?: is|'s) (?:the )?(?:date )?today(?:'s date)?|what(?: is|'s) (?:the |today's )date(?: today)?|what day is (?:it )?today|what day is it|which day is (?:it|today)(?: today)?|what(?: is|'s) today|what day of the week is (?:it|today)|what(?: is|'s) (?:the )?day today|today's date|τι μερα ειναι(?: σημερα)?|τι ημερομηνια (?:εχουμε|ειναι)(?: σημερα)?|ποια ειναι η ημερομηνια σημερα|τι μερα ειναι σημερα)$/.test(s))
     return answer((greek?'Σήμερα είναι ':'Today is ')+dateText(now,greek)+'.');
   if((m=s.match(/^(?:what (?:date|day) (?:is|will it be|was it|was) )?(\d{1,4}) (days?|weeks?|months?|years?|ημερες|μερες|μερα|εβδομαδες|εβδομαδα|μηνες|μηνα|χρονια) (from (?:today|now)|after today|ago|before today|απο σημερα|απο τωρα|πριν)$/))||
      (m=s.match(/^(?:τι ημερομηνια (?:θα )?ειναι|ποια ημερομηνια ειναι) (?:σε |σε )?(\d{1,4}) (ημερες|μερες|εβδομαδες|μηνες|χρονια)(?: απο σημερα)?()$/))){
@@ -240,7 +240,7 @@ function worldClock(s,greek,now,localZone){
     const day=d===0?'':greek?(d>0?' (αύριο)':' (χθες)'):(d>0?' (tomorrow)':' (yesterday)');
     return answer(greek?`${label}: ${clockText(now,zone,true)}${day}.`:`It's ${clockText(now,zone,false)} in ${label}${day}.`);
   }
-  if(/^(?:what time is it|what(?: is|'s) the time|τι ωρα ειναι|time|the time|current time|ωρα|τι ωρα)(?: now| τωρα)?$/.test(s))return answer((greek?'Η ώρα είναι ':'It\'s ')+clockText(now,localZone,greek)+'.');
+  if(/^(?:(?:what time is it|(?:tell|give) me the time|whats the time)|what(?: is|'s) the time|τι ωρα ειναι|time|the time|current time|ωρα|τι ωρα)(?: now| τωρα)?$/.test(s))return answer((greek?'Η ώρα είναι ':'It\'s ')+clockText(now,localZone,greek)+'.');
   return null;
 }
 

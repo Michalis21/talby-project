@@ -1,0 +1,30 @@
+'use strict';
+// Phrasing coverage: people never say a command the way the docs do. For each everyday action this feeds several natural
+// wordings (polite, casual, filler, partial) through the router and counts how many resolve on the PC without an AI call.
+// Talby side only: it says nothing about any competitor. Usage: node scripts/benchmark-phrasings.cjs [--json] [--misses]
+const {previewRoute}=require('../src/core/request-routing.cjs');
+const G={
+ 'open app':['Open Chrome','open up chrome','can you open chrome','please open chrome for me','launch chrome','start chrome','chrome please','go to chrome'],
+ 'volume':['Set the volume to 40','volume 40','turn the volume to 40 percent','make it louder','turn it down','volume up','a bit quieter','mute'],
+ 'scroll':['Scroll down','scroll down a bit','go down','page down','scroll to the top','scroll up','take me to the bottom'],
+ 'timer':['Set a timer for 10 minutes','timer 10 minutes','10 minute timer','wake me in 10 minutes','remind me in 10 minutes to stretch','start a ten minute timer'],
+ 'window':['Minimize this','minimise the window','maximize Notepad','make this full screen','close this window','put this on the left','snap this to the right'],
+ 'keys':['Press Control S','hit ctrl s','save it','press enter','press escape','copy that','paste it here','select everything','undo that'],
+ 'click':['Click Save','press the save button','click on save','hit the save button','tap save','click 3','click number 3'],
+ 'point':['Show me where the Save button is','point at Save','where is the save button','circle the save button','highlight Save','underline Save'],
+ 'search':['Search for the weather in Athens','google weather in athens','look up the weather in athens','search the web for cheap flights','weather in athens'],
+ 'system':['Turn on dark mode','dark mode on','switch to dark mode','turn off wifi','lock my screen','take a screenshot','screenshot please'],
+ 'time':['What time is it?','what is the time','tell me the time','whats the date today','what day is it'],
+ 'media':['Pause the music','pause','play','resume the music','next song','skip this track','previous track','stop the music'],
+ 'browser':['Go to youtube.com','open youtube','new tab','close this tab','go back','refresh the page','reload','open a new window'],
+ 'bright':['Make the screen brighter','brightness up','dim the screen','set brightness to 50','turn on night light'],
+ 'text':['Type hello world','type in hello world','write hello world','dictate hello','clear the field','delete that word','new line','select all and delete'],
+ 'files':['Open my downloads folder','show my downloads','open the documents folder','open file explorer','empty the recycle bin','find my resume'],
+ 'switch':['Switch to Notepad','go to notepad','bring up notepad','alt tab','switch windows','show the desktop','what apps are open'],
+ 'recover':['Undo that','stop','cancel that','never mind','do that again','repeat that','what did you hear'],
+};
+function classify(r){if(!r||r.err)return 'error';if(['local','deterministic','control','workflow'].includes(r.route))return 'on-pc';if(r.route==='clarification')return 'asks';if(r.route==='answer')return 'ai';return String(r.route||'other');}
+const rows=[];for(const [group,list] of Object.entries(G))for(const text of list){let r;try{r=previewRoute(text,{messages:[],now:200000});}catch(e){r={err:e.message};}rows.push({group,text,route:classify(r),type:r?.type||r?.kind||null});}
+const onPc=rows.filter(r=>r.route==='on-pc').length;
+if(process.argv.includes('--json'))console.log(JSON.stringify({rows,summary:{total:rows.length,onPc}},null,1));
+else{for(const r of rows)if(!process.argv.includes('--misses')||r.route!=='on-pc')console.log(r.group.padEnd(9),r.text.padEnd(46),r.route.padEnd(6),r.type||'');console.log(`\nPhrasing coverage: ${onPc}/${rows.length} routed on the PC without an AI call`);}

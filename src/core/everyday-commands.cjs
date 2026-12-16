@@ -134,12 +134,14 @@ function durationSeconds(text){
 // "help me focus on this assignment for 40 minutes", "start a pomodoro".
 function parseFocus(s){
   const greek=/[Ͱ-Ͽ]/.test(s);
-  let m=s.match(/^(?:start|begin|set|run)(?: me)?(?: a| an| my)?(?: (\d+(?:[.,]\d+)?)(?:-| )?(minutes?|mins?|min|hours?|hour))? (?:focus|pomodoro|deep work|study)(?: session| timer| block)?(?: (?:for|of) ([^]+?))?(?: (?:on|for) ([^]+))?$/);
+  let m=s.match(/^(?:start|begin|set|run)(?: me)?(?: a| an| my)?(?: (\d+(?:[.,]\d+)?)(?:-| )?(minutes?|mins?|min|hours?|hour))? (?:focus|pomodoro|deep work|study)(?: session| timer| block| mode)?(?: (?:for|of) ([^]+?))?(?: (?:on|for) ([^]+))?$/);
   if(m){
     const seconds=m[1]?durationSeconds(m[1]+' '+m[2]):m[3]&&durationSeconds(m[3])?durationSeconds(m[3]):25*60;
     const topic=(m[4]||(m[3]&&!durationSeconds(m[3])?m[3]:'')).trim();
     return seconds?{type:'timer',seconds,label:('Focus session'+(topic?': '+topic:'')).slice(0,240)}:null;
   }
+  m=s.match(/^(?:focus|study|deep work)(?: timer| session| block) (?:for )?(\d+(?:[.,]\d+)? ?(?:minutes?|mins?|min|hours?|hour))$/);
+  if(m){const seconds=durationSeconds(m[1]);if(seconds)return {type:'timer',seconds,label:'Focus session'};}
   // "Focus for 25 minutes", "Focus mode for an hour", "Study time for 45 minutes".
   m=s.match(/^(?:focus|deep work|study)(?: mode| time| session| block)? for (.+)$/);
   if(m){const seconds=durationSeconds(m[1]);if(seconds)return {type:'timer',seconds,label:'Focus session'};}

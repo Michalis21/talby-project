@@ -43,11 +43,12 @@ function parseWindowCommand(s){
   let m;
   if(/^(?:show|list|what are)(?: me)?(?: all)? (?:my |the )?(?:open|running) (?:windows|apps|applications|programs)$|^(?:show|list)(?: me)? (?:all )?my windows$|^(?:what|which) (?:windows|apps|programs) (?:are|do i have) (?:open|running)$|^(?:δειξε|ποια ειναι)(?: μου)? (?:τα )?(?:ανοιχτα|ανοικτα) (?:παραθυρα|προγραμματα|εφαρμογες)$/.test(s))return {type:'window',op:'list'};
   // "Focus Chrome", "bring Chrome to the front", "show Chrome" (a running app) all mean switch to it.
-  if((m=s.match(/^(?:bring|put|move) (?:the |my )?(.+?) (?:to the |to |in )?(?:front|foreground|top)$|^focus (?!on\b)(?:the |my )?(.+)$/))&&!/\b(?:tab|tabs|windows?|taskbar|everything|all)\b/.test(m[1]||m[2]||''))return {type:'window',op:'focus',...app(m[1]||m[2])};
+  if((m=s.match(/^(?:bring|put|move) (?:the |my )?(.+?) (?:to the |to |in )?(?:front|foreground|top)$|^focus (?!on\b)(?:the |my )?(.+)$/))&&!/\b(?:tab|tabs|windows?|taskbar|everything|all|timer|session|mode)\b|\d/.test(m[1]||m[2]||''))return {type:'window',op:'focus',...app(m[1]||m[2])};
   if((m=s.match(/^(?:switch|go|change) (?:back )?to (.+)$|^(?:bring up|jump to) (.+)$|^(?:αλλαξε|πηγαινε|γυρνα) (?:στο|στον|στην|στα) (.+)$/))){const name=m[1]||m[2]||m[3];
     // "switch to dictation mode", "switch my keyboard…" are other commands.
     if(/mode$|\bsleep$|\bbed$|keyboard|πληκτρολογιο|λειτουργια|greek|english|ελληνικα|αγγλικα|dark|light/.test(name))return null;return {type:'window',op:'focus',...app(name)};}
   if((m=s.match(new RegExp(`^(?:minimi[sz]e|hide) (${THIS}|.+?)$|^(?:ελαχιστοποιησε|κρυψε) (${THIS}|.+?)$`))))return {type:'window',op:'minimize',...app(m[1]||m[2])};
+  if(/^make (?:this|it|that)(?: window)? (?:full ?screen|bigger)$/.test(s))return {type:'window',op:'maximize',...app('this')};
   if((m=s.match(new RegExp(`^(?:maximi[sz]e|make (?:full ?screen|bigger)|full ?screen) (${THIS}|.+?)$|^(?:μεγιστοποιησε|μεγαλωσε) (${THIS}|.+?)$`))))return {type:'window',op:'maximize',...app(m[1]||m[2])};
   if((m=s.match(/^(?:restore|unminimi[sz]e|bring back|bring (.+?) back)(?: (.+))?$|^(?:επαναφερε|φερε πισω) (.+)$/))){const name=m[1]||m[2]||m[3];return {type:'window',op:'restore',...app(name)};}
   // Always on top: "pin this window on top", "keep Notepad on top", "unpin this window".

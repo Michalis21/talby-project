@@ -86,7 +86,7 @@ function parseTypeCommand(raw){
   const s=raw.trim().replace(/^(?:please |can you |could you )/i,'').replace(/ please$/i,'');
   // "Write dear John comma": a short dictated line with spoken punctuation is typed, not drafted.
   {const w=/^write ([\s\S]{1,200})$/i.exec(s);if(w&&SPOKEN_PUNCT.test(w[1])){SPOKEN_PUNCT.lastIndex=0;return {type:'keys',text:spokenPunctuation(w[1]),repeat:1};}SPOKEN_PUNCT.lastIndex=0;}
-  const m=/^(?:type|type out|type in|write out|enter the text) (?!of\b|a (?:letter|message|email|note|reply|story|poem)\b|an? (?:email|essay)\b|something\b|faster\b|slower\b)([\s\S]{1,2000})$/i.exec(s);if(!m)return null;
+  const m=/^(?:type|type out|type in|write out|enter the text|dictate) (?!of\b|a (?:letter|message|email|note|reply|story|poem)\b|an? (?:email|essay)\b|something\b|faster\b|slower\b)([\s\S]{1,2000})$/i.exec(s);if(!m)return null;
   let text=m[1].trim();
   const quoted=/^["“](.+)["”]$/s.exec(text);if(quoted)text=quoted[1];else text=text.replace(/[.!]$/,'');
   if(!text||/^(?:it|this|that|here|for me)$/i.test(text))return null;
@@ -100,7 +100,7 @@ function parseKeyCommand(input){
   // Scrolling
   // Greek is kept for the advertised example only: "κύλισε προς τα κάτω".
   if((m=s.match(/^(?:κυλισε|κυλησε)(?: (?:προς τα|πιο))? (κατω|πανω)$/)))return {type:'keys',scroll:m[1]==='κατω'?'down':'up',repeat:3};
-  if((m=s.match(/^scroll(?: the page| this page| it)? (up|down)(?: (a (?:bit|little)|a lot|more|(\d{1,2}) times))?$/))){
+  if((m=s.match(/^(?:scroll|go)(?: the page| this page| it)? (up|down)(?: (a (?:bit|little)|a lot|more|(\d{1,2}) times))?$/))){
     const amount=m[2]?/bit|little/.test(m[2])?1:/lot/.test(m[2])?10:m[3]?Math.min(Number(m[3]),MAX_REPEAT):3:3;
     return {type:'keys',scroll:m[1],repeat:amount};
   }
@@ -161,7 +161,8 @@ function parseNumbersCommand(input){
     return {type:'numbers',op:'guide',query:target.endsWith('settings')?'menu to settings':'file to '+target};
   }
   if((m=s.match(/^(?:guide me from|walk me from) (.{1,80})$/))&&m[1].includes(' to '))return {type:'numbers',op:'guide',query:m[1]};
-  if((m=s.match(/^(?:circle|draw an arrow to|point out) (?:the )?(.{1,60}?)(?: button| menu| icon| tab)?(?: here)?$/)))return {type:'numbers',op:'find',query:m[1]};
+  if((m=s.match(/^(?:circle|draw an arrow to|point out|point (?:at|to)|underline) (?:the )?(.{1,60}?)(?: button| menu| icon| tab)?(?: here)?$/)))return {type:'numbers',op:'find',query:m[1]};
+  if((m=s.match(/^show me where (?:the )?(.{1,50}?) (?:button|menu|icon|tab|option|link|field|setting)(?: is)?$/)))return {type:'numbers',op:'find',query:m[1]};
   // "Where's the share button?", "Show me how to share this in this app": point at it, don't click.
   const find=parseFindCommand(s);if(find)return find;
   if((m=s.match(/^highlight (?:the )?(.{1,60})$/)))return {type:'numbers',op:'find',query:m[1]};
