@@ -15,6 +15,7 @@ OVR={ # id: (status, evidence)
   'CAT-A240': ('Implemented', 'Unit tests; the Windows smoke step ran but its first try was not an error on the runner, so the rescue path itself is not yet proven live'),
   'CAT-A269': ('Verified', 'Real app on a fresh Windows profile (native-smoke, 006caf5, 257/257): “Write check the totals on my screen in red” answered “Wrote “check the totals” on your screen in red.” and “Clear my screen notes” cleared it.'),
   'CAT-A270': ('Verified', 'Real app on a fresh Windows profile (native-smoke run 49875611323, 252fefa): “Show me slower” saved a slower guide pace and “Show me at normal pace” reset it.'),
+  'CAT-A271': ('Verified', 'Real app on a fresh Windows profile (native-smoke run 49887179100, 5ef42b1): Ask the screen captured the window in front, read 18 words from Notepad on this PC and produced a fenced prompt with no AI call; the capture was deleted.'),
   'CAT-A265': ('Verified', 'Real app on a fresh Windows profile (native-smoke, e41cfe7): “Pick up where I left off” replayed the apps opened earlier from the stored session (Opened Notepad, Windows confirmed its window).'),
   'CAT-A264': ('Verified', 'Real app on a fresh Windows profile (native-smoke, b8644b8): "How was my week?" answered from the local profile; the same check proved "Any unread email?" says email is not connected and "Connect my email" asks for a copied app password first.'),
   'CAT-A255': ('Verified', 'Real app on a fresh Windows profile (native-smoke, d64e7ac): "Call Tolby Iggy" renamed Tolby and the name came back in the next answer.'),

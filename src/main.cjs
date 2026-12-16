@@ -2735,7 +2735,7 @@ app.whenReady().then(async()=>{
         await saveStep(...args);
         // Said in everyday words while the workflow runs (CAT-A006); the Pause button sets the same checkpoint flag.
         // Hands off (CAT-A267): the person moves the mouse while the job runs; the job must pause by itself.
-        if(args[3]===0){const here=screen.getCursorScreenPoint();smokeCursor={x:here.x+900,y:here.y+500};await new Promise(r=>setTimeout(r,900));smokeCursor=null;}
+        if(args[3]===0){const here=screen.getCursorScreenPoint();await new Promise(r=>setTimeout(r,450));smokeCursor={x:here.x+900,y:here.y+500};await new Promise(r=>setTimeout(r,900));smokeCursor=null;}
         if(args[3]===0){const spoken=await command("Pause what you’re doing.");if(!/^Pausing after the current step/.test(spoken?.message||''))throw new Error('Spoken pause was not accepted: '+spoken?.message);}
       };
       const takeoversBefore=handsOffEvents.takeover;
