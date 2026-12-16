@@ -1275,7 +1275,7 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       // CAT-A273: after a shortcut, look at the window in front again; say what changed only when it really did (a new title or window), never a guess.
       let seen='';
       // Shortcuts that open a dialog or a new window get a few looks (to 1.2 s); everything else one quick look, so plain keys stay instant.
-      if(codes&&!intent.scroll){try{const {keysChange}=require('./core/outcome-check.cjs'),opens=/^(?:ctrl\+(?:s|o|n|p|shift\+s|shift\+n|t)|alt\+f4|f12)$/.test(String(intent.combo||'')),waits=opens?[300,500,450]:[250];
+      if(codes&&!intent.scroll){try{const {keysChange}=require('./core/outcome-check.cjs'),opens=/^(?:ctrl\+(?:s|o|n|p|shift\+s|shift\+n|t)|alt\+f4|f12)$/.test(String(intent.combo||'')),waits=opens?[300,500,450,400,400]:[250];
         for(const ms of waits){await new Promise(r=>setTimeout(r,ms));const after=(await systemHost.call({action:'foreground'},{timeout:1500}))?.window;seen=keysChange(target,after);if(seen)break;}}catch{/* a missed read-back only means no claim */}}
       return {message:`${describeKeys(intent)} in ${require('./core/window-control.cjs').labelFor?.(app)||app}.${seen?' '+seen:''}`,kind:'window',evidence:seen?{state:'verified',method:'win32-window'}:{state:'handoff',method:'send-input'}};
     }
