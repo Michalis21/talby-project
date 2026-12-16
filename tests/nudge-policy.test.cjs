@@ -33,3 +33,12 @@ test('feedback and why phrases parse, and the explanation names the reason',()=>
   assert.match(text,/Why: Times you ran it before/);assert.match(text,/budget of 5/);
   assert.equal(parseIntent('Why did you tell me that?').topic,'tolby-why');assert.equal(parseIntent('Tolby, that wasn’t useful').topic,'tolby-feedback');
 });
+
+test('rules by voice: mute and unmute a kind, list the rules, and a muted kind never volunteers',()=>{
+  assert.deepEqual(p.parseRule('Tolby, stop telling me about disk space'),{type:'help',topic:'tolby-rule',kind:'disk',mute:true});
+  assert.deepEqual(p.parseRule('Tell me about overlapping meetings again'),{type:'help',topic:'tolby-rule',kind:'clash',mute:false});
+  assert.equal(p.parseRule('What are Tolby’s rules?').topic,'tolby-rules');assert.equal(p.parseRule('stop telling me about the weather'),null);
+  assert.equal(p.allow({id:'disk',now,rules:['disk']}).ok,false);assert.equal(p.allow({id:'overdue',now,rules:['disk']}).ok,true);
+  const text=p.describeRules({level:'suggest',muted:['disk'],name:'Iggy'});assert.match(text,/Iggy's rules/);assert.match(text,/Stopped by you: disk space/);
+  assert.equal(parseIntent('Tolby, stop telling me about disk space').topic,'tolby-rule');assert.equal(parseIntent('What are Tolby’s rules?').topic,'tolby-rules');
+});

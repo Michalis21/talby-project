@@ -20,11 +20,12 @@ function muted(stats,kind){const d=stats.dismissed[kind]||0;return d>=MUTE_AFTER
 function budget(stats){const d=Object.values(stats.dismissed).reduce((a,b)=>a+b,0),u=Object.values(stats.useful).reduce((a,b)=>a+b,0);
   return Math.max(MIN_PER_DAY,Math.min(MAX_PER_DAY,MAX_PER_DAY-Math.floor(Math.max(0,d-u)/2)));}
 // context: {fullscreen, screenShare, inMeeting}; shown: {day, ids:[...]} what has already been shown today.
-function allow({id,now=Date.now(),stats,shown,context={}}){
+function allow({id,now=Date.now(),stats,shown,context={},rules=[]}){
   const s=cleanStats(stats),kind=kindOf(id),today=dayKey(now),seen=shown?.day===today?shown.ids||[]:[];
   if(context.fullscreen)return {ok:false,reason:'You are in a full-screen app, so Tolby waits.'};
   if(context.screenShare)return {ok:false,reason:'You are sharing your screen, so Tolby waits.'};
   if(context.inMeeting)return {ok:false,reason:'You are in a meeting, so Tolby waits.'};
+  if(rules.includes(kind))return {ok:false,reason:'You told Tolby to stop mentioning this.'};
   if(seen.includes(id))return {ok:true,reason:'Already shown today.'};
   if(muted(s,kind))return {ok:false,reason:'You marked this kind of nudge not useful, so Tolby only mentions it when you ask.'};
   if(seen.length>=budget(s))return {ok:false,reason:'Tolby has used today’s '+budget(s)+' nudge'+(budget(s)===1?'':'es')+'.'};
@@ -44,4 +45,29 @@ function parseFeedback(text){
   if(/^why did you (?:tell|show) me (?:that|this)$|^why (?:that|this)$$/.test(s))return {type:'help',topic:'tolby-why'};
   return null;
 }
-module.exports={MAX_PER_DAY,MIN_PER_DAY,MUTE_AFTER,kindOf,dayKey,cleanStats,score,muted,budget,allow,mark,remember,explain,parseFeedback};
+
+// Rules you set by voice ("Tolby, stop telling me about disk space"). They only change what Tolby volunteers: asking "What did I miss?" still shows everything.
+const KINDS={overdue:'overdue tasks',soon:'meetings with no reminder',clash:'overlapping meetings',disk:'disk space',installers:'old installers',duplicate:'duplicate files',stale:'old files',early:'early meetings',promise:'promises you made',routine:'routines you usually start'};
+const KIND_WORDS={overdue:/overdue|late tasks?|tasks?/,soon:/meetings? (?:with(?:out)? (?:a )?reminders?)|reminders? for meetings?|upcoming meetings?/,clash:/overlap|clash|double.?booked|conflicting meetings?/,disk:/disk|storage|space/,installers:/installers?|setup files?/,duplicate:/duplicates?/,stale:/old files?|stale/,early:/early meetings?/,promise:/promises?|follow.?ups?/,routine:/routines?|shortcuts?/};
+function kindFromWords(phrase){const p=String(phrase||'').toLowerCase();for(const [k,re] of Object.entries(KIND_WORDS))if(re.test(p))return k;return null;}
+function parseRule(text){
+  const s=String(text||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[’']/g,'').replace(/[^a-z ]+/g,' ').replace(/\s+/g,' ').trim().replace(/^(?:hey )?(?:talby|tolby) /,'').replace(/^tolby /,'');
+  if(/^(?:what are|show|list) (?:tolbys |my tolby |the )?(?:tolby )?rules$|^what (?:rules|limits) (?:does|did) tolby (?:have|follow)$/.test(s))return {type:'help',topic:'tolby-rules'};
+  let m=/^(?:stop (?:telling|reminding|warning|nudging) me (?:about|of)|dont (?:tell|remind|warn|nudge) me (?:about|of)|mute) (.{3,60})$/.exec(s);
+  if(m){const kind=kindFromWords(m[1]);if(kind)return {type:'help',topic:'tolby-rule',kind,mute:true};}
+  m=/^(?:tell|remind|warn) me (?:about|of) (.{3,60}) again$|^unmute (.{3,60})$/.exec(s);
+  if(m){const kind=kindFromWords(m[1]||m[2]);if(kind)return {type:'help',topic:'tolby-rule',kind,mute:false};}
+  return null;
+}
+function describeRules({level,muted=[],stats,name='Tolby'}){
+  const s=cleanStats(stats),lv={off:'off',observe:'observe only (it answers when you ask)',suggest:'suggest (it offers, you decide)',execute:'act with your OK'}[level]||level;
+  const learned=Object.keys(KINDS).filter(k=>muted_(s,k)&&!muted.includes(k)).map(k=>KINDS[k]);
+  return [`${name}'s rules:`,`• Level: ${lv}. Change it with “Let Tolby suggest” or “Let Tolby act with my OK”.`,
+    `• Budget: up to ${budget(s)} offers a day, one at a time, never the same one twice in a day.`,
+    '• Quiet: nothing while you are in a full-screen app or a meeting.',
+    `• Stopped by you: ${muted.length?muted.map(k=>KINDS[k]||k).join(', '):'nothing'}. Say “Tolby, stop telling me about disk space”, or “Tell me about disk space again”.`,
+    `• Stopped because you marked them not useful: ${learned.length?learned.join(', '):'nothing'}.`,
+    '• Asking “What did I miss?” always shows everything.'].join('\n');
+}
+const muted_=muted;
+module.exports={KINDS,parseRule,describeRules,kindFromWords,MAX_PER_DAY,MIN_PER_DAY,MUTE_AFTER,kindOf,dayKey,cleanStats,score,muted,budget,allow,mark,remember,explain,parseFeedback};
