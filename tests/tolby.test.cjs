@@ -51,7 +51,8 @@ test('overlapping meetings and a reminder during a meeting are reported',()=>{
   assert.ok(f.some(x=>/“Call mum” at 15:15 goes off during “Client call”/.test(x.text)));
 });
 
-test('in the evening, an early start tomorrow gets an alarm suggestion',()=>{
+test('in the evening, an early start tomorrow gets an alarm suggestion',t=>{
+  t.mock.timers.enable({apis:['Date'],now:new Date(2026,11,15,20,0,0)});// the alarm request reads the real clock; before dawn it asks a question
   const evening=new Date(2026,11,15,20,0,0),tomorrow7=new Date(2026,11,16,7,30).getTime();
   const f=tolby.scan({now:evening,events:[{title:'Flight',start:tomorrow7,end:tomorrow7+2*H,allDay:false}]});
   const early=f.find(x=>x.id.startsWith('early:'));
