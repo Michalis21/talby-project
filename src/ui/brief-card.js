@@ -1,0 +1,16 @@
+/* Tolby brief card: Pip and one-tap chips under a morning brief or evening wrap. Pure; the chips just say what you could say. */
+window.TalbyBriefCard=(function(){
+  const BRIEF=/^Tolby’s (morning brief|evening wrap)\b/;
+  const isBrief=text=>BRIEF.test(String(text||''));
+  function chipsFor(text){
+    const t=String(text||''),chips=[];
+    if(!isBrief(t))return chips;
+    if(/Say “Move them to tomorrow”/.test(t))chips.push({label:'Move them to tomorrow',say:'Move them to tomorrow'});
+    if(/• Follow-up:/.test(t))chips.push({label:'Do the follow-ups',say:'Tolby, do them'});
+    chips.push({label:'What did I miss?',say:'What did I miss?'});
+    chips.push({label:'Why this?',say:'Why did you tell me that'});
+    chips.push({label:'Not useful',say:'That wasn’t useful',quiet:true});
+    return chips.slice(0,4);
+  }
+  return {isBrief,chipsFor};
+})();

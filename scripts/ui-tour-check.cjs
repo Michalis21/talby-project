@@ -117,6 +117,15 @@ async function check(name,fn){if(only&&!name.includes(only))return;const started
     assert.deepEqual(await axe(p),[]);if(shots)await p.screenshot({path:path.join(shots,'tolby-pip.png')});
     assert.deepEqual(p.errors,[]);await p.context().close();
   });
+  await check('A Tolby brief shows Pip and one-tap chips that send what you could say',async()=>{
+    const p=await open({init:()=>{const t=Date.now(),id='c1',messages=[{id:'m1',role:'assistant',text:'Tolby’s evening wrap.\n• Done today: “call mum”.\n• Still open: “taxes”. Say “Move them to tomorrow” to carry them.\nGood night.',kind:'answer',route:'local',time:t}];
+      localStorage.setItem('talby-preview-v1',JSON.stringify({state:'idle',message:'Ready',mic:{state:'off',message:'',level:0},settings:{language:'auto'},chats:[{id,title:'Wrap',created:t,count:1,messages}],active:id,messages,timers:[],files:[],tolby:{name:'Pip',tone:'moss',level:'suggest'}}));}});
+    await p.waitForSelector('.brief-card .brief-chip');
+    assert.deepEqual(await p.$$eval('.brief-chip',n=>n.map(b=>b.textContent)),['Move them to tomorrow','What did I miss?','Why this?','Not useful']);
+    assert.equal(await p.locator('.brief-card svg.pip[data-tone=moss]').count(),1);
+    assert.deepEqual(await axe(p),[]);if(shots)await p.screenshot({path:path.join(shots,'tolby-brief-card.png')});
+    assert.deepEqual(p.errors,[]);await p.context().close();
+  });
   await check('Ctrl+K finds tools, settings and conversations, and offers to ask Talby',async()=>{
     const p=await open(SITUATIONS.data);await p.keyboard.press('Control+k');
     await p.waitForFunction(()=>document.getElementById('modal').open&&document.getElementById('modal-title').textContent==='Search Talby');

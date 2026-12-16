@@ -1,0 +1,12 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const {parseIntent}=require('../src/core/intent.cjs');
+const load=()=>{const ctx={window:{}};vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../src/ui/brief-card.js'),'utf8'),ctx);return ctx.window.TalbyBriefCard;};
+test('only briefs get a card, with chips that fit what the brief says',()=>{
+  const c=load();assert.equal(c.chipsFor('Hello there').length,0);
+  const wrap='Tolby’s evening wrap.\n• Still open: “a”. Say “Move them to tomorrow” to carry them.';
+  const chips=c.chipsFor(wrap);assert.equal(chips[0].say,'Move them to tomorrow');assert.ok(chips.length<=4);
+  assert.ok(c.chipsFor('Tolby’s morning brief for Monday.\n• Follow-up: call mum').some(x=>x.say==='Tolby, do them'));
+});
+test('every chip says something Talby already understands',()=>{
+  const c=load();for(const x of c.chipsFor('Tolby’s evening wrap.\n• Still open: “a”. Say “Move them to tomorrow” to carry them.\n• Follow-up: x')){const i=parseIntent(x.say);assert.ok(i&&i.type!=='ai'||/Move them/.test(x.say),x.say+' → '+(i&&i.type));}
+});

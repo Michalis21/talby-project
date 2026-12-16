@@ -147,6 +147,13 @@ function updateMessageRow(row,message){
     row.text.setAttribute('aria-live',message.status==='streaming'?'off':'polite');
     changed=true;
   }
+  // Tolby brief: Pip and one-tap chips below the words (they only send what you could have said).
+  if(message.role==='assistant'&&message.status!=='streaming'&&window.TalbyBriefCard?.isBrief(message.text)&&!row.briefCard){
+    const card=document.createElement('div');card.className='brief-card';card.setAttribute('role','group');card.setAttribute('aria-label','Quick replies');
+    if(window.TalbyPip){const span=document.createElement('span');span.setAttribute('aria-hidden','true');span.innerHTML=window.TalbyPip.svg('found',state?.tolby?.tone||'sand');card.append(span);}
+    for(const chip of window.TalbyBriefCard.chipsFor(message.text)){const b=document.createElement('button');b.type='button';b.className='brief-chip';b.textContent=chip.label;if(chip.quiet)b.dataset.quiet='1';b.onclick=()=>{send(chip.say);};card.append(b);}
+    row.text.after(card);row.briefCard=card;changed=true;
+  }
   if(row.kind!==message.kind){row.kind=message.kind;row.article.classList.toggle('error',message.kind==='error');}
   // Answer-first: a quick answer's figure, large, above its sentence (decorative; the sentence is read out).
   const hero=message.role==='assistant'&&message.kind==='calculation'&&message.status!=='streaming'?(window.TalbyHero?.heroOf(message.text)||''):'';
