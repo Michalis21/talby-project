@@ -525,6 +525,7 @@ function organizeSettings(){
     ['Motion',field('motion-mode'),true],
     ['More settings',form.querySelector('.dialog-actions'),true]
   ].filter(([,node])=>node);
+  const chips=new Map();
   const nav=document.createElement('nav');nav.className='settings-map';nav.setAttribute('aria-label','Settings sections');
   sections.forEach(([title,node,needsHeading],index)=>{
     let heading=node.querySelector?.('h3');
@@ -533,9 +534,22 @@ function organizeSettings(){
     heading.id=heading.id||'settings-section-'+index;heading.tabIndex=-1;
     const link=document.createElement('button');link.type='button';link.textContent=title;
     link.onclick=()=>{for(const other of nav.children)other.removeAttribute('aria-current');link.setAttribute('aria-current','true');heading.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches||document.documentElement.dataset.motion==='reduce'?'auto':'smooth'});heading.focus({preventScroll:true});};
-    nav.append(link);
+    nav.append(link);chips.set(heading,link);
   });
   nav.firstElementChild?.setAttribute('aria-current','true');
+  // Scroll-spy: the chip for the section you are reading lights up on its own.
+  const scroller=form.closest('dialog,#modal')||form.parentElement;
+  if(typeof IntersectionObserver==='function'&&scroller){
+    const headings=[...chips.keys()];
+    const spy=new IntersectionObserver(entries=>{
+      const hit=entries.filter(entry=>entry.isIntersecting).sort((a,b)=>a.boundingClientRect.top-b.boundingClientRect.top)[0];
+      if(!hit)return;const chip=chips.get(hit.target);
+      if(!chip||chip.getAttribute('aria-current')==='true')return;
+      for(const other of nav.children)other.removeAttribute('aria-current');
+      chip.setAttribute('aria-current','true');chip.scrollIntoView?.({inline:'nearest',block:'nearest'});
+    },{root:scroller,rootMargin:'0px 0px -70% 0px',threshold:0});
+    headings.forEach(h=>spy.observe(h));
+  }
   const intro=form.parentElement.querySelector('.dialog-copy');(intro||form).before(nav);
 }
 // Steps the welcome down until it fits the conversation area, measured, not guessed:
