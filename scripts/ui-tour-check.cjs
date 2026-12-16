@@ -108,6 +108,15 @@ async function check(name,fn){if(only&&!name.includes(only))return;const started
     assert.deepEqual(p.errors,[]);await p.context().close();
     const q=await open(SITUATIONS.data);await q.waitForTimeout(400);assert.equal(await q.isVisible('#app-notice'),false);await q.context().close();
   });
+  await check('Tolby speaks up with Pip the sandpiper, its name, and a Start button',async()=>{
+    const withOffer=()=>{const k='talby-preview-v1',v=JSON.parse(localStorage.getItem(k));v.tolby={name:'Iggy',tone:'sky',level:'suggest',offer:{text:'You usually start “focus time” around 09:00.',say:'focus time'}};localStorage.setItem(k,JSON.stringify(v));};
+    const p=await open({init:[seed,withOffer]});await p.waitForTimeout(500);
+    assert.match(await p.textContent('#app-notice-text'),/^Iggy: You usually start “focus time” around 09:00\./);
+    assert.equal(await p.getAttribute('#app-notice','data-tone'),'tolby');assert.equal(await p.locator('#app-notice-pip svg.pip[data-tone=sky]').count(),1);
+    assert.equal(await p.textContent('#app-notice-action'),'Start');
+    assert.deepEqual(await axe(p),[]);if(shots)await p.screenshot({path:path.join(shots,'tolby-pip.png')});
+    assert.deepEqual(p.errors,[]);await p.context().close();
+  });
   await check('Ctrl+K finds tools, settings and conversations, and offers to ask Talby',async()=>{
     const p=await open(SITUATIONS.data);await p.keyboard.press('Control+k');
     await p.waitForFunction(()=>document.getElementById('modal').open&&document.getElementById('modal-title').textContent==='Search Talby');

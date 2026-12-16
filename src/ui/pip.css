@@ -1,0 +1,21 @@
+/* Pip the sandpiper (Tolby). Colours by class, motion only when it means something, still under reduced motion. */
+.pip { display: inline-block; width: 36px; height: 26px; vertical-align: middle; overflow: visible; }
+.pip .pip-d { fill: #8a6a4b; } .pip .pip-b { fill: #b99872; } .pip .pip-w { fill: #f6f1e7; }
+.pip .pip-k { fill: #1d2a2a; } .pip .pip-o { fill: #3a4646; } .pip .pip-l { fill: #d9894b; } .pip .pip-s { fill: #e9a0a8; }
+.pip[data-tone=sky] .pip-d { fill: #4f7f9a; } .pip[data-tone=sky] .pip-b { fill: #86b0c4; }
+.pip[data-tone=moss] .pip-d { fill: #5e7d4f; } .pip[data-tone=moss] .pip-b { fill: #98b58a; }
+.pip[data-tone=rose] .pip-d { fill: #a45d70; } .pip[data-tone=rose] .pip-b { fill: #d097a6; }
+.pip[data-tone=violet] .pip-d { fill: #75619b; } .pip[data-tone=violet] .pip-b { fill: #a99bc9; }
+.pip .pip-shell { opacity: 0; }
+.pip .pip-head { transform-box: fill-box; transform-origin: 40% 90%; }
+.pip[data-state=found] .pip-shell { opacity: 1; }
+.pip[data-state=sleep] .pip-head { transform: translate(-2px, 2px) rotate(-18deg); }
+.pip[data-state=sleep] .pip-o { opacity: .0; }
+@keyframes pip-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(1.2px); } }
+@keyframes pip-lift { 0% { transform: translateY(1px); } 100% { transform: translateY(-.8px); } }
+.pip[data-state=scan] .pip-head { animation: pip-bob 1.1s ease-in-out infinite; }
+.pip[data-state=found] .pip-head { animation: pip-lift .5s ease-out 1 both; }
+@media (prefers-reduced-motion: reduce) { .pip .pip-head { animation: none !important; } }
+/* In the notice above the composer, Pip takes the place of the dot. */
+body.nocturne-app .app-notice[data-tone=tolby] .app-notice-dot { display: none; }
+body.nocturne-app .app-notice[data-tone=tolby] .pip { flex: none; }

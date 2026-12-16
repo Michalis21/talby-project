@@ -167,6 +167,12 @@ function report(findings,{level=DEFAULT_LEVEL,dismissed=[],calendarConnected=fal
 function parseTolby(text){
   const s=fold(text).replace(/\b(?:toby|tolbi|tolbee|tollby|tolbie)\b/g,'tolby').replace(/^(?:hey |ok |okay )?(?:talby|tolby)[, ]+(?=\S)/,m=>/tolby/.test(m)?'tolby ':'');
   if(/^(?:tolby )?(?:what did i miss|what have i missed|did i miss anything|anything i(?: might)? have missed|anything i should know(?: about)?|what should i know|what (?:did|have) you notice[d]?|what did tolby notice|tolby|tolby what did i miss|tolby anything new)(?: today)?(?: please)?$/.test(s))return {type:'help',topic:'tolby-missed'};
+  // Give your Tolby a name and a colour (dots are named and coloured; yours is too).
+  const raw=String(text||'').replace(/^\s*(?:hey |ok |okay )?(?:talby|tolby)[, ]+(?=(?:call|name|rename|make))/i,'').replace(/[.!?]+\s*$/,'').trim();
+  let nm=/^(?:call|name|rename) (?:my )?tolby(?: to| as)? ([\p{L}][\p{L}' -]{1,19})$/iu.exec(raw);
+  if(nm&&!/^(?:something|it|that|this)$/i.test(nm[1].trim()))return {type:'help',topic:'tolby-name',name:nm[1].trim().replace(/\s+/g,' ').replace(/^./u,c=>c.toUpperCase())};
+  nm=/^make (?:my )?tolby (sand|sandy|brown|blue|sky|green|moss|pink|rose|violet|purple)$/i.exec(raw);
+  if(nm)return {type:'help',topic:'tolby-tone',tone:({sand:'sand',sandy:'sand',brown:'sand',blue:'sky',sky:'sky',green:'moss',moss:'moss',pink:'rose',rose:'rose',violet:'violet',purple:'violet'})[nm[1].toLowerCase()]};
   if(/^(?:turn off|disable|stop|switch off) tolby$|^tolby off$/.test(s))return {type:'help',topic:'tolby-level',level:'off'};
   if(/^(?:turn on|enable|start|switch on) tolby$|^tolby on$|^(?:let )?tolby (?:only )?(?:observe|watch|look)(?: only)?$/.test(s))return {type:'help',topic:'tolby-level',level:'observe'};
   if(/^(?:let )?tolby (?:make )?suggest(?:ions?)?$|^tolby suggest(?:ions)? on$/.test(s))return {type:'help',topic:'tolby-level',level:'suggest'};
@@ -195,4 +201,6 @@ function pickSteps(offer,which,now=Date.now()){
   return {steps:steps.filter(s=>PREPARABLE.has(s.kind))};
 }
 
-module.exports={LEVELS,DEFAULT_LEVEL,PREPARABLE,normalizeLevel,scan,report,parseTolby,pickSteps,ABOUT,LEVEL_TEXT,OFFER_TTL};
+const TONES=Object.freeze(['sand','sky','moss','rose','violet']);
+const toneFor=(name)=>{let h=0;for(const c of String(name||'Tolby'))h=(h*31+c.codePointAt(0))>>>0;return TONES[h%TONES.length];};
+module.exports={TONES,toneFor,LEVELS,DEFAULT_LEVEL,PREPARABLE,normalizeLevel,scan,report,parseTolby,pickSteps,ABOUT,LEVEL_TEXT,OFFER_TTL};
