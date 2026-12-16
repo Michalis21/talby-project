@@ -131,6 +131,14 @@ async function check(name,fn){if(only&&!name.includes(only))return;const started
     assert.deepEqual(await axe(p),[]);if(shots)await p.screenshot({path:path.join(shots,'tolby-shore-log.png')});
     assert.deepEqual(p.errors,[]);await p.context().close();
   });
+  await check('Unread email answer offers one-tap “Reply to X later” reminders',async()=>{
+    const p=await open({init:()=>{const t=Date.now(),id='c1',messages=[{id:'m1',role:'assistant',text:'2 unread emails:\n• Ann Lee: Invoice 114\n• Bob Stone: Lunch?\nTalby read only sender, subject and date, and marked nothing as read.',kind:'answer',route:'local',time:t}];
+      localStorage.setItem('talby-preview-v1',JSON.stringify({state:'idle',message:'Ready',mic:{state:'off',message:'',level:0},settings:{language:'auto'},chats:[{id,title:'Mail',created:t,count:1,messages}],active:id,messages,timers:[],files:[],tolby:{name:'Tolby',tone:'rose',level:'suggest'}}));}});
+    await p.waitForSelector('.brief-chip[data-icon=mail]');
+    assert.deepEqual(await p.$$eval('.brief-chip',n=>n.map(b=>b.textContent)),['Reply to Ann Lee later','Reply to Bob Stone later']);
+    assert.deepEqual(await axe(p),[]);if(shots)await p.screenshot({path:path.join(shots,'tolby-mail-chips.png')});
+    assert.deepEqual(p.errors,[]);await p.context().close();
+  });
   await check('A Tolby brief shows Pip and one-tap chips that send what you could say',async()=>{
     const p=await open({init:()=>{const t=Date.now(),id='c1',messages=[{id:'m1',role:'assistant',text:'Tolby’s evening wrap.\n• Done today: “call mum”.\n• Still open: “taxes”. Say “Move them to tomorrow” to carry them.\nGood night.',kind:'answer',route:'local',time:t}];
       localStorage.setItem('talby-preview-v1',JSON.stringify({state:'idle',message:'Ready',mic:{state:'off',message:'',level:0},settings:{language:'auto'},chats:[{id,title:'Wrap',created:t,count:1,messages}],active:id,messages,timers:[],files:[],tolby:{name:'Pip',tone:'moss',level:'suggest'}}));}});

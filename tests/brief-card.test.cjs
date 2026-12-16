@@ -30,3 +30,11 @@ test('an email line in the brief adds a one-tap “Who emailed?” and “Not us
   assert.equal(chips.length,4);assert.equal(chips.some(x=>x.label==='Who emailed?'),true);assert.equal(chips.at(-1).label,'Not useful');
   const mail=chips.find(x=>x.label==='Who emailed?');assert.ok(parse(mail.say).type!=='ai',mail.say+' should be understood');
 });
+test('an unread-email answer gets “Reply to X later” chips that Talby understands',()=>{
+  const c=load(),parse=require('../src/core/intent.cjs').parseIntent,mail=require('../src/core/imap-mail.cjs');
+  const text=mail.describe({count:3,items:[{from:'Ann Lee',subject:'Invoice'},{from:'Bob',subject:'Hi'},{from:'Ann Lee',subject:'Again'}]});
+  const chips=c.mailChips(text);assert.equal(JSON.stringify(chips.map(x=>x.label)),JSON.stringify(['Reply to Ann Lee later','Reply to Bob later']));
+  for(const x of chips){const i=parse(x.say);assert.equal(i.type,'timer');assert.equal(i.seconds,7200);}
+  assert.equal(c.mailChips('No unread email. Nothing was marked read or sent.').length,0);
+  assert.equal(c.mailChips('3 unread emails:\n• x: y').length,0,'only the engine’s own answer qualifies');
+});

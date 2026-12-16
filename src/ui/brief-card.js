@@ -20,5 +20,17 @@ window.TalbyBriefCard=(function(){
     const m=/Closest things I can do: ([^\n]+?)\.?$/m.exec(String(text||''));
     return m?[...m[1].matchAll(/“([^”]{2,80})”/g)].map(x=>({label:x[1],say:x[1]})).slice(0,3):[];
   }
-  return {isBrief,isEvening,chipsFor,tryChips};
+  // Under “3 unread emails: • Ann: Invoice …”: one tap to be reminded to reply to the first two senders in two hours. On this PC; nothing is sent.
+  function mailChips(text){
+    const t=String(text||'');if(!/^\d+ unread emails?\b[^\n]*:\n/.test(t)||!/Talby read only sender, subject and date/.test(t))return [];
+    const out=[],seen=new Set();
+    for(const m of t.matchAll(/^• ([^:\n]{1,60}): /gm)){
+      const who=m[1].replace(/[^\p{L}\p{N} .@'-]/gu,'').replace(/\s+/g,' ').trim().slice(0,30);
+      if(!who||seen.has(who.toLowerCase()))continue;seen.add(who.toLowerCase());
+      out.push({icon:'mail',label:'Reply to '+who+' later',say:'Remind me to reply to '+who+' in 2 hours'});
+      if(out.length>=2)break;
+    }
+    return out;
+  }
+  return {isBrief,isEvening,chipsFor,tryChips,mailChips};
 })();
