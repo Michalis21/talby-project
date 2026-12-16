@@ -43,6 +43,14 @@ jobs:
       - name: Engine tests
         run: npm test
         continue-on-error: true
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Audio tests on macOS
+        continue-on-error: true
+        run: |
+          python -m pip install -r audio/tests/requirements-test.txt
+          cd audio && python -m pytest -q tests test_install_model.py 2>&1 | tail -40
       - name: Engine tests (summary of failures)
         if: always()
         run: npm test 2>&1 | grep -E '^not ok|^# (tests|pass|fail|skipped)' | head -80 || true
