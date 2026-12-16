@@ -56,6 +56,14 @@
     "offline": true
   },
   {
+    "id": "start-menu",
+    "title": "Open the Start menu",
+    "example": "Open the Start menu",
+    "greek": "Άνοιξε το μενού Έναρξης",
+    "permission": "Press the Windows key",
+    "offline": true
+  },
+  {
     "id": "keys",
     "title": "Press keys and scroll",
     "example": "Scroll down",

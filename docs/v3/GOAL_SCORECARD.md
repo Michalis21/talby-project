@@ -19,6 +19,7 @@ Standing goal set by Mike on 15 Dec 2026: keep working until both hold. This pag
 | S9 | P1 | Teaches by drawing on screen | Circles, arrows, text | Codex control guide: traced arrows and outlines, scroll-aware (Dec 13) | **Parity** (unverified side by side) | Smart Highlighter polish |
 | S10 | P1 | Starts acting while you are still speaking | Yes (audio token stream) | While you speak, the pill shows the words and a live “what I understood” chip (CAT-A206, Verified); the action itself starts when you stop. Measured: preparing an app takes 3–4 ms with the served helper (CI), so starting early would save under 5 ms while risking a wrong action; the real wait is speech decoding, tracked in the voice reports | **Parity in feel**, **Unverified** head-to-head; deliberately no speculative actions | Timed run on Mike's PC (A-8) |
 | S11 | P1 | Accessibility for people who can't use a mouse | Most-cited strength | Voice for apps, windows, settings, numbered controls | **Unverified** | Hands-on test with a voice-only task list |
+| S12 | P0 | I can take over at any moment | Mouse movement takes over; Escape twice or stop button stops; pauses before send/delete | Hands off (CAT-A267): mouse move pauses a running job at the next safe step, Escape twice stops it, “Pause” / “Cancel” by voice; unit-tested, not yet tried by hand on Windows | **Parity** by design, **Unverified** in use | Hand test on Mike's PC |
 
 ## Tolby vs ChatGPT dots (facts: `TOLBY_AND_PREMIUM_PLAN.md`)
 

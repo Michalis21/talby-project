@@ -1,0 +1,63 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {interpretRequest}=require('../src/core/request-routing.cjs');
+const {validateAction}=require('../src/core/action-registry.cjs');
+
+test('a new folder can be named with its place first or last',()=>{
+  for(const t of ['Create a new folder on the desktop called Taxes','make a folder in my desktop named Taxes','create a folder called Taxes on the desktop'])
+    assert.deepEqual(interpretRequest(t),{type:'files',op:'mkdir',name:'Taxes',folder:'desktop'},t);
+  assert.deepEqual(interpretRequest('create a folder called Taxes'),{type:'files',op:'mkdir',name:'Taxes'});
+});
+test('the Start menu and the Windows key open the Start menu',()=>{
+  for(const t of ['open the start menu','open start','press windows key','press the windows key','start menu'])assert.deepEqual(interpretRequest(t),{type:'start-menu'},t);
+  assert.deepEqual(validateAction({type:'start-menu'}),{type:'start-menu'});
+  assert.throws(()=>validateAction({type:'start-menu',extra:1}));
+});
+test('restart an app closes it and opens it again, a computer restart stays a power action',()=>{
+  const r=interpretRequest('restart chrome');assert.equal(r.type,'plan');assert.deepEqual(r.steps.map(s=>s.type),['window','app']);
+  assert.equal(interpretRequest('restart the computer').type,'power');
+  assert.notEqual(interpretRequest('restart foobarbaz').type,'plan');
+});
+test('files can be found by name',()=>{
+  for(const t of ['find files named invoice','find invoice files'])assert.deepEqual(interpretRequest(t),{type:'files',op:'search',query:'invoice'},t);
+  assert.equal(interpretRequest('find large files').op,'largest');
+});
+test('messages are drafted, never sent',()=>{
+  const m=interpretRequest('WhatsApp george hi');assert.equal(m.type,'ai');assert.match(m.text,/george: hi/);
+  assert.equal(interpretRequest('Email Anna about lunch tomorrow').type,'ai');
+  const ask=interpretRequest('email anna');assert.equal(ask.type,'clarify');assert.match(ask.message,/never sends/);
+  assert.equal(interpretRequest('message me later').type,'ai');
+});
+test('install opens the Store search instead of refusing',()=>{
+  assert.deepEqual(interpretRequest('install vlc'),{type:'address',host:'apps.microsoft.com',url:'https://apps.microsoft.com/search?query=vlc'});
+  assert.equal(interpretRequest('install it').type,'blocked');
+});
+test('two apps side by side, with or without a verb',()=>{
+  for(const t of ['chrome and notepad side by side','put chrome and notepad next to each other'])assert.equal(interpretRequest(t).clarification.kind,'desktop-split',t);
+});
+test('a refusal names the closest thing that works',()=>{
+  const r=interpretRequest('delete my photos from onedrive');assert.equal(r.type,'blocked');assert.match(r.message,/not connected to a Talby tool yet/);
+});
+
+test('more everyday phrasings that used to fall to chat',()=>{
+  assert.equal(interpretRequest('remind me tomorrow to buy milk').label,'buy milk (tomorrow 09:00)');
+  assert.equal(interpretRequest('remind me tomorrow').type,'clarify');
+  assert.deepEqual(interpretRequest('close tab'),{type:'keys',combo:'ctrl+w',repeat:1});
+  assert.deepEqual(interpretRequest('open a new window'),{type:'keys',combo:'ctrl+n',repeat:1});
+  assert.deepEqual(interpretRequest('open the last file i downloaded'),{type:'files',op:'open',kind:'file',folder:'downloads'});
+  assert.equal(interpretRequest('make it brighter').control,'brightness-up');
+  assert.equal(interpretRequest('make it dimmer').control,'brightness-down');
+  assert.equal(interpretRequest('set a stopwatch').type,'stopwatch');
+  assert.equal(interpretRequest('move chrome to the left half').clarification.kind,'desktop-position');
+  const w=interpretRequest('next window');assert.equal(w.type,'clarify');assert.match(w.message,/Switch to Chrome/);
+  assert.equal(interpretRequest('next song').type,'media');
+});
+
+test('typed typos still run the command, questions are never rewritten',()=>{
+  assert.deepEqual(interpretRequest('opne chrome'),{type:'app',target:'chrome'});
+  assert.equal(interpretRequest('set a timmer for 5 minutes').type,'timer');
+  assert.equal(interpretRequest('turn the volum up').type,'system');
+  assert.equal(interpretRequest('screnshot').type,'screenshot');
+  assert.equal(interpretRequest('pls open chrome').type,'app');
+  for(const q of ['what is a timer','explain volume knobs','the cat sat','how do I open a bank account'])assert.equal(interpretRequest(q).type,'ai',q);
+});

@@ -40,6 +40,7 @@ Every web address in Talby's app and gateway code is listed here. A new one fail
 - `openrouter.ai`: free cloud AI questions, after one-click sign-in (question and recent turns). The app identifies itself with `talby.app` as its referrer.
 - `api.open-meteo.com`, `geocoding-api.open-meteo.com`, `wttr.in`: weather (place name or coordinates only).
 - `en.wiktionary.org`: definitions (the word only).
+- `apps.microsoft.com`: only when the person says “Install <app>”: Talby opens the Microsoft Store search for that app name in the default browser. The page receives the app name you said; Talby installs nothing itself.
 - The person's own calendar feed (for example `calendar.google.com` or `outlook.live.com`), only after they paste its private iCal link: Talby downloads the feed to read their events on this PC. The link is stored encrypted with Windows DPAPI and hidden in the chat. Nothing is sent back.
 - `www.msftconnecttest.com` (plain http, Windows' own connection test): only when the person asks “Is my internet working?”. Receives nothing but the request.
 - `calendar.google.com`, `outlook.live.com` and `outlook.office.com` when the person says “Add … to my calendar”: Talby opens a filled-in new event (name, day and time only) in their browser for them to save. Talby sends nothing itself; without a Google or Outlook link it writes a standard `.ics` file under Talby's data folder and Windows opens it in the calendar app.

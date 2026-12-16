@@ -25,6 +25,8 @@ function parseEverydayExtras(s,{durationNumbers}={}){
     return {type:'system',control:'settings',page:'notifications'};
   if(/^(?:show(?: me)?|go to|take me to)(?: the| my)? desktop$|^(?:minimi[sz]e|hide) (?:all|everything)(?: windows| apps)?$|^(?:δειξε|πηγαινε)(?: μου)?(?: στην| την)? επιφανεια εργασιας$/.test(s))
     return {type:'show-desktop'};
+  // The Start menu is the Windows key; "open start" alone used to ask which app to open.
+  if(/^(?:open|show|bring up|pull up|launch|press|hit|tap|go to)(?: me)?(?: the| my)? (?:windows|win|start) (?:key|menu|button)$|^(?:open|show|launch) start$|^(?:start menu|windows key)$|^ανοιξε (?:το )?(?:μενου )?start$|^ανοιξε το μενου εναρξης$/.test(s))return {type:'start-menu'};
   // Text size is one Windows-wide setting; app zoom (Ctrl and +) differs per app, so Talby opens Text size.
   if(/^(?:make|set)(?: the| all| my)? (?:text|font|letters|writing)(?: on (?:the|my) screen| everywhere)? (?:bigger|larger|smaller|easier to read)$|^(?:increase|decrease|change|adjust)(?: the| my)? (?:text|font) size$|^(?:bigger|larger|smaller) (?:text|font|letters)$|^text size(?: settings)?$|^(?:μεγαλωσε|μικρυνε) (?:τα )?γραμματα$/.test(s))
     return {type:'system',control:'settings',page:'text-size'};
@@ -52,6 +54,7 @@ function parseEverydayExtras(s,{durationNumbers}={}){
 function validateEverydayStep(step){
   if(!step||typeof step!=='object')return null;
   if(step.type==='show-desktop'){if(Object.keys(step).length!==1)throw new Error('Show desktop takes no options.');return {type:'show-desktop'};}
+  if(step.type==='start-menu'){if(Object.keys(step).length!==1)throw new Error('The Start menu takes no options.');return {type:'start-menu'};}
   if(step.type==='recycle-bin'){if(!['open','empty'].includes(step.op)||Object.keys(step).length!==2)throw new Error('Invalid Recycle Bin action.');return {type:'recycle-bin',op:step.op};}
   if(step.type==='power'){
     if(!POWER_OPS.includes(step.op))throw new Error('Invalid power action.');

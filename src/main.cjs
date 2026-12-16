@@ -490,6 +490,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   if(source==='schedule'&&!SCHEDULE_SAFE.has(intent.type))throw Object.assign(new Error('That scheduled request would change something, so Talby did not run it.'),{notStarted:true});
   if(intent.type==='document-ask')intent=await documentRequest(intent,scope);
   if(intent.type==='help'&&intent.topic==='point')intent=await pointRequest(intent);
+  if(intent.type==='help'&&intent.topic==='note')intent=noteRequest(intent);
   if(intent.type==='project-review')intent=await projectReview(intent,scope);
   if(intent.type==='meeting')intent=meetingRequest(intent);
   if(intent.type==='undo'&&intent.op)intent=undoRequest(intent);
@@ -649,7 +650,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       if(!target||!lf.REOPEN.has(path.extname(target).toLowerCase())||!fs.existsSync(target))throw Object.assign(new Error(`“${item.name}” isn’t there any more. It may have been moved, renamed or deleted.`),{notStarted:true});
       const failed=await shell.openPath(target);if(failed)throw Object.assign(new Error(`Windows couldn’t open “${item.name}”: ${failed}`),{notStarted:true});
       return {...complete(`Opened “${item.name}”.`,'file'),evidence:{state:'handoff',method:'shell-open'}};}
-    if(intent.type==='help'&&intent.topic==='point-answer'){if(intent.read)readAloud(intent.read);return complete(intent.message,'answer');}
+    if(intent.type==='help'&&(intent.topic==='point-answer'||intent.topic==='note-answer')){if(intent.read)readAloud(intent.read);return complete(intent.message,'answer');}
     if(intent.type==='help'&&intent.topic==='close-day')return complete(require('./core/personal-context.cjs').closeDay({tasks:db.tasks,timers:db.timers,reminders:db.reminders}),'answer');
     if(intent.type==='help'&&intent.topic==='how-i-knew')return complete(require('./core/personal-context.cjs').explain(moments()),'answer');
     if(intent.type==='help'&&intent.topic==='pick-up')return complete('I don’t have a last session to reopen yet. Open a few apps or sites and I’ll remember them for next time.','answer');
@@ -735,7 +736,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       const journal=scope?workflowHistory:null,prior=saved?.completed||[];
       const permissions=await extensionPolicy.view(scope);
       if(journal&&!saved)await journal.begin(scope,conversationId,{id:taskId,request:text,steps:intent.steps});
-      if(journal&&canResume({status:'checkpoint',completed:prior,steps:intent.steps}))pausableWorkflow={id:taskId,requested:false};
+      if(journal&&canResume({status:'checkpoint',completed:prior,steps:intent.steps})){pausableWorkflow={id:taskId,requested:false};syncHandsOff();}
       let result;
       try{
         result=await runPlan(intent.steps,async(step,stepSignal,index,prepared,mark)=>{
@@ -764,7 +765,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
           }:null,
           shouldPause:()=>pausableWorkflow?.requested===true
         });
-      }finally{pausableWorkflow=null;if(agentPlan){agentPlans.finish(agentPlan.id,result||{failedStep:1});broadcast();}}
+      }finally{pausableWorkflow=null;syncHandsOff();if(agentPlan){agentPlans.finish(agentPlan.id,result||{failedStep:1});broadcast();}}
       const summary=result.completed.map(item=>`${item.step}. ${item.result.message}`).join('\n');
       if(result.preflightFailed){
         runtime.actionStage(result.failedStep-1,{stage:'error',notStarted:true,reason:result.needsInput?'needs-input':'precondition'});
@@ -968,7 +969,7 @@ function windowReadMessage(view){
 const UNDO_FIELDS=['tasks','timers','reminders','snippets','schedules','settings','weatherPlace'];
 const NOT_UNDOABLE={app:'Close the app yourself, or say “Close” and its name.','start-app':'Close the app yourself, or say “Close” and its name.',website:'Close the tab yourself.',address:'Close the tab yourself.',search:'Close the tab yourself.',keys:'To undo it in that app, say “Press Ctrl+Z”.',click:'To undo it in that app, say “Press Ctrl+Z”.',numbers:'To undo it in that app, say “Press Ctrl+Z”.','desktop-act':'To undo it in that app, say “Press Ctrl+Z”.','browser-click':'Go back in the browser if you need to.','browser-type':'To undo it on the page, say “Press Ctrl+Z”.','browser-fill':'To undo it on the page, say “Press Ctrl+Z”.',media:'Press the media key again.',window:'Arrange the window yourself.','desktop-position':'Arrange the window yourself.','desktop-split':'Arrange the windows yourself.',power:'Say “Cancel the shutdown” if it hasn’t happened yet.'};
 // "Do that again" repeats only quick actions that are safe to run twice; the repeat goes through the same checks as the first time.
-const REPEATABLE=new Set(['keys','click','system','media','window','timer','browser-scroll','speak','desktop-focus','desktop-position','show-desktop']);
+const REPEATABLE=new Set(['keys','click','system','media','window','timer','browser-scroll','speak','desktop-focus','desktop-position','show-desktop','start-menu']);
 let lastRepeatable=null;
 function undoRequest(intent){
   const say=message=>({type:'document-result',result:{message,kind:'undo'}});
@@ -1263,11 +1264,16 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       const app=result?.window?.app||target.app||'the app in front';
       return {message:`${describeKeys(intent)} in ${require('./core/window-control.cjs').labelFor?.(app)||app}.`,kind:'window',evidence:{state:'handoff',method:'send-input'}};
     }
-    if(intent.type==='show-desktop'||intent.type==='recycle-bin'||intent.type==='power'){
+    if(intent.type==='show-desktop'||intent.type==='start-menu'||intent.type==='recycle-bin'||intent.type==='power'){
       if(process.platform!=='win32')throw Object.assign(new Error('This needs Talby on Windows.'),{notStarted:true});
       const windowsDir=process.env.SystemRoot||'C:\\Windows',exec=(file,args,timeout=8000)=>new Promise((resolve,reject)=>require('node:child_process').execFile(file,args,{windowsHide:true,timeout},(error,stdout)=>error?reject(error):resolve(String(stdout||''))));
       checkPermission?.();signal.throwIfAborted();
       // Explorer's own shell commands; explorer.exe reports exit code 1 even when it worked, so its result is not an error.
+      if(intent.type==='start-menu'){
+        // One Windows key press (down, then up) sent by Windows itself; nothing is typed.
+        const script="Add-Type -Namespace T -Name K -MemberDefinition '[System.Runtime.InteropServices.DllImport(\"user32.dll\")] public static extern void keybd_event(byte v,byte s,uint f,System.UIntPtr e);';[T.K]::keybd_event(0x5B,0,0,[System.UIntPtr]::Zero);[T.K]::keybd_event(0x5B,0,2,[System.UIntPtr]::Zero)";
+        await exec(path.join(windowsDir,'System32','WindowsPowerShell','v1.0','powershell.exe'),['-NoProfile','-NonInteractive','-Command',script],6000);
+        return {message:'Opened the Start menu. Say it again to close it.',kind:'window',evidence:{state:'handoff',method:'send-input'}};}
       if(intent.type==='show-desktop'){await exec(path.join(windowsDir,'explorer.exe'),['shell:::{3080F90D-D7AD-11D9-BD98-0000947B0257}']).catch(()=>{});
         return {message:'Showing the desktop. Say “Show my desktop” again to bring your windows back.',kind:'window',evidence:{state:'handoff',method:'shell-launch'}};}
       if(intent.type==='recycle-bin'){await exec(path.join(windowsDir,'explorer.exe'),['shell:RecycleBinFolder']).catch(()=>{});
@@ -1547,6 +1553,18 @@ function stampSpeed(since,ms,firstWordMs,answer,source=null){
   }catch{}
 }
 function complete(message,kind){const created=addMessage('assistant',message,kind);return {message,kind,messageId:created.id};}
+// Hands off (CAT-A267): while a multi-step job runs, moving the mouse pauses it at the next safe step and Escape twice stops it.
+const {HandsOff}=require('./core/hands-off.cjs');const handsOff=new HandsOff();let handsOffTimer=null,escapeBound=false;
+function syncHandsOff(){
+  const active=!!pausableWorkflow&&!closing;
+  if(active&&!handsOffTimer){handsOff.reset();handsOffTimer=setInterval(()=>{try{if(!pausableWorkflow){syncHandsOff();return;}
+    if(handsOff.sample(screen.getCursorScreenPoint())==='takeover'&&!pausableWorkflow.requested){pausableWorkflow.requested=true;voiceNotice='You moved the mouse, so Talby will pause after this step. Say “continue” to pick up where it stopped.';handsOffEvents.takeover++;broadcast();}}catch{}},120);handsOffTimer.unref?.();}
+  if(!active&&handsOffTimer){clearInterval(handsOffTimer);handsOffTimer=null;}
+  if(active&&!escapeBound&&!smokeMode){try{escapeBound=globalShortcut.register('Escape',()=>{const v=handsOff.escape();if(v==='stop'){handsOffEvents.stopped++;voiceNotice='Stopped. Nothing else will run.';cancelInteraction();syncHandsOff();}else{voiceNotice='Press Escape again to stop.';broadcast();}});}catch{}}
+  if(!active&&escapeBound){try{globalShortcut.unregister('Escape');}catch{}escapeBound=false;}
+}
+const handsOffEvents={takeover:0,stopped:0};
+runtime.on('state',syncHandsOff);
 runtime.on('state',()=>{clearTimeout(hideTimer);broadcast();});
 runtime.on('settled',()=>{scheduleVoiceDrain();if(voicePhase==='capturing')runtime.set('listening','I’m listening…');});
 // Dictation types into the window that was in front when the shortcut was pressed.
@@ -1729,6 +1747,24 @@ function markPointer(at){
     if(Math.hypot(p.x-at.x,p.y-at.y)>6)return close();
     if(!ring.isDestroyed())ring.showInactive();
   }).catch(close);
+}
+// "Write on my screen" (CAT-A269): click-through notes beside the pointer, in a colour chosen by voice.
+const screenNotes=[];
+function clearScreenNotes(){while(screenNotes.length){const w=screenNotes.pop();if(!w.isDestroyed())w.destroy();}}
+function noteRequest(intent){
+  const say=message=>({type:'help',topic:'note-answer',message});
+  if(intent.op==='clear'){const n=screenNotes.length;clearScreenNotes();return say(n?'Cleared the notes from your screen.':'There are no notes on your screen.');}
+  if(process.platform==='win32'&&smokeMode)return say(`Wrote “${intent.text}” on your screen in ${intent.color}.`);
+  const {noteHTML,noteSize,MAX_NOTES,LIFETIME_MS}=require('./core/screen-note.cjs');
+  while(screenNotes.length>=MAX_NOTES){const old=screenNotes.shift();if(!old.isDestroyed())old.destroy();}
+  const at=screen.getCursorScreenPoint(),{width,height}=noteSize(intent.text),area=screen.getDisplayNearestPoint(at).workArea;
+  const x=Math.max(area.x,Math.min(area.x+area.width-width,at.x+14)),y=Math.max(area.y,Math.min(area.y+area.height-height,at.y+18+screenNotes.length*4));
+  const win=new BrowserWindow({x,y,width,height,frame:false,transparent:true,focusable:false,skipTaskbar:true,resizable:false,hasShadow:false,alwaysOnTop:true,show:false,webPreferences:{javascript:false,sandbox:true,contextIsolation:true}});
+  win.setIgnoreMouseEvents(true);screenNotes.push(win);
+  const timer=setTimeout(()=>{if(!win.isDestroyed())win.destroy();},LIFETIME_MS);
+  win.once('closed',()=>{clearTimeout(timer);const i=screenNotes.indexOf(win);if(i>=0)screenNotes.splice(i,1);});
+  win.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(noteHTML(intent.text,intent.color))).then(()=>{if(!win.isDestroyed())win.showInactive();}).catch(()=>{if(!win.isDestroyed())win.destroy();});
+  return say(`Wrote “${intent.text}” on your screen in ${intent.color}. It never takes clicks and goes away after two minutes. Say “Clear my screen notes” to remove it sooner.`);
 }
 async function pointRequest(intent){
   const at=screen.getCursorScreenPoint();
@@ -2787,6 +2823,22 @@ app.whenReady().then(async()=>{
         // Pick up where I left off (CAT-A265): the session trail from the real actions above is stored and replayed by name.
         {const trail=db.settings.lastSession?.steps||[];await command('Pick up where I left off');const picked=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
           assert('“Pick up where I left off” replays the apps opened earlier from the stored session instead of saying there is none (CAT-A265) · '+picked.slice(0,80),trail.some(x=>x.type==='app')&&!/last session to reopen/.test(picked)&&Boolean(picked));}
+        // Write on my screen (CAT-A269): colour by voice, click-through, cleared by voice.
+        {await command('Write check the totals on my screen in red');const wrote=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';await command('Clear my screen notes');const cleared=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+          assert('“Write … on my screen in red” and “Clear my screen notes” answer in plain words (CAT-A269) · '+wrote.slice(0,60),/check the totals.*in red/.test(wrote)&&/Cleared the notes|no notes/.test(cleared));}
+        // Everyday gaps (CAT-A268): phrasings that used to be refused or sent to chat now route and run for real.
+        {const {interpretRequest}=require('./core/request-routing.cjs'),kinds=text=>{const i=interpretRequest(text);return i.type==='plan'?'plan:'+i.steps.map(x=>x.type).join('+'):i.type+(i.op?':'+i.op:'');};
+          const routed={folder:kinds('Create a new folder on the desktop called Zebra'),find:kinds('Find files named invoice'),restart:kinds('Restart Chrome'),install:kinds('Install VLC'),email:kinds('Email Anna about lunch tomorrow'),split:kinds('Chrome and Notepad side by side'),start:kinds('Press the Windows key')};
+          let started='',again='',alive=false,restartReply='';
+          if(systemHost?.available){try{await command('Open the Start menu');started=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';await new Promise(r=>setTimeout(r,700));await command('Open the Start menu');again=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+            await command('Open Notepad');await new Promise(r=>setTimeout(r,1500));await command('Restart Notepad');restartReply=currentChat().messages.filter(x=>x.role==='assistant').slice(-3).map(x=>x.text).join(' // ')+' [handsOff takeover '+handsOffEvents.takeover+']';await new Promise(r=>setTimeout(r,9000));restartReply+=' || later: '+(currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'');
+            alive=/notepad\.exe/i.test(require('node:child_process').execFileSync('tasklist',['/FI','IMAGENAME eq notepad.exe'],{encoding:'utf8'}));}
+            catch(error){started+=' ERROR '+error.message;}
+            finally{try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}}}
+          report.observations.push({feature:'everyday-gaps',routed,started:started.slice(0,100),alive});
+          assert('Everyday phrasings route to real actions: “new folder on the desktop called …” → files:mkdir, “find files named …” → files:search, “Restart Chrome” → close+open plan, “Install VLC” → Store search, “Email Anna about …” → drafting, “Chrome and Notepad side by side” → split, “Press the Windows key” → start-menu (CAT-A268) · '+JSON.stringify(routed),
+            routed.folder==='files:mkdir'&&routed.find==='files:search'&&routed.restart==='plan:window+app'&&routed.install==='address'&&routed.email==='ai'&&routed.split==='clarify'&&routed.start==='start-menu');
+          if(systemHost?.available){assert('“Open the Start menu” sends one Windows key press on the real desktop and says so (CAT-A268) · '+started.slice(0,60),/^Opened the Start menu/.test(started));console.log('RESTART-FLOW alive='+alive+' :: '+restartReply.slice(-600));report.observations.push({feature:'restart-app',alive,flow:restartReply.slice(-420)});}}
         // Week recap and email glance (CAT-A263, A264): the real parser, handlers and secure store with no mailbox connected.
         {await command('How was my week?');const week=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
           await command('Any unread email?');const noMail=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';

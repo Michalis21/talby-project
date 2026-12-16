@@ -75,6 +75,8 @@ function parseFileCommand(clean){
   }
   // Confirm a previewed batch change.
   if(/^(?:go ahead(?: with (?:the )?(?:renaming|numbering|sorting|file changes|it))?|yes,? (?:rename|sort|number) them|confirm (?:the )?(?:file changes|renaming|sorting))$|^προχωρα(?: με (?:τη μετονομασια|την ταξινομηση|τις αλλαγες))?$/.test(s))return {type:'files',op:'confirm'};
+  // "open the last file I downloaded" is the newest item in Downloads.
+  if(/^open (?:the |my )?(?:last|latest|newest|most recent) (?:file|thing|item|document) (?:i|you|we) (?:downloaded|saved|got)$/.test(s))return {type:'files',op:'open',kind:'file',folder:'downloads'};
   // Open: "open my latest presentation", "open budget.xlsx".
   if((m=s.match(/^open (?:my |the )?(?:latest|last|most recent|newest|recent) ([a-z]+?)s?(?: (?:in|from) (.{1,60}))?$|^ανοιξε (?:την |το )?(?:τελευταια|τελευταιο|πιο προσφατη|πιο προσφατο) ([α-ω]+)$/))){
     const kind=KIND_WORDS[m[1]||m[3]];if(kind)return {type:'files',op:'open',kind,...(m[2]?{folder:strip(m[2])}:{})};
@@ -83,6 +85,11 @@ function parseFileCommand(clean){
   // Search inside files: "find the document that mentions the Talby roadmap".
   if((m=t.match(/^(?:find|show me|which are|which is|search for)(?: the| my| all)? (?:documents?|files?|notes?|spreadsheets?) (?:that|which|where I)? ?(?:mentions?|contains?|talks? about|says?|wrote about|mentioned) (.{2,100}?)(?: in (?:the |my )?(?:folder )?(.{1,60}))?$/i))||(m=t.match(/^(?:which|what) (?:document|file) (?:mentions|contains|talks about) (.{2,100}?)(?: in (?:the |my )?(?:folder )?(.{1,60}))?$/i))||(m=t.match(/^search (?:my |the )?(?:files|documents|folders?) for (.{2,100}?)(?: in (?:the |my )?(?:folder )?(.{1,60}))?$/i))||(m=t.match(/^β[ρρ][εέ]ς (?:το |τα )?(?:[εέ]γγραφ[οα]|αρχε[ιί][οα]) που (?:αναφ[εέ]ρ(?:ει|ουν)|περι[εέ]χ(?:ει|ουν)|μιλ[αά](?:ει|νε) για) (.{2,100}?)(?: (?:στον φ[αά]κελο|στο) (.{1,60}))?$/i))){
     return {type:'files',op:'search',query:m[1].replace(/^["“]|["”]$/g,'').trim(),...(m[2]?{folder:strip(m[2])}:{})};
+  }
+  // "find files named invoice", "find invoice files", "search for files called invoice": by name.
+  if((m=t.match(/^(?:find|locate|show me|search for|look for)(?: me)?(?: all| any| the| my)? (?:files?|documents?) (?:named|called|with|containing|that start with|starting with) ["“]?([\p{L}\d][\p{L}\d' ._-]{0,60}?)["”]?(?: in (?:the |my )?(?:folder )?(.{1,60}))?$/iu))||(m=t.match(/^(?:find|locate|show me|search for|look for)(?: me)?(?: all| any| the| my)? ([\p{L}\d][\p{L}\d' ._-]{1,40}?) (?:files|documents)(?: in (?:the |my )?(?:folder )?(.{1,60}))?$/iu))){
+    const q=m[1].trim();
+    if(!/^(?:large|big|biggest|largest|recent|new|old|all|duplicate|same|my|the|these|those|some|any|text|pdf|image|picture|photo|video|word|excel|music)$/i.test(q))return {type:'files',op:'search',query:q.replace(/^name\s+/i,''),...(m[2]?{folder:strip(m[2])}:{})};
   }
   // "find my resume", "where is my tax return file", "find budget.xlsx": by name or content in connected folders.
   if((m=t.match(/^(?:find|locate|where(?:'s| is)) (?:my ([\p{L}\d][\p{L}\d' -]{1,40}?)(?: (?:file|document|doc|pdf|spreadsheet))?|the ([\p{L}\d][\p{L}\d' -]{1,40}?) (?:file|document|doc|pdf|spreadsheet))$/iu))&&(m[1]=m[1]||m[2])&&!/^(?:phone|keys?|wallet|car|location|ip(?: address)?|mouse|cursor|way|voice|password|glasses|charger|device|computer|pc|laptop|tv|remote|order|package|friends?|family|mom|dad)$/i.test(m[1].trim())||(m=t.match(/^(?:find|locate|where(?:'s| is)) (?:the file |my file )?([\w ()-]{1,80}\.(?:pdf|docx?|xlsx?|csv|txt|md|json|pptx?))$/i)))
@@ -113,7 +120,12 @@ function parseFileCommand(clean){
     return {type:'files',op:'newfile',name,...(m[3]?{folder:strip(m[3])}:{}),...(m[4]&&m[4].trim()?{text:m[4].trim()}:{})};
   }
   // Make a folder: "create a folder called Talby Research in Projects".
-  if((m=t.match(/^(?:create|make|add|new)(?: me)?(?: a)?(?: new)? folder (?:called|named|titled) (.{1,80}?)(?: (?:in|inside) (?:the |my )?(?:folder )?(.{1,60}))?$/i))||(m=t.match(/^(?:δημιο[υύ]ργησε|φτι[αά]ξε)(?: (?:ενα|έναν|ένα))?(?: νέο| νεο)? φ[αά]κελο (?:με [οό]νομα |που (?:να )?λ[εέ]γεται )?(.{1,80}?)(?: (?:στον|στο) (?:φ[αά]κελο )?(.{1,60}))?$/i)))
+  // "create a new folder on the desktop called X": the place may come before or after the name.
+  if((m=t.match(/^(?:please )?(?:create|make|add|new)(?: me)?(?: a)?(?: new)? folder (?:on|in|inside|under) (?:the |my )?(?:folder )?(.{1,40}?) (?:called|named|titled) (.{1,80}?)$/i))){
+    if(vague(m[2]))return {type:'clarify',message:'What should the new folder be called? Say, for example, “Create a folder called Taxes on the desktop”.',clarification:{kind:'command'}};
+    return {type:'files',op:'mkdir',name:strip(m[2]),folder:strip(m[1].replace(/\s+folder$/i,''))};
+  }
+  if((m=t.match(/^(?:create|make|add|new)(?: me)?(?: a)?(?: new)? folder (?:called|named|titled) (.{1,80}?)(?: (?:in|inside|on) (?:the |my )?(?:folder )?(.{1,60}))?$/i))||(m=t.match(/^(?:δημιο[υύ]ργησε|φτι[αά]ξε)(?: (?:ενα|έναν|ένα))?(?: νέο| νεο)? φ[αά]κελο (?:με [οό]νομα |που (?:να )?λ[εέ]γεται )?(.{1,80}?)(?: (?:στον|στο) (?:φ[αά]κελο )?(.{1,60}))?$/i)))
     return {type:'files',op:'mkdir',name:strip(m[1]),...(m[2]?{folder:strip(m[2])}:{})};
   // Rename: "rename budget.xlsx to Final Budget (in Projects)".
   if((m=t.match(/^rename (.{1,120}?) (?:to|as) (.{1,120}?)(?: in (?:the |my )?(?:folder )?(.{1,60}))?$/i))||(m=t.match(/^μετον[οό]μασε (.{1,120}?) σε (.{1,120}?)(?: (?:στον|στο) (?:φ[αά]κελο )?(.{1,60}))?$/i))){
