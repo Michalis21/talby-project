@@ -25,7 +25,7 @@ test('headlines from different outlets merge into one story with an outlet count
   const items=parseFeed(xml);assert.equal(items.length,4);assert.equal(items[0].title,'OpenAI releases new model for developers');
   const stories=cluster(items);assert.equal(stories.length,2);assert.equal(stories[0].outlets.length,3);
   const r=await runNews({type:'news',topic:'OpenAI'},{fetch:ok(xml),now:NOW});
-  assert.match(r.message,/^Latest on OpenAI \(Google News, 2 stories\)/);
+  assert.match(r.message,/^\*\*Latest on OpenAI\*\* \(Google News, 2 stories\)/);assert.match(r.message,/\[OpenAI releases new model for developers\]\(https:\/\//);
   assert.match(r.message,/✓ 3 outlets/);assert.match(r.message,/Reuters · 1 h ago/);assert.match(r.message,/one outlet so far/);
   assert.equal(r.evidence.method,'google-news-rss');
 });

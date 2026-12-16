@@ -88,13 +88,15 @@ async function runNews(action,{fetch:fetchFn,signal,now=Date.now()}={}){
   const stories=cluster(parseFeed(xml)).slice(0,MAX_STORIES);
   if(!stories.length)return {message:`I found no recent stories ${a.topic?`about “${a.topic}”`:'right now'}.${fallback||' Try again in a few minutes.'}`,kind:'research',evidence:{state:'unchanged',method:'google-news-rss'}};
   const head=a.topic?`Latest on ${a.topic}`:'Top news right now';
+  // The chat shows **bold** and [label](link) as real links, so each story is one tappable line.
+  const label=t=>t.replace(/[\[\]()\n]/g,' ').replace(/\s+/g,' ').trim();
   const lines=stories.map((s,i)=>{
     const meta=[s.source,ago(s.time,now)].filter(Boolean).join(' · ');
-    const check=s.outlets.length>1?` ✓ ${s.outlets.length} outlets`:'';
-    return `${i+1}. ${s.title}\n   ${meta}${check}\n   ${s.link}`;
+    const check=s.outlets.length>1?` · ✓ ${s.outlets.length} outlets`:'';
+    return `${i+1}. [${label(s.title)}](${s.link.replace(/\)/g,'%29')}) — ${meta}${check}`;
   });
   const solo=stories.filter(s=>s.outlets.length<2).length;
-  const note=stories.some(s=>s.outlets.length>1)?`\n\n✓ means several outlets report the same story.${solo?' Stories without it come from one outlet so far.':''}`:'';
-  return {message:`${head} (Google News, ${stories.length} stories):\n\n${lines.join('\n')}${note}`,kind:'research',evidence:{state:'verified',method:'google-news-rss'}};
+  const note=stories.some(s=>s.outlets.length>1)?`\n\n✓ means several outlets report the same story.${solo?' The others come from one outlet so far.':''}`:'';
+  return {message:`**${head}** (Google News, ${stories.length} stories)\n\n${lines.join('\n')}${note}`,kind:'research',evidence:{state:'verified',method:'google-news-rss'}};
 }
 module.exports={parseNewsCommand,validateNewsStep,runNews,parseFeed,cluster,feedUrl};
