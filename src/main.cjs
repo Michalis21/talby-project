@@ -2840,6 +2840,9 @@ app.whenReady().then(async()=>{
         // Write on my screen (CAT-A269): colour by voice, click-through, cleared by voice.
         {await command('Write check the totals on my screen in red');const wrote=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';await command('Clear my screen notes');const cleared=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
           assert('“Write … on my screen in red” and “Clear my screen notes” answer in plain words (CAT-A269) · '+wrote.slice(0,60),/check the totals.*in red/.test(wrote)&&/Cleared the notes|no notes/.test(cleared));}
+        // Guide pace (CAT-A270): voice sets and saves the highlight speed; Ask the screen (CAT-A271) answers in plain words even when no window can be read.
+        {await command('Show me slower');const slow=db.settings.guideSpeed,said1=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';await command('Show me at normal pace');const normal=db.settings.guideSpeed;
+          assert('“Show me slower” saves a slower guide pace and “Show me at normal pace” resets it (CAT-A270) · '+said1.slice(0,50),slow==='slow'&&normal==='normal'&&/slower/.test(said1));}
         // Everyday gaps (CAT-A268): phrasings that used to be refused or sent to chat now route and run for real.
         {const {interpretRequest}=require('./core/request-routing.cjs'),kinds=text=>{const i=interpretRequest(text);return i.type==='plan'?'plan:'+i.steps.map(x=>x.type).join('+'):i.type+(i.op?':'+i.op:'');};
           const routed={folder:kinds('Create a new folder on the desktop called Zebra'),find:kinds('Find files named invoice'),restart:kinds('Restart Chrome'),install:kinds('Install VLC'),email:kinds('Email Anna about lunch tomorrow'),split:kinds('Chrome and Notepad side by side'),start:kinds('Press the Windows key')};
