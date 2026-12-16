@@ -16,6 +16,7 @@ test('Pip settles for the evening wrap and stays up for the morning brief, with 
   assert.equal(c.isEvening('Iggy’s evening wrap.\n• x'),true);
   assert.equal(c.isEvening('Tolby’s morning brief.\n• x'),false);
   assert.equal(c.isEvening('hello'),false);
+});
 
 test('a refusal that names the closest working commands becomes one-tap chips',()=>{
   const card=load();
