@@ -1,6 +1,6 @@
 /* Tolby brief card: Pip and one-tap chips under a morning brief or evening wrap. Pure; the chips just say what you could say. */
 window.TalbyBriefCard=(function(){
-  const BRIEF=/^Tolby’s (morning brief|evening wrap)\b/;
+  const BRIEF=/^[^\n]{1,40}’s (morning brief|evening wrap)\b/;
   const isBrief=text=>BRIEF.test(String(text||''));
   function chipsFor(text){
     const t=String(text||''),chips=[];
