@@ -168,6 +168,8 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
   if(gap&&['ai','clarify'].includes(intent.type))return blocked('integration-unavailable',gap);
   // "Open Spotify, no, Chrome" is one corrected request, never a two-step plan.
   if(isSelfCorrected(intent))return intent;
+  // "Tell me when this says Done, then set a timer" is one watch with a follow-up, not a two-step plan.
+  if(intent.type==='help'&&intent.topic==='screen-watch')return intent;
   const compound=inspectLocalPlan(text,intent);
   // Shutting down, restarting or sleeping ends everything else, so it is only ever asked for on its own.
   if(compound?.steps?.some(step=>step.type==='power'))return blocked('power-in-plan','Ask for shut down, restart or sleep on its own, after the other steps. No steps ran.');

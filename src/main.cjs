@@ -1797,12 +1797,12 @@ function watcher(){
   const {ScreenWatch}=require('./core/screen-watch.cjs');
   screenWatch=new ScreenWatch({
     read:async()=>{const w=screenWatch.target;let shot;try{shot=await captureWindowFile(w);const {windowsOcr}=require('./core/screen-text.cjs'),{results:[one]=[]}=await windowsOcr([shot.file],{});if(!one?.ok)return null;return one.text||(one.lines||[]).map(l=>l.text||(l.words||[]).map(x=>x.text).join(' ')).join('\n');}catch{return null;}finally{try{await shot?.cleanup();}catch{}}},
-    onFound:(phrase,label)=>{const msg=`“${phrase}” just appeared${label?' in '+label:''}.`;voiceNotice=msg;if(!smokeMode){try{spawnNote(msg,'green',20000);}catch{}if(Notification.isSupported())try{new Notification({title:'Talby saw it',body:msg,silent:false}).show();}catch{}}watchEvents.found++;broadcast();},
+    onFound:(phrase,label,then)=>{const msg=`“${phrase}” just appeared${label?' in '+label:''}.${then?` Running: ${then}.`:''}`;if(then){watchEvents.thenRan++;executeCommand(then,{source:'watch'}).catch(()=>{});}voiceNotice=msg;if(!smokeMode){try{spawnNote(msg,'green',20000);}catch{}if(Notification.isSupported())try{new Notification({title:'Talby saw it',body:msg,silent:false}).show();}catch{}}watchEvents.found++;broadcast();},
     onEnd:reason=>{const msg=reason==='timeout'?'I stopped watching after 30 minutes. Ask again if you still need it.':reason==='gone'?'I lost sight of that window, so I stopped watching.':'';if(msg){voiceNotice=msg;if(!smokeMode){try{spawnNote(msg,'orange',8000);}catch{}}broadcast();}}
   });
   return screenWatch;
 }
-const watchEvents={found:0};
+const watchEvents={found:0,thenRan:0};
 async function screenWatchRequest(intent){
   const say=message=>({type:'help',topic:'note-answer',message});
   const w=watcher();
@@ -1816,9 +1816,13 @@ async function screenWatchRequest(intent){
     if(blocked({app:window.app,title:window.title}))return say('That window looks private (a password manager, bank or private window), so I won’t watch it.');
     const label=String(window.app||'').replace(/\.exe$/i,'')||'that window';
     w.target=window;
-    if(!w.start(intent.phrase,label))return say('Tell me what to watch for, for example “Tell me when this window says Download complete”.');
+    let then='',thenNote='';
+    if(intent.then){const {safeThen}=require('./core/screen-watch.cjs'),{previewRoute}=require('./core/request-routing.cjs');
+      let route=null;try{route=previewRoute(intent.then,{messages:[],now:Date.now()});}catch{}
+      if(safeThen(route))then=intent.then;else thenNote=` I won’t run “${intent.then}” on my own, because only safe follow-ups run unattended (a timer, volume or brightness), so I’ll just tell you.`;}
+    if(!w.start(intent.phrase,label,then))return say('Tell me what to watch for, for example “Tell me when this window says Download complete”.');
     if(!smokeMode){try{spawnNote(`Watching ${label} for “${intent.phrase}”`,'blue',4500);}catch{}}
-    return say(`Watching ${label} for “${intent.phrase}”. I read that one window on this PC every few seconds (the picture is deleted each time) and tell you the moment it appears. I stop after 30 minutes. Say “Stop watching” to end it.`);
+    return say(`Watching ${label} for “${intent.phrase}”. I read that one window on this PC every few seconds (the picture is deleted each time) and tell you the moment it appears${then?`, then run “${then}”`:''}. I stop after 30 minutes. Say “Stop watching” to end it.${thenNote}`);
   }catch(error){return say('I could not start watching: '+String(error.message||error).slice(0,120));}
 }
 async function screenAskRequest(intent){
@@ -2883,6 +2887,15 @@ app.whenReady().then(async()=>{
           finally{try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}}
           report.observations.push({feature:'double-click',reply:reply.slice(0,200),picked:picked.slice(0,40)});
           assert('“Double click zebrafish” double-clicks the word in the real Notepad and exactly that word ends up selected, read back with Ctrl+C (CAT-A282) · '+reply.slice(0,120)+' · selected “'+picked.trim()+'”',/^Double-clicked “zebrafish”/.test(reply)&&picked.trim()==='zebrafish');}
+        // Right-click by name (CAT-A282): observation only until the Windows result is known. The context menu is read off the whole screen.
+        if(systemHost?.available&&desktopBridge){let reply='',menu='';
+          try{await command('Open Notepad and type alpha lanternfish gamma');await new Promise(r=>setTimeout(r,2500));
+            try{await command('Right click lanternfish');reply=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';}catch(error){reply='ERROR '+error.message;}
+            await new Promise(r=>setTimeout(r,700));
+            try{await command('Read the text on my screen');menu=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';}catch(error){menu='ERROR '+error.message;}}
+          finally{try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}}
+          console.log('RIGHT-CLICK-OBSERVATION reply='+reply.slice(0,120).replace(/\n/g,' ')+' || menuSeen='+/select all/i.test(menu)+' || '+menu.slice(0,200).replace(/\n/g,' '));
+          report.observations.push({feature:'right-click',reply:reply.slice(0,200),menuSeen:/select all/i.test(menu)});}
         // Signature feature (CAT-A253): Screen memory reads only words, keeps them in memory, finds them later, and forgets on request.
         if(systemHost?.available&&desktopBridge){let found='',gone='',off='',on='',recap='';
           try{await command('Turn on screen memory');on=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
@@ -2924,6 +2937,11 @@ app.whenReady().then(async()=>{
           // Tell me when this window says … (CAT-A275): Notepad in front shows its File menu; the watcher must find it by reading that window.
           const foundBefore=watchEvents.found;await command('Tell me when this window says file');const startMsg=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';{const until=Date.now()+20000;while(watchEvents.found===foundBefore&&Date.now()<until){await screenWatch?.tick().catch(()=>{});await new Promise(r=>setTimeout(r,1500));}}
           assert('“Tell me when this window says file” watches the window in front on this PC and speaks up when it reads it (CAT-A275) · '+startMsg.slice(0,60),/^Watching /.test(startMsg)&&watchEvents.found>foundBefore);screenWatch?.stop('stopped',true);
+          // Then (CAT-A278): “…, then set a timer” runs a safe follow-up the moment the phrase appears; an unsafe one is refused.
+          {const f2=watchEvents.found,ran0=watchEvents.thenRan,t0=snapshot().timers.length;await command('Tell me when this window says file, then set a timer for 7 minutes');const m1=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+            {const until=Date.now()+20000;while(watchEvents.found===f2&&Date.now()<until){await screenWatch?.tick().catch(()=>{});await new Promise(r=>setTimeout(r,1500));}}await new Promise(r=>setTimeout(r,1500));const t1=snapshot().timers.length;
+            await command('Tell me when this window says file, then shut down');const m2=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';screenWatch?.stop('stopped',true);await command('Cancel all timers').catch(()=>{});
+            assert('“…, then set a timer” runs when the phrase appears, and “…, then shut down” is refused (CAT-A278) · '+m1.slice(0,60),/then run “set a timer for 7 minutes”/.test(m1)&&watchEvents.thenRan===ran0+1&&t1===t0+1&&/won’t run “shut down”/.test(m2));}
           // Pointing phrasings (CAT-A276): “Point at File” goes to the on-screen finder, never to the AI.
           {let said='';try{await command('Point at File');}catch(e){said=String(e?.message||e);}said=said||currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
             assert('“Point at File” routes to the on-screen finder, not the AI (CAT-A276) · '+said.slice(0,80),/Here it is in|Here’s where to look|couldn’t find|Enable Window access|Looking for it/.test(said));await command('Hide numbers').catch(()=>{});
