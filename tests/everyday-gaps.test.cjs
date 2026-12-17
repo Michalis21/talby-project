@@ -262,3 +262,9 @@ test('"pomodoro" starts a 25 minute focus timer and "egg timer" asks how runny',
   assert.match(interpretRequest('egg timer').message,/6 minutes/);
   assert.notEqual(interpretRequest('what is the pomodoro technique').type,'timer');
 });
+
+test('"download this file" is not sent to the Microsoft Store, "download vlc" still is',()=>{
+  const r=require('../src/core/request-routing.cjs');
+  assert.notEqual(r.previewRoute('download this file').host,'apps.microsoft.com');
+  assert.equal(r.previewRoute('download vlc').host,'apps.microsoft.com');
+});
