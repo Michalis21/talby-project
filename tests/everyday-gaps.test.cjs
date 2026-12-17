@@ -241,3 +241,7 @@ test('folder size: asked in words, adds up sizes only, stops on huge folders',as
   assert.equal((await folderSize(dir,{maxFiles:1})).partial,true);
   assert.match((await runFolderSize(fsx.mkdtempSync(path.join(os.tmpdir(),'fs-')),'Desktop')).message,/is empty/);
 });
+test('folder size evidence is accepted by the result check',()=>{
+  const {validateActionResult}=require('../src/core/action-registry.cjs');
+  assert.doesNotThrow(()=>validateActionResult('known-folder',{message:'Your Downloads folder is 6 KB in 2 files.',kind:'file',evidence:{state:'verified',method:'file-size-scan'}},{type:'known-folder',folder:'downloads',size:true}));
+});
