@@ -362,3 +362,8 @@ test('clipboard history: search by topic and bring back an older copy',()=>{
   assert.equal(r.previewRoute('copy my second last copy').item,2);
   assert.equal(r.previewRoute('copy my third copy').item,3);
 });
+
+test('"save my workspace as X" is Teach by doing',()=>{
+  const r=require('../src/core/request-routing.cjs');
+  assert.deepEqual([r.previewRoute('save my workspace as morning setup').type,r.previewRoute('save my workspace as morning setup').name],['teach','morning setup']);
+});
