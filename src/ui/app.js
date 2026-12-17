@@ -208,6 +208,14 @@ function updateMessageRow(row,message){
     for(const chip of window.TalbyBriefCard.tryChips(message.text)){const b=document.createElement('button');b.type='button';b.className='brief-chip';b.textContent=chip.label;b.onclick=()=>{send(chip.say);};card.append(b);}
     row.text.after(card);row.tryCard=card;changed=true;
   }
+  // A saved workspace shows its apps as small tags and starts with one tap.
+  if(message.role==='assistant'&&message.status!=='streaming'&&!row.wsCard&&window.TalbyBriefCard?.workspace?.(message.text)){
+    const ws=window.TalbyBriefCard.workspace(message.text);
+    const card=document.createElement('div');card.className='brief-card workspace-card';card.setAttribute('role','group');card.setAttribute('aria-label','Workspace '+ws.name);
+    const tags=document.createElement('span');tags.className='ws-apps';for(const name of ws.apps){const t=document.createElement('span');t.className='ws-app';t.textContent=name;tags.append(t);}
+    const go=document.createElement('button');go.type='button';go.className='brief-chip';go.textContent='Start '+ws.name;go.onclick=()=>{send('Start '+ws.name);};
+    card.append(tags,go);row.text.after(card);row.wsCard=card;changed=true;
+  }
   if(row.kind!==message.kind){row.kind=message.kind;row.article.classList.toggle('error',message.kind==='error');}
   // Answer-first: a quick answer's figure, large, above its sentence (decorative; the sentence is read out).
   const hero=message.role==='assistant'&&message.kind==='calculation'&&message.status!=='streaming'?(window.TalbyHero?.heroOf(message.text)||''):'';

@@ -701,3 +701,9 @@ html[data-motion="reduce"] body.nocturne-app :is(button,[role="button"],.chip,.e
 :root body.nocturne-app #modal:has(#explore-filter:focus) #explore-list li.explore-first .explore-go{opacity:.8}
 
 :root body.nocturne-app .explore-filter::-webkit-search-cancel-button{filter:grayscale(1) contrast(.6);cursor:pointer}
+
+/* Saved workspace card: the apps as quiet tags, one primary chip to start them together. */
+:root body.nocturne-app .workspace-card{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+:root body.nocturne-app .workspace-card{width:min(100%,520px);padding-bottom:26px}
+:root body.nocturne-app .workspace-card > span.ws-apps:first-child{width:auto;height:auto;display:flex;place-items:normal;background:none;margin:0;border-radius:0;flex-wrap:wrap;gap:6px;min-width:0;flex:1 1 200px}
+:root body.nocturne-app .workspace-card .ws-app{padding:5px 10px;border-radius:999px;border:1px solid var(--shore-line,rgba(0,0,0,.12));color:var(--shore-text-2,inherit);background:transparent;line-height:1.2}
