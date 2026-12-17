@@ -513,6 +513,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   if(intent.type==='help'&&intent.topic==='screen-watch')intent=await screenWatchRequest(intent);
   if(intent.type==='help'&&intent.topic==='screen-copy')intent=await screenCopyRequest(intent);
   if(intent.type==='help'&&intent.topic==='screen-has')intent=await screenHasRequest(intent);
+  if(intent.type==='help'&&intent.topic==='screen-math')intent=await screenHasRequest(intent);
   if(intent.type==='help'&&intent.topic==='screen-ask')intent=await screenAskRequest(intent);
   if(intent.type==='help'&&intent.topic==='guide-speed'){db.settings.guideSpeed=intent.speed;save();intent={type:'help',topic:'note-answer',message:intent.speed==='slow'?'Okay, I’ll show you things slower. Say “Show me faster” to speed up.':intent.speed==='fast'?'Okay, I’ll show you things faster. Say “Show me slower” to slow down.':'Back to the normal pace.'};}
   if(intent.type==='project-review')intent=await projectReview(intent,scope);
@@ -1858,6 +1859,7 @@ async function screenHasRequest(intent){
     if(!one?.ok)return say('Windows could not read that window.');
     const text=one.text||(one.lines||[]).map(l=>l.text||(l.words||[]).map(w=>w.text).join(' ')).join('\n');
     if(!text.trim())return say('I could not find any readable words in that window.');
+    if(intent.topic==='screen-math'){const sm=require('./core/screen-math.cjs');return say(sm.answer(intent.op,sm.numbersIn(text),window.app));}
     return say(sh.answer(sh.look(intent,text),window.app));
   }catch(error){return say('I could not look at that window: '+String(error.message||error).slice(0,120));}
   finally{try{await shot?.cleanup();}catch{}}
@@ -3021,6 +3023,9 @@ app.whenReady().then(async()=>{
         // Is it on my screen (CAT-A287): a yes-or-no look at the window in front, counted on the PC.
         {const sh=await screenHasRequest({what:'error'});
           assert('“Is there an error on my screen?” answers Yes or No from the window words on this PC (CAT-A287) · '+String(sh?.message).slice(0,80),sh?.type==='help'&&/^(?:Yes\.|No\.|I could not|Windows could not|Talby is in front|That window looks private|This needs)/.test(sh.message));}
+        // Screen math (CAT-A288): exact sums of the numbers in the window, worked out on the PC with the numbers listed.
+        {const sm=await screenHasRequest({topic:'screen-math',op:'sum'});
+          assert('“Add up the numbers on my screen” is worked out on this PC and lists the numbers it used (CAT-A288) · '+String(sm?.message).slice(0,80),sm?.type==='help'&&/^(?:Total: |I read the window but found no numbers|I could not|Windows could not|Talby is in front|That window looks private|This needs)/.test(sm.message));}
         // Did that work (CAT-A285): the newest step from the local log, said straight: confirmed, failed with a reason, or not sure.
         {await command('Did that work?');const dw=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
           assert('“Did that work?” answers from the local log without claiming more than was read back (CAT-A285) · '+dw.slice(0,70),/^(?:Yes\.|No\.|Probably\.|I’m not sure\.|I have nothing|“[^”]+” finished)/.test(dw));}
