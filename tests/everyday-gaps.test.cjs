@@ -422,3 +422,11 @@ test('"plan my day" is the briefing; "mute notifications for an hour" opens the 
   assert.equal(r.previewRoute('what should I do today').type,'briefing');
   assert.equal(r.previewRoute('mute notifications for an hour').page,'notifications');
 });
+
+test('short forms: "save this as a pdf" is the page, "take me back" is Back, "take a photo" opens the camera',()=>{
+  const r=require('../src/core/request-routing.cjs');
+  assert.equal(r.previewRoute('save this as a pdf').mode,'pdf');
+  assert.equal(r.previewRoute('take me back').combo,'alt+left');
+  assert.equal(r.previewRoute('take a photo').name,'camera');
+  assert.equal(r.previewRoute('save this as a snippet called hello').type,'snippet');
+});
