@@ -220,6 +220,8 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
 // A trailing "please", "thanks" or "?" is not part of a name or target: "switch to Word please" is "switch to Word",
 // "rename a.txt to b.txt?" is not a file called "b.txt?". A question stays a question for the AI, with its original words.
 function interpretRequest(text,options={}){
+  // Speech recognition and fast typing drop the apostrophe: "whats on my clipboard" means "what's on my clipboard".
+  if(typeof text==='string')text=text.replace(/^(\s*(?:(?:hey |ok |okay )?talby[,:]?\s+)?)whats\b/i,"$1what's");
   if(typeof text==='string'&&!options.preparedPlan){
     const tail=/[\s,]*(?:please|pls|plz|thanks|thank you)?[\s.!?]*$/i.exec(text);
     if(tail&&tail[0].trim()&&/[?!]|please|pls|plz|thanks|thank you/i.test(tail[0])){
