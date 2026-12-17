@@ -142,6 +142,8 @@ function parseFocus(s){
   }
   m=s.match(/^(?:focus|study|deep work)(?: timer| session| block) (?:for )?(\d+(?:[.,]\d+)? ?(?:minutes?|mins?|min|hours?|hour))$/);
   if(m){const seconds=durationSeconds(m[1]);if(seconds)return {type:'timer',seconds,label:'Focus session'};}
+  m=s.match(/^snooze(?: (?:it|the alarm|the timer|that))?(?: for)? (\d+(?:[.,]\d+)? ?(?:minutes?|mins?|min|hours?|hour|seconds?|secs?))$/);
+  if(m){const seconds=durationSeconds(m[1]);if(seconds)return {type:'timer',seconds,label:'Snooze'};}
   // "Focus for 25 minutes", "Focus mode for an hour", "Study time for 45 minutes".
   m=s.match(/^(?:focus|deep work|study)(?: mode| time| session| block)? for (.+)$/);
   if(m){const seconds=durationSeconds(m[1]);if(seconds)return {type:'timer',seconds,label:'Focus session'};}

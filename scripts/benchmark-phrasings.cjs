@@ -27,6 +27,9 @@ const G={
  'layout':['Put Chrome on the left and Notepad on the right','split the screen','snap this to the left','move this to the other monitor','minimize everything','restore all windows','tile my windows'],
  'email':['Open my email','check my email','compose a new email','write an email to mum','open gmail'],
  'misc':['Take me home','whats my battery','how much battery do I have','is my wifi connected','what is my ip address','how much disk space is left','open settings','open task manager'],
+ 'tabs':['Next tab','previous tab','switch to the next tab','close all other tabs','reopen the closed tab','go to tab 3','duplicate this tab','bookmark this page'],
+ 'zoom':['Zoom in','zoom out','make the text bigger','make the text smaller','reset zoom','make everything bigger'],
+ 'a11y':['Turn on captions','turn on high contrast','turn on the magnifier','turn on narrator','read this page to me','read it out loud','stop reading'],
  'recover':['Undo that','stop','cancel that','never mind','do that again','repeat that','what did you hear'],
 };
 function classify(r){if(!r||r.err)return 'error';if(['local','deterministic','control','workflow'].includes(r.route))return 'on-pc';if(r.route==='clarification')return 'asks';if(r.route==='answer')return 'ai';return String(r.route||'other');}
