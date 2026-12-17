@@ -505,6 +505,8 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
     if(intent.op==='on'){privateUntil=Date.now()+intent.minutes*60000;if(screenMemory.on){screenMemory.stop();stopped.push('screen memory');syncScreenMemoryTimer();}if(screenWatch?.stop('stopped',true))stopped.push('the screen watch');hideNumbers?.();}
     else if(intent.op==='off')privateUntil=0;
     const eyes=intent.op==='status'?[screenMemory.on?`screen memory is on (${screenMemory.view().count} moments, only in memory on this PC)`:'',screenWatch?.status()?`watching ${screenWatch.status().label||'a window'} for “${screenWatch.status().phrase}”`:'',desktopBridge?.enabled?'Window access is on (it lists windows and controls when you ask)':''].filter(Boolean):[];
+    if(!smokeMode&&intent.op==='on'){try{spawnNote(`Private mode · ${intent.minutes} min. Nothing is reading your screen.`,'purple',6000);}catch{}}
+    if(!smokeMode&&intent.op==='off'){try{spawnNote('Private mode is off','green',3500);}catch{}}
     intent={type:'help',topic:'note-answer',message:pm.describe(intent.op,{minutes:intent.minutes,stopped,until:privateUntil,eyes})};broadcast();}
   if(intent.type==='help'&&intent.topic==='screen-watch')intent=await screenWatchRequest(intent);
   if(intent.type==='help'&&intent.topic==='screen-ask')intent=await screenAskRequest(intent);
