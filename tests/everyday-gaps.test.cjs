@@ -216,3 +216,14 @@ test('"wifi status" and "which wifi am I on" run the connection check',()=>{
   for(const t of ['wifi status','which wifi am I on',"what's my wifi"])assert.deepEqual(interpretRequest(t),{type:'system',control:'internet'});
   assert.equal(interpretRequest('turn off wifi').control,'wifi-settings');
 });
+test('searching quick notes finds matching lines; clearing a list is explained',async()=>{
+  assert.deepEqual(interpretRequest('search my notes for budget'),{type:'notes',op:'search',query:'budget'});
+  assert.equal(interpretRequest('find notes about the trip').query,'trip');
+  assert.match(interpretRequest('clear my shopping list').message,/Mark milk as done/);
+  const {runNotes}=require('../src/core/quick-notes.cjs');
+  const fs={readFile:async()=>'# Notes\n- 2026-12-01 09:00 · Budget meeting with Anna\n- 2026-12-02 10:00 · Call dentist\n'};
+  const hit=await runNotes({type:'notes',op:'search',query:'budget'},{file:'x',fs});
+  assert.match(hit.message,/1 note mentions “budget”[\s\S]*Budget meeting/);
+  const miss=await runNotes({type:'notes',op:'search',query:'zebra'},{file:'x',fs});
+  assert.match(miss.message,/No note mentions “zebra”/);
+});
