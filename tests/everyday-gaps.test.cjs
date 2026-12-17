@@ -276,3 +276,10 @@ test('more ways to ask Talby to draw on the screen all find the control',()=>{
   }
   assert.notEqual(r.previewRoute('mark my words').type,'numbers');
 });
+
+test('"screen brightness" wording works like "brightness"',()=>{
+  const r=require('../src/core/request-routing.cjs');
+  assert.equal(r.previewRoute('turn the screen brightness up').control,'brightness-up');
+  assert.equal(r.previewRoute('screen brightness down').control,'brightness-down');
+  assert.equal(r.previewRoute('set screen brightness to 40').level,40);
+});
