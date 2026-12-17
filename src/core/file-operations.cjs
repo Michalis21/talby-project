@@ -59,6 +59,8 @@ function parseFileCommand(clean){
     const when=m[1]||m[2]||'recently';
     return {type:'files',op:'recent',folder:'downloads',...(when==='today'?{days:0}:when==='yesterday'?{days:1,only:true}:when==='this week'?{days:7}:{days:3})};
   }
+  // "Show the latest file in downloads": the newest downloads, listed (nothing is opened).
+  if(/^(?:show|list) (?:me )?(?:the |my )?(?:latest|newest|last|most recent) (?:files?|items?|things?) (?:in|from) (?:my |the )?downloads(?: folder)?$/.test(q))return {type:'files',op:'recent',folder:'downloads',days:3};
   if(/^open (?:my |the )?(?:latest|last|most recent|newest) download(?:ed file)?$|^open (?:the file|what) i (?:just )?downloaded$/.test(q))return {type:'files',op:'open',kind:'file',folder:'downloads'};
   // "Open the last file I worked on": the newest changed file in the folders Talby can see.
   if(/^(?:re-?open|open) (?:the |my )?(?:last|latest|most recent) (?:file|document) i (?:edited|changed|saved|worked on|was working on)$/.test(q))return {type:'files',op:'open',kind:'file'};

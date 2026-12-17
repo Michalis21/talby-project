@@ -406,3 +406,8 @@ test('"give me a tour", "show me examples", "what should I try" open the help',(
   const r=require('../src/core/request-routing.cjs');
   for(const t of ['show me examples','give me a tour','teach me your commands','what should I try'])assert.equal(r.previewRoute(t).type,'help',t);
 });
+
+test('"show the latest file in downloads" lists the newest downloads',()=>{
+  const r=require('../src/core/request-routing.cjs');
+  const x=r.previewRoute('show the latest file in downloads');assert.deepEqual([x.op,x.folder],['recent','downloads']);
+});
