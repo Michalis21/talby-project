@@ -295,6 +295,8 @@ test('"wake me up at 6:30" means the morning, 6:30 pm still works',()=>{
   const r=require('../src/core/request-routing.cjs');
   assert.match(r.previewRoute('wake me up at 6:30').label,/06:30/);
   assert.match(r.previewRoute('wake me up at 6:30 pm').label,/18:30/);
+});
+
 test('"read my emails", "summarize my inbox" and "who emailed me" use the email glance',()=>{
   for(const t of ['read my emails','summarize my inbox','who emailed me'])assert.deepEqual(interpretRequest(t),{type:'help',topic:'mail-unread'});
 });
