@@ -329,3 +329,9 @@ test('"open apps and features" is one Settings page, not two apps',()=>{
   for(const t of ['open apps and features','open programs and features']){const x=r.previewRoute(t);assert.equal(x.type,'system',t);assert.equal(x.page,'apps',t);}
   assert.equal(r.previewRoute('open chrome and notepad').route,'workflow');
 });
+test('accessibility settings by word: captions, sticky keys, animations, bigger mouse open the right Settings page',()=>{
+  const pg=t=>{const r=interpretRequest(t);assert.equal(r.type,'system',t);assert.equal(r.control,'settings',t);return r.page;};
+  assert.equal(pg('turn on captions'),'captions');assert.equal(pg('turn on sticky keys'),'sticky-keys');
+  assert.equal(pg('turn off animations'),'visual-effects');assert.equal(pg('make the mouse bigger'),'pointer');
+  for(const t of ['turn on captions','reduce motion'])assert.equal(validateAction(interpretRequest(t)).type,'system');
+});
