@@ -2963,7 +2963,7 @@ app.whenReady().then(async()=>{
         // Tolby on the real profile (CAT-A247, A256, A260, A262, A266): a follow-up from your own words, a finished download
         // noticed within seconds, "Why?" naming the budget, two "not useful" taps teaching the time of day, and the brief card's chips in the window.
         {const said=()=>currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';const levelBefore=db.settings.tolby,statsBefore=db.settings.nudgeStats;
-          const proof=path.join(app.getPath('downloads'),'talby-proof-zebra-'+Date.now().toString(36)+'.pdf');let missed='',offer='',why='',rules='',blocked=null,chips=null;
+          const proof=path.join(app.getPath('downloads'),'talby-proof-zebra-'+Date.now().toString(36)+'.pdf');let missed='',offer='',why='',rules='',blocked=null,chips=null,briefSaid='';
           try{currentChat().messages.push({id:'smoke-promise-'+Date.now(),role:'user',text:'I need to call the zebra plumber about the boiler',time:Date.now()-20*60000});tolbyCache=null;
             await command('What did I miss?');missed=said();
             await command('Let Tolby suggest');await pollTolbyEvents();
@@ -2974,13 +2974,13 @@ app.whenReady().then(async()=>{
             blocked=require('./core/nudge-policy.cjs').allow({id:'event:download:another.pdf',stats:db.settings.nudgeStats,shown:null,context:{}});
             await command('What are Tolby’s rules?');rules=said();
             await command('Tolby, brief me');await new Promise(r=>setTimeout(r,800));
-            chips=await main.webContents.executeJavaScript("(()=>{const c=[...document.querySelectorAll('.brief-card')].at(-1);return c?{labels:[...c.querySelectorAll('.brief-chip')].map(b=>b.textContent),pip:Boolean(c.querySelector('svg'))}:null;})()",true).catch(()=>null);}
+            chips=await main.webContents.executeJavaScript("(()=>{const c=[...document.querySelectorAll('.brief-card')].at(-1);return c?{labels:[...c.querySelectorAll('.brief-chip')].map(b=>b.textContent),pip:Boolean(c.querySelector('svg'))}:null;})()",true).catch(()=>null);if(!chips)briefSaid=said();}
           finally{fs.rmSync(proof,{force:true});persistField('settings',{...db.settings,tolby:levelBefore,nudgeStats:statsBefore});syncEventTimer();tolbyCache=null;}
           report.observations.push({feature:'tolby-proof',missed:missed.slice(0,160),offer,why:why.slice(0,200),rules:rules.slice(0,300),blocked,chips});
           assert('“What did I miss?” lists “call the zebra plumber” said 20 minutes ago with no task for it (CAT-A247) · '+missed.slice(0,90),/zebra plumber/.test(missed));
           assert('A real file landing in Downloads becomes a Tolby offer within seconds, and “Why did you tell me that?” names the signal and the daily budget (CAT-A256, CAT-A260) · '+offer.slice(0,70)+' | '+why.slice(0,80),/^Download finished: “talby-proof-zebra/.test(offer)&&/size stopped changing/.test(why)&&/(?:budget of \d|Already shown today)/.test(why));
           assert('Two “That wasn’t useful” on a download nudge teach the time of day: the next one waits, and the rules say so (CAT-A266) · '+(blocked?.reason||'').slice(0,90),blocked?.ok===false&&/another time of day/.test(blocked.reason)&&/finished downloads in the (?:morning|afternoon|evening|night)/.test(rules));
-          assert('The morning brief shows Pip and one-tap chips in the real window (CAT-A262) · '+(chips?chips.labels.join(', '):'no card'),chips?.pip===true&&chips.labels.includes('What did I miss?')&&chips.labels.length>=3);}
+          assert('The morning brief shows Pip and one-tap chips in the real window (CAT-A262) · '+(chips?chips.labels.join(', '):'no card: '+briefSaid.slice(0,120)),chips?.pip===true&&chips.labels.includes('What did I miss?')&&chips.labels.length>=3);}
           {const when=Date.now(),link=['https:','','meet.google.com/zeb-ra-proof'].join('/');eventWatcher.scanMeetings([{title:'Zebra standup',start:when+4*60000,location:link}]); // link built from parts: a fixture, not a destination Talby contacts
 const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
             assert('A meeting in 4 minutes with a Meet link becomes an offer whose one tap opens the call (CAT-A290) · '+(o?.say||'no offer'),o?.say==='Open '+link);eventWatcher.dismiss(o?.id);}
@@ -3227,7 +3227,7 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
         assert('“Remind me in 10, no, 15 minutes” sets only the corrected 15-minute reminder (B1) · '+fixed.map(t=>t.seconds).join(','),fixed.length===1&&fixed[0].seconds===900);
         await command('Cancel all reminders');const left=snapshot().timers.filter(t=>!t.fired);
         assert('“Cancel all reminders” removes reminders and keeps a running timer (CAT-A228)',!left.some(t=>t.reminder)&&left.some(t=>!t.reminder&&t.seconds===600));}
-      if(new Date().getHours()<6){const since=currentChat().sequence||0;await command('Remind me tomorrow at 11 pm to lock up').catch(()=>{});const said=currentChat().messages.filter(m=>m.role==='assistant'&&m.sequence>since).map(m=>m.text).join(' ');
+      if(new Date().getHours()>=4&&new Date().getHours()<6){const since=currentChat().sequence||0;await command('Remind me tomorrow at 11 pm to lock up').catch(()=>{});const said=currentChat().messages.filter(m=>m.role==='assistant'&&m.sequence>since).map(m=>m.text).join(' ');
         assert('Before dawn, “Remind me tomorrow at 11 PM” asks whether tomorrow means today instead of guessing (CAT-A228) · '+said.slice(0,80),/Before dawn, “tomorrow” could mean this morning/.test(said)&&!snapshot().timers.some(t=>/^lock up/.test(t.label||'')));}
       else{await command('Remind me tomorrow at 11 pm to lock up');const far=snapshot().timers.find(t=>t.label==='lock up (tomorrow 23:00)'&&t.reminder);const since=currentChat().sequence||0;await command('What timers do I have').catch(()=>{});const listed=currentChat().messages.filter(m=>m.role==='assistant'&&m.sequence>since).map(m=>m.text).join(' ');
         assert('“Remind me tomorrow at 11 PM” is set past 24 hours, labelled tomorrow, and listed in hours, not seconds (CAT-A228) · '+listed.slice(0,80),!!far&&far.seconds>3600&&far.seconds<=172800&&/lock up \(tomorrow 23:00\) — \d+ h/.test(listed)&&!/seconds left/.test(listed));}
