@@ -53,6 +53,9 @@ async function requestProvider(route,{text,state,system=INSTRUCTIONS,json=false,
   else if(route.provider==='qwen'&&typeof route.workspace==='string'&&/^[a-zA-Z0-9-]{1,64}$/.test(route.workspace)){url=`https://${route.workspace}.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1/chat/completions`;headers={Authorization:`Bearer ${key}`};body={...common,messages:chatMessages(state,system),max_tokens:maxOutput,stream:false};}
   else if(Object.hasOwn(CHAT_ENDPOINTS,route.provider)){url=CHAT_ENDPOINTS[route.provider];headers={Authorization:`Bearer ${key}`};body={...common,messages:chatMessages(state,system),max_tokens:maxOutput,stream:false};}
   else throw new ProviderError('unsupported');
+  // Every provider address is a fixed constant or a validated template; this refuses anything else before a request leaves the server.
+  {let u;try{u=new URL(url);}catch{throw new ProviderError('unsupported');}
+    if(url!=='http://127.0.0.1:4000/v1/chat/completions'&&(u.protocol!=='https:'||u.username||u.password||u.port||!/^[a-z0-9.-]+$/.test(u.hostname)))throw new ProviderError('unsupported');}
   // Streaming sends the answer as it is written. Plans (JSON) never stream.
   const streaming=typeof onDelta==='function'&&!json;
   if(streaming){

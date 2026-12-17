@@ -161,3 +161,6 @@ test('"what is in my documents", "undo the last move" and "snooze for 10 minutes
   assert.deepEqual(interpretRequest('put the file back'),{type:'files',op:'undo'});
   assert.deepEqual(interpretRequest('snooze for 10 minutes'),{type:'timer',seconds:600,label:'Snooze'});
 });
+test('"shut up", "quiet" and "that\'s enough" stop Talby speaking',()=>{
+  for(const t of ['shut up','quiet','quiet down',"that's enough"])assert.deepEqual(interpretRequest(t),{type:'speak',op:'stop'},t);
+});

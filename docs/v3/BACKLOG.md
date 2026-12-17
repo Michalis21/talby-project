@@ -11,8 +11,8 @@ Before starting anything new, finish or explicitly park the open items. Morning 
 3. Tolby over ChatGPT "dots": cloud Tolby when PC is off (needs server deploy), email brief, watches (phase B), follow-ups (D).
 4. PARKED (explicit): S10 speak-and-act; benefit unmeasurable without a Windows PC and mic; plan: prepare-only (no side effects) warm-up on stable live chip.
 5. S9/S11 from GOAL_SCORECARD.md.
-6. Cloud answers leftovers: research Together, Fireworks, DeepInfra, NVIDIA NIM, SambaNova, Hugging Face, startup programs; quality benchmark (needs keys); admin UI for quotas.
-7. CodeQL alert on server/providers.cjs line 64 (outbound request; fixed hosts from constant map): review and dismiss or restructure.
+6. Cloud answers leftovers (17 Dec: leads checked in docs/cloud/TALBY_PROVIDER_LEADS_2026-12-17.md, none beats existing free routes): research Together, Fireworks, DeepInfra, NVIDIA NIM, SambaNova, Hugging Face, startup programs; quality benchmark (needs keys); admin UI for quotas.
+7. DONE 17 Dec: provider URLs are checked (https, no credentials or port, plain host) right before every outbound request, local proxy excepted. The alert could not be read from here (403); dismiss or confirm in GitHub.
 8. Product vs ChatGPT/Claude/Nixi/HeyClicky: design, experience, publish readiness (register: 271/399 Verified, 83% weighted, P0 88%).
 9. Skydive proven benchmarks (needs a Mac with ChatGPT Pro, owner action).
 
