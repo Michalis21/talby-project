@@ -596,6 +596,9 @@ function fitWelcome(){
   for(let level=1;level<=7&&thread.scrollHeight>thread.clientHeight+1;level++)thread.dataset.fit=String(level);
 }
 if(typeof ResizeObserver==='function'){let fitFrame=0;new ResizeObserver(()=>{cancelAnimationFrame(fitFrame);fitFrame=requestAnimationFrame(fitWelcome);}).observe(document.getElementById('thread'));}
+// A timer or action card slides in under the conversation and shrinks it: if you were reading the latest message, keep it in view.
+if(typeof ResizeObserver==='function'){let lastHeight=0;new ResizeObserver(()=>{const el=document.getElementById('thread');if(!el)return;const height=el.clientHeight,shrank=lastHeight-height;lastHeight=height;
+  if(shrank>0&&el.scrollHeight-el.scrollTop-height-shrank<=80)el.scrollTop=el.scrollHeight;}).observe(document.getElementById('thread'));}
 if(typeof ResizeObserver==='function'&&document.getElementById('welcome')){let fitFrame=0;new ResizeObserver(()=>{cancelAnimationFrame(fitFrame);fitFrame=requestAnimationFrame(fitWelcome);}).observe(document.getElementById('welcome'));}
 function shortcutKeys(){return state.native&&/^Ctrl \+ /.test(state.shortcut||'')?state.shortcut:'';}
 function settingsModal(){

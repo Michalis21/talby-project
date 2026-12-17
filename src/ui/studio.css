@@ -652,3 +652,7 @@ body.nocturne-app #modal:has(#search-conversations:focus) #dialog-history button
 :root body.nocturne-app #modal .account-local-ai :is(p, #local-ai-status) { font-size: 13px; line-height: 1.5; margin: 0; }
 :root body.nocturne-app #modal .account-local-ai #local-ai-status { color: var(--shore-ink, #17211d); font-weight: 520; }
 :root body.nocturne-app #modal .account-local-ai > p:last-child { color: var(--shore-text-2, #3f4a45); }
+
+/* Timer card: Pause, +1 min and Cancel sit on one row. */
+body.nocturne-app .action-moment .moment-actions { max-width: 280px; flex-wrap: nowrap; }
+@media (max-width: 600px) { body.nocturne-app .action-moment .moment-actions { max-width: none; flex-wrap: wrap; } }
