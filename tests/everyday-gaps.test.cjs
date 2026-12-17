@@ -315,3 +315,9 @@ test('calendar: "am I free tomorrow afternoon" and "what time is my first meetin
   assert.deepEqual([r.previewRoute('am I free tomorrow afternoon').op,r.previewRoute('am I free tomorrow afternoon').span],['free','tomorrow']);
   assert.deepEqual([r.previewRoute('what time is my first meeting tomorrow').op,r.previewRoute('what time is my first meeting tomorrow').span],['list','tomorrow']);
 });
+
+test('"open apps and features" is one Settings page, not two apps',()=>{
+  const r=require('../src/core/request-routing.cjs');
+  for(const t of ['open apps and features','open programs and features']){const x=r.previewRoute(t);assert.equal(x.type,'system',t);assert.equal(x.page,'apps',t);}
+  assert.equal(r.previewRoute('open chrome and notepad').route,'workflow');
+});
