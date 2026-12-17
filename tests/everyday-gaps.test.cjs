@@ -417,6 +417,12 @@ test('"show the latest file in downloads" lists the newest downloads',()=>{
   const x=r.previewRoute('show the latest file in downloads');assert.deepEqual([x.op,x.folder],['recent','downloads']);
 });
 
+test('bare "maximize"/"minimize" act on the window in front and "show all windows" lists them',()=>{
+  assert.deepEqual(interpretRequest('maximize'),{type:'window',op:'maximize',target:'current'});
+  assert.deepEqual(interpretRequest('Minimise.'.replace('s','z')),{type:'window',op:'minimize',target:'current'});
+  assert.deepEqual(interpretRequest('show all windows'),{type:'window',op:'list'});
+});
+
 test('"plan my day" is the briefing; "mute notifications for an hour" opens the notifications page',()=>{
   const r=require('../src/core/request-routing.cjs');
   assert.equal(r.previewRoute('what should I do today').type,'briefing');
@@ -439,4 +445,10 @@ test('every screen skill listed in the Commands dialog really routes to a Talby 
   assert.ok(examples.length>=7);
   const r=require('../src/core/request-routing.cjs');
   for(const e of examples)assert.notEqual(r.previewRoute(e).route,'answer',e);
+});
+
+test('case changes and find-and-replace get a true how-to instead of a chat guess',()=>{
+  assert.equal(interpretRequest('capitalize that').type,'clarify');
+  const m=interpretRequest('replace hello with hi');
+  assert.equal(m.type,'clarify');assert.match(m.message,/Ctrl\+H/);assert.match(m.message,/Type hello/);
 });
