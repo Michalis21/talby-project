@@ -164,3 +164,8 @@ test('"what is in my documents", "undo the last move" and "snooze for 10 minutes
 test('"shut up", "quiet" and "that\'s enough" stop Talby speaking',()=>{
   for(const t of ['shut up','quiet','quiet down',"that's enough"])assert.deepEqual(interpretRequest(t),{type:'speak',op:'stop'},t);
 });
+test('"schedule lunch with Tom on Friday at noon" is a calendar event without saying "calendar"',()=>{
+  const r=interpretRequest('schedule lunch with Tom on Friday at noon');
+  assert.equal(r.type,'calendar');assert.equal(r.op,'add');assert.equal(r.title,'Lunch with Tom');assert.equal(r.time,'12:00');
+  assert.notEqual(interpretRequest('book a flight to Rome tomorrow').type,'calendar');
+});
