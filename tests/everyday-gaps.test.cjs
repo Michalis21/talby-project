@@ -416,3 +416,9 @@ test('"show the latest file in downloads" lists the newest downloads',()=>{
   const r=require('../src/core/request-routing.cjs');
   const x=r.previewRoute('show the latest file in downloads');assert.deepEqual([x.op,x.folder],['recent','downloads']);
 });
+
+test('bare "maximize"/"minimize" act on the window in front and "show all windows" lists them',()=>{
+  assert.deepEqual(interpretRequest('maximize'),{type:'window',op:'maximize',target:'current'});
+  assert.deepEqual(interpretRequest('Minimise.'.replace('s','z')),{type:'window',op:'minimize',target:'current'});
+  assert.deepEqual(interpretRequest('show all windows'),{type:'window',op:'list'});
+});
