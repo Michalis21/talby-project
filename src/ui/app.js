@@ -162,7 +162,7 @@ function updateMessageRow(row,message){
   // Tolby brief: Pip and one-tap chips below the words (they only send what you could have said).
   if(message.role==='assistant'&&message.status!=='streaming'&&window.TalbyBriefCard?.isBrief(message.text)&&!row.briefCard){
     const card=document.createElement('div');card.className='brief-card';card.dataset.tone=state?.tolby?.tone||'sand';card.setAttribute('role','group');card.setAttribute('aria-label','Quick replies');
-    if(window.TalbyPip){const span=document.createElement('span');span.setAttribute('aria-hidden','true');span.innerHTML=window.TalbyPip.svg(window.TalbyBriefCard.isDone(message.text)?'done':window.TalbyBriefCard.isEvening(message.text)?'sleep':'found',state?.tolby?.tone||'sand');card.append(span);}
+    if(window.TalbyPip){const span=document.createElement('span');span.setAttribute('aria-hidden','true');span.innerHTML=window.TalbyPip.svg(window.TalbyBriefCard.isDone(message.text)?'done':window.TalbyBriefCard.isQuietOffer(message.text)?'sleep':window.TalbyBriefCard.isEvening(message.text)?'sleep':'found',state?.tolby?.tone||'sand');card.append(span);}
     for(const chip of window.TalbyBriefCard.chipsFor(message.text)){const b=document.createElement('button');b.type='button';b.className='brief-chip';b.textContent=chip.label;if(chip.icon)b.dataset.icon=chip.icon;if(chip.quiet)b.dataset.quiet='1';b.onclick=()=>{card.classList.remove('pip-hop');void card.offsetWidth;card.classList.add('pip-hop');send(chip.say);};card.append(b);}
     row.text.after(card);row.briefCard=card;changed=true;
   }

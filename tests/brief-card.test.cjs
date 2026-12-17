@@ -47,3 +47,10 @@ test('after “Tolby, do them” a done card offers Undo and receipts, with Pip 
   assert.match(pip,/'done'\]/);assert.match(css,/data-state=done\] \.pip-tick/);assert.doesNotMatch(css,/font-size/);
   assert.match(fs.readFileSync(path.join(__dirname,'../src/main.cjs'),'utf8'),/tidy-up is done: \$\{ok\} step/);
 });
+test('after two “not useful” in a row Tolby offers quiet time with one-tap chips Talby understands',()=>{
+  const c=load(),text='Noted: Tolby will say fewer things like that. Tolby can be quiet for a while. Say “Tolby, quiet for 2 hours”.';
+  assert.equal(c.isQuietOffer(text),true);assert.equal(c.isQuietOffer('Noted: Tolby will say fewer things like that.'),false);
+  const chips=c.chipsFor(text);assert.equal(chips.map(x=>x.say).join('|'),'Tolby, quiet for 2 hours|Tolby, quiet until tomorrow');
+  for(const x of chips)assert.equal(parseIntent(x.say).topic,'tolby-quiet',x.say);
+  assert.match(fs.readFileSync(path.join(__dirname,'../src/main.cjs'),'utf8'),/recentDismissals\.length>=2/);
+});

@@ -3,13 +3,17 @@ window.TalbyBriefCard=(function(){
   const BRIEF=/^[^\n]{1,40}’s (morning brief|evening wrap)\b/;
   const DONE=/^[^\n]{1,40}’s tidy-up is done\b/;
   const isDone=text=>DONE.test(String(text||''));
-  const isBrief=text=>BRIEF.test(String(text||''))||isDone(text);
+  // Two “not useful” in a row: a gentle offer to go quiet (one tap).
+  const QUIET=/can be quiet for a while\. Say “([^”]{1,40}), quiet for 2 hours”\./;
+  const isQuietOffer=text=>QUIET.test(String(text||''));
+  const isBrief=text=>BRIEF.test(String(text||''))||isDone(text)||isQuietOffer(text);
   // Pip greets the morning brief with a found shell and settles for the evening wrap (head tucked), so the card feels like the time of day.
   const isEvening=text=>/^[^\n]{1,40}’s evening wrap\b/.test(String(text||''));
   function chipsFor(text){
     const t=String(text||''),chips=[];
     if(!isBrief(t))return chips;
     // After “Tolby, do them”: take it back, or see the proof. Pip nods with a tick.
+    if(isQuietOffer(t)){const n=QUIET.exec(t)[1];return [{icon:'moon',label:'Quiet for 2 hours',say:n+', quiet for 2 hours'},{icon:'moon',label:'Quiet until tomorrow',say:n+', quiet until tomorrow'}];}
     if(isDone(t))return [{icon:'undo',label:'Undo that',say:'Undo that'},{icon:'check',label:'Show my receipts',say:'Show my receipts'}];
     if(/Say “Move them to tomorrow”/.test(t))chips.push({icon:'moon',label:'Move them to tomorrow',say:'Move them to tomorrow'});
     if(/• Follow-up:/.test(t))chips.push({icon:'check',label:'Do the follow-ups',say:'Tolby, do them'});
@@ -36,5 +40,5 @@ window.TalbyBriefCard=(function(){
     }
     return out;
   }
-  return {isDone,isBrief,isEvening,chipsFor,tryChips,mailChips};
+  return {isQuietOffer,isDone,isBrief,isEvening,chipsFor,tryChips,mailChips};
 })();
