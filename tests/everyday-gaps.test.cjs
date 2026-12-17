@@ -212,3 +212,7 @@ test('editing shortcuts said in words: cut, bold, italic, underline, delete word
   const r=interpretRequest('select all and copy');assert.equal(r.type,'plan');assert.deepEqual(r.steps.map(x=>x.combo),['ctrl+a','ctrl+c']);
   for(const step of r.steps)assert.equal(validateAction(step).type,'keys');
 });
+test('"wifi status" and "which wifi am I on" run the connection check',()=>{
+  for(const t of ['wifi status','which wifi am I on',"what's my wifi"])assert.deepEqual(interpretRequest(t),{type:'system',control:'internet'});
+  assert.equal(interpretRequest('turn off wifi').control,'wifi-settings');
+});

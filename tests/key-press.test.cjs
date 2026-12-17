@@ -92,4 +92,7 @@ test('typed text ends at an explicit "then" or ", and" before a real command, an
   assert.deepEqual(steps('Open Notepad, type my notes, and close notepad'),['app:notepad','type:my notes','window:close:notepad']);
   assert.deepEqual(steps('Open Notepad and type salt and pepper and press enter'),['app:notepad','type:salt and pepper','key:enter']);
   assert.deepEqual(steps('Open Notepad and type black and white'),['app:notepad','type:black and white']);
+  assert.deepEqual(steps('Open Notepad, type hello, press enter, type world'),['app:notepad','type:hello','key:enter','type:world']);
+  assert.deepEqual(steps('Open Notepad and type tea, coffee and milk'),['app:notepad','type:tea, coffee and milk']);
+  assert.deepEqual(steps('Open Notepad, paste, and save'),['app:notepad','key:ctrl+v','key:ctrl+s']);
 });
