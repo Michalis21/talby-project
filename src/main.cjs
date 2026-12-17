@@ -2981,7 +2981,7 @@ app.whenReady().then(async()=>{
         // Tolby on the real profile (CAT-A247, A256, A260, A262, A266): a follow-up from your own words, a finished download
         // noticed within seconds, "Why?" naming the budget, two "not useful" taps teaching the time of day, and the brief card's chips in the window.
         {const said=()=>currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';const levelBefore=db.settings.tolby,statsBefore=db.settings.nudgeStats;
-          const proof=path.join(app.getPath('downloads'),'talby-proof-zebra-'+Date.now().toString(36)+'.pdf');let missed='',offer='',why='',rules='',blocked=null,chips=null;
+          const proof=path.join(app.getPath('downloads'),'talby-proof-zebra-'+Date.now().toString(36)+'.pdf');let missed='',offer='',why='',rules='',blocked=null,chips=null,briefSaid='';
           try{currentChat().messages.push({id:'smoke-promise-'+Date.now(),role:'user',text:'I need to call the zebra plumber about the boiler',time:Date.now()-20*60000});tolbyCache=null;
             await command('What did I miss?');missed=said();
             await command('Let Tolby suggest');await pollTolbyEvents();
