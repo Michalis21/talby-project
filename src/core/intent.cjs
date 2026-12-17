@@ -406,7 +406,10 @@ function parseIntentOnce(raw) {
   const wake=s.match(/^wake me(?: up)? in (.{1,40})$/);if(wake){const timer=parseIntent('Remind me in '+wake[1]+' to wake up');if(timer.type==='timer')return timer;}
   // "Wake me up at 7", "ξυπνα με στις 7", "ξυπνα με σε 10 λεπτα": an alarm at that time or after that long.
   const wakeAt=s.match(/^(?:wake me(?: up)?|ξυπνα με|ξυπνησε με)\s+((?:tomorrow |αυριο )?(?:at|for|στις|για τις|σε|in) .{1,40}|(?:tomorrow|αυριο) .{1,40})$/u);
-  if(wakeAt){const alarm=parseAlarm(wakeAt[1],/[\u0370-\u03ff]/.test(s));if(alarm.type==='timer'||alarm.clarification?.slots?.alarm)return alarm;}
+  if(wakeAt){let when=wakeAt[1];
+    // Waking up is a morning thing: "wake me at 6:30" means 6:30 am.
+    if(/^(?:tomorrow )?(?:at|for) (?:[1-9]|1[01])(?::[0-5]\d)?$/.test(when))when+=' am';
+    const alarm=parseAlarm(when,/[\u0370-\u03ff]/.test(s));if(alarm.type==='timer'||alarm.clarification?.slots?.alarm)return alarm;}
   // "Open YouTube and search lofi" is one search on that site, not two steps.
   const siteThenSearch=clean.match(/^open\s+(youtube|wikipedia|amazon|reddit|github|ebay|spotify)\s+and\s+(?:search|look up|find)(?:\s+for)?\s+(.{1,200})$/i);
   if(siteThenSearch){const search=parseSiteSearch('search '+siteThenSearch[1]+' for '+siteThenSearch[2]);if(search)return search;}
