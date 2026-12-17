@@ -56,6 +56,15 @@ class EventWatcher{
     this.diskTold=true;
     return [this.offer('disk:low',`Only ${fmtSize(d.free)} free${d.drive?' on '+d.drive:''} (${Math.round(pct)}%).`,'Open storage settings','I only read the free space, never your files. I tell you once until space recovers.')];
   }
+  // online: boolean from the OS. Tells once when the internet returns after at least 2 minutes down; shorter blips stay silent.
+  scanOnline(online){
+    const t=this.now();
+    if(online===false){if(!this.downAt)this.downAt=t;return [];}
+    if(online!==true||!this.downAt)return [];
+    const mins=Math.round((t-this.downAt)/60000);this.downAt=0;
+    if(mins<2)return [];
+    return [this.offer('online:back:'+t,`You’re back online after ${mins} min.`,'What did I miss?','I only noticed that the connection dropped and came back. Nothing was read or sent while it was down.')];
+  }
   offer(id,text,say,why){const o={id:'event:'+id,text,say,why,at:this.now(),expires:this.now()+10*60000};this.offers=[o,...this.offers.filter(x=>x.id!==o.id)].slice(0,5);return o;}
   current(){const t=this.now();this.offers=this.offers.filter(o=>o.expires>t);return this.offers[0]||null;}
   dismiss(id){this.offers=this.offers.filter(o=>o.id!==id);}

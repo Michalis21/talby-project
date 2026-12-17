@@ -192,6 +192,7 @@ async function pollTolbyEvents(){
     const dir=app.getPath('downloads'),names=(await fs.promises.readdir(dir)).slice(0,300),files=[];
     for(const name of names){try{const st=await fs.promises.stat(path.join(dir,name));if(st.isFile())files.push({name,size:st.size,mtime:st.mtimeMs});}catch{}}
     const found=[...eventWatcher.scanDownloads(files),...eventWatcher.scanMeetings(tolbyCache?.events||[])];
+    try{found.push(...eventWatcher.scanOnline(net.isOnline()));}catch{}
     // Battery is read at most every 3 minutes (one cheap helper call), so the 10 s tick stays light.
     if(systemHost?.available&&Date.now()-(pollTolbyEvents.batteryAt||0)>180000){pollTolbyEvents.batteryAt=Date.now();try{found.push(...eventWatcher.scanBattery((await systemHost.call({action:'status'},{timeout:3000}))?.battery));}catch{}}
     if(Date.now()-(pollTolbyEvents.diskAt||0)>600000){pollTolbyEvents.diskAt=Date.now();try{found.push(...eventWatcher.scanDisk(await require('./core/system-controls.cjs').readDiskSpace()));}catch{}}

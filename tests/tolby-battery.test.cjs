@@ -26,3 +26,11 @@ test('disk nudge: once under 5 GB or 5%, re-armed after recovery',()=>{
   assert.equal(w.scanDisk({drive:'C:',free:2e9,total:T}).length,1);
   assert.deepEqual(w.scanDisk(null),[]);
 });
+test('back-online nudge: only after 2+ minutes down, once',()=>{
+  let t=1e9;const w=new EventWatcher({now:()=>t});
+  assert.deepEqual(w.scanOnline(true),[]);
+  w.scanOnline(false);t+=60000;assert.deepEqual(w.scanOnline(true),[]);
+  w.scanOnline(false);t+=7*60000;const f=w.scanOnline(true);
+  assert.equal(f.length,1);assert.match(f[0].text,/7 min/);assert.equal(f[0].say,'What did I miss?');
+  assert.deepEqual(w.scanOnline(true),[]);
+});
