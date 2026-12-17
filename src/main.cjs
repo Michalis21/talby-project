@@ -3067,6 +3067,10 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
             assert('A meeting in 4 minutes with a Meet link becomes an offer whose one tap opens the call (CAT-A290) · '+(o?.say||'no offer'),o?.say==='Open '+link);eventWatcher.dismiss(o?.id);}
           {eventWatcher.downAt=Date.now()-5*60000;const back=eventWatcher.scanOnline(true);const shortGap=(eventWatcher.scanOnline(false),eventWatcher.scanOnline(true));
             assert('Tolby says once when the connection returns after 5 minutes down, not after a blip (CAT-A300) · '+(back[0]?.text||'no offer'),back.length===1&&/5 min/.test(back[0].text)&&back[0].say==='What did I miss?'&&shortGap.length===0);eventWatcher.dismiss(back[0]?.id);eventWatcher.downAt=0;}
+          {const hb=require('./core/habits.cjs'),now=Date.now(),wk=x=>[0,6].includes(new Date(x).getDay());let seed={},n=0;
+            for(let i=1;i<=14&&n<5;i++){const t=now-i*86400000;if(wk(t)===wk(now)){seed=hb.record(seed,'notepad',t);n++;}}
+            const first=hb.due(seed,now),told=new Set([ 'notepad:'+hb.dayKey(new Date(now)) ]),again=hb.due(seed,now,told),opened=hb.due(hb.record(seed,'notepad',now),now);
+            assert('A habit held on 5 matching days is offered once at its hour, and not after you opened the app (CAT-A301) · '+JSON.stringify(first),first.length===1&&first[0].app==='notepad'&&again.length===0&&opened.length===0);}
           // “Tolby, do them” at execute level carries overdue tasks to tomorrow, and “Undo that” puts them back (CAT-A294).
           {const y=new Date(Date.now()-86400000),iso=`${y.getFullYear()}-${String(y.getMonth()+1).padStart(2,'0')}-${String(y.getDate()).padStart(2,'0')}`,probe={id:'smoke-tolby-carry',title:'Zebra tax form',done:false,createdAt:Date.now(),due:iso},prev=db.settings.tolby;
             let said='',movedDue='',backDue='',doReply='',tidy=false;
