@@ -68,3 +68,10 @@ test('the week recap gets a card whose chips lead to the log, the receipts and w
   for(const x of chips.filter(x=>!x.quiet))assert.notEqual(parseIntent(x.say).type,'ai',x.say);
   assert.equal(parseIntent('Show Tolby’s log').topic,'tolby-log');
 });
+test('“What did I miss?” gets one-tap chips for doing it, its own words, and forgetting number 1',()=>{
+  const c=load(),text='Tolby noticed 2 things:\n1. You have a meeting at 15:00 with no reminder. Say “Remind me before my 3 pm meeting”. (from your calendar)\n2. 2 tasks are overdue. Say “Move them to tomorrow”. (task due dates)\nSay “Tolby, do them” to add that reminder, or “Tolby, do 1” for one. “Undo that” takes it back.\nSay “Tolby, forget number 1” to stop seeing one.';
+  assert.equal(c.isMissed(text),true);assert.equal(c.isMissed('Nothing slipped through.'),false);
+  const chips=c.chipsFor(text);assert.equal(chips.map(x=>x.say).join('|'),'Tolby, do them|Remind me before my 3 pm meeting|Tolby, forget number 1');
+  for(const x of chips)assert.notEqual(parseIntent(x.say).type,'ai',x.say);
+  assert.equal(c.chipsFor('Tolby noticed 1 thing:\n1. a (b)').length,0);
+});
