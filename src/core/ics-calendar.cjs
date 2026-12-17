@@ -30,6 +30,8 @@ function parseCalendarCommand(s){
   let m;
   if(/^(?:connect|link|add|set up|hook up|sync)(?: my| a)? (?:google |outlook |icloud )?calendar(?: to talby)?$|^(?:how (?:do|can) i )?(?:connect|link) (?:my )?calendar$/.test(s))return {type:'calendar',op:'connect'};
   if((m=s.match(/^(?:τι (?:εχω|ραντεβου εχω) (?:στο ημερολογιο(?: μου)?)?|τι ραντεβου εχω|δειξε (?:μου )?το ημερολογιο(?: μου)?)( σημερα| αυριο| αυτη την εβδομαδα)?[;?]?$/)))return {type:'calendar',op:'list',span:/αυριο/.test(m[1]||'')?'tomorrow':/εβδομαδα/.test(m[1]||'')?'week':'today'};
+  // "Am I free at 3 pm?": shows today's free windows, so the answer to the clock time is visible at once.
+  if(/^(?:am i|are we) (?:free|available|busy) (?:at|around|after|before) \d{1,2}(?::\d{2})? ?(?:am|pm)?(?: today)?$/.test(s))return {type:'calendar',op:'free',span:'today'};
   if((m=s.match(/^(?:when am i free|when(?:'s| is) my free time|find (?:me )?(?:some )?free time|what(?:'s| is) my free time|when do i have (?:free time|time)|do i have (?:any )?free time)( today| tomorrow| this week)?$/)))return {type:'calendar',op:'free',span:span(m[1]||'')};
   if((m=s.match(/^(?:do i have (?:any )?(?:overlapping|conflicting|clashing) (?:events|meetings)|(?:are there |any )?(?:calendar )?(?:conflicts|clashes|overlaps)(?: on my calendar)?|am i double[- ]?booked|check (?:my calendar )?for (?:conflicts|clashes|overlaps))( today| tomorrow| this week)?$/)))return {type:'calendar',op:'conflicts',span:m[1]?span(m[1]):'week'};
   if(/^(?:disconnect|unlink|remove|forget)(?: my)? (?:google |outlook )?calendar(?: link)?$/.test(s))return {type:'calendar',op:'disconnect'};
