@@ -512,6 +512,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
     intent={type:'help',topic:'note-answer',message:pm.describe(intent.op,{minutes:intent.minutes,stopped,until:privateUntil,eyes})};broadcast();}
   if(intent.type==='help'&&intent.topic==='screen-watch')intent=await screenWatchRequest(intent);
   if(intent.type==='help'&&intent.topic==='screen-copy')intent=await screenCopyRequest(intent);
+  if(intent.type==='help'&&intent.topic==='screen-has')intent=await screenHasRequest(intent);
   if(intent.type==='help'&&intent.topic==='screen-ask')intent=await screenAskRequest(intent);
   if(intent.type==='help'&&intent.topic==='guide-speed'){db.settings.guideSpeed=intent.speed;save();intent={type:'help',topic:'note-answer',message:intent.speed==='slow'?'Okay, I’ll show you things slower. Say “Show me faster” to speed up.':intent.speed==='fast'?'Okay, I’ll show you things faster. Say “Show me slower” to slow down.':'Back to the normal pace.'};}
   if(intent.type==='project-review')intent=await projectReview(intent,scope);
@@ -1841,6 +1842,26 @@ async function screenWatchRequest(intent){
     return say(`Watching ${label} for “${intent.phrase}”. I read that one window on this PC every few seconds (the picture is deleted each time) and tell you the moment it appears${then?`, then run “${then}”`:''}. I stop after 30 minutes. Say “Stop watching” to end it.${thenNote}`);
   }catch(error){return say('I could not start watching: '+String(error.message||error).slice(0,120));}
 }
+// Is it on my screen (CAT-A287): a yes-or-no look at the window in front, counted on this PC with no AI.
+async function screenHasRequest(intent){
+  const say=message=>({type:'help',topic:'note-answer',message});
+  if(privateActive())return say(require('./core/private-mode.cjs').REFUSAL);
+  if(process.platform!=='win32'||!desktopBridge)return say('This needs Talby on Windows with Window access turned on.');
+  let shot;
+  try{
+    const window=await desktopBridge.foregroundWindow({signal:AbortSignal.timeout(2500)});
+    if(!window||window.pid===process.pid)return say('Talby is in front. Click the window you mean, then ask again.');
+    const {blocked}=require('./core/screen-memory.cjs'),sh=require('./core/screen-has.cjs');
+    if(blocked({app:window.app,title:window.title}))return say('That window looks private (a password manager, bank or private window), so I did not look at it. Nothing was captured.');
+    shot=await captureWindowFile(window);
+    const {windowsOcr}=require('./core/screen-text.cjs'),{results:[one]=[]}=await windowsOcr([shot.file],{});
+    if(!one?.ok)return say('Windows could not read that window.');
+    const text=one.text||(one.lines||[]).map(l=>l.text||(l.words||[]).map(w=>w.text).join(' ')).join('\n');
+    if(!text.trim())return say('I could not find any readable words in that window.');
+    return say(sh.answer(sh.look(intent,text),window.app));
+  }catch(error){return say('I could not look at that window: '+String(error.message||error).slice(0,120));}
+  finally{try{await shot?.cleanup();}catch{}}
+}
 // Copy it off the screen (CAT-A286): the same private read as Ask the screen, but the answer is picked out on this PC and put on the clipboard.
 async function screenCopyRequest(intent){
   const say=message=>({type:'help',topic:'note-answer',message});
@@ -2997,6 +3018,9 @@ app.whenReady().then(async()=>{
         // Copy it off the screen (CAT-A286): reads the window on this PC and copies only what was asked for, or says it found nothing.
         {const sc=await screenCopyRequest({kind:'email'});
           assert('Copy it off the screen reads the window on this PC and copies a match or says it found none (CAT-A286) · '+String(sc?.message).slice(0,80),sc?.type==='help'&&typeof sc.message==='string'&&/^(?:Copied|I read the window|I could not|Windows could not|Talby is in front|That window looks private|The text could not)/.test(sc.message));}
+        // Is it on my screen (CAT-A287): a yes-or-no look at the window in front, counted on the PC.
+        {const sh=await screenHasRequest({what:'error'});
+          assert('“Is there an error on my screen?” answers Yes or No from the window words on this PC (CAT-A287) · '+String(sh?.message).slice(0,80),sh?.type==='help'&&/^(?:Yes\.|No\.|I could not|Windows could not|Talby is in front|That window looks private|This needs)/.test(sh.message));}
         // Did that work (CAT-A285): the newest step from the local log, said straight: confirmed, failed with a reason, or not sure.
         {await command('Did that work?');const dw=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
           assert('“Did that work?” answers from the local log without claiming more than was read back (CAT-A285) · '+dw.slice(0,70),/^(?:Yes\.|No\.|Probably\.|I’m not sure\.|I have nothing|“[^”]+” finished)/.test(dw));}
