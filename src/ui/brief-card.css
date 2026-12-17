@@ -12,6 +12,9 @@
   animation: tide-drift 9s linear infinite; }
 .brief-card > span:first-child { position: relative; display: grid; place-items: center; width: 46px; height: 40px; margin-right: 2px; border-radius: 14px; background: color-mix(in srgb, var(--tint) 18%, transparent); }
 .brief-card .pip { margin: 0; }
+/* Pip's badge gets one soft tide ring when the card arrives, then settles. */
+.brief-card > span:first-child::before { content: ''; position: absolute; inset: 0; border-radius: inherit; border: 2px solid var(--tint); opacity: 0; animation: pip-ring 1.4s .35s ease-out 1 both; pointer-events: none; }
+@keyframes pip-ring { 0% { opacity: .55; transform: scale(.9); } 100% { opacity: 0; transform: scale(1.35); } }
 /* “Try instead” chips share the card but have a text lead, not Pip. */
 .brief-card.try-card > span.try-lead { display: inline; width: auto; height: auto; margin: 0 4px 0 0; padding: 0; background: none; color: var(--shore-text-2, #4b5852); font-size: 13px; }
 .brief-card.try-card { padding-bottom: 16px; }
@@ -35,7 +38,7 @@
 @keyframes card-rise { from { opacity: 0; transform: translateY(8px) scale(.985); } }
 @keyframes chip-in { from { opacity: 0; transform: translateY(6px); } }
 @keyframes tide-drift { to { background-position-x: 80px; -webkit-mask-position: 80px 100%; mask-position: 80px 100%; } }
-@media (prefers-reduced-motion: reduce) { .brief-card, .brief-chip, .brief-card::after { animation: none !important; } .brief-chip { transition: none; } .brief-chip:hover, .brief-chip:focus-visible, .brief-chip:active { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .brief-card, .brief-chip, .brief-card::after, .brief-card > span:first-child::before { animation: none !important; } .brief-chip { transition: none; } .brief-chip:hover, .brief-chip:focus-visible, .brief-chip:active { transform: none; } }
 
 /* Tolby's notice above the composer: same shore language as the card, one glance, one tap. */
 body.nocturne-app .app-notice:is([data-tone=tolby],[data-tone=tolby-quiet]) { --tint: #c9a66b; padding: 6px 8px 6px 6px; gap: 10px; border: 1px solid color-mix(in srgb, var(--tint) 34%, transparent);
