@@ -2886,7 +2886,7 @@ app.whenReady().then(async()=>{
           finally{try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}}
           report.observations.push({feature:'double-click',reply:reply.slice(0,200),picked:picked.slice(0,40)});
           assert('“Double click zebrafish” double-clicks the word in the real Notepad and exactly that word ends up selected, read back with Ctrl+C (CAT-A282) · '+reply.slice(0,120)+' · selected “'+picked.trim()+'”',/^Double-clicked “zebrafish”/.test(reply)&&picked.trim()==='zebrafish');}
-        // Right-click by name (CAT-A282): observation only until the Windows result is known. The context menu is read off the whole screen.
+        // Right-click by name (CAT-A282): the context menu is read off the whole screen with Windows OCR.
         if(systemHost?.available&&desktopBridge){let reply='',menu='';
           try{await command('Open Notepad and type alpha lanternfish gamma');await new Promise(r=>setTimeout(r,2500));
             try{await command('Right click lanternfish');reply=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';}catch(error){reply='ERROR '+error.message;}
@@ -2894,7 +2894,8 @@ app.whenReady().then(async()=>{
             try{await command('Read the text on my screen');menu=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';}catch(error){menu='ERROR '+error.message;}}
           finally{try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}}
           console.log('RIGHT-CLICK-OBSERVATION reply='+reply.slice(0,120).replace(/\n/g,' ')+' || menuSeen='+/select all/i.test(menu)+' || '+menu.slice(0,200).replace(/\n/g,' '));
-          report.observations.push({feature:'right-click',reply:reply.slice(0,200),menuSeen:/select all/i.test(menu)});}
+          report.observations.push({feature:'right-click',reply:reply.slice(0,200),menuSeen:/select all/i.test(menu)});
+          assert('“Right click lanternfish” right-clicks the word in the real Notepad and its context menu (Select all) is on screen, read back with Windows OCR (CAT-A282) · '+reply.slice(0,100)+' · menu '+/select all/i.test(menu),/^Right-clicked “lanternfish”/.test(reply)&&/select all/i.test(menu));}
         // Signature feature (CAT-A253): Screen memory reads only words, keeps them in memory, finds them later, and forgets on request.
         if(systemHost?.available&&desktopBridge){let found='',gone='',off='',on='',recap='';
           try{await command('Turn on screen memory');on=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
@@ -2985,7 +2986,7 @@ app.whenReady().then(async()=>{
         // Tolby on the real profile (CAT-A247, A256, A260, A262, A266): a follow-up from your own words, a finished download
         // noticed within seconds, "Why?" naming the budget, two "not useful" taps teaching the time of day, and the brief card's chips in the window.
         {const said=()=>currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';const levelBefore=db.settings.tolby,statsBefore=db.settings.nudgeStats;
-          const proof=path.join(app.getPath('downloads'),'talby-proof-zebra-'+Date.now().toString(36)+'.pdf');let missed='',offer='',why='',rules='',blocked=null,chips=null;
+          const proof=path.join(app.getPath('downloads'),'talby-proof-zebra-'+Date.now().toString(36)+'.pdf');let missed='',offer='',why='',rules='',blocked=null,chips=null,briefSaid='';
           try{currentChat().messages.push({id:'smoke-promise-'+Date.now(),role:'user',text:'I need to call the zebra plumber about the boiler',time:Date.now()-20*60000});tolbyCache=null;
             await command('What did I miss?');missed=said();
             await command('Let Tolby suggest');await pollTolbyEvents();
@@ -2995,8 +2996,8 @@ app.whenReady().then(async()=>{
             await command('That wasn’t useful');await command('That wasn’t useful');
             blocked=require('./core/nudge-policy.cjs').allow({id:'event:download:another.pdf',stats:db.settings.nudgeStats,shown:null,context:{}});
             await command('What are Tolby’s rules?');rules=said();
-            await command('Tolby, brief me');await new Promise(r=>setTimeout(r,800));
-            chips=await main.webContents.executeJavaScript("(()=>{const c=[...document.querySelectorAll('.brief-card')].at(-1);return c?{labels:[...c.querySelectorAll('.brief-chip')].map(b=>b.textContent),pip:Boolean(c.querySelector('svg'))}:null;})()",true).catch(()=>null);}
+            await command('Tolby, brief me');
+            for(let w=0;w<40&&!chips;w++){await new Promise(r=>setTimeout(r,150));chips=await main.webContents.executeJavaScript("(()=>{const c=[...document.querySelectorAll('.brief-card')].at(-1);return c?{labels:[...c.querySelectorAll('.brief-chip')].map(b=>b.textContent),pip:Boolean(c.querySelector('svg'))}:null;})()",true).catch(()=>null);}if(!chips)briefSaid=said();}
           finally{fs.rmSync(proof,{force:true});persistField('settings',{...db.settings,tolby:levelBefore,nudgeStats:statsBefore});syncEventTimer();tolbyCache=null;}
           report.observations.push({feature:'tolby-proof',missed:missed.slice(0,160),offer,why:why.slice(0,200),rules:rules.slice(0,300),blocked,chips});
           assert('“What did I miss?” lists “call the zebra plumber” said 20 minutes ago with no task for it (CAT-A247) · '+missed.slice(0,90),/zebra plumber/.test(missed));
