@@ -336,6 +336,7 @@ function parseIntentOnce(raw) {
   // "Find my saved design references" searches bookmarks before files.
   const historySearch=parseHistorySearch(clean);if(historySearch)return validateHistorySearchStep(historySearch);
   const bookmarkSearch=parseBookmarkSearch(clean);if(bookmarkSearch)return validateBookmarkSearchStep(bookmarkSearch);
+  {const inFolder=clean.match(/^(?:show me )?what(?:'s| is) in my (documents|downloads|desktop|pictures|music|videos)(?: folder)?\??$/i);if(inFolder&&knownFolder(inFolder[1].toLowerCase()))return {type:'known-folder',folder:knownFolder(inFolder[1].toLowerCase())};}
   const fileCommand=parseFileCommand(clean);if(fileCommand)return fileCommand.type==='clarify'?fileCommand:validateFileStep(fileCommand);
   const reminder=normalize(clean).match(/^(?:(?:set|create|make|give)(?: me)?\s+)?(?:(?:a|the|my)\s+)?reminder(?=\s|$)/);
   // "Set a reminder for 5 pm to leave" = "Remind me at 5 pm to leave"; "for tomorrow morning" keeps its words.
@@ -394,7 +395,7 @@ function parseIntentOnce(raw) {
   const click=parseClickCommand(s);if(click)return validateClickStep(click);
   // "Wake me up in an hour" is a reminder with a duration, not a clock alarm.
   // "Show me my pictures": a standard folder, only with "my" so "show me pictures of cats" stays a question.
-  const showFolder=clean.match(/^(?:show|take)\s+(?:me\s+)?(?:to\s+)?(my\s+(?:pictures|photos|downloads|documents|music|videos|desktop)(?:\s+folder)?)[.!]?$/i)||clean.match(/^(?:δε[ιί]ξε|δε[ιί]ξ)\s+μου\s+(τις\s+(?:φωτογραφ[ιί]ες|λ[ηή]ψεις)\s+μου|τα\s+(?:[εέ]γγραφ[αά]|βιντε[οό])\s+μου)$/i);
+  const showFolder=clean.match(/^(?:(?:show|take)\s+(?:me\s+)?(?:to\s+)?|(?:show\s+me\s+)?what(?:'s|\s+is)\s+in\s+)(my\s+(?:pictures|photos|downloads|documents|music|videos|desktop)(?:\s+folder)?)[.!]?$/i)||clean.match(/^(?:δε[ιί]ξε|δε[ιί]ξ)\s+μου\s+(τις\s+(?:φωτογραφ[ιί]ες|λ[ηή]ψεις)\s+μου|τα\s+(?:[εέ]γγραφ[αά]|βιντε[οό])\s+μου)$/i);
   if(showFolder){const named=showFolder[1].normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\bphotos\b/,'pictures').replace(/φωτογραφιες/,'εικονες');const folder=knownFolder(named);if(folder)return {type:'known-folder',folder};}
   // "Μπες στο YouTube", "πήγαινε στο google.com": a site or address opens; an app name stays a window switch.
   const goGreek=s.match(/^(?:μπες|μπειτε|πηγαινε|πανε|παμε) (?:στο|στην|στη|στον) (.{1,80})$/);
