@@ -315,6 +315,14 @@ test('calendar: "am I free tomorrow afternoon" and "what time is my first meetin
   assert.deepEqual([r.previewRoute('am I free tomorrow afternoon').op,r.previewRoute('am I free tomorrow afternoon').span],['free','tomorrow']);
   assert.deepEqual([r.previewRoute('what time is my first meeting tomorrow').op,r.previewRoute('what time is my first meeting tomorrow').span],['list','tomorrow']);
 });
+test('voice setup questions (wake word, shortcut, microphone, spoken answers) point to the right Settings section',()=>{
+  const {parseAbout}=require('../src/core/about-talby.cjs');
+  assert.equal(parseAbout('turn off the wake word'),'wake');assert.equal(parseAbout('what is the shortcut'),'shortcut');
+  assert.equal(parseAbout('change my microphone'),'mic');assert.equal(parseAbout('stop reading answers'),'spoken');
+  assert.match(interpretRequest('change my microphone').message,/Microphone and language/);
+  assert.equal(interpretRequest('stop talking').type,'speak');
+  assert.equal(parseAbout('turn off the lights'),null);
+});
 
 test('"open apps and features" is one Settings page, not two apps',()=>{
   const r=require('../src/core/request-routing.cjs');
