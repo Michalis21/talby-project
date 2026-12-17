@@ -13,6 +13,12 @@ function parseScreenHas(text){
   if((m=t.match(new RegExp(`^(?:is|do you see|can you see|do i see|is there) (?:the (?:word )?|a |an )?["“]?([a-z0-9][a-z0-9 .'@&-]{1,40}?)["”]? (?:on|in) ${WHERE}$`)))&&!STOP.has(m[1])&&!/^(?:there|anything|something|an error|error|warning)$/.test(m[1])&&!/\b(?:button|menu|icon|tab|field|box|link)$/.test(m[1]))return {type:'help',topic:'screen-has',needle:m[1]};
   return null;
 }
+// "Read the error on my screen aloud": the window's own words (or just its error lines), spoken with the person's voice.
+function parseScreenRead(text){
+  const t=clean(text);let m;
+  if((m=t.match(new RegExp(`^read (?:out )?(?:the )?(error|errors|error message|warning)s? (?:on|in|from) ${WHERE}(?: (?:out loud|aloud))?$|^read (?:me )?(?:the )?(error|error message)s? (?:on|in|from) ${WHERE} (?:to me|out loud|aloud)$`)))||(m=t.match(new RegExp(`^read ${WHERE} (?:out loud|aloud)$|^read (?:out loud|aloud) ${WHERE}$`))))return {type:'help',topic:'screen-read',...(m[1]||m[2]?{what:'error'}:{})};
+  return null;
+}
 const KIND={error:'error',warning:'error',email:'email',link:'link',phone:'phone',code:'code',number:'number'};
 // Returns {found:boolean,count,sample}.
 function look({what,needle},text){
@@ -28,4 +34,4 @@ function answer(result,app){
   if(result.sample)return `Yes. I found ${result.count} in ${where}; the first is “${result.sample}”.`;
   return `Yes. ${result.label} appears ${result.count>1?result.count+' times':'once'} in ${where}.`;
 }
-module.exports={parseScreenHas,look,answer};
+module.exports={parseScreenHas,parseScreenRead,look,answer};

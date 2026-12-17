@@ -16,3 +16,9 @@ test('look and answer are honest',()=>{
   assert.match(answer(look({needle:'refund'},t)),/^No\./);
   assert.match(answer(look({what:'link'},t)),/^No\. I read that window and found no link/);
 });
+test('read the screen aloud phrasings',()=>{
+  const {parseScreenRead}=require('../src/core/screen-has.cjs');
+  assert.deepEqual([parseScreenRead('read the error on my screen aloud').topic,parseScreenRead('read the error on my screen aloud').what],['screen-read','error']);
+  assert.equal(parseScreenRead('read this window out loud').what,undefined);
+  assert.equal(parseScreenRead('read my screen'),null);
+});
