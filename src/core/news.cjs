@@ -38,7 +38,9 @@ function validateNewsStep(step){
   return {type:'news',topic:topic.trim()};
 }
 
-const unescapeXml=s=>String(s).replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,'$1').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&amp;/g,'&').replace(/<[^>]+>/g,'').trim();
+// Tags are removed until none are left, before and after entities are decoded, so nested or encoded markup like "<scr<script>ipt>" or "&lt;script&gt;" cannot survive; any stray angle bracket is then dropped. The result is plain text only.
+const stripTags=s=>{let out=s,prev;do{prev=out;out=out.replace(/<[^>]*>/g,'');}while(out!==prev);return out;};
+const unescapeXml=s=>stripTags(stripTags(String(s).replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,'$1')).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&amp;/g,'&')).replace(/[<>]/g,'').trim();
 const tag=(block,name)=>{const m=block.match(new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\S]*?)</${name}>`,'i'));return m?unescapeXml(m[1]):'';};
 function parseFeed(xml){
   const items=[];

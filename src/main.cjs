@@ -1085,7 +1085,7 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
     }
     if(intent.type.startsWith('browser-'))return runBrowserAction(intent,{browser:browserBridge,resource,signal,checkPermission,save:savePDFReport,
       // "Copy this page into a new Word document": saved like any Talby document, then read back.
-      saveDoc:async(markdown,{title,signal:docSignal})=>{const message=await saveDeliverable({format:'docx',topic:title},markdown,docSignal);if(/^(?:No file was saved|Talby wrote .* couldn’t verify)/.test(message))throw new Error(message.replace(/^No file was saved: /,''));return {message};},
+      saveDoc:async(markdown,{title,signal:docSignal})=>{const message=await saveDeliverable({format:'docx',topic:title},markdown,docSignal);if(message.startsWith('No file was saved')||(message.startsWith('Talby wrote ')&&message.includes('couldn’t verify')))throw new Error(message.replace(/^No file was saved: /,''));return {message};},
       context:intent.type==='browser-fill'?(currentChat()?.messages||[]).filter(m=>m.role==='user'&&typeof m.text==='string').slice(-6).map(m=>m.text).join('\n'):'',
       fetch:(url,options)=>net.fetch(url,options),downloads:app.getPath('downloads'),
       status:(text,activity)=>{if(activity)runtime.activity=activity;runtime.set('executing',text);},
