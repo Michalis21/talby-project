@@ -54,3 +54,10 @@ test('after two “not useful” in a row Tolby offers quiet time with one-tap c
   for(const x of chips)assert.equal(parseIntent(x.say).topic,'tolby-quiet',x.say);
   assert.match(fs.readFileSync(path.join(__dirname,'../src/main.cjs'),'utf8'),/recentDismissals\.length>=2/);
 });
+test('“Show my watches” gets a card with one-tap Stop chips that Talby understands',()=>{
+  const c=load(),text='Scheduled:\n1. watching your downloads folder for new files\n2. watching https://example.com/p for a price below 80 (every hour)\n3. “weather in Athens” every day at 07:30\n4. watching https://example.org (once a day)';
+  assert.equal(c.isList(text),true);assert.equal(c.isList('Nothing is scheduled.'),false);
+  const chips=c.chipsFor(text);assert.equal(chips.length,3);
+  assert.equal(chips.map(x=>x.say).join('|'),'Stop watching downloads|Stop watching https://example.com/p|Stop scheduled task weather in Athens');
+  for(const x of chips){const i=parseIntent(x.say);assert.equal(i.type,'schedule',x.say);assert.equal(i.op,'stop',x.say);}
+});

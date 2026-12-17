@@ -6,7 +6,20 @@ window.TalbyBriefCard=(function(){
   // Two “not useful” in a row: a gentle offer to go quiet (one tap).
   const QUIET=/can be quiet for a while\. Say “([^”]{1,40}), quiet for 2 hours”\./;
   const isQuietOffer=text=>QUIET.test(String(text||''));
-  const isBrief=text=>BRIEF.test(String(text||''))||isDone(text)||isQuietOffer(text);
+  // “Scheduled:\n1. …”: what Tolby is watching, with one tap to stop each (the same “Stop watching …” you could say).
+  const isList=text=>/^Scheduled:\n\d+\. /.test(String(text||''));
+  function stopChips(text){
+    const out=[];for(const line of String(text).split('\n').slice(1)){
+      const m=/^\d+\. (.+)$/.exec(line);if(!m)continue;const t=m[1];let say='',label='';
+      let f=/^watching your (\w+) folder for new files$/.exec(t);
+      if(f){say='Stop watching '+f[1];label='Stop: '+f[1]+' folder';}
+      else if((f=/^watching (\S+)/.exec(t))){say='Stop watching '+f[1];label='Stop: '+f[1].replace(/^https?:\/\//,'').slice(0,26);}
+      else if((f=/^“([^”]{2,80})”/.exec(t))){say='Stop scheduled task '+f[1];label='Stop: '+f[1].slice(0,26);}
+      if(say&&say.length<=200)out.push({icon:'hush',label,say});
+      if(out.length>=3)break;}
+    return out;
+  }
+  const isBrief=text=>BRIEF.test(String(text||''))||isDone(text)||isQuietOffer(text)||isList(text);
   // Pip greets the morning brief with a found shell and settles for the evening wrap (head tucked), so the card feels like the time of day.
   const isEvening=text=>/^[^\n]{1,40}’s evening wrap\b/.test(String(text||''));
   function chipsFor(text){
@@ -14,6 +27,7 @@ window.TalbyBriefCard=(function(){
     if(!isBrief(t))return chips;
     // After “Tolby, do them”: take it back, or see the proof. Pip nods with a tick.
     if(isQuietOffer(t)){const n=QUIET.exec(t)[1];return [{icon:'moon',label:'Quiet for 2 hours',say:n+', quiet for 2 hours'},{icon:'moon',label:'Quiet until tomorrow',say:n+', quiet until tomorrow'}];}
+    if(isList(t))return stopChips(t);
     if(isDone(t))return [{icon:'undo',label:'Undo that',say:'Undo that'},{icon:'check',label:'Show my receipts',say:'Show my receipts'}];
     if(/Say “Move them to tomorrow”/.test(t))chips.push({icon:'moon',label:'Move them to tomorrow',say:'Move them to tomorrow'});
     if(/• Follow-up:/.test(t))chips.push({icon:'check',label:'Do the follow-ups',say:'Tolby, do them'});
@@ -40,5 +54,5 @@ window.TalbyBriefCard=(function(){
     }
     return out;
   }
-  return {isQuietOffer,isDone,isBrief,isEvening,chipsFor,tryChips,mailChips};
+  return {isList,isQuietOffer,isDone,isBrief,isEvening,chipsFor,tryChips,mailChips};
 })();
