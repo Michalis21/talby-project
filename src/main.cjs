@@ -2991,8 +2991,8 @@ app.whenReady().then(async()=>{
             await command('That wasn’t useful');await command('That wasn’t useful');
             blocked=require('./core/nudge-policy.cjs').allow({id:'event:download:another.pdf',stats:db.settings.nudgeStats,shown:null,context:{}});
             await command('What are Tolby’s rules?');rules=said();
-            await command('Tolby, brief me');await new Promise(r=>setTimeout(r,800));
-            chips=await main.webContents.executeJavaScript("(()=>{const c=[...document.querySelectorAll('.brief-card')].at(-1);return c?{labels:[...c.querySelectorAll('.brief-chip')].map(b=>b.textContent),pip:Boolean(c.querySelector('svg'))}:null;})()",true).catch(()=>null);}
+            await command('Tolby, brief me');
+            for(let w=0;w<40&&!chips;w++){await new Promise(r=>setTimeout(r,150));chips=await main.webContents.executeJavaScript("(()=>{const c=[...document.querySelectorAll('.brief-card')].at(-1);return c?{labels:[...c.querySelectorAll('.brief-chip')].map(b=>b.textContent),pip:Boolean(c.querySelector('svg'))}:null;})()",true).catch(()=>null);}if(!chips)briefSaid=said();}
           finally{fs.rmSync(proof,{force:true});persistField('settings',{...db.settings,tolby:levelBefore,nudgeStats:statsBefore});syncEventTimer();tolbyCache=null;}
           report.observations.push({feature:'tolby-proof',missed:missed.slice(0,160),offer,why:why.slice(0,200),rules:rules.slice(0,300),blocked,chips});
           assert('“What did I miss?” lists “call the zebra plumber” said 20 minutes ago with no task for it (CAT-A247) · '+missed.slice(0,90),/zebra plumber/.test(missed));
