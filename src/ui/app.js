@@ -1431,11 +1431,12 @@ function renderNotice(){
   if(bootFailed){text='Talby’s window can’t reach the app running in the background.';action=['Try again',boot];tone='error';}
   else if(!navigator.onLine){text='You’re offline. Timers, windows, files, voice and on-device AI still work.';tone='offline';}
   else if(state?.tolby?.offer&&window.TalbyPip&&!(tolbySnoozed.get(state.tolby.offer.text)>Date.now())){const o=state.tolby.offer;text=(state.tolby.name||'Tolby')+': '+o.text;action=o.say?[o.say==='Pick up where I left off'?'Reopen':/^Open https:\/\//.test(o.say)?'Join':'Start',()=>window.talby.command(o.say)]:null;tone='tolby';}
+  else if(state?.tolby?.quietUntil>Date.now()&&window.TalbyPip){const d=new Date(state.tolby.quietUntil);text=(state.tolby.name||'Tolby')+' is quiet until '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+'. Nothing is lost; “What did I miss?” still shows everything.';action=['Talk again',()=>window.talby.command((state.tolby.name||'Tolby')+', you can talk again')];tone='tolby-quiet';}
   else if(state?.screenMemory?.on){const n=state.screenMemory.count;text='Screen memory is on: '+n+(n===1?' moment':' moments')+', kept in memory only.';action=['Turn off',()=>window.talby.command('Turn off screen memory')];tone='privacy';}
-  notice.hidden=!text;notice.dataset.tone=tone;if(tone==='tolby')notice.dataset.pip=state.tolby.tone||'sand';else delete notice.dataset.pip;setText($('app-notice-text'),text);
+  notice.hidden=!text;notice.dataset.tone=tone;if(tone==='tolby'||tone==='tolby-quiet')notice.dataset.pip=state.tolby.tone||'sand';else delete notice.dataset.pip;setText($('app-notice-text'),text);
   // Pip, Tolby's sandpiper, stands in for the dot while Tolby has something to say.
   let pip=$('app-notice-pip');
-  if(tone==='tolby'&&window.TalbyPip){if(!pip){pip=document.createElement('span');pip.id='app-notice-pip';pip.setAttribute('aria-hidden','true');notice.insertBefore(pip,notice.firstChild);}if(pip.dataset.tone!==state.tolby.tone){pip.dataset.tone=state.tolby.tone;pip.innerHTML=window.TalbyPip.svg('found',state.tolby.tone);}}
+  if((tone==='tolby'||tone==='tolby-quiet')&&window.TalbyPip){const pstate=tone==='tolby-quiet'?'sleep':'found',pkey=pstate+':'+state.tolby.tone;if(!pip){pip=document.createElement('span');pip.id='app-notice-pip';pip.setAttribute('aria-hidden','true');notice.insertBefore(pip,notice.firstChild);}if(pip.dataset.key!==pkey){pip.dataset.key=pkey;pip.dataset.tone=state.tolby.tone;pip.innerHTML=window.TalbyPip.svg(pstate,state.tolby.tone);}}
   else if(pip)pip.remove();
   const button=$('app-notice-action');button.hidden=!action;
   if(action){setText(button,action[0]);button.onclick=action[1];}

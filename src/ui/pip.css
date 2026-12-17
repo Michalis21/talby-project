@@ -30,5 +30,5 @@
 @keyframes pip-pop { 0% { opacity: 0; transform: scale(.2) translateY(2px); } 100% { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .pip .pip-tick, .pip .pip-head, .pip .pip-k, .brief-card span::after { animation: none !important; } }
 /* In the notice above the composer, Pip takes the place of the dot. */
-body.nocturne-app .app-notice[data-tone=tolby] .app-notice-dot { display: none; }
-body.nocturne-app .app-notice[data-tone=tolby] .pip { flex: none; }
+body.nocturne-app .app-notice:is([data-tone=tolby],[data-tone=tolby-quiet]) .app-notice-dot { display: none; }
+body.nocturne-app .app-notice:is([data-tone=tolby],[data-tone=tolby-quiet]) .pip { flex: none; }

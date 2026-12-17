@@ -141,6 +141,15 @@ async function check(name,fn){if(only&&!name.includes(only))return;const started
     assert.deepEqual(await axe(p),[]);if(shots)await p.screenshot({path:path.join(shots,'tolby-mail-chips.png')});
     assert.deepEqual(p.errors,[]);await p.context().close();
   });
+  await check('Quiet time: Tolby shows a sleeping Pip, when it will talk again, and a Talk again button',async()=>{
+    const p=await open({init:()=>{const t=Date.now(),id='c1',messages=[];
+      localStorage.setItem('talby-preview-v1',JSON.stringify({state:'idle',message:'Ready',mic:{state:'off',message:'',level:0},settings:{language:'auto'},chats:[{id,title:'Quiet',created:t,count:0,messages}],active:id,messages,timers:[],files:[],tolby:{name:'Pip',tone:'moss',level:'suggest',offer:null,quietUntil:t+7200000}}));}});
+    await p.waitForSelector('#app-notice:not([hidden])');
+    assert.match(await p.textContent('#app-notice-text'),/^Pip is quiet until \d\d:\d\d\./);
+    assert.equal(await p.textContent('#app-notice-action'),'Talk again');assert.equal(await p.locator('#app-notice-pip svg.pip[data-state=sleep]').count(),1);
+    assert.deepEqual(await axe(p),[]);if(shots)await p.screenshot({path:path.join(shots,'tolby-quiet.png')});
+    assert.deepEqual(p.errors,[]);await p.context().close();
+  });
   await check('After “Tolby, do them” a done card shows Pip with a tick and Undo / receipts chips',async()=>{
     const p=await open({init:()=>{const t=Date.now(),id='c1',messages=[{id:'m1',role:'assistant',text:'Pip’s tidy-up is done: 2 steps. “Undo that” takes back the last one.',kind:'answer',route:'local',time:t}];
       localStorage.setItem('talby-preview-v1',JSON.stringify({state:'idle',message:'Ready',mic:{state:'off',message:'',level:0},settings:{language:'auto'},chats:[{id,title:'Done',created:t,count:1,messages}],active:id,messages,timers:[],files:[],tolby:{name:'Pip',tone:'moss',level:'execute'}}));}});
