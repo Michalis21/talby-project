@@ -34,6 +34,14 @@ Sources: openai.com/index/introducing-dots (read in full 16 Dec 2026, updated by
 | Custom rules | Yes | Yes, by voice ("Tolby, stop telling me about disk space"), listed in plain words; learned quiet times too (Verified on Windows) |
 | Feedback learning | Yes | "Not useful" / "More like this", per kind and per time of day, counts only (Verified on Windows) |
 
+### Added 17 Dec (PR #84; Windows CI proof for each)
+- **Quiet time** (A296): "Tolby, quiet for 2 hours / until 3 pm / until tomorrow" and "you can talk again"; sleeping-Pip notice with the end time; after two "not useful" Tolby offers it in one tap.
+- **Focus-aware quiet** (A298): a running focus session holds nudges by itself, the window says until when. Dots has no equivalent.
+- **Held back** (A297): "What did you hold back?" lists today's nudges Tolby chose not to say and the plain reason for each. Dots never accounts for its silence.
+- **Done card** (A295): after "Tolby, do them" Pip nods with a tick and offers "Undo that" and "Show my receipts" in one tap.
+- **Snooze**: "In 1 hour" on any offer, without dismissing or teaching Tolby anything.
+- **Cards that lead somewhere**: watch list with one-tap Stop chips, week recap with chips to the log and receipts, "What did I miss?" with chips for doing it, its own words and forgetting number 1.
+
 ### Added 16 Dec (all Verified on Windows CI unless noted)
 - Events within seconds: finished downloads (one tap shows the exact file), meetings in 10 minutes (one-tap Join for Meet/Zoom/Teams/Whereby/Webex links).
 - Phrase watch: "Watch <page> and tell me when it mentions back in stock" tells once and quotes the sentence it found; also in cloud Tolby.
