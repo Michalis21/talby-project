@@ -395,3 +395,8 @@ test('repeating reminders are stopped by naming what they were for, and minute i
   assert.equal(m.type,'clarify');assert.match(m.message,/every hour/);assert.match(m.message,/timer for 30 minutes/);
   assert.equal(interpretRequest('remind me to drink water every hour').type,'recurring');
 });
+
+test('"close this window" and "quit this app" close the window in front; a bare "close it" still asks',()=>{
+  for(const t of ['close this window','close that window','quit this app','close the window'])assert.deepEqual(interpretRequest(t),{type:'window',op:'close',target:'current'},t);
+  assert.equal(interpretRequest('close it').type,'clarify');
+});
