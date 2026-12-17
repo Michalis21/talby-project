@@ -15,5 +15,12 @@ window.TalbyReceipts=(function(){
     return String(text||'').split('\n').map(l=>/^(\d)\. ([^:]+): (.+?)\. Touches: (.+?)\. (.+)$/.exec(l.trim())).filter(Boolean)
       .map(m=>({n:+m[1],op:m[2],what:m[3],touches:m[4],undo:m[5].replace(/\.$/,'')}));
   }
-  return {isReceipts,rows,readChip,isRehearsal,rehearsalSteps};
+  // Screen X-ray: "Emails (1): a@b.com · c@d.org" lines become tap-to-copy chips.
+  const isXray=text=>/^Screen X-ray of your /.test(String(text||''));
+  function xray(text){
+    const lines=String(text||'').split('\n');const head=lines[0]||'';
+    const groups=lines.slice(1).map(l=>/^([A-Za-z ]+) \((\d+)\): (.+)$/.exec(l.trim())).filter(Boolean).map(m=>m[1]==='Numbers'?{label:m[1],count:+m[2],total:m[3].replace(/^total /,''),items:[]}:{label:m[1],count:+m[2],items:m[3].split(' · ').map(x=>x.trim()).filter(Boolean)});
+    return {head,groups,empty:/^Nothing to pull out/.test(lines[1]||'')};
+  }
+  return {isReceipts,rows,readChip,isRehearsal,rehearsalSteps,isXray,xray};
 })();
