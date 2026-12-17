@@ -21,9 +21,13 @@ test('an empty window says so plainly',()=>{
 test('the card parser reads the reply lines',()=>{
   global.window={};require('../src/ui/receipts-card.js');
   const R=global.window.TalbyReceipts;
-  const m=message(build('a@x.com b@y.org https://t.app total $5 and $7'),'excel.exe');
+  const m=message(build('a@x.com b@y.org https://t.app items 3 4 5'),'excel.exe');
   assert.ok(R.isXray(m));
   const g=R.xray(m).groups;
   assert.deepEqual(g.find(x=>x.label==='Emails').items,['a@x.com','b@y.org']);
   assert.ok(g.find(x=>x.label==='Numbers').total);
+});
+test('no misleading total when amounts or codes are on screen',()=>{
+  assert.doesNotMatch(message(build('total $5 and $7 code 123456'),'x.exe'),/Numbers \(/);
+  assert.match(message(build('3 4 5'),'x.exe'),/Numbers \(3\): total 12/);
 });
