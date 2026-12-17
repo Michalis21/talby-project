@@ -323,3 +323,9 @@ test('voice setup questions (wake word, shortcut, microphone, spoken answers) po
   assert.equal(interpretRequest('stop talking').type,'speak');
   assert.equal(parseAbout('turn off the lights'),null);
 });
+
+test('"open apps and features" is one Settings page, not two apps',()=>{
+  const r=require('../src/core/request-routing.cjs');
+  for(const t of ['open apps and features','open programs and features']){const x=r.previewRoute(t);assert.equal(x.type,'system',t);assert.equal(x.page,'apps',t);}
+  assert.equal(r.previewRoute('open chrome and notepad').route,'workflow');
+});
