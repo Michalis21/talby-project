@@ -498,6 +498,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   if(intent.type==='document-ask')intent=await documentRequest(intent,scope);
   if(intent.type==='help'&&intent.topic==='point')intent=await pointRequest(intent);
   if(intent.type==='help'&&intent.topic==='note')intent=noteRequest(intent);
+  if(intent.type==='help'&&intent.topic==='receipts'&&intent.op==='why')intent={type:'help',topic:'note-answer',message:require('./core/receipts.cjs').explainFailure(actionDiagnostics?.events||[])};
   if(intent.type==='help'&&intent.topic==='receipts')intent={type:'help',topic:'note-answer',message:require('./core/receipts.cjs').buildReceipts(actionDiagnostics?.events||[],{locale:app.getLocale()||'en-GB'})};
   {const rc=require('./core/risky-click.cjs'),hit=intent.type==='click'?(rc.riskyName(intent.name)?intent.name:null):intent.type==='plan'?intent.steps.find(st=>st?.type==='click'&&rc.riskyName(st.name))?.name:null;
     if(hit&&!wentAhead&&!write&&source!=='schedule'){lastRehearsal={request:text,at:Date.now()};intent={type:'help',topic:'note-answer',message:rc.confirmMessage(hit)};}}
@@ -2950,6 +2951,9 @@ app.whenReady().then(async()=>{
         // Receipts (CAT-A272): proof of what Talby did, read back from the local action trace.
         {await command('Show my receipts');const rc=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
           assert('“Show my receipts” lists what Talby did with the proof it checked (CAT-A272) · '+rc.split('\n')[1]?.slice(0,80),/^Receipts from today/.test(rc)&&/Confirmed|Handed off|Done/.test(rc));}
+        // Why did that fail (CAT-A284): the newest failed step in the local log, in plain words with one thing to try.
+        {await command('Why did that fail?');const why=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+          assert('“Why did that fail?” explains the newest failed step from the local log, or says nothing failed (CAT-A284) · '+why.slice(0,70),/did not work because|did not complete|Nothing has failed/.test(why));}
         // Keyboard shortcuts say what changed (CAT-A273): Ctrl+S in a blank Notepad opens a Save dialog, so the window in front really changes.
         {await command('Open Notepad');await new Promise(r=>setTimeout(r,2500));
           // Tell me when this window says … (CAT-A275): Notepad in front shows its File menu; the watcher must find it by reading that window.
