@@ -35,4 +35,13 @@ function due(habits,now=Date.now(),told=new Set()){
   }
   return found;
 }
-module.exports={record,due,clean,dayKey};
+// “Tolby, forget my habits” wipes the counts; “stop suggesting apps” / “suggest apps again” switches the offers off and on.
+function parseHabits(text){
+  const s=String(text||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[’']/g,'').replace(/[^a-z ]+/g,' ').replace(/\s+/g,' ').trim();
+  if(!/^(?:hey )?tolby /.test(s))return null;const t=s.replace(/^(?:hey )?tolby /,'');
+  if(/^(?:forget|clear|delete|reset|wipe) (?:all )?(?:my )?(?:habits|routines learned|app habits)$/.test(t))return {type:'help',topic:'tolby-habits',op:'forget'};
+  if(/^(?:stop|dont) (?:suggesting|offering) (?:me )?(?:apps|habits)$|^(?:turn|switch) (?:off )?(?:habits|app suggestions)(?: off)?$/.test(t))return {type:'help',topic:'tolby-habits',op:'off'};
+  if(/^(?:suggest|offer) (?:me )?(?:apps|habits) again$|^(?:turn|switch) (?:on )?(?:habits|app suggestions)(?: on)?$/.test(t))return {type:'help',topic:'tolby-habits',op:'on'};
+  return null;
+}
+module.exports={record,due,clean,dayKey,parseHabits};

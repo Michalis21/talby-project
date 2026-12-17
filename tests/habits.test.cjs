@@ -16,3 +16,10 @@ test('three days is not a habit; bad keys and old days are dropped',()=>{
   assert.deepEqual(h.due(s,at(14,9)),[]);
   assert.deepEqual(h.clean({'../x':{'2026-12-10':9},spotify:{'2020-01-01':9,'2026-12-10':99}},at(14,9)),{});
 });
+test('habit controls parse: forget, off, on; need the Tolby name',()=>{
+  const {parseHabits}=h;
+  assert.equal(parseHabits('Tolby, forget my habits').op,'forget');
+  assert.equal(parseHabits('Tolby, stop suggesting apps').op,'off');
+  assert.equal(parseHabits('Tolby, suggest apps again').op,'on');
+  assert.equal(parseHabits('forget my habits'),null);
+});
