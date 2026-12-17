@@ -2901,16 +2901,18 @@ app.whenReady().then(async()=>{
           report.observations.push({feature:'double-click',reply:reply.slice(0,200),picked:picked.slice(0,40)});
           assert('“Double click zebrafish” double-clicks the word in the real Notepad and exactly that word ends up selected, read back with Ctrl+C (CAT-A282) · '+reply.slice(0,120)+' · selected “'+picked.trim()+'”',/^Double-clicked “zebrafish”/.test(reply)&&picked.trim()==='zebrafish');}
         // Editing shortcuts in words (CAT-A268): "Select all and copy" puts the whole Notepad text on the clipboard; "Cut that" removes the selection; "Undo typing" brings it back.
-        if(systemHost?.available&&desktopBridge){let copied='',cutLeft='',back='',reply='';
+        if(systemHost?.available&&desktopBridge){let copied='',cutLeft='',back='',reply='',yes='',no='';
           try{await command('Open Notepad and type alpha harborseal gamma');await new Promise(r=>setTimeout(r,2500));
             try{await clip.writeText('before');await command('Select all and copy');await new Promise(r=>setTimeout(r,600));copied=await clip.readText();
               await command('Cut that');await new Promise(r=>setTimeout(r,600));
               const w=(await systemHost.call({action:'foreground'},{timeout:2000}))?.window;if(w&&/notepad/i.test(w.app||'')){await clip.writeText('empty');await command('Select all and copy');await new Promise(r=>setTimeout(r,600));cutLeft=await clip.readText();}
               await command('Undo typing');await new Promise(r=>setTimeout(r,600));await clip.writeText('empty');await command('Select all and copy');await new Promise(r=>setTimeout(r,600));back=await clip.readText();
+              await command('Is Notepad open');yes=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';await command('Is zebrafishqq open');no=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
               reply='ok';}catch(error){reply='ERROR '+error.message;}}
           finally{try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}}
           console.log('EDIT-SHORTCUTS-OBSERVATION copied='+JSON.stringify(copied)+' cutLeft='+JSON.stringify(cutLeft)+' back='+JSON.stringify(back)+' '+reply);
           report.observations.push({feature:'edit-shortcuts',copied:copied.slice(0,40),cutLeft:cutLeft.slice(0,40),back:back.slice(0,40)});
+          assert('“Is Notepad open” says yes for the real window and no for an app that isn’t running (CAT-A268) · '+yes.slice(0,50)+' | '+no.slice(0,50),/^Yes, Notepad is open/.test(yes)&&/^No, /.test(no));
           assert('“Select all and copy”, “Cut that” and “Undo typing” work in the real Notepad: the whole text is copied, cut empties it, undo brings it back (CAT-A268) · copied “'+copied.trim()+'” · after cut “'+cutLeft.trim()+'” · after undo “'+back.trim()+'”',/harborseal/.test(copied)&&!/harborseal/.test(cutLeft)&&/harborseal/.test(back));}
         // Right-click by name (CAT-A282): the context menu is read off the whole screen with Windows OCR.
         if(systemHost?.available&&desktopBridge){let reply='',menu='';

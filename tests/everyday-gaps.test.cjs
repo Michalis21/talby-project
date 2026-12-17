@@ -249,3 +249,11 @@ test('"sort downloads by date" teaches the column header instead of guessing',()
   assert.match(interpretRequest('sort downloads by date').message,/Open my downloads[\s\S]*Date modified/);
   assert.match(interpretRequest('sort my documents by size').message,/Size column/);
 });
+test('"is Chrome open?" checks the window list and answers yes or no',async()=>{
+  assert.deepEqual(interpretRequest('is chrome open'),{type:'window',op:'check',app:'chrome'});
+  assert.equal(interpretRequest('is the internet working').type,'system');
+  const {runWindowAction}=require('../src/core/window-control.cjs');
+  const host={call:async()=>({windows:[{app:'chrome',pid:9,handle:1,title:'x'},{app:'chrome',pid:9,handle:2,title:'y'}]})};
+  assert.match((await runWindowAction({type:'window',op:'check',app:'chrome'},{host})).message,/^Yes, .*Chrome.* is open \(2 windows\)/);
+  assert.match((await runWindowAction({type:'window',op:'check',app:'notepad'},{host})).message,/^No, .*Notepad.* isn’t open/);
+});
