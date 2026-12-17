@@ -141,6 +141,15 @@ async function check(name,fn){if(only&&!name.includes(only))return;const started
     assert.deepEqual(await axe(p),[]);if(shots)await p.screenshot({path:path.join(shots,'tolby-mail-chips.png')});
     assert.deepEqual(p.errors,[]);await p.context().close();
   });
+  await check('“What did you hold back?” shows Pip asleep, what was held and why, and chips to see it now or go quiet',async()=>{
+    const p=await open({init:()=>{const t=Date.now(),id='c1',messages=[{id:'m1',role:'assistant',text:'Tolby held back 2 things today:\n1. Download finished: “invoice.pdf” (You are in a meeting, so Tolby waits)\n2. Meeting at 15:00 with no reminder (You asked Tolby to be quiet until 12:00)\nNothing was lost. Say “What did I miss?” to see everything now.',kind:'answer',route:'local',time:t}];
+      localStorage.setItem('talby-preview-v1',JSON.stringify({state:'idle',message:'Ready',mic:{state:'off',message:'',level:0},settings:{language:'auto'},chats:[{id,title:'Held',created:t,count:1,messages}],active:id,messages,timers:[],files:[],tolby:{name:'Tolby',tone:'moss',level:'suggest'}}));}});
+    await p.waitForSelector('.brief-card .brief-chip');
+    assert.deepEqual(await p.$$eval('.brief-chip',n=>n.map(b=>b.textContent)),['Show them now','Quiet for 2 hours']);
+    assert.equal(await p.locator('.brief-card svg.pip[data-state=sleep]').count(),1);
+    assert.deepEqual(await axe(p),[]);if(shots)await p.screenshot({path:path.join(shots,'tolby-held-back.png')});
+    assert.deepEqual(p.errors,[]);await p.context().close();
+  });
   await check('“What did I miss?” gets one-tap chips: do them, the first thing’s own words, forget number 1',async()=>{
     const p=await open({init:()=>{const t=Date.now(),id='c1',messages=[{id:'m1',role:'assistant',text:'Tolby noticed 2 things:\n1. You have a meeting at 15:00 with no reminder. Say “Remind me before my 3 pm meeting”. (from your calendar)\n2. 2 tasks are overdue. Say “Move them to tomorrow”. (task due dates)\nSay “Tolby, do them” to add that reminder, or “Tolby, do 1” for one. “Undo that” takes it back.\nSay “Tolby, forget number 1” to stop seeing one.',kind:'answer',route:'local',time:t}];
       localStorage.setItem('talby-preview-v1',JSON.stringify({state:'idle',message:'Ready',mic:{state:'off',message:'',level:0},settings:{language:'auto'},chats:[{id,title:'Missed',created:t,count:1,messages}],active:id,messages,timers:[],files:[],tolby:{name:'Tolby',tone:'violet',level:'execute'}}));}});

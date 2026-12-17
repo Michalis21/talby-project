@@ -65,6 +65,16 @@ function parseQuiet(text,now=Date.now()){
     if(d.getTime()-now>MAX_QUIET_MS)return null;return {type:'help',topic:'tolby-quiet',until:d.getTime()};}
   return null;
 }
+// “What did you hold back?”: Tolby is open about what it chose not to say today and why. Kept in memory only, for today, never saved.
+function parseHeld(text){
+  const s=String(text||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[’']/g,'').replace(/[^a-z ]+/g,' ').replace(/\s+/g,' ').trim().replace(/^(?:hey )?(?:talby|tolby) /,'');
+  if(/^what did (?:you|tolby) (?:hold|keep) back(?: today)?$|^what (?:have|has) (?:you|tolby) (?:held|kept) back(?: today)?$|^what did (?:you|tolby) (?:keep quiet|stay quiet) about(?: today)?$|^what are you not telling me$/.test(s))return {type:'help',topic:'tolby-held'};
+  return null;
+}
+function describeHeld(items,name='Tolby'){
+  if(!items.length)return `${name} hasn’t held anything back today. Everything it noticed, it was free to say.`;
+  return `${name} held back ${items.length===1?'1 thing':items.length+' things'} today:\n`+items.slice(0,8).map((x,i)=>`${i+1}. ${x.text} (${String(x.reason).replace(/\.$/,'')})`).join('\n')+'\nNothing was lost. Say “What did I miss?” to see everything now.';
+}
 function parseFeedback(text){
   const s=String(text||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[’']/g,'').replace(/[^a-z ]+/g,' ').replace(/\s+/g,' ').trim().replace(/^(?:hey )?(?:talby|tolby) /,'').replace(/^tolby /,'');
   if(/^(?:that|this) (?:wasnt|was not|isnt|is not) (?:useful|helpful)$|^not useful$|^(?:stop|dont) (?:telling|tell) me (?:that|this)$/.test(s))return {type:'help',topic:'tolby-feedback',useful:false};
@@ -100,4 +110,4 @@ function describeRules({level,muted=[],stats,name='Tolby',quietUntil=0}){
     '• Asking “What did I miss?” always shows everything.'].join('\n');
 }
 const muted_=muted;
-module.exports={slotOf,slotKey,KINDS,parseRule,describeRules,kindFromWords,MAX_PER_DAY,MIN_PER_DAY,MUTE_AFTER,kindOf,dayKey,cleanStats,score,muted,budget,allow,mark,remember,explain,parseFeedback,parseQuiet,clockOf};
+module.exports={slotOf,slotKey,KINDS,parseRule,describeRules,kindFromWords,MAX_PER_DAY,MIN_PER_DAY,MUTE_AFTER,kindOf,dayKey,cleanStats,score,muted,budget,allow,mark,remember,explain,parseFeedback,parseQuiet,clockOf,parseHeld,describeHeld};

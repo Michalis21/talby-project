@@ -32,7 +32,9 @@ window.TalbyBriefCard=(function(){
     if(m)out.push({icon:'hush',label:'Forget number 1',say:m[1],quiet:true});
     return out.slice(0,3);
   }
-  const isBrief=text=>BRIEF.test(String(text||''))||isDone(text)||isQuietOffer(text)||isList(text)||isRecap(text)||(isMissed(text)&&missedChips(text).length>0);
+  // “Tolby held back 2 things today:”: Pip asleep, with one tap to see them now.
+  const isHeld=text=>/^[^\n]{1,40} held back \d+ things? today:\n1\. /.test(String(text||''));
+  const isBrief=text=>BRIEF.test(String(text||''))||isHeld(text)||isDone(text)||isQuietOffer(text)||isList(text)||isRecap(text)||(isMissed(text)&&missedChips(text).length>0);
   // Pip greets the morning brief with a found shell and settles for the evening wrap (head tucked), so the card feels like the time of day.
   const isEvening=text=>/^[^\n]{1,40}’s evening wrap\b/.test(String(text||''));
   function chipsFor(text){
@@ -40,6 +42,7 @@ window.TalbyBriefCard=(function(){
     if(!isBrief(t))return chips;
     // After “Tolby, do them”: take it back, or see the proof. Pip nods with a tick.
     if(isQuietOffer(t)){const n=QUIET.exec(t)[1];return [{icon:'moon',label:'Quiet for 2 hours',say:n+', quiet for 2 hours'},{icon:'moon',label:'Quiet until tomorrow',say:n+', quiet until tomorrow'}];}
+    if(isHeld(t))return [{icon:'eye',label:'Show them now',say:'What did I miss?'},{icon:'moon',label:'Quiet for 2 hours',say:'Tolby, quiet for 2 hours'}];
     if(isMissed(t))return missedChips(t);
     if(isRecap(t))return [{icon:'eye',label:'Show Tolby’s log',say:'Show Tolby’s log'},{icon:'check',label:'Show my receipts',say:'Show my receipts'},{icon:'why',label:'What did I miss?',say:'What did I miss?'}];
     if(isList(t))return stopChips(t);
@@ -69,5 +72,5 @@ window.TalbyBriefCard=(function(){
     }
     return out;
   }
-  return {isMissed,isRecap,isList,isQuietOffer,isDone,isBrief,isEvening,chipsFor,tryChips,mailChips};
+  return {isHeld,isMissed,isRecap,isList,isQuietOffer,isDone,isBrief,isEvening,chipsFor,tryChips,mailChips};
 })();
