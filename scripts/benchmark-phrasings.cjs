@@ -38,6 +38,9 @@ const G={
  'power':['Put the computer to sleep','shut down','restart the computer','sign out','hibernate','turn off the screen'],
  'voice':['Start dictation','stop dictating','read this to me','read the page aloud','speak slower','be quiet','mute yourself','what can you do','help'],
  'focus':['Start a focus session','focus for 25 minutes','do not disturb','turn on focus assist','take a break'],
+ 'web2':['Search YouTube for lo-fi music','play lo-fi on youtube','open maps','directions to the airport','how far is paris','translate hello to spanish','define serendipity','what does ephemeral mean','news about apple','stock price of tesla'],
+ 'read':['Summarize this page','what is this page about','read this article to me','find on page invoice','search this page for price'],
+ 'files2':['Open the last file I downloaded','show my recent files','rename this file','create a new folder called taxes','open my pictures'],
  'recover':['Undo that','stop','cancel that','never mind','do that again','repeat that','what did you hear'],
 };
 function classify(r){if(!r||r.err)return 'error';if(['local','deterministic','control','workflow'].includes(r.route))return 'on-pc';if(r.route==='clarification')return 'asks';if(r.route==='answer')return 'ai';return String(r.route||'other');}
