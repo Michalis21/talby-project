@@ -309,3 +309,9 @@ test('questions about Talby itself get short true answers: version, contact, who
   assert.match(interpretRequest('what version are you').message,/^I’m Talby \d/);
   assert.match(aboutAnswer('privacy'),/stay on this PC/);
 });
+
+test('calendar: "am I free tomorrow afternoon" and "what time is my first meeting" stay on the PC',()=>{
+  const r=require('../src/core/request-routing.cjs');
+  assert.deepEqual([r.previewRoute('am I free tomorrow afternoon').op,r.previewRoute('am I free tomorrow afternoon').span],['free','tomorrow']);
+  assert.deepEqual([r.previewRoute('what time is my first meeting tomorrow').op,r.previewRoute('what time is my first meeting tomorrow').span],['list','tomorrow']);
+});
