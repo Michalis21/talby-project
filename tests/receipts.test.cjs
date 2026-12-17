@@ -11,3 +11,16 @@ test('lists newest first with proof and timing',()=>{
   assert.ok(out.indexOf('Set a timer')<out.indexOf('Opened an app'));assert.equal((out.match(/·/g)||[]).length>=6,true);
 });
 test('says so when there is nothing yet',()=>{assert.match(buildReceipts([],{now:1}),/no receipts yet/);});
+
+test('"Why did that fail?" explains the newest failed step in plain words',()=>{
+  const {parseReceipts,explainFailure}=require('../src/core/receipts.cjs');
+  assert.equal(parseReceipts('Why did that fail?').op,'why');
+  assert.equal(parseReceipts("why didn't that work").op,'why');
+  assert.equal(parseReceipts('what went wrong').op,'why');
+  assert.equal(parseReceipts('what happened in 1969'),null);
+  const now=Date.now();
+  const said=explainFailure([{at:now-5*60000,stage:'result',tool:'talby.app',outcome:'verified'},{at:now-2*60000,stage:'error',tool:'talby.click',reason:'precondition',outcome:'failed'}],{now});
+  assert.match(said,/2 minutes ago, “clicked” did not work because something it needed was not ready/);
+  assert.match(explainFailure([],{now}),/Nothing has failed in the last hour/);
+  assert.match(explainFailure([{at:now-4*3600000,stage:'error',tool:'talby.click',reason:'timeout',outcome:'failed'}],{now}),/Nothing has failed/);
+});

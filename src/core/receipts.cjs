@@ -6,6 +6,7 @@ const fold=t=>String(t||'').toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/
 function parseReceipts(text){
   const t=fold(text);
   if(/^(?:show|open|list|give me|see) (?:me )?(?:my |the |your )?(?:receipts?|proofs?|action (?:log|history|receipts?))(?: from today| for today| today)?$/.test(t)||/^(?:what did you (?:just )?(?:do|change)(?: for me)?(?: today| just now| so far)?|what have you done(?: for me)?(?: today| so far)?|prove it|show me proof|how do i know (?:you|that you) did(?: it| that)?)$/.test(t))return {type:'help',topic:'receipts'};
+  if(/^(?:why did (?:that|it|this) (?:fail|not work|break)|why (?:didn't|did not|won't|isn't|wasn't) (?:that|it|this) (?:work|working|happen)|why (?:didn't|did not) (?:that|it) work|what went wrong|what happened(?: there)?)$/.test(t.replace(/didnt/g,"didn't").replace(/wasnt/g,"wasn't")))return {type:'help',topic:'receipts',op:'why'};
   return null;
 }
 const NAMES={app:'Opened an app','start-app':'Started an app',website:'Opened a website',address:'Opened an address',search:'Searched',keys:'Pressed keys',click:'Clicked',system:'Changed a setting',media:'Controlled media',window:'Moved a window',timer:'Set a timer',task:'Updated tasks',note:'Saved a note',snippet:'Used a snippet',files:'Handled files','desktop-act':'Used a control','desktop-focus':'Focused a window','desktop-position':'Positioned a window','desktop-split':'Split windows','desktop-read':'Read a window','desktop-inspect':'Looked at a window',screenshot:'Took a screenshot','screen-text':'Read the screen',teach:'Saved a routine','browser-click':'Clicked in Chrome','browser-type':'Typed in Chrome','browser-read':'Read a page',speak:'Spoke',power:'Power action',email:'Drafted an email',calendar:'Checked the calendar'};
@@ -24,4 +25,19 @@ function buildReceipts(events,{now=Date.now(),limit=8,locale='en-GB'}={}){
   });
   return `Receipts from today, newest first:\n${lines.join('\n')}\n\nThese come from a short local log with no names or file paths. Say “Undo that” to reverse the newest change.`;
 }
-module.exports={parseReceipts,buildReceipts,NAMES};
+// "Why did that fail?": the newest failed step in the local trace, its cause in plain words, and one thing to try.
+const WHY={permission:['it needs a permission that is off','Turn it on in Settings, or say it again and choose Allow.'],precondition:['something it needed was not ready (a window, a file or a setting)','Open or select what you mean first, then say it again.'],
+  'app-unavailable':['that app is not installed or could not be found','Say the app’s exact name, or “Install” and its name.'],timeout:['it took longer than Talby waits','Say it again; if it repeats, close other heavy apps first.'],
+  verification:['Talby could not confirm the result, so it did not claim it worked','Look at the window yourself; say “Show my receipts” to see what was checked.'],'execution-uncertain':['the action ran but the result could not be read back','Check it by eye, then say “Undo that” if it is wrong.'],
+  'needs-input':['it needed one more detail','Say the missing part, for example the name or the time.'],validation:['the request did not match a supported action','Say it a little differently, or say “What can you do?”.'],
+  'provider-failure':['the cloud AI did not answer','Try again, or switch to the on-device AI in Settings.'],'provider-unavailable':['the cloud AI is not reachable right now','Talby keeps working on-device; try again in a minute.'],
+  'provider-budget':['the free cloud allowance for today is used up','On-device answers still work; the allowance resets tomorrow.'],'unsupported-action':['Talby does not support that action yet','Try a similar request, or say “What can you do?”.'],
+  'integration-unavailable':['that needs an app connection that is not set up','Connect it in Settings, then ask again.'],cancelled:['you or Hands off stopped it','Say it again when ready.']};
+function explainFailure(events,{now=Date.now()}={}){
+  const e=[...(events||[])].reverse().find(x=>x&&x.stage==='error'&&now-x.at<=36e5)||[...(events||[])].reverse().find(x=>x&&['failed','denied','uncertain','cancelled'].includes(x.outcome)&&now-x.at<=36e5);
+  if(!e)return 'Nothing has failed in the last hour, as far as Talby’s local log shows. If something looked wrong, say “Show my receipts” to see what was checked.';
+  const what=(NAMES[tool(e.tool)]||'That step').toLowerCase(),w=WHY[e.reason];
+  const when=Math.max(1,Math.round((now-e.at)/60000));
+  return w?`${when<2?'Just now':when+' minutes ago'}, “${what}” did not work because ${w[0]}. ${w[1]}`:`${when<2?'Just now':when+' minutes ago'}, “${what}” did not complete (${(e.reason||e.outcome||'unknown').replace(/-/g,' ')}). Say “Show my receipts” to see what was checked, or try it again.`;
+}
+module.exports={parseReceipts,buildReceipts,explainFailure,NAMES};
