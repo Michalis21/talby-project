@@ -120,6 +120,10 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
   // "Type my name in the first field" is not text to type: Talby types exactly what follows, after you click the field.
   if(/^(?:please )?(?:type|write|enter|fill in|put)\b.{1,80}\b(?:in|into|on) (?:the |this |that )?(?:first |second |next |last |search |name |email |password )?(?:field|box|form|input|textbox|text box)$/i.test(text.trim().replace(/[.!?]+$/,'')))
     return {type:'clarify',message:'I type exactly the words you say. Click the field first, like “Click the search box”, then say “Type” and the words.',clarification:{kind:'command'}};
+  if(/^(?:please )?(?:delete|remove|erase) (?:my |the )?(?:last|latest|newest|most recent) note$/i.test(text.trim().replace(/[.!?]+$/,'')))
+    return {type:'clarify',message:'I don’t delete notes for you, so nothing is lost by mistake. Say “Open my notes” and remove the line yourself.',clarification:{kind:'command'}};
+  {const rm=/^(?:please )?(?:remove|delete|take) (.{2,60}?) (?:from|off) (?:my |the )?(?:to ?do |todo |task |shopping |grocery )?list$/i.exec(text.trim().replace(/[.!?]+$/,''));
+   if(rm)return {type:'clarify',message:`I can tick it off instead: say “Mark ${rm[1].trim()} as done”. I don’t delete list items, so nothing disappears by mistake.`,clarification:{kind:'command'}};}
   // Deleting is never done silently, and there is no undo for a bin that is emptied: point to the safe path.
   {const d=/^(?:please )?(?:delete|remove|erase|trash)\s+(?:the |my )?(?:(?:file|folder|document)s? (?:named |called )?|(?:file|folder)\s+)?(?:named |called )?(.{2,60})$/i.exec(text.trim().replace(/[.!?]+$/,''));const fileish=d&&(/^(?:please )?(?:delete|remove|erase|trash)\s+(?:the |my )?(?:files?|folders?|documents?)\b|\b(?:named|called)\b|\.[a-z0-9]{2,4}$/i.test(text.trim().replace(/[.!?]+$/,'')));
    if(fileish&&!/\b(?:tab|window|app|everything|all|history|cookies|cache|text|that|this|it|word|line|sentence|reminder|alarm|timer|note|task|event|meeting)\b/i.test(d[1]))

@@ -169,3 +169,8 @@ test('"schedule lunch with Tom on Friday at noon" is a calendar event without sa
   assert.equal(r.type,'calendar');assert.equal(r.op,'add');assert.equal(r.title,'Lunch with Tom');assert.equal(r.time,'12:00');
   assert.notEqual(interpretRequest('book a flight to Rome tomorrow').type,'calendar');
 });
+test('last note reads, and list or note removal points to the safe route',()=>{
+  assert.deepEqual(interpretRequest('read my last note'),{type:'notes',op:'list'});
+  assert.match(interpretRequest('remove buy bread from my list').message,/Mark buy bread as done/);
+  assert.match(interpretRequest('delete my last note').message,/Open my notes/);
+});
