@@ -25,9 +25,10 @@ async function findChrome(){
     try{
       if(!(await fs.stat(executable)).isFile())continue;
       // The signature check starts PowerShell; a Chrome that already passed is not checked again until the file changes.
+      // A cold PC (or one fetching certificate revocation lists) can take over 8 s the first time, so allow 20 s.
       const signed=await verified.check('chrome-signature',executable,async()=>{
         const {stdout}=await run(powershell,['-NoProfile','-NonInteractive','-EncodedCommand',Buffer.from(ps,'utf16le').toString('base64')],{
-          windowsHide:true,timeout:8000,maxBuffer:4096,env:{...environment,TALBY_CHROME_BINARY:executable}
+          windowsHide:true,timeout:20000,maxBuffer:4096,env:{...environment,TALBY_CHROME_BINARY:executable}
         });
         return stdout.trim()==='signed';
       });

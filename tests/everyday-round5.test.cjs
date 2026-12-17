@@ -18,7 +18,7 @@ test('clock alarms: next occurrence, tomorrow, just after midnight, and the 24-h
   const lateNight=new Date(2026,10,30,0,30);
   assert.equal(parseClockAlarm('tomorrow at 7',false,lateNight).seconds,6.5*3600,'after midnight, tomorrow means the coming morning');
   const morning=new Date(2026,10,29,10,0);
-  assert.equal(parseClockAlarm('tomorrow at 11',false,morning).type,'clarify','more than 24 hours ahead');
+  assert.deepEqual(parseClockAlarm('tomorrow at 11',false,morning),{type:'timer',seconds:25*3600,label:'Alarm (11:00)'},'tomorrow is allowed past 24 hours');
   assert.equal(parseClockAlarm('at 7',false,morning).label,'Alarm (19:00)','a bare hour picks the next of 07:00 and 19:00');
   assert.equal(parseClockAlarm('for banana',false,morning),null);
 });
@@ -29,7 +29,7 @@ test('alarm phrasings route to a local alarm timer',()=>{
   }
   // "tomorrow at 6" is more than 24 hours away between 04:00 and 06:00; then Talby says so instead of guessing.
   for(const t of ['wake me up tomorrow at 6','set an alarm for tomorrow at 6']){
-    const r=route(t);assert.ok(r.type==='timer'&&/^Alarm \(06:00\)$/.test(r.label)||r.type==='clarify'&&/24 hours ahead\. For 06:00 this morning/.test(r.message),t+' '+JSON.stringify(r));
+    const r=route(t);assert.ok(r.type==='timer'&&/^Alarm \(06:00\)$/.test(r.label)||r.type==='clarify'&&/Before dawn, “tomorrow” could mean this morning\. For 06:00 this morning/.test(r.message),t+' '+JSON.stringify(r));
   }
   assert.deepEqual(route('ξύπνα με σε 10 λεπτά'),{type:'timer',seconds:600,label:'Ξυπνητήρι'});
   assert.deepEqual(route('snooze'),{type:'timer',seconds:300,label:'Snoozed alarm'});

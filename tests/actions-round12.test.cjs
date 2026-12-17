@@ -49,7 +49,7 @@ test('dictation, random numbers, updates, storage and files get a real answer',(
   assert.deepEqual(route('dictate'),{type:'help',topic:'dictation'});
   assert.match(route('pick a number between 1 and 10').result,/^(?:[1-9]|10)\.$/);
   assert.deepEqual(route('check for updates'),{type:'system',control:'settings',page:'update'});
-  assert.deepEqual(route('how much storage do i have'),{type:'system',control:'settings',page:'storage'});
+  assert.deepEqual(route('how much storage do i have'),{type:'system',control:'disk'});
   assert.deepEqual(route('find my resume'),{type:'files',op:'search',query:'resume'});
   assert.notEqual(route('find my phone').type,'files');
   assert.notEqual(route('find the best restaurant near me').type,'files');

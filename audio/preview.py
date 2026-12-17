@@ -12,6 +12,7 @@ import threading
 import time
 
 from activation import strip_wake_phrase
+from stabilize import Stabilizer
 
 INTERVAL = 0.9        # seconds between previews
 MIN_AUDIO = 0.8       # do not decode less than this much captured audio
@@ -45,6 +46,21 @@ def clean_preview(text, wake_capture=False):
     return text
 
 
+def _stable_chars(shown, stable):
+    """How many leading characters of the shown text are stable (0 if a cut hid them)."""
+    if not stable:
+        return 0
+    if shown.startswith(stable):
+        return len(stable)
+    if shown.startswith("…"):
+        # The front was trimmed for length; the stable part is whatever survives of it.
+        body = shown[1:]
+        for cut in range(len(stable)):
+            if body.startswith(stable[cut:]):
+                return 1 + len(stable) - cut
+    return 0
+
+
 def mode_enabled(setting, device):
     """auto: only where previews are cheap (GPU speech). on/off force it."""
     if setting == "on":
@@ -64,12 +80,14 @@ class LivePreview:
         self.generation = None
         # (text, audio seconds the decode covered) of the newest preview, for endpointing.
         self.heard = ("", None)
+        self.stabilizer = Stabilizer()
 
     def reset(self, generation=None):
         self.last_at = float("-inf")
         self.last_text = ""
         self.generation = generation
         self.heard = ("", None)
+        self.stabilizer.reset()
 
     def due(self, audio_seconds, generation, force=False, probe=False):
         """force: the speaker just paused, so decode now instead of waiting for the interval.
@@ -109,9 +127,12 @@ class LivePreview:
                 if text and generation == self.generation:
                     # Same words over more audio still tell endpointing the speaker said nothing new.
                     self.heard = (text, covered)
-                    if text != self.last_text and self.enabled:
-                        self.last_text = text
-                        publish(text, generation)
+                    # Words two decodes agree on stay put; only the tail may still change.
+                    stable, tentative = self.stabilizer.update(text, windowed=len(audio) > MAX_AUDIO * 16000)
+                    shown = clean_preview(" ".join(part for part in (stable, tentative) if part))
+                    if shown and shown != self.last_text and self.enabled:
+                        self.last_text = shown
+                        publish(shown, generation, stable_chars=_stable_chars(shown, stable))
             finally:
                 self.busy = False
 

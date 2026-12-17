@@ -11,6 +11,7 @@ on:
     paths:
       - '.github/workflows/voice-smoke.yml'
       - 'audio/**'
+      - 'scripts/benchmark-speech-*.py'
       - 'src/dev/voice-smoke.cjs'
       - 'src/core/voice.cjs'
       - 'src/core/voice-inbox.cjs'
@@ -75,6 +76,12 @@ jobs:
         if: always()
         shell: pwsh
         run: .runtime\Scripts\python scripts\benchmark-speech-options.py "$env:TALBY_SMOKE_PROFILE\models" "$env:TALBY_TEST_WORK\voice-clips"
+      # The smaller-model comparison (scripts/benchmark-speech-models.py) is recorded in VOICE_PERFORMANCE_REPORT.md; run it by hand when the model changes.
+      - name: Count false wake-ups on everyday speech
+        if: always()
+        continue-on-error: true
+        shell: pwsh
+        run: .runtime\Scripts\python scripts\benchmark-false-wake.py "$env:TALBY_SMOKE_PROFILE\models" "$env:RUNNER_TEMP\false-wake" --json "$env:TALBY_SMOKE_PROFILE\false-wake.json"
       - name: Summarise the report
         if: always()
         run: node scripts/smoke-summary.cjs "$env:TALBY_SMOKE_PROFILE\smoke-report.json"

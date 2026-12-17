@@ -13,6 +13,8 @@ function redact(text,{home='',username=''}={}){
   let out=String(text);
   for(const h of new Set([home,home.replace(/\\/g,'/'),home.replace(/\//g,'\\')].filter(v=>v&&v.length>3)))out=out.replace(new RegExp(escapeRegExp(h),'gi'),'~');
   if(username&&username.length>=3)out=out.replace(new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRegExp(username)}(?=$|[^\\p{L}\\p{N}])`,'giu'),'$1<user>');
+  // Any other account's profile folder too (C:\Users\name, /home/name, /Users/name).
+  out=out.replace(/\b([A-Za-z]:[\\/](?:Users|Documents and Settings)[\\/])[^\\/\s:*?"<>|]+/gi,'$1<user>').replace(/(^|[\s("'=])(\/(?:home|Users)\/)[^/\s:]+/g,'$1$2<user>');
   out=out.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g,'<email>');
   out=out.replace(/\b(?:sk|pk|rk|ghp|gho|xox[abp])[-_][A-Za-z0-9_-]{12,}\b/g,'<hidden key>');
   out=out.replace(/\b[A-Za-z0-9+/_-]{48,}={0,2}/g,'<hidden>');

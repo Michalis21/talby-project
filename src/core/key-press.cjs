@@ -1,0 +1,201 @@
+'use strict';
+// Keys and scrolling for the app in front: "press Enter", "scroll down", "save this file",
+// "zoom in", "go back". The same everyday controls Windows Voice Access offers, without
+// turning on a separate mode. Only a fixed list of keys and shortcuts is allowed: nothing
+// here can sign out, close Windows, switch users or open the Task Manager. The system
+// helper re-checks that the same window is still in front and refuses password managers
+// and sign-in screens before it presses anything.
+
+const MAX_REPEAT=20;
+// Virtual-key codes the helper accepts. Names are what people say.
+const KEYS=Object.freeze({
+  enter:0x0D,escape:0x1B,tab:0x09,space:0x20,backspace:0x08,delete:0x2E,home:0x24,end:0x23,
+  'page up':0x21,'page down':0x22,up:0x26,down:0x28,left:0x25,right:0x27,
+  ...Object.fromEntries(Array.from({length:12},(_,i)=>['f'+(i+1),0x70+i])),
+  ...Object.fromEntries([...'abcdefghijklmnopqrstuvwxyz'].map(c=>[c,c.toUpperCase().charCodeAt(0)])),
+  ...Object.fromEntries([...'0123456789'].map(c=>[c,c.charCodeAt(0)])),
+  plus:0xBB,minus:0xBD,
+});
+const MODIFIERS=Object.freeze({ctrl:0x11,shift:0x10,alt:0x12});
+// Shortcuts that act on Windows itself rather than the app in front are never sent.
+const FORBIDDEN=new Set(['alt+f4','ctrl+alt+delete','ctrl+shift+escape','alt+tab','ctrl+alt+tab','alt+escape','alt+space']);
+const KEY_WORDS=[[/^(?:enter|return)(?: key)?$/,'enter'],[/^(?:escape|esc)(?: key)?$/,'escape'],[/^tab(?: key)?$/,'tab'],[/^(?:space|spacebar|space bar)$/,'space'],[/^(?:backspace|back space)$/,'backspace'],[/^(?:delete|del)(?: key)?$/,'delete'],[/^home(?: key)?$/,'home'],[/^end(?: key)?$/,'end'],[/^page ?up$/,'page up'],[/^page ?down$/,'page down'],[/^(?:the )?(up|down|left|right)(?: arrow)?(?: key)?$/,null],[/^f ?([1-9]|1[0-2])$/,null],[/^([a-z0-9])$/,null],[/^(?:plus|equals)$/,'plus'],[/^(?:minus|dash|hyphen)$/,'minus']];
+const MOD_WORDS={ctrl:'ctrl',control:'ctrl',shift:'shift',alt:'alt'};
+const COUNT_WORDS={once:1,twice:2,'two times':2,'three times':3,'four times':4,'five times':5,'ten times':10};
+
+function keyName(word){
+  for(const [re,name] of KEY_WORDS){const m=word.match(re);if(!m)continue;if(name)return name;return re.source.startsWith('^f')?'f'+m[1]:m[1];}
+  return null;
+}
+// "ctrl s", "control+shift+t", "alt left arrow" → {mods:['ctrl'],key:'s'}
+function parseCombo(text){
+  const parts=text.replace(/\s*\+\s*/g,' ').trim().split(/\s+/),mods=[];
+  while(parts.length>1&&MOD_WORDS[parts[0]]){const m=MOD_WORDS[parts.shift()];if(!mods.includes(m))mods.push(m);}
+  const key=keyName(parts.join(' '));
+  if(!key)return null;
+  return {mods:['ctrl','shift','alt'].filter(m=>mods.includes(m)),key};
+}
+const comboName=({mods,key})=>[...mods,key].join('+');
+
+// Everyday names for shortcuts. Each maps to the standard Windows shortcut.
+const NAMED=[
+  [/^save(?: (?:this|it|that)|(?: (?:this|the|my) (?:file|document|page|work|changes)))?(?: now)?$/,{mods:['ctrl'],key:'s'},'Save'],
+  [/^print(?: (?:this|it|that|(?:this|the) (?:page|document|file|email)))?$/,{mods:['ctrl'],key:'p'},'Print'],
+  [/^select (?:all|everything)(?: (?:the |of the )?text)?$/,{mods:['ctrl'],key:'a'},'Select all'],
+  [/^paste(?: (?:it|that|this|what i copied)(?: here)?)?$/,{mods:['ctrl'],key:'v'},'Paste'],
+  [/^(?:refresh|reload)(?: (?:the|this) page)?$/,{mods:[],key:'f5'},'Refresh'],
+  [/^go back(?: a page)?$|^(?:previous|last) page$/,{mods:['alt'],key:'left'},'Back'],
+  [/^go forward(?: a page)?$/,{mods:['alt'],key:'right'},'Forward'],
+  [/^close (?:this|the|current) tab$/,{mods:['ctrl'],key:'w'},'Close the tab'],
+  [/^(?:reopen|restore|bring back) (?:the )?(?:last )?closed tab$/,{mods:['ctrl','shift'],key:'t'},'Reopen the closed tab'],
+  [/^zoom in(?: (?:a bit|more))?$|^make (?:this|the page|it) bigger$/,{mods:['ctrl'],key:'plus'},'Zoom in'],
+  [/^zoom out(?: (?:a bit|more))?$|^make (?:this|the page|it) smaller$/,{mods:['ctrl'],key:'minus'},'Zoom out'],
+  [/^(?:reset (?:the )?zoom|zoom (?:to )?(?:100(?:%| percent)?|normal|actual size))$/,{mods:['ctrl'],key:'0'},'Reset zoom'],
+  [/^(?:find|search) (?:on|in) (?:this|the) (?:page|document)$/,{mods:['ctrl'],key:'f'},'Find on page'],
+  [/^(?:go to|jump to|scroll to) (?:the )?(?:top|start|beginning)(?: of (?:the|this) page)?$/,{mods:['ctrl'],key:'home'},'Go to the top'],
+  [/^(?:go to|jump to|scroll to) (?:the )?(?:bottom|end)(?: of (?:the|this) page)?$/,{mods:['ctrl'],key:'end'},'Go to the bottom'],
+  [/^(?:bookmark|favou?rite) (?:this|the) (?:page|site|tab)$|^add (?:this|the) (?:page|site|tab) to (?:my )?(?:bookmarks|favou?rites)$/,{mods:['ctrl'],key:'d'},'Bookmark this page'],
+  [/^(?:open )?(?:an? )?(?:new )?(?:incognito|private|inprivate)(?: browsing)? (?:window|tab|mode)$|^go incognito$|^(?:start|turn on) (?:incognito|private browsing)(?: mode)?$/,{mods:['ctrl','shift'],key:'n'},'New private window'],
+  [/^paste (?:it |this |that )?(?:as |in )?(?:plain|unformatted|clean) text$|^paste (?:it |this |that )?without (?:the )?formatting$/,{mods:['ctrl','shift'],key:'v'},'Paste as plain text'],
+  [/^page (up|down)$/,null,null],
+];
+
+// Input: accent-free lower case, as intent.cjs passes it.
+function parseKeyCommand(input){
+  if(typeof input!=='string')return null;
+  let s=input.replace(/[.!?]+$/,'').replace(/\s+/g,' ').trim().replace(/^(?:please )/,'').replace(/ please$/,'');
+  let m;
+  // Scrolling
+  // Greek is kept for the advertised example only: "κύλισε προς τα κάτω".
+  if((m=s.match(/^(?:κυλισε|κυλησε)(?: (?:προς τα|πιο))? (κατω|πανω)$/)))return {type:'keys',scroll:m[1]==='κατω'?'down':'up',repeat:3};
+  if((m=s.match(/^scroll(?: the page| this page| it)? (up|down)(?: (a (?:bit|little)|a lot|more|(\d{1,2}) times))?$/))){
+    const amount=m[2]?/bit|little/.test(m[2])?1:/lot/.test(m[2])?10:m[3]?Math.min(Number(m[3]),MAX_REPEAT):3:3;
+    return {type:'keys',scroll:m[1],repeat:amount};
+  }
+  for(const [re,combo] of NAMED){
+    if((m=s.match(re))){
+      if(!combo)return {type:'keys',combo:'page '+m[1],repeat:1};
+      return {type:'keys',combo:comboName(combo),repeat:1};
+    }
+  }
+  // "press enter", "hit ctrl s", "press tab three times", "press the down arrow 5 times"
+  if((m=s.match(/^(?:press|hit|tap|push|type the|use)(?: the)? (.+?)(?: key| keys| button)?(?: (once|twice|two times|three times|four times|five times|ten times|(\d{1,2}) times))?$/))){
+    const combo=parseCombo(m[1].replace(/ key$/,''));
+    if(!combo)return null;
+    const repeat=m[3]?Number(m[3]):COUNT_WORDS[m[2]]||1;
+    if(repeat<1||repeat>MAX_REPEAT)return {type:'clarify',message:`I can press a key up to ${MAX_REPEAT} times at once.`};
+    if(FORBIDDEN.has(comboName(combo)))return {type:'clarify',message:'Talby doesn’t press shortcuts that control Windows itself. Say “close Chrome” or “switch to Chrome” instead.'};
+    // A lone letter or digit is typing, not a shortcut: "press a" would type "a". Dictation does that.
+    if(!combo.mods.length&&/^[a-z0-9]$/.test(combo.key))return null;
+    return {type:'keys',combo:comboName(combo),repeat};
+  }
+  return null;
+}
+
+// "Click Save", "press the Send button", "tap OK", "click Save 2" / "click the second Save".
+const ORDINAL={first:1,second:2,third:3,fourth:4,fifth:5,'1st':1,'2nd':2,'3rd':3};
+const KINDS='button|link|tab|checkbox|check box|menu item|menu|option|item|icon|box|πλήκτρο|κουμπι';
+function parseClickCommand(input){
+  if(typeof input!=='string')return null;
+  const s=input.replace(/[.!?]+$/,'').replace(/\s+/g,' ').trim().replace(/^(?:please )/,'').replace(/ please$/,'');
+  let m=s.match(new RegExp(`^(?:click|tap|hit|press|push|select)(?: on)?(?: the)?(?: (first|second|third|fourth|fifth|1st|2nd|3rd))? (.+?)(?: (?:${KINDS}))?(?: ([1-9]))?$`));
+  let greek=false;
+  if(!m){m=s.match(/^(?:πατα|πατησε|κανε κλικ (?:στο|στη|στην))(?: (?:το|τη|την))?(?: κουμπι)? (.+)$/);greek=!!m;}
+  if(!m)return null;
+  const name=(greek?m[1]:m[2]).replace(/^["“]|["”]$/g,'').trim(),pick=greek?undefined:(m[3]?Number(m[3]):ORDINAL[m[1]]);
+  const press=/^(?:press|push|hit)\b/.test(s);
+  // "press enter" and other keys belong to key presses; "press play" alone is a media key elsewhere.
+  if(press&&!new RegExp(`(?: (?:${KINDS}))$`).test(s.replace(/ [1-9]$/,'')))return null;
+  if(!name||name.length>80||/^(?:it|that|this|here|there|me|control \d+|item \d+|all|everything)$/.test(name))return null;
+  if(/\b(?:window \d|current window|link (?:number )?\d|result)\b/.test(name))return null;
+  return {type:'click',name,...(pick?{pick}:{})};
+}
+// "Show numbers" / "hide numbers" / "click 7" (after numbers are shown).
+function parseNumbersCommand(input){
+  if(typeof input!=='string')return null;
+  const s=input.replace(/[.!?]+$/,'').replace(/\s+/g,' ').trim().replace(/^(?:please )/,'');let m;
+  if(/^(?:show|display)(?: me)? (?:the )?numbers(?: here| on (?:this|the) (?:window|app|screen))?$|^number (?:the )?(?:buttons|controls)$|^δειξε (?:τους )?αριθμους$/.test(s))return {type:'numbers',op:'show'};
+  if(/^(?:hide|close|remove|clear|stop showing) (?:the )?numbers$|^κρυψε (?:τους )?αριθμους$/.test(s))return {type:'numbers',op:'hide'};
+  // "Where's the share button?", "Show me how to share this in this app": point at it, don't click.
+  const find=parseFindCommand(s);if(find)return find;
+  if((m=s.match(/^(?:(?:click|tap|press)(?: on)?(?: number)?|number) (\d{1,2})$|^(?:πατα|πατησε) (?:τον )?(?:αριθμο )?(\d{1,2})$/)))return {type:'numbers',op:'click',number:Number(m[1]||m[2])};
+  return null;
+}
+const CONTROL='(?:button|menu|tab|link|icon|option|setting|switch|toggle|checkbox|check box|field|box|control)s?';
+const HERE='(?: (?:here|on (?:this|the|my) (?:screen|window|page)|in (?:this|the) (?:app|window|program|page)))';
+function parseFindCommand(s){
+  const t=s.replace(/^(?:can you |could you |please )/,'').replace(/ please$/,'');let m;
+  m=t.match(new RegExp(`^(?:where(?:'s| is| are)|show me where|find|point (?:me )?(?:to|at)|highlight|show me) (?:the |a |an )?(.{1,60}?) ${CONTROL}(?: is| are)?${HERE}?$`))
+    ||t.match(new RegExp(`^(?:where(?:'s| is| are)|show me where|point (?:me )?(?:to|at)|highlight) (?:the |a |an )?(.{1,60}?)(?: is| are)?${HERE}$`))
+    ||t.match(new RegExp(`^(?:show|tell) me how (?:to|do i|can i) (.{2,80}?)${HERE}$`))
+    ||t.match(/^(?:δειξε μου|που ειναι) (?:το |τη |την )?(?:κουμπι )(.{1,60})$/);
+  if(!m)return null;
+  let query=m[1].replace(/^(?:the|a|an|my) /,'').replace(/^(?:the|a|an|my)$/,'').trim();
+  if(!query)query=(t.match(new RegExp(`(${CONTROL})(?: is| are)?${HERE}?$`))||[])[1]||'';
+  return query&&query.length<=80?{type:'numbers',op:'find',query}:null;
+}
+function validateNumbersStep(step){
+  if(!step||step.type!=='numbers')return null;
+  if(!['show','hide','click','find'].includes(step.op))throw new Error('Choose show, hide or click a number.');
+  const keys=Object.keys(step).filter(k=>!['type','op'].includes(k));
+  if(step.op==='find'){if(typeof step.query!=='string'||!step.query.trim()||step.query.length>80||/[\n\r<>]/.test(step.query)||keys.some(k=>k!=='query'))throw new Error('Say what you’re looking for.');return {type:'numbers',op:'find',query:step.query.trim()};}
+  if(step.op==='click'){if(!Number.isInteger(step.number)||step.number<1||step.number>99||keys.some(k=>k!=='number'))throw new Error('Choose a number from 1 to 99.');return {type:'numbers',op:'click',number:step.number};}
+  if(keys.length)throw new Error('Invalid request.');return {type:'numbers',op:step.op};
+}
+function validateClickStep(step){
+  if(!step||step.type!=='click')return null;
+  const keys=Object.keys(step).filter(k=>k!=='type');
+  if(typeof step.name!=='string'||!step.name.trim()||step.name.length>80||keys.some(k=>!['name','pick'].includes(k)))throw new Error('Say the name of the button to click.');
+  if(step.pick!==undefined&&!(Number.isInteger(step.pick)&&step.pick>=1&&step.pick<=9))throw new Error('Choose 1 to 9.');
+  return {type:'click',name:step.name.trim(),...(step.pick?{pick:step.pick}:{})};
+}
+
+function validateKeyStep(step){
+  if(!step||step.type!=='keys')return null;
+  const keys=Object.keys(step).filter(k=>k!=='type');
+  if(!Number.isInteger(step.repeat)||step.repeat<1||step.repeat>MAX_REPEAT)throw new Error(`Choose 1 to ${MAX_REPEAT} presses.`);
+  if(step.scroll!==undefined){
+    if(!['up','down'].includes(step.scroll)||keys.some(k=>!['scroll','repeat'].includes(k)))throw new Error('Choose to scroll up or down.');
+    return {type:'keys',scroll:step.scroll,repeat:step.repeat};
+  }
+  if(typeof step.combo!=='string'||keys.some(k=>!['combo','repeat'].includes(k)))throw new Error('Choose a key to press.');
+  const parts=step.combo.split('+'),key=parts.pop();
+  if(!Object.hasOwn(KEYS,key)||parts.some(p=>!Object.hasOwn(MODIFIERS,p))||new Set(parts).size!==parts.length||FORBIDDEN.has(step.combo))throw new Error('That key can’t be pressed.');
+  if(!parts.length&&/^[a-z0-9]$/.test(key))throw new Error('That key can’t be pressed.');
+  return {type:'keys',combo:step.combo,repeat:step.repeat};
+}
+
+// The helper packet: modifiers first, then the key. Only codes from the lists above.
+function keyCodes(step){
+  const a=validateKeyStep(step);if(a.scroll)return null;
+  const parts=a.combo.split('+'),key=parts.pop();
+  // Modifiers travel as a bitmask (1 Ctrl, 2 Shift, 4 Alt): the helper maps it to its own key codes.
+  return {mods:parts.reduce((m,p)=>m|({ctrl:1,shift:2,alt:4})[p],0),key:KEYS[key]};
+}
+const pretty=combo=>combo.split('+').map(p=>({ctrl:'Ctrl',shift:'Shift',alt:'Alt',plus:'+',minus:'−','page up':'Page Up','page down':'Page Down'})[p]||(p.length===1?p.toUpperCase():p[0].toUpperCase()+p.slice(1))).join('+');
+function describeKeys(step){
+  const a=validateKeyStep(step);
+  if(a.scroll)return `Scroll ${a.scroll}`;
+  return `Press ${pretty(a.combo)}${a.repeat>1?` ${a.repeat} times`:''}`;
+}
+
+// Ranks the controls of the app in front for "show me how to …": words of the request
+// (and a few everyday synonyms) against each control's name. Returns up to `max` items.
+const STOP=new Set('a an the this that these those it its my me i to do can how in on of for with and or here app window page screen program please'.split(' '));
+const SYNONYMS={share:['send','invite'],send:['share'],settings:['options','preferences','gear'],options:['settings','preferences'],preferences:['settings','options'],delete:['remove','trash','bin'],remove:['delete'],search:['find'],find:['search'],new:['create','add','compose'],create:['new','add'],add:['new','insert','create'],print:['printer'],save:['download'],download:['save'],close:['exit'],undo:['revert'],reply:['respond'],bold:['strong'],picture:['image','photo','insert'],image:['picture','photo'],font:['text'],zoom:['magnify'],help:['support']};
+const stem=w=>w.replace(/(?:ing|ed|es|s)$/,'')||w;
+function rankControls(items,query,max=3){
+  const fold=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const words=fold(query).split(/[^\p{L}\p{N}]+/u).filter(w=>w&&!STOP.has(w));if(!words.length)return [];
+  const wanted=new Map();for(const w of words){wanted.set(stem(w),1);for(const s of SYNONYMS[w]||SYNONYMS[stem(w)]||[])if(!wanted.has(stem(s)))wanted.set(stem(s),0.6);}
+  const scored=[];
+  (Array.isArray(items)?items:[]).forEach((item,index)=>{
+    const name=fold(item?.name);if(!name)return;const parts=name.split(/[^\p{L}\p{N}]+/u).filter(Boolean).map(stem);if(!parts.length||parts.length>12)return;
+    let score=0;for(const p of new Set(parts))score+=wanted.get(p)||0;
+    if(!score)return;
+    if(name===fold(query))score+=2;
+    scored.push({item,index,score:score/Math.sqrt(parts.length)});
+  });
+  return scored.sort((a,b)=>b.score-a.score||a.index-b.index).slice(0,max).map(s=>s.item);
+}
+module.exports={rankControls,parseFindCommand,parseNumbersCommand,validateNumbersStep,parseClickCommand,validateClickStep,parseKeyCommand,validateKeyStep,keyCodes,describeKeys,KEYS,MODIFIERS,MAX_REPEAT};

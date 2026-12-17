@@ -10,6 +10,9 @@ try{execFileSync(path.join(framework,'csc.exe'),['/nologo','/optimize+','/target
 catch(error){if(error.stdout)process.stderr.write(error.stdout);throw new Error('Windows desktop helper compilation failed.');}
 const result=JSON.parse(execFileSync(binary,[],{input:JSON.stringify({action:'version'}),encoding:'utf8',windowsHide:true}));
 if(!result.ok||result.data.protocol!==1||!result.data.capabilities.includes('read'))throw new Error('Desktop host version check failed.');
+// Serve mode: two requests in, two replies out, so the app can keep one helper running.
+const served=execFileSync(binary,['--serve'],{input:JSON.stringify({action:'version'})+'\n'+JSON.stringify({action:'version'})+'\n',encoding:'utf8',windowsHide:true}).trim().split('\n').map(line=>JSON.parse(line));
+if(served.length!==2||!served.every(reply=>reply.ok&&reply.data.protocol===1))throw new Error('Desktop host serve check failed.');
 const files=['TalbyDesktopHost.cs','TalbyDesktopHost.exe','app.manifest'].map(name=>{const bytes=fs.readFileSync(path.join(dir,name));return {path:'native-host/'+name,bytes:bytes.length,sha256:crypto.createHash('sha256').update(bytes).digest('hex')};});
-const report={protocol:1,platform:'windows-x64',files};
+const report={protocol:1,platform:'windows-x64',serve:true,files};
 fs.writeFileSync(path.join(root,'src/desktop-host-manifest.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report));

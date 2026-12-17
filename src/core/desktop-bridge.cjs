@@ -1,6 +1,7 @@
 'use strict';
 const {EventEmitter}=require('node:events'),fs=require('node:fs/promises'),path=require('node:path'),crypto=require('node:crypto'),{spawn}=require('node:child_process');
 const manifest=require('../desktop-host-manifest.json');
+const {HelperServer}=require('./helper-server.cjs');
 const canManage=mode=>mode==='manage'||mode==='control';
 const text=(v,max)=>typeof v==='string'&&v.length>0&&v.length<=max&&!/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(v);
 function bounds(value){if(!value||!['x','y','width','height'].every(k=>Number.isSafeInteger(value[k]))||Math.abs(value.x)>1000000||Math.abs(value.y)>1000000||value.width<0||value.height<0||value.width>100000||value.height>100000)throw new Error('Windows returned invalid window geometry.');return {x:value.x,y:value.y,width:value.width,height:value.height};}
@@ -10,13 +11,41 @@ function cleanWindow(value){
 }
 class DesktopBridge extends EventEmitter {
   #grants=new Map();#candidates=new Map();#children=new Map();#busy=false;#generation=0;#scope=null;#nextIndex=1;#rememberedIndex=null;#focusRequest=null;
-  constructor({resources,scope,now=Date.now,timeout=5000,spawnProcess=spawn}){super();Object.assign(this,{resources,scope,now,timeout,spawnProcess});this.enabled=false;this.state='off';this.message='Window access is off.';this.expiry=setInterval(()=>{for(const grant of [...this.#grants.values()])if(grant.expiresAt<=this.now())this.#remove(grant);if(this.#focusRequest&&this.#focusRequest.expiresAt<=this.now()){const request=this.#focusRequest;this.#focusRequest=null;this.update();this.emit('focus-expired',{scope:this.#scope,id:request.id});}},1000);this.expiry.unref();this.monitor=setInterval(()=>{if(!this.enabled||!this.#grants.size||this.#busy||this.#children.size)return;const generation=this.#generation;this.#refresh().catch(()=>{if(generation===this.#generation&&this.enabled){this.state='error';this.message='Window status could not be refreshed. Check the connection or reconnect window access.';this.update();}});},5000);this.monitor.unref();}
+  constructor({resources,scope,now=Date.now,timeout=5000,spawnProcess=spawn,serve=manifest.serve===true}){super();Object.assign(this,{resources,scope,now,timeout,spawnProcess,serve});this.enabled=false;this.state='off';this.message='Window access is off.';this.expiry=setInterval(()=>{for(const grant of [...this.#grants.values()])if(grant.expiresAt<=this.now())this.#remove(grant);if(this.#focusRequest&&this.#focusRequest.expiresAt<=this.now()){const request=this.#focusRequest;this.#focusRequest=null;this.update();this.emit('focus-expired',{scope:this.#scope,id:request.id});}},1000);this.expiry.unref();this.monitor=setInterval(()=>{if(!this.enabled||!this.#grants.size||this.#busy||this.#children.size)return;const generation=this.#generation;this.#refresh().catch(()=>{if(generation===this.#generation&&this.enabled){this.state='error';this.message='Window status could not be refreshed. Check the connection or reconnect window access.';this.update();}});},5000);this.monitor.unref();}
   snapshot(){const valid=this.enabled&&this.#scope===this.scope(),request=this.#focusRequest,focusRequest=valid&&request&&request.expiresAt>this.now()&&this.#grants.has(request.grantId)?{id:request.id,index:request.index,expiresAt:request.expiresAt}:null;return {enabled:valid,state:valid?this.state:'off',message:valid?this.message:'Window access is off.',busy:this.#busy,focusRequest,windows:valid?[...this.#grants.values()].filter(g=>g.expiresAt>this.now()).map(g=>({id:g.id,index:g.index,title:g.window.title,app:g.window.app,bounds:{...g.window.bounds},mode:g.mode,expiresAt:g.expiresAt})):[]};}
   update(){this.emit('update',this.snapshot());}
   #assertEnabled(){if(!this.enabled||!this.scope()||this.#scope!==this.scope())throw new Error('Enable Window access in Access & extensions, then choose a window.');}
   #grant(index,manage=false,control=false){this.#assertEnabled();const grant=[...this.#grants.values()].find(g=>g.index===index&&g.expiresAt>this.now());if(!grant)throw new Error('Choose that window again in Access & extensions.');if(control&&grant.mode!=='control')throw new Error('This window doesn’t allow reading or using its controls. Choose “Read and use controls” for it in Access & extensions.');if(manage&&!canManage(grant.mode))throw new Error('This window allows geometry checks only. Allow focus & positioning before changing it.');return grant;}
   async #exclusive(work){if(this.#busy)throw new Error('A window operation is running. Wait for it or cancel it first.');this.#busy=true;this.update();try{return await work();}finally{this.#busy=false;this.update();}}
-  #call(packet,{signal,mutating=false,grantId=null}={}){
+  // A kept-running helper (--serve) answers in milliseconds instead of paying .NET and UI Automation
+  // start-up on every window action. Busy (a parallel release) or never started: answer one-shot.
+  // Same errors, same "may already have run" truth, same cancel-by-grant as the one-shot path.
+  async #call(packet,options={}){
+    const {signal,mutating=false,grantId=null}=options;signal?.throwIfAborted();
+    const server=this.serve?HelperServer.shared(path.join(this.resources,'native-host/TalbyDesktopHost.exe'),this.spawnProcess):null;
+    const control=new AbortController(),job={abort:()=>control.abort(),grantId},forward=()=>control.abort();let sent=false;
+    const pending=server?.request(packet,{timeout:this.timeout,signal:control.signal,started:()=>{sent=true;}});
+    if(pending){
+      const key=Symbol('served');this.#children.set(key,job);signal?.addEventListener('abort',forward,{once:true});
+      let result;
+      try{result=await pending;}
+      catch(error){
+        if(error.notStarted&&!error.cancelled){this.serve=false;return this.#oneShot(packet,options);}
+        const failure=error.cancelled?Object.assign(new Error('Window operation cancelled.'),{cancelled:true,notStarted:!sent}):/in time/.test(error.message)?new Error('Windows did not respond in time. The action was not retried.'):new Error('Windows returned an invalid window result.');
+        throw this.#uncertain(failure,mutating,sent);
+      }
+      finally{this.#children.delete(key);signal?.removeEventListener('abort',forward);}
+      return this.#settle(result,mutating);
+    }
+    return this.#oneShot(packet,options);
+  }
+  #uncertain(error,mutating,sent){if(mutating&&sent&&!error.notStarted){error.mayHaveRun=true;if(!/may already/.test(error.message))error.message+=' The window action may already have run. Check the window before trying again.';}return error;}
+  #settle(result,mutating){
+    if(result?.ok===true)return result.data;const e=result?.error;
+    if(!e||!text(e.message,300))throw this.#uncertain(new Error('Windows returned an invalid window result.'),mutating,true);
+    throw this.#uncertain(Object.assign(new Error(e.message),{notStarted:e.mayHaveRun!==true,...(text(e.code,40)&&/^[a-z_]+$/.test(e.code)?{code:e.code}:{}),...(e.mayHaveRun?{mayHaveRun:true}:{})}),mutating,true);
+  }
+  #oneShot(packet,{signal,mutating=false,grantId=null}={}){
     signal?.throwIfAborted();const binary=path.join(this.resources,'native-host/TalbyDesktopHost.exe');return new Promise((resolve,reject)=>{
       let child,done=false,sent=false,parts=[],size=0;
       const finish=(error,value)=>{if(done)return;done=true;clearTimeout(timer);signal?.removeEventListener('abort',abort);if(child)this.#children.delete(child);if(error){child?.kill();if(mutating&&sent&&!error.notStarted){error.mayHaveRun=true;if(!/may already/.test(error.message))error.message+=' The window action may already have run. Check the window before trying again.';}reject(error);}else resolve(value);};
@@ -54,6 +83,43 @@ class DesktopBridge extends EventEmitter {
   }
   refresh(){return this.#exclusive(()=>this.#refresh());}
   #matching(window){return [...this.#grants.values()].find(g=>g.expiresAt>this.now()&&['handle','pid','started','className'].every(k=>g.window[k]===window[k]));}
+  // "Click Save" in the app in front (no connected window needed, like Windows Voice Access).
+  // Returns {clicked, kind, window} or {choices:[{name,kind}], total} when several controls match.
+  async clickFront(name,{pick,talbyPid,signal}={}){
+    if(typeof name!=='string'||!name.trim()||name.length>80)throw Object.assign(new Error('Say the name of the button to click.'),{notStarted:true});
+    if(pick!==undefined&&!(Number.isInteger(pick)&&pick>=1&&pick<=9))throw Object.assign(new Error('Choose 1 to 9.'),{notStarted:true});
+    const data=await this.#call({action:'click-front',name:name.trim(),...(pick?{pick}:{}),...(talbyPid?{talbyPid}:{})},{signal,mutating:true});
+    const window=cleanWindow(data?.window);
+    if(Array.isArray(data?.choices)){const choices=data.choices.slice(0,9).filter(c=>text(c?.name,120)).map(c=>({name:c.name,kind:text(c.kind,40)?c.kind:'Control'}));return {window,choices,total:Number.isSafeInteger(data.total)?data.total:choices.length};}
+    if(!text(data?.clicked,120))throw new Error('Windows did not confirm the click.');
+    return {window,clicked:data.clicked,kind:text(data.kind,40)?data.kind:'Control',verified:data.verified===true,...(typeof data.state==='string'?{state:data.state.slice(0,20)}:{})};
+  }
+  // "Show numbers": clickable controls of the app in front with their screen rectangles (physical pixels).
+  async listFront({talbyPid,signal}={}){
+    const data=await this.#call({action:'list-front',...(talbyPid?{talbyPid}:{})},{signal});const window=cleanWindow(data?.window);
+    const items=(Array.isArray(data?.items)?data.items:[]).slice(0,99).filter(i=>text(i?.ref,200)&&/^-?\d{1,10}(?:\.-?\d{1,10}){0,15}$/.test(i.ref)).map(i=>{try{return {ref:i.ref,name:typeof i.name==='string'?i.name.slice(0,80):'',kind:text(i.kind,40)?i.kind:'Control',bounds:bounds(i.bounds)};}catch{return null;}}).filter(Boolean);
+    return {window,items};
+  }
+  // "What's this?": the UI element under the mouse pointer (x/y only for tests). Read-only; passwords are refused by the helper.
+  async pointElement({x,y}={},{signal}={}){
+    this.#assertEnabled();
+    const at=Number.isInteger(x)&&Number.isInteger(y)&&Math.abs(x)<100000&&Math.abs(y)<100000?{x,y}:{};
+    const data=await this.#call({action:'point',...at},{signal});
+    const e=data?.element||{},str=(v,n)=>typeof v==='string'?v.replace(/\s+/g,' ').trim().slice(0,n):'';
+    return {window:cleanWindow(data?.window),element:{name:str(e.name,600),kind:str(e.kind,40),value:str(e.value,1200),help:str(e.help,300),parent:str(e.parent,200)}};
+  }
+  // Dictation context: short visible texts of the window Talby is about to type into.
+  async contextFront(handle,{signal}={}){
+    if(!text(handle,16)||!/^[A-Fa-f0-9]+$/.test(handle))throw Object.assign(new Error('Invalid window.'),{notStarted:true});
+    const data=await this.#call({action:'context-front',handle},{signal});
+    return {window:cleanWindow(data?.window),texts:(Array.isArray(data?.texts)?data.texts:[]).slice(0,400).filter(t=>typeof t==='string'&&t.trim()&&t.length<=400)};
+  }
+  async clickRef(ref,handle,{signal}={}){
+    if(!text(ref,200)||!/^-?\d{1,10}(?:\.-?\d{1,10}){0,15}$/.test(ref)||!text(handle,16)||!/^[A-Fa-f0-9]+$/.test(handle))throw Object.assign(new Error('Say “show numbers” again.'),{notStarted:true});
+    const data=await this.#call({action:'click-front',ref,handle},{signal,mutating:true});
+    if(!text(data?.clicked,120))throw new Error('Windows did not confirm the click.');
+    return {window:cleanWindow(data?.window),clicked:data.clicked,kind:text(data.kind,40)?data.kind:'Control',verified:data.verified===true,...(typeof data.state==='string'?{state:data.state.slice(0,20)}:{})};
+  }
   async rememberForeground(signal){if(!this.enabled)return;const generation=this.#generation;try{const data=await this.#call({action:'foreground'},{signal}),window=cleanWindow(data?.window);if(generation===this.#generation&&this.enabled&&this.#scope===this.scope()&&window.pid!==process.pid)this.#rememberedIndex=this.#matching(window)?.index??null;}catch{if(generation===this.#generation)this.#rememberedIndex=null;}}
   async currentIndex(signal){this.#assertEnabled();const data=await this.#call({action:'foreground'},{signal}),window=cleanWindow(data?.window);this.#assertEnabled();const index=window.pid===process.pid?this.#rememberedIndex:this.#matching(window)?.index;if(!index)throw new Error('The current window is not connected. Choose it in Access & extensions, or use a connected window number.');this.#grant(index);return index;}
   async #operate(index,action,args,signal){
@@ -100,7 +166,7 @@ class DesktopBridge extends EventEmitter {
     if(result?.done!==true)throw Object.assign(new Error('Windows did not confirm the action.'),{mayHaveRun:true});
     return {index:grant.index,element,op,verified:result.verified===true,state:typeof result.state==='string'?result.state.slice(0,40):null};
   });}
-  dispose(){clearInterval(this.expiry);clearInterval(this.monitor);return this.resetContext();}
+  dispose(){clearInterval(this.expiry);clearInterval(this.monitor);return this.resetContext().finally(()=>{if(this.serve)HelperServer.shared(path.join(this.resources,'native-host/TalbyDesktopHost.exe'),this.spawnProcess).stop();});}
 }
 const MAX_ELEMENTS=150,READ_TTL_MS=120000,ACT_OPS=new Set(['click','toggle','select','expand','type']);
 const ROLE=/^[A-Za-z]{1,40}$/,REF=/^-?\d{1,10}(?:\.-?\d{1,10}){0,15}$/;

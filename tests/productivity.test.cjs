@@ -178,3 +178,14 @@ test('alarms, reminders and focus sessions in everyday words',()=>{
   assert.deepEqual(parseIntent('Focus mode for 1 hour'),{type:'timer',seconds:3600,label:'Focus session'});
   assert.notEqual(parseIntent('Focus for real').type,'timer');
 });
+
+test('"Move them to tomorrow" carries open tasks due today or earlier, and only those',()=>{
+  const {parseTaskCommand,runTask,validateProductivityStep}=require('../src/core/productivity.cjs');
+  const step=parseTaskCommand('Move them to tomorrow');assert.deepEqual(step,{type:'task',op:'carry'});
+  assert.deepEqual(validateProductivityStep(step),{type:'task',op:'carry'});
+  const c=Date.now();const tasks=[{id:'a',title:'A',done:false,due:'2026-12-08',createdAt:c},{id:'b',title:'B',done:false,due:'2026-12-20',createdAt:c},{id:'d',title:'D',done:true,due:'2026-12-08',createdAt:c}];
+  const r=runTask(step,{tasks,now:new Date('2026-12-09T20:00')});
+  assert.equal(r.tasks.find(t=>t.id==='a').due,'2026-12-10');assert.equal(r.tasks.find(t=>t.id==='b').due,'2026-12-20');assert.equal(r.tasks.find(t=>t.id==='d').due,'2026-12-08');
+  assert.match(r.message,/Undo/);
+  const none=runTask(step,{tasks:[tasks[1]],now:new Date('2026-12-09T20:00')});assert.equal(none.unchanged,true);
+});

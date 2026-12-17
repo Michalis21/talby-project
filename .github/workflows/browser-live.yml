@@ -58,6 +58,14 @@ jobs:
           key: talby-ai-${{ hashFiles('src/local-ai-manifest.json') }}
       - name: Download and verify the on-device AI (skipped when cached)
         run: node scripts/fetch-local-ai.cjs "$env:RUNNER_TEMP\talby-ai"
+      - name: Make sure signed Google Chrome is installed (some runner images briefly ship without it)
+        run: |
+          $paths = @("$env:ProgramFiles\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe")
+          if (-not ($paths | Where-Object { Test-Path $_ })) {
+            Write-Host 'Chrome missing on this runner image; installing the signed stable build.'
+            choco install googlechrome -y --no-progress --ignore-checksums
+            if (-not ($paths | Where-Object { Test-Path $_ })) { throw 'Google Chrome could not be installed on this runner.' }
+          }
       - name: Live browser actions with and without AI
         run: |
           $env:TALBY_AI_DIR = Join-Path $env:RUNNER_TEMP 'talby-ai'

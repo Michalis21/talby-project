@@ -127,6 +127,27 @@ async function main(){
   const snap=await page.waitForFunction(async()=>{const s=await window.talby?.snapshot();return s&&{version:s.version,chats:s.chats.length};},{},{timeout:30000}).then(h=>h.jsonValue());
   record('The updated app reports the newer version',snap.version===newVersion,snap);
   record('The conversation written before the update is still there',fs.readFileSync(store,'utf8').includes(marker),{chats:snap.chats});
+  // Something written by the newer version, for the rollback drill below.
+  const newerMarker=`newer note ${crypto.randomBytes(6).toString('hex')}`;
+  await page.evaluate(text=>window.talby.command(`Add task ${text}`),newerMarker).catch(e=>report.errors.push('Seeding in the newer version: '+e.message));
+  record('The newer version saves a conversation too',await until(()=>fs.readFileSync(store,'utf8').includes(newerMarker),20000));
+  await app.close().catch(()=>{});kill();await until(()=>!running(),15000);
+
+  // 6b. Rollback drill (RELEASE_AND_ROLLBACK_RUNBOOK.md, "Desktop: reinstall N-1"): the previous installer
+  // goes over the newer version in the same folder, and the older app still opens the person's data,
+  // including what the newer version wrote, because profile changes are additive.
+  started=Date.now();
+  const rollback=spawnSync(oldInstaller,['/S','/D='+installDir],{windowsHide:true,timeout:300000});
+  const rolledBack=await until(()=>appCode()===oldCode&&!running(),120000,1000);
+  report.timings.rollbackMs=rolledBack?Date.now()-started:null;
+  record('Rollback: the previous installer puts the older version back in the same folder',rollback.status===0&&rolledBack,{status:rollback.status,ms:report.timings.rollbackMs});
+  kill();await until(()=>!running(),15000);
+  app=await _electron.launch({executablePath:exe,timeout:60000});
+  page=await until(()=>app.windows().find(w=>w.url().endsWith('/index.html')),30000);
+  const back=await page.waitForFunction(async()=>{const s=await window.talby?.snapshot();return s&&{version:s.version,chats:s.chats.length};},{},{timeout:30000}).then(h=>h.jsonValue()).catch(e=>{report.errors.push('Rollback start: '+e.message);return null;});
+  record('Rollback: the older version starts and reports its own version',Boolean(back)&&back.version!==newVersion,back||undefined);
+  const kept=fs.readFileSync(store,'utf8');
+  record('Rollback: conversations from before and after the update are both kept',kept.includes(marker)&&kept.includes(newerMarker),{chats:back?.chats});
   await app.close().catch(()=>{});kill();await until(()=>!running(),15000);
 
   // 7. Clean up: uninstall, keep the data.
@@ -139,7 +160,7 @@ main().catch(error=>{report.errors.push(error.message);console.error(error);}).f
   kill();forgetTestCertificate();
   fs.writeFileSync(output,JSON.stringify(report,null,2)+'\n');
   const failed=report.checks.filter(c=>!c.passed);
-  const lines=[`## Automatic update from an older installed version: ${failed.length||report.errors.length?'FAIL':'PASS'}`,'',`${report.checks.length-failed.length}/${report.checks.length} checks passed · timings ${JSON.stringify(report.timings)}`,'',...report.checks.map(c=>`- ${c.passed?'✅':'❌'} ${c.name}${c.detail?` · \`${JSON.stringify(c.detail)}\``:''}`)];
+  const lines=[`## Automatic update from an older installed version, then rollback: ${failed.length||report.errors.length?'FAIL':'PASS'}`,'',`${report.checks.length-failed.length}/${report.checks.length} checks passed · timings ${JSON.stringify(report.timings)}`,'',...report.checks.map(c=>`- ${c.passed?'✅':'❌'} ${c.name}${c.detail?` · \`${JSON.stringify(c.detail)}\``:''}`)];
   if(report.errors.length)lines.push('','Errors:',...report.errors.map(e=>'- '+e));
   if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,lines.join('\n')+'\n');
   console.log(lines.join('\n'));

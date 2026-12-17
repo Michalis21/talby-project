@@ -6,7 +6,7 @@
 // the app to close normally, so it can still ask to save; Talby never forces it.
 const {apps}=require('./app-catalog.cjs');
 
-const OPS=Object.freeze(['focus','minimize','maximize','restore','close','list']);
+const OPS=Object.freeze(['focus','minimize','maximize','restore','close','list','pin','unpin']);
 const fold=v=>String(v).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim();
 // Spoken names for common apps that are not in the launch catalogue.
 const KNOWN=Object.freeze({
@@ -48,8 +48,15 @@ function parseWindowCommand(s){
   if((m=s.match(new RegExp(`^(?:minimi[sz]e|hide) (${THIS}|.+?)$|^(?:ελαχιστοποιησε|κρυψε) (${THIS}|.+?)$`))))return {type:'window',op:'minimize',...app(m[1]||m[2])};
   if((m=s.match(new RegExp(`^(?:maximi[sz]e|make (?:full ?screen|bigger)|full ?screen) (${THIS}|.+?)$|^(?:μεγιστοποιησε|μεγαλωσε) (${THIS}|.+?)$`))))return {type:'window',op:'maximize',...app(m[1]||m[2])};
   if((m=s.match(/^(?:restore|unminimi[sz]e|bring back|bring (.+?) back)(?: (.+))?$|^(?:επαναφερε|φερε πισω) (.+)$/))){const name=m[1]||m[2]||m[3];return {type:'window',op:'restore',...app(name)};}
+  // Always on top: "pin this window on top", "keep Notepad on top", "unpin this window".
+  if((m=s.match(new RegExp(`^(?:pin|keep|put|make|set) (${THIS}|.+?) (?:always )?(?:on top|above (?:everything|other windows|all windows))(?: of (?:everything|other windows))?$|^(?:pin) (${THIS})$|^(?:make|set) (${THIS}|.+?) always on top$`)))){const n=m[1]||m[2]||m[3];if(/\btabs?\b|taskbar|start menu/.test(n))return null;return {type:'window',op:'pin',...app(n)};}
+  if((m=s.match(new RegExp(`^(?:unpin|stop pinning) (${THIS})(?: from (?:the )?top)?$|^(?:unpin|stop pinning) (?!.*\\b(?:tab|taskbar|start)\\b)(.+?) from (?:the )?top$|^(?:don'?t keep|stop keeping) (${THIS}|.+?) on top$|^(?:make|set) (${THIS}|.+?) (?:not always on top|normal again)$`))))return {type:'window',op:'unpin',...app(m[1]||m[2]||m[3]||m[4])};
   // Side-by-side positioning belongs to the connected-window flow, which checks window access.
   if((m=s.match(new RegExp(`^(?:put|move|snap|dock) (?:${THIS}) (?:on |to )?(?:the )?(left|right)(?: side| half)?(?: of (?:the |my )?screen)?$|^(?:βαλε|μετακινησε) (?:${THIS}) (?:στα )?(αριστερα|δεξια)$`))))return {type:'desktop-position',index:'current',position:/left|αριστερα/.test(m[1]||m[2])?'left':'right'};
+  // "Close all Chrome windows", "kill Spotify", "force quit Word": Talby closes the app the normal way,
+  // so unsaved work still gets the app's own "Save?" prompt.
+  if((m=s.match(/^(?:close|quit|exit) all (?:the |my |of )?(?!tabs?\b)(.+?) windows$|^(?:kill|force (?:quit|close|stop)|end task(?: for| on)?|terminate) (?:the )?(.+?)(?: app| application| process| window)?$/))&&!/^(?:all|everything|it|that|this|(?:my )?(?:computer|pc|laptop)|windows|explorer|talby)$/.test((m[1]||m[2]).trim()))
+    return {type:'window',op:'close',...app((m[1]||m[2]).trim())};
   // "close Spotify" closes an app; "close that"/"close it" is too vague to guess.
   if((m=s.match(/^(?:close|quit|exit) (?:the )?(.+?)(?: app| application| window)?$|^(?:κλεισε) (?:το |τον |την )?(.+)$/))){
     const name=(m[1]||m[2]).trim();
@@ -70,7 +77,7 @@ function validateWindowStep(step){
   return {type:'window',op:step.op,target:'current'};
 }
 
-const VERB={focus:'Switched to',minimize:'Minimized',maximize:'Maximized',restore:'Restored'};
+const VERB={focus:'Switched to',minimize:'Minimized',maximize:'Maximized',restore:'Restored',pin:'Pinned',unpin:'Unpinned'};
 // Finds "this window": the app window the person was using, asked for only when an action
 // needs it. Talby is usually in front by then, so it takes the first app window below Talby
 // (Windows lists windows front to back). It is never asked for when Talby is summoned,
@@ -114,7 +121,7 @@ async function runWindowAction(action,{host,remembered,signal,talbyPid=process.p
     return {message:`Asked ${label} to close. It’s still open, probably asking you something, such as whether to save.`,kind:'window',evidence:{state:'handoff',method:'win32-window-state'}};
   }
   if(!data.verified)return {message:a.op==='focus'?`Windows didn’t let Talby bring ${label} to the front. Click it in the taskbar.`:`Asked Windows to ${a.op} ${label}, but couldn’t confirm it.`,kind:'window',evidence:{state:'handoff',method:'win32-window-state'}};
-  return {message:`${VERB[a.op]} ${label}.`,kind:'window',evidence:{state:'verified',method:'win32-window-state'}};
+  return {message:a.op==='pin'?`Pinned ${label} on top: it stays above other windows. Say “Unpin ${label==='the window'?'this window':label}” to stop.`:a.op==='unpin'?`${label[0].toUpperCase()+label.slice(1)} is no longer kept on top.`:`${VERB[a.op]} ${label}.`,kind:'window',evidence:{state:'verified',method:'win32-window-state'}};
 }
 
 module.exports={findUserWindow,OPS,parseWindowCommand,validateWindowStep,runWindowAction,processesFor,labelFor};

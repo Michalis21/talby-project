@@ -12,9 +12,9 @@ const maxHeight=()=>currentCard?232:160;
 const measure=document.createElement('div');measure.className='pill-measure';measure.setAttribute('aria-hidden','true');document.body.append(measure);
 const words={
   en:{typeDraft:app=>app?'Type into '+app:'Type it in',typedDraft:'Typing…',dictation:'Dictation',copyDictation:'Copy last dictation',copyOriginal:'Copy original',rewritten:'Rewritten',copiedDictation:'Copied',ready:'Ready for “Hey Talby”',readyNoWake:'Talby is ready',paused:'Microphone paused',listening:'Listening',thinking:'Thinking',transcribing:'Understanding',working:'Working',answer:'Talby',approval:'Approval needed',question:'Your turn',review:'Check what I heard',error:'Something needs attention',speak:'Speak to Talby',finish:'Finish recording',cancel:'Cancel task',dismiss:'Dismiss Talby',handoff:'Continue in Talby ↗',reviewMain:'Review in Talby',plan:'Review the plan',choose:'Choose windows',resume:'Resume question',retry:'Speak again',window:'Bring window forward',interrupted:'Response interrupted'},
-  el:{typeDraft:app=>app?'Πληκτρολόγηση στο '+app:'Πληκτρολόγησέ το',typedDraft:'Πληκτρολόγηση…',dictation:'Υπαγόρευση',copyDictation:'Αντιγραφή τελευταίας υπαγόρευσης',copyOriginal:'Αντιγραφή αρχικού',rewritten:'Ξαναγράφτηκε',copiedDictation:'Αντιγράφηκε',ready:'Έτοιμο για «Hey Talby»',readyNoWake:'Το Talby είναι έτοιμο',paused:'Μικρόφωνο σε παύση',listening:'Σε ακούω',thinking:'Σκέφτομαι',transcribing:'Καταλαβαίνω',working:'Εκτέλεση',answer:'Talby',approval:'Χρειάζεται έγκριση',question:'Η σειρά σου',review:'Έλεγξε τι άκουσα',error:'Χρειάζεται προσοχή',speak:'Μίλησε στο Talby',finish:'Ολοκλήρωση εγγραφής',cancel:'Ακύρωση εργασίας',dismiss:'Κλείσιμο του pill',handoff:'Συνέχεια στο Talby ↗',reviewMain:'Έλεγχος στο Talby',plan:'Έλεγξε το σχέδιο',choose:'Επιλογή παραθύρων',resume:'Συνέχεια ερώτησης',retry:'Μίλησε ξανά',window:'Bring window forward',interrupted:'Η απάντηση διακόπηκε'}
 };
-const copy=()=>words[currentState?.settings?.interfaceLanguage==='el'?'el':'en'];
+// English is the only published interface language; add a table here to localise.
+const copy=()=>words.en;
 function report(error,resize=true){$('pill-label').textContent=error?.message||String(error);pillEl.dataset.mode='error';pillEl.dataset.state='error';setLevel(0);if(resize)scheduleSize();}
 function main(){return window.talby.show().catch(report);}
 function renderInline(text){
@@ -45,12 +45,16 @@ function writeResponse(text,meta){
   $('pill-response').dataset.revealing=String(!meta.complete);
   $('pill-response').dataset.generating=String(meta.generating);
 }
+const live=window.TalbyLive.create({host:$('pill-live'),words:$('pill-live-words'),chip:$('pill-chip'),ring:$('pill-ring'),reduced:()=>calm()||document.hidden});
+const liveShown=()=>!$('pill-live').hidden;
 const reveal=presenter.createReveal({write:writeResponse,schedule:fn=>requestAnimationFrame(fn),cancel:cancelAnimationFrame,now:()=>performance.now(),reduced:()=>calm()||document.hidden,onSettled:()=>{scheduleSize();acknowledge();}});
 const morph=window.TalbyPillMorph.create({element:pillEl,surface:$('pill-surface'),mascot:$('pill-open'),content:document.querySelector('.pill-content'),requestView:value=>window.talby.pillView?window.talby.pillView(value):Promise.resolve(value),zoom:zoomFactor,reduced:calm,onSettled:()=>{if(currentState&&!disposed)render(currentState);}});
 function desiredWidth(view){
   if(view.compact)return currentMini?Math.max(92,Math.ceil(46+$('pill-mini').getBoundingClientRect().width+30)):92;
   // A card sets its own comfortable width; long or list-like results take the full width.
   if(currentCard)return ['timer','writing','steps','answer','done','define'].includes(currentCard.type)&&(view.text||'').length<60?300:364;
+  // Live words: the pill widens smoothly with what was said, then the oldest words fade at the left.
+  if(view.live&&liveShown())return Math.min(364,Math.max(224,Math.ceil(live.width()/zoomFactor())+104));
   return !view.text?224:view.text.length<42?280:364;
 }
 function scheduleSize(){
@@ -62,7 +66,7 @@ function scheduleSize(){
     const width=Math.min(364,Math.ceil(desiredWidth(currentView)*(currentView.compact?scale:1)));measure.style.width=Math.max(30,width/scale-92)+'px';measure.replaceChildren(renderInline(plannedText));
     const textHeight=plannedText?measure.getBoundingClientRect().height+3:0;
     const contextHeight=$('pill-context').hidden?0:$('pill-context').getBoundingClientRect().height+5;
-    const reserved=Math.max(38,14+document.querySelector('.pill-status').getBoundingClientRect().height+glanceHeight()+textHeight+(plannedHandoff&&(currentView.mode!=='responding'||!plannedText||currentView.response?.status==='interrupted')?32:0)+contextHeight);
+    const reserved=Math.max(38,14+document.querySelector('.pill-status').getBoundingClientRect().height+glanceHeight()+textHeight+(liveShown()?22:0)+(plannedHandoff&&(currentView.mode!=='responding'||!plannedText||currentView.response?.status==='interrupted')?32:0)+contextHeight);
     const height=currentView.compact?Math.ceil(44*scale):Math.min(maxHeight(),Math.max(56,Math.ceil((Math.max(rect.height,reserved)*scale+12)/4)*4));
     const value={mode:currentView.mode,width,height},key=JSON.stringify(value);
     if(key!==lastSize){
@@ -106,7 +110,7 @@ function render(state){
     userReduced=nextReduced;document.documentElement.dataset.motion=userReduced?'reduce':'system';
     if(calm()){reveal.flush();morph.finish();}
   }
-  const view=currentView,t=copy();document.documentElement.lang=state.settings?.interfaceLanguage||'en';
+  const view=currentView,t=copy();document.documentElement.lang='en';
   // The glance card is laid out first so the words below it are fitted to the space that is left.
   const now=Date.now();
   currentCard=window.TalbyGlance.derive(state,view,now);currentMini=view.compact?window.TalbyGlance.mini(state,now):null;
@@ -117,12 +121,12 @@ function render(state){
   if(state.interaction?.dismissed===false)pillEl.classList.remove('closing');
   pillEl.dataset.mode=view.mode;pillEl.dataset.compact=String(view.compact);
   const visual=view.mode==='working'?'executing':view.mode==='approval'||view.mode==='review'?'waiting':view.mode==='responding'?'idle':view.mode==='listening'?'listening':view.mode==='thinking'?'thinking':view.mode==='error'?'error':'idle';
-  pillEl.dataset.state=visual;$('pill-mascot').dataset.state=visual;$('pill-mascot').dataset.action=state.activity||'idle';
+  pillEl.dataset.state=visual;$('pill-mascot').dataset.state=visual;$('pill-mascot').dataset.action=state.activity||'idle';window.TalbyMotion?.observe?.(state,visual);
   let label=view.fromDictation&&['listening','working'].includes(view.mode)?t.dictation:view.preview?t.review:view.focus||view.browserApproval||view.policyApproval?t.approval:view.pending?t.question:view.planReview&&view.mode==='approval'?t.plan:view.mode==='listening'?t.listening:view.mode==='thinking'?(view.phase==='transcribing'?t.transcribing:t.thinking):view.mode==='working'?t.working:view.mode==='error'?t.error:view.text?t.answer:state.settings?.voiceEnabled===false?t.paused:state.settings?.wakeWordEnabled===false?t.readyNoWake:t.ready;
   if(view.rewriteDone)label=t.rewritten;
   const step=state.interaction?.task?.step;
   pillEl.dataset.progress=view.mode==='working'&&step?.total>1?String(Math.min(1,(step.current-.5)/step.total)):'';
-  if(view.mode==='working'&&step?.total>1)label=state.settings?.interfaceLanguage==='el'?`Βήμα ${step.current} από ${step.total}`:`Step ${step.current} of ${step.total}`;
+  if(view.mode==='working'&&step?.total>1)label=`Step ${step.current} of ${step.total}`;
   if(!view.text&&state.mic?.state&&state.mic.state!=='ready'&&view.mode==='idle')label=state.mic.message||t.paused;
   $('pill-label').textContent=label;$('pill-label').title=state.voice?.notice||label;
   // Live words show while the person speaks; only an earlier answer is hidden during a capture.
@@ -130,7 +134,9 @@ function render(state){
   // Live words change several times a second: mark them, and keep screen readers from announcing each one.
   $('pill-history').dataset.live=String(!!view.live);$('pill-history').setAttribute('aria-busy',String(!!view.live));
   // A card that already shows the list or the sources keeps only its lead sentence as words.
-  const text=suppressPrevious?'':currentCard?.caption!==undefined&&view.mode==='responding'?currentCard.caption:view.text;
+  // Live words have their own line (word by word, with the understood chip); the answer area stays empty meanwhile.
+  live.update(view.live?state.voice.live:null);
+  const text=suppressPrevious||view.live?'':currentCard?.caption!==undefined&&view.mode==='responding'?currentCard.caption:view.text;
   // Context is laid out before fitting the current text. This matters at large
   // text zoom: two review controls must not consume the excerpt's space later.
   const isQuestion=!!view.pending&&!view.preview,isReview=!!view.preview;
@@ -192,6 +198,8 @@ async function speak(){
   catch(error){report(error);}
 }
 $('pill-open').onclick=speak;
+// Tapping the live words sends the request now instead of waiting out the pause.
+$('pill-live').onclick=()=>{if(currentView?.phase==='capturing')window.talby.voiceStop().catch(report);};
 $('pill-close').onclick=()=>currentView?.planReview&&currentView.mode==='approval'&&!currentView.pending&&typeof window.talby.plan==='function'?window.talby.plan({id:currentView.planReview.id,action:'cancel'}).catch(report):currentView?.canCancel?window.talby.cancel().catch(report):dismiss();
 $('pill-handoff').onclick=main;$('pill-glance').onclick=main;$('pill-glance').addEventListener('keydown',event=>{if(event.key==='Enter'&&event.target===$('pill-glance')){event.preventDefault();main();}});$('pill-question').onclick=main;
 $('pill-history').onclick=event=>{const link=event.target.closest('a[data-external]');if(link){event.preventDefault();event.stopPropagation();const url=presenter.safeLink(link.href);if(url)(window.talby.openLink?window.talby.openLink(url):window.talby.show()).catch(report);}else main();};
@@ -201,7 +209,21 @@ $('pill-connect-windows').onclick=()=>window.talby.connectWindows().catch(report
 $('pill-review-main').onclick=()=>{if(currentView?.preview||currentView?.browserApproval||currentView?.policyApproval)(window.talby.reviewApproval?.(currentView.preview?'voice':undefined)||window.talby.show()).catch(report);else main();};$('pill-retry').onclick=speak;$('pill-type-draft').onclick=async()=>{const button=$('pill-type-draft'),t=copy();if(button.disabled||typeof window.talby.dictation!=='function')return;button.disabled=true;button.textContent=t.typedDraft;try{await window.talby.dictation({action:'insert-draft'});}catch(error){button.disabled=false;report(error);}};$('pill-copy-dictation').onclick=async()=>{const button=$('pill-copy-dictation'),t=copy();if(button.disabled||typeof window.talby.dictation!=='function')return;button.disabled=true;try{await window.talby.dictation({action:button.dataset.copy==='original'?'copy-original':'copy-last'});button.textContent=t.copiedDictation;}catch(error){button.disabled=false;report(error);}};
 $('pill-resume-question').onclick=()=>window.talby.clarificationResume().catch(report);
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!event.isComposing&&!event.repeat){event.preventDefault();dismiss();}});
-const unsubscribe=window.talby.subscribe(render);
+// Fast path for live words: a preview arrives several times a second while the person speaks. When nothing
+// but the live words changed, only the word line and the size are updated, not the whole pill.
+let lastShape='';
+function shapeOf(state){
+  const voice=state.voice||{};const last=state.messages?.at?.(-1);
+  return JSON.stringify([state.active,state.state,state.message,state.requestPending,state.activity,voice.phase,voice.preview?.id||null,voice.notice||null,voice.queued,!!voice.live,state.interaction,state.mic?.state,state.mic?.message,state.settings,state.messages?.length,last?.id,last?.status,last?.revision,state.timers?.length,state.plan?.state,state.desktop?.focusRequest?.id||null,state.dictation?.active]);
+}
+function onState(state){
+  const shape=shapeOf(state);
+  if(currentState&&currentView?.live&&state.voice?.live&&shape===lastShape&&!document.hidden){
+    currentState=state;live.update(state.voice.live);window.TalbyMotion?.observe?.(state,'listening');scheduleSize();return;
+  }
+  lastShape=shape;render(state);
+}
+const unsubscribe=window.talby.subscribe(onState);
 const unsubscribeLevel=window.talby.subscribeLevel?.(setLevel);
 const unsubscribeMessage=window.talby.subscribeMessage?.(patch=>{
   if(!currentState||patch.conversationId!==currentState.active)return;
@@ -209,7 +231,7 @@ const unsubscribeMessage=window.talby.subscribeMessage?.(patch=>{
   if(!message||message.status!=='streaming'||!Number.isSafeInteger(patch.revision)||patch.revision<=(message.revision||0))return;
   Object.assign(message,patch);render(currentState);
 });
-window.talby.snapshot().then(render).catch(report);
+window.talby.snapshot().then(onState).catch(report);
 function visibility(){document.body.classList.toggle('page-hidden',document.hidden);if(document.hidden){reveal.flush();morph.finish();clearTimeout(sizeTimer);sizeTimer=null;setLevel(0);glance.pause();}else{pillEl.classList.remove('closing');if(currentState)render(currentState);}}
 document.addEventListener('visibilitychange',visibility);
 const onReduced=()=>{if(calm()){reveal.flush();morph.finish();}setLevel(currentState?.mic?.level);};reduced.addEventListener('change',onReduced);
@@ -222,5 +244,5 @@ let densityQuery=null;
 const densityChanged=()=>{densityQuery?.removeEventListener('change',densityChanged);densityQuery=matchMedia('(resolution: '+devicePixelRatio+'dppx)');densityQuery.addEventListener('change',densityChanged);onResize();};
 densityChanged();
 pillEl.addEventListener('mouseenter',()=>window.talby.pointer?.(true).catch(report));pillEl.addEventListener('mouseleave',()=>window.talby.pointer?.(false).catch(report));
-addEventListener('pagehide',()=>{disposed=true;glance.dispose();clearTimeout(sizeTimer);clearTimeout(waveDecay);morph.dispose();reveal.dispose();observer.disconnect();densityQuery?.removeEventListener('change',densityChanged);removeEventListener('resize',onResize);window.visualViewport?.removeEventListener('resize',onResize);unsubscribe?.();unsubscribeLevel?.();unsubscribeMessage?.();reduced.removeEventListener('change',onReduced);document.removeEventListener('visibilitychange',visibility);},{once:true});
+addEventListener('pagehide',()=>{disposed=true;glance.dispose();live.clear();clearTimeout(sizeTimer);clearTimeout(waveDecay);morph.dispose();reveal.dispose();observer.disconnect();densityQuery?.removeEventListener('change',densityChanged);removeEventListener('resize',onResize);window.visualViewport?.removeEventListener('resize',onResize);unsubscribe?.();unsubscribeLevel?.();unsubscribeMessage?.();reduced.removeEventListener('change',onReduced);document.removeEventListener('visibilitychange',visibility);},{once:true});
 

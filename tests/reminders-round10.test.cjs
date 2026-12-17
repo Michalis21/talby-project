@@ -27,7 +27,7 @@ test('hourly reminders ring at their minute, only from 08:00 to 22:00',()=>{
 
 test('a part of the day becomes a stated time; "set a reminder for" works; tomorrow just after midnight',()=>{
   const evening=new Date(2026,10,29,22,0);
-  assert.equal(parseClockReminder('remind me tomorrow morning to call the bank',evening).label,'call the bank (09:00)');
+  assert.equal(parseClockReminder('remind me tomorrow morning to call the bank',evening).label,'call the bank (tomorrow 09:00)');
   assert.equal(parseClockReminder('remind me to take my pills tonight',new Date(2026,10,29,10,0)).label,'take my pills (20:00)');
   assert.equal(parseClockReminder('remind me in the evening to call mom',new Date(2026,10,29,10,0)).label,'call mom (19:00)');
   assert.equal(parseClockReminder('remind me tomorrow at 9 to call',new Date(2026,10,30,0,30)).seconds,8.5*3600);

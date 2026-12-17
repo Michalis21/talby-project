@@ -65,3 +65,10 @@ test('a reviewed Write draft shows the draft with one Type it in action, and onl
   assert.equal(project({...base,messages:[base.messages[0],{...draft,status:'streaming'}]}).draftReady,false);
   assert.equal(project({...base,dictation:{active:true,draft:{app:'Outlook',messageId:'d1'}},state:'listening'}).draftReady,false);
 });
+test('a revised live tail keeps the words that still match instead of retyping from the start',()=>{
+  const c=clock();c.reveal.set('live:1','Open Spotify and play some',{complete:false});c.drain();
+  c.reveal.set('live:1','Open Spotify and play some jazz',{complete:false});c.tick();
+  const writesBefore=c.writes.length;c.reveal.set('live:1','Open Spotify and play smooth jazz',{complete:false});c.tick();
+  for(const w of c.writes.slice(writesBefore))assert.ok(w.text.startsWith('Open Spotify and play s'),`retyped from the start: ${w.text}`);
+  c.drain();assert.equal(c.writes.at(-1).text,'Open Spotify and play smooth jazz');
+});

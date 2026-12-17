@@ -1,0 +1,20 @@
+{
+  "_note": "Words the live preview may hold when the speaker pauses, labelled by what the speaker meant: 'done' (the command is finished) or 'more' (the speaker is mid-sentence). Written by hand from Talby's command catalogue and common speech patterns; not recorded.",
+  "done": [
+    "open Spotify", "open spotify and chrome", "launch Visual Studio Code", "set a timer for 5 minutes", "set a timer for twenty minutes", "a 10 minute timer",
+    "remind me in 10 minutes to drink water", "volume up", "turn the volume down", "mute", "set volume to 30", "volume 40%", "next song", "pause the music", "play",
+    "take a screenshot", "lock my computer", "what's the weather", "what's the weather in Athens", "what's the weather in New York tomorrow", "what time is it",
+    "what time is it in Tokyo", "cancel", "never mind", "stop listening", "cancel all timers", "minimize chrome", "maximize the window", "close Discord",
+    "what's the date today", "show my timers", "show my notes", "read it aloud", "repeat that", "open downloads", "open the recycle bin", "show me the desktop",
+    "start a stopwatch", "stop the stopwatch", "what's playing", "skip this song", "add 5 minutes to the timer", "open github.com",
+    "άνοιξε το Spotify", "χρονόμετρο για πέντε λεπτά", "δυνάμωσε", "επόμενο τραγούδι"
+  ],
+  "more": [
+    "open Spotify and", "open", "set a timer for", "set a timer for five", "remind me", "remind me to", "remind me at", "remind me in 10 minutes to",
+    "turn the volume", "set volume to", "search for", "email Nikos about", "write a message to", "what's the weather in", "um", "so I was thinking",
+    "can you", "could you please", "I want to", "play some", "tell me about", "summarize the", "reply to this email saying", "create a folder called",
+    "save a note that says", "open the file named", "what time is it in", "translate this into", "rewrite this paragraph so it", "explain the",
+    "set an alarm for", "move the window to the", "if it rains tomorrow", "when I get home", "and then", "find files about",
+    "άνοιξε το", "βάλε χρονόμετρο για", "θέλω να"
+  ]
+}

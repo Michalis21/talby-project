@@ -21,6 +21,7 @@ function preferenceCommand(text){
   match=s.match(/^remember (?:that )?i prefer answers in (greek|english)$/);if(match)return {key:'language',value:match[1]==='greek'?'el':'en'};
   return null;
 }
+const transfer=require('./memory-transfer.cjs');const MAX_FACTS=80;
 function fresh(id){return {schema:1,scope:id,enabled:false,preferences:{responseLength:'concise',language:'auto'},changes:[],shortcuts:[],events:[],rejected:[]};}
 function validate(data,id){
   if(data?.onboarding)onboarding.validate(data.onboarding);
@@ -28,6 +29,7 @@ function validate(data,id){
   for(const [key,values] of Object.entries(OPTIONS))if(!values.includes(data.preferences?.[key]))throw new Error('Invalid personal preference.');
   if(data.shortcuts.length>20||data.events.length>120||data.changes.length>20)throw new Error('Personal memory exceeds its storage limits.');
   for(const item of data.shortcuts){validName(item.name);safeSteps(item.steps);if(typeof item.id!=='string'||!Number.isInteger(item.version)||!Array.isArray(item.history)||item.history.length>5)throw new Error('Invalid saved Quicker Action.');for(const version of item.history)safeSteps(version.steps);}
+  if(data.facts!==undefined){if(!Array.isArray(data.facts)||data.facts.length>MAX_FACTS)throw new Error('Personal memory exceeds its storage limits.');for(const f of data.facts)if(typeof f?.id!=='string'||!transfer.CATEGORIES.includes(f.category)||typeof f.text!=='string'||!f.text||f.text.length>transfer.MAX_FACT||!Number.isFinite(f.at))throw new Error('Invalid saved memory.');}
   for(const event of data.events)if(typeof event.id!=='string'||!Number.isFinite(event.at)||typeof event.session!=='string'||!Number.isFinite(event.durationMs)||!['success','failed','cancelled','answered'].includes(event.outcome))throw new Error('Invalid learning event.');
   return data;
 }
@@ -43,28 +45,33 @@ class PersonalMemory{
     const known=new Set(data.shortcuts.map(s=>signature(s.steps))),rejected=new Set(data.rejected.filter(r=>r.at>=this.now()-90*DAY).map(r=>r.id));
     const candidates=[...groups.values()].filter(g=>g.count>=3&&g.sessions.size>=2&&!known.has(g.id)&&!rejected.has(g.id)).slice(0,6).map(g=>({id:g.id,steps:copy(g.steps),count:g.count,sessions:g.sessions.size,reason:`Completed ${g.count} times across ${g.sessions.size} app sessions. Suggested only; never runs automatically.`}));
     const shortcuts=data.shortcuts.map(item=>{const runs=events.filter(e=>e.shortcutId===item.id),successes=runs.filter(e=>e.outcome==='success').length;return {...copy(item),runs:runs.length,successes,rank:(successes+1)/(runs.length+2)};}).sort((a,b)=>b.rank-a.rank||b.runs-a.runs);
-    const toolRuns=events.filter(e=>e.kind!=='ai');return {ready:true,profileId:data.scope,onboarding:copy(data.onboarding||onboarding.initial()),enabled:data.enabled,preferences:{...copy(data.preferences),...(data.onboarding?{interactionStyle:data.onboarding.style,goals:copy(data.onboarding.goals)}:{})},changes:copy(data.changes),shortcuts,candidates,events:copy(events.slice(-20).reverse()),metrics:{recorded:events.length,toolRuns:toolRuns.length,verified:toolRuns.filter(e=>e.outcome==='success').length,failed:events.filter(e=>e.outcome==='failed').length,explicitFeedback:events.filter(e=>e.feedback).length},retentionDays:30};
+    const toolRuns=events.filter(e=>e.kind!=='ai');return {ready:true,profileId:data.scope,facts:copy(data.facts||[]),onboarding:copy(data.onboarding||onboarding.initial()),enabled:data.enabled,preferences:{...copy(data.preferences),...(data.onboarding?{interactionStyle:data.onboarding.style,goals:copy(data.onboarding.goals)}:{})},changes:copy(data.changes),shortcuts,candidates,events:copy(events.slice(-20).reverse()),metrics:{recorded:events.length,toolRuns:toolRuns.length,verified:toolRuns.filter(e=>e.outcome==='success').length,failed:events.filter(e=>e.outcome==='failed').length,explicitFeedback:events.filter(e=>e.feedback).length},retentionDays:30};
   }
   transferItem(line){
-    const item=require('./memory-transfer.cjs').parseLine(line);
+    const item=transfer.parseLine(line);
     if(item?.commands){validName(item.name);compile(item.commands);}
     return item;
   }
-  reviewTransfer(scope,{profileId,text}){
+  async reviewTransfer(scope,{profileId,text}){
     if(profileId!==scopeId(scope))throw new Error('Your profile changed. Reopen personal memory.');
-    if(typeof text!=='string'||text.length>8000)throw new Error('Paste a reply up to 8,000 characters.');
-    const items=[],seen=new Set();let skipped=0;
-    for(const line of text.split(/\r?\n/).map(s=>s.trim()).filter(s=>s && !s.startsWith('```'))){
-      let item;try{item=this.transferItem(line);}catch{item=null;}
-      if(!item||seen.has(item.label.toLowerCase())){skipped++;continue;}
-      seen.add(item.label.toLowerCase());items.push({...item,line});
-    }
-    return {items,skipped};
+    if(typeof text!=='string'||text.length>16000)throw new Error('Paste a reply up to 16,000 characters.');
+    const existing=(await this.read(scope)).facts||[];
+    const {items,skipped}=transfer.parseReply(text,existing);
+    const valid=items.filter(item=>{if(!item.commands)return true;try{validName(item.name);compile(item.commands);return true;}catch{skipped.unsupported++;return false;}});
+    return {items:valid,skipped:skipped.sensitive+skipped.duplicate+skipped.unsupported,skippedBy:skipped};
   }
-  async saveTransfer(scope,{profileId,line}){
+  async saveFact(scope,{category,text}){
+    const item=transfer.parseLine(`${category} | ${typeof text==='string'?text:''}`);
+    if(!item?.fact)throw new Error(item?.skip?'That looks like private information, so Talby won’t store it.':'Write a short fact, up to 200 characters.');
+    await this.change(scope,data=>{data.facts=data.facts||[];if(data.facts.some(f=>transfer.similar(f.text,item.text)))return;if(data.facts.length>=MAX_FACTS)throw new Error('Memory is full. Remove a few saved facts first.');data.facts.push({id:crypto.randomUUID(),category:item.category,text:item.text,at:this.now()});});
+  }
+  async removeFact(scope,id){await this.change(scope,data=>{data.facts=(data.facts||[]).filter(f=>f.id!==id);});}
+  async saveTransfer(scope,{profileId,line,text:edited}){
     if(profileId!==scopeId(scope))throw new Error('Your profile changed. Reopen personal memory.');
     const item=this.transferItem(line);
+    if(item?.skip)throw new Error('That looks like private information, so Talby won’t store it.');
     if(!item)throw new Error('This entry is unsupported.');
+    if(item.fact)return this.saveFact(scope,{category:item.category,text:edited??item.text});
     if(item.key)return this.setPreference(scope,item.key,item.value);
     return this.saveShortcut(scope,item);
   }

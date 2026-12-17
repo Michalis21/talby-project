@@ -20,6 +20,10 @@ function findLeftovers(root=PACKAGE_ROOT,{sources=SOURCES,limit=50}={}){
         const p=path.join(dir,name),rel=path.relative(root,p);
         if(isLink(p)){found.push({path:rel,why:'link'});continue;}
         let st;try{st=fs.lstatSync(p);}catch{continue;}
+        // Licence guard (LEGAL_AND_LICENSING_REGISTER.md): PyAV's wheel bundles GPL FFmpeg codecs, and
+        // openWakeWord/Piper assets carry non-commercial or unchecked licences. None of them may ship.
+        if(/openwakeword|^piper(?:[-_.]|$)/i.test(name)){found.push({path:rel,why:'asset with an unchecked or non-commercial licence'});continue;}
+        if(st.isDirectory()&&(name==='av.libs'||(name==='av'&&path.basename(dir).toLowerCase()==='site-packages'))){found.push({path:rel,why:'PyAV with GPL codecs (excluded by package-voice.py)'});continue;}
         if(!st.isDirectory()){if(name===MARKER)found.push({path:rel,why:'test temp marker'});continue;}
         if(name.toLowerCase()==='tmp'&&path.basename(dir).toLowerCase()==='work'){found.push({path:rel,why:'work\\tmp folder'});continue;}
         if(/^talby-[a-z0-9-]+-[A-Za-z0-9]{6}$/.test(name)&&fs.existsSync(path.join(p,MARKER))){found.push({path:rel,why:'test temp folder'});continue;}

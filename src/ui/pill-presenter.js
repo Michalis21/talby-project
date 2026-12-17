@@ -56,8 +56,13 @@
     return {
       set(nextKey,text,options={}){
         if(disposed)return;const value=String(text||''),old=target.join('');complete=options.complete!==false;
-        if(nextKey!==key||!value.startsWith(old)){stop();key=nextKey;shown=0;last=0;}
-        target=graphemes(value);
+        const next=graphemes(value);
+        if(nextKey!==key){stop();key=nextKey;shown=0;last=0;}
+        else if(!value.startsWith(old)){
+          // Live words revised their tail: keep what still matches on screen and retype only the change.
+          let same=0;while(same<Math.min(shown,next.length)&&target[same]===next[same])same++;shown=same;
+        }
+        target=next;
         if(reduced()||options.immediate){stop();shown=target.length;paint();onSettled();return;}
         if(shown===0&&target.length){shown=Math.min(target.length,14);paint();}
         if(shown<target.length){deadline=now()+(complete?140:110);if(frame===null)frame=schedule(tick);}else{paint();onSettled();}

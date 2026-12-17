@@ -288,7 +288,8 @@ body.pill-page .desktop-pill:has(.pill-history[data-live="true"]:not([hidden])) 
 @keyframes tide-swell { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.14); } }
 @keyframes tide-land { 0% { opacity: 0; transform: translateX(-50%) scale(.3, .3); } 15% { opacity: .8; } 100% { opacity: 0; transform: translateX(-50%) scale(1.2, 1.5); } }
 :root body.nocturne-app #talby-onboarding talby-awakening::after {
-  content: ""; position: absolute; left: 46%; bottom: -2%; width: 60%; height: 16%;
+  /* top:auto: an earlier layer gives this pseudo-element inset:0, which pinned the landing ripple above the head. */
+  content: ""; position: absolute; top: auto; right: auto; left: 46%; bottom: -2%; width: 60%; height: 16%;
   border: 1.5px solid rgb(11 125 110 / .5); border-radius: 50%; opacity: 0; pointer-events: none;
   transform: translateX(-50%);
 }

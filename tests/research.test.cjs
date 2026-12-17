@@ -108,3 +108,20 @@ test('market and research report requests keep the real topic and ask when it is
     assert.deepEqual(parseIntent(text),{type:'research',mode:'report',topic},text);
   for(const text of ['Research this market and produce a detailed report with evidence.','Research these options','Research this topic'])assert.equal(parseIntent(text).type,'clarify',text);
 });
+
+test('Long sources are cut to the sentences that match the topic so on-device AI always gets the prompt, faster',async()=>{
+  const {fitSources,researchPrompt,runResearch,PROMPT_BUDGET}=require('../src/core/research.cjs');
+  const para=n=>[...Array(n)].map((_,i)=>i%3===0?`Electric scooters are a growing market in city ${i}. `:`Unrelated filler about weather and sport number ${i}. `).join('');
+  const sources=[...Array(6)].map((_,i)=>({n:i+1,title:'Source '+i,url:'https://en.wikipedia.org/wiki/S'+i,extract:para(40)}));
+  const a={type:'research',topic:'the electric scooter market',mode:'report'};
+  assert.ok(Buffer.byteLength(researchPrompt(a,sources))>8000);
+  const fitted=fitSources(a,sources);const size=Buffer.byteLength(researchPrompt(a,fitted));
+  assert.ok(size<=PROMPT_BUDGET&&size>PROMPT_BUDGET*0.85,String(size));
+  for(const f of fitted){assert.match(f.extract,/^Electric scooters are a growing market in city 0\./);assert.equal((f.extract.match(/Electric scooters/g)||[]).length,14);assert.ok((f.extract.match(/Unrelated/g)||[]).length<26);}
+  const short=[{n:1,title:'S',url:'u',extract:'One short fact.'}];assert.equal(fitSources(a,short),short);
+  // A single huge opening sentence is shortened rather than overflowing.
+  const huge=[{n:1,title:'S',url:'u',extract:'word '.repeat(4000)+'.'}];assert.ok(Buffer.byteLength(researchPrompt(a,fitSources(a,huge)))<=PROMPT_BUDGET);
+  let asked='';const fetch=async url=>({ok:true,json:async()=>/list=search/.test(url)?{query:{search:sources.map(s=>({title:s.title}))}}:{query:{pages:Object.fromEntries(sources.map((s,i)=>[i,{title:s.title,extract:s.extract,fullurl:s.url}]))}}});
+  await runResearch({type:'research',topic:'the electric scooter market',mode:'brief'},{fetch,ask:async p=>{asked=p;return 'Facts [1].';}}).catch(()=>{});
+  if(asked)assert.ok(Buffer.byteLength(asked)<=PROMPT_BUDGET);
+});

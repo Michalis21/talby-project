@@ -66,7 +66,7 @@ async function run(ctx){
   assert(`Turning voice on again continues the download where it stopped (${Math.round(stoppedAt/1e6)} MB kept, resumed at ${Math.round(firstAfter/1e6)} MB)`,firstAfter>=Math.min(stoppedAt,partial)*0.9&&firstAfter>0);
   const ready=await until(()=>voice.ready&&mic.state==='ready',20*60000,200);
   observation.download={megabytes:Math.round(standardSpeech.downloadBytes/1e6),stoppedAtMB:Math.round(stoppedAt/1e6),resumedAtMB:Math.round(firstAfter/1e6),readyAfterS:Math.round((Date.now()-begun)/1000)};
-  assert('The speech model is verified and the voice engine reports ready',ready&&standardSpeech.ready());
+  assert('The speech model is verified and the voice engine reports ready'+(ready?'':` · not ready: mic ${mic.state} “${String(mic.message||'').slice(0,120)}”, model ${standardSpeech.ready()}, running ${!!voice.running}, mic open ${!!voice.microphoneReady}, model loaded ${!!voice.modelReady}, last events ${events.slice(-6).map(e=>e.type+(e.state?':'+e.state:'')).join(' ')}, last error “${String(events.filter(e=>e.type==='error').at(-1)?.message||'none').slice(0,160)}”, worker said “${String(voice.stderrTail||'').replace(/\s+/g,' ').slice(-400)}”`),ready&&standardSpeech.ready());
   standardSpeech.onProgress=original;
   if(!ready)return;
 
@@ -76,7 +76,7 @@ async function run(ctx){
   const voices=pick.length?pick:available.slice(0,2);observation.voices=voices;
   const lines={
     timer2:'Set a timer for two minutes.',listen:'Start listening.',time:'What time is it?',keep:'Keep listening for my next instruction.',
-    timer3:'Set a timer for three minutes.',stop:'Wait, stop.',cancel:'Cancel that.',slower:'Speak slower.',faster:'Speak faster.',help:'What can you do?'
+    timer3:'Set a timer for three minutes.',stop:'Wait, stop.',cancel:'Cancel that.',slower:'Speak slower.',faster:'Speak faster.',help:'What can you do?',wake:'Hey Talby, what time is it?'
   };
   const clips=[];for(const [key,text] of Object.entries(lines))voices.forEach((name,i)=>clips.push({key,text,voice:name,file:path.join(staging,`${key}-${i}.wav`)}));
   synthesize(clips);
@@ -114,6 +114,8 @@ async function run(ctx){
   // 3. Push-to-talk: the shortcut opens the microphone, the request runs.
   let r=await hear('timer2',0);
   assert(`Push-to-talk: “${lines.timer2}” is heard (“${r.heard}”) and creates a 2-minute timer`,r.matched&&ctx.snapshot().timers.some(t=>t.seconds===120));
+  {const rp=await voice.replay().catch(()=>null);
+    assert(`“Play back what you heard” has the last spoken request in memory (${rp?rp.seconds.toFixed(1)+' s, '+Math.round(rp.snrDb)+' dB over the room':'none'}) (B6)`,!!rp&&rp.seconds>=0.5&&rp.seconds<=30&&Number.isFinite(rp.snrDb));}
   // Clear it now: slow CPU decoding can take two minutes to reach step 5, and the finished-timer
   // notice would replace that step's reply and close the reopened microphone.
   await ctx.command('Cancel all timers');
@@ -148,6 +150,26 @@ async function run(ctx){
   r=await hear('slower',1);const slower=db.settings.speechRate;
   const r2=await hear('faster',0);
   assert(`“${lines.slower}” and “${lines.faster}” (heard “${r.heard}”, “${r2.heard}”) change the reading speed to 0.75× and back to 1×`,r.matched&&r2.matched&&slower===0.75&&db.settings.speechRate===1);
+
+  // 7b. CAT-A001: with “Hey Talby” turned on, saying it with a request, no shortcut, runs the request.
+  //     Kept out of the word-for-word statistics below because the wake phrase is trimmed from the words.
+  {
+    const keep=observation.utterances.length;
+    db.settings.wakeWordEnabled=true;ctx.audioStop();ctx.audioStart();
+    const armed=await until(()=>voice.ready&&mic.state==='ready'&&ctx.phase()==='wake'&&!ctx.busy(),120000,200);
+    const clip=clips.find(c=>c.key==='wake'),startSeq=ctx.currentChat().sequence||0,startChat=ctx.currentChat().id,from=events.length;
+    const name=String(++sequence).padStart(3,'0'),temp=path.join(micDir,name+'.tmp');
+    if(armed){fs.copyFileSync(clip.file,temp);fs.renameSync(temp,path.join(micDir,name+'.wav'));}
+    const heard=()=>events.slice(from).find(e=>e.type==='transcript');
+    // Read the reply by content, not position: a timer from an earlier step can ring in between.
+    // Messages are found by sequence, not array length: a chat keeps only its last 300 messages.
+    const answer=()=>ctx.currentChat().messages.find(m=>m.sequence>startSeq&&m.role==='assistant'&&!/timer is complete/i.test(String(m.text)));
+    await until(()=>heard()&&answer()&&!ctx.busy(),90000,200);
+    const reply=String(answer()?.text||'');
+    assert(`“Hey Talby” turned on: saying “${lines.wake}” with no shortcut wakes Talby and the request runs (heard “${heard()?.text||'nothing'}”, reply “${reply.slice(0,40)}”${reply?'':`; chat ${ctx.currentChat().id===startChat?'same':'changed'}, phase ${ctx.phase()}, busy ${ctx.busy()}, queued ${ctx.snapshot().voice?.queue?.length??'?'}, notice “${ctx.snapshot().voice?.notice||''}”, new: ${ctx.currentChat().messages.filter(m=>m.sequence>startSeq).map(m=>m.role[0]+':'+String(m.text).slice(0,30)).join(' | ')||'none'}`}) (CAT-A001)`,armed&&!!heard()&&/\b\d{1,2}[:.]\d{2}\b/.test(reply));
+    observation.utterances.length=keep;
+    db.settings.wakeWordEnabled=false;
+  }
 
   // 8. Every spoken request was understood exactly, and the timings are recorded (VOICE-016).
   const all=observation.utterances,heard=all.filter(u=>u.matched).length;

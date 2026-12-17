@@ -16,8 +16,8 @@ test('correction phrases are recognised, ordinary dictation is not',()=>{
 
 test('edits select back exactly the typed characters and keep spacing and punctuation',()=>{
   const typed='Hi Anna. I will be late to the meeting.';
-  assert.deepEqual(planCorrection(typed,{op:'replace',unit:'sentence',text:'I will be there at five'}),{remove:'I will be late to the meeting.',insert:'I will be there at five.',after:'Hi Anna. I will be there at five.',words:1});
-  assert.deepEqual(planCorrection(typed,{op:'replace',unit:'word',text:'call.'}),{remove:'meeting.',insert:'call.',after:'Hi Anna. I will be late to the call.',words:1});
+  assert.deepEqual(planCorrection(typed,{op:'replace',unit:'sentence',text:'I will be there at five'}),{remove:'I will be late to the meeting.',insert:'I will be there at five.',after:'Hi Anna. I will be there at five.',words:1,old:'I will be late to the meeting.',text:'I will be there at five.',sentenceStart:true});
+  assert.deepEqual(planCorrection(typed,{op:'replace',unit:'word',text:'call.'}),{remove:'meeting.',insert:'call.',after:'Hi Anna. I will be late to the call.',words:1,old:'meeting',text:'call',sentenceStart:false});
   assert.deepEqual(planCorrection(typed,{op:'delete',unit:'sentence'}),{remove:' I will be late to the meeting.',insert:'',after:'Hi Anna.',words:1});
   assert.deepEqual(planCorrection(typed,{op:'delete',unit:'word'}),{remove:' meeting.',insert:'.',after:'Hi Anna. I will be late to the.',words:1});
   assert.deepEqual(planCorrection(typed,{op:'scratch'}),{remove:typed,insert:'',after:'',words:9});

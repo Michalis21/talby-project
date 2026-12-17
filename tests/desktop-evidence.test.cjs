@@ -43,7 +43,7 @@ const windowFor=(n,bounds)=>({handle:'A'+n,pid:(process.pid===4000+n?5000:4000)+
 async function connectedBridge(helper){
   const real=Object.getOwnPropertyDescriptor(process,'platform');
   const placed=new Map();
-  const bridge=new DesktopBridge({resources:path.join(__dirname,'..','desktop'),scope:()=>'fixture',spawnProcess:()=>{
+  const bridge=new DesktopBridge({resources:path.join(__dirname,'..','desktop'),scope:()=>'fixture',serve:false,spawnProcess:()=>{
     const child=new EventEmitter();child.stdin=new PassThrough();child.stdout=new PassThrough();child.stderr=new PassThrough();child.kill=()=>{};
     let raw='';child.stdin.on('data',c=>raw+=c);child.stdin.on('finish',()=>setImmediate(()=>{
       const packet=JSON.parse(raw),n=packet.target?Number(packet.target.handle.slice(1)):0;

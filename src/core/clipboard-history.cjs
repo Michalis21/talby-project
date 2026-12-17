@@ -55,6 +55,9 @@ function parseClipboardHistory(text){
   if(new RegExp(`^(?:show|list|what(?:'s| is) in)(?: me)? (?:the |my )?${H}$|^(?:what (?:have|did) i copy(?: earlier| today| before)?)$|^(?:δειξε|ποιο ειναι) (?:μου )?(?:το )?${H}$`).test(s))return {type:'clip-history',op:'list'};
   if((m=/^(?:find|search for|look for|get|show me)(?: me)? the (link|url|address|email|text|number|phone number)(?: (?:about|with|containing|mentioning|for) (.{2,80}?))? (?:that )?i copied(?: earlier| before| today| yesterday)?(?: (?:about|with|containing) (.{2,80}))?$/.exec(s)))
     return {type:'clip-history',op:'find',kind:{url:'link',address:'link',link:'link',email:'email',number:'number','phone number':'number'}[m[1]]||'text',...((m[2]||m[3])?{query:(m[2]||m[3]).trim()}:{})};
+  // "Paste the link I copied this morning": the same search, said the way people say it (innovation 6).
+  if((m=/^(?:paste|give me|bring back|get back|copy back|i need)(?: me)? the (link|url|address|email|email address|text|number|phone number)(?: (?:about|with|for) (.{2,80}?))? (?:that )?i copied(?: (?:this morning|earlier|before|today|yesterday|a minute ago|a while ago))?$/.exec(s)))
+    return {type:'clip-history',op:'find',kind:{url:'link',address:'link',link:'link',email:'email','email address':'email',number:'number','phone number':'number'}[m[1]]||'text',...(m[2]?{query:m[2].trim()}:{})};
   if((m=/^(?:find|search) (?:my )?(?:clipboard history|copied items) for (.{2,80})$/.exec(s))||(m=/^βρες (?:το |τον )?(?:link|συνδεσμο|κειμενο) που αντεγραψα(?: (?:για|με) (.{2,80}))?$/.exec(s)))
     return {type:'clip-history',op:'find',kind:/link|συνδεσμο/.test(s)?'link':'text',...(m[1]?{query:m[1].trim()}:{})};
   if((m=/^(?:copy|restore|bring back|put back)(?: me)? the (previous|last|second|third|fourth|fifth) (?:text|thing|item|link) i copied(?: before that)?$/.exec(s))||(m=/^(?:copy|restore) (?:clipboard|copied) item (\d{1,2})$/.exec(s))||(m=/^(?:αντιγραψε|αντεγραψε|επαναφερε) (?:ξανα )?(?:το )?(προηγουμενο|δευτερο|τριτο) (?:κειμενο|στοιχειο) (?:που αντεγραψα)?$/.exec(s.replace(/\s+$/,''))))
@@ -93,7 +96,7 @@ async function runClipHistory(action,{history,writeText,saveSnippet,snippetNames
     if(!hits.length)throw Object.assign(new Error(`No ${a.kind==='text'?'copied text':a.kind} ${a.query?`mentioning “${a.query}” `:''}is in this session’s clipboard history.`),{notStarted:true});
     const top=hits[0];const found=a.kind==='link'?top.x.text.match(URL_RE)[0]:top.x.text;
     const after=await writeText(found);if(after!==found)throw Object.assign(new Error('Windows did not keep the found item on the clipboard.'),{mayHaveRun:true});
-    return {message:`Found and copied: ${preview(found)}${hits.length>1?`\n${hits.length-1} more match. Say “Show my clipboard history” to see them.`:''}`,kind:'clip-history',evidence:{state:'verified',method:'clipboard-read-back'}};
+    return {message:`Found and copied: ${preview(found)} Press Ctrl + V to paste it.${hits.length>1?`\n${hits.length-1} more match. Say “Show my clipboard history” to see them.`:''}`,kind:'clip-history',evidence:{state:'verified',method:'clipboard-read-back'}};
   }
   const item=items[a.item-1];
   if(!item)throw Object.assign(new Error(items.length?`There are only ${items.length} items in this session’s clipboard history.`:'Nothing has been copied since clipboard history was turned on.'),{notStarted:true});

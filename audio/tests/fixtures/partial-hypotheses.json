@@ -1,0 +1,16 @@
+{
+  "_note": "Synthetic replays of preview decodes, shaped like the drift faster-whisper shows when the same capture is decoded again with more audio. Not recorded from a person. Used to compare what the pill shows with and without stabilisation.",
+  "scenarios": [
+    {"name": "short command with casing drift", "decodes": ["Open", "Open spotify", "Open Spotify.", "Open Spotify and play", "Open Spotify and play some jazz.", "Open Spotify and play some jazz."]},
+    {"name": "timer with number change", "decodes": ["Set a", "Set a timer for", "Set a timer for 5", "Set a timer for five minutes", "Set a timer for 5 minutes.", "Set a timer for 5 minutes."]},
+    {"name": "self correction", "decodes": ["Remind me", "Remind me at three", "Remind me at 3, no,", "Remind me at 3, no, at 4 to call", "Remind me at 3, no, at 4 to call Anna.", "Remind me at 3, no, at 4 to call Anna."]},
+    {"name": "name recognised late", "decodes": ["Email", "Email Nico", "Email Nikos about", "Email Nikos about the", "Email Nikos about the budget review.", "Email Nikos about the budget review."]},
+    {"name": "long dictation in a sliding window", "decodes": [
+      "Dear team, thank you", "Dear team, thank you all for", "Dear team, thank you all for joining the", "Dear team, thank you all for joining the call today.",
+      "Dear team, thank you all for joining the call today. We agreed", "Dear team, thank you all for joining the call today. We agreed to move the",
+      "… for joining the call today. We agreed to move the launch to", "… joining the call today. We agreed to move the launch to Friday and",
+      "… today. We agreed to move the launch to Friday and to review the", "… We agreed to move the launch to Friday and to review the copy on Thursday.",
+      "… We agreed to move the launch to Friday and to review the copy on Thursday."]},
+    {"name": "early word flips back and forth", "decodes": ["What's the", "What is the weather", "What's the weather in", "What's the weather in Athens", "What's the weather in Athens tomorrow?", "What's the weather in Athens tomorrow?"]}
+  ]
+}

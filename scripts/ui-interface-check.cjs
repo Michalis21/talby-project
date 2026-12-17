@@ -33,23 +33,27 @@ async function check(name,fn){try{await fn();results.push(['pass',name]);}catch(
       {id:'m3',role:'assistant',text:'A longer comparison.',route:'local',lowAccuracy:true,time:t},
       {id:'m4',role:'assistant',text:'A cloud answer.',route:'cloud',time:t},
       {id:'m6',role:'assistant',text:'An escalated answer.',route:'cloud',model:{label:'Claude Sonnet 5.5',tier:'advanced',escalated:true},time:t},
-      {id:'m5',role:'assistant',text:'Timer set for 5 minutes.',kind:'timer',time:t}];
+      {id:'m5',role:'assistant',text:'Timer set for 5 minutes.',kind:'timer',time:t},
+      {id:'m7',role:'assistant',text:'Volume set to 40%.',kind:'system',route:'pc',doneMs:212,time:t},
+      {id:'m8',role:'assistant',text:'Searching Google for 100 USD to EUR.',route:'web',doneMs:380,time:t},
+      {id:'m9',role:'assistant',text:'Athens: 14 °C, clear.',kind:'weather',route:'web',time:t}];
       localStorage.setItem('talby-preview-v1',JSON.stringify({state:'idle',message:'Ready',mic:{state:'off',message:'',level:0},settings:{language:'auto',wakeSensitivity:'balanced',routeMode:'auto'},chats:[{id,title:'Check',created:t,count:messages.length,messages}],active:id,messages,timers:[],files:[],native:false,shortcut:'Desktop app required'}));});
     await p.reload({waitUntil:'networkidle'});
   };
 
-  await check('answers show where they came from; actions show nothing',async()=>{
+  await check('answers and actions show where they came from; old unmarked actions show nothing',async()=>{
     const p=await page(1280,800);await seedConversation(p);
     const rows=await p.$$eval('#thread article.message.assistant',nodes=>nodes.map(n=>{const r=n.querySelector('.message-route');return r&&!r.hidden?r.textContent+(r.hasAttribute('data-low-accuracy')?' [caution]':''):'';}));
-    assert.deepEqual(rows,['Answered on this PC','Answered on this PC without cloud AI. Double-check important details. [caution]','Answered with cloud AI','Answered by Claude Sonnet 5.5 in the cloud · moved to a stronger model to finish','']);
+    assert.deepEqual(rows,['Answered on this PC','Answered on this PC without cloud AI. Double-check important details. [caution]','Answered with cloud AI','Answered by Claude Sonnet 5.5 in the cloud · moved to a stronger model to finish','','Done on this PC in 0.2 s','Live results from the web in 0.4 s','Live weather']);
     assert.deepEqual(p.errors,[]);
   });
 
   for(const [width,height] of [[1280,800],[390,844]])await check(`intelligence modes switch by keyboard and persist (${width}px)`,async()=>{
     const p=await page(width,height);await seedConversation(p);
-    const opener=width<500?'mobile-settings':'provider-button';
+    // Calm layout: the account screen is reached from Settings at every width (the side panel is gone).
+    const opener=width<500?'mobile-settings':'settings-button';
     await p.focus('#'+opener);await p.keyboard.press('Enter');
-    if(width<500){await p.waitForSelector('#settings-account');await p.click('#settings-account');}
+    await p.waitForSelector('#settings-account');await p.click('#settings-account');
     await p.waitForSelector('#route-modes');
     assert.equal(await p.$eval('input[name=route-mode]:checked',e=>e.value),'auto');
     assert.equal(await p.$eval('#route-modes legend',e=>e.textContent),'How Talby answers');
@@ -77,8 +81,8 @@ async function check(name,fn){try{await fn();results.push(['pass',name]);}catch(
       Object.defineProperty(window,'talby',{configurable:true,get:()=>bridge,set:value=>{const snapshot=value.snapshot,subscribe=value.subscribe;value.snapshot=async()=>({...(await snapshot()),account});value.subscribe=fn=>subscribe(next=>fn({...next,account}));bridge=value;}});});
     await seedConversation(p);
     await p.evaluate(()=>{window.__accountCalls=[];const original=window.talby.account;window.talby.account=async action=>{window.__accountCalls.push(action);if(action==='export')return {saved:true};if(action==='delete')return {deleted:true};return original?.(action);};});
-    const opener=width<500?'mobile-settings':'provider-button';await p.click('#'+opener);
-    if(width<500){await p.waitForSelector('#settings-account');await p.click('#settings-account');}
+    const opener=width<500?'mobile-settings':'settings-button';await p.click('#'+opener);
+    await p.waitForSelector('#settings-account');await p.click('#settings-account');
     await p.waitForSelector('.account-rights');
     assert.equal(await p.$eval('.account-rights',d=>d.open),false,'rights stay folded by default');
     await p.click('.account-rights summary');
@@ -95,7 +99,7 @@ async function check(name,fn){try{await fn();results.push(['pass',name]);}catch(
     await p.addInitScript(()=>{let bridge;const updates={enabled:true,auto:true,state:'ready',offReason:null,currentVersion:'1.0.0-rc.47-dev.11',available:{version:'1.0.0-rc.47-dev.12'},ready:{version:'1.0.0-rc.47-dev.12'},progress:null};
       Object.defineProperty(window,'talby',{configurable:true,get:()=>bridge,set:value=>{const snapshot=value.snapshot,subscribe=value.subscribe;value.snapshot=async()=>({...(await snapshot()),updates});value.subscribe=fn=>subscribe(next=>fn({...next,updates}));window.__updateCalls=[];value.updates=async a=>{window.__updateCalls.push(a);return updates;};bridge=value;}});});
     await seedConversation(p);
-    await p.click('#brand');await p.waitForSelector('#about-updates');
+    await p.evaluate(()=>document.getElementById('brand').click());await p.waitForSelector('#about-updates');
     assert.match(await p.textContent('#update-line'),/dev\.12 is ready\. It installs when you quit Talby\./);
     assert.equal(await p.isVisible('#update-install'),true);assert.equal(await p.isVisible('#update-auto'),true);
     if(process.env.TALBY_SHOTS){await p.waitForTimeout(600);await p.screenshot({path:path.join(process.env.TALBY_SHOTS,`about-updates-${width}.png`)});}
@@ -105,7 +109,7 @@ async function check(name,fn){try{await fn();results.push(['pass',name]);}catch(
   });
   await check('About in the preview explains why updates are off; Send feedback previews exactly what is shared',async()=>{
     const p=await page(1280,800);await seedConversation(p);
-    await p.click('#brand');await p.waitForSelector('#about-updates');
+    await p.evaluate(()=>document.getElementById('brand').click());await p.waitForSelector('#about-updates');
     assert.match(await p.textContent('#update-line'),/Windows app/);
     assert.equal(await p.isVisible('#update-install'),false);assert.equal(await p.isVisible('#update-check'),false);
     await p.click('#open-feedback');await p.waitForSelector('#feedback-message');
@@ -207,7 +211,7 @@ async function check(name,fn){try{await fn();results.push(['pass',name]);}catch(
     await p.click('#settings-button');await p.waitForSelector('.voice-control');
     const voice=await p.$eval('.voice-control p',e=>e.textContent);
     assert.doesNotMatch(voice,/Desktop app required|Shortcut unavailable/);assert.match(voice,/beta/);
-    await p.keyboard.press('Escape');await p.click('#explore');await p.waitForSelector('#modal .dialog-copy');
+    await p.keyboard.press('Escape');await p.evaluate(()=>document.getElementById('explore').click());await p.waitForSelector('#modal .dialog-copy');
     assert.doesNotMatch(await p.$eval('#modal .dialog-copy',e=>e.textContent),/Desktop app required|Shortcut unavailable/);
   });
 

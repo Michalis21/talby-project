@@ -19,7 +19,7 @@ def test_complete_commands(text):
 
 @pytest.mark.parametrize("text", [
     "open Spotify and", "set a timer for", "Open the", "remind me to call my", "um", "play something by,", "Άνοιξε το Spotify και",
-    "send an email to", "so", "I think…",
+    "send an email to", "so", "I think…", "open", "remind me", "create a folder called", "email Nikos about", "open the file named",
 ])
 def test_unfinished_words_wait_longer(text):
     assert classify(text) == "continues"
@@ -27,7 +27,7 @@ def test_unfinished_words_wait_longer(text):
 
 @pytest.mark.parametrize("text", [
     "", "Write an email to Anna about tomorrow's meeting", "open the door said the man who was standing there by the window",
-    "what do you think about the new design", "set a timer", "open",
+    "what do you think about the new design", "set a timer",
 ])
 def test_everything_else_keeps_the_normal_pause(text):
     assert classify(text) == "open"
@@ -65,7 +65,7 @@ class FakeEngine:
 
 def run(preview, text, published, covered, generation=1):
     preview.start(lambda: FakeEngine(text), [0.0] * 16000, threading.Lock(), generation,
-                  lambda t, g: published.append(t), covered=covered).join()
+                  lambda t, g, **k: published.append(t), covered=covered).join()
 
 
 def test_pause_probe_runs_on_cpu_only_at_a_pause_in_a_short_command_and_is_not_shown():
@@ -88,3 +88,11 @@ def test_same_words_over_more_audio_update_coverage_without_republishing():
     assert published == ["open spotify"] and preview.heard == ("open spotify", 2.4)
     preview.reset(2)
     assert preview.heard == ("", None)
+
+
+def test_endpoint_benchmark_has_no_cutoffs_and_ends_most_finished_commands_fast():
+    import benchmark_endpointing
+    from pathlib import Path
+    result = benchmark_endpointing.run(Path(__file__).parent / "fixtures" / "endpoint-phrases.json")
+    assert result["cutoffs"] == []
+    assert result["fast"] >= result["done"] - 2

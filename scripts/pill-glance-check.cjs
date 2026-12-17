@@ -90,6 +90,38 @@ const scenarios=[
     await page.evaluate(s=>window.__pill.set(s),scenarios.find(x=>x[0]==='long-text')[1]);await page.waitForTimeout(200);
     results.push({name:'card clears for a plain answer',check:true,ok:await page.$eval('#pill-glance',n=>n.hidden&&!n.childElementCount&&n.tabIndex===-1)});
     await context.close();}
+  // Live words: grow word by word without rebuilding, tentative words lighter, the understood chip, the
+  // "about to act" ring, the oldest words fading at the edge, and the cost of each update.
+  {const context=await browser.newContext({viewport:{width:364,height:160}});const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.addInitScript(stub);
+    await page.goto(`http://127.0.0.1:${port}/pill.html`);
+    const capturing=(text,extra={})=>({...base0,state:'listening',voice:{phase:'capturing',live:{id:'u:1',text,stable:0,chip:null,pause:null,...extra}},messages:[]});
+    const said='set a timer for ten minutes and then remind me to call the bakery about the birthday cake order please';const steps=said.split(' ');
+    const costs=[];let kept=true;
+    for(let n=2;n<=steps.length;n+=2){
+      const text=steps.slice(0,n).join(' '),stable=steps.slice(0,Math.max(0,n-2)).join(' ').length;
+      const chip=n>=6?{icon:'timer',label:'Timer · 10 min'}:null;
+      const ms=await page.evaluate(s=>{const first=document.querySelector('#pill-live-words>span');const t=performance.now();window.__pill.set(s);const cost=performance.now()-t;return {cost,same:!first||document.querySelector('#pill-live-words>span')===first};},capturing(text,{stable,chip}));
+      costs.push(ms.cost);kept=kept&&ms.same;await page.waitForTimeout(60);
+    }
+    await page.waitForTimeout(400);
+    const live=await page.evaluate(()=>{const w=document.getElementById('pill-live-words');return {shown:!document.getElementById('pill-live').hidden,count:w.children.length,tentative:w.querySelectorAll('[data-tentative=true]').length,overflow:w.dataset.overflow,chip:document.getElementById('pill-chip').innerText,history:document.getElementById('pill-history').hidden,width:window.__pill.view().width};});
+    // The first update draws the whole pill; the ones after it take the live fast path.
+    const later=costs.slice(1).sort((a,b)=>a-b),p50=later[Math.floor(later.length/2)]||0,worst=later.at(-1)||0;
+    results.push({name:'live words grow in place, newest at the end',check:true,ok:live.shown&&live.count===steps.length&&kept&&live.history&&!errors.length,detail:live.count+' words, pill '+live.width+' px wide'+(errors.length?' · '+errors.join(' | '):'')});
+    results.push({name:'words still settling are lighter',check:true,ok:live.tentative===2,detail:live.tentative+' tentative'});
+    results.push({name:'the oldest words fade at the left edge',check:true,ok:live.overflow==='true'});
+    results.push({name:'the understood chip shows what Talby will do',check:true,ok:/Timer · 10 min/.test(live.chip),detail:live.chip.replace(/\s+/g,' ')});
+    results.push({name:'a live update costs under 4 ms of script',check:true,ok:p50<4,detail:'median '+p50.toFixed(2)+' ms, worst '+worst.toFixed(2)+' ms over '+later.length+' updates'});
+    await page.evaluate(s=>window.__pill.set(s),capturing(said,{stable:said.length,chip:{icon:'timer',label:'Timer · 10 min'},pause:{remaining:.6,at:Date.now()}}));await page.waitForTimeout(80);
+    const ring=await page.evaluate(()=>{const r=document.getElementById('pill-ring');return {hidden:r.hidden,running:r.dataset.running,seconds:r.style.getPropertyValue('--ring-seconds')};});
+    results.push({name:'the “about to act” ring runs for the pause that is left',check:true,ok:!ring.hidden&&ring.running==='true'&&parseFloat(ring.seconds)>.3&&parseFloat(ring.seconds)<=.6,detail:ring.seconds});
+    await page.evaluate(s=>window.__pill.set(s),{...base0,state:'success',voice:{phase:'wake'},messages:[user,msg('Timer set for 10 minutes.','timer')],timers:[{id:'t1',label:'',reminder:false,seconds:600,due:Date.now()+599000,fired:false}]});
+    await page.waitForTimeout(500);
+    const after=await page.evaluate(()=>({live:document.getElementById('pill-live').hidden,ring:document.getElementById('pill-ring').hidden,tick:document.getElementById('pill-chip').innerText}));
+    results.push({name:'spoken words lift away and the chip turns into a tick when the result arrives',check:true,ok:after.live&&after.ring&&/✓/.test(after.tick),detail:after.tick.replace(/\s+/g,' ')});
+    await page.waitForTimeout(700);results.push({name:'the tick clears by itself',check:true,ok:await page.$eval('#pill-chip',n=>n.hidden)});
+    if(shots){await page.evaluate(s=>window.__pill.set(s),capturing('remind me to call the bakery about the cake',{stable:20,chip:{icon:'timer',label:'Reminder · 10 min'}}));await page.waitForTimeout(500);await page.screenshot({path:path.join(shots,'live-words.png'),omitBackground:true});}
+    await context.close();}
   await browser.close();server.close();
   let failed=0;
   for(const r of results){

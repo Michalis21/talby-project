@@ -38,3 +38,4 @@
 @media (forced-colors:active) {
   #modal :is(#access-panel,#access-setup-list,#access-google) :focus-visible { outline-color: Highlight; }
 }
+.recommended-access{margin:4px 0 22px;padding:16px 18px;border:1px solid var(--talby-line,#dfe1eb);border-radius:16px}.recommended-access h3{margin:0 0 4px}.recommended-steps{list-style:none;margin:12px 0 14px;padding:0;display:grid;gap:8px}.recommended-steps label{display:flex;gap:10px;align-items:flex-start;cursor:pointer}.recommended-steps label span{display:flex;flex-direction:column;gap:2px}.recommended-steps small{opacity:.78}.recommended-result{display:block;margin:2px 0 0 34px}.recommended-result[data-state=granted]::before{content:"✓ "}.recommended-result[data-state=blocked]{color:var(--talby-caution,#9a4b14)}.recommended-steps input{margin-top:3px;width:16px;height:16px;flex:none}
