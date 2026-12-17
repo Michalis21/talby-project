@@ -13,3 +13,9 @@ test('spoken fillers and "make the volume fifty" route on the PC',()=>{
   assert.equal(r('yo mute').control,'mute');
   assert.equal(r('uh can you like set a timer for ten minutes').seconds,600);
 });
+
+test('"find the file budget" and "find a file called budget" search by name',()=>{
+  const {previewRoute}=require('../src/core/request-routing.cjs');const r=t=>previewRoute(t,{messages:[],now:2e5});
+  for(const t of ['find the file budget','find a file called budget','find the file named budget'])assert.deepEqual([r(t).type,r(t).op,r(t).query],['files','search','budget'],t);
+  assert.notEqual(r('find the answer to life').type,'files');
+});
