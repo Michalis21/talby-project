@@ -528,6 +528,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   if(intent.type==='help'&&intent.topic==='screen-has')intent=await screenHasRequest(intent);
   if(intent.type==='help'&&intent.topic==='screen-math')intent=await screenHasRequest(intent);
   if(intent.type==='help'&&intent.topic==='screen-read')intent=await screenHasRequest(intent);
+  if(intent.type==='help'&&intent.topic==='screen-xray')intent=await screenHasRequest(intent);
   if(intent.type==='help'&&intent.topic==='screen-ask')intent=await screenAskRequest(intent);
   if(intent.type==='help'&&intent.topic==='guide-speed'){db.settings.guideSpeed=intent.speed;save();intent={type:'help',topic:'note-answer',message:intent.speed==='slow'?'Okay, I’ll show you things slower. Say “Show me faster” to speed up.':intent.speed==='fast'?'Okay, I’ll show you things faster. Say “Show me slower” to slow down.':'Back to the normal pace.'};}
   if(intent.type==='project-review')intent=await projectReview(intent,scope);
@@ -1886,6 +1887,7 @@ async function screenHasRequest(intent){
     if(!one?.ok)return say('Windows could not read that window.');
     const text=one.text||(one.lines||[]).map(l=>l.text||(l.words||[]).map(w=>w.text).join(' ')).join('\n');
     if(!text.trim())return say('I could not find any readable words in that window.');
+    if(intent.topic==='screen-xray'){const xr=require('./core/screen-xray.cjs');return say(xr.message(xr.build(text),window.app));}
     if(intent.topic==='screen-read'){
       const spoken=intent.what==='error'?(String(text).match(/^.*\b(?:error|exception|failed|failure|denied|cannot|can't|could not|couldn't|not found|unable to|warning)\b.*$/gim)||[]).slice(0,5).join('. '):text;
       if(!spoken.trim())return say(intent.what==='error'?'I read the window and found no error to read.':'I could not find any readable words in that window.');
@@ -3062,6 +3064,9 @@ app.whenReady().then(async()=>{
         // Read my screen aloud (CAT-A289): the window's words or just its error lines go to the person's voice; no AI, no network.
         {const rd=await screenHasRequest({topic:'screen-read',what:'error'});
           assert('“Read the error on my screen aloud” speaks the error lines from the window or says there is none (CAT-A289) · '+String(rd?.message).slice(0,80),rd?.type==='help'&&/^(?:Reading |I read the window|I could not|Windows could not|Talby is in front|That window looks private|This needs|No \w+ voice|Windows didn)/.test(rd.message));}
+        // Screen X-ray (CAT-A290): everything useful on the window pulled out at once, read on the PC with no AI.
+        {const xr=await screenHasRequest({topic:'screen-xray'});
+          assert('“X-ray my screen” pulls the emails, links, numbers and errors off the window on this PC, or says it found none (CAT-A290) · '+String(xr?.message).slice(0,80),xr?.type==='help'&&/^(?:Screen X-ray of your |I could not|Windows could not|Talby is in front|That window looks private|This needs)/.test(xr.message));}
         // Did that work (CAT-A285): the newest step from the local log, said straight: confirmed, failed with a reason, or not sure.
         {await command('Did that work?');const dw=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
           assert('“Did that work?” answers from the local log without claiming more than was read back (CAT-A285) · '+dw.slice(0,70),/^(?:Yes\.|No\.|Probably\.|I’m not sure\.|I have nothing|“[^”]+” finished)/.test(dw));}

@@ -297,6 +297,7 @@ function parseIntentOnce(raw) {
   {const week=require('./week-recap.cjs').parseWeek(clean);if(week)return week;}
   {const note=require('./screen-note.cjs').parseNote(clean);if(note)return note;}
   {const sc=require('./screen-copy.cjs').parseScreenCopy(clean);if(sc)return sc;}
+  {const sx=require('./screen-xray.cjs').parseXray(clean);if(sx)return sx;}
   {const sh=require('./screen-has.cjs').parseScreenHas(clean);if(sh)return sh;}
   {const sm=require('./screen-math.cjs').parseScreenMath(clean);if(sm)return sm;}
   {const sr=require('./screen-has.cjs').parseScreenRead(clean);if(sr)return sr;}

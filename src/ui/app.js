@@ -180,6 +180,22 @@ function updateMessageRow(row,message){
       row.text.after(card);row.text.classList.add('sr-only');row.receiptsCard=card;changed=true;
     }
   }
+  // Screen X-ray: everything useful on the window as tap-to-copy chips.
+  if(message.role==='assistant'&&message.status!=='streaming'&&!row.xrayCard&&window.TalbyReceipts?.isXray(message.text)){
+    const x=window.TalbyReceipts.xray(message.text);
+    if(x.groups.length||x.empty){
+      const card=document.createElement('div');card.className='xray-card';
+      const tag=document.createElement('div');tag.className='xr-tag';tag.textContent='Screen X-ray · read on this PC · no AI';card.append(tag);
+      if(x.empty){const e=document.createElement('div');e.className='xr-empty';e.textContent='Nothing to pull out of this window.';card.append(e);}
+      x.groups.forEach((g,gi)=>{const sec=document.createElement('div');sec.className='xr-group';sec.style.setProperty('--i',gi);
+        const h=document.createElement('span');h.className='xr-label';h.textContent=g.label+' · '+g.count;sec.append(h);
+        if(g.total!==undefined){const t=document.createElement('button');t.type='button';t.className='xr-chip xr-total';t.textContent='Total '+g.total;t.title='Copy the total';t.onclick=()=>xrayCopy(t,g.total);sec.append(t);}
+        g.items.forEach(item=>{const b=document.createElement('button');b.type='button';b.className='xr-chip';b.textContent=item;b.title='Copy';b.onclick=()=>xrayCopy(b,item);sec.append(b);});
+        if(g.items.length>1){const all=document.createElement('button');all.type='button';all.className='xr-chip xr-all';all.textContent='Copy all';all.onclick=()=>xrayCopy(all,g.items.join('\n'));sec.append(all);}
+        card.append(sec);});
+      row.text.after(card);row.xrayCard=card;changed=true;
+    }
+  }
   // Rehearse: the plan as numbered steps with a Go ahead button; nothing has run.
   if(message.role==='assistant'&&message.status!=='streaming'&&!row.rehearseCard&&window.TalbyReceipts?.isRehearsal(message.text)){
     const steps=window.TalbyReceipts.rehearsalSteps(message.text);
@@ -1028,7 +1044,12 @@ function account(){
 }
 function quickActions(){openModal('Quick actions',`<p class="dialog-copy">These commands work locally in the Windows app, without an AI account.</p><div class="action-grid">${[['timer','Focus for 25 minutes','Set a timer for 25 minutes'],['timer','Take a 5-minute break','Set a timer for 5 minutes'],['grid','Open Calculator','Open calculator'],['file','Open Notepad','Open notepad'],['compass','Open YouTube','Open YouTube'],['compass','Open Spotify','Open Spotify']].map(([i,label,command])=>`<button class="action-tile" data-command="${command}">${icon(i)}<span class="action-tile-text"><b>${label}</b>${command.toLowerCase()===label.toLowerCase()?'':`<small>“${command}”</small>`}</span></button>`).join('')}</div>`);wireCommands(modal);}
 // Screen skills answer from a Talby chat reply rather than an action tool, so they are listed here for discovery.
+async function xrayCopy(button,text){
+  try{await navigator.clipboard.writeText(text);button.classList.remove('xr-pop');void button.offsetWidth;button.classList.add('xr-pop','xr-done');const old=button.dataset.t||button.textContent;button.dataset.t=old;button.textContent='Copied ✓';setTimeout(()=>{button.textContent=old;button.classList.remove('xr-done');},1200);}
+  catch{toast('Select the text and press Ctrl+C.');}
+}
 const SCREEN_SKILLS=[
+  {title:'Screen X-ray',example:'X-ray my screen',permission:'Pulls every email, link, phone number, code, amount and error off the window as tap-to-copy chips. On this PC, no AI.'},
   {title:'Ask about your screen',example:'Is there an error on my screen?',permission:'Reads only the window in front, on this PC; the picture is deleted at once. Skips banks and password managers.'},
   {title:'Copy it off the screen',example:'Copy the email address on my screen',permission:'Also links, phone numbers, codes and error lines; says exactly what it copied. Nothing leaves this PC.'},
   {title:'Add up the numbers on screen',example:'Add up the numbers on my screen',permission:'Worked out exactly on this PC and lists the numbers used, so you can check the read.'},
