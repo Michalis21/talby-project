@@ -96,4 +96,7 @@ body.nocturne-app .app-notice:is([data-tone=tolby],[data-tone=tolby-quiet]) .tex
 
 /* Very large text on a small window: the Tolby notice keeps its one main button and trims its text, so the welcome screen still fits without scrolling. */
 html[data-text-size=extra-large] body.nocturne-app .app-notice:is([data-tone=tolby],[data-tone=tolby-quiet]) :is(#app-notice-later, #app-notice-secondary) { display: none; }
-html[data-text-size=extra-large] body.nocturne-app .app-notice:is([data-tone=tolby],[data-tone=tolby-quiet]) #app-notice-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+html[data-text-size=extra-large] body.nocturne-app .app-notice:is([data-tone=tolby],[data-tone=tolby-quiet]) #app-notice-text { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+html[data-text-size=extra-large] body.nocturne-app .app-notice:is([data-tone=tolby],[data-tone=tolby-quiet]) { margin-bottom: 2px; padding-block: 3px; }
+html[data-text-size=extra-large] body.nocturne-app .app-notice:is([data-tone=tolby],[data-tone=tolby-quiet]) > #app-notice-pip { display: none; }
+html[data-text-size=extra-large] body.nocturne-app .app-notice:is([data-tone=tolby],[data-tone=tolby-quiet]) .text-button { padding-block: 2px; }
