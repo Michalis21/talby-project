@@ -98,3 +98,11 @@ test('“what do you know about me” gets a card whose chips forget habits and 
   assert.equal(parseIntent('Tolby, forget my habits').topic,'tolby-habits');assert.equal(parseIntent('Show Tolby’s rules').topic,'tolby-rules');assert.equal(parseIntent('Show Tolby’s log').topic,'tolby-log');
   assert.match(c.cardLabel(text),/forget/);
 });
+test('“What can Tolby do?” becomes a live tour card whose chips all run real Tolby commands',()=>{
+  const c=load(),intro=require('../src/core/tolby-intro.cjs'),text=intro.introText('Tolby');
+  assert.equal(intro.parseIntro('What can Tolby do?').topic,'tolby-intro');assert.equal(intro.parseIntro('what can you do'),null);
+  assert.equal(parseIntent('What can Tolby do?').topic,'tolby-intro');
+  assert.equal(c.isIntro(text),true);const chips=c.chipsFor(text);assert.equal(chips.length,4);
+  assert.equal(parseIntent('Tolby, brief me now').topic,'tolby-brief');assert.equal(parseIntent('What did I miss?').topic,'tolby-missed');
+  for(const x of chips)assert.notEqual(parseIntent(x.say).type,'ai',x.say);
+});
