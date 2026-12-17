@@ -674,3 +674,13 @@ body.nocturne-app .action-moment .moment-actions { max-width: 280px; flex-wrap: 
 :root body.nocturne-app #talby-onboarding #onboard-error{background:rgba(255,120,120,.1);color:#ffb4b4;border-inline-start:2px solid #ff8a8a;border-radius:0 10px 10px 0;animation:onboard-err-in .25s ease both}
 @keyframes onboard-err-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){:root body.nocturne-app #talby-onboarding #onboard-error{animation:none}}
+
+/* Settings > Voice: a real card for voice activation, and a calmer multi-select. */
+:root body.nocturne-app #modal .voice-control{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:10px 0 18px;padding:16px 18px;border:1px solid var(--shore-line,rgba(0,0,0,.1));border-radius:16px;background:var(--shore-sand,rgba(120,150,130,.08))}
+:root body.nocturne-app #modal .voice-control>div{flex:1 1 320px;min-width:0}
+:root body.nocturne-app #modal .voice-control b{display:block;margin-bottom:4px}
+:root body.nocturne-app #modal .voice-control p{margin:0;line-height:1.5}
+:root body.nocturne-app #modal #speech-languages{padding:6px;border:1px solid var(--shore-line,rgba(0,0,0,.1));border-radius:14px;outline:none}
+:root body.nocturne-app #modal #speech-languages option{padding:7px 10px;border-radius:8px;margin:1px 0}
+:root body.nocturne-app #modal #speech-languages option:checked{background:var(--shore-text-2,#3f5a4d) linear-gradient(0deg,var(--shore-text-2,#3f5a4d),var(--shore-text-2,#3f5a4d));color:#fff}
+:root body.nocturne-app #modal #speech-languages:focus-visible{box-shadow:0 0 0 2px var(--shore-text-2,#3f5a4d)}
