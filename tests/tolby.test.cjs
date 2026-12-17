@@ -115,7 +115,7 @@ test('main wires Tolby with saved settings, the briefing, and steps that run as 
   const main=fs.readFileSync(path.join(__dirname,'../src/main.cjs'),'utf8');
   assert.match(main,/tolby:require\('\.\/core\/tolby\.cjs'\)\.normalizeLevel\(old\.tolby\)/);
   assert.match(main,/intent\.topic\.startsWith\('tolby-'\)/);
-  assert.match(main,/runtime\.once\('settled',async\(\)=>\{for\(const text of queue\)\{try\{for\(let w=0;w<100&&\(commandPending\|\|runtime\.controller\);w\+\+\)await new Promise\(r=>setTimeout\(r,50\)\);[^\n]*\n\s*await command\(text,\{source:'text'\}\)/);
+  assert.match(main,/runtime\.once\('settled',async\(\)=>\{let ok=0;for\(const text of queue\)\{try\{for\(let w=0;w<100&&\(commandPending\|\|runtime\.controller\);w\+\+\)await new Promise\(r=>setTimeout\(r,50\)\);[^\n]*\n\s*await command\(text,\{source:'text'\}\)/);
   assert.match(main,/Tolby adds what the briefing itself doesn't cover/);
   const map=fs.readFileSync(path.join(__dirname,'../docs/release/PRIVACY_AND_DATA_MAP.md'),'utf8');
   assert.match(map,/\| Tolby: what you might have missed/);
