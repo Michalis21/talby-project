@@ -642,3 +642,13 @@ body.nocturne-app #modal:has(#search-conversations:focus) #dialog-history button
   background: rgb(255 255 255 / .9); box-shadow: 0 0 0 1px rgb(0 0 0 / .1); color: var(--refine-sea, #0b5d4b);
 }
 @media (prefers-reduced-motion: reduce) { body.nocturne-app #dialog-history button { transition: none; } }
+
+/* Account: the on-device AI card reads as one calm card (title, status, hint) instead of mixed type sizes. */
+:root body.nocturne-app #modal .account-local-ai {
+  display: grid; gap: 6px; padding: 16px 18px; border-radius: 16px;
+  background: var(--shore-sand, #f3efe6); border: 1px solid rgb(0 0 0 / .05);
+}
+:root body.nocturne-app #modal .account-local-ai h3 { font-size: 16px; font-weight: 640; letter-spacing: -.01em; margin: 0 0 2px; }
+:root body.nocturne-app #modal .account-local-ai :is(p, #local-ai-status) { font-size: 13px; line-height: 1.5; margin: 0; }
+:root body.nocturne-app #modal .account-local-ai #local-ai-status { color: var(--shore-ink, #17211d); font-weight: 520; }
+:root body.nocturne-app #modal .account-local-ai > p:last-child { color: var(--shore-muted, #5d6a64); }
