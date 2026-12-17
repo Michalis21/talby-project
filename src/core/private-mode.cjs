@@ -13,14 +13,16 @@ function minutesOf(t){
 function parsePrivate(text){
   const t=fold(text).replace(/[?.!]+$/,'').replace(/^(?:hey |ok |okay )?(?:talby|tolby)[,!]?\s*/,'').replace(/^please /,'');
   if(/^(?:leave|end|exit|stop|turn off|disable) private mode$|^(?:you can|you may) (?:look|see|watch) (?:at my screen )?again$|^(?:resume|start) looking at my screen$/.test(t))return {type:'help',topic:'private-mode',op:'off'};
-  if(/^(?:am i in|is) private mode(?: on)?$|^(?:are you|can you) (?:looking at|seeing|watching) my screen$/.test(t))return {type:'help',topic:'private-mode',op:'status'};
+  if(/^(?:am i in|is) private mode(?: on)?$|^(?:are you|can you) (?:looking at|seeing|watching) my screen$|^are you watching me$/.test(t))return {type:'help',topic:'private-mode',op:'status'};
   if(/^(?:go private|private mode|(?:turn on|start|enter|enable) private mode)(?: (?:for|next) .{1,20})?$|^(?:stop looking at|don't look at|dont look at|do not look at|stop watching|stop reading) my screen(?: (?:for|next) .{1,20})?$|^go private (?:for|next) .{1,20}$/.test(t))
     return {type:'help',topic:'private-mode',op:'on',minutes:minutesOf(t)};
   return null;
 }
 function describe(op,{minutes=0,stopped=[],until=0,now=Date.now()}={}){
   if(op==='off')return 'Private mode is off. Talby can look at your screen again when you ask, and screen memory stays off until you turn it on.';
-  if(op==='status')return until>now?`Private mode is on for about ${Math.max(1,Math.ceil((until-now)/60000))} more minutes. Nothing looks at your screen. Say “Leave private mode” to end it.`:'Private mode is off. Talby only looks at your screen when you ask.';
+  if(op==='status'){const priv=until>now?`Private mode is on for about ${Math.max(1,Math.ceil((until-now)/60000))} more minutes, so nothing looks at your screen. Say “Leave private mode” to end it.`:'Private mode is off.';
+    const eyes=(Array.isArray(arguments[1]?.eyes)?arguments[1].eyes:[]).filter(Boolean);
+    return `${priv} ${eyes.length?'Right now: '+eyes.join('; ')+'.':'Right now nothing is reading your screen; Talby only looks when you ask.'}`;}
   const did=stopped.length?` I stopped ${stopped.join(' and ')}.`:'';
   return `Private mode is on for ${minutes} minutes.${did} Nothing reads your screen until then, and nothing was sent anywhere. Say “Leave private mode” to end it early.`;
 }
