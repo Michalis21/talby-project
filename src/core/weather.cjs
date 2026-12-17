@@ -21,13 +21,14 @@ function parseWeatherCommand(clean){
   if((m=t.match(/^(?:my (?:city|town|location|home) is|i live in|set my (?:city|town|location|weather location) to|remember (?:that )?i(?:'m| am) in) (.{2,60})$/i))||(m=t.match(/^(?:μ[εέ]νω (?:στην|στο|στη|στον)|η π[οό]λη μου ε[ιί]ναι (?:η )?) ?(.{2,60})$/i)))return {type:'weather',op:'home',place:m[1].trim()};
   // "cold", "hot" only count as weather in a question ("how cold is it in Berlin"), not "I am cold".
   const weatherish=/\b(?:weather|forecast|temperature|rain|raining|snow|snowing|sunny|umbrella)\b|καιρο|καιρος|προγνωση|θερμοκρασια|βροχη|βρεξει|βρεχει|χιονι|χιονισει|ομπρελα/.test(s)||/^(?:how (?:cold|hot|warm)|is it (?:cold|hot|warm)|will it be (?:cold|hot|warm))\b|^(?:κανει|θα κανει) (?:κρυο|ζεστη)|^ποσους βαθμους (?:εχει|κανει|θα εχει|θα κανει)|^(?:do|will) i need (?:a |an |my )?(?:jacket|coat|sweater|jumper|hoodie|scarf|sunscreen|sunglasses)\b/.test(s);
-  if(!weatherish)return null;
+  const sunQuestion=/^(?:(?:when|what time)(?: is| does| will| do)?(?: the)? (?:sun ?rise|sun ?set|sun (?:rise|set|go down|come up))|sun ?(?:rise|set)(?: time)?)(?: (?:today|tomorrow|tonight|in [a-z ]{2,40}|here))*$/.test(s);
+  if(!weatherish&&!sunQuestion)return null;
   // Questions about the weather word itself go to the AI ("what is weather?", "explain rain").
   if(/^(?:what is|what's|explain|define|why does it|why is it|how does)\b(?! the weather| it going| the forecast)/.test(s)&&!/(?:today|tomorrow|tonight|weekend|this week|in [a-z])/.test(s))return null;
   if(/^(?:write|make|create|compose|draw)\b/.test(s))return null;
   const day=/tomorrow|αυριο/.test(s)?'tomorrow':/this week|the week|week ahead|weekly|next (?:few|7|seven) days|weekend|εβδομαδα|σαββατοκυριακο|επομενες μερες/.test(s)?'week':'today';
   const partKey=Object.keys(PART_WORDS).find(k=>new RegExp(`(?:^|\\s)${k}(?:\\s|$)`).test(s));
-  const question=/rain|raining|umbrella|βροχη|βρεξει|βρεχει|ομπρελα/.test(s)?'rain':/snow|χιον/.test(s)?'snow':/temperature|(?:how|is it|will it be) (?:hot|cold|warm)|θερμοκρασια|ποσους βαθμους/.test(s)?'temperature':'general';
+  const question=/sun ?rise|sun ?set|when does the sun|dawn|dusk|first light|golden hour/.test(s)?'sun':/rain|raining|umbrella|βροχη|βρεξει|βρεχει|ομπρελα/.test(s)?'rain':/snow|χιον/.test(s)?'snow':/temperature|(?:how|is it|will it be) (?:hot|cold|warm)|θερμοκρασια|ποσους βαθμους/.test(s)?'temperature':'general';
   // A place after "in", "at", "for", or Greek "στην/στο/στη/στον".
   let place=null;
   const pm=t.match(/\b(?:in|at|for) ((?:[A-ZΆ-ΏΑ-Ϋ][\p{L}'’.-]*)(?:[ -](?:[A-ZΆ-ΏΑ-Ϋ][\p{L}'’.-]*|de|del|la|upon|on|am))*)/u)||t.match(/(?:στην|στη|στο|στον|για την|για το|για τη) ([Ά-Ϋ][\p{L}'’.-]*(?: [Ά-Ϋ][\p{L}'’.-]*)*)/u);
@@ -49,7 +50,7 @@ function validateWeatherStep(step){
   const place=v=>typeof v==='string'&&v.trim().length>=2&&v.length<=60&&!/[\x00-\x1f<>{}]/.test(v);
   if(step.op==='home'){if(keys.some(k=>!['op','place'].includes(k))||!place(step.place))throw new Error('Name a city in up to 60 characters.');return {type:'weather',op:'home',place:step.place.trim()};}
   if(step.op!=='forecast'||keys.some(k=>!['op','day','question','part','place'].includes(k)))throw new Error('Invalid weather request.');
-  if(!['today','tomorrow','week'].includes(step.day)||!['general','rain','snow','temperature'].includes(step.question)||step.part!==undefined&&!Object.hasOwn(PARTS,step.part)||step.place!==undefined&&!place(step.place))throw new Error('Invalid weather request.');
+  if(!['today','tomorrow','week'].includes(step.day)||!['general','rain','snow','temperature','sun'].includes(step.question)||step.part!==undefined&&!Object.hasOwn(PARTS,step.part)||step.place!==undefined&&!place(step.place))throw new Error('Invalid weather request.');
   return {type:'weather',op:'forecast',day:step.day,question:step.question,...(step.part?{part:step.part}:{}),...(step.place?{place:step.place.trim()}:{})};
 }
 
@@ -107,6 +108,11 @@ function summarize(a,place,data,{greek}){
   const codes=hours.map(x=>h.weather_code[x.i]),worst=Math.max(...codes);
   const when=(a.day==='tomorrow'?L('Tomorrow','Αύριο'):L('Today','Σήμερα'))+(a.part?' '+L({morning:'morning',afternoon:'afternoon',evening:'evening',night:'night'}[a.part],{morning:'το πρωί',afternoon:'το απόγευμα',evening:'το βράδυ',night:'τη νύχτα'}[a.part]):'');
   const range=`${round(Math.min(...temps))}–${round(Math.max(...temps))}°C`;
+  if(a.question==='sun'){
+    const rise=d.sunrise?.[dayIndex],set=d.sunset?.[dayIndex];
+    if(!rise||!set)throw new Error('This weather service didn’t send sunrise and sunset times. Try again in a moment.');
+    return `${a.day==='tomorrow'?L('Tomorrow','Αύριο'):L('Today','Σήμερα')} ${L('in','στην περιοχή')} ${where}: ${L('sunrise','ανατολή')} ${rise.slice(11,16)}, ${L('sunset','δύση')} ${set.slice(11,16)}.`;
+  }
   if(a.question==='rain'){
     const verdict=rain>=60?L('Yes, rain is likely','Ναι, πιθανότατα θα βρέξει'):rain>=30?L('Maybe: there’s some chance of rain','Ίσως: υπάρχει κάποια πιθανότητα βροχής'):L('Rain is unlikely','Δεν φαίνεται να βρέχει');
     return `${verdict}. ${when} ${L('in','στην περιοχή')} ${where}: ${L('chance of rain up to','πιθανότητα βροχής έως')} ${rain}%, ${desc(worst)}, ${range}.`;
@@ -125,7 +131,7 @@ async function runWeather(action,{fetch:fetchFn,home,saveHome,signal,greek=false
   if(!a.place&&!home)throw Object.assign(new Error(greek?'Για ποια πόλη; Πες «καιρός στην Αθήνα» ή «μένω στην Αθήνα» για να τη θυμάμαι.':'Which city? Say “weather in Athens”, or “My city is Athens” so I remember it.'),{notStarted:true,code:'clarify'});
   const primary=async()=>{
     const place=a.place?await geocode(a.place,{fetch:fetchFn,signal,greek}):home;
-    const url=`https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lon}&hourly=temperature_2m,precipitation_probability,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=7`;
+    const url=`https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lon}&hourly=temperature_2m,precipitation_probability,weather_code&daily=sunrise,sunset,weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=7`;
     const data=await getJSON(fetchFn,url,signal);
     return {message:summarize(a,place,data,{greek})+(greek?'\nΠηγή: Open-Meteo.':'\nSource: Open-Meteo.'),kind:'weather',evidence:{state:'verified',method:'open-meteo'}};
   };
