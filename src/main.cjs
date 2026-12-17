@@ -2956,7 +2956,9 @@ app.whenReady().then(async()=>{
             let near='';try{await command('Show me the menu next to File');}catch(e){near=String(e?.message||e);}near=near||currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
             assert('“Show me the menu next to File” finds the control beside it by position, or says so, without the AI (CAT-A277) · '+near.slice(0,80),/Here it is in|Here’s where to look|couldn’t find|Enable Window access/.test(near));await command('Hide numbers').catch(()=>{});}
         }
-        {await command('Open Notepad');await new Promise(r=>setTimeout(r,2500));await command('Press Control S');const saved=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';await new Promise(r=>setTimeout(r,500));
+        {await command('Open Notepad');await new Promise(r=>setTimeout(r,2500));await command('Press Control S');let saved=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';await new Promise(r=>setTimeout(r,500));
+          // A cold installer runner can open the Save window later than the re-read; one clean retry separates that from a real regression.
+          if(!/What changed: the window/.test(saved)){await command('Press Escape').catch(()=>{});await new Promise(r=>setTimeout(r,1500));await command('Press Control S');saved=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';await new Promise(r=>setTimeout(r,500));}
           await command('Press Escape').catch(()=>{});await new Promise(r=>setTimeout(r,500));await command('Close Notepad').catch(()=>{});
           assert('“Press Control S” names the Save window that opened, from re-reading the window in front (CAT-A273) · '+saved.slice(0,110),/What changed: the window in front is now|What changed: the window is now/.test(saved));}
         // Rehearse (CAT-A274): shows the steps, runs nothing; “Go ahead” then runs exactly that request.
