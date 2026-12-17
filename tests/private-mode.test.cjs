@@ -17,3 +17,11 @@ test('private mode routes on the PC and explains itself',()=>{
   assert.match(describe('on',{minutes:60,stopped:['screen memory']}),/Private mode is on for 60 minutes\. I stopped screen memory/);
   assert.match(describe('status',{until:Date.now()+600000}),/more minutes/);
 });
+
+test('"what can you see" lists what is reading the screen',()=>{
+  assert.equal(parsePrivate('What can you see right now?'),null,'that question already belongs to the privacy glass');
+  assert.equal(parsePrivate('are you watching me').op,'status');
+  assert.equal(parsePrivate('what do you see on my screen'),null);
+  assert.match(describe('status',{eyes:['screen memory is on (3 moments)']}),/Right now: screen memory is on/);
+  assert.match(describe('status',{}),/nothing is reading your screen/);
+});

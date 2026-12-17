@@ -504,7 +504,8 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   if(intent.type==='help'&&intent.topic==='private-mode'){const pm=require('./core/private-mode.cjs');const stopped=[];
     if(intent.op==='on'){privateUntil=Date.now()+intent.minutes*60000;if(screenMemory.on){screenMemory.stop();stopped.push('screen memory');syncScreenMemoryTimer();}if(screenWatch?.stop('stopped',true))stopped.push('the screen watch');hideNumbers?.();}
     else if(intent.op==='off')privateUntil=0;
-    intent={type:'help',topic:'note-answer',message:pm.describe(intent.op,{minutes:intent.minutes,stopped,until:privateUntil})};broadcast();}
+    const eyes=intent.op==='status'?[screenMemory.on?`screen memory is on (${screenMemory.view().count} moments, only in memory on this PC)`:'',screenWatch?.status()?`watching ${screenWatch.status().label||'a window'} for “${screenWatch.status().phrase}”`:'',desktopBridge?.enabled?'Window access is on (it lists windows and controls when you ask)':''].filter(Boolean):[];
+    intent={type:'help',topic:'note-answer',message:pm.describe(intent.op,{minutes:intent.minutes,stopped,until:privateUntil,eyes})};broadcast();}
   if(intent.type==='help'&&intent.topic==='screen-watch')intent=await screenWatchRequest(intent);
   if(intent.type==='help'&&intent.topic==='screen-ask')intent=await screenAskRequest(intent);
   if(intent.type==='help'&&intent.topic==='guide-speed'){db.settings.guideSpeed=intent.speed;save();intent={type:'help',topic:'note-answer',message:intent.speed==='slow'?'Okay, I’ll show you things slower. Say “Show me faster” to speed up.':intent.speed==='fast'?'Okay, I’ll show you things faster. Say “Show me slower” to slow down.':'Back to the normal pace.'};}
