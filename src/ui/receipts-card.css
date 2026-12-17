@@ -5,8 +5,8 @@
 .receipts-card .rc-time{font-size:10px;color:#5c647c;font-variant-numeric:tabular-nums}
 .receipts-card .rc-name{font-size:12px;color:#252a3e}
 .receipts-card .rc-name small{display:block;font-size:10px;color:#5c647c;margin-top:2px}
-.receipts-card .rc-chip{display:inline-flex;align-items:center;gap:5px;font-size:10px;padding:4px 9px 4px 7px;border-radius:999px;background:#e6f4ee;color:#1d6b4d;white-space:nowrap}
-.receipts-card .rc-chip:before{content:"";width:6px;height:6px;border-radius:50%;background:#2a9d6f;box-shadow:0 0 0 3px #2a9d6f30}
+.receipts-card .rc-chip{display:inline-flex;align-items:center;gap:5px;font-size:10px;padding:4px 9px 4px 7px;border-radius:12px;background:#e6f4ee;color:#1d6b4d;max-width:200px;line-height:1.35}
+.receipts-card .rc-chip:before{content:"";flex:none;width:6px;height:6px;border-radius:50%;background:#2a9d6f;box-shadow:0 0 0 3px #2a9d6f30}
 .receipts-card .rc-chip[data-ok="0"]{background:#fbf1de;color:#8a5a12}.receipts-card .rc-chip[data-ok="0"]:before{background:#d68a1a;box-shadow:0 0 0 3px #d68a1a30}
 .receipts-card .rc-foot{padding:9px 14px;font-size:10px;color:#5c647c;background:#f4f6fc;border-top:1px solid #eceff7}
 @keyframes rc-in{from{opacity:0;transform:translateY(4px)}}
