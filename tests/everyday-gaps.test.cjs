@@ -385,3 +385,13 @@ test('"save my workspace as X" is Teach by doing',()=>{
   const r=require('../src/core/request-routing.cjs');
   assert.deepEqual([r.previewRoute('save my workspace as morning setup').type,r.previewRoute('save my workspace as morning setup').name],['teach','morning setup']);
 });
+
+test('repeating reminders are stopped by naming what they were for, and minute intervals get an honest answer',()=>{
+  assert.deepEqual(interpretRequest('stop the water reminders'),{type:'recurring',op:'stop',match:'water'});
+  assert.deepEqual(interpretRequest('stop reminding me to drink water'),{type:'recurring',op:'stop',match:'drink water'});
+  assert.deepEqual(interpretRequest('no more stretch reminders'),{type:'recurring',op:'stop',match:'stretch'});
+  assert.notEqual(interpretRequest('stop the timer reminders').type,'recurring');
+  const m=interpretRequest('remind me to stretch every 30 minutes');
+  assert.equal(m.type,'clarify');assert.match(m.message,/every hour/);assert.match(m.message,/timer for 30 minutes/);
+  assert.equal(interpretRequest('remind me to drink water every hour').type,'recurring');
+});
