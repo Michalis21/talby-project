@@ -185,3 +185,9 @@ test('"copy the URL" selects the address bar and copies it',()=>{
   const r=interpretRequest('copy the url');assert.equal(r.type,'plan');assert.deepEqual(r.steps.map(x=>x.combo),['ctrl+l','ctrl+c']);
   for(const step of r.steps)assert.equal(validateAction(step).type,'keys');
 });
+test('screen chores said as goals click the named button; closing is never guessed',()=>{
+  assert.deepEqual(interpretRequest('accept the cookies'),{type:'click',name:'accept'});
+  assert.deepEqual(interpretRequest('go to the next page'),{type:'click',name:'next'});
+  assert.deepEqual(interpretRequest('submit the form'),{type:'click',name:'submit'});
+  assert.notEqual(interpretRequest('close the popup').name,'close');
+});

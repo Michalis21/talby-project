@@ -139,6 +139,12 @@ function parseClickCommand(input){
    if(r){const name=r[3].replace(/^["“]|["”]$/g,'').trim();
      if(!name||name.length>80||/^(?:it|that|this|here|there|me|all|everything)$/.test(name))return null;
      return {type:'click',name,how:r[1],...(ORDINAL[r[2]]?{pick:ORDINAL[r[2]]}:{})};}}
+  // Screen chores said as a goal: they click the button with that name (by name, or by sight), never a guess elsewhere.
+  {const g=s.match(/^(?:accept|agree to|allow)(?: all| the)?(?: cookies?)?(?: and continue)?$/)&&/cookie/.test(s)?'accept':
+     /^(?:go to |open |show )?(?:the )?next(?: page)?$/.test(s)&&/page/.test(s)?'next':
+     /^(?:go to |open |show )?(?:the )?(?:previous|prev) page$/.test(s)?'previous':
+     /^(?:submit|send)(?: the| this)? (?:form|application|request)$/.test(s)?'submit':null;
+   if(g)return {type:'click',name:g};}
   {const c=s.match(/^(?:check|tick|toggle)(?: the)?(?: (first|second|third|fourth|fifth|1st|2nd|3rd))? (?:check ?box|box)$/);
    if(c)return {type:'click',name:'checkbox',...(ORDINAL[c[1]]?{pick:ORDINAL[c[1]]}:{})};}
   let m=s.match(new RegExp(`^(?:click|tap|hit|press|push|select)(?: on)?(?: the)?(?: (first|second|third|fourth|fifth|1st|2nd|3rd))? (.+?)(?: (?:${KINDS}))?(?: ([1-9]))?$`));
