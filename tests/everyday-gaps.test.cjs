@@ -395,3 +395,9 @@ test('repeating reminders are stopped by naming what they were for, and minute i
   assert.equal(m.type,'clarify');assert.match(m.message,/every hour/);assert.match(m.message,/timer for 30 minutes/);
   assert.equal(interpretRequest('remind me to drink water every hour').type,'recurring');
 });
+
+test('group window commands are never guessed as an app called "all other windows"',()=>{
+  const r=require('../src/core/request-routing.cjs');
+  for(const t of ['hide all windows except this one','close all other windows','close everything except chrome'])assert.equal(r.previewRoute(t).route,'clarification',t);
+  assert.equal(r.previewRoute('close notepad').op,'close');
+});
