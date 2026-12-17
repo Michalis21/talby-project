@@ -629,3 +629,16 @@ body.nocturne-app .welcome .welcome-say::after {
 body.nocturne-app .welcome .welcome-say:is(:hover, :focus-visible)::after { opacity: 1; translate: 0 -50%; }
 @media (prefers-reduced-motion: reduce) { body.nocturne-app .welcome .welcome-say::after { transition: none; translate: 0 -50%; } }
 @media (hover: none) { body.nocturne-app .welcome .welcome-say::after { display: none; } body.nocturne-app .welcome .welcome-say { padding-inline-end: 14px; } }
+
+/* Search: the row Enter will open is marked while you type, like a command palette. */
+body.nocturne-app #dialog-history button { position: relative; transition: background-color 120ms ease; }
+body.nocturne-app #dialog-history button:hover { background: var(--shore-sand, #f3efe6); }
+body.nocturne-app #modal:has(#search-conversations:focus) #dialog-history button:first-of-type {
+  background: var(--shore-sand, #f3efe6); padding-inline-end: 52px;
+}
+body.nocturne-app #modal:has(#search-conversations:focus) #dialog-history button:first-of-type::after {
+  content: "\21B5"; position: absolute; inset-inline-end: 14px; top: 50%; translate: 0 -50%;
+  min-width: 26px; padding: 2px 0; text-align: center; border-radius: 7px; font-size: 13px;
+  background: rgb(255 255 255 / .9); box-shadow: 0 0 0 1px rgb(0 0 0 / .1); color: var(--refine-sea, #0b5d4b);
+}
+@media (prefers-reduced-motion: reduce) { body.nocturne-app #dialog-history button { transition: none; } }
