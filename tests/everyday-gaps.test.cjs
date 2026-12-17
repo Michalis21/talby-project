@@ -396,6 +396,11 @@ test('repeating reminders are stopped by naming what they were for, and minute i
   assert.equal(interpretRequest('remind me to drink water every hour').type,'recurring');
 });
 
+test('"close this window" and "quit this app" close the window in front; a bare "close it" still asks',()=>{
+  for(const t of ['close this window','close that window','quit this app','close the window'])assert.deepEqual(interpretRequest(t),{type:'window',op:'close',target:'current'},t);
+  assert.equal(interpretRequest('close it').type,'clarify');
+});
+
 test('group window commands are never guessed as an app called "all other windows"',()=>{
   const r=require('../src/core/request-routing.cjs');
   for(const t of ['hide all windows except this one','close all other windows','close everything except chrome'])assert.equal(r.previewRoute(t).route,'clarification',t);
@@ -410,4 +415,44 @@ test('"give me a tour", "show me examples", "what should I try" open the help',(
 test('"show the latest file in downloads" lists the newest downloads',()=>{
   const r=require('../src/core/request-routing.cjs');
   const x=r.previewRoute('show the latest file in downloads');assert.deepEqual([x.op,x.folder],['recent','downloads']);
+});
+
+test('bare "maximize"/"minimize" act on the window in front and "show all windows" lists them',()=>{
+  assert.deepEqual(interpretRequest('maximize'),{type:'window',op:'maximize',target:'current'});
+  assert.deepEqual(interpretRequest('Minimise.'.replace('s','z')),{type:'window',op:'minimize',target:'current'});
+  assert.deepEqual(interpretRequest('show all windows'),{type:'window',op:'list'});
+});
+
+test('"plan my day" is the briefing; "mute notifications for an hour" opens the notifications page',()=>{
+  const r=require('../src/core/request-routing.cjs');
+  assert.equal(r.previewRoute('what should I do today').type,'briefing');
+  assert.equal(r.previewRoute('mute notifications for an hour').page,'notifications');
+});
+
+test('short forms: "save this as a pdf" is the page, "take me back" is Back, "take a photo" opens the camera',()=>{
+  const r=require('../src/core/request-routing.cjs');
+  assert.equal(r.previewRoute('save this as a pdf').mode,'pdf');
+  assert.equal(r.previewRoute('take me back').combo,'alt+left');
+  assert.equal(r.previewRoute('take a photo').name,'camera');
+  assert.equal(r.previewRoute('save this as a snippet called hello').type,'snippet');
+});
+
+test('every screen skill listed in the Commands dialog really routes to a Talby skill, not a chat answer',()=>{
+  const fs=require('node:fs'),path=require('node:path');
+  const src=fs.readFileSync(path.join(__dirname,'..','src','ui','app.js'),'utf8');
+  const block=src.slice(src.indexOf('const SCREEN_SKILLS='),src.indexOf('function explore(){'));
+  const examples=[...block.matchAll(/example:'([^']+)'/g)].map(m=>m[1]);
+  assert.ok(examples.length>=7);
+  const r=require('../src/core/request-routing.cjs');
+  for(const e of examples)assert.notEqual(r.previewRoute(e).route,'answer',e);
+});
+
+test('case changes and find-and-replace get a true how-to instead of a chat guess',()=>{
+  assert.equal(interpretRequest('capitalize that').type,'clarify');
+  const m=interpretRequest('replace hello with hi');
+  assert.equal(m.type,'clarify');assert.match(m.message,/Ctrl\+H/);assert.match(m.message,/Type hello/);
+});
+
+test('"what apps are using the most memory" checks the PC health instead of asking the AI',()=>{
+  for(const t of ['what apps are using the most memory','which program is using the most cpu'])assert.deepEqual(interpretRequest(t),{type:'system',control:'health'},t);
 });

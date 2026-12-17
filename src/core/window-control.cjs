@@ -52,6 +52,9 @@ function parseWindowCommand(s){
     // "switch to dictation mode", "switch my keyboard…" are other commands.
     if(/mode$|\bsleep$|\bbed$|keyboard|πληκτρολογιο|λειτουργια|greek|english|ελληνικα|αγγλικα|dark|light/.test(name))return null;return {type:'window',op:'focus',...app(name)};}
   if((m=s.match(new RegExp(`^(?:minimi[sz]e|hide) (${THIS}|.+?)$|^(?:ελαχιστοποιησε|κρυψε) (${THIS}|.+?)$`))))return {type:'window',op:'minimize',...app(m[1]||m[2])};
+  if(/^(?:maximi[sz]e|maximi[sz]e it|make it big)$/.test(s))return {type:'window',op:'maximize',target:'current'};
+  if(/^(?:minimi[sz]e|minimi[sz]e it)$/.test(s))return {type:'window',op:'minimize',target:'current'};
+  if(/^(?:show|list|see) all (?:the |my |open )?windows$/.test(s))return {type:'window',op:'list'};
   if(/^make (?:this|it|that)(?: window)? (?:full ?screen|bigger)$/.test(s))return {type:'window',op:'maximize',...app('this')};
   if((m=s.match(new RegExp(`^(?:maximi[sz]e|make (?:full ?screen|bigger)|full ?screen) (${THIS}|.+?)$|^(?:μεγιστοποιησε|μεγαλωσε) (${THIS}|.+?)$`))))return {type:'window',op:'maximize',...app(m[1]||m[2])};
   if((m=s.match(/^(?:restore|unminimi[sz]e|bring back|bring (.+?) back)(?: (.+))?$|^(?:επαναφερε|φερε πισω) (.+)$/))){const name=m[1]||m[2]||m[3];return {type:'window',op:'restore',...app(name)};}
@@ -68,6 +71,7 @@ function parseWindowCommand(s){
   if((m=s.match(/^(?:close|quit|exit) (?:the )?(.+?)(?: app| application| window)?$|^(?:κλεισε) (?:το |τον |την )?(.+)$/))){
     const name=(m[1]||m[2]).trim();
     if(/^(?:all|everything|tabs?|the tabs.*|this tab|ολα)\b|full ?screen|πληρη οθονη|timer|χρονομετρ|microphone|μικροφωνο|mic$|ηχο|wi-?fi|bluetooth/.test(name))return null;
+    if(/^(?:this|that|current)(?: active)? (?:window|app|application|program)$|^(?:this|that|current) (?:window|app|application|program)$/.test(name+' '+(/ (?:window|app|application)$/.exec(s)||[''])[0].trim()) || (/^(?:this|that|current)$/.test(name)&&/ (?:window|app|application)$/.test(s)))return {type:'window',op:'close',target:'current'};
     if(/^(?:that|it|this|αυτο)$/.test(name))return {type:'clarify',message:/[Ͱ-Ͽ]/.test(s)?'Ποιο παράθυρο να κλείσω; Πες το όνομα της εφαρμογής.':'Which app should I close? Say its name, for example “Close Spotify”.',clarification:{kind:'command'}};
     return {type:'window',op:'close',...app(name)};
   }

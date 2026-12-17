@@ -133,6 +133,11 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
     return {type:'clarify',message:'How runny? Say “Set a timer for 6 minutes” for a soft yolk, 9 for firm, or 11 for hard.',clarification:{kind:'timer'}};
   {const mm=/^(?:please )?remind me (?:to |about )(.+?) every (\d{1,3}|half an?|a few) ?(?:minutes?|mins?)$/i.exec(text.trim().replace(/[.!?]+$/,''))||/^(?:please )?(?:every|each) (\d{1,3}) ?(?:minutes?|mins?),? remind me (?:to |about )(.+)$/i.exec(text.trim().replace(/[.!?]+$/,''));
    if(mm)return {type:'clarify',message:'Repeating reminders ring every hour or more, between 08:00 and 22:00, so they never nag. Say “Remind me to '+(/^\d/.test(mm[1])?mm[2]:mm[1]).replace(/[“”"]/g,'').slice(0,60)+' every hour” for the closest, or “Set a timer for '+((/^\d/.test(mm[2])?mm[2]:/^\d/.test(mm[1])?mm[1]:'30'))+' minutes” for a single nudge.',clarification:{kind:'command'}};}
+  {const tt=text.trim().replace(/[.!?]+$/,'');
+   if(/^(?:please )?(?:capitali[sz]e|uppercase|lowercase|title case|make (?:it|that|this) (?:upper ?case|lower ?case|capital))(?: (?:that|this|it|the (?:selection|selected text)))?$/i.test(tt))
+     return {type:'clarify',message:'I don’t change the case of text yet. In Word, select the text and press Shift+F3 to cycle upper, lower and title case. In most other apps, retype it, or say “Type …” with the capitals you want.',clarification:{kind:'command'}};
+   const rp=/^(?:please )?(?:find and )?replace (.{1,60}?) with (.{1,60})$/i.exec(tt);
+   if(rp)return {type:'clarify',message:'Find and replace is Ctrl+H in Word, Notepad and most editors. Say “Press Ctrl+H”, then “Type '+rp[1]+'”, press Tab, and “Type '+rp[2]+'”. I stay out of the replace button so nothing is changed all at once.',clarification:{kind:'command'}};}
   {const about=require('./about-talby.cjs').parseAbout(text);
    if(about){let version='';try{version=require('../../package.json').version||'';}catch{}return {type:'clarify',message:require('./about-talby.cjs').aboutAnswer(about,{version}),clarification:{kind:'command'}};}}
   // Calendar changes: Talby reads the calendar and adds events, it does not edit or cancel existing ones.
@@ -258,6 +263,12 @@ function interpretRequest(text,options={}){
   // Speech recognition and fast typing drop the apostrophe: "whats on my clipboard" means "what's on my clipboard".
   if(typeof text==='string')text=text.replace(/^(\s*(?:(?:hey |ok |okay )?talby[,:]?\s+)?)whats\b/i,"$1what's");
   if(typeof text==='string')text=require('./number-words.cjs').wordsToDigits(text);
+  // Everyday short forms: "save this as a pdf" is the page, "take me back" is Back, "take a photo" opens the camera.
+  if(typeof text==='string'){
+    text=text.replace(/^(\s*(?:(?:hey |ok |okay )?talby[,:]?\s+)?(?:please\s+)?)save (?:this|it|that) as (?:a )?pdf\s*[.!?]*$/i,'$1save this page as pdf')
+      .replace(/^(\s*(?:(?:hey |ok |okay )?talby[,:]?\s+)?(?:please\s+)?)take me back\s*[.!?]*$/i,'$1go back')
+      .replace(/^(\s*(?:(?:hey |ok |okay )?talby[,:]?\s+)?(?:please\s+)?)take (?:a )?(?:photo|selfie|picture of me)\s*[.!?]*$/i,'$1open the camera');
+  }
   // "Apps and features" is one Settings page, so "and" must not split it into two apps.
   if(typeof text==='string')text=text.replace(/\b(?:apps|programs) (?:and|&) features\b/ig,'apps settings');
   // "Open reddit in a new tab": a site always opens as a tab in the browser; "open my latest screenshot" is the newest picture, not an app.
