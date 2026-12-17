@@ -337,6 +337,8 @@ function parseIntentOnce(raw) {
   // "Find my saved design references" searches bookmarks before files.
   const historySearch=parseHistorySearch(clean);if(historySearch)return validateHistorySearchStep(historySearch);
   const bookmarkSearch=parseBookmarkSearch(clean);if(bookmarkSearch)return validateBookmarkSearchStep(bookmarkSearch);
+  {const big=clean.match(/^how (?:big|large|much space) (?:is|does) (?:my |the )?(documents|downloads|desktop|pictures|music|videos)(?: folder)?(?: (?:takes?|uses?))?\??$|^how (?:big|large) is (?:my |the )?(documents|downloads|desktop|pictures|music|videos)(?: folder)?\??$|^(?:what(?:'s| is) the )?size of (?:my |the )?(documents|downloads|desktop|pictures|music|videos)(?: folder)?\??$/i);
+   const bf=big&&(big[1]||big[2]||big[3]);if(bf&&knownFolder('my '+bf.toLowerCase()))return {type:'known-folder',folder:knownFolder('my '+bf.toLowerCase()),size:true};}
   {const inFolder=clean.match(/^(?:show me )?what(?:'s| is) in my (documents|downloads|desktop|pictures|music|videos)(?: folder)?\??$/i);if(inFolder&&knownFolder(inFolder[1].toLowerCase()))return {type:'known-folder',folder:knownFolder(inFolder[1].toLowerCase())};}
   const fileCommand=parseFileCommand(clean);if(fileCommand)return fileCommand.type==='clarify'?fileCommand:validateFileStep(fileCommand);
   const reminder=normalize(clean).match(/^(?:(?:set|create|make|give)(?: me)?\s+)?(?:(?:a|the|my)\s+)?reminder(?=\s|$)/);
@@ -519,6 +521,7 @@ function validatePlanStep(step) {
   const dictionaryStep=validateDictionaryStep(step);if(dictionaryStep)return dictionaryStep;
   if(step.type==='address'&&typeof step.host==='string'){const a=webAddress(step.url||'');if(!a||a.host!==step.host||Object.keys(step).some(k=>!['type','host','url'].includes(k)))throw new Error('This web address is not valid.');return {type:'address',host:a.host,url:a.url};}
   if(step.type==='known-folder'&&Object.hasOwn(KNOWN_FOLDERS,step.folder)&&Object.keys(step).length===2)return {type:'known-folder',folder:step.folder};
+  if(step.type==='known-folder'&&Object.hasOwn(KNOWN_FOLDERS,step.folder)&&step.size===true&&Object.keys(step).length===3)return {type:'known-folder',folder:step.folder,size:true};
   if(step.type==='start-app'&&typeof step.name==='string'&&plausibleAppName(step.name)&&Object.keys(step).length===2)return {type:'start-app',name:step.name.trim().slice(0,40)};
   if(step.type==='spotify-media'&&mediaActions.includes(step.action))return {type:'spotify-media',action:step.action};
   if(step.type==='spotify-find'&&typeof step.play==='boolean')return {type:step.type,query:spotifyQuery(step.query),play:step.play};

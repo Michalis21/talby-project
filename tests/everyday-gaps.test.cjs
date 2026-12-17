@@ -227,3 +227,17 @@ test('searching quick notes finds matching lines; clearing a list is explained',
   const miss=await runNotes({type:'notes',op:'search',query:'zebra'},{file:'x',fs});
   assert.match(miss.message,/No note mentions “zebra”/);
 });
+test('folder size: asked in words, adds up sizes only, stops on huge folders',async()=>{
+  assert.deepEqual(interpretRequest('how big is my downloads folder'),{type:'known-folder',folder:'downloads',size:true});
+  assert.deepEqual(interpretRequest('how much space does my desktop take'),{type:'known-folder',folder:'desktop',size:true});
+  assert.equal(validateAction({type:'known-folder',folder:'music',size:true}).size,true);
+  assert.equal(interpretRequest('open my downloads').size,undefined);
+  const {runFolderSize,folderSize}=require('../src/core/folder-size.cjs');
+  const os=require('node:os'),fsx=require('node:fs'),path=require('node:path');
+  const dir=fsx.mkdtempSync(path.join(os.tmpdir(),'fs-'));fsx.mkdirSync(path.join(dir,'sub'));
+  fsx.writeFileSync(path.join(dir,'a.txt'),'x'.repeat(2048));fsx.writeFileSync(path.join(dir,'sub','b.bin'),'y'.repeat(4096));
+  const r=await runFolderSize(dir,'Downloads');
+  assert.match(r.message,/is 6 KB in 2 files\. The biggest is b\.bin \(4 KB\)/);
+  assert.equal((await folderSize(dir,{maxFiles:1})).partial,true);
+  assert.match((await runFolderSize(fsx.mkdtempSync(path.join(os.tmpdir(),'fs-')),'Desktop')).message,/is empty/);
+});
