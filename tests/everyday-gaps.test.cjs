@@ -300,3 +300,9 @@ test('"wake me up at 6:30" means the morning, 6:30 pm still works',()=>{
 test('"read my emails", "summarize my inbox" and "who emailed me" use the email glance',()=>{
   for(const t of ['read my emails','summarize my inbox','who emailed me'])assert.deepEqual(interpretRequest(t),{type:'help',topic:'mail-unread'});
 });
+
+test('calendar: "am I free tomorrow afternoon" and "what time is my first meeting" stay on the PC',()=>{
+  const r=require('../src/core/request-routing.cjs');
+  assert.deepEqual([r.previewRoute('am I free tomorrow afternoon').op,r.previewRoute('am I free tomorrow afternoon').span],['free','tomorrow']);
+  assert.deepEqual([r.previewRoute('what time is my first meeting tomorrow').op,r.previewRoute('what time is my first meeting tomorrow').span],['list','tomorrow']);
+});
