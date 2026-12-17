@@ -12,7 +12,7 @@ function describeKnows({name='Tolby',settings={},screenMoments=0,now=Date.now()}
   const habits=Object.entries(settings.tolbyHabits||{}).map(([app,days])=>[appNames[app]||app,Object.keys(days).length]).filter(([,n])=>n>0).sort((a,b)=>b[1]-a[1]).slice(0,5);
   lines.push(settings.tolbyHabitsOff?'• App habits: off. Nothing is counted.':habits.length?`• App habits: ${habits.map(([n,d])=>`${n} (${d} day${d===1?'':'s'})`).join(', ')}. Only which app and which hour. Say “${name}, forget my habits” to wipe them.`:'• App habits: nothing counted yet.');
   const muted=(settings.tolbyMuted||[]).length;
-  lines.push(muted?`• ${muted} kind${muted===1?'':'s'} of nudge you muted by saying “not useful” or “stop telling me about …”. Say “${name} rules” to see and change them.`:'• Nudges you muted: none.');
+  lines.push(muted?`• ${muted} kind${muted===1?'':'s'} of nudge you muted by saying “not useful” or “stop telling me about …”. Say “Show ${name}’s rules” to see and change them.`:'• Nudges you muted: none.');
   const skip=(settings.tolbyBriefSkip||[]).length;
   lines.push(skip?`• ${skip} part${skip===1?'':'s'} left out of your brief: ${settings.tolbyBriefSkip.join(', ')}.`:'• Your brief: nothing left out.');
   lines.push(settings.tolbyQuietUntil>now?`• Quiet time is on until ${new Date(settings.tolbyQuietUntil).toTimeString().slice(0,5)}.`:'• Quiet time: not set.');

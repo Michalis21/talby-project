@@ -91,3 +91,10 @@ test('a saved workspace reply becomes a card with its apps and a start chip',()=
   assert.equal(c.workspace('Saved as “focus time”: Calculator. Say “focus time” any time to do it all at once.'),null);
   assert.equal(c.workspace('Hello'),null);
 });
+test('“what do you know about me” gets a card whose chips forget habits and show rules and the log',()=>{
+  const c=load(),k=require('../src/core/tolby-knows.cjs'),text=k.describeKnows({settings:{}});
+  assert.equal(c.isKnows(text),true);assert.equal(c.isKnows('Hello'),false);
+  const chips=c.chipsFor(text);assert.equal(chips.map(x=>x.say).join('|'),'Tolby, forget my habits|Show Tolby’s rules|Show Tolby’s log');
+  assert.equal(parseIntent('Tolby, forget my habits').topic,'tolby-habits');assert.equal(parseIntent('Show Tolby’s rules').topic,'tolby-rules');assert.equal(parseIntent('Show Tolby’s log').topic,'tolby-log');
+  assert.match(c.cardLabel(text),/forget/);
+});
