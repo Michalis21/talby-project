@@ -617,3 +617,15 @@ html[data-motion="reduce"] body.pill-page .pill-processing::after { animation: n
 :root body.nocturne-app #modal .settings-map button { white-space: nowrap; scroll-snap-align: start; transition: background-color 160ms, color 160ms; }
 :root body.nocturne-app #modal .settings-map button[aria-current="true"] { box-shadow: inset 0 -2px 0 var(--oi-accent, currentColor); }
 @media (prefers-reduced-motion: reduce) { :root body.nocturne-app #modal .settings-map button { transition: none; } }
+
+/* Opening screen: a suggestion says what a click does ("Try it") the moment you point at it. */
+body.nocturne-app .welcome .welcome-say { position: relative; padding-inline-end: 84px; }
+body.nocturne-app .welcome .welcome-say::after {
+  content: "Try it \21B5"; position: absolute; inset-inline-end: 10px; top: 50%; translate: 6px -50%;
+  padding: 3px 10px; border-radius: 999px; font-size: 11px; letter-spacing: .02em; font-weight: 560;
+  background: rgb(255 255 255 / .85); color: var(--refine-sea, #0b5d4b); box-shadow: 0 0 0 1px rgb(11 93 75 / .18);
+  opacity: 0; transition: opacity 140ms ease, translate 160ms ease; pointer-events: none;
+}
+body.nocturne-app .welcome .welcome-say:is(:hover, :focus-visible)::after { opacity: 1; translate: 0 -50%; }
+@media (prefers-reduced-motion: reduce) { body.nocturne-app .welcome .welcome-say::after { transition: none; translate: 0 -50%; } }
+@media (hover: none) { body.nocturne-app .welcome .welcome-say::after { display: none; } body.nocturne-app .welcome .welcome-say { padding-inline-end: 14px; } }
