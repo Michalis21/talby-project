@@ -411,3 +411,9 @@ test('"show the latest file in downloads" lists the newest downloads',()=>{
   const r=require('../src/core/request-routing.cjs');
   const x=r.previewRoute('show the latest file in downloads');assert.deepEqual([x.op,x.folder],['recent','downloads']);
 });
+
+test('"plan my day" is the briefing; "mute notifications for an hour" opens the notifications page',()=>{
+  const r=require('../src/core/request-routing.cjs');
+  assert.equal(r.previewRoute('what should I do today').type,'briefing');
+  assert.equal(r.previewRoute('mute notifications for an hour').page,'notifications');
+});

@@ -19,6 +19,8 @@ function seconds(durationText,durationNumbers){
 // s: the folded, punctuation-free request. Returns an intent or null.
 function parseEverydayExtras(s,{durationNumbers}={}){
   let m;
+  // "Mute notifications for an hour": Windows can't be switched on a timer by an app, so this opens the same page as without the time.
+  s=s.replace(/^((?:mute|silence|pause|stop|turn off|disable|block)\s+(?:all |my |the )?notifications?)\s+for\s+(?:an?\s+|\d+\s*)?(?:hour|hours|min|mins|minutes?|day|days)$/,'$1');
   if(/^(?:(?:turn on|turn off|switch (?:to|on|off)|enable|disable|use|go)\s+)?night (?:mode|theme)$/.test(s))
     return {type:'system',control:'settings',page:'colors'};
   if(/^(?:(?:turn on|turn off|switch on|switch off|enable|disable|start|stop|use)\s+)?(?:do not disturb|dnd|focus assist|focus mode|notifications? off)(?: mode)?(?: (?:on|off))?$|^(?:turn|switch) (?:do not disturb|focus assist) (?:on|off)$|^(?:mute|silence|pause|stop) (?:all )?notifications$|^(?:turn|switch) (?:off|on) (?:all |my |the )?notifications$|^(?:turn|switch) (?:all |my |the )?notifications (?:off|on)$|^(?:disable|enable|block) (?:all |my |the )?notifications$|^no (?:more )?notifications$|^μην ενοχλειτε$/.test(s))
