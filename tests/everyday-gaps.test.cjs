@@ -200,3 +200,8 @@ test('"click the last link" and "fill in my email" explain what works instead of
   assert.match(interpretRequest('fill in my email').message,/Click the email box/);
   assert.equal(interpretRequest('click the second button').pick,2);
 });
+test('cancelling or moving a calendar event is explained, not guessed',()=>{
+  for(const t of ['cancel my meeting','move my meeting to 4pm','reschedule my dentist appointment','delete the event tomorrow'])
+    assert.match(interpretRequest(t).message,/can’t change or cancel/);
+  assert.equal(interpretRequest('delete my reminders').type,'timer-cancel');
+});
