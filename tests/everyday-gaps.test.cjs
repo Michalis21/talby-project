@@ -290,3 +290,6 @@ test('typed words keep a closing "thank you"',()=>{
   assert.equal(r.interpretRequest('type hello thanks').text,'hello thanks');
   assert.equal(r.interpretRequest('open notepad please').target,'notepad');
 });
+test('"read my emails", "summarize my inbox" and "who emailed me" use the email glance',()=>{
+  for(const t of ['read my emails','summarize my inbox','who emailed me'])assert.deepEqual(interpretRequest(t),{type:'help',topic:'mail-unread'});
+});
