@@ -465,13 +465,13 @@ async function command(text,{source='text',utteranceId=null,sessionToken=null,re
 }
 // write: Write mode (see core/write-mode.cjs). The spoken description becomes one AI writing
 // request; shortcuts, saved workflows, preferences and pending questions are not consulted.
-let lastRehearsal=null;
+let lastRehearsal=null,lastGoAheadAt=0;
 async function executeCommand(text,{source='text',utteranceId=null,reviewId=null,agentPlan=null,write=null,admissionSignal}={}){
   const entered=performance.now(),enteredWall=Date.now();let firstWordAt=null;
   if(typeof text!=='string'||!text.trim()||text.length>16000)throw new Error('Enter a command up to 16,000 characters.');
   // Rehearse (CAT-A274): “Go ahead” right after a rehearsal runs exactly that request.
   let wentAhead=false;
-  if(!write&&source!=='schedule'&&lastRehearsal&&Date.now()-lastRehearsal.at<120000&&require('./core/rehearse.cjs').isGoAhead(text)){text=lastRehearsal.request;lastRehearsal=null;wentAhead=true;}
+  if(!write&&source!=='schedule'&&lastRehearsal&&Date.now()-lastRehearsal.at<120000&&require('./core/rehearse.cjs').isGoAhead(text)){text=lastRehearsal.request;lastRehearsal=null;wentAhead=true;lastGoAheadAt=Date.now();}
   const scope=memoryScope(),conversationId=db.active;
   const control=!write&&source!=='schedule'?sessionControl(text):null;
   let resumeRequested=!write&&(control==='resume'||/^(?:resume (?:the |my |last )?workflow|συνεχισε τη ροη εργασιας)[.!]?$/i.test(text.trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'')));
@@ -1228,6 +1228,7 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       const shown=numberOverlay;if(!shown)throw Object.assign(new Error('Say “show numbers” first, then “click” and a number.'),{notStarted:true});
       if(shown.guide)return {message:'This guide only points. Say “next guide step” or “stop guide”.',kind:'window',evidence:{state:'unchanged',method:'uia-read'}};
       const item=shown.items[intent.number-1];if(!item)throw Object.assign(new Error(`There’s no number ${intent.number}. The numbers go up to ${shown.items.length}.`),{notStarted:true});
+      if(require('./core/risky-click.cjs').riskyName(item.name)&&Date.now()-lastGoAheadAt>8000){lastRehearsal={request:`click ${intent.number}`,at:Date.now()};return {message:require('./core/risky-click.cjs').confirmMessage(item.name),kind:'window',evidence:{state:'unchanged',method:'uia-read'}};}
       hideNumbers();runtime.set('executing',`Clicking ${intent.number}…`);
       const r=await desktopBridge.clickRef(item.ref,shown.window.handle,{signal});
       return {message:`Clicked ${intent.number} (“${r.clicked}”).${r.state?` It’s now ${r.state.toLowerCase()}.`:''}`,kind:'window',evidence:r.verified?{state:'verified',method:'uia-read-back'}:{state:'handoff',method:'uia-invoke'}};
