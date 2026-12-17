@@ -697,5 +697,7 @@ body.nocturne-app .action-moment .moment-actions { max-width: 280px; flex-wrap: 
 html[data-motion="reduce"] body.nocturne-app :is(button,[role="button"],.chip,.explore-item,.welcome-say,summary){transition:none}
 html[data-motion="reduce"] body.nocturne-app :is(button,[role="button"],.chip,.explore-item,.welcome-say):not(:disabled,[aria-disabled="true"],.x):active{transform:none !important}
 /* The first match is the Enter target while you search the commands. */
-:root body.nocturne-app #modal:has(#explore-filter:focus) #explore-list li:not([hidden]):first-child .explore-item{border-color:var(--shore-text-2,currentColor)}
-:root body.nocturne-app #modal:has(#explore-filter:focus) #explore-list li:not([hidden]):first-child .explore-go{opacity:.8}
+:root body.nocturne-app #modal:has(#explore-filter:focus) #explore-list li.explore-first .explore-item{border-color:var(--shore-text-2,currentColor)}
+:root body.nocturne-app #modal:has(#explore-filter:focus) #explore-list li.explore-first .explore-go{opacity:.8}
+
+:root body.nocturne-app .explore-filter::-webkit-search-cancel-button{filter:grayscale(1) contrast(.6);cursor:pointer}
