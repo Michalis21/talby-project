@@ -75,3 +75,12 @@ test('“What did I miss?” gets one-tap chips for doing it, its own words, and
   for(const x of chips)assert.notEqual(parseIntent(x.say).type,'ai',x.say);
   assert.equal(c.chipsFor('Tolby noticed 1 thing:\n1. a (b)').length,0);
 });
+test('each kind of card names its chips for a screen reader',()=>{
+  const c=load();
+  assert.equal(c.cardLabel('Tolby’s morning brief for Monday.'),'Quick replies');
+  assert.equal(c.cardLabel('Tolby’s evening wrap.'),'Evening wrap quick replies');
+  assert.equal(c.cardLabel('Pip’s tidy-up is done: 2 steps. “Undo that” takes back the last one.'),'Undo or see receipts');
+  assert.equal(c.cardLabel('Scheduled:\n1. “a” every day'),'Stop a watch');
+  assert.equal(c.cardLabel('Your week, from what Talby keeps on this PC:\nx'),'Week recap actions');
+  assert.equal(c.cardLabel('Tolby held back 1 thing today:\n1. x (y)'),'See or quiet what Tolby held back');
+});
