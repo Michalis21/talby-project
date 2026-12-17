@@ -139,6 +139,15 @@ async function check(name,fn){if(only&&!name.includes(only))return;const started
     assert.deepEqual(await axe(p),[]);if(shots)await p.screenshot({path:path.join(shots,'tolby-mail-chips.png')});
     assert.deepEqual(p.errors,[]);await p.context().close();
   });
+  await check('After “Tolby, do them” a done card shows Pip with a tick and Undo / receipts chips',async()=>{
+    const p=await open({init:()=>{const t=Date.now(),id='c1',messages=[{id:'m1',role:'assistant',text:'Pip’s tidy-up is done: 2 steps. “Undo that” takes back the last one.',kind:'answer',route:'local',time:t}];
+      localStorage.setItem('talby-preview-v1',JSON.stringify({state:'idle',message:'Ready',mic:{state:'off',message:'',level:0},settings:{language:'auto'},chats:[{id,title:'Done',created:t,count:1,messages}],active:id,messages,timers:[],files:[],tolby:{name:'Pip',tone:'moss',level:'execute'}}));}});
+    await p.waitForSelector('.brief-card .brief-chip');
+    assert.deepEqual(await p.$$eval('.brief-chip',n=>n.map(b=>b.textContent)),['Undo that','Show my receipts']);
+    assert.equal(await p.locator('.brief-card svg.pip[data-state=done]').count(),1);
+    assert.deepEqual(await axe(p),[]);if(shots)await p.screenshot({path:path.join(shots,'tolby-done-card.png')});
+    assert.deepEqual(p.errors,[]);await p.context().close();
+  });
   await check('A Tolby brief shows Pip and one-tap chips that send what you could say',async()=>{
     const p=await open({init:()=>{const t=Date.now(),id='c1',messages=[{id:'m1',role:'assistant',text:'Tolby’s evening wrap.\n• Done today: “call mum”.\n• Still open: “taxes”. Say “Move them to tomorrow” to carry them.\nGood night.',kind:'answer',route:'local',time:t}];
       localStorage.setItem('talby-preview-v1',JSON.stringify({state:'idle',message:'Ready',mic:{state:'off',message:'',level:0},settings:{language:'auto'},chats:[{id,title:'Wrap',created:t,count:1,messages}],active:id,messages,timers:[],files:[],tolby:{name:'Pip',tone:'moss',level:'suggest'}}));}});

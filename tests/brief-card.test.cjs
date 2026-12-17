@@ -38,3 +38,12 @@ test('an unread-email answer gets “Reply to X later” chips that Talby unders
   assert.equal(c.mailChips('No unread email. Nothing was marked read or sent.').length,0);
   assert.equal(c.mailChips('3 unread emails:\n• x: y').length,0,'only the engine’s own answer qualifies');
 });
+test('after “Tolby, do them” a done card offers Undo and receipts, with Pip nodding (done state)',()=>{
+  const c=load(),text='Tolby’s tidy-up is done: 2 steps. “Undo that” takes back the last one.';
+  assert.equal(c.isDone(text),true);assert.equal(c.isDone('Tolby’s morning brief.'),false);
+  const chips=c.chipsFor(text);assert.equal(chips.map(x=>x.say).join('|'),'Undo that|Show my receipts');
+  for(const x of chips)assert.notEqual(parseIntent(x.say).type,'ai',x.say);
+  const pip=fs.readFileSync(path.join(__dirname,'../src/ui/pip.js'),'utf8'),css=fs.readFileSync(path.join(__dirname,'../src/ui/pip.css'),'utf8');
+  assert.match(pip,/'done'\]/);assert.match(css,/data-state=done\] \.pip-tick/);assert.doesNotMatch(css,/font-size/);
+  assert.match(fs.readFileSync(path.join(__dirname,'../src/main.cjs'),'utf8'),/tidy-up is done: \$\{ok\} step/);
+});

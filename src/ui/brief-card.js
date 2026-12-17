@@ -1,12 +1,16 @@
 /* Tolby brief card: Pip and one-tap chips under a morning brief or evening wrap. Pure; the chips just say what you could say. */
 window.TalbyBriefCard=(function(){
   const BRIEF=/^[^\n]{1,40}’s (morning brief|evening wrap)\b/;
-  const isBrief=text=>BRIEF.test(String(text||''));
+  const DONE=/^[^\n]{1,40}’s tidy-up is done\b/;
+  const isDone=text=>DONE.test(String(text||''));
+  const isBrief=text=>BRIEF.test(String(text||''))||isDone(text);
   // Pip greets the morning brief with a found shell and settles for the evening wrap (head tucked), so the card feels like the time of day.
   const isEvening=text=>/^[^\n]{1,40}’s evening wrap\b/.test(String(text||''));
   function chipsFor(text){
     const t=String(text||''),chips=[];
     if(!isBrief(t))return chips;
+    // After “Tolby, do them”: take it back, or see the proof. Pip nods with a tick.
+    if(isDone(t))return [{icon:'undo',label:'Undo that',say:'Undo that'},{icon:'check',label:'Show my receipts',say:'Show my receipts'}];
     if(/Say “Move them to tomorrow”/.test(t))chips.push({icon:'moon',label:'Move them to tomorrow',say:'Move them to tomorrow'});
     if(/• Follow-up:/.test(t))chips.push({icon:'check',label:'Do the follow-ups',say:'Tolby, do them'});
     if(/• Email: /.test(t))chips.push({icon:'mail',label:'Who emailed?',say:'Any unread email?'});
@@ -32,5 +36,5 @@ window.TalbyBriefCard=(function(){
     }
     return out;
   }
-  return {isBrief,isEvening,chipsFor,tryChips,mailChips};
+  return {isDone,isBrief,isEvening,chipsFor,tryChips,mailChips};
 })();
