@@ -40,6 +40,12 @@ const comboName=({mods,key})=>[...mods,key].join('+');
 // Everyday names for shortcuts. Each maps to the standard Windows shortcut.
 const NAMED=[
   [/^(?:scratch|delete|undo) that(?: last (?:word|sentence|line))?$/,{mods:['ctrl'],key:'z'},'Scratch that'],
+  [/^cut(?: (?:it|that|this|the selection|the selected text))?$/,{mods:['ctrl'],key:'x'},'Cut'],
+  [/^(?:make (?:it|that|this) |turn (?:it|that|this) )?bold(?: (?:it|that|this))?$/,{mods:['ctrl'],key:'b'},'Bold'],
+  [/^(?:make (?:it|that|this) |turn (?:it|that|this) )?italic(?:s)?(?: (?:it|that|this))?$/,{mods:['ctrl'],key:'i'},'Italic'],
+  [/^(?:make (?:it|that|this) |turn (?:it|that|this) )?underline(?:d)?(?: (?:it|that|this))?$/,{mods:['ctrl'],key:'u'},'Underline'],
+  [/^undo (?:the )?typing$/,{mods:['ctrl'],key:'z'},'Undo typing'],
+  [/^delete (?:that|the last|the previous) word$/,{mods:['ctrl'],key:'backspace'},'Delete the last word'],
   [/^(?:insert |add |start )?(?:a )?new (?:line|paragraph)$/,{mods:[],key:'enter'},'New line'],
   [/^save(?: (?:this|it|that)|(?: (?:this|the|my) (?:file|document|page|work|changes)))?(?: now)?$/,{mods:['ctrl'],key:'s'},'Save'],
   [/^print(?: (?:this|it|that|(?:this|the) (?:page|document|file|email)))?$/,{mods:['ctrl'],key:'p'},'Print'],

@@ -669,3 +669,8 @@ body.nocturne-app .action-moment .moment-actions { max-width: 280px; flex-wrap: 
 @media (hover:none),(prefers-reduced-motion:reduce){:root body.nocturne-app .explore-item{transition:none}:root body.nocturne-app .explore-item:hover{transform:none}}
 :root body.nocturne-app .explore-list li{margin:0;padding:0}
 :root body.nocturne-app .explore-item:hover,:root body.nocturne-app .explore-item:focus-visible{background:var(--shore-sand,rgba(120,150,130,.12));border-color:var(--shore-text-2,currentColor)}
+
+/* Onboarding errors sit on the dark screen: a soft red note, not a white bar. */
+:root body.nocturne-app #talby-onboarding #onboard-error{background:rgba(255,120,120,.1);color:#ffb4b4;border-inline-start:2px solid #ff8a8a;border-radius:0 10px 10px 0;animation:onboard-err-in .25s ease both}
+@keyframes onboard-err-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){:root body.nocturne-app #talby-onboarding #onboard-error{animation:none}}

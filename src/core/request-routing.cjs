@@ -136,6 +136,9 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
   // “Open the other one” has no earlier choice to point at: say so instead of launching an app called “other one”.
   if(/^(?:please )?(?:open|launch|start|switch to|go to) (?:the )?(?:other|another|different|same|previous|last) one$/i.test(text.trim().replace(/[.!?]+$/,'')))
     return {type:'clarify',message:'Tell me the name, like “Open Chrome” or “Switch to Notepad”. Say “What’s open?” to see your windows.',clarification:{kind:'command'}};
+  // "Select all and copy" / "copy everything": two shortcuts in the app in front.
+  if(/^(?:please )?(?:select (?:all|everything)(?: (?:and|then) copy(?: it| that| all)?)?|copy (?:all|everything)(?: on (?:this|the) page)?)$/i.test(text.trim().replace(/[.!?]+$/,''))&&/copy|everything|all and/i.test(text)&&!/^(?:please )?select (?:all|everything)$/i.test(text.trim().replace(/[.!?]+$/,'')))
+    return {type:'plan',steps:[{type:'keys',combo:'ctrl+a',repeat:1},{type:'keys',combo:'ctrl+c',repeat:1}]};
   // "Copy the URL": select the address bar, then copy it. Two shortcuts in the browser in front.
   if(/^(?:please )?copy (?:the |this |current )?(?:page |web ?site )?(?:url|link|address)(?: of this page| to (?:the )?clipboard)?$/i.test(text.trim().replace(/[.!?]+$/,'')))
     return {type:'plan',steps:[{type:'keys',combo:'ctrl+l',repeat:1},{type:'keys',combo:'ctrl+c',repeat:1}]};
