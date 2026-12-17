@@ -86,3 +86,10 @@ body.nocturne-app .app-notice:is([data-tone=tolby],[data-tone=tolby-quiet]) #app
 .shore-rules-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 
 .brief-chip[data-icon=undo] { --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6 3L2.5 6.5 6 10M2.8 6.5H10a3.5 3.5 0 010 7H7' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+
+/* Reactive feel: the Tolby notice glides in, buttons press down under the finger, and focus is always visible. */
+body.nocturne-app .app-notice:is([data-tone=tolby],[data-tone=tolby-quiet]):not([hidden]) { animation: notice-glide .32s cubic-bezier(.2, .8, .2, 1) both; }
+body.nocturne-app .app-notice:is([data-tone=tolby],[data-tone=tolby-quiet]) .text-button:active { transform: translateY(0) scale(.97); box-shadow: none; }
+body.nocturne-app .app-notice:is([data-tone=tolby],[data-tone=tolby-quiet]) .text-button:focus-visible { outline: 2px solid var(--shore-lagoon-deep, #0b7d6e); outline-offset: 2px; }
+@keyframes notice-glide { from { opacity: 0; transform: translateY(6px) scale(.99); } }
+@media (prefers-reduced-motion: reduce) { body.nocturne-app .app-notice:is([data-tone=tolby],[data-tone=tolby-quiet]) { animation: none !important; } body.nocturne-app .app-notice:is([data-tone=tolby],[data-tone=tolby-quiet]) .text-button:active { transform: none; } }
