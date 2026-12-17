@@ -268,3 +268,11 @@ test('"download this file" is not sent to the Microsoft Store, "download vlc" st
   assert.notEqual(r.previewRoute('download this file').host,'apps.microsoft.com');
   assert.equal(r.previewRoute('download vlc').host,'apps.microsoft.com');
 });
+
+test('more ways to ask Talby to draw on the screen all find the control',()=>{
+  const r=require('../src/core/request-routing.cjs');
+  for(const [t,q] of [['box the send button','send'],['put a ring around file','file'],['draw a circle around the volume icon','volume'],['cross out the close button','close'],['draw a line under the heading','heading']]){
+    const x=r.previewRoute(t);assert.equal(x.type,'numbers',t);assert.equal(x.query,q,t);
+  }
+  assert.notEqual(r.previewRoute('mark my words').type,'numbers');
+});
