@@ -126,7 +126,7 @@ function oneThing({kind,now,overdue,dueToday,todays,findings,promises}){
 }
 
 // The brief or wrap text. late: ms the routine ran after its time (Talby was closed).
-function composeBrief({kind='brief',now=new Date(),tasks=[],reminders=[],timers=[],events=[],calendarConnected=false,findings=[],promises=[],changes=[],late=0,mail=null}={}){
+function composeBrief({kind='brief',skip=[],now=new Date(),tasks=[],reminders=[],timers=[],events=[],calendarConnected=false,findings=[],promises=[],changes=[],late=0,mail=null}={}){
   const today=isoDay(now),tomorrowDate=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1),tomorrow=isoDay(tomorrowDate),t=now.getTime();
   const open=(Array.isArray(tasks)?tasks:[]).filter(x=>x&&!x.done&&typeof x.title==='string');
   const overdue=open.filter(x=>x.due&&x.due<today),dueToday=open.filter(x=>x.due===today),dueTomorrow=open.filter(x=>x.due===tomorrow);
@@ -137,13 +137,14 @@ function composeBrief({kind='brief',now=new Date(),tasks=[],reminders=[],timers=
   const lateNote=late>15*60000?' (late: Talby wasn’t running at '+clock(t-late)+')':'';
   if(kind==='brief'){
     lines.push('Tolby’s morning brief for '+date+lateNote+'.');
-    if(mail&&mail.count>0)lines.push('• Email: '+plural(mail.count,'unread email')+(mail.items?.length?', newest from '+[...new Set(mail.items.slice(0,3).map(i=>i.from))].join(', '):'')+'. Say “Any unread email?” for subjects.');
+    if(!skip.includes('email')&&mail&&mail.count>0)lines.push('• Email: '+plural(mail.count,'unread email')+(mail.items?.length?', newest from '+[...new Set(mail.items.slice(0,3).map(i=>i.from))].join(', '):'')+'. Say “Any unread email?” for subjects.');
     const left=todays.filter(e=>e.allDay||e.start>t-30*60000);
-    if(left.length)lines.push('• Calendar: '+plural(left.length,'event')+(left.find(e=>!e.allDay)?', first “'+clip(left.find(e=>!e.allDay).title,40)+'” at '+clock(left.find(e=>!e.allDay).start):'')+'.');
+    if(skip.includes('calendar')){}
+    else if(left.length)lines.push('• Calendar: '+plural(left.length,'event')+(left.find(e=>!e.allDay)?', first “'+clip(left.find(e=>!e.allDay).title,40)+'” at '+clock(left.find(e=>!e.allDay).start):'')+'.');
     else if(calendarConnected)lines.push('• Calendar: nothing else today.');
-    if(overdue.length||dueToday.length)lines.push('• Tasks: '+[overdue.length?plural(overdue.length,'overdue task'):'',dueToday.length?plural(dueToday.length,'task')+' due today':''].filter(Boolean).join(', ')+'.');
+    if(!skip.includes('tasks')&&(overdue.length||dueToday.length))lines.push('• Tasks: '+[overdue.length?plural(overdue.length,'overdue task'):'',dueToday.length?plural(dueToday.length,'task')+' due today':''].filter(Boolean).join(', ')+'.');
     const remToday=rem.filter(r=>isoDay(new Date(r.next))===today&&r.next>t);
-    if(remToday.length)lines.push('• Reminders today: '+remToday.slice(0,3).map(r=>'“'+clip(r.text,36)+'” at '+clock(r.next)).join(', ')+(remToday.length>3?' and '+(remToday.length-3)+' more':'')+'.');
+    if(!skip.includes('reminders')&&remToday.length)lines.push('• Reminders today: '+remToday.slice(0,3).map(r=>'“'+clip(r.text,36)+'” at '+clock(r.next)).join(', ')+(remToday.length>3?' and '+(remToday.length-3)+' more':'')+'.');
   }else{
     lines.push('Tolby’s evening wrap'+lateNote+'.');
     const done=(Array.isArray(tasks)?tasks:[]).filter(x=>x?.done&&Number.isFinite(x.completedAt)&&isoDay(new Date(x.completedAt))===today);
@@ -155,7 +156,7 @@ function composeBrief({kind='brief',now=new Date(),tasks=[],reminders=[],timers=
     const running=(Array.isArray(timers)?timers:[]).filter(x=>x&&!x.fired).length;
     if(running)lines.push('• '+plural(running,'timer')+' still running.');
   }
-  if(changes.length)lines.push('• Pages you watch: '+changes.map(c=>c.host+' changed ('+c.summary+')').join('; ')+'.');
+  if(!skip.includes('pages')&&changes.length)lines.push('• Pages you watch: '+changes.map(c=>c.host+' changed ('+c.summary+')').join('; ')+'.');
   for(const p of promises.slice(0,2))lines.push('• Follow-up: '+p.text);
   const extra=findings.filter(f=>!/^(?:overdue|stale|duplicate)/.test(f.id)).slice(0,2);
   for(const f of extra)lines.push('• Noticed: '+f.text);
@@ -167,10 +168,21 @@ function composeBrief({kind='brief',now=new Date(),tasks=[],reminders=[],timers=
   return lines.join('\n');
 }
 
+// “Tolby, leave the email out of my brief” / “put the calendar back in my brief”: which parts of the morning brief you see. Only the part names are kept.
+const BRIEF_PARTS={email:'email',calendar:'calendar',tasks:'tasks',reminders:'reminders',pages:'watched pages'};
+function parseBriefSkip(text){
+  const s=String(text||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[’']/g,'').replace(/[^a-z ]+/g,' ').replace(/\s+/g,' ').trim().replace(/^(?:hey )?tolby /,'');
+  const part=w=>/\bemails?\b|\bmail\b|\binbox\b/.test(w)?'email':/\bcalendar\b|\bmeetings?\b|\bevents?\b/.test(w)?'calendar':/\btasks?\b|\bto ?dos?\b/.test(w)?'tasks':/\breminders?\b/.test(w)?'reminders':/\b(?:pages?|watch(?:es|ed)?)\b/.test(w)?'pages':null;
+  let m=/^(?:leave|take|keep|drop) (?:out )?(?:the |my )?(.{3,30}?) out of (?:my |the )?(?:morning )?brief$|^(?:leave|take|drop) out (?:the |my )?(.{3,30}?) (?:from|of) (?:my |the )?(?:morning )?brief$|^(?:stop|dont) (?:putting|including|showing) (?:the |my )?(.{3,30}?) in (?:my |the )?(?:morning )?brief$/.exec(s);
+  if(m){const p=part(m[1]||m[2]||m[3]);if(p)return {type:'help',topic:'tolby-brief-skip',part:p,skip:true};}
+  m=/^(?:put|add|bring) (?:the |my )?(.{3,30}?) back (?:in|into|to) (?:my |the )?(?:morning )?brief$|^(?:include|show) (?:the |my )?(.{3,30}?) in (?:my |the )?(?:morning )?brief again$/.exec(s);
+  if(m){const p=part(m[1]||m[2]);if(p)return {type:'help',topic:'tolby-brief-skip',part:p,skip:false};}
+  return null;
+}
 // Premium: scheduled routines are part of Talby Premium. During early access (before
 // Checkout opens) everyone has them; PREMIUM_EARLY_ACCESS turns that off at launch.
 const PREMIUM_EARLY_ACCESS=true;
 function routinesAllowed(account){return PREMIUM_EARLY_ACCESS||account?.usage?.plan==='premium';}
 const UPSELL='Scheduled Tolby briefs are part of Talby Premium (€9.99 a month, or €89.99 a year). “What did I miss?” stays free, any time you ask.';
 
-module.exports={ROUTINES,DEFAULT_TIME,CATCH_UP_UNTIL,clockFrom,parseRoutine,isRoutine,routineKind,catchUp,findPromises,watchChanges,composeBrief,routinesAllowed,UPSELL,PREMIUM_EARLY_ACCESS};
+module.exports={ROUTINES,DEFAULT_TIME,CATCH_UP_UNTIL,clockFrom,parseRoutine,isRoutine,routineKind,catchUp,findPromises,watchChanges,composeBrief,parseBriefSkip,BRIEF_PARTS,routinesAllowed,UPSELL,PREMIUM_EARLY_ACCESS};

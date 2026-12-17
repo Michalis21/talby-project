@@ -115,4 +115,14 @@ class TolbyCloud{
     return {due:due.length,ran};
   }
 }
-module.exports={TolbyCloud,LIMITS,privateAddress,assertPublicHttps,fetchPublicText};
+// The brief answer for cloud Tolby: one short answer through the same router (and the same Premium budget and daily limits) as any
+// Premium question. It only ever sees the question text you saved, never anything from your PC. Returns '' on any problem so the job just backs off.
+function briefAnswerFor({store,router}){
+  return async(userId,text)=>{
+    const user=store.user(userId);if(!user||user.plan!=='premium'||!(user.paid_until>store.now()))return '';
+    const ask='Answer briefly (at most 120 words), plain text, no links or markdown. This is a scheduled morning brief and you cannot see the person\u2019s PC, calendar or files, so give only what the question can be answered from general knowledge. Question: '+String(text||'').slice(0,300);
+    const result=await router.ask(user,{text:ask,id:'tolby-brief-'+userId.slice(0,12),sessionId:'tolby-cloud'});
+    return String(result?.answer||'').replace(/\s+/g,' ').trim().slice(0,600);
+  };
+}
+module.exports={briefAnswerFor,TolbyCloud,LIMITS,privateAddress,assertPublicHttps,fetchPublicText};

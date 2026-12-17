@@ -15,3 +15,9 @@ test('what comes back is logged with its reason and acknowledged',()=>{
   const r=s.intake([{id:'i1',title:'TV: price condition met',text:'TV is now $70',why:'A price watch you set'},{bad:1}]);
   assert.equal(r.ids.length,1);assert.match(r.lines[0].text,/found while your PC was off/);
 });
+test('only public-knowledge scheduled questions go to the cloud, never anything personal',()=>{
+  const {buildJobs}=require('../src/core/tolby-cloud-sync.cjs');
+  const mk=(id,text,freq='daily')=>({id,kind:'request',text,rule:{freq,time:'07:30'},next:1});
+  const jobs=buildJobs([mk('a','What is the weather in Athens today?'),mk('b','Tell me the news headlines','weekly'),mk('c','What are my tasks and the weather?'),mk('d','Brief me'),mk('e','Read my email news')]);
+  assert.equal(JSON.stringify(jobs.map(j=>[j.id,j.kind,j.everyMs])),JSON.stringify([['a','brief',86400000],['b','brief',604800000]]));
+});

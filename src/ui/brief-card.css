@@ -12,6 +12,9 @@
   animation: tide-drift 9s linear infinite; }
 .brief-card > span:first-child { position: relative; display: grid; place-items: center; width: 46px; height: 40px; margin-right: 2px; border-radius: 14px; background: color-mix(in srgb, var(--tint) 18%, transparent); }
 .brief-card .pip { margin: 0; }
+/* Pip's badge gets one soft tide ring when the card arrives, then settles. */
+.brief-card > span:first-child::before { content: ''; position: absolute; inset: 0; border-radius: inherit; border: 2px solid var(--tint); opacity: 0; animation: pip-ring 1.4s .35s ease-out 1 both; pointer-events: none; }
+@keyframes pip-ring { 0% { opacity: .55; transform: scale(.9); } 100% { opacity: 0; transform: scale(1.35); } }
 /* “Try instead” chips share the card but have a text lead, not Pip. */
 .brief-card.try-card > span.try-lead { display: inline; width: auto; height: auto; margin: 0 4px 0 0; padding: 0; background: none; color: var(--shore-text-2, #4b5852); font-size: 13px; }
 .brief-card.try-card { padding-bottom: 16px; }
@@ -35,18 +38,18 @@
 @keyframes card-rise { from { opacity: 0; transform: translateY(8px) scale(.985); } }
 @keyframes chip-in { from { opacity: 0; transform: translateY(6px); } }
 @keyframes tide-drift { to { background-position-x: 80px; -webkit-mask-position: 80px 100%; mask-position: 80px 100%; } }
-@media (prefers-reduced-motion: reduce) { .brief-card, .brief-chip, .brief-card::after { animation: none !important; } .brief-chip { transition: none; } .brief-chip:hover, .brief-chip:focus-visible, .brief-chip:active { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .brief-card, .brief-chip, .brief-card::after, .brief-card > span:first-child::before { animation: none !important; } .brief-chip { transition: none; } .brief-chip:hover, .brief-chip:focus-visible, .brief-chip:active { transform: none; } }
 
 /* Tolby's notice above the composer: same shore language as the card, one glance, one tap. */
-body.nocturne-app .app-notice[data-tone=tolby] { --tint: #c9a66b; padding: 6px 8px 6px 6px; gap: 10px; border: 1px solid color-mix(in srgb, var(--tint) 34%, transparent);
+body.nocturne-app .app-notice:is([data-tone=tolby],[data-tone=tolby-quiet]) { --tint: #c9a66b; padding: 6px 8px 6px 6px; gap: 10px; border: 1px solid color-mix(in srgb, var(--tint) 34%, transparent);
   background: linear-gradient(135deg, color-mix(in srgb, var(--tint) 14%, var(--shore-white, #fff)), var(--shore-white, #fff) 75%); box-shadow: 0 10px 26px -16px color-mix(in srgb, var(--tint) 60%, transparent), var(--shore-shadow-1, none); }
 body.nocturne-app .app-notice[data-pip=sky] { --tint: #5f9dbd; } body.nocturne-app .app-notice[data-pip=moss] { --tint: #7ba466; }
 body.nocturne-app .app-notice[data-pip=rose] { --tint: #cf7f98; } body.nocturne-app .app-notice[data-pip=violet] { --tint: #9078c8; }
-body.nocturne-app .app-notice[data-tone=tolby] > #app-notice-pip { display: grid; place-items: center; width: 40px; height: 34px; border-radius: 999px; background: color-mix(in srgb, var(--tint) 20%, transparent); }
-body.nocturne-app .app-notice[data-tone=tolby] .text-button { background: var(--tint); color: #141210; padding: 6px 14px; transition: transform .16s ease, box-shadow .16s ease; }
-body.nocturne-app .app-notice[data-tone=tolby] .text-button:hover, body.nocturne-app .app-notice[data-tone=tolby] .text-button:focus-visible { transform: translateY(-1px); box-shadow: 0 6px 14px -8px var(--tint); }
-body.nocturne-app .app-notice[data-tone=tolby] #app-notice-secondary { background: transparent; color: var(--shore-text-2, #4b5852); font-weight: 500; }
-@media (prefers-reduced-motion: reduce) { body.nocturne-app .app-notice[data-tone=tolby] .text-button { transition: none; } body.nocturne-app .app-notice[data-tone=tolby] .text-button:hover { transform: none; } }
+body.nocturne-app .app-notice:is([data-tone=tolby],[data-tone=tolby-quiet]) > #app-notice-pip { display: grid; place-items: center; width: 40px; height: 34px; border-radius: 999px; background: color-mix(in srgb, var(--tint) 20%, transparent); }
+body.nocturne-app .app-notice:is([data-tone=tolby],[data-tone=tolby-quiet]) .text-button { background: var(--tint); color: #141210; padding: 6px 14px; transition: transform .16s ease, box-shadow .16s ease; }
+body.nocturne-app .app-notice:is([data-tone=tolby],[data-tone=tolby-quiet]) .text-button:hover, body.nocturne-app .app-notice:is([data-tone=tolby],[data-tone=tolby-quiet]) .text-button:focus-visible { transform: translateY(-1px); box-shadow: 0 6px 14px -8px var(--tint); }
+body.nocturne-app .app-notice:is([data-tone=tolby],[data-tone=tolby-quiet]) #app-notice-later, body.nocturne-app .app-notice:is([data-tone=tolby],[data-tone=tolby-quiet]) #app-notice-secondary { background: transparent; color: var(--shore-text-2, #4b5852); font-weight: 500; }
+@media (prefers-reduced-motion: reduce) { body.nocturne-app .app-notice:is([data-tone=tolby],[data-tone=tolby-quiet]) .text-button { transition: none; } body.nocturne-app .app-notice:is([data-tone=tolby],[data-tone=tolby-quiet]) .text-button:hover { transform: none; } }
 
 /* Shore log: Tolby's activity as a timeline. */
 .shore-log { --tint: #c9a66b; padding: 14px 16px 12px; border-radius: 18px; border: 1px solid color-mix(in srgb, var(--tint) 30%, transparent);
@@ -81,3 +84,12 @@ body.nocturne-app .app-notice[data-tone=tolby] #app-notice-secondary { backgroun
 .shore-rules-list dt { color: color-mix(in srgb, var(--tint) 55%, var(--shore-ink, #13201b)); font-weight: 600; font-size: 12px; letter-spacing: .03em; text-transform: uppercase; }
 .shore-rules-list dd { margin: 2px 0 0; color: var(--shore-ink, #13201b); }
 .shore-rules-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+
+.brief-chip[data-icon=undo] { --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6 3L2.5 6.5 6 10M2.8 6.5H10a3.5 3.5 0 010 7H7' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+
+/* Reactive feel: the Tolby notice glides in, buttons press down under the finger, and focus is always visible. */
+body.nocturne-app .app-notice:is([data-tone=tolby],[data-tone=tolby-quiet]):not([hidden]) { animation: notice-glide .32s cubic-bezier(.2, .8, .2, 1) both; }
+body.nocturne-app .app-notice:is([data-tone=tolby],[data-tone=tolby-quiet]) .text-button:active { transform: translateY(0) scale(.97); box-shadow: none; }
+body.nocturne-app .app-notice:is([data-tone=tolby],[data-tone=tolby-quiet]) .text-button:focus-visible { outline: 2px solid var(--shore-lagoon-deep, #0b7d6e); outline-offset: 2px; }
+@keyframes notice-glide { from { opacity: 0; transform: translateY(6px) scale(.99); } }
+@media (prefers-reduced-motion: reduce) { body.nocturne-app .app-notice:is([data-tone=tolby],[data-tone=tolby-quiet]) { animation: none !important; } body.nocturne-app .app-notice:is([data-tone=tolby],[data-tone=tolby-quiet]) .text-button:active { transform: none; } }

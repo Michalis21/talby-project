@@ -23,7 +23,12 @@
 @keyframes pip-blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
 .pip .pip-k { transform-box: fill-box; transform-origin: center; animation: pip-blink 6.5s ease-in-out infinite; }
 .pip[data-state=sleep] .pip-k { animation: none; transform: scaleY(.15); }
-@media (prefers-reduced-motion: reduce) { .pip .pip-head, .pip .pip-k, .brief-card span::after { animation: none !important; } }
+/* Done: Pip lifts its head and a little green tick pops in above its tail (the tick stays under reduced motion). */
+.pip .pip-tick { opacity: 0; } .pip .pip-t { fill: #3f9a68; }
+.pip[data-state=done] .pip-tick { opacity: 1; transform-box: fill-box; transform-origin: 50% 100%; animation: pip-pop .45s cubic-bezier(.3, 1.6, .5, 1) 1 both; }
+.pip[data-state=done] .pip-head { animation: pip-lift .5s ease-out 1 both; }
+@keyframes pip-pop { 0% { opacity: 0; transform: scale(.2) translateY(2px); } 100% { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .pip .pip-tick, .pip .pip-head, .pip .pip-k, .brief-card span::after { animation: none !important; } }
 /* In the notice above the composer, Pip takes the place of the dot. */
-body.nocturne-app .app-notice[data-tone=tolby] .app-notice-dot { display: none; }
-body.nocturne-app .app-notice[data-tone=tolby] .pip { flex: none; }
+body.nocturne-app .app-notice:is([data-tone=tolby],[data-tone=tolby-quiet]) .app-notice-dot { display: none; }
+body.nocturne-app .app-notice:is([data-tone=tolby],[data-tone=tolby-quiet]) .pip { flex: none; }

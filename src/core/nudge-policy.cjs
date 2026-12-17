@@ -27,6 +27,8 @@ function budget(stats){const d=total(stats.dismissed),u=total(stats.useful);
 // context: {fullscreen, screenShare, inMeeting}; shown: {day, ids:[...]} what has already been shown today.
 function allow({id,now=Date.now(),stats,shown,context={},rules=[]}){
   const s=cleanStats(stats),kind=kindOf(id),today=dayKey(now),seen=shown?.day===today?shown.ids||[]:[];
+  if(Number(context.quietUntil)>now)return {ok:false,reason:'You asked Tolby to be quiet until '+clockOf(context.quietUntil)+'.'};
+  if(Number(context.focusUntil)>now)return {ok:false,reason:'Your focus session runs until '+clockOf(context.focusUntil)+', so Tolby waits.'};
   if(context.fullscreen)return {ok:false,reason:'You are in a full-screen app, so Tolby waits.'};
   if(context.screenShare)return {ok:false,reason:'You are sharing your screen, so Tolby waits.'};
   if(context.inMeeting)return {ok:false,reason:'You are in a meeting, so Tolby waits.'};
@@ -43,6 +45,36 @@ function explain({finding,stats,context={},now=Date.now(),shown}){
   if(!finding)return 'Tolby hasn’t told you anything lately.';
   const s=cleanStats(stats),kind=kindOf(finding.id),u=s.useful[kind]||0,d=s.dismissed[kind]||0,verdict=allow({id:finding.id,now,stats:s,shown,context});
   return `${finding.text}\nWhy: ${finding.why||'It came from something on this PC.'}\nHow Tolby decided to say it: ${verdict.reason} You marked this kind of nudge useful ${u} time${u===1?'':'s'} and not useful ${d}. Say “Tolby, that wasn’t useful” or “Tolby, that was useful” and it will adjust.`;
+}
+const clockOf=ts=>{const d=new Date(ts);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');};
+// “Tolby, quiet for 2 hours” / “Tolby, quiet until 3 pm” / “Tolby, quiet until tomorrow” / “Tolby, you can talk again”: nothing is volunteered until then.
+// Asking “What did I miss?” still shows everything. Only the end time is kept.
+const MAX_QUIET_MS=48*3600*1000;
+function parseQuiet(text,now=Date.now()){
+  const s=String(text||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[’']/g,'').replace(/[^a-z0-9: ]+/g,' ').replace(/\s+/g,' ').trim();
+  if(!/^(?:hey )?tolby /.test(s))return null;
+  const r=s.replace(/^(?:hey )?tolby /,'');
+  if(/^(?:you can )?(?:talk|speak|nudge) (?:again|to me again)$|^back on$|^be back on$|^end quiet(?: time)?$|^stop being quiet$/.test(r))return {type:'help',topic:'tolby-quiet',until:0};
+  let m=/^(?:be )?quiet for (an?|\d{1,3}|one|two|three|four|six|eight|twelve) (minutes?|mins?|hours?|hrs?)$/.exec(r);
+  if(m){const words={a:1,an:1,one:1,two:2,three:3,four:4,six:6,eight:8,twelve:12},n=words[m[1]]||Number(m[1]),mins=/^h/.test(m[2])?n*60:n;
+    if(n>=1&&mins>=5&&mins*60000<=MAX_QUIET_MS)return {type:'help',topic:'tolby-quiet',until:now+mins*60000};return null;}
+  if(/^(?:be )?quiet until tomorrow(?: morning)?$/.test(r)){const d=new Date(now);d.setDate(d.getDate()+1);d.setHours(8,0,0,0);return {type:'help',topic:'tolby-quiet',until:d.getTime()};}
+  m=/^(?:be )?quiet until (\d{1,2})(?::(\d{2}))? ?(am|pm)?$/.exec(r);
+  if(m){let h=Number(m[1]);const min=Number(m[2]||0);if(min>59||h>24||(m[3]&&(h<1||h>12)))return null;
+    if(m[3]==='pm'&&h<12)h+=12;if(m[3]==='am'&&h===12)h=0;if(h===24)h=0;
+    const d=new Date(now);d.setHours(h,min,0,0);if(d.getTime()<=now)d.setDate(d.getDate()+1);
+    if(d.getTime()-now>MAX_QUIET_MS)return null;return {type:'help',topic:'tolby-quiet',until:d.getTime()};}
+  return null;
+}
+// “What did you hold back?”: Tolby is open about what it chose not to say today and why. Kept in memory only, for today, never saved.
+function parseHeld(text){
+  const s=String(text||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[’']/g,'').replace(/[^a-z ]+/g,' ').replace(/\s+/g,' ').trim().replace(/^(?:hey )?(?:talby|tolby) /,'');
+  if(/^what did (?:you|tolby) (?:hold|keep) back(?: today)?$|^what (?:have|has) (?:you|tolby) (?:held|kept) back(?: today)?$|^what did (?:you|tolby) (?:keep quiet|stay quiet) about(?: today)?$|^what are you not telling me$/.test(s))return {type:'help',topic:'tolby-held'};
+  return null;
+}
+function describeHeld(items,name='Tolby'){
+  if(!items.length)return `${name} hasn’t held anything back today. Everything it noticed, it was free to say.`;
+  return `${name} held back ${items.length===1?'1 thing':items.length+' things'} today:\n`+items.slice(0,8).map((x,i)=>`${i+1}. ${x.text} (${String(x.reason).replace(/\.$/,'')})`).join('\n')+'\nNothing was lost. Say “What did I miss?” to see everything now.';
 }
 function parseFeedback(text){
   const s=String(text||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[’']/g,'').replace(/[^a-z ]+/g,' ').replace(/\s+/g,' ').trim().replace(/^(?:hey )?(?:talby|tolby) /,'').replace(/^tolby /,'');
@@ -66,11 +98,12 @@ function parseRule(text){
   return null;
 }
 function slotsLearned(s){return Object.keys(s.dismissed).filter(k=>isSlot(k)&&s.dismissed[k]>=2&&score(s,k)<=MUTE_BELOW).map(k=>{const m=/^(.*)-(morning|afternoon|evening|night)$/.exec(k),kind=Object.keys(KINDS).find(x=>(x+'-'+m[2]).slice(0,24)===k);return kind?KINDS[kind]+' in the '+m[2]:null;}).filter(Boolean).join(', ');}
-function describeRules({level,muted=[],stats,name='Tolby'}){
+function describeRules({level,muted=[],stats,name='Tolby',quietUntil=0}){
   const s=cleanStats(stats),lv={off:'off',observe:'observe only (it answers when you ask)',suggest:'suggest (it offers, you decide)',execute:'act with your OK'}[level]||level;
   const learned=Object.keys(KINDS).filter(k=>muted_(s,k)&&!muted.includes(k)).map(k=>KINDS[k]);
   return [`${name}'s rules:`,`• Level: ${lv}. Change it with “Let Tolby suggest” or “Let Tolby act with my OK”.`,
     `• Budget: up to ${budget(s)} offers a day, one at a time, never the same one twice in a day.`,
+    quietUntil>Date.now()?`• Quiet time: Tolby is holding nudges until ${clockOf(quietUntil)}. Say “Tolby, you can talk again” to end it.`:'• Quiet time: none. Say “Tolby, quiet for 2 hours” or “Tolby, quiet until 3 pm” when you need focus.',
     '• Quiet: nothing while you are in a full-screen app or a meeting.',
     `• Stopped by you: ${muted.length?muted.map(k=>KINDS[k]||k).join(', '):'nothing'}. Say “Tolby, stop telling me about disk space”, or “Tell me about disk space again”.`,
     `• Times of day: ${slotsLearned(s)||'nothing learned yet'}.`,
@@ -78,4 +111,4 @@ function describeRules({level,muted=[],stats,name='Tolby'}){
     '• Asking “What did I miss?” always shows everything.'].join('\n');
 }
 const muted_=muted;
-module.exports={slotOf,slotKey,KINDS,parseRule,describeRules,kindFromWords,MAX_PER_DAY,MIN_PER_DAY,MUTE_AFTER,kindOf,dayKey,cleanStats,score,muted,budget,allow,mark,remember,explain,parseFeedback};
+module.exports={slotOf,slotKey,KINDS,parseRule,describeRules,kindFromWords,MAX_PER_DAY,MIN_PER_DAY,MUTE_AFTER,kindOf,dayKey,cleanStats,score,muted,budget,allow,mark,remember,explain,parseFeedback,parseQuiet,clockOf,parseHeld,describeHeld};
