@@ -181,3 +181,7 @@ test('browser view shortcuts, night light suffix, notes and reminders questions'
   assert.deepEqual(interpretRequest('what notes do I have'),{type:'notes',op:'list'});
   assert.equal(interpretRequest('what are my reminders for today').type,'timer-list');
 });
+test('"copy the URL" selects the address bar and copies it',()=>{
+  const r=interpretRequest('copy the url');assert.equal(r.type,'plan');assert.deepEqual(r.steps.map(x=>x.combo),['ctrl+l','ctrl+c']);
+  for(const step of r.steps)assert.equal(validateAction(step).type,'keys');
+});

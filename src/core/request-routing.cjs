@@ -124,6 +124,9 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
     return {type:'clarify',message:'I don’t delete notes for you, so nothing is lost by mistake. Say “Open my notes” and remove the line yourself.',clarification:{kind:'command'}};
   {const rm=/^(?:please )?(?:remove|delete|take) (.{2,60}?) (?:from|off) (?:my |the )?(?:to ?do |todo |task |shopping |grocery )?list$/i.exec(text.trim().replace(/[.!?]+$/,''));
    if(rm)return {type:'clarify',message:`I can tick it off instead: say “Mark ${rm[1].trim()} as done”. I don’t delete list items, so nothing disappears by mistake.`,clarification:{kind:'command'}};}
+  // "Copy the URL": select the address bar, then copy it. Two shortcuts in the browser in front.
+  if(/^(?:please )?copy (?:the |this |current )?(?:page |web ?site )?(?:url|link|address)(?: of this page| to (?:the )?clipboard)?$/i.test(text.trim().replace(/[.!?]+$/,'')))
+    return {type:'plan',steps:[{type:'keys',combo:'ctrl+l',repeat:1},{type:'keys',combo:'ctrl+c',repeat:1}]};
   // Deleting is never done silently, and there is no undo for a bin that is emptied: point to the safe path.
   {const d=/^(?:please )?(?:delete|remove|erase|trash)\s+(?:the |my )?(?:(?:file|folder|document)s? (?:named |called )?|(?:file|folder)\s+)?(?:named |called )?(.{2,60})$/i.exec(text.trim().replace(/[.!?]+$/,''));const fileish=d&&(/^(?:please )?(?:delete|remove|erase|trash)\s+(?:the |my )?(?:files?|folders?|documents?)\b|\b(?:named|called)\b|\.[a-z0-9]{2,4}$/i.test(text.trim().replace(/[.!?]+$/,'')));
    if(fileish&&!/\b(?:tab|window|app|everything|all|history|cookies|cache|text|that|this|it|word|line|sentence|reminder|alarm|timer|note|task|event|meeting)\b/i.test(d[1]))
