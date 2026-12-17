@@ -30,6 +30,9 @@ const G={
  'tabs':['Next tab','previous tab','switch to the next tab','close all other tabs','reopen the closed tab','go to tab 3','duplicate this tab','bookmark this page'],
  'zoom':['Zoom in','zoom out','make the text bigger','make the text smaller','reset zoom','make everything bigger'],
  'a11y':['Turn on captions','turn on high contrast','turn on the magnifier','turn on narrator','read this page to me','read it out loud','stop reading'],
+ 'clip':['Copy this','copy that to the clipboard','whats on my clipboard','clear my clipboard','paste as plain text','show clipboard history'],
+ 'cal':['Whats on my calendar today','what meetings do I have tomorrow','when is my next meeting','am I free at 3 pm','add a meeting tomorrow at 10'],
+ 'weather':['Whats the weather','will it rain today','do I need an umbrella','how hot is it outside'],
  'recover':['Undo that','stop','cancel that','never mind','do that again','repeat that','what did you hear'],
 };
 function classify(r){if(!r||r.err)return 'error';if(['local','deterministic','control','workflow'].includes(r.route))return 'on-pc';if(r.route==='clarification')return 'asks';if(r.route==='answer')return 'ai';return String(r.route||'other');}

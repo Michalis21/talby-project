@@ -247,7 +247,9 @@ function parseAddEvent(s,now=new Date(),clean){
   if(!ADD_VERB.test(s))return null;
   const onCalendar=/\b(?:to|on|in|into) (?:my |the )?(?:google |outlook |icloud )?calendar\b/.test(s);
   const kind=(s.match(/^(?:please )?(?:schedule|book|set up|create|add|plan)(?: me)? (?:a |an )?(?:new )?(meeting|appointment|event|call)\b/)||[])[1];
-  if(!onCalendar&&!kind)return null;
+  // "Schedule lunch with Tom on Friday at noon": scheduling with a day or time is a calendar event, no need to say "calendar".
+  const sched=/^(?:please )?(?:schedule|book)(?: me)? /.test(s)&&/\b(?:today|tonight|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday|noon|at \d)/.test(s)&&!/\b(?:flight|ticket|table|hotel|taxi|ride|uber|appointment with the doctor online)\b/.test(s);
+  if(!onCalendar&&!kind&&!sched)return null;
   let rest=' '+s.replace(ADD_VERB,'').replace(CAL_WORD,' ')+' ',start=null,end=null,minutes=null,day=null,m;
   const cut=re=>{const x=rest.match(re);if(x)rest=rest.replace(x[0],' ');return x;};
   if((m=cut(new RegExp(` (?:from|between) (${CLOCK}) (?:to|until|till|and|-) (${CLOCK}) `)))){start=eventClock(m[1]);end=eventClock(m[2]);if(!start||!end)return {type:'clarify',message:'I couldn’t read those times. Try “from 2 PM to 3 PM”.'};}
