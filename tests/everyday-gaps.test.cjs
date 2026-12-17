@@ -337,3 +337,10 @@ test('chat shorthand and typos: "can u open spotify", "lock the computr", "maxim
   assert.equal(r.previewRoute('maximse the window').op,'maximize');
   assert.equal(r.previewRoute('what is u').route,'answer');
 });
+
+test('accessibility settings by word: captions, sticky keys, animations, bigger mouse open the right Settings page',()=>{
+  const pg=t=>{const r=interpretRequest(t);assert.equal(r.type,'system',t);assert.equal(r.control,'settings',t);return r.page;};
+  assert.equal(pg('turn on captions'),'captions');assert.equal(pg('turn on sticky keys'),'sticky-keys');
+  assert.equal(pg('turn off animations'),'visual-effects');assert.equal(pg('make the mouse bigger'),'pointer');
+  for(const t of ['turn on captions','reduce motion'])assert.equal(validateAction(interpretRequest(t)).type,'system');
+});
