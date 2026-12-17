@@ -667,3 +667,5 @@ body.nocturne-app .action-moment .moment-actions { max-width: 280px; flex-wrap: 
 :root body.nocturne-app .explore-go{position:absolute;right:12px;top:50%;transform:translateY(-50%);opacity:0;transition:opacity .15s;font-size:.8em}
 :root body.nocturne-app .explore-item:hover .explore-go,:root body.nocturne-app .explore-item:focus-visible .explore-go{opacity:.8}
 @media (hover:none),(prefers-reduced-motion:reduce){:root body.nocturne-app .explore-item{transition:none}:root body.nocturne-app .explore-item:hover{transform:none}}
+:root body.nocturne-app .explore-list li{margin:0;padding:0}
+:root body.nocturne-app .explore-item:hover,:root body.nocturne-app .explore-item:focus-visible{background:var(--shore-sand,rgba(120,150,130,.12));border-color:var(--shore-text-2,currentColor)}

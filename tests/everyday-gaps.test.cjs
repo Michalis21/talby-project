@@ -195,3 +195,8 @@ test('"try again" repeats the last action and "open the other one" asks for a na
   for(const t of ['try again','retry','try that again'])assert.deepEqual(interpretRequest(t),{type:'undo',op:'again'});
   const r=interpretRequest('open the other one');assert.equal(r.type,'clarify');assert.match(r.message,/Open Chrome/);
 });
+test('"click the last link" and "fill in my email" explain what works instead of guessing',()=>{
+  assert.match(interpretRequest('click the last link').message,/words on them/);
+  assert.match(interpretRequest('fill in my email').message,/Click the email box/);
+  assert.equal(interpretRequest('click the second button').pick,2);
+});

@@ -124,6 +124,12 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
     return {type:'clarify',message:'I don’t delete notes for you, so nothing is lost by mistake. Say “Open my notes” and remove the line yourself.',clarification:{kind:'command'}};
   {const rm=/^(?:please )?(?:remove|delete|take) (.{2,60}?) (?:from|off) (?:my |the )?(?:to ?do |todo |task |shopping |grocery )?list$/i.exec(text.trim().replace(/[.!?]+$/,''));
    if(rm)return {type:'clarify',message:`I can tick it off instead: say “Mark ${rm[1].trim()} as done”. I don’t delete list items, so nothing disappears by mistake.`,clarification:{kind:'command'}};}
+  // Position words other than a number ("the last link") would be searched on screen as the word "last": say what works instead.
+  if(/^(?:please )?(?:click|press|tap|open) (?:on )?(?:the )?(?:last|bottom|top|middle|first) (?:link|button|tab|item|option|icon)$/i.test(text.trim().replace(/[.!?]+$/,''))&&intent.type==='click'&&intent.name==='last')
+    return {type:'clarify',message:'I find things by the words on them. Say “Click” and the words you can see, like “Click Pricing”. “Click the second button” works too.',clarification:{kind:'command'}};
+  // Filling in personal details is never guessed: Talby only types words you say.
+  if(/^(?:please )?(?:fill (?:in|out)|enter|complete) (?:my |the )?(?:email|e-mail|name|address|phone(?: number)?|password|card(?: number| details)?|details|form)(?: for me)?$/i.test(text.trim().replace(/[.!?]+$/,'')))
+    return {type:'clarify',message:'I don’t fill in personal details by myself. Click the field first, like “Click the email box”, then say “Type” and the words.',clarification:{kind:'command'}};
   // “Open the other one” has no earlier choice to point at: say so instead of launching an app called “other one”.
   if(/^(?:please )?(?:open|launch|start|switch to|go to) (?:the )?(?:other|another|different|same|previous|last) one$/i.test(text.trim().replace(/[.!?]+$/,'')))
     return {type:'clarify',message:'Tell me the name, like “Open Chrome” or “Switch to Notepad”. Say “What’s open?” to see your windows.',clarification:{kind:'command'}};
