@@ -3062,6 +3062,8 @@ app.whenReady().then(async()=>{
           {const when=Date.now(),link=['https:','','meet.google.com/zeb-ra-proof'].join('/');eventWatcher.scanMeetings([{title:'Zebra standup',start:when+4*60000,location:link}]); // link built from parts: a fixture, not a destination Talby contacts
 const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
             assert('A meeting in 4 minutes with a Meet link becomes an offer whose one tap opens the call (CAT-A290) · '+(o?.say||'no offer'),o?.say==='Open '+link);eventWatcher.dismiss(o?.id);}
+          {eventWatcher.downAt=Date.now()-5*60000;const back=eventWatcher.scanOnline(true);const shortGap=(eventWatcher.scanOnline(false),eventWatcher.scanOnline(true));
+            assert('Tolby says once when the connection returns after 5 minutes down, not after a blip (CAT-A300) · '+(back[0]?.text||'no offer'),back.length===1&&/5 min/.test(back[0].text)&&back[0].say==='What did I miss?'&&shortGap.length===0);eventWatcher.dismiss(back[0]?.id);eventWatcher.downAt=0;}
           // “Tolby, do them” at execute level carries overdue tasks to tomorrow, and “Undo that” puts them back (CAT-A294).
           {const y=new Date(Date.now()-86400000),iso=`${y.getFullYear()}-${String(y.getMonth()+1).padStart(2,'0')}-${String(y.getDate()).padStart(2,'0')}`,probe={id:'smoke-tolby-carry',title:'Zebra tax form',done:false,createdAt:Date.now(),due:iso},prev=db.settings.tolby;
             let said='',movedDue='',backDue='',doReply='',tidy=false;
