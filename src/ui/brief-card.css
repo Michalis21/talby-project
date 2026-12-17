@@ -45,7 +45,7 @@ body.nocturne-app .app-notice[data-pip=rose] { --tint: #cf7f98; } body.nocturne-
 body.nocturne-app .app-notice[data-tone=tolby] > #app-notice-pip { display: grid; place-items: center; width: 40px; height: 34px; border-radius: 999px; background: color-mix(in srgb, var(--tint) 20%, transparent); }
 body.nocturne-app .app-notice[data-tone=tolby] .text-button { background: var(--tint); color: #141210; padding: 6px 14px; transition: transform .16s ease, box-shadow .16s ease; }
 body.nocturne-app .app-notice[data-tone=tolby] .text-button:hover, body.nocturne-app .app-notice[data-tone=tolby] .text-button:focus-visible { transform: translateY(-1px); box-shadow: 0 6px 14px -8px var(--tint); }
-body.nocturne-app .app-notice[data-tone=tolby] #app-notice-secondary { background: transparent; color: var(--shore-text-2, #4b5852); font-weight: 500; }
+body.nocturne-app .app-notice[data-tone=tolby] #app-notice-later, body.nocturne-app .app-notice[data-tone=tolby] #app-notice-secondary { background: transparent; color: var(--shore-text-2, #4b5852); font-weight: 500; }
 @media (prefers-reduced-motion: reduce) { body.nocturne-app .app-notice[data-tone=tolby] .text-button { transition: none; } body.nocturne-app .app-notice[data-tone=tolby] .text-button:hover { transform: none; } }
 
 /* Shore log: Tolby's activity as a timeline. */

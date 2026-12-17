@@ -114,7 +114,9 @@ async function check(name,fn){if(only&&!name.includes(only))return;const started
     assert.match(await p.textContent('#app-notice-text'),/^Iggy: You usually start “focus time” around 09:00\./);
     assert.equal(await p.getAttribute('#app-notice','data-tone'),'tolby');assert.equal(await p.locator('#app-notice-pip svg.pip[data-tone=sky]').count(),1);
     assert.equal(await p.textContent('#app-notice-action'),'Start');assert.equal(await p.textContent('#app-notice-secondary'),'Not useful');assert.equal(await p.isVisible('#app-notice-secondary'),true);
+    assert.equal(await p.textContent('#app-notice-later'),'In 1 hour');
     assert.deepEqual(await axe(p),[]);if(shots)await p.screenshot({path:path.join(shots,'tolby-pip.png')});
+    await p.click('#app-notice-later');await p.waitForFunction(()=>document.getElementById('app-notice').hidden);
     assert.deepEqual(p.errors,[]);await p.context().close();
   });
   await check('Tolby offers to pick up where you left off, with a Reopen button',async()=>{

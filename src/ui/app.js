@@ -1427,7 +1427,7 @@ function renderNotice(){
   let text='',action=null,tone='';
   if(bootFailed){text='Talby’s window can’t reach the app running in the background.';action=['Try again',boot];tone='error';}
   else if(!navigator.onLine){text='You’re offline. Timers, windows, files, voice and on-device AI still work.';tone='offline';}
-  else if(state?.tolby?.offer&&window.TalbyPip){const o=state.tolby.offer;text=(state.tolby.name||'Tolby')+': '+o.text;action=o.say?[o.say==='Pick up where I left off'?'Reopen':/^Open https:\/\//.test(o.say)?'Join':'Start',()=>window.talby.command(o.say)]:null;tone='tolby';}
+  else if(state?.tolby?.offer&&window.TalbyPip&&!(tolbySnoozed.get(state.tolby.offer.text)>Date.now())){const o=state.tolby.offer;text=(state.tolby.name||'Tolby')+': '+o.text;action=o.say?[o.say==='Pick up where I left off'?'Reopen':/^Open https:\/\//.test(o.say)?'Join':'Start',()=>window.talby.command(o.say)]:null;tone='tolby';}
   else if(state?.screenMemory?.on){const n=state.screenMemory.count;text='Screen memory is on: '+n+(n===1?' moment':' moments')+', kept in memory only.';action=['Turn off',()=>window.talby.command('Turn off screen memory')];tone='privacy';}
   notice.hidden=!text;notice.dataset.tone=tone;if(tone==='tolby')notice.dataset.pip=state.tolby.tone||'sand';else delete notice.dataset.pip;setText($('app-notice-text'),text);
   // Pip, Tolby's sandpiper, stands in for the dot while Tolby has something to say.
@@ -1436,8 +1436,11 @@ function renderNotice(){
   else if(pip)pip.remove();
   const button=$('app-notice-action');button.hidden=!action;
   if(action){setText(button,action[0]);button.onclick=action[1];}
+  // “In 1 hour”: this offer steps aside (nothing is dismissed or learned) and comes back if it still applies.
+  const later=$('app-notice-later');if(later){later.hidden=tone!=='tolby';if(tone==='tolby'){const key=state.tolby.offer.text;later.onclick=()=>{tolbySnoozed.set(key,Date.now()+3600000);setTimeout(renderNotice,3600000+500);renderNotice();};}}
   const second=$('app-notice-secondary');if(second){second.hidden=tone!=='tolby';if(tone==='tolby'){setText(second,'Not useful');second.onclick=()=>window.talby.command('Tolby, that wasn’t useful');}}
 }
+const tolbySnoozed=new Map();
 async function boot(){
   bootFailed=false;renderNotice();
   if(!state){setText($('status-text'),'Starting Talby…');setText(document.querySelector('.history-loading'),'Loading conversations…');}
