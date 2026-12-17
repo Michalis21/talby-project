@@ -208,7 +208,7 @@ function refreshQuiet(){
   }).catch(()=>{quietCache={...quietCache,at:Date.now()};}).finally(()=>{quietBusy=false;});
 }
 // A running “Focus session” timer: Tolby holds its nudges until it ends (nothing else is read about the timer).
-function focusUntil(){const now=Date.now();let end=0;for(const t of db.timers||[]){if(!t||t.fired||t.reminder||!/^Focus session/i.test(String(t.label||'')))continue;const due=Number(t.due);if(due>now&&due>end)end=due;}return end;}
+function focusUntil(){const now=Date.now();let end=0;for(const t of db.timers||[]){if(!t||t.fired||!/^Focus session/i.test(String(t.label||'')))continue;const due=Number(t.due);if(due>now&&due>end)end=due;}return end;}
 function tolbyView(){const t=require('./core/tolby.cjs'),policy=require('./core/nudge-policy.cjs'),name=db.settings.tolbyName||'Tolby',tone=t.TONES.includes(db.settings.tolbyTone)?db.settings.tolbyTone:t.toneFor(name);
   let offer=null;try{refreshQuiet();const f=tolbyNoticed().find(x=>String(x.id).startsWith('routine:'))||eventWatcher.current();
     if(f){const verdict=policy.allow({id:f.id,stats:db.settings.nudgeStats,shown:nudgeShown,rules:db.settings.tolbyMuted||[],context:{fullscreen:quietCache.fullscreen,inMeeting:quietCache.inMeeting,quietUntil:db.settings.tolbyQuietUntil||0,focusUntil:focusUntil()}});
