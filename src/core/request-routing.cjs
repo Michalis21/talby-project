@@ -131,6 +131,8 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
    if(so)return {type:'clarify',message:`I don’t change how File Explorer sorts. Say “Open my ${so[1].toLowerCase()==='files'?'documents':so[1].toLowerCase()}”, then click the ${so[2].toLowerCase()==='date'?'Date modified':so[2][0].toUpperCase()+so[2].slice(1).toLowerCase()} column header. Click it again to flip the order.`,clarification:{kind:'command'}};}
   if(/^(?:please )?(?:start |set |make )?(?:an? |my )?(?:egg|boiled egg) timer$/i.test(text.trim().replace(/[.!?]+$/,'')))
     return {type:'clarify',message:'How runny? Say “Set a timer for 6 minutes” for a soft yolk, 9 for firm, or 11 for hard.',clarification:{kind:'timer'}};
+  {const about=require('./about-talby.cjs').parseAbout(text);
+   if(about){let version='';try{version=require('../../package.json').version||'';}catch{}return {type:'clarify',message:require('./about-talby.cjs').aboutAnswer(about,{version}),clarification:{kind:'command'}};}}
   // Calendar changes: Talby reads the calendar and adds events, it does not edit or cancel existing ones.
   if(/^(?:please )?(?:cancel|move|reschedule|postpone|delete|remove|change|push back) (?:my |the |that |this )?(?:\S+ ){0,3}?(?:meeting|appointment|event|call)s?(?: (?:to|until|for|on|at|from) .{1,30}| (?:today|tomorrow|tonight))?$/i.test(text.trim().replace(/[.!?]+$/,'')))
     return {type:'clarify',message:'I can read your calendar and add events, but I can’t change or cancel one yet, so nothing moves by mistake. Say “What’s on my calendar” to see it, then change it in your calendar app.',clarification:{kind:'command'}};

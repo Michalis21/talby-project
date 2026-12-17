@@ -300,6 +300,15 @@ test('"wake me up at 6:30" means the morning, 6:30 pm still works',()=>{
 test('"read my emails", "summarize my inbox" and "who emailed me" use the email glance',()=>{
   for(const t of ['read my emails','summarize my inbox','who emailed me'])assert.deepEqual(interpretRequest(t),{type:'help',topic:'mail-unread'});
 });
+test('questions about Talby itself get short true answers: version, contact, who, privacy',()=>{
+  const {parseAbout,aboutAnswer}=require('../src/core/about-talby.cjs');
+  assert.equal(parseAbout('what version are you'),'version');assert.equal(parseAbout('report a bug'),'contact');
+  assert.equal(parseAbout('who made you'),'who');assert.equal(parseAbout('is my data private'),'privacy');
+  assert.equal(parseAbout('what version of python is installed'),null);assert.equal(parseAbout('what is a bug'),null);
+  assert.match(interpretRequest('contact support').message,/librys2026@gmail\.com/);
+  assert.match(interpretRequest('what version are you').message,/^I’m Talby \d/);
+  assert.match(aboutAnswer('privacy'),/stay on this PC/);
+});
 
 test('calendar: "am I free tomorrow afternoon" and "what time is my first meeting" stay on the PC',()=>{
   const r=require('../src/core/request-routing.cjs');
