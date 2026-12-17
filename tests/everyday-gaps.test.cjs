@@ -430,3 +430,13 @@ test('short forms: "save this as a pdf" is the page, "take me back" is Back, "ta
   assert.equal(r.previewRoute('take a photo').name,'camera');
   assert.equal(r.previewRoute('save this as a snippet called hello').type,'snippet');
 });
+
+test('every screen skill listed in the Commands dialog really routes to a Talby skill, not a chat answer',()=>{
+  const fs=require('node:fs'),path=require('node:path');
+  const src=fs.readFileSync(path.join(__dirname,'..','src','ui','app.js'),'utf8');
+  const block=src.slice(src.indexOf('const SCREEN_SKILLS='),src.indexOf('function explore(){'));
+  const examples=[...block.matchAll(/example:'([^']+)'/g)].map(m=>m[1]);
+  assert.ok(examples.length>=7);
+  const r=require('../src/core/request-routing.cjs');
+  for(const e of examples)assert.notEqual(r.previewRoute(e).route,'answer',e);
+});
