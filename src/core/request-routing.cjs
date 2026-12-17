@@ -93,7 +93,7 @@ function stripPolite(text){
   let t=String(text||'').trim();
   for(let i=0;i<3;i++){
     const before=t;
-    t=t.replace(/^(?:hey |hi |ok |okay )?(?:talby[,:]?\s+)?(?:(?:can|could|would|will) you(?: please)?|please|i(?:'d| would) like you to|i want you to|i need you to|go ahead and|just)[,\s]+/i,'')
+    t=t.replace(/^(?:hey |hi |ok |okay )?(?:talby[,:]?\s+)?(?:(?:can|could|would|will) you(?: (?:please|maybe|possibly|just|kindly|quickly))*|(?:yo|um|uh|so|well|okay so)|please|maybe|kindly|i(?:'d| would) like you to|i want you to|i need you to|go ahead and|just)[,\s]+/i,'')
       .replace(/[\s,]*(?:please|pls|plz|thanks|thank you|for me|if you can|if you don'?t mind|right now|now)?[\s.!?]*$/i,'').trim();
     if(t===before)break;
   }
