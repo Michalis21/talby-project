@@ -23,3 +23,13 @@ test('describe is honest',()=>{
   assert.match(describe('link',{value:'https://a.b',count:2},'chrome.exe'),/first/);
   assert.match(describe('link',{value:'https://a.b',count:1},'chrome.exe'),/Nothing left this PC/);
 });
+test('all and nth',()=>{
+  const t='a@x.com b@y.org c@z.net';
+  assert.equal(extract('email',t,{all:true}).value,'a@x.com\nb@y.org\nc@z.net');
+  assert.equal(extract('email',t,{nth:2}).value,'b@y.org');
+  assert.equal(extract('email',t,{nth:-1}).value,'c@z.net');
+  assert.equal(extract('email',t,{nth:9}),null);
+  assert.deepEqual([parseScreenCopy('copy all the links on my screen').all,parseScreenCopy('copy the second link on this page').nth],[true,2]);
+  assert.match(describe('email',extract('email',t,{all:true})),/Copied 3 email addresses, one per line/);
+  assert.match(describe('email',extract('email',t,{nth:2})),/second email address/);
+});

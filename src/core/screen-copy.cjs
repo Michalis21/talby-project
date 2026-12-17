@@ -16,24 +16,31 @@ const NOUN={'email address':'email','email':'email','e-mail':'email','link':'lin
 const WHERE='(?:(?:my |the |this )?(?:screen|window|page))';
 function parseScreenCopy(text){
   const t=clean(text);let m;
-  if((m=t.match(new RegExp(`^copy (?:the |all the |all my )?(email address|e-mail|email|link|url|web address|phone number|phone|numbers|number|verification code|code|error message|error) (?:on|from|in) ${WHERE}$`))))return {type:'help',topic:'screen-copy',kind:NOUN[m[1]]};
+  const ORD={first:1,second:2,third:3,fourth:4,fifth:5,last:-1};
+  if((m=t.match(new RegExp(`^copy (all (?:the |my )?|the (first |second |third |fourth |fifth |last )?|my )?(email addresses|emails|email address|e-mail|email|links|link|urls|url|web address|phone numbers|phone number|phone|numbers|number|verification code|codes|code|error messages|error message|errors|error) (?:on|from|in) ${WHERE}$`)))){
+    const kind=NOUN[m[3].replace(/(?:es|s)$/,x=>/addresses$/.test(m[3])?'es':'s').replace(/addresses$/,'address').replace(/(emails|links|urls|codes|errors|numbers)$/,w=>w.slice(0,-1)).replace(/messages$/,'message').replace(/phone numbers$/,'phone number')];
+    if(kind){const all=/^all/.test(m[1]||'')||/s$/.test(m[3])&&!m[2]&&/^all/.test(m[1]||'');const nth=m[2]?ORD[m[2].trim()]:undefined;return {type:'help',topic:'screen-copy',kind,...(all?{all:true}:{}),...(nth?{nth}:{})};}
+  }
   // "Copy the text from my screen" already belongs to the screenshot-text reader (CAT-A092).
   return null;
 }
 // Returns {value, count} or null. "numbers" keeps all of them, one per line; the rest copy the first match.
-function extract(kind,text,{all=false}={}){
+function extract(kind,text,{all=false,nth=0}={}){
   const s=String(text||'');if(kind==='text')return s.trim()?{value:s.trim(),count:1}:null;
   const re=KINDS[kind];if(!re)return null;
   let found=(s.match(new RegExp(re.source,re.flags))||[]).map(x=>x.replace(/[.,;:]+$/,'').trim()).filter(Boolean);
   if(kind==='phone')found=found.filter(x=>x.replace(/\D/g,'').length>=7);
   if(kind==='code')found=found.filter((x,i,a)=>a.indexOf(x)===i);
   if(!found.length)return null;
-  return kind==='number'||all?{value:[...new Set(found)].slice(0,40).join('\n'),count:Math.min(40,new Set(found).size)}:{value:found[0],count:found.length};
+  if(nth&&kind!=='number'){const uniq=[...new Set(found)],pick=nth<0?uniq.at(-1):uniq[nth-1];return pick?{value:pick,count:uniq.length,nth}:null;}
+  return kind==='number'||all?{value:[...new Set(found)].slice(0,40).join('\n'),count:Math.min(40,new Set(found).size),all:true}:{value:found[0],count:found.length};
 }
 const LABEL={email:'email address',link:'link',phone:'phone number',code:'code',number:'numbers',error:'error line',text:'text'};
 function describe(kind,result,app){
   const where=app?` from your ${String(app).replace(/\.exe$/i,'')} window`:'';
   if(!result)return `I read the window but couldn’t find ${kind==='number'?'any numbers':'an '+LABEL[kind]||'that'}, so I copied nothing.`;
+  if(result.all&&kind!=='number')return `Copied ${result.count} ${result.count>1?({email:'email addresses',link:'links',phone:'phone numbers',code:'codes',error:'error lines'}[kind]||LABEL[kind]+'s'):LABEL[kind]}, one per line${where}. Nothing left this PC, and the picture is already deleted.`;
+  if(result.nth)return `Copied the ${result.nth<0?'last':['','first','second','third','fourth','fifth'][result.nth]} ${LABEL[kind]} (“${result.value.slice(0,80)}”) of ${result.count}${where}. Nothing left this PC.`;
   const shown=kind==='text'?`${result.value.split(/\s+/).length} words`:`“${result.value.split('\n')[0].slice(0,80)}”${result.count>1&&kind==='number'?` and ${result.count-1} more`:''}`;
   const more=result.count>1&&kind!=='number'&&kind!=='text'?` (I saw ${result.count}; this is the first)`:'';
   return `Copied ${shown}${where}${more}. Nothing left this PC, and the picture is already deleted.`;

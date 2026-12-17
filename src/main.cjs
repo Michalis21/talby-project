@@ -1857,7 +1857,7 @@ async function screenCopyRequest(intent){
     if(!one?.ok)return say('Windows could not read that window. Nothing was copied.');
     const text=one.text||(one.lines||[]).map(l=>l.text||(l.words||[]).map(w=>w.text).join(' ')).join('\n');
     if(!text.trim())return say('I could not find any readable words in that window, so I copied nothing.');
-    const result=sc.extract(intent.kind,text);
+    const result=sc.extract(intent.kind,text,{all:!!intent.all,nth:Number(intent.nth)||0});
     if(result){await clip.writeText(result.value);if(await clip.readText()!==result.value)return say('The text could not be copied. Try again.');}
     return say(sc.describe(intent.kind,result,window.app));
   }catch(error){return say('I could not look at that window: '+String(error.message||error).slice(0,120));}
