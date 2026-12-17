@@ -32,3 +32,11 @@ test('Talby routes it, nudges wait while it lasts, and “What did I miss?” is
   const main=fs.readFileSync(path.join(__dirname,'../src/main.cjs'),'utf8');
   assert.match(main,/intent\.topic==='tolby-quiet'/);assert.match(main,/quietUntil:db\.settings\.tolbyQuietUntil\|\|0/);
 });
+test('a running focus session holds nudges until it ends, and says why',()=>{
+  const now=at(10),until=at(10,25);
+  const v=np.allow({id:'event:download:a.pdf',now,stats:{},shown:null,context:{focusUntil:until}});
+  assert.equal(v.ok,false);assert.match(v.reason,/focus session runs until 10:25, so Tolby waits/);
+  assert.equal(np.allow({id:'event:download:a.pdf',now:at(10,26),stats:{},shown:null,context:{focusUntil:until}}).ok,true);
+  const main=fs.readFileSync(path.join(__dirname,'../src/main.cjs'),'utf8');
+  assert.match(main,/function focusUntil\(\)/);assert.match(main,/\^Focus session/);assert.match(main,/focusUntil:focusUntil\(\)/);
+});

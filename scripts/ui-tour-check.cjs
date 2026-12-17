@@ -175,6 +175,15 @@ async function check(name,fn){if(only&&!name.includes(only))return;const started
     assert.deepEqual(await axe(p),[]);if(shots)await p.screenshot({path:path.join(shots,'tolby-watch-list.png')});
     assert.deepEqual(p.errors,[]);await p.context().close();
   });
+  await check('Focus session: Tolby shows a sleeping Pip and says it is holding its nudges until the timer ends',async()=>{
+    const p=await open({init:()=>{const t=Date.now(),id='c1',messages=[];
+      localStorage.setItem('talby-preview-v1',JSON.stringify({state:'idle',message:'Ready',mic:{state:'off',message:'',level:0},settings:{language:'auto'},chats:[{id,title:'Focus',created:t,count:0,messages}],active:id,messages,timers:[],files:[],tolby:{name:'Pip',tone:'sky',level:'suggest',offer:null,quietUntil:0,focusUntil:t+1500000}}));}});
+    await p.waitForSelector('#app-notice:not([hidden])');
+    assert.match(await p.textContent('#app-notice-text'),/^Focus session until \d\d:\d\d\. Pip is holding its nudges/);
+    assert.equal(await p.locator('#app-notice-pip svg.pip[data-state=sleep]').count(),1);assert.equal(await p.isVisible('#app-notice-action'),false);
+    assert.deepEqual(await axe(p),[]);if(shots)await p.screenshot({path:path.join(shots,'tolby-focus-quiet.png')});
+    assert.deepEqual(p.errors,[]);await p.context().close();
+  });
   await check('After two “not useful” Tolby offers quiet time with Pip asleep and two one-tap chips',async()=>{
     const p=await open({init:()=>{const t=Date.now(),id='c1',messages=[{id:'m1',role:'assistant',text:'Noted: Tolby will say fewer things like that. Tolby can be quiet for a while. Say “Tolby, quiet for 2 hours”.',kind:'answer',route:'local',time:t}];
       localStorage.setItem('talby-preview-v1',JSON.stringify({state:'idle',message:'Ready',mic:{state:'off',message:'',level:0},settings:{language:'auto'},chats:[{id,title:'Q',created:t,count:1,messages}],active:id,messages,timers:[],files:[],tolby:{name:'Tolby',tone:'sky',level:'suggest'}}));}});

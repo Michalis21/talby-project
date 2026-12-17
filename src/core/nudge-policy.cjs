@@ -28,6 +28,7 @@ function budget(stats){const d=total(stats.dismissed),u=total(stats.useful);
 function allow({id,now=Date.now(),stats,shown,context={},rules=[]}){
   const s=cleanStats(stats),kind=kindOf(id),today=dayKey(now),seen=shown?.day===today?shown.ids||[]:[];
   if(Number(context.quietUntil)>now)return {ok:false,reason:'You asked Tolby to be quiet until '+clockOf(context.quietUntil)+'.'};
+  if(Number(context.focusUntil)>now)return {ok:false,reason:'Your focus session runs until '+clockOf(context.focusUntil)+', so Tolby waits.'};
   if(context.fullscreen)return {ok:false,reason:'You are in a full-screen app, so Tolby waits.'};
   if(context.screenShare)return {ok:false,reason:'You are sharing your screen, so Tolby waits.'};
   if(context.inMeeting)return {ok:false,reason:'You are in a meeting, so Tolby waits.'};
