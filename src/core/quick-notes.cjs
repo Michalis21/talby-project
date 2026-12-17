@@ -16,7 +16,7 @@ const oneLine=text=>String(text).replace(/\r\n?|\n/g,' / ').replace(/\s+/g,' ').
 function parseNotesCommand(s){
   if(typeof s!=='string')return null;
   s=s.replace(/[.!?;]+$/,'').trim();
-  if(/^(?:show|list|read|what are|what's in|whats in|tell me|go through)(?: me)?(?: all)? (?:my|the) (?:quick )?notes$|^(?:show|read|what(?:'s| is)|tell me)(?: me)?(?: my| the)? (?:last|latest|newest|most recent) (?:quick )?note$|^(?:my|the) notes$|^(?:δειξε|διαβασε)(?: μου)? (?:τις )?σημειωσεις(?: μου)?$|^(?:οι )?σημειωσεις μου$/.test(s))return {type:'notes',op:'list'};
+  if(/^(?:what|which) notes do i have$|^do i have any notes$|^(?:show|list|read|what are|what's in|whats in|tell me|go through)(?: me)?(?: all)? (?:my|the) (?:quick )?notes$|^(?:show|read|what(?:'s| is)|tell me)(?: me)?(?: my| the)? (?:last|latest|newest|most recent) (?:quick )?note$|^(?:my|the) notes$|^(?:δειξε|διαβασε)(?: μου)? (?:τις )?σημειωσεις(?: μου)?$|^(?:οι )?σημειωσεις μου$/.test(s))return {type:'notes',op:'list'};
   if(/^open (?:my|the) (?:quick )?notes(?: file)?$|^ανοιξε (?:τις )?σημειωσεις(?: μου)?$/.test(s))return {type:'notes',op:'open'};
   return null;
 }
