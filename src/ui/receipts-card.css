@@ -30,3 +30,18 @@
 @keyframes rh-pulse{50%{opacity:.35;transform:scale(.8)}}
 @media(prefers-reduced-motion:reduce){.rehearse-card .rh-tag:before,.rehearse-card .rh-step{animation:none}}
 @media(forced-colors:active){.rehearse-card{border-color:CanvasText}.rehearse-card .rh-go button{border:1px solid CanvasText}}
+
+/* Reactive details: rows lift on hover, the proof dot pops in, the Go ahead button answers a press at once */
+.receipts-card .rc-row{transition:background-color 140ms ease}
+.receipts-card .rc-row:hover{background:#f3f5fc}
+.receipts-card .rc-chip:before{animation:rc-pop 360ms cubic-bezier(.2,1.4,.4,1) both;animation-delay:calc(var(--i,0)*45ms + 120ms)}
+.read-chip{transition:transform 140ms ease,box-shadow 140ms ease}
+.read-chip:hover{transform:translateY(-1px);box-shadow:0 6px 14px -10px #3a4472}
+.rehearse-card .rh-step{transition:background-color 140ms ease}
+.rehearse-card .rh-step:hover{background:#f6f7fd}
+.rehearse-card .rh-go button{transition:transform 90ms ease,box-shadow 140ms ease,background-color 140ms ease;cursor:pointer}
+.rehearse-card .rh-go button:hover{background:#34365a;box-shadow:0 8px 16px -10px #25263a}
+.rehearse-card .rh-go button:active{transform:scale(.96)}
+.rehearse-card .rh-go button:focus-visible{outline:2px solid #7b86c4;outline-offset:2px}
+@keyframes rc-pop{from{transform:scale(0)}}
+@media(prefers-reduced-motion:reduce){.receipts-card .rc-chip:before,.read-chip,.rehearse-card .rh-go button,.receipts-card .rc-row,.rehearse-card .rh-step{animation:none;transition:none}.read-chip:hover,.rehearse-card .rh-go button:active{transform:none}}
