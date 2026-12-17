@@ -158,7 +158,7 @@ function syncClipHistoryTimer(){if(clipHistory.on&&!clipHistoryTimer){clipHistor
 const screenMemory=new ScreenMemory();let screenMemoryTimer=null,screenMemoryBusy=false;
 // Screen memory: about once a minute (every 3 on battery) while the person is active, read the words of the front window, keep them in RAM only, delete the picture.
 async function screenMemoryTick(){
-  if(!screenMemory.on||screenMemoryBusy||screenLocked||suspended||!desktopBridge)return;
+  if(!screenMemory.on||screenMemoryBusy||screenLocked||suspended||!desktopBridge||privateActive())return;
   if(!smokeMode&&powerMonitor.getSystemIdleTime()>120)return;
   if(!smokeMode&&powerMonitor.isOnBatteryPower?.()&&Date.now()-(screenMemory.lastTick||0)<180000)return;
   screenMemoryBusy=true;screenMemory.lastTick=Date.now();let shot;
@@ -465,7 +465,7 @@ async function command(text,{source='text',utteranceId=null,sessionToken=null,re
 }
 // write: Write mode (see core/write-mode.cjs). The spoken description becomes one AI writing
 // request; shortcuts, saved workflows, preferences and pending questions are not consulted.
-let lastRehearsal=null,lastGoAheadAt=0;
+let lastRehearsal=null,lastGoAheadAt=0,privateUntil=0;const privateActive=()=>privateUntil>Date.now();
 async function executeCommand(text,{source='text',utteranceId=null,reviewId=null,agentPlan=null,write=null,admissionSignal}={}){
   const entered=performance.now(),enteredWall=Date.now();let firstWordAt=null;
   if(typeof text!=='string'||!text.trim()||text.length>16000)throw new Error('Enter a command up to 16,000 characters.');
@@ -501,6 +501,10 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   {const rc=require('./core/risky-click.cjs'),hit=intent.type==='click'?(rc.riskyName(intent.name)?intent.name:null):intent.type==='plan'?intent.steps.find(st=>st?.type==='click'&&rc.riskyName(st.name))?.name:null;
     if(hit&&!wentAhead&&!write&&source!=='schedule'){lastRehearsal={request:text,at:Date.now()};intent={type:'help',topic:'note-answer',message:rc.confirmMessage(hit)};}}
   if(intent.type==='help'&&intent.topic==='rehearse'){const r=require('./core/rehearse.cjs').buildRehearsal(intent.request,{interpret:t=>interpretRequest(t,{messages:[]}),review:actionReview});lastRehearsal=r.ok?{request:intent.request,at:Date.now()}:null;intent={type:'help',topic:'note-answer',message:r.message};}
+  if(intent.type==='help'&&intent.topic==='private-mode'){const pm=require('./core/private-mode.cjs');const stopped=[];
+    if(intent.op==='on'){privateUntil=Date.now()+intent.minutes*60000;if(screenMemory.on){screenMemory.stop();stopped.push('screen memory');syncScreenMemoryTimer();}if(screenWatch?.stop('stopped',true))stopped.push('the screen watch');hideNumbers?.();}
+    else if(intent.op==='off')privateUntil=0;
+    intent={type:'help',topic:'note-answer',message:pm.describe(intent.op,{minutes:intent.minutes,stopped,until:privateUntil})};broadcast();}
   if(intent.type==='help'&&intent.topic==='screen-watch')intent=await screenWatchRequest(intent);
   if(intent.type==='help'&&intent.topic==='screen-ask')intent=await screenAskRequest(intent);
   if(intent.type==='help'&&intent.topic==='guide-speed'){db.settings.guideSpeed=intent.speed;save();intent={type:'help',topic:'note-answer',message:intent.speed==='slow'?'Okay, I’ll show you things slower. Say “Show me faster” to speed up.':intent.speed==='fast'?'Okay, I’ll show you things faster. Say “Show me slower” to slow down.':'Back to the normal pace.'};}
@@ -1153,6 +1157,7 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       return runTeach(intent,{recent:recentActions,save:async(name,steps)=>{await personalMemory.putShortcut(memoryScope(),{name,steps});const back=await personalMemory.resolve(memoryScope(),name);if(!back||back.steps.length!==steps.length)throw new Error('Talby couldn’t verify the saved action, so it isn’t saved.');return back;}});
     }
     if(intent.type==='screen-memory'){
+      if(intent.op==='on'&&privateActive())return {message:require('./core/private-mode.cjs').REFUSAL,kind:'screen-memory',evidence:{state:'unchanged',method:'local-state'}};
       try{return runScreenMemory(intent,{memory:screenMemory});}finally{syncScreenMemoryTimer();broadcast();}
     }
     if(intent.type==='clip-history'){
@@ -1809,6 +1814,7 @@ function watcher(){
 const watchEvents={found:0,thenRan:0};
 async function screenWatchRequest(intent){
   const say=message=>({type:'help',topic:'note-answer',message});
+  if(intent.op==='start'&&privateActive())return say(require('./core/private-mode.cjs').REFUSAL);
   const w=watcher();
   if(intent.op==='stop')return say(w.stop('stopped',true)?'Okay, I stopped watching.':'I wasn’t watching anything.');
   if(intent.op==='status'){const st=w.status();return say(st?`I’m watching ${st.label||'a window'} for “${st.phrase}” (${Math.round(st.sinceMs/60000)} min so far). Say “Stop watching” to end it.`:'I’m not watching anything.');}
@@ -1831,6 +1837,7 @@ async function screenWatchRequest(intent){
 }
 async function screenAskRequest(intent){
   const say=message=>({type:'help',topic:'note-answer',message});
+  if(privateActive())return say(require('./core/private-mode.cjs').REFUSAL);
   if(process.platform!=='win32'||!desktopBridge)return say('“Ask the screen” needs Talby on Windows with Window access turned on.');
   let shot;
   try{
@@ -2955,6 +2962,9 @@ app.whenReady().then(async()=>{
               assert('“Click Send” is held and asks for “Go ahead” instead of clicking (CAT-A279) · '+held.slice(0,70),/can’t be taken back/.test(held)&&/Go ahead/.test(held));lastRehearsal=null;
               await command('Open Notepad then click Send');const held2=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
               assert('A plan that ends in “click Send” is held as a whole, so nothing in it runs (CAT-A279) · '+held2.slice(0,60),/can’t be taken back/.test(held2));lastRehearsal=null;}
+            // Private mode (CAT-A283): one sentence stops everything that looks at the screen; Ask the screen then refuses until it is lifted.
+            {await command('Go private');const on=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';await command('What is the total on my screen?');const refused=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';await command('Leave private mode');const off=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+              assert('“Go private” stops screen reading until “Leave private mode” (CAT-A283) · '+on.slice(0,50),/^Private mode is on for 60 minutes/.test(on)&&/won’t look at your screen/.test(refused)&&/Private mode is off/.test(off)&&!privateActive());}
             // Next to (CAT-A277): the control beside a named one is found by position, highlight only.
             let near='';try{await command('Show me the menu next to File');}catch(e){near=String(e?.message||e);}near=near||currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
             assert('“Show me the menu next to File” finds the control beside it by position, or says so, without the AI (CAT-A277) · '+near.slice(0,80),/Here it is in|Here’s where to look|couldn’t find|Enable Window access/.test(near));await command('Hide numbers').catch(()=>{});}

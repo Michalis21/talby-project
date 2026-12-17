@@ -191,3 +191,7 @@ test('screen chores said as goals click the named button; closing is never guess
   assert.deepEqual(interpretRequest('submit the form'),{type:'click',name:'submit'});
   assert.notEqual(interpretRequest('close the popup').name,'close');
 });
+test('"try again" repeats the last action and "open the other one" asks for a name',()=>{
+  for(const t of ['try again','retry','try that again'])assert.deepEqual(interpretRequest(t),{type:'undo',op:'again'});
+  const r=interpretRequest('open the other one');assert.equal(r.type,'clarify');assert.match(r.message,/Open Chrome/);
+});

@@ -124,6 +124,9 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
     return {type:'clarify',message:'I don’t delete notes for you, so nothing is lost by mistake. Say “Open my notes” and remove the line yourself.',clarification:{kind:'command'}};
   {const rm=/^(?:please )?(?:remove|delete|take) (.{2,60}?) (?:from|off) (?:my |the )?(?:to ?do |todo |task |shopping |grocery )?list$/i.exec(text.trim().replace(/[.!?]+$/,''));
    if(rm)return {type:'clarify',message:`I can tick it off instead: say “Mark ${rm[1].trim()} as done”. I don’t delete list items, so nothing disappears by mistake.`,clarification:{kind:'command'}};}
+  // “Open the other one” has no earlier choice to point at: say so instead of launching an app called “other one”.
+  if(/^(?:please )?(?:open|launch|start|switch to|go to) (?:the )?(?:other|another|different|same|previous|last) one$/i.test(text.trim().replace(/[.!?]+$/,'')))
+    return {type:'clarify',message:'Tell me the name, like “Open Chrome” or “Switch to Notepad”. Say “What’s open?” to see your windows.',clarification:{kind:'command'}};
   // "Copy the URL": select the address bar, then copy it. Two shortcuts in the browser in front.
   if(/^(?:please )?copy (?:the |this |current )?(?:page |web ?site )?(?:url|link|address)(?: of this page| to (?:the )?clipboard)?$/i.test(text.trim().replace(/[.!?]+$/,'')))
     return {type:'plan',steps:[{type:'keys',combo:'ctrl+l',repeat:1},{type:'keys',combo:'ctrl+c',repeat:1}]};
