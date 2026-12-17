@@ -38,6 +38,15 @@ class EventWatcher{
     if(this.told.size>200)this.told=new Set([...this.told].slice(-100));
     return found;
   }
+  // battery: {present,percent,charging,pluggedIn} from the Windows status helper. Tells once per discharge at 20% or less; plugging in re-arms it.
+  // The one tap opens Windows' own battery saver page (Tolby changes nothing itself).
+  scanBattery(b){
+    if(!b||b.present===false||!Number.isFinite(b.percent))return [];
+    if(b.charging||b.pluggedIn||b.percent>30){this.batteryTold=false;return [];}
+    if(b.percent>20||this.batteryTold)return [];
+    this.batteryTold=true;
+    return [this.offer('battery:low',`Battery is at ${Math.round(b.percent)}% and not charging.`,'Battery saver settings','Windows reported 20% or less on battery. I only look at the level, and I tell you once until you plug in.')];
+  }
   offer(id,text,say,why){const o={id:'event:'+id,text,say,why,at:this.now(),expires:this.now()+10*60000};this.offers=[o,...this.offers.filter(x=>x.id!==o.id)].slice(0,5);return o;}
   current(){const t=this.now();this.offers=this.offers.filter(o=>o.expires>t);return this.offers[0]||null;}
   dismiss(id){this.offers=this.offers.filter(o=>o.id!==id);}
