@@ -81,7 +81,7 @@
   },
   {
     "id": "click",
-    "title": "Click a button by name",
+    "title": "Click, double-click or right-click by name",
     "example": "Click Save",
     "greek": "Πάτα το κουμπί Αποθήκευση",
     "permission": "Click in the app in front",
