@@ -136,6 +136,7 @@ function parseSystemCommand(s){
     const re=new RegExp(`^(?:(?:open|show)(?: the)? )?${word}(?: settings)?$|^ρυθμισεις ${word}$|^(?:το )?${word}$|^(?:connect|pair)(?: (?:me|computer|pc|laptop))? (?:to|with) (?:a |an )?(?:new )?${word}(?: network| device| headphones| speaker)?$|^(?:show|list|find)(?: me)?(?: available| nearby)? ${word} (?:networks|devices)$`);
     if(re.test(s))return out(control);
     let m=s.match(new RegExp(`^(?:turn|switch) (on|off) (?:the )?${word}$|^(?:turn|switch) (?:the )?${word} (on|off)$|^(enable|disable) (?:the )?${word}$|^(ανοιξε|κλεισε|ενεργοποιησε|απενεργοποιησε) (?:το )?${word}$`));
+    if(word==='wi-?fi'&&/^(?:disconnect|go offline)(?: (?:me|computer|pc|laptop))?(?: (?:from|off)(?: the)?)?(?: wi-?fi| internet| network)?$/.test(s)&&/wi-?fi|internet|network/.test(s))return out(control,{state:'off'});
     if(m){const w=m[1]||m[2]||m[3]||m[4];return out(control,{state:/^(?:on|enable|ανοιξε|ενεργοποιησε)$/.test(w)?'on':'off'});}
   }
   // "Connect my headphones": pairing happens on the Bluetooth page.
