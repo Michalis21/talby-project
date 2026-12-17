@@ -84,3 +84,12 @@ test('pointing at a control next to another: parsed with a direction and found b
   assert.equal(guide.neighbor(items,'Name','below').name,'Email');
   assert.equal(guide.neighbor(items,'Email','below'),null);
 });
+
+test('typed text ends at an explicit "then" or ", and" before a real command, and keeps its own "and"',()=>{
+  const {interpretRequest}=require('../src/core/request-routing.cjs');
+  const steps=t=>interpretRequest(t,{messages:[],now:2e5}).steps.map(s=>s.type==='keys'&&s.text!==undefined?'type:'+s.text:s.type==='window'?'window:'+s.op+':'+s.app:s.type==='keys'?'key:'+s.combo:s.type+':'+s.target);
+  assert.deepEqual(steps('Open Notepad and type hello then close notepad'),['app:notepad','type:hello','window:close:notepad']);
+  assert.deepEqual(steps('Open Notepad, type my notes, and close notepad'),['app:notepad','type:my notes','window:close:notepad']);
+  assert.deepEqual(steps('Open Notepad and type salt and pepper and press enter'),['app:notepad','type:salt and pepper','key:enter']);
+  assert.deepEqual(steps('Open Notepad and type black and white'),['app:notepad','type:black and white']);
+});

@@ -61,8 +61,14 @@ function inspectLocalPlan(text,whole=parseIntent(text)){
   const typeAt=parts.findIndex(part=>/^(?:type|type out|write out)\s/i.test(part));
   if(typeAt>=0&&typeAt<parts.length-1){
     const tail=parts.slice(typeAt+1),lastIsKey=parseIntent(tail.at(-1)).type==='keys'&&!/^(?:type|write out)\s/i.test(tail.at(-1));
+    // "Type hello then save it as test": an explicit "then" before a real command ends the typed text, like a final key press does.
+    const esc=t=>t.slice(0,24).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+    let cut=tail.length;while(cut>0){const part=tail[cut-1];if(!new RegExp('(?:,\\s*(?:and\\s+(?:then\\s+)?)?|\\bthen|\\band then)\\s*'+esc(part),'i').test(request))break;if(['ai','keys-text'].includes(parseIntent(part).type)||/^(?:type|write out)\s/i.test(part))break;if(parseIntent(part).type==='keys'&&parseIntent(part).text!==undefined)break;cut--;}
+    const thenTail=tail.slice(cut);
+    if(thenTail.length&&!lastIsKey){const joined=[parts[typeAt],...tail.slice(0,cut)].join(' and ');parts.splice(typeAt,parts.length-typeAt,joined,...thenTail);}
+    else{
     const joined=[parts[typeAt],...(lastIsKey?tail.slice(0,-1):tail)].join(' and ');
-    parts.splice(typeAt,parts.length-typeAt,joined,...(lastIsKey?[tail.at(-1)]:[]));
+    parts.splice(typeAt,parts.length-typeAt,joined,...(lastIsKey?[tail.at(-1)]:[]));}
   }
   if(parts.length<2||parts.some(part=>!part))return null;
   // “A timer for an hour and 30 minutes” is one duration, not two steps.
