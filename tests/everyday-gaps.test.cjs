@@ -245,3 +245,7 @@ test('folder size evidence is accepted by the result check',()=>{
   const {validateActionResult}=require('../src/core/action-registry.cjs');
   assert.doesNotThrow(()=>validateActionResult('known-folder',{message:'Your Downloads folder is 6 KB in 2 files.',kind:'file',evidence:{state:'verified',method:'file-size-scan'}},{type:'known-folder',folder:'downloads',size:true}));
 });
+test('"sort downloads by date" teaches the column header instead of guessing',()=>{
+  assert.match(interpretRequest('sort downloads by date').message,/Open my downloads[\s\S]*Date modified/);
+  assert.match(interpretRequest('sort my documents by size').message,/Size column/);
+});
