@@ -55,15 +55,19 @@ async function main(){
   for(const [target,image] of [['notepad','notepad.exe'],['chrome','chrome.exe'],['edge','msedge.exe']]){
     const runs=[];
     for(let i=0;i<2;i++){
+      // A cold hosted runner sometimes never shows Chrome's first window; one retry from a clean start separates that from a real regression (the retry is recorded).
+      let t,ok=true,error,retried=false,done=false;
+      for(let attempt=0;attempt<2&&!done;attempt++){
       spawnSync('taskkill',['/IM',image,'/T','/F'],{stdio:'ignore'});await new Promise(r=>setTimeout(r,800));
-      const t=performance.now();let ok=true,error;
-      try{const prepared=await apps.prepare(target);const prepMs=performance.now()-t;const result=await apps.open(prepared);runs.push({ms:ms(performance.now()-t),prepareMs:ms(prepMs),verified:result?.verified!==false});}
-      catch(e){
+      t=performance.now();ok=true;
+      try{const prepared=await apps.prepare(target);const prepMs=performance.now()-t;const result=await apps.open(prepared);runs.push({ms:ms(performance.now()-t),prepareMs:ms(prepMs),verified:result?.verified!==false,...(attempt?{retried:true}:{})});done=true;}
+      catch(e){if(attempt===0){retried=true;continue;}
         ok=false;error=e.message;const failedAt=performance.now()-t;
         // Did a window appear later? Poll the production observer for up to 30 s more.
         let appearedMs=null;const end=performance.now()+30000;
         while(performance.now()<end){try{if((await apps.observe(target)).visible){appearedMs=ms(performance.now()-t);break;}}catch{}await new Promise(r=>setTimeout(r,250));}
-        runs.push({ms:ms(failedAt),error,windowAppearedAfterMs:appearedMs});
+        runs.push({ms:ms(failedAt),error,windowAppearedAfterMs:appearedMs,retried:true});
+      }
       }
       if(!ok)break;
     }
