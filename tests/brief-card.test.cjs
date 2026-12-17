@@ -61,3 +61,10 @@ test('“Show my watches” gets a card with one-tap Stop chips that Talby under
   assert.equal(chips.map(x=>x.say).join('|'),'Stop watching downloads|Stop watching https://example.com/p|Stop scheduled task weather in Athens');
   for(const x of chips){const i=parseIntent(x.say);assert.equal(i.type,'schedule',x.say);assert.equal(i.op,'stop',x.say);}
 });
+test('the week recap gets a card whose chips lead to the log, the receipts and what you missed',()=>{
+  const c=load(),text='Your week, from what Talby keeps on this PC:\n• Finished: 3 tasks.\nCounted only on this PC. Nothing was sent anywhere.';
+  assert.equal(c.isRecap(text),true);assert.equal(c.isRecap('Hello'),false);
+  const chips=c.chipsFor(text);assert.equal(chips.length,3);
+  for(const x of chips.filter(x=>!x.quiet))assert.notEqual(parseIntent(x.say).type,'ai',x.say);
+  assert.equal(parseIntent('Show Tolby’s log').topic,'tolby-log');
+});
