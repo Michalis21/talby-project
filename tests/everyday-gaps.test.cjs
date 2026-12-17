@@ -283,3 +283,10 @@ test('"screen brightness" wording works like "brightness"',()=>{
   assert.equal(r.previewRoute('screen brightness down').control,'brightness-down');
   assert.equal(r.previewRoute('set screen brightness to 40').level,40);
 });
+
+test('typed words keep a closing "thank you"',()=>{
+  const r=require('../src/core/request-routing.cjs');
+  assert.equal(r.interpretRequest('write dear sir comma new line thank you').text,'dear sir, new line thank you');
+  assert.equal(r.interpretRequest('type hello thanks').text,'hello thanks');
+  assert.equal(r.interpretRequest('open notepad please').target,'notepad');
+});

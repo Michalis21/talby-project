@@ -259,7 +259,8 @@ function interpretRequest(text,options={}){
     text=text.replace(/^(\s*(?:(?:hey |ok |okay )?talby[,:]?\s+)?(?:please\s+)?(?:open|go to|visit|launch|load)\s+)(.{2,60}?)\s+in\s+(?:a\s+|the\s+)?(?:new|another|separate)\s+(?:tab|window)\s*[.!?]*$/i,'$1$2');
     text=text.replace(/^(\s*(?:(?:hey |ok |okay )?talby[,:]?\s+)?(?:please\s+)?)(?:open|show|show me|pull up)\s+(?:me\s+)?(?:the\s+|my\s+)?(?:last|latest|newest|most recent)\s+screenshot\s*[.!?]*$/i,'$1open the newest picture');
   }
-  if(typeof text==='string'&&!options.preparedPlan){
+  // Words to be typed keep their ending: "type dear sir new line thank you" types "thank you" too.
+  if(typeof text==='string'&&!options.preparedPlan&&!/^\s*(?:(?:hey |ok |okay )?talby[,:]?\s+)?(?:please\s+)?(?:type|write|dictate|enter)\b/i.test(text)){
     const tail=/[\s,]*(?:please|pls|plz|thanks|thank you)?[\s.!?]*$/i.exec(text);
     if(tail&&tail[0].trim()&&/[?!]|please|pls|plz|thanks|thank you/i.test(tail[0])){
       const bare=text.slice(0,tail.index).trim();
