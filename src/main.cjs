@@ -1282,7 +1282,7 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       // CAT-A273: after a shortcut, look at the window in front again; say what changed only when it really did (a new title or window), never a guess.
       let seen='';
       // Shortcuts that open a dialog or a new window get a few looks (to 1.2 s); everything else one quick look, so plain keys stay instant.
-      if(codes&&!intent.scroll){try{const {keysChange}=require('./core/outcome-check.cjs'),opens=/^(?:ctrl\+(?:s|o|n|p|shift\+s|shift\+n|t)|alt\+f4|f12)$/.test(String(intent.combo||'')),waits=opens?[300,500,450,400,400]:[250];
+      if(codes&&!intent.scroll){try{const {keysChange}=require('./core/outcome-check.cjs'),opens=/^(?:ctrl\+(?:s|o|n|p|shift\+s|shift\+n|t)|alt\+f4|f12)$/.test(String(intent.combo||'')),waits=opens?[300,500,450,400,400,800,800,800]:[250];
         for(const ms of waits){await new Promise(r=>setTimeout(r,ms));const after=(await systemHost.call({action:'foreground'},{timeout:1500}))?.window;seen=keysChange(target,after);if(seen)break;}}catch{/* a missed read-back only means no claim */}}
       return {message:`${describeKeys(intent)} in ${require('./core/window-control.cjs').labelFor?.(app)||app}.${seen?' '+seen:''}`,kind:'window',evidence:seen?{state:'verified',method:'win32-window'}:{state:'handoff',method:'send-input'}};
     }
@@ -2961,7 +2961,7 @@ app.whenReady().then(async()=>{
         }
         {await command('Open Notepad');await new Promise(r=>setTimeout(r,2500));await command('Press Control S');let saved=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';await new Promise(r=>setTimeout(r,500));
           // A cold installer runner can open the Save window later than the re-read; one clean retry separates that from a real regression.
-          if(!/What changed: the window/.test(saved)){await command('Press Escape').catch(()=>{});await new Promise(r=>setTimeout(r,1500));await command('Press Control S');saved=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';await new Promise(r=>setTimeout(r,500));}
+          if(!/What changed: the window/.test(saved)){await new Promise(r=>setTimeout(r,3000));await command('Press Escape').catch(()=>{});await new Promise(r=>setTimeout(r,1500));await command('Press Control S');saved=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';await new Promise(r=>setTimeout(r,500));}
           await command('Press Escape').catch(()=>{});await new Promise(r=>setTimeout(r,500));await command('Close Notepad').catch(()=>{});
           assert('“Press Control S” names the Save window that opened, from re-reading the window in front (CAT-A273) · '+saved.slice(0,110),/What changed: the window in front is now|What changed: the window is now/.test(saved));}
         // Rehearse (CAT-A274): shows the steps, runs nothing; “Go ahead” then runs exactly that request.
