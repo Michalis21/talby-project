@@ -194,6 +194,7 @@ async function pollTolbyEvents(){
     const found=[...eventWatcher.scanDownloads(files),...eventWatcher.scanMeetings(tolbyCache?.events||[])];
     // Battery is read at most every 3 minutes (one cheap helper call), so the 10 s tick stays light.
     if(systemHost?.available&&Date.now()-(pollTolbyEvents.batteryAt||0)>180000){pollTolbyEvents.batteryAt=Date.now();try{found.push(...eventWatcher.scanBattery((await systemHost.call({action:'status'},{timeout:3000}))?.battery));}catch{}}
+    if(Date.now()-(pollTolbyEvents.diskAt||0)>600000){pollTolbyEvents.diskAt=Date.now();try{found.push(...eventWatcher.scanDisk(await require('./core/system-controls.cjs').readDiskSpace()));}catch{}}
     if(found.length){momentsCache=null;broadcast();}
   }catch{}finally{eventBusy=false;
     // A new file was just seen: look again in 1.5 s instead of waiting for the next 10 s tick, so the nudge lands about 1.5 s after it stops growing (at most 20 quick looks).

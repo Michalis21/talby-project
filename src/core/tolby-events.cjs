@@ -47,6 +47,15 @@ class EventWatcher{
     this.batteryTold=true;
     return [this.offer('battery:low',`Battery is at ${Math.round(b.percent)}% and not charging.`,'Battery saver settings','Windows reported 20% or less on battery. I only look at the level, and I tell you once until you plug in.')];
   }
+  // disk: {drive,free,total} in bytes. Tells once when free space drops under 5 GB or 5%; re-arms after it climbs back over 10%.
+  scanDisk(d){
+    if(!d||!(d.total>0)||!(d.free>=0))return [];
+    const pct=d.free/d.total*100;
+    if(pct>10&&d.free>=8e9){this.diskTold=false;return [];}
+    if(this.diskTold||!(d.free<5e9||pct<5))return [];
+    this.diskTold=true;
+    return [this.offer('disk:low',`Only ${fmtSize(d.free)} free${d.drive?' on '+d.drive:''} (${Math.round(pct)}%).`,'Open storage settings','I only read the free space, never your files. I tell you once until space recovers.')];
+  }
   offer(id,text,say,why){const o={id:'event:'+id,text,say,why,at:this.now(),expires:this.now()+10*60000};this.offers=[o,...this.offers.filter(x=>x.id!==o.id)].slice(0,5);return o;}
   current(){const t=this.now();this.offers=this.offers.filter(o=>o.expires>t);return this.offers[0]||null;}
   dismiss(id){this.offers=this.offers.filter(o=>o.id!==id);}

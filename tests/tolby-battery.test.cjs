@@ -15,3 +15,14 @@ test('battery nudge: desktops and unknown levels stay silent',()=>{
   const w=new EventWatcher();
   assert.deepEqual(w.scanBattery({present:false}),[]);assert.deepEqual(w.scanBattery(null),[]);assert.deepEqual(w.scanBattery({present:true,percent:null}),[]);
 });
+test('disk nudge: once under 5 GB or 5%, re-armed after recovery',()=>{
+  const w=new EventWatcher(),T=500e9;
+  assert.deepEqual(w.scanDisk({drive:'C:',free:200e9,total:T}),[]);
+  const f=w.scanDisk({drive:'C:',free:4e9,total:T});
+  assert.equal(f.length,1);assert.equal(f[0].say,'Open storage settings');assert.match(f[0].text,/C:/);
+  assert.deepEqual(w.scanDisk({drive:'C:',free:3e9,total:T}),[]);
+  w.scanDisk({drive:'C:',free:100e9,total:T});
+  assert.equal(w.scanDisk({drive:'C:',free:40e9,total:T}).length,0);
+  assert.equal(w.scanDisk({drive:'C:',free:2e9,total:T}).length,1);
+  assert.deepEqual(w.scanDisk(null),[]);
+});
