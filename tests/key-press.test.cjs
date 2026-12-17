@@ -96,3 +96,10 @@ test('typed text ends at an explicit "then" or ", and" before a real command, an
   assert.deepEqual(steps('Open Notepad and type tea, coffee and milk'),['app:notepad','type:tea, coffee and milk']);
   assert.deepEqual(steps('Open Notepad, paste, and save'),['app:notepad','key:ctrl+v','key:ctrl+s']);
 });
+
+test('bare "copy" presses Ctrl+C, so "Switch to Notepad, select all, and copy" is one plan; "copy that" still copies the answer',()=>{
+  const {interpretRequest}=require('../src/core/request-routing.cjs');
+  assert.deepEqual(interpretRequest('copy',{messages:[],now:2e5}),{type:'keys',combo:'ctrl+c',repeat:1});
+  assert.deepEqual(interpretRequest('Switch to Notepad, select all, and copy',{messages:[],now:2e5}).steps.map(s=>s.combo||s.op),['focus','ctrl+a','ctrl+c']);
+  assert.equal(interpretRequest('copy that',{messages:[],now:2e5}).type,'clipboard');
+});

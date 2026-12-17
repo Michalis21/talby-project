@@ -41,6 +41,7 @@ const comboName=({mods,key})=>[...mods,key].join('+');
 const NAMED=[
   [/^(?:scratch|delete|undo) that(?: last (?:word|sentence|line))?$/,{mods:['ctrl'],key:'z'},'Scratch that'],
   [/^cut(?: (?:it|that|this|the selection|the selected text))?$/,{mods:['ctrl'],key:'x'},'Cut'],
+  [/^copy(?: (?:the selection|the selected text|selection))?$/,{mods:['ctrl'],key:'c'},'Copy'],
   [/^(?:make (?:it|that|this) |turn (?:it|that|this) )?bold(?: (?:it|that|this))?$/,{mods:['ctrl'],key:'b'},'Bold'],
   [/^(?:make (?:it|that|this) |turn (?:it|that|this) )?italic(?:s)?(?: (?:it|that|this))?$/,{mods:['ctrl'],key:'i'},'Italic'],
   [/^(?:make (?:it|that|this) |turn (?:it|that|this) )?underline(?:d)?(?: (?:it|that|this))?$/,{mods:['ctrl'],key:'u'},'Underline'],
