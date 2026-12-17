@@ -553,7 +553,7 @@ body.nocturne-app .app-notice {
   display: flex; align-items: center; gap: 8px; width: fit-content; max-width: 100%;
   margin: 0 auto 10px; padding: 6px 8px 6px 12px; border-radius: 999px;
   background: var(--shore-white); color: var(--shore-text-2); box-shadow: var(--shore-shadow-1);
-  font-size: 13px; line-height: 1.35; animation: shore-notice-in 240ms var(--shore-glide, ease-out) both;
+  font-size: calc(13px + var(--personal-text-step, 0px)); line-height: 1.35; animation: shore-notice-in 240ms var(--shore-glide, ease-out) both;
 }
 body.nocturne-app .app-notice[hidden] { display: none; }
 body.nocturne-app .app-notice-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--shore-muted); }
