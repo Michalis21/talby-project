@@ -1,3 +1,5 @@
+const {mock}=require('node:test');
+const atNoon=fn=>{mock.timers.enable({apis:['Date'],now:new Date(2026,10,30,22).getTime()});try{return fn();}finally{mock.timers.reset();}};
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
@@ -27,7 +29,7 @@ test('a reminder with a time but no task still rings, labelled Reminder',()=>{
   assert.equal(route('set a reminder for 6 pm').label.startsWith('Reminder ('),true);
 });
 
-test('reminders past 24 hours say so and offer a dated task phrasing that Talby reads',()=>{
+test('reminders past 24 hours say so and offer a dated task phrasing that Talby reads',()=>atNoon(()=>{
   for(const text of ['remind me in 3 days to renew','remind me in two weeks at 10 am to renew']){
     const r=route(text);assert.equal(r.type,'clarify');assert.match(r.message,/within the next week/);
     const offer=r.message.match(/Say “(.+?)”/);assert.ok(offer,text);
@@ -38,7 +40,7 @@ test('reminders past 24 hours say so and offer a dated task phrasing that Talby 
   assert.match(route('remind me tomorrow').message,/What time tomorrow/);
   assert.match(route('remind me to call mom').message,/When should I remind you/);
   assert.equal(route('remind me to buy a sunday paper in 10 minutes').seconds,600);
-});
+}));
 
 test('tasks read a trailing date phrase without a connector, and leave ordinary words alone',()=>{
   const now=at(10);

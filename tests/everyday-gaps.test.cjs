@@ -1,3 +1,5 @@
+const {mock}=require('node:test');
+const atNoon=fn=>{mock.timers.enable({apis:['Date'],now:new Date(2026,10,30,22).getTime()});try{return fn();}finally{mock.timers.reset();}};
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
 const {interpretRequest}=require('../src/core/request-routing.cjs');
@@ -39,7 +41,7 @@ test('a refusal names the closest thing that works',()=>{
   const r=interpretRequest('delete my photos from onedrive');assert.equal(r.type,'blocked');assert.match(r.message,/not connected to a Talby tool yet/);
 });
 
-test('more everyday phrasings that used to fall to chat',()=>{
+test('more everyday phrasings that used to fall to chat',()=>atNoon(()=>{
   assert.equal(interpretRequest('remind me tomorrow to buy milk').label,'buy milk (tomorrow 09:00)');
   assert.equal(interpretRequest('remind me tomorrow').type,'clarify');
   assert.deepEqual(interpretRequest('close tab'),{type:'keys',combo:'ctrl+w',repeat:1});
@@ -51,7 +53,7 @@ test('more everyday phrasings that used to fall to chat',()=>{
   assert.equal(interpretRequest('move chrome to the left half').clarification.kind,'desktop-position');
   const w=interpretRequest('next window');assert.equal(w.type,'clarify');assert.match(w.message,/Switch to Chrome/);
   assert.equal(interpretRequest('next song').type,'media');
-});
+}));
 
 test('typed typos still run the command, questions are never rewritten',()=>{
   assert.deepEqual(interpretRequest('opne chrome'),{type:'app',target:'chrome'});
@@ -87,7 +89,7 @@ test('trailing please, thanks and question marks never end up inside a name; que
   assert.equal(interpretRequest('organize my desktop?').op,'sort');
 });
 
-test('spoken clock times are clocks, not sums ("eight fifteen" is 8:15, not 23)',()=>{
+test('spoken clock times are clocks, not sums ("eight fifteen" is 8:15, not 23)',()=>atNoon(()=>{
   const label=t=>interpretRequest(t).label;
   assert.equal(label('set an alarm for six thirty'),'Alarm (06:30)');
   assert.equal(label('set an alarm for six oh five'),'Alarm (06:05)');
@@ -97,7 +99,7 @@ test('spoken clock times are clocks, not sums ("eight fifteen" is 8:15, not 23)'
   assert.equal(interpretRequest('set a timer for one hour thirty minutes').seconds,5400);
   assert.equal(interpretRequest('remind me in twenty five minutes to call').seconds,1500);
   assert.equal(interpretRequest('volume sixty five').level,65);
-});
+}));
 
 test('browser tab and page shortcuts by name',()=>{
   const combo=t=>interpretRequest(t).combo;
