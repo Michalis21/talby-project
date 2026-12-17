@@ -436,3 +436,9 @@ test('short forms: "save this as a pdf" is the page, "take me back" is Back, "ta
   assert.equal(r.previewRoute('take a photo').name,'camera');
   assert.equal(r.previewRoute('save this as a snippet called hello').type,'snippet');
 });
+
+test('case changes and find-and-replace get a true how-to instead of a chat guess',()=>{
+  assert.equal(interpretRequest('capitalize that').type,'clarify');
+  const m=interpretRequest('replace hello with hi');
+  assert.equal(m.type,'clarify');assert.match(m.message,/Ctrl\+H/);assert.match(m.message,/Type hello/);
+});
