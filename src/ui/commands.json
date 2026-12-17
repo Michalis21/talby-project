@@ -188,7 +188,7 @@
     "title": "Teach Talby by doing",
     "example": "Save what I just did as my focus time",
     "greek": "Θυμήσου αυτό ως ώρα συγκέντρωσης",
-    "permission": "Saves only the apps, websites and timers Talby just did, when you ask; stays on this PC",
+    "permission": "Saves only the apps, websites and timers Talby just did, when you ask (or the names of your open apps: “Save my open apps as work mode”); stays on this PC",
     "offline": true
   },
   {

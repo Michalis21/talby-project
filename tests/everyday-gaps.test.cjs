@@ -355,6 +355,24 @@ test('sunrise and sunset come from the forecast service, never from a guess',asy
   assert.match(r.message,/Tomorrow in Athens, Greece: sunrise 07:22, sunset 17:03/);
   await assert.rejects(()=>runWeather({type:'weather',op:'forecast',day:'today',question:'sun'},{fetch:mk(body(false)),home}),/sunrise and sunset|couldn|reach|weather/i);
 });
+test('workspaces: "save my open apps as work mode" keeps app names only and "start work mode" finds it',async()=>{
+  const {parseWorkspace,stepsFromWindows,runWorkspace}=require('../src/core/workspaces.cjs');
+  assert.deepEqual(interpretRequest('save my open apps as work mode'),{type:'teach',name:'work mode',from:'open-apps'});
+  assert.equal(parseWorkspace('save my notes as work'),null);assert.equal(parseWorkspace('save the pdf as report'),null);
+  assert.deepEqual(validateAction({type:'teach',name:'work mode',from:'open-apps'}),{type:'teach',name:'work mode',from:'open-apps'});
+  const wins=[{app:'chrome',pid:1,title:'Secret bank page'},{app:'notepad',pid:2,title:'passwords.txt'},{app:'explorer',pid:3},{app:'weirdapp',pid:4},{app:'chrome',pid:5}];
+  const got=stepsFromWindows(wins,{talbyPid:9});assert.deepEqual(got.steps,[{type:'app',target:'chrome'},{type:'app',target:'notepad'}]);
+  let saved=null;const r=await runWorkspace({type:'teach',name:'work mode',from:'open-apps'},{host:{call:async()=>({windows:wins})},talbyPid:9,save:async(n,s)=>{saved={n,s};}});
+  assert.match(r.message,/Saved “work mode”: Chrome, Notepad\. I left out 1 other window/);assert.match(r.message,/never what’s inside/);
+  assert.equal(JSON.stringify(saved).includes('Secret'),false);assert.equal(JSON.stringify(saved).includes('passwords'),false);
+  const none=await runWorkspace({type:'teach',name:'work mode',from:'open-apps'},{host:{call:async()=>({windows:[]})},talbyPid:9,save:async()=>{throw new Error('should not save');}});
+  assert.match(none.message,/don’t see any open apps/);
+  const {PersonalMemory}=require('../src/core/personal-memory.cjs');const disk=new Map();
+  const m=new PersonalMemory({sessionId:'s',now:()=>1800000000000,load:async id=>disk.has(id)?structuredClone(disk.get(id)):null,save:async(id,d)=>disk.set(id,structuredClone(d))});
+  await m.putShortcut('local',{name:'work mode',steps:saved.s});
+  for(const say of ['work mode','Start work mode','run my work mode','launch the work mode'])assert.equal((await m.resolve('local',say))?.name,'work mode',say);
+  assert.equal(await m.resolve('local','open chrome'),null);
+});
 
 test('clipboard history: search by topic and bring back an older copy',()=>{
   const r=require('../src/core/request-routing.cjs');

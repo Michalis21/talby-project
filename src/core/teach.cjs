@@ -20,9 +20,9 @@ function parseTeach(text){
 }
 function validateTeachStep(step){
   if(!step||step.type!=='teach')return null;
-  if(Object.keys(step).some(k=>!['type','name'].includes(k)))throw new Error('Teach does not take that option.');
+  if(Object.keys(step).some(k=>!['type','name','from'].includes(k))||(step.from!==undefined&&step.from!=='open-apps'))throw new Error('Teach does not take that option.');
   if(typeof step.name!=='string'||step.name.trim().length<3||step.name.trim().length>60||/[\x00-\x1f<>]/.test(step.name))throw new Error('Choose a name between 3 and 60 characters.');
-  return {type:'teach',name:step.name.trim()};
+  return {type:'teach',name:step.name.trim(),...(step.from?{from:step.from}:{})};
 }
 async function runTeach(step,{recent,save}){
   const a=validateTeachStep(step),steps=recent.steps();
