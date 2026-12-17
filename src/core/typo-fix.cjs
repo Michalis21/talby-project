@@ -6,7 +6,7 @@ const WORDS=['open','launch','start','close','quit','play','pause','resume','sea
   'remind','volume','mute','unmute','sound','brightness','louder','quieter','brighter','dimmer','weather','calculator','notepad','explorer','settings',
   'desktop','window','minimize','maximize','download','downloads','documents','pictures','music','spotify','youtube','chrome','firefox','excel','word','powerpoint',
   'outlook','discord','whatsapp','paint','camera','calendar','folder','create','delete','rename','copy','paste','undo','scroll','refresh','bookmark',
-  'tomorrow','minutes','minute','hours','seconds','increase','decrease','lower','raise','please','switch','bluetooth','wifi','battery','shutdown','restart','lock'];
+  'tomorrow','minutes','minute','hours','seconds','increase','decrease','lower','raise','please','switch','bluetooth','wifi','battery','shutdown','restart','lock','computer','maximise','minimise'];
 const SET=new Set(WORDS);
 // Optimal-string-alignment distance, stopping early above the limit.
 function distance(a,b,limit){
@@ -35,7 +35,7 @@ function fixWord(word){
 function fixTypos(text){
   if(typeof text!=='string'||text.length>200)return null;
   let changed=false;
-  const out=text.replace(/\b(pls|plz|plss)\b/gi,()=>{changed=true;return 'please';}).replace(/[A-Za-z]{3,}/g,w=>{const f=fixWord(w);if(!f)return w;changed=true;return /^[A-Z]/.test(w)?f[0].toUpperCase()+f.slice(1):f;});
+  const out=text.replace(/\b(pls|plz|plss)\b/gi,()=>{changed=true;return 'please';}).replace(/\b(u|n)\b/g,(m)=>{changed=true;return m==='u'?'you':'and';}).replace(/[A-Za-z]{3,}/g,w=>{const f=fixWord(w);if(!f)return w;changed=true;return /^[A-Z]/.test(w)?f[0].toUpperCase()+f.slice(1):f;});
   return changed?out:null;
 }
 module.exports={fixTypos,fixWord,distance};

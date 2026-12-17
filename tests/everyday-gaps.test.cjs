@@ -329,6 +329,15 @@ test('"open apps and features" is one Settings page, not two apps',()=>{
   for(const t of ['open apps and features','open programs and features']){const x=r.previewRoute(t);assert.equal(x.type,'system',t);assert.equal(x.page,'apps',t);}
   assert.equal(r.previewRoute('open chrome and notepad').route,'workflow');
 });
+
+test('chat shorthand and typos: "can u open spotify", "lock the computr", "maximse the window"',()=>{
+  const r=require('../src/core/request-routing.cjs');
+  assert.equal(r.previewRoute('can u open spotify').target,'spotify');
+  assert.equal(r.previewRoute('lock the computr').control,'lock');
+  assert.equal(r.previewRoute('maximse the window').op,'maximize');
+  assert.equal(r.previewRoute('what is u').route,'answer');
+});
+
 test('accessibility settings by word: captions, sticky keys, animations, bigger mouse open the right Settings page',()=>{
   const pg=t=>{const r=interpretRequest(t);assert.equal(r.type,'system',t);assert.equal(r.control,'settings',t);return r.page;};
   assert.equal(pg('turn on captions'),'captions');assert.equal(pg('turn on sticky keys'),'sticky-keys');
