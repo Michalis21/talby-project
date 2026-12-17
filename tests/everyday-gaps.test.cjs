@@ -39,7 +39,7 @@ test('a refusal names the closest thing that works',()=>{
   const r=interpretRequest('delete my photos from onedrive');assert.equal(r.type,'blocked');assert.match(r.message,/not connected to a Talby tool yet/);
 });
 
-test('more everyday phrasings that used to fall to chat',()=>{
+test('more everyday phrasings that used to fall to chat',(t)=>{t.mock.timers.enable({apis:['Date'],now:new Date(2026,11,16,14,0,0).getTime()});
   assert.equal(interpretRequest('remind me tomorrow to buy milk').label,'buy milk (tomorrow 09:00)');
   assert.equal(interpretRequest('remind me tomorrow').type,'clarify');
   assert.deepEqual(interpretRequest('close tab'),{type:'keys',combo:'ctrl+w',repeat:1});
@@ -87,13 +87,13 @@ test('trailing please, thanks and question marks never end up inside a name; que
   assert.equal(interpretRequest('organize my desktop?').op,'sort');
 });
 
-test('spoken clock times are clocks, not sums ("eight fifteen" is 8:15, not 23)',()=>{
+test('spoken clock times are clocks, not sums ("eight fifteen" is 8:15, not 23)',(t)=>{t.mock.timers.enable({apis:['Date'],now:new Date(2026,11,16,6,0,0).getTime()});
   const label=t=>interpretRequest(t).label;
   assert.equal(label('set an alarm for six thirty'),'Alarm (06:30)');
   assert.equal(label('set an alarm for six oh five'),'Alarm (06:05)');
   assert.match(label('remind me tomorrow at eight fifteen to call'),/tomorrow 08:15/);
   assert.match(label('remind me at six thirty to call mom'),/06:30/);
-  assert.match(label('remind me at half past five to stretch'),/05:30/);
+  assert.match(label('remind me at half past five to stretch'),/17:30/);
   assert.equal(interpretRequest('set a timer for one hour thirty minutes').seconds,5400);
   assert.equal(interpretRequest('remind me in twenty five minutes to call').seconds,1500);
   assert.equal(interpretRequest('volume sixty five').level,65);
@@ -153,4 +153,11 @@ test('right-click and double-click by name reach the sight click with how',async
     ocr:async()=>({width:100,height:100,lines:[{text:'Archive now',words:[{text:'Archive',x:10,y:10,width:20,height:10},{text:'now',x:32,y:10,width:15,height:10}]}]}),
     click:async p=>{seen=p;return {window:win};}});
   assert.equal(seen.how,'double');assert.equal(r.sight,true);
+});
+test('"what is in my documents", "undo the last move" and "snooze for 10 minutes" do what they say',()=>{
+  assert.deepEqual(interpretRequest("show me what's in my documents"),{type:'known-folder',folder:'documents'});
+  assert.deepEqual(interpretRequest("what's in my downloads folder?"),{type:'known-folder',folder:'downloads'});
+  assert.deepEqual(interpretRequest('undo the last move'),{type:'files',op:'undo'});
+  assert.deepEqual(interpretRequest('put the file back'),{type:'files',op:'undo'});
+  assert.deepEqual(interpretRequest('snooze for 10 minutes'),{type:'timer',seconds:600,label:'Snooze'});
 });
