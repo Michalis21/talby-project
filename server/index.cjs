@@ -41,8 +41,8 @@ async function main(){
   if(live&&(!billing.configured()||!auth.configured()||!router.planOffers().premium.cloudAvailable))throw new Error('Live billing requires Google sign-in and a configured Premium cloud route.');
   if(live&&['dailyRequests','periodRequests','maxInput','maxOutput','budgetMicro'].some(key=>store.plans.premium[key]!==DEFAULT_PLANS.premium[key]))throw new Error('The live Premium policy must match the verified launch offer.');
   const {TolbyCloud}=require('./tolby-cloud.cjs');
-  // Cloud Tolby runs read-only page and price watches while a Premium PC is off. Briefs need an answer function wired to the router (left off until the Premium cloud route is configured).
-  const tolbyCloud=new TolbyCloud({db:store.db,now:store.now});store.tolbyCloud=tolbyCloud;
+  // Cloud Tolby runs read-only page and price watches while a Premium PC is off. Briefs are answered through the Premium router (same budget and limits); a user who is not Premium gets nothing.
+  const tolbyCloud=new TolbyCloud({db:store.db,now:store.now,answer:require('./tolby-cloud.cjs').briefAnswerFor({store,router})});store.tolbyCloud=tolbyCloud;
   const tolbyTick=setInterval(()=>{tolbyCloud.tick(id=>{const u=store.user(id);return !!u&&u.plan==='premium'&&u.paid_until>store.now();}).catch(()=>{});},300000);tolbyTick.unref();
   const server=createServer({store,auth,billing,router,stripe,webhookSecret,adminToken:process.env.TALBY_ADMIN_TOKEN,trustLoopbackProxy,previewBilling,tolbyCloud});
   server.listen(port,host,()=>console.log(JSON.stringify({event:'gateway_ready',port,accounts:!preview&&auth.configured(),billing:billing.configured(),previewBilling:!!preview,routes:routes.length,mode:live?'live':'test'})));

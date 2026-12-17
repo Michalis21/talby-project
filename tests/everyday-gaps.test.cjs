@@ -400,3 +400,19 @@ test('"close this window" and "quit this app" close the window in front; a bare 
   for(const t of ['close this window','close that window','quit this app','close the window'])assert.deepEqual(interpretRequest(t),{type:'window',op:'close',target:'current'},t);
   assert.equal(interpretRequest('close it').type,'clarify');
 });
+
+test('group window commands are never guessed as an app called "all other windows"',()=>{
+  const r=require('../src/core/request-routing.cjs');
+  for(const t of ['hide all windows except this one','close all other windows','close everything except chrome'])assert.equal(r.previewRoute(t).route,'clarification',t);
+  assert.equal(r.previewRoute('close notepad').op,'close');
+});
+
+test('"give me a tour", "show me examples", "what should I try" open the help',()=>{
+  const r=require('../src/core/request-routing.cjs');
+  for(const t of ['show me examples','give me a tour','teach me your commands','what should I try'])assert.equal(r.previewRoute(t).type,'help',t);
+});
+
+test('"show the latest file in downloads" lists the newest downloads',()=>{
+  const r=require('../src/core/request-routing.cjs');
+  const x=r.previewRoute('show the latest file in downloads');assert.deepEqual([x.op,x.folder],['recent','downloads']);
+});

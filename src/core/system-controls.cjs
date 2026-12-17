@@ -84,7 +84,7 @@ function parseSystemCommand(s){
   // Settings Windows keeps for the person: the exact page, with what to click there.
   for(const [re,page] of [
     [/^(?:turn|switch) (?:on|off) (?:battery|energy) saver$|^(?:battery|energy) saver(?: on| off| settings)?$|^(?:save|conserve) (?:battery|power)$|^how long will (?:battery|it) last$|^(?:check )?battery (?:life|time) (?:left|remaining)$/,'battery-saver'],
-    [/^(?:what|which) apps (?:are )?(?:using|draining|eating) (?:battery|power)$|^(?:what(?:'s| is) )?(?:draining|using|eating) (?:battery|power)$|^battery usage(?: by app)?$/,'battery-use'],
+    [/^(?:what|which) apps? (?:(?:are|is) )?(?:using|draining|eating|killing)(?: the)?(?: most)? (?:battery|power)$|^(?:why is|why's) (?:battery|power) (?:draining|dying|going down) (?:so )?(?:fast|quickly)$|^(?:what(?:'s| is) )?(?:draining|using|eating) (?:battery|power)$|^battery usage(?: by app)?$/,'battery-use'],
     [/^(?:make|change) (?:the )?(?:cursor|mouse pointer|pointer|mouse cursor|mouse) (?:bigger|larger|smaller|colou?r|size)$|^(?:bigger|larger) (?:cursor|mouse pointer|pointer)$|^(?:cursor|pointer) size$/,'pointer'],
     [/^(?:turn|switch) (?:on|off) (?:magnifier|screen magnifier)$|^(?:open|start) magnifier$|^magnifier(?: settings)?$/,'magnifier'],
     [/^(?:turn|switch) (?:on|off) (?:closed )?captions?$|^(?:closed )?captions?(?: settings)?$|^(?:change|set) (?:the )?caption(?:s)? (?:style|size)$/,'captions'],

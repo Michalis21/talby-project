@@ -114,7 +114,9 @@ async function check(name,fn){if(only&&!name.includes(only))return;const started
     assert.match(await p.textContent('#app-notice-text'),/^Iggy: You usually start “focus time” around 09:00\./);
     assert.equal(await p.getAttribute('#app-notice','data-tone'),'tolby');assert.equal(await p.locator('#app-notice-pip svg.pip[data-tone=sky]').count(),1);
     assert.equal(await p.textContent('#app-notice-action'),'Start');assert.equal(await p.textContent('#app-notice-secondary'),'Not useful');assert.equal(await p.isVisible('#app-notice-secondary'),true);
+    assert.equal(await p.textContent('#app-notice-later'),'In 1 hour');
     assert.deepEqual(await axe(p),[]);if(shots)await p.screenshot({path:path.join(shots,'tolby-pip.png')});
+    await p.click('#app-notice-later');await p.waitForFunction(()=>document.getElementById('app-notice').hidden);
     assert.deepEqual(p.errors,[]);await p.context().close();
   });
   await check('Tolby offers to pick up where you left off, with a Reopen button',async()=>{
@@ -129,6 +131,84 @@ async function check(name,fn){if(only&&!name.includes(only))return;const started
     await p.waitForSelector('.shore-log li');
     assert.equal(await p.locator('.shore-log li').count(),3);assert.match(await p.textContent('.shore-log li:nth-child(2) small'),/^Why: A file appeared in Downloads/);
     assert.deepEqual(await axe(p),[]);if(shots)await p.screenshot({path:path.join(shots,'tolby-shore-log.png')});
+    assert.deepEqual(p.errors,[]);await p.context().close();
+  });
+  await check('Unread email answer offers one-tap “Reply to X later” reminders',async()=>{
+    const p=await open({init:()=>{const t=Date.now(),id='c1',messages=[{id:'m1',role:'assistant',text:'2 unread emails:\n• Ann Lee: Invoice 114\n• Bob Stone: Lunch?\nTalby read only sender, subject and date, and marked nothing as read.',kind:'answer',route:'local',time:t}];
+      localStorage.setItem('talby-preview-v1',JSON.stringify({state:'idle',message:'Ready',mic:{state:'off',message:'',level:0},settings:{language:'auto'},chats:[{id,title:'Mail',created:t,count:1,messages}],active:id,messages,timers:[],files:[],tolby:{name:'Tolby',tone:'rose',level:'suggest'}}));}});
+    await p.waitForSelector('.brief-chip[data-icon=mail]');
+    assert.deepEqual(await p.$$eval('.brief-chip',n=>n.map(b=>b.textContent)),['Reply to Ann Lee later','Reply to Bob Stone later']);
+    assert.deepEqual(await axe(p),[]);if(shots)await p.screenshot({path:path.join(shots,'tolby-mail-chips.png')});
+    assert.deepEqual(p.errors,[]);await p.context().close();
+  });
+  await check('“What did you hold back?” shows Pip asleep, what was held and why, and chips to see it now or go quiet',async()=>{
+    const p=await open({init:()=>{const t=Date.now(),id='c1',messages=[{id:'m1',role:'assistant',text:'Tolby held back 2 things today:\n1. Download finished: “invoice.pdf” (You are in a meeting, so Tolby waits)\n2. Meeting at 15:00 with no reminder (You asked Tolby to be quiet until 12:00)\nNothing was lost. Say “What did I miss?” to see everything now.',kind:'answer',route:'local',time:t}];
+      localStorage.setItem('talby-preview-v1',JSON.stringify({state:'idle',message:'Ready',mic:{state:'off',message:'',level:0},settings:{language:'auto'},chats:[{id,title:'Held',created:t,count:1,messages}],active:id,messages,timers:[],files:[],tolby:{name:'Tolby',tone:'moss',level:'suggest'}}));}});
+    await p.waitForSelector('.brief-card .brief-chip');
+    assert.deepEqual(await p.$$eval('.brief-chip',n=>n.map(b=>b.textContent)),['Show them now','Quiet for 2 hours']);
+    assert.equal(await p.locator('.brief-card svg.pip[data-state=sleep]').count(),1);
+    assert.deepEqual(await axe(p),[]);if(shots)await p.screenshot({path:path.join(shots,'tolby-held-back.png')});
+    assert.deepEqual(p.errors,[]);await p.context().close();
+  });
+  await check('“What did I miss?” gets one-tap chips: do them, the first thing’s own words, forget number 1',async()=>{
+    const p=await open({init:()=>{const t=Date.now(),id='c1',messages=[{id:'m1',role:'assistant',text:'Tolby noticed 2 things:\n1. You have a meeting at 15:00 with no reminder. Say “Remind me before my 3 pm meeting”. (from your calendar)\n2. 2 tasks are overdue. Say “Move them to tomorrow”. (task due dates)\nSay “Tolby, do them” to add that reminder, or “Tolby, do 1” for one. “Undo that” takes it back.\nSay “Tolby, forget number 1” to stop seeing one.',kind:'answer',route:'local',time:t}];
+      localStorage.setItem('talby-preview-v1',JSON.stringify({state:'idle',message:'Ready',mic:{state:'off',message:'',level:0},settings:{language:'auto'},chats:[{id,title:'Missed',created:t,count:1,messages}],active:id,messages,timers:[],files:[],tolby:{name:'Tolby',tone:'violet',level:'execute'}}));}});
+    await p.waitForSelector('.brief-card .brief-chip');
+    assert.deepEqual(await p.$$eval('.brief-chip',n=>n.map(b=>b.textContent)),['Do them','Remind me before my 3 pm me…','Forget number 1']);
+    assert.deepEqual(await axe(p),[]);if(shots)await p.screenshot({path:path.join(shots,'tolby-missed-chips.png')});
+    assert.deepEqual(p.errors,[]);await p.context().close();
+  });
+  await check('The week recap becomes a card with Pip and chips to the log, receipts and what you missed',async()=>{
+    const p=await open({init:()=>{const t=Date.now(),id='c1',messages=[{id:'m1',role:'assistant',text:'Your week, from what Talby keeps on this PC:\n• Finished: 5 tasks (“taxes”, “call mum”, “book flights” and more). Most on Tuesday.\n• You most often started “focus time” (4 times).\nCounted only on this PC. Nothing was sent anywhere.',kind:'answer',route:'local',time:t}];
+      localStorage.setItem('talby-preview-v1',JSON.stringify({state:'idle',message:'Ready',mic:{state:'off',message:'',level:0},settings:{language:'auto'},chats:[{id,title:'Week',created:t,count:1,messages}],active:id,messages,timers:[],files:[],tolby:{name:'Tolby',tone:'rose',level:'suggest'}}));}});
+    await p.waitForSelector('.brief-card .brief-chip');
+    assert.deepEqual(await p.$$eval('.brief-chip',n=>n.map(b=>b.textContent)),['Show Tolby’s log','Show my receipts','What did I miss?']);
+    assert.deepEqual(await axe(p),[]);if(shots)await p.screenshot({path:path.join(shots,'tolby-week-card.png')});
+    assert.deepEqual(p.errors,[]);await p.context().close();
+  });
+  await check('“Show my watches” becomes a card with Pip scanning and a one-tap Stop chip per watch',async()=>{
+    const p=await open({init:()=>{const t=Date.now(),id='c1',messages=[{id:'m1',role:'assistant',text:'Scheduled:\n1. watching your downloads folder for new files\n2. “weather in Athens” every day at 07:30',kind:'answer',route:'local',time:t}];
+      localStorage.setItem('talby-preview-v1',JSON.stringify({state:'idle',message:'Ready',mic:{state:'off',message:'',level:0},settings:{language:'auto'},chats:[{id,title:'W',created:t,count:1,messages}],active:id,messages,timers:[],files:[],tolby:{name:'Tolby',tone:'sky',level:'suggest'}}));}});
+    await p.waitForSelector('.brief-card .brief-chip');
+    assert.deepEqual(await p.$$eval('.brief-chip',n=>n.map(b=>b.textContent)),['Stop: downloads folder','Stop: weather in Athens']);
+    assert.equal(await p.locator('.brief-card svg.pip[data-state=scan]').count(),1);
+    assert.deepEqual(await axe(p),[]);if(shots)await p.screenshot({path:path.join(shots,'tolby-watch-list.png')});
+    assert.deepEqual(p.errors,[]);await p.context().close();
+  });
+  await check('Focus session: Tolby shows a sleeping Pip and says it is holding its nudges until the timer ends',async()=>{
+    const p=await open({init:()=>{const t=Date.now(),id='c1',messages=[];
+      localStorage.setItem('talby-preview-v1',JSON.stringify({state:'idle',message:'Ready',mic:{state:'off',message:'',level:0},settings:{language:'auto'},chats:[{id,title:'Focus',created:t,count:0,messages}],active:id,messages,timers:[],files:[],tolby:{name:'Pip',tone:'sky',level:'suggest',offer:null,quietUntil:0,focusUntil:t+1500000}}));}});
+    await p.waitForSelector('#app-notice:not([hidden])');
+    assert.match(await p.textContent('#app-notice-text'),/^Focus session until \d\d:\d\d\. Pip is holding its nudges/);
+    assert.equal(await p.locator('#app-notice-pip svg.pip[data-state=sleep]').count(),1);assert.equal(await p.isVisible('#app-notice-action'),false);
+    assert.deepEqual(await axe(p),[]);if(shots)await p.screenshot({path:path.join(shots,'tolby-focus-quiet.png')});
+    assert.deepEqual(p.errors,[]);await p.context().close();
+  });
+  await check('After two “not useful” Tolby offers quiet time with Pip asleep and two one-tap chips',async()=>{
+    const p=await open({init:()=>{const t=Date.now(),id='c1',messages=[{id:'m1',role:'assistant',text:'Noted: Tolby will say fewer things like that. Tolby can be quiet for a while. Say “Tolby, quiet for 2 hours”.',kind:'answer',route:'local',time:t}];
+      localStorage.setItem('talby-preview-v1',JSON.stringify({state:'idle',message:'Ready',mic:{state:'off',message:'',level:0},settings:{language:'auto'},chats:[{id,title:'Q',created:t,count:1,messages}],active:id,messages,timers:[],files:[],tolby:{name:'Tolby',tone:'sky',level:'suggest'}}));}});
+    await p.waitForSelector('.brief-card .brief-chip');
+    assert.deepEqual(await p.$$eval('.brief-chip',n=>n.map(b=>b.textContent)),['Quiet for 2 hours','Quiet until tomorrow','Not useful'].slice(0,2));
+    assert.equal(await p.locator('.brief-card svg.pip[data-state=sleep]').count(),1);
+    assert.deepEqual(await axe(p),[]);if(shots)await p.screenshot({path:path.join(shots,'tolby-quiet-offer.png')});
+    assert.deepEqual(p.errors,[]);await p.context().close();
+  });
+  await check('Quiet time: Tolby shows a sleeping Pip, when it will talk again, and a Talk again button',async()=>{
+    const p=await open({init:()=>{const t=Date.now(),id='c1',messages=[];
+      localStorage.setItem('talby-preview-v1',JSON.stringify({state:'idle',message:'Ready',mic:{state:'off',message:'',level:0},settings:{language:'auto'},chats:[{id,title:'Quiet',created:t,count:0,messages}],active:id,messages,timers:[],files:[],tolby:{name:'Pip',tone:'moss',level:'suggest',offer:null,quietUntil:t+7200000}}));}});
+    await p.waitForSelector('#app-notice:not([hidden])');
+    assert.match(await p.textContent('#app-notice-text'),/^Pip is quiet until \d\d:\d\d\./);
+    assert.equal(await p.textContent('#app-notice-action'),'Talk again');assert.equal(await p.locator('#app-notice-pip svg.pip[data-state=sleep]').count(),1);
+    assert.deepEqual(await axe(p),[]);if(shots)await p.screenshot({path:path.join(shots,'tolby-quiet.png')});
+    assert.deepEqual(p.errors,[]);await p.context().close();
+  });
+  await check('After “Tolby, do them” a done card shows Pip with a tick and Undo / receipts chips',async()=>{
+    const p=await open({init:()=>{const t=Date.now(),id='c1',messages=[{id:'m1',role:'assistant',text:'Pip’s tidy-up is done: 2 steps. “Undo that” takes back the last one.',kind:'answer',route:'local',time:t}];
+      localStorage.setItem('talby-preview-v1',JSON.stringify({state:'idle',message:'Ready',mic:{state:'off',message:'',level:0},settings:{language:'auto'},chats:[{id,title:'Done',created:t,count:1,messages}],active:id,messages,timers:[],files:[],tolby:{name:'Pip',tone:'moss',level:'execute'}}));}});
+    await p.waitForSelector('.brief-card .brief-chip');
+    assert.deepEqual(await p.$$eval('.brief-chip',n=>n.map(b=>b.textContent)),['Undo that','Show my receipts']);
+    assert.equal(await p.locator('.brief-card svg.pip[data-state=done]').count(),1);
+    assert.deepEqual(await axe(p),[]);if(shots)await p.screenshot({path:path.join(shots,'tolby-done-card.png')});
     assert.deepEqual(p.errors,[]);await p.context().close();
   });
   await check('A Tolby brief shows Pip and one-tap chips that send what you could say',async()=>{

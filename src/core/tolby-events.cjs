@@ -38,6 +38,33 @@ class EventWatcher{
     if(this.told.size>200)this.told=new Set([...this.told].slice(-100));
     return found;
   }
+  // battery: {present,percent,charging,pluggedIn} from the Windows status helper. Tells once per discharge at 20% or less; plugging in re-arms it.
+  // The one tap opens Windows' own battery saver page (Tolby changes nothing itself).
+  scanBattery(b){
+    if(!b||b.present===false||!Number.isFinite(b.percent))return [];
+    if(b.charging||b.pluggedIn||b.percent>30){this.batteryTold=false;return [];}
+    if(b.percent>20||this.batteryTold)return [];
+    this.batteryTold=true;
+    return [this.offer('battery:low',`Battery is at ${Math.round(b.percent)}% and not charging.`,'Battery saver settings','Windows reported 20% or less on battery. I only look at the level, and I tell you once until you plug in.')];
+  }
+  // disk: {drive,free,total} in bytes. Tells once when free space drops under 5 GB or 5%; re-arms after it climbs back over 10%.
+  scanDisk(d){
+    if(!d||!(d.total>0)||!(d.free>=0))return [];
+    const pct=d.free/d.total*100;
+    if(pct>10&&d.free>=8e9){this.diskTold=false;return [];}
+    if(this.diskTold||!(d.free<5e9||pct<5))return [];
+    this.diskTold=true;
+    return [this.offer('disk:low',`Only ${fmtSize(d.free)} free${d.drive?' on '+d.drive:''} (${Math.round(pct)}%).`,'Open storage settings','I only read the free space, never your files. I tell you once until space recovers.')];
+  }
+  // online: boolean from the OS. Tells once when the internet returns after at least 2 minutes down; shorter blips stay silent.
+  scanOnline(online){
+    const t=this.now();
+    if(online===false){if(!this.downAt)this.downAt=t;return [];}
+    if(online!==true||!this.downAt)return [];
+    const mins=Math.round((t-this.downAt)/60000);this.downAt=0;
+    if(mins<2)return [];
+    return [this.offer('online:back:'+t,`You’re back online after ${mins} min.`,'What did I miss?','I only noticed that the connection dropped and came back. Nothing was read or sent while it was down.')];
+  }
   offer(id,text,say,why){const o={id:'event:'+id,text,say,why,at:this.now(),expires:this.now()+10*60000};this.offers=[o,...this.offers.filter(x=>x.id!==o.id)].slice(0,5);return o;}
   current(){const t=this.now();this.offers=this.offers.filter(o=>o.expires>t);return this.offers[0]||null;}
   dismiss(id){this.offers=this.offers.filter(o=>o.id!==id);}
