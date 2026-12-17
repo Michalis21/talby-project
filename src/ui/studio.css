@@ -707,3 +707,32 @@ html[data-motion="reduce"] body.nocturne-app :is(button,[role="button"],.chip,.e
 :root body.nocturne-app .workspace-card{width:min(100%,520px);padding-bottom:26px}
 :root body.nocturne-app .workspace-card > span.ws-apps:first-child{width:auto;height:auto;display:flex;place-items:normal;background:none;margin:0;border-radius:0;flex-wrap:wrap;gap:6px;min-width:0;flex:1 1 200px}
 :root body.nocturne-app .workspace-card .ws-app{padding:5px 10px;border-radius:999px;border:1px solid var(--shore-line,rgba(0,0,0,.12));color:var(--shore-text-2,inherit);background:transparent;line-height:1.2}
+
+/* Design polish round (17 Dec): small details that make the first screen feel cared for. */
+:root body.nocturne-app{--polish-ease:cubic-bezier(.22,1,.36,1)}
+:root body.nocturne-app ::selection{background:rgb(47 90 69 / .22)}
+:root body.nocturne-app .composer #command{caret-color:var(--oi-forest-600)}
+:root body.nocturne-app .composer{transition:border-color .2s var(--polish-ease),box-shadow .25s var(--polish-ease),transform .25s var(--polish-ease)}
+:root body.nocturne-app .composer:focus-within{transform:translateY(-1px)}
+/* The send button wakes up the moment there is something to send. */
+:root body.nocturne-app .composer .send{transition:background-color .2s var(--polish-ease),color .2s,transform .2s var(--polish-ease),box-shadow .2s}
+:root body.nocturne-app .composer:has(#command:not(:placeholder-shown)) .send{background:var(--oi-forest-600);color:#fff;box-shadow:0 6px 16px -6px rgb(47 90 69 / .55);transform:scale(1.04)}
+:root body.nocturne-app .composer:has(#command:not(:placeholder-shown)) .send:hover{transform:scale(1.09)}
+/* The welcome lines rise in one after another, once. */
+@keyframes welcome-rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+:root body.nocturne-app .welcome .welcome-says>li{animation:welcome-rise .5s var(--polish-ease) both}
+:root body.nocturne-app .welcome .welcome-says>li:nth-child(2){animation-delay:.08s}
+:root body.nocturne-app .welcome .welcome-says>li:nth-child(3){animation-delay:.16s}
+/* A hovered suggestion gets a soft forest rule beside it, so it reads as tappable. */
+:root body.nocturne-app .welcome .welcome-say{position:relative;transition:padding-left .25s var(--polish-ease)}
+:root body.nocturne-app .welcome .welcome-say::before{content:"";position:absolute;left:-14px;top:.35em;bottom:.35em;width:3px;border-radius:3px;background:var(--oi-forest-600);opacity:0;transform:scaleY(.4);transition:opacity .2s,transform .25s var(--polish-ease)}
+:root body.nocturne-app .welcome .welcome-say:hover::before,:root body.nocturne-app .welcome .welcome-say:focus-visible::before{opacity:1;transform:none}
+/* Thin, quiet scrollbars in the thread. */
+:root body.nocturne-app #thread{scrollbar-width:thin;scrollbar-color:rgb(47 90 69 / .28) transparent}
+/* The shortcut hint looks like a real key. */
+:root body.nocturne-app #shortcut-label{border:1px solid var(--shore-line,rgba(0,0,0,.14));border-bottom-width:2px;border-radius:7px;padding:1px 7px;background:rgb(255 255 255 / .55);font-family:inherit}
+@media (prefers-reduced-motion:reduce){
+  :root body.nocturne-app .welcome .welcome-says>li{animation:none}
+  :root body.nocturne-app .composer:focus-within,:root body.nocturne-app .composer:has(#command:not(:placeholder-shown)) .send{transform:none}
+}
+html[data-motion="reduce"] :root body.nocturne-app .welcome .welcome-says>li,html[data-motion="reduce"] body.nocturne-app .welcome .welcome-says>li{animation:none}
