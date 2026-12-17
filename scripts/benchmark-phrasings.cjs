@@ -33,6 +33,9 @@ const G={
  'clip':['Copy this','copy that to the clipboard','whats on my clipboard','clear my clipboard','paste as plain text','show clipboard history'],
  'cal':['Whats on my calendar today','what meetings do I have tomorrow','when is my next meeting','am I free at 3 pm','add a meeting tomorrow at 10'],
  'weather':['Whats the weather','will it rain today','do I need an umbrella','how hot is it outside'],
+ 'apps2':['Open Spotify','play some jazz','open calculator','open the camera','open paint','open word','open excel','close chrome','quit spotify','kill notepad'],
+ 'net':['Turn on bluetooth','turn off bluetooth','turn on airplane mode','connect to wifi','turn on hotspot','disconnect from wifi'],
+ 'power':['Put the computer to sleep','shut down','restart the computer','sign out','hibernate','turn off the screen'],
  'recover':['Undo that','stop','cancel that','never mind','do that again','repeat that','what did you hear'],
 };
 function classify(r){if(!r||r.err)return 'error';if(['local','deterministic','control','workflow'].includes(r.route))return 'on-pc';if(r.route==='clarification')return 'asks';if(r.route==='answer')return 'ai';return String(r.route||'other');}
