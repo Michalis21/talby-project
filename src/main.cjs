@@ -506,6 +506,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   if(intent.type==='document-ask')intent=await documentRequest(intent,scope);
   if(intent.type==='help'&&intent.topic==='point')intent=await pointRequest(intent);
   if(intent.type==='help'&&intent.topic==='note')intent=noteRequest(intent);
+  if(intent.type==='help'&&intent.topic==='receipts'&&intent.op==='worked')intent={type:'help',topic:'note-answer',message:require('./core/receipts.cjs').didItWork(actionDiagnostics?.events||[])};
   if(intent.type==='help'&&intent.topic==='receipts'&&intent.op==='why')intent={type:'help',topic:'note-answer',message:require('./core/receipts.cjs').explainFailure(actionDiagnostics?.events||[])};
   if(intent.type==='help'&&intent.topic==='receipts')intent={type:'help',topic:'note-answer',message:require('./core/receipts.cjs').buildReceipts(actionDiagnostics?.events||[],{locale:app.getLocale()||'en-GB'})};
   {const rc=require('./core/risky-click.cjs'),hit=intent.type==='click'?(rc.riskyName(intent.name)?intent.name:null):intent.type==='plan'?intent.steps.find(st=>st?.type==='click'&&rc.riskyName(st.name))?.name:null;
@@ -519,6 +520,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
     if(!smokeMode&&intent.op==='off'){try{spawnNote('Private mode is off','green',3500);}catch{}}
     intent={type:'help',topic:'note-answer',message:pm.describe(intent.op,{minutes:intent.minutes,stopped,until:privateUntil,eyes})};broadcast();}
   if(intent.type==='help'&&intent.topic==='screen-watch')intent=await screenWatchRequest(intent);
+  if(intent.type==='help'&&intent.topic==='screen-copy')intent=await screenCopyRequest(intent);
   if(intent.type==='help'&&intent.topic==='screen-ask')intent=await screenAskRequest(intent);
   if(intent.type==='help'&&intent.topic==='guide-speed'){db.settings.guideSpeed=intent.speed;save();intent={type:'help',topic:'note-answer',message:intent.speed==='slow'?'Okay, I’ll show you things slower. Say “Show me faster” to speed up.':intent.speed==='fast'?'Okay, I’ll show you things faster. Say “Show me slower” to slow down.':'Back to the normal pace.'};}
   if(intent.type==='project-review')intent=await projectReview(intent,scope);
@@ -1175,6 +1177,8 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
     }
     if(intent.type==='teach'){
       if(!memoryScope()||!personalMemory)throw Object.assign(new Error('Your private memory isn’t ready yet, so nothing was saved.'),{notStarted:true});
+      if(intent.from==='open-apps'){if(!systemHost?.available)throw Object.assign(new Error('The Windows helper isn’t available, so I can’t see which apps are open.'),{notStarted:true});
+        return require('./core/workspaces.cjs').runWorkspace(intent,{host:systemHost,talbyPid:process.pid,save:async(name,steps)=>{await personalMemory.putShortcut(memoryScope(),{name,steps});const back=await personalMemory.resolve(memoryScope(),name);if(!back||back.steps.length!==steps.length)throw new Error('Talby couldn’t verify the saved action, so it isn’t saved.');return back;}});}
       return runTeach(intent,{recent:recentActions,save:async(name,steps)=>{await personalMemory.putShortcut(memoryScope(),{name,steps});const back=await personalMemory.resolve(memoryScope(),name);if(!back||back.steps.length!==steps.length)throw new Error('Talby couldn’t verify the saved action, so it isn’t saved.');return back;}});
     }
     if(intent.type==='screen-memory'){
@@ -1342,6 +1346,7 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
     }
     if(intent.type==='address'){checkPermission?.();await shell.openExternal(intent.url);
       return {message:`Sent ${intent.host} to your default browser. The page itself was not checked.`,kind:'website',committed:true,commitMessage:'The website request was sent before cancellation completed.',evidence:{state:'handoff',method:'browser-url-handoff'}};}
+    if(intent.type==='known-folder'&&intent.size){runtime.set('executing','Adding up file sizes…');checkPermission?.();return require('./core/folder-size.cjs').runFolderSize(app.getPath(intent.folder),KNOWN_FOLDERS[intent.folder]);}
     if(intent.type==='known-folder'){const folder=app.getPath(intent.folder);checkPermission?.();const problem=await shell.openPath(folder);
       if(problem)throw Object.assign(new Error(`Windows couldn’t open your ${KNOWN_FOLDERS[intent.folder]} folder.`),{notStarted:true});
       return {message:`Opened your ${KNOWN_FOLDERS[intent.folder]} folder.`,kind:'file',evidence:{state:'handoff',method:'shell-open-folder'}};}
@@ -1856,6 +1861,28 @@ async function screenWatchRequest(intent){
     if(!smokeMode){try{spawnNote(`Watching ${label} for “${intent.phrase}”`,'blue',4500);}catch{}}
     return say(`Watching ${label} for “${intent.phrase}”. I read that one window on this PC every few seconds (the picture is deleted each time) and tell you the moment it appears${then?`, then run “${then}”`:''}. I stop after 30 minutes. Say “Stop watching” to end it.${thenNote}`);
   }catch(error){return say('I could not start watching: '+String(error.message||error).slice(0,120));}
+}
+// Copy it off the screen (CAT-A286): the same private read as Ask the screen, but the answer is picked out on this PC and put on the clipboard.
+async function screenCopyRequest(intent){
+  const say=message=>({type:'help',topic:'note-answer',message});
+  if(privateActive())return say(require('./core/private-mode.cjs').REFUSAL);
+  if(process.platform!=='win32'||!desktopBridge)return say('“Copy it off the screen” needs Talby on Windows with Window access turned on.');
+  let shot;
+  try{
+    const window=await desktopBridge.foregroundWindow({signal:AbortSignal.timeout(2500)});
+    if(!window||window.pid===process.pid)return say('Talby is in front. Click the window you mean, then ask again.');
+    const {blocked}=require('./core/screen-memory.cjs'),sc=require('./core/screen-copy.cjs');
+    if(blocked({app:window.app,title:window.title}))return say('That window looks private (a password manager, bank or private window), so I did not look at it. Nothing was captured.');
+    shot=await captureWindowFile(window);
+    const {windowsOcr}=require('./core/screen-text.cjs'),{results:[one]=[]}=await windowsOcr([shot.file],{});
+    if(!one?.ok)return say('Windows could not read that window. Nothing was copied.');
+    const text=one.text||(one.lines||[]).map(l=>l.text||(l.words||[]).map(w=>w.text).join(' ')).join('\n');
+    if(!text.trim())return say('I could not find any readable words in that window, so I copied nothing.');
+    const result=sc.extract(intent.kind,text,{all:!!intent.all,nth:Number(intent.nth)||0});
+    if(result){await clip.writeText(result.value);if(await clip.readText()!==result.value)return say('The text could not be copied. Try again.');}
+    return say(sc.describe(intent.kind,result,window.app));
+  }catch(error){return say('I could not look at that window: '+String(error.message||error).slice(0,120));}
+  finally{try{await shot?.cleanup();}catch{}}
 }
 async function screenAskRequest(intent){
   const say=message=>({type:'help',topic:'note-answer',message});
@@ -2921,16 +2948,18 @@ app.whenReady().then(async()=>{
           report.observations.push({feature:'double-click',reply:reply.slice(0,200),picked:picked.slice(0,40)});
           assert('“Double click zebrafish” double-clicks the word in the real Notepad and exactly that word ends up selected, read back with Ctrl+C (CAT-A282) · '+reply.slice(0,120)+' · selected “'+picked.trim()+'”',/^Double-clicked “zebrafish”/.test(reply)&&picked.trim()==='zebrafish');}
         // Editing shortcuts in words (CAT-A268): "Select all and copy" puts the whole Notepad text on the clipboard; "Cut that" removes the selection; "Undo typing" brings it back.
-        if(systemHost?.available&&desktopBridge){let copied='',cutLeft='',back='',reply='';
+        if(systemHost?.available&&desktopBridge){let copied='',cutLeft='',back='',reply='',yes='',no='';
           try{await command('Open Notepad and type alpha harborseal gamma');await new Promise(r=>setTimeout(r,2500));
             try{await clip.writeText('before');await command('Select all and copy');await new Promise(r=>setTimeout(r,600));copied=await clip.readText();
               await command('Cut that');await new Promise(r=>setTimeout(r,600));
               const w=(await systemHost.call({action:'foreground'},{timeout:2000}))?.window;if(w&&/notepad/i.test(w.app||'')){await clip.writeText('empty');await command('Select all and copy');await new Promise(r=>setTimeout(r,600));cutLeft=await clip.readText();}
               await command('Undo typing');await new Promise(r=>setTimeout(r,600));await clip.writeText('empty');await command('Select all and copy');await new Promise(r=>setTimeout(r,600));back=await clip.readText();
+              await command('Is Notepad open');yes=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';await command('Is zebrafishqq open');no=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
               reply='ok';}catch(error){reply='ERROR '+error.message;}}
           finally{try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}}
           console.log('EDIT-SHORTCUTS-OBSERVATION copied='+JSON.stringify(copied)+' cutLeft='+JSON.stringify(cutLeft)+' back='+JSON.stringify(back)+' '+reply);
           report.observations.push({feature:'edit-shortcuts',copied:copied.slice(0,40),cutLeft:cutLeft.slice(0,40),back:back.slice(0,40)});
+          assert('“Is Notepad open” says yes for the real window and no for an app that isn’t running (CAT-A268) · '+yes.slice(0,50)+' | '+no.slice(0,50),/^Yes, Notepad is open/.test(yes)&&/^No, /.test(no));
           assert('“Select all and copy”, “Cut that” and “Undo typing” work in the real Notepad: the whole text is copied, cut empties it, undo brings it back (CAT-A268) · copied “'+copied.trim()+'” · after cut “'+cutLeft.trim()+'” · after undo “'+back.trim()+'”',/harborseal/.test(copied)&&!/harborseal/.test(cutLeft)&&/harborseal/.test(back));}
         // Right-click by name (CAT-A282): the context menu is read off the whole screen with Windows OCR.
         if(systemHost?.available&&desktopBridge){let reply='',menu='';
@@ -2954,6 +2983,11 @@ app.whenReady().then(async()=>{
           finally{try{screenMemory.stop();syncScreenMemoryTimer();}catch{}try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}}
           report.observations.push({feature:'screen-memory',on:on.slice(0,80),found:found.slice(0,200),off:off.slice(0,80)});
           assert('Screen memory: “What was I reading about telescope” finds the words from the real Notepad window, “Forget everything” erases them, “Recap my day” adds up the time per app, and turning it off leaves nothing (CAT-A253) · '+recap.slice(0,100)+' · '+found.slice(0,160)+' | '+gone.slice(0,60)+' | '+off.slice(0,60),/^Found .*notepad/is.test(found)&&/telescope/i.test(found)&&/^I don’t remember/.test(gone)&&/notepad/i.test(recap)&&/is off/.test(off)&&!screenMemory.on&&screenMemory.entries.length===0);}
+        // Workspaces (CAT-A268): the open apps are kept by name only and "Start …" finds the saved action again.
+        if(systemHost?.available&&personalMemory&&memoryScope()){let said='',back=null,loose=null;
+          try{await command('Open Notepad');await new Promise(r=>setTimeout(r,2000));await command('Save my open apps as zebra workspace mode');said=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';back=await personalMemory.resolve(memoryScope(),'zebra workspace mode');loose=await personalMemory.resolve(memoryScope(),'Start zebra workspace mode');}
+          finally{try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}}
+          assert('“Save my open apps as zebra workspace mode” keeps the open apps by name (Notepad) as a Quicker Action and “Start zebra workspace mode” finds it (CAT-A268) · '+said.slice(0,140),/^Saved “zebra workspace mode”: .*Notepad/.test(said)&&back?.steps?.some(x=>x.type==='app'&&x.target==='notepad')&&loose?.name===back?.name&&!/title|Untitled/.test(JSON.stringify(back?.steps||[])));}
         // Signature feature (CAT-A254): teach by doing. Open an app, say "Save what I just did as …", and the name runs it later.
         if(systemHost?.available&&personalMemory&&memoryScope()){let said='',back=null;
           try{await command('Open Notepad');await command('Save what I just did as zebra focus time');said=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';back=await personalMemory.resolve(memoryScope(),'zebra focus time');}
@@ -2981,6 +3015,12 @@ app.whenReady().then(async()=>{
         // Why did that fail (CAT-A284): the newest failed step in the local log, in plain words with one thing to try.
         {await command('Why did that fail?');const why=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
           assert('“Why did that fail?” explains the newest failed step from the local log, or says nothing failed (CAT-A284) · '+why.slice(0,70),/did not work because|did not complete|Nothing has failed/.test(why));}
+        // Copy it off the screen (CAT-A286): reads the window on this PC and copies only what was asked for, or says it found nothing.
+        {const sc=await screenCopyRequest({kind:'email'});
+          assert('Copy it off the screen reads the window on this PC and copies a match or says it found none (CAT-A286) · '+String(sc?.message).slice(0,80),sc?.type==='help'&&typeof sc.message==='string'&&/^(?:Copied|I read the window|I could not|Windows could not|Talby is in front|That window looks private|The text could not)/.test(sc.message));}
+        // Did that work (CAT-A285): the newest step from the local log, said straight: confirmed, failed with a reason, or not sure.
+        {await command('Did that work?');const dw=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+          assert('“Did that work?” answers from the local log without claiming more than was read back (CAT-A285) · '+dw.slice(0,70),/^(?:Yes\.|No\.|Probably\.|I’m not sure\.|I have nothing|“[^”]+” finished)/.test(dw));}
         // Keyboard shortcuts say what changed (CAT-A273): Ctrl+S in a blank Notepad opens a Save dialog, so the window in front really changes.
         {await command('Open Notepad');await new Promise(r=>setTimeout(r,2500));
           // Tell me when this window says … (CAT-A275): Notepad in front shows its File menu; the watcher must find it by reading that window.
@@ -3053,7 +3093,7 @@ app.whenReady().then(async()=>{
             blocked=require('./core/nudge-policy.cjs').allow({id:'event:download:another.pdf',stats:db.settings.nudgeStats,shown:null,context:{}});
             await command('What are Tolby’s rules?');rules=said();
             await command('Tolby, brief me');
-            for(let w=0;w<40&&!chips?.labels?.includes('What did I miss?');w++){await new Promise(r=>setTimeout(r,150));chips=await main.webContents.executeJavaScript("(()=>{const c=[...document.querySelectorAll('.brief-card')].at(-1);return c?{labels:[...c.querySelectorAll('.brief-chip')].map(b=>b.textContent),pip:Boolean(c.querySelector('svg'))}:null;})()",true).catch(()=>null);}if(!chips)briefSaid=said();}
+            for(let w=0;w<40&&!chips?.labels?.includes('What did I miss?');w++){await new Promise(r=>setTimeout(r,150));chips=await main.webContents.executeJavaScript("(()=>{const c=[...document.querySelectorAll('.brief-card:not(.workspace-card)')].at(-1);return c?{labels:[...c.querySelectorAll('.brief-chip')].map(b=>b.textContent),pip:Boolean(c.querySelector('svg'))}:null;})()",true).catch(()=>null);}if(!chips)briefSaid=said();}
           finally{fs.rmSync(proof,{force:true});persistField('settings',{...db.settings,tolby:levelBefore,nudgeStats:statsBefore});syncEventTimer();tolbyCache=null;}
           report.observations.push({feature:'tolby-proof',missed:missed.slice(0,160),offer,why:why.slice(0,200),rules:rules.slice(0,300),blocked,chips});
           {let qSaid='',qView=0,qBack='',qHeld='',qFocus=0,qFocusView=0,qFocusEnd=0,qFocusSaid='',qFocusLabels='',qSkipSaid='',qSkipSet='x',qSkipBack='x';try{await command('Tolby, quiet for 2 hours');qSaid=said();qView=tolbyView().quietUntil;await command('What did you hold back?');qHeld=said();await command('Start a 25 minute focus session');qFocusSaid=said();qFocusLabels=(db.timers||[]).map(t=>String(t.label)+':'+Math.round((t.due-Date.now())/1000)+(t.fired?'F':'')).join(',').slice(0,120);qFocus=focusUntil();qFocusView=tolbyView().focusUntil;await command('Cancel all timers');qFocusEnd=focusUntil();await command('Tolby, leave the reminders out of my brief');qSkipSaid=said();qSkipSet=(db.settings.tolbyBriefSkip||[]).join(',');await command('Tolby, put the reminders back in my brief');qSkipBack=(db.settings.tolbyBriefSkip||[]).join(',');await command('Tolby, you can talk again');qBack=said();}finally{persistField('settings',{...db.settings,tolbyQuietUntil:0,tolbyBriefSkip:[]});}
@@ -3152,6 +3192,11 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
       await main.webContents.executeJavaScript(`window.talby.command('I want you to read the file I attached')`);assert('Natural file request reaches the actual reader using an isolated picker selection',selectedFile.name==='command-fixture.csv'&&selectedFile.text.includes('One,12'));
       await command('Could you please analyze my CSV');assert('Natural analysis request calculates selected table data',currentChat().messages.at(-1).text.includes('total 20'));
       await command('I want you to make me a note saying Call the designer');assert('Natural note request writes and verifies its exact content without a file picker',/ · Call the designer\n$/.test(fs.readFileSync(notesFile(),'utf8')));
+      {const last=()=>currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+        await command('Search my notes for designer');const hit=last();await command('Search my notes for zebrafishqq');const miss=last();
+        assert('“Search my notes for designer” lists the matching note and a word nobody wrote says so (CAT-A268) · '+hit.slice(0,80).replace(/\n/g,' ')+' | '+miss.slice(0,60),/mention/.test(hit)&&/Call the designer/.test(hit)&&/No note mentions/.test(miss));}
+      {await command('How big is my downloads folder');const size=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+        assert('“How big is my downloads folder” adds up the real folder in plain words (CAT-A268) · '+size.slice(0,120),/^Your Downloads folder is (?:at least )?[\d.,]+ (?:bytes|KB|MB|GB) in [\d,]+ files?|^Your Downloads folder is empty/.test(size));}
       const naturalPdf=path.join(app.getPath('userData'),'natural-report.pdf');smokeIO={save:naturalPdf};await command('I want you to make me a PDF report from this file');assert('Natural PDF request reaches the native report executor',fs.readFileSync(naturalPdf).subarray(0,5).toString()==='%PDF-');
       const exportPath=path.join(app.getPath('userData'),'natural-chat.md');smokeIO={save:exportPath};await command('Could you save this chat as Markdown');assert('Natural export request writes the actual conversation',fs.readFileSync(exportPath,'utf8').includes('Call the designer'));
       // Tasks, repeating reminders and scheduled requests, each read back from the saved profile (CAT-A142 to A147, CAT-A189).

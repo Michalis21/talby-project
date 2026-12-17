@@ -216,3 +216,172 @@ test('"wifi status" and "which wifi am I on" run the connection check',()=>{
   for(const t of ['wifi status','which wifi am I on',"what's my wifi"])assert.deepEqual(interpretRequest(t),{type:'system',control:'internet'});
   assert.equal(interpretRequest('turn off wifi').control,'wifi-settings');
 });
+test('searching quick notes finds matching lines; clearing a list is explained',async()=>{
+  assert.deepEqual(interpretRequest('search my notes for budget'),{type:'notes',op:'search',query:'budget'});
+  assert.equal(interpretRequest('find notes about the trip').query,'trip');
+  assert.match(interpretRequest('clear my shopping list').message,/Mark milk as done/);
+  const {runNotes}=require('../src/core/quick-notes.cjs');
+  const fs={readFile:async()=>'# Notes\n- 2026-12-01 09:00 · Budget meeting with Anna\n- 2026-12-02 10:00 · Call dentist\n'};
+  const hit=await runNotes({type:'notes',op:'search',query:'budget'},{file:'x',fs});
+  assert.match(hit.message,/1 note mentions “budget”[\s\S]*Budget meeting/);
+  const miss=await runNotes({type:'notes',op:'search',query:'zebra'},{file:'x',fs});
+  assert.match(miss.message,/No note mentions “zebra”/);
+});
+test('folder size: asked in words, adds up sizes only, stops on huge folders',async()=>{
+  assert.deepEqual(interpretRequest('how big is my downloads folder'),{type:'known-folder',folder:'downloads',size:true});
+  assert.deepEqual(interpretRequest('how much space does my desktop take'),{type:'known-folder',folder:'desktop',size:true});
+  assert.equal(validateAction({type:'known-folder',folder:'music',size:true}).size,true);
+  assert.equal(interpretRequest('open my downloads').size,undefined);
+  const {runFolderSize,folderSize}=require('../src/core/folder-size.cjs');
+  const os=require('node:os'),fsx=require('node:fs'),path=require('node:path');
+  const dir=fsx.mkdtempSync(path.join(os.tmpdir(),'fs-'));fsx.mkdirSync(path.join(dir,'sub'));
+  fsx.writeFileSync(path.join(dir,'a.txt'),'x'.repeat(2048));fsx.writeFileSync(path.join(dir,'sub','b.bin'),'y'.repeat(4096));
+  const r=await runFolderSize(dir,'Downloads');
+  assert.match(r.message,/is 6 KB in 2 files\. The biggest is b\.bin \(4 KB\)/);
+  assert.equal((await folderSize(dir,{maxFiles:1})).partial,true);
+  assert.match((await runFolderSize(fsx.mkdtempSync(path.join(os.tmpdir(),'fs-')),'Desktop')).message,/is empty/);
+});
+test('folder size evidence is accepted by the result check',()=>{
+  const {validateActionResult}=require('../src/core/action-registry.cjs');
+  assert.doesNotThrow(()=>validateActionResult('known-folder',{message:'Your Downloads folder is 6 KB in 2 files.',kind:'file',evidence:{state:'verified',method:'file-size-scan'}},{type:'known-folder',folder:'downloads',size:true}));
+});
+test('"sort downloads by date" teaches the column header instead of guessing',()=>{
+  assert.match(interpretRequest('sort downloads by date').message,/Open my downloads[\s\S]*Date modified/);
+  assert.match(interpretRequest('sort my documents by size').message,/Size column/);
+});
+test('"is Chrome open?" checks the window list and answers yes or no',async()=>{
+  assert.deepEqual(interpretRequest('is chrome open'),{type:'window',op:'check',app:'chrome'});
+  assert.equal(interpretRequest('is the internet working').type,'system');
+  const {runWindowAction}=require('../src/core/window-control.cjs');
+  const host={call:async()=>({windows:[{app:'chrome',pid:9,handle:1,title:'x'},{app:'chrome',pid:9,handle:2,title:'y'}]})};
+  assert.match((await runWindowAction({type:'window',op:'check',app:'chrome'},{host})).message,/^Yes, .*Chrome.* is open \(2 windows\)/);
+  assert.match((await runWindowAction({type:'window',op:'check',app:'notepad'},{host})).message,/^No, .*Notepad.* isn’t open/);
+});
+test('"pomodoro" starts a 25 minute focus timer and "egg timer" asks how runny',()=>{
+  assert.deepEqual(interpretRequest('pomodoro'),{type:'timer',seconds:1500,label:'Focus session'});
+  assert.match(interpretRequest('egg timer').message,/6 minutes/);
+  assert.notEqual(interpretRequest('what is the pomodoro technique').type,'timer');
+});
+
+test('"download this file" is not sent to the Microsoft Store, "download vlc" still is',()=>{
+  const r=require('../src/core/request-routing.cjs');
+  assert.notEqual(r.previewRoute('download this file').host,'apps.microsoft.com');
+  assert.equal(r.previewRoute('download vlc').host,'apps.microsoft.com');
+});
+
+test('more ways to ask Talby to draw on the screen all find the control',()=>{
+  const r=require('../src/core/request-routing.cjs');
+  for(const [t,q] of [['box the send button','send'],['put a ring around file','file'],['draw a circle around the volume icon','volume'],['cross out the close button','close'],['draw a line under the heading','heading']]){
+    const x=r.previewRoute(t);assert.equal(x.type,'numbers',t);assert.equal(x.query,q,t);
+  }
+  assert.notEqual(r.previewRoute('mark my words').type,'numbers');
+});
+
+test('"screen brightness" wording works like "brightness"',()=>{
+  const r=require('../src/core/request-routing.cjs');
+  assert.equal(r.previewRoute('turn the screen brightness up').control,'brightness-up');
+  assert.equal(r.previewRoute('screen brightness down').control,'brightness-down');
+  assert.equal(r.previewRoute('set screen brightness to 40').level,40);
+});
+
+test('typed words keep a closing "thank you"',()=>{
+  const r=require('../src/core/request-routing.cjs');
+  assert.equal(r.interpretRequest('write dear sir comma new line thank you').text,'dear sir, new line thank you');
+  assert.equal(r.interpretRequest('type hello thanks').text,'hello thanks');
+  assert.equal(r.interpretRequest('open notepad please').target,'notepad');
+});
+
+test('"wake me up at 6:30" means the morning, 6:30 pm still works',()=>{
+  const r=require('../src/core/request-routing.cjs');
+  assert.match(r.previewRoute('wake me up at 6:30').label,/06:30/);
+  assert.match(r.previewRoute('wake me up at 6:30 pm').label,/18:30/);
+});
+
+test('"read my emails", "summarize my inbox" and "who emailed me" use the email glance',()=>{
+  for(const t of ['read my emails','summarize my inbox','who emailed me'])assert.deepEqual(interpretRequest(t),{type:'help',topic:'mail-unread'});
+});
+test('questions about Talby itself get short true answers: version, contact, who, privacy',()=>{
+  const {parseAbout,aboutAnswer}=require('../src/core/about-talby.cjs');
+  assert.equal(parseAbout('what version are you'),'version');assert.equal(parseAbout('report a bug'),'contact');
+  assert.equal(parseAbout('who made you'),'who');assert.equal(parseAbout('is my data private'),'privacy');
+  assert.equal(parseAbout('what version of python is installed'),null);assert.equal(parseAbout('what is a bug'),null);
+  assert.match(interpretRequest('contact support').message,/librys2026@gmail\.com/);
+  assert.match(interpretRequest('what version are you').message,/^I’m Talby \d/);
+  assert.match(aboutAnswer('privacy'),/stay on this PC/);
+});
+
+test('calendar: "am I free tomorrow afternoon" and "what time is my first meeting" stay on the PC',()=>{
+  const r=require('../src/core/request-routing.cjs');
+  assert.deepEqual([r.previewRoute('am I free tomorrow afternoon').op,r.previewRoute('am I free tomorrow afternoon').span],['free','tomorrow']);
+  assert.deepEqual([r.previewRoute('what time is my first meeting tomorrow').op,r.previewRoute('what time is my first meeting tomorrow').span],['list','tomorrow']);
+});
+test('voice setup questions (wake word, shortcut, microphone, spoken answers) point to the right Settings section',()=>{
+  const {parseAbout}=require('../src/core/about-talby.cjs');
+  assert.equal(parseAbout('turn off the wake word'),'wake');assert.equal(parseAbout('what is the shortcut'),'shortcut');
+  assert.equal(parseAbout('change my microphone'),'mic');assert.equal(parseAbout('stop reading answers'),'spoken');
+  assert.match(interpretRequest('change my microphone').message,/Microphone and language/);
+  assert.equal(interpretRequest('stop talking').type,'speak');
+  assert.equal(parseAbout('turn off the lights'),null);
+});
+
+test('"open apps and features" is one Settings page, not two apps',()=>{
+  const r=require('../src/core/request-routing.cjs');
+  for(const t of ['open apps and features','open programs and features']){const x=r.previewRoute(t);assert.equal(x.type,'system',t);assert.equal(x.page,'apps',t);}
+  assert.equal(r.previewRoute('open chrome and notepad').route,'workflow');
+});
+
+test('chat shorthand and typos: "can u open spotify", "lock the computr", "maximse the window"',()=>{
+  const r=require('../src/core/request-routing.cjs');
+  assert.equal(r.previewRoute('can u open spotify').target,'spotify');
+  assert.equal(r.previewRoute('lock the computr').control,'lock');
+  assert.equal(r.previewRoute('maximse the window').op,'maximize');
+  assert.equal(r.previewRoute('what is u').route,'answer');
+});
+
+test('accessibility settings by word: captions, sticky keys, animations, bigger mouse open the right Settings page',()=>{
+  const pg=t=>{const r=interpretRequest(t);assert.equal(r.type,'system',t);assert.equal(r.control,'settings',t);return r.page;};
+  assert.equal(pg('turn on captions'),'captions');assert.equal(pg('turn on sticky keys'),'sticky-keys');
+  assert.equal(pg('turn off animations'),'visual-effects');assert.equal(pg('make the mouse bigger'),'pointer');
+  for(const t of ['turn on captions','reduce motion'])assert.equal(validateAction(interpretRequest(t)).type,'system');
+});
+test('sunrise and sunset come from the forecast service, never from a guess',async()=>{
+  const {runWeather,parseWeatherCommand}=require('../src/core/weather.cjs');
+  assert.equal(parseWeatherCommand('when is sunset').question,'sun');assert.equal(parseWeatherCommand('sunrise tomorrow').day,'tomorrow');
+  assert.equal(parseWeatherCommand('what is sunset'),null);
+  const home={name:'Athens',country:'Greece',lat:37.98,lon:23.72};
+  const body=(withSun)=>({daily:{time:['2026-12-17','2026-12-18'],...(withSun?{sunrise:['2026-12-17T07:21','2026-12-18T07:22'],sunset:['2026-12-17T17:03','2026-12-18T17:03']}:{}),weather_code:[1,1],temperature_2m_max:[15,15],temperature_2m_min:[8,8],precipitation_probability_max:[0,0]},hourly:{time:['2026-12-17T12:00','2026-12-18T12:00'],temperature_2m:[12,12],precipitation_probability:[0,0],weather_code:[1,1]}});
+  const mk=b=>async()=>({ok:true,status:200,json:async()=>b,text:async()=>JSON.stringify(b)});
+  const r=await runWeather({type:'weather',op:'forecast',day:'tomorrow',question:'sun'},{fetch:mk(body(true)),home});
+  assert.match(r.message,/Tomorrow in Athens, Greece: sunrise 07:22, sunset 17:03/);
+  await assert.rejects(()=>runWeather({type:'weather',op:'forecast',day:'today',question:'sun'},{fetch:mk(body(false)),home}),/sunrise and sunset|couldn|reach|weather/i);
+});
+test('workspaces: "save my open apps as work mode" keeps app names only and "start work mode" finds it',async()=>{
+  const {parseWorkspace,stepsFromWindows,runWorkspace}=require('../src/core/workspaces.cjs');
+  assert.deepEqual(interpretRequest('save my open apps as work mode'),{type:'teach',name:'work mode',from:'open-apps'});
+  assert.equal(parseWorkspace('save my notes as work'),null);assert.equal(parseWorkspace('save the pdf as report'),null);
+  assert.deepEqual(validateAction({type:'teach',name:'work mode',from:'open-apps'}),{type:'teach',name:'work mode',from:'open-apps'});
+  const wins=[{app:'chrome',pid:1,title:'Secret bank page'},{app:'notepad',pid:2,title:'passwords.txt'},{app:'explorer',pid:3},{app:'weirdapp',pid:4},{app:'chrome',pid:5}];
+  const got=stepsFromWindows(wins,{talbyPid:9});assert.deepEqual(got.steps,[{type:'app',target:'chrome'},{type:'app',target:'notepad'}]);
+  let saved=null;const r=await runWorkspace({type:'teach',name:'work mode',from:'open-apps'},{host:{call:async()=>({windows:wins})},talbyPid:9,save:async(n,s)=>{saved={n,s};}});
+  assert.match(r.message,/Saved “work mode”: Chrome, Notepad\. I left out 1 other window/);assert.match(r.message,/never what’s inside/);
+  assert.equal(JSON.stringify(saved).includes('Secret'),false);assert.equal(JSON.stringify(saved).includes('passwords'),false);
+  const none=await runWorkspace({type:'teach',name:'work mode',from:'open-apps'},{host:{call:async()=>({windows:[]})},talbyPid:9,save:async()=>{throw new Error('should not save');}});
+  assert.match(none.message,/don’t see any open apps/);
+  const {PersonalMemory}=require('../src/core/personal-memory.cjs');const disk=new Map();
+  const m=new PersonalMemory({sessionId:'s',now:()=>1800000000000,load:async id=>disk.has(id)?structuredClone(disk.get(id)):null,save:async(id,d)=>disk.set(id,structuredClone(d))});
+  await m.putShortcut('local',{name:'work mode',steps:saved.s});
+  for(const say of ['work mode','Start work mode','run my work mode','launch the work mode'])assert.equal((await m.resolve('local',say))?.name,'work mode',say);
+  assert.equal(await m.resolve('local','open chrome'),null);
+});
+
+test('clipboard history: search by topic and bring back an older copy',()=>{
+  const r=require('../src/core/request-routing.cjs');
+  const a=r.previewRoute('what did I copy about pricing');assert.deepEqual([a.type,a.op,a.query],['clip-history','find','pricing']);
+  assert.equal(r.previewRoute('copy my second last copy').item,2);
+  assert.equal(r.previewRoute('copy my third copy').item,3);
+});
+
+test('"save my workspace as X" is Teach by doing',()=>{
+  const r=require('../src/core/request-routing.cjs');
+  assert.deepEqual([r.previewRoute('save my workspace as morning setup').type,r.previewRoute('save my workspace as morning setup').name],['teach','morning setup']);
+});

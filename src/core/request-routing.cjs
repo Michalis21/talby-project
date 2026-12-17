@@ -93,7 +93,7 @@ function stripPolite(text){
   let t=String(text||'').trim();
   for(let i=0;i<3;i++){
     const before=t;
-    t=t.replace(/^(?:hey |hi |ok |okay )?(?:talby[,:]?\s+)?(?:(?:can|could|would|will) you(?: please)?|please|i(?:'d| would) like you to|i want you to|i need you to|go ahead and|just)[,\s]+/i,'')
+    t=t.replace(/^(?:hey |hi |ok |okay )?(?:talby[,:]?\s+)?(?:(?:can|could|would|will) you(?: (?:please|maybe|possibly|just|kindly|quickly))*|(?:yo|um|uh|so|well|okay so)|please|maybe|kindly|i(?:'d| would) like you to|i want you to|i need you to|go ahead and|just)[,\s]+/i,'')
       .replace(/[\s,]*(?:please|pls|plz|thanks|thank you|for me|if you can|if you don'?t mind|right now|now)?[\s.!?]*$/i,'').trim();
     if(t===before)break;
   }
@@ -124,6 +124,15 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
     return {type:'clarify',message:'I don’t delete notes for you, so nothing is lost by mistake. Say “Open my notes” and remove the line yourself.',clarification:{kind:'command'}};
   {const rm=/^(?:please )?(?:remove|delete|take) (.{2,60}?) (?:from|off) (?:my |the )?(?:to ?do |todo |task |shopping |grocery )?list$/i.exec(text.trim().replace(/[.!?]+$/,''));
    if(rm)return {type:'clarify',message:`I can tick it off instead: say “Mark ${rm[1].trim()} as done”. I don’t delete list items, so nothing disappears by mistake.`,clarification:{kind:'command'}};}
+  if(/^(?:please )?(?:clear|empty|wipe|delete|erase) (?:my |the )?(?:to ?do |todo |task |shopping |grocery )?list$/i.test(text.trim().replace(/[.!?]+$/,'')))
+    return {type:'clarify',message:'I don’t wipe a list in one go, so nothing is lost by mistake. Say “Mark milk as done” for one item, or open the list to clear it yourself.',clarification:{kind:'command'}};
+  // Explorer's sort order is a view setting Talby does not drive: open the folder and say how.
+  {const so=/^(?:please )?(?:sort|order|arrange) (?:my |the )?(downloads|documents|desktop|pictures|files)(?: folder)? by (date|name|size)$/i.exec(text.trim().replace(/[.!?]+$/,''));
+   if(so)return {type:'clarify',message:`I don’t change how File Explorer sorts. Say “Open my ${so[1].toLowerCase()==='files'?'documents':so[1].toLowerCase()}”, then click the ${so[2].toLowerCase()==='date'?'Date modified':so[2][0].toUpperCase()+so[2].slice(1).toLowerCase()} column header. Click it again to flip the order.`,clarification:{kind:'command'}};}
+  if(/^(?:please )?(?:start |set |make )?(?:an? |my )?(?:egg|boiled egg) timer$/i.test(text.trim().replace(/[.!?]+$/,'')))
+    return {type:'clarify',message:'How runny? Say “Set a timer for 6 minutes” for a soft yolk, 9 for firm, or 11 for hard.',clarification:{kind:'timer'}};
+  {const about=require('./about-talby.cjs').parseAbout(text);
+   if(about){let version='';try{version=require('../../package.json').version||'';}catch{}return {type:'clarify',message:require('./about-talby.cjs').aboutAnswer(about,{version}),clarification:{kind:'command'}};}}
   // Calendar changes: Talby reads the calendar and adds events, it does not edit or cancel existing ones.
   if(/^(?:please )?(?:cancel|move|reschedule|postpone|delete|remove|change|push back) (?:my |the |that |this )?(?:\S+ ){0,3}?(?:meeting|appointment|event|call)s?(?: (?:to|until|for|on|at|from) .{1,30}| (?:today|tomorrow|tonight))?$/i.test(text.trim().replace(/[.!?]+$/,'')))
     return {type:'clarify',message:'I can read your calendar and add events, but I can’t change or cancel one yet, so nothing moves by mistake. Say “What’s on my calendar” to see it, then change it in your calendar app.',clarification:{kind:'command'}};
@@ -228,7 +237,7 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
   const message=messageDraft(clean);if(message)return message;
   // "install vlc": the Microsoft Store search, where install is one click you make yourself.
   const install=/^(?:please )?(?:install|download|get me)(?: the)? ([a-z0-9][a-z0-9 .+-]{0,40}?)(?: app| for me| on my (?:pc|computer))?[.!]?$/i.exec(clean);
-  if(install&&!/^(?:it|that|this|them|something|an? .+|windows updates?|updates?)$/i.test(install[1])){
+  if(install&&!/^(?:it|that|this|them|something|an? .+|(?:this|that|the|my) (?:file|page|image|picture|photo|video|pdf|document|link)s?|windows updates?|updates?)$/i.test(install[1])){
     const url='https://apps.microsoft.com/search?query='+encodeURIComponent(install[1].trim().toLowerCase());
     try{return validateAction({type:'address',host:'apps.microsoft.com',url});}catch{/* fall through */}
   }
@@ -246,7 +255,16 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
 function interpretRequest(text,options={}){
   // Speech recognition and fast typing drop the apostrophe: "whats on my clipboard" means "what's on my clipboard".
   if(typeof text==='string')text=text.replace(/^(\s*(?:(?:hey |ok |okay )?talby[,:]?\s+)?)whats\b/i,"$1what's");
-  if(typeof text==='string'&&!options.preparedPlan){
+  if(typeof text==='string')text=require('./number-words.cjs').wordsToDigits(text);
+  // "Apps and features" is one Settings page, so "and" must not split it into two apps.
+  if(typeof text==='string')text=text.replace(/\b(?:apps|programs) (?:and|&) features\b/ig,'apps settings');
+  // "Open reddit in a new tab": a site always opens as a tab in the browser; "open my latest screenshot" is the newest picture, not an app.
+  if(typeof text==='string'){
+    text=text.replace(/^(\s*(?:(?:hey |ok |okay )?talby[,:]?\s+)?(?:please\s+)?(?:open|go to|visit|launch|load)\s+)(.{2,60}?)\s+in\s+(?:a\s+|the\s+)?(?:new|another|separate)\s+(?:tab|window)\s*[.!?]*$/i,'$1$2');
+    text=text.replace(/^(\s*(?:(?:hey |ok |okay )?talby[,:]?\s+)?(?:please\s+)?)(?:open|show|show me|pull up)\s+(?:me\s+)?(?:the\s+|my\s+)?(?:last|latest|newest|most recent)\s+screenshot\s*[.!?]*$/i,'$1open the newest picture');
+  }
+  // Words to be typed keep their ending: "type dear sir new line thank you" types "thank you" too.
+  if(typeof text==='string'&&!options.preparedPlan&&!/^\s*(?:(?:hey |ok |okay )?talby[,:]?\s+)?(?:please\s+)?(?:type|write|dictate|enter)\b/i.test(text)){
     const tail=/[\s,]*(?:please|pls|plz|thanks|thank you)?[\s.!?]*$/i.exec(text);
     if(tail&&tail[0].trim()&&/[?!]|please|pls|plz|thanks|thank you/i.test(tail[0])){
       const bare=text.slice(0,tail.index).trim();

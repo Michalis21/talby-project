@@ -84,3 +84,10 @@ test('each kind of card names its chips for a screen reader',()=>{
   assert.equal(c.cardLabel('Your week, from what Talby keeps on this PC:\nx'),'Week recap actions');
   assert.equal(c.cardLabel('Tolby held back 1 thing today:\n1. x (y)'),'See or quiet what Tolby held back');
 });
+test('a saved workspace reply becomes a card with its apps and a start chip',()=>{
+  const c=load();
+  const w=c.workspace('Saved “work mode”: Chrome, Notepad. I left out 1 other window I can’t reopen by name. Say “Start work mode” any time to open them together. Only app names are kept, never what’s inside the windows.');
+  assert.deepEqual(JSON.parse(JSON.stringify(w)),{name:'work mode',apps:['Chrome','Notepad']});
+  assert.equal(c.workspace('Saved as “focus time”: Calculator. Say “focus time” any time to do it all at once.'),null);
+  assert.equal(c.workspace('Hello'),null);
+});

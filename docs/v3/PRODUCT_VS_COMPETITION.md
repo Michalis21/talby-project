@@ -19,7 +19,9 @@ Method: eight probe lists of 315 phrasings written the way people talk to ChatGP
 | Browser and web | 38 | 26 |
 | **Total (before the fixes in this round)** | **315** | **231** |
 
-After the fixes shipped on 16-17 Dec (CAT-A268, A269, A280, A282) the same lists reach **253 of 315 (80%)**. The rest are mostly open questions, which an AI should answer, plus the cases below.
+After the fixes shipped on 16-17 Dec (CAT-A268, A269, A280, A282) the same lists reach **253 of 315 (80%)**.
+
+**Refresh, 17 Dec midday:** the same 315 phrasings now reach 246 real local actions plus 30 on-purpose explanations (276 of 315, 88%, answered without an AI) for the rest that Talby will not do silently (deleting files and notes, clearing lists, cancelling calendar events, moving windows between monitors, filling personal details), so the number of phrasings with a useful answer is higher while the "real action" count fell by 7 because those requests now explain instead of guessing. A new 35-phrasing recovery list ("try again", "that's wrong", "open the other one") reaches 15 local actions; most of the rest are corrections that need chat context. Both counts come from `previewRoute` only. Whether the action then succeeds on a real PC is proven only by the Windows smoke steps in the register. The rest are mostly open questions, which an AI should answer, plus the cases below.
 
 **Speed of the routing step** (same 315 phrases, warm, Linux CI-class CPU, 17 Dec): p50 0.49 ms, p90 1.00 ms, p99 2.53 ms, max 3.5 ms. Phrases that end up going to an AI take about 1.25 ms to be recognised as such. The model call itself is not included. Robustness: 20,000 random phrases built from command words, quotes, emoji and accents caused zero exceptions (a 3,000-phrase version runs in `tests/router-fuzz.test.cjs`).
 

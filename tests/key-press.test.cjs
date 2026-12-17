@@ -96,3 +96,17 @@ test('typed text ends at an explicit "then" or ", and" before a real command, an
   assert.deepEqual(steps('Open Notepad and type tea, coffee and milk'),['app:notepad','type:tea, coffee and milk']);
   assert.deepEqual(steps('Open Notepad, paste, and save'),['app:notepad','key:ctrl+v','key:ctrl+s']);
 });
+
+test('bare "copy" presses Ctrl+C, so "Switch to Notepad, select all, and copy" is one plan; "copy that" still copies the answer',()=>{
+  const {interpretRequest}=require('../src/core/request-routing.cjs');
+  assert.deepEqual(interpretRequest('copy',{messages:[],now:2e5}),{type:'keys',combo:'ctrl+c',repeat:1});
+  assert.deepEqual(interpretRequest('Switch to Notepad, select all, and copy',{messages:[],now:2e5}).steps.map(s=>s.combo||s.op),['focus','ctrl+a','ctrl+c']);
+  assert.equal(interpretRequest('copy that',{messages:[],now:2e5}).type,'clipboard');
+});
+
+test('a comma list after "Open X" never turns editing words into apps to start',()=>{
+  const {interpretRequest}=require('../src/core/request-routing.cjs');
+  const r=interpretRequest('Open Notepad, select all, and delete',{messages:[],now:2e5});
+  assert.ok(!(r.steps||[]).some(s=>s.type==='start-app'),JSON.stringify(r));
+  assert.deepEqual(interpretRequest('Open Word, Excel and PowerPoint',{messages:[],now:2e5}).steps.map(s=>s.target),['word','excel','powerpoint']);
+});

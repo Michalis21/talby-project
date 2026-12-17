@@ -41,6 +41,7 @@ const comboName=({mods,key})=>[...mods,key].join('+');
 const NAMED=[
   [/^(?:scratch|delete|undo) that(?: last (?:word|sentence|line))?$/,{mods:['ctrl'],key:'z'},'Scratch that'],
   [/^cut(?: (?:it|that|this|the selection|the selected text))?$/,{mods:['ctrl'],key:'x'},'Cut'],
+  [/^copy(?: (?:the selection|the selected text|selection))?$/,{mods:['ctrl'],key:'c'},'Copy'],
   [/^(?:make (?:it|that|this) |turn (?:it|that|this) )?bold(?: (?:it|that|this))?$/,{mods:['ctrl'],key:'b'},'Bold'],
   [/^(?:make (?:it|that|this) |turn (?:it|that|this) )?italic(?:s)?(?: (?:it|that|this))?$/,{mods:['ctrl'],key:'i'},'Italic'],
   [/^(?:make (?:it|that|this) |turn (?:it|that|this) )?underline(?:d)?(?: (?:it|that|this))?$/,{mods:['ctrl'],key:'u'},'Underline'],
@@ -186,7 +187,7 @@ function parseNumbersCommand(input){
   if((m=s.match(/^(?:show me |point (?:at|to) |circle |highlight )(?:the )?(?:button|icon|field|box|control|tab|menu|link)? ?(next to|beside|left of|right of|above|below|under|after|before) (?:the )?(.{1,50}?)(?: (?:button|menu|icon|tab|field|box))?$/))){
     const w=m[1],near=/left|before/.test(w)?'left':/right|next|beside|after/.test(w)?(/^right of/.test(w)?'right':'next'):/above/.test(w)?'above':'below';
     return {type:'numbers',op:'find',query:m[2],near};}
-  if((m=s.match(/^(?:circle|draw an arrow to|point out|point (?:at|to)|underline) (?:the )?(.{1,60}?)(?: button| menu| icon| tab)?(?: here)?$/)))return {type:'numbers',op:'find',query:m[1]};
+  if((m=s.match(/^(?:circle|box|ring|draw (?:an? )?(?:arrow|circle|ring|box|line)(?: (?:to|around|under|at))?|put (?:a |an )?(?:ring|circle|box|arrow)(?: (?:around|on|at))?|draw (?:a )?line under|point out|point (?:at|to)|underline|cross out) (?:the )?(.{1,60}?)(?: button| menu| icon| tab)?(?: here)?$/)))return {type:'numbers',op:'find',query:m[1]};
   if((m=s.match(/^show me where (?:the )?(.{1,50}?) (?:button|menu|icon|tab|option|link|field|setting)(?: is)?$/)))return {type:'numbers',op:'find',query:m[1]};
   // "Where's the share button?", "Show me how to share this in this app": point at it, don't click.
   const find=parseFindCommand(s);if(find)return find;

@@ -83,7 +83,7 @@ function openAnything(rawName){
   if(plausibleAppName(app))return {type:'start-app',name:app.slice(0,40)};
   return null;
 }
-const COMMAND_VERB=/^(?:type|press|hit|set|play|search|turn|mute|unmute|take|save|write|close|show|remind|snap|put|go|minimi[sz]e|maximi[sz]e|pause|resume|lock|switch|scroll|click|copy|paste|start|stop|move|arrange|split|tell|watch|give|read|find|make|add|send|start)\b/;
+const COMMAND_VERB=/^(?:type|press|hit|set|play|search|turn|mute|unmute|take|save|write|close|show|remind|snap|put|go|minimi[sz]e|maximi[sz]e|pause|resume|lock|switch|scroll|click|copy|paste|start|stop|move|arrange|split|tell|watch|give|read|find|make|add|send|select|cut|undo|redo|delete|zoom|refresh|reload|print|bookmark|clear|scratch)\b/;
 function parseAppList(text){
   const request=normalize(text);
   const prefix=request.match(openTarget);
@@ -296,6 +296,7 @@ function parseIntentOnce(raw) {
   {const lost=require('./lost-found.cjs').parseLostFound(clean);if(lost)return lost;}
   {const week=require('./week-recap.cjs').parseWeek(clean);if(week)return week;}
   {const note=require('./screen-note.cjs').parseNote(clean);if(note)return note;}
+  {const sc=require('./screen-copy.cjs').parseScreenCopy(clean);if(sc)return sc;}
   {const sa=require('./screen-ask.cjs').parseScreenAsk(clean);if(sa)return sa;}
   {const gs=require('./control-guide.cjs').parseGuideSpeed(clean);if(gs)return gs;}
   {const rc=require('./receipts.cjs').parseReceipts(clean);if(rc)return rc;}
@@ -337,6 +338,8 @@ function parseIntentOnce(raw) {
   // "Find my saved design references" searches bookmarks before files.
   const historySearch=parseHistorySearch(clean);if(historySearch)return validateHistorySearchStep(historySearch);
   const bookmarkSearch=parseBookmarkSearch(clean);if(bookmarkSearch)return validateBookmarkSearchStep(bookmarkSearch);
+  {const big=clean.match(/^how (?:big|large|much space) (?:is|does) (?:my |the )?(documents|downloads|desktop|pictures|music|videos)(?: folder)?(?: (?:takes?|uses?))?\??$|^how (?:big|large) is (?:my |the )?(documents|downloads|desktop|pictures|music|videos)(?: folder)?\??$|^(?:what(?:'s| is) the )?size of (?:my |the )?(documents|downloads|desktop|pictures|music|videos)(?: folder)?\??$/i);
+   const bf=big&&(big[1]||big[2]||big[3]);if(bf&&knownFolder('my '+bf.toLowerCase()))return {type:'known-folder',folder:knownFolder('my '+bf.toLowerCase()),size:true};}
   {const inFolder=clean.match(/^(?:show me )?what(?:'s| is) in my (documents|downloads|desktop|pictures|music|videos)(?: folder)?\??$/i);if(inFolder&&knownFolder(inFolder[1].toLowerCase()))return {type:'known-folder',folder:knownFolder(inFolder[1].toLowerCase())};}
   const fileCommand=parseFileCommand(clean);if(fileCommand)return fileCommand.type==='clarify'?fileCommand:validateFileStep(fileCommand);
   const reminder=normalize(clean).match(/^(?:(?:set|create|make|give)(?: me)?\s+)?(?:(?:a|the|my)\s+)?reminder(?=\s|$)/);
@@ -352,6 +355,7 @@ function parseIntentOnce(raw) {
   const siteFind=parseSiteFind(clean);if(siteFind)return validateSiteFindStep(siteFind);
   const siteSearch=parseSiteSearch(clean);if(siteSearch)return siteSearch;
   // Copied text and screenshots come before notes: "make a note from what I copied".
+  {const ws=require('./workspaces.cjs').parseWorkspace(clean);if(ws)return validateTeachStep(ws);}
   const teach=parseTeach(clean);if(teach)return validateTeachStep(teach);
   const screenMemory=parseScreenMemory(clean);if(screenMemory)return validateScreenMemoryStep(screenMemory);
   const clipHistory=parseClipboardHistory(clean);if(clipHistory)return validateClipHistoryStep(clipHistory);
@@ -404,7 +408,10 @@ function parseIntentOnce(raw) {
   const wake=s.match(/^wake me(?: up)? in (.{1,40})$/);if(wake){const timer=parseIntent('Remind me in '+wake[1]+' to wake up');if(timer.type==='timer')return timer;}
   // "Wake me up at 7", "ξυπνα με στις 7", "ξυπνα με σε 10 λεπτα": an alarm at that time or after that long.
   const wakeAt=s.match(/^(?:wake me(?: up)?|ξυπνα με|ξυπνησε με)\s+((?:tomorrow |αυριο )?(?:at|for|στις|για τις|σε|in) .{1,40}|(?:tomorrow|αυριο) .{1,40})$/u);
-  if(wakeAt){const alarm=parseAlarm(wakeAt[1],/[\u0370-\u03ff]/.test(s));if(alarm.type==='timer'||alarm.clarification?.slots?.alarm)return alarm;}
+  if(wakeAt){let when=wakeAt[1];
+    // Waking up is a morning thing: "wake me at 6:30" means 6:30 am.
+    if(/^(?:tomorrow )?(?:at|for) (?:[1-9]|1[01])(?::[0-5]\d)?$/.test(when))when+=' am';
+    const alarm=parseAlarm(when,/[\u0370-\u03ff]/.test(s));if(alarm.type==='timer'||alarm.clarification?.slots?.alarm)return alarm;}
   // "Open YouTube and search lofi" is one search on that site, not two steps.
   const siteThenSearch=clean.match(/^open\s+(youtube|wikipedia|amazon|reddit|github|ebay|spotify)\s+and\s+(?:search|look up|find)(?:\s+for)?\s+(.{1,200})$/i);
   if(siteThenSearch){const search=parseSiteSearch('search '+siteThenSearch[1]+' for '+siteThenSearch[2]);if(search)return search;}
@@ -519,6 +526,7 @@ function validatePlanStep(step) {
   const dictionaryStep=validateDictionaryStep(step);if(dictionaryStep)return dictionaryStep;
   if(step.type==='address'&&typeof step.host==='string'){const a=webAddress(step.url||'');if(!a||a.host!==step.host||Object.keys(step).some(k=>!['type','host','url'].includes(k)))throw new Error('This web address is not valid.');return {type:'address',host:a.host,url:a.url};}
   if(step.type==='known-folder'&&Object.hasOwn(KNOWN_FOLDERS,step.folder)&&Object.keys(step).length===2)return {type:'known-folder',folder:step.folder};
+  if(step.type==='known-folder'&&Object.hasOwn(KNOWN_FOLDERS,step.folder)&&step.size===true&&Object.keys(step).length===3)return {type:'known-folder',folder:step.folder,size:true};
   if(step.type==='start-app'&&typeof step.name==='string'&&plausibleAppName(step.name)&&Object.keys(step).length===2)return {type:'start-app',name:step.name.trim().slice(0,40)};
   if(step.type==='spotify-media'&&mediaActions.includes(step.action))return {type:'spotify-media',action:step.action};
   if(step.type==='spotify-find'&&typeof step.play==='boolean')return {type:step.type,query:spotifyQuery(step.query),play:step.play};

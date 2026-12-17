@@ -6,7 +6,7 @@
 // the app to close normally, so it can still ask to save; Talby never forces it.
 const {apps}=require('./app-catalog.cjs');
 
-const OPS=Object.freeze(['focus','minimize','maximize','restore','close','list','pin','unpin']);
+const OPS=Object.freeze(['focus','minimize','maximize','restore','close','list','pin','unpin','check']);
 const fold=v=>String(v).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim();
 // Spoken names for common apps that are not in the launch catalogue.
 const KNOWN=Object.freeze({
@@ -42,6 +42,7 @@ function parseWindowCommand(s){
   const app=raw=>{const name=String(raw||'').trim().replace(/^(?:the|my|το|τον|την|τη|τα)\s+/,'').trim();return name&&!CURRENT.test(name)&&!CURRENT.test(String(raw).trim())&&!/^(?:window|παραθυρο)$/.test(name)?{app:name.slice(0,60)}:{target:'current'};};
   let m;
   if(/^(?:show|list|what are)(?: me)?(?: all)? (?:my |the )?(?:open|running) (?:windows|apps|applications|programs)$|^(?:show|list)(?: me)? (?:all )?my windows$|^(?:what|which) (?:windows|apps|programs) (?:are|do i have) (?:open|running)$|^(?:δειξε|ποια ειναι)(?: μου)? (?:τα )?(?:ανοιχτα|ανοικτα) (?:παραθυρα|προγραμματα|εφαρμογες)$/.test(s))return {type:'window',op:'list'};
+  if((m=s.match(/^(?:is|are) (?:the |my )?(.{2,40}?) (?:open|running|started)$/i))&&!/\b(?:files|documents|internet|wi-?fi|connection|network|it|that|this|bluetooth|file|folder|tab|window|door|the|everything|anything)\b|\d/i.test(m[1]||m[2]||''))return {type:'window',op:'check',app:(m[1]||m[2]).trim().slice(0,60)};
   // "Focus Chrome", "bring Chrome to the front", "show Chrome" (a running app) all mean switch to it.
   if((m=s.match(/^(?:bring|put|move) (?:the |my )?(.+?) (?:to the |to |in )?(?:front|foreground|top)$|^focus (?!on\b)(?:the |my )?(.+)$/))&&!/\b(?:tab|tabs|windows?|taskbar|everything|all|timer|session|mode)\b|\d/.test(m[1]||m[2]||''))return {type:'window',op:'focus',...app(m[1]||m[2])};
   if((m=s.match(/^(?:switch|go|change) (?:back )?to (.+)$|^(?:bring up|jump to) (.+)$|^(?:αλλαξε|πηγαινε|γυρνα) (?:στο|στον|στην|στα) (.+)$/))){const name=m[1]||m[2]||m[3];
@@ -101,6 +102,11 @@ async function runWindowAction(action,{host,remembered,signal,talbyPid=process.p
     // App names only: window titles can hold private text such as email subjects.
     const counts=new Map();for(const w of mine){const name=labelFor(w.app);counts.set(name,(counts.get(name)||0)+1);}
     return {message:'Open apps:\n'+[...counts].slice(0,20).map(([name,n],i)=>`${i+1}. ${name}${n>1?` (${n} windows)`:''}`).join('\n'),kind:'window',evidence:{state:'verified',method:'win32-window-state'}};
+  }
+  if(a.op==='check'){
+    const want=processesFor(a.app);const {windows=[]}=await host.call({action:'apps'},{signal});
+    const n=windows.filter(w=>w.pid!==talbyPid&&want.processes.includes(fold(w.app))).length;
+    return {message:n?`Yes, ${want.label} is open${n>1?` (${n} windows)`:''}.`:`No, ${want.label} isn’t open. Say “Open ${want.label}” to start it.`,kind:'window',evidence:{state:'verified',method:'win32-window-state'}};
   }
   let target,label;
   if(a.target==='current'){

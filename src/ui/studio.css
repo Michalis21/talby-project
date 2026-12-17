@@ -674,3 +674,36 @@ body.nocturne-app .action-moment .moment-actions { max-width: 280px; flex-wrap: 
 :root body.nocturne-app #talby-onboarding #onboard-error{background:rgba(255,120,120,.1);color:#ffb4b4;border-inline-start:2px solid #ff8a8a;border-radius:0 10px 10px 0;animation:onboard-err-in .25s ease both}
 @keyframes onboard-err-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){:root body.nocturne-app #talby-onboarding #onboard-error{animation:none}}
+
+/* Settings > Voice: a real card for voice activation, and a calmer multi-select. */
+:root body.nocturne-app #modal .voice-control{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:10px 0 18px;padding:16px 18px;border:1px solid var(--shore-line,rgba(0,0,0,.1));border-radius:16px;background:var(--shore-sand,rgba(120,150,130,.08))}
+:root body.nocturne-app #modal .voice-control>div{flex:1 1 320px;min-width:0}
+:root body.nocturne-app #modal .voice-control b{display:block;margin-bottom:4px}
+:root body.nocturne-app #modal .voice-control p{margin:0;line-height:1.5}
+:root body.nocturne-app #modal #speech-languages{padding:6px;border:1px solid var(--shore-line,rgba(0,0,0,.1));border-radius:14px;outline:none}
+:root body.nocturne-app #modal #speech-languages option{padding:7px 10px;border-radius:8px;margin:1px 0}
+:root body.nocturne-app #modal #speech-languages option:checked{background:var(--shore-text-2,#3f5a4d) linear-gradient(0deg,var(--shore-text-2,#3f5a4d),var(--shore-text-2,#3f5a4d));color:#fff}
+:root body.nocturne-app #modal #speech-languages:focus-visible{box-shadow:0 0 0 2px var(--shore-text-2,#3f5a4d)}
+
+/* Press feedback everywhere: controls dip a little under the finger and spring back, so every tap answers at once.
+   Transform and opacity only (no layout), 90 ms in, 180 ms out, and none at all for reduced motion. */
+:root body.nocturne-app :is(button,[role="button"],.chip,.explore-item,.welcome-say,summary):not(:disabled,[aria-disabled="true"]){transition:transform .18s cubic-bezier(.2,.8,.2,1),background-color .15s,border-color .15s,box-shadow .15s,opacity .15s;-webkit-tap-highlight-color:transparent}
+:root body.nocturne-app :is(button,[role="button"],.chip,.explore-item,.welcome-say):not(:disabled,[aria-disabled="true"]):active{transform:scale(.97) !important;transition-duration:.09s}
+:root body.nocturne-app :is(.explore-item,.welcome-say):not(:disabled):active{transform:scale(.985) !important}
+@media (prefers-reduced-motion:reduce){
+  :root body.nocturne-app :is(button,[role="button"],.chip,.explore-item,.welcome-say,summary){transition:none}
+  :root body.nocturne-app :is(button,[role="button"],.chip,.explore-item,.welcome-say):not(:disabled,[aria-disabled="true"],.x):active{transform:none !important}
+}
+html[data-motion="reduce"] body.nocturne-app :is(button,[role="button"],.chip,.explore-item,.welcome-say,summary){transition:none}
+html[data-motion="reduce"] body.nocturne-app :is(button,[role="button"],.chip,.explore-item,.welcome-say):not(:disabled,[aria-disabled="true"],.x):active{transform:none !important}
+/* The first match is the Enter target while you search the commands. */
+:root body.nocturne-app #modal:has(#explore-filter:focus) #explore-list li.explore-first .explore-item{border-color:var(--shore-text-2,currentColor)}
+:root body.nocturne-app #modal:has(#explore-filter:focus) #explore-list li.explore-first .explore-go{opacity:.8}
+
+:root body.nocturne-app .explore-filter::-webkit-search-cancel-button{filter:grayscale(1) contrast(.6);cursor:pointer}
+
+/* Saved workspace card: the apps as quiet tags, one primary chip to start them together. */
+:root body.nocturne-app .workspace-card{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+:root body.nocturne-app .workspace-card{width:min(100%,520px);padding-bottom:26px}
+:root body.nocturne-app .workspace-card > span.ws-apps:first-child{width:auto;height:auto;display:flex;place-items:normal;background:none;margin:0;border-radius:0;flex-wrap:wrap;gap:6px;min-width:0;flex:1 1 200px}
+:root body.nocturne-app .workspace-card .ws-app{padding:5px 10px;border-radius:999px;border:1px solid var(--shore-line,rgba(0,0,0,.12));color:var(--shore-text-2,inherit);background:transparent;line-height:1.2}

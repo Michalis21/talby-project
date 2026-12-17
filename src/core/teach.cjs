@@ -13,14 +13,16 @@ class RecentActions{
 function parseTeach(text){
   const s=clean(text).replace(/^hey talby /,'').replace(/ please$/,'');
   let m=/^(?:remember|save|keep|store) (?:what i just did|what you just did|the last few things|those|these|all of that|everything i just did) as (?:my |the |a )?(.{3,60})$/.exec(s)||/^(?:call|name) (?:those|these|all of that|what i just did) (?:my |the |a )?(.{3,60})$/.exec(s)||/^make (?:that|this|those|these|what i just did) (?:a |my )?(?:shortcut|routine|quicker action) (?:called|named) (?:my |the |a )?(.{3,60})$/.exec(s);
+  // "Save my workspace as morning": the same thing, said the way people name a setup.
+  m=m||/^(?:save|remember|keep|store) (?:my |this |the )?(?:workspace|setup|set up|session|work setup|desk) as (?:my |the |a )?(.{3,60})$/.exec(s);
   m=m||/^(?:θυμησου|αποθηκευσε) (?:αυτο|αυτα) ως (?:την |το |τη )?(.{3,60})$/.exec(s);
   if(!m||/\b(?:snippet|called|named|style|note|clipboard|copied)\b/.test(m[1]))return null;return {type:'teach',name:m[1].trim()};
 }
 function validateTeachStep(step){
   if(!step||step.type!=='teach')return null;
-  if(Object.keys(step).some(k=>!['type','name'].includes(k)))throw new Error('Teach does not take that option.');
+  if(Object.keys(step).some(k=>!['type','name','from'].includes(k))||(step.from!==undefined&&step.from!=='open-apps'))throw new Error('Teach does not take that option.');
   if(typeof step.name!=='string'||step.name.trim().length<3||step.name.trim().length>60||/[\x00-\x1f<>]/.test(step.name))throw new Error('Choose a name between 3 and 60 characters.');
-  return {type:'teach',name:step.name.trim()};
+  return {type:'teach',name:step.name.trim(),...(step.from?{from:step.from}:{})};
 }
 async function runTeach(step,{recent,save}){
   const a=validateTeachStep(step),steps=recent.steps();

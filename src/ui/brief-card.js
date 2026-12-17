@@ -75,5 +75,10 @@ window.TalbyBriefCard=(function(){
     }
     return out;
   }
-  return {cardLabel,isHeld,isMissed,isRecap,isList,isQuietOffer,isDone,isBrief,isEvening,chipsFor,tryChips,mailChips};
+  // "Saved “work mode”: Chrome, Notepad. …" from Save my open apps: a card with the apps and one tap to start them.
+  function workspace(text){
+    const m=/^Saved “([^”]{3,60})”: ([^.\n]{2,200})\.[^\n]*Say “Start [^”]+” any time to open them together/.exec(String(text||''));
+    return m?{name:m[1],apps:m[2].split(/,\s*/).map(x=>x.trim()).filter(Boolean).slice(0,6)}:null;
+  }
+  return {cardLabel,isHeld,isMissed,isRecap,isList,isQuietOffer,isDone,isBrief,isEvening,chipsFor,tryChips,mailChips,workspace};
 })();

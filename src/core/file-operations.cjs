@@ -92,7 +92,7 @@ function parseFileCommand(clean){
     return {type:'files',op:'search',query:m[1].replace(/^["“]|["”]$/g,'').trim(),...(m[2]?{folder:strip(m[2])}:{})};
   }
   // "find files named invoice", "find invoice files", "search for files called invoice": by name.
-  if((m=t.match(/^(?:find|locate|show me|search for|look for)(?: me)?(?: all| any| the| my)? (?:files?|documents?) (?:named|called|with|containing|that start with|starting with) ["“]?([\p{L}\d][\p{L}\d' ._-]{0,60}?)["”]?(?: in (?:the |my )?(?:folder )?(.{1,60}))?$/iu))||(m=t.match(/^(?:find|locate|show me|search for|look for)(?: me)?(?: all| any| the| my)? ([\p{L}\d][\p{L}\d' ._-]{1,40}?) (?:files|documents)(?: in (?:the |my )?(?:folder )?(.{1,60}))?$/iu))){
+  if((m=t.match(/^(?:find|locate|show me|search for|look for)(?: me)?(?: all| any| the| my)? (?:files?|documents?) (?:named|called|with|containing|that start with|starting with) ["“]?([\p{L}\d][\p{L}\d' ._-]{0,60}?)["”]?(?: in (?:the |my )?(?:folder )?(.{1,60}))?$/iu))||(m=t.match(/^(?:find|locate|look for|search for)(?: me)?(?: the| my| a) (?:file|document) (?:called |named )?([\p{L}\d][\p{L}\d' ._-]{1,40}?)(?: in (?:the |my )?(?:folder )?(.{1,60}))?$/iu))||(m=t.match(/^(?:find|locate|show me|search for|look for)(?: me)?(?: all| any| the| my)? ([\p{L}\d][\p{L}\d' ._-]{1,40}?) (?:files|documents)(?: in (?:the |my )?(?:folder )?(.{1,60}))?$/iu))){
     const q=m[1].trim();
     if(!/^(?:large|big|biggest|largest|recent|new|old|all|duplicate|same|my|the|these|those|some|any|text|pdf|image|picture|photo|video|word|excel|music)$/i.test(q))return {type:'files',op:'search',query:q.replace(/^name\s+/i,''),...(m[2]?{folder:strip(m[2])}:{})};
   }
