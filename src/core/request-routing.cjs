@@ -251,6 +251,7 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
 function interpretRequest(text,options={}){
   // Speech recognition and fast typing drop the apostrophe: "whats on my clipboard" means "what's on my clipboard".
   if(typeof text==='string')text=text.replace(/^(\s*(?:(?:hey |ok |okay )?talby[,:]?\s+)?)whats\b/i,"$1what's");
+  if(typeof text==='string')text=require('./number-words.cjs').wordsToDigits(text);
   // "Open reddit in a new tab": a site always opens as a tab in the browser; "open my latest screenshot" is the newest picture, not an app.
   if(typeof text==='string'){
     text=text.replace(/^(\s*(?:(?:hey |ok |okay )?talby[,:]?\s+)?(?:please\s+)?(?:open|go to|visit|launch|load)\s+)(.{2,60}?)\s+in\s+(?:a\s+|the\s+)?(?:new|another|separate)\s+(?:tab|window)\s*[.!?]*$/i,'$1$2');
