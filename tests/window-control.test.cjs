@@ -56,7 +56,7 @@ test('nearby phrases keep their existing meaning',()=>{
   assert.notEqual(parseIntent('Close the microphone').type,'window');
   // Any Start menu app opens now; Talby checks the Start menu before launching and asks when nothing matches.
   assert.equal(parseIntent('Bring up Outlook').type,'start-app');
-  assert.equal(parseIntent('Exit full screen').type,'ai');
+  assert.equal(parseIntent('Exit full screen').combo,'f11');
   assert.deepEqual(parseIntent('Switch to dictation mode'),{type:'help',topic:'dictation'});
   // Dark mode is a Windows setting, never a window to switch to.
   assert.deepEqual(parseIntent('Switch to dark mode'),{type:'system',control:'dark-mode',state:'on'});

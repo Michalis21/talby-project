@@ -174,3 +174,10 @@ test('last note reads, and list or note removal points to the safe route',()=>{
   assert.match(interpretRequest('remove buy bread from my list').message,/Mark buy bread as done/);
   assert.match(interpretRequest('delete my last note').message,/Open my notes/);
 });
+test('browser view shortcuts, night light suffix, notes and reminders questions',()=>{
+  const combo=t=>interpretRequest(t).combo;
+  assert.equal(combo('hard refresh'),'ctrl+shift+r');assert.equal(combo('full screen'),'f11');assert.equal(combo('exit full screen'),'f11');assert.equal(combo('view page source'),'ctrl+u');
+  assert.equal(interpretRequest('night light on').control,'nightlight-settings');
+  assert.deepEqual(interpretRequest('what notes do I have'),{type:'notes',op:'list'});
+  assert.equal(interpretRequest('what are my reminders for today').type,'timer-list');
+});
