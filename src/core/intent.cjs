@@ -83,7 +83,7 @@ function openAnything(rawName){
   if(plausibleAppName(app))return {type:'start-app',name:app.slice(0,40)};
   return null;
 }
-const COMMAND_VERB=/^(?:type|press|hit|set|play|search|turn|mute|unmute|take|save|write|close|show|remind|snap|put|go|minimi[sz]e|maximi[sz]e|pause|resume|lock|switch|scroll|click|copy|paste|start|stop|move|arrange|split|tell|watch|give|read|find|make|add|send|start)\b/;
+const COMMAND_VERB=/^(?:type|press|hit|set|play|search|turn|mute|unmute|take|save|write|close|show|remind|snap|put|go|minimi[sz]e|maximi[sz]e|pause|resume|lock|switch|scroll|click|copy|paste|start|stop|move|arrange|split|tell|watch|give|read|find|make|add|send|select|cut|undo|redo|delete|zoom|refresh|reload|print|bookmark|clear|scratch)\b/;
 function parseAppList(text){
   const request=normalize(text);
   const prefix=request.match(openTarget);

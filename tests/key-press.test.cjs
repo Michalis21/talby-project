@@ -103,3 +103,10 @@ test('bare "copy" presses Ctrl+C, so "Switch to Notepad, select all, and copy" i
   assert.deepEqual(interpretRequest('Switch to Notepad, select all, and copy',{messages:[],now:2e5}).steps.map(s=>s.combo||s.op),['focus','ctrl+a','ctrl+c']);
   assert.equal(interpretRequest('copy that',{messages:[],now:2e5}).type,'clipboard');
 });
+
+test('a comma list after "Open X" never turns editing words into apps to start',()=>{
+  const {interpretRequest}=require('../src/core/request-routing.cjs');
+  const r=interpretRequest('Open Notepad, select all, and delete',{messages:[],now:2e5});
+  assert.ok(!(r.steps||[]).some(s=>s.type==='start-app'),JSON.stringify(r));
+  assert.deepEqual(interpretRequest('Open Word, Excel and PowerPoint',{messages:[],now:2e5}).steps.map(s=>s.target),['word','excel','powerpoint']);
+});
