@@ -452,3 +452,7 @@ test('case changes and find-and-replace get a true how-to instead of a chat gues
   const m=interpretRequest('replace hello with hi');
   assert.equal(m.type,'clarify');assert.match(m.message,/Ctrl\+H/);assert.match(m.message,/Type hello/);
 });
+
+test('"what apps are using the most memory" checks the PC health instead of asking the AI',()=>{
+  for(const t of ['what apps are using the most memory','which program is using the most cpu'])assert.deepEqual(interpretRequest(t),{type:'system',control:'health'},t);
+});
