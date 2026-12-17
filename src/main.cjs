@@ -2902,10 +2902,10 @@ app.whenReady().then(async()=>{
         // Editing shortcuts in words (CAT-A268): "Select all and copy" puts the whole Notepad text on the clipboard; "Cut that" removes the selection; "Undo typing" brings it back.
         if(systemHost?.available&&desktopBridge){let copied='',cutLeft='',back='',reply='';
           try{await command('Open Notepad and type alpha harborseal gamma');await new Promise(r=>setTimeout(r,2500));
-            try{clipboard.writeText('before');await command('Select all and copy');await new Promise(r=>setTimeout(r,600));copied=clipboard.readText();
+            try{await clip.writeText('before');await command('Select all and copy');await new Promise(r=>setTimeout(r,600));copied=await clip.readText();
               await command('Cut that');await new Promise(r=>setTimeout(r,600));
-              const w=(await systemHost.call({action:'foreground'},{timeout:2000}))?.window;if(w&&/notepad/i.test(w.app||'')){clipboard.writeText('empty');await command('Select all and copy');await new Promise(r=>setTimeout(r,600));cutLeft=clipboard.readText();}
-              await command('Undo typing');await new Promise(r=>setTimeout(r,600));clipboard.writeText('empty');await command('Select all and copy');await new Promise(r=>setTimeout(r,600));back=clipboard.readText();
+              const w=(await systemHost.call({action:'foreground'},{timeout:2000}))?.window;if(w&&/notepad/i.test(w.app||'')){await clip.writeText('empty');await command('Select all and copy');await new Promise(r=>setTimeout(r,600));cutLeft=await clip.readText();}
+              await command('Undo typing');await new Promise(r=>setTimeout(r,600));await clip.writeText('empty');await command('Select all and copy');await new Promise(r=>setTimeout(r,600));back=await clip.readText();
               reply='ok';}catch(error){reply='ERROR '+error.message;}}
           finally{try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}}
           console.log('EDIT-SHORTCUTS-OBSERVATION copied='+JSON.stringify(copied)+' cutLeft='+JSON.stringify(cutLeft)+' back='+JSON.stringify(back)+' '+reply);
