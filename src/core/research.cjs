@@ -60,11 +60,18 @@ async function findSources(topic,{fetch:fetchFn,signal,greek=/[Ͱ-Ͽ]/.test(topi
   const host=`https://${greek?'el':'en'}.wikipedia.org/w/api.php`;
   const q=new URLSearchParams({action:'query',list:'search',srsearch:topic,srlimit:String(limit),srprop:'',format:'json',formatversion:'2'});
   const found=(await getJSON(fetchFn,`${host}?${q}`,signal))?.query?.search||[];
-  const ids=found.map(r=>r.pageid).filter(Number.isInteger).slice(0,limit);
-  if(!ids.length)return [];
-  const p=new URLSearchParams({action:'query',prop:'extracts|info',exintro:'1',explaintext:'1',inprop:'url',pageids:ids.join('|'),format:'json',formatversion:'2'});
+  let ids=found.map(r=>r.pageid).filter(Number.isInteger).slice(0,limit);
+  // Rarely the search comes back empty even though articles exist (seen on shared CI addresses): ask the title search once instead.
+  let titles=[];
+  if(!ids.length){
+    const o=new URLSearchParams({action:'opensearch',search:topic,limit:String(limit),namespace:'0',format:'json'});
+    try{const r=await getJSON(fetchFn,`${host}?${o}`,signal);titles=(Array.isArray(r)&&Array.isArray(r[1])?r[1]:[]).filter(t=>typeof t==='string'&&t).slice(0,limit);}catch{}
+    if(!titles.length)return [];
+  }
+  const p=new URLSearchParams({action:'query',prop:'extracts|info',exintro:'1',explaintext:'1',inprop:'url',...(ids.length?{pageids:ids.join('|')}:{titles:titles.join('|')}),format:'json',formatversion:'2'});
   const pages=(await getJSON(fetchFn,`${host}?${p}`,signal))?.query?.pages||[];
   const byId=new Map(pages.map(page=>[page.pageid,page]));
+  if(!ids.length)ids=titles.map(t=>pages.find(pg=>pg.title===t)?.pageid).filter(Number.isInteger);
   return ids.map(id=>byId.get(id)).filter(page=>page&&typeof page.extract==='string'&&page.extract.trim()&&/^https:\/\/(?:en|el)\.wikipedia\.org\//.test(page.fullurl||''))
     .map((page,i)=>({n:i+1,title:String(page.title).slice(0,200),url:page.fullurl,extract:page.extract.replace(/\s+/g,' ').trim().slice(0,chars)}));
 }
