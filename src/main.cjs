@@ -2884,7 +2884,7 @@ app.whenReady().then(async()=>{
           finally{try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}}
           report.observations.push({feature:'double-click',reply:reply.slice(0,200),picked:picked.slice(0,40)});
           assert('“Double click zebrafish” double-clicks the word in the real Notepad and exactly that word ends up selected, read back with Ctrl+C (CAT-A282) · '+reply.slice(0,120)+' · selected “'+picked.trim()+'”',/^Double-clicked “zebrafish”/.test(reply)&&picked.trim()==='zebrafish');}
-        // Right-click by name (CAT-A282): observation only until the Windows result is known. The context menu is read off the whole screen.
+        // Right-click by name (CAT-A282): the context menu is read off the whole screen with Windows OCR.
         if(systemHost?.available&&desktopBridge){let reply='',menu='';
           try{await command('Open Notepad and type alpha lanternfish gamma');await new Promise(r=>setTimeout(r,2500));
             try{await command('Right click lanternfish');reply=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';}catch(error){reply='ERROR '+error.message;}
@@ -2892,7 +2892,8 @@ app.whenReady().then(async()=>{
             try{await command('Read the text on my screen');menu=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';}catch(error){menu='ERROR '+error.message;}}
           finally{try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}}
           console.log('RIGHT-CLICK-OBSERVATION reply='+reply.slice(0,120).replace(/\n/g,' ')+' || menuSeen='+/select all/i.test(menu)+' || '+menu.slice(0,200).replace(/\n/g,' '));
-          report.observations.push({feature:'right-click',reply:reply.slice(0,200),menuSeen:/select all/i.test(menu)});}
+          report.observations.push({feature:'right-click',reply:reply.slice(0,200),menuSeen:/select all/i.test(menu)});
+          assert('“Right click lanternfish” right-clicks the word in the real Notepad and its context menu (Select all) is on screen, read back with Windows OCR (CAT-A282) · '+reply.slice(0,100)+' · menu '+/select all/i.test(menu),/^Right-clicked “lanternfish”/.test(reply)&&/select all/i.test(menu));}
         // Signature feature (CAT-A253): Screen memory reads only words, keeps them in memory, finds them later, and forgets on request.
         if(systemHost?.available&&desktopBridge){let found='',gone='',off='',on='',recap='';
           try{await command('Turn on screen memory');on=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';

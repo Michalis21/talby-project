@@ -49,5 +49,5 @@ After the fixes shipped on 16-17 Dec (CAT-A268, A269, A280, A282) the same lists
 ## 5. Next
 
 1. Screen tasks by position (first result, next page) with the same private OCR path.
-2. Right-click Windows proof (double-click is proven, right-click is unit-tested only).
+2. Right-click Windows proof (double-click is proven, right-click proven in run 49972799939).
 3. Re-run the probe monthly and keep this table honest.
