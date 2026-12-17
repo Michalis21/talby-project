@@ -7,6 +7,7 @@ function parseReceipts(text){
   const t=fold(text);
   if(/^(?:show|open|list|give me|see) (?:me )?(?:my |the |your )?(?:receipts?|proofs?|action (?:log|history|receipts?))(?: from today| for today| today)?$/.test(t)||/^(?:what did you (?:just )?(?:do|change)(?: for me)?(?: today| just now| so far)?|what have you done(?: for me)?(?: today| so far)?|prove it|show me proof|how do i know (?:you|that you) did(?: it| that)?)$/.test(t))return {type:'help',topic:'receipts'};
   if(/^(?:why did (?:that|it|this) (?:fail|not work|break)|why (?:didn't|did not|won't|isn't|wasn't) (?:that|it|this) (?:work|working|happen)|why (?:didn't|did not) (?:that|it) work|what went wrong|what happened(?: there)?)$/.test(t.replace(/didnt/g,"didn't").replace(/wasnt/g,"wasn't")))return {type:'help',topic:'receipts',op:'why'};
+  if(/^(?:did (?:that|it|this) (?:work|go through|happen|do anything|succeed)|did you (?:do|get) (?:it|that)|is (?:that|it) (?:done|working)|was that (?:successful|ok|okay)|did it take)$/.test(t))return {type:'help',topic:'receipts',op:'worked'};
   return null;
 }
 const NAMES={app:'Opened an app','start-app':'Started an app',website:'Opened a website',address:'Opened an address',search:'Searched',keys:'Pressed keys',click:'Clicked',system:'Changed a setting',media:'Controlled media',window:'Moved a window',timer:'Set a timer',task:'Updated tasks',note:'Saved a note',snippet:'Used a snippet',files:'Handled files','desktop-act':'Used a control','desktop-focus':'Focused a window','desktop-position':'Positioned a window','desktop-split':'Split windows','desktop-read':'Read a window','desktop-inspect':'Looked at a window',screenshot:'Took a screenshot','screen-text':'Read the screen',teach:'Saved a routine','browser-click':'Clicked in Chrome','browser-type':'Typed in Chrome','browser-read':'Read a page',speak:'Spoke',power:'Power action',email:'Drafted an email',calendar:'Checked the calendar'};
@@ -40,4 +41,15 @@ function explainFailure(events,{now=Date.now()}={}){
   const when=Math.max(1,Math.round((now-e.at)/60000));
   return w?`${when<2?'Just now':when+' minutes ago'}, “${what}” did not work because ${w[0]}. ${w[1]}`:`${when<2?'Just now':when+' minutes ago'}, “${what}” did not complete (${(e.reason||e.outcome||'unknown').replace(/-/g,' ')}). Say “Show my receipts” to see what was checked, or try it again.`;
 }
-module.exports={parseReceipts,buildReceipts,explainFailure,NAMES};
+// "Did that work?": the newest step in the local log, said straight: confirmed (and by what), failed (and why), or unsure.
+function didItWork(events,{now=Date.now()}={}){
+  const e=[...(events||[])].reverse().find(x=>x&&['result','error'].includes(x.stage)&&x.tool&&now-x.at<=36e5);
+  if(!e)return 'I have nothing from the last hour to check. Ask me to do something and I’ll tell you how I know it worked.';
+  const name=(NAMES[tool(e.tool)]||'That step').toLowerCase(),proof=e.verification?PROOF[e.verification]||'':'';
+  if(e.stage==='error'||['failed','denied','cancelled'].includes(e.outcome))return 'No. '+explainFailure(events,{now});
+  if(e.outcome==='verified')return `Yes. “${name}” was confirmed${proof?': '+proof:''}.`;
+  if(e.outcome==='handoff')return `Probably. “${name}” was handed to the app, but I can’t read the result back. A quick look will tell you for sure.`;
+  if(['uncertain','partial','unchanged'].includes(e.outcome))return `I’m not sure. “${name}” ran, but I couldn’t confirm the result (${OUTCOME[e.outcome].toLowerCase()}). Say “Why did that fail?” or check it by eye.`;
+  return `“${name}” finished, but there was no read-back to confirm it. I won’t claim more than that.`;
+}
+module.exports={parseReceipts,buildReceipts,explainFailure,didItWork,NAMES};
