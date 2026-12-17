@@ -36,6 +36,8 @@ const G={
  'apps2':['Open Spotify','play some jazz','open calculator','open the camera','open paint','open word','open excel','close chrome','quit spotify','kill notepad'],
  'net':['Turn on bluetooth','turn off bluetooth','turn on airplane mode','connect to wifi','turn on hotspot','disconnect from wifi'],
  'power':['Put the computer to sleep','shut down','restart the computer','sign out','hibernate','turn off the screen'],
+ 'voice':['Start dictation','stop dictating','read this to me','read the page aloud','speak slower','be quiet','mute yourself','what can you do','help'],
+ 'focus':['Start a focus session','focus for 25 minutes','do not disturb','turn on focus assist','take a break'],
  'recover':['Undo that','stop','cancel that','never mind','do that again','repeat that','what did you hear'],
 };
 function classify(r){if(!r||r.err)return 'error';if(['local','deterministic','control','workflow'].includes(r.route))return 'on-pc';if(r.route==='clarification')return 'asks';if(r.route==='answer')return 'ai';return String(r.route||'other');}
