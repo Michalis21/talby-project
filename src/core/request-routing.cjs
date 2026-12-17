@@ -248,6 +248,11 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
 function interpretRequest(text,options={}){
   // Speech recognition and fast typing drop the apostrophe: "whats on my clipboard" means "what's on my clipboard".
   if(typeof text==='string')text=text.replace(/^(\s*(?:(?:hey |ok |okay )?talby[,:]?\s+)?)whats\b/i,"$1what's");
+  // "Open reddit in a new tab": a site always opens as a tab in the browser; "open my latest screenshot" is the newest picture, not an app.
+  if(typeof text==='string'){
+    text=text.replace(/^(\s*(?:(?:hey |ok |okay )?talby[,:]?\s+)?(?:please\s+)?(?:open|go to|visit|launch|load)\s+)(.{2,60}?)\s+in\s+(?:a\s+|the\s+)?(?:new|another|separate)\s+(?:tab|window)\s*[.!?]*$/i,'$1$2');
+    text=text.replace(/^(\s*(?:(?:hey |ok |okay )?talby[,:]?\s+)?(?:please\s+)?)(?:open|show|show me|pull up)\s+(?:me\s+)?(?:the\s+|my\s+)?(?:last|latest|newest|most recent)\s+screenshot\s*[.!?]*$/i,'$1open the newest picture');
+  }
   if(typeof text==='string'&&!options.preparedPlan){
     const tail=/[\s,]*(?:please|pls|plz|thanks|thank you)?[\s.!?]*$/i.exec(text);
     if(tail&&tail[0].trim()&&/[?!]|please|pls|plz|thanks|thank you/i.test(tail[0])){

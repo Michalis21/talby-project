@@ -19,3 +19,10 @@ test('"find the file budget" and "find a file called budget" search by name',()=
   for(const t of ['find the file budget','find a file called budget','find the file named budget'])assert.deepEqual([r(t).type,r(t).op,r(t).query],['files','search','budget'],t);
   assert.notEqual(r('find the answer to life').type,'files');
 });
+
+test('"open reddit in a new tab" opens the site and "open my latest screenshot" opens the newest picture',()=>{
+  const {interpretRequest}=require('../src/core/request-routing.cjs');const r=t=>interpretRequest(t,{messages:[],now:2e5});
+  assert.equal(r('open reddit in a new tab').type,'website');
+  assert.equal(r('open youtube.com in a new tab').type,'address');
+  assert.deepEqual([r('open my latest screenshot').type,r('open my latest screenshot').kind],['files','image']);
+});
