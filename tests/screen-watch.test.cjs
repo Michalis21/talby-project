@@ -33,5 +33,7 @@ test('"then" follow-up: parsed, safe ones allowed, risky ones refused',()=>{
   assert.equal(require('../src/core/request-routing.cjs').interpretRequest('Tell me when this window says file, then set a timer for 7 minutes',{messages:[],now:2e5}).topic,'screen-watch');
   const r=t=>previewRoute(t,{messages:[],now:2e5});
   for(const t of ['set a timer for 5 minutes','mute','turn the volume down'])assert.equal(safeThen(r(t)),true,t);
+  assert.equal(safeThen(r('write build finished on my screen in green'),'write build finished on my screen in green'),true);
+  assert.equal(safeThen(r('clear my screen notes'),'clear my screen notes'),false);
   for(const t of ['shut down','lock my screen','open chrome','delete my files'])assert.equal(safeThen(r(t)),false,t);
 });

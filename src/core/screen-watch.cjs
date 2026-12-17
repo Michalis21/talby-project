@@ -41,5 +41,5 @@ class ScreenWatch{
   status(){return this.active?{phrase:this.active.phrase,label:this.active.label,then:this.active.then,sinceMs:this.now()-this.active.since}:null;}
 }
 // Only follow-ups that are harmless when nobody is watching: a timer, volume, brightness, a note on the screen.
-function safeThen(route){return !!route&&['local','deterministic'].includes(route.route)&&(route.type==='timer'||(route.type==='system'&&/^(?:volume|mute|unmute|brightness)/.test(route.control||'')));}
+function safeThen(route,text=''){try{if(text&&require('./screen-note.cjs').parseNote(text)?.op==='add')return true;}catch{}return !!route&&['local','deterministic'].includes(route.route)&&(route.type==='timer'||(route.type==='system'&&/^(?:volume|mute|unmute|brightness)/.test(route.control||'')));}
 module.exports={safeThen,parseWatch,ScreenWatch,found,norm};
