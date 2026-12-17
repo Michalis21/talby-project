@@ -20,5 +20,10 @@ window.TalbyBriefCard=(function(){
     const m=/Closest things I can do: ([^\n]+?)\.?$/m.exec(String(text||''));
     return m?[...m[1].matchAll(/“([^”]{2,80})”/g)].map(x=>({label:x[1],say:x[1]})).slice(0,3):[];
   }
-  return {isBrief,isEvening,chipsFor,tryChips};
+  // "Saved “work mode”: Chrome, Notepad. …" from Save my open apps: a card with the apps and one tap to start them.
+  function workspace(text){
+    const m=/^Saved “([^”]{3,60})”: ([^.\n]{2,200})\.[^\n]*Say “Start [^”]+” any time to open them together/.exec(String(text||''));
+    return m?{name:m[1],apps:m[2].split(/,\s*/).map(x=>x.trim()).filter(Boolean).slice(0,6)}:null;
+  }
+  return {isBrief,isEvening,chipsFor,tryChips,workspace};
 })();

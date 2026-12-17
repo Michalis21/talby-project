@@ -30,3 +30,10 @@ test('an email line in the brief adds a one-tap “Who emailed?” and “Not us
   assert.equal(chips.length,4);assert.equal(chips.some(x=>x.label==='Who emailed?'),true);assert.equal(chips.at(-1).label,'Not useful');
   const mail=chips.find(x=>x.label==='Who emailed?');assert.ok(parse(mail.say).type!=='ai',mail.say+' should be understood');
 });
+test('a saved workspace reply becomes a card with its apps and a start chip',()=>{
+  const c=load();
+  const w=c.workspace('Saved “work mode”: Chrome, Notepad. I left out 1 other window I can’t reopen by name. Say “Start work mode” any time to open them together. Only app names are kept, never what’s inside the windows.');
+  assert.deepEqual(JSON.parse(JSON.stringify(w)),{name:'work mode',apps:['Chrome','Notepad']});
+  assert.equal(c.workspace('Saved as “focus time”: Calculator. Say “focus time” any time to do it all at once.'),null);
+  assert.equal(c.workspace('Hello'),null);
+});
