@@ -684,3 +684,15 @@ body.nocturne-app .action-moment .moment-actions { max-width: 280px; flex-wrap: 
 :root body.nocturne-app #modal #speech-languages option{padding:7px 10px;border-radius:8px;margin:1px 0}
 :root body.nocturne-app #modal #speech-languages option:checked{background:var(--shore-text-2,#3f5a4d) linear-gradient(0deg,var(--shore-text-2,#3f5a4d),var(--shore-text-2,#3f5a4d));color:#fff}
 :root body.nocturne-app #modal #speech-languages:focus-visible{box-shadow:0 0 0 2px var(--shore-text-2,#3f5a4d)}
+
+/* Press feedback everywhere: controls dip a little under the finger and spring back, so every tap answers at once.
+   Transform and opacity only (no layout), 90 ms in, 180 ms out, and none at all for reduced motion. */
+:root body.nocturne-app :is(button,[role="button"],.chip,.explore-item,.welcome-say,summary):not(:disabled,[aria-disabled="true"]){transition:transform .18s cubic-bezier(.2,.8,.2,1),background-color .15s,border-color .15s,box-shadow .15s,opacity .15s;-webkit-tap-highlight-color:transparent}
+:root body.nocturne-app :is(button,[role="button"],.chip,.explore-item,.welcome-say):not(:disabled,[aria-disabled="true"]):active{transform:scale(.97) !important;transition-duration:.09s}
+:root body.nocturne-app :is(.explore-item,.welcome-say):not(:disabled):active{transform:scale(.985) !important}
+@media (prefers-reduced-motion:reduce){
+  :root body.nocturne-app :is(button,[role="button"],.chip,.explore-item,.welcome-say,summary){transition:none}
+  :root body.nocturne-app :is(button,[role="button"],.chip,.explore-item,.welcome-say):not(:disabled,[aria-disabled="true"],.x):active{transform:none !important}
+}
+html[data-motion="reduce"] body.nocturne-app :is(button,[role="button"],.chip,.explore-item,.welcome-say,summary){transition:none}
+html[data-motion="reduce"] body.nocturne-app :is(button,[role="button"],.chip,.explore-item,.welcome-say):not(:disabled,[aria-disabled="true"],.x):active{transform:none !important}
