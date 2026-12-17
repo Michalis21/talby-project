@@ -5,3 +5,11 @@ test('everyday phrasings route on the PC (phrasing coverage benchmark)',()=>{
   assert.ok(out.summary.onPc>=Math.floor(out.summary.total*0.85),`${out.summary.onPc}/${out.summary.total}`);
   for(const t of ['go down','make this full screen','tell me the time','whats the date today','whats 15 percent of 80','note to self call the bank'])assert.equal(out.rows.find(r=>r.text===t).route,'on-pc',t);
 });
+
+test('spoken fillers and "make the volume fifty" route on the PC',()=>{
+  const {previewRoute}=require('../src/core/request-routing.cjs');const r=t=>previewRoute(t,{messages:[],now:2e5});
+  assert.equal(r('could you maybe turn the volume down').control,'volume-down');
+  assert.equal(r('make the volume fifty').level,50);
+  assert.equal(r('yo mute').control,'mute');
+  assert.equal(r('uh can you like set a timer for ten minutes').seconds,600);
+});
