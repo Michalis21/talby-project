@@ -401,3 +401,8 @@ test('group window commands are never guessed as an app called "all other window
   for(const t of ['hide all windows except this one','close all other windows','close everything except chrome'])assert.equal(r.previewRoute(t).route,'clarification',t);
   assert.equal(r.previewRoute('close notepad').op,'close');
 });
+
+test('"give me a tour", "show me examples", "what should I try" open the help',()=>{
+  const r=require('../src/core/request-routing.cjs');
+  for(const t of ['show me examples','give me a tour','teach me your commands','what should I try'])assert.equal(r.previewRoute(t).type,'help',t);
+});
