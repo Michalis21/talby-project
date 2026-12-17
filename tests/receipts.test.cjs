@@ -24,3 +24,15 @@ test('"Why did that fail?" explains the newest failed step in plain words',()=>{
   assert.match(explainFailure([],{now}),/Nothing has failed in the last hour/);
   assert.match(explainFailure([{at:now-4*3600000,stage:'error',tool:'talby.click',reason:'timeout',outcome:'failed'}],{now}),/Nothing has failed/);
 });
+
+test('"Did that work?" is answered honestly from the log',()=>{
+  const {parseReceipts,didItWork}=require('../src/core/receipts.cjs');
+  assert.equal(parseReceipts('did that work?').op,'worked');
+  assert.equal(parseReceipts('is it done').op,'worked');
+  const n=Date.now();
+  assert.match(didItWork([{stage:'result',tool:'talby.app',outcome:'verified',verification:'win32-window',at:n}],{now:n}),/^Yes\./);
+  assert.match(didItWork([{stage:'result',tool:'talby.click',outcome:'handoff',at:n}],{now:n}),/^Probably\./);
+  assert.match(didItWork([{stage:'result',tool:'talby.click',outcome:'uncertain',at:n}],{now:n}),/^I’m not sure\./);
+  assert.match(didItWork([{stage:'error',tool:'talby.app',reason:'timeout',at:n}],{now:n}),/^No\./);
+  assert.match(didItWork([],{now:n}),/nothing from the last hour/);
+});
