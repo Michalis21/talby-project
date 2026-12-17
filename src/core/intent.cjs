@@ -298,6 +298,7 @@ function parseIntentOnce(raw) {
   {const note=require('./screen-note.cjs').parseNote(clean);if(note)return note;}
   {const sc=require('./screen-copy.cjs').parseScreenCopy(clean);if(sc)return sc;}
   {const sh=require('./screen-has.cjs').parseScreenHas(clean);if(sh)return sh;}
+  {const sm=require('./screen-math.cjs').parseScreenMath(clean);if(sm)return sm;}
   {const sa=require('./screen-ask.cjs').parseScreenAsk(clean);if(sa)return sa;}
   {const gs=require('./control-guide.cjs').parseGuideSpeed(clean);if(gs)return gs;}
   {const rc=require('./receipts.cjs').parseReceipts(clean);if(rc)return rc;}
