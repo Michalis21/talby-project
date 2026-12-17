@@ -193,6 +193,10 @@ async function pollTolbyEvents(){
     for(const name of names){try{const st=await fs.promises.stat(path.join(dir,name));if(st.isFile())files.push({name,size:st.size,mtime:st.mtimeMs});}catch{}}
     const found=[...eventWatcher.scanDownloads(files),...eventWatcher.scanMeetings(tolbyCache?.events||[])];
     try{found.push(...eventWatcher.scanOnline(net.isOnline()));}catch{}
+    // A focus session that ran out: say once what Tolby held back meanwhile (the window promised this while it was running).
+    try{const fu=focusUntil();if(fu){pollTolbyEvents.focusEnd=fu;}else if(pollTolbyEvents.focusEnd){const end=pollTolbyEvents.focusEnd;pollTolbyEvents.focusEnd=0;
+      const policy=require('./core/nudge-policy.cjs'),items=heldBack.day===policy.dayKey(Date.now())?[...heldBack.items.values()]:[];
+      if(Date.now()>=end-5000&&items.length){addMessage('assistant',`Your focus session is over. ${policy.describeHeld(items,db.settings.tolbyName||'Tolby')}`,'answer');}}}catch{}
     // Habits (counts of which app you open at which hour): offered once a day at the usual hour, never if you already opened it today.
     try{const hb=require('./core/habits.cjs');if(!db.settings.tolbyHabitsOff)for(const d of hb.due(db.settings.tolbyHabits,Date.now(),habitTold)){habitTold.add(d.app+':'+hb.dayKey(new Date()));const nm=appNames[d.app]||d.app;found.push(eventWatcher.offer('habit:'+d.app,`You usually open ${nm} around ${String(d.hour).padStart(2,'0')}:00.`,'Open '+nm,`You opened ${nm} at about this hour on ${d.days} of the last 14 matching days. I only count which app and which hour.`));}}catch{}
     // Battery is read at most every 3 minutes (one cheap helper call), so the 10 s tick stays light.

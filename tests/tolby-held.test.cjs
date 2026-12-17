@@ -18,3 +18,7 @@ test('the answer becomes a card with Pip asleep and chips Talby understands',()=
   for(const x of chips)assert.notEqual(parseIntent(x.say).type,'ai',x.say);
   const main=fs.readFileSync(path.join(__dirname,'../src/main.cjs'),'utf8');assert.match(main,/intent\.topic==='tolby-held'/);assert.match(main,/heldBack\.items\.set\(f\.id/);
 });
+test('when a focus session runs out Tolby says once what it held back (code shape)',()=>{
+  const src=require('node:fs').readFileSync(require('node:path').join(__dirname,'../src/main.cjs'),'utf8');
+  assert.match(src,/Your focus session is over\. \$\{policy\.describeHeld/);assert.match(src,/pollTolbyEvents\.focusEnd/);
+});
