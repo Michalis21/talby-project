@@ -355,3 +355,10 @@ test('sunrise and sunset come from the forecast service, never from a guess',asy
   assert.match(r.message,/Tomorrow in Athens, Greece: sunrise 07:22, sunset 17:03/);
   await assert.rejects(()=>runWeather({type:'weather',op:'forecast',day:'today',question:'sun'},{fetch:mk(body(false)),home}),/sunrise and sunset|couldn|reach|weather/i);
 });
+
+test('clipboard history: search by topic and bring back an older copy',()=>{
+  const r=require('../src/core/request-routing.cjs');
+  const a=r.previewRoute('what did I copy about pricing');assert.deepEqual([a.type,a.op,a.query],['clip-history','find','pricing']);
+  assert.equal(r.previewRoute('copy my second last copy').item,2);
+  assert.equal(r.previewRoute('copy my third copy').item,3);
+});
