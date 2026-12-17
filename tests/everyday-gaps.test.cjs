@@ -344,3 +344,14 @@ test('accessibility settings by word: captions, sticky keys, animations, bigger 
   assert.equal(pg('turn off animations'),'visual-effects');assert.equal(pg('make the mouse bigger'),'pointer');
   for(const t of ['turn on captions','reduce motion'])assert.equal(validateAction(interpretRequest(t)).type,'system');
 });
+test('sunrise and sunset come from the forecast service, never from a guess',async()=>{
+  const {runWeather,parseWeatherCommand}=require('../src/core/weather.cjs');
+  assert.equal(parseWeatherCommand('when is sunset').question,'sun');assert.equal(parseWeatherCommand('sunrise tomorrow').day,'tomorrow');
+  assert.equal(parseWeatherCommand('what is sunset'),null);
+  const home={name:'Athens',country:'Greece',lat:37.98,lon:23.72};
+  const body=(withSun)=>({daily:{time:['2026-12-17','2026-12-18'],...(withSun?{sunrise:['2026-12-17T07:21','2026-12-18T07:22'],sunset:['2026-12-17T17:03','2026-12-18T17:03']}:{}),weather_code:[1,1],temperature_2m_max:[15,15],temperature_2m_min:[8,8],precipitation_probability_max:[0,0]},hourly:{time:['2026-12-17T12:00','2026-12-18T12:00'],temperature_2m:[12,12],precipitation_probability:[0,0],weather_code:[1,1]}});
+  const mk=b=>async()=>({ok:true,status:200,json:async()=>b,text:async()=>JSON.stringify(b)});
+  const r=await runWeather({type:'weather',op:'forecast',day:'tomorrow',question:'sun'},{fetch:mk(body(true)),home});
+  assert.match(r.message,/Tomorrow in Athens, Greece: sunrise 07:22, sunset 17:03/);
+  await assert.rejects(()=>runWeather({type:'weather',op:'forecast',day:'today',question:'sun'},{fetch:mk(body(false)),home}),/sunrise and sunset|couldn|reach|weather/i);
+});
