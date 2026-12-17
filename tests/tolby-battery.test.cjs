@@ -34,3 +34,8 @@ test('back-online nudge: only after 2+ minutes down, once',()=>{
   assert.equal(f.length,1);assert.match(f[0].text,/7 min/);assert.equal(f[0].say,'What did I miss?');
   assert.deepEqual(w.scanOnline(true),[]);
 });
+test('battery drain questions open Windows battery usage (the real per-app numbers)',()=>{
+  const {parseSystemCommand}=require('../src/core/system-controls.cjs');
+  for(const q of ['which app is using the most battery','why is battery draining so fast','what apps are draining battery'])
+    assert.deepEqual(parseSystemCommand(q),{type:'system',control:'settings',page:'battery-use'},q);
+});
