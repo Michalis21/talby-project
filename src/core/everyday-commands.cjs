@@ -134,6 +134,7 @@ function durationSeconds(text){
 // "help me focus on this assignment for 40 minutes", "start a pomodoro".
 function parseFocus(s){
   const greek=/[Ͱ-Ͽ]/.test(s);
+  if(/^(?:(?:a|my|the) )?(?:pomodoro|pomodoro timer)$/.test(s))return {type:'timer',seconds:1500,label:'Focus session'};
   let m=s.match(/^(?:start|begin|set|run)(?: me)?(?: a| an| my)?(?: (\d+(?:[.,]\d+)?)(?:-| )?(minutes?|mins?|min|hours?|hour))? (?:focus|pomodoro|deep work|study)(?: session| timer| block| mode)?(?: (?:for|of) ([^]+?))?(?: (?:on|for) ([^]+))?$/);
   if(m){
     const seconds=m[1]?durationSeconds(m[1]+' '+m[2]):m[3]&&durationSeconds(m[3])?durationSeconds(m[3]):25*60;

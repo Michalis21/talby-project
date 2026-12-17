@@ -257,3 +257,8 @@ test('"is Chrome open?" checks the window list and answers yes or no',async()=>{
   assert.match((await runWindowAction({type:'window',op:'check',app:'chrome'},{host})).message,/^Yes, .*Chrome.* is open \(2 windows\)/);
   assert.match((await runWindowAction({type:'window',op:'check',app:'notepad'},{host})).message,/^No, .*Notepad.* isn’t open/);
 });
+test('"pomodoro" starts a 25 minute focus timer and "egg timer" asks how runny',()=>{
+  assert.deepEqual(interpretRequest('pomodoro'),{type:'timer',seconds:1500,label:'Focus session'});
+  assert.match(interpretRequest('egg timer').message,/6 minutes/);
+  assert.notEqual(interpretRequest('what is the pomodoro technique').type,'timer');
+});
