@@ -124,6 +124,8 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
     return {type:'clarify',message:'I don’t delete notes for you, so nothing is lost by mistake. Say “Open my notes” and remove the line yourself.',clarification:{kind:'command'}};
   {const rm=/^(?:please )?(?:remove|delete|take) (.{2,60}?) (?:from|off) (?:my |the )?(?:to ?do |todo |task |shopping |grocery )?list$/i.exec(text.trim().replace(/[.!?]+$/,''));
    if(rm)return {type:'clarify',message:`I can tick it off instead: say “Mark ${rm[1].trim()} as done”. I don’t delete list items, so nothing disappears by mistake.`,clarification:{kind:'command'}};}
+  if(/^(?:please )?(?:clear|empty|wipe|delete|erase) (?:my |the )?(?:to ?do |todo |task |shopping |grocery )?list$/i.test(text.trim().replace(/[.!?]+$/,'')))
+    return {type:'clarify',message:'I don’t wipe a list in one go, so nothing is lost by mistake. Say “Mark milk as done” for one item, or open the list to clear it yourself.',clarification:{kind:'command'}};
   // Calendar changes: Talby reads the calendar and adds events, it does not edit or cancel existing ones.
   if(/^(?:please )?(?:cancel|move|reschedule|postpone|delete|remove|change|push back) (?:my |the |that |this )?(?:\S+ ){0,3}?(?:meeting|appointment|event|call)s?(?: (?:to|until|for|on|at|from) .{1,30}| (?:today|tomorrow|tonight))?$/i.test(text.trim().replace(/[.!?]+$/,'')))
     return {type:'clarify',message:'I can read your calendar and add events, but I can’t change or cancel one yet, so nothing moves by mistake. Say “What’s on my calendar” to see it, then change it in your calendar app.',clarification:{kind:'command'}};
