@@ -373,3 +373,10 @@ test('workspaces: "save my open apps as work mode" keeps app names only and "sta
   for(const say of ['work mode','Start work mode','run my work mode','launch the work mode'])assert.equal((await m.resolve('local',say))?.name,'work mode',say);
   assert.equal(await m.resolve('local','open chrome'),null);
 });
+
+test('clipboard history: search by topic and bring back an older copy',()=>{
+  const r=require('../src/core/request-routing.cjs');
+  const a=r.previewRoute('what did I copy about pricing');assert.deepEqual([a.type,a.op,a.query],['clip-history','find','pricing']);
+  assert.equal(r.previewRoute('copy my second last copy').item,2);
+  assert.equal(r.previewRoute('copy my third copy').item,3);
+});

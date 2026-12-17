@@ -58,6 +58,9 @@ function parseClipboardHistory(text){
   // "Paste the link I copied this morning": the same search, said the way people say it (innovation 6).
   if((m=/^(?:paste|give me|bring back|get back|copy back|i need)(?: me)? the (link|url|address|email|email address|text|number|phone number)(?: (?:about|with|for) (.{2,80}?))? (?:that )?i copied(?: (?:this morning|earlier|before|today|yesterday|a minute ago|a while ago))?$/.exec(s)))
     return {type:'clip-history',op:'find',kind:{url:'link',address:'link',link:'link',email:'email','email address':'email',number:'number','phone number':'number'}[m[1]]||'text',...(m[2]?{query:m[2].trim()}:{})};
+  // "What did I copy about pricing?" is a search of the history; "copy my second last copy" brings an older item back.
+  if((m=/^what did i copy (?:about|with|containing|mentioning) (.{2,80})$/.exec(s)))return {type:'clip-history',op:'find',kind:'text',query:m[1].trim()};
+  if((m=/^(?:copy|restore|bring back) my (previous|last|second|third|fourth|fifth|second last|second to last) copy$/.exec(s)))return {type:'clip-history',op:'copy',item:/second (?:to )?last/.test(m[1])?2:NUMBER_WORDS[m[1]]};
   if((m=/^(?:find|search) (?:my )?(?:clipboard history|copied items) for (.{2,80})$/.exec(s))||(m=/^βρες (?:το |τον )?(?:link|συνδεσμο|κειμενο) που αντεγραψα(?: (?:για|με) (.{2,80}))?$/.exec(s)))
     return {type:'clip-history',op:'find',kind:/link|συνδεσμο/.test(s)?'link':'text',...(m[1]?{query:m[1].trim()}:{})};
   if((m=/^(?:copy|restore|bring back|put back)(?: me)? the (previous|last|second|third|fourth|fifth) (?:text|thing|item|link) i copied(?: before that)?$/.exec(s))||(m=/^(?:copy|restore) (?:clipboard|copied) item (\d{1,2})$/.exec(s))||(m=/^(?:αντιγραψε|αντεγραψε|επαναφερε) (?:ξανα )?(?:το )?(προηγουμενο|δευτερο|τριτο) (?:κειμενο|στοιχειο) (?:που αντεγραψα)?$/.exec(s.replace(/\s+$/,''))))
