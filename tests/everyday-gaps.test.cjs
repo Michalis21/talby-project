@@ -205,3 +205,10 @@ test('cancelling or moving a calendar event is explained, not guessed',()=>{
     assert.match(interpretRequest(t).message,/can’t change or cancel/);
   assert.equal(interpretRequest('delete my reminders').type,'timer-cancel');
 });
+test('editing shortcuts said in words: cut, bold, italic, underline, delete word, select all and copy',()=>{
+  const k=t=>interpretRequest(t).combo;
+  assert.equal(k('cut that'),'ctrl+x');assert.equal(k('make it bold'),'ctrl+b');assert.equal(k('italic'),'ctrl+i');
+  assert.equal(k('underline this'),'ctrl+u');assert.equal(k('undo typing'),'ctrl+z');assert.equal(k('delete that word'),'ctrl+backspace');
+  const r=interpretRequest('select all and copy');assert.equal(r.type,'plan');assert.deepEqual(r.steps.map(x=>x.combo),['ctrl+a','ctrl+c']);
+  for(const step of r.steps)assert.equal(validateAction(step).type,'keys');
+});
