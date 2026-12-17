@@ -1816,7 +1816,7 @@ async function screenWatchRequest(intent){
     let then='',thenNote='';
     if(intent.then){const {safeThen}=require('./core/screen-watch.cjs'),{previewRoute}=require('./core/request-routing.cjs');
       let route=null;try{route=previewRoute(intent.then,{messages:[],now:Date.now()});}catch{}
-      if(safeThen(route))then=intent.then;else thenNote=` I won’t run “${intent.then}” on my own, because only safe follow-ups run unattended (a timer, volume or brightness), so I’ll just tell you.`;}
+      if(safeThen(route,intent.then))then=intent.then;else thenNote=` I won’t run “${intent.then}” on my own, because only safe follow-ups run unattended (a timer, volume, brightness or a note on the screen), so I’ll just tell you.`;}
     if(!w.start(intent.phrase,label,then))return say('Tell me what to watch for, for example “Tell me when this window says Download complete”.');
     if(!smokeMode){try{spawnNote(`Watching ${label} for “${intent.phrase}”`,'blue',4500);}catch{}}
     return say(`Watching ${label} for “${intent.phrase}”. I read that one window on this PC every few seconds (the picture is deleted each time) and tell you the moment it appears${then?`, then run “${then}”`:''}. I stop after 30 minutes. Say “Stop watching” to end it.${thenNote}`);
