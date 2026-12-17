@@ -78,8 +78,10 @@ function createPreviewBilling({key, verifyIdentity, store, billing}) {
       if (catalog.available && catalog.test !== true) fail(503, 'billing', 'The test billing catalog is unavailable.');
       return send(200, {catalog, usage: {plan, name: plan === 'premium' ? 'Talby Premium (test)' : 'Talby Free'}});
     }
-    await read(req);
-    const result = await (route === 'POST /checkout' ? billing.checkout(user) : billing.portal(user));
+    const body = await read(req);
+    const result = await (route === 'POST /checkout'
+      ? billing.checkout(user, {interval: body?.interval === 'year' ? 'year' : 'month'})
+      : billing.portal(user));
     const target = new URL(result.url);
     const expectedHost = route === 'POST /checkout' ? 'checkout.stripe.com' : 'billing.stripe.com';
     if (target.protocol !== 'https:' || target.hostname !== expectedHost || target.port ||

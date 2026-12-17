@@ -259,3 +259,8 @@ html:root body.nocturne-app #talby-onboarding .onboard-entry{isolation:auto}
 #talby-onboarding .onboard-resume{order:0;margin:0 0 10px;font-size:calc(13px + var(--refine-step,0px));color:var(--stage-accent)}
 @media (max-height:640px){#talby-onboarding .onboard-name{margin-top:8px}}
 @media (max-height:700px){#talby-onboarding .onboard-entry .onboard-wordmark{width:min(40vw,190px)!important;margin-bottom:0}#talby-onboarding .onboard-entry{padding-top:48px;padding-bottom:24px}}
+
+/* Short windows: the "You:" line is a quiet label, not a white pill on the dark stage. */
+@media (max-height:760px){
+  html:root body.nocturne-app #talby-onboarding:not([data-scene="finish"]) .onboard-preview-ask{background:none;color:var(--stage-muted,rgb(255 255 255 / .6));padding:0}
+}

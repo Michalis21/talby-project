@@ -118,11 +118,12 @@ async function main(){
     report.timings.crashRestartMs=Date.now()-started;
     const after=await second.page.evaluate(()=>window.talby.snapshot());
     const texts=after.messages.map(m=>m.text);
-    const sameChat=after.active===before.active&&after.messages.length===before.messages.length;
+    // The same conversation must come back with everything said before the kill; a notice added on the next start (for example a recovery note) is allowed after it.
+    const sameChat=after.active===before.active&&after.messages.length>=before.messages.length&&before.messages.every((m,i)=>after.messages[i]?.text===m.text);
     const timerBack=after.timers.some(t=>t.id===timer?.id&&t.due===timer?.due);
     record('After a forced kill, the next start restores the last conversation and its running timer',
       Boolean(timer)&&sameChat&&texts.includes('Set a timer for 10 minutes')&&timerBack,
-      {reply:String(reply?.message||'').slice(0,80),messages:[before.messages.length,after.messages.length],sameChat,timerBack,restartMs:report.timings.crashRestartMs});
+      {reply:String(reply?.message||'').slice(0,80),messages:[before.messages.length,after.messages.length],sameActive:after.active===before.active,extra:after.messages.slice(before.messages.length).map(m=>String(m.text).slice(0,60)),sameChat,timerBack,restartMs:report.timings.crashRestartMs});
     await quit(second);
   }catch(error){report.errors.push('Crash recovery: '+error.message);record('After a forced kill, the next start restores the last conversation and its running timer',false,{error:error.message.slice(0,200)});}
   await until(()=>!running(),15000);

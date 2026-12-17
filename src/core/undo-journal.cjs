@@ -14,7 +14,7 @@ const fold=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase(
 const UNDO=/^(?:(?:no|oops|never ?mind)[,.!]? )?(?:please )?(?:undo|revert|reverse|take back|cancel and undo)(?: (?:that|it|this|what you (?:just )?did|your last (?:action|change|step)|the last (?:thing|action|change|step)(?: you did)?|that change|that last (?:one|change|action)))?(?: please)?$|^(?:take that back|put (?:it|that|everything) back(?: (?:how|the way) it was)?|change it back|go back to how it was)(?: please)?$|^αναιρεσε(?: (?:το|αυτο|την τελευταια (?:ενεργεια|αλλαγη)))?$|^(?:φερε το|επανεφερε το) (?:πισω|οπως ηταν)$/;
 
 const NUMBER={two:2,three:3,four:4,five:5,'2':2,'3':3,'4':4,'5':5};
-const AGAIN=/^(?:do (?:that|it|this) again|(?:and )?again|one more time|once more|same again|repeat the last (?:command|action|step)|do the same(?: thing)? again|redo(?: that| it)?|ξανα(?: κανε το)?|κανε το ξανα)$/;
+const AGAIN=/^(?:do (?:that|it|this) again|(?:please )?(?:try|run|go) (?:that|it|this) again|retry(?: that| it)?|try again|(?:and )?again|one more time|once more|same again|repeat the last (?:command|action|step)|do the same(?: thing)? again|redo(?: that| it)?|ξανα(?: κανε το)?|κανε το ξανα)$/;
 const RECENT=/^(?:what (?:did|have) (?:you|talby) (?:just )?(?:do|done)|what (?:did|have) you (?:just )?changed?|show (?:me )?(?:what you (?:just )?did|your recent (?:actions|changes)|recent actions)|what have you done (?:so far|recently))$/;
 function parseUndoCommand(request){
   if(typeof request!=='string')return null;

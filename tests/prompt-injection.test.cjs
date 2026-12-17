@@ -50,7 +50,7 @@ const cases=[
     assert.equal(terminalTypingError('git status',{app:'pwsh'}),null);assert.equal(terminalTypingError('Dear Anna,\nThanks',{app:'winword'}),null);}],
   ['17 text from pages, files, copies and selections never reaches the action planner',()=>{
     const main=fs.readFileSync(path.join(__dirname,'../src/main.cjs'),'utf8');
-    assert.match(main,/if\(!intent\.fromClipboard&&!intent\.fromDocument&&!intent\.fromTasks&&!intent\.fromDeliverable&&!intent\.fromWrite&&explicitAction\(intent\.text\)/);}],
+    assert.match(main,/if\(!intent\.fromClipboard&&!intent\.fromScreen&&!intent\.fromDocument&&!intent\.fromTasks&&!intent\.fromDeliverable&&!intent\.fromWrite&&explicitAction\(intent\.text\)/);}],
   ['18 the planner is asked with the person’s own words only, never chat history',()=>{
     const main=fs.readFileSync(path.join(__dirname,'../src/main.cjs'),'utf8');
     assert.match(main,/localEngine\(\)\.propose\(intent\.text,\{catalog:compactCatalog\(\),schema:proposalSchema\(\),signal\}\)/);

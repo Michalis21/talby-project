@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sign in to Talby</title>
+<style>
+:root{color-scheme:dark;font:16px/1.5 "Segoe UI",system-ui,sans-serif;background:#101010;color:#f5f5f7}
+*{box-sizing:border-box}
+body{min-height:100svh;margin:0;display:grid;place-items:center;position:relative;isolation:isolate;
+  background:linear-gradient(165deg,#262127,#101010 78%)}
+.horizon{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:-1}
+.horizon::after{content:"";position:absolute;top:70%;left:-30%;width:160%;height:60%;border-radius:50% 50% 0 0;
+  border-top:1px solid #b1a9b44a;background:linear-gradient(#3c373e60,#101010 40%)}
+main{width:min(36rem,100%);padding:48px 24px;text-align:center}
+.wordmark{display:block;width:152px;height:72px;object-fit:cover;margin:0 auto 24px;mix-blend-mode:screen;mask:url("/%%NONCE%%/wordmark") center/cover no-repeat;mask-mode:luminance}
+h1{font:400 clamp(42px,6vw,74px)/1.06 Georgia,"Times New Roman",serif;letter-spacing:-.045em;text-wrap:balance;margin:0 0 16px}
+h1:focus{outline:none}
+p{color:#d4ced6;margin:0 auto;max-width:38ch;text-wrap:pretty}
+.action{min-height:72px;padding-top:24px}
+button{font:inherit;font-weight:600;color:#171617;background:linear-gradient(#fcfcfc,#b7b5b6);border:0;border-radius:999px;padding:12px 24px;cursor:pointer}
+button:focus-visible{outline:2px solid #e2c9fa;outline-offset:4px}button:disabled{opacity:.65;cursor:wait}
+.seal{display:none;margin:auto;width:32px;height:32px;border:1px solid #b1a9b4;border-radius:50%;align-items:center;justify-content:center;color:#e2c9fa}
+body.complete .seal{display:flex}
+@media(prefers-reduced-motion:no-preference){
+  .copy,body.complete .copy,body.complete .seal{animation:arrive 260ms cubic-bezier(.16,.78,.25,1) both}
+  body.complete .copy{animation-name:confirmed}
+  .horizon::after{transition:transform 720ms cubic-bezier(.16,.78,.25,1)}body.complete .horizon::after{transform:translateY(-12px)}
+  @keyframes arrive{from{opacity:.5;transform:translateY(6px)}}@keyframes confirmed{from{opacity:.55;transform:translateY(4px)}}
+}
+</style>
+<div class="horizon" aria-hidden="true"></div>
+<main><img class="wordmark" src="/%%NONCE%%/wordmark" alt="Talby" width="152" height="72"><div class="copy">
+<h1 id="heading" tabindex="-1">Welcome to Talby.</h1><p id="status" role="status">Connecting to Google…</p></div>
+<div class="action"><button id="login" disabled>Continue with Google</button><span class="seal" aria-hidden="true">✓</span></div></main>
+<script nonce="%%NONCE%%" type="module">
+const status=document.querySelector('#status'),button=document.querySelector('#login');
+try{
+  const {initializeApp}=await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js');
+  const {getAuth,setPersistence,inMemoryPersistence,GoogleAuthProvider,signInWithPopup,signOut}=await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js');
+  const auth=getAuth(initializeApp(%%CONFIG%%));
+  await setPersistence(auth,inMemoryPersistence);
+  status.textContent='Choose the Google account you want to use with Talby.';
+  button.disabled=false;
+  button.onclick=async()=>{
+    button.disabled=true;
+    try{
+      const {user}=await signInWithPopup(auth,new GoogleAuthProvider());
+      status.textContent='Verifying your account with Talby…';
+      const response=await fetch(location.pathname,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({refresh:user.refreshToken})});
+      if(!response.ok)throw new Error();
+      const heading=document.querySelector('#heading');
+      heading.textContent='You’re signed in.';
+      document.title='Signed in · Talby';
+      status.textContent='Your session is ready in the Talby desktop app. You can close this tab.';
+      document.body.classList.add('complete');
+      button.hidden=true;
+      heading.focus({preventScroll:true});
+    }catch(error){
+      status.textContent=error.code==='auth/popup-blocked'?'Allow the Google sign-in popup in this browser, then try again.':error.code==='auth/popup-closed-by-user'?'Account selection closed. You can try again.':'Sign-in could not finish. Return to Talby and try again.';
+    }finally{button.disabled=false;await signOut(auth).catch(()=>{});}
+  };
+}catch{
+  status.textContent='Google sign-in could not load. Check your connection and try again.';
+  button.textContent='Try again';
+  button.disabled=false;
+  button.onclick=()=>location.reload();
+}
+</script></html>

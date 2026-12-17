@@ -141,6 +141,11 @@ function parseRecurringManage(clean){
   const s=fold(clean).replace(/[.!?;]+$/,'');
   if(/^(?:show|list|what are)(?: me)?(?: my)? (?:recurring|repeating|regular) reminders$|^(?:δειξε|ποιες ειναι)(?: μου)? (?:τις )?επαναλαμβανομενες υπενθυμισεις(?: μου)?$/.test(s))return {type:'recurring',op:'list'};
   let m;if((m=s.match(/^(?:stop|cancel|turn off|remove) (?:the |my )?(?:recurring |repeating )?reminder (?:to |about )?(.+)$/))&&!/timer/.test(m[1]))return {type:'recurring',op:'stop',match:m[1].trim()};
+  // "stop the water reminders", "stop reminding me to drink water", "no more stretch reminders"
+  if(!/timer|alarm/.test(s)){
+    if((m=s.match(/^(?:stop|cancel|turn off|remove|delete|end) (?:the |my )?(?:recurring |repeating )?([a-z0-9' -]{2,40}?) reminders?$/))&&!/^(?:all|every|recurring|repeating|regular|daily|hourly|my|the)$/.test(m[1]))return {type:'recurring',op:'stop',match:m[1].trim()};
+    if((m=s.match(/^(?:stop|quit) reminding me (?:to |about |of )(.+)$/))||(m=s.match(/^no more ([a-z0-9' -]{2,40}?) reminders?$/)))return {type:'recurring',op:'stop',match:m[1].trim()};
+  }
   return null;
 }
 // Hourly reminders keep to waking hours: they ring from 08:00 to 22:00, at the minute they were set.

@@ -81,3 +81,65 @@ html[data-motion="reduce"] :is(.talby-glow, .talby-glow i, .talby-glow::before, 
 @media (prefers-color-scheme: dark) { html:root body.nocturne-app.calm :is(#thread-opening, #welcome-line) { color: var(--shore-text-2); } }
 /* While the first run covers the window, the app's own light is hidden behind it: stop drawing it. */
 html:root body.nocturne-app:has(#talby-onboarding[open]) .conversation > .talby-glow { display: none; }
+
+/* The command bar samples the existing light. Keep the opaque surface for contrast modes. */
+@media (forced-colors:none) and (prefers-reduced-transparency:no-preference) {
+  html:not([data-surfaces="opaque"],[data-contrast="strong"]) body.nocturne-app .conversation {
+    --glass-face:rgb(255 255 255 / .77);
+    --glass-edge:rgb(255 255 255 / .9);
+    --glass-key:#006950;
+    --glass-reflex:rgb(255 255 255 / .88);
+    --glass-seam:rgb(12 75 55 / .14);
+    --glass-depth:rgb(7 70 49 / .19);
+  }
+  @media (prefers-color-scheme:dark) {
+    html:not([data-surfaces="opaque"],[data-contrast="strong"]) body.nocturne-app .conversation {
+      --glass-face:rgb(12 34 31 / .84);
+      --glass-edge:rgb(220 255 240 / .25);
+      --glass-key:#99f5cc;
+      --glass-reflex:rgb(202 255 230 / .15);
+      --glass-seam:rgb(6 36 28 / .4);
+      --glass-depth:rgb(0 14 12 / .34);
+    }
+  }
+  @supports (backdrop-filter:blur(1px)) {
+    html:not([data-surfaces="opaque"],[data-contrast="strong"]) body.nocturne-app #command-form {
+      position:relative;
+      isolation:isolate;
+      background:var(--glass-face);
+      border:1px solid var(--glass-edge);
+      backdrop-filter:blur(19px) saturate(135%);
+      box-shadow:inset 0 1px var(--glass-edge),0 0 0 1px var(--glass-seam),0 14px 32px -17px var(--glass-depth);
+    }
+    html:not([data-surfaces="opaque"],[data-contrast="strong"]) body.nocturne-app #command-form:focus-within {
+      outline:2px solid var(--glass-key);
+      outline-offset:3px;
+    }
+  }
+}
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none) and (prefers-reduced-transparency:no-preference) {
+  html:not([data-surfaces="opaque"],[data-contrast="strong"],[data-motion="reduce"]) #command-form::before {
+    content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;
+    border-radius:inherit;opacity:0;
+    background:radial-gradient(ellipse 20% 140% at var(--light-x,50%) 0%,var(--glass-reflex),transparent);
+    transition:opacity .32s ease;
+  }
+  @media (hover:hover) and (pointer:fine) {
+    html:not([data-surfaces="opaque"],[data-contrast="strong"],[data-motion="reduce"]) #command-form:hover::before {opacity:1}
+  }
+  html:not([data-motion="reduce"]) body.nocturne-app #command-form button:active:not(:disabled){scale:.96}
+  html:not([data-motion="reduce"]) body.nocturne-app[data-glow="listen"] .conversation > .talby-glow::before {
+    animation:none;transform-origin:50% 100%;transform:scaleY(var(--voice-lift,1));
+    opacity:.86;transition:transform 155ms ease-out;
+  }
+  html:not([data-motion="reduce"]) body.nocturne-app[data-glow="work"] .conversation > .talby-glow i:nth-child(2){animation-duration:12s}
+}
+
+@media (forced-colors:none) {
+  html:root body.nocturne-app #command-form input::placeholder {color:#465f56;opacity:1}
+  html:root body.nocturne-app #intelligence-chip #privacy-line {color:#264c41}
+  @media (prefers-color-scheme:dark) {
+    html:root body.nocturne-app #command-form input::placeholder {color:#c0d8cf}
+    html:root body.nocturne-app #intelligence-chip #privacy-line {color:#e0fff3}
+  }
+}

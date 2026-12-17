@@ -85,6 +85,22 @@ test('free time and clashes are worked out from the same events',()=>{
   const {parseIntent}=require('../src/core/intent.cjs');
   const wed=new Date(2026,11,9,8,0);// Wednesday 9 December 2026, 08:00
   const add=s=>parseAddEvent(s.toLowerCase(),wed,s);
+  test('Early 24-hour times survive calendar parsing and ICS export',()=>{
+    const step=add('Add Talby smoke event on 14 December at 01:00 for 30 minutes to my calendar');
+    assert.equal(step.time,'01:00');
+    const event=addEventLinks(step,'');
+    assert.equal(event.startAt.getTime(),new Date(2026,11,14,1).getTime());
+    const from=event.startAt.getTime(),to=event.endAt.getTime();
+    assert.equal(c.eventsBetween(c.parseICS(event.ics),from,to)[0].start,from);
+    const feed=require('node:fs').readFileSync(require.resolve('./fixtures/talby-test-calendar.ics'),'utf8');
+    const utc=Date.UTC(2026,11,13,23);
+    const clock=new Date(utc).toLocaleTimeString('en-GB',{hourCycle:'h23',hour:'2-digit',minute:'2-digit'});
+    const day=new Date(utc).getDate();
+    const meeting=addEventLinks(add(`Add test on ${day} December at ${clock} to my calendar`),'');
+    assert.equal(c.eventsBetween(c.parseICS(feed),+meeting.startAt,+meeting.endAt)[0].start,utc);
+    assert.equal(add('Schedule a meeting tomorrow from 06:30 to 07:00').minutes,30);
+    assert.equal(add('Schedule a meeting tomorrow at 01:00 pm').time,'13:00');
+  });
   test('“Add lunch with Sara tomorrow at 1 PM to my calendar” fills name, day, time and a one-hour default',()=>{
     assert.deepEqual(add('Add lunch with Sara tomorrow at 1 PM to my calendar'),{type:'calendar',op:'add',title:'Lunch with Sara',date:'2026-12-10',time:'13:00',minutes:60});
   });

@@ -12,7 +12,9 @@ const {_electron}=require('playwright-core');
 const ROOT=path.resolve(__dirname,'..');
 const SKIP=new Set(['node_modules','.git','.talby-data','.local-ai','.voice-model','.voice-runtime','.test-work','dist','out','release','test-results','.talby-temp-owner']);
 // [scale, window width, window height]: 1366x768 @125%, 1920x1080 @150%, 2560x1440 @200%, minus the taskbar.
-const CASES=[[1.25,1093,576],[1.5,1280,672],[2,1280,672]];
+// Macs have no 1366x768 screens: the smallest Retina laptop is about 1440x900 at 2x, minus the 25 px menu bar,
+// so on macOS the Windows-sized 125% and 150% cases are replaced by real Mac sizes.
+const CASES=process.platform==='darwin'?[[2,1280,672],[2,1440,875]]:[[1.25,1093,576],[1.5,1280,672],[2,1280,672]];
 const results=[];
 async function check(name,fn){try{await fn();results.push(['PASS',name]);}catch(error){results.push(['FAIL',name,error.message.split('\n')[0]]);}}
 (async()=>{
@@ -25,7 +27,7 @@ async function check(name,fn){try{await fn();results.push(['PASS',name]);}catch(
       const bw=await app.browserWindow(win);
       await bw.evaluate((w,[W,H])=>{w.setMinimumSize(720,440);w.setBounds({x:0,y:0,width:W,height:H});},[width,height]);
       await win.waitForSelector('#talby-onboarding[open] #onboard-local',{timeout:60000});await win.waitForTimeout(400);
-      const pct=Math.round(scale*100);
+      const pct=Math.round(scale*100)+(process.platform==='darwin'?` ${width}x${height}`:'');
       await check(`${pct}%: renders at ${scale}x pixel density`,async()=>assert.equal(await win.evaluate(()=>devicePixelRatio),scale));
       const fits=async label=>{
         const m=await win.evaluate(()=>{const d=document.querySelector('#talby-onboarding[open]')||document.body;const btn=[...document.querySelectorAll('#talby-onboarding[open] button')].filter(b=>b.offsetParent).pop();const r=btn?.getBoundingClientRect();

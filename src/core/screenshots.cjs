@@ -12,9 +12,21 @@ const SCREEN=/^snip(?: (?:my |the )?(?:whole |entire |full )?screen)?(?: now| pl
 const WINDOW=/^(?:(?:take|grab|capture|make|get)(?: me)?(?: a| an)? (?:screen ?shot|screen capture|picture|capture) (?:of )?(?:only )?(?:the )?(.+?)(?: window| app)?|capture (?:only |just )?(?:the )?(.+?)(?: window| app)?|screen ?shot (?:of )?(?:only |just )?(?:the )?(.+?)(?: window| app)?)$|^(?:βγαλε|τραβα|τραβηξε|κανε)(?: μου)?(?: ενα| μια)? (?:screenshot|στιγμιοτυπο) (?:μονο )?(?:το |τον |την |του |της )?(.+?)(?: παραθυρο)?$/;
 const SCREEN_WORDS=/^(?:(?:my |the )?(?:whole |entire |full )?(?:screen|desktop|display)|οθονη|οθονης|την οθονη|της οθονης|everything)$/;
 
+// Where a screenshot can be saved besides Pictures\Screenshots (the default).
+const SAVE_FOLDERS=Object.freeze(['desktop','documents','downloads','pictures']);
+// "… and save it to my desktop", "… to my Documents folder", "… on the desktop".
+const SAVE_TO=/(?:,? and| then|,)? (?:save|put|drop|keep) (?:it|that|them|the (?:screen ?shot|picture|capture))(?: (?:to|in|on|into) (?:my |the )?(desktop|documents|downloads|pictures)(?: folder)?)?$|,? (?:and )?(?:save (?:it )?)?(?:to|on|in|into) (?:my |the )?(desktop|documents|downloads|pictures)(?: folder)?$/;
 function parseScreenshotCommand(s){
   if(typeof s!=='string')return null;
   s=s.replace(/[.!?;]+$/,'').replace(/\s+/g,' ').trim().replace(/^(?:please |can you |could you |παρακαλω )/,'');
+  // A screenshot is always saved, so "and save it" only matters when it names a folder.
+  let folder='';const save=s.match(SAVE_TO);
+  if(save&&/^(?:take|grab|capture|make|get|snip|screen ?shot|print screen)/.test(s)){folder=save[1]||save[2]||'';s=s.slice(0,save.index).trim();}
+  const shot=parseScreenshotOnly(s);
+  if(!shot)return null;
+  return folder?{...shot,folder}:shot;
+}
+function parseScreenshotOnly(s){
   if(SCREEN.test(s))return {type:'screenshot',target:'screen'};
   const m=s.match(WINDOW);if(!m)return null;
   const name=(m[1]||m[2]||m[3]||m[4]||'').trim();
@@ -25,10 +37,12 @@ function parseScreenshotCommand(s){
 }
 function validateScreenshotStep(step){
   if(!step||step.type!=='screenshot')return null;
-  const keys=Object.keys(step).filter(k=>!['type','target'].includes(k));
-  if(step.target==='screen'){if(keys.length)throw new Error('A screen capture takes no options.');return {type:'screenshot',target:'screen'};}
+  if(step.folder!==undefined&&!SAVE_FOLDERS.includes(step.folder))throw new Error('Screenshots can be saved to Desktop, Documents, Downloads or Pictures.');
+  const where=step.folder?{folder:step.folder}:{};
+  const keys=Object.keys(step).filter(k=>!['type','target','folder'].includes(k));
+  if(step.target==='screen'){if(keys.length)throw new Error('A screen capture takes no options.');return {type:'screenshot',target:'screen',...where};}
   if(step.target!=='window'||typeof step.app!=='string'||!step.app.trim()||step.app.length>60||/[\x00-\x1f]/.test(step.app)||keys.some(k=>k!=='app'))throw new Error('Name the app to capture in up to 60 characters.');
-  return {type:'screenshot',target:'window',app:step.app.trim()};
+  return {type:'screenshot',target:'window',app:step.app.trim(),...where};
 }
 
 const two=n=>String(n).padStart(2,'0');
@@ -104,4 +118,4 @@ async function takeScreenshot(action,deps){
     evidence:{state:'verified',method:'file-read-back'}};
 }
 
-module.exports={parseScreenshotCommand,validateScreenshotStep,screenshotName,saveScreenshot,takeScreenshot,handleOf,windowThumbSize};
+module.exports={SAVE_FOLDERS,parseScreenshotCommand,validateScreenshotStep,screenshotName,saveScreenshot,takeScreenshot,handleOf,windowThumbSize};

@@ -7,6 +7,7 @@
   "main": "src/main.cjs",
   "scripts": {
     "start": "electron .",
+    "voice:runtime": "node scripts/voice-runtime.cjs",
     "test": "node --require ./scripts/link-guard.cjs --test --test-concurrency=2 tests/*.test.cjs",
     "evaluate:actions": "node scripts/evaluate-actions.cjs",
     "evaluate:routing": "node scripts/evaluate-routing.cjs",
@@ -30,7 +31,9 @@
     "voice-model": "python audio/install_model.py --destination .voice-model",
     "build:system-host": "node scripts/build-system-host.cjs",
     "release:keygen": "node scripts/release-update.cjs keygen",
-    "release:sign": "node scripts/release-update.cjs sign"
+    "release:sign": "node scripts/release-update.cjs sign",
+    "build:mac-host": "node scripts/build-mac-host.cjs",
+    "dist:mac": "electron-builder --mac dmg"
   },
   "devDependencies": {
     "@puppeteer/browsers": "3.2.6",
@@ -42,7 +45,10 @@
   "overrides": {
     "minimatch@^9.0.3": "11.0.10",
     "minimatch@^10.0.0": "11.0.10",
-    "tar": "8.0.4"
+    "tar": "8.0.4",
+    "app-builder-lib": {
+      "semver": "7.8.6"
+    }
   },
   "build": {
     "appId": "com.talby.desktop",
@@ -142,6 +148,34 @@
       "include": "scripts/nsis/installer.nsh"
     },
     "buildNumber": "4723",
-    "buildVersion": "1.0.0.4723"
+    "buildVersion": "1.0.0.4723",
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "category": "public.app-category.productivity",
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
+      "identity": null,
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Talby listens for your voice commands and dictation. Audio is processed on this Mac.",
+        "NSAppleEventsUsageDescription": "Talby can control apps when you ask it to.",
+        "NSScreenCaptureDescription": "Talby reads the screen only when you ask it to."
+      },
+      "extraResources": [
+        {
+          "from": "desktop/macos-host/TalbyMacHost",
+          "to": "desktop/TalbyMacHost"
+        }
+      ]
+    }
   }
 }

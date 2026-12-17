@@ -25,6 +25,10 @@ function parseChromeSearch(clean){
 const namedPage='(?:the |this |my )?(?:shared |active |current |selected )?(?:(?:chrome|browser) )?(?:page|tab)(?: (\\d{1,2}))?';
 const pageBrief=new RegExp('^(?:summari[sz]e|give me a brief of) '+namedPage+'$');
 const pagePDF=new RegExp('^(?:save|export|capture) '+namedPage+' (?:as|to) (?:a )?pdf$');
+// "Copy the text from this page into a new Word document", "Save this page as a Word doc",
+// "Make a Word document from this page": the page's own text, word for word, as a .docx.
+const wordDoc='(?:a )?(?:new )?(?:word (?:document|doc|file)|docx(?: file)?|word)';
+const pageDocx=new RegExp('^(?:(?:copy|put|paste|save|export|turn|convert|send)(?: all)?(?: of)?(?: the)?(?: (?:text|contents?|words|article))?(?: (?:from|of|on|in))? '+namedPage+' (?:in|into|to|as|in ?to) '+wordDoc+'|(?:make|create|start)(?: me)? '+wordDoc+' (?:from|of|with) (?:the (?:text|contents?) (?:of|from|on) )?'+namedPage+')$');
 const followups=[
   ['read',/^(?:read|inspect) (?:it|that (?:page|tab))$|^διαβασε (?:τη|την) σελιδα$/],
   ['brief',/^summari[sz]e (?:it|that (?:page|tab))$|^συνοψισε (?:τη|την) σελιδα$/],
@@ -46,7 +50,8 @@ function captureCommand(text,websites){
     try{return {type:'browser-capture',mode,url:navigationURL(Object.hasOwn(websites,key)?websites[key]:destination)};}
     catch(error){return {type:'clarify',message:error.message,clarification:{kind:'command'}};}
   }
-  const s=fold(input),pdf=s.match(pagePDF),brief=s.match(pageBrief);
+  const s=fold(input),pdf=s.match(pagePDF),brief=s.match(pageBrief),docx=s.match(pageDocx);
+  if(docx){const number=docx[1]||docx[2];return {type:'browser-capture',mode:'docx',...(number?{tab:Number(number)}:{})};}
   const number=(pdf||brief)?.[1];
   if(pdf||brief)return {type:'browser-capture',mode:pdf?'pdf':'brief',...(number?{tab:Number(number)}:{})};
   if(/^συνοψισε (?:τη|την) (?:ενεργη |κοινοποιημενη )?σελιδα(?: του chrome)?$/.test(s))return {type:'browser-capture',mode:'brief'};
@@ -69,6 +74,9 @@ function pageQuestion(text){
   // A bare "here" counts only with page words: "what time is it here" is not about the page.
   if(/\bhere$/.test(f)&&/\b(?:points?|arguments?|price|prices|dates?|says?|said|mentioned|author|important|main|key|details|listed|written|summary|claims?|conclusions?|steps)\b/.test(f)&&/^(?:what|which|who|when|where|why|how|is|are|does|do|list|find|get|extract|give me|tell me|show me)\b/.test(f))return t;
   if(/^(?:what are|give me|list|tell me) (?:the )?(?:key|main|most important) (?:points|arguments|ideas|takeaways|facts)(?: (?:of|in|from) (?:this|the) (?:article|page|tab))?$/.test(f))return t;
+  // "Search this page for price", "find on page invoice", "what is this page about": the same page question, worded the other way round.
+  if((m=f.match(/^(?:search|look through|look at|check|scan) (?:this|the) (?:page|article|tab|site) for (.{2,80})$|^find on (?:this )?(?:page|tab) (.{2,80})$/)))return `Find ${(m[1]||m[2]).trim()} on this page`;
+  if(/^what(?:'s| is) (?:this|the) (?:page|article|tab|site) (?:about|for)$/.test(f))return 'What is this page about?';
   return null;
 }
 const {parseTabCommand,validateTabStep}=require('./tab-tools.cjs');
@@ -116,7 +124,7 @@ function validateBrowserStep(step){
   const out={type:step.type};
   if(['browser-read','browser-capture'].includes(step.type)&&step.tab!==undefined){if(!Number.isInteger(step.tab)||step.tab<1||step.tab>20)throw new Error('Choose a shared browser tab between 1 and 20.');out.tab=step.tab;}
   if(step.type==='browser-capture'){
-    if(!['open','read','brief','pdf','ask','compare','tabs','form'].includes(step.mode)||(['open','read'].includes(step.mode)&&step.url===undefined)||(step.mode==='ask'&&(typeof step.question!=='string'||!step.question.trim()))||(['ask','compare','tabs'].includes(step.mode)&&(step.url!==undefined||(step.question!==undefined&&(typeof step.question!=='string'||step.question.length>300||/[\x00-\x1f]/.test(step.question)))))||(['compare','tabs'].includes(step.mode)&&step.tab!==undefined)||(step.mode==='form'&&step.url!==undefined)||(!['ask','compare'].includes(step.mode)&&step.question!==undefined)||
+    if(!['open','read','brief','pdf','docx','ask','compare','tabs','form'].includes(step.mode)||(['open','read'].includes(step.mode)&&step.url===undefined)||(step.mode==='ask'&&(typeof step.question!=='string'||!step.question.trim()))||(['ask','compare','tabs'].includes(step.mode)&&(step.url!==undefined||(step.question!==undefined&&(typeof step.question!=='string'||step.question.length>300||/[\x00-\x1f]/.test(step.question)))))||(['compare','tabs'].includes(step.mode)&&step.tab!==undefined)||(step.mode==='form'&&step.url!==undefined)||(!['ask','compare'].includes(step.mode)&&step.question!==undefined)||
       (step.tab!==undefined&&step.url!==undefined))throw new Error('Choose one Chrome page to open, read, summarize or save.');
     out.mode=step.mode;
     if(typeof step.question==='string'&&step.question.trim())out.question=step.question.trim();

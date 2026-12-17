@@ -39,17 +39,31 @@ const comboName=({mods,key})=>[...mods,key].join('+');
 
 // Everyday names for shortcuts. Each maps to the standard Windows shortcut.
 const NAMED=[
+  [/^(?:scratch|delete|undo) that(?: last (?:word|sentence|line))?$/,{mods:['ctrl'],key:'z'},'Scratch that'],
+  [/^cut(?: (?:it|that|this|the selection|the selected text))?$/,{mods:['ctrl'],key:'x'},'Cut'],
+  [/^copy(?: (?:the selection|the selected text|selection))?$/,{mods:['ctrl'],key:'c'},'Copy'],
+  [/^(?:make (?:it|that|this) |turn (?:it|that|this) )?bold(?: (?:it|that|this))?$/,{mods:['ctrl'],key:'b'},'Bold'],
+  [/^(?:make (?:it|that|this) |turn (?:it|that|this) )?italic(?:s)?(?: (?:it|that|this))?$/,{mods:['ctrl'],key:'i'},'Italic'],
+  [/^(?:make (?:it|that|this) |turn (?:it|that|this) )?underline(?:d)?(?: (?:it|that|this))?$/,{mods:['ctrl'],key:'u'},'Underline'],
+  [/^undo (?:the )?typing$/,{mods:['ctrl'],key:'z'},'Undo typing'],
+  [/^delete (?:that|the last|the previous) word$/,{mods:['ctrl'],key:'backspace'},'Delete the last word'],
+  [/^(?:insert |add |start )?(?:a )?new (?:line|paragraph)$/,{mods:[],key:'enter'},'New line'],
   [/^save(?: (?:this|it|that)|(?: (?:this|the|my) (?:file|document|page|work|changes)))?(?: now)?$/,{mods:['ctrl'],key:'s'},'Save'],
   [/^print(?: (?:this|it|that|(?:this|the) (?:page|document|file|email)))?$/,{mods:['ctrl'],key:'p'},'Print'],
   [/^select (?:all|everything)(?: (?:the |of the )?text)?$/,{mods:['ctrl'],key:'a'},'Select all'],
   [/^paste(?: (?:it|that|this|what i copied)(?: here)?)?$/,{mods:['ctrl'],key:'v'},'Paste'],
   [/^(?:refresh|reload)(?: (?:the|this) page)?$/,{mods:[],key:'f5'},'Refresh'],
+  [/^(?:hard|force) (?:refresh|reload)(?: (?:the|this) page)?$|^(?:refresh|reload)(?: (?:the|this) page)? without (?:the )?cache$/,{mods:['ctrl','shift'],key:'r'},'Hard refresh'],
+  [/^(?:go |make it |turn on |enter |switch to )?full ?screen(?: mode)?$|^(?:exit|leave|stop|turn off|close) full ?screen(?: mode)?$/,{mods:[],key:'f11'},'Full screen'],
+  [/^(?:view|show|open) (?:the )?(?:page )?source(?: code)?(?: of (?:this|the) page)?$|^view source$/,{mods:['ctrl'],key:'u'},'View page source'],
+  [/^find(?: something)? (?:on|in) (?:this|the) (?:page|document|window)$|^search (?:in|on) (?:this|the) page$/,{mods:['ctrl'],key:'f'},'Find on page'],
   [/^go back(?: a page)?$|^(?:previous|last) page$/,{mods:['alt'],key:'left'},'Back'],
   [/^go forward(?: a page)?$/,{mods:['alt'],key:'right'},'Forward'],
-  [/^close (?:this|the|current) tab$/,{mods:['ctrl'],key:'w'},'Close the tab'],
+  [/^close (?:(?:this|the|current|my) )?tab$/,{mods:['ctrl'],key:'w'},'Close the tab'],
+  [/^(?:open |make |start )?(?:a |another )?new (?:browser )?window$/,{mods:['ctrl'],key:'n'},'New window'],
   [/^(?:reopen|restore|bring back) (?:the )?(?:last )?closed tab$/,{mods:['ctrl','shift'],key:'t'},'Reopen the closed tab'],
-  [/^zoom in(?: (?:a bit|more))?$|^make (?:this|the page|it) bigger$/,{mods:['ctrl'],key:'plus'},'Zoom in'],
-  [/^zoom out(?: (?:a bit|more))?$|^make (?:this|the page|it) smaller$/,{mods:['ctrl'],key:'minus'},'Zoom out'],
+  [/^zoom in(?: (?:a bit|more))?$|^make (?:this|the page|it|everything) bigger$/,{mods:['ctrl'],key:'plus'},'Zoom in'],
+  [/^zoom out(?: (?:a bit|more))?$|^make (?:this|the page|it|everything) smaller$/,{mods:['ctrl'],key:'minus'},'Zoom out'],
   [/^(?:reset (?:the )?zoom|zoom (?:to )?(?:100(?:%| percent)?|normal|actual size))$/,{mods:['ctrl'],key:'0'},'Reset zoom'],
   [/^(?:find|search) (?:on|in) (?:this|the) (?:page|document)$/,{mods:['ctrl'],key:'f'},'Find on page'],
   [/^(?:go to|jump to|scroll to) (?:the )?(?:top|start|beginning)(?: of (?:the|this) page)?$/,{mods:['ctrl'],key:'home'},'Go to the top'],
@@ -57,10 +71,39 @@ const NAMED=[
   [/^(?:bookmark|favou?rite) (?:this|the) (?:page|site|tab)$|^add (?:this|the) (?:page|site|tab) to (?:my )?(?:bookmarks|favou?rites)$/,{mods:['ctrl'],key:'d'},'Bookmark this page'],
   [/^(?:open )?(?:an? )?(?:new )?(?:incognito|private|inprivate)(?: browsing)? (?:window|tab|mode)$|^go incognito$|^(?:start|turn on) (?:incognito|private browsing)(?: mode)?$/,{mods:['ctrl','shift'],key:'n'},'New private window'],
   [/^paste (?:it |this |that )?(?:as |in )?(?:plain|unformatted|clean) text$|^paste (?:it |this |that )?without (?:the )?formatting$/,{mods:['ctrl','shift'],key:'v'},'Paste as plain text'],
+  // Browser tabs and pages: the same shortcuts every browser has. Clearing history only opens the dialog; nothing is deleted.
+  [/^(?:go to |switch to |move to |show |open )?(?:the )?next tab$/,{mods:['ctrl'],key:'tab'},'Next tab'],
+  [/^(?:go to |switch to |move to |show |open )?(?:the )?(?:previous|prior|last used) tab$|^(?:go|switch|move) back a tab$/,{mods:['ctrl','shift'],key:'tab'},'Previous tab'],
+  [/^(?:open |make |start )?(?:a |another )?new tab (?:in|on) (?:chrome|the browser|my browser|edge|firefox)$/,{mods:['ctrl'],key:'t'},'New tab'],
+  [/^(?:show|open|bring up)(?: me)?(?: my| the)? (?:browsing |browser |chrome )?history(?: page)?$/,{mods:['ctrl'],key:'h'},'Open history'],
+  [/^(?:clear|delete|erase|wipe) (?:my |the )?(?:browsing |browser |chrome )?history$/,{mods:['ctrl','shift'],key:'delete'},'Clear browsing data (a dialog opens; nothing is deleted until you confirm)'],
+  [/^(?:show|open|bring up)(?: me)?(?: my| the)? downloads (?:page|list)$|^(?:show|open|bring up)(?: me)?(?: my| the)? (?:chrome |browser )?downloads in (?:chrome|the browser)$/,{mods:['ctrl'],key:'j'},'Open downloads'],
+  [/^(?:go to|switch to|open|show) (?:the )?tab (?:number )?([1-8])$|^(?:go to|switch to) (?:the )?(first|second|third|fourth|fifth|sixth|seventh|eighth) tab$/,'tabn',null],
+  [/^(?:go to|switch to|jump to) (?:the )?last tab$/,{mods:['ctrl'],key:'9'},'Last tab'],
   [/^page (up|down)$/,null,null],
 ];
 
 // Input: accent-free lower case, as intent.cjs passes it.
+// "Type hello world", 'Type "Dear Anna,"': literal text typed into the app in front (Skydive types
+// for you too). Case is kept, so this reads the request as written, not the folded form.
+// Quotes around the text are removed; "type of …" and questions about typing are not commands.
+const MAX_TYPE=2000;
+const SPOKEN_PUNCT=/\s+(comma|period|full stop|question mark|exclamation (?:mark|point))\b/gi;
+function spokenPunctuation(text){
+  return text.replace(SPOKEN_PUNCT,(_,w)=>({comma:',',period:'.','full stop':'.','question mark':'?'})[w.toLowerCase()]||'!').replace(/\s+(?=[,.?!])/g,'');
+}
+function parseTypeCommand(raw){
+  if(typeof raw!=='string')return null;
+  const s=raw.trim().replace(/^(?:please |can you |could you )/i,'').replace(/ please$/i,'');
+  // "Write dear John comma": a short dictated line with spoken punctuation is typed, not drafted.
+  {const w=/^write ([\s\S]{1,200})$/i.exec(s);if(w&&SPOKEN_PUNCT.test(w[1])){SPOKEN_PUNCT.lastIndex=0;return {type:'keys',text:spokenPunctuation(w[1]),repeat:1};}SPOKEN_PUNCT.lastIndex=0;}
+  const m=/^(?:type|type out|type in|write out|enter the text|dictate) (?!of\b|a (?:letter|message|email|note|reply|story|poem)\b|an? (?:email|essay)\b|something\b|faster\b|slower\b)([\s\S]{1,2000})$/i.exec(s);if(!m)return null;
+  let text=m[1].trim();
+  const quoted=/^["“](.+)["”]$/s.exec(text);if(quoted)text=quoted[1];else text=text.replace(/[.!]$/,'');
+  if(!text||/^(?:it|this|that|here|for me)$/i.test(text))return null;
+  if(!quoted)text=spokenPunctuation(text);
+  return {type:'keys',text,repeat:1};
+}
 function parseKeyCommand(input){
   if(typeof input!=='string')return null;
   let s=input.replace(/[.!?]+$/,'').replace(/\s+/g,' ').trim().replace(/^(?:please )/,'').replace(/ please$/,'');
@@ -68,12 +111,13 @@ function parseKeyCommand(input){
   // Scrolling
   // Greek is kept for the advertised example only: "κύλισε προς τα κάτω".
   if((m=s.match(/^(?:κυλισε|κυλησε)(?: (?:προς τα|πιο))? (κατω|πανω)$/)))return {type:'keys',scroll:m[1]==='κατω'?'down':'up',repeat:3};
-  if((m=s.match(/^scroll(?: the page| this page| it)? (up|down)(?: (a (?:bit|little)|a lot|more|(\d{1,2}) times))?$/))){
+  if((m=s.match(/^(?:scroll|go)(?: the page| this page| it)? (up|down)(?: (a (?:bit|little)|a lot|more|(\d{1,2}) times))?$/))){
     const amount=m[2]?/bit|little/.test(m[2])?1:/lot/.test(m[2])?10:m[3]?Math.min(Number(m[3]),MAX_REPEAT):3:3;
     return {type:'keys',scroll:m[1],repeat:amount};
   }
   for(const [re,combo] of NAMED){
     if((m=s.match(re))){
+      if(combo==='tabn'){const n=m[1]||({first:1,second:2,third:3,fourth:4,fifth:5,sixth:6,seventh:7,eighth:8})[m[2]];return {type:'keys',combo:'ctrl+'+n,repeat:1};}
       if(!combo)return {type:'keys',combo:'page '+m[1],repeat:1};
       return {type:'keys',combo:comboName(combo),repeat:1};
     }
@@ -98,6 +142,18 @@ const KINDS='button|link|tab|checkbox|check box|menu item|menu|option|item|icon|
 function parseClickCommand(input){
   if(typeof input!=='string')return null;
   const s=input.replace(/[.!?]+$/,'').replace(/\s+/g,' ').trim().replace(/^(?:please )/,'').replace(/ please$/,'');
+  {const r=new RegExp(`^(right|double)[ -]?(?:click|tap)(?: on)?(?: the)?(?: (first|second|third|fourth|fifth|1st|2nd|3rd))? (.+?)(?: (?:${KINDS}))?$`).exec(s);
+   if(r){const name=r[3].replace(/^["“]|["”]$/g,'').trim();
+     if(!name||name.length>80||/^(?:it|that|this|here|there|me|all|everything)$/.test(name))return null;
+     return {type:'click',name,how:r[1],...(ORDINAL[r[2]]?{pick:ORDINAL[r[2]]}:{})};}}
+  // Screen chores said as a goal: they click the button with that name (by name, or by sight), never a guess elsewhere.
+  {const g=s.match(/^(?:accept|agree to|allow)(?: all| the)?(?: cookies?)?(?: and continue)?$/)&&/cookie/.test(s)?'accept':
+     /^(?:go to |open |show )?(?:the )?next(?: page)?$/.test(s)&&/page/.test(s)?'next':
+     /^(?:go to |open |show )?(?:the )?(?:previous|prev) page$/.test(s)?'previous':
+     /^(?:submit|send)(?: the| this)? (?:form|application|request)$/.test(s)?'submit':null;
+   if(g)return {type:'click',name:g};}
+  {const c=s.match(/^(?:check|tick|toggle)(?: the)?(?: (first|second|third|fourth|fifth|1st|2nd|3rd))? (?:check ?box|box)$/);
+   if(c)return {type:'click',name:'checkbox',...(ORDINAL[c[1]]?{pick:ORDINAL[c[1]]}:{})};}
   let m=s.match(new RegExp(`^(?:click|tap|hit|press|push|select)(?: on)?(?: the)?(?: (first|second|third|fourth|fifth|1st|2nd|3rd))? (.+?)(?: (?:${KINDS}))?(?: ([1-9]))?$`));
   let greek=false;
   if(!m){m=s.match(/^(?:πατα|πατησε|κανε κλικ (?:στο|στη|στην))(?: (?:το|τη|την))?(?: κουμπι)? (.+)$/);greek=!!m;}
@@ -116,8 +172,26 @@ function parseNumbersCommand(input){
   const s=input.replace(/[.!?]+$/,'').replace(/\s+/g,' ').trim().replace(/^(?:please )/,'');let m;
   if(/^(?:show|display)(?: me)? (?:the )?numbers(?: here| on (?:this|the) (?:window|app|screen))?$|^number (?:the )?(?:buttons|controls)$|^δειξε (?:τους )?αριθμους$/.test(s))return {type:'numbers',op:'show'};
   if(/^(?:hide|close|remove|clear|stop showing) (?:the )?numbers$|^κρυψε (?:τους )?αριθμους$/.test(s))return {type:'numbers',op:'hide'};
+  if(/^(?:show me around (?:this|the) (?:window|app)|give me a tour of this (?:window|app)|ξεναγησε με στο παραθυρο)$/.test(s))return {type:'numbers',op:'tour'};
+  if(s==='what can i click here')return {type:'numbers',op:'show'};
+  if(/^(?:stop|end|close|hide) (?:the )?guide$|^σταματα τον οδηγο$/.test(s))return {type:'numbers',op:'hide'};
+  if(/^(?:next guide step|continue (?:the )?guide|επομενο βημα οδηγου)$/.test(s))return {type:'numbers',op:'advance'};
+  if(/^(?:previous guide step|go back one guide step|προηγουμενο βημα οδηγου)$/.test(s))return {type:'numbers',op:'previous'};
+  // Only names of controls enter the guide. It cannot run any of the steps.
+  const lesson=s.match(/^(?:show me how to|guide me through|walk me through) (print(?:ing)?|sav(?:e|ing) as|export(?:ing)?|open(?:ing)? settings)$/);
+  if(lesson){
+    const target=lesson[1].replace(/ing$/,'').replace('saving as','save as');
+    return {type:'numbers',op:'guide',query:target.endsWith('settings')?'menu to settings':'file to '+target};
+  }
+  if((m=s.match(/^(?:guide me from|walk me from) (.{1,80})$/))&&m[1].includes(' to '))return {type:'numbers',op:'guide',query:m[1]};
+  if((m=s.match(/^(?:show me |point (?:at|to) |circle |highlight )(?:the )?(?:button|icon|field|box|control|tab|menu|link)? ?(next to|beside|left of|right of|above|below|under|after|before) (?:the )?(.{1,50}?)(?: (?:button|menu|icon|tab|field|box))?$/))){
+    const w=m[1],near=/left|before/.test(w)?'left':/right|next|beside|after/.test(w)?(/^right of/.test(w)?'right':'next'):/above/.test(w)?'above':'below';
+    return {type:'numbers',op:'find',query:m[2],near};}
+  if((m=s.match(/^(?:circle|box|ring|draw (?:an? )?(?:arrow|circle|ring|box|line)(?: (?:to|around|under|at))?|put (?:a |an )?(?:ring|circle|box|arrow)(?: (?:around|on|at))?|draw (?:a )?line under|point out|point (?:at|to)|underline|cross out) (?:the )?(.{1,60}?)(?: button| menu| icon| tab)?(?: here)?$/)))return {type:'numbers',op:'find',query:m[1]};
+  if((m=s.match(/^show me where (?:the )?(.{1,50}?) (?:button|menu|icon|tab|option|link|field|setting)(?: is)?$/)))return {type:'numbers',op:'find',query:m[1]};
   // "Where's the share button?", "Show me how to share this in this app": point at it, don't click.
   const find=parseFindCommand(s);if(find)return find;
+  if((m=s.match(/^highlight (?:the )?(.{1,60})$/)))return {type:'numbers',op:'find',query:m[1]};
   if((m=s.match(/^(?:(?:click|tap|press)(?: on)?(?: number)?|number) (\d{1,2})$|^(?:πατα|πατησε) (?:τον )?(?:αριθμο )?(\d{1,2})$/)))return {type:'numbers',op:'click',number:Number(m[1]||m[2])};
   return null;
 }
@@ -136,24 +210,34 @@ function parseFindCommand(s){
 }
 function validateNumbersStep(step){
   if(!step||step.type!=='numbers')return null;
-  if(!['show','hide','click','find'].includes(step.op))throw new Error('Choose show, hide or click a number.');
+  if(!['show','hide','click','find','guide','advance','previous','tour'].includes(step.op))throw new Error('Choose show, hide or click a number.');
   const keys=Object.keys(step).filter(k=>!['type','op'].includes(k));
-  if(step.op==='find'){if(typeof step.query!=='string'||!step.query.trim()||step.query.length>80||/[\n\r<>]/.test(step.query)||keys.some(k=>k!=='query'))throw new Error('Say what you’re looking for.');return {type:'numbers',op:'find',query:step.query.trim()};}
+  if(step.op==='guide'){
+    if(keys.length!==1||keys[0]!=='query')throw new Error('Invalid guide request.');
+    require('./control-guide.cjs').labels(step.query);
+    return {type:'numbers',op:'guide',query:step.query};
+  }
+  if(step.op==='find'){if(typeof step.query!=='string'||!step.query.trim()||step.query.length>80||/[\n\r<>]/.test(step.query)||keys.some(k=>!['query','near'].includes(k))||(step.near!==undefined&&!['right','left','above','below','next'].includes(step.near)))throw new Error('Say what you’re looking for.');return {type:'numbers',op:'find',query:step.query.trim(),...(step.near?{near:step.near}:{})};}
   if(step.op==='click'){if(!Number.isInteger(step.number)||step.number<1||step.number>99||keys.some(k=>k!=='number'))throw new Error('Choose a number from 1 to 99.');return {type:'numbers',op:'click',number:step.number};}
   if(keys.length)throw new Error('Invalid request.');return {type:'numbers',op:step.op};
 }
 function validateClickStep(step){
   if(!step||step.type!=='click')return null;
   const keys=Object.keys(step).filter(k=>k!=='type');
-  if(typeof step.name!=='string'||!step.name.trim()||step.name.length>80||keys.some(k=>!['name','pick'].includes(k)))throw new Error('Say the name of the button to click.');
+  if(typeof step.name!=='string'||!step.name.trim()||step.name.length>80||keys.some(k=>!['name','pick','how'].includes(k)))throw new Error('Say the name of the button to click.');
   if(step.pick!==undefined&&!(Number.isInteger(step.pick)&&step.pick>=1&&step.pick<=9))throw new Error('Choose 1 to 9.');
-  return {type:'click',name:step.name.trim(),...(step.pick?{pick:step.pick}:{})};
+  if(step.how!==undefined&&!['right','double'].includes(step.how))throw new Error('Choose right or double click.');
+  return {type:'click',name:step.name.trim(),...(step.how?{how:step.how}:{}),...(step.pick?{pick:step.pick}:{})};
 }
 
 function validateKeyStep(step){
   if(!step||step.type!=='keys')return null;
   const keys=Object.keys(step).filter(k=>k!=='type');
   if(!Number.isInteger(step.repeat)||step.repeat<1||step.repeat>MAX_REPEAT)throw new Error(`Choose 1 to ${MAX_REPEAT} presses.`);
+  if(step.text!==undefined){
+    if(typeof step.text!=='string'||!step.text.trim()||step.text.length>MAX_TYPE||/[\u0000-\u0008\u000b-\u001f\u007f]/.test(step.text)||keys.some(k=>!['text','repeat'].includes(k))||step.repeat!==1)throw new Error('Say the words to type, up to 2,000 characters.');
+    return {type:'keys',text:step.text,repeat:1};
+  }
   if(step.scroll!==undefined){
     if(!['up','down'].includes(step.scroll)||keys.some(k=>!['scroll','repeat'].includes(k)))throw new Error('Choose to scroll up or down.');
     return {type:'keys',scroll:step.scroll,repeat:step.repeat};
@@ -167,7 +251,7 @@ function validateKeyStep(step){
 
 // The helper packet: modifiers first, then the key. Only codes from the lists above.
 function keyCodes(step){
-  const a=validateKeyStep(step);if(a.scroll)return null;
+  const a=validateKeyStep(step);if(a.scroll||a.text)return null;
   const parts=a.combo.split('+'),key=parts.pop();
   // Modifiers travel as a bitmask (1 Ctrl, 2 Shift, 4 Alt): the helper maps it to its own key codes.
   return {mods:parts.reduce((m,p)=>m|({ctrl:1,shift:2,alt:4})[p],0),key:KEYS[key]};
@@ -176,6 +260,7 @@ const pretty=combo=>combo.split('+').map(p=>({ctrl:'Ctrl',shift:'Shift',alt:'Alt
 function describeKeys(step){
   const a=validateKeyStep(step);
   if(a.scroll)return `Scroll ${a.scroll}`;
+  if(a.text)return `Type “${a.text.length>40?a.text.slice(0,39)+'…':a.text}”`;
   return `Press ${pretty(a.combo)}${a.repeat>1?` ${a.repeat} times`:''}`;
 }
 
@@ -198,4 +283,4 @@ function rankControls(items,query,max=3){
   });
   return scored.sort((a,b)=>b.score-a.score||a.index-b.index).slice(0,max).map(s=>s.item);
 }
-module.exports={rankControls,parseFindCommand,parseNumbersCommand,validateNumbersStep,parseClickCommand,validateClickStep,parseKeyCommand,validateKeyStep,keyCodes,describeKeys,KEYS,MODIFIERS,MAX_REPEAT};
+module.exports={parseTypeCommand,MAX_TYPE,rankControls,parseFindCommand,parseNumbersCommand,validateNumbersStep,parseClickCommand,validateClickStep,parseKeyCommand,validateKeyStep,keyCodes,describeKeys,KEYS,MODIFIERS,MAX_REPEAT};

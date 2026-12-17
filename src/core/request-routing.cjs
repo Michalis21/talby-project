@@ -4,6 +4,7 @@ const {parseIntent,resolveSpotifyFollowup,isSelfCorrected}=require('./intent.cjs
 const {resolveSearchFollowup}=require('./search-open.cjs');
 const {inspectLocalPlan,analyticsWorkflowGap}=require('./plans.cjs');
 const {actionContract,validateAction}=require('./action-registry.cjs');
+const {fixTypos}=require('./typo-fix.cjs');
 const {explicitAction,normalizeRequest,textRequirements,writingRequest}=require('./command-request.cjs');const {fromGreeklish}=require('./greeklish.cjs');
 const {calculationRequest}=require('./calculator.cjs');
 const {quickAnswer}=require('./quick-answers.cjs');
@@ -60,12 +61,107 @@ function musicSearch(text){
   return {type:'clarify',message:'Which player should I use? Say “Spotify” or “YouTube”.',clarification:{kind:'player',slots:{request:('Play '+query).slice(0,300)}}};
 }
 
-function interpretRequest(text,{messages=[],now=Date.now(),pending=false,preparedPlan,readClipboard}={}){
+const STOP=new Set('the a an to of on in my me for and or please can you i it is this that with at from do some'.split(' '));
+function nearestCommands(clean,limit=2){
+  const words=String(clean||'').toLowerCase().match(/[a-z]{4,}/g)?.filter(w=>!STOP.has(w))||[];
+  if(!words.length)return [];
+  let list;try{list=require('../ui/commands.json');}catch{return [];}
+  return list.map(c=>{const hay=new Set(((c.title+' '+c.example).toLowerCase().match(/[a-z]{3,}/g)||[]).filter(w=>!STOP.has(w)));
+      const score=words.reduce((n,w)=>n+(hay.has(w)||w.length>=5&&[...hay].some(h=>h.length>=5&&(h.startsWith(w.slice(0,5))))?1:0),0);return {example:c.example,score};})
+    .filter(c=>c.score>=2||c.score===1&&words.length===1).sort((a,b)=>b.score-a.score).slice(0,limit).map(c=>c.example);
+}
+
+// "email anna about lunch" / "send a message to george on whatsapp saying hi" become a drafting question for the AI.
+function messageDraft(clean){
+  const t=String(clean||'').trim().replace(/[.!?]+$/,'');
+  const via='(?:e-?mail|mail|text|sms|message|msg|whats ?app|telegram|messenger|dm)';
+  let m=new RegExp('^(?:please )?(?:send|write|compose|shoot)(?: an?)?(?: quick| short)? '+via+'(?: message)? to ([a-z][a-z .\'-]{0,30}?)(?: (?:on|via|through|in) (whats ?app|telegram|messenger|e-?mail|sms))?(?: (?:about|saying|that says|that|to say|telling (?:him|her|them))\\s*(.+))?$','i').exec(t);
+  let channel=m&&(m[2]||t.match(new RegExp('\\b'+via+'\\b','i'))[0]),who=m&&m[1],body=m&&m[3];
+  if(!m){
+    m=/^(?:please )?(e-?mail|mail|text|whats ?app|telegram|message|dm) (my (?:landlord|boss|mom|mum|dad|mother|father|wife|husband|friend|teacher|manager|team|sister|brother|partner|doctor|colleague|client|girlfriend|boyfriend|son|daughter)|[a-z][a-z'-]{1,20})(?: (?:on (whats ?app|telegram|messenger))?)?(?:\s*(?:about|saying|that|to say|:)?\s+(.+))?$/i.exec(t);
+    if(!m||/^(?:me|my|us|them|him|her|it|this|that|the|a|an|everyone|all)$/i.test(m[2]))return null;
+    channel=m[3]||m[1];who=m[2];body=m[4];
+  }
+  const kind=/mail/i.test(channel)?'email':'short message';
+  if(!body||!body.trim())return {type:'clarify',message:`What should the ${kind} to ${who.trim()} say? Tell me in a few words, like “${kind==='email'?'Email':'Text'} ${who.trim()} that I’m running late”. I’ll write it and you send it. Talby never sends messages for you.`,clarification:{kind:'command'}};
+  const prompt=`Write ${kind==='email'?'an email':'a short message'} to ${who.trim()}: ${body.trim()}. Keep it brief, friendly and ready to send. Reply with only the ${kind} text.`;
+  return {type:'ai',text:prompt,fromWrite:true,draftOf:kind};
+}
+
+// "Could you please open Notepad for me?" -> "open Notepad". Only used as a retry when the request as written was not understood.
+function stripPolite(text){
+  let t=String(text||'').trim();
+  for(let i=0;i<3;i++){
+    const before=t;
+    t=t.replace(/^(?:hey |hi |ok |okay )?(?:talby[,:]?\s+)?(?:(?:can|could|would|will) you(?: (?:please|maybe|possibly|just|kindly|quickly))*|(?:yo|um|uh|so|well|okay so)|please|maybe|kindly|i(?:'d| would) like you to|i want you to|i need you to|go ahead and|just)[,\s]+/i,'')
+      .replace(/[\s,]*(?:please|pls|plz|thanks|thank you|for me|if you can|if you don'?t mind|right now|now)?[\s.!?]*$/i,'').trim();
+    if(t===before)break;
+  }
+  return t.length>=2&&t.length<=200?t:'';
+}
+
+function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,preparedPlan,readClipboard}={}){
   if(preparedPlan)return {type:'plan',steps:preparedPlan.map(validateAction)};
   // "No, I meant Discord" re-reads the previous request with the correction.
   const previous=[...messages].reverse().find(m=>m?.role==='user'&&typeof m.text==='string');
   if(previous&&parseCorrection(text)){const fixed=correctRequest(text,previous.text,parseIntent,{isAction:i=>i&&!['ai','clarify','cancel','help','preference','calculation','blocked','plan','listen'].includes(i.type)});if(fixed)return fixed.intent;}
   let intent=parseIntent(text);
+  // "Restart Chrome": close it, then open it again (a plain two-step plan, no new permissions).
+  if(intent.type==='ai'){
+    const again=/^(?:please )?(?:restart|relaunch|reopen|refresh)(?: the)? ([a-z0-9][a-z0-9 .+-]{1,30}?)(?: app)?[.!]?$/i.exec(text.trim());
+    if(again&&!/^(?:computer|pc|laptop|windows|machine|page|tab|it|this|that)$/i.test(again[1])){
+      const re=interpretRequest('close '+again[1]+' then open '+again[1],{now});
+      if(re?.type==='plan'&&re.steps.length===2&&re.steps[0].type==='window'&&re.steps[1].type==='app')return re;
+    }
+  }
+  // "Next window" is not a music command: Alt+Tab is never pressed for you, so name the app instead.
+  if(/^(?:please )?(?:next|previous|other|switch|change)(?: the)? window$|^switch windows$|^alt tab$/i.test(text.trim().replace(/[.!?]+$/,'')))
+    return {type:'clarify',message:'Which window? Say “Switch to Chrome” or “Switch to Notepad”. I never press Alt+Tab for you, so nothing jumps to the wrong place.',clarification:{kind:'command'}};
+  // "Type my name in the first field" is not text to type: Talby types exactly what follows, after you click the field.
+  if(/^(?:please )?(?:type|write|enter|fill in|put)\b.{1,80}\b(?:in|into|on) (?:the |this |that )?(?:first |second |next |last |search |name |email |password )?(?:field|box|form|input|textbox|text box)$/i.test(text.trim().replace(/[.!?]+$/,'')))
+    return {type:'clarify',message:'I type exactly the words you say. Click the field first, like “Click the search box”, then say “Type” and the words.',clarification:{kind:'command'}};
+  if(/^(?:please )?(?:delete|remove|erase) (?:my |the )?(?:last|latest|newest|most recent) note$/i.test(text.trim().replace(/[.!?]+$/,'')))
+    return {type:'clarify',message:'I don’t delete notes for you, so nothing is lost by mistake. Say “Open my notes” and remove the line yourself.',clarification:{kind:'command'}};
+  {const rm=/^(?:please )?(?:remove|delete|take) (.{2,60}?) (?:from|off) (?:my |the )?(?:to ?do |todo |task |shopping |grocery )?list$/i.exec(text.trim().replace(/[.!?]+$/,''));
+   if(rm)return {type:'clarify',message:`I can tick it off instead: say “Mark ${rm[1].trim()} as done”. I don’t delete list items, so nothing disappears by mistake.`,clarification:{kind:'command'}};}
+  if(/^(?:please )?(?:clear|empty|wipe|delete|erase) (?:my |the )?(?:to ?do |todo |task |shopping |grocery )?list$/i.test(text.trim().replace(/[.!?]+$/,'')))
+    return {type:'clarify',message:'I don’t wipe a list in one go, so nothing is lost by mistake. Say “Mark milk as done” for one item, or open the list to clear it yourself.',clarification:{kind:'command'}};
+  // Explorer's sort order is a view setting Talby does not drive: open the folder and say how.
+  {const so=/^(?:please )?(?:sort|order|arrange) (?:my |the )?(downloads|documents|desktop|pictures|files)(?: folder)? by (date|name|size)$/i.exec(text.trim().replace(/[.!?]+$/,''));
+   if(so)return {type:'clarify',message:`I don’t change how File Explorer sorts. Say “Open my ${so[1].toLowerCase()==='files'?'documents':so[1].toLowerCase()}”, then click the ${so[2].toLowerCase()==='date'?'Date modified':so[2][0].toUpperCase()+so[2].slice(1).toLowerCase()} column header. Click it again to flip the order.`,clarification:{kind:'command'}};}
+  if(/^(?:please )?(?:start |set |make )?(?:an? |my )?(?:egg|boiled egg) timer$/i.test(text.trim().replace(/[.!?]+$/,'')))
+    return {type:'clarify',message:'How runny? Say “Set a timer for 6 minutes” for a soft yolk, 9 for firm, or 11 for hard.',clarification:{kind:'timer'}};
+  {const mm=/^(?:please )?remind me (?:to |about )(.+?) every (\d{1,3}|half an?|a few) ?(?:minutes?|mins?)$/i.exec(text.trim().replace(/[.!?]+$/,''))||/^(?:please )?(?:every|each) (\d{1,3}) ?(?:minutes?|mins?),? remind me (?:to |about )(.+)$/i.exec(text.trim().replace(/[.!?]+$/,''));
+   if(mm)return {type:'clarify',message:'Repeating reminders ring every hour or more, between 08:00 and 22:00, so they never nag. Say “Remind me to '+(/^\d/.test(mm[1])?mm[2]:mm[1]).replace(/[“”"]/g,'').slice(0,60)+' every hour” for the closest, or “Set a timer for '+((/^\d/.test(mm[2])?mm[2]:/^\d/.test(mm[1])?mm[1]:'30'))+' minutes” for a single nudge.',clarification:{kind:'command'}};}
+  {const about=require('./about-talby.cjs').parseAbout(text);
+   if(about){let version='';try{version=require('../../package.json').version||'';}catch{}return {type:'clarify',message:require('./about-talby.cjs').aboutAnswer(about,{version}),clarification:{kind:'command'}};}}
+  // Calendar changes: Talby reads the calendar and adds events, it does not edit or cancel existing ones.
+  if(/^(?:please )?(?:cancel|move|reschedule|postpone|delete|remove|change|push back) (?:my |the |that |this )?(?:\S+ ){0,3}?(?:meeting|appointment|event|call)s?(?: (?:to|until|for|on|at|from) .{1,30}| (?:today|tomorrow|tonight))?$/i.test(text.trim().replace(/[.!?]+$/,'')))
+    return {type:'clarify',message:'I can read your calendar and add events, but I can’t change or cancel one yet, so nothing moves by mistake. Say “What’s on my calendar” to see it, then change it in your calendar app.',clarification:{kind:'command'}};
+  // Position words other than a number ("the last link") would be searched on screen as the word "last": say what works instead.
+  if(/^(?:please )?(?:click|press|tap|open) (?:on )?(?:the )?(?:last|bottom|top|middle|first) (?:link|button|tab|item|option|icon)$/i.test(text.trim().replace(/[.!?]+$/,''))&&intent.type==='click'&&intent.name==='last')
+    return {type:'clarify',message:'I find things by the words on them. Say “Click” and the words you can see, like “Click Pricing”. “Click the second button” works too.',clarification:{kind:'command'}};
+  // Filling in personal details is never guessed: Talby only types words you say.
+  if(/^(?:please )?(?:fill (?:in|out)|enter|complete) (?:my |the )?(?:email|e-mail|name|address|phone(?: number)?|password|card(?: number| details)?|details|form)(?: for me)?$/i.test(text.trim().replace(/[.!?]+$/,'')))
+    return {type:'clarify',message:'I don’t fill in personal details by myself. Click the field first, like “Click the email box”, then say “Type” and the words.',clarification:{kind:'command'}};
+  // “Open the other one” has no earlier choice to point at: say so instead of launching an app called “other one”.
+  if(/^(?:please )?(?:open|launch|start|switch to|go to) (?:the )?(?:other|another|different|same|previous|last) one$/i.test(text.trim().replace(/[.!?]+$/,'')))
+    return {type:'clarify',message:'Tell me the name, like “Open Chrome” or “Switch to Notepad”. Say “What’s open?” to see your windows.',clarification:{kind:'command'}};
+  // "Select all and copy" / "copy everything": two shortcuts in the app in front.
+  if(/^(?:please )?(?:select (?:all|everything)(?: (?:and|then) copy(?: it| that| all)?)?|copy (?:all|everything)(?: on (?:this|the) page)?)$/i.test(text.trim().replace(/[.!?]+$/,''))&&/copy|everything|all and/i.test(text)&&!/^(?:please )?select (?:all|everything)$/i.test(text.trim().replace(/[.!?]+$/,'')))
+    return {type:'plan',steps:[{type:'keys',combo:'ctrl+a',repeat:1},{type:'keys',combo:'ctrl+c',repeat:1}]};
+  // "Copy the URL": select the address bar, then copy it. Two shortcuts in the browser in front.
+  if(/^(?:please )?copy (?:the |this |current )?(?:page |web ?site )?(?:url|link|address)(?: of this page| to (?:the )?clipboard)?$/i.test(text.trim().replace(/[.!?]+$/,'')))
+    return {type:'plan',steps:[{type:'keys',combo:'ctrl+l',repeat:1},{type:'keys',combo:'ctrl+c',repeat:1}]};
+  // Deleting is never done silently, and there is no undo for a bin that is emptied: point to the safe path.
+  {const d=/^(?:please )?(?:delete|remove|erase|trash)\s+(?:the |my )?(?:(?:file|folder|document)s? (?:named |called )?|(?:file|folder)\s+)?(?:named |called )?(.{2,60})$/i.exec(text.trim().replace(/[.!?]+$/,''));const fileish=d&&(/^(?:please )?(?:delete|remove|erase|trash)\s+(?:the |my )?(?:files?|folders?|documents?)\b|\b(?:named|called)\b|\.[a-z0-9]{2,4}$/i.test(text.trim().replace(/[.!?]+$/,'')));
+   if(fileish&&!/\b(?:tab|window|app|everything|all|history|cookies|cache|text|that|this|it|word|line|sentence|reminder|alarm|timer|note|task|event|meeting)\b/i.test(d[1]))
+    return {type:'clarify',message:`I don’t delete files for you, so nothing disappears by mistake. I can find it so you can press Delete yourself: say “Find files named ${d[1].trim()}”.`,clarification:{kind:'command'}};}
+  if(/^(?:please )?(?:mute|unmute) (?:this|the|my|that) (?:tab|site|page|video)$/i.test(text.trim().replace(/[.!?]+$/,'')))
+    return {type:'clarify',message:'Chrome has no keyboard shortcut for muting one tab. Right-click the tab and choose “Mute site”. To silence everything, say “Mute”.',clarification:{kind:'command'}};
+  // Moving a window between monitors is a Windows shortcut Talby does not press for you: say so, and teach it.
+  if(/^(?:please )?(?:move|send|put|throw|push|shift)\s+(?:this|it|that|\S+)(?:\s+window)?\s+(?:to|onto|on)\s+(?:my |the )?(?:other|second|2nd|next|left|right|external|another|primary|main|first)\s+(?:monitor|screen|display)$/i.test(text.trim().replace(/[.!?]+$/,'')))
+    return {type:'clarify',message:'I don’t move windows between screens yet. Windows does it in one move: click the window, then press Win + Shift + Left or Right arrow. I can also snap it to a side of this screen: say “Snap this window to the left”.',clarification:{kind:'command'}};
   // Music transport goes to Spotify right after Spotify was opened, otherwise to the active media session.
   if(intent.type==='media'){const spotify=resolveSpotifyFollowup(text,messages,now);if(spotify)return spotify;}
   // “Open the first result” right after a search opens that search’s top result.
@@ -86,6 +182,10 @@ function interpretRequest(text,{messages=[],now=Date.now(),pending=false,prepare
     const spoken=normalizeRequest(text);
     const calculation=calculationRequest(text)||quickAnswer(text,{now:new Date(now)})||(spoken!==text.trim()?calculationRequest(spoken)||quickAnswer(spoken,{now:new Date(now)}):null);
     if(calculation)return calculation;
+    // Politeness and punctuation around a command ("snap this window left please", "organize my desktop?"): read the plain request.
+    {const plain=stripPolite(text);if(plain&&plain!==text.trim()){const again=interpretRequest(plain,{now,messages,pending,readClipboard});if(again&&!['ai','blocked'].includes(again.type))return again;}}
+    // Typed typos ("opne chrome", "set a timmer"): accepted only when the corrected words become a real local action.
+    {const fixed=fixTypos(text);if(fixed){const again=interpretRequest(fixed,{now});if(again&&!['ai','blocked','clarify','plan'].includes(again.type))return again;}}
     // Greeklish ("anoixe to spotify"): re-read in Greek, keeping only a real local action.
     const greek=fromGreeklish(text);
     if(greek){const again=interpretRequest(greek,{now});if(again&&!['ai','blocked','clarify'].includes(again.type))return again;}
@@ -94,15 +194,20 @@ function interpretRequest(text,{messages=[],now=Date.now(),pending=false,prepare
   if(gap&&['ai','clarify'].includes(intent.type))return blocked('integration-unavailable',gap);
   // "Open Spotify, no, Chrome" is one corrected request, never a two-step plan.
   if(isSelfCorrected(intent))return intent;
+  // "Tell me when this says Done, then set a timer" is one watch with a follow-up, not a two-step plan.
+  if(intent.type==='help'&&intent.topic==='screen-watch')return intent;
   const compound=inspectLocalPlan(text,intent);
   // Shutting down, restarting or sleeping ends everything else, so it is only ever asked for on its own.
   if(compound?.steps?.some(step=>step.type==='power'))return blocked('power-in-plan','Ask for shut down, restart or sleep on its own, after the other steps. No steps ran.');
   if(compound?.steps)return {type:'plan',steps:compound.steps};
   if(compound?.reason==='share-browser-after-handoff')return blocked('incomplete-workflow',
     'A browser handoff cannot choose a shared Chrome tab. Open the page, share or select it in Talby, then ask me to read or use that tab. No steps ran.');
+  if(compound?.reason==='interactive-guide')return blocked('incomplete-workflow',
+    'Ask for the guide on its own. You control each step. No actions ran.');
   if(compound?.failedStep)return blocked('incomplete-workflow',
     'Step '+compound.failedStep+' needs a supported action or more detail. No steps ran. Use Explore commands to check what Talby can do.');
   if(intent.type==='search'&&!intent.site){const music=musicSearch(text);if(music)return music;}
+  if(intent.type==='blocked'){const fixed=fixTypos(text);if(fixed){const again=interpretRequest(fixed,{now});if(again&&!['ai','blocked','clarify','plan'].includes(again.type))return again;}}
   if(intent.type!=='ai')return intent;
   const technical=textRequirements(text);
   if(technical.quality==='high')return intent;
@@ -129,8 +234,46 @@ function interpretRequest(text,{messages=[],now=Date.now(),pending=false,prepare
   const missing=connectorGap(clean);if(missing)return blocked('integration-unavailable',missing);
   // Writing requests are questions for the AI: it drafts the text in the chat. Talby never sends it.
   if(writingRequest(text))return intent;
-  if(explicitAction(text))return blocked('unsupported-action','That action is not connected to a Talby tool. Open Explore commands for the actions available on this PC.');
+  {const fixed=fixTypos(text);if(fixed){const again=interpretRequest(fixed,{now});if(again&&!['ai','blocked','clarify','plan'].includes(again.type))return again;}}
+  // "email anna about lunch", "WhatsApp george hi": Talby never sends for you; it drafts the words and you send them.
+  const message=messageDraft(clean);if(message)return message;
+  // "install vlc": the Microsoft Store search, where install is one click you make yourself.
+  const install=/^(?:please )?(?:install|download|get me)(?: the)? ([a-z0-9][a-z0-9 .+-]{0,40}?)(?: app| for me| on my (?:pc|computer))?[.!]?$/i.exec(clean);
+  if(install&&!/^(?:it|that|this|them|something|an? .+|(?:this|that|the|my) (?:file|page|image|picture|photo|video|pdf|document|link)s?|windows updates?|updates?)$/i.test(install[1])){
+    const url='https://apps.microsoft.com/search?query='+encodeURIComponent(install[1].trim().toLowerCase());
+    try{return validateAction({type:'address',host:'apps.microsoft.com',url});}catch{/* fall through */}
+  }
+  if(explicitAction(text)){
+    // Never a dead end (CAT-A268): the refusal names the closest things Talby can do right now.
+    // A web search always works, so it is always one of the options.
+    const close=[...nearestCommands(clean),...(clean.length>=4&&clean.length<=80?['Search the web for '+clean.replace(/[.!?]+$/,'')]:[])].slice(0,3);
+    return blocked('unsupported-action','That action is not connected to a Talby tool yet.'+(close.length?' Closest things I can do: '+close.map(c=>'“'+c+'”').join(' or ')+'.':' Open Explore commands for the actions available on this PC.'));
+  }
   return intent;
+}
+
+// A trailing "please", "thanks" or "?" is not part of a name or target: "switch to Word please" is "switch to Word",
+// "rename a.txt to b.txt?" is not a file called "b.txt?". A question stays a question for the AI, with its original words.
+function interpretRequest(text,options={}){
+  // Speech recognition and fast typing drop the apostrophe: "whats on my clipboard" means "what's on my clipboard".
+  if(typeof text==='string')text=text.replace(/^(\s*(?:(?:hey |ok |okay )?talby[,:]?\s+)?)whats\b/i,"$1what's");
+  if(typeof text==='string')text=require('./number-words.cjs').wordsToDigits(text);
+  // "Apps and features" is one Settings page, so "and" must not split it into two apps.
+  if(typeof text==='string')text=text.replace(/\b(?:apps|programs) (?:and|&) features\b/ig,'apps settings');
+  // "Open reddit in a new tab": a site always opens as a tab in the browser; "open my latest screenshot" is the newest picture, not an app.
+  if(typeof text==='string'){
+    text=text.replace(/^(\s*(?:(?:hey |ok |okay )?talby[,:]?\s+)?(?:please\s+)?(?:open|go to|visit|launch|load)\s+)(.{2,60}?)\s+in\s+(?:a\s+|the\s+)?(?:new|another|separate)\s+(?:tab|window)\s*[.!?]*$/i,'$1$2');
+    text=text.replace(/^(\s*(?:(?:hey |ok |okay )?talby[,:]?\s+)?(?:please\s+)?)(?:open|show|show me|pull up)\s+(?:me\s+)?(?:the\s+|my\s+)?(?:last|latest|newest|most recent)\s+screenshot\s*[.!?]*$/i,'$1open the newest picture');
+  }
+  // Words to be typed keep their ending: "type dear sir new line thank you" types "thank you" too.
+  if(typeof text==='string'&&!options.preparedPlan&&!/^\s*(?:(?:hey |ok |okay )?talby[,:]?\s+)?(?:please\s+)?(?:type|write|dictate|enter)\b/i.test(text)){
+    const tail=/[\s,]*(?:please|pls|plz|thanks|thank you)?[\s.!?]*$/i.exec(text);
+    if(tail&&tail[0].trim()&&/[?!]|please|pls|plz|thanks|thank you/i.test(tail[0])){
+      const bare=text.slice(0,tail.index).trim();
+      if(bare.length>=2){const inner=interpretRequestCore(bare,options);if(inner.type!=='ai')return inner;}
+    }
+  }
+  return interpretRequestCore(text,options);
 }
 
 // Local text input is capped at 8 KB of question and history; longer requests suit cloud.

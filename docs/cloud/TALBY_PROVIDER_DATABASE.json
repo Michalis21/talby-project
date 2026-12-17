@@ -1,0 +1,150 @@
+{
+ "schema": 1,
+ "verifiedOn": "2026-12-15",
+ "note": "Only facts read from official pages on the verified date. null = not published or not verified. Prices for models in the app catalog live in server/model-registry.json.",
+ "classes": [
+  "official",
+  "measured",
+  "third-party",
+  "estimated",
+  "unknown"
+ ],
+ "providers": [
+  {
+   "provider": "Groq",
+   "model": "openai/gpt-oss-120b",
+   "access": "API (OpenAI-compatible)",
+   "free": {
+    "rpm": 10,
+    "rpd": 100,
+    "tpm": 8000,
+    "tpd": 200000,
+    "scope": "organization",
+    "class": "official",
+    "source": "https://console.groq.com/docs/rate-limits",
+    "commercialUse": null,
+    "trainingPolicyFreePlan": "not stated"
+   },
+   "paid": {
+    "inputUsdPerM": 0.15,
+    "outputUsdPerM": 0.6,
+    "class": "official",
+    "source": "https://console.groq.com/docs/models"
+   },
+   "context": 131072,
+   "greek": null,
+   "latencyMs": null,
+   "quality": null,
+   "reliability": null,
+   "note": "Free plan limits fell from 30 rpm/1,000 rpd (our 28 Nov record) to 10/100."
+  },
+  {
+   "provider": "Cerebras",
+   "model": "gpt-oss-120b",
+   "access": "API (OpenAI-compatible)",
+   "free": {
+    "rpm": 5,
+    "inputTpm": 30000,
+    "totalTpm": 90000,
+    "tpd": 1000000,
+    "context": 65000,
+    "tier": "Free Trial",
+    "class": "official",
+    "source": "https://inference-docs.cerebras.ai/models/openai-oss",
+    "commercialUse": null
+   },
+   "paid": {
+    "inputUsdPerM": 0.35,
+    "outputUsdPerM": 0.75,
+    "rpm": 1000,
+    "inputTpm": 500000,
+    "totalTpm": 1500000,
+    "tpd": null,
+    "context": 131000,
+    "maxOutput": 40000,
+    "class": "official",
+    "source": "https://inference-docs.cerebras.ai/models/openai-oss"
+   },
+   "speed": "~3000 tokens/s (vendor)",
+   "greek": null,
+   "quality": null
+  },
+  {
+   "provider": "Google Gemini API",
+   "model": "gemini-3.x flash family",
+   "access": "API",
+   "free": {
+    "rpm": null,
+    "rpd": null,
+    "note": "The public rate-limits page no longer lists free-tier numbers for text models; they are shown only in the signed-in AI Studio page. Free tier has regional restrictions (EEA, UK, Switzerland) and may use prompts to improve products; RPD resets at midnight Pacific.",
+    "class": "official (partial)",
+    "source": "https://ai.google.dev/gemini-api/docs/rate-limits"
+   },
+   "paid": {
+    "note": "see server/model-registry.json"
+   },
+   "commercialUse": "unclear for free tier"
+  },
+  {
+   "provider": "OpenRouter",
+   "model": "any :free variant",
+   "access": "API",
+   "free": {
+    "rpm": 20,
+    "rpd": 50,
+    "rpdAfter10UsdCredits": 1000,
+    "class": "official",
+    "source": "https://openrouter.ai/docs/api_reference/limits",
+    "commercialUse": "free models are described by OpenRouter as usually not suitable for production"
+   }
+  },
+  {
+   "provider": "Cloudflare Workers AI",
+   "model": "various",
+   "access": "API / Workers",
+   "free": {
+    "neuronsPerDay": 10000,
+    "class": "official",
+    "source": "https://developers.cloudflare.com/workers-ai/platform/pricing/",
+    "note": "Select models need the Workers Paid plan ($5/month) since 28 Jul 2026; neurons per request depend on the model and were not measured."
+   },
+   "paid": {
+    "usdPer1000Neurons": 0.011
+   }
+  },
+  {
+   "provider": "Mistral",
+   "model": "mistral-small-2603",
+   "access": "API",
+   "free": {
+    "note": "Free mode includes only Vibe usage per the subscription page; API free tier limits not verified.",
+    "class": "official (partial)",
+    "source": "https://docs.mistral.ai/admin/billing-usage/subscriptions"
+   }
+  },
+  {
+   "provider": "Anthropic",
+   "model": "claude-haiku-5-5 / claude-sonnet-5-5",
+   "access": "API",
+   "free": null,
+   "paid": {
+    "haikuInOutUsdPerM": [
+     0.1,
+     0.5
+    ],
+    "sonnetInOutUsdPerM": [
+     2,
+     10
+    ],
+    "class": "official (catalog 28 Nov, not re-read 15 Dec)",
+    "source": "https://platform.claude.com/docs/en/about-claude/pricing"
+   }
+  },
+  {
+   "provider": "Together AI, Fireworks, DeepInfra, NVIDIA NIM, SambaNova, Hugging Face",
+   "access": "API",
+   "status": "not researched this round",
+   "free": null
+  }
+ ]
+}

@@ -38,7 +38,7 @@ test('the catalog is versioned, tiered and never enables a model by itself',()=>
 });
 
 test('a catalog reference becomes a strict, verified route; unverified limits are refused',()=>{
-  const now=Date.parse('2026-11-28T12:00:00Z');
+  const now=Date.parse('2026-12-15T12:00:00Z');
   const [haiku]=validateRoutes(resolveRoutes([HAIKU]),{strict:true,now});
   assert.equal(haiku.inputUsdPerMillion,0.1);assert.equal(haiku.reasoningTier,'standard');assert.deepEqual(haiku.effortLevels,['low','medium','high']);
   const unknownOutput={...catalog,models:catalog.models.map(m=>m.model==='grok-4.7'?{...m,maxOutput:null}:m)};

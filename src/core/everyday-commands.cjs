@@ -23,7 +23,8 @@ function parseClock(text){
   const am=/am|πμ/.test(ampm)||/morning|πρωι/.test(part);
   if((pm||am)&&(hour<1||hour>12))return null;
   if(pm&&hour<12)hour+=12;if(am&&hour===12)hour=0;
-  return {hour,minute,fixed:pm||am||hour>12||hour===0||m[2]!==undefined&&hour>=13};
+  // A leading zero ("09:50", "07:30") is how a 24-hour clock is written, so it is never moved to the evening.
+  return {hour,minute,fixed:pm||am||hour>12||hour===0||m[2]!==undefined&&hour>=13||/^0\d$/.test(m[1])};
 }
 // Seconds from now until the next occurrence. A bare "6" means whichever of
 // 06:00 and 18:00 comes first.
@@ -133,12 +134,17 @@ function durationSeconds(text){
 // "help me focus on this assignment for 40 minutes", "start a pomodoro".
 function parseFocus(s){
   const greek=/[Ͱ-Ͽ]/.test(s);
-  let m=s.match(/^(?:start|begin|set|run)(?: me)?(?: a| an| my)?(?: (\d+(?:[.,]\d+)?)(?:-| )?(minutes?|mins?|min|hours?|hour))? (?:focus|pomodoro|deep work|study)(?: session| timer| block)?(?: (?:for|of) ([^]+?))?(?: (?:on|for) ([^]+))?$/);
+  if(/^(?:(?:a|my|the) )?(?:pomodoro|pomodoro timer)$/.test(s))return {type:'timer',seconds:1500,label:'Focus session'};
+  let m=s.match(/^(?:start|begin|set|run)(?: me)?(?: a| an| my)?(?: (\d+(?:[.,]\d+)?)(?:-| )?(minutes?|mins?|min|hours?|hour))? (?:focus|pomodoro|deep work|study)(?: session| timer| block| mode)?(?: (?:for|of) ([^]+?))?(?: (?:on|for) ([^]+))?$/);
   if(m){
     const seconds=m[1]?durationSeconds(m[1]+' '+m[2]):m[3]&&durationSeconds(m[3])?durationSeconds(m[3]):25*60;
     const topic=(m[4]||(m[3]&&!durationSeconds(m[3])?m[3]:'')).trim();
     return seconds?{type:'timer',seconds,label:('Focus session'+(topic?': '+topic:'')).slice(0,240)}:null;
   }
+  m=s.match(/^(?:focus|study|deep work)(?: timer| session| block) (?:for )?(\d+(?:[.,]\d+)? ?(?:minutes?|mins?|min|hours?|hour))$/);
+  if(m){const seconds=durationSeconds(m[1]);if(seconds)return {type:'timer',seconds,label:'Focus session'};}
+  m=s.match(/^snooze(?: (?:it|the alarm|the timer|that))?(?: for)? (\d+(?:[.,]\d+)? ?(?:minutes?|mins?|min|hours?|hour|seconds?|secs?))$/);
+  if(m){const seconds=durationSeconds(m[1]);if(seconds)return {type:'timer',seconds,label:'Snooze'};}
   // "Focus for 25 minutes", "Focus mode for an hour", "Study time for 45 minutes".
   m=s.match(/^(?:focus|deep work|study)(?: mode| time| session| block)? for (.+)$/);
   if(m){const seconds=durationSeconds(m[1]);if(seconds)return {type:'timer',seconds,label:'Focus session'};}
@@ -164,7 +170,7 @@ function parseMultipleTimers(s){
 
 const STOPWATCH_OPS=Object.freeze(['start','stop','reset','status','lap']);
 function parseStopwatch(s){
-  if(/^(?:start|begin|run)(?: a| the| my)? stopwatch$|^(?:ξεκινα|βαλε)(?: ενα| το)? χρονομετρο αντιστροφης$|^(?:ξεκινα|βαλε) (?:το |ενα )?(?:χρονομετρο μετρησης|stopwatch)$/.test(s))return {type:'stopwatch',op:'start'};
+  if(/^(?:start|begin|run|set|set up|open)(?: a| the| my)? stopwatch$|^(?:ξεκινα|βαλε)(?: ενα| το)? χρονομετρο αντιστροφης$|^(?:ξεκινα|βαλε) (?:το |ενα )?(?:χρονομετρο μετρησης|stopwatch)$/.test(s))return {type:'stopwatch',op:'start'};
   if(/^(?:stop|pause|end)(?: the| my)? stopwatch$|^σταματα το stopwatch$/.test(s))return {type:'stopwatch',op:'stop'};
   if(/^(?:reset|clear)(?: the| my)? stopwatch$/.test(s))return {type:'stopwatch',op:'reset'};
   if(/^(?:lap|split|mark a lap)$|^(?:add a |record a )?lap(?: on the stopwatch)?$/.test(s))return {type:'stopwatch',op:'lap'};

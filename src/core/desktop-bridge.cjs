@@ -94,7 +94,29 @@ class DesktopBridge extends EventEmitter {
     if(!text(data?.clicked,120))throw new Error('Windows did not confirm the click.');
     return {window,clicked:data.clicked,kind:text(data.kind,40)?data.kind:'Control',verified:data.verified===true,...(typeof data.state==='string'?{state:data.state.slice(0,20)}:{})};
   }
+  // The window in front, as the window helper describes it (frame bounds in physical pixels).
+  async foregroundWindow({signal}={}){const data=await this.#call({action:'foreground'},{signal});return cleanWindow(data?.window);}
+  // A click at a screen point found by reading the window (click-by-sight.cjs). The helper re-checks the window.
+  async clickPoint({x,y,handle,how},{talbyPid,signal}={}){
+    if(![x,y].every(Number.isSafeInteger)||typeof handle!=='string'||!/^[0-9A-F]{1,16}$/i.test(handle))throw Object.assign(new Error('Invalid point to click.'),{notStarted:true});
+    const data=await this.#call({action:'click-point',x,y,handle,...(how==='right'||how==='double'?{how}:{}),...(talbyPid?{talbyPid}:{})},{signal,mutating:true});
+    if(data?.clicked!==true)throw new Error('Windows did not confirm the click.');
+    return {window:cleanWindow(data?.window)};
+  }
   // "Show numbers": clickable controls of the app in front with their screen rectangles (physical pixels).
+  async foregroundMatches(target,{signal}={}){
+    const data=await this.#call({action:'foreground'},{signal});
+    return require('./control-guide.cjs').aligned(target,cleanWindow(data?.window));
+  }
+  async locateGuide(target,item,{signal,current=()=>true}={}){
+    if(!item.ref||!await this.foregroundMatches(target,{signal}))return null;
+    if(!current())return null;
+    const front=await this.listFront({talbyPid:process.pid,signal});
+    if(!require('./control-guide.cjs').aligned(target,front.window))return null;
+    const matches=front.items.filter(candidate=>candidate.ref===item.ref);
+    if(matches.length!==1||matches[0].name!==item.name||matches[0].kind!==item.kind)return null;
+    return matches[0].bounds;
+  }
   async listFront({talbyPid,signal}={}){
     const data=await this.#call({action:'list-front',...(talbyPid?{talbyPid}:{})},{signal});const window=cleanWindow(data?.window);
     const items=(Array.isArray(data?.items)?data.items:[]).slice(0,99).filter(i=>text(i?.ref,200)&&/^-?\d{1,10}(?:\.-?\d{1,10}){0,15}$/.test(i.ref)).map(i=>{try{return {ref:i.ref,name:typeof i.name==='string'?i.name.slice(0,80):'',kind:text(i.kind,40)?i.kind:'Control',bounds:bounds(i.bounds)};}catch{return null;}}).filter(Boolean);
@@ -152,8 +174,9 @@ class DesktopBridge extends EventEmitter {
     const {grant,window,result}=await this.#content(index,{action:'read'},signal,false);
     const raw=result?.contents;if(!raw||!Array.isArray(raw.elements)||raw.elements.length>MAX_ELEMENTS)throw new Error('Windows returned unreadable window contents.');
     const elements=raw.elements.map(cleanElement).filter(Boolean).slice(0,MAX_ELEMENTS).map((item,i)=>({number:i+1,...item}));
-    this.#elements.set(grant.id,{at:this.now(),refs:new Map(elements.map(item=>[item.number,item.ref]))});
-    return {index:grant.index,title:window.title,app:window.app,truncated:raw.truncated===true,elements:elements.map(({ref,...item})=>item)};
+    const view={index:grant.index,title:window.title,app:window.app,truncated:raw.truncated===true,elements:elements.map(({ref,...item})=>item)};
+    this.#elements.set(grant.id,{at:this.now(),refs:new Map(elements.map(item=>[item.number,item.ref])),view});
+    return view;
   });}
   act(index,element,op,text,signal){return this.#exclusive(async()=>{
     if(!ACT_OPS.has(op))throw new Error('Choose click, toggle, select, expand or type.');
@@ -164,7 +187,8 @@ class DesktopBridge extends EventEmitter {
     const {result}=await this.#content(index,{action:'act',ref:read.refs.get(element),op,...(op==='type'?{text}:{})},signal,true);
     this.#elements.delete(grant.id);// controls may have changed; a new reading is needed
     if(result?.done!==true)throw Object.assign(new Error('Windows did not confirm the action.'),{mayHaveRun:true});
-    return {index:grant.index,element,op,verified:result.verified===true,state:typeof result.state==='string'?result.state.slice(0,40):null};
+    // The reading the person chose from, so the caller can compare it with a fresh one.
+    return {index:grant.index,element,op,verified:result.verified===true,state:typeof result.state==='string'?result.state.slice(0,40):null,before:read.view||null};
   });}
   dispose(){clearInterval(this.expiry);clearInterval(this.monitor);return this.resetContext().finally(()=>{if(this.serve)HelperServer.shared(path.join(this.resources,'native-host/TalbyDesktopHost.exe'),this.spawnProcess).stop();});}
 }

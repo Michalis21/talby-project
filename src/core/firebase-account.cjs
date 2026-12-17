@@ -72,24 +72,33 @@ class FirebaseAccount extends Gateway {
     return account;
   }
 
-  async openBillingPreview(endpoint){
+  async openBillingPreview(endpoint,options={}){
     if(this.signing||this.signingOut||!this.session||!this.account?.catalog?.test||!this.account.catalog.available){
       throw new Error('Sign in and refresh your account to open Stripe test billing.');
     }
     const generation=this.accountGeneration;
     if(this.session.expiresAt<Date.now()+30000)await this.refresh();
     if(!this.session||this.signingOut||generation!==this.accountGeneration)throw new Error('Your account changed. Try again.');
-    const page=await this.billingPreview.hostedPage(endpoint,this.session.access);
+    const page=await this.billingPreview.hostedPage(endpoint,this.session.access,options);
     if(this.signing||this.signingOut||generation!==this.accountGeneration)throw new Error('Your account changed. Try again.');
     await this.open(page);
     return {opened:true};
   }
 
-  async checkout(){return this.billingPreview.enabled?this.openBillingPreview('checkout'):super.checkout();}
+  async checkout(interval='month'){return this.billingPreview.enabled?this.openBillingPreview('checkout',{interval}):super.checkout(interval);}
   async portal(){return this.billingPreview.enabled?this.openBillingPreview('portal'):super.portal();}
 
   async signIn(){
     if(this.signing||this.signingOut)throw new Error('An account change is already in progress.');
+    // Load assets before starting the callback server. A damaged installation
+    // must fail here, instead of leaving the browser waiting for a response.
+    let page, wordmark;
+    try {
+      page=readFileSync(path.join(__dirname,'firebase-signin.html'),'utf8');
+      wordmark=readFileSync(path.join(__dirname,'../ui/assets/brand/talby-wordmark-black.png'));
+    } catch {
+      throw new Error('Talby could not load its sign-in page. Repair or reinstall Talby, then try again.');
+    }
     this.signing=true;this.emit('update');
     const ticket=randomBytes(32).toString('hex');
     const route='/'+ticket;
@@ -104,12 +113,11 @@ class FirebaseAccount extends Gateway {
       if(req.headers.host!==new URL(origin).host)return reply(400,'Invalid host.');
       if(req.method==='GET'&&req.url===route+'/wordmark'){
         res.setHeader('Content-Type','image/png');
-        return reply(200,readFileSync(path.join(__dirname,'../ui/assets/brand/talby-wordmark-black.png')));
+        return reply(200,wordmark);
       }
       if(req.method==='GET'&&req.url===route){
         res.setHeader('Content-Type','text/html; charset=utf-8');
         res.setHeader('Content-Security-Policy',`default-src 'none'; script-src 'nonce-${ticket}' https://www.gstatic.com https://apis.google.com; frame-src https://${this.firebase.authDomain}; connect-src 'self' https://*.googleapis.com; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'`);
-        const page=readFileSync(path.join(__dirname,'firebase-signin.html'),'utf8');
         return reply(200,page.replaceAll('%%NONCE%%',ticket).replace('%%CONFIG%%',JSON.stringify(this.firebase)));
       }
       if(req.method!=='POST'||req.url!==route||req.headers.origin!==origin||req.headers['content-type']!=='application/json')return reply(403,'Invalid sign-in return.');

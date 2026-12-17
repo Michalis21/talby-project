@@ -122,3 +122,11 @@ html:root body.nocturne-app .noticed-list li{display:grid;grid-template-columns:
 html:root body.nocturne-app .noticed-list li b{font-weight:600;font-size:calc(14px + var(--refine-step,0px))}
 html:root body.nocturne-app .noticed-list li span{grid-column:1;font-size:calc(13px + var(--refine-step,0px));color:var(--shore-muted,#6b7670)}
 html:root body.nocturne-app .noticed-list li button{grid-column:2;grid-row:1 / span 2}
+/* Premium billing period: yearly first, with the saving named; both options
+   stay one tap away and the full yearly amount is always stated (no hidden totals). */
+html:root body.nocturne-app #modal .plan-interval{display:inline-flex;gap:4px;padding:3px;margin:0 0 12px;border-radius:999px;background:var(--shore-wash,rgba(23,53,45,.06))}
+html:root body.nocturne-app #modal .plan-interval-option{border:0;border-radius:999px;padding:6px 12px;background:transparent;color:var(--shore-ink,#17352d);font:inherit;font-size:calc(12px + var(--refine-step,0px));cursor:pointer}
+html:root body.nocturne-app #modal .plan-interval-option[aria-checked="true"]{background:var(--shore-panel,#fff);color:var(--shore-ink,#17352d);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+html:root body.nocturne-app #modal .plan-interval-option:focus-visible{outline:2px solid var(--shore-accent,#2f7a64);outline-offset:2px}
+html:root body.nocturne-app #modal .plan-save{margin-left:4px;font-size:calc(11px + var(--refine-step,0px));font-weight:600;color:var(--shore-accent,#2f7a64)}
+@media (forced-colors:active){html:root body.nocturne-app #modal .plan-interval-option[aria-checked="true"]{outline:2px solid CanvasText}}

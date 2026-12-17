@@ -44,6 +44,8 @@ internal static class TalbyDesktopHost {
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern bool GetCursorPos(out Point point);
     [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point point);
+    [DllImport("user32.dll")] static extern bool SetCursorPos(int x,int y);
+    [DllImport("user32.dll")] static extern void mouse_event(uint flags,int dx,int dy,uint data,UIntPtr extra);
     [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr hwnd,uint flags);
     [DllImport("user32.dll")] static extern IntPtr MonitorFromPoint(Point point,uint flags);
     [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr hwnd,uint flags);
@@ -417,15 +419,37 @@ internal static class TalbyDesktopHost {
         throw new Failure("unsupported","Talby can't click that control.");
     }
 
+    // "Click Archive" found by reading the window's pixels (UI Automation had no such name). Clicks only
+    // if the same window is still in front, nothing covers the spot, and it is not a password field.
+    static object ClickPoint(Dictionary<string,object> request){
+        object rx,ry;if(!request.TryGetValue("x",out rx)||!request.TryGetValue("y",out ry)||!(rx is int)||!(ry is int))throw new Failure("request","Invalid point.");
+        var at=new Point{X=(int)rx,Y=(int)ry};string handle=Str(request,"handle",20);
+        int talby=0;object rawTalby;if(request.TryGetValue("talbyPid",out rawTalby)&&rawTalby is int)talby=(int)rawTalby;
+        IntPtr window=GetForegroundWindow();var described=Describe(window);
+        if((int)described["pid"]==talby)throw new Failure("talby","Click into the app you want first, then say it by voice.");
+        if(!String.Equals((string)described["handle"],handle,StringComparison.OrdinalIgnoreCase))throw new Failure("changed","A different window came to the front, so nothing was clicked.");
+        if(GetAncestor(WindowFromPoint(at),2)!=window)throw new Failure("covered","Something is covering that spot, so nothing was clicked.");
+        try{var e=AutomationElement.FromPoint(new System.Windows.Point(at.X,at.Y));if(e!=null&&e.Current.IsPassword)throw new Failure("password","Talby doesn't click in password fields.");}catch(Failure){throw;}catch{}
+        Point back;bool had=GetCursorPos(out back);
+        if(!SetCursorPos(at.X,at.Y))throw new Failure("pointer","Windows did not move the pointer.");
+        SideEffectStarted=true;
+        object rawHow;string how=request.TryGetValue("how",out rawHow)?rawHow as string:null;
+        if(how=="right"){mouse_event(0x0008,0,0,0,UIntPtr.Zero);mouse_event(0x0010,0,0,0,UIntPtr.Zero);}
+        else{mouse_event(0x0002,0,0,0,UIntPtr.Zero);mouse_event(0x0004,0,0,0,UIntPtr.Zero);if(how=="double"){Thread.Sleep(60);mouse_event(0x0002,0,0,0,UIntPtr.Zero);mouse_event(0x0004,0,0,0,UIntPtr.Zero);}}
+        Thread.Sleep(40);if(had)SetCursorPos(back.X,back.Y);
+        return new {window=described,clicked=true};
+    }
+
     static object Execute(Dictionary<string,object> request){
         string action=Str(request,"action",24);
         if(action=="probe-app")return ProbeApp(request);
         if(action=="locate-app")return LocateApp(request);
         if(action=="launch-package")return LaunchPackage(request);
-        if(action=="version")return new { protocol=1,platform="windows-x64",capabilities=new[]{"windows","geometry","focus","position","app-registration","app-launch","read","controls","click-front","list-front","context-front"} };
+        if(action=="version")return new { protocol=1,platform="windows-x64",capabilities=new[]{"windows","geometry","focus","position","app-registration","app-launch","read","controls","click-front","click-point","list-front","context-front"} };
         if(action=="display"){var display=ActiveDisplay();return new { device=display.Device,workArea=Bounds(display.Work) };}
         if(action=="foreground")return new { window=Describe(GetForegroundWindow()) };
         if(action=="click-front")return ClickFront(request);
+        if(action=="click-point")return ClickPoint(request);
         if(action=="list-front")return ListFront(request);
         if(action=="context-front")return ContextFront(request);
         if(action=="point")return PointElement(request);

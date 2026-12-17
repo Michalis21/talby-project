@@ -561,6 +561,9 @@ body.nocturne-app .app-notice[data-tone=error] { color: var(--shore-ink); }
 body.nocturne-app .app-notice[data-tone=error] .app-notice-dot { background: var(--shore-error); }
 body.nocturne-app .app-notice .text-button { margin: 0; padding: 3px 10px; border-radius: 999px; font-weight: 600; color: var(--shore-lagoon-deep); }
 body.nocturne-app .app-notice .text-button:disabled { opacity: .55; }
+body.nocturne-app .app-notice[data-tone=privacy] .app-notice-dot { background: var(--shore-lagoon-deep, currentColor); box-shadow: 0 0 0 0 color-mix(in srgb, var(--shore-lagoon-deep, currentColor) 45%, transparent); animation: privacy-breathe 3.2s ease-in-out infinite; }
+@keyframes privacy-breathe { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--shore-lagoon-deep, currentColor) 0%, transparent); } 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--shore-lagoon-deep, currentColor) 22%, transparent); } }
+@media (prefers-reduced-motion: reduce) { body.nocturne-app .app-notice[data-tone=privacy] .app-notice-dot { animation: none; } }
 @keyframes shore-notice-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 
 /* Until Talby has answered once, the welcome shortcuts wait too. */

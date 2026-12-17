@@ -6,7 +6,7 @@
 // the app to close normally, so it can still ask to save; Talby never forces it.
 const {apps}=require('./app-catalog.cjs');
 
-const OPS=Object.freeze(['focus','minimize','maximize','restore','close','list','pin','unpin']);
+const OPS=Object.freeze(['focus','minimize','maximize','restore','close','list','pin','unpin','check']);
 const fold=v=>String(v).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim();
 // Spoken names for common apps that are not in the launch catalogue.
 const KNOWN=Object.freeze({
@@ -38,14 +38,21 @@ function labelFor(processName){
 const THIS='(?:this|that|the current|the|my current|current)(?: active)? window|it|this|that|το παραθυρο(?: αυτο)?|αυτο(?: το παραθυρο)?';
 function parseWindowCommand(s){
   s=s.replace(/[.!?;]+$/,'').trim();
+  // "Hide all windows except this one", "close all other windows": never guessed as an app called "all other windows".
+  if(/^(?:close|quit|exit|minimi[sz]e|hide|kill)\b.*\b(?:except|everything else|all (?:the )?other|every other|the others?|other (?:windows|apps|programs))\b/.test(s))
+    return {type:'clarify',message:'I don’t close or hide groups of windows by guesswork. Name the window, like “minimize Chrome”, or say “show the desktop” to see everything fresh.',clarification:{kind:'command'}};
   const CURRENT=new RegExp(`^(?:${THIS})$`);
   const app=raw=>{const name=String(raw||'').trim().replace(/^(?:the|my|το|τον|την|τη|τα)\s+/,'').trim();return name&&!CURRENT.test(name)&&!CURRENT.test(String(raw).trim())&&!/^(?:window|παραθυρο)$/.test(name)?{app:name.slice(0,60)}:{target:'current'};};
   let m;
   if(/^(?:show|list|what are)(?: me)?(?: all)? (?:my |the )?(?:open|running) (?:windows|apps|applications|programs)$|^(?:show|list)(?: me)? (?:all )?my windows$|^(?:what|which) (?:windows|apps|programs) (?:are|do i have) (?:open|running)$|^(?:δειξε|ποια ειναι)(?: μου)? (?:τα )?(?:ανοιχτα|ανοικτα) (?:παραθυρα|προγραμματα|εφαρμογες)$/.test(s))return {type:'window',op:'list'};
+  if((m=s.match(/^(?:is|are) (?:the |my )?(.{2,40}?) (?:open|running|started)$/i))&&!/\b(?:files|documents|internet|wi-?fi|connection|network|it|that|this|bluetooth|file|folder|tab|window|door|the|everything|anything)\b|\d/i.test(m[1]||m[2]||''))return {type:'window',op:'check',app:(m[1]||m[2]).trim().slice(0,60)};
+  // "Focus Chrome", "bring Chrome to the front", "show Chrome" (a running app) all mean switch to it.
+  if((m=s.match(/^(?:bring|put|move) (?:the |my )?(.+?) (?:to the |to |in )?(?:front|foreground|top)$|^focus (?!on\b)(?:the |my )?(.+)$/))&&!/\b(?:tab|tabs|windows?|taskbar|everything|all|timer|session|mode)\b|\d/.test(m[1]||m[2]||''))return {type:'window',op:'focus',...app(m[1]||m[2])};
   if((m=s.match(/^(?:switch|go|change) (?:back )?to (.+)$|^(?:bring up|jump to) (.+)$|^(?:αλλαξε|πηγαινε|γυρνα) (?:στο|στον|στην|στα) (.+)$/))){const name=m[1]||m[2]||m[3];
     // "switch to dictation mode", "switch my keyboard…" are other commands.
     if(/mode$|\bsleep$|\bbed$|keyboard|πληκτρολογιο|λειτουργια|greek|english|ελληνικα|αγγλικα|dark|light/.test(name))return null;return {type:'window',op:'focus',...app(name)};}
   if((m=s.match(new RegExp(`^(?:minimi[sz]e|hide) (${THIS}|.+?)$|^(?:ελαχιστοποιησε|κρυψε) (${THIS}|.+?)$`))))return {type:'window',op:'minimize',...app(m[1]||m[2])};
+  if(/^make (?:this|it|that)(?: window)? (?:full ?screen|bigger)$/.test(s))return {type:'window',op:'maximize',...app('this')};
   if((m=s.match(new RegExp(`^(?:maximi[sz]e|make (?:full ?screen|bigger)|full ?screen) (${THIS}|.+?)$|^(?:μεγιστοποιησε|μεγαλωσε) (${THIS}|.+?)$`))))return {type:'window',op:'maximize',...app(m[1]||m[2])};
   if((m=s.match(/^(?:restore|unminimi[sz]e|bring back|bring (.+?) back)(?: (.+))?$|^(?:επαναφερε|φερε πισω) (.+)$/))){const name=m[1]||m[2]||m[3];return {type:'window',op:'restore',...app(name)};}
   // Always on top: "pin this window on top", "keep Notepad on top", "unpin this window".
@@ -98,6 +105,11 @@ async function runWindowAction(action,{host,remembered,signal,talbyPid=process.p
     // App names only: window titles can hold private text such as email subjects.
     const counts=new Map();for(const w of mine){const name=labelFor(w.app);counts.set(name,(counts.get(name)||0)+1);}
     return {message:'Open apps:\n'+[...counts].slice(0,20).map(([name,n],i)=>`${i+1}. ${name}${n>1?` (${n} windows)`:''}`).join('\n'),kind:'window',evidence:{state:'verified',method:'win32-window-state'}};
+  }
+  if(a.op==='check'){
+    const want=processesFor(a.app);const {windows=[]}=await host.call({action:'apps'},{signal});
+    const n=windows.filter(w=>w.pid!==talbyPid&&want.processes.includes(fold(w.app))).length;
+    return {message:n?`Yes, ${want.label} is open${n>1?` (${n} windows)`:''}.`:`No, ${want.label} isn’t open. Say “Open ${want.label}” to start it.`,kind:'window',evidence:{state:'verified',method:'win32-window-state'}};
   }
   let target,label;
   if(a.target==='current'){

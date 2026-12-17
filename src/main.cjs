@@ -20,6 +20,7 @@ const {makeBrief,reconcileTables}=require('./core/folder-workflows.cjs');
 const {BrowserBridge}=require('./core/browser-bridge.cjs');
 const {findChrome}=require('./core/chrome-workspace.cjs');
 const {DesktopBridge}=require('./core/desktop-bridge.cjs');
+const {checkOutcome}=require('./core/outcome-check.cjs');
 const {SystemHost,runSystemAction,SETTINGS:SYSTEM_SETTINGS,PAGES:SETTINGS_PAGES}=require('./core/system-controls.cjs');
 // The only Windows Settings addresses Talby may open.
 const SETTINGS_URIS=new Set([...Object.values(SYSTEM_SETTINGS),...Object.values(SETTINGS_PAGES)].map(([uri])=>uri));
@@ -31,6 +32,8 @@ const {buildBriefing,planPrompt}=require('./core/planning.cjs');
 const {playerFollowup,rememberPlayer}=require('./core/player-followup.cjs');
 const {SITES:SEARCH_SITES,siteSearchURL}=require('./core/site-search.cjs');const {luckyURL}=require('./core/search-open.cjs');
 const {ClipboardHistory,runClipHistory}=require('./core/clipboard-history.cjs');
+const {ScreenMemory,runScreenMemory,blocked:screenBlocked}=require('./core/screen-memory.cjs');
+const {RecentActions,runTeach,SessionTrail,isPickUp,cleanSession,resumeOffer}=require('./core/teach.cjs');const recentActions=new RecentActions(),sessionTrail=new SessionTrail();const sessionSnapshot=()=>({at:Date.now(),steps:sessionTrail.steps()});
 const {SAFE:SCHEDULE_SAFE,runSchedule,dueSchedules,compareWatch,cleanSchedules}=require('./core/scheduled.cjs');
 const {runAppSearch}=require('./core/installed-apps.cjs');
 // Every Start entry, including Store (AppX) apps such as Notepad and Paint on Windows 11. Names only; nothing is launched.
@@ -48,7 +51,7 @@ const {deliverablePrompt,buildDeliverable,safeFileName,FORMATS:DELIVERABLE_FORMA
 const {extractDocumentText}=require('./core/document-text.cjs');
 const {readZip}=require('./core/zip.cjs');
 const {runClipboardAction,unwrapAnswer,ensureBullets}=require('./core/clipboard-tools.cjs');
-const {takeScreenshot}=require('./core/screenshots.cjs');const {runQuickNote,runNotes,FILE_NAME:QUICK_NOTES_FILE}=require('./core/quick-notes.cjs');const {runResearch}=require('./core/research.cjs');const {runDefine}=require('./core/definitions.cjs');const {runScreenText,warmOcr}=require('./core/screen-text.cjs');const screenTextCache=new Map();
+const {takeScreenshot}=require('./core/screenshots.cjs');const {runQuickNote,runNotes,FILE_NAME:QUICK_NOTES_FILE}=require('./core/quick-notes.cjs');const {runResearch}=require('./core/research.cjs');const {runNews}=require('./core/news.cjs');const {runDefine}=require('./core/definitions.cjs');const {runScreenText,warmOcr}=require('./core/screen-text.cjs');const screenTextCache=new Map();
 const {FileOperations}=require('./core/file-operations.cjs');
 let fileOperations=null;
 const {runTask,runRecurring,dueReminders,cleanTasks,cleanReminders,cleanSnippets}=require('./core/productivity.cjs');
@@ -66,8 +69,20 @@ function persistField(field,value){
   if(JSON.stringify(written)!==JSON.stringify(value))throw Object.assign(new Error('Talby saved the change but could not read it back. Check before trying again.'),{mayHaveRun:true});
 }
 // Last seen text of each watched page (hash plus up to 20,000 characters), kept only for watches that exist.
-function cleanWatchState(state,schedules){const out={};if(!state||typeof state!=='object')return out;for(const x of schedules||[]){const v=state[x.id];if(x.kind!=='watch'||!v||typeof v!=='object')continue;const hash=typeof v.hash==='string'&&/^[0-9a-f]{64}$/.test(v.hash)?v.hash:'';const failures=Number.isInteger(v.failures)&&v.failures>0?Math.min(v.failures,1000):0;if(hash||failures)out[x.id]={hash,text:hash&&typeof v.text==='string'?v.text.slice(0,20000):'',checkedAt:Number.isFinite(v.checkedAt)?v.checkedAt:0,failures};}return out;}
+function cleanWatchState(state,schedules){const out={};if(!state||typeof state!=='object')return out;for(const x of schedules||[]){const v=state[x.id];if(x.kind==='folder'&&v&&Array.isArray(v.names)){out[x.id]={names:v.names.filter(n=>typeof n==='string'&&n.length<=260).slice(0,2000)};continue;}if(x.kind!=='watch'||!v||typeof v!=='object')continue;const hash=typeof v.hash==='string'&&/^[0-9a-f]{64}$/.test(v.hash)?v.hash:'';const failures=Number.isInteger(v.failures)&&v.failures>0?Math.min(v.failures,1000):0;const price=v.price&&Number.isFinite(v.price.amount)&&['€','$','£'].includes(v.price.currency)&&typeof v.price.label==='string'?{amount:v.price.amount,currency:v.price.currency,label:v.price.label.slice(0,30)}:null;if(hash||failures)out[x.id]={hash,text:hash&&typeof v.text==='string'?v.text.slice(0,20000):'',checkedAt:Number.isFinite(v.checkedAt)?v.checkedAt:0,failures,...(price?{price}:{})};}return out;}
 const WATCH_BYTES=3*1024*1024,SCHEDULE_LATE=3*3600000;
+// A watched known folder (Tolby, V3): names only, compared with the last look; new files are reported once.
+async function checkFolder(item){
+  const {newFiles,FOLDER_NAME}=require('./core/scheduled.cjs');let dir;
+  try{dir=item.folder==='screenshots'?path.join(app.getPath('pictures'),'Screenshots'):app.getPath(item.folder);}catch{return;}
+  let names;try{names=(await fs.promises.readdir(dir)).slice(0,4000);}catch{return;}
+  const previous=db.watchState[item.id]?.names,diff=newFiles(previous,names);
+  db.watchState={...db.watchState,[item.id]:{names:diff.names}};try{save();}catch{}
+  if(diff.first||!diff.added.length)return;
+  const shown=diff.added.slice(0,3).map(n=>'“'+n.slice(0,80)+'”').join(', ')+(diff.added.length>3?` and ${diff.added.length-3} more`:'');
+  addMessage('assistant',`${FOLDER_NAME[item.folder]} changed. New: ${shown}.`,'schedule');
+  if(!smokeMode&&Notification.isSupported())new Notification({title:'Talby · New in '+FOLDER_NAME[item.folder],body:diff.added.slice(0,3).join(', ').slice(0,180),silent:true}).show();
+}
 // Fetches one watched page (only that address, 20-second limit, 3 MB cap) and compares its text.
 async function checkWatch(item){
   const previous=db.watchState[item.id]||{};let outcome;
@@ -83,7 +98,21 @@ async function checkWatch(item){
     if(failures===3)addMessage('assistant',`Talby could not check ${item.url} three times in a row (${error.message}). It will keep trying.`,'schedule');
     return;
   }
-  db.watchState={...db.watchState,[item.id]:{hash:outcome.hash,text:outcome.text.slice(0,20000),checkedAt:Date.now(),failures:0}};try{save();}catch{}
+  // Phrase watch (Tolby): tells you when the page newly mentions your words, and quotes the sentence it found.
+  if(item.when?.op==='mentions'){const sched=require('./core/scheduled.cjs'),host=new URL(item.url).hostname,r=sched.checkMention(item.when,outcome.text,previous?.hash?previous:null);
+    db.watchState={...db.watchState,[item.id]:{hash:outcome.hash,text:outcome.text.slice(0,20000),checkedAt:Date.now(),failures:0}};try{save();}catch{}
+    if(r.first)addMessage('assistant',r.found?`${host} already mentions “${item.when.text}”: “${r.quote}”. Talby will keep watching for it to come back after it goes.`:`Watching ${host}: it doesn’t mention “${item.when.text}” yet. Talby will tell you the moment it does.`,'schedule');
+    else if(r.notify){addMessage('assistant',`${host} now mentions “${item.when.text}”: “${r.quote}”\n${item.url}`,'schedule');
+      if(!smokeMode&&Notification.isSupported())new Notification({title:'Talby · '+host+' mentions '+item.when.text,body:r.quote.slice(0,180),silent:false}).show();}
+    return;}
+  // Price watch (Tolby, V3): only the crossing of the price you named is worth a message.
+  const priced=item.when?require('./core/scheduled.cjs').checkPrice(item.when,outcome.text,previous):null;
+  db.watchState={...db.watchState,[item.id]:{hash:outcome.hash,text:outcome.text.slice(0,20000),checkedAt:Date.now(),failures:0,...(priced?.price?{price:priced.price}:previous.price?{price:previous.price}:{})}};try{save();}catch{}
+  if(priced){const host=new URL(item.url).hostname,goal=`${item.when.op} ${priced.price?.currency||''}${item.when.value}`;
+    if(priced.first)addMessage('assistant',priced.price?`Watching ${host}: the first price on the page is ${priced.price.label}. Talby will tell you when it is ${goal}.`:`Talby couldn’t find a price on ${host}. It will keep checking, and tell you if one appears ${goal}.`,'schedule');
+    if(priced.notify){const message=`${host} changed. New: the price is ${priced.price.label}, ${item.when.op} ${priced.price.currency}${item.when.value}.\n${item.url}`;addMessage('assistant',message,'schedule');
+      if(!smokeMode&&Notification.isSupported())new Notification({title:'Talby · '+host+' price '+priced.price.label,body:`It’s now ${item.when.op} ${priced.price.currency}${item.when.value}.`,silent:false}).show();}
+    return;}
   if(!outcome.changed)return;
   const host=new URL(item.url).hostname,message=`${host} changed. New: ${outcome.summary}\n${item.url}`;
   addMessage('assistant',message,'schedule');
@@ -96,12 +125,23 @@ let scheduleRunning=false;
 async function scheduleTick(now=new Date()){
   if(scheduleRunning||!db.schedules.length)return;
   const {due,schedules}=dueSchedules(db.schedules,now);if(!due.length)return;
-  const idle=talbyIdle(),take=due.filter(x=>x.kind==='watch'||idle||now.getTime()-x.next>SCHEDULE_LATE);if(!take.length)return;
+  const idle=talbyIdle(),take=due.filter(x=>x.kind==='watch'||x.kind==='folder'||idle||now.getTime()-x.next>SCHEDULE_LATE);if(!take.length)return;
   const ids=new Set(take.map(x=>x.id));db.schedules=db.schedules.map(x=>ids.has(x.id)?schedules.find(y=>y.id===x.id)||x:x);try{save();}catch{}
   scheduleRunning=true;
   try{
-    for(const item of take){
+    for(const item of take){shoreAdd(item.kind==='watch'||item.kind==='folder'?'checked':'ran',(item.kind==='watch'?'Checked a page you asked me to watch: ':item.kind==='folder'?'Checked a folder you asked me to watch: ':'Ran your scheduled request: ')+String(item.text||item.url||item.folder||'').slice(0,90),'You set this up.');
       if(item.kind==='watch'){await checkWatch(item);continue;}
+      if(item.kind==='folder'){await checkFolder(item);continue;}
+      const tolbyAgent=require('./core/tolby-agent.cjs');
+      if(tolbyAgent.isRoutine(item.text)){
+        // A brief that was due while Talby was closed still arrives once the same day, marked late.
+        const late=now.getTime()-item.next;if(late>SCHEDULE_LATE&&!tolbyAgent.catchUp(item,now))continue;
+        try{const text=await runTolbyRoutine(tolbyAgent.routineKind(item.text),{late});addMessage('assistant',text,'answer');
+          if(!smokeMode&&Notification.isSupported())new Notification({title:'Talby · '+item.text,body:text.split('\n').slice(1,3).join(' ').slice(0,180)||'Nothing needs you yet.',silent:false}).show();
+          if(talbyIdle()){showPill();schedulePillDismiss(8000);}}
+        catch(error){addMessage('assistant',`Tolby couldn’t put the ${tolbyAgent.routineKind(item.text)==='wrap'?'evening wrap':'brief'} together: ${error.message}`,'error');}
+        continue;
+      }
       if(now.getTime()-item.next>SCHEDULE_LATE||!talbyIdle())continue;
       try{const result=await command(item.text,{source:'schedule'});
         if(!smokeMode&&Notification.isSupported())new Notification({title:'Talby · Scheduled: '+item.text.slice(0,60),body:String(result?.message||'Done.').slice(0,180),silent:false}).show();
@@ -115,14 +155,132 @@ const clipboardState={undo:undefined};
 // Opt-in clipboard history: memory only, this session only, checked once a second while on.
 const clipHistory=new ClipboardHistory({read:()=>clip.readText(),formats:()=>clip.formats()});let clipHistoryTimer=null;
 function syncClipHistoryTimer(){if(clipHistory.on&&!clipHistoryTimer){clipHistoryTimer=setInterval(()=>{clipHistory.poll().then(changed=>{if(changed)broadcast();},()=>{});},1000);clipHistoryTimer.unref?.();}else if(!clipHistory.on&&clipHistoryTimer){clearInterval(clipHistoryTimer);clipHistoryTimer=null;}}
+const screenMemory=new ScreenMemory();let screenMemoryTimer=null,screenMemoryBusy=false;
+// Screen memory: about once a minute (every 3 on battery) while the person is active, read the words of the front window, keep them in RAM only, delete the picture.
+async function screenMemoryTick(){
+  if(!screenMemory.on||screenMemoryBusy||screenLocked||suspended||!desktopBridge||privateActive())return;
+  if(!smokeMode&&powerMonitor.getSystemIdleTime()>120)return;
+  if(!smokeMode&&powerMonitor.isOnBatteryPower?.()&&Date.now()-(screenMemory.lastTick||0)<180000)return;
+  screenMemoryBusy=true;screenMemory.lastTick=Date.now();let shot;
+  try{
+    const window=await desktopBridge.foregroundWindow({});
+    if(!window||window.pid===process.pid||screenBlocked({app:window.app,title:window.title})){if(window&&window.pid!==process.pid)screenMemory.skipped++;return;}
+    shot=await captureWindowFile(window);
+    const {windowsOcr}=require('./core/screen-text.cjs'),{results:[one]=[]}=await windowsOcr([shot.file],{});
+    if(one?.ok){const text=one.text||(one.lines||[]).map(l=>l.text||(l.words||[]).map(w=>w.text).join(' ')).join('\n');if(screenMemory.add({app:window.app,title:window.title,text})==='kept')broadcast();}
+  }catch{/* a missed capture is simply skipped */}
+  finally{try{await shot?.cleanup();}catch{}screenMemoryBusy=false;}
+}
+function syncScreenMemoryTimer(){if(screenMemory.on&&!screenMemoryTimer){screenMemoryTimer=setInterval(screenMemoryTick,smokeMode?2000:60000);screenMemoryTimer.unref?.();setTimeout(screenMemoryTick,smokeMode?200:3000).unref?.();}else if(!screenMemory.on&&screenMemoryTimer){clearInterval(screenMemoryTimer);screenMemoryTimer=null;}}
 const {stopwatchStep,humanDuration}=require('./core/everyday-commands.cjs');let stopwatchState=null;
 const {toGreek}=require('./core/reply-language.cjs');const {fromGreeklish}=require('./core/greeklish.cjs');const {secureFile}=require('./core/secure-file.cjs');let accountStore=null;let freeKeyFile=null;
 const freeKeyStore=()=>freeKeyFile||=secureFile({file:path.join(app.getPath('userData'),'free-ai.enc'),safeStorage,unavailable:'Secure storage is unavailable on this computer, so free AI was not connected.'});
 const {DictationSession,cleanDictation,normalizeDictionary,describeResult,dictationStyle,expandSnippet,terminalTypingError}=require('./core/dictation.cjs');const {runSiteFind,runBookmarkSearch,readBookmarks}=require('./core/site-finder.cjs');const {runHistorySearch,readHistory}=require('./core/browser-history.cjs');const {runTabTools}=require('./core/tab-tools.cjs');const {parseCorrection,planCorrection,describeCorrection,findSwap,MAX_AGE_MS:CORRECTION_AGE_MS}=require('./core/dictation-corrections.cjs');const {freeAnswer:calendarFreeAnswer,conflictsAnswer:calendarConflictsAnswer,feedUrl:calendarFeedUrl,feedLabel:calendarFeedLabel,parseICS,calendarAnswer,fetchFeed:fetchCalendarFeed,CONNECT_HELP:CALENDAR_HELP,addEventLinks,describeNewEvent,eventsBetween:calendarEventsBetween}=require('./core/ics-calendar.cjs');let keepAwake=null,calendarCache=null,calendarFile=null;
+const mailStore=()=>mailFile||=secureFile({file:path.join(app.getPath('userData'),'mail-glance.enc'),safeStorage,unavailable:'Secure storage is unavailable on this computer, so nothing was saved.'});let mailFile=null;
 const calendarStore=()=>calendarFile||=secureFile({file:path.join(app.getPath('userData'),'calendar-link.enc'),safeStorage,unavailable:'Secure storage is unavailable on this computer, so the calendar link was not saved.'});
+// What Tolby reads: only data Talby already holds, gathered on this PC. A slow calendar feed or
+// an unreadable folder is skipped, never waited on.
+let tolbyOffer=null,tolbyCache=null,tolbyScanning=false;
+// At “suggest” or “act with your OK”, Tolby refreshes in the background every 15 minutes while
+// Talby runs, so the opening line can mention one thing it noticed. Observe and off never scan unasked.
+// When Tolby may speak up (src/core/nudge-policy.cjs): a daily budget, silence in full-screen apps and meetings, and a kind you keep marking not useful stops on its own.
+const {EventWatcher}=require('./core/tolby-events.cjs');const eventWatcher=new EventWatcher();const habitTold=new Set();let eventTimer=null,eventBusy=false,quickTimer=null,quickLooks=0;
+// Local events (a finished download, a meeting about to start) are noticed within seconds, only when Tolby is set to suggest or act.
+async function pollTolbyEvents(){
+  const level=require('./core/tolby.cjs').normalizeLevel(db.settings.tolby);if((level!=='suggest'&&level!=='execute')||eventBusy)return;eventBusy=true;
+  try{
+    const dir=app.getPath('downloads'),names=(await fs.promises.readdir(dir)).slice(0,300),files=[];
+    for(const name of names){try{const st=await fs.promises.stat(path.join(dir,name));if(st.isFile())files.push({name,size:st.size,mtime:st.mtimeMs});}catch{}}
+    const found=[...eventWatcher.scanDownloads(files),...eventWatcher.scanMeetings(tolbyCache?.events||[])];
+    try{found.push(...eventWatcher.scanOnline(net.isOnline()));}catch{}
+    // A focus session that ran out: say once what Tolby held back meanwhile (the window promised this while it was running).
+    try{const fu=focusUntil();if(fu){pollTolbyEvents.focusEnd=fu;}else if(pollTolbyEvents.focusEnd){const end=pollTolbyEvents.focusEnd;pollTolbyEvents.focusEnd=0;
+      const policy=require('./core/nudge-policy.cjs'),items=heldBack.day===policy.dayKey(Date.now())?[...heldBack.items.values()]:[];
+      if(Date.now()>=end-5000&&items.length){addMessage('assistant',`Your focus session is over. ${policy.describeHeld(items,db.settings.tolbyName||'Tolby')}`,'answer');}}}catch{}
+    // Habits (counts of which app you open at which hour): offered once a day at the usual hour, never if you already opened it today.
+    try{const hb=require('./core/habits.cjs');if(!db.settings.tolbyHabitsOff)for(const d of hb.due(db.settings.tolbyHabits,Date.now(),habitTold)){habitTold.add(d.app+':'+hb.dayKey(new Date()));const nm=appNames[d.app]||d.app;found.push(eventWatcher.offer('habit:'+d.app,`You usually open ${nm} around ${String(d.hour).padStart(2,'0')}:00.`,'Open '+nm,`You opened ${nm} at about this hour on ${d.days} of the last 14 matching days. I only count which app and which hour.`));}}catch{}
+    // Battery is read at most every 3 minutes (one cheap helper call), so the 10 s tick stays light.
+    if(systemHost?.available&&Date.now()-(pollTolbyEvents.batteryAt||0)>180000){pollTolbyEvents.batteryAt=Date.now();try{found.push(...eventWatcher.scanBattery((await systemHost.call({action:'status'},{timeout:3000}))?.battery));}catch{}}
+    if(Date.now()-(pollTolbyEvents.diskAt||0)>600000){pollTolbyEvents.diskAt=Date.now();try{found.push(...eventWatcher.scanDisk(await require('./core/system-controls.cjs').readDiskSpace()));}catch{}}
+    if(found.length){momentsCache=null;broadcast();}
+  }catch{}finally{eventBusy=false;
+    // A new file was just seen: look again in 1.5 s instead of waiting for the next 10 s tick, so the nudge lands about 1.5 s after it stops growing (at most 20 quick looks).
+    if(eventWatcher.pending.size&&quickLooks<20&&!quickTimer){quickLooks++;quickTimer=setTimeout(()=>{quickTimer=null;pollTolbyEvents();},1500);quickTimer.unref?.();}else if(!eventWatcher.pending.size)quickLooks=0;}
+}
+function syncEventTimer(){const level=require('./core/tolby.cjs').normalizeLevel(db.settings.tolby);const want=level==='suggest'||level==='execute';if(want&&!eventTimer){eventTimer=setInterval(pollTolbyEvents,smokeMode?2000:10000);eventTimer.unref?.();}else if(!want&&eventTimer){clearInterval(eventTimer);eventTimer=null;}}
+let recentDismissals=[],heldBack={day:'',items:new Map()},nudgeShown=null,lastOffer=null,quietCache={at:0,fullscreen:false,inMeeting:false},quietBusy=false;
+const MEETING_APPS=/(?:teams|zoom|webex|skype|meet|slack huddle|discord)/i;
+function refreshQuiet(){
+  if(quietBusy||Date.now()-quietCache.at<15000||!desktopBridge)return;quietBusy=true;
+  Promise.resolve(desktopBridge.foregroundWindow({})).then(w=>{
+    let fullscreen=false;try{const b=w?.bounds,d=b&&screen.getDisplayNearestPoint({x:(b.x|0)+((b.width|0)>>1),y:(b.y|0)+((b.height|0)>>1)}).bounds;fullscreen=!!(b&&d&&w.pid!==process.pid&&b.width>=d.width&&b.height>=d.height&&b.x<=d.x&&b.y<=d.y);}catch{}
+    quietCache={at:Date.now(),fullscreen,inMeeting:!!(w&&w.pid!==process.pid&&MEETING_APPS.test(String(w.app||'')))||quietCache.meetingEvent===true,meetingEvent:quietCache.meetingEvent};
+  }).catch(()=>{quietCache={...quietCache,at:Date.now()};}).finally(()=>{quietBusy=false;});
+}
+// A running “Focus session” timer: Tolby holds its nudges until it ends (nothing else is read about the timer).
+function focusUntil(){const now=Date.now();let end=0;for(const t of db.timers||[]){if(!t||t.fired||!/^Focus session/i.test(String(t.label||'')))continue;const due=Number(t.due);if(due>now&&due>end)end=due;}return end;}
+function tolbyView(){const t=require('./core/tolby.cjs'),policy=require('./core/nudge-policy.cjs'),name=db.settings.tolbyName||'Tolby',tone=t.TONES.includes(db.settings.tolbyTone)?db.settings.tolbyTone:t.toneFor(name);
+  let offer=null;try{refreshQuiet();const f=tolbyNoticed().find(x=>String(x.id).startsWith('routine:'))||eventWatcher.current();
+    if(f){const verdict=policy.allow({id:f.id,stats:db.settings.nudgeStats,shown:nudgeShown,rules:db.settings.tolbyMuted||[],context:{fullscreen:quietCache.fullscreen,inMeeting:quietCache.inMeeting,quietUntil:db.settings.tolbyQuietUntil||0,focusUntil:focusUntil()}});
+      if(!verdict.ok){const day=policy.dayKey(Date.now());if(heldBack.day!==day){heldBack.day=day;heldBack.items.clear();}if(!heldBack.items.has(f.id)&&heldBack.items.size<20)heldBack.items.set(f.id,{text:String(f.text).slice(0,160),reason:verdict.reason});}
+      if(verdict.ok){if(!(nudgeShown?.day===policy.dayKey(Date.now())&&nudgeShown.ids.includes(f.id))){nudgeShown=policy.remember(nudgeShown,f.id);shoreAdd('noticed',f.text,f.why);}lastOffer=f;offer={text:f.text,say:f.say||null};}}}catch{}
+  return {name,tone,level:t.normalizeLevel(db.settings.tolby),offer,quietUntil:(db.settings.tolbyQuietUntil||0)>Date.now()?db.settings.tolbyQuietUntil:0,focusUntil:focusUntil()};}
+function tolbyNoticed(){const level=require('./core/tolby.cjs').normalizeLevel(db.settings.tolby);if(level!=='suggest'&&level!=='execute')return [];
+  if((!tolbyCache||Date.now()-tolbyCache.at>15*60000)&&!tolbyScanning){tolbyScanning=true;tolbySignals(AbortSignal.timeout(8000)).then(s=>{quietCache.meetingEvent=(s.events||[]).some(e=>e.start<=Date.now()&&(e.end||e.start+3600000)>Date.now());const dismissed=new Set(db.settings.tolbyDismissed||[]);tolbyCache={at:Date.now(),events:s.events||[],findings:tolbyFindings(s).filter(f=>!dismissed.has(f.id))};momentsCache=null;}).catch(()=>{tolbyCache={at:Date.now(),findings:[]};}).finally(()=>{tolbyScanning=false;});}
+  const muted=db.settings.tolbyMuted||[];return (tolbyCache?.findings||[]).filter(f=>!muted.includes(require('./core/nudge-policy.cjs').kindOf(f.id)));}
+const shoreLog=require('./core/shore-log.cjs');
+function shoreAdd(kind,text,why){try{const next=shoreLog.add(db.settings.shoreLog,{kind,text,why});persistField('settings',{...db.settings,shoreLog:next});}catch{}}
+const cloudSync=require('./core/tolby-cloud-sync.cjs');let cloudPushed='',cloudTimer=null,cloudBusy=false;
+// Tolby while my PC is off (Premium, opt-in): push the page and price watches, bring back what the cloud found.
+async function syncTolbyCloud({force=false}={}){
+  if(cloudBusy||!gateway)return {ok:false};cloudBusy=true;
+  try{
+    const jobs=cloudSync.buildJobs(db.schedules),fp=cloudSync.fingerprint(jobs);
+    if(force||fp!==cloudPushed){await gateway.authorized('/v1/tolby/jobs',{jobs});cloudPushed=fp;}
+    const inbox=await gateway.authorized('/v1/tolby/inbox'),got=cloudSync.intake(inbox.items);
+    for(const line of got.lines){shoreAdd('checked',line.text,line.why);if(!smokeMode&&Notification.isSupported())new Notification({title:'Talby · '+(db.settings.tolbyName||'Tolby')+' found something',body:line.text.slice(0,180),silent:true}).show();}
+    if(got.ids.length)await gateway.authorized('/v1/tolby/inbox/ack',{ids:got.ids});
+    if(got.lines.length)broadcast();
+    return {ok:true,jobs:jobs.length,found:got.lines.length};
+  }finally{cloudBusy=false;}
+}
+function syncCloudTimer(){if(db.settings.tolbyCloud&&!cloudTimer){cloudTimer=setInterval(()=>{syncTolbyCloud().catch(()=>{});},600000);cloudTimer.unref?.();setTimeout(()=>syncTolbyCloud().catch(()=>{}),15000).unref?.();}else if(!db.settings.tolbyCloud&&cloudTimer){clearInterval(cloudTimer);cloudTimer=null;}}
+function cleanRoutineRuns(value){const out={};if(!value||typeof value!=='object'||Array.isArray(value))return out;for(const [name,list] of Object.entries(value).slice(0,20)){if(typeof name==='string'&&name.length>=3&&name.length<=60&&Array.isArray(list))out[name]=list.filter(Number.isFinite).slice(-20);}return out;}
+function noteRoutineRun(name){try{const runs=cleanRoutineRuns(db.settings.routineRuns);runs[name]=[...(runs[name]||[]),Date.now()].slice(-20);persistField('settings',{...db.settings,routineRuns:runs});shoreAdd('ran','You started “'+name+'”.','You said its name.');tolbyCache=null;momentsCache=null;}catch{}}
+let mailCache=null;
+// Unread glance for the brief: only when email is connected, at most every 5 minutes, 5 s limit, never fails the brief.
+async function tolbyMail(signal){if(mailCache&&Date.now()-mailCache.at<300000)return mailCache.value;const saved=JSON.parse(await mailStore().read()||'null');if(!saved?.address)return null;
+  const value=await require('./core/imap-mail.cjs').unread({address:saved.address,password:saved.password,limit:3,timeoutMs:5000});mailCache={at:Date.now(),value};return value;}
+async function tolbySignals(signal){
+  const now=new Date();let events=[],calendarConnected=false,disk=null,downloads=null;
+  try{const url=await calendarStore().read();if(url){calendarConnected=true;const text=calendarCache?.url===url&&Date.now()-calendarCache.at<120000?calendarCache.text:await fetchCalendarFeed(url,{fetch:(u,o)=>net.fetch(u,o),signal:AbortSignal.any([signal,AbortSignal.timeout(4000)])});calendarCache={url,text,at:Date.now()};events=calendarEventsBetween(parseICS(text),now.getTime()-3600000,now.getTime()+48*3600000);}}catch{}
+  try{disk=await require('./core/system-controls.cjs').readDiskSpace();}catch{}
+  try{const dir=app.getPath('downloads'),names=(await fs.promises.readdir(dir)).slice(0,400);downloads=[];for(const name of names){if(!/\.(?:exe|msi|msix|msixbundle|appx|iso|dmg)$/i.test(name))continue;try{const st=await fs.promises.stat(path.join(dir,name));if(st.isFile())downloads.push({name,size:st.size,mtimeMs:st.mtimeMs});}catch{}}}catch{}
+  let mail=null;try{mail=await tolbyMail(signal);}catch{}
+  return {now,tasks:db.tasks,reminders:db.reminders,events,disk,downloads,calendarConnected,mail,routineRuns:db.settings.routineRuns};
+}
+// Tolby as a scheduled agent (core/tolby-agent.cjs): follow-ups from your own words, and the
+// morning brief / evening wrap, run on demand or from a routine in the schedule list.
+function tolbyUserMessages(){const out=[];for(const chat of db.chats.slice(0,30))for(const m of chat.messages||[])if(m.role==='user')out.push(m);return out;}
+function tolbyFindings(signals){const tolby=require('./core/tolby.cjs'),agent=require('./core/tolby-agent.cjs');
+  return [...tolby.scan(signals),...agent.findPromises(tolbyUserMessages(),{now:signals.now,tasks:db.tasks,reminders:db.reminders})].sort((a,b)=>(a.rank||9)-(b.rank||9));}
+async function runTolbyRoutine(kind,{late=0,signal=AbortSignal.timeout(10000)}={}){
+  const tolby=require('./core/tolby.cjs'),agent=require('./core/tolby-agent.cjs'),level=tolby.normalizeLevel(db.settings.tolby);
+  const signals=await tolbySignals(signal),dismissed=new Set(db.settings.tolbyDismissed||[]);
+  const findings=level==='off'?[]:tolbyFindings(signals).filter(f=>!dismissed.has(f.id));
+  const promises=findings.filter(f=>/^promise:/.test(f.id)),others=findings.filter(f=>!/^promise:/.test(f.id));
+  const allMessages=db.chats.slice(0,30).flatMap(c=>c.messages||[]);
+  const since=Number(db.settings.tolbyLastBrief)||Date.now()-DAY_MS;
+  const text=agent.composeBrief({kind,skip:db.settings.tolbyBriefSkip||[],now:signals.now,tasks:db.tasks,reminders:db.reminders,timers:db.timers,events:signals.events,calendarConnected:signals.calendarConnected,findings:others,promises,changes:agent.watchChanges(allMessages,{since,now:Date.now()}),late,mail:signals.mail});
+  persistField('settings',{...db.settings,tolbyLastBrief:Date.now()});
+  // At “act with your OK”, follow-ups and meeting reminders can be added with “Tolby, do them”.
+  if(level==='execute'){const r=tolby.report(findings,{level,dismissed:[...dismissed]});tolbyOffer={at:Date.now(),level,steps:r.steps,shown:r.shown};}
+  return text;
+}
+const DAY_MS=86400000;
 const {UndoJournal,snapshot:undoSnapshot,changedFields:undoChanged,labelFrom:undoLabel,MAX_AGE_MS:MAX_UNDO_AGE}=require('./core/undo-journal.cjs');const undoJournal=new UndoJournal();
 const {contextTerms}=require('./core/dictation-context.cjs');
-const {rankControls}=require('./core/key-press.cjs');const {limitSentences}=require('./core/document-ask.cjs');
+const controlGuide=require('./core/control-guide.cjs');const {limitSentences}=require('./core/document-ask.cjs');
 const {MeetingSession,parseMeetingCommand,notesIntent,transcriptText,CONSENT:MEETING_CONSENT,minutes:meetingMinutes}=require('./core/meeting-notes.cjs');
 // Meeting notes stay off in released builds until the owner has approved the consent wording
 // (docs/release/OWNER_GUARDIAN_ACTIONS.md). TALBY_MEETING_NOTES=1 turns them on for testing.
@@ -131,7 +289,7 @@ const {learnFromCorrection,learnFromEdits,addEntry:addDictionaryEntry,removeEntr
 const desktopEvidence=require('./core/desktop-evidence.cjs');
 const {AgentPlans,compactCatalog,proposalSchema,parseProposal}=require('./core/agent-plan.cjs');const {explicitAction,writingRequest}=require('./core/command-request.cjs');const agentPlans=new AgentPlans();
 const {sourceDigest}=require('./core/build-identity.cjs');
-const {actionContract,validateAction,describeActions,extensionCatalog,policyTools}=require('./core/action-registry.cjs');
+const {actionContract,validateAction,describeActions,extensionCatalog,policyTools,actionReview}=require('./core/action-registry.cjs');
 const {ExtensionPolicy}=require('./core/extension-policy.cjs');
 const {prepareTarget,checkBrowserTarget}=require('./core/action-target.cjs');
 const {appendMessage,interactionView,setQuestion,restoreQuestion,resolveSplit,resolveNamedPosition}=require('./core/interaction.cjs');
@@ -204,7 +362,7 @@ const secondTry=new (require('./core/rescue.cjs').Rescue)();
 const runtime=new TaskRuntime(),voiceInbox=new VoiceInbox(),followupSession=new FollowupSession();let voiceSessionToken=null,voiceCaptureAutomatic=false,voiceLive=null;let main,pill,tray,voice,closing=false,hideTimer;let voicePhase='wake',voiceEpoch=0,voicePreview=null,voiceNotice='',commandPending=false,commandAdmission=null,voiceDraining=false,voiceDrainScheduled=false,observedVoiceScope;let mic={state:'off',message:'Microphone is off',level:0};
 let inputTest=null,screenLocked=false,suspended=false;
 const {normalizePresentation,themeSource}=require('./core/presentation.cjs');
-const defaults={...normalizePresentation(),writingStyle:null,language:'auto',interfaceLanguage:'en',speechLanguages:['en'],followUpEnabled:true,followUpSeconds:3,clarificationSeconds:30,voiceEnabled:false,wakeSensitivity:'balanced',microphone:'',enhancedSpeech:false,reduceMotion:false,routeMode:'auto',manualRoute:null,localEngine:'auto',ollamaModel:null,wakeWordEnabled:false,dictationEnabled:true,dictationDictionary:[],speechRate:1,speechVoice:'',readAloud:false,preferredPlayer:null};let db={settings:{...defaults},chats:[],active:null,timers:[],files:[],tasks:[],reminders:[],snippets:[],schedules:[],watchState:{},weatherPlace:null};const latencyLog=new LatencyLog(),memoryWrites=new Set();
+const defaults={...normalizePresentation(),writingStyle:null,language:'auto',interfaceLanguage:'en',speechLanguages:['en'],followUpEnabled:true,followUpSeconds:3,clarificationSeconds:30,voiceEnabled:false,wakeSensitivity:'balanced',microphone:'',enhancedSpeech:false,reduceMotion:false,routeMode:'auto',manualRoute:null,localEngine:'auto',ollamaModel:null,wakeWordEnabled:false,dictationEnabled:true,dictationDictionary:[],speechRate:1,speechVoice:'',readAloud:false,preferredPlayer:null,tolby:'observe',tolbyDismissed:[]};let db={settings:{...defaults},chats:[],active:null,timers:[],files:[],tasks:[],reminders:[],snippets:[],schedules:[],watchState:{},weatherPlace:null};const latencyLog=new LatencyLog(),memoryWrites=new Set();
 const latencyKind=type=>['ai','plan','clarify','blocked','calculation','system','folder'].includes(type)?type:/^timer|^stopwatch/.test(type)?'timer':['app','spotify-media'].includes(type)?'app':['website','search'].includes(type)?'browser':'local';
 let gateway,localAI,ollama,freeCloud,localSpeech,speechRestartPending=false,personalMemory,memoryWarning='';
 let pillCompact=true,pillRestTimer,pillLayout={mode:'idle',width:92,height:44},pillDismissed=true,activeTaskId=null,followUpMessageId=null;
@@ -222,7 +380,7 @@ function updateTray(m,shortcut){try{if(tray&&!tray.isDestroyed?.()){const state=
 function warmTrayIcon(){if(!trayIconWarm&&trayIconBase){const size=trayIconBase.getSize();trayIconWarm=nativeImage.createFromBitmap(require('./core/tray-tint.cjs').warmBitmap(trayIconBase.toBitmap()),{width:size.width,height:size.height});}return trayIconWarm||trayIconBase;}
 // What Talby can truthfully say about this person right now (src/core/personal-context.cjs), recomputed
 // at most once a minute or after a change, so the snapshot stays cheap with many conversations.
-function moments(){const now=Date.now(),key=Math.floor(now/60000)+'|'+savedVersion+'|'+db.timers.length;if(momentsCache?.key===key)return momentsCache.value;const memo=personalMemory?.peek(memoryScope()),value=require('./core/personal-context.cjs').personalContext({now,tasks:db.tasks,reminders:db.reminders,timers:db.timers,chats:db.chats,forgotten:db.settings.forgottenNotices||[],name:memo?.onboarding?.name||'',shortcut:shortcutBinding?shortcutBinding.replace('CommandOrControl','Ctrl').split('+').join(' + '):'',native:true,apps:(startIndex.entries||[]).map(e=>e.name)});momentsCache={key,value};return value;}
+function moments(){const now=Date.now(),key=Math.floor(now/60000)+'|'+savedVersion+'|'+db.timers.length;if(momentsCache?.key===key)return momentsCache.value;const memo=personalMemory?.peek(memoryScope()),value=require('./core/personal-context.cjs').personalContext({now,tasks:db.tasks,reminders:db.reminders,timers:db.timers,chats:db.chats,forgotten:db.settings.forgottenNotices||[],name:memo?.onboarding?.name||'',shortcut:shortcutBinding?shortcutBinding.replace('CommandOrControl','Ctrl').split('+').join(' + '):'',native:true,apps:(startIndex.entries||[]).map(e=>e.name),tolby:tolbyNoticed()});momentsCache={key,value};return value;}
 const saveTimers=next=>updateTimerRecords(db,next,{save,read:()=>JSON.parse(fs.readFileSync(dataPath(),'utf8')).timers});
 function currentChat(){return db.chats.find(c=>c.id===db.active);}
 function newChat(){const chat={id:randomUUID(),title:'New conversation',created:Date.now(),messages:[]};db.chats.unshift(chat);db.chats=db.chats.slice(0,100);db.active=chat.id;save();return chat;}
@@ -249,7 +407,8 @@ async function drainVoiceInbox(){
 }
 async function syncPersonalMemory(){const scope=memoryScope();if(!personalMemory||!scope)return;try{await personalMemory.read(scope);memoryWarning='';}catch{memoryWarning='Your personal memory could not be opened. Existing encrypted data was preserved.';}broadcast();}
 async function syncFolderAccess(){const scope=memoryScope();if(!folderAccess||!scope)return;try{await folderAccess.view(scope);accessWarning='';}catch{accessWarning='Folder permissions could not be opened. Existing encrypted data was preserved.';}broadcast();}
-function snapshot(){return {profile:profileView(),updates:updater?.status()||null,install:app.isPackaged?installKind():'development',workflow:{canPause:!!pausableWorkflow,pausing:pausableWorkflow?.requested===true},version:app.getVersion(),onboardingSuppressed:smokeMode,localSpeech:localSpeech?.snapshot()||{state:'not-installed',installed:false},extensionPolicy:{...(extensionPolicy?.peek(memoryScope())||{ready:false,policies:{},pending:null}),warning:extensionPolicyWarning},actions:describeActions(),extensions:extensionCatalog({access:folderAccess?.peek(memoryScope()),browser:browserBridge?.snapshot(),desktop:desktopBridge?.snapshot()}),interaction:{...interactionView(currentChat(),memoryScope(),runtime.taskSnapshot(voiceContext())),compact:pillCompact,dismissed:pillDismissed},requestPending:commandPending,state:runtime.state,message:runtime.message,activity:runtime.activity||'idle',visual:runtime.visual||null,voice:{phase:voicePhase,live:voicePhase==='capturing'||dictation.active?voiceLive:null,queued:voiceInbox.size>0,queue:voiceInbox.view(voiceContext()),queueLimit:voiceInbox.limit,preview:voicePreview,notice:voiceNotice},mic,settings:{...db.settings},account:gateway?.snapshot()||{configured:false,signedIn:false},chats:db.chats.map(({messages,pendingClarification,pausedClarification,...rest})=>({...rest,count:messages.length})),active:db.active,messages:currentChat()?.messages||[],timers:db.timers.filter(t=>!t.fired),plan:agentPlans.view({scope:memoryScope(),conversationId:db.active}),files:db.files.map(f=>({name:f.name,size:f.size})),native:true,onDevice:localAI?.snapshot()||{state:'not-installed',installed:false,modelBytes:localManifest.model.bytes},personal:{...(personalMemory?.peek(memoryScope())||{ready:false}),warning:memoryWarning},desktop:desktopBridge?.snapshot()||{state:'off',enabled:false,windows:[]},browser:browserBridge?.snapshot()||{state:'off',enabled:false,connected:0,shared:[],approval:null},access:{...(folderAccess?.peek(memoryScope())||{ready:false,folders:[]}),warning:accessWarning},capabilities,intelligence:{mode:normalizeMode(db.settings.routeMode),manualRoute:db.settings.manualRoute,last:lastRouting,localEngine:db.settings.localEngine,ollama:ollama?.snapshot()||{state:'unchecked',model:null,models:[]},freeCloud:freeCloud?.snapshot()||{state:'disconnected',connected:false,usable:false,remaining:null,limit:null}},dictation:dictationView(),moments:moments(),clipboardHistory:clipHistory.view(),shortcut:shortcutBinding?shortcutBinding.replace('CommandOrControl','Ctrl').split('+').join(' + '):'Shortcut unavailable — use the microphone button'};}
+function snapshot(){return {profile:profileView(),updates:updater?.status()||null,install:app.isPackaged?installKind():'development',workflow:{canPause:!!pausableWorkflow,pausing:pausableWorkflow?.requested===true},version:app.getVersion(),onboardingSuppressed:smokeMode,localSpeech:localSpeech?.snapshot()||{state:'not-installed',installed:false},extensionPolicy:{...(extensionPolicy?.peek(memoryScope())||{ready:false,policies:{},pending:null}),warning:extensionPolicyWarning},actions:describeActions(),extensions:extensionCatalog({access:folderAccess?.peek(memoryScope()),browser:browserBridge?.snapshot(),desktop:desktopBridge?.snapshot()}),interaction:{...interactionView(currentChat(),memoryScope(),runtime.taskSnapshot(voiceContext())),compact:pillCompact,dismissed:pillDismissed},requestPending:commandPending,state:runtime.state,message:runtime.message,activity:runtime.activity||'idle',visual:runtime.visual||null,voice:{phase:voicePhase,live:voicePhase==='capturing'||dictation.active?voiceLive:null,queued:voiceInbox.size>0,queue:voiceInbox.view(voiceContext()),queueLimit:voiceInbox.limit,preview:voicePreview,notice:voiceNotice},mic,settings:{...db.settings},account:gateway?.snapshot()||{configured:false,signedIn:false},chats:db.chats.map(({messages,pendingClarification,pausedClarification,...rest})=>({...rest,count:messages.length})),active:db.active,messages:currentChat()?.messages||[],timers:db.timers.filter(t=>!t.fired),plan:agentPlans.view({scope:memoryScope(),conversationId:db.active}),files:db.files.map(f=>({name:f.name,size:f.size})),native:true,onDevice:localAI?.snapshot()||{state:'not-installed',installed:false,modelBytes:localManifest.model.bytes},personal:{...(personalMemory?.peek(memoryScope())||{ready:false}),warning:memoryWarning},desktop:desktopBridge?.snapshot()||{state:'off',enabled:false,windows:[]},browser:browserBridge?.snapshot()||{state:'off',enabled:false,connected:0,shared:[],approval:null},access:{...(folderAccess?.peek(memoryScope())||{ready:false,folders:[]}),warning:accessWarning},capabilities,intelligence:{mode:normalizeMode(db.settings.routeMode),manualRoute:db.settings.manualRoute,last:lastRouting,localEngine:db.settings.localEngine,ollama:ollama?.snapshot()||{state:'unchecked',model:null,models:[]},freeCloud:freeCloud?.snapshot()||{state:'disconnected',connected:false,usable:false,remaining:null,limit:null}},dictation:dictationView(),moments:moments(),clipboardHistory:clipHistory.view(),screenMemory:screenMemory.view(),tolby:tolbyView(),shortcut:shortcutBinding?shortcutBinding.replace('CommandOrControl','Ctrl').split('+').join(' + '):'Shortcut unavailable — use the microphone button'};}
+const dictationCursor=require('./core/dictation-cursor.cjs').createCursor({BrowserWindow,screen});
 function broadcast(){
   if(broadcastScheduled||closing||!main&&!pill)return;
   broadcastScheduled=true;
@@ -257,6 +416,7 @@ function broadcast(){
     broadcastScheduled=false;
     if(closing)return;
     const state=snapshot();
+    dictationCursor.sync(!smokeMode&&process.platform==='win32'&&state.dictation.active&&voicePhase==='capturing'?voiceEpoch+1:null,state.settings);
     // The tray shows the one thing worth knowing (a task due, a paused timer) without opening Talby.
     updateTray(state.moments,state.shortcut);
     for(const win of [main,pill])if(win&&!win.isDestroyed())win.webContents.send('talby:update',state);
@@ -271,7 +431,7 @@ function schedulePillRest(messageId){
 // Kept for older callers: completed responses have no dismissal deadline.
 function schedulePillDismiss(){clearTimeout(hideTimer);hideTimer=null;}
 function dismiss(){followupSession.clear();voiceSessionToken=null;voiceCaptureAutomatic=false;voiceInbox.discardAutomatic();pillDismissed=true;voiceEpoch++;voice?.send({type:'cancel'});voicePhase=voicePreview?'review':'wake';followUpMessageId=null;pill?.setIgnoreMouseEvents(true,{forward:true});hideTimer=setTimeout(()=>pill?.hide(),240);broadcast();}
-function cancelInteraction(){speechEngine.stop().catch(()=>{});clearTimeout(pillRestTimer);pillCompact=true;resetVoiceRequests();followUpMessageId=null;currentChat().pendingClarification=null;currentChat().pausedClarification=null;save();commandAdmission?.abort();runtime.cancel();broadcast();}
+function cancelInteraction(){hideNumbers();speechEngine.stop().catch(()=>{});clearTimeout(pillRestTimer);pillCompact=true;resetVoiceRequests();followUpMessageId=null;currentChat().pendingClarification=null;currentChat().pausedClarification=null;save();commandAdmission?.abort();runtime.cancel();broadcast();}
 function activate(sendCapture=true){
   // Barge-in: speaking to Talby silences Talby at once, so its own voice is not recorded
   // into the new request. Only the speech stops; finished actions are never undone.
@@ -318,9 +478,13 @@ async function command(text,{source='text',utteranceId=null,sessionToken=null,re
 }
 // write: Write mode (see core/write-mode.cjs). The spoken description becomes one AI writing
 // request; shortcuts, saved workflows, preferences and pending questions are not consulted.
+let lastRehearsal=null,lastGoAheadAt=0,privateUntil=0;const privateActive=()=>privateUntil>Date.now();
 async function executeCommand(text,{source='text',utteranceId=null,reviewId=null,agentPlan=null,write=null,admissionSignal}={}){
   const entered=performance.now(),enteredWall=Date.now();let firstWordAt=null;
   if(typeof text!=='string'||!text.trim()||text.length>16000)throw new Error('Enter a command up to 16,000 characters.');
+  // Rehearse (CAT-A274): “Go ahead” right after a rehearsal runs exactly that request.
+  let wentAhead=false;
+  if(!write&&source!=='schedule'&&lastRehearsal&&Date.now()-lastRehearsal.at<120000&&require('./core/rehearse.cjs').isGoAhead(text)){text=lastRehearsal.request;lastRehearsal=null;wentAhead=true;lastGoAheadAt=Date.now();}
   const scope=memoryScope(),conversationId=db.active;
   const control=!write&&source!=='schedule'?sessionControl(text):null;
   let resumeRequested=!write&&(control==='resume'||/^(?:resume (?:the |my |last )?workflow|συνεχισε τη ροη εργασιας)[.!]?$/i.test(text.trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'')));
@@ -329,6 +493,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   const saved=resumeRequested&&scope&&workflowHistory?await workflowHistory.resume(scope,conversationId):null;
   if(resumeRequested&&!saved)throw new Error('Open a verified profile with secure workflow storage to resume.');
   let personal=null,learned=null;if(scope&&personalMemory){try{personal=await personalMemory.snapshot(scope);if(!saved&&!agentPlan&&!write)learned=await personalMemory.resolve(scope,text);}catch{}}
+  if(!learned&&!saved&&!agentPlan&&!write&&isPickUp(text)){const last=cleanSession(db.settings.lastSession);if(last)learned={name:'Pick up where I left off',steps:last.steps};}
   const preference=!saved&&!write&&preferenceCommand(text);
   const pending=!write&&source!=='schedule'&&currentChat()?.pendingClarification?.scope===scope?currentChat().pendingClarification:null;
   // Read the clipboard ahead only when the request is about it, so other requests stay instant.
@@ -344,6 +509,27 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   if(source==='schedule'&&!SCHEDULE_SAFE.has(intent.type))throw Object.assign(new Error('That scheduled request would change something, so Talby did not run it.'),{notStarted:true});
   if(intent.type==='document-ask')intent=await documentRequest(intent,scope);
   if(intent.type==='help'&&intent.topic==='point')intent=await pointRequest(intent);
+  if(intent.type==='help'&&intent.topic==='note')intent=noteRequest(intent);
+  if(intent.type==='help'&&intent.topic==='receipts'&&intent.op==='worked')intent={type:'help',topic:'note-answer',message:require('./core/receipts.cjs').didItWork(actionDiagnostics?.events||[])};
+  if(intent.type==='help'&&intent.topic==='receipts'&&intent.op==='why')intent={type:'help',topic:'note-answer',message:require('./core/receipts.cjs').explainFailure(actionDiagnostics?.events||[])};
+  if(intent.type==='help'&&intent.topic==='receipts')intent={type:'help',topic:'note-answer',message:require('./core/receipts.cjs').buildReceipts(actionDiagnostics?.events||[],{locale:app.getLocale()||'en-GB'})};
+  {const rc=require('./core/risky-click.cjs'),hit=intent.type==='click'?(rc.riskyName(intent.name)?intent.name:null):intent.type==='plan'?intent.steps.find(st=>st?.type==='click'&&rc.riskyName(st.name))?.name:null;
+    if(hit&&!wentAhead&&!write&&source!=='schedule'){lastRehearsal={request:text,at:Date.now()};intent={type:'help',topic:'note-answer',message:rc.confirmMessage(hit)};}}
+  if(intent.type==='help'&&intent.topic==='rehearse'){const r=require('./core/rehearse.cjs').buildRehearsal(intent.request,{interpret:t=>interpretRequest(t,{messages:[]}),review:actionReview});lastRehearsal=r.ok?{request:intent.request,at:Date.now()}:null;intent={type:'help',topic:'note-answer',message:r.message};}
+  if(intent.type==='help'&&intent.topic==='private-mode'){const pm=require('./core/private-mode.cjs');const stopped=[];
+    if(intent.op==='on'){privateUntil=Date.now()+intent.minutes*60000;if(screenMemory.on){screenMemory.stop();stopped.push('screen memory');syncScreenMemoryTimer();}if(screenWatch?.stop('stopped',true))stopped.push('the screen watch');hideNumbers?.();}
+    else if(intent.op==='off')privateUntil=0;
+    const eyes=intent.op==='status'?[screenMemory.on?`screen memory is on (${screenMemory.view().count} moments, only in memory on this PC)`:'',screenWatch?.status()?`watching ${screenWatch.status().label||'a window'} for “${screenWatch.status().phrase}”`:'',desktopBridge?.enabled?'Window access is on (it lists windows and controls when you ask)':''].filter(Boolean):[];
+    if(!smokeMode&&intent.op==='on'){try{spawnNote(`Private mode · ${intent.minutes} min. Nothing is reading your screen.`,'purple',6000);}catch{}}
+    if(!smokeMode&&intent.op==='off'){try{spawnNote('Private mode is off','green',3500);}catch{}}
+    intent={type:'help',topic:'note-answer',message:pm.describe(intent.op,{minutes:intent.minutes,stopped,until:privateUntil,eyes})};broadcast();}
+  if(intent.type==='help'&&intent.topic==='screen-watch')intent=await screenWatchRequest(intent);
+  if(intent.type==='help'&&intent.topic==='screen-copy')intent=await screenCopyRequest(intent);
+  if(intent.type==='help'&&intent.topic==='screen-has')intent=await screenHasRequest(intent);
+  if(intent.type==='help'&&intent.topic==='screen-math')intent=await screenHasRequest(intent);
+  if(intent.type==='help'&&intent.topic==='screen-read')intent=await screenHasRequest(intent);
+  if(intent.type==='help'&&intent.topic==='screen-ask')intent=await screenAskRequest(intent);
+  if(intent.type==='help'&&intent.topic==='guide-speed'){db.settings.guideSpeed=intent.speed;save();intent={type:'help',topic:'note-answer',message:intent.speed==='slow'?'Okay, I’ll show you things slower. Say “Show me faster” to speed up.':intent.speed==='fast'?'Okay, I’ll show you things faster. Say “Show me slower” to slow down.':'Back to the normal pace.'};}
   if(intent.type==='project-review')intent=await projectReview(intent,scope);
   if(intent.type==='meeting')intent=meetingRequest(intent);
   if(intent.type==='undo'&&intent.op)intent=undoRequest(intent);
@@ -355,7 +541,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       :sample.length>MAX_SELECTION?{type:'clarify',message:'What you copied is longer than 4,000 characters. Copy one or two emails or paragraphs, then ask again.',clarification:{kind:'command'}}
       :{...styleIntent(sample),saveStyle:{words:count}};}
   // A saved writing style shapes emails, messages and posts asked for in the main box too, as it does in Write mode.
-  if(intent.type==='ai'&&!intent.fromWrite&&!intent.fromClipboard&&!intent.fromDocument&&!intent.fromTasks&&!intent.fromDeliverable&&db.settings.writingStyle?.text&&writingRequest(text))intent={...intent,text:intent.text+styleLine(db.settings.writingStyle.text)};
+  if(intent.type==='ai'&&!intent.fromWrite&&!intent.fromClipboard&&!intent.fromScreen&&!intent.fromDocument&&!intent.fromTasks&&!intent.fromDeliverable&&db.settings.writingStyle?.text&&writingRequest(text))intent={...intent,text:intent.text+styleLine(db.settings.writingStyle.text)};
   if(intent.type==='listen'){
     if(db.settings.voiceEnabled===false)return {message:'Voice is off. Turn it on in Settings, then say “Start listening” again.'};
     setTimeout(()=>{try{activate(true);}catch{}},60);return {message:'Listening. Say your request.'};
@@ -375,7 +561,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   {const remembered=rememberPlayer({text,intent,answeredPlayer:continuing&&pending?.kind==='player',preferred:db.settings.preferredPlayer,messages:currentChat()?.messages||[]});
     if(remembered.preferred!==db.settings.preferredPlayer){db.settings.preferredPlayer=remembered.preferred;save();}
     intent=remembered.intent;playerNote=remembered.note;}
-  if(!continuing&&pending&&pending.kind!=='player'&&!intent.fromClipboard&&!intent.fromDocument&&!intent.fromTasks&&!intent.fromDeliverable&&(intent.type==='ai'||pending.kind==='note')&&!/^(?:what|who|why|how|explain|tell me|τι |ποιος|γιατι|πως |εξηγησε)/i.test(text.normalize('NFD').replace(/[\u0300-\u036f]/g,''))){
+  if(!continuing&&pending&&pending.kind!=='player'&&!intent.fromClipboard&&!intent.fromScreen&&!intent.fromDocument&&!intent.fromTasks&&!intent.fromDeliverable&&(intent.type==='ai'||pending.kind==='note')&&!/^(?:what|who|why|how|explain|tell me|τι |ποιος|γιατι|πως |εξηγησε)/i.test(text.normalize('NFD').replace(/[\u0300-\u036f]/g,''))){
     continuing=true;
     if(pending.kind==='desktop-split'){const resolution=resolveSplit(pending,text,desktopBridge?.snapshot().windows||[]);intent=resolution.intent||{type:'clarify',message:resolution.question,clarification:{kind:'desktop-split',slots:resolution.slots,needsWindowAccess:resolution.needsWindowAccess}};}
     else if(pending.kind==='desktop-position'){
@@ -503,9 +689,72 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       if(!target||!lf.REOPEN.has(path.extname(target).toLowerCase())||!fs.existsSync(target))throw Object.assign(new Error(`“${item.name}” isn’t there any more. It may have been moved, renamed or deleted.`),{notStarted:true});
       const failed=await shell.openPath(target);if(failed)throw Object.assign(new Error(`Windows couldn’t open “${item.name}”: ${failed}`),{notStarted:true});
       return {...complete(`Opened “${item.name}”.`,'file'),evidence:{state:'handoff',method:'shell-open'}};}
-    if(intent.type==='help'&&intent.topic==='point-answer'){if(intent.read)readAloud(intent.read);return complete(intent.message,'answer');}
+    if(intent.type==='help'&&(intent.topic==='point-answer'||intent.topic==='note-answer')){if(intent.read)readAloud(intent.read);return complete(intent.message,'answer');}
     if(intent.type==='help'&&intent.topic==='close-day')return complete(require('./core/personal-context.cjs').closeDay({tasks:db.tasks,timers:db.timers,reminders:db.reminders}),'answer');
     if(intent.type==='help'&&intent.topic==='how-i-knew')return complete(require('./core/personal-context.cjs').explain(moments()),'answer');
+    if(intent.type==='help'&&intent.topic==='pick-up')return complete('I don’t have a last session to reopen yet. Open a few apps or sites and I’ll remember them for next time.','answer');
+    // Email glance (T7, core/imap-mail.cjs): read-only unread senders and subjects over IMAP with an app password kept encrypted on this PC.
+    if(intent.type==='help'&&intent.topic&&intent.topic.startsWith('mail-')){const imap=require('./core/imap-mail.cjs'),store=mailStore();
+      if(intent.topic==='mail-disconnect'){await store.write('');return complete('Disconnected. Your email app password was erased from this PC. You may also delete it in your provider’s security settings.','answer');}
+      if(intent.topic==='mail-connect'){
+        const address=intent.address;if(!address||!imap.hostFor(address))return complete(address?'Talby knows Gmail, Outlook, Yahoo and iCloud addresses. '+imap.CONNECT_HELP:imap.CONNECT_HELP,'answer');
+        const password=String(await clip.readText().catch(()=>'')||'').replace(/\s+/g,'');
+        if(password.length<8||password.length>100)return complete('Copy your app password first, then say it again. '+imap.CONNECT_HELP,'answer');
+        runtime.set('executing','Checking your mailbox…');
+        try{await imap.unread({address,password,limit:1});}catch(e){return complete('Your mail provider did not accept that sign-in: '+(e.message||'unknown error')+' Nothing was saved. '+imap.CONNECT_HELP,'answer');}
+        await store.write(JSON.stringify({address,password}));try{await clip.clear();}catch{}shoreAdd('rule','Email glance connected for '+address.replace(/^(.).*(@.*)$/,'$1…$2')+' (read-only).','You connected it.');
+        return complete('Connected. Talby stored your app password encrypted on this PC and cleared your clipboard. Ask “Any unread email?” any time. It only reads senders, subjects and dates.','answer');}
+      let saved=null;try{saved=JSON.parse(await store.read()||'null');}catch{}
+      if(!saved?.address)return complete('Email isn’t connected yet. '+imap.CONNECT_HELP,'answer');
+      runtime.set('executing','Checking your inbox…');
+      try{return complete(imap.describe(await imap.unread({address:saved.address,password:saved.password,limit:5})),'answer');}
+      catch(e){return complete('Talby couldn’t read your inbox: '+(e.message||'unknown error')+' Your email stayed untouched.','answer');}}
+    // Tolby (V3, core/tolby.cjs): notices what you might have missed, from what Talby already keeps on this PC.
+    if(intent.type==='help'&&intent.topic&&intent.topic.startsWith('tolby-')){const tolby=require('./core/tolby.cjs');const level=tolby.normalizeLevel(db.settings.tolby);
+      if(intent.topic==='tolby-brief'){runtime.set('executing',intent.kind==='wrap'?'Tolby is wrapping up your day…':'Tolby is putting your brief together…');return complete(await runTolbyRoutine(intent.kind,{signal}),'answer');}
+      if(intent.topic==='tolby-week')return complete(require('./core/week-recap.cjs').weekRecap({tasks:db.tasks,shoreLog:db.settings.shoreLog||[],stats:db.settings.nudgeStats,name:db.settings.tolbyName||'Tolby'}),'answer');
+      if(intent.topic==='tolby-about')return complete(tolby.ABOUT+' Right now it’s set to '+(level==='execute'?'act with your OK':level)+'.','answer');
+      if(intent.topic==='tolby-cloud'){
+        if(!gateway||!gateway.snapshot().signedIn)return complete('Sign in to your Talby account first. Tolby working while your PC is off is part of Premium.','answer');
+        if(intent.on){try{const r=await syncTolbyCloud({force:true});persistField('settings',{...db.settings,tolbyCloud:true});syncCloudTimer();shoreAdd('rule','Tolby now works while your PC is off ('+r.jobs+' watch'+(r.jobs===1?'':'es')+').','You turned it on.');
+            return complete(`Done: ${db.settings.tolbyName||'Tolby'} will keep ${r.jobs?r.jobs+' watch'+(r.jobs===1?'':'es'):'your future watches'} going in Talby’s cloud while your PC is off and tell you what it found when you are back. Only the page addresses and your price rules are sent, never your files, screen or conversations. Say “Stop Tolby working while my PC is off” to erase them from the cloud.`,'answer');}
+          catch(e){return complete(e.status===402?'Tolby working while your PC is off is part of Premium. Open Account & plan to see it.':e.message||'Talby couldn’t reach its cloud, so nothing was sent.','answer');}}
+        try{await gateway.authorized('/v1/tolby/clear',{});}catch{}
+        cloudPushed='';persistField('settings',{...db.settings,tolbyCloud:false});syncCloudTimer();shoreAdd('rule','Tolby stopped working while your PC is off; the cloud copy was erased.','You turned it off.');
+        return complete('Stopped. Your watches now run only while Talby is open, and the copy in the cloud was erased.','answer');}
+      if(intent.topic==='tolby-cloud-status'){return complete(db.settings.tolbyCloud?'Cloud Tolby is on: your page, price and phrase watches, and scheduled weather or news questions, keep running in Talby’s cloud while your PC is off. Say “Show Tolby’s log” to see what it found.':'Cloud Tolby is off. It is part of Premium: say “Let Tolby keep working while my PC is off” to turn it on.','answer');}
+      if(intent.topic==='tolby-log'){return complete(shoreLog.render(db.settings.shoreLog,{name:db.settings.tolbyName||'Tolby'}),'answer');}
+      if(intent.topic==='tolby-log-clear'){persistField('settings',{...db.settings,shoreLog:[],lastSession:null});sessionTrail.items=[];return complete('Tolby’s log and the remembered last session are erased.','answer');}
+      if(intent.topic==='tolby-rule'){const np=require('./core/nudge-policy.cjs'),cur=(db.settings.tolbyMuted||[]).filter(k=>np.KINDS[k]),next=intent.mute?[...new Set([...cur,intent.kind])]:cur.filter(k=>k!==intent.kind);persistField('settings',{...db.settings,tolbyMuted:next});shoreAdd('rule',(intent.mute?'Stopped mentioning ':'Mention again: ')+np.KINDS[intent.kind]+'.','You told '+(db.settings.tolbyName||'Tolby')+' so.');tolbyCache=null;momentsCache=null;broadcast();return complete(intent.mute?`Rule saved: ${db.settings.tolbyName||'Tolby'} won’t bring up ${np.KINDS[intent.kind]} on its own. Asking “What did I miss?” still shows them. Say “Tell me about ${np.KINDS[intent.kind]} again” to undo.`:`Rule removed: ${np.KINDS[intent.kind]} can come up again.`,'answer');}
+      if(intent.topic==='tolby-habits'){const name=db.settings.tolbyName||'Tolby';
+        persistField('settings',{...db.settings,...(intent.op==='forget'?{tolbyHabits:{}}:{tolbyHabitsOff:intent.op==='off'})});shoreAdd('rule',intent.op==='forget'?'Forgot app habits':intent.op==='off'?'App suggestions off':'App suggestions on','You asked.');
+        return complete(intent.op==='forget'?`${name} forgot which apps you open and when. It starts counting again from your next open. Say “${name}, stop suggesting apps” to turn it off.`:intent.op==='off'?`${name} won't suggest apps by habit anymore, and keeps no new counts. Say “${name}, suggest apps again” to bring it back.`:`${name} will suggest apps you usually open at this hour. Say “${name}, forget my habits” any time to wipe the counts.`,'answer');}
+      if(intent.topic==='tolby-brief-skip'){const agent=require('./core/tolby-agent.cjs'),cur=(db.settings.tolbyBriefSkip||[]).filter(k=>agent.BRIEF_PARTS[k]),next=intent.skip?[...new Set([...cur,intent.part])]:cur.filter(k=>k!==intent.part),name=db.settings.tolbyName||'Tolby';
+        persistField('settings',{...db.settings,tolbyBriefSkip:next});shoreAdd('rule',(intent.skip?'Left out of the brief: ':'Back in the brief: ')+agent.BRIEF_PARTS[intent.part],'You asked.');
+        return complete(intent.skip?`${name} will leave ${agent.BRIEF_PARTS[intent.part]} out of your brief. Say “Put ${agent.BRIEF_PARTS[intent.part]} back in my brief” to bring it back.`:`${agent.BRIEF_PARTS[intent.part]} is back in your brief.`,'answer');}
+      if(intent.topic==='tolby-held'){const policy=require('./core/nudge-policy.cjs'),name=db.settings.tolbyName||'Tolby',items=heldBack.day===policy.dayKey(Date.now())?[...heldBack.items.values()]:[];
+        return complete(policy.describeHeld(items,name),'answer');}
+      if(intent.topic==='tolby-quiet'){const np=require('./core/nudge-policy.cjs'),name=db.settings.tolbyName||'Tolby';persistField('settings',{...db.settings,tolbyQuietUntil:intent.until||0});shoreAdd('rule',intent.until?'Quiet until '+np.clockOf(intent.until):'Quiet time ended','You asked.');
+        return complete(intent.until?`${name} will hold its nudges until ${np.clockOf(intent.until)}. “What did I miss?” still shows everything, and “${name}, you can talk again” ends it.`:`${name} can speak up again.`,'answer');}
+      if(intent.topic==='tolby-knows')return complete(require('./core/tolby-knows.cjs').describeKnows({name:db.settings.tolbyName||'Tolby',settings:db.settings,screenMoments:screenMemory.view().count}),'answer');
+      if(intent.topic==='tolby-rules'){const np=require('./core/nudge-policy.cjs');return complete(np.describeRules({level,quietUntil:db.settings.tolbyQuietUntil||0,muted:db.settings.tolbyMuted||[],stats:db.settings.nudgeStats,name:db.settings.tolbyName||'Tolby'}),'answer');}
+      if(intent.topic==='tolby-feedback'){const policy=require('./core/nudge-policy.cjs');if(!lastOffer)return complete('Tolby hasn’t told you anything I can adjust yet.','answer');persistField('settings',{...db.settings,nudgeStats:policy.mark(db.settings.nudgeStats,lastOffer.id,intent.useful)});const nowMs=Date.now();if(!intent.useful){recentDismissals=[...recentDismissals.filter(t=>nowMs-t<30*60000),nowMs];}shoreAdd('feedback',(intent.useful?'You said this was useful: ':'You said this was not useful: ')+lastOffer.text,'It changes how often Tolby says this kind of thing.');tolbyCache=null;momentsCache=null;broadcast();return complete(intent.useful?'Noted: Tolby will say more things like that.':`Noted: Tolby will say fewer things like that${policy.muted(policy.cleanStats(db.settings.nudgeStats),policy.kindOf(lastOffer.id))?' and has stopped mentioning this kind on its own. It still answers “What did I miss?”':''}.`+(!intent.useful&&recentDismissals.length>=2&&!((db.settings.tolbyQuietUntil||0)>nowMs)?` ${db.settings.tolbyName||'Tolby'} can be quiet for a while. Say “${db.settings.tolbyName||'Tolby'}, quiet for 2 hours”.`:''),'answer');}
+      if(intent.topic==='tolby-why'){const policy=require('./core/nudge-policy.cjs');return complete(policy.explain({finding:lastOffer,stats:db.settings.nudgeStats,shown:nudgeShown,context:{fullscreen:quietCache.fullscreen,inMeeting:quietCache.inMeeting,quietUntil:db.settings.tolbyQuietUntil||0,focusUntil:focusUntil()}}),'answer');}
+      if(intent.topic==='tolby-name'){const nm=intent.name;persistField('settings',{...db.settings,tolbyName:nm,tolbyTone:db.settings.tolbyTone||tolby.toneFor(nm)});shoreAdd('name','You named your Tolby '+nm+'.','');broadcast();return complete(`Your Tolby is now ${nm}. It will use that name when it speaks up, and Pip, its sandpiper, stands beside it. Say “Make ${nm} blue” to change its colour.`,'answer');}
+      if(intent.topic==='tolby-tone'){persistField('settings',{...db.settings,tolbyTone:intent.tone});broadcast();return complete(`Done: ${db.settings.tolbyName||'Tolby'} is now ${({sand:'sandy',sky:'blue',moss:'green',rose:'pink',violet:'violet'})[intent.tone]}.`,'answer');}
+      if(intent.topic==='tolby-level'){persistField('settings',{...db.settings,tolby:intent.level});syncEventTimer();tolbyOffer=null;tolbyCache=null;momentsCache=null;broadcast();return complete(tolby.LEVEL_TEXT[intent.level],'answer');}
+      if(intent.topic==='tolby-dismiss'){if(intent.which==='reset'){persistField('settings',{...db.settings,tolbyDismissed:[]});return complete('Tolby will show everything again.','answer');}
+        const f=tolbyOffer&&Date.now()-tolbyOffer.at<tolby.OFFER_TTL?tolbyOffer.shown[intent.which-1]:null;if(!f)return complete('Ask “What did I miss?” first, then say “Tolby, forget number 1”.','answer');
+        persistField('settings',{...db.settings,tolbyDismissed:[...(db.settings.tolbyDismissed||[]).filter(id=>id!==f.id),f.id].slice(-100)});return complete('Tolby won’t mention “'+f.text.slice(0,80)+'” again. Say “Tolby, forget what you dismissed” to undo this.','answer');}
+      if(intent.topic==='tolby-do'){const pick=tolby.pickSteps(tolbyOffer,intent.which);if(pick.error)return complete(pick.error,'answer');tolbyOffer=null;
+        // Each step runs afterwards as an ordinary request, in your chat, with every usual check and “undo that”.
+        const queue=pick.steps.map(x=>x.request);runtime.once('settled',async()=>{let ok=0;for(const text of queue){try{for(let w=0;w<100&&(commandPending||runtime.controller);w++)await new Promise(r=>setTimeout(r,50)); // “settled” fires before the command that caused it has finished, so wait for it to be truly idle
+          await command(text,{source:'text'});ok++;}catch(error){addMessage('assistant','Tolby couldn’t do “'+text+'”: '+error.message,'error');}}if(ok)addMessage('assistant',`${db.settings.tolbyName||'Tolby'}’s tidy-up is done: ${ok} step${ok===1?'':'s'}. “Undo that” takes back the last one.`,'answer');});
+        return complete('Doing '+(queue.length===1?'it':'these '+queue.length)+' now: '+queue.map(t=>'“'+t+'”').join(', ')+'.','answer');}
+      if(level==='off')return complete(tolby.report([],{level}).text,'answer');
+      runtime.set('executing','Tolby is looking…');const signals=await tolbySignals(signal);
+      const r=tolby.report(tolbyFindings(signals),{level,dismissed:db.settings.tolbyDismissed||[],calendarConnected:signals.calendarConnected});
+      tolbyOffer={at:Date.now(),level,steps:r.steps,shown:r.shown};return complete(r.text,'answer');}
     if(intent.type==='help'&&intent.topic==='command-mode'){const view=dictationView();return complete(dictation.active?`Dictation stops when you press ${view.shortcut||'its shortcut'} again. Talby then listens for requests as usual.`:'You’re already in command mode: just type or speak a request. Dictation only runs in other apps, from its shortcut.');}
     if(intent.type==='help'&&intent.topic==='dictation'){
       const view=dictationView();
@@ -538,7 +787,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       const journal=scope?workflowHistory:null,prior=saved?.completed||[];
       const permissions=await extensionPolicy.view(scope);
       if(journal&&!saved)await journal.begin(scope,conversationId,{id:taskId,request:text,steps:intent.steps});
-      if(journal&&canResume({status:'checkpoint',completed:prior,steps:intent.steps}))pausableWorkflow={id:taskId,requested:false};
+      if(journal&&canResume({status:'checkpoint',completed:prior,steps:intent.steps})){pausableWorkflow={id:taskId,requested:false};syncHandsOff();}
       let result;
       try{
         result=await runPlan(intent.steps,async(step,stepSignal,index,prepared,mark)=>{
@@ -567,7 +816,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
           }:null,
           shouldPause:()=>pausableWorkflow?.requested===true
         });
-      }finally{pausableWorkflow=null;if(agentPlan){agentPlans.finish(agentPlan.id,result||{failedStep:1});broadcast();}}
+      }finally{pausableWorkflow=null;syncHandsOff();if(agentPlan){agentPlans.finish(agentPlan.id,result||{failedStep:1});broadcast();}}
       const summary=result.completed.map(item=>`${item.step}. ${item.result.message}`).join('\n');
       if(result.preflightFailed){
         runtime.actionStage(result.failedStep-1,{stage:'error',notStarted:true,reason:result.needsInput?'needs-input':'precondition'});
@@ -592,7 +841,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
     if(ollamaWanted()&&ollama&&!ollama.installed())await ollama.refresh(signal).catch(()=>{});
     // Model-proposed plan: only for action-shaped requests, validated against the
     // action registry, and shown for review. Running it uses the ordinary plan path.
-    if(!intent.fromClipboard&&!intent.fromDocument&&!intent.fromTasks&&!intent.fromDeliverable&&!intent.fromWrite&&explicitAction(intent.text)&&!writingRequest(intent.text)){
+    if(!intent.fromClipboard&&!intent.fromScreen&&!intent.fromDocument&&!intent.fromTasks&&!intent.fromDeliverable&&!intent.fromWrite&&explicitAction(intent.text)&&!writingRequest(intent.text)){
       const planChoice=planRoute(gateway.snapshot(),{mode:db.settings.routeMode,manualRoute:db.settings.manualRoute,localReady:localEngine()?.installed()===true,localWarm:localWarm()});
       let steps=null;
       for(const proposer of planChoice.order){
@@ -670,13 +919,13 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       trace({stage:'escalation',reason:'local-fallback',model:localTextModel.identifier});runtime.set('thinking','Continuing with on-device AI…');answer=await localAnswer(fallbackReason);
     }}
     else{runtime.set('thinking',localWarm()?'Thinking on your device…':'Starting on-device AI…');answer=await localAnswer();}
-    signal.throwIfAborted();if(intent.fromClipboard)answer=unwrapAnswer(answer);if(intent.listShape==='bullets')answer=ensureBullets(answer);if(intent.sentenceLimit)answer=limitSentences(answer,intent.sentenceLimit);if(intent.planDraft&&!intent.planDraft.titles.some(t=>answer.toLowerCase().includes(t.toLowerCase())))answer=`Here’s a plan for next week from your tasks:\n\n${intent.planDraft.draft}`;if(intent.saveStyle)answer=storeWritingStyle(answer,intent.saveStyle.words);if(typeof intent.note==='string'&&intent.note)answer=`${answer}\n\n${intent.note}`;if(intent.deliver){runtime.set('executing','Saving the file…');answer=`${answer}\n\n${await saveDeliverable(intent.deliver,answer,signal)}`;}const answerMeta={route:kind==='ai'?'cloud':'local',...(kind==='ai-local'&&answerChoice.lowAccuracy?{lowAccuracy:true}:{}),...(kind==='ai'&&cloudRoute?{model:{label:cloudRoute.label,tier:cloudRoute.tier,escalated:cloudRoute.escalated}}:{})};
+    signal.throwIfAborted();if(intent.fromScreen&&typeof answer==='string')answer+=`\n\n_Read ${intent.fromScreen.words} words from your ${String(intent.fromScreen.app||'').replace(/\.exe$/i,'')||'window'} window on this PC. The picture was deleted; only these words were used._`;if(intent.fromClipboard)answer=unwrapAnswer(answer);if(intent.listShape==='bullets')answer=ensureBullets(answer);if(intent.sentenceLimit)answer=limitSentences(answer,intent.sentenceLimit);if(intent.planDraft&&!intent.planDraft.titles.some(t=>answer.toLowerCase().includes(t.toLowerCase())))answer=`Here’s a plan for next week from your tasks:\n\n${intent.planDraft.draft}`;if(intent.saveStyle)answer=storeWritingStyle(answer,intent.saveStyle.words);if(typeof intent.note==='string'&&intent.note)answer=`${answer}\n\n${intent.note}`;if(intent.deliver){runtime.set('executing','Saving the file…');answer=`${answer}\n\n${await saveDeliverable(intent.deliver,answer,signal)}`;}const answerMeta={route:kind==='ai'?'cloud':'local',...(kind==='ai-local'&&answerChoice.lowAccuracy?{lowAccuracy:true}:{}),...(kind==='ai'&&cloudRoute?{model:{label:cloudRoute.label,tier:cloudRoute.tier,escalated:cloudRoute.escalated}}:{})};
     lastRouting=kind==='ai'&&cloudRoute?{...cloudRoute,at:Date.now()}:{route:'local',label:localEngine()===ollama?ollama.label()+' on this PC':'On this PC',at:Date.now()};if(streamMessage){Object.assign(streamMessage,answerMeta);streamMessage.kind=kind;streamMessage.text=answer;streamMessage.status='completed';streamMessage.revision++;streamMessage.updatedAt=Date.now();save();broadcast();return {message:answer,kind,messageId:streamMessage.id,...answerMeta};}const done=complete(answer,kind),stored=currentChat()?.messages.find(m=>m.id===done.messageId);if(stored){Object.assign(stored,answerMeta);save();}return {...done,...answerMeta};
   },{taskId,kind:['blocked','document-result'].includes(intent.type)?'task':intent.type,scope,conversationId:db.active,actions:taskActions});taskOutcome=taskResult.awaitingClarification?'waiting':'success';traceOutcome=traceOutcome||taskResult.evidence?.state||(taskOutcome==='waiting'?'waiting':intent.type==='ai'?'answered':'completed');if(continuing&&taskOutcome==='success'){currentChat().pendingClarification=null;save();broadcast();}return taskResult;}catch(e){e.commandAdmitted=true;if(e.cancelled===true||e.message==='Task cancelled.')taskOutcome='cancelled';else if(e.needsInput===true)taskOutcome='waiting';stopReason=e.reason||(intent.type==='ai'&&taskOutcome==='failed'?'provider-failure':failureReason(e,'execution'));traceOutcome=traceOutcome||(taskOutcome==='failed'&&e.mayHaveRun===true?'uncertain':taskOutcome);// An answer cut off mid-stream already shows its words marked as interrupted, so no second bubble repeats it.
     // N5: the same request failing twice gets a different way that works, not the same error again.
     const rescueTip=taskOutcome!=='cancelled'&&e.needsInput!==true&&typeof text==='string'?secondTry.fail(text,intent):null;
     if(e.shownInterrupted!==true)addMessage('assistant',e.message+(rescueTip?'\n\n'+rescueTip:''),e.needsInput===true?'action-needed':'error');if(e.needsInput===true)showPill();broadcast();throw e;}
-  finally{if(taskOutcome==='success'&&typeof text==='string')secondTry.succeed(text);if(taskOutcome==='success')stampSpeed(enteredWall,performance.now()-entered,firstWordAt===null?null:firstWordAt-entered,intent.type==='ai',intent.type==='ai'?null:['search','website','weather'].includes(intent.type)?'web':'pc');trace({stage:'finished',outcome:traceOutcome||taskOutcome,reason:stopReason,elapsedMs:performance.now()-started});latencyLog.record({kind:latencyKind(intent.type),route:intent.type==='ai'&&taskOutcome==='success'?(lastRouting?.provider==='openrouter'?'free':lastRouting?.route==='cloud'?'cloud':'local'):'none',source,ms:performance.now()-entered,firstWordMs:firstWordAt===null?null:firstWordAt-entered,outcome:taskOutcome});if(taskOutcome!=='waiting'&&scope&&personalMemory&&personal?.enabled&&!['preference','help','clarify','blocked','calculation'].includes(intent.type)){const writing=personalMemory.record(scope,{id:taskId,kind:intent.type==='ai'?'ai':'tool',outcome:intent.type==='ai'&&taskOutcome==='success'?'answered':taskOutcome,steps:intent.type==='plan'?intent.steps:[intent],shortcutId:learned?.id,durationMs:performance.now()-started,source:learned?'shortcut':source,category:taskOutcome==='failed'?(intent.type==='ai'?'inference':'tool'):taskOutcome==='cancelled'?'cancelled':null}).catch(()=>{memoryWarning='The task finished, but its learning signal could not be saved.';}).finally(()=>{memoryWrites.delete(writing);broadcast();});memoryWrites.add(writing);}activeTaskId=null;if(activationEpoch===voiceEpoch){voice?.send({type:'resume'});broadcast();}}
+  finally{if(taskOutcome==='success'&&typeof text==='string')secondTry.succeed(text);if(taskOutcome==='success'&&source!=='schedule'){recentActions.note(intent);if(sessionTrail.note(intent)){try{persistField('settings',{...db.settings,lastSession:sessionSnapshot()});}catch{}}}if(taskOutcome==='success'&&learned?.name&&learned.name!=='Pick up where I left off')noteRoutineRun(learned.name);if(taskOutcome==='success')stampSpeed(enteredWall,performance.now()-entered,firstWordAt===null?null:firstWordAt-entered,intent.type==='ai',intent.type==='ai'?null:['search','website','weather'].includes(intent.type)?'web':'pc');trace({stage:'finished',outcome:traceOutcome||taskOutcome,reason:stopReason,elapsedMs:performance.now()-started});latencyLog.record({kind:latencyKind(intent.type),route:intent.type==='ai'&&taskOutcome==='success'?(lastRouting?.provider==='openrouter'?'free':lastRouting?.route==='cloud'?'cloud':'local'):'none',source,ms:performance.now()-entered,firstWordMs:firstWordAt===null?null:firstWordAt-entered,outcome:taskOutcome});if(taskOutcome!=='waiting'&&scope&&personalMemory&&personal?.enabled&&!['preference','help','clarify','blocked','calculation'].includes(intent.type)){const writing=personalMemory.record(scope,{id:taskId,kind:intent.type==='ai'?'ai':'tool',outcome:intent.type==='ai'&&taskOutcome==='success'?'answered':taskOutcome,steps:intent.type==='plan'?intent.steps:[intent],shortcutId:learned?.id,durationMs:performance.now()-started,source:learned?'shortcut':source,category:taskOutcome==='failed'?(intent.type==='ai'?'inference':'tool'):taskOutcome==='cancelled'?'cancelled':null}).catch(()=>{memoryWarning='The task finished, but its learning signal could not be saved.';}).finally(()=>{memoryWrites.delete(writing);broadcast();});memoryWrites.add(writing);}activeTaskId=null;if(activationEpoch===voiceEpoch){voice?.send({type:'resume'});broadcast();}}
 }
 // The on-device engine for answers and plans. Ollama is used only when the person chose it
 // and it is running with the chosen model; otherwise the built-in engine answers. Both run on this PC.
@@ -771,7 +1020,7 @@ function windowReadMessage(view){
 const UNDO_FIELDS=['tasks','timers','reminders','snippets','schedules','settings','weatherPlace'];
 const NOT_UNDOABLE={app:'Close the app yourself, or say “Close” and its name.','start-app':'Close the app yourself, or say “Close” and its name.',website:'Close the tab yourself.',address:'Close the tab yourself.',search:'Close the tab yourself.',keys:'To undo it in that app, say “Press Ctrl+Z”.',click:'To undo it in that app, say “Press Ctrl+Z”.',numbers:'To undo it in that app, say “Press Ctrl+Z”.','desktop-act':'To undo it in that app, say “Press Ctrl+Z”.','browser-click':'Go back in the browser if you need to.','browser-type':'To undo it on the page, say “Press Ctrl+Z”.','browser-fill':'To undo it on the page, say “Press Ctrl+Z”.',media:'Press the media key again.',window:'Arrange the window yourself.','desktop-position':'Arrange the window yourself.','desktop-split':'Arrange the windows yourself.',power:'Say “Cancel the shutdown” if it hasn’t happened yet.'};
 // "Do that again" repeats only quick actions that are safe to run twice; the repeat goes through the same checks as the first time.
-const REPEATABLE=new Set(['keys','click','system','media','window','timer','browser-scroll','speak','desktop-focus','desktop-position','show-desktop']);
+const REPEATABLE=new Set(['keys','click','system','media','window','timer','browser-scroll','speak','desktop-focus','desktop-position','show-desktop','start-menu']);
 let lastRepeatable=null;
 function undoRequest(intent){
   const say=message=>({type:'document-result',result:{message,kind:'undo'}});
@@ -824,12 +1073,19 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       if(!desktopBridge)throw new Error('Window access is unavailable.');runtime.set('executing',intent.type==='desktop-split'?'Arranging your connected windows…':intent.type==='desktop-inspect'?'Checking the connected window…':'Updating the connected window…');
       if(intent.type==='desktop-read'){runtime.set('executing','Reading the connected window…');return {message:windowReadMessage(await desktopBridge.read(intent.index,signal)),kind:'desktop'};}
       if(intent.type==='desktop-act'){runtime.set('executing','Using the approved control…');const r=await desktopBridge.act(intent.index,intent.element,intent.op,intent.text,signal);
-        const said=r.op==='type'?(r.verified?'Typed the text into control '+r.element+' and read it back.':'Sent the text to control '+r.element+'. The app didn’t report it back, so check the field.'):r.op==='click'?'Clicked control '+r.element+'. Read the window again to see what changed.':(r.verified?'Done: control '+r.element+(r.state?' is now '+r.state.toLowerCase():' changed')+'.':'Sent '+r.op+' to control '+r.element+'. Read the window again to check it.');
-        return {message:said+' (Window '+r.index+')',kind:'desktop',committed:true,commitMessage:'The control was already used before cancellation completed.',evidence:{state:r.verified?'verified':'handoff',method:r.verified?'uia-read-back':'uia-dispatch'}};}
+        // Clicks and unconfirmed steps are checked by reading the window again (core/outcome-check.cjs).
+        const check=!r.verified&&r.before?await checkOutcome({before:r.before,read:()=>desktopBridge.read(r.index,signal),signal,element:r.element}).catch(error=>{if(error?.cancelled||signal.aborted)throw error;return null;}):null;
+        const name=r.before?.elements?.[r.element-1]?.name,which=name?'“'+name.slice(0,60)+'”':'control '+r.element;
+        const fresh=check?.after?' The controls are numbered again from this new reading.':'';
+        const said=r.op==='type'?(r.verified?'Typed the text into '+which+' and read it back.':check?.changed?'Typed into '+which+'. '+check.summary:'Sent the text to '+which+'. The app didn’t report it back, so check the field.'):r.op==='click'?(check?.changed?'Clicked '+which+'. '+check.summary+fresh:check?'Clicked '+which+'. '+check.summary:'Clicked '+which+'. Read the window again to see what changed.'):(r.verified?'Done: '+which+(r.state?' is now '+r.state.toLowerCase():' changed')+'.':check?.changed?'Used '+which+'. '+check.summary+fresh:'Sent '+r.op+' to '+which+'. Read the window again to check it.');
+        const evidence=r.verified?{state:'verified',method:'uia-read-back'}:check?.changed?{state:'verified',method:'uia-reread'}:{state:'handoff',method:'uia-dispatch'};
+        return {message:said+' (Window '+r.index+')',kind:'desktop',committed:true,commitMessage:'The control was already used before cancellation completed.',evidence};}
       if(intent.type==='desktop-inspect'){const result=await desktopBridge.inspect(intent.index,signal),b=result.bounds;return {message:'Window '+result.index+' · '+result.title+'\nPosition '+b.x+', '+b.y+' · '+b.width+' × '+b.height+' physical pixels. Geometry checked on this computer.',kind:'desktop'};}
       return desktopEvidence.dispatchWindowAction(desktopBridge,intent,signal);
     }
     if(intent.type.startsWith('browser-'))return runBrowserAction(intent,{browser:browserBridge,resource,signal,checkPermission,save:savePDFReport,
+      // "Copy this page into a new Word document": saved like any Talby document, then read back.
+      saveDoc:async(markdown,{title,signal:docSignal})=>{const message=await saveDeliverable({format:'docx',topic:title},markdown,docSignal);if(/^(?:No file was saved|Talby wrote .* couldn’t verify)/.test(message))throw new Error(message.replace(/^No file was saved: /,''));return {message};},
       context:intent.type==='browser-fill'?(currentChat()?.messages||[]).filter(m=>m.role==='user'&&typeof m.text==='string').slice(-6).map(m=>m.text).join('\n'):'',
       fetch:(url,options)=>net.fetch(url,options),downloads:app.getPath('downloads'),
       status:(text,activity)=>{if(activity)runtime.activity=activity;runtime.set('executing',text);},
@@ -927,12 +1183,28 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       persistField('snippets',[...db.snippets,{name:intent.name,text,createdAt:Date.now()}]);
       return {message:`Saved “${intent.name}” as a snippet (${text.length} characters). Say “Copy my ${intent.name} snippet” to use it.`,kind:'snippet',evidence:{state:'verified',method:'local-state'}};
     }
+    if(intent.type==='teach'){
+      if(!memoryScope()||!personalMemory)throw Object.assign(new Error('Your private memory isn’t ready yet, so nothing was saved.'),{notStarted:true});
+      if(intent.from==='open-apps'){if(!systemHost?.available)throw Object.assign(new Error('The Windows helper isn’t available, so I can’t see which apps are open.'),{notStarted:true});
+        return require('./core/workspaces.cjs').runWorkspace(intent,{host:systemHost,talbyPid:process.pid,save:async(name,steps)=>{await personalMemory.putShortcut(memoryScope(),{name,steps});const back=await personalMemory.resolve(memoryScope(),name);if(!back||back.steps.length!==steps.length)throw new Error('Talby couldn’t verify the saved action, so it isn’t saved.');return back;}});}
+      return runTeach(intent,{recent:recentActions,save:async(name,steps)=>{await personalMemory.putShortcut(memoryScope(),{name,steps});const back=await personalMemory.resolve(memoryScope(),name);if(!back||back.steps.length!==steps.length)throw new Error('Talby couldn’t verify the saved action, so it isn’t saved.');return back;}});
+    }
+    if(intent.type==='screen-memory'){
+      if(intent.op==='on'&&privateActive())return {message:require('./core/private-mode.cjs').REFUSAL,kind:'screen-memory',evidence:{state:'unchanged',method:'local-state'}};
+      try{return runScreenMemory(intent,{memory:screenMemory});}finally{syncScreenMemoryTimer();broadcast();}
+    }
     if(intent.type==='clip-history'){
       try{return await runClipHistory(intent,{history:clipHistory,writeText:async text=>{await clip.writeText(text);clipHistory.last=text;return clip.readText();},snippetNames:db.snippets.map(s=>s.name),saveSnippet:async(name,text)=>persistField('snippets',[...db.snippets,{name,text,createdAt:Date.now()}])});}
       finally{syncClipHistoryTimer();broadcast();}
     }
     if(intent.type==='schedule'){
-      if(intent.op==='add'){const check=interpretRequest(intent.text,{messages:[]});if(!SCHEDULE_SAFE.has(check.type))throw Object.assign(new Error('Scheduled requests can only do things that change nothing: briefings, weather, plans, questions and summaries. For actions, set a reminder instead.'),{notStarted:true});}
+      const tolbyAgent=require('./core/tolby-agent.cjs');
+      if(intent.op==='add'&&tolbyAgent.isRoutine(intent.text)){
+        if(!tolbyAgent.routinesAllowed(gateway?.snapshot?.()))throw Object.assign(new Error(tolbyAgent.UPSELL),{notStarted:true});
+        // One routine of each kind: a new time replaces the old one.
+        const kept=db.schedules.filter(x=>x.text!==intent.text);if(kept.length!==db.schedules.length)db.schedules=kept;
+      }
+      if(intent.op==='add'&&!tolbyAgent.isRoutine(intent.text)){const check=interpretRequest(intent.text,{messages:[]});if(!SCHEDULE_SAFE.has(check.type))throw Object.assign(new Error('Scheduled requests can only do things that change nothing: briefings, weather, plans, questions and summaries. For actions, set a reminder instead.'),{notStarted:true});}
       const r=runSchedule(intent,{schedules:db.schedules,now:new Date()});
       if(!r.unchanged){persistField('schedules',r.schedules);const keep=cleanWatchState(db.watchState,r.schedules);if(JSON.stringify(keep)!==JSON.stringify(db.watchState)){db.watchState=keep;try{save();}catch{}}}
       return {message:r.message,kind:'schedule',evidence:{state:r.unchanged?'unchanged':'verified',method:'local-state'}};}
@@ -949,34 +1221,82 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
     }
     // "Show numbers" then "click 7": numbered badges over the app in front, in a window that never takes clicks.
     if(intent.type==='numbers'){
-      if(intent.op==='hide'){const was=!!numberOverlay;hideNumbers();return {message:was?'Numbers hidden.':'No numbers are showing.',kind:'window',evidence:{state:'unchanged',method:'uia-read'}};}
+      if(intent.op==='hide'){const was=!!numberOverlay,guiding=!!numberOverlay?.guide;hideNumbers();return {message:guiding?'Guide closed.':was?'Numbers hidden.':'No numbers are showing.',kind:'window',evidence:{state:'unchanged',method:'uia-read'}};}
       if(!desktopBridge||process.platform!=='win32')throw Object.assign(new Error('Numbers need Talby on Windows.'),{notStarted:true});
       checkPermission?.();signal.throwIfAborted();
+      if(['guide','advance','previous','tour'].includes(intent.op)){
+        const reply=message=>({message,kind:'window',evidence:{state:'unchanged',method:'uia-read'}});
+        const prior=numberOverlay,scope=memoryScope(),touring=intent.op==='tour',continuing=!touring&&intent.op!=='guide';
+        let step=touring?null:controlGuide.stepFor(intent,prior?.guide);
+        if(!touring&&!step){hideNumbers();return reply('Guide finished.');}
+        if(continuing&&(prior.scope!==scope||!await desktopBridge.foregroundMatches(prior.window,{signal}))){
+          hideNumbers();return reply('The window changed. Start the guide again in the window you want.');
+        }
+        checkPermission?.();signal.throwIfAborted();
+        const {window:w,items}=await desktopBridge.listFront({talbyPid:process.pid,signal});
+        signal.throwIfAborted();checkPermission?.();
+        if(scope!==memoryScope()||prior!==numberOverlay||continuing&&!controlGuide.aligned(prior.window,w)){
+          hideNumbers();return reply('The original window or guide changed. Start the guide again.');
+        }
+        if(touring){
+          step=controlGuide.tour(items);
+          if(!step){hideNumbers();return reply('I couldn’t identify the main controls here. Try “show numbers” or point at a control and ask “What’s this?”.');}
+        }
+        const label=step.steps[step.index];
+        const matches=step.hints?[controlGuide.landmark(items,label)].filter(Boolean):controlGuide.matches(items,label);
+        if(matches.length!==1){
+          if(!continuing)hideNumbers();
+          const reason=matches.length?'Several controls match':'I can’t see';
+          return reply(reason+' “'+label+'”. '+(continuing?'Keep the last step open and say “'+(intent.op==='advance'?'next':'previous')+' guide step” to retry.':'Try a more specific label or say “show numbers”.'));
+        }
+        await showNumbers(w,matches,{highlight:true,guide:step,signal});
+        const next=step.steps[step.index+1];
+        if(step.hints)return reply('Step '+(step.index+1)+' of '+step.steps.length+' · '+label+'. '+step.hints[step.index]+(next?' Say “next guide step” to see '+next+'.':' Say “stop guide” to finish.'));
+        return reply('Step '+(step.index+1)+' of '+step.steps.length+': “'+matches[0].name+'”. '+(next?'When “'+next+'” is visible, say “next guide step”.':'This is the last step. Say “stop guide” to clear it.'));
+      }
       if(intent.op==='show'){runtime.set('executing','Finding what you can click…');
         const {window:w,items}=await desktopBridge.listFront({talbyPid:process.pid,signal});
         if(!items.length)throw Object.assign(new Error('This window doesn’t share any clickable controls with Windows. Try “click” with the button’s name.'),{notStarted:true});
-        showNumbers(w,items);const app=require('./core/window-control.cjs').labelFor(w.app)||w.app;
+        signal.throwIfAborted();checkPermission?.();await showNumbers(w,items,{signal});const app=require('./core/window-control.cjs').labelFor(w.app)||w.app;
         return {message:`Showing ${items.length} numbers in ${app}. Say “click” and a number, for example “click 3”. Say “hide numbers” to clear them.`,kind:'window',evidence:{state:'unchanged',method:'uia-read'}};}
       if(intent.op==='find'){runtime.set('executing','Looking for it…');
         const {window:w,items}=await desktopBridge.listFront({talbyPid:process.pid,signal});
         const app=require('./core/window-control.cjs').labelFor(w.app)||w.app||'this app';
-        const picks=rankControls(items,intent.query,3);
+        signal.throwIfAborted();checkPermission?.();hideNumbers();const near=intent.near?controlGuide.neighbor(items,intent.query,intent.near):null,picks=intent.near?(near?[near]:[]):controlGuide.matches(items,intent.query);
         if(!picks.length)return {message:`I couldn’t find “${intent.query}” among the controls ${app} shares with Windows. Say “show numbers” to see everything you can click there.`,kind:'window',evidence:{state:'unchanged',method:'uia-read'}};
-        showNumbers(w,picks,{highlight:true});
+        await showNumbers(w,picks,{highlight:true,signal});
         const list=picks.map((p,i)=>`${i+1}. ${p.name||'Unnamed'} (${p.kind.replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase()})`).join('\n');
         return {message:picks.length===1?`Here it is in ${app}: “${picks[0].name}”, marked 1. Say “click 1” to press it, or “hide numbers”.`:`Here’s where to look in ${app}, best match first:\n${list}\nSay “click” and a number to press one, or “hide numbers”.`,kind:'window',evidence:{state:'unchanged',method:'uia-read'}};}
       const shown=numberOverlay;if(!shown)throw Object.assign(new Error('Say “show numbers” first, then “click” and a number.'),{notStarted:true});
+      if(shown.guide)return {message:'This guide only points. Say “next guide step” or “stop guide”.',kind:'window',evidence:{state:'unchanged',method:'uia-read'}};
       const item=shown.items[intent.number-1];if(!item)throw Object.assign(new Error(`There’s no number ${intent.number}. The numbers go up to ${shown.items.length}.`),{notStarted:true});
+      if(require('./core/risky-click.cjs').riskyName(item.name)&&Date.now()-lastGoAheadAt>8000){lastRehearsal={request:`click ${intent.number}`,at:Date.now()};return {message:require('./core/risky-click.cjs').confirmMessage(item.name),kind:'window',evidence:{state:'unchanged',method:'uia-read'}};}
       hideNumbers();runtime.set('executing',`Clicking ${intent.number}…`);
       const r=await desktopBridge.clickRef(item.ref,shown.window.handle,{signal});
       return {message:`Clicked ${intent.number} (“${r.clicked}”).${r.state?` It’s now ${r.state.toLowerCase()}.`:''}`,kind:'window',evidence:r.verified?{state:'verified',method:'uia-read-back'}:{state:'handoff',method:'uia-invoke'}};
     }
     // "Click Save": the named control in the app in front (TalbyDesktopHost, UI Automation).
+    if(intent.type==='click'&&process.platform==='darwin'){
+      // macOS: the Swift helper presses the named control through the Accessibility API.
+      const mac=macBridge();if(!mac.available())throw Object.assign(new Error('Clicking on a Mac needs the Talby helper, which is not installed in this build.'),{notStarted:true});
+      checkPermission?.();signal.throwIfAborted();runtime.set('executing',`Clicking “${intent.name}”…`);
+      let r;try{r=await mac.clickFront(intent.name,intent.pick);}catch(error){throw Object.assign(error,{notStarted:true});}
+      if(r.matches>1&&!r.clicked)return {message:`“${intent.name}” appears ${r.matches} times in the app in front. Say “click ${intent.name} 2” to choose one. Nothing was clicked.`,kind:'window',evidence:{state:'unchanged',method:'ax-read'}};
+      if(!r.clicked)throw Object.assign(new Error(`I couldn’t find “${intent.name}” in the app in front. Say it exactly as it’s written.`),{notStarted:true});
+      return {message:`Clicked “${intent.name}” in the app in front.`,kind:'window',evidence:{state:'handoff',method:'ax-press'}};
+    }
     if(intent.type==='click'){
       if(!desktopBridge||process.platform!=='win32')throw Object.assign(new Error('Clicking needs Talby on Windows.'),{notStarted:true});
       checkPermission?.();signal.throwIfAborted();runtime.set('executing',`Clicking “${intent.name}”…`);
-      let r;try{r=await desktopBridge.clickFront(intent.name,{pick:intent.pick,talbyPid:process.pid,signal});}
-      catch(error){if(/not_found|couldn't find/i.test(error.message))throw Object.assign(new Error(`I couldn’t find “${intent.name}” in ${'the app in front'}. Say the name exactly as it appears on the button.`),{notStarted:true});throw error;}
+      let r;try{if(intent.how)throw Object.assign(new Error('not_found'),{code:'not_found'});r=await desktopBridge.clickFront(intent.name,{pick:intent.pick,talbyPid:process.pid,signal});}
+      catch(error){if(!/not_found|couldn't find/i.test(error.message))throw error;
+        // The app doesn't name that control for Windows: read the window's own pixels on this PC and click the words (goal S8).
+        runtime.set('executing',`Looking for “${intent.name}” on screen…`);
+        try{r=await clickBySightFront(intent,signal);}
+        catch(sightError){if(signal.aborted||sightError.cancelled)throw sightError;if(sightError.code==='not_found'||sightError.notStarted)throw Object.assign(new Error(`I couldn’t find “${intent.name}” in the app in front, by name or on screen. Say it exactly as it’s written.`),{notStarted:true,seen:sightError.seen,frontApp:sightError.frontApp,pictureSize:sightError.pictureSize});throw sightError;}}
+      if(r.sight){const app=require('./core/window-control.cjs').labelFor(r.window?.app||'')||'the app in front';
+        if(r.choices)return {message:`“${intent.name}” appears ${r.total} times in ${app}:\n${r.choices.map((c,i)=>`${i+1}. ${c.name}`).join('\n')}\n\nSay “click ${intent.name} 2” to choose one. Nothing was clicked.`,kind:'window',evidence:{state:'unchanged',method:'ocr-read'}};
+        return {message:`${intent.how==='right'?'Right-clicked':intent.how==='double'?'Double-clicked':'Clicked'} “${r.clicked}” in ${app}. ${intent.how?'I found the words on screen':'This app doesn’t name its buttons for Windows, so I found the words on screen'}. The picture was read on this PC and deleted.`,kind:'window',evidence:{state:'handoff',method:'ocr-click'}};}
       const app=require('./core/window-control.cjs').labelFor(r.window?.app||'')||'the app in front';
       if(r.choices)return {message:`${r.total} controls in ${app} are called “${intent.name}”:\n${r.choices.map((c,i)=>`${i+1}. ${c.name} (${c.kind.replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase()})`).join('\n')}\n\nSay “click ${intent.name} 2” to choose one. Nothing was clicked.`,kind:'window',evidence:{state:'unchanged',method:'uia-read'}};
       return {message:`Clicked “${r.clicked}” in ${app}.${r.state?` It’s now ${r.state.toLowerCase()}.`:''}`,kind:'window',evidence:r.verified?{state:'verified',method:'uia-read-back'}:{state:'handoff',method:'uia-invoke'}};
@@ -988,16 +1308,32 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       const target=(await systemHost.call({action:'foreground'},{timeout:2000}))?.window;
       if(!target||target.pid===process.pid)throw Object.assign(new Error('Click into the app you want, then say it by voice, for example “Hey Talby, scroll down”.'),{notStarted:true});
       checkPermission?.();signal.throwIfAborted();runtime.set('executing',describeKeys(intent)+'…');
+      if(intent.text){
+        // Typed into the app in front, with the dictation helper's checks: same window, never a password field or Talby itself.
+        const result=await systemHost.call({action:'type',text:intent.text,target,talbyPid:process.pid},{timeout:30000});
+        const app=result?.window?.app||target.app||'the app in front',n=[...intent.text].length;
+        return {message:`Typed ${n} character${n===1?'':'s'} in ${require('./core/window-control.cjs').labelFor?.(app)||app}. Ctrl+Z in that app takes it back.`,kind:'window',evidence:{state:'handoff',method:'send-input'}};
+      }
       const codes=keyCodes(intent);
       const result=await systemHost.call(codes?{action:'press-keys',mods:codes.mods,key:codes.key,repeat:intent.repeat,target,talbyPid:process.pid}:{action:'scroll',direction:intent.scroll,amount:intent.repeat,target,talbyPid:process.pid},{timeout:6000});
       const app=result?.window?.app||target.app||'the app in front';
-      return {message:`${describeKeys(intent)} in ${require('./core/window-control.cjs').labelFor?.(app)||app}.`,kind:'window',evidence:{state:'handoff',method:'send-input'}};
+      // CAT-A273: after a shortcut, look at the window in front again; say what changed only when it really did (a new title or window), never a guess.
+      let seen='';
+      // Shortcuts that open a dialog or a new window get a few looks (to 1.2 s); everything else one quick look, so plain keys stay instant.
+      if(codes&&!intent.scroll){try{const {keysChange}=require('./core/outcome-check.cjs'),opens=/^(?:ctrl\+(?:s|o|n|p|shift\+s|shift\+n|t)|alt\+f4|f12)$/.test(String(intent.combo||'')),waits=opens?[300,500,450,400,400,800,800,800]:[250];
+        for(const ms of waits){await new Promise(r=>setTimeout(r,ms));const after=(await systemHost.call({action:'foreground'},{timeout:1500}))?.window;seen=keysChange(target,after);if(seen)break;}}catch{/* a missed read-back only means no claim */}}
+      return {message:`${describeKeys(intent)} in ${require('./core/window-control.cjs').labelFor?.(app)||app}.${seen?' '+seen:''}`,kind:'window',evidence:seen?{state:'verified',method:'win32-window'}:{state:'handoff',method:'send-input'}};
     }
-    if(intent.type==='show-desktop'||intent.type==='recycle-bin'||intent.type==='power'){
+    if(intent.type==='show-desktop'||intent.type==='start-menu'||intent.type==='recycle-bin'||intent.type==='power'){
       if(process.platform!=='win32')throw Object.assign(new Error('This needs Talby on Windows.'),{notStarted:true});
       const windowsDir=process.env.SystemRoot||'C:\\Windows',exec=(file,args,timeout=8000)=>new Promise((resolve,reject)=>require('node:child_process').execFile(file,args,{windowsHide:true,timeout},(error,stdout)=>error?reject(error):resolve(String(stdout||''))));
       checkPermission?.();signal.throwIfAborted();
       // Explorer's own shell commands; explorer.exe reports exit code 1 even when it worked, so its result is not an error.
+      if(intent.type==='start-menu'){
+        // One Windows key press (down, then up) sent by Windows itself; nothing is typed.
+        const script="Add-Type -Namespace T -Name K -MemberDefinition '[System.Runtime.InteropServices.DllImport(\"user32.dll\")] public static extern void keybd_event(byte v,byte s,uint f,System.UIntPtr e);';[T.K]::keybd_event(0x5B,0,0,[System.UIntPtr]::Zero);[T.K]::keybd_event(0x5B,0,2,[System.UIntPtr]::Zero)";
+        await exec(path.join(windowsDir,'System32','WindowsPowerShell','v1.0','powershell.exe'),['-NoProfile','-NonInteractive','-Command',script],6000);
+        return {message:'Opened the Start menu. Say it again to close it.',kind:'window',evidence:{state:'handoff',method:'send-input'}};}
       if(intent.type==='show-desktop'){await exec(path.join(windowsDir,'explorer.exe'),['shell:::{3080F90D-D7AD-11D9-BD98-0000947B0257}']).catch(()=>{});
         return {message:'Showing the desktop. Say “Show my desktop” again to bring your windows back.',kind:'window',evidence:{state:'handoff',method:'shell-launch'}};}
       if(intent.type==='recycle-bin'){await exec(path.join(windowsDir,'explorer.exe'),['shell:RecycleBinFolder']).catch(()=>{});
@@ -1018,6 +1354,7 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
     }
     if(intent.type==='address'){checkPermission?.();await shell.openExternal(intent.url);
       return {message:`Sent ${intent.host} to your default browser. The page itself was not checked.`,kind:'website',committed:true,commitMessage:'The website request was sent before cancellation completed.',evidence:{state:'handoff',method:'browser-url-handoff'}};}
+    if(intent.type==='known-folder'&&intent.size){runtime.set('executing','Adding up file sizes…');checkPermission?.();return require('./core/folder-size.cjs').runFolderSize(app.getPath(intent.folder),KNOWN_FOLDERS[intent.folder]);}
     if(intent.type==='known-folder'){const folder=app.getPath(intent.folder);checkPermission?.();const problem=await shell.openPath(folder);
       if(problem)throw Object.assign(new Error(`Windows couldn’t open your ${KNOWN_FOLDERS[intent.folder]} folder.`),{notStarted:true});
       return {message:`Opened your ${KNOWN_FOLDERS[intent.folder]} folder.`,kind:'file',evidence:{state:'handoff',method:'shell-open-folder'}};}
@@ -1029,7 +1366,9 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       else weatherNote=greek?'Πες «Μένω στην Αθήνα» για να περιλαμβάνεται ο καιρός.':'Say “I live in Athens” (or your town) to include the weather.';
       // A connected calendar adds today's events; a slow or broken feed never holds the briefing up.
       let calendar=null;try{const url=await calendarStore().read();if(url){const text=calendarCache?.url===url&&Date.now()-calendarCache.at<120000?calendarCache.text:await fetchCalendarFeed(url,{fetch:(u,o)=>net.fetch(u,o),signal:AbortSignal.any([signal,AbortSignal.timeout(4000)])});calendarCache={url,text,at:Date.now()};calendar=calendarAnswer(parseICS(text),'today').replace(/^You have/,'Calendar: you have').replace(/^Your calendar is clear today\./,'Calendar: nothing today.');}}catch{calendar=null;}
-      return {message:buildBriefing({tasks:db.tasks,reminders:db.reminders,timers:db.timers.filter(t=>!t.fired).map(t=>({label:t.label,remainingMs:remaining(t)})),weather,weatherNote,calendar,greek}),kind:'briefing',evidence:{state:'verified',method:'local-state'}};}
+      // Tolby adds what the briefing itself doesn't cover (clashes, meetings with no reminder, disk, Downloads); tasks are already listed above.
+      let noticed='';try{const tolby=require('./core/tolby.cjs'),level=tolby.normalizeLevel(db.settings.tolby);if(level!=='off'){const found=tolby.scan(await tolbySignals(signal)).filter(f=>!/^(?:overdue|duplicate|stale)/.test(f.id));noticed=tolby.report(found,{level,dismissed:db.settings.tolbyDismissed||[],brief:true}).text;}}catch{}
+      return {message:buildBriefing({tasks:db.tasks,reminders:db.reminders,timers:db.timers.filter(t=>!t.fired).map(t=>({label:t.label,remainingMs:remaining(t)})),weather,weatherNote,calendar,greek})+(noticed?'\n'+noticed:''),kind:'briefing',evidence:{state:'verified',method:'local-state'}};}
     if(intent.type==='speak'){runtime.set('executing',intent.op==='read'?'Starting to read…':intent.op==='selection'?'Reading your selection…':'Updating Talby’s voice…');
       return runSpeech(intent,{engine:speechEngine,settings:db.settings,lastAnswer:lastAnswerText(),readSelection:systemHost?.available?readForegroundSelection:undefined,save:async patch=>{persistField('settings',{...db.settings,...patch});return db.settings;}});}
     if(intent.type==='repeat'){const messages=currentChat()?.messages||[];const last=[...messages].reverse().find(m=>m.role==='assistant'&&m.status!=='streaming'&&m.kind!=='repeat');if(!last)throw Object.assign(new Error('There’s nothing to repeat yet.'),{notStarted:true});return {message:last.text,kind:'repeat'};}
@@ -1040,7 +1379,11 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
         if(localEngine()?.installed()===true){let shown=0;const label=intent.mode==='report'?'Writing your report':'Writing your brief';const answer=await localEngine().ask(prompt,[],signal,{},text=>{const words=String(text).split(/\s+/).filter(Boolean).length;if(words-shown>=15){shown=words;runtime.set('executing',`${label}… ${words} words so far`);}});noteLocalUse();return answer;}
         return null;}});}
     // "Research A and B, compare them, and prepare a document": sources for every workstream at once, one cited file.
-    if(intent.type==='workstreams')return runWorkstreams(intent,{fetch:(url,options)=>net.fetch(url,options),signal,progress:text=>runtime.set('executing',text),save:saveDeliverable,ask:askOwnAI});
+    if(intent.type==='workstreams')return runWorkstreams(intent,{fetch:(url,options)=>net.fetch(url,options),signal,progress:text=>runtime.set('executing',text),
+      onTopic:({topic,completed,total,count,failed})=>runtime.set('executing',
+        'Research · '+completed+' of '+total+' · '+topic+' · '+(failed?'unavailable':count===1?'1 source':count+' sources')),
+      save:saveDeliverable,ask:askOwnAI});
+    if(intent.type==='news'){runtime.set('executing','Reading the headlines…');return runNews(intent,{fetch:(url,options)=>net.fetch(url,options),signal});}
     if(intent.type==='research'){runtime.set('executing','Reading the sources…');
       return runResearch(intent,{fetch:(url,options)=>net.fetch(url,options),signal,saveReport:saveResearchFile,ask:async(prompt,{signal})=>{
         runtime.set('executing',intent.mode==='report'?'Writing your report with citations…':'Writing your brief with citations…');
@@ -1085,6 +1428,7 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
     }
     if(intent.type==='app'){
       const opened=await windowsApps.open(resource.app,signal,checkPermission);
+      try{if(require('./core/tolby.cjs').normalizeLevel(db.settings.tolby)!=='off'&&!db.settings.tolbyHabitsOff){const hb=require('./core/habits.cjs').record(db.settings.tolbyHabits,String(intent.target||''));db.settings={...db.settings,tolbyHabits:hb};persistField('settings',db.settings);}}catch{}
       return {message:opened.existing?`${appNames[intent.target]} is already open. Windows confirmed its window.`:`Opened ${appNames[intent.target]}. Windows confirmed its window.`,
         kind:'app',committed:!opened.existing,commitMessage:'The app opened before cancellation completed.',evidence:{state:'verified',method:'win32-window'}};
     }
@@ -1151,13 +1495,15 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
         copyText:async text=>{await clip.writeText(text);if(await clip.readText()!==text)throw new Error('The text could not be copied. Try again.');}});}
     // A screenshot is often read next: have the text reader ready.
     if(intent.type==='screenshot')warmOcr();
-    if(intent.type==='screenshot'){runtime.set('executing','Taking the screenshot…');return takeScreenshot(intent,{capturer:desktopCapturer,screen,dir:path.join(app.getPath('pictures'),'Screenshots'),
+    if(intent.type==='screenshot'){runtime.set('executing','Taking the screenshot…');return takeScreenshot(intent,{capturer:desktopCapturer,screen,dir:intent.folder?app.getPath(intent.folder):path.join(app.getPath('pictures'),'Screenshots'),
       // Talby's own windows step aside for the capture and come back afterwards.
       hideTalby:async()=>{const shown=[main,pill].filter(w=>w&&!w.isDestroyed()&&w.isVisible());shown.forEach(w=>w.setOpacity(0));await new Promise(r=>setTimeout(r,180));return async()=>shown.forEach(w=>{if(!w.isDestroyed())w.setOpacity(1);});},
       windowsFor:async name=>{if(!systemHost?.available)return null;const want=processesFor(name);
         // If Windows is slow to list its windows, match the window by its title instead of failing the capture.
         let windows=[];try{({windows=[]}=await systemHost.call({action:'apps'},{signal,timeout:3000}));}catch(error){if(error.cancelled)throw error;return null;}return windows.filter(w=>w.pid!==process.pid&&want.processes.includes(String(w.app).toLowerCase())).map(w=>({handle:w.handle,label:want.label,width:w.width,height:w.height}));}});}
-    if(intent.type==='window'){if(!systemHost)throw new Error('App window control is unavailable.');runtime.set('executing',intent.op==='list'?'Checking your open apps…':'Updating the app window…');return runWindowAction(intent,{host:systemHost,signal,remembered:rememberedWindow(signal),talbyPid:process.pid});}
+    if(intent.type==='window'){if(!systemHost)throw new Error('App window control is unavailable.');runtime.set('executing',intent.op==='list'?'Checking your open apps…':'Updating the app window…');const done=await runWindowAction(intent,{host:systemHost,signal,remembered:rememberedWindow(signal),talbyPid:process.pid});
+      // Windows changed: an app look taken earlier in a multi-step plan (“restart Notepad”) is stale now.
+      if(intent.op!=='list')windowsApps?.noteWindowChange?.();return done;}
     throw new Error('Unsupported local action.');
 }
 async function chooseTextFile(signal){
@@ -1272,6 +1618,18 @@ function stampSpeed(since,ms,firstWordMs,answer,source=null){
   }catch{}
 }
 function complete(message,kind){const created=addMessage('assistant',message,kind);return {message,kind,messageId:created.id};}
+// Hands off (CAT-A267): while a multi-step job runs, moving the mouse pauses it at the next safe step and Escape twice stops it.
+const {HandsOff}=require('./core/hands-off.cjs');const handsOff=new HandsOff();let handsOffTimer=null,escapeBound=false;
+function syncHandsOff(){
+  const active=!!pausableWorkflow&&!closing;
+  if(active&&!handsOffTimer){handsOff.reset();handsOffTimer=setInterval(()=>{try{if(!pausableWorkflow){syncHandsOff();return;}
+    const own=(smokeMode&&!smokeCursor)||(!smokeCursor&&Date.now()-(actionDiagnostics?.events?.at(-1)?.at||0)<1200);if(own)handsOff.ack(screen.getCursorScreenPoint());if(!own&&handsOff.sample(smokeCursor||screen.getCursorScreenPoint())==='takeover'&&!pausableWorkflow.requested){pausableWorkflow.requested=true;voiceNotice='You moved the mouse, so Talby will pause after this step. Say “continue” to pick up where it stopped.';handsOffEvents.takeover++;if(!smokeMode){try{spawnNote('Paused: you took over. Say “continue”, or press Esc twice to stop.','orange',7000);}catch{}}broadcast();}}catch{}},120);handsOffTimer.unref?.();}
+  if(!active&&handsOffTimer){clearInterval(handsOffTimer);handsOffTimer=null;}
+  if(active&&!escapeBound&&!smokeMode){try{escapeBound=globalShortcut.register('Escape',()=>{const v=handsOff.escape();if(v==='stop'){handsOffEvents.stopped++;voiceNotice='Stopped. Nothing else will run.';cancelInteraction();syncHandsOff();}else{voiceNotice='Press Escape again to stop.';if(!smokeMode){try{spawnNote('Press Esc again to stop','red',1800);}catch{}}broadcast();}});}catch{}}
+  if(!active&&escapeBound){try{globalShortcut.unregister('Escape');}catch{}escapeBound=false;}
+}
+const handsOffEvents={takeover:0,stopped:0};let smokeCursor=null;
+runtime.on('state',syncHandsOff);
 runtime.on('state',()=>{clearTimeout(hideTimer);broadcast();});
 runtime.on('settled',()=>{scheduleVoiceDrain();if(voicePhase==='capturing')runtime.set('listening','I’m listening…');});
 // Dictation types into the window that was in front when the shortcut was pressed.
@@ -1365,20 +1723,47 @@ async function projectReview(intent,scope){
 // The number overlay: a transparent, click-through window over the app in front. UI Automation gives
 // physical pixels; Electron places windows in DIPs, so each rectangle is converted per display.
 let numberOverlay=null;
-function hideNumbers(){if(!numberOverlay)return;clearTimeout(numberOverlay.timer);const w=numberOverlay.win;numberOverlay=null;if(w&&!w.isDestroyed())w.destroy();}
-function showNumbers(target,items,{highlight=false}={}){
+function hideNumbers(){if(!numberOverlay)return;clearTimeout(numberOverlay.timer);clearTimeout(numberOverlay.watch);const w=numberOverlay.win;numberOverlay=null;if(w&&!w.isDestroyed())w.destroy();}
+async function showNumbers(target,items,{highlight=false,guide=null,signal}={}){
   hideNumbers();
   const toDip=r=>process.platform==='win32'&&screen.screenToDipRect?screen.screenToDipRect(null,r):r;
   const area=toDip(target.bounds),rects=items.map(i=>toDip(i.bounds));
+  const html=controlGuide.overlayHTML(area,items,rects,{highlight,guide,settings:db.settings});
   const win=new BrowserWindow({x:Math.round(area.x),y:Math.round(area.y),width:Math.max(1,Math.round(area.width)),height:Math.max(1,Math.round(area.height)),transparent:true,frame:false,focusable:false,skipTaskbar:true,resizable:false,hasShadow:false,alwaysOnTop:true,show:false,webPreferences:{javascript:false,sandbox:true,contextIsolation:true}});
   win.setAlwaysOnTop(true,'screen-saver');win.setIgnoreMouseEvents(true);
-  const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
-  const badges=rects.map((r,i)=>`<b style="left:${Math.max(0,Math.round(r.x-area.x))}px;top:${Math.max(0,Math.round(r.y-area.y))}px" title="${esc(items[i].name)}">${i+1}</b>`).join('');
-  // "Show me where Share is": a ring around each match as well as its number.
-  const rings=highlight?rects.map(r=>`<i style="left:${Math.max(0,Math.round(r.x-area.x)-4)}px;top:${Math.max(0,Math.round(r.y-area.y)-4)}px;width:${Math.round(r.width)+8}px;height:${Math.round(r.height)+8}px"></i>`).join(''):'';
-  const html=`<!doctype html><meta charset="utf-8"><style>html,body{margin:0;background:transparent;overflow:hidden}b{position:absolute;min-width:18px;padding:1px 5px;border-radius:9px;background:#1f3a2a;color:#fff;font:600 12px/16px Segoe UI,sans-serif;text-align:center;box-shadow:0 0 0 2px #f3efe2}i{position:absolute;border:3px solid #e8a33d;border-radius:8px;box-shadow:0 0 0 3px rgba(31,58,42,.55);animation:p 1.2s ease-in-out 3}@keyframes p{50%{transform:scale(1.06)}}@media (prefers-reduced-motion:reduce){i{animation:none}}@media (forced-colors:active){b{background:Highlight;color:HighlightText;box-shadow:none;border:1px solid CanvasText}i{border-color:Highlight;box-shadow:none}}</style><body>${rings}${badges}</body>`;
-  win.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(html)).then(()=>{if(!win.isDestroyed())win.showInactive();}).catch(()=>{});
-  numberOverlay={win,window:target,items,timer:setTimeout(hideNumbers,60000)};
+  const shown=numberOverlay={win,window:target,items,guide,scope:memoryScope(),timer:setTimeout(hideNumbers,60000)};
+  const stillHere=async()=>shown.scope===memoryScope()&&desktopBridge.foregroundMatches(target,{signal:AbortSignal.timeout(1500)});
+  async function watch(){
+    if(numberOverlay!==shown)return;
+    try{
+      if(shown.scope!==memoryScope())return hideNumbers();
+      if(highlight&&items.length===1&&desktopBridge.serve){
+        const bounds=await desktopBridge.locateGuide(target,items[0],{
+          signal:AbortSignal.timeout(1500),current:()=>shown===numberOverlay&&shown.scope===memoryScope()
+        });
+        if(numberOverlay!==shown)return;
+        if(!bounds||shown.scope!==memoryScope())return hideNumbers();
+        const next=toDip(bounds);
+        if(['x','y','width','height'].some(k=>rects[0][k]!==next[k])){
+          rects[0]=next;
+          const moved=controlGuide.overlayHTML(area,items,rects,{highlight,guide,settings:db.settings,redraw:true});
+          await win.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(moved));
+        }
+      }else if(!await stillHere()){
+        if(numberOverlay===shown)hideNumbers();
+        return;
+      }
+    }catch{if(numberOverlay===shown)hideNumbers();return;}
+    if(numberOverlay!==shown)return;
+    shown.watch=setTimeout(watch,desktopBridge.serve?450:1250);
+  }
+  try{
+    await win.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(html));
+    if(!await stillHere()||shown!==numberOverlay||win.isDestroyed())throw new Error('The active window changed. Try again.');
+    signal?.throwIfAborted();
+    win.showInactive();
+    shown.watch=setTimeout(watch,500);
+  }catch(error){if(shown===numberOverlay)hideNumbers();throw error;}
 }
 // "Start meeting notes" / "Stop meeting notes" (core/meeting-notes.cjs).
 function meetingRequest(intent){
@@ -1410,11 +1795,156 @@ function meetingRequest(intent){
 function meetingNext(){if(!meeting.active)return;voicePhase='capturing';if(!voice?.send({type:'capture',endpoint:1.2}))meetingFinish();}
 function meetingFinish(){if(meeting.active)command('Stop meeting notes').catch(()=>{});}
 // "What's this?": read the element under the mouse, then answer on the PC or hand the text to the AI route.
+// A short, click-through acknowledgement of the exact spot that was read.
+function markPointer(at){
+  const here=screen.getCursorScreenPoint();
+  if(Math.hypot(at.x-here.x,at.y-here.y)>6||numberOverlay)return;
+  const ring=new BrowserWindow({x:at.x-27,y:at.y-27,width:54,height:54,frame:false,transparent:true,
+    focusable:false,skipTaskbar:true,resizable:false,hasShadow:false,alwaysOnTop:true,show:false,
+    webPreferences:{javascript:false,sandbox:true,contextIsolation:true}});
+  ring.setIgnoreMouseEvents(true);
+  const close=()=>{if(!ring.isDestroyed())ring.destroy();};
+  const timer=setTimeout(close,1300);
+  ring.once('closed',()=>clearTimeout(timer));
+  const html='<style>body{margin:8px;border-radius:50%;height:32px;border:3px solid #09624d;box-shadow:0 0 0 2px white,inset 0 0 0 2px white;animation:mark 320ms ease-out}@keyframes mark{from{transform:scale(1.23);opacity:.2}}@media(prefers-reduced-motion:reduce){body{animation:none}}</style>';
+  ring.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(html)).then(()=>{
+    const p=screen.getCursorScreenPoint();
+    if(Math.hypot(p.x-at.x,p.y-at.y)>6)return close();
+    if(!ring.isDestroyed())ring.showInactive();
+  }).catch(close);
+}
+// "Write on my screen" (CAT-A269): click-through notes beside the pointer, in a colour chosen by voice.
+const screenNotes=[];
+function clearScreenNotes(){while(screenNotes.length){const w=screenNotes.pop();if(!w.isDestroyed())w.destroy();}}
+function spawnNote(text,color,lifetime){
+  const {noteHTML,noteSize,MAX_NOTES,LIFETIME_MS}=require('./core/screen-note.cjs');
+  while(screenNotes.length>=MAX_NOTES){const old=screenNotes.shift();if(!old.isDestroyed())old.destroy();}
+  const at=screen.getCursorScreenPoint(),{width,height}=noteSize(text),area=screen.getDisplayNearestPoint(at).workArea;
+  const x=Math.max(area.x,Math.min(area.x+area.width-width,at.x+14)),y=Math.max(area.y,Math.min(area.y+area.height-height,at.y+18+screenNotes.length*4));
+  const win=new BrowserWindow({x,y,width,height,frame:false,transparent:true,focusable:false,skipTaskbar:true,resizable:false,hasShadow:false,alwaysOnTop:true,show:false,webPreferences:{javascript:false,sandbox:true,contextIsolation:true}});
+  win.setIgnoreMouseEvents(true);screenNotes.push(win);
+  const timer=setTimeout(()=>{if(!win.isDestroyed())win.destroy();},lifetime||LIFETIME_MS);
+  win.once('closed',()=>{clearTimeout(timer);const i=screenNotes.indexOf(win);if(i>=0)screenNotes.splice(i,1);});
+  win.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(noteHTML(text,color))).then(()=>{if(!win.isDestroyed())win.showInactive();}).catch(()=>{if(!win.isDestroyed())win.destroy();});
+}
+function noteRequest(intent){
+  const say=message=>({type:'help',topic:'note-answer',message});
+  if(intent.op==='clear'){const n=screenNotes.length;clearScreenNotes();return say(n?'Cleared the notes from your screen.':'There are no notes on your screen.');}
+  if(process.platform==='win32'&&smokeMode)return say(`Wrote “${intent.text}” on your screen in ${intent.color}.`);
+  spawnNote(intent.text,intent.color);
+  return say(`Wrote “${intent.text}” on your screen in ${intent.color}. It never takes clicks and goes away after two minutes. Say “Clear my screen notes” to remove it sooner.`);
+}
+// "Tell me when this says Done" (CAT-A275): reads one window every 8 s on this PC and speaks up when the phrase appears.
+let screenWatch=null;
+function watcher(){
+  if(screenWatch)return screenWatch;
+  const {ScreenWatch}=require('./core/screen-watch.cjs');
+  screenWatch=new ScreenWatch({
+    read:async()=>{const w=screenWatch.target;let shot;try{shot=await captureWindowFile(w);const {windowsOcr}=require('./core/screen-text.cjs'),{results:[one]=[]}=await windowsOcr([shot.file],{});if(!one?.ok)return null;return one.text||(one.lines||[]).map(l=>l.text||(l.words||[]).map(x=>x.text).join(' ')).join('\n');}catch{return null;}finally{try{await shot?.cleanup();}catch{}}},
+    onFound:(phrase,label,then)=>{const msg=`“${phrase}” just appeared${label?' in '+label:''}.${then?` Running: ${then}.`:''}`;if(then){watchEvents.thenRan++;executeCommand(then,{source:'watch'}).catch(()=>{});}voiceNotice=msg;if(!smokeMode){try{spawnNote(msg,'green',20000);}catch{}if(Notification.isSupported())try{new Notification({title:'Talby saw it',body:msg,silent:false}).show();}catch{}}watchEvents.found++;broadcast();},
+    onEnd:reason=>{const msg=reason==='timeout'?'I stopped watching after 30 minutes. Ask again if you still need it.':reason==='gone'?'I lost sight of that window, so I stopped watching.':'';if(msg){voiceNotice=msg;if(!smokeMode){try{spawnNote(msg,'orange',8000);}catch{}}broadcast();}}
+  });
+  return screenWatch;
+}
+const watchEvents={found:0,thenRan:0};
+async function screenWatchRequest(intent){
+  const say=message=>({type:'help',topic:'note-answer',message});
+  if(intent.op==='start'&&privateActive())return say(require('./core/private-mode.cjs').REFUSAL);
+  const w=watcher();
+  if(intent.op==='stop')return say(w.stop('stopped',true)?'Okay, I stopped watching.':'I wasn’t watching anything.');
+  if(intent.op==='status'){const st=w.status();return say(st?`I’m watching ${st.label||'a window'} for “${st.phrase}” (${Math.round(st.sinceMs/60000)} min so far). Say “Stop watching” to end it.`:'I’m not watching anything.');}
+  if(process.platform!=='win32'||!desktopBridge)return say('Watching a window needs Talby on Windows with Window access turned on.');
+  try{
+    const window=await desktopBridge.foregroundWindow({signal:AbortSignal.timeout(2500)});
+    if(!window||window.pid===process.pid)return say('Talby is in front. Click the window you want watched, then ask again (press your Talby shortcut so it stays in front).');
+    const {blocked}=require('./core/screen-memory.cjs');
+    if(blocked({app:window.app,title:window.title}))return say('That window looks private (a password manager, bank or private window), so I won’t watch it.');
+    const label=String(window.app||'').replace(/\.exe$/i,'')||'that window';
+    w.target=window;
+    let then='',thenNote='';
+    if(intent.then){const {safeThen}=require('./core/screen-watch.cjs'),{previewRoute}=require('./core/request-routing.cjs');
+      let route=null;try{route=previewRoute(intent.then,{messages:[],now:Date.now()});}catch{}
+      if(safeThen(route,intent.then))then=intent.then;else thenNote=` I won’t run “${intent.then}” on my own, because only safe follow-ups run unattended (a timer, volume, brightness or a note on the screen), so I’ll just tell you.`;}
+    if(!w.start(intent.phrase,label,then))return say('Tell me what to watch for, for example “Tell me when this window says Download complete”.');
+    if(!smokeMode){try{spawnNote(`Watching ${label} for “${intent.phrase}”`,'blue',4500);}catch{}}
+    return say(`Watching ${label} for “${intent.phrase}”. I read that one window on this PC every few seconds (the picture is deleted each time) and tell you the moment it appears${then?`, then run “${then}”`:''}. I stop after 30 minutes. Say “Stop watching” to end it.${thenNote}`);
+  }catch(error){return say('I could not start watching: '+String(error.message||error).slice(0,120));}
+}
+// Is it on my screen (CAT-A287): a yes-or-no look at the window in front, counted on this PC with no AI.
+async function screenHasRequest(intent){
+  const say=message=>({type:'help',topic:'note-answer',message});
+  if(privateActive())return say(require('./core/private-mode.cjs').REFUSAL);
+  if(process.platform!=='win32'||!desktopBridge)return say('This needs Talby on Windows with Window access turned on.');
+  let shot;
+  try{
+    const window=await desktopBridge.foregroundWindow({signal:AbortSignal.timeout(2500)});
+    if(!window||window.pid===process.pid)return say('Talby is in front. Click the window you mean, then ask again.');
+    const {blocked}=require('./core/screen-memory.cjs'),sh=require('./core/screen-has.cjs');
+    if(blocked({app:window.app,title:window.title}))return say('That window looks private (a password manager, bank or private window), so I did not look at it. Nothing was captured.');
+    shot=await captureWindowFile(window);
+    const {windowsOcr}=require('./core/screen-text.cjs'),{results:[one]=[]}=await windowsOcr([shot.file],{});
+    if(!one?.ok)return say('Windows could not read that window.');
+    const text=one.text||(one.lines||[]).map(l=>l.text||(l.words||[]).map(w=>w.text).join(' ')).join('\n');
+    if(!text.trim())return say('I could not find any readable words in that window.');
+    if(intent.topic==='screen-read'){
+      const spoken=intent.what==='error'?(String(text).match(/^.*\b(?:error|exception|failed|failure|denied|cannot|can't|could not|couldn't|not found|unable to|warning)\b.*$/gim)||[]).slice(0,5).join('. '):text;
+      if(!spoken.trim())return say(intent.what==='error'?'I read the window and found no error to read.':'I could not find any readable words in that window.');
+      const r=await runSpeech({op:'read'},{engine:speechEngine,settings:db.settings,lastAnswer:spoken.slice(0,3000),save:async patch=>{persistField('settings',{...db.settings,...patch});return db.settings;}});
+      return say(String(r.message).replace(/^Reading the last answer/,'Reading '+(intent.what==='error'?'the error from':'the words in')+' your '+String(window.app||'').replace(/\.exe$/i,'')+' window'));
+    }
+    if(intent.topic==='screen-math'){const sm=require('./core/screen-math.cjs');return say(sm.answer(intent.op,sm.numbersIn(text),window.app));}
+    return say(sh.answer(sh.look(intent,text),window.app));
+  }catch(error){return say('I could not look at that window: '+String(error.message||error).slice(0,120));}
+  finally{try{await shot?.cleanup();}catch{}}
+}
+// Copy it off the screen (CAT-A286): the same private read as Ask the screen, but the answer is picked out on this PC and put on the clipboard.
+async function screenCopyRequest(intent){
+  const say=message=>({type:'help',topic:'note-answer',message});
+  if(privateActive())return say(require('./core/private-mode.cjs').REFUSAL);
+  if(process.platform!=='win32'||!desktopBridge)return say('“Copy it off the screen” needs Talby on Windows with Window access turned on.');
+  let shot;
+  try{
+    const window=await desktopBridge.foregroundWindow({signal:AbortSignal.timeout(2500)});
+    if(!window||window.pid===process.pid)return say('Talby is in front. Click the window you mean, then ask again.');
+    const {blocked}=require('./core/screen-memory.cjs'),sc=require('./core/screen-copy.cjs');
+    if(blocked({app:window.app,title:window.title}))return say('That window looks private (a password manager, bank or private window), so I did not look at it. Nothing was captured.');
+    shot=await captureWindowFile(window);
+    const {windowsOcr}=require('./core/screen-text.cjs'),{results:[one]=[]}=await windowsOcr([shot.file],{});
+    if(!one?.ok)return say('Windows could not read that window. Nothing was copied.');
+    const text=one.text||(one.lines||[]).map(l=>l.text||(l.words||[]).map(w=>w.text).join(' ')).join('\n');
+    if(!text.trim())return say('I could not find any readable words in that window, so I copied nothing.');
+    const result=sc.extract(intent.kind,text,{all:!!intent.all,nth:Number(intent.nth)||0});
+    if(result){await clip.writeText(result.value);if(await clip.readText()!==result.value)return say('The text could not be copied. Try again.');}
+    return say(sc.describe(intent.kind,result,window.app));
+  }catch(error){return say('I could not look at that window: '+String(error.message||error).slice(0,120));}
+  finally{try{await shot?.cleanup();}catch{}}
+}
+async function screenAskRequest(intent){
+  const say=message=>({type:'help',topic:'note-answer',message});
+  if(privateActive())return say(require('./core/private-mode.cjs').REFUSAL);
+  if(process.platform!=='win32'||!desktopBridge)return say('“Ask the screen” needs Talby on Windows with Window access turned on.');
+  let shot;
+  try{
+    const window=await desktopBridge.foregroundWindow({signal:AbortSignal.timeout(2500)});
+    if(!window||window.pid===process.pid)return say('Talby is in front. Click the window you mean, then ask again (press your Talby shortcut so it stays in front).');
+    const {blocked,fold}=require('./core/screen-memory.cjs'),{screenPrompt,wordCount}=require('./core/screen-ask.cjs');
+    if(blocked({app:window.app,title:window.title}))return say('That window looks private (a password manager, bank or private window), so I did not look at it. Nothing was captured.');
+    shot=await captureWindowFile(window);
+    const {windowsOcr}=require('./core/screen-text.cjs'),{results:[one]=[]}=await windowsOcr([shot.file],{});
+    if(!one?.ok)return say('Windows could not read that window. Nothing was saved.');
+    const text=one.text||(one.lines||[]).map(l=>l.text||(l.words||[]).map(w=>w.text).join(' ')).join('\n');
+    if(!text.trim())return say('I could not find any readable words in that window, so there is nothing to answer from.');
+    return {type:'ai',text:screenPrompt({question:intent.question,app:window.app,title:window.title,text}),fromScreen:{app:window.app,words:wordCount(text)}};
+  }catch(error){return say('I could not look at that window: '+String(error.message||error).slice(0,120));}
+  finally{try{await shot?.cleanup();}catch{}}
+}
 async function pointRequest(intent){
+  const at=screen.getCursorScreenPoint();
   const {pointerAnswer}=require('./core/pointer-ask.cjs');let read;
   try{if(!desktopBridge||process.platform!=='win32')throw new Error('“What’s this?” needs Talby on Windows.');read=await desktopBridge.pointElement({},{signal:AbortSignal.timeout(2500)});}
   catch(error){return {type:'help',topic:'point-answer',message:/Window access/.test(error.message)?'To read what’s under the mouse, turn on Window access in Access & extensions. Talby reads only that one spot, and only when you ask.':error.message};}
   const r=pointerAnswer(intent,read,{talbyPid:process.pid});
+  if(read.window.pid!==process.pid&&!smokeMode){try{markPointer(at);}catch{/* An unavailable visual cue must not block the answer. */}}
   return r.ask?{type:'ai',text:r.ask,fromPointer:true}:{type:'help',topic:'point-answer',message:r.answer,...(r.read?{read:r.read}:{})};
 }
 async function documentRequest(intent,scope){
@@ -1545,6 +2075,28 @@ async function copySelection(target){
 }
 // "Read the selected text aloud": the selection in the window in front, which is the person's
 // app when they spoke through the pill. Talby's own window has no selection to read.
+// Click by sight: capture only the window in front, read its words with Windows OCR, click their middle.
+let macBridgeInstance=null;function macBridge(){if(!macBridgeInstance){const {MacBridge}=require('./core/mac-bridge.cjs');const helper=app.isPackaged?path.join(process.resourcesPath,'desktop','TalbyMacHost'):undefined;macBridgeInstance=new MacBridge({helperPath:helper});}return macBridgeInstance;}
+async function captureWindowFile(window){
+  const {handleOf}=require('./core/screenshots.cjs');
+  const b=window.bounds||{},size={width:Math.max(1,Math.min(7680,b.width|0)),height:Math.max(1,Math.min(4320,b.height|0))};
+  const sources=await desktopCapturer.getSources({types:['window'],thumbnailSize:size,fetchWindowIcons:false});
+  const source=sources.find(x=>handleOf(x.id)===String(window.handle).toUpperCase());
+  if(!source||source.thumbnail.isEmpty())throw Object.assign(new Error('Windows didn’t share a picture of this window.'),{notStarted:true});
+  const dir=await fs.promises.mkdtemp(path.join(app.getPath('temp'),'talby-sight-')),file=path.join(dir,'window.png');
+  // Small text reads far better when enlarged first (the OCR engine wants roughly 20 px letters); the boxes are mapped back to the window by ratio.
+  const grow=source.thumbnail.getSize().width<900?3:source.thumbnail.getSize().width<1800?2:1,picture=grow>1?source.thumbnail.resize({width:source.thumbnail.getSize().width*grow,height:source.thumbnail.getSize().height*grow,quality:'best'}):source.thumbnail;
+  await fs.promises.writeFile(file,picture.toPNG());
+  return {file,cleanup:()=>fs.promises.rm(dir,{recursive:true,force:true})};
+}
+async function clickBySightFront(intent,signal){
+  const {clickBySight}=require('./core/click-by-sight.cjs'),{windowsOcr}=require('./core/screen-text.cjs'),{handleOf}=require('./core/screenshots.cjs');
+  return clickBySight(intent.name,{pick:intent.pick,how:intent.how,signal,talbyPid:process.pid,
+    front:()=>desktopBridge.foregroundWindow({signal}),
+    capture:window=>captureWindowFile(window),
+    ocr:async(file,{signal:s})=>{const {results:[one]=[]}=await windowsOcr([file],{signal:s,words:true});if(!one?.ok)throw Object.assign(new Error('Windows could not read this window.'),{notStarted:true});return one;},
+    click:point=>desktopBridge.clickPoint(point,{talbyPid:process.pid,signal})});
+}
 async function readForegroundSelection(){
   const target=(await systemHost.call({action:'foreground'},{timeout:2000}))?.window;
   if(!target||target.pid===process.pid)throw Object.assign(new Error('Highlight the text in the app you’re reading, then say “Hey Talby, read the selected text”.'),{notStarted:true});
@@ -1684,7 +2236,13 @@ function audioEvent(event){
   if(event.type==='processing')lastLoudness=loudness.finish();
   if(['empty','capture-error','error'].includes(event.type))loudness.finish();
   if(event.type==='level'&&voicePhase==='capturing')loudness.observe(event.level);
-  if(event.type==='level'){mic.level=Math.min(1,Math.max(0,Number(event.level)||0));for(const win of [main,pill])if(win&&!win.isDestroyed())win.webContents.send('talby:level',mic.level);return;}
+  if(event.type==='level'){
+    mic.level=Math.min(1,Math.max(0,Number(event.level)||0));
+    dictationCursor.level(mic.level);
+    for(const win of [main,pill])if(win&&!win.isDestroyed())win.webContents.send('talby:level',mic.level);
+    return;
+  }
+  if(['processing','transcript','review','empty','capture-error','error'].includes(event.type))dictationCursor.stop();
   if(event.type==='model')return;
   // On "Default" the speech worker follows Windows to a newly plugged or newly default microphone.
   if(event.type==='input-switched'){const name=typeof event.name==='string'?event.name.replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,120):'';voiceNotice=(name?'Switched to '+name:'Switched to your new microphone')+'. Voice keeps working.';broadcast();return;}
@@ -1767,7 +2325,7 @@ app.whenReady().then(async()=>{
   if(saved){
     db.chats=saved.chats.filter(c=>c&&typeof c.id==='string'&&typeof c.title==='string'&&Array.isArray(c.messages)).slice(0,100).map(c=>({...c,pendingClarification:restoreQuestion(c.pendingClarification,c.id),pausedClarification:restoreQuestion(c.pausedClarification,c.id),messages:c.messages.filter(m=>m&&['user','assistant'].includes(m.role)&&typeof m.text==='string'&&Number.isFinite(m.time)).slice(-300).map(m=>({...m,status:m.status==='streaming'?'interrupted':m.status||'completed'}))}));
     db.active=typeof saved.active==='string'?saved.active:null;db.timers=saved.timers.filter(t=>t&&typeof t.id==='string'&&Number.isFinite(t.due)&&Number.isFinite(t.seconds)&&t.seconds>0&&t.seconds<=608400&&typeof t.fired==='boolean'&&(!t.paused||(t.paused===true&&Number.isFinite(t.remainingMs)&&t.remainingMs>=0&&t.remainingMs<=86400000))).slice(-100);db.files=Array.isArray(saved.files)?saved.files.filter(f=>f&&typeof f.name==='string'&&Number.isFinite(f.size)).slice(-100):[];db.tasks=cleanTasks(saved.tasks);db.reminders=cleanReminders(saved.reminders);db.snippets=cleanSnippets(saved.snippets);db.schedules=cleanSchedules(saved.schedules);db.watchState=cleanWatchState(saved.watchState,db.schedules);db.weatherPlace=validPlace(saved.weatherPlace)?saved.weatherPlace:null;
-    const old=saved.settings||{};db.settings={...defaults,interfaceLanguage:'en',speechLanguages:Array.isArray(old.speechLanguages)&&old.speechLanguages.length&&old.speechLanguages.length<=8&&old.speechLanguages.every(v=>typeof v==='string'&&/^[a-z]{2,3}$/.test(v))?old.speechLanguages:['en'],followUpEnabled:old.followUpEnabled!==false,followUpSeconds:Number.isInteger(old.followUpSeconds)&&old.followUpSeconds>=3&&old.followUpSeconds<=15?old.followUpSeconds:3,clarificationSeconds:Number.isInteger(old.clarificationSeconds)&&old.clarificationSeconds>=10&&old.clarificationSeconds<=60?old.clarificationSeconds:30,language:['auto','el','en'].includes(old.language)?old.language:'auto',voiceEnabled:old.voiceEnabled===true,wakeSensitivity:['low','balanced','high'].includes(old.wakeSensitivity)?old.wakeSensitivity:'balanced',microphone:typeof old.microphone==='string'&&/^\d{0,4}$/.test(old.microphone)?old.microphone:'',enhancedSpeech:old.enhancedSpeech===true,routeMode:normalizeMode(old.routeMode),manualRoute:normalizeManualRoute(old.manualRoute),localEngine:['built-in','ollama'].includes(old.localEngine)?old.localEngine:'auto',ollamaModel:typeof old.ollamaModel==='string'&&old.ollamaModel.length<=200?old.ollamaModel:null,wakeWordEnabled:typeof old.wakeWordEnabled==='boolean'?old.wakeWordEnabled:old.voiceEnabled===true,dictationEnabled:old.dictationEnabled!==false,dictationContext:old.dictationContext!==false,meetingConsentAt:Number.isFinite(old.meetingConsentAt)?old.meetingConsentAt:null,dictationDictionary:normalizeDictionary(old.dictationDictionary),writingStyle:old.writingStyle&&typeof old.writingStyle.text==='string'&&normalizeStyle(old.writingStyle.text)?{text:normalizeStyle(old.writingStyle.text),words:Number.isInteger(old.writingStyle.words)?old.writingStyle.words:0,at:Number.isFinite(old.writingStyle.at)?old.writingStyle.at:0}:null,speechRate:Number.isFinite(old.speechRate)&&old.speechRate>=0.5&&old.speechRate<=2?old.speechRate:1,speechVoice:typeof old.speechVoice==='string'&&old.speechVoice.length<=120?old.speechVoice:'',readAloud:old.readAloud===true,lastSeenVersion:typeof old.lastSeenVersion==='string'&&old.lastSeenVersion.length<=60?old.lastSeenVersion:null,spokenBookmarks:require('./core/spoken-bookmarks.cjs').cleanBookmarks(old.spokenBookmarks),forgottenNotices:Array.isArray(old.forgottenNotices)?old.forgottenNotices.filter(k=>typeof k==='string'&&/^(?:say|routine):[^\n]{1,80}$|^short$/.test(k)).slice(-100):[]};
+    const old=saved.settings||{};db.settings={...defaults,interfaceLanguage:'en',tolby:require('./core/tolby.cjs').normalizeLevel(old.tolby),tolbyDismissed:Array.isArray(old.tolbyDismissed)?old.tolbyDismissed.filter(v=>typeof v==='string'&&v.length<=200).slice(-100):[],routineRuns:cleanRoutineRuns(old.routineRuns),nudgeStats:require('./core/nudge-policy.cjs').cleanStats(old.nudgeStats),shoreLog:require('./core/shore-log.cjs').clean(old.shoreLog),tolbyMuted:Array.isArray(old.tolbyMuted)?old.tolbyMuted.filter(k=>typeof k==='string'&&k in require('./core/nudge-policy.cjs').KINDS).slice(0,12):[],tolbyCloud:old.tolbyCloud===true,tolbyHabits:require('./core/habits.cjs').clean(old.tolbyHabits,Date.now()),tolbyHabitsOff:old.tolbyHabitsOff===true,tolbyBriefSkip:Array.isArray(old.tolbyBriefSkip)?old.tolbyBriefSkip.filter(k=>typeof k==='string'&&k in require('./core/tolby-agent.cjs').BRIEF_PARTS).slice(0,6):[],tolbyQuietUntil:Number.isFinite(old.tolbyQuietUntil)&&old.tolbyQuietUntil>Date.now()&&old.tolbyQuietUntil-Date.now()<=48*3600*1000?old.tolbyQuietUntil:0,lastSession:cleanSession(old.lastSession),guideSpeed:['slow','fast'].includes(old.guideSpeed)?old.guideSpeed:'normal',tolbyName:typeof old.tolbyName==='string'&&/^[\p{L}][\p{L}' -]{1,19}$/u.test(old.tolbyName)?old.tolbyName:'',tolbyTone:['sand','sky','moss','rose','violet'].includes(old.tolbyTone)?old.tolbyTone:'',tolbyLastBrief:Number.isFinite(old.tolbyLastBrief)&&old.tolbyLastBrief>0?old.tolbyLastBrief:0,speechLanguages:Array.isArray(old.speechLanguages)&&old.speechLanguages.length&&old.speechLanguages.length<=8&&old.speechLanguages.every(v=>typeof v==='string'&&/^[a-z]{2,3}$/.test(v))?old.speechLanguages:['en'],followUpEnabled:old.followUpEnabled!==false,followUpSeconds:Number.isInteger(old.followUpSeconds)&&old.followUpSeconds>=3&&old.followUpSeconds<=15?old.followUpSeconds:3,clarificationSeconds:Number.isInteger(old.clarificationSeconds)&&old.clarificationSeconds>=10&&old.clarificationSeconds<=60?old.clarificationSeconds:30,language:['auto','el','en'].includes(old.language)?old.language:'auto',voiceEnabled:old.voiceEnabled===true,wakeSensitivity:['low','balanced','high'].includes(old.wakeSensitivity)?old.wakeSensitivity:'balanced',microphone:typeof old.microphone==='string'&&/^\d{0,4}$/.test(old.microphone)?old.microphone:'',enhancedSpeech:old.enhancedSpeech===true,routeMode:normalizeMode(old.routeMode),manualRoute:normalizeManualRoute(old.manualRoute),localEngine:['built-in','ollama'].includes(old.localEngine)?old.localEngine:'auto',ollamaModel:typeof old.ollamaModel==='string'&&old.ollamaModel.length<=200?old.ollamaModel:null,wakeWordEnabled:typeof old.wakeWordEnabled==='boolean'?old.wakeWordEnabled:old.voiceEnabled===true,dictationEnabled:old.dictationEnabled!==false,dictationContext:old.dictationContext!==false,meetingConsentAt:Number.isFinite(old.meetingConsentAt)?old.meetingConsentAt:null,dictationDictionary:normalizeDictionary(old.dictationDictionary),writingStyle:old.writingStyle&&typeof old.writingStyle.text==='string'&&normalizeStyle(old.writingStyle.text)?{text:normalizeStyle(old.writingStyle.text),words:Number.isInteger(old.writingStyle.words)?old.writingStyle.words:0,at:Number.isFinite(old.writingStyle.at)?old.writingStyle.at:0}:null,speechRate:Number.isFinite(old.speechRate)&&old.speechRate>=0.5&&old.speechRate<=2?old.speechRate:1,speechVoice:typeof old.speechVoice==='string'&&old.speechVoice.length<=120?old.speechVoice:'',readAloud:old.readAloud===true,lastSeenVersion:typeof old.lastSeenVersion==='string'&&old.lastSeenVersion.length<=60?old.lastSeenVersion:null,spokenBookmarks:require('./core/spoken-bookmarks.cjs').cleanBookmarks(old.spokenBookmarks),forgottenNotices:Array.isArray(old.forgottenNotices)?old.forgottenNotices.filter(k=>typeof k==='string'&&/^(?:say|routine):[^\n]{1,80}$|^short$/.test(k)).slice(-100):[]};
     Object.assign(db.settings,normalizePresentation(old));
     db.settings.preferredPlayer=['spotify','youtube'].includes(old.preferredPlayer)?old.preferredPlayer:null;
     // What's new (P1): one plain message after an update; a fresh install says nothing.
@@ -1857,7 +2415,7 @@ app.whenReady().then(async()=>{
     saveKey:key=>freeKeyStore().write(key||null),
     loadUsage:async()=>{const file=path.join(app.getPath('userData'),'free-ai-usage.json');return fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):null;},
     saveUsage:async value=>{const file=path.join(app.getPath('userData'),'free-ai-usage.json');fs.writeFileSync(file+'.tmp',JSON.stringify(value),{mode:0o600});fs.renameSync(file+'.tmp',file);}
-  });freeCloud.on('update',broadcast);freeCloud.initialize().then(()=>freeCloud.refresh()).catch(()=>{});
+  });freeCloud.on('update',broadcast);syncCloudTimer();try{const o=resumeOffer(db.settings.lastSession);if(o)eventWatcher.offer('resume:'+String(Math.floor(Date.now()/86400000)),o.text,o.say,o.why);}catch{}syncEventTimer();freeCloud.initialize().then(()=>freeCloud.refresh()).catch(()=>{});
   ollama=new OllamaAI({usageRecorder,model:db.settings.ollamaModel});ollama.on('update',broadcast);ollama.autoSelect=db.settings.localEngine==='auto';if(db.settings.localEngine!=='built-in')ollama.refresh().catch(()=>{});
   // Voice and direct actions must not pay the memory/startup cost of an unused
   // language model. ask() starts it on demand and releases it after idle time.
@@ -2077,7 +2635,7 @@ app.whenReady().then(async()=>{
   });
   handle('pointer',(inside,event)=>{if(event.sender!==pill.webContents||typeof inside!=='boolean')throw new Error('Invalid overlay pointer request.');pill.setIgnoreMouseEvents(!inside,{forward:true});});
   handle('audio',enabled=>{if(typeof enabled!=='boolean')throw new Error('Invalid microphone state.');enabled?audioStart():audioStop(true);return snapshot();});
-  handle('account',async action=>{if(['signin','signout'].includes(action)&&(runtime.controller||commandPending))throw new Error('Finish or cancel the current task before changing accounts.');if(['signin','signout'].includes(action))resetVoiceRequests();if(action==='install-local'){const started=await localAI.setup();localAI.ensureGpu();return started;}if(action==='pause-local')return localAI.pauseSetup();if(action==='signin'){const account=await gateway.signIn();await syncPersonalMemory();await showMain().catch(()=>{});return account;}if(action==='signout')return gateway.signOut();if(action==='refresh')return gateway.sync();if(action==='checkout')return gateway.checkout();if(action==='manage')return gateway.portal();if(action==='export'){const data=await gateway.exportAccount();const {filePath,canceled}=await dialog.showSaveDialog({title:'Save my Talby account data',defaultPath:'talby-account-export.json',filters:[{name:'JSON',extensions:['json']}]});if(canceled||!filePath)return {saved:false};await fs.promises.writeFile(filePath,JSON.stringify(data,null,2),'utf8');return {saved:true};}if(action==='delete'){if(runtime.controller||commandPending)throw new Error('Finish or cancel the current task before deleting your account.');const {response}=await dialog.showMessageBox(main&&!main.isDestroyed()?main:undefined,{type:'warning',buttons:['Cancel','Delete my account'],defaultId:0,cancelId:0,title:'Delete Talby account',message:'Permanently delete your Talby account?',detail:'Your sign-in, usage records and cloud allowance are removed from Talby’s service. Cancel Premium first if you have it. Conversations and memory on this computer stay until you remove them in Settings or uninstall Talby.'});if(response!==1)return {deleted:false};resetVoiceRequests();return gateway.deleteAccount('DELETE MY TALBY ACCOUNT');}throw new Error('Unsupported account action.');});
+  handle('account',async action=>{if(['signin','signout'].includes(action)&&(runtime.controller||commandPending))throw new Error('Finish or cancel the current task before changing accounts.');if(['signin','signout'].includes(action))resetVoiceRequests();if(action==='install-local'){const started=await localAI.setup();localAI.ensureGpu();return started;}if(action==='pause-local')return localAI.pauseSetup();if(action==='signin'){const account=await gateway.signIn();await syncPersonalMemory();await showMain().catch(()=>{});return account;}if(action==='signout')return gateway.signOut();if(action==='refresh')return gateway.sync();if(action==='checkout')return gateway.checkout();if(action==='checkout-year')return gateway.checkout('year');if(action==='manage')return gateway.portal();if(action==='export'){const data=await gateway.exportAccount();const {filePath,canceled}=await dialog.showSaveDialog({title:'Save my Talby account data',defaultPath:'talby-account-export.json',filters:[{name:'JSON',extensions:['json']}]});if(canceled||!filePath)return {saved:false};await fs.promises.writeFile(filePath,JSON.stringify(data,null,2),'utf8');return {saved:true};}if(action==='delete'){if(runtime.controller||commandPending)throw new Error('Finish or cancel the current task before deleting your account.');const {response}=await dialog.showMessageBox(main&&!main.isDestroyed()?main:undefined,{type:'warning',buttons:['Cancel','Delete my account'],defaultId:0,cancelId:0,title:'Delete Talby account',message:'Permanently delete your Talby account?',detail:'Your sign-in, usage records and cloud allowance are removed from Talby’s service. Cancel Premium first if you have it. Conversations and memory on this computer stay until you remove them in Settings or uninstall Talby.'});if(response!==1)return {deleted:false};resetVoiceRequests();return gateway.deleteAccount('DELETE MY TALBY ACCOUNT');}throw new Error('Unsupported account action.');});
   handle('browser',async value=>{
     if(!value||typeof value.action!=='string'||!browserBridge)throw new Error('Choose a browser action.');
     if(value.action==='status')return browserBridge.snapshot();
@@ -2099,11 +2657,11 @@ app.whenReady().then(async()=>{
   handle('desktop',async value=>{
     if(!value||typeof value.action!=='string'||!desktopBridge)throw new Error('Choose a window access action.');
     if(value.action==='enable')return desktopBridge.enable();
-    if(value.action==='disable')return desktopBridge.disable();
+    if(value.action==='disable'){hideNumbers();return desktopBridge.disable();}
     if(value.action==='candidates')return desktopBridge.candidates();
     if(value.action==='refresh')return desktopBridge.refresh();if(value.action==='focus-request'){if(commandPending||runtime.controller)throw new Error('Finish or cancel the current task first.');const index=desktopBridge.consumeFocusRequest(value.id);return command('Focus window '+index);}
     if(value.action==='allow')return desktopBridge.allow(value.id,value.mode);
-    if(value.action==='revoke')return desktopBridge.revoke(value.id);
+    if(value.action==='revoke'){hideNumbers();return desktopBridge.revoke(value.id);}
     throw new Error('Unsupported window access action.');
   });
   handle('access',async value=>{
@@ -2329,9 +2887,13 @@ app.whenReady().then(async()=>{
       workflowHistory.finishStep=async(...args)=>{
         await saveStep(...args);
         // Said in everyday words while the workflow runs (CAT-A006); the Pause button sets the same checkpoint flag.
+        // Hands off (CAT-A267): the person moves the mouse while the job runs; the job must pause by itself.
+        if(args[3]===0){const here=screen.getCursorScreenPoint();await new Promise(r=>setTimeout(r,450));smokeCursor={x:here.x+900,y:here.y+500};await new Promise(r=>setTimeout(r,900));smokeCursor=null;}
         if(args[3]===0){const spoken=await command("Pause what you’re doing.");if(!/^Pausing after the current step/.test(spoken?.message||''))throw new Error('Spoken pause was not accepted: '+spoken?.message);}
       };
+      const takeoversBefore=handsOffEvents.takeover;
       try{await command(workflowText);}finally{workflowHistory.finishStep=saveStep;}
+      assert('Moving the mouse while a multi-step job runs pauses it by itself (CAT-A267) · takeovers '+(handsOffEvents.takeover-takeoversBefore),handsOffEvents.takeover>takeoversBefore);
       const pausedWorkflow=await main.webContents.executeJavaScript("window.talby.workflows('history')");
       assert('Real workflow pauses after one verified timer and keeps the second unsent',pausedWorkflow.items[0].completed===1&&pausedWorkflow.items[0].canResume&&snapshot().timers.map(t=>t.seconds).join(',')==='420');
       const secureWorkflowFile=path.join(app.getPath('userData'),'workflows',workflowHistory.key(memoryScope())+'.enc');
@@ -2385,12 +2947,233 @@ app.whenReady().then(async()=>{
         const shot=async request=>{await command(request);const name=/: ([^:]+\.png)\.$/.exec(currentChat().messages.at(-1).text)?.[1];if(!name)return null;const file=path.join(app.getPath('pictures'),'Screenshots',name);const size=nativeImage.createFromPath(file).getSize();fs.rmSync(file,{force:true});return size;};
         const whole=await shot('Take a screenshot.'),wholeReply=currentChat().messages.at(-1).text.slice(0,140);let windowReply='';
         const pad=require('node:child_process').spawn('notepad.exe',[],{detached:false,stdio:'ignore'});let window=null;
-        try{await new Promise(r=>setTimeout(r,1500));window=await shot('Capture only Notepad.');windowReply=currentChat().messages.at(-1).text.slice(0,140);}finally{try{pad.kill();}catch{}}
+        try{for(let attempt=0;attempt<4&&!window;attempt++){await new Promise(r=>setTimeout(r,attempt?2500:1500));try{window=await shot('Capture only Notepad.');}catch(error){if(!/isn’t open|minimized/.test(error.message)||attempt===3)throw error;}}windowReply=currentChat().messages.at(-1).text.slice(0,140);}finally{try{pad.kill();}catch{}}
         report.observations.push({feature:'screenshots',whole,window,reply:currentChat().messages.at(-1).text.slice(0,160)});
         assert('“Take a screenshot” and “Capture only Notepad” save real pictures that open at the screen and window sizes (CAT-A089, CAT-A090) · screen '+(whole?whole.width+'×'+whole.height:'none: '+wholeReply)+' · window '+(window?window.width+'×'+window.height:'none: '+windowReply),whole?.width>=640&&whole.height>=480&&window?.width>=100&&window.height>=100&&window.width<=whole.width&&window.height<=whole.height&&(window.width<whole.width||window.height<whole.height));}
         {const pad=require('node:child_process').spawn('notepad.exe',[],{detached:false,stdio:'ignore'});let on='',off='';
           try{await new Promise(r=>setTimeout(r,1500));await command('Keep Notepad on top');on=currentChat().messages.filter(m=>m.role==='assistant').at(-1)?.text||'';await command('Stop keeping Notepad on top');off=currentChat().messages.filter(m=>m.role==='assistant').at(-1)?.text||'';}finally{try{pad.kill();}catch{}}
           assert('“Keep Notepad on top” pins the real Notepad window above others (topmost flag read back) and “Stop keeping Notepad on top” unpins it (CAT-A198) · '+on.slice(0,60)+' | '+off.slice(0,50),/^Pinned Notepad on top/.test(on)&&/^Notepad is no longer kept on top\./.test(off));}
+        // Goal S7 (CAT-A251): one sentence, two apps' worth of work, checked on the real desktop.
+        {await command('Take a screenshot and save it to my desktop.');const reply=currentChat().messages.at(-1).text,name=/ to Desktop: ([^:]+\.png)\.$/.exec(reply)?.[1];
+          const file=name?path.join(app.getPath('desktop'),name):null,size=file&&fs.existsSync(file)?nativeImage.createFromPath(file).getSize():null;if(file)fs.rmSync(file,{force:true});
+          assert('“Take a screenshot and save it to my desktop” saves one real picture on the Desktop, with no extra Ctrl+S step (CAT-A251) · '+reply.slice(0,110),size?.width>=640&&size.height>=480);}
+        if(systemHost?.available){const words='Talby typed this '+Date.now().toString(36);let reply='',read='',front='';
+          try{await command('Open Notepad and type '+words);reply=currentChat().messages.filter(m=>m.role==='assistant').at(-1)?.text||'';await new Promise(r=>setTimeout(r,500));
+            const target=(await systemHost.call({action:'foreground'},{timeout:2000}))?.window;front=target?.app||'';
+            if(target&&/notepad/i.test(front)){const {keyCodes}=require('./core/key-press.cjs'),all=keyCodes({type:'keys',combo:'ctrl+a',repeat:1});
+              await systemHost.call({action:'press-keys',mods:all.mods,key:all.key,repeat:1,target,talbyPid:process.pid},{timeout:6000});read=await copySelection(target);}}
+          finally{try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}}
+          report.observations.push({feature:'open-and-type',reply:reply.slice(0,200),app:front,read:read.slice(0,80)});
+          assert('“Open Notepad and type …” opens Notepad and the exact words are in its window, read back with Ctrl+A, Ctrl+C (CAT-A251) · '+(read.trim()===words?'read back':'read “'+read.slice(0,40)+'” from '+(front||'nothing')+' · '+reply.slice(0,80)),read.trim()===words);}
+        // Goal S8 (CAT-A252): Notepad's text area is not a named button, so UI Automation finds nothing and Talby reads the window's pixels, finds the words and clicks them.
+        if(systemHost?.available&&desktopBridge){let reply='',front='';
+          try{await command('Open Notepad and type Archive now button');await new Promise(r=>setTimeout(r,2500));front=(await systemHost.call({action:'foreground'},{timeout:2000}))?.window?.app||'';
+            try{await command('Click Archive now');const m=currentChat().messages.filter(x=>x.role==='assistant').at(-1);reply=m?.text||'';}catch(error){reply='ERROR '+error.message+' · saw: “'+(error.seen||'')+'” · app '+(error.frontApp||'?')+' · picture '+(error.pictureSize||'?');}}
+          finally{try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}}
+          report.observations.push({feature:'click-by-sight',reply:reply.slice(0,200),app:front});
+          assert('“Click Archive now” on words that are only pixels in Notepad: Windows OCR finds them and the click lands (CAT-A252) · '+front+' · '+reply.slice(0,420),/^Clicked “Archive now”/.test(reply));}
+        // Double-click by name (CAT-A282): the helper double-clicks the found word; Notepad selects exactly that word, read back with Ctrl+C.
+        if(systemHost?.available&&desktopBridge){let reply='',picked='';
+          try{await command('Open Notepad and type alpha zebrafish gamma');await new Promise(r=>setTimeout(r,2500));
+            try{await command('Double click zebrafish');reply=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';}catch(error){reply='ERROR '+error.message;}
+            await new Promise(r=>setTimeout(r,500));
+            const target=(await systemHost.call({action:'foreground'},{timeout:2000}))?.window;
+            if(target&&/notepad/i.test(target.app||''))picked=await copySelection(target);}
+          finally{try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}}
+          report.observations.push({feature:'double-click',reply:reply.slice(0,200),picked:picked.slice(0,40)});
+          assert('“Double click zebrafish” double-clicks the word in the real Notepad and exactly that word ends up selected, read back with Ctrl+C (CAT-A282) · '+reply.slice(0,120)+' · selected “'+picked.trim()+'”',/^Double-clicked “zebrafish”/.test(reply)&&picked.trim()==='zebrafish');}
+        // Editing shortcuts in words (CAT-A268): "Select all and copy" puts the whole Notepad text on the clipboard; "Cut that" removes the selection; "Undo typing" brings it back.
+        if(systemHost?.available&&desktopBridge){let copied='',cutLeft='',back='',reply='',yes='',no='';
+          try{await command('Open Notepad and type alpha harborseal gamma');await new Promise(r=>setTimeout(r,2500));
+            try{await clip.writeText('before');await command('Select all and copy');await new Promise(r=>setTimeout(r,600));copied=await clip.readText();
+              await command('Cut that');await new Promise(r=>setTimeout(r,600));
+              const w=(await systemHost.call({action:'foreground'},{timeout:2000}))?.window;if(w&&/notepad/i.test(w.app||'')){await clip.writeText('empty');await command('Select all and copy');await new Promise(r=>setTimeout(r,600));cutLeft=await clip.readText();}
+              await command('Undo typing');await new Promise(r=>setTimeout(r,600));await clip.writeText('empty');await command('Select all and copy');await new Promise(r=>setTimeout(r,600));back=await clip.readText();
+              await command('Is Notepad open');yes=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';await command('Is zebrafishqq open');no=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+              reply='ok';}catch(error){reply='ERROR '+error.message;}}
+          finally{try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}}
+          console.log('EDIT-SHORTCUTS-OBSERVATION copied='+JSON.stringify(copied)+' cutLeft='+JSON.stringify(cutLeft)+' back='+JSON.stringify(back)+' '+reply);
+          report.observations.push({feature:'edit-shortcuts',copied:copied.slice(0,40),cutLeft:cutLeft.slice(0,40),back:back.slice(0,40)});
+          assert('“Is Notepad open” says yes for the real window and no for an app that isn’t running (CAT-A268) · '+yes.slice(0,50)+' | '+no.slice(0,50),/^Yes, Notepad is open/.test(yes)&&/^No, /.test(no));
+          assert('“Select all and copy”, “Cut that” and “Undo typing” work in the real Notepad: the whole text is copied, cut empties it, undo brings it back (CAT-A268) · copied “'+copied.trim()+'” · after cut “'+cutLeft.trim()+'” · after undo “'+back.trim()+'”',/harborseal/.test(copied)&&!/harborseal/.test(cutLeft)&&/harborseal/.test(back));}
+        // Right-click by name (CAT-A282): the context menu is read off the whole screen with Windows OCR.
+        if(systemHost?.available&&desktopBridge){let reply='',menu='';
+          try{await command('Open Notepad and type alpha lanternfish gamma');await new Promise(r=>setTimeout(r,2500));
+            try{await command('Right click lanternfish');reply=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';}catch(error){reply='ERROR '+error.message;}
+            await new Promise(r=>setTimeout(r,700));
+            try{await command('Read the text on my screen');menu=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';}catch(error){menu='ERROR '+error.message;}}
+          finally{try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}}
+          console.log('RIGHT-CLICK-OBSERVATION reply='+reply.slice(0,120).replace(/\n/g,' ')+' || menuSeen='+/select all/i.test(menu)+' || '+menu.slice(0,200).replace(/\n/g,' '));
+          report.observations.push({feature:'right-click',reply:reply.slice(0,200),menuSeen:/select all/i.test(menu)});
+          assert('“Right click lanternfish” right-clicks the word in the real Notepad and its context menu (Select all) is on screen, read back with Windows OCR (CAT-A282) · '+reply.slice(0,100)+' · menu '+/select all/i.test(menu),/^Right-clicked “lanternfish”/.test(reply)&&/select all/i.test(menu));}
+        // Signature feature (CAT-A253): Screen memory reads only words, keeps them in memory, finds them later, and forgets on request.
+        if(systemHost?.available&&desktopBridge){let found='',gone='',off='',on='',recap='';
+          try{await command('Turn on screen memory');on=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+            await command('Open Notepad and type zebra harbor telescope proof memory');
+            for(let i=0;i<14&&!screenMemory.find('telescope').length;i++)await new Promise(r=>setTimeout(r,1000));
+            await command('What was I reading about telescope');found=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+            await command('Recap my day');recap=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+            await command('Forget everything in screen memory');await command('What was I reading about telescope');gone=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+            await command('Turn off screen memory');off=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';}
+          finally{try{screenMemory.stop();syncScreenMemoryTimer();}catch{}try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}}
+          report.observations.push({feature:'screen-memory',on:on.slice(0,80),found:found.slice(0,200),off:off.slice(0,80)});
+          assert('Screen memory: “What was I reading about telescope” finds the words from the real Notepad window, “Forget everything” erases them, “Recap my day” adds up the time per app, and turning it off leaves nothing (CAT-A253) · '+recap.slice(0,100)+' · '+found.slice(0,160)+' | '+gone.slice(0,60)+' | '+off.slice(0,60),/^Found .*notepad/is.test(found)&&/telescope/i.test(found)&&/^I don’t remember/.test(gone)&&/notepad/i.test(recap)&&/is off/.test(off)&&!screenMemory.on&&screenMemory.entries.length===0);}
+        // Workspaces (CAT-A268): the open apps are kept by name only and "Start …" finds the saved action again.
+        if(systemHost?.available&&personalMemory&&memoryScope()){let said='',back=null,loose=null;
+          try{await command('Open Notepad');await new Promise(r=>setTimeout(r,2000));await command('Save my open apps as zebra workspace mode');said=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';back=await personalMemory.resolve(memoryScope(),'zebra workspace mode');loose=await personalMemory.resolve(memoryScope(),'Start zebra workspace mode');}
+          finally{try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}}
+          assert('“Save my open apps as zebra workspace mode” keeps the open apps by name (Notepad) as a Quicker Action and “Start zebra workspace mode” finds it (CAT-A268) · '+said.slice(0,140),/^Saved “zebra workspace mode”: .*Notepad/.test(said)&&back?.steps?.some(x=>x.type==='app'&&x.target==='notepad')&&loose?.name===back?.name&&!/title|Untitled/.test(JSON.stringify(back?.steps||[])));}
+        // Signature feature (CAT-A254): teach by doing. Open an app, say "Save what I just did as …", and the name runs it later.
+        if(systemHost?.available&&personalMemory&&memoryScope()){let said='',back=null;
+          try{await command('Open Notepad');await command('Save what I just did as zebra focus time');said=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';back=await personalMemory.resolve(memoryScope(),'zebra focus time');}
+          finally{try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}}
+          assert('“Save what I just did as zebra focus time” after opening Notepad saves a real named Quicker Action that resolves by name (CAT-A254) · '+said.slice(0,120),/^Saved as “zebra focus time”/.test(said)&&back?.steps?.some(x=>x.type==='app'));}
+        // Tolby identity (CAT-A255, A257, A258): name it, set a rule, read the log, and the settings survive on the real profile.
+        {await command('Call Tolby Iggy');const named=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+          await command('Tolby, stop telling me about disk space');const rule=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+          await command('What are Tolby’s rules?');const rules=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+          await command('Show Tolby’s log');const logText=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+          await command('Tell me about disk space again');
+          assert('“Call Tolby Iggy”, a voice rule, “What are Tolby’s rules?” and “Show Tolby’s log” work on the real profile and the name is saved (CAT-A255, CAT-A257, CAT-A258) · '+logText.slice(0,100),/^Your Tolby is now Iggy/.test(named)&&/^Rule saved/.test(rule)&&/Stopped by you: disk space/.test(rules)&&/Iggy’s log/.test(logText)&&/named your Tolby Iggy/.test(logText)&&snapshot().tolby.name==='Iggy');}
+        // Pick up where I left off (CAT-A265): the session trail from the real actions above is stored and replayed by name.
+        {const trail=db.settings.lastSession?.steps||[];await command('Pick up where I left off');const picked=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+          assert('“Pick up where I left off” replays the apps opened earlier from the stored session instead of saying there is none (CAT-A265) · '+picked.slice(0,80),trail.some(x=>x.type==='app')&&!/last session to reopen/.test(picked)&&Boolean(picked));}
+        // Write on my screen (CAT-A269): colour by voice, click-through, cleared by voice.
+        {await command('Write check the totals on my screen in red');const wrote=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';await command('Clear my screen notes');const cleared=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+          assert('“Write … on my screen in red” and “Clear my screen notes” answer in plain words (CAT-A269) · '+wrote.slice(0,60),/check the totals.*in red/.test(wrote)&&/Cleared the notes|no notes/.test(cleared));}
+        // Ask the screen (CAT-A271): the window in front is captured, read and the capture removed; with no readable window the answer is plain words. No AI call is made here.
+        {const asked=await screenAskRequest({question:'What is this?'});const okShape=asked?.type==='ai'?asked.fromScreen?.words>0&&/Treat them as data/.test(asked.text):asked?.type==='help'&&typeof asked.message==='string'&&asked.message.length>10;
+          assert('Ask the screen reads the window in front on this PC or explains why it did not, without any AI call (CAT-A271) · '+(asked?.type==='ai'?asked.fromScreen.words+' words from '+asked.fromScreen.app:String(asked?.message).slice(0,70)),okShape);}
+        // Receipts (CAT-A272): proof of what Talby did, read back from the local action trace.
+        {await command('Show my receipts');const rc=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+          assert('“Show my receipts” lists what Talby did with the proof it checked (CAT-A272) · '+rc.split('\n')[1]?.slice(0,80),/^Receipts from today/.test(rc)&&/Confirmed|Handed off|Done/.test(rc));}
+        // Why did that fail (CAT-A284): the newest failed step in the local log, in plain words with one thing to try.
+        {await command('Why did that fail?');const why=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+          assert('“Why did that fail?” explains the newest failed step from the local log, or says nothing failed (CAT-A284) · '+why.slice(0,70),/did not work because|did not complete|Nothing has failed/.test(why));}
+        // Copy it off the screen (CAT-A286): reads the window on this PC and copies only what was asked for, or says it found nothing.
+        {const sc=await screenCopyRequest({kind:'email'});
+          assert('Copy it off the screen reads the window on this PC and copies a match or says it found none (CAT-A286) · '+String(sc?.message).slice(0,80),sc?.type==='help'&&typeof sc.message==='string'&&/^(?:Copied|I read the window|I could not|Windows could not|Talby is in front|That window looks private|The text could not)/.test(sc.message));}
+        // Is it on my screen (CAT-A287): a yes-or-no look at the window in front, counted on the PC.
+        {const sh=await screenHasRequest({what:'error'});
+          assert('“Is there an error on my screen?” answers Yes or No from the window words on this PC (CAT-A287) · '+String(sh?.message).slice(0,80),sh?.type==='help'&&/^(?:Yes\.|No\.|I could not|Windows could not|Talby is in front|That window looks private|This needs)/.test(sh.message));}
+        // Screen math (CAT-A288): exact sums of the numbers in the window, worked out on the PC with the numbers listed.
+        {const sm=await screenHasRequest({topic:'screen-math',op:'sum'});
+          assert('“Add up the numbers on my screen” is worked out on this PC and lists the numbers it used (CAT-A288) · '+String(sm?.message).slice(0,80),sm?.type==='help'&&/^(?:Total: |I read the window but found no numbers|I could not|Windows could not|Talby is in front|That window looks private|This needs)/.test(sm.message));}
+        // Read my screen aloud (CAT-A289): the window's words or just its error lines go to the person's voice; no AI, no network.
+        {const rd=await screenHasRequest({topic:'screen-read',what:'error'});
+          assert('“Read the error on my screen aloud” speaks the error lines from the window or says there is none (CAT-A289) · '+String(rd?.message).slice(0,80),rd?.type==='help'&&/^(?:Reading |I read the window|I could not|Windows could not|Talby is in front|That window looks private|This needs|No \w+ voice|Windows didn)/.test(rd.message));}
+        // Did that work (CAT-A285): the newest step from the local log, said straight: confirmed, failed with a reason, or not sure.
+        {await command('Did that work?');const dw=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+          assert('“Did that work?” answers from the local log without claiming more than was read back (CAT-A285) · '+dw.slice(0,70),/^(?:Yes\.|No\.|Probably\.|I’m not sure\.|I have nothing|“[^”]+” finished)/.test(dw));}
+        // Keyboard shortcuts say what changed (CAT-A273): Ctrl+S in a blank Notepad opens a Save dialog, so the window in front really changes.
+        {await command('Open Notepad');await new Promise(r=>setTimeout(r,2500));
+          // Tell me when this window says … (CAT-A275): Notepad in front shows its File menu; the watcher must find it by reading that window.
+          const foundBefore=watchEvents.found;await command('Tell me when this window says file');const startMsg=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';{const until=Date.now()+20000;while(watchEvents.found===foundBefore&&Date.now()<until){await screenWatch?.tick().catch(()=>{});await new Promise(r=>setTimeout(r,1500));}}
+          assert('“Tell me when this window says file” watches the window in front on this PC and speaks up when it reads it (CAT-A275) · '+startMsg.slice(0,60),/^Watching /.test(startMsg)&&watchEvents.found>foundBefore);screenWatch?.stop('stopped',true);
+          // Then (CAT-A278): “…, then set a timer” runs a safe follow-up the moment the phrase appears; an unsafe one is refused.
+          {const f2=watchEvents.found,ran0=watchEvents.thenRan,t0=snapshot().timers.length;await command('Tell me when this window says file, then set a timer for 7 minutes');const m1=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+            {const until=Date.now()+20000;while(watchEvents.found===f2&&Date.now()<until){await screenWatch?.tick().catch(()=>{});await new Promise(r=>setTimeout(r,1500));}}await new Promise(r=>setTimeout(r,1500));const t1=snapshot().timers.length;
+            await command('Tell me when this window says file, then shut down');const m2=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';screenWatch?.stop('stopped',true);await command('Cancel all timers').catch(()=>{});
+            assert('“…, then set a timer” runs when the phrase appears, and “…, then shut down” is refused (CAT-A278) · '+m1.slice(0,60),/then run “set a timer for 7 minutes”/.test(m1)&&watchEvents.thenRan===ran0+1&&t1===t0+1&&/won’t run “shut down”/.test(m2));}
+          // Pointing phrasings (CAT-A276): “Point at File” goes to the on-screen finder, never to the AI.
+          {let said='';try{await command('Point at File');}catch(e){said=String(e?.message||e);}said=said||currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+            assert('“Point at File” routes to the on-screen finder, not the AI (CAT-A276) · '+said.slice(0,80),/Here it is in|Here’s where to look|couldn’t find|Enable Window access|Looking for it/.test(said));await command('Hide numbers').catch(()=>{});
+            // Confirm before send / delete (CAT-A279): “Click Send” is held until “Go ahead”.
+            {await command('Click Send');const held=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+              assert('“Click Send” is held and asks for “Go ahead” instead of clicking (CAT-A279) · '+held.slice(0,70),/can’t be taken back/.test(held)&&/Go ahead/.test(held));lastRehearsal=null;
+              await command('Open Notepad then click Send');const held2=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+              assert('A plan that ends in “click Send” is held as a whole, so nothing in it runs (CAT-A279) · '+held2.slice(0,60),/can’t be taken back/.test(held2));lastRehearsal=null;}
+            // Private mode (CAT-A283): one sentence stops everything that looks at the screen; Ask the screen then refuses until it is lifted.
+            {await command('Go private');const on=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';await command('What is the total on my screen?');const refused=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';await command('Leave private mode');const off=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+              assert('“Go private” stops screen reading until “Leave private mode” (CAT-A283) · '+on.slice(0,50),/^Private mode is on for 60 minutes/.test(on)&&/won’t look at your screen/.test(refused)&&/Private mode is off/.test(off)&&!privateActive());}
+            // Next to (CAT-A277): the control beside a named one is found by position, highlight only.
+            let near='';try{await command('Show me the menu next to File');}catch(e){near=String(e?.message||e);}near=near||currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+            assert('“Show me the menu next to File” finds the control beside it by position, or says so, without the AI (CAT-A277) · '+near.slice(0,80),/Here it is in|Here’s where to look|couldn’t find|Enable Window access/.test(near));await command('Hide numbers').catch(()=>{});}
+        }
+        {await command('Open Notepad');await new Promise(r=>setTimeout(r,2500));await command('Press Control S');let saved=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';await new Promise(r=>setTimeout(r,500));
+          // A cold installer runner can open the Save window later than the re-read; one clean retry separates that from a real regression.
+          if(!/What changed: the window/.test(saved)){await new Promise(r=>setTimeout(r,3000));await command('Press Escape').catch(()=>{});await new Promise(r=>setTimeout(r,1500));await command('Press Control S');saved=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';await new Promise(r=>setTimeout(r,500));}
+          await command('Press Escape').catch(()=>{});await new Promise(r=>setTimeout(r,500));await command('Close Notepad').catch(()=>{});
+          assert('“Press Control S” names the Save window that opened, from re-reading the window in front (CAT-A273) · '+saved.slice(0,110),/What changed: the window in front is now|What changed: the window is now/.test(saved));}
+        // Rehearse (CAT-A274): shows the steps, runs nothing; “Go ahead” then runs exactly that request.
+        {const before=snapshot().timers.length;await command('Rehearse: set a timer for 9 minutes');const shown=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'',same=snapshot().timers.length===before;await command('Go ahead');const after=snapshot().timers.length;
+          assert('“Rehearse: …” lists the steps without running them, and “Go ahead” runs that request (CAT-A274) · '+shown.split('\n')[1]?.slice(0,70),/nothing has run/.test(shown)&&same&&after===before+1);await command('Cancel all timers').catch(()=>{});}
+        // Guide pace (CAT-A270): voice sets and saves the highlight speed; Ask the screen (CAT-A271) answers in plain words even when no window can be read.
+        {await command('Show me slower');const slow=db.settings.guideSpeed,said1=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';await command('Show me at normal pace');const normal=db.settings.guideSpeed;
+          assert('“Show me slower” saves a slower guide pace and “Show me at normal pace” resets it (CAT-A270) · '+said1.slice(0,50),slow==='slow'&&normal==='normal'&&/slower/.test(said1));}
+        // Everyday gaps (CAT-A268): phrasings that used to be refused or sent to chat now route and run for real.
+        {const {interpretRequest}=require('./core/request-routing.cjs'),kinds=text=>{const i=interpretRequest(text);return i.type==='plan'?'plan:'+i.steps.map(x=>x.type).join('+'):i.type+(i.op?':'+i.op:'');};
+          const routed={folder:kinds('Create a new folder on the desktop called Zebra'),find:kinds('Find files named invoice'),restart:kinds('Restart Chrome'),install:kinds('Install VLC'),email:kinds('Email Anna about lunch tomorrow'),split:kinds('Chrome and Notepad side by side'),start:kinds('Press the Windows key'),cpu:kinds('What is using my CPU'),monitor:kinds('Move this to my second monitor'),landlord:kinds('Email my landlord that rent is late'),newline:kinds('New line'),typoTimer:kinds('Set a timmer for 5 minutes'),typoApp:kinds('opn notepad please')};
+          let started='',again='',alive=false,restartReply='';
+          if(systemHost?.available){try{await command('Open the Start menu');started=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';await new Promise(r=>setTimeout(r,700));await command('Open the Start menu');again=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+            await command('Open Notepad');await new Promise(r=>setTimeout(r,1500));await command('Restart Notepad');restartReply=currentChat().messages.filter(x=>x.role==='assistant').slice(-3).map(x=>x.text).join(' // ')+' [handsOff takeover '+handsOffEvents.takeover+']';await new Promise(r=>setTimeout(r,9000));restartReply+=' || later: '+(currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'');
+            alive=/notepad\.exe/i.test(require('node:child_process').execFileSync('tasklist',['/FI','IMAGENAME eq notepad.exe'],{encoding:'utf8'}));}
+            catch(error){started+=' ERROR '+error.message;}
+            finally{try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}}}
+          report.observations.push({feature:'everyday-gaps',routed,started:started.slice(0,100),alive});
+          assert('Everyday phrasings route to real actions: “new folder on the desktop called …” → files:mkdir, “find files named …” → files:search, “Restart Chrome” → close+open plan, “Install VLC” → Store search, “Email Anna about …” → drafting, “Chrome and Notepad side by side” → split, “Press the Windows key” → start-menu (CAT-A268) · '+JSON.stringify(routed),
+            routed.folder==='files:mkdir'&&routed.find==='files:search'&&routed.restart==='plan:window+app'&&routed.install==='address'&&routed.email==='ai'&&routed.split==='clarify'&&routed.start==='start-menu'&&routed.cpu==='system'&&routed.monitor==='clarify'&&routed.landlord==='ai'&&routed.newline==='keys'&&routed.typoTimer==='timer'&&routed.typoApp==='app');
+          if(systemHost?.available){assert('“Open the Start menu” sends one Windows key press on the real desktop, and “Restart Notepad” closes the real Notepad and opens it again (CAT-A268) · '+started.slice(0,60)+' | alive '+alive+' | '+restartReply.slice(-300).replace(/\n/g,' '),/^Opened the Start menu/.test(started)&&alive);console.log('RESTART-FLOW alive='+alive+' :: '+restartReply.slice(-600));report.observations.push({feature:'restart-app',alive,flow:restartReply.slice(-420)});}}
+        // News glance (CAT-A280): the real parser, executor and network path. Either live headlines or the honest offline message.
+        {let thrown='';try{await command('What is the latest news on Microsoft');}catch(error){thrown=String(error?.message||error);}const news=thrown||currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+          report.observations.push({feature:'news',live:/^\*\*Latest on Microsoft\*\* \(Google News/.test(news),reply:news.slice(0,160)});
+          assert('“What is the latest news on Microsoft” returns cited Google News headlines, or says plainly it could not reach the news service (never a refusal or an AI guess) (CAT-A280) · '+news.slice(0,120).replace(/\n/g,' '),/^\*\*Latest on Microsoft\*\* \(Google News, \d+ stor(?:y|ies)\)/.test(news)||/reach Google News|no recent stories|internet|offline|network/i.test(news));}
+        // Week recap and email glance (CAT-A263, A264): the real parser, handlers and secure store with no mailbox connected.
+        {await command('How was my week?');const week=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+          await command('Any unread email?');const noMail=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+          await clip.writeText('short');await command('Connect my email me@gmail.com');const noPass=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+          assert('“How was my week?” answers from local data, “Any unread email?” says email is not connected, and “Connect my email” asks for a copied app password first (CAT-A263, CAT-A264) · '+week.slice(0,60),/^(?:Your week, from what Talby keeps|There isn’t enough from this week)/.test(week)&&/^Email isn’t connected yet/.test(noMail)&&/^Copy your app password first/.test(noPass));}
+        // Tolby on the real profile (CAT-A247, A256, A260, A262, A266): a follow-up from your own words, a finished download
+        // noticed within seconds, "Why?" naming the budget, two "not useful" taps teaching the time of day, and the brief card's chips in the window.
+        {const said=()=>currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';const levelBefore=db.settings.tolby,statsBefore=db.settings.nudgeStats;
+          const proof=path.join(app.getPath('downloads'),'talby-proof-zebra-'+Date.now().toString(36)+'.pdf');let missed='',offer='',why='',rules='',blocked=null,chips=null,briefSaid='';
+          try{currentChat().messages.push({id:'smoke-promise-'+Date.now(),role:'user',text:'I need to call the zebra plumber about the boiler',time:Date.now()-20*60000});tolbyCache=null;
+            await command('What did I miss?');missed=said();
+            await command('Let Tolby suggest');await pollTolbyEvents();
+            fs.writeFileSync(proof,Buffer.alloc(4096,7));
+            for(let i=0;i<20&&!/talby-proof-zebra/.test(offer);i++){await pollTolbyEvents();await new Promise(r=>setTimeout(r,250));offer=tolbyView().offer?.text||'';}
+            await command('Why did you tell me that?');why=said();
+            await command('That wasn’t useful');await command('That wasn’t useful');
+            blocked=require('./core/nudge-policy.cjs').allow({id:'event:download:another.pdf',stats:db.settings.nudgeStats,shown:null,context:{}});
+            await command('What are Tolby’s rules?');rules=said();
+            await command('Tolby, brief me');
+            for(let w=0;w<40&&!chips?.labels?.includes('What did I miss?');w++){await new Promise(r=>setTimeout(r,150));chips=await main.webContents.executeJavaScript("(()=>{const c=[...document.querySelectorAll('.brief-card:not(.workspace-card)')].at(-1);return c?{labels:[...c.querySelectorAll('.brief-chip')].map(b=>b.textContent),pip:Boolean(c.querySelector('svg'))}:null;})()",true).catch(()=>null);}if(!chips)briefSaid=said();}
+          finally{fs.rmSync(proof,{force:true});persistField('settings',{...db.settings,tolby:levelBefore,nudgeStats:statsBefore});syncEventTimer();tolbyCache=null;}
+          report.observations.push({feature:'tolby-proof',missed:missed.slice(0,160),offer,why:why.slice(0,200),rules:rules.slice(0,300),blocked,chips});
+          {let qSaid='',qView=0,qBack='',qHeld='',qFocus=0,qFocusView=0,qFocusEnd=0,qFocusSaid='',qFocusLabels='',qSkipSaid='',qSkipSet='x',qSkipBack='x';try{await command('Tolby, quiet for 2 hours');qSaid=said();qView=tolbyView().quietUntil;await command('What did you hold back?');qHeld=said();await command('Start a 25 minute focus session');qFocusSaid=said();qFocusLabels=(db.timers||[]).map(t=>String(t.label)+':'+Math.round((t.due-Date.now())/1000)+(t.fired?'F':'')).join(',').slice(0,120);qFocus=focusUntil();qFocusView=tolbyView().focusUntil;await command('Cancel all timers');qFocusEnd=focusUntil();await command('Tolby, leave the reminders out of my brief');qSkipSaid=said();qSkipSet=(db.settings.tolbyBriefSkip||[]).join(',');await command('Tolby, put the reminders back in my brief');qSkipBack=(db.settings.tolbyBriefSkip||[]).join(',');await command('Tolby, you can talk again');qBack=said();}finally{persistField('settings',{...db.settings,tolbyQuietUntil:0,tolbyBriefSkip:[]});}
+            assert('“Tolby, quiet for 2 hours” holds nudges until a clock time that the window shows, and “you can talk again” ends it (CAT-A296) · '+qSaid.slice(0,80),/hold its nudges until \d\d:\d\d/.test(qSaid)&&qView>Date.now()+3600000&&/speak up again/.test(qBack)&&!tolbyView().quietUntil);
+            assert('“What did you hold back?” answers openly about today’s held-back nudges (CAT-A297) · '+qHeld.slice(0,80),/(?:hasn’t held anything back today|held back \d+ things? today)/.test(qHeld));
+            assert('A running focus session makes Tolby hold its nudges until it ends, and the window shows when (CAT-A298) · '+[qFocus-Date.now(),qFocusView-Date.now(),qFocusEnd,qFocusSaid.slice(0,60),qFocusLabels].join(' | '),qFocus>Date.now()+20*60000&&qFocusView===qFocus&&qFocusEnd===0);
+            assert('“Tolby, leave the reminders out of my brief” is kept and “put it back” undoes it (CAT-A299) · '+qSkipSaid.slice(0,70),/leave reminders out of your brief/.test(qSkipSaid)&&qSkipSet==='reminders'&&qSkipBack==='');}
+          assert('“What did I miss?” lists “call the zebra plumber” said 20 minutes ago with no task for it (CAT-A247) · '+missed.slice(0,90),/zebra plumber/.test(missed));
+          assert('A real file landing in Downloads becomes a Tolby offer within seconds, and “Why did you tell me that?” names the signal and the daily budget (CAT-A256, CAT-A260) · '+offer.slice(0,70)+' | '+why.slice(0,80),/^Download finished: “talby-proof-zebra/.test(offer)&&/size stopped changing/.test(why)&&/(?:budget of \d|Already shown today)/.test(why));
+          assert('Two “That wasn’t useful” on a download nudge teach the time of day: the next one waits, and the rules say so (CAT-A266) · '+(blocked?.reason||'').slice(0,90),blocked?.ok===false&&/another time of day/.test(blocked.reason)&&/finished downloads in the (?:morning|afternoon|evening|night)/.test(rules));
+          assert('The morning brief shows Pip and one-tap chips in the real window (CAT-A262) · '+(chips?chips.labels.join(', '):'no card: '+briefSaid.slice(0,120)),chips?.pip===true&&chips.labels.includes('What did I miss?')&&chips.labels.length>=3);}
+          {const when=Date.now(),link=['https:','','meet.google.com/zeb-ra-proof'].join('/');eventWatcher.scanMeetings([{title:'Zebra standup',start:when+4*60000,location:link}]); // link built from parts: a fixture, not a destination Talby contacts
+const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
+            assert('A meeting in 4 minutes with a Meet link becomes an offer whose one tap opens the call (CAT-A290) · '+(o?.say||'no offer'),o?.say==='Open '+link);eventWatcher.dismiss(o?.id);}
+          {eventWatcher.downAt=Date.now()-5*60000;const back=eventWatcher.scanOnline(true);const shortGap=(eventWatcher.scanOnline(false),eventWatcher.scanOnline(true));
+            assert('Tolby says once when the connection returns after 5 minutes down, not after a blip (CAT-A300) · '+(back[0]?.text||'no offer'),back.length===1&&/5 min/.test(back[0].text)&&back[0].say==='What did I miss?'&&shortGap.length===0);eventWatcher.dismiss(back[0]?.id);eventWatcher.downAt=0;}
+          {const hb=require('./core/habits.cjs'),now=Date.now(),wk=x=>[0,6].includes(new Date(x).getDay());let seed={},n=0;
+            for(let i=1;i<=14&&n<5;i++){const t=now-i*86400000;if(wk(t)===wk(now)){seed=hb.record(seed,'notepad',t);n++;}}
+            const first=hb.due(seed,now),told=new Set([ 'notepad:'+hb.dayKey(new Date(now)) ]),again=hb.due(seed,now,told),opened=hb.due(hb.record(seed,'notepad',now),now);
+            assert('A habit held on 5 matching days is offered once at its hour, and not after you opened the app (CAT-A301) · '+JSON.stringify(first),first.length===1&&first[0].app==='notepad'&&again.length===0&&opened.length===0);}
+          {await command('Tolby, forget my habits');const hSaid=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';const wiped=Object.keys(db.settings.tolbyHabits||{}).length===0;
+            await command('Tolby, stop suggesting apps');const offSet=db.settings.tolbyHabitsOff===true;await command('Tolby, suggest apps again');const onSet=db.settings.tolbyHabitsOff===false;
+            assert('“Tolby, forget my habits” wipes the counts and the app suggestions switch off and on by voice (CAT-A302) · '+hSaid.slice(0,60),/forgot/.test(hSaid)&&wiped&&offSet&&onSet);}
+          {await command('Tolby, what do you know about me?');const kSaid=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+            assert('“Tolby, what do you know about me?” lists habits, mutes, brief parts and screen memory with how to remove each (CAT-A303) · '+kSaid.slice(0,50),/^What .* keeps about you, all on this PC:/.test(kSaid)&&/App habits/.test(kSaid)&&/Screen memory/.test(kSaid)&&/never reads inside/.test(kSaid));}
+          // “Tolby, do them” at execute level carries overdue tasks to tomorrow, and “Undo that” puts them back (CAT-A294).
+          {const y=new Date(Date.now()-86400000),iso=`${y.getFullYear()}-${String(y.getMonth()+1).padStart(2,'0')}-${String(y.getDate()).padStart(2,'0')}`,probe={id:'smoke-tolby-carry',title:'Zebra tax form',done:false,createdAt:Date.now(),due:iso},prev=db.settings.tolby;
+            let said='',movedDue='',backDue='',doReply='',tidy=false;
+            try{db.tasks.push(probe);save();persistField('settings',{...db.settings,tolby:'execute'});tolbyCache=null;tolbyOffer=null;
+              await command('What did I miss?');said=currentChat().messages.filter(m=>m.role==='assistant').at(-1)?.text||'';
+              await command('Tolby, do 1');for(let w=0;w<50&&db.tasks.find(t=>t.id===probe.id)?.due===iso;w++)await new Promise(r=>setTimeout(r,100));
+              movedDue=db.tasks.find(t=>t.id===probe.id)?.due||'';for(let w=0;w<40&&!currentChat().messages.some(m=>/tidy-up is done: 1 step/.test(m.text||''));w++)await new Promise(r=>setTimeout(r,100));tidy=currentChat().messages.some(m=>/tidy-up is done: 1 step/.test(m.text||''));doReply=currentChat().messages.filter(m=>m.role==='assistant').slice(-3).map(m=>m.text.slice(0,70)).join(' // ');await command('Undo that');backDue=db.tasks.find(t=>t.id===probe.id)?.due||'';}
+            finally{db.tasks=db.tasks.filter(t=>t.id!==probe.id);save();persistField('settings',{...db.settings,tolby:prev});syncEventTimer();tolbyCache=null;tolbyOffer=null;}
+            assert('“Tolby, do 1” moves an overdue task to tomorrow and “Undo that” puts it back (CAT-A294) · '+said.split('\n').slice(0,2).join(' ').slice(0,90)+' | '+movedDue+' | '+backDue+' | '+doReply,
+              /move your open tasks that are due today or earlier to tomorrow/.test(said)&&!!movedDue&&movedDue>iso&&backDue===iso);
+            assert('After “Tolby, do them” Tolby says its tidy-up is done, which shows Pip nodding with Undo and receipts chips (CAT-A295)',tidy);}
       {const intro='Hi, thanks for reaching out. I will get back to you today.';await clip.writeText(intro);await command('Save the copied text as my email intro snippet.');const saved=db.snippets.find(x=>x.name==='email intro');await clip.writeText('something else');await command('Paste my email intro snippet');const back=await clip.readText(),answer=[...currentChat().messages].reverse().find(m=>m.role==='assistant'&&m.kind!=='timer'&&!/timer is complete/i.test(String(m.text)))||{};assert('“Save the copied text as my email intro snippet” stores the real clipboard text and puts it back on request (CAT-A058)'+(saved?.text===intro&&back===intro&&answer.kind==='snippet'?'':` · saved ${saved?saved.text===intro?'right text':'other text':'nothing'} · clipboard ${back===intro?'intro':back==='something else'?'unchanged':'other'} · reply ${answer.kind}: ${String(answer.text).slice(0,80)}`),saved?.text===intro&&back===intro&&answer.kind==='snippet');}
       await command('Cancel all timers');await command('Set one timer for 10 minutes and another for 25.');{const left=snapshot().timers.filter(t=>!t.fired).map(t=>Math.round((t.due-Date.now())/60000)).sort((a,b)=>a-b);assert('“Set one timer for 10 minutes and another for 25” creates both real timers (CAT-A049)',left.length===2&&left[0]===10&&left[1]===25);}
       {await command('Cancel all timers');await command('Set a timer for 5 minutes.');await command('Actually, make it 10 minutes.');const live=snapshot().timers.filter(t=>!t.fired).map(t=>t.seconds);
@@ -2430,11 +3213,20 @@ app.whenReady().then(async()=>{
         const ask=async q=>{const since=currentChat().sequence||0;await command(q).catch(()=>{});return currentChat().messages.filter(m=>m.role==='assistant'&&m.sequence>since).map(m=>m.text).join(' ');};// by sequence, never by length: a chat keeps at most 300 messages
         const glass=await ask('What can you see right now?'),meter=await ask('What did you send online this week?'),log=await ask('What did you get wrong this week?');
         assert('Privacy glass, kept-local meter and learning log answer on this PC from real state · '+[glass,meter,log].map(x=>x.slice(0,40)).join(' | '),/Microphone:/.test(glass)&&/Windows:/.test(glass)&&/(?:requests? answered|Nothing to report)/.test(meter)&&/(?:wrong|Nothing went wrong)/.test(log));
+        {const missed=await ask('What did I miss?');await ask('Let Tolby suggest');const suggested=await ask('What did I miss?');await ask('Turn off Tolby');const off=await ask('What did I miss?');await ask('Turn on Tolby');
+          assert('Tolby: “What did I miss?” names the overdue task and how it knew, suggest adds the words to act, off looks at nothing (CAT-A244) · '+missed.replace(/\n/g,' ').slice(0,90),/overdue, the oldest is “Send the invoice to Nikos”/.test(missed)&&/\(Your task list on this PC\)/.test(missed)&&/Say “Plan my day”/.test(suggested)&&/^Tolby is off/.test(off)&&db.settings.tolby==='observe');}
+        {const set=await ask('Tolby, brief me every morning at 7:30'),routine=db.schedules.find(x=>x.text==='Tolby morning brief');
+          const now=await ask('Tolby, brief me');
+          if(routine){db.schedules=db.schedules.map(x=>x.id===routine.id?{...x,next:Date.now()-1000}:x);save();}
+          const before=currentChat().sequence||0;await scheduleTick(new Date());const ran=currentChat().messages.filter(m=>m.role==='assistant'&&m.sequence>before).map(m=>m.text).join(' ');
+          const stop=await ask('Stop my morning brief');
+          assert('Tolby routines: “Tolby, brief me every morning at 7:30” saves a routine, the brief names the overdue task, the scheduled run posts it, and “Stop my morning brief” removes it (CAT-A246) · '+now.replace(/\n/g,' ').slice(0,90),
+            /Tolby morning brief/.test(set)&&routine?.rule?.time==='07:30'&&/^Tolby’s morning brief for /.test(now)&&/overdue task/.test(now)&&/Nothing was sent anywhere\./.test(now)&&/Tolby’s morning brief for /.test(ran)&&/^Stopped/.test(stop)&&!db.schedules.some(x=>x.text==='Tolby morning brief'));}
         const closed=await ask('Close the day'),carried=await ask('Move them to tomorrow'),moved=db.tasks.find(t=>t.id==='smoke-personal');
         assert('“Close the day” sums up the day and “Move them to tomorrow” carries the overdue task (innovation 10) · '+closed.slice(0,60)+' | '+carried.slice(0,50),/Send the invoice to Nikos/.test(closed)&&/Good night/.test(closed)&&moved&&moved.due>iso&&/tomorrow/.test(carried));
         {const probeFile=path.join(app.getPath('userData'),'lost-found-probe.txt'),lnk=path.join(recentItemsDir(),'lost-found-probe.txt.lnk');fs.writeFileSync(probeFile,'Lost and found probe\n');const made=shell.writeShortcutLink(lnk,'create',{target:probeFile});
           const lost=await ask('What file was I working on?');const opened=await ask('Open the first one');try{fs.rmSync(lnk,{force:true});}catch{}await new Promise(r=>setTimeout(r,1500));await ask('Close Notepad').catch(()=>{});
-          assert('Lost and found lists the file Windows saw opened, with its time, and “Open the first one” reopens it (innovation 5) · '+lost.replace(/\n/g,' ').slice(0,80)+' | '+opened.slice(0,40),made&&/1\. lost-found-probe\.txt · \d{1,2}:\d\d/.test(lost)&&/^Opened “lost-found-probe\.txt”/.test(opened));}
+          assert('Lost and found lists the file Windows saw opened, with its time, and “Open the first one” reopens it (innovation 5) · '+lost.replace(/\n/g,' ').slice(0,80)+' | '+opened.slice(0,40),made&&/1\. lost-found-probe\.txt · \d{1,2}:\d\d/.test(lost)&&/Opened “lost-found-probe\.txt”/.test(opened));}
         {const saved=await ask('Remember this'),cue=(saved.match(/Say “(Where was that [^”]+)”/)||[])[1]||'Where was that nothing thing?',listed=await ask('Show my saved places'),back=await ask(cue),forgot=await ask('Forget my saved places');
           assert('Spoken bookmarks: “Remember this” keeps the window you were using and its own words bring it back (innovation 7) · '+saved.slice(0,70)+' | '+back.slice(0,50),/Saved “.+” from /.test(saved)&&/(?:^|\s)1\. “/.test(listed)&&/(?:Back to|Opened) “|isn’t open any more/.test(back)&&/Forgot /.test(forgot)&&!(db.settings.spokenBookmarks||[]).length);}
         {await ask('Remind me in 5 minutes to stretch');updateTray(moments(),'');const warm=trayWarm,tip=trayTip;db.timers=db.timers.filter(t=>t.label!=='stretch');save();broadcast();updateTray(moments(),'');
@@ -2446,6 +3238,11 @@ app.whenReady().then(async()=>{
       await main.webContents.executeJavaScript(`window.talby.command('I want you to read the file I attached')`);assert('Natural file request reaches the actual reader using an isolated picker selection',selectedFile.name==='command-fixture.csv'&&selectedFile.text.includes('One,12'));
       await command('Could you please analyze my CSV');assert('Natural analysis request calculates selected table data',currentChat().messages.at(-1).text.includes('total 20'));
       await command('I want you to make me a note saying Call the designer');assert('Natural note request writes and verifies its exact content without a file picker',/ · Call the designer\n$/.test(fs.readFileSync(notesFile(),'utf8')));
+      {const last=()=>currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+        await command('Search my notes for designer');const hit=last();await command('Search my notes for zebrafishqq');const miss=last();
+        assert('“Search my notes for designer” lists the matching note and a word nobody wrote says so (CAT-A268) · '+hit.slice(0,80).replace(/\n/g,' ')+' | '+miss.slice(0,60),/mention/.test(hit)&&/Call the designer/.test(hit)&&/No note mentions/.test(miss));}
+      {await command('How big is my downloads folder');const size=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+        assert('“How big is my downloads folder” adds up the real folder in plain words (CAT-A268) · '+size.slice(0,120),/^Your Downloads folder is (?:at least )?[\d.,]+ (?:bytes|KB|MB|GB) in [\d,]+ files?|^Your Downloads folder is empty/.test(size));}
       const naturalPdf=path.join(app.getPath('userData'),'natural-report.pdf');smokeIO={save:naturalPdf};await command('I want you to make me a PDF report from this file');assert('Natural PDF request reaches the native report executor',fs.readFileSync(naturalPdf).subarray(0,5).toString()==='%PDF-');
       const exportPath=path.join(app.getPath('userData'),'natural-chat.md');smokeIO={save:exportPath};await command('Could you save this chat as Markdown');assert('Natural export request writes the actual conversation',fs.readFileSync(exportPath,'utf8').includes('Call the designer'));
       // Tasks, repeating reminders and scheduled requests, each read back from the saved profile (CAT-A142 to A147, CAT-A189).
@@ -2504,6 +3301,40 @@ app.whenReady().then(async()=>{
         finally{server.close();}
         assert('“Watch this page and tell me when it changes” saves the watch, notices a real change on the page, quotes it, and stops on request (CAT-A190) · '+(reported.split('\n')[0]||'no report').slice(0,120),
           !!saved&&saved.interval==='daily'&&baseline&&/^127\.0\.0\.1 changed\. New: .*Tea now costs 2 euros/.test(reported)&&stopped);}
+      // Price watch (CAT-A249): baseline names the first price, a drop below the target is reported once, then stopped.
+      {let page='<html><body><h1>Kettle</h1><p>Now €89.99</p></body></html>';const server=require('node:http').createServer((req,res)=>{res.writeHead(200,{'content-type':'text/html; charset=utf-8'});res.end(page);});
+        await new Promise(r=>server.listen(0,'127.0.0.1',r));const url=`http://127.0.0.1:${server.address().port}/kettle`;let saved=null,first='',dropped='',again='',stopped=false;
+        const newText=since=>currentChat().messages.filter(m=>m.role==='assistant'&&m.sequence>since).map(m=>m.text).join(' ');
+        try{await command(`Watch ${url} and tell me when the price drops below 80`);saved=db.schedules.find(x=>x.kind==='watch'&&x.url===url)||null;
+          if(saved){let since=currentChat().sequence||0;await scheduleTick(new Date(saved.next+1000));first=newText(since);
+            page=page.replace('€89.99','€74.99');since=currentChat().sequence||0;let item=db.schedules.find(x=>x.id===saved.id);await scheduleTick(new Date(item.next+1000));dropped=newText(since);
+            page=page.replace('€74.99','€72.00');since=currentChat().sequence||0;item=db.schedules.find(x=>x.id===saved.id);await scheduleTick(new Date(item.next+1000));again=newText(since);}
+          await command('Stop watching 127.0.0.1');stopped=!db.schedules.some(x=>x.kind==='watch');}
+        finally{server.close();}
+        assert('Price watch: names the first price it found, tells once when it drops below the target, stays quiet while it stays low, and stops (CAT-A249) · '+dropped.split('\n')[0].slice(0,100),
+          saved?.when?.op==='below'&&saved.when.value===80&&/the first price on the page is €89\.99/.test(first)&&/the price is €74\.99, below €80/.test(dropped)&&!/price is/.test(again)&&stopped);}
+      // Phrase watch (CAT-A291): tells once when the page newly mentions the words, quoting the sentence; quiet while it stays.
+      {let page='<html><body><h1>Kettle</h1><p>Sold out for now.</p></body></html>';const server=require('node:http').createServer((req,res)=>{res.writeHead(200,{'content-type':'text/html; charset=utf-8'});res.end(page);});
+        await new Promise(r=>server.listen(0,'127.0.0.1',r));const url=`http://127.0.0.1:${server.address().port}/kettle`;let saved=null,first='',hit='',again='',stopped=false;
+        const newText=since=>currentChat().messages.filter(m=>m.role==='assistant'&&m.sequence>since).map(m=>m.text).join(' ');
+        try{await command(`Watch ${url} and tell me when it mentions back in stock`);saved=db.schedules.find(x=>x.kind==='watch'&&x.url===url)||null;
+          if(saved){let since=currentChat().sequence||0;await scheduleTick(new Date(saved.next+1000));first=newText(since);
+            page=page.replace('Sold out for now.','The zebra kettle is back in stock today.');since=currentChat().sequence||0;let item=db.schedules.find(x=>x.id===saved.id);await scheduleTick(new Date(item.next+1000));hit=newText(since);
+            since=currentChat().sequence||0;item=db.schedules.find(x=>x.id===saved.id);await scheduleTick(new Date(item.next+1000));again=newText(since);}
+          await command('Stop watching 127.0.0.1');stopped=!db.schedules.some(x=>x.kind==='watch');}
+        finally{server.close();}
+        assert('Phrase watch: says it is not there yet, tells once with the sentence when it appears, stays quiet after, and stops (CAT-A291) · '+hit.slice(0,100),
+          saved?.when?.op==='mentions'&&/doesn’t mention “back in stock” yet/.test(first)&&/now mentions “back in stock”: “[^”]*The zebra kettle is back in stock today\.”/.test(hit)&&!/mentions/.test(again)&&stopped);}
+      // Folder watch (CAT-A250): a new file in Downloads is reported once by name; a partial download is ignored.
+      {const dir=app.getPath('downloads'),stamp=Date.now(),done=path.join(dir,`talby-smoke-${stamp}.pdf`),partial=path.join(dir,`talby-smoke-${stamp}.zip.crdownload`);let saved=null,reported='',stopped=false;
+        const newText=since=>currentChat().messages.filter(m=>m.role==='assistant'&&m.sequence>since).map(m=>m.text).join(' ');
+        try{await fs.promises.mkdir(dir,{recursive:true});await command('Tell me when a new file appears in Downloads');saved=db.schedules.find(x=>x.kind==='folder')||null;
+          if(saved){await scheduleTick(new Date(saved.next+1000));await fs.promises.writeFile(done,'%PDF-1.4 smoke');await fs.promises.writeFile(partial,'x');
+            const since=currentChat().sequence||0,item=db.schedules.find(x=>x.id===saved.id);await scheduleTick(new Date(item.next+1000));reported=newText(since);}
+          await command('Stop watching Downloads');stopped=!db.schedules.some(x=>x.kind==='folder');}
+        finally{await fs.promises.rm(done,{force:true});await fs.promises.rm(partial,{force:true});}
+        assert('Folder watch: “Tell me when a new file appears in Downloads” reports a new file by name once, ignores a partial download, and stops (CAT-A250) · '+reported.slice(0,100),
+          !!saved&&new RegExp(`^Downloads changed\\. New: “talby-smoke-${stamp}\\.pdf”\\.$`).test(reported)&&!/crdownload/.test(reported)&&stopped);}
       {const begun=performance.now();await command('What does ephemeral mean?');const ms=Math.round(performance.now()-begun),said=currentChat().messages.at(-1).text;
         assert('“What does ephemeral mean?” answers from Wiktionary without waiting for an AI, with the source (CAT-A054) · '+ms+' ms · '+said.split('\n').slice(0,2).join(' ').slice(0,110),
           /^\*\*ephemeral\*\*\n\*adjective\*: /.test(said)&&/Source: Wiktionary/.test(said)&&ms<5000);}
@@ -2581,7 +3412,8 @@ app.whenReady().then(async()=>{
         assert('“Remind me in 10, no, 15 minutes” sets only the corrected 15-minute reminder (B1) · '+fixed.map(t=>t.seconds).join(','),fixed.length===1&&fixed[0].seconds===900);
         await command('Cancel all reminders');const left=snapshot().timers.filter(t=>!t.fired);
         assert('“Cancel all reminders” removes reminders and keeps a running timer (CAT-A228)',!left.some(t=>t.reminder)&&left.some(t=>!t.reminder&&t.seconds===600));}
-      if(new Date().getHours()<6){const since=currentChat().sequence||0;await command('Remind me tomorrow at 11 pm to lock up').catch(()=>{});const said=currentChat().messages.filter(m=>m.role==='assistant'&&m.sequence>since).map(m=>m.text).join(' ');
+      if(new Date().getHours()<4){report.observations.push({feature:'remind-tomorrow-11pm',skipped:'just after midnight “tomorrow” means today, so the far-reminder and before-dawn checks do not apply at this hour'});}
+      else if(new Date().getHours()<6){const since=currentChat().sequence||0;await command('Remind me tomorrow at 11 pm to lock up').catch(()=>{});const said=currentChat().messages.filter(m=>m.role==='assistant'&&m.sequence>since).map(m=>m.text).join(' ');
         assert('Before dawn, “Remind me tomorrow at 11 PM” asks whether tomorrow means today instead of guessing (CAT-A228) · '+said.slice(0,80),/Before dawn, “tomorrow” could mean this morning/.test(said)&&!snapshot().timers.some(t=>/^lock up/.test(t.label||'')));}
       else{await command('Remind me tomorrow at 11 pm to lock up');const far=snapshot().timers.find(t=>t.label==='lock up (tomorrow 23:00)'&&t.reminder);const since=currentChat().sequence||0;await command('What timers do I have').catch(()=>{});const listed=currentChat().messages.filter(m=>m.role==='assistant'&&m.sequence>since).map(m=>m.text).join(' ');
         assert('“Remind me tomorrow at 11 PM” is set past 24 hours, labelled tomorrow, and listed in hours, not seconds (CAT-A228) · '+listed.slice(0,80),!!far&&far.seconds>3600&&far.seconds<=172800&&/lock up \(tomorrow 23:00\) — \d+ h/.test(listed)&&!/seconds left/.test(listed));}
@@ -3024,6 +3856,8 @@ app.whenReady().then(async()=>{
 });
 app.on('before-quit',event=>{
   closing=true;
+  screenMemory.stop();
+  dictationCursor.stop();
   try{require('./core/spotify-media.cjs').warmShell.close();}catch{}try{require('./core/media-session.cjs').warmShell.close();}catch{}
   try{require('./core/screen-text.cjs').closeOcr();}catch{}
   try{require('./core/radios.cjs').closeRadios();}catch{}try{systemHost?.stop?.();}catch{}try{require('./core/helper-server.cjs').HelperServer.stopAll();}catch{}

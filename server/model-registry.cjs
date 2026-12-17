@@ -5,7 +5,7 @@
 // Nothing in the catalog runs by itself, and no key ever lives in it.
 const catalog=require('./model-registry.json');
 
-const PROVIDERS=Object.freeze(['openai','anthropic','google','deepseek','moonshot','xai','mistral','qwen','groq']);
+const PROVIDERS=Object.freeze(['openai','anthropic','google','deepseek','moonshot','xai','mistral','qwen','groq','cerebras']);
 const TIERS=Object.freeze(['efficient','advanced']);
 const CAPABILITY_KEYS=Object.freeze(['text','streaming','tools','structured','vision','audio']);
 
@@ -49,6 +49,8 @@ function routeFromCatalog(entry,config){
   if(entry.effortLevels)route.effortLevels=[...entry.effortLevels];
   if(free&&entry.freeTierTrainsOnInputs!==false)route.trainsOnInputs=true;
   if(entry.sensitiveContentAllowed===false)route.sensitiveAllowed=false;
+  // Published request/token limits of the provider tier (quota.cjs); absent when not published.
+  if(entry.rateLimits)route.limits=require('./quota.cjs').validateLimits(entry.rateLimits);
   if(config.workspace)route.workspace=config.workspace;
   if(config.groups)route.groups=config.groups;
   return route;

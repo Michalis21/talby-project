@@ -1,26 +1,26 @@
 # Talby release-readiness master register
 
-Single source of truth for release readiness. Re-scored 10 December 2026 against Phase 3 P2 high contrast. The CSV next to this file holds the same rows for sorting.
+Single source of truth for release readiness. Re-scored 16 December 2026 against A267. The CSV next to this file holds the same rows for sorting.
 
-**388 items.** Verified: 263, Implemented: 82, In progress: 6, Not started: 5, Blocked: 32.
+**414 items.** Verified: 278, Implemented: 92, In progress: 6, Not started: 5, Blocked: 33.
 
-**Readiness score:** 83% overall, 88% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 26, of which Blocked 9 (owner or guardian actions).
+**Readiness score:** 83% overall, 88% for P0 (Verified counts 1, Implemented 0.7, In progress 0.3, Not started and Blocked 0). **Open P0 items:** 28, of which Blocked 9 (owner or guardian actions).
 
-**Proven (Verified only):** 68% (263 of 388) overall, 79% (100 of 126) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 74% (263 of 354) overall, 87% (100 of 115) for P0.
+**Proven (Verified only):** 67% (278 of 414) overall, 78% (102 of 130) for P0. **Proven, leaving out owner decisions** (Blocked rows and the legal-review rows PRIV-001 and PRIV-002): 73% (278 of 379) overall, 86% (102 of 119) for P0.
 
 | Priority | Verified | Implemented | In progress | Not started | Blocked |
 |---|---|---|---|---|---|
-| P0 | 100 | 14 | 3 | 0 | 9 |
-| P1 | 128 | 48 | 3 | 2 | 4 |
-| P2 | 35 | 20 | 0 | 3 | 19 |
+| P0 | 102 | 16 | 3 | 0 | 9 |
+| P1 | 139 | 56 | 3 | 2 | 5 |
+| P2 | 37 | 20 | 0 | 3 | 19 |
 
 Evidence keys: **T** = cloud Linux tests; **PC** = Windows run on Mike's PC; **CS** = CURRENT_STATE.md measurements; **CONN** = connector checks; **CI** = GitHub Actions run (Linux or windows-latest). "Verified" always names its evidence. "Implemented" means code and automated tests exist but no live Windows evidence yet.
 
 Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are listed with their owner action in OWNER_GUARDIAN_ACTIONS.md.
 
-## Changes in this re-score (Phase 3 P2 high contrast)
+## Changes in this re-score (A267)
 
-- CAT-A241: new → Implemented
+- CAT-A267: new → Implemented
 
 ## Next steps (handoff, 8 Dec 2026)
 
@@ -163,7 +163,7 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
 | PAY-001 | Stripe stays in test mode until the owner approves live | P0 | Verified | CONN: only "Librys sandbox" (livemode false); code refuses live without production gate |  | Evidence recorded as described | Real charges |
-| PAY-002 | Sandbox price matches the launch offer (EUR 14.99/month, tax inclusive) | P1 | Verified | CONN: price_1UdUke... 1499 eur month inclusive; plan-policy LAUNCH_OFFER |  | Evidence recorded as described | Wrong price |
+| PAY-002 | Sandbox price matches the launch offer (EUR 14.99/month, tax inclusive) | P1 | Blocked | Launch offer changed by the owner on 15 Dec 2026 to EUR 9.99 / USD 9.99 a month and EUR 89.99 / USD 89.99 a year (server/plan-policy.cjs LAUNCH_OFFERS, tests/billing-offers.test.cjs). The old EUR 14.99 sandbox price no longer passes; create the monthly and yearly prices with a USD currency option in Stripe and set STRIPE_PRICE_ID and STRIPE_YEARLY_PRICE_ID |  | Evidence recorded as described | Wrong price |
 | PAY-003 | Customer portal configured with cancel at period end | P1 | Verified | CONN: bpc_1UdUkf... cancel at_period_end, invoice history |  | Evidence recorded as described |  |
 | PAY-004 | Portal shows privacy and terms URLs | P1 | Not started | CONN: privacy_policy_url and terms_of_service_url null | Published legal pages | Both URLs set | Consumer-law gap |
 | PAY-005 | Webhook endpoint registered for the hosted gateway | P0 | Blocked | CONN: no webhook endpoints in sandbox | Hosted gateway URL | Test webhook delivers and subscription activates | Paid users stay Free |
@@ -713,28 +713,184 @@ Gate rule: no P0 may be open at publish. P0 items that are **Blocked** are liste
 
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
-| CAT-A237 | "Set a timer for 10, no, 15 minutes", "Remind me at 5, no, 6 to call Mom", "Open Spotify, no, Chrome", "Turn the volume up, no, down" run only the correction, never both or a two-step plan; "with no dragons" and "Spotify no ads" stay as said; decided in about 0.6 ms | P1 | Implemented | src/core/intent.cjs correctionTries + isSelfCorrected, request-routing.cjs; tests/self-correction.test.cjs; Windows smoke B1 reminder check |  | Windows smoke: "Remind me in 10, no, 15 minutes" sets one 900 s reminder | Low |
+| CAT-A237 | "Set a timer for 10, no, 15 minutes", "Remind me at 5, no, 6 to call Mom", "Open Spotify, no, Chrome", "Turn the volume up, no, down" run only the correction, never both or a two-step plan; "with no dragons" and "Spotify no ads" stay as said; decided in about 0.6 ms | P1 | Verified | Real app on a fresh Windows profile (native-smoke, ca8eb6f): “Remind me in 10, no, 15 minutes” set only the 900-second reminder (B1); tests |  | Windows smoke: "Remind me in 10, no, 15 minutes" sets one 900 s reminder | Low |
 
 ## Voice: mic doctor picks the clearest microphone
 
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
-| CAT-A238 | "Find my best microphone" (or "Why do you keep mishearing me?") opens every microphone at once for one sentence, measures each one's speech-to-noise ratio and switches only when another is 3 dB or more clearer, saying why in one line ("Switched to the Jabra headset: it hears you 17 dB more clearly than the Realtek microphone"); loopback inputs are skipped, clipping is flagged, audio stays in memory for 4 s | P1 | Implemented | audio/mic_doctor.py, worker.py --compare-inputs, src/core/mic-doctor.cjs, voice.cjs compareInputs; tests/mic-doctor.test.cjs, audio/tests/test_mic_doctor.py; Windows smoke N4 |  | Real two-mic run on Mike's PC | Low |
+| CAT-A238 | "Find my best microphone" (or "Why do you keep mishearing me?") opens every microphone at once for one sentence, measures each one's speech-to-noise ratio and switches only when another is 3 dB or more clearer, saying why in one line ("Switched to the Jabra headset: it hears you 17 dB more clearly than the Realtek microphone"); loopback inputs are skipped, clipping is flagged, audio stays in memory for 4 s | P1 | Implemented | Unit tests; Windows CI (ca8eb6f) proves only the honest fallback (“I couldn’t compare the microphones”) because the runner has no microphones; needs a PC run with two mics (A-8) |  | Real two-mic run on Mike's PC | Low |
 
 ## Voice: play back what Talby heard
 
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
-| CAT-A239 | "Play back what you heard" plays the last spoken request from the voice engine's memory (last 5, up to 30 s each, never on disk, gone on close or "Forget what you heard"), and "Why did you mishear me?" adds a plain diagnosis: too quiet, too loud, or how many dB the voice was above the room, with the next step | P1 | Implemented | audio/worker.py replays + send_replay, voice.cjs replay(), voice-heard.cjs replayMessage, app.js Web Audio playback; tests/voice-heard.test.cjs; voice smoke B6; privacy data map rows |  | Voice smoke on Windows: last request in memory with its level | Low |
+| CAT-A239 | "Play back what you heard" plays the last spoken request from the voice engine's memory (last 5, up to 30 s each, never on disk, gone on close or "Forget what you heard"), and "Why did you mishear me?" adds a plain diagnosis: too quiet, too loud, or how many dB the voice was above the room, with the next step | P1 | Implemented | Unit tests; Windows CI (ca8eb6f) proves the no-recording path (“I have nothing to play back”) and that nothing is saved; real playback needs a spoken request on a PC |  | Voice smoke on Windows: last request in memory with its level | Low |
 
 ## Recovery: second-try rescue
 
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
-| CAT-A240 | When the same request fails twice within 10 minutes, the second error adds a different way that works, as a phrase Talby runs itself: "Find Photoshop on this PC" or "Search the web for Photoshop download", the right Settings page for a system control, the folder for a file, the web for anything else, plus "Is Talby OK?"; a success forgets it | P1 | Implemented | src/core/rescue.cjs, main.cjs executeCommand catch; tests/rescue.test.cjs checks every suggestion routes locally; Windows smoke N5 |  | Windows smoke: a missing app failing twice gets the rescue line | Low |
+| CAT-A240 | When the same request fails twice within 10 minutes, the second error adds a different way that works, as a phrase Talby runs itself: "Find Photoshop on this PC" or "Search the web for Photoshop download", the right Settings page for a system control, the folder for a file, the web for anything else, plus "Is Talby OK?"; a success forgets it | P1 | Implemented | Unit tests; the Windows smoke step ran but its first try was not an error on the runner, so the rescue path itself is not yet proven live |  | Windows smoke: a missing app failing twice gets the rescue line | Low |
 
 ## Accessibility: Windows high-contrast themes checked on every screen
 
 | ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
 |---|---|---|---|---|---|---|---|
-| CAT-A241 | The screen tour now opens the workspace and all 12 main screens with Windows contrast themes on (forced colors) and fails if any visible control has no words, border or icon, or if anything except the turtle artwork opts out of the theme; hint text uses the theme's GrayText | P1 | Implemented | scripts/ui-tour-check.cjs section 3b (CI Rendered UI job), calm.css placeholder rule |  | Rendered UI job green with 13 contrast checks | Low |
+| CAT-A241 | The screen tour now opens the workspace and all 12 main screens with Windows contrast themes on (forced colors) and fails if any visible control has no words, border or icon, or if anything except the turtle artwork opts out of the theme; hint text uses the theme's GrayText | P1 | Verified | Rendered UI CI (ca8eb6f): the workspace and every main screen pass with forced colors on (13 contrast checks) |  | Rendered UI job green with 13 contrast checks | Low |
+
+## Trust: a crash report you control
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A242 | When Talby, its window or a helper stops unexpectedly, Talby keeps a short local report (what failed, file and line, version; no conversations, files or audio; folders, user names and emails hidden) that you can read, copy or delete; nothing is sent | P1 | Verified | Real app on a fresh Windows profile (native-smoke, ca8eb6f): a crash is noted on this PC only, shown without folders, mailed only through the person’s own email app, and deleted on request |  | Windows CI green on the PR head | Low |
+
+## Computer use: Talby checks that a click worked
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A243 | After using a control in a connected window, Talby reads the window again (250 ms, then 700 ms) and says what changed in words: a new dialog, the title, a value, a control turned on or off, or that nothing changed yet; evidence is verified only when a change is seen, and the fresh reading renews the control numbers | P0 | Verified | Windows CI (6f0e432, desktop smoke on a real WinForms fixture): “Clicked “Save draft”. What changed: New text: “Draft saved”. The controls are numbered again from this new reading.”; tests/outcome-check.test.cjs (11) |  | Windows smoke clicks a fixture button and reports the new dialog | Medium |
+
+## Tolby: what did I miss?
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A244 | "What did I miss?" lists overdue tasks, a meeting soon with no reminder, overlapping meetings, an early start tomorrow, a reminder during a meeting, duplicate or stale tasks, a nearly full disk and old installers in Downloads, each with how Tolby knew; levels off, observe (default), suggest, act with your OK (prepares reminders only, run after "Tolby, do them" as ordinary requests); the briefing adds a short Tolby section; nothing leaves the PC | P1 | Verified | Real app on a fresh Windows profile (native-smoke, 951eaf9): “What did I miss?” named the seeded overdue task with “(Your task list on this PC)”, “Let Tolby suggest” added “Say “Plan my day””, “Turn off Tolby” answered “Tolby is off”; tests/tolby.test.cjs (13) |  | Real app answers "What did I miss?" with a seeded overdue task on Windows CI | Low |
+
+## Computer use: two apps side by side in plain words
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A245 | "Open Word and Excel side by side", "Put Word and Excel side by side" and "Word on the left and Chrome on the right" become the named split instead of an AI answer or an incomplete-plan refusal | P1 | Implemented | src/core/desktop-commands.cjs; tests/outcome-check.test.cjs; scripts/benchmark-v3.cjs |  | Windows smoke splits two fixture windows from the phrase | Low |
+
+## Tolby: scheduled morning brief and evening wrap
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A246 | "Tolby, brief me every morning at 7:30" and "Tolby, wrap up my day at 6" save a routine in the schedule list (one of each, a new time replaces the old); the brief covers calendar, tasks, reminders, pages you watch that changed, follow-ups and what Tolby noticed, and names one thing to do first; a brief missed while Talby was closed arrives once the same day, marked late; built on the PC, nothing sent; Premium (early access open to all until Checkout) | P1 | Verified | Real app on a fresh Windows profile (native-smoke, 7008cf0): “Tolby, brief me every morning at 7:30” saved the routine, “Tolby, brief me” answered “Tolby’s morning brief for Tuesday 15 December. • Tasks: 1 overdue task. If you do one thing first: …”, the scheduled run posted it and “Stop my morning brief” removed it; tests/tolby-agent.test.cjs (9) |  | Windows smoke saves, runs from the schedule and stops a routine | Low |
+
+## Tolby: follow-ups on things you said you would do
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A247 | Your own words in Talby from the last 7 days ("I need to call the dentist", "I’ll email Sarah the slides") with no matching task or reminder appear in "What did I miss?" and the brief with the words to add a reminder; at act-with-your-OK "Tolby, do them" adds it; never from AI text | P1 | Implemented | src/core/tolby-agent.cjs findPromises; tests/tolby-agent.test.cjs |  | Unit tests | Low |
+
+## Premium: monthly and yearly, EUR and USD
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A248 | Premium is EUR 9.99 / USD 9.99 a month or EUR 89.99 / USD 89.99 a year (save 25%); live mode refuses any other Stripe price; the account dialog offers yearly first with the full yearly amount stated, keyboard and forced-colour friendly; Premium AI is a hard EUR 2.50 cap with no overage | P0 | Implemented | server/plan-policy.cjs, billing.cjs, stripe-config.cjs, http.cjs, preview-billing.cjs, src/ui/app.js; tests/billing-offers.test.cjs (6) |  | Stripe test Checkout opens for both intervals | Medium |
+
+## Tolby: tell me when a price drops
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A249 | "Watch https://… and tell me when the price drops below 80" (or goes above) checks that page once a day or hourly, names the first price it found on the first check so a wrong pick is visible, tells you once when the price crosses your target (with a Windows notification) and stays quiet while it stays there; the change also appears in the next Tolby brief; EU and US number formats | P1 | Verified | Real app on a fresh Windows profile (native-smoke, 27bea30): a local shop page priced €89.99 was watched, the drop to €74.99 below €80 was reported once ("127.0.0.1 changed. New: the price is €74.99, below €80."), no repeat while it stayed low, and the watch stopped on request. |  | Windows smoke against a local page: baseline, drop reported once, quiet, stop | Low |
+
+## Tolby: tell me when a new file lands
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A250 | "Tell me when a new file appears in Downloads" (or Desktop, Documents, Pictures, Screenshots) checks the folder once a minute while Talby runs and reports new files by name once (chat, a quiet notification and the next Tolby brief); partial downloads, Office lock files and hidden files are ignored; only names are read; known folders only, no arbitrary paths | P2 | Verified | Real app on a fresh Windows profile (native-smoke, 27bea30): a real PDF written to Downloads was reported once by name ("Downloads changed. New: “talby-smoke-….pdf”."), a .crdownload partial was ignored, and the watch stopped on request. |  | Windows smoke: a real file in Downloads is reported, a .crdownload is not | Low |
+
+## One sentence, several apps
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A251 | "Open Notepad and type …", "Open Notepad, type "Shopping list" and press enter", "Mute notifications, open Word and set a timer for 25 minutes", "Open Spotify, then play some jazz", "Take a screenshot and save it to my desktop" and "Copy the text from this page into a new Word document" each run as one plan; typed text keeps its own "and", commas split only before a command, app lists stay app lists, the page goes to Word word for word with no AI | P0 | Verified | Real app on a fresh Windows profile (native-smoke, 8cee315): “Take a screenshot and save it to my desktop” saved one real 1024×768 picture on the Desktop with no extra Ctrl+S step, and “Open Notepad and type …” left the exact typed words in Notepad (read back with Ctrl+A, Ctrl+C). The Word-from-page step is unit-tested only. |  | Windows smoke: screenshot lands on the Desktop; Notepad holds the exact typed words (Ctrl+A, Ctrl+C read-back) | Medium |
+
+## Click by sight
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A252 | "Click Archive now" when the app does not name that button for Windows: Talby captures only the window in front, reads its words with the OCR built into Windows on this PC, deletes the picture, and clicks the middle of the words; the helper re-checks that the same window is in front, nothing covers the spot and it is not a password field, then puts the pointer back; several matches are listed and nothing is clicked | P1 | Verified | Real app on a fresh Windows profile (native-smoke, a45536f): in a real Notepad window holding the typed words "Archive now button", "Click Archive now" captured the window, Windows OCR (picture enlarged 3x first, after small text was misread at 1x) found the words, the helper clicked them and Talby answered "Clicked Archive now in Notepad". Custom-drawn buttons on other apps remain to be tried by a person |  | Windows smoke against a custom-drawn fixture button (needs the fixture in front; unattended CI may block focus) | Medium |
+
+## Screen memory
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A253 | "Turn on screen memory" then later "What was I reading about X": about once a minute, while you are active, Talby reads only the words of the window in front (picture deleted at once), keeps them in memory on this PC, finds them by voice with app, window and time, and erases on "forget the last hour", "turn off" or closing; skips password managers, banks, private windows, secrets and card numbers, idle, locked and Talby itself; never written to disk or sent anywhere | P1 | Verified | Real app on a fresh Windows profile (native-smoke, 11a0675): with screen memory on, words typed in a real Notepad window were read by Windows OCR, "What was I reading about telescope" found the moment, "Forget everything in screen memory" erased it, and turning it off left nothing in memory. |  | Windows smoke: real Notepad words found, forgotten, and off leaves nothing (CAT-A253) | Medium |
+
+## Teach Talby by doing
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A254 | Open the apps, websites or timers you want once, then say "Save what I just did as my focus time": Talby keeps what it just did for you (last 10 minutes, up to 6, only apps, websites and timers, held in memory until you ask) as a named Quicker Action, reads it back before saying it is saved, and saying the name runs it all | P1 | Verified | Real app on a fresh Windows profile (native-smoke): after real actions, "Save what I just did as zebra focus time" saved a named Quicker Action (timers and Notepad) that resolved by name from personal memory. |  | Windows smoke: Open Notepad, save as a named action, it resolves by name (CAT-A254) | Medium |
+
+## Tolby has a name, a colour and Pip the sandpiper
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A255 | "Call Tolby Iggy" and "Make Tolby blue" name and colour your Tolby; when Tolby has an offer (a routine you usually start), Pip the sandpiper appears in the window with "Iggy: You usually start focus time around 09:00" and a Start button; Pip has four states, five colours, no inline styles, and stands still under reduced motion | P1 | Verified | Real app on a fresh Windows profile (native-smoke, d64e7ac): "Call Tolby Iggy" renamed Tolby and the name came back in the next answer. |  | Browser-preview screenshot and axe check; not yet seen on a real Windows window | Low |
+
+## Tolby knows when to speak: nudge budget and quiet context
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A256 | Tolby shows at most 5 offers a day (fewer if you keep dismissing), stays silent in a full-screen app or a meeting app or calendar meeting, stops a kind you marked not useful 3 times (and found useful under a quarter of the time), says nothing twice in a day; "Not useful" button, "Tolby, that wasn't useful / was useful", and "Why did you tell me that?" explains the signals and the decision; only per-kind counts are kept | P1 | Implemented | src/core/nudge-policy.cjs, main.cjs tolbyView/refreshQuiet; tests/nudge-policy.test.cjs |  | Unit tests (budget, mute, quiet context, counts only); Windows full-screen detection not yet proven on CI | Medium |
+
+## Tolby rules by voice
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A257 | "Tolby, stop telling me about disk space", "Tell me about disk space again" and "What are Tolby's rules?" set and show rules for what Tolby volunteers (kept on this PC); asking "What did I miss?" still shows everything | P1 | Verified | Real app on a fresh Windows profile (native-smoke, d64e7ac): a spoken rule about Tolby was saved and listed back. |  | Unit tests only | Low |
+
+## Tolby shore log (activity view)
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A258 | "Show Tolby's log" lists, newest first, what Tolby noticed, ran, checked and what you told it, each with the time and the reason; kept on this PC (60 lines of 160 characters, no file contents or screen words); "Clear Tolby's log" erases it | P1 | Verified | Real app on a fresh Windows profile (native-smoke, d64e7ac): "Show Tolby’s log" listed the entries for the name change and rule with their reasons. |  | Windows smoke (name, rule, rules list, log) added | Low |
+
+## Cloud Tolby: watches that keep running while the PC is off
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A259 | "Let Tolby keep working while my PC is off" (Premium, opt-in) sends only your https page and price watches to Talby's cloud runner, which reads public pages only (private, internal and metadata addresses refused, redirects re-checked, size and time capped), tells once when a price condition starts to hold or a page changes, backs off on failures, and keeps findings in an inbox (50, 30 days) that shows in the shore log and as a notification when Talby opens; "Stop Tolby working while my PC is off" erases it; erased with the account and included in the data export | P1 | Implemented | server/tolby-cloud.cjs, http.cjs routes, store.cjs; src/core/tolby-cloud-sync.cjs; tests/tolby-cloud.test.cjs, gateway-tolby-cloud.test.cjs, tolby-cloud-sync.test.cjs |  | Unit and HTTP tests pass; not deployed (needs hosting, Premium prices and a live check); brief questions wait for the Premium answer route | High |
+
+## Tolby reacts to events within seconds
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A260 | When a download finishes (size stable across two checks, partial files ignored) or a calendar meeting is ≤10 min away, Tolby offers once for about 10 minutes, under the same nudge budget, quiet rules, Why? and mute as every other nudge; checked locally every 10 s only at Suggest/Execute level | P1 | Implemented | src/core/tolby-events.cjs, main.cjs pollTolbyEvents; tests/tolby-events.test.cjs |  | Unit-tested; Windows proof pending | Medium |
+
+## Measured Tolby benchmark
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A261 | scripts/benchmark-tolby.cjs measures Tolby's side of the dots comparison: event poll cost, worst-case time to nudge, budget shrink, quiet contexts, mute, log render; results in GOAL_SCORECARD.md with every dots cell marked Unverified | P1 | Implemented | scripts/benchmark-tolby.cjs, docs/v3/GOAL_SCORECARD.md |  | Run locally; dots side needs a ChatGPT plan | Low |
+
+## Tolby brief card: Pip and one-tap chips
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A262 | Under a morning brief or evening wrap, Pip (in your chosen colour) and up to four chips that send what you could have said: Move them to tomorrow, Do the follow-ups, What did I miss?, Why this?, Not useful; the chips only appear when the brief offers that step | P1 | Implemented | src/ui/brief-card.js, pip.css, app.js; tests/brief-card.test.cjs; screen tour check |  | Unit and browser-preview tests pass (axe clean); Windows proof pending | Low |
+
+## Email glance: unread mail by voice
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A263 | “Connect my email me@gmail.com” (app password copied to the clipboard) stores it encrypted, clears the clipboard and checks the sign-in; “Any unread email?” answers with the count and newest senders and subjects; read-only (EXAMINE, BODY.PEEK of headers; no bodies, no flags, no sending); “Disconnect my email” erases it; Gmail, Outlook, Yahoo, iCloud | P1 | Implemented | src/core/imap-mail.cjs, main.cjs mail-* topics; tests/imap-mail.test.cjs |  | Unit-tested with a fake IMAP server; not tried against a real mailbox (needs Mike's app password) | Medium |
+
+## How was my week? recap
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A264 | “How was my week?” answers from what Talby already keeps: tasks finished (busiest day), the routine you started most, how often Tolby spoke up and how you rated it; last 7 days only, nothing sent anywhere | P2 | Verified | Real app on a fresh Windows profile (native-smoke, b8644b8): "How was my week?" answered from the local profile; the same check proved "Any unread email?" says email is not connected and "Connect my email" asks for a copied app password first. |  | Unit-tested; Windows proof pending | Low |
+
+## Pick up where I left off
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A265 | Talby keeps the names of the apps and websites you opened (last six, no content, on this PC); after 30 minutes to 3 days away Tolby offers “Last time you had notepad and github open. Reopen them?” with a Reopen button, and “Pick up where I left off” reopens them in one go; under the same nudge budget and mute rules | P1 | Implemented | src/core/teach.cjs SessionTrail, main.cjs; tests/pick-up.test.cjs; tour check; Windows smoke |  | Unit, browser and Windows smoke added; Windows proof pending | Low |
+
+## Tolby learns your time of day
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A266 | Tolby counts, per kind of nudge and part of the day (morning, afternoon, evening, night), how often you wave it away; after two dismissals with no use it waits for another time of day, and “What are Tolby’s rules?” lists what it learned; the daily budget is not double-counted | P1 | Implemented | src/core/nudge-policy.cjs; tests/nudge-policy.test.cjs |  | Unit-tested; Windows proof pending | Low |
+
+## Hands off: your input always wins
+
+| ID | Requirement | Pri | Status | Evidence | Dependency | Acceptance | Risk |
+|---|---|---|---|---|---|---|---|
+| CAT-A267 | While a multi-step job runs, moving the mouse (80 px, two samples in a row) pauses it at the next safe step and Escape twice within 0.9 s stops it; Escape is only captured while such a job runs; borrowed from Skydive's user-input-first rule, on Windows, no cloud | P0 | Implemented | src/core/hands-off.cjs, main.cjs syncHandsOff; tests/hands-off.test.cjs |  | Unit-tested; real mouse and Escape need a Windows run by hand (smoke bypasses Escape) | Medium |

@@ -44,13 +44,25 @@ function updateWelcomePreferences(onboarding){
 }
 // Every line on the opening screen comes from next.moments (src/core/personal-context.cjs): what is
 // true about this person on this PC right now, or nothing. No stock openers, no "Type your message".
+const DISCOVER=[
+  {say:'What’s the latest on OpenAI?',result:'Headlines from several outlets, with a ✓ when they agree.'},
+  {say:'Read my screen',result:'The words in the window in front, read on this PC.'},
+  {say:'What files changed today?',result:'Your connected folders, newest first.'},
+  {say:'Remind me tomorrow to call mom',result:'Rings at 9 AM unless you say another time.'},
+  {say:'Open the Start menu',result:'One Windows key press, no mouse.'},
+  {say:'Clean up my downloads',result:'A preview first. Nothing moves until you say go ahead.'},
+  {say:'Split my screen between Chrome and Notepad',result:'Both windows move, and Windows confirms where.'}];
 function renderOwnSays(says,starters){
   const list=document.querySelector('.welcome-says'),title=$('welcome-say-title');if(!list)return;
   const mine=Array.isArray(says)&&says.length>=2,own=mine?says:Array.isArray(starters)&&starters.length>=2?starters:null,key=own?JSON.stringify(own.map(x=>[x.say,x.result])):'defaults';
   if(list.dataset.says===key)return;
   if(!list.dataset.defaults)list.dataset.defaults=list.innerHTML;
   list.dataset.says=key;setText(title,mine?'Your usual':'Try saying');
-  if(!own){list.innerHTML=list.dataset.defaults;}
+  if(!own){list.innerHTML=list.dataset.defaults;
+    // The third line rotates daily through things people rarely find on their own, so the opening screen keeps teaching.
+    const third=list.querySelectorAll('.welcome-say')[2];
+    if(third){const day=Math.floor(Date.now()/864e5),pick=DISCOVER[day%DISCOVER.length];
+      third.dataset.say=pick.say;third.querySelector('.welcome-say-words').textContent=`“${pick.say}”`;third.querySelector('.welcome-say-result').textContent=pick.result;}}
   else list.replaceChildren(...own.map(item=>{
     const li=document.createElement('li'),button=document.createElement('button'),words=document.createElement('span'),result=document.createElement('span');
     button.type='button';button.className='welcome-say';button.dataset.say=item.say;button.title=item.why||'';
@@ -143,9 +155,73 @@ function updateMessageRow(row,message){
   let changed=false;
   if(row.value!==message.text||row.status!==message.status){
     row.value=message.text;row.status=message.status;
-    const shown=message.text+(message.status==='interrupted'?' [Response interrupted]':'');if(window.TalbyRich&&message.role==='assistant')window.TalbyRich.render(row.text,shown);else setText(row.text,shown);
+    const shown=message.text+(message.status==='interrupted'?' [Response interrupted]':'');if(message.role==='assistant'&&message.status!=='streaming'&&window.TalbyShoreLog?.isLog(message.text)&&window.TalbyShoreLog.render(row.text,message.text,state?.tolby?.tone))row.text.dataset.shoreLog='1';else if(message.role==='assistant'&&message.status!=='streaming'&&window.TalbyShoreLog?.isRules(message.text)&&window.TalbyShoreLog.renderRules(row.text,message.text,state?.tolby?.tone,send))row.text.dataset.shoreLog='1';else if(window.TalbyRich&&message.role==='assistant')window.TalbyRich.render(row.text,shown);else setText(row.text,shown);
     row.text.setAttribute('aria-live',message.status==='streaming'?'off':'polite');
     changed=true;
+  }
+  // Tolby brief: Pip and one-tap chips below the words (they only send what you could have said).
+  if(message.role==='assistant'&&message.status!=='streaming'&&window.TalbyBriefCard?.isBrief(message.text)&&!row.briefCard){
+    const card=document.createElement('div');card.className='brief-card';card.dataset.tone=state?.tolby?.tone||'sand';card.setAttribute('role','group');card.setAttribute('aria-label',window.TalbyBriefCard.cardLabel?window.TalbyBriefCard.cardLabel(message.text):'Quick replies');
+    if(window.TalbyPip){const span=document.createElement('span');span.setAttribute('aria-hidden','true');span.innerHTML=window.TalbyPip.svg(window.TalbyBriefCard.isDone(message.text)?'done':window.TalbyBriefCard.isQuietOffer(message.text)?'sleep':window.TalbyBriefCard.isHeld(message.text)?'sleep':window.TalbyBriefCard.isList(message.text)?'scan':window.TalbyBriefCard.isRecap(message.text)?'found':window.TalbyBriefCard.isEvening(message.text)?'sleep':'found',state?.tolby?.tone||'sand');card.append(span);}
+    for(const chip of window.TalbyBriefCard.chipsFor(message.text)){const b=document.createElement('button');b.type='button';b.className='brief-chip';b.textContent=chip.label;if(chip.icon)b.dataset.icon=chip.icon;if(chip.quiet)b.dataset.quiet='1';b.onclick=()=>{card.classList.remove('pip-hop');void card.offsetWidth;card.classList.add('pip-hop');send(chip.say);};card.append(b);}
+    row.text.after(card);row.briefCard=card;changed=true;
+  }
+  // Receipts: the same words, shown as a timeline with a proof chip per action.
+  if(message.role==='assistant'&&message.status!=='streaming'&&!row.receiptsCard&&window.TalbyReceipts?.isReceipts(message.text)){
+    const list=window.TalbyReceipts.rows(message.text);
+    if(list.length){
+      const card=document.createElement('div');card.className='receipts-card';card.setAttribute('role','list');card.setAttribute('aria-hidden','true');
+      list.forEach((r,i)=>{const line=document.createElement('div');line.className='rc-row';line.setAttribute('role','listitem');line.style.setProperty('--i',i);
+        const t=document.createElement('span');t.className='rc-time';t.textContent=r.time;
+        const n=document.createElement('span');n.className='rc-name';n.textContent=r.name;if(r.took){const s=document.createElement('small');s.textContent='took '+r.took;n.append(s);}
+        const c=document.createElement('span');c.className='rc-chip';c.dataset.ok=r.good?'1':'0';c.textContent=r.proof?r.outcome+' · '+r.proof:r.outcome;
+        line.append(t,n,c);card.append(line);});
+      const foot=document.createElement('div');foot.className='rc-foot';foot.textContent='Kept on this PC only, with no names or file paths. Say “Undo that” to reverse the newest change.';card.append(foot);
+      row.text.after(card);row.text.classList.add('sr-only');row.receiptsCard=card;changed=true;
+    }
+  }
+  // Rehearse: the plan as numbered steps with a Go ahead button; nothing has run.
+  if(message.role==='assistant'&&message.status!=='streaming'&&!row.rehearseCard&&window.TalbyReceipts?.isRehearsal(message.text)){
+    const steps=window.TalbyReceipts.rehearsalSteps(message.text);
+    if(steps.length){
+      const card=document.createElement('div');card.className='rehearse-card';
+      const tag=document.createElement('div');tag.className='rh-tag';tag.textContent='Rehearsal · nothing has run';card.append(tag);
+      steps.forEach((st,i)=>{const line=document.createElement('div');line.className='rh-step';line.style.setProperty('--i',i);
+        const n=document.createElement('span');n.className='rh-n';n.textContent=st.n;n.setAttribute('aria-hidden','true');
+        const w=document.createElement('span');w.className='rh-what';w.textContent=st.op+': '+st.what;const sm=document.createElement('small');sm.textContent='Touches '+st.touches+' · '+st.undo;w.append(sm);
+        line.append(n,w);card.append(line);});
+      const go=document.createElement('div');go.className='rh-go';const b=document.createElement('button');b.type='button';b.textContent='Go ahead';b.onclick=()=>{send('Go ahead');};go.append(b);card.append(go);
+      row.text.after(card);row.rehearseCard=card;changed=true;
+    }
+  }
+  // Ask the screen: say plainly what was read and that the picture is gone.
+  if(message.role==='assistant'&&message.status!=='streaming'&&!row.readChip&&window.TalbyReceipts?.readChip(message.text)){
+    const info=window.TalbyReceipts.readChip(message.text),chip=document.createElement('div');chip.className='read-chip';
+    chip.innerHTML='<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2.5 16 5v4.5c0 3.7-2.4 6.3-6 8-3.6-1.7-6-4.3-6-8V5z"/><path d="m7.2 10 2 2 3.6-4"/></svg>';
+    chip.append(document.createTextNode('Read '+info.words+' words from '+info.app+' on this PC · picture deleted'));
+    row.text.after(chip);row.readChip=chip;changed=true;
+  }
+  // A refusal that names the closest working commands gets them as one-tap chips.
+  if(message.role==='assistant'&&message.status!=='streaming'&&!row.tryCard&&window.TalbyBriefCard?.tryChips(message.text).length){
+    const card=document.createElement('div');card.className='brief-card try-card';card.setAttribute('role','group');card.setAttribute('aria-label','Try instead');
+    const lead=document.createElement('span');lead.className='try-lead';lead.textContent='Try instead';card.append(lead);
+    for(const chip of window.TalbyBriefCard.tryChips(message.text)){const b=document.createElement('button');b.type='button';b.className='brief-chip';b.textContent=chip.label;b.onclick=()=>{send(chip.say);};card.append(b);}
+    row.text.after(card);row.tryCard=card;changed=true;
+  }
+  // Unread-email answer: one-tap “Reply to X later” reminders.
+  if(message.role==='assistant'&&message.status!=='streaming'&&!row.mailCard&&window.TalbyBriefCard?.mailChips(message.text).length){
+    const card=document.createElement('div');card.className='brief-card try-card';card.dataset.tone=state?.tolby?.tone||'sand';card.setAttribute('role','group');card.setAttribute('aria-label','Reply later');
+    const lead=document.createElement('span');lead.className='try-lead';lead.textContent='Reply later';card.append(lead);
+    for(const chip of window.TalbyBriefCard.mailChips(message.text)){const b=document.createElement('button');b.type='button';b.className='brief-chip';b.dataset.icon='mail';b.textContent=chip.label;b.onclick=()=>send(chip.say);card.append(b);}
+    row.text.after(card);row.mailCard=card;changed=true;
+  }
+  // A saved workspace shows its apps as small tags and starts with one tap.
+  if(message.role==='assistant'&&message.status!=='streaming'&&!row.wsCard&&window.TalbyBriefCard?.workspace?.(message.text)){
+    const ws=window.TalbyBriefCard.workspace(message.text);
+    const card=document.createElement('div');card.className='brief-card workspace-card';card.setAttribute('role','group');card.setAttribute('aria-label','Workspace '+ws.name);
+    const tags=document.createElement('span');tags.className='ws-apps';for(const name of ws.apps){const t=document.createElement('span');t.className='ws-app';t.textContent=name;tags.append(t);}
+    const go=document.createElement('button');go.type='button';go.className='brief-chip';go.textContent='Start '+ws.name;go.onclick=()=>{send('Start '+ws.name);};
+    card.append(tags,go);row.text.after(card);row.wsCard=card;changed=true;
   }
   if(row.kind!==message.kind){row.kind=message.kind;row.article.classList.toggle('error',message.kind==='error');}
   // Answer-first: a quick answer's figure, large, above its sentence (decorative; the sentence is read out).
@@ -255,7 +331,7 @@ function render(next){
     for(const id of drafts.keys())if(!activeChats.has(id))drafts.delete(id);
     lastCommand='';
   }
-  state=next;
+  state=next;renderNotice();
   window.TalbyPresentation.apply(next.settings);
   document.documentElement.dataset.motion=next.settings.reduceMotion?'reduce':'system';
   window.TalbyMotion?.setReduced(next.settings.reduceMotion===true||next.settings.mascot==='still');
@@ -499,6 +575,7 @@ function organizeSettings(){
     ['Motion',field('motion-mode'),true],
     ['More settings',form.querySelector('.dialog-actions'),true]
   ].filter(([,node])=>node);
+  const chips=new Map();
   const nav=document.createElement('nav');nav.className='settings-map';nav.setAttribute('aria-label','Settings sections');
   sections.forEach(([title,node,needsHeading],index)=>{
     let heading=node.querySelector?.('h3');
@@ -507,9 +584,22 @@ function organizeSettings(){
     heading.id=heading.id||'settings-section-'+index;heading.tabIndex=-1;
     const link=document.createElement('button');link.type='button';link.textContent=title;
     link.onclick=()=>{for(const other of nav.children)other.removeAttribute('aria-current');link.setAttribute('aria-current','true');heading.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches||document.documentElement.dataset.motion==='reduce'?'auto':'smooth'});heading.focus({preventScroll:true});};
-    nav.append(link);
+    nav.append(link);chips.set(heading,link);
   });
   nav.firstElementChild?.setAttribute('aria-current','true');
+  // Scroll-spy: the chip for the section you are reading lights up on its own.
+  const scroller=form.closest('dialog,#modal')||form.parentElement;
+  if(typeof IntersectionObserver==='function'&&scroller){
+    const headings=[...chips.keys()];
+    const spy=new IntersectionObserver(entries=>{
+      const hit=entries.filter(entry=>entry.isIntersecting).sort((a,b)=>a.boundingClientRect.top-b.boundingClientRect.top)[0];
+      if(!hit)return;const chip=chips.get(hit.target);
+      if(!chip||chip.getAttribute('aria-current')==='true')return;
+      for(const other of nav.children)other.removeAttribute('aria-current');
+      chip.setAttribute('aria-current','true');chip.scrollIntoView?.({inline:'nearest',block:'nearest'});
+    },{root:scroller,rootMargin:'0px 0px -70% 0px',threshold:0});
+    headings.forEach(h=>spy.observe(h));
+  }
   const intro=form.parentElement.querySelector('.dialog-copy');(intro||form).before(nav);
 }
 // Steps the welcome down until it fits the conversation area, measured, not guessed:
@@ -521,6 +611,9 @@ function fitWelcome(){
   for(let level=1;level<=7&&thread.scrollHeight>thread.clientHeight+1;level++)thread.dataset.fit=String(level);
 }
 if(typeof ResizeObserver==='function'){let fitFrame=0;new ResizeObserver(()=>{cancelAnimationFrame(fitFrame);fitFrame=requestAnimationFrame(fitWelcome);}).observe(document.getElementById('thread'));}
+// A timer or action card slides in under the conversation and shrinks it: if you were reading the latest message, keep it in view.
+if(typeof ResizeObserver==='function'){let lastHeight=0;new ResizeObserver(()=>{const el=document.getElementById('thread');if(!el)return;const height=el.clientHeight,shrank=lastHeight-height;lastHeight=height;
+  if(shrank>0&&el.scrollHeight-el.scrollTop-height-shrank<=80)el.scrollTop=el.scrollHeight;}).observe(document.getElementById('thread'));}
 if(typeof ResizeObserver==='function'&&document.getElementById('welcome')){let fitFrame=0;new ResizeObserver(()=>{cancelAnimationFrame(fitFrame);fitFrame=requestAnimationFrame(fitWelcome);}).observe(document.getElementById('welcome'));}
 function shortcutKeys(){return state.native&&/^Ctrl \+ /.test(state.shortcut||'')?state.shortcut:'';}
 function settingsModal(){
@@ -825,12 +918,27 @@ function openIntelligence(){
   openModal('Intelligence',`<p class="intelligence-now" data-place="${now.place}"><span class="place-dot" aria-hidden="true"></span><span>${escapeHTML(now.text)}</span></p>${routeModePanel(a)}<p id="intelligence-error" class="inline-error" role="alert"></p><section class="usage-panel intelligence-usage-panel" aria-labelledby="usage-title"><h3 id="usage-title">Usage</h3><div id="intelligence-usage" aria-live="polite"><p class="usage-empty state-line" aria-busy="true">Loading usage…</p></div></section>${speedPanel()}${freePanel()}${enginePanel()}<details class="model-details"><summary>Cloud models Talby can use</summary>${list}</details>`);
   bindRouteMode($('intelligence-error'));bindFree();bindEngine();renderUsage();renderSpeed();
 }
+// The Premium offer to show: yearly first when Stripe offers it (the lower
+// monthly figure, with the full yearly amount stated beside it), in the
+// person's currency when the price carries it (USD for US locales).
+function premiumOffer(catalog,chosen){
+  if(!catalog?.available||!Number.isSafeInteger(catalog.amount))return null;
+  const yearRaw=catalog.offers?.year||(catalog.yearly?{amount:catalog.yearly.amount,currency:catalog.yearly.currency,tax:catalog.tax}:null);
+  const region=(navigator.language||'').split('-')[1]||'';
+  const pickIn=o=>{const usd=o.prices?.usd;return region==='US'&&usd?{amount:usd.amount,currency:'usd',tax:usd.tax}:{amount:o.amount,currency:o.currency,tax:o.tax||catalog.tax};};
+  const interval=yearRaw&&chosen!=='month'?'year':'month';
+  const base=pickIn(interval==='year'?yearRaw:(catalog.offers?.month||catalog));
+  const money=v=>new Intl.NumberFormat(undefined,{style:'currency',currency:base.currency}).format(v/100);
+  const saving=Number(catalog.yearlySavingPercent)||(yearRaw?Math.round(100*(1-yearRaw.amount/(12*catalog.amount))):0);
+  return {interval,hasYearly:!!yearRaw,saving,price:money(base.amount),perMonth:money(interval==='year'?Math.floor(base.amount/12):base.amount),tax:base.tax};
+}
 function account(){
   const a=state.account||{},u=a.usage;
   const testBilling=a.catalog?.test===true;
   const localDate=value=>new Date(value).toLocaleString([],{dateStyle:'medium',timeStyle:'short'});
   const count=value=>value.toLocaleString();
-  const price=a.catalog?.available?new Intl.NumberFormat(undefined,{style:'currency',currency:a.catalog.currency}).format(a.catalog.amount/100):null;
+  const offer=premiumOffer(a.catalog,state.billingInterval);
+  const price=offer?offer.price:null;
   const free=a.plans?.free,premium=a.plans?.premium;
   const localPanel=`<section class="usage-panel account-local-ai" aria-labelledby="local-ai-title">
     <h3 id="local-ai-title">On-device AI</h3>
@@ -851,15 +959,20 @@ function account(){
     const summary=a.signedIn?`<div class="account-summary"><span>${escapeHTML(a.email||'Your Talby account')}</span><b>${escapeHTML(u?.name||'Talby Free')}</b></div>`:'';
     const freeCloud=free?.cloudAvailable?`<li>Up to ${count(free.dailyRequests)} sponsored cloud requests per day, while shared capacity lasts</li>`:'';
     const premiumLimits=premium&&premium.cloudAvailable?`<li>Up to ${count(premium.periodRequests)} cloud requests per billing month and ${count(premium.dailyRequests)} per day</li>`:'';
-    const premiumPrice=price?`${escapeHTML(price)}<small> / month</small>`:a.signedIn?'Currently unavailable':'See price after sign-in';
-    const terms=price?`<p class="plan-fineprint">Renews monthly. ${escapeHTML(a.catalog.tax||'Taxes shown at checkout.')} ${testBilling?'Cancel at the end of the billing period.':'Cancel from your account. No automatic overage charges.'}</p>`:'';
+    const premiumPrice=price?`${escapeHTML(offer.perMonth)}<small> / month</small>`:a.signedIn?'Currently unavailable':'See price after sign-in';
+    const intervalPick=offer?.hasYearly?`<div class="plan-interval" role="radiogroup" aria-label="Billing period">
+        <button type="button" role="radio" class="plan-interval-option" data-interval="year" aria-checked="${offer.interval==='year'}">Yearly <span class="plan-save">Save ${offer.saving}%</span></button>
+        <button type="button" role="radio" class="plan-interval-option" data-interval="month" aria-checked="${offer.interval==='month'}">Monthly</button>
+      </div>`:'';
+    const billed=offer?(offer.interval==='year'?`${escapeHTML(offer.price)} billed once a year. Renews yearly.`:'Renews monthly.'):'';
+    const terms=price?`<p class="plan-fineprint">${billed} ${escapeHTML(offer.tax||'Taxes shown at checkout.')} ${testBilling?'Cancel at the end of the billing period.':'Cancel anytime from your account. No overage charges, ever.'}</p>`:'';
     const premiumDetails=testBilling
       ?'<li>Try hosted Checkout and verify the subscription here</li><li>Manage test payments and cancellation</li>'
-      :`<li>Everything in Free</li><li>Cloud AI for longer questions and answers</li>${premiumLimits}`;
+      :`<li>Everything in Free</li><li>Tolby, your scheduled agent: a morning brief, an evening wrap and watches on what matters</li><li>Cloud AI included, paid by Talby: no sign-in or keys</li><li>Deeper answers and research when you ask for them</li>${premiumLimits}`;
     const plans=`<div class="plan-grid">
       <article class="plan-card">${testBilling?'':'<span class="eyebrow">ON YOUR PC</span>'}<h3>Talby Free</h3><p class="plan-price">Free</p>
-        <ul><li>Local voice, timers and quick actions</li><li>On-device AI without sign-in</li>${freeCloud}</ul></article>
-      <article class="plan-card premium">${testBilling?'':'<span class="eyebrow">MORE ROOM TO THINK</span>'}<h3>${testBilling?'Talby Premium test':'Talby Premium'}</h3><p class="plan-price">${premiumPrice}</p>
+        <ul><li>Local voice, timers and quick actions</li><li>On-device AI without sign-in</li><li>Tolby’s “What did I miss?” whenever you ask</li>${freeCloud}</ul></article>
+      <article class="plan-card premium">${testBilling?'':'<span class="eyebrow">TOLBY + CLOUD AI INCLUDED</span>'}<h3>${testBilling?'Talby Premium test':'Talby Premium'}</h3><p class="plan-price">${premiumPrice}</p>${intervalPick}
         <ul>${premiumDetails}</ul>${terms}</article>
       </div>`;
     const usage=u&&a.plans?.[u.plan]?.cloudAvailable!==false?`<div class="usage-panel"><b>${count(u.remaining)} of ${count(u.limit)} cloud requests left</b>
@@ -882,12 +995,19 @@ function account(){
   renderAccountDownload(state);
   const panelError=$('account-error');
   bindRouteMode(panelError);
-  for(const [id,action] of [['install-local','install-local'],['pause-local','pause-local'],['signin','signin'],['signout','signout'],['refresh-account','refresh'],['upgrade-plan','checkout'],['manage-plan','manage'],['export-account','export'],['delete-account','delete']]){
+  const pickInterval=value=>{state.billingInterval=value;account();document.querySelector(`.plan-interval-option[data-interval="${value}"]`)?.focus();};
+  for(const option of document.querySelectorAll('.plan-interval-option')){
+    option.tabIndex=option.getAttribute('aria-checked')==='true'?0:-1;
+    option.onclick=()=>pickInterval(option.dataset.interval);
+    // Radio-group keys: arrows move the choice, as screen-reader users expect.
+    option.onkeydown=event=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)){event.preventDefault();pickInterval(option.dataset.interval==='year'?'month':'year');}};
+  }
+  for(const [id,action] of [['install-local','install-local'],['pause-local','pause-local'],['signin','signin'],['signout','signout'],['refresh-account','refresh'],['upgrade-plan',premiumOffer(state.account?.catalog,state.billingInterval)?.interval==='year'?'checkout-year':'checkout'],['manage-plan','manage'],['export-account','export'],['delete-account','delete']]){
     const button=$(id);if(!button)continue;
     button.onclick=async()=>{
       if(button.disabled)return;
       const downloadAction=action==='install-local'||action==='pause-local';
-      const openingBilling=action==='checkout'||action==='manage';
+      const openingBilling=action==='checkout'||action==='checkout-year'||action==='manage';
       const label=button.textContent;
       if(!downloadAction)button.disabled=true;
       if(openingBilling)button.textContent='Opening Stripe…';
@@ -907,7 +1027,10 @@ function account(){
   }
 }
 function quickActions(){openModal('Quick actions',`<p class="dialog-copy">These commands work locally in the Windows app, without an AI account.</p><div class="action-grid">${[['timer','Focus for 25 minutes','Set a timer for 25 minutes'],['timer','Take a 5-minute break','Set a timer for 5 minutes'],['grid','Open Calculator','Open calculator'],['file','Open Notepad','Open notepad'],['compass','Open YouTube','Open YouTube'],['compass','Open Spotify','Open Spotify']].map(([i,label,command])=>`<button class="action-tile" data-command="${command}">${icon(i)}<span class="action-tile-text"><b>${label}</b>${command.toLowerCase()===label.toLowerCase()?'':`<small>“${command}”</small>`}</span></button>`).join('')}</div>`);wireCommands(modal);}
-function explore(){openModal('Commands',`<p class="dialog-copy">${shortcutKeys()?`Press ${escapeHTML(shortcutKeys())} or say`:'Say'} “Hey Talby”, then your request. These are the actions Talby supports in this build.</p>${(state.moments?.says||[]).length?`<h3 class="dialog-subhead">Your usual</h3><ul class="dialog-list">${state.moments.says.map(x=>`<li><strong>“${escapeHTML(x.say)}”</strong><br><span class="dialog-copy">${escapeHTML(x.result)}</span></li>`).join('')}</ul><h3 class="dialog-subhead">Everything Talby can do</h3>`:''}<ul class="dialog-list">${(state.capabilities||[]).map(c=>`<li><strong>${escapeHTML(c.title)}</strong><br>“${escapeHTML(c.example)}”<br><span class="dialog-copy">${escapeHTML(c.permission)}</span></li>`).join('')}</ul><p class="dialog-copy">On-device AI answers short questions without sign-in. Browser searches open results; they do not read them. Arbitrary desktop control and synchronized calendars are not connected.</p><div class="dialog-actions"><button class="primary-button" id="explore-try">Try a command</button></div>`);$('explore-try').onclick=()=>{closeModal();$('command').focus();};}
+function explore(){openModal('Commands',`<p class="dialog-copy">${shortcutKeys()?`Press ${escapeHTML(shortcutKeys())} or say`:'Say'} “Hey Talby”, then your request. These are the actions Talby supports in this build.</p>${(state.moments?.says||[]).length?`<h3 class="dialog-subhead">Your usual</h3><ul class="dialog-list">${state.moments.says.map(x=>`<li><strong>“${escapeHTML(x.say)}”</strong><br><span class="dialog-copy">${escapeHTML(x.result)}</span></li>`).join('')}</ul><h3 class="dialog-subhead">Everything Talby can do</h3>`:''}<input id="explore-filter" class="explore-filter" type="search" placeholder="Search what Talby can do" aria-label="Search commands" autocomplete="off"><ul class="dialog-list explore-list" id="explore-list">${(state.capabilities||[]).map(c=>`<li data-q="${escapeHTML((c.title+' '+c.example).toLowerCase())}"><button type="button" class="explore-item" data-say="${escapeHTML(c.example)}"><strong>${escapeHTML(c.title)}</strong><span class="explore-say">“${escapeHTML(c.example)}”</span><span class="dialog-copy">${escapeHTML(c.permission)}</span><span class="explore-go" aria-hidden="true">Try ↵</span></button></li>`).join('')}</ul><p class="dialog-copy">On-device AI answers short questions without sign-in. Browser searches open results; they do not read them. Arbitrary desktop control and synchronized calendars are not connected.</p><div class="dialog-actions"><button class="primary-button" id="explore-try">Try a command</button></div>`);$('explore-try').onclick=()=>{closeModal();$('command').focus();};
+  const exFilter=$('explore-filter');exFilter.oninput=()=>{const q=exFilter.value.trim().toLowerCase();for(const li of document.querySelectorAll('#explore-list li'))li.hidden=!!q&&!li.dataset.q.includes(q);const vis=[...document.querySelectorAll('#explore-list li')].filter(li=>!li.hidden);for(const li of document.querySelectorAll('#explore-list li'))li.classList.toggle('explore-first',li===vis[0]);};exFilter.oninput();
+  exFilter.onkeydown=e=>{if(e.key==='Enter'){const first=document.querySelector('#explore-list li:not([hidden]) .explore-item');if(first){e.preventDefault();first.click();}}};exFilter.focus({preventScroll:true});
+  for(const b of document.querySelectorAll('.explore-item'))b.onclick=()=>{closeModal();stageCommand(b.dataset.say);};}
 const chatTitle=chat=>chat.title?.trim()||'Untitled conversation';
 const searchKey=text=>text.normalize('NFD').replace(/\p{M}/gu,'').trim().replace(/\s+/g,' ').toLowerCase();
 async function navigateChat(id,origin){
@@ -1318,10 +1441,22 @@ function renderNotice(){
   let text='',action=null,tone='';
   if(bootFailed){text='Talby’s window can’t reach the app running in the background.';action=['Try again',boot];tone='error';}
   else if(!navigator.onLine){text='You’re offline. Timers, windows, files, voice and on-device AI still work.';tone='offline';}
-  notice.hidden=!text;notice.dataset.tone=tone;setText($('app-notice-text'),text);
+  else if(state?.tolby?.offer&&window.TalbyPip&&!(tolbySnoozed.get(state.tolby.offer.text)>Date.now())){const o=state.tolby.offer;text=(state.tolby.name||'Tolby')+': '+o.text;action=o.say?[o.say==='Pick up where I left off'?'Reopen':/^Open https:\/\//.test(o.say)?'Join':/settings$/i.test(o.say)?'Open':'Start',()=>window.talby.command(o.say)]:null;tone='tolby';}
+  else if(state?.tolby?.quietUntil>Date.now()&&window.TalbyPip){const d=new Date(state.tolby.quietUntil);text=(state.tolby.name||'Tolby')+' is quiet until '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+'. Nothing is lost; “What did I miss?” still shows everything.';action=['Talk again',()=>window.talby.command((state.tolby.name||'Tolby')+', you can talk again')];tone='tolby-quiet';}
+  else if(state?.tolby?.focusUntil>Date.now()&&window.TalbyPip){const d=new Date(state.tolby.focusUntil);text='Focus session until '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+'. '+(state.tolby.name||'Tolby')+' is holding its nudges and will say so afterwards if anything mattered.';tone='tolby-quiet';}
+  else if(state?.screenMemory?.on){const n=state.screenMemory.count;text='Screen memory is on: '+n+(n===1?' moment':' moments')+', kept in memory only.';action=['Turn off',()=>window.talby.command('Turn off screen memory')];tone='privacy';}
+  notice.hidden=!text;notice.dataset.tone=tone;if(tone==='tolby'||tone==='tolby-quiet')notice.dataset.pip=state.tolby.tone||'sand';else delete notice.dataset.pip;setText($('app-notice-text'),text);
+  // Pip, Tolby's sandpiper, stands in for the dot while Tolby has something to say.
+  let pip=$('app-notice-pip');
+  if((tone==='tolby'||tone==='tolby-quiet')&&window.TalbyPip){const pstate=tone==='tolby-quiet'?'sleep':'found',pkey=pstate+':'+state.tolby.tone;if(!pip){pip=document.createElement('span');pip.id='app-notice-pip';pip.setAttribute('aria-hidden','true');notice.insertBefore(pip,notice.firstChild);}if(pip.dataset.key!==pkey){pip.dataset.key=pkey;pip.dataset.tone=state.tolby.tone;pip.innerHTML=window.TalbyPip.svg(pstate,state.tolby.tone);}}
+  else if(pip)pip.remove();
   const button=$('app-notice-action');button.hidden=!action;
   if(action){setText(button,action[0]);button.onclick=action[1];}
+  // “In 1 hour”: this offer steps aside (nothing is dismissed or learned) and comes back if it still applies.
+  const later=$('app-notice-later');if(later){later.hidden=tone!=='tolby';if(tone==='tolby'){const key=state.tolby.offer.text;later.onclick=()=>{tolbySnoozed.set(key,Date.now()+3600000);setTimeout(renderNotice,3600000+500);renderNotice();};}}
+  const second=$('app-notice-secondary');if(second){second.hidden=tone!=='tolby';if(tone==='tolby'){setText(second,'Not useful');second.onclick=()=>window.talby.command('Tolby, that wasn’t useful');}}
 }
+const tolbySnoozed=new Map();
 async function boot(){
   bootFailed=false;renderNotice();
   if(!state){setText($('status-text'),'Starting Talby…');setText(document.querySelector('.history-loading'),'Loading conversations…');}

@@ -30,7 +30,7 @@ class BillingPreview {
     catch{throw new Error('The local Stripe test service returned an unreadable response.');}
   }
 
-  async call(endpoint,access){
+  async call(endpoint,access,body={}){
     if(!this.enabled||!access)throw new Error('Open the local billing preview and sign in with Google first.');
     const challenge=randomBytes(32).toString('hex');
     const proof=await this.request('proof?challenge='+challenge,{method:'GET'},1000);
@@ -42,7 +42,7 @@ class BillingPreview {
     }
     const headers={Authorization:'Bearer '+access,'X-Talby-Preview-Key':this.key};
     if(endpoint==='account')return this.request(endpoint,{method:'GET',headers},5000);
-    return this.request(endpoint,{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:'{}'},20000);
+    return this.request(endpoint,{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(body)},20000);
   }
 
   async account(access){
@@ -54,14 +54,15 @@ class BillingPreview {
     const paid=usage?.plan==='premium';
     return {
       catalog:{available:true,test:true,amount:catalog.amount,currency:catalog.currency,interval:'month',
-        tax:catalog.tax==='Tax included.'?'Tax included.':'Taxes shown at checkout.'},
+        tax:catalog.tax==='Tax included.'?'Tax included.':'Taxes shown at checkout.',
+        ...(catalog.offers?.year&&Number.isSafeInteger(catalog.offers.year.amount)?{yearly:{amount:catalog.offers.year.amount,currency:catalog.offers.year.currency},yearlySavingPercent:Number(catalog.yearlySavingPercent)||0}:{})},
       usage:{plan:paid?'premium':'free',name:paid?'Talby Premium test':'Talby Free'}
     };
   }
 
-  async hostedPage(endpoint,access){
+  async hostedPage(endpoint,access,{interval='month'}={}){
     if(endpoint!=='checkout'&&endpoint!=='portal')throw new Error('Choose a Stripe test action.');
-    const {url}=await this.call(endpoint,access);
+    const {url}=await this.call(endpoint,access,endpoint==='checkout'?{interval:interval==='year'?'year':'month'}:{});
     let page;
     try{page=new URL(url);}catch{}
     const expectedHost=endpoint==='checkout'?'checkout.stripe.com':'billing.stripe.com';

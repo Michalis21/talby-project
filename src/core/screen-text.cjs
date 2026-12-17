@@ -75,33 +75,38 @@ foreach($p in (ConvertFrom-Json ([Text.Encoding]::UTF8.GetString([Convert]::From
       $decoder=Await ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder])
       $bitmap=Await ($decoder.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
       $result=Await ($engine.RecognizeAsync($bitmap)) ([Windows.Media.Ocr.OcrResult])
-      $out+=@{path=$p;ok=$true;lines=@($result.Lines|ForEach-Object{$_.Text})}
+      if('__WORDS__' -eq '1'){$out+=@{path=$p;ok=$true;width=$bitmap.PixelWidth;height=$bitmap.PixelHeight;boxes=@($result.Lines|ForEach-Object{@{text=$_.Text;words=@($_.Words|ForEach-Object{$r=$_.BoundingRect;@{t=$_.Text;x=[int]$r.X;y=[int]$r.Y;w=[int]$r.Width;h=[int]$r.Height}})}})}}
+      else{$out+=@{path=$p;ok=$true;lines=@($result.Lines|ForEach-Object{$_.Text})}}
     }finally{$stream.Dispose()}
   }catch{$out+=@{path=$p;ok=$false}}
 }
-[Console]::Out.Write((ConvertTo-Json @{ok=$true;language=$engine.RecognizerLanguage.LanguageTag;results=$out} -Depth 4 -Compress))`;
+[Console]::Out.Write((ConvertTo-Json @{ok=$true;language=$engine.RecognizerLanguage.LanguageTag;results=$out} -Depth 7 -Compress))`;
 
 const POWERSHELL=()=>path.join(process.env.SystemRoot||'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe');
-function ocrScript(paths){
+function ocrScript(paths,{words=false}={}){
   const b64=Buffer.from(JSON.stringify(paths),'utf8').toString('base64');
   if(!/^[A-Za-z0-9+/=]*$/.test(b64))throw new Error('Invalid image list.');
-  return OCR_SCRIPT.replace('__PATHS__',b64);
+  return OCR_SCRIPT.replace('__PATHS__',b64).replace('__WORDS__',words?'1':'0');
 }
 // One spare PowerShell waits after each read, so the next read skips the start-up second.
 let warmShell=null;
 const shell=()=>warmShell||=new WarmPowerShell({binary:POWERSHELL(),fallback:promisify(execFile)});
 // Reads the text in each image. Returns {language, results:[{path, ok, text}]}.
-async function windowsOcr(paths,{signal,run,timeout=20000+paths.length*1500}={}){
+async function windowsOcr(paths,{signal,run,words=false,timeout=20000+paths.length*1500}={}){
   if(process.platform!=='win32')throw Object.assign(new Error('Reading text from the screen needs Windows.'),{notStarted:true});
   const exec=run||((binary,args,options)=>shell().run(binary,args,options));
   let stdout='',failure=null;
-  try{({stdout}=await exec(POWERSHELL(),['-NoProfile','-NonInteractive','-EncodedCommand',Buffer.from(ocrScript(paths),'utf16le').toString('base64')],{windowsHide:true,timeout,maxBuffer:8*1024*1024,signal}));}
+  try{({stdout}=await exec(POWERSHELL(),['-NoProfile','-NonInteractive','-EncodedCommand',Buffer.from(ocrScript(paths,{words}),'utf16le').toString('base64')],{windowsHide:true,timeout,maxBuffer:8*1024*1024,signal}));}
   catch(error){failure=error;stdout=error?.stdout||'';}
   if(signal?.aborted)throw Object.assign(new Error('Cancelled.'),{cancelled:true});
   let data;try{data=JSON.parse(String(stdout).trim());}catch{throw new Error(failure?.killed?'Reading the text took too long. Nothing was saved.':'Windows could not read the text. Nothing was saved.');}
   if(data.ok!==true)throw Object.assign(new Error(data.code==='no_language'?'Windows has no text-recognition language installed. Add English in Settings > Time & language > Language & region, then try again.':'Windows could not read the text.'),{notStarted:true,code:data.code||'unavailable'});
   const list=Array.isArray(data.results)?data.results:data.results?[data.results]:[];
-  return {language:typeof data.language==='string'?data.language:'',results:list.map(r=>({path:String(r.path),ok:r.ok===true,text:(Array.isArray(r.lines)?r.lines:r.lines?[r.lines]:[]).map(String).join('\n')}))};
+  const arr=v=>Array.isArray(v)?v:v?[v]:[];
+  // With words, each line keeps its words' boxes in image pixels (PowerShell turns one-item arrays into objects).
+  if(words)return {language:typeof data.language==='string'?data.language:'',results:list.map(r=>({path:String(r.path),ok:r.ok===true,width:Number(r.width)||0,height:Number(r.height)||0,
+    lines:arr(r.boxes).map(l=>({text:String(l?.text||''),words:arr(l?.words).map(w=>({text:String(w?.t||''),x:Number(w?.x)||0,y:Number(w?.y)||0,width:Number(w?.w)||0,height:Number(w?.h)||0}))}))}))};
+  return {language:typeof data.language==='string'?data.language:'',results:list.map(r=>({path:String(r.path),ok:r.ok===true,text:arr(r.lines).map(String).join('\n')}))};
 }
 // Starts the spare early, for example when the Read-text command is first typed.
 function warmOcr(){if(process.platform==='win32')shell().warm();}

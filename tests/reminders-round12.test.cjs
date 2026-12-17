@@ -27,13 +27,15 @@ test('a reminder with a time but no task still rings, labelled Reminder',()=>{
   assert.equal(route('set a reminder for 6 pm').label.startsWith('Reminder ('),true);
 });
 
-test('reminders past 24 hours say so and offer a dated task phrasing that Talby reads',()=>{
+test('reminders past 24 hours say so and offer a dated task phrasing that Talby reads',(t)=>{t.mock.timers.enable({apis:['Date'],now:new Date(2026,11,16,14,0,0).getTime()});
   for(const text of ['remind me in 3 days to renew','remind me in two weeks at 10 am to renew']){
     const r=route(text);assert.equal(r.type,'clarify');assert.match(r.message,/within the next week/);
     const offer=r.message.match(/Say “(.+?)”/);assert.ok(offer,text);
     const step=route(offer[1]);assert.equal(step.type,'task');assert.ok(step.due,offer[1]);
   }
-  assert.match(route('remind me tomorrow to call the bank').message,/What time tomorrow/);
+  // No time given: 9 AM by default instead of another question; a bare "tomorrow" still asks.
+  assert.match(route('remind me tomorrow to call the bank').label,/tomorrow 09:00/);
+  assert.match(route('remind me tomorrow').message,/What time tomorrow/);
   assert.match(route('remind me to call mom').message,/When should I remind you/);
   assert.equal(route('remind me to buy a sunday paper in 10 minutes').seconds,600);
 });

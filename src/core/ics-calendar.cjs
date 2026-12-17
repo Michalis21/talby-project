@@ -30,6 +30,11 @@ function parseCalendarCommand(s){
   let m;
   if(/^(?:connect|link|add|set up|hook up|sync)(?: my| a)? (?:google |outlook |icloud )?calendar(?: to talby)?$|^(?:how (?:do|can) i )?(?:connect|link) (?:my )?calendar$/.test(s))return {type:'calendar',op:'connect'};
   if((m=s.match(/^(?:τι (?:εχω|ραντεβου εχω) (?:στο ημερολογιο(?: μου)?)?|τι ραντεβου εχω|δειξε (?:μου )?το ημερολογιο(?: μου)?)( σημερα| αυριο| αυτη την εβδομαδα)?[;?]?$/)))return {type:'calendar',op:'list',span:/αυριο/.test(m[1]||'')?'tomorrow':/εβδομαδα/.test(m[1]||'')?'week':'today'};
+  // "Am I free at 3 pm?": shows today's free windows, so the answer to the clock time is visible at once.
+  if(/^(?:am i|are we) (?:free|available|busy) (?:at|around|after|before) \d{1,2}(?::\d{2})? ?(?:am|pm)?(?: today)?$/.test(s))return {type:'calendar',op:'free',span:'today'};
+  // "Am I free tomorrow afternoon?" shows that day's free windows; "what time is my first meeting" lists the day.
+  if((m=s.match(/^(?:am i|are we) (?:free|available|busy)( today| tomorrow| this week)?(?: (?:this |in the )?(?:morning|afternoon|evening))?$/))&&m[1])return {type:'calendar',op:'free',span:span(m[1])};
+  if((m=s.match(/^(?:what time|when) (?:is|does) my (?:first|last|earliest) (?:meeting|event|appointment|call)(?: start)?( today| tomorrow)?$/)))return {type:'calendar',op:'list',span:span(m[1]||'')};
   if((m=s.match(/^(?:when am i free|when(?:'s| is) my free time|find (?:me )?(?:some )?free time|what(?:'s| is) my free time|when do i have (?:free time|time)|do i have (?:any )?free time)( today| tomorrow| this week)?$/)))return {type:'calendar',op:'free',span:span(m[1]||'')};
   if((m=s.match(/^(?:do i have (?:any )?(?:overlapping|conflicting|clashing) (?:events|meetings)|(?:are there |any )?(?:calendar )?(?:conflicts|clashes|overlaps)(?: on my calendar)?|am i double[- ]?booked|check (?:my calendar )?for (?:conflicts|clashes|overlaps))( today| tomorrow| this week)?$/)))return {type:'calendar',op:'conflicts',span:m[1]?span(m[1]):'week'};
   if(/^(?:disconnect|unlink|remove|forget)(?: my)? (?:google |outlook )?calendar(?: link)?$/.test(s))return {type:'calendar',op:'disconnect'};
@@ -247,7 +252,9 @@ function parseAddEvent(s,now=new Date(),clean){
   if(!ADD_VERB.test(s))return null;
   const onCalendar=/\b(?:to|on|in|into) (?:my |the )?(?:google |outlook |icloud )?calendar\b/.test(s);
   const kind=(s.match(/^(?:please )?(?:schedule|book|set up|create|add|plan)(?: me)? (?:a |an )?(?:new )?(meeting|appointment|event|call)\b/)||[])[1];
-  if(!onCalendar&&!kind)return null;
+  // "Schedule lunch with Tom on Friday at noon": scheduling with a day or time is a calendar event, no need to say "calendar".
+  const sched=/^(?:please )?(?:schedule|book)(?: me)? /.test(s)&&/\b(?:today|tonight|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday|noon|at \d)/.test(s)&&!/\b(?:flight|ticket|table|hotel|taxi|ride|uber|appointment with the doctor online)\b/.test(s);
+  if(!onCalendar&&!kind&&!sched)return null;
   let rest=' '+s.replace(ADD_VERB,'').replace(CAL_WORD,' ')+' ',start=null,end=null,minutes=null,day=null,m;
   const cut=re=>{const x=rest.match(re);if(x)rest=rest.replace(x[0],' ');return x;};
   if((m=cut(new RegExp(` (?:from|between) (${CLOCK}) (?:to|until|till|and|-) (${CLOCK}) `)))){start=eventClock(m[1]);end=eventClock(m[2]);if(!start||!end)return {type:'clarify',message:'I couldn’t read those times. Try “from 2 PM to 3 PM”.'};}

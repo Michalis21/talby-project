@@ -18,17 +18,17 @@ function adapterCapabilities(){return ['text'];}
 // Free tiers that may train on prompts, and providers whose data terms are not
 // reviewed, never receive content that looks private.
 const privateUnsafe=r=>r.trainsOnInputs===true||r.sensitiveAllowed===false;
-function eligible(r,{task,plan,keys,store}){
-  return (!r.groups||r.groups.includes(task.group))&&r.authorized===true&&r.plans.includes(plan)&&!!keys[r.keyEnv]&&store.available(r.id)&&
+function eligible(r,{task,plan,keys,store,quota}){
+  return (!quota||quota.allows(r,Math.ceil(task.inputBytes/3)+task.maxOutput))&&(!r.groups||r.groups.includes(task.group))&&r.authorized===true&&r.plans.includes(plan)&&!!keys[r.keyEnv]&&store.available(r.id)&&
     task.privacy==='standard'&&!(task.sensitivity==='sensitive'&&privateUnsafe(r))&&
     task.required.every(c=>(r.capabilities||['text']).includes(c)&&adapterCapabilities(r.provider).includes(c))&&
     (task.quality!=='high'||r.reasoningTier==='advanced')&&task.inputBytes+2500+task.maxOutput<=(r.contextWindow??32768)&&task.maxOutput<=(r.maxOutput??4096);
 }
-function chooseRoutes({routes,task,plan,keys,store,policy,mode='auto',manualRoute=null,stickyRoute=null}){
+function chooseRoutes({routes,task,plan,keys,store,policy,mode='auto',manualRoute=null,stickyRoute=null,quota=null}){
   const pool=manualRoute?routes.filter(r=>r.id===manualRoute):routes;
-  const compatible=pool.filter(r=>eligible(r,{task,plan,keys,store}));
+  const compatible=pool.filter(r=>eligible(r,{task,plan,keys,store,quota}));
   // Routes ruled out only by the sensitive-content rule, so the caller can say why.
-  const privacyBlocked=task.sensitivity==='sensitive'&&pool.some(r=>privateUnsafe(r)&&eligible({...r,trainsOnInputs:false,sensitiveAllowed:true},{task,plan,keys,store}));
+  const privacyBlocked=task.sensitivity==='sensitive'&&pool.some(r=>privateUnsafe(r)&&eligible({...r,trainsOnInputs:false,sensitiveAllowed:true},{task,plan,keys,store,quota}));
   const weights=weightsFor(mode,policy);
   const ranked=compatible.map(r=>{const cost=maximumCost(r,task.inputBytes,task.maxOutput),stats=store.routeStats(r.id,task.category);const reliability=reliabilityOf(stats);return {route:r,cost,stats,reliability,expected:expectedCost(cost,reliability)};}).filter(x=>x.cost<=task.budgetMicro);
   const maxExpected=Math.max(1,...ranked.map(x=>x.expected));

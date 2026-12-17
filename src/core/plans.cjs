@@ -15,7 +15,7 @@ function analyticsWorkflowGap(text){
 function clauses(text,explicitSequence=false){
   const parts=[];let start=0,quote='';
   const connectors=explicitSequence?/"|“|”|\s+(?:and\s+then|και\s+μετ[άα])\s+/gi:
-    /"|“|”|\s+(?:and\s+then|and\s+also|then|and|και\s+μετά|και\s+μετα|και)\s+/gi;
+    /"|“|”|,\s+(?:and\s+then\s+|then\s+|and\s+)?(?=(?:open|launch|start|type|press|set|play|search|turn|mute|unmute|take|save|close|show|remind|snap|put|minimi[sz]e|maximi[sz]e|pause|resume|lock|switch|copy|paste|cut|select|undo|redo|go|bookmark|scroll|click|zoom|refresh|reload|print|find|read|write)\b)|\s+(?:and\s+then|and\s+also|then|and|και\s+μετά|και\s+μετα|και)\s+/gi;
   for(const match of text.matchAll(connectors)){
     const token=match[0];
     if(token==='"'||token==='“'||token==='”'){
@@ -49,6 +49,27 @@ function inspectLocalPlan(text,whole=parseIntent(text)){
     else list.push(part);
     return list;
   },[]);
+  // "Take a screenshot and save it to my desktop" is one capture with a destination,
+  // and "… and save it" adds nothing: Talby always saves the capture.
+  for(let i=parts.length-1;i>0;i--){
+    if(!/^(?:save|put|drop|keep) (?:it|that|them|the (?:screen ?shot|picture|capture))\b/i.test(parts[i]))continue;
+    const joined=parts[i-1]+' and '+parts[i];
+    if(parseIntent(parts[i-1]).type==='screenshot'&&parseIntent(joined).type==='screenshot')parts.splice(i-1,2,joined);
+  }
+  // Typed text keeps its own "and": "type salt and pepper and press enter" types "salt and pepper",
+  // then presses Enter. Everything after "type" belongs to the text, except a final key press.
+  const typeAt=parts.findIndex(part=>/^(?:type|type out|write out)\s/i.test(part));
+  if(typeAt>=0&&typeAt<parts.length-1){
+    const tail=parts.slice(typeAt+1),lastIsKey=parseIntent(tail.at(-1)).type==='keys'&&!/^(?:type|write out)\s/i.test(tail.at(-1));
+    // "Type hello, press enter, type world": an explicit comma or "then" before a real command ends the typed text.
+    const esc=t=>t.slice(0,24).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+    const explicit=part=>new RegExp('(?:,\\s*(?:and\\s+(?:then\\s+)?)?|\\bthen|\\band then)\\s*'+esc(part),'i').test(request);
+    const split=tail.findIndex(part=>explicit(part)&&parseIntent(part).type!=='ai'&&(/^(?:type|write out)\s/i.test(part)||parseIntent(part).type!=='keys'||parseIntent(part).text===undefined));
+    if(split>=0){const joined=[parts[typeAt],...tail.slice(0,split)].join(' and ');parts.splice(typeAt,parts.length-typeAt,joined,...tail.slice(split));}
+    else{
+      const joined=[parts[typeAt],...(lastIsKey?tail.slice(0,-1):tail)].join(' and ');
+      parts.splice(typeAt,parts.length-typeAt,joined,...(lastIsKey?[tail.at(-1)]:[]));}
+  }
   if(parts.length<2||parts.some(part=>!part))return null;
   // “A timer for an hour and 30 minutes” is one duration, not two steps.
   if(whole.type==='timer'&&parts.slice(1).every(part=>durationFragment.test(durationNumbers(normalize(part).replace(/[.!?]+$/,'')))))return null;
@@ -78,6 +99,9 @@ function inspectLocalPlan(text,whole=parseIntent(text)){
     !explicitAction(parts[index+1])&&(timerQuestion||
     /^(?:[\p{L}\d.,-]+\s+){1,4}(?:seconds?|secs?|minutes?|mins?|hours?|hrs?|δευτερ\p{L}+|λεπτ\p{L}+|[ωώ]ρ\p{L}+)[.!?;]?$/iu.test(parts[index+1])||
     /^(?:a half|half|a quarter|μισ[ηήοό])[.!?;]?$/iu.test(parts[index+1]))))return null;
+  // A teaching request must wait for the user rather than dispatch later clauses.
+  const teaching=steps.findIndex(s=>s.type==='numbers'&&['guide','advance','previous','find','tour'].includes(s.op));
+  if(teaching>=0&&steps.length>1)return {failedStep:teaching+1,reason:'interactive-guide'};
   let firstUnsupported=-1;
   const validated=steps.map((step,index)=>{
     try{return validateAction(step);}

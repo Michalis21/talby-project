@@ -130,3 +130,21 @@ html[data-motion="reduce"] #talby-onboarding :is(.onboard-direction,.onboard-bod
   from { opacity: .55; transform: translateY(6px); }
   to { opacity: 1; transform: none; }
 }
+#talby-onboarding #guide-rehearsal{margin:18px auto;width:min(100%,520px);text-align:left;color:inherit}
+#guide-rehearsal summary{cursor:pointer;padding:12px 0;font-weight:600}
+#guide-rehearsal .lesson-stage{position:relative;isolation:isolate;width:min(100%,360px);height:112px;margin:0 auto;border-radius:22px;overflow:hidden;background:#082f29;box-shadow:inset 0 1px #baffdf54}
+#guide-rehearsal .lesson-stage::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 100%,#1dc78870,transparent 70%);transform:translateX(-27%)}
+#guide-rehearsal[data-step="1"] .lesson-stage::before{transform:translateX(27%)}
+#guide-rehearsal[data-step="2"] .lesson-stage::before{transform:none}
+#guide-rehearsal svg{position:absolute;inset:0;height:100%;width:100%;stroke:#94ffd5;pointer-events:none}
+#talby-onboarding #guide-rehearsal button{position:absolute;left:5%;top:32px;width:30%;height:48px;min-width:0;padding:0;border:1px solid #bfffe899;border-radius:16px;background:#d1ffeb;color:#043a2e;font:600 15px "Segoe UI",sans-serif;box-shadow:0 6px 20px #00191440}
+#talby-onboarding #guide-rehearsal[data-step="1"] button{left:65%}
+#talby-onboarding #guide-rehearsal[data-step="2"] button{left:35%;top:57px;height:40px}
+#talby-onboarding #guide-rehearsal button:focus-visible{outline:2px solid white;outline-offset:3px}
+#guide-rehearsal summary:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+#talby-onboarding #guide-rehearsal p{font-size:15px;line-height:1.55;margin:10px auto;max-width:360px;min-height:3.1em;color:inherit}
+@media(prefers-reduced-motion:no-preference){
+  html:not([data-motion=reduce]) #guide-rehearsal .lesson-stage::before{transition:transform 420ms cubic-bezier(.22,.72,.24,1)}
+  html:not([data-motion=reduce]) #guide-rehearsal button:active{scale:.97}
+}
+@media(forced-colors:active){#guide-rehearsal svg{stroke:CanvasText}#talby-onboarding #guide-rehearsal button:focus-visible{outline-color:Highlight}}

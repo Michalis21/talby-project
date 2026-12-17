@@ -9,6 +9,7 @@ const {parseNotesCommand,validateNotesStep}=require('./quick-notes.cjs');
 const {parseSiteFind,validateSiteFindStep,parseBookmarkSearch,validateBookmarkSearchStep}=require('./site-finder.cjs');
 const {parseHistorySearch,validateHistorySearchStep}=require('./browser-history.cjs');
 const {parseResearchCommand,validateResearchStep}=require('./research.cjs');
+const {parseNewsCommand,validateNewsStep}=require('./news.cjs');
 const {parseDefineCommand,validateDefineStep}=require('./definitions.cjs');
 const {parseFileCommand,validateFileStep}=require('./file-operations.cjs');
 const {parseDocumentAsk,validateDocumentAsk}=require('./document-ask.cjs');
@@ -23,6 +24,8 @@ const {parseSiteSearch,SITES:SEARCH_SITES}=require('./site-search.cjs');
 const {parseSearchOpen,canOpenTop}=require('./search-open.cjs');
 const {sessionControl}=require('./session-controls.cjs');
 const {parseClipboardHistory,validateClipHistoryStep}=require('./clipboard-history.cjs');
+const {parseScreenMemory,validateScreenMemoryStep}=require('./screen-memory.cjs');
+const {parseTeach,validateTeachStep}=require('./teach.cjs');
 const {parseWeatherCommand,validateWeatherStep}=require('./weather.cjs');
 const {parseMediaCommand,validateMediaStep}=require('./media-controls.cjs');
 const {parseTaskCommand,parseRecurring,parseRecurringManage,parseSnippetCommand,parseRepeat,validateProductivityStep}=require('./productivity.cjs');
@@ -80,12 +83,15 @@ function openAnything(rawName){
   if(plausibleAppName(app))return {type:'start-app',name:app.slice(0,40)};
   return null;
 }
+const COMMAND_VERB=/^(?:type|press|hit|set|play|search|turn|mute|unmute|take|save|write|close|show|remind|snap|put|go|minimi[sz]e|maximi[sz]e|pause|resume|lock|switch|scroll|click|copy|paste|start|stop|move|arrange|split|tell|watch|give|read|find|make|add|send|select|cut|undo|redo|delete|zoom|refresh|reload|print|bookmark|clear|scratch)\b/;
 function parseAppList(text){
   const request=normalize(text);
   const prefix=request.match(openTarget);
   if(!prefix)return null;
   const names=request.slice(prefix[0].length).split(/\s*,\s*(?:(?:and|και)\s+)?|\s+(?:and|και|&)\s+/);
   if(names.length<2||names.some(name=>!name))return null;
+  // "Open Notepad and type hello", "Open Word, set a timer…": a later command verb ends the app list.
+  if(names.slice(1).some(name=>COMMAND_VERB.test(name)))return null;
   // "Open Discord and Spotify": built-in apps first, then any Start menu app (only after open or launch).
   const anyApp=/^(?:open|launch|ανοιξε)\s/.test(prefix[0]);
   const actions=names.map(name=>parseOpenTarget(name,{onlyNative:true})||(anyApp&&plausibleAppName(name)?{type:'start-app',name:name.trim().slice(0,40)}:null));
@@ -153,19 +159,40 @@ function parseReminder(clean) {
       return {type:'clarify', message:`What time on ${when.replace(/^(?:this|next|coming) /,'')}? Say “Remind me on ${when.replace(/^(?:this|next|coming) /,'')} at 9 AM to ${task}”.` + (offer ? ` Or say “${offer}” to keep it on your task list.` : ''), clarification:{kind:'timer'}};
     return {type:'clarify', message:'Talby reminders ring at a time within the next week, so I can’t set that one yet.' + hint};
   }
-  if (/(?:^|\s)tomorrow(?:\s|$)/.test(folded) && !/\d|noon|midnight/.test(folded))
+  if (/(?:^|\s)tomorrow(?:\s|$)/.test(folded) && !/\d|noon|midnight/.test(folded)) {
+    // No time given: 9 AM, the default people choose most, instead of one more question. The reply shows the time.
+    const rest = body.replace(/\btomorrow\b/i, ' ').replace(/\s+/g, ' ').trim().replace(/^(?:to|about)\s+/i, '');
+    if (rest && !/\b(?:minutes?|hours?|seconds?|mins?|hrs?|in|or|after|for|every|each)\b/.test(folded)) { const again = parseIntent('Remind me tomorrow at 9 AM to ' + rest); if (again.type !== 'clarify' && again.type !== 'ai') return again; }
     return {type:'clarify', message:'What time tomorrow? Try “Remind me tomorrow at 9 to call the bank”.'};
+  }
   return {type:'clarify', message:'When should I remind you? Try “Remind me to call Alex in five minutes”.'};
 }
 // An alarm is a labelled timer: "in 20 minutes" counts down, "for 7 am" rings at the next 07:00
 // (parseClockAlarm). Anything else asks again instead of guessing.
+// Spoken clock times: "six thirty" -> "6:30", "half past seven" -> "7:30", "quarter to seven" -> "6:45", "eight o'clock" -> "8".
+const HOUR_WORDS={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12};
+const MINUTE_WORDS={'fifty five':55,'fifty':50,'forty five':45,'forty':40,'thirty five':35,'thirty':30,'twenty five':25,'twenty':20,'fifteen':15,'ten':10,'oh five':5,'oh ten':10,'oh one':1,'oh two':2,'oh three':3,'oh four':4,'oh six':6,'oh seven':7,'oh eight':8,'oh nine':9};
+// "six thirty" would otherwise be added up as a duration (36): read hour + minute words as a clock first.
+function clockWords(text){
+  const minute=Object.keys(MINUTE_WORDS).sort((a,b)=>b.length-a.length).join('|').replace(/ /g,'[ -]');
+  return String(text).replace(new RegExp(`\\b(${Object.keys(HOUR_WORDS).join('|')}) (${minute})(?! ?(?:minutes?|mins?|hours?|hrs?|seconds?|secs?|days?|weeks?|percent|%))\\b`,'gi'),
+    (_m,h,mm)=>HOUR_WORDS[h.toLowerCase()]+':'+String(MINUTE_WORDS[mm.toLowerCase().replace(/-/g,' ')]).padStart(2,'0'));
+}
+function spokenClock(text){
+  return String(text)
+    .replace(/\b(?:half past|half after) (\d{1,2})\b/g,'$1:30')
+    .replace(/\bquarter (?:past|after) (\d{1,2})\b/g,'$1:15')
+    .replace(/\bquarter (?:to|till|before) (\d{1,2})\b/g,(_m,h)=>((Number(h)+10)%12+1)+':45')
+    .replace(/\b(\d{1,2}) o'?clock\b/g,'$1')
+    .replace(/\b(\d{1,2}) (\d{2})(?= ?(?:am|pm|a\.m\.|p\.m\.|in the (?:morning|evening|afternoon)|tonight|tomorrow|$))/g,(m,h,mm)=>Number(h)<=24&&Number(mm)<60?h+':'+mm:m);
+}
 function parseAlarm(rest,greek){
   const relative=rest.match(/^(?:in|for|after|σε|για|μετα απο)\s+(.+)$/u);
   if(relative){
     const timer=parseIntent('Set a timer for '+relative[1]);
     if(timer.type==='timer')return {...timer,label:greek?'Ξυπνητήρι':'Alarm'};
   }
-  const clock=parseClockAlarm(durationNumbers(rest),greek);if(clock)return clock;
+  const clock=parseClockAlarm(spokenClock(durationNumbers(clockWords(rest))),greek);if(clock)return clock;
   return {type:'clarify',message:greek?'Πότε να χτυπήσει; Πες «Βάλε ξυπνητήρι στις 7 το πρωί» ή «σε 20 λεπτά».':
     'When should it ring? Say “Set an alarm for 7 AM” or “Set an alarm in 20 minutes”.',clarification:{kind:'timer',slots:{alarm:true}}};
 }
@@ -237,6 +264,7 @@ function parseIntentOnce(raw) {
   const capturedOpen=clean.match(/^(?:hey|hi)\s+toby[, :]\s*(open (?:spotify|(?:google )?chrome|notepad|calculator)[.!?]*)$/i);
   if(capturedOpen)clean=capturedOpen[1];
   // "Go to the top" is scrolling, not an app called Top.
+  {const t=/^(?:go to|switch to|jump to) (?:the )?(?:(?:first|second|third|fourth|fifth|sixth|seventh|eighth|last) tab|tab (?:number )?\d)[.!]?$/i.exec(raw.trim().replace(/^(?:hey |ok |okay )?talby[,!]?\s*/i,'').replace(/\s+please$/i,''));if(t){const k=parseKeyCommand(t[0].toLowerCase().replace(/[.!]$/,''));if(k)return validateKeyStep(k);}}
   {const k=/^(?:go to|jump to|scroll to) (?:the )?(?:top|bottom|start|beginning|end)(?: of (?:the|this) page)?[.!]?$/i.test(raw.trim().replace(/^(?:hey |ok |okay )?talby[,!]?\s*/i,'').replace(/\s+please$/i,''))?parseKeyCommand('go to the '+(/bottom|end/i.test(raw)?'bottom':'top')):null;if(k)return validateKeyStep(k);}
   const desktopCommand=parseDesktopCommand(clean);if(desktopCommand)return desktopCommand.type==='clarify'?desktopCommand:validateDesktopStep(desktopCommand);
   // "Add Kubernetes to my dictionary": the spelling is kept exactly as written.
@@ -262,10 +290,29 @@ function parseIntentOnce(raw) {
   if(/^(?:start|begin|turn on|enable|use|open|switch to|go to|change to|switch into)?\s*(?:the )?(?:voice )?(?:dictation|dictating|dictate)(?: mode)?(?: now| please)?$|^(?:switch|change|go) (?:to )?(?:the )?(?:voice )?(?:dictation|typing by voice)(?: mode)?$|^(?:περασε|αλλαξε|γυρνα) σε (?:λειτουργια )?υπαγορευσης$|^(?:how (?:do|can) i|can i|i want to) (?:dictate|use dictation|type with my voice|start dictation)(?:\s.*)?$|^(?:type|write) (?:with|using) my voice$/.test(subject.replace(/[.!?]+$/,'')))
     return {type:'help',topic:'dictation'};
   // Talby is always in command mode in its own window; saying so is quicker than a mode switch.
-  if(/^(?:switch|change|go|get) (?:back )?(?:to|into) (?:the )?(?:command|commands|normal|assistant|talking)(?: mode)?$|^(?:stop|exit|leave|end) (?:the )?dictation(?: mode)?$/.test(subject.replace(/[.!]+$/,"")))
+  if(/^(?:switch|change|go|get) (?:back )?(?:to|into) (?:the )?(?:command|commands|normal|assistant|talking)(?: mode)?$|^(?:stop|exit|leave|end) (?:the )?dictation(?: mode)?$|^(?:stop dictating|done dictating|i(?:'| a)?m done dictating)$/.test(subject.replace(/[.!]+$/,"")))
     return {type:'help',topic:'command-mode'};
   // Lost and found (innovation 5): files Windows saw opened, and what the person asked Talby, by time.
   {const lost=require('./lost-found.cjs').parseLostFound(clean);if(lost)return lost;}
+  {const week=require('./week-recap.cjs').parseWeek(clean);if(week)return week;}
+  {const note=require('./screen-note.cjs').parseNote(clean);if(note)return note;}
+  {const sc=require('./screen-copy.cjs').parseScreenCopy(clean);if(sc)return sc;}
+  {const sh=require('./screen-has.cjs').parseScreenHas(clean);if(sh)return sh;}
+  {const sm=require('./screen-math.cjs').parseScreenMath(clean);if(sm)return sm;}
+  {const sr=require('./screen-has.cjs').parseScreenRead(clean);if(sr)return sr;}
+  {const sa=require('./screen-ask.cjs').parseScreenAsk(clean);if(sa)return sa;}
+  {const gs=require('./control-guide.cjs').parseGuideSpeed(clean);if(gs)return gs;}
+  {const rc=require('./receipts.cjs').parseReceipts(clean);if(rc)return rc;}
+  {const rh=require('./rehearse.cjs').parseRehearse(clean);if(rh)return rh;}
+  {const pm=require('./private-mode.cjs').parsePrivate(clean);if(pm)return pm;}
+  {const sw=require('./screen-watch.cjs').parseWatch(clean);if(sw)return sw;}
+  if(require('./teach.cjs').isPickUp(clean))return {type:'help',topic:'pick-up'};
+  // Email glance (T7): connect with an app password, then "Any unread email?".
+  {const mail=require('./imap-mail.cjs').parseMail(clean);if(mail)return mail;}
+  // Tolby (V3): "What did I miss?", its permission level, and running what it prepared.
+  {const tolby=require('./tolby.cjs').parseTolby(clean);if(tolby)return tolby;}
+  // Tolby routines (Premium): a morning brief and an evening wrap on a schedule, or right now.
+  {const routine=require('./tolby-agent.cjs').parseRoutine(clean);if(routine)return routine.type==='schedule'?validateScheduleStep(routine):routine;}
   {const mark=require('./spoken-bookmarks.cjs').parseSpokenBookmark(clean);if(mark)return mark;}
   {const point=require('./pointer-ask.cjs').parsePointerAsk(clean);if(point)return point;}
   {const heard=require('./voice-heard.cjs').parseVoiceHeard(clean);if(heard)return heard;}
@@ -294,6 +341,9 @@ function parseIntentOnce(raw) {
   // "Find my saved design references" searches bookmarks before files.
   const historySearch=parseHistorySearch(clean);if(historySearch)return validateHistorySearchStep(historySearch);
   const bookmarkSearch=parseBookmarkSearch(clean);if(bookmarkSearch)return validateBookmarkSearchStep(bookmarkSearch);
+  {const big=clean.match(/^how (?:big|large|much space) (?:is|does) (?:my |the )?(documents|downloads|desktop|pictures|music|videos)(?: folder)?(?: (?:takes?|uses?))?\??$|^how (?:big|large) is (?:my |the )?(documents|downloads|desktop|pictures|music|videos)(?: folder)?\??$|^(?:what(?:'s| is) the )?size of (?:my |the )?(documents|downloads|desktop|pictures|music|videos)(?: folder)?\??$/i);
+   const bf=big&&(big[1]||big[2]||big[3]);if(bf&&knownFolder('my '+bf.toLowerCase()))return {type:'known-folder',folder:knownFolder('my '+bf.toLowerCase()),size:true};}
+  {const inFolder=clean.match(/^(?:show me )?what(?:'s| is) in my (documents|downloads|desktop|pictures|music|videos)(?: folder)?\??$/i);if(inFolder&&knownFolder(inFolder[1].toLowerCase()))return {type:'known-folder',folder:knownFolder(inFolder[1].toLowerCase())};}
   const fileCommand=parseFileCommand(clean);if(fileCommand)return fileCommand.type==='clarify'?fileCommand:validateFileStep(fileCommand);
   const reminder=normalize(clean).match(/^(?:(?:set|create|make|give)(?: me)?\s+)?(?:(?:a|the|my)\s+)?reminder(?=\s|$)/);
   // "Set a reminder for 5 pm to leave" = "Remind me at 5 pm to leave"; "for tomorrow morning" keeps its words.
@@ -308,6 +358,9 @@ function parseIntentOnce(raw) {
   const siteFind=parseSiteFind(clean);if(siteFind)return validateSiteFindStep(siteFind);
   const siteSearch=parseSiteSearch(clean);if(siteSearch)return siteSearch;
   // Copied text and screenshots come before notes: "make a note from what I copied".
+  {const ws=require('./workspaces.cjs').parseWorkspace(clean);if(ws)return validateTeachStep(ws);}
+  const teach=parseTeach(clean);if(teach)return validateTeachStep(teach);
+  const screenMemory=parseScreenMemory(clean);if(screenMemory)return validateScreenMemoryStep(screenMemory);
   const clipHistory=parseClipboardHistory(clean);if(clipHistory)return validateClipHistoryStep(clipHistory);
   const clip=parseClipboardCommand(s);if(clip)return clip.type==='clipboard'?validateClipboardStep(clip):clip;
   // "Read the text in this screenshot" reads; "Take a screenshot" captures.
@@ -315,6 +368,7 @@ function parseIntentOnce(raw) {
   // "Define ephemeral", "What does ubiquitous mean?": an instant dictionary answer.
   const define=parseDefineCommand(clean);if(define)return define;
   // "Research …", "Check whether …": a cited brief from public sources.
+  const news=parseNewsCommand(s,clean);if(news)return validateNewsStep(news);
   const research=parseResearchCommand(s,clean);if(research)return research.type==='clarify'?research:validateResearchStep(research);
   const shot=parseScreenshotCommand(s);if(shot)return validateScreenshotStep(shot);
   // Tasks, repeating reminders, snippets and "repeat that" (before one-off reminders and notes).
@@ -326,7 +380,7 @@ function parseIntentOnce(raw) {
   const media=parseMediaCommand(clean);if(media)return validateMediaStep(media);
   const notes=parseNotesCommand(s);if(notes)return validateNotesStep(notes);
   // "Note that …", "Jot down …", "Make a note that …": the words after are the note.
-  const note=s.match(/^(?:(?:save|make|create|write|take|jot down)(?:\s+(?:me|a|an|the|my)){0,3}\s+note|note(?=\s+that\s)|jot down(?=\s)|write down(?=\s)|note:|σημειωση:|(?:αποθηκευσε|φτιαξε|γραψε|δημιουργησε|κρατα)(?: μου)?(?: μια| τη| την)? σημειωση)(?=\s|:|$)(?:\s*(?::|saying|that says|with the text|that(?=\s)))?\s*/);
+  const note=s.match(/^(?:(?:save|make|create|write|take|jot down)(?:\s+(?:me|a|an|the|my)){0,3}\s+note|note(?=\s+that\s)|note to self(?=\s)|jot down(?=\s)|write down(?=\s)|note:|σημειωση:|(?:αποθηκευσε|φτιαξε|γραψε|δημιουργησε|κρατα)(?: μου)?(?: μια| τη| την)? σημειωση)(?=\s|:|$)(?:\s*(?::|saying|that says|with the text|that(?=\s)))?\s*/);
   if(note){const text=clean.slice(note[0].length).trim();return text?{type:'note',text}:{type:'clarify',message:'What would you like to save in your note?',clarification:{kind:'note'}};}
   // Pause, resume or add time to a running timer or alarm: "pause the timer", "add 5 minutes to my timer".
   const timerControl=parseTimerControl(durationNumbers(s));if(timerControl)return timerControl;
@@ -336,19 +390,20 @@ function parseIntentOnce(raw) {
   // "Cancel my alarm" touches only alarms, never a cooking timer that is also running.
   if(/^(?:cancel|delete|remove|clear|turn off|switch off|disable|stop|dismiss|silence)\s+(?:(?:all|the|my|all my|all the|tomorrow's|the morning|this|that)\s+)?(?:alarms?|wake[- ]?up(?: alarms?| calls?)?)(?: for tomorrow)?$|^(?:ακυρωσε|σβησε|κλεισε)\s+(?:(?:ολα )?(?:το|τα) )?ξυπνητηρια?$/.test(s))return {type:'timer-cancel',all:/\ball\b|alarms\b|ολα|ξυπνητηρια/.test(s),alarm:true};
   // One-off reminders are timers with a label, so asking for them lists the timers.
-  if(/^(?:show|list|check|read)(?: me)?(?: all)?(?: my| the| all my)? (?:upcoming |active )?reminders$|^what(?: are|'re)(?: all)?(?: my| the)? (?:upcoming |active )?reminders$|^what reminders (?:do i have|are set|have i set)(?: today| for today)?$|^(?:do i have|have i set) any reminders(?: set)?$/.test(s))return {type:'timer-list'};
+  if(/^(?:show|list|check|read)(?: me)?(?: all)?(?: my| the| all my)? (?:upcoming |active )?reminders$|^what(?: are|'re)(?: all)?(?: my| the)? (?:upcoming |active )?reminders(?: for today| today| for tomorrow| this week)?$|^what reminders (?:do i have|are set|have i set)(?: today| for today)?$|^(?:do i have|have i set) any reminders(?: set)?$/.test(s))return {type:'timer-list'};
   if(/^(?:what|which|show|list|show me|check)(?: are)?(?: my| the)? alarms?(?: do i have| are set| have i set)?$|^(?:do i have|have i set|is there) (?:an? |any )?alarms?(?: set)?(?: for tomorrow)?$/.test(s))return {type:'timer-list'};
   const speech=parseSpeechCommand(s);if(speech)return validateSpeechStep(speech);
   if(/^(?:unmute|turn on|switch on|enable)(?: the| my)? (?:microphone|mic)$/.test(s))return {type:'listen'};
   if(/^(?:(?:please |ok(?:ay)? )?start listening|listen to me|(?:i want to|let me) (?:speak|talk)|ξεκινα να ακους|ακουσε με|ακου με)$/.test(s))return {type:'listen'};
   if(/^(?:mute|turn off|disable|stop)(?: the| my)? (?:microphone|mic|voice|listening)$|^(?:κλεισε|απενεργοποιησε)(?: το)? μικροφωνο$/.test(s))return {type:'mic-off'};
   const extra=parseEverydayExtras(s,{durationNumbers});if(extra)return extra.type==='clarify'?extra:extra.type==='system'?extra:validateEverydayStep(extra);
+  {const typed=require('./key-press.cjs').parseTypeCommand(clean);if(typed)return validateKeyStep(typed);}
   const keys=parseKeyCommand(s);if(keys)return keys.type==='clarify'?keys:validateKeyStep(keys);
   const numbers=parseNumbersCommand(s);if(numbers)return validateNumbersStep(numbers);
   const click=parseClickCommand(s);if(click)return validateClickStep(click);
   // "Wake me up in an hour" is a reminder with a duration, not a clock alarm.
   // "Show me my pictures": a standard folder, only with "my" so "show me pictures of cats" stays a question.
-  const showFolder=clean.match(/^(?:show|take)\s+(?:me\s+)?(?:to\s+)?(my\s+(?:pictures|photos|downloads|documents|music|videos|desktop)(?:\s+folder)?)[.!]?$/i)||clean.match(/^(?:δε[ιί]ξε|δε[ιί]ξ)\s+μου\s+(τις\s+(?:φωτογραφ[ιί]ες|λ[ηή]ψεις)\s+μου|τα\s+(?:[εέ]γγραφ[αά]|βιντε[οό])\s+μου)$/i);
+  const showFolder=clean.match(/^(?:(?:show|take)\s+(?:me\s+)?(?:to\s+)?|(?:show\s+me\s+)?what(?:'s|\s+is)\s+in\s+)(my\s+(?:pictures|photos|downloads|documents|music|videos|desktop)(?:\s+folder)?)[.!]?$/i)||clean.match(/^(?:δε[ιί]ξε|δε[ιί]ξ)\s+μου\s+(τις\s+(?:φωτογραφ[ιί]ες|λ[ηή]ψεις)\s+μου|τα\s+(?:[εέ]γγραφ[αά]|βιντε[οό])\s+μου)$/i);
   if(showFolder){const named=showFolder[1].normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\bphotos\b/,'pictures').replace(/φωτογραφιες/,'εικονες');const folder=knownFolder(named);if(folder)return {type:'known-folder',folder};}
   // "Μπες στο YouTube", "πήγαινε στο google.com": a site or address opens; an app name stays a window switch.
   const goGreek=s.match(/^(?:μπες|μπειτε|πηγαινε|πανε|παμε) (?:στο|στην|στη|στον) (.{1,80})$/);
@@ -356,7 +411,10 @@ function parseIntentOnce(raw) {
   const wake=s.match(/^wake me(?: up)? in (.{1,40})$/);if(wake){const timer=parseIntent('Remind me in '+wake[1]+' to wake up');if(timer.type==='timer')return timer;}
   // "Wake me up at 7", "ξυπνα με στις 7", "ξυπνα με σε 10 λεπτα": an alarm at that time or after that long.
   const wakeAt=s.match(/^(?:wake me(?: up)?|ξυπνα με|ξυπνησε με)\s+((?:tomorrow |αυριο )?(?:at|for|στις|για τις|σε|in) .{1,40}|(?:tomorrow|αυριο) .{1,40})$/u);
-  if(wakeAt){const alarm=parseAlarm(wakeAt[1],/[\u0370-\u03ff]/.test(s));if(alarm.type==='timer'||alarm.clarification?.slots?.alarm)return alarm;}
+  if(wakeAt){let when=wakeAt[1];
+    // Waking up is a morning thing: "wake me at 6:30" means 6:30 am.
+    if(/^(?:tomorrow )?(?:at|for) (?:[1-9]|1[01])(?::[0-5]\d)?$/.test(when))when+=' am';
+    const alarm=parseAlarm(when,/[\u0370-\u03ff]/.test(s));if(alarm.type==='timer'||alarm.clarification?.slots?.alarm)return alarm;}
   // "Open YouTube and search lofi" is one search on that site, not two steps.
   const siteThenSearch=clean.match(/^open\s+(youtube|wikipedia|amazon|reddit|github|ebay|spotify)\s+and\s+(?:search|look up|find)(?:\s+for)?\s+(.{1,200})$/i);
   if(siteThenSearch){const search=parseSiteSearch('search '+siteThenSearch[1]+' for '+siteThenSearch[2]);if(search)return search;}
@@ -374,11 +432,12 @@ function parseIntentOnce(raw) {
   if(/^ποσος (?:χρονος|ωρα) (?:εμεινε|μενει|απομενει)(?: (?:στο|στα) (?:χρονομετρο|χρονομετρα))?$|^ποση ωρα εμεινε$/.test(s))return {type:'timer-list'};
   if(/^(?:show|list)(?: me)?(?: my| the| all| active| all my)? (?:active )?(?:timers|reminders and timers|timers and reminders)$|^what(?: are|'re)(?: my| the) (?:active )?timers$|^(?:what timers|how much time)(?:.*)$|^how long until (?:my |the )?(?:timer|alarm|reminder)(?: is)? (?:done|up|finished|over|goes off|ends)$|^how long(?: is| 's)? left(?: on| for| in)?(?: my| the)? (?:timers?|countdown)$|^(?:check|how's|how is)(?: my| the) timers?$|^(?:δειξε|ποια ειναι)(?: τα)? χρονομετρα$/.test(s))return {type:'timer-list'};
   if(/^(?:(?:cancel|stop)(?: (?:this|the|current|my) (?:task|request|action|workflow)| (?:it|that|this|everything|now))?|(?:ακυρωσε|σταματα)(?: (?:το|την) (?:εργασια|ενεργεια|αιτημα))?)$/.test(s)||/^(?:never ?mind|forget (?:it|that)|scratch that|(?:wait|hold on|no)[,.!]? (?:stop|cancel)(?: (?:it|that))?|stop[,.!]? (?:wait|stop)|ακυρο|ασ ?το|αστο|ξεχνα το|(?:περιμενε|οχι)[,]? (?:σταματα|ακυρωσε))$/.test(s.replace(/[.!]+$/,'').replace(/['’]/g,' ').replace(/\s+/g,' ').trim()))return {type:'cancel'};
+  if(/^(?:show me (?:some )?examples|give me (?:some )?examples|(?:give me |take me on |start )(?:a |the )?(?:tour|walkthrough|quick tour)|teach me (?:your|the) commands|what are your (?:best |main |top )?(?:features|commands)|show me what you can do|what should i try)$/.test(s)) return {type:'help'};
   if(/^(?:help|help me|βοηθεια|what can you do|what else can you do|what are you able to do|what can i (?:say|ask|do here)|what (?:commands|things) can i (?:say|use)|what do i say|how do i use (?:you|talby)|τι μπορεις(?: να κανεις)?)(?:\s+(?:talby|for me|here|now))?[;;]?$|^(?:what can you do|τι μπορεις να κανεις)(?![\p{L}])/u.test(s)) return {type:'help'};
   // "In ten minutes remind me to call mom": the duration first, as people often say it.
   const durationFirst=clean.match(/^in\s+(.{1,40}?),?\s+remind me\s+(?:to|about)\s+(.{1,200})$/i);
   if(durationFirst){const timer=parseIntent('Remind me in '+durationFirst[1]+' to '+durationFirst[2]);if(timer.type==='timer')return timer;}
-  if (/^remind me\b|^(?:υπεν)?θυμισε(?:\s|$)/u.test(s)) return parseClockReminder(durationNumbers(s),new Date(),clean) || parseReminder(clean);
+  if (/^remind me\b|^(?:υπεν)?θυμισε(?:\s|$)/u.test(s)) return parseClockReminder(spokenClock(durationNumbers(clockWords(s))),new Date(),clean) || parseReminder(clean);
   const alarm=s.match(/^(?:(?:set|start|create|make|give|put|βαλε|ορισε|φτιαξε|κανε)(?: me| μου)?\s+)?(?:(?:an?|the|my|ενα|το)\s+)?(alarm|ξυπνητηρι)(?:\s+(.*))?$/);
   if(alarm)return parseAlarm(alarm[2]||'',alarm[1]==='ξυπνητηρι');
   // An alarm time that could not be read asks again instead of guessing.
@@ -445,6 +504,7 @@ function validatePlanStep(step) {
   const historyStep=validateHistorySearchStep(step);if(historyStep)return historyStep;
   const bookmarkStep=validateBookmarkSearchStep(step);if(bookmarkStep)return bookmarkStep;
   const researchStep=validateResearchStep(step);if(researchStep)return researchStep;
+  const newsStep=validateNewsStep(step);if(newsStep)return newsStep;
   const streamsStep=validateWorkstreams(step);if(streamsStep)return streamsStep;
   const defineStep=validateDefineStep(step);if(defineStep)return defineStep;
   const fileStep=validateFileStep(step);if(fileStep)return fileStep;
@@ -455,6 +515,8 @@ function validatePlanStep(step) {
   if(step.type==='briefing'&&Object.keys(step).length===1)return {type:'briefing'};
   const appSearchStep=validateAppSearch(step);if(appSearchStep)return appSearchStep;
   const scheduleStep=validateScheduleStep(step);if(scheduleStep)return scheduleStep;
+  const teachStep=validateTeachStep(step);if(teachStep)return teachStep;
+  const screenMemoryStep=validateScreenMemoryStep(step);if(screenMemoryStep)return screenMemoryStep;
   const clipHistoryStep=validateClipHistoryStep(step);if(clipHistoryStep)return clipHistoryStep;
   if(step.type==='timer' && Number.isFinite(step.seconds) && step.seconds>=1 && step.seconds<=(step.label?608400:86400)){if(step.label!==undefined&&(typeof step.label!=='string'||step.label.length>240))throw new Error('Invalid reminder text.');return {type:'timer',seconds:step.seconds,...(step.label?{label:step.label}:{})};}
   if(step.type==='website' && Object.hasOwn(WEBSITES,step.target) && (step.browser===undefined || step.browser==='chrome')) return {type:'website',target:step.target,url:WEBSITES[step.target],...(step.browser?{browser:step.browser}:{})};
@@ -468,6 +530,7 @@ function validatePlanStep(step) {
   const dictionaryStep=validateDictionaryStep(step);if(dictionaryStep)return dictionaryStep;
   if(step.type==='address'&&typeof step.host==='string'){const a=webAddress(step.url||'');if(!a||a.host!==step.host||Object.keys(step).some(k=>!['type','host','url'].includes(k)))throw new Error('This web address is not valid.');return {type:'address',host:a.host,url:a.url};}
   if(step.type==='known-folder'&&Object.hasOwn(KNOWN_FOLDERS,step.folder)&&Object.keys(step).length===2)return {type:'known-folder',folder:step.folder};
+  if(step.type==='known-folder'&&Object.hasOwn(KNOWN_FOLDERS,step.folder)&&step.size===true&&Object.keys(step).length===3)return {type:'known-folder',folder:step.folder,size:true};
   if(step.type==='start-app'&&typeof step.name==='string'&&plausibleAppName(step.name)&&Object.keys(step).length===2)return {type:'start-app',name:step.name.trim().slice(0,40)};
   if(step.type==='spotify-media'&&mediaActions.includes(step.action))return {type:'spotify-media',action:step.action};
   if(step.type==='spotify-find'&&typeof step.play==='boolean')return {type:step.type,query:spotifyQuery(step.query),play:step.play};

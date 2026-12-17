@@ -1,0 +1,47 @@
+/* Receipts card: a quiet timeline; the proof is the hero (green tick = confirmed by Windows/app read-back). */
+.receipts-card{margin-top:10px;display:grid;gap:0;border-radius:16px;background:#ffffffc9;border:1px solid #e0e4f0;overflow:hidden;box-shadow:0 6px 20px -12px #3a4472;max-width:100%}
+.receipts-card .rc-row{display:grid;grid-template-columns:62px 1fr auto;gap:10px;align-items:center;padding:10px 14px;border-top:1px solid #eceff7;animation:rc-in 260ms var(--ease,ease) both;animation-delay:calc(var(--i,0)*45ms)}
+.receipts-card .rc-row:first-child{border-top:0}
+.receipts-card .rc-time{font-size:10px;color:#5c647c;font-variant-numeric:tabular-nums}
+.receipts-card .rc-name{font-size:12px;color:#252a3e}
+.receipts-card .rc-name small{display:block;font-size:10px;color:#5c647c;margin-top:2px}
+.receipts-card .rc-chip{display:inline-flex;align-items:center;gap:5px;font-size:10px;padding:4px 9px 4px 7px;border-radius:12px;background:#e6f4ee;color:#1d6b4d;max-width:200px;line-height:1.35}
+.receipts-card .rc-chip:before{content:"";flex:none;width:6px;height:6px;border-radius:50%;background:#2a9d6f;box-shadow:0 0 0 3px #2a9d6f30}
+.receipts-card .rc-chip[data-ok="0"]{background:#fbf1de;color:#8a5a12}.receipts-card .rc-chip[data-ok="0"]:before{background:#d68a1a;box-shadow:0 0 0 3px #d68a1a30}
+.receipts-card .rc-foot{padding:9px 14px;font-size:10px;color:#5c647c;background:#f4f6fc;border-top:1px solid #eceff7}
+@keyframes rc-in{from{opacity:0;transform:translateY(4px)}}
+@media(prefers-reduced-motion:reduce){.receipts-card .rc-row{animation:none}}
+@media(forced-colors:active){.receipts-card{border-color:CanvasText}.receipts-card .rc-chip{border:1px solid CanvasText;background:Canvas;color:CanvasText}}
+
+/* Ask the screen: a privacy chip under the answer */
+.read-chip{display:inline-flex;align-items:center;gap:7px;margin-top:8px;padding:5px 11px 5px 8px;border-radius:999px;background:#ffffffb8;border:1px solid #dfe3f0;font-size:10px;color:#4c5570}
+.read-chip svg{width:12px;height:12px;color:#2a9d6f}
+@media(forced-colors:active){.read-chip{border-color:CanvasText}}
+
+/* Rehearse: numbered plan with a Go ahead button; nothing has run */
+.rehearse-card{margin-top:10px;border-radius:16px;background:#ffffffc9;border:1px dashed #aab3d6;overflow:hidden;max-width:100%}
+.rehearse-card .rh-tag{display:flex;align-items:center;gap:8px;padding:9px 14px;font-size:10px;letter-spacing:.04em;text-transform:uppercase;color:#5b6490;background:#eef0fb}
+.rehearse-card .rh-tag:before{content:"";width:8px;height:8px;border-radius:50%;border:2px solid #7b86c4;animation:rh-pulse 2.4s ease-in-out infinite}
+.rehearse-card .rh-step{display:grid;grid-template-columns:24px 1fr;gap:10px;padding:11px 14px;border-top:1px solid #eceff7;animation:rc-in 260ms var(--ease,ease) both;animation-delay:calc(var(--i,0)*60ms)}
+.rehearse-card .rh-n{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:10px;background:#e5e8f6;color:#4a5488}
+.rehearse-card .rh-what{font-size:12px;color:#252a3e}.rehearse-card .rh-what small{display:block;margin-top:3px;font-size:10px;color:#5c647c;line-height:1.5}
+.rehearse-card .rh-go{display:flex;justify-content:flex-end;padding:10px 14px;border-top:1px solid #eceff7;background:#f7f8fe}
+.rehearse-card .rh-go button{background:#25263a;color:#fff;border-radius:999px;padding:8px 16px;font-size:11px}
+@keyframes rh-pulse{50%{opacity:.35;transform:scale(.8)}}
+@media(prefers-reduced-motion:reduce){.rehearse-card .rh-tag:before,.rehearse-card .rh-step{animation:none}}
+@media(forced-colors:active){.rehearse-card{border-color:CanvasText}.rehearse-card .rh-go button{border:1px solid CanvasText}}
+
+/* Reactive details: rows lift on hover, the proof dot pops in, the Go ahead button answers a press at once */
+.receipts-card .rc-row{transition:background-color 140ms ease}
+.receipts-card .rc-row:hover{background:#f3f5fc}
+.receipts-card .rc-chip:before{animation:rc-pop 360ms cubic-bezier(.2,1.4,.4,1) both;animation-delay:calc(var(--i,0)*45ms + 120ms)}
+.read-chip{transition:transform 140ms ease,box-shadow 140ms ease}
+.read-chip:hover{transform:translateY(-1px);box-shadow:0 6px 14px -10px #3a4472}
+.rehearse-card .rh-step{transition:background-color 140ms ease}
+.rehearse-card .rh-step:hover{background:#f6f7fd}
+.rehearse-card .rh-go button{transition:transform 90ms ease,box-shadow 140ms ease,background-color 140ms ease;cursor:pointer}
+.rehearse-card .rh-go button:hover{background:#34365a;box-shadow:0 8px 16px -10px #25263a}
+.rehearse-card .rh-go button:active{transform:scale(.96)}
+.rehearse-card .rh-go button:focus-visible{outline:2px solid #7b86c4;outline-offset:2px}
+@keyframes rc-pop{from{transform:scale(0)}}
+@media(prefers-reduced-motion:reduce){.receipts-card .rc-chip:before,.read-chip,.rehearse-card .rh-go button,.receipts-card .rc-row,.rehearse-card .rh-step{animation:none;transition:none}.read-chip:hover,.rehearse-card .rh-go button:active{transform:none}}

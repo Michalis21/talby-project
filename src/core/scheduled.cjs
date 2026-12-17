@@ -9,6 +9,8 @@ const crypto=require('node:crypto');
 const {nextOccurrence,describeRule,parseClock}=require('./productivity.cjs');
 
 const LIMITS=Object.freeze({schedules:30,watches:20,text:300});
+const FOLDERS=Object.freeze(['downloads','desktop','documents','pictures','screenshots']);
+const FOLDER_NAME={downloads:'Downloads',desktop:'Desktop',documents:'Documents',pictures:'Pictures',screenshots:'Screenshots'};
 const SAFE=Object.freeze(new Set(['briefing','weather','ai','plan-ask','document-ask','timer-list','now-playing']));
 // Requests that would change, send or buy something are never scheduled, even when they would only reach the AI.
 const ACTION_VERB=/^(?:please )?(?:delete|remove|erase|empty|clear|wipe|move|rename|copy|send|email|text|message|post|publish|submit|share|upload|buy|order|pay|book|cancel|close|quit|kill|shut ?down|restart|reboot|log ?off|sign out|install|uninstall|format|overwrite|replace|turn (?:on|off)|open|launch|start|run|type|click|press|σβησε|διαγραψε|αδειασε|μετακινησε|μετονομασε|αντιγραψε|στειλε|δημοσιευσε|αγορασε|πληρωσε|κλεισε|τερματισε|επανεκκινησε|εγκατεστησε|ανοιξε|τρεξε)\b/;
@@ -25,6 +27,23 @@ function parseSchedule(text,parse){
   const t=String(text||'').trim().replace(/[.!;]+$/,'');const s=fold(t);let m;
   if(/^(?:show|list|what are)(?: me)? (?:my )?(?:scheduled|recurring) (?:tasks|requests|jobs)$|^(?:show|list)(?: me)? (?:my )?(?:page )?watches$|^(?:δειξε|ποιες ειναι)(?: μου)? (?:τις )?(?:προγραμματισμενες εργασιες|παρακολουθησεις)(?: μου)?$/.test(s))return {type:'schedule',op:'list'};
   if((m=/^(?:stop|cancel|delete|remove) (?:the |my )?(?:scheduled (?:task|request) |watch(?: on)? |page watch )(?:for |about |on )?(.{2,80})$/.exec(s))||(m=/^(?:stop|cancel) watching (.{2,200})$/.exec(s))||(m=/^(?:stop|cancel|delete|remove) (?!(?:(?:the|my|our|this|that) )?(?:(?:whole|entire|daily|weekly|today['’]?s?|tomorrow['’]?s?|work|class|school|shift) )?schedule$)(?:the |my )?(?:scheduled )?(.{2,80}?) schedule$/.exec(s))||(m=/^(?:stop|cancel|delete|remove) (?:the |my )?schedule (?:for |to |about )(?!(?:today|tomorrow|tonight|this|next|the rest|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b)(.{2,80})$/.exec(s))||(m=/^(?:σταματα|ακυρωσε) (?:την )?(?:προγραμματισμενη εργασια|παρακολουθηση) (.{2,80})$/.exec(s)))return {type:'schedule',op:'stop',match:m[1].replace(/^(?:the|το|την)\s+/,'').trim()};
+  // "Tell me when a new file appears in Downloads", "Watch my Downloads folder" (Tolby, V3): known folders only.
+  if((m=/^(?:tell me|let me know|notify me) (?:when|if) (?:a |any )?(?:new )?(?:file|download|something|anything)s? (?:appears?|lands?|arrives?|shows? up|is added|gets added|comes in) (?:in|to|on) (?:my |the )?(downloads|desktop|documents|pictures|screenshots)(?: folder)?$|^(?:watch|monitor|keep an eye on) (?:my |the )?(downloads|desktop|documents|pictures|screenshots)(?: folder)?(?: for (?:new )?(?:files|downloads))?$/.exec(s)))
+    return {type:'schedule',op:'watch-folder',folder:(m[1]||m[2])};
+  if((m=/^(?:stop|cancel) watching (?:my |the )?(downloads|desktop|documents|pictures|screenshots)(?: folder)?$/.exec(s)))return {type:'schedule',op:'stop',match:m[1]};
+  // "Watch https://shop/x and tell me when the price drops below 80": a price threshold (Tolby, V3).
+  if((m=/^(?:watch|monitor|keep an eye on|track) (?:the (?:page|price (?:on|at)) |this page |the website )?(https?:\/\/\S{3,500}?)(?:,? (?:and )?(?:tell|notify|let) me (?:when|if) (?:the |its )?price (?:drops |goes |falls |gets |is |comes |rises |climbs )?(below|under|less than|above|over|more than) ([€$£]?\s?\d[\d,]*(?:\.\d{1,2})?)(?:\s?(?:€|eur|euros?|usd|dollars?|£|gbp|pounds?))?)(?: (hourly|daily|every hour|every day|once a day))?$/i.exec(t))){
+    let url;try{url=new URL(m[1]);}catch{return {type:'clarify',message:'That web address doesn’t look right. Say the full address, starting with https://.',clarification:{kind:'command'}};}
+    if(!/^https?:$/.test(url.protocol)||url.username||url.password)return {type:'clarify',message:'Talby can only watch ordinary http or https pages.',clarification:{kind:'command'}};
+    const value=Number(m[3].replace(/[€$£\s,]/g,''));if(!Number.isFinite(value)||value<=0||value>1e9)return {type:'clarify',message:'What price should Talby watch for? For example “below 80”.',clarification:{kind:'command'}};
+    return {type:'schedule',op:'watch',url:url.href,interval:/hour/i.test(m[4]||'')?'hourly':'daily',when:{op:/below|under|less/i.test(m[2])?'below':'above',value}};
+  }
+  // "Watch https://shop/x and tell me when it mentions in stock": a phrase appearing on the page (Tolby, Dots-style availability watch).
+  if((m=/^(?:watch|monitor|keep an eye on|track) (?:the page |this page |the website )?(https?:\/\/\S{3,500}?),? (?:and |to )?(?:tell|notify|let) me (?:when|if) (?:it|the page|the site) (?:mentions|says|contains|shows|has) [“"']?(.{2,60}?)[”"']?(?: (hourly|daily|every hour|every day|once a day))?$/i.exec(t))){
+    let url;try{url=new URL(m[1]);}catch{return {type:'clarify',message:'That web address doesn’t look right. Say the full address, starting with https://.',clarification:{kind:'command'}};}
+    if(!/^https?:$/.test(url.protocol)||url.username||url.password)return {type:'clarify',message:'Talby can only watch ordinary http or https pages.',clarification:{kind:'command'}};
+    return {type:'schedule',op:'watch',url:url.href,interval:/hour/i.test(m[3]||'')?'hourly':'daily',when:{op:'mentions',text:m[2].trim()}};
+  }
   if((m=/^(?:watch|monitor|keep an eye on|track) (?:the page |this page |the website )?(https?:\/\/\S{3,500}?)(?: (?:and|to) (?:tell|notify|let) me (?:when|if) (?:it|anything|something)(?: important)? changes)?(?: (hourly|daily|every hour|every day|once a day))?$/i.exec(t))||(m=/^(?:παρακολουθησε|προσεχε) (?:τη σελιδα )?(https?:\/\/\S{3,500}?)(?: και πες μου (?:οταν|αν) αλλαξει)?$/i.exec(s.replace(/https?:\/\/\S+/,u=>t.match(/https?:\/\/\S+/)?.[0]||u)))){
     let url;try{url=new URL(m[1]);}catch{return {type:'clarify',message:'That web address doesn’t look right. Say the full address, starting with https://.',clarification:{kind:'command'}};}
     if(!/^https?:$/.test(url.protocol)||url.username||url.password)return {type:'clarify',message:'Talby can only watch ordinary http or https pages.',clarification:{kind:'command'}};
@@ -47,27 +66,40 @@ function validateScheduleStep(step){
   const keys=Object.keys(step).filter(k=>k!=='type');
   if(step.op==='list'&&keys.length===1)return {type:'schedule',op:'list'};
   if(step.op==='stop'&&keys.length===2&&typeof step.match==='string'&&step.match.trim()&&step.match.length<=200)return {type:'schedule',op:'stop',match:step.match.trim()};
-  if(step.op==='watch'&&keys.every(k=>['op','url','interval'].includes(k))&&['hourly','daily'].includes(step.interval)){let u;try{u=new URL(step.url);}catch{throw new Error('Invalid web address.');}if(!/^https?:$/.test(u.protocol)||u.username||u.password||u.href.length>600)throw new Error('Invalid web address.');return {type:'schedule',op:'watch',url:u.href,interval:step.interval};}
+  if(step.op==='watch'&&keys.every(k=>['op','url','interval','when'].includes(k))&&['hourly','daily'].includes(step.interval)){let u;try{u=new URL(step.url);}catch{throw new Error('Invalid web address.');}if(!/^https?:$/.test(u.protocol)||u.username||u.password||u.href.length>600)throw new Error('Invalid web address.');
+    const w=step.when,isMention=w&&w.op==='mentions'&&typeof w.text==='string'&&w.text.trim().length>=2&&w.text.length<=60&&!/[\x00-\x1f]/.test(w.text)&&Object.keys(w).length===2;
+    if(w!==undefined&&!isMention&&!(w&&['below','above'].includes(w.op)&&Number.isFinite(w.value)&&w.value>0&&w.value<=1e9&&Object.keys(w).length===2))throw new Error('Invalid watch condition.');
+    return {type:'schedule',op:'watch',url:u.href,interval:step.interval,...(w?{when:isMention?{op:'mentions',text:w.text.trim()}:{op:w.op,value:w.value}}:{})};}
+  if(step.op==='watch-folder'&&keys.length===2&&FOLDERS.includes(step.folder))return {type:'schedule',op:'watch-folder',folder:step.folder};
   if(step.op==='add'&&keys.every(k=>['op','text','rule'].includes(k))&&typeof step.text==='string'&&step.text.trim()&&step.text.length<=LIMITS.text&&step.rule&&/^\d{2}:\d{2}$/.test(step.rule.time||'')&&['daily','weekdays','weekly'].includes(step.rule.freq)&&(step.rule.freq!=='weekly'||Number.isInteger(step.rule.weekday)&&step.rule.weekday>=0&&step.rule.weekday<=6))
     return {type:'schedule',op:'add',text:step.text.trim(),rule:{freq:step.rule.freq,time:step.rule.time,...(step.rule.freq==='weekly'?{weekday:step.rule.weekday}:{})}};
   throw new Error('Invalid scheduled request.');
 }
-function cleanSchedules(list){return (Array.isArray(list)?list:[]).filter(x=>{try{if(!x||typeof x.id!=='string'||!Number.isFinite(x.next))return false;return x.kind==='watch'?!!validateScheduleStep({type:'schedule',op:'watch',url:x.url,interval:x.interval}):!!validateScheduleStep({type:'schedule',op:'add',text:x.text,rule:x.rule});}catch{return false;}}).slice(-(LIMITS.schedules+LIMITS.watches));}
+function cleanSchedules(list){return (Array.isArray(list)?list:[]).filter(x=>{try{if(!x||typeof x.id!=='string'||!Number.isFinite(x.next))return false;return x.kind==='folder'?FOLDERS.includes(x.folder):x.kind==='watch'?!!validateScheduleStep({type:'schedule',op:'watch',url:x.url,interval:x.interval,...(x.when?{when:x.when}:{})}):!!validateScheduleStep({type:'schedule',op:'add',text:x.text,rule:x.rule});}catch{return false;}}).slice(-(LIMITS.schedules+LIMITS.watches));}
 const HOUR=3600000,DAY=24*HOUR;
 function runSchedule(action,{schedules,now=new Date()}){
   const a=validateScheduleStep(action);const list=cleanSchedules(schedules).map(x=>({...x}));
-  const label=x=>x.kind==='watch'?`watching ${x.url} (${x.interval==='hourly'?'every hour':'once a day'})`:`“${x.text}” ${describeRule(x.rule)}`;
+  const label=x=>x.kind==='folder'?`watching your ${FOLDER_NAME[x.folder]} folder for new files`:x.kind==='watch'?`watching ${x.url}${x.when?(x.when.op==='mentions'?` for it to mention “${x.when.text}”`:` for a price ${x.when.op} ${formatAmount(x.when.value)}`):''} (${x.interval==='hourly'?'every hour':'once a day'})`:`“${x.text}” ${describeRule(x.rule)}`;
   if(a.op==='list')return {schedules:list,message:list.length?'Scheduled:\n'+list.map((x,i)=>`${i+1}. ${label(x)}`).join('\n'):'Nothing is scheduled.',unchanged:true};
   if(a.op==='stop'){
-    const want=fold(a.match),hits=list.filter(x=>fold(x.kind==='watch'?x.url:x.text).includes(want));
+    const want=fold(a.match),hits=list.filter(x=>fold(x.kind==='folder'?x.folder:x.kind==='watch'?x.url:x.text).includes(want));
     if(!hits.length)throw Object.assign(new Error(`Nothing scheduled matches “${a.match}”. Say “Show my scheduled tasks”.`),{notStarted:true});
     if(hits.length>1)throw Object.assign(new Error(`More than one matches: ${hits.map(label).join('; ')}. Say more of it.`),{notStarted:true,code:'clarify'});
     return {schedules:list.filter(x=>x!==hits[0]),message:`Stopped ${label(hits[0])}.`};
   }
+  if(a.op==='watch-folder'){
+    if(list.some(x=>x.kind==='folder'&&x.folder===a.folder))return {schedules:list,message:`Talby is already watching your ${FOLDER_NAME[a.folder]} folder.`,unchanged:true};
+    list.push({id:crypto.randomUUID(),kind:'folder',folder:a.folder,next:now.getTime()+5000,createdAt:now.getTime()});
+    return {schedules:list,message:`Talby will tell you when a new file appears in your ${FOLDER_NAME[a.folder]} folder, checking every minute while it’s running. Only file names are read, never their contents. Say “Stop watching ${FOLDER_NAME[a.folder]}” to stop.`};
+  }
   if(a.op==='watch'){
     if(list.filter(x=>x.kind==='watch').length>=LIMITS.watches)throw Object.assign(new Error('You are watching 20 pages. Stop one first.'),{notStarted:true});
-    if(list.some(x=>x.kind==='watch'&&x.url===a.url))return {schedules:list,message:'Talby is already watching that page.',unchanged:true};
-    const item={id:crypto.randomUUID(),kind:'watch',url:a.url,interval:a.interval,next:now.getTime()+60000,createdAt:now.getTime()};list.push(item);
+    const same=list.find(x=>x.kind==='watch'&&x.url===a.url);
+    if(same&&JSON.stringify(same.when||null)===JSON.stringify(a.when||null))return {schedules:list,message:'Talby is already watching that page.',unchanged:true};
+    if(same)list.splice(list.indexOf(same),1); // a new price condition replaces the old one
+    const item={id:crypto.randomUUID(),kind:'watch',url:a.url,interval:a.interval,...(a.when?{when:a.when}:{}),next:now.getTime()+60000,createdAt:now.getTime()};list.push(item);
+    if(a.when?.op==='mentions')return {schedules:list,message:`Talby will check ${new URL(a.url).hostname} ${a.interval==='hourly'?'every hour':'once a day'} and tell you when the page mentions “${a.when.text}”, quoting the sentence it found. Only that page is fetched, and only while Talby is running.`};
+    if(a.when)return {schedules:list,message:`Talby will check the price on ${new URL(a.url).hostname} ${a.interval==='hourly'?'every hour':'once a day'} and tell you when it is ${a.when.op} ${formatAmount(a.when.value)}. It reads the first price on the page and tells you which one it found on the first check. Only that page is fetched, and only while Talby is running.`};
     return {schedules:list,message:`Talby will check ${a.url} ${a.interval==='hourly'?'every hour':'once a day'} and tell you when its text changes. Only that page is fetched, and only while Talby is running. Say “Stop watching ${new URL(a.url).hostname}” to stop.`};
   }
   if(list.filter(x=>x.kind!=='watch').length>=LIMITS.schedules)throw Object.assign(new Error('You have 30 scheduled requests. Stop one first.'),{notStarted:true});
@@ -76,7 +108,7 @@ function runSchedule(action,{schedules,now=new Date()}){
 }
 // Clock tick: returns due items and the list with their next times.
 function dueSchedules(schedules,now=new Date()){
-  const due=[];const list=cleanSchedules(schedules).map(x=>{if(x.next>now.getTime())return x;due.push(x);return {...x,next:x.kind==='watch'?now.getTime()+(x.interval==='hourly'?HOUR:DAY):nextOccurrence(x.rule,now)};});
+  const due=[];const list=cleanSchedules(schedules).map(x=>{if(x.next>now.getTime())return x;due.push(x);return {...x,next:x.kind==='folder'?now.getTime()+60000:x.kind==='watch'?now.getTime()+(x.interval==='hourly'?HOUR:DAY):nextOccurrence(x.rule,now)};});
   return {due,schedules:list};
 }
 // Page text for change detection: scripts, styles and tags removed, spaces collapsed.
@@ -90,4 +122,43 @@ function compareWatch(previous,html){
   const before=new Set(String(previous.text||'').split(/(?<=[.!?])\s+/)),added=text.split(/(?<=[.!?])\s+/).filter(x=>x.length>3&&!before.has(x)).slice(0,3);
   return {changed:true,first:false,hash,text,summary:added.length?added.map(x=>x.slice(0,160)).join(' … '):'Some text was removed or reordered.'};
 }
-module.exports={SAFE,LIMITS,parseSchedule,validateScheduleStep,cleanSchedules,runSchedule,dueSchedules,pageText,compareWatch};
+// Prices on a page: "€89.99", "89,99 €", "$1,299.00", "EUR 45". The first one is the
+// product price on most shop pages; Talby names the one it found so a wrong pick is visible.
+const MONEY=/(?:([€$£])\s?(\d{1,3}(?:[.,\s]\d{3})*(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)|(\d{1,3}(?:[.,\s]\d{3})*(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)\s?(€|eur\b|usd\b|£|gbp\b)|\b(eur|usd|gbp)\s?(\d+(?:[.,]\d{1,2})?))/i;
+function amountOf(raw){
+  let v=String(raw).replace(/\s/g,'');
+  // "1.299,00" or "89,99": comma is the decimal mark; "1,299.00": the comma groups thousands.
+  if(/,\d{1,2}$/.test(v))v=v.replace(/\./g,'').replace(',','.');else v=v.replace(/,/g,'');
+  const n=Number(v);return Number.isFinite(n)?n:null;
+}
+function firstPrice(text){
+  const m=MONEY.exec(String(text||''));if(!m)return null;
+  const sym=(m[1]||m[4]||m[5]||'').toLowerCase(),raw=m[2]||m[3]||m[6];const amount=amountOf(raw);if(amount===null||amount<=0)return null;
+  const currency=sym==='€'||sym==='eur'?'€':sym==='£'||sym==='gbp'?'£':'$';
+  return {amount,currency,label:currency+amount.toLocaleString('en-GB',{minimumFractionDigits:amount%1?2:0,maximumFractionDigits:2})};
+}
+function formatAmount(v){return Number(v).toFixed(v%1?2:0);}
+// Price watch: tells only when the condition starts to hold (not on every check while it holds).
+function checkPrice(when,text,previous){
+  const price=firstPrice(text);if(!price)return {price:null,met:false,notify:false,first:!previous?.price};
+  const met=when.op==='below'?price.amount<when.value:price.amount>when.value;
+  const was=previous?.price?(when.op==='below'?previous.price.amount<when.value:previous.price.amount>when.value):false;
+  return {price,met,notify:met&&!was,first:!previous?.price};
+}
+// Phrase watch: tells only when the phrase newly appears, and quotes the sentence so you can judge it at a glance.
+function checkMention(when,text,previous){
+  const needle=String(when.text).toLowerCase(),hay=String(text||''),i=hay.toLowerCase().indexOf(needle);
+  const was=typeof previous?.text==='string'?previous.text.toLowerCase().includes(needle):false;
+  if(i<0)return {found:false,notify:false,first:!previous,quote:null};
+  const start=Math.max(0,Math.max(hay.lastIndexOf('.',i),hay.lastIndexOf('\n',i))+1),endRaw=hay.slice(i).search(/[.\n]/),end=endRaw<0?hay.length:i+endRaw+1;
+  const quote=hay.slice(start,end).replace(/\s+/g,' ').trim().slice(0,200);
+  return {found:true,notify:!was&&!!previous,first:!previous,quote};
+}
+// New files in a watched folder: names only, partial downloads and hidden/temporary files ignored.
+const PARTIAL=/\.(?:crdownload|part|partial|download|tmp|temp)$|^~\$|^\.|^desktop\.ini$|^thumbs\.db$/i;
+function newFiles(previous,names){
+  const now=(Array.isArray(names)?names:[]).filter(n=>typeof n==='string'&&!PARTIAL.test(n)).slice(0,2000);
+  if(!Array.isArray(previous))return {first:true,added:[],names:now.slice(0,2000)};
+  const before=new Set(previous);return {first:false,added:now.filter(n=>!before.has(n)),names:now};
+}
+module.exports={SAFE,LIMITS,FOLDERS,FOLDER_NAME,newFiles,parseSchedule,validateScheduleStep,cleanSchedules,runSchedule,dueSchedules,pageText,compareWatch,firstPrice,checkPrice,checkMention};

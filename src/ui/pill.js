@@ -99,6 +99,7 @@ function setLevel(value){
   lastLevel=level;
   window.TalbyMotion?.input(level);
   wave.style.setProperty('--wave-scale',(.08+Math.sqrt(level)*.92).toFixed(3));
+  $('pill-surface').style.setProperty('--voice-light',Math.sqrt(level).toFixed(3));
 }
 function render(state){
   morph.capture();

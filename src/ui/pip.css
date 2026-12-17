@@ -1,0 +1,34 @@
+/* Pip the sandpiper (Tolby). Colours by class, motion only when it means something, still under reduced motion. */
+.pip { display: inline-block; width: 36px; height: 26px; vertical-align: middle; overflow: visible; }
+.pip .pip-d { fill: #8a6a4b; } .pip .pip-b { fill: #b99872; } .pip .pip-w { fill: #f6f1e7; }
+.pip .pip-k { fill: #1d2a2a; } .pip .pip-o { fill: #3a4646; } .pip .pip-l { fill: #d9894b; } .pip .pip-s { fill: #e9a0a8; }
+.pip[data-tone=sky] .pip-d { fill: #4f7f9a; } .pip[data-tone=sky] .pip-b { fill: #86b0c4; }
+.pip[data-tone=moss] .pip-d { fill: #5e7d4f; } .pip[data-tone=moss] .pip-b { fill: #98b58a; }
+.pip[data-tone=rose] .pip-d { fill: #a45d70; } .pip[data-tone=rose] .pip-b { fill: #d097a6; }
+.pip[data-tone=violet] .pip-d { fill: #75619b; } .pip[data-tone=violet] .pip-b { fill: #a99bc9; }
+.pip .pip-shell { opacity: 0; }
+.pip .pip-head { transform-box: fill-box; transform-origin: 40% 90%; }
+.pip[data-state=found] .pip-shell { opacity: 1; }
+.pip[data-state=sleep] .pip-head { transform: translate(-2px, 2px) rotate(-18deg); }
+.pip[data-state=sleep] .pip-o { opacity: .0; }
+/* A small z drifts up beside a sleeping Pip; static under reduced motion. */
+.brief-card .pip[data-state=sleep] { position: relative; }
+@keyframes pip-z { 0% { opacity: 0; transform: translate(0, 2px); } 40% { opacity: .8; } 100% { opacity: 0; transform: translate(3px, -6px); } }
+.brief-card span:has(> .pip[data-state=sleep])::after { content: 'z'; opacity: .7; position: absolute; top: 2px; right: 5px; line-height: 1; animation: pip-z 3.2s ease-in-out infinite; }
+@keyframes pip-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(1.2px); } }
+@keyframes pip-lift { 0% { transform: translateY(1px); } 100% { transform: translateY(-.8px); } }
+.pip[data-state=scan] .pip-head { animation: pip-bob 1.1s ease-in-out infinite; }
+.pip[data-state=found] .pip-head { animation: pip-lift .5s ease-out 1 both; }
+/* Pip blinks now and then (the eye pixel closes for a moment), so it feels alive without ever moving the layout. */
+@keyframes pip-blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
+.pip .pip-k { transform-box: fill-box; transform-origin: center; animation: pip-blink 6.5s ease-in-out infinite; }
+.pip[data-state=sleep] .pip-k { animation: none; transform: scaleY(.15); }
+/* Done: Pip lifts its head and a little green tick pops in above its tail (the tick stays under reduced motion). */
+.pip .pip-tick { opacity: 0; } .pip .pip-t { fill: #3f9a68; }
+.pip[data-state=done] .pip-tick { opacity: 1; transform-box: fill-box; transform-origin: 50% 100%; animation: pip-pop .45s cubic-bezier(.3, 1.6, .5, 1) 1 both; }
+.pip[data-state=done] .pip-head { animation: pip-lift .5s ease-out 1 both; }
+@keyframes pip-pop { 0% { opacity: 0; transform: scale(.2) translateY(2px); } 100% { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .pip .pip-tick, .pip .pip-head, .pip .pip-k, .brief-card span::after { animation: none !important; } }
+/* In the notice above the composer, Pip takes the place of the dot. */
+body.nocturne-app .app-notice:is([data-tone=tolby],[data-tone=tolby-quiet]) .app-notice-dot { display: none; }
+body.nocturne-app .app-notice:is([data-tone=tolby],[data-tone=tolby-quiet]) .pip { flex: none; }

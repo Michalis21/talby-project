@@ -1,7 +1,7 @@
 'use strict';
 const Stripe = require('stripe');
 const {Billing} = require('./billing.cjs');
-const {LAUNCH_OFFER} = require('./plan-policy.cjs');
+const {offerMismatch} = require('./plan-policy.cjs');
 
 function paymentMode(env) {
   const mode = env.TALBY_PAYMENTS_MODE || 'test';
@@ -30,14 +30,17 @@ async function verifyStripeAccount(stripe, expectedAccount) {
 async function verifyStripeConfiguration(env = process.env, createClient = createStripeClient) {
   const mode = paymentMode(env);
   const live = mode === 'live';
-  const {STRIPE_SECRET_KEY: key, STRIPE_PRICE_ID: priceId, STRIPE_PORTAL_CONFIGURATION_ID: portalId,
+  const {STRIPE_SECRET_KEY: key, STRIPE_PRICE_ID: priceId, STRIPE_YEARLY_PRICE_ID: yearlyPriceId,
+    STRIPE_PORTAL_CONFIGURATION_ID: portalId,
     STRIPE_WEBHOOK_SECRET: webhookSecret, STRIPE_EXPECTED_ACCOUNT_ID: expectedAccount} = env;
-  if (!live && ![key, priceId, portalId, webhookSecret].some(Boolean)) {
+  if (!live && ![key, priceId, yearlyPriceId, portalId, webhookSecret].some(Boolean)) {
     return {stripe: null, mode, live};
   }
   const references = [
     ['STRIPE_EXPECTED_ACCOUNT_ID (account)', expectedAccount, /^acct_[a-zA-Z0-9]+$/],
-    ['STRIPE_PRICE_ID (price)', priceId, /^price_[a-zA-Z0-9]+$/],
+    ['STRIPE_PRICE_ID (monthly price)', priceId, /^price_[a-zA-Z0-9]+$/],
+    // Yearly is required for live sales and optional while testing.
+    ...(live || yearlyPriceId ? [['STRIPE_YEARLY_PRICE_ID (yearly price)', yearlyPriceId, /^price_[a-zA-Z0-9]+$/]] : []),
     ['STRIPE_PORTAL_CONFIGURATION_ID (portal configuration)', portalId, /^bpc_[a-zA-Z0-9]+$/],
     ['STRIPE_WEBHOOK_SECRET (webhook signing secret)', webhookSecret, /^whsec_[a-zA-Z0-9]+$/]
   ];
@@ -49,22 +52,20 @@ async function verifyStripeConfiguration(env = process.env, createClient = creat
     throw new Error('Talby’s Stripe account must support charges and payouts before live Checkout.');
   }
   const [catalog, portal] = await Promise.all([
-    new Billing({stripe, priceId, live}).catalog(),
+    new Billing({stripe, priceId, yearlyPriceId: yearlyPriceId || null, live}).catalog({fresh: true}),
     stripe.billingPortal.configurations.retrieve(portalId)
   ]).catch(() => {
     throw new Error('Stripe could not verify the selected price or portal configuration in this account and mode.');
   });
-  if (catalog.currency !== LAUNCH_OFFER.currency || catalog.amount !== LAUNCH_OFFER.amount ||
-      catalog.tax !== 'Tax included.') {
-    throw new Error('Use the Talby EUR 14.99 tax-inclusive monthly price in both modes.');
-  }
+  const wrong = offerMismatch(catalog);
+  if (wrong) throw new Error('Use the Talby launch prices in both modes: '+wrong+'.');
   const features = portal.features;
   if (!portal.active || portal.livemode !== live || !features?.subscription_cancel?.enabled ||
       !features.payment_method_update?.enabled || features.subscription_update?.enabled ||
       features.subscription_cancel.mode !== 'at_period_end') {
     throw new Error('Use an active Talby portal with period-end cancellation, payment method updates, and plan changes disabled.');
   }
-  return {stripe, mode, live, priceId, portalId, webhookSecret};
+  return {stripe, mode, live, priceId, yearlyPriceId: yearlyPriceId || null, portalId, webhookSecret};
 }
 
 module.exports = {paymentMode, createStripeClient, verifyStripeAccount, verifyStripeConfiguration};

@@ -14,7 +14,7 @@ function tabsMessage(view){
   return 'Chrome is connected, but no tab is shared. Click the Talby button in Chrome and choose Share this tab.';
 }
 
-async function runBrowserAction(intent,{browser,resource,signal,checkPermission,ask,save,status=()=>{},context='',fetch=globalThis.fetch,downloads}){
+async function runBrowserAction(intent,{browser,resource,signal,checkPermission,ask,save,saveDoc,status=()=>{},context='',fetch=globalThis.fetch,downloads}){
   const view=browser?.snapshot();
   if(intent.type==='browser-tabs')return {message:tabsMessage(view),kind:'browser'};
   if(intent.type==='browser-manage'){
@@ -22,8 +22,8 @@ async function runBrowserAction(intent,{browser,resource,signal,checkPermission,
     return runTabTools(intent,{browser,resource,signal,checkPermission});
   }
   if(intent.type==='browser-capture'){
-    status(intent.url?'Opening and verifying the Chrome page…':intent.mode==='compare'||intent.mode==='tabs'?'Reading your open pages…':intent.mode==='form'?'Reading the form…':'Reading the shared Chrome page…',intent.mode==='pdf'?'report':'browser-read');
-    return captureBrowserPage(intent,{browser,resource,save,checkPolicy:checkPermission,signal,ask:typeof ask==='function'?async(prompt,options)=>{
+    status(intent.url?'Opening and verifying the Chrome page…':intent.mode==='compare'||intent.mode==='tabs'?'Reading your open pages…':intent.mode==='form'?'Reading the form…':'Reading the shared Chrome page…',['pdf','docx'].includes(intent.mode)?'report':'browser-read');
+    return captureBrowserPage(intent,{browser,resource,save,saveDoc,checkPolicy:checkPermission,signal,ask:typeof ask==='function'?async(prompt,options)=>{
       status(intent.mode==='compare'?'Comparing the pages…':intent.mode==='tabs'?'Summarizing your open pages…':intent.mode==='brief'?'Summarizing the page…':'Answering from the page…');
       return ask(prompt,options);
     }:undefined});

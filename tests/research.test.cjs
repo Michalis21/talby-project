@@ -125,3 +125,15 @@ test('Long sources are cut to the sentences that match the topic so on-device AI
   await runResearch({type:'research',topic:'the electric scooter market',mode:'brief'},{fetch,ask:async p=>{asked=p;return 'Facts [1].';}}).catch(()=>{});
   if(asked)assert.ok(Buffer.byteLength(asked)<=PROMPT_BUDGET);
 });
+
+test('an empty search falls back to the title search once',async()=>{
+  const {findSources}=require('../src/core/research.cjs');
+  const urls=[];
+  const fetchFn=async url=>{urls.push(String(url));const u=new URL(url);const a=u.searchParams.get('action'),l=u.searchParams.get('list');
+    if(l==='search')return {ok:true,json:async()=>({query:{search:[]}})};
+    if(a==='opensearch')return {ok:true,json:async()=>(['x',['History of the euro'],[],[]])};
+    return {ok:true,json:async()=>({query:{pages:[{pageid:7,title:'History of the euro',fullurl:'https://en.wikipedia.org/wiki/History_of_the_euro',extract:'The euro was introduced in 1999.'}]}})};};
+  const out=await findSources('the history of the euro',{fetch:fetchFn});
+  assert.equal(out.length,1);assert.equal(out[0].title,'History of the euro');
+  assert.ok(urls.some(u=>u.includes('opensearch')));
+});

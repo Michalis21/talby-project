@@ -91,7 +91,7 @@ async function capturePages(action,{browser,resource,checkPolicy,signal,ask}){
   const lines=read.map(p=>`**${shortName(p)}**\n${(pageExcerpts(p.text)[0]||p.text.slice(0,300)).replace(/\s+/g,' ').slice(0,300)}`).join('\n\n');
   return {kind:'browser',evidence,message:`${why}\n\n${lines}${sources}`};
 }
-async function captureBrowserPage(action,{browser,resource,save,checkPolicy,signal,ask}){
+async function captureBrowserPage(action,{browser,resource,save,saveDoc,checkPolicy,signal,ask}){
   if(action.mode==='compare'||action.mode==='tabs')return capturePages(action,{browser,resource,checkPolicy,signal,ask});
   const opened=action.url?await browser.openPage(action.url,resource.navigation,signal,checkPolicy):null;
   const opening=opened?{committed:true,commitMessage:'Chrome opened the verified page before cancellation.'}:{};
@@ -122,6 +122,18 @@ async function captureBrowserPage(action,{browser,resource,save,checkPolicy,sign
       if(typeof answer==='string'&&answer.trim())return {...opening,kind:'browser',evidence,message:`${answer.trim()}\n\nFrom: ${page.title}\n${page.url}`};
       const lines=answerLines(page.text,action.question);
       return {...opening,kind:'browser',evidence,message:`${privatePage(page.url)?'This looks like a private page, so only on-device AI may read it. Turn on on-device AI to ask about it.':'No AI is available to answer that right now. Turn on on-device AI or connect free AI.'} Here are the page’s key lines instead:\n\n${lines.join('\n\n')||page.text.slice(0,600)}\n\nFrom: ${page.title}\n${page.url}`};
+    }
+    if(action.mode==='docx'){
+      // The page's own words, in order, as a new Word document: no AI, nothing rewritten.
+      const text=page.text.replace(/\r/g,'').split(/\n{2,}|\n/).map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean);
+      if(!text.length)throw Object.assign(new Error('The shared page has no readable text. Open the article or sign in on the page, then try again.'),{notStarted:true});
+      if(typeof saveDoc!=='function')throw Object.assign(new Error('Word documents can’t be saved here.'),{notStarted:true});
+      const title=String(page.title||'Web page').replace(/[#*_`\[\]]/g,'').trim().slice(0,120)||'Web page';
+      const markdown=['# '+title,'Source: '+page.url,...text].join('\n\n');
+      check();
+      const saved=await saveDoc(markdown,{title,signal});
+      check();
+      return {...opening,kind:'report',message:`${saved.message}\n\nCopied ${text.length} paragraph${text.length===1?'':'s'} from “${title}”, word for word.\n${page.url}`,evidence:{state:'verified',method:'file-read-back'}};
     }
     const excerpts=pageExcerpts(page.text);
     if(!excerpts.length)throw Object.assign(new Error('The verified page has no readable text. Open the article or sign in on the page, then try again.'),{notStarted:true});

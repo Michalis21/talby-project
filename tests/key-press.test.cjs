@@ -65,3 +65,48 @@ test('Browser shortcuts by name: bookmark, private window, paste as plain text',
   for(const [said,combo] of [['bookmark this page','ctrl+d'],['add this page to my favorites','ctrl+d'],['open a new incognito window','ctrl+shift+n'],['go incognito','ctrl+shift+n'],['open an inprivate window','ctrl+shift+n'],['paste as plain text','ctrl+shift+v'],['paste without formatting','ctrl+shift+v']])
     assert.equal(parseKeyCommand(said)?.combo,combo,said);
 });
+test('pointing phrasings find the control instead of going to the AI (CAT-A276)',()=>{
+  const {interpretRequest}=require('../src/core/request-routing.cjs');
+  for(const [said,q] of [['Point at Save','save'],['Point to the Share button','share'],['Show me where the Save button is','save'],['Underline Export','export']]){const i=interpretRequest(said);assert.equal(i.type,'numbers',said);assert.equal(i.op,'find');assert.equal(i.query,q);}
+  assert.notEqual(interpretRequest('Mark this email as read').op,'find');assert.equal(interpretRequest('Show me where my resume is').type!=='numbers',true);
+});
+
+test('pointing at a control next to another: parsed with a direction and found by position',()=>{
+  const {parseKeyPress}=require('../src/core/key-press.cjs');
+  const guide=require('../src/core/control-guide.cjs');
+  const r=require('../src/core/request-routing.cjs').previewRoute('Show me the icon next to Search',{messages:[],now:2e5});
+  assert.deepEqual([r.type,r.op,r.query,r.near],['numbers','find','search','next']);
+  assert.equal(require('../src/core/request-routing.cjs').previewRoute('highlight the field below Name',{messages:[],now:2e5}).near,'below');
+  const b=(x,y)=>({x,y,width:80,height:30});
+  const items=[{name:'Search',bounds:b(100,100)},{name:'Mic',bounds:b(190,100)},{name:'Menu',bounds:b(400,100)},{name:'Name',bounds:b(100,200)},{name:'Email',bounds:b(100,260)}];
+  assert.equal(guide.neighbor(items,'Search','next').name,'Mic');
+  assert.equal(guide.neighbor(items,'Mic','left').name,'Search');
+  assert.equal(guide.neighbor(items,'Name','below').name,'Email');
+  assert.equal(guide.neighbor(items,'Email','below'),null);
+});
+
+test('typed text ends at an explicit "then" or ", and" before a real command, and keeps its own "and"',()=>{
+  const {interpretRequest}=require('../src/core/request-routing.cjs');
+  const steps=t=>interpretRequest(t,{messages:[],now:2e5}).steps.map(s=>s.type==='keys'&&s.text!==undefined?'type:'+s.text:s.type==='window'?'window:'+s.op+':'+s.app:s.type==='keys'?'key:'+s.combo:s.type+':'+s.target);
+  assert.deepEqual(steps('Open Notepad and type hello then close notepad'),['app:notepad','type:hello','window:close:notepad']);
+  assert.deepEqual(steps('Open Notepad, type my notes, and close notepad'),['app:notepad','type:my notes','window:close:notepad']);
+  assert.deepEqual(steps('Open Notepad and type salt and pepper and press enter'),['app:notepad','type:salt and pepper','key:enter']);
+  assert.deepEqual(steps('Open Notepad and type black and white'),['app:notepad','type:black and white']);
+  assert.deepEqual(steps('Open Notepad, type hello, press enter, type world'),['app:notepad','type:hello','key:enter','type:world']);
+  assert.deepEqual(steps('Open Notepad and type tea, coffee and milk'),['app:notepad','type:tea, coffee and milk']);
+  assert.deepEqual(steps('Open Notepad, paste, and save'),['app:notepad','key:ctrl+v','key:ctrl+s']);
+});
+
+test('bare "copy" presses Ctrl+C, so "Switch to Notepad, select all, and copy" is one plan; "copy that" still copies the answer',()=>{
+  const {interpretRequest}=require('../src/core/request-routing.cjs');
+  assert.deepEqual(interpretRequest('copy',{messages:[],now:2e5}),{type:'keys',combo:'ctrl+c',repeat:1});
+  assert.deepEqual(interpretRequest('Switch to Notepad, select all, and copy',{messages:[],now:2e5}).steps.map(s=>s.combo||s.op),['focus','ctrl+a','ctrl+c']);
+  assert.equal(interpretRequest('copy that',{messages:[],now:2e5}).type,'clipboard');
+});
+
+test('a comma list after "Open X" never turns editing words into apps to start',()=>{
+  const {interpretRequest}=require('../src/core/request-routing.cjs');
+  const r=interpretRequest('Open Notepad, select all, and delete',{messages:[],now:2e5});
+  assert.ok(!(r.steps||[]).some(s=>s.type==='start-app'),JSON.stringify(r));
+  assert.deepEqual(interpretRequest('Open Word, Excel and PowerPoint',{messages:[],now:2e5}).steps.map(s=>s.target),['word','excel','powerpoint']);
+});

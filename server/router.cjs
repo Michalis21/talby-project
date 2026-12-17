@@ -44,6 +44,10 @@ function planJob({catalog,types}){
     }};
 }
 class Router {
+  // Optional QuotaManager (quota.cjs): skips routes whose published request/token limits are used up.
+  quota=null;
+  // Optional AnswerCache (answer-cache.cjs): timeless, non-personal questions are answered once an hour per wording.
+  cache=null;
   constructor({store,routes,keys=process.env,dailyBudgetMicro=10000000,freeDailyBudgetMicro=dailyBudgetMicro,maxRequestMicro=500000,request=requestProvider,policy,wait=delay,usageRecorder}){if(!Number.isSafeInteger(maxRequestMicro)||maxRequestMicro<1)throw new Error('Set a finite per-request cost ceiling.');Object.assign(this,{store,routes,keys,dailyBudgetMicro,freeDailyBudgetMicro,maxRequestMicro,request,wait,usageRecorder});this.policy=validatePolicy(policy);this.busy=new Set();this.affinity=new Affinity(()=>store.now());store.registerPolicy(this.policy);}
   // Models a signed-in person can pick in Manual mode: configured, keyed, on their plan.
   availableModels(user){
@@ -93,7 +97,7 @@ class Router {
     const effort=effortFor(task,mode);
     if(trace)trace.common.feature_or_workflow=task.category;
     const stickyKey=this.affinity.key(user.id,sessionId),stickyRoute=manualRoute?null:this.affinity.get(stickyKey);
-    const {selected,compatible,privacyBlocked}=chooseRoutes({routes:this.routes,task,plan:p.plan,keys:this.keys,store:this.store,policy:this.policy,mode,manualRoute,stickyRoute});
+    const {selected,compatible,privacyBlocked}=chooseRoutes({routes:this.routes,task,plan:p.plan,keys:this.keys,store:this.store,policy:this.policy,mode,manualRoute,stickyRoute,quota:this.quota});
     if(!selected.length){
       if(task.privacy==='local-only')fail(409,'privacy','This request requires on-device processing. Cloud routing is disabled for it.');
       if(manualRoute)fail(409,'manual_unavailable','The model you chose can’t take this request right now. Choose another one or switch back to Automatic.');
@@ -104,6 +108,9 @@ class Router {
       if(task.quality==='high')fail(503,'reasoning_unavailable','A model configured for advanced reasoning is unavailable on this plan.');
       fail(503,'unavailable','Talby AI is temporarily unavailable. Local actions still work.');
     }
+    // A cached answer to the same timeless question: free, instant, and no provider is called.
+    const cached=!job&&!manualRoute&&this.cache?.get(text,{history:requirements.history?.length||0});
+    if(cached){if(trace)trace.common.routing_reason='answer_cache';if(typeof onDelta==='function')onDelta(cached.answer);return {answer:cached.answer,usage:this.store.usage(user),routing:{provider:cached.provider,model:cached.model,label:'Saved answer',tier:'efficient',quality:task.quality,mode,attempts:0,escalated:false,switched:false,partial:false,cached:true,tokens:null,estimatedCostMicro:0,costStatus:'cached'}};}
     const reserved=selected.reduce((sum,x)=>sum+x.cost,0);
     this.store.reserve(user,id,hash(text),reserved,this.dailyBudgetMicro,this.freeDailyBudgetMicro);
     if(trace){
@@ -121,6 +128,8 @@ class Router {
       while(queue.length){
         bounded.throwIfAborted();const {route,cost:estimate}=queue.shift();
         if(!this.store.available(route.id))continue;
+        if(this.quota&&!this.quota.allows(route,Math.ceil(task.inputBytes/3)+task.maxOutput))continue;
+        const slot=this.quota?.reserve(route,Math.ceil(task.inputBytes/3)+task.maxOutput);
         if(consumed+estimate>reserved)fail(429,'budget','The provider exceeded its estimated cost. Further attempts were stopped.');
         attempt++;
         this.store.startAttempt({userId:user.id,requestId:id,attempt,route,plan:p.plan,category:task.category,policyVersion:this.policy.version,estimated:estimate});attempted=true;
@@ -138,6 +147,7 @@ class Router {
           this.store.finishAttempt(user.id,id,attempt,{state:bounded.aborted?'cancelled':'failed',cost:actual,usage:e.usage??null,error:errorCode});
           meterAttempt(trace,route,attemptStarted,e,statusFor(e,bounded),errorCode);
           if(!bounded.aborted&&!HEALTHY_FAILURES.has(e.kind))this.store.unhealthy(route.id,e.retryAfter);
+          if(e.kind==='rate')this.quota?.exhausted(route,e.retryAfter);
           if(e.kind==='refused')fail(422,'refused','The AI service declined this request. Talby did not try another service.');
           if(emitted&&!bounded.aborted)fail(502,'interrupted','The answer was interrupted part way. Ask again for the full answer.');
           if(bounded.aborted)break;
@@ -148,12 +158,14 @@ class Router {
           if(queue.length)await this.wait(Math.min(250,40*2**(attempt-1)+Math.floor(Math.random()*40)),undefined,{signal:bounded});
           continue;
         }
+        if(result.usage)this.quota?.settle(slot,(result.usage.input??0)+(result.usage.output??0));
         const actual=Number.isSafeInteger(result.cost)&&result.cost>=0?result.cost:null;
         consumed+=actual??estimate;
         this.store.finishAttempt(user.id,id,attempt,{state:bounded.aborted?'cancelled':'completed',cost:actual,usage:result.usage??null});
         meterAttempt(trace,route,attemptStarted,result,bounded.aborted?statusFor(null,bounded):'success');
         bounded.throwIfAborted();
         this.store.healthy(route.id);this.store.settle(user.id,id,'done',consumed);
+        if(!job&&!manualRoute&&result.partial!==true)this.cache?.set(text,result.answer,{history:requirements.history?.length||0,provider:route.provider,model:route.model});
         if(!manualRoute)this.affinity.set(stickyKey,route.id);
         const u=result.usage;
         return {answer:result.answer,usage:this.store.usage(user),routing:{

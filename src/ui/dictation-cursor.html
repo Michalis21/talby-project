@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline'">
+<title>Talby · Dictation</title>
+<style>
+body{margin:0;display:grid;place-items:center;height:100vh;overflow:hidden}
+div{display:flex;align-items:center;justify-content:center;gap:2px;width:54px;height:28px;
+  color:#a0ffce;border:1px solid #e0fff0;border-radius:20px;background:#06392e;
+  box-shadow:0 0 0 1px #002c22a6,0 4px 9px #001c1740}
+@media (prefers-reduced-transparency:no-preference) and (forced-colors:none){
+  body:not(.opaque) div{background:radial-gradient(ellipse at 30% 120%,#26bc877d,transparent 70%),
+    linear-gradient(165deg,#195346f5,#052620ed);box-shadow:inset 0 1px #cfffe05c,0 0 0 1px #002c22aa,0 3px 9px #01291c50}
+}
+svg{margin-right:3px;color:white}
+i{width:2.5px;height:3px;border-radius:2px;background:currentColor}
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none){
+  body:not(.still) i{transition:transform 115ms ease-out}
+}
+@media (prefers-reduced-motion:reduce),(forced-colors:active){
+  i{transform:none!important}
+}
+.still i{transform:none!important}
+@media(forced-colors:active){div{border-color:CanvasText;background:Canvas}i{background:CanvasText}}
+</style></head>
+<body><div role="img" aria-label="Dictation microphone active">
+<svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" fill="none" stroke-width="1.5" stroke-linecap="round">
+<rect x="6" y="1.5" width="4" height="8" rx="2" fill="currentColor" stroke="none"/>
+<path d="M3.5 7a4.5 4.5 0 0 0 9 0M8 12v2.5M6 14.5h4"/></svg>
+<i></i><i></i><i></i><i></i><i></i></div></body></html>

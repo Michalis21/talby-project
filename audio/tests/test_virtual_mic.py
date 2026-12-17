@@ -20,6 +20,16 @@ def test_off_unless_the_variable_names_a_folder(monkeypatch):
     assert from_environment() is None
 
 
+def test_worker_opens_reads_and_closes_a_virtual_microphone(tmp_path):
+    from worker import speech_stream
+
+    with speech_stream(VirtualSoundDevice(tmp_path), "") as (stream, rate, _):
+        pcm, overflow = stream.read(rate // 5)
+        assert len(pcm) == 2 * (rate // 5)
+        assert not overflow
+    assert stream._stop.is_set()
+
+
 def test_plays_queued_speech_in_real_time_then_quiet_room(tmp_path):
     sd = VirtualSoundDevice(tmp_path)
     assert sd.query_devices()[0]["max_input_channels"] == 1

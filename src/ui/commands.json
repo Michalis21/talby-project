@@ -56,6 +56,22 @@
     "offline": true
   },
   {
+    "id": "start-menu",
+    "title": "Open the Start menu",
+    "example": "Open the Start menu",
+    "greek": "Άνοιξε το μενού Έναρξης",
+    "permission": "Press the Windows key",
+    "offline": true
+  },
+  {
+    "id": "news",
+    "title": "Latest news on a topic",
+    "example": "What’s the latest on OpenAI?",
+    "greek": "Τι νέα υπάρχουν για την OpenAI;",
+    "permission": "Send the topic to Google News",
+    "offline": false
+  },
+  {
     "id": "keys",
     "title": "Press keys and scroll",
     "example": "Scroll down",
@@ -65,7 +81,7 @@
   },
   {
     "id": "click",
-    "title": "Click a button by name",
+    "title": "Click, double-click or right-click by name",
     "example": "Click Save",
     "greek": "Πάτα το κουμπί Αποθήκευση",
     "permission": "Click in the app in front",
@@ -157,6 +173,22 @@
     "example": "Turn on clipboard history",
     "greek": "Ενεργοποίησε το ιστορικό προχείρου",
     "permission": "Off unless you turn it on; this session only, in memory, never saved; skips passwords",
+    "offline": true
+  },
+  {
+    "id": "screen-memory",
+    "title": "Screen memory (opt-in)",
+    "example": "Turn on screen memory",
+    "greek": "Ενεργοποίησε τη μνήμη οθόνης",
+    "permission": "Off unless you turn it on; only words, only in memory, pictures deleted at once; skips password managers, banks and private windows",
+    "offline": true
+  },
+  {
+    "id": "teach",
+    "title": "Teach Talby by doing",
+    "example": "Save what I just did as my focus time",
+    "greek": "Θυμήσου αυτό ως ώρα συγκέντρωσης",
+    "permission": "Saves only the apps, websites and timers Talby just did, when you ask (or the names of your open apps: “Save my open apps as work mode”); stays on this PC",
     "offline": true
   },
   {
