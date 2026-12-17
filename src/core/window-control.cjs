@@ -68,6 +68,7 @@ function parseWindowCommand(s){
   if((m=s.match(/^(?:close|quit|exit) (?:the )?(.+?)(?: app| application| window)?$|^(?:κλεισε) (?:το |τον |την )?(.+)$/))){
     const name=(m[1]||m[2]).trim();
     if(/^(?:all|everything|tabs?|the tabs.*|this tab|ολα)\b|full ?screen|πληρη οθονη|timer|χρονομετρ|microphone|μικροφωνο|mic$|ηχο|wi-?fi|bluetooth/.test(name))return null;
+    if(/^(?:this|that|current)(?: active)? (?:window|app|application|program)$|^(?:this|that|current) (?:window|app|application|program)$/.test(name+' '+(/ (?:window|app|application)$/.exec(s)||[''])[0].trim()) || (/^(?:this|that|current)$/.test(name)&&/ (?:window|app|application)$/.test(s)))return {type:'window',op:'close',target:'current'};
     if(/^(?:that|it|this|αυτο)$/.test(name))return {type:'clarify',message:/[Ͱ-Ͽ]/.test(s)?'Ποιο παράθυρο να κλείσω; Πες το όνομα της εφαρμογής.':'Which app should I close? Say its name, for example “Close Spotify”.',clarification:{kind:'command'}};
     return {type:'window',op:'close',...app(name)};
   }
