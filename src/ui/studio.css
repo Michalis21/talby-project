@@ -651,4 +651,4 @@ body.nocturne-app #modal:has(#search-conversations:focus) #dialog-history button
 :root body.nocturne-app #modal .account-local-ai h3 { font-size: 16px; font-weight: 640; letter-spacing: -.01em; margin: 0 0 2px; }
 :root body.nocturne-app #modal .account-local-ai :is(p, #local-ai-status) { font-size: 13px; line-height: 1.5; margin: 0; }
 :root body.nocturne-app #modal .account-local-ai #local-ai-status { color: var(--shore-ink, #17211d); font-weight: 520; }
-:root body.nocturne-app #modal .account-local-ai > p:last-child { color: var(--shore-muted, #5d6a64); }
+:root body.nocturne-app #modal .account-local-ai > p:last-child { color: var(--shore-text-2, #3f4a45); }
