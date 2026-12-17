@@ -3064,9 +3064,9 @@ app.whenReady().then(async()=>{
         // Read my screen aloud (CAT-A289): the window's words or just its error lines go to the person's voice; no AI, no network.
         {const rd=await screenHasRequest({topic:'screen-read',what:'error'});
           assert('“Read the error on my screen aloud” speaks the error lines from the window or says there is none (CAT-A289) · '+String(rd?.message).slice(0,80),rd?.type==='help'&&/^(?:Reading |I read the window|I could not|Windows could not|Talby is in front|That window looks private|This needs|No \w+ voice|Windows didn)/.test(rd.message));}
-        // Screen X-ray (CAT-A290): everything useful on the window pulled out at once, read on the PC with no AI.
+        // Screen X-ray (CAT-A310): everything useful on the window pulled out at once, read on the PC with no AI.
         {const xr=await screenHasRequest({topic:'screen-xray'});
-          assert('“X-ray my screen” pulls the emails, links, numbers and errors off the window on this PC, or says it found none (CAT-A290) · '+String(xr?.message).slice(0,80),xr?.type==='help'&&/^(?:Screen X-ray of your |I could not|Windows could not|Talby is in front|That window looks private|This needs)/.test(xr.message));}
+          assert('“X-ray my screen” pulls the emails, links, numbers and errors off the window on this PC, or says it found none (CAT-A310) · '+String(xr?.message).slice(0,80),xr?.type==='help'&&/^(?:Screen X-ray of your |I could not|Windows could not|Talby is in front|That window looks private|This needs)/.test(xr.message));}
         // Did that work (CAT-A285): the newest step from the local log, said straight: confirmed, failed with a reason, or not sure.
         {await command('Did that work?');const dw=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
           assert('“Did that work?” answers from the local log without claiming more than was read back (CAT-A285) · '+dw.slice(0,70),/^(?:Yes\.|No\.|Probably\.|I’m not sure\.|I have nothing|“[^”]+” finished)/.test(dw));}

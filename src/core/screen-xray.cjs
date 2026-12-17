@@ -1,5 +1,5 @@
 'use strict';
-// Screen X-ray (CAT-A290): one sentence, "X-ray my screen", and everything useful on the window in front is pulled out
+// Screen X-ray (CAT-A310): one sentence, "X-ray my screen", and everything useful on the window in front is pulled out
 // at once: emails, links, phone numbers, codes, error lines and the numbers with their total. Each shows as a tap-to-copy
 // chip. It is read on this PC (the same private read as Ask the screen), uses no AI and no network, and the picture is
 // deleted straight after reading. Nothing is shown that was not literally on the window.
