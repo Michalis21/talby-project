@@ -21,6 +21,8 @@ Method: eight probe lists of 315 phrasings written the way people talk to ChatGP
 
 After the fixes shipped on 16-17 Dec (CAT-A268, A269, A280, A282) the same lists reach **253 of 315 (80%)**. The rest are mostly open questions, which an AI should answer, plus the cases below.
 
+**Speed of the routing step** (same 315 phrases, warm, Linux CI-class CPU, 17 Dec): p50 0.49 ms, p90 1.00 ms, p99 2.53 ms, max 3.5 ms. Phrases that end up going to an AI take about 1.25 ms to be recognised as such. The model call itself is not included. Robustness: 20,000 random phrases built from command words, quotes, emoji and accents caused zero exceptions (a 3,000-phrase version runs in `tests/router-fuzz.test.cjs`).
+
 ## 2. Known gaps (honest list)
 
 - Screen tasks by position: "click the first link", "fill in my email", "go to the next page", "accept the cookies". Needs reading the page, not only shortcuts.
