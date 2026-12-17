@@ -1819,7 +1819,7 @@ async function screenWatchRequest(intent){
     let then='',thenNote='';
     if(intent.then){const {safeThen}=require('./core/screen-watch.cjs'),{previewRoute}=require('./core/request-routing.cjs');
       let route=null;try{route=previewRoute(intent.then,{messages:[],now:Date.now()});}catch{}
-      if(safeThen(route))then=intent.then;else thenNote=` I won’t run “${intent.then}” on my own, because only safe follow-ups run unattended (a timer, volume or brightness), so I’ll just tell you.`;}
+      if(safeThen(route,intent.then))then=intent.then;else thenNote=` I won’t run “${intent.then}” on my own, because only safe follow-ups run unattended (a timer, volume, brightness or a note on the screen), so I’ll just tell you.`;}
     if(!w.start(intent.phrase,label,then))return say('Tell me what to watch for, for example “Tell me when this window says Download complete”.');
     if(!smokeMode){try{spawnNote(`Watching ${label} for “${intent.phrase}”`,'blue',4500);}catch{}}
     return say(`Watching ${label} for “${intent.phrase}”. I read that one window on this PC every few seconds (the picture is deleted each time) and tell you the moment it appears${then?`, then run “${then}”`:''}. I stop after 30 minutes. Say “Stop watching” to end it.${thenNote}`);
@@ -2852,7 +2852,7 @@ app.whenReady().then(async()=>{
         const shot=async request=>{await command(request);const name=/: ([^:]+\.png)\.$/.exec(currentChat().messages.at(-1).text)?.[1];if(!name)return null;const file=path.join(app.getPath('pictures'),'Screenshots',name);const size=nativeImage.createFromPath(file).getSize();fs.rmSync(file,{force:true});return size;};
         const whole=await shot('Take a screenshot.'),wholeReply=currentChat().messages.at(-1).text.slice(0,140);let windowReply='';
         const pad=require('node:child_process').spawn('notepad.exe',[],{detached:false,stdio:'ignore'});let window=null;
-        try{await new Promise(r=>setTimeout(r,1500));window=await shot('Capture only Notepad.');windowReply=currentChat().messages.at(-1).text.slice(0,140);}finally{try{pad.kill();}catch{}}
+        try{for(let attempt=0;attempt<4&&!window;attempt++){await new Promise(r=>setTimeout(r,attempt?2500:1500));try{window=await shot('Capture only Notepad.');}catch(error){if(!/isn’t open|minimized/.test(error.message)||attempt===3)throw error;}}windowReply=currentChat().messages.at(-1).text.slice(0,140);}finally{try{pad.kill();}catch{}}
         report.observations.push({feature:'screenshots',whole,window,reply:currentChat().messages.at(-1).text.slice(0,160)});
         assert('“Take a screenshot” and “Capture only Notepad” save real pictures that open at the screen and window sizes (CAT-A089, CAT-A090) · screen '+(whole?whole.width+'×'+whole.height:'none: '+wholeReply)+' · window '+(window?window.width+'×'+window.height:'none: '+windowReply),whole?.width>=640&&whole.height>=480&&window?.width>=100&&window.height>=100&&window.width<=whole.width&&window.height<=whole.height&&(window.width<whole.width||window.height<whole.height));}
         {const pad=require('node:child_process').spawn('notepad.exe',[],{detached:false,stdio:'ignore'});let on='',off='';
