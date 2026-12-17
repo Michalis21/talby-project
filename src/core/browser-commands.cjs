@@ -74,6 +74,9 @@ function pageQuestion(text){
   // A bare "here" counts only with page words: "what time is it here" is not about the page.
   if(/\bhere$/.test(f)&&/\b(?:points?|arguments?|price|prices|dates?|says?|said|mentioned|author|important|main|key|details|listed|written|summary|claims?|conclusions?|steps)\b/.test(f)&&/^(?:what|which|who|when|where|why|how|is|are|does|do|list|find|get|extract|give me|tell me|show me)\b/.test(f))return t;
   if(/^(?:what are|give me|list|tell me) (?:the )?(?:key|main|most important) (?:points|arguments|ideas|takeaways|facts)(?: (?:of|in|from) (?:this|the) (?:article|page|tab))?$/.test(f))return t;
+  // "Search this page for price", "find on page invoice", "what is this page about": the same page question, worded the other way round.
+  if((m=f.match(/^(?:search|look through|look at|check|scan) (?:this|the) (?:page|article|tab|site) for (.{2,80})$|^find on (?:this )?(?:page|tab) (.{2,80})$/)))return `Find ${(m[1]||m[2]).trim()} on this page`;
+  if(/^what(?:'s| is) (?:this|the) (?:page|article|tab|site) (?:about|for)$/.test(f))return 'What is this page about?';
   return null;
 }
 const {parseTabCommand,validateTabStep}=require('./tab-tools.cjs');
