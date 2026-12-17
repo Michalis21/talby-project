@@ -382,7 +382,7 @@ function parseIntentOnce(raw) {
   // "Cancel my alarm" touches only alarms, never a cooking timer that is also running.
   if(/^(?:cancel|delete|remove|clear|turn off|switch off|disable|stop|dismiss|silence)\s+(?:(?:all|the|my|all my|all the|tomorrow's|the morning|this|that)\s+)?(?:alarms?|wake[- ]?up(?: alarms?| calls?)?)(?: for tomorrow)?$|^(?:ακυρωσε|σβησε|κλεισε)\s+(?:(?:ολα )?(?:το|τα) )?ξυπνητηρια?$/.test(s))return {type:'timer-cancel',all:/\ball\b|alarms\b|ολα|ξυπνητηρια/.test(s),alarm:true};
   // One-off reminders are timers with a label, so asking for them lists the timers.
-  if(/^(?:show|list|check|read)(?: me)?(?: all)?(?: my| the| all my)? (?:upcoming |active )?reminders$|^what(?: are|'re)(?: all)?(?: my| the)? (?:upcoming |active )?reminders$|^what reminders (?:do i have|are set|have i set)(?: today| for today)?$|^(?:do i have|have i set) any reminders(?: set)?$/.test(s))return {type:'timer-list'};
+  if(/^(?:show|list|check|read)(?: me)?(?: all)?(?: my| the| all my)? (?:upcoming |active )?reminders$|^what(?: are|'re)(?: all)?(?: my| the)? (?:upcoming |active )?reminders(?: for today| today| for tomorrow| this week)?$|^what reminders (?:do i have|are set|have i set)(?: today| for today)?$|^(?:do i have|have i set) any reminders(?: set)?$/.test(s))return {type:'timer-list'};
   if(/^(?:what|which|show|list|show me|check)(?: are)?(?: my| the)? alarms?(?: do i have| are set| have i set)?$|^(?:do i have|have i set|is there) (?:an? |any )?alarms?(?: set)?(?: for tomorrow)?$/.test(s))return {type:'timer-list'};
   const speech=parseSpeechCommand(s);if(speech)return validateSpeechStep(speech);
   if(/^(?:unmute|turn on|switch on|enable)(?: the| my)? (?:microphone|mic)$/.test(s))return {type:'listen'};

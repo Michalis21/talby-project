@@ -141,7 +141,7 @@ function parseSystemCommand(s){
   // "Connect my headphones": pairing happens on the Bluetooth page.
   if(/^(?:connect|pair|add)(?: (?:new|wireless|bluetooth))? (?:headphones|headset|earbuds|earphones|airpods|speakers?|mouse|keyboard|controller)(?: (?:to|with) (?:computer|pc|laptop))?$/.test(s))return out('bluetooth-settings');
   // Night light has no public switch: Talby opens its settings page and says so.
-  if(/^(?:(?:open|show)(?: the)? )?night ?light(?: settings)?$|^(?:turn (?:on|off)|enable|disable|switch (?:on|off)) (?:the )?night ?light$|^turn (?:the )?night ?light (?:on|off)$|^(?:ανοιξε |κλεισε )?(?:το )?νυχτερινο φως$/.test(s))return out('nightlight-settings');
+  if(/^(?:(?:open|show)(?: the)? )?night ?light(?: settings| on| off)?$|^(?:turn (?:on|off)|enable|disable|switch (?:on|off)) (?:the )?night ?light$|^turn (?:the )?night ?light (?:on|off)$|^(?:ανοιξε |κλεισε )?(?:το )?νυχτερινο φως$/.test(s))return out('nightlight-settings');
   return null;
 }
 
