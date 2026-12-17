@@ -207,7 +207,14 @@ async function pollTolbyEvents(){
     // A new file was just seen: look again in 1.5 s instead of waiting for the next 10 s tick, so the nudge lands about 1.5 s after it stops growing (at most 20 quick looks).
     if(eventWatcher.pending.size&&quickLooks<20&&!quickTimer){quickLooks++;quickTimer=setTimeout(()=>{quickTimer=null;pollTolbyEvents();},1500);quickTimer.unref?.();}else if(!eventWatcher.pending.size)quickLooks=0;}
 }
-function syncEventTimer(){const level=require('./core/tolby.cjs').normalizeLevel(db.settings.tolby);const want=level==='suggest'||level==='execute';if(want&&!eventTimer){eventTimer=setInterval(pollTolbyEvents,smokeMode?2000:10000);eventTimer.unref?.();}else if(!want&&eventTimer){clearInterval(eventTimer);eventTimer=null;}}
+// A change in Downloads wakes the check at once (debounced to 600 ms) instead of waiting for the next 10 s tick: a finished download is noticed in about a second. The tick stays as the safety net.
+let downloadsWatch=null,watchDebounce=null;
+function watchDownloads(on){
+  if(!on){try{downloadsWatch?.close();}catch{}downloadsWatch=null;return;}
+  if(downloadsWatch||smokeMode)return;
+  try{downloadsWatch=fs.watch(app.getPath('downloads'),{persistent:false},()=>{if(watchDebounce)return;watchDebounce=setTimeout(()=>{watchDebounce=null;pollTolbyEvents();},600);watchDebounce.unref?.();});downloadsWatch.on('error',()=>{try{downloadsWatch.close();}catch{}downloadsWatch=null;});}catch{downloadsWatch=null;}
+}
+function syncEventTimer(){const level=require('./core/tolby.cjs').normalizeLevel(db.settings.tolby);const want=level==='suggest'||level==='execute';if(want&&!eventTimer){eventTimer=setInterval(pollTolbyEvents,smokeMode?2000:10000);eventTimer.unref?.();}else if(!want&&eventTimer){clearInterval(eventTimer);eventTimer=null;}watchDownloads(want);}
 let recentDismissals=[],heldBack={day:'',items:new Map()},nudgeShown=null,lastOffer=null,quietCache={at:0,fullscreen:false,inMeeting:false},quietBusy=false;
 const MEETING_APPS=/(?:teams|zoom|webex|skype|meet|slack huddle|discord)/i;
 function refreshQuiet(){

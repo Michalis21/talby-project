@@ -100,3 +100,13 @@ html[data-text-size=extra-large] body.nocturne-app .app-notice:is([data-tone=tol
 html[data-text-size=extra-large] body.nocturne-app .app-notice:is([data-tone=tolby],[data-tone=tolby-quiet]) { margin-bottom: 2px; padding-block: 3px; }
 html[data-text-size=extra-large] body.nocturne-app .app-notice:is([data-tone=tolby],[data-tone=tolby-quiet]) > #app-notice-pip { display: none; }
 html[data-text-size=extra-large] body.nocturne-app .app-notice:is([data-tone=tolby],[data-tone=tolby-quiet]) .text-button { padding-block: 2px; }
+
+/* Polish details: cards lift a little under the pointer, the main chip glows once as it arrives, log lines light up, selection uses Tolby's tint. */
+.brief-card { transition: transform .2s cubic-bezier(.2, .8, .2, 1), box-shadow .2s ease; }
+.brief-card:hover { transform: translateY(-1px); box-shadow: 0 14px 32px -16px color-mix(in srgb, var(--tint) 65%, transparent), inset 0 1px 0 rgb(255 255 255 / .6); }
+.brief-card :is(.brief-chip)::selection, .brief-card ::selection, .shore-log ::selection { background: color-mix(in srgb, var(--tint) 35%, transparent); }
+.brief-chip:first-of-type { animation: chip-in .34s cubic-bezier(.2, .8, .2, 1) both, chip-glow 1.6s .5s ease-out 1 both; }
+@keyframes chip-glow { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--tint, #c9a66b) 55%, transparent); } 100% { box-shadow: 0 0 0 10px transparent; } }
+.shore-log-list li { border-radius: 10px; transition: background-color .16s ease; }
+.shore-log-list li:hover { background: color-mix(in srgb, var(--tint) 9%, transparent); }
+@media (prefers-reduced-motion: reduce) { .brief-card, .shore-log-list li { transition: none; } .brief-card:hover { transform: none; } .brief-chip:first-of-type { animation: none !important; } }
