@@ -1156,6 +1156,8 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
     }
     if(intent.type==='teach'){
       if(!memoryScope()||!personalMemory)throw Object.assign(new Error('Your private memory isn’t ready yet, so nothing was saved.'),{notStarted:true});
+      if(intent.from==='open-apps'){if(!systemHost?.available)throw Object.assign(new Error('The Windows helper isn’t available, so I can’t see which apps are open.'),{notStarted:true});
+        return require('./core/workspaces.cjs').runWorkspace(intent,{host:systemHost,talbyPid:process.pid,save:async(name,steps)=>{await personalMemory.putShortcut(memoryScope(),{name,steps});const back=await personalMemory.resolve(memoryScope(),name);if(!back||back.steps.length!==steps.length)throw new Error('Talby couldn’t verify the saved action, so it isn’t saved.');return back;}});}
       return runTeach(intent,{recent:recentActions,save:async(name,steps)=>{await personalMemory.putShortcut(memoryScope(),{name,steps});const back=await personalMemory.resolve(memoryScope(),name);if(!back||back.steps.length!==steps.length)throw new Error('Talby couldn’t verify the saved action, so it isn’t saved.');return back;}});
     }
     if(intent.type==='screen-memory'){
@@ -2937,6 +2939,11 @@ app.whenReady().then(async()=>{
           finally{try{screenMemory.stop();syncScreenMemoryTimer();}catch{}try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}}
           report.observations.push({feature:'screen-memory',on:on.slice(0,80),found:found.slice(0,200),off:off.slice(0,80)});
           assert('Screen memory: “What was I reading about telescope” finds the words from the real Notepad window, “Forget everything” erases them, “Recap my day” adds up the time per app, and turning it off leaves nothing (CAT-A253) · '+recap.slice(0,100)+' · '+found.slice(0,160)+' | '+gone.slice(0,60)+' | '+off.slice(0,60),/^Found .*notepad/is.test(found)&&/telescope/i.test(found)&&/^I don’t remember/.test(gone)&&/notepad/i.test(recap)&&/is off/.test(off)&&!screenMemory.on&&screenMemory.entries.length===0);}
+        // Workspaces (CAT-A268): the open apps are kept by name only and "Start …" finds the saved action again.
+        if(systemHost?.available&&personalMemory&&memoryScope()){let said='',back=null,loose=null;
+          try{await command('Open Notepad');await new Promise(r=>setTimeout(r,2000));await command('Save my open apps as zebra workspace mode');said=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';back=await personalMemory.resolve(memoryScope(),'zebra workspace mode');loose=await personalMemory.resolve(memoryScope(),'Start zebra workspace mode');}
+          finally{try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}}
+          assert('“Save my open apps as zebra workspace mode” keeps the open apps by name (Notepad) as a Quicker Action and “Start zebra workspace mode” finds it (CAT-A268) · '+said.slice(0,140),/^Saved “zebra workspace mode”: .*Notepad/.test(said)&&back?.steps?.some(x=>x.type==='app'&&x.target==='notepad')&&loose?.name===back?.name&&!/title|Untitled/.test(JSON.stringify(back?.steps||[])));}
         // Signature feature (CAT-A254): teach by doing. Open an app, say "Save what I just did as …", and the name runs it later.
         if(systemHost?.available&&personalMemory&&memoryScope()){let said='',back=null;
           try{await command('Open Notepad');await command('Save what I just did as zebra focus time');said=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';back=await personalMemory.resolve(memoryScope(),'zebra focus time');}

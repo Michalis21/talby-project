@@ -354,6 +354,7 @@ function parseIntentOnce(raw) {
   const siteFind=parseSiteFind(clean);if(siteFind)return validateSiteFindStep(siteFind);
   const siteSearch=parseSiteSearch(clean);if(siteSearch)return siteSearch;
   // Copied text and screenshots come before notes: "make a note from what I copied".
+  {const ws=require('./workspaces.cjs').parseWorkspace(clean);if(ws)return validateTeachStep(ws);}
   const teach=parseTeach(clean);if(teach)return validateTeachStep(teach);
   const screenMemory=parseScreenMemory(clean);if(screenMemory)return validateScreenMemoryStep(screenMemory);
   const clipHistory=parseClipboardHistory(clean);if(clipHistory)return validateClipHistoryStep(clipHistory);
