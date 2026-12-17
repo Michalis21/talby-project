@@ -258,6 +258,12 @@ function interpretRequest(text,options={}){
   // Speech recognition and fast typing drop the apostrophe: "whats on my clipboard" means "what's on my clipboard".
   if(typeof text==='string')text=text.replace(/^(\s*(?:(?:hey |ok |okay )?talby[,:]?\s+)?)whats\b/i,"$1what's");
   if(typeof text==='string')text=require('./number-words.cjs').wordsToDigits(text);
+  // Everyday short forms: "save this as a pdf" is the page, "take me back" is Back, "take a photo" opens the camera.
+  if(typeof text==='string'){
+    text=text.replace(/^(\s*(?:(?:hey |ok |okay )?talby[,:]?\s+)?(?:please\s+)?)save (?:this|it|that) as (?:a )?pdf\s*[.!?]*$/i,'$1save this page as pdf')
+      .replace(/^(\s*(?:(?:hey |ok |okay )?talby[,:]?\s+)?(?:please\s+)?)take me back\s*[.!?]*$/i,'$1go back')
+      .replace(/^(\s*(?:(?:hey |ok |okay )?talby[,:]?\s+)?(?:please\s+)?)take (?:a )?(?:photo|selfie|picture of me)\s*[.!?]*$/i,'$1open the camera');
+  }
   // "Apps and features" is one Settings page, so "and" must not split it into two apps.
   if(typeof text==='string')text=text.replace(/\b(?:apps|programs) (?:and|&) features\b/ig,'apps settings');
   // "Open reddit in a new tab": a site always opens as a tab in the browser; "open my latest screenshot" is the newest picture, not an app.
