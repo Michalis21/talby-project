@@ -22,3 +22,15 @@ test('gives up when the window cannot be read, and one watch at a time',async()=
   w.start('x1');for(let i=0;i<5;i++)await w.tick();assert.equal(ev.at(-1),'gone');
   w.start('one');w.start('two');assert.equal(w.status().phrase,'two');
 });
+
+test('"then" follow-up: parsed, safe ones allowed, risky ones refused',()=>{
+  const {parseWatch,safeThen}=require('../src/core/screen-watch.cjs');
+  const {previewRoute}=require('../src/core/request-routing.cjs');
+  const w=parseWatch('Tell me when this window says done, then set a timer for 5 minutes');
+  assert.equal(w.phrase,'done');assert.equal(w.then,'set a timer for 5 minutes');
+  assert.equal(parseWatch('watch this window for finished and then mute').then,'mute');
+  assert.equal(parseWatch('tell me when this window says done').then,undefined);
+  const r=t=>previewRoute(t,{messages:[],now:2e5});
+  for(const t of ['set a timer for 5 minutes','mute','turn the volume down'])assert.equal(safeThen(r(t)),true,t);
+  for(const t of ['shut down','lock my screen','open chrome','delete my files'])assert.equal(safeThen(r(t)),false,t);
+});
