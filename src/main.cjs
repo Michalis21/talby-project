@@ -1322,6 +1322,7 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
     }
     if(intent.type==='address'){checkPermission?.();await shell.openExternal(intent.url);
       return {message:`Sent ${intent.host} to your default browser. The page itself was not checked.`,kind:'website',committed:true,commitMessage:'The website request was sent before cancellation completed.',evidence:{state:'handoff',method:'browser-url-handoff'}};}
+    if(intent.type==='known-folder'&&intent.size){runtime.set('executing','Adding up file sizes…');checkPermission?.();return require('./core/folder-size.cjs').runFolderSize(app.getPath(intent.folder),KNOWN_FOLDERS[intent.folder]);}
     if(intent.type==='known-folder'){const folder=app.getPath(intent.folder);checkPermission?.();const problem=await shell.openPath(folder);
       if(problem)throw Object.assign(new Error(`Windows couldn’t open your ${KNOWN_FOLDERS[intent.folder]} folder.`),{notStarted:true});
       return {message:`Opened your ${KNOWN_FOLDERS[intent.folder]} folder.`,kind:'file',evidence:{state:'handoff',method:'shell-open-folder'}};}
@@ -3106,6 +3107,11 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
       await main.webContents.executeJavaScript(`window.talby.command('I want you to read the file I attached')`);assert('Natural file request reaches the actual reader using an isolated picker selection',selectedFile.name==='command-fixture.csv'&&selectedFile.text.includes('One,12'));
       await command('Could you please analyze my CSV');assert('Natural analysis request calculates selected table data',currentChat().messages.at(-1).text.includes('total 20'));
       await command('I want you to make me a note saying Call the designer');assert('Natural note request writes and verifies its exact content without a file picker',/ · Call the designer\n$/.test(fs.readFileSync(notesFile(),'utf8')));
+      {const last=()=>currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+        await command('Search my notes for designer');const hit=last();await command('Search my notes for zebrafishqq');const miss=last();
+        assert('“Search my notes for designer” lists the matching note and a word nobody wrote says so (CAT-A268) · '+hit.slice(0,80).replace(/\n/g,' ')+' | '+miss.slice(0,60),/mention/.test(hit)&&/Call the designer/.test(hit)&&/No note mentions/.test(miss));}
+      {await command('How big is my downloads folder');const size=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+        assert('“How big is my downloads folder” adds up the real folder in plain words (CAT-A268) · '+size.slice(0,120),/^Your Downloads folder is (?:at least )?[\d.,]+ (?:bytes|KB|MB|GB) in [\d,]+ files?|^Your Downloads folder is empty/.test(size));}
       const naturalPdf=path.join(app.getPath('userData'),'natural-report.pdf');smokeIO={save:naturalPdf};await command('I want you to make me a PDF report from this file');assert('Natural PDF request reaches the native report executor',fs.readFileSync(naturalPdf).subarray(0,5).toString()==='%PDF-');
       const exportPath=path.join(app.getPath('userData'),'natural-chat.md');smokeIO={save:exportPath};await command('Could you save this chat as Markdown');assert('Natural export request writes the actual conversation',fs.readFileSync(exportPath,'utf8').includes('Call the designer'));
       // Tasks, repeating reminders and scheduled requests, each read back from the saved profile (CAT-A142 to A147, CAT-A189).
