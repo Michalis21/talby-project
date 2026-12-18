@@ -1,6 +1,6 @@
 {
   "name": "talby-desktop",
-  "version": "1.0.0-rc.47-dev.23",
+  "version": "1.0.0-rc.47-dev.24",
   "private": true,
   "description": "Talby — your voice-first desktop companion",
   "author": "Talby",
@@ -148,7 +148,7 @@
       "include": "scripts/nsis/installer.nsh"
     },
     "buildNumber": "4723",
-    "buildVersion": "1.0.0.4723",
+    "buildVersion": "1.0.0.4724",
     "mac": {
       "target": [
         {
