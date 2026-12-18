@@ -2646,13 +2646,16 @@ app.whenReady().then(async()=>{
       if(typeof value.enabled!=='boolean')throw new Error('Choose whether to enable Chrome access.');
       return value.enabled?browserBridge.enableWorkspace():browserBridge.disable();
     }
+    if(value.action==='stop-workspace'){
+      browserBridge.stopWorkspace(false);browserBridge.update();return browserBridge.snapshot();
+    }
     if(value.action==='setup')return browserBridge.setup();
     if(value.action==='disable')return browserBridge.disable();
     if(value.action==='select')return browserBridge.select(value.id);
     if(value.action==='approve'){browserBridge.approve(value.id,value.allowed);return {submitted:true};}
     if(value.action==='copy-path'||value.action==='show-folder'){if(!browserBridge.extensionDir)throw new Error('Enable the local Chrome bridge first.');if(value.action==='copy-path'){await clip.writeText(browserBridge.extensionDir);return {copied:true};}const error=await shell.openPath(browserBridge.extensionDir);if(error)throw new Error('The extension folder could not be opened.');return {opened:true};}
     if(value.action==='open-extensions'){
-      const candidates=[process.env.ProgramFiles,process.env['ProgramFiles(x86)'],process.env.LOCALAPPDATA].filter(Boolean).map(root=>path.join(root,'Google/Chrome/Application/chrome.exe'));const executable=candidates.find(file=>fs.existsSync(file));if(!executable)throw new Error('Open Chrome and visit chrome://extensions to load the Talby extension.');
+      const executable=await findChrome();
       await new Promise((resolve,reject)=>{const child=spawn(executable,['chrome://extensions/'],{shell:false,detached:true,stdio:'ignore',windowsHide:false});child.once('error',()=>reject(new Error('Chrome could not be opened.')));child.once('spawn',()=>{child.unref();resolve();});});return {opened:true};
     }
     throw new Error('Unsupported browser action.');
@@ -2839,7 +2842,7 @@ app.whenReady().then(async()=>{
   const pauseLocalServices=()=>{browserBridge.resetContext();desktopBridge?.resetContext().catch(()=>{});voice.disable();};
   const resumeLocalServices=()=>{
     if(!servicesStarted||screenLocked||suspended||closing||smokeMode)return;
-    if(app.isPackaged)void browserBridge.restoreExtension();
+    void browserBridge.restoreExtension();
     if(db.settings.voiceEnabled&&!inputTest)voice.enable();
   };
   powerMonitor.on('lock-screen',()=>{screenLocked=true;pauseLocalServices();});

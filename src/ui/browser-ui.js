@@ -9,12 +9,23 @@
   }
   function mount(host){
     if(!window.talby.browser){host.innerHTML='<h3>Chrome</h3><p>The browser connection runs in the Windows app.</p>';return;}
-    host.innerHTML=`<div class="access-section-heading chrome-access-heading"><label class="chrome-access-label" for="chrome-access"><b>Chrome access</b><input id="chrome-access" type="checkbox" role="switch" aria-describedby="chrome-access-help browser-status"><span class="chrome-access-track" aria-hidden="true"></span></label><span id="browser-state" class="access-badge">Off</span></div><p id="chrome-access-help" class="access-note">Open a dedicated Chrome window Talby can read. Clicks and text entry require your approval.</p><p id="browser-status" aria-live="polite"></p><div id="browser-shared"></div><details id="browser-optional" hidden><summary>Share a tab from your regular Chrome</summary><p>This requires the Talby extension and permission for the tab you choose.</p><button class="secondary-button" id="browser-legacy-setup">Set up tab sharing</button><div id="browser-install" hidden></div></details><p id="browser-error" class="inline-error" role="alert"></p>`;
+    host.innerHTML=`<div class="access-section-heading chrome-access-heading"><h3>Chrome access</h3><span id="browser-state" class="access-badge">Off</span></div>
+      <p class="access-note" id="chrome-share-help">Choose which tabs to share. Setup opens Chrome and copies the extension folder path.</p>
+      <div class="access-row-actions">
+        <button type="button" class="primary-button" id="browser-legacy-setup" aria-describedby="chrome-share-help">Connect Chrome</button>
+        <button type="button" class="text-button" id="browser-disconnect" hidden>Turn off all Chrome access</button>
+      </div>
+      <p id="browser-error" class="inline-error" role="alert"></p>
+      <div id="browser-install" hidden></div>
+      <div id="browser-shared"></div>
+      <label class="chrome-access-label" for="chrome-access"><b>Separate Chrome window</b><input id="chrome-access" type="checkbox" role="switch" aria-describedby="chrome-access-help browser-status"><span class="chrome-access-track" aria-hidden="true"></span></label>
+      <p id="chrome-access-help" class="access-note">Use Chrome without an extension. Talby can read pages in this window. Clicks and typing need your approval.</p>
+      <p id="browser-status" class="access-note" aria-live="polite"></p>`;
     $('chrome-access').onchange=async event=>{
       if(switching!==null)return;
       const toggle=event.currentTarget,enabled=toggle.checked,focused=document.activeElement===toggle;
       switching=enabled;render();
-      try{await action({action:'workspace',enabled});}
+      try{await action(enabled?{action:'workspace',enabled}:{action:'stop-workspace'});}
       finally{
         switching=null;render();
         if(focused&&ownsModal(toggle)&&document.activeElement===document.body)toggle.focus({preventScroll:true});
@@ -22,7 +33,23 @@
     };
     $('browser-legacy-setup').onclick=async event=>{
       const button=event.currentTarget;button.disabled=true;
-      try{await action({action:'setup'});}finally{button.disabled=false;}
+      button.textContent='Opening Chrome…';
+      try{
+        const result=await action({action:'setup'});
+        if(!result||!button.isConnected)return;
+        latest=result;render();
+        if(result.extensionConnected||!await action({action:'copy-path'}))return;
+        if(!button.isConnected||!latest.extensionEnabled)return;
+        if(await action({action:'open-extensions'})&&button.isConnected)window.TalbyChromeGuide.opened();
+      }finally{
+        button.disabled=false;button.textContent='Connect Chrome';
+        if(button.isConnected&&document.activeElement===document.body)($('chrome-guide-next')||button).focus();
+      }
+    };
+    $('browser-disconnect').onclick=async event=>{
+      const button=event.currentTarget;button.disabled=true;
+      try{const state=await action({action:'disable'});if(state&&button.isConnected){latest=state;render();$('browser-legacy-setup').focus();}}
+      finally{button.disabled=false;}
     };
     render();
   }
@@ -30,11 +57,12 @@
     if(!ownsModal($('browser-state')))return;
     const data=latest,toggle=$('chrome-access'),extensionEnabled=data.extensionEnabled??(data.enabled&&!data.workspace);
     const busy=switching!==null||!!data.workspaceStarting;
-    toggle.checked=Boolean(data.enabled);toggle.disabled=busy;
+    toggle.checked=Boolean(data.workspace);toggle.disabled=busy;
     $('access-browser').setAttribute('aria-busy',String(busy));
-    setText($('browser-state'),switching===false?'Turning off…':busy?'Opening…':data.workspace?'On':data.state==='connected'?'Connected':extensionEnabled?'Bridge ready':data.state==='error'?'Check connection':'Off');
+    setText($('browser-state'),switching===false?'Turning off…':busy?'Opening…':data.extensionConnected>0?'Connected':extensionEnabled?'Bridge ready':data.workspace?'Separate window on':data.state==='error'?'Check connection':'Off');
     setText($('browser-status'),data.message||'Chrome access is off.');
-    $('browser-optional').hidden=false;
+    $('browser-disconnect').hidden=!data.enabled;
+    $('chrome-share-help').hidden=!!extensionEnabled;
     $('browser-legacy-setup').hidden=!!extensionEnabled;
     $('browser-install').hidden=!extensionEnabled;
     window.TalbyChromeGuide?.update({...data,enabled:extensionEnabled,connected:data.extensionConnected??(data.workspace?0:data.connected)});
