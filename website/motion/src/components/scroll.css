@@ -1,0 +1,15 @@
+/* Native links retain their hash, focus, history, and scroll-padding. */
+html.lenis, html.lenis body { scroll-behavior: auto !important; }
+@media (prefers-reduced-motion: reduce) {
+  html, body { scroll-behavior: auto !important; }
+}
+
+/* Match the static page's first paint to the entrance. The animation expires
+   on its own if the script fails. JS-disabled browsers get the normal heading. */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  #hero-h[data-motion-start] { animation: hero-wait 1.4s step-end; }
+  @keyframes hero-wait {
+    from { opacity: .65; transform: translateY(16px); }
+    to { opacity: 1; transform: none; }
+  }
+}
