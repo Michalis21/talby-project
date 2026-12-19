@@ -566,7 +566,8 @@ svg[hidden] { display: none; }
 .desk[data-scene="split"][data-phase="done"] .win-a, .desk[data-scene="split"][data-phase="done"] .win-b { transform: none; }
 .wins { position: absolute; inset: 0; transition: opacity 420ms var(--glide); }
 .win { background: #fff; }
-.desk:not([data-scene="split"]) .wins { opacity: .45; }
+.desk:not([data-scene="split"]) .wins { opacity: .84; }
+.desk .win-bar span, .desk .calc b, .desk .paper p { color: #233930; }
 .tile { left: 50%; top: 56%; opacity: 0; transform: translate(-50%, -40%) scale(.92); padding: 18px 22px; }
 .desk[data-phase="done"][data-scene="timer"] .timer-tile,
 .desk[data-phase="done"][data-scene="music"] .music-tile,
