@@ -22,11 +22,20 @@ html.lenis, html.lenis body {scroll-behavior:auto!important}
 .request {max-width:min(86vw,440px);white-space:normal;text-align:center;text-wrap:balance}
 .bars {flex:none}
 @media (forced-colors:none) and (prefers-reduced-transparency:no-preference) {
-  .request,.choices .btn,.preview-link.btn {
+  .request {background:none;box-shadow:none;isolation:isolate;position:relative;color:white}
+  .request::before {
+    content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;
+    border-radius:inherit;transform-origin:center bottom;
+  }
+  .request::before,.choices .btn,.preview-link.btn {
     background:linear-gradient(160deg,#254a40c9,#0c2921ef),#082f245c;
     backdrop-filter:blur(16px) saturate(135%);
     box-shadow:inset 0 1px 1px #fff6,inset 0 -1px 1px #d8fff541,0 5px 16px #042c241e;
     color:#fff;
+  }
+  .request[data-lit]::before {
+    background:radial-gradient(ellipse 96px 46px at var(--lg-x,50%) var(--lg-y,0px),
+      rgb(211 255 236 / calc(.12 + var(--response,0))),transparent),linear-gradient(160deg,#254a40c9,#0c2921ef),#082f245c;
   }
   .requests,.freeze {backdrop-filter:blur(16px) saturate(135%)}
   :is(.btn,.freeze,.chip-btn,.requests button)[data-lit] {

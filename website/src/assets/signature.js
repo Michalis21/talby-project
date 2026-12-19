@@ -28,9 +28,33 @@
     document.head.append(script);
   }
   signals.forEach(name=>window.addEventListener(name,load,{passive:true}));
+  // Stretch the shell from its previous footprint. Never distort the lettering.
+  const request = bubble.closest('button');
+  let shell, label;
+  function cancelMorph() { shell?.cancel(); label?.cancel(); }
+  reduce.addEventListener('change',cancelMorph);
+  document.querySelector('.freeze').addEventListener('click',cancelMorph);
+  function setRequest(text) {
+    if (text === bubble.textContent) return;
+    cancelMorph();
+    const animate = canMove() && window.scrollY < innerHeight*.29 &&
+      !matchMedia('(prefers-reduced-transparency:reduce), (forced-colors:active)').matches;
+    const before = animate && request.getBoundingClientRect();
+    bubble.textContent = text;
+    if (!before || !before.width) return;
+    const after = request.getBoundingClientRect();
+    if (!after.width) return;
+    const x = before.width/after.width, y = before.height/after.height;
+    shell = request.animate([
+      {transform:'scale('+x+','+y+')'}, {transform:'scale(1)'}
+    ], {pseudoElement:'::before',duration:510,easing:'cubic-bezier(.18,.85,.23,1.08)'});
+    label = bubble.animate([
+      {opacity:0,transform:'translateY(3px)'},{opacity:1,transform:'none'}
+    ], {duration:280,delay:90,fill:'backwards',easing:'ease-out'});
+  }
   // Tie the request in the landscape to the actual simulated outcome below.
   document.addEventListener('talby:scene', e => {
-    bubble.textContent = '“'+e.detail.say+'”';
+    setRequest('“'+e.detail.say+'”');
     const panel = document.querySelector('.requests');
     const selected = panel.querySelector('[aria-pressed=true]');
     if (!selected) return;

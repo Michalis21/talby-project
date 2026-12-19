@@ -12,10 +12,32 @@
  let seed;
  const rnd=()=>((seed=seed*16807%2147483647)/2147483647);
  function art(canvas,depth,dusk=false){
- const w=canvas.width=Math.ceil(canvas.clientWidth/(innerWidth<600?2:3)),h=canvas.height=Math.ceil(canvas.clientHeight/(innerWidth<600?2:3)),c=canvas.getContext('2d');
- if(!w||!h)return;
+ const unit=innerWidth<600?2:3;
+ const w=Math.ceil(canvas.clientWidth/unit),h=Math.ceil(canvas.clientHeight/unit);
+ if(!w||!h||canvas.dataset.size===w+'x'+h)return;
+ canvas.dataset.size=w+'x'+h;
+ canvas.width=w;canvas.height=h;
+ const c=canvas.getContext('2d');
+ // All marks are opaque, axis-aligned pixels. Paint the layer in one upload.
+ const image=c.createImageData(w,h),pixels=new Uint32Array(image.data.buffer);
+ const palette=new Map();
+ function pack(hex){
+   const rgb=parseInt(hex.slice(1),16);
+   return new Uint32Array(Uint8Array.of(rgb>>16,rgb>>8,rgb,255).buffer)[0];
+ }
  seed=19+depth;
- const mark=(x,y,a,b,color)=>{c.fillStyle=color;c.fillRect(Math.floor(x),Math.floor(y),Math.ceil(a),Math.ceil(b))};
+ function mark(x,y,a,b,color){
+   const left=Math.max(0,Math.floor(x)),right=Math.min(w,Math.floor(x)+Math.ceil(a));
+   const bottom=Math.min(h,Math.floor(y)+Math.ceil(b));
+   if(right<=left)return;
+   if(!palette.has(color))palette.set(color,pack(color));
+   const value=palette.get(color);
+   for(let j=Math.max(0,Math.floor(y));j<bottom;j++){
+     let start=j*w+left;
+     if(right===left+1)pixels[start]=value;
+     else pixels.fill(value,start,j*w+right);
+   }
+ }
  function oval(x,y,r,col,aspect=.65){
  for(let j=-Math.floor(r*aspect);j<=r*aspect;j++){
  const z=Math.sqrt(Math.max(0,r*r-j*j/aspect**2));mark(x-z,y+j,2*z,1,col)
@@ -79,6 +101,7 @@
  let v=dusk?'#e69a72':['#fffef5','#ffd04a','#fff2c3','#ff9951','#fffceb'][Math.floor(rnd()*5)];
  mark(x-r,y,r*2+1,r,v);mark(x,y-r,r,2*r+1,v);mark(x,y,1,1,'#ffb945')
  }}
+ c.putImageData(image,0,0);
  }
  // Keep scrolling native. Only the decorative camera follows the input with inertia.
  const intro=$('.opening-copy'),depths=[.035,.10,.21,.39,.66];
@@ -112,7 +135,8 @@
   // Contrast and hit targets follow the document, even on a large scroll jump.
   field.style.opacity=pref.matches?1:1-smooth((progress-.055)/.945);
   traveller.style.opacity=pref.matches?1:1-smooth((progress-.065)/.38);
-  traveller.inert=!pref.matches && progress>.29 && !traveller.matches(':focus-within');
+  const faded=!pref.matches && progress>.29;
+  if(traveller.inert!==faded)traveller.inert=faded;
   // Move copy out of frame at full contrast. Keyboard targets remain stationary.
   intro.style.transform=active&&!intro.matches(':focus-within')?'translateY('+(-smooth(progress/.6)*h*.06)+'px)':'none';
   layers.forEach((plane,i)=>{
@@ -125,7 +149,13 @@
  }
  function changed(){dirty=true;schedule()}
  new ResizeObserver(()=>{layers.forEach((canvas,i)=>art(canvas,i));changed()}).observe(field);
- new ResizeObserver(()=>{art(end,5,true);changed()}).observe(end);
+ // The sunset is many screens below the fold. Avoid painting it on start-up.
+ const duskSize=new ResizeObserver(()=>{art(end,5,true);changed()});
+ const nearDusk=new IntersectionObserver(([entry])=>{
+   if(entry.isIntersecting)duskSize.observe(end);
+   else duskSize.disconnect();
+ },{rootMargin:'100% 0px'});
+ nearDusk.observe(end);
  window.addEventListener('scroll',()=>{if(visible||evening)changed()},{passive:true});
  window.addEventListener('pointermove',ev=>{
   if(visible&&moving()&&ev.pointerType==='mouse'){pointer=ev.clientX/innerWidth-.5;schedule()}

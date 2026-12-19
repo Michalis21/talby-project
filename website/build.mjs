@@ -5,6 +5,7 @@
 // fingerprints assets, writes sitemap.xml, robots.txt, _headers, _redirects and
 // download/latest.json, then checks every internal link and asset reference.
 import { readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync, statSync, copyFileSync, existsSync } from 'node:fs';
+import { transformSync } from 'esbuild';
 import { createHash } from 'node:crypto';
 import { join, dirname, extname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -80,6 +81,19 @@ for (const [from, to] of Object.entries(assetMap)) {
     writeFileSync(dest, css);
   } else copyFileSync(join(SRC, from), dest);
 }
+// One cacheable stylesheet and one deferred script per page. Resolve fonts before hashing.
+function bundle(type, names) {
+  const sources = names.map(name => readFileSync(join(OUT, asset('/assets/' + name + '.' + type)), 'utf8'));
+  const { code } = transformSync(sources.join(type === 'js' ? '\n;\n' : '\n'), {
+    minify: true, loader: type, target: ['chrome105','safari16','firefox121'],
+  });
+  const url = '/assets/' + names[0] + '.' + createHash('sha256').update(code).digest('hex').slice(0,10) + '.' + type;
+  writeFileSync(join(OUT, url), code);
+  return url;
+}
+const homeAssets = ['site','landscape','signature'];
+const homeStyle = bundle('css',homeAssets);
+const homeScript = bundle('js',homeAssets);
 // stable-name public files (favicons, og image, well-known)
 for (const file of walk(join(SRC, 'public'))) {
   const dest = join(OUT, relative(join(SRC, 'public'), file));
@@ -162,12 +176,10 @@ ${meta.noindex || !INDEXABLE ? '<meta name="robots" content="noindex, follow">' 
 <meta property="og:locale" content="en_GB">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="/assets/fonts/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="${asset('/assets/site.css')}">
-<script src="${asset('/assets/site.js')}" defer></script>
-${meta.path === '/' ? `<link rel="stylesheet" href="${asset('/assets/landscape.css')}">
-<link rel="stylesheet" href="${asset('/assets/signature.css')}">
-<script defer src="${asset('/assets/landscape.js')}"></script>
-<script defer src="${asset('/assets/signature.js')}" data-motion-src="${motionUrl}"></script>` : ''}
+${meta.path === '/' ? `<link rel="preload" href="/assets/fonts/shore.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="${homeStyle}">
+<script defer src="${homeScript}" data-motion-src="${motionUrl}"></script>` : `<link rel="stylesheet" href="${asset('/assets/site.css')}">
+<script defer src="${asset('/assets/site.js')}"></script>`}
 ${ld}
 </head>
 <body>
