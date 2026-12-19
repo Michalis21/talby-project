@@ -1,4 +1,4 @@
-// Talby website build. Zero dependencies: Node 18+.
+// Talby website build. Node 20+.
 //   node build.mjs                 -> dist/ (preview: noindex)
 //   SITE_URL=https://talby.app INDEXABLE=1 node build.mjs   -> production
 // Reads release/manifest.json, renders src/pages/*.html into a shared layout,
@@ -53,6 +53,13 @@ mkdirSync(OUT, { recursive: true });
 // empty the folder instead of deleting it, so a running `wrangler dev` keeps watching it
 for (const f of readdirSync(OUT)) rmSync(join(OUT, f), { recursive: true, force: true });
 const assetMap = {};
+// Share the desktop interaction engine without publishing Electron code or APIs.
+import motion from '../scripts/motion.cjs';
+mkdirSync(join(OUT,'assets/fonts'),{recursive:true});
+copyFileSync(join(root,'../site/instrument-serif-latin-400-italic.woff2'),join(OUT,'assets/fonts/shore.woff2'));
+const engine = motion(root) + '\n;' + readFileSync(join(root,'../src/ui/response.js'),'utf8');
+const motionUrl = '/assets/motion.' + createHash('sha256').update(engine).digest('hex').slice(0,10) + '.js';
+writeFileSync(join(OUT,motionUrl),engine);
 function walk(dir) { return readdirSync(dir).flatMap((f) => { const p = join(dir, f); return statSync(p).isDirectory() ? walk(p) : [p]; }); }
 for (const file of walk(join(SRC, 'assets'))) {
   const rel = '/' + relative(SRC, file).split('\\').join('/');
@@ -98,7 +105,7 @@ function header(current) {
   <div class="wrap bar">
     <a class="brand" href="/" aria-label="Talby home"><span class="brand-mark">${turtle()}</span>Talby</a>
     <nav class="nav" aria-label="Main">${links}</nav>
-    <a class="btn btn-sm" href="/download/"${current === 'download' ? ' aria-current="page"' : ''}>${dlLabel} for Windows</a>
+    <a class="preview-link btn btn-sm" href="/app/">App preview <span aria-hidden="true">↗</span></a>
     <div class="menu">
       <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="menu-panel" aria-label="Open menu">
         <svg class="open" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
@@ -157,6 +164,10 @@ ${meta.noindex || !INDEXABLE ? '<meta name="robots" content="noindex, follow">' 
 <link rel="preload" href="/assets/fonts/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${asset('/assets/site.css')}">
 <script src="${asset('/assets/site.js')}" defer></script>
+${meta.path === '/' ? `<link rel="stylesheet" href="${asset('/assets/landscape.css')}">
+<link rel="stylesheet" href="${asset('/assets/signature.css')}">
+<script defer src="${asset('/assets/landscape.js')}"></script>
+<script defer src="${asset('/assets/signature.js')}" data-motion-src="${motionUrl}"></script>` : ''}
 ${ld}
 </head>
 <body>
@@ -319,6 +330,12 @@ mkdirSync(join(OUT, '.well-known'), { recursive: true });
 writeFileSync(join(OUT, '.well-known/security.txt'), `Contact: mailto:${EMAIL}\nExpires: ${expires}\nPreferred-Languages: en\nCanonical: ${SITE_URL}/.well-known/security.txt\nPolicy: ${SITE_URL}/support/#security\n`);
 
 // ---------- Self-check: every internal link and asset must resolve ----------
+// Standalone, simulated workspace. It uses no Electron APIs or real user data.
+const workspace = readFileSync(join(SRC, 'workspace.html'), 'utf8')
+  .replace(/\{\{asset:([^}]+)\}\}/g, (_, file) => asset(file));
+mkdirSync(join(OUT, 'app'), { recursive: true });
+writeFileSync(join(OUT, 'app/index.html'), workspace.replace('</head>', '<script defer src="' + motionUrl + '"></script></head>'));
+
 const htmlFiles = walk(OUT).filter((f) => f.endsWith('.html'));
 const exists = (p) => {
   const clean = decodeURIComponent(p.split('#')[0].split('?')[0]);

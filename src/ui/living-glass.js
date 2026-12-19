@@ -100,7 +100,7 @@
   }
   function track(e) {
     if (!enabled || !e.isPrimary) return;
-    const next = e.target.closest('button,select');
+    const next = root.dataset.response ? null : e.target.closest('button,select');
     if (next !== control) {
       control?.style.removeProperty('--lg-x');
       control?.style.removeProperty('--lg-y');

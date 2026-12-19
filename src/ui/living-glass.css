@@ -96,7 +96,7 @@ html:root:not([data-surfaces="opaque"],[data-contrast="strong"]) body.nocturne-a
     & #modal select option {background:var(--lg-solid)}
     & :is(.rail,#command-form,.quick-action-dock,#assistant-sidebar,#modal,#action-moment,.action-panel,.inline-approval)
       :is(button,select):hover:not(:disabled,.primary-button,.send,.danger,[aria-pressed=true]) {
-      background-image:radial-gradient(ellipse 96px 46px at var(--lg-x,50%) var(--lg-y,0%),rgb(var(--lg-line)/.21),transparent 90%);
+      background-image:radial-gradient(ellipse 96px 46px at var(--lg-x,50%) var(--lg-y,0%),rgb(var(--lg-line)/calc(.19 + var(--response,0))),transparent 90%);
       box-shadow:var(--lg-rim),var(--lg-elev);
     }
     & #modal .chrome-access-track {
@@ -110,7 +110,7 @@ html:root:not([data-surfaces="opaque"],[data-contrast="strong"]) body.nocturne-a
   }
   /* Leave the native window and hit region in place. */
   html:not([data-surfaces=opaque],[data-contrast=strong]) body.pill-page #desktop-pill:not([data-state=error],[data-mode=approval],[data-mode=review]) #pill-surface {
-    background:radial-gradient(ellipse 110px 40px at var(--lg-light,30%) 0%,rgb(224 255 245 / var(--lg-flare,.1)),transparent),
+    background:radial-gradient(ellipse 110px 40px at var(--lg-light,30%) 0%,rgb(224 255 245 / calc(var(--lg-flare,.1) + var(--response,0))),transparent),
       linear-gradient(170deg,#1c312bec,#101d19f5);
 
   }
@@ -231,5 +231,17 @@ html[data-motion=reduce] body :is(button,select,.chrome-access-track),html[data-
       backdrop-filter:blur(12px);
       box-shadow:var(--lg-rim);
     }
+  }
+}
+
+@media (forced-colors:none) and (prefers-reduced-motion:no-preference) and (prefers-reduced-transparency:no-preference) {
+  html:not([data-surfaces=opaque],[data-contrast=strong],[data-motion=reduce]) {
+    & body.nocturne-app #modal :is(select,.route-option,.chrome-access-label .chrome-access-track),
+    & body.pill-page #desktop-pill button[data-lit],
+    & body.nocturne-app :is(.primary-button,.send)[data-lit] {
+      background-image:radial-gradient(ellipse 95px 40px at var(--lg-x,50%) var(--lg-y,0px),
+        rgb(233 255 247 / calc(.13 + var(--response,0))),transparent);
+    }
+    & #modal.lenis {scroll-behavior:auto!important}
   }
 }
