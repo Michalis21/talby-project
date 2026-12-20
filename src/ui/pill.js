@@ -136,7 +136,8 @@ function render(state){
   $('pill-history').dataset.live=String(!!view.live);$('pill-history').setAttribute('aria-busy',String(!!view.live));
   // A card that already shows the list or the sources keeps only its lead sentence as words.
   // Live words have their own line (word by word, with the understood chip); the answer area stays empty meanwhile.
-  live.update(view.live?state.voice.live:null,state.state==='success');
+  const unresolved=state.interaction?.task?.actions?.some(row=>['partial','unconfirmed','handoff','input-needed'].includes(row.proof));
+  live.update(view.live?state.voice.live:null,state.state==='success'&&!unresolved);
   const text=suppressPrevious||view.live?'':currentCard?.caption!==undefined&&view.mode==='responding'?currentCard.caption:view.text;
   // Context is laid out before fitting the current text. This matters at large
   // text zoom: two review controls must not consume the excerpt's space later.

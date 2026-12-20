@@ -10,8 +10,18 @@ all('.meter').forEach(m=>[7,14,22,12,19,10,5].forEach((h,i)=>{
 }));
 const root=document.documentElement,reduce=matchMedia('(prefers-reduced-motion: reduce)'),quiet=()=>root.classList.contains('quiet')||reduce.matches;
 function anim(el,frames,duration=210){if(!quiet())el.animate(frames,{duration,easing:'cubic-bezier(.2,.8,.25,1)'})}
-function motion(value){root.classList.toggle('quiet',value||reduce.matches)}
- motion(reduce.matches);reduce.onchange=()=>motion(reduce.matches);
+let userQuiet=false;
+function motion(value){
+ userQuiet=value;
+ root.classList.toggle('quiet',userQuiet||reduce.matches);
+ if(quiet()){
+   for(const a of document.getAnimations())if(a.constructor===Animation)a.cancel();
+   all('.spark').forEach(dot=>dot.remove());
+ }
+ const toggle=$('#still');
+ if(toggle){toggle.checked=quiet();toggle.disabled=reduce.matches}
+}
+motion(false);reduce.onchange=()=>motion(userQuiet);
  function burst(el,count=28){
  if(quiet())return;
  let r=el.getBoundingClientRect();
@@ -84,8 +94,18 @@ on('#mic',voice);on('#talk',voice);all('[data-q]').forEach(b=>b.onclick=()=>run(
 field.oninput=()=>{$('#clear').hidden=!field.value;phase.className='';if(!running)phase.textContent=''};
 on('#clear',()=>{anim(field,[{opacity:0},{opacity:1}]);field.value='';field.oninput();field.focus()});
 $('form').onsubmit=e=>{e.preventDefault();let q=field.value.trim();if(!q){if(running)return;phase.textContent='Type a request or select the microphone.';phase.className='error';glow('error');anim($('form'),[0,-6,5,-3,0].map(x=>({transform:'translateX('+x+'px)'})));field.focus();return}field.value='';field.oninput();run(q)};
-function closeSide(){$('.shell').classList.remove('open')}
-on('#menu',()=>$('.shell').classList.toggle('open'));
+const narrow=matchMedia('(max-width:740px)'),menu=$('#menu'),shell=$('.shell');
+function syncSide(){
+ const visible=shell.classList.contains('open')===narrow.matches;
+ menu.setAttribute('aria-expanded',String(visible));
+ if(!visible&&$('#sidebar').contains(document.activeElement))menu.focus();
+}
+function closeSide(){shell.classList.remove('open');syncSide()}
+narrow.addEventListener('change',closeSide);syncSide();
+on('#menu',()=>{
+ shell.classList.toggle('open');syncSide();
+ if(narrow.matches&&shell.classList.contains('open'))$('#new').focus();
+});
 function reset(){float.hidden=true;cancel();clearInterval(timer);msgs.replaceChildren();$('.welcome').hidden=false;field.value='';field.oninput();closeSide();field.focus()}
 on('#new',reset);
 ['Morning focus','Friday meeting','Take a break'].forEach((s,i)=>button($('#history'),s,()=>{reset();message(prompts[i],'mine');message(['Focus session completed.','Friday at 10 am works for me.','Break reminder dismissed.'][i],'receipt')}));
@@ -107,7 +127,7 @@ function tour(step=0,d=1){
  if(step)button($('#contents'),'Back',()=>tour(step-1,-1));button($('#contents'),step===2?'Done':'Next',()=>step===2?dialog.close():tour(step+1)).className='button';anim($('#contents'),[{opacity:.4,transform:'translateX('+18*d+'px)'},{opacity:1,transform:'none'}])
 }
 on('#guide',()=>tour());
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!dialog.open){if(running)cancel();else if(!float.hidden)$('#expand').click();else closeSide()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!dialog.open){if(narrow.matches&&shell.classList.contains('open')){closeSide();menu.focus()}else if(running)cancel();else if(!float.hidden)$('#expand').click()}});
 let last=-1000,tipJob;const tip=$('#tip');
 all('[data-tip]').forEach(el=>{
  function hide(){clearTimeout(tipJob);if(!tip.hidden)last=performance.now();tip.hidden=true}

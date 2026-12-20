@@ -20,6 +20,7 @@ async function run(){
    });
    await page.addInitScript(()=>{
      const voices=[{name:'Local sample',lang:'en-US',voiceURI:'sample',localService:true},
+       {name:'Τοπική φωνή',lang:'el-GR',voiceURI:'greek',localService:true},
        {name:'Cloud only',lang:'en-US',voiceURI:'cloud',localService:false}];
      Object.defineProperty(window,'speechSynthesis',{value:{
        getVoices:()=>voices,addEventListener(){},removeEventListener(){},
@@ -35,22 +36,65 @@ async function run(){
    await page.evaluate(async()=>window.talby.command('Set a timer for 12 minutes'));
    assert.equal(await page.evaluate(async()=>(await window.talby.snapshot()).timers.length),1);
    await take('hub');
+   const control=page.locator('#settings-button');
+   await control.hover();
+   if(reducedMotion==='no-preference'){
+     await page.waitForSelector('#settings-button[data-lit]');
+     await page.emulateMedia({reducedMotion:'reduce'});
+     await page.waitForSelector('#settings-button[data-lit]',{state:'detached'});
+     await page.emulateMedia({reducedMotion:'no-preference'});
+   }else assert.equal(await control.getAttribute('data-lit'),null);
    await page.evaluate(()=>{
      window.talby.voiceDevices=async()=>[];
      state.native=true;
      window.TalbySpeech.update(state);
      settingsModal();
    });
+   await page.waitForTimeout(500);
+   const nav=page.locator('.settings-map');
+   const buttons=nav.locator('button');
+   await buttons.first().focus();
+   await page.keyboard.press('End');
+   assert.ok(await buttons.last().evaluate(b=>b===document.activeElement));
+   await page.keyboard.press('ArrowRight');
+   assert.ok(await buttons.first().evaluate(b=>b===document.activeElement));
+   if(reducedMotion==='reduce')assert.equal(await nav.locator('canvas').count(),0);
+   else {
+     const info=await nav.evaluate(el=>({engine:!!window.TalbyGlass,drawn:el.dataset.optics,canvases:el.querySelectorAll('canvas').length}));
+     console.log('Selector',info);
+     assert.ok(info.engine);
+     assert.equal(info.canvases,info.drawn?1:0);
+   }
    const play=page.locator('#sample-play');
    await page.locator('.settings-map button').filter({hasText:'Playback'}).click();await page.waitForTimeout(600);
-   assert.equal(await page.locator('#sample-voice option').count(),1);
+   assert.equal(await page.locator('#sample-voice option').count(),2);
    await page.keyboard.press('Tab');await play.focus();
    assert.ok(await play.evaluate(el=>el.matches(':focus-visible')&&getComputedStyle(el).outlineStyle!=='none'));
    if(reducedMotion==='reduce')assert.equal(await page.locator('#modal-content').evaluate(el=>el.getAnimations().length),0);
    await page.keyboard.press('Enter');
    assert.equal(await page.locator('#sample-line mark').textContent(),'morning');
    assert.equal(await page.locator('#modal').evaluate(d=>d.scrollWidth<=d.clientWidth+1),true);
+   await page.waitForTimeout(800);
    await take('voice');
+   if(reducedMotion!=='reduce'){
+     await page.emulateMedia({reducedMotion:'reduce'});
+     await page.waitForFunction(()=>!document.querySelector('.settings-map canvas'));
+     await page.emulateMedia({reducedMotion:'no-preference'});
+   }
+   await page.evaluate(()=>{
+     window.lastSample=window.currentSample;
+     window.TalbySpeech.update({...state,voice:{phase:'capturing'}});
+     window.lastSample.onboundary({name:'word',charIndex:5,charLength:7});
+   });
+   assert.equal(await page.evaluate(()=>window.currentSample),null);
+   assert.equal(await page.locator('#sample-line mark').count(),0);
+   await play.click();
+   assert.match(await page.textContent('#sample-info'),/Wait for/);
+   await page.evaluate(()=>window.TalbySpeech.update({...state,voice:{phase:'wake'}}));
+   await page.selectOption('#sample-voice','greek');
+   await play.click();
+   assert.equal(await page.evaluate(()=>window.currentSample.lang),'el-GR');
+   assert.equal(await page.getAttribute('#sample-line','lang'),'el-GR');
    await page.keyboard.press('Escape');
    await page.waitForFunction(()=>window.currentSample===null);
    await page.evaluate(()=>{
@@ -80,6 +124,27 @@ async function run(){
    assert.match(await page.textContent('#action-outcome-help'),/Check the destination/);
    await take('receipt');
    await page.evaluate(()=>{
+     window.renderTrack=(proof,method)=>{
+       const task={status:'completed',taskId:'song',sequence:1,actions:[{title:'Find a track in Spotify Desktop',proof,method,execution:'ran'}]};
+       window.TalbyActionPanel.update({...state,interaction:{task}},true);
+     };
+     window.renderTrack('partial','spotify-search-results');
+   });
+   assert.equal(await page.textContent('#action-panel-status'),'Playback not confirmed');
+   await page.locator('.track-recovery summary').click();
+   await page.getByLabel('Song title',{exact:true}).fill('Solace');
+   await page.getByLabel('Artist',{exact:true}).fill('Txmy');
+   await page.locator('#command').fill('Keep this draft');
+   await page.locator('.track-recovery button').click();
+   assert.equal(await page.inputValue('#command'),'Keep this draft');
+   await page.locator('#command').fill('');
+   await page.locator('.track-recovery button').click();
+   const request=await page.inputValue('#command');
+   assert.deepEqual(require('../src/core/intent.cjs').parseIntent(request),{type:'spotify-find',query:'Solace by Txmy',play:true});
+   await page.evaluate(()=>window.renderTrack('verified','spotify-session'));
+   assert.equal(await page.locator('.track-recovery').count(),0);
+   assert.equal(await page.textContent('#action-panel-status'),'Verified');
+   await page.evaluate(()=>{
      const task={status:'waiting',taskId:'b',sequence:2,actions:[{title:'Fill name'}]};
      const approval={id:'form',label:'Name',url:'example.test',action:'fill',expiresAt:Date.now()+250};
      window.TalbyActionPanel.update({...state,browser:{approval},interaction:{task}},true);
@@ -87,6 +152,56 @@ async function run(){
    assert.equal(await page.textContent('#inline-approval-title'),'Type in Chrome');
    await page.waitForFunction(()=>document.querySelector('#inline-approval-allow').disabled);
    assert.match(await page.textContent('#inline-approval-error'),/expired/);
+   await page.evaluate(async()=>{
+     const msg={id:'fixture',role:'assistant',text:'Preparing',status:'streaming'};
+     const row=createMessageRow(msg);
+     updateMessageRow(row,msg);
+     if(!row.text.hasAttribute('data-generating'))throw Error('Missing stream indicator');
+     const textNode=row.text.firstChild;
+     updateMessageRow(row,{...msg,text:'Preparing an answer'});
+     if(textNode!==row.text.firstChild||row.text.textContent!=='Preparing an answer')throw Error('Append failed');
+     updateMessageRow(row,{...msg,text:'Corrected'});
+     if(row.text.textContent!=='Corrected')throw Error('Correction failed');
+     updateMessageRow(row,{...msg,status:'interrupted'});
+     if(row.text.hasAttribute('data-generating'))throw Error('Stale stream indicator');
+     openModal('Usage','<section id="intelligence-usage"></section>');
+     window.talby.intelligenceUsage=async()=>{throw Error('Offline')};
+     await renderUsage();
+   });
+   await page.waitForSelector('#usage-retry');
+   assert.equal(await page.locator('.settings-map canvas').count(),0);
+   await page.evaluate(()=>{
+     window.talby.intelligenceUsage=()=>new Promise(resolve=>{window.finishLoading=resolve;});
+   });
+   await page.locator('#usage-retry').click();
+   await page.waitForSelector('#intelligence-usage [aria-busy=true]');
+   if(reducedMotion==='reduce')assert.equal(await page.locator('#intelligence-usage [aria-busy=true]').evaluate(e=>e.getAnimations().length),0);
+   await page.evaluate(()=>window.finishLoading({available:false}));
+   await page.getByText('Usage is recorded',{exact:false}).waitFor();
+   await page.evaluate(()=>{
+     const totals={attempts:5,input:152,output:68,cached:32,estimatedMicro:0,unpricedCloudAttempts:0};
+     window.talby.intelligenceUsage=async()=>({available:true,session:{totals,
+       local:{attempts:5},cloud:{attempts:0},byModel:[{...totals,provider:'on-device',model:'fixture',succeeded:4}]}});
+   });
+   await page.evaluate(()=>renderUsage());
+   await page.locator('[data-metric="tokens"]').focus();
+   await page.keyboard.press('Enter');
+   assert.equal(await page.textContent('.usage-count'),'220');
+   await page.locator('[data-metric="requests"]').click();
+   assert.equal(await page.textContent('.usage-count'),'5');
+   const model=page.locator('.usage-model');
+   await model.focus();await page.keyboard.press('Enter');
+   assert.equal(await model.getAttribute('aria-expanded'),'true');
+   assert.match(await page.innerText('.model-detail'),/4 of 5 succeeded/);
+   await take('usage');
+   await page.keyboard.press('Space');
+   assert.ok(await page.locator('.model-detail').isHidden());
+   await page.emulateMedia({forcedColors:'active',reducedMotion:'no-preference'});
+   await page.evaluate(()=>settingsModal());
+   await page.waitForSelector('.settings-map');
+   assert.equal(await page.locator('.settings-map canvas').count(),0);
+   await page.emulateMedia({forcedColors:'none',reducedMotion});
+   await page.keyboard.press('Escape');
    await page.goto('http://localhost:4132/pill.html');
    const chip=await page.evaluate(()=>{
      const [host,words,chip,ring]=Array.from({length:4},()=>document.createElement('div'));

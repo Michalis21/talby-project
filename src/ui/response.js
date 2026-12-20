@@ -16,6 +16,7 @@
   let stopScroll, reveal, active, pulse, glint;
   const selector = 'button:not(:disabled),a.btn,select,.welcome-say,summary,.slider,.entry form';
   const reset = () => {
+    cancelAnimationFrame(cursorFrame);cursorFrame=0;
     if (!active) return;
     glint.x.tween.kill();
     glint.y.tween.kill();
@@ -44,7 +45,7 @@
     glint.y(e.clientY-box.y);
   }
   document.addEventListener('pointermove', e=>{
-    if(e.pointerType!=='mouse'||!enabled())return;
+    if(e.pointerType!=='mouse'||!fine.matches||!enabled()||root.dataset.surfaces==='opaque'||root.dataset.contrast==='strong')return;
     cancelAnimationFrame(cursorFrame);
     cursorFrame=requestAnimationFrame(()=>followPointer(e));
   }, {passive:true});
@@ -66,6 +67,10 @@
   document.addEventListener('pointerdown', e => {
     if (e.button===0) respond(e.target.closest(selector));
   },true);
+  document.addEventListener('keydown',e=>{
+    if(e.repeat||e.isComposing||e.altKey||e.ctrlKey||e.metaKey)return;
+    if(e.key==='Enter'||e.key===' ')respond(e.target.closest('button:not(:disabled),summary,a.btn'));
+  });
   document.addEventListener('change', e => respond(e.target.closest('select, .chrome-access-label, .route-option')));
   if (pill) new MutationObserver(() => respond(pill.querySelector('.pill-surface')))
     .observe(pill,{attributeFilter:['data-mode']});
@@ -92,7 +97,7 @@
   function enter(node){
     if(!enabled()||node.hidden||!node.isConnected)return;
     for(const animation of surfaces)if(animation.effect?.target===node)animation.cancel();
-    const animation=node.animate([{opacity:.55,transform:'translateY(6px)'},{opacity:1,transform:'none'}],
+    const animation=node.animate([{transform:'translateY(5px)'},{transform:'none'}],
       {duration:420,easing:'cubic-bezier(.16,.84,.21,1)'});
     surfaces.add(animation);
     animation.onfinish=animation.oncancel=()=>surfaces.delete(animation);
@@ -110,7 +115,7 @@
     const wrapper = on && fine.matches && (home ? window : modal?.open ? modal : null);
     if (wrapper && !stopScroll) stopScroll = scroll(wrapper);
     if (!wrapper && stopScroll) { stopScroll(); stopScroll=null; }
-    if (!on || root.dataset.surfaces==='opaque' || root.dataset.contrast==='strong') {
+    if (!on || !fine.matches || root.dataset.surfaces==='opaque' || root.dataset.contrast==='strong') {
       reset(); pulse?.revert(); pulse=null;
     }
     if (on && home && !reveal) {

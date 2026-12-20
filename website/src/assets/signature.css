@@ -153,3 +153,5 @@ html.lenis, html.lenis body {scroll-behavior:auto!important}
  body:not(.stopped) .proof-data{transition:--light-x .38s cubic-bezier(.16,.84,.21,1),--light-y .38s cubic-bezier(.16,.84,.21,1)}
 }
 body.stopped .proof-switch.ready::before{transition:none}
+
+.proof-switch.ready.spring::before{transition:none}

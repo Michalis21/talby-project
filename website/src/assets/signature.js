@@ -108,10 +108,30 @@
   const pages = controls.map(button => document.getElementById(button.getAttribute('aria-controls')));
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   let current = 0, visible = false, entrance;
-  function align() {
-    const active = controls[current];
-    bar.style.setProperty('--x',active.offsetLeft+'px');
-    bar.style.setProperty('--w',active.offsetWidth+'px');
+  let travel=0,previous=0;
+  const x={x:0,v:0},width={x:0,v:0};
+  function align(animate=false){
+    const active=controls[current],left=active.offsetLeft,size=active.offsetWidth;
+    const paint=()=>{
+      bar.style.setProperty('--x',x.x+'px');
+      bar.style.setProperty('--w',width.x+'px');
+    };
+    cancelAnimationFrame(travel);
+    const glass=window.TalbyGlass;
+    if(animate!==true||!glass||reduce.matches||!visible||document.body.classList.contains('stopped')){
+      x.x=left;width.x=size;previous=x.v=width.v=0;paint();return;
+    }
+    bar.classList.add('spring');
+    const tick=now=>{
+      const dt=previous?Math.min(.05,(now-previous)/1000):1/60;
+      previous=now;
+      const moving=glass.stepSpring(x,left,glass.SPRINGS.slide,dt);
+      const resizing=glass.stepSpring(width,size,glass.SPRINGS.slide,dt);
+      paint();
+      if(moving||resizing)travel=requestAnimationFrame(tick);
+      else previous=0;
+    };
+    travel=requestAnimationFrame(tick);
   }
   function choose(index) {
     current = index;
@@ -119,7 +139,7 @@
       b.setAttribute('aria-pressed',String(i===index));
       pages[i].hidden=i!==index;
     });
-    align();
+    align(true);
     entrance?.cancel();
     if (!reduce.matches && visible && !document.body.classList.contains('stopped')) {
       entrance=pages[index].querySelector('.proof-data').animate(
@@ -158,7 +178,13 @@
   controls.forEach((button,index)=>button.addEventListener('click',()=>choose(index)));
   new ResizeObserver(align).observe(bar);
   new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;},{rootMargin:'500px'}).observe(section);
-  const stopMotion=()=>{entrance?.cancel();cancelAnimationFrame(frame);};
+  const stopMotion=()=>{
+    entrance?.cancel();cancelAnimationFrame(frame);align();
+    for(const sheet of section.querySelectorAll('.proof-data')){
+      sheet.style.removeProperty('--light-x');sheet.style.removeProperty('--light-y');
+    }
+  };
+  window.addEventListener('blur',stopMotion);
   reduce.addEventListener('change',stopMotion);
   new MutationObserver(()=>{if(document.body.classList.contains('stopped'))stopMotion();}).observe(document.body,{attributeFilter:['class']});
   document.fonts.ready.then(()=>{align();bar.classList.add('ready')});

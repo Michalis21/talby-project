@@ -300,3 +300,59 @@ html:root:is([data-surfaces=opaque],[data-contrast=strong]) body #modal .voice-s
 }
 html:root body.nocturne-app #modal #modal-title{color:inherit!important;transition:none!important}
 .voice-sample input[type=range]{border:0!important;box-shadow:none!important}
+
+.track-recovery{margin-block:6px;color:inherit;font-size:13px}
+.track-recovery summary{cursor:pointer;width:fit-content;padding-block:5px}
+.track-recovery>div{display:flex;align-items:end;gap:10px;flex-wrap:wrap}
+.track-recovery label{display:grid;gap:4px;flex:1 1 144px;min-width:0}
+.track-recovery input{width:100%;min-width:0;padding:8px 10px;color:inherit;background:transparent;border:1px solid currentColor;border-radius:12px}
+.track-recovery :focus-visible{outline:2px solid currentColor;outline-offset:3px}
+
+/* Native controls remain fully functional while the optical layer loads. */
+.settings-map>canvas{position:absolute;inset:0;pointer-events:none;z-index:0}
+.settings-map>button{position:relative;z-index:1}
+html:root body.nocturne-app #modal .settings-map[data-optics] button[aria-current=true]{
+  background:transparent!important;box-shadow:none!important;backdrop-filter:none!important;color:#083932!important;
+}
+#modal .usage-bars button.usage-model{
+  font:inherit;text-align:start;padding:4px 0;border:0;background:none;color:inherit;cursor:pointer;
+  text-decoration:underline;text-decoration-color:color-mix(in srgb,currentColor 32%,transparent);text-underline-offset:3px
+}
+#modal .usage-bars .model-detail{grid-column:1/-1;color:inherit;line-height:1.55;overflow-wrap:anywhere}
+#modal .usage-bars button.usage-model:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+@media(prefers-reduced-motion:no-preference) and (forced-colors:none){
+  html:not([data-motion=reduce]) #modal .usage-bar i{transform-origin:left;animation:talby-measure .46s cubic-bezier(.2,.8,.25,1)}
+  html:not([data-motion=reduce]) #modal .model-detail:not([hidden]){animation:talby-detail .22s ease-out}
+  html:not([data-motion=reduce]) [data-generating]::after{
+    content:'';display:inline-block;width:.46em;height:.46em;vertical-align:middle;border-radius:50%;
+    margin-inline-start:.35em;background:currentColor;animation:talby-stream 1.3s ease-in-out infinite alternate
+  }
+}
+@keyframes talby-measure{from{transform:scaleX(0)}}
+@keyframes talby-detail{from{transform:translateY(-3px)}}
+@keyframes talby-stream{from{opacity:.42;transform:scale(.75)}to{opacity:1;transform:scale(1)}}
+
+@media(prefers-color-scheme:dark){
+  html:root body.nocturne-app #modal .settings-map[data-optics] button[aria-current=true]{color:white!important}
+}
+html:root body.nocturne-app #modal .usage-period{padding:16px;min-width:0;margin-block:8px}
+#modal .usage-scale{display:flex;flex-wrap:wrap;width:fit-content;gap:3px;padding:3px;border-radius:22px;background:color-mix(in srgb,currentColor 6%,transparent)}
+#modal .usage-scale button{font:inherit;font-size:13px;border:0;border-radius:20px;min-height:30px;padding:4px 12px;color:inherit;background:transparent;cursor:pointer}
+#modal .usage-scale button[aria-pressed=true]{background:color-mix(in srgb,currentColor 11%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 25%,transparent)}
+#modal .usage-scale button:focus-visible{outline:2px solid currentColor}
+html:root body.nocturne-app #modal .usage-split-bar i.cloud,
+html:root body.nocturne-app #modal .usage-legend .cloud::before{
+  background:repeating-linear-gradient(120deg,#54658a 0 3px,#aabbd6 3px 5px)
+}
+#modal .usage-figure{min-width:0;overflow-wrap:anywhere}
+@media(max-width:540px){html:root body.nocturne-app #modal .usage-figures{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(forced-colors:active){#modal .usage-scale button[aria-pressed=true]{outline:1px solid Highlight}}
+
+/* A moving wash only while real usage data is pending. */
+@media(prefers-reduced-motion:no-preference) and (forced-colors:none){
+  html:not([data-motion=reduce],[data-contrast=strong],[data-surfaces=opaque]) #intelligence-usage [aria-busy=true]{
+    background:linear-gradient(100deg,transparent 35%,color-mix(in srgb,var(--lg-active) 16%,transparent) 50%,transparent 65%) 100% 0 / 240% 100% no-repeat;
+    border-radius:12px;animation:talby-request 1.65s ease-in-out 3
+  }
+}
+@keyframes talby-request{to{background-position:-25% 0}}

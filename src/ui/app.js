@@ -154,9 +154,21 @@ function speedLabel(message,provenance=''){
 function updateMessageRow(row,message){
   let changed=false;
   if(row.value!==message.text||row.status!==message.status){
+    const previous=row.value;
     row.value=message.text;row.status=message.status;
-    const shown=message.text+(message.status==='interrupted'?' [Response interrupted]':'');if(message.role==='assistant'&&message.status!=='streaming'&&window.TalbyShoreLog?.isLog(message.text)&&window.TalbyShoreLog.render(row.text,message.text,state?.tolby?.tone))row.text.dataset.shoreLog='1';else if(message.role==='assistant'&&message.status!=='streaming'&&window.TalbyShoreLog?.isRules(message.text)&&window.TalbyShoreLog.renderRules(row.text,message.text,state?.tolby?.tone,send))row.text.dataset.shoreLog='1';else if(window.TalbyRich&&message.role==='assistant')window.TalbyRich.render(row.text,shown);else setText(row.text,shown);
-    row.text.setAttribute('aria-live',message.status==='streaming'?'off':'polite');
+    const shown=message.text+(message.status==='interrupted'?' [Response interrupted]':'');if(message.role==='assistant'&&message.status!=='streaming'&&window.TalbyShoreLog?.isLog(message.text)&&window.TalbyShoreLog.render(row.text,message.text,state?.tolby?.tone))row.text.dataset.shoreLog='1';else if(message.role==='assistant'&&message.status!=='streaming'&&window.TalbyShoreLog?.isRules(message.text)&&window.TalbyShoreLog.renderRules(row.text,message.text,state?.tolby?.tone,send))row.text.dataset.shoreLog='1';else if(window.TalbyRich&&message.role==='assistant'){
+      // Reuse the text node for append-only speech and chat deltas. Corrections,
+      // formatting and completed answers still go through the full renderer.
+      const node=row.text.firstChild;
+      if(message.status==='streaming'&&previous&&shown.startsWith(previous)&&
+        node?.nodeType===Node.TEXT_NODE&&!node.nextSibling&&node.data===previous&&window.TalbyRich.isPlain(shown)){
+        node.appendData(shown.slice(previous.length));
+      }else window.TalbyRich.render(row.text,shown);
+    }else setText(row.text,shown);
+    const generating=message.role==='assistant'&&message.status==='streaming';
+    row.text.toggleAttribute('data-generating',generating);
+    row.text.setAttribute('aria-busy',String(generating));
+    row.text.setAttribute('aria-live',generating?'off':'polite');
     changed=true;
   }
   // Tolby brief: Pip and one-tap chips below the words (they only send what you could have said).
@@ -618,10 +630,11 @@ function organizeSettings(){
   });
   nav.firstElementChild?.setAttribute('aria-current','true');
   // Scroll-spy: the chip for the section you are reading lights up on its own.
+  let spy;
   const scroller=form.closest('dialog,#modal')||form.parentElement;
   if(typeof IntersectionObserver==='function'&&scroller){
     const headings=[...chips.keys()];
-    const spy=new IntersectionObserver(entries=>{
+    spy=new IntersectionObserver(entries=>{
       const hit=entries.filter(entry=>entry.isIntersecting).sort((a,b)=>a.boundingClientRect.top-b.boundingClientRect.top)[0];
       if(!hit)return;const chip=chips.get(hit.target);
       if(!chip||chip.getAttribute('aria-current')==='true')return;
@@ -631,6 +644,12 @@ function organizeSettings(){
     headings.forEach(h=>spy.observe(h));
   }
   const intro=form.parentElement.querySelector('.dialog-copy');(intro||form).before(nav);
+  const cleanup=window.mountSectionLens?.(nav,scroller);
+  const watch=new MutationObserver(()=>{
+    if(nav.isConnected&&scroller.open)return;
+    spy?.disconnect();cleanup?.();watch.disconnect();
+  });
+  watch.observe(scroller,{attributes:true,attributeFilter:['open'],childList:true,subtree:true});
 }
 // Steps the welcome down until it fits the conversation area, measured, not guessed:
 // Windows frames, the taskbar, the AI offer and text size all change the space.
@@ -843,18 +862,22 @@ function modelName(row){
   return claude?`Claude ${claude[1][0].toUpperCase()+claude[1].slice(1)} ${claude[2]}${claude[3]?'.'+claude[3]:''}`:row.model;
 }
 function usagePeriod(title,summary){
-  if(!summary||!summary.totals.attempts)return `<section class="usage-period"><h4>${title}</h4><p class="usage-empty">No AI answers yet.</p></section>`;
-  const t=summary.totals,max=Math.max(...summary.byModel.map(r=>r.attempts)),local=summary.local.attempts,cloud=summary.cloud.attempts,total=local+cloud||1;
-  const bars=summary.byModel.slice(0,6).map(r=>`<li><span class="usage-model">${escapeHTML(modelName(r))}</span><span class="usage-bar" aria-hidden="true"><i data-w="${Math.max(4,Math.round(r.attempts/max*100))}"></i></span><span class="usage-count">${r.attempts.toLocaleString()}</span></li>`).join('');
-  const cost=cloud?formatMicro(t.estimatedMicro).replace(/^under /,'< '):'$0.00';
-  const costNote=cloud?(t.unpricedCloudAttempts?`${t.unpricedCloudAttempts} answer${t.unpricedCloudAttempts===1?'':'s'} without a price`:'estimated'):'no cloud answers';
+  if(!summary||!summary.totals.attempts)return `<section class="usage-period"><h4>${title}</h4><p class="usage-empty">No AI requests yet.</p></section>`;
+  const t=summary.totals,max=Math.max(1,...summary.byModel.map(r=>r.attempts)),local=summary.local.attempts,cloud=summary.cloud.attempts,total=local+cloud||1;
+  const bars=summary.byModel.map(r=>`<li data-requests="${Number(r.attempts)}" data-tokens="${Number(r.input)+Number(r.output)}"><button type="button" class="usage-model" aria-expanded="false" title="${escapeHTML(modelName(r))}">${escapeHTML(modelName(r))}</button><span class="usage-bar" aria-hidden="true"><i data-w="${r.attempts/max*100}"></i></span><span class="usage-count">${r.attempts.toLocaleString()}</span><small class="model-detail" hidden>${Number.isFinite(r.succeeded)?r.succeeded.toLocaleString()+" of "+r.attempts.toLocaleString()+" succeeded":r.attempts.toLocaleString()+" requests"} · ${formatTokens(r.input)} in · ${formatTokens(r.output)} out · ${formatTokens(r.cached)} cached</small></li>`).join('');
+  const cost=cloud&&t.unpricedCloudAttempts===cloud?'Unavailable':cloud?formatMicro(t.estimatedMicro).replace(/^under /,'&lt; '):'$0.00';
+  const costNote=cloud?(t.unpricedCloudAttempts?`${t.unpricedCloudAttempts} request${t.unpricedCloudAttempts===1?'':'s'} without a price`:'estimated'):'no cloud requests';
   const figure=(label,value,note)=>`<div class="usage-figure"><dt>${label}</dt><dd><b>${value}</b>${note?`<small>${note}</small>`:''}</dd></div>`;
   // The same facts as before, set as four figures and one split bar instead of three sentences.
   return `<section class="usage-period"><h4>${title}</h4>
-    <dl class="usage-figures">${figure('Answers',(local+cloud).toLocaleString(),`${local.toLocaleString()} on this PC · ${cloud.toLocaleString()} cloud`)}${figure('Cloud cost',cost,costNote)}${figure('Tokens',`${formatTokens(t.input)} in`,`${formatTokens(t.output)} out`)}${figure('Cache',t.cached?formatTokens(t.cached):'0','reused tokens')}</dl>
-    <p class="usage-split-bar" role="img" aria-label="${Math.round(local/total*100)} percent of answers on this PC"><i class="local" data-w="${Math.round(local/total*100)}"></i><i class="cloud" data-w="${100-Math.round(local/total*100)}"></i></p>
+    <dl class="usage-figures">${figure('Requests',(local+cloud).toLocaleString(),`${local.toLocaleString()} on this PC · ${cloud.toLocaleString()} cloud`)}${figure('Cloud cost',cost,costNote)}${figure('Tokens',`${formatTokens(t.input)} in`,`${formatTokens(t.output)} out`)}${figure('Cache',t.cached?formatTokens(t.cached):'0','reused tokens')}</dl>
+    <p class="usage-split-bar" role="img" aria-label="${Math.round(local/total*100)} percent of requests on this PC"><i class="local" data-w="${Math.round(local/total*100)}"></i><i class="cloud" data-w="${100-Math.round(local/total*100)}"></i></p>
     <p class="usage-legend"><span class="local">On this PC</span><span class="cloud">Cloud</span></p>
-    <ul class="usage-bars" aria-label="Answers by model">${bars}</ul></section>`;
+    <div class="usage-scale" role="group" aria-label="${title} by model">
+      <button type="button" aria-pressed="true" data-metric="requests">Requests</button>
+      <button type="button" aria-pressed="false" data-metric="tokens">Tokens</button>
+    </div>
+    <ul class="usage-bars" aria-label="Requests by model">${bars}</ul></section>`;
 }
 // Gets on-device AI ready as soon as someone starts to type, at most once every 30 seconds.
 let lastWarm=0;
@@ -881,6 +904,31 @@ async function renderUsage(){
   box.innerHTML=usagePeriod('This session',data.session)+usagePeriod('This month',data.month)+allowance+'<p class="usage-fineprint">Costs are estimates from token counts and published prices. Your provider’s invoice is the confirmed figure.</p>';
   // Inline style attributes are blocked by the page's content policy; set widths through the DOM.
   for(const bar of box.querySelectorAll('i[data-w]'))bar.style.width=Number(bar.dataset.w)+'%';
+  for(const group of box.querySelectorAll('.usage-scale')){
+    const chart=group.nextElementSibling;
+    group.onclick=event=>{
+      const metric=event.target.dataset.metric;
+      if(!['requests','tokens'].includes(metric))return;
+      for(const button of group.children)button.setAttribute('aria-pressed',String(button===event.target));
+      chart.setAttribute('aria-label',event.target.textContent+' by model');
+      const rows=[...chart.children];
+      const peak=Math.max(1,...rows.map(row=>Number(row.dataset[metric])||0));
+      for(const row of rows){
+        const value=Number(row.dataset[metric]);
+        row.querySelector('.usage-count').textContent=Number.isFinite(value)?value.toLocaleString():'Unavailable';
+        row.querySelector('i').style.width=(Number.isFinite(value)?value/peak*100:0)+'%';
+      }
+    };
+  }
+  box.querySelectorAll('button.usage-model').forEach((button,index)=>{
+    const detail=button.parentElement.querySelector('.model-detail');
+    detail.id='usage-detail-'+index;
+    button.setAttribute('aria-controls',detail.id);
+    button.onclick=()=>{
+      detail.hidden=!detail.hidden;
+      button.setAttribute('aria-expanded',String(!detail.hidden));
+    };
+  });
 }
 // On-device engine: the built-in model or an Ollama model already running on this PC.
 // Connect free AI: the person's own free OpenRouter account, kept on this PC.

@@ -6,6 +6,7 @@
 // download/latest.json, then checks every internal link and asset reference.
 import { readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync, statSync, copyFileSync, existsSync } from 'node:fs';
 import { transformSync } from 'esbuild';
+import { glassBundle } from './glass-build.mjs';
 import { createHash } from 'node:crypto';
 import { join, dirname, extname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -58,7 +59,7 @@ const assetMap = {};
 import motion from '../scripts/motion.cjs';
 mkdirSync(join(OUT,'assets/fonts'),{recursive:true});
 copyFileSync(join(root,'../site/instrument-serif-latin-400-italic.woff2'),join(OUT,'assets/fonts/shore.woff2'));
-const engine = motion(root) + '\n;' + readFileSync(join(root,'../src/ui/response.js'),'utf8');
+const engine = motion(root) + '\n;' + glassBundle() + '\n;' + readFileSync(join(root,'../src/ui/response.js'),'utf8');
 const motionUrl = '/assets/motion.' + createHash('sha256').update(engine).digest('hex').slice(0,10) + '.js';
 writeFileSync(join(OUT,motionUrl),engine);
 function walk(dir) { return readdirSync(dir).flatMap((f) => { const p = join(dir, f); return statSync(p).isDirectory() ? walk(p) : [p]; }); }

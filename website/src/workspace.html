@@ -10,12 +10,12 @@
 <main id="app"><h1 class="sr-only">Talby workspace preview</h1>
 <div class="topbar"><a href="/"><i data-icon="back"></i> Website</a><span>Interactive preview · Sample data</span><button data-tip="Switch theme" aria-label="Switch theme" id="theme"><i data-icon="moon"></i></button></div>
 <div class="shell">
-<aside><div class="brand"><img src="{{asset:/assets/img/turtle.svg}}" alt="">Talby</div>
+<aside id="sidebar"><div class="brand"><img src="{{asset:/assets/img/turtle.svg}}" alt="">Talby</div>
 <button class="button" id="new"><i data-icon="plus"></i>New chat</button>
 <p>Recent</p><div id="history"></div>
 <div class="bottom"><button id="guide"><i data-icon="book"></i>Quick tour</button><button id="settings"><i data-icon="settings"></i>Settings</button></div></aside>
 <div class="workspace"><div class="talby-glow" aria-hidden="true"><i></i><i></i><i></i></div>
-<div class="bar"><button id="menu" aria-label="Toggle sidebar"><i data-icon="menu"></i></button><strong>Workspace</strong><button id="companion" data-tip="Floating companion"><i data-icon="mini"></i> Companion</button></div>
+<div class="bar"><button id="menu" aria-controls="sidebar" aria-label="Toggle sidebar"><i data-icon="menu"></i></button><strong>Workspace</strong><button id="companion" data-tip="Floating companion"><i data-icon="mini"></i> Companion</button></div>
 <div id="feed" role="region" aria-label="Conversation"><div class="welcome">
 <button class="creature" aria-label="Animate Talby"><img src="{{asset:/assets/img/turtle.svg}}" alt=""></button>
 <h2>How can I <em>help?</em></h2><p>Try a request or type your own.</p>

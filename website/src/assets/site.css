@@ -523,7 +523,7 @@ svg[hidden] { display: none; }
 
 /* ---------- Hero: the living desktop ---------- */
 .desk {
-  padding: 0; aspect-ratio: 16 / 9; min-height: 420px; isolation: isolate;
+  padding: 0; width: 100%; aspect-ratio: 16 / 9; min-height: 420px; isolation: isolate;
   background: linear-gradient(160deg, #e3f1ec 0%, #f0ebe2 55%, #f3e4d8 100%);
 }
 .aurora { position: absolute; inset: -20%; z-index: -1; pointer-events: none; filter: blur(40px); }

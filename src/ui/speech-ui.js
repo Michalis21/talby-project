@@ -1,6 +1,7 @@
 'use strict';
 (()=>{
-  let state=null,host=null;
+  let state=null,host=null,stopSample=null;
+  const recording=()=>['starting','capturing'].includes(state?.voice?.phase)||state?.mic?.testing===true;
   const pending=new Set();
   const text=(id,value)=>setText(document.getElementById(id),value);
   function render(){
@@ -68,7 +69,8 @@
     }
     function describe(){
       stop();
-      line.textContent=choices[select.selectedIndex]?.lang.startsWith('el')?
+      line.lang=choices[select.selectedIndex]?.lang||'en';
+      line.textContent=/^el(?:-|$)/i.test(line.lang)?
         'Καλημέρα. Πώς μπορώ να σε βοηθήσω σήμερα;':'Good morning. What would you like to do today?';
     }
     function populate(){
@@ -89,7 +91,7 @@
     };}
     play.onclick=()=>{
       if(current){stop();return;}
-      if(synth.speaking||synth.pending||['starting','capturing'].includes(state.voice?.phase)){
+      if(synth.speaking||synth.pending||recording()){
         info.textContent='Wait for the current voice request to finish.';return;
       }
       const voice=choices[select.selectedIndex];
@@ -97,7 +99,11 @@
       const source=line.textContent,u=new SpeechSynthesisUtterance(source);
       u.voice=voice;u.lang=voice.lang;u.rate=rate.valueAsNumber;u.volume=volume.valueAsNumber/100;
       current=u;play.textContent='Stop sample';info.textContent='Preparing sample…';
-      u.onstart=()=>{if(current===u){clearTimeout(timeout);info.textContent='Playing on this device.';}};
+      u.onstart=()=>{if(current===u){clearTimeout(timeout);info.textContent='Playing on this device.';
+        timeout=setTimeout(()=>{
+          if(current!==u)return;
+          stop();info.textContent='Playback timed out. Try another installed voice.';
+        },30000);}};
       u.onboundary=e=>{
         if(current!==u||e.name!=='word'||!Number.isInteger(e.charIndex)||e.charIndex<0||e.charIndex>=source.length)return;
         const start=e.charIndex,size=e.charLength||source.slice(start).match(/^\S+/u)?.[0].length;
@@ -111,6 +117,7 @@
       try{synth.speak(u);}catch{u.onerror();}
     };
     const cleanup=()=>{
+      if(stopSample===stop)stopSample=null;
       stop();synth?.removeEventListener('voiceschanged',populate);
       observer.disconnect();modal.removeEventListener('close',cleanup);
       window.removeEventListener('talby-playback-reset',reset);
@@ -120,6 +127,7 @@
     observer.observe(document.getElementById('modal-content'),{childList:true});
     modal.addEventListener('close',cleanup);
     window.addEventListener('talby-playback-reset',reset);
+    stopSample=stop;
     synth?.addEventListener('voiceschanged',populate);
     populate();
   }
@@ -139,5 +147,5 @@
     diagnostics.append(button,detail);host.append(diagnostics);
     for(const id of ['speech-runtime-license','speech-cudnn-license'])document.getElementById(id).onclick=event=>{event.preventDefault();window.talby.openLink?.(event.currentTarget.href).catch(error=>text('speech-install-error',error.message));};render();
   }
-  window.TalbySpeech=Object.freeze({mount,update(value){state=value;render();}});
+  window.TalbySpeech=Object.freeze({mount,update(value){state=value;if(recording())stopSample?.();render();}});
 })();
