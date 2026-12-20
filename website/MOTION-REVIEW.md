@@ -52,3 +52,11 @@ The landscape gives Talby an identifiable setting and the timer bubble provides 
 Use a full checkout, run npm ci in the root and website folders, build in website, and serve website/dist at 127.0.0.1:4189. Run node tests/compare.mjs from website with Chrome installed. Set TALBY_URL to a deployed preview for a network comparison. Use a fresh RESULTS folder for each run. Screenshots remain local. See tests/comparison.json for the raw measurements.
 
 The full browser regression suite passed 830 checks. The decoded initial homepage fell from 201,827 to 185,070 bytes (8.3%). The on-demand motion script adds 148,671 bytes. The 14 release and content tests also passed.
+
+## Live glass comparison, 20 December 2026
+
+[Production comparison](https://talby-site.alevizos-michael.workers.dev/#why-talby) uses the landscape behind a translucent sheet. The highlight tracks a fine pointer and respects reduced motion and pause. Native buttons select Voice, Windows, Catch-up and Web speed. The browser suite passed 869 checks and all 14 release and content tests passed.
+
+The [post-deployment results](tests/live-comparison.json) record the live Cloudflare build, conditions, raw runs and medians. To repeat, set TALBY_URL to the production URL and RESULTS to a new directory, then run `node tests/compare.mjs` from website. The published data chart deliberately identifies an earlier sample, available at /benchmark.json. Neither sample measures desktop app speed or establishes user preference.
+
+Reviewing the captures, Talby's meadow and turtle give it a distinctive silhouette. Nixi makes the Windows download easier to find and HeyClicky showcases people using its app sooner. Talby currently offers a preview while release is pending.

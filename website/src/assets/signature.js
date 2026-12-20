@@ -99,3 +99,52 @@
   reduce.addEventListener('change',align);
   align();
 })();
+// Native buttons keep all comparison panels readable without JavaScript.
+;(() => {
+  const section = document.getElementById('why-talby');
+  if (!section) return;
+  const bar = section.querySelector('.proof-switch');
+  const controls = Array.from(bar.children);
+  const pages = controls.map(button => document.getElementById(button.getAttribute('aria-controls')));
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  let current = 0, visible = false, entrance;
+  function align() {
+    const active = controls[current];
+    bar.style.setProperty('--x',active.offsetLeft+'px');
+    bar.style.setProperty('--w',active.offsetWidth+'px');
+  }
+  function choose(index) {
+    current = index;
+    controls.forEach((b,i) => {
+      b.setAttribute('aria-pressed',String(i===index));
+      pages[i].hidden=i!==index;
+    });
+    align();
+    entrance?.cancel();
+    if (!reduce.matches && visible && !document.body.classList.contains('stopped')) {
+      entrance=pages[index].querySelector('.proof-data').animate(
+        [{opacity:.4,transform:'translateY(5px)'},{opacity:1,transform:'none'}],
+        {duration:360,easing:'cubic-bezier(.18,.8,.24,1)'});
+    }
+  }
+  const fine = matchMedia('(hover:hover) and (pointer:fine)');
+  let frame;
+  section.addEventListener('pointermove',event=>{
+    if (!fine.matches || reduce.matches || document.body.classList.contains('stopped')) return;
+    const sheet=event.target.closest('.proof-data');
+    if (!sheet) return;
+    cancelAnimationFrame(frame);
+    frame=requestAnimationFrame(()=>{
+      const box=sheet.getBoundingClientRect();
+      sheet.style.setProperty('--light-x',event.clientX-box.left+'px');
+      sheet.style.setProperty('--light-y',event.clientY-box.top+'px');
+    });
+  });
+  bar.hidden = false;
+  choose(0);
+  controls.forEach((button,index)=>button.addEventListener('click',()=>choose(index)));
+  new ResizeObserver(align).observe(bar);
+  new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;},{rootMargin:'500px'}).observe(section);
+  reduce.addEventListener('change',()=>entrance?.cancel());
+  document.fonts.ready.then(()=>{align();bar.classList.add('ready')});
+})();

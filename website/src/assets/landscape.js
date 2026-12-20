@@ -11,9 +11,9 @@
 
  let seed;
  const rnd=()=>((seed=seed*16807%2147483647)/2147483647);
- function art(canvas,depth,dusk=false){
+ function art(canvas,depth,dusk=false,box=canvas){
  const unit=innerWidth<600?2:3;
- const w=Math.ceil(canvas.clientWidth/unit),h=Math.ceil(canvas.clientHeight/unit);
+ const w=Math.ceil(box.clientWidth/unit),h=Math.ceil(box.clientHeight/unit);
  if(!w||!h||canvas.dataset.size===w+'x'+h)return;
  canvas.dataset.size=w+'x'+h;
  canvas.width=w;canvas.height=h;
@@ -103,6 +103,36 @@
  }}
  c.putImageData(image,0,0);
  }
+ // Composite the same scenery at the panel's native aspect ratio, once per size.
+ const panels = section.ownerDocument.querySelectorAll('.proof-view canvas');
+ const tile = document.createElement('canvas');
+ const cache = document.createElement('canvas');
+ const fit = new ResizeObserver(entries=>{
+   for (const {target} of entries) {
+     const key=target.clientWidth+'x'+target.clientHeight;
+     if(!target.clientWidth||!target.clientHeight||target.dataset.size===key) continue;
+     if (cache.dataset.size!==key) {
+       for(let i=0;i<5;i++){
+         delete tile.dataset.size;
+         art(tile,i,false,target);
+         if(!i){cache.width=tile.width;cache.height=tile.height}
+         cache.getContext('2d').drawImage(tile,0,0);
+       }
+       cache.dataset.size=key;
+     }
+     target.width=cache.width;
+     target.height=cache.height;
+     target.getContext('2d').drawImage(cache,0,0);
+     target.dataset.size=key;
+   }
+ });
+ const nearPanel = new IntersectionObserver(entries=>{
+   for(const entry of entries) {
+     if(entry.isIntersecting) fit.observe(entry.target);
+     else fit.unobserve(entry.target);
+   }
+ },{rootMargin:'500px'});
+ panels.forEach(canvas=>nearPanel.observe(canvas));
  // Keep scrolling native. Only the decorative camera follows the input with inertia.
  const intro=$('.opening-copy'),depths=[.035,.10,.21,.39,.66];
  let paused=false,raf=0,px=0,pointer=0,focus=0,last=0;

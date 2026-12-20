@@ -377,45 +377,93 @@
 </section>
 
 <section class="section proof" id="why-talby" aria-labelledby="why-heading">
-  <div class="wrap proof-grid">
-    <div>
-      <p class="eyebrow">WHY TALBY</p>
-      <h2 id="why-heading">Everyday commands.<br><em>Zero subscription.</em></h2>
-      <p class="proof-lead">Open Calculator, start a timer or split your screen. Talby handles all three on your Windows PC with no account and no AI credits. Window control needs your permission.</p>
-      <div class="proof-list">
-        <details>
-          <summary>Talby vs. HeyClicky and Nixi</summary>
-          <p>Want quick voice commands without a daily usage meter? Talby runs these three commands locally. <a rel="noopener noreferrer" href="https://www.hiclicky.com/">HeyClicky</a> offers on-screen guidance and a free tier with daily usage limits. <a rel="noopener noreferrer" href="https://heynixi.app/">Nixi</a> also offers free local voice commands and dictation.</p>
-        </details>
-        <details>
-          <summary>Talby vs. Skydive</summary>
-          <p>For a two-window workspace, ask Talby to put Calculator and Notepad side by side. That action is free. <a rel="noopener noreferrer" href="https://help.openai.com/en/articles/20001745-using-skydive-on-mac-and-windows">OpenAI’s Skydive</a> can also guide you through unfamiliar controls on screen. Access depends on your plan or offer.</p>
-          <a href="#compare">Try the window comparison →</a>
-        </details>
-        <details>
-          <summary>Tolby vs. ChatGPT dots</summary>
-          <p>Ask Tolby, Talby’s catch-up assistant, “What did I miss?” for a free recap on demand. Scheduled briefs are a Premium feature. <a rel="noopener noreferrer" href="https://openai.com/index/introducing-dots/">ChatGPT dots</a> can work between chats and follow up across connected tools.</p>
+  <div class="wrap">
+    <h2 id="why-heading">How Talby <em>compares.</em></h2>
+    <div class="proof-switch" aria-label="Compare by category" role="group" hidden>
+      <button type="button" aria-controls="proof-0" aria-pressed="true">Voice</button>
+      <button type="button" aria-controls="proof-1" aria-pressed="false">Windows</button>
+      <button type="button" aria-controls="proof-2" aria-pressed="false">Catch-up</button>
+      <button type="button" aria-controls="proof-3" aria-pressed="false">Web speed</button>
+    </div>
+    <div class="proof-page" id="proof-0">
+      <div class="proof-view">
+        <canvas aria-hidden="true"></canvas>
+        <div class="proof-story">
+          <h3>Local commands.<br><em>No daily limit.</em></h3>
+          <p>Open Calculator or set a timer. Local commands use no AI credits, and you don’t need an account.</p>
+        </div>
+        <span class="proof-pet" aria-hidden="true">{{turtle}}</span>
+      </div>
+      <div class="proof-data">
+        <p class="eyebrow">VOICE COMMANDS</p>
+        <dl>
+          <div><dt>Talby Free</dt><dd>Local Windows commands with no daily meter.</dd></div>
+          <div><dt><a href="https://www.hiclicky.com/" rel="noopener noreferrer">HeyClicky <span aria-hidden="true">↗</span></a></dt><dd>On-screen guidance with a daily allowance on its free plan.</dd></div>
+          <div><dt><a href="https://heynixi.app/" rel="noopener noreferrer">Nixi <span aria-hidden="true">↗</span></a></dt><dd>Free voice actions and dictation, also processed locally.</dd></div>
+        </dl>
+        <a class="proof-go" href="/app/">Try the app preview <span aria-hidden="true">→</span></a>
+      </div>
+    </div>
+    <div class="proof-page" id="proof-1">
+      <div class="proof-view">
+        <canvas aria-hidden="true"></canvas>
+        <div class="proof-story">
+          <h3>Two windows.<br><em>One request.</em></h3>
+          <p>Ask for Calculator and Notepad side by side. Allow window access and Talby arranges both apps.</p>
+        </div>
+        <span class="proof-pet" aria-hidden="true">{{turtle}}</span>
+      </div>
+      <div class="proof-data">
+        <p class="eyebrow">DESKTOP CONTROL</p>
+        <dl>
+          <div><dt>Talby Free</dt><dd>Arrange two open apps on Windows without spending AI credits.</dd></div>
+          <div><dt><a href="https://help.openai.com/en/articles/20001745-using-skydive-on-mac-and-windows" rel="noopener noreferrer">Skydive by OpenAI <span aria-hidden="true">↗</span></a></dt><dd>Get guidance on unfamiliar screens and ask ChatGPT to act. Access depends on your plan or offer.</dd></div>
+        </dl>
+        <a class="proof-go" href="#compare">Drag the divider <span aria-hidden="true">→</span></a>
+      </div>
+    </div>
+    <div class="proof-page" id="proof-2">
+      <div class="proof-view">
+        <canvas aria-hidden="true"></canvas>
+        <div class="proof-story">
+          <h3>Step away.<br><em>Catch up.</em></h3>
+          <p>Back at your desk? Ask Tolby “What did I miss?” for a free recap when you want it.</p>
+        </div>
+        <span class="proof-pet" aria-hidden="true">{{turtle}}</span>
+      </div>
+      <div class="proof-data">
+        <p class="eyebrow">PERSONAL ASSISTANCE</p>
+        <dl>
+          <div><dt>Tolby in Talby</dt><dd>Recaps on request are free. Scheduled briefs are a Premium feature.</dd></div>
+          <div><dt><a href="https://openai.com/index/introducing-dots/" rel="noopener noreferrer">ChatGPT dots <span aria-hidden="true">↗</span></a></dt><dd>Work continues between chats, with follow-ups across connected tools. Included in eligible ChatGPT plans.</dd></div>
+        </dl>
+        <a class="proof-go" href="/app/">Try the app preview <span aria-hidden="true">→</span></a>
+      </div>
+    </div>
+    <div class="proof-page" id="proof-3">
+      <div class="proof-view">
+        <canvas aria-hidden="true"></canvas>
+        <div class="proof-story">
+          <h3>110 kB<br><em>up front.</em></h3>
+          <p>Talby’s homepage transferred 71% less data than Nixi’s and 98% less than HeyClicky’s in our desktop sample.</p>
+        </div>
+        <span class="proof-pet" aria-hidden="true">{{turtle}}</span>
+      </div>
+      <div class="proof-data">
+        <p class="eyebrow">HOMEPAGE TRANSFER</p>
+        <ul role="list">
+          <li><span>Talby</span><b>110 kB</b><meter aria-label="Talby kilobytes" min="0" max="6442" value="110"></meter></li>
+          <li><span>Nixi</span><b>376 kB</b><meter aria-label="Nixi kilobytes" min="0" max="6442" value="376"></meter></li>
+          <li><span>HeyClicky</span><b>6,442 kB</b><meter aria-label="HeyClicky kilobytes" min="0" max="6442" value="6442"></meter></li>
+        </ul>
+        <p class="proof-note">Public homepages · 19 Dec 2026<br>Website data, not app size or speed.</p>
+        <details><summary>How we measured</summary>
+          <p>Median of three cold Chrome visits per site at 1280 × 800. We counted completed transfers for six seconds after navigation committed, before interaction. 10 Mbps down, 80 ms added latency, 2× CPU slowdown. Motion on. We rotated the order each round.</p>
+          <p>The sample predates this redesign. Results vary by device and network. More code can load on interaction.</p>
+          <a href="/benchmark.json">View all nine desktop measurements ↗</a>
         </details>
       </div>
-      <a class="btn btn-lg" href="/app/">Try the free preview</a>
     </div>
-    <figure class="proof-chart" aria-labelledby="weight-title">
-      <p class="eyebrow">WEBSITE PERFORMANCE</p>
-      <h3 id="weight-title">Less to load.</h3>
-      <p>Our homepage transferred <strong>71% less data than Nixi’s</strong> and <strong>98% less than HeyClicky’s</strong> in our desktop test.</p>
-      <ul role="list">
-        <li><span>Talby</span><strong>108 kB</strong><meter aria-label="Talby kilobytes" min="0" max="6442" value="108"></meter></li>
-        <li><span>Nixi</span><strong>376 kB</strong><meter aria-label="Nixi kilobytes" min="0" max="6442" value="376"></meter></li>
-        <li><span>HeyClicky</span><strong>6,442 kB</strong><meter aria-label="HeyClicky kilobytes" min="0" max="6442" value="6442"></meter></li>
-      </ul>
-      <figcaption>Live homepages · 19 Dec 2026 · Median of three visits<br>Measures initial website data, not app speed or size.</figcaption>
-      <details>
-        <summary>How we measured</summary>
-        <p>We loaded each public homepage in Chrome at 1280 × 800 with a fresh session and cache disabled. We counted completed transfers for six seconds after navigation committed, before any clicks or scrolling. Motion was on. Site order rotated each round.</p>
-        <p>10 Mbps download, 80 ms added latency, 2× CPU slowdown. The snapshot predates this chart. Later interactions can load more code. Results vary with network, device and page changes.</p>
-        <a href="/benchmark.json">View the nine desktop measurements</a>
-      </details>
-    </figure>
   </div>
 </section>
 <section class="section-tight" id="status" aria-labelledby="status-h">
