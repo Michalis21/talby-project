@@ -26,7 +26,7 @@
   function reviewFor(state,task){
     const browser=state.browser?.approval;
     if(browser&&task?.actions.length){
-      return {id:browser.id,channel:'browser',title:browser.action==='type'?'Type in Chrome':'Click in Chrome',
+      return {id:browser.id,channel:'browser',expiresAt:browser.expiresAt,title:['type','fill'].includes(browser.action)?'Type in Chrome':'Click in Chrome',
         risk:'moderate',facts:[['Target',browser.label],['Site',browser.url],['Text',browser.value]]};
     }
     const pending=state.extensionPolicy?.pending;
@@ -74,12 +74,21 @@
     text(byId('action-step-count'),rows.length+(rows.length===1?' step':' steps'));
     text(byId('action-proof-count'),verified?verified+' verified':'');
     details.hidden=!rows.length;
-    const status=review?'Approval needed':done?(verified===rows.length?'Verified':
+    const status=review?'Approval needed':done?(rows.length&&verified===rows.length?'Verified':
       rows.some(row=>['handoff','partial','unconfirmed'].includes(row.proof))?'Finished with unverified steps':'Finished'):
       ({running:'In progress',waiting:'Waiting for input',failed:'Failed',cancelled:'Stopped'})[task?.status]||'Preparing';
     panel.dataset.phase=review?'approval':status==='Verified'?'verified':
       task?.status==='failed'?'error':task?.status||'accepted';
     text(byId('action-panel-status'),status);
+    const explanation=byId('action-outcome-help');
+    if(explanation){
+      const reason=review?'Check the target and what will change before allowing this action.':
+        terminal&&rows.some(row=>row.proof==='unconfirmed'||row.proof==='handoff')?'Check the destination before trying again. Talby couldn’t confirm the final result.':
+        terminal&&rows.some(row=>row.proof==='partial')?'Only part of the task was confirmed. Review the steps before continuing.':
+        task?.status==='cancelled'&&verified?'Completed steps remain in place. Review the steps for available undo options.':'';
+      text(explanation,reason);
+      explanation.hidden=!reason;
+    }
 
     for(const [index,row] of rows.entries()){
       const item=steps.children[index]||steps.appendChild(createStep());
@@ -116,10 +125,19 @@
     }
   }
 
+  let expiryTimer;
+  function expired(review){
+    if(current!==review||!Number.isFinite(review.expiresAt)||review.expiresAt>Date.now())return false;
+    allow.disabled=deny.disabled=true;
+    text(byId('inline-approval-error'),'Approval expired. Ask again to review the current page.');
+    return true;
+  }
+
   function renderApproval(next){
     if(next?.id===current?.id)return;
     const restore=approval.contains(document.activeElement)||
       (inFlight?.focused===true&&document.activeElement===document.body);
+    clearTimeout(expiryTimer);
     current=next;
     approval.hidden=!next;
     if(!next){
@@ -140,6 +158,8 @@
     }
     setApprovalBusy(false);
     text(byId('inline-approval-error'),'');
+    if(Number.isFinite(next.expiresAt)&&!expired(next))
+      expiryTimer=setTimeout(()=>expired(next),next.expiresAt-Date.now());
   }
 
   function setApprovalBusy(busy,allowed){
@@ -150,7 +170,7 @@
   }
 
   async function choose(allowed){
-    if(!current||inFlight?.id===current.id)return;
+    if(!current||inFlight?.id===current.id||expired(current))return;
     const review=current;
     inFlight={id:review.id,focused:approval.contains(document.activeElement)};
     setApprovalBusy(true,allowed);
@@ -160,7 +180,7 @@
       if(review.channel==='browser')await window.talby.browser(response);
       else await window.talby.extensions({...response,remember:false});
     }catch(error){
-      if(current?.id===review.id){
+      if(current===review&&!expired(review)){
         setApprovalBusy(false);
         text(byId('inline-approval-error'),error.message);
         if(inFlight.focused&&(document.activeElement===document.body||approval.contains(document.activeElement)))

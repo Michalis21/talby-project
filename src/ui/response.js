@@ -23,7 +23,10 @@
     active.removeAttribute('data-lit');
     active = null;
   };
-  document.addEventListener('pointermove', e => {
+  let cursorFrame=0;
+  function followPointer(e) {
+    cursorFrame=0;
+    if(!e.target.isConnected||!e.target.matches(':hover')) return;
     if (e.pointerType !== 'mouse' || !enabled() || root.dataset.surfaces === 'opaque' || root.dataset.contrast === 'strong') return;
     const target = e.target.closest(selector);
     if (target !== active) reset();
@@ -39,6 +42,11 @@
     }
     glint.x(e.clientX-box.x);
     glint.y(e.clientY-box.y);
+  }
+  document.addEventListener('pointermove', e=>{
+    if(e.pointerType!=='mouse'||!enabled())return;
+    cancelAnimationFrame(cursorFrame);
+    cursorFrame=requestAnimationFrame(()=>followPointer(e));
   }, {passive:true});
   document.addEventListener('pointerleave', reset);
   document.addEventListener('pointerout', e => {
@@ -78,8 +86,27 @@
     }
     return () => { resize.disconnect(); gsap.ticker.remove(tick); off(); lenis.destroy(); };
   }
+  // A single, interruptible entrance on the surface that just opened.
+  // Never move the pointer target, change focus, or animate transcript updates.
+  const surfaces=new Set();
+  function enter(node){
+    if(!enabled()||node.hidden||!node.isConnected)return;
+    for(const animation of surfaces)if(animation.effect?.target===node)animation.cancel();
+    const animation=node.animate([{opacity:.55,transform:'translateY(6px)'},{opacity:1,transform:'none'}],
+      {duration:420,easing:'cubic-bezier(.16,.84,.21,1)'});
+    surfaces.add(animation);
+    animation.onfinish=animation.oncancel=()=>surfaces.delete(animation);
+  }
+  if(modal){
+    const body=document.getElementById('modal-content');
+    if(body)new MutationObserver(()=>{if(modal.open)enter(body);}).observe(body,{childList:true});
+    const observer=new MutationObserver(records=>{for(const r of records)if(!r.target.hidden)enter(r.target);});
+    for(const node of document.querySelectorAll('#plan-review,#inline-approval,#personal-noticed-panel,#personal-learning-panel,#personal-shortcuts-panel,#personal-preferences-panel'))
+      observer.observe(node,{attributeFilter:['hidden']});
+  }
   function sync() {
     const on = enabled();
+    if(!on){cancelAnimationFrame(cursorFrame);for(const anim of surfaces)anim.cancel();surfaces.clear();}
     const wrapper = on && fine.matches && (home ? window : modal?.open ? modal : null);
     if (wrapper && !stopScroll) stopScroll = scroll(wrapper);
     if (!wrapper && stopScroll) { stopScroll(); stopScroll=null; }

@@ -158,9 +158,9 @@
       };
     }else if(draft.complete){
       // One step instead of three: the recommended-access card covers voice, windows, a folder and Chrome.
-      const nextSteps=window.TalbyAccess?'<button class="onboard-secondary" id="onboard-access">Enable recommended access</button>':'';
-      stage.innerHTML=`<div class="onboard-finish"><h1 id="onboard-title" tabindex="-1">You’re all set.</h1><p>This is your Talby. Change any line now, or later in Personal memory.</p>
-        <details id="guide-rehearsal"><summary>Try a screen guide</summary>
+      const nextSteps=window.TalbyAccess?'<button class="onboard-secondary" id="onboard-access">Review optional access</button>':'';
+      stage.innerHTML=`<div class="onboard-finish"><h1 id="onboard-title" tabindex="-1">You’re all set.</h1><p>Try a typed request below. You can set up your microphone, Chrome and folders later.</p>
+        <details id="guide-rehearsal"><summary>Try a screen guide</summary><p class="guide-example">Practice here. This example only uses the buttons below.</p>
           <div class="lesson-stage">
             <svg viewBox="0 0 300 94" preserveAspectRatio="none" aria-hidden="true">
               <path class="lesson-ink" pathLength="1" stroke-dasharray="1" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>

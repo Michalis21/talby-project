@@ -140,11 +140,26 @@
       sheet.style.setProperty('--light-y',event.clientY-box.top+'px');
     });
   });
+  section.addEventListener('pointerout',e=>{
+    const sheet=e.target.closest('.proof-data');
+    if(!sheet||sheet.contains(e.relatedTarget))return;
+    cancelAnimationFrame(frame);
+    sheet.style.removeProperty('--light-x');sheet.style.removeProperty('--light-y');
+  });
+  bar.addEventListener('keydown',e=>{
+    const i=controls.indexOf(e.target);
+    if(i<0||e.altKey||e.ctrlKey||e.metaKey)return;
+    const target={ArrowLeft:(i+controls.length-1)%controls.length,ArrowRight:(i+1)%controls.length,Home:0,End:controls.length-1}[e.key];
+    if(!Number.isInteger(target))return;
+    e.preventDefault();controls[target].focus({preventScroll:true});choose(target);
+  });
   bar.hidden = false;
   choose(0);
   controls.forEach((button,index)=>button.addEventListener('click',()=>choose(index)));
   new ResizeObserver(align).observe(bar);
   new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;},{rootMargin:'500px'}).observe(section);
-  reduce.addEventListener('change',()=>entrance?.cancel());
+  const stopMotion=()=>{entrance?.cancel();cancelAnimationFrame(frame);};
+  reduce.addEventListener('change',stopMotion);
+  new MutationObserver(()=>{if(document.body.classList.contains('stopped'))stopMotion();}).observe(document.body,{attributeFilter:['class']});
   document.fonts.ready.then(()=>{align();bar.classList.add('ready')});
 })();

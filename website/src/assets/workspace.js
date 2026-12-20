@@ -35,29 +35,49 @@ function message(text,cls){
 function button(parent,label,fn){let b=document.createElement('button');b.textContent=label;b.onclick=fn;parent.append(b);return b}
 function answer(q){
  let el=message('','receipt'),title=document.createElement('strong');el.append(title);
- if(/timer|focus/i.test(q)){
- clearInterval(timer);let mins=Number(q.match(/(\d+)\s*min/i)?.[1]||25);if(!mins||mins>1440){title.textContent='Try a timer between 1 and 1,440 minutes.';return}
+ const correction=/^(?:actually|no[,]? i meant|instead)\b/i.test(q)&&$('.counting');
+ if(/timer|focus/i.test(q)||correction){
+ const amounts=[...q.matchAll(/([+-]?\d+(?:[.,]\d+)?)\s*(?:min(?:ute)?s?|λεπτά)(?=\s|[.,!?]|$)/gi)];
+ const mins=Number(amounts.at(-1)?.[1]);
+ const ambiguous=amounts.length>1&&!/actually|instead|i meant/i.test(q);
+ if(ambiguous||!Number.isInteger(mins)||mins<1||mins>1440||/\b(?:hours?|seconds?|cancel|don.t|stop|delete|not)\b/i.test(q)){
+   title.textContent='Enter one timer in whole minutes, from 1 to 1,440.';
+   button(el,'Try 12 minutes',()=>run('Set a timer for 12 minutes'));
+   return false;
+ }
+ clearInterval(timer);
  let old=$('.counting');if(old){old.textContent='Previous timer replaced';old.classList.remove('counting')}
  el.classList.add('counting');remaining=mins*60;let end=Date.now()+remaining*1000;
- const tick=()=>{remaining=Math.max(0,Math.ceil((end-Date.now())/1000));title.textContent='Focus timer · '+Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0');if(!remaining){clearInterval(timer);el.textContent='✓ Focus session complete';el.classList.remove('counting');toast('Time’s up') }};
+ const display=document.createElement('span');
+ display.setAttribute('role','timer');display.setAttribute('aria-live','off');
+ title.append('Focus timer · ',display);
+ el.append('Keep this page open. This timer runs in your browser.',document.createElement('br'));
+ const tick=()=>{remaining=Math.max(0,Math.ceil((end-Date.now())/1000));display.textContent=Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0');if(!remaining){clearInterval(timer);el.textContent='✓ Focus session complete';el.classList.remove('counting');toast('Time’s up') }};
  const start=()=>{tick();timer=setInterval(tick,500)};start();
  let pause=button(el,'Pause',()=>{if(pause.textContent==='Pause'){clearInterval(timer);pause.textContent='Resume'}else{end=Date.now()+remaining*1000;start();pause.textContent='Pause'}});
- button(el,'Cancel timer',()=>{clearInterval(timer);el.textContent='Timer cancelled';el.classList.remove('counting')})
+ button(el,'Cancel timer',()=>{clearInterval(timer);el.textContent='Timer cancelled';el.classList.remove('counting');field.focus()});return 'Timer set'
  }else if(/draft|write|reply/i.test(q)){
  title.textContent='Sample reply';let draft=document.createElement('p');draft.textContent='Hi Alex, Friday works for me. Would 10 am suit you?';el.append(draft);button(el,'Edit draft',()=>{field.value=draft.textContent;field.oninput();field.focus()})
  }else if(/remind|break/i.test(q)){
- title.textContent='✓ Preview reminder';el.append(q+'\n');button(el,'Undo',()=>{el.textContent='Reminder removed';toast('Undone')})
- }else{title.textContent='Try one of these sample requests';prompts.forEach(q=>button(el,q.split(' ').slice(0,3).join(' '),()=>run(q)))}
+ title.textContent='Sample reminder';el.append(q+' · Preview only. No notification is scheduled.');button(el,'Undo',()=>{el.textContent='Reminder removed';toast('Undone')})
+ }else{title.textContent='Try one of these sample requests';prompts.forEach(q=>button(el,q.split(' ').slice(0,3).join(' '),()=>run(q)));return false}
  feed.scrollTop=feed.scrollHeight;
 }
 function run(q,voice=false){
  if(running)cancel();let key=++job;running=true;phase.className='';$('#mic').innerHTML=icon('x');$('#mic').ariaLabel='Stop request';$('#mic').dataset.tip='Stop request';
  const state=s=>{glow(s.startsWith('Listen')?'listen':s.startsWith('Think')?'think':'work');phase.className='busy';phase.textContent=s;float.dataset.state=s;$('#talk span:last-child').textContent=s};
  const later=(ms,fn)=>setTimeout(()=>{if(key===job)fn()},ms);
- if(voice){state('Listening…');float.classList.add('active');anim($('.welcome .creature'),[{scale:1},{scale:1.13},{scale:1.02},{scale:1.09},{scale:1}],840)}
+ if(voice){state('Listening… (sample)');float.classList.add('active');anim($('.welcome .creature'),[{scale:1},{scale:1.13},{scale:1.02},{scale:1.09},{scale:1}],840)}
  later(voice?960:0,()=>{message(q,'mine');state('Thinking…')});
  later(voice?1650:310,()=>{state('Working…')});
- later(voice?2300:590,()=>{answer(q);cancel();glow('done');if(!float.hidden){$('#talk span:last-child').textContent='✓ Timer set';burst(float);later(1800,()=>$('#talk span:last-child').textContent='Try voice')}})
+ later(voice?2300:590,()=>{
+   const result=answer(q);cancel();feed.scrollTop=feed.scrollHeight;
+   glow(result===false?'error':'done');
+   if(float.hidden||result!=='Timer set')return;
+   $('#talk span:last-child').textContent='✓ Timer set';burst(float);
+   const completed=job;
+   setTimeout(()=>{if(job===completed)$('#talk span:last-child').textContent='Try voice'},1800);
+ });
 }
 function voice(){if(running){cancel();toast('Stopped')}else run(prompts[0],true)}
 on('#mic',voice);on('#talk',voice);all('[data-q]').forEach(b=>b.onclick=()=>run(prompts[b.dataset.q]));

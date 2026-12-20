@@ -112,7 +112,7 @@ html.lenis, html.lenis body {scroll-behavior:auto!important}
 .proof-data dt a:hover{text-decoration:underline}
 .proof-data a span{display:inline-block;font-size:16px;color:#086652;margin-left:4px}
 .proof-data dd,.proof-data details p,.proof-note{margin:5px 0 0;color:#2d433b;font-size:16px;line-height:1.45}
-.proof-data .proof-go{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-weight:620;text-decoration:none;color:#063e32;padding:0 18px;border-radius:30px;background:linear-gradient(#ffffffba,#ffffff60);box-shadow:inset 0 0 0 1px #fff,0 3px 9px #103e3220}
+.proof-data .proof-go{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-weight:620;text-decoration:underline;text-underline-offset:.2em;color:#063e32;padding:0 18px;border-radius:30px;background:linear-gradient(#ffffffba,#ffffff60);box-shadow:inset 0 0 0 1px #fff,0 3px 9px #103e3220}
 .proof-go:hover{text-decoration:underline}
 .proof-data ul{margin:20px 0 28px;padding:0;display:grid;gap:20px}
 .proof-data li{display:grid;grid-template-columns:1fr auto;gap:8px;font-size:17px;font-weight:550;font-variant-numeric:tabular-nums}
@@ -146,3 +146,10 @@ html.lenis, html.lenis body {scroll-behavior:auto!important}
  body:not(.stopped) .proof-switch button:active,body:not(.stopped) .proof-go:active{transform:scale(.96)}
 }
 @media(prefers-reduced-transparency:reduce),(forced-colors:active){.proof-data{background:Canvas;backdrop-filter:none}}
+
+@property --light-x{syntax:'<length-percentage>';inherits:false;initial-value:10%}
+@property --light-y{syntax:'<length-percentage>';inherits:false;initial-value:0%}
+@media(prefers-reduced-motion:no-preference) and (hover:hover) and (pointer:fine){
+ body:not(.stopped) .proof-data{transition:--light-x .38s cubic-bezier(.16,.84,.21,1),--light-y .38s cubic-bezier(.16,.84,.21,1)}
+}
+body.stopped .proof-switch.ready::before{transition:none}

@@ -38,7 +38,7 @@
       return;
     }
     if(!ownsModal(loading))return;
-    openModal('What I know',`<div class="personal-intro"><span class="personal-symbol" aria-hidden="true">${window.TalbyVisual.icon('memory')}</span><p>Your preferences and Quicker Actions stay on this device, protected by your Windows account.</p></div>
+    openModal('What I know',`<div class="personal-intro"><span class="personal-symbol" aria-hidden="true">${window.TalbyVisual.icon('memory')}</span><p>Review preferences and Quicker Actions saved on this device. The Learning tab lets you pause learning or reset personal memory.</p></div>
       <div class="personal-tabs" role="tablist" aria-label="Personal memory">
         <button type="button" id="personal-tab-noticed" role="tab" aria-controls="personal-noticed-panel" data-personal-tab="noticed">Noticed</button>
         <button type="button" id="personal-tab-preferences" role="tab" aria-controls="personal-preferences-panel" data-personal-tab="preferences">Preferences</button>

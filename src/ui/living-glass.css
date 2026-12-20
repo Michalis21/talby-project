@@ -245,3 +245,58 @@ html[data-motion=reduce] body :is(button,select,.chrome-access-track),html[data-
     & #modal.lenis {scroll-behavior:auto!important}
   }
 }
+
+/* Match the original system surfaces. No new layout or background layer. */
+html:root body #modal .voice-sample{
+  border:1px solid rgb(var(--lg-line)/.44);border-radius:20px;min-width:0;
+  padding:16px;margin:12px 0 24px;color:var(--glassInk);
+  background:rgb(var(--lg-fog)/.55);box-shadow:var(--lg-elev),inset 0 1px 1px rgb(var(--lg-line)/.55)
+}
+#modal .voice-sample legend{padding-inline:6px;font-size:1.04em;font-weight:650}
+#modal .voice-sample label{font-size:.92em;display:block;font-weight:550}
+#modal .voice-sample select{max-width:100%;width:100%;min-height:42px;margin:6px 0 16px}
+#modal .voice-sample output{float:right;font-variant-numeric:tabular-nums}
+#modal .sample-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:16px}
+html:root body #modal .voice-sample input[type=range]{display:block;width:100%;height:34px;padding:0;cursor:pointer;accent-color:var(--lg-active);background:none;box-shadow:none;border:0}
+#modal .voice-sample #sample-line{margin:8px 0 14px;font-size:1.12em;color:var(--glassInk);line-height:1.55;text-wrap:pretty}
+#sample-line mark{background:#a7eed2;color:#10352e;box-shadow:0 0 0 2px #a7eed2;border-radius:4px}
+#modal .voice-sample #sample-info,#action-outcome-help{color:var(--softInk);line-height:1.5;overflow-wrap:anywhere;font-size:.92em}
+#action-outcome-help{flex-basis:100%}
+.action-panel header:has(#action-outcome-help:not([hidden])){flex-wrap:wrap}
+.brief-card[hidden]{display:none!important}
+#modal :is(.chrome-guide,#browser-approval,.voice-sample) :focus-visible{outline:2px solid var(--lg-active);outline-offset:3px}
+@media (prefers-reduced-transparency:reduce){html:root body #modal .voice-sample{background:var(--lg-solid)}}
+html:root:is([data-surfaces=opaque],[data-contrast=strong]) body #modal .voice-sample{background:var(--lg-solid)}
+@media(forced-colors:active){html:root body #modal .voice-sample{border-color:CanvasText;box-shadow:none}#sample-line mark{color:HighlightText;background:Highlight}}
+
+/* Native range semantics, large hit area and a separate glass thumb. */
+@media(forced-colors:none){
+ html:root body.nocturne-app #modal .voice-sample input[type=range]{
+   appearance:none;border:none;outline-offset:3px;margin:3px 0 0;background:transparent;
+ }
+ .voice-sample input::-webkit-slider-runnable-track{
+   height:6px;border-radius:20px;
+   background:linear-gradient(to right,var(--lg-active) var(--level),rgb(var(--lg-deep)/.18) var(--level));
+   box-shadow:inset 0 1px 2px rgb(var(--lg-deep)/.18),0 1px 0 rgb(var(--lg-line)/.45)
+ }
+ .voice-sample input::-webkit-slider-thumb{
+   appearance:none;width:29px;height:20px;border-radius:18px;margin-top:-7px;
+   background:linear-gradient(145deg,#fff,#e4fff5cf 68%,#9accbbda);
+   box-shadow:0 2px 6px #00261c3d,0 0 0 1px #18614c85,inset 0 0 0 1px white;
+ }
+ #modal .voice-sample #sample-play{min-width:132px}
+ html:root body.nocturne-app #modal .settings-map{top:0;isolation:isolate}
+ #modal .settings-section-title{scroll-margin-block-start:74px}
+}
+@media(prefers-reduced-motion:no-preference) and (forced-colors:none){
+ html:not([data-motion=reduce]) .voice-sample input::-webkit-slider-thumb{transition:transform .38s cubic-bezier(.19,.85,.22,1)}
+ html:not([data-motion=reduce]) .voice-sample input:active::-webkit-slider-thumb{transform:scale(1.13,1.08)}
+}
+
+/* Keep the last setup control reachable on short, scaled displays. */
+@media(max-height:610px){
+  html:root #talby-onboarding .onboard-body[data-step="2"] fieldset{margin-block:4px!important}
+  html:root #talby-onboarding .onboard-body[data-step="2"] footer{padding-top:6px!important}
+}
+html:root body.nocturne-app #modal #modal-title{color:inherit!important;transition:none!important}
+.voice-sample input[type=range]{border:0!important;box-shadow:none!important}
