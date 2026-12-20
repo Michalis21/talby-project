@@ -88,7 +88,9 @@
     if (!moving) last = 0;
   }
   function wake() { if (enabled && !frame) frame=requestAnimationFrame(paint); }
+  let pointerFrame=0;
   function leave() {
+    cancelAnimationFrame(pointerFrame);pointerFrame=0;
     pointer = null;
     if (control) {
       control.style.removeProperty('--lg-x');
@@ -99,7 +101,7 @@
     wake();
   }
   function track(e) {
-    if (!enabled || !e.isPrimary) return;
+    if (!enabled || !e.isPrimary || (form&&document.querySelector('dialog[open]'))) return;
     const next = root.dataset.response ? null : e.target.closest('button,select');
     if (next !== control) {
       control?.style.removeProperty('--lg-x');
@@ -122,7 +124,11 @@
     target.y = lift ? clamp(y/r.height) : rest.y;
     wake();
   }
-  document.addEventListener('pointermove',track,{passive:true});
+  document.addEventListener('pointermove',e=>{
+    if(!enabled||!e.isPrimary||e.pointerType==='touch'||e.target.closest?.('dialog'))return;
+    cancelAnimationFrame(pointerFrame);
+    pointerFrame=requestAnimationFrame(()=>{pointerFrame=0;track(e);});
+  },{passive:true});
   host.addEventListener('pointerdown',e => {
     if (!enabled || !e.isPrimary || e.button!==0) return;
     track(e);
@@ -153,7 +159,7 @@
   let selection;
   document.addEventListener('click', event => {
     const button = event.target.closest('.settings-map button,.plan-interval-option');
-    if (!button || !enabled) return;
+    if (!button || !enabled || button.closest('[data-optics]')) return;
     const group = button.closest('.settings-map') ? '.settings-map' : '.plan-interval';
     const current = '[aria-current=true],[aria-checked=true]';
     const prior = button.closest(group).querySelector(current);

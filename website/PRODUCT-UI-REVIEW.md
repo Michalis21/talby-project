@@ -31,7 +31,7 @@ UI Arch could not be uniquely identified from the name. No package was installed
 
 ## Product behavior
 
-- Settings loads its optical layer only when eligible. A canvas behind native buttons responds to selection and pressure. It uses geometry and theme colors, with no screen capture. Arrow keys, Home and End move focus. Enter or Space activates the section. Native selection remains available when motion, contrast, transparency or GPU conditions rule out the effect.
+- Settings and personal memory use a single CSS glass layer behind native controls. The bundled Liquid Glass spring helpers interpolate position, width and press depth. They stop when settled. Reduced motion, forced colors and opaque surfaces retain native selection. The app uses native dialog scrolling. Only the website uses Lenis with the GSAP ticker.
 - The website loads only the small spring helpers in its existing deferred motion script. Rapid reversals retain velocity. Resize and motion changes settle the lens. The web preview restores keyboard focus after mobile navigation and remembers its own reduced-motion choice across system changes.
 - Plain streaming updates append to the existing text node. Corrections and rich formatting use the original renderer. The status indicator follows actual generation. Loading feedback ends on data, error or cancellation.
 - Intelligence reports request attempts separately from successes. Select Requests or Tokens to rescale bars. Open a model row to inspect counts and cache use. A pattern distinguishes cloud usage. The chart uses the existing session and month summaries. Test fixture values stay in tests.
@@ -58,6 +58,17 @@ The [18 samples](tests/product-benchmark.json) were collected by [the comparison
 
 Talby was served locally from website/dist. [HeyClicky](https://www.hiclicky.com/) and [Nixi](https://heynixi.app/) were live. Network distance, caching upstream, compression and third-party media differ. The measurements cover initial display only. They exclude effects loaded after the first interaction. No page overflowed in the measured runs. No visual preference, universal lead or production performance claim follows from this sample.
 
-The website passed 869 checks and 14 unit tests. AccessLint reported no violations on home, support and the browser preview across 94 rules per route. The combined interface suite passed 35 checks. Focused Chrome fixtures covered the five widths, app dark and light states, keyboard operation, motion preference changes, forced colors, playback cancellation, receipt recovery, streaming corrections, retry and model detail toggles. A separate Electron renderer loaded the WebGL selector, activated Input, measured zero horizontal overflow, switched to reduced motion and recorded no console errors. Provider and voice fixtures remain synthetic.
+In the earlier baseline, the website passed 869 checks and 14 unit tests. AccessLint reported no violations on home, support and the browser preview across 94 rules per route. The combined interface suite passed 35 checks. Focused Chrome fixtures covered the five widths, app dark and light states, keyboard operation, motion preference changes, forced colors, playback cancellation, receipt recovery, streaming corrections, retry and model detail toggles. A separate Electron renderer tested the earlier WebGL selector, activated Input, measured zero horizontal overflow, switched to reduced motion and recorded no console errors. Provider and voice fixtures remain synthetic.
 
 Next priorities are a live-vs-live comparison after approval, a low-end GPU pass and human review of contrast and visual preference. These checks do not replace the engine owner's integration and release gates.
+
+## Follow-up review of onboarding and personal memory
+
+The first-run greeting now responds to the name field. Setup preserves Greek, and the finish screen puts Open Talby ahead of optional practice. The native choice input fills the label so text cannot intercept a click. Preferences shows a local sample answer in English or Greek before saving. The Learning tab plots counts on one shared scale. Expand each count to read what it includes. Outcomes, actions and feedback can overlap.
+
+A 1024 × 720 Chrome fixture caught a 5,514 ms main-thread task when opening an experimental WebGL version of personal memory. Repeating that interaction with a CSS selector and the same spring helpers produced no tasks above 50 ms during the observed interval. This is a local regression check. It cannot predict timing on another machine.
+
+- Run `node tests/product-personal.cjs` with Chrome available to verify all five chapters, Greek retention, the live example, save visibility, tab focus and keyboard expansion at 1024 × 720 dark and 720 × 600 light with reduced motion. All profile data in this fixture is synthetic.
+- Run `node tests/product-surface.cjs` to exercise rendering, settings and motion fallback. Both Chrome suites passed.
+- Electron checks passed for scaling (27), text sizing (7) and studio layout (5). The rebuilt website passed 869 checks plus its mobile product flow.
+- The [Transitions.dev skills](https://transitions.dev/skill.html) were installed locally. React, Motion, Recharts, BoardUI and the [Motion AI kit](https://motionsites.org/skills/framer-motion/motion-ai-kit) stayed in a separate evaluation folder with beUI and EvilCharts examples. Kobra registry requests required authentication. No credentials were provided. The app uses its existing DOM, CSS and animation stack.

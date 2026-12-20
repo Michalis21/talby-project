@@ -58,12 +58,12 @@ async function run(){
    assert.ok(await buttons.last().evaluate(b=>b===document.activeElement));
    await page.keyboard.press('ArrowRight');
    assert.ok(await buttons.first().evaluate(b=>b===document.activeElement));
-   if(reducedMotion==='reduce')assert.equal(await nav.locator('canvas').count(),0);
+   if(reducedMotion==='reduce')assert.equal(await nav.locator('.section-glass').count(),0);
    else {
-     const info=await nav.evaluate(el=>({engine:!!window.TalbyGlass,drawn:el.dataset.optics,canvases:el.querySelectorAll('canvas').length}));
+     const info=await nav.evaluate(el=>({engine:!!window.TalbyGlass,drawn:el.dataset.optics,plates:el.querySelectorAll('.section-glass').length}));
      console.log('Selector',info);
      assert.ok(info.engine);
-     assert.equal(info.canvases,info.drawn?1:0);
+     assert.equal(info.drawn,'ready');assert.equal(info.plates,1);
    }
    const play=page.locator('#sample-play');
    await page.locator('.settings-map button').filter({hasText:'Playback'}).click();await page.waitForTimeout(600);
@@ -78,7 +78,7 @@ async function run(){
    await take('voice');
    if(reducedMotion!=='reduce'){
      await page.emulateMedia({reducedMotion:'reduce'});
-     await page.waitForFunction(()=>!document.querySelector('.settings-map canvas'));
+     await page.waitForFunction(()=>!document.querySelector('.settings-map .section-glass'));
      await page.emulateMedia({reducedMotion:'no-preference'});
    }
    await page.evaluate(()=>{
@@ -169,7 +169,7 @@ async function run(){
      await renderUsage();
    });
    await page.waitForSelector('#usage-retry');
-   assert.equal(await page.locator('.settings-map canvas').count(),0);
+   assert.equal(await page.locator('.settings-map .section-glass').count(),0);
    await page.evaluate(()=>{
      window.talby.intelligenceUsage=()=>new Promise(resolve=>{window.finishLoading=resolve;});
    });
@@ -199,7 +199,7 @@ async function run(){
    await page.emulateMedia({forcedColors:'active',reducedMotion:'no-preference'});
    await page.evaluate(()=>settingsModal());
    await page.waitForSelector('.settings-map');
-   assert.equal(await page.locator('.settings-map canvas').count(),0);
+   assert.equal(await page.locator('.settings-map .section-glass').count(),0);
    await page.emulateMedia({forcedColors:'none',reducedMotion});
    await page.keyboard.press('Escape');
    await page.goto('http://localhost:4132/pill.html');

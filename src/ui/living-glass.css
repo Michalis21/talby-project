@@ -309,7 +309,18 @@ html:root body.nocturne-app #modal #modal-title{color:inherit!important;transiti
 .track-recovery :focus-visible{outline:2px solid currentColor;outline-offset:3px}
 
 /* Native controls remain fully functional while the optical layer loads. */
-.settings-map>canvas{position:absolute;inset:0;pointer-events:none;z-index:0}
+.section-glass{
+  position:absolute;pointer-events:none;z-index:0;left:0;transform-origin:left center;
+  border-radius:999px;
+  background:linear-gradient(155deg,#f9fffd 4%,#e0f6ee 44%,#c7eadd);
+  box-shadow:inset 0 1px 1px white,inset 0 -1px 2px #0f604b25,0 2px 6px #08392e16;
+}
+@media(prefers-color-scheme:dark){
+  .section-glass{
+    background:linear-gradient(154deg,#317864 0%,#145a49 46%,#0a483e);
+    box-shadow:inset 0 1px 1px #dcfff38c,inset 0 -1px 2px #6fffc340,0 2px 5px #0002
+  }
+}
 .settings-map>button{position:relative;z-index:1}
 html:root body.nocturne-app #modal .settings-map[data-optics] button[aria-current=true]{
   background:transparent!important;box-shadow:none!important;backdrop-filter:none!important;color:#083932!important;

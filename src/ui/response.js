@@ -38,7 +38,7 @@
       active.dataset.lit = '';
       active.style.setProperty('--lg-x', box.width/2+'px');
       active.style.setProperty('--lg-y', '0px');
-      const follow = key => gsap.quickTo(active, key, {duration:.45, ease:'power3.out'});
+      const follow = key => gsap.quickTo(active, key, {duration:.26, ease:'power3.out'});
       glint = {x:follow('--lg-x'), y:follow('--lg-y')};
     }
     glint.x(e.clientX-box.x);
@@ -60,7 +60,7 @@
     if (!enabled() || !target || root.dataset.surfaces==='opaque' || root.dataset.contrast==='strong') return;
     pulse?.revert();
     pulse = gsap.fromTo(target, {'--response':.25}, {
-      '--response':0, duration:.84, ease:'power2.out',
+      '--response':0, duration:.38, ease:'power2.out',
       onComplete() { target.style.removeProperty('--response'); pulse=null; }
     });
   }
@@ -75,21 +75,16 @@
   if (pill) new MutationObserver(() => respond(pill.querySelector('.pill-surface')))
     .observe(pill,{attributeFilter:['data-mode']});
   function scroll(wrapper) {
-    const local = wrapper !== window;
+    // Dialog scroll, focus jumps and the chat remain native.
     const lenis = new Lenis({
-      wrapper, content:local ? wrapper : root, autoRaf:false, smoothWheel:true,
-      lerp:local ? .145 : .115, syncTouch:false, anchors:false, autoResize:!local,
+      wrapper, content:root, autoRaf:false, smoothWheel:true,
+      lerp:.115, syncTouch:false, anchors:false, autoResize:true,
       prevent:el=>el.matches('select,textarea,input,[contenteditable=true],[data-lenis-prevent],.menu-panel,.settings-map')
     });
     const tick = time => lenis.raf(time*1000);
     const off = lenis.on('scroll', ScrollTrigger.update);
     gsap.ticker.add(tick);
-    const resize = new ResizeObserver(()=>lenis.resize());
-    if (local) {
-      resize.observe(wrapper);
-      for (const child of wrapper.children) resize.observe(child);
-    }
-    return () => { resize.disconnect(); gsap.ticker.remove(tick); off(); lenis.destroy(); };
+    return () => { gsap.ticker.remove(tick); off(); lenis.destroy(); };
   }
   // A single, interruptible entrance on the surface that just opened.
   // Never move the pointer target, change focus, or animate transcript updates.
@@ -98,7 +93,7 @@
     if(!enabled()||node.hidden||!node.isConnected)return;
     for(const animation of surfaces)if(animation.effect?.target===node)animation.cancel();
     const animation=node.animate([{transform:'translateY(5px)'},{transform:'none'}],
-      {duration:420,easing:'cubic-bezier(.16,.84,.21,1)'});
+      {duration:205,easing:'cubic-bezier(.16,.84,.21,1)'});
     surfaces.add(animation);
     animation.onfinish=animation.oncancel=()=>surfaces.delete(animation);
   }
@@ -112,7 +107,7 @@
   function sync() {
     const on = enabled();
     if(!on){cancelAnimationFrame(cursorFrame);for(const anim of surfaces)anim.cancel();surfaces.clear();}
-    const wrapper = on && fine.matches && (home ? window : modal?.open ? modal : null);
+    const wrapper = on && fine.matches && home && window;
     if (wrapper && !stopScroll) stopScroll = scroll(wrapper);
     if (!wrapper && stopScroll) { stopScroll(); stopScroll=null; }
     if (!on || !fine.matches || root.dataset.surfaces==='opaque' || root.dataset.contrast==='strong') {
