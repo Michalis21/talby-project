@@ -139,8 +139,9 @@ html:root body.nocturne-app #modal .plan-save{margin-left:4px;font-size:calc(11p
 html:root body.nocturne-app{-webkit-tap-highlight-color:transparent;caret-color:var(--shore-accent,#2f7a64);text-rendering:optimizeLegibility}
 html:root body.nocturne-app ::selection{background:color-mix(in srgb,var(--shore-accent,#2f7a64) 26%,transparent);color:inherit}
 html:root body.nocturne-app :is(.conversation,#modal,.dialog-body,textarea){scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--shore-ink,#17352d) 28%,transparent) transparent}
-html:root body.nocturne-app :is(h1,h2,h3,.answer-hero,.welcome-fact){text-wrap:balance}
-html:root body.nocturne-app :is(.message p,.message li,.welcome-hint,.dialog-subhead+p){text-wrap:pretty}
+/* Wrapping polish stays out of the welcome screen on purpose: it has to fit the 482 px extra-large window to the pixel. */
+html:root body.nocturne-app #modal :is(h1,h2,h3){text-wrap:balance}
+html:root body.nocturne-app :is(.message p,.message li,#modal .dialog-copy){text-wrap:pretty}
 html:root body.nocturne-app :is(time,.timer-value,.countdown,.plan-save,[data-clock],.shore-log-list time){font-variant-numeric:tabular-nums}
 html:root body.nocturne-app :is(button,.secondary-button,.round,.icon-button):not(:disabled):active{transform:translateY(1px) scale(.98)}
 html:root body.nocturne-app :is(button,input,textarea,select,[role=button],a):focus-visible{outline:2px solid var(--shore-accent,#2f7a64);outline-offset:2px;border-radius:inherit}
