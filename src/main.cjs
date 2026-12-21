@@ -463,6 +463,8 @@ async function command(text,{source='text',utteranceId=null,sessionToken=null,re
   if(utteranceId&&seenUtterances.has(utteranceId))return {message:seenUtterances.get(utteranceId)||'That was already done.',duplicate:true};
   // Silent confirm: “Stop” in the seconds after a shutdown or restart cancels it, before any other meaning of “stop”.
   if(require('./core/everyday-extras.cjs').graceCancel(text,lastPower)){lastPower=null;text='Cancel the shutdown';}
+  // Barge-in (CAT-A316): “hold on”, “wait”, “enough” while Talby is talking silences the voice and nothing else; said in silence it is read as usual.
+  if(source!=='schedule'&&require('./core/interruption.cjs').isBargeIn(text)){let was=false;try{was=await speechEngine.stop();}catch{}if(was)return {message:'Stopped. Go on whenever you’re ready.',kind:'speech'};}
   if(parseIntent(text).type==='cancel'){cancelInteraction();return {message:'Cancelled'};}
   // “Pause what you're doing” reaches a running workflow, which stops at its next safe checkpoint.
   if(sessionControl(text)==='pause'){
