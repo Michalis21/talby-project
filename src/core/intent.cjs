@@ -214,10 +214,10 @@ function parseTimerControl(s){
 // People correct themselves mid-sentence: "Open Spotify, no, YouTube", "Set a timer for 5 minutes,
 // actually 10". Only the correction runs. The part after the correction word is read alone, then with
 // the first part's verb ("open") or with the number swapped in, and only a confident action is taken.
-const CORRECTION=/^(.{3,120}?)(?:,\s*|\s+)(?:no(?:,? no)?(?:,? wait)?|nope|sorry|i mean|i meant|actually|wait(?:,? no)?|scratch that|make (?:that|it)|or rather)[,.]?\s+(.{1,120})$/i;
+const CORRECTION=/^(.{3,120}?)(?:,\s*|\s+)(?:no(?:,? no)?(?:,? wait)?|nope|sorry|i mean|i meant|actually|wait(?:,? no)?|scratch that|make (?:that|it)|or rather|όχι|οχι|εννοώ|εννοω|ή μάλλον|ή μαλλον|συγγνώμη|συγνώμη|συγγνωμη)[,.]?\s+(.{1,120})$/i;
 // A marker said between commas ("10, no, 15") or a spoken repair phrase is a deliberate correction;
 // only these may swap words, so "open Spotify no ads" never becomes "open ads".
-const DELIBERATE=/(?:,\s*(?:no|nope|sorry|wait)\b|\b(?:i mean|i meant|actually|scratch that|make (?:that|it)|or rather|no,? wait|wait,? no)\b)/i;
+const DELIBERATE=/(?:,\s*(?:no|nope|sorry|wait)\b|\b(?:i mean|i meant|actually|scratch that|make (?:that|it)|or rather|no,? wait|wait,? no)\b|(?:,\s*|\s)(?:όχι|οχι|εννοώ|εννοω|ή μάλλον|ή μαλλον|συγγνώμη|συγνώμη|συγγνωμη)(?=[\s,.]|$))/i;
 const NUM_WORD='zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|ninety|half';
 const NUMBER=new RegExp(`(?:\\d+(?:[.:,]\\d+)?|\\b(?:${NUM_WORD})\\b)`,'i');
 const LAST_NUMBER=new RegExp(`(?:\\d+(?:[.:,]\\d+)?|\\b(?:${NUM_WORD})\\b)(?!.*(?:\\d|\\b(?:${NUM_WORD})\\b))`,'i');
@@ -247,7 +247,7 @@ function correctionTries(before,after,deliberate){
 }
 function corrected(raw){
   const text=raw.trim().replace(/[.!]+$/,'');const m=CORRECTION.exec(text);if(!m)return null;
-  const before=m[1],after=m[2].replace(/^(?:(?:no|wait|sorry|actually|i mean|i meant|make (?:it|that)(?: to)?)[,.]?\s+)+/i,'').trim(),earlier=parseIntentOnce(before);if(!earlier||earlier.type==='ai'||!after)return null;
+  const before=m[1],after=m[2].replace(/^(?:(?:no|wait|sorry|actually|i mean|i meant|make (?:it|that)(?: to)?|όχι|οχι|εννοώ|εννοω|ή μάλλον|ή μαλλον|συγγνώμη|συγνώμη|συγγνωμη)[,.]?\s+)+/i,'').trim(),earlier=parseIntentOnce(before);if(!earlier||earlier.type==='ai'||!after)return null;
   for(const attempt of correctionTries(before,after,DELIBERATE.test(text))){let next;try{next=parseIntentOnce(attempt);}catch{continue;}if(next&&next.type!=='ai'&&next.type!=='clarify'){if(typeof next==='object')SELF_CORRECTED.add(next);return next;}}
   return null;
 }

@@ -18,3 +18,8 @@ test('an uncorrected request is untouched, and a correction of the app still wor
   assert.equal(secs('set a timer for 20 minutes'),1200);
   assert.equal(interpretRequest('open spotify actually discord',{messages:[]}).name,'discord');
 });
+test('Greek corrections work the same (before: "20 λεπτά, όχι 12 λεπτά" set a 32-minute timer)',()=>{
+  for(const t of ['Βάλε χρονόμετρο 20 λεπτά, όχι 12 λεπτά','βάλε χρονόμετρο 20 λεπτά εννοώ 12','Βάλε χρονόμετρο για 20 λεπτά, συγγνώμη, 12 λεπτά'])assert.equal(secs(t),720,t);
+  assert.equal(secs('Βάλε χρονόμετρο 20 λεπτά και 12 λεπτά'),1920,'a plain "and" still adds');
+  assert.equal(interpretRequest('Άνοιξε το spotify όχι το discord',{messages:[]}).name,'discord');
+});
