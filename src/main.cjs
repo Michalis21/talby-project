@@ -454,6 +454,7 @@ function requireVoiceReview(id){
 }
 const seenUtterances=new Map();
 const rememberUtterance=(id,message)=>{if(!id)return;seenUtterances.set(id,typeof message==='string'?message.slice(0,300):'');while(seenUtterances.size>64)seenUtterances.delete(seenUtterances.keys().next().value);};
+const voiceTrace=new (require('./core/voice-trace.cjs').VoiceTrace)();
 async function command(text,{source='text',utteranceId=null,sessionToken=null,reviewId=null,agentPlan=null,write=null}={}){
   if(typeof text!=='string'||!text.trim()||text.length>8000)throw new Error('Enter a command up to 8,000 characters.');
   if(!['text','voice','schedule'].includes(source)||utteranceId!==null&&!validUtteranceId(utteranceId))throw new Error('Invalid command source.');
@@ -472,7 +473,7 @@ async function command(text,{source='text',utteranceId=null,sessionToken=null,re
   if(commandPending||runtime.controller)throw new Error('A task is running. Cancel it first.');desktopBridge?.cancelFocusRequest();
   if(source==='text'){followupSession.clear();voiceInbox.discardAutomatic();if(voiceCaptureAutomatic){voiceEpoch++;voice?.send({type:'cancel'});voicePhase=voicePreview?'review':'wake';voiceCaptureAutomatic=false;voiceSessionToken=null;}}
   clearTimeout(pillRestTimer);pillCompact=false;commandPending=true;const admission=new AbortController();commandAdmission=admission;broadcast();
-  try{const result=await executeCommand(text,{source,utteranceId,reviewId,agentPlan,write,admissionSignal:admission.signal});rememberUtterance(utteranceId,result?.message);
+  try{const result=await executeCommand(text,{source,utteranceId,reviewId,agentPlan,write,admissionSignal:admission.signal});rememberUtterance(utteranceId,result?.message);if(source==='voice'){voiceTrace.mark('acted');voiceTrace.finish();}
     // Write mode types the answer itself: no spoken answer and no follow-up microphone.
     if(write)return result;
     // With Read answers aloud on, a spoken request gets a spoken answer. The follow-up microphone
@@ -2236,6 +2237,7 @@ async function deliverRewrite(session,request){
   await typeInto(session,text,' Your selection was not changed. The rewrite is in Talby: use Copy last dictation.',{rewrite:{original}});
 }
 function audioEvent(event){
+  {const stage={wake:'wake','capture-started':'capture',partial:'firstWords',processing:'endpoint',transcript:'transcript'}[event.type];if(stage)voiceTrace.mark(stage);if(['empty','capture-error','error'].includes(event.type))voiceTrace.finish('failed');}
   if(!['level','heartbeat'].includes(event.type))scheduleVoiceHealth();
   if(event.type==='wake'&&inputTest)return;
   if(event.type==='partial'){if(voicePhase==='capturing'||dictation.active){
@@ -2749,6 +2751,7 @@ app.whenReady().then(async()=>{
   });
   handle('warm',async()=>({warming:warmLocal()}));
   handle('latency',async()=>latencyLog.summary());
+  handle('voice-latency',async()=>voiceTrace.summary());
   // Connect free AI: the person's own OpenRouter account, one click, key kept encrypted on this PC.
   handle('free-ai',async action=>{
     if(action==='connect'){await freeCloud.connect();broadcast();return snapshot();}
