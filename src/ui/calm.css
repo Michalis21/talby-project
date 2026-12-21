@@ -148,7 +148,7 @@ html:root body.nocturne-app :is(button,input,textarea,select,[role=button],a):fo
 html:root body.nocturne-app :is(button,.secondary-button,.round):disabled{opacity:.5;cursor:not-allowed}
 html:root body.nocturne-app a{text-underline-offset:3px;text-decoration-thickness:1px}
 html:root body.nocturne-app a:hover{text-decoration-thickness:2px}
-html:root body.nocturne-app kbd{display:inline-block;padding:1px 6px;border-radius:6px;border:1px solid var(--shore-line-2,#d6cec1);border-bottom-width:2px;background:var(--shore-panel,#fff);font:inherit;font-weight:600;line-height:1.35}
+html:root body.nocturne-app #modal kbd{display:inline-block;padding:1px 6px;border-radius:6px;border:1px solid var(--shore-line-2,#d6cec1);border-bottom-width:2px;background:var(--shore-panel,#fff);font:inherit;font-weight:600;line-height:1.35}
 html:root body.nocturne-app #modal::backdrop{background:rgba(14,19,18,.28);backdrop-filter:blur(3px) saturate(1.1)}
 html:root body.nocturne-app .conversation{scroll-behavior:smooth;overscroll-behavior:contain}
 @media (prefers-reduced-motion:reduce){
@@ -160,5 +160,5 @@ html:root[data-motion=reduce] body.nocturne-app :is(button,.secondary-button,.ro
 @media (forced-colors:active){
   html:root body.nocturne-app ::selection{background:Highlight;color:HighlightText}
   html:root body.nocturne-app #modal::backdrop{background:Canvas;backdrop-filter:none;opacity:.6}
-  html:root body.nocturne-app kbd{border-color:CanvasText;background:Canvas}
+  html:root body.nocturne-app #modal kbd{border-color:CanvasText;background:Canvas}
 }
