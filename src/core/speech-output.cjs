@@ -47,9 +47,23 @@ function validateSpeechStep(step){
 }
 
 // Markdown and links read badly; keep the words.
+// Spoken-form clean-up (CAT-A315, Smart Speech): symbols and abbreviations a voice would stumble on become words,
+// each list item and heading becomes its own sentence so the voice pauses, and file paths are named rather than spelled.
+// English only; Greek text is left to the voice. The screen text is never changed.
+const UNITS={'m²':'square meters','km²':'square kilometers','m³':'cubic meters','°C':'degrees Celsius','°F':'degrees Fahrenheit','°':'degrees','MB/s':'megabytes per second','GB/s':'gigabytes per second','Mbps':'megabits per second','km/h':'kilometers per hour','mph':'miles per hour'};
+function spokenForm(t){
+  if(languageOf(t)!=='en')return t;
+  t=t.replace(/\b[A-Za-z]:\\(?:[^\s\\]+\\)*[^\s\\]+/g,'a file path').replace(/(^|\s)(?:\/[\w.-]+){2,}/g,'$1a file path');
+  t=t.replace(/(\d)\s?(m²|km²|m³|°C|°F|MB\/s|GB\/s|Mbps|km\/h|mph)(?![\w])/g,(_,n,u)=>n+' '+UNITS[u]).replace(/°(?=\W|$)/g,' degrees');
+  t=t.replace(/([€$£])\s?(\d[\d,]*(?:\.\d+)?)/g,(_,c,n)=>n+' '+({'€':'euros','$':'dollars','£':'pounds'})[c]).replace(/(\d(?:\.\d+)?)\s?%/g,'$1 percent');
+  t=t.replace(/\be\.g\.,?/gi,'for example,').replace(/\bi\.e\.,?/gi,'that is,').replace(/\bvs\.?(?=\s)/gi,'versus').replace(/\betc\./gi,'and so on').replace(/\bapprox\./gi,'about').replace(/\s&\s/g,' and ');
+  t=t.replace(/\s[—–]\s/g,', ').replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu,'');
+  return t.replace(/ {2,}/g,' ').trim();
+}
 function speakableText(text,max=4000){
   let t=String(text||'').replace(/```[\s\S]*?```/g,' (code omitted) ').replace(/`([^`]+)`/g,'$1').replace(/!\[[^\]]*\]\([^)]*\)/g,'').replace(/\[([^\]]+)\]\((?:[^)]+)\)/g,'$1')
-    .replace(/https?:\/\/\S+/g,'a link').replace(/^\s{0,3}#{1,6}\s+/gm,'').replace(/^\s*[-*•]\s+/gm,'').replace(/[*_~]{1,3}([^*_~]+)[*_~]{1,3}/g,'$1').replace(/\|/g,', ').replace(/[ \t]+/g,' ').replace(/\n{2,}/g,'\n').trim();
+    .replace(/https?:\/\/\S+/g,'a link').replace(/^\s{0,3}#{1,6}\s+(.*?)[ \t]*$/gm,(_,h)=>/[.!?:]$/.test(h)?h:h+'.').replace(/^\s*(?:[-*•]|\d+[.)])\s+(.*?)[ \t]*$/gm,(_,i)=>/[.!?;:,]$/.test(i)?i:i+'.').replace(/[*_~]{1,3}([^*_~]+)[*_~]{1,3}/g,'$1').replace(/\|/g,', ').replace(/[ \t]+/g,' ').replace(/\n{2,}/g,'\n').trim();
+  t=spokenForm(t);
   if(t.length>max){const cut=t.lastIndexOf('. ',max);t=t.slice(0,cut>max*0.6?cut+1:max)+' … The rest is on screen.';}
   return t;
 }

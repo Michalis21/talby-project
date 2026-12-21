@@ -25,7 +25,7 @@ test('reading picks a voice in the answer’s language and only claims success o
   const e=engine(),s=store();
   let r=await runSpeech({type:'speak',op:'read'},{engine:e,...s,lastAnswer:'**Done.** See [the guide](https://example.com).\n- one\n- two'});
   assert.match(r.message,/Reading the last answer aloud with Zira/);assert.equal(r.evidence.method,'speech-started');validateActionResult('speak',r,{type:'speak',op:'read'});
-  assert.equal(e.said[0].text,'Done. See the guide.\none\ntwo');
+  assert.equal(e.said[0].text,'Done. See the guide.\none.\ntwo.');
   await runSpeech({type:'speak',op:'read'},{engine:e,...s,lastAnswer:'Καλημέρα, ο καιρός είναι καλός.'});assert.equal(e.said[1].voice,'Microsoft Stefanos - Greek (Greece)');
   await assert.rejects(runSpeech({type:'speak',op:'read'},{engine:engine({voices:VOICES.slice(0,2)}),...s,lastAnswer:'Καλημέρα σας'}),/No Greek voice is installed/);
   await assert.rejects(runSpeech({type:'speak',op:'read'},{engine:engine({start:false}),...s,lastAnswer:'Hello'}),/didn’t start speaking/);
@@ -77,4 +77,12 @@ test('"No, I meant…" corrects the previous request',()=>{
   assert.equal(ask('I meant the other one','Open Spotify').type,'clarify');
   assert.equal(ask('No, thanks','What is the weather in Athens?').type,'ai','a polite no is not a correction');
   assert.equal(interpretRequest('No, I meant Excel').type!=='window',true,'with nothing to correct it is an ordinary request');
+});
+
+test('spoken form turns symbols and list items into words a voice reads well (CAT-A315)',()=>{
+  const {speakableText:f}=require('../src/core/speech-output.cjs');
+  assert.equal(f('It is 25°C and 3.5% cheaper, about €12.50, e.g. vs. last year'),'It is 25 degrees Celsius and 3.5 percent cheaper, about 12.50 euros, for example, versus last year');
+  assert.equal(f('Open C:\\Users\\me\\a.txt'),'Open a file path');
+  assert.equal(f('- one\n- two\n## Title'),'one.\ntwo.\nTitle.');
+  assert.equal(f('Γεια σου 25°C'),'Γεια σου 25°C');
 });
