@@ -101,3 +101,17 @@ html[data-text-size=extra-large] body.nocturne-app .app-notice:is([data-tone=tol
 .shore-log-list li { border-radius: 10px; transition: background-color .16s ease; }
 .shore-log-list li:hover { background: color-mix(in srgb, var(--tint) 9%, transparent); }
 @media (prefers-reduced-motion: reduce) { .brief-card, .shore-log-list li { transition: none; } .brief-card:hover { transform: none; } .brief-chip:first-of-type { animation: none !important; } }
+
+/* Liquid Glass, light edition (guide: docs/design/LIQUID_GLASS.md). The app window is light, so Tolby's glass is a thin rim of light, a soft sheen
+   and spring motion over an opaque tint; no blur sits behind reading text. Same press squish (.965) and spring as the shared module. */
+.brief-card, .app-notice:is([data-tone=tolby],[data-tone=tolby-quiet]), .shore-log { --lg-spring: cubic-bezier(.34, 1.4, .5, 1); position: relative;
+  box-shadow: inset 1px 1px 0 rgb(255 255 255 / .85), inset -1px -1px 0 color-mix(in srgb, var(--tint, #c9a66b) 14%, transparent), 0 1px 2px rgb(20 30 25 / .04); }
+.brief-card::before, .shore-log::before { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(160deg, rgb(255 255 255 / .55), rgb(255 255 255 / 0) 42%); }
+.brief-card > *, .shore-log > * { position: relative; z-index: 1; }
+.brief-chip { transition: transform .22s var(--lg-spring, ease), background-color .16s ease, border-color .16s ease, box-shadow .16s ease; box-shadow: inset 0 1px 0 rgb(255 255 255 / .7); }
+.brief-chip:active { transform: scale(.965); transition-duration: 90ms; }
+body.nocturne-app .app-notice:is([data-tone=tolby],[data-tone=tolby-quiet]) .text-button { transition: transform .22s var(--lg-spring, ease), box-shadow .16s ease; }
+body.nocturne-app .app-notice:is([data-tone=tolby],[data-tone=tolby-quiet]) .text-button:active { transform: scale(.965); transition-duration: 90ms; }
+@media (prefers-reduced-motion: reduce) { .brief-chip, body.nocturne-app .app-notice:is([data-tone=tolby],[data-tone=tolby-quiet]) .text-button { transition: none; } .brief-chip:active, body.nocturne-app .app-notice:is([data-tone=tolby],[data-tone=tolby-quiet]) .text-button:active { transform: none; } }
+@media (prefers-contrast: more), (forced-colors: active) { .brief-card::before, .shore-log::before { display: none; } }
