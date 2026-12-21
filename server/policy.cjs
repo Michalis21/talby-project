@@ -5,10 +5,21 @@ const fail=(status,code,message,extra)=>{throw new PublicError(status,code,messa
 const hash=value=>crypto.createHash('sha256').update(value).digest('hex');
 const token=()=>crypto.randomBytes(32).toString('base64url');
 const {DEFAULT_PLANS:PLANS}=require('./plan-policy.cjs');
+// Calendar-month slices of a paid period: a yearly payer gets the same monthly allowance as a monthly payer,
+// not one allowance for twelve months. Slice 0 keeps the original key `paid:<from>`, so every grant already
+// made is respected. A slice shorter than 5 days at the tail is merged into the one before it.
+const addMonths=(ms,n)=>{const d=new Date(ms),day=d.getUTCDate();const t=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+n,1,d.getUTCHours(),d.getUTCMinutes(),d.getUTCSeconds(),d.getUTCMilliseconds()));
+  const last=new Date(Date.UTC(t.getUTCFullYear(),t.getUTCMonth()+1,0)).getUTCDate();t.setUTCDate(Math.min(day,last));return t.getTime();};
+function paidSlice(from,until,now){
+  let i=0;while(i<600&&addMonths(from,i+1)<=now&&addMonths(from,i+1)<=until-5*86400000)i++;
+  const start=i?addMonths(from,i):from,next=addMonths(from,i+1),end=next<=until-5*86400000?next:until;
+  return {index:i,start,end};
+}
 function periodFor(user,now=Date.now(),plans=PLANS){
   const paid=user.plan==='premium'&&user.paid_until>now;
   const day=new Date(now).toISOString().slice(0,10),start=Date.parse(day+'T00:00:00Z');
-  return {plan:paid?'premium':'free',policy:paid?plans.premium:plans.free,day,start:paid?user.paid_from:start,end:paid?user.paid_until:start+86400000,key:paid?`paid:${user.paid_from}`:`day:${day}`};
+  const slice=paid?paidSlice(user.paid_from,user.paid_until,now):null;
+  return {plan:paid?'premium':'free',policy:paid?plans.premium:plans.free,day,start:paid?slice.start:start,end:paid?slice.end:start+86400000,key:paid?(slice.index?`paid:${user.paid_from}:m${slice.index}`:`paid:${user.paid_from}`):`day:${day}`};
 }
 function loopback(value){let u;try{u=new URL(value);}catch{fail(400,'redirect','Invalid sign-in return address.');}
   if(u.protocol!=='http:'||u.hostname!=='127.0.0.1'||!u.port||u.pathname!=='/callback'||u.search||u.hash||u.username||u.password)fail(400,'redirect','Invalid sign-in return address.');return u.href;
@@ -43,4 +54,4 @@ function maximumCost(route,characters,output){
   const inputRate=Math.max(route.inputUsdPerMillion,route.cacheWriteUsdPerMillion??0,route.cacheWrite1hUsdPerMillion??0,route.cachedInputUsdPerMillion??0);
   return Math.max(1,Math.ceil((characters+2500)*inputRate+output*route.outputUsdPerMillion));
 }
-module.exports={PublicError,fail,hash,token,PLANS,periodFor,loopback,pkce,verifyChallenge,validateRoutes,maximumCost};
+module.exports={paidSlice,addMonths,PublicError,fail,hash,token,PLANS,periodFor,loopback,pkce,verifyChallenge,validateRoutes,maximumCost};
