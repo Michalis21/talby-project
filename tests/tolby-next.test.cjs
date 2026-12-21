@@ -16,3 +16,11 @@ test('the earliest upcoming thing wins; tasks follow; empty day says so',()=>{
   assert.match(n.nextUp({now}).text,/^Nothing is coming up in the next 24 hours/);
   assert.match(n.nextUp({now,events:[{title:'Tomorrow-ish',start:t+30*3600000}]}).text,/^Nothing is coming up/);
 });
+test('a what’s-next answer becomes a card with a focus chip, plus a tasks chip when tasks are waiting',()=>{
+  const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),ctx={window:{},self:{}};vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'../src/ui/brief-card.js'),'utf8'),ctx);const c=ctx.window.TalbyBriefCard||ctx.self.TalbyBriefCard;
+  const t=n.nextUp({now,events:[{title:'Standup',start:now.getTime()+20*60000}],tasks:[{title:'Taxes',due:'2026-12-21'}]}).text;
+  assert.equal(c.isNext(t),true);assert.equal(Array.from(c.chipsFor(t)).map(x=>x.say).join('|'),'Start a 25 minute focus session|What should I do next?');
+  assert.equal(Array.from(c.chipsFor(n.nextUp({now,events:[{title:'Standup',start:now.getTime()+20*60000}]}).text)).map(x=>x.say).join('|'),'Start a 25 minute focus session');
+  for(const q of ['Start a 25 minute focus session','What should I do next?'])assert.notEqual(p(q).type,'ai',q);
+});
