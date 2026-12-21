@@ -431,7 +431,7 @@ function schedulePillRest(messageId){
 // Kept for older callers: completed responses have no dismissal deadline.
 function schedulePillDismiss(){clearTimeout(hideTimer);hideTimer=null;}
 function dismiss(){followupSession.clear();voiceSessionToken=null;voiceCaptureAutomatic=false;voiceInbox.discardAutomatic();pillDismissed=true;voiceEpoch++;voice?.send({type:'cancel'});voicePhase=voicePreview?'review':'wake';followUpMessageId=null;pill?.setIgnoreMouseEvents(true,{forward:true});hideTimer=setTimeout(()=>pill?.hide(),240);broadcast();}
-function cancelInteraction(){hideNumbers();speechEngine.stop().catch(()=>{});clearTimeout(pillRestTimer);pillCompact=true;resetVoiceRequests();followUpMessageId=null;currentChat().pendingClarification=null;currentChat().pausedClarification=null;save();commandAdmission?.abort();runtime.cancel();broadcast();}
+function cancelInteraction(){approvals.clear();lastGoAhead=null;hideNumbers();speechEngine.stop().catch(()=>{});clearTimeout(pillRestTimer);pillCompact=true;resetVoiceRequests();followUpMessageId=null;currentChat().pendingClarification=null;currentChat().pausedClarification=null;save();commandAdmission?.abort();runtime.cancel();broadcast();}
 function activate(sendCapture=true){
   // Barge-in: speaking to Talby silences Talby at once, so its own voice is not recorded
   // into the new request. Only the speech stops; finished actions are never undone.
@@ -494,6 +494,8 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   if(typeof text!=='string'||!text.trim()||text.length>16000)throw new Error('Enter a command up to 16,000 characters.');
   // Rehearse (CAT-A274): “Go ahead” right after a rehearsal runs exactly that request.
   let wentAhead=false;
+  // Moving on to anything else withdraws a pending review: a later “Go ahead” can only mean the newest review.
+  if(approvals.size&&!write&&source!=='schedule'&&!require('./core/rehearse.cjs').isGoAhead(text))approvals.clear();
   if(!write&&source!=='schedule'&&approvals.size&&require('./core/rehearse.cjs').isGoAhead(text)){
     const got=approvals.redeem({scope:memoryScope(),conversationId:db.active,window:await frontWindow()});
     if(got.ok){text=got.request;wentAhead=true;lastGoAhead={request:got.request,at:Date.now()};}
