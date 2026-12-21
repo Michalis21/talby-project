@@ -727,6 +727,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       catch(e){return complete('Talby couldn’t read your inbox: '+(e.message||'unknown error')+' Your email stayed untouched.','answer');}}
     // Tolby (V3, core/tolby.cjs): notices what you might have missed, from what Talby already keeps on this PC.
     if(intent.type==='help'&&intent.topic&&intent.topic.startsWith('tolby-')){const tolby=require('./core/tolby.cjs');const level=tolby.normalizeLevel(db.settings.tolby);
+      if(intent.topic==='tolby-next'){const sig=await tolbySignals(signal);return complete(require('./core/tolby-next.cjs').nextUp({now:new Date(),events:sig.events,reminders:db.reminders,timers:db.timers,tasks:db.tasks,name:db.settings.tolbyName||'Tolby'}).text,'answer');}
       if(intent.topic==='tolby-brief'){runtime.set('executing',intent.kind==='wrap'?'Tolby is wrapping up your day…':'Tolby is putting your brief together…');return complete(await runTolbyRoutine(intent.kind,{signal}),'answer');}
       if(intent.topic==='tolby-week')return complete(require('./core/week-recap.cjs').weekRecap({tasks:db.tasks,shoreLog:db.settings.shoreLog||[],stats:db.settings.nudgeStats,name:db.settings.tolbyName||'Tolby'}),'answer');
       if(intent.topic==='tolby-about')return complete(tolby.ABOUT+' Right now it’s set to '+(level==='execute'?'act with your OK':level)+'.','answer');
@@ -3189,6 +3190,8 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
             assert('“What can Tolby do?” answers with a live tour whose chips run real commands (CAT-A305) · '+iSaid.slice(0,40),/^Meet .*, the one that notices things for you:/.test(iSaid)&&/Brief/.test(iSaid)&&/Tap one to try it now/.test(iSaid));}
           {await command('Tolby, stop saying hello in the morning');const offSet=db.settings.tolbyArriveOff===true;await command('Tolby, turn on the morning hello');const onSet=db.settings.tolbyArriveOff===false;
             assert('The morning hello can be switched off and on by voice (CAT-A306)',offSet&&onSet);}
+          {await command('Tolby, what’s next?');const nSaid=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+            assert('“Tolby, what’s next?” answers instantly from your own timers, reminders and tasks, without the cloud (CAT-A307) · '+nSaid.slice(0,60),/^(?:Next:|Nothing )/.test(nSaid));}
           // “Tolby, do them” at execute level carries overdue tasks to tomorrow, and “Undo that” puts them back (CAT-A294).
           {const y=new Date(Date.now()-86400000),iso=`${y.getFullYear()}-${String(y.getMonth()+1).padStart(2,'0')}-${String(y.getDate()).padStart(2,'0')}`,probe={id:'smoke-tolby-carry',title:'Zebra tax form',done:false,createdAt:Date.now(),due:iso},prev=db.settings.tolby;
             let said='',movedDue='',backDue='',doReply='',tidy=false;
