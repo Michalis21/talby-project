@@ -871,7 +871,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
     // The person's own free cloud AI: only for general, non-personal questions that are hard or that
     // no on-device AI can answer, never in
     // Local only or Manual, and never when Talby's own cloud already answers.
-    const freeCheck=freeEligibility({text:intent.text,history:cloudHistory(history),hard:isHardRequest(intent.text),localAvailable:localEngine()?.installed()===true,fromClipboard:intent.fromClipboard===true,fromDocument:intent.fromDocument===true||intent.fromWrite===true,hasFile:Boolean(selectedFile)});
+    const freeCheck=freeEligibility({text:intent.text,history:cloudHistory(history),hard:isHardRequest(intent.text),localAvailable:localEngine()?.installed()===true,fromClipboard:intent.fromClipboard===true,fromDocument:intent.fromDocument===true||intent.fromWrite===true,hasFile:Boolean(selectedFile),origins:require('./core/free-eligibility.cjs').originsOf(intent)});
     const useFree=useFreeCloud({usable:freeCloud?.usable()===true,mode:normalizeMode(db.settings.routeMode),answerChoice,check:freeCheck});
     if(answerChoice.route==='blocked'&&!useFree)throw Object.assign(new Error(intent.deliver?`Writing the content of a ${DELIVERABLE_FORMATS[intent.deliver.format]||'file'} needs AI, and none is available right now. ${answerChoice.message}`:answerChoice.message),{reason:answerChoice.reason,notStarted:true});
     // Free AI is connected but this request must stay on this PC: say why, instead of the generic setup hint.
