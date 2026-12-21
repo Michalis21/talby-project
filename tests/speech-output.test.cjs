@@ -86,3 +86,11 @@ test('spoken form turns symbols and list items into words a voice reads well (CA
   assert.equal(f('- one\n- two\n## Title'),'one.\ntwo.\nTitle.');
   assert.equal(f('Γεια σου 25°C'),'Γεια σου 25°C');
 });
+
+test('a spoken reply to a spoken request is the short version, and "read it all" asks for the rest (CAT-A320)',()=>{
+  const {briefSpeech,parseSpeechCommand}=require('../src/core/speech-output.cjs');
+  assert.deepEqual(briefSpeech('Opened Chrome.'),{text:'Opened Chrome.',cut:false});
+  const long='The Roman Empire was one of the largest empires in history. It lasted for centuries and shaped law, language and architecture across Europe. Its capital moved several times over the years, and the western half fell in 476 AD. The eastern half continued as the Byzantine Empire until 1453, when Constantinople fell to the Ottomans. Many historians debate exactly when it ended.';
+  const b=briefSpeech(long);assert.equal(b.cut,true);assert.ok(b.text.length<360);assert.match(b.text,/^The Roman Empire was one of the largest empires in history\./);assert.match(b.text,/read it all/);
+  for(const t of ['read it all','read the rest','keep reading','read more'])assert.deepEqual(parseSpeechCommand(t),{type:'speak',op:'read'},t);
+});

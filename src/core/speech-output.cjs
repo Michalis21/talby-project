@@ -13,6 +13,7 @@ const fold=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase(
 function parseSpeechCommand(text){
   const s=fold(text);let m;
   if(/^(?:please )?(?:read|say|speak) (?:that|it|this|the (?:last )?(?:answer|reply|response)|your (?:last )?(?:answer|reply)) (?:out loud|aloud|to me|again out loud)$|^(?:read (?:it )?(?:out loud|aloud)|read me (?:that|the answer|your answer))$|^(?:διαβασε|πες) (?:μου )?(?:το|την απαντηση)?(?: μου)? ?(?:δυνατα|φωναχτα)$|^διαβασε μου την απαντηση$|^(?:please )?(?:read|say) (?:that|it)(?: again)?(?: please)?$|^(?:read|say) (?:that|it) (?:back|back to me)$|^διαβασε (?:μου )?(?:το|αυτο|αυτο που ειπες)(?: ξανα)?$/.test(s))return {type:'speak',op:'read'};
+  if(/^(?:please )?(?:read|say) (?:it|that|the rest|more|everything|all of it) ?(?:all|out|aloud|in full)?$|^(?:please )?(?:keep|continue) reading$|^(?:read|tell) me (?:the )?(?:rest|more)$|^(?:please )?read (?:the )?(?:whole|full|entire) (?:thing|answer|reply)$/.test(s)&&/all|rest|more|everything|full|whole|entire|keep|continue/.test(s))return {type:'speak',op:'read'};
   // "Read the selected text aloud": the text highlighted in the app the person is using.
   if(/^(?:please )?(?:read|say|speak) (?:out |aloud )?(?:the |my |this |that )?(?:selected|highlighted|marked) (?:text|words|paragraph|part|bit|lines?)(?: (?:out loud|aloud|to me))?$|^(?:please )?read (?:out |aloud )?(?:my |the |this )?(?:selection|highlight)(?: (?:out loud|aloud|to me))?$|^(?:please )?read (?:out loud |aloud )?what i(?:'ve| have)? (?:selected|highlighted)(?: (?:out loud|aloud|to me))?$|^(?:please )?read (?:out |aloud )?(?:this|the) (?:page|article|email|paragraph)(?: (?:out loud|aloud|to me))?$|^διαβασε (?:μου )?(?:δυνατα )?(?:το |τα )?(?:επιλεγμενο|επιλεγμενα|επισημασμενο)(?: κειμενο)?(?: δυνατα)?$/.test(s))return {type:'speak',op:'selection'};
   if(/^(?:stop|quit|stop the) (?:talking|reading|speaking)(?: (?:out loud|aloud))?$|^(?:be quiet|shush|hush|silence|shut up|quiet|quiet down|be silent|that.s enough)$|^σταματα να (?:μιλας|διαβαζεις)$|^(?:σωπα|σκασε|ησυχια)$/.test(s))return {type:'speak',op:'stop'};
@@ -66,6 +67,16 @@ function speakableText(text,max=4000){
   t=spokenForm(t);
   if(t.length>max){const cut=t.lastIndexOf('. ',max);t=t.slice(0,cut>max*0.6?cut+1:max)+' … The rest is on screen.';}
   return t;
+}
+// Smart Speech (CAT-A320): a spoken reply to a spoken request is the short version. Short answers are read whole; a long one is
+// read as its first sentences with a pointer to the rest on screen, and "read it all" reads everything. Numbers are never cut mid-sentence.
+const BRIEF_MAX=300;
+function briefSpeech(text){
+  const t=speakableText(text);if(t.length<=BRIEF_MAX)return {text:t,cut:false};
+  const sentences=t.replace(/\n+/g,' ').match(/[^.!?]+[.!?]+(?:\s|$)|[^.!?]+$/g)||[t];
+  let out='';for(const sent of sentences){if(out&&(out+sent).length>BRIEF_MAX)break;out+=sent;if(out.length>=140)break;}
+  out=out.trim()||t.slice(0,BRIEF_MAX);
+  return {text:out+' That’s the short version. Say “read it all” for the rest.',cut:true};
 }
 const languageOf=text=>{const letters=String(text).match(/\p{L}/gu)||[];const greek=letters.filter(c=>/\p{Script=Greek}/u.test(c)).length;return greek>letters.length*0.3?'el':'en';};
 const genderOf=name=>FEMALE.test(name)?'female':MALE.test(name)?'male':null;
@@ -124,4 +135,4 @@ async function runSpeech(action,{engine,settings={},save,lastAnswer,readSelectio
   return {message:`Reading ${selection?`your selection (${text.split(/\s+/).length.toLocaleString('en-US')} words)`:'the last answer'} aloud with ${voice.name.replace(/^Microsoft /,'').replace(/ - .*$/,'')}. Say “Stop talking” to stop.`,kind:'speech',evidence:{state:'verified',method:'speech-started'}};
 }
 
-module.exports={OPS,RATE,parseSpeechCommand,validateSpeechStep,speakableText,languageOf,pickVoice,nextRate,genderOf,runSpeech};
+module.exports={briefSpeech,OPS,RATE,parseSpeechCommand,validateSpeechStep,speakableText,languageOf,pickVoice,nextRate,genderOf,runSpeech};
