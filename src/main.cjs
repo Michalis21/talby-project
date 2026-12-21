@@ -478,13 +478,19 @@ async function command(text,{source='text',utteranceId=null,sessionToken=null,re
 }
 // write: Write mode (see core/write-mode.cjs). The spoken description becomes one AI writing
 // request; shortcuts, saved workflows, preferences and pending questions are not consulted.
-let lastRehearsal=null,lastGoAheadAt=0,privateUntil=0;const privateActive=()=>privateUntil>Date.now();
+// Approval tickets (CAT-A311): a reviewed request is frozen with its profile, conversation and front window; “Go ahead” redeems it once.
+const approvals=require('./core/approval-ticket.cjs').createStore();let lastGoAhead=null,privateUntil=0;
+const frontWindow=async()=>{try{return await desktopBridge.foregroundWindow({signal:AbortSignal.timeout(1200)});}catch{return null;}};
+const issueApproval=async(request,{window}={})=>approvals.issue({request,scope:memoryScope(),conversationId:db.active,window:window===undefined?await frontWindow():window});const privateActive=()=>privateUntil>Date.now();
 async function executeCommand(text,{source='text',utteranceId=null,reviewId=null,agentPlan=null,write=null,admissionSignal}={}){
   const entered=performance.now(),enteredWall=Date.now();let firstWordAt=null;
   if(typeof text!=='string'||!text.trim()||text.length>16000)throw new Error('Enter a command up to 16,000 characters.');
   // Rehearse (CAT-A274): “Go ahead” right after a rehearsal runs exactly that request.
   let wentAhead=false;
-  if(!write&&source!=='schedule'&&lastRehearsal&&Date.now()-lastRehearsal.at<120000&&require('./core/rehearse.cjs').isGoAhead(text)){text=lastRehearsal.request;lastRehearsal=null;wentAhead=true;lastGoAheadAt=Date.now();}
+  if(!write&&source!=='schedule'&&approvals.size&&require('./core/rehearse.cjs').isGoAhead(text)){
+    const got=approvals.redeem({scope:memoryScope(),conversationId:db.active,window:await frontWindow()});
+    if(got.ok){text=got.request;wentAhead=true;lastGoAhead={request:got.request,at:Date.now()};}
+    else if(got.reason!=='none')return {message:require('./core/approval-ticket.cjs').REFUSALS[got.reason]};}
   const scope=memoryScope(),conversationId=db.active;
   const control=!write&&source!=='schedule'?sessionControl(text):null;
   let resumeRequested=!write&&(control==='resume'||/^(?:resume (?:the |my |last )?workflow|συνεχισε τη ροη εργασιας)[.!]?$/i.test(text.trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'')));
@@ -514,8 +520,8 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   if(intent.type==='help'&&intent.topic==='receipts'&&intent.op==='why')intent={type:'help',topic:'note-answer',message:require('./core/receipts.cjs').explainFailure(actionDiagnostics?.events||[])};
   if(intent.type==='help'&&intent.topic==='receipts')intent={type:'help',topic:'note-answer',message:require('./core/receipts.cjs').buildReceipts(actionDiagnostics?.events||[],{locale:app.getLocale()||'en-GB'})};
   {const rc=require('./core/risky-click.cjs'),hit=intent.type==='click'?(rc.riskyName(intent.name)?intent.name:null):intent.type==='plan'?intent.steps.find(st=>st?.type==='click'&&rc.riskyName(st.name))?.name:null;
-    if(hit&&!wentAhead&&!write&&source!=='schedule'){lastRehearsal={request:text,at:Date.now()};intent={type:'help',topic:'note-answer',message:rc.confirmMessage(hit)};}}
-  if(intent.type==='help'&&intent.topic==='rehearse'){const r=require('./core/rehearse.cjs').buildRehearsal(intent.request,{interpret:t=>interpretRequest(t,{messages:[]}),review:actionReview});lastRehearsal=r.ok?{request:intent.request,at:Date.now()}:null;intent={type:'help',topic:'note-answer',message:r.message};}
+    if(hit&&!wentAhead&&!write&&source!=='schedule'){await issueApproval(text);intent={type:'help',topic:'note-answer',message:rc.confirmMessage(hit)};}}
+  if(intent.type==='help'&&intent.topic==='rehearse'){const r=require('./core/rehearse.cjs').buildRehearsal(intent.request,{interpret:t=>interpretRequest(t,{messages:[]}),review:actionReview});if(r.ok)await issueApproval(intent.request);else approvals.clear();intent={type:'help',topic:'note-answer',message:r.message};}
   if(intent.type==='help'&&intent.topic==='private-mode'){const pm=require('./core/private-mode.cjs');const stopped=[];
     if(intent.op==='on'){privateUntil=Date.now()+intent.minutes*60000;if(screenMemory.on){screenMemory.stop();stopped.push('screen memory');syncScreenMemoryTimer();}if(screenWatch?.stop('stopped',true))stopped.push('the screen watch');hideNumbers?.();}
     else if(intent.op==='off')privateUntil=0;
@@ -1272,8 +1278,8 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       const shown=numberOverlay;if(!shown)throw Object.assign(new Error('Say “show numbers” first, then “click” and a number.'),{notStarted:true});
       if(shown.guide)return {message:'This guide only points. Say “next guide step” or “stop guide”.',kind:'window',evidence:{state:'unchanged',method:'uia-read'}};
       const item=shown.items[intent.number-1];if(!item)throw Object.assign(new Error(`There’s no number ${intent.number}. The numbers go up to ${shown.items.length}.`),{notStarted:true});
-      if(require('./core/risky-click.cjs').riskyName(item.name)&&Date.now()-lastGoAheadAt>8000){lastRehearsal={request:`click ${intent.number}`,at:Date.now()};return {message:require('./core/risky-click.cjs').confirmMessage(item.name),kind:'window',evidence:{state:'unchanged',method:'uia-read'}};}
-      hideNumbers();runtime.set('executing',`Clicking ${intent.number}…`);
+      if(require('./core/risky-click.cjs').riskyName(item.name)&&!(lastGoAhead&&lastGoAhead.request===`click ${intent.number}`&&Date.now()-lastGoAhead.at<=8000)){await issueApproval(`click ${intent.number}`,{window:shown.window});return {message:require('./core/risky-click.cjs').confirmMessage(item.name),kind:'window',evidence:{state:'unchanged',method:'uia-read'}};}
+      lastGoAhead=null;hideNumbers();runtime.set('executing',`Clicking ${intent.number}…`);
       const r=await desktopBridge.clickRef(item.ref,shown.window.handle,{signal});
       return {message:`Clicked ${intent.number} (“${r.clicked}”).${r.state?` It’s now ${r.state.toLowerCase()}.`:''}`,kind:'window',evidence:r.verified?{state:'verified',method:'uia-read-back'}:{state:'handoff',method:'uia-invoke'}};
     }
@@ -3086,9 +3092,9 @@ app.whenReady().then(async()=>{
             assert('“Point at File” routes to the on-screen finder, not the AI (CAT-A276) · '+said.slice(0,80),/Here it is in|Here’s where to look|couldn’t find|Enable Window access|Looking for it/.test(said));await command('Hide numbers').catch(()=>{});
             // Confirm before send / delete (CAT-A279): “Click Send” is held until “Go ahead”.
             {await command('Click Send');const held=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
-              assert('“Click Send” is held and asks for “Go ahead” instead of clicking (CAT-A279) · '+held.slice(0,70),/can’t be taken back/.test(held)&&/Go ahead/.test(held));lastRehearsal=null;
+              assert('“Click Send” is held and asks for “Go ahead” instead of clicking (CAT-A279) · '+held.slice(0,70),/can’t be taken back/.test(held)&&/Go ahead/.test(held));approvals.clear();
               await command('Open Notepad then click Send');const held2=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
-              assert('A plan that ends in “click Send” is held as a whole, so nothing in it runs (CAT-A279) · '+held2.slice(0,60),/can’t be taken back/.test(held2));lastRehearsal=null;}
+              assert('A plan that ends in “click Send” is held as a whole, so nothing in it runs (CAT-A279) · '+held2.slice(0,60),/can’t be taken back/.test(held2));approvals.clear();}
             // Private mode (CAT-A283): one sentence stops everything that looks at the screen; Ask the screen then refuses until it is lifted.
             {await command('Go private');const on=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';await command('What is the total on my screen?');const refused=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';await command('Leave private mode');const off=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
               assert('“Go private” stops screen reading until “Leave private mode” (CAT-A283) · '+on.slice(0,50),/^Private mode is on for 60 minutes/.test(on)&&/won’t look at your screen/.test(refused)&&/Private mode is off/.test(off)&&!privateActive());}
