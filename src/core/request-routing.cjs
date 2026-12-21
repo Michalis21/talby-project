@@ -105,6 +105,8 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
   // "No, I meant Discord" re-reads the previous request with the correction.
   const previous=[...messages].reverse().find(m=>m?.role==='user'&&typeof m.text==='string');
   if(previous&&parseCorrection(text)){const fixed=correctRequest(text,previous.text,parseIntent,{isAction:i=>i&&!['ai','clarify','cancel','help','preference','calculation','blocked','plan','listen'].includes(i.type)});if(fixed)return fixed.intent;}
+  // "Just the first one" after a list answer: answered from that list on the PC (CAT-A313).
+  if(messages.length){const lf=require('./list-followup.cjs'),want=lf.parseListFollowup(text);if(want){const list=lf.lastListAnswer(messages),res=list&&lf.answerFollowup(want,list);if(res)return {type:'help',topic:'note-answer',message:res.message};}}
   let intent=parseIntent(text);
   // "Restart Chrome": close it, then open it again (a plain two-step plan, no new permissions).
   if(intent.type==='ai'){
