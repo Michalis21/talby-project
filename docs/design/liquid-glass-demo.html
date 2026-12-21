@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><title>Talby Liquid Glass demo</title>
+<link rel="stylesheet" href="../../src/ui/nocturne-tokens.css"><link rel="stylesheet" href="../../src/ui/liquid-glass/liquid-glass.css">
+<style>body{margin:0;height:100vh;font:15px var(--talby-font);color:#fff;background:
+radial-gradient(circle at 20% 30%,#e0719e,transparent 40%),radial-gradient(circle at 80% 20%,#4aa3e8,transparent 40%),radial-gradient(circle at 60% 85%,#f1c15b,transparent 40%),#241b33;position:relative;overflow:hidden}
+.grid{position:absolute;inset:0;background:repeating-linear-gradient(90deg,#fff3 0 2px,transparent 2px 40px),repeating-linear-gradient(0deg,#fff3 0 2px,transparent 2px 40px)}
+.g{position:absolute;display:grid;place-items:center;font-weight:600}</style>
+<div class="grid"></div>
+<div class="g lg-glass lg-pill" id="a" style="left:120px;top:150px;width:360px;height:84px">Talby is listening</div>
+<div class="g lg-glass" id="b" style="left:560px;top:90px;width:300px;height:200px">Panel</div>
+<div class="g lg-glass lg-control" data-interactive id="c" style="left:200px;top:330px;width:200px;height:60px">Control</div>
+<script src="../../src/ui/liquid-glass/liquid-glass.js"></script>
+<script>window.__r=[TalbyGlass.apply(a,{radius:42,bezel:30,refraction:26,blur:1.5}),TalbyGlass.apply(b,{radius:22,bezel:26,refraction:22,blur:1.5}),TalbyGlass.apply(c,{radius:14,bezel:16,refraction:10,blur:1.5})];</script>
