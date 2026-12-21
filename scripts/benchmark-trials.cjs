@@ -17,6 +17,8 @@ const TRIALS=[
  ['3 Open and arrange two apps',()=>{const x=r('Open Notepad and Calculator side by side');return ['clarify','plan','window-split','split'].some(k=>JSON.stringify(x).includes(k));}],
  ['4 Find and change a fixture setting',()=>{const x=r('Turn on dark mode');return x.type==='system'&&x.control==='dark-mode'&&x.state==='on';}],
  ['5 Search then refine',()=>{const x=r('Search YouTube for MrBeast');return x.type==='search'&&x.query==='MrBeast'&&x.site==='youtube';}],
+ ['5 Refine keeps the context',()=>{const x=r('make it vegan',[{role:'user',text:'search for pizza near me'},{role:'assistant',text:'Searching.'}]);return x.type==='search'&&x.query==='vegan pizza near me';}],
+ ['5 Two searches in one sentence',()=>{const x=r('search for pizza near me then search for vegan pizza');return x.type==='plan'&&x.steps.length===2;}],
  ['6 Summarize a local fixture document',()=>{const x=previewRoute('Summarize this document',{messages:[],now:2e5});return !!x;},'routing only; outbound-content proof needs the Engine thread egress test'],
  ['7 Interrupt a long explanation: stop speaking',()=>r('stop reading').op==='stop'],
  ['7 Interrupt: "just the first one" uses context',()=>r('just the first one',[{role:'assistant',text:'Tips:\n1. Water\n2. Sleep\n3. Walk'}]).message==='Item 1 of 3: Water','must answer from the previous list on the PC'],
