@@ -239,13 +239,15 @@ function correctionTries(before,after,deliberate){
   tries.push(after);
   const verb=/^(open|play|launch|start|close|search for|search|set|turn|switch to|go to|show|find)\b/i.exec(b);
   if(verb&&deliberate)tries.push(verb[1]+' '+after);
+  // A bare new number ("set a timer for twenty minutes, actually twelve"): keep the unit, swap the number.
+  if(deliberate&&/^[\w-]+$/.test(after)&&/\b(?:minutes?|mins?|hours?|hrs?|seconds?|secs?)\b/i.test(b))tries.push(b.replace(/\b[\w-]+(\s+(?:minutes?|mins?|hours?|hrs?|seconds?|secs?)\b)/i,after+'$1'));
   const words=b.split(/\s+/),n=after.split(/\s+/).length;
   if(deliberate&&words.length>=2&&n<=3&&!NUMBER.test(after))for(const k of new Set([Math.min(n,words.length-1),1]))tries.push(words.slice(0,words.length-k).join(' ')+' '+after);
   return tries;
 }
 function corrected(raw){
   const text=raw.trim().replace(/[.!]+$/,'');const m=CORRECTION.exec(text);if(!m)return null;
-  const before=m[1],after=m[2].replace(/^(?:(?:no|wait|sorry|actually|i mean|i meant)[,.]?\s+)+/i,'').trim(),earlier=parseIntentOnce(before);if(!earlier||earlier.type==='ai'||!after)return null;
+  const before=m[1],after=m[2].replace(/^(?:(?:no|wait|sorry|actually|i mean|i meant|make (?:it|that)(?: to)?)[,.]?\s+)+/i,'').trim(),earlier=parseIntentOnce(before);if(!earlier||earlier.type==='ai'||!after)return null;
   for(const attempt of correctionTries(before,after,DELIBERATE.test(text))){let next;try{next=parseIntentOnce(attempt);}catch{continue;}if(next&&next.type!=='ai'&&next.type!=='clarify'){if(typeof next==='object')SELF_CORRECTED.add(next);return next;}}
   return null;
 }
