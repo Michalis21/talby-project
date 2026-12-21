@@ -2857,6 +2857,9 @@ app.whenReady().then(async()=>{
     if(app.isPackaged)void browserBridge.restoreExtension();
     if(db.settings.voiceEnabled&&!inputTest)voice.enable();
   };
+  // Liquid Glass: on battery power the glass drops to a plain surface (html[data-power="saver"]), so the GPU stays quiet.
+  const syncPower=()=>{const saver=powerMonitor.isOnBatteryPower?.()===true;for(const win of [main,pill])if(win&&!win.isDestroyed())win.webContents.executeJavaScript(`document.documentElement.dataset.power=${saver?"'saver'":"'normal'"}`,true).catch(()=>{});};
+  powerMonitor.on('on-battery',syncPower);powerMonitor.on('on-ac',syncPower);for(const win of [main,pill])win?.webContents.on('did-finish-load',syncPower);
   powerMonitor.on('lock-screen',()=>{screenLocked=true;pauseLocalServices();});
   powerMonitor.on('unlock-screen',()=>{screenLocked=false;resumeLocalServices();});
   powerMonitor.on('suspend',()=>{suspended=true;pauseLocalServices();});
