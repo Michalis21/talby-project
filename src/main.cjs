@@ -452,10 +452,14 @@ function activate(sendCapture=true){
 function requireVoiceReview(id){
   if(!validUtteranceId(id)||voicePreview?.id!==id)throw new Error('This capture changed. Reopen the current voice review.');
 }
+const seenUtterances=new Map();
+const rememberUtterance=(id,message)=>{if(!id)return;seenUtterances.set(id,typeof message==='string'?message.slice(0,300):'');while(seenUtterances.size>64)seenUtterances.delete(seenUtterances.keys().next().value);};
 async function command(text,{source='text',utteranceId=null,sessionToken=null,reviewId=null,agentPlan=null,write=null}={}){
   if(typeof text!=='string'||!text.trim()||text.length>8000)throw new Error('Enter a command up to 8,000 characters.');
   if(!['text','voice','schedule'].includes(source)||utteranceId!==null&&!validUtteranceId(utteranceId))throw new Error('Invalid command source.');
   if(reviewId!==null)requireVoiceReview(reviewId);
+  // One effect per utterance (CAT-A314): the same utterance id delivered twice (a replayed or doubled native event) never runs twice.
+  if(utteranceId&&seenUtterances.has(utteranceId))return {message:seenUtterances.get(utteranceId)||'That was already done.',duplicate:true};
   // Silent confirm: “Stop” in the seconds after a shutdown or restart cancels it, before any other meaning of “stop”.
   if(require('./core/everyday-extras.cjs').graceCancel(text,lastPower)){lastPower=null;text='Cancel the shutdown';}
   if(parseIntent(text).type==='cancel'){cancelInteraction();return {message:'Cancelled'};}
@@ -468,7 +472,7 @@ async function command(text,{source='text',utteranceId=null,sessionToken=null,re
   if(commandPending||runtime.controller)throw new Error('A task is running. Cancel it first.');desktopBridge?.cancelFocusRequest();
   if(source==='text'){followupSession.clear();voiceInbox.discardAutomatic();if(voiceCaptureAutomatic){voiceEpoch++;voice?.send({type:'cancel'});voicePhase=voicePreview?'review':'wake';voiceCaptureAutomatic=false;voiceSessionToken=null;}}
   clearTimeout(pillRestTimer);pillCompact=false;commandPending=true;const admission=new AbortController();commandAdmission=admission;broadcast();
-  try{const result=await executeCommand(text,{source,utteranceId,reviewId,agentPlan,write,admissionSignal:admission.signal});
+  try{const result=await executeCommand(text,{source,utteranceId,reviewId,agentPlan,write,admissionSignal:admission.signal});rememberUtterance(utteranceId,result?.message);
     // Write mode types the answer itself: no spoken answer and no follow-up microphone.
     if(write)return result;
     // With Read answers aloud on, a spoken request gets a spoken answer. The follow-up microphone
@@ -3668,6 +3672,8 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
       releaseQueue({message:'Voice test barrier finished'});await queueBarrier;await waitForVoice();
       const delivered=currentChat().messages.filter(m=>m.role==='user'&&m.source==='voice'&&m.utteranceId?.startsWith('22222222-2222-4222-8222-222222222222:'));
       assert('Queued native voice requests execute once in arrival order',delivered.length===2&&delivered[0].utteranceId.endsWith(':101')&&delivered[1].utteranceId.endsWith(':102')&&snapshot().timers.some(t=>t.seconds===71)&&snapshot().timers.some(t=>t.seconds===73));
+      {const before=snapshot().timers.length;const again=await command('Set a timer for 71 seconds',{source:'voice',utteranceId:'22222222-2222-4222-8222-222222222222:101'});
+        assert('The same utterance delivered twice makes one timer, not two (CAT-A314)',again?.duplicate===true&&snapshot().timers.length===before);}
       const persistedVoice=JSON.parse(fs.readFileSync(dataPath(),'utf8')).chats.find(c=>c.id===db.active).messages.filter(m=>m.source==='voice');
       assert('Actual submitted voice requests retain their utterance IDs in local chat history',persistedVoice.length===2&&persistedVoice.every(m=>validUtteranceId(m.utteranceId)));
       voicePreview={id:'22222222-2222-4222-8222-222222222222:199',text:'Do not delete my files.'};pill.showInactive();
