@@ -35,4 +35,26 @@ function lastListAnswer(messages){
   for(const m of [...(messages||[])].reverse()){if(m&&m.role==='assistant'&&typeof m.text==='string'&&m.status!=='streaming'){return listItems(m.text).length?m.text:null;}}
   return null;
 }
-module.exports={parseListFollowup,listItems,answerFollowup,lastListAnswer};
+
+// "Repeat the last part", "say the first sentence again", "what was the last thing you said": quoted from the last answer, on the PC.
+const sentences=text=>String(text||'').replace(/\s+/g,' ').trim().split(/(?<=[.!?])\s+(?=[A-Z0-9“"'(])/).map(x=>x.trim()).filter(Boolean);
+function parsePartFollowup(text){
+  const t=fold(text).replace(/\s+again$/,'').replace(/^(?:can you |could you )/,'');
+  let m=t.match(/^(?:repeat|say|read|tell me|give me|what (?:was|were)|what's|what is)(?: me)? (?:just )?(?:the )?(last|first|final) (part|sentence|bit|thing you said|line)(?: again)?(?: you said)?$/);
+  if(m)return {part:m[1]==='first'?'first':'last',unit:m[2]==='sentence'||m[2]==='line'?'sentence':'part'};
+  m=t.match(/^(?:repeat|say|read) (?:just )?(?:the )?(?:last|final) (two|three|2|3) (?:sentences|parts|lines)$/);
+  if(m)return {part:'last',count:/^\d/.test(m[1])?+m[1]:({two:2,three:3})[m[1]]};
+  return null;
+}
+function answerPart(request,answer){
+  const parts=sentences(answer);if(parts.length<2)return null;
+  const n=request.count||1;
+  const pick=request.part==='first'?parts.slice(0,n):parts.slice(-n);
+  return {message:pick.join(' ')};
+}
+// The last finished assistant answer (list or prose).
+function lastAnswer(messages){
+  for(const m of [...(messages||[])].reverse()){if(m&&m.role==='assistant'&&typeof m.text==='string'&&m.status!=='streaming'&&m.kind!=='repeat')return m.text;}
+  return null;
+}
+module.exports={parseListFollowup,listItems,answerFollowup,lastListAnswer,parsePartFollowup,answerPart,lastAnswer,sentences};

@@ -33,3 +33,15 @@ test('routing: "just the first one" is answered locally after a list, and unchan
   assert.equal(interpretRequest('just the first one',{messages:[]}).type,'ai');
   assert.equal(interpretRequest('open the first one',{messages:msgs}).type!=='help',true);
 });
+test('"repeat the last part" is quoted from the last answer on the PC',()=>{
+  const {interpretRequest}=require('../src/core/request-routing.cjs'),L=require('../src/core/list-followup.cjs');
+  const ans='Tides come from the moon’s gravity. The sun adds a smaller pull. Together they make spring and neap tides.';
+  const msgs=[{role:'user',text:'how do tides work'},{role:'assistant',text:ans}];
+  const say=t=>interpretRequest(t,{messages:msgs});
+  assert.equal(say('Repeat the last part').message,'Together they make spring and neap tides.');
+  assert.equal(say('say the first sentence again').message,'Tides come from the moon’s gravity.');
+  assert.equal(say('what was the last thing you said').message,'Together they make spring and neap tides.');
+  assert.equal(say('repeat the last two sentences').message,'The sun adds a smaller pull. Together they make spring and neap tides.');
+  assert.equal(interpretRequest('repeat the last part',{messages:[]}).type,'ai','nothing to quote');
+  assert.equal(L.answerPart({part:'last'},'One sentence only.'),null,'a one-sentence answer is not split');
+});
