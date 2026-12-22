@@ -22,6 +22,7 @@ const SITE_WORDS={google:'google',youtube:'youtube','you tube':'youtube',wikiped
 const SITE='(google|youtube|you tube|wikipedia|amazon|ebay|github|reddit|skroutz|bing|duckduckgo|γιουτιουμπ|βικιπαιδεια|σκρουτζ)';
 const RESULT='(?:(?:very |most )?(?:first|top|1st|best|most relevant|main|number one|#1) )(?:search )?(?:result|link|hit|match|one|video|page|answer)';
 const GR_RESULT='(?:το )?(?:πρωτο|καλυτερο|κορυφαιο|πιο σχετικο) (?:αποτελεσμα|βιντεο|λινκ|συνδεσμο)';
+const TAIL_SITE=new RegExp(` (?:on|in) ${SITE}$`);
 // Patterns on the folded text; the query is cut from the person's own words by position.
 const PATTERNS=[
   // search (YouTube) for X and open the first result
@@ -48,8 +49,9 @@ function parseSearchOpen(text){
   for(const [re,q,siteGroup] of PATTERNS){
     const m=re.exec(s);if(!m)continue;
     const siteWord=[].concat(siteGroup).map(i=>m[i]).find(Boolean);
-    const site=siteWord?SITE_WORDS[siteWord.replace(/\s+/g,' ')]:undefined;
-    const [from,to]=m.indices[q];
+    let site=siteWord?SITE_WORDS[siteWord.replace(/\s+/g,' ')]:undefined,[from,to]=m.indices[q];
+    // "Search Mr Beast on YouTube and open the first video": the site named after the words counts too.
+    const after=site?null:TAIL_SITE.exec(s.slice(from,to));if(after){site=SITE_WORDS[after[1]];to=from+after.index;}
     const query=original.slice(from,to).replace(/^(?:for|about|για)\s+/i,'').replace(/^["“'‘]|["”'’]$/g,'').trim();
     if(!query||/^(?:it|this|that|them|αυτο)$/i.test(query))return null;
     return {type:'search',query:query.slice(0,500),...(site&&site!=='google'?{site}:{}),lucky:true};

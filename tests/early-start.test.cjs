@@ -75,3 +75,11 @@ test('the person decides by voice',()=>{
   for(const t of ['Start while I’m talking','Start while I am still speaking','Don’t wait until I finish speaking'])assert.deepEqual(parseIntent(t),{type:'help',topic:'early-start',on:true},t);
   assert.equal(parseEarlyCommand('Tell me when the download is done'),null);
 });
+test('the sentence Mike says, from the first words to the last',async()=>{
+  const {luckyURL}=require('../src/core/search-open.cjs'),{e,opened,moved,tick}=rig(),said='Search YouTube and open Mr. Beast’s show';
+  e.hear({id:'m',text:'Search YouTube',stable:14});assert.equal(opened.length,0);
+  assert.ok(e.hear({id:'m',text:'Search YouTube and open',stable:18}));tick(1800);e.finish();e.serve('m');
+  const action=parseIntent(said);assert.deepEqual([action.type,action.site,action.lucky],['search','youtube',true]);
+  assert.equal((await e.claimUrl(luckyURL(action.query,action.site))).how,'moved');assert.deepEqual([opened.length,moved.length],[1,1]);
+  const named=parseIntent('Search Mr Beast on YouTube and open the first video');assert.deepEqual([named.query,named.site,named.lucky],['Mr Beast','youtube',true]);
+});
