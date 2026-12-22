@@ -112,3 +112,12 @@ test('stopping the player fades within 15 ms and a dead sound card is reported',
   assert.ok(p.nodes[0].stopped-p.context.currentTime<=.0151);assert.equal((await playing).started,false);assert.equal(p.speech.stop(),false);
   const dead=player();assert.equal((await dead.speech.play({id:2,index:0,rate:44100,text:'Hi.',gap:0,pcm:second})).started,false);
 });
+
+test('an open reply keeps going sentence by sentence and ends only when told',async()=>{
+  const r=rig();await r.voice.speak({text:'First one.',voice:'Coral',open:true});await tick(5);
+  assert.deepEqual(r.plays.map(p=>p.last||p.text),['First one.'],'still open');
+  assert.equal(r.voice.append('Second one.'),true);r.voice.end();await tick(5);
+  assert.deepEqual(r.plays.map(p=>p.last||p.text),['First one.','Second one.',true]);assert.equal(new Set(r.plays.map(p=>p.id)).size,1,'one reply');
+  assert.equal(r.voice.append('Too late.'),false);
+  await r.voice.speak({text:'First one.',voice:'Coral',open:true});await tick(5);r.voice.end();await tick();assert.equal(r.plays.at(-1).last,true,'ends at once when everything was made');r.voice.close();
+});

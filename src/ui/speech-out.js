@@ -14,11 +14,11 @@
   const chunks=text=>{const parts=String(text).match(/[^.!?;\n]+[.!?;]*\s*|\n+/g)||[String(text)];const out=[];let cur='';
     for(const p of parts){if((cur+p).length>220&&cur){out.push(cur.trim());cur='';}cur+=p;}if(cur.trim())out.push(cur.trim());return out.filter(Boolean);};
   let generation=0;
-  async function speak({text,voice,rate=1,lang,volume=1,after=false}={}){
+  async function speak({text,voice,rate=1,lang,volume=1,after=false,append=false}={}){
     if(!synth)return {started:false};
     // Finishing a reply the natural voice couldn't: wait until what it already made has been heard.
     if(after&&reply){const own=reply;while(reply===own)await new Promise(r=>setTimeout(r,25));if(own.cut)return {started:false};}
-    const gen=++generation;silence();synth.cancel();
+    const gen=append?generation:++generation;if(!append){silence();synth.cancel();}
     const v=synth.getVoices().find(x=>x.name===voice)||null;
     return new Promise(resolve=>{
       let settled=false;const settle=value=>{if(!settled){settled=true;resolve(value);}};

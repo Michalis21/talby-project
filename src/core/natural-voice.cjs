@@ -17,7 +17,7 @@ class NaturalVoice{
   // play(packet) hands one piece to the window that plays sound and resolves {started}; silence() stops it.
   constructor({python,script,model,ready,play,silence,spawnProcess=spawn,firstSoundMs=FIRST_SOUND_MS,idleMs=IDLE_MS}){
     Object.assign(this,{python,script,model,installed:ready,play,silence,spawnProcess,firstSoundMs,idleMs});
-    this.child=null;this.loading=null;this.serial=0;this.active=null;this.kept=new Map();this.failures=0;this.idle=null;this.lastMs=null;
+    this.child=null;this.loading=null;this.serial=0;this.active=null;this.kept=new Map();this.failures=0;this.idle=null;this.last=null;
   }
   // Three failed starts in a row: leave it to Windows until Talby restarts, instead of delaying every reply.
   usable(){return this.failures<3&&this.installed()===true;}
@@ -46,33 +46,42 @@ class NaturalVoice{
   rest(){clearTimeout(this.idle);this.idle=setTimeout(()=>{if(this.active)this.rest();else this.close();},this.idleMs);this.idle.unref?.();}
   // Resolves {started:true} once sound is really playing, or {started:false} when Windows should speak instead.
   // onBroken(rest) is called with the words still unsaid if the voice stops working halfway through a reply.
-  async speak({text,voice,rate=1,volume=1,onBroken=()=>{}}){
+  async speak({text,voice,rate=1,volume=1,open=false,onBroken=()=>{}}){
     const who=voiceNamed(voice);text=String(text||'').trim();
     if(!who||!text||!this.usable())return {started:false};
     this.stop();
     const id=++this.serial,key=`${who.id}|${rate}|${text}`,at=performance.now();
-    const job=this.active={id,key,text,volume,onBroken,said:0,pieces:[],settle:null,started:false};
+    const job=this.active={id,key,text,volume,onBroken,said:0,pieces:[],settle:null,started:false,open,waiting:1,who:who.id,rate};
     const first=new Promise(resolve=>{job.settle=resolve;});
-    const kept=this.kept.get(key);
+    const kept=open?null:this.kept.get(key);
     if(kept){this.kept.delete(key);this.kept.set(key,kept);kept.forEach(p=>this.receive({...p,id}));this.receive({id,done:true,kept:true});this.warm();}
     else{
       this.warm().then(ok=>{if(this.active!==job)return;if(!ok||!this.child)job.settle(false);else this.send({id,text,voice:who.id,rate});});
     }
     const timer=setTimeout(()=>job.settle(false),this.firstSoundMs);
     const started=await first;clearTimeout(timer);
-    if(started){job.started=true;this.lastMs=Math.round(performance.now()-at);return {started:true,ms:this.lastMs};}
+    if(started){job.started=true;this.last={at:Date.now(),ms:Math.round(performance.now()-at),text,voice};return {started:true,ms:this.last.ms};}
     const replaced=this.active!==job;
     if(!replaced){this.stop();}
     return {started:false,replaced};
   }
+  // The next words of a reply that was started with open:true. False when there is no such reply any more.
+  append(text){
+    const job=this.active;text=String(text||'').trim();if(!job?.open||job.finished||!this.child)return false;
+    if(text){job.text+=' '+text;job.waiting++;this.send({id:job.id,text,voice:job.who,rate:job.rate});}
+    return true;
+  }
+  end(){const job=this.active;if(!job?.open)return;job.open=false;if(!job.waiting)this.receive({id:job.id,done:true,ended:true});}
   send(packet){try{this.child?.stdin.write(JSON.stringify(packet)+'\n');}catch{}}
   receive(packet){
     const job=this.active;if(!job||packet.id!==job.id)return;
     if(packet.failed){this.broken();return;}
     if(packet.done){
+      if(!packet.ended&&!packet.kept)job.waiting--;
+      if(job.open||job.waiting>0&&!packet.kept){if(!job.pieces.length)job.settle(false);return;}
       this.play({id:job.id,last:true}).catch(()=>{});
       if(!job.pieces.length)job.settle(false);
-      else if(!packet.kept&&!packet.cancelled&&job.text.length<=KEEP_CHARS){this.kept.set(job.key,job.pieces);if(this.kept.size>KEEP)this.kept.delete(this.kept.keys().next().value);}
+      else if(!packet.kept&&!packet.cancelled&&!packet.ended&&job.text.length<=KEEP_CHARS&&job.pieces[0].index===0&&job.pieces.at(-1).index===job.pieces.length-1){this.kept.set(job.key,job.pieces);if(this.kept.size>KEEP)this.kept.delete(this.kept.keys().next().value);}
       job.finished=true;return;
     }
     if(typeof packet.pcm!=='string')return;

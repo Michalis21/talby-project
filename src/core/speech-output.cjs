@@ -27,8 +27,8 @@ function parseSpeechCommand(text){
   if((m=/^(?:use|switch to|change to)(?: a| the)? (female|woman's|womans|male|man's|mans) voice$|^(?:βαλε|χρησιμοποιησε) (γυναικεια|ανδρικη) φωνη$/.exec(s)))return {type:'speak',op:'voice',gender:/fem|woman|γυναικ/.test(m[1])?'female':'male'};
   if(/^(?:change|switch)(?: your| the)? voice$|^(?:use|try)(?: a)? (?:different|another|new) voice$|^(?:αλλαξε|βαλε αλλη) φωνη$|^αλλαξε τη φωνη σου$/.test(s))return {type:'speak',op:'voice',next:true};
   if((m=/^(?:use|switch to|change (?:your |the )?voice to)(?: the)? (?:voice )?([a-z][a-z0-9 ()-]{1,40}?)(?: voice)?$/.exec(s))&&!/^(?:chrome|spotify|word|excel|outlook|a |the )/.test(m[1])&&/voice/.test(s))return {type:'speak',op:'voice',name:m[1]};
-  if(/^(?:always |please )?read (?:your |the |all |my )?answers (?:out loud|aloud)$|^(?:turn on|enable) (?:read(?:ing)? (?:answers )?aloud|spoken answers)$|^διαβαζε (?:μου )?(?:τις απαντησεις )?δυνατα$/.test(s))return {type:'speak',op:'auto',enabled:true};
-  if(/^(?:stop reading|don't read|do not read) (?:your |the |my )?answers (?:out loud|aloud)$|^(?:turn off|disable) (?:read(?:ing)? (?:answers )?aloud|spoken answers)$|^μη(?:ν)? διαβαζεις (?:τις απαντησεις )?δυνατα$/.test(s))return {type:'speak',op:'auto',enabled:false};
+  if(/^(?:always |please )?(?:read|speak) (?:your |the |all |my )?(?:answers|replies) (?:out loud|aloud)$|^(?:turn on|enable) (?:read(?:ing)? (?:answers )?aloud|spoken (?:answers|replies))$|^unmute your(?:self| voice)$|^διαβαζε (?:μου )?(?:τις απαντησεις )?δυνατα$/.test(s))return {type:'speak',op:'auto',enabled:true};
+  if(/^(?:stop (?:reading|speaking)|don't read|do not read) (?:your |the |my )?(?:answers|replies)(?: (?:out loud|aloud))?$|^(?:turn off|disable) (?:read(?:ing)? (?:answers )?aloud|spoken (?:answers|replies))$|^mute your(?:self| voice)$|^μη(?:ν)? διαβαζεις (?:τις απαντησεις )?δυνατα$/.test(s))return {type:'speak',op:'auto',enabled:false};
   return null;
 }
 function validateSpeechStep(step){
@@ -74,11 +74,12 @@ function speakableText(text,max=4000){
 }
 // Smart Speech (CAT-A340): a spoken reply to a spoken request is the short version. Short answers are read whole; a long one is
 // read as its first sentences with a pointer to the rest on screen, and "read it all" reads everything. Numbers are never cut mid-sentence.
-const BRIEF_MAX=300;
+const BRIEF_MAX=300,BRIEF_ENOUGH=140;
+// Whole sentences. "3.5" and "example.com" don't end one, and no word is ever dropped.
+const sentencesOf=text=>(String(text).replace(/\s+/g,' ').match(/\S.*?[.!?]+["'’”)]*(?=\s|$)|\S.*$/g)||[]).map(s=>s.trim());
 function briefSpeech(text){
   const t=speakableText(text);if(t.length<=BRIEF_MAX)return {text:t,cut:false};
-  const sentences=t.replace(/\n+/g,' ').match(/[^.!?]+[.!?]+(?:\s|$)|[^.!?]+$/g)||[t];
-  let out='';for(const sent of sentences){if(out&&(out+sent).length>BRIEF_MAX)break;out+=sent;if(out.length>=140)break;}
+  let out='';for(const sent of sentencesOf(t)){if(out&&out.length+1+sent.length>BRIEF_MAX)break;out+=(out?' ':'')+sent;if(out.length>=BRIEF_ENOUGH)break;}
   out=out.trim()||t.slice(0,BRIEF_MAX);
   return {text:out+' That’s the short version. Say “read it all” for the rest.',cut:true};
 }
@@ -148,4 +149,4 @@ async function runSpeech(action,{engine,settings={},save,lastAnswer,readSelectio
   return {message:`Reading ${selection?`your selection (${text.split(/\s+/).length.toLocaleString('en-US')} words)`:'the last answer'} aloud with ${voice.name.replace(/^Microsoft /,'').replace(/ - .*$/,'')}. Say “Stop talking” to stop.`,kind:'speech',evidence:{state:'verified',method:'speech-started'}};
 }
 
-module.exports={briefSpeech,OPS,RATE,parseSpeechCommand,validateSpeechStep,speakableText,languageOf,pickVoice,nextRate,genderOf,runSpeech};
+module.exports={briefSpeech,sentencesOf,BRIEF_ENOUGH,OPS,RATE,parseSpeechCommand,validateSpeechStep,speakableText,languageOf,pickVoice,nextRate,genderOf,runSpeech};

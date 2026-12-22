@@ -27,7 +27,7 @@ const SETTINGS_URIS=new Set([...Object.values(SYSTEM_SETTINGS),...Object.values(
 const {runWindowAction,processesFor,findUserWindow}=require('./core/window-control.cjs');
 const {documentPrompt,documentPreview,documentCompare,analyzePrompt,briefPrompt}=require('./core/document-ask.cjs');
 const {createImageCodec}=require('./core/image-codec.cjs');
-const {NaturalVoice,VOICES,voiceNamed}=require('./core/natural-voice.cjs');
+const {EarlySpeech}=require('./core/early-speech.cjs');const {NaturalVoice,VOICES,voiceNamed}=require('./core/natural-voice.cjs');
 const {runSpeech,briefSpeech,speakableText,languageOf,pickVoice,genderOf}=require('./core/speech-output.cjs');
 const {buildBriefing,planPrompt}=require('./core/planning.cjs');
 const {playerFollowup,rememberPlayer}=require('./core/player-followup.cjs');
@@ -555,8 +555,8 @@ async function command(text,{source='text',utteranceId=null,sessionToken=null,re
     if(write)return result;
     // With Read answers aloud on, a spoken request gets a spoken answer. The follow-up microphone
     // is not reopened then, so Talby doesn't hear itself.
-    if(source==='voice'&&db.settings.readAloud&&result?.message&&result.kind!=='speech'){readAloud(result.message,{quiet:lastLoudness.whisper});}
-    else if(source==='voice'&&result?.messageId)followupSession.bind(sessionToken,voiceContext(),result.messageId);return result;}finally{if(commandAdmission===admission)commandAdmission=null;commandPending=false;broadcast();scheduleVoiceDrain();maybeRestartSpeech();}
+    if(source==='voice'&&db.settings.readAloud&&result?.message&&result.kind!=='speech'){const live=liveSpeech,message=result.message,quiet=lastLoudness.whisper;(async()=>{if(live){const done=await live.finish(message).catch(()=>false);if(liveSpeech===live)liveSpeech=null;if(done)return;}await readAloud(message,{quiet});})();}
+    else if(source==='voice'&&result?.messageId)followupSession.bind(sessionToken,voiceContext(),result.messageId);return result;}catch(error){liveSpeech?.abandon();liveSpeech=null;throw error;}finally{if(commandAdmission===admission)commandAdmission=null;commandPending=false;broadcast();scheduleVoiceDrain();maybeRestartSpeech();}
 }
 // write: Write mode (see core/write-mode.cjs). The spoken description becomes one AI writing
 // request; shortcuts, saved workflows, preferences and pending questions are not consulted.
@@ -974,8 +974,11 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
     runtime.set('thinking',answerChoice.model==='cloud'?(answerChoice.quality==='high'?'Thinking this through carefully…':'Asking cloud AI…'):'Thinking it through…');
     let cloudRoute=null;let answer,kind='ai-local',streamMessage=null;
     let patchTimer=null;
+    // A spoken question gets its answer spoken from the first finished sentence, not after the last one.
+    let live=null;if(source==='voice'&&db.settings.readAloud&&!write&&!intent.deliver&&!intent.fromWrite&&!intent.listShape&&languageOf(intent.text)==='en')startLiveSpeech().then(ready=>{if(ready&&!signal.aborted&&!liveSpeech)live=liveSpeech=ready;}).catch(()=>{}); // The question never waits for this.
+    signal.addEventListener('abort',()=>live?.abandon(),{once:true});
     const onText=text=>{
-      if(signal.aborted)return;firstWordAt??=performance.now();
+      if(signal.aborted)return;firstWordAt??=performance.now();live?.feed(text);
       if(!streamMessage){streamMessage=addMessage('assistant',text,'ai-local',{status:'streaming'});broadcast();return;}
       streamMessage.text=text;streamMessage.updatedAt=Date.now();streamMessage.revision++;
       if(patchTimer!==null)return;
@@ -1753,8 +1756,10 @@ const speechEngine={
     const said=await naturalVoice?.speak({...args,onBroken:rest=>onWindows(rest,true).catch(()=>{})});
     return said?.started||said?.replaced?said:onWindows(args.text);
   },
+  // Continues a reply that is already being spoken.
+  async append(args){if(naturalVoice?.append(args.text))return {started:true};const list=await this.call('window.talbySpeech?window.talbySpeech.voices():[]'),voice=list.find(v=>v.name===args.voice)||pickVoice(list,{lang:'en'});return voice?this.system({...args,voice:voice.name,lang:voice.lang,append:true,after:true}):{started:false};},
   system(args){if(!args.after)naturalVoice?.stop();return this.call(`window.talbySpeech?window.talbySpeech.speak(${JSON.stringify(args)}):{started:false}`);},
-  async stop(){const was=naturalVoice?.stop()||false;return await this.call('window.talbySpeech?window.talbySpeech.stop():false')||was;},
+  async stop(){liveSpeech?.cancel();liveSpeech=null;const was=naturalVoice?.stop()||false;return await this.call('window.talbySpeech?window.talbySpeech.stop():false')||was;},
   // Loads the chosen voice while the person is still talking, so the reply doesn't wait for it.
   warm(){if(voiceNamed(db.settings.speechVoice))naturalVoice?.warm();},
   // “Use a natural voice”: one download, then Talby switches and says hello in it.
@@ -1767,7 +1772,13 @@ const speechEngine={
     return {megabytes,already};
   },
 };
-let naturalVoice=null,naturalModel=null;
+let naturalVoice=null,naturalModel=null,liveSpeech=null;
+// Reads a streamed answer sentence by sentence while the rest is still being written (CAT-A362). English only: other text waits for the whole answer.
+async function startLiveSpeech(){
+  const voices=await speechEngine.voices(),voice=pickVoice(voices,{lang:'en',preferred:db.settings.speechVoice});if(!voice)return null;
+  const quiet=lastLoudness.whisper?{volume:require('./core/whisper.cjs').SOFT_VOLUME}:{},args={voice:voice.name,lang:voice.lang,rate:db.settings.speechRate||1,...quiet},free=()=>!['starting','capturing'].includes(voicePhase);
+  return new EarlySpeech({begin:async text=>free()&&(await speechEngine.speak({...args,text,open:true}))?.started===true,more:async text=>free()&&(await speechEngine.append({...args,text}))?.started===true,end:()=>naturalVoice?.end(),restart:text=>speechEngine.speak({...args,text})});
+}
 function lastAnswerText(){return [...(currentChat()?.messages||[])].reverse().find(m=>m.role==='assistant'&&m.status!=='streaming'&&!['speech','error','repeat'].includes(m.kind))?.text||'';}
 async function readAloud(message,{quiet=false,full=false}={}){
   try{const text=full?speakableText(message):briefSpeech(message).text;if(!text)return;const voices=await speechEngine.voices();const voice=pickVoice(voices,{lang:languageOf(text),preferred:db.settings.speechVoice});
@@ -3024,7 +3035,7 @@ app.whenReady().then(async()=>{
     setTimeout(async()=>{try{
       const rendererReady=await main.webContents.executeJavaScript(`window.talby.snapshot().then(value=>value.native===true)`);assert('Native renderer and isolated IPC bridge loaded',bridgeReady&&rendererReady);
       // Proof reel: spoken requests on a recorded desktop, instead of the full check list (TALBY_SMOKE_PROOF_REEL).
-      if(reelMode){await require('./dev/proof-reel.cjs').run({assert,report,app,db,mic,voice,standardSpeech,audioStart,activate,snapshot,currentChat,main,phase:()=>voicePhase,busy:()=>commandPending||!!runtime.controller});return;}
+      if(reelMode){await require('./dev/proof-reel.cjs').run({assert,report,app,db,mic,voice,standardSpeech,audioStart,activate,snapshot,currentChat,main,naturalVoice:()=>naturalVoice,phase:()=>voicePhase,busy:()=>commandPending||!!runtime.controller});return;}
       // Activation is an explicit user action and turns voice on by itself (audioStart), so the fresh-profile
       // guarantee is checked without activating: the microphone is off, nothing is capturing, and the UI offers to enable voice.
       assert('A fresh profile starts with the microphone off and nothing capturing until the user turns voice on',db.settings.voiceEnabled===false&&!voice.running&&!voice.enabled&&(await main.webContents.executeJavaScript("window.talby.snapshot()")).mic?.state==='off');

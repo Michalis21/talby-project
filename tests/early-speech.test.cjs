@@ -1,0 +1,48 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {EarlySpeech,settled}=require('../src/core/early-speech.cjs');
+const {briefSpeech,sentencesOf}=require('../src/core/speech-output.cjs');
+function rig(options={}){const log=[];const early=new EarlySpeech({begin:async t=>{log.push(['begin',t]);return options.heard!==false;},more:async t=>{log.push(['more',t]);return true;},end:()=>log.push(['end']),restart:async t=>{log.push(['restart',t]);},});return {early,log,said:()=>log.filter(l=>l[1]).map(l=>l[1]).join(' ')};}
+const stream=(early,text)=>{for(let i=3;i<text.length;i+=3)early.feed(text.slice(0,i));early.feed(text);};
+
+test('the first sentence is spoken while the answer is still being written',async()=>{
+  const {early,log}=rig();early.feed('Water boils at 100 degrees');assert.equal(log.length,0);
+  early.feed('Water boils at 100 degrees at sea level. High');await early.queue;
+  assert.deepEqual(log,[['begin','Water boils at 100 degrees at sea level.']]);
+});
+
+test('early or not, exactly the same words are heard, once',async()=>{
+  for(const text of [
+    'Water boils at 100 degrees at sea level. Higher up it boils sooner. In Denver it is about 95.',
+    'It costs 3.5 euros. Dr. Smith said so on example.com. Is that fine?',
+    'Yes.','No full stop here',
+    'The first point is long enough to matter here. '.repeat(12).trim(),
+    'Use **bold words** carefully. Then `code` too. Done!',
+    'Here is a list:\n- One thing.\n- Two things.\n\nThat is all.',
+    'Run this. ```js\nlet a=1.\n``` It works. Fine.',
+    'See [the site](https://a.example). It is good. Really.']){
+    const r=rig();stream(r.early,text);const done=await r.early.finish(text);
+    if(done)assert.equal(r.said(),briefSpeech(text).text,text);else assert.equal(r.log.length,0,text);
+    assert.ok(!r.log.some(l=>l[0]==='restart'),text);
+  }
+});
+
+test('an answer that changed at the end is read from the start, and a silent start is left to the usual way',async()=>{
+  const a=rig();a.early.feed('It is Paris. The');assert.equal(await a.early.finish('Actually it is Rome.'),true);assert.deepEqual(a.log.at(-1),['restart','Actually it is Rome.']);
+  const b=rig({heard:false});b.early.feed('It is Paris. The');assert.equal(await b.early.finish('It is Paris. The end.'),false);assert.equal(b.log.length,1);
+});
+
+test('stopping while it thinks means not another word',async()=>{
+  const {early,log}=rig();early.feed('It is Paris. The');await early.queue;early.cancel();early.feed('It is Paris. The capital. Of');
+  assert.equal(await early.finish('It is Paris. The capital. Of France.'),true);assert.equal(log.length,1);
+});
+
+test('abbreviations, numbers, open emphasis and lists are not taken for finished sentences',()=>{
+  for(const t of ['Ask Dr. Smith','It is approx. 5','1. First','It is **very. good','- One. Two','A. Smith wrote'])assert.equal(settled(t),'',t);
+  assert.equal(settled('It is 5 o\'clock. Then'),'It is 5 o\'clock.');
+});
+
+test('the short spoken version never drops a number or an address',()=>{
+  assert.deepEqual(sentencesOf('It costs 3.5 euros. Go to example.com now! "Fine." OK'),['It costs 3.5 euros.','Go to example.com now!','"Fine."','OK']);
+  assert.match(briefSpeech('The first version costs 3.5 euros per month for everyone. '+'More words follow here to make it long. '.repeat(10)).text,/^The first version costs 3\.5 euros/);
+});

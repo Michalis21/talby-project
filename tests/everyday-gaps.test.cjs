@@ -318,7 +318,7 @@ test('calendar: "am I free tomorrow afternoon" and "what time is my first meetin
 test('voice setup questions (wake word, shortcut, microphone, spoken answers) point to the right Settings section',()=>{
   const {parseAbout}=require('../src/core/about-talby.cjs');
   assert.equal(parseAbout('turn off the wake word'),'wake');assert.equal(parseAbout('what is the shortcut'),'shortcut');
-  assert.equal(parseAbout('change my microphone'),'mic');assert.equal(parseAbout('stop reading answers'),'spoken');
+  assert.equal(parseAbout('change my microphone'),'mic');assert.equal(parseAbout('turn off sound effects'),'spoken');for(const t of ['stop reading answers','read answers out loud','turn on spoken answers','use a different voice','mute your voice'])assert.equal(interpretRequest(t).type,'speak',t);
   assert.match(interpretRequest('change my microphone').message,/Microphone and language/);
   assert.equal(interpretRequest('stop talking').type,'speak');
   assert.equal(parseAbout('turn off the lights'),null);
