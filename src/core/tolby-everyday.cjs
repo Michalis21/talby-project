@@ -28,6 +28,9 @@ const CLEAR=[
   [new RegExp(`^(?:every|each) (morning|day|weekday)( at [0-9: ]+(?:am|pm)?)? (?:send|give|tell|read|show) me (?:a |an |my |the )?${REPORT}$`),m=>`Tolby, brief me every ${m[1]}${(m[2]||'').trimEnd()}`],
   [new RegExp(`^(?:send|give) me (?:a |my |the )?(?:daily|morning) (?:summary|briefing|brief|rundown|overview|recap)( at [0-9: ]+(?:am|pm)?)$`),m=>`Tolby, brief me every day${m[1]}`],
   [/^(?:stop|quit) (?:briefing me|sending me (?:the|my) (?:morning |daily )?(?:brief|briefing|summary))(?: (?:every|each|in the) (?:morning|day))?$|^(?:i )?(?:dont (?:want|need)|no more) (?:the |my |a |any )?(?:morning |daily )(?:brief|briefing|briefs|summary)(?: anymore| any more)?$/,()=>'Stop my morning brief'],
+  // “This page” has no address Talby can see, so it asks for it instead of letting an AI promise to watch.
+  [/^(?:watch|monitor|track|keep an eye on|keep watching) (?:this|that|the) (?:web ?)?(?:page|site|website|price|product|item|listing)(?: (?:and )?(?:tell|let|notify) me(?: know)? (?:when|if) .{2,60})?$|^(?:tell|let|notify|alert) me(?: know)? (?:when|if|once|as soon as) (?:(?:it|this|that)(?:s| is| comes| gets)? (?:back )?in stock|(?:its|it is|this is|thats|it comes|this comes) back(?: in stock)?|the price(?: of (?:this|it|that))? (?:drops|falls|goes down|changes)|(?:this|that|the) (?:web ?)?(?:page|site|website) changes)$/,
+    ()=>({type:'clarify',message:'Which page? Copy its address and say “Watch https://… and tell me when it changes”. You can also say “when it mentions in stock” or “when the price drops below 80”.',clarification:{kind:'command'}})],
   // Peace and quiet. With no end said it is two hours, and the answer says until when.
   [PAUSE,(m,now)=>{const r=(m[1]||'').replace(/^till /,'until ').replace(/^for the next /,'for ');
     if(!r)return 'Tolby, quiet for 2 hours';
