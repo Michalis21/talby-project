@@ -407,7 +407,7 @@ test('"close this window" and "quit this app" close the window in front; a bare 
 
 test('group window commands are never guessed as an app called "all other windows"',()=>{
   const r=require('../src/core/request-routing.cjs');
-  for(const t of ['hide all windows except this one','close all other windows','close everything except chrome'])assert.equal(r.previewRoute(t).route,'clarification',t);
+  for(const t of ['hide all windows except this one','close all other windows','close everything except chrome'])assert.equal(interpretRequest(t).op,'only',t);
   assert.equal(r.previewRoute('close notepad').op,'close');
 });
 

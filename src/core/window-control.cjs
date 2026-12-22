@@ -7,7 +7,7 @@ const {rx}=require('./rx.cjs');
 // the app to close normally, so it can still ask to save; Talby never forces it.
 const {apps}=require('./app-catalog.cjs');
 
-const OPS=Object.freeze(['focus','minimize','maximize','restore','close','list','pin','unpin','check','screen']);
+const OPS=Object.freeze(['focus','minimize','maximize','restore','close','list','pin','unpin','check','screen','only','return']);
 const fold=v=>String(v).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim();
 // Spoken names for common apps that are not in the launch catalogue.
 const KNOWN=Object.freeze({
@@ -39,6 +39,7 @@ function labelFor(processName){
 const THIS='(?:this|that|the current|the|my current|current)(?: active)? window|it|this|that|το παραθυρο(?: αυτο)?|αυτο(?: το παραθυρο)?';
 function parseWindowCommand(s){
   s=s.replace(/[.!?;]+$/,'').trim();
+  const only=require('./only-this.cjs').parseOnly(s,processesFor);if(only)return only;
   // "Hide all windows except this one", "close all other windows": never guessed as an app called "all other windows".
   if(/^(?:close|quit|exit|minimi[sz]e|hide|kill)\b.*\b(?:except|everything else|all (?:the )?other|every other|the others?|other (?:windows|apps|programs))\b/.test(s))
     return {type:'clarify',message:'I don’t close or hide groups of windows by guesswork. Name the window, like “minimize Chrome”, or say “show the desktop” to see everything fresh.',clarification:{kind:'command'}};
@@ -84,6 +85,7 @@ function validateWindowStep(step){
   if(!OPS.includes(step.op))throw new Error('This window action is not supported.');
   const keys=Object.keys(step).filter(k=>!['type','op'].includes(k));
   if(step.op==='list'){if(keys.length)throw new Error('Invalid window action.');return {type:'window',op:'list'};}
+  if(step.op==='return'){if(keys.length)throw new Error('Invalid window action.');return {type:'window',op:'return'};}
   if(step.op==='screen'){
     if(!['left','right','main','other','back'].includes(step.to))throw new Error('Choose the left, right or main screen.');
     const {to,...rest}=step;return {...validateWindowStep({...rest,op:'focus'}),op:'screen',to};
@@ -131,6 +133,8 @@ async function runWindowAction(action,{host,remembered,signal,talbyPid=process.p
     const n=windows.filter(w=>w.pid!==talbyPid&&want.processes.includes(fold(w.app))).length;
     return {message:n?`Yes, ${want.label} is open${n>1?` (${n} windows)`:''}.`:`No, ${want.label} isn’t open. Say “Open ${want.label}” to start it.`,kind:'window',evidence:{state:'verified',method:'win32-window-state'}};
   }
+  if(a.op==='only')return require('./only-this.cjs').runOnly(a,{host,remembered,signal,talbyPid,tools:{processesFor,labelFor,tucked}});
+  if(a.op==='return')return require('./only-this.cjs').runReturn({host,signal,talbyPid,tools:{tucked}});
   let target,label;
   if(a.target==='current'){
     if(typeof remembered==='function')remembered=await remembered();
