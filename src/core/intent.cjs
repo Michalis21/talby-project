@@ -22,7 +22,7 @@ const {parseDeliverable,validateDeliverable}=require('./deliverables.cjs');
 const {parseWorkstreams,validateWorkstreams}=require('./workstreams.cjs');
 const {parseSchedule,validateScheduleStep}=require('./scheduled.cjs');
 const {parseSiteSearch,SITES:SEARCH_SITES}=require('./site-search.cjs');
-const {parseSearchOpen,canOpenTop}=require('./search-open.cjs');
+const {parseSearchOpen,canOpenTop}=require('./search-open.cjs');const {parseSiteThen}=require('./site-then.cjs');
 const {sessionControl}=require('./session-controls.cjs');
 const {parseClipboardHistory,validateClipHistoryStep}=require('./clipboard-history.cjs');
 const {parseScreenMemory,validateScreenMemoryStep}=require('./screen-memory.cjs');
@@ -61,7 +61,7 @@ function normalize(text) { return text.normalize('NFD').replace(/[\u0300-\u036f]
 function parseOpenTarget(raw,{onlyNative=false}={}){
   const name=normalize(raw).replace(/^(?:(?:the|my|το|τον|τη|την|τα)\s+)/,'').replace(/[.!?;;]+$/,'').replace(/(?:,?\s+(?:please|only|for me))+$/,'').replace(/\s+(?:app|application|program)$/,'')
     .replace(/\s+(?:in|on|from)\s+(?:(?:my|the|this)\s+)?(?:windows(?: desktop| pc)?|desktop|computer)$/,'').trim();
-  const key=appKey(name);
+  const key=appKey(name)||appKey(name.replace(/ (?:browser|window)$/,''));
   if(key)return {type:'app',target:key};
   const canonical=Object.hasOwn(aliases,name)?aliases[name]:name;
   if(onlyNative)return null;
@@ -380,6 +380,9 @@ function parseIntentOnce(raw) {
   const spotify=parseSpotifyLookup(clean);if(spotify)return spotify;
   // "Open the website where I manage my projects" looks through the person's bookmarks.
   const siteFind=parseSiteFind(clean);if(siteFind)return validateSiteFindStep(siteFind);
+  // "Search YouTube and open MrBeast's show" is one request; "Search YouTube" alone opens YouTube.
+  {const found=parseSiteThen(clean,name=>['app','website','known-folder','system'].includes(parseIntent('open '+name).type));
+   if(found?.open&&WEBSITES[found.open])return {type:'website',target:found.open,url:WEBSITES[found.open]};if(found&&!found.open)return found;}
   const siteSearch=parseSiteSearch(clean);if(siteSearch)return siteSearch;
   // Copied text and screenshots come before notes: "make a note from what I copied".
   {const ws=require('./workspaces.cjs').parseWorkspace(clean);if(ws)return validateTeachStep(ws);}

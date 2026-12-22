@@ -84,6 +84,10 @@ def finalize_transcript(segments, language=None, wake_capture=False):
     uncertain = sum(1 for s in parts if s.avg_logprob < -1.2 or (s.no_speech_prob > .8 and s.avg_logprob < -.5) or getattr(s,'compression_ratio',0)>2.8)
     tokens=re.findall(r"\w+",text.casefold(),re.UNICODE)
     repetition=len(tokens)>=8 and max(Counter(tokens).values(),default=0)>=max(4,len(tokens)*.6)
+    # The model sometimes writes a short request in capitals only. Typed as dictation, that would be shouting.
+    letters = [c for c in text if c.isalpha()]
+    if len(tokens) >= 2 and len(letters) >= 8 and all(c.isupper() for c in letters):
+        text = text.capitalize()
     if text and is_hallucination(text, parts):
         # Whisper invents these closings on silence and noise. Treat them as no
         # speech so they never become a command or dictated text.

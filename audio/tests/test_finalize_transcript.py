@@ -109,3 +109,9 @@ def test_sound_tags_and_symbols_alone_are_silence(text):
 def test_bracketed_words_inside_a_real_command_are_kept():
     result = finalize_transcript([Segment("open (the) notes app")], language="en")
     assert result.status == "ready" and result.text == "open (the) notes app"
+
+
+def test_capitals_only_is_not_shouting():
+    assert finalize_transcript([Segment("SPEAK FASTER")]).text == "Speak faster"
+    for kept in ("Open YouTube", "NASA", "UN HQ"):
+        assert finalize_transcript([Segment(kept)]).text == kept

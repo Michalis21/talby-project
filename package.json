@@ -68,7 +68,8 @@
         "filter": [
           "*.py",
           "*.txt",
-          "speech-standard-manifest.json"
+          "speech-standard-manifest.json",
+          "speech-english-manifest.json"
         ]
       },
       {

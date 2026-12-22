@@ -3,7 +3,7 @@ import threading
 
 import pytest
 
-from endpointing import FAST, SLOW, classify, pause_for
+from endpointing import FAST, QUICK, SLOW, classify, pause_for
 from preview import LivePreview
 
 
@@ -68,7 +68,7 @@ def run(preview, text, published, covered, generation=1):
                   lambda t, g, **k: published.append(t), covered=covered).join()
 
 
-def test_pause_probe_runs_on_cpu_only_at_a_pause_in_a_short_command_and_is_not_shown():
+def test_pause_probe_runs_only_at_a_pause_in_a_short_command_and_is_published():
     preview = LivePreview(False, clock=lambda: 0.0)
     assert not preview.due(2.0, 1)                                 # previews off: no regular decode
     assert not preview.due(2.0, 1, force=True)                     # a pause alone is not enough
@@ -76,16 +76,17 @@ def test_pause_probe_runs_on_cpu_only_at_a_pause_in_a_short_command_and_is_not_s
     assert not preview.due(7.0, 1, force=True, probe=True)         # but not for long speech
     published = []
     run(preview, "open spotify", published, covered=2.0)
-    assert preview.heard == ("open spotify", 2.0) and published == []
+    assert preview.heard == ("open spotify", 2.0) and published == ["open spotify"]
 
 
-def test_same_words_over_more_audio_update_coverage_without_republishing():
+def test_same_words_over_more_audio_update_coverage_and_are_published_once_more_as_settled():
     preview = LivePreview(True, clock=lambda: 0.0)
     preview.reset(1)
     published = []
     run(preview, "open spotify", published, covered=1.5)
+    run(preview, "open spotify", published, covered=2.2)
     run(preview, "open spotify", published, covered=2.4)
-    assert published == ["open spotify"] and preview.heard == ("open spotify", 2.4)
+    assert published == ["open spotify", "open spotify"] and preview.heard == ("open spotify", 2.4)
     preview.reset(2)
     assert preview.heard == ("", None)
 
@@ -96,3 +97,13 @@ def test_endpoint_benchmark_has_no_cutoffs_and_ends_most_finished_commands_fast(
     result = benchmark_endpointing.run(Path(__file__).parent / "fixtures" / "endpoint-phrases.json")
     assert result["cutoffs"] == []
     assert result["fast"] >= result["done"] - 2
+
+
+def test_the_app_can_end_the_wait_only_for_fresh_words_that_promise_nothing_more():
+    assert pause_for(1.4, "search youtube and open the news", 2.0, 2.0, enough=.9) == .9
+    assert pause_for(1.4, "search youtube and open the news", 1.0, 2.0, enough=.9) == 1.4, "more was said since"
+    assert pause_for(1.4, "search youtube and", 2.0, 2.0, enough=.9) > 1.4
+    assert pause_for(1.4, "do the thing", 2.0, 2.0, enough=.1) == QUICK
+    # What the app understood counts for more than the short list here.
+    assert pause_for(1.4, "mute the sound", 2.0, 2.0, enough=QUICK) == QUICK and pause_for(1.4, "mute the sound", 2.0, 2.0) == FAST
+    assert pause_for(3, "do the thing", 2.0, 2.0, adaptive=False, enough=.6) == 3

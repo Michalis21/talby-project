@@ -56,7 +56,7 @@ test('“nothing slipped through” only calls fine what was really looked at',(
 });
 test('typing and pointing give the same head start as speaking, and their words are neither kept nor logged',()=>{
   const read=f=>fs.readFileSync(path.join(__dirname,'../src',f),'utf8'),main=read('main.cjs'),app=read('ui/app.js');
-  assert.match(main,/handle\('ready',text=>\(\{warming:warmFor\(text\)\.length>0\}\)\)/);assert.match(main,/chip=liveChip\(event\.text\);\}catch\{\}\s*warmFor\(event\.text\);/);
+  assert.match(main,/handle\('ready',text=>\(\{warming:warmFor\(text\)\.length>0\}\)\)/);assert.match(main,/chip=liveChip\((?:event\.text|meant=asRequest\(event\.text\))\);\}catch\{\}\s*warmFor\(event\.text\);/);
   const body=/function warmFor\(text\)\{[\s\S]*?\n\}/.exec(main)[0];assert.doesNotMatch(body,/save\(|persist|console|addMessage/);
   assert.match(read('preload.cjs'),/ready:text=>invoke\('ready',text\)/);assert.match(app,/setTimeout\(\(\)=>getReady\(commandInput\.value\),120\)/);assert.equal(app.match(/b\.dataset\.say=chip\.say/g).length,3);
 });

@@ -36,4 +36,4 @@ with tempfile.TemporaryDirectory() as d:
     (dest/"model.bin").unlink(missing_ok=True); (dest/"model.bin").symlink_to(dest/"config.json")
     expect_fail(lambda: im.install(dest, mf, h, opener()), "symlinked model file")
 # real shipped manifest passes pin + structure checks
-m = im.trusted_manifest(im.DEFAULT_MANIFEST, im.STANDARD_MANIFEST_SHA256); im.checked_entries(m); print("ok  shipped manifest pinned:", m["model"], m["revision"][:10], m["downloadBytes"])
+for file, pin in im.MODELS.values(): m = im.trusted_manifest(file, pin); im.checked_entries(m); print("ok  shipped manifest pinned:", m["model"], m["revision"][:10], m["downloadBytes"])

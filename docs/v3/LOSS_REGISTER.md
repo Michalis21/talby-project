@@ -5,7 +5,7 @@ Every row in `GOAL_SCORECARD.md` that is **Behind**, **Unverified** or only **Pa
 | Row | Status | What closes it | Needs |
 |---|---|---|---|
 | S4 everyday commands feel instant | Ahead on our side, head-to-head Unverified | Timed run of the same 36 tasks on a Mac with ChatGPT Pro and on Talby (`scripts/benchmark-v3.cjs`, `scripts/benchmark-tolby.cjs`) | Mike's PC and a Mac with Pro |
-| S10 speak-and-act | Parity in feel; decided no speculative actions (prepare is 3–4 ms) | Nothing to build; confirm by timed run | Mike's PC |
+| S10 speak-and-act | Reopened 22 Dec on Mike's request. The old decision measured only how long starting an app takes; the real wait was hearing (about 4 s after the last word in the proof reel) | Live words, decode during the pause, and early opening of harmless pages and apps; prove in the proof reel | Engine and Skydive threads |
 | S11 accessibility without a mouse | Unverified | Voice-only task list run by a person | A tester |
 | T3 brief when the PC is off | Behind until deployed | Deploy `server/tolby-cloud.cjs`, wire the Premium answer route for brief questions | Hosting, Stripe live prices, Premium route |
 | T7 email and cloud apps | Parity on "what's waiting" once tried on a real mailbox; Behind on cloud apps beyond mail and calendar | Real app password try; more read-only connectors by demand | Mike's app password |
