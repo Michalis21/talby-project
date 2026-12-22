@@ -9,7 +9,7 @@ delete process.env.TALBY_PREVIEW_BILLING_KEY;
 const {controlSpotify,findSpotify}=require('./core/spotify-media.cjs');
 const {searchChrome}=require('./core/browser-source.cjs');const {runBrowserAction}=require('./core/browser-actions.cjs');
 const {chromeSearchURL}=require('./core/browser-url.cjs');
-const {runPlan}=require('./core/plans.cjs');const {VoiceService}=require('./core/voice.cjs');const {StandardSpeech,SpeechModels}=require('./core/standard-speech.cjs');const {analyzeTable,tableSummary,reportHTML,atomicDocument}=require('./core/files.cjs');const capabilities=require('./ui/commands.json');const {LocalAI}=require('./core/local-ai.cjs');const {OllamaAI}=require('./core/ollama.cjs');const {LocalSpeech}=require('./core/local-speech.cjs');const localManifest=require('./local-ai-manifest.json');const {remaining,controlTimer,updateTimerRecords}=require('./core/timers.cjs');
+const {runPlan}=require('./core/plans.cjs');const {VoiceService}=require('./core/voice.cjs');const {StandardSpeech,SpeechModels,voiceFailureMessage}=require('./core/standard-speech.cjs');const {analyzeTable,tableSummary,reportHTML,atomicDocument}=require('./core/files.cjs');const capabilities=require('./ui/commands.json');const {LocalAI}=require('./core/local-ai.cjs');const {OllamaAI}=require('./core/ollama.cjs');const {LocalSpeech}=require('./core/local-speech.cjs');const localManifest=require('./local-ai-manifest.json');const {remaining,controlTimer,updateTimerRecords}=require('./core/timers.cjs');
 const {PersonalMemory,preferenceCommand}=require('./core/personal-memory.cjs');const {MemoryVault}=require('./core/memory-vault.cjs');
 const {WorkflowHistory,canResume}=require('./core/workflow-history.cjs');const {sessionControl}=require('./core/session-controls.cjs');
 const {VoiceInbox,validId:validUtteranceId}=require('./core/voice-inbox.cjs');
@@ -27,10 +27,11 @@ const SETTINGS_URIS=new Set([...Object.values(SYSTEM_SETTINGS),...Object.values(
 const {runWindowAction,processesFor,findUserWindow}=require('./core/window-control.cjs');
 const {documentPrompt,documentPreview,documentCompare,analyzePrompt,briefPrompt}=require('./core/document-ask.cjs');
 const {createImageCodec}=require('./core/image-codec.cjs');
+const {EarlySpeech}=require('./core/early-speech.cjs');const {NaturalVoice,VOICES,voiceNamed}=require('./core/natural-voice.cjs');
 const {runSpeech,briefSpeech,speakableText,languageOf,pickVoice,genderOf}=require('./core/speech-output.cjs');
 const {buildBriefing,planPrompt}=require('./core/planning.cjs');
 const {playerFollowup,rememberPlayer}=require('./core/player-followup.cjs');
-const {SITES:SEARCH_SITES,siteSearchURL}=require('./core/site-search.cjs');const {luckyURL}=require('./core/search-open.cjs');
+const {SITES:SEARCH_SITES,siteSearchURL,wayTo}=require('./core/site-search.cjs');const {luckyURL}=require('./core/search-open.cjs');
 const {ClipboardHistory,runClipHistory}=require('./core/clipboard-history.cjs');
 const {ScreenMemory,runScreenMemory,blocked:screenBlocked}=require('./core/screen-memory.cjs');
 const {RecentActions,runTeach,SessionTrail,isPickUp,cleanSession,resumeOffer}=require('./core/teach.cjs');const recentActions=new RecentActions(),sessionTrail=new SessionTrail();const sessionSnapshot=()=>({at:Date.now(),steps:sessionTrail.steps()});
@@ -516,7 +517,7 @@ function activate(sendCapture=true){
   // Barge-in: speaking to Talby silences Talby at once, so its own voice is not recorded
   // into the new request. Only the speech stops; finished actions are never undone.
   speechEngine.stop().catch(()=>{});
-  warmLocal();
+  speechEngine.warm();warmLocal();
   if(inputTest)throw new Error('Wait for the microphone test to finish.');
   if(sendCapture&&['starting','capturing','transcribing'].includes(voicePhase)){showPill();return;}
   clearTimeout(pillRestTimer);pillCompact=false;desktopBridge?.cancelFocusRequest();desktopBridge?.rememberForeground().catch(()=>{});
@@ -563,9 +564,9 @@ async function command(text,{source='text',utteranceId=null,sessionToken=null,re
     // Write mode types the answer itself: no spoken answer and no follow-up microphone.
     if(write)return result;
     // With Read answers aloud on, a spoken request gets a spoken answer. The follow-up microphone
-    // is not reopened then, so Talby doesn't hear itself.
-    if(source==='voice'&&db.settings.readAloud&&result?.message&&result.kind!=='speech'){readAloud(result.message,{quiet:lastLoudness.whisper});}
-    else{if(source==='voice')maybeSayDone(result,performance.now()-startedAt);if(source==='voice'&&result?.messageId)followupSession.bind(sessionToken,voiceContext(),result.messageId);}return result;}finally{if(source==='voice'){const left=early.leftover(utteranceId);if(left)voiceNotice=left;}early.serve(null);if(commandAdmission===admission)commandAdmission=null;commandPending=false;broadcast();scheduleVoiceDrain();maybeRestartSpeech();}
+    // opens when the voice has finished, so Talby doesn't hear itself (CAT-A364).
+    if(source==='voice'&&db.settings.readAloud&&result?.message&&result.kind!=='speech'){const live=liveSpeech,message=result.message,quiet=lastLoudness.whisper;(async()=>{if(live){const done=await live.finish(message).catch(()=>false);if(liveSpeech===live)liveSpeech=null;if(!done)await readAloud(message,{quiet});}else await readAloud(message,{quiet});await followSpoken(result,sessionToken);})().catch(()=>{});}
+    else{if(source==='voice')maybeSayDone(result,performance.now()-startedAt);if(source==='voice'&&result?.messageId)followupSession.bind(sessionToken,voiceContext(),result.messageId);}return result;}catch(error){liveSpeech?.abandon();liveSpeech=null;throw error;}finally{if(source==='voice'){const left=early.leftover(utteranceId);if(left)voiceNotice=left;}early.serve(null);if(commandAdmission===admission)commandAdmission=null;commandPending=false;broadcast();scheduleVoiceDrain();maybeRestartSpeech();}
 }
 // write: Write mode (see core/write-mode.cjs). The spoken description becomes one AI writing
 // request; shortcuts, saved workflows, preferences and pending questions are not consulted.
@@ -985,8 +986,11 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
     runtime.set('thinking',answerChoice.model==='cloud'?(answerChoice.quality==='high'?'Thinking this through carefully…':'Asking cloud AI…'):'Thinking it through…');
     let cloudRoute=null;let answer,kind='ai-local',streamMessage=null;
     let patchTimer=null;
+    // A spoken question gets its answer spoken from the first finished sentence, not after the last one.
+    let live=null;if(source==='voice'&&db.settings.readAloud&&!write&&!intent.deliver&&!intent.fromWrite&&!intent.listShape&&languageOf(intent.text)==='en')startLiveSpeech().then(ready=>{if(ready&&!signal.aborted&&!liveSpeech)live=liveSpeech=ready;}).catch(()=>{}); // The question never waits for this.
+    signal.addEventListener('abort',()=>live?.abandon(),{once:true});
     const onText=text=>{
-      if(signal.aborted)return;firstWordAt??=performance.now();
+      if(signal.aborted)return;firstWordAt??=performance.now();live?.feed(text);
       if(!streamMessage){streamMessage=addMessage('assistant',text,'ai-local',{status:'streaming'});broadcast();return;}
       streamMessage.text=text;streamMessage.updatedAt=Date.now();streamMessage.revision++;
       if(patchTimer!==null)return;
@@ -1161,7 +1165,7 @@ async function journaledDispatch(intent,signal,resource,checkPermission){
 function recordUndo(intent,result,{fields,fileMark,clipMark}){
   const state=result?.evidence?.state;if(!['verified','handoff'].includes(state))return;
   const label=undoLabel(result.message,intent.type);
-  if(result.undo?.type==='system'){const step=result.undo;undoJournal.record({label,self:true,run:async signal=>(await dispatchLocal(step,signal)).message});return;}
+  if(['system','media','window'].includes(result.undo?.type)){const step=result.undo;undoJournal.record({label,self:true,run:async signal=>(await dispatchLocal(step,signal)).message});return;}
   const fileEntry=fileOperations?.journal?.at(-1);
   if(fileEntry&&fileEntry!==fileMark){undoJournal.record({label,self:true,run:async signal=>(await dispatchLocal({type:'files',op:'undo'},signal)).message});return;}
   if(intent.type==='clipboard'&&typeof clipboardState.undo==='string'&&clipboardState.undo!==clipMark){undoJournal.record({label,self:true,run:async signal=>(await dispatchLocal({type:'clipboard',op:'undo'},signal)).message});return;}
@@ -1587,6 +1591,7 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       if(resource?.app)await windowsApps.open(resource.app,signal,checkPermission);
       else head=await openWeb(intent.lucky?luckyURL(intent.query,intent.site):intent.site?siteSearchURL(intent.site,intent.query):'https://www.google.com/search?q='+encodeURIComponent(intent.query));
       if(intent.lucky)return {message:'Opening the top '+(intent.site?SEARCH_SITES[intent.site].name+' ':'')+'result for “'+intent.query+'” in '+browser+'. If it isn’t the one you wanted, say “Search for '+intent.query+'” to see them all.'+head,kind:'website',committed:true,commitMessage:'The browser was sent to the top result before cancellation completed.',evidence:{state:'handoff',method:'browser-url-handoff'}};
+      if(intent.site==='directions')return {message:wayTo(intent.query)+' in '+browser+', with the time and the traffic.'+head,kind:'website',committed:true,commitMessage:'The directions were opened before cancellation completed.',evidence:{state:'handoff',method:'browser-url-handoff'}};
       return {message:'Sent a '+(intent.site?SEARCH_SITES[intent.site].name:'Google')+' search for “'+intent.query+'” to '+browser+'. Check the tab for results.'+head,kind:'website',committed:true,commitMessage:'The search request was sent before cancellation completed.',evidence:{state:'handoff',method:'browser-url-handoff'}};
     }
     if(intent.type==='mic-off'){audioStop(true);return {message:'Microphone is off. Enable voice again in Settings.',kind:'voice'};}
@@ -1755,10 +1760,51 @@ let systemHost=null,dictationBinding=null,writeBinding=null;
 const loudness=new (require('./core/whisper.cjs').Loudness)();let lastLoudness={whisper:false};
 const speechEngine={
   async call(code){if(!main||main.isDestroyed())throw new Error('Talby’s window is not ready.');return main.webContents.executeJavaScript(code,true);},
-  voices(){return this.call('window.talbySpeech?window.talbySpeech.voices():[]');},
-  speak(args){return this.call(`window.talbySpeech?window.talbySpeech.speak(${JSON.stringify(args)}):{started:false}`);},
-  stop(){return this.call('window.talbySpeech?window.talbySpeech.stop():false');},
+  async voices(){const own=naturalVoice?.voices()||[];return [...own,...await this.call('window.talbySpeech?window.talbySpeech.voices():[]')];},
+  // The natural voice first when it is the chosen one; Windows finishes, or takes over, whenever it can't (CAT-A361).
+  async speak(args){
+    if(!voiceNamed(args.voice))return this.system(args);
+    const onWindows=async(text,after=false)=>{const voice=pickVoice(await this.call('window.talbySpeech?window.talbySpeech.voices():[]'),{lang:'en'});return voice?this.system({...args,text,voice:voice.name,lang:voice.lang,after}):{started:false};};
+    const said=await naturalVoice?.speak({...args,onBroken:rest=>onWindows(rest,true).catch(()=>{})});
+    if(!said?.started&&!said?.replaced)return onWindows(args.text);
+    if(said.started&&args.untilEnd)await this.ended();return said;
+  },
+  // Continues a reply that is already being spoken.
+  async append(args){if(naturalVoice?.append(args.text))return {started:true};const list=await this.call('window.talbySpeech?window.talbySpeech.voices():[]'),voice=list.find(v=>v.name===args.voice)||pickVoice(list,{lang:'en'});return voice?this.system({...args,voice:voice.name,lang:voice.lang,append:true,after:true}):{started:false};},
+  system(args){if(!args.after)naturalVoice?.stop();return this.call(`window.talbySpeech?window.talbySpeech.speak(${JSON.stringify(args)}):{started:false}`);},
+  async stop(){liveSpeech?.cancel();liveSpeech=null;const was=naturalVoice?.stop()||false;return await this.call('window.talbySpeech?window.talbySpeech.stop():false')||was;},
+  ended(){return this.call('window.talbySpeech?window.talbySpeech.ended():true');},
+  // Loads the chosen voice while the person is still talking, so the reply doesn't wait for it.
+  warm(){if(voiceNamed(db.settings.speechVoice))naturalVoice?.warm().then(ok=>{if(ok)naturalVoice.prepare(OFTEN_SAID,{voice:db.settings.speechVoice,rate:db.settings.speechRate||1});});},
+  // Makes the sound of a reply that is already certain, while the person is still finishing the sentence (CAT-A365).
+  expect(text){if(!voiceNamed(db.settings.speechVoice))return;try{const reply=require('./core/early-reply.cjs').expectedReply(interpretRequest(text),{appNames});if(reply)naturalVoice?.prepare([briefSpeech(reply).text],{voice:db.settings.speechVoice,rate:db.settings.speechRate||1,guess:true});}catch{}},
+  // “Use a natural voice”: one download, then Talby switches and says hello in it.
+  getNatural(){
+    const already=naturalModel.status().installing,megabytes=Math.round(naturalModel.downloadBytes/1e6);
+    if(!already)naturalModel.ensure().then(async()=>{
+      if(closing)return;persistField('settings',{...db.settings,speechVoice:VOICES[0].name});addMessage('assistant','Your natural voice is ready. Say “use a male voice” or “use a different voice” to try the others, or “use the Windows voice” to go back.','speech');broadcast();
+      if(!['starting','capturing'].includes(voicePhase))await speechEngine.speak({text:'Hi, this is my new voice.',voice:VOICES[0].name,rate:db.settings.speechRate||1,lang:'en-US'});
+    }).catch(error=>{if(!closing){addMessage('assistant',error.userMessage||voiceFailureMessage('other'),'error');broadcast();}});
+    return {megabytes,already};
+  },
 };
+// A conversation, not a walkie-talkie: once Talby has said its answer, it listens for the next words the same way it does
+// after a silent answer. The short pause lets the room go quiet first. A new request or “stop” in between ends the session.
+const OFTEN_SAID=[...Object.values(require('./core/spoken-ack.cjs').WORDS).flat(),'Cancelled.','Stopped.'];
+let openFollowup=()=>{};
+async function followSpoken(result,sessionToken){
+  if(!result?.messageId||!db.settings.followUpEnabled)return;
+  await speechEngine.ended();await new Promise(r=>setTimeout(r,250));
+  if(closing||!followupSession.bind(sessionToken,voiceContext(),result.messageId))return;
+  openFollowup({conversationId:db.active,messageId:result.messageId});
+}
+let naturalVoice=null,naturalModel=null,liveSpeech=null;
+// Reads a streamed answer sentence by sentence while the rest is still being written (CAT-A362). English only: other text waits for the whole answer.
+async function startLiveSpeech(){
+  const voices=await speechEngine.voices(),voice=pickVoice(voices,{lang:'en',preferred:db.settings.speechVoice});if(!voice)return null;
+  const quiet=lastLoudness.whisper?{volume:require('./core/whisper.cjs').SOFT_VOLUME}:{},args={voice:voice.name,lang:voice.lang,rate:db.settings.speechRate||1,...quiet},free=()=>!['starting','capturing'].includes(voicePhase);
+  return new EarlySpeech({begin:async text=>free()&&(await speechEngine.speak({...args,text,open:true}))?.started===true,more:async text=>free()&&(await speechEngine.append({...args,text}))?.started===true,end:()=>naturalVoice?.end(),restart:text=>speechEngine.speak({...args,text})});
+}
 function lastAnswerText(){return [...(currentChat()?.messages||[])].reverse().find(m=>m.role==='assistant'&&m.status!=='streaming'&&!['speech','error','repeat'].includes(m.kind))?.text||'';}
 async function readAloud(message,{quiet=false,full=false}={}){
   try{const text=full?speakableText(message):briefSpeech(message).text;if(!text)return;const voices=await speechEngine.voices();const voice=pickVoice(voices,{lang:languageOf(text),preferred:db.settings.speechVoice});
@@ -2435,7 +2481,9 @@ function audioEvent(event){
       if(early.paused)askInPause(event.text);}
     voiceLive={id:event.id,text:event.text,stable:Number.isSafeInteger(event.stable)?event.stable:0,chip,pause:voiceLive?.id===event.id?voiceLive.pause:null};broadcast();
     // Every word is settled and it is already a whole request: the speech engine may stop waiting for more.
-    if(!dictation.active&&!meeting.active&&event.stable>=event.text.length){const pause=readyPause(meant,interpretRequest);if(pause)voice.send({type:'ready',id:event.id,text:spoken,pause});}}return;}
+    if(!dictation.active&&!meeting.active&&event.stable>=event.text.length){const pause=readyPause(meant,interpretRequest);if(pause)voice.send({type:'ready',id:event.id,text:spoken,pause});}
+    // Its sound can already be made while the last words are still settling: a wrong guess is dropped, never heard.
+    if(!dictation.active&&!meeting.active&&db.settings.readAloud)speechEngine.expect(meant);}return;}
   if(event.type==='endpoint'){early.pause(event.state==='waiting');if(early.paused&&voiceLive?.id===event.id)askInPause(voiceLive.text);}
   if(event.type==='processing')early.finish();
   if(event.type==='capture-started'){early.begin();askAhead.begin();const scope=memoryScope();if(scope)extensionPolicy?.view(scope).catch(()=>{});}
@@ -2604,6 +2652,9 @@ app.whenReady().then(async()=>{
     onRetry:({delayMs,percent})=>{if(!db.settings.voiceEnabled||standardSpeech.improving)return;mic.state='starting';mic.message=`The connection dropped at ${percent}%. Talby will continue the speech model download in ${Math.round(delayMs/1000)} seconds.`;broadcast();}});
   standardSpeech=new SpeechModels({language:speechLanguage,standard:speechModel({manifest:path.join(audioDir,'speech-standard-manifest.json'),destination:standardModelDir()}),
     english:speechModel({model:'english',manifest:path.join(audioDir,'speech-english-manifest.json'),destination:path.join(app.getPath('userData'),'models-english')})});
+  naturalModel=new StandardSpeech({python:voiceConfig().python,script:path.join(audioDir,'install_voice.py'),manifest:path.join(audioDir,'voice-natural-manifest.json'),destination:path.join(app.getPath('userData'),'voice-natural'),describe:voiceFailureMessage});
+  naturalVoice=new NaturalVoice({python:voiceConfig().python,script:path.join(audioDir,'natural_voice.py'),model:naturalModel.destination,ready:()=>naturalModel.ready(),
+    play:packet=>speechEngine.call(`window.talbySpeech?window.talbySpeech.play(${JSON.stringify(packet)}):{started:false}`),silence:()=>speechEngine.call('window.talbySpeech?.silence()').catch(()=>{})});
   // A PC set up before the English model existed gets it quietly and switches between two requests. A failed try costs nothing.
   const improveSpeech=()=>{if(closing||smokeMode||!db.settings.voiceEnabled)return;standardSpeech.improve().then(better=>{if(better&&!closing&&db.settings.voiceEnabled){speechRestartPending=true;maybeRestartSpeech();}}).catch(()=>{});};
   setTimeout(improveSpeech,60000).unref?.();setInterval(improveSpeech,60*60*1000).unref?.();
@@ -2720,12 +2771,15 @@ app.whenReady().then(async()=>{
   handle('response-visible',async(value,event)=>{
     if(event.sender===pill.webContents&&value?.messageId&&value.messageId===currentChat()?.messages.at(-1)?.id)voiceTrace.shown();
     if(ackSpeech)await ackSpeech;
-    if(event.sender!==pill.webContents||pillDismissed||!pill.isVisible()||!value||value.conversationId!==db.active||value.messageId!==currentChat()?.messages.at(-1)?.id||followUpMessageId===value.messageId||!['success','waiting','idle'].includes(runtime.state)||commandPending||runtime.controller||voicePreview||voiceInbox.size||voicePhase!=='wake')return;
+    if(event.sender===pill.webContents)openFollowup(value);
+  });
+  openFollowup=value=>{
+    if(pillDismissed||!pill.isVisible()||!value||value.conversationId!==db.active||value.messageId!==currentChat()?.messages.at(-1)?.id||followUpMessageId===value.messageId||!['success','waiting','idle'].includes(runtime.state)||commandPending||runtime.controller||voicePreview||voiceInbox.size||voicePhase!=='wake')return;
     const message=currentChat().messages.at(-1);if(message.role!=='assistant'||!['response','clarification'].includes(message.contentType))return;
     const pending=interactionView(currentChat(),memoryScope()).pending;if(!pending)schedulePillRest(value.messageId);if(!db.settings.followUpEnabled||!voice?.ready||!db.settings.voiceEnabled)return;
     const permit=followupSession.claim(voiceContext(),value.messageId);if(!permit||permit.remainingMs<3000)return;
     followUpMessageId=value.messageId;voiceSessionToken=permit.token;voiceCaptureAutomatic=true;voicePhase='starting';if(!voice.send({type:'followup',seconds:Math.min(pending?db.settings.clarificationSeconds:db.settings.followUpSeconds,permit.remainingMs/1000)})){voiceCaptureAutomatic=false;voicePhase='wake';voiceNotice='The microphone is unavailable. Your conversation is preserved.';}broadcast();
-  });
+  };
   handle('voice-stop',()=>{if(voicePhase!=='capturing')throw new Error('There is no active recording to finish.');if(!voice.send({type:'stop'}))throw new Error('The microphone disconnected. Please try again.');});
   handle('voice-devices',()=>voice.devices());
   handle('voice-input-test',async(value,event)=>{
@@ -3087,7 +3141,7 @@ app.whenReady().then(async()=>{
     setTimeout(async()=>{try{
       const rendererReady=await main.webContents.executeJavaScript(`window.talby.snapshot().then(value=>value.native===true)`);assert('Native renderer and isolated IPC bridge loaded',bridgeReady&&rendererReady);
       // Proof reel: spoken requests on a recorded desktop, instead of the full check list (TALBY_SMOKE_PROOF_REEL).
-      if(reelMode){await require('./dev/proof-reel.cjs').run({assert,report,app,db,mic,voice,standardSpeech,audioStart,activate,snapshot,liveChip:()=>voiceLive?.chip,currentChat,main,phase:()=>voicePhase,busy:()=>commandPending||!!runtime.controller});return;}
+      if(reelMode){await require('./dev/proof-reel.cjs').run({assert,report,app,db,mic,voice,standardSpeech,audioStart,activate,snapshot,liveChip:()=>voiceLive?.chip,currentChat,main,naturalVoice:()=>naturalVoice,phase:()=>voicePhase,busy:()=>commandPending||!!runtime.controller});return;}
       // Activation is an explicit user action and turns voice on by itself (audioStart), so the fresh-profile
       // guarantee is checked without activating: the microphone is off, nothing is capturing, and the UI offers to enable voice.
       assert('A fresh profile starts with the microphone off and nothing capturing until the user turns voice on',db.settings.voiceEnabled===false&&!voice.running&&!voice.enabled&&(await main.webContents.executeJavaScript("window.talby.snapshot()")).mic?.state==='off');
@@ -3372,7 +3426,7 @@ app.whenReady().then(async()=>{
             finally{try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}}}
           report.observations.push({feature:'everyday-gaps',routed,started:started.slice(0,100),alive});
           assert('Everyday phrasings route to real actions: “new folder on the desktop called …” → files:mkdir, “find files named …” → files:search, “Restart Chrome” → close+open plan, “Install VLC” → Store search, “Email Anna about …” → drafting, “Chrome and Notepad side by side” → split, “Press the Windows key” → start-menu (CAT-A268) · '+JSON.stringify(routed),
-            routed.folder==='files:mkdir'&&routed.find==='files:search'&&routed.restart==='plan:window+app'&&routed.install==='address'&&routed.email==='ai'&&routed.split==='clarify'&&routed.start==='start-menu'&&routed.cpu==='system'&&routed.monitor==='clarify'&&routed.landlord==='ai'&&routed.newline==='keys'&&routed.typoTimer==='timer'&&routed.typoApp==='app');
+            routed.folder==='files:mkdir'&&routed.find==='files:search'&&routed.restart==='plan:window+app'&&routed.install==='address'&&routed.email==='ai'&&routed.split==='clarify'&&routed.start==='start-menu'&&routed.cpu==='system'&&routed.monitor==='window:screen'&&routed.landlord==='ai'&&routed.newline==='keys'&&routed.typoTimer==='timer'&&routed.typoApp==='app');
           if(systemHost?.available){assert('“Open the Start menu” sends one Windows key press on the real desktop, and “Restart Notepad” closes the real Notepad and opens it again (CAT-A268) · '+started.slice(0,60)+' | alive '+alive+' | '+restartReply.slice(-300).replace(/\n/g,' '),/^Opened the Start menu/.test(started)&&alive);console.log('RESTART-FLOW alive='+alive+' :: '+restartReply.slice(-600));report.observations.push({feature:'restart-app',alive,flow:restartReply.slice(-420)});}}
         // News glance (CAT-A280): the real parser, executor and network path. Either live headlines or the honest offline message.
         {let thrown='';try{await command('What is the latest news on Microsoft');}catch(error){thrown=String(error?.message||error);}const news=thrown||currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
@@ -4187,6 +4241,7 @@ app.on('before-quit',event=>{
   closing=true;
   screenMemory.stop();
   dictationCursor.stop();
+  try{naturalModel?.cancel();naturalVoice?.close();}catch{}
   try{require('./core/spotify-media.cjs').warmShell.close();}catch{}try{require('./core/media-session.cjs').warmShell.close();}catch{}
   try{require('./core/screen-text.cjs').closeOcr();}catch{}
   try{require('./core/radios.cjs').closeRadios();}catch{}try{systemHost?.stop?.();}catch{}try{require('./core/helper-server.cjs').HelperServer.stopAll();}catch{}

@@ -14,9 +14,11 @@
   const chunks=text=>{const parts=String(text).match(/[^.!?;\n]+[.!?;]*\s*|\n+/g)||[String(text)];const out=[];let cur='';
     for(const p of parts){if((cur+p).length>220&&cur){out.push(cur.trim());cur='';}cur+=p;}if(cur.trim())out.push(cur.trim());return out.filter(Boolean);};
   let generation=0;
-  function speak({text,voice,rate=1,lang,volume=1,untilEnd=false}={}){
-    if(!synth)return Promise.resolve({started:false});
-    const gen=++generation;synth.cancel();
+  async function speak({text,voice,rate=1,lang,volume=1,after=false,append=false,untilEnd=false}={}){
+    if(!synth)return {started:false};
+    // Finishing a reply the natural voice couldn't: wait until what it already made has been heard.
+    if(after&&reply){const own=reply;while(reply===own)await new Promise(r=>setTimeout(r,25));if(own.cut)return {started:false};}
+    const gen=append?generation:++generation;if(!append){silence();synth.cancel();}
     const v=synth.getVoices().find(x=>x.name===voice)||null;
     return new Promise(resolve=>{
       let settled=false;const settle=value=>{if(!settled){settled=true;resolve(value);}};
@@ -31,6 +33,42 @@
       setTimeout(()=>settle({started:synth.speaking&&gen===generation}),3000);
     });
   }
-  function stop(){if(!synth)return false;const was=synth.speaking||synth.pending;generation++;synth.cancel();return was;}
-  window.talbySpeech=Object.freeze({voices,speak,stop,speaking:()=>!!synth&&synth.speaking});
+  // The natural voice arrives as finished pieces of sound (CAT-A361). They are queued on the sound card's own clock, so
+  // pieces join without a gap or a click however busy this window is. Resolves once the first one can really be heard.
+  let audio=null,gain=null,reply=null,resting=0;
+  function play(packet){
+    if(reply?.id!==packet.id){if(packet.last)return Promise.resolve({started:false});silence();reply={id:packet.id,next:0,nodes:new Set(),timers:new Set(),last:false};}
+    const own=reply;if(packet.last){own.last=true;finished(own);return Promise.resolve({started:true});}
+    try{
+      audio??=new AudioContext({latencyHint:'interactive'});clearTimeout(resting);if(audio.state!=='running')audio.resume();
+      if(!gain){gain=audio.createGain();gain.connect(audio.destination);}
+      const bytes=Uint8Array.from(atob(packet.pcm),c=>c.charCodeAt(0)),pcm=new Int16Array(bytes.buffer),buffer=audio.createBuffer(1,pcm.length,packet.rate),out=buffer.getChannelData(0);
+      for(let i=0;i<pcm.length;i++)out[i]=pcm[i]/32768;
+      const node=audio.createBufferSource();node.buffer=buffer;node.connect(gain);
+      const now=audio.currentTime,at=Math.max(now+.005,own.next);if(!own.nodes.size&&!own.next){gain.gain.cancelScheduledValues(now);gain.gain.setValueAtTime(Math.min(1,Math.max(.1,Number(packet.volume)||1)),now);}
+      own.next=at+buffer.duration+(packet.gap||0);own.nodes.add(node);node.onended=()=>{own.nodes.delete(node);finished(own);};node.start(at);
+      // The mouth follows the words, spread over the piece by their length.
+      const words=String(packet.text).split(/\s+/).filter(Boolean),letters=words.reduce((n,w)=>n+w.length+1,0);let sum=0;
+      for(const word of words){const wait=(at-now+buffer.duration*sum/letters)*1000;sum+=word.length+1;const timer=setTimeout(()=>{own.timers.delete(timer);if(reply===own)window.TalbyMotion?.speak?.(word);},wait);own.timers.add(timer);}
+      // A PC without a working speaker keeps the clock still: say so instead of claiming to speak.
+      // The sound card reports the moment itself, because timers run late while Talby's window is hidden.
+      return new Promise(resolve=>{const mark=audio.createConstantSource();mark.offset.value=0;mark.connect(gain);const late=setTimeout(()=>resolve({started:reply===own&&audio.currentTime>=at}),1200+Math.max(0,at-now)*1000);mark.onended=()=>{clearTimeout(late);resolve({started:reply===own});};mark.start(now);mark.stop(at+.001);});
+    }catch{return Promise.resolve({started:false});}
+  }
+  function finished(own){if(reply===own&&own.last&&!own.nodes.size){reply=null;own.over?.();rest();}}
+  // Resolves when the voice has gone quiet, whether it finished or was stopped.
+  async function ended(){
+    while(reply){const own=reply;await new Promise(resolve=>{const before=own.over;own.over=()=>{before?.();resolve();};});}
+    while(synth&&(synth.speaking||synth.pending))await new Promise(r=>setTimeout(r,60));
+    return true;
+  }
+  function rest(){clearTimeout(resting);resting=setTimeout(()=>{if(!reply)audio?.suspend();},20000);}
+  // A 12 ms fade instead of a cut: stopping is instant to the ear and never clicks.
+  function silence(){
+    const own=reply;if(!own)return false;reply=null;own.cut=true;own.over?.();for(const t of own.timers)clearTimeout(t);
+    if(audio&&gain){const now=audio.currentTime,old=gain;old.gain.cancelScheduledValues(now);old.gain.setValueAtTime(old.gain.value,now);old.gain.linearRampToValueAtTime(0,now+.012);gain=null;for(const n of own.nodes)try{n.onended=null;n.stop(now+.015);}catch{}setTimeout(()=>old.disconnect(),60);rest();}
+    return true;
+  }
+  function stop(){const natural=silence();if(!synth)return natural;const was=synth.speaking||synth.pending;generation++;synth.cancel();return was||natural;}
+  window.talbySpeech=Object.freeze({voices,speak,stop,play,silence,ended,speaking:()=>!!reply||!!synth&&synth.speaking});
 })();

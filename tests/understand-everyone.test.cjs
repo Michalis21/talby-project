@@ -94,7 +94,7 @@ test('an app name says enough when the word before it was lost',()=>{
   for(const said of ['Hello Spotify','Twelve Spotify','I love Chrome','Is Chrome fast?','Those songs','next summer','Blow up the balloons'])assert.equal(interpretRequest(fixMisheard(said),{now}).type,interpretRequest(said,{now}).type,said);
 });
 test('said as a wish, still a request',()=>{
-  same('turn the volume down',["it's too loud",'too loud']);same('turn the volume up',["I can't hear it","I can't hear anything"]);
+  same('turn the volume down',["it's too loud",'too loud']);same('turn the volume up',["I can't hear it",'speak up','talk louder']);same('check the sound',["I can't hear anything",'no sound','the sound is not working']);
   same('turn the brightness down',['the screen is too bright','dim the screen a little']);same('set the volume to 50%',['half volume']);
   same('set a timer for five minutes',['give me five minutes','countdown from five minutes','let me know when five minutes are up','set a pasta timer for five minutes','ping me in five minutes']);
   same('remind me in half an hour to call mum',['nudge me in half an hour to call mum']);same('remind me to call dad at five',["don't let me forget to call dad at five"]);

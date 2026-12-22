@@ -12,7 +12,7 @@ function parseAbout(request){
   if(/^(?:turn|switch) (?:off|on) (?:the |my )?(?:wake ?word|hey talby)$|^(?:disable|enable) (?:the |my )?(?:wake ?word|hey talby)$|^(?:enable|disable|turn on|turn off) voice$/.test(t))return 'wake';
   if(/^(?:what(?:'s| is) (?:the|my) (?:shortcut|hotkey)|change (?:the|my) (?:shortcut|hotkey)|how do i (?:talk|speak) to you|push to talk|how do i (?:wake|activate|summon) you)$/.test(t))return 'shortcut';
   if(/^(?:change|switch|pick|choose) (?:my |the )?(?:mic|microphone)|^use my (?:headset|headphones|earbuds|mic|microphone)$/.test(t))return 'mic';
-  if(/^(?:stop reading (?:answers|replies)(?: out loud| aloud)?|(?:read|speak) (?:answers|replies)(?: out loud| aloud)|turn (?:off|on) (?:sound effects|spoken answers)|(?:mute|unmute) your voice|use a different voice)$/.test(t))return 'spoken';
+  if(/^(?:stop reading (?:answers|replies)(?: out loud| aloud)?|(?:read|speak) (?:answers|replies)(?: out loud| aloud)|turn (?:off|on) (?:sound effects|spoken answers)|(?:mute|unmute) your voice|use a different voice)$/.test(t))return require('./speech-output.cjs').parseSpeechCommand(t)?null:'spoken'; // What Talby can do itself, it does.
   return null;
 }
 function aboutAnswer(topic,{version=''}={}){

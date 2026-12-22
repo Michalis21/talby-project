@@ -111,7 +111,7 @@ test('everyday "what day is it" phrasings answer instantly without a model',()=>
 });
 
 test('Countdowns, spelling, tips and splitting a bill answer instantly',()=>{
-  assert.equal(q('how long until christmas'),'27 days until Friday, 25 December 2026. That’s 3.9 weeks.');
+  assert.equal(q('how long until christmas'),'27 days until Friday, 25 December 2026. That’s 3 weeks and 6 days.');
   assert.equal(q('how many sleeps till christmas eve'),'26 sleeps until Thursday, 24 December 2026.');
   assert.equal(q('how many days until friday'),'6 days until Friday, 4 December 2026.');
   assert.equal(q('days until next monday'),'2 days until Monday, 30 November 2026.');
