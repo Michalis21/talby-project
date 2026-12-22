@@ -127,3 +127,12 @@ class TestWakeProbe:
         probe.observe_foreground(1.0, 8000, 0.1, 0.05, 1)
         probe.observe_foreground(*args)
         assert probe.foreground_samples == 0 and probe.foreground_position == -1
+
+
+def test_open_number_and_correction_markers_keep_listening():
+    # "set a timer for twenty..." and "open Spotify, no..." are mid-thought: wait the longer pause (CAT-A318).
+    import endpointing as e
+    for text in ("set a timer for twenty", "set a timer for twenty actually", "open spotify no", "remind me in 5", "όχι"):
+        assert e.classify(text) == "continues", text
+    for text in ("set volume to 50", "set a timer for 5 minutes", "open spotify"):
+        assert e.classify(text) != "continues", text

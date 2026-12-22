@@ -30,9 +30,12 @@ function personalReason(text){
   }
   return null;
 }
-function eligibility({text,history=[],hard=false,localAvailable=true,fromClipboard=false,fromDocument=false,hasFile=false}={}){
+// origins: every `from…` provenance flag on the request (fromScreen, fromPointer, fromTasks, fromDeliverable, …).
+// Any origin at all keeps the request on this PC, so a new kind of local material is restricted by default.
+const originsOf=intent=>intent&&typeof intent==='object'?Object.keys(intent).filter(k=>/^from[A-Z]/.test(k)&&intent[k]):[];
+function eligibility({text,history=[],hard=false,localAvailable=true,fromClipboard=false,fromDocument=false,hasFile=false,origins=[]}={}){
   if(typeof text!=='string'||!text.trim())return {ok:false,reason:'empty'};
-  if(fromClipboard||fromDocument||hasFile)return {ok:false,reason:'local-material'};
+  if(fromClipboard||fromDocument||hasFile||(Array.isArray(origins)&&origins.length))return {ok:false,reason:'local-material'};
   if(Buffer.byteLength(text)>MAX_BYTES)return {ok:false,reason:'too-long'};
   // A simple question stays on this PC when on-device AI can answer it; with none installed,
   // the person's own free cloud answers instead of a setup error.
@@ -51,4 +54,4 @@ function useFreeCloud({usable=false,mode='auto',answerChoice={},check={}}={}){
   if(!usable||!['auto','quality','fast','cost'].includes(mode)||answerChoice.model==='cloud'||check.ok!==true)return false;
   return answerChoice.route==='blocked'?answerChoice.reason==='reasoning-unavailable':true;
 }
-module.exports={eligibility,personalReason,useFreeCloud,MAX_BYTES};
+module.exports={eligibility,originsOf,personalReason,useFreeCloud,MAX_BYTES};

@@ -27,7 +27,7 @@ const SETTINGS_URIS=new Set([...Object.values(SYSTEM_SETTINGS),...Object.values(
 const {runWindowAction,processesFor,findUserWindow}=require('./core/window-control.cjs');
 const {documentPrompt,documentPreview,documentCompare,analyzePrompt,briefPrompt}=require('./core/document-ask.cjs');
 const {createImageCodec}=require('./core/image-codec.cjs');
-const {runSpeech,speakableText,languageOf,pickVoice,genderOf}=require('./core/speech-output.cjs');
+const {runSpeech,briefSpeech,speakableText,languageOf,pickVoice,genderOf}=require('./core/speech-output.cjs');
 const {buildBriefing,planPrompt}=require('./core/planning.cjs');
 const {playerFollowup,rememberPlayer}=require('./core/player-followup.cjs');
 const {SITES:SEARCH_SITES,siteSearchURL}=require('./core/site-search.cjs');const {luckyURL}=require('./core/search-open.cjs');
@@ -448,7 +448,7 @@ function schedulePillRest(messageId){
 // Kept for older callers: completed responses have no dismissal deadline.
 function schedulePillDismiss(){clearTimeout(hideTimer);hideTimer=null;}
 function dismiss(){followupSession.clear();voiceSessionToken=null;voiceCaptureAutomatic=false;voiceInbox.discardAutomatic();pillDismissed=true;voiceEpoch++;voice?.send({type:'cancel'});voicePhase=voicePreview?'review':'wake';followUpMessageId=null;pill?.setIgnoreMouseEvents(true,{forward:true});hideTimer=setTimeout(()=>pill?.hide(),240);broadcast();}
-function cancelInteraction(){hideNumbers();speechEngine.stop().catch(()=>{});clearTimeout(pillRestTimer);pillCompact=true;resetVoiceRequests();followUpMessageId=null;currentChat().pendingClarification=null;currentChat().pausedClarification=null;save();commandAdmission?.abort();runtime.cancel();broadcast();}
+function cancelInteraction(){approvals.clear();lastGoAhead=null;hideNumbers();speechEngine.stop().catch(()=>{});clearTimeout(pillRestTimer);pillCompact=true;resetVoiceRequests();followUpMessageId=null;currentChat().pendingClarification=null;currentChat().pausedClarification=null;save();commandAdmission?.abort();runtime.cancel();broadcast();}
 function activate(sendCapture=true){
   // Barge-in: speaking to Talby silences Talby at once, so its own voice is not recorded
   // into the new request. Only the speech stops; finished actions are never undone.
@@ -469,12 +469,19 @@ function activate(sendCapture=true){
 function requireVoiceReview(id){
   if(!validUtteranceId(id)||voicePreview?.id!==id)throw new Error('This capture changed. Reopen the current voice review.');
 }
+const seenUtterances=new Map();
+const rememberUtterance=(id,message)=>{if(!id)return;seenUtterances.set(id,typeof message==='string'?message.slice(0,300):'');while(seenUtterances.size>64)seenUtterances.delete(seenUtterances.keys().next().value);};
+const voiceTrace=new (require('./core/voice-trace.cjs').VoiceTrace)();
 async function command(text,{source='text',utteranceId=null,sessionToken=null,reviewId=null,agentPlan=null,write=null}={}){
   if(typeof text!=='string'||!text.trim()||text.length>8000)throw new Error('Enter a command up to 8,000 characters.');
   if(!['text','voice','schedule'].includes(source)||utteranceId!==null&&!validUtteranceId(utteranceId))throw new Error('Invalid command source.');
   if(reviewId!==null)requireVoiceReview(reviewId);
+  // One effect per utterance (CAT-A314): the same utterance id delivered twice (a replayed or doubled native event) never runs twice.
+  if(utteranceId&&seenUtterances.has(utteranceId))return {message:seenUtterances.get(utteranceId)||'That was already done.',duplicate:true};
   // Silent confirm: “Stop” in the seconds after a shutdown or restart cancels it, before any other meaning of “stop”.
   if(require('./core/everyday-extras.cjs').graceCancel(text,lastPower)){lastPower=null;text='Cancel the shutdown';}
+  // Barge-in (CAT-A316): “hold on”, “wait”, “enough” while Talby is talking silences the voice and nothing else; said in silence it is read as usual.
+  if(source!=='schedule'&&require('./core/interruption.cjs').isBargeIn(text)){let was=false;try{was=await speechEngine.stop();}catch{}if(was)return {message:'Stopped. Go on whenever you’re ready.',kind:'speech'};}
   if(parseIntent(text).type==='cancel'){cancelInteraction();return {message:'Cancelled'};}
   // “Pause what you're doing” reaches a running workflow, which stops at its next safe checkpoint.
   if(sessionControl(text)==='pause'){
@@ -485,7 +492,7 @@ async function command(text,{source='text',utteranceId=null,sessionToken=null,re
   if(commandPending||runtime.controller)throw new Error('A task is running. Cancel it first.');desktopBridge?.cancelFocusRequest();
   if(source==='text'){followupSession.clear();voiceInbox.discardAutomatic();if(voiceCaptureAutomatic){voiceEpoch++;voice?.send({type:'cancel'});voicePhase=voicePreview?'review':'wake';voiceCaptureAutomatic=false;voiceSessionToken=null;}}
   clearTimeout(pillRestTimer);pillCompact=false;commandPending=true;const admission=new AbortController();commandAdmission=admission;broadcast();
-  try{const result=await executeCommand(text,{source,utteranceId,reviewId,agentPlan,write,admissionSignal:admission.signal});
+  try{const result=await executeCommand(text,{source,utteranceId,reviewId,agentPlan,write,admissionSignal:admission.signal});rememberUtterance(utteranceId,result?.message);if(source==='voice'){voiceTrace.mark('acted');voiceTrace.finish();}
     // Write mode types the answer itself: no spoken answer and no follow-up microphone.
     if(write)return result;
     // With Read answers aloud on, a spoken request gets a spoken answer. The follow-up microphone
@@ -495,13 +502,21 @@ async function command(text,{source='text',utteranceId=null,sessionToken=null,re
 }
 // write: Write mode (see core/write-mode.cjs). The spoken description becomes one AI writing
 // request; shortcuts, saved workflows, preferences and pending questions are not consulted.
-let lastRehearsal=null,lastGoAheadAt=0,privateUntil=0;const privateActive=()=>privateUntil>Date.now();
+// Approval tickets (CAT-A311): a reviewed request is frozen with its profile, conversation and front window; “Go ahead” redeems it once.
+const approvals=require('./core/approval-ticket.cjs').createStore();let lastGoAhead=null,privateUntil=0;
+const frontWindow=async()=>{try{return await desktopBridge.foregroundWindow({signal:AbortSignal.timeout(1200)});}catch{return null;}};
+const issueApproval=async(request,{window}={})=>approvals.issue({request,scope:memoryScope(),conversationId:db.active,window:window===undefined?await frontWindow():window});const privateActive=()=>privateUntil>Date.now();
 async function executeCommand(text,{source='text',utteranceId=null,reviewId=null,agentPlan=null,write=null,admissionSignal}={}){
   const entered=performance.now(),enteredWall=Date.now();let firstWordAt=null;
   if(typeof text!=='string'||!text.trim()||text.length>16000)throw new Error('Enter a command up to 16,000 characters.');
   // Rehearse (CAT-A274): “Go ahead” right after a rehearsal runs exactly that request.
   let wentAhead=false;
-  if(!write&&source!=='schedule'&&lastRehearsal&&Date.now()-lastRehearsal.at<120000&&require('./core/rehearse.cjs').isGoAhead(text)){text=lastRehearsal.request;lastRehearsal=null;wentAhead=true;lastGoAheadAt=Date.now();}
+  // Moving on to anything else withdraws a pending review: a later “Go ahead” can only mean the newest review.
+  if(approvals.size&&!write&&source!=='schedule'&&!require('./core/rehearse.cjs').isGoAhead(text))approvals.clear();
+  if(!write&&source!=='schedule'&&approvals.size&&require('./core/rehearse.cjs').isGoAhead(text)){
+    const got=approvals.redeem({scope:memoryScope(),conversationId:db.active,window:await frontWindow()});
+    if(got.ok){text=got.request;wentAhead=true;lastGoAhead={request:got.request,at:Date.now()};}
+    else if(got.reason!=='none')return {message:require('./core/approval-ticket.cjs').REFUSALS[got.reason]};}
   const scope=memoryScope(),conversationId=db.active;
   const control=!write&&source!=='schedule'?sessionControl(text):null;
   let resumeRequested=!write&&(control==='resume'||/^(?:resume (?:the |my |last )?workflow|συνεχισε τη ροη εργασιας)[.!]?$/i.test(text.trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'')));
@@ -531,8 +546,8 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   if(intent.type==='help'&&intent.topic==='receipts'&&intent.op==='why')intent={type:'help',topic:'note-answer',message:require('./core/receipts.cjs').explainFailure(actionDiagnostics?.events||[])};
   if(intent.type==='help'&&intent.topic==='receipts')intent={type:'help',topic:'note-answer',message:require('./core/receipts.cjs').buildReceipts(actionDiagnostics?.events||[],{locale:app.getLocale()||'en-GB'})};
   {const rc=require('./core/risky-click.cjs'),hit=intent.type==='click'?(rc.riskyName(intent.name)?intent.name:null):intent.type==='plan'?intent.steps.find(st=>st?.type==='click'&&rc.riskyName(st.name))?.name:null;
-    if(hit&&!wentAhead&&!write&&source!=='schedule'){lastRehearsal={request:text,at:Date.now()};intent={type:'help',topic:'note-answer',message:rc.confirmMessage(hit)};}}
-  if(intent.type==='help'&&intent.topic==='rehearse'){const r=require('./core/rehearse.cjs').buildRehearsal(intent.request,{interpret:t=>interpretRequest(t,{messages:[]}),review:actionReview});lastRehearsal=r.ok?{request:intent.request,at:Date.now()}:null;intent={type:'help',topic:'note-answer',message:r.message};}
+    if(hit&&!wentAhead&&!write&&source!=='schedule'){await issueApproval(text);intent={type:'help',topic:'note-answer',message:rc.confirmMessage(hit)};}}
+  if(intent.type==='help'&&intent.topic==='rehearse'){const r=require('./core/rehearse.cjs').buildRehearsal(intent.request,{interpret:t=>interpretRequest(t,{messages:[]}),review:actionReview});if(r.ok)await issueApproval(intent.request);else approvals.clear();intent={type:'help',topic:'note-answer',message:r.message};}
   if(intent.type==='help'&&intent.topic==='private-mode'){const pm=require('./core/private-mode.cjs');const stopped=[];
     if(intent.op==='on'){privateUntil=Date.now()+intent.minutes*60000;if(screenMemory.on){screenMemory.stop();stopped.push('screen memory');syncScreenMemoryTimer();}if(screenWatch?.stop('stopped',true))stopped.push('the screen watch');hideNumbers?.();}
     else if(intent.op==='off')privateUntil=0;
@@ -707,7 +722,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       if(!target||!lf.REOPEN.has(path.extname(target).toLowerCase())||!fs.existsSync(target))throw Object.assign(new Error(`“${item.name}” isn’t there any more. It may have been moved, renamed or deleted.`),{notStarted:true});
       const failed=await shell.openPath(target);if(failed)throw Object.assign(new Error(`Windows couldn’t open “${item.name}”: ${failed}`),{notStarted:true});
       return {...complete(`Opened “${item.name}”.`,'file'),evidence:{state:'handoff',method:'shell-open'}};}
-    if(intent.type==='help'&&(intent.topic==='point-answer'||intent.topic==='note-answer')){if(intent.read)readAloud(intent.read);return complete(intent.message,'answer');}
+    if(intent.type==='help'&&(intent.topic==='point-answer'||intent.topic==='note-answer')){if(intent.read)readAloud(intent.read,{full:true});return complete(intent.message,'answer');}
     if(intent.type==='help'&&intent.topic==='close-day')return complete(require('./core/personal-context.cjs').closeDay({tasks:db.tasks,timers:db.timers,reminders:db.reminders}),'answer');
     if(intent.type==='help'&&intent.topic==='how-i-knew')return complete(require('./core/personal-context.cjs').explain(moments()),'answer');
     if(intent.type==='help'&&intent.topic==='pick-up')return complete('I don’t have a last session to reopen yet. Open a few apps or sites and I’ll remember them for next time.','answer');
@@ -884,7 +899,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
     // The person's own free cloud AI: only for general, non-personal questions that are hard or that
     // no on-device AI can answer, never in
     // Local only or Manual, and never when Talby's own cloud already answers.
-    const freeCheck=freeEligibility({text:intent.text,history:cloudHistory(history),hard:isHardRequest(intent.text),localAvailable:localEngine()?.installed()===true,fromClipboard:intent.fromClipboard===true,fromDocument:intent.fromDocument===true||intent.fromWrite===true,hasFile:Boolean(selectedFile)});
+    const freeCheck=freeEligibility({text:intent.text,history:cloudHistory(history),hard:isHardRequest(intent.text),localAvailable:localEngine()?.installed()===true,fromClipboard:intent.fromClipboard===true,fromDocument:intent.fromDocument===true||intent.fromWrite===true,hasFile:Boolean(selectedFile),origins:require('./core/free-eligibility.cjs').originsOf(intent)});
     const useFree=useFreeCloud({usable:freeCloud?.usable()===true,mode:normalizeMode(db.settings.routeMode),answerChoice,check:freeCheck});
     if(answerChoice.route==='blocked'&&!useFree)throw Object.assign(new Error(intent.deliver?`Writing the content of a ${DELIVERABLE_FORMATS[intent.deliver.format]||'file'} needs AI, and none is available right now. ${answerChoice.message}`:answerChoice.message),{reason:answerChoice.reason,notStarted:true});
     // Free AI is connected but this request must stay on this PC: say why, instead of the generic setup hint.
@@ -1291,8 +1306,8 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       const shown=numberOverlay;if(!shown)throw Object.assign(new Error('Say “show numbers” first, then “click” and a number.'),{notStarted:true});
       if(shown.guide)return {message:'This guide only points. Say “next guide step” or “stop guide”.',kind:'window',evidence:{state:'unchanged',method:'uia-read'}};
       const item=shown.items[intent.number-1];if(!item)throw Object.assign(new Error(`There’s no number ${intent.number}. The numbers go up to ${shown.items.length}.`),{notStarted:true});
-      if(require('./core/risky-click.cjs').riskyName(item.name)&&Date.now()-lastGoAheadAt>8000){lastRehearsal={request:`click ${intent.number}`,at:Date.now()};return {message:require('./core/risky-click.cjs').confirmMessage(item.name),kind:'window',evidence:{state:'unchanged',method:'uia-read'}};}
-      hideNumbers();runtime.set('executing',`Clicking ${intent.number}…`);
+      if(require('./core/risky-click.cjs').riskyName(item.name)&&!(lastGoAhead&&lastGoAhead.request===`click ${intent.number}`&&Date.now()-lastGoAhead.at<=8000)){await issueApproval(`click ${intent.number}`,{window:shown.window});return {message:require('./core/risky-click.cjs').confirmMessage(item.name),kind:'window',evidence:{state:'unchanged',method:'uia-read'}};}
+      lastGoAhead=null;hideNumbers();runtime.set('executing',`Clicking ${intent.number}…`);
       const r=await desktopBridge.clickRef(item.ref,shown.window.handle,{signal});
       return {message:`Clicked ${intent.number} (“${r.clicked}”).${r.state?` It’s now ${r.state.toLowerCase()}.`:''}`,kind:'window',evidence:r.verified?{state:'verified',method:'uia-read-back'}:{state:'handoff',method:'uia-invoke'}};
     }
@@ -1665,8 +1680,8 @@ const speechEngine={
   stop(){return this.call('window.talbySpeech?window.talbySpeech.stop():false');},
 };
 function lastAnswerText(){return [...(currentChat()?.messages||[])].reverse().find(m=>m.role==='assistant'&&m.status!=='streaming'&&!['speech','error','repeat'].includes(m.kind))?.text||'';}
-async function readAloud(message,{quiet=false}={}){
-  try{const text=speakableText(message);if(!text)return;const voices=await speechEngine.voices();const voice=pickVoice(voices,{lang:languageOf(text),preferred:db.settings.speechVoice});
+async function readAloud(message,{quiet=false,full=false}={}){
+  try{const text=full?speakableText(message):briefSpeech(message).text;if(!text)return;const voices=await speechEngine.voices();const voice=pickVoice(voices,{lang:languageOf(text),preferred:db.settings.speechVoice});
     // Never start talking over a person who has already begun a new request.
     if(voice&&!['starting','capturing'].includes(voicePhase))await speechEngine.speak({text,voice:voice.name,rate:db.settings.speechRate||1,lang:voice.lang,...(quiet?{volume:require('./core/whisper.cjs').SOFT_VOLUME}:{})});}catch{}
 }
@@ -2245,6 +2260,7 @@ async function deliverRewrite(session,request){
   await typeInto(session,text,' Your selection was not changed. The rewrite is in Talby: use Copy last dictation.',{rewrite:{original}});
 }
 function audioEvent(event){
+  {const stage={wake:'wake','capture-started':'capture',partial:'firstWords',processing:'endpoint',transcript:'transcript'}[event.type];if(stage)voiceTrace.mark(stage);if(['empty','capture-error','error'].includes(event.type))voiceTrace.finish('failed');}
   if(!['level','heartbeat'].includes(event.type))scheduleVoiceHealth();
   if(event.type==='wake'&&inputTest)return;
   if(event.type==='partial'){if(voicePhase==='capturing'||dictation.active){
@@ -2758,6 +2774,7 @@ app.whenReady().then(async()=>{
   });
   handle('warm',async()=>({warming:warmLocal()}));
   handle('latency',async()=>latencyLog.summary());
+  handle('voice-latency',async()=>voiceTrace.summary());
   // Connect free AI: the person's own OpenRouter account, one click, key kept encrypted on this PC.
   handle('free-ai',async action=>{
     if(action==='connect'){await freeCloud.connect();broadcast();return snapshot();}
@@ -2861,6 +2878,9 @@ app.whenReady().then(async()=>{
     if(app.isPackaged)void browserBridge.restoreExtension();
     if(db.settings.voiceEnabled&&!inputTest)voice.enable();
   };
+  // Liquid Glass: on battery power the glass drops to a plain surface (html[data-power="saver"]), so the GPU stays quiet.
+  const syncPower=()=>{const saver=powerMonitor.isOnBatteryPower?.()===true;for(const win of [main,pill])if(win&&!win.isDestroyed())win.webContents.executeJavaScript(`document.documentElement.dataset.power=${saver?"'saver'":"'normal'"}`,true).catch(()=>{});};
+  powerMonitor.on('on-battery',syncPower);powerMonitor.on('on-ac',syncPower);for(const win of [main,pill])win?.webContents.on('did-finish-load',syncPower);
   powerMonitor.on('lock-screen',()=>{screenLocked=true;pauseLocalServices();});
   powerMonitor.on('unlock-screen',()=>{screenLocked=false;resumeLocalServices();if(!smokeMode)tolbyArrival();});
   powerMonitor.on('suspend',()=>{suspended=true;pauseLocalServices();});
@@ -3105,9 +3125,9 @@ app.whenReady().then(async()=>{
             assert('“Point at File” routes to the on-screen finder, not the AI (CAT-A276) · '+said.slice(0,80),/Here it is in|Here’s where to look|couldn’t find|Enable Window access|Looking for it/.test(said));await command('Hide numbers').catch(()=>{});
             // Confirm before send / delete (CAT-A279): “Click Send” is held until “Go ahead”.
             {await command('Click Send');const held=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
-              assert('“Click Send” is held and asks for “Go ahead” instead of clicking (CAT-A279) · '+held.slice(0,70),/can’t be taken back/.test(held)&&/Go ahead/.test(held));lastRehearsal=null;
+              assert('“Click Send” is held and asks for “Go ahead” instead of clicking (CAT-A279) · '+held.slice(0,70),/can’t be taken back/.test(held)&&/Go ahead/.test(held));approvals.clear();
               await command('Open Notepad then click Send');const held2=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
-              assert('A plan that ends in “click Send” is held as a whole, so nothing in it runs (CAT-A279) · '+held2.slice(0,60),/can’t be taken back/.test(held2));lastRehearsal=null;}
+              assert('A plan that ends in “click Send” is held as a whole, so nothing in it runs (CAT-A279) · '+held2.slice(0,60),/can’t be taken back/.test(held2));approvals.clear();}
             // Private mode (CAT-A283): one sentence stops everything that looks at the screen; Ask the screen then refuses until it is lifted.
             {await command('Go private');const on=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';await command('What is the total on my screen?');const refused=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';await command('Leave private mode');const off=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
               assert('“Go private” stops screen reading until “Leave private mode” (CAT-A283) · '+on.slice(0,50),/^Private mode is on for 60 minutes/.test(on)&&/won’t look at your screen/.test(refused)&&/Private mode is off/.test(off)&&!privateActive());}
@@ -3685,6 +3705,8 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
       releaseQueue({message:'Voice test barrier finished'});await queueBarrier;await waitForVoice();
       const delivered=currentChat().messages.filter(m=>m.role==='user'&&m.source==='voice'&&m.utteranceId?.startsWith('22222222-2222-4222-8222-222222222222:'));
       assert('Queued native voice requests execute once in arrival order',delivered.length===2&&delivered[0].utteranceId.endsWith(':101')&&delivered[1].utteranceId.endsWith(':102')&&snapshot().timers.some(t=>t.seconds===71)&&snapshot().timers.some(t=>t.seconds===73));
+      {const before=snapshot().timers.length;const again=await command('Set a timer for 71 seconds',{source:'voice',utteranceId:'22222222-2222-4222-8222-222222222222:101'});
+        assert('The same utterance delivered twice makes one timer, not two (CAT-A314)',again?.duplicate===true&&snapshot().timers.length===before);}
       const persistedVoice=JSON.parse(fs.readFileSync(dataPath(),'utf8')).chats.find(c=>c.id===db.active).messages.filter(m=>m.source==='voice');
       assert('Actual submitted voice requests retain their utterance IDs in local chat history',persistedVoice.length===2&&persistedVoice.every(m=>validUtteranceId(m.utteranceId)));
       voicePreview={id:'22222222-2222-4222-8222-222222222222:199',text:'Do not delete my files.'};pill.showInactive();
