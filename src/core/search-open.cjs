@@ -69,5 +69,16 @@ function resolveSearchFollowup(intent,messages,parse,now=Date.now()){
   }
   return null;
 }
+// "Watch Mr Beast on YouTube", "I want to see cat videos on YouTube", "show me YouTube": plain words for a search or the site
+// itself. "Watch for…" and "watch my…" stay with the tools that keep an eye on things.
+const WATCH=/^(?:please )?(?:(?:i(?:'d| would) like to|i (?:want to|wanna)|let(?:'s| us|s)|can we|can i) )?(?:watch|see|show me|find me|get me) (?!(?:for|out|my|this|that|it|these|if|when|over)\b)(.+?) (?:on|in) (youtube|you tube)$/d;
+function parseWatch(text){
+  const original=String(text||'').trim().replace(/[.!?;]+$/,'').replace(/[’]/g,"'").replace(/\s+/g,' ');if(!original||original.length>300)return null;
+  const s=fold(original);if(s.length!==original.length)return null;
+  if(/^(?:please )?show me (?:youtube|you tube)$/.test(s))return {type:'open',name:'youtube'};
+  const m=WATCH.exec(s);if(!m)return null;
+  const query=original.slice(...m.indices[1]).replace(/^(?:some|a few) /i,'').trim();
+  return query&&!/ (?:and|then) (?:open|play|search|show|set|turn|close|start|pause|send|type|click)\b/i.test(query)?{type:'search',query,site:'youtube'}:null;
+}
 const siteName=site=>site?SITES[site]?.name||'Google':'the web';
-module.exports={parseSearchOpen,resolveSearchFollowup,luckyURL,canOpenTop,siteName,DOMAINS};
+module.exports={parseSearchOpen,parseWatch,resolveSearchFollowup,luckyURL,canOpenTop,siteName,DOMAINS};

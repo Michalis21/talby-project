@@ -22,7 +22,7 @@ const {parseDeliverable,validateDeliverable}=require('./deliverables.cjs');
 const {parseWorkstreams,validateWorkstreams}=require('./workstreams.cjs');
 const {parseSchedule,validateScheduleStep}=require('./scheduled.cjs');
 const {parseSiteSearch,SITES:SEARCH_SITES}=require('./site-search.cjs');
-const {parseSearchOpen,canOpenTop}=require('./search-open.cjs');const {parseSiteThen}=require('./site-then.cjs');
+const {parseSearchOpen,parseWatch,canOpenTop}=require('./search-open.cjs');const {parseSiteThen}=require('./site-then.cjs');
 const {sessionControl}=require('./session-controls.cjs');
 const {parseClipboardHistory,validateClipHistoryStep}=require('./clipboard-history.cjs');
 const {parseScreenMemory,validateScreenMemoryStep}=require('./screen-memory.cjs');
@@ -300,6 +300,7 @@ function parseIntentOnce(raw) {
   const dictionaryCommand=parseDictionaryCommand(clean);if(dictionaryCommand)return validateDictionaryStep(dictionaryCommand);
   // “Search X and open the first result” goes straight to the top result.
   const searchOpen=parseSearchOpen(clean);if(searchOpen)return searchOpen;
+  {const w=parseWatch(clean);if(w)return w.type==='open'?parseIntent('open '+w.name):w;}
   const chromeSearch=parseChromeSearch(clean);if(chromeSearch)return chromeSearch;
   // “Let me type this” and “keep listening for my next instruction” control Talby itself.
   const control=sessionControl(clean);if(control==='typing')return {type:'help',topic:'typing'};if(control==='listen')return {type:'listen'};
