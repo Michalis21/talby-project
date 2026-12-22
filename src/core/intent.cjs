@@ -217,7 +217,7 @@ function parseTimerControl(s){
 const CORRECTION=/^(.{3,120}?)(?:,\s*|\s+)(?:no(?:,? no)?(?:,? wait)?|nope|sorry|i mean|i meant|actually|wait(?:,? no)?|scratch that|make (?:that|it)|or rather)[,.]?\s+(.{1,120})$/i;
 // A marker said between commas ("10, no, 15") or a spoken repair phrase is a deliberate correction;
 // only these may swap words, so "open Spotify no ads" never becomes "open ads".
-const DELIBERATE=/(?:,\s*(?:no|nope|sorry|wait)\b|\b(?:i mean|i meant|actually|scratch that|make (?:that|it)|or rather|no,? wait|wait,? no)\b)/i;
+const DELIBERATE=/(?:,\s*(?:no|nope|sorry|wait)\b|\bsorry,? (?:i meant?|make it)\b|\b(?:i mean|i meant|actually|scratch that|make (?:that|it)|or rather|no,? wait|wait,? no)\b)/i;
 const NUM_WORD='zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|ninety|half';
 const NUMBER=new RegExp(`(?:\\d+(?:[.:,]\\d+)?|\\b(?:${NUM_WORD})\\b)`,'i');
 const LAST_NUMBER=new RegExp(`(?:\\d+(?:[.:,]\\d+)?|\\b(?:${NUM_WORD})\\b)(?!.*(?:\\d|\\b(?:${NUM_WORD})\\b))`,'i');
@@ -228,8 +228,12 @@ const isSelfCorrected=intent=>!!intent&&typeof intent==='object'&&SELF_CORRECTED
 // "timer for 10 minutes, no, 15" keeps "minutes"; "timer for 10, no, 15 minutes" and
 // "remind me at 5, no, 6 to call Mom" replace from the old number on; "turn the volume up, no,
 // down" swaps the last word(s) but never the verb.
-function correctionTries(before,after,deliberate){
+function correctionTries(before,after,deliberate,earlier){
   const tries=[];const b=before.trim();
+  // A correction of the thing a request was about ("search for MrBeast, actually PewDiePie") swaps that phrase
+  // in the earlier words. It never turns the corrected words alone into a new request ("open PewDiePie").
+  if(deliberate&&earlier&&!NUMBER.test(after))for(const key of ['query','text','name','target']){const v=earlier[key];
+    if(typeof v==='string'&&v.length>=2&&b.toLowerCase().endsWith(v.toLowerCase())&&!v.includes(' and '))tries.push(b.slice(0,b.length-v.length)+after);}
   const last=LAST_NUMBER.exec(b);
   if(last&&NUMBER.test(after.split(/\s+/)[0])&&new RegExp(`^${NUMBER.source}`,'i').test(after)){
     const head=b.slice(0,last.index),tail=b.slice(last.index+last[0].length);
@@ -246,7 +250,7 @@ function correctionTries(before,after,deliberate){
 function corrected(raw){
   const text=raw.trim().replace(/[.!]+$/,'');const m=CORRECTION.exec(text);if(!m)return null;
   const before=m[1],after=m[2].replace(/^(?:(?:no|wait|sorry|actually|i mean|i meant)[,.]?\s+)+/i,'').trim(),earlier=parseIntentOnce(before);if(!earlier||earlier.type==='ai'||!after)return null;
-  for(const attempt of correctionTries(before,after,DELIBERATE.test(text))){let next;try{next=parseIntentOnce(attempt);}catch{continue;}if(next&&next.type!=='ai'&&next.type!=='clarify'){if(typeof next==='object')SELF_CORRECTED.add(next);return next;}}
+  for(const attempt of correctionTries(before,after,DELIBERATE.test(text),earlier)){let next;try{next=parseIntentOnce(attempt);}catch{continue;}if(next&&next.type!=='ai'&&next.type!=='clarify'){if(typeof next==='object')SELF_CORRECTED.add(next);return next;}}
   return null;
 }
 function parseIntent(raw){

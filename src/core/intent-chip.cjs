@@ -58,9 +58,13 @@ function chipFor(action){
     default:return null;
   }
 }
+// A clause still open at the end ("…, no", "…except", "…and then", "…όχι") may be about to change the request,
+// so the chip stays hidden until the next word arrives: a provisional intent is never shown on a correction marker.
+const OPEN_END=/(?:^|[\s,])(?:no|nope|wait|actually|sorry|instead|except|but|and|then|or|also|plus|not|don't|dont|rather|όχι|οχι|άκυρο|ακυρο|περίμενε|περιμενε|εκτός|εκτος|αλλά|αλλα|και|μετά|μετα)[\s,.…]*$/i;
 // Live words → chip. Two words at least, so "set" or "open" alone shows nothing.
 function liveChip(text){
   if(typeof text!=='string')return null;
+  if(OPEN_END.test(text.trim()))return null;
   const words=text.trim().split(/\s+/).filter(Boolean);
   if(words.length<2||text.length>280)return null;
   try{return chipFor(interpretRequest(text));}catch{return null;}
