@@ -137,8 +137,8 @@ test('deleting a file is never silent; muting a tab explains Chrome; "file named
   assert.equal(interpretRequest('move the file named taxes to documents').name,'taxes');
 });
 test('"check the box" clicks a checkbox; "type X in the first field" explains instead of typing the sentence',()=>{
-  assert.deepEqual(interpretRequest('check the box'),{type:'click',name:'checkbox'});
-  assert.deepEqual(interpretRequest('tick the second checkbox'),{type:'click',name:'checkbox',pick:2});
+  assert.deepEqual(interpretRequest('check the box'),{type:'click',name:'checkbox',want:'on'});
+  assert.deepEqual(interpretRequest('tick the second checkbox'),{type:'click',name:'checkbox',want:'on',pick:2});
   const r=interpretRequest('type my name in the first field');assert.equal(r.type,'clarify');assert.match(r.message,/Click the field first/);
   assert.equal(interpretRequest('type hello world').text,'hello world');
 });
@@ -451,9 +451,11 @@ test('every screen skill listed in the Commands dialog really routes to a Talby 
   for(const e of examples)assert.notEqual(r.previewRoute(e).route,'answer',e);
 });
 
-test('case changes and find-and-replace get a true how-to instead of a chat guess',()=>{
-  assert.equal(interpretRequest('capitalize that').type,'clarify');
-  const m=interpretRequest('replace hello with hi');
+test('case changes act on the selected text, and find-and-replace gets a true how-to instead of a chat guess',()=>{
+  assert.deepEqual(interpretRequest('capitalize that'),{type:'click',name:'the selection',how:'select',edit:'tidy',put:'title'});assert.equal(interpretRequest('make it uppercase').put,'upper');
+  // One word is now changed right where it stands (CAT-A602); the app's own tool is explained when asked for by name.
+  assert.deepEqual(interpretRequest('replace hello with hi'),{type:'click',name:'hello',how:'select',edit:'replace',put:'hi'});
+  const m=interpretRequest('find and replace hello with hi');
   assert.equal(m.type,'clarify');assert.match(m.message,/Ctrl\+H/);assert.match(m.message,/Type hello/);
 });
 

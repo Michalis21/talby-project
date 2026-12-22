@@ -137,6 +137,9 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
   // "Next window" is not a music command: Alt+Tab is never pressed for you, so name the app instead.
   if(/^(?:please )?(?:next|previous|other|switch|change)(?: the)? window$|^switch windows$|^alt tab$/i.test(text.trim().replace(/[.!?]+$/,'')))
     return {type:'clarify',message:'Which window? Say “Switch to Chrome” or “Switch to Notepad”. I never press Alt+Tab for you, so nothing jumps to the wrong place.',clarification:{kind:'command'}};
+  {const edit=require('./select-words.cjs').parseEditWords(text);if(edit)return validateAction(edit);}
+  {const picked=require('./select-words.cjs').parseSelectThen(text);if(picked)return {type:'plan',steps:picked.steps.map(validateAction)};}
+  {const field=require('./field-type.cjs').parseFieldType(text);if(field)return {type:'plan',steps:field.steps.map(validateAction)};}
   {const said=text.trim().replace(/[.!?]+$/,'').replace(/^(?:(?:hey |ok |okay )?talby[,:]?\s+)?(?:please |can you |could you )?/i,'').replace(/ (?:please|now)$/i,'');
     // Two things here can sleep, and one of them may hold unsaved work.
     if(/^(?:go to sleep|sleep|go to bed|take a nap)$/i.test(said))return {type:'clarify',message:'The PC or me? Say “Put the PC to sleep”, or “Stop listening” to turn my microphone off.',clarification:{kind:'command'}};
@@ -158,9 +161,9 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
   {const mm=/^(?:please )?remind me (?:to |about )(.+?) every (\d{1,3}|half an?|a few) ?(?:minutes?|mins?)$/i.exec(text.trim().replace(/[.!?]+$/,''))||/^(?:please )?(?:every|each) (\d{1,3}) ?(?:minutes?|mins?),? remind me (?:to |about )(.+)$/i.exec(text.trim().replace(/[.!?]+$/,''));
    if(mm)return {type:'clarify',message:'Repeating reminders ring every hour or more, between 08:00 and 22:00, so they never nag. Say “Remind me to '+(/^\d/.test(mm[1])?mm[2]:mm[1]).replace(/[“”"]/g,'').slice(0,60)+' every hour” for the closest, or “Set a timer for '+((/^\d/.test(mm[2])?mm[2]:/^\d/.test(mm[1])?mm[1]:'30'))+' minutes” for a single nudge.',clarification:{kind:'command'}};}
   {const tt=text.trim().replace(/[.!?]+$/,'');
-   if(/^(?:please )?(?:capitali[sz]e|uppercase|lowercase|title case|make (?:it|that|this) (?:upper ?case|lower ?case|capital))(?: (?:that|this|it|the (?:selection|selected text)))?$/i.test(tt))
-     return {type:'clarify',message:'I don’t change the case of text yet. In Word, select the text and press Shift+F3 to cycle upper, lower and title case. In most other apps, retype it, or say “Type …” with the capitals you want.',clarification:{kind:'command'}};
-   const rp=/^(?:please )?(?:find and )?replace (.{1,60}?) with (.{1,60})$/i.exec(tt);
+   {const m=/^(?:please )?(capitali[sz]e|uppercase|lowercase|title case|make (?:it|that|this) (?:upper ?case|lower ?case|capitals?))(?: (?:that|this|it|the (?:selection|selected text)))?$/i.exec(tt);
+    if(m)return validateAction({type:'click',name:'the selection',how:'select',edit:'tidy',put:/lower/i.test(m[1])?'lower':/^(?:cap|title)/i.test(m[1])?'title':'upper'});}
+   const rp=/^(?:please )?(?:find and )?replace (?:(?:all|every)(?: the)? )?(.{1,60}?) with (.{1,60})$/i.exec(tt);
    if(rp)return {type:'clarify',message:'Find and replace is Ctrl+H in Word, Notepad and most editors. Say “Press Ctrl+H”, then “Type '+rp[1]+'”, press Tab, and “Type '+rp[2]+'”. I stay out of the replace button so nothing is changed all at once.',clarification:{kind:'command'}};}
   {const about=require('./about-talby.cjs').parseAbout(text);
    if(about){let version='';try{version=require('../../package.json').version||'';}catch{}return {type:'clarify',message:require('./about-talby.cjs').aboutAnswer(about,{version}),clarification:{kind:'command'}};}}
@@ -231,6 +234,8 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
   // "Tell me when this says Done, then set a timer" is one watch with a follow-up, not a two-step plan.
   if(intent.type==='help'&&intent.topic==='screen-watch')return intent;
   const compound=inspectLocalPlan(text,intent);
+  // "Tick the terms and conditions box" is one box whose name has an "and" in it.
+  if(compound?.failedStep&&intent.type==='click'&&intent.want&&/(?:box|toggle|switch|option)[.!?]*$/i.test(text.trim()))return intent;
   // Shutting down, restarting or sleeping ends everything else, so it is only ever asked for on its own.
   if(compound?.steps?.some(step=>step.type==='power'))return blocked('power-in-plan','Ask for shut down, restart or sleep on its own, after the other steps. No steps ran.');
   if(compound?.steps)return {type:'plan',steps:compound.steps};

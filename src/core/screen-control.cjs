@@ -24,12 +24,49 @@ function spokenPick(text,count){
 const MARK='(?:highlight(?:s|ing)?|circles?|arrows?|rings?|pointers?|overlay)';
 const HIDE=new RegExp(`^(?:hide|clear|stop showing|turn off|get rid of) (?:the |that |this |your )?${MARK}$|^stop (?:highlighting|pointing|circling)(?: (?:it|that|this|things))?$|^(?:stop|end|quit|cancel) (?:guiding me|the guide|the tour|the walkthrough)$`);
 const LESSON=/^(?:show me how to|guide me through|walk me through|how do i) (?:sav(?:e|ing) (?:(?:it|this|that|a file|this file|the file) )?(?:as|to) (?:an? )?pdf|export(?:ing)? (?:(?:it|this|that|a file|this file|the file) )?(?:as|to) (?:an? )?pdf)$/;
+// "Tick remember me", "uncheck subscribe": the state to end in, so a box that is already right is left alone (CAT-A326).
+// "Check" and "turn on" mean many other things, so they need the word for the control.
+const NTH={first:1,second:2,third:3,fourth:4,fifth:5};
+const NOT_A_BOX=/^(?:it|that|this|these|those|them|all|everything|off\b.*|.*\b(?:mail|in|search|text|post|letter|chat|drop|dialog|lunch|light|lights|bluetooth|wi-?fi|airplane|dark|night|focus)(?: mode)?)$/;
+function parseTick(s){
+  const m=s.match(/^(tick|untick|uncheck|check|turn on|turn off|switch on|switch off|enable|disable)(?: the)?(?: (first|second|third|fourth|fifth))? (.{2,60}?)( (?:check ?box|tick ?box|toggle|box|switch|option))?$/);
+  if(!m||NOT_A_BOX.test(m[3])||/^(?:check ?box|tick ?box|box)$/.test(m[3]))return null;
+  const clear=/^(?:un)?tick$|^uncheck$/.test(m[1]),kind=(m[4]||'').trim();
+  if(!clear&&!(m[1]==='check'?/box$/:/^(?:check ?box|tick ?box|toggle)$/).test(kind))return null;
+  return {type:'click',name:m[3],want:/^un|off$|^disable$/.test(m[1])?'off':'on',...(m[2]?{pick:NTH[m[2]]}:{})};
+}
 function parseScreenControl(text){
   const s=String(text||'').toLowerCase().replace(/[’‘]/g,"'").replace(/[.!?]+$/,'').replace(/\s+/g,' ').trim()
     .replace(/^(?:hey |ok |okay )?(?:talby|tolby)[,!]?\s*/,'').replace(/^(?:please |can you |could you )/,'').replace(/ please$/,'');
   if(!s||s.length>120)return null;
   let m;
+  // A dialog is waiting: its answer alone is enough.
+  if(/^(?:don't|do not) save(?: (?:it|this|that|changes|the changes))?$/.test(s))return {type:'click',name:"don't save"};
+  if((m=s.match(/^(?:press|say|answer|choose) (yes|no|ok|okay)(?: (?:to|in|on) (?:it|this|that|the (?:dialog(?:ue)?(?: box)?|pop-?up|message|question)))?$/)))return {type:'click',name:m[1]==='okay'?'ok':m[1]};
+  if(/^(?:cancel|leave) (?:the|this|that) (?:dialog(?:ue)?(?: box)?|pop-?up)$/.test(s))return {type:'keys',combo:'escape',repeat:1};
+  if(/^what can i (?:click|press)(?: here| on)?$|^(?:what|which) (?:buttons|controls) (?:are there|are here|can i (?:click|press))$|^what are my (?:options|choices) here$/.test(s))return {type:'numbers',op:'show'};
+  if((m=s.match(/^(?:click|tap|press)(?: on)? in(?:side)? (?:the )?(.{2,40}?) (?:box|field|bar|text ?box)$|^(?:go to|jump to|focus(?: on)?|put (?:the|my) cursor in) (?:the )?(.{2,40}?) (?:search bar|box|field|text ?box)$/))&&!/^(?:drop|in|mail|chat|check|tick|text)$/.test(m[1]||m[2]))return {type:'click',name:m[1]||m[2]};
+  // "Go to the search box" arrives here as "open the search box".
+  if((m=s.match(/^open the (search|find|message|comment|reply|email|name|subject) (?:bar|box|field)$/)))return {type:'click',name:m[1]};
+  if((m=s.match(/^(?:open|expand|show|click|drop down) (?:the )?(.{2,40}?) (?:drop-?down|drop down|combo ?box)(?: (?:menu|list))?$/)))return {type:'click',name:m[1],part:'dropdown'};
+  {const seek=require('./scroll-until.cjs').parseScrollUntil(s);if(seek)return seek;}
+  if((m=s.match(/^which button (saves|sends|prints|exports|deletes|closes|shares) (?:this|it|that)$/)))return {type:'numbers',op:'find',query:m[1].replace(/s$/,'')};
+  if(/^(?:go to|open|focus|focus on|click|click in|select) (?:the )?address bar$/.test(s))return {type:'keys',combo:'ctrl+l',repeat:1};
+  if((m=s.match(/^(?:press |hit )?tab (?:(once|twice)|(\d{1,2}|[a-z]+) times)$/))){const n=m[1]?(m[1]==='once'?1:2):spokenNumber(m[2]);if(n&&n<=MAX_REPEAT)return {type:'keys',combo:'tab',repeat:n};}
+  // Small ways to scroll that people say without thinking.
+  if((m=s.match(/^scroll(?: (up|down))? (?:just )?(?:a (?:little|tiny|small)(?: bit)?|slightly|slowly|gently)(?: (up|down))?$/)))return {type:'keys',scroll:m[1]||m[2]||'down',repeat:1};
+  if((m=s.match(/^scroll(?: (up|down))? (?:fast|faster|quickly|a lot|way|far)(?: (up|down))?$/)))return {type:'keys',scroll:m[1]||m[2]||'down',repeat:10};
+  if(/^(?:go |scroll |take me )?(?:all the way )?back (?:up )?to the top(?: of (?:the|this) page)?$|^(?:open|switch to|focus) (?:the )?top$/.test(s))return {type:'keys',combo:'ctrl+home',repeat:1};
+  if((m=s.match(/^open the (second|third|fourth|fifth|last) (?:search )?(?:result|link)(?: for me)?$/))&&m[1]!=='last')return {type:'click',name:'link',pick:NTH[m[1]]};
+  if(/^(?:reject|refuse|decline|deny) (?:all |the |all the )?cookies$/.test(s))return {type:'click',name:'reject all'};
+  if((m=s.match(/^find (?:the )?(?:words? |text |phrase )?(.{2,60}?) (?:on|in) (?:this|the) (?:page|document|file)$/))&&!/^(?:price|email|address|phone|date|total|answer|number|link)\b/.test(m[1]))return {type:'plan',steps:[{type:'keys',combo:'ctrl+f',repeat:1},{type:'keys',text:m[1],repeat:1},{type:'keys',combo:'enter',repeat:1}]};
+  if(/^(?:go to |open )?(?:the )?next match$/.test(s))return {type:'keys',combo:'f3',repeat:1};
   if(HIDE.test(s))return {type:'numbers',op:'hide'};
+  {const move=require('./caret-move.cjs').parseCaretMove(s);if(move)return move;}
+  {const tidy=require('./tidy-lines.cjs').parseTidy(s);if(tidy)return tidy;}
+  {const words=require('./point-words.cjs').parsePointWords(s)||require('./point-things.cjs').parsePointThings(s)||require('./select-words.cjs').parseSelectWords(s);if(words)return words;}
+  {const tick=parseTick(s)||require('./pointer-click.cjs').parsePointerClick(s);if(tick)return tick;}
+  if(/^(?:save|export|download) (?:(?:it|this|that|this page|the page) )?(?:as|to) (?:an? )?pdf$/.test(s))return {type:'browser-capture',mode:'pdf'};
   if((m=s.match(/^(?:click|tap|press)(?: on)? (number )?([a-z0-9 -]{1,14})$/))){
     // "Press seven" may mean the key, so a bare number needs "click" or "tap".
     const n=spokenNumber(m[2]);if(n&&(m[1]||!s.startsWith('press')))return {type:'numbers',op:'click',number:n};
@@ -72,4 +109,10 @@ function parseScreenControl(text){
   if((m=s.match(/^drag (?:this|the) window to the (left|right|center|middle)(?: side)?$/)))return {type:'desktop-position',index:'current',position:m[1]==='middle'?'center':m[1]};
   return null;
 }
-module.exports={parseScreenControl,spokenNumber,spokenPick};
+function tickReply(r,want,app){
+  const box=r.kind==='CheckBox',done=box?(want==='on'?'ticked':'unticked'):(want==='on'?'switched on':'switched off');
+  if(r.unchanged)return {message:`“${r.clicked}” was already ${done} in ${app}, so I left it.`,kind:'window',evidence:{state:'unchanged',method:'uia-read'}};
+  if(!r.verified)return {message:`I pressed “${r.clicked}” in ${app}, but it still isn’t ${done}. The app may be waiting for something else first.`,kind:'window',evidence:{state:'handoff',method:'uia-invoke'}};
+  return {message:`${done[0].toUpperCase()+done.slice(1)} “${r.clicked}” in ${app}.`,kind:'window',evidence:{state:'verified',method:'uia-read-back'}};
+}
+module.exports={parseScreenControl,tickReply,spokenNumber,spokenPick};

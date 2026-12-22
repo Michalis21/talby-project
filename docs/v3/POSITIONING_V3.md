@@ -6,7 +6,7 @@
 
 | Segment | Why they switch or choose Talby | Strength of reason |
 |---|---|---|
-| **Windows users** (most PCs; students, office workers, gamers) | Skydive is macOS only; Windows "soon" with no date | Strongest, today |
+| **Windows users** (most PCs; students, office workers, gamers) | Skydive has been on Windows since 18 Dec 2026, but needs a paid ChatGPT plan, is metered and streams the desktop to the cloud | Price, privacy and offline use; no longer the platform |
 | **People in the EU, UK and Switzerland** | Skydive is not offered to Pro users there yet | Strong until OpenAI ships |
 | **Anyone not paying US$100+/month** | Skydive needs Pro (US$100/month, about 5 h/week); Talby's Free tier has no meter | Strong and durable |
 | **Privacy-minded users and workplaces** | Skydive streams the whole desktop to the cloud; Talby reads only windows you connect, on the PC | Durable |
@@ -48,7 +48,7 @@ For Windows users who want to run their PC by voice, Talby is the assistant that
 
 ## 5. Short-form video concepts (15–30 s, real screen recordings only)
 
-1. **"Same ask, two bills."** Split screen: a price tag "US$100/month, Mac only" (cited on screen) versus Talby on a Windows laptop doing "Open Spotify, play focus music, timer 25 minutes". End card: "Free on Windows."
+1. **"Same ask, two bills."** Split screen: a price tag "US$100/month, metered" (cited on screen) versus Talby on a Windows laptop doing "Open Spotify, play focus music, timer 25 minutes". End card: "Free on Windows."
 2. **"Airplane mode."** Wi-Fi off on camera, then "Hey Talby, what's 18% of 240", "dark mode on", "remind me at 5". Caption: "No internet. Still works."
 3. **"What did I miss?"** Morning coffee, one question, Tolby lists the clash at 15:30 and the meeting without a reminder; "Tolby, do them". Caption: "It noticed before you did."
 4. **"It checked."** "Click Save" in an app; Talby replies "What changed: New window 'Save as'." Caption: "Other agents click. Talby checks."

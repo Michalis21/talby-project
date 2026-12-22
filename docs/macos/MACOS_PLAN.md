@@ -1,7 +1,7 @@
 # Talby on macOS: plan and status
 
 Goal: a Mac version with the same effortless feel, so Talby can also be benchmarked next to
-Skydive (which is macOS only today). Windows stays the primary, fully verified build.
+Skydive (on macOS and, since 18 December 2026, Windows). Windows stays the primary, fully verified build.
 
 ## Order of work
 1. Platform layer (`src/core/platform.cjs`): one capability map; Windows-only features report

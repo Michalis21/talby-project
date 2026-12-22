@@ -2,6 +2,8 @@
 
 Researched 15 December 2026, one day after launch. Skydive is real and verified from OpenAI's own pages. Almost every performance figure below is a vendor claim; no independent benchmark exists yet. Nothing here was tested hands-on: Skydive runs only on macOS and needs a ChatGPT Pro plan (US$100 a month and up), and this project has neither.
 
+**Update, 22 December 2026 [V]:** Skydive has been on **Windows** since 18 December, in the ChatGPT desktop app ([OpenAI](https://openai.com/index/meet-skydive/), [Help Center](https://help.openai.com/en/articles/20001745-using-skydive-on-mac-and-windows)). During a holiday promotion, ChatGPT Plus users outside the EEA, UK and Switzerland, and Business Standard seats everywhere, can try it free for up to 60 minutes a week at Default speed, until 2 January 2027, 10:00 PT. "Talby has Windows, Skydive does not" is no longer true and must not be claimed anywhere.
+
 Labels: **[V]** verified from a primary source (OpenAI's page or official account), **[R]** reported by press or named early testers, **[H]** our hypothesis.
 
 ## 1. What it is
@@ -12,19 +14,19 @@ Labels: **[V]** verified from a primary source (OpenAI's page or official accoun
 - **[V]** Safety: a real-time monitor checks what it is about to say or do and can block it. It pauses for a few seconds for review before some actions, such as sending a message or permanently deleting files. **[R]** The monitor is a two-stage system: a probe on the model's activations, then a reasoning reviewer for flagged cases ([TechCrunch](https://techcrunch.com/2026/12/14/openais-skydive-offers-high-speed-voice-controlled-computer-use/)).
 - **[V]** Privacy: screen video, images and microphone audio are "never stored or retained". A transcript, a text summary of the screen and an action record may be kept if safety checks flag a concern. Everything is processed in OpenAI's cloud.
 
-## 2. Availability and price (verified 15 Dec)
+## 2. Availability and price (verified 22 Dec)
 
 | | Skydive |
 |---|---|
-| Platform | ChatGPT desktop app for **macOS only** (macOS 26 minimum per a user report). Windows "soon", no date. No Linux. |
-| Who can use it | Pro users outside the EEA, UK and Switzerland; Business Premium users everywhere. **Free, Go and Plus users: no.** |
+| Platform | ChatGPT desktop app for **macOS 26 or later** (since 14 Dec) and **Windows** (since 18 Dec). No Linux version is mentioned. |
+| Who can use it | Pro users outside the EEA, UK and Switzerland; Business Premium users everywhere. Plus (outside those regions) and Business Standard seats: 60 minutes a week, free, until 2 January 2027 only. Free and Go: not listed. |
 | Price | Pro 100 (US$100/mo), Pro 200, Pro 500 (US$500/mo). Fastest speed only on Pro 500. |
 | Weekly time (if the whole allowance goes to Skydive) | Pro 100: 5 h · Pro 200: 10 h · Pro 500: 25 h (2.7 h at Fastest) · Business Premium: 5 h |
 | Metering | Shares the ChatGPT and Codex allowance. **Idle listening also uses it.** |
 
 Sources: [Meet Skydive](https://openai.com/index/meet-skydive/), [OpenAI on X (regions)](https://x.com/OpenAI/status/2132557299093017008), [Engadget](https://www.engadget.com/2345641/chatgpt-can-now-use-your-computer-while-you-tell-it-what-to-do/), [MacRumors on Pro tiers](https://www.macrumors.com/2026/04/09/openai-pro-subscription-tiers/).
 
-**Implication for Talby (the biggest one):** today, a Windows user in Greece, the EU or the UK cannot buy Skydive at any price, and everyone else pays at least US$1,200 a year for about 5 hours a week. Talby runs on Windows 10 and 11, in every region, free, with no time meter.
+**Implication for Talby (the biggest one):** the platform gap closed on 18 December; the region and price gaps have not. A Windows user in Greece, the EU or the UK can use Skydive only through a ChatGPT Business seat, and Pro users elsewhere pay at least US$1,200 a year for about 5 hours a week. Talby runs on Windows 10 and 11, in every region, free, with no time meter.
 
 ## 3. Claimed performance
 
@@ -49,7 +51,7 @@ Weaknesses reported **[R]**:
 
 ## 5. Unresolved questions
 
-- Real task success rate (no published OSWorld score). Windows date. EU/UK date. Whether memory or personalization applies to Skydive (the page says nothing). Behaviour on prompt injection from on-screen text. Price of the Fastest tier beyond "more cost".
+- Real task success rate (no published OSWorld score). EU/UK date for Pro. Whether memory or personalization applies to Skydive (the page says nothing). Behaviour on prompt injection from on-screen text. Price of the Fastest tier beyond "more cost".
 
 ## 6. Where Talby should and should not compete
 
@@ -59,7 +61,7 @@ Weaknesses reported **[R]**:
 
 | Skydive constraint | Talby's credible answer | Evidence today |
 |---|---|---|
-| Mac only; Windows "soon" | Native Windows 10/11 product, Windows UI Automation | Windows CI on every push; native helpers |
+| On Windows since 18 Dec, so Windows alone is no advantage | Exact results read back from Windows itself: ticked boxes, the exact words selected, before any edit | Windows CI on every push; native helpers |
 | Not sold in EU/UK/CH to Pro users | Available everywhere, English-first | No region gate in the app |
 | US$100+/month, 5 h/week, idle listening metered | Free, unmetered for everything on-device | No meter on local actions |
 | Whole screen streamed to the cloud | Reads only windows you connect; on-device by default; Local-only mode sends nothing | CORE-005 "0 leaks" test |
