@@ -419,6 +419,16 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-siz
 .dl-state.ok i { background: var(--lagoon); box-shadow: 0 0 0 3px var(--lagoon-soft); }
 .dl-card h2 { font-size: clamp(1.6rem, 2.6vw, 2.1rem); }
 .dl-card .btn { width: 100%; margin-top: var(--s5); }
+.dl-next { margin-top: var(--s4); padding: var(--s4) var(--s5); border-radius: var(--r-md); background: var(--lagoon-soft); color: var(--ink); animation: dl-next .36s cubic-bezier(.2, .8, .2, 1); }
+.dl-next p { margin: 0; } .dl-next p + p { margin-top: 8px; color: var(--text-2); }
+.dl-next .dl-file { overflow-wrap: anywhere; font-weight: 600; }
+@keyframes dl-next { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .dl-next { animation: none; } }
+.dl-card .btn svg { fill: currentColor; }
+.dl-facts { margin-top: var(--s4); border-top: 1px solid var(--line); }
+.dl-facts summary { padding: 14px 0; min-height: 24px; cursor: pointer; font-weight: 600; }
+.steps-v.steps-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: var(--s5); }
+@media (max-width: 860px) { .steps-v.steps-3 { grid-template-columns: 1fr; } }
 .dl-card .after { margin: var(--s4) 0 0; color: var(--muted); font-size: .9rem; text-align: center; }
 .specs { display: grid; grid-template-columns: max-content 1fr; gap: 0; margin: var(--s5) 0 0; font-size: .95rem; }
 .specs dt, .specs dd { padding: 10px 0; border-top: 1px solid var(--line); margin: 0; }

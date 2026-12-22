@@ -1,4 +1,5 @@
 'use strict';
+const {clockTime}=require('./clock.cjs');
 const {rx}=require('./rx.cjs');
 // Lost and found (authentic Talby, innovation 5): "What was the file I had open an hour ago?"
 // Two real sources, both already on this PC and read only when asked:
@@ -84,7 +85,7 @@ function talbyActions(chats){
   return out.sort((a,b)=>b.time-a.time);
 }
 
-function clock(ms){const d=new Date(ms);return `${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`;}
+function clock(ms){return clockTime(ms).replace(/^0(?=\d:)/,'');}
 
 function lostFound({chats=[],recent=[],now=Date.now(),when='recently',what='any',platform=process.platform}={}){
   const win=windowFor(when,now),inWin=x=>x.time>=win.from&&x.time<=win.to;

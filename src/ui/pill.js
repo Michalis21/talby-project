@@ -219,6 +219,7 @@ function shapeOf(state){
   return JSON.stringify([state.active,state.state,state.message,state.requestPending,state.activity,voice.phase,voice.preview?.id||null,voice.notice||null,voice.queued,!!voice.live,state.interaction,state.mic?.state,state.mic?.message,state.settings,state.messages?.length,last?.id,last?.status,last?.revision,state.timers?.length,state.plan?.state,state.desktop?.focusRequest?.id||null,state.dictation?.active]);
 }
 function onState(state){
+  TalbyClock.follow(state?.clock);
   const shape=shapeOf(state);
   if(currentState&&currentView?.live&&state.voice?.live&&shape===lastShape&&!document.hidden){
     currentState=state;live.update(state.voice.live);window.TalbyMotion?.observe?.(state,'listening');scheduleSize();return;

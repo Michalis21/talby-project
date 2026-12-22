@@ -11,19 +11,22 @@ const KINDS=Object.freeze({wifi:'WiFi',bluetooth:'Bluetooth'});
 const STATES=Object.freeze({on:'On',off:'Off'});
 const POWERSHELL=()=>path.join(process.env.SystemRoot||'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe');
 
+// 'read' only looks: it asks for no access and changes nothing.
 function radioScript(kind,state){
-  if(!Object.hasOwn(KINDS,kind)||!Object.hasOwn(STATES,state))throw new Error('Unsupported radio request.');
+  const read=state==='read';
+  if(!Object.hasOwn(KINDS,kind)||!read&&!Object.hasOwn(STATES,state))throw new Error('Unsupported radio request.');
   return String.raw`$ErrorActionPreference='Stop'
 [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
 $null=[Windows.Devices.Radios.Radio,Windows.System.Devices,ContentType=WindowsRuntime]
 $asTask=([System.WindowsRuntimeSystemExtensions].GetMethods()|Where-Object{$_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation` + '`' + String.raw`1'})[0]
 function Await($op,[Type]$type){$t=$asTask.MakeGenericMethod($type).Invoke($null,@($op));$null=$t.Wait(-1);$t.Result}
-$access=Await ([Windows.Devices.Radios.Radio]::RequestAccessAsync()) ([Windows.Devices.Radios.RadioAccessStatus])
+${read?`$access='Allowed'`:`$access=Await ([Windows.Devices.Radios.Radio]::RequestAccessAsync()) ([Windows.Devices.Radios.RadioAccessStatus])`}
 $radios=Await ([Windows.Devices.Radios.Radio]::GetRadiosAsync()) ([System.Collections.Generic.IReadOnlyList[Windows.Devices.Radios.Radio]])
 $radio=$radios|Where-Object{$_.Kind -eq '${KINDS[kind]}'}|Select-Object -First 1
 if($null -eq $radio){[Console]::Out.Write((ConvertTo-Json @{found=$false} -Compress));exit 0}
-$before=[string]$radio.State
+$before=[string]$radio.State${read?`
+[Console]::Out.Write((ConvertTo-Json @{found=$true;access=$access;before=$before;state=$before} -Compress));exit 0`:''}
 if([string]$access -ne 'Allowed'){[Console]::Out.Write((ConvertTo-Json @{found=$true;access=[string]$access;before=$before;state=$before} -Compress));exit 0}
 $result=[string](Await ($radio.SetStateAsync('${STATES[state]}')) ([Windows.Devices.Radios.RadioAccessStatus]))
 $deadline=(Get-Date).AddSeconds(3)

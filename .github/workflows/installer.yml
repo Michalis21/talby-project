@@ -84,6 +84,11 @@ jobs:
         # CI builds only. On a push to main electron-builder would otherwise try to publish a
         # GitHub release and fail without a token; releases are made on purpose, not by CI.
         run: npm run dist:installer -- --publish never
+      - name: Open the installer like a person and let Talby open itself
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem release -Filter 'Talby-Setup-*.exe' | Select-Object -First 1
+          node scripts/installer-opens-check.cjs $setup.FullName "$env:RUNNER_TEMP\talby-open" "$env:RUNNER_TEMP\installer-opens.json"
       - name: Install, use and uninstall on this clean account
         shell: pwsh
         run: |
@@ -126,4 +131,5 @@ jobs:
             release/Talby-Setup-1*.exe
             release/SHA256SUMS.txt
             ${{ runner.temp }}/installed-check.json
+            ${{ runner.temp }}/installer-opens.json
             ${{ runner.temp }}/update-check.json

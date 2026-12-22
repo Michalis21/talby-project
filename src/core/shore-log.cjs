@@ -1,4 +1,5 @@
 'use strict';
+const {clockTime}=require('./clock.cjs');
 // The shore log: Tolby's activity view. Dots have an "Activity View" to follow what they did between chats; Tolby's is a
 // short, plain list kept on this PC: what it noticed, what it ran for you, what you told it, each with when and why.
 // At most 60 lines of at most 160 characters; no file contents, no screen words, nothing sent anywhere.
@@ -19,7 +20,7 @@ const two=n=>String(n).padStart(2,'0');
 function render(list,{now=Date.now(),name='Tolby',limit=12}={}){
   const cur=clean(list);if(!cur.length)return `${name}’s log is empty. When ${name} notices something, runs a routine or follows a rule, it shows up here with the reason.`;
   const day=d=>new Date(d).toDateString(),today=day(now);
-  const lines=cur.slice(0,limit).map(e=>{const d=new Date(e.at),when=(day(e.at)===today?'':d.toLocaleDateString('en-GB',{weekday:'short'})+' ')+two(d.getHours())+':'+two(d.getMinutes());return `${when}  ${ICON[e.kind]} ${e.text}${e.why?`\n         why: ${e.why}`:''}`;});
+  const lines=cur.slice(0,limit).map(e=>{const d=new Date(e.at),when=(day(e.at)===today?'':d.toLocaleDateString('en-GB',{weekday:'short'})+' ')+clockTime(d);return `${when}  ${ICON[e.kind]} ${e.text}${e.why?`\n         why: ${e.why}`:''}`;});
   return `${name}’s log (newest first):\n${lines.join('\n')}${cur.length>limit?`\n…and ${cur.length-limit} older.`:''}\nSay “Clear Tolby’s log” to erase it.`;
 }
 function parse(text){

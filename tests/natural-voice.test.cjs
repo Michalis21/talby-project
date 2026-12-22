@@ -75,11 +75,11 @@ test('choosing it downloads once, then switches; the Windows voice stays one sen
   const ask=text=>runSpeech(parseSpeechCommand(text),{engine,settings:saved,save,lastAnswer:'Hello'});
   assert.match((await ask('Use a natural voice')).message,/129 MB, once/);assert.match((await ask('Use a natural voice')).message,/still downloading/);assert.equal(saved.speechVoice,'');
   own=VOICES.map(v=>({...v,lang:'en-US',natural:true,default:false}));
-  await ask('Use a natural voice');assert.equal(saved.speechVoice,'Coral');
-  await ask('Use a male voice');assert.equal(saved.speechVoice,'Finn');await ask('Change your voice');assert.equal(saved.speechVoice,'Reef');
+  await ask('Use a natural voice');assert.equal(saved.speechVoice,'Finn');
+  await ask('Use a female voice');assert.equal(saved.speechVoice,'Coral');await ask('Change your voice');assert.equal(saved.speechVoice,'Marina');
   await ask('Use the Windows voice');assert.equal(saved.speechVoice,'Microsoft Zira');
   assert.equal(pickVoice(await engine.voices(),{lang:'en',preferred:''}).name,'Microsoft Zira','installing it alone never changes the voice');
-  assert.equal(genderOf(own[2]),'male');assert.equal(voiceNamed('Microsoft Zira'),null);
+  assert.equal(genderOf(own[0]),'male');assert.equal(voiceNamed('Microsoft Zira'),null);
 });
 
 test('the download is pinned, ships with the app, and its licence is on record',()=>{

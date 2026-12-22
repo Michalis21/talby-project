@@ -1,4 +1,5 @@
 'use strict';
+const {clockTime}=require('./clock.cjs');
 const {rx}=require('./rx.cjs');
 // "Find the website I visited last week about AI": Talby searches the person's own Chrome,
 // Edge and Brave history on this PC. The history files are copied to a private temp file
@@ -111,7 +112,7 @@ function decodeURIComponentSafe(s){try{return decodeURIComponent(s);}catch{retur
 function ago(at,now=Date.now()){
   const d=new Date(at),today=new Date(now);today.setHours(0,0,0,0);
   const days=Math.floor((today.getTime()-new Date(d).setHours(0,0,0,0))/86400000);
-  const time=d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+  const time=clockTime(d);
   if(days<=0)return `today ${time}`;if(days===1)return `yesterday ${time}`;
   if(days<7)return d.toLocaleDateString('en-GB',{weekday:'long'});
   return d.toLocaleDateString('en-GB',{day:'numeric',month:'short'});

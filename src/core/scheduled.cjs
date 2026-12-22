@@ -1,4 +1,5 @@
 'use strict';
+const {clockTime}=require('./clock.cjs');
 // Scheduled requests and page watches.
 // "Every Monday at 9, give me my briefing" runs that request on a schedule, but only for
 // requests that change nothing (briefings, weather, task lists, plans and questions), so a
@@ -74,8 +75,8 @@ function validateScheduleStep(step){
     return {type:'schedule',op:'watch',url:u.href,interval:step.interval,...(w?{when:isMention?{op:'mentions',text:w.text.trim()}:{op:w.op,value:w.value}}:{})};}
   if(step.op==='watch-topic'&&keys.every(k=>['op','topic','interval'].includes(k))&&topics.validTopic(step.topic)&&['hourly','daily'].includes(step.interval))return {type:'schedule',op:'watch-topic',topic:step.topic.trim(),interval:step.interval};
   if(step.op==='watch-folder'&&keys.length===2&&FOLDERS.includes(step.folder))return {type:'schedule',op:'watch-folder',folder:step.folder};
-  if(step.op==='add'&&keys.every(k=>['op','text','rule'].includes(k))&&typeof step.text==='string'&&step.text.trim()&&step.text.length<=LIMITS.text&&step.rule&&/^\d{2}:\d{2}$/.test(step.rule.time||'')&&['daily','weekdays','weekly'].includes(step.rule.freq)&&(step.rule.freq!=='weekly'||Number.isInteger(step.rule.weekday)&&step.rule.weekday>=0&&step.rule.weekday<=6))
-    return {type:'schedule',op:'add',text:step.text.trim(),rule:{freq:step.rule.freq,time:step.rule.time,...(step.rule.freq==='weekly'?{weekday:step.rule.weekday}:{})}};
+  if(step.op==='add'&&keys.every(k=>['op','text','rule','match'].includes(k))&&(step.match===undefined||step.match==='same days')&&typeof step.text==='string'&&step.text.trim()&&step.text.length<=LIMITS.text&&step.rule&&/^\d{2}:\d{2}$/.test(step.rule.time||'')&&['daily','weekdays','weekly'].includes(step.rule.freq)&&(step.rule.freq!=='weekly'||Number.isInteger(step.rule.weekday)&&step.rule.weekday>=0&&step.rule.weekday<=6))
+    return {type:'schedule',op:'add',text:step.text.trim(),rule:{freq:step.rule.freq,time:step.rule.time,...(step.rule.freq==='weekly'?{weekday:step.rule.weekday}:{})},...(step.match?{match:step.match}:{})};
   throw new Error('Invalid scheduled request.');
 }
 function cleanSchedules(list){return (Array.isArray(list)?list:[]).filter(x=>{try{if(!x||typeof x.id!=='string'||!Number.isFinite(x.next))return false;return x.kind==='topic'?!!validateScheduleStep({type:'schedule',op:'watch-topic',topic:x.topic,interval:x.interval}):x.kind==='folder'?FOLDERS.includes(x.folder):x.kind==='watch'?!!validateScheduleStep({type:'schedule',op:'watch',url:x.url,interval:x.interval,...(x.when?{when:x.when}:{})}):!!validateScheduleStep({type:'schedule',op:'add',text:x.text,rule:x.rule});}catch{return false;}}).slice(-(LIMITS.schedules+LIMITS.watches+topics.LIMITS.topics));}
@@ -116,7 +117,7 @@ function runSchedule(action,{schedules,now=new Date()}){
   }
   if(list.filter(x=>x.kind!=='watch'&&x.kind!=='topic').length>=LIMITS.schedules)throw Object.assign(new Error('You have 30 scheduled requests. Stop one first.'),{notStarted:true});
   const next=nextOccurrence(a.rule,now);const item={id:crypto.randomUUID(),kind:'request',text:a.text,rule:a.rule,next,createdAt:now.getTime()};list.push(item);
-  return {schedules:list,message:`Scheduled: “${a.text}” ${describeRule(a.rule)}. The first run is ${new Date(next).toLocaleString('en-GB',{weekday:'long',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})}. Talby needs to be running, and it only runs requests that change nothing.`};
+  return {schedules:list,message:`Scheduled: “${a.text}” ${describeRule(a.rule)}. The first run is ${clockTime(next,{weekday:'long',day:'numeric',month:'short'})}. Talby needs to be running, and it only runs requests that change nothing.`};
 }
 // Clock tick: returns due items and the list with their next times.
 function dueSchedules(schedules,now=new Date()){

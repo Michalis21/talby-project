@@ -74,6 +74,9 @@ const RULES=[
   [/^(?:what time (?:did i set|is) (?:the|my) (?:alarm|timer)(?: (?:for|set for|at))?|when (?:is|does) (?:the|my) (?:alarm|timer)(?: (?:set for|go off|ring|end))?|how long did i (?:say|set (?:the timer|it) for))$/i,'what are my timers'],
   [/^copy (?:that answer|your reply|that reply|the last (?:thing you said|answer|reply)|what you (?:just )?said)$/i,'copy your last answer'],
   [/^(?:find|show me) (?:the |my )?(photo|picture)s? (?:from|i took) (yesterday|today)$/i,'find $1s from $2'],
+  // The file that just arrived.
+  [/^(?:where (?:did|has) (?:the |my )?(?:last )?(?:download|file i (?:just )?downloaded)(?: go(?:ne)?)?|where(?:'s| is) (?:the |my )?(?:last |latest )?(?:download|file i (?:just )?downloaded)|(?:show|find)(?: me)? (?:the |my )?(?:last|latest|newest|most recent) (?:download|(?:file|thing) i (?:just )?downloaded)|what did i (?:just )?download last|what(?:'s| is| was) (?:the |my )?(?:last|latest) (?:download|(?:file|thing) i downloaded))$/i,'show the latest file in downloads'],
+  [/^(?:open|show(?: me)?) (?:the )?(?:folder (?:with|of)|folder for) (?:all )?(?:the |my )?(screenshots|downloads|documents|pictures|photos|music|videos)(?: in it)?$/i,(all,name)=>'open my '+name.toLowerCase().replace('photos','pictures')+' folder'],
   // Small questions asked a shorter way.
   [/^what(?:'s| is| will be)? (?:the )?(?:date|day)(?: of the week)?(?: is it| will it be)? (?:in )?((?:\d{1,4}|an?|one|two|three|four|five|six|seven|eight|nine|ten|twelve) (?:days?|weeks?|months?|years?))(?: from (?:now|today))?$/i,'$1 from today'],
   [/^(?:call )?(?:it )?heads or tails$/i,'flip a coin'],[/^(?:give me |pick |choose |say )?(?:a )?random number$/i,'pick a number between 1 and 100'],

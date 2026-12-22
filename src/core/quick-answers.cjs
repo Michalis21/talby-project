@@ -1,4 +1,5 @@
 'use strict';
+const {clockTime}=require('./clock.cjs');
 const {rx}=require('./rx.cjs');
 const {dateFormat,numberFormat}=require('./intl-cache.cjs');
 // Deterministic everyday answers that never need a language model: percentages,
@@ -201,7 +202,7 @@ function dates(s,greek,now){
       if(!ap&&!m[5]&&h>=1&&h<=12){const am=new Date(now);am.setHours(h,0,0,0);if(am<=now&&h<12)h+=12;}}
     const t=new Date(now);t.setHours(0,0,0,0);t.setMinutes(h*60+mi);if(t<=now)t.setDate(t.getDate()+1);
     const total=Math.round((t-now)/60000),hh=Math.floor(total/60),mm=total%60;const unit=m[1]||m[2]||'';
-    const label=m[3]==='midnight'?'midnight':m[3]==='noon'||m[3]==='midday'?'noon':t.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
+    const label=m[3]==='midnight'?'midnight':m[3]==='noon'||m[3]==='midday'?'noon':clockTime(t);
     const span=/min/.test(unit)?`${total} ${total===1?'minute':'minutes'}`:/hour/.test(unit)&&mm===0?`${hh} ${hh===1?'hour':'hours'}`:[hh&&`${hh} ${hh===1?'hour':'hours'}`,mm&&`${mm} ${mm===1?'minute':'minutes'}`].filter(Boolean).join(' and ')||'Less than a minute';
     return answer(`${span[0].toUpperCase()+span.slice(1)} until ${label}.`);
   }
@@ -230,7 +231,7 @@ function dates(s,greek,now){
 
 // ---- World clock ----------------------------------------------------------
 const {CITIES}=require('./world-cities.cjs'),{worldTime}=require('./world-time.cjs');
-function clockText(now,zone,greek){return dateFormat(greek?'el-GR':'en-GB',{hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:zone}).format(now);}
+function clockText(now,zone,greek){return clockTime(now,{timeZone:zone},greek?'el-GR':'en-GB');}
 function inWords(s){const said=require('./small-sums.cjs').smallSum(s);return said?answer(said):null;}
 function between(s,now,localZone){const said=worldTime(s,{now,localZone});return said?answer(said):null;}
 function dayDiff(now,zone,localZone){const f=z=>dateFormat('en-CA',{timeZone:z}).format(now);const a=f(zone),b=f(localZone);return a===b?0:a>b?1:-1;}

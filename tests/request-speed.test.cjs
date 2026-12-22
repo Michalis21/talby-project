@@ -21,3 +21,11 @@ test('the same request always gives the same answer',()=>{
   for(const t of ['Set a timer for 5 minutes','Is there an error on my screen?','switch to Chrome','add up the numbers on my screen'])
     assert.deepEqual(interpretRequest(t,{messages:[],now:1e12}),interpretRequest(t,{messages:[],now:1e12}),t);
 });
+
+test('a real word is not a typo of a command, and common slips still are (CAT-A387)',()=>{
+  const {fixTypos:fix}=require('../src/core/typo-fix.cjs'),{interpretRequest:ask}=require('../src/core/request-routing.cjs');
+  for(const text of ['quiet until three','plan my evening','make a list','power nap ideas','found my keys','taste this'])assert.equal(fix(text),null,text);
+  assert.equal(ask('Quiet for 2 hours').topic,'tolby-quiet','never “quit for 2 hours”');
+  assert.deepEqual(ask('quite spotify').op,'close');assert.equal(ask('lunch spotify').target,'spotify');assert.equal(ask('look my computer').control,'lock');
+  assert.equal(ask('opne chrome').target,'chrome');
+});

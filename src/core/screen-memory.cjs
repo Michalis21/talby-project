@@ -1,4 +1,5 @@
 'use strict';
+const {clockTime}=require('./clock.cjs');
 const {rx}=require('./rx.cjs');
 // Screen memory: opt-in, on this PC only. While it is on, Talby reads the words in the window you are using
 // every minute or so with the OCR built into Windows, keeps only those words (the picture is deleted right
@@ -103,7 +104,7 @@ function validateScreenMemoryStep(step){
   if(step.op==='find'){only('op','query');if(typeof step.query!=='string'||!step.query.trim()||step.query.length>LIMITS.query||/[\x00-\x1f]/.test(step.query))throw new Error('Say what to look for, up to 100 characters.');return {type:'screen-memory',op:'find',query:step.query.trim()};}
   throw new Error('Choose what to do with screen memory.');
 }
-const clock=at=>new Date(at).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+const clock=at=>clockTime(at);
 const ago=(ms)=>{const m=Math.round(ms/60000);return m<1?'just now':m<60?`${m} min ago`:`${Math.round(m/60)} h ago`;};
 function runScreenMemory(step,{memory,now=Date.now}){
   const a=validateScreenMemoryStep(step),ev=(state)=>({state,method:'local-state'});
