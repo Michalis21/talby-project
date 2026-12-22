@@ -294,6 +294,8 @@ const LEAD_IN=/^\s*(?:(?:(?:hey |ok |okay )?talby[,:]?\s+)?(?:(?:u+m+|u+h+|uhm+|
 const TAIL=/(?:,?\s+(?:for me|thanks|thank you|please))+\s*([.?!]*)$/i;
 // “now” often means something (“open now”, “join now”), so it is dropped only when nothing else fits.
 const NOW=/,?\s+now\s*([.?!]*)$/i;
+// Commands that take no name: a trailing “now” was never part of one.
+const NAMELESS=new Set(['numbers','help','system','style-save']);
 // Here the last words are part of what is wanted: typed, searched, played or saved exactly as said.
 const KEEPS_WORDS=/^(?:(?:please|can you|could you|would you) )*(?:type|write|dictate|say|note|take a note|remember|remind|add|send|tell|text|email|message|reply|search|play|ask|look up|google|translate|define|spell|how|what does)\b/i;
 const UNSURE=new Set(['ai','clarify','blocked']);
@@ -302,12 +304,12 @@ function interpretRequest(text,options={}){
   const said=text.replace(LEAD_IN,'')||text;
   let got=interpretSaid(said,options);
   for(const tail of [TAIL,NOW]){
-    if(!tail.test(said)||tail===NOW&&!UNSURE.has(got.type)||KEEPS_WORDS.test(said)&&!UNSURE.has(got.type))continue;
+    if(!tail.test(said)||tail===TAIL&&KEEPS_WORDS.test(said)&&!UNSURE.has(got.type))continue;
     const short=said.replace(tail,'$1');if(!/[a-z]/i.test(short))continue;
     const better=interpretSaid(short,options);
     // “Click for me” names nothing: ask which one rather than looking for a button called “for me”.
     if(got.type==='click'&&better.type==='blocked')return better;
-    if(!UNSURE.has(better.type))got=better;
+    if(!UNSURE.has(better.type)&&(tail===TAIL||UNSURE.has(got.type)||NAMELESS.has(better.type)&&better.type!==got.type))got=better;
   }
   return got;
 }
