@@ -160,3 +160,30 @@ html:root #talby-onboarding .onboard-finish {animation:none!important}
   #modal #personal-preferences {gap:12px}
   #modal .preference-example {padding:12px 14px}
 }
+
+/* First minute: one tap from hello to a real request. Voice gets ready beside it, never in front of it. */
+#talby-onboarding .onboard-entry-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+#talby-onboarding #onboard-talk{display:inline-flex;align-items:center;justify-content:center;gap:9px}
+.onboard-mic{position:relative;width:8px;height:13px;border-radius:5px;background:currentColor;margin-bottom:5px}
+.onboard-mic::after{content:"";position:absolute;left:-3px;right:-3px;top:6px;height:8px;border:1.6px solid currentColor;border-top:0;border-radius:0 0 9px 9px}
+html:root body.nocturne-app #talby-onboarding .onboard-more{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 18px;margin:2px auto 6px;width:100%}
+#talby-onboarding .onboard-entry .onboard-link{color:#a9ead4;min-height:calc(34px + var(--refine-step,0px) * 2)!important}
+#talby-onboarding .onboard-voice{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 16px;width:min(100%,560px);min-height:72px;padding:12px 14px 12px 20px;overflow:hidden;text-align:start;border-radius:22px;border:1px solid var(--shore-line);background:var(--shore-white);color:var(--shore-ink);box-shadow:var(--shore-shadow-1)}
+#talby-onboarding .onboard-voice strong{display:block;font-size:calc(16px + var(--refine-step,0px));letter-spacing:-.01em}
+#talby-onboarding .onboard-voice small{display:block;margin-top:2px;font-size:calc(13px + var(--refine-step,0px));line-height:1.4;color:var(--shore-muted);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#talby-onboarding .onboard-voice progress{position:absolute;inset:auto 0 0;width:100%;height:3px;border:0;appearance:none;background:transparent}
+#talby-onboarding .onboard-voice progress::-webkit-progress-bar{background:transparent}
+#talby-onboarding .onboard-voice progress::-webkit-progress-value{background:var(--shore-lagoon);border-radius:0 3px 3px 0}
+#talby-onboarding .onboard-voice:is([data-voice=ready],[data-voice=listening]){border-color:color-mix(in srgb,var(--shore-lagoon) 55%,transparent)}
+#talby-onboarding .onboard-yours{width:min(100%,560px);text-align:start}
+#talby-onboarding .onboard-yours>summary{width:max-content;margin:0 auto;padding:8px 12px;border-radius:12px;cursor:pointer;font-size:calc(14px + var(--refine-step,0px));font-weight:600;color:var(--shore-lagoon-deep)}
+#talby-onboarding .onboard-yours>summary:hover{background:color-mix(in srgb,currentColor 8%,transparent)}
+#talby-onboarding .onboard-yours>summary:focus-visible{outline:2px solid currentColor}
+#talby-onboarding .onboard-yours .onboard-look{margin-block:14px}
+@media(prefers-reduced-motion:no-preference){
+  html:not([data-motion=reduce]) #talby-onboarding .onboard-voice{transition:border-color .2s,box-shadow .2s}
+  html:not([data-motion=reduce]) #talby-onboarding .onboard-voice progress::-webkit-progress-value{transition:width .3s linear}
+  html:not([data-motion=reduce]) #talby-onboarding .onboard-voice[data-voice=listening]{box-shadow:0 0 0 5px color-mix(in srgb,var(--shore-lagoon) 16%,transparent)}
+}
+@media(max-width:520px){#talby-onboarding .onboard-voice{grid-template-columns:1fr}}
+@media(forced-colors:active){.onboard-mic{background:ButtonText}#talby-onboarding .onboard-voice progress{appearance:auto}}

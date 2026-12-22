@@ -15,7 +15,9 @@ function validate(value){
 }
 function advance(current,value){
   if(!value||value.revision!==current.revision)throw new Error('Personalization changed. Reopen it to continue with your saved choices.');
-  if(!Number.isInteger(value.step)||value.step<0||value.step>Math.min(5,current.step+1))throw new Error('Complete personalization in order.');
+  // "Start talking" and "Save" on one edited line finish in one step: everything not chosen keeps its recommended value.
+  const express=value.express===true&&value.complete===true&&value.step===5;
+  if(!Number.isInteger(value.step)||value.step<0||!express&&value.step>Math.min(5,current.step+1))throw new Error('Complete personalization in order.');
   const next={...current};for(const key of Object.keys(choices))if(Object.hasOwn(value,key))next[key]=structuredClone(value[key]);
   if(typeof value.name==='string')next.name=value.name.trim().replace(/\s+/gu,' ');
   next.step=value.step;next.complete=value.complete===true;next.revision++;

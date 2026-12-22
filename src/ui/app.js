@@ -1374,7 +1374,8 @@ async function attachFile(){
 for(const button of fileButtons)button.onclick=attachFile;
 for(const id of ['mic','voice-invitation'])$(id).onclick=()=>{
   if(state?.voice?.preview)return showVoiceReview();
-  if(state?.settings?.voiceEnabled===false)return settingsModal();
+  // One tap turns voice on right here. Settings only opens when there is something to fix.
+  if(state?.settings?.voiceEnabled===false)return state.native?act(()=>window.talby.audio(true)):settingsModal();
   return act(()=>state?.voice?.phase==='capturing'?window.talby.voiceStop():window.talby.activate());
 };
 $('calendar-tool').onclick=()=>{
