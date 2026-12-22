@@ -3,7 +3,7 @@
 // windows on the desktop are read back independently of what Talby says it did.
 const {ownTab}=require('../core/early-start.cjs');const {BROWSERS}=require('../core/spoken-bookmarks.cjs');
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
-async function run({assert,report,db,audioEvent,early,frontNow,windows,currentChat,busy,command}){
+async function run({assert,report,db,audioEvent,early,frontNow,windows,currentChat,busy,command,openExternal}){
   const session='44444444-4444-4444-8444-444444444444:';let n=0;
   const until=async(check,ms)=>{const end=Date.now()+ms;for(;;){const v=await check();if(v||Date.now()>end)return v;await wait(60);}};
   // words: [text, settled characters, milliseconds until the next words]
@@ -15,7 +15,16 @@ async function run({assert,report,db,audioEvent,early,frontNow,windows,currentCh
     await until(()=>!busy()&&currentChat().messages.at(-1)?.role==='assistant',15000);
     return {seen,begun,lastWord,said:String(currentChat().messages.at(-1)?.text||'')};
   };
-  const title=async()=>{const w=await frontNow().catch(()=>null);return w?`${w.app} · ${w.title}`.slice(0,90):'none';};
+  const title=async()=>{const w=await frontNow().catch(()=>null),all=await windows().catch(()=>[]);return (w?`front ${w.app} “${w.title}”`:'none')+' of '+all.map(x=>x.app+' “'+String(x.title||'').slice(0,30)+'”').slice(0,8).join(', ');};
+  // A brand-new Windows account opens Edge's welcome screen first. On the disposable CI machine only, that is switched off, and the
+  // browser is started once so the check measures the everyday case: a browser that is already open.
+  if(process.env.GITHUB_ACTIONS==='true'){
+    const reg=(name,value)=>new Promise(done=>require('node:child_process').execFile('reg.exe',['add','HKCU\\Software\\Policies\\Microsoft\\Edge','/v',name,'/t','REG_DWORD','/d',value,'/f'],{windowsHide:true},()=>done()));
+    await reg('HideFirstRunExperience','1');await reg('StartupBoostEnabled','0');
+    await openExternal('https://example.com/');
+    const warmed=await until(async()=>{const w=await frontNow().catch(()=>null);return /example/i.test(w?.title||'')?w:null;},25000);
+    report.observations.push({feature:'early-start-browser-warm',title:await title(),ready:!!warmed});
+  }
   const before=await frontNow().catch(()=>null);
   const first=await speak([['Search YouTube',0,350],['Search YouTube for',18,3500],['Search YouTube for Mr Beast',18,900]],'Search YouTube for Mr. Beast.',
     ()=>until(async()=>{const w=await frontNow().catch(()=>null);return ownTab({kind:'site',site:'youtube'},before,w,BROWSERS)?w:null;},4000));
