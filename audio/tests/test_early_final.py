@@ -51,10 +51,11 @@ def test_other_captures_failures_and_empty_results_are_not_reused():
 def test_a_decode_still_running_is_waited_for_and_a_newer_one_replaces_it():
     gate = threading.Event()
     final, calls = early(wait=gate)
-    final.start(1, QUIET)
+    first = final.start(1, QUIET)
     second = final.start(1, np.concatenate([QUIET, QUIET]))
     threading.Timer(.05, gate.set).start()
     assert final.take(1, np.concatenate([QUIET, QUIET])).text == "open notepad"
+    first.join()
     second.join()
     assert sorted(calls) == [16000, 32000]
 

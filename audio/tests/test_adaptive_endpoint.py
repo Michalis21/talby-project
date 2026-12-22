@@ -3,7 +3,7 @@ import threading
 
 import pytest
 
-from endpointing import FAST, SLOW, classify, pause_for
+from endpointing import FAST, QUICK, SLOW, classify, pause_for
 from preview import LivePreview
 
 
@@ -103,5 +103,7 @@ def test_the_app_can_end_the_wait_only_for_fresh_words_that_promise_nothing_more
     assert pause_for(1.4, "search youtube and open the news", 2.0, 2.0, enough=.9) == .9
     assert pause_for(1.4, "search youtube and open the news", 1.0, 2.0, enough=.9) == 1.4, "more was said since"
     assert pause_for(1.4, "search youtube and", 2.0, 2.0, enough=.9) > 1.4
-    assert pause_for(1.4, "do the thing", 2.0, 2.0, enough=.1) == FAST
+    assert pause_for(1.4, "do the thing", 2.0, 2.0, enough=.1) == QUICK
+    # What the app understood counts for more than the short list here.
+    assert pause_for(1.4, "mute the sound", 2.0, 2.0, enough=QUICK) == QUICK and pause_for(1.4, "mute the sound", 2.0, 2.0) == FAST
     assert pause_for(3, "do the thing", 2.0, 2.0, adaptive=False, enough=.6) == 3
