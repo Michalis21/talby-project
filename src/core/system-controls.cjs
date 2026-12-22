@@ -7,7 +7,7 @@ const path=require('node:path'),fs=require('node:fs/promises'),crypto=require('n
 const {HelperServer}=require('./helper-server.cjs');
 const {spawn}=require('node:child_process');
 
-const CONTROLS=Object.freeze(['volume-set','volume-up','volume-down','mute','unmute','sound-check','app-volume','sound-device','state','brightness-set','brightness-up','brightness-down','battery','disk','dark-mode','memory','windows-version','ip','computer-name','uptime','cpu','internet','health','architecture','mac','gpu','battery-health','screen','username','caps-lock','screen-off','lock','wifi-settings','bluetooth-settings','nightlight-settings','keyboard','settings','keep-awake']);
+const CONTROLS=Object.freeze(['volume-set','volume-up','volume-down','mute','unmute','sound-check','app-volume','sound-device','state','brightness-set','brightness-up','brightness-down','battery','disk','dark-mode','memory','windows-version','ip','computer-name','uptime','cpu','internet','health','architecture','mac','gpu','battery-health','screen','username','caps-lock','tweak','screen-off','lock','wifi-settings','bluetooth-settings','nightlight-settings','keyboard','settings','keep-awake']);
 const SETTINGS=Object.freeze({'wifi-settings':['ms-settings:network-wifi','Wi-Fi'],'bluetooth-settings':['ms-settings:bluetooth','Bluetooth'],'nightlight-settings':['ms-settings:nightlight','Night light']});
 const DEFAULT_STEP=10;
 // Keyboard languages Talby can switch to. Windows only switches to layouts that are
@@ -169,6 +169,7 @@ function validateSystemStep(step){
   const keys=Object.keys(step).filter(k=>!['type','control'].includes(k));
   if(step.control==='app-volume')return require('./app-volume.cjs').validateAppVolume(step);
   if(step.control==='sound-device')return require('./sound-device.cjs').validateSoundDevice(step);
+  if(step.control==='tweak')return require('./windows-tweaks.cjs').validateTweak(step);
   if(step.control==='battery'&&step.minutes!==undefined){if(!Number.isInteger(step.minutes)||step.minutes<1||step.minutes>720||keys.some(k=>k!=='minutes'))throw new Error('Choose up to 12 hours.');return {type:'system',control:'battery',minutes:step.minutes};}
   if(step.control==='state'){if(!require('./pc-state.cjs').WHAT.includes(step.what)||keys.some(k=>k!=='what'))throw new Error('Talby can’t read that setting.');return {type:'system',control:'state',what:step.what};}
   const set=step.control.endsWith('-set'),relative=/-(?:up|down)$/.test(step.control);
@@ -348,6 +349,7 @@ async function runSystemAction(action,{host,openSettings,setRadio,waitForLock,si
   }
   if(a.control==='state')return require('./pc-state.cjs').runPcState(a.what,{host,signal,run:pcInfo?.run||require('./pc-info.cjs').runTool,mine:pcInfo?.mine,bootedAt:pcInfo?.bootedAt,readRadio:(kind,options)=>setRadio(kind,'read',options)});
   if(require('./pc-info.cjs').INFO_CONTROLS.includes(a.control))return {...await require('./pc-info.cjs').runPcInfo(a.control,{signal,disk:diskSpace||readDiskSpace,...(pcInfo||{})}),kind:'system'};
+  if(a.control==='tweak')return require('./windows-tweaks.cjs').runTweak(a,{host,signal});
   if(a.control==='caps-lock'){
     const data=await host.call({action:'caps-lock',state:a.state||'read'},{signal});
     const now=data?.on===true?'on':data?.on===false?'off':null,was=data?.before===true?'on':data?.before===false?'off':null;
@@ -395,6 +397,7 @@ function describeControl(action){
   const a=validateSystemStep(action);
   if(a.control==='app-volume')return require('./app-volume.cjs').describeAppVolume(a);
   if(a.control==='sound-device')return require('./sound-device.cjs').describeSoundDevice(a);
+  if(a.control==='tweak')return require('./windows-tweaks.cjs').describeTweak(a);
   if(a.control==='state')return 'Read '+require('./pc-state.cjs').LABELS[a.what];
   const labels={'volume-set':`Set the volume to ${a.level}%`,'volume-up':`Turn the volume up ${a.step||DEFAULT_STEP}%`,'volume-down':`Turn the volume down ${a.step||DEFAULT_STEP}%`,mute:'Mute the sound',unmute:'Unmute the sound','sound-check':'Find out why there is no sound, and turn it on if it is muted or very low','brightness-set':`Set screen brightness to ${a.level}%`,'brightness-up':`Raise brightness ${a.step||DEFAULT_STEP}%`,'brightness-down':`Lower brightness ${a.step||DEFAULT_STEP}%`,disk:'Check how much disk space is free','dark-mode':`Switch dark mode ${a.state}`,memory:'Check memory (RAM)','windows-version':'Check the Windows version',ip:'Show this PC’s network address','computer-name':'Show the PC’s name',uptime:'Check how long the PC has been on',cpu:'Check the processor',internet:'Test the internet connection',health:'Check why the PC is slow',architecture:'Check whether Windows is 64-bit',mac:'Read the MAC address',gpu:'Read the graphics card','battery-health':'Check battery health',screen:'Read the screen resolution',username:'Read the Windows user name','caps-lock':a.state?`Turn Caps Lock ${a.state}`:'Check Caps Lock','screen-off':'Turn the screen off','keep-awake':a.minutes?`Keep the PC awake for ${a.minutes} minutes`:'Let the PC sleep again',battery:'Check the battery',lock:'Lock the computer',keyboard:`Switch the keyboard to ${KEYBOARDS[a.language]?.[1]}`,settings:a.page==='screen-record'?'Open the Snipping Tool screen recorder':`Open ${PAGES[a.page]?.[1]} in Windows Settings`,'wifi-settings':a.state?`Turn Wi-Fi ${a.state}`:'Open Wi-Fi settings','bluetooth-settings':a.state?`Turn Bluetooth ${a.state}`:'Open Bluetooth settings','nightlight-settings':'Open Night light settings'};
   return labels[a.control];

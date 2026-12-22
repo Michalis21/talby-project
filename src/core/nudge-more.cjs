@@ -26,6 +26,11 @@ function parseNudge(text,recent,interpret){
     return null;
   }
   if(base?.type==='media'&&base.key==='seek'&&Number.isFinite(base.by))return {...base,by:Math.round(base.by*(last.way>0?1:-1)*(last.size<1||last.way<0?.5:last.size))};
+  // “My mouse is too fast”, “a bit more” (CAT-A419): the same homing in, on a scale of 20.
+  if(base?.type==='system'&&base.control==='tweak'&&base.name==='mouse-speed'&&base.delta){
+    let step=Math.abs(base.delta),facing=1;for(const s of steps)if(s.way!==facing){step/=2;facing=s.way;}
+    return {...base,delta:Math.sign(base.delta)*last.way*Math.min(5,Math.max(1,Math.round(step*last.size)))};
+  }
   const m=base?.type==='system'&&/^(volume|brightness)-(up|down|set)$/.exec(base.control);if(!m)return null;
   // After "set the volume to 40", more is up.
   const way=m[2]==='down'?'down':'up';let step=Number.isInteger(base.step)?base.step:STEP,facing=1;

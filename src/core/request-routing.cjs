@@ -309,6 +309,8 @@ function interpretRequest(text,options={}){
     // "I'm on a call", "Movie time", "Be right back for ten minutes" (CAT-A388).
     const now=require('./situations.cjs').parseSituation(bare,words=>interpretRequest(words,{now:options.now}));if(now)return now;
     const small=require('./eject.cjs').parseEject(bare)||require('./find-mouse.cjs').parseFindMouse(bare);if(small)return small;
+    // "My mouse is too fast", "My taskbar disappeared" (CAT-A419).
+    const tweak=require('./windows-tweaks.cjs').parseTweak(bare);if(tweak)return validateAction(tweak);
     // "Word is frozen", "Is anything stuck?" (CAT-A410).
     const hang=require('./stuck.cjs').parseStuck(bare);if(hang)return hang;
     const boot=require('./start-up.cjs').parseStartUp(bare);if(boot)return boot;

@@ -674,7 +674,7 @@ internal static class TalbySystemHost {
     // Open folder windows and the desktop show the change right away.
     static void RefreshFolders(){
         SHChangeNotify(0x08000000,0,IntPtr.Zero,IntPtr.Zero);
-        try{var type=Type.GetTypeFromProgID("Shell.Application");object shell=Activator.CreateInstance(type),windows=type.InvokeMember("Windows",BindingFlags.InvokeMethod,null,shell,null);
+        try{var type=System.Type.GetTypeFromProgID("Shell.Application");object shell=Activator.CreateInstance(type),windows=type.InvokeMember("Windows",BindingFlags.InvokeMethod,null,shell,null);
             int count=(int)windows.GetType().InvokeMember("Count",BindingFlags.GetProperty,null,windows,null);
             for(int i=0;i<count&&i<40;i++){object w=windows.GetType().InvokeMember("Item",BindingFlags.InvokeMethod,null,windows,new object[]{i});if(w!=null)w.GetType().InvokeMember("Refresh",BindingFlags.InvokeMethod,null,w,null);}
         }catch{}
