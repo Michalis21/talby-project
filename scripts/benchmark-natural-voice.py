@@ -54,22 +54,64 @@ def transcriber(path):
     return heard
 
 
-def sweep(folder, heard):
-    """One-word replies are the hardest for the model: which voices and starting noises say them clearly?"""
+TALK = ["I moved the meeting to Thursday.", "Your reminder is set for nine tomorrow morning.", "Notepad is open.", "The volume is at forty percent.",
+        "I could not find that file on your desktop.", "It is raining in Athens, so take an umbrella.", "Your battery is at eighty percent.", "I closed all three windows.",
+        "The timer ends in five minutes.", "I saved your note.", "There is nothing on your calendar today.", "Chrome is already open.",
+        "I sent nothing, because you said stop.", "Water boils at one hundred degrees.", "Paris is the capital of France."]
+
+
+def sweep(speak, name, heard, takes):
+    """How clearly one voice says single words and ordinary sentences. speak(text, take) returns (sound, rate)."""
+    table, right = {}, 0
+    for text in SHORT + TALK:
+        for take in takes if text in SHORT else takes[:1]:
+            sound, rate = speak(text, take)
+            got = heard(sound, rate) if len(sound) else ""
+            good = not missed(words(text), words(got))
+            if text in TALK:
+                right += good
+            table.setdefault(text, []).append([take, good, got])
+    for text, rows in table.items():
+        print(f"{name} | {text} | clear: {[r[0] for r in rows if r[1]]} | not: {[(r[0], r[2]) for r in rows if not r[1]]}", flush=True)
+    first = sum(rows[0][1] for text, rows in table.items() if text in SHORT)
+    any_take = sum(any(r[1] for r in rows) for text, rows in table.items() if text in SHORT)
+    print(f"{name} SUMMARY: sentences {right} of {len(TALK)}; single words {first} of {len(SHORT)} at first, {any_take} of {len(SHORT)} with the best take", flush=True)
+    return table
+
+
+def speaker(which, folder):
+    """One voice to listen to: a number is a place in Talby's model, "windows" the built-in voice, "kokoro" the slower candidate."""
+    import numpy as np
     sys.path.insert(0, str(ROOT / "audio"))
     import natural_voice as nv
-    voice, table = nv.NaturalVoice(folder), {}
-    for who in range(voice.voices):
-        for seed in (7, 1, 2, 3):
-            bad = []
-            for text in SHORT:
-                sound = nv.level(nv.trim(voice.say(text, who, seed=seed), voice.rate))
-                got = heard(sound, voice.rate) if sound.size else ""
-                if missed(words(text), words(got)):
-                    bad.append(f"{text}={got}")
-            table[f"{who}/{seed}"] = bad
-            print(f"voice {who} noise {seed}: {len(SHORT) - len(bad)} of {len(SHORT)} clear; {bad}", flush=True)
-    return table
+    if which == "windows":
+        import tempfile
+        import wave
+
+        def windows(text, take):
+            file = Path(tempfile.gettempdir()) / "windows-voice.wav"
+            subprocess.run(["powershell", "-NoProfile", "-Command", "Add-Type -AssemblyName System.Speech;$s=New-Object System.Speech.Synthesis.SpeechSynthesizer;"
+                            f"$s.SetOutputToWaveFile('{file}');$s.Speak('{text}');$s.Dispose()"], check=True)
+            with wave.open(str(file)) as w:
+                return np.frombuffer(w.readframes(w.getnframes()), "<i2").astype(np.float32) / 32768, w.getframerate()
+        return windows, [0]
+    if which == "kokoro":
+        import sherpa_onnx as so
+        d = Path(folder)
+        tts = so.OfflineTts(so.OfflineTtsConfig(model=so.OfflineTtsModelConfig(num_threads=4, kokoro=so.OfflineTtsKokoroModelConfig(
+            model=str(d / "model.int8.onnx"), voices=str(d / "voices.bin"), tokens=str(d / "tokens.txt"), data_dir=str(d / "espeak-ng-data")))))
+
+        def kokoro(text, take):
+            made = tts.generate(text, sid=2, speed=1.0)
+            return nv.level(nv.trim(np.array(made.samples, np.float32), made.sample_rate)), made.sample_rate
+        return kokoro, [0]
+    voice = nv.NaturalVoice(folder)
+    takes = [f"{steps}/{seed}" for steps in (5, 12) for seed in (7, 1, 2, 3, 4, 5)]
+
+    def natural(text, take):
+        steps, seed = map(int, take.split("/"))
+        return nv.level(nv.trim(voice.say(text, int(which), steps=steps, seed=seed), voice.rate)), voice.rate
+    return natural, takes
 
 
 def main():
@@ -77,8 +119,14 @@ def main():
     parser.add_argument("voice")
     parser.add_argument("speech", nargs="?")
     parser.add_argument("--json")
-    parser.add_argument("--sweep", action="store_true")
+    parser.add_argument("--clarity", help="Only listen to this voice: a number, windows or kokoro")
     args = parser.parse_args()
+    if args.clarity:
+        speak, takes = speaker(args.clarity, args.voice)
+        table = sweep(speak, args.clarity, transcriber(args.speech), takes)
+        if args.json:
+            Path(args.json).write_text(json.dumps(table, indent=1), "utf-8")
+        return
     began = time.perf_counter()
     worker = subprocess.Popen([sys.executable, "-u", str(ROOT / "audio" / "natural_voice.py"), "--model", args.voice],
                               stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
@@ -123,8 +171,6 @@ def main():
     for row in report["replies"]:
         print(f"{row['voice']:7} first {row['firstMs']:5} ms  all {row['allMs']:5} ms  sound {row['seconds']:5} s  {row['text'][:44]!r}" + (f"  wrong {row['wrong']}: {row['heard']}" if row.get("wrong") else ""))
     print("load", report["loadMs"], "ms; memory", report["memoryMB"], "MB;", report["voices"])
-    if args.sweep and args.speech:
-        report["short"] = sweep(args.voice, heard)
     if args.json:
         Path(args.json).write_text(json.dumps(report, indent=1), "utf-8")
 
