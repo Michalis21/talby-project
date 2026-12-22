@@ -8,7 +8,7 @@ const tidy=text=>String(text||'').normalize('NFD').replace(/[\u0300-\u036f]/g,''
   .replace(/^(?:(?:hey|ok|okay|so|and|please|just|talby|tolby|can you|could you|will you|would you) )+/,'').replace(/(?: (?:please|thanks|thank you|talby|tolby))+$/,'');
 const SPAN='(?: (today|tomorrow|this week))?',span=w=>w==='today'||w==='tomorrow'?w:'week';
 const MEET='(?:meetings?|calls?|events?|appointments?)';
-const PAUSE=/^(?:dont (?:bother|disturb|interrupt|nudge|bug) me|do not (?:disturb|bother|interrupt)(?: me)?|leave me (?:alone|be|in peace)|(?:stop|quit) (?:bugging|bothering|nudging|interrupting|disturbing) me|no (?:more )?(?:nudges|interruptions)|give me (?:some )?(?:peace|quiet|space)|(?:be|stay|keep) quiet(?= (?:for|until|till))|hold (?:my|the|all) nudges|(?:im|i am) (?:busy|in a meeting|on a call|presenting)(?= (?:for|until|till) ))(?: (.+))?$/;
+const PAUSE=/^(?:dont (?:bother|disturb|interrupt|nudge|bug) me|do not (?:disturb|bother|interrupt)(?: me)?|leave me (?:alone|be|in peace)|(?:stop|quit) (?:bugging|bothering|nudging|interrupting|disturbing) me|no (?:more )?(?:nudges|interruptions)|give me (?:some )?(?:peace|quiet|space)|(?:be |stay |keep )?quiet(?= (?:for|until|till))|hold (?:my|the|all) nudges|(?:im|i am) (?:busy|in a meeting|on a call|presenting)(?= (?:for|until|till) ))(?: (.+))?$/;
 const REPORT='(?:daily |morning )?(?:summary|briefing|brief|rundown|overview|recap)(?: of my day)?';
 const CLEAR=[
   // The day and the calendar.
