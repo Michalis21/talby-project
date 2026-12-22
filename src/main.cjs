@@ -448,6 +448,7 @@ function schedulePillRest(messageId){
 // Kept for older callers: completed responses have no dismissal deadline.
 function schedulePillDismiss(){clearTimeout(hideTimer);hideTimer=null;}
 function dismiss(){followupSession.clear();voiceSessionToken=null;voiceCaptureAutomatic=false;voiceInbox.discardAutomatic();pillDismissed=true;voiceEpoch++;voice?.send({type:'cancel'});voicePhase=voicePreview?'review':'wake';followUpMessageId=null;pill?.setIgnoreMouseEvents(true,{forward:true});hideTimer=setTimeout(()=>pill?.hide(),240);broadcast();}
+const {secondThought,replaces}=require('./core/second-thought.cjs'),{parseCorrection:parseRequestCorrection}=require('./core/corrections.cjs');let replacing=null;
 const {takenBack}=require('./core/take-back.cjs'),LEFT_ALONE='Okay, I left that alone.';
 function cancelInteraction(){approvals.clear();lastGoAhead=null;hideNumbers();speechEngine.stop().catch(()=>{});clearTimeout(pillRestTimer);pillCompact=true;resetVoiceRequests();followUpMessageId=null;currentChat().pendingClarification=null;currentChat().pausedClarification=null;save();commandAdmission?.abort();runtime.cancel();broadcast();}
 function activate(sendCapture=true){
@@ -483,7 +484,9 @@ async function command(text,{source='text',utteranceId=null,sessionToken=null,re
   if(require('./core/everyday-extras.cjs').graceCancel(text,lastPower)){lastPower=null;text='Cancel the shutdown';}
   // Barge-in (CAT-A336): “hold on”, “wait”, “enough” while Talby is talking silences the voice and nothing else; said in silence it is read as usual.
   if(source!=='schedule'&&require('./core/interruption.cjs').isBargeIn(text)){let was=false;try{was=await speechEngine.stop();}catch{}if(was)return {message:'Stopped. Go on whenever you’re ready.',kind:'speech'};}
-  if(parseIntent(text).type==='cancel'){cancelInteraction();if(!takenBack(text))return {message:'Cancelled'};voiceNotice=LEFT_ALONE;broadcast();return {message:LEFT_ALONE};}
+  // “No, never mind” a moment after an action puts it back; with something running it still cancels that.
+  const late=source!=='schedule'&&!commandPending&&!runtime.controller&&!currentChat()?.pendingClarification&&secondThought(text,undoJournal.peek());
+  if(!late&&parseIntent(text).type==='cancel'){cancelInteraction();if(!takenBack(text))return {message:'Cancelled'};voiceNotice=LEFT_ALONE;broadcast();return {message:LEFT_ALONE};}
   // “Pause what you're doing” reaches a running workflow, which stops at its next safe checkpoint.
   if(sessionControl(text)==='pause'){
     if(pausableWorkflow){if(!pausableWorkflow.requested){pausableWorkflow.requested=true;broadcast();}return {message:'Pausing after the current step. Say “continue” to pick up where I stopped.'};}
@@ -493,7 +496,7 @@ async function command(text,{source='text',utteranceId=null,sessionToken=null,re
   if(commandPending||runtime.controller)throw new Error('A task is running. Cancel it first.');desktopBridge?.cancelFocusRequest();
   if(source==='text'){followupSession.clear();voiceInbox.discardAutomatic();if(voiceCaptureAutomatic){voiceEpoch++;voice?.send({type:'cancel'});voicePhase=voicePreview?'review':'wake';voiceCaptureAutomatic=false;voiceSessionToken=null;}}
   clearTimeout(pillRestTimer);pillCompact=false;commandPending=true;const admission=new AbortController();commandAdmission=admission;broadcast();
-  try{const result=await executeCommand(text,{source,utteranceId,reviewId,agentPlan,write,admissionSignal:admission.signal});rememberUtterance(utteranceId,result?.message);if(source==='voice'){voiceTrace.mark('acted');voiceTrace.finish();}
+  try{const result=await executeCommand(text,{source,utteranceId,reviewId,agentPlan,write,late:late&&!write,admissionSignal:admission.signal});rememberUtterance(utteranceId,result?.message);if(source==='voice'){voiceTrace.mark('acted');voiceTrace.finish();}
     // Write mode types the answer itself: no spoken answer and no follow-up microphone.
     if(write)return result;
     // With Read answers aloud on, a spoken request gets a spoken answer. The follow-up microphone
@@ -507,7 +510,7 @@ async function command(text,{source='text',utteranceId=null,sessionToken=null,re
 const approvals=require('./core/approval-ticket.cjs').createStore();let lastGoAhead=null,privateUntil=0;
 const frontWindow=async()=>{try{return await desktopBridge.foregroundWindow({signal:AbortSignal.timeout(1200)});}catch{return null;}};
 const issueApproval=async(request,{window}={})=>approvals.issue({request,scope:memoryScope(),conversationId:db.active,window:window===undefined?await frontWindow():window});const privateActive=()=>privateUntil>Date.now();
-async function executeCommand(text,{source='text',utteranceId=null,reviewId=null,agentPlan=null,write=null,admissionSignal}={}){
+async function executeCommand(text,{source='text',utteranceId=null,reviewId=null,agentPlan=null,write=null,late=false,admissionSignal}={}){
   const entered=performance.now(),enteredWall=Date.now();let firstWordAt=null;
   if(typeof text!=='string'||!text.trim()||text.length>16000)throw new Error('Enter a command up to 16,000 characters.');
   // Rehearse (CAT-A274): “Go ahead” right after a rehearsal runs exactly that request.
@@ -534,6 +537,9 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   let intent=write?(write.styleSample?styleIntent(write.styleSample):writeIntent(text,{selection:write.selection,style:db.settings.writingStyle?.text})):preference?{type:'preference',...preference}:interpretRequest(text,{
     preparedPlan:agentPlan?.steps||saved?.steps||learned?.steps,messages:scope?currentChat()?.messages:[],pending:!!pending,readClipboard:()=>clipText
   });
+  if(late)intent={type:'undo'};
+  // “No, make it fifteen” replaces the timer that was just set (see journaledDispatch).
+  replacing=!late&&!write&&parseRequestCorrection(text)&&replaces(intent,undoJournal.peek())?undoJournal.peek():null;
   if(intent.type==='cancel'){cancelInteraction();return {message:'Cancelled'};}
   if(!write&&lostFoundPick&&Date.now()-lostFoundPick.at<10*60000){const n=require('./core/lost-found.cjs').parsePick(text);if(n)intent={type:'help',topic:'lost-found-open',index:n-1};}
   // A pasted private calendar link (alone, or after “connect my calendar”) connects the calendar.
@@ -1074,9 +1080,12 @@ function undoRequest(intent){
 }
 async function journaledDispatch(intent,signal,resource,checkPermission){
   if(intent?.type==='undo')return dispatchLocal(intent,signal,resource,checkPermission);
+  let replaced='';
+  if(replacing){const old=replacing;replacing=null;if(old.type===intent.type&&undoJournal.peek()===old)try{await old.run(signal);undoJournal.take();replaced=old.label;}catch{/* it changed since: keep both */}}
   const fields=undoSnapshot(db,UNDO_FIELDS),fileMark=fileOperations?.journal?.at(-1),clipMark=clipboardState.undo;
   const result=await dispatchLocal(intent,signal,resource,checkPermission);
   try{recordUndo(intent,result,{fields,fileMark,clipMark});}catch{}
+  if(replaced&&typeof result?.message==='string')result.message+=` It replaces “${replaced.replace(/[.!]+$/,'')}”.`;
   if(REPEATABLE.has(intent.type)&&['verified','handoff'].includes(result?.evidence?.state))lastRepeatable={intent:structuredClone(intent),at:Date.now()};
   if(result&&typeof result==='object'&&'undo' in result){const {undo,...rest}=result;return rest;}
   return result;
@@ -1089,7 +1098,7 @@ function recordUndo(intent,result,{fields,fileMark,clipMark}){
   if(fileEntry&&fileEntry!==fileMark){undoJournal.record({label,self:true,run:async signal=>(await dispatchLocal({type:'files',op:'undo'},signal)).message});return;}
   if(intent.type==='clipboard'&&typeof clipboardState.undo==='string'&&clipboardState.undo!==clipMark){undoJournal.record({label,self:true,run:async signal=>(await dispatchLocal({type:'clipboard',op:'undo'},signal)).message});return;}
   const changed=undoChanged(fields,db,UNDO_FIELDS);
-  if(changed){undoJournal.record({label,run:async()=>restoreFields(changed)});return;}
+  if(changed){undoJournal.record({label,type:intent.type,run:async()=>restoreFields(changed)});return;}
   if(state==='verified'||state==='handoff'){const hint=NOT_UNDOABLE[intent.type];if(hint)undoJournal.record({label,undoable:false,hint});}
 }
 // Puts saved lists and settings back, only if nothing has changed them since.
@@ -2314,7 +2323,7 @@ function audioEvent(event){
   if(event.type==='capture-error'){addMessage('assistant',event.message,'error');showPill();voicePhase='wake';mic.level=0;if(!runtime.controller)runtime.set('error',event.message);broadcast();scheduleVoiceDrain();return;}
   if(event.type==='transcript'){
     voicePhase='wake';if(!event.text)return;
-    if(parseIntent(event.text).type==='cancel'){cancelInteraction();if(takenBack(event.text)){voiceNotice=LEFT_ALONE;broadcast();}return;}
+    if(parseIntent(event.text).type==='cancel'&&(commandPending||runtime.controller||!secondThought(event.text,undoJournal.peek()))){cancelInteraction();if(takenBack(event.text)){voiceNotice=LEFT_ALONE;broadcast();}return;}
     if(voiceCaptureAutomatic&&!followupSession.isCurrent(voiceSessionToken,voiceContext())){voiceCaptureAutomatic=false;broadcast();return;}
     let offered;try{offered=voiceInbox.offer(event,voiceContext(),{sessionToken:voiceSessionToken,automatic:voiceCaptureAutomatic});}catch{voiceNotice='Speech input was not valid. Please try again.';broadcast();return;}
     if(offered.status==='full'){voicePreview={id:event.id,text:event.text,originalText:event.original_text||event.text,language:event.language,reason:event.review_reason,alternative:event.alternative||null};voiceNotice='The voice queue is full. These captured words have not been submitted; review them before sending.';}

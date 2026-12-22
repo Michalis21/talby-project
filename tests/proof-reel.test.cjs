@@ -5,7 +5,7 @@ const steps=[{said:'Open {x} | <b>',heard:'Open',proof:'It is running',passed:tr
   {said:'Two',heard:null,proof:'P',passed:false,error:'No answer arrived',reply:'',speechStart:7000,speechEnd:8000,endAt:9000}];
 const reel={version:'1',commit:'abcdef123',recordedAt:'2026-12-22T06:00:00.000Z',steps};
 test('every reel request is one Talby handles itself, without a cloud or a question back',()=>{
-  for(const s of STEPS){const r=interpretRequest(s.say);if(s.quiet){assert.equal(r.type,'cancel');continue;}assert.ok(!['ai','clarify'].includes(r.type),`${s.say} -> ${r.type}`);assert.ok(s.proof);}
+  for(const [i,s] of STEPS.entries()){if(s.follows){assert.ok(i>0,'a follow-up needs something before it');continue;}const r=interpretRequest(s.say);if(s.quiet){assert.equal(r.type,'cancel');continue;}assert.ok(!['ai','clarify'].includes(r.type),`${s.say} -> ${r.type}`);assert.ok(s.proof);}
 });
 test('captions keep time order and cannot be broken by the words in them',()=>{
   const text=captions(steps,1280,720,80);assert.equal(stamp(61230),'0:01:01.23');
