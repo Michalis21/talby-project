@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id);
 let state,lastCommand='',lastHistory='',renderedChat,sending=false,navigatingChat=false,toastTimer,modalReturnFocus,backdropPressed=false;
 const modal=$('modal'),thread=$('thread'),messageList=$('messages'),commandInput=$('command'),submitCommand=$('command-form').querySelector('[type=submit]');
 let microphoneTestForm=null;
-const messageRows=new Map(),historyRows=new Map(),drafts=new Map(),messageTime=new Intl.DateTimeFormat(undefined,{hour:'2-digit',minute:'2-digit'});
+const messageRows=new Map(),historyRows=new Map(),drafts=new Map(),messageTime=new Intl.DateTimeFormat(undefined,{hour:'numeric',minute:'2-digit'});
 const calendarMonth=new Intl.DateTimeFormat(undefined,{month:'short'});
 const jumpLatest=$('jump-latest');
 const escapeHTML=value=>String(value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
@@ -327,9 +327,24 @@ function updateComposer(){
   $('cancel-task').hidden=!busy;
   $('retry').hidden=busy||state?.state!=='error'||!lastCommand;
 }
+// A long wait explains itself (patience.js): what Talby is waiting for, never a spinner with no reason.
+let waitReason=null;
+const patience=window.TalbyPatience.create({
+  latency:()=>window.talby.latency(),
+  show:value=>{waitReason=value;if(state)renderStatus(state);},
+  read:()=>{
+    if(!state)return null;
+    const answer=state.messages?.at(-1),transcribing=state.voice?.phase==='transcribing';
+    if(answer?.status==='streaming')return null; // words are arriving: nothing to explain
+    return {state:transcribing?'thinking':state.state,message:transcribing?'Turning your voice into words…':state.message||'',online:navigator.onLine!==false,
+      target:state.interaction?.task?.actions?.find(action=>action.execution==='running')?.target||'',progress:state.interaction?.task?.sequence,
+      localReady:Boolean(state.onDevice?.installed),freeConnected:state.freeCloud?.connected===true};
+  }
+});
 function renderStatus(next){
+  patience.update();
   const capture={capturing:'Listening…',transcribing:'Turning your voice into words…'};
-  let status=next.voice?.notice||capture[next.voice?.phase]||next.message||'Ready when you are';
+  let status=waitReason?.text||next.voice?.notice||capture[next.voice?.phase]||next.message||'Ready when you are';
   if(status.length>140)status=next.state==='success'?'Done. See the conversation for the result.':status.slice(0,139).trimEnd()+'…';
   setText($('status-text'),status);
   const host=$('status-line');
@@ -338,6 +353,7 @@ function renderStatus(next){
     ['desktop-focus-request','Bring window forward',focus,()=>act(()=>window.talby.desktop({action:'focus-request',id:state.desktop.focusRequest.id}))],
     ['extension-review-action',next.interaction?.task?.actions?.length?'More approval options':'Review action',next.extensionPolicy?.pending,()=>window.TalbyExtensions.review()],
     ['browser-review-action','Review browser action',next.browser?.approval,()=>window.TalbyBrowser.review()],
+    ['faster-answers','Make answers faster',waitReason?.action==='faster',openIntelligence],
     ['voice-queue-action',queued+' waiting',queued,showVoiceQueue],
     ['workflow-pause-action',next.workflow?.pausing?'Pausing after this step…':'Pause after this step',next.workflow?.canPause,()=>act(()=>window.talby.workflows('pause'))],
     ['voice-review-action','Review captured words',next.voice?.preview,showVoiceReview]

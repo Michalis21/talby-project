@@ -36,6 +36,17 @@ async function run(){
    await page.evaluate(async()=>window.talby.command('Set a timer for 12 minutes'));
    assert.equal(await page.evaluate(async()=>(await window.talby.snapshot()).timers.length),1);
    await take('hub');
+   // A long wait explains itself and offers a way out; it clears the moment the work moves on (CAT-A426).
+   const status=()=>page.locator('#status-text').textContent();
+   const step=(state,message)=>page.evaluate(([state,message])=>render({...window.__calm,state,message,requestPending:true}),[state,message]);
+   await page.evaluate(()=>{window.__calm=state;let skip=0;const real=performance.now.bind(performance);performance.now=()=>real()+skip;window.__skip=ms=>{skip+=ms;};});
+   await step('thinking','Thinking on your device…');assert.equal(await status(),'Thinking on your device…');
+   await page.evaluate(()=>window.__skip(12000));await page.waitForFunction(()=>/writing the answer itself/.test(document.getElementById('status-text').textContent));
+   assert.ok(await page.locator('#faster-answers').isVisible()&&await page.locator('#cancel-task').isVisible());
+   assert.ok(await page.evaluate(()=>{const bar=document.getElementById('status-line').getBoundingClientRect();return bar.right<=innerWidth&&bar.left>=0;}));
+   await take('waiting');
+   await step('executing','Opening your app…');assert.equal(await status(),'Opening your app…');assert.equal(await page.locator('#faster-answers').count(),0);
+   await page.evaluate(()=>render(window.__calm));
    const control=page.locator('#settings-button');
    await control.hover();
    if(reducedMotion==='no-preference'){
