@@ -649,6 +649,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
     intent={type:'help',topic:'note-answer',message:pm.describe(intent.op,{minutes:intent.minutes,stopped,until:privateUntil,eyes})};broadcast();}
   if(intent.type==='help'&&intent.topic==='screen-watch')intent=await screenWatchRequest(intent);
   if(intent.type==='help'&&intent.topic==='download-watch')intent=await downloadRequest(intent);
+  if(intent.type==='help'&&intent.topic==='after-song')intent=await afterSongRequest(intent);
   if(intent.type==='help'&&intent.topic==='virus-scan')intent=await virusRequest(intent);
   if(intent.type==='help'&&intent.topic==='screen-copy')intent=await screenCopyRequest(intent);
   if(intent.type==='help'&&intent.topic==='screen-has')intent=await screenHasRequest(intent);
@@ -2336,6 +2337,17 @@ async function downloadRequest(intent){
   const say=message=>({type:'help',topic:'note-answer',message}),d=downloadTeller();
   if(intent.op==='stop')return say(d.stop()?'Okay, I won’t tell you about that download.':'I wasn’t waiting for a download.');
   try{return say(await (intent.op==='start'?d.start():d.status()));}catch{return say('Talby can’t read your Downloads folder right now, so it can’t tell when a download finishes.');}
+}
+// "Stop after this song" (CAT-A443, src/core/after-song.cjs): the player's own timeline says when.
+let afterSong=null;
+async function afterSongRequest(intent){
+  const say=message=>({type:'help',topic:'note-answer',message}),{AfterSong,windowsPlayer}=require('./core/after-song.cjs');
+  if(process.platform!=='win32')return say('Waiting for a song to end needs Talby on Windows.');
+  afterSong??=new AfterSong({...windowsPlayer(),
+    tell:message=>{addMessage('assistant',message,'answer');voiceNotice=message;if(!smokeMode&&Notification.isSupported())try{new Notification({title:'Talby',body:message.slice(0,180),silent:true}).show();}catch{}save();broadcast();},
+    run:words=>{command(words,{source:'schedule',later:true}).catch(error=>{addMessage('assistant',`${words}: that didn’t work. ${error.message}`,'answer');save();broadcast();});}});
+  if(intent.op==='cancel')return say(afterSong.stop()?'Okay, the music plays on.':'I wasn’t waiting for a song to end.');
+  const {op,thing,about,run}=intent;return say(await afterSong.start({op,thing,...(about?{about}:{}),...(run?{run}:{})}));
 }
 // "Is the file I just downloaded safe?" (CAT-A442, src/core/virus-scan.cjs): Windows' own scanner looks, Talby says how it ended.
 let virusScan=null;

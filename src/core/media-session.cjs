@@ -11,7 +11,7 @@ const {promisify}=require('node:util');
 const {MODES}=require('./media-modes.cjs');
 const {WarmPowerShell}=require('./warm-powershell.cjs');
 
-const ACTIONS=Object.freeze(['status','play','pause','toggle','next','previous','stop','seek','shuffle','repeat']);
+const ACTIONS=Object.freeze(['status','play','pause','toggle','next','previous','stop','seek','shuffle','repeat','place']);
 // Players a person can name: "pause YouTube" means the browser session, whichever browser it is.
 const APP_TARGETS=Object.freeze({
   browser:'^(?:chrome|msedge|microsoftedge|firefox|308046b0af4a39cb|brave|opera|vivaldi|arc)(?:\\.exe)?$|^(?:chrome|msedge|brave|vivaldi|opera)\\b|microsoft\\.microsoftedge',
@@ -139,6 +139,11 @@ function Place($s){
   $end=$t.EndTime.TotalMilliseconds;if($end -gt 0){ $ms=[Math]::Min($ms,$end) }
   [double]$ms
 }
+if($action -eq 'place'){
+  $t=$pick.GetTimelineProperties();$start=$t.StartTime.TotalMilliseconds;$end=$t.EndTime.TotalMilliseconds
+  ConvertTo-Json -InputObject ([ordered]@{outcome='place';session=(Describe $pick);at=[long]((Place $pick)-$start);end=[long][Math]::Max(0,$end-$start)}) -Compress -Depth 4
+  exit 0
+}
 if($action -eq 'seek'){
   $t=$pick.GetTimelineProperties();$start=$t.StartTime.TotalMilliseconds;$end=$t.EndTime.TotalMilliseconds
   if($end -le $start){ Emit 'live' $pick }
@@ -229,13 +234,17 @@ async function mediaSession(action,{app='',seek,mode='',signal,runProcess=(b,a,o
     ({stdout}=await runProcess(powershell,['-NoProfile','-NonInteractive','-EncodedCommand',Buffer.from(script(action,app?APP_TARGETS[app]:'',seek,mode),'utf16le').toString('base64')],{windowsHide:true,timeout:9000,maxBuffer:64*1024,signal,encoding:'utf8'}));
   }catch(error){
     signal?.throwIfAborted();
-    if(action==='status')throw Object.assign(new Error('Windows didn’t answer the media request.'),{unavailable:true,cause:error});
+    if(action==='status'||action==='place')throw Object.assign(new Error('Windows didn’t answer the media request.'),{unavailable:true,cause:error});
     throw Object.assign(new Error('Windows didn’t confirm the media request. Check your player before trying again.'),{mayHaveRun:true,cause:error});
   }
   let value;
   try{value=JSON.parse(String(stdout).trim().split(/\r?\n/).at(-1));}catch{throw Object.assign(new Error('Windows gave an unreadable media answer.'),{unavailable:action==='status',mayHaveRun:action!=='status'});}
   const outcome=typeof value?.outcome==='string'?value.outcome:'';
   if(outcome==='status')return {outcome,current:clip(value.current,200),sessions:(Array.isArray(value.sessions)?value.sessions:[]).map(normalizeSession).filter(Boolean).slice(0,12)};
+  if(outcome==='place'){
+    const at=Number(value.at),end=Number(value.end),ok=Number.isFinite(at)&&at>=0&&Number.isFinite(end)&&end>0;
+    return {outcome,session:normalizeSession(value.session),at:ok?Math.min(at,end):0,end:ok?end:0};
+  }
   if(outcome==='sought'){
     const place=Object.fromEntries(['from','to','length'].map(k=>[k,Number(value.seek?.[k])]));
     if(Object.values(place).some(n=>!Number.isFinite(n)||n<0))throw Object.assign(new Error('Windows gave an unreadable media answer.'),{mayHaveRun:true});
