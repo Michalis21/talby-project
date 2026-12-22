@@ -333,7 +333,7 @@ internal static class TalbyDesktopHost {
         try{button.Invoke();}
         catch(Exception error){
             var clock=Stopwatch.StartNew();
-            while(IsWindow(window)&&IsWindowVisible(window)){if(clock.ElapsedMilliseconds>400)throw new Failure("press_"+error.GetType().Name,"The app didn't confirm that press. Check the window before trying again.",true);Thread.Sleep(20);}
+            while(IsWindow(window)&&IsWindowVisible(window)){if(clock.ElapsedMilliseconds>400)throw new Failure("press_"+error.GetType().Name.ToLowerInvariant(),"The app didn't confirm that press. Check the window before trying again.",true);Thread.Sleep(20);}
         }
     }
     // "Show numbers": every clickable control in the app in front, with its place on screen (physical pixels).
