@@ -553,7 +553,15 @@ internal static class TalbySystemHost {
         int cloaked;if(DwmCloaked(hwnd,14,out cloaked,4)==0&&cloaked!=0)return false;
         var title=new StringBuilder(4);return GetWindowText(hwnd,title,4)>0;
     }
-    static List<object> AppWindows(){var list=new List<object>();EnumWindows(delegate(IntPtr h,IntPtr d){try{if(AppWindow(h)){var w=Describe(h);if(!Blocked.Contains((string)w["app"]))list.Add(w);}}catch{}return list.Count<60;},IntPtr.Zero);return list;}
+    // An app that stopped answering. Windows then hides its window and shows a stand-in ("Ghost") in its place.
+    [DllImport("user32.dll")] static extern bool IsHungAppWindow(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern IntPtr HungWindowFromGhostWindow(IntPtr hwnd);
+    static IntPtr Real(IntPtr h,out bool hung){
+        var cls=new StringBuilder(16);GetClassName(h,cls,16);hung=false;
+        if(cls.ToString()=="Ghost"){try{IntPtr real=HungWindowFromGhostWindow(h);if(real!=IntPtr.Zero){hung=true;return real;}}catch(EntryPointNotFoundException){}}
+        hung=IsHungAppWindow(h);return h;
+    }
+    static List<object> AppWindows(){var list=new List<object>();EnumWindows(delegate(IntPtr h,IntPtr d){try{if(AppWindow(h)){bool hung;IntPtr real=Real(h,out hung);var w=Describe(real);w["hung"]=hung;if(!Blocked.Contains((string)w["app"])&&!list.Exists(o=>(string)((Dictionary<string,object>)o)["handle"]==(string)w["handle"]))list.Add(w);}}catch{}return list.Count<60;},IntPtr.Zero);return list;}
     static IntPtr Target(Dictionary<string,object> request,out Dictionary<string,object> described){
         var target=Obj(request["target"]);string handle=Str(target,"handle",16);int pid=Int(target,"pid",1,int.MaxValue);
         if(!Regex.IsMatch(handle,"^[0-9A-Fa-f]{1,16}$"))throw new Failure("request","Invalid system request.");

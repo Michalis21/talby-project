@@ -625,6 +625,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   if(intent.type==='document-ask')intent=await documentRequest(intent,scope);
   if(intent.type==='help'&&intent.topic==='point')intent=await pointRequest(intent);
   if(intent.type==='help'&&intent.topic==='just-closed')intent=await justClosedRequest(intent);
+  if(intent.type==='help'&&intent.topic==='stuck')intent=await stuckRequest(intent);
   if(intent.type==='help'&&intent.topic==='note')intent=noteRequest(intent);
   if(intent.type==='help'&&intent.topic==='receipts'&&intent.op==='worked')intent={type:'help',topic:'note-answer',message:require('./core/receipts.cjs').didItWork(actionDiagnostics?.events||[])};
   if(intent.type==='help'&&intent.topic==='receipts'&&intent.op==='why')intent={type:'help',topic:'note-answer',message:require('./core/receipts.cjs').explainFailure(actionDiagnostics?.events||[])};
@@ -1832,6 +1833,17 @@ function deskLook(){
   // Not in the middle of a call, a presentation or a film: it is said once that is over.
   refreshQuiet();if(situations.silent(db.settings.situation)||quietCache.fullscreen||quietCache.inMeeting||dictation.active||meeting.active||focusUntil()>Date.now())return;
   hitRules(deskTime.due(rulesOf()));
+}
+// Which app stopped answering, and a word when it is back (CAT-A410).
+let stuckWatch=null;
+async function stuckRequest(intent){
+  const st=require('./core/stuck.cjs'),say=message=>({type:'help',topic:'note-answer',message}),list=async()=>(await systemHost.call({action:'apps'},{timeout:4000}))?.windows||[];
+  if(!systemHost?.available)return say('I can’t see your apps on this PC. Press Ctrl + Shift + Esc to open Task Manager: it marks the one that isn’t responding.');
+  let windows;try{windows=(await list()).filter(w=>w.pid!==process.pid);}catch{return say('Windows itself is slow to answer right now. Give it a few seconds and ask me again.');}
+  const front=intent.app?'':(await systemHost.call({action:'foreground'},{timeout:1500}).catch(()=>null))?.window?.handle,seen=st.look(windows,{app:intent.app,front});
+  if(intent.op==='close'&&seen.watch)return interpretRequest('close '+seen.watch.name,{messages:[]});
+  if(seen.watch){stuckWatch??=new st.StuckWatch({list,tell:message=>{if(closing)return;addMessage('assistant',message,'answer');voiceNotice=message;if(!smokeMode&&Notification.isSupported())try{new Notification({title:'Talby',body:message.slice(0,180),silent:false}).show();}catch{}save();broadcast();}});stuckWatch.start(seen.watch);}
+  return say(seen.message);
 }
 function toldRequest(text,intent){
   const t=require('./core/told-me.cjs');if(!t.mayAnswer(intent))return intent;
@@ -4015,6 +4027,15 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
           await command('When I’m away for 10 minutes, turn on dark mode');promised=last();const rules=rulesOf();hit=ruleWatch.away(rules,9*60000).length*100+ruleWatch.away(rules,11*60000).length*10+ruleWatch.away(rules,12*60000).length;
         }finally{app.setLoginItemSettings({openAtLogin:false,path:process.execPath,args:['--at-login'],name:'Talby self-test'});if(rulesOf().length)await command('Delete all my rules');}
         assert('“Start with Windows” writes Windows’ own start-up list, “Don’t start with Windows” clears it, and “When I’m away for 10 minutes, …” acts once per absence (CAT-A400) · '+[on,asked,off,promised].map(t=>t.slice(0,60)).join(' / '),/^From now on I start with Windows/.test(on)&&/--at-login/.test(entry)&&/^Yes\. I start with Windows/.test(asked)&&/^I won’t start/.test(off)&&!after&&/^Every time you’ve been away for 10 minutes, I’ll turn on dark mode/.test(promised)&&hit===10);}
+      // An app that stopped answering (CAT-A410): a real window that sleeps for a while, then wakes up.
+      {const all=()=>currentChat().messages,last=()=>all().at(-1).text;let none='',said='',back='',child=null;await command('Is anything frozen?');none=last();
+        const script="Add-Type -AssemblyName System.Windows.Forms;$f=New-Object System.Windows.Forms.Form;$f.Text='Talby zebra sleeper';$t=New-Object System.Windows.Forms.Timer;$t.Interval=500;$t.Add_Tick({$t.Stop();[System.Threading.Thread]::Sleep(16000)});$f.Add_Shown({$t.Start()});[System.Windows.Forms.Application]::Run($f)";
+        try{child=spawn('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-Command',script],{windowsHide:false,stdio:'ignore'});
+          for(let i=0;i<120;i++){await new Promise(r=>setTimeout(r,250));const w=((await systemHost.call({action:'apps'},{timeout:4000}).catch(()=>null))?.windows||[]).find(x=>/Talby zebra sleeper/.test(x.title));if(w?.hung)break;}
+          await command('Something is frozen');said=last();const from=all().at(-1).id;
+          for(let i=0;i<120&&!back;i++){await new Promise(r=>setTimeout(r,250));back=all().slice(all().findIndex(m=>m.id===from)+1).find(m=>/ is back\./.test(m.text))?.text||'';}
+        }finally{stuckWatch?.stop();child?.kill();}
+        assert('“Something is frozen” names the app Windows says stopped answering, and Talby says when it is back (CAT-A410) · '+[none,said,back].map(t=>t.slice(0,80)).join(' / '),/^Every open app is answering/.test(none)&&/isn’t answering Windows\./.test(said)&&/ is back\./.test(back));}
       // What the person tells about their own life (CAT-A409).
       {const last=()=>currentChat().messages.at(-1).text,ask=async t=>{await command(t);return last();};const saved=await ask('I put my passport in the top drawer'),there=await ask('Where is my passport?'),none=await ask('Where did I park?'),secret=await ask('Remember my wifi password is zebra'),gone=await ask('Forget where my passport is'),left=(db.settings.told||[]).length;
         assert('“I put my passport in the top drawer” is kept without being asked, “Where is my passport?” answers it at once, and passwords are refused (CAT-A409) · '+[saved,there,none,secret,gone].map(t=>t.slice(0,60)).join(' / '),/^Got it: you put your passport/.test(saved)&&/^You put your passport in the top drawer\. You told me/.test(there)&&/^You haven’t told me/.test(none)&&/password manager/.test(secret)&&/^Forgotten:/.test(gone)&&left===0);}

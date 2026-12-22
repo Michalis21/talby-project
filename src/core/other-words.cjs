@@ -54,6 +54,11 @@ const RULES=[
   [/^(?:how many|which) (?:windows|apps|programs) (?:are|do i have) open(?: (?:right )?now)?$/i,'what windows are open'],
   [/^(?:put (?:the |it at )?)?half (?:the )?volume$|^volume (?:at |to )?half$/i,'set the volume to 50%'],
   [/^what(?:'s| is) it (?:like |looking like )?(?:outside|out there)$/i,"what's the weather"],
+  // Said as a complaint, meant as a request (CAT-A410).
+  [/^(?:it'?s|this is|the screen'?s|my screen'?s) (?:way |far |a bit |a little |just )?too (bright|dark)(?: (?:in )?here)?$/i,(_,what)=>/bright/i.test(what)?'turn the brightness down':'turn the brightness up'],
+  [/^(?:brightness|screen brightness) (?:max|maximum|full|all the way up)$/i,'set the brightness to 100%'],[/^(?:brightness|screen brightness) (?:min|minimum|all the way down)$/i,'set the brightness to 0%'],
+  [/^(?:the |this )?(?:text|writing|font|page|print)(?:'s| is) (?:way |far |a bit |a little |just )?too (?:small|tiny)(?: (?:to read|for me))?$|^i (?:can'?t|cannot) read (?:this|that|it)(?:,? it'?s too small)?$|^(?:this|it)(?:'s| is) too (?:small|tiny) to read$/i,'zoom in twice'],
+  [/^(?:the |this )?(?:text|writing|font|page|print)(?:'s| is) (?:way |far |a bit |a little |just )?too (?:big|large|huge)$/i,'zoom out twice'],
   // Timers and reminders without the word.
   [/^(?:let me know|tell me|alert me|buzz me|shout) when ((?:\d+|[a-z]+(?:[ -][a-z]+)?) (?:seconds?|minutes?|hours?)) (?:are|is|have|has) (?:up|over|gone|passed|gone by)$/i,'set a timer for $1'],
   [/^(?:set|start) (?:a|an|my|the) [a-z]+ timer (?:for|of|to) (.+)$/i,'set a timer for $1'],
@@ -105,7 +110,7 @@ const RULES=[
 ];
 function otherWords(text){
   if(typeof text!=='string'||text.length>200)return null;
-  const clean=text.trim().replace(/[.!?]+$/,'').replace(/\s+/g,' ');let out=clean;
+  const clean=text.trim().replace(/[’‘]/g,"'").replace(/[.!?]+$/,'').replace(/\s+/g,' ');let out=clean;
   for(const [from,to] of RULES)out=out.replace(from,to);
   return out!==clean?out:null;
 }
