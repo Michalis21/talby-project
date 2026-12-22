@@ -2266,6 +2266,7 @@ async function pointWordsRequest(intent){
   const say=message=>({type:'help',topic:'note-answer',message}),at=screen.getCursorScreenPoint();
   if(privateActive())return say(require('./core/private-mode.cjs').REFUSAL);
   if(process.platform!=='win32'||!desktopBridge)return say('Reading the words under the mouse needs Talby on Windows.');
+  if(intent.unit==='selection')return selectionRequest(intent,say);
   let shot;
   try{
     const window=await desktopBridge.foregroundWindow({signal:AbortSignal.timeout(2500)}),p=screen.dipToScreenPoint(at),b=window.bounds;
@@ -2311,6 +2312,21 @@ async function pointWordsRequest(intent){
     return pw.requestFor(intent.op,intent.unit,hit.text,intent.to);
   }catch(error){return say('I could not read the words under the mouse: '+String(error.message||error).slice(0,120));}
   finally{try{await shot?.cleanup();}catch{}}
+}
+// Text already selected in the app in front (CAT-A612): taken by copying it, and the clipboard is put back.
+async function selectionRequest(intent,say){
+  if(!systemHost?.available)return say('Reading the selected text needs Talby on 64-bit Windows.');
+  let text;try{text=(await readForegroundSelection()).trim();}catch(error){return say(error.notStarted?'Select the text in your app first, then ask again.':'I could not read the selected text: '+String(error.message||error).slice(0,120));}
+  if(!text)return say('Nothing is selected. Select the text first, or point at it and say “this sentence” or “this paragraph”.');
+  if(intent.op==='mail-text'){
+    const a=require('./core/point-things.cjs').actionFor(intent,{text,exact:true});if(smokeMode){smokeOpened.push(a.open.url);return say(a.message);}
+    if(!app.getApplicationNameForProtocol('mailto:')){await clip.writeText(a.copy);return say(a.fallback);}
+    await shell.openExternal(a.open.url);return say(a.message);
+  }
+  const one=text.replace(/\s+/g,' ');
+  if(['define','spell'].includes(intent.op)&&one.split(' ').length>(intent.op==='define'?3:6))return say(`That’s ${one.split(' ').length} words. Select one word, or say “explain the selection”.`);
+  if(text.length>3000&&['translate','explain','summarize'].includes(intent.op))return say('That’s more than I read in one go (3,000 characters). Select a shorter part.');
+  return require('./core/point-words.cjs').requestFor(intent.op,'text',text,intent.to);
 }
 async function documentRequest(intent,scope){
   if(!scope||!folderAccess)return {type:'clarify',message:'Wait for a verified profile before using connected folders.',clarification:{kind:'command'}};
@@ -3604,6 +3620,9 @@ app.whenReady().then(async()=>{
                     await say('Press ctrl+a');for(const ask of ['Remove the empty lines','Remove duplicates','Sort these lines','Number them']){const t8=Date.now(),said=await say(ask);steps.push((Date.now()-t8)+' ms '+said.slice(0,60));if(ask!=='Number them')await say('Press ctrl+a');}
                     const own=await clip.readText(),tidy=await raw();await say('Press ctrl+a');await say('Make this uppercase');await say('Undo that');const back=await raw();
                     assert('“Remove the empty lines”, “remove duplicates”, “sort these lines” and “number them” tidy the selected text in place, keep your clipboard, and “undo that” works (CAT-A611) · '+[...steps,tidy,'clipboard: '+own,back].join(' | '),tidy==='1. Apple/2. fig 9/3. fig 10/4. pear'&&own==='my own copy'&&back===tidy);
+                    // The selected text as the thing meant (CAT-A612): an email with it, and a word spelled out.
+                    await say('Press ctrl+a');smokeOpened.length=0;const mailed=await say('Email the selection');await say('Press ctrl+home');await say('Go to the end of the line');await say('Select the last word');const spelled=await say('Spell the selected word');
+                    assert('“Email the selection” and “spell the selected word” use the text selected in the app (CAT-A612) · '+[mailed,smokeOpened[0]||'nothing',spelled].map(x=>x.slice(0,160)).join(' | '),/^mailto:\?subject=1\.%20Apple/.test(smokeOpened[0]||'')&&/Apple: A P P L E/.test(spelled));
                     await say('Press ctrl+a');await clip.writeText(kept);await say('Press ctrl+v');await new Promise(r=>setTimeout(r,300));}
                   // Moving and selecting by keyboard (CAT-A605), typed over so the page shows where each one landed.
                   await say('Press ctrl+end');const t7=Date.now();await say('Select the last two words');const took7=Date.now()-t7;await say('Type two capes');await say('Go to the start of the line');await say('Type Finally');await say('Go to the end of the line');await say('Type again');const after7=await pageNow();

@@ -22,7 +22,7 @@ test('it changes nothing it can’t see, in a terminal or in Talby, and says whe
   const run=async(op,text,over={})=>{const pasted=[];let read=null;const window={handle:'A1',pid:5,app:'notepad',...over};
     const deps={front:async()=>window,selection:async()=>text,paste:async(t,w,landed)=>{pasted.push(t);return landed();},talbyPid:9,bridge:{selectText:async q=>{read=q;return over.reads===undefined?{state:'selected',selected:pasted.at(-1)}:over.reads;}}};
     let out;try{out=await tidySelection(op,deps);}catch(e){out={message:e.message};}return {out,pasted,read};};
-  let r=await run('sort','b\na');assert.deepEqual(r.pasted,['a\nb']);assert.equal(r.out.evidence.state,'verified');assert.equal(r.out.edits,1);assert.deepEqual([r.read.query,r.read.until],['a','b']);
+  let r=await run('sort','b\na');assert.deepEqual(r.pasted,['a\nb']);assert.equal(r.out.evidence.state,'verified');assert.equal(r.out.edits,1);assert.deepEqual([r.read.query,r.read.until,r.read.whole],['a','b',true]);
   r=await run('sort','b\na',{reads:{state:'absent'}});assert.equal(r.out.evidence.state,'handoff');
   for(const [op,text,over,say] of [['sort','',{},/Nothing is selected/],['sort','one',{},/Only one line/],['sort','b\na',{app:'WindowsTerminal'},/terminal/],['sort','b\na',{pid:9},/in your app first/],['sort','a\nb',{},/already in order/],['count','two words',{},/^2 words and 9 characters in 1 line selected/]]){r=await run(op,text,over);assert.match(r.out.message,say);assert.deepEqual(r.pasted,[]);}
   assert.match((await run('bullets','a\nb',{app:'WINWORD'})).out.message,/plain text/);

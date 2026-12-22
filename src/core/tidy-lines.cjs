@@ -75,7 +75,7 @@ async function tidySelection(op,{front,selection,paste,bridge,talbyPid,label=app
   const landed=await paste(fresh,window,async()=>{
     if(!bridge?.selectText||!rows.length)return false;
     const a=key(rows[0]),b=key(rows.at(-1).slice(-80));if(!a||!b)return false;
-    const r=await bridge.selectText({query:a,...(rows.length>1?{until:b}:{}),handle:window.handle},{talbyPid,signal}).catch(()=>null);
+    const r=await bridge.selectText({query:a,...(rows.length>1?{until:b,whole:true}:{}),handle:window.handle},{talbyPid,signal}).catch(()=>null);
     return r?.state==='selected'&&flat(fresh).includes(flat(r.selected))&&flat(r.selected).length>=flat(fresh).length*.9-4;
   });
   const gone=before.length-rows.length,n=many(rows.length,'line');

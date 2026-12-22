@@ -28,7 +28,8 @@ test('your own app opens with it filled in, and says so when it was read from a 
   assert.ok(!actionFor({op:'whatsapp'},{text,at:at('0800'),exact:true}).open,'no country code: never guessed');
   assert.equal(actionFor({op:'mail'},{text,exact:true}).open.url,'mailto:anna.k@example.co.uk');
   const mail=actionFor({op:'mail-text',unit:'paragraph'},{text:'We moved & grew. See you?\nBring 50% off.',exact:true}).open.url;
-  assert.equal(mail,'mailto:?subject=We%20moved%20%26%20grew&body=We%20moved%20%26%20grew.%20See%20you%3F%20Bring%2050%25%20off.');
+  assert.equal(mail,'mailto:?subject=We%20moved%20%26%20grew&body=We%20moved%20%26%20grew.%20See%20you%3F%0D%0ABring%2050%25%20off.');
+  assert.match(actionFor({op:'mail-text',unit:'selection'},{text:'1. Apple\n2. Pear',exact:true}).open.url,/subject=1\.%20Apple&body=1\.%20Apple%0D%0A2\.%20Pear$/);
   assert.equal(actionFor({op:'copy-thing',thing:'price'},{text,exact:true}).copy,'€12.50');
   assert.deepEqual(actionFor({op:'map'},{text:'Address: 5 Hill St, Athens',exact:true}).request,{type:'search',query:'5 Hill St, Athens',site:'maps'});
   assert.match(actionFor({op:'call'},{text:'Nothing here'}).message,/don’t see a phone number/);

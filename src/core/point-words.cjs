@@ -16,6 +16,13 @@ function parsePointWords(s){
   if((m=s.match(new RegExp(`^(?:add|save|put|write) (?:this|that) ${UNIT} (?:to|in|into) (?:my )?notes$|^(?:note|note down|make a note of) (?:this|that) ${UNIT}$`))))return {type:'help',topic:'point-words',op:'note',unit:m[1]||m[2]};
   if(/^(?:spell|how do (?:you|i) spell) (?:this|that) word$/.test(s))return {type:'help',topic:'point-words',op:'spell',unit:'word'};
   if((m=s.match(/^(?:count the words in|how many words are in|how long is) (?:this|that) (line|sentence|paragraph)$/)))return {type:'help',topic:'point-words',op:'count',unit:m[1]};
+  // The same for text that is already selected (CAT-A612): "translate the selection to Greek", "explain what I selected".
+  const SEL="(?:(?:the|my|this) (?:selection|(?:selected|highlighted|marked) (?:text|words?|part|bit|sentences?|paragraphs?|lines?))|what(?:'s| is| i(?:'ve| have)?) (?:selected|highlighted|marked))";
+  if((m=s.match(new RegExp(`^(define|look up|search|search for|google|explain|summari[sz]e|translate|spell|e-?mail) ${SEL}(?: (?:in)?to ([a-z]+))?$`)))&&(!m[2]||m[1]==='translate'&&LANG.test(m[2]))){
+    const op=/^(?:look|search|google)/.test(m[1])?'search':/^summ/.test(m[1])?'summarize':/^e-?mail/.test(m[1])?'mail-text':m[1];
+    return {type:'help',topic:'point-words',op,unit:'selection',...(m[2]?{to:m[2][0].toUpperCase()+m[2].slice(1)}:{})};
+  }
+  if(new RegExp(`^(?:add|save|put|write) ${SEL} (?:to|in|into) (?:my )?notes$|^(?:note|note down|make a note of) ${SEL}$`).test(s))return {type:'help',topic:'point-words',op:'note',unit:'selection'};
   if(/^select (?:this|that) word$/.test(s))return {type:'click',name:'the pointer',at:'pointer',how:'double'};
   return null;
 }

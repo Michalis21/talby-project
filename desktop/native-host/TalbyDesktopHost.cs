@@ -524,7 +524,10 @@ internal static class TalbyDesktopHost {
             var hits=WholeHits(area,query);if(hits.Count==0)return new {window=described,state="absent"};
             TextPatternRange pick=null;
             if(until!=null){
-                foreach(var end in WholeHits(area,until)){
+                // "whole" takes everything from the first of the one to the last of the other: lines just put there, where a word can stand twice.
+                object rawWhole;bool all=request.TryGetValue("whole",out rawWhole)&&rawWhole is bool&&(bool)rawWhole;var ends=WholeHits(area,until);
+                if(all){ends.Reverse();hits.RemoveRange(1,hits.Count-1);}
+                foreach(var end in ends){
                     foreach(var start in hits)if(start.CompareEndpoints(TextPatternRangeEndpoint.End,end,TextPatternRangeEndpoint.Start)<=0)pick=start;
                     if(pick!=null){pick=pick.Clone();pick.MoveEndpointByRange(TextPatternRangeEndpoint.End,end,TextPatternRangeEndpoint.End);break;}
                 }

@@ -82,8 +82,8 @@ function actionFor(intent,{text,at=-1,exact=false}){
   if(intent.op==='offer')return {message:offer(text,at)||'Point at some words, a phone number, an address or a link, then ask again.',offered:true};
   const words=text.replace(/\s+/g,' ').trim();
   if(intent.op==='mail-text'){
-    const first=words.split(/(?<=[.!?…])\s/)[0],subject=first.length>60?first.slice(0,60).replace(/\s+\S*$/,'')+'…':first.replace(/[.]$/,''),body=words.slice(0,1500);
-    return {open:{scheme:'mailto',url:`mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`},message:`Started an email with the ${intent.unit}${words.length>1500?', cut to its first 1,500 characters':''}. Add who it’s for; nothing is sent until you send it.${check}`,copy:words,fallback:`No email app is set up on this PC, so I copied the ${intent.unit}.`};
+    const first=text.trim().split('\n')[0].replace(/\s+/g,' ').split(/(?<=\p{L}[.!?…])\s/u)[0].trim(),subject=first.length>60?first.slice(0,60).replace(/\s+\S*$/,'')+'…':first.replace(/[.]$/,''),body=text.trim().replace(/\r\n?/g,'\n').slice(0,1500).replace(/\n/g,'\r\n');
+    return {open:{scheme:'mailto',url:`mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`},message:`Started an email with the ${intent.unit}${text.trim().length>1500?', cut to its first 1,500 characters':''}. Add who it’s for; nothing is sent until you send it.${check}`,copy:text.trim(),fallback:`No email app is set up on this PC, so I copied the ${intent.unit}.`};
   }
   if(intent.op==='map'||intent.op==='route'){
     const place=words.replace(/^(?:(?:our |my |home |postal |delivery |shipping )?address|location|venue|where|place)\s*:\s*/i,'').slice(0,160);

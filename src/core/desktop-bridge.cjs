@@ -117,9 +117,9 @@ class DesktopBridge extends EventEmitter {
     return {window:cleanWindow(data?.window),...picked(data)};
   }
   // The same through the app's own text, without a picture or the mouse. state: selected, several (count), absent or unsupported.
-  async selectText({query,until,nth,handle},{talbyPid,signal}={}){
+  async selectText({query,until,nth,handle,whole},{talbyPid,signal}={}){
     if(![query,until??'x'].every(v=>typeof v==='string'&&v.trim()&&v.length<=80)||typeof handle!=='string'||!/^[0-9A-F]{1,16}$/i.test(handle)||nth!==undefined&&!(Number.isInteger(nth)&&nth>=0&&nth<60))throw Object.assign(new Error('Invalid text to select.'),{notStarted:true});
-    const data=await this.#call({action:'select-text',query:query.trim(),handle,...(until?{until:until.trim()}:{}),...(nth!==undefined?{nth}:{}),...(talbyPid?{talbyPid}:{})},{signal,mutating:true});
+    const data=await this.#call({action:'select-text',query:query.trim(),handle,...(until?{until:until.trim(),...(whole?{whole:true}:{})}:{}),...(nth!==undefined?{nth}:{}),...(talbyPid?{talbyPid}:{})},{signal,mutating:true});
     const state=['selected','several','absent'].includes(data?.state)?data.state:'unsupported';
     return {window:cleanWindow(data?.window),state,count:Number.isSafeInteger(data?.count)?data.count:0,...(state==='selected'?picked(data):{})};
   }

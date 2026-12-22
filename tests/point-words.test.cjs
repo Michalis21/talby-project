@@ -32,3 +32,9 @@ test('note, spell and count what the mouse points at',()=>{
   assert.equal(requestFor('spell','word','Café').message,'Café: C A F É');
   assert.match(requestFor('count','sentence','It is red - really.').message,/4 words/);
 });
+
+test('the selected text can be the thing meant (CAT-A612)',()=>{
+  for(const [t,op] of [['Translate the selection to Greek','translate'],['Explain the selected text','explain'],['Summarize what I selected','summarize'],['Search the selection','search'],['Define the selected word','define'],['Email the selection','mail-text'],['Save the selected text to my notes','note'],['Note down the selection','note']]){const i=route(t);assert.equal(i.topic,'point-words',t);assert.deepEqual([i.op,i.unit],[op,'selection'],t);}
+  assert.equal(route('Translate the selection to Greek').to,'Greek');
+  for(const t of ['Read the selection','Copy the selection','Explain natural selection','Translate the selection to the right'])assert.notEqual(route(t).unit,'selection',t);
+});
