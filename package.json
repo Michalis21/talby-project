@@ -72,7 +72,8 @@
           "*.py",
           "*.txt",
           "speech-standard-manifest.json",
-          "speech-english-manifest.json"
+          "speech-english-manifest.json",
+          "voice-natural-manifest.json"
         ]
       },
       {

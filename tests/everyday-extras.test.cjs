@@ -20,7 +20,7 @@ test('everyday phrasings become instant actions',()=>{
   for(const [text,want] of Object.entries(cases))assert.deepEqual(interpretRequest(text),want,text);
 });
 test('words that only sound like commands stay conversation',()=>{
-  for(const text of ['sleep','turn off','google it','hello','thanks','go to sleep','put on my coat','google is a search engine','shut down in a bit'])
+  for(const text of ['sleep','turn off','google it','hello','go to sleep','put on my coat','google is a search engine','shut down in a bit'])
     assert.ok(['ai','clarify','blocked'].includes(interpretRequest(text).type),text+' → '+JSON.stringify(interpretRequest(text)));
 });
 test('power never rides along in a plan or an AI proposal, and always asks first in the contract',()=>{

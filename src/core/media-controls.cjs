@@ -6,8 +6,10 @@ const {rx}=require('./rx.cjs');
 // can't confirm. "What's playing?" reads the title the player gives Windows, then window titles.
 // Talby never listens to the audio.
 const {mediaSession,nowPlayingMessage,appName,describe,APP_TARGETS}=require('./media-session.cjs');
+const {validateSeek,seekMessage}=require('./media-seek.cjs');
+const {validateMode,modeMessage}=require('./media-modes.cjs');
 const fold=v=>String(v).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim();
-const KEYS=Object.freeze(['play-pause','play','pause','next','previous','stop']);
+const KEYS=Object.freeze(['play-pause','play','pause','next','previous','stop','seek','shuffle','repeat']);
 const APPS=Object.freeze(Object.keys(APP_TARGETS));
 // Songs and music keep their existing flow (Spotify follow-ups, or Talby asks which player).
 // Media keys cover videos, podcasts and other players.
@@ -25,7 +27,7 @@ function parseMediaCommand(clean){
     const key=/^(?:pause)$/.test(verb)?'pause':verb==='stop'?'stop':/^(?:resume|unpause|continue)$/.test(verb)?'play':/^(?:skip|next)$/.test(verb)?'next':'previous';
     return {type:'media',key,app};
   }
-  if(/^what(?:'s| is)(?: currently)? playing(?: (?:right )?now)?$|^what (?:song|track|music) is (?:this|playing)$|^τι (?:παιζει|ακουγεται)(?: τωρα)?$|^ποιο τραγουδι παιζει$/.test(s))return {type:'now-playing'};
+  if(/^what(?:'s| is)(?: currently)? playing(?: (?:right )?now)?$|^what (?:song|track|music) is (?:this|playing)$|^who(?:'s| is)? (?:sings|singing|sang|the (?:singer|artist|band)|playing)(?: (?:this|it|that|here|now|right now))?(?: (?:song|track|one|tune))?$|^what(?:'s| is) (?:this|that|the) (?:song|track|tune)(?: called)?$|^(?:name|identify) (?:this|that) (?:song|track|tune)$|^what am i listening to$|^τι (?:παιζει|ακουγεται)(?: τωρα)?$|^ποιο τραγουδι παιζει$/.test(s))return {type:'now-playing'};
   if(rx(`^pause ${MEDIA}$|^(?:παυσε|σταματα προσωρινα) (?:το βιντεο|το podcast|την αναπαραγωγη|την ταινια|το επεισοδιο)$`).test(s))return {type:'media',key:'pause'};
   if(rx(`^(?:resume|play|unpause|continue) ${MEDIA}$|^(?:συνεχισε|παιξε) (?:το βιντεο|το podcast|την αναπαραγωγη|την ταινια|το επεισοδιο)$`).test(s))return {type:'media',key:'play'};
   if(rx(`^(?:next|skip)(?: the| this| that)? (?:video|episode)(?: please)?$|^(?:επομενο (?:βιντεο|επεισοδιο))$`).test(s))return {type:'media',key:'next'};
@@ -47,13 +49,15 @@ function validateMediaStep(step){
   if(!step)return null;
   if(step.type==='now-playing'){if(Object.keys(step).length!==1)throw new Error('Invalid action.');return {type:'now-playing'};}
   if(step.type!=='media')return null;
-  const extra=Object.keys(step).filter(k=>!['type','key','app'].includes(k));
-  if(!KEYS.includes(step.key)||extra.length||(step.app!==undefined&&!APPS.includes(step.app)))throw new Error('Choose play, pause, play-pause, next, previous or stop.');
+  const extra=Object.keys(step).filter(k=>!['type','key','app',...(step.key==='seek'?['by','at','part']:step.key==='shuffle'||step.key==='repeat'?['mode']:[])].includes(k));
+  if(!KEYS.includes(step.key)||extra.length||(step.app!==undefined&&!APPS.includes(step.app)))throw new Error('Choose play, pause, play-pause, next, previous, stop, seek, shuffle or repeat.');
+  if(step.key==='seek')return validateSeek(step);
+  if(step.key==='shuffle'||step.key==='repeat')return validateMode(step);
   return step.app?{type:'media',key:step.key,app:step.app}:{type:'media',key:step.key};
 }
 const SENT={'play-pause':'Pressed play/pause','play':'Pressed play','pause':'Pressed pause','next':'Skipped to the next track','previous':'Went back a track','stop':'Stopped playback'};
 const HOST_KEY={'play':'play-pause','pause':'play-pause'};
-const SESSION_ACTION={'play-pause':'toggle','play':'play','pause':'pause','next':'next','previous':'previous','stop':'stop'};
+const SESSION_ACTION={'play-pause':'toggle','play':'play','pause':'pause','next':'next','previous':'previous','stop':'stop','seek':'seek','shuffle':'shuffle','repeat':'repeat'};
 const verified=(message,state='verified')=>({message,kind:'media',evidence:{state,method:'media-session'}});
 const notStarted=message=>Object.assign(new Error(message),{notStarted:true});
 async function pressKey(a,{host,signal}){
@@ -61,9 +65,13 @@ async function pressKey(a,{host,signal}){
   return {message:`${SENT[a.key]} using the media key. Windows doesn’t confirm what the player did, so check the player if it matters.`,kind:'media',evidence:{state:'handoff',method:'media-key'}};
 }
 // What Windows said back, in words. Every "done" here was read back from Windows' media session.
-function sessionReply(a,{outcome,session}){
+function sessionReply(a,{outcome,session,seek,mode}){
   const what=describe(session),app=session?appName(session.app):'';
   switch(outcome){
+    // “Undo that” goes back to the exact spot.
+    case 'sought':return {...verified(seekMessage(a,seek,what)),undo:{type:'media',key:'seek',at:Math.round(seek.from/1000),...(a.app?{app:a.app}:{})}};
+    case 'mode':return {...verified(modeMessage(a,mode,app,what),mode.from===mode.to?'unchanged':'verified'),...(mode.from===mode.to?{}:{undo:{type:'media',key:a.key,mode:mode.from,...(a.app?{app:a.app}:{})}})};
+    case 'live':throw notStarted(`${what} has no timeline to move in. It may be a live stream.`);
     case 'paused':return verified(`Paused ${what}.`);
     case 'playing':return verified(`Playing ${what}.`);
     case 'stopped':return verified(`Stopped ${what}.`);
@@ -75,7 +83,7 @@ function sessionReply(a,{outcome,session}){
     case 'no-session':
       if(a.key==='pause'||a.key==='stop')return verified(a.app?'That player isn’t playing anything Windows can see.':'Nothing is playing right now.','unchanged');
       throw notStarted(a.app?'That player isn’t playing anything Windows can see. Start it there first.':'There’s nothing to control: no player has shared its media with Windows. Start something playing, or say “Play … on Spotify”.');
-    case 'unavailable':throw notStarted(`${app||'The player'} doesn’t allow ${a.key==='next'?'skipping ahead':a.key==='previous'?'going back':a.key==='stop'?'stopping':a.key==='pause'?'pausing':'that'} right now.`);
+    case 'unavailable':if(a.mode)throw notStarted(`${app||'The player'} doesn’t let other apps change ${a.key} right now. Use its own ${a.key} button.`);throw notStarted(`${app||'The player'} doesn’t allow ${a.key==='next'?'skipping ahead':a.key==='previous'?'going back':a.key==='stop'?'stopping':a.key==='pause'?'pausing':a.key==='seek'?'other apps to move it':'that'} right now.`);
     case 'rejected':throw notStarted(`${app||'The player'} declined the request. Nothing changed.`);
     default:return {message:`${app||'The player'} accepted the request. Windows didn’t confirm the result yet, so check the player if it matters.`,kind:'media',evidence:{state:'handoff',method:'media-session'}};
   }
@@ -84,9 +92,10 @@ async function runMedia(action,{host,signal,session=mediaSession}){
   const a=validateMediaStep(action);
   if(a.type==='now-playing')return nowPlaying({host,signal,session});
   let result;
-  try{result=await session(SESSION_ACTION[a.key],{app:a.app||'',signal});}
+  try{result=await session(SESSION_ACTION[a.key],{app:a.app||'',signal,...(a.key==='seek'?{seek:a}:{}),...(a.mode?{mode:a.mode}:{})});}
   catch(error){
     // Windows' media sessions are out of reach (not Windows, PowerShell missing): fall back to a key.
+    if(error?.unavailable&&(a.key==='seek'||a.mode))throw notStarted(`Windows can’t reach the player right now, so nothing was ${a.mode?'changed':'moved'}.`);
     if(error?.unavailable&&!a.app&&host)return pressKey(a,{host,signal});
     throw error;
   }

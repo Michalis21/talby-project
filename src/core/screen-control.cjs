@@ -48,7 +48,7 @@ function parseScreenControl(text){
     if(n>MAX_REPEAT)return {type:'clarify',message:`I can zoom up to ${MAX_REPEAT} steps at once.`};
     return {type:'keys',combo:m[1]==='in'?'ctrl+plus':'ctrl+minus',repeat:n};
   }
-  if(/^(?:reopen|restore|bring back|open) (?:the )?(?:last )?tab (?:that )?i (?:just )?closed$|^undo (?:close|closing) (?:the |that )?tab$|^(?:reopen|restore|bring back) (?:that|the|my|the last|my last) tab$/.test(s))return {type:'keys',combo:'ctrl+shift+t',repeat:1};
+  if(/^(?:reopen|restore|bring back|open) (?:the )?(?:last )?tab (?:that )?i (?:just )?closed$|^undo (?:close|closing) (?:the |that )?tab$|^(?:reopen|restore|bring back) (?:that|the|my|the last|my last|the previous|the closed) tab$/.test(s))return {type:'keys',combo:'ctrl+shift+t',repeat:1};
   if(/^(?:what|which) (?:app|window|program) (?:is this|am i in|am i using)$|^what(?:'s| is) this (?:app|program)(?: called)?$/.test(s))return {type:'help',topic:'screen-ask',question:'Say in one sentence which app this is and what it is showing.'};
   if(/^(?:summari[sz]e|sum up) what (?:i'm|i am) (?:looking at|seeing)$/.test(s))return {type:'help',topic:'screen-ask',question:'Summarize what is on this screen in plain words.'};
   if(/^what(?:'s| does| is) (?:this|that) (?:error|warning|message)(?: message)? (?:mean|say|saying)$/.test(s))return {type:'help',topic:'point',ask:'explain'};

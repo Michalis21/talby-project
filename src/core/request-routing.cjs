@@ -7,6 +7,7 @@ const {inspectLocalPlan,analyticsWorkflowGap}=require('./plans.cjs');
 const {actionContract,validateAction}=require('./action-registry.cjs');
 const {fixTypos}=require('./typo-fix.cjs');
 const {otherWords}=require('./other-words.cjs');
+const WINDOWS_TOOLS=/^open (?:task manager|device manager|file explorer)$/i;
 const guessedApp=app=>!!app&&app!=='this'&&!!require('./window-control.cjs').processesFor(app).guess;
 const NOT_ACTIONS=new Set(['ai','blocked','clarify','plan','start-app','power']);
 const {explicitAction,normalizeRequest,textRequirements,writingRequest}=require('./command-request.cjs');const {fromGreeklish}=require('./greeklish.cjs');
@@ -126,6 +127,10 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
   // "Next window" is not a music command: Alt+Tab is never pressed for you, so name the app instead.
   if(/^(?:please )?(?:next|previous|other|switch|change)(?: the)? window$|^switch windows$|^alt tab$/i.test(text.trim().replace(/[.!?]+$/,'')))
     return {type:'clarify',message:'Which window? Say “Switch to Chrome” or “Switch to Notepad”. I never press Alt+Tab for you, so nothing jumps to the wrong place.',clarification:{kind:'command'}};
+  {const said=text.trim().replace(/[.!?]+$/,'').replace(/^(?:(?:hey |ok |okay )?talby[,:]?\s+)?(?:please |can you |could you )?/i,'').replace(/ (?:please|now)$/i,'');
+    // Two things here can sleep, and one of them may hold unsaved work.
+    if(/^(?:go to sleep|sleep|go to bed|take a nap)$/i.test(said))return {type:'clarify',message:'The PC or me? Say “Put the PC to sleep”, or “Stop listening” to turn my microphone off.',clarification:{kind:'command'}};
+    if(/^(?:close|shut) (?:all|every)(?: of)?(?: the| my)?(?: (?:open|browser|chrome))? tabs?$/i.test(said))return {type:'clarify',message:'I don’t close every tab at once, because a half-written form would be lost. Say “Close this tab”, or “Close Chrome” for the whole window.',clarification:{kind:'command'}};}
   // "Type my name in the first field" is not text to type: Talby types exactly what follows, after you click the field.
   if(/^(?:please )?(?:type|write|enter|fill in|put)\b.{1,80}\b(?:in|into|on) (?:the |this |that )?(?:first |second |next |last |search |name |email |password )?(?:field|box|form|input|textbox|text box)$/i.test(text.trim().replace(/[.!?]+$/,'')))
     return {type:'clarify',message:'I type exactly the words you say. Click the field first, like “Click the search box”, then say “Type” and the words.',clarification:{kind:'command'}};
@@ -173,9 +178,10 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
     return {type:'clarify',message:`I don’t delete files for you, so nothing disappears by mistake. I can find it so you can press Delete yourself: say “Find files named ${d[1].trim()}”.`,clarification:{kind:'command'}};}
   if(/^(?:please )?(?:mute|unmute) (?:this|the|my|that) (?:tab|site|page|video)$/i.test(text.trim().replace(/[.!?]+$/,'')))
     return {type:'clarify',message:'Chrome has no keyboard shortcut for muting one tab. Right-click the tab and choose “Mute site”. To silence everything, say “Mute”.',clarification:{kind:'command'}};
-  // Moving a window between monitors is a Windows shortcut Talby does not press for you: say so, and teach it.
-  if(/^(?:please )?(?:move|send|put|throw|push|shift)\s+(?:this|it|that|\S+)(?:\s+window)?\s+(?:to|onto|on)\s+(?:my |the )?(?:other|second|2nd|next|left|right|external|another|primary|main|first)\s+(?:monitor|screen|display)$/i.test(text.trim().replace(/[.!?]+$/,'')))
-    return {type:'clarify',message:'I don’t move windows between screens yet. Windows does it in one move: click the window, then press Win + Shift + Left or Right arrow. I can also snap it to a side of this screen: say “Snap this window to the left”.',clarification:{kind:'command'}};
+  // Another monitor. "The left screen" is the screen on that side, not a side of this one.
+  {const w=/^(?:please )?(?:move|send|put|throw|push|shift|drag|get|show)\s+(?:the |my )?(this|it|that|.{2,40}?)(?:\s+window)?\s+(?:to|onto|on|over to)\s+(?:my |the )?(other|second|2nd|next|left|right|left-hand|right-hand|external|another|primary|main|first|big|tv)\s+(?:monitor|screen|display|tv)$/i.exec(text.trim().replace(/[.!?]+$/,'').replace(/\s+(?:please|now)$/i,''));
+   if(w&&!/\b(?:this|that|it)\b.+/i.test(w[1])||w&&/^(?:this|that|it)$/i.test(w[1])){const to=/^left/i.test(w[2])?'left':/^(?:primary|main|first)$/i.test(w[2])?'main':/^right/i.test(w[2])?'right':'other',current=/^(?:this|it|that|window)$/i.test(w[1]);
+    if(current||!guessedApp(w[1]))return {type:'window',op:'screen',to,...(current?{target:'current'}:{app:w[1].trim()})};}}
   // Music transport goes to Spotify right after Spotify was opened, otherwise to the active media session.
   if(intent.type==='media'){const spotify=resolveSpotifyFollowup(text,messages,now);if(spotify)return spotify;}
   // “Open the first result” right after a search opens that search’s top result.
@@ -199,7 +205,7 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
     // Politeness and punctuation around a command ("snap this window left please", "organize my desktop?"): read the plain request.
     {const plain=stripPolite(text);if(plain&&plain!==text.trim()){const again=interpretRequest(plain,{now,messages,pending,readClipboard});if(again&&!['ai','blocked'].includes(again.type))return again;}}
     // The same request in other people's words ("shut Chrome", "screenshot this").
-    {const plain=otherWords(text);if(plain){const again=interpretRequest(plain,{now});if(again&&!NOT_ACTIONS.has(again.type)&&!(again.type==='window'&&guessedApp(again.app)))return again;}}
+    {const plain=otherWords(text);if(plain){const again=interpretRequest(plain,{now});if(again&&(!NOT_ACTIONS.has(again.type)||again.type==='start-app'&&WINDOWS_TOOLS.test(plain))&&!(again.type==='window'&&guessedApp(again.app)))return again;}}
     // Typed typos ("opne chrome", "set a timmer"): accepted only when the corrected words become a real local action.
     {const fixed=fixTypos(text);if(fixed){const again=interpretRequest(fixed,{now});if(again&&!['ai','blocked','clarify','plan'].includes(again.type))return again;}}
     // Greeklish ("anoixe to spotify"): re-read in Greek, keeping only a real local action.
@@ -275,6 +281,21 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
 // "rename a.txt to b.txt?" is not a file called "b.txt?". A question stays a question for the AI, with its original words.
 function interpretRequest(text,options={}){
   if(!options.preparedPlan&&takenBack(text))return {type:'cancel'};
+  // “Rewind 2 minutes and 30 seconds” is one move, not two steps; “go to 2:30” is a moment, not an app (CAT-A369).
+  if(typeof text==='string'&&text.length<=160){
+// "Check the news", "show the time in London", "give me the date": a question, whichever verb it starts with.
+    {const ask=/^\s*(?:(?:hey |ok |okay )?talby[,:]?\s+)?(?:please |can you |could you )?(?:check|show|show me|tell me|give me|read me|read|let me see|see|say|look at|look up) (?:the |today'?s )?((?:current |latest )?(?:time|date|day|news|headlines|score)(?: (?:in|for|of|about|on) .{2,60}| (?:today|now|right now))?)[.!?]*\s*$/i.exec(text);
+      if(ask){const got=interpretRequest("what's the "+ask[1].replace(/ (?:right )?now$/i,'').replace(/^current /i,''),options);if(got&&!NOT_ACTIONS.has(got.type)&&got.type!=='clarify')return got;}}
+        const bare=text.replace(/^\s*(?:(?:hey |ok |okay )?talby[,:]?\s+)?/i,''),seek=require('./media-seek.cjs').parseSeek(bare);if(seek)return seek;
+    const pages=/^(?:please )?(?:go|take me) (back|forward) (?:(two|2|three|3|four|4) (?:pages?|times|steps)|(twice))[.!]*$/i.exec(bare.trim());
+    if(pages)return {type:'keys',combo:pages[1].toLowerCase()==='back'?'alt+left':'alt+right',repeat:pages[3]?2:{two:2,three:3,four:4}[pages[2].toLowerCase()]||+pages[2]};
+    const mode=require('./media-modes.cjs').parseMode(bare);if(mode)return mode;
+    // Before anything can guess: an emergency gets a number, not a chat (CAT-A377).
+    const call=require('./phone-calls.cjs').phoneCall(bare);if(call)return call;
+    // Streaming sites put these on a button.
+    const skip=/^(?:please )?skip (?:the |this |that )?(?:(intro|recap|credits)|ads?|advert(?:s|isement)?|commercials?)[.!?]*$/i.exec(bare.trim());
+    if(skip)text='click skip'+(skip[1]?' '+skip[1].toLowerCase():'');
+  }
   // "Play Coldplay on Spotify, no, on YouTube": only the player changes.
   if(typeof text==='string'&&text.length<=260)text=text.replace(/^(.{0,40}\bplay .{1,120}? on )(?:spotify|youtube),? (?:no|sorry|actually|wait|i mean)[,.]? (?:(?:no|wait|i mean|make it)[,.]? )?(?:on )?(spotify|youtube)([.!]?)$/i,'$1$2$3');
   // Speech recognition and fast typing drop the apostrophe: "whats on my clipboard" means "what's on my clipboard".

@@ -16,7 +16,7 @@ function captions(steps,width,height,strip){
   steps.forEach((s,i)=>{if(!Number.isFinite(s.speechStart))return;
     const last=end(i)||(s.endAt||s.speechEnd)+3000,shown=Math.min(last,s.answerAt||s.endAt||last);
     lines.push(`Dialogue: 0,${stamp(s.speechStart)},${stamp(shown)},Said,,0,0,0,,Spoken: “${ass(s.said)}”`);
-    lines.push(`Dialogue: 0,${stamp(shown)},${stamp(last)},${s.passed?'Done':'Miss'},,0,0,0,,${s.passed?'Checked':'Missed'}: ${ass(s.passed?s.proof:s.error||s.proof)}${s.passed&&s.answerSeenMs<0?' · on screen '+seconds(-s.answerSeenMs)+' before the last word ended':s.passed&&s.answerMs?' · '+seconds(s.answerMs):''}`);});
+    lines.push(`Dialogue: 0,${stamp(shown)},${stamp(last)},${s.passed?'Done':'Miss'},,0,0,0,,${s.passed?'Checked':'Missed'}: ${ass(s.passed?s.proof:s.error||s.proof)}${s.passed&&s.answerSeenMs<0?' · on screen '+seconds(-s.answerSeenMs)+' before the last word ended':s.passed&&s.voiceMs?' · speaking after '+seconds(s.voiceMs):s.passed&&s.answerMs?' · '+seconds(s.answerMs):''}`);});
   const size=Math.round(strip*0.36),style=(name,colour)=>`Style: ${name},Segoe UI,${size},${colour},&H00000000,&H00000000,0,1,0,0,2,40,40,${Math.round(strip*0.3)},1`;
   return ['[Script Info]','ScriptType: v4.00+',`PlayResX: ${width}`,`PlayResY: ${height+strip}`,'WrapStyle: 0','','[V4+ Styles]','Format: Name, Fontname, Fontsize, PrimaryColour, OutlineColour, BackColour, Bold, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
     style('Said','&H00F2F5F5'),style('Done','&H00B4E0A8'),style('Miss','&H007A9CFF'),'','[Events]','Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',...lines,''].join('\n');
@@ -49,7 +49,7 @@ function build(dir,ffmpeg){
   const probe=/Video:.*?\b(\d{3,5})x(\d{3,5})\b/.exec(run(['-hide_banner','-i','desktop.mp4']).stderr);if(!probe)throw new Error('The recording could not be read.');
   const width=Math.min(1280,Number(probe[1])),height=Math.round(Number(probe[2])*width/Number(probe[1])/2)*2,strip=Math.round(height*0.11/2)*2,zoom=Math.round(height*0.26/2)*2;
   fs.writeFileSync(path.join(dir,'captions.ass'),captions(reel.steps,width,height+zoom,strip));
-  const spoken=reel.steps.map((s,i)=>({at:s.speechStart,file:`clip-${i+1}.wav`})).filter(c=>Number.isFinite(c.at));
+  const spoken=[...reel.steps.map((s,i)=>({at:s.speechStart,file:`clip-${i+1}.wav`})),...(reel.voice||[]).filter(c=>/^voice-\d+\.wav$/.test(c.file)&&fs.existsSync(path.join(dir,c.file)))].filter(c=>Number.isFinite(c.at));
   const filters=[`[0:v]scale=${width}:${height}:flags=lanczos,split[full][top]`,
     // Talby's pill sits at the top centre and is tiny on a phone, so that part is shown again, enlarged, under the picture.
     `[top]crop=${Math.round(width*0.36/2)*2}:${Math.round(height*0.13/2)*2}:${Math.round(width*0.32/2)*2}:0,scale=-2:${zoom}:flags=lanczos[pill]`,

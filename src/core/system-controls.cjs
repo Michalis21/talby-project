@@ -7,7 +7,7 @@ const path=require('node:path'),fs=require('node:fs/promises'),crypto=require('n
 const {HelperServer}=require('./helper-server.cjs');
 const {spawn}=require('node:child_process');
 
-const CONTROLS=Object.freeze(['volume-set','volume-up','volume-down','mute','unmute','brightness-set','brightness-up','brightness-down','battery','disk','dark-mode','memory','windows-version','ip','computer-name','uptime','cpu','internet','health','architecture','mac','gpu','battery-health','screen','username','caps-lock','screen-off','lock','wifi-settings','bluetooth-settings','nightlight-settings','keyboard','settings','keep-awake']);
+const CONTROLS=Object.freeze(['volume-set','volume-up','volume-down','mute','unmute','sound-check','app-volume','brightness-set','brightness-up','brightness-down','battery','disk','dark-mode','memory','windows-version','ip','computer-name','uptime','cpu','internet','health','architecture','mac','gpu','battery-health','screen','username','caps-lock','screen-off','lock','wifi-settings','bluetooth-settings','nightlight-settings','keyboard','settings','keep-awake']);
 const SETTINGS=Object.freeze({'wifi-settings':['ms-settings:network-wifi','Wi-Fi'],'bluetooth-settings':['ms-settings:bluetooth','Bluetooth'],'nightlight-settings':['ms-settings:nightlight','Night light']});
 const DEFAULT_STEP=10;
 // Keyboard languages Talby can switch to. Windows only switches to layouts that are
@@ -53,6 +53,8 @@ function parseSystemCommand(s){
   if((m=s.match(rx(`^(?:turn\\s+(?:the\\s+)?(?:volume|sound|it|music)\\s+down|turn\\s+down\\s+(?:the\\s+)?(?:volume|sound|music)|volume\\s+down|quieter|(?:make\\s+(?:it|sound|music|volume)\\s+(?:quieter|softer))|(?:decrease|lower|reduce)\\s+(?:the\\s+)?(?:volume|sound))${BY}$`)))||(m=s.match(rx(`^(?:χαμηλωσε|μειωσε|κατεβασε)(?:\\s+(?:την\\s+ενταση|τον\\s+ηχο|τη\\s+μουσικη))?${BY}$`))))return out('volume-down',step(m[1])?{step:step(m[1])}:{});
   if(/^(?:mute(?: the| my)?(?: sound| volume| audio| speakers| computer| pc| music)?|turn (?:the )?(?:sound|volume|audio) off|turn off (?:the )?(?:sound|volume|audio)|silence(?: the computer)?)$|^(?:σιγαση|βαλε (?:σε )?σιγαση|κλεισε τον ηχο|κανε σιγαση)$/.test(s))return out('mute');
   if(/^(?:unmute(?: the| my)?(?: sound| volume| audio| speakers| computer| pc| music)?|turn (?:the )?(?:sound|volume|audio) (?:back )?on|turn on (?:the )?(?:sound|volume|audio))$|^(?:ανοιξε τον ηχο|βγαλε (?:απο )?(?:τη )?σιγαση|αναιρεση σιγασης)$/.test(s))return out('unmute');
+  // "The sound isn't working": look at what Windows is doing and put it right, instead of explaining where to click.
+  if(/^(?:check|fix|test|troubleshoot|repair) (?:sound|audio|speakers?|headphones|volume)$/.test(s))return out('sound-check');
   // Brightness
   if((m=s.match(rx(`^(?:(?:set|turn|put|change)\\s+)?(?:the\\s+)?(?:screen\\s+)?brightness\\s+(?:to\\s+|at\\s+)?${PERCENT}$`)))||(m=s.match(rx(`^(?:(?:βαλε|αλλαξε)\\s+)?(?:τη\\s+|την\\s+)?φωτεινοτητα\\s+(?:στο\\s+|στα\\s+)?${PERCENT}$`)))){const n=level(m[1]);return n===null?{type:'clarify',message:'Choose a brightness between 0 and 100%.'}:out('brightness-set',{level:n});}
   if((m=s.match(rx(`^(?:(?:make )?(?:the |it )?(?:screen )?brighter|brighter|brightness up|turn (?:the )?brightness up|turn up (?:the )?brightness|(?:increase|raise) (?:the )?(?:screen )?brightness)${BY}$`)))||(m=s.match(rx(`^(?:(?:αυξησε|ανεβασε|δυναμωσε) (?:τη |την )?φωτεινοτητα|πιο φωτεινη οθονη|φωτεινοτερη οθονη)${BY}$`))))return out('brightness-up',step(m[1])?{step:step(m[1])}:{});
@@ -160,6 +162,7 @@ function validateSystemStep(step){
   if(!step||step.type!=='system')return null;
   if(!CONTROLS.includes(step.control))throw new Error('This computer control is not supported.');
   const keys=Object.keys(step).filter(k=>!['type','control'].includes(k));
+  if(step.control==='app-volume')return require('./app-volume.cjs').validateAppVolume(step);
   const set=step.control.endsWith('-set'),relative=/-(?:up|down)$/.test(step.control);
   if(set){if(!Number.isInteger(step.level)||step.level<0||step.level>100||keys.some(k=>k!=='level'))throw new Error('Choose a level between 0 and 100.');return {type:'system',control:step.control,level:step.level};}
   if(relative){if(step.step!==undefined&&(!Number.isInteger(step.step)||step.step<1||step.step>100)||keys.some(k=>k!=='step'))throw new Error('Choose a step between 1 and 100.');return {type:'system',control:step.control,...(step.step!==undefined?{step:step.step}:{})};}
@@ -252,6 +255,32 @@ function batteryMessage(b){
   return parts.join(' ')+(b.saver?'. Battery saver is on.':'.');
 }
 
+// One look at the sound: nothing connected, muted, turned down, playing somewhere else, or nothing playing at all.
+// Muted and very low are put right at once (and can be undone); choosing other speakers stays with the person.
+const QUIET_BELOW=20,HEARD_AT=40;
+async function checkSound({host,openSettings,signal}){
+  const now=await host.call({action:'sound'},{signal}),through=now?.output?` through ${now.output}`:'';
+  const settings=async()=>{if(typeof openSettings!=='function')return false;try{await openSettings(PAGES.sound[0]);return true;}catch{return false;}};
+  const done=(message,extra={})=>({message,kind:'system',evidence:readBack('verified'),...extra});
+  if(!now?.present)return done('Windows can’t find any speakers or headphones. Plug them in or switch them on, and the sound starts by itself.');
+  const {level,muted}=now.volume||{};if(!Number.isInteger(level))throw new Error('Windows didn’t report the sound level.');
+  if(muted||level<QUIET_BELOW){
+    const data=level<QUIET_BELOW?await host.call({action:'volume',level:HEARD_AT},{signal}):await host.call({action:'mute',muted:false},{signal});
+    const at=data?.volume?.level;if(data?.volume?.muted||!Number.isInteger(at))throw new Error('Windows didn’t turn the sound back on.');
+    return done(`${muted?'The sound was muted':level?`The volume was only ${level}%`:'The volume was all the way down'}. It’s ${muted?'back on':'up now'}, at ${at}%${through}.`,
+      {undo:level<QUIET_BELOW&&!muted?{type:'system',control:'volume-set',level}:{type:'system',control:'mute'}});
+  }
+  const others=(Array.isArray(now.others)?now.others:[]).filter(n=>typeof n==='string').slice(0,3);
+  // Null means Windows didn't say, so Talby doesn't either.
+  const quiet=now.playing===false?', but nothing is playing right now':'';
+  if(now.playing===true||others.length){
+    const opened=others.length?await settings():false;
+    const where=now.playing===true?`Sound is playing right now${through||' on this PC'}, at ${level}%.`:`Sound is on${through}, at ${level}%${quiet}.`;
+    return done(where+(others.length?` If you expected it from ${others.length>1?others.slice(0,-1).join(', ')+' or '+others.at(-1):others[0]}, ${opened?'pick it in the sound settings I opened':'say “Open sound settings” and pick it there'}.`:now.playing===true?' If you hear nothing, check the speakers’ own volume and cable.':''));
+  }
+  return done(`Sound is on${through}, at ${level}%${quiet}. The app or video may be paused, or muted on its own.`);
+}
+
 async function runSystemAction(action,{host,openSettings,setRadio,waitForLock,signal,remembered,diskSpace,pcInfo}={}){
   const a=validateSystemStep(action);
   if(a.control==='settings'){
@@ -316,6 +345,8 @@ async function runSystemAction(action,{host,openSettings,setRadio,waitForLock,si
     const was=data?.before?.muted;
     return {message:a.control==='mute'?'Sound is muted.':`Sound is on at ${data.volume.level}%.`,kind:'system',evidence:readBack('verified'),...(typeof was==='boolean'&&was!==(a.control==='mute')?{undo:{type:'system',control:was?'mute':'unmute'}}:{})};
   }
+  if(a.control==='app-volume')return require('./app-volume.cjs').runAppVolume(a,{host,signal});
+  if(a.control==='sound-check')return checkSound({host,openSettings,signal});
   const [what,how]=a.control.split('-');const packet={action:what};
   if(how==='set')packet.level=a.level;else packet.delta=(how==='up'?1:-1)*(a.step||DEFAULT_STEP);
   const data=await host.call(packet,{signal});
@@ -331,7 +362,8 @@ async function runSystemAction(action,{host,openSettings,setRadio,waitForLock,si
 
 function describeControl(action){
   const a=validateSystemStep(action);
-  const labels={'volume-set':`Set the volume to ${a.level}%`,'volume-up':`Turn the volume up ${a.step||DEFAULT_STEP}%`,'volume-down':`Turn the volume down ${a.step||DEFAULT_STEP}%`,mute:'Mute the sound',unmute:'Unmute the sound','brightness-set':`Set screen brightness to ${a.level}%`,'brightness-up':`Raise brightness ${a.step||DEFAULT_STEP}%`,'brightness-down':`Lower brightness ${a.step||DEFAULT_STEP}%`,disk:'Check how much disk space is free','dark-mode':`Switch dark mode ${a.state}`,memory:'Check memory (RAM)','windows-version':'Check the Windows version',ip:'Show this PC’s network address','computer-name':'Show the PC’s name',uptime:'Check how long the PC has been on',cpu:'Check the processor',internet:'Test the internet connection',health:'Check why the PC is slow',architecture:'Check whether Windows is 64-bit',mac:'Read the MAC address',gpu:'Read the graphics card','battery-health':'Check battery health',screen:'Read the screen resolution',username:'Read the Windows user name','caps-lock':a.state?`Turn Caps Lock ${a.state}`:'Check Caps Lock','screen-off':'Turn the screen off','keep-awake':a.minutes?`Keep the PC awake for ${a.minutes} minutes`:'Let the PC sleep again',battery:'Check the battery',lock:'Lock the computer',keyboard:`Switch the keyboard to ${KEYBOARDS[a.language]?.[1]}`,settings:a.page==='screen-record'?'Open the Snipping Tool screen recorder':`Open ${PAGES[a.page]?.[1]} in Windows Settings`,'wifi-settings':a.state?`Turn Wi-Fi ${a.state}`:'Open Wi-Fi settings','bluetooth-settings':a.state?`Turn Bluetooth ${a.state}`:'Open Bluetooth settings','nightlight-settings':'Open Night light settings'};
+  if(a.control==='app-volume')return require('./app-volume.cjs').describeAppVolume(a);
+  const labels={'volume-set':`Set the volume to ${a.level}%`,'volume-up':`Turn the volume up ${a.step||DEFAULT_STEP}%`,'volume-down':`Turn the volume down ${a.step||DEFAULT_STEP}%`,mute:'Mute the sound',unmute:'Unmute the sound','sound-check':'Find out why there is no sound, and turn it on if it is muted or very low','brightness-set':`Set screen brightness to ${a.level}%`,'brightness-up':`Raise brightness ${a.step||DEFAULT_STEP}%`,'brightness-down':`Lower brightness ${a.step||DEFAULT_STEP}%`,disk:'Check how much disk space is free','dark-mode':`Switch dark mode ${a.state}`,memory:'Check memory (RAM)','windows-version':'Check the Windows version',ip:'Show this PC’s network address','computer-name':'Show the PC’s name',uptime:'Check how long the PC has been on',cpu:'Check the processor',internet:'Test the internet connection',health:'Check why the PC is slow',architecture:'Check whether Windows is 64-bit',mac:'Read the MAC address',gpu:'Read the graphics card','battery-health':'Check battery health',screen:'Read the screen resolution',username:'Read the Windows user name','caps-lock':a.state?`Turn Caps Lock ${a.state}`:'Check Caps Lock','screen-off':'Turn the screen off','keep-awake':a.minutes?`Keep the PC awake for ${a.minutes} minutes`:'Let the PC sleep again',battery:'Check the battery',lock:'Lock the computer',keyboard:`Switch the keyboard to ${KEYBOARDS[a.language]?.[1]}`,settings:a.page==='screen-record'?'Open the Snipping Tool screen recorder':`Open ${PAGES[a.page]?.[1]} in Windows Settings`,'wifi-settings':a.state?`Turn Wi-Fi ${a.state}`:'Open Wi-Fi settings','bluetooth-settings':a.state?`Turn Bluetooth ${a.state}`:'Open Bluetooth settings','nightlight-settings':'Open Night light settings'};
   return labels[a.control];
 }
 

@@ -8,6 +8,7 @@ const {stripHidden,quoteUntrusted,dataRule}=require('./untrusted.cjs');
 // Wikipedia, and only public source text plus the topic go to an AI; a topic that looks
 // personal is never sent anywhere.
 const {personalReason}=require('./free-eligibility.cjs');
+const {checkCitations,figureNote}=require('./citations.cjs');
 
 const UA='Talby/1.0 (desktop assistant; librys2026@gmail.com)';
 const MAX_SOURCES=4,EXTRACT_CHARS=1100,REPORT_SOURCES=6,REPORT_CHARS=2200;
@@ -130,9 +131,11 @@ async function runResearch(action,{fetch:fetchFn,ask,signal,saveReport,now=new D
   if(typeof ask==='function'){
     try{written=await ask(researchPrompt(a,fitSources(a,sources)),{signal});}catch(error){if(signal?.aborted)throw error;written=null;}
   }
-  const cited=typeof written==='string'&&/\[\d\]/.test(written)?written.trim():null;
-  if(report)return saveResearchReport(a,sources,cited,{saveReport,now});
-  if(cited)return {message:`${cited}\n\n${sourceList(sources)}`,kind:'research',evidence:{state:'verified',method:'wikipedia-sources'}};
+  // Citations are checked before anyone reads them, and the sources follow the reader's order.
+  const checked=typeof written==='string'?checkCitations(written,sources,{topic:a.topic}):null;
+  const note=checked?figureNote(checked.figures):'';
+  if(report)return saveResearchReport(a,checked?.sources||sources,checked&&checked.text+(note?`\n\n_${note}_`:''),{saveReport,now});
+  if(checked)return {message:`${checked.text}${note?`\n\n${note}`:''}\n\n${sourceList(checked.sources)}`,kind:'research',evidence:{state:'verified',method:'wikipedia-sources'}};
   // No AI (or an answer without citations): the sources speak for themselves.
   const lead=a.mode==='verify'?`I couldn’t check “${a.topic}” with AI right now, so here is what the sources say:`:`Here is what the sources say about “${a.topic}”:`;
   const body=sources.map(s=>`• ${firstSentences(s.extract)} [${s.n}]`).join('\n');

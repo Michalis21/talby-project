@@ -5,7 +5,7 @@
 // losing anything. Sending, deleting, paying, typing, clicking, timers and settings always wait for the whole sentence.
 // Signature: the head start is counted. The finished sentence takes over the page that is already open instead of opening a
 // second one, corrects it in the same tab when the words changed, and says how many seconds early it began.
-const {SITES,siteSearchURL}=require('./site-search.cjs');
+const {SITES,siteSearchURL,wayTo}=require('./site-search.cjs');
 const {luckyURL}=require('./search-open.cjs');const {rx}=require('./rx.cjs');
 
 const HOMES=Object.freeze({youtube:'https://www.youtube.com/',google:'https://www.google.com/',wikipedia:'https://www.wikipedia.org/',amazon:'https://www.amazon.com/',reddit:'https://www.reddit.com/',github:'https://github.com/',ebay:'https://www.ebay.com/'});
@@ -61,7 +61,7 @@ function destination(text,site,{interpret}){
   try{const a=interpret(original);if(a?.type!=='search'||a.browser||a.fromClipboard||a.fromScreen||(a.site||'google')!==site||typeof a.query!=='string'||!a.query.trim()||/^(?:and|then) /i.test(a.query))return null;
     return {action:a,url:a.lucky?luckyURL(a.query,a.site):siteSearchURL(site,a.query)};}catch{return null;}
 }
-const label=st=>st.kind==='app'?st.name||st.app:st.kind==='search'?`${SITES[st.site]?.name||'Google'} results for “${st.query}”`:SITES[st.site]?.name||String(st.site).replace(/(^|\s)\p{Ll}/gu,c=>c.toUpperCase());
+const label=st=>st.kind==='app'?st.name||st.app:st.site==='directions'?wayTo(st.query).replace(/^Opened /,''):st.kind==='search'?`${SITES[st.site]?.name||'Google'} results for “${st.query}”`:SITES[st.site]?.name||String(st.site).replace(/(^|\s)\p{Ll}/gu,c=>c.toUpperCase());
 const TTL=30000,QUIET=200;
 // Live words come without the final spelling: "mr beast" and "Mr. Beast", "lo fi" and "lo-fi" are the same results page.
 const plainUrl=u=>{let v=String(u);try{v=decodeURIComponent(v);}catch{}return v.toLowerCase().replace(/['’]/g,'').replace(/[.,!?'’+\s-]+/g,'');};
@@ -75,6 +75,7 @@ function ownTab(record,before,front,browsers){
   if(record.kind==='site')return title.startsWith(name);
   // While a page loads, the browser shows its address as the title.
   if(record.kind==='search'&&record.url&&plainUrl(front.title).startsWith(plainUrl(record.url).replace(/^https:\/\/(?:www)?/,'')))return true;
+  if(record.site==='directions')return title.includes(name);
   if(record.kind==='search')return title.includes(name)&&title.replace(/[.,!?']/g,'').startsWith(fold(record.query).replace(/[.,!?']/g,'').slice(0,40));
   return false;
 }

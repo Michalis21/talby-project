@@ -51,7 +51,7 @@ function parseEverydayExtras(s,{durationNumbers}={}){
     return delay?{type:'power',op:'restart',delay}:{type:'clarify',message:'When should the computer restart? For example “Restart in 10 minutes”.',clarification:{kind:'command'}};
   }
   if(/^(?:sign|log) (?:me )?(?:out|off)(?: (?:of|from) (?:windows|(?:the |my |this )?(?:computer|pc|laptop)))?(?: now)?$|^(?:sign|log) out of my account$|^αποσυνδεσε με$|^αποσυνδεση$/.test(s))return {type:'power',op:'signout'};
-  if(rx(`^(?:put ${PC} to sleep|sleep ${PC}|${PC} sleep|(?:turn on )?sleep mode)$`).test(s)||/^(?:βαλε (?:τον υπολογιστη|το pc|το λαπτοπ|το laptop) σε (?:αναστολη|υπνο)|(?:αναστολη|υπνος) (?:υπολογιστη|λαπτοπ))$/.test(s))return {type:'power',op:'sleep'};
+  if(rx(`^(?:put ${PC} to sleep|sleep ${PC}|${PC} sleep|(?:turn on )?sleep mode|hibernate(?: ${PC})?)$`).test(s)||/^(?:βαλε (?:τον υπολογιστη|το pc|το λαπτοπ|το laptop) σε (?:αναστολη|υπνο)|(?:αναστολη|υπνος) (?:υπολογιστη|λαπτοπ))$/.test(s))return {type:'power',op:'sleep'};
   return null;
 }
 function validateEverydayStep(step){
