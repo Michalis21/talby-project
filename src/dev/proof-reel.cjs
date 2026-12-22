@@ -9,7 +9,7 @@ const path=require('node:path');
 const {spawn,spawnSync}=require('node:child_process');
 const {fixMisheard:asRequest}=require('../core/misheard.cjs');
 const {ownName}=require('../core/own-name.cjs');
-const {until,synthesize,installedVoices,replyAfter,words}=require('./voice-smoke.cjs');
+const {until,synthesize,installedVoices,replyAfter,words,quietEnd}=require('./voice-smoke.cjs');
 
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const powershell=script=>String(spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',script],{encoding:'utf8',windowsHide:true,timeout:20000}).stdout||'').trim();
@@ -80,6 +80,8 @@ async function run(ctx){
       const verdict=()=>events.slice(from).find(e=>['transcript','review','empty','capture-error','error'].includes(e.type));
       await until(verdict,60000);const result=verdict();
       const played=JSON.parse(fs.readFileSync(path.join(micDir,name+'.played'),'utf8'));
+      // From here on, the end is the last sound of the last word.
+      record.quietEndMs=quietEnd(clips[i].file);played.endedAt-=record.quietEndMs;
       record.speechStart=played.startedAt-startedAt;record.speechEnd=played.endedAt-startedAt;
       record.heard=result?.text?ownName(result.text):null;if(result)record.wordsMs=result.at-played.endedAt;
       // Where the time went: live words while speaking (negative means before the last word), the pause that ends a request, the decode.

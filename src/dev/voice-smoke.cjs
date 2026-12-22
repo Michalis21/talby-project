@@ -28,6 +28,18 @@ function synthesize(clips){
   if(run.status!==0)throw new Error('Windows speech synthesis failed: '+String(run.stderr||run.error||'').slice(0,300));
   return run.stdout.trim().split('|').filter(Boolean);
 }
+// How much silence a spoken clip ends with, in milliseconds. Windows' voices add well over half a second of it, and
+// counting from the end of the file would make every answer look that much quicker than a person experiences it.
+function quietEnd(file){
+  const wav=fs.readFileSync(file);let at=12,rate=16000;
+  while(at+8<=wav.length&&wav.toString('latin1',at,at+4)!=='data'){if(wav.toString('latin1',at,at+4)==='fmt ')rate=wav.readUInt32LE(at+12);at+=8+wav.readUInt32LE(at+4)+(wav.readUInt32LE(at+4)&1);}
+  if(at+8>wav.length)return 0;
+  const from=at+8,count=Math.floor((Math.min(wav.length,from+wav.readUInt32LE(at+4))-from)/2),size=Math.round(rate/100);let peak=0;const loud=[];
+  for(let i=0;i+size<=count;i+=size){let sum=0;for(let k=0;k<size;k++){const v=wav.readInt16LE(from+2*(i+k));sum+=v*v;}const level=Math.sqrt(sum/size);loud.push(level);peak=Math.max(peak,level);}
+  if(!peak)return 0;
+  const last=loud.findLastIndex(level=>level>peak*0.02);
+  return Math.round((count-(last+1)*size)/rate*1000);
+}
 function installedVoices(){
   const run=spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',"Add-Type -AssemblyName System.Speech;$s=New-Object System.Speech.Synthesis.SpeechSynthesizer;[Console]::Out.Write((@($s.GetInstalledVoices()|Where-Object{$_.Enabled}|ForEach-Object{$_.VoiceInfo.Name})-join '|'))"],{encoding:'utf8',windowsHide:true,timeout:60000});
   return String(run.stdout||'').trim().split('|').filter(Boolean);
@@ -102,7 +114,7 @@ async function run(ctx){
     const verdict=()=>events.slice(from).find(e=>['transcript','review','empty','capture-error','error'].includes(e.type));
     await until(verdict,60000);
     const result=verdict(),played=path.join(micDir,name+'.played');
-    let spokenEnd=null;try{spokenEnd=JSON.parse(fs.readFileSync(played,'utf8')).endedAt;fs.rmSync(played);}catch{}
+    let spokenEnd=null;try{spokenEnd=JSON.parse(fs.readFileSync(played,'utf8')).endedAt-quietEnd(clip.file);fs.rmSync(played);}catch{}
     record.heard=result?.text||null;record.outcome=result?.type||'timeout';
     if(result&&spokenEnd)record.speechEndToWordsMs=result.at-spokenEnd;
     // Split: end of speech to the end-of-speech decision, then the decode itself.
@@ -187,4 +199,4 @@ async function run(ctx){
   assert(`English requests in ${voices.length} Windows voice(s) were understood word for word: ${heard} of ${all.length} (end of speech to words p50 ${observation.timing.speechEndToWords.p50} ms, p95 ${observation.timing.speechEndToWords.p95} ms; end-of-speech wait p50 ${observation.timing.endpoint.p50} ms; decode p50 ${observation.timing.decode.p50} ms)`,all.length>0&&heard===all.length);
   if(!process.env.TALBY_TEST_WORK)fs.rmSync(staging,{recursive:true,force:true});
 }
-module.exports={run,words,percentile,replyAfter,until,synthesize,installedVoices};
+module.exports={run,words,percentile,replyAfter,until,synthesize,installedVoices,quietEnd};
