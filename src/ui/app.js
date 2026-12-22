@@ -187,6 +187,11 @@ function updateMessageRow(row,message){
       };card.append(b);}
     row.text.after(card);row.briefCard=card;changed=true;
   }
+  // No AI yet: the way to fix it sits on the message itself.
+  if(message.role==='assistant'&&message.fix==='setup-ai'&&!row.fixButton){
+    const b=document.createElement('button');b.type='button';b.className='brief-chip message-fix';b.textContent='Set up AI';b.onclick=openIntelligence;
+    row.text.after(b);row.fixButton=b;changed=true;
+  }
   // Receipts: the same words, shown as a timeline with a proof chip per action.
   if(message.role==='assistant'&&message.status!=='streaming'&&!row.receiptsCard&&window.TalbyReceipts?.isReceipts(message.text)){
     const list=window.TalbyReceipts.rows(message.text);

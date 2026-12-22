@@ -365,15 +365,18 @@ function answerRoute(text,account,{mode='auto',localReady=true,localWarm=false,m
   if(routeMode==='manual'){
     if(manual==='on-device')return local('manual-on-device')||{...requirement,route:'blocked',mode:routeMode,reason:'manual-unavailable',message:'You chose On this PC, and on-device AI isn’t installed yet. Install it in Settings, or choose another model.'};
     if(manual&&remote)return {...requirement,route:'answer',model:'cloud',mode:routeMode,manualRoute:manual,reason:'manual-model'};
-    return {...requirement,route:'blocked',mode:routeMode,reason:'manual-unavailable',message:manual?'The model you chose needs cloud AI. Sign in, choose On this PC, or switch back to Automatic.':'Choose a model for Manual in Settings, or switch back to Automatic.'};
+    return {...requirement,route:'blocked',mode:routeMode,reason:'manual-unavailable',message:manual?'The model you chose needs cloud AI. Choose On this PC, or switch back to Automatic.':'Choose a model for Manual in Settings, or switch back to Automatic.'};
   }
   const cloud=remote&&(routeMode==='quality'||hard||!localReady||routeMode==='fast'&&!localWarm);
   if(cloud)return {...requirement,route:'answer',model:'cloud',mode:routeMode,reason:routeMode==='quality'?'quality-mode':hard?'task-needs-cloud':routeMode==='fast'?'fast-mode':'on-device-unavailable'};
   if(hard&&!localReady)return {...requirement,route:'blocked',mode:routeMode,reason:'reasoning-unavailable',
-    message:'This request needs advanced reasoning. Install on-device AI or sign in to cloud AI, or ask a shorter, specific question.'};
+    message:'This one needs a stronger AI. Connect free AI or install on-device AI, or ask a shorter, specific question.'};
   // Not installed: the on-device answer path explains the one-time download.
   return local('on-device-text')||{...requirement,route:'answer',model:'local-text',mode:routeMode,reason:'on-device-text'};
 }
+
+// These blocks are fixed by setting up an AI, so their message carries the button.
+const needsAiSetup=reason=>['reasoning-unavailable','local-only-unavailable','manual-unavailable'].includes(reason);
 
 function previewRoute(text,context={}){
   const intent=interpretRequest(text,context);
@@ -411,4 +414,4 @@ function connectorGap(clean){
   if(/\bgroup\b.*\btabs?\b|\btab groups?\b/.test(t))return GAP_TABS;
   return '';
 }
-module.exports={interpretRequest,answerRoute,isHardRequest,previewRoute,routeMetadata,localTextModel};
+module.exports={needsAiSetup,interpretRequest,answerRoute,isHardRequest,previewRoute,routeMetadata,localTextModel};
