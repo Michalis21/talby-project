@@ -80,3 +80,6 @@ html:root body.nocturne-app .action-moment .moment-actions button { border-radiu
 @media (prefers-color-scheme: dark) and (forced-colors: none) {
   html:root body.nocturne-app.calm #inline-approval-allow { background: var(--lg-active); color: #06291f; border-color: transparent; }
 }
+#modal .own-work-count { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; margin: 0; }
+#modal .own-work-count b { font-size: calc(34px + var(--personal-text-step, 0px)); font-weight: 680; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--lg-active, #148268); }
+#modal .own-work-count span { font-size: calc(14px + var(--personal-text-step, 0px)); }

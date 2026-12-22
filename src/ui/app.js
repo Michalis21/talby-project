@@ -927,16 +927,25 @@ async function renderSpeed(){
   const fmt=v=>v===null||v===undefined?'–':v<1000?v+' ms':(v/1000).toFixed(1)+' s';
   $('speed-body').innerHTML=Array.isArray(rows)&&rows.length?`<table class="speed-table"><thead><tr><th scope="col">Request</th><th scope="col">Count</th><th scope="col">Typical</th><th scope="col">Slowest 1 in 20</th><th scope="col">First words</th></tr></thead><tbody>${rows.map(r=>`<tr><th scope="row">${escapeHTML(r.name)}</th><td>${r.count}</td><td>${fmt(r.p50Ms)}</td><td>${fmt(r.p95Ms)}</td><td>${fmt(r.firstWordP50Ms)}</td></tr>`).join('')}</tbody></table>`:'<p class="usage-empty">Nothing measured yet in this session. Ask Talby something and the timings appear here.</p>';
 }
+// What Talby did itself, with no AI and so no tokens. It comes first because it is most of what people ask for.
+function ownWorkPanel(tally){
+  if(!tally?.month?.own)return '';
+  const {month,today}=tally,things=n=>`${n.toLocaleString()} thing${n===1?'':'s'}`;
+  return `<section class="usage-period own-work"><h4>Without any AI</h4>
+    <p class="own-work-count"><b>${month.own.toLocaleString()}</b> <span>${month.own===1?'thing':'things'} Talby did itself this month</span></p>
+    <p class="usage-split">No tokens used${today.own?', '+things(today.own)+' today':''}.${month.ai?` AI answered ${month.ai.toLocaleString()} other request${month.ai===1?'':'s'}.`:''}</p></section>`;
+}
 async function renderUsage(){
   const box=$('intelligence-usage');if(!box)return;
   let data,failed=false;
   try{data=typeof window.talby.intelligenceUsage==='function'?await window.talby.intelligenceUsage():null;}catch{data=null;failed=true;}
   if(!ownsModal(box))return;
   if(failed){box.innerHTML='<p class="usage-empty state-line">Usage couldn’t be loaded. <button type="button" class="text-button" id="usage-retry">Try again</button></p>';$('usage-retry').onclick=()=>{box.innerHTML='<p class="usage-empty state-line" aria-busy="true">Loading usage…</p>';renderUsage();};return;}
-  if(!data?.available){box.innerHTML='<p class="usage-empty">Usage is recorded in the Windows app. Nothing to show here yet.</p>';return;}
+  const own=ownWorkPanel(data?.tally);
+  if(!data?.available){box.innerHTML=own||'<p class="usage-empty">Usage is recorded in the Windows app. Nothing to show here yet.</p>';return;}
   const a=data.allowance;
   const allowance=a&&Number.isFinite(a.limit)&&a.limit>0?`<section class="usage-period"><h4>Cloud allowance</h4><p class="usage-split">${a.used.toLocaleString()} of ${a.limit.toLocaleString()} requests used${a.resetAt?' · resets '+escapeHTML(new Date(a.resetAt).toLocaleDateString()):''}</p><span class="usage-bar wide" role="img" aria-label="${Math.round(a.used/a.limit*100)} percent used"><i data-w="${Math.min(100,Math.round(a.used/a.limit*100))}"></i></span></section>`:'';
-  box.innerHTML=usagePeriod('This session',data.session)+usagePeriod('This month',data.month)+allowance+'<p class="usage-fineprint">Costs are estimates from token counts and published prices. Your provider’s invoice is the confirmed figure.</p>';
+  box.innerHTML=own+usagePeriod('This session',data.session)+usagePeriod('This month',data.month)+allowance+'<p class="usage-fineprint">Costs are estimates from token counts and published prices. Your provider’s invoice is the confirmed figure.</p>';
   // Inline style attributes are blocked by the page's content policy; set widths through the DOM.
   for(const bar of box.querySelectorAll('i[data-w]'))bar.style.width=Number(bar.dataset.w)+'%';
   for(const group of box.querySelectorAll('.usage-scale')){
