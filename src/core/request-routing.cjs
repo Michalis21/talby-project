@@ -279,7 +279,10 @@ function interpretRequest(text,options={}){
   if(!options.preparedPlan&&takenBack(text))return {type:'cancel'};
   // “Rewind 2 minutes and 30 seconds” is one move, not two steps; “go to 2:30” is a moment, not an app (CAT-A369).
   if(typeof text==='string'&&text.length<=160){
-    const bare=text.replace(/^\s*(?:(?:hey |ok |okay )?talby[,:]?\s+)?/i,''),seek=require('./media-seek.cjs').parseSeek(bare);if(seek)return seek;
+// "Check the news", "show the time in London", "give me the date": a question, whichever verb it starts with.
+    {const ask=/^\s*(?:(?:hey |ok |okay )?talby[,:]?\s+)?(?:please |can you |could you )?(?:check|show|show me|tell me|give me|read me|read|let me see|see|say|look at|look up) (?:the |today'?s )?((?:current |latest )?(?:time|date|day|news|headlines|score)(?: (?:in|for|of|about|on) .{2,60}| (?:today|now|right now))?)[.!?]*\s*$/i.exec(text);
+      if(ask){const got=interpretRequest("what's the "+ask[1].replace(/ (?:right )?now$/i,'').replace(/^current /i,''),options);if(got&&!NOT_ACTIONS.has(got.type)&&got.type!=='clarify')return got;}}
+        const bare=text.replace(/^\s*(?:(?:hey |ok |okay )?talby[,:]?\s+)?/i,''),seek=require('./media-seek.cjs').parseSeek(bare);if(seek)return seek;
     // Streaming sites put these on a button.
     const skip=/^(?:please )?skip (?:the |this |that )?(?:(intro|recap|credits)|ads?|advert(?:s|isement)?|commercials?)[.!?]*$/i.exec(bare.trim());
     if(skip)text='click skip'+(skip[1]?' '+skip[1].toLowerCase():'');

@@ -476,3 +476,10 @@ test('courtesy, days, songs, articles and places are handled at once, not by the
   for(const t of ['where can I find my downloads folder','where do I find the settings menu'])assert.notEqual(interpretRequest(t).site,'maps',t);
   assert.equal(interpretRequest('reopen that tab').combo,'ctrl+shift+t');
 });
+test('check, show, tell and give ask the same question',()=>{
+  const r=t=>interpretRequest(t);
+  for(const t of ['check the news','show the news','read me the headlines'])assert.equal(r(t).type,'news',t);
+  for(const t of ['check the time','say the time'])assert.match(r(t).result||'',/\d{1,2}:\d{2}/,t);
+  for(const t of ['show the time in London','check the time in London','tell me the time in London'])assert.match(r(t).result||'',/in London/,t);
+  assert.ok(r('give me the date').result);assert.equal(r('check my timers').type,'timer-list');assert.equal(r('check my battery').control,'battery');
+});
