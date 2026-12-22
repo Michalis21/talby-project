@@ -17,3 +17,5 @@ server/data/
 /.test-work/
 .pytest_cache/
 *.pyc
+
+/src/ui/motion-vendor.js

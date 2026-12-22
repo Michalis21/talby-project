@@ -1,0 +1,61 @@
+/* Search (Ctrl+K). The box and the voice line hold still; only the results between them move. */
+html:root body.nocturne-app #modal[data-view=finder] {
+  width: min(620px, calc(100vw - 32px)); padding: 0; scrollbar-gutter: auto; margin-top: clamp(16px, 11vh, 110px); margin-bottom: auto;
+  overflow: hidden;
+}
+#modal[data-view=finder] .dialog-header { position: absolute; inset: 0 0 auto; z-index: 2; pointer-events: none; padding: 0; margin: 0; border: 0; background: none; }
+#modal[data-view=finder] #modal-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+html:root body.nocturne-app #modal[data-view=finder] #close-modal { pointer-events: auto; position: absolute; top: 11px; inset-inline-end: 11px; margin: 0; }
+#modal[data-view=finder] #modal-content { display: flex; flex-direction: column; max-height: min(600px, calc(100vh - clamp(16px, 11vh, 110px) - 24px)); padding: 0; margin: 0; }
+
+.finder-box { flex: none; display: flex; align-items: center; gap: 12px; padding: 6px 60px 6px 20px; min-height: 58px; box-sizing: border-box; border-bottom: 1px solid color-mix(in srgb, currentColor 13%, transparent); }
+.finder-box svg { width: 21px; height: 21px; flex: none; opacity: .62; }
+html:root body.nocturne-app #modal[data-view=finder] #finder-input {
+  flex: 1; min-width: 0; height: 44px; margin: 0; padding: 0; border: 0; outline: 0; border-radius: 0;
+  background: none; box-shadow: none; backdrop-filter: none; color: inherit; font: inherit; font-size: 1.22rem; letter-spacing: -.01em;
+}
+html:root body.nocturne-app #modal[data-view=finder] #finder-input::placeholder { color: inherit; opacity: .66; }
+
+.finder-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 6px 8px 10px; scroll-padding: 34px 10px; }
+.finder-title { margin: 0; padding: 12px 12px 5px; font-size: .8rem; font-weight: 560; opacity: .74; }
+.finder-empty { margin: 0; padding: 22px 12px; }
+html:root body.nocturne-app #modal .finder-row {
+  position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 42px; margin: 0; padding: 8px 12px;
+  box-sizing: border-box; text-align: start; font: inherit; font-size: .97rem; color: inherit; cursor: default;
+  border: 0; border-radius: 13px; background: none; box-shadow: none; backdrop-filter: none; transition: none; transform: none !important;
+}
+.finder-icon { flex: none; display: grid; place-items: center; width: 22px; height: 22px; opacity: .7; }
+.finder-icon svg { width: 18px; height: 18px; }
+.finder-label { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.finder-label mark { background: none; color: inherit; font-weight: 680; }
+.finder-now { flex: none; font-size: .8rem; opacity: .74; }
+.finder-row[data-kind=answer] .finder-label { font-size: 1.22rem; font-weight: 580; font-variant-numeric: tabular-nums; white-space: normal; }
+/* The selected row is the one drop of glass in the list. */
+html:root body.nocturne-app #modal .finder-row[aria-selected=true] {
+  background: color-mix(in srgb, var(--lg-active, #148268) 15%, transparent);
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / .3), inset 0 0 0 1px color-mix(in srgb, var(--lg-active, #148268) 30%, transparent);
+}
+.finder-row[aria-selected=true] .finder-icon { opacity: 1; }
+
+.finder-foot { flex: none; display: flex; align-items: center; gap: 16px; min-height: 46px; box-sizing: border-box; padding: 8px 20px; border-top: 1px solid color-mix(in srgb, currentColor 13%, transparent); font-size: .87rem; }
+.finder-foot p { margin: 0; }
+.finder-say { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; }
+.finder-say > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.finder-say b { font-weight: 620; }
+.finder-hint { flex: none; opacity: .74; }
+.finder-wave { flex: none; display: flex; align-items: center; gap: 2px; height: 16px; color: var(--lg-active, #148268); }
+.finder-wave i { width: 3px; height: 100%; border-radius: 3px; background: currentColor; scale: 1 .3; animation: finder-wave 520ms cubic-bezier(.3, .7, .3, 1); }
+.finder-wave i:nth-child(1) { scale: 1 .4; } .finder-wave i:nth-child(2) { scale: 1 .85; animation-delay: 40ms; }
+.finder-wave i:nth-child(3) { scale: 1 .55; animation-delay: 80ms; } .finder-wave i:nth-child(4) { animation-delay: 120ms; }
+@keyframes finder-wave { 0% { scale: 1 .2; } 45% { scale: 1 1; } }
+
+/* The control a search led to: a ring that shows you where to look, then leaves. */
+#modal .setting-found { border-radius: 14px; outline: 3px solid transparent; outline-offset: 7px; animation: setting-found 1.8s ease-out; }
+@keyframes setting-found { 0%, 45% { outline-color: color-mix(in srgb, var(--lg-active, #148268) 60%, transparent); } }
+
+@media (max-width: 520px) { .finder-hint { display: none; } .finder-box { padding-inline-start: 16px; } .finder-foot { padding-inline: 16px; } }
+@media (max-height: 520px) { html:root body.nocturne-app #modal[data-view=finder] { margin-top: 10px; } #modal[data-view=finder] #modal-content { max-height: calc(100vh - 20px); } }
+@media (prefers-reduced-motion: reduce) { .finder-wave i { animation: none; } #modal .setting-found { animation: none; outline-color: var(--lg-active, #148268); } }
+html[data-motion=reduce] .finder-wave i { animation: none; }
+html[data-motion=reduce] #modal .setting-found { animation: none; outline-color: var(--lg-active, #148268); }
+@media (forced-colors: active) { html:root body.nocturne-app #modal .finder-row[aria-selected=true] { outline: 2px solid Highlight; outline-offset: -2px; } }

@@ -26,7 +26,7 @@
   function reviewFor(state,task){
     const browser=state.browser?.approval;
     if(browser&&task?.actions.length){
-      return {id:browser.id,channel:'browser',title:browser.action==='type'?'Type in Chrome':'Click in Chrome',
+      return {id:browser.id,channel:'browser',expiresAt:browser.expiresAt,title:['type','fill'].includes(browser.action)?'Type in Chrome':'Click in Chrome',
         risk:'moderate',facts:[['Target',browser.label],['Site',browser.url],['Text',browser.value]]};
     }
     const pending=state.extensionPolicy?.pending;
@@ -36,6 +36,34 @@
     return {id:pending.id,channel:'extension',title:pending.title,risk:pending.risk,
       facts:[['Target',review.target],['Action',pending.action?.text||review.data],
         ['Recipient',recipient],['After approval',review.reversibility]]};
+  }
+
+  const needsTrack=row=>row.proof==='partial'&&(
+    row.method==='spotify-uri'||row.method==='spotify-search-results'||
+    row.type==='spotify-find'||row.title==='Find a track in Spotify Desktop');
+
+  function trackRecovery(item){
+    const recovery=document.createElement('details');
+    recovery.className='track-recovery';
+    recovery.innerHTML='<summary>Correct title and artist</summary><div>'+
+      '<label>Song title<input type="text" dir="auto" maxlength="140" autocomplete="off"></label>'+
+      '<label>Artist<input type="text" dir="auto" maxlength="56" autocomplete="off"></label>'+
+      '<button class="text-button" type="button">Review request</button></div>';
+    const [title,artist]=recovery.querySelectorAll('input');
+    const notice=item.querySelector('.action-result-error');
+    recovery.querySelector('button').onclick=()=>{
+      const composer=byId('command');
+      if(composer.value.trim()){
+        text(notice,'Send or clear your draft first.');composer.focus();return;
+      }
+      const missing=[title,artist].find(field=>!field.value.trim());
+      if(missing){text(notice,'Enter the song title and artist.');missing.focus();return;}
+      text(notice,'');
+      composer.value='Play '+title.value.trim()+' by '+artist.value.trim()+' on Spotify';
+      composer.dispatchEvent(new Event('input',{bubbles:true}));
+      composer.focus();
+    };
+    return recovery;
   }
 
   function createStep(){
@@ -74,12 +102,23 @@
     text(byId('action-step-count'),rows.length+(rows.length===1?' step':' steps'));
     text(byId('action-proof-count'),verified?verified+' verified':'');
     details.hidden=!rows.length;
-    const status=review?'Approval needed':done?(verified===rows.length?'Verified':
+    const track=done&&rows.length===1&&needsTrack(rows[0]);
+    const status=track&&!review?'Playback not confirmed':review?'Approval needed':done?(rows.length&&verified===rows.length?'Verified':
       rows.some(row=>['handoff','partial','unconfirmed'].includes(row.proof))?'Finished with unverified steps':'Finished'):
       ({running:'In progress',waiting:'Waiting for input',failed:'Failed',cancelled:'Stopped'})[task?.status]||'Preparing';
     panel.dataset.phase=review?'approval':status==='Verified'?'verified':
       task?.status==='failed'?'error':task?.status||'accepted';
     text(byId('action-panel-status'),status);
+    const explanation=byId('action-outcome-help');
+    if(explanation){
+      const reason=review?'Check the target and what will change before allowing this action.':
+        track?'Choose the recording in Spotify or correct the title and artist below.':
+        terminal&&rows.some(row=>row.proof==='unconfirmed'||row.proof==='handoff')?'Check the destination before trying again. Talby couldn’t confirm the final result.':
+        terminal&&rows.some(row=>row.proof==='partial')?'Only part of the task was confirmed. Review the steps before continuing.':
+        task?.status==='cancelled'&&verified?'Completed steps remain in place. Review the steps for available undo options.':'';
+      text(explanation,reason);
+      explanation.hidden=!reason;
+    }
 
     for(const [index,row] of rows.entries()){
       const item=steps.children[index]||steps.appendChild(createStep());
@@ -91,12 +130,19 @@
       text(target,[row.target,row.risk==='high'?'High risk':row.risk==='moderate'?'Moderate risk':''].filter(Boolean).join(' · '));
       target.hidden=!target.textContent;
       const executed=item.querySelector('.action-step-execution'),proof=item.querySelector('.action-step-proof');
-      text(executed,review&&execution==='checking'?'Awaiting approval':executions[execution]||executions.planned);
-      text(proof,proofs[verification]||proofs.pending);
+      const retry=done&&!review&&needsTrack(row);
+      text(executed,retry?'Sent':review&&execution==='checking'?'Awaiting approval':executions[execution]||executions.planned);
+      text(proof,retry?'Check track':proofs[verification]||proofs.pending);
       proof.dataset.proof=verification;
-      const method=methods[row.method]||'';
+      const method=retry?(row.method==='spotify-search-results'?'Several recordings matched.':'Spotify received a request. Playback could not be verified.'):methods[row.method]||'';
       const result=item.querySelector('.action-step-result'),note=result.querySelector('.action-note'),undo=result.querySelector('.action-undo');
       text(result.querySelector('.action-method'),method);
+      const recovery=result.querySelector('.track-recovery');
+      if(retry&&!recovery)result.querySelector('.action-method').after(trackRecovery(item));
+      if(!retry&&recovery){
+        if(recovery.contains(document.activeElement))byId('command').focus();
+        recovery.remove();text(result.querySelector('.action-result-error'),'');
+      }
       const canUndo=row.timerId&&state.timers?.some(timer=>timer.id===row.timerId)&&
         state.extensionPolicy?.policies?.['talby.timer-cancel']!=='blocked';
       if((!canUndo&&document.activeElement===undo)||(!row.preview&&note.contains(document.activeElement)))
@@ -116,10 +162,19 @@
     }
   }
 
+  let expiryTimer;
+  function expired(review){
+    if(current!==review||!Number.isFinite(review.expiresAt)||review.expiresAt>Date.now())return false;
+    allow.disabled=deny.disabled=true;
+    text(byId('inline-approval-error'),'Approval expired. Ask again to review the current page.');
+    return true;
+  }
+
   function renderApproval(next){
     if(next?.id===current?.id)return;
     const restore=approval.contains(document.activeElement)||
       (inFlight?.focused===true&&document.activeElement===document.body);
+    clearTimeout(expiryTimer);
     current=next;
     approval.hidden=!next;
     if(!next){
@@ -140,6 +195,8 @@
     }
     setApprovalBusy(false);
     text(byId('inline-approval-error'),'');
+    if(Number.isFinite(next.expiresAt)&&!expired(next))
+      expiryTimer=setTimeout(()=>expired(next),next.expiresAt-Date.now());
   }
 
   function setApprovalBusy(busy,allowed){
@@ -150,7 +207,7 @@
   }
 
   async function choose(allowed){
-    if(!current||inFlight?.id===current.id)return;
+    if(!current||inFlight?.id===current.id||expired(current))return;
     const review=current;
     inFlight={id:review.id,focused:approval.contains(document.activeElement)};
     setApprovalBusy(true,allowed);
@@ -160,7 +217,7 @@
       if(review.channel==='browser')await window.talby.browser(response);
       else await window.talby.extensions({...response,remember:false});
     }catch(error){
-      if(current?.id===review.id){
+      if(current===review&&!expired(review)){
         setApprovalBusy(false);
         text(byId('inline-approval-error'),error.message);
         if(inFlight.focused&&(document.activeElement===document.body||approval.contains(document.activeElement)))
