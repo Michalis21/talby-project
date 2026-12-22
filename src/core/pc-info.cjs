@@ -172,4 +172,4 @@ async function runPcInfo(control,{os=require('node:os'),fetch=globalThis.fetch,d
   throw new Error('This computer control is not supported.');
 }
 
-module.exports={topMemory,INFO_CONTROLS,parsePcInfo,runPcInfo,windowsName,localAddresses,duration,cpuBusy,checkInternet,CONNECT_TEST};
+module.exports={runTool,topMemory,INFO_CONTROLS,parsePcInfo,runPcInfo,windowsName,localAddresses,duration,cpuBusy,checkInternet,CONNECT_TEST};

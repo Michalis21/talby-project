@@ -31,8 +31,8 @@ function webAddress(raw){
 }
 
 // ---- Standard folders ----------------------------------------------------------------------
-const KNOWN_FOLDERS=Object.freeze({downloads:'Downloads',documents:'Documents',desktop:'Desktop',pictures:'Pictures',music:'Music',videos:'Videos'});
-const FOLDER_WORDS=Object.freeze({downloads:'downloads',download:'downloads',λήψεις:'downloads',ληψεις:'downloads',documents:'documents',document:'documents',έγγραφα:'documents',εγγραφα:'documents',
+const KNOWN_FOLDERS=Object.freeze({downloads:'Downloads',documents:'Documents',desktop:'Desktop',pictures:'Pictures',music:'Music',videos:'Videos',screenshots:'Screenshots'});
+const FOLDER_WORDS=Object.freeze({screenshots:'screenshots',screenshot:'screenshots',downloads:'downloads',download:'downloads',λήψεις:'downloads',ληψεις:'downloads',documents:'documents',document:'documents',έγγραφα:'documents',εγγραφα:'documents',
   desktop:'desktop','επιφάνεια εργασίας':'desktop','επιφανεια εργασιας':'desktop',pictures:'pictures',εικόνες:'pictures',εικονες:'pictures',music:'music',μουσική:'music',μουσικη:'music',videos:'videos',βίντεο:'videos',βιντεο:'videos'});
 // "my Downloads", "the downloads folder", "τις Λήψεις". Music and Videos need "my" or "folder", so "open music" stays a request for a music app.
 function knownFolder(name){
