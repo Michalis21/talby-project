@@ -9,7 +9,7 @@ delete process.env.TALBY_PREVIEW_BILLING_KEY;
 const {controlSpotify,findSpotify}=require('./core/spotify-media.cjs');
 const {searchChrome}=require('./core/browser-source.cjs');const {runBrowserAction}=require('./core/browser-actions.cjs');
 const {chromeSearchURL}=require('./core/browser-url.cjs');
-const {runPlan}=require('./core/plans.cjs');const {VoiceService}=require('./core/voice.cjs');const {StandardSpeech,SpeechModels}=require('./core/standard-speech.cjs');const {analyzeTable,tableSummary,reportHTML,atomicDocument}=require('./core/files.cjs');const capabilities=require('./ui/commands.json');const {LocalAI}=require('./core/local-ai.cjs');const {OllamaAI}=require('./core/ollama.cjs');const {LocalSpeech}=require('./core/local-speech.cjs');const localManifest=require('./local-ai-manifest.json');const {remaining,controlTimer,updateTimerRecords}=require('./core/timers.cjs');
+const {runPlan}=require('./core/plans.cjs');const {VoiceService}=require('./core/voice.cjs');const {StandardSpeech,SpeechModels,voiceFailureMessage}=require('./core/standard-speech.cjs');const {analyzeTable,tableSummary,reportHTML,atomicDocument}=require('./core/files.cjs');const capabilities=require('./ui/commands.json');const {LocalAI}=require('./core/local-ai.cjs');const {OllamaAI}=require('./core/ollama.cjs');const {LocalSpeech}=require('./core/local-speech.cjs');const localManifest=require('./local-ai-manifest.json');const {remaining,controlTimer,updateTimerRecords}=require('./core/timers.cjs');
 const {PersonalMemory,preferenceCommand}=require('./core/personal-memory.cjs');const {MemoryVault}=require('./core/memory-vault.cjs');
 const {WorkflowHistory,canResume}=require('./core/workflow-history.cjs');const {sessionControl}=require('./core/session-controls.cjs');
 const {VoiceInbox,validId:validUtteranceId}=require('./core/voice-inbox.cjs');
@@ -27,6 +27,7 @@ const SETTINGS_URIS=new Set([...Object.values(SYSTEM_SETTINGS),...Object.values(
 const {runWindowAction,processesFor,findUserWindow}=require('./core/window-control.cjs');
 const {documentPrompt,documentPreview,documentCompare,analyzePrompt,briefPrompt}=require('./core/document-ask.cjs');
 const {createImageCodec}=require('./core/image-codec.cjs');
+const {NaturalVoice,VOICES,voiceNamed}=require('./core/natural-voice.cjs');
 const {runSpeech,briefSpeech,speakableText,languageOf,pickVoice,genderOf}=require('./core/speech-output.cjs');
 const {buildBriefing,planPrompt}=require('./core/planning.cjs');
 const {playerFollowup,rememberPlayer}=require('./core/player-followup.cjs');
@@ -508,7 +509,7 @@ function activate(sendCapture=true){
   // Barge-in: speaking to Talby silences Talby at once, so its own voice is not recorded
   // into the new request. Only the speech stops; finished actions are never undone.
   speechEngine.stop().catch(()=>{});
-  warmLocal();
+  speechEngine.warm();warmLocal();
   if(inputTest)throw new Error('Wait for the microphone test to finish.');
   if(sendCapture&&['starting','capturing','transcribing'].includes(voicePhase)){showPill();return;}
   clearTimeout(pillRestTimer);pillCompact=false;desktopBridge?.cancelFocusRequest();desktopBridge?.rememberForeground().catch(()=>{});
@@ -1744,10 +1745,29 @@ let systemHost=null,dictationBinding=null,writeBinding=null;
 const loudness=new (require('./core/whisper.cjs').Loudness)();let lastLoudness={whisper:false};
 const speechEngine={
   async call(code){if(!main||main.isDestroyed())throw new Error('Talby’s window is not ready.');return main.webContents.executeJavaScript(code,true);},
-  voices(){return this.call('window.talbySpeech?window.talbySpeech.voices():[]');},
-  speak(args){return this.call(`window.talbySpeech?window.talbySpeech.speak(${JSON.stringify(args)}):{started:false}`);},
-  stop(){return this.call('window.talbySpeech?window.talbySpeech.stop():false');},
+  async voices(){const own=naturalVoice?.voices()||[];return [...own,...await this.call('window.talbySpeech?window.talbySpeech.voices():[]')];},
+  // The natural voice first when it is the chosen one; Windows finishes, or takes over, whenever it can't (CAT-A361).
+  async speak(args){
+    if(!voiceNamed(args.voice))return this.system(args);
+    const onWindows=async(text,after=false)=>{const voice=pickVoice(await this.call('window.talbySpeech?window.talbySpeech.voices():[]'),{lang:'en'});return voice?this.system({...args,text,voice:voice.name,lang:voice.lang,after}):{started:false};};
+    const said=await naturalVoice?.speak({...args,onBroken:rest=>onWindows(rest,true).catch(()=>{})});
+    return said?.started||said?.replaced?said:onWindows(args.text);
+  },
+  system(args){if(!args.after)naturalVoice?.stop();return this.call(`window.talbySpeech?window.talbySpeech.speak(${JSON.stringify(args)}):{started:false}`);},
+  async stop(){const was=naturalVoice?.stop()||false;return await this.call('window.talbySpeech?window.talbySpeech.stop():false')||was;},
+  // Loads the chosen voice while the person is still talking, so the reply doesn't wait for it.
+  warm(){if(voiceNamed(db.settings.speechVoice))naturalVoice?.warm();},
+  // “Use a natural voice”: one download, then Talby switches and says hello in it.
+  getNatural(){
+    const already=naturalModel.status().installing,megabytes=Math.round(naturalModel.downloadBytes/1e6);
+    if(!already)naturalModel.ensure().then(async()=>{
+      if(closing)return;persistField('settings',{...db.settings,speechVoice:VOICES[0].name});addMessage('assistant','Your natural voice is ready. Say “use a male voice” or “use a different voice” to try the others, or “use the Windows voice” to go back.','speech');broadcast();
+      if(!['starting','capturing'].includes(voicePhase))await speechEngine.speak({text:'Hi, this is my new voice.',voice:VOICES[0].name,rate:db.settings.speechRate||1,lang:'en-US'});
+    }).catch(error=>{if(!closing){addMessage('assistant',error.userMessage||voiceFailureMessage('other'),'error');broadcast();}});
+    return {megabytes,already};
+  },
 };
+let naturalVoice=null,naturalModel=null;
 function lastAnswerText(){return [...(currentChat()?.messages||[])].reverse().find(m=>m.role==='assistant'&&m.status!=='streaming'&&!['speech','error','repeat'].includes(m.kind))?.text||'';}
 async function readAloud(message,{quiet=false,full=false}={}){
   try{const text=full?speakableText(message):briefSpeech(message).text;if(!text)return;const voices=await speechEngine.voices();const voice=pickVoice(voices,{lang:languageOf(text),preferred:db.settings.speechVoice});
@@ -2520,6 +2540,9 @@ app.whenReady().then(async()=>{
     onRetry:({delayMs,percent})=>{if(!db.settings.voiceEnabled||standardSpeech.improving)return;mic.state='starting';mic.message=`The connection dropped at ${percent}%. Talby will continue the speech model download in ${Math.round(delayMs/1000)} seconds.`;broadcast();}});
   standardSpeech=new SpeechModels({language:speechLanguage,standard:speechModel({manifest:path.join(audioDir,'speech-standard-manifest.json'),destination:standardModelDir()}),
     english:speechModel({model:'english',manifest:path.join(audioDir,'speech-english-manifest.json'),destination:path.join(app.getPath('userData'),'models-english')})});
+  naturalModel=new StandardSpeech({python:voiceConfig().python,script:path.join(audioDir,'install_voice.py'),manifest:path.join(audioDir,'voice-natural-manifest.json'),destination:path.join(app.getPath('userData'),'voice-natural'),describe:voiceFailureMessage});
+  naturalVoice=new NaturalVoice({python:voiceConfig().python,script:path.join(audioDir,'natural_voice.py'),model:naturalModel.destination,ready:()=>naturalModel.ready(),
+    play:packet=>speechEngine.call(`window.talbySpeech?window.talbySpeech.play(${JSON.stringify(packet)}):{started:false}`),silence:()=>speechEngine.call('window.talbySpeech?.silence()').catch(()=>{})});
   // A PC set up before the English model existed gets it quietly and switches between two requests. A failed try costs nothing.
   const improveSpeech=()=>{if(closing||smokeMode||!db.settings.voiceEnabled)return;standardSpeech.improve().then(better=>{if(better&&!closing&&db.settings.voiceEnabled){speechRestartPending=true;maybeRestartSpeech();}}).catch(()=>{});};
   setTimeout(improveSpeech,60000).unref?.();setInterval(improveSpeech,60*60*1000).unref?.();
@@ -4061,6 +4084,7 @@ app.on('before-quit',event=>{
   closing=true;
   screenMemory.stop();
   dictationCursor.stop();
+  try{naturalModel?.cancel();naturalVoice?.close();}catch{}
   try{require('./core/spotify-media.cjs').warmShell.close();}catch{}try{require('./core/media-session.cjs').warmShell.close();}catch{}
   try{require('./core/screen-text.cjs').closeOcr();}catch{}
   try{require('./core/radios.cjs').closeRadios();}catch{}try{systemHost?.stop?.();}catch{}try{require('./core/helper-server.cjs').HelperServer.stopAll();}catch{}

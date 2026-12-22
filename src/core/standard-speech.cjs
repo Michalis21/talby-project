@@ -20,6 +20,14 @@ function failureMessage(code,{percent=0,totalMB=0}={}){
   return FAILURE;
 }
 
+// The same for the natural voice (CAT-A361): it is optional, and the Windows voices keep working without it.
+function voiceFailureMessage(code,{percent=0,totalMB=0}={}){
+  const again='Say “use a natural voice” to ';
+  if(code==='network')return percent>0?`The voice download paused at ${percent}% because the internet connection dropped. ${again}continue from there.`:`Talby couldn’t reach the voice download. Check your internet connection. ${again}try again.`;
+  if(code==='disk')return `There isn’t enough free disk space for the natural voice (about ${totalMB} MB while it installs). Free some space first.`;
+  return `The voice download didn’t pass its check, so Talby deleted it. ${again}download it fresh.`;
+}
+
 function loadManifest(file){
   const manifest=JSON.parse(fs.readFileSync(file,'utf8'));
   if(manifest.schema!==1||!Array.isArray(manifest.files)||!manifest.files.length)throw new Error('Unsupported speech model manifest.');
@@ -27,11 +35,14 @@ function loadManifest(file){
 }
 
 class StandardSpeech{
-  constructor({python,script,manifest,destination,model=null,spawnProcess=spawn,onProgress=()=>{},onRetry=()=>{},retryDelays=[3000,15000],sleep=ms=>new Promise(r=>setTimeout(r,ms).unref?.())}){
+  constructor({python,script,manifest,destination,model=null,spawnProcess=spawn,onProgress=()=>{},onRetry=()=>{},retryDelays=[3000,15000],sleep=ms=>new Promise(r=>setTimeout(r,ms).unref?.()),describe=failureMessage}){
+    this.describe=describe;
     this.python=python;this.script=script;this.model=model;this.destination=destination;this.spawnProcess=spawnProcess;this.onProgress=onProgress;this.onRetry=onRetry;this.retryDelays=retryDelays;this.sleep=sleep;this.cancelled=false;
     this.manifest=loadManifest(manifest);this.pending=null;this.child=null;
   }
-  get downloadBytes(){return this.manifest.files.reduce((sum,f)=>sum+f.bytes,0);}
+  get downloadBytes(){return this.manifest.archive?.bytes??this.manifest.files.reduce((sum,f)=>sum+f.bytes,0);}
+  // Space needed at the worst moment: an archive and its unpacked files exist side by side for a few seconds.
+  get diskBytes(){return this.manifest.files.reduce((sum,f)=>sum+f.bytes,this.manifest.archive?.bytes??0);}
   // Cheap presence check: every pinned file exists as a regular file with its
   // pinned size. The installer itself checks the digests when it writes them.
   ready(){
@@ -66,7 +77,7 @@ class StandardSpeech{
     return new Promise((resolve,reject)=>{
       let child,buffer='',result=null,settled=false;
       const finish=(error,value)=>{if(settled)return;settled=true;this.child=null;error?reject(error):resolve(value);};
-      const failed=code=>Object.assign(new Error(failureMessage(code,{percent:lastPercent,totalMB:Math.round(total/1e6)})),{code:code||'other',percent:lastPercent,userMessage:failureMessage(code,{percent:lastPercent,totalMB:Math.round(total/1e6)})});
+      const failed=code=>{const message=this.describe(code,{percent:lastPercent,totalMB:Math.round(this.diskBytes/1e6)});return Object.assign(new Error(message),{code:code||'other',percent:lastPercent,userMessage:message});};
       try{
         fs.mkdirSync(this.destination,{recursive:true});
         child=this.spawnProcess(this.python,['-u',this.script,...(this.model?['--model',this.model]:[]),'--destination',this.destination,'--progress'],{stdio:['ignore','pipe','pipe'],windowsHide:true,shell:false});
@@ -118,4 +129,4 @@ class SpeechModels{
   async improve(){if(!this.improving)return false;await this.english.ensure();return this.current===this.english;}
 }
 
-module.exports={StandardSpeech,SpeechModels,FAILURE,failureMessage};
+module.exports={StandardSpeech,SpeechModels,FAILURE,failureMessage,voiceFailureMessage};

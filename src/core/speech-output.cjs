@@ -21,6 +21,9 @@ function parseSpeechCommand(text){
   if((m=/^(?:set|change)(?: the| your)? (?:speaking|speech|reading|voice) (?:speed|rate) to (\d(?:\.\d{1,2})?)(?:x| times)?$/.exec(s))||(m=/^(?:ορισε|αλλαξε) (?:την )?ταχυτητα (?:ομιλιας|φωνης) (?:σε|στο) (\d(?:[.,]\d{1,2})?)$/.exec(s))){const v=Number(m[1].replace(',','.'));return {type:'speak',op:'rate',value:v};}
   if(/^(?:speak|talk)(?: at)? (?:normal|regular|the normal) speed$|^(?:reset|normal) (?:speaking|speech) speed$|^μιλα κανονικα$/.test(s))return {type:'speak',op:'rate',value:RATE.normal};
   if(/^(?:list|show|what are)(?: me)?(?: the| your| my)? (?:available )?voices(?: (?:can you use|are there|are installed))?$|^(?:ποιες|δειξε μου τις) φωνες(?: εχεις)?$/.test(s))return {type:'speak',op:'voices'};
+  // "Use a natural voice", "Can you sound more human?" and the way back (CAT-A361).
+  if(/^(?:please )?(?:(?:can|could) you )?(?:(?:use|get|download|install|switch to|change to|try|give yourself)(?: a| the| your| an)?(?: more)? (?:natural|human|realistic|better|nicer|warmer|good|real|lifelike)(?: sounding)? voice|(?:sound|speak|talk)(?: a bit| a little)? (?:more (?:natural(?:ly)?|human|like a (?:human|person|real person))|less (?:robotic|like a robot)|like a (?:human|person|real person)))(?: please)?$/.test(s))return {type:'speak',op:'voice',natural:true};
+  if(/^(?:please )?(?:use|switch (?:back )?to|go back to|change (?:back )?to)(?: the| a| your)? (?:windows|system|old|original|default|normal) voice$/.test(s))return {type:'speak',op:'voice',system:true};
   if((m=/^(?:use|switch to|change to)(?: a| the)? (female|woman's|womans|male|man's|mans) voice$|^(?:βαλε|χρησιμοποιησε) (γυναικεια|ανδρικη) φωνη$/.exec(s)))return {type:'speak',op:'voice',gender:/fem|woman|γυναικ/.test(m[1])?'female':'male'};
   if(/^(?:change|switch)(?: your| the)? voice$|^(?:use|try)(?: a)? (?:different|another|new) voice$|^(?:αλλαξε|βαλε αλλη) φωνη$|^αλλαξε τη φωνη σου$/.test(s))return {type:'speak',op:'voice',next:true};
   if((m=/^(?:use|switch to|change (?:your |the )?voice to)(?: the)? (?:voice )?([a-z][a-z0-9 ()-]{1,40}?)(?: voice)?$/.exec(s))&&!/^(?:chrome|spotify|word|excel|outlook|a |the )/.test(m[1])&&/voice/.test(s))return {type:'speak',op:'voice',name:m[1]};
@@ -31,15 +34,16 @@ function parseSpeechCommand(text){
 function validateSpeechStep(step){
   if(!step||step.type!=='speak'||!OPS.includes(step.op))throw new Error('Unsupported speech request.');
   const out={type:'speak',op:step.op};
-  const allowed={read:[],selection:[],stop:[],voices:[],rate:['change','value'],voice:['gender','next','name'],auto:['enabled']}[step.op];
+  const allowed={read:[],selection:[],stop:[],voices:[],rate:['change','value'],voice:['gender','next','name','natural','system'],auto:['enabled']}[step.op];
   if(Object.keys(step).some(k=>!['type','op',...allowed].includes(k)))throw new Error('Invalid speech request.');
   if(step.op==='rate'){
     if(step.change!==undefined){if(!['slower','faster'].includes(step.change)||step.value!==undefined)throw new Error('Choose slower or faster.');out.change=step.change;}
     else{if(typeof step.value!=='number'||!(step.value>=RATE.min&&step.value<=RATE.max))throw new Error('Choose a speed from 0.5 to 2.');out.value=Math.round(step.value*100)/100;}
   }
   if(step.op==='voice'){
-    const set=['gender','next','name'].filter(k=>step[k]!==undefined);if(set.length!==1)throw new Error('Choose one voice option.');
+    const set=['gender','next','name','natural','system'].filter(k=>step[k]!==undefined);if(set.length!==1)throw new Error('Choose one voice option.');
     if(step.gender!==undefined){if(!['female','male'].includes(step.gender))throw new Error('Choose a female or male voice.');out.gender=step.gender;}
+    for(const k of ['natural','system'])if(step[k]!==undefined){if(step[k]!==true)throw new Error('Invalid speech request.');out[k]=true;}
     if(step.next!==undefined){if(step.next!==true)throw new Error('Invalid speech request.');out.next=true;}
     if(step.name!==undefined){if(typeof step.name!=='string'||!step.name.trim()||step.name.length>60)throw new Error('Name the voice.');out.name=step.name.trim();}
   }
@@ -79,7 +83,7 @@ function briefSpeech(text){
   return {text:out+' That’s the short version. Say “read it all” for the rest.',cut:true};
 }
 const languageOf=text=>{const letters=String(text).match(/\p{L}/gu)||[];const greek=letters.filter(c=>/\p{Script=Greek}/u.test(c)).length;return greek>letters.length*0.3?'el':'en';};
-const genderOf=name=>FEMALE.test(name)?'female':MALE.test(name)?'male':null;
+const genderOf=voice=>typeof voice==='object'&&voice?voice.gender||genderOf(voice.name):FEMALE.test(voice)?'female':MALE.test(voice)?'male':null;
 // voices: [{name, lang}] as the speech engine lists them.
 function pickVoice(voices,{lang,preferred}){
   const fits=voices.filter(v=>String(v.lang||'').toLowerCase().startsWith(lang));
@@ -115,8 +119,17 @@ async function runSpeech(action,{engine,settings={},save,lastAnswer,readSelectio
     const lang=languageOf(lastAnswer||'')==='el'&&voices.some(v=>/^el/i.test(v.lang))?'el':'en';
     const pool=voices.filter(v=>String(v.lang).toLowerCase().startsWith(lang));
     let chosen=null;
-    if(a.name){const want=fold(a.name);chosen=voices.find(v=>fold(v.name).includes(want))||null;if(!chosen)throw Object.assign(new Error(`There’s no voice called “${a.name}”. Say “List voices” to hear the choices.`),{notStarted:true});}
-    else if(a.gender){chosen=pool.find(v=>genderOf(v.name)===a.gender&&v.name!==settings.speechVoice)||pool.find(v=>genderOf(v.name)===a.gender)||null;if(!chosen)throw Object.assign(new Error(`No ${a.gender} ${LANG_NAME[lang]} voice is installed. Say “List voices” to hear the choices.`),{notStarted:true});}
+    if(a.natural){
+      chosen=voices.find(v=>v.natural&&v.name===settings.speechVoice)||voices.find(v=>v.natural)||null;
+      if(!chosen){
+        if(typeof engine.getNatural!=='function')throw Object.assign(new Error('The natural voice needs Talby for Windows.'),{notStarted:true});
+        const {megabytes,already}=engine.getNatural();
+        return local(already?'The natural voice is still downloading. Talby switches to it as soon as it’s ready.':`Downloading a natural voice (${megabytes} MB, once). It runs on this PC and nothing you hear is sent anywhere. Talby switches to it when it’s ready.`);
+      }
+    }
+    else if(a.system){chosen=pool.find(v=>!v.natural&&v.default)||pool.find(v=>!v.natural)||null;if(!chosen)throw Object.assign(new Error(`No ${LANG_NAME[lang]} Windows voice is installed. Add one in Settings > Time & language > Speech.`),{notStarted:true});}
+    else if(a.name){const want=fold(a.name);chosen=voices.find(v=>fold(v.name).includes(want))||null;if(!chosen)throw Object.assign(new Error(`There’s no voice called “${a.name}”. Say “List voices” to hear the choices.`),{notStarted:true});}
+    else if(a.gender){chosen=pool.find(v=>genderOf(v)===a.gender&&v.name!==settings.speechVoice)||pool.find(v=>genderOf(v)===a.gender)||null;if(!chosen)throw Object.assign(new Error(`No ${a.gender} ${LANG_NAME[lang]} voice is installed. Say “List voices” to hear the choices.`),{notStarted:true});}
     else{const i=pool.findIndex(v=>v.name===settings.speechVoice);chosen=pool[(i+1)%pool.length]||null;if(!chosen||pool.length<2&&chosen.name===settings.speechVoice)throw Object.assign(new Error(`Only one ${LANG_NAME[lang]} voice is installed. You can add more in Settings > Time & language > Speech.`),{notStarted:true});}
     const stored=await save({speechVoice:chosen.name});if(stored.speechVoice!==chosen.name)throw new Error('The voice could not be saved.');
     const sample=String(chosen.lang).toLowerCase().startsWith('el')?'Γεια σας, αυτή είναι η νέα μου φωνή.':'Hi, this is my new voice.';

@@ -1,12 +1,15 @@
-name: TTS spike (Kokoro, Windows)
+name: Natural voice on Windows
 
-# Measurement only: loads the Kokoro ONNX model on a real windows-latest machine and prints
-# synthesis time, real-time factor and memory. Runs when the spike script changes. Not a gate.
+# Measurement only: installs the natural voice the way the app does, times it on a real windows-latest machine
+# and lets Talby's own speech model check that every word can be understood. Not a gate.
 
 on:
   pull_request:
     paths:
-      - 'audio/spikes/kokoro_bench.py'
+      - 'audio/natural_voice.py'
+      - 'audio/install_voice.py'
+      - 'audio/voice-natural-manifest.json'
+      - 'scripts/benchmark-natural-voice.py'
       - '.github/workflows/tts-spike.yml'
   workflow_dispatch:
 
@@ -18,20 +21,26 @@ permissions:
   contents: read
 
 jobs:
-  kokoro:
-    name: Kokoro ONNX timing
+  natural-voice:
+    name: Natural voice, speed and clarity
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: '3.13'
-      - name: Install measurement-only packages
-        run: python -m pip install kokoro-onnx psutil soundfile
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: audio/requirements-lock.txt
+      - run: python -m pip install --disable-pip-version-check -r audio/requirements-lock.txt psutil
+      - name: Install the voice and the speech model
+        run: |
+          python audio/install_voice.py --destination "$env:RUNNER_TEMP\voice"
+          python audio/install_model.py --model english --destination "$env:RUNNER_TEMP\speech"
       - name: Measure
-        run: python audio/spikes/kokoro_bench.py kokoro-models | Tee-Object kokoro-report.json
+        run: python -u scripts/benchmark-natural-voice.py "$env:RUNNER_TEMP\voice" "$env:RUNNER_TEMP\speech" --sweep --json natural-voice.json
       - uses: actions/upload-artifact@v7
+        if: always()
         with:
-          name: kokoro-report
-          path: kokoro-report.json
+          name: natural-voice-report
+          path: natural-voice.json
