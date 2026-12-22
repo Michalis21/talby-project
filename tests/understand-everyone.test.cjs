@@ -113,3 +113,8 @@ test('a bare number is minutes, unless it could be hours',()=>{
   for(const said of ['set a timer for 2','set a timer for ten people','add 5 to 10'])assert.notEqual(interpretRequest(fixMisheard(said),{now}).type,'timer',said);
   same('close this window',['close this']);same('empty the recycle bin',['empty the bin','clean out the trash']);
 });
+test('a name that runs into the next word is still that name',()=>{
+  same("Search YouTube and open MrBeast's show",['Search YouTube and open MrBeastsChe','Search YouTube and open MrBeasts show.','Search YouTube and open Mr. Beastshow','Search YouTube and open mister Beast show','Search you to then open Mr. Beast\u2019s show.','Searchy Tooth and Open MrBeast show.']);
+  for(const said of ['Search YouTube for MrBeast burger','Play the new MrBeast video'])assert.match(fixMisheard(said),new RegExp(said.split(' ').pop(),'i'),said);
+  assert.notEqual(interpretRequest(fixMisheard('watch for new videos on YouTube'),{now}).type,'site-then');
+});

@@ -56,6 +56,17 @@ def speak(voices_dir):
     return clips
 
 
+def cut_early(samples, quiet=.2):
+    """What Talby really listens to: the recording as it was when the person had been quiet for a moment."""
+    size = 320
+    loud = [at for at in range(0, len(samples) - size, size) if np.sqrt(np.mean(samples[at:at + size] ** 2)) > .008]
+    return samples[:min(len(samples), (loud[-1] + size if loud else len(samples)) + int(quiet * 16000))]
+
+
+# The whole recording with its silence, the early cut the app decodes, and that cut with some silence added back.
+WAYS = {"whole": lambda s: s, "early": cut_early, "padded": lambda s: np.concatenate([cut_early(s), np.zeros(6400, np.float32)])}
+
+
 def main():
     from faster_whisper import WhisperModel
     from preview import preview_options
@@ -63,8 +74,8 @@ def main():
     from window import quick_whisper
     clips, rng, rows = speak(sys.argv[2]), np.random.default_rng(7), []
     print(f"{len(clips)} clips from {len({c[0] for c in clips})} speakers", flush=True)
-    for name, kind in (("full", WhisperModel), ("shipped", quick_whisper(WhisperModel))):
-        model = kind(sys.argv[1], device="cpu", compute_type="int8", cpu_threads=4, local_files_only=True)
+    for name, way in WAYS.items():
+        model = quick_whisper(WhisperModel)(sys.argv[1], device="cpu", compute_type="int8", cpu_threads=4, local_files_only=True)
         scores, listen, live = [], model.transcribe, []
 
         def transcribe(*args, **options):
@@ -73,16 +84,15 @@ def main():
             scores.append(min((s.avg_logprob for s in segments), default=0))
             return segments, info
         model.transcribe = transcribe
-        # The full window is slow and was compared before, so a third of the requests is enough for it.
-        for accent, text, pcm in clips if name == "shipped" else [c for c in clips if c[1] in REQUESTS[:7]]:
+        for accent, text, pcm in clips:
             samples = np.concatenate([np.zeros(4800, np.float32), pcm, np.zeros(9600, np.float32)])
-            samples = (samples + rng.normal(0, .002, len(samples))).astype(np.float32)
+            samples = way((samples + rng.normal(0, .002, len(samples))).astype(np.float32))
             begun = time.perf_counter()
             result = recognize_pcm(model, samples, language="en", foreground_floor=.0012)
             took = time.perf_counter() - begun
             rows.append({"window": name, "accent": accent, "said": text, "heard": result.text, "status": result.status,
                          "seconds": round(took, 3), "logprob": round(scores[-1], 2)})
-            if name == "shipped" and len(live) < 30:
+            if name == "whole" and len(live) < 30:
                 # What one live preview costs halfway through a sentence.
                 begun = time.perf_counter()
                 list(listen(samples[:len(samples) // 2], **preview_options("en"))[0])

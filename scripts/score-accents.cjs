@@ -17,11 +17,11 @@ function score(rows){
   return table;
 }
 if(require.main===module){
-  const rows=JSON.parse(fs.readFileSync(process.argv[2],'utf8')),table=score(rows),total=w=>rows.filter(r=>r.window===w&&r.understood).length+'/'+rows.filter(r=>r.window===w).length;
-  const lines=['| Voice | Full window | As shipped |','|---|---|---|',...Object.entries(table).map(([a,c])=>`| ${a} | ${c.full.understood}/${c.full.of} | ${c.shipped.understood}/${c.shipped.of} |`),`| **All** | **${total('full')}** | **${total('shipped')}** |`];
+  const rows=JSON.parse(fs.readFileSync(process.argv[2],'utf8')),table=score(rows),ways=[...new Set(rows.map(r=>r.window))],total=w=>rows.filter(r=>r.window===w&&r.understood).length+'/'+rows.filter(r=>r.window===w).length;
+  const lines=['| Voice | '+ways.join(' | ')+' |','|---|'+ways.map(()=>'---|').join(''),...Object.entries(table).map(([a,c])=>`| ${a} | ${ways.map(w=>c[w].understood+'/'+c[w].of).join(' | ')} |`),`| **All** | ${ways.map(w=>'**'+total(w)+'**').join(' | ')} |`];
   console.log(lines.join('\n'));
   for(const r of rows)if(!r.understood)console.log(`${r.window.padEnd(8)}${r.accent.padEnd(24)}${String(r.logprob).padEnd(7)}${r.said}  ->  ${r.heard} (${r.status})`);
-  const right=rows.filter(r=>r.understood&&r.window==='shipped').map(r=>r.logprob).sort((a,b)=>a-b);
+  const right=rows.filter(r=>r.understood&&r.window==='early').map(r=>r.logprob).sort((a,b)=>a-b);
   console.log('Confidence of understood requests, lowest first: '+right.slice(0,15).join(' '));
   if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,lines.join('\n')+'\n');
 }

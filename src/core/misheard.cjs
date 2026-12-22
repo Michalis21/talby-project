@@ -12,10 +12,13 @@ const {alike,closest,startsAlike}=require('./sounds-like.cjs'),{famousName}=requ
 const FORMS=[
   [/\bper cent\b/gi,'percent'],[/\bto[ -]morrow\b/gi,'tomorrow'],[/\bto[ -]night\b/gi,'tonight'],
   [/\b(?:u[ -]?tube|yoo ?tube|you[ -]tube|ut?ube)\b/gi,'YouTube'],
-  [/\b(?:you to+|your tube|tube)(?= and (?:open|play|find|show|search)\b)/gi,'YouTube'],
+  [/^such ?y ?tube\b/i,'Search YouTube'],[/^search ?y ?(?:tooth|tube|toot)\b/i,'Search YouTube'],[/^(search )(?:you to+|you tooth|your tube|chew ?too?[bt]?e?) then(?= (?:open|play|find|show)\b)/i,'$1YouTube and'],
+  [/\b(?:you to+|you tooth|chew toot|your tube|tube)(?= and (?:open|play|find|show|search)\b)/gi,'YouTube'],
   [/\b(?:mister|mistah|mistar)\.? (?=[a-z])/gi,'Mr. '],[/\bm\.? ?r\.? (?=[a-z]{2})/gi,'Mr. '],[/\b(?:missus|missis)\.? (?=[a-z])/gi,'Mrs. '],
   // The best known channel of all is written as one word.
   [/\bmr\.? ?beast(?=['’]?s?\b)/gi,'MrBeast'],
+  // "MrBeast's show" run together: "MrBeastsChe", "MrBeastshow", "MrBeasts cho". No real word starts with this name.
+  [/\bmr\.? ?beast['’]?s? ?(?:s?che|s?cho|shou?|shows?|shaw|shoe|chow|sha|shol?e?|jo|joe)\b/gi,"MrBeast's show"],
   [/\bopen(?=mr\.? ?beast)/gi,'open '],[/\b(mrbeast(?:['’]?s)?)(?=(?:show|channel|video)s?\b)/gi,'$1 '],
   // A pause for breath after the first word: "Open, Spotify, and play Coldplay".
   [/^(open|close|play|launch|start|search|mute|pause|take|set), (?=\S)/i,'$1 '],[/^(open [\w .]{2,24}), (and play\b)/i,'$1 $2'],

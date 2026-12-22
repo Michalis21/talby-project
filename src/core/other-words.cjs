@@ -43,7 +43,7 @@ const RULES=[
   [/^(?:empty|clear|clean(?: out)?) (?:the |my )?(?:bin|trash|rubbish|garbage|recycling)(?: can)?$/i,'empty the recycle bin'],
   // Things to look at.
   [/^find (?:me )?(?:a |some )?(recipes?|ideas?|tips|instructions|directions) (for|to|on) (.+)$/i,'search for $1 $2 $3'],
-  [/^(?:watch|put on|show me) (.+) on youtube$/i,'play $1 on youtube'],
+  [/^(?:watch|put on|show me) (?!(?:for|out|my|this|that|it|some|a few)\b)(.+) on youtube$/i,'play $1 on youtube'],
   [/^how many ([a-z]+) (?:is|are|in) (\d+(?:\.\d+)?) ([a-z]+)$/i,'how much is $2 $3 in $1'],
   [new RegExp('^('+WHEN+'),? remind me (?:to |that |about )?(.+)$','i'),(all,when,what)=>when.trim()?'remind me to '+what+' '+when.trim():all]
 ];

@@ -8,7 +8,7 @@ const READY=0.9;
 // Changing your mind is a whole request too, although on its own it parses as a question back: "No, never mind",
 // "No, make it thirty". Only a number, because "no, I meant the" may still be on its way to a name.
 const {says}=require('./second-thought.cjs');
-const NEW_NUMBER=/^(?:(?:no|nope|wait|actually|sorry|oops)[,.! ]+)+(?:i meant|i mean|make (?:it|that)|i said)[, ]+(?:to )?(?:\d{1,4}|five|ten|fifteen|twenty|thirty|forty|forty[- ]five|fifty|sixty)(?: ?%| percent| (?:seconds?|minutes?|hours?))?[.!]?$/i;
+const NEW_NUMBER=/^(?:(?:no|nope|wait|actually|sorry)[,.! ]+)+(?:i meant|i mean|make (?:it|that)|i said)[, ]+(?:to )?(?:\d{1,4}|five|ten|fifteen|twenty|thirty|forty|forty[- ]five|fifty|sixty)(?: ?%| percent| (?:seconds?|minutes?|hours?))?[.!]?$/i;
 // Not understood yet, or a question back: the person may still be on their way there.
 const OPEN=new Set(['clarify','blocked','listen','preference']);
 function readyPause(text,interpret){
