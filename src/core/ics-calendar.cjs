@@ -23,6 +23,13 @@ function feedLabel(url){
   try{const host=new URL(url).hostname;return host==='calendar.google.com'?'Google Calendar':/outlook/.test(host)?'Outlook':/icloud/.test(host)?'iCloud':host;}catch{return 'your calendar';}
 }
 
+// Whose calendar it is: a Google link names its account, so your own reply can be told from the other guests'. Used on this PC only.
+function feedOwner(url){
+  try{const u=new URL(url),m=u.hostname==='calendar.google.com'&&/^\/calendar\/ical\/([^/]+)\//.exec(u.pathname),a=m?decodeURIComponent(m[1]).toLowerCase():'';return /^[^@\s]+@[^@\s]+$/.test(a)&&!/@(?:group|import|resource)\.calendar\.google\.com$/.test(a)?a:'';}catch{return '';}
+}
+// Gmail reads j.doe+work@gmail.com and jdoe@googlemail.com as one mailbox.
+function mailbox(address){const [name,host]=String(address).trim().toLowerCase().replace(/^mailto:/,'').split('@');return /^(?:gmail|googlemail)\.com$/.test(host||'')?name.replace(/\+.*$/,'').replace(/\./g,'')+'@gmail.com':name+'@'+(host||'');}
+
 // "what's on my calendar today", "what meetings do I have tomorrow", "when is my next meeting".
 // s: folded lower-case text from intent.cjs.
 function parseCalendarCommand(s){
@@ -100,8 +107,8 @@ function parseDuration(v){
 function parseRule(v){const r={};for(const part of String(v).split(';')){const [k,x]=part.split('=');if(k&&x)r[k.toUpperCase()]=x.toUpperCase();}return r;}
 
 const WANTED=/^(?:SUMMARY|LOCATION|UID|STATUS|DTSTART|DTEND|DURATION|RRULE|EXDATE|RECURRENCE-ID|TRANSP|X-MICROSOFT-CDO-BUSYSTATUS)[;:]/i;
-function parseICS(text){
-  const events=[];let cur=null,depth=0;
+function parseICS(text,owner=''){
+  const events=[],me=owner?mailbox(owner):'';let cur=null,depth=0;
   for(const line of unfold(text).split('\n')){
     if(/^BEGIN:VEVENT$/i.test(line)){cur={exdates:[]};depth=0;continue;}
     if(!cur)continue;
@@ -112,7 +119,10 @@ function parseICS(text){
       if(cur.start)events.push(cur);cur=null;continue;}
     if(/^END:/i.test(line)){depth--;continue;}
     if(depth>0)continue; // inside VALARM
-    if(!WANTED.test(line))continue; // long descriptions and guest lists are never read
+    // Of the guest list only your own line is used, and only a “no” or a missing answer matters.
+    if(me&&/^ATTENDEE[;:]/i.test(line)&&/PARTSTAT=(?:DECLINED|NEEDS-ACTION)/i.test(line)){
+      const g=property(line);if(g&&mailbox(g.value)===me)cur[/^DECLINED$/i.test(g.params.PARTSTAT||'')?'declined':'unanswered']=true;continue;}
+    if(!WANTED.test(line))continue; // long descriptions are never read
     const p=property(line);if(!p)continue;
     if(p.name==='SUMMARY')cur.summary=unescape(p.value);
     else if(p.name==='LOCATION')cur.location=unescape(p.value);
@@ -179,10 +189,11 @@ function eventsBetween(events,from,to){
   const moved=new Map(),series=new Map(),out=[];
   for(const e of events)if(e.recurrenceId!==undefined&&e.uid)moved.set(e.uid+'|'+e.recurrenceId,e);
   // free: not a commitment. repeats: part of a series. usual: when a moved occurrence would normally have been.
-  const add=(e,title,start,length,more)=>{if(start<to&&start+Math.max(length,1)>from)out.push({title:title||'(No title)',location:e.location||'',start,end:start+length,allDay:!!e.start.w.date,...(e.free?{free:true}:{}),...more});};
+  const add=(e,title,start,length,more)=>{if(start<to&&start+Math.max(length,1)>from)out.push({title:title||'(No title)',location:e.location||'',start,end:start+length,allDay:!!e.start.w.date,...(e.free?{free:true}:{}),...(e.unanswered?{unanswered:true}:{}),...more});};
   for(const e of events){
     if(e.recurrenceId!==undefined||e.status==='CANCELLED')continue;
     if(moved.size&&e.uid&&!series.has(e.uid))series.set(e.uid,e);
+    if(e.declined)continue; // you said no; a single day of it you said yes to still shows below
     if(!e.rule&&farAway(e,from,to)||e.rule&&roughMs(e.start.w)-SLACK>=to)continue;
     const {start:first,length}=spanOf(e);
     for(const start of e.rule?occurrenceStarts(e,to,from,length):[first]){
@@ -193,7 +204,7 @@ function eventsBetween(events,from,to){
   }
   // A moved occurrence is shown where it was moved to, whether it came from before, inside or after the window.
   for(const e of moved.values()){
-    const own=series.get(e.uid);if(!own||e.status==='CANCELLED'||own.exdates.includes(e.recurrenceId)||farAway(e,from,to))continue;
+    const own=series.get(e.uid);if(!own||e.status==='CANCELLED'||e.declined||own.exdates.includes(e.recurrenceId)||farAway(e,from,to))continue;
     const {start,length}=spanOf(e),id=e.recurrenceId;if(start>=to||start+Math.max(length,1)<=from)continue;
     // Only when the series really has that occurrence: a leftover from a shortened series is not shown.
     const real=(own.rule?occurrenceStarts(own,id+SLACK,id-SLACK):[spanOf(own).start]).some(ms=>{const d=new Date(ms);return (own.start.w.date?Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()):ms)===id;});
@@ -342,4 +353,4 @@ function describeNewEvent(step,now=new Date()){
   return `“${step.title}” ${when}${allDay?', all day':`, ${hm(startAt)}–${hm(endAt)}`}`;
 }
 
-module.exports={parseAddEvent,addEventLinks,describeNewEvent,freeAnswer,conflictsAnswer,feedUrl,feedLabel,parseCalendarCommand,validateCalendarStep,parseICS,eventsBetween,occurrenceStarts,calendarAnswer,spanRange,wallToMs,zoneOffset,fetchFeed,CONNECT_HELP};
+module.exports={parseAddEvent,addEventLinks,describeNewEvent,freeAnswer,conflictsAnswer,feedUrl,feedLabel,parseCalendarCommand,validateCalendarStep,parseICS,feedOwner,eventsBetween,occurrenceStarts,calendarAnswer,spanRange,wallToMs,zoneOffset,fetchFeed,CONNECT_HELP};
