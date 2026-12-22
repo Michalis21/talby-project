@@ -412,7 +412,7 @@ def main():
             def then(result):
                 live_preview.finish(run)
                 if result is not None and result.status == "ready":
-                    live_preview.accept(result.text, stamp, publish_preview, covered)
+                    live_preview.accept(result.text, stamp, publish_preview, covered, settled=True)
             return then
         def transcribe(audio, stamp, wake_capture, limited, language_audio=None,command_audio=None,foreground_floor=0):
             try:
