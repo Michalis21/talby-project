@@ -459,6 +459,7 @@ function parseIntentOnce(raw) {
   {const ics=require('./ics-calendar.cjs'),cal=ics.parseCalendarCommand(s)||ics.parseAddEvent(durationNumbers(s),new Date(),clean);if(cal)return cal;}
   if(/^(?:open|show me|launch) (?:the |my )?(?:file manager|files|windows explorer)$|^ανοιξε (?:τα αρχεια μου|την εξερευνηση αρχειων)$/.test(s))return {type:'app',target:'explorer'};
   if(/^(?:open|check|show me|go to) (?:my )?(?:email|e-mail|mail|inbox)$|^(?:start|open) (?:a )?new (?:email|e-mail|mail)$|^new (?:email|e-mail)$/.test(s))return {type:'start-app',name:'email'};
+  const tally=require('./tally.cjs').parseTally(s);if(tally)return tally;
   const systemControl=parseSystemCommand(durationNumbers(s));if(systemControl)return systemControl;
   const everyday=parseStopwatch(s)||parseFocus(durationNumbers(s))||parseMultipleTimers(durationNumbers(s));if(everyday)return everyday;
   const windowCommand=parseWindowCommand(s);if(windowCommand)return windowCommand.type==='clarify'?windowCommand:windowCommand.type==='desktop-position'?validateDesktopStep(windowCommand):validateWindowStep(windowCommand);
@@ -568,7 +569,7 @@ function validatePlanStep(step) {
   if(step.type==='spotify-media'&&mediaActions.includes(step.action))return {type:'spotify-media',action:step.action};
   if(step.type==='spotify-find'&&typeof step.play==='boolean')return {type:step.type,query:spotifyQuery(step.query),play:step.play};
   if(step.type==='note' && typeof step.text==='string' && step.text.length>0 && step.text.length<=40000) return {type:'note',text:step.text};
-  if(['file','analyze','report','export','timer-list','mic-off'].includes(step.type))return {type:step.type};
+  if(['file','analyze','report','export','timer-list','mic-off','tally'].includes(step.type))return {type:step.type};
   if(step.type==='timer-cancel'&&typeof step.all==='boolean'&&(step.alarm===undefined||typeof step.alarm==='boolean')&&(step.reminder===undefined||typeof step.reminder==='boolean')&&!(step.alarm&&step.reminder))return {type:step.type,all:step.all,...(step.alarm?{alarm:true}:{}),...(step.reminder?{reminder:true}:{})};
   if(step.type==='timer-control'&&['pause','resume','extend'].includes(step.op)&&Object.keys(step).every(k=>['type','op','minutes'].includes(k))&&(step.op==='extend'?Number.isInteger(step.minutes)&&step.minutes>=1&&step.minutes<=240:step.minutes===undefined))return step.op==='extend'?{type:step.type,op:'extend',minutes:step.minutes}:{type:step.type,op:step.op};
   if(step.type==='stopwatch'&&STOPWATCH_OPS.includes(step.op)&&Object.keys(step).length===2)return {type:'stopwatch',op:step.op};
