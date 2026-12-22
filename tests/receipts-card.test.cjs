@@ -18,3 +18,14 @@ test('rehearsal card parses what Rehearse writes',()=>{
   const m=buildRehearsal('Open Spotify and set a timer for 25 minutes',{interpret:interpretRequest,review:actionReview}).message;
   assert.ok(R.isRehearsal(m));const steps=R.rehearsalSteps(m);assert.equal(steps.length,2);assert.equal(steps[1].n,2);assert.match(steps[1].what,/1500-second timer/);assert.match(steps[0].touches,/spotify/i);
 });
+
+test('a card replaces the words on screen only when it shows all of them',()=>{
+  const R=load(),steps='Rehearsal for “x” (nothing has run):\n1. Timer: set 5 minutes. Touches: Talby’s timers. You can undo it.';
+  assert.equal(R.rehearsalComplete(steps),true);
+  assert.equal(R.rehearsalComplete(steps+'\n2. Something the card cannot read'),false);
+  const {build,message}=require('../src/core/screen-xray.cjs');
+  const full=R.xray(message(build('a@x.com and 3 4 5'),'notepad.exe'));
+  assert.equal(full.app,'notepad');assert.equal(full.complete,true);
+  assert.equal(R.xray(message(build('hello'),'notepad.exe')).complete,true);
+  assert.equal(R.xray('Screen X-ray of your notepad window: 3 words\nEmails (1): a@x.com\nan unexpected line').complete,false);
+});

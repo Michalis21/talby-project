@@ -64,3 +64,34 @@ test('low confidence and fully off-screen targets are not clickable',()=>{
   const off=mk({bounds:{x:3000,y:3000,width:50,height:20}});assert.equal(off.visible,null);assert.equal(L.clickable(off).ok,false);assert.equal(L.clickPoint(off),null);
   assert.deepEqual(L.clickable(mk()),{ok:true});
 });
+
+test('windowReason names what changed about the window, and nothing when it is the same',()=>{
+  const {windowReason}=require('../src/core/target-lifecycle.cjs');
+  const w={handle:'A1',pid:7,started:'133000000000000000',className:'App',title:'Report',app:'Word',minimized:false,bounds:{x:-1200,y:0,width:800,height:600}};
+  const why=(over,b={})=>windowReason(w,{...w,...over,bounds:{...w.bounds,...b}});
+  assert.equal(why({}),null);
+  assert.equal(why({title:'Report (saved)'}),null,'a new title alone is the same window');
+  assert.deepEqual(why({handle:'B2',pid:9,app:'Notepad'}),{reason:'focus-lost',detail:'Notepad'});
+  assert.equal(why({pid:9}).reason,'process-changed');
+  assert.equal(why({minimized:true}).reason,'minimized');
+  assert.equal(why({},{x:-1190}).reason,'moved');
+  assert.equal(why({},{width:900}).reason,'resized');
+  assert.equal(windowReason(w,null).reason,'lost');
+});
+test('the numbers get their own wording and next step',()=>{
+  const {explain}=require('../src/core/target-lifecycle.cjs');
+  assert.equal(explain('focus-lost','Notepad','numbers'),'I let go of the numbers because you switched to Notepad. Say “show numbers” to see them again.');
+  assert.match(explain('moved',null,'numbers'),/because the window moved\./);
+  assert.match(explain('focus-lost','Notepad'),/^I let go of the highlight because you switched to Notepad\. Ask again/);
+});
+test('the desktop bridge reports why a guide target went away',async()=>{
+  const {DesktopBridge}=require('../src/core/desktop-bridge.cjs');
+  const w={handle:'A1',pid:7,started:'133000000000000000',className:'App',title:'Report',app:'Word',minimized:false,bounds:{x:0,y:0,width:800,height:600}};
+  const item={ref:'1.2',name:'Print',kind:'Button',bounds:{x:5,y:5,width:40,height:20}};
+  const run=async(front,items=[item])=>{const lost=[];const bounds=await DesktopBridge.prototype.locateGuide.call({
+    foregroundReason:async()=>require('../src/core/target-lifecycle.cjs').windowReason(w,front),listFront:async()=>({window:front,items})
+  },w,item,{lost:x=>lost.push(x)});return {bounds,lost};};
+  assert.deepEqual(await run(w),{bounds:item.bounds,lost:[]});
+  assert.deepEqual(await run({...w,handle:'B2',app:'Notepad'}),{bounds:null,lost:[{reason:'focus-lost',detail:'Notepad'}]});
+  assert.deepEqual((await run(w,[])).lost,[{reason:'lost'}]);
+});

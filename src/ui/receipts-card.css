@@ -1,66 +1,66 @@
-/* Receipts card: a quiet timeline; the proof is the hero (green tick = confirmed by Windows/app read-back). */
-.receipts-card{margin-top:10px;display:grid;gap:0;border-radius:16px;background:#ffffffc9;border:1px solid #e0e4f0;overflow:hidden;box-shadow:0 6px 20px -12px #3a4472;max-width:100%}
-.receipts-card .rc-row{display:grid;grid-template-columns:62px 1fr auto;gap:10px;align-items:center;padding:10px 14px;border-top:1px solid #eceff7;animation:rc-in 260ms var(--ease,ease) both;animation-delay:calc(var(--i,0)*45ms)}
-.receipts-card .rc-row:first-child{border-top:0}
-.receipts-card .rc-time{font-size:10px;color:#5c647c;font-variant-numeric:tabular-nums}
-.receipts-card .rc-name{font-size:12px;color:#252a3e}
-.receipts-card .rc-name small{display:block;font-size:10px;color:#5c647c;margin-top:2px}
-.receipts-card .rc-chip{display:inline-flex;align-items:center;gap:5px;font-size:10px;padding:4px 9px 4px 7px;border-radius:12px;background:#e6f4ee;color:#1d6b4d;max-width:200px;line-height:1.35}
-.receipts-card .rc-chip:before{content:"";flex:none;width:6px;height:6px;border-radius:50%;background:#2a9d6f;box-shadow:0 0 0 3px #2a9d6f30}
-.receipts-card .rc-chip[data-ok="0"]{background:#fbf1de;color:#8a5a12}.receipts-card .rc-chip[data-ok="0"]:before{background:#d68a1a;box-shadow:0 0 0 3px #d68a1a30}
-.receipts-card .rc-foot{padding:9px 14px;font-size:10px;color:#5c647c;background:#f4f6fc;border-top:1px solid #eceff7}
-@keyframes rc-in{from{opacity:0;transform:translateY(4px)}}
-@media(prefers-reduced-motion:reduce){.receipts-card .rc-row{animation:none}}
-@media(forced-colors:active){.receipts-card{border-color:CanvasText}.receipts-card .rc-chip{border:1px solid CanvasText;background:Canvas;color:CanvasText}}
+/* Outcome cards (receipts, Screen X-ray, rehearsal): a Liquid Glass frame around an opaque reading surface.
+   The frame is chrome, so it is glass; the words sit on --talby-surface, so they never depend on what is behind them.
+   Signature: the rim tells the truth. Green when Windows confirmed every action, amber when one is unproven,
+   and a dashed, colourless rim when nothing has run yet. Guide: docs/design/LIQUID_GLASS.md. */
+.outcome-card{--oc-rim:var(--talby-line);--oc-ok:#1d6b4d;--oc-ok-bg:#e6f4ee;--oc-ok-dot:#2a9d6f;--oc-warn:#7a4e0c;--oc-warn-bg:#fbf1de;--oc-warn-dot:#d68a1a;--oc-hover:#f1f5f2;
+  --lg-scrim:rgb(214 233 226/.6);--lg-rim:rgb(255 255 255/.95);--lg-rim-low:rgb(255 255 255/.5);--lg-shade:rgb(19 32 27/.12);
+  box-sizing:border-box;width:min(100%,560px);margin:10px calc(100% - min(100%,560px)) 4px 0;padding:6px;border:1px solid var(--oc-rim);color:var(--talby-text)}
+.outcome-card[data-proof="all"]{--oc-rim:color-mix(in srgb,var(--oc-ok-dot) 55%,transparent)}
+.outcome-card[data-proof="some"]{--oc-rim:color-mix(in srgb,var(--oc-warn-dot) 60%,transparent)}
+.outcome-card[data-proof="none"]{border-style:dashed;--oc-rim:var(--talby-muted)}
+.outcome-card .oc-tag,.outcome-card .oc-foot{display:flex;align-items:center;gap:8px;padding:6px 10px 9px;font-size:calc(11px + var(--refine-step));line-height:1.45;color:var(--talby-silver)}
+.outcome-card .oc-foot{padding:9px 10px 5px}
+.outcome-card .oc-body{overflow:hidden;border-radius:16px;background:var(--talby-surface);border:1px solid var(--talby-line)}
+.outcome-card .oc-body>*{border-top:1px solid var(--talby-line);animation:oc-in 260ms var(--ease,ease) both;animation-delay:calc(var(--i,0)*45ms)}
+.outcome-card .oc-body>:first-child{border-top:0}
+.outcome-card small{display:block;margin-top:2px;font-size:calc(11px + var(--refine-step));line-height:1.5;color:var(--talby-muted)}
+@keyframes oc-in{from{opacity:0;transform:translateY(4px)}}
+@keyframes oc-pop{from{transform:scale(0)}}
 
-/* Ask the screen: a privacy chip under the answer */
-.read-chip{display:inline-flex;align-items:center;gap:7px;margin-top:8px;padding:5px 11px 5px 8px;border-radius:999px;background:#ffffffb8;border:1px solid #dfe3f0;font-size:10px;color:#4c5570}
-.read-chip svg{width:12px;height:12px;color:#2a9d6f}
-@media(forced-colors:active){.read-chip{border-color:CanvasText}}
+/* Receipts: a quiet timeline with the proof as the hero */
+.receipts-card .rc-row{display:grid;grid-template-columns:62px 1fr auto;gap:10px;align-items:center;padding:10px 14px;transition:background-color 140ms ease}
+.receipts-card .rc-row:hover{background:var(--oc-hover)}
+.receipts-card .rc-time{font-size:calc(11px + var(--refine-step));color:var(--talby-muted);font-variant-numeric:tabular-nums}
+.receipts-card .rc-name{font-size:calc(13px + var(--refine-step));color:var(--talby-text)}
+.receipts-card .rc-chip{display:inline-flex;align-items:center;gap:6px;max-width:220px;padding:4px 10px 4px 8px;border-radius:12px;font-size:calc(11px + var(--refine-step));line-height:1.35;background:var(--oc-ok-bg);color:var(--oc-ok)}
+.receipts-card .rc-chip:before{content:"";flex:none;width:6px;height:6px;border-radius:50%;background:var(--oc-ok-dot);box-shadow:0 0 0 3px color-mix(in srgb,var(--oc-ok-dot) 20%,transparent);animation:oc-pop 360ms cubic-bezier(.2,1.4,.4,1) both;animation-delay:calc(var(--i,0)*45ms + 120ms)}
+.receipts-card .rc-chip[data-ok="0"]{background:var(--oc-warn-bg);color:var(--oc-warn)}
+.receipts-card .rc-chip[data-ok="0"]:before{background:var(--oc-warn-dot);box-shadow:0 0 0 3px color-mix(in srgb,var(--oc-warn-dot) 20%,transparent)}
 
-/* Rehearse: numbered plan with a Go ahead button; nothing has run */
-.rehearse-card{margin-top:10px;border-radius:16px;background:#ffffffc9;border:1px dashed #aab3d6;overflow:hidden;max-width:100%}
-.rehearse-card .rh-tag{display:flex;align-items:center;gap:8px;padding:9px 14px;font-size:10px;letter-spacing:.04em;text-transform:uppercase;color:#5b6490;background:#eef0fb}
-.rehearse-card .rh-tag:before{content:"";width:8px;height:8px;border-radius:50%;border:2px solid #7b86c4;animation:rh-pulse 2.4s ease-in-out infinite}
-.rehearse-card .rh-step{display:grid;grid-template-columns:24px 1fr;gap:10px;padding:11px 14px;border-top:1px solid #eceff7;animation:rc-in 260ms var(--ease,ease) both;animation-delay:calc(var(--i,0)*60ms)}
-.rehearse-card .rh-n{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:10px;background:#e5e8f6;color:#4a5488}
-.rehearse-card .rh-what{font-size:12px;color:#252a3e}.rehearse-card .rh-what small{display:block;margin-top:3px;font-size:10px;color:#5c647c;line-height:1.5}
-.rehearse-card .rh-go{display:flex;justify-content:flex-end;padding:10px 14px;border-top:1px solid #eceff7;background:#f7f8fe}
-.rehearse-card .rh-go button{background:#25263a;color:#fff;border-radius:999px;padding:8px 16px;font-size:11px}
-@keyframes rh-pulse{50%{opacity:.35;transform:scale(.8)}}
-@media(prefers-reduced-motion:reduce){.rehearse-card .rh-tag:before,.rehearse-card .rh-step{animation:none}}
-@media(forced-colors:active){.rehearse-card{border-color:CanvasText}.rehearse-card .rh-go button{border:1px solid CanvasText}}
-
-/* Reactive details: rows lift on hover, the proof dot pops in, the Go ahead button answers a press at once */
-.receipts-card .rc-row{transition:background-color 140ms ease}
-.receipts-card .rc-row:hover{background:#f3f5fc}
-.receipts-card .rc-chip:before{animation:rc-pop 360ms cubic-bezier(.2,1.4,.4,1) both;animation-delay:calc(var(--i,0)*45ms + 120ms)}
-.read-chip{transition:transform 140ms ease,box-shadow 140ms ease}
-.read-chip:hover{transform:translateY(-1px);box-shadow:0 6px 14px -10px #3a4472}
-.rehearse-card .rh-step{transition:background-color 140ms ease}
-.rehearse-card .rh-step:hover{background:#f6f7fd}
-.rehearse-card .rh-go button{transition:transform 90ms ease,box-shadow 140ms ease,background-color 140ms ease;cursor:pointer}
-.rehearse-card .rh-go button:hover{background:#34365a;box-shadow:0 8px 16px -10px #25263a}
-.rehearse-card .rh-go button:active{transform:scale(.96)}
-.rehearse-card .rh-go button:focus-visible{outline:2px solid #7b86c4;outline-offset:2px}
-@keyframes rc-pop{from{transform:scale(0)}}
-@media(prefers-reduced-motion:reduce){.receipts-card .rc-chip:before,.read-chip,.rehearse-card .rh-go button,.receipts-card .rc-row,.rehearse-card .rh-step{animation:none;transition:none}.read-chip:hover,.rehearse-card .rh-go button:active{transform:none}}
+/* Rehearse: numbered steps and Go ahead; nothing has run */
+.rehearse-card .oc-tag:before{content:"";width:8px;height:8px;border-radius:50%;border:2px solid var(--talby-muted)}
+.rehearse-card .rh-step{display:grid;grid-template-columns:24px 1fr;gap:10px;padding:11px 14px;transition:background-color 140ms ease}
+.rehearse-card .rh-step:hover{background:var(--oc-hover)}
+.rehearse-card .rh-n{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:calc(11px + var(--refine-step));background:var(--oc-ok-bg);color:var(--oc-ok)}
+.rehearse-card .rh-what{font-size:calc(13px + var(--refine-step));color:var(--talby-text)}
+.rehearse-card .rh-go{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 2px 2px 10px;font-size:calc(11px + var(--refine-step));color:var(--talby-silver)}
+.rehearse-card .rh-go button{min-height:36px;padding:8px 18px;border:0;border-radius:999px;background:var(--talby-text);color:var(--talby-surface);font-size:calc(13px + var(--refine-step));cursor:pointer;box-shadow:inset 1px 1px 0 rgb(255 255 255/.28),0 6px 16px -10px rgb(0 0 0/.6);transition:transform var(--lg-t-hover) var(--lg-spring),opacity 140ms ease}
+.rehearse-card .rh-go button:hover{transform:translateY(-1px)}
+.rehearse-card .rh-go button:active{transform:scale(var(--lg-press-scale));transition-duration:var(--lg-t-press)}
+.rehearse-card .rh-go button:disabled{opacity:.55;cursor:default;transform:none}
 
 /* Screen X-ray: tap-to-copy chips for everything useful on the window */
-.xray-card{margin-top:10px;border-radius:16px;background:#ffffffd6;border:1px solid #dfe3f0;overflow:hidden;box-shadow:0 8px 24px -14px #3a4472;max-width:100%}
-.xray-card .xr-tag{padding:9px 14px;font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:#4a5488;background:linear-gradient(90deg,#eef0fb,#e6f4ee)}
-.xray-card .xr-empty{padding:12px 14px;font-size:12px;color:#5c647c}
-.xray-card .xr-group{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:10px 14px;border-top:1px solid #eceff7;animation:rc-in 260ms var(--ease,ease) both;animation-delay:calc(var(--i,0)*55ms)}
-.xray-card .xr-group:first-of-type{border-top:0}
-.xray-card .xr-label{flex:0 0 100%;font-size:10px;color:#5c647c;letter-spacing:.04em;text-transform:uppercase}
-.xray-card .xr-chip{font-size:12px;color:#252a3e;background:#f3f5fc;border:1px solid #dfe3f0;border-radius:999px;padding:5px 11px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;transition:transform 90ms ease,background-color 140ms ease,box-shadow 140ms ease}
-.xray-card .xr-chip:hover{background:#e9edfb;box-shadow:0 6px 14px -10px #3a4472;transform:translateY(-1px)}
-.xray-card .xr-chip:active{transform:scale(.95)}
-.xray-card .xr-chip:focus-visible{outline:2px solid #7b86c4;outline-offset:2px}
-.xray-card .xr-total{background:#25263a;color:#fff;border-color:#25263a}
-.xray-card .xr-total:hover{background:#34365a}
-.xray-card .xr-all{background:transparent;color:#4a5488;border-style:dashed}
-.xray-card .xr-done{background:#e6f4ee;color:#1d6b4d;border-color:#b9e0cd}
-.xray-card .xr-pop{animation:rc-pop 360ms cubic-bezier(.2,1.4,.4,1) both}
-@media(prefers-reduced-motion:reduce){.xray-card .xr-group,.xray-card .xr-chip,.xray-card .xr-pop{animation:none;transition:none}.xray-card .xr-chip:hover,.xray-card .xr-chip:active{transform:none}}
-@media(forced-colors:active){.xray-card{border-color:CanvasText}.xray-card .xr-chip{border-color:CanvasText}}
+.xray-card .xr-empty{padding:12px 14px;font-size:calc(13px + var(--refine-step));color:var(--talby-muted)}
+.xray-card .xr-group{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:10px 14px 12px}
+.xray-card .xr-label{flex:0 0 100%;font-size:calc(11px + var(--refine-step));color:var(--talby-muted)}
+.xray-card .xr-chip{max-width:100%;min-height:30px;padding:5px 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:1px solid var(--talby-line);border-radius:999px;background:var(--oc-hover);color:var(--talby-text);font-size:calc(13px + var(--refine-step));cursor:pointer;box-shadow:inset 1px 1px 0 var(--lg-rim-low);transition:transform var(--lg-t-hover) var(--lg-spring),background-color 140ms ease}
+.xray-card .xr-chip:hover{transform:translateY(-1px);background:var(--oc-ok-bg)}
+.xray-card .xr-chip:active{transform:scale(var(--lg-press-scale));transition-duration:var(--lg-t-press)}
+.xray-card .xr-total,.xray-card .xr-total:hover{background:var(--talby-text);color:var(--talby-surface);border-color:transparent}
+.xray-card .xr-all{background:transparent;border-style:dashed;color:var(--talby-silver)}
+.xray-card .xr-done,.xray-card .xr-done:hover{background:var(--oc-ok-bg);color:var(--oc-ok);border-color:var(--oc-ok-dot)}
+.xray-card .xr-pop{animation:oc-pop 360ms cubic-bezier(.2,1.4,.4,1) both}
+.outcome-card button:focus-visible{outline:2px solid var(--talby-signal);outline-offset:2px}
+
+/* Ask the screen: a privacy chip under the answer */
+.read-chip{display:inline-flex;align-items:center;gap:7px;margin-top:8px;padding:5px 12px 5px 9px;border-radius:999px;background:var(--talby-surface);border:1px solid var(--talby-line);font-size:calc(11px + var(--refine-step));color:var(--talby-silver)}
+.read-chip svg{width:13px;height:13px;color:#2a9d6f}
+
+@media(prefers-color-scheme:dark){
+  .outcome-card{--oc-ok:#8fdcb9;--oc-ok-bg:#17382c;--oc-ok-dot:#46c791;--oc-warn:#f0c987;--oc-warn-bg:#3a2c14;--oc-warn-dot:#e0a240;--oc-hover:#25302d;--lg-scrim:rgb(16 24 22/.66);--lg-rim:rgb(255 255 255/.2);--lg-rim-low:rgb(255 255 255/.06);--lg-shade:rgb(0 0 0/.4)}
+  .outcome-card button:focus-visible{outline-color:#7fdccb}
+  .read-chip svg{color:#46c791}
+}
+@media(prefers-reduced-motion:reduce){.outcome-card *,.outcome-card *:before{animation:none!important;transition:none!important}.outcome-card button:is(:hover,:active){transform:none}}
+:root[data-motion="reduce"] .outcome-card *,:root[data-motion="reduce"] .outcome-card *:before{animation:none;transition:none}
+@media(forced-colors:active){.outcome-card,.outcome-card .oc-body,.read-chip,.outcome-card button{border:1px solid CanvasText}.receipts-card .rc-chip{border:1px solid CanvasText;background:Canvas;color:CanvasText}}

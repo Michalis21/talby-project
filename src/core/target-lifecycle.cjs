@@ -34,6 +34,7 @@ const SAY={
   'display-changed':'your screen layout changed',
   'scale-changed':'the display scaling changed',
   'resized':'the window changed size',
+  'moved':'the window moved',
   'navigated':'the page changed',
   'zoomed':'the page zoom changed',
   'scrolled':'the page scrolled',
@@ -43,7 +44,20 @@ const SAY={
   'offscreen':'it moved off the screen',
   'lost':'I could not find it again',
 };
-const explain=(reason,detail)=>{const s=SAY[reason];if(!s)return 'I let go of the highlight.';const text=typeof s==='function'?s(detail):s;return `I let go of the highlight because ${text}. Ask again and I’ll find it from where you are now.`;};
+// `what` is the thing on screen that went away: one highlight, or the set of numbers. Each has its own next step.
+const AGAIN={highlight:'Ask again and I’ll find it from where you are now.',numbers:'Say “show numbers” to see them again.'};
+const explain=(reason,detail,what='highlight')=>{const s=SAY[reason],again=AGAIN[what]||AGAIN.highlight;if(!s)return `I let go of the ${what}. ${again}`;return `I let go of the ${what} because ${typeof s==='function'?s(detail):s}. ${again}`;};
+// Compare the window a target was found in with the window in front now. null = same window, same place.
+function windowReason(target,front){
+  if(!target||!front)return {reason:'lost'};
+  if(target.handle!==front.handle)return {reason:'focus-lost',detail:front.app||front.title||''};
+  if(target.pid!==front.pid||target.started!==front.started||target.className!==front.className)return {reason:'process-changed'};
+  if(front.minimized)return {reason:'minimized'};
+  const a=target.bounds,b=front.bounds;
+  if(!a||!b)return {reason:'lost'};
+  if(a.width!==b.width||a.height!==b.height)return {reason:'resized'};
+  return a.x!==b.x||a.y!==b.y?{reason:'moved'}:null;
+}
 // Judge a target against one observation:
 //  {window:{handle,pid,started,title,app,minimized}|null, foreground:{key,title,app}, display:{id,bounds,scale}|null, bounds (physical, of the control now)|null,
 //   permission:true|false, generation, now, origin, zoom, scroll:{x,y}}
@@ -88,4 +102,4 @@ function clickable(target,{minVisible=0.6,minConfidence=0.6}={}){
 }
 // Centre of the visible part in physical pixels: the point a click or pointer would use (never an off-screen point).
 function clickPoint(target){const v=target?.visible;return v?{x:Math.round(v.x+v.width/2),y:Math.round(v.y+v.height/2)}:null;}
-module.exports={createTarget,judge,clickable,clickPoint,explain,toLogical,toPhysical,winKey,SAY};
+module.exports={createTarget,judge,clickable,clickPoint,explain,windowReason,toLogical,toPhysical,winKey,SAY};

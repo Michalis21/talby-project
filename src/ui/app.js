@@ -170,13 +170,13 @@ function updateMessageRow(row,message){
   if(message.role==='assistant'&&message.status!=='streaming'&&!row.receiptsCard&&window.TalbyReceipts?.isReceipts(message.text)){
     const list=window.TalbyReceipts.rows(message.text);
     if(list.length){
-      const card=document.createElement('div');card.className='receipts-card';card.setAttribute('role','list');card.setAttribute('aria-hidden','true');
-      list.forEach((r,i)=>{const line=document.createElement('div');line.className='rc-row';line.setAttribute('role','listitem');line.style.setProperty('--i',i);
+      const card=document.createElement('div');card.className='outcome-card receipts-card lg-glass lg-frosted';card.dataset.proof=list.every(r=>r.good)?'all':'some';card.setAttribute('aria-hidden','true');const body=document.createElement('div');body.className='oc-body';card.append(body);
+      list.forEach((r,i)=>{const line=document.createElement('div');line.className='rc-row';line.style.setProperty('--i',i);
         const t=document.createElement('span');t.className='rc-time';t.textContent=r.time;
         const n=document.createElement('span');n.className='rc-name';n.textContent=r.name;if(r.took){const s=document.createElement('small');s.textContent='took '+r.took;n.append(s);}
         const c=document.createElement('span');c.className='rc-chip';c.dataset.ok=r.good?'1':'0';c.textContent=r.proof?r.outcome+' · '+r.proof:r.outcome;
-        line.append(t,n,c);card.append(line);});
-      const foot=document.createElement('div');foot.className='rc-foot';foot.textContent='Kept on this PC only, with no names or file paths. Say “Undo that” to reverse the newest change.';card.append(foot);
+        line.append(t,n,c);body.append(line);});
+      const foot=document.createElement('div');foot.className='oc-foot';foot.textContent='Kept on this PC only, with no names or file paths. Say “Undo that” to reverse the newest change.';card.append(foot);
       row.text.after(card);row.text.classList.add('sr-only');row.receiptsCard=card;changed=true;
     }
   }
@@ -184,30 +184,30 @@ function updateMessageRow(row,message){
   if(message.role==='assistant'&&message.status!=='streaming'&&!row.xrayCard&&window.TalbyReceipts?.isXray(message.text)){
     const x=window.TalbyReceipts.xray(message.text);
     if(x.groups.length||x.empty){
-      const card=document.createElement('div');card.className='xray-card';
-      const tag=document.createElement('div');tag.className='xr-tag';tag.textContent='Screen X-ray · read on this PC · no AI';card.append(tag);
-      if(x.empty){const e=document.createElement('div');e.className='xr-empty';e.textContent='Nothing to pull out of this window.';card.append(e);}
+      const card=document.createElement('div');card.className='outcome-card xray-card lg-glass lg-frosted';card.setAttribute('role','group');card.setAttribute('aria-label','Copy from your screen');const body=document.createElement('div');body.className='oc-body';
+      const tag=document.createElement('div');tag.className='oc-tag';tag.textContent=(x.app?'From your '+x.app+' window':'Screen X-ray')+'. Read on this PC, no AI, picture deleted.';card.append(tag,body);
+      if(x.empty){const e=document.createElement('div');e.className='xr-empty';e.textContent='Nothing to pull out of this window.';body.append(e);}
       x.groups.forEach((g,gi)=>{const sec=document.createElement('div');sec.className='xr-group';sec.style.setProperty('--i',gi);
         const h=document.createElement('span');h.className='xr-label';h.textContent=g.label+' · '+g.count;sec.append(h);
         if(g.total!==undefined){const t=document.createElement('button');t.type='button';t.className='xr-chip xr-total';t.textContent='Total '+g.total;t.title='Copy the total';t.onclick=()=>xrayCopy(t,g.total);sec.append(t);}
         g.items.forEach(item=>{const b=document.createElement('button');b.type='button';b.className='xr-chip';b.textContent=item;b.title='Copy';b.onclick=()=>xrayCopy(b,item);sec.append(b);});
         if(g.items.length>1){const all=document.createElement('button');all.type='button';all.className='xr-chip xr-all';all.textContent='Copy all';all.onclick=()=>xrayCopy(all,g.items.join('\n'));sec.append(all);}
-        card.append(sec);});
-      row.text.after(card);row.xrayCard=card;changed=true;
+        body.append(sec);});
+      row.text.after(card);if(x.complete)row.text.classList.add('sr-only');row.xrayCard=card;changed=true;
     }
   }
   // Rehearse: the plan as numbered steps with a Go ahead button; nothing has run.
   if(message.role==='assistant'&&message.status!=='streaming'&&!row.rehearseCard&&window.TalbyReceipts?.isRehearsal(message.text)){
     const steps=window.TalbyReceipts.rehearsalSteps(message.text);
     if(steps.length){
-      const card=document.createElement('div');card.className='rehearse-card';
-      const tag=document.createElement('div');tag.className='rh-tag';tag.textContent='Rehearsal · nothing has run';card.append(tag);
+      const card=document.createElement('div');card.className='outcome-card rehearse-card lg-glass lg-frosted';card.dataset.proof='none';card.setAttribute('role','group');card.setAttribute('aria-label','Rehearsal');const body=document.createElement('div');body.className='oc-body';
+      const tag=document.createElement('div');tag.className='oc-tag';tag.textContent='Rehearsal. Nothing has run yet.';card.append(tag,body);
       steps.forEach((st,i)=>{const line=document.createElement('div');line.className='rh-step';line.style.setProperty('--i',i);
         const n=document.createElement('span');n.className='rh-n';n.textContent=st.n;n.setAttribute('aria-hidden','true');
         const w=document.createElement('span');w.className='rh-what';w.textContent=st.op+': '+st.what;const sm=document.createElement('small');sm.textContent='Touches '+st.touches+' · '+st.undo;w.append(sm);
-        line.append(n,w);card.append(line);});
-      const go=document.createElement('div');go.className='rh-go';const b=document.createElement('button');b.type='button';b.textContent='Go ahead';b.onclick=()=>{send('Go ahead');};go.append(b);card.append(go);
-      row.text.after(card);row.rehearseCard=card;changed=true;
+        line.append(n,w);body.append(line);});
+      const go=document.createElement('div');go.className='rh-go';const how=document.createElement('span');how.textContent='Say “Go ahead” or press it.';go.append(how);const b=document.createElement('button');b.type='button';b.textContent='Go ahead';b.onclick=()=>{b.disabled=true;setTimeout(()=>{b.disabled=false;},1500);send('Go ahead');};go.append(b);card.append(go);
+      row.text.after(card);if(window.TalbyReceipts.rehearsalComplete(message.text))row.text.classList.add('sr-only');row.rehearseCard=card;changed=true;
     }
   }
   // Ask the screen: say plainly what was read and that the picture is gone.
