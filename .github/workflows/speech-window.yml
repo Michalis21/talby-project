@@ -10,6 +10,7 @@ on:
       - 'audio/window.py'
       - 'scripts/benchmark-accents.py'
       - 'scripts/score-accents.cjs'
+      - 'scripts/pin-speech-model.py'
   workflow_dispatch:
 
 concurrency:
@@ -41,7 +42,7 @@ jobs:
       fail-fast: false
       matrix:
         # shipped, then candidates; the shipped one stays first in every comparison.
-        model: [shipped, Systran/faster-whisper-small.en, Systran/faster-distil-whisper-small.en]
+        model: [shipped, Systran/faster-whisper-small.en]
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -62,6 +63,9 @@ jobs:
         run: python audio\install_model.py --destination "$env:RUNNER_TEMP\model"
       - if: matrix.model != 'shipped'
         run: python -c "from faster_whisper import download_model; import os; download_model('${{ matrix.model }}', output_dir=os.path.join(os.environ['RUNNER_TEMP'], 'model'))"
+      - if: matrix.model != 'shipped'
+        name: Checksums of the files that were measured
+        run: python scripts\pin-speech-model.py "$env:RUNNER_TEMP\model" talby-speech-english-v1 "${{ matrix.model }}"
       - name: Fetch the voices
         shell: bash
         run: |

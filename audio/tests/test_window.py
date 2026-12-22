@@ -132,3 +132,21 @@ def test_giving_up_is_not_an_engine_error():
     assert not issubclass(GaveUp, Exception)
     with may_stop(object(), lambda: True):
         pass  # an engine that cannot stop early simply finishes
+
+
+def test_a_looping_model_is_stopped_after_more_words_than_anyone_could_say():
+    limits = []
+
+    class Watched(Fake):
+        def transcribe(self, audio, max_new_tokens=None, **options):
+            limits.append(max_new_tokens)
+            return super().transcribe(audio, **options)
+    for seconds, options in ((3, {}), (20, {}), (3, {"max_new_tokens": 48})):
+        model = quick_whisper(Watched)([[seg("Open Notepad.")]])
+        list(model.transcribe(np.zeros(16000 * seconds, np.float32), language="en", **options)[0])
+    assert limits == [60, 200, 48]
+    # The last, full listen has no limit of its own: it is the one that is believed.
+    limits.clear()
+    model = quick_whisper(Watched)([[seg("x", logprob=-2)], [], [seg("Open Notepad.")]])
+    list(model.transcribe(np.zeros(16000 * 3, np.float32), language="en")[0])
+    assert limits == [60, 60, None]

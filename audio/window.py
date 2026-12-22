@@ -20,6 +20,8 @@ SECOND = 15.0  # the second listen; measured to make the same word errors as the
 FULL = 30.0
 FRAMES_PER_SECOND = 100
 SAMPLE_RATE = 16000
+TOKENS_PER_SECOND = 12  # nobody speaks this fast (a quick speaker needs about 7), so only a looping model gets here
+MOST_TOKENS = 200
 TAIL = 0.45  # seconds after the last word: 0.25 s of padding from the speech detector, plus alignment slack
 
 
@@ -109,6 +111,10 @@ def quick_whisper(base):
             self._window, self._last_word, self._content = window, None, None
             segments = []
             self.listens += 1
+            if window != FULL and not options.get("max_new_tokens"):
+                # A model stuck in a loop writes until its limit, which took 8 s. It is stopped once it has written
+                # more than anyone could have said, and the recording is heard again.
+                options = {**options, "max_new_tokens": min(MOST_TOKENS, 24 + int(TOKENS_PER_SECOND * len(audio) / SAMPLE_RATE))}
             try:
                 # Segments are produced lazily, so they are read here, while the window is set.
                 found, info = super().transcribe(audio, **options)
