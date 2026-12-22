@@ -195,11 +195,12 @@ internal static class TalbySystemHost {
         return new {key=key,sent=true,verified=false};
     }
 
-    static bool? FocusedIsPassword(){
+    static bool? FocusedIsPassword(){return IsPassword("FocusedElement");}
+    static bool? IsPassword(string which){
         // UI Automation is loaded at run time so the helper builds without WPF references.
         bool? result=null;var worker=new Thread(()=>{try{
             var asm=Assembly.Load("UIAutomationClient, Version=4.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35");
-            var type=asm.GetType("System.Windows.Automation.AutomationElement");var focused=type.GetProperty("FocusedElement").GetValue(null,null);if(focused==null)return;
+            var type=asm.GetType("System.Windows.Automation.AutomationElement");var focused=type.GetProperty(which).GetValue(null,null);if(focused==null)return;
             var current=type.GetProperty("Current").GetValue(focused,null);result=(bool)current.GetType().GetProperty("IsPassword").GetValue(current,null);
         }catch{}});
         worker.IsBackground=true;worker.SetApartmentState(ApartmentState.STA);worker.Start();worker.Join(600);return result;
@@ -465,8 +466,9 @@ internal static class TalbySystemHost {
             // while the person is still speaking and the first real request is as quick as the rest.
             Answer("{\"action\":\"version\"}");
             // The password-field check loads UI Automation the first time, which takes over half a second. Do that now,
-            // so the first typed words are instant and the check never runs out of time. It only reads; nothing is kept.
-            new Thread(()=>FocusedIsPassword()){IsBackground=true}.Start();
+            // so the first typed words are instant and the check never runs out of time. Only the empty desktop is asked:
+            // asking the app in front would switch on its accessibility mode, which costs that app speed for nothing.
+            new Thread(()=>IsPassword("RootElement")){IsBackground=true}.Start();
             var output=Console.Out;string line;
             while((line=Console.In.ReadLine())!=null){if(line.Length==0)continue;output.Write(Answer(line));output.Write("\n");output.Flush();}
             return 0;

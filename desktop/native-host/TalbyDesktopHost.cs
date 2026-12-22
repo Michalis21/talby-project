@@ -511,6 +511,9 @@ internal static class TalbyDesktopHost {
             // Answer one version request before reading stdin, so the JSON and dispatch code is compiled
             // while the person is still speaking and the first real request is as quick as the rest.
             Answer("{\"action\":\"version\"}");
+            // The same for UI Automation, which is slow to load the first time ("What's this?"). Only the empty desktop is
+            // asked: asking an app would switch on its accessibility mode, which costs that app speed for nothing.
+            new Thread(()=>{try{var kind=AutomationElement.RootElement.Current.ControlType;var walker=TreeWalker.ControlViewWalker;var value=ValuePattern.Pattern;}catch{}}){IsBackground=true}.Start();
             var output=Console.Out;string line;
             while((line=Console.In.ReadLine())!=null){if(line.Length==0)continue;output.Write(Answer(line));output.Write("\n");output.Flush();}
             return 0;
