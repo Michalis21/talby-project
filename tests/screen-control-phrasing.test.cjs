@@ -118,3 +118,12 @@ test('tick and untick name the state to end in, so saying it twice changes nothi
   assert.deepEqual(tickReply({...base,verified:true},'off','Notepad').evidence,{state:'verified',method:'uia-read-back'});
   assert.equal(tickReply({...base,verified:false},'on','Notepad').evidence.state,'handoff','a press that did not take is never called done');
 });
+test('a waiting dialog is answered with its own words',()=>{
+  same(["don't save","don't save the changes"],{type:'click',name:"don't save"});
+  same(['press yes','say yes to the dialog'],{type:'click',name:'yes'});same(['press okay'],{type:'click',name:'ok'});
+  same(['cancel the dialog'],{type:'keys',combo:'escape'});
+  same(['what can I click','what buttons are there','what are my options here'],{type:'numbers',op:'show'});
+  same(['which button saves this'],{type:'numbers',op:'find',query:'save'});
+  same(['go to the address bar','focus the address bar'],{type:'keys',combo:'ctrl+l'});same(['tab three times'],{type:'keys',combo:'tab',repeat:3});
+  for(const t of ['yes','no','cancel','ok'])assert.notEqual(route(t).type,'click','a bare word may answer Talby itself: '+t);
+});

@@ -40,6 +40,14 @@ function parseScreenControl(text){
     .replace(/^(?:hey |ok |okay )?(?:talby|tolby)[,!]?\s*/,'').replace(/^(?:please |can you |could you )/,'').replace(/ please$/,'');
   if(!s||s.length>120)return null;
   let m;
+  // A dialog is waiting: its answer alone is enough.
+  if(/^(?:don't|do not) save(?: (?:it|this|that|changes|the changes))?$/.test(s))return {type:'click',name:"don't save"};
+  if((m=s.match(/^(?:press|say|answer|choose) (yes|no|ok|okay)(?: (?:to|in|on) (?:it|this|that|the (?:dialog(?:ue)?(?: box)?|pop-?up|message|question)))?$/)))return {type:'click',name:m[1]==='okay'?'ok':m[1]};
+  if(/^(?:cancel|leave) (?:the|this|that) (?:dialog(?:ue)?(?: box)?|pop-?up)$/.test(s))return {type:'keys',combo:'escape',repeat:1};
+  if(/^what can i (?:click|press)(?: here| on)?$|^(?:what|which) (?:buttons|controls) (?:are there|are here|can i (?:click|press))$|^what are my (?:options|choices) here$/.test(s))return {type:'numbers',op:'show'};
+  if((m=s.match(/^which button (saves|sends|prints|exports|deletes|closes|shares) (?:this|it|that)$/)))return {type:'numbers',op:'find',query:m[1].replace(/s$/,'')};
+  if(/^(?:go to|open|focus|focus on|click|click in|select) (?:the )?address bar$/.test(s))return {type:'keys',combo:'ctrl+l',repeat:1};
+  if((m=s.match(/^(?:press |hit )?tab (?:(once|twice)|(\d{1,2}|[a-z]+) times)$/))){const n=m[1]?(m[1]==='once'?1:2):spokenNumber(m[2]);if(n&&n<=MAX_REPEAT)return {type:'keys',combo:'tab',repeat:n};}
   if(HIDE.test(s))return {type:'numbers',op:'hide'};
   {const tick=parseTick(s)||require('./pointer-click.cjs').parsePointerClick(s);if(tick)return tick;}
   if(/^(?:save|export|download) (?:(?:it|this|that|this page|the page) )?(?:as|to) (?:an? )?pdf$/.test(s))return {type:'browser-capture',mode:'pdf'};

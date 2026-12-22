@@ -3344,7 +3344,7 @@ app.whenReady().then(async()=>{
                 const t0=Date.now(),done=await say('Right click here'),ms=Date.now()-t0;await new Promise(r=>setTimeout(r,400));
                 const menu=require('node:child_process').execFileSync('powershell.exe',['-NoProfile','-Command',`Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes,WindowsBase;[System.Windows.Automation.AutomationElement]::FromPoint((New-Object System.Windows.Point(${x+20},${y+12}))).Current|ForEach-Object{$_.ControlType.ProgrammaticName+' '+$_.Name+' '+$_.ClassName}`],{windowsHide:true,timeout:20000,encoding:'utf8'}).trim();
                 await say('Press escape');
-                assert('“Right click here” opens the menu under the mouse (CAT-A327) · '+ms+' ms · '+done.slice(0,80)+' · in “'+w.title+'” '+w.className+' '+[w.bounds.x,w.bounds.y,w.bounds.width,w.bounds.height].join(',')+' · found '+menu.slice(0,90),/^Right-clicked where the mouse is/.test(done)&&/Menu/.test(menu));}
+                assert('“Right click here” opens the menu under the mouse (CAT-A327) · '+ms+' ms · '+done.slice(0,80)+' · in “'+w.title+'” '+w.className+' '+[w.bounds.x,w.bounds.y,w.bounds.width,w.bounds.height].join(',')+' · found '+menu.slice(0,90),/^Right-clicked where the mouse is/.test(done)&&/#32768|Menu/.test(menu));}
               const shownText=await say('Show numbers'),had=!!numberOverlay;
               try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}
               {const until=Date.now()+8000;while(numberOverlay&&Date.now()<until)await new Promise(r=>setTimeout(r,200));}
