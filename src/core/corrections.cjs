@@ -29,6 +29,10 @@ function correctRequest(text,previous,parse,{isAction}){
   // 2. A new duration ("make it 10 minutes").
   const d=DURATION.exec(fix);
   if(d&&DURATION.test(previous)){const next=previous.replace(DURATION,d[0]);try{const i=parse(next);if(isAction(i))return {intent:i,text:next};}catch{}}
+  // "make it fifteen": the number alone, said as a word.
+  const spoken=/^(?:to\s+)?(five|ten|fifteen|twenty|thirty|forty|forty[- ]five|fifty|sixty)( (?:seconds?|minutes?|hours?))?$/i.exec(fix);
+  if(spoken){const digits={five:5,ten:10,fifteen:15,twenty:20,thirty:30,forty:40,'forty five':45,fifty:50,sixty:60}[spoken[1].toLowerCase().replace('-',' ')];
+    const again=correctRequest('No, make it '+digits+(spoken[2]||''),previous,parse,{isAction});if(again&&isAction(again.intent))return again;}
   // 2b. A new number ("Set volume to 50" + "no, I meant 70").
   const n=/^(?:to\s+|σε\s+|στο\s+)?(\d{1,4})(?:\s*%)?$/i.exec(fix);const nums=previous.match(/\d+/g)||[];
   if(n&&nums.length===1){const next=previous.replace(/\d+/,n[1]);try{const i=parse(next);if(isAction(i))return {intent:i,text:next};}catch{}}

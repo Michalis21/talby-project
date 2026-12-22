@@ -46,7 +46,19 @@ def test_a_doubtful_short_listen_is_heard_again_in_full():
     looping = "What time is it? What time is it? What time is it?"
     for bad in ([seg(looping)], [seg("Open", logprob=-1.1)], [seg("la", ratio=3)], []):
         text, frames = run([bad, [seg("What time is it?")]], language="en")
-        assert text == "What time is it?" and frames == [700, 3000]
+        assert text == "What time is it?" and frames == [700, 1500]
+        text, frames = run([bad, bad if bad != [] and bad[0].text == looping else [], [seg("What time is it?")]], language="en")
+        assert text == "What time is it?" and frames == [700, 1500, 3000]
+
+
+def test_the_same_unsure_words_twice_are_believed():
+    unsure = [seg("Open Notepad", logprob=-1.1)]
+    text, frames = run([unsure, [seg("Open Notepad.", logprob=-1.0)]], language="en")
+    assert text == "Open Notepad." and frames == [700, 1500]
+
+
+def test_a_live_preview_never_pays_for_a_second_listen():
+    assert run([[seg("Open", logprob=-1.1)]], language="en", beam_size=1) == ("Open", [700])
 
 
 def test_quiet_rooms_and_real_repeats_do_not_cost_a_second_listen():

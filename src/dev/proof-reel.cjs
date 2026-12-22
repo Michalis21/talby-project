@@ -29,6 +29,9 @@ const STEPS=[
   {say:'Set a timer for ten minutes, no, make it fifteen.',proof:'Only a 15-minute timer is added',check:ctx=>timers(ctx).some(t=>t.seconds===900)&&!timers(ctx).some(t=>t.seconds===600)},
   {say:'Remind me to call the dentist tomorrow at nine.',proof:'The reminder is saved for 9:00 tomorrow',check:ctx=>timers(ctx).some(t=>{const due=new Date(t.due),next=new Date(Date.now()+86400000);return /dentist/i.test(t.label||'')&&due.getHours()===9&&due.getMinutes()===0&&(due.getDate()===next.getDate()||new Date().getHours()<6);})},
   {say:'Set a timer for twenty minutes. No, never mind.',proof:'No timer is added',quiet:true,check:ctx=>!timers(ctx).some(t=>t.seconds===1200)},
+  {say:'Set a timer for forty minutes.',proof:'A 40-minute timer is saved',check:ctx=>timers(ctx).some(t=>t.seconds===2400)},
+  {say:'No, make it thirty.',follows:true,proof:'The 40-minute timer became a 30-minute one',check:ctx=>timers(ctx).some(t=>t.seconds===1800)&&!timers(ctx).some(t=>t.seconds===2400)},
+  {say:'No, never mind.',follows:true,proof:'That timer is gone again',before:ctx=>timers(ctx).some(t=>t.seconds===1800),check:ctx=>!timers(ctx).some(t=>[1800,2400].includes(t.seconds))},
   {say:"Search YouTube and open MrBeast's show.",proof:'The browser window shows YouTube',before:()=>!/youtube/i.test(browser()),check:async(ctx,reply,record)=>{let title='';const seen=await until(()=>/youtube/i.test(title=browser()),20000,400);record.windowTitle=title;return seen;}},
   {say:'What time is it?',proof:'The answer matches the PC clock',check:(ctx,reply)=>{const m=/\b(\d{1,2})[:.](\d{2})\b/.exec(reply);if(!m)return false;const now=new Date(),said=Number(m[1])%12*60+Number(m[2]),real=now.getHours()%12*60+now.getMinutes();return Math.min((real-said+720)%720,(said-real+720)%720)<=1;}}
 ];

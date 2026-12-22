@@ -15,6 +15,7 @@ from collections import Counter
 import re
 
 MARGIN = 4.0
+SECOND = 15.0  # the second listen; measured to make the same word errors as the full window
 FULL = 30.0
 FRAMES_PER_SECOND = 100
 SAMPLE_RATE = 16000
@@ -38,7 +39,14 @@ def suspicious(segments, speech_seconds):
         return speech_seconds > .3
     if any(getattr(s, "avg_logprob", 0) < -.9 or getattr(s, "compression_ratio", 0) > 2.2 for s in segments):
         return True
-    words = re.findall(r"\w+", text.casefold(), re.UNICODE)
+    return looping(_words(segments), speech_seconds)
+
+
+def _words(segments):
+    return re.findall(r"\w+", " ".join(s.text for s in segments).casefold(), re.UNICODE)
+
+
+def looping(words, speech_seconds):
     # The same three words said three times over is the model looping, not a request.
     triples = Counter(zip(words, words[1:], words[2:]))
     return max(triples.values(), default=0) >= 3 or len(words) > 8 + 7 * max(speech_seconds, .5)
@@ -66,23 +74,39 @@ def quick_whisper(base):
             self._last_word = max(ends, default=None)
             return result
 
+        def _listen(self, window, audio, options):
+            """One decode with this window. Returns (segments, info, seconds of speech)."""
+            self._window, self._last_word, self._content = window, None, None
+            segments = []
+            try:
+                # Segments are produced lazily, so they are read here, while the window is set.
+                found, info = super().transcribe(audio, **options)
+                heard = getattr(info, "duration_after_vad", None)
+                self._content = heard = heard if heard is not None else len(audio) / SAMPLE_RATE
+                for segment in found:
+                    segments.append(segment)
+            except _Heard:
+                pass
+            finally:
+                self._window = None
+            return segments, info, heard
+
         def transcribe(self, audio, language=None, word_timestamps=False, **options):
+            options = {**options, "language": language, "word_timestamps": word_timestamps}
             window = window_seconds(len(audio), language) if hasattr(audio, "__len__") and not isinstance(audio, (str, bytes)) else None
-            if window:
-                self._window, self._last_word, self._content = window, None, None
-                segments = []
-                try:
-                    # Segments are produced lazily, so they are read here, while the window is set.
-                    found, info = super().transcribe(audio, language=language, word_timestamps=word_timestamps, **options)
-                    heard = getattr(info, "duration_after_vad", None)
-                    self._content = heard = heard if heard is not None else len(audio) / SAMPLE_RATE
-                    for segment in found:
-                        segments.append(segment)
-                except _Heard:
-                    pass
-                finally:
-                    self._window = None
-                if not suspicious(segments, heard):
+            if not window:
+                return super().transcribe(audio, **options)
+            segments, info, heard = self._listen(window, audio, options)
+            # A live preview is replaced a moment later, so it is never worth a second listen.
+            if options.get("beam_size") == 1 or not suspicious(segments, heard):
+                return iter(segments), info
+            if window < SECOND:
+                # Short commands ("Open Notepad.") often look uncertain. A somewhat longer window settles most of them for
+                # half the price of the full one; the same words twice are believed, whatever the model's confidence.
+                first = _words(segments)
+                segments, info, heard = self._listen(SECOND, audio, options)
+                if not suspicious(segments, heard) or first and _words(segments) == first and not looping(first, heard):
                     return iter(segments), info
-            return super().transcribe(audio, language=language, word_timestamps=word_timestamps, **options)
+            segments, info, _ = self._listen(FULL, audio, options)
+            return iter(segments), info
     return QuickWhisper
