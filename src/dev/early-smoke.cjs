@@ -1,0 +1,40 @@
+'use strict';
+// CAT-A320 in the real app on Windows: the worker's own events are replayed at speaking pace (no microphone, no model), and the
+// windows on the desktop are read back independently of what Talby says it did.
+const {ownTab}=require('../core/early-start.cjs');const {BROWSERS}=require('../core/spoken-bookmarks.cjs');
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function run({assert,report,db,audioEvent,early,frontNow,windows,currentChat,busy,command}){
+  const session='44444444-4444-4444-8444-444444444444:';let n=0;
+  const until=async(check,ms)=>{const end=Date.now()+ms;for(;;){const v=await check();if(v||Date.now()>end)return v;await wait(60);}};
+  // words: [text, settled characters, milliseconds until the next words]
+  const speak=async(words,final,atEnd=async()=>null)=>{
+    const id=session+(++n);audioEvent({type:'capture-started',id});await wait(120);
+    for(const [text,stable,ms] of words){audioEvent({type:'partial',id,text,stable});await wait(ms);}
+    const seen=await atEnd(),begun=early.record&&{...early.record},lastWord=Date.now();
+    audioEvent({type:'processing',id});audioEvent({type:'transcript',id,text:final});
+    await until(()=>!busy()&&currentChat().messages.at(-1)?.role==='assistant',15000);
+    return {seen,begun,lastWord,said:String(currentChat().messages.at(-1)?.text||'')};
+  };
+  const title=async()=>{const w=await frontNow().catch(()=>null);return w?`${w.app} · ${w.title}`.slice(0,90):'none';};
+  const before=await frontNow().catch(()=>null);
+  const first=await speak([['Search YouTube',0,350],['Search YouTube for',18,3500],['Search YouTube for Mr Beast',18,900]],'Search YouTube for Mr. Beast.',
+    ()=>until(async()=>{const w=await frontNow().catch(()=>null);return ownTab({kind:'site',site:'youtube'},before,w,BROWSERS)?w:null;},4000));
+  report.observations.push({feature:'early-start',openedMsBeforeLastWord:first.begun?first.lastWord-first.begun.at:null});
+  assert(`Early start: YouTube is on screen before the sentence is finished (CAT-A320) · began ${first.begun?first.lastWord-first.begun.at:'never'} ms before the last word · ${await title()}`,!!first.begun&&!!first.seen&&first.lastWord>first.begun.at);
+  const landed=await until(async()=>{const w=await frontNow().catch(()=>null);return w&&/beast/i.test(w.title)?w:null;},8000);
+  assert(`Early start: the finished sentence moves that same tab to the results, no second tab (CAT-A320) · ${await title()} · ${first.said.slice(0,150)}`,!!landed&&!!first.seen&&landed.handle===first.seen.handle&&/Started \d+\.\d s early/.test(first.said));
+  // An app: its window exists while the person is still talking.
+  await command('Close Notepad').catch(()=>{});await wait(600);
+  const had=(await windows()).filter(w=>/notepad/i.test(w.app||'')).length;
+  const appRun=await speak([['Open Notepad and set',16,300],['Open Notepad and set a',20,2500]],'Open Notepad and set a timer for 7 minutes',
+    ()=>until(async()=>(await windows()).filter(w=>/notepad/i.test(w.app||'')).length>had,3000));
+  assert(`Early start: Notepad's window is there before the sentence ends, and the timer still waits for the whole sentence (CAT-A320) · ${appRun.said.replace(/\s+/g,' ').slice(0,160)}`,!!appRun.seen&&appRun.begun?.kind==='app'&&db.timers.some(t=>!t.fired&&t.seconds===420));
+  await command('Cancel all timers').catch(()=>{});
+  const held=await speak([['Send an email to Anna and open YouTube and',40,400]],'What time is it?',async()=>early.record);
+  assert('Early start: a sentence that begins with sending something starts nothing early (CAT-A320)',held.seen===null);
+  await command('Wait until I finish speaking');
+  const off=await speak([['Search YouTube for',18,400]],'What time is it?',async()=>early.record);
+  await command('Start while I’m talking');
+  assert('Early start: “Wait until I finish speaking” turns it off, “Start while I’m talking” turns it on again (CAT-A320)',off.seen===null&&db.settings.startEarly===true);
+}
+module.exports={run};

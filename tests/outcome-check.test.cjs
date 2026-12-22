@@ -60,7 +60,7 @@ test('checkOutcome retries once for slow apps and stops early on a change',async
   const waits=[];let calls=0;
   const read=async()=>{calls++;return calls===1?before:view('App',[el('Button','Go'),el('Text','Finished')]);};
   const r=await checkOutcome({before,read,wait:async ms=>{waits.push(ms);}});
-  assert.equal(r.changed,true);assert.equal(calls,2);assert.deepEqual(waits,[250,700]);
+  assert.equal(r.changed,true);assert.equal(calls,2);assert.deepEqual(waits,[60,90]);
   assert.match(r.summary,/New text: “Finished”/);
   calls=0;const fast=await checkOutcome({before,read:async()=>{calls++;return view('App2',[el('Button','Go')]);},wait:async()=>{}});
   assert.equal(calls,1);assert.equal(fast.changed,true);
@@ -101,4 +101,15 @@ test('keysChange names a new title or window and stays silent otherwise (CAT-A27
   assert.match(keysChange({pid:1,title:'Untitled - Notepad'},{pid:1,title:'*Untitled - Notepad'}),/window is now “\*Untitled - Notepad”/);
   assert.match(keysChange({pid:1,title:'A'},{pid:2,title:'Save As'}),/window in front is now “Save As”/);
   assert.equal(keysChange({pid:1,title:'A'},{pid:1,title:'A'}),'');assert.equal(keysChange(null,{pid:1}),'');
+});
+test('a click is answered at the first real change, and a menu that only closed gets a moment longer',async()=>{
+  const {checkOutcome,SETTLE_MS}=require('../src/core/outcome-check.cjs');assert.equal(SETTLE_MS.reduce((a,b)=>a+b),950,'a slow app still gets as long as before');
+  const el=(role,name)=>({role,name,enabled:true}),before={title:'App',elements:[el('Button','Go'),el('MenuItem','Export')]},waits=[];let n=0;
+  const r=await checkOutcome({before,read:async()=>++n<3?{title:'App',elements:[el('Button','Go')]}:{title:'App',elements:[el('Button','Go'),el('Window','Export as')]},wait:async ms=>{waits.push(ms);}});
+  assert.match(r.summary,/New window: “Export as”/);assert.deepEqual(waits,[60,90,150]);
+});
+test('moving around is answered at once; only shortcuts that open something are watched for long',()=>{
+  const {keyWaits}=require('../src/core/outcome-check.cjs');
+  for(const c of ['page down','down','ctrl+home','ctrl+c'])assert.deepEqual(keyWaits(c),[],c);
+  assert.ok(keyWaits('ctrl+s').reduce((a,b)=>a+b)>=4000);assert.ok(keyWaits('ctrl+s')[0]<=100);assert.equal(keyWaits('ctrl+z').reduce((a,b)=>a+b),250);
 });
