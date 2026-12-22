@@ -24,3 +24,8 @@ test('a what’s-next answer becomes a card with a focus chip, plus a tasks chip
   assert.equal(Array.from(c.chipsFor(n.nextUp({now,events:[{title:'Standup',start:now.getTime()+20*60000}]}).text)).map(x=>x.say).join('|'),'Start a 25 minute focus session');
   for(const q of ['Start a 25 minute focus session','What should I do next?'])assert.notEqual(p(q).type,'ai',q);
 });
+
+test("“I'm back” and “catch me up” run the same check as “What did I miss?”",()=>{
+  const parse=require('../src/core/tolby.cjs').parseTolby;
+  for(const p of ["Tolby, I'm back","I'm back","I am back now","Tolby catch me up","catch me up"])assert.deepEqual(parse(p),{type:'help',topic:'tolby-missed'},p);
+});

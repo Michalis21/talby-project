@@ -168,7 +168,7 @@ function report(findings,{level=DEFAULT_LEVEL,dismissed=[],calendarConnected=fal
 // "What did I miss?", level changes, "Tolby, do them", "Tolby, forget number 2".
 function parseTolby(text){
   const s=fold(text).replace(/\b(?:toby|tolbi|tolbee|tollby|tolbie)\b/g,'tolby').replace(/^(?:hey |ok |okay )?(?:talby|tolby)[, ]+(?=\S)/,m=>/tolby/.test(m)?'tolby ':'');
-  if(/^(?:tolby )?(?:what did i miss|what have i missed|did i miss anything|anything i(?: might)? have missed|anything i should know(?: about)?|what should i know|what (?:did|have) you notice[d]?|what did tolby notice|tolby|tolby what did i miss|tolby anything new)(?: today)?(?: please)?$/.test(s))return {type:'help',topic:'tolby-missed'};
+  if(/^(?:tolby )?(?:what did i miss|what have i missed|did i miss anything|anything i(?: might)? have missed|anything i should know(?: about)?|what should i know|what (?:did|have) you notice[d]?|what did tolby notice|(?:tolby )?(?:i'?m|i am) back(?: now)?|(?:tolby )?catch me up|tolby|tolby what did i miss|tolby anything new)(?: today)?(?: please)?$/.test(s))return {type:'help',topic:'tolby-missed'};
   // Give your Tolby a name and a colour (dots are named and coloured; yours is too).
   const raw=String(text||'').replace(/^\s*(?:hey |ok |okay )?(?:talby|tolby)[, ]+(?=(?:call|name|rename|make))/i,'').replace(/[.!?]+\s*$/,'').trim();
   let nm=/^(?:call|name|rename) (?:my )?tolby(?: to| as)? ([\p{L}][\p{L}' -]{1,19})$/iu.exec(raw);
