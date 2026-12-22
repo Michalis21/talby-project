@@ -1,0 +1,80 @@
+const test=require('node:test'),assert=require('node:assert/strict');
+const {fixMisheard,spell}=require('../src/core/misheard.cjs');
+const {alike,closest}=require('../src/core/sounds-like.cjs');
+const {otherWords}=require('../src/core/other-words.cjs');
+const {learnRepeat,remember,myWay,cleanMyVoice,myVoiceMessage,LIMIT}=require('../src/core/my-voice.cjs');
+const {interpretRequest}=require('../src/core/request-routing.cjs');
+const now=Date.now(),act=t=>{const {original,...i}=interpretRequest(fixMisheard(t),{now});return JSON.stringify(i,(k,v)=>typeof v==='number'&&v>1e11?Math.round(v/60000):typeof v==='string'?v.toLowerCase().replace(/[.,]+$/,''):v);};
+const same=(meant,ways)=>{for(const way of ways)assert.equal(act(way),act(meant),way);};
+
+test('however MrBeast is written down, it is the same show',()=>{
+  same("Search YouTube and open MrBeast's show",["Search YouTube and open Mr. Beast's show","Search YouTube and open mister Beast's show","search you tube and open Mister Beast's show","Search YouTube and open M R Beast's show","Search U Tube and open Mr Beast's show","Third YouTube and open mister Beast's show","Search your tube and open MrBeast's show"]);
+  assert.equal(spell('mister Smith'),'Mr. Smith');
+});
+test('one spelling for things a recogniser writes several ways',()=>{
+  same('Turn the volume down to 30 percent',['Turn the volume down to thirty per cent.','turned the volume down to 30 per cent','Burn the volume down to 30%.']);
+  // Heard as "to morrow", this reminder used to be set for today.
+  same('Remind me to call the dentist tomorrow at nine',['Remind me to call the dentist to morrow at nine.','Mind me to call the dentist tomorrow at nine','of mind me to call the dentist tomorrow at 9']);
+  same('Open Wi-Fi settings',['open why fi settings','open wi fi settings','open wee fee settings']);
+  same('Take a screenshot',['take a screen shot','take a screen shut','a screenshot']);
+});
+test('app names are matched by how they sound',()=>{
+  same('Open Notepad',['open no pad','open not pad','open note bad','open notepud','Upen note pad']);
+  same('Open Spotify and play Coldplay',['open spot if I and play Coldplay','open Sparta Fi and play Coldplay','open spotty fi and play Coldplay']);
+  same('Close Chrome',['close crome','clothes Chrome','lose chrome']);
+  same('Maximize Notepad',['Axmize notepad','maximise note pad','Aximize Notepad']);
+});
+test('an app this PC really has is never mistaken for another',()=>{
+  assert.equal(fixMisheard('open notepud',{installed:['Notepud Pro']}),'open notepud');
+  assert.equal(fixMisheard('Open Krita.'),'Open Krita.');assert.equal(fixMisheard('Open Blender.'),'Open Blender.');assert.equal(fixMisheard('Open Shopify.'),'Open Shopify.');
+  assert.match(fixMisheard('open cricket ar',{installed:['Cricut Art','Krita']}),/cric/i);
+});
+test('a wrong first word is repaired when the rest says it all',()=>{
+  same('Set a timer for ten minutes',['at a timer for ten minutes','That a timer for 10 minutes.','Better timer for ten minutes','Set a time of 10 minutes','Then a timer for ten minutes']);
+  same('Set a timer for ten minutes, no, make it fifteen',['That a timer for 10 minutes, no, make it 15','Set a timer for ten minutes now make it fifteen']);
+  same('Mute the sound',['You the sound.','ute the sound','Neat the sound','Yeet the sound']);
+  same('What time is it',['time is it?','wot time is it']);
+  same('Search for flights to Rome',['Such for flights to Rome','sirch for flights to Rome']);
+});
+test('ordinary sentences and risky requests are never bent into a command',()=>{
+  for(const said of ['Who is the best?','How is the volume calculated?','I love the music.',"How's the music?",'Hear the sound of rain','Never mute the sound of birds','Is there a timer for ten minutes in the oven?','You are the best','Cancel the timer for ten minutes','What is a notepad?','Was the music good?','Delete my files','shut town the computer','Wait for me','Tell me a story about Rome','Write to mister Smith']){
+    const before=interpretRequest(spell(said).trim(),{now}).type,after=interpretRequest(fixMisheard(said),{now}).type;assert.equal(after,before,said+' → '+fixMisheard(said));}
+  for(const said of ['delete no pad','sent an email to Anna','shot down the computer'])assert.ok(!['power','send','files'].includes(interpretRequest(fixMisheard(said),{now}).type)||interpretRequest(said,{now}).type===interpretRequest(fixMisheard(said),{now}).type,said);
+});
+test('the ear is tolerant of accents and strict about different names',()=>{
+  for(const [a,b] of [['wideo','video'],['de browser','the browser'],['pike','bike'],['sirch','search'],['spotti phi','spotify']])assert.ok(alike(a,b)>=0.72,a);
+  for(const [a,b] of [['steam','slack'],['excel','edge'],['krita','chrome'],['butterfly','spotify']])assert.ok(alike(a,b)<0.6,a);
+  assert.equal(closest('zzz',['spotify','chrome']),null);assert.equal(alike('',''),0);
+});
+test('the same request in other people’s words',()=>{
+  same('Close Chrome',['shut Chrome','shut down Chrome','kill Chrome']);
+  same('Open Notepad',['gimme Notepad','fire up Notepad','open Notepad mate']);
+  same('Maximize Notepad',['make Notepad full screen','make Notepad bigger']);
+  same('Remind me to call Anna tomorrow at nine',['tomorrow at nine remind me to call Anna','Tomorrow at nine, remind me to call Anna']);
+  same('Mute the sound',['mute it','silence the computer'.replace('the','my')]);
+  same('What time is it',['got the time?','have you got the time']);
+  same('Set a timer for ten minutes',['set the timer to ten minutes']);
+  for(const said of ['end the war','give me a reason','get me out of here','search engines are great and google is one'])assert.notEqual(interpretRequest(said,{now}).type,'window',said);
+  assert.equal(otherWords('Open Notepad'),null);
+});
+test('Talby learns how you say something when you say it again',()=>{
+  const interpret=t=>interpretRequest(t,{now}),last={text:'open sport of eye',at:1000,failed:true};
+  const pair=learnRepeat(last,'Open Spotify.',{interpret,now:9000});
+  assert.deepEqual(pair,{heard:'open sport of eye',meant:'Open Spotify',at:9000});
+  const list=remember([],pair);assert.equal(myWay('Open sport of eye!',list,interpret),'Open Spotify');
+  assert.equal(myWay('open sport',list,interpret),null);
+  assert.match(myVoiceMessage(list),/“open sport of eye” means “Open Spotify”/);assert.match(myVoiceMessage([]),/say it again/);
+});
+test('it learns only from a real repeat, and only harmless things',()=>{
+  const interpret=t=>interpretRequest(t,{now}),at=1000;
+  assert.equal(learnRepeat({text:'open sport of eye',at,failed:true},'Open Spotify',{interpret,now:at+60000}),null,'too long ago');
+  assert.equal(learnRepeat({text:'tell me about whales',at},'Open Spotify',{interpret,now:2000}),null,'nothing alike');
+  assert.equal(learnRepeat({text:'is spotify open?',at},'Open Spotify',{interpret,now:2000}),null,'a question');
+  assert.equal(learnRepeat({text:'open Chrome',at},'Open Crone',{interpret,now:2000}),null,'the first one worked');
+  assert.equal(learnRepeat({text:'shoot down the pea see',at},'Shut down the PC',{interpret,now:2000}),null,'never power');
+  assert.equal(learnRepeat(null,'Open Spotify',{interpret}),null);
+  // Even a pair written into the settings by hand cannot turn words into something risky.
+  assert.equal(myWay('hello there',[{heard:'hello there',meant:'Shut down the PC'}],interpret),null);
+  assert.equal(cleanMyVoice(Array.from({length:200},(_,i)=>({heard:'word '+i,meant:'Open Spotify'}))).length,LIMIT);
+  assert.deepEqual(cleanMyVoice([{heard:'<b>',meant:''},null,{heard:'open spotify',meant:'Open Spotify'}]),[]);
+});

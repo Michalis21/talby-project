@@ -140,4 +140,4 @@ async function runWindowAction(action,{host,remembered,signal,talbyPid=process.p
   return {message:a.op==='pin'?`Pinned ${label} on top: it stays above other windows. Say “Unpin ${label==='the window'?'this window':label}” to stop.`:a.op==='unpin'?`${label[0].toUpperCase()+label.slice(1)} is no longer kept on top.`:`${VERB[a.op]} ${label}.`,kind:'window',evidence:{state:'verified',method:'win32-window-state'}};
 }
 
-module.exports={findUserWindow,OPS,parseWindowCommand,validateWindowStep,runWindowAction,processesFor,labelFor};
+module.exports={KNOWN,findUserWindow,OPS,parseWindowCommand,validateWindowStep,runWindowAction,processesFor,labelFor};

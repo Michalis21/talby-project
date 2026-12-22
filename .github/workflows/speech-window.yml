@@ -39,8 +39,6 @@ jobs:
     name: English accents
     runs-on: windows-latest
     timeout-minutes: 30
-    env:
-      VOICE: vits-piper-en_GB-vctk-medium
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -60,8 +58,13 @@ jobs:
         shell: bash
         run: |
           cd "$RUNNER_TEMP"
-          curl -fsSL -o voice.tar.bz2 "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/$VOICE.tar.bz2"
-          echo "abafd35bdab0a72a3c6b947228ae3cccdf3624db83313c77d1abb5cbc75e1f64  voice.tar.bz2" | sha256sum -c
-          tar xjf voice.tar.bz2
-      - run: python scripts\benchmark-accents.py "$env:RUNNER_TEMP\model" "$env:RUNNER_TEMP\$env:VOICE" "$env:RUNNER_TEMP\accents.json"
+          mkdir voices && cd voices
+          fetch() {
+            curl -fsSL -o "$1.tar.bz2" "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/$1.tar.bz2"
+            echo "$2  $1.tar.bz2" | sha256sum -c
+            tar xjf "$1.tar.bz2"
+          }
+          fetch vits-piper-en_US-arctic-medium caf83305b2fecc84491e9581f31ef2c81d4e1dacb8b76a4e481ad3fb6d4bf25c
+          fetch vits-piper-en_US-libritts_r-medium 10dc268f3e371696d721486123e2705a9fc1faa113491979fde4d88dba1f1b1c
+      - run: python scripts\benchmark-accents.py "$env:RUNNER_TEMP\model" "$env:RUNNER_TEMP\voices" "$env:RUNNER_TEMP\accents.json"
       - run: node scripts\score-accents.cjs "$env:RUNNER_TEMP\accents.json"

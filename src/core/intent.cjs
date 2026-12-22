@@ -60,7 +60,7 @@ function normalize(text) { return text.normalize('NFD').replace(/[\u0300-\u036f]
 function parseOpenTarget(raw,{onlyNative=false}={}){
   const name=normalize(raw).replace(/^(?:(?:the|my|το|τον|τη|την|τα)\s+)/,'').replace(/[.!?;;]+$/,'').replace(/(?:,?\s+(?:please|only|for me))+$/,'').replace(/\s+(?:app|application|program)$/,'')
     .replace(/\s+(?:in|on|from)\s+(?:(?:my|the|this)\s+)?(?:windows(?: desktop| pc)?|desktop|computer)$/,'').trim();
-  const key=appKey(name);
+  const key=appKey(name)||appKey(name.replace(/ (?:browser|window)$/,''));
   if(key)return {type:'app',target:key};
   const canonical=Object.hasOwn(aliases,name)?aliases[name]:name;
   if(onlyNative)return null;

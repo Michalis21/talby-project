@@ -187,4 +187,4 @@ async function runStartApp(action,deps,{signal}={}){
 }
 function titleCase(s){return String(s).trim().replace(/\b\p{L}/gu,c=>c.toUpperCase());}
 
-module.exports={GROUPS,webAddress,knownFolder,KNOWN_FOLDERS,plausibleAppName,canonicalQuery,rankApps,chooseApp,startEntries,validAppId,StartIndex,windowMatches,runStartApp,WEB_VERSIONS,FILE_ENDINGS};
+module.exports={ALIASES,GROUPS,webAddress,knownFolder,KNOWN_FOLDERS,plausibleAppName,canonicalQuery,rankApps,chooseApp,startEntries,validAppId,StartIndex,windowMatches,runStartApp,WEB_VERSIONS,FILE_ENDINGS};

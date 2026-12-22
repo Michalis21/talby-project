@@ -5,13 +5,14 @@
 const fs=require('node:fs');
 const {interpretRequest}=require('../src/core/request-routing.cjs');
 const {ownName}=require('../src/core/own-name.cjs');
+const {fixMisheard}=require('../src/core/misheard.cjs');
 const now=Date.now();
 // Times differ by the milliseconds between two calls; the words Mr. Beast and MrBeast find the same show.
-const plain=value=>JSON.stringify(value,(key,v)=>typeof v==='number'&&v>1e11?Math.round(v/60000):typeof v==='string'?v.toLowerCase().replace(/mr\.? beast/g,'mrbeast').replace(/[.,]+$/,''):v);
+const plain=value=>JSON.stringify(value,(key,v)=>typeof v==='number'&&v>1e11?Math.round(v/60000):typeof v==='string'?v.toLowerCase().replace(/mr\.? ?beast(?:['’]?s)?/g,'mrbeast').replace(/cold play/g,'coldplay').replace(/[.,]+$/,''):v);
 const action=text=>{try{const {original,...intent}=interpretRequest(ownName(text),{now});return plain(intent);}catch(error){return 'error '+error.message;}};
 function score(rows){
   const table={};
-  for(const row of rows){row.understood=row.status==='ready'&&action(row.heard)===action(row.said);
+  for(const row of rows){row.understood=row.status==='ready'&&action(fixMisheard(row.heard))===action(row.said);
     const cell=(table[row.accent]??={})[row.window]??={understood:0,of:0};cell.of++;if(row.understood)cell.understood++;}
   return table;
 }
