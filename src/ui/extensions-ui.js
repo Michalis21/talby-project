@@ -6,7 +6,8 @@
   let latest={extensions:[],actions:[],extensionPolicy:{ready:false,policies:{},pending:null}},selected=null,filter='',category='all',effect='all',epoch=0,renderKey='';
   function error(message){setText($('extensions-error')||$('extension-approval-error'),message);}
   async function request(value){if(!window.talby.extensions)throw new Error('Extension controls are available in the Windows app.');return window.talby.extensions(value);}
-  function accept(data){if(!data||!Array.isArray(data.extensions)||!Array.isArray(data.actions)||!data.extensionPolicy)return;latest={extensions:data.extensions,actions:data.actions,extensionPolicy:data.extensionPolicy};}
+  // Updates leave the fixed action list out; the first snapshot and the panel's own view carry it.
+  function accept(data){if(!data||!Array.isArray(data.extensions)||!data.extensionPolicy)return;latest={extensions:data.extensions,actions:Array.isArray(data.actions)?data.actions:latest.actions,extensionPolicy:data.extensionPolicy};}
   let loading=false,loadFailed=false;
   async function refresh(){
     const token=++epoch,panel=$('extensions-panel');
