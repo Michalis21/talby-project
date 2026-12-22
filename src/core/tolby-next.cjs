@@ -1,7 +1,8 @@
 'use strict';
+const {clockTime}=require('./clock.cjs');
 // “Tolby, what’s next?”: the one thing that comes next, from your own calendar link, reminders, timers and tasks. Instant and on this PC;
 // it replaces a trip to the cloud for the most common question of the day. One line, plus the single tap that fits it.
-const clock=ms=>{const d=new Date(ms);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');};
+const clock=ms=>clockTime(ms);
 const clip=(s,n)=>String(s||'').replace(/\s+/g,' ').trim().slice(0,n);
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 function parseNext(text){

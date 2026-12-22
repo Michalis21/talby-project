@@ -1,4 +1,5 @@
 'use strict';
+const {clockTime}=require('./clock.cjs');
 const {dateFormat}=require('./intl-cache.cjs');
 // Everyday timing commands built on the existing timer action: focus sessions,
 // reminders at a clock time, several timers at once, and a stopwatch.
@@ -34,7 +35,7 @@ function secondsUntil(clock,now=new Date(),dayOffset=0){
   const target=options.sort((a,b)=>a-b)[0];
   return {seconds:Math.ceil((target-now)/1000),target};// rounded up: “at nine” never rings at 8:59:59
 }
-function clockLabel(date,greek){return dateFormat(greek?'el-GR':'en-GB',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(date);}
+function clockLabel(date,greek){return clockTime(date,{},greek?'el-GR':'en-GB');}
 // "tomorrow 09:00" when the time falls on the next calendar day; a time after midnight but before
 // 5 AM stays plain ("tonight at 12:30" is still tonight to the person).
 function dayClockLabel(date,now,greek){

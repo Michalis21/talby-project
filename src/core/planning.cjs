@@ -1,4 +1,5 @@
 'use strict';
+const {clockTime}=require('./clock.cjs');
 // Daily briefing and day/week plans from what Talby really knows on this PC: your tasks,
 // repeating reminders, running timers and (if you saved a home place) the weather.
 // Calendar and email are not connected yet, and the briefing says so instead of guessing.
@@ -16,7 +17,7 @@ function parsePlanning(text){
   return null;
 }
 const open=tasks=>(Array.isArray(tasks)?tasks:[]).filter(t=>t&&!t.done&&typeof t.title==='string');
-const timeOf=ms=>{const d=new Date(ms);return `${pad(d.getHours())}:${pad(d.getMinutes())}`;};
+const timeOf=ms=>clockTime(ms);
 
 // weather: the forecast message, or null. timers: [{label, remainingMs}].
 function buildBriefing({now=new Date(),tasks=[],reminders=[],timers=[],weather=null,weatherNote='',calendar=null,greek=false}){

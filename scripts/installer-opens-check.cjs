@@ -3,6 +3,7 @@
 // opens by itself, setup closes, and both can be removed again. For a clean CI runner: it refuses to touch existing data.
 // Usage: node scripts/installer-opens-check.cjs <Talby-Setup-*.exe> <empty work folder> <report.json>
 const fs=require('node:fs'),path=require('node:path'),{spawn,spawnSync}=require('node:child_process'),{setTimeout:wait}=require('node:timers/promises');
+require('./link-guard.cjs').assertPackageClean();
 const [installer,work,output]=process.argv.slice(2);
 if(process.platform!=='win32'||!process.env.CI||![installer,work,output].every(p=>p&&path.isAbsolute(p))||/\s/.test(work)){console.error('Windows CI only, with absolute paths and no spaces in the work folder.');process.exit(2);}
 const profile=path.join(process.env.APPDATA,'talby-desktop'),dir=path.join(work,'Talby'),exe=path.join(dir,'Talby.exe');
@@ -39,7 +40,8 @@ async function until(fn,ms,step=250){const end=Date.now()+ms;while(Date.now()<en
   const uninstall=path.join(dir,'Uninstall Talby.exe');if(fs.existsSync(uninstall))spawnSync(uninstall,['/S'],{windowsHide:true,timeout:120000});
   const lnk=path.join(process.env.APPDATA,'Microsoft','Windows','Start Menu','Programs','Talby.lnk');
   record('It uninstalls cleanly',await until(()=>!fs.existsSync(exe)&&!fs.existsSync(lnk),60000));
-  await wait(3000);fs.rmSync(profile,{recursive:true,force:true,maxRetries:10,retryDelay:500}); // made by this run: the check refused to start if it existed
+  // Leaves the account as clean as it was, without deleting: what this run made is set aside under another name.
+  await wait(3000);if(fs.existsSync(profile))fs.renameSync(profile,profile+'-opened-check');
   fs.writeFileSync(output,JSON.stringify(report,null,2)+'\n');
   const failed=report.checks.filter(c=>!c.passed);
   if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,[`## Open the file, press Install: ${failed.length?'FAIL':'PASS'}`,'',...report.checks.map(c=>`- ${c.passed?'✅':'❌'} ${c.name}${c.detail===undefined?'':` · \`${JSON.stringify(c.detail)}\``}`),''].join('\n')+'\n');

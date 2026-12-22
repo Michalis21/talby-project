@@ -1,4 +1,5 @@
 'use strict';
+const {clockTime}=require('./clock.cjs');
 const {rx}=require('./rx.cjs');
 // Text from the screen or from screenshots, read on this PC by the OCR engine built
 // into Windows (Windows.Media.Ocr). Nothing is uploaded, no AI model is needed, and a
@@ -125,7 +126,7 @@ async function newestImages(dir,{limit=MAX_SEARCH,fs=fsp}={}){
   return files.sort((a,b)=>b.mtimeMs-a.mtimeMs).slice(0,limit);
 }
 const clip=text=>text.length>MAX_TEXT?{text:text.slice(0,MAX_TEXT),truncated:true}:{text,truncated:false};
-const when=ms=>{const d=new Date(ms);return d.toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});};
+const when=ms=>{const d=new Date(ms);return clockTime(d,{day:'numeric',month:'short'});};
 
 // deps: {ocr(paths)->{results}, capture()->{file,cleanup()}, dir (Pictures\Screenshots), copyText(text), cache, fs}
 async function runScreenText(action,deps){

@@ -1,4 +1,5 @@
 'use strict';
+const {clockOf}=require('./clock.cjs');
 // Time between places, worked out on this PC: "10 am London time in Athens", "what time is it in New York and Tokyo",
 // "is it too late to call Sydney?" (CAT-A376). Windows' own time-zone rules decide, so summer time is right on any date.
 const {CITIES}=require('./world-cities.cjs');
@@ -47,7 +48,7 @@ function places(text,localZone){
 
 const formats=new Map();
 function format(zone){let f=formats.get(zone);if(!f){f=new Intl.DateTimeFormat('en-GB',{timeZone:zone,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});if(formats.size>40)formats.clear();formats.set(zone,f);}return f;}
-function wall(date,zone){const p=Object.fromEntries(format(zone).formatToParts(date).map(x=>[x.type,x.value]));return {day:Date.UTC(+p.year,+p.month-1,+p.day)/86400000,minutes:+p.hour*60+ +p.minute,text:`${p.hour}:${p.minute}`};}
+function wall(date,zone){const p=Object.fromEntries(format(zone).formatToParts(date).map(x=>[x.type,x.value]));return {day:Date.UTC(+p.year,+p.month-1,+p.day)/86400000,minutes:+p.hour*60+ +p.minute,text:clockOf(`${p.hour}:${p.minute}`)};}
 const offset=(date,zone)=>{const w=wall(date,zone);return w.day*1440+w.minutes-Math.floor(date.getTime()/60000);};
 /** The moment when the clock in `zone` shows `minutes` on its current day. Asked twice, so a clock change is respected. */
 function moment(minutes,zone,now){

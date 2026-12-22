@@ -1,4 +1,5 @@
 'use strict';
+const {clockTime}=require('./clock.cjs');
 // Tolby as a scheduled agent (Premium): a morning brief and an evening wrap at times you
 // pick, page watches folded into the brief, and follow-ups on things you said you'd do.
 //
@@ -14,7 +15,7 @@
 
 const pad=n=>String(n).padStart(2,'0');
 const isoDay=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
-const clock=ms=>{const d=new Date(ms);return `${pad(d.getHours())}:${pad(d.getMinutes())}`;};
+const clock=ms=>clockTime(ms);
 const clip=(s,n=60)=>{s=String(s||'').replace(/\s+/g,' ').trim();return s.length>n?s.slice(0,n-1)+'…':s;};
 const fold=s=>String(s||'').toLowerCase().replace(/[’‘]/g,"'").replace(/[^a-z0-9' :.]+/g,' ').replace(/\s+/g,' ').trim();
 const plural=(n,one,many=one+'s')=>n+' '+(n===1?one:many);

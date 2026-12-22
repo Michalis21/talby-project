@@ -1,4 +1,5 @@
 'use strict';
+const {clockTime}=require('./clock.cjs');
 // When should Tolby speak up? OpenAI says its dots are "better at knowing when to check in", which is the hard part of a
 // proactive assistant. Tolby's answer is a policy that runs on this PC and can be explained in one sentence:
 //   - a daily budget of nudges, smaller when you keep dismissing them and never above 5;
@@ -46,7 +47,7 @@ function explain({finding,stats,context={},now=Date.now(),shown}){
   const s=cleanStats(stats),kind=kindOf(finding.id),u=s.useful[kind]||0,d=s.dismissed[kind]||0,verdict=allow({id:finding.id,now,stats:s,shown,context});
   return `${finding.text}\nWhy: ${finding.why||'It came from something on this PC.'}\nHow Tolby decided to say it: ${verdict.reason} You marked this kind of nudge useful ${u} time${u===1?'':'s'} and not useful ${d}. Say “Tolby, that wasn’t useful” or “Tolby, that was useful” and it will adjust.`;
 }
-const clockOf=ts=>{const d=new Date(ts);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');};
+const clockOf=ts=>clockTime(ts);
 // “Tolby, quiet for 2 hours” / “Tolby, quiet until 3 pm” / “Tolby, quiet until tomorrow” / “Tolby, you can talk again”: nothing is volunteered until then.
 // Asking “What did I miss?” still shows everything. Only the end time is kept.
 const MAX_QUIET_MS=48*3600*1000;

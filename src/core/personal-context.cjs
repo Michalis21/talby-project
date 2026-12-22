@@ -1,4 +1,5 @@
 'use strict';
+const {clockTime}=require('./clock.cjs');
 // What Talby can truthfully say about this person from what is already on this PC: their open
 // tasks, timers and reminders, and their own past requests. Used for the opening screen, the
 // message box hint and the greeting, so that no line is one another app could show unchanged.
@@ -88,7 +89,7 @@ function installedStarters(apps){
   if(found[1])out.push({key:'starter:open '+found[1].toLowerCase(),say:`Open ${found[1]}`,result:'Windows opens it.',why:`${found[1]} is installed on this PC (Windows Start menu).`});
   return out;
 }
-function clockOf(ms){const d=new Date(ms);return `${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`;}
+function clockOf(ms){return clockTime(ms).replace(/^0(?=\d:)/,'');}
 function personalContext({now=Date.now(),tasks=[],reminders=[],timers=[],chats=[],name='',shortcut='',native=true,forgotten=[],apps=[],tolby=[]}={}){
   const forget=new Set(Array.isArray(forgotten)?forgotten:[]);
   const date=new Date(now),today=isoDay(date),hour=date.getHours();
@@ -165,7 +166,7 @@ function closeDay({now=Date.now(),tasks=[],timers=[],reminders=[]}={}){
   const out=[done.length?`Done today: ${done.slice(0,4).map(t=>`“${clip(t.title,40)}”`).join(', ')}${done.length>4?` and ${done.length-4} more`:''}.`:'Nothing was ticked off today, and that’s fine.'];
   if(carry.length)out.push(`Carrying over: ${carry.slice(0,3).map(t=>`“${clip(t.title,40)}”`).join(', ')}${carry.length>3?` and ${carry.length-3} more`:''}. Say “Move them to tomorrow” if you like.`);
   if(running.length)out.push(`Still running: ${plural(running.length,'timer')}. Say “Cancel all timers” to stop ${running.length===1?'it':'them'}.`);
-  if(next.length||morning)out.push(`Tomorrow starts with ${next.length?`“${clip(next[0].title,40)}”`:''}${next.length&&morning?' and ':''}${morning?`“${clip(morning.text,40)}” at ${new Date(morning.next).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}`:''}.`);
+  if(next.length||morning)out.push(`Tomorrow starts with ${next.length?`“${clip(next[0].title,40)}”`:''}${next.length&&morning?' and ':''}${morning?`“${clip(morning.text,40)}” at ${clockTime(morning.next)}`:''}.`);
   out.push('Good night.');
   return out.join('\n');
 }

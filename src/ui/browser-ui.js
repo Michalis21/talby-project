@@ -104,7 +104,7 @@
     const expires=approval.expiresAt;
     if(Number.isFinite(expires)){
       const until=document.createElement('p');until.className='dialog-copy';
-      until.textContent='Review by '+new Date(expires).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+'.';
+      until.textContent='Review by '+TalbyClock.text(expires)+'.';
       error.before(until);
       const timeout=setTimeout(expire,Math.max(0,expires-Date.now()));
       card.closest('dialog').addEventListener('close',()=>clearTimeout(timeout),{once:true});

@@ -1,4 +1,5 @@
 'use strict';
+const {clockTime}=require('./clock.cjs');
 const {rx}=require('./rx.cjs');
 // Keys and scrolling for the app in front: "press Enter", "scroll down", "save this file",
 // "zoom in", "go back". The same everyday controls Windows Voice Access offers, without
@@ -103,7 +104,7 @@ function parseTypeCommand(raw){
   const quoted=/^["“](.+)["”]$/s.exec(text);if(quoted)text=quoted[1];else text=text.replace(/[.!]$/,'');
   if(!text||/^(?:it|this|that|here|for me)$/i.test(text))return null;
   // "Type today's date" means the date, not those two words; in quotes it stays as said.
-  if(!quoted&&/^(?:today['’]?s |the |the current |the exact )(?:date|time)(?: and time)?$/i.test(text)){const now=new Date(),day=now.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'}),time=now.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});text=/date and time$/i.test(text)?`${day}, ${time}`:/time$/i.test(text)?time:day;}
+  if(!quoted&&/^(?:today['’]?s |the |the current |the exact )(?:date|time)(?: and time)?$/i.test(text)){const now=new Date(),day=now.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'}),time=clockTime(now);text=/date and time$/i.test(text)?`${day}, ${time}`:/time$/i.test(text)?time:day;}
   if(!quoted)text=spokenPunctuation(text);
   return {type:'keys',text,repeat:1};
 }

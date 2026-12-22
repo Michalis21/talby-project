@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id);
 let state,lastCommand='',lastHistory='',renderedChat,sending=false,navigatingChat=false,toastTimer,modalReturnFocus,backdropPressed=false;
 const modal=$('modal'),thread=$('thread'),messageList=$('messages'),commandInput=$('command'),submitCommand=$('command-form').querySelector('[type=submit]');
 let microphoneTestForm=null;
-const messageRows=new Map(),historyRows=new Map(),drafts=new Map(),messageTime=new Intl.DateTimeFormat(undefined,{hour:'numeric',minute:'2-digit'});
+const messageRows=new Map(),historyRows=new Map(),drafts=new Map();
 const calendarMonth=new Intl.DateTimeFormat(undefined,{month:'short'});
 const jumpLatest=$('jump-latest');
 const escapeHTML=value=>String(value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
@@ -280,7 +280,7 @@ function updateMessageRow(row,message){
     row.timestamp=message.time;
     const date=new Date(message.time);
     if(Number.isFinite(date.getTime())){
-      row.time.dateTime=date.toISOString();row.time.textContent=messageTime.format(date);
+      row.time.dateTime=date.toISOString();row.time.textContent=TalbyClock.text(date);
     }else{row.time.removeAttribute('datetime');row.time.textContent='';}
   }
   return changed;
@@ -390,7 +390,7 @@ function render(next){
     for(const id of drafts.keys())if(!activeChats.has(id))drafts.delete(id);
     lastCommand='';
   }
-  state=next;renderNotice();
+  state=next;TalbyClock.follow(next.clock);renderNotice();
   window.TalbyPresentation.apply(next.settings);
   document.documentElement.dataset.motion=next.settings.reduceMotion?'reduce':'system';
   window.TalbyMotion?.setReduced(next.settings.reduceMotion===true||next.settings.mascot==='still');
@@ -969,7 +969,7 @@ async function renderUsage(){
 // Connect free AI: the person's own free OpenRouter account, kept on this PC.
 function freePanel(){
   const f=state.intelligence?.freeCloud||{state:'disconnected'};
-  const time=f.resetsAt?new Date(f.resetsAt).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'';
+  const time=f.resetsAt?TalbyClock.text(f.resetsAt):'';
   const privacy='Only hard, general questions are sent. Anything personal, your files, the clipboard and every action stay on this PC. Your key is stored encrypted on this PC, and only free models that keep no prompts are used.';
   let body,actions;
   if(f.state==='connecting'){body='Finish connecting in your browser. Talby is waiting…';actions='<button type="button" class="secondary-button" id="free-cancel">Cancel</button>';}
