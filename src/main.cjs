@@ -622,6 +622,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   if(source==='schedule'&&!later&&!SCHEDULE_SAFE.has(intent.type))throw Object.assign(new Error('That scheduled request would change something, so Talby did not run it.'),{notStarted:true});
   if(intent.type==='document-ask')intent=await documentRequest(intent,scope);
   if(intent.type==='help'&&intent.topic==='point')intent=await pointRequest(intent);
+  if(intent.type==='help'&&intent.topic==='just-closed')intent=await justClosedRequest(intent);
   if(intent.type==='help'&&intent.topic==='note')intent=noteRequest(intent);
   if(intent.type==='help'&&intent.topic==='receipts'&&intent.op==='worked')intent={type:'help',topic:'note-answer',message:require('./core/receipts.cjs').didItWork(actionDiagnostics?.events||[])};
   if(intent.type==='help'&&intent.topic==='receipts'&&intent.op==='why')intent={type:'help',topic:'note-answer',message:require('./core/receipts.cjs').explainFailure(actionDiagnostics?.events||[])};
@@ -805,7 +806,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
     if(intent.type==='help'&&intent.topic==='lost-found'){const lf=require('./core/lost-found.cjs');const recent=await lf.readRecent({dir:recentItemsDir()});const r=lf.lostFound({chats:db.chats,recent,when:intent.when,what:intent.what});lostFoundPick=r.items.length?{items:r.items,at:Date.now()}:null;return complete(r.message,'answer');}
     if(intent.type==='help'&&intent.topic==='lost-found-open'){const item=lostFoundPick?.items?.[intent.index];if(!item)throw Object.assign(new Error(`There’s no number ${intent.index+1} in that list.`),{notStarted:true});
       const lf=require('./core/lost-found.cjs');let target='';try{target=shell.readShortcutLink(item.link).target||'';}catch{}
-      if(!target||!lf.REOPEN.has(path.extname(target).toLowerCase())||!fs.existsSync(target))throw Object.assign(new Error(`“${item.name}” isn’t there any more. It may have been moved, renamed or deleted.`),{notStarted:true});
+      if(!target||!fs.existsSync(target)||!(item.folder?fs.statSync(target).isDirectory():lf.REOPEN.has(path.extname(target).toLowerCase())))throw Object.assign(new Error(`“${item.name}” isn’t there any more. It may have been moved, renamed or deleted.`),{notStarted:true});
       const failed=await shell.openPath(target);if(failed)throw Object.assign(new Error(`Windows couldn’t open “${item.name}”: ${failed}`),{notStarted:true});
       return {...complete(`Opened “${item.name}”.`,'file'),evidence:{state:'handoff',method:'shell-open'}};}
     if(intent.type==='help'&&(intent.topic==='point-answer'||intent.topic==='note-answer')){if(intent.read)readAloud(intent.read,{full:true});return complete(intent.message,'answer');}
@@ -1809,6 +1810,26 @@ function deskLook(){
   // Not in the middle of a call, a presentation or a film: it is said once that is over.
   refreshQuiet();if(situations.silent(db.settings.situation)||quietCache.fullscreen||quietCache.inMeeting||dictation.active||meeting.active||focusUntil()>Date.now())return;
   hitRules(deskTime.due(rulesOf()));
+}
+// The window in front, every few seconds, so "Open what I just closed" knows what it was (CAT-A399). In memory only.
+const justClosed=new (require('./core/just-closed.cjs').JustClosed)();let frontBusy=false;
+async function frontLook(){
+  if(frontBusy||closing||screenLocked||suspended||privateActive()||!systemHost?.available||!smokeMode&&powerMonitor.getSystemIdleTime()>30)return;
+  frontBusy=true;try{const w=(await systemHost.call({action:'foreground'},{timeout:1500}))?.window;if(w&&w.pid!==process.pid&&!privateActive())justClosed.look(w);}catch{/* no window in front, or one missed look */}finally{frontBusy=false;}
+}
+async function justClosedRequest(intent){
+  const jc=require('./core/just-closed.cjs'),say=message=>({type:'help',topic:'note-answer',message});
+  if(!systemHost?.available)return say('I can’t see your windows on this PC, so I don’t know what was closed.');
+  const [recent,answer]=await Promise.all([require('./core/lost-found.cjs').readRecent({dir:recentItemsDir(),folders:true}),systemHost.call({action:'apps'},{timeout:3000}).catch(()=>null)]);
+  if(!answer)return say('Windows didn’t tell me which windows are open. Try again in a moment.');
+  const open=answer.windows||[],list=jc.choices(justClosed.gone(open),{recent,open});
+  if(intent.op==='ask')return say(jc.askMessage(list));
+  const pick=list[0];if(!pick)return say(jc.NOTHING);
+  // Asked twice, it goes one further back.
+  justClosed.forget(pick.entry.id);
+  if(pick.file){const files=[pick,...list.slice(1).filter(x=>x.file)].map(x=>x.file).slice(0,5);lostFoundPick={items:files,at:Date.now()};return {type:'help',topic:'lost-found-open',index:0};}
+  // A browser brings its own window back, with every tab in it.
+  return interpretRequest(pick.kind==='browser'?`open ${pick.name} and reopen the last closed tab`:`open ${pick.name}`,{messages:[]});
 }
 let ruleSensesAt=0;
 async function ruleTick(){
@@ -3269,6 +3290,7 @@ app.whenReady().then(async()=>{
   powerMonitor.on('on-battery',syncPower);powerMonitor.on('on-ac',syncPower);ruleWatch.power=powerMonitor.isOnBatteryPower?.()===true;
   powerMonitor.on('on-battery',()=>hitRules(ruleWatch.cable(rulesOf(),true)));powerMonitor.on('on-ac',()=>hitRules(ruleWatch.cable(rulesOf(),false)));syncRules();for(const win of [main,pill])win?.webContents.on('did-finish-load',syncPower);
   setInterval(deskLook,30000).unref?.();deskLook();
+  setInterval(frontLook,smokeMode?1000:3000).unref?.();
   powerMonitor.on('lock-screen',()=>{deskTime.away();screenLocked=true;pauseLocalServices();hitRulesOn('lock');});
   powerMonitor.on('unlock-screen',()=>{screenLocked=false;resumeLocalServices();hitRulesOn('unlock');if(!smokeMode)tolbyArrival();});
   powerMonitor.on('suspend',()=>{deskTime.away();suspended=true;pauseLocalServices();});
@@ -3949,6 +3971,16 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
       // Time at the desk (CAT-A398): counted from Windows' own idle clock.
       {const last=()=>currentChat().messages.at(-1).text;await command('How long have I been working?');const now=last();await command('Remind me to take a break every hour');const asked=last(),kept=rulesOf().find(r=>r.on==='desk');
         await command('Delete all my rules');assert('“How long have I been working?” counts real time at the PC, and “Remind me to take a break every hour” keeps a rule about that time (CAT-A398) · '+[now,asked].map(t=>t.slice(0,80)).join(' / '),/^(?:You just got here\.|You’ve been at it for )/.test(now)&&/^I’ll tell you to take a break after every hour you really work\./.test(asked)&&kept?.at===60);}
+      // Bring back what was closed (CAT-A399): a real document in Notepad, closed for real, then opened again by voice.
+      {const last=()=>currentChat().messages.at(-1).text,doc=path.join(app.getPath('documents'),'Talby zebra list.txt'),host=x=>systemHost.call(x,{timeout:3000}),all=async()=>(await host({action:'apps'})).windows||[];
+        const mineIs=w=>/^\W*Talby zebra list/.test(w.title),wait=async(ok,n=40)=>{for(let i=0;i<n;i++){const got=await ok();if(got)return got;await new Promise(r=>setTimeout(r,250));}return null;};let asked='',said='',seen=false,shut=false,back=null,secret=true;
+        try{fs.writeFileSync(doc,'one\r\ntwo\r\n');shell.writeShortcutLink(path.join(recentItemsDir(),'Talby zebra list.txt.lnk'),'create',{target:doc});await shell.openPath(doc);
+          const w=await wait(async()=>(await all()).find(mineIs));if(w){await host({action:'window',op:'focus',target:{handle:w.handle,pid:w.pid},talbyPid:process.pid}).catch(()=>{});seen=!!await wait(()=>[...justClosed.seen.values()].some(mineIs))||(justClosed.look(w),false);
+            await host({action:'window',op:'close',target:{handle:w.handle,pid:w.pid},talbyPid:process.pid});shut=!!await wait(async()=>!(await all()).some(mineIs));}
+          await command('What did I just close?');asked=last();await command('Open what I just closed');said=last();back=await wait(async()=>(await all()).find(mineIs));
+          justClosed.look({handle:'1',pid:1,app:'chrome',title:'Gifts - Google Chrome (Incognito)',className:'Chrome_WidgetWin_1'});secret=justClosed.seen.has('1:1');
+        }finally{if(back)await host({action:'window',op:'close',target:{handle:back.handle,pid:back.pid},talbyPid:process.pid}).catch(()=>{});for(const f of [doc,path.join(recentItemsDir(),'Talby zebra list.txt.lnk')])fs.rmSync(f,{force:true});}
+        assert('“What did I just close?” names the document that was in Notepad, and “Open what I just closed” opens it again (CAT-A399) · '+[asked,said].map(t=>t.slice(0,90)).join(' / ')+` · seen in front: ${seen}`,shut&&!!back&&!secret&&/Talby zebra list\.txt/.test(asked)&&/^Opened “Talby zebra list\.txt”/.test(said));}
       // Say what is happening (CAT-A388): dark mode is read from Windows before, during and after.
       {const theme=async()=>{await command('Is dark mode on?');return currentChat().messages.at(-1).text;},last=()=>currentChat().messages.at(-1).text;
         await command('Turn off dark mode');await command('Movie time');const movie=last(),held=!!keepAwake,hush=!speaksAnswers()&&situations.silent(db.settings.situation),during=await theme();

@@ -36,6 +36,10 @@ test('Talby counts itself: “only me”, never “nobody”',async()=>{
   assert.match(usesMessage('microphone-use',[...uses,{name:'Discord',start:NOW-MIN,stop:0}],NOW),/^Discord is using your microphone right now, since 14:59\. I’m listening too, so I can hear you\./);
   const r=await runSystemAction({type:'system',control:'state',what:'microphone-use'},{host:{},pcInfo:{run,mine:[PY],bootedAt:0}});assert.match(r.message,/^Only me/);
   await assert.rejects(readWhoUses('camera-use',{run:async()=>{throw new Error('blocked');}}),/didn’t say which apps use the camera/);
+  // A new account: Windows keeps notes, but no app of this person ever used the camera.
+  const missing=Object.assign(new Error('not found'),{code:1});
+  assert.deepEqual(await readWhoUses('camera-use',{run:async(_,args)=>{if(args[1].startsWith('HKCU'))throw missing;return '';}}),[]);
+  await assert.rejects(readWhoUses('camera-use',{run:async()=>{throw missing;}}),/didn’t say/);
 });
 test('the lookout says each new app by name and goes on looking',()=>{
   const a=interpretRequest('Tell me when an app uses my camera');assert.deepEqual(a.rule,{on:'camera',tell:'it',every:true});assert.equal(addedMessage(a.rule),'Every time an app uses your camera, I’ll tell you. Say “Stop that rule” to end it.');

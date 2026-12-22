@@ -69,12 +69,12 @@ function windowFor(when,now=Date.now()){
 }
 
 // Windows' Recent folder holds one shortcut per opened item: "Budget 2027.xlsx.lnk". Folders have no extension.
-async function readRecent({dir,fs=require('node:fs/promises'),limit=400}={}){
+async function readRecent({dir,fs=require('node:fs/promises'),limit=400,folders=false}={}){
   if(!dir)return [];
   let names=[];try{names=await fs.readdir(dir);}catch{return [];}
   // Shortcut times are read together, not one by one (600 items: 19.6 → 12.6 ms measured on Linux CI).
-  const wanted=names.filter(n=>{if(!/\.lnk$/i.test(n))return false;const ext=path.extname(n.slice(0,-4)).toLowerCase();return !!ext&&REOPEN.has(ext);}).slice(0,limit*2);
-  const stats=await Promise.all(wanted.map(n=>fs.stat(path.join(dir,n)).then(st=>({name:n.slice(0,-4),time:st.mtimeMs,link:path.join(dir,n)}),()=>null)));
+  const wanted=names.filter(n=>{if(!/\.lnk$/i.test(n))return false;const ext=path.extname(n.slice(0,-4)).toLowerCase();return ext?REOPEN.has(ext)||folders:folders;}).slice(0,limit*2);
+  const stats=await Promise.all(wanted.map(n=>fs.stat(path.join(dir,n)).then(st=>({name:n.slice(0,-4),time:st.mtimeMs,link:path.join(dir,n),...(folders&&!REOPEN.has(path.extname(n.slice(0,-4)).toLowerCase())?{folder:true}:{})}),()=>null)));
   return stats.filter(Boolean).sort((a,b)=>b.time-a.time).slice(0,limit);
 }
 

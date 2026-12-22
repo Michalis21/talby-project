@@ -301,6 +301,8 @@ function interpretRequest(text,options={}){
     // "I'm on a call", "Movie time", "Be right back for ten minutes" (CAT-A388).
     const now=require('./situations.cjs').parseSituation(bare,words=>interpretRequest(words,{now:options.now}));if(now)return now;
     const small=require('./eject.cjs').parseEject(bare)||require('./find-mouse.cjs').parseFindMouse(bare);if(small)return small;
+    // "Open what I just closed", "What did I just close?" (CAT-A399).
+    const shut=require('./just-closed.cjs').parseJustClosed(bare);if(shut)return shut;
     const sound=require('./sound-device.cjs').parseSoundDevice(bare);if(sound)return validateAction(sound);
     // "When I open Zoom, pause the music", "Tell me when the battery is full" (CAT-A389).
     const desk=require('./desk-time.cjs').parseDeskTime(bare);if(desk)return desk;

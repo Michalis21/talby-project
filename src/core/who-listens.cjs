@@ -58,8 +58,11 @@ function usesMessage(what,all,now=Date.now()){
 async function readWhoUses(what,{run,signal,mine=[],bootedAt=0}){
   const ask=root=>run('reg.exe',['query',`${root}\\${STORE}${KIND[what]}`,'/s'],{signal,timeout:4000});
   const [own,shared]=await Promise.allSettled([ask('HKCU'),ask('HKLM')]);signal?.throwIfAborted?.();
-  if(own.status!=='fulfilled')throw Object.assign(new Error(`Windows didn’t say which apps use the ${what==='camera-use'?'camera':'microphone'}. Say “Open ${what==='camera-use'?'camera':'microphone'} settings” to see its own list.`),{notStarted:true});
-  return readUses(own.value+'\n'+(shared.status==='fulfilled'?shared.value:''),{mine,bootedAt});
+  // On an account where no app ever used it, the person's own note doesn't exist yet: reg.exe ends with 1. The PC's note
+  // being there shows that this Windows does keep them.
+  const none=own.status!=='fulfilled'&&own.reason?.code===1&&shared.status==='fulfilled';
+  if(own.status!=='fulfilled'&&!none)throw Object.assign(new Error(`Windows didn’t say which apps use the ${what==='camera-use'?'camera':'microphone'}. Say “Open ${what==='camera-use'?'camera':'microphone'} settings” to see its own list.`),{notStarted:true});
+  return readUses((none?'':own.value)+'\n'+(shared.status==='fulfilled'?shared.value:''),{mine,bootedAt});
 }
 // Which apps, Talby aside, have it open: for the rule "Tell me when an app uses my camera".
 const liveNames=uses=>uses.filter(u=>!u.own&&!u.stop).map(u=>u.name);
