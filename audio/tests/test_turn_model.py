@@ -85,9 +85,9 @@ def test_a_slow_answer_never_blocks_the_audio_loop():
 
 
 def test_trailing_off_waits_longer_but_not_over_a_complete_command():
-    assert pause_for(1.4, "and then maybe", 2.0, 2.0, done=0.05) >= PATIENT
-    assert pause_for(1.4, "", None, 2.0, done=0.05) == PATIENT
-    assert pause_for(1.4, "open spotify", 2.0, 2.0, done=0.05) == FAST
+    assert pause_for(1.4, "and then maybe", 2.0, 2.0, done=0.02) >= PATIENT
+    assert pause_for(1.4, "", None, 2.0, done=0.02) == PATIENT
+    assert pause_for(1.4, "open spotify", 2.0, 2.0, done=0.02) == FAST
 
 
 def test_sounding_finished_shortens_only_with_fresh_words():
@@ -96,3 +96,9 @@ def test_sounding_finished_shortens_only_with_fresh_words():
     assert pause_for(1.4, "", 2.0, 2.0, done=0.97) == 1.4
     assert pause_for(1.4, "set a timer for", 2.0, 2.0, done=0.99) > 1.4
     assert pause_for(2.5, "tell me a story", 2.0, 2.0, adaptive=False, done=0.99) == 2.5
+
+
+def test_words_the_app_understood_as_whole_are_not_held_back():
+    words = "search youtube and open the news"
+    assert pause_for(1.4, words, 2.0, 2.0, enough=0.9, done=0.01) == 0.9
+    assert pause_for(1.4, words, 2.0, 2.0, done=0.1) == 1.4, "only a very clear answer slows it"
