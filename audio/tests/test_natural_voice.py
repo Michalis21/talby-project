@@ -56,7 +56,7 @@ class Stub:
     def __init__(self, silent=()):
         self.said, self.silent = [], silent
 
-    def say(self, text, voice, speed, seed):
+    def say(self, text, voice, speed, seed, unwanted=None):
         self.said.append(text)
         return np.full(300, .2 if seed not in self.silent else 0, np.float32)
 
@@ -122,12 +122,31 @@ def test_the_shipped_manifest_is_the_pinned_one():
     assert {f["file"] for f in files} == set(nv.FILES) and archive["bytes"] == 128774318
 
 
+def test_sound_nobody_needs_any_more_stops_in_the_middle_of_a_piece():
+    sent, steps = [], []
+
+    class Slow(Stub):
+        def say(self, text, voice, speed, seed, unwanted=None):
+            for step in range(5):
+                if unwanted():
+                    return np.zeros(0, np.float32)
+                steps.append(step)
+                if step == 1:
+                    speaker.cancel(7)
+            return np.full(300, .2, np.float32)
+
+    speaker = nv.Speaker(Slow(), sent.append)
+    speaker.answer({"id": 7, "text": "It's 30."})
+    assert steps == [0, 1], "it neither finishes the word nor tries another take"
+    assert sent == [{"id": 7, "done": True, "cancelled": True}]
+
+
 def test_the_chosen_take_of_a_common_word_is_tried_first(monkeypatch):
     class Fake:
         rate = 1000
         seeds = []
 
-        def say(self, text, who, speed, seed):
+        def say(self, text, who, speed, seed, unwanted=None):
             self.seeds.append(seed)
             return np.zeros(900, np.float32) if seed == 9 else np.full(900, .3, np.float32)
 

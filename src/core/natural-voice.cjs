@@ -53,6 +53,7 @@ class NaturalVoice{
     const id=++this.serial,key=`${who.id}|${rate}|${text}`,at=performance.now();
     const job=this.active={id,key,text,volume,onBroken,said:0,pieces:[],settle:null,started:false,open,waiting:1,who:who.id,rate};
     const first=new Promise(resolve=>{job.settle=resolve;});
+    this.setAside(open?null:key);
     if(!open&&this.making?.key===key)await new Promise(resolve=>{this.making.then=resolve;});
     if(this.active!==job){job.settle(false);return {started:false,replaced:true};}
     const kept=open?null:this.kept.get(key);
@@ -68,12 +69,15 @@ class NaturalVoice{
     return {started:false,replaced};
   }
   // Short words Talby says often are made while nothing else is happening, so they start the moment they are needed.
-  // One at a time, and only in silence: a real reply never waits behind more than the word being made.
-  prepare(texts,{voice,rate=1}){const who=voiceNamed(voice);if(!who)return;const add=texts.filter(t=>t.length<=KEEP_CHARS).map(text=>({text,voice:who.id,rate,key:`${who.id}|${rate}|${text}`})).filter(w=>!this.kept.has(w.key)&&this.making?.key!==w.key),keys=new Set(add.map(w=>w.key));
-    this.wanted=[...add,...this.wanted.filter(w=>!keys.has(w.key))].slice(0,20);this.makeNext();}
+  // One at a time, and only in silence. A guess (the reply to the sentence being spoken right now) goes first and
+  // replaces the guess before it; a real reply never waits for a word nobody asked for.
+  prepare(texts,{voice,rate=1,guess=false}){const who=voiceNamed(voice);if(!who)return;const add=texts.filter(t=>t.length<=KEEP_CHARS).map(text=>({text,voice:who.id,rate,guess,key:`${who.id}|${rate}|${text}`})).filter(w=>!this.kept.has(w.key)&&(this.making?.key!==w.key||this.making.dropped)),keys=new Set(add.map(w=>w.key));
+    this.wanted=[...add,...this.wanted.filter(w=>!keys.has(w.key)&&!(guess&&w.guess))].slice(0,20);if(guess&&add.length)this.setAside(null);this.makeNext();}
+  // Stops the word being made unless it is the one needed now. It is made later, except a guess that was wrong.
+  setAside(key){const m=this.making;if(!m||m.key===key||m.dropped)return;m.dropped=true;this.send({cancel:m.id});if(!m.item.guess)this.wanted.push(m.item);}
   makeNext(){
     if(this.making||this.active&&!this.active.finished||!this.child||!this.wanted.length)return;
-    const next=this.wanted.shift();this.making={id:++this.serial,key:next.key,pieces:[]};this.send({id:this.making.id,text:next.text,voice:next.voice,rate:next.rate});
+    const next=this.wanted.shift();this.making={id:++this.serial,key:next.key,item:next,pieces:[]};this.send({id:this.making.id,text:next.text,voice:next.voice,rate:next.rate});
   }
   dropMaking(){const lost=this.making;this.making=null;lost?.then?.();}
   keep(key,pieces){this.kept.set(key,pieces);if(this.kept.size>KEEP)this.kept.delete(this.kept.keys().next().value);}
@@ -87,7 +91,7 @@ class NaturalVoice{
   send(packet){try{this.child?.stdin.write(JSON.stringify(packet)+'\n');}catch{}}
   receive(packet){
     if(this.making?.id===packet.id){
-      if(packet.done||packet.failed){const made=this.making;this.making=null;if(packet.done&&made.pieces.length)this.keep(made.key,made.pieces);made.then?.();this.makeNext();}
+      if(packet.done||packet.failed){const made=this.making;this.making=null;if(packet.done&&!packet.cancelled&&made.pieces.length)this.keep(made.key,made.pieces);made.then?.();this.makeNext();}
       else if(typeof packet.pcm==='string'){const {index,rate,text,gap,pcm}=packet;this.making.pieces.push({index,rate,text,gap,pcm});}
       return;
     }

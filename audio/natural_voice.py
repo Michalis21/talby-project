@@ -132,8 +132,10 @@ class NaturalVoice:
     def voices(self):
         return len(self.manner)
 
-    def say(self, text, voice=0, speed=1.0, steps=STEPS, seed=SEEDS[0]):
-        """One piece as mono float32. The same words in the same voice always sound the same."""
+    def say(self, text, voice=0, speed=1.0, steps=STEPS, seed=SEEDS[0], unwanted=lambda: False):
+        """One piece as mono float32. The same words in the same voice always sound the same.
+
+        `unwanted` is asked between steps, so sound nobody needs any more never holds up the reply that is needed now."""
         text = clean(text)
         ids = [int(self.letters[ord(c)]) for c in text if ord(c) < len(self.letters)]
         ids = [i for i in ids if i >= 0]
@@ -150,6 +152,8 @@ class NaturalVoice:
         sound = np.random.default_rng(seed).standard_normal((1, self.channels, length), np.float32)
         whole, total = np.ones((1, 1, length), np.float32), np.array([steps], np.float32)
         for step in range(steps):
+            if unwanted():
+                return np.zeros(0, np.float32)
             sound = self.estimator.run(None, {"noisy_latent": sound, "text_emb": meaning, "style_ttl": manner, "latent_mask": whole,
                                               "text_mask": mask, "current_step": np.array([step], np.float32), "total_step": total})[0]
         return self.vocoder.run(None, {"latent": sound})[0].reshape(-1)[:samples]
@@ -169,12 +173,14 @@ def trim(sound, rate, floor=.004, lead=.012, tail=.06):
     return sound
 
 
-def spoken(voice, text, who, speed):
+def spoken(voice, text, who, speed, unwanted=lambda: False):
     """One piece, trimmed and level. A silent or clipped-off result is made again, never played as if it were fine."""
     letters = len(re.findall(r"\w", text))
     chosen = TAKES.get(who, {}).get(clean(text).lower())
     for seed in SEEDS if chosen is None else (chosen, *SEEDS):
-        sound = trim(voice.say(text, who, speed, seed=seed), voice.rate)
+        sound = trim(voice.say(text, who, speed, seed=seed, unwanted=unwanted), voice.rate)
+        if unwanted():
+            return sound[:0]
         if not letters or (sound.size >= voice.rate * min(.25, .06 * letters) / speed and np.abs(sound).max() > .04):
             return level(sound)
     raise ValueError("The voice made no sound.")  # Windows says this one.
@@ -222,7 +228,7 @@ class Speaker:
             if self.dropped(request):
                 break
             started = self.clock()
-            sound = spoken(self.voice, part, who, speed)
+            sound = spoken(self.voice, part, who, speed, lambda: self.dropped(request))
             if self.dropped(request):
                 break
             if not sound.size:

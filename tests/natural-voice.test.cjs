@@ -117,6 +117,26 @@ test('stopping the player fades within 15 ms and a dead sound card is reported',
   p.context.dead=true;const dead=player(),silent=dead.speech.play({id:2,index:0,rate:44100,text:'Hi.',gap:0,pcm:second});dead.context.dead=true;assert.equal((await silent).started,false);
 });
 
+test('the reply to the sentence being spoken goes ahead of common words, and a wrong guess is given up',async()=>{
+  const r=rig();await r.voice.warm();const child=r.children[0],made=p=>child.say({id:p.id,index:0,text:p.text,rate:44100,gap:.1,pcm:'AAA='}),done=(p,cancelled=false)=>child.say({id:p.id,done:true,cancelled});
+  // This stand-in answers only when told to, like a voice that needs a while.
+  child.stdin.write=line=>{r.sent.push(JSON.parse(line));};
+  const last=()=>r.sent.filter(p=>p.text).at(-1),stopped=id=>r.sent.some(p=>p.cancel===id);
+  r.voice.prepare(['Done.','Okay.'],{voice:'Coral'});const word=last();assert.equal(word.text,'Done.');
+  r.voice.prepare(['It is 3.'],{voice:'Coral',guess:true});assert.ok(stopped(word.id),'the common word steps aside at once');
+  made(word);done(word,true);const three=last();assert.equal(three.text,'It is 3.');assert.equal(r.voice.kept.size,0,'half a word is never kept');
+  r.voice.prepare(['It is 3.'],{voice:'Coral',guess:true});assert.ok(!stopped(three.id),'the same guess goes on');
+  r.voice.prepare(['It is 30.'],{voice:'Coral',guess:true});assert.ok(stopped(three.id));
+  r.voice.prepare(['It is 3.'],{voice:'Coral',guess:true});r.voice.prepare(['It is 30.'],{voice:'Coral',guess:true});
+  done(three,true);const thirty=last();assert.equal(thirty.text,'It is 30.');
+  const spoke=r.voice.speak({text:'It is 30.',voice:'Coral'});await tick();assert.ok(!stopped(thirty.id),'the reply that is needed is not made again');
+  made(thirty);done(thirty);assert.equal((await spoke).started,true);assert.equal(r.plays[0].text,'It is 30.');
+  await tick(5);const next=last();assert.equal(next.text,'Okay.');
+  const other=r.voice.speak({text:'Opened Notes.',voice:'Coral'});await tick();assert.ok(stopped(next.id),'a real reply does not wait for a common word');
+  const reply=last();assert.equal(reply.text,'Opened Notes.');done(next,true);made(reply);done(reply);assert.equal((await other).started,true);
+  assert.deepEqual(r.voice.making&&[last().text],['Done.'],'the word that stepped aside is made later');assert.ok(!r.voice.wanted.some(w=>w.guess),'wrong guesses are gone');r.voice.close();
+});
+
 test('words said often are ready before they are needed, one at a time and never ahead of a reply',async()=>{
   const r=rig();await r.voice.warm();r.voice.prepare(['Done.','Okay.'],{voice:'Coral',rate:1});
   assert.equal(r.sent.length,1,'one at a time');await tick(10);assert.deepEqual(r.sent.map(p=>p.text),['Done.','Okay.']);assert.equal(r.plays.length,0,'made in silence');
