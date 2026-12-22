@@ -332,7 +332,7 @@ internal static class TalbyDesktopHost {
         bool takesText=kind=="Edit"||kind=="ComboBox"&&element.TryGetCurrentPattern(ValuePattern.Pattern,out pattern)&&!((ValuePattern)pattern).Current.IsReadOnly;
         if(part!="dropdown"&&(takesText||part=="field")){
             if(!takesText&&kind!="ComboBox")throw new Failure("not_found","I couldn't find a text box called that in this window.");
-            SideEffectStarted=true;element.SetFocus();bool ready=false;var clock=Stopwatch.StartNew();
+            SideEffectStarted=true;try{element.SetFocus();}catch(Exception error){throw new Failure("focus_"+error.GetType().Name.ToLowerInvariant(),"That box didn't take the cursor, so nothing was typed.",true);}bool ready=false;var clock=Stopwatch.StartNew();
             // Proof before any typing: the cursor is in this box, or in the text part inside it.
             do{try{var walker=TreeWalker.ControlViewWalker;var at=AutomationElement.FocusedElement;for(int i=0;i<4&&at!=null&&!ready;i++){ready=at.Equals(element);at=walker.GetParent(at);}}catch{}if(!ready)Thread.Sleep(15);}while(!ready&&clock.ElapsedMilliseconds<400);
             if(part=="field"&&!ready)throw new Failure("not_focused","That box didn't take the cursor, so nothing was typed.",true);
@@ -341,9 +341,23 @@ internal static class TalbyDesktopHost {
         if(!element.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out pattern))throw new Failure("unsupported","Talby can't open that control.");
         var list=(ExpandCollapsePattern)pattern;var was=list.Current.ExpandCollapseState;bool open=was!=ExpandCollapseState.Expanded||part=="dropdown";
         if(open&&was==ExpandCollapseState.Expanded)return new {window=described,clicked=clicked,kind=kind,verified=true,unchanged=true,state="Open"};
-        SideEffectStarted=true;if(open)list.Expand();else list.Collapse();
+        SideEffectStarted=true;
+        try{if(open)list.Expand();else list.Collapse();}
+        catch(Exception error){
+            // Some classic menus announce that they open but refuse to when asked. A click on their middle does what a person would do.
+            if(kind!="MenuItem"||!ClickMiddle(element))throw new Failure("open_"+error.GetType().Name.ToLowerInvariant(),"The app didn't open that. Check the window before trying again.",true);
+            return new {window=described,clicked=clicked,kind=kind,verified=false,state=open?"Open":"Closed"};
+        }
         var now=was;try{now=list.Current.ExpandCollapseState;}catch{}
         return new {window=described,clicked=clicked,kind=kind,verified=open?now==ExpandCollapseState.Expanded:now==ExpandCollapseState.Collapsed,state=open?"Open":"Closed"};
+    }
+    static bool ClickMiddle(AutomationElement element){
+        System.Windows.Rect r;try{r=element.Current.BoundingRectangle;}catch{return false;}
+        if(r.IsEmpty||r.Width<2||r.Height<2)return false;
+        var at=new Point{X=(int)(r.X+r.Width/2),Y=(int)(r.Y+r.Height/2)};
+        if(GetAncestor(WindowFromPoint(at),2)!=GetForegroundWindow())return false;
+        Point back;bool had=GetCursorPos(out back);if(!SetCursorPos(at.X,at.Y))return false;
+        mouse_event(0x0002,0,0,0,UIntPtr.Zero);mouse_event(0x0004,0,0,0,UIntPtr.Zero);Thread.Sleep(40);if(had)SetCursorPos(back.X,back.Y);return true;
     }
     // By name, or by the grey hint inside an unnamed box. Null when nothing fits.
     static object EngageNamed(AutomationElement root,Dictionary<string,object> described,string wanted,int pick,string part){

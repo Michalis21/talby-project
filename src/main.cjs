@@ -1376,7 +1376,8 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
         hideNumbers();const seek=require('./core/scroll-until.cjs'),{windowsOcr}=require('./core/screen-text.cjs'),{keyCodes}=require('./core/key-press.cjs'),way=intent.way||'down';
         const target=(await systemHost.call({action:'foreground'},{timeout:2000}))?.window,turn=keyCodes({type:'keys',repeat:1,combo:way==='up'?'page up':'page down'});
         runtime.set('executing',`Looking for “${intent.query}”…`);
-        const found=await seek.scrollUntil(intent.query,{way,signal,talbyPid:process.pid,front:()=>desktopBridge.foregroundWindow({signal}),
+        const looks=[];if(smokeMode)seekLooks=looks;
+        const found=await seek.scrollUntil(intent.query,{way,signal,onLook:smokeMode?(n,view)=>{const all=(view.lines||[]).map(l=>l.words.map(w=>w.text).join(' '));looks.push(Date.now()+' '+all.length+' lines “'+(all[2]||'')+'” to “'+(all.at(-2)||'')+'” '+all.filter(x=>/pric|start/i.test(x)).join('/'));}:undefined,talbyPid:process.pid,front:()=>desktopBridge.foregroundWindow({signal}),
           same:async w=>(await desktopBridge.foregroundWindow({signal})).handle===w.handle,
           read:async w=>{const shot=await captureWindowFile(w);try{const {results:[one]=[]}=await windowsOcr([shot.file],{signal,words:true});if(!one?.ok)throw Object.assign(new Error('Windows could not read this window.'),{notStarted:true});return one;}finally{await shot.cleanup();}},
           scroll:async(direction,amount)=>{checkPermission?.();return (await systemHost.call({action:'scroll',direction,amount,target,talbyPid:process.pid},{timeout:6000}))?.method;},
@@ -1897,7 +1898,7 @@ async function projectReview(intent,scope){
 }
 // The number overlay: a transparent, click-through window over the app in front. UI Automation gives
 // physical pixels; Electron places windows in DIPs, so each rectangle is converted per display.
-let numberOverlay=null,overlayEnd=null; // overlayEnd: why the numbers last went away, so “click 3” can say so (CAT-A312)
+let seekLooks=[];let numberOverlay=null,overlayEnd=null; // overlayEnd: why the numbers last went away, so “click 3” can say so (CAT-A312)
 function hideNumbers(reason,detail){if(!numberOverlay)return;if(typeof reason==='string')overlayEnd={reason,detail,at:Date.now()};else overlayEnd=null;clearTimeout(numberOverlay.timer);clearTimeout(numberOverlay.watch);const w=numberOverlay.win;numberOverlay=null;if(w&&!w.isDestroyed())w.destroy();}
 async function showNumbers(target,items,{highlight=false,guide=null,signal}={}){
   hideNumbers();
@@ -3354,8 +3355,8 @@ app.whenReady().then(async()=>{
             {const say=async text=>{try{await command(text);}catch(e){return String(e?.message||e)+(e?.code?' ['+e.code+']':'');}return currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';};
               await command('Open Notepad');await new Promise(r=>setTimeout(r,2000));
               // The number alone (CAT-A325): "Two." spoken while the numbers are shown clicks number 2; without numbers it stays a word.
-              {await say('Show numbers');const count=numberOverlay?.items.length||0,meant=asRequest('Two.'),done=await say(meant),after=asRequest('Two.');await say('Press escape');
-                assert('“Two”, said while the numbers are on the screen, clicks number 2 (CAT-A325) · '+count+' numbers · '+meant+' · '+done.slice(0,70),count>1&&meant==='click 2'&&/^Clicked 2/.test(done)&&!numberOverlay&&after!=='click 2');}
+              {await say('Show numbers');const count=numberOverlay?.items.length||0,names=(numberOverlay?.items||[]).map(x=>x.name+'/'+x.kind).join(', '),meant=asRequest('Two.'),done=await say(meant),after=asRequest('Two.');await say('Press escape');
+                assert('“Two”, said while the numbers are on the screen, clicks number 2 (CAT-A325) · '+count+' numbers · '+meant+' · '+done.slice(0,90)+' · '+names,count>1&&meant==='click 2'&&/^Clicked 2/.test(done)&&!numberOverlay&&after!=='click 2');}
               // Tick (CAT-A326): Notepad's own Find window has a “Match case” box. Ticking it twice must leave it ticked.
               {await say('Type tick test');await say('Press ctrl+f');await new Promise(r=>setTimeout(r,900));
                 const t0=Date.now(),on=await say('Tick match case'),ms=Date.now()-t0,again=await say('Tick match case'),off=await say('Untick match case'),typed=await say('Type budget in the find what box'),none=await say('Tick no such box'),closed=await say('Click cancel');
@@ -3375,9 +3376,9 @@ app.whenReady().then(async()=>{
               // Scroll until (CAT-A328): a long page in Notepad with the words far below the first screen.
               {const page=path.join(app.getPath('temp'),'talby-scroll-check.txt');fs.writeFileSync(page,Array.from({length:240},(_,i)=>i===130?'Pricing starts here':'Line of plain words number '+(i+1)).join('\r\n'));
                 require('node:child_process').spawn('notepad.exe',[page],{detached:true,stdio:'ignore'}).unref();await new Promise(r=>setTimeout(r,2500));await say('Switch to Notepad');await new Promise(r=>setTimeout(r,600));
-                const t0=Date.now(),found=await say('Scroll until you see pricing starts here'),ms=Date.now()-t0,marked=!!numberOverlay&&numberOverlay.items[0]?.name||'';
+                const t0=Date.now(),found=await say('Scroll until you see pricing starts here'),ms=Date.now()-t0,marked=!!numberOverlay&&numberOverlay.items[0]?.name||'',looks=seekLooks.map((x,i,a)=>(i?Number(x.slice(0,13))-Number(a[i-1].slice(0,13)):0)+'ms'+x.slice(13)).join(' ; ');
                 const t1=Date.now(),missing=await say('Scroll until you see purple elephants'),ms2=Date.now()-t1;
-                assert('“Scroll until you see …” stops at the words and marks them, or says it reached the end (CAT-A328) · '+ms+' ms · '+found.slice(0,80)+' · marked “'+marked+'” · '+ms2+' ms · '+missing.slice(0,90),/^Here’s “Pricing starts here”/i.test(found)&&/pricing/i.test(marked)&&/to the end and didn’t see/.test(missing));
+                assert('“Scroll until you see …” stops at the words and marks them, or says it reached the end (CAT-A328) · '+ms+' ms · '+found.slice(0,80)+' · marked “'+marked+'” · '+ms2+' ms · '+missing.slice(0,90)+' · looks: '+looks,/^Here’s “Pricing starts here”/i.test(found)&&/pricing/i.test(marked)&&/to the end and didn’t see/.test(missing));
                 try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}fs.rmSync(page,{force:true});}
               await command('Open Notepad');await new Promise(r=>setTimeout(r,2000));}
             // Confirm before send / delete (CAT-A279): “Click Send” is held until “Go ahead”.

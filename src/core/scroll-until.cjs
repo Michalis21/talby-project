@@ -22,8 +22,9 @@ async function scrollUntil(query,{way='down',front,read,scroll,page,same,talbyPi
   if(window.pid===talbyPid)throw Object.assign(new Error('Click into the page you want first, then say it by voice.'),{notStarted:true});
   const began=now();let last=null,still=0,byKeys=false,scrolls=0;
   for(let look=1;look<=LOOKS&&now()-began<LIMIT_MS;look++){
-    signal?.throwIfAborted();onLook(look);
+    signal?.throwIfAborted();
     let view=await read(window),hits=findWords(view.lines,query);
+    onLook(look,view);
     if(hits.length){
       // The page may still have been gliding: look once more, so the mark lands on the words.
       if(scrolls){await wait(220);const settled=await read(window),again=findWords(settled.lines,query);if(again.length){view=settled;hits=again;}}
