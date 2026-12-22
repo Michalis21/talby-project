@@ -24,7 +24,7 @@ function phoneCall(text,{timeZone}={}){
     return answer(asked&&number?`Call ${number}.`:number?`I can’t make phone calls. Call ${number} from a phone right now.`:'I can’t make phone calls. Call from a phone right now: 112 in Europe and many other countries, 999 in the UK, 911 in the US and Canada, 000 in Australia.');
   }
   const m=KNOWN.exec(s)||NAMED.exec(s);if(!m)return null;
-  const app=APPS[m[2]]||'WhatsApp',written=text.match(new RegExp(`(?<!\\p{L})${m[1].replace(/^(?:my|the) /,'').replace(/[-']/g,'.')}(?!\\p{L})`,'iu'))?.[0]||m[1];
+  const app=APPS[m[2]]||'WhatsApp',name=m[1].replace(/^(?:my|the) /,''),at=text.toLowerCase().indexOf(name),written=at<0?name:text.slice(at,at+name.length); // as it was said, capitals included
   const who=/^my /.test(m[1])?`your ${written}`:/^the /.test(m[1])?`the ${written}`:written;
   return answer(`I can’t ring ${KNOWN.test(s)?who:who.replace(/(^|[\s'-])\p{Ll}/gu,c=>c.toLocaleUpperCase())} myself. Say “Open ${app}” and you can call from there.`);
 }
