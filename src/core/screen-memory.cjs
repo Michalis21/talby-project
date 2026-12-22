@@ -16,7 +16,8 @@ const BLOCKED_APPS=/(?:1password|bitwarden|keepass|lastpass|dashlane|nordpass|pr
 const BLOCKED_TITLES=/(?:password|passcode|passphrase|incognito|inprivate|private (?:browsing|window)|\bbank|credit card|card number|paypal|wallet|seed phrase|recovery key|two.factor|2fa|one.time|\botp\b|sign.?in|log.?in|\bvpn\b|\btoken\b|\bsecret|medical|health record|tax return|\bssn\b)/i;
 function blocked(window){
   const app=String(window?.app||''),title=String(window?.title||'');
-  return BLOCKED_APPS.test(app)||BLOCKED_APPS.test(title)||BLOCKED_TITLES.test(title);
+  // Talby's own window is never read, but a page or document that only mentions Talby is ordinary text.
+  return BLOCKED_APPS.test(app)||/^\s*talby\s*$/i.test(title)||BLOCKED_APPS.test(title.replace(/talby/gi,''))||BLOCKED_TITLES.test(title);
 }
 
 // Cuts out lines that mention secrets and long digit runs (cards, accounts), and single odd "words" that look like keys.

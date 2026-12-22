@@ -9,6 +9,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Web.Script.Serialization;
 using System.Windows.Automation;
+using System.Windows.Automation.Text;
 using Microsoft.Win32;
 
 internal static class TalbyDesktopHost {
@@ -45,6 +46,7 @@ internal static class TalbyDesktopHost {
     [DllImport("user32.dll")] static extern bool GetCursorPos(out Point point);
     [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point point);
     [DllImport("user32.dll")] static extern bool SetCursorPos(int x,int y);
+    [DllImport("user32.dll")] static extern void keybd_event(byte key,byte scan,uint flags,UIntPtr extra);
     [DllImport("user32.dll")] static extern void mouse_event(uint flags,int dx,int dy,uint data,UIntPtr extra);
     [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr hwnd,uint flags);
     [DllImport("user32.dll")] static extern IntPtr MonitorFromPoint(Point point,uint flags);
@@ -60,8 +62,10 @@ internal static class TalbyDesktopHost {
     static MonitorInfo Monitor(IntPtr monitor){var result=new MonitorInfo { Size=Marshal.SizeOf(typeof(MonitorInfo)) };if(monitor==IntPtr.Zero||!GetMonitorInfo(monitor,ref result))throw new Failure("display","The display is unavailable.");return result;}
     static MonitorInfo ActiveDisplay(){Point point;if(!GetCursorPos(out point))throw new Failure("display","The active display could not be determined.");return Monitor(MonitorFromPoint(point,2));}
     static MonitorInfo NamedDisplay(string device){IntPtr found=IntPtr.Zero;EnumDisplayMonitors(IntPtr.Zero,IntPtr.Zero,delegate(IntPtr m,IntPtr h,ref Rect r,IntPtr d){if(Monitor(m).Device==device){found=m;return false;}return true;},IntPtr.Zero);return Monitor(found);}
-    static Dictionary<string,object> Describe(IntPtr hwnd){
-        if(!IsWindow(hwnd)||!IsWindowVisible(hwnd)||GetWindow(hwnd,4)!=IntPtr.Zero)throw new Failure("window","This window is no longer available.");
+    // A window that belongs to another one is a dialog ("Save changes?", Find, Open). It is never offered for connecting or arranging,
+    // but when it is in front it is exactly what "click Don't Save" means.
+    static Dictionary<string,object> Describe(IntPtr hwnd,bool front=false){
+        if(!IsWindow(hwnd)||!IsWindowVisible(hwnd)||!front&&GetWindow(hwnd,4)!=IntPtr.Zero)throw new Failure("window","This window is no longer available.");
         long style=GetWindowLongPtr(hwnd,-16).ToInt64(),extended=GetWindowLongPtr(hwnd,-20).ToInt64();if((style&0x00C00000L)==0||(extended&0x80)!=0)throw new Failure("window","Choose an ordinary application window.");
         int cloaked;if(DwmGetWindowAttribute(hwnd,14,out cloaked,4)==0&&cloaked!=0)throw new Failure("window","The window is on another desktop or is hidden.");
         var title=new StringBuilder(181);GetWindowText(hwnd,title,title.Capacity);if(title.Length==0)throw new Failure("window","The window has no available title.");
@@ -322,26 +326,91 @@ internal static class TalbyDesktopHost {
     // items, check boxes and list items whose visible name matches what was said. Several matches are
     // listed back instead of guessing; protected windows, sign-in screens and Talby itself are refused.
     static string Fold(string text){if(String.IsNullOrEmpty(text))return "";var d=text.Normalize(NormalizationForm.FormD);var b=new StringBuilder();foreach(char c in d){if(CharUnicodeInfo.GetUnicodeCategory(c)==UnicodeCategory.NonSpacingMark)continue;b.Append(Char.IsLetterOrDigit(c)?Char.ToLowerInvariant(c):' ');}return Regex.Replace(b.ToString(),"\\s+"," ").Trim();}
+    // Text boxes, dropdowns and classic menus answer to neither press nor tick: a box takes the cursor, a list opens.
+    // Status bars call their labels text boxes too; only one that can hold the cursor counts.
+    static Condition TextBoxCondition(){return new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit),new PropertyCondition(AutomationElement.IsKeyboardFocusableProperty,true));}
+    static Condition OpenableCondition(){return new OrCondition(new Condition[]{TextBoxCondition(),
+        new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.ComboBox),new PropertyCondition(AutomationElement.IsExpandCollapsePatternAvailableProperty,true)});}
+    static object Engage(AutomationElement element,Dictionary<string,object> described,string name,string kind,string part){
+        object pattern;string clicked=String.IsNullOrEmpty(name)?kind:name;
+        bool takesText=kind=="Edit"||kind=="ComboBox"&&element.TryGetCurrentPattern(ValuePattern.Pattern,out pattern)&&!((ValuePattern)pattern).Current.IsReadOnly;
+        if(part!="dropdown"&&(takesText||part=="field")){
+            if(!takesText&&kind!="ComboBox")throw new Failure("not_found","I couldn't find a text box called that in this window.");
+            SideEffectStarted=true;try{element.SetFocus();}catch(Exception error){throw new Failure("focus_"+error.GetType().Name.ToLowerInvariant(),"That box didn't take the cursor, so nothing was typed.",true);}bool ready=false;var clock=Stopwatch.StartNew();
+            // Proof before any typing: the cursor is in this box, or in the text part inside it.
+            do{try{var walker=TreeWalker.ControlViewWalker;var at=AutomationElement.FocusedElement;for(int i=0;i<4&&at!=null&&!ready;i++){ready=at.Equals(element);at=walker.GetParent(at);}}catch{}if(!ready)Thread.Sleep(15);}while(!ready&&clock.ElapsedMilliseconds<400);
+            if(part=="field"&&!ready)throw new Failure("not_focused","That box didn't take the cursor, so nothing was typed.",true);
+            return new {window=described,clicked=clicked,kind=kind,verified=ready,state=ready?"Ready for typing":"Not ready"};
+        }
+        if(!element.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out pattern))throw new Failure("unsupported","Talby can't open that control.");
+        var list=(ExpandCollapsePattern)pattern;var was=list.Current.ExpandCollapseState;bool open=was!=ExpandCollapseState.Expanded||part=="dropdown";
+        if(open&&was==ExpandCollapseState.Expanded)return new {window=described,clicked=clicked,kind=kind,verified=true,unchanged=true,state="Open"};
+        SideEffectStarted=true;
+        try{if(open)list.Expand();else list.Collapse();}
+        catch(Exception error){
+            // Some classic menus announce that they open but refuse to when asked. A click on their middle does what a person would do.
+            if(kind!="MenuItem"||!ClickMiddle(element))throw new Failure("open_"+error.GetType().Name.ToLowerInvariant(),"The app didn't open that. Check the window before trying again.",true);
+            return new {window=described,clicked=clicked,kind=kind,verified=false,state=open?"Open":"Closed"};
+        }
+        var now=was;try{now=list.Current.ExpandCollapseState;}catch{}
+        return new {window=described,clicked=clicked,kind=kind,verified=open?now==ExpandCollapseState.Expanded:now==ExpandCollapseState.Collapsed,state=open?"Open":"Closed"};
+    }
+    static bool ClickMiddle(AutomationElement element){
+        System.Windows.Rect r;try{r=element.Current.BoundingRectangle;}catch{return false;}
+        if(r.IsEmpty||r.Width<2||r.Height<2)return false;
+        var at=new Point{X=(int)(r.X+r.Width/2),Y=(int)(r.Y+r.Height/2)};
+        if(GetAncestor(WindowFromPoint(at),2)!=GetForegroundWindow())return false;
+        Point back;bool had=GetCursorPos(out back);if(!SetCursorPos(at.X,at.Y))return false;
+        mouse_event(0x0002,0,0,0,UIntPtr.Zero);mouse_event(0x0004,0,0,0,UIntPtr.Zero);Thread.Sleep(40);if(had)SetCursorPos(back.X,back.Y);return true;
+    }
+    // By name, or by the grey hint inside an unnamed box. Null when nothing fits.
+    static object EngageNamed(AutomationElement root,Dictionary<string,object> described,string wanted,int pick,string part){
+        Condition what=part=="field"?new OrCondition(TextBoxCondition(),new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.ComboBox)):OpenableCondition();
+        if(part=="dropdown")what=new PropertyCondition(AutomationElement.IsExpandCollapsePatternAvailableProperty,true);
+        var found=root.FindAll(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.IsEnabledProperty,true),new PropertyCondition(AutomationElement.IsOffscreenProperty,false),what));
+        var exact=new List<AutomationElement>();var partial=new List<AutomationElement>();int scanned=0;
+        foreach(AutomationElement e in found){if(++scanned>2000)break;string name;try{var c=e.Current;name=Fold(c.Name);if(name.Length==0)name=Fold(c.HelpText);
+                // The text part of a dropdown carries the same name as the dropdown around it: that is one box, not two.
+                if(c.ControlType==ControlType.Edit){var up=TreeWalker.ControlViewWalker.GetParent(e);if(up!=null&&up.Current.ControlType==ControlType.ComboBox)continue;}}catch{continue;}
+            if(name.Length==0||name.Length>120)continue;if(name==wanted)exact.Add(e);else if((" "+name+" ").Contains(" "+wanted+" "))partial.Add(e);}
+        var matches=exact.Count>0?exact:partial;if(matches.Count==0)return null;
+        if(matches.Count>1&&pick==0){var names=new List<object>();for(int i=0;i<matches.Count&&i<9;i++){var c=matches[i].Current;string label=c.ControlType.ProgrammaticName.Replace("ControlType.","");names.Add(new {name=String.IsNullOrEmpty(c.Name)?label:c.Name,kind=label});}return new {window=described,choices=names,total=matches.Count};}
+        if(pick>matches.Count)throw new Failure("request","There aren't that many matches.");
+        var chosen=matches[pick>0?pick-1:0];var info=chosen.Current;if(info.IsPassword)throw new Failure("password","Talby doesn't click in password fields.");
+        return Engage(chosen,described,info.Name,info.ControlType.ProgrammaticName.Replace("ControlType.",""),part);
+    }
     static AndCondition ClickableCondition(){return new AndCondition(new PropertyCondition(AutomationElement.IsEnabledProperty,true),new PropertyCondition(AutomationElement.IsOffscreenProperty,false),new OrCondition(new Condition[]{
-            new PropertyCondition(AutomationElement.IsInvokePatternAvailableProperty,true),new PropertyCondition(AutomationElement.IsTogglePatternAvailableProperty,true),new PropertyCondition(AutomationElement.IsSelectionItemPatternAvailableProperty,true)}));}
+            new PropertyCondition(AutomationElement.IsInvokePatternAvailableProperty,true),new PropertyCondition(AutomationElement.IsTogglePatternAvailableProperty,true),new PropertyCondition(AutomationElement.IsSelectionItemPatternAvailableProperty,true),OpenableCondition()}));}
+    // "Cancel", "OK" and "Save" close their own dialog, and Windows then reports the button as gone in the middle of the press.
+    // A dialog that has closed means the press worked; anything else is still a failure.
+    static void Press(InvokePattern button,IntPtr window){
+        SideEffectStarted=true;
+        try{button.Invoke();}
+        catch(Exception error){
+            var clock=Stopwatch.StartNew();
+            while(IsWindow(window)&&IsWindowVisible(window)){if(clock.ElapsedMilliseconds>400)throw new Failure("press_"+error.GetType().Name.ToLowerInvariant(),"The app didn't confirm that press. Check the window before trying again.",true);Thread.Sleep(20);}
+        }
+    }
     // "Show numbers": every clickable control in the app in front, with its place on screen (physical pixels).
     static object ClickRef(Dictionary<string,object> request){
         string key=Str(request,"ref",200);if(!Regex.IsMatch(key,"^-?[0-9]{1,10}(\\.-?[0-9]{1,10}){0,15}$"))throw new Failure("request","Invalid control.");
         string handle=Str(request,"handle",16);if(!Regex.IsMatch(handle,"^[0-9A-Fa-f]{1,16}$"))throw new Failure("request","Invalid window.");
         IntPtr window=GetForegroundWindow();if(window.ToInt64().ToString("X",CultureInfo.InvariantCulture)!=handle.ToUpperInvariant())throw new Failure("focus_changed","A different window is in front now. Say “show numbers” again.");
-        var described=Describe(window);string[] parts=key.Split('.');var id=new int[parts.Length];for(int i=0;i<parts.Length;i++)id[i]=Int32.Parse(parts[i],NumberStyles.AllowLeadingSign,CultureInfo.InvariantCulture);
+        var described=Describe(window,true);string[] parts=key.Split('.');var id=new int[parts.Length];for(int i=0;i<parts.Length;i++)id[i]=Int32.Parse(parts[i],NumberStyles.AllowLeadingSign,CultureInfo.InvariantCulture);
         var root=AutomationElement.FromHandle(window);var element=root==null?null:root.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.RuntimeIdProperty,id));
         if(element==null)throw new Failure("stale","That control has gone. Say “show numbers” again.");
         var info=element.Current;if(!info.IsEnabled)throw new Failure("disabled","That control is turned off right now, so nothing was clicked.");if(info.IsPassword)throw new Failure("password","Talby doesn't click in password fields.");
         string kind=info.ControlType.ProgrammaticName.Replace("ControlType.","");object pattern;
-        if(element.TryGetCurrentPattern(InvokePattern.Pattern,out pattern)){SideEffectStarted=true;((InvokePattern)pattern).Invoke();return new {window=described,clicked=String.IsNullOrEmpty(info.Name)?kind:info.Name,kind=kind,verified=false};}
+        // Read the name first: Windows looks it up on every use, and a button that closed its own dialog has none left.
+        string pressed=info.Name;
+        if(element.TryGetCurrentPattern(InvokePattern.Pattern,out pattern)){Press((InvokePattern)pattern,window);return new {window=described,clicked=String.IsNullOrEmpty(pressed)?kind:pressed,kind=kind,verified=false};}
         if(element.TryGetCurrentPattern(TogglePattern.Pattern,out pattern)){var t=(TogglePattern)pattern;var before=t.Current.ToggleState;SideEffectStarted=true;t.Toggle();var after=t.Current.ToggleState;return new {window=described,clicked=String.IsNullOrEmpty(info.Name)?kind:info.Name,kind=kind,verified=after!=before,state=after==ToggleState.On?"On":after==ToggleState.Off?"Off":"Mixed"};}
         if(element.TryGetCurrentPattern(SelectionItemPattern.Pattern,out pattern)){var item=(SelectionItemPattern)pattern;SideEffectStarted=true;item.Select();return new {window=described,clicked=String.IsNullOrEmpty(info.Name)?kind:info.Name,kind=kind,verified=item.Current.IsSelected,state="Selected"};}
-        throw new Failure("unsupported","Talby can't click that control.");
+        return Engage(element,described,pressed,kind,null);
     }
     static object ListFront(Dictionary<string,object> request){
         int talby=0;object rawTalby;if(request.TryGetValue("talbyPid",out rawTalby)&&rawTalby is int)talby=(int)rawTalby;
-        IntPtr window=GetForegroundWindow();var described=Describe(window);
+        IntPtr window=GetForegroundWindow();var described=Describe(window,true);
         if((int)described["pid"]==talby)throw new Failure("talby","Click into the app you want first, then say “show numbers”.");
         var root=AutomationElement.FromHandle(window);if(root==null)throw new Failure("unreadable","Windows did not share this window's contents.");
         var items=new List<object>();int scanned=0;
@@ -363,7 +432,7 @@ internal static class TalbyDesktopHost {
         if(request.TryGetValue("x",out rx)&&request.TryGetValue("y",out ry)){if(!(rx is int)||!(ry is int))throw new Failure("request","Invalid point.");at=new Point{X=(int)rx,Y=(int)ry};}
         else if(!GetCursorPos(out at))throw new Failure("pointer","Windows did not report the mouse position.");
         IntPtr top=GetAncestor(WindowFromPoint(at),2);if(top==IntPtr.Zero)throw new Failure("unreadable","There's no window under the mouse.");
-        var described=Describe(top);
+        var described=Describe(top,true);
         AutomationElement e=null;try{e=AutomationElement.FromPoint(new System.Windows.Point(at.X,at.Y));}catch{}
         if(e==null)throw new Failure("unreadable","Windows did not share what's under the mouse.");
         string name="",kind="",value="",help="",parent="";
@@ -378,7 +447,7 @@ internal static class TalbyDesktopHost {
     static object ContextFront(Dictionary<string,object> request){
         string handle=Str(request,"handle",16);if(!Regex.IsMatch(handle,"^[0-9A-Fa-f]{1,16}$"))throw new Failure("request","Invalid window.");
         IntPtr window=GetForegroundWindow();if(window.ToInt64().ToString("X",CultureInfo.InvariantCulture)!=handle.ToUpperInvariant())throw new Failure("focus_changed","A different window is in front now.");
-        var described=Describe(window);
+        var described=Describe(window,true);
         var root=AutomationElement.FromHandle(window);if(root==null)throw new Failure("unreadable","Windows did not share this window's contents.");
         var texts=new List<string>();var seen=new HashSet<string>();int scanned=0;var clock=System.Diagnostics.Stopwatch.StartNew();
         Action<string> add=t=>{if(String.IsNullOrWhiteSpace(t))return;t=t.Trim();if(t.Length>160)t=t.Substring(0,160);if(seen.Add(t))texts.Add(t);};
@@ -390,46 +459,243 @@ internal static class TalbyDesktopHost {
         }
         return new {window=described,texts=texts};
     }
+    // "Scroll until you see pricing" where the app shares its text: the words are looked up from the part on screen onward and brought into view,
+    // without reading a single picture. Nothing is selected or typed. Only the matching words leave this process.
+    static TextPattern MainText(IntPtr window,out bool whole){
+        whole=false;
+        object pattern;var focused=AutomationElement.FocusedElement;
+        for(int i=0;i<12&&focused!=null;i++){
+            var c=focused.Current;if(c.IsPassword)throw new Failure("password","Talby doesn't read password fields.");
+            // A one-line box, such as a search bar, is not the page.
+            if((c.ControlType==ControlType.Document||c.ControlType==ControlType.Edit&&c.BoundingRectangle.Height>120)&&focused.TryGetCurrentPattern(TextPattern.Pattern,out pattern)&&GetAncestor(new IntPtr(OwnerHandle(focused)),2)==window){whole=c.ControlType==ControlType.Edit||c.ClassName=="Edit"||(c.ClassName??"").StartsWith("RichEdit",StringComparison.OrdinalIgnoreCase);return (TextPattern)pattern;}
+            if(c.NativeWindowHandle!=0&&new IntPtr(c.NativeWindowHandle)==window)break;focused=TreeWalker.ControlViewWalker.GetParent(focused);
+        }
+        return null;
+    }
+    static int OwnerHandle(AutomationElement e){for(int i=0;i<20&&e!=null;i++){int h=e.Current.NativeWindowHandle;if(h!=0)return h;e=TreeWalker.ControlViewWalker.GetParent(e);}return 0;}
+    static object SeekText(Dictionary<string,object> request){
+        string query=Str(request,"query",80);bool up=request.ContainsKey("up");IntPtr window=GetForegroundWindow();var described=Describe(window,true);
+        int talby=0;object rawTalby;if(request.TryGetValue("talbyPid",out rawTalby)&&rawTalby is int)talby=(int)rawTalby;
+        if((int)described["pid"]==talby)throw new Failure("talby","Click into the page you want first, then say it by voice.");
+        try{
+            bool whole;var text=MainText(window,out whole);if(text==null)return new {window=described,state="unsupported"};
+            var visible=text.GetVisibleRanges();if(visible.Length==0)return new {window=described,state="unsupported"};
+            // From the top of what is on screen when looking down, and from its bottom when looking up: words already in view count.
+            var area=text.DocumentRange.Clone();
+            if(up)area.MoveEndpointByRange(TextPatternRangeEndpoint.End,visible[visible.Length-1],TextPatternRangeEndpoint.End);
+            else area.MoveEndpointByRange(TextPatternRangeEndpoint.Start,visible[0],TextPatternRangeEndpoint.Start);
+            for(int tries=0;tries<50;tries++){
+                var hit=area.FindText(query,up,true);if(hit==null)return new {window=described,state="absent",whole=whole};
+                if(InWord(Beside(hit,true))||InWord(Beside(hit,false))){
+                    // Part of a longer word ("art" in "start"): look on from there.
+                    if(up)area.MoveEndpointByRange(TextPatternRangeEndpoint.End,hit,TextPatternRangeEndpoint.Start);else area.MoveEndpointByRange(TextPatternRangeEndpoint.Start,hit,TextPatternRangeEndpoint.End);
+                    continue;
+                }
+                var frame=Frame(window);Func<System.Windows.Rect[]> shown=()=>{var list=new List<System.Windows.Rect>();foreach(var r in hit.GetBoundingRectangles())if(r.Width>1&&r.Height>1&&r.Top>=frame.Top&&r.Bottom<=frame.Bottom&&r.Left>=frame.Left&&r.Left<frame.Right)list.Add(r);return list.ToArray();};
+                var before=shown();bool moved=before.Length==0;
+                if(moved){SideEffectStarted=true;hit.ScrollIntoView(!up);var clock=Stopwatch.StartNew();do{Thread.Sleep(20);before=shown();}while(before.Length==0&&clock.ElapsedMilliseconds<400);}
+                if(GetForegroundWindow()!=window)throw new Failure("changed","A different window came to the front.");
+                if(before.Length==0)return new {window=described,state="moved"};
+                var box=before[0];return new {window=Describe(window,true),state="found",moved=moved,name=Clip(hit.GetText(120),100),bounds=new Dictionary<string,object>{{"x",(int)box.Left},{"y",(int)box.Top},{"width",(int)Math.Ceiling(box.Width)},{"height",(int)Math.Ceiling(box.Height)}}};
+            }
+            return new {window=described,state="unsupported"};
+        }catch(Failure){throw;}catch{return new {window=described,state="unsupported"};}
+    }
+    static List<TextPatternRange> WholeHits(TextPatternRange within,string words){
+        var hits=new List<TextPatternRange>();var rest=within.Clone();
+        for(int i=0;i<200&&hits.Count<60;i++){
+            var hit=rest.FindText(words,false,true);if(hit==null)break;
+            if(!InWord(Beside(hit,true))&&!InWord(Beside(hit,false)))hits.Add(hit);
+            rest.MoveEndpointByRange(TextPatternRangeEndpoint.Start,hit,TextPatternRangeEndpoint.End);
+        }
+        return hits;
+    }
+    // Selects words that are on the screen in the text box you are in, through the app itself: no picture, no mouse. With "nth" it takes that one;
+    // without it, words that appear more than once are only counted. The selection is read back from the app, like a selection made by mouse.
+    static object SelectText(Dictionary<string,object> request){
+        string query=Str(request,"query",80),handle=Str(request,"handle",20);object rawUntil;string until=request.TryGetValue("until",out rawUntil)?Str(request,"until",80):null;
+        int nth=-1;object rawNth;if(request.TryGetValue("nth",out rawNth)){if(!(rawNth is int)||(int)rawNth<0||(int)rawNth>59)throw new Failure("request","Invalid choice.");nth=(int)rawNth;}
+        IntPtr window=GetForegroundWindow();var described=Describe(window,true);
+        if(!String.Equals((string)described["handle"],handle,StringComparison.OrdinalIgnoreCase))throw new Failure("changed","A different window came to the front, so nothing was selected.");
+        try{
+            bool whole;var text=MainText(window,out whole);var visible=text==null?null:text.GetVisibleRanges();
+            if(visible==null||visible.Length==0)return new {window=described,state="unsupported"};
+            var area=visible[0].Clone();area.MoveEndpointByRange(TextPatternRangeEndpoint.End,visible[visible.Length-1],TextPatternRangeEndpoint.End);
+            var hits=WholeHits(area,query);if(hits.Count==0)return new {window=described,state="absent"};
+            TextPatternRange pick=null;
+            if(until!=null){
+                // "whole" takes everything from the first of the one to the last of the other: lines just put there, where a word can stand twice.
+                object rawWhole;bool all=request.TryGetValue("whole",out rawWhole)&&rawWhole is bool&&(bool)rawWhole;var ends=WholeHits(area,until);
+                if(all){ends.Reverse();hits.RemoveRange(1,hits.Count-1);}
+                foreach(var end in ends){
+                    foreach(var start in hits)if(start.CompareEndpoints(TextPatternRangeEndpoint.End,end,TextPatternRangeEndpoint.Start)<=0)pick=start;
+                    if(pick!=null){pick=pick.Clone();pick.MoveEndpointByRange(TextPatternRangeEndpoint.End,end,TextPatternRangeEndpoint.End);break;}
+                }
+                if(pick==null)return new {window=described,state="absent"};
+            }else{
+                if(nth<0&&hits.Count>1)return new {window=described,state="several",count=hits.Count};
+                if(nth>=hits.Count)return new {window=described,state="absent"};
+                pick=hits[Math.Max(0,nth)];
+            }
+            SideEffectStarted=true;pick.Select();Thread.Sleep(20);
+            var now=text.GetSelection();string selected=now.Length==1?now[0].GetText(4000):"",before="",after="";object editable=null;
+            if(selected.Length>0)Around(now[0],out editable,out before,out after);
+            return new {window=described,state="selected",count=hits.Count,clicked=true,selected=selected,editable=editable,before=before,after=after};
+        }catch(Failure){throw;}catch{if(SideEffectStarted)throw;return new {window=described,state="unsupported"};}
+    }
     static object ClickFront(Dictionary<string,object> request){
         if(request.ContainsKey("ref"))return ClickRef(request);
         string wanted=Fold(Str(request,"name",80));if(wanted.Length==0)throw new Failure("request","Say the name of the button to click.");
         int pick=0;object rawPick;if(request.TryGetValue("pick",out rawPick)){if(!(rawPick is int)||(int)rawPick<1||(int)rawPick>9)throw new Failure("request","Choose 1 to 9.");pick=(int)rawPick;}
+        // "Tick" and "untick" name the state to end in, so a box that is already there is left alone.
+        string want=null;object rawWant;if(request.TryGetValue("want",out rawWant)){want=rawWant as string;if(want!="on"&&want!="off")throw new Failure("request","Choose on or off.");}
+        bool anyBox=want!=null&&wanted=="checkbox";
         int talby=0;object rawTalby;if(request.TryGetValue("talbyPid",out rawTalby)&&rawTalby is int)talby=(int)rawTalby;
-        IntPtr window=GetForegroundWindow();var described=Describe(window);
+        IntPtr window=GetForegroundWindow();var described=Describe(window,true);
         if((int)described["pid"]==talby)throw new Failure("talby","Click into the app you want first, then say it by voice.");
         var root=AutomationElement.FromHandle(window);if(root==null)throw new Failure("unreadable","Windows did not share this window's contents.");
-        var clickable=new OrCondition(new Condition[]{
+        string part=null;object rawPart;if(request.TryGetValue("part",out rawPart)){part=rawPart as string;if(part!="field"&&part!="dropdown")throw new Failure("request","Choose a text box or a dropdown.");}
+        if(part!=null){var box=EngageNamed(root,described,wanted,pick,part);if(box==null)throw new Failure("not_found",part=="field"?"I couldn't find a text box called that in this window.":"I couldn't find a dropdown called that in this window.");return box;}
+        Condition clickable=want!=null?(Condition)new PropertyCondition(AutomationElement.IsTogglePatternAvailableProperty,true):new OrCondition(new Condition[]{
             new PropertyCondition(AutomationElement.IsInvokePatternAvailableProperty,true),
             new PropertyCondition(AutomationElement.IsTogglePatternAvailableProperty,true),
             new PropertyCondition(AutomationElement.IsSelectionItemPatternAvailableProperty,true)});
         var found=root.FindAll(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.IsEnabledProperty,true),new PropertyCondition(AutomationElement.IsOffscreenProperty,false),clickable));
         var exact=new List<AutomationElement>();var partial=new List<AutomationElement>();int scanned=0;
-        foreach(AutomationElement e in found){if(++scanned>2000)break;string name;try{name=Fold(e.Current.Name);}catch{continue;}if(name.Length==0||name.Length>120)continue;
+        foreach(AutomationElement e in found){if(++scanned>2000)break;string name;try{name=Fold(e.Current.Name);if(anyBox){if(e.Current.ControlType==ControlType.CheckBox)exact.Add(e);continue;}}catch{continue;}if(name.Length==0||name.Length>120)continue;
             if(name==wanted)exact.Add(e);else if((" "+name+" ").Contains(" "+wanted+" "))partial.Add(e);}
         var matches=exact.Count>0?exact:partial;
-        if(matches.Count==0)throw new Failure("not_found","I couldn't find a button called that in this window.");
-        if(matches.Count>1&&pick==0){var names=new List<object>();for(int i=0;i<matches.Count&&i<9;i++){var c=matches[i].Current;names.Add(new {name=c.Name,kind=c.ControlType.ProgrammaticName.Replace("ControlType.","")});}return new {window=described,choices=names,total=matches.Count};}
+        if(matches.Count==0&&want==null){var other=EngageNamed(root,described,wanted,pick,null);if(other!=null)return other;}
+        if(matches.Count==0)throw new Failure("not_found",want!=null?"I couldn't find a box or switch called that in this window.":"I couldn't find a button called that in this window.");
+        if(matches.Count>1&&pick==0){var names=new List<object>();for(int i=0;i<matches.Count&&i<9;i++){var c=matches[i].Current;string label=c.ControlType.ProgrammaticName.Replace("ControlType.","");names.Add(new {name=want!=null&&String.IsNullOrEmpty(c.Name)?label:c.Name,kind=label});}return new {window=described,choices=names,total=matches.Count};}
         if(pick>matches.Count)throw new Failure("request","There aren't that many matches.");
         var element=matches[pick>0?pick-1:0];var info=element.Current;object pattern;
         if(info.IsPassword)throw new Failure("password","Talby doesn't click in password fields.");
         string kind=info.ControlType.ProgrammaticName.Replace("ControlType.","");
-        if(element.TryGetCurrentPattern(InvokePattern.Pattern,out pattern)){SideEffectStarted=true;((InvokePattern)pattern).Invoke();return new {window=described,clicked=info.Name,kind=kind,verified=false};}
+        if(want!=null){
+            if(!element.TryGetCurrentPattern(TogglePattern.Pattern,out pattern))throw new Failure("unsupported","That control can't be switched on or off.");
+            var box=(TogglePattern)pattern;var goal=want=="on"?ToggleState.On:ToggleState.Off;var state=box.Current.ToggleState;bool already=state==goal;
+            // A box with a third, half-ticked state may need a second press; it is pressed again only after it has visibly moved.
+            for(int press=0;press<2&&state!=goal;press++){
+                var was=state;SideEffectStarted=true;box.Toggle();var clock=Stopwatch.StartNew();
+                do{state=box.Current.ToggleState;if(state!=was)break;Thread.Sleep(15);}while(clock.ElapsedMilliseconds<400);
+                if(state==was)break;
+            }
+            return new {window=described,clicked=String.IsNullOrEmpty(info.Name)?kind:info.Name,kind=kind,verified=state==goal,unchanged=already,state=state==ToggleState.On?"On":state==ToggleState.Off?"Off":"Mixed"};
+        }
+        // Read the name first: Windows looks it up on every use, and a button that closed its own dialog has none left.
+        string pressed=info.Name;
+        if(element.TryGetCurrentPattern(InvokePattern.Pattern,out pattern)){Press((InvokePattern)pattern,window);return new {window=described,clicked=pressed,kind=kind,verified=false};}
         if(element.TryGetCurrentPattern(TogglePattern.Pattern,out pattern)){var t=(TogglePattern)pattern;var before=t.Current.ToggleState;SideEffectStarted=true;t.Toggle();var after=t.Current.ToggleState;return new {window=described,clicked=info.Name,kind=kind,verified=after!=before,state=after==ToggleState.On?"On":after==ToggleState.Off?"Off":"Mixed"};}
         if(element.TryGetCurrentPattern(SelectionItemPattern.Pattern,out pattern)){var item=(SelectionItemPattern)pattern;SideEffectStarted=true;item.Select();return new {window=described,clicked=info.Name,kind=kind,verified=item.Current.IsSelected,state="Selected"};}
         throw new Failure("unsupported","Talby can't click that control.");
     }
 
+    // Text ends must be plain text: a Shift-click on a link opens a new window, and a password is never touched.
+    static void PlainText(Point at,IntPtr window){
+        if(GetAncestor(WindowFromPoint(at),2)!=window)throw new Failure("covered","Something is covering that text, so nothing was selected.");
+        try{var walker=TreeWalker.ControlViewWalker;var e=AutomationElement.FromPoint(new System.Windows.Point(at.X,at.Y));
+            for(int i=0;i<4&&e!=null;i++){var c=e.Current;var k=c.ControlType;
+                if(c.IsPassword)throw new Failure("password","Talby doesn't click in password fields.");
+                if(k==ControlType.Button||k==ControlType.SplitButton||k==ControlType.Hyperlink||k==ControlType.MenuItem||k==ControlType.TabItem||k==ControlType.CheckBox||k==ControlType.RadioButton)throw new Failure("unsupported","That text starts or ends on a link or button, and clicking there would open it, so nothing was selected.");
+                if(k==ControlType.Edit||k==ControlType.Document||k==ControlType.Window)break;e=walker.GetParent(e);}
+        }catch(Failure){throw;}catch{}
+    }
+    static void LeftClick(){mouse_event(0x0002,0,0,0,UIntPtr.Zero);mouse_event(0x0004,0,0,0,UIntPtr.Zero);}
+    // Before any edit: can this text be changed, and what stands right beside it?
+    static void Around(TextPatternRange range,out object editable,out string before,out string after){
+        editable=null;before="";after="";
+        try{var fixedText=range.GetAttributeValue(TextPattern.IsReadOnlyAttribute);if(fixedText is bool)editable=!(bool)fixedText;before=Beside(range,true);after=Beside(range,false);}catch{editable=null;}
+    }
+    static string Beside(TextPatternRange range,bool start){
+        var one=range.Clone();var side=start?TextPatternRangeEndpoint.Start:TextPatternRangeEndpoint.End;var other=start?TextPatternRangeEndpoint.End:TextPatternRangeEndpoint.Start;
+        one.MoveEndpointByRange(other,range,side);return one.MoveEndpointByUnit(side,TextUnit.Character,start?-1:1)==0?"":one.GetText(2);
+    }
+    static bool InWord(string text){return text.Length>0&&Char.IsLetterOrDigit(text[0]);}
+    static bool WholeWords(TextPatternRange range,bool trim){
+        bool moved=false;string text=range.GetText(4000);
+        if(trim&&text.Length<4000){
+            int lead=0,tail=0;while(lead<text.Length&&!Char.IsLetterOrDigit(text[lead]))lead++;while(tail<text.Length-lead&&!Char.IsLetterOrDigit(text[text.Length-1-tail]))tail++;
+            if(lead<text.Length){if(lead>0){range.MoveEndpointByUnit(TextPatternRangeEndpoint.Start,TextUnit.Character,lead);moved=true;}if(tail>0){range.MoveEndpointByUnit(TextPatternRangeEndpoint.End,TextUnit.Character,-tail);moved=true;}}
+        }
+        foreach(bool start in new[]{true,false})for(int i=0;i<40;i++){
+            text=range.GetText(4000);if(text.Length==0||text.Length>=4000||!InWord(start?text:text.Substring(text.Length-1))||!InWord(Beside(range,start)))break;
+            if(range.MoveEndpointByUnit(start?TextPatternRangeEndpoint.Start:TextPatternRangeEndpoint.End,TextUnit.Character,start?-1:1)==0)break;moved=true;
+        }
+        return moved;
+    }
+    static object SelectBetween(Dictionary<string,object> request,Point from,IntPtr window,object described){
+        object rx,ry;if(!request.TryGetValue("toX",out rx)||!request.TryGetValue("toY",out ry)||!(rx is int)||!(ry is int))throw new Failure("request","Invalid point.");
+        var to=new Point{X=(int)rx,Y=(int)ry};PlainText(from,window);PlainText(to,window);
+        Point back;bool had=GetCursorPos(out back);
+        if(!SetCursorPos(from.X,from.Y))throw new Failure("pointer","Windows did not move the pointer.");
+        SideEffectStarted=true;LeftClick();Thread.Sleep(40);
+        // The first click may have brought something up; the second is only made if the same window is still there.
+        bool same=GetForegroundWindow()==window&&GetAncestor(WindowFromPoint(to),2)==window;
+        if(same){SetCursorPos(to.X,to.Y);keybd_event(0x10,0,0,UIntPtr.Zero);try{LeftClick();Thread.Sleep(30);}finally{keybd_event(0x10,0,0x0002,UIntPtr.Zero);}}
+        Thread.Sleep(30);if(had)SetCursorPos(back.X,back.Y);
+        if(!same)throw new Failure("changed","A different window came to the front, so nothing was selected.");
+        string selected=null,before="",after="";object editable=null;
+        try{object pattern;var focused=AutomationElement.FocusedElement;
+            if(focused!=null&&focused.TryGetCurrentPattern(TextPattern.Pattern,out pattern)){var ranges=((TextPattern)pattern).GetSelection();
+                // The picture is a pixel or two off at times: a word cut at either end is completed, and with "trim" punctuation around the words is left out.
+                object rawTrim;bool trim=request.TryGetValue("trim",out rawTrim)&&rawTrim is bool&&(bool)rawTrim;
+                if(ranges.Length==1&&ranges[0].GetText(1).Length>0)try{if(WholeWords(ranges[0],trim)){ranges[0].Select();Thread.Sleep(20);ranges=((TextPattern)pattern).GetSelection();}}catch{ranges=((TextPattern)pattern).GetSelection();}
+                selected="";foreach(var range in ranges)selected+=range.GetText(4000);if(selected.Length>4000)selected=selected.Substring(0,4000);
+                if(ranges.Length==1&&selected.Length>0)Around(ranges[0],out editable,out before,out after);
+            }
+        }catch{selected=null;editable=null;}
+        return new {window=described,clicked=true,selected=selected,editable=editable,before=before,after=after};
+    }
+
     // "Click Archive" found by reading the window's pixels (UI Automation had no such name). Clicks only
     // if the same window is still in front, nothing covers the spot, and it is not a password field.
+    // The paragraph at a spot, as the app itself has it, and the place in it: exact where a picture could mistake one letter for another.
+    // Nothing is selected or moved. An app that shares only the name of what is there gives that, with no place in it.
+    static object TextAt(Point at,IntPtr window,object described){
+        try{
+            var spot=new System.Windows.Point(at.X,at.Y);var walker=TreeWalker.ControlViewWalker;var e=AutomationElement.FromPoint(spot);string name="";object pattern;
+            for(int i=0;i<12&&e!=null;i++){
+                var c=e.Current;if(c.IsPassword)throw new Failure("password","Talby doesn't read password fields.");
+                if(i==0&&(c.ControlType==ControlType.Text||c.ControlType==ControlType.Hyperlink||c.ControlType==ControlType.ListItem||c.ControlType==ControlType.DataItem))name=c.Name??"";
+                if(e.TryGetCurrentPattern(TextPattern.Pattern,out pattern)){
+                    var place=((TextPattern)pattern).RangeFromPoint(spot);var word=place.Clone();word.ExpandToEnclosingUnit(TextUnit.Word);
+                    var block=place.Clone();block.ExpandToEnclosingUnit(TextUnit.Paragraph);string text=block.GetText(4000);
+                    var before=block.Clone();before.MoveEndpointByRange(TextPatternRangeEndpoint.End,place,TextPatternRangeEndpoint.Start);
+                    // Beside the words, not on them: the nearest text is not what the mouse points at.
+                    foreach(var r in word.GetBoundingRectangles()){
+                        var near=r;near.Inflate(r.Height*.6,r.Height*.4);
+                        if(!r.IsEmpty&&near.Contains(spot)&&text.Trim().Length>0&&text.Length<4000)
+                            return new {window=described,clicked=false,text=text,at=Math.Min(text.Length,before.GetText(4000).Length),box=new {x=(int)r.X,y=(int)r.Y,width=Math.Max(1,(int)r.Width),height=Math.Max(1,(int)r.Height)}};
+                    }
+                    break;
+                }
+                if(c.NativeWindowHandle!=0&&new IntPtr(c.NativeWindowHandle)==window)break;e=walker.GetParent(e);
+            }
+            if(name.Trim().Length>0&&name.Length<4000)return new {window=described,clicked=false,text=name,at=-1};
+        }catch(Failure){throw;}catch{}
+        return new {window=described,clicked=false};
+    }
     static object ClickPoint(Dictionary<string,object> request){
         object rx,ry;if(!request.TryGetValue("x",out rx)||!request.TryGetValue("y",out ry)||!(rx is int)||!(ry is int))throw new Failure("request","Invalid point.");
         var at=new Point{X=(int)rx,Y=(int)ry};string handle=Str(request,"handle",20);
         int talby=0;object rawTalby;if(request.TryGetValue("talbyPid",out rawTalby)&&rawTalby is int)talby=(int)rawTalby;
-        IntPtr window=GetForegroundWindow();var described=Describe(window);
+        IntPtr window=GetForegroundWindow();var described=Describe(window,true);
         if((int)described["pid"]==talby)throw new Failure("talby","Click into the app you want first, then say it by voice.");
         if(!String.Equals((string)described["handle"],handle,StringComparison.OrdinalIgnoreCase))throw new Failure("changed","A different window came to the front, so nothing was clicked.");
         if(GetAncestor(WindowFromPoint(at),2)!=window)throw new Failure("covered","Something is covering that spot, so nothing was clicked.");
         try{var e=AutomationElement.FromPoint(new System.Windows.Point(at.X,at.Y));if(e!=null&&e.Current.IsPassword)throw new Failure("password","Talby doesn't click in password fields.");}catch(Failure){throw;}catch{}
+        // "look" says what stands at the spot and presses nothing: the button around the words, when there is one.
+        object rawLook;if(request.TryGetValue("look",out rawLook)&&rawLook is bool&&(bool)rawLook){
+            object rawText;if(request.TryGetValue("text",out rawText)&&rawText is bool&&(bool)rawText)return TextAt(at,window,described);
+            string name="",kind="";
+            try{var walker=TreeWalker.ControlViewWalker;var e=AutomationElement.FromPoint(new System.Windows.Point(at.X,at.Y));
+                for(int i=0;i<4&&e!=null;i++){var c=e.Current;string k=c.ControlType.ProgrammaticName.Replace("ControlType.","");bool pressable=k=="Button"||k=="SplitButton"||k=="Hyperlink"||k=="MenuItem";
+                    if(i==0||pressable){name=Clip(c.Name,80);kind=k;}if(pressable)break;e=walker.GetParent(e);}
+            }catch{}
+            return new {window=described,clicked=false,name=name,kind=kind};
+        }
+        object rawSelect;if(request.TryGetValue("how",out rawSelect)&&(rawSelect as string)=="select")return SelectBetween(request,at,window,described);
         Point back;bool had=GetCursorPos(out back);
         if(!SetCursorPos(at.X,at.Y))throw new Failure("pointer","Windows did not move the pointer.");
         SideEffectStarted=true;
@@ -445,13 +711,15 @@ internal static class TalbyDesktopHost {
         if(action=="probe-app")return ProbeApp(request);
         if(action=="locate-app")return LocateApp(request);
         if(action=="launch-package")return LaunchPackage(request);
-        if(action=="version")return new { protocol=1,platform="windows-x64",capabilities=new[]{"windows","geometry","focus","position","app-registration","app-launch","read","controls","click-front","click-point","list-front","context-front"} };
+        if(action=="version")return new { protocol=1,platform="windows-x64",capabilities=new[]{"windows","geometry","focus","position","app-registration","app-launch","read","controls","click-front","click-point","list-front","context-front","seek-text","select-text"} };
         if(action=="display"){var display=ActiveDisplay();return new { device=display.Device,workArea=Bounds(display.Work) };}
-        if(action=="foreground")return new { window=Describe(GetForegroundWindow()) };
+        if(action=="foreground")return new { window=Describe(GetForegroundWindow(),true) };
         if(action=="click-front")return ClickFront(request);
         if(action=="click-point")return ClickPoint(request);
         if(action=="list-front")return ListFront(request);
         if(action=="context-front")return ContextFront(request);
+        if(action=="seek-text")return SeekText(request);
+        if(action=="select-text")return SelectText(request);
         if(action=="point")return PointElement(request);
         if(action=="check"){
             object supplied;if(!request.TryGetValue("windows",out supplied))throw new Failure("request","Choose connected windows to check.");var entries=supplied as object[];if(entries==null||entries.Length>12)throw new Failure("request","Too many connected windows.");var results=new List<object>();

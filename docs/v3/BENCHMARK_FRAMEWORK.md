@@ -51,5 +51,5 @@ Fixed this round: "Open Word and Excel side by side" used to be refused as an in
 ## 5. What would make this a real head-to-head
 
 1. A Mac with macOS 26 and a ChatGPT Pro 100 plan for one week, run the same 36 tasks on both, screen-record, count interventions and time with a stopwatch from the end of speech to the visible result.
-2. Or wait for Skydive on Windows and run both on Mike's PC (A-8).
+2. Skydive is on Windows since 18 Dec 2026: with an eligible ChatGPT plan, run both on Mike's PC (A-8). In the EEA that means a Business seat (free trial on Standard seats until 2 Jan 2027).
 Until then, public claims use only the Talby column and OpenAI's own published Skydive facts (price, platforms, regions, limits).
