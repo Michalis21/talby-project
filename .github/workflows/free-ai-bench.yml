@@ -1,9 +1,9 @@
 name: Free AI benchmark
-# Real free models, made-up screens, no key. Run by hand, or when the benchmark itself changes.
+# Real free models, made-up screens, no key. A change here probes the limits; the full benchmark is run by hand.
 on:
   workflow_dispatch:
   pull_request:
-    paths: ['scripts/free-ai-bench.cjs', '.github/workflows/free-ai-bench.yml']
+    paths: ['scripts/free-ai-bench.cjs', 'scripts/free-ai-probe.cjs', '.github/workflows/free-ai-bench.yml']
 permissions:
   contents: read
 jobs:
@@ -15,7 +15,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      - run: node scripts/free-ai-probe.cjs
       - run: node scripts/free-ai-bench.cjs --out bench.json
+        if: github.event_name == 'workflow_dispatch'
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: github.event_name == 'workflow_dispatch'
         with: { name: free-ai-bench, path: bench.json }
