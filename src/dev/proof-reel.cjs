@@ -79,6 +79,8 @@ async function run(ctx){
       fs.copyFileSync(clips[i].file,path.join(micDir,name+'.tmp'));fs.renameSync(path.join(micDir,name+'.tmp'),path.join(micDir,name+'.wav'));
       const verdict=()=>events.slice(from).find(e=>['transcript','review','empty','capture-error','error'].includes(e.type));
       await until(verdict,60000);const result=verdict();
+      // A quick answer can come before the clip's own silence is over.
+      await until(()=>(fs.statSync(path.join(micDir,name+'.played'),{throwIfNoEntry:false})?.size||0)>0,5000);
       const played=JSON.parse(fs.readFileSync(path.join(micDir,name+'.played'),'utf8'));
       // From here on, the end is the last sound of the last word.
       record.quietEndMs=quietEnd(clips[i].file);played.endedAt-=record.quietEndMs;
