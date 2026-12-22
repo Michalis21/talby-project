@@ -37,6 +37,16 @@ test('a web address opens only from the app’s own text; one read from a pictur
   assert.ok(!actionFor({op:'open'},{text:'https://me:secret@example.com/',exact:true}).open);
   assert.equal(actionFor({op:'open'},{text:'Read more'}).press,true,'a link by name is clicked instead');
 });
+test('“what can I do with this?” offers what fits the thing under the mouse, and only sentences that work (CAT-A610)',()=>{
+  for(const t of ['What can I do with this?','What can I say here'])assert.equal(op(t),'offer',t);
+  assert.notEqual(op('What can I do this weekend?'),'offer');
+  const say=(t,at=-1)=>actionFor({op:'offer'},{text:t,at}).message;
+  assert.match(say(text,at('+30')),/phone number, \+30 210 123 4567\. Say “call this number”/);assert.match(say(text,at('anna')),/email address/);assert.match(say(text,at('www')),/web address/);assert.match(say(text,at('€')),/price/);
+  assert.match(say(text,at('Lunch')),/copy this sentence/,'the words are plain there, whatever stands further along');
+  assert.match(say('12 Hill Street, Athens'),/on the map/);assert.match(say('Heading'),/copy this line/);assert.match(say('---'),/Point at some words/);
+  const all=[say(text,at('+30')),say(text,at('anna')),say(text,at('www')),say(text,at('€')),say(text,at('Lunch')),say('12 Hill Street, Athens'),say('Heading')].join(' ');
+  for(const [,phrase] of all.matchAll(/“([^”]+)”/g)){const i=interpretRequest(phrase,{messages:[]});assert.ok(['help','click'].includes(i.type)&&i.topic!=='note',phrase+' '+JSON.stringify(i));}
+});
 test('the place of the mouse in the words is kept, by eye and from the app',()=>{
   assert.equal(wordIn('See “Umbrella,” now',6),'Umbrella');assert.equal(wordIn('a   b',2),null);
   const words='Call Ana at 5'.split(' ').map((t,i)=>({text:t,x:i*50,y:10,width:40,height:12})),hit=wordsAt([{words}],{x:110,y:15},'line');

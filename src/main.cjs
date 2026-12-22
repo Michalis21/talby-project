@@ -2220,7 +2220,7 @@ async function pointWordsRequest(intent){
     if(p.x<b.x||p.y<b.y||p.x>=b.x+b.width||p.y>=b.y+b.height)return say('The mouse isn’t over the window in front. Point at the words, then ask again.');
     const {blocked}=require('./core/screen-memory.cjs'),pw=require('./core/point-words.cjs'),{windowsOcr}=require('./core/screen-text.cjs');
     if(blocked({app:window.app,title:window.title}))return say('That window looks private (a password manager, bank or private window), so I did not look at it. Nothing was captured.');
-    const things=['call','mail','mail-text','open','map','route','copy-thing','say'].includes(intent.op)?require('./core/point-things.cjs'):null;
+    const things=['call','mail','mail-text','open','map','route','copy-thing','say','offer'].includes(intent.op)?require('./core/point-things.cjs'):null;
     const mark=(name,bounds)=>showNumbers(window,[{name:name.slice(0,60),kind:'Text',bounds}],{highlight:true}).then(()=>{const mark=numberOverlay;setTimeout(()=>{if(mark&&numberOverlay===mark)hideNumbers();},2500).unref?.();}).catch(()=>{});
     const act=async found=>{
       const a=things.actionFor(intent,found);
@@ -2233,7 +2233,7 @@ async function pointWordsRequest(intent){
         await shell.openExternal(url);return say(a.message);
       }
       if(a.copy){await clip.writeText(a.copy);if(await clip.readText()!==a.copy)return say('The text could not be copied. Try again.');}
-      return !a.copy&&!a.read?{...say(a.message),missed:true}:{...say(a.message),...(a.read?{read:a.read}:{})};
+      return !a.copy&&!a.read&&!a.offered?{...say(a.message),missed:true}:{...say(a.message),...(a.read?{read:a.read}:{})};
     };
     // First the app's own text, exact and without a picture (CAT-A608). A sentence or paragraph can run over several of its lines, so those are read by eye.
     if(['word','line'].includes(intent.unit)&&(things||intent.unit==='word')){
@@ -3558,7 +3558,8 @@ app.whenReady().then(async()=>{
                   require('node:child_process').execFileSync('powershell.exe',['-NoProfile','-Command',`Add-Type -AssemblyName System.Windows.Forms;[System.Windows.Forms.Cursor]::Position=New-Object System.Drawing.Point(${x},${y})`],{windowsHide:true,timeout:20000});
                   const own=await desktopBridge.textAt({x,y,handle:w.handle},{talbyPid:process.pid}).catch(error=>error.message),t0=Date.now(),said=await say(ask);got.push((Date.now()-t0)+' ms '+said.slice(0,110)+(own?.text?' [app text at '+own.at+']':' [no app text: '+String(own)+']'));
                 }
-                const copied=await clip.readText();
+                const copied=await clip.readText(),offered=await say('What can I do with this?');
+                assert('“What can I do with this?” names what the mouse is on and the words to say (CAT-A610) · '+offered.slice(0,160),/^Say “copy this line”/.test(offered));
                 assert('“Call this number”, “email this address”, “open this address” and “email this line” open your own app with what the mouse points at (CAT-A609) · '+[...got,copied,...smokeOpened].join(' | '),smokeOpened.join(' ')==='tel:+302105550142 mailto:orders@example.com https://www.example.com/menu mailto:?subject=Bakery%20Lane&body=Bakery%20Lane'&&copied==='+30 210 555 0142'&&got.slice(0,4).every(x=>/app text at \d/.test(x)&&!/picture/.test(x)));
                 try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}fs.rmSync(page,{force:true});}
               // Scroll until (CAT-A328): a long page in Notepad with the words far below the first screen.

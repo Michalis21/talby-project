@@ -13,6 +13,7 @@ function parsePointThings(s){
   if(/^(?:map|(?:find|show|open|locate|see)(?: me)?) (?:this|that) (?:address|place|street|location) (?:on|in) (?:the |a |google )?maps?$|^map (?:this|that) (?:address|place|street|location)$|^where(?:'s| is) (?:this|that) (?:address|place|street)$/.test(s))return op('map',{unit:'line'});
   if(/^(?:(?:get |give me |show me )?(?:the )?directions|navigate|take me|how do i get) to (?:this|that) (?:address|place|street|location)$/.test(s))return op('route',{unit:'line'});
   if((m=s.match(/^copy (?:this|that) (.{5,15})$/))&&THING[m[1]])return op('copy-thing',{unit:'line',thing:THING[m[1]]});
+  if(/^what (?:can|could) (?:i|you|we) (?:do|say)(?: to| with| about| for)? (?:this|that|here)$/.test(s))return op('offer',{unit:'line'});
   if(/^(?:say|pronounce|read(?: out)?) (?:this|that) word(?: out loud| aloud| for me)?$|^how (?:do (?:you|i)|to) (?:say|pronounce) (?:this|that) word$/.test(s))return op('say',{unit:'word'});
   return null;
 }
@@ -42,6 +43,19 @@ function pick(text,at,kind){
 }
 const SAY={phone:'a phone number',email:'an email address',link:'a web address',price:'a price',number:'a number'};
 const missing=kind=>`I don’t see ${SAY[kind]} under the mouse. Point right at it, then ask again.`;
+// "What can I do with this?" (CAT-A610): the words to say for what is really under the mouse, most useful first, never a list of everything.
+function offer(text,at){
+  const here=kind=>{const t=findThing(text,at,kind);return t&&(at<0||at>=t.from&&at<=t.to||t.text.length>text.trim().length*.4)?t.text:null;},short=t=>t.length>40?t.slice(0,39)+'…':t;
+  let t;
+  if((t=here('email')))return `That’s an email address, ${short(t)}. Say “email this address” or “copy this email”.`;
+  if((t=here('link')))return `That’s a web address, ${short(t)}. Say “open this address”.`;
+  if((t=here('phone')))return `That’s a phone number, ${short(t)}. Say “call this number” or “copy this number”.`;
+  if((t=here('price')))return `That’s a price, ${short(t)}. Say “copy this price”.`;
+  const words=text.trim().split(/\s+/).filter(w=>/\p{L}/u.test(w)).length;
+  if(!words)return null;
+  if(/\d/.test(text)&&/\b(?:street|st|road|rd|avenue|ave|lane|ln|square|boulevard|blvd|drive|platz|stra(?:ß|ss)e|rue|via|calle)\b/i.test(text)&&words<16)return 'That looks like an address. Say “show this address on the map” or “directions to this address”.';
+  return words<4?'Say “copy this line”, “define this word” or “how do you pronounce this word”.':'Say “copy this sentence”, “fix this sentence”, “translate this paragraph” or “email this paragraph”.';
+}
 // What to do, as plain data: {open:{scheme,url},copy,message,fallback} | {request} | {message}. exact: the app itself gave the text.
 function actionFor(intent,{text,at=-1,exact=false}){
   const kind={call:'phone',mail:'email',open:'link','copy-thing':intent.thing}[intent.op],check=exact?'':' I read it from a picture, so check it first.';
@@ -56,6 +70,7 @@ function actionFor(intent,{text,at=-1,exact=false}){
     let url;try{url=externalLink(/^https?:/i.test(t)?t:'https://'+t);}catch(error){return {message:error.message};}
     return {open:{scheme:'https',url},message:`Opened ${new URL(url).hostname.replace(/^www\./,'')}.`,thing};
   }
+  if(intent.op==='offer')return {message:offer(text,at)||'Point at some words, a phone number, an address or a link, then ask again.',offered:true};
   const words=text.replace(/\s+/g,' ').trim();
   if(intent.op==='mail-text'){
     const first=words.split(/(?<=[.!?…])\s/)[0],subject=first.length>60?first.slice(0,60).replace(/\s+\S*$/,'')+'…':first.replace(/[.]$/,''),body=words.slice(0,1500);
