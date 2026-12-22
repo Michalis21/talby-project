@@ -29,7 +29,7 @@ class NaturalVoice{
     if(this.loading)return this.loading;
     this.loading=new Promise(resolve=>{
       let child,buffer='',ready=false;
-      const gone=()=>{if(this.child!==child&&child)return;this.child=null;this.loading=null;this.making=null;clearTimeout(this.idle);if(!ready)this.failures++;resolve(false);this.broken();};
+      const gone=()=>{if(this.child!==child&&child)return;this.child=null;this.loading=null;this.dropMaking();clearTimeout(this.idle);if(!ready)this.failures++;resolve(false);this.broken();};
       try{child=this.child=this.spawnProcess(this.python,['-u',this.script,'--model',this.model],{stdio:['pipe','pipe','ignore'],windowsHide:true,shell:false});}
       catch{this.child=null;child=null;gone();return;}
       child.stdin.on?.('error',()=>{});child.stdout.setEncoding?.('utf8');
@@ -53,6 +53,8 @@ class NaturalVoice{
     const id=++this.serial,key=`${who.id}|${rate}|${text}`,at=performance.now();
     const job=this.active={id,key,text,volume,onBroken,said:0,pieces:[],settle:null,started:false,open,waiting:1,who:who.id,rate};
     const first=new Promise(resolve=>{job.settle=resolve;});
+    if(!open&&this.making?.key===key)await new Promise(resolve=>{this.making.then=resolve;});
+    if(this.active!==job){job.settle(false);return {started:false,replaced:true};}
     const kept=open?null:this.kept.get(key);
     if(kept){this.kept.delete(key);this.kept.set(key,kept);kept.forEach(p=>this.receive({...p,id}));this.receive({id,done:true,kept:true});this.warm();}
     else{
@@ -67,11 +69,13 @@ class NaturalVoice{
   }
   // Short words Talby says often are made while nothing else is happening, so they start the moment they are needed.
   // One at a time, and only in silence: a real reply never waits behind more than the word being made.
-  prepare(texts,{voice,rate=1}){const who=voiceNamed(voice);if(!who)return;this.wanted=texts.filter(t=>t.length<=KEEP_CHARS).map(text=>({text,voice:who.id,rate,key:`${who.id}|${rate}|${text}`})).filter(w=>!this.kept.has(w.key));this.makeNext();}
+  prepare(texts,{voice,rate=1}){const who=voiceNamed(voice);if(!who)return;const add=texts.filter(t=>t.length<=KEEP_CHARS).map(text=>({text,voice:who.id,rate,key:`${who.id}|${rate}|${text}`})).filter(w=>!this.kept.has(w.key)&&this.making?.key!==w.key),keys=new Set(add.map(w=>w.key));
+    this.wanted=[...add,...this.wanted.filter(w=>!keys.has(w.key))].slice(0,20);this.makeNext();}
   makeNext(){
     if(this.making||this.active&&!this.active.finished||!this.child||!this.wanted.length)return;
     const next=this.wanted.shift();this.making={id:++this.serial,key:next.key,pieces:[]};this.send({id:this.making.id,text:next.text,voice:next.voice,rate:next.rate});
   }
+  dropMaking(){const lost=this.making;this.making=null;lost?.then?.();}
   keep(key,pieces){this.kept.set(key,pieces);if(this.kept.size>KEEP)this.kept.delete(this.kept.keys().next().value);}
   // The next words of a reply that was started with open:true. False when there is no such reply any more.
   append(text){
@@ -83,7 +87,7 @@ class NaturalVoice{
   send(packet){try{this.child?.stdin.write(JSON.stringify(packet)+'\n');}catch{}}
   receive(packet){
     if(this.making?.id===packet.id){
-      if(packet.done||packet.failed){const made=this.making;this.making=null;if(packet.done&&made.pieces.length)this.keep(made.key,made.pieces);this.makeNext();}
+      if(packet.done||packet.failed){const made=this.making;this.making=null;if(packet.done&&made.pieces.length)this.keep(made.key,made.pieces);made.then?.();this.makeNext();}
       else if(typeof packet.pcm==='string'){const {index,rate,text,gap,pcm}=packet;this.making.pieces.push({index,rate,text,gap,pcm});}
       return;
     }
@@ -114,6 +118,6 @@ class NaturalVoice{
     if(!job.finished)this.send({cancel:job.id});job.settle(false);
     this.silence();return true;
   }
-  close(){clearTimeout(this.idle);const child=this.child;this.stop();this.child=null;this.loading=null;this.making=null;if(child){try{child.stdin.end();}catch{}try{child.kill();}catch{}}}
+  close(){clearTimeout(this.idle);const child=this.child;this.stop();this.child=null;this.loading=null;this.dropMaking();if(child){try{child.stdin.end();}catch{}try{child.kill();}catch{}}}
 }
 module.exports={NaturalVoice,VOICES,voiceNamed};

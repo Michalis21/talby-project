@@ -1764,6 +1764,8 @@ const speechEngine={
   ended(){return this.call('window.talbySpeech?window.talbySpeech.ended():true');},
   // Loads the chosen voice while the person is still talking, so the reply doesn't wait for it.
   warm(){if(voiceNamed(db.settings.speechVoice))naturalVoice?.warm().then(ok=>{if(ok)naturalVoice.prepare(OFTEN_SAID,{voice:db.settings.speechVoice,rate:db.settings.speechRate||1});});},
+  // Makes the sound of a reply that is already certain, while the person is still finishing the sentence (CAT-A365).
+  expect(text){if(!voiceNamed(db.settings.speechVoice))return;try{const reply=require('./core/early-reply.cjs').expectedReply(interpretRequest(text),{appNames});if(reply)naturalVoice?.prepare([briefSpeech(reply).text],{voice:db.settings.speechVoice,rate:db.settings.speechRate||1});}catch{}},
   // “Use a natural voice”: one download, then Talby switches and says hello in it.
   getNatural(){
     const already=naturalModel.status().installing,megabytes=Math.round(naturalModel.downloadBytes/1e6);
@@ -2398,7 +2400,7 @@ function audioEvent(event){
       warmFor(event.text);}
     voiceLive={id:event.id,text:event.text,stable:Number.isSafeInteger(event.stable)?event.stable:0,chip,pause:voiceLive?.id===event.id?voiceLive.pause:null};broadcast();
     // Every word is settled and it is already a whole request: the speech engine may stop waiting for more.
-    if(!dictation.active&&!meeting.active&&event.stable>=event.text.length){const pause=readyPause(meant,interpretRequest);if(pause)voice.send({type:'ready',id:event.id,text:spoken,pause});}}return;}
+    if(!dictation.active&&!meeting.active&&event.stable>=event.text.length){const pause=readyPause(meant,interpretRequest);if(pause){voice.send({type:'ready',id:event.id,text:spoken,pause});if(db.settings.readAloud)speechEngine.expect(meant);}}}return;}
   if(event.type==='endpoint'){if(voicePhase==='capturing'&&!dictation.active&&voiceLive?.id===event.id){voiceLive={...voiceLive,pause:event.state==='waiting'&&Number.isFinite(event.remaining)?{remaining:event.remaining,at:Date.now()}:null};broadcast();}return;}
   if(['capture-started','capture-resumed','wake','processing','transcript','review','empty','capture-error','error'].includes(event.type))voiceLive=null;
   // Whisper mode: each request's loudest moment against the person's usual (numbers only, in memory).

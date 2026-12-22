@@ -53,3 +53,14 @@ test('short units are spoken as words, and look-alikes are left alone',()=>{
   assert.equal(f('It weighs 70kg and is 3 km away.'),'It weighs 70 kilograms and is 3 kilometers away.');
   for(const t of ['The 1980s were fun.','Meet at 9:30.','Model A320s fly.','Play MP3s.','Room 12b is free.'])assert.equal(f(t),t);
 });
+
+test('a certain reply is prepared word for word as Talby will say it, and nothing else is',()=>{
+  const {expectedReply}=require('../src/core/early-reply.cjs'),{interpretRequest}=require('../src/core/request-routing.cjs'),appNames={notepad:'Notepad'};
+  const say=t=>expectedReply(interpretRequest(t),{appNames});
+  assert.equal(say('What is 15% of 200?'),'15% of 200 is 30.');assert.equal(say('Set a timer for 12 minutes'),'Timer set for 12 min.');
+  assert.equal(briefSpeech(say('Open Notepad')).text,'Opened Notepad.');
+  for(const t of ['Remind me to call mom at 9','Send Anna a message saying hi','Write a poem','Delete my notes','Shut down'])assert.equal(say(t),null,t);
+  // The same words the app answers with, so the prepared sound is really the one that is used.
+  const main=require('node:fs').readFileSync(require('node:path').join(__dirname,'..','src','main.cjs'),'utf8');
+  assert.ok(main.includes("'Timer'} set for ${humanDuration(intent.seconds)}."));assert.ok(main.includes('`Opened ${appNames[intent.target]}. Windows confirmed its window.`'));
+});

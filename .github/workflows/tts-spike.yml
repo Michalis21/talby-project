@@ -66,7 +66,7 @@ jobs:
         run: |
           python -m pip install --disable-pip-version-check sherpa-onnx==1.12.40
           curl -sSfL https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-int8-en-v0_19.tar.bz2 -o k.tar.bz2
-          mkdir -p "$RUNNER_TEMP/kokoro" && tar xjf k.tar.bz2 -C "$RUNNER_TEMP/kokoro" --strip-components=1
+          mkdir -p "$RUNNER_TEMP/kokoro" && tar xjf k.tar.bz2 && mv kokoro-int8-en-v0_19/* "$RUNNER_TEMP/kokoro/"
       - name: Listen
         shell: pwsh
         env:

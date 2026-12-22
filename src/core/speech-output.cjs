@@ -81,7 +81,8 @@ const BRIEF_MAX=300,BRIEF_ENOUGH=140;
 // Whole sentences. "3.5" and "example.com" don't end one, and no word is ever dropped.
 const sentencesOf=text=>(String(text).replace(/\s+/g,' ').match(/\S.*?[.!?]+["'’”)]*(?=\s|$)|\S.*$/g)||[]).map(s=>s.trim());
 function briefSpeech(text){
-  const t=speakableText(text);if(t.length<=BRIEF_MAX)return {text:t,cut:false};
+  // How it was checked belongs on the screen, not in the ear.
+  const t=speakableText(String(text||'').replace(/(?<=[.!]) (?:Windows|Talby) confirmed [^.]{1,60}\.(?=\s|$)/g,''));if(t.length<=BRIEF_MAX)return {text:t,cut:false};
   let out='';for(const sent of sentencesOf(t)){if(out&&out.length+1+sent.length>BRIEF_MAX)break;out+=(out?' ':'')+sent;if(out.length>=BRIEF_ENOUGH)break;}
   out=out.trim()||t.slice(0,BRIEF_MAX);
   return {text:out+' That’s the short version. Say “read it all” for the rest.',cut:true};
