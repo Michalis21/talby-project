@@ -239,7 +239,7 @@ async function main(){
       return {message:r.message.split('\n')[0]+' File read back with '+sources+' linked sources.'};
     }finally{require('./safe-temp.cjs').removeTempDir(dir);}});
   await check('CAT-A046','What is the weather in Athens today?','weather',async intent=>{
-    const r=await runWeather(intent,{fetch,home:null,saveHome:async()=>{}});if(!/Athens/.test(r.message)||!/Open-Meteo/.test(r.message))throw new Error(r.message);return {message:r.message.split('\n')[0]};});
+    const r=await runWeather(intent,{fetch,home:null,saveHome:async()=>{}});if(!/Athens, Greece/.test(r.message)||!/Open-Meteo/.test(r.message))throw new Error(r.message);return {message:r.message.split('\n')[0]};});
   await check('CAT-A047','Will it rain in London tomorrow afternoon?','weather',async intent=>{
     const r=await runWeather(intent,{fetch,home:null,saveHome:async()=>{}});if(!/rain/i.test(r.message))throw new Error(r.message);return {message:r.message.split('\n')[0]};});
   // Stopwatch runs locally with no helper.

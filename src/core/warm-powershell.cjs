@@ -18,7 +18,8 @@ const BOOTSTRAP=[
   'Remove-Variable talbyWarmLine',
   '. ([scriptblock]::Create($talbyWarmScript))'
 ].join('\n');
-const ENCODED_BOOTSTRAP=Buffer.from(BOOTSTRAP,'utf16le').toString('base64');
+// prelude: what the next script will need anyway, loaded while the spare waits. If it fails, the script loads it itself.
+const encodedBootstrap=prelude=>Buffer.from((prelude?'try{\n. {\n'+prelude+'\n}\n}catch{}\n$ErrorActionPreference=\'Continue\'\n':'')+BOOTSTRAP,'utf16le').toString('base64');
 
 function encodedScript(args){
   if(!Array.isArray(args)||args.length!==4||args[0]!=='-NoProfile'||args[1]!=='-NonInteractive'||args[2]!=='-EncodedCommand'||typeof args[3]!=='string')return null;
@@ -26,12 +27,12 @@ function encodedScript(args){
 }
 
 class WarmPowerShell{
-  constructor({binary,spawnProcess=spawn,fallback=promisify(execFile),idleMs=10*60*1000,platform=process.platform}={}){
-    Object.assign(this,{binary,spawnProcess,fallback,idleMs,platform});this.spare=null;this.idle=null;this.closed=false;
+  constructor({binary,spawnProcess=spawn,fallback=promisify(execFile),idleMs=10*60*1000,platform=process.platform,prelude=''}={}){
+    Object.assign(this,{binary,spawnProcess,fallback,idleMs,platform});this.bootstrap=encodedBootstrap(prelude);this.spare=null;this.idle=null;this.closed=false;
   }
   #start(){
     if(this.closed||this.spare||this.platform!=='win32')return;
-    let child;try{child=this.spawnProcess(this.binary,['-NoProfile','-NonInteractive','-EncodedCommand',ENCODED_BOOTSTRAP],{stdio:['pipe','pipe','pipe'],windowsHide:true,shell:false});}catch{return;}
+    let child;try{child=this.spawnProcess(this.binary,['-NoProfile','-NonInteractive','-EncodedCommand',this.bootstrap],{stdio:['pipe','pipe','pipe'],windowsHide:true,shell:false});}catch{return;}
     const spare={child,dead:false};
     child.once('error',()=>{spare.dead=true;if(this.spare===spare)this.spare=null;});
     child.once('exit',()=>{spare.dead=true;if(this.spare===spare)this.spare=null;});

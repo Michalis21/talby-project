@@ -12,6 +12,7 @@ const CODES={0:['clear sky','καθαρός ουρανός'],1:['mostly clear','
   71:['light snow','ασθενής χιονόπτωση'],73:['snow','χιονόπτωση'],75:['heavy snow','έντονη χιονόπτωση'],77:['snow grains','χιονόκοκκοι'],
   80:['light showers','ασθενείς μπόρες'],81:['showers','μπόρες'],82:['violent showers','ισχυρές μπόρες'],85:['snow showers','χιονοπτώσεις'],86:['heavy snow showers','έντονες χιονοπτώσεις'],
   95:['thunderstorms','καταιγίδες'],96:['thunderstorms with hail','καταιγίδες με χαλάζι'],99:['thunderstorms with hail','καταιγίδες με χαλάζι']};
+const {cityPlace}=require('./city-places.cjs');
 const PARTS={morning:[6,12],afternoon:[12,18],evening:[18,23],night:[21,24]};
 const PART_WORDS={morning:'morning',afternoon:'afternoon',evening:'evening',tonight:'evening',night:'night',πρωι:'morning',μεσημερι:'afternoon',απογευμα:'afternoon',βραδυ:'evening',αποψε:'evening'};
 
@@ -84,6 +85,7 @@ async function getJSON(fetchFn,url,signal,{hedgeMs=HEDGE_MS,limitMs=LIMIT_MS}={}
 // Places found this session, so “weather in Athens” asked twice needs one request, not two.
 const places=new Map();
 async function geocode(name,{fetch:fetchFn,signal,greek}){
+  const known=greek?null:cityPlace(name);if(known)return known;
   const key=(greek?'el:':'en:')+name.normalize('NFC').toLowerCase().trim();if(places.has(key))return places.get(key);
   const url='https://geocoding-api.open-meteo.com/v1/search?count=1&format=json&language='+(greek?'el':'en')+'&name='+encodeURIComponent(name);
   const data=await getJSON(fetchFn,url,signal);const hit=data?.results?.[0];
@@ -129,16 +131,18 @@ async function runWeather(action,{fetch:fetchFn,home,saveHome,signal,greek=false
     return {message:greek?`Θα χρησιμοποιώ ${place.name}${place.country?', '+place.country:''} για τον καιρό.`:`Got it. I’ll use ${place.name}${place.country?', '+place.country:''} for the weather.`,kind:'weather',evidence:{state:'verified',method:'local-state'}};
   }
   if(!a.place&&!home)throw Object.assign(new Error(greek?'Για ποια πόλη; Πες «καιρός στην Αθήνα» ή «μένω στην Αθήνα» για να τη θυμάμαι.':'Which city? Say “weather in Athens”, or “My city is Athens” so I remember it.'),{notStarted:true,code:'clarify'});
+  // Once the place is known, the backup is asked for that position: by name alone it answered with Athens in the USA.
+  let found=a.place?null:home;
   const primary=async()=>{
-    const place=a.place?await geocode(a.place,{fetch:fetchFn,signal,greek}):home;
+    const place=found=a.place?await geocode(a.place,{fetch:fetchFn,signal,greek}):home;
     const url=`https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lon}&hourly=temperature_2m,precipitation_probability,weather_code&daily=sunrise,sunset,weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=7`;
     const data=await getJSON(fetchFn,url,signal);
     return {message:summarize(a,place,data,{greek})+(greek?'\nΠηγή: Open-Meteo.':'\nSource: Open-Meteo.'),kind:'weather',evidence:{state:'verified',method:'open-meteo'}};
   };
   const backup=async()=>{
-    const query=a.place||`${home.lat},${home.lon}`;
+    const at=found,query=at?`${at.lat},${at.lon}`:a.place;
     const raw=await getJSON(fetchFn,`https://wttr.in/${encodeURIComponent(query)}?format=j1`,signal,{hedgeMs:BACKUP_HEDGE_MS,limitMs:BACKUP_LIMIT_MS});
-    const {place,data}=fromWttr(raw,a.place?null:home);
+    const {place,data}=fromWttr(raw,at);
     const days=data.daily.time.length,short=a.day==='week'&&days<7;
     return {message:summarize(a,place,data,{greek}).replace(/^Next 7 days/,short?`Next ${days} days`:'Next 7 days').replace(/^Οι επόμενες 7 μέρες/,short?`Οι επόμενες ${days} μέρες`:'Οι επόμενες 7 μέρες')+(greek?'\nΠηγή: wttr.in (το Open-Meteo δεν απάντησε).':'\nSource: wttr.in (Open-Meteo didn’t answer).'),kind:'weather',evidence:{state:'verified',method:'wttr.in'}};
   };

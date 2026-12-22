@@ -86,3 +86,21 @@ test('slides, videos, popups and links',()=>{
   same(['how do I print this'],{type:'numbers',op:'guide',query:'file to print'});
   same(['close Chrome'],{type:'window',op:'close'});
 });
+test('everyday words for buttons, menus and pages reach the tool that does them (CAT-A325)',()=>{
+  same(['hit send'],{type:'click',name:'send'});same(['hit the save button'],{type:'click',name:'save'});
+  same(['click the X'],{type:'click',name:'close'});same(['can you click on settings for me'],{type:'click',name:'settings'});
+  same(['open the file menu'],{type:'click',name:'file'});
+  same(['reopen that tab','bring back my last tab'],{type:'keys',combo:'ctrl+shift+t'});same(['switch tabs'],{type:'keys',combo:'ctrl+tab'});same(['turn the page'],{type:'keys',combo:'page down'});
+  same(["what's this error mean",'what does this error mean'],{type:'help',topic:'point',ask:'explain'});
+  same(["summarize what I'm looking at","translate what's on my screen","what's this app called"],{type:'help',topic:'screen-ask'});
+  same(['did the file save','did my email send'],{type:'help',topic:'receipts',op:'worked'});same(['stop guiding me','end the tour'],{type:'numbers',op:'hide'});
+  // Their neighbours stay what they were.
+  for(const [t,type] of [['open the start menu','start-menu'],['hit the lights','ai'],['translate good morning to Spanish','ai'],['send an email to Anna','clarify']])assert.equal(route(t).type,type,t);
+});
+test('while numbers are on the screen, the number alone picks one',()=>{
+  const {spokenPick}=require('../src/core/screen-control.cjs');
+  assert.deepEqual(['Seven.','7','number twelve','to','For.','ate'].map(t=>spokenPick(t,12)),[7,7,12,2,4,8]);
+  assert.deepEqual(['thirteen','zero','seven minutes','no','close','to do list','play one'].map(t=>spokenPick(t,12)),Array(7).fill(null));
+  const main=require('node:fs').readFileSync(require('node:path').join(__dirname,'../src/main.cjs'),'utf8');
+  assert.match(main,/numberOverlay\?\.items\.length>1\)\|\|currentChat\(\)\?\.pendingClarification\)return null/,'a question waiting for an answer comes first');
+});

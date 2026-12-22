@@ -18,7 +18,7 @@ test('overdue tasks, oldest first, with how Tolby knew',()=>{
   const tasks=[{title:'Pay rent',due:'2026-12-14',done:false},{title:'Send invoice',due:'2026-12-10',done:false},{title:'Done one',due:'2026-12-01',done:true}];
   const f=tolby.scan({now,tasks});
   assert.equal(f[0].id,'overdue');
-  assert.match(f[0].text,/^2 tasks are overdue, the oldest is “Send invoice” \(due 2026-12-10\)/);
+  assert.match(f[0].text,/^2 tasks are overdue, the oldest is “Send invoice” \(due on Thursday\)/);
   const r=tolby.report(f,{level:'observe'});
   assert.match(r.text,/\(Your task list on this PC\)/);
   assert.doesNotMatch(r.text,/Say “Plan my day”/,'observe never adds instructions');
@@ -57,7 +57,7 @@ test('in the evening, an early start tomorrow gets an alarm suggestion',t=>{
   const f=tolby.scan({now:evening,events:[{title:'Flight',start:tomorrow7,end:tomorrow7+2*H,allDay:false}]});
   const early=f.find(x=>x.id.startsWith('early:'));
   assert.match(early.text,/Early start tomorrow: “Flight” at 07:30/);
-  assert.equal(early.say,'Set an alarm for 06:30');
+  assert.equal(early.say,'Set an alarm for 04:30');
   assert.equal(parseIntent(early.step.request).type,'timer');
 });
 
@@ -154,3 +154,41 @@ test('an overdue finding prepares “Move them to tomorrow” at execute level, 
   assert.equal(t.report(f,{level:'suggest'}).steps.length,0,'suggest level never prepares steps');
   const picked=t.pickSteps({steps:r.steps,at:Date.now(),level:'execute'},'all');assert.equal(picked.steps.length,1);
 });
+
+// --- What counts as a commitment (CAT-A404) ---
+{const {parseICS,eventsBetween}=require('../src/core/ics-calendar.cjs'),{nextUp}=require('../src/core/tolby-next.cjs'),{composeBrief}=require('../src/core/tolby-agent.cjs');
+// A Tuesday, in this PC's own time (floating times), so the checks hold in every zone.
+const ev=(uid,title,from,to,...more)=>['BEGIN:VEVENT','UID:'+uid,'SUMMARY:'+title,(from.length===8?'DTSTART;VALUE=DATE:':'DTSTART:')+from,(to.length===8?'DTEND;VALUE=DATE:':'DTEND:')+to,...more,'END:VEVENT'].join('\r\n'),DAYS='RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR';
+const week=(...events)=>(now,hours=48)=>eventsBetween(parseICS(['BEGIN:VCALENDAR',...events,'END:VCALENDAR'].join('\r\n')),now.getTime()-H,now.getTime()+hours*H);
+const morning=new Date(2026,11,22,8),evening=new Date(2026,11,22,18,30);
+const busy=week(ev('1','Daily standup','20250106T093000','20250106T094500',DAYS),ev('2','Focus time','20250106T090000','20250106T120000',DAYS,'TRANSP:TRANSPARENT'),ev('3','One to one','20261222T110000','20261222T113000'),ev('4','Budget review','20261222T111500','20261222T121500'),
+  ev('5','Canceled: Team sync','20261222T150000','20261222T153000'),ev('6','Planning','20261222T140000','20261222T170000'),ev('7','Bank','20261222T160000','20261222T161500'),ev('8','Working from home','20261221','20261226'),ev('9','Hold','20261222T100000','20261222T110000','X-MICROSOFT-CDO-BUSYSTATUS:FREE'));
+test('free time, a cancelled meeting and a daily stand-up are not commitments to warn about; every real clash is found',()=>{
+  const f=tolby.scan({now:morning,events:busy(morning)}),said=f.map(x=>x.text).join('\n');
+  assert.match(said,/“One to one” and “Budget review” overlap today at 11:15/);assert.match(said,/“Planning” and “Bank” overlap today at 16:00/);
+  assert.doesNotMatch(said,/Focus time|Hold|Team sync|standup/);assert.match(f[0].id,/^clash:/,'a clash comes before a missing reminder');
+});
+test('the brief counts meetings and names all-day notes, also on the days in between',()=>{
+  const text=composeBrief({now:morning,events:busy(morning),calendarConnected:true});assert.match(text,/• Calendar: 5 events, first “Daily standup” at 09:30; all day: “Working from home”\./);
+  assert.match(composeBrief({now:morning,events:week(ev('1','Birthday','20261222','20261223'))(morning),calendarConnected:true}),/• Calendar: nothing at a set time; all day: “Birthday”\./);
+});
+test('a stand-up that is not at its usual time is pointed out, one that is stays unmentioned',()=>{
+  const at=(id,from,to,...more)=>week(ev('1','Daily standup','20250106T093000','20250106T094500',DAYS),ev('1','Daily standup',from,to,'RECURRENCE-ID:'+id,...more))(evening);
+  const said=events=>tolby.scan({now:evening,events}).map(x=>x.text).join('\n');
+  assert.match(said(at('20261223T093000','20261223T110000','20261223T111500')),/“Daily standup” is tomorrow at 11:00, not at its usual 09:30\./);
+  assert.match(said(at('20261228T093000','20261223T110000','20261223T111500')),/“Daily standup” is tomorrow at 11:00\. It was moved from Monday,? 28 December\./);
+  assert.doesNotMatch(said(at('20261223T093000','20261223T093000','20261223T100000')),/usual|moved/);assert.doesNotMatch(said(at('20261223T093000','20261223T110000','20261223T111500','STATUS:CANCELLED')),/usual|moved/);
+});
+test('“what’s next” says tomorrow when it is tomorrow, and does not call overdue work due today',()=>{
+  const tasks=[{title:'Invoice',due:'2026-12-20'},{title:'Train',due:'2026-12-22'}],events=week(ev('1','Focus','20261222T190000','20261222T200000','TRANSP:TRANSPARENT'),ev('2','Flight to London','20261223T061500','20261223T083000'))(evening);
+  assert.equal(nextUp({now:evening,events,tasks}).text,'Next: “Flight to London” tomorrow at 06:15. Before that, 2 tasks due today or overdue.');
+  assert.match(nextUp({now:evening,events:events.filter(e=>e.free)}).text,/^Next: “Focus” in 30 min\./,'free time is still shown when nothing else is coming');
+});
+test('a flight just after midnight gets an alarm for this evening, and none when that has passed',()=>{
+  const flight=now=>tolby.scan({now,events:[{title:'Flight home',start:new Date(2026,11,23,1).getTime(),end:new Date(2026,11,23,3).getTime()}]}).find(x=>x.id.startsWith('early:'));
+  assert.equal(flight(evening).step.request,'Set an alarm for 22:00');const late=flight(new Date(2026,11,22,22,30));assert.equal(late.say,null);assert.equal(late.step,undefined);
+});
+test('free time does not block a free slot or count as double booked',()=>{
+  const C=require('../src/core/ics-calendar.cjs'),e=parseICS(['BEGIN:VCALENDAR',ev('1','Focus','20261222T090000','20261222T120000','TRANSP:TRANSPARENT'),ev('2','Call','20261222T100000','20261222T103000'),'END:VCALENDAR'].join('\r\n'));
+  assert.match(C.freeAnswer(e,'today',morning),/Today: 09:00–10:00, 10:30–18:00/);assert.equal(C.conflictsAnswer(e,'today',morning),'No overlapping events today.');assert.match(C.calendarAnswer(e,'today',morning),/You have 2 events today/);
+});}

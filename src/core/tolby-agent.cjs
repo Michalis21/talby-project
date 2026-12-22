@@ -116,7 +116,7 @@ function eventsOn(events,day){return (Array.isArray(events)?events:[]).filter(e=
 // The single most useful thing to do first, chosen by fixed rules so it is explainable.
 function oneThing({kind,now,overdue,dueToday,todays,findings,promises}){
   const t=now.getTime();
-  const soon=todays.find(e=>!e.allDay&&e.start>t&&e.start-t<3*HOUR);
+  const soon=todays.find(e=>!e.allDay&&!e.free&&e.start>t&&e.start-t<3*HOUR);
   if(kind==='brief'&&soon)return 'get ready for “'+clip(soon.title,40)+'” at '+clock(soon.start);
   if(overdue.length)return 'clear “'+clip(overdue[0].title,40)+'”, it’s overdue';
   if(promises.length)return promises[0].text.replace(/^You said you’d (.*?) \(.*$/,'$1');
@@ -131,7 +131,7 @@ function composeBrief({kind='brief',skip=[],now=new Date(),tasks=[],reminders=[]
   const open=(Array.isArray(tasks)?tasks:[]).filter(x=>x&&!x.done&&typeof x.title==='string');
   const overdue=open.filter(x=>x.due&&x.due<today),dueToday=open.filter(x=>x.due===today),dueTomorrow=open.filter(x=>x.due===tomorrow);
   const rem=(Array.isArray(reminders)?reminders:[]).filter(r=>r&&Number.isFinite(r.next)).sort((a,b)=>a.next-b.next);
-  const todays=eventsOn(events,today),tomorrows=eventsOn(events,tomorrow).filter(e=>!e.allDay);
+  const todays=eventsOn(events,today),tomorrows=eventsOn(events,tomorrow).filter(e=>!e.allDay&&!e.free);
   const lines=[];
   const date=now.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
   const lateNote=late>15*60000?' (late: Talby wasn’t running at '+clock(t-late)+')':'';
@@ -139,9 +139,10 @@ function composeBrief({kind='brief',skip=[],now=new Date(),tasks=[],reminders=[]
     lines.push('Tolby’s morning brief for '+date+lateNote+'.');
     if(!skip.includes('email')&&mail&&mail.count>0)lines.push('• Email: '+plural(mail.count,'unread email')+(mail.items?.length?', newest from '+[...new Set(mail.items.slice(0,3).map(i=>i.from))].join(', '):'')+'. Say “Any unread email?” for subjects.');
     if(!skip.includes('weather')&&typeof weather==='string'&&weather.trim())lines.push('• Weather: '+clip(weather.trim(),160));
-    const left=todays.filter(e=>e.allDay||e.start>t-30*60000);
+    // Meetings are counted; all-day notes (a birthday, working from home) are named; time marked free is left out.
+    const left=todays.filter(e=>!e.allDay&&!e.free&&e.start>t-30*60000),dayStart=new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime(),notes=(Array.isArray(events)?events:[]).filter(e=>e?.allDay&&e.start<tomorrowDate.getTime()&&Math.max(e.end||0,e.start+1)>dayStart);
     if(skip.includes('calendar')){}
-    else if(left.length)lines.push('• Calendar: '+plural(left.length,'event')+(left.find(e=>!e.allDay)?', first “'+clip(left.find(e=>!e.allDay).title,40)+'” at '+clock(left.find(e=>!e.allDay).start):'')+'.');
+    else if(left.length||notes.length)lines.push('• Calendar: '+[left.length?plural(left.length,'event')+', first “'+clip(left[0].title,40)+'” at '+clock(left[0].start):'nothing at a set time',notes.length?'all day: '+notes.slice(0,2).map(e=>'“'+clip(e.title,30)+'”').join(' and ')+(notes.length>2?' and '+(notes.length-2)+' more':''):''].filter(Boolean).join('; ')+'.');
     else if(calendarConnected)lines.push('• Calendar: nothing else today.');
     if(!skip.includes('tasks')&&(overdue.length||dueToday.length))lines.push('• Tasks: '+[overdue.length?plural(overdue.length,'overdue task'):'',dueToday.length?plural(dueToday.length,'task')+' due today':''].filter(Boolean).join(', ')+'.');
     const remToday=rem.filter(r=>isoDay(new Date(r.next))===today&&r.next>t);

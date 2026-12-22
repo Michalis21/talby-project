@@ -112,9 +112,9 @@ test('the forecast answers the question asked, from the service data',async()=>{
   r=await runWeather({type:'weather',op:'forecast',day:'today',question:'rain'},{fetch,home});assert.match(r.message,/^Rain is unlikely/);
   r=await runWeather({type:'weather',op:'forecast',day:'week',question:'general'},{fetch,home});assert.equal(r.message.split('\n').length,9);
   r=await runWeather({type:'weather',op:'forecast',day:'tomorrow',question:'rain'},{fetch,home,greek:true});assert.match(r.message,/^Ναι, πιθανότατα θα βρέξει/);
-  // A named place is looked up; only its name goes to the geocoder.
-  const named=[];await runWeather({type:'weather',op:'forecast',day:'today',question:'general',place:'Athens'},{fetch:fakeFetch(named),home:null});
-  assert.match(named[0],/geocoding-api\.open-meteo\.com\/v1\/search\?count=1&format=json&language=en&name=Athens$/);
+  // A named place that isn't a well-known city is looked up; only its name goes to the geocoder.
+  const named=[];await runWeather({type:'weather',op:'forecast',day:'today',question:'general',place:'Nafplio'},{fetch:fakeFetch(named),home:null});
+  assert.match(named[0],/geocoding-api\.open-meteo\.com\/v1\/search\?count=1&format=json&language=en&name=Nafplio$/);
 });
 
 test('no place, an unknown place, or no internet are said plainly',async()=>{

@@ -30,6 +30,9 @@ const PREPARABLE=Object.freeze(new Set(['reminder','carry']));
 
 // What “do them” will do, in plain words: reminders are added, open tasks due today or earlier move to tomorrow.
 function stepWords(steps){const r=steps.filter(x=>x.kind==='reminder').length,c=steps.some(x=>x.kind==='carry'),parts=[];if(r)parts.push('add '+(r===1?'that reminder':r+' reminders'));if(c)parts.push('move your open tasks that are due today or earlier to tomorrow');return parts.join(' and ');}
+// “on Sunday” within the last week, otherwise “5 December”: never a computer date.
+function dueWords(iso,now){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso));if(!m)return String(iso);const d=new Date(+m[1],+m[2]-1,+m[3]),days=Math.round((new Date(now.getFullYear(),now.getMonth(),now.getDate())-d)/DAY);
+  return days===1?'yesterday':days>1&&days<7?'on '+d.toLocaleDateString('en-GB',{weekday:'long'}):'on '+d.toLocaleDateString('en-GB',{day:'numeric',month:'long',...(d.getFullYear()===now.getFullYear()?{}:{year:'numeric'})});}
 function normalizeLevel(value){return LEVELS.includes(value)?value:DEFAULT_LEVEL;}
 
 // signals: {now, tasks, reminders, events (from ics eventsBetween: {title,start,end,allDay}),
@@ -39,16 +42,18 @@ function scan(signals={}){
   const findings=[];
   const tasks=(Array.isArray(signals.tasks)?signals.tasks:[]).filter(x=>x&&!x.done&&typeof x.title==='string');
   const reminders=(Array.isArray(signals.reminders)?signals.reminders:[]).filter(r=>r&&Number.isFinite(r.next));
-  const events=(Array.isArray(signals.events)?signals.events:[]).filter(e=>e&&Number.isFinite(e.start)&&!e.allDay);
+  // Only real commitments: not all-day notes, and not time marked “show as free”.
+  const events=(Array.isArray(signals.events)?signals.events:[]).filter(e=>e&&Number.isFinite(e.start)&&!e.allDay&&!e.free);
+  const dayWord=ms=>{const d=isoDay(new Date(ms));return d===today?'today':d===isoDay(new Date(now.getFullYear(),now.getMonth(),now.getDate()+1))?'tomorrow':'on '+new Date(ms).toLocaleDateString('en-GB',{weekday:'long'});};
 
   // 1. Overdue tasks, oldest first.
   const overdue=tasks.filter(x=>x.due&&x.due<today).sort((a,b)=>String(a.due).localeCompare(String(b.due)));
   if(overdue.length)findings.push({id:'overdue',rank:1,
-    text:plural(overdue.length,'task')+' '+(overdue.length===1?'is':'are')+' overdue, the oldest is “'+clip(overdue[0].title)+'” (due '+overdue[0].due+').',
+    text:plural(overdue.length,'task')+' '+(overdue.length===1?'is':'are')+' overdue, the oldest is “'+clip(overdue[0].title)+'” (due '+dueWords(overdue[0].due,now)+').',
     why:'Your task list on this PC.',say:'Plan my day',step:{kind:'carry',request:'Move them to tomorrow'}});
 
-  // 2. A meeting soon with no reminder near it.
-  for(const e of events.filter(e=>e.start>t+15*MIN&&e.start<t+4*HOUR).slice(0,2)){
+  // 2. A meeting soon with no reminder near it. Not the ones you go to every day or week anyway.
+  for(const e of events.filter(e=>!e.repeats&&e.start>t+15*MIN&&e.start<t+4*HOUR).slice(0,2)){
     const covered=reminders.some(r=>Math.abs(r.next-(e.start-10*MIN))<=20*MIN);
     if(covered)continue;
     const at=e.start-10*MIN;
@@ -58,26 +63,33 @@ function scan(signals={}){
       step:{kind:'reminder',request:'Remind me at '+clock(at)+' to get ready for '+clip(e.title,50)}});
   }
 
-  // 3. Overlapping meetings in the next 36 hours.
-  const window=events.filter(e=>e.start>=t-HOUR&&e.start<t+36*HOUR).sort((a,b)=>a.start-b.start);
-  for(let i=1;i<window.length;i++){
-    const a=window[i-1],b=window[i];
-    if(Number.isFinite(a.end)&&a.end>b.start){
-      findings.push({id:'clash:'+a.start+':'+b.start,rank:2,
-        text:'“'+clip(a.title,40)+'” and “'+clip(b.title,40)+'” overlap '+(isoDay(new Date(b.start))===today?'today':'tomorrow')+' at '+clock(b.start)+'.',
-        why:'Your connected calendar.',say:null});
-      break;
-    }
+  // 3. Overlapping meetings in the next 36 hours: every pair is looked at, the first two clashes are told.
+  const window=events.filter(e=>(Number.isFinite(e.end)?e.end:e.start)>t&&e.start<t+36*HOUR).sort((a,b)=>a.start-b.start);let clashes=0;
+  for(let i=0;i<window.length&&clashes<2;i++)for(let j=i+1;j<window.length&&clashes<2;j++){
+    const a=window[i],b=window[j];if(!Number.isFinite(a.end)||b.start>=a.end)break;
+    clashes++;findings.push({id:'clash:'+a.start+':'+b.start,rank:1.5,
+      text:'“'+clip(a.title,40)+'” and “'+clip(b.title,40)+'” overlap '+dayWord(b.start)+' at '+clock(b.start)+'.',
+      why:'Your connected calendar.',say:null});
   }
+
+  // 3b. A repeating meeting that is not at its usual time: the one habit walks you past.
+  const moved=events.find(e=>Number.isFinite(e.usual)&&e.start>t&&e.start<t+36*HOUR);
+  if(moved){const same=isoDay(new Date(moved.usual))===isoDay(new Date(moved.start));
+    findings.push({id:'moved:'+moved.start,rank:1.5,
+      text:'“'+clip(moved.title)+'” is '+dayWord(moved.start)+' at '+clock(moved.start)+(same?', not at its usual '+clock(moved.usual)+'.':'. It was moved from '+new Date(moved.usual).toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'})+'.'),
+      why:'Your connected calendar: this one was moved out of its series.',say:null});}
 
   // 4. In the evening, an early start tomorrow.
   if(now.getHours()>=17){
     const tomorrow=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1);
     const early=events.find(e=>isoDay(new Date(e.start))===isoDay(tomorrow)&&new Date(e.start).getHours()<9);
-    if(early)findings.push({id:'early:'+early.start,rank:3,
-      text:'Early start tomorrow: “'+clip(early.title)+'” at '+clock(early.start)+'.',
-      why:'Your connected calendar.',say:'Set an alarm for '+clock(early.start-HOUR),
-      step:{kind:'reminder',request:'Set an alarm for '+clock(early.start-HOUR)+' tomorrow'}});
+    if(early){
+      // An hour before is enough for a meeting, never for a flight.
+      const alarm=early.start-(/\b(?:flight|fly(?:ing)? to|boarding)\b/i.test(early.title)?3:1)*HOUR,ahead=isoDay(new Date(alarm))===isoDay(tomorrow);
+      findings.push({id:'early:'+early.start,rank:3,
+        text:'Early start tomorrow: “'+clip(early.title)+'” at '+clock(early.start)+'.',
+        why:'Your connected calendar.',...(alarm>t?{say:'Set an alarm for '+clock(alarm),
+        step:{kind:'reminder',request:'Set an alarm for '+clock(alarm)+(ahead?' tomorrow':'')}}:{say:null})});}
   }
 
   // 5. A reminder that fires during a meeting.
