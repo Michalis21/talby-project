@@ -24,12 +24,24 @@ function spokenPick(text,count){
 const MARK='(?:highlight(?:s|ing)?|circles?|arrows?|rings?|pointers?|overlay)';
 const HIDE=new RegExp(`^(?:hide|clear|stop showing|turn off|get rid of) (?:the |that |this |your )?${MARK}$|^stop (?:highlighting|pointing|circling)(?: (?:it|that|this|things))?$|^(?:stop|end|quit|cancel) (?:guiding me|the guide|the tour|the walkthrough)$`);
 const LESSON=/^(?:show me how to|guide me through|walk me through|how do i) (?:sav(?:e|ing) (?:(?:it|this|that|a file|this file|the file) )?(?:as|to) (?:an? )?pdf|export(?:ing)? (?:(?:it|this|that|a file|this file|the file) )?(?:as|to) (?:an? )?pdf)$/;
+// "Tick remember me", "uncheck subscribe": the state to end in, so a box that is already right is left alone (CAT-A326).
+// "Check" and "turn on" mean many other things, so they need the word for the control.
+const NTH={first:1,second:2,third:3,fourth:4,fifth:5};
+const NOT_A_BOX=/^(?:it|that|this|these|those|them|all|everything|off\b.*|.*\b(?:mail|in|search|text|post|letter|chat|drop|dialog|lunch|light|lights|bluetooth|wi-?fi|airplane|dark|night|focus)(?: mode)?)$/;
+function parseTick(s){
+  const m=s.match(/^(tick|untick|uncheck|check|turn on|turn off|switch on|switch off|enable|disable)(?: the)?(?: (first|second|third|fourth|fifth))? (.{2,60}?)( (?:check ?box|tick ?box|toggle|box|switch|option))?$/);
+  if(!m||NOT_A_BOX.test(m[3])||/^(?:check ?box|tick ?box|box)$/.test(m[3]))return null;
+  const clear=/^(?:un)?tick$|^uncheck$/.test(m[1]),kind=(m[4]||'').trim();
+  if(!clear&&!(m[1]==='check'?/box$/:/^(?:check ?box|tick ?box|toggle)$/).test(kind))return null;
+  return {type:'click',name:m[3],want:/^un|off$|^disable$/.test(m[1])?'off':'on',...(m[2]?{pick:NTH[m[2]]}:{})};
+}
 function parseScreenControl(text){
   const s=String(text||'').toLowerCase().replace(/[’‘]/g,"'").replace(/[.!?]+$/,'').replace(/\s+/g,' ').trim()
     .replace(/^(?:hey |ok |okay )?(?:talby|tolby)[,!]?\s*/,'').replace(/^(?:please |can you |could you )/,'').replace(/ please$/,'');
   if(!s||s.length>120)return null;
   let m;
   if(HIDE.test(s))return {type:'numbers',op:'hide'};
+  {const tick=parseTick(s);if(tick)return tick;}
   if((m=s.match(/^(?:click|tap|press)(?: on)? (number )?([a-z0-9 -]{1,14})$/))){
     // "Press seven" may mean the key, so a bare number needs "click" or "tap".
     const n=spokenNumber(m[2]);if(n&&(m[1]||!s.startsWith('press')))return {type:'numbers',op:'click',number:n};
@@ -72,4 +84,10 @@ function parseScreenControl(text){
   if((m=s.match(/^drag (?:this|the) window to the (left|right|center|middle)(?: side)?$/)))return {type:'desktop-position',index:'current',position:m[1]==='middle'?'center':m[1]};
   return null;
 }
-module.exports={parseScreenControl,spokenNumber,spokenPick};
+function tickReply(r,want,app){
+  const box=r.kind==='CheckBox',done=box?(want==='on'?'ticked':'unticked'):(want==='on'?'switched on':'switched off');
+  if(r.unchanged)return {message:`“${r.clicked}” was already ${done} in ${app}, so I left it.`,kind:'window',evidence:{state:'unchanged',method:'uia-read'}};
+  if(!r.verified)return {message:`I pressed “${r.clicked}” in ${app}, but it still isn’t ${done}. The app may be waiting for something else first.`,kind:'window',evidence:{state:'handoff',method:'uia-invoke'}};
+  return {message:`${done[0].toUpperCase()+done.slice(1)} “${r.clicked}” in ${app}.`,kind:'window',evidence:{state:'verified',method:'uia-read-back'}};
+}
+module.exports={parseScreenControl,tickReply,spokenNumber,spokenPick};

@@ -1393,6 +1393,7 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
     }
     // "Click Save": the named control in the app in front (TalbyDesktopHost, UI Automation).
     if(intent.type==='click'&&process.platform==='darwin'){
+      if(intent.want)throw Object.assign(new Error(`On a Mac I can’t see yet whether “${intent.name}” is ticked, so I left it alone. Say “click ${intent.name}” to press it.`),{notStarted:true});
       // macOS: the Swift helper presses the named control through the Accessibility API.
       const mac=macBridge();if(!mac.available())throw Object.assign(new Error('Clicking on a Mac needs the Talby helper, which is not installed in this build.'),{notStarted:true});
       checkPermission?.();signal.throwIfAborted();runtime.set('executing',`Clicking “${intent.name}”…`);
@@ -1403,9 +1404,11 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
     }
     if(intent.type==='click'){
       if(!desktopBridge||process.platform!=='win32')throw Object.assign(new Error('Clicking needs Talby on Windows.'),{notStarted:true});
-      checkPermission?.();signal.throwIfAborted();runtime.set('executing',`Clicking “${intent.name}”…`);
-      let r;try{if(intent.how)throw Object.assign(new Error('not_found'),{code:'not_found'});r=await desktopBridge.clickFront(intent.name,{pick:intent.pick,talbyPid:process.pid,signal});}
+      checkPermission?.();signal.throwIfAborted();runtime.set('executing',`${intent.want?(intent.want==='on'?'Ticking':'Unticking'):'Clicking'} “${intent.name}”…`);
+      let r;try{if(intent.how)throw Object.assign(new Error('not_found'),{code:'not_found'});r=await desktopBridge.clickFront(intent.name,{pick:intent.pick,want:intent.want,talbyPid:process.pid,signal});}
       catch(error){if(!/not_found|couldn't find/i.test(error.message))throw error;
+        // A picture can’t tell reliably whether a box is ticked, so a tick is never guessed from one.
+        if(intent.want)throw Object.assign(new Error(`I couldn’t find a box or switch called “${intent.name}” that shows Windows whether it’s ticked, so I changed nothing. Say “click ${intent.name}” to press it anyway.`),{notStarted:true});
         // The app doesn't name that control for Windows: read the window's own pixels on this PC and click the words (goal S8).
         runtime.set('executing',`Looking for “${intent.name}” on screen…`);
         try{r=await clickBySightFront(intent,signal);}
@@ -1414,7 +1417,8 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
         if(r.choices)return {message:`“${intent.name}” appears ${r.total} times in ${app}:\n${r.choices.map((c,i)=>`${i+1}. ${c.name}`).join('\n')}\n\nSay “click ${intent.name} 2” to choose one. Nothing was clicked.`,kind:'window',evidence:{state:'unchanged',method:'ocr-read'}};
         return {message:`${intent.how==='right'?'Right-clicked':intent.how==='double'?'Double-clicked':'Clicked'} “${r.clicked}” in ${app}. ${intent.how?'I found the words on screen':'This app doesn’t name its buttons for Windows, so I found the words on screen'}. The picture was read on this PC and deleted.`,kind:'window',evidence:{state:'handoff',method:'ocr-click'}};}
       const app=require('./core/window-control.cjs').labelFor(r.window?.app||'')||'the app in front';
-      if(r.choices)return {message:`${r.total} controls in ${app} are called “${intent.name}”:\n${r.choices.map((c,i)=>`${i+1}. ${c.name} (${c.kind.replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase()})`).join('\n')}\n\nSay “click ${intent.name} 2” to choose one. Nothing was clicked.`,kind:'window',evidence:{state:'unchanged',method:'uia-read'}};
+      if(r.choices)return {message:`${r.total} controls in ${app} are called “${intent.name}”:\n${r.choices.map((c,i)=>`${i+1}. ${c.name} (${c.kind.replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase()})`).join('\n')}\n\nSay “${intent.want?`${intent.want==='on'?'tick':'untick'} the second ${intent.name}`:`click ${intent.name} 2`}” to choose one. Nothing was clicked.`,kind:'window',evidence:{state:'unchanged',method:'uia-read'}};
+      if(intent.want)return require('./core/screen-control.cjs').tickReply(r,intent.want,app);
       return {message:`Clicked “${r.clicked}” in ${app}.${r.state?` It’s now ${r.state.toLowerCase()}.`:''}`,kind:'window',evidence:r.verified?{state:'verified',method:'uia-read-back'}:{state:'handoff',method:'uia-invoke'}};
     }
     // Keys and scrolling go to the app in front, the one the person was using when they spoke.
@@ -3324,6 +3328,10 @@ app.whenReady().then(async()=>{
               // The number alone (CAT-A325): "Two." spoken while the numbers are shown clicks number 2; without numbers it stays a word.
               {await say('Show numbers');const count=numberOverlay?.items.length||0,meant=asRequest('Two.'),done=await say(meant),after=asRequest('Two.');await say('Press escape');
                 assert('“Two”, said while the numbers are on the screen, clicks number 2 (CAT-A325) · '+count+' numbers · '+meant+' · '+done.slice(0,70),count>1&&meant==='click 2'&&/^Clicked 2/.test(done)&&!numberOverlay&&after!=='click 2');}
+              // Tick (CAT-A326): Notepad's own Find window has a “Match case” box. Ticking it twice must leave it ticked.
+              {await say('Type tick test');await say('Press ctrl+f');await new Promise(r=>setTimeout(r,900));
+                const t0=Date.now(),on=await say('Tick match case'),ms=Date.now()-t0,again=await say('Tick match case'),off=await say('Untick match case'),none=await say('Tick no such box');await say('Press escape');
+                assert('“Tick match case” ends ticked however often it is said, and “untick” clears it (CAT-A326) · '+ms+' ms · '+[on,again,off,none].map(x=>x.slice(0,70)).join(' | '),/^Ticked “/.test(on)&&/already ticked/.test(again)&&/^Unticked “/.test(off)&&/changed nothing/.test(none));}
               const shownText=await say('Show numbers'),had=!!numberOverlay;
               try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}
               {const until=Date.now()+8000;while(numberOverlay&&Date.now()<until)await new Promise(r=>setTimeout(r,200));}

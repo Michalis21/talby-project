@@ -215,6 +215,8 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
   // "Tell me when this says Done, then set a timer" is one watch with a follow-up, not a two-step plan.
   if(intent.type==='help'&&intent.topic==='screen-watch')return intent;
   const compound=inspectLocalPlan(text,intent);
+  // "Tick the terms and conditions box" is one box whose name has an "and" in it.
+  if(compound?.failedStep&&intent.type==='click'&&intent.want&&/(?:box|toggle|switch|option)[.!?]*$/i.test(text.trim()))return intent;
   // Shutting down, restarting or sleeping ends everything else, so it is only ever asked for on its own.
   if(compound?.steps?.some(step=>step.type==='power'))return blocked('power-in-plan','Ask for shut down, restart or sleep on its own, after the other steps. No steps ran.');
   if(compound?.steps)return {type:'plan',steps:compound.steps};

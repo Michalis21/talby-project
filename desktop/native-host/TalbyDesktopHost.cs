@@ -394,25 +394,39 @@ internal static class TalbyDesktopHost {
         if(request.ContainsKey("ref"))return ClickRef(request);
         string wanted=Fold(Str(request,"name",80));if(wanted.Length==0)throw new Failure("request","Say the name of the button to click.");
         int pick=0;object rawPick;if(request.TryGetValue("pick",out rawPick)){if(!(rawPick is int)||(int)rawPick<1||(int)rawPick>9)throw new Failure("request","Choose 1 to 9.");pick=(int)rawPick;}
+        // "Tick" and "untick" name the state to end in, so a box that is already there is left alone.
+        string want=null;object rawWant;if(request.TryGetValue("want",out rawWant)){want=rawWant as string;if(want!="on"&&want!="off")throw new Failure("request","Choose on or off.");}
+        bool anyBox=want!=null&&wanted=="checkbox";
         int talby=0;object rawTalby;if(request.TryGetValue("talbyPid",out rawTalby)&&rawTalby is int)talby=(int)rawTalby;
         IntPtr window=GetForegroundWindow();var described=Describe(window);
         if((int)described["pid"]==talby)throw new Failure("talby","Click into the app you want first, then say it by voice.");
         var root=AutomationElement.FromHandle(window);if(root==null)throw new Failure("unreadable","Windows did not share this window's contents.");
-        var clickable=new OrCondition(new Condition[]{
+        Condition clickable=want!=null?(Condition)new PropertyCondition(AutomationElement.IsTogglePatternAvailableProperty,true):new OrCondition(new Condition[]{
             new PropertyCondition(AutomationElement.IsInvokePatternAvailableProperty,true),
             new PropertyCondition(AutomationElement.IsTogglePatternAvailableProperty,true),
             new PropertyCondition(AutomationElement.IsSelectionItemPatternAvailableProperty,true)});
         var found=root.FindAll(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.IsEnabledProperty,true),new PropertyCondition(AutomationElement.IsOffscreenProperty,false),clickable));
         var exact=new List<AutomationElement>();var partial=new List<AutomationElement>();int scanned=0;
-        foreach(AutomationElement e in found){if(++scanned>2000)break;string name;try{name=Fold(e.Current.Name);}catch{continue;}if(name.Length==0||name.Length>120)continue;
+        foreach(AutomationElement e in found){if(++scanned>2000)break;string name;try{name=Fold(e.Current.Name);if(anyBox){if(e.Current.ControlType==ControlType.CheckBox)exact.Add(e);continue;}}catch{continue;}if(name.Length==0||name.Length>120)continue;
             if(name==wanted)exact.Add(e);else if((" "+name+" ").Contains(" "+wanted+" "))partial.Add(e);}
         var matches=exact.Count>0?exact:partial;
-        if(matches.Count==0)throw new Failure("not_found","I couldn't find a button called that in this window.");
-        if(matches.Count>1&&pick==0){var names=new List<object>();for(int i=0;i<matches.Count&&i<9;i++){var c=matches[i].Current;names.Add(new {name=c.Name,kind=c.ControlType.ProgrammaticName.Replace("ControlType.","")});}return new {window=described,choices=names,total=matches.Count};}
+        if(matches.Count==0)throw new Failure("not_found",want!=null?"I couldn't find a box or switch called that in this window.":"I couldn't find a button called that in this window.");
+        if(matches.Count>1&&pick==0){var names=new List<object>();for(int i=0;i<matches.Count&&i<9;i++){var c=matches[i].Current;string label=c.ControlType.ProgrammaticName.Replace("ControlType.","");names.Add(new {name=want!=null&&String.IsNullOrEmpty(c.Name)?label:c.Name,kind=label});}return new {window=described,choices=names,total=matches.Count};}
         if(pick>matches.Count)throw new Failure("request","There aren't that many matches.");
         var element=matches[pick>0?pick-1:0];var info=element.Current;object pattern;
         if(info.IsPassword)throw new Failure("password","Talby doesn't click in password fields.");
         string kind=info.ControlType.ProgrammaticName.Replace("ControlType.","");
+        if(want!=null){
+            if(!element.TryGetCurrentPattern(TogglePattern.Pattern,out pattern))throw new Failure("unsupported","That control can't be switched on or off.");
+            var box=(TogglePattern)pattern;var goal=want=="on"?ToggleState.On:ToggleState.Off;var state=box.Current.ToggleState;bool already=state==goal;
+            // A box with a third, half-ticked state may need a second press; it is pressed again only after it has visibly moved.
+            for(int press=0;press<2&&state!=goal;press++){
+                var was=state;SideEffectStarted=true;box.Toggle();var clock=Stopwatch.StartNew();
+                do{state=box.Current.ToggleState;if(state!=was)break;Thread.Sleep(15);}while(clock.ElapsedMilliseconds<400);
+                if(state==was)break;
+            }
+            return new {window=described,clicked=String.IsNullOrEmpty(info.Name)?kind:info.Name,kind=kind,verified=state==goal,unchanged=already,state=state==ToggleState.On?"On":state==ToggleState.Off?"Off":"Mixed"};
+        }
         if(element.TryGetCurrentPattern(InvokePattern.Pattern,out pattern)){SideEffectStarted=true;((InvokePattern)pattern).Invoke();return new {window=described,clicked=info.Name,kind=kind,verified=false};}
         if(element.TryGetCurrentPattern(TogglePattern.Pattern,out pattern)){var t=(TogglePattern)pattern;var before=t.Current.ToggleState;SideEffectStarted=true;t.Toggle();var after=t.Current.ToggleState;return new {window=described,clicked=info.Name,kind=kind,verified=after!=before,state=after==ToggleState.On?"On":after==ToggleState.Off?"Off":"Mixed"};}
         if(element.TryGetCurrentPattern(SelectionItemPattern.Pattern,out pattern)){var item=(SelectionItemPattern)pattern;SideEffectStarted=true;item.Select();return new {window=described,clicked=info.Name,kind=kind,verified=item.Current.IsSelected,state="Selected"};}

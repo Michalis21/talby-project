@@ -36,6 +36,8 @@ function parseWeatherCommand(clean){
   if(pm&&!/^(?:the|this|today|tomorrow)$/i.test(pm[1]))place=pm[1].trim();
   // Typed requests are often lower case: "weather in london", "london weather", "weather new york tomorrow".
   if(!place){
+    // "Check the weather", "show me Paris weather": the words around the place are not the place.
+    const s=fold(t).replace(/^(?:(?:please|can you|could you|check|show|tell|give|get|see|look up|pull up|bring up|open|read|find|me|us|out|on|the(?! hague\b)|a|my|our|today's|tomorrow's|tonight's|this week's|current|latest|local|right now's) )+/,'').replace(/^(weather|forecast) right now$/,'$1');
     const STOP='(?:today|tomorrow|tonight|now|right now|this|next|on|at|in|for|during|over|the (?:morning|afternoon|evening|night|weekend|week)|morning|afternoon|evening|night|weekend|please)';
     const lower=s.match(new RegExp(`\\b(?:in|at|for) ([a-z][a-z'.-]*(?: [a-z][a-z'.-]*){0,3}?)(?= ${STOP}\\b|$)`))||s.match(new RegExp(`^(?:what(?:'s| is) the )?(?:weather|forecast|temperature)(?: like)? ([a-z][a-z'.-]*(?: [a-z][a-z'.-]*){0,3}?)(?= ${STOP}\\b|$)`))||s.match(/^([a-z][a-z'.-]*(?: [a-z][a-z'.-]*){0,2}) (?:weather|forecast)(?: (?:today|tomorrow|tonight|this week))?$/);
     const word=lower&&lower[1].trim();

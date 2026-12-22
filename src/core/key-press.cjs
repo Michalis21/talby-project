@@ -153,8 +153,8 @@ function parseClickCommand(input){
      /^(?:go to |open |show )?(?:the )?(?:previous|prev) page$/.test(s)?'previous':
      /^(?:submit|send)(?: the| this)? (?:form|application|request)$/.test(s)?'submit':null;
    if(g)return {type:'click',name:g};}
-  {const c=s.match(/^(?:check|tick|toggle)(?: the)?(?: (first|second|third|fourth|fifth|1st|2nd|3rd))? (?:check ?box|box)$/);
-   if(c)return {type:'click',name:'checkbox',...(ORDINAL[c[1]]?{pick:ORDINAL[c[1]]}:{})};}
+  {const c=s.match(/^(check|tick|toggle|uncheck|untick)(?: the)?(?: (first|second|third|fourth|fifth|1st|2nd|3rd))? (?:check ?box|box)$/);
+   if(c)return {type:'click',name:'checkbox',...(c[1]==='toggle'?{}:{want:c[1].startsWith('un')?'off':'on'}),...(ORDINAL[c[2]]?{pick:ORDINAL[c[2]]}:{})};}
   let m=s.match(rx(`^(?:click|tap|hit|press|push|select)(?: on)?(?: the)?(?: (first|second|third|fourth|fifth|1st|2nd|3rd))? (.+?)(?: (?:${KINDS}))?(?: ([1-9]))?$`));
   let greek=false;
   if(!m){m=s.match(/^(?:πατα|πατησε|κανε κλικ (?:στο|στη|στην))(?: (?:το|τη|την))?(?: κουμπι)? (.+)$/);greek=!!m;}
@@ -229,10 +229,11 @@ function validateNumbersStep(step){
 function validateClickStep(step){
   if(!step||step.type!=='click')return null;
   const keys=Object.keys(step).filter(k=>k!=='type');
-  if(typeof step.name!=='string'||!step.name.trim()||step.name.length>80||keys.some(k=>!['name','pick','how'].includes(k)))throw new Error('Say the name of the button to click.');
+  if(typeof step.name!=='string'||!step.name.trim()||step.name.length>80||keys.some(k=>!['name','pick','how','want'].includes(k)))throw new Error('Say the name of the button to click.');
   if(step.pick!==undefined&&!(Number.isInteger(step.pick)&&step.pick>=1&&step.pick<=9))throw new Error('Choose 1 to 9.');
   if(step.how!==undefined&&!['right','double'].includes(step.how))throw new Error('Choose right or double click.');
-  return {type:'click',name:step.name.trim(),...(step.how?{how:step.how}:{}),...(step.pick?{pick:step.pick}:{})};
+  if(step.want!==undefined&&!['on','off'].includes(step.want))throw new Error('Choose on or off.');
+  return {type:'click',name:step.name.trim(),...(step.want?{want:step.want}:{}),...(step.how?{how:step.how}:{}),...(step.pick?{pick:step.pick}:{})};
 }
 
 function validateKeyStep(step){
