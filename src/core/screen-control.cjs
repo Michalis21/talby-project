@@ -45,6 +45,7 @@ function parseScreenControl(text){
   if((m=s.match(/^(?:press|say|answer|choose) (yes|no|ok|okay)(?: (?:to|in|on) (?:it|this|that|the (?:dialog(?:ue)?(?: box)?|pop-?up|message|question)))?$/)))return {type:'click',name:m[1]==='okay'?'ok':m[1]};
   if(/^(?:cancel|leave) (?:the|this|that) (?:dialog(?:ue)?(?: box)?|pop-?up)$/.test(s))return {type:'keys',combo:'escape',repeat:1};
   if(/^what can i (?:click|press)(?: here| on)?$|^(?:what|which) (?:buttons|controls) (?:are there|are here|can i (?:click|press))$|^what are my (?:options|choices) here$/.test(s))return {type:'numbers',op:'show'};
+  {const seek=require('./scroll-until.cjs').parseScrollUntil(s);if(seek)return seek;}
   if((m=s.match(/^which button (saves|sends|prints|exports|deletes|closes|shares) (?:this|it|that)$/)))return {type:'numbers',op:'find',query:m[1].replace(/s$/,'')};
   if(/^(?:go to|open|focus|focus on|click|click in|select) (?:the )?address bar$/.test(s))return {type:'keys',combo:'ctrl+l',repeat:1};
   if((m=s.match(/^(?:press |hit )?tab (?:(once|twice)|(\d{1,2}|[a-z]+) times)$/))){const n=m[1]?(m[1]==='once'?1:2):spokenNumber(m[2]);if(n&&n<=MAX_REPEAT)return {type:'keys',combo:'tab',repeat:n};}

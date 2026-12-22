@@ -1370,6 +1370,25 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
         if(step.hints)return reply('Step '+(step.index+1)+' of '+step.steps.length+' · '+label+'. '+step.hints[step.index]+(next?' Say “next guide step” to see '+next+'.':' Say “stop guide” to finish.'));
         return reply('Step '+(step.index+1)+' of '+step.steps.length+': “'+matches[0].name+'”. '+(next?'When “'+next+'” is visible, say “next guide step”.':'This is the last step. Say “stop guide” to clear it.'));
       }
+      if(intent.op==='seek'){
+        if(privateActive())return {message:require('./core/private-mode.cjs').REFUSAL,kind:'window',evidence:{state:'unchanged',method:'ocr-read'}};
+        if(!systemHost?.available)throw Object.assign(new Error('Scrolling needs Talby on 64-bit Windows.'),{notStarted:true});
+        hideNumbers();const seek=require('./core/scroll-until.cjs'),{windowsOcr}=require('./core/screen-text.cjs'),{keyCodes}=require('./core/key-press.cjs'),way=intent.way||'down';
+        const target=(await systemHost.call({action:'foreground'},{timeout:2000}))?.window,turn=keyCodes({combo:way==='up'?'page up':'page down'});
+        runtime.set('executing',`Looking for “${intent.query}”…`);
+        const found=await seek.scrollUntil(intent.query,{way,signal,talbyPid:process.pid,front:()=>desktopBridge.foregroundWindow({signal}),
+          same:async w=>(await desktopBridge.foregroundWindow({signal})).handle===w.handle,
+          read:async w=>{const shot=await captureWindowFile(w);try{const {results:[one]=[]}=await windowsOcr([shot.file],{signal,words:true});if(!one?.ok)throw Object.assign(new Error('Windows could not read this window.'),{notStarted:true});return one;}finally{await shot.cleanup();}},
+          scroll:async(direction,amount)=>{checkPermission?.();return (await systemHost.call({action:'scroll',direction,amount,target,talbyPid:process.pid},{timeout:6000}))?.method;},
+          page:async()=>{checkPermission?.();await systemHost.call({action:'press-keys',mods:turn.mods,key:turn.key,repeat:1,target,talbyPid:process.pid},{timeout:6000});}});
+        const appName=require('./core/window-control.cjs').labelFor(found.window.app)||found.window.app||'this app';
+        if(found.found){
+          const b=found.hit.box,w=found.window.bounds,sx=w.width/found.image.width,sy=w.height/found.image.height;
+          await showNumbers(found.window,[{name:found.hit.text,kind:'Text',bounds:{x:Math.round(w.x+b.x*sx),y:Math.round(w.y+b.y*sy),width:Math.max(1,Math.round(b.width*sx)),height:Math.max(1,Math.round(b.height*sy))}}],{highlight:true,signal});
+          // The mark belongs to this view of the page: once you scroll on it would point at nothing, so it goes by itself.
+          const mark=numberOverlay;setTimeout(()=>{if(mark&&numberOverlay===mark)hideNumbers();},5000).unref?.();
+        }
+        return {message:seek.seekReply(found,intent.query,way,appName),kind:'window',evidence:{state:found.found&&found.scrolls?'verified':'unchanged',method:'ocr-read'}};}
       if(intent.op==='show'){runtime.set('executing','Finding what you can click…');
         const {window:w,items}=await desktopBridge.listFront({talbyPid:process.pid,signal});
         if(!items.length)throw Object.assign(new Error('This window doesn’t share any clickable controls with Windows. Try “click” with the button’s name.'),{notStarted:true});
@@ -1890,7 +1909,7 @@ async function showNumbers(target,items,{highlight=false,guide=null,signal}={}){
     if(numberOverlay!==shown)return;
     try{
       if(shown.scope!==memoryScope())return hideNumbers('superseded');
-      if(highlight&&items.length===1&&desktopBridge.serve){
+      if(highlight&&items.length===1&&items[0].ref&&desktopBridge.serve){
         let why={reason:'lost'};
         const bounds=await desktopBridge.locateGuide(target,items[0],{lost:x=>{why=x;},
           signal:AbortSignal.timeout(1500),current:()=>shown===numberOverlay&&shown.scope===memoryScope()
@@ -3350,6 +3369,13 @@ app.whenReady().then(async()=>{
               {const until=Date.now()+8000;while(numberOverlay&&Date.now()<until)await new Promise(r=>setTimeout(r,200));}
               const why=await say('Click 3');
               assert('When the numbered window goes away, “Click 3” clicks nothing and says why (CAT-A312) · '+shownText.slice(0,40)+' · '+why.slice(0,110),had&&!numberOverlay&&/I let go of the numbers because .+ Say “show numbers” to see them again/.test(why));
+              // Scroll until (CAT-A328): a long page in Notepad with the words far below the first screen.
+              {const page=path.join(app.getPath('temp'),'talby-scroll-check.txt');fs.writeFileSync(page,Array.from({length:240},(_,i)=>i===130?'Pricing starts here':'Line of plain words number '+(i+1)).join('\r\n'));
+                require('node:child_process').spawn('notepad.exe',[page],{detached:true,stdio:'ignore'}).unref();await new Promise(r=>setTimeout(r,2500));await say('Switch to Notepad');await new Promise(r=>setTimeout(r,600));
+                const t0=Date.now(),found=await say('Scroll until you see pricing starts here'),ms=Date.now()-t0,marked=!!numberOverlay&&numberOverlay.items[0]?.name||'';
+                const t1=Date.now(),missing=await say('Scroll until you see purple elephants'),ms2=Date.now()-t1;
+                assert('“Scroll until you see …” stops at the words and marks them, or says it reached the end (CAT-A328) · '+ms+' ms · '+found.slice(0,80)+' · marked “'+marked+'” · '+ms2+' ms · '+missing.slice(0,90),/^Here’s “Pricing starts here”/i.test(found)&&/pricing/i.test(marked)&&/to the end and didn’t see/.test(missing));
+                try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}fs.rmSync(page,{force:true});}
               await command('Open Notepad');await new Promise(r=>setTimeout(r,2000));}
             // Confirm before send / delete (CAT-A279): “Click Send” is held until “Go ahead”.
             {await command('Click Send');const held=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';

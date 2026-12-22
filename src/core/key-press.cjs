@@ -215,13 +215,14 @@ function parseFindCommand(s){
 }
 function validateNumbersStep(step){
   if(!step||step.type!=='numbers')return null;
-  if(!['show','hide','click','find','guide','advance','previous','tour'].includes(step.op))throw new Error('Choose show, hide or click a number.');
+  if(!['show','hide','click','find','guide','advance','previous','tour','seek'].includes(step.op))throw new Error('Choose show, hide or click a number.');
   const keys=Object.keys(step).filter(k=>!['type','op'].includes(k));
   if(step.op==='guide'){
     if(keys.length!==1||keys[0]!=='query')throw new Error('Invalid guide request.');
     require('./control-guide.cjs').labels(step.query);
     return {type:'numbers',op:'guide',query:step.query};
   }
+  if(step.op==='seek'){if(typeof step.query!=='string'||!step.query.trim()||step.query.length>80||/[\n\r<>]/.test(step.query)||keys.some(k=>!['query','way'].includes(k))||step.way!==undefined&&!['up','down'].includes(step.way))throw new Error('Say the words to scroll to.');return {type:'numbers',op:'seek',query:step.query.trim(),...(step.way?{way:step.way}:{})};}
   if(step.op==='find'){if(typeof step.query!=='string'||!step.query.trim()||step.query.length>80||/[\n\r<>]/.test(step.query)||keys.some(k=>!['query','near'].includes(k))||(step.near!==undefined&&!['right','left','above','below','next'].includes(step.near)))throw new Error('Say what you’re looking for.');return {type:'numbers',op:'find',query:step.query.trim(),...(step.near?{near:step.near}:{})};}
   if(step.op==='click'){if(!Number.isInteger(step.number)||step.number<1||step.number>99||keys.some(k=>k!=='number'))throw new Error('Choose a number from 1 to 99.');return {type:'numbers',op:'click',number:step.number};}
   if(keys.length)throw new Error('Invalid request.');return {type:'numbers',op:step.op};
