@@ -1387,7 +1387,16 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
         const target=(await systemHost.call({action:'foreground'},{timeout:2000}))?.window;
         runtime.set('executing',`Looking for “${intent.query}”…`);
         if(target?.pid!==process.pid&&target&&require('./core/screen-memory.cjs').blocked({app:target.app,title:target.title||''}))return {message:'That window looks private (a password manager, bank or private window), so I did not look at it.',kind:'window',evidence:{state:'unchanged',method:'ocr-read'}};
-        const looks=[];if(smokeMode)seekLooks=looks;
+        // Most text apps share their text with Windows: the words are found there at once, and only other apps are read from pictures (CAT-A376).
+        checkPermission?.();if(smokeMode)seekQuick='';const quick=await desktopBridge.seekText({query:intent.query,way},{talbyPid:process.pid,signal}).catch(error=>{if(signal.aborted||/different window/.test(error.message))throw error;return null;});
+        if(quick?.state==='found'){
+          const appName=require('./core/window-control.cjs').labelFor(quick.window.app)||quick.window.app||'this app';
+          await showNumbers(quick.window,[{name:quick.name,kind:'Text',bounds:quick.bounds}],{highlight:true,signal});
+          const mark=numberOverlay;setTimeout(()=>{if(mark&&numberOverlay===mark)hideNumbers();},5000).unref?.();
+          return {message:seek.seekReply({found:true,scrolls:quick.moved?1:0,hit:{text:quick.name}},intent.query,way,appName),kind:'window',evidence:quick.moved?{state:'verified',method:'uia-read-back'}:{state:'unchanged',method:'uia-read'}};
+        }
+        if(quick?.state==='absent'&&quick.whole)return {message:seek.seekReply({ended:true},intent.query,way,require('./core/window-control.cjs').labelFor(quick.window.app)||quick.window.app||'this app'),kind:'window',evidence:{state:'unchanged',method:'uia-read'}};
+        const looks=[];if(smokeMode){seekLooks=looks;seekQuick=quick?.state||'no answer';}
         const found=await seek.scrollUntil(intent.query,{way,signal,onLook:smokeMode?(n,view)=>{const all=(view.lines||[]).map(l=>l.words.map(w=>w.text).join(' '));looks.push(Date.now()+' '+all.length+' lines “'+(all[2]||'')+'” to “'+(all.at(-2)||'')+'” '+all.filter(x=>/pric|start/i.test(x)).join('/'));}:undefined,talbyPid:process.pid,front:()=>desktopBridge.foregroundWindow({signal}),
           same:async w=>(await desktopBridge.foregroundWindow({signal})).handle===w.handle,
           read:async(w,captured)=>{const shot=await captureWindowFile(w);captured?.();try{const {results:[one]=[]}=await windowsOcr([shot.file],{signal,words:true});if(!one?.ok)throw Object.assign(new Error('Windows could not read this window.'),{notStarted:true});return one;}finally{await shot.cleanup();}},
@@ -1971,7 +1980,7 @@ async function projectReview(intent,scope){
 }
 // The number overlay: a transparent, click-through window over the app in front. UI Automation gives
 // physical pixels; Electron places windows in DIPs, so each rectangle is converted per display.
-let seekLooks=[];let numberOverlay=null,overlayEnd=null; // overlayEnd: why the numbers last went away, so “click 3” can say so (CAT-A312)
+let seekLooks=[],seekQuick='';let numberOverlay=null,overlayEnd=null; // overlayEnd: why the numbers last went away, so “click 3” can say so (CAT-A312)
 function hideNumbers(reason,detail){if(!numberOverlay)return;if(typeof reason==='string')overlayEnd={reason,detail,at:Date.now()};else overlayEnd=null;clearTimeout(numberOverlay.timer);clearTimeout(numberOverlay.watch);const w=numberOverlay.win;numberOverlay=null;if(w&&!w.isDestroyed())w.destroy();}
 async function showNumbers(target,items,{highlight=false,guide=null,signal}={}){
   hideNumbers();
@@ -3508,16 +3517,16 @@ app.whenReady().then(async()=>{
                   const t5=Date.now(),every=await say('Change every red to green'),took5=Date.now()-t5,after5=await pageNow(),beside=await say('Add old before the word door'),comma=await say('Add a comma after shoes'),caps=await say('Make the word heading uppercase'),after6=await pageNow();
                   assert('“Change every red to green” changes each one it can see, “add … before …” and capitals land where they should (CAT-A374) · '+took5+' ms · '+[every,after5,beside,comma,caps,after6].map(x=>x.slice(0,200)).join(' | '),/^Changed “red” to “green” 3 times/.test(every)&&/bright green\..*and green shoes, green hats$/i.test(after5)&&!/\bred\b/i.test(after5)&&/by the old door/.test(after6)&&/already|^Changed/.test(comma)&&/^HEADING /.test(after6));
                   // Moving and selecting by keyboard (CAT-A375), typed over so the page shows where each one landed.
-                  await say('Press ctrl+end');const t7=Date.now();await say('Select the last two words');const took7=Date.now()-t7;await say('Type two capes');await say('Go to the start of the line');await say('Type Finally');await say('Go to the end of the line');await say('Type here');const after7=await pageNow();
+                  await say('Press ctrl+end');const t7=Date.now();await say('Select the last two words');const took7=Date.now()-t7;await say('Type two capes');await say('Go to the start of the line');await say('Type Finally');await say('Go to the end of the line');await say('Type again');const after7=await pageNow();
                   assert('“Select the last two words”, “go to the start of the line” and “go to the end of the line” land where they should (CAT-A375) · '+took7+' ms · '+after7.slice(-90),/Finally ?Another part\..*two capes ?here$/i.test(after7));}
                 assert('“Copy this word / sentence / paragraph” takes the words under the mouse (CAT-A370) · '+line,/ms · umbrella \| The umbrella is red\. \| The umbrella is red\. It stands by the door\. Nobody uses it in summer\.$/i.test(line));
                 try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}fs.rmSync(page,{force:true});}
               // Scroll until (CAT-A328): a long page in Notepad with the words far below the first screen.
               {const page=path.join(app.getPath('temp'),'talby-scroll-check.txt');fs.writeFileSync(page,Array.from({length:240},(_,i)=>i===130?'Pricing starts here':'Line of plain words number '+(i+1)).join('\r\n'));
                 require('node:child_process').spawn('notepad.exe',[page],{detached:true,stdio:'ignore'}).unref();await new Promise(r=>setTimeout(r,2500));await say('Switch to Notepad');await new Promise(r=>setTimeout(r,600));
-                const t0=Date.now(),found=await say('Scroll until you see pricing starts here'),ms=Date.now()-t0,marked=!!numberOverlay&&numberOverlay.items[0]?.name||'',looks=seekLooks.map((x,i,a)=>(i?Number(x.slice(0,13))-Number(a[i-1].slice(0,13)):0)+'ms'+x.slice(13)).join(' ; ');
+                seekLooks=[];const t0=Date.now(),found=await say('Scroll until you see pricing starts here'),ms=Date.now()-t0,marked=!!numberOverlay&&numberOverlay.items[0]?.name||'',looks=seekLooks.map((x,i,a)=>(i?Number(x.slice(0,13))-Number(a[i-1].slice(0,13)):0)+'ms'+x.slice(13)).join(' ; ');
                 const t1=Date.now(),missing=await say('Scroll until you see purple elephants'),ms2=Date.now()-t1;
-                assert('“Scroll until you see …” stops at the words and marks them, or says it reached the end (CAT-A328) · '+ms+' ms · '+found.slice(0,80)+' · marked “'+marked+'” · '+ms2+' ms · '+missing.slice(0,90)+' · looks: '+looks,/^Here’s “Pricing starts here”/i.test(found)&&/pricing/i.test(marked)&&/to the end and didn’t see/.test(missing));
+                assert('“Scroll until you see …” stops at the words and marks them, or says it reached the end (CAT-A328) · '+ms+' ms · '+found.slice(0,80)+' · marked “'+marked+'” · '+ms2+' ms · '+missing.slice(0,90)+' · asked the app: '+(seekQuick||'found')+' · looks: '+looks,/^Here’s “Pricing starts here”/i.test(found)&&/pricing/i.test(marked)&&/to the end and didn’t see/.test(missing));
                 try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}fs.rmSync(page,{force:true});}
               await command('Open Notepad');await new Promise(r=>setTimeout(r,2000));}
             // Confirm before send / delete (CAT-A279): “Click Send” is held until “Go ahead”.

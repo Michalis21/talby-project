@@ -112,6 +112,13 @@ class DesktopBridge extends EventEmitter {
     const near=v=>typeof v==='string'?v.slice(0,2):'';
     return {window:cleanWindow(data?.window),selected:typeof data.selected==='string'?data.selected.slice(0,4000):null,editable:typeof data.editable==='boolean'?data.editable:null,before:near(data.before),after:near(data.after)};
   }
+  // Words further along in the page, looked up in the app's own text and scrolled into view. state: found, moved (in view, place unknown),
+  // absent (whole: the app shares all its text, so it really isn't there; a web page may still load more; not in the text the app shares) or unsupported (the app shares none).
+  async seekText({query,way},{talbyPid,signal}={}){
+    if(typeof query!=='string'||!query.trim()||query.length>80)throw Object.assign(new Error('Say the words to look for.'),{notStarted:true});
+    const data=await this.#call({action:'seek-text',query:query.trim(),...(way==='up'?{up:true}:{}),...(talbyPid?{talbyPid}:{})},{signal,mutating:true}),state=['found','moved','absent'].includes(data?.state)?data.state:'unsupported';
+    return {window:cleanWindow(data?.window),state,...(state==='found'?{moved:data.moved===true,name:text(data.name,120)?data.name:query,bounds:bounds(data.bounds)}:{}),...(state==='absent'?{whole:data.whole===true}:{})};
+  }
   // What stands at that spot, by name and kind only; presses nothing. Same checks as the click itself.
   async lookPoint({x,y,handle},{talbyPid,signal}={}){
     if(![x,y].every(Number.isSafeInteger)||typeof handle!=='string'||!/^[0-9A-F]{1,16}$/i.test(handle))throw Object.assign(new Error('Invalid point.'),{notStarted:true});

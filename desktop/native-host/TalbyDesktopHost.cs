@@ -459,6 +459,48 @@ internal static class TalbyDesktopHost {
         }
         return new {window=described,texts=texts};
     }
+    // "Scroll until you see pricing" where the app shares its text: the words are looked up from the part on screen onward and brought into view,
+    // without reading a single picture. Nothing is selected or typed. Only the matching words leave this process.
+    static TextPattern MainText(IntPtr window,out bool whole){
+        whole=false;
+        object pattern;var focused=AutomationElement.FocusedElement;
+        for(int i=0;i<12&&focused!=null;i++){
+            var c=focused.Current;if(c.IsPassword)throw new Failure("password","Talby doesn't read password fields.");
+            // A one-line box, such as a search bar, is not the page.
+            if((c.ControlType==ControlType.Document||c.ControlType==ControlType.Edit&&c.BoundingRectangle.Height>120)&&focused.TryGetCurrentPattern(TextPattern.Pattern,out pattern)&&GetAncestor(new IntPtr(OwnerHandle(focused)),2)==window){whole=c.ControlType==ControlType.Edit;return (TextPattern)pattern;}
+            if(c.NativeWindowHandle!=0&&new IntPtr(c.NativeWindowHandle)==window)break;focused=TreeWalker.ControlViewWalker.GetParent(focused);
+        }
+        return null;
+    }
+    static int OwnerHandle(AutomationElement e){for(int i=0;i<20&&e!=null;i++){int h=e.Current.NativeWindowHandle;if(h!=0)return h;e=TreeWalker.ControlViewWalker.GetParent(e);}return 0;}
+    static object SeekText(Dictionary<string,object> request){
+        string query=Str(request,"query",80);bool up=request.ContainsKey("up");IntPtr window=GetForegroundWindow();var described=Describe(window,true);
+        int talby=0;object rawTalby;if(request.TryGetValue("talbyPid",out rawTalby)&&rawTalby is int)talby=(int)rawTalby;
+        if((int)described["pid"]==talby)throw new Failure("talby","Click into the page you want first, then say it by voice.");
+        try{
+            bool whole;var text=MainText(window,out whole);if(text==null)return new {window=described,state="unsupported"};
+            var visible=text.GetVisibleRanges();if(visible.Length==0)return new {window=described,state="unsupported"};
+            // From the top of what is on screen when looking down, and from its bottom when looking up: words already in view count.
+            var area=text.DocumentRange.Clone();
+            if(up)area.MoveEndpointByRange(TextPatternRangeEndpoint.End,visible[visible.Length-1],TextPatternRangeEndpoint.End);
+            else area.MoveEndpointByRange(TextPatternRangeEndpoint.Start,visible[0],TextPatternRangeEndpoint.Start);
+            for(int tries=0;tries<50;tries++){
+                var hit=area.FindText(query,up,true);if(hit==null)return new {window=described,state="absent",whole=whole};
+                if(InWord(Beside(hit,true))||InWord(Beside(hit,false))){
+                    // Part of a longer word ("art" in "start"): look on from there.
+                    if(up)area.MoveEndpointByRange(TextPatternRangeEndpoint.End,hit,TextPatternRangeEndpoint.Start);else area.MoveEndpointByRange(TextPatternRangeEndpoint.Start,hit,TextPatternRangeEndpoint.End);
+                    continue;
+                }
+                var frame=Frame(window);Func<System.Windows.Rect[]> shown=()=>{var list=new List<System.Windows.Rect>();foreach(var r in hit.GetBoundingRectangles())if(r.Width>1&&r.Height>1&&r.Top>=frame.Top&&r.Bottom<=frame.Bottom&&r.Left>=frame.Left&&r.Left<frame.Right)list.Add(r);return list.ToArray();};
+                var before=shown();bool moved=before.Length==0;
+                if(moved){SideEffectStarted=true;hit.ScrollIntoView(!up);var clock=Stopwatch.StartNew();do{Thread.Sleep(20);before=shown();}while(before.Length==0&&clock.ElapsedMilliseconds<400);}
+                if(GetForegroundWindow()!=window)throw new Failure("changed","A different window came to the front.");
+                if(before.Length==0)return new {window=described,state="moved"};
+                var box=before[0];return new {window=Describe(window,true),state="found",moved=moved,name=Clip(hit.GetText(120),100),bounds=new Dictionary<string,object>{{"x",(int)box.Left},{"y",(int)box.Top},{"width",(int)Math.Ceiling(box.Width)},{"height",(int)Math.Ceiling(box.Height)}}};
+            }
+            return new {window=described,state="unsupported"};
+        }catch(Failure){throw;}catch{return new {window=described,state="unsupported"};}
+    }
     static object ClickFront(Dictionary<string,object> request){
         if(request.ContainsKey("ref"))return ClickRef(request);
         string wanted=Fold(Str(request,"name",80));if(wanted.Length==0)throw new Failure("request","Say the name of the button to click.");
@@ -599,13 +641,14 @@ internal static class TalbyDesktopHost {
         if(action=="probe-app")return ProbeApp(request);
         if(action=="locate-app")return LocateApp(request);
         if(action=="launch-package")return LaunchPackage(request);
-        if(action=="version")return new { protocol=1,platform="windows-x64",capabilities=new[]{"windows","geometry","focus","position","app-registration","app-launch","read","controls","click-front","click-point","list-front","context-front"} };
+        if(action=="version")return new { protocol=1,platform="windows-x64",capabilities=new[]{"windows","geometry","focus","position","app-registration","app-launch","read","controls","click-front","click-point","list-front","context-front","seek-text"} };
         if(action=="display"){var display=ActiveDisplay();return new { device=display.Device,workArea=Bounds(display.Work) };}
         if(action=="foreground")return new { window=Describe(GetForegroundWindow(),true) };
         if(action=="click-front")return ClickFront(request);
         if(action=="click-point")return ClickPoint(request);
         if(action=="list-front")return ListFront(request);
         if(action=="context-front")return ContextFront(request);
+        if(action=="seek-text")return SeekText(request);
         if(action=="point")return PointElement(request);
         if(action=="check"){
             object supplied;if(!request.TryGetValue("windows",out supplied))throw new Failure("request","Choose connected windows to check.");var entries=supplied as object[];if(entries==null||entries.Length>12)throw new Failure("request","Too many connected windows.");var results=new List<object>();

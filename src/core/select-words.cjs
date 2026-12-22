@@ -151,12 +151,12 @@ async function selectWords(intent,{bridge,read,type,erase,rewrite,point,blocked,
       const fresh=await rewrite(intent.put,done.selected.trim());signal?.throwIfAborted();
       if(fresh===null)throw new Error('The selection changed while I was writing, so I left your text as it was.');
       if(!fresh)throw new Error('The AI didn’t return any text, so nothing was changed.');
-      if(fresh===done.selected.trim())return {message:`That ${intent.unit} already reads that way, so I changed nothing.`,kind:'window',evidence:{state:'unchanged',method:'uia-read-back'}};
+      if(fresh===done.selected.trim())return {message:`That ${intent.unit} already reads that way, so I changed nothing.`,kind:'window',evidence:{state:'unchanged',method:'uia-read'}};
       const [,lead,tail]=/^(\s*)[\s\S]*?(\s*)$/.exec(done.selected);await type(lead+fresh+tail);
       return {message:`Rewrote the ${intent.unit} in ${app}: “${fresh.length>300?fresh.slice(0,299)+'…':fresh}” Say “undo that” to put the old one back.`,kind:'window',edits:1,evidence:{state:'handoff',method:'send-input'}};
     }
     const put=await change(one);
-    if(intent.edit!=='delete'&&put===done.selected.trim())return {message:`“${short}” already reads that way, so I changed nothing.`,kind:'window',evidence:{state:'unchanged',method:'uia-read-back'}};
+    if(intent.edit!=='delete'&&put===done.selected.trim())return {message:`“${short}” already reads that way, so I changed nothing.`,kind:'window',evidence:{state:'unchanged',method:'uia-read'}};
     return {message:intent.edit==='delete'?`Deleted “${short}” in ${app}. Say “undo that” to bring it back.`:`Changed “${short}” to “${shorten(put)}” in ${app}. Say “undo that” to put it back.`,kind:'window',edits:1,evidence:{state:'handoff',method:'send-input'}};
   }
   const {got,verified}=await pick(span),short=shorten(got??span.text??'');
