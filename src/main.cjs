@@ -1,4 +1,5 @@
 'use strict';
+const {plainError}=require('./core/plain-errors.cjs');
 const {clockTime}=require('./core/clock.cjs');
 const {app,BrowserWindow,ipcMain,screen,globalShortcut,Tray,Menu,nativeImage,nativeTheme,shell,dialog,safeStorage,Notification,protocol,net,session,powerMonitor,powerSaveBlocker,clipboard,desktopCapturer}=require('electron');
 // Electron 44+ clipboard calls are promises; every clipboard use goes through this async wrapper.
@@ -98,7 +99,7 @@ async function checkTopic(item){
     const failures=(previous.failures||0)+1;db.watchState={...db.watchState,[item.id]:{...previous,failures}};
     later(Math.min(6*3600000,failures*600000)); // try again in 10, 20, 30 … minutes instead of asking every tick
     try{save();}catch{}
-    if(failures===3)addMessage('assistant',`Tolby could not check the news on ${item.topic} three times in a row (${error.message}). It will keep trying.`,'schedule');
+    if(failures===3)addMessage('assistant',`Tolby could not check the news on ${item.topic} three times in a row (${plainError(error).replace(/\.$/,'')}). It will keep trying.`,'schedule');
     return;
   }
   if(!db.schedules.some(x=>x.id===item.id))return; // stopped while it was being checked
@@ -131,7 +132,7 @@ async function checkWatch(item){
     outcome=compareWatch(previous.hash?previous:null,body.toString('utf8'));
   }catch(error){
     const failures=(previous.failures||0)+1;db.watchState={...db.watchState,[item.id]:{...previous,failures,checkedAt:Date.now()}};try{save();}catch{}
-    if(failures===3)addMessage('assistant',`Talby could not check ${item.url} three times in a row (${error.message}). It will keep trying.`,'schedule');
+    if(failures===3)addMessage('assistant',`Talby could not check ${item.url} three times in a row (${plainError(error).replace(/\.$/,'')}). It will keep trying.`,'schedule');
     return;
   }
   // Phrase watch (Tolby): tells you when the page newly mentions your words, and quotes the sentence it found.
@@ -467,6 +468,7 @@ function currentChat(){return db.chats.find(c=>c.id===db.active);}
 function newChat(){const chat={id:randomUUID(),title:'New conversation',created:Date.now(),messages:[]};db.chats.unshift(chat);db.chats=db.chats.slice(0,100);db.active=chat.id;save();return chat;}
 function addMessage(role,text,kind,metadata){
   const chat=currentChat()||newChat(),previous={messages:chat.messages.slice(),sequence:chat.sequence,title:chat.title};
+  if(role==='assistant'&&kind==='error')text=plainError(text);
   const message=appendMessage(chat,{role,text,kind,taskId:activeTaskId,...metadata});
   if(role==='user'&&chat.title==='New conversation')chat.title=text.slice(0,42);
   try{save();}catch(error){Object.assign(chat,previous);throw error;}
@@ -812,14 +814,14 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
         const password=String(await clip.readText().catch(()=>'')||'').replace(/\s+/g,'');
         if(password.length<8||password.length>100)return complete('Copy your app password first, then say it again. '+imap.CONNECT_HELP,'answer');
         runtime.set('executing','Checking your mailbox…');
-        try{await imap.unread({address,password,limit:1});}catch(e){return complete('Your mail provider did not accept that sign-in: '+(e.message||'unknown error')+' Nothing was saved. '+imap.CONNECT_HELP,'answer');}
+        try{await imap.unread({address,password,limit:1});}catch(e){return complete('Your mail provider did not accept that sign-in: '+plainError(e)+' Nothing was saved. '+imap.CONNECT_HELP,'answer');}
         await store.write(JSON.stringify({address,password}));sources.forget('mail');try{await clip.clear();}catch{}shoreAdd('rule','Email glance connected for '+address.replace(/^(.).*(@.*)$/,'$1…$2')+' (read-only).','You connected it.');
         return complete('Connected. Talby stored your app password encrypted on this PC and cleared your clipboard. Ask “Any unread email?” any time. It only reads senders, subjects and dates.','answer');}
       let saved=null;try{saved=JSON.parse(await store.read()||'null');}catch{}
       if(!saved?.address)return complete('Email isn’t connected yet. '+imap.CONNECT_HELP,'answer');
       runtime.set('executing','Checking your inbox…');
       try{return complete(imap.describe(await imap.unread({address:saved.address,password:saved.password,limit:5})),'answer');}
-      catch(e){return complete('Talby couldn’t read your inbox: '+(e.message||'unknown error')+' Your email stayed untouched.','answer');}}
+      catch(e){return complete('Talby couldn’t read your inbox: '+plainError(e)+' Your email stayed untouched.','answer');}}
     // Tolby (V3, core/tolby.cjs): notices what you might have missed, from what Talby already keeps on this PC.
     if(intent.type==='help'&&intent.topic&&intent.topic.startsWith('tolby-')){const tolby=require('./core/tolby.cjs');const level=tolby.normalizeLevel(db.settings.tolby);
       if(intent.topic==='tolby-next'){const sig=await tolbySignals(signal,{need:['calendar'],wait:1000}),note=lateNote(sig.late);return complete(require('./core/tolby-next.cjs').nextUp({now:new Date(),events:sig.events,reminders:db.reminders,timers:db.timers,tasks:db.tasks,name:db.settings.tolbyName||'Tolby'}).text+(note?' '+note:''),'answer');}
@@ -1225,7 +1227,7 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
         if(!entry)break;
         if(entry.undoable===false){done.push(`Stopped at “${entry.label}”: Talby can’t undo that itself. ${entry.hint}`);break;}
         undoJournal.take();
-        try{await entry.run(signal);done.push(`Undone: ${entry.label}`);}catch(e){done.push(`Couldn’t undo “${entry.label}”: ${e.message}`);break;}
+        try{await entry.run(signal);done.push(`Undone: ${entry.label}`);}catch(e){done.push(`Couldn’t undo “${entry.label}”: ${plainError(e)}`);break;}
       }
       if(!done.length)return {message:'There’s nothing for Talby to undo from the last 30 minutes.',kind:'undo',evidence:{state:'unchanged',method:'local-state'}};
       const undone=done.filter(t=>t.startsWith('Undone')).length;
@@ -1869,14 +1871,14 @@ async function saveNewFile(dir,name,data){
 // allows new files (or the folder named), otherwise Documents\Talby documents. Never replaces
 // a file. Returns a line for the answer.
 async function saveDeliverable(deliver,answer,signal){
-  let built;try{built=buildDeliverable(deliver,answer);if(built.html)built.data=await htmlToPdf(built.html,signal);}catch(error){return `No file was saved: ${error.message}`;}
+  let built;try{built=buildDeliverable(deliver,answer);if(built.html)built.data=await htmlToPdf(built.html,signal);}catch(error){return `No file was saved: ${plainError(error)}`;}
   const base=safeFileName(built.title)+built.ext;let target,label,folderSave=false;
   const scope=memoryScope();
-  if(scope&&folderAccess){try{const folder=await fileOps().folderFor(scope,deliver.folder,'create');const name=await fileOps().saveNew(scope,folder.root,base,built.data);target=path.join(folder.root,name);label=`${folder.label}/${name}`;folderSave=true;}catch(error){if(deliver.folder)return `No file was saved: ${error.message}`;}}
+  if(scope&&folderAccess){try{const folder=await fileOps().folderFor(scope,deliver.folder,'create');const name=await fileOps().saveNew(scope,folder.root,base,built.data);target=path.join(folder.root,name);label=`${folder.label}/${name}`;folderSave=true;}catch(error){if(deliver.folder)return `No file was saved: ${plainError(error)}`;}}
   // No folder allows new files: save straight to Documents\Talby documents as a new file, with no Save window to answer.
   if(!folderSave){
     try{const saved=await saveNewFile(deliverablesDir(),base,built.data);target=saved.path;label=smokeMode?saved.name:`Documents › Talby documents › ${saved.name}`;}
-    catch(error){return `No file was saved: ${error.message}`;}
+    catch(error){return `No file was saved: ${plainError(error)}`;}
   }
   signal?.throwIfAborted();
   // Read the file back and open it the way Talby reads documents, to be sure it is valid.
@@ -2061,7 +2063,7 @@ async function screenWatchRequest(intent){
     if(!w.start(intent.phrase,label,then))return say('Tell me what to watch for, for example “Tell me when this window says Download complete”.');
     if(!smokeMode){try{spawnNote(`Watching ${label} for “${intent.phrase}”`,'blue',4500);}catch{}}
     return say(`Watching ${label} for “${intent.phrase}”. I read that one window on this PC every few seconds (the picture is deleted each time) and tell you the moment it appears${then?`, then run “${then}”`:''}. I stop after 30 minutes. Say “Stop watching” to end it.${thenNote}`);
-  }catch(error){return say('I could not start watching: '+String(error.message||error).slice(0,120));}
+  }catch(error){return say('I could not start watching: '+plainError(error));}
 }
 // Is it on my screen (CAT-A287): a yes-or-no look at the window in front, counted on this PC with no AI.
 async function screenHasRequest(intent){
@@ -2088,7 +2090,7 @@ async function screenHasRequest(intent){
     }
     if(intent.topic==='screen-math'){const sm=require('./core/screen-math.cjs');return say(sm.answer(intent.op,sm.numbersIn(text),window.app));}
     return say(sh.answer(sh.look(intent,text),window.app));
-  }catch(error){return say('I could not look at that window: '+String(error.message||error).slice(0,120));}
+  }catch(error){return say('I could not look at that window: '+plainError(error));}
   finally{try{await shot?.cleanup();}catch{}}
 }
 // Copy it off the screen (CAT-A286): the same private read as Ask the screen, but the answer is picked out on this PC and put on the clipboard.
@@ -2110,7 +2112,7 @@ async function screenCopyRequest(intent){
     const result=sc.extract(intent.kind,text,{all:!!intent.all,nth:Number(intent.nth)||0});
     if(result){await clip.writeText(result.value);if(await clip.readText()!==result.value)return say('The text could not be copied. Try again.');}
     return say(sc.describe(intent.kind,result,window.app));
-  }catch(error){return say('I could not look at that window: '+String(error.message||error).slice(0,120));}
+  }catch(error){return say('I could not look at that window: '+plainError(error));}
   finally{try{await shot?.cleanup();}catch{}}
 }
 async function screenAskRequest(intent){
@@ -2129,7 +2131,7 @@ async function screenAskRequest(intent){
     const text=one.text||(one.lines||[]).map(l=>l.text||(l.words||[]).map(w=>w.text).join(' ')).join('\n');
     if(!text.trim())return say('I could not find any readable words in that window, so there is nothing to answer from.');
     return {type:'ai',text:screenPrompt({question:intent.question,app:window.app,title:window.title,text}),fromScreen:{app:window.app,words:wordCount(text)}};
-  }catch(error){return say('I could not look at that window: '+String(error.message||error).slice(0,120));}
+  }catch(error){return say('I could not look at that window: '+plainError(error));}
   finally{try{await shot?.cleanup();}catch{}}
 }
 async function pointRequest(intent){
@@ -2556,7 +2558,7 @@ function secureWindow(win){win.webContents.setWindowOpenHandler(()=>({action:'de
 function handle(name,fn){ipcMain.handle(`talby:${name}`,async(event,arg)=>{
   const known=[main,pill].some(w=>w&&!w.isDestroyed()&&w.webContents===event.sender);
   if(!known||event.senderFrame!==event.sender.mainFrame||!event.senderFrame.url.startsWith('talby://app/'))return {ok:false,error:'Untrusted request.'};
-  try{return {ok:true,data:await fn(arg,event)};}catch(e){return {ok:false,error:e.message,...(e.commandAdmitted?{commandAdmitted:true}:{})};}
+  try{return {ok:true,data:await fn(arg,event)};}catch(e){return {ok:false,error:plainError(e),...(e.commandAdmitted?{commandAdmitted:true}:{})};}
 });}
 async function showMain(){
   if(closing||!main||main.isDestroyed()||main.isFocused())return;
