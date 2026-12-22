@@ -317,6 +317,8 @@ function interpretRequest(text,options={}){
     const sound=require('./sound-device.cjs').parseSoundDevice(bare);if(sound)return validateAction(sound);
     // "When I open Zoom, pause the music", "Tell me when the battery is full" (CAT-A389).
     const desk=require('./desk-time.cjs').parseDeskTime(bare);if(desk)return desk;
+    // "Join my meeting" (CAT-A415).
+    const join=require('./join-meeting.cjs').parseJoin(bare);if(join)return validateAction(join);
     // "Open Outlook every weekday at 9", "Every morning, open my news" (CAT-A411).
     const often=require('./every-day.cjs').parseEveryDay(bare,words=>interpretRequest(words,{now:options.now}));if(often)return often;
     const rule=require('./rules.cjs').parseRule(bare,words=>interpretRequest(words,{now:options.now}));if(rule)return rule;

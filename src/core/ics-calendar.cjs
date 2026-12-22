@@ -61,6 +61,7 @@ function validateCalendarStep(step){
     if(keys.some(k=>!['op','title','date','time','minutes'].includes(k))||typeof step.title!=='string'||!step.title.trim()||step.title.length>120||/[\x00-\x1f]/.test(step.title)||!/^\d{4}-\d{2}-\d{2}$/.test(step.date||'')||isNaN(new Date(step.date+'T00:00'))||(step.time!==undefined)!==(step.minutes!==undefined)||step.time!==undefined&&(!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(step.time)||!Number.isInteger(step.minutes)||step.minutes<1||step.minutes>1440))throw new Error('Give the event a name, a day and, if you like, a time.');
     return {type:'calendar',op:'add',title:step.title.trim(),date:step.date,...(step.time?{time:step.time,minutes:step.minutes}:{})};
   }
+  if(step.op==='join'){if(keys.some(k=>!['op','title','time','early'].includes(k))||step.title!==undefined&&(typeof step.title!=='string'||step.title.length<2||step.title.length>60)||step.time!==undefined&&!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(step.time)||step.early!==undefined&&step.early!==true)throw new Error('Say which meeting to join.');return {type:'calendar',op:'join',...(step.title?{title:step.title}:{}),...(step.time?{time:step.time}:{}),...(step.early?{early:true}:{})};}
   if(step.op==='disconnect'){if(keys.length!==1)throw new Error('Disconnecting takes no details.');return {type:'calendar',op:'disconnect'};}
   throw new Error('This calendar action is not supported.');
 }
@@ -107,6 +108,9 @@ function parseDuration(v){
 function parseRule(v){const r={};for(const part of String(v).split(';')){const [k,x]=part.split('=');if(k&&x)r[k.toUpperCase()]=x.toUpperCase();}return r;}
 
 const WANTED=/^(?:SUMMARY|LOCATION|UID|STATUS|DTSTART|DTEND|DURATION|RRULE|EXDATE|RECURRENCE-ID|TRANSP|X-MICROSOFT-CDO-BUSYSTATUS)[;:]/i;
+// The lines a meeting link can be in, best first (CAT-A415). A description is only searched for a known service's link.
+const LINK_LINE=/^(X-GOOGLE-CONFERENCE|X-MICROSOFT-(?:SKYPETEAMSMEETINGURL|ONLINEMEETINGEXTERNALLINK)|URL|LOCATION|DESCRIPTION)[;:]/i,LINK_RANK={LOCATION:1,DESCRIPTION:2};
+const {linkIn}=require('./join-meeting.cjs');
 function parseICS(text,owner=''){
   const events=[],me=owner?mailbox(owner):'';let cur=null,depth=0;
   for(const line of unfold(text).split('\n')){
@@ -122,7 +126,9 @@ function parseICS(text,owner=''){
     // Of the guest list only your own line is used, and only a “no” or a missing answer matters.
     if(me&&/^ATTENDEE[;:]/i.test(line)&&/PARTSTAT=(?:DECLINED|NEEDS-ACTION)/i.test(line)){
       const g=property(line);if(g&&mailbox(g.value)===me)cur[/^DECLINED$/i.test(g.params.PARTSTAT||'')?'declined':'unanswered']=true;continue;}
-    if(!WANTED.test(line))continue; // long descriptions are never read
+    const at=/https:\/\//i.test(line)&&LINK_LINE.exec(line)?.[1].toUpperCase(),rank=at?LINK_RANK[at]||0:9;
+    if(at&&rank<(cur.linkRank??9)){const link=linkIn(line);if(link){cur.link=link;cur.linkRank=rank;}}
+    if(!WANTED.test(line))continue; // long descriptions are never kept
     const p=property(line);if(!p)continue;
     if(p.name==='SUMMARY')cur.summary=unescape(p.value);
     else if(p.name==='LOCATION')cur.location=unescape(p.value);
@@ -189,7 +195,7 @@ function eventsBetween(events,from,to){
   const moved=new Map(),series=new Map(),out=[];
   for(const e of events)if(e.recurrenceId!==undefined&&e.uid)moved.set(e.uid+'|'+e.recurrenceId,e);
   // free: not a commitment. repeats: part of a series. usual: when a moved occurrence would normally have been.
-  const add=(e,title,start,length,more)=>{if(start<to&&start+Math.max(length,1)>from)out.push({title:title||'(No title)',location:e.location||'',start,end:start+length,allDay:!!e.start.w.date,...(e.free?{free:true}:{}),...(e.unanswered?{unanswered:true}:{}),...more});};
+  const add=(e,title,start,length,more)=>{if(start<to&&start+Math.max(length,1)>from)out.push({title:title||'(No title)',location:e.location||'',start,end:start+length,allDay:!!e.start.w.date,...(e.free?{free:true}:{}),...(e.unanswered?{unanswered:true}:{}),...(e.link?{link:e.link}:{}),...more});};
   for(const e of events){
     if(e.recurrenceId!==undefined||e.status==='CANCELLED')continue;
     if(moved.size&&e.uid&&!series.has(e.uid))series.set(e.uid,e);
@@ -208,7 +214,7 @@ function eventsBetween(events,from,to){
     const {start,length}=spanOf(e),id=e.recurrenceId;if(start>=to||start+Math.max(length,1)<=from)continue;
     // Only when the series really has that occurrence: a leftover from a shortened series is not shown.
     const real=(own.rule?occurrenceStarts(own,id+SLACK,id-SLACK):[spanOf(own).start]).some(ms=>{const d=new Date(ms);return (own.start.w.date?Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()):ms)===id;});
-    if(real)add(e,e.summary||own.summary,start,length,{repeats:true,...(start!==id&&!e.start.w.date&&!own.start.w.date?{usual:id}:{})});
+    if(real)add(e,e.summary||own.summary,start,length,{repeats:true,...(!e.link&&own.link?{link:own.link}:{}),...(start!==id&&!e.start.w.date&&!own.start.w.date?{usual:id}:{})});
   }
   return out.sort((a,b)=>Number(b.allDay)-Number(a.allDay)||a.start-b.start);
 }

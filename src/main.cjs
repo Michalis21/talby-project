@@ -1295,13 +1295,22 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       const url=intent.op==='connect'?intent.url:await store.read().catch(()=>null);
       if(!url)return done('Your calendar isn’t connected yet. '+CALENDAR_HELP+'\nTo look right now, say “Open Google Calendar”.','unchanged','local-state');
       let text;
-      if(intent.op==='list'&&calendarCache?.url===url&&Date.now()-calendarCache.at<120000)text=calendarCache.text;
+      if(['list','join'].includes(intent.op)&&calendarCache?.url===url&&Date.now()-calendarCache.at<120000)text=calendarCache.text;
       else{text=await fetchCalendarFeed(url,{fetch:(u,o)=>net.fetch(u,o),signal});keepCalendar(url,text);sources.forget('calendar');}
       const events=readCalendar(text);
       if(intent.op==='connect'){
         await store.write(url);sources.forget('calendar');
         if(await store.read()!==url)throw new Error('Talby couldn’t save your calendar link. Try again.');
         return done(`Connected your ${calendarFeedLabel(url)}. ${calendarAnswer(events,'today')}\n\nAsk “What’s on my calendar tomorrow?” or “When is my next meeting?” any time.`);
+      }
+      if(intent.op==='join'){
+        const jm=require('./core/join-meeting.cjs'),now=Date.now(),pick=jm.pickMeeting(calendarEventsBetween(events,now-12*3600000,now+36*3600000),intent,now),e=pick.event;
+        if(!e)return done(pick.early?jm.earlyMessage(pick.early,now):intent.title||intent.time?'I don’t see that meeting on your calendar today or tomorrow.':'There’s no meeting on your calendar today or tomorrow.');
+        const link=e.link&&jm.meetingLink(e.link.url);if(!link)return done(jm.noLink(e));
+        checkPermission?.();if(!smokeMode)await shell.openExternal(link.url);
+        // The call is what matters now: music stops, nudges wait, and answers come in writing.
+        const calm=await startSituation({name:'call',seconds:Math.max(300,Math.round((e.end-now)/1000))},signal).catch(error=>{signal?.throwIfAborted();return '';});
+        return done(`Opening ${e.title} in ${link.service}; ${jm.howLate(e.start,now)}.${e.unanswered?' You haven’t answered that invitation yet.':''}${pick.other?` ${pick.other.title} is at the same time: say “Join the ${pick.other.title} meeting” for that one.`:''}${calm?' '+calm:''}`,'handoff','browser-url-handoff');
       }
       return done(intent.op==='free'?calendarFreeAnswer(events,intent.span):intent.op==='conflicts'?calendarConflictsAnswer(events,intent.span):intent.op==='invitations'?calendarInvitationsAnswer(events,!!calendarFeedOwner(url)):intent.op==='moved'?calendarMovedAnswer(events):calendarAnswer(events,intent.span));
     }
@@ -4058,6 +4067,16 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
         }finally{if(rulesOf().length)await command('Delete all my rules');await command('Turn off dark mode');}
         assert('“Turn on dark mode every weekday at 9” runs once on its day, “Do that every morning” waits until somebody is there, and “Restart my Wi-Fi” asks the real radio (CAT-A411, A412, A414) · '+[promised,said,taught,radio?.message||radio?.why||''].map(t=>t.slice(0,80)).join(' / '),
           /^Every weekday at 09:00, I’ll turn on dark mode, starting /.test(promised)&&ran===1&&twice===0&&/dark mode/i.test(said)&&/^Every day, when you first use your PC, I’ll turn off dark mode/.test(taught)&&/1\. Every weekday at 09:00: turn on dark mode\n2\. Every day, when you first use your PC: turn off dark mode/.test(list)&&first===1&&/off and on again|was off|no Wi-Fi radio|doesn’t let apps/.test(radio?.message||radio?.why||''));}
+      // Headphones and Bluetooth devices (CAT-A416): Windows' own device list, also on a PC that has none.
+      {const last=()=>currentChat().messages.at(-1).text;await command('Are my headphones connected?');const ears=last();await command('What’s connected over Bluetooth?');const near=last();
+        assert('“Are my headphones connected?” and “What’s connected over Bluetooth?” answer from Windows’ own lists (CAT-A416) · '+[ears,near].map(t=>t.slice(0,90)).join(' / '),/^(?:Yes\. Your sound plays through |Yes, |No\. |No, Windows doesn’t see any headphones right now\.)/.test(ears)&&/^(?:Connected over Bluetooth: |Nothing is (?:connected|paired))/.test(near));}
+      // "Join my meeting" (CAT-A415): the link comes out of a calendar file; in the self-test nothing is opened.
+      {const last=()=>currentChat().messages.at(-1).text,kept={file:calendarFile,cache:calendarCache},link='https://calendar.google.com/calendar/ical/self%40test.example/private-x/basic.ics',now=Date.now(),utc=ms=>new Date(ms).toISOString().replace(/[-:]|\.\d+/g,'');
+        const event=(uid,title,from,to,more)=>`BEGIN:VEVENT\r\nUID:${uid}\r\nSUMMARY:${title}\r\nDTSTART:${utc(from)}\r\nDTEND:${utc(to)}\r\n${more}\r\nEND:VEVENT\r\n`;let joined='',early='',quiet=false,over='';
+        try{calendarFile={read:async()=>link,write:async()=>{}};calendarCache={at:Date.now(),url:link,events:null,text:'BEGIN:VCALENDAR\r\n'+event('a','Long workshop',now-3*3600000,now+3600000,'LOCATION:https://meet.google.com/abc-defg-hij')+event('b','Design review',now+4*60000,now+34*60000,'DESCRIPTION:Dial in or join\\nhttps://us02web.zoom.us/j/123456789?pwd=x\\nSee https://example.com/j/1')+event('c','Retro',now+5*3600000,now+6*3600000,'LOCATION:https://meet.google.com/abc-defg-hij')+'END:VCALENDAR'};
+          await command('Join my meeting');joined=last();quiet=situations.silent(db.settings.situation);await command('The call’s over');over=last();await command('Join the retro');early=last();
+        }finally{calendarFile=kept.file;calendarCache=kept.cache;if(db.settings.situation)await endSituation();}
+        assert('“Join my meeting” picks the one about to start, by its Zoom link, and goes quiet until it ends (CAT-A415) · '+[joined,over,early].map(t=>t.slice(0,90)).join(' / '),/^Opening Design review in Zoom; it starts in [345] minutes\./.test(joined)&&/until \d\d:\d\d/.test(joined)&&quiet&&/^Your next meeting is Retro at /.test(early));}
       // An app that stopped answering (CAT-A410): a real window that sleeps for a while, then wakes up.
       {const all=()=>currentChat().messages,last=()=>all().at(-1).text;let none='',said='',back='',child=null;await command('Is anything frozen?');none=last();
         const script="Add-Type -AssemblyName System.Windows.Forms;$f=New-Object System.Windows.Forms.Form;$f.Text='Talby zebra sleeper';$t=New-Object System.Windows.Forms.Timer;$t.Interval=500;$t.Add_Tick({$t.Stop();[System.Threading.Thread]::Sleep(16000)});$f.Add_Shown({$t.Start()});[System.Windows.Forms.Application]::Run($f)";

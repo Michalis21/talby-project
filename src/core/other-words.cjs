@@ -96,6 +96,7 @@ const RULES=[
   [/^(?:update|upgrade) (?:my |the |this )?(?:pc|computer|laptop|system)$/i,'check for updates'],
   [/^(turn on|turn off|switch on|switch off|show|hide|enable|disable|toggle) (?:the )?(?:subtitles|subs|closed captions|cc)$/i,'click subtitles'],
   [/^(?:navigate |take me |bring me )?to (?:the )?settings$|^how (?:do|can) i get to (?:the )?settings$/i,'open settings'],
+  [/^(?:is|are) (?:the |my )?(?:battery|laptop battery|(?:laptop|pc|computer)(?:'s)? battery) (?:low|running low|almost empty|dying|full|charged|charging|ok|okay)$/i,'how much battery is left'],
   [/^(?:the |my )?(printer|sound|display|mouse|keyboard|privacy|notification|bluetooth|wi-?fi|network|battery|storage|language|camera|microphone) settings$/i,'open $1 settings'],
   // Ways to a place.
   [/^(?:take|drive|navigate|get) me (home|to work)$|^(?:(?:show me |get )?(?:the )?(?:directions|route|way|traffic) )(home|to work)$/i,(all,a,b)=>'directions to '+(a||b).replace(/^to /i,'')],
