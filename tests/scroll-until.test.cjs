@@ -28,6 +28,14 @@ test('the last page, a row cut in two, and nothing read twice as slow',async()=>
   assert.equal(findWords([{words:[w('Pricing',0)]},{words:[w('starts',48),w('here',92)]}],'pricing starts here').length,1);
   assert.equal(findWords([{words:[w('Pricing',0)]},{words:[w('starts',300)]}],'pricing starts').length,0,'another column is not the same row');
 });
+test('a picture that is one step old still leads to the words',async()=>{
+  for(const at of [30,53,54,60,70]){
+    const page=pageOf(100,{at,method:'wheel'}),read=page.deps.read;let calls=0,old=null;
+    // The first looks show the page as it was before the last scroll; once it stands still the picture is right.
+    page.deps.read=async(w,captured)=>{const fresh=await read(w);calls++;const shown=captured&&old?old:fresh;old=fresh;captured?.();return shown;};
+    const r=await scrollUntil('pricing',page.deps);assert.equal(r.found,true,'line '+at);
+  }
+});
 test('stop means stop, and Talby’s own window is never scrolled',async()=>{
   const stop=new AbortController(),p=pageOf(400);await assert.rejects(scrollUntil('x y',{...p.deps,signal:stop.signal,onLook:n=>{if(n===3)stop.abort();}}));assert.ok(p.count().scrolls<=3);
   await assert.rejects(scrollUntil('pricing',{...pageOf(20).deps,front:async()=>({handle:'T',pid:99})}),/Click into the page/);

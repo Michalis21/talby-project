@@ -47,9 +47,10 @@ async function scrollUntil(query,{way='down',front,read,scroll,page,same,talbyPi
     if(left)return {found:false,left:true,window,scrolls,ms:now()-began};
     if(hits.length){
       if(!ahead)return done(view,hits[0]);
-      // Step back to the part that was read; at the very end of a page there was nothing to step back from, so go forward again.
-      for(const direction of [back,way]){
-        await move(direction);await settle(220);const settled=await read(window),again=findWords(settled.lines,query);
+      // Step back to the part that was read. A busy PC can hand over a picture that is one step old, so the words may be two steps back;
+      // at the very end of a page there was nothing to step back from, so the last try goes forward again.
+      for(const directions of [[back],[back],[way,way]]){
+        for(const direction of directions)await move(direction);await settle(220);const settled=await read(window),again=findWords(settled.lines,query);
         if(again.length)return done(settled,again[0]);
       }
       return {found:false,passed:true,window,scrolls,ms:now()-began};
