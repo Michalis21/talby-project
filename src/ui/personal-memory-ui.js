@@ -106,7 +106,7 @@
       },complete);
     }
 
-    let refreshExample;
+    let refreshExample,saving=Promise.resolve();
     function refreshPreferenceControls(){
       $('personal-length').value=data.preferences.responseLength;
       $('personal-language').value=data.preferences.language;
@@ -119,8 +119,7 @@
           <label class="field">Answer length<select id="personal-length">${lengthChoices.map(value=>`<option value="${value}">${value[0].toUpperCase()+value.slice(1)}</option>`).join('')}</select></label>
           <label class="field">Preferred language<select id="personal-language"><option value="auto">Follow my question</option><option value="el">Greek</option><option value="en">English</option></select></label>
           <div class="dialog-actions">
-            <button type="button" class="text-button" id="personal-undo">Undo last preference change</button>
-            <button class="primary-button" type="submit">Save preferences</button>
+            <button type="button" class="text-button" id="personal-undo">Undo last change</button>
           </div>
         </form>`;
       refreshExample=window.TalbyPreferenceExample.mount($('personal-preferences'));
@@ -147,33 +146,30 @@
       setup.onclick=()=>{closeModal();window.TalbyOnboarding?.open();};
       panel('preferences').append(setup);
       refreshPreferenceControls();
-      $('personal-preferences').onsubmit=event=>{
-        event.preventDefault();
-        const fields={responseLength:$('personal-length'),language:$('personal-language')};
-        const updates=Object.entries(fields).filter(([key,input])=>input.value!==data.preferences[key]);
-        if(!updates.length){status.textContent='Preferences are up to date.';return;}
-        change(event.submitter||event.currentTarget.querySelector('button[type=submit]'),async()=>{
-          const values=updates.map(([key,field])=>[key,field.value]);
-          for(const field of Object.values(fields))field.disabled=true;
-          try{
-            for(const [key,value] of values){
-              data=await window.talby.memory({action:'preference',key,value});
-              if(!ownsModal(status))break;
-            }
-          }catch(error){
-            if(ownsModal(status)&&values.some(([key,value])=>data.preferences[key]===value))
-              throw new Error('One change was saved. Check your choices and save again to finish.');
-            throw error;
-          }finally{
-            for(const field of Object.values(fields))field.disabled=false;
-            if(ownsModal(status))$('personal-undo').hidden=!data.changes.length;
-          }
-        },()=>{refreshPreferenceControls();status.textContent='Preferences saved.';});
-      };
+      $('personal-preferences').onsubmit=event=>event.preventDefault();
+      // Each choice saves itself, in the order it was made; one that can't be saved goes back to what is kept.
+      for(const [key,field] of [['responseLength',$('personal-length')],['language',$('personal-language')]])
+        field.addEventListener('change',()=>{const value=field.value;saving=saving.then(()=>keep(key,value,field));});
+      async function keep(key,value,field){
+        if(!ownsModal(status)||value===data.preferences[key])return;
+        errorBox.textContent='';status.textContent='';
+        try{
+          data=await window.talby.memory({action:'preference',key,value});
+          if(!ownsModal(status))return;
+          $('personal-undo').hidden=!data.changes.length;
+          const shell=field.closest('.field');
+          shell.classList.remove('just-saved');void shell.offsetWidth;shell.classList.add('just-saved');
+          status.textContent='Saved.';
+        }catch(error){
+          if(!ownsModal(status))return;
+          if(field.value===value){field.value=data.preferences[key];refreshExample();}
+          errorBox.textContent='That wasn’t saved. '+error.message;
+        }
+      }
       $('personal-undo').onclick=event=>mutate(event.currentTarget,{action:'undo'},()=>{
         refreshPreferenceControls();
         if($('personal-undo').hidden&& !panel('preferences').hidden)$('personal-length').focus();
-        status.textContent='Last preference change undone.';
+        status.textContent='Last change undone.';
       });
     }
 

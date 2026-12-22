@@ -7,7 +7,7 @@ test('parses receipt requests only',()=>{
 test('lists newest first with proof and timing',()=>{
   const now=Date.UTC(2026,11,16,12,0);
   const out=buildReceipts([{at:now-60000,stage:'result',tool:'talby.app',outcome:'verified',verification:'win32-window',elapsedMs:420},{at:now-1000,stage:'result',tool:'talby.timer',outcome:'verified',verification:'timer-read-back',elapsedMs:1500},{at:now-99999999,stage:'result',tool:'talby.app',outcome:'verified'}],{now,locale:'en-GB'});
-  assert.match(out,/Set a timer · Confirmed \(timer read back\) · 1\.5 s/);assert.match(out,/Opened an app · Confirmed \(Windows confirmed the window\) · 420 ms/);
+  assert.match(out,/Set a timer · Confirmed \(your timers show it\) · 1\.5 s/);assert.match(out,/Opened an app · Confirmed \(Windows confirmed the window\) · 420 ms/);
   assert.ok(out.indexOf('Set a timer')<out.indexOf('Opened an app'));assert.equal((out.match(/·/g)||[]).length>=6,true);
 });
 test('says so when there is nothing yet',()=>{assert.match(buildReceipts([],{now:1}),/no receipts yet/);});
