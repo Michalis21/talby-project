@@ -27,7 +27,7 @@ test('when Open-Meteo never answers, the backup answers within about 9 seconds a
   assert.ok(Date.now()-started<9500);
   assert.match(r.message,/^Yes, rain is likely\. Tomorrow afternoon in London, United Kingdom: chance of rain up to 80%/);
   assert.match(r.message,/Source: wttr\.in \(Open-Meteo didn’t answer\)\./);assert.equal(r.evidence.method,'wttr.in');
-  assert.ok(seen.has('geocoding-api.open-meteo.com')&&seen.has('wttr.in'));
+  assert.ok(seen.has('api.open-meteo.com')&&seen.has('wttr.in'));assert.equal(seen.has('geocoding-api.open-meteo.com'),false,'a well-known city needs no lookup');
 });
 
 test('an Open-Meteo server error moves to the backup at once; a saved city is asked by its position',async()=>{
@@ -50,4 +50,19 @@ test('an unknown place or a cancel is the answer, and the backup is never asked'
 test('when both services fail, the person gets one honest message',async()=>{
   const fetch=async()=>({ok:false,status:503,json:async()=>({})});
   await assert.rejects(runWeather(parseIntent('What is the weather in London today?'),{fetch,home:null,saveHome:async()=>{}}),/error \(503\)/);
+});
+
+test('the backup is asked for the place that was meant, not for its name',async()=>{
+  const usa=wttr();usa.nearest_area=[{areaName:[{value:'Athens'}],country:[{value:'United States of America'}]}];
+  const run=async(place,geo)=>{const asked=[];const fetch=async url=>{asked.push(url);const host=new URL(url).host;return host==='wttr.in'?ok(usa):host==='geocoding-api.open-meteo.com'?ok({results:[geo]}):{ok:false,status:503,json:async()=>({})};};
+    return {asked,said:(await runWeather({type:'weather',op:'forecast',day:'today',question:'general',place},{fetch,home:null,saveHome:async()=>{}})).message};};
+  const athens=await run('Athens');assert.match(athens.said,/^Today, Athens, Greece:/);assert.ok(athens.asked.includes('https://wttr.in/37.98%2C23.73?format=j1'));
+  const small=await run('Nafplio',{name:'Nafplio',country:'Greece',latitude:37.57,longitude:22.81});assert.match(small.said,/^Today, Nafplio, Greece:/);assert.ok(small.asked.includes('https://wttr.in/37.57%2C22.81?format=j1'));
+});
+
+test('well-known cities are where they should be, and names shared by several cities are looked up',()=>{
+  const {cityPlace,CITIES}=require('../src/core/city-places.cjs');
+  assert.ok(CITIES.size>150);for(const p of CITIES.values())assert.ok(p.name&&p.country&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180&&Number.isFinite(p.lat)&&Number.isFinite(p.lon),p.name);
+  assert.deepEqual({...cityPlace('são paulo')},{name:'Sao Paulo',country:'Brazil',lat:-23.55,lon:-46.64});assert.equal(cityPlace('ATHENS').country,'Greece');
+  for(const name of ['Portland','Birmingham','Athens Georgia','Nafplio'])assert.equal(cityPlace(name),null,name);
 });

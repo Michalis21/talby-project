@@ -14,8 +14,15 @@ function spokenNumber(words){
   if(!TENS[tens]||rest.length)return null;
   return unit===undefined?TENS[tens]:UNIT[unit]<10?TENS[tens]+UNIT[unit]:null;
 }
+// While the numbers are on the screen, the number alone is enough: "seven", "number seven". A word said on its own can only be
+// one of them, so "to" and "for" are the numbers they sound like. Anything longer is an ordinary request.
+const SOUNDS={won:1,to:2,too:2,for:4,fore:4,ate:8};
+function spokenPick(text,count){
+  const s=String(text||'').toLowerCase().replace(/[.!?,]+$/,'').replace(/^(?:number|the number) /,'').trim(),n=SOUNDS[s]||spokenNumber(s);
+  return n&&n<=count?n:null;
+}
 const MARK='(?:highlight(?:s|ing)?|circles?|arrows?|rings?|pointers?|overlay)';
-const HIDE=new RegExp(`^(?:hide|clear|stop showing|turn off|get rid of) (?:the |that |this |your )?${MARK}$|^stop (?:highlighting|pointing|circling)(?: (?:it|that|this|things))?$`);
+const HIDE=new RegExp(`^(?:hide|clear|stop showing|turn off|get rid of) (?:the |that |this |your )?${MARK}$|^stop (?:highlighting|pointing|circling)(?: (?:it|that|this|things))?$|^(?:stop|end|quit|cancel) (?:guiding me|the guide|the tour|the walkthrough)$`);
 const LESSON=/^(?:show me how to|guide me through|walk me through|how do i) (?:sav(?:e|ing) (?:(?:it|this|that|a file|this file|the file) )?(?:as|to) (?:an? )?pdf|export(?:ing)? (?:(?:it|this|that|a file|this file|the file) )?(?:as|to) (?:an? )?pdf)$/;
 function parseScreenControl(text){
   const s=String(text||'').toLowerCase().replace(/[’‘]/g,"'").replace(/[.!?]+$/,'').replace(/\s+/g,' ').trim()
@@ -27,6 +34,10 @@ function parseScreenControl(text){
     // "Press seven" may mean the key, so a bare number needs "click" or "tap".
     const n=spokenNumber(m[2]);if(n&&(m[1]||!s.startsWith('press')))return {type:'numbers',op:'click',number:n};
   }
+  if((m=s.match(/^hit (?:the )?(.{2,40}?)(?: button)?$/))&&/^(?:send|save|ok|okay|yes|no|next|back|done|cancel|submit|apply|continue|close|accept|reply|share|post|publish|delete|login|log in|sign in|sign up|join|play|pause)$/.test(m[1]))return {type:'click',name:m[1]};
+  if(/^(?:click|tap|press)(?: on)? the x(?: button)?$/.test(s))return {type:'click',name:'close'};
+  if((m=s.match(/^(?:click|tap)(?: on)? (?:the )?(.{2,60}?)(?: button)? for me$/)))return {type:'click',name:m[1]};
+  if((m=s.match(/^(?:open|show) the (file|edit|view|insert|format|tools|help|window|options|more) menu$/)))return {type:'click',name:m[1]};
   if(/^(?:go to |open |show |show me )?(?:the )?next step$/.test(s))return {type:'numbers',op:'advance'};
   if(/^(?:go to |open |show |show me )?(?:the )?previous step$|^(?:go )?back (?:a|one) step$/.test(s))return {type:'numbers',op:'previous'};
   if(/^(?:walk me through|show me around|give me a tour of) (?:this|the) (?:window|app|program|screen)$/.test(s))return {type:'numbers',op:'tour'};
@@ -37,12 +48,16 @@ function parseScreenControl(text){
     if(n>MAX_REPEAT)return {type:'clarify',message:`I can zoom up to ${MAX_REPEAT} steps at once.`};
     return {type:'keys',combo:m[1]==='in'?'ctrl+plus':'ctrl+minus',repeat:n};
   }
-  if(/^(?:reopen|restore|bring back|open) (?:the )?(?:last )?tab (?:that )?i (?:just )?closed$|^undo (?:close|closing) (?:the |that )?tab$/.test(s))return {type:'keys',combo:'ctrl+shift+t',repeat:1};
-  if(/^(?:what|which) (?:app|window|program) (?:is this|am i in|am i using)$/.test(s))return {type:'help',topic:'screen-ask',question:'Say in one sentence which app this is and what it is showing.'};
-  if((m=s.match(/^translate (?:this|my|the) (?:window|screen)(?: (?:in)?to ([a-z]{3,20}))?$/)))return {type:'help',topic:'screen-ask',question:`Translate the words on this screen into ${m[1]?m[1][0].toUpperCase()+m[1].slice(1):'English'}.`};
+  if(/^(?:reopen|restore|bring back|open) (?:the )?(?:last )?tab (?:that )?i (?:just )?closed$|^undo (?:close|closing) (?:the |that )?tab$|^(?:reopen|restore|bring back) (?:that|the|my|the last|my last) tab$/.test(s))return {type:'keys',combo:'ctrl+shift+t',repeat:1};
+  if(/^(?:what|which) (?:app|window|program) (?:is this|am i in|am i using)$|^what(?:'s| is) this (?:app|program)(?: called)?$/.test(s))return {type:'help',topic:'screen-ask',question:'Say in one sentence which app this is and what it is showing.'};
+  if(/^(?:summari[sz]e|sum up) what (?:i'm|i am) (?:looking at|seeing)$/.test(s))return {type:'help',topic:'screen-ask',question:'Summarize what is on this screen in plain words.'};
+  if(/^what(?:'s| does| is) (?:this|that) (?:error|warning|message)(?: message)? (?:mean|say|saying)$/.test(s))return {type:'help',topic:'point',ask:'explain'};
+  if((m=s.match(/^translate (?:what(?:'s| is) on )?(?:this|my|the) (?:window|screen)(?: (?:in)?to ([a-z]{3,20}))?$/)))return {type:'help',topic:'screen-ask',question:`Translate the words on this screen into ${m[1]?m[1][0].toUpperCase()+m[1].slice(1):'English'}.`};
   if(/^(?:add up|sum|total) (?:these|those) (?:numbers|figures|amounts|prices)$|^what(?:'s| is) the total (?:here|of (?:these|those)(?: numbers)?)$/.test(s))return {type:'help',topic:'screen-math',op:'sum'};
-  if(/^did (?:it|that|this) save$/.test(s))return {type:'help',topic:'receipts',op:'worked'};
+  if(/^did (?:(?:it|that|this|(?:the|my) (?:file|document|note|changes?)) save|(?:it|that|this|(?:the|my) (?:e-?mail|message|reply)) send)$/.test(s))return {type:'help',topic:'receipts',op:'worked'};
   if(/^(?:switch|flip) back$|^(?:switch|go|flip|jump) back to (?:what i was doing|where i was)$|^(?:switch|go|change|jump) (?:back )?to (?:the |my )?(?:previous|last|other) (?:window|app|program)$/.test(s))return {type:'window',op:'focus',app:'previous window'};
+  if(/^(?:switch|change) tabs?$/.test(s))return {type:'keys',combo:'ctrl+tab',repeat:1};
+  if(/^turn the page$/.test(s))return {type:'keys',combo:'page down',repeat:1};
   if((m=s.match(/^undo (?:it |that )?(?:(twice)|(two|three|four|five|[2-5]) times)$/)))return {type:'undo',count:m[1]?2:spokenNumber(m[2])};
   if((m=s.match(/^(?:highlight|circle|underline|point (?:to|at)) the words? ["“]?(.{2,50}?)["”]?$/)))return {type:'numbers',op:'find',query:m[1]};
   if((m=s.match(/^(?:go|open|jump|scroll|skip)(?: to)? (?:the )?(top|start|beginning|bottom|end) of (?:the |this |my )?(?:document|file|page|list|email|article)$/)))return {type:'keys',combo:/bottom|end/.test(m[1])?'ctrl+end':'ctrl+home',repeat:1};
@@ -57,4 +72,4 @@ function parseScreenControl(text){
   if((m=s.match(/^drag (?:this|the) window to the (left|right|center|middle)(?: side)?$/)))return {type:'desktop-position',index:'current',position:m[1]==='middle'?'center':m[1]};
   return null;
 }
-module.exports={parseScreenControl,spokenNumber};
+module.exports={parseScreenControl,spokenNumber,spokenPick};
