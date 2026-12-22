@@ -47,10 +47,13 @@ function build(dir,ffmpeg){
   if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,summary);
   const run=(args,options={})=>spawnSync(ffmpeg,args,{cwd:dir,encoding:'utf8',maxBuffer:1<<26,...options});
   const probe=/Video:.*?\b(\d{3,5})x(\d{3,5})\b/.exec(run(['-hide_banner','-i','desktop.mp4']).stderr);if(!probe)throw new Error('The recording could not be read.');
-  const width=Math.min(1280,Number(probe[1])),height=Math.round(Number(probe[2])*width/Number(probe[1])/2)*2,strip=Math.round(height*0.11/2)*2;
-  fs.writeFileSync(path.join(dir,'captions.ass'),captions(reel.steps,width,height,strip));
+  const width=Math.min(1280,Number(probe[1])),height=Math.round(Number(probe[2])*width/Number(probe[1])/2)*2,strip=Math.round(height*0.11/2)*2,zoom=Math.round(height*0.26/2)*2;
+  fs.writeFileSync(path.join(dir,'captions.ass'),captions(reel.steps,width,height+zoom,strip));
   const spoken=reel.steps.map((s,i)=>({at:s.speechStart,file:`clip-${i+1}.wav`})).filter(c=>Number.isFinite(c.at));
-  const filters=[`[0:v]scale=${width}:${height},pad=${width}:${height+strip}:0:0:color=0x0e1312,ass=captions.ass[v]`,...spoken.map((c,i)=>`[${i+1}:a]adelay=${Math.max(0,Math.round(c.at))}:all=1[a${i}]`)];
+  const filters=[`[0:v]scale=${width}:${height}:flags=lanczos,split[full][top]`,
+    // Talby's pill sits at the top centre and is tiny on a phone, so that part is shown again, enlarged, under the picture.
+    `[top]crop=${Math.round(width*0.36/2)*2}:${Math.round(height*0.13/2)*2}:${Math.round(width*0.32/2)*2}:0,scale=-2:${zoom}:flags=lanczos[pill]`,
+    `[full]pad=${width}:${height+zoom+strip}:0:0:color=0x0e1312[tall]`,`[tall][pill]overlay=(W-w)/2:${height},ass=captions.ass[v]`,...spoken.map((c,i)=>`[${i+1}:a]adelay=${Math.max(0,Math.round(c.at))}:all=1[a${i}]`)];
   if(spoken.length)filters.push(spoken.map((_,i)=>`[a${i}]`).join('')+`amix=inputs=${spoken.length}:normalize=0[a]`);
   const made=run(['-y','-i','desktop.mp4',...spoken.flatMap(c=>['-i',c.file]),'-filter_complex',filters.join(';'),'-map','[v]',...(spoken.length?['-map','[a]','-c:a','aac','-b:a','96k']:[]),'-c:v','libx264','-preset','medium','-crf','27','-pix_fmt','yuv420p','-movflags','+faststart','proof-reel.mp4']);
   if(made.status!==0)throw new Error('The video could not be made: '+String(made.stderr).slice(-600));

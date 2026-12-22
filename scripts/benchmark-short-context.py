@@ -2,8 +2,8 @@
 
 python benchmark-short-context.py MODEL_DIR WORK_DIR
 Whisper pads every recording to 30 s, and on a CPU nearly all the decode time goes into listening to that
-silence. This times the shipped decode against shorter windows on the same clips (Windows voices, clean
-and with room noise) and counts word errors and words invented on silence. Measurement only.
+silence. This compares that with the shorter window Talby uses (audio/window.py) on the same clips (Windows
+voices, clean, in a noisy room and quiet) and counts word errors and words invented on silence. Measurement only.
 """
 import importlib.util
 import json
@@ -18,6 +18,7 @@ from platform_support import prepare_platform  # noqa: E402
 prepare_platform()
 import numpy as np  # noqa: E402
 from faster_whisper import WhisperModel  # noqa: E402
+from window import quick_whisper  # noqa: E402
 from transcription import recognize_pcm, word_error_rate  # noqa: E402
 
 spec = importlib.util.spec_from_file_location("false_wake", HERE / "benchmark-false-wake.py")
@@ -33,39 +34,21 @@ REQUESTS = [
 ]
 
 
-class Windowed(WhisperModel):
-    """The shipped model, listening to `seconds` (or the clip plus `margin`) instead of 30."""
-    seconds = None
-    margin = None
-    content = 0
-
-    def transcribe(self, audio, **options):
-        self.content = len(audio) / 16000
-        return super().transcribe(audio, **options)
-
-    def encode(self, features):
-        seconds = self.content + self.margin if self.margin is not None else self.seconds
-        if seconds and self.content + .5 < seconds < 30:
-            features = features[..., :2 * int(seconds * 50)]
-        return super().encode(features)
-
-
 def main():
     model_dir, work = Path(sys.argv[1]), Path(sys.argv[2])
     work.mkdir(parents=True, exist_ok=True)
     clips, voices = false_wake.render([t for t in REQUESTS for _ in range(2)], work)
     rng = np.random.default_rng(7)
 
-    def heard_as(pcm, noise):
-        padded = np.concatenate([np.zeros(4800, np.float32), pcm, np.zeros(9600, np.float32)])
+    def heard_as(pcm, noise, level=1.0):
+        padded = np.concatenate([np.zeros(4800, np.float32), pcm * level, np.zeros(9600, np.float32)])
         return (padded + rng.normal(0, noise, len(padded))).astype(np.float32)
-    audio = [(heard_as(false_wake.load(c["file"]), noise), c["text"]) for c in clips for noise in (.0001, .012)]
+    audio = [(heard_as(false_wake.load(c["file"]), noise, level), c["text"]) for c in clips for noise, level in ((.0001, 1), (.012, 1), (.004, .15))]
     quiet = [heard_as(np.zeros(16000 * n, np.float32), noise) for n in (1, 2, 4) for noise in (.0001, .012, .03)]
-    model = Windowed(str(model_dir), device="cpu", compute_type="int8", cpu_threads=4, local_files_only=True)
-    recognize_pcm(model, audio[0][0], language="en")  # warm-up
-    for name, seconds, margin in [("shipped, 30 s", None, None), ("15 s", 15, None), ("10 s", 10, None),
-                                  ("clip + 4 s", None, 4), ("clip + 2 s", None, 2), ("clip + 1 s", None, 1)]:
-        model.seconds, model.margin = seconds, margin
+    kinds = [("full, 30 s", WhisperModel), ("as shipped (audio/window.py)", quick_whisper(WhisperModel))]
+    for name, kind in kinds:
+        model = kind(str(model_dir), device="cpu", compute_type="int8", cpu_threads=4, local_files_only=True)
+        recognize_pcm(model, audio[0][0], language="en")  # warm-up
         times, errors, wrong = [], [], []
         for samples, text in audio:
             begun = time.perf_counter()

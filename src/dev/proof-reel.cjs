@@ -50,6 +50,8 @@ async function run(ctx){
   if(!voices.length)voices.push(...available.slice(0,1));
   const clips=STEPS.map((step,i)=>({text:step.say,voice:voices[i%voices.length],file:path.join(out,`clip-${i+1}.wav`)}));synthesize(clips);
 
+  // The test machine's own console is not part of Talby.
+  powershell('(New-Object -ComObject Shell.Application).MinimizeAll()');await wait(1200);
   const video=recorder(ffmpeg,path.join(out,'desktop.mp4')),startedAt=await video.ready();
   assert('The desktop recording started'+(startedAt?'':' · '+video.log().slice(-300)),!!startedAt);
   const steps=[];

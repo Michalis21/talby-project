@@ -1,0 +1,55 @@
+from types import SimpleNamespace as NS
+
+import numpy as np
+
+from window import MARGIN, quick_whisper, suspicious, window_seconds
+
+
+def seg(text, logprob=-.2, ratio=1.0):
+    return NS(text=text, avg_logprob=logprob, compression_ratio=ratio, no_speech_prob=0)
+
+
+class Fake:
+    """Stands in for WhisperModel: records how many frames each listen used."""
+    def __init__(self, answers):
+        self.answers, self.frames = list(answers), []
+
+    def encode(self, features):
+        self.frames.append(features.shape[-1])
+
+    def transcribe(self, audio, language=None, word_timestamps=False, **options):
+        def lazily():
+            self.encode(np.zeros((80, 3000), np.float32))
+            yield from self.answers.pop(0)
+        return lazily(), NS(language=language, duration_after_vad=len(audio) / 16000)
+
+
+def run(answers, seconds=3, **options):
+    model = quick_whisper(Fake)(answers)
+    segments, _ = model.transcribe(np.zeros(int(16000 * seconds), np.float32), **options)
+    return " ".join(s.text for s in segments), model.frames
+
+
+def test_a_short_english_request_uses_a_short_window():
+    text, frames = run([[seg("Open Notepad.")]], language="en")
+    assert text == "Open Notepad." and frames == [int((3 + MARGIN) * 100)]
+
+
+def test_only_what_was_measured_is_shortened():
+    for options in ({"language": "el"}, {"language": None}, {"language": "en", "word_timestamps": True}):
+        assert run([[seg("x")]], **options)[1] == [3000]
+    assert run([[seg("x")]], seconds=24, language="en")[1] == [3000]
+    assert window_seconds(16000 * 60, "en") is None
+
+
+def test_a_doubtful_short_listen_is_heard_again_in_full():
+    looping = "What time is it? What time is it? What time is it?"
+    for bad in ([seg(looping)], [seg("Open", logprob=-1.1)], [seg("la", ratio=3)], []):
+        text, frames = run([bad, [seg("What time is it?")]], language="en")
+        assert text == "What time is it?" and frames == [700, 3000]
+
+
+def test_quiet_rooms_and_real_repeats_do_not_cost_a_second_listen():
+    assert not suspicious([], .1)
+    assert not suspicious([seg("no no no, stop")], 2)
+    assert not suspicious([seg("Set a timer for ten minutes, then set a timer for five minutes.")], 4)

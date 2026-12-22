@@ -19,6 +19,7 @@ from platform_support import prepare_platform  # noqa: E402
 prepare_platform()
 import numpy as np  # noqa: E402
 from faster_whisper import WhisperModel  # noqa: E402
+from window import quick_whisper  # noqa: E402
 from activation import has_wake_phrase  # noqa: E402
 from transcription import recognize_pcm  # noqa: E402
 
@@ -68,7 +69,7 @@ def main():
     out = Path(sys.argv[sys.argv.index("--json") + 1]) if "--json" in sys.argv else None
     work.mkdir(parents=True, exist_ok=True)
     clips, voices = render(EVERYDAY + NEAR_MISSES, work)
-    model = WhisperModel(str(model_dir), device="cpu", compute_type="int8", cpu_threads=4, local_files_only=True)
+    model = quick_whisper(WhisperModel)(str(model_dir), device="cpu", compute_type="int8", cpu_threads=4, local_files_only=True)
     seconds, woke, rows, began = 0.0, [], [], time.perf_counter()
     for clip in clips:
         pcm = load(clip["file"])

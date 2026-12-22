@@ -1,12 +1,13 @@
 name: Speech window timing (Windows)
 
-# Measurement only: how long the shipped speech model needs when it listens to a shorter window.
+# Measurement only: the speech model with the full 30 s window against the shorter one Talby uses.
 
 on:
   pull_request:
     paths:
       - '.github/workflows/speech-window.yml'
       - 'scripts/benchmark-short-context.py'
+      - 'audio/window.py'
   workflow_dispatch:
 
 concurrency:

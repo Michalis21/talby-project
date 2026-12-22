@@ -1,0 +1,67 @@
+"""Listen only as long as the person spoke.
+
+Whisper pads every recording to 30 seconds, and on a CPU almost all of the decode goes into listening to
+that added silence. For a short English request the model now hears the recording plus MARGIN seconds.
+Measured on windows-latest (4 vCPU, faster-whisper-small, 48 clips, 22 Dec 2026): median 2.62 s for the
+full window, 0.67 s with a 4 s margin, the same word errors and nothing invented on silence.
+A 1 s margin made the model repeat itself, so the margin stays well clear of that, and any result that
+looks repeated, uncertain or missing is decoded again with the full window before anyone sees it.
+"""
+from collections import Counter
+import re
+
+MARGIN = 4.0
+FULL = 30.0
+FRAMES_PER_SECOND = 100
+SAMPLE_RATE = 16000
+
+
+def window_seconds(samples, language, word_timestamps=False):
+    """The shorter window for this recording, or None for the full one.
+
+    Only what was measured is shortened: English, without word timing.
+    """
+    seconds = samples / SAMPLE_RATE + MARGIN
+    return seconds if language == "en" and not word_timestamps and seconds < FULL - 5 else None
+
+
+def suspicious(segments, speech_seconds):
+    """True when a short-window result should not be trusted without a second, full listen."""
+    text = " ".join(s.text for s in segments if isinstance(getattr(s, "text", None), str)).strip()
+    if not text:
+        return speech_seconds > .3
+    if any(getattr(s, "avg_logprob", 0) < -.9 or getattr(s, "compression_ratio", 0) > 2.2 for s in segments):
+        return True
+    words = re.findall(r"\w+", text.casefold(), re.UNICODE)
+    # The same three words said three times over is the model looping, not a request.
+    triples = Counter(zip(words, words[1:], words[2:]))
+    return max(triples.values(), default=0) >= 3 or len(words) > 8 + 7 * max(speech_seconds, .5)
+
+
+def quick_whisper(base):
+    """A WhisperModel that uses the short window where it is proven, and the full one everywhere else."""
+    class QuickWhisper(base):
+        _window = None
+
+        def encode(self, features):
+            if self._window:
+                frames = 2 * int(self._window * FRAMES_PER_SECOND / 2)
+                if features.shape[-1] > frames:
+                    features = features[..., :frames]
+            return super().encode(features)
+
+        def transcribe(self, audio, language=None, word_timestamps=False, **options):
+            window = window_seconds(len(audio), language, word_timestamps) if hasattr(audio, "__len__") and not isinstance(audio, (str, bytes)) else None
+            if window:
+                self._window = window
+                try:
+                    # Segments are produced lazily, so they are read here, while the window is set.
+                    segments, info = super().transcribe(audio, language=language, word_timestamps=word_timestamps, **options)
+                    segments = list(segments)
+                finally:
+                    self._window = None
+                heard = getattr(info, "duration_after_vad", None)
+                if not suspicious(segments, heard if heard is not None else len(audio) / SAMPLE_RATE):
+                    return iter(segments), info
+            return super().transcribe(audio, language=language, word_timestamps=word_timestamps, **options)
+    return QuickWhisper
