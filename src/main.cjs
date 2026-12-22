@@ -3430,7 +3430,7 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
         finally{sources.defs.calendar=own;sources.forget('calendar');}
         assert(`“What’s next?” never waits for a slow calendar and says it is missing; with the calendar warmed it answers at once (CAT-A330) · ${slowMs} ms hung, ${fastMs} ms warmed · ${slow.slice(0,60)} | ${fast.slice(0,60)}`,
           slowMs<2500&&/Your calendar didn’t answer in time/.test(slow)&&fastMs<1000&&fastMs<slowMs&&!/didn’t answer/.test(fast));}
-      // Head start (CAT-A331): the real message box starts loading what a question needs before Enter; a Downloads folder that hangs cannot hold the answer up, and is named instead of being called fine.
+      // Head start (CAT-A401): the real message box starts loading what a question needs before Enter; a Downloads folder that hangs cannot hold the answer up, and is named instead of being called fine.
       {const cal=sources.defs.calendar,down=sources.defs.downloads,level=db.settings.tolby;let loads=0,before=0,release=()=>{},ms=0,said='',quiet=-1;
         const pause=t=>new Promise(r=>setTimeout(r,t)),box=script=>main.webContents.executeJavaScript(script);
         try{sources.forget('calendar');sources.defs.calendar={...cal,load:async()=>{loads++;return {connected:false,events:null};}};
@@ -3438,7 +3438,7 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
           sources.forget('downloads');sources.defs.downloads={...down,load:()=>new Promise(r=>{release=r;})};
           const from=Date.now();await command('What did I miss?');ms=Date.now()-from;said=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';}
         finally{release(null);await pause(20);sources.defs.calendar=cal;sources.defs.downloads=down;sources.forget('calendar');sources.forget('downloads');db.settings.tolby=level;}
-        assert(`Typing a question starts loading its answer before Enter, other words load nothing, and a hanging Downloads folder is named instead of waited for (CAT-A331) · ${quiet} then ${before} loads before Enter, ${ms} ms · ${said.replace(/\n/g,' ').slice(-110)}`,
+        assert(`Typing a question starts loading its answer before Enter, other words load nothing, and a hanging Downloads folder is named instead of waited for (CAT-A401) · ${quiet} then ${before} loads before Enter, ${ms} ms · ${said.replace(/\n/g,' ').slice(-110)}`,
           quiet===0&&before===1&&ms<2700&&/Your Downloads folder didn’t answer in time/.test(said)&&!/Downloads look fine/.test(said));}
       // Followed topic (CAT-A309): silent on a single-source story, one message when a second outlet carries it, quiet after, holds during quiet time, stops.
       {const H=3600000,item=(title,source,h)=>`<item><title>${title} - ${source}</title><link>https://news.example.com/${encodeURIComponent(source)}</link><pubDate>${new Date(Date.now()-h*H).toUTCString()}</pubDate><source url="https://${source.toLowerCase()}.example.com">${source}</source></item>`;
