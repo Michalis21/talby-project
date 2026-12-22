@@ -114,6 +114,6 @@ async function selectWords(intent,{bridge,read,type,erase,rewrite,point,blocked,
   }
   const what=intent.unit?`the ${intent.unit}`:intent.until?'the text':'the words';
   const more=span.count>1?` It appears ${span.count} times; this is the first.`:'';
-  return {message:`Selected ${what}${short?`: “${short}”`:` in ${app}`}.${more} Say “copy it” or “make it bold”.`,kind:'window',evidence:verified?{state:'verified',method:'uia-read-back'}:{state:'handoff',method:'send-input'}};
+  return {message:`Selected ${what}${short?`: “${short}”${/[.!?…]$/.test(short)?'':'.'}`:` in ${app}.`}${more} Say “copy it” or “make it bold”.`,kind:'window',evidence:verified?{state:'verified',method:'uia-read-back'}:{state:'handoff',method:'send-input'}};
 }
 module.exports={parseEditWords,dressed,parseSelectWords,parseSelectThen,spanOf,selectWords};
