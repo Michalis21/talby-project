@@ -1,0 +1,48 @@
+'use strict';
+// Everyday ways to steer what Talby shows on the screen (CAT-A319): "hide the highlight", "next step", "click number four",
+// "zoom in twice", "how do I get to the export menu". Checked before the general rules, which used to read these as a window
+// to minimize, a song to skip or a place on a map. Each phrase becomes a command Talby already has; nothing new can run.
+const {MAX_REPEAT}=require('./key-press.cjs');
+const UNIT={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19};
+const TENS={twenty:20,thirty:30,forty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90};
+// "four" → 4, "twenty one" → 21, "7" → 7; anything else → null.
+function spokenNumber(words){
+  const w=String(words||'').trim().replace(/-/g,' ');
+  if(/^\d{1,2}$/.test(w))return Number(w)||null;
+  if(UNIT[w])return UNIT[w];
+  const [tens,unit,...rest]=w.split(' ');
+  if(!TENS[tens]||rest.length)return null;
+  return unit===undefined?TENS[tens]:UNIT[unit]<10?TENS[tens]+UNIT[unit]:null;
+}
+const MARK='(?:highlight(?:s|ing)?|circles?|arrows?|rings?|pointers?|overlay)';
+const HIDE=new RegExp(`^(?:hide|clear|stop showing|turn off|get rid of) (?:the |that |this |your )?${MARK}$|^stop (?:highlighting|pointing|circling)(?: (?:it|that|this|things))?$`);
+const LESSON=/^(?:show me how to|guide me through|walk me through|how do i) (?:sav(?:e|ing) (?:(?:it|this|that|a file|this file|the file) )?(?:as|to) (?:an? )?pdf|export(?:ing)? (?:(?:it|this|that|a file|this file|the file) )?(?:as|to) (?:an? )?pdf)$/;
+function parseScreenControl(text){
+  const s=String(text||'').toLowerCase().replace(/[’‘]/g,"'").replace(/[.!?]+$/,'').replace(/\s+/g,' ').trim()
+    .replace(/^(?:hey |ok |okay )?(?:talby|tolby)[,!]?\s*/,'').replace(/^(?:please |can you |could you )/,'').replace(/ please$/,'');
+  if(!s||s.length>120)return null;
+  let m;
+  if(HIDE.test(s))return {type:'numbers',op:'hide'};
+  if((m=s.match(/^(?:click|tap|press)(?: on)? (number )?([a-z0-9 -]{1,14})$/))){
+    // "Press seven" may mean the key, so a bare number needs "click" or "tap".
+    const n=spokenNumber(m[2]);if(n&&(m[1]||!s.startsWith('press')))return {type:'numbers',op:'click',number:n};
+  }
+  if(/^(?:go to |open |show |show me )?(?:the )?next step$/.test(s))return {type:'numbers',op:'advance'};
+  if(/^(?:go to |open |show |show me )?(?:the )?previous step$|^(?:go )?back (?:a|one) step$/.test(s))return {type:'numbers',op:'previous'};
+  if(/^(?:walk me through|show me around|give me a tour of) (?:this|the) (?:window|app|program|screen)$/.test(s))return {type:'numbers',op:'tour'};
+  if(LESSON.test(s))return {type:'numbers',op:'guide',query:/export/.test(s)?'file to export':'file to save as'};
+  if((m=s.match(/^how (?:do|can) i (?:get to|open|find|reach) (?:the )?(.{2,40}?) (?:menu|button|tab|panel|toolbar|sidebar|icon)$/))&&!/^(?:start|context|new|browser|chrome|power|quick settings)$/.test(m[1]))return {type:'numbers',op:'find',query:m[1]};
+  if((m=s.match(/^zoom (in|out) (?:(once|twice)|(\d{1,2}|[a-z]+) (?:times|steps))$/))){
+    const n=m[2]?(m[2]==='once'?1:2):spokenNumber(m[3]);if(!n)return null;
+    if(n>MAX_REPEAT)return {type:'clarify',message:`I can zoom up to ${MAX_REPEAT} steps at once.`};
+    return {type:'keys',combo:m[1]==='in'?'ctrl+plus':'ctrl+minus',repeat:n};
+  }
+  if(/^(?:reopen|restore|bring back|open) (?:the )?(?:last )?tab (?:that )?i (?:just )?closed$|^undo (?:close|closing) (?:the |that )?tab$/.test(s))return {type:'keys',combo:'ctrl+shift+t',repeat:1};
+  if(/^(?:what|which) (?:app|window|program) (?:is this|am i in|am i using)$/.test(s))return {type:'help',topic:'screen-ask',question:'Say in one sentence which app this is and what it is showing.'};
+  if((m=s.match(/^translate (?:this|my|the) (?:window|screen)(?: (?:in)?to ([a-z]{3,20}))?$/)))return {type:'help',topic:'screen-ask',question:`Translate the words on this screen into ${m[1]?m[1][0].toUpperCase()+m[1].slice(1):'English'}.`};
+  if(/^(?:add up|sum|total) (?:these|those) (?:numbers|figures|amounts|prices)$|^what(?:'s| is) the total (?:here|of (?:these|those)(?: numbers)?)$/.test(s))return {type:'help',topic:'screen-math',op:'sum'};
+  if(/^did (?:it|that|this) save$/.test(s))return {type:'help',topic:'receipts',op:'worked'};
+  if((m=s.match(/^drag (?:this|the) window to the (left|right|center|middle)(?: side)?$/)))return {type:'desktop-position',index:'current',position:m[1]==='middle'?'center':m[1]};
+  return null;
+}
+module.exports={parseScreenControl,spokenNumber};
