@@ -270,7 +270,8 @@ internal static class TalbySystemHost {
                 if(mute.HasValue){if(volume.SetMute(mute.Value,ref context)!=0)throw new Failure("audio","Windows rejected the mute change.",true);}
                 else{
                     if(volume.SetMasterVolume(want/100f,ref context)!=0)throw new Failure("audio","Windows rejected the volume change.",true);
-                    if(want>0&&(bool)before["muted"])volume.SetMute(false,ref context);
+                    // Louder means wanting to hear it; quieter leaves a muted app muted.
+                    if(want>0&&(bool)before["muted"]&&(level.HasValue||delta>0))volume.SetMute(false,ref context);
                 }
                 var after=ReadApp(volume);
                 if(mute.HasValue?(bool)after["muted"]!=mute.Value:Math.Abs((int)after["level"]-want)>1)throw new Failure("not_verified","Windows did not confirm the change for "+app+".",true);

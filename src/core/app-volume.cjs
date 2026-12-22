@@ -96,7 +96,8 @@ async function runAppVolume(action,{host,signal}){
     return done(`${label} ${same?'was already':'is'} ${a.op==='mute'?'muted':'on'}${a.op==='mute'?'':`, at ${level}%`}.${note}${t.call&&a.op==='mute'&&!same?' That is what you hear; your microphone stays as it was.':''}`,same?null:{type:'system',control:'app-volume',app:a.app,op:a.op==='mute'?'unmute':'mute'});
   }
   const edge=was.level===level&&!was.muted?(level===100?` That is as loud as ${label} goes; turn up the whole PC for more.`:level===0?' It was already silent.':''):'';
-  return done(`${label} is at ${level}%.${edge}${note}`,was.level!==level?{type:'system',control:'app-volume',app:a.app,op:'set',level:was.level}:null);
+  const silent=apps.every(x=>x.muted)?' It’s still muted.':''; // and going back would have to unmute it, so no undo
+  return done(`${label} is at ${level}%.${edge}${silent}${note}`,was.level!==level&&!silent?{type:'system',control:'app-volume',app:a.app,op:'set',level:was.level}:null);
 }
 const describeAppVolume=a=>{const label=a.app===EVERYTHING?'every app':target(a.app)?.label||a.app;return {up:`Turn ${label} up`,down:`Turn ${label} down`,set:`Set ${label} to ${a.level}%`,mute:`Mute ${label}`,unmute:`Unmute ${label}`,only:`Mute every app except ${label}`}[a.op];};
 module.exports={parseAppVolume,validateAppVolume,runAppVolume,describeAppVolume,target};

@@ -24,7 +24,7 @@ function mixer(apps,{muted=false}={}){
   const state=Object.fromEntries(Object.entries(apps).map(([k,level])=>[k,{level,muted:false}])),pc={muted},asked=[];
   const host={call:async p=>{asked.push(p);
     if(p.action==='mute'){const before={muted:pc.muted,level:50};pc.muted=p.muted;return {volume:{...pc,level:50},before};}
-    const out=[];for(const [app,v] of Object.entries(state)){if(p.apps.includes(app)===!!p.except)continue;const before={...v};if(p.muted!==undefined)v.muted=p.muted;else{v.level=p.level??Math.max(0,Math.min(100,v.level+p.delta));if(v.level)v.muted=false;}out.push({app,...v,before});}
+    const out=[];for(const [app,v] of Object.entries(state)){if(p.apps.includes(app)===!!p.except)continue;const before={...v};if(p.muted!==undefined)v.muted=p.muted;else{v.level=p.level??Math.max(0,Math.min(100,v.level+p.delta));if(v.level&&(p.level!==undefined||p.delta>0))v.muted=false;}out.push({app,...v,before});}
     return {apps:out,verified:true};}};
   return {state,pc,asked,run:async a=>validateActionResult('system',await runSystemAction(typeof a==='string'?q(a):a,{host}))};
 }
@@ -34,6 +34,8 @@ test('the level is read back, other apps stay as they are, and undo is exact',as
   await m.run(r.undo);assert.equal(m.state.spotify.level,80);
   r=await m.run('mute Spotify');assert.equal(r.message,'Spotify is muted.');await m.run(r.undo);assert.equal(m.state.spotify.muted,false);
   assert.match((await m.run('set Spotify to 100')).message,/^Spotify is at 100%\.$/);assert.match((await m.run('turn Spotify up')).message,/as loud as Spotify goes/);
+  await m.run('mute Spotify');r=await m.run('turn Spotify down');assert.equal(r.message,'Spotify is at 80%. It’s still muted.');assert.equal(m.state.spotify.muted,true,'quieter never makes a muted app sound');assert.equal(r.undo,undefined);
+  await m.run('unmute Spotify');
   r=await m.run('mute YouTube');assert.equal(r.message,'Chrome is muted. YouTube plays in there.','a site is only as quiet as its browser');
   await assert.rejects(m.run('mute Discord'),/Discord isn’t playing anything right now/);
 });

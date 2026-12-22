@@ -60,6 +60,7 @@ async function main(){
   await check('CAT-A373','Set VLC to 30 percent.',async()=>expect((await level('vlc')).level===30,'VLC is not at 30%'));
   const only=await check('CAT-A373','Mute everything except Spotify.',async r=>{expect(/^Only Spotify has sound now/.test(r.message)&&/VLC/.test(r.message),r.message);expect((await level('vlc')).muted===true,'VLC is not muted');await heard(true,'Spotify is still heard');});
   await check('CAT-A373','Mute Spotify.',async()=>heard(false,'both are muted, so nothing comes out'));
+  await check('CAT-A373','Turn VLC down.',async r=>{expect(/still muted/.test(r.message),r.message);expect((await level('vlc')).muted===true,'turning it down unmuted it');});
   if(only.undo)await check('CAT-A373','Unmute everything.',async()=>{await heard(true,'both are back');expect((await level('vlc')).muted===false,'VLC is still muted');});
   await check('CAT-A373','Mute Discord.',()=>expect(false,'Discord is not running, so this must not succeed')).then(()=>{const last=checks.at(-1);if(/isn’t playing anything/.test(last.message))Object.assign(last,{ok:true,message:'Said so: '+last.message});});
 }
