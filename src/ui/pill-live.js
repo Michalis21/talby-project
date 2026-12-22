@@ -57,7 +57,7 @@
       ring.hidden=false;ring.dataset.running='false';ring.style.setProperty('--ring-seconds',left.toFixed(2)+'s');
       void ring.getBoundingClientRect();ring.dataset.running='true';
     }
-    function update(live){
+    function update(live,success=false){
       if(live&&typeof live.text==='string'&&live.text.trim()){
         clearTimeout(leaveTimer);leaveTimer=null;if(chipTimer){clearTimeout(chipTimer);chipTimer=null;setChip(null);}
         host.classList.remove('leaving');host.hidden=false;
@@ -65,9 +65,9 @@
       }
       setRing(null);
       if(host.hidden||!shown.length||leaveTimer)return false;
-      // The spoken words lift away while the result takes their place; the chip turns into a tick.
-      // The chip stays a moment longer as a tick, so the person sees what was done.
-      if(chipKey){chip.dataset.done='true';const glyph=chip.querySelector('.chip-glyph');if(glyph)glyph.textContent='✓';clearTimeout(chipTimer);chipTimer=setTimeout(()=>{chipTimer=null;setChip(null);},reduced()?1200:900);}
+      // Ending capture alone does not confirm the action.
+      if(!success)setChip(null);
+      else if(chipKey){chip.dataset.done='true';const glyph=chip.querySelector('.chip-glyph');if(glyph)glyph.textContent='✓';clearTimeout(chipTimer);chipTimer=setTimeout(()=>{chipTimer=null;setChip(null);},reduced()?1200:900);}
       if(reduced()){clearWords();return false;}
       host.classList.add('leaving');leaveTimer=setTimeout(clearWords,260);
       return false;

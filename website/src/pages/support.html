@@ -17,7 +17,7 @@
   <h2 id="fixes">Common fixes</h2>
   <div class="faq">
     <details><summary>Talby doesn't hear me</summary><div>
-      <p>Check that Windows lets apps use your microphone: Settings → Privacy &amp; security → Microphone, with <em>Let desktop apps access your microphone</em> turned on. Then make sure the right microphone is selected in Talby's settings. If you plug in a headset while Talby is running, it switches over by itself.</p>
+      <p>Check that Windows lets apps use your microphone: Settings → Privacy &amp; security → Microphone, with <em>Let desktop apps access your microphone</em> turned on. Then make sure the right microphone is selected in Talby's settings. Choose <strong>Test microphone</strong> and speak for three seconds. If you just connected a headset, check the selected input again.</p>
     </div></details>
     <details><summary>The first voice request is slow</summary><div>
       <p>The first request after starting Talby can take longer while the speech model loads. Later requests are much quicker. The first time you turn voice on, Talby also downloads its speech model (about 486 MB) and shows the progress.</p>
@@ -29,13 +29,23 @@
       <p>The installer isn't code-signed yet, so SmartScreen warns about it. First <a href="/download/#verify">check the SHA-256 checksum</a>. If it matches, choose <em>More info</em> and then <em>Run anyway</em>. If it doesn't match, don't run the file.</p>
     </div></details>
     <details><summary>“Hey Talby” doesn't wake it</summary><div>
-      <p>The wake word is a beta and can miss in noisy rooms. Turn it on in settings, speak a little closer to the microphone, or use the shortcut, which always works.</p>
+      <p>The wake word is a beta and can miss in noisy rooms. Turn it on in settings, speak a little closer to the microphone, or press the voice shortcut shown in Talby’s settings.</p>
+    </div></details>
+    <details><summary>Chrome is linked but Talby can’t read my page</summary><div>
+      <p>In the Chrome profile you connected, open a regular web page. Choose Talby in the extensions menu, then <strong>Share this tab</strong>. Choose <strong>Read only</strong> to start. Chrome settings pages cannot be shared.</p>
+      <p>In Talby’s Chrome access panel, select the tab and choose <strong>Read shared page</strong>. A separate Chrome window has its own access. Connecting it does not share your regular tabs.</p>
+    </div></details>
+    <details><summary>How do I check whether a task finished?</summary><div>
+      <p>Open the action steps to see what Talby could verify. If it only handed the request to another app, check that app before repeating it. Stopping a task prevents further work but does not reverse completed steps.</p>
+    </div></details>
+    <details><summary>What can I try before enabling voice?</summary><div>
+      <p>Type “Set a timer for 12 minutes” in the <a href="/app/">app preview</a>. Browser timers need the page to stay open. Microphone and desktop controls require the installed app.</p>
     </div></details>
     <details><summary>Spotify doesn't play</summary><div>
       <p>Talby plays music through the Spotify desktop app. Install it from spotify.com or the Microsoft Store, sign in once, and try again.</p>
     </div></details>
     <details><summary>Free cloud AI won't connect</summary><div>
-      <p>Connecting opens OpenRouter in your browser. Sign in or create a free account there and approve Talby. If it still fails, Talby keeps answering on your PC; try again later from the AI settings.</p>
+      <p>Connecting opens OpenRouter in your browser. Sign in or create a free account there and approve Talby. If it still fails, local commands remain available. On-device AI answers require the optional model download.</p>
     </div></details>
   </div>
 

@@ -50,3 +50,11 @@ test('failed setup restart leaves the saved profile untouched',async()=>{
   await assert.rejects(memory.restartOnboarding('local',view.profileId),/Storage failure/);
   assert.deepEqual((await memory.snapshot('local')).onboarding,view.onboarding);
 });
+test('one tap finishes setup with recommended choices, and only the explicit quick finish may skip steps',()=>{
+  const start=initial();
+  assert.throws(()=>advance(start,{revision:0,step:5,complete:true}),/in order/);
+  assert.throws(()=>advance(start,{revision:0,step:5,complete:false,express:true}),/in order/);
+  const done=advance(start,{revision:0,step:5,complete:true,express:true,name:'Mike',voice:'voice'});
+  assert.equal(done.complete,true);assert.equal(done.name,'Mike');assert.equal(done.voice,'voice');assert.equal(done.boundaries,'standard');
+  assert.equal('express' in done,false);
+});

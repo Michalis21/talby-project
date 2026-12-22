@@ -38,11 +38,11 @@
       return;
     }
     if(!ownsModal(loading))return;
-    openModal('What I know',`<div class="personal-intro"><span class="personal-symbol" aria-hidden="true">${window.TalbyVisual.icon('memory')}</span><p>Your preferences and Quicker Actions stay on this device, protected by your Windows account.</p></div>
+    openModal('What I know',`<div class="personal-intro"><span class="personal-symbol" aria-hidden="true">${window.TalbyVisual.icon('memory')}</span><p>Your preferences and shortcuts live on this device. You can review or remove them anytime.</p></div>
       <div class="personal-tabs" role="tablist" aria-label="Personal memory">
         <button type="button" id="personal-tab-noticed" role="tab" aria-controls="personal-noticed-panel" data-personal-tab="noticed">Noticed</button>
         <button type="button" id="personal-tab-preferences" role="tab" aria-controls="personal-preferences-panel" data-personal-tab="preferences">Preferences</button>
-        <button type="button" id="personal-tab-shortcuts" role="tab" aria-controls="personal-shortcuts-panel" data-personal-tab="shortcuts">Quicker Actions <small id="personal-shortcut-count"></small></button>
+        <button type="button" id="personal-tab-shortcuts" role="tab" aria-controls="personal-shortcuts-panel" data-personal-tab="shortcuts">Shortcuts <small id="personal-shortcut-count"></small></button>
         <button type="button" id="personal-tab-learning" role="tab" aria-controls="personal-learning-panel" data-personal-tab="learning">Learning</button>
       </div>
       <p id="personal-error" class="inline-error" role="alert"></p>
@@ -58,6 +58,7 @@
     }
 
     function activate(name,focus=false){
+      if(!panelNames.includes(name))name='noticed';
       for(const tab of tabs){
         const selected=tab.dataset.personalTab===name;
         tab.classList.toggle('selected',selected);
@@ -82,9 +83,9 @@
     });
 
     async function change(control, operation, complete=()=>{}){
-      if(busy)return;
+      if(busy||!ownsModal(status))return;
       busy=true;
-      control.disabled=true;
+      if(control)control.disabled=true;
       errorBox.textContent='';
       status.textContent='';
       try{
@@ -95,7 +96,7 @@
         if(ownsModal(status))errorBox.textContent=error.message;
       }finally{
         busy=false;
-        control.disabled=false;
+        if(control)control.disabled=false;
       }
     }
 
@@ -105,15 +106,16 @@
       },complete);
     }
 
+    let refreshExample;
     function refreshPreferenceControls(){
       $('personal-length').value=data.preferences.responseLength;
       $('personal-language').value=data.preferences.language;
+      refreshExample?.();
       $('personal-undo').hidden=!data.changes.length;
     }
 
     function renderPreferences(){
-      panel('preferences').innerHTML=`<p class="dialog-copy">Set defaults for on-device answers. You can ask for a different language or length in any question.</p>
-        <form id="personal-preferences" class="settings-form">
+      panel('preferences').innerHTML=`<form id="personal-preferences" class="settings-form">
           <label class="field">Answer length<select id="personal-length">${lengthChoices.map(value=>`<option value="${value}">${value[0].toUpperCase()+value.slice(1)}</option>`).join('')}</select></label>
           <label class="field">Preferred language<select id="personal-language"><option value="auto">Follow my question</option><option value="el">Greek</option><option value="en">English</option></select></label>
           <div class="dialog-actions">
@@ -121,10 +123,12 @@
             <button class="primary-button" type="submit">Save preferences</button>
           </div>
         </form>`;
+      refreshExample=window.TalbyPreferenceExample.mount($('personal-preferences'));
       mountMemoryTransfer(panel('preferences'),data,(item,snapshot)=>{
         if(!ownsModal(status))return;
         if(!snapshot){
           if(item.key)$((item.key==='language')?'personal-language':'personal-length').value=item.value;
+          refreshExample();
           return;
         }
         data=snapshot;
@@ -148,7 +152,7 @@
         const fields={responseLength:$('personal-length'),language:$('personal-language')};
         const updates=Object.entries(fields).filter(([key,input])=>input.value!==data.preferences[key]);
         if(!updates.length){status.textContent='Preferences are up to date.';return;}
-        change(event.submitter,async()=>{
+        change(event.submitter||event.currentTarget.querySelector('button[type=submit]'),async()=>{
           const values=updates.map(([key,field])=>[key,field.value]);
           for(const field of Object.values(fields))field.disabled=true;
           try{
@@ -156,6 +160,10 @@
               data=await window.talby.memory({action:'preference',key,value});
               if(!ownsModal(status))break;
             }
+          }catch(error){
+            if(ownsModal(status)&&values.some(([key,value])=>data.preferences[key]===value))
+              throw new Error('One change was saved. Check your choices and save again to finish.');
+            throw error;
           }finally{
             for(const field of Object.values(fields))field.disabled=false;
             if(ownsModal(status))$('personal-undo').hidden=!data.changes.length;
@@ -241,11 +249,7 @@
       panel('learning').innerHTML=`<div class="personal-learning"><div><b>Learn from local actions</b>
           <p>Learning is ${data.enabled?'on':'off'}. Action types, timings, and your feedback stay on this device for 30 days.</p>
         </div><button type="button" class="secondary-button" id="personal-learning-toggle">${data.enabled?'Pause learning':'Enable learning'}</button></div>
-        <div class="personal-metrics">
-          <div><strong>${data.metrics.recorded}</strong><span>Recorded outcomes</span></div>
-          <div><strong>${data.metrics.verified}</strong><span>Local actions completed</span></div>
-          <div><strong>${data.metrics.explicitFeedback}</strong><span>Feedback entries</span></div>
-        </div>
+        <div class="learning-counts" role="group" aria-label="Activity in the last 30 days"></div>
         <p class="dialog-copy">Talby suggests a shortcut after an action succeeds at least three times across two sessions. You choose which shortcuts to save.</p>
         ${data.candidates.map(candidate=>`<article class="personal-suggestion">
           <form data-candidate="${escape(candidate.id)}">
@@ -272,6 +276,24 @@
           <label class="field">Type RESET to continue<input id="personal-reset-word" autocomplete="off" spellcheck="false"></label>
           <button type="button" class="secondary-button" id="personal-reset" disabled>Reset this profile</button>
         </details>`;
+
+      // Overlapping counts share one scale. They are not percentages of a total.
+      const counts=panel('learning').querySelector('.learning-counts');
+      const rows=[
+        ['Recorded outcomes',data.metrics.recorded,'All recorded requests, including AI answers and actions that failed.'],
+        ['Completed actions',data.metrics.verified,'Successful local and tool actions. AI answers are excluded.'],
+        ['Feedback entries',data.metrics.explicitFeedback,'Requests you marked Useful or Needs work.']
+      ];
+      const max=Math.max(1,...rows.map(row=>row[1]));
+      for(const [label,value,description] of rows){
+        const detail=document.createElement('details');
+        detail.innerHTML='<summary><span></span><strong></strong><i aria-hidden="true"></i></summary><p></p>';
+        detail.querySelector('span').textContent=label;
+        detail.querySelector('strong').textContent=value.toLocaleString();
+        detail.querySelector('i').style.setProperty('--amount',value/max);
+        detail.querySelector('p').textContent=description;
+        counts.append(detail);
+      }
 
       function refreshLearning(message,focus){
         const logOpen=panel('learning').querySelector('.personal-log').open;
@@ -337,6 +359,7 @@
     renderShortcuts();
     renderLearning();
     activate(initialTab);
+    window.mountSectionLens?.(tabs[0].parentElement,tabs[0].closest('dialog'));
   }
   window.TalbyPersonal={open,describe};
 })();

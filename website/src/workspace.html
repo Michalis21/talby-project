@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Talby · Workspace preview</title>
+<meta name="description" content="Try Talby’s Windows voice assistant in an interactive preview. Explore focus timers, writing and reminders.">
+<meta name="robots" content="noindex"><meta property="og:title" content="Talby · Just say the word">
+<link rel="icon" href="{{asset:/assets/img/turtle.svg}}"><link rel="stylesheet" href="{{asset:/assets/workspace.css}}">
+<script defer src="{{asset:/assets/workspace.js}}"></script></head>
+<body>
+<main id="app"><h1 class="sr-only">Talby workspace preview</h1>
+<div class="topbar"><a href="/"><i data-icon="back"></i> Website</a><span>Interactive preview · Sample data</span><button data-tip="Switch theme" aria-label="Switch theme" id="theme"><i data-icon="moon"></i></button></div>
+<div class="shell">
+<aside id="sidebar"><div class="brand"><img src="{{asset:/assets/img/turtle.svg}}" alt="">Talby</div>
+<button class="button" id="new"><i data-icon="plus"></i>New chat</button>
+<p>Recent</p><div id="history"></div>
+<div class="bottom"><button id="guide"><i data-icon="book"></i>Quick tour</button><button id="settings"><i data-icon="settings"></i>Settings</button></div></aside>
+<div class="workspace"><div class="talby-glow" aria-hidden="true"><i></i><i></i><i></i></div>
+<div class="bar"><button id="menu" aria-controls="sidebar" aria-label="Toggle sidebar"><i data-icon="menu"></i></button><strong>Workspace</strong><button id="companion" data-tip="Floating companion"><i data-icon="mini"></i> Companion</button></div>
+<div id="feed" role="region" aria-label="Conversation"><div class="welcome">
+<button class="creature" aria-label="Animate Talby"><img src="{{asset:/assets/img/turtle.svg}}" alt=""></button>
+<h2>How can I <em>help?</em></h2><p>Try a request or type your own.</p>
+<div class="examples"><button data-q="0"><i data-icon="timer"></i>Start a focus timer</button><button data-q="1"><i data-icon="pen"></i>Draft a reply</button><button data-q="2"><i data-icon="bell"></i>Set a reminder</button></div></div>
+<div id="messages" role="log"></div></div>
+<div class="entry"><div id="phase" role="status"></div><form><input aria-label="Message Talby" placeholder="Ask Talby…" maxlength="320" autocomplete="off"><button type="button" hidden id="clear" aria-label="Clear message"><i data-icon="x"></i></button><button type="button" id="mic" aria-label="Simulate voice request" data-tip="Try sample voice"><i data-icon="mic"></i></button><button class="button" aria-label="Send"><i data-icon="up"></i></button></form>
+<small>Simulated actions only · Microphone off</small></div>
+</div></div>
+<div id="float" hidden><button class="drag" aria-label="Move companion with arrow keys"><i data-icon="grip"></i></button><button id="talk"><img src="{{asset:/assets/img/turtle.svg}}" alt=""> <span class="meter"></span> <span>Try voice</span></button><button id="expand" aria-label="Expand workspace"><i data-icon="expand"></i></button></div>
+</main>
+<dialog aria-labelledby="dialogTitle"><button class="close" aria-label="Close dialog"><i data-icon="x"></i></button><div id="contents"></div></dialog>
+<div id="toast" role="status"></div><div id="tip" role="tooltip" hidden></div></body></html>

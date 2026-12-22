@@ -61,13 +61,13 @@
       if(typeof window.talby.plan!=='function')throw new Error('Update Talby to run reviewed plans.');
       await window.talby.plan({id,action});
       if(action==='cancel'&&shown===id){card.hidden=true;shown=null;}
-      if(focused)byId('command')?.focus({preventScroll:true});
+      if(focused&&(!shown||shown===id))byId('command')?.focus({preventScroll:true});
     }catch(failure){
       if(shown!==id)return;
       text(error,failure.message);
       setBusy(null);
       if(focused)(action==='run'?run:cancel).focus({preventScroll:true});
-    }finally{if(shown!==id||busy===action)setBusy(null);}
+    }finally{if(shown===id&&busy===action)setBusy(null);}
   }
 
   run.onclick=()=>choose('run');

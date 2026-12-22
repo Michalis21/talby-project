@@ -1,11 +1,11 @@
 'use strict';
 (()=>{
   const $=id=>document.getElementById(id);
-  let resuming=false,stage=null,latest=null,dialog=null,profile=null,draft=null,entry=true,playedIntro=false,busy=false,dismissed=null,pendingSave=null,signIn=null;
+  let resuming=false,stage=null,latest=null,dialog=null,profile=null,draft=null,entry=true,playedIntro=false,busy=false,dismissed=null,pendingSave=null,signIn=null,editing=false;
   const stages=[
-    ['How should I respond?','Choose the style you want Talby to use by default.'],
+    ['How should I sound?','Pick a tone and see how the same answer changes.'],
     ['What brings you here?','Pick the kinds of work you want help with.'],
-    ['How do we talk?','Choose an answer language and length, then decide how to start.'],
+    ['How do we talk?','Choose how to ask and how I reply.'],
     ['When should I ask?','Choose which actions you want to review before Talby runs them.'],
     ['Where shall we start?','Pick tools to set up from the welcome screen. You can also connect them later.']
   ];
@@ -13,7 +13,7 @@
   const OPTIONS={
     style:[['calm','Calm & concise','',true],['warm','Warm & conversational'],['direct','Direct & efficient'],['analytical','Detailed & analytical']],
     goals:[['study','Study & learning'],['focus','Focus & productivity'],['writing','Writing & research'],['computer','Everyday computer tasks'],['planning','Planning & organization'],['projects','Personal projects']],
-    language:[['auto','Follow my question','',true],['en','English']],
+    language:[['auto','Match my question','',true],['en','English']],
     responseLength:[['concise','Brief'],['balanced','Balanced','',true],['detailed','Detailed']],
     voice:[['choose','Ask me later'],['voice','Voice'],['text','Text']],
     boundaries:[['standard','Use existing safeguards','Run authorized local tasks; keep each tool’s permissions and confirmations.',true],['ask','Ask before every supported tool action','Review the action and its target before Talby runs it.']],
@@ -30,18 +30,18 @@
   const TRY=['Set a timer for 2 minutes','What’s 15% of 80?','What time is it in Tokyo?'];
   const label=(key,value)=>OPTIONS[key].find(([v])=>v===value)?.[1]||'';
   function group(key,title,options,multiple=false,value=draft[key]){
-    return `<fieldset><legend>${title}</legend><div class="onboard-options">${options.map(([v,text,detail,recommended])=>`<label class="onboard-option"><input type="${multiple?'checkbox':'radio'}" name="${key}" value="${v}" ${(multiple?value.includes(v):value===v)?'checked':''}><span>${text}${recommended?'<em class="onboard-rec">Recommended</em>':''}${detail?`<small>${detail}</small>`:''}</span><i aria-hidden="true"></i></label>`).join('')}</div></fieldset>`;
+    return `<fieldset><legend class="${key==='style'?'sr-only':''}">${title}</legend><div class="onboard-options">${options.map(([v,text,detail,recommended])=>`<label class="onboard-option"><input type="${multiple?'checkbox':'radio'}" name="${key}" value="${v}" ${(multiple?value.includes(v):value===v)?'checked':''}><span>${text}${recommended?'<em class="onboard-rec">Recommended</em>':''}${detail?`<small>${detail}</small>`:''}</span><i aria-hidden="true"></i></label>`).join('')}</div></fieldset>`;
   }
   function preview(style){
     return `<figure class="onboard-preview" aria-label="Preview of Talby’s replies"><figcaption>Preview</figcaption><p class="onboard-preview-ask">${SAMPLE.question}</p><p class="onboard-preview-reply" id="onboard-preview-reply" aria-live="polite" data-style="${style}">${SAMPLE.answers[style]||SAMPLE.answers.calm}</p></figure>`;
   }
   function fields(step){
-    if(step===0)return group('style','What should working together feel like?',OPTIONS.style)+preview(draft.style);
+    if(step===0)return group('style','Reply style',OPTIONS.style)+preview(draft.style);
     if(step===1)return group('goals','What matters most? Choose any.',OPTIONS.goals,true);
     if(step===2)return group('language','Answer language',OPTIONS.language)+group('responseLength','Answer length',OPTIONS.responseLength)+group('voice','Preferred input',OPTIONS.voice);
     if(step===3)return group('boundaries','Before acting, Talby should…',OPTIONS.boundaries);
-    const access=window.TalbyAccess?`<div class="onboard-access"><p><strong>Recommended access</strong> sets up voice, window control, a folder and Chrome in one go. Windows asks you to confirm each one.</p><button type="button" class="onboard-secondary" id="onboard-access-now">Enable recommended access</button></div>`:'';
-    return access+group('tools','Where would you like to begin? Optional.',OPTIONS.tools,true)+`<p class="onboard-note">Choosing a tool here doesn’t connect it or grant access: Talby asks you first. To see your calendar, paste your private calendar link into Talby any time.</p>`;
+    const access=window.TalbyAccess?`<div class="onboard-access"><p><strong>Optional access</strong> · Review voice, windows, folders and Chrome before connecting.</p><button type="button" class="onboard-secondary" id="onboard-access-now">Review access</button></div>`:'';
+    return access+group('tools','Where would you like to begin? Optional.',OPTIONS.tools,true)+`<p class="onboard-note">Choosing a tool here doesn’t grant access. You can connect it later.</p>`;
   }
   // Appearance is a device setting, not part of the profile: it saves at once so the whole screen previews it.
   async function setAppearance(value){
@@ -51,8 +51,12 @@
   }
   // Keys 1–9 pick the matching option in the question that has focus (or the first one); Enter continues.
   function shortcut(event){
-    const cold=dialog.querySelector('.onboard-entry.cold-open:not(.intro-skipped)');
-    if(cold&&!event.altKey&&!event.ctrlKey&&!event.metaKey&&event.key!=='Tab'&&event.target.id!=='onboard-name'){$('onboard-skip')?.click();if(event.key===' '||event.key==='Enter')event.preventDefault();return;}
+
+
+    if(event.isComposing||event.altKey||event.ctrlKey||event.metaKey)return;
+    if(!entry&&!draft?.complete&&!busy&&event.key==='Enter'&&event.target.id==='onboard-title'){
+      event.preventDefault();$('onboard-form')?.requestSubmit();return;
+    }
     if(!entry&&!draft?.complete&&!busy&&event.key==='Backspace'&&!event.target.matches?.('input[type=text],input:not([type]),textarea')){event.preventDefault();$('onboard-back')?.click();return;}
     if(entry||draft?.complete||busy||event.altKey||event.ctrlKey||event.metaKey||!/^[1-9]$/.test(event.key))return;
     if(event.target.matches?.('input[type=text],input:not([type]),textarea'))return;
@@ -108,33 +112,40 @@
     if(entry){
       const signedIn=latest.account?.signedIn;
       const canSignIn=latest.account?.configured&&!signedIn;
-      stage.innerHTML=`<div class="onboard-entry"><button class="onboard-skip" id="onboard-skip">Skip intro</button><button class="onboard-later" id="onboard-later">Set up later</button>
-        <div class="onboard-entry-copy"><img class="onboard-wordmark" src="assets/brand/talby-wordmark-black.png" alt="Talby" width="1772" height="886"><h1 id="onboard-title" tabindex="-1"></h1>
-        <p>${signedIn?'Your Talby account is ready. Choose how you want to work together.':canSignIn?'Use Google to sign in, or set up a local profile on this device.':'Choose how Talby responds and when it asks before acting.'}</p>
+      stage.innerHTML=`<div class="onboard-entry"><button class="onboard-later" id="onboard-later">Set up later</button>
+        <div class="onboard-entry-copy">
+        <div class="first-light" aria-hidden="true"><div class="first-turtle">${window.TalbyVisual.turtle()}</div><i></i><i></i></div><h1 id="onboard-title" tabindex="-1"></h1>
+        <p>${signedIn?'Your account is ready. Tell me what you need.':'Tell me what you need and I’ll do it on this PC. No account.'}</p>
         <label class="onboard-name"><span>What should I call you?</span><input id="onboard-name" type="text" maxlength="40" autocomplete="given-name" spellcheck="false" placeholder="Your first name (optional)"></label>
-        <div class="onboard-entry-actions">${canSignIn?'<button class="onboard-primary" id="onboard-google">Continue with Google</button>':''}
-        <button class="${canSignIn?'onboard-secondary':'onboard-primary'}" id="onboard-local">${signedIn?'Begin personalization':canSignIn?'Continue on this device':'Get started'}</button></div>
-        <p class="onboard-promise">Five quick choices · about a minute · change anything later</p>
+        <div class="onboard-entry-actions"><button class="onboard-primary" id="onboard-talk"><i class="onboard-mic" aria-hidden="true"></i>Start talking</button>
+        <button class="onboard-secondary" id="onboard-type">I’ll type</button></div>
+        <p class="onboard-promise">Turns on your microphone. What you say becomes text on this PC and is never uploaded.</p>
+        <p class="onboard-more"><button type="button" class="onboard-link" id="onboard-local">Make it yours first</button>${canSignIn?'<button type="button" class="onboard-link" id="onboard-google">Continue with Google</button>':''}</p>
         <button type="button" class="onboard-display" id="onboard-display">Display &amp; accessibility</button>
         <p id="onboard-status" class="onboard-status" role="status"></p><p id="onboard-error" role="alert"></p></div></div>`;
       $('onboard-display').onclick=event=>window.TalbyPresentation.open(latest.settings||{},event.currentTarget);
       const firstName=latest.account?.displayName?.trim().split(/\s+/u)[0];
-      $('onboard-title').textContent=signedIn&&firstName?`Hey, ${firstName}.`:'Welcome to Talby.';
-      const intro=dialog.querySelector('.onboard-entry'),skip=$('onboard-skip');
-      // Cold open: black, then the glow rises and the words fade in (CSS, 2.6 s). Any key or Skip ends it.
-      let coldOpen=0;
-      const stopIntro=()=>{clearTimeout(coldOpen);if(!intro.isConnected)return;intro.classList.add('intro-skipped');skip.hidden=true;};
-      if(playedIntro||latest.settings?.reduceMotion||matchMedia('(prefers-reduced-motion: reduce)').matches)stopIntro();
-      else{
-        intro.classList.add('cold-open');
-        coldOpen=setTimeout(()=>{if(document.activeElement===skip&&!busy)$('onboard-local')?.focus();stopIntro();},2600);
-      }
+      $('onboard-title').textContent=signedIn&&firstName?`Hey, ${firstName}.`:'Hi, I’m Talby.';
+      const intro=dialog.querySelector('.onboard-entry');
+      if(!playedIntro)intro.classList.add('first-visit');
       playedIntro=true;
-      skip.onclick=()=>{stopIntro();$('onboard-local').focus();};
       const nameInput=$('onboard-name');nameInput.value=draft.name||latest.account?.displayName?.trim().split(/\s+/u)[0]||'';
-      const begin=()=>{if(busy)return;const name=nameInput.value.trim().replace(/\s+/gu,' ');if(name&&!/^[\p{L}\p{M} .'’-]{1,40}$/u.test(name)){setText($('onboard-error'),'Use letters only for your name, or leave it empty.');nameInput.focus();return;}draft.name=name;entry=false;draw();};
-      nameInput.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();begin();}};
-      $('onboard-later').onclick=leave;$('onboard-local').onclick=begin;
+      const welcome=$('onboard-title'),original=welcome.textContent;
+      const greet=()=>{
+        const first=nameInput.value.trim().split(/\s+/u)[0];
+        const safe=first&&/^[\p{L}\p{M}’'-]{1,14}$/u.test(first);
+        welcome.textContent=safe?'Hi, '+first+'.':original;
+        intro.classList.toggle('has-name',Boolean(safe));
+      };
+      nameInput.addEventListener('input',greet);
+      greet();
+      const takeName=()=>{const name=nameInput.value.trim().replace(/\s+/gu,' ');if(name&&!/^[\p{L}\p{M} .'’-]{1,40}$/u.test(name)){setText($('onboard-error'),'Use letters only for your name, or leave it empty.');nameInput.focus();return false;}draft.name=name;return true;};
+      const begin=()=>{if(busy||!takeName())return;entry=false;draw();};
+      // One tap from hello to working: recommended choices now, the five chapters stay one tap away afterwards.
+      const quick=async voice=>{if(busy||!takeName())return;draft.voice=voice?'voice':'text';if(!await save(5,true,false,true))return;if(voice)void startVoice();};
+      // Enter moves to the button instead of pressing it, so a name alone never turns the microphone on.
+      nameInput.onkeydown=event=>{if(event.key==='Enter'&&!event.isComposing){event.preventDefault();$('onboard-talk').focus();}};
+      $('onboard-later').onclick=leave;$('onboard-local').onclick=begin;$('onboard-talk').onclick=()=>quick(true);$('onboard-type').onclick=()=>quick(false);
       const google=$('onboard-google');
       if(google)google.onclick=async()=>{
         if(busy)return;
@@ -158,9 +169,18 @@
       };
     }else if(draft.complete){
       // One step instead of three: the recommended-access card covers voice, windows, a folder and Chrome.
-      const nextSteps=window.TalbyAccess?'<button class="onboard-secondary" id="onboard-access">Enable recommended access</button>':'';
-      stage.innerHTML=`<div class="onboard-finish"><h1 id="onboard-title" tabindex="-1">You’re all set.</h1><p>This is your Talby. Change any line now, or later in Personal memory.</p>
-        <details id="guide-rehearsal"><summary>Try a screen guide</summary>
+      const nextSteps=window.TalbyAccess?'<button class="onboard-secondary" id="onboard-access">Review optional access</button>':'';
+      stage.innerHTML=`<div class="onboard-finish"><h1 id="onboard-title" tabindex="-1">Ready.</h1><p id="onboard-finish-line">Try one now. It runs for real.</p>
+        <section class="onboard-voice" id="onboard-voice" aria-label="Voice" data-voice="off"><div><strong id="onboard-voice-title" role="status"></strong><small id="onboard-voice-detail"></small></div><button type="button" class="onboard-secondary" id="onboard-voice-action"></button><progress id="onboard-voice-progress" max="100" aria-label="Voice download" hidden></progress></section>
+        <form class="onboard-try" id="onboard-try" aria-label="Try Talby">
+        <div class="onboard-try-row"><input id="onboard-try-input" type="text" autocomplete="off" aria-label="Ask Talby something" placeholder="${TRY[0]}"><button class="onboard-secondary" type="submit">Run</button></div>
+        <div class="onboard-try-chips">${TRY.map(text=>`<button type="button" class="onboard-chip" data-try="${text}">${text}</button>`).join('')}</div>
+        <p class="onboard-try-result" id="onboard-try-result" role="status" aria-live="polite"></p></form>
+        <div class="onboard-finish-actions"><button class="onboard-primary" id="onboard-open">Open Talby</button>${nextSteps}</div>
+        <details class="onboard-yours" id="onboard-yours"${editing?' open':''}><summary>Make it yours</summary>
+        ${profileCard()}
+        <fieldset class="onboard-look"><legend>Look</legend><div class="onboard-look-options">${OPTIONS.appearance.map(([v,text])=>`<label><input type="radio" name="appearance" value="${v}" ${(latest.settings?.appearance||'system')===v?'checked':''}><span>${text}</span></label>`).join('')}</div></fieldset>
+        <details id="guide-rehearsal"><summary>Try a screen guide</summary><p class="guide-example">Practice here. This example only uses the buttons below.</p>
           <div class="lesson-stage">
             <svg viewBox="0 0 300 94" preserveAspectRatio="none" aria-hidden="true">
               <path class="lesson-ink" pathLength="1" stroke-dasharray="1" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
@@ -168,34 +188,29 @@
             <button type="button"><span>File</span></button>
           </div>
           <p role="status" aria-live="polite"></p>
-        </details>
-        ${profileCard()}
-        <fieldset class="onboard-look"><legend>Look</legend><div class="onboard-look-options">${OPTIONS.appearance.map(([v,text])=>`<label><input type="radio" name="appearance" value="${v}" ${(latest.settings?.appearance||'system')===v?'checked':''}><span>${text}</span></label>`).join('')}</div></fieldset>
-        <form class="onboard-try" id="onboard-try" aria-labelledby="onboard-try-title"><p class="onboard-eyebrow" id="onboard-try-title">Try it now</p>
-        <div class="onboard-try-row"><input id="onboard-try-input" type="text" autocomplete="off" aria-label="Ask Talby something" placeholder="${TRY[0]}"><button class="onboard-primary" type="submit">Run</button></div>
-        <div class="onboard-try-chips">${TRY.map(text=>`<button type="button" class="onboard-chip" data-try="${text}">${text}</button>`).join('')}</div>
-        <p class="onboard-try-result" id="onboard-try-result" role="status" aria-live="polite"></p></form>
-        <div class="onboard-finish-actions"><button class="onboard-primary" id="onboard-open">Open Talby</button>${nextSteps}</div></div>`;
-      if(draft.name)setText($('onboard-title'),`You’re all set, ${draft.name}.`);
-      $('onboard-open').onclick=leave;
+        </details></details>
+        </div>`;
+      editing=false;
+      if(draft.name)setText($('onboard-title'),`Ready, ${draft.name}.`);
+      $('onboard-open').onclick=leave;$('onboard-voice-action').onclick=voiceAction;showVoice();
       rehearse();
       if($('onboard-access'))$('onboard-access').onclick=()=>{leave();window.TalbyAccess.open('recommended');};
-      dialog.querySelectorAll('[data-edit-step]').forEach(button=>button.onclick=()=>save(Number(button.dataset.editStep),false));
+      dialog.querySelectorAll('[data-edit-step]').forEach(button=>button.onclick=()=>{editing=true;save(Number(button.dataset.editStep),false);});
       dialog.querySelectorAll('[data-try]').forEach(button=>button.onclick=()=>{$('onboard-try-input').value=button.dataset.try;tryIt();});
       $('onboard-try').onsubmit=event=>{event.preventDefault();tryIt();};
       dialog.querySelector('.onboard-look').onchange=event=>setAppearance(event.target.value);
     }else{
-      const step=Math.min(4,draft.step),[title,copy]=stages[step];const resumed=resuming;resuming=false;
+      const step=Math.min(4,draft.step),[title,copy]=stages[step];const resumed=resuming&&!editing;resuming=false;
       const chapters=['Tone','Aims','Language','Boundaries','Your tools'],letters=['T','A','L','B','Y'];
       stage.innerHTML=`<div class="onboard-shell"><header><img class="onboard-signature" src="assets/brand/talby-wordmark-black.png" alt="Talby" width="1772" height="886"><button class="onboard-later" id="onboard-later">Save & finish later</button></header>
         <div class="onboard-body" data-step="${step}"><section class="onboard-direction">
         <span class="onboard-letter" aria-hidden="true" data-letter="${letters[step]}">${letters[step]}</span><p class="onboard-eyebrow">${chapters[step]}</p><h1 id="onboard-title" tabindex="-1">${title}</h1><p class="onboard-subtitle">${copy}</p>
         <ol class="onboard-rail" aria-label="Personalization progress">${chapters.map((label,i)=>`<li ${i===step?'aria-current="step"':''}><span class="${i<step?'done':i===step?'active':''}" aria-hidden="true">${letters[i]}</span><span class="sr-only">${label}${i<step?' complete':''}</span></li>`).join('')}</ol>
-        <small>Step ${step+1} of ${chapters.length} · about ${(chapters.length-step)*10} seconds left</small>${resumed?`<p class="onboard-resume" role="status">Welcome back. ${chapters.length-step===1?'One choice':`${chapters.length-step} choices`} left.</p>`:''}</section>
-        <div class="onboard-form-wrap"><form id="onboard-form">${fields(step)}<footer><button class="onboard-secondary" type="button" id="onboard-back">Back</button><span class="onboard-keys" aria-hidden="true"><kbd>1</kbd>–<kbd>${fieldCount(step)}</kbd> to choose · <kbd>Enter</kbd> to continue</span><button class="onboard-primary" type="submit">${step===4?'Finish setup':'Continue'}</button></footer></form><p id="onboard-status" class="onboard-status" role="status"></p><p id="onboard-error" role="alert"></p></div></div></div>`;
+        <small>Step ${step+1} of ${chapters.length}</small>${resumed?`<p class="onboard-resume" role="status">Welcome back. ${chapters.length-step===1?'One choice':`${chapters.length-step} choices`} left.</p>`:''}</section>
+        <div class="onboard-form-wrap"><form id="onboard-form">${fields(step)}<footer><button class="onboard-secondary" type="button" id="onboard-back">Back</button><span class="onboard-keys" aria-hidden="true"><kbd>1</kbd>–<kbd>${fieldCount(step)}</kbd> to choose · <kbd>Enter</kbd> to continue</span><button class="onboard-primary" type="submit">${editing?'Save':step===4?'Finish setup':'Continue'}</button></footer></form><p id="onboard-status" class="onboard-status" role="status"></p><p id="onboard-error" role="alert"></p></div></div></div>`;
       $('onboard-form').addEventListener('change',event=>{const {name,value,type}=event.target;if(!name)return;if(name==='appearance'){setAppearance(value);return;}if(name==='style')restyle(value);if(type==='checkbox')draft[name]=[...dialog.querySelectorAll(`input[name="${name}"]:checked`)].map(input=>input.value);else draft[name]=value;});
-      $('onboard-form').onsubmit=event=>{event.preventDefault();save(step+1,step===4);};
-      $('onboard-back').onclick=()=>step?save(step-1,false):showEntry();
+      $('onboard-form').onsubmit=event=>{event.preventDefault();if(editing)save(5,true,false,true);else save(step+1,step===4);};
+      $('onboard-back').onclick=()=>editing?save(5,true,false,true):step?save(step-1,false):showEntry();
       $('onboard-later').onclick=()=>save(step,false,true);
       if($('onboard-access-now'))$('onboard-access-now').onclick=()=>window.TalbyAccess.open('recommended');
     }
@@ -206,7 +221,11 @@
   function fieldCount(step){return [4,6,3,2,3][step]||4;}
   function restyle(style){
     const reply=$('onboard-preview-reply');if(!reply)return;
-    reply.dataset.style=style;reply.classList.remove('restyled');void reply.offsetWidth;reply.classList.add('restyled');
+    reply.dataset.style=style;
+    if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&document.documentElement.dataset.motion!=='reduce'){
+      reply.getAnimations().forEach(a=>a.cancel());
+      reply.animate([{transform:'translateY(3px)'},{transform:'none'}],{duration:180,easing:'ease-out'});
+    }
     setText(reply,SAMPLE.answers[style]||SAMPLE.answers.calm);
   }
   // The finish card spells T·A·L·B·Y with what each chapter now means for this person.
@@ -249,26 +268,65 @@
     const badge=document.createElement('b');badge.className='onboard-speed';badge.textContent=`Done in ${ms(took)}`;
     result.append(text,badge);
   }
-  async function save(step,complete,close=false){
-    if(busy)return;
+  // Voice arrives while the first request already works: the line shows what is really happening with the microphone.
+  let voiceError='',hearing=false;
+  async function startVoice(){
+    voiceError='';
+    try{await window.talby.audio(true);}catch(error){voiceError=error.message;}
+    showVoice();
+  }
+  async function voiceAction(){
+    if(!latest.settings?.voiceEnabled||voiceError||latest.mic?.state==='error')return startVoice();
+    try{await(latest.voice?.phase==='capturing'?window.talby.voiceStop():window.talby.activate());}catch(error){voiceError=error.message;showVoice();}
+  }
+  function voiceView(){
+    const mic=latest.mic||{},on=latest.settings?.voiceEnabled===true,keys=latest.shortcut||'Ctrl + Shift + Space',phase=latest.voice?.phase;
+    if(voiceError)return {state:'error',title:'Voice isn’t on yet',detail:voiceError,action:'Try again'};
+    if(!on)return {state:'off',title:'Prefer to talk?',detail:'Your voice becomes text on this PC and is never uploaded.',action:'Turn on voice'};
+    if(mic.state==='error')return {state:'error',title:'Voice isn’t on yet',detail:mic.message||'The microphone could not start.',action:'Try again'};
+    if(mic.state!=='ready')return {state:'starting',title:'Getting your voice ready',detail:(mic.message||'Starting your microphone…').replace(/ You can keep using Talby by typing\.$/,''),progress:Number.isFinite(mic.progress)&&/%/.test(mic.message||'')?mic.progress:null};
+    if(phase==='capturing')return {state:'listening',title:'Listening…',detail:'Say it the way you’d say it to a friend.',action:'Done'};
+    if(phase==='transcribing')return {state:'working',title:'Got it',detail:'Working on it…'};
+    return {state:'ready',title:'I can hear you',detail:`Press ${keys} in any app and speak.`,action:'Speak now'};
+  }
+  function showVoice(){
+    const row=$('onboard-voice');if(!row)return;
+    const view=voiceView(),action=$('onboard-voice-action'),bar=$('onboard-voice-progress');
+    row.dataset.voice=view.state;
+    if($('onboard-voice-title').textContent!==view.title)setText($('onboard-voice-title'),view.title);
+    if($('onboard-voice-detail').textContent!==view.detail)setText($('onboard-voice-detail'),view.detail);
+    action.hidden=!view.action||!window.talby.audio;if(view.action&&action.textContent!==view.action)setText(action,view.action);
+    bar.hidden=view.progress==null;if(view.progress!=null)bar.value=view.progress;
+    // A spoken first request shows its answer and measured time in the same place as a typed one.
+    if(view.state==='listening'&&!hearing&&!trial?.pending){trial={pending:true,text:'',seen:new Set((latest.messages||[]).map(m=>m.id)),started:performance.now()};const result=$('onboard-try-result');result.dataset.state='working';setText(result,'');}
+    hearing=view.state==='listening';
+  }
+  async function save(step,complete,close=false,express=false){
+    if(busy)return false;
     const request={profile};
     pendingSave=request;busy=true;
     const form=$('onboard-form');
     form?.setAttribute('aria-busy','true');setText($('onboard-error'),'');
-    setText($('onboard-status'),'Saving your preferences…');
+    const notice=setTimeout(()=>{if(pendingSave===request)setText($('onboard-status'),'Saving your preferences…');},180);
     const focused=document.activeElement;
     dialog.querySelectorAll('button,input').forEach(node=>node.disabled=true);
     try{
-      const result=await window.talby.memory({...draft,action:'onboarding',profileId:request.profile,step,complete});
-      if(pendingSave!==request)return;
+      const result=await window.talby.memory({...draft,action:'onboarding',profileId:request.profile,step,complete,...(express?{express:true}:{})});
+      clearTimeout(notice);
+      if(pendingSave!==request)return false;
       if(result.profileId!==request.profile)throw new Error('Your profile changed. Reopen personalization.');
       draft=structuredClone(result.onboarding);
+      if(complete)entry=false;
       if(close)leave();else draw();
+      return true;
     }catch(error){
-      if(pendingSave!==request)return;
+      clearTimeout(notice);
+      if(pendingSave!==request)return false;
+      setText($('onboard-status'),'');
       if($('onboard-error'))$('onboard-error').textContent=error.message;
       dialog.querySelectorAll('button,input').forEach(node=>node.disabled=false);
       if(focused?.isConnected)focused.focus({preventScroll:true});
+      return false;
     }finally{
       if(pendingSave===request){pendingSave=null;busy=false;form?.removeAttribute('aria-busy');setText($('onboard-status'),'');}
     }
@@ -284,12 +342,12 @@
     // Sensible defaults: pressing Enter through every step gives a good setup (each is marked Recommended).
     for(const [key,options] of Object.entries(OPTIONS)){const rec=options.find(o=>o[3]);if(rec&&key in draft&&!draft[key])draft[key]=rec[0];}
     if(draft.language==='el')draft.language='auto';
-    entry=draft.step===0;playedIntro=false;resuming=!entry;
+    entry=draft.step===0;playedIntro=false;resuming=!entry;editing=false;voiceError='';
     if(!dialog.open)dialog.showModal();
     draw();
   }
   function update(state){
-    latest=state;showTrial();
+    latest=state;showTrial();showVoice();
     if(dialog?.open&&profile!==state.personal?.profileId&&!signIn){dialog.close();dialog.removeAttribute('aria-busy');profile=null;pendingSave=null;busy=false;}
     if(state.native&&!state.onboardingSuppressed&&state.personal?.ready&&!state.personal.onboarding?.complete&&dismissed!==state.personal.profileId&&!dialog?.open)open();
   }
