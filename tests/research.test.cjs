@@ -137,3 +137,14 @@ test('an empty search falls back to the title search once',async()=>{
   assert.equal(out.length,1);assert.equal(out[0].title,'History of the euro');
   assert.ok(urls.some(u=>u.includes('opensearch')));
 });
+
+test('a search that failed at Wikipedia is asked once more, and is never reported as "no article"',async()=>{
+  const {findSources}=require('../src/core/research.cjs'),broken={error:{code:'search-backend-error'}},page={pageid:7,title:'Bat',fullurl:'https://en.wikipedia.org/wiki/Bat',extract:'Bats can see.'};
+  const wikiWith=(searches,titles)=>async url=>{const u=new URL(url),a=u.searchParams.get('action');
+    if(u.searchParams.get('list')==='search')return {ok:true,json:async()=>searches.shift()??broken};
+    if(a==='opensearch')return {ok:true,json:async()=>titles};
+    return {ok:true,json:async()=>({query:{pages:[page]}})};};
+  assert.equal((await findSources('bats are blind',{fetch:wikiWith([broken,{query:{search:[{pageid:7}]}}],['x',[]])}))[0].title,'Bat');
+  await assert.rejects(findSources('bats are blind',{fetch:wikiWith([broken,broken],['x',[]])}),/search is not working right now/);
+  assert.deepEqual(await findSources('qwxzy',{fetch:wikiWith([{query:{search:[]}},{query:{search:[]}}],['x',[]])}),[]);
+});
