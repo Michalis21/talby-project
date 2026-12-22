@@ -20,7 +20,7 @@ contextBridge.exposeInMainWorld('talby',Object.freeze({
   access:value=>invoke('access',value),extensions:value=>invoke('extensions',value),
   workflows:action=>invoke('workflows',action),
   browser:value=>invoke('browser',value), desktop:value=>invoke('desktop',value),
-  peek:text=>invoke('peek',text),
+  peek:text=>invoke('peek',text),taskbarPin:()=>invoke('taskbar-pin'),
   cancel:()=>invoke('cancel'), dismiss:()=>invoke('dismiss'), show:()=>invoke('show'),openLink:url=>invoke('open-link',url),reviewApproval:kind=>invoke('review-approval',kind),
   account:action=>invoke('account',action), memory:value=>invoke('memory',value), settings:value=>invoke('settings',value), notice:value=>invoke('notice',value), routeMode:value=>invoke('route-mode',value), intelligenceUsage:()=>invoke('intelligence-usage'), localEngine:value=>invoke('local-engine',value),freeAI:action=>invoke('free-ai',action),warm:()=>invoke('warm'),ready:text=>invoke('ready',text),latency:()=>invoke('latency'), plan:value=>invoke('plan',value), wakeWord:enabled=>invoke('wake-word',enabled), dictation:value=>invoke('dictation',value), audio:enabled=>invoke('audio',enabled),
   attach:()=>invoke('attach'), export:()=>invoke('export'), newChat:()=>invoke('new-chat'),

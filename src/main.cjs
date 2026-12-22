@@ -403,6 +403,8 @@ app.on('child-process-gone',(_event,details)=>{if(details&&['crashed','oom','lau
 if(smokeMode)app.setPath('userData',process.env.TALBY_SMOKE_PROFILE);else if(!app.isPackaged)app.setPath('userData',path.join(ROOT,'.talby-data'));
 // Packaged Talby opens the data folder the person chose (profile-location.cjs), or the standard one.
 const profileLocation=require('./core/profile-location.cjs');let profilePointer={exists:false},profileHadData=false,profileOfferShown=false;
+// The same id as the shortcuts the installer makes, so a pinned Talby and the running one are a single taskbar button.
+if(process.platform==='win32'&&app.isPackaged)app.setAppUserModelId('com.talby.desktop');
 if(app.isPackaged&&!smokeMode){
   try{profilePointer=profileLocation.readPointer(app.getPath('appData'));if(profilePointer.ok)app.setPath('userData',profilePointer.path);}catch(error){profilePointer={exists:true,ok:false,reason:error.message};}
   profileHadData=profileLocation.inspect(app.getPath('userData')).ok;
@@ -3104,6 +3106,7 @@ app.whenReady().then(async()=>{
   });
   handle('timer-control',value=>{saveTimers(controlTimer(db.timers.map(timer=>({...timer})),value));broadcast();return snapshot();});
   handle('timer-cancel',id=>{db.timers=db.timers.filter(t=>t.id!==id);save();broadcast();});
+  handle('taskbar-pin',()=>require('./core/taskbar-pin.cjs').taskbarPin());
   handle('peek',text=>require('./core/peek.cjs').peek(text));
   handle('attach',()=>command('Read a file'));handle('export',()=>command('Export conversation'));
   // Repeating reminders: checked every 15 seconds while Talby runs; a missed one fires once on return.
@@ -4013,7 +4016,7 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
       await require('./dev/browser-smoke.cjs')({bridge:browserBridge,main,profile:app.getPath('userData'),command,snapshot,assert,
         withSaveFile:async(file,run)=>{const previous=smokeIO;smokeIO={...previous,save:file};try{return await run();}finally{smokeIO=previous;}}
       });
-      await require('./dev/finder-smoke.cjs')({main,assert});
+      await require('./dev/finder-smoke.cjs')({main,assert,settings:()=>db.settings});
       const windowQA=await require('./dev/desktop-smoke.cjs')({bridge:desktopBridge,main,pill,profile:app.getPath('userData'),command,snapshot,assert,observe:value=>report.observations.push(value),unattended:process.env.TALBY_SMOKE_UNATTENDED==='1'});
       if(windowQA.focusBlocked)report.errors.push('Windows foreground focus needs a physical confirmation.');
       const messagesBeforeReview=currentChat().messages.length;audioEvent({type:'review',id:'11111111-1111-4111-8111-111111111111:1',text:'Do not set a timer for 23 minutes.'});
