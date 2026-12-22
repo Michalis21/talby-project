@@ -118,3 +118,18 @@ test('a name that runs into the next word is still that name',()=>{
   for(const said of ['Search YouTube for MrBeast burger','Play the new MrBeast video'])assert.match(fixMisheard(said),new RegExp(said.split(' ').pop(),'i'),said);
   assert.notEqual(interpretRequest(fixMisheard('watch for new videos on YouTube'),{now}).type,'site-then');
 });
+test('a city that came back as an everyday word is still that city',()=>{
+  same('Search for flights to Rome',['Search for flights to roam.','Search for flights to roll.','Search for flights to home.','Search for flights to roll them.']);
+  same('Search for flights to Paris',['search for flights to pairs']);same('Search for hotels in Barcelona',['search for hotels in bar salona']);
+  assert.equal(fixMisheard('search for flights from London to roam tomorrow'),'search for flights from London to Rome tomorrow');
+  // A capital letter means the recogniser knew the place; everyday words keep their meaning.
+  for(const said of ['Search for flights to Nome.','Search for restaurants in town','What time is it at home','Search for hotels in my area','Search for flights to the moon','Search for apartments in nice areas'])assert.equal(fixMisheard(said),said);
+});
+test('more of what recognisers really wrote for short requests',()=>{
+  same('Open Notepad',['Open Note, but...','or the notepad.','Up a notepad.']);same('Maximize Notepad',['MaximizeNope add.','Maximize nupel']);
+  same('Set a timer for ten minutes, no, make it fifteen.',['Is that a timer for 10 minutes? No, make it 15.','Let it timer for 10 minutes. Now make it 15.']);
+  same('Remind me to call the dentist tomorrow at nine',['Mining me to call the dentist tomorrow at 9.','Remind me to call the dentist immoral at 9.']);
+  same('Pause the music',['cost the music']);same('Mute the sound',["You've the sound.",'Upe a sound.']);same('Close Chrome and open the calculator',['Close crawl and open the calculator.']);
+  same('Open Spotify and play Coldplay',['Open, Spotify and play cold rail.','Open Spotify and play cool play.']);
+  for(const said of ['Remind me to buy a tomato','Open my notes','How much does the music cost?','Open Crown Casino website'])assert.equal(fixMisheard(said),said);
+});

@@ -33,7 +33,7 @@ from quality import digest, trusted_manifest, verified_files
 
 STANDARD_MANIFEST_SHA256 = "c809fce123d038bd638bcc468e733c86de9354ac041acd15801802cf7b5857d8"
 DEFAULT_MANIFEST = Path(__file__).parent / "speech-standard-manifest.json"
-ENGLISH_MANIFEST_SHA256 = "PIN"
+ENGLISH_MANIFEST_SHA256 = "1dff5fcb352332c3b62d175d59c657f9b0314d92b1294950fdd294b237875df4"
 MODELS = {"standard": (DEFAULT_MANIFEST, STANDARD_MANIFEST_SHA256),
           "english": (Path(__file__).parent / "speech-english-manifest.json", ENGLISH_MANIFEST_SHA256)}
 DEFAULT_DESTINATION = Path(__file__).parent / "models"  # worker.py's --model-cache default

@@ -13,7 +13,7 @@ const NAMES=['Coldplay','Taylor Swift','Ed Sheeran','Drake and Future','Billie E
   'Florence and the Machine','Mumford and Sons','Twenty One Pilots','Panic at the Disco','Fall Out Boy','My Chemical Romance','OneRepublic','Backstreet Boys','Spice Girls','One Direction','Karol G','Rosalía','Burna Boy','Wizkid','Arijit Singh','A. R. Rahman'];
 const ASK=/^(.*?\b(?:play|put on|listen to) )((?:the )?[\p{L}&’' -]{3,40}?)((?: (?:on|in|from) (?:spotify|youtube(?: music)?|apple music|deezer|tidal))?[.!?]?)$/iu;
 // What recognisers really wrote for these names, too far off to match by sound alone.
-const HEARD=[[/^(?:coldl[ae]?y|goldly|cold ?(?:day|way|lay|place|plate|blade)|(?:code|gold|old) ?(?:lay|play))$/i,'Coldplay'],[/^m ?(?:&|and|n) ?m'?s?$/i,'Eminem'],
+const HEARD=[[/^(?:coldl[ae]?y|goldly|(?:cold|cool|pleak old|old) ?(?:rail|play)|cold ?(?:day|way|lay|place|plate|blade)|(?:code|gold|old) ?(?:lay|play))$/i,'Coldplay'],[/^m ?(?:&|and|n) ?m'?s?$/i,'Eminem'],
   [/^(?:dual|duel|do a|dua) ?(?:leaper|leper|lipper|leap a|lip a)$/i,'Dua Lipa'],[/^(?:beyond|be on|bay on) ?(?:say|se|c)$/i,'Beyoncé'],[/^post (?:my|ma|me) ?(?:loan|lone|alone)$/i,'Post Malone']];
 // Things to play that are not a name.
 const PLAIN=/\b(?:music|songs?|tracks?|album|playlist|videos?|movies?|films?|shows?|podcasts?|radio|games?|by|some|something|anything|it|that|this|next|previous|again|my|jazz|rock|pop|classical)\b/i;
