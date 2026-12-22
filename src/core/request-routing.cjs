@@ -283,6 +283,8 @@ function interpretRequest(text,options={}){
     {const ask=/^\s*(?:(?:hey |ok |okay )?talby[,:]?\s+)?(?:please |can you |could you )?(?:check|show|show me|tell me|give me|read me|read|let me see|see|say|look at|look up) (?:the |today'?s )?((?:current |latest )?(?:time|date|day|news|headlines|score)(?: (?:in|for|of|about|on) .{2,60}| (?:today|now|right now))?)[.!?]*\s*$/i.exec(text);
       if(ask){const got=interpretRequest("what's the "+ask[1].replace(/ (?:right )?now$/i,'').replace(/^current /i,''),options);if(got&&!NOT_ACTIONS.has(got.type)&&got.type!=='clarify')return got;}}
         const bare=text.replace(/^\s*(?:(?:hey |ok |okay )?talby[,:]?\s+)?/i,''),seek=require('./media-seek.cjs').parseSeek(bare);if(seek)return seek;
+    // Before anything can guess: an emergency gets a number, not a chat (CAT-A377).
+    const call=require('./phone-calls.cjs').phoneCall(bare);if(call)return call;
     // Streaming sites put these on a button.
     const skip=/^(?:please )?skip (?:the |this |that )?(?:(intro|recap|credits)|ads?|advert(?:s|isement)?|commercials?)[.!?]*$/i.exec(bare.trim());
     if(skip)text='click skip'+(skip[1]?' '+skip[1].toLowerCase():'');

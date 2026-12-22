@@ -171,6 +171,8 @@ function parseDate(text,now){
   if((m=text.match(/^(\d{1,2})[/.](\d{1,2})[/.](\d{4})$/)))return valid(new Date(+m[3],+m[2]-1,+m[1]),+m[2]-1,+m[1]); // day first (Europe)
   if((m=text.match(/^(\d{1,2})(?:st|nd|rd|th)? (?:of )?([a-zα-ω]+)(?: (\d{4}))?$/))&&Object.hasOwn(MONTHS,m[2]))return nextOrYear(+m[1],MONTHS[m[2]],m[3],now);
   if((m=text.match(/^([a-z]+) (\d{1,2})(?:st|nd|rd|th)?(?:,? (\d{4}))?$/))&&Object.hasOwn(MONTHS,m[1]))return nextOrYear(+m[2],MONTHS[m[1]],m[3],now);
+  // "the 14th": this month's, or next month's once it has passed.
+  if((m=text.match(/^(\d{1,2})(?:st|nd|rd|th)(?: of (this|next) month)?$/))){const want=+m[1];for(let k=m[2]==='next'?1:0;k<3;k++){const d=valid(new Date(now.getFullYear(),now.getMonth()+k,want),(now.getMonth()+k)%12,want);if(d&&(m[2]||startOfDay(d)>=startOfDay(now)))return d;if(m[2])return null;}return null;}
   return null;
 }
 function valid(d,month,day){return d.getMonth()===month&&d.getDate()===day?d:null;}
@@ -225,19 +227,9 @@ function dates(s,greek,now){
 }
 
 // ---- World clock ----------------------------------------------------------
-const CITIES={
-  'new york':'America/New_York','nyc':'America/New_York','νεα υορκη':'America/New_York','boston':'America/New_York','washington':'America/New_York','miami':'America/New_York','toronto':'America/Toronto','montreal':'America/Toronto',
-  'chicago':'America/Chicago','σικαγο':'America/Chicago','houston':'America/Chicago','dallas':'America/Chicago','mexico city':'America/Mexico_City','denver':'America/Denver',
-  'los angeles':'America/Los_Angeles','la':'America/Los_Angeles','λος αντζελες':'America/Los_Angeles','san francisco':'America/Los_Angeles','san fransisco':'America/Los_Angeles','seattle':'America/Los_Angeles','vancouver':'America/Vancouver',
-  'sao paulo':'America/Sao_Paulo','rio':'America/Sao_Paulo','buenos aires':'America/Argentina/Buenos_Aires','bogota':'America/Bogota','lima':'America/Lima','santiago':'America/Santiago',
-  'london':'Europe/London','λονδινο':'Europe/London','dublin':'Europe/Dublin','lisbon':'Europe/Lisbon','λισαβονα':'Europe/Lisbon','reykjavik':'Atlantic/Reykjavik',
-  'paris':'Europe/Paris','παρισι':'Europe/Paris','berlin':'Europe/Berlin','βερολινο':'Europe/Berlin','munich':'Europe/Berlin','frankfurt':'Europe/Berlin','madrid':'Europe/Madrid','μαδριτη':'Europe/Madrid','barcelona':'Europe/Madrid','rome':'Europe/Rome','ρωμη':'Europe/Rome','milan':'Europe/Rome','amsterdam':'Europe/Amsterdam','brussels':'Europe/Brussels','βρυξελλες':'Europe/Brussels','vienna':'Europe/Vienna','βιεννη':'Europe/Vienna','zurich':'Europe/Zurich','geneva':'Europe/Zurich','stockholm':'Europe/Stockholm','oslo':'Europe/Oslo','copenhagen':'Europe/Copenhagen','prague':'Europe/Prague','warsaw':'Europe/Warsaw','budapest':'Europe/Budapest',
-  'athens':'Europe/Athens','αθηνα':'Europe/Athens','thessaloniki':'Europe/Athens','θεσσαλονικη':'Europe/Athens','nicosia':'Asia/Nicosia','λευκωσια':'Asia/Nicosia','cyprus':'Asia/Nicosia','κυπρο':'Asia/Nicosia','κυπρος':'Asia/Nicosia','sofia':'Europe/Sofia','σοφια':'Europe/Sofia','bucharest':'Europe/Bucharest','helsinki':'Europe/Helsinki','kyiv':'Europe/Kyiv','kiev':'Europe/Kyiv','istanbul':'Europe/Istanbul','κωνσταντινουπολη':'Europe/Istanbul','moscow':'Europe/Moscow','μοσχα':'Europe/Moscow',
-  'cairo':'Africa/Cairo','καιρο':'Africa/Cairo','johannesburg':'Africa/Johannesburg','lagos':'Africa/Lagos','nairobi':'Africa/Nairobi','tel aviv':'Asia/Jerusalem','jerusalem':'Asia/Jerusalem','dubai':'Asia/Dubai','ντουμπαι':'Asia/Dubai','abu dhabi':'Asia/Dubai','riyadh':'Asia/Riyadh','tehran':'Asia/Tehran',
-  'karachi':'Asia/Karachi','delhi':'Asia/Kolkata','new delhi':'Asia/Kolkata','mumbai':'Asia/Kolkata','bangalore':'Asia/Kolkata','india':'Asia/Kolkata','dhaka':'Asia/Dhaka','bangkok':'Asia/Bangkok','μπανγκοκ':'Asia/Bangkok','jakarta':'Asia/Jakarta','singapore':'Asia/Singapore','σινγκαπουρη':'Asia/Singapore','kuala lumpur':'Asia/Kuala_Lumpur','hong kong':'Asia/Hong_Kong','χονγκ κονγκ':'Asia/Hong_Kong','beijing':'Asia/Shanghai','πεκινο':'Asia/Shanghai','shanghai':'Asia/Shanghai','taipei':'Asia/Taipei','manila':'Asia/Manila','seoul':'Asia/Seoul','σεουλ':'Asia/Seoul','tokyo':'Asia/Tokyo','τοκιο':'Asia/Tokyo','osaka':'Asia/Tokyo',
-  'sydney':'Australia/Sydney','σιδνεϋ':'Australia/Sydney','σιδνει':'Australia/Sydney','melbourne':'Australia/Melbourne','μελβουρνη':'Australia/Melbourne','brisbane':'Australia/Brisbane','perth':'Australia/Perth','auckland':'Pacific/Auckland','honolulu':'Pacific/Honolulu','hawaii':'Pacific/Honolulu',
-};
+const {CITIES}=require('./world-cities.cjs'),{worldTime}=require('./world-time.cjs');
 function clockText(now,zone,greek){return dateFormat(greek?'el-GR':'en-GB',{hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:zone}).format(now);}
+function between(s,now,localZone){const said=worldTime(s,{now,localZone});return said?answer(said):null;}
 function dayDiff(now,zone,localZone){const f=z=>dateFormat('en-CA',{timeZone:z}).format(now);const a=f(zone),b=f(localZone);return a===b?0:a>b?1:-1;}
 function worldClock(s,greek,now,localZone){
   let m=s.match(/^(?:what(?: is|'s) the )?(?:current )?(?:local )?time (?:is it )?(?:in|at) (.+?)(?: (?:right )?now)?$/)||s.match(/^what time is it (?:in|at) (.+?)(?: (?:right )?now)?$/)||s.match(/^(?:τι ωρα ειναι|ποια ειναι η ωρα|τι ωρα εχει) (?:τωρα )?(?:στη |στην |στο |στον |στα |στις |στους |σε )(.+?)(?: τωρα)?$/);
@@ -373,7 +365,7 @@ function quickAnswer(input,{now=new Date(),timeZone=systemZone(),pick=n=>randomI
   const s=fold(input).replace(/^(?:work out|compute|figure out) /,'calculate '),greek=isGreek(input);ORIGINAL=input;
   const r=random(s,greek,pick);
   if(r){const m=original.match(/:\s*(.+)$/);if(m&&r.result.startsWith(greek?'Διάλεξα':'I picked')){const options=m[1].split(SPLIT).filter(Boolean);const folded=r.result.replace(/^[^:]+:\s*/,'').replace(/\.$/,'');const same=options.find(o=>fold(o)===folded);if(same)return answer((greek?'Διάλεξα: ':'I picked: ')+same+'.');}return r;}
-  return courtesy(s,pick)||everyday(s)||facts(s,now,timeZone)||maths(s)||percentages(s,greek)||units(s,greek)||roots(s,greek)||dates(s,greek,now)||worldClock(s,greek,now,timeZone)||null;
+  return courtesy(s,pick)||everyday(s)||facts(s,now,timeZone)||maths(s)||percentages(s,greek)||units(s,greek)||roots(s,greek)||dates(s,greek,now)||worldClock(s,greek,now,timeZone)||(greek?null:between(s,now,timeZone));
 }
 
 module.exports={quickAnswer,CITIES,UNITS};
