@@ -11,7 +11,7 @@ const TAIL=/(?:,? (?:please|thanks|thank you))*[.!?]*$/i;
 const AFTER=new RegExp(`^(.{3,80}?),? (?:in|after) (${LENGTH})(?: from now)?$`,'i'),FIRST=new RegExp(`^(?:in|after) (${LENGTH}),? (.{3,80})$`,'i');
 const AT=new RegExp(`^(.{3,80}?),? at (${CLOCK})$`,'i'),AT_FIRST=new RegExp(`^at (${CLOCK}),? (.{3,80})$`,'i'),DURING=new RegExp(`^(.{3,80}?),? for (?:the next |about |another )?(${LENGTH})$`,'i');
 
-const CONTROLS=new Set(['volume-set','volume-up','volume-down','mute','unmute','brightness-set','brightness-up','brightness-down','dark-mode','wifi-settings','bluetooth-settings','screen-off','lock']);
+const CONTROLS=new Set(['volume-set','volume-up','volume-down','mute','unmute','brightness-set','brightness-up','brightness-down','dark-mode','wifi-settings','bluetooth-settings','screen-off','lock','sound-device']);
 const OPENS=new Set(['app','start-app','website','known-folder','screenshot','show-desktop']);
 // Nothing here closes a window, writes, sends, types or clicks.
 function mayRunLater(action){

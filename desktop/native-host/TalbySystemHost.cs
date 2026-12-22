@@ -48,6 +48,22 @@ internal interface IPropertyStore {
 internal interface IAudioMeterInformation {
     [PreserveSig] int GetPeakValue(out float peak);
 }
+// Windows' own sound flyout chooses the speakers through this one. Only the last call is used; the others keep its place in the list.
+[ComImport,Guid("870AF99C-171D-4F9E-AF0D-E63DF40C2BC9")] internal class PolicyConfigCom {}
+[Guid("F8679F50-850A-41CF-9C72-430F290290C8"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+internal interface IPolicyConfig {
+    [PreserveSig] int GetMixFormat(IntPtr a,IntPtr b);
+    [PreserveSig] int GetDeviceFormat(IntPtr a,int b,IntPtr c);
+    [PreserveSig] int ResetDeviceFormat(IntPtr a);
+    [PreserveSig] int SetDeviceFormat(IntPtr a,IntPtr b,IntPtr c);
+    [PreserveSig] int GetProcessingPeriod(IntPtr a,int b,IntPtr c,IntPtr d);
+    [PreserveSig] int SetProcessingPeriod(IntPtr a,IntPtr b);
+    [PreserveSig] int GetShareMode(IntPtr a,IntPtr b);
+    [PreserveSig] int SetShareMode(IntPtr a,IntPtr b);
+    [PreserveSig] int GetPropertyValue(IntPtr a,int b,IntPtr c,IntPtr d);
+    [PreserveSig] int SetPropertyValue(IntPtr a,int b,IntPtr c,IntPtr d);
+    [PreserveSig] int SetDefaultEndpoint([MarshalAs(UnmanagedType.LPWStr)] string id,int role);
+}
 // The volume mixer: one session per app that has a sound stream.
 [Guid("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 internal interface IAudioSessionManager2 {
@@ -240,6 +256,45 @@ internal static class TalbySystemHost {
             }
         }catch{}
         return new {present=true,output=DeviceName(device),others=others,playing=playing,volume=ReadVolume(Endpoint())};
+    }
+
+    // ---- Which speakers, and the microphone ---------------------------------
+    // 1 speakers, 3 headphones, 5 headset, 9 a screen or TV; -1 when Windows doesn't say.
+    static int DeviceForm(IMMDevice device){
+        try{
+            IPropertyStore store;if(device.OpenPropertyStore(0,out store)!=0||store==null)return -1;
+            var key=new PropertyKey{Format=new Guid("1DA5D803-D492-4EDD-8C23-E0C0FFEE7F0E"),Id=0};PropVariant value;
+            if(store.GetValue(ref key,out value)!=0)return -1;
+            int form=value.Type==19?(int)(value.Value.ToInt64()&0xffffffffL):-1;PropVariantClear(ref value);return form;
+        }catch{return -1;}
+    }
+    static string DefaultId(IMMDeviceEnumerator enumerator,int flow,int role){IMMDevice device;string id;return enumerator.GetDefaultAudioEndpoint(flow,role,out device)==0&&device!=null&&device.GetId(out id)==0?id:null;}
+    static object Output(Dictionary<string,object> request){
+        var enumerator=(IMMDeviceEnumerator)new MMDeviceEnumeratorCom();string want=request.ContainsKey("id")?Str(request,"id",200):null,before=DefaultId(enumerator,0,1);
+        IMMDeviceCollection all;uint count;if(enumerator.EnumAudioEndpoints(0,1,out all)!=0||all==null||all.GetCount(out count)!=0)throw new Failure("audio","Windows did not list the speakers.");
+        var ids=new List<string>();var names=new List<string>();var forms=new List<int>();
+        for(uint i=0;i<count&&ids.Count<16;i++){IMMDevice device;string id;if(all.Item(i,out device)!=0||device==null||device.GetId(out id)!=0)continue;string name=DeviceName(device);if(name==null)continue;ids.Add(id);names.Add(name);forms.Add(DeviceForm(device));}
+        if(want!=null){
+            if(!ids.Contains(want))throw new Failure("audio","Those speakers are not connected any more.");
+            {
+                IPolicyConfig policy;try{policy=(IPolicyConfig)new PolicyConfigCom();}catch{throw new Failure("unavailable","This Windows does not let apps choose the speakers.");}
+                SideEffectStarted=true;
+                // Sounds, music and calls together, as the Windows sound flyout does.
+                for(int role=0;role<3;role++)if(policy.SetDefaultEndpoint(want,role)!=0)throw new Failure("audio","Windows rejected the change of speakers.",true);
+                string after=DefaultId(enumerator,0,1);for(int i=0;i<20&&after!=want;i++){Thread.Sleep(25);after=DefaultId(enumerator,0,1);}
+                if(after!=want)throw new Failure("not_verified","Windows did not confirm the change of speakers.",true);
+            }
+        }
+        string now=DefaultId(enumerator,0,1);var devices=new List<object>();
+        for(int i=0;i<ids.Count;i++)devices.Add(new {id=ids[i],name=names[i],form=forms[i],current=ids[i]==now});
+        return new {devices=devices,before=before,current=now,verified=want==null||now==want};
+    }
+    static object Microphone(){
+        var enumerator=(IMMDeviceEnumerator)new MMDeviceEnumeratorCom();IMMDevice device;
+        if(enumerator.GetDefaultAudioEndpoint(1,1,out device)!=0||device==null)return new {present=false};
+        Guid iid=typeof(IAudioEndpointVolume).GUID;object endpoint;
+        if(device.Activate(ref iid,23,IntPtr.Zero,out endpoint)!=0||endpoint==null)return new {present=true,name=DeviceName(device)};
+        var state=ReadVolume((IAudioEndpointVolume)endpoint);return new {present=true,name=DeviceName(device),level=state["level"],muted=state["muted"]};
     }
 
     // ---- The volume of one app ----------------------------------------------
@@ -586,7 +641,7 @@ internal static class TalbySystemHost {
 
     static object Execute(Dictionary<string,object> request){
         string action=Str(request,"action",24);
-        if(action=="version")return new {protocol=1,platform="windows-x64",capabilities=new[]{"volume","mute","sound","app-volume","brightness","battery","lock","media","foreground","type","apps","window","keyboard","key-wait","copy-selection","edit-keys","press-keys","browser-go","frames","scroll","theme","screen-off","caps-lock"}};
+        if(action=="version")return new {protocol=1,platform="windows-x64",capabilities=new[]{"volume","mute","sound","output","microphone","app-volume","brightness","battery","lock","media","foreground","type","apps","window","keyboard","key-wait","copy-selection","edit-keys","press-keys","browser-go","frames","scroll","theme","screen-off","caps-lock"}};
         if(action=="status"){object volume=null;try{volume=ReadVolume(Endpoint());}catch{}return new {volume=volume,brightness=ReadBrightness(),battery=Battery()};}
         // Two finished frames: whatever was hidden before this call is off the screen when it returns.
         if(action=="frames"){if(DwmFlush()!=0||DwmFlush()!=0)throw new Failure("unavailable","Windows did not report its frames.");return new {shown=2};}
@@ -594,6 +649,8 @@ internal static class TalbySystemHost {
         if(action=="volume")return SetVolume(request);
         if(action=="mute")return SetMute(request);
         if(action=="sound")return Sound();
+        if(action=="output")return Output(request);
+        if(action=="microphone")return Microphone();
         if(action=="app-volume")return AppVolume(request);
         if(action=="theme")return SetTheme(request);
         if(action=="caps-lock")return CapsLock(request);

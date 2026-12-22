@@ -2,7 +2,7 @@
 // "Is Bluetooth on?", "What's the volume?", "Is dark mode on?", "What's my Wi-Fi called?" (CAT-A384): read from Windows
 // and answered in a few words, never guessed by the AI. Signature: the answer stays in hand, so "turn it off" or
 // "turn it down" right after it changes that same thing. Nothing here changes a setting or leaves the PC.
-const WHAT=Object.freeze(['volume','brightness','dark-mode','night-light','wifi','bluetooth','wifi-name']);
+const WHAT=Object.freeze(['volume','brightness','dark-mode','night-light','wifi','bluetooth','wifi-name','speakers','microphone']);
 const ON='(?:on|off|enabled|disabled|activated|active|turned on|turned off|switched on|switched off)(?: (?:right )?now| at the moment)?';
 const state=(name)=>new RegExp(`^(?:is|did i (?:turn|leave|switch)|have i (?:got|left)) (?:${name}) ${ON}$|^(?:check|what(?:'s| is)) (?:${name}) (?:state|status)$|^(?:is )?(?:${name}) on or off$|^(?:${name}) status$`);
 const ASKS=[
@@ -62,6 +62,7 @@ const strength=n=>n>=75?'strong':n>=45?'fair':'weak';
 async function runPcState(what,{host,readRadio,run,signal}){
   const done=message=>({message,kind:'system',evidence:{state:'verified',method:'system-read-back'}});
   const tool=async(file,args,sorry)=>{try{return await run(file,args,{signal,timeout:4000});}catch(error){if(signal?.aborted)throw error;throw failed(sorry);}};
+  if(what==='speakers'||what==='microphone')return done(await require('./sound-device.cjs').readSoundDevice(what,{host,signal}));
   if(what==='volume'||what==='brightness'){
     const data=await host.call({action:'status'},{signal});
     if(what==='brightness'){
@@ -93,5 +94,5 @@ async function runPcState(what,{host,readRadio,run,signal}){
   if(!['On','Off','Disabled'].includes(radio.state))throw failed(`Windows didn’t say whether ${name} is on.`);
   return done(radio.state==='Disabled'?`${name} is off, and Windows is holding it off (airplane mode or a hardware switch).`:`${name} is ${radio.state.toLowerCase()}.`);
 }
-const LABELS=Object.freeze({volume:'the volume',brightness:'the screen brightness','dark-mode':'whether dark mode is on','night-light':'whether Night light is on',wifi:'whether Wi-Fi is on',bluetooth:'whether Bluetooth is on','wifi-name':'the name of your Wi-Fi'});
+const LABELS=Object.freeze({speakers:'which speakers are in use',microphone:'whether the microphone is muted',volume:'the volume',brightness:'the screen brightness','dark-mode':'whether dark mode is on','night-light':'whether Night light is on',wifi:'whether Wi-Fi is on',bluetooth:'whether Bluetooth is on','wifi-name':'the name of your Wi-Fi'});
 module.exports={WHAT,LABELS,parsePcState,stateFollowup,runPcState,nightLight,wifiInfo};

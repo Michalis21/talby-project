@@ -299,6 +299,7 @@ function interpretRequest(text,options={}){
     // "I'm on a call", "Movie time", "Be right back for ten minutes" (CAT-A388).
     const now=require('./situations.cjs').parseSituation(bare,words=>interpretRequest(words,{now:options.now}));if(now)return now;
     const small=require('./eject.cjs').parseEject(bare)||require('./find-mouse.cjs').parseFindMouse(bare);if(small)return small;
+    const sound=require('./sound-device.cjs').parseSoundDevice(bare);if(sound)return validateAction(sound);
     // "When I open Zoom, pause the music", "Tell me when the battery is full" (CAT-A389).
     const rule=require('./rules.cjs').parseRule(bare,words=>interpretRequest(words,{now:options.now}));if(rule)return rule;
     // "Pause the music in 20 minutes", "Mute for ten minutes" (CAT-A386).

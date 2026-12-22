@@ -42,6 +42,19 @@ async function main(){
     return;
   }
   checks.push({id:'setup',phrase:'(a sound card)',ok:true,message:`${now.output}, ${now.volume.level}%`});
+  // Which speakers, and going to the others and back (CAT-A393). Windows is asked again after each step.
+  {
+    const outputs=async()=>(await host.call({action:'output'})).devices,current=async()=>(await outputs()).find(d=>d.current)?.name,all=await outputs(),first=await current();
+    await check('CAT-A393','What am I listening on?',r=>expect(r.message.includes(first),r.message));
+    if(all.length===2){
+      const moved=await check('CAT-A393','Switch speakers.',async r=>{const at=await current();expect(at!==first&&r.message==='The sound now plays through '+at+'.',r.message+' / now '+at);});
+      if(moved.undo)await check('CAT-A393','(undo)',async()=>expect(await current()===first,'not back on '+first),moved.undo);
+      else checks.push({id:'CAT-A393',phrase:'(undo)',ok:false,message:'Nothing to undo.'});
+    }else{const same=await host.call({action:'output',id:all.find(d=>d.current).id});checks.push({id:'CAT-A393',phrase:`(${all.length} output, so only asking Windows to keep it)`,ok:same.verified===true,message:first});}
+    await check('CAT-A393','Switch to my headphones.',r=>expect(/^I don’t see any headphones connected/.test(r.message),r.message));
+    const mic=await host.call({action:'microphone'});
+    await check('CAT-A393','Is my mic muted?',r=>expect(mic.present?/muted in Windows|is on in Windows|didn’t say/.test(r.message):/doesn’t see a microphone/.test(r.message),r.message));
+  }
   await host.call({action:'volume',level:60});
   await check('CAT-A371','There is no sound.',r=>expect(/nothing is playing right now/.test(r.message)&&r.message.includes(now.output),r.message));
   const dir=fs.mkdtempSync(path.join(process.env.RUNNER_TEMP||os.tmpdir(),'talby-sound-'));
