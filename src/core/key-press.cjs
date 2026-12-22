@@ -239,7 +239,7 @@ function validateClickStep(step){
   if(step.part!==undefined&&(!['field','dropdown'].includes(step.part)||step.want||step.at||step.how))throw new Error('Choose a text box or a dropdown.');
   if((step.unit!==undefined||step.until!==undefined)&&step.how!=='select'||step.how==='select'&&(step.pick||step.at&&!step.unit&&!step.until))throw new Error('Say which text to select.');
   if(step.unit!==undefined&&(!['word','line','sentence','paragraph'].includes(step.unit)||!step.at||step.until!==undefined))throw new Error('Choose a line, sentence or paragraph.');
-  if(step.edit!==undefined&&(!['replace','delete'].includes(step.edit)||step.how!=='select'||step.until!==undefined||(step.edit==='replace')!==(step.put!==undefined)))throw new Error('Say what to change.');
+  if(step.edit!==undefined&&(!['replace','delete','rewrite'].includes(step.edit)||step.edit==='rewrite'&&(!step.unit||step.unit==='word')||step.how!=='select'||step.until!==undefined||(step.edit!=='delete')!==(step.put!==undefined)))throw new Error('Say what to change.');
   if(step.put!==undefined&&(!step.edit||typeof step.put!=='string'||!step.put.trim()||step.put.length>200||/[\u0000-\u001f\u007f]/.test(step.put)))throw new Error('Say the new words, up to 200 characters.');
   if(step.until!==undefined&&(typeof step.until!=='string'||!step.until.trim()||step.until.length>80||/[\n\r<>]/.test(step.until)))throw new Error('Say the last words to select.');
   if(step.want!==undefined&&!['on','off'].includes(step.want))throw new Error('Choose on or off.');

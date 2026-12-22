@@ -55,6 +55,25 @@ test('a document that only mentions Talby can be read; Talby itself and private 
   assert.equal(blocked({app:'notepad',title:'talby-notes.txt - Notepad'}),false);
   for(const w of [{app:'Talby',title:'Chat'},{app:'x',title:'Talby'},{app:'chrome',title:'Bitwarden and Talby'},{app:'chrome',title:'Sign in - Talby'}])assert.equal(blocked(w),true,w.title);
 });
+test('fix this sentence: the AI writes, and only over the very text that is still selected',async()=>{
+  const e=t=>{const r=interpretRequest(t);return r.edit?r.edit+'|'+r.unit+'|'+r.put:r.type;};
+  assert.equal(e('Fix this sentence.'),'rewrite|sentence|Fix this sentence');
+  assert.equal(e('fix the spelling in this paragraph'),'rewrite|paragraph|fix the spelling in this paragraph');
+  assert.equal(e('make this paragraph shorter'),'rewrite|paragraph|make this paragraph shorter');
+  assert.equal(e('make this sentence bold'),'plan');
+  assert.deepEqual(interpretRequest('read this sentence out loud').steps.map(s=>s.unit||s.op),['sentence','selection']);
+  const run=async(rewrite,selected='The umbrella is red.')=>{const typed=[],d=deps('',{type:async t=>typed.push(t),rewrite});d.bridge.selectBetween=async()=>({selected,editable:true,before:'',after:' '});let r;try{r=await selectWords({at:'pointer',name:'the pointer',how:'select',unit:'sentence',edit:'rewrite',put:'fix this'},d);}catch(x){r=x;}return [typed,r.message];};
+  assert.deepEqual((await run(async()=>'The umbrella is bright red.'))[0],['The umbrella is bright red.']);
+  assert.deepEqual((await run(async()=>'It is red.','The umbre1la is red.'))[0],['It is red.'],'one misread letter is not another sentence');
+  for(const [answer,why] of [[null,/left your text/],['',/nothing was changed/],['The umbrella is red.',/already reads/]]){const [typed,said]=await run(async()=>answer);assert.deepEqual(typed,[]);assert.match(said,why);}
+  assert.deepEqual((await run(async()=>'x','Something else entirely.'))[0],[]);
+});
+test('small ways to scroll and find',()=>{
+  const one=t=>interpretRequest(t);
+  assert.deepEqual(one('scroll a little'),{type:'keys',scroll:'down',repeat:1});assert.equal(one('scroll up fast').repeat,10);
+  assert.equal(one('go back to the top').combo,'ctrl+home');assert.equal(one('reject cookies').name,'reject all');
+  assert.deepEqual(one('find the word budget on this page').steps.map(s=>s.combo||s.text),['ctrl+f','budget','enter']);
+});
 test('both ends are found in reading order',()=>{
   const on=(intent,p={x:70,y:65})=>spanOf(lines,intent,p);
   const s=on({unit:'sentence',at:'pointer'});assert.equal(s.text,'The umbrella is red.');assert.equal(s.last.x,180);

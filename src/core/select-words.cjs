@@ -21,6 +21,9 @@ function parseSelectThen(text){
   const s=String(text||'').toLowerCase().replace(/[’‘]/g,"'").replace(/[.!?]+$/,'').replace(/\s+/g,' ').trim().replace(/^(?:(?:hey |ok |okay )?talby[,!]? )?(?:please |can you |could you )?/,'').replace(/ please$/,'');
   const plan=(step,key)=>step&&step.how==='select'?{type:'plan',steps:[step,{type:'keys',combo:THEN[key],repeat:1}]}:null;
   let m=s.match(/^(select .+?),? (?:and then|and|then) (?:(copy|cut|bold|underline) (?:it|that|this|them)|(?:make|put) (?:it|that|this|them) (?:in )?(bold|italics?|underlined?))$/);
+  // "Read this sentence out loud": the selection is what is read, so you see where Talby is.
+  const read=s.match(/^read (?:me )?this (line|sentence|paragraph)(?: (?:to me|out loud|aloud|out|for me))?$/);
+  if(read)return {type:'plan',steps:[parseSelectWords('select this '+read[1]),{type:'speak',op:'selection'}]};
   if(m)return plan(parseSelectWords(m[1]),m[2]||m[3].replace(/^italics$/,'italic').replace(/^underlined$/,'underline'));
   if((m=s.match(/^copy (?:(?:everything|the text|the words|text) )?(from .+)$/))&&!/\b(?:downloads|documents|desktop|pictures|music|videos|folder|drive|usb)\b/.test(m[1]))return plan(parseSelectWords('select '+m[1]),'copy');
   if((m=s.match(/^make (this (?:line|sentence|paragraph)) (bold|italic|underlined)$|^(bold|underline) (this (?:line|sentence|paragraph))$/)))return plan(parseSelectWords('select '+(m[1]||m[4])),(m[2]||m[3]).replace(/^underlined$/,'underline'));
@@ -33,6 +36,9 @@ function parseEditWords(text){
   const s=String(text||'').replace(/[’‘]/g,"'").replace(/[.!?]+$/,'').replace(/\s+/g,' ').trim().replace(/^(?:(?:hey |ok |okay )?talby[,!]? )?(?:please |can you |could you )?/i,'').replace(/ please$/i,'');
   let m=s.match(/^(?:change|replace|swap|turn) this (word|line|sentence|paragraph) (?:to|with|for|into) (.{1,200})$/i);
   if(m)return {type:'click',name:'the pointer',at:'pointer',how:'select',unit:m[1].toLowerCase(),edit:'replace',put:m[2]};
+  // "Fix this sentence", "make this paragraph shorter" (CAT-A373): the person's own AI rewrites it right where it stands.
+  if((m=s.match(/^(?:fix|correct|proofread|rewrite|rephrase|reword|shorten|simplify|polish|improve|tidy up|expand) this (line|sentence|paragraph)(?: .{1,120})?$/i))||(m=s.match(/^(?:fix|correct) (?:the |any )?(?:spelling|grammar|typos?|mistakes?|spelling and grammar) (?:in|of|on) this (line|sentence|paragraph)$/i))||(m=s.match(/^make this (line|sentence|paragraph) (?:sound )?(?!bold|italic|underlined?|bigger|larger|smaller)(?:a (?:bit|little) )?.{3,80}$/i)))
+    return {type:'click',name:'the pointer',at:'pointer',how:'select',unit:m[1].toLowerCase(),edit:'rewrite',put:s};
   if((m=s.match(/^(?:delete|remove|erase) this (word|line|sentence|paragraph)$/i)))return {type:'click',name:'the pointer',at:'pointer',how:'select',unit:m[1].toLowerCase(),edit:'delete'};
   if((m=s.match(/^(?:change|replace|swap) the (?:words?|text|phrase) (.{1,60}?) (?:to|with|for|into) (.{1,200})$/i)))return {type:'click',name:m[1],how:'select',edit:'replace',put:m[2]};
   if((m=s.match(/^(?:delete|remove|erase) the (?:words?|phrase) (.{1,60})$/i)))return {type:'click',name:m[1],how:'select',edit:'delete'};
@@ -60,8 +66,8 @@ function spanOf(lines,intent,point){
   return {order:true};
 }
 const refuse=message=>Object.assign(new Error(message),{notStarted:true});
-// deps: type(text) and erase({forward,back}) act on the app in front; bridge (foregroundWindow, selectBetween), read(window)->{width,height,lines}, point (screen pixels), blocked(window)
-async function selectWords(intent,{bridge,read,type,erase,point,blocked,talbyPid,label=app=>app,signal}){
+// deps: rewrite(instruction,text)->new text, or null when the selection moved meanwhile; type(text) and erase({forward,back}) act on the app in front; bridge (foregroundWindow, selectBetween), read(window)->{width,height,lines}, point (screen pixels), blocked(window)
+async function selectWords(intent,{bridge,read,type,erase,rewrite,point,blocked,talbyPid,label=app=>app,signal}){
   const window=await bridge.foregroundWindow({signal}),b=window.bounds,app=label(window.app)||'the app in front';
   if(window.pid===talbyPid)throw refuse('Click into the text you mean first, then say it by voice.');
   if(/^explorer(?:\.exe)?$/i.test(window.app||''))throw refuse('That’s File Explorer, where this would pick files, not text. Open the document first.');
@@ -84,13 +90,24 @@ async function selectWords(intent,{bridge,read,type,erase,point,blocked,talbyPid
   if(intent.edit){
     const letter=c=>/[\p{L}\p{N}]/u.test(c||'');
     if(done.editable===false)throw new Error(`That text in ${app} can’t be edited, so nothing was changed.`);
-    if(done.editable!==true||!got||fold(got)!==fold(span.text)||letter(done.before)||letter(done.after))throw new Error(`I selected the text in ${app}, but couldn’t confirm it’s exactly “${span.text.slice(0,60)}”, so I changed nothing. If it looks right, say “type” and the new words.`);
+    // A long passage read from a picture may have a letter wrong; its first and last word and its length still have to match the app's own text.
+    const near=intent.unit&&intent.unit!=='word'&&g[0]===want[0]&&g.at(-1)===want.at(-1)&&Math.abs(fold(got||'').length-fold(span.text).length)<=Math.max(2,fold(span.text).length*.05);
+    if(done.editable!==true||!got||!near&&fold(got)!==fold(span.text)||letter(done.before)||letter(done.after))throw new Error(`I selected the text in ${app}, but couldn’t confirm it’s exactly “${span.text.slice(0,60)}”, so I changed nothing. If it looks right, say “type” and the new words.`);
     signal?.throwIfAborted();
     if(intent.edit==='delete'){
       // One of the spaces around deleted words goes with them: the one before, or at the start of a line the one after.
       const lineStart=!done.before||/[\r\n]/.test(done.before),before=/^[ \t]$/.test(done.before||'')&&!letter(done.after);
       await erase({back:before?1:0,forward:lineStart&&done.after===' '?2:1});
       return {message:`Deleted “${short}” in ${app}. Say “undo that” to bring it back.`,kind:'window',evidence:{state:'handoff',method:'send-input'}};
+    }
+    if(intent.edit==='rewrite'){
+      if(done.selected.length>=4000)throw refuse('That is too long to rewrite in one go. Try one paragraph.');
+      const fresh=await rewrite(intent.put,done.selected.trim());signal?.throwIfAborted();
+      if(fresh===null)throw new Error('The selection changed while I was writing, so I left your text as it was.');
+      if(!fresh)throw new Error('The AI didn’t return any text, so nothing was changed.');
+      if(fresh===done.selected.trim())return {message:`That ${intent.unit} already reads that way, so I changed nothing.`,kind:'window',evidence:{state:'unchanged',method:'uia-read-back'}};
+      const [,lead,tail]=/^(\s*)[\s\S]*?(\s*)$/.exec(done.selected);await type(lead+fresh+tail);
+      return {message:`Rewrote the ${intent.unit} in ${app}: “${fresh.length>300?fresh.slice(0,299)+'…':fresh}” Say “undo that” to put the old one back.`,kind:'window',evidence:{state:'handoff',method:'send-input'}};
     }
     const put=dressed(intent.put,done.selected);await type(put);
     return {message:`Changed “${short}” to “${put.trim()}” in ${app}. Say “undo that” to put it back.`,kind:'window',evidence:{state:'handoff',method:'send-input'}};

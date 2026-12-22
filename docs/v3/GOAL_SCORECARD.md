@@ -8,7 +8,7 @@ Standing goal set by Mike on 15 Dec 2026: keep working until both hold. This pag
 
 | # | Pri | What a person gets | Skydive (verified 15 Dec) | Talby now | Verdict | Next step |
 |---|---|---|---|---|---|---|
-| S1 | P0 | Can I use it on Windows, in the EU? | Mac only; not sold in EEA/UK/CH | Windows, everywhere | **Ahead** | — |
+| S1 | P0 | Can I use it on Windows, in the EU? | On Windows since 18 Dec 2026; in the EEA/UK/CH only through a ChatGPT Business seat | Windows, everywhere, no plan needed | **Ahead** in the EU, parity on Windows alone | — |
 | S2 | P0 | Price | ChatGPT Pro from US$100/mo, ~5 h/week, idle listening metered | Free; Premium €9.99 | **Ahead** | — |
 | S3 | P0 | Works offline, screen stays private | Streams the whole desktop to the cloud; offline does nothing | Actions and on-device AI work offline; screen read locally through UI Automation | **Ahead** | — |
 | S4 | P0 | Everyday commands feel instant | 17× faster than old ChatGPT computer use (vendor claim) | Decision in 0.5 ms on the PC, actions measured on Windows CI (e.g. open Notepad 219 ms) | **Ahead** on known commands; **Unverified** head-to-head | Timed run on Mike's PC (A-8) |

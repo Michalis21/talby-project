@@ -1431,7 +1431,14 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       const done=await require('./core/select-words.cjs').selectWords(intent,{point:{x:Math.round(at.x),y:Math.round(at.y)},bridge:desktopBridge,talbyPid:process.pid,label:require('./core/window-control.cjs').labelFor,signal,
         blocked:w=>blocked({app:w.app,title:w.title}),
         ...(()=>{const front=async()=>{checkPermission?.();if(!systemHost?.available)throw new Error('Changing text needs Talby on 64-bit Windows. Nothing was changed.');return (await systemHost.call({action:'foreground'},{timeout:2000}))?.window;};
-          return {type:async words=>systemHost.call({action:'type',text:words,target:await front(),talbyPid:process.pid},{timeout:30000}),
+          return {rewrite:async(instruction,original)=>{
+              const target=await front(),{writeIntent,plainWriting}=require('./core/write-mode.cjs');runtime.set('executing','Rewriting it…');
+              const answer=smokeMode?smokeRewrite:await askOwnAI(writeIntent(instruction,{selection:original,style:db.settings.writingStyle?.text}).text,{signal});
+              if(answer===null||answer===undefined)throw new Error('Rewriting needs the on-device AI or your free cloud sign-in. Nothing was changed.');
+              // The app is asked again just before typing: the same window, with the same text still selected.
+              const now=await front();if(now?.handle!==target?.handle||(await copySelection(now)).trim()!==original.replace(/\r\n?/g,'\n').trim())return null;
+              return plainWriting(answer);},
+            type:async words=>systemHost.call({action:'type',text:words,target:await front(),talbyPid:process.pid},{timeout:30000}),
             erase:async({forward,back})=>{const target=await front();for(const [combo,times] of [['delete',forward],['backspace',back]])if(times){const codes=require('./core/key-press.cjs').keyCodes({type:'keys',combo,repeat:times});await systemHost.call({action:'press-keys',mods:codes.mods,key:codes.key,repeat:times,target,talbyPid:process.pid},{timeout:6000});}}};})(),
         read:async w=>{const shot=await captureWindowFile(w);try{const {results:[one]=[]}=await windowsOcr([shot.file],{signal,words:true});if(!one?.ok)throw Object.assign(new Error('Windows could not read this window.'),{notStarted:true});return one;}finally{await shot.cleanup();}}});
       selectedAt=Date.now();selectedEdit=!!intent.edit;return done;
@@ -2192,7 +2199,7 @@ async function pointRequest(intent){
   return r.ask?{type:'ai',text:r.ask,fromPointer:true}:{type:'help',topic:'point-answer',message:r.answer,...(r.read?{read:r.read}:{})};
 }
 // The words under the mouse, read from a picture of that window on this PC (CAT-A370).
-let selectedAt=0,selectedEdit=false;
+let selectedAt=0,selectedEdit=false,smokeRewrite=null;
 async function pointWordsRequest(intent){
   const say=message=>({type:'help',topic:'note-answer',message}),at=screen.getCursorScreenPoint();
   if(privateActive())return say(require('./core/private-mode.cjs').REFUSAL);
@@ -3487,7 +3494,11 @@ app.whenReady().then(async()=>{
                   // Edit by voice (CAT-A372): each change is read back by copying the whole page.
                   const pageNow=async()=>{await say('Press ctrl+a');await say('Press ctrl+c');await new Promise(r=>setTimeout(r,250));return String(await clip.readText()).replace(/\s+/g,' ').trim();},t2=Date.now(),changed=await say('Change stands to waits'),took2=Date.now()-t2,after1=await pageNow(),gone=await say('Delete the words in summer'),after2=await pageNow(),absent=await say('Change giraffe to zebra');
                   const redo=await say('Change waits to leans'),undone=await say('Undo that'),after3=await pageNow();
-                  assert('“Change stands to waits” and “delete the words …” edit exactly those words, and “undo that” puts them back (CAT-A372) · '+took2+' ms · '+[changed,after1,gone,after2,absent,redo,undone,after3].map(x=>x.slice(0,170)).join(' | '),/^Changed “stands” to “waits”/.test(changed)&&/It waits by the door/.test(after1)&&/Nobody uses it\. Another/.test(after2)&&/don’t see “giraffe”/.test(absent)&&/It waits by the door/.test(after3));}
+                  assert('“Change stands to waits” and “delete the words …” edit exactly those words, and “undo that” puts them back (CAT-A372) · '+took2+' ms · '+[changed,after1,gone,after2,absent,redo,undone,after3].map(x=>x.slice(0,170)).join(' | '),/^Changed “stands” to “waits”/.test(changed)&&/It waits by the door/.test(after1)&&/Nobody uses it\. Another/.test(after2)&&/don’t see “giraffe”/.test(absent)&&/It waits by the door/.test(after3));
+                  // Fix this sentence (CAT-A373), with a prepared answer: this machine has no AI. Without one nothing may change.
+                  const without=await say('Fix this sentence'),same=await pageNow();smokeRewrite='The umbrella is bright red.';
+                  const t4=Date.now(),fixed=await say('Make this sentence more vivid'),took4=Date.now()-t4,after4=await pageNow();smokeRewrite=null;
+                  assert('“Make this sentence more vivid” rewrites it where it stands, and without an AI nothing changes (CAT-A373) · '+took4+' ms without the AI’s own time · '+[without,same,fixed,after4].map(x=>x.slice(0,140)).join(' | '),same===after3&&/Nothing was changed/.test(without)&&/^Rewrote the sentence/.test(fixed)&&/Heading The umbrella is bright red\. It waits/.test(after4));}
                 assert('“Copy this word / sentence / paragraph” takes the words under the mouse (CAT-A370) · '+line,/ms · umbrella \| The umbrella is red\. \| The umbrella is red\. It stands by the door\. Nobody uses it in summer\.$/i.test(line));
                 try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}fs.rmSync(page,{force:true});}
               // Scroll until (CAT-A328): a long page in Notepad with the words far below the first screen.

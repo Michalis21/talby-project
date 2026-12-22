@@ -24,3 +24,11 @@ test('the words become an ordinary request',()=>{
   assert.deepEqual(requestFor('define','word','Umbrella'),{type:'define',word:'umbrella'});
   assert.match(requestFor('translate','sentence','Hola','').text,/into English[\s\S]+"""Hola"""/);
 });
+
+test('note, spell and count what the mouse points at',()=>{
+  const {interpretRequest}=require('../src/core/request-routing.cjs'),{requestFor}=require('../src/core/point-words.cjs');
+  for(const [t,op] of [['add this sentence to my notes','note'],['spell this word','spell'],['how many words are in this paragraph','count']])assert.equal(interpretRequest(t).op,op,t);
+  assert.deepEqual(requestFor('note','line','Call Ana at 5'),{type:'note',text:'Call Ana at 5'});
+  assert.equal(requestFor('spell','word','Café').message,'Café: C A F É');
+  assert.match(requestFor('count','sentence','It is red - really.').message,/4 words/);
+});

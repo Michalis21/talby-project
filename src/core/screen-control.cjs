@@ -53,6 +53,13 @@ function parseScreenControl(text){
   if((m=s.match(/^which button (saves|sends|prints|exports|deletes|closes|shares) (?:this|it|that)$/)))return {type:'numbers',op:'find',query:m[1].replace(/s$/,'')};
   if(/^(?:go to|open|focus|focus on|click|click in|select) (?:the )?address bar$/.test(s))return {type:'keys',combo:'ctrl+l',repeat:1};
   if((m=s.match(/^(?:press |hit )?tab (?:(once|twice)|(\d{1,2}|[a-z]+) times)$/))){const n=m[1]?(m[1]==='once'?1:2):spokenNumber(m[2]);if(n&&n<=MAX_REPEAT)return {type:'keys',combo:'tab',repeat:n};}
+  // Small ways to scroll that people say without thinking.
+  if((m=s.match(/^scroll(?: (up|down))? (?:just )?(?:a (?:little|tiny|small)(?: bit)?|slightly|slowly|gently)(?: (up|down))?$/)))return {type:'keys',scroll:m[1]||m[2]||'down',repeat:1};
+  if((m=s.match(/^scroll(?: (up|down))? (?:fast|faster|quickly|a lot|way|far)(?: (up|down))?$/)))return {type:'keys',scroll:m[1]||m[2]||'down',repeat:10};
+  if(/^(?:go |scroll |take me )?(?:all the way )?back (?:up )?to the top(?: of (?:the|this) page)?$|^(?:open|switch to|focus) (?:the )?top$/.test(s))return {type:'keys',combo:'ctrl+home',repeat:1};
+  if(/^(?:reject|refuse|decline|deny) (?:all |the |all the )?cookies$/.test(s))return {type:'click',name:'reject all'};
+  if((m=s.match(/^find (?:the )?(?:words? |text |phrase )?(.{2,60}?) (?:on|in) (?:this|the) (?:page|document|file)$/))&&!/^(?:price|email|address|phone|date|total|answer|number|link)\b/.test(m[1]))return {type:'plan',steps:[{type:'keys',combo:'ctrl+f',repeat:1},{type:'keys',text:m[1],repeat:1},{type:'keys',combo:'enter',repeat:1}]};
+  if(/^(?:go to |open )?(?:the )?next match$/.test(s))return {type:'keys',combo:'f3',repeat:1};
   if(HIDE.test(s))return {type:'numbers',op:'hide'};
   {const words=require('./point-words.cjs').parsePointWords(s)||require('./select-words.cjs').parseSelectWords(s);if(words)return words;}
   {const tick=parseTick(s)||require('./pointer-click.cjs').parsePointerClick(s);if(tick)return tick;}

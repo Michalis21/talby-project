@@ -13,6 +13,9 @@ function parsePointWords(s){
     return {type:'help',topic:'point-words',op,unit,...(m[3]?{to:m[3][0].toUpperCase()+m[3].slice(1)}:{})};
   }
   if(/^what (?:does|is) (?:this|that) word(?: mean)?$|^what(?:'s| is) the meaning of (?:this|that) word$/.test(s))return {type:'help',topic:'point-words',op:'define',unit:'word'};
+  if((m=s.match(new RegExp(`^(?:add|save|put|write) (?:this|that) ${UNIT} (?:to|in|into) (?:my )?notes$|^(?:note|note down|make a note of) (?:this|that) ${UNIT}$`))))return {type:'help',topic:'point-words',op:'note',unit:m[1]||m[2]};
+  if(/^(?:spell|how do (?:you|i) spell) (?:this|that) word$/.test(s))return {type:'help',topic:'point-words',op:'spell',unit:'word'};
+  if((m=s.match(/^(?:count the words in|how many words are in|how long is) (?:this|that) (line|sentence|paragraph)$/)))return {type:'help',topic:'point-words',op:'count',unit:m[1]};
   if(/^select (?:this|that) word$/.test(s))return {type:'click',name:'the pointer',at:'pointer',how:'double'};
   return null;
 }
@@ -45,6 +48,9 @@ function wordsAt(lines,p,unit){
 function requestFor(op,unit,text,to){
   const words=text.replace(/\s+/g,' ').trim().slice(0,3000);
   if(op==='define')return {type:'define',word:words.toLowerCase()};
+  if(op==='note')return {type:'note',text:words};
+  if(op==='spell')return {type:'help',topic:'note-answer',message:`${words}: ${[...words.toUpperCase()].join(' ')}`};
+  if(op==='count'){const n=words.split(' ').filter(w=>/[\p{L}\p{N}]/u.test(w)).length;return {type:'help',topic:'note-answer',message:`This ${unit} has ${n} word${n===1?'':'s'} and ${[...words].length} characters.`};}
   if(op==='search')return {type:'search',query:words.slice(0,200)};
   const ask=op==='translate'?`Translate this ${unit} into ${to||'English'}. Give only the translation${unit==='word'?' and, if it has more than one meaning, the two most common':''}.`
     :op==='summarize'?`Summarize this ${unit} in one or two short sentences.`:`Explain this ${unit} in plain words, in two or three short sentences.`;
