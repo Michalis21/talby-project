@@ -1,4 +1,5 @@
 'use strict';
+const {clockTime}=require('./clock.cjs');
 // File work inside folders the person connected in Access & extensions: make a
 // folder, copy, rename, move, zip, extract, find recently changed files, and show a
 // file in File Explorer. Rules that never bend:
@@ -376,7 +377,7 @@ class FileOperations{
     const noun=a.kind?KIND_NAMES[a.kind]:'file',nouns=noun+'s';
     const where=chosen.length===1?chosen[0].label:`your ${chosen.length} connected folders`;
     if(!hits.length)return {message:`No ${nouns} in ${where}${when?` changed ${when}`:''}.${capped?' Talby stopped after checking 20,000 items.':''}`,kind:'file',evidence:verified};
-    const fmt=t=>new Date(t).toLocaleString('en-GB',{weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+    const fmt=t=>clockTime(t,{weekday:'short'});
     return {message:`${plural(hits.length,noun)} in ${where}${when?` changed ${when}`:''}${hits.length>20?', newest 20 shown':''}:\n`+hits.slice(0,20).map((h,i)=>`${i+1}. ${chosen.length>1?h.folder+'/':''}${h.relative} · ${fmt(h.at)}`).join('\n')+(capped?'\nTalby stopped after checking 20,000 items.':''),kind:'file',evidence:verified};
   }
   async reveal(scope,a,signal){

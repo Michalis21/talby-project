@@ -1,4 +1,5 @@
 'use strict';
+const {clockTime,clockOf:readClock}=require('./clock.cjs');
 // Personal productivity kept on this computer: a task list with deadlines,
 // reminders that repeat (every day, every Sunday…), and reusable text snippets.
 // Everything is plain local data in Talby's profile; nothing is sent anywhere.
@@ -171,7 +172,7 @@ function nextOccurrence(rule,after=new Date()){
   throw new Error('Invalid reminder schedule.');
 }
 const DAYNAME=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
-function describeRule(rule){if(rule.freq==='hourly')return (rule.every===1?'every hour':`every ${rule.every} hours`)+' from 08:00 to 22:00';return (rule.freq==='daily'?'every day':rule.freq==='weekdays'?'every weekday':`every ${DAYNAME[rule.weekday]}`)+' at '+rule.time;}
+function describeRule(rule){if(rule.freq==='hourly')return (rule.every===1?'every hour':`every ${rule.every} hours`)+` from ${readClock('08:00')} to ${readClock('22:00')}`;return (rule.freq==='daily'?'every day':rule.freq==='weekdays'?'every weekday':`every ${DAYNAME[rule.weekday]}`)+' at '+readClock(rule.time);}
 
 // Snippets: "save the copied text as my email intro snippet", "copy my email intro snippet".
 function parseSnippetCommand(clean){
@@ -288,7 +289,7 @@ function runRecurring(action,{reminders,now=new Date()}){
     if(list.length>=LIMITS.reminders)throw Object.assign(new Error('You have 50 repeating reminders. Stop one first.'),{notStarted:true});
     if(list.some(r=>fold(r.text)===fold(a.text)&&JSON.stringify(r.rule)===JSON.stringify(a.rule)))return {reminders:list,message:'That reminder is already set.',unchanged:true};
     const next=nextOccurrence(a.rule,now);list.push({id:crypto.randomUUID(),text:a.text,rule:a.rule,next,createdAt:now.getTime()});
-    return {reminders:list,message:`I’ll remind you ${describeRule(a.rule)} to ${yours(a.text)}. The first one is ${new Date(next).toLocaleString('en-GB',{weekday:'long',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})}. Talby needs to be running to remind you.`};
+    return {reminders:list,message:`I’ll remind you ${describeRule(a.rule)} to ${yours(a.text)}. The first one is ${clockTime(next,{weekday:'long',day:'numeric',month:'short'})}. Talby needs to be running to remind you.`};
   }
   if(a.op==='list')return {reminders:list,message:list.length?'Repeating reminders:\n'+list.map((r,i)=>`${i+1}. ${r.text} · ${describeRule(r.rule)}`).join('\n'):'You have no repeating reminders.'};
   const want=fold(a.match),hits=list.filter(r=>fold(r.text).includes(want));

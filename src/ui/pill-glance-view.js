@@ -34,7 +34,7 @@
   }
   const monogram=(name,cls='glance-tile')=>el('span',{class:cls,'aria-hidden':'true',style:{'--tile-hue':String(G.hue(name.toLowerCase()))},text:(Array.from(name.replace(/^[^\p{L}\p{N}]+/u,''))[0]||'•').toUpperCase()});
   const fileBadge={pdf:'PDF',sheet:'XLS',doc:'DOC',slides:'PPT',image:'IMG',archive:'ZIP',media:'AV',folder:'DIR',file:''};
-  const endsAt=due=>{try{return new Date(due).toLocaleTimeString(document.documentElement.lang==='el'?'el-GR':undefined,{hour:'numeric',minute:'2-digit'});}catch{return '';}};
+  const endsAt=due=>{return TalbyClock.text(due);};
   const builders={
     timer(card,ticks){
       const digits=el('b',{class:'glance-digits',text:G.clock(card.paused?card.remainingMs:card.due-Date.now())});

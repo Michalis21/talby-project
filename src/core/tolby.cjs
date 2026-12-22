@@ -1,4 +1,5 @@
 'use strict';
+const {clockTime,clockOf:readClock}=require('./clock.cjs');
 // Tolby: Talby's quiet second pair of eyes. Talby does what you ask; Tolby notices what
 // you might have missed, using only what Talby already keeps on this PC (your tasks,
 // reminders, timers, the calendar link you connected, free disk space and the Downloads
@@ -19,7 +20,7 @@ const DEFAULT_LEVEL='observe';
 const DAY=86400000,HOUR=3600000,MIN=60000;
 const pad=n=>String(n).padStart(2,'0');
 const isoDay=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
-const clock=ms=>{const d=new Date(ms);return `${pad(d.getHours())}:${pad(d.getMinutes())}`;};
+const clock=ms=>clockTime(ms);
 const clip=(s,n=70)=>{s=String(s||'').replace(/\s+/g,' ').trim();return s.length>n?s.slice(0,n-1)+'…':s;};
 const fold=s=>String(s||'').toLowerCase().replace(/[’‘]/g,"'").replace(/[^a-z0-9Ͱ-Ͽ' ]+/g,' ').replace(/\s+/g,' ').trim();
 const plural=(n,one,many=one+'s')=>n+' '+(n===1?one:many);
@@ -154,7 +155,7 @@ function routineFindings(runs,now){
     const mins=times.map(x=>mod(new Date(x))).sort((a,b)=>a-b),median=mins[Math.floor(mins.length/2)];
     if(Math.abs(mod(now)-median)>45)continue;
     const hh=String(Math.floor(median/60)).padStart(2,'0')+':'+String(median%60).padStart(2,'0');
-    out.push({id:'routine:'+name,rank:3,text:'You usually start “'+clip(name,50)+'” around '+hh+'.',why:'Times you ran it before, kept on this PC (no details of what you did).',say:name});
+    out.push({id:'routine:'+name,rank:3,text:'You usually start “'+clip(name,50)+'” around '+readClock(hh)+'.',why:'Times you ran it before, kept on this PC (no details of what you did).',say:name});
   }
   return out.slice(0,2);
 }

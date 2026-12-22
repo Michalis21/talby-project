@@ -1,4 +1,5 @@
 'use strict';
+const {clockTime}=require('./clock.cjs');
 // P4 Crash report you control. When Talby, its window or a helper process crashes, a short record
 // (what failed, where in Talby's code, version) is written on this PC. On the next start Talby says
 // so once and offers to open the person's own email app with the report filled in; nothing is ever
@@ -28,7 +29,7 @@ class CrashLog{
 }
 function offerMessage(fresh){
   if(!fresh?.length)return null;
-  const last=fresh.at(-1);const when=new Date(last.at).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+  const last=fresh.at(-1);const when=clockTime(last.at,{day:'numeric',month:'short'});
   const where=last.where==='window'?'Talby’s window':last.where==='helper'?'a Talby helper':'Talby';
   return `${where} stopped unexpectedly on ${when}${fresh.length>1?` (${fresh.length} times)`:''}. Nothing was sent anywhere. To help fix it, say “Send the crash report” and your email app opens with the details for you to read before sending, or say “Delete the crash report”.`;
 }
