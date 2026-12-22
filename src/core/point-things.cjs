@@ -73,7 +73,7 @@ function actionFor(intent,{text,at=-1,exact=false}){
       return {open:{scheme:'https',url:'https://wa.me/'+dial.replace(/^(?:\+|00)/,'')},message:`Opened WhatsApp with ${t}. Nothing is sent until you send it.${check}`,thing};
     }
     if(intent.op==='call')return {open:{scheme:'tel',url:'tel:'+dial},message:`Your calling app has ${t}. Start the call there.${check}`,copy:t,fallback:`No calling app is set up on this PC, so I copied ${t}.${check}`,thing};
-    if(intent.op==='mail')return {open:{scheme:'mailto',url:'mailto:'+encodeURIComponent(t).replace('%40','@')},message:`Started an email to ${t}. Nothing is sent until you send it.${check}`,copy:t,fallback:`No email app is set up on this PC, so I copied ${t}.${check}`,thing};
+    if(intent.op==='mail')return {open:{scheme:'mailto',url:'mailto:'+t.split('@').map(encodeURIComponent).join('@')},message:`Started an email to ${t}. Nothing is sent until you send it.${check}`,copy:t,fallback:`No email app is set up on this PC, so I copied ${t}.${check}`,thing};
     // One misread letter can be somebody else's site: an address from a picture is searched for, never opened.
     if(!exact)return {request:{type:'search',query:t.slice(0,200)},thing};
     let url;try{url=externalLink(/^https?:/i.test(t)?t:'https://'+t);}catch(error){return {message:error.message};}
