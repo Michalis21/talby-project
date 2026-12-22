@@ -56,10 +56,13 @@ function validateSpeechStep(step){
 // each list item and heading becomes its own sentence so the voice pauses, and file paths are named rather than spelled.
 // English only; Greek text is left to the voice. The screen text is never changed.
 const UNITS={'m²':'square meters','km²':'square kilometers','m³':'cubic meters','°C':'degrees Celsius','°F':'degrees Fahrenheit','°':'degrees','MB/s':'megabytes per second','GB/s':'gigabytes per second','Mbps':'megabits per second','km/h':'kilometers per hour','mph':'miles per hour'};
+// Short units as they are said: “12 min” is twelve minutes, “1 GB” one gigabyte.
+const SHORT={min:'minute',mins:'minute',hr:'hour',hrs:'hour',h:'hour',sec:'second',secs:'second',s:'second',ms:'millisecond',km:'kilometer',cm:'centimeter',mm:'millimeter',kg:'kilogram',lb:'pound',lbs:'pound',KB:'kilobyte',MB:'megabyte',GB:'gigabyte',TB:'terabyte'};
 function spokenForm(t){
   if(languageOf(t)!=='en')return t;
   t=t.replace(/\b[A-Za-z]:\\(?:[^\s\\]+\\)*[^\s\\]+/g,'a file path').replace(/(^|\s)(?:\/[\w.-]+){2,}/g,'$1a file path');
   t=t.replace(/(\d)\s?(m²|km²|m³|°C|°F|MB\/s|GB\/s|Mbps|km\/h|mph)(?![\w])/g,(_,n,u)=>n+' '+UNITS[u]).replace(/°(?=\W|$)/g,' degrees');
+  t=t.replace(/(?<![\w.,:])(\d[\d,]*(?:\.\d+)?)\s?(mins?|hrs?|h|secs?|(?<=\s)s|ms|km|cm|mm|kg|lbs?|KB|MB|GB|TB)(?![\w²³/])/g,(_,n,u)=>n+' '+SHORT[u]+(n==='1'?'':'s'));
   t=t.replace(/([€$£])\s?(\d[\d,]*(?:\.\d+)?)/g,(_,c,n)=>n+' '+({'€':'euros','$':'dollars','£':'pounds'})[c]).replace(/(\d(?:\.\d+)?)\s?%/g,'$1 percent');
   t=t.replace(/\be\.g\.,?/gi,'for example,').replace(/\bi\.e\.,?/gi,'that is,').replace(/\bvs\.?(?=\s)/gi,'versus').replace(/\betc\./gi,'and so on').replace(/\bapprox\./gi,'about').replace(/\s&\s/g,' and ');
   t=t.replace(/\s[—–]\s/g,', ').replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu,'');

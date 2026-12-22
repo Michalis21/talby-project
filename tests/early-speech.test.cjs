@@ -46,3 +46,10 @@ test('the short spoken version never drops a number or an address',()=>{
   assert.deepEqual(sentencesOf('It costs 3.5 euros. Go to example.com now! "Fine." OK'),['It costs 3.5 euros.','Go to example.com now!','"Fine."','OK']);
   assert.match(briefSpeech('The first version costs 3.5 euros per month for everyone. '+'More words follow here to make it long. '.repeat(10)).text,/^The first version costs 3\.5 euros/);
 });
+
+test('short units are spoken as words, and look-alikes are left alone',()=>{
+  const {speakableText:f}=require('../src/core/speech-output.cjs');
+  assert.equal(f('Timer set for 12 min.'),'Timer set for 12 minutes.');assert.equal(f('1 h 5 min left, 1.5 GB free.'),'1 hour 5 minutes left, 1.5 gigabytes free.');
+  assert.equal(f('It weighs 70kg and is 3 km away.'),'It weighs 70 kilograms and is 3 kilometers away.');
+  for(const t of ['The 1980s were fun.','Meet at 9:30.','Model A320s fly.','Play MP3s.','Room 12b is free.'])assert.equal(f(t),t);
+});
