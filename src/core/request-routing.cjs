@@ -115,6 +115,12 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
   if(messages.length){const lf=require('./list-followup.cjs'),want=lf.parseListFollowup(text);if(want){const list=lf.lastListAnswer(messages),res=list&&lf.answerFollowup(want,list);if(res)return {type:'help',topic:'note-answer',message:res.message};}}
   if(messages.length){const lf=require('./list-followup.cjs'),want=lf.parsePartFollowup(text);if(want){const last=lf.lastAnswer(messages),res=last&&lf.answerPart(want,last);if(res)return {type:'help',topic:'note-answer',message:res.message};}}
   // "Is Bluetooth on?", then "turn it off": the same thing, not whatever is playing (CAT-A384).
+  // "Do that every morning" (CAT-A412) and "a bit more" (CAT-A413) read the request just before.
+  if(previous&&!pending){
+    const read=words=>interpretRequest(words,{now}),said=messages.filter(m=>m?.role==='user'&&typeof m.text==='string').slice(-12).map(m=>m.text);
+    const follow=require('./do-that.cjs').parseDoThat(text,previous.text,read)||require('./nudge-more.cjs').parseNudge(text,said,read);
+    if(follow)return follow.type==='help'||follow.type==='clarify'?follow:validateAction(follow);
+  }
   if(previous&&!pending){const same=require('./pc-state.cjs').stateFollowup(text,previous.text,parseIntent);if(same)return same;}
   let intent=parseIntent(text);
   {const refined=require('./search-refine.cjs').refine(text,intent,messages,parseIntent);if(refined)return refined;}
@@ -293,6 +299,8 @@ function interpretRequest(text,options={}){
         const bare=text.replace(/^\s*(?:(?:hey |ok |okay )?talby[,:]?\s+)?/i,''),seek=require('./media-seek.cjs').parseSeek(bare);if(seek)return seek;
     const pages=/^(?:please )?(?:go|take me) (back|forward) (?:(two|2|three|3|four|4) (?:pages?|times|steps)|(twice))[.!]*$/i.exec(bare.trim());
     if(pages)return {type:'keys',combo:pages[1].toLowerCase()==='back'?'alt+left':'alt+right',repeat:pages[3]?2:{two:2,three:3,four:4}[pages[2].toLowerCase()]||+pages[2]};
+    // One wish, not two steps (CAT-A414).
+    const cycle=/^(?:please )?(?:turn|switch) (?:the |my )?(wi-?fi|bluetooth) off and (?:then )?(?:turn it )?(?:back )?on(?: again)?[.!]*$/i.exec(bare.trim());if(cycle)return interpretRequest('restart my '+cycle[1],{now:options.now});
     // “Sorry?” asks for it again; “Sorry” is an apology, and is answered like one (CAT-A394).
     if(/^(?:i'?m )?sorry[,.]?(?: what)?\s*\?+$/i.test(bare.trim().replace('’',"'")))return {type:'repeat'};
     const mode=require('./media-modes.cjs').parseMode(bare);if(mode)return mode;
@@ -309,6 +317,8 @@ function interpretRequest(text,options={}){
     const sound=require('./sound-device.cjs').parseSoundDevice(bare);if(sound)return validateAction(sound);
     // "When I open Zoom, pause the music", "Tell me when the battery is full" (CAT-A389).
     const desk=require('./desk-time.cjs').parseDeskTime(bare);if(desk)return desk;
+    // "Open Outlook every weekday at 9", "Every morning, open my news" (CAT-A411).
+    const often=require('./every-day.cjs').parseEveryDay(bare,words=>interpretRequest(words,{now:options.now}));if(often)return often;
     const rule=require('./rules.cjs').parseRule(bare,words=>interpretRequest(words,{now:options.now}));if(rule)return rule;
     // "Pause the music in 20 minutes", "Mute for ten minutes" (CAT-A386).
     const wait=require('./later.cjs').parseLater(bare,words=>interpretRequest(words,{now:options.now}));if(wait)return wait.type==='clarify'?wait:wait.type==='plan'?{type:'plan',steps:wait.steps.map(validateAction)}:validateAction(wait);

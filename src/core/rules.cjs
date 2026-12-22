@@ -6,7 +6,7 @@
 // What is looked at: which apps have a window, the power cable, the battery level, the lock screen, and the connection.
 const {processesFor}=require('./window-control.cjs');
 const {mayRunLater,asPromise,plainWords,putBack}=require('./later.cjs');
-const desk=require('./desk-time.cjs');
+const desk=require('./desk-time.cjs'),everyDay=require('./every-day.cjs');
 const MOST_AWAKE=720,MAX_RULES=20,PENDING_MS=2*60000;
 const PC='(?:pc|computer|laptop|machine|notebook|screen)',THE='(?:the |my |this )',END='(?:ends|ended|is done|is up|is over|is finished|is complete|finishes|finished|completes|goes off|rings|runs out)';
 const POWER='(?:charger|power(?: cable| cord)?|cable|laptop|pc|computer|notebook)';
@@ -60,6 +60,7 @@ const COMMANDS=[
   [/^(?:(?:show|list|read|tell) (?:me )?(?:all )?(?:my|the|your) rules|what (?:are my rules|rules (?:do i have|have i (?:made|set)|are (?:on|active|there)))|(?:do i have any|which) rules(?: do i have)?|my rules)$/,()=>({op:'list'})],
   [/^(?:delete|remove|stop|cancel|forget|turn off) (?:all (?:of )?(?:my |the )?rules|every rule|my rules)$/,()=>({op:'remove',which:'all'})],
   [/^(?:delete|remove|stop|cancel|forget|turn off) (?:the |my )?(?:(?:last|latest|newest) rule|rule)$|^(?:delete|remove|stop|cancel|forget|turn off) that rule$/,()=>({op:'remove',which:'last'})],
+  [/^(?:stop|quit|don't|do not) (open|lock|mut|paus|turn|play|start|show)(?:p?ing|e)? (.{2,40}?) (?:every|each) .{3,40}$/,m=>({op:'remove',which:m[2]})],
   [/^(?:delete|remove|stop|cancel|forget|turn off) (?:the )?rule (?:number )?(\d{1,2}|one|two|three|four|five)$/,m=>({op:'remove',which:{one:1,two:2,three:3,four:4,five:5}[m[1]]||+m[1]})],
   [/^(?:delete|remove|stop|cancel|forget|turn off) (?:the|my) (?:rule (?:about|for|with) )?(.{2,40}?)(?: rule)?$/,(m,said)=>/\brule\b/.test(said)?{op:'remove',which:m[1]}:null]
 ];
@@ -123,21 +124,21 @@ function spoken({on,app,at}){
     'battery-full':'the battery is full','battery-above':`the battery reaches ${at}%`,'battery-low':`the battery drops to ${at}%`,'app-open':`${app} opens`,'app-close':`${app} closes`}[on];
 }
 const deed=rule=>rule.run?asPromise(rule.run):rule.tell==='it'?'tell you':`remind you: ${rule.tell}`;
-const ruleText=rule=>`${rule.every?'Every time':'Once, when'} ${spoken(rule)}: ${deed(rule)}`;
+const ruleText=rule=>rule.on==='clock'?everyDay.whenText(rule).replace(/^e/,'E')+': '+deed(rule):`${rule.every?'Every time':'Once, when'} ${spoken(rule)}: ${deed(rule)}`;
 function addedMessage(rule,{note=''}={}){return (rule.on==='desk'?desk.addedMessage(rule):rule.every?`Every time ${spoken(rule)}, I’ll ${deed(rule)}. ${rule.on==='away'?'Away means no key and no mouse, unless you’re on a call or watching something full screen. ':''}Say “Stop that rule” to end it.`:`When ${spoken(rule)}, I’ll ${deed(rule)}.`)+(note?' '+note:'');}
 // The first sentence says what happened; its own hint about undoing would contradict the promise that follows.
 function untilMessage(done,rule){return /PC sleep/.test(rule.run)?`Your PC and screen stay awake. When ${spoken(rule)}, I’ll let them sleep again, or after ${MOST_AWAKE/60} hours at the latest.`:`${String(done).split(/(?<=[.!])\s/)[0]} When ${spoken(rule)}, I’ll ${deed(rule)}.`;}
 function listMessage(rules){return rules.length?`${rules.length===1?'You have one rule':`You have ${rules.length} rules`}:\n${rules.map((r,i)=>`${i+1}. ${ruleText(r)}`).join('\n')}\nSay “Delete rule 1” to stop one.`:'You have no rules yet. Try “When I open Spotify, set the volume to 40”.';}
-const ONS=new Set(['start','away','desk','camera','microphone','headphones-on','headphones-off','timer','download','unplug','plug','lock','unlock','online','battery-full','battery-above','battery-low','app-open','app-close']);
+const ONS=new Set(['clock','start','away','desk','camera','microphone','headphones-on','headphones-off','timer','download','unplug','plug','lock','unlock','online','battery-full','battery-above','battery-low','app-open','app-close']);
 // Saved with the settings, so each rule is checked like anything read from disk.
 function cleanRules(value){
   if(!Array.isArray(value))return [];
   return value.filter(r=>r&&typeof r==='object'&&typeof r.id==='string'&&/^[\w-]{1,40}$/.test(r.id)&&ONS.has(r.on)&&typeof r.every==='boolean'
-    &&(!r.on.startsWith('app-')||typeof r.app==='string'&&!!known(r.app))&&(!['battery-above','battery-low'].includes(r.on)||Number.isInteger(r.at)&&r.at>=5&&r.at<=100)&&(r.on!=='away'||Number.isInteger(r.at)&&r.at>=1&&r.at<=240)&&(r.on!=='desk'||Number.isInteger(r.at)&&r.at>=desk.LEAST&&r.at<=desk.MOST&&!!r.tell)
+    &&(!r.on.startsWith('app-')||typeof r.app==='string'&&!!known(r.app))&&(!['battery-above','battery-low'].includes(r.on)||Number.isInteger(r.at)&&r.at>=5&&r.at<=100)&&(r.on!=='away'||Number.isInteger(r.at)&&r.at>=1&&r.at<=240)&&(r.on!=='clock'||everyDay.valid(r)&&!!r.run&&r.every)&&(r.on!=='desk'||Number.isInteger(r.at)&&r.at>=desk.LEAST&&r.at<=desk.MOST&&!!r.tell)
     &&(typeof r.run==='string'&&r.run.length>0&&r.run.length<=100)!==(typeof r.tell==='string'&&r.tell.length>0&&r.tell.length<=140))
-    .slice(0,MAX_RULES).map(r=>({id:r.id,on:r.on,every:r.every,...(r.app?{app:r.app}:{}),...(r.at?{at:r.at}:{}),...(r.run?{run:r.run}:{tell:r.tell})}));
+    .slice(0,MAX_RULES).map(r=>({id:r.id,on:r.on,every:r.every,...(r.app?{app:r.app}:{}),...(r.at?{at:r.at}:{}),...(r.on==='clock'?{days:[...r.days],time:r.time,...(/^\d{4}-\d\d-\d\d$/.test(r.last||'')?{last:r.last}:{})}:{}),...(r.run?{run:r.run}:{tell:r.tell})}));
 }
-const same=(a,b)=>['on','app','at','run','tell'].every(k=>(a[k]??'')===(b[k]??''));
+const same=(a,b)=>['on','app','at','run','tell','time','days'].every(k=>String(a[k]??'')===String(b[k]??''));
 function pickRules(rules,which){
   if(which==='all')return rules;if(which==='last')return rules.slice(-1);
   if(Number.isInteger(which))return rules[which-1]?[rules[which-1]]:[];

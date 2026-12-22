@@ -150,6 +150,8 @@ function parseSystemCommand(s){
   for(const [word,control] of [['wi-?fi','wifi-settings'],['bluetooth','bluetooth-settings']]){
     const re=rx(`^(?:(?:open|show)(?: the)? )?${word}(?: settings)?$|^ρυθμισεις ${word}$|^(?:το )?${word}$|^(?:connect|pair)(?: (?:me|computer|pc|laptop))? (?:to|with) (?:a |an )?(?:new )?${word}(?: network| device| headphones| speaker)?$|^(?:show|list|find)(?: me)?(?: available| nearby)? ${word} (?:networks|devices)$`);
     if(re.test(s))return out(control);
+    // Off and on again (CAT-A414), in one go.
+    if(rx(`^(?:restart|reboot|power cycle|cycle|toggle|refresh|reconnect) (?:the )?${word}(?: (?:connection|adapter|again))?$|^(?:turn|switch) (?:the )?${word} off and (?:then )?(?:back )?on(?: again)?$`).test(s))return out(control,{state:'restart'});
     let m=s.match(rx(`^(?:turn|switch) (on|off) (?:the )?${word}$|^(?:turn|switch) (?:the )?${word} (on|off)$|^(enable|disable) (?:the )?${word}$|^(ανοιξε|κλεισε|ενεργοποιησε|απενεργοποιησε) (?:το )?${word}$`));
     if(word==='wi-?fi'&&/^(?:disconnect|go offline)(?: (?:me|computer|pc|laptop))?(?: (?:from|off)(?: the)?)?(?: wi-?fi| internet| network)?$/.test(s)&&/wi-?fi|internet|network/.test(s))return out(control,{state:'off'});
     if(m){const w=m[1]||m[2]||m[3]||m[4];return out(control,{state:/^(?:on|enable|ανοιξε|ενεργοποιησε)$/.test(w)?'on':'off'});}
@@ -176,7 +178,7 @@ function validateSystemStep(step){
   if(step.control==='keep-awake'){if(!Number.isInteger(step.minutes)||step.minutes<0||step.minutes>720||keys.some(k=>k!=='minutes'))throw new Error('Choose up to 12 hours.');return {type:'system',control:'keep-awake',minutes:step.minutes};}
   if(step.control==='settings'){if(!Object.hasOwn(PAGES,step.page)||keys.some(k=>k!=='page'))throw new Error('Choose a Windows Settings page Talby knows.');return {type:'system',control:'settings',page:step.page};}
   if(step.control==='caps-lock'){if(step.state!==undefined&&!['on','off'].includes(step.state)||keys.some(k=>k!=='state'))throw new Error('Choose on or off.');return {type:'system',control:'caps-lock',...(step.state?{state:step.state}:{})};}
-  if((step.control==='wifi-settings'||step.control==='bluetooth-settings')&&step.state!==undefined||step.control==='dark-mode'){if(!['on','off'].includes(step.state)||keys.some(k=>k!=='state'))throw new Error('Choose on or off.');return {type:'system',control:step.control,state:step.state};}
+  if((step.control==='wifi-settings'||step.control==='bluetooth-settings')&&step.state!==undefined||step.control==='dark-mode'){if(!['on','off',...(step.control==='dark-mode'?[]:['restart'])].includes(step.state)||keys.some(k=>k!=='state'))throw new Error('Choose on or off.');return {type:'system',control:step.control,state:step.state};}
   if(keys.length)throw new Error('This computer control takes no options.');
   return {type:'system',control:step.control};
 }
@@ -328,6 +330,7 @@ async function runSystemAction(action,{host,openSettings,setRadio,waitForLock,si
   if(SETTINGS[a.control]){
     const [uri,name]=SETTINGS[a.control];
     // "Turn Bluetooth on": flip the radio itself and read it back; open Settings only when Windows can't.
+    if(a.state==='restart'&&typeof setRadio==='function'){const again=await require('./radios.cjs').restartRadio(a.control==='wifi-settings'?'wifi':'bluetooth',{setRadio,signal,online:pcInfo?.online});if(again.message)return {message:again.message,kind:'system',evidence:readBack('verified')};if(typeof openSettings!=='function')throw new Error('Windows settings are unavailable.');await openSettings(uri);return {message:again.why,kind:'system',evidence:{state:'handoff',method:'system-settings-uri'}};}
     if(a.state&&typeof setRadio==='function'){
       const kind=a.control==='wifi-settings'?'wifi':'bluetooth',want=a.state==='on'?'On':'Off';
       let radio=null,why='';

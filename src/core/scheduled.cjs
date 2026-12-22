@@ -6,23 +6,23 @@
 // "Watch https://example.com/prices and tell me when it changes" checks one page (only that
 // address is fetched) and notifies you when its text changes. Talby must be running.
 const crypto=require('node:crypto');
-const {nextOccurrence,describeRule,parseClock}=require('./productivity.cjs');
+const {nextOccurrence,describeRule,parseClock,evening}=require('./productivity.cjs');
 
 const topics=require('./tolby-topics.cjs');
 
 const LIMITS=Object.freeze({schedules:30,watches:20,text:300});
 const FOLDERS=Object.freeze(['downloads','desktop','documents','pictures','screenshots']);
 const FOLDER_NAME={downloads:'Downloads',desktop:'Desktop',documents:'Documents',pictures:'Pictures',screenshots:'Screenshots'};
-const SAFE=Object.freeze(new Set(['briefing','weather','ai','plan-ask','document-ask','timer-list','now-playing']));
+const SAFE=Object.freeze(new Set(['briefing','weather','news','ai','plan-ask','document-ask','timer-list','now-playing']));
 // Requests that would change, send or buy something are never scheduled, even when they would only reach the AI.
 const ACTION_VERB=/^(?:please )?(?:delete|remove|erase|empty|clear|wipe|move|rename|copy|send|email|text|message|post|publish|submit|share|upload|buy|order|pay|book|cancel|close|quit|kill|shut ?down|restart|reboot|log ?off|sign out|install|uninstall|format|overwrite|replace|turn (?:on|off)|open|launch|start|run|type|click|press|σβησε|διαγραψε|αδειασε|μετακινησε|μετονομασε|αντιγραψε|στειλε|δημοσιευσε|αγορασε|πληρωσε|κλεισε|τερματισε|επανεκκινησε|εγκατεστησε|ανοιξε|τρεξε)\b/;
 const fold=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim();
 const WEEKDAYS={sunday:0,monday:1,tuesday:2,wednesday:3,thursday:4,friday:5,saturday:6,κυριακη:0,δευτερα:1,τριτη:2,τεταρτη:3,πεμπτη:4,παρασκευη:5,σαββατο:6};
 
-function ruleFrom(when,clock){
+function ruleFrom(when,clock,said=''){
   const day=Object.entries(WEEKDAYS).find(([k])=>when.includes(k));
   const rule=/weekday|εργασιμ/.test(when)?{freq:'weekdays'}:day?{freq:'weekly',weekday:day[1]}:/week|εβδομαδα/.test(when)?{freq:'weekly',weekday:1}:{freq:'daily'};
-  rule.time=clock||(/evening|night|βραδυ/.test(when)?'19:00':'09:00');return rule;
+  rule.time=(clock&&evening(clock,when,said))||(/evening|night|βραδυ/.test(when)?'19:00':'09:00');return rule;
 }
 // parse: parseIntent, to check what the scheduled request would do.
 function parseSchedule(text,parse){
@@ -52,7 +52,7 @@ function parseSchedule(text,parse){
     return {type:'schedule',op:'watch',url:url.href,interval:/hour/i.test(m[2]||'')?'hourly':'daily'};
   }
   if(/^(?:monitor|watch|track) (?:this|the|a) (?:topic|subject|news)/.test(s))return {type:'clarify',message:'Talby can watch one web page for changes. Say “Watch https://… and tell me when it changes”. To follow a topic, say “Follow news about SpaceX”.',clarification:{kind:'command'}};
-  const en=/^(every (?:day|weekday|morning|evening|week|(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday))|each (?:day|morning|week|(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday))|daily|weekly|on (?:sundays|mondays|tuesdays|wednesdays|thursdays|fridays|saturdays))(?: at ([0-9]{1,2}(?:[:.][0-9]{2})?(?: ?[ap]m)?))?[,:]? (.{3,300})$/.exec(s);
+  const en=/^(every (?:day|weekday|morning|evening|night|week|(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday))|each (?:day|morning|week|(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday))|daily|weekly|on (?:sundays|mondays|tuesdays|wednesdays|thursdays|fridays|saturdays))(?: at ([0-9]{1,2}(?:[:.][0-9]{2})?(?: ?[ap]m)?))?[,:]? (.{3,300})$/.exec(s);
   const el=/^(καθε (?:μερα|πρωι|βραδυ|εβδομαδα|(?:κυριακη|δευτερα|τριτη|τεταρτη|πεμπτη|παρασκευη|σαββατο))|καθημερινα)(?: (?:στις|τις) ([0-9]{1,2}(?:[:.][0-9]{2})?))?[,:]? (.{3,300})$/.exec(s);
   const hit=en||el;if(!hit)return null;
   if(/^remind me|^υπενθυμισε|^θυμισε/.test(hit[3]))return null; // reminders have their own command
@@ -61,7 +61,7 @@ function parseSchedule(text,parse){
   const at=s.lastIndexOf(hit[3]);const request=(at>=0?t.slice(at,at+hit[3].length):hit[3]).trim().replace(/^(?:please|to)\s+/i,'');
   let intent;try{intent=parse(request);}catch{intent=null;}
   if(!intent||!SAFE.has(intent.type)||ACTION_VERB.test(fold(request)))return {type:'clarify',message:'Scheduled requests can only do things that change nothing: briefings, weather, plans, questions and summaries. For actions, set a reminder instead (“Remind me every Monday to …”).',clarification:{kind:'command'}};
-  return {type:'schedule',op:'add',text:request.slice(0,LIMITS.text),rule:ruleFrom(hit[1],clock)};
+  return {type:'schedule',op:'add',text:request.slice(0,LIMITS.text),rule:ruleFrom(hit[1],clock,hit[2])};
 }
 function validateScheduleStep(step){
   if(!step||step.type!=='schedule')return null;

@@ -13,7 +13,7 @@ const AT=new RegExp(`^(.{3,80}?),? at (${CLOCK})$`,'i'),AT_FIRST=new RegExp(`^at
 const UNTIL=new RegExp(`^(.{3,80}?),? (?:until|till) (${CLOCK})$`,'i');
 
 const CONTROLS=new Set(['volume-set','volume-up','volume-down','mute','unmute','brightness-set','brightness-up','brightness-down','dark-mode','wifi-settings','bluetooth-settings','screen-off','lock','sound-device']);
-const OPENS=new Set(['app','start-app','website','known-folder','screenshot','show-desktop']);
+const OPENS=new Set(['app','start-app','website','address','known-folder','screenshot','show-desktop']);
 // Nothing here closes a window, writes, sends, types or clicks.
 function mayRunLater(action){
   if(!action)return false;

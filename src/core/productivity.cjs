@@ -109,11 +109,16 @@ function parseClock(text){
   }
   return null;
 }
+// "Every evening at 8" is 20:00, and "every night at 11" is 23:00: nobody means the morning.
+function evening(clock,when,said=''){
+  const h=+clock.slice(0,2);if(!/evening|night/.test(when)||/am|morning/.test(said))return clock;
+  if(h===12)return '00'+clock.slice(2);return h<12&&h>0&&!(/night/.test(when)&&h<=5)?pad(h+12)+clock.slice(2):clock;
+}
 function parseRecurring(clean){
   if(typeof clean!=='string')return null;
   const t=clean.trim().replace(/[.!;?]+$/,''),s=fold(t);let m;
-  const en=s.match(/^remind me (every (?:day|weekday|morning|evening|night|week|(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)s?)|on (?:sundays|mondays|tuesdays|wednesdays|thursdays|fridays|saturdays)|daily|weekly)(?: at ([^ ]+(?: ?[ap]m)?))? (?:to |about |that )(.+)$/)||s.match(/^(every (?:day|weekday|morning|evening|week|(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)))(?: at ([^ ]+(?: ?[ap]m)?))?,? remind me (?:to |about )(.+)$/)||
-    (m=s.match(/^remind me (?:to |about )(.+?) (every (?:day|weekday|morning|evening|week|(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)s?)|daily|weekly|on (?:sundays|mondays|tuesdays|wednesdays|thursdays|fridays|saturdays))(?: at ([^ ]+(?: ?[ap]m)?))?$/))&&[null,m[2],m[3],m[1]];
+  const en=s.match(/^remind me (every (?:day|weekday|morning|evening|night|week|(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)s?)|on (?:sundays|mondays|tuesdays|wednesdays|thursdays|fridays|saturdays)|daily|weekly)(?: at ([^ ]+(?: ?[ap]m)?))? (?:to |about |that )(.+)$/)||s.match(/^(every (?:day|weekday|morning|evening|night|week|(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)))(?: at ([^ ]+(?: ?[ap]m)?))?,? remind me (?:to |about )(.+)$/)||
+    (m=s.match(/^remind me (?:to |about )(.+?) (every (?:day|weekday|morning|evening|night|week|(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)s?)|daily|weekly|on (?:sundays|mondays|tuesdays|wednesdays|thursdays|fridays|saturdays))(?: at ([^ ]+(?: ?[ap]m)?))?$/))&&[null,m[2],m[3],m[1]];
   const el=s.match(/^(?:υπενθυμισε μου|θυμισε μου) (καθε (?:μερα|πρωι|βραδυ|εβδομαδα|(?:κυριακη|δευτερα|τριτη|τεταρτη|πεμπτη|παρασκευη|σαββατο))|καθημερινα)(?: (?:στις|τις) ([0-9:.]+))? (?:να |για )(.+)$/)||
     ((m=s.match(/^(?:υπενθυμισε μου|θυμισε μου) (?:να |για )(.+?) (καθε (?:μερα|πρωι|βραδυ|εβδομαδα|(?:κυριακη|δευτερα|τριτη|τεταρτη|πεμπτη|παρασκευη|σαββατο))|καθημερινα)(?: (?:στις|τις) ([0-9:.]+))?$/))&&[null,m[2],m[3],m[1]]);
   // "remind me every hour to drink water", "remind me to stretch every 2 hours", "θύμισέ μου κάθε ώρα να πιω νερό".
@@ -132,7 +137,7 @@ function parseRecurring(clean){
   if(hit[2]&&!clock)return {type:'clarify',message:'What time should the reminder go off? For example “at 9 am”.',clarification:{kind:'command'}};
   const day=Object.entries({...WEEKDAYS}).find(([k])=>when.includes(k));
   const rule=/weekday/.test(when)?{freq:'weekdays'}:day?{freq:'weekly',weekday:day[1]}:/week|εβδομαδα|weekly/.test(when)?{freq:'weekly',weekday:new Date().getDay()}:{freq:'daily'};
-  rule.time=clock||(/evening|night|βραδυ/.test(when)?'19:00':/sunday|κυριακη|saturday|σαββατο|week|εβδομαδα/.test(when)&&!/morning|πρωι/.test(when)?'10:00':'09:00');
+  rule.time=(clock&&evening(clock,when,hit[2]))||(/evening|night|βραδυ/.test(when)?'19:00':/sunday|κυριακη|saturday|σαββατο|week|εβδομαδα/.test(when)&&!/morning|πρωι/.test(when)?'10:00':'09:00');
   // Keep the person's own wording for the reminder text.
   const textStart=fold(t).lastIndexOf(hit[3]);const text=(textStart>=0?t.slice(textStart,textStart+hit[3].length):hit[3]).trim();
   return {type:'recurring',op:'add',text:text.slice(0,LIMITS.title),rule};
@@ -302,4 +307,4 @@ function dueReminders(reminders,now=new Date()){
   return {fired,reminders:list};
 }
 
-module.exports={dueDate,describeDue,parseTaskCommand,parseRecurring,parseRecurringManage,parseSnippetCommand,parseRepeat,validateProductivityStep,runTask,runRecurring,dueReminders,nextOccurrence,describeRule,cleanTasks,cleanReminders,cleanSnippets,parseClock,LIMITS};
+module.exports={evening,dueDate,describeDue,parseTaskCommand,parseRecurring,parseRecurringManage,parseSnippetCommand,parseRepeat,validateProductivityStep,runTask,runRecurring,dueReminders,nextOccurrence,describeRule,cleanTasks,cleanReminders,cleanSnippets,parseClock,LIMITS};

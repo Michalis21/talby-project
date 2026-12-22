@@ -51,4 +51,28 @@ async function setRadio(kind,state,{signal,run,timeout=12000}={}){
   return {found:true,access:clean(data.access),before:clean(data.before),state:clean(data.state)};
 }
 
-module.exports={KINDS,STATES,radioScript,setRadio,closeRadios};
+// "Restart my Wi-Fi" (CAT-A414): off, a breath, on again. Signature: it doesn't stop at the switch, it waits until this
+// PC can really reach the internet and says how long that took. Once it is off, coming back on can't be cancelled.
+const NAME={wifi:'Wi-Fi',bluetooth:'Bluetooth'};
+const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+async function restartRadio(kind,{setRadio:set=setRadio,signal,online,wait=pause,now=Date.now,patience=20000}={}){
+  const name=NAME[kind],began=now(),settings=`so I opened ${name} settings.`;
+  let off;try{off=await set(kind,'off',{signal});}catch(error){
+    if(error.notStarted)throw error;
+    // It may have gone off before the answer was lost, so it is always switched on again.
+    await set(kind,'on',{}).catch(()=>{});if(signal?.aborted)throw error;return {why:`Windows didn’t answer, ${settings}`};}
+  if(!off?.found)return {why:`This PC has no ${name} radio Talby can switch, ${settings}`};
+  if(off.access!=='Allowed')return {why:`Windows doesn’t let apps switch ${name} on this PC, ${settings}`};
+  if(off.before!=='Off')await wait(1000);
+  let on=null;for(let i=0;i<2&&on?.state!=='On';i++)on=await set(kind,'on',{}).catch(()=>null);
+  if(on?.state!=='On')return {why:`${name} went off, but Windows didn’t switch it on again, ${settings}`};
+  if(off.before==='Off')return {message:`${name} was off, so I turned it on.`};
+  if(kind==='bluetooth')return {message:'Bluetooth is off and on again. Headphones and mice reconnect by themselves in a few seconds.'};
+  if(!online)return {message:'Wi-Fi is off and on again. It reconnects by itself in a few seconds.'};
+  while(now()-began<patience&&!signal?.aborted){
+    if(await Promise.resolve(online({signal})).catch(()=>false))return {message:`Wi-Fi is off and on again, and you’re back online. That took ${Math.max(1,Math.round((now()-began)/1000))} seconds.`};
+    await wait(700);
+  }
+  return {message:'Wi-Fi is off and on again, but this PC isn’t online yet. If it stays that way, restart your router.'};
+}
+module.exports={restartRadio,KINDS,STATES,radioScript,setRadio,closeRadios};

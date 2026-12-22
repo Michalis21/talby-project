@@ -67,6 +67,13 @@ async function main(){
   if(muted.undo){await host.call({action:'mute',muted:true});await check('CAT-A033','(undo the mute)',async()=>expect((await sound()).volume.muted===false,'still muted'),muted.undo);}
   await host.call({action:'volume',level:3});
   await check('CAT-A371',"I can't hear anything.",async r=>{expect(/was only 3%/.test(r.message),r.message);expect((await sound()).volume.level===40,'volume not raised');});
+  // Homing in (CAT-A413): louder, too much, a bit more, each read after the ones before.
+  {
+    await host.call({action:'volume',level:40});const said=[],want=[50,45,47];
+    for(const [i,phrase] of ['Louder.','Too much.','A bit more.'].entries()){const next=interpretRequest(phrase,{messages:said.map(text=>({role:'user',text}))});said.push(phrase);
+      await check('CAT-A413',phrase,async()=>{const at=(await sound()).volume.level;expect(Math.abs(at-want[i])<=1,'at '+at+'%, not '+want[i]+'%');},next);}
+    await host.call({action:'volume',level:40});
+  }
   // One app at a time.
   const down=await check('CAT-A373','Turn Spotify down.',async r=>{expect(r.message==='Spotify is at 80%.',r.message);expect((await level('vlc')).level===100,'VLC changed too');expect((await sound()).volume.level===40,'the PC volume changed');});
   if(down.undo)await check('CAT-A373','(undo)',async()=>expect((await level('spotify')).level===100,'not back at 100%'),down.undo);

@@ -1639,7 +1639,7 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       const span=intent.minutes%60?`${intent.minutes} minutes`:intent.minutes===60?'1 hour':`${intent.minutes/60} hours`;
       return {message:`Your PC and screen will stay awake until ${until.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'})} (${span}) while Talby is running. Say “Let my PC sleep” to stop early.`,kind:'system',evidence:{state:'verified',method:'local-state'}};
     }
-    if(intent.type==='system'){if(!systemHost&&!['disk',...require('./core/pc-info.cjs').INFO_CONTROLS].includes(intent.control))throw new Error('Quick computer controls are unavailable.');runtime.set('executing','Changing a computer setting…');return runSystemAction(intent,{host:systemHost,signal,waitForLock,setRadio:(kind,state,options)=>require('./core/radios.cjs').setRadio(kind,state,options),remembered:rememberedWindow(signal),pcInfo:{...whoIsMe(),displays:()=>require('electron').screen.getAllDisplays()},openSettings:uri=>{if(!SETTINGS_URIS.has(uri))throw new Error('Unsupported settings page.');return shell.openExternal(uri);}});}
+    if(intent.type==='system'){if(!systemHost&&!['disk',...require('./core/pc-info.cjs').INFO_CONTROLS].includes(intent.control))throw new Error('Quick computer controls are unavailable.');runtime.set('executing','Changing a computer setting…');return runSystemAction(intent,{host:systemHost,signal,waitForLock,setRadio:(kind,state,options)=>require('./core/radios.cjs').setRadio(kind,state,options),remembered:rememberedWindow(signal),pcInfo:{...whoIsMe(),online:async({signal}={})=>(await require('./core/pc-info.cjs').checkInternet({fetch,signal})).ok===true,displays:()=>require('electron').screen.getAllDisplays()},openSettings:uri=>{if(!SETTINGS_URIS.has(uri))throw new Error('Unsupported settings page.');return shell.openExternal(uri);}});}
     if(intent.type==='clipboard'){runtime.set('executing',intent.op==='read'?'Reading what you copied…':intent.op==='copy-answer'?'Copying the answer…':'Updating the copied text…');return runClipboardAction(intent,{clipboard:clip,state:clipboardState,lastAnswer:lastAnswerText(),saveNote:text=>dispatchLocal({type:'note',text},signal)});}
     if(intent.type==='screen-text'){runtime.set('executing',intent.source==='screenshots'?'Looking through your screenshots…':'Reading the text…');
       return runScreenText(intent,{signal,cache:screenTextCache,dir:path.join(app.getPath('pictures'),'Screenshots'),
@@ -1773,7 +1773,7 @@ function stampSpeed(since,ms,firstWordMs,answer,source=null){
 }
 // “When I open Zoom, pause the music” (CAT-A389). Nothing is looked at while there are no rules, and only what the rules
 // need is looked at: windows every 2 s, the battery once a minute. The power cable and the lock screen are told by Windows.
-const rulesOf=()=>db.settings.rules||[],ruleWatch=new (require('./core/rules.cjs').RuleWatch)();let ruleTimer=null,ruleBusy=false,ruleBatteryAt=0,ruleDownload=null;
+const rulesOf=()=>db.settings.rules||[],ruleWatch=new (require('./core/rules.cjs').RuleWatch)();let ruleTimer=null,guessedRule=null,ruleBusy=false,ruleBatteryAt=0,ruleDownload=null;
 function saveRules(rules){persistField('settings',{...db.settings,rules});syncRules();}
 async function rulesRequest(intent,signal){
   const r=require('./core/rules.cjs'),rules=rulesOf();
@@ -1783,8 +1783,10 @@ async function rulesRequest(intent,signal){
     saveRules(rules.filter(x=>!gone.includes(x)));undoJournal.record({label:gone.length>1?`Deleted ${gone.length} rules.`:'Deleted a rule.',self:true,run:async()=>{saveRules([...rulesOf(),...gone.filter(x=>!rulesOf().some(y=>y.id===x.id))]);return gone.length>1?'Your rules are back.':'Your rule is back.';}});
     return gone.length>1?`Deleted all ${gone.length} rules.`:`Deleted: ${r.ruleText(gone[0]).replace(/^./,c=>c.toLowerCase())}.`;
   }
-  const rule={id:randomUUID(),...intent.rule};let note='';
+  const every=require('./core/every-day.cjs'),rule=intent.rule.on==='clock'?every.begin({id:randomUUID(),...intent.rule}):{id:randomUUID(),...intent.rule};let note='';
   if(!r.cleanRules([rule]).length)throw Object.assign(new Error('That rule is too long for me to keep. Try it in fewer words.'),{notStarted:true});
+  // “6 am” right after “every day at 6” was read as the evening: the corrected one takes its place.
+  const wrong=rule.on==='clock'&&guessedRule&&Date.now()-guessedRule.at<120000?rules.find(x=>x.id===guessedRule.id&&x.run===rule.run&&x.time!==rule.time):null;if(wrong)rules.splice(0,rules.length,...rules.filter(x=>x!==wrong));
   const twin=rules.find(x=>r.same(x,rule)&&x.every===rule.every);if(twin)return 'I already do that. Say “Show my rules” to see them all.';
   if(rules.length>=r.MAX_RULES)return `You have ${r.MAX_RULES} rules, which is the most I keep. Say “Show my rules” and delete one first.`;
   if(rule.on==='unplug'||rule.on==='plug'||rule.on.startsWith('battery-')){
@@ -1803,7 +1805,11 @@ async function rulesRequest(intent,signal){
     undoJournal.record({label:done.message,self:true,run:async signal=>{saveRules(rulesOf().filter(x=>x.id!==rule.id));return (await dispatchLocal(interpretRequest(rule.run,{messages:[]}),signal)).message;}});
     return r.untilMessage(done.message,rule);
   }
-  saveRules([...rules,rule]);
+  saveRules([...rules,rule]);guessedRule=intent.guessed?{id:rule.id,at:Date.now()}:null;
+  if(rule.on==='clock'){
+    let late=false;try{late=rule.time!=='first'&&every.lateIsFine(interpretRequest(rule.run,{messages:[]}));}catch{}
+    const added=every.addedMessage(rule,{guessed:intent.guessed,late});undoJournal.record({label:added,self:true,run:async()=>{saveRules([...rulesOf().filter(x=>x.id!==rule.id),...(wrong?[wrong]:[])]);return 'That rule is gone.';}});return added;
+  }
   undoJournal.record({label:r.addedMessage(rule),self:true,run:async()=>{saveRules(rulesOf().filter(x=>x.id!==rule.id));return 'That rule is gone.';}});
   return r.addedMessage(rule,{note});
 }
@@ -1878,9 +1884,16 @@ async function justClosedRequest(intent){
   // A browser brings its own window back, with every tab in it.
   return interpretRequest(pick.kind==='browser'?`open ${pick.name} and reopen the last closed tab`:`open ${pick.name}`,{messages:[]});
 }
+// Rules with a clock (CAT-A411): each runs once on its day, and "every morning" waits for the person.
+function clockRules(now=new Date(),here=!screenLocked&&powerMonitor.getSystemIdleTime()<60){
+  const rules=rulesOf();if(closing||!rules.some(r=>r.on==='clock'))return [];
+  const {run,settled,today}=require('./core/every-day.cjs').dueNow(rules,{now,here,read:words=>interpretRequest(words,{messages:[]})});
+  if(settled.length){saveRules(rulesOf().map(r=>settled.includes(r.id)?{...r,last:today}:r));hitRules(run);}
+  return run;
+}
 let ruleSensesAt=0;
 async function ruleTick(){
-  runNextRule();const rules=rulesOf(),needs=on=>rules.some(r=>r.on.startsWith(on));if(ruleBusy||!rules.length||suspended||closing)return;ruleBusy=true;
+  if(!suspended)clockRules();runNextRule();const rules=rulesOf(),needs=on=>rules.some(r=>r.on.startsWith(on));if(ruleBusy||!rules.length||suspended||closing)return;ruleBusy=true;
   try{
     if(needs('online'))hitRules(ruleWatch.connection(rules,net.isOnline()));
     // Slower looks: each one asks Windows a little more.
@@ -4031,6 +4044,20 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
           await command('When I’m away for 10 minutes, turn on dark mode');promised=last();const rules=rulesOf();hit=ruleWatch.away(rules,9*60000).length*100+ruleWatch.away(rules,11*60000).length*10+ruleWatch.away(rules,12*60000).length;
         }finally{app.setLoginItemSettings({openAtLogin:false,path:process.execPath,args:['--at-login'],name:'Talby self-test'});if(rulesOf().length)await command('Delete all my rules');}
         assert('“Start with Windows” writes Windows’ own start-up list, “Don’t start with Windows” clears it, and “When I’m away for 10 minutes, …” acts once per absence (CAT-A400) · '+[on,asked,off,promised].map(t=>t.slice(0,60)).join(' / '),/^From now on I start with Windows/.test(on)&&/--at-login/.test(entry)&&/^Yes\. I start with Windows/.test(asked)&&/^I won’t start/.test(off)&&!after&&/^Every time you’ve been away for 10 minutes, I’ll turn on dark mode/.test(promised)&&hit===10);}
+      // Rules with a clock (CAT-A411), "do that every morning" (CAT-A412) and the real radio script (CAT-A414).
+      {const last=()=>currentChat().messages.at(-1).text;let promised='',list='',taught='',ran=0,twice=0,first=0,said='',radio=null;
+        try{await command('Turn off dark mode');await command('Turn on dark mode every weekday at 9');promised=last();
+          // The next weekday at a minute past nine, without waiting for it.
+          const day=new Date();do day.setDate(day.getDate()+1);while([0,6].includes(day.getDay()));day.setHours(9,1,0,0);const from=currentChat().messages.at(-1).id;
+          ran=clockRules(day,true).length;twice=clockRules(day,true).length;
+          for(let i=0;i<60&&!said;i++){await new Promise(r=>setTimeout(r,250));const all=currentChat().messages,at=all.findIndex(m=>m.id===from);said=all.slice(at+1).find(m=>m.role==='assistant'&&/dark mode/i.test(m.text))?.text||'';}
+          await command('Turn off dark mode');await command('Do that every morning');taught=last();await command('Show my rules');list=last();
+          day.setDate(day.getDate()+7);day.setHours(7,30,0,0);first=clockRules(day,false).length*10+clockRules(day,true).length;
+          for(let i=0;i<40&&(ruleWatch.waiting.length||commandPending);i++)await new Promise(r=>setTimeout(r,250));
+          radio=await require('./core/radios.cjs').restartRadio('wifi');
+        }finally{if(rulesOf().length)await command('Delete all my rules');await command('Turn off dark mode');}
+        assert('“Turn on dark mode every weekday at 9” runs once on its day, “Do that every morning” waits until somebody is there, and “Restart my Wi-Fi” asks the real radio (CAT-A411, A412, A414) · '+[promised,said,taught,radio?.message||radio?.why||''].map(t=>t.slice(0,80)).join(' / '),
+          /^Every weekday at 09:00, I’ll turn on dark mode, starting /.test(promised)&&ran===1&&twice===0&&/dark mode/i.test(said)&&/^Every day, when you first use your PC, I’ll turn off dark mode/.test(taught)&&/1\. Every weekday at 09:00: turn on dark mode\n2\. Every day, when you first use your PC: turn off dark mode/.test(list)&&first===1&&/off and on again|was off|no Wi-Fi radio|doesn’t let apps/.test(radio?.message||radio?.why||''));}
       // An app that stopped answering (CAT-A410): a real window that sleeps for a while, then wakes up.
       {const all=()=>currentChat().messages,last=()=>all().at(-1).text;let none='',said='',back='',child=null;await command('Is anything frozen?');none=last();
         const script="Add-Type -AssemblyName System.Windows.Forms;$f=New-Object System.Windows.Forms.Form;$f.Text='Talby zebra sleeper';$t=New-Object System.Windows.Forms.Timer;$t.Interval=500;$t.Add_Tick({$t.Stop();[System.Threading.Thread]::Sleep(16000)});$f.Add_Shown({$t.Start()});[System.Windows.Forms.Application]::Run($f)";
