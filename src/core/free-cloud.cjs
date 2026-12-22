@@ -33,7 +33,7 @@ class FreeCloudError extends Error{
 // Pick the free chat models to try, best first. A model stays out when its own
 // description says that prompts may be kept or used for training; the request
 // also demands data_collection:"deny", so the routing layer refuses any host that keeps prompts.
-function chooseModels(list,{now=Date.now()}={}){
+function chooseModels(list,{now=Date.now(),actions=false,only=null}={}){
   const rows=[];
   for(const m of Array.isArray(list)?list:[]){
     const id=typeof m?.id==='string'?m.id:'';
@@ -44,10 +44,18 @@ function chooseModels(list,{now=Date.now()}={}){
     if(m.pricing?.prompt!=='0'||m.pricing?.completion!=='0')continue;
     if(m.expiration_date&&Date.parse(m.expiration_date)<=now)continue;
     if(KEEPS_PROMPTS.test(String(m.description||'')))continue;
+    const can=Array.isArray(m.supported_parameters)?m.supported_parameters:[];
+    if(actions&&!can.includes('structured_outputs'))continue;
+    if(only&&!only.has(id))continue;
     const index=m.benchmarks?.artificial_analysis?.intelligence_index;
     // Models without a published score rank behind scored ones of similar age.
     rows.push({id,label:String(m.name||id).replace(/\s*\(free\)\s*$/i,'').slice(0,60),score:Number.isFinite(index)?index:8,created:Number.isFinite(m.created)?m.created:0,
-      slow:m.reasoning?.mandatory===true});
+      slow:m.reasoning?.mandatory===true,...(actions?{thinks:can.includes('reasoning')}:{})});
+  }
+  if(actions){
+    // Steps on the screen: the strongest planner that can answer in a fixed shape. Thinking first is worth it here, kept short by act().
+    rows.sort((a,b)=>(b.score-a.score)||(b.created-a.created));const best=rows[0];
+    return best?rows.filter(r=>r.thinks===best.thinks).slice(0,MAX_CANDIDATES):[];
   }
   rows.sort((a,b)=>(a.slow-b.slow)||(b.score-a.score)||(b.created-a.created));
   return rows.slice(0,MAX_CANDIDATES);
@@ -70,7 +78,7 @@ class FreeCloud extends EventEmitter{
     super();
     if(typeof loadKey!=='function'||typeof saveKey!=='function'||typeof openUrl!=='function')throw new Error('Free AI needs secure key storage and a way to open the sign-in page.');
     Object.assign(this,{fetcher,loadKey,saveKey,loadUsage:loadUsage||(async()=>null),saveUsage:saveUsage||(async()=>{}),openUrl,clock,listen});
-    this.key=null;this.connecting=null;this.models=[];this.modelsAt=0;this.error=null;this.offline=false;
+    this.key=null;this.connecting=null;this.models=[];this.catalogue=[];this.keepsNothing=null;this.modelsAt=0;this.error=null;this.offline=false;
     this.usage={day:utcDay(clock()),used:0,limit:DEFAULT_DAILY_LIMIT,remaining:DEFAULT_DAILY_LIMIT,exact:false};this.exhaustedUntil=0;this.active=false;
   }
   async initialize(){
@@ -180,7 +188,7 @@ class FreeCloud extends EventEmitter{
     if(!this.models.length||this.clock()-this.modelsAt>CATALOG_TTL_MS){
       try{
         const response=await this.fetcher(API+'/models?max_price=0',{redirect:'error',signal:AbortSignal.any([signal||new AbortController().signal,AbortSignal.timeout(15000)])});
-        if(response.ok){this.models=chooseModels((await response.json().catch(()=>null))?.data,{now:this.clock()});this.modelsAt=this.clock();}
+        if(response.ok){const data=(await response.json().catch(()=>null))?.data;this.catalogue=Array.isArray(data)?data.filter(m=>typeof m?.id==='string'&&m.id.endsWith(':free')):[];this.keepsNothing=null;this.models=chooseModels(this.catalogue,{now:this.clock()});this.modelsAt=this.clock();}
       }catch(error){if(signal?.aborted)throw error;}
     }
     this.emit('update',this.snapshot());
@@ -226,6 +234,44 @@ class FreeCloud extends EventEmitter{
       if(error instanceof FreeCloudError){error.streamed=started;throw error;}
       throw new FreeCloudError(started?'interrupted':'unavailable',started?'The free AI answer was interrupted.':'Free AI could not finish this answer.',{streamed:started});
     }finally{this.active=false;}
+  }
+  // One planning request for a cloud action (cloud-actions.cjs): a short JSON reply in a fixed shape, never streamed.
+  // Stricter than ask(): the names on a screen go only to hosts that keep nothing at all (zero data retention).
+  async act(messages,schema,signal){
+    if(!this.key)throw new FreeCloudError('not_connected','Free AI is not connected.');
+    this.rollDay();
+    if(this.exhaustedUntil>this.clock()||this.usage.remaining<=0)throw new FreeCloudError('used_up','Today’s free AI allowance is used up.',{resetAt:this.snapshot().resetsAt});
+    if(this.active)throw new FreeCloudError('busy','An AI answer is already being prepared.');
+    this.active=true;
+    try{
+      if(!this.catalogue.length)await this.refresh(signal).catch(error=>{if(signal?.aborted)throw error;});
+      const none=()=>new FreeCloudError('unavailable','No free AI that keeps nothing can plan steps right now.');
+      let models=chooseModels(this.catalogue,{now:this.clock(),actions:true,only:this.keepsNothing});if(!models.length)throw none();
+      this.usage.used+=1;this.usage.exact=false;this.rollDay();this.persist();this.emit('update',this.snapshot());
+      const transport=AbortSignal.any([signal||new AbortController().signal,AbortSignal.timeout(60000)]);
+      const send=async list=>{try{return await this.fetcher(API+'/chat/completions',{method:'POST',redirect:'error',signal:transport,
+        headers:{'Content-Type':'application/json',Authorization:'Bearer '+this.key,'HTTP-Referer':'https://talby.app','X-Title':'Talby'},
+        body:JSON.stringify({model:list[0].id,models:list.map(m=>m.id),messages,stream:false,max_tokens:3000,temperature:.1,
+          response_format:{type:'json_schema',json_schema:{name:'steps',strict:true,schema}},
+          provider:{data_collection:'deny',zdr:true,allow_fallbacks:true,require_parameters:true},...(list[0].thinks?{reasoning:{effort:'low',exclude:true}}:{})})});}
+        catch{if(signal?.aborted)throw new Error('Task cancelled.');if(transport.aborted)throw new FreeCloudError('busy','Free AI took too long to answer.');this.setOffline(true);throw new FreeCloudError('offline','Talby could not reach free AI.');}};
+      let response=await send(models);
+      if(response.status===404&&!this.keepsNothing){
+        // None of the best models has such a host now: read which ones do, and try those once.
+        response.body?.cancel?.().catch?.(()=>{});
+        const list=await this.fetcher(API+'/endpoints/zdr',{redirect:'error',signal:transport}).then(r=>r.ok?r.json():null).catch(()=>null);
+        if(!Array.isArray(list?.data))throw none();
+        this.keepsNothing=new Set(list.data.map(e=>e?.model_id).filter(id=>typeof id==='string'));
+        models=chooseModels(this.catalogue,{now:this.clock(),actions:true,only:this.keepsNothing});if(!models.length)throw none();
+        response=await send(models);
+      }
+      this.setOffline(false);
+      if(!response.ok)throw await this.failure(response);
+      const data=await response.json().catch(()=>null),content=data?.choices?.[0]?.message?.content;
+      if(typeof content!=='string'||!content.trim()||content.length>20000)throw new FreeCloudError('unavailable','Free AI could not finish this plan.');
+      return content;
+    }catch(error){if(signal?.aborted)throw new Error('Task cancelled.');throw error instanceof FreeCloudError?error:new FreeCloudError('unavailable','Free AI could not finish this plan.');}
+    finally{this.active=false;this.refresh().catch(()=>{});}
   }
   async failure(response){
     const status=response.status;

@@ -14,6 +14,7 @@ Not legal advice. A responsible adult owner and a qualified professional must re
 | Payment details | Stripe | Stripe | Subscription | Stripe's legal retention | Customer portal |
 | Model downloads | Hugging Face, GitHub, PyPI (nvidia wheels) | Those hosts see the PC's IP | Fetch models | – | Optional downloads |
 | Free cloud AI questions | Local profile; OpenRouter key encrypted with Windows DPAPI | OpenRouter, only after the person signs in to it, and never for private pages or in Local only mode | Answering | Not stored by Talby | Disconnect free cloud, Local only mode |
+| Cloud actions (opt-in, CAT-A501) | Only after the person said yes once: their request, the front app's name and window title, up to 99 names of its controls, and the steps already done. Never a picture and never what is written in fields. Password managers, sign-in, bank and health windows are refused; lines that look like passwords, tokens or card numbers are cut out | OpenRouter, only hosts with zero data retention (`zdr`), through the person's own account | Work out the steps for something Talby can't do by itself | Not stored. Finished tasks are remembered as control names on this PC only (at most 40) | “Turn off cloud actions”, “Forget learned moves”, private mode, Local only mode |
 | Weather place name | – | Open-Meteo (a well-known city's coordinates; other places by name, then their coordinates); wttr.in as a backup | Forecast | Not stored | Don't ask for weather |
 | Calendar link and events | Private iCal link encrypted with Windows DPAPI; events read in memory, kept up to 2 minutes | The person's calendar provider receives the download request | “What’s on my calendar?” and the daily briefing | Link kept until “Disconnect my calendar” | Don't connect a calendar |
 | Word to define, research topic | – | Wiktionary, Wikipedia | Definitions and research with sources | Not stored | Ask without "define" or "research" |
@@ -38,7 +39,7 @@ Not legal advice. A responsible adult owner and a qualified professional must re
 Every web address in Talby's app and gateway code is listed here. A new one fails the test until it is added with what it receives.
 
 **Talby contacts these itself**
-- `openrouter.ai`: free cloud AI questions, after one-click sign-in (question and recent turns). The app identifies itself with `talby.app` as its referrer.
+- `openrouter.ai`: free cloud AI questions, after one-click sign-in (question and recent turns), and cloud actions after a separate yes (request, window title, control names). The app identifies itself with `talby.app` as its referrer.
 - `api.open-meteo.com`, `geocoding-api.open-meteo.com`, `wttr.in`: weather (place name or coordinates only).
 - `news.google.com`: only when the person asks for news (“What’s the latest on OpenAI?”, “Top news”) or follows a topic (“Follow news about SpaceX”: checked every hour or once a day while Talby runs, until “Stop following SpaceX”). Receives the topic words and the request’s normal network details; no account. For a followed topic, Talby keeps the headlines it already told you on this PC so it never repeats one. A topic that looks personal is never sent.
 - `en.wiktionary.org`: definitions (the word only).
