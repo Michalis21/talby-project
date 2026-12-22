@@ -1,4 +1,5 @@
 'use strict';
+const {rx}=require('./rx.cjs');
 // "Search YouTube for mrbeast", "ψάξε στο YouTube mrbeast": opens that site's own results page.
 // Only these fixed search addresses are used; the query is encoded into them.
 const SITES=Object.freeze({
@@ -29,11 +30,11 @@ function siteSearchURL(site,query){
 function parseSiteSearch(text){
   const original=String(text||'').trim().replace(/[.!?;]+$/,'').replace(/\s+/g,' ');const s=fold(original);
   const P=[
-    new RegExp(`^(?:please )?(?:search|look|find|look up)(?: (?:in|on|at|inside))? (${NAMES})(?: for| about)? (.+)$`,'d'),
-    new RegExp(`^(?:please )?(${NAMES}) search(?: for)? (.+)$`,'d'),
-    new RegExp(`^(?:please )?(?:search(?: for)?|look up|find|look for) (.+?) (?:on|in|at) (${NAMES})$`,'d'),
-    new RegExp(`^(?:ψαξε|αναζητησε|βρες)(?: μου)? (?:στο|στη|στην|στον|στα|σε) (${NAMES})(?: για)? (.+)$`,'d'),
-    new RegExp(`^(?:ψαξε|αναζητησε|βρες)(?: μου)?(?: για)? (.+?) (?:στο|στη|στην|στον|στα|σε) (${NAMES})$`,'d')
+    rx(`^(?:please )?(?:search|look|find|look up)(?: (?:in|on|at|inside))? (${NAMES})(?: for| about)? (.+)$`,'d'),
+    rx(`^(?:please )?(${NAMES}) search(?: for)? (.+)$`,'d'),
+    rx(`^(?:please )?(?:search(?: for)?|look up|find|look for) (.+?) (?:on|in|at) (${NAMES})$`,'d'),
+    rx(`^(?:ψαξε|αναζητησε|βρες)(?: μου)? (?:στο|στη|στην|στον|στα|σε) (${NAMES})(?: για)? (.+)$`,'d'),
+    rx(`^(?:ψαξε|αναζητησε|βρες)(?: μου)?(?: για)? (.+?) (?:στο|στη|στην|στον|στα|σε) (${NAMES})$`,'d')
   ];
   for(const [i,re] of P.entries()){
     const m=re.exec(s);if(!m)continue;

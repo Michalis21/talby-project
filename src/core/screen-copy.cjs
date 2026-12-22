@@ -1,4 +1,5 @@
 'use strict';
+const {rx}=require('./rx.cjs');
 // "Copy it off the screen" (CAT-A286): "Copy the email address on my screen", "Copy the link from this window",
 // "Copy the code on my screen". Talby reads the window in front on this PC (the same private read as Ask the screen),
 // picks the thing out of the words with plain patterns, puts it on the clipboard and says exactly what it copied.
@@ -17,7 +18,7 @@ const WHERE='(?:(?:my |the |this )?(?:screen|window|page))';
 function parseScreenCopy(text){
   const t=clean(text);let m;
   const ORD={first:1,second:2,third:3,fourth:4,fifth:5,last:-1};
-  if((m=t.match(new RegExp(`^copy (all (?:the |my )?|the (first |second |third |fourth |fifth |last )?|my )?(email addresses|emails|email address|e-mail|email|links|link|urls|url|web address|phone numbers|phone number|phone|numbers|number|verification code|codes|code|error messages|error message|errors|error) (?:on|from|in) ${WHERE}$`)))){
+  if((m=t.match(rx(`^copy (all (?:the |my )?|the (first |second |third |fourth |fifth |last )?|my )?(email addresses|emails|email address|e-mail|email|links|link|urls|url|web address|phone numbers|phone number|phone|numbers|number|verification code|codes|code|error messages|error message|errors|error) (?:on|from|in) ${WHERE}$`)))){
     const kind=NOUN[m[3].replace(/(?:es|s)$/,x=>/addresses$/.test(m[3])?'es':'s').replace(/addresses$/,'address').replace(/(emails|links|urls|codes|errors|numbers)$/,w=>w.slice(0,-1)).replace(/messages$/,'message').replace(/phone numbers$/,'phone number')];
     if(kind){const all=/^all/.test(m[1]||'')||/s$/.test(m[3])&&!m[2]&&/^all/.test(m[1]||'');const nth=m[2]?ORD[m[2].trim()]:undefined;return {type:'help',topic:'screen-copy',kind,...(all?{all:true}:{}),...(nth?{nth}:{})};}
   }
@@ -28,7 +29,7 @@ function parseScreenCopy(text){
 function extract(kind,text,{all=false,nth=0}={}){
   const s=String(text||'');if(kind==='text')return s.trim()?{value:s.trim(),count:1}:null;
   const re=KINDS[kind];if(!re)return null;
-  let found=(s.match(new RegExp(re.source,re.flags))||[]).map(x=>x.replace(/[.,;:]+$/,'').trim()).filter(Boolean);
+  let found=(s.match(rx(re.source,re.flags))||[]).map(x=>x.replace(/[.,;:]+$/,'').trim()).filter(Boolean);
   if(kind==='phone')found=found.filter(x=>x.replace(/\D/g,'').length>=7);
   if(kind==='code')found=found.filter((x,i,a)=>a.indexOf(x)===i);
   if(!found.length)return null;

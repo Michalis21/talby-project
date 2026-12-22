@@ -15,3 +15,16 @@ test('rehearses each step with what it touches and runs nothing',()=>{
 test('questions and nonsense are not rehearsed',()=>{
   assert.equal(buildRehearsal('what is a turtle',{interpret:interpretRequest,review:actionReview}).ok,false);
 });
+test('a request with several steps is rehearsed whole through the real router (CAT-A274)',()=>{
+  const {interpretRequest}=require('../src/core/request-routing.cjs');
+  for(const [text,types] of [
+    ['Rehearse: open Spotify and set a timer for 25 minutes',['app','timer']],
+    ['rehearse open notepad, then set a timer for 5 minutes',['app','timer']],
+    ['What would you do if I said open notepad then lock my pc',null],
+  ]){
+    const intent=interpretRequest(text,{messages:[]});
+    assert.equal(intent.topic,'rehearse',text+' → '+JSON.stringify(intent));
+    if(types)assert.deepEqual(interpretRequest(intent.request,{messages:[]}).steps.map(s=>s.type),types,text);
+  }
+  assert.equal(interpretRequest('open Spotify and set a timer for 25 minutes',{messages:[]}).type,'plan');
+});

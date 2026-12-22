@@ -1,4 +1,5 @@
 'use strict';
+const {rx}=require('./rx.cjs');
 
 const {parseIntent,resolveSpotifyFollowup,isSelfCorrected}=require('./intent.cjs');
 const {resolveSearchFollowup}=require('./search-open.cjs');
@@ -49,7 +50,7 @@ function standaloneOpen(text){
 // "Find a playlist for studying", "Search for music to focus to": a music search, played in the
 // person's player (asked once, then remembered) instead of an AI answer about playlists.
 const MUSIC_NOUN='(?:playlists?|mix(?:es|tape)?|radio station|(?:some |a few )?(?:music|songs|tracks|tunes|albums?))';
-const MUSIC_FIND=new RegExp('^(?:(?:can|could) you\\s+|please\\s+)?(?:find|search(?: for)?|look for|look up|get|recommend|suggest|put on)\\s+(?:me\\s+)?(?:a\\s+|an\\s+|some\\s+|good\\s+)?((?:[\\w&\'-]+\\s+){0,3}?'+MUSIC_NOUN+'(?:\\s+(?:for|to|while|like|by|from|with|that)\\s+.{2,120})?)$','i');
+const MUSIC_FIND=rx('^(?:(?:can|could) you\\s+|please\\s+)?(?:find|search(?: for)?|look for|look up|get|recommend|suggest|put on)\\s+(?:me\\s+)?(?:a\\s+|an\\s+|some\\s+|good\\s+)?((?:[\\w&\'-]+\\s+){0,3}?'+MUSIC_NOUN+'(?:\\s+(?:for|to|while|like|by|from|with|that)\\s+.{2,120})?)$','i');
 const COPIED=/\s*\b(?:(?:from|of|using|based on|out of)\s+)?(?:what i(?: just| have)? copied|the (?:text|notes|transcript) i(?: just)? copied|the copied (?:text|notes|transcript)|(?:my|the) clipboard)\b/i;
 function musicSearch(text){
   const clean=normalizeRequest(text).replace(/[.!?]+$/,'').trim();
@@ -75,8 +76,8 @@ function nearestCommands(clean,limit=2){
 function messageDraft(clean){
   const t=String(clean||'').trim().replace(/[.!?]+$/,'');
   const via='(?:e-?mail|mail|text|sms|message|msg|whats ?app|telegram|messenger|dm)';
-  let m=new RegExp('^(?:please )?(?:send|write|compose|shoot)(?: an?)?(?: quick| short)? '+via+'(?: message)? to ([a-z][a-z .\'-]{0,30}?)(?: (?:on|via|through|in) (whats ?app|telegram|messenger|e-?mail|sms))?(?: (?:about|saying|that says|that|to say|telling (?:him|her|them))\\s*(.+))?$','i').exec(t);
-  let channel=m&&(m[2]||t.match(new RegExp('\\b'+via+'\\b','i'))[0]),who=m&&m[1],body=m&&m[3];
+  let m=rx('^(?:please )?(?:send|write|compose|shoot)(?: an?)?(?: quick| short)? '+via+'(?: message)? to ([a-z][a-z .\'-]{0,30}?)(?: (?:on|via|through|in) (whats ?app|telegram|messenger|e-?mail|sms))?(?: (?:about|saying|that says|that|to say|telling (?:him|her|them))\\s*(.+))?$','i').exec(t);
+  let channel=m&&(m[2]||t.match(rx('\\b'+via+'\\b','i'))[0]),who=m&&m[1],body=m&&m[3];
   if(!m){
     m=/^(?:please )?(e-?mail|mail|text|whats ?app|telegram|message|dm) (my (?:landlord|boss|mom|mum|dad|mother|father|wife|husband|friend|teacher|manager|team|sister|brother|partner|doctor|colleague|client|girlfriend|boyfriend|son|daughter)|[a-z][a-z'-]{1,20})(?: (?:on (whats ?app|telegram|messenger))?)?(?:\s*(?:about|saying|that|to say|:)?\s+(.+))?$/i.exec(t);
     if(!m||/^(?:me|my|us|them|him|her|it|this|that|the|a|an|everyone|all)$/i.test(m[2]))return null;
@@ -161,7 +162,7 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
   if(/^(?:please )?(?:select (?:all|everything)(?: (?:and|then) copy(?: it| that| all)?)?|copy (?:all|everything)(?: on (?:this|the) page)?)$/i.test(text.trim().replace(/[.!?]+$/,''))&&/copy|everything|all and/i.test(text)&&!/^(?:please )?select (?:all|everything)$/i.test(text.trim().replace(/[.!?]+$/,'')))
     return {type:'plan',steps:[{type:'keys',combo:'ctrl+a',repeat:1},{type:'keys',combo:'ctrl+c',repeat:1}]};
   // "Copy the URL": select the address bar, then copy it. Two shortcuts in the browser in front.
-  if(/^(?:please )?copy (?:the |this |current )?(?:page |web ?site )?(?:url|link|address)(?: of this page| to (?:the )?clipboard)?$/i.test(text.trim().replace(/[.!?]+$/,'')))
+  if(/^(?:please )?copy (?:the |this |current )?(?:page |web ?site )?(?:url|link|address)(?: (?:of|to|for) (?:this|the) (?:page|site|website)| to (?:the )?clipboard)?$/i.test(text.trim().replace(/[.!?]+$/,'')))
     return {type:'plan',steps:[{type:'keys',combo:'ctrl+l',repeat:1},{type:'keys',combo:'ctrl+c',repeat:1}]};
   // Deleting is never done silently, and there is no undo for a bin that is emptied: point to the safe path.
   {const d=/^(?:please )?(?:delete|remove|erase|trash)\s+(?:the |my )?(?:(?:file|folder|document)s? (?:named |called )?|(?:file|folder)\s+)?(?:named |called )?(.{2,60})$/i.exec(text.trim().replace(/[.!?]+$/,''));const fileish=d&&(/^(?:please )?(?:delete|remove|erase|trash)\s+(?:the |my )?(?:files?|folders?|documents?)\b|\b(?:named|called)\b|\.[a-z0-9]{2,4}$/i.test(text.trim().replace(/[.!?]+$/,'')));
@@ -204,6 +205,8 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
   if(gap&&['ai','clarify'].includes(intent.type))return blocked('integration-unavailable',gap);
   // "Open Spotify, no, Chrome" is one corrected request, never a two-step plan.
   if(isSelfCorrected(intent))return intent;
+  // "Rehearse: open Spotify and set a timer" is one rehearsal of the whole request; splitting it first would lose the word Rehearse.
+  {const rehearsal=require('./rehearse.cjs').parseRehearse(text);if(rehearsal)return rehearsal;}
   // "Tell me when this says Done, then set a timer" is one watch with a follow-up, not a two-step plan.
   if(intent.type==='help'&&intent.topic==='screen-watch')return intent;
   const compound=inspectLocalPlan(text,intent);

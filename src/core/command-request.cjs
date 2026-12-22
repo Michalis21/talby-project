@@ -1,4 +1,5 @@
 'use strict';
+const {rx}=require('./rx.cjs');
 const fold=text=>text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 // Shared request grammar for every local tool. Only leading request syntax is
 // rewritten; note bodies, search queries, negations and quoted instructions remain data.
@@ -34,7 +35,7 @@ function normalizeRequestOnce(raw){
   }
   // "Let's open Notepad", "I wanna watch YouTube", "I need a calculator": the wish around the request carries no meaning.
   {const f=fold(clean).replace(/[’]/g,"'"),V='(?:open|launch|start|play|go|search|find|check|look|watch|listen|set|turn|close|mute|take|call|see|send|write|use)';
-    const lead=f.match(new RegExp("^(?:let'?s|let us|i (?:wanna|want to|would like to|'d like to|need to|have to|gotta))\\s+(?=(?:to\\s+)?"+V+"\\b)"));
+    const lead=f.match(rx("^(?:let'?s|let us|i (?:wanna|want to|would like to|'d like to|need to|have to|gotta))\\s+(?=(?:to\\s+)?"+V+"\\b)"));
     if(lead)clean=clean.slice(lead[0].length).replace(/^to\s+/i,'');
     const need=f.match(/^i (?:need|want|would like) (?:to use )?(?:a |an |the |my )?(calculator|notepad|browser|timer|stopwatch|calendar)$/);
     if(need)clean=(/^(?:timer|stopwatch)$/.test(need[1])?'start a ':'open ')+need[1];
@@ -59,7 +60,7 @@ function normalizeRequestOnce(raw){
   const command=device||/^(?:create|add|remind|show|read|search|find|look up|define|tell me|give me|what does \S+(?: \S+)? mean|morning briefing|daily briefing)\b/i.test(clean);
   if(command){
     const polite='for me|please|thanks|thank you(?: so much| very much)?|thanks a lot|many thanks|cheers|if you can|if you could|if possible|when you get a chance|when you can|real quick|quickly|asap|would you|will you|ok(?:ay)?';
-    const courtesy=new RegExp(`[,\\s]+(?:${device?'right now|now|':''}${polite})[.!?]*$`,'i');
+    const courtesy=rx(`[,\\s]+(?:${device?'right now|now|':''}${polite})[.!?]*$`,'i');
     for(let i=0;i<4;i++){const tail=clean.match(courtesy);if(!tail||tail.index<4)break;clean=clean.slice(0,tail.index);}
     // A spoken command's closing "." or "?" is not part of a folder name, a search or a reminder.
     clean=clean.replace(/(?<=[\p{L}\p{N})\]"'’])[.!?]+$/u,'');

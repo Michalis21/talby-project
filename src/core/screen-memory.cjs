@@ -1,4 +1,5 @@
 'use strict';
+const {rx}=require('./rx.cjs');
 // Screen memory: opt-in, on this PC only. While it is on, Talby reads the words in the window you are using
 // every minute or so with the OCR built into Windows, keeps only those words (the picture is deleted right
 // away), and lets you ask "What was I reading about solar panels?" later. The words live in memory only: they are
@@ -77,10 +78,10 @@ const NUM={a:1,an:1,one:1,two:2,three:3,five:5,ten:10,fifteen:15,twenty:20,thirt
 const SM='(?:my |the )?screen memory';
 function parseScreenMemory(text){
   const s=fold(text).replace(/^hey talby /,'').replace(/ please$/,'');
-  if(new RegExp(`^(?:turn on|start|enable|switch on) ${SM}$|^(?:ενεργοποιησε|ανοιξε|ξεκινα) (?:τη )?μνημη οθονης$`).test(s))return {type:'screen-memory',op:'on'};
-  if(new RegExp(`^(?:turn off|stop|disable|switch off) ${SM}$|^(?:απενεργοποιησε|κλεισε|σταματα) (?:τη )?μνημη οθονης$`).test(s))return {type:'screen-memory',op:'off'};
-  if(new RegExp(`^(?:is ${SM} on|${SM} status|what (?:do you|does talby) remember (?:about )?(?:my )?screen)$`).test(s))return {type:'screen-memory',op:'status'};
-  let m=new RegExp(`^(?:forget|clear|erase|delete) (?:${SM}|everything (?:in|on|from) ${SM}|everything you (?:saw|remember)(?: on my screen)?|what you (?:saw|remember)(?: on my screen)?|my screen)$`).exec(s);
+  if(rx(`^(?:turn on|start|enable|switch on) ${SM}$|^(?:ενεργοποιησε|ανοιξε|ξεκινα) (?:τη )?μνημη οθονης$`).test(s))return {type:'screen-memory',op:'on'};
+  if(rx(`^(?:turn off|stop|disable|switch off) ${SM}$|^(?:απενεργοποιησε|κλεισε|σταματα) (?:τη )?μνημη οθονης$`).test(s))return {type:'screen-memory',op:'off'};
+  if(rx(`^(?:is ${SM} on|${SM} status|what (?:do you|does talby) remember (?:about )?(?:my )?screen)$`).test(s))return {type:'screen-memory',op:'status'};
+  let m=rx(`^(?:forget|clear|erase|delete) (?:${SM}|everything (?:in|on|from) ${SM}|everything you (?:saw|remember)(?: on my screen)?|what you (?:saw|remember)(?: on my screen)?|my screen)$`).exec(s);
   if(m)return {type:'screen-memory',op:'forget',all:true};
   m=/^(?:forget|clear|erase|delete) (?:what you saw (?:in )?|everything (?:from )?|(?:my )?screen memory (?:from )?)?(?:the )?last (an?|one|two|three|five|ten|fifteen|twenty|thirty|sixty|\d{1,3}) (minutes?|hours?|hour)(?: of (?:my )?screen(?: memory)?)?$/.exec(s);
   if(m){const n=NUM[m[1]]||Number(m[1]),minutes=/hour/.test(m[2])?n*60:n;if(minutes>=1&&minutes<=LIMITS.minutes)return {type:'screen-memory',op:'forget',minutes};}

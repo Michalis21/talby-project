@@ -29,7 +29,7 @@ body.pill-page .desktop-pill:is([data-glance="forecast"], [data-glance="list"], 
 }
 .pill-glance:hover { background: rgb(255 255 255 / .08); }
 .pill-glance:focus-visible { outline: 2px solid var(--glance-accent); outline-offset: 2px; }
-@keyframes glance-in { from { opacity: 0; transform: translateY(-3px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes glance-in { from { opacity: 0; transform: translateY(-3px) scale(.98); }30%{opacity:1} to { opacity: 1; transform: none; } }
 .pill-glance svg { flex: none; overflow: visible; }
 .pill-glance b { font-weight: 650; color: var(--glance-ink); }
 .pill-glance small { font-size: 10px; line-height: 14px; color: var(--glance-muted); }
@@ -50,12 +50,12 @@ body.pill-page .desktop-pill:is([data-glance="forecast"], [data-glance="list"], 
 
 /* Several timers: compact rows, soonest first. */
 .glance-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; width: 100%; min-width: 0; }
-.glance-rows li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 18px; animation: glance-row 240ms var(--glance-ease) both; animation-delay: calc(var(--i, 0) * 40ms); }
+.glance-rows li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 18px; animation: glance-row 240ms var(--glance-ease) both; animation-delay: calc(var(--i, 0) * 18ms); }
 .glance-rows li > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .glance-rows li[data-paused="true"] { opacity: .6; }
 .glance-rows li > b { font-weight: 600; }
 .glance-rows .glance-more { display: block; color: var(--glance-muted); font-size: 10px; }
-@keyframes glance-row { from { opacity: 0; transform: translateX(-4px); } to { opacity: 1; transform: none; } }
+@keyframes glance-row { from { opacity: 0; transform: translateX(-4px); }33%{opacity:1} to { opacity: 1; transform: none; } }
 
 /* Weather: one glyph, the range, the place and a rain gauge. */
 .glance-glyph { width: 18px; height: 18px; fill: none; stroke: var(--glance-ink); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
@@ -83,12 +83,12 @@ body.pill-page .desktop-pill:is([data-glance="forecast"], [data-glance="list"], 
 /* Forecast: a small week, each day's range on one shared scale. */
 .pill-glance[data-type="forecast"] { padding: 6px 6px 5px; }
 .glance-days { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; width: 100%; }
-.glance-days li { display: grid; justify-items: center; gap: 1px; min-width: 0; animation: glance-rise 280ms var(--glance-ease) both; animation-delay: calc(var(--i, 0) * 35ms); }
+.glance-days li { display: grid; justify-items: center; gap: 1px; min-width: 0; animation: glance-rise 280ms var(--glance-ease) both; animation-delay: calc(var(--i, 0) * 16ms); }
 .glance-days li > small { font-size: 9px; line-height: 12px; max-width: 100%; overflow: hidden; text-overflow: clip; white-space: nowrap; }
 .glance-days li > b { font-size: 10px; line-height: 13px; font-weight: 600; }
 .glance-range { position: relative; width: 4px; height: 22px; border-radius: 4px; background: var(--glance-faint); }
 .glance-range > i { position: absolute; left: 0; right: 0; bottom: calc(var(--from) * 100%); top: calc((1 - var(--to)) * 100%); min-height: 3px; border-radius: 4px; background: linear-gradient(0deg, var(--glance-accent), var(--glance-warm)); }
-@keyframes glance-rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes glance-rise { from { opacity: 0; transform: translateY(4px); }28%{opacity:1} to { opacity: 1; transform: none; } }
 
 /* Files and lists: a type badge, the name, and quiet details. */
 .glance-rows.is-list li { grid-template-columns: auto minmax(0, 1fr) auto; }
@@ -113,11 +113,11 @@ body.pill-page .desktop-pill:is([data-glance="forecast"], [data-glance="list"], 
 /* A site or an app: a stable colour tile, the name and a verified mark. */
 .glance-tile { flex: none; width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; font-size: 14px; font-weight: 700; color: #0e1814; background: hsl(var(--tile-hue) 62% 72%); box-shadow: inset 0 -2px 0 rgb(0 0 0 / .12); animation: glance-pop 320ms var(--shore-spring, ease-out) both; }
 .glance-tile.is-tiny { width: 14px; height: 14px; border-radius: 50%; font-size: 8px; box-shadow: none; animation: none; }
-@keyframes glance-pop { from { transform: scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes glance-pop { from { transform: scale(.6); opacity: 0; }25%{opacity:1} to { transform: none; opacity: 1; } }
 .glance-verb { flex: none; display: inline-flex; align-items: center; gap: 3px; padding: 2px 7px; border-radius: 999px; font-size: 10px; color: var(--glance-muted); background: rgb(255 255 255 / .06); }
 .glance-verb[data-verified="true"] { color: var(--glance-accent); background: rgb(63 208 182 / .12); }
 .glance-check { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.glance-check path { stroke-dasharray: 12; stroke-dashoffset: 12; animation: glance-draw 360ms 120ms var(--glance-ease) forwards; }
+.glance-check path { stroke-dasharray: 12; stroke-dashoffset: 12; animation: glance-draw 360ms 30ms var(--glance-ease) forwards; }
 @keyframes glance-draw { to { stroke-dashoffset: 0; } }
 
 /* Steps: one segment per real step; the current one shimmers. */
@@ -135,7 +135,7 @@ body.pill-page .desktop-pill:is([data-glance="forecast"], [data-glance="list"], 
 .glance-screen::after { content: ""; position: absolute; left: 16px; right: 16px; bottom: -5px; height: 2px; border-radius: 2px; background: rgb(236 243 240 / .4); }
 .glance-screen > i { position: absolute; top: 3px; bottom: 3px; border-radius: 3px; background: var(--glance-accent); opacity: .85; animation: glance-place 360ms var(--glance-ease) both; }
 .glance-screen > i[data-pos="left"] { left: 3px; right: calc(50% + 1px); --from: -6px; }
-.glance-screen > i[data-pos="right"] { right: 3px; left: calc(50% + 1px); background: var(--glance-warm); --from: 6px; animation-delay: 80ms; }
+.glance-screen > i[data-pos="right"] { right: 3px; left: calc(50% + 1px); background: var(--glance-warm); --from: 6px; animation-delay: 30ms; }
 .glance-screen > i[data-pos="maximize"] { left: 3px; right: 3px; }
 .glance-screen > i[data-pos="center"] { left: 25%; right: 25%; }
 .glance-screen > i[data-pos="top"] { left: 3px; right: 3px; bottom: calc(50% + 1px); }
@@ -149,7 +149,7 @@ body.pill-page .desktop-pill:is([data-glance="forecast"], [data-glance="list"], 
 
 /* Writing: the pen and the word count. */
 .glance-pen { width: 22px; height: 22px; fill: none; stroke: var(--glance-ink); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-.glance-pen .g-ink { stroke: var(--glance-accent); stroke-width: 2; stroke-dasharray: 8; stroke-dashoffset: 8; animation: glance-draw 520ms 160ms var(--glance-ease) forwards; }
+.glance-pen .g-ink { stroke: var(--glance-accent); stroke-width: 2; stroke-dasharray: 8; stroke-dashoffset: 8; animation: glance-draw 520ms 40ms var(--glance-ease) forwards; }
 
 /* Media: a small equaliser that moves only while something plays. */
 .glance-eq { flex: none; display: flex; align-items: flex-end; gap: 2px; width: 22px; height: 18px; }
@@ -189,7 +189,7 @@ body.pill-page .desktop-pill[data-compact="true"][data-mini="true"] .pill-status
 /* Round two: quick answers, definitions, the finished-timer moment, the day and plans. */
 .glance-main.is-answer { justify-items: start; }
 .glance-value { font-size: 22px; line-height: 26px; font-weight: 650; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; max-width: 100%; animation: glance-count 320ms var(--glance-ease) both; }
-@keyframes glance-count { from { opacity: 0; transform: translateY(6px); filter: blur(2px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes glance-count { from { opacity: 0; transform: translateY(6px); filter: blur(2px); }25%{opacity:1;filter:none} to { opacity: 1; transform: none; filter: none; } }
 .glance-word { font-size: 17px; line-height: 22px; font-weight: 650; }
 .glance-tags { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
 .glance-tags > i { font-style: normal; font-size: 9px; line-height: 14px; padding: 0 6px; border-radius: 999px; background: rgb(255 255 255 / .08); color: var(--glance-muted); white-space: nowrap; }
@@ -197,7 +197,7 @@ body.pill-page .desktop-pill[data-compact="true"][data-mini="true"] .pill-status
 .glance-tags > i[data-tone="today"] { background: rgb(63 208 182 / .14); color: var(--glance-accent); }
 .glance-dial.is-done .ring-arc { stroke: var(--glance-warm); filter: drop-shadow(0 0 4px rgb(242 176 120 / .6)); }
 .glance-dial-icon.is-check { stroke: var(--glance-warm); stroke-width: 2.2; }
-.glance-dial-icon.is-check path { stroke-dasharray: 16; stroke-dashoffset: 16; animation: glance-draw 420ms 120ms var(--glance-ease) forwards; }
+.glance-dial-icon.is-check path { stroke-dasharray: 16; stroke-dashoffset: 16; animation: glance-draw 420ms 30ms var(--glance-ease) forwards; }
 .pill-glance[data-type="done"] .glance-dial { animation: glance-ring-out 900ms var(--glance-ease) 3; }
 @keyframes glance-ring-out { 0% { transform: scale(1); } 30% { transform: scale(1.12) rotate(-6deg); } 60% { transform: scale(1.06) rotate(5deg); } 100% { transform: scale(1); } }
 .pill-glance[data-type="done"] { box-shadow: inset 0 0 0 1px rgb(242 176 120 / .35); }

@@ -18,9 +18,16 @@ function distance(a,b,limit){
   }
   return d[a.length][b.length];
 }
+const SEEN=new Map(); // words already checked: the answer never changes, and everyday words repeat
 function fixWord(word){
   const w=word.toLowerCase();
-  if(SET.has(w)||w.length<3||!/^[a-z]+$/.test(w))return null;
+  // "words", "timers", "folders" are plurals of command words, not typos of them.
+  if(SET.has(w)||w.length<3||!/^[a-z]+$/.test(w)||w.endsWith('s')&&SET.has(w.slice(0,-1)))return null;
+  if(SEEN.has(w))return SEEN.get(w);
+  if(SEEN.size>=2000)SEEN.clear();
+  const fixed=closest(w);SEEN.set(w,fixed);return fixed;
+}
+function closest(w){
   // Typists rarely get the first letter wrong, so a match on it wins a tie ("timmer" is timer, not dimmer).
   let best=null,bestScore=9,tie=false;
   for(const c of WORDS){
