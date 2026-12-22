@@ -11,7 +11,7 @@ function parseScreenHas(text){
   const t=clean(text);let m;
   if((m=t.match(rx(`^(?:is there|are there|do i have|is there any|do you see|can you see|do i see) (?:an? |any |the )?(error|warning|email address|email|link|phone number|code|number)s?(?: message)?(?: (?:on|in) ${WHERE})$`))))return {type:'help',topic:'screen-has',what:m[1].replace('email address','email').replace('phone number','phone')};
   if((m=t.match(rx(`^(?:does|do) (?:my |the |this )?(?:screen|window) (?:say|show|mention|contain|have) (?:the (?:word )?|a |an )?["“]?([a-z0-9][a-z0-9 .'@&-]{1,40}?)["”]?$`)))&&!STOP.has(m[1]))return {type:'help',topic:'screen-has',needle:m[1]};
-  if((m=t.match(rx(`^(?:is|do you see|can you see|do i see|is there) (?:the (?:word )?|a |an )?["“]?([a-z0-9][a-z0-9 .'@&-]{1,40}?)["”]? (?:on|in) ${WHERE}$`)))&&!STOP.has(m[1])&&!/^(?:there|anything|something|an error|error|warning)$/.test(m[1])&&!/\b(?:button|menu|icon|tab|field|box|link)$/.test(m[1]))return {type:'help',topic:'screen-has',needle:m[1]};
+  if((m=t.match(rx(`^(?:is there|are there|is|do you see|can you see|do i see) (?:any |the (?:word )?|a |an )?["“]?([a-z0-9][a-z0-9 .'@&-]{1,40}?)["”]? (?:on|in) ${WHERE}$`)))&&!STOP.has(m[1])&&!/^(?:there|anything|something|an error|error|warning)$/.test(m[1])&&!/\b(?:button|menu|icon|tab|field|box|link)$/.test(m[1]))return {type:'help',topic:'screen-has',needle:m[1]};
   return null;
 }
 // "Read the error on my screen aloud": the window's own words (or just its error lines), spoken with the person's voice.
