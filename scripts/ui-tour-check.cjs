@@ -327,6 +327,7 @@ async function check(name,fn){if(only&&!name.includes(only))return;const started
   // words, a border, or an icon drawn in a system colour, and nothing may opt out of the person's theme
   // except the turtle's artwork. Microsoft: "Respect the user's contrast theme"; WCAG 1.4.11.
   const forcedProblems=p=>p.evaluate(()=>{
+    document.querySelectorAll('details').forEach(d=>{d.open=true;}); // what a folded section holds is judged too
     const out=[];const visible=e=>{const r=e.getClientRects();if(!r.length||r[0].width<2||r[0].height<2)return false;const s=getComputedStyle(e);return s.visibility!=='hidden'&&s.display!=='none'&&Number(s.opacity)>.05;};
     const label=e=>(e.id?'#'+e.id:e.tagName.toLowerCase()+(e.className&&typeof e.className==='string'?'.'+e.className.trim().split(/\s+/)[0]:''));
     for(const e of document.querySelectorAll('button,input:not([type=hidden]),select,textarea,[role=button],a[href]')){

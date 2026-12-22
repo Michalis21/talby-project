@@ -1,4 +1,5 @@
 'use strict';
+const {clockTime,clockOf:readClock}=require('./clock.cjs');
 // "What's on my calendar today?" without Google app verification: the person pastes their calendar's
 // private iCal link once (Google: "Secret address in iCal format"; Outlook: "Publish a calendar" > ICS).
 // Talby keeps the link encrypted on this PC, downloads the feed straight from the calendar provider and
@@ -227,7 +228,7 @@ function spanRange(span,now=new Date()){
   if(span==='next')return {from:now.getTime(),to:day+31*DAY};
   return {from:day,to:day+DAY};
 }
-const clock=ms=>new Date(ms).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+const clock=ms=>clockTime(ms);
 const dayName=ms=>new Date(ms).toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
 function line(e){return (e.allDay?'All day':clock(e.start)+(e.end>e.start?'–'+clock(e.end):''))+' · '+e.title+(e.location?` (${e.location})`:'');}
 function until(ms,now){const m=Math.round((ms-now)/60000);if(m<1)return 'now';if(m<60)return `in ${m} minute${m===1?'':'s'}`;const h=Math.floor(m/60),r=m%60;if(h<24)return `in ${h} hour${h===1?'':'s'}${r?` ${r} min`:''}`;const d=Math.round(m/1440);return `in ${d} day${d===1?'':'s'}`;}
@@ -262,7 +263,7 @@ function freeAnswer(events,span,now=new Date()){
     const busy=eventsBetween(events,from,to).filter(e=>!e.allDay&&!e.free).map(e=>[Math.max(e.start,from),Math.min(Math.max(e.end,e.start+1),to)]).sort((a,b)=>a[0]-b[0]);
     const gaps=[];let t=from;for(const [s,e] of busy){if(s-t>=30*60000)gaps.push([t,s]);t=Math.max(t,e);}if(to-t>=30*60000)gaps.push([t,to]);
     const label=span==='week'?dayName(d.getTime()):span==='tomorrow'?'Tomorrow':'Today';
-    lines.push(gaps.length?`${label}: ${gaps.map(([a,b])=>`${clock(a)}–${clock(b)}`).join(', ')}`:`${label}: no free time between 9:00 and 18:00`);
+    lines.push(gaps.length?`${label}: ${gaps.map(([a,b])=>`${clock(a)}–${clock(b)}`).join(', ')}`:`${label}: no free time between ${readClock('9:00')} and ${readClock('18:00')}`);
   }
   if(!lines.length)return 'The working day is over. Ask “When am I free tomorrow?”.';
   return 'Free between 9:00 and 18:00 (30 minutes or more):\n'+lines.join('\n');
@@ -370,7 +371,7 @@ function describeNewEvent(step,now=new Date()){
   const {startAt,endAt,allDay}=addEventLinks(step,'');
   const today=new Date(now);today.setHours(0,0,0,0);const diff=Math.round((new Date(startAt).setHours(0,0,0,0)-today)/86400000);
   const when=diff===0?'today':diff===1?'tomorrow':startAt.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
-  const hm=t=>t.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+  const hm=t=>clockTime(t);
   return `“${step.title}” ${when}${allDay?', all day':`, ${hm(startAt)}–${hm(endAt)}`}`;
 }
 

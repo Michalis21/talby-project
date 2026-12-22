@@ -18,7 +18,9 @@ function serve(base){
 }
 const listen=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',()=>resolve(server.address().port)));
 const results=[];
-async function check(name,fn){try{await fn();results.push(['pass',name]);}catch(error){results.push(['fail',name,error.message]);}}
+// TALBY_PART=1/3 runs every third check, so three copies side by side finish in a third of the time.
+const [part,parts]=(process.env.TALBY_PART||'1/1').split('/').map(Number);let seen=0;
+async function check(name,fn){if(seen++%parts!==part-1)return;try{await fn();results.push(['pass',name]);}catch(error){results.push(['fail',name,error.message]);}}
 (async()=>{
   const appServer=serve(path.join(root,'src','ui')),siteServer=serve(path.join(root,'site'));
   const appPort=await listen(appServer),sitePort=await listen(siteServer);
@@ -60,10 +62,10 @@ async function check(name,fn){try{await fn();results.push(['pass',name]);}catch(
     assert.equal(await p.$$eval('input[name=route-mode]',n=>n.length),6);
     await p.focus('input[name=route-mode]:checked');await p.keyboard.press('ArrowRight');
     await p.waitForFunction(()=>JSON.parse(localStorage.getItem('talby-preview-v1')).settings.routeMode==='quality');
-    await p.keyboard.press('ArrowLeft');await p.keyboard.press('ArrowLeft');
+    await p.click('.route-more summary');await p.click('input[name=route-mode][value=manual]');
     await p.waitForFunction(()=>JSON.parse(localStorage.getItem('talby-preview-v1')).settings.routeMode==='manual'&&!document.getElementById('route-modes').dataset.saving);
     assert.equal(await p.$eval('#route-manual',e=>e.hidden),false,'Manual shows the model choice');
-    await p.keyboard.press('ArrowLeft');
+    await p.click('input[name=route-mode][value=local]');
     await p.waitForFunction(()=>JSON.parse(localStorage.getItem('talby-preview-v1')).settings.routeMode==='local'&&!document.getElementById('route-modes').dataset.saving);
     assert.equal(await p.$eval('#route-manual',e=>e.hidden),true);
     assert.match(await p.$eval('#route-note',e=>e.hidden?'':e.textContent),/Local only needs on-device AI/);
@@ -159,8 +161,8 @@ async function check(name,fn){try{await fn();results.push(['pass',name]);}catch(
     assert.match(await p.$eval('#intelligence-usage',e=>e.textContent),/Windows app/,'no invented numbers in the preview');
     assert.doesNotMatch(await p.$eval('#modal',e=>e.textContent),/\$\d/,'no cost figures without data');
     assert.equal(await p.$eval('input[name=local-engine][value=ollama]',e=>e.disabled),true,'Ollama cannot be chosen before it is found');
-    await p.click('#ollama-check');await p.waitForFunction(()=>/cannot/.test(document.getElementById('engine-error').textContent));
-    await p.click('input[name=route-mode][value=manual]');
+    await p.click('#intelligence-engine>summary');await p.click('#ollama-check');await p.waitForFunction(()=>/cannot/.test(document.getElementById('engine-error').textContent));
+    await p.click('.route-more summary');await p.click('input[name=route-mode][value=manual]');
     await p.waitForFunction(()=>!document.getElementById('route-manual').hidden);
     assert.equal(await p.$eval('#manual-route',e=>e.value),'on-device');
     assert.ok(await p.$eval('#modal',d=>d.scrollWidth-d.clientWidth)<=0);
@@ -172,12 +174,12 @@ async function check(name,fn){try{await fn();results.push(['pass',name]);}catch(
   await check('the Speed section says when nothing is measured yet and never overflows',async()=>{
     const p=await page(390,844);await seedConversation(p);
     await p.focus('#intelligence-chip');await p.keyboard.press('Enter');
-    await p.waitForSelector('#speed-panel');
+    await p.click('#intelligence-numbers>summary');await p.waitForSelector('#speed-panel');
     await p.waitForFunction(()=>/Nothing measured yet/.test(document.getElementById('speed-body')?.textContent||''));
     assert.ok(await p.$eval('#modal',d=>d.scrollWidth-d.clientWidth)<=0);
     await p.evaluate(()=>{window.talby.latency=async()=>[{name:'timer',count:3,p50Ms:40,p95Ms:90,firstWordP50Ms:null},{name:'answer · local',count:2,p50Ms:4200,p95Ms:8000,firstWordP50Ms:900}];});
     await p.keyboard.press('Escape');await p.focus('#intelligence-chip');await p.keyboard.press('Enter');
-    await p.waitForSelector('.speed-table');
+    await p.click('#intelligence-numbers>summary');await p.waitForSelector('.speed-table');
     assert.match(await p.$eval('.speed-table',e=>e.textContent),/timer.*40 ms.*90 ms/);
     assert.match(await p.$eval('.speed-table',e=>e.textContent),/answer · local.*4\.2 s.*8\.0 s.*900 ms/);
     assert.ok(await p.$eval('#modal',d=>d.scrollWidth-d.clientWidth)<=0);
@@ -320,8 +322,8 @@ async function check(name,fn){try{await fn();results.push(['pass',name]);}catch(
     assert.deepEqual(await p.evaluate(()=>window.__calls),[],'unchanged wake word is not re-sent');
     await p.evaluate(async()=>{const s=await window.talby.snapshot();render({...s,settings:{...s.settings,wakeWordEnabled:false}});});
     await p.click('#settings-button');await p.waitForSelector('#wake-word');
-    await p.selectOption('#wake-word','on');await p.click('#settings-save');
-    await p.waitForFunction(()=>window.__calls.length===1);
+    await p.selectOption('#wake-word','on');await p.waitForFunction(()=>window.__calls.length===1);
+    await p.click('#settings-save');await p.waitForFunction(()=>!document.getElementById('modal').open);
     assert.deepEqual(await p.evaluate(()=>window.__calls),[['wake',true]]);
   });
   await check('older app versions without a wake word setting show no wake word field',async()=>{

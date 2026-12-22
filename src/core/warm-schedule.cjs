@@ -1,4 +1,5 @@
 'use strict';
+const {clockOf:readClock}=require('./clock.cjs');
 // Warm before you ask (N2): Talby notices the half-hours when you usually ask the on-device AI
 // something (weekdays and weekends apart) and starts the model a couple of minutes before, so the
 // first answer skips the model load. Kept: only the times of recent questions (no text), on this
@@ -27,6 +28,6 @@ function describe(times,now=Date.now()){
   const best=[...counts.entries()].filter(([,s])=>s.size>=MIN_DAYS).sort((a,b)=>b[1].size-a[1].size)[0];
   if(!best)return '';
   const slot=Number(best[0].slice(1)),h=Math.floor(slot/2),m=slot%2?'30':'00';
-  return `You often ask around ${String(h).padStart(2,'0')}:${m} on ${best[0][0]==='w'?'weekends':'weekdays'}, so the on-device AI starts a few minutes before.`;
+  return `You often ask around ${readClock(String(h).padStart(2,'0')+':'+m)} on ${best[0][0]==='w'?'weekends':'weekdays'}, so the on-device AI starts a few minutes before.`;
 }
 module.exports={record,shouldWarm,describe,clean,SLOT,LEAD};

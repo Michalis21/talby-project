@@ -205,12 +205,9 @@ function releaseCard() {
   <h2 id="dl-state-h">${esc(p.headline)}</h2>
   <p class="muted gap-top-sm">${esc(p.message)}</p>
   <dl class="specs">
+    <dt>What you'll get</dt><dd>One setup file for Windows 11 (x64), straight from this page</dd>
     <dt>Next version</dt><dd>${esc(p.nextVersion)} (${esc(manifest.channel)})</dd>
     <dt>Latest build</dt><dd>${esc(p.lastBuild)}, ${fmtDate(p.lastBuildDate)}</dd>
-    <dt>Windows</dt><dd>Windows 11, 64-bit (x64)</dd>
-    <dt>Format</dt><dd>Installer (.exe), per user, no admin rights</dd>
-    <dt>File size</dt><dd>Shown here with the first public build</dd>
-    <dt>SHA-256</dt><dd>Shown here with the first public build</dd>
     <dt>Code signing</dt><dd>Not signed yet. Windows SmartScreen will show a warning until it is.</dd>
   </dl>
   <a class="btn" href="mailto:${EMAIL}?subject=${encodeURIComponent('Tell me when Talby is ready')}&amp;body=${encodeURIComponent('Hi! Please email me when the Talby preview download is ready.')}">Email me when it's ready</a>
@@ -219,24 +216,24 @@ function releaseCard() {
   }
   const inst = rel.artifacts.find((a) => a.kind === 'installer') || rel.artifacts[0];
   const others = rel.artifacts.filter((a) => a !== inst);
-  const sig = rel.signed ? `Signed by ${esc(rel.publisher)}` : 'Not code-signed. Windows SmartScreen will warn on first run; check the SHA-256 above.';
+  const sig = rel.signed ? `Signed by ${esc(rel.publisher)}` : 'Not code-signed. Windows SmartScreen will warn on first run; check the SHA-256 above first.';
   const art = (a, id) => `<dt>SHA-256</dt><dd class="hash"><code id="${id}">${a.sha256}</code><button class="copy-btn" type="button" data-copy="${id}" aria-label="Copy the SHA-256 checksum">Copy</button></dd>`;
+  const file = esc(inst.file || inst.url.split('/').pop());
   return `<div class="dl-card" aria-labelledby="dl-state-h">
   <div class="platform">${winIcon} Talby for Windows</div>
   <p class="dl-state ok"><i aria-hidden="true"></i> ${esc(manifest.channel)} · released ${fmtDate(rel.date)}</p>
   <h2 id="dl-state-h">Talby ${esc(rel.version)}</h2>
-  <a class="btn btn-lg" href="/download/windows" download>${winIcon} Download for Windows (x64)</a>
-  <p class="after">${esc(inst.file || inst.url.split('/').pop())} · ${fmtBytes(inst.bytes)}</p>
-  <dl class="specs">
-    <dt>Version</dt><dd>${esc(rel.version)}</dd>
-    <dt>Released</dt><dd>${fmtDate(rel.date)}</dd>
-    <dt>Windows</dt><dd>Windows 11, 64-bit (x64)</dd>
-    <dt>Format</dt><dd>${inst.kind === 'installer' ? 'Installer (.exe), per user, no admin rights' : 'Portable app (.exe)'}</dd>
+  <a class="btn btn-lg" href="/download/windows" id="get-talby" download>${winIcon} Download for Windows</a>
+  <p class="after">One file, ${fmtBytes(inst.bytes)}. Windows 11 (x64). Free, no account.</p>
+  <div class="dl-next" id="dl-next" role="status" hidden><p><strong>Your download is starting.</strong> Open <span class="dl-file">${file}</span> from your browser's downloads${inst.kind === 'installer' ? ', press Install, and Talby opens by itself' : ' and Talby opens'}.</p><p>Then say: “Set a timer for ten minutes.” <a href="/download/windows" download>Didn't start? Try again</a></p></div>
+  <details class="dl-facts"><summary>File details and checksum</summary><dl class="specs">
+    <dt>File</dt><dd>${file}</dd>
+    <dt>Format</dt><dd>${inst.kind === 'installer' ? 'Setup file (.exe), just for you, no administrator password' : 'Portable app (.exe)'}</dd>
     <dt>File size</dt><dd>${fmtBytes(inst.bytes)} (${inst.bytes.toLocaleString('en-GB')} bytes)</dd>
     ${art(inst, 'sha-main')}
     <dt>Code signing</dt><dd>${sig}</dd>
-  </dl>
-  ${others.map((a, k) => `<p class="after"><a href="${esc(a.url)}">${a.kind === 'portable' ? 'Portable version' : 'Other build'} (${fmtBytes(a.bytes)})</a> · SHA-256 <code>${a.sha256.slice(0, 12)}…</code></p>`).join('')}
+  </dl></details>
+  ${others.map((a) => `<p class="after"><a href="${esc(a.url)}">${a.kind === 'portable' ? 'Portable version' : 'Other build'} (${fmtBytes(a.bytes)})</a> · SHA-256 <code>${a.sha256.slice(0, 12)}…</code></p>`).join('')}
 </div>`;
 }
 function notesBlock() {

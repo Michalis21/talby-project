@@ -1,4 +1,5 @@
 'use strict';
+const {clockTime}=require('./clock.cjs');
 // Scheduled requests and page watches.
 // "Every Monday at 9, give me my briefing" runs that request on a schedule, but only for
 // requests that change nothing (briefings, weather, task lists, plans and questions), so a
@@ -116,7 +117,7 @@ function runSchedule(action,{schedules,now=new Date()}){
   }
   if(list.filter(x=>x.kind!=='watch'&&x.kind!=='topic').length>=LIMITS.schedules)throw Object.assign(new Error('You have 30 scheduled requests. Stop one first.'),{notStarted:true});
   const next=nextOccurrence(a.rule,now);const item={id:crypto.randomUUID(),kind:'request',text:a.text,rule:a.rule,next,createdAt:now.getTime()};list.push(item);
-  return {schedules:list,message:`Scheduled: “${a.text}” ${describeRule(a.rule)}. The first run is ${new Date(next).toLocaleString('en-GB',{weekday:'long',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})}. Talby needs to be running, and it only runs requests that change nothing.`};
+  return {schedules:list,message:`Scheduled: “${a.text}” ${describeRule(a.rule)}. The first run is ${clockTime(next,{weekday:'long',day:'numeric',month:'short'})}. Talby needs to be running, and it only runs requests that change nothing.`};
 }
 // Clock tick: returns due items and the list with their next times.
 function dueSchedules(schedules,now=new Date()){
