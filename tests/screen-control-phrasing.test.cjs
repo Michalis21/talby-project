@@ -27,7 +27,7 @@ test('guide steps are not music and lessons start from everyday words',()=>{
 });
 test('getting to a named control points at it instead of opening Maps',()=>{
   same(['how do I get to the export menu','how do I open the export menu'],{type:'numbers',op:'find',query:'export'});
-  assert.equal(route('how do I get to the airport').site,'maps');
+  assert.equal(route('how do I get to the airport').site,'directions');
   assert.notEqual(route('how do I open the start menu').type,'numbers');
 });
 test('this window, these numbers and saving are answered here',()=>{

@@ -40,9 +40,23 @@ const STEPS=[
   {say:'Set the timer to eight minutes, mate.',proof:'An 8-minute timer is saved',check:ctx=>timers(ctx).some(t=>t.seconds===480)},
   // Online: asked for in the pause after the last word (CAT-A322).
   {say:'What is the weather in Athens?',proof:'The answer is today’s live weather for Athens',check:(ctx,reply)=>/Athens/.test(reply)&&/Open-Meteo/.test(reply)&&/°C/.test(reply)},
-  {say:'What time is it?',proof:'The answer matches the PC clock',check:(ctx,reply)=>{const m=/\b(\d{1,2})[:.](\d{2})\b/.exec(reply);if(!m)return false;const now=new Date(),said=Number(m[1])%12*60+Number(m[2]),real=now.getHours()%12*60+now.getMinutes();return Math.min((real-said+720)%720,(said-real+720)%720)<=1;}}
+  {say:'What time is it?',proof:'The answer matches the PC clock',check:(ctx,reply)=>{const m=/\b(\d{1,2})[:.](\d{2})\b/.exec(reply);if(!m)return false;const now=new Date(),said=Number(m[1])%12*60+Number(m[2]),real=now.getHours()%12*60+now.getMinutes();return Math.min((real-said+720)%720,(said-real+720)%720)<=1;}},
+  // Talby's own voice (CAT-A361): fetched, chosen, then heard. What it says is mixed into the video.
+  {say:'Use a natural voice.',proof:'The voice is downloaded, checked and chosen',before:ctx=>!ctx.db.settings.speechVoice,check:async ctx=>{const done=await until(()=>ctx.db.settings.speechVoice==='Coral',240000,200);if(done)await until(()=>ctx.naturalVoice().last,15000);await wait(2500);return done;}},
+  {say:'Read answers out loud.',proof:'The setting is saved',before:ctx=>!ctx.db.settings.readAloud,check:ctx=>ctx.db.settings.readAloud===true},
+  {say:'What is fifteen percent of two hundred?',proof:'Talby’s own voice says the answer, 30',check:async(ctx,reply,record)=>{const spoke=await until(()=>ctx.naturalVoice().last?.at>record.askedAt,10000);if(!spoke)return false;const {at,ms,text,voice}=ctx.naturalVoice().last;record.voiceMs=at-record.askedAt;record.voiceMadeMs=ms;record.voiceSaid=text;await wait(2500);return voice==='Coral'&&/\b30\b/.test(text);}},
+  {say:'Set a timer for twelve minutes.',proof:'Talby’s own voice confirms the saved timer',check:async(ctx,reply,record)=>{const spoke=await until(()=>ctx.naturalVoice().last?.at>record.askedAt,10000);if(!spoke)return false;const {at,ms,text}=ctx.naturalVoice().last;record.voiceMs=at-record.askedAt;record.voiceMadeMs=ms;record.voiceSaid=text;await wait(2500);return timers(ctx).some(t=>t.seconds===720)&&/12|twelve/i.test(text);}},
 ];
 
+// Keeps what Talby's own voice says, at the moment it is heard: the test machine has no speaker to record.
+function listenIn(voice,out,since,said){
+  const play=voice.play;let id=null,next=0;
+  voice.play=async packet=>{
+    if(packet.pcm){const now=Date.now();if(packet.id!==id){id=packet.id;next=0;}const at=Math.max(now,next),pcm=Buffer.from(packet.pcm,'base64'),head=Buffer.alloc(44),file=`voice-${said.length+1}.wav`;
+      head.write('RIFF',0,'latin1');head.writeUInt32LE(36+pcm.length,4);head.write('WAVEfmt ',8,'latin1');head.writeUInt32LE(16,16);head.writeUInt16LE(1,20);head.writeUInt16LE(1,22);head.writeUInt32LE(packet.rate,24);head.writeUInt32LE(packet.rate*2,28);head.writeUInt16LE(2,32);head.writeUInt16LE(16,34);head.write('data',36,'latin1');head.writeUInt32LE(pcm.length,40);
+      next=at+pcm.length/2/packet.rate*1000+(packet.gap||0)*1000;said.push({at:at-since,file});try{fs.writeFileSync(path.join(out,file),Buffer.concat([head,pcm]));}catch{}}
+    return play(packet);};
+}
 function recorder(ffmpeg,file){
   const child=spawn(ffmpeg,['-y','-f','gdigrab','-framerate','15','-draw_mouse','0','-i','desktop','-c:v','libx264','-preset','ultrafast','-crf','20','-pix_fmt','yuv420p','-vf','crop=trunc(iw/2)*2:trunc(ih/2)*2',file],{stdio:['pipe','ignore','pipe'],windowsHide:true});
   let log='',startedAt=0,ended=false;child.on('error',error=>{log+=error.message;ended=true;});child.on('exit',()=>{ended=true;});
@@ -69,7 +83,7 @@ async function run(ctx){
   powershell('(New-Object -ComObject Shell.Application).MinimizeAll()');await wait(1200);
   const video=recorder(ffmpeg,path.join(out,'desktop.mp4')),startedAt=await video.ready();
   assert('The desktop recording started'+(startedAt?'':' · '+video.log().slice(-300)),!!startedAt);
-  const steps=[];
+  const steps=[],said=[];if(ctx.naturalVoice?.())listenIn(ctx.naturalVoice(),out,startedAt,said);
   for(const [i,step] of STEPS.entries()){
     const record={said:step.say,voice:clips[i].voice,proof:step.proof,heard:null,reply:'',passed:false};steps.push(record);
     try{
@@ -86,7 +100,7 @@ async function run(ctx){
       await until(()=>(fs.statSync(path.join(micDir,name+'.played'),{throwIfNoEntry:false})?.size||0)>0,5000);
       const played=JSON.parse(fs.readFileSync(path.join(micDir,name+'.played'),'utf8'));
       // From here on, the end is the last sound of the last word.
-      record.quietEndMs=quietEnd(clips[i].file);played.endedAt-=record.quietEndMs;
+      record.quietEndMs=quietEnd(clips[i].file);played.endedAt-=record.quietEndMs;record.askedAt=played.endedAt;
       record.speechStart=played.startedAt-startedAt;record.speechEnd=played.endedAt-startedAt;
       record.heard=result?.text?ownName(result.text):null;if(result)record.wordsMs=result.at-played.endedAt;
       // Where the time went: live words while speaking (negative means before the last word), the pause that ends a request, the decode.
@@ -109,7 +123,7 @@ async function run(ctx){
   }
   ctx.main.show();await wait(3000);
   await video.stop();
-  fs.writeFileSync(path.join(out,'reel.json'),JSON.stringify({version:app.getVersion(),commit:process.env.TALBY_REEL_COMMIT||'',recordedAt:new Date(startedAt||Date.now()).toISOString(),steps},null,2));
+  fs.writeFileSync(path.join(out,'reel.json'),JSON.stringify({version:app.getVersion(),commit:process.env.TALBY_REEL_COMMIT||'',recordedAt:new Date(startedAt||Date.now()).toISOString(),steps,voice:said},null,2));
   report.observations.push({feature:'proof-reel',steps});
   for(const s of steps)assert(`Spoken “${s.said}”: ${s.proof} (heard “${s.heard}”${s.error?', '+s.error:''}; reply “${s.reply.slice(0,80)}”)`,s.passed);
 }

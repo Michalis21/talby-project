@@ -24,7 +24,7 @@ function parseChromeSearch(clean){
   return null;
 }
 const namedPage='(?:the |this |my )?(?:shared |active |current |selected )?(?:(?:chrome|browser) )?(?:page|tab)(?: (\\d{1,2}))?';
-const pageBrief=rx('^(?:summari[sz]e|give me a brief of) '+namedPage+'$');
+const pageBrief=rx('^(?:(?:summari[sz]e|sum up|recap|condense|shorten|give me (?:a (?:quick |short )?(?:brief|summary)|the (?:gist|short version|main points|key points)) of|tl;?dr(?: of| for)?) (?:'+namedPage+'|(?:the |this )(?:article|post|story|web ?page|website|site)))$|^tl;?dr$|^what(?: does (?:this|the) (?:article|page|post|story) say|(?:\'s| is) (?:the gist|the point) of this(?: (?:article|page|post|story))?)$');
 const pagePDF=rx('^(?:save|export|capture) '+namedPage+' (?:as|to) (?:a )?pdf$');
 // "Copy the text from this page into a new Word document", "Save this page as a Word doc",
 // "Make a Word document from this page": the page's own text, word for word, as a .docx.

@@ -8,6 +8,11 @@ const READY=0.9;
 // Music, sound and window controls are done and undone in a moment, and nobody thinks half-way through "mute the sound".
 // The words are ready about this long after the last one, so this is the whole wait.
 const QUICK=0.5;
+// A question answered on the spot changes nothing: if there was more to say, the next sentence simply asks it (CAT-A379).
+const ANSWER=0.6;
+const ANSWERS=new Set(['calculation','weather','news','define','now-playing','timer-list','briefing']),STATUS=new Set(['battery','disk','ip','internet','health','memory','uptime','cpu','screen','computer-name','windows-version']);
+// "Thanks. Now open Spotify": a kind word is often the start of the next request.
+const COURTEOUS=/^(?:thank|thanks|cheers|sorry|great|good|nice|well done|ok|okay|hello|hi|hey)\b/i;
 const CONTROLS=new Set(['mute','unmute','volume-set','volume-up','volume-down','volume-max','brightness-set','brightness-up','brightness-down']);
 const WINDOWS=new Set(['maximize','minimize','restore','focus']);
 // "Turn the volume down" is often on its way to "to thirty percent".
@@ -31,8 +36,11 @@ function readyPause(text,interpret){
   let intent;try{intent=interpret(words);}catch{return null;}
   const type=intent?.type;if(!type||OPEN.has(type))return null;
   if(control(intent,words))return QUICK;
+  if(type==='calculation'&&!intent.result)return null; // "what is 5 plus"
+  if(COURTEOUS.test(words))return READY;
+  if(ANSWERS.has(type)||type==='system'&&STATUS.has(intent.control))return ANSWER;
   // A question for the AI ends when it sounds like one; anything else may be the start of a longer thought.
   if(type==='ai')return /\?$/.test(words)&&words.split(/\s+/).length>=4?READY:null;
   return READY;
 }
-module.exports={readyPause,READY,QUICK};
+module.exports={readyPause,READY,QUICK,ANSWER};
