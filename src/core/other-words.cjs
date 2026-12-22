@@ -34,6 +34,13 @@ const RULES=[
   [/^(?:ping|nudge|poke|buzz|alert) me (.+)$/i,'remind me $1'],
   [/^(?:don'?t let me forget|make sure (?:i |that i )?(?:don'?t forget|remember)|do not let me forget) (to|about) (.+)$/i,'remind me $1 $2'],
   [/^(remind me (?:to|about) .+ in) (five|ten|fifteen|twenty|thirty|forty|\d{1,2})$/i,'$1 $2 minutes'],
+  // A bare number is minutes, as everybody means it. Under five could be hours, so that is still asked.
+  [/^((?:set |start )?(?:a |an |the |my )?timer (?:for|of)) (five|ten|fifteen|twenty|thirty|forty|forty[ -]five|fifty|sixty|[5-9]|[1-9]\d|1\d\d)$/i,'$1 $2 minutes'],
+  [/^remind me in (five|ten|fifteen|twenty|thirty|forty|forty[ -]five|fifty|sixty|[5-9]|[1-9]\d|1\d\d) (to|about) (.+)$/i,'remind me in $1 minutes $2 $3'],
+  [/^(?:wake me(?: up)?|get me up) in (five|ten|fifteen|twenty|thirty|forty|forty[ -]five|fifty|sixty|[5-9]|[1-9]\d|1\d\d)(?: minutes?)?$/i,'set an alarm in $1 minutes'],
+  [/^(add|give it|put) (five|ten|fifteen|twenty|thirty|forty|forty[ -]five|fifty|sixty|[5-9]|[1-9]\d|1\d\d) (?:more )?(?:to|on) (?:the|my) timer$/i,'add $2 minutes to the timer'],
+  [/^close (?:this|that|it)(?: one)?(?: down| now)$|^close this$/i,'close this window'],
+  [/^(?:empty|clear|clean(?: out)?) (?:the |my )?(?:bin|trash|rubbish|garbage|recycling)(?: can)?$/i,'empty the recycle bin'],
   // Things to look at.
   [/^find (?:me )?(?:a |some )?(recipes?|ideas?|tips|instructions|directions) (for|to|on) (.+)$/i,'search for $1 $2 $3'],
   [/^(?:watch|put on|show me) (.+) on youtube$/i,'play $1 on youtube'],

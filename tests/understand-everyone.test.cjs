@@ -106,3 +106,10 @@ test('small slips of the pen around a name',()=>{
   same("Search YouTube and open MrBeast's show",["Search YouTube and OpenMrBeast's show"]);same('Open Spotify and play Coldplay',['Open, Spotify, and play Coldplay.']);
   same('Pause the music',['Host the music.','Ask the music.']);same('Close Chrome and open the calculator',['Close Crone and open the calculator.']);same('Take a screenshot',['Take the screenshot.']);
 });
+test('a bare number is minutes, unless it could be hours',()=>{
+  same('Set a timer for 10 minutes',['set a timer for 10','timer for ten']);
+  same('Remind me in 10 minutes to check the oven',['remind me in 10 to check the oven']);
+  same('Set an alarm in 20 minutes',['wake me in 20']);same('add 5 minutes to the timer',['add 5 to the timer','add 5 more to my timer']);
+  for(const said of ['set a timer for 2','set a timer for ten people','add 5 to 10'])assert.notEqual(interpretRequest(fixMisheard(said),{now}).type,'timer',said);
+  same('close this window',['close this']);same('empty the recycle bin',['empty the bin','clean out the trash']);
+});
