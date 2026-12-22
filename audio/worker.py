@@ -195,7 +195,7 @@ def main():
                 compare_inputs(sd, np)
             return
         from faster_whisper import WhisperModel
-        from window import quick_whisper
+        from window import GaveUp, may_stop, quick_whisper
         WhisperModel = quick_whisper(WhisperModel)
         if args.devices:
             emit("devices", devices=[{"index": i, "name": d["name"], "channels": d["max_input_channels"]} for i, d in enumerate(sd.query_devices()) if d["max_input_channels"] > 0])
@@ -261,13 +261,20 @@ def main():
                                  command_audio=command_audio, foreground_floor=foreground_floor,
                                  hotwords=hints["text"])
 
+        # How long the last full decode took once it had the model, and how often it went back to the recording.
+        # A pause probe holds the model, so probes run only where a decode is quick (about a second).
+        decode_speed = {"last": None, "listens": 0}
         def inference_metadata():
             return {**enhanced.metadata(local_engine.metadata), 'standard_model_loaded':local_engine.model is not None}
-        def recognize(audio, wake_capture=False, language_audio=None,command_audio=None,foreground_floor=0):
+        def recognize(audio, wake_capture=False, language_audio=None,command_audio=None,foreground_floor=0,outdated=None):
             with model_lock:
+                begun = time.perf_counter()
                 engine = enhanced.engine or load_model()
                 try:
-                    return recognize_with(engine, audio, wake_capture, language_audio,command_audio,foreground_floor)
+                    with may_stop(engine, outdated):
+                        result = recognize_with(engine, audio, wake_capture, language_audio,command_audio,foreground_floor)
+                    decode_speed.update(last=time.perf_counter() - begun, listens=getattr(engine, "listens", 0))
+                    return result
                 except Exception as error:
                     if engine is not enhanced.engine or enhanced.engine is None:
                         raise
@@ -292,6 +299,12 @@ def main():
                      nonzero_samples=int(np.count_nonzero(samples)), input=input_info)
             return
         controls, blocks, results = queue.Queue(), queue.Queue(maxsize=18), queue.Queue()
+        def wake_loop():
+            """Something is ready. Without this it would wait for the next block of sound, up to 80 ms."""
+            try:
+                blocks.put_nowait(None)
+            except queue.Full:
+                pass  # blocks are waiting, so the loop is about to run anyway
         inference = queue.Queue(maxsize=1)
         verification = queue.Queue()
         ring = deque(maxlen=50)  # Four seconds of transient context for a noisy wake; never persisted.
@@ -325,6 +338,7 @@ def main():
         last_voice_position = 0
         # Adaptive endpointing state (see endpointing.py).
         understood = (None, "", None)  # generation, the words, and the pause that is enough after them
+        timing = {}  # how the last transcript was made
         early_voice = None  # the speech the early final decode was made for
         endpoint_generation, voice_until, last_seen_voice, capture_pause = None, None, 0, args.endpoint_seconds
         # The pill's "about to act" ring: one event when a pause starts, one if speech resumes. Display only.
@@ -363,9 +377,11 @@ def main():
                         continue
                     if isinstance(packet, dict) and packet.get("type") in ("quit", "capture", "followup", "stop", "cancel", "resume", "pause", "hotwords", "hold", "ready"):
                         controls.put(packet)
+                        wake_loop()
                 except (ValueError, TypeError):
                     pass
             controls.put({"type": "quit"})
+            wake_loop()
         def callback(indata, frames, timing, status):
             nonlocal input_sequence
             packet = (input_sequence, bytes(indata), bool(getattr(status, "input_overflow", False)))
@@ -378,15 +394,7 @@ def main():
                     blocks.put_nowait(packet)
                 except (queue.Empty, queue.Full):
                     pass
-        # How long the last full decode took. A pause probe holds the model, and the final
-        # decode waits for it, so probes run only where a decode is quick (about a second).
-        decode_speed = {"last": None}
-        def timed_recognize(*request):
-            begun = time.perf_counter()
-            result = recognize(*request)
-            decode_speed["last"] = time.perf_counter() - begun
-            return result
-        early_final = EarlyFinal(timed_recognize, lambda rest: has_speech(rest, max(.0006, gate.noise_floor * 1.2)))
+        early_final = EarlyFinal(recognize, lambda rest: has_speech(rest, max(.0006, gate.noise_floor * 1.2)))
         def final_request():
             """Everything the final decode needs, from the audio captured so far."""
             audio = np.frombuffer(b"".join(capture), dtype=np.int16).astype(np.float32)/32768
@@ -400,20 +408,28 @@ def main():
             command_audio=audio[command_offset:] if capture_origin=='wake' else None
             foreground_floor=command_endpoint.gate.foreground_floor if command_endpoint is not None else gate.foreground_floor
             return audio, capture_origin == "wake", language_audio, command_audio, foreground_floor
-        def heard_early(stamp, covered):
+        def heard_early(stamp, covered, run):
             def then(result):
-                live_preview.busy = False
+                live_preview.finish(run)
                 if result is not None and result.status == "ready":
                     live_preview.accept(result.text, stamp, publish_preview, covered)
             return then
         def transcribe(audio, stamp, wake_capture, limited, language_audio=None,command_audio=None,foreground_floor=0):
             try:
-                result = early_final.take(stamp, audio) or timed_recognize(audio, wake_capture, language_audio,command_audio,foreground_floor)
+                begun = time.perf_counter()
+                result = early_final.take(stamp, audio)
+                early = result is not None
+                if not early:
+                    result = recognize(audio, wake_capture, language_audio,command_audio,foreground_floor)
+                # Numbers only, for the timing report: was it ready early, how long the wait and the decode were.
+                timing.update(early=early, wait_ms=round((time.perf_counter() - begun) * 1000), decode_ms=round((decode_speed["last"] or 0) * 1000), listens=decode_speed["listens"])
                 if limited and result.text:
                     result = replace(result, status="unclear")
                 results.put((stamp, result, None))
+                wake_loop()
             except Exception:
                 results.put((stamp, "", "The local speech model could not process this audio. Check Setup Voice and restart voice activation."))
+                wake_loop()
         def inference_loop():
             while True:
                 transcribe(*inference.get())
@@ -424,6 +440,8 @@ def main():
         wake_languages = {"en": ("en",), "el": ("el", "en"), "auto": ("en", "el")}[args.language]
         def verify_wake(audio, stamp, audio_start):
             try:
+                # Once something else started (the shortcut, a newer check), nobody reads this answer.
+                outdated = lambda: stamp != generation
                 with model_lock:
                     engine = enhanced.engine or load_model()
                     def verify_language(selected, language):
@@ -435,6 +453,7 @@ def main():
                         offsets=[max(0,len(audio)-48000)]
                         if offsets[0]:offsets.append(0)
                         for offset in offsets:
+                            if outdated():raise GaveUp
                             region=audio[offset:]
                             segments, _ = selected.transcribe(region, language=language, beam_size=3, temperature=0,
                                 condition_on_previous_text=False, hotwords="Talby",max_new_tokens=48,vad_filter=True, word_timestamps=True)
@@ -472,7 +491,8 @@ def main():
                             retry=retry or incomplete
                         return None,0,retry
                     try:
-                        boundary,foreground_floor,incomplete = verify_with(engine)
+                        with may_stop(engine, outdated):
+                            boundary,foreground_floor,incomplete = verify_with(engine)
                     except Exception as error:
                         if engine is not enhanced.engine or enhanced.engine is None:
                             raise
@@ -481,7 +501,7 @@ def main():
                         boundary,foreground_floor,incomplete = verify_with(load_model())
                 verification.put((stamp, None if boundary is None else audio_start + round(boundary * 16000),
                                   audio_start, audio_start + len(audio), foreground_floor, incomplete))
-            except Exception:
+            except (Exception, GaveUp):
                 verification.put((stamp, None, audio_start, audio_start + len(audio), 0, False))
         def command_onset(boundary, now, confirmed_at=None, foreground_floor=None):
             nonlocal command_endpoint, command_boundary, voiced, last_voice, started, wake_confirmed_at, activation_floor,verified_wake_boundary
@@ -730,7 +750,7 @@ def main():
                         mode = "wake"
                     elif result.status == "ready":
                         pending_background=None
-                        emit("transcript", id=f"{session_id}:{generation}", **result.packet())
+                        emit("transcript", id=f"{session_id}:{generation}", timing=dict(timing), **result.packet())
                         mode = "paused"
                     elif result.status == "unclear" and (result.review_reason!='background-speech' or not recover_empty):
                         pending_background=None
@@ -761,7 +781,10 @@ def main():
                         capture = []
                     detector.reset(now)
                 try:
-                    sequence, raw, overflow = blocks.get(timeout=.1)
+                    block = blocks.get(timeout=.1)
+                    if block is None:
+                        continue
+                    sequence, raw, overflow = block
                     last_block = now
                     stalled_reopens = 0
                 except queue.Empty:
@@ -851,18 +874,24 @@ def main():
                             # A new capture never inherits the previous one's words.
                             endpoint_generation, voice_until, last_seen_voice = generation, None, 0
                             live_preview.reset(generation)
+                            live_preview.give_up()
+                            early_final.cancel()
                         # Right after the speaker pauses, decode at once so the pause decision has fresh words.
                         _, covered = live_preview.heard
                         paused = now - last_voice >= 0.2 and voice_until is not None and (covered is None or covered + 0.25 < voice_until)
                         quick = decode_speed["last"] <= 1.2 if decode_speed["last"] is not None else live_preview.enabled
                         # Silence holds no new words, so nothing is decoded then: the model stays free for the final decode.
-                        speaking = now - last_voice < 0.2
-                        if not speaking and quick and args.live_preview != "off" and last_seen_voice >= 1600 and early_voice != (generation, last_seen_voice) and not live_preview.busy:
+                        quiet = now - last_voice
+                        if quiet >= 0.2 and args.live_preview != "off" and last_seen_voice >= 1600 and early_voice != (generation, last_seen_voice):
                             # The person went quiet: decode for real now, so the words are ready when the pause ends.
+                            # Live words still being worked out are older than that and give up.
                             early_voice = (generation, last_seen_voice)
-                            live_preview.busy, live_preview.last_at = True, time.monotonic()
-                            early_final.start(generation, *final_request(), then=heard_early(generation, captured_seconds))
-                        elif (speaking or paused) and live_preview.due(captured_seconds, generation, force=paused, probe=args.live_preview != "off" and quick):
+                            early_final.start(generation, *final_request(), then=heard_early(generation, captured_seconds, live_preview.take_over()))
+                        elif quiet < 0.2 and early_voice is not None and early_voice[0] == generation and last_seen_voice - early_voice[1] >= 1600:
+                            # They went on: the words so far are not the request. Free the model for live words.
+                            early_final.cancel()
+                        # A preview begun in the silence after the last word would only hold up the real decode.
+                        if (quiet < 0.1 or paused) and live_preview.due(captured_seconds, generation, force=paused, probe=args.live_preview != "off" and quick):
                             preview_audio = np.frombuffer(b"".join(capture[-int(12/.08)-2:]), dtype=np.int16).astype(np.float32)/32768
                             live_preview.start(preview_engine, preview_audio, model_lock, generation, publish_preview, args.language, capture_origin == "wake", covered=captured_seconds)
                     if command_endpoint is not None:
@@ -909,6 +938,12 @@ def main():
                         else:
                             mode = "processing"
                             inference_end = pcm_position
+                            # These words are a request already: looking for "Hey Talby" in them again would only
+                            # keep the model from the next one.
+                            live_preview.give_up()
+                            wake_probe.mark(speech_clock, last_voice_position)
+                            wake_probe.clear_foreground()
+                            speech_run = 0
                             recover_empty = capture_origin == "wake" and not finish_requested
                             emit("processing", id=f"{session_id}:{generation}", audio_seconds=round(sum(len(x) for x in capture)/32000, 3), duration_limit=duration_limit)
                             replays.append((f"{session_id}:{generation}", b"".join(capture)[-30 * 32000:]))
@@ -941,7 +976,7 @@ def main():
                     wake_probe.mark(speech_clock,last_voice_position)
                     candidate = np.frombuffer(b"".join(capture), dtype=np.int16).astype(np.float32)/32768
                     threading.Thread(target=verify_wake, args=(candidate, generation, pcm_position - len(candidate)), daemon=True).start()
-                elif mode not in ("candidate", "capture", "processing") and not verify_pending and wake_probe.due(speech_clock,speech_run,recent_speech,last_voice_position):
+                elif not args.no_wake and mode not in ("candidate", "capture", "processing") and not verify_pending and wake_probe.due(speech_clock,speech_run,recent_speech,last_voice_position):
                     verify_pending = True
                     buffered = np.frombuffer(b"".join(ring), dtype=np.int16).astype(np.float32)/32768
                     verify_buffer.clear()

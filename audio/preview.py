@@ -9,7 +9,8 @@ On a processor the previews run only while they are cheap: the cost of the last 
 measured, and a PC that falls behind goes back to deciding at the end of the sentence.
 
 A preview never waits for the speech model. If the final decode or a wake check
-holds the model, the preview is skipped, so it cannot delay a result.
+holds the model, the preview is skipped, so it cannot delay a result. One that is
+already running gives up as soon as the person stops talking.
 """
 import re
 import threading
@@ -19,6 +20,7 @@ import numpy as np
 
 from activation import strip_wake_phrase
 from stabilize import Stabilizer
+from window import GaveUp, may_stop
 
 INTERVAL = 0.9        # seconds between previews
 MIN_AUDIO = 0.6       # do not decode less than this much captured audio
@@ -86,6 +88,7 @@ class LivePreview:
         self.enabled = bool(enabled)
         self.clock = clock
         self.busy = False
+        self.run = None    # the decode in progress; only that one may say it is finished
         self.cost = None  # seconds one preview takes on this PC
         self.last_at = float("-inf")
         self.last_text = ("", 0)
@@ -135,16 +138,29 @@ class LivePreview:
             self.reset(generation)
         return force or self.clock() - self.last_at >= self.interval(audio_seconds)
 
-    def decode(self, engine, audio, lock, language="auto", wake_capture=False):
+    def take_over(self):
+        """Something more important needs the model: the running preview gives up. Returns a token for finish()."""
+        self.busy, self.run, self.last_at = True, object(), self.clock()
+        return self.run
+
+    def give_up(self):
+        self.finish(self.run)
+
+    def finish(self, run):
+        if run is self.run:
+            self.busy, self.run = False, None
+
+    def decode(self, engine, audio, lock, language="auto", wake_capture=False, outdated=None):
         """Return preview text, or None when the model is busy or the decode fails."""
         if not lock.acquire(blocking=False):
             return None
         begun = time.perf_counter()
         try:
-            segments, _ = engine.transcribe(audio[-int(MAX_AUDIO * 16000):], **preview_options(language))
-            text = " ".join(getattr(segment, "text", "") for segment in segments)
+            with may_stop(engine, outdated):
+                segments, _ = engine.transcribe(audio[-int(MAX_AUDIO * 16000):], **preview_options(language))
+                text = " ".join(getattr(segment, "text", "") for segment in segments)
             self.cost = time.perf_counter() - begun
-        except Exception:
+        except (Exception, GaveUp):
             return None
         finally:
             lock.release()
@@ -152,18 +168,17 @@ class LivePreview:
 
     def start(self, engine_getter, audio, lock, generation, publish, language="auto", wake_capture=False, covered=None):
         """Decode on a background thread; publish(text, generation) only for new, non-empty text."""
-        self.busy = True
-        self.last_at = self.clock()
+        run = self.take_over()
 
         def work():
             try:
                 engine = engine_getter()
                 if engine is None:
                     return
-                text = self.decode(engine, audio, lock, language, wake_capture)
+                text = self.decode(engine, audio, lock, language, wake_capture, outdated=lambda: self.run is not run)
                 self.accept(text, generation, publish, covered, windowed=len(audio) > MAX_AUDIO * 16000)
             finally:
-                self.busy = False
+                self.finish(run)
 
         thread = threading.Thread(target=work, daemon=True)
         thread.start()

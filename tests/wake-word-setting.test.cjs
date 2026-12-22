@@ -21,4 +21,7 @@ test('the worker gates wake detection on --no-wake and keeps requested captures'
   // The detector hears the noise-cleaned copy of each block (wake_block); transcription keeps raw audio.
   assert.match(worker,/if not args\.no_wake and detector\.process\(wake_block, spoken > 0, now\)/);
   assert.equal((worker.match(/detector\.process\(wake_block, spoken > 0, now\)/g)||[]).length,1,'the live loop has one wake entry point');
+  // The second way in: speech in the room is checked for the phrase. With the wake word off nothing said nearby may reach the speech model.
+  assert.match(worker,/elif not args\.no_wake and mode not in \("candidate", "capture", "processing"\) and not verify_pending and wake_probe\.due/);
+  assert.equal((worker.match(/wake_probe\.due\(/g)||[]).length,1);
 });

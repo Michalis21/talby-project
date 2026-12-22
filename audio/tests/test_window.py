@@ -2,7 +2,7 @@ from types import SimpleNamespace as NS
 
 import numpy as np
 
-from window import MARGIN, quick_whisper, suspicious, window_seconds
+from window import GaveUp, MARGIN, may_stop, quick_whisper, suspicious, window_seconds
 
 
 def seg(text, logprob=-.2, ratio=1.0):
@@ -97,3 +97,38 @@ def test_the_silence_after_the_last_word_is_not_listened_to_twice():
 
 def test_words_that_may_still_follow_are_always_heard():
     assert timed(2.0) == ("Open Notepad and Chrome.", [700, 700])
+
+
+def test_a_decode_stops_at_its_next_step_once_nobody_needs_it():
+    import pytest
+
+    class Steps(Fake):
+        wrote = 0
+
+        def generate_with_fallback(self):
+            self.wrote += 1
+
+        def transcribe(self, audio, **options):
+            def lazily():
+                self.encode(np.zeros((80, 3000), np.float32))
+                self.generate_with_fallback()
+                yield seg("Open Notepad.")
+            return lazily(), NS(duration_after_vad=1)
+    model, checks = quick_whisper(Steps)([]), []
+
+    def after_listening():
+        checks.append(1)
+        return len(checks) > 1
+    with may_stop(model, after_listening), pytest.raises(GaveUp):
+        model.transcribe(np.zeros(16000, np.float32), language="en")
+    assert len(model.frames) == 1 and model.wrote == 0, "it listened but did not write"
+    # The next decode is not affected.
+    segments, _ = model.transcribe(np.zeros(16000, np.float32), language="en")
+    assert next(segments).text == "Open Notepad." and model.listens == 1
+
+
+def test_giving_up_is_not_an_engine_error():
+    # Error handlers switch to another engine or language; giving up must pass straight through them.
+    assert not issubclass(GaveUp, Exception)
+    with may_stop(object(), lambda: True):
+        pass  # an engine that cannot stop early simply finishes

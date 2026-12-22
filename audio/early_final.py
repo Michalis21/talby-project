@@ -3,7 +3,8 @@
 A request ends when the person has been quiet for a while (0.6 to 1.4 seconds). Decoding used to start only
 after that wait. Here the final decode, the same one with the same settings, starts as soon as the person goes
 quiet. If they really were finished, its result is used and the words are there the moment the pause ends. If
-they go on, it is thrown away and the complete recording is decoded as always.
+they go on, it is thrown away and the complete recording is decoded as always. A decode that has become useless
+gives up at its next step instead of keeping the model from the one that counts.
 
 Quiet words count too: the result is used only when a separate, more sensitive speech check finds nothing at all
 in the audio recorded after it was taken. A whispered "no" at the end is never skipped.
@@ -11,6 +12,8 @@ in the audio recorded after it was taken. A whispered "no" at the end is never s
 import threading
 
 import numpy as np
+
+from window import GaveUp
 
 FRAME = 320          # 20 ms at 16 kHz
 VOICED_FRAMES = 2    # this many speech-like frames in the rest means: listen to everything again
@@ -37,19 +40,22 @@ class EarlyFinal:
         self.length = 0
         self.result = None
         self.done = threading.Event()
+        self.unwanted = threading.Event()
 
     def start(self, generation, audio, *rest, then=None):
         """Decode on a background thread; then(result or None) runs when it is finished."""
         self.generation, self.length, self.result = generation, len(audio), None
+        self.cancel()
         done = self.done = threading.Event()
+        unwanted = self.unwanted = threading.Event()
 
         def work():
             result = None
             try:
-                result = self.recognize(audio, *rest)
+                result = self.recognize(audio, *rest, outdated=unwanted.is_set)
                 if self.done is done:
                     self.result = result
-            except Exception:
+            except (Exception, GaveUp):
                 pass  # the normal decode reports the problem
             finally:
                 done.set()
@@ -59,9 +65,14 @@ class EarlyFinal:
         thread.start()
         return thread
 
+    def cancel(self):
+        """The person went on speaking, or a newer decode covers more: stop working on this one."""
+        self.unwanted.set()
+
     def take(self, generation, audio):
         """The finished result for this capture, or None when the whole recording must be decoded."""
         if self.generation != generation or len(audio) < self.length or self.speech(audio[self.length:]):
+            self.cancel()
             return None
         done = self.done
         done.wait(20)
