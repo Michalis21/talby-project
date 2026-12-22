@@ -1,4 +1,5 @@
 'use strict';
+const {rx}=require('./rx.cjs');
 const {dateFormat,numberFormat}=require('./intl-cache.cjs');
 // Deterministic everyday answers that never need a language model: percentages,
 // unit conversions, date arithmetic, world clock and random choices. Each returns
@@ -18,7 +19,7 @@ function fmt(n,greek,max=4){
 // Find a folded token in the original text so replies keep the user's spelling and accents.
 function asWritten(original,token){
   const pattern=[...token].map(c=>/\s/.test(c)?'\\s+':c.replace(/[.*+?^${}()|[\]\\/]/g,'\\$&')+'\\p{M}*').join('');
-  const m=original.normalize('NFD').match(new RegExp('(?<![\\p{L}\\p{N}])'+pattern+'(?![\\p{L}])','iu'));
+  const m=original.normalize('NFD').match(rx('(?<![\\p{L}\\p{N}])'+pattern+'(?![\\p{L}])','iu'));
   return m?m[0].normalize('NFC'):token;
 }
 let ORIGINAL='';
@@ -28,16 +29,16 @@ const NUMBER='(-?\\d+(?:[.,]\\d+)?)';
 // ---- Percentages ----------------------------------------------------------
 function percentages(s,greek){
   let m;
-  if((m=s.match(new RegExp(`^(?:what(?: is|'s)|whats|how much is|calculate|ποσο (?:ειναι|κανει) (?:το )?)?\\s*${NUMBER}\\s?%\\s(?:of|του|απο)\\s${NUMBER}$`)))){
+  if((m=s.match(rx(`^(?:what(?: is|'s)|whats|how much is|calculate|ποσο (?:ειναι|κανει) (?:το )?)?\\s*${NUMBER}\\s?%\\s(?:of|του|απο)\\s${NUMBER}$`)))){
     const v=num(m[1])/100*num(m[2]);return answer(`${fmt(num(m[1]),greek)}% ${greek?'του':'of'} ${fmt(num(m[2]),greek)} ${greek?'είναι':'is'} ${fmt(v,greek)}.`);
   }
-  if((m=s.match(new RegExp(`^(?:what(?: is|'s) )?(?:the )?percent(?:age)? (increase|decrease|change|difference) (?:from|between) ${NUMBER} (?:to|and) ${NUMBER}$`)))||
-     (m=s.match(new RegExp(`^(?:ποση ειναι η |ποια ειναι η )?ποσοστιαια (αυξηση|μειωση|μεταβολη|διαφορα) (?:απο|μεταξυ) (?:το )?${NUMBER} (?:σε|στο|και) (?:το )?${NUMBER}$`)))){
+  if((m=s.match(rx(`^(?:what(?: is|'s) )?(?:the )?percent(?:age)? (increase|decrease|change|difference) (?:from|between) ${NUMBER} (?:to|and) ${NUMBER}$`)))||
+     (m=s.match(rx(`^(?:ποση ειναι η |ποια ειναι η )?ποσοστιαια (αυξηση|μειωση|μεταβολη|διαφορα) (?:απο|μεταξυ) (?:το )?${NUMBER} (?:σε|στο|και) (?:το )?${NUMBER}$`)))){
     const a=num(m[2]),b=num(m[3]);if(a===0)return answer(greek?'Η ποσοστιαία μεταβολή από το μηδέν δεν ορίζεται.':'A percentage change from zero is undefined.');
     const p=(b-a)/Math.abs(a)*100;
     return answer(greek?`Από ${fmt(a,true)} σε ${fmt(b,true)}: ${p>=0?'αύξηση':'μείωση'} ${fmt(Math.abs(p),true,2)}%.`:`From ${fmt(a)} to ${fmt(b)} is a ${fmt(Math.abs(p),false,2)}% ${p>=0?'increase':'decrease'}.`);
   }
-  if((m=s.match(new RegExp(`^${NUMBER} is what percent(?:age)? of ${NUMBER}$`)))||(m=s.match(new RegExp(`^what percent(?:age)? (?:of ${NUMBER} is ${NUMBER})$`)))){
+  if((m=s.match(rx(`^${NUMBER} is what percent(?:age)? of ${NUMBER}$`)))||(m=s.match(rx(`^what percent(?:age)? (?:of ${NUMBER} is ${NUMBER})$`)))){
     let part=num(m[1]),whole=num(m[2]);if(/^what/.test(s))[part,whole]=[whole,part];
     if(whole===0)return answer('A percentage of zero is undefined.');
     return answer(`${fmt(part)} is ${fmt(part/whole*100,false,2)}% of ${fmt(whole)}.`);
@@ -51,11 +52,11 @@ function toRoman(n){let out='';for(const [v,r] of ROMAN)while(n>=v){out+=r;n-=v;
 function fromRoman(t){const v={I:1,V:5,X:10,L:50,C:100,D:500,M:1000};let n=0;for(let i=0;i<t.length;i++){const a=v[t[i]],b=v[t[i+1]]||0;n+=a<b?-a:a;}return toRoman(n)===t?n:null;}
 function maths(s){
   let m;const N='(\\d+(?:[.,]\\d+)?)',P=`${N} ?(?:%|percent|per cent)`;
-  if((m=s.match(new RegExp(`^(?:what(?:'s| is) |calculate )?${P} off (?:of )?(?:[$€£] ?)?${N}$|^(?:what(?:'s| is) |calculate )?(?:[$€£] ?)?${N} (?:minus|less|with) ${P}(?: off| discount)?$`)))){
+  if((m=s.match(rx(`^(?:what(?:'s| is) |calculate )?${P} off (?:of )?(?:[$€£] ?)?${N}$|^(?:what(?:'s| is) |calculate )?(?:[$€£] ?)?${N} (?:minus|less|with) ${P}(?: off| discount)?$`)))){
     const p=num(m[1]??m[4]),v=num(m[2]??m[3]);if(p>100)return null;const cut=v*p/100;return answer(`${fmt(p)}% off ${money(v)} is ${money(v-cut)} (you save ${money(cut)}).`);}
-  if((m=s.match(new RegExp(`^(?:what(?:'s| is) |calculate )?(?:[$€£] ?)?${N} (?:plus|\\+|with|and) ${P}(?: (?:vat|tax|on top))?$|^(?:add )?${P} (?:vat |tax )?(?:to|on) (?:[$€£] ?)?${N}$`)))){
+  if((m=s.match(rx(`^(?:what(?:'s| is) |calculate )?(?:[$€£] ?)?${N} (?:plus|\\+|with|and) ${P}(?: (?:vat|tax|on top))?$|^(?:add )?${P} (?:vat |tax )?(?:to|on) (?:[$€£] ?)?${N}$`)))){
     const v=num(m[1]??m[4]),p=num(m[2]??m[3]),add=v*p/100;return answer(`${money(v)} plus ${fmt(p)}% is ${money(v+add)} (${money(add)} added).`);}
-  if((m=s.match(new RegExp(`^what (?:percent(?:age)?|%) (?:is|of) ${N} (?:is |of |out of )?${N}$|^${N} out of ${N} (?:as a |in )?(?:percent(?:age)?|%)$`)))){
+  if((m=s.match(rx(`^what (?:percent(?:age)?|%) (?:is|of) ${N} (?:is |of |out of )?${N}$|^${N} out of ${N} (?:as a |in )?(?:percent(?:age)?|%)$`)))){
     let part=num(m[1]??m[3]),whole=num(m[2]??m[4]);if(/^what (?:percent(?:age)?|%) of/.test(s))[part,whole]=[whole,part];if(whole===0)return answer('A percentage of zero is undefined.');
     return answer(`${fmt(part)} is ${fmt(part/whole*100,false,2)}% of ${fmt(whole)}.`);}
   if((m=s.match(/^(?:what(?:'s| is) |convert )?(\d{1,9}) ?\/ ?(\d{1,9}) (?:as an? |in |to )?(percent(?:age)?|%|decimal)$/))){
@@ -120,7 +121,7 @@ const TEMPS={celsius:'C',c:'C','°c':'C','degrees celsius':'C','βαθμους �
 const unitAlternation=Object.keys({...UNITS,...TEMPS}).sort((a,b)=>b.length-a.length).map(u=>u.replace(/[.*+?^${}()|[\]\\/]/g,'\\$&')).join('|');
 // "square root of 144", "τετραγωνικη ριζα του 2": exact for perfect squares, otherwise rounded.
 function roots(s,greek){
-  const m=s.match(new RegExp(`^(?:what(?: is|'s) )?(?:the )?(square|cube) root of ${NUMBER}$|^(?:ποια ειναι η |ποση ειναι η )?(τετραγωνικη|κυβικη) ριζα (?:του |απο )?${NUMBER}$`));
+  const m=s.match(rx(`^(?:what(?: is|'s) )?(?:the )?(square|cube) root of ${NUMBER}$|^(?:ποια ειναι η |ποση ειναι η )?(τετραγωνικη|κυβικη) ριζα (?:του |απο )?${NUMBER}$`));
   if(!m)return null;
   const cube=m[1]==='cube'||m[3]==='κυβικη',value=num(m[2]??m[4]);
   if(!cube&&value<0)return answer(greek?'Οι αρνητικοί αριθμοί δεν έχουν πραγματική τετραγωνική ρίζα.':'Negative numbers have no real square root.');
@@ -130,14 +131,14 @@ function roots(s,greek){
 function units(s,greek){
   // "how many ounces in a pound" = "how many ounces in 1 pound".
   s=s.replace(/^(how many .{1,30}? (?:are )?(?:in|per)) (?:an?|one) /,'$1 1 ');
-  const re=new RegExp(`^(?:convert |how (?:many|much) (?:is )?|what(?: is|'s) |μετατρεψε |ποσα? (?:ειναι )?|ποσο (?:ειναι )?)?${NUMBER} ?(?:degrees )?(${unitAlternation}) (?:to|in|into|σε|στα|στους|ειναι σε) (?:degrees )?(${unitAlternation})$`);
+  const re=rx(`^(?:convert |how (?:many|much) (?:is )?|what(?: is|'s) |μετατρεψε |ποσα? (?:ειναι )?|ποσο (?:ειναι )?)?${NUMBER} ?(?:degrees )?(${unitAlternation}) (?:to|in|into|σε|στα|στους|ειναι σε) (?:degrees )?(${unitAlternation})$`);
   // "5 feet 10 in cm", "5'10 in cm", "5 ft 10 in to cm": feet and inches together.
-  const fi=s.match(new RegExp(`^(?:convert |what(?: is|'s) |how (?:tall|much) is )?(\\d{1,2})(?: ?(?:feet|foot|ft)|')(?: (?:and )?)?(\\d{1,2}(?:[.,]\\d+)?)(?: ?(?:inches|inch|in|"))? (?:to|in|into) (${unitAlternation})$`));
+  const fi=s.match(rx(`^(?:convert |what(?: is|'s) |how (?:tall|much) is )?(\\d{1,2})(?: ?(?:feet|foot|ft)|')(?: (?:and )?)?(\\d{1,2}(?:[.,]\\d+)?)(?: ?(?:inches|inch|in|"))? (?:to|in|into) (${unitAlternation})$`));
   if(fi&&UNITS[fi[3]]?.dim==='length'){const meters=+fi[1]*0.3048+num(fi[2])*0.0254,b=UNITS[fi[3]];return answer(`${fi[1]} ft ${fmt(num(fi[2]))} in = ${fmt(meters/b.factor)} ${asWritten(ORIGINAL,fi[3])}`);}
   s=s.replace(/^how (?:tall|long|far|heavy|big) is /,'what is ');
   let m=s.match(re);
   // "how many centimeters are in 12 inches"
-  if(!m){const r=s.match(new RegExp(`^how many (${unitAlternation}) (?:are )?(?:in|is) ${NUMBER} ?(${unitAlternation})$`));if(r)m=[r[0],r[2],r[3],r[1]];}
+  if(!m){const r=s.match(rx(`^how many (${unitAlternation}) (?:are )?(?:in|is) ${NUMBER} ?(${unitAlternation})$`));if(r)m=[r[0],r[2],r[3],r[1]];}
   if(!m)return null;
   const value=num(m[1]),from=m[2],to=m[3];
   if(TEMPS[from]&&TEMPS[to]){
@@ -270,15 +271,15 @@ function everyday(s){
   let m;
   if((m=s.match(/^(?:how (?:do (?:you|i)|to|does one) spell|spell(?: out)?|what(?:'s| is) the spelling (?:of|for)|can you spell) ([a-z][a-z' -]{0,39}?)(?: for me)?$/))){
     const words=m[1].trim().split(/\s+/);if(words.length>4)return null;
-    return answer(words.map(w=>w.replace(/'/g,'').toUpperCase().split('').join('-')).join('  ·  ')+` (${(String(ORIGINAL).match(new RegExp(m[1].trim().replace(/[^a-z' -]/g,''),'i'))||[m[1].trim()])[0]}).`);
+    return answer(words.map(w=>w.replace(/'/g,'').toUpperCase().split('').join('-')).join('  ·  ')+` (${(String(ORIGINAL).match(rx(m[1].trim().replace(/[^a-z' -]/g,''),'i'))||[m[1].trim()])[0]}).`);
   }
-  if((m=s.match(new RegExp(`^(?:what(?:'s| is| would be| should i) |calculate |work out |how much (?:is|should i) )?(?:(?:the|a|my) )?(?:${N} ?% )?tip(?: should i (?:leave|give))? (?:on|for) (?:a |an |my )?${CUR}${N}${MONEY_WORDS}(?: bill| meal| check| tab)?(?: (?:at|with) ${N} ?%)?$`)))||
-     (m=s.match(new RegExp(`^(?:what(?:'s| is) (?:a )?|calculate (?:a )?)?${N} ?% tip (?:on|for) (?:a |an |my )?${CUR}${N}${MONEY_WORDS}(?: bill| meal| check| tab)?()$`)))){
+  if((m=s.match(rx(`^(?:what(?:'s| is| would be| should i) |calculate |work out |how much (?:is|should i) )?(?:(?:the|a|my) )?(?:${N} ?% )?tip(?: should i (?:leave|give))? (?:on|for) (?:a |an |my )?${CUR}${N}${MONEY_WORDS}(?: bill| meal| check| tab)?(?: (?:at|with) ${N} ?%)?$`)))||
+     (m=s.match(rx(`^(?:what(?:'s| is) (?:a )?|calculate (?:a )?)?${N} ?% tip (?:on|for) (?:a |an |my )?${CUR}${N}${MONEY_WORDS}(?: bill| meal| check| tab)?()$`)))){
     const pct=m[1]??m[3],bill=num(m[2]);if(!(bill>0)||bill>1e7)return null;
     if(pct!=null){const p=num(pct);if(!(p>=0&&p<=100))return null;const t=bill*p/100;return answer(`${/^(?:8|11(?!\d)|18(?!\d))/.test(fmt(p,false))?'An':'A'} ${fmt(p,false)}% tip on ${money(bill)} is ${money(t)}, so ${money(bill+t)} in total.`);}
     return answer(`Tip on ${money(bill)}: 15% is ${money(bill*.15)} (${money(bill*1.15)} total), 18% is ${money(bill*.18)} (${money(bill*1.18)}), 20% is ${money(bill*.2)} (${money(bill*1.2)}).`);
   }
-  if((m=s.match(new RegExp(`^(?:split|divide) (?:a |the |my )?(?:bill (?:of )?)?${CUR}${N}${MONEY_WORDS}(?: bill)? (?:(?:between|among|amongst|by|with|for|into) )?(\\d{1,3}|two|three|four|five|six|seven|eight|nine|ten)(?: (?:people|persons|ways|friends|of us|guests))?$`)))){
+  if((m=s.match(rx(`^(?:split|divide) (?:a |the |my )?(?:bill (?:of )?)?${CUR}${N}${MONEY_WORDS}(?: bill)? (?:(?:between|among|amongst|by|with|for|into) )?(\\d{1,3}|two|three|four|five|six|seven|eight|nine|ten)(?: (?:people|persons|ways|friends|of us|guests))?$`)))){
     const WORDS={two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10};const total=num(m[1]),n=WORDS[m[2]]||+m[2];
     if(!(total>0)||!(n>=2&&n<=100))return null;const each=Math.ceil(total/n*100)/100;
     return answer(`${money(total)} split ${n} ways is ${money(each)} each.`+(Math.abs(each*n-total)>0.001?` (Rounded up, that covers ${money(each*n)}.)`:''));

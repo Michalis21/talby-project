@@ -1,4 +1,5 @@
 'use strict';
+const {rx}=require('./rx.cjs');
 // Text from the screen or from screenshots, read on this PC by the OCR engine built
 // into Windows (Windows.Media.Ocr). Nothing is uploaded, no AI model is needed, and a
 // capture made only for reading is deleted as soon as its text is out. Three asks:
@@ -20,21 +21,21 @@ function parseScreenTextCommand(s){
   const copy=/^(?:copy|grab|αντεγραψε)\b/.test(s);
   let m;
   // Search: "find the screenshot with the invoice number", "search my screenshots for Talby".
-  if((m=s.match(new RegExp(`^(?:find|search for|look for|where is|show me) (?:the |my |a |that )?${SHOT}s? (?:with|containing|that (?:says|shows|has|mentions)|which (?:says|shows|has)|about|of|showing|mentioning) (?:the )?(?:text |word |words )?(.+)$`)))
-    ||(m=s.match(new RegExp(`^(?:search|look through|go through) (?:my |the )?${SHOT}s? (?:for|to find) (?:the )?(?:text |word |words )?(.+)$`)))
-    ||(m=s.match(new RegExp(`^(?:βρες|ψαξε) (?:το |τα |μου )?${SHOT}s? (?:με|που (?:λεει|γραφει|δειχνει|εχει)) (?:το |τη |την |τα )?(.+)$`)))){
+  if((m=s.match(rx(`^(?:find|search for|look for|where is|show me) (?:the |my |a |that )?${SHOT}s? (?:with|containing|that (?:says|shows|has|mentions)|which (?:says|shows|has)|about|of|showing|mentioning) (?:the )?(?:text |word |words )?(.+)$`)))
+    ||(m=s.match(rx(`^(?:search|look through|go through) (?:my |the )?${SHOT}s? (?:for|to find) (?:the )?(?:text |word |words )?(.+)$`)))
+    ||(m=s.match(rx(`^(?:βρες|ψαξε) (?:το |τα |μου )?${SHOT}s? (?:με|που (?:λεει|γραφει|δειχνει|εχει)) (?:το |τη |την |τα )?(.+)$`)))){
     const query=m[1].replace(/^["“'‘]|["”'’]$/g,'').replace(/\s+(?:in it|on it)$/,'').trim();
     if(!query||query.length>80)return {type:'clarify',message:'Say a word or two the screenshot shows, for example “Find the screenshot that says invoice”.'};
     return {type:'screen-text',source:'screenshots',query};
   }
   const READ='(?:read|extract|get|pull|grab|copy|show me|what is|whats|what does|ocr|transcribe|διαβασε|αντεγραψε|βγαλε)';
   // The newest screenshot: "read the text in this screenshot", "copy the text from my last screenshot".
-  if(new RegExp(`^${READ}(?: (?:out|me|all))? (?:the |all the )?(?:text|words|writing) (?:in|from|on|of) (?:this|the|my|that)(?: last| latest| newest| most recent)? ${SHOT}$`).test(s)
-    ||new RegExp(`^(?:ocr|transcribe) (?:this|the|my|that)(?: last| latest)? ${SHOT}$|^what does (?:this|the|my|that)(?: last| latest)? ${SHOT} say$`).test(s)
-    ||new RegExp(`^(?:διαβασε|αντεγραψε|βγαλε) (?:το )?κειμενο (?:απο |του |στο )(?:το )?(?:τελευταιο )?${SHOT}$`).test(s))
+  if(rx(`^${READ}(?: (?:out|me|all))? (?:the |all the )?(?:text|words|writing) (?:in|from|on|of) (?:this|the|my|that)(?: last| latest| newest| most recent)? ${SHOT}$`).test(s)
+    ||rx(`^(?:ocr|transcribe) (?:this|the|my|that)(?: last| latest)? ${SHOT}$|^what does (?:this|the|my|that)(?: last| latest)? ${SHOT} say$`).test(s)
+    ||rx(`^(?:διαβασε|αντεγραψε|βγαλε) (?:το )?κειμενο (?:απο |του |στο )(?:το )?(?:τελευταιο )?${SHOT}$`).test(s))
     return {type:'screen-text',source:'screenshot',...(copy?{copy:true}:{})};
   // The screen right now: "read the text on my screen", "what does my screen say".
-  if(new RegExp(`^${READ}(?: (?:out|me|all))? (?:the |all the )?(?:text|words|writing) (?:on|from|off) (?:my |the |this )?(?:screen|display)(?: right now| now)?$`).test(s)
+  if(rx(`^${READ}(?: (?:out|me|all))? (?:the |all the )?(?:text|words|writing) (?:on|from|off) (?:my |the |this )?(?:screen|display)(?: right now| now)?$`).test(s)
     ||/^what does (?:my |the )?screen say$|^read (?:my |the )?screen(?: to me)?$/.test(s)
     ||/^(?:διαβασε|αντεγραψε|βγαλε) (?:το )?κειμενο (?:απο |της |στην )(?:την )?οθονη(?:ς)?$/.test(s))
     return {type:'screen-text',source:'screen',...(copy?{copy:true}:{})};

@@ -142,13 +142,15 @@ function routineFindings(runs,now){
 function gb(bytes){const g=bytes/1e9;return g>=10?Math.round(g)+' GB':g>=1?g.toFixed(1)+' GB':Math.max(1,Math.round(bytes/1e6))+' MB';}
 
 // What the person sees. Dismissed finding ids are left out.
-function report(findings,{level=DEFAULT_LEVEL,dismissed=[],calendarConnected=false,brief=false}={}){
+function report(findings,{level=DEFAULT_LEVEL,dismissed=[],calendarConnected=false,calendarRead=true,looked={disk:true,downloads:true},brief=false}={}){
   level=normalizeLevel(level);
   if(level==='off')return {text:'Tolby is off, so it isn’t looking at anything. Say “Turn on Tolby” to let it notice things you might miss. It only reads what Talby already keeps on this PC.',steps:[],shown:[]};
   const hidden=new Set(dismissed),shown=findings.filter(f=>!hidden.has(f.id)).slice(0,brief?3:6);
   if(!shown.length){
     if(brief)return {text:'',steps:[],shown:[]};
-    return {text:'Nothing slipped through. Your tasks, reminders'+(calendarConnected?', calendar':'')+', disk and Downloads look fine.'+(calendarConnected?'':' Connect your calendar link and Tolby can also catch clashes and meetings with no reminder.'),steps:[],shown:[]};
+    // Only what was really looked at is called fine.
+    const fine=['tasks','reminders',calendarConnected&&'calendar',looked.disk&&'disk',looked.downloads&&'Downloads'].filter(Boolean);
+    return {text:'Nothing slipped through. Your '+(fine.length>2?fine.slice(0,-1).join(', ')+' and '+fine.at(-1):fine.join(' and '))+' look fine.'+(calendarConnected||!calendarRead?'':' Connect your calendar link and Tolby can also catch clashes and meetings with no reminder.'),steps:[],shown:[]};
   }
   const steps=[];
   const lines=shown.map((f,i)=>{

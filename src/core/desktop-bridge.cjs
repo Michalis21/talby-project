@@ -5,6 +5,7 @@ const {HelperServer}=require('./helper-server.cjs');
 const canManage=mode=>mode==='manage'||mode==='control';
 const text=(v,max)=>typeof v==='string'&&v.length>0&&v.length<=max&&!/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(v);
 function bounds(value){if(!value||!['x','y','width','height'].every(k=>Number.isSafeInteger(value[k]))||Math.abs(value.x)>1000000||Math.abs(value.y)>1000000||value.width<0||value.height<0||value.width>100000||value.height>100000)throw new Error('Windows returned invalid window geometry.');return {x:value.x,y:value.y,width:value.width,height:value.height};}
+const {windowReason}=require('./target-lifecycle.cjs');
 function cleanWindow(value){
   if(!value||!text(value.handle,16)||!/^[A-Fa-f0-9]+$/.test(value.handle)||!Number.isSafeInteger(value.pid)||value.pid<1||!text(value.started,20)||!/^\d{15,20}$/.test(value.started)||!text(value.className,256)||!text(value.title,180)||!text(value.app,180)||!['minimized','maximized','resizable'].every(k=>typeof value[k]==='boolean'))throw new Error('Windows returned invalid window information.');
   return {...Object.fromEntries(['handle','pid','started','className','title','app','minimized','maximized','resizable'].map(k=>[k,value[k]])),bounds:bounds(value.bounds)};
@@ -104,17 +105,22 @@ class DesktopBridge extends EventEmitter {
     return {window:cleanWindow(data?.window)};
   }
   // "Show numbers": clickable controls of the app in front with their screen rectangles (physical pixels).
-  async foregroundMatches(target,{signal}={}){
+  // Why the window a target lives in no longer matches the one in front: null, or {reason,detail} (CAT-A312).
+  async foregroundReason(target,{signal}={}){
     const data=await this.#call({action:'foreground'},{signal});
-    return require('./control-guide.cjs').aligned(target,cleanWindow(data?.window));
+    return windowReason(target,cleanWindow(data?.window));
   }
-  async locateGuide(target,item,{signal,current=()=>true}={}){
-    if(!item.ref||!await this.foregroundMatches(target,{signal}))return null;
+  async foregroundMatches(target,{signal}={}){return !await this.foregroundReason(target,{signal});}
+  async locateGuide(target,item,{signal,current=()=>true,lost=()=>{}}={}){
+    if(!item.ref){lost({reason:'lost'});return null;}
+    const gone=await this.foregroundReason(target,{signal});
+    if(gone){lost(gone);return null;}
     if(!current())return null;
     const front=await this.listFront({talbyPid:process.pid,signal});
-    if(!require('./control-guide.cjs').aligned(target,front.window))return null;
+    const changed=windowReason(target,front.window);
+    if(changed){lost(changed);return null;}
     const matches=front.items.filter(candidate=>candidate.ref===item.ref);
-    if(matches.length!==1||matches[0].name!==item.name||matches[0].kind!==item.kind)return null;
+    if(matches.length!==1||matches[0].name!==item.name||matches[0].kind!==item.kind){lost({reason:'lost'});return null;}
     return matches[0].bounds;
   }
   async listFront({talbyPid,signal}={}){

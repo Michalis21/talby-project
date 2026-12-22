@@ -1,4 +1,5 @@
 'use strict';
+const {rx}=require('./rx.cjs');
 // Keys and scrolling for the app in front: "press Enter", "scroll down", "save this file",
 // "zoom in", "go back". The same everyday controls Windows Voice Access offers, without
 // turning on a separate mode. Only a fixed list of keys and shortcuts is allowed: nothing
@@ -142,7 +143,7 @@ const KINDS='button|link|tab|checkbox|check box|menu item|menu|option|item|icon|
 function parseClickCommand(input){
   if(typeof input!=='string')return null;
   const s=input.replace(/[.!?]+$/,'').replace(/\s+/g,' ').trim().replace(/^(?:please )/,'').replace(/ please$/,'');
-  {const r=new RegExp(`^(right|double)[ -]?(?:click|tap)(?: on)?(?: the)?(?: (first|second|third|fourth|fifth|1st|2nd|3rd))? (.+?)(?: (?:${KINDS}))?$`).exec(s);
+  {const r=rx(`^(right|double)[ -]?(?:click|tap)(?: on)?(?: the)?(?: (first|second|third|fourth|fifth|1st|2nd|3rd))? (.+?)(?: (?:${KINDS}))?$`).exec(s);
    if(r){const name=r[3].replace(/^["“]|["”]$/g,'').trim();
      if(!name||name.length>80||/^(?:it|that|this|here|there|me|all|everything)$/.test(name))return null;
      return {type:'click',name,how:r[1],...(ORDINAL[r[2]]?{pick:ORDINAL[r[2]]}:{})};}}
@@ -154,14 +155,14 @@ function parseClickCommand(input){
    if(g)return {type:'click',name:g};}
   {const c=s.match(/^(?:check|tick|toggle)(?: the)?(?: (first|second|third|fourth|fifth|1st|2nd|3rd))? (?:check ?box|box)$/);
    if(c)return {type:'click',name:'checkbox',...(ORDINAL[c[1]]?{pick:ORDINAL[c[1]]}:{})};}
-  let m=s.match(new RegExp(`^(?:click|tap|hit|press|push|select)(?: on)?(?: the)?(?: (first|second|third|fourth|fifth|1st|2nd|3rd))? (.+?)(?: (?:${KINDS}))?(?: ([1-9]))?$`));
+  let m=s.match(rx(`^(?:click|tap|hit|press|push|select)(?: on)?(?: the)?(?: (first|second|third|fourth|fifth|1st|2nd|3rd))? (.+?)(?: (?:${KINDS}))?(?: ([1-9]))?$`));
   let greek=false;
   if(!m){m=s.match(/^(?:πατα|πατησε|κανε κλικ (?:στο|στη|στην))(?: (?:το|τη|την))?(?: κουμπι)? (.+)$/);greek=!!m;}
   if(!m)return null;
   const name=(greek?m[1]:m[2]).replace(/^["“]|["”]$/g,'').trim(),pick=greek?undefined:(m[3]?Number(m[3]):ORDINAL[m[1]]);
   const press=/^(?:press|push|hit)\b/.test(s);
   // "press enter" and other keys belong to key presses; "press play" alone is a media key elsewhere.
-  if(press&&!new RegExp(`(?: (?:${KINDS}))$`).test(s.replace(/ [1-9]$/,'')))return null;
+  if(press&&!rx(`(?: (?:${KINDS}))$`).test(s.replace(/ [1-9]$/,'')))return null;
   if(!name||name.length>80||/^(?:it|that|this|here|there|me|control \d+|item \d+|all|everything)$/.test(name))return null;
   if(/\b(?:window \d|current window|link (?:number )?\d|result)\b/.test(name))return null;
   return {type:'click',name,...(pick?{pick}:{})};
@@ -199,16 +200,16 @@ const CONTROL='(?:button|menu|tab|link|icon|option|setting|switch|toggle|checkbo
 const HERE='(?: (?:here|on (?:this|the|my) (?:screen|window|page)|in (?:this|the) (?:app|window|program|page)))';
 function parseFindCommand(s){
   const t=s.replace(/^(?:can you |could you |please )/,'').replace(/ please$/,'');let m;
-  m=t.match(new RegExp(`^(?:where(?:'s| is| are)|show me where|find|point (?:me )?(?:to|at)|highlight|show me) (?:the |a |an )?(.{1,60}?) ${CONTROL}(?: is| are)?${HERE}?$`))
-    ||t.match(new RegExp(`^(?:where(?:'s| is| are)|show me where|point (?:me )?(?:to|at)|highlight) (?:the |a |an )?(.{1,60}?)(?: is| are)?${HERE}$`))
-    ||t.match(new RegExp(`^(?:show|tell) me how (?:to|do i|can i) (.{2,80}?)${HERE}$`))
-    ||t.match(new RegExp(`^where(?:'s| is| are) (?:the |a |an )?(.{1,50}? (?:bar|box|field|panel|pane|toolbar|sidebar|ribbon|dropdown|checkbox|toggle|switch|slider))(?: is| are)?${HERE}?$`))
-    ||t.match(new RegExp(`^where (?:do|can|should) i (?:click|press|tap) (?:to |for |on |the |an? )*(?:to )?(.{2,50}?)${HERE}?$`))
-    ||t.match(new RegExp(`^where (?:do|can|should) i (?:find|look for|go) (?:to |for |on |the |an? )*(.{1,40}? (?:option|options|button|menu|tab|link|icon|setting|settings|field|bar|toolbar))${HERE}?$`))
+  m=t.match(rx(`^(?:where(?:'s| is| are)|show me where|find|point (?:me )?(?:to|at)|highlight|show me) (?:the |a |an )?(.{1,60}?) ${CONTROL}(?: is| are)?${HERE}?$`))
+    ||t.match(rx(`^(?:where(?:'s| is| are)|show me where|point (?:me )?(?:to|at)|highlight) (?:the |a |an )?(.{1,60}?)(?: is| are)?${HERE}$`))
+    ||t.match(rx(`^(?:show|tell) me how (?:to|do i|can i) (.{2,80}?)${HERE}$`))
+    ||t.match(rx(`^where(?:'s| is| are) (?:the |a |an )?(.{1,50}? (?:bar|box|field|panel|pane|toolbar|sidebar|ribbon|dropdown|checkbox|toggle|switch|slider))(?: is| are)?${HERE}?$`))
+    ||t.match(rx(`^where (?:do|can|should) i (?:click|press|tap) (?:to |for |on |the |an? )*(?:to )?(.{2,50}?)${HERE}?$`))
+    ||t.match(rx(`^where (?:do|can|should) i (?:find|look for|go) (?:to |for |on |the |an? )*(.{1,40}? (?:option|options|button|menu|tab|link|icon|setting|settings|field|bar|toolbar))${HERE}?$`))
     ||t.match(/^(?:δειξε μου|που ειναι) (?:το |τη |την )?(?:κουμπι )(.{1,60})$/);
   if(!m)return null;
   let query=m[1].replace(/^(?:the|a|an|my) /,'').replace(/^(?:the|a|an|my)$/,'').trim();
-  if(!query)query=(t.match(new RegExp(`(${CONTROL})(?: is| are)?${HERE}?$`))||[])[1]||'';
+  if(!query)query=(t.match(rx(`(${CONTROL})(?: is| are)?${HERE}?$`))||[])[1]||'';
   query=query.replace(/^to /,'').replace(/^(.{2,}?) (?:option|options|button|menu|tab|link|icon)$/,'$1');
   return query&&query.length<=80?{type:'numbers',op:'find',query}:null;
 }

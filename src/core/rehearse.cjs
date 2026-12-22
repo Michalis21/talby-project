@@ -6,7 +6,7 @@ const fold=t=>String(t||'').replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim();
 function parseRehearse(text){
   const t=fold(text).replace(/^(?:hey |ok |okay )?(?:talby|tolby)[,!]?\s*/i,'');
   let m=t.match(/^(?:rehearse|dry[ -]?run)\s*[:,-]?\s+(.{3,300})$/i)
-    ||t.match(/^what would you do (?:if i (?:said|asked(?: you)?(?: to)?)|for|if i told you to)\s*[:,-]?\s*(.{3,300})$/i)
+    ||t.match(/^what would (?:you do|happen) (?:if i (?:said|asked(?: you)?(?: to)?)|for|if i told you to)\s*[:,-]?\s*(.{3,300})$/i)
     ||t.match(/^(?:show me|tell me) what you(?:'d| would) do (?:for|if i said)\s*[:,-]?\s*(.{3,300})$/i);
   if(!m)return null;
   const request=m[1].replace(/^["“']|["”'?.!]+$/g,'').trim();

@@ -15,12 +15,15 @@ window.TalbyReceipts=(function(){
     return String(text||'').split('\n').map(l=>/^(\d)\. ([^:]+): (.+?)\. Touches: (.+?)\. (.+)$/.exec(l.trim())).filter(Boolean)
       .map(m=>({n:+m[1],op:m[2],what:m[3],touches:m[4],undo:m[5].replace(/\.$/,'')}));
   }
+  // True when every numbered line became a step, so the card can stand in for the words on screen.
+  const rehearsalComplete=text=>{const n=(String(text||'').match(/^\s*\d+\. /gm)||[]).length;return n>0&&n===rehearsalSteps(text).length;};
   // Screen X-ray: "Emails (1): a@b.com · c@d.org" lines become tap-to-copy chips.
   const isXray=text=>/^Screen X-ray of your /.test(String(text||''));
   function xray(text){
     const lines=String(text||'').split('\n');const head=lines[0]||'';
     const groups=lines.slice(1).map(l=>/^([A-Za-z ]+) \((\d+)\): (.+)$/.exec(l.trim())).filter(Boolean).map(m=>m[1]==='Numbers'?{label:m[1],count:+m[2],total:m[3].replace(/^total /,''),items:[]}:{label:m[1],count:+m[2],items:m[3].split(' · ').map(x=>x.trim()).filter(Boolean)});
-    return {head,groups,empty:/^Nothing to pull out/.test(lines[1]||'')};
+    const app=/^Screen X-ray of your (.{1,40}?) window:/.exec(head)?.[1]||'',empty=/^Nothing to pull out/.test(lines[1]||''),said=lines.slice(1).filter(l=>l.trim()).length;
+    return {head,app:app==='window'?'':app,groups,empty,complete:empty||said>0&&said===groups.length};
   }
-  return {isReceipts,rows,readChip,isRehearsal,rehearsalSteps,isXray,xray};
+  return {isReceipts,rows,readChip,isRehearsal,rehearsalSteps,rehearsalComplete,isXray,xray};
 })();

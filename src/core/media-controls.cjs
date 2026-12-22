@@ -1,4 +1,5 @@
 'use strict';
+const {rx}=require('./rx.cjs');
 // Play, pause and skip for whatever is playing (music, videos, podcasts, any player), through
 // Windows' own media sessions with a read-back (media-session.cjs). Only when Windows' media
 // sessions can't be reached does Talby fall back to the keyboard's media keys, and then says it
@@ -25,16 +26,16 @@ function parseMediaCommand(clean){
     return {type:'media',key,app};
   }
   if(/^what(?:'s| is)(?: currently)? playing(?: (?:right )?now)?$|^what (?:song|track|music) is (?:this|playing)$|^τι (?:παιζει|ακουγεται)(?: τωρα)?$|^ποιο τραγουδι παιζει$/.test(s))return {type:'now-playing'};
-  if(new RegExp(`^pause ${MEDIA}$|^(?:παυσε|σταματα προσωρινα) (?:το βιντεο|το podcast|την αναπαραγωγη|την ταινια|το επεισοδιο)$`).test(s))return {type:'media',key:'pause'};
-  if(new RegExp(`^(?:resume|play|unpause|continue) ${MEDIA}$|^(?:συνεχισε|παιξε) (?:το βιντεο|το podcast|την αναπαραγωγη|την ταινια|το επεισοδιο)$`).test(s))return {type:'media',key:'play'};
-  if(new RegExp(`^(?:next|skip)(?: the| this| that)? (?:video|episode)(?: please)?$|^(?:επομενο (?:βιντεο|επεισοδιο))$`).test(s))return {type:'media',key:'next'};
+  if(rx(`^pause ${MEDIA}$|^(?:παυσε|σταματα προσωρινα) (?:το βιντεο|το podcast|την αναπαραγωγη|την ταινια|το επεισοδιο)$`).test(s))return {type:'media',key:'pause'};
+  if(rx(`^(?:resume|play|unpause|continue) ${MEDIA}$|^(?:συνεχισε|παιξε) (?:το βιντεο|το podcast|την αναπαραγωγη|την ταινια|το επεισοδιο)$`).test(s))return {type:'media',key:'play'};
+  if(rx(`^(?:next|skip)(?: the| this| that)? (?:video|episode)(?: please)?$|^(?:επομενο (?:βιντεο|επεισοδιο))$`).test(s))return {type:'media',key:'next'};
   if(/^(?:previous|last|go back(?: a| one)?) (?:video|episode)$|^(?:προηγουμενο (?:βιντεο|επεισοδιο))$/.test(s))return {type:'media',key:'previous'};
-  if(new RegExp(`^stop ${MEDIA}$|^σταματα (?:το βιντεο|την αναπαραγωγη)$`).test(s))return {type:'media',key:'stop'};
+  if(rx(`^stop ${MEDIA}$|^σταματα (?:το βιντεο|την αναπαραγωγη)$`).test(s))return {type:'media',key:'stop'};
   // Music without a named player goes to whatever is playing now (Windows' active media session),
   // so "pause the music" pauses Spotify, a browser tab or any other player without asking.
   const MUSIC='(?: (?:the |my |this )?(?:music|song|track|audio|playback))?';
-  if(new RegExp(`^(?:pause|hold)${MUSIC}(?: please)?$|^(?:pause|stop) (?:playing|the playback)$|^stop (?:the |my |this )?(?:music|song|track|audio)(?: please)?$`).test(s)||/^παυσε(?: (?:τη |την |το )?(?:μουσικη|τραγουδι|αναπαραγωγη))?$|^(?:σταματα|σταματησε) (?:τη |την |το )?(?:μουσικη|τραγουδι|αναπαραγωγη)$|^παυση$/.test(s))return {type:'media',key:'pause'};
-  if(new RegExp(`^(?:resume|unpause|continue|keep playing)${MUSIC}(?: please)?$|^(?:continue|resume) playing$`).test(s)||/^(?:συνεχισε)(?: (?:τη |την |το )?(?:μουσικη|τραγουδι|αναπαραγωγη))?$/.test(s))return {type:'media',key:'play'};
+  if(rx(`^(?:pause|hold)${MUSIC}(?: please)?$|^(?:pause|stop) (?:playing|the playback)$|^stop (?:the |my |this )?(?:music|song|track|audio)(?: please)?$`).test(s)||/^παυσε(?: (?:τη |την |το )?(?:μουσικη|τραγουδι|αναπαραγωγη))?$|^(?:σταματα|σταματησε) (?:τη |την |το )?(?:μουσικη|τραγουδι|αναπαραγωγη)$|^παυση$/.test(s))return {type:'media',key:'pause'};
+  if(rx(`^(?:resume|unpause|continue|keep playing)${MUSIC}(?: please)?$|^(?:continue|resume) playing$`).test(s)||/^(?:συνεχισε)(?: (?:τη |την |το )?(?:μουσικη|τραγουδι|αναπαραγωγη))?$/.test(s))return {type:'media',key:'play'};
   if(/^(?:play\/pause|play pause|toggle (?:the )?(?:music|playback))$/.test(s))return {type:'media',key:'play-pause'};
   if(/^(?:next|skip)(?: (?:the |this )?(?:song|track))?(?: please)?$|^skip (?:ahead )?to (?:the )?next(?: (?:song|track))?$|^(?:go to|jump to) (?:the )?next (?:song|track)$|^(?:play )?(?:the )?next (?:song|track)$|^(?:επομενο|αλλο)(?: τραγουδι)?$/.test(s))return {type:'media',key:'next'};
   // Most players restart the current track on the first press of Previous.

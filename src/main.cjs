@@ -306,15 +306,25 @@ const sources=new ReadySources({
     const text=calendarCache?.url===url&&Date.now()-calendarCache.at<120000?calendarCache.text:await fetchCalendarFeed(url,{fetch:(u,o)=>net.fetch(u,o),signal});if(signal.aborted)throw signal.reason;calendarCache={url,text,at:Date.now()};return {connected:true,events:parseICS(text)};}},
   mail:{fresh:300000,stale:900000,limit:6000,async load(){const saved=JSON.parse(await mailStore().read().catch(()=>null)||'null');return saved?.address?require('./core/imap-mail.cjs').unread({address:saved.address,password:saved.password,limit:3,timeoutMs:5000}):null;}},
   // Kept per saved city and per day, so yesterday's forecast is never read out as today's.
-  weather:{fresh:1800000,stale:10800000,limit:6000,key:()=>JSON.stringify(db.weatherPlace||null)+new Date().toDateString(),async load(signal){if(!db.weatherPlace||!net.isOnline())return null;return String((await runWeather({type:'weather',op:'forecast',day:'today',question:'general'},{fetch:(url,options)=>net.fetch(url,options),home:db.weatherPlace,saveHome:()=>{},signal})).message||'');}}
+  weather:{fresh:1800000,stale:10800000,limit:6000,key:()=>JSON.stringify(db.weatherPlace||null)+new Date().toDateString(),async load(signal){if(!db.weatherPlace||!net.isOnline())return null;return String((await runWeather({type:'weather',op:'forecast',day:'today',question:'general'},{fetch:(url,options)=>net.fetch(url,options),home:db.weatherPlace,saveHome:()=>{},signal})).message||'');}},
+  // On this PC, but not always quick: Downloads can sit on a sleeping network drive. Kept only for a moment, so a file you just removed is not named again.
+  disk:{fresh:10000,stale:10000,limit:6000,once:true,load:()=>require('./core/system-controls.cjs').readDiskSpace().catch(()=>null)},
+  downloads:{fresh:10000,stale:10000,limit:6000,once:true,load:oldInstallers}
 });
+// Names, sizes and dates of the installers in Downloads, never their contents.
+async function oldInstallers(){
+  try{const dir=app.getPath('downloads'),names=(await fs.promises.readdir(dir)).slice(0,400).filter(name=>/\.(?:exe|msi|msix|msixbundle|appx|iso|dmg)$/i.test(name));
+    return (await Promise.all(names.map(async name=>{try{const st=await fs.promises.stat(path.join(dir,name));return st.isFile()?{name,size:st.size,mtimeMs:st.mtimeMs}:null;}catch{return null;}}))).filter(Boolean);}catch{return null;}
+}
+// The words so far (spoken or typed), or the button under the pointer, already say what the answer will need: start loading it now. The words are not kept.
+function warmFor(text){
+  try{if(typeof text!=='string'||text.length<6||text.length>200)return [];
+    const need=needsOf(interpretRequest(text,{messages:[]}),{off:require('./core/tolby.cjs').normalizeLevel(db.settings.tolby)==='off'});if(need.length)sources.warm(need);return need;}catch{return [];}
+}
 // need: only what this question uses. wait: how long the question can spare; late sources are named in the answer.
 async function tolbySignals(signal,{need=['calendar','mail','weather','disk','downloads'],wait=1500}={}){
   const now=new Date(),outside=need.filter(n=>sources.defs[n]);
-  const [got,disk,downloads]=await Promise.all([sources.read(outside,{wait,signal}),
-    need.includes('disk')?require('./core/system-controls.cjs').readDiskSpace().catch(()=>null):null,
-    need.includes('downloads')?(async()=>{try{const dir=app.getPath('downloads'),names=(await fs.promises.readdir(dir)).slice(0,400).filter(name=>/\.(?:exe|msi|msix|msixbundle|appx|iso|dmg)$/i.test(name));
-      return (await Promise.all(names.map(async name=>{try{const st=await fs.promises.stat(path.join(dir,name));return st.isFile()?{name,size:st.size,mtimeMs:st.mtimeMs}:null;}catch{return null;}}))).filter(Boolean);}catch{return null;}})():null]);
+  const got=await sources.read(outside,{wait,signal}),disk=got.disk?.value||null,downloads=got.downloads?.value||null;
   const cal=got.calendar?.value,weather=got.weather?.value;let events=[];try{if(cal?.connected)events=calendarEventsBetween(cal.events,now.getTime()-3600000,now.getTime()+48*3600000);}catch{}
   const late=outside.filter(n=>got[n].state==='late'||got[n].state==='failed');
   return {weather:weather?weather.split('\n')[0]:null,now,tasks:db.tasks,reminders:db.reminders,events,disk,downloads,calendarConnected:cal?.connected===true,mail:got.mail?.value||null,routineRuns:db.settings.routineRuns,late};
@@ -842,7 +852,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
         return complete('Doing '+(queue.length===1?'it':'these '+queue.length)+' now: '+queue.map(t=>'“'+t+'”').join(', ')+'.','answer');}
       if(level==='off')return complete(tolby.report([],{level}).text,'answer');
       runtime.set('executing','Tolby is looking…');const signals=await tolbySignals(signal,{need:['calendar','disk','downloads'],wait:1200}),missing=lateNote(signals.late);
-      const r=tolby.report(tolbyFindings(signals),{level,dismissed:db.settings.tolbyDismissed||[],calendarConnected:signals.calendarConnected});
+      const r=tolby.report(tolbyFindings(signals),{level,dismissed:db.settings.tolbyDismissed||[],calendarConnected:signals.calendarConnected,calendarRead:!signals.late.includes('calendar'),looked:{disk:!!signals.disk,downloads:!!signals.downloads}});
       tolbyOffer={at:Date.now(),level,steps:r.steps,shown:r.shown};return complete(r.text+(missing?'\n'+missing:''),'answer');}
     if(intent.type==='help'&&intent.topic==='command-mode'){const view=dictationView();return complete(dictation.active?`Dictation stops when you press ${view.shortcut||'its shortcut'} again. Talby then listens for requests as usual.`:'You’re already in command mode: just type or speak a request. Dictation only runs in other apps, from its shortcut.');}
     if(intent.type==='help'&&intent.topic==='dictation'){
@@ -1361,7 +1371,7 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
         await showNumbers(w,picks,{highlight:true,signal});
         const list=picks.map((p,i)=>`${i+1}. ${p.name||'Unnamed'} (${p.kind.replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase()})`).join('\n');
         return {message:picks.length===1?`Here it is in ${app}: “${picks[0].name}”, marked 1. Say “click 1” to press it, or “hide numbers”.`:`Here’s where to look in ${app}, best match first:\n${list}\nSay “click” and a number to press one, or “hide numbers”.`,kind:'window',evidence:{state:'unchanged',method:'uia-read'}};}
-      const shown=numberOverlay;if(!shown){const end=overlayEnd&&Date.now()-overlayEnd.at<180000?overlayEnd:null;throw Object.assign(new Error(end?require('./core/target-lifecycle.cjs').explain(end.reason).replace(/ Ask again and I’ll find it from where you are now\.$/,' Say “show numbers” to see them again.').replace('the highlight','the numbers'):'Say “show numbers” first, then “click” and a number.'),{notStarted:true});}
+      const shown=numberOverlay;if(!shown){const end=overlayEnd&&Date.now()-overlayEnd.at<180000?overlayEnd:null;throw Object.assign(new Error(end?require('./core/target-lifecycle.cjs').explain(end.reason,end.detail,'numbers'):'Say “show numbers” first, then “click” and a number.'),{notStarted:true});}
       if(shown.guide)return {message:'This guide only points. Say “next guide step” or “stop guide”.',kind:'window',evidence:{state:'unchanged',method:'uia-read'}};
       const item=shown.items[intent.number-1];if(!item)throw Object.assign(new Error(`There’s no number ${intent.number}. The numbers go up to ${shown.items.length}.`),{notStarted:true});
       if(require('./core/risky-click.cjs').riskyName(item.name)&&!(lastGoAhead&&lastGoAhead.request===`click ${intent.number}`&&Date.now()-lastGoAhead.at<=8000)){await issueApproval(`click ${intent.number}`,{window:shown.window});return {message:require('./core/risky-click.cjs').confirmMessage(item.name),kind:'window',evidence:{state:'unchanged',method:'uia-read'}};}
@@ -1818,7 +1828,7 @@ async function projectReview(intent,scope){
 // The number overlay: a transparent, click-through window over the app in front. UI Automation gives
 // physical pixels; Electron places windows in DIPs, so each rectangle is converted per display.
 let numberOverlay=null,overlayEnd=null; // overlayEnd: why the numbers last went away, so “click 3” can say so (CAT-A312)
-function hideNumbers(reason){if(!numberOverlay)return;if(typeof reason==='string')overlayEnd={reason,at:Date.now()};else overlayEnd=null;clearTimeout(numberOverlay.timer);clearTimeout(numberOverlay.watch);const w=numberOverlay.win;numberOverlay=null;if(w&&!w.isDestroyed())w.destroy();}
+function hideNumbers(reason,detail){if(!numberOverlay)return;if(typeof reason==='string')overlayEnd={reason,detail,at:Date.now()};else overlayEnd=null;clearTimeout(numberOverlay.timer);clearTimeout(numberOverlay.watch);const w=numberOverlay.win;numberOverlay=null;if(w&&!w.isDestroyed())w.destroy();}
 async function showNumbers(target,items,{highlight=false,guide=null,signal}={}){
   hideNumbers();
   const toDip=r=>process.platform==='win32'&&screen.screenToDipRect?screen.screenToDipRect(null,r):r;
@@ -1827,26 +1837,27 @@ async function showNumbers(target,items,{highlight=false,guide=null,signal}={}){
   const win=new BrowserWindow({x:Math.round(area.x),y:Math.round(area.y),width:Math.max(1,Math.round(area.width)),height:Math.max(1,Math.round(area.height)),transparent:true,frame:false,focusable:false,skipTaskbar:true,resizable:false,hasShadow:false,alwaysOnTop:true,show:false,webPreferences:{javascript:false,sandbox:true,contextIsolation:true}});
   win.setAlwaysOnTop(true,'screen-saver');win.setIgnoreMouseEvents(true);
   const shown=numberOverlay={win,window:target,items,guide,scope:memoryScope(),timer:setTimeout(()=>hideNumbers('expired'),60000)};
-  const stillHere=async()=>shown.scope===memoryScope()&&desktopBridge.foregroundMatches(target,{signal:AbortSignal.timeout(1500)});
+  const gone=async()=>shown.scope!==memoryScope()?{reason:'superseded'}:desktopBridge.foregroundReason(target,{signal:AbortSignal.timeout(1500)});
   async function watch(){
     if(numberOverlay!==shown)return;
     try{
       if(shown.scope!==memoryScope())return hideNumbers('superseded');
       if(highlight&&items.length===1&&desktopBridge.serve){
-        const bounds=await desktopBridge.locateGuide(target,items[0],{
+        let why={reason:'lost'};
+        const bounds=await desktopBridge.locateGuide(target,items[0],{lost:x=>{why=x;},
           signal:AbortSignal.timeout(1500),current:()=>shown===numberOverlay&&shown.scope===memoryScope()
         });
         if(numberOverlay!==shown)return;
-        if(!bounds||shown.scope!==memoryScope())return hideNumbers(bounds?'superseded':'lost');
+        if(!bounds||shown.scope!==memoryScope())return bounds?hideNumbers('superseded'):hideNumbers(why.reason,why.detail);
         const next=toDip(bounds);
         if(['x','y','width','height'].some(k=>rects[0][k]!==next[k])){
           rects[0]=next;
           const moved=controlGuide.overlayHTML(area,items,rects,{highlight,guide,settings:db.settings,redraw:true});
           await win.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(moved));
         }
-      }else if(!await stillHere()){
-        if(numberOverlay===shown)hideNumbers('focus-lost');
-        return;
+      }else{
+        const why=await gone();
+        if(why){if(numberOverlay===shown)hideNumbers(why.reason,why.detail);return;}
       }
     }catch{if(numberOverlay===shown)hideNumbers('lost');return;}
     if(numberOverlay!==shown)return;
@@ -1854,7 +1865,7 @@ async function showNumbers(target,items,{highlight=false,guide=null,signal}={}){
   }
   try{
     await win.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(html));
-    if(!await stillHere()||shown!==numberOverlay||win.isDestroyed())throw new Error('The active window changed. Try again.');
+    if(await gone()||shown!==numberOverlay||win.isDestroyed())throw new Error('The active window changed. Try again.');
     signal?.throwIfAborted();
     win.showInactive();
     shown.watch=setTimeout(watch,500);
@@ -2341,8 +2352,7 @@ function audioEvent(event){
   if(event.type==='partial'){if(voicePhase==='capturing'||dictation.active){
     // Dictation types what was said, so it shows no action chip; a command shows what Talby understood so far.
     let chip=null,meant=event.text;if(!dictation.active){try{chip=liveChip(meant=asRequest(event.text));}catch{}
-      // The words so far already say what the answer will need: start loading it while the person is still speaking.
-      try{const need=needsOf(interpretRequest(event.text,{messages:[]}));if(need.length)sources.warm(need);}catch{}}
+      warmFor(event.text);}
     voiceLive={id:event.id,text:event.text,stable:Number.isSafeInteger(event.stable)?event.stable:0,chip,pause:voiceLive?.id===event.id?voiceLive.pause:null};broadcast();
     // Every word is settled and it is already a whole request: the speech engine may stop waiting for more.
     if(!dictation.active&&!meeting.active&&event.stable>=event.text.length){const pause=readyPause(meant,interpretRequest);if(pause)voice.send({type:'ready',id:event.id,text:spoken,pause});}}return;}
@@ -2852,7 +2862,7 @@ app.whenReady().then(async()=>{
     try{save();}catch(error){db.settings=previous;throw error;}
     ollama.autoSelect=db.settings.localEngine==='auto';ollama.setModel(db.settings.ollamaModel);if(ollama.autoSelect&&!ollama.entry())ollama.refresh().catch(()=>{});broadcast();return snapshot();
   });
-  handle('warm',async()=>({warming:warmLocal()}));
+  handle('warm',async()=>({warming:warmLocal()}));handle('ready',text=>({warming:warmFor(text).length>0}));
   handle('latency',async()=>latencyLog.summary());
   handle('voice-latency',async()=>voiceTrace.summary());
   // Connect free AI: the person's own OpenRouter account, one click, key kept encrypted on this PC.
@@ -3205,6 +3215,17 @@ app.whenReady().then(async()=>{
           // Pointing phrasings (CAT-A276): “Point at File” goes to the on-screen finder, never to the AI.
           {let said='';try{await command('Point at File');}catch(e){said=String(e?.message||e);}said=said||currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
             assert('“Point at File” routes to the on-screen finder, not the AI (CAT-A276) · '+said.slice(0,80),/Here it is in|Here’s where to look|couldn’t find|Enable Window access|Looking for it/.test(said));await command('Hide numbers').catch(()=>{});
+            // Where is … (CAT-A317): the everyday question goes to the same finder.
+            {let where='';try{await command('Where is the File menu?');}catch(e){where=String(e?.message||e);}where=where||currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+              assert('“Where is the File menu?” routes to the on-screen finder, not the AI (CAT-A317) · '+where.slice(0,80),/Here it is in|Here’s where to look|couldn’t find/.test(where));await command('Hide numbers').catch(()=>{});}
+            // Target lifecycle (CAT-A312): the numbers belong to one window. When it goes away, “click 3” clicks nothing and says why.
+            {const say=async text=>{try{await command(text);}catch(e){return String(e?.message||e);}return currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';};
+              await command('Open Notepad');await new Promise(r=>setTimeout(r,2000));const shownText=await say('Show numbers'),had=!!numberOverlay;
+              try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}
+              {const until=Date.now()+8000;while(numberOverlay&&Date.now()<until)await new Promise(r=>setTimeout(r,200));}
+              const why=await say('Click 3');
+              assert('When the numbered window goes away, “Click 3” clicks nothing and says why (CAT-A312) · '+shownText.slice(0,40)+' · '+why.slice(0,110),had&&!numberOverlay&&/I let go of the numbers because .+ Say “show numbers” to see them again/.test(why));
+              await command('Open Notepad');await new Promise(r=>setTimeout(r,2000));}
             // Confirm before send / delete (CAT-A279): “Click Send” is held until “Go ahead”.
             {await command('Click Send');const held=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
               assert('“Click Send” is held and asks for “Go ahead” instead of clicking (CAT-A279) · '+held.slice(0,70),/can’t be taken back/.test(held)&&/Go ahead/.test(held));approvals.clear();
@@ -3225,6 +3246,14 @@ app.whenReady().then(async()=>{
         // Rehearse (CAT-A274): shows the steps, runs nothing; “Go ahead” then runs exactly that request.
         {const before=snapshot().timers.length;await command('Rehearse: set a timer for 9 minutes');const shown=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'',same=snapshot().timers.length===before;await command('Go ahead');const after=snapshot().timers.length;
           assert('“Rehearse: …” lists the steps without running them, and “Go ahead” runs that request (CAT-A274) · '+shown.split('\n')[1]?.slice(0,70),/nothing has run/.test(shown)&&same&&after===before+1);await command('Cancel all timers').catch(()=>{});}
+        // List follow-ups (CAT-A313): a narrowing request is answered from the list Talby just gave, on the PC.
+        {const last=()=>currentChat().messages.filter(x=>x.role==='assistant').at(-1);await command('Rehearse: set a timer for 9 minutes then open notepad');await command('Just the second one');const one=last();
+          assert('“Just the second one” quotes item 2 of the list Talby just gave, without the AI (CAT-A313) · '+String(one?.text).slice(0,80),/^Item 2 of 2: /.test(one?.text||'')&&/notepad/i.test(one?.text||''));}
+        // The other window (CAT-A319): the one behind Notepad (the runner's own terminal is always open), brought to the front and read back from Windows.
+        {const last=()=>currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';let said='';
+          try{await command('Open Notepad');await new Promise(r=>setTimeout(r,2500));await command('Switch to the other window');said=last();}catch(e){said=String(e?.message||e);}
+          assert('“Switch to the other window” brings the window behind to the front, or says plainly that Windows refused (CAT-A319) · '+said.slice(0,80),/^(?:Switched to (?!Notepad)|Windows didn’t let Talby bring )/.test(said));
+          await command('Close Notepad').catch(()=>{});}
         // Guide pace (CAT-A270): voice sets and saves the highlight speed; Ask the screen (CAT-A271) answers in plain words even when no window can be read.
         {await command('Show me slower');const slow=db.settings.guideSpeed,said1=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';await command('Show me at normal pace');const normal=db.settings.guideSpeed;
           assert('“Show me slower” saves a slower guide pace and “Show me at normal pace” resets it (CAT-A270) · '+said1.slice(0,50),slow==='slow'&&normal==='normal'&&/slower/.test(said1));}
@@ -3335,7 +3364,7 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
       selectedFile={name:'verified-table.csv',text:'Item,Revenue\nOne,12.5\nTwo,7.5',size:40};
       await command('Analyze this CSV');assert('Local table analysis uses actual selected data',currentChat().messages.at(-1).text.includes('total 20'));
       // ACT-003: actions Talby can't do yet answer honestly with a way forward, never an invented result.
-      {const replies=[];for(const phrase of ['Find the latest email about the project.','Show me emails I haven’t replied to.','Find the latest discussion about this issue.','Group all my Talby research tabs together.','Move my meeting to 4 PM.']){const before=currentChat().messages.length;let reply='';try{await command(phrase);reply=currentChat().messages.slice(before).filter(m=>m.role==='assistant').map(m=>m.text).join(' ');}catch(error){reply=error.message;}replies.push(reply);}
+      {const replies=[];for(const phrase of ['Find the latest email about the project.','Show me emails I haven’t replied to.','Find the latest discussion about this issue.','Group all my Talby research tabs together.','Move my meeting to 4 PM.']){const since=currentChat().sequence||0;let reply='';try{await command(phrase);reply=currentChat().messages.filter(m=>m.role==='assistant'&&m.sequence>since).map(m=>m.text).join(' ');}catch(error){reply=error.message;}replies.push(reply);}
         assert('Five unbuilt actions answer honestly with a way forward, nothing invented (ACT-003) · '+replies.map(r=>String(r).slice(0,48)).join(' | '),replies.every(r=>/can’t|isn’t connected|not connected/.test(r)&&!/here (?:is|are) your|you have \d+ (?:new |unread )?(?:emails?|messages?)/i.test(r)));}
       // Authentic Talby, phase 1: the opening screen and message box speak from real state on this PC, never stock lines.
       {const yesterday=new Date(Date.now()-86400000),iso=`${yesterday.getFullYear()}-${String(yesterday.getMonth()+1).padStart(2,'0')}-${String(yesterday.getDate()).padStart(2,'0')}`,probe={id:'smoke-personal',title:'Send the invoice to Nikos',done:false,createdAt:Date.now(),due:iso};
@@ -3454,6 +3483,16 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
         finally{sources.defs.calendar=own;sources.forget('calendar');}
         assert(`“What’s next?” never waits for a slow calendar and says it is missing; with the calendar warmed it answers at once (CAT-A330) · ${slowMs} ms hung, ${fastMs} ms warmed · ${slow.slice(0,60)} | ${fast.slice(0,60)}`,
           slowMs<2500&&/Your calendar didn’t answer in time/.test(slow)&&fastMs<1000&&fastMs<slowMs&&!/didn’t answer/.test(fast));}
+      // Head start (CAT-A401): the real message box starts loading what a question needs before Enter; a Downloads folder that hangs cannot hold the answer up, and is named instead of being called fine.
+      {const cal=sources.defs.calendar,down=sources.defs.downloads,level=db.settings.tolby;let loads=0,before=0,release=()=>{},ms=0,said='',quiet=-1;
+        const pause=t=>new Promise(r=>setTimeout(r,t)),box=script=>main.webContents.executeJavaScript(script);
+        try{sources.forget('calendar');sources.defs.calendar={...cal,load:async()=>{loads++;return {connected:false,events:null};}};
+          await box("{const c=document.getElementById('command');c.value='Open Notepad';c.dispatchEvent(new Event('input',{bubbles:true}));}");await pause(500);quiet=loads;await box("{const c=document.getElementById('command');c.value='Tolby, what’s next?';c.dispatchEvent(new Event('input',{bubbles:true}));}");for(let w=0;w<30&&!loads;w++)await pause(50);before=loads;await box("{const c=document.getElementById('command');c.value='';c.dispatchEvent(new Event('input',{bubbles:true}));}");
+          sources.forget('downloads');sources.defs.downloads={...down,load:()=>new Promise(r=>{release=r;})};
+          const from=Date.now();await command('What did I miss?');ms=Date.now()-from;said=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';}
+        finally{release(null);await pause(20);sources.defs.calendar=cal;sources.defs.downloads=down;sources.forget('calendar');sources.forget('downloads');db.settings.tolby=level;}
+        assert(`Typing a question starts loading its answer before Enter, other words load nothing, and a hanging Downloads folder is named instead of waited for (CAT-A401) · ${quiet} then ${before} loads before Enter, ${ms} ms · ${said.replace(/\n/g,' ').slice(-110)}`,
+          quiet===0&&before===1&&ms<2700&&/Your Downloads folder didn’t answer in time/.test(said)&&!/Downloads look fine/.test(said));}
       // Followed topic (CAT-A309): silent on a single-source story, one message when a second outlet carries it, quiet after, holds during quiet time, stops.
       {const H=3600000,item=(title,source,h)=>`<item><title>${title} - ${source}</title><link>https://news.example.com/${encodeURIComponent(source)}</link><pubDate>${new Date(Date.now()-h*H).toUTCString()}</pubDate><source url="https://${source.toLowerCase()}.example.com">${source}</source></item>`;
         const old=['opens a museum in Lisbon','hires a new finance chief','sells its old factory building','sponsors the winter marathon','publishes yearly safety figures','moves its office to Bristol','wins a design award in Oslo'].map((x,i)=>item('Zebrakite '+x,'Paper'+i,20+i));

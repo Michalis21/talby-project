@@ -166,6 +166,16 @@ async function check(name,fn){if(only&&!name.includes(only))return;const started
     assert.deepEqual(await axe(p),[]);if(shots)await p.screenshot({path:path.join(shots,'tolby-week-card.png')});
     assert.deepEqual(p.errors,[]);await p.context().close();
   });
+  await check('Typing a question or pointing at a chip gives Talby a head start once, sends nothing, and never breaks if it fails',async()=>{
+    const p=await open({init:()=>{const t=Date.now(),id='c1',messages=[{id:'m1',role:'assistant',text:'Your week, from what Talby keeps on this PC:\n• Finished: 5 tasks. Most on Tuesday.\nCounted only on this PC. Nothing was sent anywhere.',kind:'answer',route:'local',time:t}];
+      localStorage.setItem('talby-preview-v1',JSON.stringify({state:'idle',message:'Ready',mic:{state:'off',message:'',level:0},settings:{language:'auto'},chats:[{id,title:'Week',created:t,count:1,messages}],active:id,messages,timers:[],files:[],tolby:{name:'Tolby',tone:'rose',level:'suggest'}}));}});
+    await p.waitForSelector('.brief-card .brief-chip');
+    await p.evaluate(()=>{window.heard=[];window.talby.ready=async text=>{window.heard.push(text);throw new Error('busy');};});
+    const chip=p.locator('.brief-chip',{hasText:'What did I miss?'});await chip.hover();await chip.hover();await chip.focus();
+    await p.locator('#command').pressSequentially('Tolby, what’s next?',{delay:10});await p.waitForTimeout(300);
+    const heard=await p.evaluate(()=>window.heard);assert.equal(heard[0],'What did I miss?');assert.equal(heard.filter(x=>x==='What did I miss?').length,1);assert.equal(heard.at(-1),'Tolby, what’s next?');assert.ok(heard.length<=4,heard.join(' | '));
+    assert.equal(await p.locator('#command').inputValue(),'Tolby, what’s next?');assert.deepEqual(p.errors,[]);await p.context().close();
+  });
   await check('A followed topic becomes story cards with Pip, the number of outlets, and chips to see more or stop',async()=>{
     const p=await open({init:()=>{const t=Date.now(),id='c1',messages=[{id:'m0',role:'user',text:'Follow news about SpaceX',time:t-9000},
       {id:'m1',role:'assistant',text:'News on SpaceX, which you follow:\n1. [SpaceX catches its booster and lands the ship in one flight](https://news.example.com/1) — BBC · 12 min ago · ✓ 11 outlets\n2. [SpaceX moves its next cargo mission to January](https://news.example.com/2) — Space · 1 h ago · one source so far',kind:'schedule',time:t}];
