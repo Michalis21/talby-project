@@ -818,6 +818,10 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
     if(intent.type==='help'&&intent.topic==='my-question')return complete(require('./core/say-again.cjs').myQuestion(currentChat()?.messages),'answer');
     if(intent.type==='help'&&intent.topic==='find-mouse')return complete(findMouse(),'answer');
     if(intent.type==='help'&&intent.topic==='desk-time'){deskLook();return complete(deskTime.message(),'answer');}
+    if(intent.type==='help'&&intent.topic==='start-up'){const up=require('./core/start-up.cjs');
+      // A copy run from the source has no program file of its own to start. The self-test uses its own entry and removes it.
+      if(!app.isPackaged&&!smokeMode)return complete('This copy of Talby isn’t installed, so Windows can’t start it. The installed Talby can.','answer');
+      return complete(up.startUpMessage(intent.op,up.loginItem(app,smokeMode?{name:'Talby self-test'}:{})),'answer');}
     if(intent.type==='help'&&intent.topic==='rules')return complete(await rulesRequest(intent,signal),'answer');
     if(intent.type==='help'&&intent.topic==='situation'){runtime.set('executing',intent.op==='end'?'Putting things back…':'Getting things ready…');return complete(intent.op==='end'?await endSituation(signal)||'There was nothing for me to put back.':await startSituation(intent,signal),'answer');}
     if(intent.type==='help'&&intent.topic==='close-day')return complete(require('./core/personal-context.cjs').closeDay({tasks:db.tasks,timers:db.timers,reminders:db.reminders}),'answer');
@@ -1786,6 +1790,8 @@ async function rulesRequest(intent,signal){
   }
   if(rule.on==='timer'&&!db.timers.some(t=>!t.fired&&!t.run))note='No timer is running yet, so I’ll wait for the next one.';
   if(rule.on==='desk')deskTime.learn(rule);
+  // A rule about the start needs Talby to be there at the start.
+  if(rule.on==='start'&&!smokeMode&&app.isPackaged){const item=require('./core/start-up.cjs').loginItem(app),s=item.read();if(!s.on||s.blocked)note=item.set(true)?'For that I now start with Windows too, without opening a window.':'Windows didn’t let me start with it. Switch Talby on in Settings, Apps, Startup, or this can’t happen.';}
   saveRules([...rules,rule]);
   undoJournal.record({label:r.addedMessage(rule),self:true,run:async()=>{saveRules(rulesOf().filter(x=>x.id!==rule.id));return 'That rule is gone.';}});
   return r.addedMessage(rule,{note});
@@ -1804,8 +1810,14 @@ function runNextRule(){
 function whoIsMe(){return {mine:[process.execPath,voiceConfig().python],bootedAt:Date.now()-require('node:os').uptime()*1000};}
 // How long somebody has really been at this PC (CAT-A398): only how long ago the last key was, never which one.
 const deskTime=new (require('./core/desk-time.cjs').DeskTime)();
+// "Lock my PC when I'm away for ten minutes" (CAT-A400). Watching a film or being on a call is not being away.
+function awayLook(idle){
+  if(!rulesOf().some(r=>r.on==='away'))return;
+  if(idle>=60000){refreshQuiet();if(keepAwake||situations.silent(db.settings.situation)||quietCache.fullscreen||quietCache.inMeeting||dictation.active||meeting.active)return;}
+  hitRules(ruleWatch.away(rulesOf(),idle));
+}
 function deskLook(){
-  if(closing||screenLocked||suspended)return;deskTime.look(powerMonitor.getSystemIdleTime()*1000);
+  if(closing||screenLocked||suspended)return;awayLook(powerMonitor.getSystemIdleTime()*1000);deskTime.look(powerMonitor.getSystemIdleTime()*1000);
   if(!rulesOf().some(r=>r.on==='desk'))return;
   // Not in the middle of a call, a presentation or a film: it is said once that is over.
   refreshQuiet();if(situations.silent(db.settings.situation)||quietCache.fullscreen||quietCache.inMeeting||dictation.active||meeting.active||focusUntil()>Date.now())return;
@@ -2738,7 +2750,7 @@ function requestQuit(){
 }
 if(!app.requestSingleInstanceLock())app.quit();
 else {
-app.on('second-instance',showMain);app.on('activate',showMain);
+app.on('second-instance',(_event,argv)=>{if(!require('./core/start-up.cjs').atLogin(argv))showMain();});app.on('activate',showMain);
 if(app.isPackaged&&!smokeMode&&process.env.PORTABLE_EXECUTABLE_FILE){const portableDir=profileLocation.standardDir(app.getPath('appData'));try{portableInstance.write(portableDir);}catch(error){console.warn('Talby could not record the running portable copy:',error.message);}app.on('will-quit',()=>portableInstance.clear(portableDir));}
 app.whenReady().then(async()=>{
   // Read the Start menu once in the background so the first "open …" doesn't wait for Windows.
@@ -3298,11 +3310,14 @@ app.whenReady().then(async()=>{
   await main.loadURL('talby://app/index.html');
   if(closing)return;
   console.log('Talby dashboard loaded');
-  if(!smokeMode)main.show();
+  // Started by Windows itself: ready, but not in the way (CAT-A400).
+  const quietStart=require('./core/start-up.cjs').atLogin(process.argv);
+  if(!smokeMode&&!quietStart)main.show();
   await pill.loadURL('talby://app/pill.html');
   if(closing)return;
   servicesStarted=true;
   resumeLocalServices();
+  if(quietStart)setTimeout(()=>hitRulesOn('start'),3000).unref?.();
   const pending=interactionView(currentChat(),memoryScope()).pending;
   if(pending){runtime.set('waiting',pending.question);showPill();}
   else if(!smokeMode)showPill();
@@ -3971,6 +3986,12 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
       // Time at the desk (CAT-A398): counted from Windows' own idle clock.
       {const last=()=>currentChat().messages.at(-1).text;await command('How long have I been working?');const now=last();await command('Remind me to take a break every hour');const asked=last(),kept=rulesOf().find(r=>r.on==='desk');
         await command('Delete all my rules');assert('“How long have I been working?” counts real time at the PC, and “Remind me to take a break every hour” keeps a rule about that time (CAT-A398) · '+[now,asked].map(t=>t.slice(0,80)).join(' / '),/^(?:You just got here\.|You’ve been at it for )/.test(now)&&/^I’ll tell you to take a break after every hour you really work\./.test(asked)&&kept?.at===60);}
+      // There when the PC starts (CAT-A400): Windows' own start-up list is written, read back and cleaned again.
+      {const last=()=>currentChat().messages.at(-1).text,run=()=>require('./core/pc-info.cjs').runTool('reg.exe',['query','HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run','/v','Talby self-test']).catch(()=>'');let on='',entry='',asked='',off='',after='',promised='',hit=0;
+        try{await command('Start with Windows');on=last();entry=await run();await command('Do you start with Windows?');asked=last();await command('Don’t start with Windows');off=last();after=await run();
+          await command('When I’m away for 10 minutes, turn on dark mode');promised=last();const rules=rulesOf();hit=ruleWatch.away(rules,9*60000).length*100+ruleWatch.away(rules,11*60000).length*10+ruleWatch.away(rules,12*60000).length;
+        }finally{app.setLoginItemSettings({openAtLogin:false,path:process.execPath,args:['--at-login'],name:'Talby self-test'});if(rulesOf().length)await command('Delete all my rules');}
+        assert('“Start with Windows” writes Windows’ own start-up list, “Don’t start with Windows” clears it, and “When I’m away for 10 minutes, …” acts once per absence (CAT-A400) · '+[on,asked,off,promised].map(t=>t.slice(0,60)).join(' / '),/^From now on I start with Windows/.test(on)&&/--at-login/.test(entry)&&/^Yes\. I start with Windows/.test(asked)&&/^I won’t start/.test(off)&&!after&&/^Every time you’ve been away for 10 minutes, I’ll turn on dark mode/.test(promised)&&hit===10);}
       // Bring back what was closed (CAT-A399): a real document in Notepad, closed for real, then opened again by voice.
       {const last=()=>currentChat().messages.at(-1).text,doc=path.join(app.getPath('documents'),'Talby zebra list.txt'),host=x=>systemHost.call(x,{timeout:3000}),all=async()=>(await host({action:'apps'})).windows||[];
         const mineIs=w=>/^\W*Talby zebra list/.test(w.title),wait=async(ok,n=40)=>{for(let i=0;i<n;i++){const got=await ok();if(got)return got;await new Promise(r=>setTimeout(r,250));}return null;};let asked='',said='',seen=false,shut=false,back=null,secret=true;

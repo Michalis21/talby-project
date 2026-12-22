@@ -11,6 +11,9 @@ const MAX_RULES=20,PENDING_MS=2*60000;
 const PC='(?:pc|computer|laptop|machine|notebook|screen)',THE='(?:the |my |this )',END='(?:ends|ended|is done|is up|is over|is finished|is complete|finishes|finished|completes|goes off|rings|runs out)';
 const POWER='(?:charger|power(?: cable| cord)?|cable|laptop|pc|computer|notebook)';
 const EARS='(?:headphones|headset|earphones|earbuds|ear buds|airpods|buds)',USER='(?:an app|any app|another app|some app|an app or website|someone|somebody|anyone|anybody|something|anything)',USES='(?:uses|is using|opens|starts using|turns on|switches on|accesses|gets into)',COMES='(?:turns on|comes on|goes on|switches on|is on|is used|is being used|gets used|starts)';
+const SPAN='(half an hour|an hour|\\d{1,3} (?:minutes?|mins?|hours?)|(?:one|two|three|five|ten|fifteen|twenty|thirty|forty five|sixty) (?:minutes?|mins?|hours?))';
+const WORD={one:1,two:2,three:3,five:5,ten:10,fifteen:15,twenty:20,thirty:30,'forty five':45,sixty:60};
+const minutesOf=s=>{if(!s)return 10;if(s==='half an hour')return 30;if(s==='an hour')return 60;const m=/^(.+) ([mh])\w*$/.exec(s),n=WORD[m[1]]||+m[1];return m[2]==='h'?n*60:n;};
 const PLAIN=[
   // Before "unplug": headphones are not the charger. And before app names: "camera" is also an app.
   ['camera',`${USER} ${USES} ${THE}?(?:camera|webcam)|${THE}(?:camera|webcam) ${COMES}`],
@@ -18,6 +21,8 @@ const PLAIN=[
   ['headphones-off',`i (?:unplug|disconnect|take off|remove) ${THE}?${EARS}|${THE}${EARS} (?:disconnect|are (?:unplugged|disconnected)|is (?:unplugged|disconnected)|disconnects)`],
   ['headphones-on',`i (?:plug in|connect|put on) ${THE}?${EARS}|i (?:plug|put) ${THE}?${EARS} (?:in|on)|${THE}${EARS} (?:connect|are (?:plugged in|connected)|is (?:plugged in|connected)|connects)`],
   ['timer',`${THE}(?:timer|countdown) ${END}`],
+  ['start',`${THE}?(?:pc|computer|laptop|windows) (?:starts(?: up)?|boots(?: up)?|turns on|is turned on|comes on)|i (?:start(?: up)?|turn on|switch on|boot(?: up)?|log ?in(?:to| to)?|sign ?in(?:to| to)?) ${THE}?(?:pc|computer|laptop|windows)|i turn ${THE}?(?:pc|computer|laptop) on|i (?:log|sign) ?in`],
+  ['away',`(?:i'm|i am|i've been|i have been|nobody(?:'s| is)(?: here)?) (?:away|gone|idle|not (?:here|at ${THE}?(?:pc|computer|desk)))(?: from ${THE}?(?:pc|computer|laptop|desk))?(?: for (?:more than |over )?${SPAN})?|i (?:leave|walk away|step away|go away)(?: from)?(?: ${THE}?(?:pc|computer|laptop|desk))?(?: for (?:more than |over )?${SPAN})?|i don'?t touch (?:it|${THE}(?:pc|computer|laptop|keyboard|mouse)) for ${SPAN}`],
   ['download',`${THE}download(?: that's running)? ${END}`],
   ['unplug',`i (?:unplug|disconnect) ${THE}?${POWER}|${THE}(?:charger|laptop|cable) (?:is|gets) (?:unplugged|disconnected)|i'm on battery`],
   ['plug',`i plug in ${THE}?${POWER}|i plug ${THE}?${POWER} in|i (?:connect|charge) ${THE}?${POWER}|${THE}(?:charger|laptop|cable) (?:is|gets) (?:plugged in|connected)|${THE}(?:laptop|battery) (?:is|starts) charging`],
@@ -37,7 +42,9 @@ const known=name=>{const app=processesFor(name);return app.guess?null:{...app,la
 function readCondition(words){
   for(const [on,re] of PLAIN){
     const m=new RegExp(`^(?:${re})(?=$|,| )`).exec(words);
-    if(!m)continue;const at=m.slice(1).find(Boolean);if(at&&(+at<5||+at>100))return null;
+    if(!m)continue;
+    if(on==='away'){const at=minutesOf(m.slice(1).find(Boolean));return at>=1&&at<=240?{on,at,rest:words.slice(m[0].length)}:null;}
+    const at=m.slice(1).find(Boolean);if(at&&(+at<5||+at>100))return null;
     return {on:on==='battery-above'&&+at===100?'battery-full':on,...(on==='battery-low'?{at:at?+at:20}:on==='battery-above'&&+at<100?{at:+at}:{}),rest:words.slice(m[0].length)};
   }
   const i=/^i (open|start|launch|close|quit|exit) (?:the |my )?(.+)$/.exec(words),parts=(i?i[2]:words.replace(/^(?:the|my) /,'')).split(' ');
@@ -59,8 +66,10 @@ const COMMANDS=[
 // interpret reads one plain request.
 function parseRule(text,interpret){
   if(typeof text!=='string'||text.length>200)return null;
-  const clean=text.replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim(),said=clean.toLowerCase().replace(LEAD,'').replace(TAIL,'');
+  const clean=text.replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim(),plain=clean.toLowerCase().replace(LEAD,'').replace(TAIL,'');let said=plain;
   for(const [re,read] of COMMANDS){const m=re.exec(said),got=m&&read(m,said);if(got)return {type:'help',topic:'rules',...got};}
+  // “Lock my PC after ten minutes of inactivity” says the same as “when I’m away for ten minutes”.
+  said=said.replace(new RegExp(`\\bafter ${SPAN} (?:of (?:inactivity|idling|no activity|not using it|doing nothing)|idle|without me)$`),(_,span)=>`when i'm away for ${span}`);
   let m=new RegExp(`^(?:always )?${WHEN} (.{4,190})$`).exec(said),lead,cond,act;
   // “Remind me when I open Outlook to email Sam”.
   const late=!m&&new RegExp(`^remind me ${WHEN} (.{4,190})$`).exec(said);
@@ -78,6 +87,7 @@ function parseRule(text,interpret){
   }
   if(!cond||!act)return null;
   const always=/^(?:always )/.test(act)||/^always /.test(said);act=act.replace(/^always /,'');
+  if(/^(?:auto(?:matically)?(?: |-))?lock(?: (?:it|up|everything|the screen))?$/.test(act))act='lock my pc';
   let run='',tell='';
   const note=REMIND.exec(act);
   if(TELL.test(act))tell='it';
@@ -95,26 +105,26 @@ function parseRule(text,interpret){
   return make(lead,cond,always,run,tell);
 }
 function make(lead,{rest,...when},always,run,tell){
-  const every=/^(?:whenever|every ?time|each time)$/.test(lead)||always?true:/^(?:as soon as|once|the next time|next time)$/.test(lead)||['timer','download'].includes(when.on)?false:['camera','microphone'].includes(when.on)||!tell; // A lookout that stops after one app is no lookout.
+  const every=/^(?:whenever|every ?time|each time)$/.test(lead)||always?true:/^(?:as soon as|once|the next time|next time)$/.test(lead)||['timer','download'].includes(when.on)?false:['camera','microphone','start'].includes(when.on)||!tell; // A lookout that stops after one app is no lookout.
   return {type:'help',topic:'rules',op:'add',rule:{...when,...(run?{run:run.charAt(0).toUpperCase()+run.slice(1)}:{tell}),every}};
 }
 // The words as they were said, with their capitals: "Coldplay", not "coldplay".
 function cased(original,lower){const at=original.toLowerCase().indexOf(lower);return at<0?lower:original.slice(at,at+lower.length);}
 // The condition said back to the person.
 function spoken({on,app,at}){
-  return {desk:`you have worked for ${on==='desk'?desk.span(at*60000):''}`,camera:'an app uses your camera',microphone:'another app uses your microphone','headphones-on':'you connect your headphones','headphones-off':'you disconnect your headphones',timer:'the timer ends',download:'the download finishes',unplug:'you unplug the charger',plug:'you plug in the charger',lock:'you lock this PC',unlock:'you unlock this PC',online:'the internet is back',
+  return {start:'your PC starts',away:`you’ve been away for ${on==='away'?desk.span(at*60000):''}`,desk:`you have worked for ${on==='desk'?desk.span(at*60000):''}`,camera:'an app uses your camera',microphone:'another app uses your microphone','headphones-on':'you connect your headphones','headphones-off':'you disconnect your headphones',timer:'the timer ends',download:'the download finishes',unplug:'you unplug the charger',plug:'you plug in the charger',lock:'you lock this PC',unlock:'you unlock this PC',online:'the internet is back',
     'battery-full':'the battery is full','battery-above':`the battery reaches ${at}%`,'battery-low':`the battery drops to ${at}%`,'app-open':`${app} opens`,'app-close':`${app} closes`}[on];
 }
 const deed=rule=>rule.run?asPromise(rule.run):rule.tell==='it'?'tell you':`remind you: ${rule.tell}`;
 const ruleText=rule=>`${rule.every?'Every time':'Once, when'} ${spoken(rule)}: ${deed(rule)}`;
-function addedMessage(rule,{note=''}={}){return (rule.on==='desk'?desk.addedMessage(rule):rule.every?`Every time ${spoken(rule)}, I’ll ${deed(rule)}. Say “Stop that rule” to end it.`:`When ${spoken(rule)}, I’ll ${deed(rule)}.`)+(note?' '+note:'');}
+function addedMessage(rule,{note=''}={}){return (rule.on==='desk'?desk.addedMessage(rule):rule.every?`Every time ${spoken(rule)}, I’ll ${deed(rule)}. ${rule.on==='away'?'Away means no key and no mouse, unless you’re on a call or watching something full screen. ':''}Say “Stop that rule” to end it.`:`When ${spoken(rule)}, I’ll ${deed(rule)}.`)+(note?' '+note:'');}
 function listMessage(rules){return rules.length?`${rules.length===1?'You have one rule':`You have ${rules.length} rules`}:\n${rules.map((r,i)=>`${i+1}. ${ruleText(r)}`).join('\n')}\nSay “Delete rule 1” to stop one.`:'You have no rules yet. Try “When I open Spotify, set the volume to 40”.';}
-const ONS=new Set(['desk','camera','microphone','headphones-on','headphones-off','timer','download','unplug','plug','lock','unlock','online','battery-full','battery-above','battery-low','app-open','app-close']);
+const ONS=new Set(['start','away','desk','camera','microphone','headphones-on','headphones-off','timer','download','unplug','plug','lock','unlock','online','battery-full','battery-above','battery-low','app-open','app-close']);
 // Saved with the settings, so each rule is checked like anything read from disk.
 function cleanRules(value){
   if(!Array.isArray(value))return [];
   return value.filter(r=>r&&typeof r==='object'&&typeof r.id==='string'&&/^[\w-]{1,40}$/.test(r.id)&&ONS.has(r.on)&&typeof r.every==='boolean'
-    &&(!r.on.startsWith('app-')||typeof r.app==='string'&&!!known(r.app))&&(!['battery-above','battery-low'].includes(r.on)||Number.isInteger(r.at)&&r.at>=5&&r.at<=100)&&(r.on!=='desk'||Number.isInteger(r.at)&&r.at>=desk.LEAST&&r.at<=desk.MOST&&!!r.tell)
+    &&(!r.on.startsWith('app-')||typeof r.app==='string'&&!!known(r.app))&&(!['battery-above','battery-low'].includes(r.on)||Number.isInteger(r.at)&&r.at>=5&&r.at<=100)&&(r.on!=='away'||Number.isInteger(r.at)&&r.at>=1&&r.at<=240)&&(r.on!=='desk'||Number.isInteger(r.at)&&r.at>=desk.LEAST&&r.at<=desk.MOST&&!!r.tell)
     &&(typeof r.run==='string'&&r.run.length>0&&r.run.length<=100)!==(typeof r.tell==='string'&&r.tell.length>0&&r.tell.length<=140))
     .slice(0,MAX_RULES).map(r=>({id:r.id,on:r.on,every:r.every,...(r.app?{app:r.app}:{}),...(r.at?{at:r.at}:{}),...(r.run?{run:r.run}:{tell:r.tell})}));
 }
@@ -160,6 +170,11 @@ class RuleWatch{
   }
   headphones(rules,there){const before=this.ears;this.ears=there;return before!==null&&before!==there?rules.filter(r=>r.on===(there?'headphones-on':'headphones-off')):[];}
   connection(rules,online){const back=this.online===false&&online===true;if(typeof online==='boolean')this.online=online;return back?rules.filter(r=>r.on==='online'):[];}
+  // Once per absence: coming back starts it again.
+  away(rules,idle){
+    this.left??=new Set();if(idle<60000)this.left.clear();
+    return rules.filter(r=>r.on==='away'&&idle>=r.at*60000&&!this.left.has(r.id)&&this.left.add(r.id));
+  }
   // Windows can report the cable twice for one plug.
   cable(rules,onBattery){const changed=this.power!==null&&this.power!==onBattery;this.power=onBattery;return changed?rules.filter(r=>r.on===(onBattery?'unplug':'plug')):[];}
   queue(rules){const at=this.now();for(const rule of rules)if(!this.waiting.some(w=>w.rule.id===rule.id))this.waiting.push({rule,at});}
