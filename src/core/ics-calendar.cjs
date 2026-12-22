@@ -99,14 +99,17 @@ function parseDuration(v){
 }
 function parseRule(v){const r={};for(const part of String(v).split(';')){const [k,x]=part.split('=');if(k&&x)r[k.toUpperCase()]=x.toUpperCase();}return r;}
 
-const WANTED=/^(?:SUMMARY|LOCATION|UID|STATUS|DTSTART|DTEND|DURATION|RRULE|EXDATE|RECURRENCE-ID)[;:]/i;
+const WANTED=/^(?:SUMMARY|LOCATION|UID|STATUS|DTSTART|DTEND|DURATION|RRULE|EXDATE|RECURRENCE-ID|TRANSP|X-MICROSOFT-CDO-BUSYSTATUS)[;:]/i;
 function parseICS(text){
   const events=[];let cur=null,depth=0;
   for(const line of unfold(text).split('\n')){
     if(/^BEGIN:VEVENT$/i.test(line)){cur={exdates:[]};depth=0;continue;}
     if(!cur)continue;
     if(/^BEGIN:/i.test(line)){depth++;continue;}
-    if(/^END:VEVENT$/i.test(line)){if(cur.start)events.push(cur);cur=null;continue;}
+    if(/^END:VEVENT$/i.test(line)){
+      // Outlook keeps a meeting its organiser called off, renamed “Canceled: …”.
+      if(/^cancell?ed: /i.test(cur.summary||''))cur.status='CANCELLED';
+      if(cur.start)events.push(cur);cur=null;continue;}
     if(/^END:/i.test(line)){depth--;continue;}
     if(depth>0)continue; // inside VALARM
     if(!WANTED.test(line))continue; // long descriptions and guest lists are never read
@@ -114,7 +117,10 @@ function parseICS(text){
     if(p.name==='SUMMARY')cur.summary=unescape(p.value);
     else if(p.name==='LOCATION')cur.location=unescape(p.value);
     else if(p.name==='UID')cur.uid=p.value;
-    else if(p.name==='STATUS')cur.status=p.value.toUpperCase();
+    else if(p.name==='STATUS')cur.status=p.value.trim().toUpperCase();
+    // Marked “show as free” (or working elsewhere): on the calendar, but not a commitment.
+    else if(p.name==='TRANSP'){if(/^TRANSPARENT$/i.test(p.value.trim()))cur.free=true;}
+    else if(p.name==='X-MICROSOFT-CDO-BUSYSTATUS'){if(/^(?:FREE|WORKINGELSEWHERE)$/i.test(p.value.trim()))cur.free=true;}
     else if(p.name==='DTSTART'){const w=parseWall(p.value);if(w)cur.start={w,tz:p.params.TZID};}
     else if(p.name==='DTEND'){const w=parseWall(p.value);if(w)cur.end={w,tz:p.params.TZID};}
     else if(p.name==='DURATION')cur.duration=parseDuration(p.value);
@@ -172,7 +178,8 @@ function farAway(e,from,to){const start=roughMs(e.start.w),end=e.end?roughMs(e.e
 function eventsBetween(events,from,to){
   const moved=new Map(),series=new Map(),out=[];
   for(const e of events)if(e.recurrenceId!==undefined&&e.uid)moved.set(e.uid+'|'+e.recurrenceId,e);
-  const add=(e,title,start,length)=>{if(start<to&&start+Math.max(length,1)>from)out.push({title:title||'(No title)',location:e.location||'',start,end:start+length,allDay:!!e.start.w.date});};
+  // free: not a commitment. repeats: part of a series. usual: when a moved occurrence would normally have been.
+  const add=(e,title,start,length,more)=>{if(start<to&&start+Math.max(length,1)>from)out.push({title:title||'(No title)',location:e.location||'',start,end:start+length,allDay:!!e.start.w.date,...(e.free?{free:true}:{}),...more});};
   for(const e of events){
     if(e.recurrenceId!==undefined||e.status==='CANCELLED')continue;
     if(moved.size&&e.uid&&!series.has(e.uid))series.set(e.uid,e);
@@ -181,7 +188,7 @@ function eventsBetween(events,from,to){
     for(const start of e.rule?occurrenceStarts(e,to,from,length):[first]){
       const day=new Date(start),key=e.start.w.date?Date.UTC(day.getFullYear(),day.getMonth(),day.getDate()):start;
       if(e.exdates.includes(key)||e.uid&&moved.has(e.uid+'|'+key))continue;
-      add(e,e.summary,start,length);
+      add(e,e.summary,start,length,e.rule?{repeats:true}:null);
     }
   }
   // A moved occurrence is shown where it was moved to, whether it came from before, inside or after the window.
@@ -190,7 +197,7 @@ function eventsBetween(events,from,to){
     const {start,length}=spanOf(e),id=e.recurrenceId;if(start>=to||start+Math.max(length,1)<=from)continue;
     // Only when the series really has that occurrence: a leftover from a shortened series is not shown.
     const real=(own.rule?occurrenceStarts(own,id+SLACK,id-SLACK):[spanOf(own).start]).some(ms=>{const d=new Date(ms);return (own.start.w.date?Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()):ms)===id;});
-    if(real)add(e,e.summary||own.summary,start,length);
+    if(real)add(e,e.summary||own.summary,start,length,{repeats:true,...(start!==id&&!e.start.w.date&&!own.start.w.date?{usual:id}:{})});
   }
   return out.sort((a,b)=>Number(b.allDay)-Number(a.allDay)||a.start-b.start);
 }
@@ -234,7 +241,7 @@ function freeAnswer(events,span,now=new Date()){
     const d=new Date(first.getFullYear(),first.getMonth(),first.getDate()+i);
     let from=new Date(d.getFullYear(),d.getMonth(),d.getDate(),9).getTime();const to=new Date(d.getFullYear(),d.getMonth(),d.getDate(),18).getTime();
     if(to<=now.getTime())continue;from=Math.max(from,Math.ceil(now.getTime()/900000)*900000);
-    const busy=eventsBetween(events,from,to).filter(e=>!e.allDay).map(e=>[Math.max(e.start,from),Math.min(Math.max(e.end,e.start+1),to)]).sort((a,b)=>a[0]-b[0]);
+    const busy=eventsBetween(events,from,to).filter(e=>!e.allDay&&!e.free).map(e=>[Math.max(e.start,from),Math.min(Math.max(e.end,e.start+1),to)]).sort((a,b)=>a[0]-b[0]);
     const gaps=[];let t=from;for(const [s,e] of busy){if(s-t>=30*60000)gaps.push([t,s]);t=Math.max(t,e);}if(to-t>=30*60000)gaps.push([t,to]);
     const label=span==='week'?dayName(d.getTime()):span==='tomorrow'?'Tomorrow':'Today';
     lines.push(gaps.length?`${label}: ${gaps.map(([a,b])=>`${clock(a)}–${clock(b)}`).join(', ')}`:`${label}: no free time between 9:00 and 18:00`);
@@ -243,7 +250,7 @@ function freeAnswer(events,span,now=new Date()){
   return 'Free between 9:00 and 18:00 (30 minutes or more):\n'+lines.join('\n');
 }
 function conflictsAnswer(events,span,now=new Date()){
-  const {from,to}=spanRange(span==='next'?'week':span,now),list=eventsBetween(events,from,to).filter(e=>!e.allDay&&e.end>e.start);
+  const {from,to}=spanRange(span==='next'?'week':span,now),list=eventsBetween(events,from,to).filter(e=>!e.allDay&&!e.free&&e.end>e.start);
   const pairs=[];for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length&&list[j].start<list[i].end;j++)pairs.push([list[i],list[j]]);
   const when=span==='today'?'today':span==='tomorrow'?'tomorrow':'in the next 7 days';
   if(!pairs.length)return `No overlapping events ${when}.`;
