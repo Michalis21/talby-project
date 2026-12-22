@@ -18,6 +18,11 @@ on:
       - 'docs/**'
       - 'website/**'
   workflow_dispatch:
+    inputs:
+      quick:
+        description: Only the app itself, without the timing and live-control parts (for trying a fix; pull requests always run everything)
+        type: boolean
+        default: false
 
 concurrency:
   group: native-smoke-${{ github.ref }}
@@ -58,10 +63,10 @@ jobs:
         if: always()
         run: node scripts/smoke-summary.cjs "$env:TALBY_SMOKE_PROFILE\smoke-report.json"
       - name: Real Windows timings (helpers, PowerShell, opening apps)
-        if: always()
+        if: always() && !inputs.quick
         run: node scripts/measure-windows-latency.cjs --json "$env:RUNNER_TEMP\talby-work\windows-latency.json"
       - name: Live everyday controls (volume, windows, settings, keyboard)
-        if: always()
+        if: always() && !inputs.quick
         run: node scripts/live-actions-check.cjs --json "$env:RUNNER_TEMP\talby-work\live-actions.json"
       - name: Upload the report
         if: always()
