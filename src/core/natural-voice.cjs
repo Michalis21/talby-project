@@ -17,7 +17,7 @@ class NaturalVoice{
   // play(packet) hands one piece to the window that plays sound and resolves {started}; silence() stops it.
   constructor({python,script,model,ready,play,silence,spawnProcess=spawn,firstSoundMs=FIRST_SOUND_MS,idleMs=IDLE_MS}){
     Object.assign(this,{python,script,model,installed:ready,play,silence,spawnProcess,firstSoundMs,idleMs});
-    this.child=null;this.loading=null;this.serial=0;this.active=null;this.kept=new Map();this.failures=0;this.idle=null;this.last=null;
+    this.child=null;this.loading=null;this.serial=0;this.active=null;this.kept=new Map();this.failures=0;this.idle=null;this.last=null;this.wanted=[];this.making=null;
   }
   // Three failed starts in a row: leave it to Windows until Talby restarts, instead of delaying every reply.
   usable(){return this.failures<3&&this.installed()===true;}
@@ -29,7 +29,7 @@ class NaturalVoice{
     if(this.loading)return this.loading;
     this.loading=new Promise(resolve=>{
       let child,buffer='',ready=false;
-      const gone=()=>{if(this.child!==child&&child)return;this.child=null;this.loading=null;clearTimeout(this.idle);if(!ready)this.failures++;resolve(false);this.broken();};
+      const gone=()=>{if(this.child!==child&&child)return;this.child=null;this.loading=null;this.making=null;clearTimeout(this.idle);if(!ready)this.failures++;resolve(false);this.broken();};
       try{child=this.child=this.spawnProcess(this.python,['-u',this.script,'--model',this.model],{stdio:['pipe','pipe','ignore'],windowsHide:true,shell:false});}
       catch{this.child=null;child=null;gone();return;}
       child.stdin.on?.('error',()=>{});child.stdout.setEncoding?.('utf8');
@@ -65,6 +65,14 @@ class NaturalVoice{
     if(!replaced){this.stop();}
     return {started:false,replaced};
   }
+  // Short words Talby says often are made while nothing else is happening, so they start the moment they are needed.
+  // One at a time, and only in silence: a real reply never waits behind more than the word being made.
+  prepare(texts,{voice,rate=1}){const who=voiceNamed(voice);if(!who)return;this.wanted=texts.filter(t=>t.length<=KEEP_CHARS).map(text=>({text,voice:who.id,rate,key:`${who.id}|${rate}|${text}`})).filter(w=>!this.kept.has(w.key));this.makeNext();}
+  makeNext(){
+    if(this.making||this.active&&!this.active.finished||!this.child||!this.wanted.length)return;
+    const next=this.wanted.shift();this.making={id:++this.serial,key:next.key,pieces:[]};this.send({id:this.making.id,text:next.text,voice:next.voice,rate:next.rate});
+  }
+  keep(key,pieces){this.kept.set(key,pieces);if(this.kept.size>KEEP)this.kept.delete(this.kept.keys().next().value);}
   // The next words of a reply that was started with open:true. False when there is no such reply any more.
   append(text){
     const job=this.active;text=String(text||'').trim();if(!job?.open||job.finished||!this.child)return false;
@@ -74,6 +82,11 @@ class NaturalVoice{
   end(){const job=this.active;if(!job?.open)return;job.open=false;if(!job.waiting)this.receive({id:job.id,done:true,ended:true});}
   send(packet){try{this.child?.stdin.write(JSON.stringify(packet)+'\n');}catch{}}
   receive(packet){
+    if(this.making?.id===packet.id){
+      if(packet.done||packet.failed){const made=this.making;this.making=null;if(packet.done&&made.pieces.length)this.keep(made.key,made.pieces);this.makeNext();}
+      else if(typeof packet.pcm==='string'){const {index,rate,text,gap,pcm}=packet;this.making.pieces.push({index,rate,text,gap,pcm});}
+      return;
+    }
     const job=this.active;if(!job||packet.id!==job.id)return;
     if(packet.failed){this.broken();return;}
     if(packet.done){
@@ -81,8 +94,8 @@ class NaturalVoice{
       if(job.open||job.waiting>0&&!packet.kept){if(!job.pieces.length)job.settle(false);return;}
       this.play({id:job.id,last:true}).catch(()=>{});
       if(!job.pieces.length)job.settle(false);
-      else if(!packet.kept&&!packet.cancelled&&!packet.ended&&job.text.length<=KEEP_CHARS&&job.pieces[0].index===0&&job.pieces.at(-1).index===job.pieces.length-1){this.kept.set(job.key,job.pieces);if(this.kept.size>KEEP)this.kept.delete(this.kept.keys().next().value);}
-      job.finished=true;return;
+      else if(!packet.kept&&!packet.cancelled&&!packet.ended&&job.text.length<=KEEP_CHARS&&job.pieces[0].index===0&&job.pieces.at(-1).index===job.pieces.length-1)this.keep(job.key,job.pieces);
+      job.finished=true;this.makeNext();return;
     }
     if(typeof packet.pcm!=='string')return;
     const {index,rate,text,gap,pcm}=packet,piece={index,rate,text,gap,pcm};job.pieces.push(piece);job.said+=text.replace(/\s/g,'').length;
@@ -101,6 +114,6 @@ class NaturalVoice{
     if(!job.finished)this.send({cancel:job.id});job.settle(false);
     this.silence();return true;
   }
-  close(){clearTimeout(this.idle);const child=this.child;this.stop();this.child=null;this.loading=null;if(child){try{child.stdin.end();}catch{}try{child.kill();}catch{}}}
+  close(){clearTimeout(this.idle);const child=this.child;this.stop();this.child=null;this.loading=null;this.making=null;if(child){try{child.stdin.end();}catch{}try{child.kill();}catch{}}}
 }
 module.exports={NaturalVoice,VOICES,voiceNamed};

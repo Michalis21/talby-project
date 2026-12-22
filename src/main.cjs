@@ -1754,7 +1754,8 @@ const speechEngine={
     if(!voiceNamed(args.voice))return this.system(args);
     const onWindows=async(text,after=false)=>{const voice=pickVoice(await this.call('window.talbySpeech?window.talbySpeech.voices():[]'),{lang:'en'});return voice?this.system({...args,text,voice:voice.name,lang:voice.lang,after}):{started:false};};
     const said=await naturalVoice?.speak({...args,onBroken:rest=>onWindows(rest,true).catch(()=>{})});
-    return said?.started||said?.replaced?said:onWindows(args.text);
+    if(!said?.started&&!said?.replaced)return onWindows(args.text);
+    if(said.started&&args.untilEnd)await this.ended();return said;
   },
   // Continues a reply that is already being spoken.
   async append(args){if(naturalVoice?.append(args.text))return {started:true};const list=await this.call('window.talbySpeech?window.talbySpeech.voices():[]'),voice=list.find(v=>v.name===args.voice)||pickVoice(list,{lang:'en'});return voice?this.system({...args,voice:voice.name,lang:voice.lang,append:true,after:true}):{started:false};},
@@ -1762,7 +1763,7 @@ const speechEngine={
   async stop(){liveSpeech?.cancel();liveSpeech=null;const was=naturalVoice?.stop()||false;return await this.call('window.talbySpeech?window.talbySpeech.stop():false')||was;},
   ended(){return this.call('window.talbySpeech?window.talbySpeech.ended():true');},
   // Loads the chosen voice while the person is still talking, so the reply doesn't wait for it.
-  warm(){if(voiceNamed(db.settings.speechVoice))naturalVoice?.warm();},
+  warm(){if(voiceNamed(db.settings.speechVoice))naturalVoice?.warm().then(ok=>{if(ok)naturalVoice.prepare(OFTEN_SAID,{voice:db.settings.speechVoice,rate:db.settings.speechRate||1});});},
   // “Use a natural voice”: one download, then Talby switches and says hello in it.
   getNatural(){
     const already=naturalModel.status().installing,megabytes=Math.round(naturalModel.downloadBytes/1e6);
@@ -1775,6 +1776,7 @@ const speechEngine={
 };
 // A conversation, not a walkie-talkie: once Talby has said its answer, it listens for the next words the same way it does
 // after a silent answer. The short pause lets the room go quiet first. A new request or “stop” in between ends the session.
+const OFTEN_SAID=['Done.','Okay.','All set.','Sure.','Alright.','Okay, done.','Cancelled.','Stopped.'];
 let openFollowup=()=>{};
 async function followSpoken(result,sessionToken){
   if(!result?.messageId||!db.settings.followUpEnabled)return;

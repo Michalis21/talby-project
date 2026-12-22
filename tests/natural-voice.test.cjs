@@ -117,6 +117,13 @@ test('stopping the player fades within 15 ms and a dead sound card is reported',
   p.context.dead=true;const dead=player(),silent=dead.speech.play({id:2,index:0,rate:44100,text:'Hi.',gap:0,pcm:second});dead.context.dead=true;assert.equal((await silent).started,false);
 });
 
+test('words said often are ready before they are needed, one at a time and never ahead of a reply',async()=>{
+  const r=rig();await r.voice.warm();r.voice.prepare(['Done.','Okay.'],{voice:'Coral',rate:1});
+  assert.equal(r.sent.length,1,'one at a time');await tick(10);assert.deepEqual(r.sent.map(p=>p.text),['Done.','Okay.']);assert.equal(r.plays.length,0,'made in silence');
+  assert.equal((await r.voice.speak({text:'Done.',voice:'Coral'})).started,true);assert.equal(r.sent.length,2,'nothing left to make');
+  r.voice.prepare(['Done.','Okay.'],{voice:'Coral',rate:1});await tick(5);assert.equal(r.sent.length,2);r.voice.close();
+});
+
 test('an open reply keeps going sentence by sentence and ends only when told',async()=>{
   const r=rig();await r.voice.speak({text:'First one.',voice:'Coral',open:true});await tick(5);
   assert.deepEqual(r.plays.map(p=>p.last||p.text),['First one.'],'still open');
