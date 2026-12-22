@@ -75,13 +75,19 @@ jobs:
       - name: Time speech decode options on the same clips
         if: always()
         shell: pwsh
-        run: .runtime\Scripts\python scripts\benchmark-speech-options.py "$env:TALBY_SMOKE_PROFILE\models" "$env:TALBY_TEST_WORK\voice-clips"
+        run: |
+          # The model the app downloaded: English-only for English speakers, the other one for everybody else.
+          $model = @('models-english', 'models') | ForEach-Object { Join-Path $env:TALBY_SMOKE_PROFILE $_ } | Where-Object { Test-Path (Join-Path $_ 'model.bin') } | Select-Object -First 1
+          .runtime\Scripts\python scripts\benchmark-speech-options.py "$model" "$env:TALBY_TEST_WORK\voice-clips"
       # The smaller-model comparison (scripts/benchmark-speech-models.py) is recorded in VOICE_PERFORMANCE_REPORT.md; run it by hand when the model changes.
       - name: Count false wake-ups on everyday speech
         if: always()
         continue-on-error: true
         shell: pwsh
-        run: .runtime\Scripts\python scripts\benchmark-false-wake.py "$env:TALBY_SMOKE_PROFILE\models" "$env:RUNNER_TEMP\false-wake" --json "$env:TALBY_SMOKE_PROFILE\false-wake.json"
+        run: |
+          # The model the app downloaded: English-only for English speakers, the other one for everybody else.
+          $model = @('models-english', 'models') | ForEach-Object { Join-Path $env:TALBY_SMOKE_PROFILE $_ } | Where-Object { Test-Path (Join-Path $_ 'model.bin') } | Select-Object -First 1
+          .runtime\Scripts\python scripts\benchmark-false-wake.py "$model" "$env:RUNNER_TEMP\false-wake" --json "$env:TALBY_SMOKE_PROFILE\false-wake.json"
       - name: Summarise the report
         if: always()
         run: node scripts/smoke-summary.cjs "$env:TALBY_SMOKE_PROFILE\smoke-report.json"

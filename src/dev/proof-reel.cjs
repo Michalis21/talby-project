@@ -7,6 +7,7 @@
 const fs=require('node:fs');
 const path=require('node:path');
 const {spawn,spawnSync}=require('node:child_process');
+const {fixMisheard:asRequest}=require('../core/misheard.cjs');
 const {ownName}=require('../core/own-name.cjs');
 const {until,synthesize,installedVoices,replyAfter,words}=require('./voice-smoke.cjs');
 
@@ -33,7 +34,7 @@ const STEPS=[
   {say:'No, make it thirty.',follows:true,proof:'The 40-minute timer became a 30-minute one',check:ctx=>timers(ctx).some(t=>t.seconds===1800)&&!timers(ctx).some(t=>t.seconds===2400)},
   {say:'No, never mind.',follows:true,proof:'That timer is gone again',before:ctx=>timers(ctx).some(t=>t.seconds===1800),check:ctx=>!timers(ctx).some(t=>[1800,2400].includes(t.seconds))},
   // As most people say it. The built-in voice reads the written name letter by letter: "M R Beast".
-  {say:"Search YouTube and open MrBeast's show.",spoken:"Search YouTube and open Mister Beast's show.",proof:'The browser window shows YouTube',before:()=>!/youtube/i.test(browser()),check:async(ctx,reply,record)=>{let title='';const seen=await until(()=>/youtube/i.test(title=browser()),20000,400);record.windowTitle=title;return seen;}},
+  {say:"Search YouTube and open MrBeast's show.",spoken:"Search YouTube and open Mister Beast's show.",proof:'The browser window shows YouTube, for the right show',before:()=>!/youtube/i.test(browser()),check:async(ctx,reply,record)=>{let title='';const seen=await until(()=>/youtube/i.test(title=browser()),20000,400);record.windowTitle=title;return seen&&/mr\.? ?beast['’]?s? show/i.test(asRequest(record.heard));}},
   // The everyday case: the browser is already open.
   {say:'Search YouTube for lofi music.',proof:'The browser window shows the lofi results',before:()=>!/lofi/i.test(browser()),check:async(ctx,reply,record)=>{let title='';const seen=await until(()=>/lofi/i.test(title=browser()),20000,400);record.windowTitle=title;return seen;}},
   {say:'Set the timer to eight minutes, mate.',proof:'An 8-minute timer is saved',check:ctx=>timers(ctx).some(t=>t.seconds===480)},
@@ -51,7 +52,9 @@ async function run(ctx){
   const {assert,report,app,db,mic,voice}=ctx,micDir=process.env.TALBY_VIRTUAL_MIC,out=process.env.TALBY_REEL_DIR,ffmpeg=process.env.TALBY_REEL_FFMPEG;
   if(process.platform!=='win32'||!micDir||!out||!ffmpeg){assert('The proof reel has Windows, a virtual microphone, an output folder and a recorder',false);return;}
   fs.mkdirSync(micDir,{recursive:true});fs.mkdirSync(out,{recursive:true});db.settings.followUpEnabled=false;
-  const events=[];voice.on('update',event=>events.push({...event,at:Date.now()}));
+  const events=[],shown=[];voice.on('update',event=>{events.push({...event,at:Date.now()});
+    // What the pill says while the person is still talking: for a quick answer, that is already the answer.
+    if(event.type==='partial')setImmediate(()=>{const chip=ctx.snapshot().voice.live?.chip;if(chip?.icon==='answer')shown.push({label:chip.label,at:Date.now()});});});
   ctx.audioStart();
   const ready=await until(()=>voice.ready&&mic.state==='ready',20*60000,200);
   assert(`The speech engine is ready (${mic.state})`,ready);if(!ready)return;
@@ -89,6 +92,7 @@ async function run(ctx){
       if(step.quiet){await wait(2500);record.answerMs=null;record.answerAt=Date.now()-startedAt;record.reply='(left alone)';record.passed=!!step.check(ctx,'')&&!!record.heard;record.endAt=record.answerAt;continue;}
       const answer=()=>replyAfter(ctx.currentChat(),chatId,sequence);
       if(!await until(()=>!ctx.busy()&&answer(),45000))throw new Error('No answer arrived');
+      const reply=String(answer().text||''),seen=shown.find(s=>s.at>played.startedAt&&s.label===reply);if(seen)record.answerSeenMs=seen.at-played.endedAt;
       record.answerMs=Date.now()-played.endedAt;record.answerAt=Date.now()-startedAt;record.reply=String(answer().text||'').slice(0,220);
       await wait(700);
       record.passed=!!await step.check(ctx,record.reply,record)&&!!clean;if(!clean)record.error='The starting state was not clean, so this proves nothing';

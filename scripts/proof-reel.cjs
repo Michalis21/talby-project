@@ -16,7 +16,7 @@ function captions(steps,width,height,strip){
   steps.forEach((s,i)=>{if(!Number.isFinite(s.speechStart))return;
     const last=end(i)||(s.endAt||s.speechEnd)+3000,shown=Math.min(last,s.answerAt||s.endAt||last);
     lines.push(`Dialogue: 0,${stamp(s.speechStart)},${stamp(shown)},Said,,0,0,0,,Spoken: “${ass(s.said)}”`);
-    lines.push(`Dialogue: 0,${stamp(shown)},${stamp(last)},${s.passed?'Done':'Miss'},,0,0,0,,${s.passed?'Checked':'Missed'}: ${ass(s.passed?s.proof:s.error||s.proof)}${s.passed&&s.answerMs?' · '+seconds(s.answerMs):''}`);});
+    lines.push(`Dialogue: 0,${stamp(shown)},${stamp(last)},${s.passed?'Done':'Miss'},,0,0,0,,${s.passed?'Checked':'Missed'}: ${ass(s.passed?s.proof:s.error||s.proof)}${s.passed&&s.answerSeenMs<0?' · on screen '+seconds(-s.answerSeenMs)+' before the last word ended':s.passed&&s.answerMs?' · '+seconds(s.answerMs):''}`);});
   const size=Math.round(strip*0.36),style=(name,colour)=>`Style: ${name},Segoe UI,${size},${colour},&H00000000,&H00000000,0,1,0,0,2,40,40,${Math.round(strip*0.3)},1`;
   return ['[Script Info]','ScriptType: v4.00+',`PlayResX: ${width}`,`PlayResY: ${height+strip}`,'WrapStyle: 0','','[V4+ Styles]','Format: Name, Fontname, Fontsize, PrimaryColour, OutlineColour, BackColour, Bold, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
     style('Said','&H00F2F5F5'),style('Done','&H00B4E0A8'),style('Miss','&H007A9CFF'),'','[Events]','Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',...lines,''].join('\n');

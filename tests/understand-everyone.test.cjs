@@ -4,6 +4,8 @@ const {alike,closest}=require('../src/core/sounds-like.cjs');
 const {otherWords}=require('../src/core/other-words.cjs');
 const {learnRepeat,remember,myWay,cleanMyVoice,myVoiceMessage,LIMIT}=require('../src/core/my-voice.cjs');
 const {interpretRequest}=require('../src/core/request-routing.cjs');
+// One clock for the whole file: an alarm counts the seconds until its time, so two readings could differ by one.
+test.mock.timers.enable({apis:['Date'],now:Date.now()});
 const now=Date.now(),act=t=>{const {original,...i}=interpretRequest(fixMisheard(t),{now});return JSON.stringify(i,(k,v)=>typeof v==='number'&&v>1e11?Math.round(v/60000):typeof v==='string'?v.toLowerCase().replace(/[.,]+$/,''):v);};
 const same=(meant,ways)=>{for(const way of ways)assert.equal(act(way),act(meant),way);};
 
@@ -103,4 +105,31 @@ test('said as a wish, still a request',()=>{
 test('small slips of the pen around a name',()=>{
   same("Search YouTube and open MrBeast's show",["Search YouTube and OpenMrBeast's show"]);same('Open Spotify and play Coldplay',['Open, Spotify, and play Coldplay.']);
   same('Pause the music',['Host the music.','Ask the music.']);same('Close Chrome and open the calculator',['Close Crone and open the calculator.']);same('Take a screenshot',['Take the screenshot.']);
+});
+test('a bare number is minutes, unless it could be hours',()=>{
+  same('Set a timer for 10 minutes',['set a timer for 10','timer for ten']);
+  same('Remind me in 10 minutes to check the oven',['remind me in 10 to check the oven']);
+  same('Set an alarm in 20 minutes',['wake me in 20']);same('add 5 minutes to the timer',['add 5 to the timer','add 5 more to my timer']);
+  for(const said of ['set a timer for 2','set a timer for ten people','add 5 to 10'])assert.notEqual(interpretRequest(fixMisheard(said),{now}).type,'timer',said);
+  same('close this window',['close this']);same('empty the recycle bin',['empty the bin','clean out the trash']);
+});
+test('a name that runs into the next word is still that name',()=>{
+  same("Search YouTube and open MrBeast's show",['Search YouTube and open MrBeastsChe','Search YouTube and open MrBeasts show.','Search YouTube and open Mr. Beastshow','Search YouTube and open mister Beast show','Search you to then open Mr. Beast\u2019s show.','Searchy Tooth and Open MrBeast show.']);
+  for(const said of ['Search YouTube for MrBeast burger','Play the new MrBeast video'])assert.match(fixMisheard(said),new RegExp(said.split(' ').pop(),'i'),said);
+  assert.notEqual(interpretRequest(fixMisheard('watch for new videos on YouTube'),{now}).type,'site-then');
+});
+test('a city that came back as an everyday word is still that city',()=>{
+  same('Search for flights to Rome',['Search for flights to roam.','Search for flights to roll.','Search for flights to home.','Search for flights to roll them.']);
+  same('Search for flights to Paris',['search for flights to pairs']);same('Search for hotels in Barcelona',['search for hotels in bar salona']);
+  assert.equal(fixMisheard('search for flights from London to roam tomorrow'),'search for flights from London to Rome tomorrow');
+  // A capital letter means the recogniser knew the place; everyday words keep their meaning.
+  for(const said of ['Search for flights to Nome.','Search for restaurants in town','What time is it at home','Search for hotels in my area','Search for flights to the moon','Search for apartments in nice areas'])assert.equal(fixMisheard(said),said);
+});
+test('more of what recognisers really wrote for short requests',()=>{
+  same('Open Notepad',['Open Note, but...','or the notepad.','Up a notepad.']);same('Maximize Notepad',['MaximizeNope add.','Maximize nupel']);
+  same('Set a timer for ten minutes, no, make it fifteen.',['Is that a timer for 10 minutes? No, make it 15.','Let it timer for 10 minutes. Now make it 15.']);
+  same('Remind me to call the dentist tomorrow at nine',['Mining me to call the dentist tomorrow at 9.','Remind me to call the dentist immoral at 9.']);
+  same('Pause the music',['cost the music']);same('Mute the sound',["You've the sound.",'Upe a sound.']);same('Close Chrome and open the calculator',['Close crawl and open the calculator.']);
+  same('Open Spotify and play Coldplay',['Open, Spotify and play cold rail.','Open Spotify and play cool play.']);
+  for(const said of ['Remind me to buy a tomato','Open my notes','How much does the music cost?','Open Crown Casino website'])assert.equal(fixMisheard(said),said);
 });

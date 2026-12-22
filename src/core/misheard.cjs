@@ -7,18 +7,32 @@
 //   3. a first word that came out wrong, only when the rest of the sentence already says what was meant.
 // Steps 2 and 3 run only when the request makes no sense as it stands, and only towards something harmless.
 // Dictation and meetings never come here: those keep the words exactly as heard.
-const {alike,closest,startsAlike}=require('./sounds-like.cjs');
+const {alike,closest,startsAlike}=require('./sounds-like.cjs'),{famousName}=require('./famous-names.cjs'),{placeName}=require('./places.cjs');
 
 const FORMS=[
   [/\bper cent\b/gi,'percent'],[/\bto[ -]morrow\b/gi,'tomorrow'],[/\bto[ -]night\b/gi,'tonight'],
   [/\b(?:u[ -]?tube|yoo ?tube|you[ -]tube|ut?ube)\b/gi,'YouTube'],
-  [/\b(?:you to+|your tube|tube)(?= and (?:open|play|find|show|search)\b)/gi,'YouTube'],
+  [/^such ?y ?tube\b/i,'Search YouTube'],[/^(search(?: ?y| you)? ?(?:tube|youtube)),? an open /i,'Search YouTube and open '],[/^search ?y ?(?:tooth|tube|toot)\b/i,'Search YouTube'],[/^(search )(?:you to+|you tooth|your tube|chew ?too?[bt]?e?) then(?= (?:open|play|find|show)\b)/i,'$1YouTube and'],
+  [/\b(?:you to+|you tooth|chew toot|your tube|tube)(?= and (?:open|play|find|show|search)\b)/gi,'YouTube'],
   [/\b(?:mister|mistah|mistar)\.? (?=[a-z])/gi,'Mr. '],[/\bm\.? ?r\.? (?=[a-z]{2})/gi,'Mr. '],[/\b(?:missus|missis)\.? (?=[a-z])/gi,'Mrs. '],
   // The best known channel of all is written as one word.
   [/\bmr\.? ?beast(?=['’]?s?\b)/gi,'MrBeast'],
+  // "MrBeast's show" run together: "MrBeastsChe", "MrBeastshow", "MrBeasts cho". No real word starts with this name.
+  [/\bmr\.? ?beast['’]?s? ?(?:s?che|s?cho|shou?|shows?|shaw|shoe|chow|sha|shol?e?|jo|joe)\b/gi,"MrBeast's show"],
   [/\bopen(?=mr\.? ?beast)/gi,'open '],[/\b(mrbeast(?:['’]?s)?)(?=(?:show|channel|video)s?\b)/gi,'$1 '],
   // A pause for breath after the first word: "Open, Spotify, and play Coldplay".
   [/^(open|close|play|launch|start|search|mute|pause|take|set), (?=\S)/i,'$1 '],[/^(open [\w .]{2,24}), (and play\b)/i,'$1 $2'],
+  // The day in a reminder: "call the dentist immoral at nine".
+  [/^(remind me .+ )(?:immoral|tomato|to moral|two moro|tomorow)(?= at \d)/i,'$1tomorrow'],
+  // Notepad comes back in pieces: "Open Note, but...", "up a notepad", "or the notepad".
+  [/^(open|close|maximi[sz]e|minimi[sz]e) ?(?:note?,? (?:but|bad|bat|pat|card|path|pack|pet)|no(?:pe|te)? add|nupel|snow ?pad|out add?|node[- ]add|no pride)[.… ]*$/i,'$1 Notepad'],
+  [/^(?:up|op|hope|or|oh)(?: ?(?:a|an|the|in|on))? (?=(?:notepad|calculator|spotify|chrome|youtube|excel|word|powerpoint|paint)[.!]?$)/i,'Open '],
+  [/^(?:is that|let it|let a|said a|sit a|let's? (?:a|it)) (?:a )?timer (?=for \d)/i,'Set a timer '],[/^(?:mining|binding|mind in|remained|rewind|reminding) me to\b/i,'Remind me to'],
+  [/^(?:you['’]?(?:ve)?|upe|ute|yoot|uke|youth|heat|new)[ -]?(?:a|the|of the)[ -]sound(?:[.!]? (?:yoot|mute|you) the sound)?(?=[.!]?$)/i,'Mute the sound'],[/\bYouTube and (?:helping|hoping|opened|opening|happen) /gi,'YouTube and open '],
+  [/^(?:flows?|those|lows?|close) ?s?chrom(?:e|ed|an|a)?(?: and| an)? open(?:ed)? /i,'Close Chrome and open '],[/^(?:flows?|those|lows?) ?scrome\b/i,'Close Chrome'],
+  [/^(?:we'll|well) then (?=spotify\b)/i,'Open '],
+  [/\b((?:seconds?|minutes?|hours?)),? no,? (?:make at|may get|make get|maker|may cut) (?=\d)/gi,'$1, no, make it '],
+  [/^cost (?=(?:the |this )?(?:music|song|video)[.!]?$)/i,'pause '],[/^((?:close|open|quit) )(?:crawl|krull?|crome|crone|chrom|kroll|groan|crown)(?=[.!]?$| and\b)/i,'$1Chrome'],
   [/^take (?:the|this|my) screenshot(?=[.!]?$)/i,'take a screenshot'],
   [/\b(?:wi|why|wee|whi) ?(?:fi|fy|phi|fee)\b/gi,'Wi-Fi'],[/\bblue tooth\b/gi,'Bluetooth'],
   [/\bscreen (?:shot|shut|short|shoot)\b/gi,'screenshot'],[/\bnote pad\b/gi,'Notepad'],
@@ -28,7 +42,7 @@ const FORMS=[
 // "for seven thirty" comes back as "for 730", "7.30" or "7-30". Only next to a word about time.
 const CLOCK=/\b(at|for|by|until|till) (\d{1,2})[-. ]?([0-5]\d)(?!\d|[.:-]\d|%| ?(?:seconds?|minutes?|mins?|hours?|days?|percent|euros?|dollars?|pounds?|people|items?|km|miles?|words?|pages?)\b)/gi;
 const spell=text=>{
-  const words=FORMS.reduce((w,[from,to])=>w.replace(from,to),text);
+  const words=placeName(famousName(FORMS.reduce((w,[from,to])=>w.replace(from,to),text)));
   return /\b(?:alarm|remind|reminder|wake|meeting|appointment|calendar)\b/i.test(words)?words.replace(CLOCK,(all,at,h,m)=>Number(h)<24&&Number(h)>0?`${at} ${h}:${m}`:all):words;
 };
 

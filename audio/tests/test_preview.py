@@ -176,3 +176,17 @@ def test_the_first_words_are_checked_more_often_than_the_rest():
     assert preview.interval(1.0) == INTERVAL
     preview.cost = None
     assert preview.interval(1.0) == INTERVAL
+
+
+def test_words_of_the_final_decode_are_settled_at_once():
+    published = []
+    preview = LivePreview()
+    preview.reset(4)
+    publish = lambda text, generation, stable_chars: published.append((text, stable_chars))
+    preview.accept("remind me to call the dentist tomorrow at", 4, publish, 2.0)
+    preview.accept("Remind me to call the dentist tomorrow at 9.", 4, publish, 3.0, settled=True)
+    words = "Remind me to call the dentist tomorrow at 9."
+    assert published[-1] == (words, len(words)) and preview.heard == (words, 3.0)
+    # They went on after all: the last word is open again until it is heard twice.
+    preview.accept("Remind me to call the dentist tomorrow at 9 30", 4, publish, 4.0)
+    assert published[-1][0].endswith("30") and published[-1][1] < len(published[-1][0])

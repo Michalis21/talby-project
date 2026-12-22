@@ -7,7 +7,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {EventEmitter}=require('node:events');
 const {PassThrough}=require('node:stream');
-const {StandardSpeech,FAILURE}=require('../src/core/standard-speech.cjs');
+const {StandardSpeech,SpeechModels,FAILURE}=require('../src/core/standard-speech.cjs');
 
 function fixture(t,behaviour){
   const dir=makeTempDir('std');t.after(()=>removeTempDir(dir));
@@ -120,4 +120,43 @@ test('turning voice off stops the download and its retries; main shows MB progre
   assert.match(main,/if\(persist\)\{db\.settings\.voiceEnabled=false;save\(\);standardSpeech\?\.cancel\(\);\}/);
   const voice=fs.readFileSync(path.join(__dirname,'..','src','core','voice.cjs'),'utf8');
   assert.match(voice,/this\.fail\(typeof error\.userMessage==='string'\?error\.userMessage:/);
+});
+
+// Which model listens: the English-only one for people who speak only English, the multilingual one for everybody else.
+function models(t,{language='en',english=false,standard=false}={}){
+  const install=f=>{fs.mkdirSync(f.destination,{recursive:true});fs.writeFileSync(path.join(f.destination,'model.bin'),'12345678');fs.writeFileSync(path.join(f.destination,'config.json'),'{}');};
+  const en=fixture(t,installs),all=fixture(t,installs);if(english)install(en);if(standard)install(all);
+  const state={language};return {state,en,all,speech:new SpeechModels({language:()=>state.language,english:en.speech,standard:all.speech})};
+}
+test('a new PC downloads one model: the one for the language spoken there',async t=>{
+  const f=models(t);assert.equal(f.speech.destination,f.en.destination);assert.equal(f.speech.improving,false);
+  await f.speech.ensure();assert.deepEqual([f.en.calls.length,f.all.calls.length],[1,0]);assert.equal(f.speech.ready(),true);
+  const greek=models(t,{language:'auto'});await greek.speech.ensure();assert.deepEqual([greek.en.calls.length,greek.all.calls.length],[0,1]);
+});
+test('a PC that already has the multilingual model keeps hearing at once and gets the better one in the background',async t=>{
+  const f=models(t,{standard:true});
+  assert.equal(f.speech.ready(),true,'voice does not wait for a download');assert.equal(f.speech.destination,f.all.destination);assert.equal(f.speech.improving,true);
+  assert.equal(await f.speech.improve(),true);
+  assert.equal(f.speech.destination,f.en.destination);assert.equal(f.speech.improving,false);
+  assert.equal(await f.speech.improve(),false,'nothing left to do');assert.equal(f.en.calls.length,1);
+});
+test('choosing another language goes back to the multilingual model, also halfway through',async t=>{
+  const f=models(t,{english:true});assert.equal(f.speech.ready(),true);
+  f.state.language='auto';assert.equal(f.speech.ready(),false);assert.equal(f.speech.destination,f.all.destination);
+  const g=models(t,{standard:true}),better=g.speech.improve();g.state.language='el';assert.equal(await better,false,'no restart for a model that is not used');
+});
+test('a failed background download changes nothing',async t=>{
+  const f=models(t,{standard:true});f.en.speech.attempt=async()=>{throw Object.assign(new Error('x'),{code:'disk'});};
+  await assert.rejects(f.speech.improve());assert.equal(f.speech.ready(),true);assert.equal(f.speech.destination,f.all.destination);
+});
+test('the installer is told which model, and the English manifest is the one it pins',()=>{
+  const crypto=require('node:crypto'),audio=path.join(__dirname,'..','audio'),file=path.join(audio,'speech-english-manifest.json'),source=fs.readFileSync(path.join(audio,'install_model.py'),'utf8');
+  assert.equal(crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex'),source.match(/ENGLISH_MANIFEST_SHA256 = "([a-f0-9]{64})"/)[1]);
+  const manifest=JSON.parse(fs.readFileSync(file,'utf8'));
+  assert.equal(manifest.model,'Systran/faster-whisper-small.en');assert.equal(manifest.license,'MIT');
+  for(const f of manifest.files)assert.match(f.url,new RegExp(`^https://huggingface\\.co/Systran/faster-whisper-small\\.en/resolve/${manifest.revision}/`));
+  assert.ok(manifest.files.some(f=>f.file==='model.bin'&&f.bytes>400e6)&&manifest.files.some(f=>f.file==='tokenizer.json'));
+  const main=fs.readFileSync(path.join(__dirname,'..','src','main.cjs'),'utf8');
+  assert.match(main,/english:speechModel\(\{model:'english',manifest:path\.join\(audioDir,'speech-english-manifest\.json'\)/);
+  assert.ok(require('../package.json').build.extraResources.some(r=>r.from==='audio'&&r.filter.includes('speech-english-manifest.json')));
 });
