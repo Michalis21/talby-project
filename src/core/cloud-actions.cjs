@@ -10,6 +10,7 @@ const {riskyName}=require('./risky-click.cjs');
 const {quoteUntrusted}=require('./untrusted.cjs');
 const {blocked,redact,fold}=require('./screen-memory.cjs');
 const {validateKeyStep}=require('./key-press.cjs');
+const {withWords}=require('./screen-words.cjs');
 
 const LIMITS=Object.freeze({requests:6,steps:24,batch:5,controls:99,totalMs:120000,settleMs:180,text:500});
 // Windows where a wrong step runs commands or changes the system. Talby's own window is refused by the helper.
@@ -103,19 +104,22 @@ const wait=(ms,signal)=>new Promise((resolve,reject)=>{if(signal?.aborted)return
 
 // deps: look() → {window,items} | {window:null,items:[]}; words(window) → visible text, read and used on this PC only;
 // click(item,handle), keys(step), open(name); ask(messages,schema) → reply; say(text); known: learned moves for this request.
+// see(window) → {items,text}: words read from the window's pixels on this PC (screen-words.cjs). Used for clicking and proof whenever a
+// step needs it; sent to the AI only with maySee, the person's separate yes.
 // resume continues an earlier run. With approved, the one step that waited for "Go ahead" may run; without it (the person took over
 // and said "continue") the screen may have changed, so the next steps are planned afresh.
-async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},known=null,resume=null,approved=false,paused=()=>false,signal,now=Date.now,settle=LIMITS.settleMs}){
-  const started=now(),run=resume||{goal,done:[],moves:[],requests:0,typed:false,tabbed:false,risky:false,app:null,before:null,waiting:null,queue:null,expect:'',finished:false,last:''};
+async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},known=null,resume=null,approved=false,paused=()=>false,see=null,maySee=false,signal,now=Date.now,settle=LIMITS.settleMs}){
+  const started=now(),run=resume||{goal,done:[],moves:[],requests:0,typed:false,tabbed:false,risky:false,app:null,before:null,waiting:null,sight:false,queue:null,expect:'',finished:false,last:''};
   let allowed=resume&&approved?run.waiting:null,screen=await look();run.waiting=null;if(resume&&!approved){run.queue=null;run.finished=false;}
-  const visible=async()=>screen.window?` ${fold([screen.window.title,...screen.items.map(x=>x.name),await words(screen.window)].join(' '))} `:' ';
+  const lookWithWords=async()=>{const s=await look();if(!see||!s.window||refusal(s.window))return s;const seen=await see(s.window);return {window:s.window,items:withWords(s.items,seen.items),text:seen.text};};
+  const visible=async()=>screen.window?` ${fold([screen.window.title,...screen.items.map(x=>x.name),await words(screen.window),screen.text||''].join(' '))} `:' ';
   const end=(state,message,more={})=>({state,message,run,requests:run.requests,steps:count(run,true),...more});
   const perform=async step=>{
     signal?.throwIfAborted?.();
     // One go-ahead is for one step, whatever happens to it.
     const yes=allowed;allowed=null;
     // Every step looks again: the control must still be there, in a window Talby may work in.
-    if(step.do!=='open')screen=await look();
+    if(step.do!=='open')screen=await (step.do==='click'&&step.want.kind==='Words'?lookWithWords():look());
     const no=refusal(screen.window);if(no&&step.do!=='open')return {stop:end('refused',no)};
     if(!screen.window&&step.do!=='open')return {stop:end('stuck','Click into the app you want first, then say it again by voice.')};
     let item=null;if(step.do==='click'){item=sameControl(screen.items,step.want);if(!item)return {lost:true};}
@@ -148,12 +152,13 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     if(!run.expect)return false;
     // Words that were there before the work started prove nothing.
     const want=fold(run.expect);if(!want||run.before?.includes(` ${want} `))return false;
-    for(let i=0;i<3;i++){screen=await look();
+    for(let i=0;i<3;i++){screen=await (run.sight?lookWithWords():look());
       if((await visible()).includes(` ${want} `))return true;
       await wait(settle*2,signal);}
     return false;
   };
-  if(run.app===null){run.app=clip(screen.window?.app,60);const no=refusal(screen.window);if(no)return end('refused',no);run.before=await visible();}
+  if(run.app===null){run.app=clip(screen.window?.app,60);const no=refusal(screen.window);if(no)return end('refused',no);
+    if(known?.moves.some(m=>m.kind==='Words')){run.sight=true;screen=await lookWithWords();}run.before=await visible();}
   // Learned moves first: done before, so no request is needed.
   if(!resume&&known){
     run.queue=known.moves.map(m=>m.do==='click'?{do:'click',want:{name:m.name,kind:m.kind,ref:null}}:{...m});run.expect=known.expect;
@@ -164,9 +169,17 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
   if(resume){const out=await drain();if(out)return out;if(run.finished&&await proven())return end('done','',{expect:run.expect});}
   while(run.requests<LIMITS.requests){
     if(now()-started>LIMITS.totalMs)return end('stuck','This is taking too long, so I stopped.');
-    signal?.throwIfAborted?.();screen=await look();
+    signal?.throwIfAborted?.();screen=await (run.sight&&maySee?lookWithWords():look());
     const no=refusal(screen.window);if(no)return end('refused',no);
     const items=screen.items.slice(0,LIMITS.controls);
+    // Too few names to work with: the words in the window are needed, and they may only be sent after their own yes.
+    const blind=async()=>{
+      if(!see||run.sight&&maySee||!screen.window)return null;
+      if(!maySee)return end('words','',{window:screen.window});
+      run.sight=true;screen=await lookWithWords();run.before+=await visible();return false;
+    };
+    // The title bar's own buttons say nothing about what the app can do.
+    if(!items.some(i=>!/^(?:minimi[sz]e|maximi[sz]e|restore|close|system|application)$/i.test(i.name.trim()))){const out=await blind();if(out)return out;if(out===false)continue;}
     say(run.done.length?'Working out the next step…':'Working out the steps…');
     run.requests++;let raw;
     try{raw=await ask(buildMessages(goal,{...screen,items},run.done),SCHEMA);}
@@ -175,6 +188,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     if(paused())return end('paused',`You took over, so I stopped after ${count(run)}. Say “continue” and I’ll look again and carry on.`);
     const reply=parseReply(raw,items.length);
     if(!reply){run.done.push('(The last reply was not usable. Use only the listed step types and numbers.)');run.bad=(run.bad||0)+1;if(run.bad>1)return end('stuck','The free AI couldn’t plan this one.');continue;}
+    if(!reply.steps.length&&!reply.finished){const out=await blind();if(out)return out;if(out===false)continue;}
     if(!reply.steps.length&&!reply.finished)return end('stuck',reply.say||'I couldn’t find a way to do that in this window.');
     // The same plan on the same screen again means it isn't working; asking a third time would only spend the allowance.
     const mark=JSON.stringify([reply.steps,describeScreen(screen)]);if(reply.steps.length&&mark===run.last)return end('stuck','I tried that and nothing changed, so I stopped.');run.last=mark;
@@ -192,7 +206,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
 // What the person reads. "Done" only when the screen confirmed it.
 function report(result,{remaining=null}={}){
   const real=result.run.done.filter(d=>!d.startsWith('(')),list=real.length?`\n\n${real.map((d,i)=>`${i+1}. ${d}`).join('\n')}`:'';
-  const cost=result.requests?`\n\n_Used ${result.requests} free AI request${result.requests===1?'':'s'}${Number.isInteger(remaining)?`, ${remaining} left today`:''}. Only control names were sent, no picture._`:result.learned?'\n\n_I remembered how to do this, so nothing left your PC._':'';
+  const cost=result.requests?`\n\n_Used ${result.requests} free AI request${result.requests===1?'':'s'}${Number.isInteger(remaining)?`, ${remaining} left today`:''}. Only ${result.run.sight?'names and short words':'control names'} were sent, no picture._`:result.learned?'\n\n_I remembered how to do this, so nothing left your PC._':'';
   if(result.state==='done')return `Done. I checked: “${result.expect}” is on the screen.${list}${cost}`;
   if(result.state==='unproven')return `I did the steps, but I couldn’t confirm the result on the screen. Please have a look.${list}${cost}`;
   return `${result.message}${list}${cost}`;

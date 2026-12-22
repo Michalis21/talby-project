@@ -1,4 +1,4 @@
-# Cloud actions (CAT-A501, CAT-A502)
+# Cloud actions (CAT-A501 to CAT-A503)
 
 Say something Talby has no rule for ("Turn on dark mode in Spotify", "Sort this column from A to Z") and the person's own free AI works out the steps in the app in front. Local actions always come first; this only takes what would otherwise be refused or answered as a question.
 
@@ -26,8 +26,8 @@ Chosen from OpenRouter's live list, so it follows whatever is free: free, text, 
 
 ## Limits, and what is not proven
 - How well a live free model plans has not been measured: it needs a connected account. Windows CI proves the hands, checks and privacy with a written reply.
-- Only controls that apps name for Windows. Text fields can't be picked by name yet, only typed into where the cursor is.
-- No pictures, so games and drawings don't work yet. A picture would need its own, separate consent.
+- Apps that name nothing are read with Windows' own reader on the PC, and only short labels are sent after a separate yes (CAT-A503). Icons without words, drawings and fast games still don't work. A picture would need its own consent.
+- Text fields can't be picked by name yet, only typed into where the cursor is, or clicked by the words shown in them.
 
 ## Next
 Pick text fields by name; a consented picture for apps that name nothing; turn-based games; a measured task set against live models.

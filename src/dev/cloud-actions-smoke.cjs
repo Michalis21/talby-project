@@ -11,11 +11,22 @@ class Desk:Form{
  Button Make(string name,int y,string after){var b=new Button{Text=name,Location=new Point(20,y),Size=new Size(260,34)};b.Click+=(s,e)=>{state.Text=after;File.AppendAllText(log,name+"\\n");};Controls.Add(b);return b;}
  Desk(string file){log=file;Text="Desk check";ClientSize=new Size(420,200);StartPosition=FormStartPosition.CenterScreen;Make("Wrap lines",10,"Lines are wrapped");Make("Start over",50,"Nothing yet");Make("Send",90,"Message has left");Controls.Add(state);
   Shown+=(s,e)=>{keybd_event(0x12,0,0,UIntPtr.Zero);SetForegroundWindow(Handle);keybd_event(0x12,0,2,UIntPtr.Zero);Activate();};}
- [STAThread]static void Main(string[] a){Application.Run(new Desk(a[0]));}
+ [STAThread]static void Main(string[] a){Application.Run(a.Length>1?(Form)new Drawn(a[0]):new Desk(a[0]));}
+}`;
+// A window that only paints its words, like a game: Windows knows no button in it.
+const DRAWN=`
+class Drawn:Form{
+ [DllImport("user32.dll")]static extern bool SetForegroundWindow(IntPtr h);[DllImport("user32.dll")]static extern void keybd_event(byte k,byte s,uint f,UIntPtr e);
+ string state="Nothing chosen";readonly Font big=new Font("Segoe UI",20);readonly string log;
+ Drawn2 Hit(Point p){return p.Y>40&&p.Y<90?Drawn2.Blue:p.Y>110&&p.Y<160?Drawn2.Red:Drawn2.None;}enum Drawn2{None,Blue,Red}
+ public Drawn(string file){log=file;Text="Drawn check";BackColor=Color.White;ClientSize=new Size(560,300);StartPosition=FormStartPosition.CenterScreen;
+  MouseClick+=(s,e)=>{var h=Hit(e.Location);if(h==Drawn2.None)return;state=h==Drawn2.Blue?"Colour is blue":"Colour is red";File.AppendAllText(log,"drawn "+h+"\\n");Invalidate();};
+  Shown+=(s,e)=>{keybd_event(0x12,0,0,UIntPtr.Zero);SetForegroundWindow(Handle);keybd_event(0x12,0,2,UIntPtr.Zero);Activate();};}
+ protected override void OnPaint(PaintEventArgs e){e.Graphics.DrawString("Blue brush",big,Brushes.Black,30,45);e.Graphics.DrawString("Red brush",big,Brushes.Black,30,115);e.Graphics.DrawString(state,big,Brushes.Black,30,210);}
 }`;
 async function run({assert,report,db,command,last,front,swapFree,clearSettings}){
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'desk-check-')),exe=path.join(dir,'DeskCheck.exe'),log=path.join(dir,'log.txt'),source=path.join(dir,'desk.cs');
-  fs.writeFileSync(source,SOURCE);fs.writeFileSync(log,'');let child=null,restore=()=>{};
+  fs.writeFileSync(source,SOURCE+DRAWN);fs.writeFileSync(log,'');let child=null,restore=()=>{};
   const did=()=>fs.readFileSync(log,'utf8').trim().split('\n').filter(Boolean).join(', ');
   const say=async text=>{try{await command(text);}catch(error){return 'ERROR '+error.message;}return last();};
   try{
@@ -38,9 +49,16 @@ async function run({assert,report,db,command,last,front,swapFree,clearSettings})
     const held=await say('On my screen, pass this along to the team'),before=did();
     const went=await say('Go ahead'),after=did(),twice=await say('Go ahead');
     assert('A Send button waits for “Go ahead”, then is pressed exactly once (CAT-A501) · '+held.slice(0,60)+' · '+went.replace(/\s+/g,' ').slice(0,60)+' · '+after,/can’t be taken back/.test(held)&&!/Send/.test(before)&&/^Done\./.test(went)&&/, Send$/.test(after)&&did()===after&&!/^Done/.test(twice)&&db.settings.learnedMoves.length===1);
+    // An app that names nothing: the words are read here, sent only after their own yes, and clicked in place.
+    child.kill();await wait(300);child=spawn(exe,[log,'drawn'],{stdio:'ignore'});for(let i=0;i<40&&at?.title!=='Drawn check';i++){await wait(150);at=await front().catch(()=>null);}await wait(400);
+    wanted={name:'Blue brush',expect:'Colour is blue'};const n=sent.length;
+    const words=await say('On my screen, pick the brush for the sky'),still=sent.length===n;
+    const t2=performance.now(),drawn=await say('Go ahead'),drawnMs=Math.round(performance.now()-t2);
+    assert('An app that names no buttons is read on this PC, after its own yes, and the painted words are clicked (CAT-A503) · '+drawnMs+' ms · '+words.slice(0,50)+' · '+drawn.replace(/\s+/g,' ').slice(0,140)+' · sent: '+(sent[n]||'').split('Controls:')[1]?.replace(/\s+/g,' ').slice(0,120),/doesn’t name its buttons/.test(words)&&still&&/^Done\. I checked: “Colour is blue”/.test(drawn)&&/drawn Blue$/.test(did()));
+    const settled=did();
     const count=sent.length,off=await say('Turn off cloud actions');await say('Turn on line wrapping in this window').catch(()=>{});
-    assert('“Turn off cloud actions” really stops them (CAT-A501) · '+off.slice(0,60),/are off/.test(off)&&sent.length===count&&did()===after);
-    report.observations.push({feature:'cloud-actions',firstMs:ms,learnedMs:fast,sentCharacters:sent[0]?.length});
+    assert('“Turn off cloud actions” really stops them (CAT-A501) · '+off.slice(0,60),/are off/.test(off)&&sent.length===count&&did()===settled);
+    report.observations.push({feature:'cloud-actions',firstMs:ms,learnedMs:fast,drawnMs,sentCharacters:sent[0]?.length});
   }finally{restore();clearSettings();try{child?.kill();}catch{}await wait(300);try{fs.rmSync(dir,{recursive:true,force:true});}catch{}}
 }
 module.exports={run};

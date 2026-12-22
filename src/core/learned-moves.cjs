@@ -5,6 +5,7 @@
 // is never kept, so nothing that sends, pays or deletes can repeat by itself.
 const {fold}=require('./screen-memory.cjs');
 const {riskyName}=require('./risky-click.cjs');
+// A click on words read from the picture has the kind “Words” and is found again the same way, on this PC.
 const {validateKeyStep}=require('./key-press.cjs');
 const MAX=40,MAX_STEPS=12;
 const keyOf=(goal,app)=>`${fold(goal)}|${fold(app)}`;
