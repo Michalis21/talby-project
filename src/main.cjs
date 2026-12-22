@@ -2113,7 +2113,9 @@ function dictationView(){return {enabled:db.settings.dictationEnabled!==false,co
 const {ownName}=require('./core/own-name.cjs');const {fixMisheard,spell}=require('./core/misheard.cjs');const {readyPause}=require('./core/request-ready.cjs');
 // What a spoken request means: first this person's own way of saying it, then what it sounds like.
 const myVoice=require('./core/my-voice.cjs');let lostVoice=null;
-function asRequest(text){const mine=myVoice.myWay(text,db.settings.myVoice,interpretRequest);return mine?mine+'.':fixMisheard(text,{installed:(startIndex.entries||[]).map(entry=>entry.name)});}
+// Numbers on the screen, and no question waiting for an answer: "seven" means "click 7" (CAT-A325).
+const numberSaid=text=>{if(!(numberOverlay?.items.length>1)||currentChat()?.pendingClarification)return null;const n=require('./core/screen-control.cjs').spokenPick(text,numberOverlay.items.length);return n?'click '+n:null;};
+function asRequest(text){const number=numberSaid(text);if(number)return number;const mine=myVoice.myWay(text,db.settings.myVoice,interpretRequest);return mine?mine+'.':fixMisheard(text,{installed:(startIndex.entries||[]).map(entry=>entry.name)});}
 // Said again right after it went wrong: the second try explains the first (never in private mode).
 function learnVoice(text,result){
   const pair=privateActive()?null:myVoice.learnRepeat(lostVoice,text,{interpret:interpretRequest});
@@ -3318,7 +3320,11 @@ app.whenReady().then(async()=>{
               assert('“Where is the File menu?” routes to the on-screen finder, not the AI (CAT-A317) · '+where.slice(0,80),/Here it is in|Here’s where to look|couldn’t find/.test(where));await command('Hide numbers').catch(()=>{});}
             // Target lifecycle (CAT-A312): the numbers belong to one window. When it goes away, “click 3” clicks nothing and says why.
             {const say=async text=>{try{await command(text);}catch(e){return String(e?.message||e);}return currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';};
-              await command('Open Notepad');await new Promise(r=>setTimeout(r,2000));const shownText=await say('Show numbers'),had=!!numberOverlay;
+              await command('Open Notepad');await new Promise(r=>setTimeout(r,2000));
+              // The number alone (CAT-A325): "Two." spoken while the numbers are shown clicks number 2; without numbers it stays a word.
+              {await say('Show numbers');const count=numberOverlay?.items.length||0,meant=asRequest('Two.'),done=await say(meant),after=asRequest('Two.');await say('Press escape');
+                assert('“Two”, said while the numbers are on the screen, clicks number 2 (CAT-A325) · '+count+' numbers · '+meant+' · '+done.slice(0,70),count>1&&meant==='click 2'&&/^Clicked 2/.test(done)&&!numberOverlay&&after!=='click 2');}
+              const shownText=await say('Show numbers'),had=!!numberOverlay;
               try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}
               {const until=Date.now()+8000;while(numberOverlay&&Date.now()<until)await new Promise(r=>setTimeout(r,200));}
               const why=await say('Click 3');
