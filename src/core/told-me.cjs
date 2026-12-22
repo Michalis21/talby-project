@@ -60,8 +60,8 @@ function parseTold(text,facts=[],{quiet=false}={}){
   if(/^forget (?:everything|all(?: of)?(?: the things)?)(?: that)? (?:i(?:'ve| have)? (?:told you|asked you to remember)|you (?:remember|know) about me)(?: to remember)?$/.test(s))return {op:'forget',all:true,hits:facts};
   let m;
   if((m=/^(?:forget|stop remembering|you can forget) (?:about |that )?(.{3,120})$/.exec(s))){
-    if(/^(?:it|that|this|about it)$/.test(m[1])||!facts.length)return null;
-    const want=content(m[1]),hits=want.length?facts.filter(f=>{const has=tokens(f.text);return want.every(w=>has.has(w));}):[];return hits.length?{op:'forget',hits}:null;
+    if(/^(?:it|that|this|about it)$/.test(m[1])||!facts.length&&!/^where i /.test(m[1]))return null;
+    const want=content(m[1]),hits=want.length?facts.filter(f=>{const has=tokens(f.text);return want.every(w=>has.has(w));}):[];return hits.length?{op:'forget',hits}:/^where i /.test(m[1])?{op:'unknown',what:'forget'}:null;
   }
   m=/^(?:remember|don't forget|do not forget|keep in mind|bear in mind|never forget)(?: for me)?,?(?: that)? (.{4,})$/i.exec(said.replace(/[’‘]/g,"'"));
   const fact=(m?m[1]:PLAIN.test(s)?said.replace(/[’‘]/g,"'"):'').trim();
@@ -94,7 +94,7 @@ function listMessage(facts,now=Date.now()){
   const all=[...facts].reverse();return `You told me:\n${all.slice(0,12).map((f,i)=>`${i+1}. ${line(f,now)} (${ago(f.at,now)})`).join('\n')}${all.length>12?`\nand ${all.length-12} more.`:''}\nIt’s all on this PC. Say “Forget where I parked” to remove one.`;
 }
 const REFUSED='I’d rather not keep that. Passwords, PINs and card numbers belong in a password manager, where they’re locked away.';
-const unknownMessage=what=>what==='park'?'You haven’t told me. Next time say “I parked on level 3” and I’ll know.':`You haven’t told me${what?` about the ${what}`:''}. Next time say where you put it, like “I put my passport in the top drawer”.`;
+const unknownMessage=what=>what==='forget'?'There’s nothing saved about that, so there’s nothing to forget.':what==='park'?'You haven’t told me. Next time say “I parked on level 3” and I’ll know.':`You haven’t told me${what?` about the ${what}`:''}. Next time say where you put it, like “I put my passport in the top drawer”.`;
 // Requests that read as something else but may ask for a thing they told Talby: "Where is my passport?" also looks like a file search.
 const mayAnswer=i=>['ai','blocked','clarify','files','search'].includes(i?.type)||i?.type==='help'&&i.topic==='bookmark-find';
 const maySave=i=>['ai','blocked','clarify'].includes(i?.type)||i?.type==='help'&&i.topic==='bookmark-find';
