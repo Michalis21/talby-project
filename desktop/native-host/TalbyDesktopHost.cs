@@ -347,8 +347,8 @@ internal static class TalbyDesktopHost {
         var info=element.Current;if(!info.IsEnabled)throw new Failure("disabled","That control is turned off right now, so nothing was clicked.");if(info.IsPassword)throw new Failure("password","Talby doesn't click in password fields.");
         string kind=info.ControlType.ProgrammaticName.Replace("ControlType.","");object pattern;
         // Read the name first: Windows looks it up on every use, and a button that closed its own dialog has none left.
-        string label=info.Name;
-        if(element.TryGetCurrentPattern(InvokePattern.Pattern,out pattern)){Press((InvokePattern)pattern,window);return new {window=described,clicked=String.IsNullOrEmpty(label)?kind:label,kind=kind,verified=false};}
+        string pressed=info.Name;
+        if(element.TryGetCurrentPattern(InvokePattern.Pattern,out pattern)){Press((InvokePattern)pattern,window);return new {window=described,clicked=String.IsNullOrEmpty(pressed)?kind:pressed,kind=kind,verified=false};}
         if(element.TryGetCurrentPattern(TogglePattern.Pattern,out pattern)){var t=(TogglePattern)pattern;var before=t.Current.ToggleState;SideEffectStarted=true;t.Toggle();var after=t.Current.ToggleState;return new {window=described,clicked=String.IsNullOrEmpty(info.Name)?kind:info.Name,kind=kind,verified=after!=before,state=after==ToggleState.On?"On":after==ToggleState.Off?"Off":"Mixed"};}
         if(element.TryGetCurrentPattern(SelectionItemPattern.Pattern,out pattern)){var item=(SelectionItemPattern)pattern;SideEffectStarted=true;item.Select();return new {window=described,clicked=String.IsNullOrEmpty(info.Name)?kind:info.Name,kind=kind,verified=item.Current.IsSelected,state="Selected"};}
         throw new Failure("unsupported","Talby can't click that control.");
@@ -442,8 +442,8 @@ internal static class TalbyDesktopHost {
             return new {window=described,clicked=String.IsNullOrEmpty(info.Name)?kind:info.Name,kind=kind,verified=state==goal,unchanged=already,state=state==ToggleState.On?"On":state==ToggleState.Off?"Off":"Mixed"};
         }
         // Read the name first: Windows looks it up on every use, and a button that closed its own dialog has none left.
-        string label=info.Name;
-        if(element.TryGetCurrentPattern(InvokePattern.Pattern,out pattern)){Press((InvokePattern)pattern,window);return new {window=described,clicked=label,kind=kind,verified=false};}
+        string pressed=info.Name;
+        if(element.TryGetCurrentPattern(InvokePattern.Pattern,out pattern)){Press((InvokePattern)pattern,window);return new {window=described,clicked=pressed,kind=kind,verified=false};}
         if(element.TryGetCurrentPattern(TogglePattern.Pattern,out pattern)){var t=(TogglePattern)pattern;var before=t.Current.ToggleState;SideEffectStarted=true;t.Toggle();var after=t.Current.ToggleState;return new {window=described,clicked=info.Name,kind=kind,verified=after!=before,state=after==ToggleState.On?"On":after==ToggleState.Off?"Off":"Mixed"};}
         if(element.TryGetCurrentPattern(SelectionItemPattern.Pattern,out pattern)){var item=(SelectionItemPattern)pattern;SideEffectStarted=true;item.Select();return new {window=described,clicked=info.Name,kind=kind,verified=item.Current.IsSelected,state="Selected"};}
         throw new Failure("unsupported","Talby can't click that control.");
