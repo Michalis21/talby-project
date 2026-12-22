@@ -23,7 +23,7 @@ function parseDeskTime(text){
     // "Remind me to stretch every 2 hours" names a clock time, and those already ring by the clock.
     if(at%60===0&&(m[2]||m[3])&&!/breaks?$|rest$|^(?:rest|look)/.test(m[1])&&!/\b(?:i work|of work|working|i(?:'m| am) at)\b/.test(s))return null;
     // "Remind me to stretch" on its own is a reminder that still needs a time.
-    if(!m[2]&&!m[3]&&!/breaks\b/.test(m[1])&&!/^make sure|work(?:ing)?$/.test(s))return null;
+    if(!m[2]&&!m[3]&&!/breaks\b/.test(m[1])&&!/(?:^make sure|work(?:ing)?$)/.test(s))return null;
     if(at<LEAST||at>MOST)return {type:'clarify',message:`I can do that after ${LEAST} minutes to ${MOST/60} hours of work. Try “Remind me to take a break every hour”.`};
     return rule(at,/breaks?$|rest$/.test(m[1])?'take a break':m[1]);
   }
