@@ -538,7 +538,13 @@ function requireVoiceReview(id){
 const seenUtterances=new Map();
 const rememberUtterance=(id,message)=>{if(!id)return;seenUtterances.set(id,typeof message==='string'?message.slice(0,300):'');while(seenUtterances.size>64)seenUtterances.delete(seenUtterances.keys().next().value);};
 const voiceTrace=new (require('./core/voice-trace.cjs').VoiceTrace)();
-async function command(text,{source='text',utteranceId=null,sessionToken=null,reviewId=null,agentPlan=null,write=null}={}){
+// A request kept for later (CAT-A386). One at a time: the timer check leaves the next one waiting while a command runs.
+function runLater(timer){
+  const later=require('./core/later.cjs');
+  if(later.due(timer)==='missed'){addMessage('assistant',later.missedMessage(timer),'timer');return;}
+  command(timer.run,{source:'schedule',later:true}).catch(error=>{addMessage('assistant',`I couldn’t do “${timer.label}”: ${error.message}`,'timer');save();broadcast();});
+}
+async function command(text,{source='text',utteranceId=null,sessionToken=null,reviewId=null,agentPlan=null,write=null,later=false}={}){
   if(typeof text!=='string'||!text.trim()||text.length>8000)throw new Error('Enter a command up to 8,000 characters.');
   if(!['text','voice','schedule'].includes(source)||utteranceId!==null&&!validUtteranceId(utteranceId))throw new Error('Invalid command source.');
   if(reviewId!==null)requireVoiceReview(reviewId);
@@ -562,7 +568,7 @@ async function command(text,{source='text',utteranceId=null,sessionToken=null,re
   clearTimeout(pillRestTimer);pillCompact=false;commandPending=true;const admission=new AbortController();commandAdmission=admission;broadcast();
   early.serve(source==='voice'?utteranceId:null);
   lastDoneIntent=null;const startedAt=performance.now();
-  try{const result=await executeCommand(text,{source,utteranceId,reviewId,agentPlan,write,late:late&&!write,admissionSignal:admission.signal});rememberUtterance(utteranceId,result?.message);if(source==='voice'){if(!write)learnVoice(text,result);voiceTrace.mark('acted');voiceTrace.finish();}
+  try{const result=await executeCommand(text,{source,utteranceId,reviewId,agentPlan,write,later,late:late&&!write,admissionSignal:admission.signal});rememberUtterance(utteranceId,result?.message);if(source==='voice'){if(!write)learnVoice(text,result);voiceTrace.mark('acted');voiceTrace.finish();}
     // Write mode types the answer itself: no spoken answer and no follow-up microphone.
     if(write)return result;
     // With Read answers aloud on, a spoken request gets a spoken answer. The follow-up microphone
@@ -576,7 +582,7 @@ async function command(text,{source='text',utteranceId=null,sessionToken=null,re
 const approvals=require('./core/approval-ticket.cjs').createStore();let lastGoAhead=null,privateUntil=0;
 const frontWindow=async()=>{try{return await desktopBridge.foregroundWindow({signal:AbortSignal.timeout(1200)});}catch{return null;}};
 const issueApproval=async(request,{window}={})=>approvals.issue({request,scope:memoryScope(),conversationId:db.active,window:window===undefined?await frontWindow():window});const privateActive=()=>privateUntil>Date.now();
-async function executeCommand(text,{source='text',utteranceId=null,reviewId=null,agentPlan=null,write=null,late=false,admissionSignal}={}){
+async function executeCommand(text,{source='text',utteranceId=null,reviewId=null,agentPlan=null,write=null,late=false,later=false,admissionSignal}={}){
   const entered=performance.now(),enteredWall=Date.now();let firstWordAt=null;
   if(typeof text!=='string'||!text.trim()||text.length>16000)throw new Error('Enter a command up to 16,000 characters.');
   // Rehearse (CAT-A274): “Go ahead” right after a rehearsal runs exactly that request.
@@ -611,7 +617,8 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   // A pasted private calendar link (alone, or after “connect my calendar”) connects the calendar.
   if(!write&&source!=='schedule'){const url=calendarFeedUrl(text.trim().replace(/^(?:connect|use|add|link)(?: my)? calendar[:\s]+/i,''));if(url)intent={type:'calendar',op:'connect',url};}
   // A scheduled request only ever runs requests that change nothing, checked again at run time.
-  if(source==='schedule'&&!SCHEDULE_SAFE.has(intent.type))throw Object.assign(new Error('That scheduled request would change something, so Talby did not run it.'),{notStarted:true});
+  if(later&&!require('./core/later.cjs').mayRunLater(intent))throw Object.assign(new Error(`Talby no longer reads “${text}” as something it may do on its own, so it did nothing.`),{notStarted:true});
+  if(source==='schedule'&&!later&&!SCHEDULE_SAFE.has(intent.type))throw Object.assign(new Error('That scheduled request would change something, so Talby did not run it.'),{notStarted:true});
   if(intent.type==='document-ask')intent=await documentRequest(intent,scope);
   if(intent.type==='help'&&intent.topic==='point')intent=await pointRequest(intent);
   if(intent.type==='help'&&intent.topic==='note')intent=noteRequest(intent);
@@ -1538,7 +1545,7 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       return {message:'Created and verified '+result.folder+' / '+result.name+'.',kind:'note',saved:true,committed:true,
         preview:{text:intent.text,truncated:false}};
     }
-    if(intent.type==='timer'){const active=db.timers.filter(t=>!t.fired);if(active.length>=50)throw Object.assign(new Error('You have 50 active timers. Cancel a timer before adding another.'),{notStarted:true});const item={id:randomUUID(),label:intent.label||`${intent.seconds} second timer`,reminder:!!intent.label,seconds:intent.seconds,due:Date.now()+intent.seconds*1000,fired:false};saveTimers([...active,item]);const alarmAt=/^(?:Alarm|Ξυπνητήρι) \((\d\d:\d\d)\)$/.exec(intent.label||'');return {message:alarmAt?`Alarm set for ${alarmAt[1]}${new Date(Date.now()+intent.seconds*1000).toDateString()!==new Date().toDateString()?' tomorrow':''}, ${humanDuration(intent.seconds)} from now. It rings while your PC is awake and Talby is running.`:`${intent.label?'Reminder':'Timer'} set for ${humanDuration(intent.seconds)}.${intent.label?' '+intent.label:''}`,kind:'timer',timerId:item.id,committed:true,commitMessage:'This timer was saved before cancellation completed.',evidence:{state:'verified',method:'timer-read-back'}};}
+    if(intent.type==='timer'){const active=db.timers.filter(t=>!t.fired);if(active.length>=50)throw Object.assign(new Error('You have 50 active timers. Cancel a timer before adding another.'),{notStarted:true});const item={id:randomUUID(),label:intent.label||`${intent.seconds} second timer`,reminder:!!intent.label,seconds:intent.seconds,due:Date.now()+intent.seconds*1000,fired:false,...(intent.run?{run:intent.run}:{}),...(intent.back?{back:true}:{})};saveTimers([...active,item]);if(intent.run)return {message:require('./core/later.cjs').laterMessage(intent),kind:'timer',timerId:item.id,committed:true,commitMessage:'This was saved before cancellation completed.',evidence:{state:'verified',method:'timer-read-back'}};const alarmAt=/^(?:Alarm|Ξυπνητήρι) \((\d\d:\d\d)\)$/.exec(intent.label||'');return {message:alarmAt?`Alarm set for ${alarmAt[1]}${new Date(Date.now()+intent.seconds*1000).toDateString()!==new Date().toDateString()?' tomorrow':''}, ${humanDuration(intent.seconds)} from now. It rings while your PC is awake and Talby is running.`:`${intent.label?'Reminder':'Timer'} set for ${humanDuration(intent.seconds)}.${intent.label?' '+intent.label:''}`,kind:'timer',timerId:item.id,committed:true,commitMessage:'This timer was saved before cancellation completed.',evidence:{state:'verified',method:'timer-read-back'}};}
     if(intent.type==='spotify-media')return controlSpotify(intent.action,signal);
     if(intent.type==='spotify-find'){
       runtime.set('executing','Looking for the track in Spotify Desktop…');
@@ -3107,7 +3114,7 @@ app.whenReady().then(async()=>{
   // Repeating reminders: checked every 15 seconds while Talby runs; a missed one fires once on return.
   setInterval(()=>{scheduleTick().catch(()=>{});},15000).unref();
   setInterval(()=>{if(!db.reminders.length)return;const {fired,reminders}=dueReminders(db.reminders,new Date());if(!fired.length)return;db.reminders=reminders;try{save();}catch{}for(const r of fired){const message='Reminder: '+r.text;addMessage('assistant',message,'timer');if(!smokeMode&&Notification.isSupported())new Notification({title:'Talby · Reminder',body:r.text,silent:false}).show();}broadcast();},15000).unref();
-  setInterval(()=>{let changed=false;for(const timer of db.timers){if(!timer.fired&&!timer.paused&&Date.now()>=timer.due){timer.fired=true;changed=true;const message=timer.reminder?'Reminder: '+timer.label:`Your ${timer.seconds}-second timer is complete.`;addMessage('assistant',message,'timer');if(!smokeMode&&Notification.isSupported())new Notification({title:'Talby · Timer complete',body:message,silent:false}).show();if(!runtime.controller&&!commandPending&&!voicePreview&&!voiceInbox.size&&voicePhase==='wake'&&!['listening','waiting'].includes(runtime.state)){runtime.set('success',message);showPill();schedulePillDismiss(6000);}}}if(changed){save();broadcast();}},500).unref();
+  setInterval(()=>{let changed=false;for(const timer of db.timers){if(!timer.fired&&!timer.paused&&Date.now()>=timer.due){if(timer.run){if(commandPending||runtime.controller)continue;timer.fired=true;changed=true;runLater(timer);continue;}timer.fired=true;changed=true;const message=timer.reminder?'Reminder: '+timer.label:`Your ${timer.seconds}-second timer is complete.`;addMessage('assistant',message,'timer');if(!smokeMode&&Notification.isSupported())new Notification({title:'Talby · Timer complete',body:message,silent:false}).show();if(!runtime.controller&&!commandPending&&!voicePreview&&!voiceInbox.size&&voicePhase==='wake'&&!['listening','waiting'].includes(runtime.state)){runtime.set('success',message);showPill();schedulePillDismiss(6000);}}}if(changed){save();broadcast();}},500).unref();
   let servicesStarted=false;
   const pauseLocalServices=()=>{browserBridge.resetContext();desktopBridge?.resetContext().catch(()=>{});voice.disable();};
   const resumeLocalServices=()=>{
@@ -3737,6 +3744,12 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
         assert('“How much battery do I have?” answers from Windows’ own power status (CAT-A039) · '+said.slice(0,100),/^This computer has no battery|^Windows did not report a battery level|\d{1,3}%/.test(said));}
       {await command('Turn on dark mode');await command('Is dark mode on?');const on=currentChat().messages.at(-1).text;await command('Turn it off');const off=currentChat().messages.at(-1).text;await command('Is dark mode on?');const read=currentChat().messages.at(-1).text;
         assert('“Is dark mode on?” is read from Windows, and “Turn it off” right after changes that same thing (CAT-A384) · '+[on,off,read].map(t=>t.slice(0,40)).join(' / '),/^Dark mode is on\./.test(on)&&/^Dark mode is off\./.test(off)&&/^Dark mode is off\./.test(read));
+        // Later, and for a while (CAT-A386): the timer check runs them by itself, and Windows is asked again afterwards.
+        const settled=async(re,from)=>{for(let i=0;i<60;i++){const hit=currentChat().messages.filter((m,i,all)=>m.role==='assistant'&&i>all.findIndex(x=>x.id===from)&&re.test(m.text)).at(-1);if(hit)return hit.text;await new Promise(r=>setTimeout(r,250));}return '';};
+        const lastId=()=>currentChat().messages.at(-1).id;
+        await command('Turn on dark mode in two seconds');const promise=currentChat().messages.at(-1).text,waited=await settled(/^Dark mode is on\./,lastId());
+        const before=lastId();await command('Turn off dark mode for two seconds');const back=await settled(/^Dark mode is on\./,before);await command('Turn off dark mode');
+        assert('“Turn on dark mode in two seconds” happens by itself, and “for two seconds” is put back by itself (CAT-A386) · '+[promise,waited,back].map(t=>t.slice(0,45)).join(' / '),/^I’ll turn on dark mode in 2 s/.test(promise)&&!!waited&&!!back&&!db.timers.some(t=>t.run&&!t.fired));
         await command('Is Bluetooth on?');const radio=currentChat().messages.at(-1).text;await command('What’s the volume?');const sound=currentChat().messages.at(-1).text;
         assert('“Is Bluetooth on?” and “What’s the volume?” answer from Windows, also when the PC has neither (CAT-A384) · '+radio.slice(0,60)+' / '+sound.slice(0,60),/Bluetooth is (?:on|off)|This PC has no Bluetooth/.test(radio)&&/volume is at \d+%|sound is muted|doesn’t see any speakers/.test(sound));}
       {await command('Turn on dark mode');const on=currentChat().messages.at(-1).text;await command('Undo that');const back=currentChat().messages.at(-1).text;

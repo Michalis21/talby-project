@@ -65,11 +65,11 @@ async function runPcState(what,{host,readRadio,run,signal}){
   if(what==='volume'||what==='brightness'){
     const data=await host.call({action:'status'},{signal});
     if(what==='brightness'){
-      if(!Number.isInteger(data?.brightness))throw failed('This screen doesn’t tell Windows its brightness. An outside monitor usually has its own buttons for it.');
+      if(!Number.isInteger(data?.brightness))return done('This screen doesn’t tell Windows its brightness. An outside monitor usually has its own buttons for it.');
       return done(`The screen is at ${data.brightness}% brightness.`);
     }
     const volume=data?.volume;
-    if(!Number.isInteger(volume?.level))throw failed('Windows doesn’t see any speakers or headphones right now.');
+    if(!Number.isInteger(volume?.level))return done('Windows doesn’t see any speakers or headphones right now.');
     return done(volume.muted?`The sound is muted. It’s set to ${volume.level}%.`:`The volume is at ${volume.level}%.`);
   }
   if(what==='dark-mode'){

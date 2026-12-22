@@ -551,7 +551,7 @@ function validatePlanStep(step) {
   const teachStep=validateTeachStep(step);if(teachStep)return teachStep;
   const screenMemoryStep=validateScreenMemoryStep(step);if(screenMemoryStep)return screenMemoryStep;
   const clipHistoryStep=validateClipHistoryStep(step);if(clipHistoryStep)return clipHistoryStep;
-  if(step.type==='timer' && Number.isFinite(step.seconds) && step.seconds>=1 && step.seconds<=(step.label?608400:86400)){if(step.label!==undefined&&(typeof step.label!=='string'||step.label.length>240))throw new Error('Invalid reminder text.');return {type:'timer',seconds:step.seconds,...(step.label?{label:step.label}:{})};}
+  if(step.type==='timer' && Number.isFinite(step.seconds) && step.seconds>=1 && step.seconds<=(step.label?608400:86400)){if(step.label!==undefined&&(typeof step.label!=='string'||step.label.length>240))throw new Error('Invalid reminder text.');if(step.run!==undefined&&(typeof step.run!=='string'||!step.run.trim()||step.run.length>100||!step.label)||step.back!==undefined&&(step.back!==true||!step.run))throw new Error('Invalid delayed request.');return {type:'timer',seconds:step.seconds,...(step.label?{label:step.label}:{}),...(step.run?{run:step.run}:{}),...(step.back?{back:true}:{})};}
   if(step.type==='website' && Object.hasOwn(WEBSITES,step.target) && (step.browser===undefined || step.browser==='chrome')) return {type:'website',target:step.target,url:WEBSITES[step.target],...(step.browser?{browser:step.browser}:{})};
   if(step.type==='app' && Object.hasOwn(appNames,step.target)) return {type:'app',target:step.target};
   const everydayStep=validateEverydayStep(step);if(everydayStep)return everydayStep;

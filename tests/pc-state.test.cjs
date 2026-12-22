@@ -41,8 +41,8 @@ test('volume and brightness come from Windows, and a missing one is said plainly
   assert.equal(await read('volume',host({volume:{level:40,muted:false}})),'The volume is at 40%.');
   assert.equal(await read('volume',host({volume:{level:40,muted:true}})),'The sound is muted. It’s set to 40%.');
   assert.equal(await read('brightness',host({brightness:70})),'The screen is at 70% brightness.');
-  await assert.rejects(read('volume',host({volume:null})),/doesn’t see any speakers/);
-  await assert.rejects(read('brightness',host({brightness:null})),/outside monitor/);
+  assert.match(await read('volume',host({volume:null})),/doesn’t see any speakers/);
+  assert.match(await read('brightness',host({brightness:null})),/outside monitor/);
 });
 
 test('dark mode, Night light and the Wi-Fi name use Windows’ own tools with fixed arguments',async()=>{
