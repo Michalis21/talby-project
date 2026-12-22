@@ -1,5 +1,6 @@
 'use strict';
 const {plainError}=require('./core/plain-errors.cjs');
+const localTally=require('./core/local-tally.cjs');
 const {clockTime}=require('./core/clock.cjs');
 const {app,BrowserWindow,ipcMain,screen,globalShortcut,Tray,Menu,nativeImage,nativeTheme,shell,dialog,safeStorage,Notification,protocol,net,session,powerMonitor,powerSaveBlocker,clipboard,desktopCapturer}=require('electron');
 // Electron 44+ clipboard calls are promises; every clipboard use goes through this async wrapper.
@@ -1752,6 +1753,7 @@ function stampSpeed(since,ms,firstWordMs,answer,source=null){
     message.doneMs=Math.round(ms);
     // Where the result came from, shown under it: done on this PC, or live from the web.
     if(source&&!message.route&&!['clarify','error','briefing'].includes(message.kind))message.route=source;if(answer&&Number.isFinite(firstWordMs)&&firstWordMs>=0&&firstWordMs<ms)message.firstWordMs=Math.round(firstWordMs);
+    const tally=localTally.add(db.settings.tally,message.route);if(tally)db.settings.tally=tally;
     save();broadcast();
   }catch{}
 }
@@ -3059,7 +3061,7 @@ app.whenReady().then(async()=>{
   // Usage for this session and this calendar month, from the local ledger.
   handle('intelligence-usage',async()=>{
     const month=new Date();month.setDate(1);month.setHours(0,0,0,0);
-    return {available:Boolean(aiLedger),session:aiLedger?.summary({since:0,sessionId:usageSessionId})??null,month:aiLedger?.summary({since:month.getTime()})??null,
+    return {available:Boolean(aiLedger),tally:localTally.summary(db.settings.tally),session:aiLedger?.summary({since:0,sessionId:usageSessionId})??null,month:aiLedger?.summary({since:month.getTime()})??null,
       allowance:gateway?.snapshot().usage??null};
   });
   // Forget something Talby noticed ("You often say … around 9 AM", a usual request), or bring all of it back.
