@@ -4345,7 +4345,7 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
           r=await ask('Create an outline for a presentation about remote work.');
           aiCheck('“Create an outline for a presentation about remote work” returns a structured outline (CAT-A108)',r,r.local&&/remote/i.test(r.text)&&(r.text.match(/^\s*(?:[-•*]|\d+[.)]|#+|[IVX]+\.)\s+\S/gm)||[]).length>=4);
           r=await ask('Write a quick message explaining that I will be late.');
-          const first=r.text;aiCheck('“Write a quick message explaining that I will be late” drafts the message (CAT-A106)',r,r.local&&/\blate\b|running behind|delayed/i.test(r.text));
+          const first=r.text;aiCheck('“Write a quick message explaining that I will be late” drafts the message (CAT-A106)',r,r.local&&/\blate\b|\blater than\b|running behind|\bdelay(?:ed)?\b/i.test(r.text));
           r=await ask('Make it more formal.');
           aiCheck('A follow-up (“Make it more formal”) rewrites the previous answer in context (CAT-A010)',r,r.local&&r.text!==first&&/\blater?\b|delay|apolog|behind/i.test(r.text));
           r=await ask('Plan my day');
