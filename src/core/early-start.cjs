@@ -6,7 +6,7 @@
 // Signature: the head start is counted. The finished sentence takes over the page that is already open instead of opening a
 // second one, corrects it in the same tab when the words changed, and says how many seconds early it began.
 const {SITES,siteSearchURL}=require('./site-search.cjs');
-const {rx}=require('./rx.cjs');
+const {luckyURL}=require('./search-open.cjs');const {rx}=require('./rx.cjs');
 
 const HOMES=Object.freeze({youtube:'https://www.youtube.com/',google:'https://www.google.com/',wikipedia:'https://www.wikipedia.org/',amazon:'https://www.amazon.com/',reddit:'https://www.reddit.com/',github:'https://github.com/',ebay:'https://www.ebay.com/'});
 const SITE='(youtube|you tube|google|wikipedia|amazon|reddit|github|ebay)';
@@ -47,6 +47,12 @@ function plan(heard,{paused=false,interpret,websites={},apps=[]}={}){
   if(m)return read('open '+m[1].trim());
   return null;
 }
+// The person paused and the site is already open: where does the whole sentence want to go? Same site only, and only a page to look at.
+function destination(text,site,{interpret}){
+  const original=String(text||'').replace(/\s+/g,' ').trim(),s=fold(original).replace(/[.,!]+(?= |$)/g,'');if(!s||s.length>200||HOLD.test(s))return null;
+  try{const a=interpret(original);if(a?.type!=='search'||a.browser||a.fromClipboard||a.fromScreen||(a.site||'google')!==site||typeof a.query!=='string'||!a.query.trim())return null;
+    return {action:a,url:a.lucky?luckyURL(a.query,a.site):siteSearchURL(site,a.query)};}catch{return null;}
+}
 const label=st=>st.kind==='app'?st.name||st.app:st.kind==='search'?`${SITES[st.site]?.name||'Google'} results for “${st.query}”`:SITES[st.site]?.name||String(st.site).replace(/(^|\s)\p{Ll}/gu,c=>c.toUpperCase());
 const TTL=30000;
 // Live words come without the final spelling: "mr beast" and "Mr. Beast" are the same results page.
@@ -74,6 +80,7 @@ class EarlyStart{
   hear({id,text,stable=0}){
     if(typeof text!=='string'||!id)return null;
     if(this.id!==id){this.record=null;this.id=id;}
+    if(this.record&&!text.startsWith('…'))this.refine(text);
     if(this.record||text.startsWith('…'))return null;
     // Settled words only. A word cut in half by the count is not a word yet.
     let settled=text.slice(0,Math.max(0,stable));if(stable<text.length&&!/\s/.test(text[stable]||' '))settled=settled.replace(/\S*$/,'');
@@ -84,6 +91,12 @@ class EarlyStart{
     this.last={kind:record.kind,label:label(record),at:record.at,id};
     return record;
   }
+  // At the pause the open page already moves on to the results, so the finished sentence finds it there. Once per sentence.
+  refine(text){
+    const r=this.record;if(!this.paused||r.refining||r.failed||r.used||r.kind!=='site')return;
+    const to=destination(text,r.site,this);if(!to||sameUrl(to.url,r.url)||!this.allowed({...r,action:to.action}))return;
+    r.refining=r.ready.then(()=>!r.failed&&this.record===r&&this.retarget(to.url,r)).then(ok=>{if(ok===true){r.url=to.url;if(!to.action.lucky){r.kind='search';r.query=to.action.query;}}return ok===true;},()=>false);
+  }
   // Speech is over: from here on nothing starts early, and the head start is known.
   finish(){if(this.record&&!this.record.ended)this.record.ended=this.now();this.paused=false;}
   current(){const r=this.record;return r&&r.id===this.serving&&!r.failed&&this.now()-r.at<=TTL?r:null;}
@@ -91,8 +104,9 @@ class EarlyStart{
   // The finished sentence is about to open url. Returns {done:true,how} when the early page serves it, or {done:false}.
   async claimUrl(url){
     const r=this.current();if(!r||r.kind==='app')return {done:false};
+    const seconds=this.lead(r);r.hurryAt=this.now(); // from here someone is waiting: the search for the tab gives up soon
     await r.ready;if(r.failed)return {done:false};
-    const seconds=this.lead(r);
+    if(r.refining&&!await r.refining)return {done:false};
     if(!r.used&&sameUrl(r.url,url)){r.used=true;return {done:true,how:'same',seconds,label:label(r)};}
     if(r.moved)return {done:false};
     r.moved=true;let ok=false;try{ok=await this.retarget(url,r)===true;}catch{ok=false;}
@@ -116,4 +130,4 @@ function parseEarlyCommand(text){
   if(/^(?:(?:start|act|begin|open things) (?:while|as) i(?:'m| am)? ?(?:still )?(?:speak(?:ing)?|talk(?:ing)?)|(?:don't|no need to) wait (?:until|till|for me to) (?:i(?:'m| am)? )?(?:finish|done)(?: speaking| talking)?)$/.test(s))return {type:'help',topic:'early-start',on:true};
   return null;
 }
-module.exports={EarlyStart,plan,step,label,headStart,parseEarlyCommand,ownTab,sameUrl,HOMES};
+module.exports={EarlyStart,plan,destination,step,label,headStart,parseEarlyCommand,ownTab,sameUrl,HOMES};

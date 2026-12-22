@@ -49,6 +49,24 @@ test('the same results page is not opened twice, whatever the final spelling',as
   const {e,moved}=rig();e.pause(true);e.hear({id:'a',text:'Search YouTube for mr beast',stable:0});e.serve('a');
   const c=await e.claimUrl(siteSearchURL('youtube','Mr. Beast'));assert.equal(c.how,'same');assert.equal(moved.length,0);
 });
+test('at the pause the open page already moves on, so the finished sentence finds it there',async()=>{
+  const {e,opened,moved,tick}=rig(),text='Search YouTube and open MrBeast’s show',url='https://duckduckgo.com/?q=%5C+site%3Ayoutube.com+MrBeast%E2%80%99s+show';
+  e.hear({id:'a',text,stable:18});e.hear({id:'a',text,stable:18});await flush();assert.equal(moved.length,0,'still talking');
+  e.pause(true);e.hear({id:'a',text,stable:text.length});e.hear({id:'a',text,stable:text.length});await flush();
+  assert.deepEqual([opened.length,moved.length],[1,1]);assert.match(moved[0],/^https:\/\/duckduckgo\.com\//);
+  tick(1500);e.finish();e.serve('a');const c=await e.claimUrl(moved[0]);
+  assert.deepEqual([c.done,c.how,moved.length],[true,'same',1],url);
+});
+test('a pause before a different kind of request moves nothing',async()=>{
+  for(const text of ['Search YouTube and send it to Anna','Search YouTube for cats, no wait','Search YouTube and open Google','Search YouTube and set a timer for ten minutes']){
+    const {e,moved}=rig();e.hear({id:'a',text,stable:15});e.pause(true);e.hear({id:'a',text,stable:15});await flush();assert.equal(moved.length,0,text);
+  }
+});
+test('if the tab could not be found at the pause, nobody waits for it again',async()=>{
+  let tries=0;const {e}=rig({retarget:async()=>{tries++;return false;}}),text='Search YouTube for cats';
+  e.hear({id:'a',text,stable:18});e.pause(true);e.hear({id:'a',text,stable:18});e.serve('a');
+  assert.equal((await e.claimUrl(siteSearchURL('youtube','cats'))).done,false);assert.equal(tries,1);assert.match(e.leftover('a'),/already opened YouTube/);
+});
 test('when the tab can’t be confirmed, the request opens its own page and Talby says what it had opened',async()=>{
   const {e}=rig({retarget:async()=>false});e.hear({id:'a',text:'Search YouTube for cats',stable:18});e.serve('a');
   assert.equal((await e.claimUrl('https://example.com/')).done,false);
