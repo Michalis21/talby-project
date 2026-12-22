@@ -62,7 +62,7 @@ function destination(text,site,{interpret}){
     return {action:a,url:a.lucky?luckyURL(a.query,a.site):siteSearchURL(site,a.query)};}catch{return null;}
 }
 const label=st=>st.kind==='app'?st.name||st.app:st.kind==='search'?`${SITES[st.site]?.name||'Google'} results for “${st.query}”`:SITES[st.site]?.name||String(st.site).replace(/(^|\s)\p{Ll}/gu,c=>c.toUpperCase());
-const TTL=30000;
+const TTL=30000,QUIET=200;
 // Live words come without the final spelling: "mr beast" and "Mr. Beast" are the same results page.
 const plainUrl=u=>{let v=String(u);try{v=decodeURIComponent(v);}catch{}return v.toLowerCase().replace(/['’]/g,'').replace(/[.,!?'’+\s]+/g,' ').trim();};
 const sameUrl=(a,b)=>plainUrl(a)===plainUrl(b);
@@ -76,6 +76,18 @@ function ownTab(record,before,front,browsers){
   if(record.kind==='search')return title.includes(name)&&title.replace(/[.,!?']/g,'').startsWith(fold(record.query).replace(/[.,!?']/g,'').slice(0,40));
   return false;
 }
+// Keys sent to a page that is still loading can be lost. After a tab was told to move, its title must change; if the same
+// window still shows the old title when the time is up, the page opens in a new tab. If the person went elsewhere, nothing happens.
+async function confirmMove({target,front,reopen,current=()=>true,limit=1200,every=100,now=Date.now,sleep=ms=>new Promise(done=>setTimeout(done,ms))}){
+  const until=now()+limit;
+  for(;;){
+    await sleep(every);if(!current())return 'replaced';
+    let seen=null;try{seen=await front();}catch{}
+    if(seen&&seen.handle!==target.handle)return 'left';
+    if(seen&&seen.title!==target.title)return 'moved';
+    if(now()>=until){if(!seen)return 'unknown';await reopen();return 'reopened';}
+  }
+}
 class EarlyStart{
   // open(step): begins the step. allowed(step): permissions and state, asked at the last moment. retarget(url,step): same tab, true when done.
   constructor({interpret,open,allowed=()=>true,retarget=async()=>false,websites={},apps=[],now=Date.now}){Object.assign(this,{interpret,open,allowed,retarget,websites,apps,now});this.record=null;this.id=null;this.paused=false;this.last=null;this.serving=null;}
@@ -83,7 +95,8 @@ class EarlyStart{
   begin(){this.record=null;this.id=null;this.paused=false;this.serving=null;}
   // Only the request made of those same spoken words may take over what they started; typed or later requests never do.
   serve(id){this.serving=id||null;}
-  pause(on){this.paused=on===true;}
+  // The pause is reported once it has lasted QUIET ms, so the last word was that much earlier.
+  pause(on){this.paused=on===true;const r=this.record;if(r&&!r.ended)r.quietAt=this.paused?this.now()-QUIET:null;}
   // text: live words; stable: how many leading characters are settled. Returns the step it began, or null.
   hear({id,text,stable=0}){
     if(typeof text!=='string'||!id)return null;
@@ -96,7 +109,7 @@ class EarlyStart{
     // Nothing is open yet and the sentence is already whole: go straight to where it leads, not to the front page first.
     if(this.paused&&st?.kind==='site'){const to=destination(text,st.site,this);if(to)st={kind:'search',site:st.site,query:to.action.query,url:to.url,action:to.action};}
     if(!st||!this.allowed(st))return null;
-    const record={...st,id,at:this.now(),used:false,failed:false};this.record=record;
+    const record={...st,id,at:this.now(),used:false,failed:false,quietAt:null};if(this.paused)record.quietAt=record.at;this.record=record;
     record.ready=Promise.resolve().then(()=>this.open(record)).then(()=>true,()=>{record.failed=true;return false;});
     // Milliseconds after it began: when the page was handed over, when the tab was found and moved, how it ended. No words.
     record.trace={};this.last={kind:record.kind,label:label(record),at:record.at,id,trace:record.trace};record.ready.then(()=>{record.trace.opened=this.now()-record.at;});
@@ -111,11 +124,12 @@ class EarlyStart{
   // Speech is over: from here on nothing starts early, and the head start is known.
   finish(){if(this.record&&!this.record.ended)this.record.ended=this.now();this.paused=false;}
   current(){const r=this.record;return r&&r.id===this.serving&&!r.failed&&this.now()-r.at<=TTL?r:null;}
-  lead(r){return Math.max(0,this.now()-r.at);}
+  // How long before the last word it began. What started in the pause after it had no head start, and none is claimed.
+  lead(r){return Math.max(0,(r.quietAt??r.ended??this.now())-r.at);}
   // The finished sentence is about to open url. Returns {done:true,how} when the early page serves it, or {done:false}.
   async claimUrl(url){
     const r=this.current();if(!r||r.kind==='app')return {done:false};
-    const seconds=this.lead(r);r.hurryAt=this.now();r.trace.claimed=seconds; // from here someone is waiting: the search for the tab gives up soon
+    const seconds=this.lead(r);r.hurryAt=this.now();r.trace.claimed=r.hurryAt-r.at; // from here someone is waiting: the search for the tab gives up soon
     await r.ready;if(r.failed)return {done:false};
     if(r.refining&&!await r.refining)return {done:false};
     if(!r.used&&sameUrl(r.url,url)){r.used=true;return {done:true,how:'same',seconds,label:label(r)};}
@@ -141,4 +155,4 @@ function parseEarlyCommand(text){
   if(/^(?:(?:start|act|begin|open things) (?:while|as) i(?:'m| am)? ?(?:still )?(?:speak(?:ing)?|talk(?:ing)?)|(?:don't|no need to) wait (?:until|till|for me to) (?:i(?:'m| am)? )?(?:finish|done)(?: speaking| talking)?)$/.test(s))return {type:'help',topic:'early-start',on:true};
   return null;
 }
-module.exports={EarlyStart,plan,destination,step,label,headStart,parseEarlyCommand,ownTab,sameUrl,HOMES};
+module.exports={EarlyStart,plan,destination,step,label,headStart,parseEarlyCommand,ownTab,confirmMove,sameUrl,HOMES};

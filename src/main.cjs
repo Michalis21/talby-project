@@ -2363,7 +2363,7 @@ async function deliverRewrite(session,request){
   await typeInto(session,text,' Your selection was not changed. The rewrite is in Talby: use Copy last dictation.',{rewrite:{original}});
 }
 // Early start (CAT-A320): a website, a results page or an app may open while the person is still speaking (core/early-start.cjs).
-const {EarlyStart,ownTab,headStart,label:earlyLabel}=require('./core/early-start.cjs');
+const {EarlyStart,ownTab,confirmMove,headStart,label:earlyLabel}=require('./core/early-start.cjs');
 const frontNow=async()=>systemHost?.available?(await systemHost.call({action:'foreground'},{timeout:1500}))?.window||null:null;
 const early=new EarlyStart({interpret:text=>interpretRequest(text,{messages:[]}),websites:WEBSITES,apps:Object.keys(appNames),
   allowed(step){
@@ -2385,7 +2385,10 @@ const early=new EarlyStart({interpret:text=>interpretRequest(text,{messages:[]})
     for(const begun=Date.now();;){const front=await frontNow();if(early.record!==step)return false;if(ownTab(step,step.before,front,BROWSERS)){target=front;step.trace.found=Date.now()-step.at;break;}
       if(!step.trace.looked)step.trace.looked=Date.now()-step.at;step.trace.browserInFront=BROWSERS.has(String(front?.app||'').toLowerCase().replace(/\.exe$/,''));step.trace.titled=!!front?.title;
       if(Date.now()>=(step.hurryAt?step.hurryAt+350:begun+3000))return false;await new Promise(done=>setTimeout(done,40));}
-    await systemHost.call({action:'browser-go',url,target,talbyPid:process.pid},{timeout:5000});return true;
+    await systemHost.call({action:'browser-go',url,target,talbyPid:process.pid},{timeout:5000});
+    // The answer doesn't wait for this check.
+    const move=step.move={};confirmMove({target,front:frontNow,current:()=>step.move===move,reopen:()=>shell.openExternal(url)}).then(how=>{step.trace.move=how;}).catch(()=>{});
+    return true;
   }});
 const openWeb=async url=>{const claimed=await early.claimUrl(url);if(!claimed.done)await shell.openExternal(url);return headStart(claimed);};
 function audioEvent(event){

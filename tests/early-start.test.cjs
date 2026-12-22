@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-const {EarlyStart,plan,ownTab,headStart,parseEarlyCommand}=require('../src/core/early-start.cjs');
+const {EarlyStart,plan,ownTab,confirmMove,headStart,parseEarlyCommand}=require('../src/core/early-start.cjs');
 const {interpretRequest}=require('../src/core/request-routing.cjs');
 const {WEBSITES,appNames,parseIntent}=require('../src/core/intent.cjs');
 const {siteSearchURL}=require('../src/core/site-search.cjs');
@@ -113,4 +113,23 @@ test('the sentence Mike says, from the first words to the last',async()=>{
   const action=parseIntent(said);assert.deepEqual([action.type,action.site,action.lucky],['search','youtube',true]);
   assert.equal((await e.claimUrl(luckyURL(action.query,action.site))).how,'moved');assert.deepEqual([opened.length,moved.length],[1,1]);
   const named=parseIntent('Search Mr Beast on YouTube and open the first video');assert.deepEqual([named.query,named.site,named.lucky],['Mr Beast','youtube',true]);
+});
+
+test('the head start counts to the last word, never the silence after it',async()=>{
+  let now=1000;const e=new EarlyStart({interpret:text=>interpretRequest(text,{messages:[]}),websites:WEBSITES,apps:Object.keys(appNames),open:async()=>{},now:()=>now});
+  e.pause(true);assert.ok(e.hear({id:'a',text:'Open Notepad',stable:0}));e.serve('a');now+=1100;e.finish();
+  const late=await e.claimApp('notepad');assert.equal(late.done,true);assert.equal(headStart(late),'','it began after the last word');
+  e.begin();e.hear({id:'b',text:"Search YouTube and open MrBeast's show",stable:19});assert.ok(e.record);
+  now+=900;e.pause(true);e.serve('b');now+=900;e.finish();now+=300;
+  assert.equal(headStart(await e.claimUrl(e.record.url)),' Started 0.7 s early, while you were speaking.');
+});
+
+test('a tab that did not move gets its page in a new tab; one that moved, or was left, does not',async()=>{
+  const run=async titles=>{let now=0,i=0,opened=0;const how=await confirmMove({target:{handle:'1',title:'YouTube'},now:()=>now,sleep:async ms=>{now+=ms;},front:async()=>titles[Math.min(i++,titles.length-1)],reopen:async()=>{opened++;}});return [how,opened];};
+  const at=(title,handle='1')=>({title,handle});
+  assert.deepEqual(await run([at('YouTube'),at('youtube.com/results')]),['moved',0]);
+  assert.deepEqual(await run([at('YouTube')]),['reopened',1]);
+  assert.deepEqual(await run([at('Mail','2')]),['left',0]);
+  assert.deepEqual(await run([null]),['unknown',0]);
+  let opened=0;assert.equal(await confirmMove({target:at('YouTube'),current:()=>false,sleep:async()=>{},front:async()=>at('YouTube'),reopen:()=>{opened++;}}),'replaced');assert.equal(opened,0);
 });
