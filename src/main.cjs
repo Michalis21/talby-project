@@ -494,7 +494,7 @@ function broadcast(){
   });
 }
 function positionPill(){if(!pill||pill.isDestroyed())return;const display=pill.isVisible()?screen.getDisplayMatching(pill.getBounds()):screen.getDisplayNearestPoint(screen.getCursorScreenPoint()),next=pillBounds(display,pillLayout),current=pill.getBounds();if(Object.keys(next).some(key=>current[key]!==next[key]))pill.setBounds(next);}
-function showPill(){if(commandPending||runtime.controller||currentChat()?.pendingClarification||voicePreview||runtime.state==='error')pillCompact=false;pillDismissed=false;clearTimeout(hideTimer);positionPill();if(!smokeMode||reelMode)pill.showInactive();pill.webContents.send('talby:update',lightSnapshot());}
+function showPill(){if(commandPending||runtime.controller||currentChat()?.pendingClarification||voicePreview||runtime.state==='error')pillCompact=false;pillDismissed=false;clearTimeout(hideTimer);positionPill();if(!smokeMode||reelMode)pill.showInactive();pill.webContents.send('talby:update',snapshot());}
 function schedulePillRest(messageId){
   clearTimeout(pillRestTimer);const context=voiceContext();
   pillRestTimer=setTimeout(()=>{const now=voiceContext();if(pillDismissed||!pill?.isVisible()||context.scope!==now.scope||context.conversationId!==now.conversationId||currentChat()?.messages.at(-1)?.id!==messageId||commandPending||runtime.controller||voicePreview||currentChat()?.pendingClarification||extensionPolicy?.peek(memoryScope()).pending||browserBridge?.snapshot().approval||['starting','capturing','transcribing'].includes(voicePhase)||runtime.state==='error')return;pillCompact=true;broadcast();},3000);pillRestTimer.unref();
