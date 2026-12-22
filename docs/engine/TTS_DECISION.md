@@ -47,7 +47,9 @@ What Talby adds on top of the model (`audio/natural_voice.py`, `src/core/natural
 
 It uses the ONNX Runtime and NumPy that the speech worker already ships, so the installer does not grow.
 
-Still open: pleasantness can only be judged by ear on a real PC, and the licence limits in `docs/release/LEGAL_AND_LICENSING_REGISTER.md` must reach the terms before it is advertised or becomes the default. The Kokoro script was removed; its numbers are above.
+Finn is the voice people get first when they ask for a natural one: chosen by ear by the owner from all four on 22 December 2026.
+
+Still open: the licence limits in `docs/release/LEGAL_AND_LICENSING_REGISTER.md` must reach the terms before the natural voice is advertised or becomes the default. The Kokoro script was removed; its numbers are above.
 
 ## Corrected the same day: Supertonic 3 replaces Supertonic 2 (CAT-A367)
 

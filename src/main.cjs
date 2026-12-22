@@ -1784,7 +1784,7 @@ const speechEngine={
   getNatural(){
     const already=naturalModel.status().installing,megabytes=Math.round(naturalModel.downloadBytes/1e6);
     if(!already)naturalModel.ensure().then(async()=>{
-      if(closing)return;persistField('settings',{...db.settings,speechVoice:VOICES[0].name});addMessage('assistant','Your natural voice is ready. Say “use a male voice” or “use a different voice” to try the others, or “use the Windows voice” to go back.','speech');broadcast();
+      if(closing)return;persistField('settings',{...db.settings,speechVoice:VOICES[0].name});addMessage('assistant','Your natural voice is ready. Say “use a female voice” or “use a different voice” to try the others, or “use the Windows voice” to go back.','speech');broadcast();
       if(!['starting','capturing'].includes(voicePhase))await speechEngine.speak({text:'Hi, this is my new voice.',voice:VOICES[0].name,rate:db.settings.speechRate||1,lang:'en-US'});
     }).catch(error=>{if(!closing){addMessage('assistant',error.userMessage||voiceFailureMessage('other'),'error');broadcast();}});
     return {megabytes,already};
