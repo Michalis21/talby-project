@@ -1,11 +1,13 @@
 # Talby website
 
-The public website for Talby, the voice assistant for Windows. Plain HTML and CSS with a zero-dependency Node build, hosted on **Cloudflare Workers static assets** (Free plan).
+The public website for Talby, the voice assistant for Windows. Static HTML and CSS with a Node build and local GSAP and Lenis assets, hosted on **Cloudflare Workers static assets** (Free plan).
+
+Run commands in `website/` from a full checkout. The build reuses the repository’s italic font, motion loader and response module. The desktop install also generates its own local vendor script with `node scripts/motion.cjs` during npm postinstall.
 
 ## Commands
 
 ```bash
-npm install            # only installs Wrangler (deploy tool)
+npm ci                 # Wrangler, GSAP and Lenis
 npm run build          # -> dist/ (noindex preview by default)
 npm test               # builds, then checks the download page in both release states
 npm run dev            # local server at http://127.0.0.1:8788 with the real Cloudflare routing

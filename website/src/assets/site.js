@@ -130,25 +130,51 @@
       { scene: 'music', say: 'Play Marvins Room by Drake on Spotify', answer: 'Playing Marvins Room on Spotify.', where: 'Done on this PC', decided: 'Decided, no AI needed' },
       { scene: 'answer', say: 'What is the capital of Greece?', answer: 'Athens. It has been the capital since 1834.', where: 'Answered on this PC', decided: 'On-device AI' }
     ];
-    var i = 1, timers = [], playing = !still, visible = false, tick = 0;
+    var i = 0, timers = [], playing = !still, visible = false, tick = 0;
+    var picks = document.querySelector('.requests');
+    var line = document.getElementById('demo-line');
+    var chosen = false;
+    var result = document.getElementById('sample-result');
+    var request = document.querySelector('.traveller .request');
+    if (request) {
+      request.disabled = false;
+      request.addEventListener('click', function () {
+        i = (i+1) % script.length;
+        chosen = true;
+        run();
+      });
+    }
+    function selectStep(step) {
+      if (!picks) return;
+      var index = script.indexOf(step);
+      picks.hidden = false;
+      Array.from(picks.children).forEach(function (b,n) {
+        b.setAttribute('aria-pressed', String(n===index));
+      });
+      if (request) request.setAttribute('aria-label',step.say+' — Show another request');
+      line.textContent = '“' + step.say + '”';
+      document.dispatchEvent(new CustomEvent('talby:scene',{detail:step}));
+    }
     var clear = function () { timers.forEach(clearTimeout); timers = []; clearInterval(tick); };
     var later = function (fn, ms) { timers.push(setTimeout(fn, ms)); };
     var setTrace = function (n) { ['heard', 'decided', 'done'].forEach(function (k, j) { trace[k].classList.toggle('on', j < n); }); };
     var setPill = function (state, small) { pill.setAttribute('data-state', state); label.textContent = small || ''; };
     function finish(step) {
       desk.setAttribute('data-phase', 'done');
+      if (result && (chosen || !playing || still)) result.textContent = step.say + '. ' + step.answer;
       setPill('answer', step.where); text.textContent = step.answer; wave.set('idle'); wave.stop(); setTrace(3);
       if (step.scene === 'timer') {
         var left = 25 * 60; digits.textContent = '25:00';
-        if (!still) tick = setInterval(function () { left--; digits.textContent = Math.floor(left / 60) + ':' + ('0' + left % 60).slice(-2); }, 1000);
+        if (!still && playing && visible) tick = setInterval(function () { if (!left) {clearInterval(tick);return;} left--; digits.textContent = Math.floor(left / 60) + ':' + ('0' + left % 60).slice(-2); }, 1000);
       }
     }
     function run() {
       clear();
       var step = script[i % script.length];
+      selectStep(step);
       trace.decided.lastChild.textContent = step.decided;
       desk.setAttribute('data-scene', step.scene);
-      if (!playing || !visible) { finish(step); return; }
+      if (!playing || !visible || still) { finish(step); return; }
       desk.setAttribute('data-phase', 'idle'); setPill('idle'); text.textContent = ''; setTrace(0);
       later(function () {
         setPill('listening', 'Listening'); wave.set('listening');
@@ -160,7 +186,9 @@
       }, 700);
       function heard() {
         setTrace(1); setPill('working', step.decided === 'On-device AI' ? 'Thinking on this PC' : 'Working'); wave.set('working');
-        later(function () { setTrace(2); later(function () { finish(step); later(function () { i++; run(); }, 3800); }, 380); }, 420);
+        later(function () { setTrace(2); later(function () { finish(step);
+          if (chosen) { chosen = false; setPlaying(false); }
+          else later(function () { i++; run(); }, 3800); }, 380); }, 420);
       }
     }
     function setPlaying(p) {
@@ -171,8 +199,19 @@
       playBtn.querySelector('.ico-play').toggleAttribute('hidden', p);
       run();
     }
-    playBtn.hidden = false; nextBtn.hidden = false;
-    playBtn.addEventListener('click', function () { setPlaying(!playing); });
+    playBtn.hidden = still; nextBtn.hidden = false;
+    if (picks) picks.addEventListener('click', function (e) {
+      var pick = e.target.closest('button[data-pick]');
+      if (!pick) return;
+      i = Number(pick.dataset.pick);
+      chosen = !reduce.matches;
+      setPlaying(chosen);
+    });
+    reduce.addEventListener('change', function () {
+      still = reduce.matches; playBtn.hidden = still;
+      if (still) { chosen = false; setPlaying(false); }
+    });
+    playBtn.addEventListener('click', function () { chosen = false; setPlaying(!playing); });
     nextBtn.addEventListener('click', function () { i++; run(); });
     whenVisible(desk, function () { if (!visible) { visible = true; run(); } }, function () { visible = false; clear(); wave.stop(); });
     setPlaying(playing);
@@ -208,7 +247,10 @@
       });
       dlater(dplay, at + 4200);
     }
-    whenVisible(dict, dplay, function () { dreset(); dwave.stop(); dict.classList.remove('playing'); outs.s3.classList.add('gone'); });
+    function stopDictation() { dreset(); dwave.stop(); dict.classList.remove('playing'); outs.s3.classList.add('gone'); }
+    function syncDictation() { if (reduce.matches || !dict.classList.contains('is-live')) stopDictation(); else dplay(); }
+    whenVisible(dict, syncDictation, stopDictation);
+    reduce.addEventListener('change',syncDictation);
   }
 
   /* ---------- Mode cards: animate only while visible ---------- */
@@ -228,7 +270,12 @@
     var r = 0, rt = 0;
     var show = function () { var x = routes[r % routes.length]; rtext.textContent = x[0]; rtag.textContent = x[1]; route.setAttribute('data-lane', x[2]); };
     show();
-    if (!still) whenVisible(route, function () { clearInterval(rt); rt = setInterval(function () { r++; show(); }, 2600); }, function () { clearInterval(rt); });
+    function syncRoute() {
+      clearInterval(rt);
+      if (!reduce.matches && route.classList.contains('is-live')) rt = setInterval(function () { r++; show(); }, 2600);
+    }
+    whenVisible(route,syncRoute,syncRoute);
+    reduce.addEventListener('change',syncRoute);
   }
 
   /* ---------- Pointer spotlight ---------- */

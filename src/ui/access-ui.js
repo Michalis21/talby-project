@@ -4,7 +4,7 @@
   const connections=[['microphone','Microphone'],['chrome','Chrome'],['files','Files and folders'],['windows','Windows'],['google','Google account']];
   function focusConnection(section){
     const windows=$('desktop-choose')?.hidden?'desktop-enable':'desktop-choose';
-    const target=$(({chrome:'chrome-access',files:'access-name',windows,microphone:'access-microphone',google:'google-access-connect'})[section]);
+    const target=$(({chrome:!$('browser-legacy-setup')?.hidden?'browser-legacy-setup':$('chrome-guide-next')?'chrome-guide-next':'chrome-access',files:'access-name',windows,microphone:'access-microphone',google:'google-access-connect'})[section]);
     const fallback=section==='google'?$('access-google')?.querySelector('h3'):null;
     const focus=target&&!target.disabled&&target.getClientRects().length?target:fallback;
     if(focus){
@@ -23,7 +23,7 @@
     setText($('access-scope-windows'),count(windows.windows?.length||0,'window'));
     const labels={
       microphone:({ready:'Ready',loading:'Starting',reconnecting:'Reconnecting',error:'Needs attention',off:'Off'})[state.mic?.state]||'Checking',
-      chrome:browser.proof==='ready'?'Connected':browser.proof==='probe-failed'?'Needs attention':browser.workspace?'On':browser.workspaceStarting?'Connecting':browser.enabled?'Tab sharing ready':browser.state==='error'?'Needs attention':'Off',
+      chrome:browser.proof==='ready'?'Connected':browser.proof==='probe-failed'?'Needs attention':browser.extensionConnected>0?'Connected':browser.workspace?'On':browser.workspaceStarting?'Connecting':browser.enabled?'Tab sharing ready':browser.state==='error'?'Needs attention':'Off',
       files:folders.length?folders.length+(folders.length===1?' folder connected':' folders connected'):'No folders connected',
       windows:windows.windows?.length?windows.windows.length+(windows.windows.length===1?' window connected':' windows connected'):windows.enabled?'Choose windows':'Off',
       google:account.signedIn?'Signed in · identity':account.verificationPending?'Verify connection':account.signingIn?'Waiting for Google':account.configured?'Available':'Service unavailable'
