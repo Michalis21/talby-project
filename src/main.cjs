@@ -2405,7 +2405,10 @@ const openWeb=async url=>{const claimed=await early.claimUrl(url);if(!claimed.do
 // Asked ahead (CAT-A322): an online question that is already whole is asked while the person pauses (core/ask-ahead.cjs).
 const askAhead=new (require('./core/ask-ahead.cjs').AskAhead)({fetch:(url,options)=>net.fetch(url,options),
   allowed:action=>net.isOnline()&&early.allowed({action}),
+  // The answer takes the place of the understood words in the pill, while the person is still quiet.
+  ready:()=>{if(voicePhase!=='capturing'||dictation.active||!voiceLive?.chip)return;const chip=earlyAnswer(asRequest(voiceLive.text));if(chip){voiceLive={...voiceLive,chip};broadcast();}},
   run:(action,{fetch,signal})=>action.type==='weather'?(action.place||db.weatherPlace?runWeather(action,{fetch,signal,home:db.weatherPlace,saveHome:()=>{}}):null):action.type==='news'?runNews(action,{fetch,signal}):runDefine(action,{fetch,signal})});
+const earlyAnswer=text=>{if(!askAhead.early)return null;try{return askAhead.chip(interpretRequest(text,{messages:[]}));}catch{return null;}};
 const askInPause=text=>{if(!text||text.startsWith('…')||dictation.active||meeting.active)return;try{askAhead.ask(interpretRequest(asRequest(text),{messages:[]}));}catch{}};
 function audioEvent(event){
   const spoken=event.text;
@@ -2418,7 +2421,7 @@ function audioEvent(event){
   if(event.type==='partial'){if(voicePhase==='capturing'||dictation.active){
     // Dictation types what was said, so it shows no action chip; a command shows what Talby understood so far.
     let chip=null,meant=event.text;if(!dictation.active){try{chip=liveChip(meant=asRequest(event.text));}catch{}
-      warmFor(event.text);}
+      warmFor(event.text);if(chip)chip=earlyAnswer(meant)||chip;}
     if(!dictation.active){const settled=Number.isSafeInteger(event.stable)?event.stable:0;early.hear({id:event.id,text:spell(event.text),stable:spell(event.text.slice(0,settled)).length});const begun=early.record;if(begun&&!begun.failed)chip={icon:'open',label:'Opening '+earlyLabel(begun).slice(0,40)};
       if(early.paused)askInPause(event.text);}
     voiceLive={id:event.id,text:event.text,stable:Number.isSafeInteger(event.stable)?event.stable:0,chip,pause:voiceLive?.id===event.id?voiceLive.pause:null};broadcast();
@@ -3075,7 +3078,7 @@ app.whenReady().then(async()=>{
     setTimeout(async()=>{try{
       const rendererReady=await main.webContents.executeJavaScript(`window.talby.snapshot().then(value=>value.native===true)`);assert('Native renderer and isolated IPC bridge loaded',bridgeReady&&rendererReady);
       // Proof reel: spoken requests on a recorded desktop, instead of the full check list (TALBY_SMOKE_PROOF_REEL).
-      if(reelMode){await require('./dev/proof-reel.cjs').run({assert,report,app,db,mic,voice,standardSpeech,audioStart,activate,snapshot,currentChat,main,phase:()=>voicePhase,busy:()=>commandPending||!!runtime.controller});return;}
+      if(reelMode){await require('./dev/proof-reel.cjs').run({assert,report,app,db,mic,voice,standardSpeech,audioStart,activate,snapshot,liveChip:()=>voiceLive?.chip,currentChat,main,phase:()=>voicePhase,busy:()=>commandPending||!!runtime.controller});return;}
       // Activation is an explicit user action and turns voice on by itself (audioStart), so the fresh-profile
       // guarantee is checked without activating: the microphone is off, nothing is capturing, and the UI offers to enable voice.
       assert('A fresh profile starts with the microphone off and nothing capturing until the user turns voice on',db.settings.voiceEnabled===false&&!voice.running&&!voice.enabled&&(await main.webContents.executeJavaScript("window.talby.snapshot()")).mic?.state==='off');
@@ -4124,7 +4127,7 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
         assert('First-run native UI offers direct on-device AI setup',await main.webContents.executeJavaScript(`!document.getElementById('ai-setup').hidden&&document.getElementById('ai-setup-start').textContent==='Enable AI'`));
         try{await command('Answer with just the number: What is 12 plus 15?');assert('Missing AI assets require an explicit download',false);}catch(error){assert('Missing AI assets explain account-free activation',error.message.includes('one-time 2.5 GB download')&&!error.message.includes('Sign in'));}
       }
-      if(process.platform==='win32')await require('./dev/early-smoke.cjs').run({assert,report,db,audioEvent,early,askAhead,voiceTrace,acks:on=>{smokeAcks=on?[]:null;return smokeAcks;},canSpeak:async()=>{const voices=await speechEngine.voices(),voice=pickVoice(voices,{lang:'en'});return voice?speechEngine.speak({text:'Hello.',voice:voice.name,lang:voice.lang}):{started:false,reason:'no voice'};},frontNow,currentChat,command,openExternal:url=>shell.openExternal(url),busy:()=>commandPending||!!runtime.controller||!!voiceInbox.size||voiceDraining,windows:async()=>(await systemHost.call({action:'apps'},{timeout:4000}))?.windows||[]});
+      if(process.platform==='win32')await require('./dev/early-smoke.cjs').run({assert,report,db,audioEvent,early,askAhead,liveChip:()=>voiceLive?.chip,voiceTrace,acks:on=>{smokeAcks=on?[]:null;return smokeAcks;},canSpeak:async()=>{const voices=await speechEngine.voices(),voice=pickVoice(voices,{lang:'en'});return voice?speechEngine.speak({text:'Hello.',voice:voice.name,lang:voice.lang}):{started:false,reason:'no voice'};},frontNow,currentChat,command,openExternal:url=>shell.openExternal(url),busy:()=>commandPending||!!runtime.controller||!!voiceInbox.size||voiceDraining,windows:async()=>(await systemHost.call({action:'apps'},{timeout:4000}))?.windows||[]});
       // Real voice pipeline with a virtual microphone and the shipped speech model (TALBY_SMOKE_VOICE_SUITE).
       if(process.env.TALBY_SMOKE_VOICE_SUITE==='1')await require('./dev/voice-smoke.cjs').run({assert,report,app,db,mic,voice,standardSpeech,audioStart,audioStop,activate,command,snapshot,currentChat,cancelInteraction,personalMemory,phase:()=>voicePhase,busy:()=>commandPending||!!runtime.controller});
     }catch(error){report.errors.push(error.message+(error instanceof TypeError&&error.stack?' at '+error.stack.split('\n').slice(1,4).map(l=>l.trim().replace(/^at\s+/,'')).join(' < '):''));}finally{smokeFinished=true;clearTimeout(smokeDeadline);await desktopBridge?.dispose().catch(()=>{});report.finalSourceDigest=sourceDigest(__dirname);if(report.finalSourceDigest!==report.sourceDigest)report.errors.push('Application sources changed during verification; rerun against frozen sources.');fs.writeFileSync(path.join(app.getPath('userData'),'smoke-report.json'),JSON.stringify(report,null,2));console.log('Smoke result:',report.errors.length?'FAIL':'PASS');closing=true;browserBridge?.dispose();voice?.dispose();localAI?.dispose();globalShortcut.unregisterAll();app.exit(report.errors.length?1:0);}},2200);

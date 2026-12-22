@@ -56,7 +56,8 @@ async function run(ctx){
   fs.mkdirSync(micDir,{recursive:true});fs.mkdirSync(out,{recursive:true});db.settings.followUpEnabled=false;
   const events=[],shown=[];voice.on('update',event=>{events.push({...event,at:Date.now()});
     // What the pill says while the person is still talking: for a quick answer, that is already the answer.
-    if(event.type==='partial')setImmediate(()=>{const chip=ctx.snapshot().voice.live?.chip;if(chip?.icon==='answer')shown.push({label:chip.label,at:Date.now()});});});
+    // Looked at with every sound level too, because an online answer arrives between two words.
+    setImmediate(()=>{const chip=ctx.liveChip();if(['answer','weather'].includes(chip?.icon)&&shown.at(-1)?.label!==chip.label)shown.push({label:chip.label,at:Date.now()});});});
   ctx.audioStart();
   const ready=await until(()=>voice.ready&&mic.state==='ready',20*60000,200);
   assert(`The speech engine is ready (${mic.state})`,ready);if(!ready)return;
@@ -98,7 +99,7 @@ async function run(ctx){
       if(step.quiet){await wait(2500);record.answerMs=null;record.answerAt=Date.now()-startedAt;record.reply='(left alone)';record.passed=!!step.check(ctx,'')&&!!record.heard;record.endAt=record.answerAt;continue;}
       const answer=()=>replyAfter(ctx.currentChat(),chatId,sequence);
       if(!await until(()=>!ctx.busy()&&answer(),45000))throw new Error('No answer arrived');
-      const reply=String(answer().text||''),seen=shown.find(s=>s.at>played.startedAt&&s.label===reply);if(seen)record.answerSeenMs=seen.at-played.endedAt;
+      const reply=String(answer().text||''),seen=shown.find(s=>s.at>played.startedAt&&(s.label===reply||/°C/.test(s.label)&&reply.includes(s.label.split(', ').at(-1))));if(seen)record.answerSeenMs=seen.at-played.endedAt;
       record.answerMs=Date.now()-played.endedAt;record.answerAt=Date.now()-startedAt;record.reply=String(answer().text||'').slice(0,220);
       await wait(700);
       record.passed=!!await step.check(ctx,record.reply,record)&&!!clean;if(!clean)record.error='The starting state was not clean, so this proves nothing';

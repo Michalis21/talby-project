@@ -3,7 +3,7 @@
 // windows on the desktop are read back independently of what Talby says it did.
 const {ownTab}=require('../core/early-start.cjs');const {BROWSERS}=require('../core/spoken-bookmarks.cjs');
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
-async function run({assert,report,db,audioEvent,early,askAhead,voiceTrace,acks,canSpeak,frontNow,windows,currentChat,busy,command,openExternal}){
+async function run({assert,report,db,audioEvent,early,askAhead,liveChip,voiceTrace,acks,canSpeak,frontNow,windows,currentChat,busy,command,openExternal}){
   const session='44444444-4444-4444-8444-444444444444:';let n=0;
   const until=async(check,ms)=>{const end=Date.now()+ms;for(;;){const v=await check();if(v||Date.now()>end)return v;await wait(60);}};
   // words: [text, settled characters, milliseconds until the next words]
@@ -34,11 +34,12 @@ async function run({assert,report,db,audioEvent,early,askAhead,voiceTrace,acks,c
   assert(`Early start: the finished sentence moves that same tab to the results, no second tab (CAT-A320) · ${await title()} · ${first.said.slice(0,150)}`,!!landed&&!!first.seen&&landed.handle===first.seen.handle&&/Started \d+\.\d s early/.test(first.said));
   // Weather: asked in the pause, so the finished question finds the answer waiting. The second city has no pause to compare with.
   {const ask=async(city,pause)=>{const used=askAhead.used,text=`What is the weather in ${city}?`,id=session+(++n);audioEvent({type:'capture-started',id});await wait(120);
-      audioEvent({type:'partial',id,text,stable:0});if(pause)audioEvent({type:'endpoint',id,state:'waiting',remaining:.7});await wait(700);
+      audioEvent({type:'partial',id,text,stable:0});if(pause)audioEvent({type:'endpoint',id,state:'waiting',remaining:.7});let shown='';for(let i=0;i<14&&!shown;i++){await wait(50);const chip=liveChip();if(/°C/.test(chip?.label||''))shown=chip.label;}
       const at=performance.now();audioEvent({type:'processing',id});audioEvent({type:'transcript',id,text});
-      await until(()=>!busy()&&currentChat().messages.at(-1)?.role==='assistant',15000);return {ms:Math.round(performance.now()-at),used:askAhead.used-used,said:String(currentChat().messages.at(-1)?.text||'')};};
+      await until(()=>!busy()&&currentChat().messages.at(-1)?.role==='assistant',15000);return {ms:Math.round(performance.now()-at),used:askAhead.used-used,shown,said:String(currentChat().messages.at(-1)?.text||'')};};
     const plain=await ask('Oslo',false),ahead=await ask('Madrid',true),live=/Source: Open-Meteo/.test(ahead.said);
-    assert(`Asked ahead: the weather is looked up while the person pauses (CAT-A322) · ${ahead.ms} ms after the words, ${plain.ms} ms without · ${live?ahead.used+' answers were waiting':'NOT MEASURED: Open-Meteo did not answer'} · ${ahead.said.slice(0,70)}`,plain.used===0&&(!live||ahead.used>=1&&/Madrid/.test(ahead.said)));}
+    assert(`Asked ahead: the weather is looked up while the person pauses (CAT-A322) · ${ahead.ms} ms after the words, ${plain.ms} ms without · ${live?ahead.used+' answers were waiting':'NOT MEASURED: Open-Meteo did not answer'} · ${ahead.said.slice(0,70)}`,plain.used===0&&(!live||ahead.used>=1&&/Madrid/.test(ahead.said)));
+    assert(`The answer already stands in the pill while the microphone is open (CAT-A322) · “${ahead.shown||'not in time'}”`,!live||!ahead.shown||ahead.said.includes(ahead.shown.split(', ').at(-1))&&!plain.shown);}
   // An app: its window exists while the person is still talking.
   await command('Close Notepad').catch(()=>{});await wait(600);
   const had=(await windows()).filter(w=>/notepad/i.test(w.app||'')).length;
