@@ -68,9 +68,16 @@ function property(line){
   return {name:name.toUpperCase(),params:p,value};
 }
 // Offset of a time zone at a moment, in minutes, from the operating system's zone data.
+// Making a zone formatter is slow (a calendar with 1,000 events once made tens of thousands of them), so each zone's is made once.
+const zoneFormats=new Map();
+function zoneFormat(tz){
+  if(zoneFormats.has(tz))return zoneFormats.get(tz);
+  let f=null;try{f=new Intl.DateTimeFormat('en-US',{timeZone:tz,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'});}catch{}
+  if(zoneFormats.size>=200)zoneFormats.clear();zoneFormats.set(tz,f);return f;
+}
 function zoneOffset(tz,ms){
+  const f=zoneFormat(tz);if(!f)return null;
   try{
-    const f=new Intl.DateTimeFormat('en-US',{timeZone:tz,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'});
     const v=Object.fromEntries(f.formatToParts(new Date(ms)).map(p=>[p.type,p.value]));
     return (Date.UTC(+v.year,+v.month-1,+v.day,+v.hour,+v.minute,+v.second)-ms)/60000;
   }catch{return null;}
@@ -78,7 +85,7 @@ function zoneOffset(tz,ms){
 // Wall-clock time in a zone → epoch ms. Floating times (no zone) are this PC's local time.
 function wallToMs(w,tz){
   if(w.utc)return Date.UTC(w.y,w.mo,w.d,w.h,w.mi,w.s);
-  if(!tz||zoneOffset(tz,Date.now())===null)return new Date(w.y,w.mo,w.d,w.h,w.mi,w.s).getTime();
+  if(!tz||!zoneFormat(tz))return new Date(w.y,w.mo,w.d,w.h,w.mi,w.s).getTime();
   const guess=Date.UTC(w.y,w.mo,w.d,w.h,w.mi,w.s);
   let ms=guess-zoneOffset(tz,guess)*60000;ms=guess-zoneOffset(tz,ms)*60000;return ms;
 }
@@ -92,6 +99,7 @@ function parseDuration(v){
 }
 function parseRule(v){const r={};for(const part of String(v).split(';')){const [k,x]=part.split('=');if(k&&x)r[k.toUpperCase()]=x.toUpperCase();}return r;}
 
+const WANTED=/^(?:SUMMARY|LOCATION|UID|STATUS|DTSTART|DTEND|DURATION|RRULE|EXDATE|RECURRENCE-ID)[;:]/i;
 function parseICS(text){
   const events=[];let cur=null,depth=0;
   for(const line of unfold(text).split('\n')){
@@ -101,6 +109,7 @@ function parseICS(text){
     if(/^END:VEVENT$/i.test(line)){if(cur.start)events.push(cur);cur=null;continue;}
     if(/^END:/i.test(line)){depth--;continue;}
     if(depth>0)continue; // inside VALARM
+    if(!WANTED.test(line))continue; // long descriptions and guest lists are never read
     const p=property(line);if(!p)continue;
     if(p.name==='SUMMARY')cur.summary=unescape(p.value);
     else if(p.name==='LOCATION')cur.location=unescape(p.value);
@@ -118,13 +127,18 @@ function parseICS(text){
 
 const WEEKDAYS=['SU','MO','TU','WE','TH','FR','SA'];
 function addWall(w,{days=0,months=0}){const d=new Date(Date.UTC(w.y,w.mo+months,w.d+days));return {...w,y:d.getUTCFullYear(),mo:d.getUTCMonth(),d:d.getUTCDate()};}
-function occurrenceStarts(ev,to){
-  const base=ev.start.w,tz=ev.start.tz,startMs=w=>w.date?new Date(w.y,w.mo,w.d).getTime():wallToMs(w,tz);
-  if(!ev.rule)return [startMs(base)];
+// The clock time read as if it were UTC: never more than SLACK away from the real moment in any zone, and free to work out.
+const SLACK=26*3600000,roughMs=w=>Date.UTC(w.y,w.mo,w.d,w.h,w.mi,w.s);
+// from: occurrences that are over by then are counted but left out, so a daily meeting that began years ago costs next to nothing.
+function occurrenceStarts(ev,to,from=-Infinity,length=0){
+  const base=ev.start.w,tz=ev.start.tz,startMs=w=>w.date?new Date(w.y,w.mo,w.d).getTime():wallToMs(w,tz),first=startMs(base),firstRough=roughMs(base),over=from-Math.max(length,1);
+  if(!ev.rule)return [first];
   const r=ev.rule,interval=Math.max(1,Number(r.INTERVAL)||1),count=Number(r.COUNT)||Infinity;
   const until=r.UNTIL?(()=>{const w=parseWall(r.UNTIL);return w?(w.date?new Date(w.y,w.mo,w.d,23,59,59).getTime():wallToMs(w,tz)):Infinity;})():Infinity;
   const out=[];let n=0;
-  const push=w=>{const ms=startMs(w);if(ms<startMs(base))return true;if(ms>until||n>=count)return false;n++;if(ms<=to)out.push(ms);return ms<=to&&out.length<MAX_OCCURRENCES;};
+  const push=w=>{
+    const rough=roughMs(w);if(rough+SLACK<=over&&rough-2*SLACK>=firstRough&&rough+SLACK<=until&&n<count){n++;return true;}
+    const ms=startMs(w);if(ms<first)return true;if(ms>until||n>=count)return false;n++;if(ms<=to&&ms>over)out.push(ms);return ms<=to&&out.length<MAX_OCCURRENCES;};
   if(r.FREQ==='WEEKLY'){
     const days=(r.BYDAY?r.BYDAY.split(',').map(x=>WEEKDAYS.indexOf(x.slice(-2))).filter(x=>x>=0):[new Date(Date.UTC(base.y,base.mo,base.d)).getUTCDay()]).sort((a,b)=>a-b);
     const dow=new Date(Date.UTC(base.y,base.mo,base.d)).getUTCDay();
@@ -143,21 +157,40 @@ function occurrenceStarts(ev,to){
   }
   return out;
 }
+// Start and length of an event. Kept for events with a named zone or UTC; a floating time follows this PC's zone, which can change on a trip.
+const spans=new WeakMap();
+function spanOf(e){
+  const kept=spans.get(e);if(kept)return kept;
+  const at=(w,tz)=>w.date?new Date(w.y,w.mo,w.d).getTime():wallToMs(w,tz),start=at(e.start.w,e.start.tz);
+  const value={start,length:Math.max(0,e.end?at(e.end.w,e.end.tz||e.start.tz)-start:e.duration??(e.start.w.date?DAY:0))};
+  const fixed=x=>!x.w.date&&(x.w.utc||!!x.tz&&!!zoneFormat(x.tz));if(fixed(e.start)&&(!e.end||fixed(e.end)))spans.set(e,value);
+  return value;
+}
+// Surely outside the window, told from the clock times alone.
+function farAway(e,from,to){const start=roughMs(e.start.w),end=e.end?roughMs(e.end.w):start+Math.max(0,e.duration??DAY);return start-SLACK>=to||Math.max(start,end)+SLACK+1<=from;}
 // Every event that overlaps [from, to), with recurring events expanded, moved ones moved and cancelled ones left out.
 function eventsBetween(events,from,to){
-  const moved=new Map();for(const e of events)if(e.recurrenceId!==undefined&&e.uid)moved.set(e.uid+'|'+e.recurrenceId,e);
-  const out=[];
-  const length=e=>e.end?(e.end.w.date?new Date(e.end.w.y,e.end.w.mo,e.end.w.d).getTime():wallToMs(e.end.w,e.end.tz||e.start.tz))-(e.start.w.date?new Date(e.start.w.y,e.start.w.mo,e.start.w.d).getTime():wallToMs(e.start.w,e.start.tz)):e.duration??(e.start.w.date?DAY:0);
+  const moved=new Map(),series=new Map(),out=[];
+  for(const e of events)if(e.recurrenceId!==undefined&&e.uid)moved.set(e.uid+'|'+e.recurrenceId,e);
+  const add=(e,title,start,length)=>{if(start<to&&start+Math.max(length,1)>from)out.push({title:title||'(No title)',location:e.location||'',start,end:start+length,allDay:!!e.start.w.date});};
   for(const e of events){
     if(e.recurrenceId!==undefined||e.status==='CANCELLED')continue;
-    const len=Math.max(0,length(e));
-    for(const start of occurrenceStarts(e,to)){
-      const key=e.start.w.date?Date.UTC(new Date(start).getFullYear(),new Date(start).getMonth(),new Date(start).getDate()):start;
-      if(e.exdates.includes(key))continue;
-      const swap=e.uid&&moved.get(e.uid+'|'+key);
-      if(swap){if(swap.status==='CANCELLED')continue;const s=swap.start.w.date?new Date(swap.start.w.y,swap.start.w.mo,swap.start.w.d).getTime():wallToMs(swap.start.w,swap.start.tz),l=Math.max(0,length(swap));if(s<to&&s+Math.max(l,1)>from)out.push({title:swap.summary||e.summary||'(No title)',location:swap.location||'',start:s,end:s+l,allDay:!!swap.start.w.date});continue;}
-      if(start<to&&start+Math.max(len,1)>from)out.push({title:e.summary||'(No title)',location:e.location||'',start,end:start+len,allDay:!!e.start.w.date});
+    if(moved.size&&e.uid&&!series.has(e.uid))series.set(e.uid,e);
+    if(!e.rule&&farAway(e,from,to)||e.rule&&roughMs(e.start.w)-SLACK>=to)continue;
+    const {start:first,length}=spanOf(e);
+    for(const start of e.rule?occurrenceStarts(e,to,from,length):[first]){
+      const day=new Date(start),key=e.start.w.date?Date.UTC(day.getFullYear(),day.getMonth(),day.getDate()):start;
+      if(e.exdates.includes(key)||e.uid&&moved.has(e.uid+'|'+key))continue;
+      add(e,e.summary,start,length);
     }
+  }
+  // A moved occurrence is shown where it was moved to, whether it came from before, inside or after the window.
+  for(const e of moved.values()){
+    const own=series.get(e.uid);if(!own||e.status==='CANCELLED'||own.exdates.includes(e.recurrenceId)||farAway(e,from,to))continue;
+    const {start,length}=spanOf(e),id=e.recurrenceId;if(start>=to||start+Math.max(length,1)<=from)continue;
+    // Only when the series really has that occurrence: a leftover from a shortened series is not shown.
+    const real=(own.rule?occurrenceStarts(own,id+SLACK,id-SLACK):[spanOf(own).start]).some(ms=>{const d=new Date(ms);return (own.start.w.date?Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()):ms)===id;});
+    if(real)add(e,e.summary||own.summary,start,length);
   }
   return out.sort((a,b)=>Number(b.allDay)-Number(a.allDay)||a.start-b.start);
 }

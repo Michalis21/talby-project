@@ -143,3 +143,35 @@ test('free time and clashes are worked out from the same events',()=>{
       assert.throws(()=>validateCalendarStep({type:'calendar',op:'add',title:'Gym',date:'2026-12-10',time:'18:00',minutes:45,...bad}));
   });
 }
+
+// --- Big calendars (CAT-A403) ---
+{const C=require('../src/core/ics-calendar.cjs'),H=3600000,D=24*H,wrap=(...events)=>C.parseICS('BEGIN:VCALENDAR\r\n'+events.map(e=>'BEGIN:VEVENT\r\n'+e.join('\r\n')+'\r\nEND:VEVENT\r\n').join('')+'END:VCALENDAR');
+test('a daily meeting that began more than 2,000 days ago is still found, and a finished or counted-out one is not',()=>{
+  const at=Date.UTC(2026,11,22),daily=rule=>wrap(['UID:a','SUMMARY:Standup','DTSTART;TZID=Europe/Athens:20180101T093000','DTEND;TZID=Europe/Athens:20180101T094500','RRULE:FREQ=DAILY'+rule]);
+  const hit=C.eventsBetween(daily(''),at,at+D);assert.deepEqual(hit.map(e=>[e.title,e.start]),[['Standup',Date.UTC(2026,11,22,7,30)]]);
+  assert.equal(C.eventsBetween(daily(';UNTIL=20261221T235959Z'),at,at+D).length,0);
+  const days=Math.round((at-Date.UTC(2018,0,1))/D);assert.equal(C.eventsBetween(daily(';COUNT='+days),at,at+D).length,0);assert.equal(C.eventsBetween(daily(';COUNT='+(days+1)),at,at+D).length,1);
+});
+test('summer time still moves a repeating meeting, seen from the far end of a long series',()=>{
+  const e=wrap(['UID:a','SUMMARY:Call','DTSTART;TZID=America/New_York:20200106T090000','DURATION:PT1H','RRULE:FREQ=WEEKLY;BYDAY=MO']);
+  assert.equal(C.eventsBetween(e,Date.UTC(2026,0,5),Date.UTC(2026,0,6))[0].start,Date.UTC(2026,0,5,14));assert.equal(C.eventsBetween(e,Date.UTC(2026,6,6),Date.UTC(2026,6,7))[0].start,Date.UTC(2026,6,6,13));
+});
+test('an occurrence moved forward from after the window is shown on its new day; a cancelled or leftover one is not',()=>{
+  const base=['UID:a','SUMMARY:Review','DTSTART:20261201T100000Z','DTEND:20261201T110000Z','RRULE:FREQ=WEEKLY'],day=Date.UTC(2026,11,23),moved=(id,...more)=>['UID:a','RECURRENCE-ID:'+id,'DTSTART:20261223T150000Z','DTEND:20261223T160000Z',...more];
+  assert.deepEqual(C.eventsBetween(wrap(base,moved('20261229T100000Z')),day,day+D).map(e=>[e.title,e.start]),[['Review',day+15*H]]);
+  assert.equal(C.eventsBetween(wrap(base,moved('20261229T100000Z')),Date.UTC(2026,11,29),Date.UTC(2026,11,30)).length,0,'and no longer on the old day');
+  assert.equal(C.eventsBetween(wrap(base,moved('20261229T100000Z','STATUS:CANCELLED')),day,day+D).length,0);assert.equal(C.eventsBetween(wrap(base,moved('20261230T100000Z')),day,day+D).length,0);
+});
+test('a long event that began well before the window still counts, in any zone',()=>{
+  const e=wrap(['UID:a','SUMMARY:Trip','DTSTART;TZID=Asia/Tokyo:20261210T090000','DTEND;TZID=America/New_York:20261224T090000'],['UID:b','SUMMARY:Holiday','DTSTART;VALUE=DATE:20261220','DTEND;VALUE=DATE:20261228'],['UID:c','SUMMARY:Old','DTSTART:20261210T090000Z','DTEND:20261210T100000Z']),at=Date.UTC(2026,11,22,12);
+  assert.deepEqual(C.eventsBetween(e,at,at+H).map(x=>x.title).sort(),['Holiday','Trip']);
+});
+test('each time zone is prepared once, however many events use it',()=>{
+  const real=Intl.DateTimeFormat;let made=0;Intl.DateTimeFormat=function(...a){made++;return new real(...a);};
+  try{const e=wrap(...Array.from({length:300},(_,i)=>['UID:z'+i,'SUMMARY:Z','DTSTART;TZID=Pacific/Auckland:202612'+String(1+i%28).padStart(2,'0')+'T090000','DURATION:PT1H']));assert.ok(C.eventsBetween(e,Date.UTC(2026,11,1),Date.UTC(2026,11,31)).length>280);}finally{Intl.DateTimeFormat=real;}
+  assert.ok(made<=1,made+' formatters');
+});
+test('an unchanged calendar is not read twice, and its events are dropped with it',()=>{
+  const main=require('node:fs').readFileSync(require('node:path').join(__dirname,'../src/main.cjs'),'utf8');
+  assert.match(main,/events:had\?\.url===url&&had\.text===text\?had\.events:null/);assert.match(main,/write\(null\);calendarCache=null;/);assert.doesNotMatch(main,/calendarCache=\{url(?!,text,at:Date\.now\(\),events)/);
+});}
