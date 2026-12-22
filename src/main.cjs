@@ -614,6 +614,8 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   if(intent.type==='help'&&intent.topic==='point')intent=await pointRequest(intent);
   // Right after Talby selected text, "copy it" means that text, not Talby's last answer (CAT-A601).
   if(selectedAt&&Date.now()-selectedAt<60000&&intent.type==='clipboard'&&intent.op==='copy-answer'&&/^(?:please )?copy (?:it|that|this)(?: please)?[.!]?$/i.test(String(text).trim()))intent={type:'keys',combo:'ctrl+c',repeat:1};
+  // "Turn this into bullet points" with nothing selected in an app is about the conversation, as before (CAT-A611).
+  if(intent.type==='click'&&intent.edit==='tidy'&&require('./core/tidy-lines.cjs').mayMeanChat(text)&&!(systemHost?.available&&(await readForegroundSelection().catch(()=>'')).trim()))intent={type:'ai',text};
   // After an edit by voice, "undo that" is the app's own undo (CAT-A602).
   if(selectedAt&&selectedEdit&&Date.now()-selectedAt<60000&&intent.type==='undo')intent={type:'keys',combo:'ctrl+z',repeat:Math.min(20,selectedEdit)};
   if(intent.type!=='help')selectedAt=0;
@@ -1432,6 +1434,26 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       return {message:`Clicked ${intent.number} (“${r.clicked}”).${r.state?` It’s now ${r.state.toLowerCase()}.`:''}`,kind:'window',evidence:r.verified?{state:'verified',method:'uia-read-back'}:{state:'handoff',method:'uia-invoke'}};
     }
     // "Click Save": the named control in the app in front (TalbyDesktopHost, UI Automation).
+    // The text you selected, tidied in place without an AI (CAT-A611): pasted as one step, so one undo takes it back.
+    if(intent.type==='click'&&intent.edit==='tidy'){
+      if(!systemHost?.available)throw Object.assign(new Error('Tidying the selected text needs Talby on 64-bit Windows.'),{notStarted:true});
+      checkPermission?.();signal.throwIfAborted();hideNumbers();
+      const front=async()=>(await systemHost.call({action:'foreground'},{timeout:2000}))?.window;
+      const {edits=0,...done}=await require('./core/tidy-lines.cjs').tidySelection(intent.put,{front,bridge:desktopBridge,talbyPid:process.pid,label:require('./core/window-control.cjs').labelFor,signal,
+        selection:window=>copySelection(window),
+        paste:async(words,window,landed)=>{
+          const saved=await clip.save().catch(()=>null),codes=require('./core/key-press.cjs').keyCodes({type:'keys',combo:'ctrl+v',repeat:1});clipHistory.pause();
+          try{
+            await clip.writeText(words.replace(/\n/g,'\r\n'));checkPermission?.();signal.throwIfAborted();
+            if((await front())?.handle!==window.handle)throw Object.assign(new Error('Another window came to the front, so nothing was changed.'),{notStarted:true});
+            await systemHost.call({action:'press-keys',mods:codes.mods,key:codes.key,repeat:1,target:window,talbyPid:process.pid},{timeout:6000});
+            // The app reads the clipboard in its own time: it is given back only after the new words are there, or after a moment.
+            for(const wait of [60,140,250]){await new Promise(r=>setTimeout(r,wait));if(await landed())return true;}
+            return false;
+          }finally{await clip.restore(saved).catch(()=>{});await clipHistory.resume();}
+        }});
+      selectedAt=Date.now();selectedEdit=edits;return done;
+    }
     if(intent.type==='click'&&intent.how==='select'){
       if(!desktopBridge||process.platform!=='win32')throw Object.assign(new Error('Selecting text by voice needs Talby on Windows.'),{notStarted:true});
       if(privateActive())return {message:require('./core/private-mode.cjs').REFUSAL,kind:'window',evidence:{state:'unchanged',method:'ocr-read'}};
@@ -3542,6 +3564,13 @@ app.whenReady().then(async()=>{
                   await say('Press ctrl+end');await say('Type and red shoes, red hats');await new Promise(r=>setTimeout(r,300));
                   const t5=Date.now(),every=await say('Change every red to green'),took5=Date.now()-t5,after5=await pageNow(),beside=await say('Add old before the word door'),comma=await say('Add a comma after shoes'),caps=await say('Make the word heading uppercase'),after6=await pageNow();
                   assert('“Change every red to green” changes each one it can see, “add … before …” and capitals land where they should (CAT-A604) · '+took5+' ms · '+[every,after5,beside,comma,caps,after6].map(x=>x.slice(0,200)).join(' | '),/^Changed “red” to “green” 3 times/.test(every)&&/bright green\..*and green shoes, green hats$/i.test(after5)&&!/\bred\b/i.test(after5)&&/by the old door/.test(after6)&&/already|^Changed/.test(comma)&&/^HEADING /.test(after6));
+                  // Tidying the selected lines (CAT-A611), on a page of its own words; "undo that" brings the old ones back.
+                  {const kept=await pageNow();await say('Press ctrl+a');await clip.writeText('pear\r\nApple\r\n\r\nfig 10\r\nfig 9\r\nApple');await say('Press ctrl+v');await new Promise(r=>setTimeout(r,300));await clip.writeText('my own copy');
+                    const steps=[],raw=async()=>{const held=await clip.readText();await say('Press ctrl+a');await say('Press ctrl+c');await new Promise(r=>setTimeout(r,250));const t=String(await clip.readText()).replace(/\r\n?/g,'\n').trim().replace(/\n/g,'/');await clip.writeText(held);return t;};
+                    await say('Press ctrl+a');for(const ask of ['Remove the empty lines','Remove duplicates','Sort these lines','Number them']){const t8=Date.now(),said=await say(ask);steps.push((Date.now()-t8)+' ms '+said.slice(0,60));if(ask!=='Number them')await say('Press ctrl+a');}
+                    const own=await clip.readText(),tidy=await raw();await say('Press ctrl+a');await say('Make this uppercase');await say('Undo that');const back=await raw();
+                    assert('“Remove the empty lines”, “remove duplicates”, “sort these lines” and “number them” tidy the selected text in place, keep your clipboard, and “undo that” works (CAT-A611) · '+[...steps,tidy,'clipboard: '+own,back].join(' | '),tidy==='1. Apple/2. fig 9/3. fig 10/4. pear'&&own==='my own copy'&&back===tidy);
+                    await say('Press ctrl+a');await clip.writeText(kept);await say('Press ctrl+v');await new Promise(r=>setTimeout(r,300));}
                   // Moving and selecting by keyboard (CAT-A605), typed over so the page shows where each one landed.
                   await say('Press ctrl+end');const t7=Date.now();await say('Select the last two words');const took7=Date.now()-t7;await say('Type two capes');await say('Go to the start of the line');await say('Type Finally');await say('Go to the end of the line');await say('Type again');const after7=await pageNow();
                   assert('“Select the last two words”, “go to the start of the line” and “go to the end of the line” land where they should (CAT-A605) · '+took7+' ms · '+after7.slice(-90),/Finally ?Another part\..*two capes ?again$/i.test(after7));}

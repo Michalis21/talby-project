@@ -151,8 +151,8 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
   {const mm=/^(?:please )?remind me (?:to |about )(.+?) every (\d{1,3}|half an?|a few) ?(?:minutes?|mins?)$/i.exec(text.trim().replace(/[.!?]+$/,''))||/^(?:please )?(?:every|each) (\d{1,3}) ?(?:minutes?|mins?),? remind me (?:to |about )(.+)$/i.exec(text.trim().replace(/[.!?]+$/,''));
    if(mm)return {type:'clarify',message:'Repeating reminders ring every hour or more, between 08:00 and 22:00, so they never nag. Say “Remind me to '+(/^\d/.test(mm[1])?mm[2]:mm[1]).replace(/[“”"]/g,'').slice(0,60)+' every hour” for the closest, or “Set a timer for '+((/^\d/.test(mm[2])?mm[2]:/^\d/.test(mm[1])?mm[1]:'30'))+' minutes” for a single nudge.',clarification:{kind:'command'}};}
   {const tt=text.trim().replace(/[.!?]+$/,'');
-   if(/^(?:please )?(?:capitali[sz]e|uppercase|lowercase|title case|make (?:it|that|this) (?:upper ?case|lower ?case|capital))(?: (?:that|this|it|the (?:selection|selected text)))?$/i.test(tt))
-     return {type:'clarify',message:'I don’t change the case of text yet. In Word, select the text and press Shift+F3 to cycle upper, lower and title case. In most other apps, retype it, or say “Type …” with the capitals you want.',clarification:{kind:'command'}};
+   {const m=/^(?:please )?(capitali[sz]e|uppercase|lowercase|title case|make (?:it|that|this) (?:upper ?case|lower ?case|capitals?))(?: (?:that|this|it|the (?:selection|selected text)))?$/i.exec(tt);
+    if(m)return validateAction({type:'click',name:'the selection',how:'select',edit:'tidy',put:/lower/i.test(m[1])?'lower':/^(?:cap|title)/i.test(m[1])?'title':'upper'});}
    const rp=/^(?:please )?(?:find and )?replace (?:(?:all|every)(?: the)? )?(.{1,60}?) with (.{1,60})$/i.exec(tt);
    if(rp)return {type:'clarify',message:'Find and replace is Ctrl+H in Word, Notepad and most editors. Say “Press Ctrl+H”, then “Type '+rp[1]+'”, press Tab, and “Type '+rp[2]+'”. I stay out of the replace button so nothing is changed all at once.',clarification:{kind:'command'}};}
   {const about=require('./about-talby.cjs').parseAbout(text);

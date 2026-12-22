@@ -447,8 +447,8 @@ test('every screen skill listed in the Commands dialog really routes to a Talby 
   for(const e of examples)assert.notEqual(r.previewRoute(e).route,'answer',e);
 });
 
-test('case changes and find-and-replace get a true how-to instead of a chat guess',()=>{
-  assert.equal(interpretRequest('capitalize that').type,'clarify');
+test('case changes act on the selected text, and find-and-replace gets a true how-to instead of a chat guess',()=>{
+  assert.deepEqual(interpretRequest('capitalize that'),{type:'click',name:'the selection',how:'select',edit:'tidy',put:'title'});assert.equal(interpretRequest('make it uppercase').put,'upper');
   // One word is now changed right where it stands (CAT-A602); the app's own tool is explained when asked for by name.
   assert.deepEqual(interpretRequest('replace hello with hi'),{type:'click',name:'hello',how:'select',edit:'replace',put:'hi'});
   const m=interpretRequest('find and replace hello with hi');
