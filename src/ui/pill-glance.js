@@ -139,9 +139,9 @@
   }
   // A timer that just finished: the moment, not a list of numbers.
   function finished(text,message){
-    const timer=/^Your (\d{1,6})-second timer is complete\./u.exec(text),reminder=/^Reminder: (.{1,120})$/u.exec(text);
+    const timer=/^Your (\d{1,6})-(second|minute|hour) timer is complete\./u.exec(text),reminder=/^Reminder: (.{1,120})$/u.exec(text);
     if(!timer&&!reminder)return null;
-    const seconds=timer?Number(timer[1]):0;
+    const seconds=timer?Number(timer[1])*{second:1,minute:60,hour:3600}[timer[2]]:0;
     const name=timer?(seconds%3600===0?seconds/3600+'-hour':seconds%60===0?seconds/60+'-minute':seconds+'-second')+' timer':clean(reminder[1],80);
     return {type:'done',label:name,reminder:!!reminder,at:finite(message?.time)?message.time:null,caption:timer?'Your '+name+' is done.':''};
   }
