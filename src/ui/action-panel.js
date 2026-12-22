@@ -6,17 +6,7 @@
   if(!panel)return;
   const steps=byId('action-plan-steps'),approval=byId('inline-approval'),signal=byId('tide-signal');
   const deny=byId('inline-approval-deny'),allow=byId('inline-approval-allow');
-  const executions={planned:'Queued',checking:'Checking access',ready:'Ready',running:'Running',ran:'Ran',
-    'not-run':'Skipped',stopped:'Stopped',uncertain:'Sent · uncertain'};
-  const proofs={pending:'Pending',checking:'Checking',verified:'Verified',handoff:'Handoff',partial:'Partial',
-    unchanged:'No change',recorded:'Recorded',unconfirmed:'Unconfirmed','input-needed':'Needs input',
-    'not-applicable':'Not applicable'};
-  const methods={'win32-window':'Windows checked the window','chrome-page-load':'Chrome checked the loaded page',
-    'file-read-back':'File read back','timer-read-back':'Timer read back','chrome-current-page':'Chrome checked the shared page',
-    'spotify-session':'Spotify session checked','browser-url-handoff':'The browser received the request',
-    'chrome-approved-dispatch':'Chrome received the approved action',
-    'chrome-scroll-offset':'Chrome checked the scroll position','folder-scoped-read':'Read from the connected folder',
-    'local-state':'Checked local state','local-inventory':'Read from this device'};
+  const words=window.TalbyProof;
   let taskId=null,sequence=null,current=null,inFlight=null;
 
   function text(node,value){
@@ -69,10 +59,9 @@
   function createStep(){
     const item=document.createElement('li');
     item.className='action-step';
-    item.innerHTML=`<div class="action-step-description"><strong dir="auto"></strong><small dir="auto"></small></div>
-      <div class="action-step-field"><span class="action-step-label">Execution</span> <span class="action-step-execution"></span></div>
-      <div class="action-step-field"><span class="action-step-label">Verification</span> <span class="action-step-proof"></span></div>
-      <div class="action-step-result" hidden><p class="action-method"></p>
+    item.innerHTML=`<span class="action-mark" aria-hidden="true"></span>
+      <div class="action-step-description"><strong dir="auto"></strong><small dir="auto"></small><p class="action-step-line"></p></div>
+      <div class="action-step-result" hidden>
         <details class="action-note" hidden><summary>Preview saved note</summary><p></p><pre dir="auto" tabindex="0" role="region" aria-label="Saved note text"></pre></details>
         <button type="button" class="text-button action-undo" hidden>Undo timer</button>
         <p class="inline-error action-result-error" role="alert"></p></div>`;
@@ -93,6 +82,12 @@
     finally{button.disabled=false;text(button,'Undo timer');}
   }
 
+  // With one step there is no summary to go back to, so the keyboard returns to the message box.
+  function leaveStep(){
+    const summary=details.querySelector('summary');
+    (summary?.offsetParent?summary:byId('command'))?.focus({preventScroll:true});
+  }
+
   function renderSteps(state,task,review){
     const rows=task?.actions||[];
     const done=task?.status==='completed';
@@ -100,22 +95,22 @@
     const verified=rows.filter(row=>row.proof==='verified').length;
     text(byId('action-panel-title'),rows.length>1?'Action plan':'Action');
     text(byId('action-step-count'),rows.length+(rows.length===1?' step':' steps'));
-    text(byId('action-proof-count'),verified?verified+' verified':'');
     details.hidden=!rows.length;
     const track=done&&rows.length===1&&needsTrack(rows[0]);
-    const status=track&&!review?'Playback not confirmed':review?'Approval needed':done?(rows.length&&verified===rows.length?'Verified':
-      rows.some(row=>['handoff','partial','unconfirmed'].includes(row.proof))?'Finished with unverified steps':'Finished'):
-      ({running:'In progress',waiting:'Waiting for input',failed:'Failed',cancelled:'Stopped'})[task?.status]||'Preparing';
-    panel.dataset.phase=review?'approval':status==='Verified'?'verified':
+    const allChecked=done&&rows.length>0&&verified===rows.length;
+    text(byId('action-proof-count'),verified?(allChecked?'all checked':verified+' checked'):'');
+    details.dataset.single=String(rows.length===1);
+    if(rows.length===1)details.open=true;
+    const status=words.status({task:task?.status,rows,review:Boolean(review),retry:track});
+    panel.dataset.phase=review?'approval':allChecked?'verified':
       task?.status==='failed'?'error':task?.status||'accepted';
     text(byId('action-panel-status'),status);
     const explanation=byId('action-outcome-help');
     if(explanation){
       const reason=review?'Check the target and what will change before allowing this action.':
-        track?'Choose the recording in Spotify or correct the title and artist below.':
-        terminal&&rows.some(row=>row.proof==='unconfirmed'||row.proof==='handoff')?'Check the destination before trying again. Talby couldn’t confirm the final result.':
-        terminal&&rows.some(row=>row.proof==='partial')?'Only part of the task was confirmed. Review the steps before continuing.':
-        task?.status==='cancelled'&&verified?'Completed steps remain in place. Review the steps for available undo options.':'';
+        track?'Pick the recording in Spotify, or correct the title and artist below.':
+        
+        task?.status==='cancelled'&&verified?'The steps that finished stay done. Undo is next to any step that has it.':'';
       text(explanation,reason);
       explanation.hidden=!reason;
     }
@@ -123,22 +118,18 @@
     for(const [index,row] of rows.entries()){
       const item=steps.children[index]||steps.appendChild(createStep());
       const execution=terminal&&row.execution==='planned'?'not-run':row.execution;
-      const verification=execution==='not-run'&&row.proof==='pending'?'not-applicable':row.proof;
       item.dataset.execution=execution;
       text(item.querySelector('strong'),row.title);
       const target=item.querySelector('small');
       text(target,[row.target,row.risk==='high'?'High risk':row.risk==='moderate'?'Moderate risk':''].filter(Boolean).join(' · '));
       target.hidden=!target.textContent;
-      const executed=item.querySelector('.action-step-execution'),proof=item.querySelector('.action-step-proof');
       const retry=done&&!review&&needsTrack(row);
-      text(executed,retry?'Sent':review&&execution==='checking'?'Awaiting approval':executions[execution]||executions.planned);
-      text(proof,retry?'Check track':proofs[verification]||proofs.pending);
-      proof.dataset.proof=verification;
-      const method=retry?(row.method==='spotify-search-results'?'Several recordings matched.':'Spotify received a request. Playback could not be verified.'):methods[row.method]||'';
+      const said=words.step({...row,execution},{ended:terminal,waiting:Boolean(review),retry});
+      text(item.querySelector('.action-step-line'),said.line);
+      if(item.dataset.mark!==said.mark)item.dataset.mark=said.mark;
       const result=item.querySelector('.action-step-result'),note=result.querySelector('.action-note'),undo=result.querySelector('.action-undo');
-      text(result.querySelector('.action-method'),method);
       const recovery=result.querySelector('.track-recovery');
-      if(retry&&!recovery)result.querySelector('.action-method').after(trackRecovery(item));
+      if(retry&&!recovery)result.prepend(trackRecovery(item));
       if(!retry&&recovery){
         if(recovery.contains(document.activeElement))byId('command').focus();
         recovery.remove();text(result.querySelector('.action-result-error'),'');
@@ -146,7 +137,7 @@
       const canUndo=row.timerId&&state.timers?.some(timer=>timer.id===row.timerId)&&
         state.extensionPolicy?.policies?.['talby.timer-cancel']!=='blocked';
       if((!canUndo&&document.activeElement===undo)||(!row.preview&&note.contains(document.activeElement)))
-        details.querySelector('summary')?.focus({preventScroll:true});
+        leaveStep();
       undo.dataset.timerId=canUndo?row.timerId:'';
       undo.hidden=!canUndo;
       note.hidden=!row.preview;
@@ -154,10 +145,10 @@
         text(note.querySelector('pre'),row.preview.text);
         text(note.querySelector('p'),row.preview.truncated?'First 6,000 characters':'');
       }
-      result.hidden=!method&&note.hidden&&undo.hidden;
+      result.hidden=!retry&&note.hidden&&undo.hidden;
     }
     while(steps.children.length>rows.length){
-      if(steps.lastChild.contains(document.activeElement))details.querySelector('summary')?.focus({preventScroll:true});
+      if(steps.lastChild.contains(document.activeElement))leaveStep();
       steps.lastChild.remove();
     }
   }

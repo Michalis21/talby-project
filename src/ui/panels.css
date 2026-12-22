@@ -70,3 +70,13 @@ html:root body.nocturne-app #modal .command-touches { position: sticky; bottom: 
 /* One shape for every button, and a target that is easy to hit. */
 html:root body.nocturne-app #modal .timer-row button { border-radius: 999px; min-height: 40px; padding-inline: 16px; }
 html:root body.nocturne-app #modal .settings-map button { min-height: 34px; padding-inline: 13px; }
+
+/* A dialog is for reading: what is behind it must never look like a smudge on the page. */
+@media (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
+  html:root:not([data-surfaces=opaque], [data-contrast=strong]) body.nocturne-app.calm #modal { background: rgb(var(--lg-fog) / .975); }
+}
+html:root body.nocturne-app .action-moment .moment-actions button { border-radius: 999px; padding-inline: 15px; }
+/* In the dark, the one button that lets something happen is the bright one. */
+@media (prefers-color-scheme: dark) and (forced-colors: none) {
+  html:root body.nocturne-app.calm #inline-approval-allow { background: var(--lg-active); color: #06291f; border-color: transparent; }
+}

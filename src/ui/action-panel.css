@@ -52,11 +52,11 @@
 }
 .action-step {
   display: grid;
-  grid-template-columns: minmax(0,1fr) 9rem 6.5rem;
-  align-items: baseline;
-  gap: var(--talby-space-1) var(--talby-space-4);
+  grid-template-columns: 18px minmax(0,1fr) auto;
+  align-items: start;
+  gap: var(--talby-space-1) 12px;
   border-block-end: 1px solid var(--talby-line);
-  padding: var(--talby-space-2);
+  padding: 12px var(--talby-space-1);
 }
 .action-step:last-child { border-block-end: 0; }
 .action-step-description { min-inline-size: 0; overflow-wrap: anywhere; }
@@ -64,42 +64,29 @@
 .action-step-description strong { font-weight: 620; }
 .action-step-description small { color: var(--talby-muted); font-size: 12px; }
 .action-step-description small[hidden] { display: none; }
-.action-step-columns {
-  border-block-end: 0;
-  color: var(--talby-muted);
-  font: 12px/1.45 ui-monospace, Consolas, monospace;
+.action-step-line { margin: 2px 0 0; color: var(--talby-muted); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+/* The mark is the honest part: a tick when the result was seen, an open ring when it was only sent. */
+.action-mark { inline-size: 16px; block-size: 16px; margin-block-start: 2px; box-sizing: border-box; border: 1.75px solid currentColor; border-radius: 50%; color: var(--talby-muted); }
+.action-step[data-mark="off"] .action-mark { border-style: dotted; }
+.action-step[data-mark="sent"] .action-mark { color: var(--talby-caution); }
+.action-step[data-mark="wait"] .action-mark { color: var(--talby-caution); background: radial-gradient(circle, currentColor 0 2.5px, transparent 3px); }
+.action-step[data-mark="work"] .action-mark { color: var(--talby-processing); border-inline-end-color: transparent; }
+.action-step[data-mark="done"] .action-mark { position: relative; color: var(--talby-positive); }
+.action-step[data-mark="done"] .action-mark::after { content: ""; position: absolute; inset: 1.5px 3.5px 3.5px; margin: auto; inline-size: 3px; block-size: 6px; border: solid currentColor; border-width: 0 1.75px 1.75px 0; rotate: 45deg; }
+#action-plan-details[data-single="true"] > summary { display: none; }
+#action-plan-details[data-single="true"] .action-plan-steps { border-block-start: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduce"]) .action-step[data-mark="work"] .action-mark { animation: action-working .9s linear infinite; }
+  :root:not([data-motion="reduce"]) .action-step[data-mark="done"] .action-mark::after { animation: action-seen 180ms var(--talby-ease) both; }
 }
-.action-step-columns span:last-child { text-align: end; }
-.action-step-field { min-inline-size: 0; }
-.action-step-label {
-  position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-.action-step-execution, .action-step-proof {
-  display: block;
-  color: var(--talby-muted);
-  font: 12px/1.45 ui-monospace, Consolas, monospace;
-  overflow-wrap: anywhere;
-}
-.action-step[data-execution="running"] .action-step-execution { color: var(--talby-processing); }
-.action-panel[data-phase="approval"] .action-step[data-execution="checking"] .action-step-execution { color: var(--talby-caution); }
-.action-step-proof { text-align: end; }
-.action-step-proof[data-proof="verified"] { color: var(--talby-positive); }
-.action-step-proof:is([data-proof="input-needed"],[data-proof="unconfirmed"],[data-proof="partial"]) {
-  color: var(--talby-caution);
-}
+@keyframes action-working { to { rotate: 1turn; } }
+@keyframes action-seen { from { opacity: 0; scale: .4; } }
 .action-step-result {
-  grid-column: 1 / -1;
+  grid-column: 2 / -1;
   min-inline-size: 0;
-  padding-inline-start: var(--talby-space-2);
-  border-inline-start: 1px solid var(--talby-control);
 }
-.action-method, .action-note p { color: var(--talby-muted); font-size: 12px; margin: 0; }
-.action-method:empty, .action-note p:empty, .action-result-error:empty { display: none; }
+.action-note p { color: var(--talby-muted); font-size: 12px; margin: 0; }
+.action-note p:empty, .action-result-error:empty { display: none; }
 .action-note { margin-block-start: var(--talby-space-2); }
 .action-note summary { cursor: pointer; color: var(--talby-silver); }
 .action-note pre {
@@ -188,20 +175,6 @@
 .tide-signal[data-phase="verified"] { --tide-color: var(--talby-positive); }
 .tide-signal[data-phase="error"] { --tide-color: var(--talby-negative); }
 @container (max-width: 465px) {
-  .action-step { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .action-step-description { grid-column: 1 / -1; }
-  .action-step-columns { display: none; }
-  .action-step-label {
-    position: static;
-    inline-size: auto;
-    block-size: auto;
-    display: block;
-    clip-path: none;
-    white-space: normal;
-    color: var(--talby-muted);
-    font-size: 11px;
-  }
-  .action-step-proof { text-align: start; }
   #inline-approval-facts > div { grid-template-columns: 1fr; gap: 0; }
 }
 @container (max-width: 250px) {

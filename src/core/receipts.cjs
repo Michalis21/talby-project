@@ -11,7 +11,7 @@ function parseReceipts(text){
   return null;
 }
 const NAMES={app:'Opened an app','start-app':'Started an app',website:'Opened a website',address:'Opened an address',search:'Searched',keys:'Pressed keys',click:'Clicked',system:'Changed a setting',media:'Controlled media',window:'Moved a window',timer:'Set a timer',task:'Updated tasks',note:'Saved a note',snippet:'Used a snippet',files:'Handled files','desktop-act':'Used a control','desktop-focus':'Focused a window','desktop-position':'Positioned a window','desktop-split':'Split windows','desktop-read':'Read a window','desktop-inspect':'Looked at a window',screenshot:'Took a screenshot','screen-text':'Read the screen',teach:'Saved a routine','browser-click':'Clicked in Chrome','browser-type':'Typed in Chrome','browser-read':'Read a page',speak:'Spoke',power:'Power action',email:'Drafted an email',calendar:'Checked the calendar'};
-const PROOF={'win32-window':'Windows confirmed the window','spotify-session':'Spotify confirmed','spotify-uri':'Spotify confirmed','browser-url-handoff':'handed to the browser','timer-read-back':'timer read back','local-state':'saved on this PC','chrome-current-page':'page read back','chrome-page-load':'page loaded','chrome-approved-dispatch':'sent to Chrome','chrome-scroll-offset':'scroll read back','file-read-back':'file read back','folder-scoped-read':'folder read','local-inventory':'checked on this PC','adapter-result':'handed off'};
+const {how}=require('../ui/proof-words.js');
 const OUTCOME={verified:'Confirmed',handoff:'Handed off',partial:'Partly done',unchanged:'Nothing changed',failed:'Failed',uncertain:'Not sure it ran',cancelled:'Stopped by you',denied:'You said no',completed:'Done',answered:'Answered'};
 const tool=id=>String(id||'').replace(/^talby\./,'');
 function buildReceipts(events,{now=Date.now(),limit=8,locale='en-GB'}={}){
@@ -20,7 +20,7 @@ function buildReceipts(events,{now=Date.now(),limit=8,locale='en-GB'}={}){
   const time=at=>new Date(at).toLocaleTimeString(locale,{hour:'numeric',minute:'2-digit'});
   const lines=rows.map(e=>{
     const t=tool(e.tool),name=NAMES[t]||('Ran '+t),out=OUTCOME[e.outcome]||(e.stage==='error'?'Failed':'Done');
-    const proof=e.verification?PROOF[e.verification]||'':'';
+    const proof=e.verification?how(e.verification):'';
     const ms=Number.isFinite(e.elapsedMs)&&e.elapsedMs>0?(e.elapsedMs<1000?e.elapsedMs+' ms':(e.elapsedMs/1000).toFixed(1)+' s'):'';
     return `${time(e.at)} · ${name} · ${out}${proof?' ('+proof+')':''}${ms?' · '+ms:''}`;
   });
@@ -45,7 +45,7 @@ function explainFailure(events,{now=Date.now()}={}){
 function didItWork(events,{now=Date.now()}={}){
   const e=[...(events||[])].reverse().find(x=>x&&['result','error'].includes(x.stage)&&x.tool&&now-x.at<=36e5);
   if(!e)return 'I have nothing from the last hour to check. Ask me to do something and I’ll tell you how I know it worked.';
-  const name=(NAMES[tool(e.tool)]||'That step').toLowerCase(),proof=e.verification?PROOF[e.verification]||'':'';
+  const name=(NAMES[tool(e.tool)]||'That step').toLowerCase(),proof=e.verification?how(e.verification):'';
   if(e.stage==='error'||['failed','denied','cancelled'].includes(e.outcome))return 'No. '+explainFailure(events,{now});
   if(e.outcome==='verified')return `Yes. “${name}” was confirmed${proof?': '+proof:''}.`;
   if(e.outcome==='handoff')return `Probably. “${name}” was handed to the app, but I can’t read the result back. A quick look will tell you for sure.`;
