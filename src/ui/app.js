@@ -938,7 +938,7 @@ function ownWorkPanel(tally){
   const {month,today}=tally,things=n=>`${n.toLocaleString()} thing${n===1?'':'s'}`;
   return `<section class="usage-period own-work"><h4>Without any AI</h4>
     <p class="own-work-count"><b>${month.own.toLocaleString()}</b> <span>${month.own===1?'thing':'things'} Talby did itself this month</span></p>
-    <p class="usage-split">No tokens used${today.own?', '+things(today.own)+' today':''}.${month.ai?` AI answered ${month.ai.toLocaleString()} other request${month.ai===1?'':'s'}.`:''}</p></section>`;
+    <p class="usage-split">No tokens used${today.own?', '+things(today.own)+' today':''}.${month.ai?` AI answered ${month.ai.toLocaleString()} other request${month.ai===1?'':'s'}.`:''}</p><p class="usage-split">Say “What left my PC today?” to see every server Talby contacted.</p></section>`;
 }
 async function renderUsage(){
   const box=$('intelligence-usage');if(!box)return;
