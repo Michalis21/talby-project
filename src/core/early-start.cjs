@@ -1,0 +1,119 @@
+'use strict';
+// Early start (CAT-A320): the harmless first step of a spoken request begins while the person is still talking.
+// "Search YouTube and open MrBeast's show": YouTube opens at "search YouTube and", the rest follows when the sentence ends.
+// Only opening a known website, a results page or a known app may start early: each can be opened twice or replaced without
+// losing anything. Sending, deleting, paying, typing, clicking, timers and settings always wait for the whole sentence.
+// Signature: the head start is counted. The finished sentence takes over the page that is already open instead of opening a
+// second one, corrects it in the same tab when the words changed, and says how many seconds early it began.
+const {SITES,siteSearchURL}=require('./site-search.cjs');
+const {rx}=require('./rx.cjs');
+
+const HOMES=Object.freeze({youtube:'https://www.youtube.com/',google:'https://www.google.com/',wikipedia:'https://www.wikipedia.org/',amazon:'https://www.amazon.com/',reddit:'https://www.reddit.com/',github:'https://github.com/',ebay:'https://www.ebay.com/'});
+const SITE='(youtube|you tube|google|wikipedia|amazon|reddit|github|ebay)';
+const siteKey=s=>s.replace(/^you tube$/,'youtube');
+const LEAD='^(?:(?:hey |ok(?:ay)? )?talby[, ]+)?(?:please )?(?:(?:can|could|would) you (?:please )?)?';
+// A step is closed when the next command has clearly begun, so "in ten minutes" or "at five" can no longer follow it.
+const NEXT='(?:,? (?:and then|then|and)) (?:open|play|search|show|set|turn|close|start|launch|pause|find|look|go|tell|read|click|type|write|make|take|remind|mute|put)(?= |$)';
+const SEARCH_SITE=rx(LEAD+'(?:search|look on|look in|go on) (?:on |in )?'+SITE+' (?:for|and|then) ');
+const SEARCH_DONE=rx(LEAD+'(?:search|look on|look in|go on) (?:on |in )?'+SITE+' for (.+?)'+NEXT,'d');
+const OPEN_DONE=rx(LEAD+'(?:open|launch|start|go to|pull up|bring up) (?:the |my )?([a-z0-9+. ]{2,30}?)'+NEXT);
+// Words that change what the sentence asks for. With any of these heard, nothing starts early.
+const HOLD=/\b(?:don't|dont|do not|never|not|if|unless|when|whenever|after|before|until|later|tomorrow|tonight|remind|schedule|instead|no|wait|actually|sorry|never ?mind|cancel|stop|scratch|rehearse|what would|incognito|private)\b|["“”?]/;
+const fold=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[’]/g,"'").replace(/\s+/g,' ').trim();
+
+// The only actions that may begin before the sentence is finished.
+function step(action,{websites={},apps=[]}={}){
+  if(!action||action.browser||action.fromClipboard||action.fromScreen)return null;
+  if(action.type==='website'&&typeof action.url==='string'&&Object.values(websites).includes(action.url))return {kind:'site',site:action.target,url:action.url,action:{type:'website',target:action.target,url:action.url}};
+  if(action.type==='search'&&!action.lucky&&typeof action.query==='string'&&action.query.trim()&&(!action.site||SITES[action.site])){
+    const site=action.site||'google';let url;try{url=siteSearchURL(site,action.query);}catch{return null;}
+    return {kind:'search',site,query:action.query,url,action:{type:'search',query:action.query,...(action.site?{site:action.site}:{})}};
+  }
+  if(action.type==='app'&&apps.includes(action.target))return {kind:'app',app:action.target,action:{type:'app',target:action.target}};
+  return null;
+}
+// heard: words two decodes agree on (they are never taken back). paused: the person stopped talking, and `heard` is everything
+// said so far, so a complete request can start without waiting for the final, slower decode.
+function plan(heard,{paused=false,interpret,websites={},apps=[]}={}){
+  const original=String(heard||'').replace(/\s+/g,' ').trim(),s=fold(original).replace(/[.,!]+(?= |$)/g,'');
+  if(!s||s.length>200||HOLD.test(s))return null;
+  const read=text=>{try{return step(interpret(text),{websites,apps});}catch{return null;}};
+  let m=SEARCH_DONE.exec(s);
+  if(m&&m[2].trim())return step({type:'search',site:siteKey(m[1]),query:m[2].trim()},{websites,apps});
+  if(paused){const done=read(original);if(done)return done;}
+  m=SEARCH_SITE.exec(s+' ');
+  if(m){const site=siteKey(m[1]);return {kind:'site',site,url:HOMES[site],action:{type:'website',target:site,url:HOMES[site]}};}
+  m=OPEN_DONE.exec(s);
+  if(m)return read('open '+m[1].trim());
+  return null;
+}
+const label=st=>st.kind==='app'?st.name||st.app:st.kind==='search'?`${SITES[st.site]?.name||'Google'} results for “${st.query}”`:SITES[st.site]?.name||String(st.site).replace(/(^|\s)\p{Ll}/gu,c=>c.toUpperCase());
+const TTL=30000;
+// Live words come without the final spelling: "mr beast" and "Mr. Beast" are the same results page.
+const plainUrl=u=>{let v=String(u);try{v=decodeURIComponent(v);}catch{}return v.toLowerCase().replace(/[.,!?'’+\s]+/g,' ').trim();};
+const sameUrl=(a,b)=>plainUrl(a)===plainUrl(b);
+// Is the window in front the page Talby just opened, and not one the person already had there? The title must have changed
+// since before it opened, and must be that site's front page (or the results for those words).
+function ownTab(record,before,front,browsers){
+  if(!front||typeof front.title!=='string'||!browsers.has(String(front.app||'').toLowerCase().replace(/\.exe$/,'')))return false;
+  if(before&&before.handle===front.handle&&before.title===front.title)return false;
+  const title=fold(front.title).replace(/^\(\d+\)\s*/,''),name=fold(SITES[record.site]?.name||record.site);
+  if(record.kind==='site')return title.startsWith(name);
+  if(record.kind==='search')return title.includes(name)&&title.replace(/[.,!?']/g,'').startsWith(fold(record.query).replace(/[.,!?']/g,'').slice(0,40));
+  return false;
+}
+class EarlyStart{
+  // open(step): begins the step. allowed(step): permissions and state, asked at the last moment. retarget(url,step): same tab, true when done.
+  constructor({interpret,open,allowed=()=>true,retarget=async()=>false,websites={},apps=[],now=Date.now}){Object.assign(this,{interpret,open,allowed,retarget,websites,apps,now});this.record=null;this.id=null;this.paused=false;this.last=null;this.serving=null;}
+  // A new capture: nothing from the previous sentence can be mistaken for this one.
+  begin(){this.record=null;this.id=null;this.paused=false;this.serving=null;}
+  // Only the request made of those same spoken words may take over what they started; typed or later requests never do.
+  serve(id){this.serving=id||null;}
+  pause(on){this.paused=on===true;}
+  // text: live words; stable: how many leading characters are settled. Returns the step it began, or null.
+  hear({id,text,stable=0}){
+    if(typeof text!=='string'||!id)return null;
+    if(this.id!==id){this.record=null;this.id=id;}
+    if(this.record||text.startsWith('…'))return null;
+    // Settled words only. A word cut in half by the count is not a word yet.
+    let settled=text.slice(0,Math.max(0,stable));if(stable<text.length&&!/\s/.test(text[stable]||' '))settled=settled.replace(/\S*$/,'');
+    const st=plan(settled,this)||(this.paused?plan(text,{...this,paused:true}):null);
+    if(!st||!this.allowed(st))return null;
+    const record={...st,id,at:this.now(),used:false,failed:false};this.record=record;
+    record.ready=Promise.resolve().then(()=>this.open(record)).then(()=>true,()=>{record.failed=true;return false;});
+    this.last={kind:record.kind,label:label(record),at:record.at,id};
+    return record;
+  }
+  // Speech is over: from here on nothing starts early, and the head start is known.
+  finish(){if(this.record&&!this.record.ended)this.record.ended=this.now();this.paused=false;}
+  current(){const r=this.record;return r&&r.id===this.serving&&!r.failed&&this.now()-r.at<=TTL?r:null;}
+  lead(r){return Math.max(0,this.now()-r.at);}
+  // The finished sentence is about to open url. Returns {done:true,how} when the early page serves it, or {done:false}.
+  async claimUrl(url){
+    const r=this.current();if(!r||r.kind==='app')return {done:false};
+    await r.ready;if(r.failed)return {done:false};
+    const seconds=this.lead(r);
+    if(!r.used&&sameUrl(r.url,url)){r.used=true;return {done:true,how:'same',seconds,label:label(r)};}
+    if(r.moved)return {done:false};
+    r.moved=true;let ok=false;try{ok=await this.retarget(url,r)===true;}catch{ok=false;}
+    if(ok){r.used=true;return {done:true,how:'moved',seconds,label:label(r)};}
+    return {done:false};
+  }
+  async claimApp(target){
+    const r=this.current();if(!r||r.kind!=='app'||r.app!==target||r.used)return {done:false};
+    await r.ready;if(r.failed)return {done:false};
+    r.used=true;return {done:true,how:'same',seconds:this.lead(r),label:label(r)};
+  }
+  // After the request: what was opened early and turned out not to be wanted. Said once, never hidden.
+  leftover(id=this.serving){const kept=this.record;if(!kept||kept.id!==id)return '';this.serving=id;const r=this.current();this.record=null;this.serving=null;return r&&!r.used?`I had already opened ${label(r)} while you were speaking. You can close it.`:'';}
+}
+const headStart=c=>c?.done&&c.seconds>=300?` Started ${(c.seconds/1000).toFixed(1)} s early, while you were speaking.`:'';
+
+// "Wait until I finish speaking" / "Start while I'm still talking": the person's own choice, by voice.
+function parseEarlyCommand(text){
+  const s=fold(text).replace(/^(?:hey )?talby[, ]+/,'').replace(/^please /,'').replace(/[.!]+$/,'').replace(/,? please$/,'');
+  if(/^(?:always )?(?:wait (?:until|till|for me to) (?:i(?:'m| am|'ve| have)? )?(?:finish(?:ed)?|done|stop(?:ped)?)(?: (?:speaking|talking|my sentence|the sentence))?(?: before (?:you )?(?:act|acting|start|starting|doing (?:anything|something)))?|don't (?:act|start|open (?:things|anything)) (?:while|before) i(?:'m| am)? ?(?:still )?(?:speaking|talking|finish(?:ed)?|done)(?: speaking| talking)?|let me finish (?:speaking|talking|my sentences?|first))$/.test(s))return {type:'help',topic:'early-start',on:false};
+  if(/^(?:(?:start|act|begin|open things) (?:while|as) i(?:'m| am)? ?(?:still )?(?:speak(?:ing)?|talk(?:ing)?)|(?:don't|no need to) wait (?:until|till|for me to) (?:i(?:'m| am)? )?(?:finish|done)(?: speaking| talking)?)$/.test(s))return {type:'help',topic:'early-start',on:true};
+  return null;
+}
+module.exports={EarlyStart,plan,step,label,headStart,parseEarlyCommand,ownTab,sameUrl,HOMES};

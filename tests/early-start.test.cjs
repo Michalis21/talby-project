@@ -1,0 +1,77 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {EarlyStart,plan,ownTab,headStart,parseEarlyCommand}=require('../src/core/early-start.cjs');
+const {interpretRequest}=require('../src/core/request-routing.cjs');
+const {WEBSITES,appNames,parseIntent}=require('../src/core/intent.cjs');
+const {siteSearchURL}=require('../src/core/site-search.cjs');
+const interpret=t=>interpretRequest(t,{messages:[]}),env={interpret,websites:WEBSITES,apps:Object.keys(appNames)};
+const go=(text,paused=false)=>plan(text,{...env,paused});
+const flush=()=>new Promise(r=>setImmediate(r));
+
+test('a site opens as soon as the words settle on it, before the sentence is finished',()=>{
+  assert.equal(go('Search YouTube'),null,'“YouTube Music” could still follow');
+  for(const t of ['Search YouTube and','Search YouTube for','Hey Talby, search YouTube and open Mr','Can you please search YouTube for'])assert.equal(go(t)?.url,'https://www.youtube.com/',t);
+  assert.equal(go('Open YouTube and play')?.site,'youtube');
+  assert.equal(go('Open Notepad and then type hello')?.app,'notepad');
+  assert.equal(go('Search YouTube for Mr Beast and open the')?.query,'mr beast');
+});
+test('a finished request starts at the pause, not after the final decode',()=>{
+  assert.deepEqual([go('Search YouTube for Mr Beast',true).kind,go('Search YouTube for Mr Beast',true).query],['search','Mr Beast']);
+  assert.equal(go('Open YouTube',true)?.kind,'site');assert.equal(go('Open YouTube')??null,null,'not while still talking');
+});
+test('nothing but opening ever starts early',()=>{
+  for(const t of ['Send an email to Anna and open YouTube','Delete the file and open YouTube','Buy milk on Amazon and open YouTube','Type hello and open Notepad','Click send','Close Chrome','Close Chrome and open Notepad','Set a timer for ten minutes','Turn off the wifi','Shut down the computer','Empty the recycle bin','Press enter','Play Drake on Spotify','Take a screenshot','Open the first result'])
+    for(const paused of [false,true])assert.equal(go(t,paused),null,t);
+});
+test('words that delay, forbid or correct a request hold everything back',()=>{
+  for(const t of ["Don't open YouTube and play",'Open YouTube when I get home','If it rains open YouTube','Remind me to open YouTube and play','Open YouTube tomorrow','Open YouTube, no, Google','Open YouTube and actually open Google','Rehearse search YouTube for cats','Why does “search YouTube for cats” fail?','Never mind search YouTube for'])
+    for(const paused of [false,true])assert.equal(go(t,paused),null,t);
+  assert.equal(go('Open YouTube in ten minutes',true),null);assert.equal(go('Open YouTube at five',true)?.url===WEBSITES.youtube,false);
+});
+function rig(over={}){
+  let now=1000;const opened=[],moved=[];
+  const e=new EarlyStart({...env,now:()=>now,open:async s=>{opened.push(s.url||s.app);},retarget:async u=>{moved.push(u);return true;},...over});
+  return {e,opened,moved,tick:ms=>{now+=ms;}};
+}
+test('only settled words count, a word cut in half is not a word, and one sentence starts one thing',async()=>{
+  const {e,opened}=rig(),text='Search YouTube for cats and open';
+  assert.equal(e.hear({id:'a',text,stable:0}),null);assert.equal(e.hear({id:'a',text,stable:16}),null,'“fo” is not a settled word');
+  assert.ok(e.hear({id:'a',text,stable:18}));assert.equal(e.hear({id:'a',text:text+' it',stable:text.length}),null);
+  await flush();assert.deepEqual(opened,['https://www.youtube.com/']);
+});
+test('the finished sentence moves the same tab instead of opening a second one, and the head start is counted',async()=>{
+  const {e,opened,moved,tick}=rig();e.hear({id:'a',text:'Search YouTube and open Mr',stable:18});tick(2400);e.finish();e.serve('a');
+  const url='https://duckduckgo.com/?q=x',c=await e.claimUrl(url);
+  assert.deepEqual([c.done,c.how,moved.length,opened.length],[true,'moved',1,1]);
+  assert.equal(headStart(c),' Started 2.4 s early, while you were speaking.');assert.equal(e.leftover('a'),'');
+});
+test('the same results page is not opened twice, whatever the final spelling',async()=>{
+  const {e,moved}=rig();e.pause(true);e.hear({id:'a',text:'Search YouTube for mr beast',stable:0});e.serve('a');
+  const c=await e.claimUrl(siteSearchURL('youtube','Mr. Beast'));assert.equal(c.how,'same');assert.equal(moved.length,0);
+});
+test('when the tab can’t be confirmed, the request opens its own page and Talby says what it had opened',async()=>{
+  const {e}=rig({retarget:async()=>false});e.hear({id:'a',text:'Search YouTube for cats',stable:18});e.serve('a');
+  assert.equal((await e.claimUrl('https://example.com/')).done,false);
+  assert.match(e.leftover('a'),/already opened YouTube while you were speaking/);
+});
+test('typed or later requests never take over an early page; failures and old pages are ignored',async()=>{
+  const a=rig();a.e.hear({id:'a',text:'Search YouTube for cats',stable:18});
+  assert.equal((await a.e.claimUrl(WEBSITES.youtube)).done,false,'nobody is being served');a.e.serve('b');assert.equal((await a.e.claimUrl(WEBSITES.youtube)).done,false);
+  a.e.serve('a');a.tick(31000);assert.equal((await a.e.claimUrl(WEBSITES.youtube)).done,false,'too old');
+  const f=rig({open:async()=>{throw new Error('no browser');}});f.e.hear({id:'a',text:'Search YouTube for cats',stable:18});f.e.serve('a');
+  assert.equal((await f.e.claimUrl(WEBSITES.youtube)).done,false);assert.equal(f.e.leftover('a'),'');
+});
+test('permissions are asked at the last moment',()=>{const {e,opened}=rig({allowed:()=>false});assert.equal(e.hear({id:'a',text:'Search YouTube for cats',stable:18}),null);assert.equal(opened.length,0);});
+test('a tab the person already had open is never touched',()=>{
+  const B=new Set(['chrome']),rec={kind:'site',site:'youtube'},w=(title,handle='1',app='chrome.exe')=>({title,handle,app});
+  assert.equal(ownTab(rec,w('Inbox - Google Chrome'),w('(3) YouTube - Google Chrome'),B),true);
+  assert.equal(ownTab(rec,w('YouTube - Google Chrome'),w('YouTube - Google Chrome'),B),false,'it was there before');
+  assert.equal(ownTab(rec,w('Inbox'),w('My video - YouTube - Google Chrome'),B),false,'a video being watched');
+  assert.equal(ownTab(rec,w('Inbox'),w('YouTube notes','2','notepad.exe'),B),false);
+  assert.equal(ownTab({kind:'search',site:'youtube',query:'Mr. Beast'},w('Inbox'),w('mr beast - YouTube - Google Chrome'),B),true);
+});
+test('the person decides by voice',()=>{
+  for(const t of ['Wait until I finish speaking','Wait until I’m done talking','Let me finish my sentence','Don’t start while I’m talking'])assert.deepEqual(parseIntent(t),{type:'help',topic:'early-start',on:false},t);
+  for(const t of ['Start while I’m talking','Start while I am still speaking','Don’t wait until I finish speaking'])assert.deepEqual(parseIntent(t),{type:'help',topic:'early-start',on:true},t);
+  assert.equal(parseEarlyCommand('Tell me when the download is done'),null);
+});
