@@ -65,8 +65,7 @@ const validPlace=p=>!!p&&typeof p.name==='string'&&p.name.length<=80&&typeof p.c
 function persistField(field,value){
   const before=db[field];db[field]=value;
   try{save();}catch(error){db[field]=before;throw Object.assign(error,{notStarted:true});}
-  let written;try{written=readProfile(dataPath())?.[field];}catch{}
-  if(JSON.stringify(written)!==JSON.stringify(value))throw Object.assign(new Error('Talby saved the change but could not read it back. Check before trying again.'),{mayHaveRun:true});
+  if(savedField(field)!==JSON.stringify(value))throw Object.assign(new Error('Talby saved the change but could not read it back. Check before trying again.'),{mayHaveRun:true});
 }
 // Last seen text of each watched page (hash plus up to 20,000 characters), kept only for watches that exist.
 function cleanWatchState(state,schedules){const out={};if(!state||typeof state!=='object')return out;for(const x of schedules||[]){const v=state[x.id];if(x.kind==='folder'&&v&&Array.isArray(v.names)){out[x.id]={names:v.names.filter(n=>typeof n==='string'&&n.length<=260).slice(0,2000)};continue;}if(x.kind==='topic'){const t=require('./core/tolby-topics.cjs').cleanState(v);if(t)out[x.id]=t;continue;}if(x.kind!=='watch'||!v||typeof v!=='object')continue;const hash=typeof v.hash==='string'&&/^[0-9a-f]{64}$/.test(v.hash)?v.hash:'';const failures=Number.isInteger(v.failures)&&v.failures>0?Math.min(v.failures,1000):0;const price=v.price&&Number.isFinite(v.price.amount)&&['€','$','£'].includes(v.price.currency)&&typeof v.price.label==='string'?{amount:v.price.amount,currency:v.price.currency,label:v.price.label.slice(0,30)}:null;if(hash||failures)out[x.id]={hash,text:hash&&typeof v.text==='string'?v.text.slice(0,20000):'',checkedAt:Number.isFinite(v.checkedAt)?v.checkedAt:0,failures,...(price?{price}:{})};}return out;}
@@ -443,7 +442,11 @@ function voiceDiagnostics(){return {schema:1,version:app.getVersion(),platform:p
 function diagnosticBundle(){return {...voiceDiagnostics(),actions:actionDiagnostics?.snapshot()||null};}
 function scheduleVoiceHealth(){if(voiceHealthTimer||closing)return;voiceHealthTimer=setTimeout(()=>{voiceHealthTimer=null;try{const file=path.join(app.getPath('userData'),'voice-health.json');fs.writeFileSync(file+'.tmp',JSON.stringify(voiceDiagnostics(),null,2),{mode:0o600});fs.renameSync(file+'.tmp',file);}catch{}},5000);voiceHealthTimer.unref();}
 const dataPath=()=>path.join(app.getPath('userData'),'talby.json');
-function save(){atomicWrite(dataPath(),JSON.stringify(db));savedVersion++;}
+// Same text and same checks as before, without rebuilding or parsing the messages that did not change (core/profile-json.cjs).
+const profileJson=new (require('./core/profile-json.cjs').ProfileJson)();
+function save(){atomicWrite(dataPath(),profileJson.bytes(db));profileJson.saved();savedVersion++;}
+// One field as it really is on disk: undefined when it is not there, null when the file is not what was saved.
+function savedField(field){try{return profileJson.onDisk(field,fs.readFileSync(dataPath()));}catch{return null;}}
 let savedVersion=0,momentsCache=null,trayTip='',trayWarm=false,trayIconBase=null,trayIconWarm=null;
 // The tray turtle warms (amber) in the 10 minutes before a reminder; built once from the same icon.
 function updateTray(m,shortcut){try{if(tray&&!tray.isDestroyed?.()){const state={moments:m,shortcut};const soon=state.moments?.soon;const tip=['Talby',soon?'Next: '+soon.line:state.moments?.opening||'',state.shortcut&&!/unavailable/i.test(state.shortcut)?state.shortcut+' to talk':''].filter(Boolean).join(' · ').slice(0,127);if(tip!==trayTip){tray.setToolTip(tip);trayTip=tip;}if(!!soon!==trayWarm){trayWarm=!!soon;tray.setImage(trayWarm?warmTrayIcon():trayIconBase);}}}catch{}}
@@ -451,7 +454,7 @@ function warmTrayIcon(){if(!trayIconWarm&&trayIconBase){const size=trayIconBase.
 // What Talby can truthfully say about this person right now (src/core/personal-context.cjs), recomputed
 // at most once a minute or after a change, so the snapshot stays cheap with many conversations.
 function moments(){const now=Date.now(),key=Math.floor(now/60000)+'|'+savedVersion+'|'+db.timers.length;if(momentsCache?.key===key)return momentsCache.value;const memo=personalMemory?.peek(memoryScope()),value=require('./core/personal-context.cjs').personalContext({now,tasks:db.tasks,reminders:db.reminders,timers:db.timers,chats:db.chats,forgotten:db.settings.forgottenNotices||[],name:memo?.onboarding?.name||'',shortcut:shortcutBinding?shortcutBinding.replace('CommandOrControl','Ctrl').split('+').join(' + '):'',native:true,apps:(startIndex.entries||[]).map(e=>e.name),tolby:tolbyNoticed()});momentsCache={key,value};return value;}
-const saveTimers=next=>updateTimerRecords(db,next,{save,read:()=>JSON.parse(fs.readFileSync(dataPath(),'utf8')).timers});
+const saveTimers=next=>updateTimerRecords(db,next,{save,read:()=>JSON.parse(savedField('timers'))});
 function currentChat(){return db.chats.find(c=>c.id===db.active);}
 function newChat(){const chat={id:randomUUID(),title:'New conversation',created:Date.now(),messages:[]};db.chats.unshift(chat);db.chats=db.chats.slice(0,100);db.active=chat.id;save();return chat;}
 function addMessage(role,text,kind,metadata){
@@ -3573,6 +3576,13 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
         finally{sources.defs.calendar=own;sources.forget('calendar');}
         assert(`“What’s next?” never waits for a slow calendar and says it is missing; with the calendar warmed it answers at once (CAT-A330) · ${slowMs} ms hung, ${fastMs} ms warmed · ${slow.slice(0,60)} | ${fast.slice(0,60)}`,
           slowMs<2500&&/Your calendar didn’t answer in time/.test(slow)&&fastMs<1000&&fastMs<slowMs&&!/didn’t answer/.test(fast));}
+      // Saving with a long history (CAT-A402): a made-up profile of 100 conversations with 300 messages each, in its own file; the same bytes and the same check on disk, without rebuilding what did not change.
+      {const {ProfileJson}=require('./core/profile-json.cjs'),file=path.join(app.getPath('userData'),'speed-probe.json'),big={settings:{n:0},timers:[],chats:Array.from({length:100},(_,c)=>({id:'p'+c,title:'Probe',messages:Array.from({length:300},(_,i)=>({id:c+'-'+i,role:i%2?'assistant':'user',time:i,text:i%2?'A typical answer with a few useful sentences in it. '.repeat(8):'What did I miss today?'}))}))};
+        const middle=run=>{const t=[];for(let i=0;i<5;i++){const from=performance.now();run(i);t.push(performance.now()-from);}return Math.round(t.sort((x,y)=>x-y)[2]);};let ok=true,before=0,after=0;const w=new ProfileJson();
+        try{before=middle(i=>{big.settings={n:i};atomicWrite(file,JSON.stringify(big));ok&&=readProfile(file).settings.n===i;});atomicWrite(file,w.bytes(big));w.saved();
+          after=middle(i=>{big.settings={n:'x'+i};big.chats[0].messages[0].text='edit '+i;atomicWrite(file,w.bytes(big));w.saved();ok&&=w.onDisk('settings',fs.readFileSync(file))===JSON.stringify(big.settings);});ok&&=fs.readFileSync(file,'utf8')===JSON.stringify(big);}
+        finally{try{fs.unlinkSync(file);}catch{}}
+        assert(`Saving one change with 30,000 kept messages writes and checks the same file in less time (CAT-A402) · ${before} ms before, ${after} ms now`,ok&&after<before);}
       // Head start (CAT-A401): the real message box starts loading what a question needs before Enter; a Downloads folder that hangs cannot hold the answer up, and is named instead of being called fine.
       {const cal=sources.defs.calendar,down=sources.defs.downloads,level=db.settings.tolby;let loads=0,before=0,release=()=>{},ms=0,said='',quiet=-1;
         const pause=t=>new Promise(r=>setTimeout(r,t)),box=script=>main.webContents.executeJavaScript(script);
