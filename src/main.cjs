@@ -1792,6 +1792,14 @@ async function rulesRequest(intent,signal){
   if(rule.on==='desk')deskTime.learn(rule);
   // A rule about the start needs Talby to be there at the start.
   if(rule.on==='start'&&!smokeMode&&app.isPackaged){const item=require('./core/start-up.cjs').loginItem(app),s=item.read();if(!s.on||s.blocked)note=item.set(true)?'For that I now start with Windows too, without opening a window.':'Windows didn’t let me start with it. Switch Talby on in Settings, Apps, Startup, or this can’t happen.';}
+  // "Mute until the timer ends" (CAT-A408): now, and back again by a rule that runs once. Never started if its end can't come.
+  if(intent.now){
+    const never=rule.on==='timer'&&!db.timers.some(t=>!t.fired&&!t.run)?'No timer is running':rule.on==='app-close'&&systemHost?.available&&!((await systemHost.call({action:'apps'},{signal,timeout:3000}).catch(()=>null))?.windows||[{app:require('./core/window-control.cjs').processesFor(rule.app).processes[0]}]).some(w=>require('./core/window-control.cjs').processesFor(rule.app).processes.includes(String(w.app).toLowerCase()))?`${rule.app} isn’t open`:'';
+    if(never)return `${never}, so I wouldn’t know when to stop. I changed nothing.`;
+    const done=await dispatchLocal(intent.now,signal);saveRules([...rulesOf(),rule]);
+    undoJournal.record({label:done.message,self:true,run:async signal=>{saveRules(rulesOf().filter(x=>x.id!==rule.id));return (await dispatchLocal(interpretRequest(rule.run,{messages:[]}),signal)).message;}});
+    return r.untilMessage(done.message,rule);
+  }
   saveRules([...rules,rule]);
   undoJournal.record({label:r.addedMessage(rule),self:true,run:async()=>{saveRules(rulesOf().filter(x=>x.id!==rule.id));return 'That rule is gone.';}});
   return r.addedMessage(rule,{note});
@@ -3992,6 +4000,13 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
           await command('When I’m away for 10 minutes, turn on dark mode');promised=last();const rules=rulesOf();hit=ruleWatch.away(rules,9*60000).length*100+ruleWatch.away(rules,11*60000).length*10+ruleWatch.away(rules,12*60000).length;
         }finally{app.setLoginItemSettings({openAtLogin:false,path:process.execPath,args:['--at-login'],name:'Talby self-test'});if(rulesOf().length)await command('Delete all my rules');}
         assert('“Start with Windows” writes Windows’ own start-up list, “Don’t start with Windows” clears it, and “When I’m away for 10 minutes, …” acts once per absence (CAT-A400) · '+[on,asked,off,promised].map(t=>t.slice(0,60)).join(' / '),/^From now on I start with Windows/.test(on)&&/--at-login/.test(entry)&&/^Yes\. I start with Windows/.test(asked)&&/^I won’t start/.test(off)&&!after&&/^Every time you’ve been away for 10 minutes, I’ll turn on dark mode/.test(promised)&&hit===10);}
+      // Until something happens (CAT-A408): now, and back by itself when a real timer ends.
+      {const last=()=>currentChat().messages.at(-1).text;let none='',said='',awake=false,back=false;await command('Turn off dark mode');
+        await command('Turn on dark mode until the timer ends');none=last();
+        try{await command('Set a timer for 3 seconds');await command('Keep my PC awake until the timer ends');said=last();awake=!!keepAwake;
+          for(let i=0;i<60&&!back;i++){await new Promise(r=>setTimeout(r,250));back=!keepAwake&&!rulesOf().length;}
+        }finally{if(rulesOf().length)await command('Delete all my rules');if(keepAwake)await command('Let my PC sleep');}
+        assert('“Keep my PC awake until the timer ends” holds a real wake request and lets go when the timer ends; with no timer it changes nothing (CAT-A408) · '+[none,said].map(t=>t.slice(0,90)).join(' / '),/^No timer is running, .*I changed nothing\.$/.test(none)&&/^Your PC and screen stay awake\. When the timer ends/.test(said)&&awake&&back);}
       // Bring back what was closed (CAT-A399): a real document in Notepad, closed for real, then opened again by voice.
       {const last=()=>currentChat().messages.at(-1).text,doc=path.join(app.getPath('documents'),'Talby zebra list.txt'),host=x=>systemHost.call(x,{timeout:3000}),all=async()=>(await host({action:'apps'})).windows||[];
         const mineIs=w=>/^\W*Talby zebra list/.test(w.title),wait=async(ok,n=40)=>{for(let i=0;i<n;i++){const got=await ok();if(got)return got;await new Promise(r=>setTimeout(r,250));}return null;};let asked='',said='',seen=false,shut=false,back=null,secret=true;

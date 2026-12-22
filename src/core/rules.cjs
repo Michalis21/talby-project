@@ -5,9 +5,9 @@
 // always says which, and "Show my rules" lists them. Only things that lose no work may run (mayRunLater), checked again each time.
 // What is looked at: which apps have a window, the power cable, the battery level, the lock screen, and the connection.
 const {processesFor}=require('./window-control.cjs');
-const {mayRunLater,asPromise,plainWords}=require('./later.cjs');
+const {mayRunLater,asPromise,plainWords,putBack}=require('./later.cjs');
 const desk=require('./desk-time.cjs');
-const MAX_RULES=20,PENDING_MS=2*60000;
+const MOST_AWAKE=720,MAX_RULES=20,PENDING_MS=2*60000;
 const PC='(?:pc|computer|laptop|machine|notebook|screen)',THE='(?:the |my |this )',END='(?:ends|ended|is done|is up|is over|is finished|is complete|finishes|finished|completes|goes off|rings|runs out)';
 const POWER='(?:charger|power(?: cable| cord)?|cable|laptop|pc|computer|notebook)';
 const EARS='(?:headphones|headset|earphones|earbuds|ear buds|airpods|buds)',USER='(?:an app|any app|another app|some app|an app or website|someone|somebody|anyone|anybody|something|anything)',USES='(?:uses|is using|opens|starts using|turns on|switches on|accesses|gets into)',COMES='(?:turns on|comes on|goes on|switches on|is on|is used|is being used|gets used|starts)';
@@ -68,6 +68,13 @@ function parseRule(text,interpret){
   if(typeof text!=='string'||text.length>200)return null;
   const clean=text.replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim(),plain=clean.toLowerCase().replace(LEAD,'').replace(TAIL,'');let said=plain;
   for(const [re,read] of COMMANDS){const m=re.exec(said),got=m&&read(m,said);if(got)return {type:'help',topic:'rules',...got};}
+  // “Keep my PC awake until the download finishes”: done now, put back by a rule that runs once (CAT-A408).
+  const until=/^(.{3,80}?),? (?:until|till) (.{4,80})$/.exec(said),when=until&&readCondition(until[2]);
+  if(when&&!when.rest.trim()&&!['camera','microphone','start'].includes(when.on)){
+    const words=plainWords(cased(clean,until[1]));let now=null;try{now=interpret(words);}catch{}
+    const back=putBack(now);
+    if(back&&(now.control==='keep-awake'||mayRunLater(now)))return {type:'help',topic:'rules',op:'add',now:now.control==='keep-awake'?{...now,minutes:MOST_AWAKE}:now,rule:{on:when.on,...(when.app?{app:when.app}:{}),...(when.at?{at:when.at}:{}),run:back,every:false}};
+  }
   // “Lock my PC after ten minutes of inactivity” says the same as “when I’m away for ten minutes”.
   said=said.replace(new RegExp(`\\bafter ${SPAN} (?:of (?:inactivity|idling|no activity|not using it|doing nothing)|idle|without me)$`),(_,span)=>`when i'm away for ${span}`);
   let m=new RegExp(`^(?:always )?${WHEN} (.{4,190})$`).exec(said),lead,cond,act;
@@ -118,6 +125,8 @@ function spoken({on,app,at}){
 const deed=rule=>rule.run?asPromise(rule.run):rule.tell==='it'?'tell you':`remind you: ${rule.tell}`;
 const ruleText=rule=>`${rule.every?'Every time':'Once, when'} ${spoken(rule)}: ${deed(rule)}`;
 function addedMessage(rule,{note=''}={}){return (rule.on==='desk'?desk.addedMessage(rule):rule.every?`Every time ${spoken(rule)}, I’ll ${deed(rule)}. ${rule.on==='away'?'Away means no key and no mouse, unless you’re on a call or watching something full screen. ':''}Say “Stop that rule” to end it.`:`When ${spoken(rule)}, I’ll ${deed(rule)}.`)+(note?' '+note:'');}
+// The first sentence says what happened; its own hint about undoing would contradict the promise that follows.
+function untilMessage(done,rule){return /PC sleep/.test(rule.run)?`Your PC and screen stay awake. When ${spoken(rule)}, I’ll let them sleep again, or after ${MOST_AWAKE/60} hours at the latest.`:`${String(done).split(/(?<=[.!])\s/)[0]} When ${spoken(rule)}, I’ll ${deed(rule)}.`;}
 function listMessage(rules){return rules.length?`${rules.length===1?'You have one rule':`You have ${rules.length} rules`}:\n${rules.map((r,i)=>`${i+1}. ${ruleText(r)}`).join('\n')}\nSay “Delete rule 1” to stop one.`:'You have no rules yet. Try “When I open Spotify, set the volume to 40”.';}
 const ONS=new Set(['start','away','desk','camera','microphone','headphones-on','headphones-off','timer','download','unplug','plug','lock','unlock','online','battery-full','battery-above','battery-low','app-open','app-close']);
 // Saved with the settings, so each rule is checked like anything read from disk.
@@ -183,4 +192,4 @@ class RuleWatch{
 }
 const toldMessage=rule=>rule.on==='desk'?desk.breakMessage(rule):rule.tell==='it'&&rule.who?.length?`${rule.who.join(' and ')} just started using your ${rule.on}. Say “Open ${rule.on} settings” to decide which apps may.`:rule.tell==='it'?spoken(rule).replace(/^./,c=>c.toUpperCase())
   .replace(/ ends$/,' has ended').replace(/ finishes$/,' is finished').replace(/ opens$/,' is open now').replace(/ closes$/,' is closed now').replace(/^(You) (dis)?connect /,'$1 $2connected ').replace(/^You /,'You just ').replace(/ just (un)?plug(?= )/,' just $1plugged').replace(/ just (un)?lock(?= )/,' just $1locked').replace(/ drops to .*/,' is low').replace(/ reaches (\d+%)$/,' is at $1')+'.':'You wanted a reminder: '+rule.tell+'.';
-module.exports={parseRule,cleanRules,pickRules,same,ruleText,addedMessage,listMessage,toldMessage,spoken,RuleWatch,MAX_RULES,PENDING_MS};
+module.exports={parseRule,cleanRules,pickRules,same,ruleText,addedMessage,untilMessage,listMessage,toldMessage,spoken,RuleWatch,MAX_RULES,PENDING_MS};
