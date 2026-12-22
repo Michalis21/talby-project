@@ -11,7 +11,7 @@
     {
       "path": "native-host/TalbySystemHost.exe",
       "bytes": 56832,
-      "sha256": "c404296ece81628d35a57f34e0700cabda1e716c8795a7aa47c19fc0c7dcaae2"
+      "sha256": "6440e9c44c45422ae754a14f0db312fdb1b6fcce02ce663348b14de257c77a5a"
     },
     {
       "path": "native-host/app.manifest",
