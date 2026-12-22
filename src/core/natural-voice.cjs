@@ -6,9 +6,10 @@
 const {spawn}=require('node:child_process');
 
 // The four voices offered, two female and two male. `id` is the voice's place in the model's voice file.
+// The first is the one people hear when they ask for a natural voice: Finn, chosen by ear from the four (22 Dec 2026).
 const VOICES=Object.freeze([
-  Object.freeze({name:'Coral',id:2,gender:'female'}),Object.freeze({name:'Marina',id:3,gender:'female'}),
-  Object.freeze({name:'Finn',id:7,gender:'male'}),Object.freeze({name:'Reef',id:8,gender:'male'}),
+  Object.freeze({name:'Finn',id:7,gender:'male'}),Object.freeze({name:'Coral',id:2,gender:'female'}),
+  Object.freeze({name:'Marina',id:3,gender:'female'}),Object.freeze({name:'Reef',id:8,gender:'male'}),
 ]);
 const voiceNamed=name=>VOICES.find(v=>v.name===name)||null;
 const FIRST_SOUND_MS=2500,IDLE_MS=10*60*1000,KEEP=40,KEEP_CHARS=60;

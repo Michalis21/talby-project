@@ -125,8 +125,8 @@ test('the radio script only ever contains fixed kinds and states',()=>{
 
 test('battery wording covers desktops, discharging and saver',()=>{
   assert.match(batteryMessage({present:false}),/no battery/);
-  assert.equal(batteryMessage({present:true,percent:30,pluggedIn:false,charging:false,minutesLeft:95}),'Battery is at 30% with about 1 h 35 min left.');
-  assert.equal(batteryMessage({present:true,percent:12,saver:true}),'Battery is at 12%. Battery saver is on.');
+  assert.equal(batteryMessage({present:true,percent:30,pluggedIn:false,charging:false,minutesLeft:95},null,new Date(2026,11,22,14,30)),'Battery is at 30% with about 1 h 35 min left, until 16:05.');
+  assert.equal(batteryMessage({present:true,percent:12,saver:true}),'Battery is at 12%. Windows is still working out how long that lasts. Battery saver is on.');
 });
 
 function helperDir(bytes='helper'){
@@ -247,7 +247,7 @@ test('Keep-awake results pass Talby’s result check, and only keep-awake may re
 });
 
 test('Round 21: everyday Settings requests open the exact page and say what to click there',async()=>{
-  const cases=[['turn on battery saver','battery-saver','ms-settings:batterysaver'],['how long will my battery last','battery-saver','ms-settings:batterysaver'],['what apps are using my battery','battery-use','ms-settings:batterysaver-usagedetails'],['make my cursor bigger','pointer','ms-settings:easeofaccess-mousepointer'],['turn on magnifier','magnifier','ms-settings:easeofaccess-magnifier'],['turn on narrator','narrator','ms-settings:easeofaccess-narrator'],['turn on high contrast','contrast','ms-settings:easeofaccess-highcontrast'],['change refresh rate','display-advanced','ms-settings:display-advanced'],['turn on hdr','hdr','ms-settings:display-hdr'],['switch audio to headphones','sound-output','ms-settings:sound'],['test my microphone','sound-output','ms-settings:sound'],['check for driver updates','driver-updates','ms-settings:windowsupdate-optionalupdates'],['show my wifi password','wifi-networks','ms-settings:network-wifisettings'],['forget this wifi network','wifi-networks','ms-settings:network-wifisettings'],['reset my network','network-reset','ms-settings:network-advancedsettings'],['run a virus scan','security','ms-settings:windowsdefender'],['check my firewall','security','ms-settings:windowsdefender'],['change my password','sign-in','ms-settings:signinoptions'],['turn on windows hello','sign-in','ms-settings:signinoptions'],['add a new user','other-users','ms-settings:otherusers'],['turn on clipboard sync','clipboard','ms-settings:clipboard'],['back up my files','backup','ms-settings:backup'],['record the last 30 seconds','game-bar','ms-settings:gaming-gamebar'],['show file extensions','hidden-files','ms-settings:developers'],['change my time zone','time','ms-settings:dateandtime'],['add a keyboard layout','language','ms-settings:regionlanguage'],['change my mouse speed','mouse','ms-settings:mousetouchpad'],['rotate my screen','display','ms-settings:display']];
+  const cases=[['turn on battery saver','battery-saver','ms-settings:batterysaver'],['what apps are using my battery','battery-use','ms-settings:batterysaver-usagedetails'],['make my cursor bigger','pointer','ms-settings:easeofaccess-mousepointer'],['turn on magnifier','magnifier','ms-settings:easeofaccess-magnifier'],['turn on narrator','narrator','ms-settings:easeofaccess-narrator'],['turn on high contrast','contrast','ms-settings:easeofaccess-highcontrast'],['change refresh rate','display-advanced','ms-settings:display-advanced'],['turn on hdr','hdr','ms-settings:display-hdr'],['switch audio to headphones','sound-output','ms-settings:sound'],['test my microphone','sound-output','ms-settings:sound'],['check for driver updates','driver-updates','ms-settings:windowsupdate-optionalupdates'],['show my wifi password','wifi-networks','ms-settings:network-wifisettings'],['forget this wifi network','wifi-networks','ms-settings:network-wifisettings'],['reset my network','network-reset','ms-settings:network-advancedsettings'],['run a virus scan','security','ms-settings:windowsdefender'],['check my firewall','security','ms-settings:windowsdefender'],['change my password','sign-in','ms-settings:signinoptions'],['turn on windows hello','sign-in','ms-settings:signinoptions'],['add a new user','other-users','ms-settings:otherusers'],['turn on clipboard sync','clipboard','ms-settings:clipboard'],['back up my files','backup','ms-settings:backup'],['record the last 30 seconds','game-bar','ms-settings:gaming-gamebar'],['show file extensions','hidden-files','ms-settings:developers'],['change my time zone','time','ms-settings:dateandtime'],['add a keyboard layout','language','ms-settings:regionlanguage'],['change my mouse speed','mouse','ms-settings:mousetouchpad'],['rotate my screen','display','ms-settings:display']];
   for(const [said,page,uri] of cases){
     const a=parseSystemCommand(said);assert.deepEqual(a,{type:'system',control:'settings',page},said);
     const opened=[];const r=await runSystemAction(validateSystemStep(a),{openSettings:async u=>opened.push(u)});
@@ -314,4 +314,24 @@ test('“What’s my username?” is read from Windows',async()=>{
   const r=await runPcInfo('username',{os:{userInfo:()=>({username:'mike'}),hostname:()=>'DESKTOP-1'}});
   assert.equal(r.message,'You’re signed in to Windows as “mike” on DESKTOP-1.');validateActionResult('system',{...r,kind:'system'},{type:'system',control:'username'});
   await assert.rejects(runPcInfo('username',{os:{userInfo:()=>{throw new Error('x');}}}),/didn’t report/);
+});
+
+test('“Will my battery last until six?” gets a yes or a no (CAT-A385)',()=>{
+  const {batteryNeed}=require('../src/core/system-controls.cjs'),at=(h,m=0)=>new Date(2026,11,22,h,m);
+  for(const [said,now,minutes] of [['will battery last until 6',at(14),240],['will battery last until 6',at(20),600],['will laptop last until 6 am',at(20),600],['will battery make it to 5:30 pm',at(14),210],['will battery last until 6 pm',at(2),null],
+    ['will laptop last 2 hours',at(14),120],['will battery last another hour',at(14),60],['will battery last until midnight',at(23,30),30],['will battery last until 18:15',at(18),15],['will battery last until 25',at(14),null],['will it last until midnight',at(14),null]])
+    assert.equal(batteryNeed(said,now),minutes,said);
+  const b=(minutesLeft,more={})=>batteryMessage({present:true,percent:40,pluggedIn:false,charging:false,minutesLeft,...more},120,at(14));
+  assert.equal(b(180),'Yes. At this pace it lasts about 3 h, until 17:00.');
+  assert.match(b(125),/^It will be close\. At this pace it lasts about 2 h 5 min, until 16:05\./);
+  assert.match(b(60),/^No, better plug it in\./);
+  assert.match(b(null),/hasn’t worked out how long/);assert.match(b(null,{pluggedIn:true}),/^Yes, as long as it stays plugged in/);
+  assert.match(batteryMessage({present:false},120),/no battery/);
+  const {interpretRequest}=require('../src/core/request-routing.cjs');
+  assert.deepEqual(interpretRequest('Will my battery last another two hours?'),{type:'system',control:'battery',minutes:120});
+  assert.deepEqual(interpretRequest('When will my battery die?'),{type:'system',control:'battery'});
+  // Said out loud now, instead of opening a Settings page to read it from.
+  assert.deepEqual(interpretRequest('How long will my battery last?'),{type:'system',control:'battery'});
+  assert.equal(interpretRequest('How long does a car battery last?').type,'ai');
+  assert.throws(()=>validateSystemStep({type:'system',control:'battery',minutes:0}));
 });

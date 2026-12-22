@@ -10,7 +10,7 @@ const READY=0.9;
 const QUICK=0.5;
 // A question answered on the spot changes nothing: if there was more to say, the next sentence simply asks it (CAT-A379).
 const ANSWER=0.6;
-const ANSWERS=new Set(['calculation','weather','news','define','now-playing','timer-list','briefing']),STATUS=new Set(['battery','disk','ip','internet','health','memory','uptime','cpu','screen','computer-name','windows-version']);
+const ANSWERS=new Set(['calculation','weather','news','define','now-playing','timer-list','briefing']),STATUS=new Set(['battery','disk','ip','internet','health','memory','uptime','cpu','screen','computer-name','windows-version','state']);
 // "Thanks. Now open Spotify": a kind word is often the start of the next request.
 const COURTEOUS=/^(?:thank|thanks|cheers|sorry|great|good|nice|well done|ok|okay|hello|hi|hey)\b/i;
 const CONTROLS=new Set(['mute','unmute','volume-set','volume-up','volume-down','volume-max','brightness-set','brightness-up','brightness-down']);

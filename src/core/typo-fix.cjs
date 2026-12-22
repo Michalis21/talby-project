@@ -8,6 +8,11 @@ const WORDS=['open','launch','start','close','quit','play','pause','resume','sea
   'outlook','discord','whatsapp','paint','camera','calendar','folder','create','delete','rename','copy','paste','undo','scroll','refresh','bookmark',
   'tomorrow','minutes','minute','hours','seconds','increase','decrease','lower','raise','please','switch','bluetooth','wifi','battery','shutdown','restart','lock','computer','maximise','minimise'];
 const SET=new Set(WORDS);
+// Real words one letter from a command are meant as they are, above all when they were spoken: "quiet until three" isn't
+// "quit until three", "plan my day" isn't "play my day". Words people do type or say for the command (lunch, picture, hour) stay out.
+const REAL=new Set(('quiet shoe snow shown show plan plans plant clay lay pay pray fine mind kind fond stat state stare stars star smart stark sword world work ward wood lord hound pound round found bound mound '+
+  'cope pasta taste waste block flock rock lick luck lack leather feather pain pant faint saint print mule muse cute starch tape tale tame lake make cake sake bake wake bolder colder holder widow wind pen oven '+
+  'witch stitch praise rise flower tower power slower minuets ours yours tours pours cozy cord deleted unto tier simmer loader poster chart chore choose store story copper floor please pleased').split(' '));
 // Optimal-string-alignment distance, stopping early above the limit.
 function distance(a,b,limit){
   if(Math.abs(a.length-b.length)>limit)return limit+1;
@@ -22,7 +27,7 @@ const SEEN=new Map(); // words already checked: the answer never changes, and ev
 function fixWord(word){
   const w=word.toLowerCase();
   // "words", "timers", "folders" are plurals of command words, not typos of them.
-  if(SET.has(w)||w.length<3||!/^[a-z]+$/.test(w)||w.endsWith('s')&&SET.has(w.slice(0,-1)))return null;
+  if(SET.has(w)||REAL.has(w)||w.length<3||!/^[a-z]+$/.test(w)||w.endsWith('s')&&SET.has(w.slice(0,-1)))return null;
   if(SEEN.has(w))return SEEN.get(w);
   if(SEEN.size>=2000)SEEN.clear();
   const fixed=closest(w);SEEN.set(w,fixed);return fixed;

@@ -114,8 +114,12 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
   // "Just the first one" after a list answer: answered from that list on the PC (CAT-A313).
   if(messages.length){const lf=require('./list-followup.cjs'),want=lf.parseListFollowup(text);if(want){const list=lf.lastListAnswer(messages),res=list&&lf.answerFollowup(want,list);if(res)return {type:'help',topic:'note-answer',message:res.message};}}
   if(messages.length){const lf=require('./list-followup.cjs'),want=lf.parsePartFollowup(text);if(want){const last=lf.lastAnswer(messages),res=last&&lf.answerPart(want,last);if(res)return {type:'help',topic:'note-answer',message:res.message};}}
+  // "Is Bluetooth on?", then "turn it off": the same thing, not whatever is playing (CAT-A384).
+  if(previous&&!pending){const same=require('./pc-state.cjs').stateFollowup(text,previous.text,parseIntent);if(same)return same;}
   let intent=parseIntent(text);
   {const refined=require('./search-refine.cjs').refine(text,intent,messages,parseIntent);if(refined)return refined;}
+  // Everyday words for Tolby and the calendar: “What’s next?”, “Leave me alone until 3”, “How’s my week looking?” (CAT-A406).
+  if(!pending&&['ai','blocked','timer-list'].includes(intent.type)){const said=require('./tolby-everyday.cjs').everyday(text,{messages,now});if(said){const again=typeof said==='string'?parseIntent(said):said.type==='clarify'?said:validateAction(said);if(!['ai','blocked'].includes(again.type))return again;}}
   // "Restart Chrome": close it, then open it again (a plain two-step plan, no new permissions).
   if(intent.type==='ai'){
     const again=/^(?:please )?(?:restart|relaunch|reopen|refresh)(?: the)? ([a-z0-9][a-z0-9 .+-]{1,30}?)(?: app)?[.!]?$/i.exec(text.trim());
@@ -292,6 +296,8 @@ function interpretRequest(text,options={}){
     const mode=require('./media-modes.cjs').parseMode(bare);if(mode)return mode;
     // Before anything can guess: an emergency gets a number, not a chat (CAT-A377).
     const call=require('./phone-calls.cjs').phoneCall(bare);if(call)return call;
+    // "Pause the music in 20 minutes", "Mute for ten minutes" (CAT-A386).
+    const wait=require('./later.cjs').parseLater(bare,words=>interpretRequest(words,{now:options.now}));if(wait)return wait.type==='clarify'?wait:wait.type==='plan'?{type:'plan',steps:wait.steps.map(validateAction)}:validateAction(wait);
     // Streaming sites put these on a button.
     const skip=/^(?:please )?skip (?:the |this |that )?(?:(intro|recap|credits)|ads?|advert(?:s|isement)?|commercials?)[.!?]*$/i.exec(bare.trim());
     if(skip)text='click skip'+(skip[1]?' '+skip[1].toLowerCase():'');

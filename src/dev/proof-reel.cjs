@@ -9,6 +9,7 @@ const path=require('node:path');
 const {spawn,spawnSync}=require('node:child_process');
 const {fixMisheard:asRequest}=require('../core/misheard.cjs');
 const {ownName}=require('../core/own-name.cjs');
+const {VOICES}=require('../core/natural-voice.cjs');
 const {until,synthesize,installedVoices,replyAfter,words,quietEnd}=require('./voice-smoke.cjs');
 
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -42,9 +43,9 @@ const STEPS=[
   {say:'What is the weather in Athens?',proof:'The answer is today’s live weather for Athens',check:(ctx,reply)=>/Athens/.test(reply)&&/Open-Meteo/.test(reply)&&/°C/.test(reply)},
   {say:'What time is it?',proof:'The answer matches the PC clock',check:(ctx,reply)=>{const m=/\b(\d{1,2})[:.](\d{2})\b/.exec(reply);if(!m)return false;const now=new Date(),said=Number(m[1])%12*60+Number(m[2]),real=now.getHours()%12*60+now.getMinutes();return Math.min((real-said+720)%720,(said-real+720)%720)<=1;}},
   // Talby's own voice (CAT-A361): fetched, chosen, then heard. What it says is mixed into the video.
-  {say:'Use a natural voice.',proof:'The voice is downloaded, checked and chosen',before:ctx=>!ctx.db.settings.speechVoice,check:async ctx=>{const done=await until(()=>ctx.db.settings.speechVoice==='Coral',240000,200);if(done)await until(()=>ctx.naturalVoice().last,15000);await wait(2500);return done;}},
+  {say:'Use a natural voice.',proof:'The voice is downloaded, checked and chosen',before:ctx=>!ctx.db.settings.speechVoice,check:async ctx=>{const done=await until(()=>ctx.db.settings.speechVoice===VOICES[0].name,240000,200);if(done)await until(()=>ctx.naturalVoice().last,15000);await wait(2500);return done;}},
   {say:'Read answers out loud.',proof:'The setting is saved',before:ctx=>!ctx.db.settings.readAloud,check:ctx=>ctx.db.settings.readAloud===true},
-  {say:'What is fifteen percent of two hundred?',proof:'Talby’s own voice says the answer, 30',check:async(ctx,reply,record)=>{const spoke=await until(()=>ctx.naturalVoice().last?.at>record.askedAt,10000);if(!spoke)return false;const {at,ms,text,voice}=ctx.naturalVoice().last;record.voiceMs=at-record.askedAt;record.voiceMadeMs=ms;record.voiceSaid=text;await wait(2500);return voice==='Coral'&&/\b30\b/.test(text);}},
+  {say:'What is fifteen percent of two hundred?',proof:'Talby’s own voice says the answer, 30',check:async(ctx,reply,record)=>{const spoke=await until(()=>ctx.naturalVoice().last?.at>record.askedAt,10000);if(!spoke)return false;const {at,ms,text,voice}=ctx.naturalVoice().last;record.voiceMs=at-record.askedAt;record.voiceMadeMs=ms;record.voiceSaid=text;await wait(2500);return voice===VOICES[0].name&&/\b30\b/.test(text);}},
   {say:'Set a timer for twelve minutes.',proof:'Talby’s own voice confirms the saved timer',check:async(ctx,reply,record)=>{const spoke=await until(()=>ctx.naturalVoice().last?.at>record.askedAt,10000);if(!spoke)return false;const {at,ms,text}=ctx.naturalVoice().last;record.voiceMs=at-record.askedAt;record.voiceMadeMs=ms;record.voiceSaid=text;await wait(2500);return timers(ctx).some(t=>t.seconds===720)&&/12|twelve/i.test(text);}},
 ];
 

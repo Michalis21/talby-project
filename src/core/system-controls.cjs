@@ -7,7 +7,7 @@ const path=require('node:path'),fs=require('node:fs/promises'),crypto=require('n
 const {HelperServer}=require('./helper-server.cjs');
 const {spawn}=require('node:child_process');
 
-const CONTROLS=Object.freeze(['volume-set','volume-up','volume-down','mute','unmute','sound-check','app-volume','brightness-set','brightness-up','brightness-down','battery','disk','dark-mode','memory','windows-version','ip','computer-name','uptime','cpu','internet','health','architecture','mac','gpu','battery-health','screen','username','caps-lock','screen-off','lock','wifi-settings','bluetooth-settings','nightlight-settings','keyboard','settings','keep-awake']);
+const CONTROLS=Object.freeze(['volume-set','volume-up','volume-down','mute','unmute','sound-check','app-volume','state','brightness-set','brightness-up','brightness-down','battery','disk','dark-mode','memory','windows-version','ip','computer-name','uptime','cpu','internet','health','architecture','mac','gpu','battery-health','screen','username','caps-lock','screen-off','lock','wifi-settings','bluetooth-settings','nightlight-settings','keyboard','settings','keep-awake']);
 const SETTINGS=Object.freeze({'wifi-settings':['ms-settings:network-wifi','Wi-Fi'],'bluetooth-settings':['ms-settings:bluetooth','Bluetooth'],'nightlight-settings':['ms-settings:nightlight','Night light']});
 const DEFAULT_STEP=10;
 // Keyboard languages Talby can switch to. Windows only switches to layouts that are
@@ -84,6 +84,9 @@ function parseSystemCommand(s){
   // Windows doesn't let apps switch airplane mode, so Talby opens its switch.
   if(/^(?:(?:turn|switch|put) (?:on|off) airplane mode|airplane mode(?: on| off)?|(?:enable|disable) airplane mode|(?:turn|switch|put) airplane mode (?:on|off)|(?:open|show) airplane mode(?: settings)?|flight mode(?: on| off)?|(?:turn|switch) (?:on|off) flight mode)$/.test(s))return out('settings',{page:'airplane'});
   if(/^(?:disk cleanup|clean ?up (?:my )?(?:disk|drive|storage|pc|computer)|free up (?:some )?(?:disk )?space|make (?:more )?space(?: on (?:my )?(?:pc|computer|laptop|disk))?)$/.test(s))return out('settings',{page:'storage'});
+  {const need=batteryNeed(s);if(need!==null)return out('battery',{minutes:need});}
+  if(/^how (?:long|much longer) (?:will|does|can|is|until|till|before) (?:battery|laptop|pc|computer)(?: (?:going to )?(?:last|dies?|runs? out|is empty|hold(?: out)?|run on battery))(?: for)?$|^when (?:will|does|is) (?:battery|laptop|pc|computer) (?:going to )?(?:die|run out|be empty|be dead)$|^how much (?:battery )?time (?:is |do i have )?left on battery$|^battery time(?: left)?$/.test(s))return out('battery');
+  {const state=require('./pc-state.cjs').parsePcState(s);if(state)return state;}
   {const info=require('./pc-info.cjs').parsePcInfo(s);if(info)return info;}
   // Disk space is read straight from the drive, so the answer is instant and needs no window.
   if(/^(?:how much (?:storage|disk space|disk|space|free space|room|hard drive space|ssd space)(?: do i have| is left| have i got| is free| left| is there)?(?: (?:left|free))?(?: on (?:(?:my|this|the) )?(?:pc|computer|laptop|disk|drive|hard drive|ssd|c drive))?|is (?:my )?(?:disk|drive|hard drive|ssd|computer|pc|laptop|c drive) (?:full|nearly full|almost full|running out of space)|am i running (?:out|low) (?:of|on) (?:space|storage|disk space)|(?:check|show)(?: me)?(?: my| the)? (?:storage|disk space|free space|disk)|(?:free|disk|storage) space(?: left)?|disk usage|storage left|ποσο (?:χωρο|ελευθερο χωρο) (?:εχω|εχει)(?: ο δισκος| ο υπολογιστης)?|χωρος (?:στο )?δισκο)$/.test(s))return out('disk');
@@ -163,6 +166,8 @@ function validateSystemStep(step){
   if(!CONTROLS.includes(step.control))throw new Error('This computer control is not supported.');
   const keys=Object.keys(step).filter(k=>!['type','control'].includes(k));
   if(step.control==='app-volume')return require('./app-volume.cjs').validateAppVolume(step);
+  if(step.control==='battery'&&step.minutes!==undefined){if(!Number.isInteger(step.minutes)||step.minutes<1||step.minutes>720||keys.some(k=>k!=='minutes'))throw new Error('Choose up to 12 hours.');return {type:'system',control:'battery',minutes:step.minutes};}
+  if(step.control==='state'){if(!require('./pc-state.cjs').WHAT.includes(step.what)||keys.some(k=>k!=='what'))throw new Error('Talby can’t read that setting.');return {type:'system',control:'state',what:step.what};}
   const set=step.control.endsWith('-set'),relative=/-(?:up|down)$/.test(step.control);
   if(set){if(!Number.isInteger(step.level)||step.level<0||step.level>100||keys.some(k=>k!=='level'))throw new Error('Choose a level between 0 and 100.');return {type:'system',control:step.control,level:step.level};}
   if(relative){if(step.step!==undefined&&(!Number.isInteger(step.step)||step.step<1||step.step>100)||keys.some(k=>k!=='step'))throw new Error('Choose a step between 1 and 100.');return {type:'system',control:step.control,...(step.step!==undefined?{step:step.step}:{})};}
@@ -247,12 +252,32 @@ function diskMessage(info){
   const tip=info.free<5e9||pct<5?' That’s very low: Windows may slow down and updates can fail. Say “Open storage settings” to free up space.':pct<15?' It’s getting low. Say “Open storage settings” to see what’s using it.':'';
   return `You have ${gigabytes(info.free)} free${on}, out of ${gigabytes(info.total)} (${pct}% free).${tip}`;
 }
-function batteryMessage(b){
+const span=minutes=>minutes>=60?Math.floor(minutes/60)+' h'+(minutes%60?` ${minutes%60} min`:''):minutes+' min';
+const clock=at=>`${String(at.getHours()).padStart(2,'0')}:${String(at.getMinutes()).padStart(2,'0')}`;
+// "Will my battery last until six?" (CAT-A385): the minutes from now until the time that was said; without am or pm, the next one.
+function batteryNeed(s,now=new Date()){
+  let m=/^(?:will|would|can|does|is) (?:battery|laptop|pc|computer|charge) (?:going to )?(?:last|make it|survive|hold(?: out)?|be enough)(?: me)? (?:(?:for )?(?:another )?(\d{1,3}|an?) (more )?(hours?|minutes?|mins?)(?: more)?|(?:until|till|til|to) (\d{1,2})(?:[:. ](\d{2}))?(?: ?(am|pm|o'?clock))?|(?:until|till|til) (noon|midday|midnight))$/.exec(s.replace(/\banother (?=hour)/,'an '));
+  if(!m)return null;
+  if(m[3]){const n=/^a/.test(m[1])?1:+m[1],minutes=/^h/.test(m[3])?n*60:n;return minutes>=1&&minutes<=720?minutes:null;}
+  let hour=m[7]?(m[7]==='midnight'?0:12):+m[4];const minute=+(m[5]||0);if(hour>23||minute>59)return null;
+  if(m[6]==='pm'&&hour<12)hour+=12;else if(m[6]==='am'&&hour===12)hour=0;
+  const either=!m[7]&&hour<=12&&!/^[ap]m$/.test(m[6]||''),day=1440,gap=((hour*60+minute-now.getHours()*60-now.getMinutes())%day+day)%day;
+  const minutes=either?gap%720:gap;return minutes>=1&&minutes<=720?minutes:null;
+}
+function batteryMessage(b,need=null,now=new Date()){
+  if(need!==null&&b?.present!==false&&Number.isInteger(b?.percent)){
+    if(b.pluggedIn||b.charging)return `Yes, as long as it stays plugged in. The battery is at ${b.percent}%.`;
+    if(!Number.isInteger(b.minutesLeft))return `The battery is at ${b.percent}%. Windows hasn’t worked out how long that lasts yet; ask again in a few minutes.`;
+    const left=`At this pace it lasts about ${span(b.minutesLeft)}, until ${clock(new Date(now.getTime()+b.minutesLeft*60000))}`;
+    // Windows' estimate moves with what is running, so anything within a fifth is called close.
+    return b.minutesLeft>=need*1.2?`Yes. ${left}.`:b.minutesLeft>=need*.85?`It will be close. ${left}. Say “Turn the brightness down” to win some time.`:`No, better plug it in. ${left}.`;
+  }
   if(!b||b.present===false)return 'This computer has no battery. It is running on mains power.';
   if(b.percent===null||b.percent===undefined)return 'Windows did not report a battery level.';
   const parts=[`Battery is at ${b.percent}%`];
-  if(b.charging)parts.push('and charging');else if(b.pluggedIn)parts.push('and plugged in');else if(Number.isInteger(b.minutesLeft))parts.push(`with about ${b.minutesLeft>=60?Math.floor(b.minutesLeft/60)+' h '+(b.minutesLeft%60)+' min':b.minutesLeft+' min'} left`);
-  return parts.join(' ')+(b.saver?'. Battery saver is on.':'.');
+  if(b.charging)parts.push('and charging');else if(b.pluggedIn)parts.push('and plugged in');else if(Number.isInteger(b.minutesLeft))parts.push(`with about ${span(b.minutesLeft)} left, until ${clock(new Date(now.getTime()+b.minutesLeft*60000))}`);
+  const unknown=!b.charging&&!b.pluggedIn&&!Number.isInteger(b.minutesLeft);
+  return parts.join(' ')+'.'+(unknown?' Windows is still working out how long that lasts.':'')+(b.saver?' Battery saver is on.':'');
 }
 
 // One look at the sound: nothing connected, muted, turned down, playing somewhere else, or nothing playing at all.
@@ -317,6 +342,7 @@ async function runSystemAction(action,{host,openSettings,setRadio,waitForLock,si
     await openSettings(uri);
     return {message:a.control==='nightlight-settings'?`Opened ${name} settings. Windows doesn’t let apps flip ${name}, so use the switch there.`:`Opened ${name} settings.`,kind:'system',evidence:{state:'handoff',method:'system-settings-uri'}};
   }
+  if(a.control==='state')return require('./pc-state.cjs').runPcState(a.what,{host,signal,run:pcInfo?.run||require('./pc-info.cjs').runTool,readRadio:(kind,options)=>setRadio(kind,'read',options)});
   if(require('./pc-info.cjs').INFO_CONTROLS.includes(a.control))return {...await require('./pc-info.cjs').runPcInfo(a.control,{signal,disk:diskSpace||readDiskSpace,...(pcInfo||{})}),kind:'system'};
   if(a.control==='caps-lock'){
     const data=await host.call({action:'caps-lock',state:a.state||'read'},{signal});
@@ -332,7 +358,7 @@ async function runSystemAction(action,{host,openSettings,setRadio,waitForLock,si
     return {message:was===now?`Dark mode was already ${now}.`:`Dark mode is ${now}.`+(now==='on'?' Say “Light mode” to switch back.':''),kind:'system',evidence:readBack('verified'),...(was&&was!==now?{undo:{type:'system',control:'dark-mode',state:was}}:{})};
   }
   if(a.control==='disk'){const info=await (diskSpace||readDiskSpace)();return {message:diskMessage(info),kind:'system',evidence:readBack('verified')};}
-  if(a.control==='battery'){const data=await host.call({action:'status'},{signal});return {message:batteryMessage(data?.battery),kind:'system',evidence:readBack('verified')};}
+  if(a.control==='battery'){const data=await host.call({action:'status'},{signal});return {message:batteryMessage(data?.battery,a.minutes??null),kind:'system',evidence:readBack('verified')};}
   if(a.control==='screen-off'){await host.call({action:'screen-off'},{signal});return {message:'Turned the screen off. Move the mouse or press a key to wake it.',kind:'system',evidence:readBack('handoff')};}
   if(a.control==='lock'){
     const locked=typeof waitForLock==='function'?waitForLock(4000):Promise.resolve(false);
@@ -363,8 +389,9 @@ async function runSystemAction(action,{host,openSettings,setRadio,waitForLock,si
 function describeControl(action){
   const a=validateSystemStep(action);
   if(a.control==='app-volume')return require('./app-volume.cjs').describeAppVolume(a);
+  if(a.control==='state')return 'Read '+require('./pc-state.cjs').LABELS[a.what];
   const labels={'volume-set':`Set the volume to ${a.level}%`,'volume-up':`Turn the volume up ${a.step||DEFAULT_STEP}%`,'volume-down':`Turn the volume down ${a.step||DEFAULT_STEP}%`,mute:'Mute the sound',unmute:'Unmute the sound','sound-check':'Find out why there is no sound, and turn it on if it is muted or very low','brightness-set':`Set screen brightness to ${a.level}%`,'brightness-up':`Raise brightness ${a.step||DEFAULT_STEP}%`,'brightness-down':`Lower brightness ${a.step||DEFAULT_STEP}%`,disk:'Check how much disk space is free','dark-mode':`Switch dark mode ${a.state}`,memory:'Check memory (RAM)','windows-version':'Check the Windows version',ip:'Show this PC’s network address','computer-name':'Show the PC’s name',uptime:'Check how long the PC has been on',cpu:'Check the processor',internet:'Test the internet connection',health:'Check why the PC is slow',architecture:'Check whether Windows is 64-bit',mac:'Read the MAC address',gpu:'Read the graphics card','battery-health':'Check battery health',screen:'Read the screen resolution',username:'Read the Windows user name','caps-lock':a.state?`Turn Caps Lock ${a.state}`:'Check Caps Lock','screen-off':'Turn the screen off','keep-awake':a.minutes?`Keep the PC awake for ${a.minutes} minutes`:'Let the PC sleep again',battery:'Check the battery',lock:'Lock the computer',keyboard:`Switch the keyboard to ${KEYBOARDS[a.language]?.[1]}`,settings:a.page==='screen-record'?'Open the Snipping Tool screen recorder':`Open ${PAGES[a.page]?.[1]} in Windows Settings`,'wifi-settings':a.state?`Turn Wi-Fi ${a.state}`:'Open Wi-Fi settings','bluetooth-settings':a.state?`Turn Bluetooth ${a.state}`:'Open Bluetooth settings','nightlight-settings':'Open Night light settings'};
   return labels[a.control];
 }
 
-module.exports={CONTROLS,SETTINGS,PAGES,KEYBOARDS,parseSystemCommand,validateSystemStep,SystemHost,runSystemAction,describeControl,batteryMessage,diskMessage,readDiskSpace};
+module.exports={CONTROLS,SETTINGS,PAGES,KEYBOARDS,parseSystemCommand,validateSystemStep,SystemHost,runSystemAction,describeControl,batteryMessage,diskMessage,readDiskSpace,batteryNeed};

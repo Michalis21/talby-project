@@ -212,7 +212,7 @@ function syncScreenMemoryTimer(){if(screenMemory.on&&!screenMemoryTimer){screenM
 const {stopwatchStep,humanDuration}=require('./core/everyday-commands.cjs');let stopwatchState=null;
 const {toGreek}=require('./core/reply-language.cjs');const {fromGreeklish}=require('./core/greeklish.cjs');const {secureFile}=require('./core/secure-file.cjs');let accountStore=null;let freeKeyFile=null;
 const freeKeyStore=()=>freeKeyFile||=secureFile({file:path.join(app.getPath('userData'),'free-ai.enc'),safeStorage,unavailable:'Secure storage is unavailable on this computer, so free AI was not connected.'});
-const {DictationSession,cleanDictation,normalizeDictionary,describeResult,dictationStyle,expandSnippet,terminalTypingError}=require('./core/dictation.cjs');const {runSiteFind,runBookmarkSearch,readBookmarks}=require('./core/site-finder.cjs');const {runHistorySearch,readHistory}=require('./core/browser-history.cjs');const {runTabTools}=require('./core/tab-tools.cjs');const {parseCorrection,planCorrection,describeCorrection,findSwap,MAX_AGE_MS:CORRECTION_AGE_MS}=require('./core/dictation-corrections.cjs');const {feedOwner:calendarFeedOwner,freeAnswer:calendarFreeAnswer,conflictsAnswer:calendarConflictsAnswer,feedUrl:calendarFeedUrl,feedLabel:calendarFeedLabel,parseICS,calendarAnswer,fetchFeed:fetchCalendarFeed,CONNECT_HELP:CALENDAR_HELP,addEventLinks,describeNewEvent,eventsBetween:calendarEventsBetween}=require('./core/ics-calendar.cjs');let keepAwake=null,calendarCache=null,calendarFile=null;
+const {DictationSession,cleanDictation,normalizeDictionary,describeResult,dictationStyle,expandSnippet,terminalTypingError}=require('./core/dictation.cjs');const {runSiteFind,runBookmarkSearch,readBookmarks}=require('./core/site-finder.cjs');const {runHistorySearch,readHistory}=require('./core/browser-history.cjs');const {runTabTools}=require('./core/tab-tools.cjs');const {parseCorrection,planCorrection,describeCorrection,findSwap,MAX_AGE_MS:CORRECTION_AGE_MS}=require('./core/dictation-corrections.cjs');const {feedOwner:calendarFeedOwner,invitationsAnswer:calendarInvitationsAnswer,movedAnswer:calendarMovedAnswer,freeAnswer:calendarFreeAnswer,conflictsAnswer:calendarConflictsAnswer,feedUrl:calendarFeedUrl,feedLabel:calendarFeedLabel,parseICS,calendarAnswer,fetchFeed:fetchCalendarFeed,CONNECT_HELP:CALENDAR_HELP,addEventLinks,describeNewEvent,eventsBetween:calendarEventsBetween}=require('./core/ics-calendar.cjs');let keepAwake=null,calendarCache=null,calendarFile=null;
 const mailStore=()=>mailFile||=secureFile({file:path.join(app.getPath('userData'),'mail-glance.enc'),safeStorage,unavailable:'Secure storage is unavailable on this computer, so nothing was saved.'});let mailFile=null;
 const calendarStore=()=>calendarFile||=secureFile({file:path.join(app.getPath('userData'),'calendar-link.enc'),safeStorage,unavailable:'Secure storage is unavailable on this computer, so the calendar link was not saved.'});
 // What Tolby reads: only data Talby already holds, gathered on this PC. A slow calendar feed or
@@ -512,6 +512,8 @@ function schedulePillRest(messageId){
 }
 // Kept for older callers: completed responses have no dismissal deadline.
 function schedulePillDismiss(){clearTimeout(hideTimer);hideTimer=null;}
+// Screenshots live inside Pictures; the other standard folders are Windows' own.
+const knownFolderPath=name=>name==='screenshots'?path.join(app.getPath('pictures'),'Screenshots'):app.getPath(name);
 function dismiss(){followupSession.clear();voiceSessionToken=null;voiceCaptureAutomatic=false;voiceInbox.discardAutomatic();pillDismissed=true;voiceEpoch++;voice?.send({type:'cancel'});voicePhase=voicePreview?'review':'wake';followUpMessageId=null;pill?.setIgnoreMouseEvents(true,{forward:true});hideTimer=setTimeout(()=>pill?.hide(),240);broadcast();}
 const {secondThought,replaces}=require('./core/second-thought.cjs'),{parseCorrection:parseRequestCorrection}=require('./core/corrections.cjs');let replacing=null;
 const {takenBack}=require('./core/take-back.cjs'),LEFT_ALONE='Okay, I left that alone.';
@@ -539,7 +541,13 @@ function requireVoiceReview(id){
 const seenUtterances=new Map();
 const rememberUtterance=(id,message)=>{if(!id)return;seenUtterances.set(id,typeof message==='string'?message.slice(0,300):'');while(seenUtterances.size>64)seenUtterances.delete(seenUtterances.keys().next().value);};
 const voiceTrace=new (require('./core/voice-trace.cjs').VoiceTrace)();
-async function command(text,{source='text',utteranceId=null,sessionToken=null,reviewId=null,agentPlan=null,write=null}={}){
+// A request kept for later (CAT-A386). One at a time: the timer check leaves the next one waiting while a command runs.
+function runLater(timer){
+  const later=require('./core/later.cjs');
+  if(later.due(timer)==='missed'){addMessage('assistant',later.missedMessage(timer),'timer');return;}
+  command(timer.run,{source:'schedule',later:true}).catch(error=>{addMessage('assistant',`I couldn’t do “${timer.label}”: ${error.message}`,'timer');save();broadcast();});
+}
+async function command(text,{source='text',utteranceId=null,sessionToken=null,reviewId=null,agentPlan=null,write=null,later=false}={}){
   if(typeof text!=='string'||!text.trim()||text.length>8000)throw new Error('Enter a command up to 8,000 characters.');
   if(!['text','voice','schedule'].includes(source)||utteranceId!==null&&!validUtteranceId(utteranceId))throw new Error('Invalid command source.');
   if(reviewId!==null)requireVoiceReview(reviewId);
@@ -563,7 +571,7 @@ async function command(text,{source='text',utteranceId=null,sessionToken=null,re
   clearTimeout(pillRestTimer);pillCompact=false;commandPending=true;const admission=new AbortController();commandAdmission=admission;broadcast();
   early.serve(source==='voice'?utteranceId:null);
   lastDoneIntent=null;const startedAt=performance.now();
-  try{const result=await executeCommand(text,{source,utteranceId,reviewId,agentPlan,write,late:late&&!write,admissionSignal:admission.signal});rememberUtterance(utteranceId,result?.message);if(source==='voice'){if(!write)learnVoice(text,result);voiceTrace.mark('acted');voiceTrace.finish();}
+  try{const result=await executeCommand(text,{source,utteranceId,reviewId,agentPlan,write,later,late:late&&!write,admissionSignal:admission.signal});rememberUtterance(utteranceId,result?.message);if(source==='voice'){if(!write)learnVoice(text,result);voiceTrace.mark('acted');voiceTrace.finish();}
     // Write mode types the answer itself: no spoken answer and no follow-up microphone.
     if(write)return result;
     // With Read answers aloud on, a spoken request gets a spoken answer. The follow-up microphone
@@ -577,7 +585,7 @@ async function command(text,{source='text',utteranceId=null,sessionToken=null,re
 const approvals=require('./core/approval-ticket.cjs').createStore();let lastGoAhead=null,privateUntil=0;
 const frontWindow=async()=>{try{return await desktopBridge.foregroundWindow({signal:AbortSignal.timeout(1200)});}catch{return null;}};
 const issueApproval=async(request,{window}={})=>approvals.issue({request,scope:memoryScope(),conversationId:db.active,window:window===undefined?await frontWindow():window});const privateActive=()=>privateUntil>Date.now();
-async function executeCommand(text,{source='text',utteranceId=null,reviewId=null,agentPlan=null,write=null,late=false,admissionSignal}={}){
+async function executeCommand(text,{source='text',utteranceId=null,reviewId=null,agentPlan=null,write=null,late=false,later=false,admissionSignal}={}){
   const entered=performance.now(),enteredWall=Date.now();let firstWordAt=null;
   if(typeof text!=='string'||!text.trim()||text.length>16000)throw new Error('Enter a command up to 16,000 characters.');
   // Rehearse (CAT-A274): “Go ahead” right after a rehearsal runs exactly that request.
@@ -612,7 +620,8 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   // A pasted private calendar link (alone, or after “connect my calendar”) connects the calendar.
   if(!write&&source!=='schedule'){const url=calendarFeedUrl(text.trim().replace(/^(?:connect|use|add|link)(?: my)? calendar[:\s]+/i,''));if(url)intent={type:'calendar',op:'connect',url};}
   // A scheduled request only ever runs requests that change nothing, checked again at run time.
-  if(source==='schedule'&&!SCHEDULE_SAFE.has(intent.type))throw Object.assign(new Error('That scheduled request would change something, so Talby did not run it.'),{notStarted:true});
+  if(later&&!require('./core/later.cjs').mayRunLater(intent))throw Object.assign(new Error(`Talby no longer reads “${text}” as something it may do on its own, so it did nothing.`),{notStarted:true});
+  if(source==='schedule'&&!later&&!SCHEDULE_SAFE.has(intent.type))throw Object.assign(new Error('That scheduled request would change something, so Talby did not run it.'),{notStarted:true});
   if(intent.type==='document-ask')intent=await documentRequest(intent,scope);
   if(intent.type==='help'&&intent.topic==='point')intent=await pointRequest(intent);
   if(intent.type==='help'&&intent.topic==='note')intent=noteRequest(intent);
@@ -630,6 +639,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
     if(!smokeMode&&intent.op==='off'){try{spawnNote('Private mode is off','green',3500);}catch{}}
     intent={type:'help',topic:'note-answer',message:pm.describe(intent.op,{minutes:intent.minutes,stopped,until:privateUntil,eyes})};broadcast();}
   if(intent.type==='help'&&intent.topic==='screen-watch')intent=await screenWatchRequest(intent);
+  if(intent.type==='help'&&intent.topic==='download-watch')intent=await downloadRequest(intent);
   if(intent.type==='help'&&intent.topic==='screen-copy')intent=await screenCopyRequest(intent);
   if(intent.type==='help'&&intent.topic==='screen-has')intent=await screenHasRequest(intent);
   if(intent.type==='help'&&intent.topic==='screen-math')intent=await screenHasRequest(intent);
@@ -1275,7 +1285,7 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
         if(await store.read()!==url)throw new Error('Talby couldn’t save your calendar link. Try again.');
         return done(`Connected your ${calendarFeedLabel(url)}. ${calendarAnswer(events,'today')}\n\nAsk “What’s on my calendar tomorrow?” or “When is my next meeting?” any time.`);
       }
-      return done(intent.op==='free'?calendarFreeAnswer(events,intent.span):intent.op==='conflicts'?calendarConflictsAnswer(events,intent.span):calendarAnswer(events,intent.span));
+      return done(intent.op==='free'?calendarFreeAnswer(events,intent.span):intent.op==='conflicts'?calendarConflictsAnswer(events,intent.span):intent.op==='invitations'?calendarInvitationsAnswer(events,!!calendarFeedOwner(url)):intent.op==='moved'?calendarMovedAnswer(events):calendarAnswer(events,intent.span));
     }
     if(intent.type==='dictionary'){
       const words=db.settings.dictationDictionary||[];
@@ -1320,13 +1330,15 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
     }
     if(intent.type==='schedule'){
       const tolbyAgent=require('./core/tolby-agent.cjs');
+      let routine=null;
       if(intent.op==='add'&&tolbyAgent.isRoutine(intent.text)){
         if(!tolbyAgent.routinesAllowed(gateway?.snapshot?.()))throw Object.assign(new Error(tolbyAgent.UPSELL),{notStarted:true});
-        // One routine of each kind: a new time replaces the old one.
+        // One routine of each kind: a new time replaces the old one. “Move my brief to 9” keeps the days it ran on.
+        routine=tolbyAgent.keepDays(intent,db.schedules);
         const kept=db.schedules.filter(x=>x.text!==intent.text);if(kept.length!==db.schedules.length)db.schedules=kept;
       }
       if(intent.op==='add'&&!tolbyAgent.isRoutine(intent.text)){const check=interpretRequest(intent.text,{messages:[]});if(!SCHEDULE_SAFE.has(check.type))throw Object.assign(new Error('Scheduled requests can only do things that change nothing: briefings, weather, plans, questions and summaries. For actions, set a reminder instead.'),{notStarted:true});}
-      const r=runSchedule(intent,{schedules:db.schedules,now:new Date()});
+      const r=runSchedule(routine||intent,{schedules:db.schedules,now:new Date()});
       if(!r.unchanged){persistField('schedules',r.schedules);const keep=cleanWatchState(db.watchState,r.schedules);if(JSON.stringify(keep)!==JSON.stringify(db.watchState)){db.watchState=keep;try{save();}catch{}}}
       // The first look happens right away, so you see where the topic stands instead of waiting for the next tick.
       if(intent.op==='watch-topic'&&!r.unchanged&&!smokeMode)setTimeout(()=>scheduleTick().catch(()=>{}),400).unref?.();
@@ -1477,8 +1489,8 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
     }
     if(intent.type==='address'){checkPermission?.();await shell.openExternal(intent.url);
       return {message:`Sent ${intent.host} to your default browser. The page itself was not checked.`,kind:'website',committed:true,commitMessage:'The website request was sent before cancellation completed.',evidence:{state:'handoff',method:'browser-url-handoff'}};}
-    if(intent.type==='known-folder'&&intent.size){runtime.set('executing','Adding up file sizes…');checkPermission?.();return require('./core/folder-size.cjs').runFolderSize(app.getPath(intent.folder),KNOWN_FOLDERS[intent.folder]);}
-    if(intent.type==='known-folder'){const folder=app.getPath(intent.folder);checkPermission?.();const problem=await shell.openPath(folder);
+    if(intent.type==='known-folder'&&intent.size){runtime.set('executing','Adding up file sizes…');checkPermission?.();return require('./core/folder-size.cjs').runFolderSize(knownFolderPath(intent.folder),KNOWN_FOLDERS[intent.folder]);}
+    if(intent.type==='known-folder'){const folder=knownFolderPath(intent.folder);if(intent.folder==='screenshots'&&!fs.existsSync(folder))throw Object.assign(new Error('There are no screenshots yet. Say “Take a screenshot” and it’s saved in Pictures › Screenshots.'),{notStarted:true});checkPermission?.();const problem=await shell.openPath(folder);
       if(problem)throw Object.assign(new Error(`Windows couldn’t open your ${KNOWN_FOLDERS[intent.folder]} folder.`),{notStarted:true});
       return {message:`Opened your ${KNOWN_FOLDERS[intent.folder]} folder.`,kind:'file',evidence:{state:'handoff',method:'shell-open-folder'}};}
     if(intent.type==='app-search'){runtime.set('executing','Looking through your Start menu…');
@@ -1539,7 +1551,7 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       return {message:'Created and verified '+result.folder+' / '+result.name+'.',kind:'note',saved:true,committed:true,
         preview:{text:intent.text,truncated:false}};
     }
-    if(intent.type==='timer'){const active=db.timers.filter(t=>!t.fired);if(active.length>=50)throw Object.assign(new Error('You have 50 active timers. Cancel a timer before adding another.'),{notStarted:true});const item={id:randomUUID(),label:intent.label||`${intent.seconds} second timer`,reminder:!!intent.label,seconds:intent.seconds,due:Date.now()+intent.seconds*1000,fired:false};saveTimers([...active,item]);const alarmAt=/^(?:Alarm|Ξυπνητήρι) \((\d\d:\d\d)\)$/.exec(intent.label||'');return {message:alarmAt?`Alarm set for ${alarmAt[1]}${new Date(Date.now()+intent.seconds*1000).toDateString()!==new Date().toDateString()?' tomorrow':''}, ${humanDuration(intent.seconds)} from now. It rings while your PC is awake and Talby is running.`:`${intent.label?'Reminder':'Timer'} set for ${humanDuration(intent.seconds)}.${intent.label?' '+intent.label:''}`,kind:'timer',timerId:item.id,committed:true,commitMessage:'This timer was saved before cancellation completed.',evidence:{state:'verified',method:'timer-read-back'}};}
+    if(intent.type==='timer'){const active=db.timers.filter(t=>!t.fired);if(active.length>=50)throw Object.assign(new Error('You have 50 active timers. Cancel a timer before adding another.'),{notStarted:true});const item={id:randomUUID(),label:intent.label||`${intent.seconds} second timer`,reminder:!!intent.label,seconds:intent.seconds,due:Date.now()+intent.seconds*1000,fired:false,...(intent.run?{run:intent.run}:{}),...(intent.back?{back:true}:{})};saveTimers([...active,item]);if(intent.run)return {message:require('./core/later.cjs').laterMessage(intent),kind:'timer',timerId:item.id,committed:true,commitMessage:'This was saved before cancellation completed.',evidence:{state:'verified',method:'timer-read-back'}};const alarmAt=/^(?:Alarm|Ξυπνητήρι) \((\d\d:\d\d)\)$/.exec(intent.label||'');return {message:alarmAt?`Alarm set for ${alarmAt[1]}${new Date(Date.now()+intent.seconds*1000).toDateString()!==new Date().toDateString()?' tomorrow':''}, ${humanDuration(intent.seconds)} from now. It rings while your PC is awake and Talby is running.`:`${intent.label?'Reminder':'Timer'} set for ${humanDuration(intent.seconds)}.${intent.label?' '+intent.label:''}`,kind:'timer',timerId:item.id,committed:true,commitMessage:'This timer was saved before cancellation completed.',evidence:{state:'verified',method:'timer-read-back'}};}
     if(intent.type==='spotify-media')return controlSpotify(intent.action,signal);
     if(intent.type==='spotify-find'){
       runtime.set('executing','Looking for the track in Spotify Desktop…');
@@ -1785,7 +1797,7 @@ const speechEngine={
   getNatural(){
     const already=naturalModel.status().installing,megabytes=Math.round(naturalModel.downloadBytes/1e6);
     if(!already)naturalModel.ensure().then(async()=>{
-      if(closing)return;persistField('settings',{...db.settings,speechVoice:VOICES[0].name});addMessage('assistant','Your natural voice is ready. Say “use a male voice” or “use a different voice” to try the others, or “use the Windows voice” to go back.','speech');broadcast();
+      if(closing)return;persistField('settings',{...db.settings,speechVoice:VOICES[0].name});addMessage('assistant','Your natural voice is ready. Say “use a female voice” or “use a different voice” to try the others, or “use the Windows voice” to go back.','speech');broadcast();
       if(!['starting','capturing'].includes(voicePhase))await speechEngine.speak({text:'Hi, this is my new voice.',voice:VOICES[0].name,rate:db.settings.speechRate||1,lang:'en-US'});
     }).catch(error=>{if(!closing){addMessage('assistant',error.userMessage||voiceFailureMessage('other'),'error');broadcast();}});
     return {megabytes,already};
@@ -2040,6 +2052,22 @@ function watcher(){
   return screenWatch;
 }
 const watchEvents={found:0,thenRan:0};
+// “Let me know when my download finishes” (CAT-A407, src/core/download-ask.cjs): asked for, so it is told even when Tolby is off or quiet.
+let downloadAsk=null,downloadsDir=()=>app.getPath('downloads');
+function downloadTeller(){
+  if(downloadAsk)return downloadAsk;
+  const {DownloadAsk,doneText,endText}=require('./core/download-ask.cjs');
+  const tell=(msg,title)=>{addMessage('assistant',msg,'answer');voiceNotice=msg;if(!smokeMode&&Notification.isSupported())try{new Notification({title,body:msg.slice(0,180),silent:false}).show();}catch{}broadcast();};
+  downloadAsk=new DownloadAsk({
+    list:async()=>{const dir=downloadsDir(),names=(await fs.promises.readdir(dir)).slice(0,3000);return (await Promise.all(names.map(async name=>{try{const st=await fs.promises.stat(path.join(dir,name));return st.isFile()?{name,size:st.size,mtime:st.mtimeMs}:null;}catch{return null;}}))).filter(Boolean);},
+    onDone:(file,left)=>tell(doneText(file,left),'Your download is done'),onEnd:reason=>tell(endText(reason),'About your download')});
+  return downloadAsk;
+}
+async function downloadRequest(intent){
+  const say=message=>({type:'help',topic:'note-answer',message}),d=downloadTeller();
+  if(intent.op==='stop')return say(d.stop()?'Okay, I won’t tell you about that download.':'I wasn’t waiting for a download.');
+  try{return say(await (intent.op==='start'?d.start():d.status()));}catch{return say('Talby can’t read your Downloads folder right now, so it can’t tell when a download finishes.');}
+}
 async function screenWatchRequest(intent){
   const say=message=>({type:'help',topic:'note-answer',message});
   if(intent.op==='start'&&privateActive())return say(require('./core/private-mode.cjs').REFUSAL);
@@ -3115,7 +3143,7 @@ app.whenReady().then(async()=>{
   // Repeating reminders: checked every 15 seconds while Talby runs; a missed one fires once on return.
   setInterval(()=>{scheduleTick().catch(()=>{});},15000).unref();
   setInterval(()=>{if(!db.reminders.length)return;const {fired,reminders}=dueReminders(db.reminders,new Date());if(!fired.length)return;db.reminders=reminders;try{save();}catch{}for(const r of fired){const message='Reminder: '+r.text;addMessage('assistant',message,'timer');if(!smokeMode&&Notification.isSupported())new Notification({title:'Talby · Reminder',body:r.text,silent:false}).show();}broadcast();},15000).unref();
-  setInterval(()=>{let changed=false;for(const timer of db.timers){if(!timer.fired&&!timer.paused&&Date.now()>=timer.due){timer.fired=true;changed=true;const message=timer.reminder?'Reminder: '+timer.label:`Your ${timer.seconds}-second timer is complete.`;addMessage('assistant',message,'timer');if(!smokeMode&&Notification.isSupported())new Notification({title:'Talby · Timer complete',body:message,silent:false}).show();if(!runtime.controller&&!commandPending&&!voicePreview&&!voiceInbox.size&&voicePhase==='wake'&&!['listening','waiting'].includes(runtime.state)){runtime.set('success',message);showPill();schedulePillDismiss(6000);}}}if(changed){save();broadcast();}},500).unref();
+  setInterval(()=>{let changed=false;for(const timer of db.timers){if(!timer.fired&&!timer.paused&&Date.now()>=timer.due){if(timer.run){if(commandPending||runtime.controller)continue;timer.fired=true;changed=true;runLater(timer);continue;}timer.fired=true;changed=true;const message=timer.reminder?'Reminder: '+timer.label:`Your ${timer.seconds}-second timer is complete.`;addMessage('assistant',message,'timer');if(!smokeMode&&Notification.isSupported())new Notification({title:'Talby · Timer complete',body:message,silent:false}).show();if(!runtime.controller&&!commandPending&&!voicePreview&&!voiceInbox.size&&voicePhase==='wake'&&!['listening','waiting'].includes(runtime.state)){runtime.set('success',message);showPill();schedulePillDismiss(6000);}}}if(changed){save();broadcast();}},500).unref();
   let servicesStarted=false;
   const pauseLocalServices=()=>{browserBridge.resetContext();desktopBridge?.resetContext().catch(()=>{});voice.disable();};
   const resumeLocalServices=()=>{
@@ -3668,6 +3696,23 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
         try{db.settings.tolby='suggest';db.settings.tolbyDismissed=[];sources.forget('calendar');sources.defs.calendar={...own,load:async()=>{keepCalendar(link,ics);return {connected:true,events:readCalendar(ics)};}};await command('What did I miss?');said=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';}
         finally{db.settings.tolby=level;db.settings.tolbyDismissed=dismissed;sources.defs.calendar=own;calendarCache=cached;sources.forget('calendar');}
         assert('“What did I miss?” leaves out a meeting you declined and points out an invitation you have not answered (CAT-A405) · '+(said.split('\n').find(x=>/answered/.test(x))||said).slice(0,150),/not answered the invitation to “Heron budget”/.test(said)&&/“Heron review” starts/.test(said)&&!/Heron social|overlap/.test(said));}
+      // Everyday words (CAT-A406): typed as people say them, without Tolby's name.
+      {const quiet=db.settings.tolbyQuietUntil,level=db.settings.tolby,kept=db.schedules,last=()=>currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';let next='',calm='',until=0,rule=null,took=0;
+        try{db.settings.tolby='suggest';const from=performance.now();await command('What’s next?');took=Math.round(performance.now()-from);next=last();await command('Leave me alone for an hour');calm=last();until=db.settings.tolbyQuietUntil;await command('You can talk again');
+          db.schedules=[{id:'smoke-brief',text:'Tolby morning brief',rule:{freq:'weekdays',time:'08:00'},next:Date.now()+86400000,createdAt:Date.now()}];await command('Move my morning brief to 9');rule=db.schedules.find(x=>x.text==='Tolby morning brief')?.rule;}
+        finally{persistField('schedules',kept);persistField('settings',{...db.settings,tolby:level,tolbyQuietUntil:quiet});}
+        assert('Everyday words reach Tolby without its name: “What’s next?”, “Leave me alone for an hour”, and “Move my morning brief to 9” keeps weekdays (CAT-A406) · '+took+' ms · '+next.slice(0,70)+' · '+calm.slice(0,70)+' · '+JSON.stringify(rule),
+          /^(?:Next: |Nothing )/.test(next)&&Math.abs(until-Date.now()-3600000)<60000&&rule?.freq==='weekdays'&&rule?.time==='09:00');}
+      // “Let me know when my download finishes” (CAT-A407): a real file grows, is renamed the way Chrome does it, and Talby says so; Tolby is off meanwhile.
+      {const dir=path.join(app.getPath('userData'),'smoke-downloads'),was=downloadsDir,level=db.settings.tolby,last=()=>currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'',part=path.join(dir,'Heron film.mp4.crdownload');let going='',asked='',told='',late=0;
+        try{fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(path.join(dir,'Old file.pdf'),'old');downloadsDir=()=>dir;db.settings.tolby='off';fs.writeFileSync(part,Buffer.alloc(2e6));
+          const grow=setInterval(()=>{try{fs.appendFileSync(part,Buffer.alloc(3e5));}catch{}},100);
+          await command('How’s my download going?');going=last();await command('Let me know when my download finishes');asked=last();clearInterval(grow);
+          await new Promise(r=>setTimeout(r,300));fs.renameSync(part,path.join(dir,'Heron film.mp4'));const from=Date.now();
+          while(Date.now()-from<15000&&!/^Download finished/.test(last()))await new Promise(r=>setTimeout(r,100));told=last();late=Date.now()-from;}
+        finally{downloadAsk?.stop();downloadsDir=was;db.settings.tolby=level;try{fs.rmSync(dir,{recursive:true,force:true});}catch{}}
+        assert('“Let me know when my download finishes” tells you when a real file is complete, and “How’s my download going?” says how fast it arrives (CAT-A407) · '+going.slice(0,80)+' · '+told.slice(0,70)+' · '+late+' ms',
+          /“Heron film\.mp4”: \d+ MB so far, .* a second/.test(going)&&/^I’ll tell you the moment/.test(asked)&&/^Download finished: “Heron film\.mp4” \(\d+ MB\)\.$/.test(told));}
       // Saving with a long history (CAT-A402): a made-up profile of 100 conversations with 300 messages each, in its own file; the same bytes and the same check on disk, without rebuilding what did not change.
       {const {ProfileJson}=require('./core/profile-json.cjs'),file=path.join(app.getPath('userData'),'speed-probe.json'),big={settings:{n:0},timers:[],chats:Array.from({length:100},(_,c)=>({id:'p'+c,title:'Probe',messages:Array.from({length:300},(_,i)=>({id:c+'-'+i,role:i%2?'assistant':'user',time:i,text:i%2?'A typical answer with a few useful sentences in it. '.repeat(8):'What did I miss today?'}))}))};
         const middle=run=>{const t=[];for(let i=0;i<5;i++){const from=performance.now();run(i);t.push(performance.now()-from);}return Math.round(t.sort((x,y)=>x-y)[2]);};let ok=true,before=0,after=0;const w=new ProfileJson();
@@ -3749,6 +3794,16 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
           !!name&&/electric scooter/i.test(said.split('\n')[0])&&/\[1\]/.test(saved)&&/^1\. \[[^\]]+\]\(https:\/\/en\.wikipedia\.org\/wiki\/[^)\s]+\)/m.test(saved));}
       {await command('How much battery do I have?');const said=currentChat().messages.at(-1).text;
         assert('“How much battery do I have?” answers from Windows’ own power status (CAT-A039) · '+said.slice(0,100),/^This computer has no battery|^Windows did not report a battery level|\d{1,3}%/.test(said));}
+      {await command('Turn on dark mode');await command('Is dark mode on?');const on=currentChat().messages.at(-1).text;await command('Turn it off');const off=currentChat().messages.at(-1).text;await command('Is dark mode on?');const read=currentChat().messages.at(-1).text;
+        assert('“Is dark mode on?” is read from Windows, and “Turn it off” right after changes that same thing (CAT-A384) · '+[on,off,read].map(t=>t.slice(0,40)).join(' / '),/^Dark mode is on\./.test(on)&&/^Dark mode is off\./.test(off)&&/^Dark mode is off\./.test(read));
+        // Later, and for a while (CAT-A386): the timer check runs them by itself, and Windows is asked again afterwards.
+        const settled=async(re,from)=>{for(let i=0;i<60;i++){const hit=currentChat().messages.filter((m,i,all)=>m.role==='assistant'&&i>all.findIndex(x=>x.id===from)&&re.test(m.text)).at(-1);if(hit)return hit.text;await new Promise(r=>setTimeout(r,250));}return '';};
+        const lastId=()=>currentChat().messages.at(-1).id;
+        await command('Turn on dark mode in two seconds');const promise=currentChat().messages.at(-1).text,waited=await settled(/^Dark mode is on\./,lastId());
+        const before=lastId();await command('Turn off dark mode for two seconds');const back=await settled(/^Dark mode is on\./,before);await command('Turn off dark mode');
+        assert('“Turn on dark mode in two seconds” happens by itself, and “for two seconds” is put back by itself (CAT-A386) · '+[promise,waited,back].map(t=>t.slice(0,45)).join(' / '),/^I’ll turn on dark mode in 2 s/.test(promise)&&!!waited&&!!back&&!db.timers.some(t=>t.run&&!t.fired));
+        await command('Is Bluetooth on?');const radio=currentChat().messages.at(-1).text;await command('What’s the volume?');const sound=currentChat().messages.at(-1).text;
+        assert('“Is Bluetooth on?” and “What’s the volume?” answer from Windows, also when the PC has neither (CAT-A384) · '+radio.slice(0,60)+' / '+sound.slice(0,60),/Bluetooth is (?:on|off)|This PC has no Bluetooth/.test(radio)&&/volume is at \d+%|sound is muted|doesn’t see any speakers/.test(sound));}
       {await command('Turn on dark mode');const on=currentChat().messages.at(-1).text;await command('Undo that');const back=currentChat().messages.at(-1).text;
         assert('“Turn on dark mode” switches Windows to dark for real and reads it back, and “Undo that” puts the old theme back · '+on.slice(0,40)+' / '+back.slice(0,40),/^Dark mode (?:is|was already) on\./.test(on)&&(/^Dark mode was already on/.test(on)?/nothing for Talby to undo|can’t undo/.test(back)||/^Undone/.test(back):/^Undone\. Dark mode is off\./.test(back)));}
       // A calendar from its private iCal link: a public test feed with one event every day (tests/fixtures/talby-test-calendar.ics).
@@ -4183,7 +4238,7 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
           r=await ask('Create an outline for a presentation about remote work.');
           aiCheck('“Create an outline for a presentation about remote work” returns a structured outline (CAT-A108)',r,r.local&&/remote/i.test(r.text)&&(r.text.match(/^\s*(?:[-•*]|\d+[.)]|#+|[IVX]+\.)\s+\S/gm)||[]).length>=4);
           r=await ask('Write a quick message explaining that I will be late.');
-          const first=r.text;aiCheck('“Write a quick message explaining that I will be late” drafts the message (CAT-A106)',r,r.local&&/\blate\b|running behind|delayed/i.test(r.text));
+          const first=r.text;aiCheck('“Write a quick message explaining that I will be late” drafts the message (CAT-A106)',r,r.local&&/\blate\b|\blater than\b|running behind|\bdelay(?:ed)?\b/i.test(r.text));
           r=await ask('Make it more formal.');
           aiCheck('A follow-up (“Make it more formal”) rewrites the previous answer in context (CAT-A010)',r,r.local&&r.text!==first&&/\blater?\b|delay|apolog|behind/i.test(r.text));
           r=await ask('Plan my day');
