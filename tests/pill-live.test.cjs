@@ -13,6 +13,8 @@ test('The live chip names what Talby understood so far, and nothing for AI reque
   assert.deepEqual(liveChip('next song'),{icon:'media',label:'Next track'});
   assert.deepEqual(liveChip('add buy milk to my shopping list'),{icon:'list',label:'Add “buy milk”'});
   assert.equal(liveChip('What’s 15% of 80').label,'15% of 80 is 12.');
+  // Chance is drawn once, at the end: the pill never shows a result that the answer then contradicts.
+  for(const t of ['flip a coin','roll two dice','pick a number between 1 and 10','pick one: tea, coffee'])assert.deepEqual(liveChip(t),{icon:'answer',label:'Ready when you are'},t);
   for(const t of ['write a poem about cats','open','set a timer','','x'.repeat(300)])assert.equal(liveChip(t),null,t);
   assert.equal(chipFor({type:'ai',text:'x'}),null);assert.equal(chipFor(null),null);
   assert.ok(chipFor({type:'search',query:'a very long search query about many different things'}).label.length<=36);
