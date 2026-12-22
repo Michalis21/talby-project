@@ -97,3 +97,11 @@ def test_endpoint_benchmark_has_no_cutoffs_and_ends_most_finished_commands_fast(
     result = benchmark_endpointing.run(Path(__file__).parent / "fixtures" / "endpoint-phrases.json")
     assert result["cutoffs"] == []
     assert result["fast"] >= result["done"] - 2
+
+
+def test_the_app_can_end_the_wait_only_for_fresh_words_that_promise_nothing_more():
+    assert pause_for(1.4, "search youtube and open the news", 2.0, 2.0, enough=.9) == .9
+    assert pause_for(1.4, "search youtube and open the news", 1.0, 2.0, enough=.9) == 1.4, "more was said since"
+    assert pause_for(1.4, "search youtube and", 2.0, 2.0, enough=.9) > 1.4
+    assert pause_for(1.4, "do the thing", 2.0, 2.0, enough=.1) == FAST
+    assert pause_for(3, "do the thing", 2.0, 2.0, adaptive=False, enough=.6) == 3

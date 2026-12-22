@@ -75,6 +75,7 @@ async function run(ctx){
       // Where the time went: live words while speaking (negative means before the last word), the pause that ends a request, the decode.
       const heardAt=type=>events.slice(from).find(e=>e.type===type)?.at,live=heardAt('partial'),ended=heardAt('processing');
       if(live)record.liveWordsMs=live-played.endedAt;if(ended){record.endpointMs=ended-played.endedAt;if(result)record.decodeMs=result.at-ended;}
+      const early=ctx.snapshot?.().voice?.early;if(early&&result&&early.id===result.id)record.startedEarlyMs=early.at-played.endedAt;
       record.exact=!!result&&words(ownName(result.text))===words(step.say);
       if(result?.type!=='transcript')throw new Error('Talby did not take the words as a request ('+(result?.type||'nothing heard')+')');
       if(step.quiet){await wait(2500);record.answerMs=null;record.answerAt=Date.now()-startedAt;record.reply='(left alone)';record.passed=!!step.check(ctx,'')&&!!record.heard;record.endAt=record.answerAt;continue;}

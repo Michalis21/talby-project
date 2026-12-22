@@ -27,6 +27,9 @@ function parseSystemCommand(s){
   s=s.replace(/(^|\s)(?:my|the|this|our)(?=\s)/g,'$1').replace(/\s+/g,' ').trim();
   s=s.replace(/^(?:can you|could you|would you|please)\s+/,'');
   s=s.replace(/\bscreen brightness\b/,'brightness');
+  // “Turn the volume down to 30%” names the level it should end at; “down 10 percent” is a step.
+  s=s.replace(/^(?:turn|bring|lower|raise|drop|crank|put|push|reduce|increase|decrease|take)(?: (?:up|down))? (?:the |my )?(volume|sound|brightness|it)(?: (?:up|down))? to (?=\d{1,3} ?(?:%|percent)?$)/,(m,a)=>(a==='it'?'volume':a)+' ')
+    .replace(/^(turn (?:it|(?:the )?(?:volume|sound|music|brightness)) (?:up|down)|turn (?:up|down) (?:the )?(?:volume|sound|music|brightness)) (?=\d{1,2} ?(?:%|percent)$)/,'$1 by ');
   // Everyday amounts become numbers: "max volume" = "volume 100", "turn it down a bit" = "... by 5".
   s=s.replace(/^(?:put |set |turn |crank )?(volume|sound|brightness|it)(?: all (?:the )?way up| (?:up )?to (?:max(?:imum)?|full|(?:the )?top|100))$|^(?:max(?:imum)?|full) (volume|sound|brightness)$|^(?:turn|crank) up (volume|sound|brightness) all (?:the )?way$/,(m,a,b,c)=>((a||b||c)==='it'?'volume':(a||b||c))+' 100')
     .replace(/^(?:put |set |turn )?(volume|sound|brightness)(?: all (?:the )?way down| (?:down )?to (?:min(?:imum)?|(?:the )?lowest|(?:the )?bottom))$|^(?:min(?:imum)?|lowest) (volume|sound|brightness)$/,(m,a,b)=>(a||b)+' 0')

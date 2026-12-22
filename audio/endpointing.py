@@ -17,7 +17,9 @@ change what is executed, only when listening stops.
 """
 import re
 
-FAST = 0.6          # pause after a complete command
+# Pause after a complete command. 0.6 cut "Set a timer for twenty minutes. No, never mind." in half in the
+# real app (22 Dec 2026). The words are ready before the pause ends, so this is also the whole wait.
+FAST = 0.9
 SLOW = 2.2          # pause after words that promise more
 COVER_SLACK = 0.25  # the preview may end this much before the last voiced audio
 
@@ -94,12 +96,13 @@ def classify(text):
     return "open"
 
 
-def pause_for(base, text, covered_until, voice_until, adaptive=True):
+def pause_for(base, text, covered_until, voice_until, adaptive=True, enough=None):
     """Seconds of quiet that end this capture.
 
     base: the configured pause. text: the latest preview words. covered_until and
     voice_until are positions in the captured audio (seconds): the end of the
-    audio the preview decoded and the end of the last voiced block.
+    audio the preview decoded and the end of the last voiced block. enough: the
+    pause the app asked for after understanding these exact words as a whole request.
     """
     if not adaptive:
         return base
@@ -109,4 +112,6 @@ def pause_for(base, text, covered_until, voice_until, adaptive=True):
     fresh = covered_until is not None and voice_until is not None and covered_until + COVER_SLACK >= voice_until
     if kind == "complete" and fresh:
         return min(base, FAST)
+    if fresh and enough is not None:
+        return min(base, max(FAST, enough))
     return base

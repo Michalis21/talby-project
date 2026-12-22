@@ -6,6 +6,10 @@ Measured on windows-latest (4 vCPU, faster-whisper-small, 48 clips, 22 Dec 2026)
 full window, 0.67 s with a 4 s margin, the same word errors and nothing invented on silence.
 A 1 s margin made the model repeat itself, so the margin stays well clear of that, and any result that
 looks repeated, uncertain or missing is decoded again with the full window before anyone sees it.
+
+Every spoken request also asks for word times (to tell the speaker from a television). faster-whisper then
+goes back to the end of the last word and listens a second time to the bit of silence after it, at the full
+price. When only that bit is left, the second listen is skipped.
 """
 from collections import Counter
 import re
@@ -14,15 +18,17 @@ MARGIN = 4.0
 FULL = 30.0
 FRAMES_PER_SECOND = 100
 SAMPLE_RATE = 16000
+TAIL = 0.45  # seconds after the last word: 0.25 s of padding from the speech detector, plus alignment slack
 
 
-def window_seconds(samples, language, word_timestamps=False):
-    """The shorter window for this recording, or None for the full one.
+class _Heard(Exception):
+    """Raised inside a decode when everything that was said has been heard."""
 
-    Only what was measured is shortened: English, without word timing.
-    """
+
+def window_seconds(samples, language):
+    """The shorter window for this recording, or None for the full one. Only English was measured."""
     seconds = samples / SAMPLE_RATE + MARGIN
-    return seconds if language == "en" and not word_timestamps and seconds < FULL - 5 else None
+    return seconds if language == "en" and seconds < FULL - 5 else None
 
 
 def suspicious(segments, speech_seconds):
@@ -42,26 +48,41 @@ def quick_whisper(base):
     """A WhisperModel that uses the short window where it is proven, and the full one everywhere else."""
     class QuickWhisper(base):
         _window = None
+        _last_word = None  # end of the last aligned word, in the audio the speech detector kept
+        _content = None    # how much audio that is
 
         def encode(self, features):
             if self._window:
+                if self._last_word is not None and self._content is not None and self._content - self._last_word <= TAIL:
+                    raise _Heard
                 frames = 2 * int(self._window * FRAMES_PER_SECOND / 2)
                 if features.shape[-1] > frames:
                     features = features[..., :frames]
             return super().encode(features)
 
+        def add_word_timestamps(self, segments, *args, **options):
+            result = super().add_word_timestamps(segments, *args, **options)
+            ends = [w["end"] for group in segments for s in group for w in s.get("words") or []]
+            self._last_word = max(ends, default=None)
+            return result
+
         def transcribe(self, audio, language=None, word_timestamps=False, **options):
-            window = window_seconds(len(audio), language, word_timestamps) if hasattr(audio, "__len__") and not isinstance(audio, (str, bytes)) else None
+            window = window_seconds(len(audio), language) if hasattr(audio, "__len__") and not isinstance(audio, (str, bytes)) else None
             if window:
-                self._window = window
+                self._window, self._last_word, self._content = window, None, None
+                segments = []
                 try:
                     # Segments are produced lazily, so they are read here, while the window is set.
-                    segments, info = super().transcribe(audio, language=language, word_timestamps=word_timestamps, **options)
-                    segments = list(segments)
+                    found, info = super().transcribe(audio, language=language, word_timestamps=word_timestamps, **options)
+                    heard = getattr(info, "duration_after_vad", None)
+                    self._content = heard = heard if heard is not None else len(audio) / SAMPLE_RATE
+                    for segment in found:
+                        segments.append(segment)
+                except _Heard:
+                    pass
                 finally:
                     self._window = None
-                heard = getattr(info, "duration_after_vad", None)
-                if not suspicious(segments, heard if heard is not None else len(audio) / SAMPLE_RATE):
+                if not suspicious(segments, heard):
                     return iter(segments), info
             return super().transcribe(audio, language=language, word_timestamps=word_timestamps, **options)
     return QuickWhisper

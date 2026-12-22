@@ -10,6 +10,9 @@ on:
       - '.github/workflows/proof-reel.yml'
       - 'src/dev/proof-reel.cjs'
       - 'scripts/proof-reel.cjs'
+      - 'audio/worker.py'
+      - 'audio/early_final.py'
+      - 'audio/window.py'
   workflow_dispatch:
 
 concurrency:
@@ -61,6 +64,11 @@ jobs:
         continue-on-error: true
         shell: pwsh
         run: Set-DisplayResolution -Width 1600 -Height 900 -Force
+      - name: Skip Edge's welcome tour, which covers the first page it opens on a new machine
+        shell: pwsh
+        run: |
+          New-Item -Path HKLM:\SOFTWARE\Policies\Microsoft\Edge -Force | Out-Null
+          Set-ItemProperty -Path HKLM:\SOFTWARE\Policies\Microsoft\Edge -Name HideFirstRunExperience -Type DWord -Value 1
       - name: Record
         continue-on-error: true
         env:

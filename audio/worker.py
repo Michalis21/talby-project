@@ -16,8 +16,9 @@ from uuid import uuid4
 from dataclasses import replace
 from contextlib import contextmanager, ExitStack
 from denoise import NoiseSuppressor, suppression_enabled
+from early_final import EarlyFinal, has_speech
 from preview import LivePreview, mode_enabled
-from endpointing import pause_for
+from endpointing import FAST, pause_for
 from activation import WakeDetector, SpeechGate, CommandEndpoint, WakeProbe, wake_word_end, wake_boundary_complete, has_wake_name
 from pcm import PCMResampler
 from transcription import recognize_pcm, hint_text
@@ -323,6 +324,8 @@ def main():
             emit("partial", id=f"{session_id}:{stamp}", text=text, stable_chars=stable_chars)
         last_voice_position = 0
         # Adaptive endpointing state (see endpointing.py).
+        understood = (None, "", None)  # generation, the words, and the pause that is enough after them
+        early_voice = None  # the speech the early final decode was made for
         endpoint_generation, voice_until, last_seen_voice, capture_pause = None, None, 0, args.endpoint_seconds
         # The pill's "about to act" ring: one event when a pause starts, one if speech resumes. Display only.
         pause_ring = {"voice": None, "waiting": False}
@@ -358,7 +361,7 @@ def main():
                     if isinstance(packet, dict) and packet.get("type") == "forget-replays":
                         replays.clear()
                         continue
-                    if isinstance(packet, dict) and packet.get("type") in ("quit", "capture", "followup", "stop", "cancel", "resume", "pause", "hotwords", "hold"):
+                    if isinstance(packet, dict) and packet.get("type") in ("quit", "capture", "followup", "stop", "cancel", "resume", "pause", "hotwords", "hold", "ready"):
                         controls.put(packet)
                 except (ValueError, TypeError):
                     pass
@@ -378,11 +381,34 @@ def main():
         # How long the last full decode took. A pause probe holds the model, and the final
         # decode waits for it, so probes run only where a decode is quick (about a second).
         decode_speed = {"last": None}
+        def timed_recognize(*request):
+            begun = time.perf_counter()
+            result = recognize(*request)
+            decode_speed["last"] = time.perf_counter() - begun
+            return result
+        early_final = EarlyFinal(timed_recognize, lambda rest: has_speech(rest, max(.0006, gate.noise_floor * 1.2)))
+        def final_request():
+            """Everything the final decode needs, from the audio captured so far."""
+            audio = np.frombuffer(b"".join(capture), dtype=np.int16).astype(np.float32)/32768
+            # Keep all captured PCM in memory for recovery.
+            # Only the alignment-verified wake/pre-roll ends
+            # before this region. Every subsequent sample,
+            # including pauses/quiet words, reaches final ASR.
+            language_offset = max(0, command_boundary - 640 - (pcm_position - len(audio)))
+            language_audio = audio[language_offset:] if capture_origin == "wake" else None
+            command_offset=max(0,verified_wake_boundary-(pcm_position-len(audio)))
+            command_audio=audio[command_offset:] if capture_origin=='wake' else None
+            foreground_floor=command_endpoint.gate.foreground_floor if command_endpoint is not None else gate.foreground_floor
+            return audio, capture_origin == "wake", language_audio, command_audio, foreground_floor
+        def heard_early(stamp, covered):
+            def then(result):
+                live_preview.busy = False
+                if result is not None and result.status == "ready":
+                    live_preview.accept(result.text, stamp, publish_preview, covered)
+            return then
         def transcribe(audio, stamp, wake_capture, limited, language_audio=None,command_audio=None,foreground_floor=0):
             try:
-                begun = time.perf_counter()
-                result = recognize(audio, wake_capture, language_audio,command_audio,foreground_floor)
-                decode_speed["last"] = time.perf_counter() - begun
+                result = early_final.take(stamp, audio) or timed_recognize(audio, wake_capture, language_audio,command_audio,foreground_floor)
                 if limited and result.text:
                     result = replace(result, status="unclear")
                 results.put((stamp, result, None))
@@ -574,6 +600,12 @@ def main():
                     if kind == "hotwords":
                         words = control.get("words")
                         hints["text"] = hint_text(words) if isinstance(words, list) else None
+                        continue
+                    if kind == "ready":
+                        # The app understood the settled words as a whole request (request-ready.cjs).
+                        seconds = control.get("pause")
+                        if control.get("id") == f"{session_id}:{generation}" and isinstance(seconds, (int, float)) and FAST <= seconds <= 3 and control.get("text") == live_preview.last_text[0]:
+                            understood = (generation, live_preview.heard[0], float(seconds))
                         continue
                     if kind in ("capture", "followup"):
                         pending_background=None
@@ -822,10 +854,15 @@ def main():
                         # Right after the speaker pauses, decode at once so the pause decision has fresh words.
                         _, covered = live_preview.heard
                         paused = now - last_voice >= 0.2 and voice_until is not None and (covered is None or covered + 0.25 < voice_until)
-                        quick = decode_speed["last"] is not None and decode_speed["last"] <= 1.2
+                        quick = decode_speed["last"] <= 1.2 if decode_speed["last"] is not None else live_preview.enabled
                         # Silence holds no new words, so nothing is decoded then: the model stays free for the final decode.
                         speaking = now - last_voice < 0.2
-                        if (speaking or paused) and live_preview.due(captured_seconds, generation, force=paused, probe=args.live_preview != "off" and quick):
+                        if not speaking and quick and args.live_preview != "off" and last_seen_voice >= 1600 and early_voice != (generation, last_seen_voice) and not live_preview.busy:
+                            # The person went quiet: decode for real now, so the words are ready when the pause ends.
+                            early_voice = (generation, last_seen_voice)
+                            live_preview.busy, live_preview.last_at = True, time.monotonic()
+                            early_final.start(generation, *final_request(), then=heard_early(generation, captured_seconds))
+                        elif (speaking or paused) and live_preview.due(captured_seconds, generation, force=paused, probe=args.live_preview != "off" and quick):
                             preview_audio = np.frombuffer(b"".join(capture[-int(12/.08)-2:]), dtype=np.int16).astype(np.float32)/32768
                             live_preview.start(preview_engine, preview_audio, model_lock, generation, publish_preview, args.language, capture_origin == "wake", covered=captured_seconds)
                     if command_endpoint is not None:
@@ -841,10 +878,11 @@ def main():
                         if heard_voiced != last_seen_voice:
                             last_seen_voice, voice_until = heard_voiced, sum(len(x) for x in capture)/32000
                         heard_text, covered = live_preview.heard
+                        enough = understood[2] if understood[:2] == (generation, heard_text) else None
                         if command_endpoint is not None:
-                            command_endpoint.endpoint_seconds = pause_for(args.endpoint_seconds, heard_text, covered, voice_until)
+                            command_endpoint.endpoint_seconds = pause_for(args.endpoint_seconds, heard_text, covered, voice_until, enough=enough)
                         else:
-                            capture_pause = pause_for(capture_endpoint, heard_text, covered, voice_until, adaptive=capture_endpoint == args.endpoint_seconds)
+                            capture_pause = pause_for(capture_endpoint, heard_text, covered, voice_until, adaptive=capture_endpoint == args.endpoint_seconds, enough=enough)
                     else:
                         capture_pause = capture_endpoint
                     duration_limit = now-started >= args.max_capture_seconds
@@ -874,18 +912,9 @@ def main():
                             recover_empty = capture_origin == "wake" and not finish_requested
                             emit("processing", id=f"{session_id}:{generation}", audio_seconds=round(sum(len(x) for x in capture)/32000, 3), duration_limit=duration_limit)
                             replays.append((f"{session_id}:{generation}", b"".join(capture)[-30 * 32000:]))
-                            audio = np.frombuffer(b"".join(capture), dtype=np.int16).astype(np.float32)/32768
                             try:
-                                # Keep all captured PCM in memory for recovery.
-                                # Only the alignment-verified wake/pre-roll ends
-                                # before this region. Every subsequent sample,
-                                # including pauses/quiet words, reaches final ASR.
-                                language_offset = max(0, command_boundary - 640 - (pcm_position - len(audio)))
-                                language_audio = audio[language_offset:] if capture_origin == "wake" else None
-                                command_offset=max(0,verified_wake_boundary-(pcm_position-len(audio)))
-                                command_audio=audio[command_offset:] if capture_origin=='wake' else None
-                                foreground_floor=command_endpoint.gate.foreground_floor if command_endpoint is not None else gate.foreground_floor
-                                inference.put_nowait((audio, generation, capture_origin == "wake", duration_limit, language_audio,command_audio,foreground_floor))
+                                audio, from_wake, language_audio, command_audio, foreground_floor = final_request()
+                                inference.put_nowait((audio, generation, from_wake, duration_limit, language_audio,command_audio,foreground_floor))
                             except queue.Full:
                                 mode = "wake"
                                 emit("capture-error", id=f"{session_id}:{generation}", code="busy", message="Speech recognition is still finishing an earlier recording. Please try again in a moment.")

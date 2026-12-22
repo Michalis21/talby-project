@@ -154,20 +154,24 @@ class LivePreview:
                 if engine is None:
                     return
                 text = self.decode(engine, audio, lock, language, wake_capture)
-                if text and generation == self.generation:
-                    # Same words over more audio still tell endpointing the speaker said nothing new.
-                    self.heard = (text, covered)
-                    # Words two decodes agree on stay put; only the tail may still change.
-                    stable, tentative = self.stabilizer.update(text, windowed=len(audio) > MAX_AUDIO * 16000)
-                    shown = clean_preview(" ".join(part for part in (stable, tentative) if part))
-                    # The same words heard twice are news too: they are now settled.
-                    news = (shown, _stable_chars(shown, stable))
-                    if shown and news != self.last_text:
-                        self.last_text = news
-                        publish(shown, generation, stable_chars=news[1])
+                self.accept(text, generation, publish, covered, windowed=len(audio) > MAX_AUDIO * 16000)
             finally:
                 self.busy = False
 
         thread = threading.Thread(target=work, daemon=True)
         thread.start()
         return thread
+
+    def accept(self, text, generation, publish, covered=None, windowed=False):
+        """New words, from a preview or from the early final decode at a pause."""
+        if text and generation == self.generation:
+            # Same words over more audio still tell endpointing the speaker said nothing new.
+            self.heard = (text, covered)
+            # Words two decodes agree on stay put; only the tail may still change.
+            stable, tentative = self.stabilizer.update(text, windowed=windowed)
+            shown = clean_preview(" ".join(part for part in (stable, tentative) if part))
+            # The same words heard twice are news too: they are now settled.
+            news = (shown, _stable_chars(shown, stable))
+            if shown and news != self.last_text:
+                self.last_text = news
+                publish(shown, generation, stable_chars=news[1])
