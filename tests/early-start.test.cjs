@@ -35,9 +35,17 @@ function rig(over={}){
 }
 test('only settled words count, a word cut in half is not a word, and one sentence starts one thing',async()=>{
   const {e,opened}=rig(),text='Search YouTube for cats and open';
-  assert.equal(e.hear({id:'a',text,stable:0}),null);assert.equal(e.hear({id:'a',text,stable:16}),null,'“fo” is not a settled word');
+  assert.equal(e.hear({id:'a',text,stable:0}),null);assert.equal(e.hear({id:'a',text,stable:10}),null,'“YouT” is not a settled word');
   assert.ok(e.hear({id:'a',text,stable:18}));assert.equal(e.hear({id:'a',text:text+' it',stable:text.length}),null);
   await flush();assert.deepEqual(opened,['https://www.youtube.com/']);
+});
+test('a settled site name is enough once the next word is heard; the name itself is never guessed',()=>{
+  const start=(text,stable)=>rig().e.hear({id:'a',text,stable})?.site||null;
+  assert.equal(start('Search YouTube and op',14),'youtube');assert.equal(start('Open YouTube and play lo',12),'youtube');
+  assert.equal(start('Search YouTube and op',9),null,'the name is not settled');assert.equal(start('Search YouTube',14),null,'nothing follows yet');
+  assert.equal(start('Search YouTube Music for',14),null);assert.equal(start('Open YouTube Music and play',12),null);
+  assert.equal(rig().e.hear({id:'a',text:'Open Notepad and set a',stable:12}),null,'an app waits for settled words');
+  assert.equal(start('Search YouTube and actually no',14),null);
 });
 test('the finished sentence moves the same tab instead of opening a second one, and the head start is counted',async()=>{
   const {e,opened,moved,tick}=rig();e.hear({id:'a',text:'Search YouTube and open Mr',stable:18});tick(2400);e.finish();e.serve('a');

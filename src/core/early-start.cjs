@@ -47,10 +47,18 @@ function plan(heard,{paused=false,interpret,websites={},apps=[]}={}){
   if(m)return read('open '+m[1].trim());
   return null;
 }
+// A site may open one decode sooner: its name must be settled, the word after it only heard. A wrong next word changes nothing.
+const tidy=text=>fold(text).replace(/[.,!]+(?= |$)/g,'');
+const NAMED=rx(LEAD+'(?:search|look on|look in|go on) (?:on |in )?'+SITE+'(?= )'),OPENED=rx(LEAD+'(?:open|go to|pull up|bring up) (?:the |my )?([a-z0-9+. ]{2,30}?)(?='+NEXT+')');
+function sooner(text,settled,env){
+  const s=tidy(text),known=tidy(settled);if(!s||!known||!s.startsWith(known))return null;
+  const st=plan(text,env);if(st?.kind!=='site')return null;
+  const m=NAMED.exec(s)||OPENED.exec(s);return m&&known.length>=m[0].length&&(s.length===m[0].length||s[m[0].length]===' ')?st:null;
+}
 // The person paused and the site is already open: where does the whole sentence want to go? Same site only, and only a page to look at.
 function destination(text,site,{interpret}){
   const original=String(text||'').replace(/\s+/g,' ').trim(),s=fold(original).replace(/[.,!]+(?= |$)/g,'');if(!s||s.length>200||HOLD.test(s))return null;
-  try{const a=interpret(original);if(a?.type!=='search'||a.browser||a.fromClipboard||a.fromScreen||(a.site||'google')!==site||typeof a.query!=='string'||!a.query.trim())return null;
+  try{const a=interpret(original);if(a?.type!=='search'||a.browser||a.fromClipboard||a.fromScreen||(a.site||'google')!==site||typeof a.query!=='string'||!a.query.trim()||/^(?:and|then) /i.test(a.query))return null;
     return {action:a,url:a.lucky?luckyURL(a.query,a.site):siteSearchURL(site,a.query)};}catch{return null;}
 }
 const label=st=>st.kind==='app'?st.name||st.app:st.kind==='search'?`${SITES[st.site]?.name||'Google'} results for “${st.query}”`:SITES[st.site]?.name||String(st.site).replace(/(^|\s)\p{Ll}/gu,c=>c.toUpperCase());
@@ -84,18 +92,19 @@ class EarlyStart{
     if(this.record||text.startsWith('…'))return null;
     // Settled words only. A word cut in half by the count is not a word yet.
     let settled=text.slice(0,Math.max(0,stable));if(stable<text.length&&!/\s/.test(text[stable]||' '))settled=settled.replace(/\S*$/,'');
-    const st=plan(settled,this)||(this.paused?plan(text,{...this,paused:true}):null);
+    const st=plan(settled,this)||sooner(text,settled,this)||(this.paused?plan(text,{...this,paused:true}):null);
     if(!st||!this.allowed(st))return null;
     const record={...st,id,at:this.now(),used:false,failed:false};this.record=record;
     record.ready=Promise.resolve().then(()=>this.open(record)).then(()=>true,()=>{record.failed=true;return false;});
-    this.last={kind:record.kind,label:label(record),at:record.at,id};
+    // Milliseconds after it began: when the page was handed over, when the tab was found and moved, how it ended. No words.
+    record.trace={};this.last={kind:record.kind,label:label(record),at:record.at,id,trace:record.trace};record.ready.then(()=>{record.trace.opened=this.now()-record.at;});
     return record;
   }
   // At the pause the open page already moves on to the results, so the finished sentence finds it there. Once per sentence.
   refine(text){
     const r=this.record;if(!this.paused||r.refining||r.failed||r.used||r.kind!=='site')return;
     const to=destination(text,r.site,this);if(!to||sameUrl(to.url,r.url)||!this.allowed({...r,action:to.action}))return;
-    r.refining=r.ready.then(()=>!r.failed&&this.record===r&&this.retarget(to.url,r)).then(ok=>{if(ok===true){r.url=to.url;if(!to.action.lucky){r.kind='search';r.query=to.action.query;}}return ok===true;},()=>false);
+    r.refining=r.ready.then(()=>!r.failed&&this.record===r&&this.retarget(to.url,r)).then(ok=>{if(ok===true){r.url=to.url;r.trace.pauseMoved=this.now()-r.at;if(!to.action.lucky){r.kind='search';r.query=to.action.query;}}return ok===true;},()=>false);
   }
   // Speech is over: from here on nothing starts early, and the head start is known.
   finish(){if(this.record&&!this.record.ended)this.record.ended=this.now();this.paused=false;}
@@ -104,7 +113,7 @@ class EarlyStart{
   // The finished sentence is about to open url. Returns {done:true,how} when the early page serves it, or {done:false}.
   async claimUrl(url){
     const r=this.current();if(!r||r.kind==='app')return {done:false};
-    const seconds=this.lead(r);r.hurryAt=this.now(); // from here someone is waiting: the search for the tab gives up soon
+    const seconds=this.lead(r);r.hurryAt=this.now();r.trace.claimed=seconds; // from here someone is waiting: the search for the tab gives up soon
     await r.ready;if(r.failed)return {done:false};
     if(r.refining&&!await r.refining)return {done:false};
     if(!r.used&&sameUrl(r.url,url)){r.used=true;return {done:true,how:'same',seconds,label:label(r)};}
