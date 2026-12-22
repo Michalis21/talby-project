@@ -266,25 +266,34 @@ async function behaviourChecks(browser) {
 async function lighthouseChecks() {
   const { default: lighthouse } = await import('lighthouse');
   const chromeLauncher = await import('chrome-launcher');
-  const chrome = await chromeLauncher.launch({ chromePath: process.env.TALBY_CHROME || undefined, chromeFlags: ['--headless=new', '--no-sandbox'] });
   const min = { performance: 0.9, accessibility: 1, 'best-practices': 0.95, seo: process.env.INDEXABLE === '1' ? 1 : 0.6 };
   const scores = {};
-  try {
-    for (const p of ['/', '/download/', '/privacy/']) {
-      // A headless run now and then returns no paint metrics (NO_FCP); measure such a page once more
-      // before judging it, and report a missing metric as a failed check instead of crashing.
-      const measured = (run) => Number.isFinite(run?.lhr?.audits?.['largest-contentful-paint']?.numericValue) && Number.isFinite(run?.lhr?.audits?.['cumulative-layout-shift']?.numericValue);
-      let r = await lighthouse(BASE + p, { port: chrome.port, output: 'json', logLevel: 'error', onlyCategories: Object.keys(min) });
-      if (!measured(r)) r = await lighthouse(BASE + p, { port: chrome.port, output: 'json', logLevel: 'error', onlyCategories: Object.keys(min) });
-      if (!measured(r)) { check(false, `Lighthouse ${p} measured the page`, r?.lhr?.runtimeError?.message || ['largest-contentful-paint', 'cumulative-layout-shift'].map((id) => `${id}: ${r?.lhr?.audits?.[id]?.errorMessage || r?.lhr?.audits?.[id]?.scoreDisplayMode || 'missing'}`).join(', ')); continue; }
-      const c = r.lhr.categories;
-      scores[p] = Object.fromEntries(Object.keys(min).map((k) => [k, Math.round(c[k].score * 100)]));
-      scores[p].lcp = Math.round(r.lhr.audits['largest-contentful-paint'].numericValue);
-      scores[p].cls = +r.lhr.audits['cumulative-layout-shift'].numericValue.toFixed(3);
-      for (const [k, v] of Object.entries(min)) check(c[k].score >= v, `Lighthouse ${p} ${k} ${Math.round(c[k].score * 100)} (needs ${v * 100})`, JSON.stringify(scores[p]));
-      check(scores[p].lcp <= 2500 && scores[p].cls <= 0.1, `Lighthouse ${p} Core Web Vitals: LCP ${scores[p].lcp} ms, CLS ${scores[p].cls}`);
+  // Every run gets a Chrome of its own: one that failed to record a page load (NO_NAVSTART, NO_FCP) tends to fail again.
+  const run = async (p) => {
+    const chrome = await chromeLauncher.launch({ chromePath: process.env.TALBY_CHROME || undefined, chromeFlags: ['--headless=new', '--no-sandbox'] });
+    try { return await lighthouse(BASE + p, { port: chrome.port, output: 'json', logLevel: 'error', onlyCategories: Object.keys(min) }); }
+    finally { await chrome.kill(); }
+  };
+  const measured = (r) => Number.isFinite(r?.lhr?.audits?.['largest-contentful-paint']?.numericValue) && Number.isFinite(r?.lhr?.audits?.['cumulative-layout-shift']?.numericValue);
+  const speed = (r) => r.lhr.categories.performance.score;
+  for (const p of ['/', '/download/', '/privacy/']) {
+    let r = await run(p);
+    for (let i = 0; i < 2 && !measured(r); i++) r = await run(p);
+    if (!measured(r)) { check(false, `Lighthouse ${p} measured the page`, r?.lhr?.runtimeError?.message || ['largest-contentful-paint', 'cumulative-layout-shift'].map((id) => `${id}: ${r?.lhr?.audits?.[id]?.errorMessage || r?.lhr?.audits?.[id]?.scoreDisplayMode || 'missing'}`).join(', ')); continue; }
+    // The speed score moves with how busy the machine is. A page below the bar is judged on the middle of three runs, as
+    // Lighthouse advises; the bar itself stays, so a page that is really slow still fails.
+    if (speed(r) < min.performance) {
+      const runs = [r, await run(p), await run(p)].filter(measured).sort((x, y) => speed(x) - speed(y));
+      console.log(`Lighthouse ${p} speed, three runs: ${runs.map((x) => Math.round(speed(x) * 100)).join(', ')}`);
+      r = runs[Math.floor((runs.length - 1) / 2)];
     }
-  } finally { await chrome.kill(); }
+    const c = r.lhr.categories;
+    scores[p] = Object.fromEntries(Object.keys(min).map((k) => [k, Math.round(c[k].score * 100)]));
+    scores[p].lcp = Math.round(r.lhr.audits['largest-contentful-paint'].numericValue);
+    scores[p].cls = +r.lhr.audits['cumulative-layout-shift'].numericValue.toFixed(3);
+    for (const [k, v] of Object.entries(min)) check(c[k].score >= v, `Lighthouse ${p} ${k} ${Math.round(c[k].score * 100)} (needs ${v * 100})`, JSON.stringify(scores[p]));
+    check(scores[p].lcp <= 2500 && scores[p].cls <= 0.1, `Lighthouse ${p} Core Web Vitals: LCP ${scores[p].lcp} ms, CLS ${scores[p].cls}`);
+  }
   return scores;
 }
 
