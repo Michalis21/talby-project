@@ -60,7 +60,7 @@ function spanOf(lines,intent,point){
   return {order:true};
 }
 const refuse=message=>Object.assign(new Error(message),{notStarted:true});
-// deps: type(text) and erase(times) act on the app in front; bridge (foregroundWindow, selectBetween), read(window)->{width,height,lines}, point (screen pixels), blocked(window)
+// deps: type(text) and erase({forward,back}) act on the app in front; bridge (foregroundWindow, selectBetween), read(window)->{width,height,lines}, point (screen pixels), blocked(window)
 async function selectWords(intent,{bridge,read,type,erase,point,blocked,talbyPid,label=app=>app,signal}){
   const window=await bridge.foregroundWindow({signal}),b=window.bounds,app=label(window.app)||'the app in front';
   if(window.pid===talbyPid)throw refuse('Click into the text you mean first, then say it by voice.');
@@ -74,8 +74,8 @@ async function selectWords(intent,{bridge,read,type,erase,point,blocked,talbyPid
   if(span.order)throw refuse(`“${intent.until}” comes before “${intent.name}” here. Say them the other way round.`);
   if(intent.edit&&span.count>1)throw refuse(`“${intent.name}” appears ${span.count} times here, so I changed nothing. Point at the one you mean and say “${intent.edit==='delete'?'delete this word':`change this word to ${intent.put}`}”.`);
   const {first,last}=span,at=(x,y)=>({x:Math.round(b.x+x*sx),y:Math.round(b.y+y*sy)});
-  const from=at(first.x+1,first.y+first.height/2),to=at(last.x+last.width-1,last.y+last.height/2);
-  const done=await bridge.selectBetween({...from,toX:to.x,toY:to.y,handle:window.handle},{talbyPid,signal});
+  const from=at(first.x-1,first.y+first.height/2),to=at(last.x+last.width-1,last.y+last.height/2);
+  const done=await bridge.selectBetween({...from,toX:to.x,toY:to.y,handle:window.handle,...(!intent.unit||intent.unit==='word'?{trim:true}:{})},{talbyPid,signal});
   if(done.selected==='')throw new Error(`I clicked in ${app}, but it didn’t select the text. Some apps don’t allow it.`);
   const got=typeof done.selected==='string'?done.selected.replace(/\s+/g,' ').trim():null,words=got??span.text??'';
   // The app's own answer counts only if it is the text that was meant: the same first and last words.
@@ -87,8 +87,9 @@ async function selectWords(intent,{bridge,read,type,erase,point,blocked,talbyPid
     if(done.editable!==true||!got||fold(got)!==fold(span.text)||letter(done.before)||letter(done.after))throw new Error(`I selected the text in ${app}, but couldn’t confirm it’s exactly “${span.text.slice(0,60)}”, so I changed nothing. If it looks right, say “type” and the new words.`);
     signal?.throwIfAborted();
     if(intent.edit==='delete'){
-      // One of the two spaces around a deleted word goes with it.
-      await erase(done.after===' '&&(!done.before||/\s/.test(done.before))?2:1);
+      // One of the spaces around deleted words goes with them: the one before, or at the start of a line the one after.
+      const lineStart=!done.before||/[\r\n]/.test(done.before),before=/^[ \t]$/.test(done.before||'')&&!letter(done.after);
+      await erase({back:before?1:0,forward:lineStart&&done.after===' '?2:1});
       return {message:`Deleted “${short}” in ${app}. Say “undo that” to bring it back.`,kind:'window',evidence:{state:'handoff',method:'send-input'}};
     }
     const put=dressed(intent.put,done.selected);await type(put);

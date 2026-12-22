@@ -518,6 +518,23 @@ internal static class TalbyDesktopHost {
         }catch(Failure){throw;}catch{}
     }
     static void LeftClick(){mouse_event(0x0002,0,0,0,UIntPtr.Zero);mouse_event(0x0004,0,0,0,UIntPtr.Zero);}
+    static string Beside(TextPatternRange range,bool start){
+        var one=range.Clone();var side=start?TextPatternRangeEndpoint.Start:TextPatternRangeEndpoint.End;var other=start?TextPatternRangeEndpoint.End:TextPatternRangeEndpoint.Start;
+        one.MoveEndpointByRange(other,range,side);return one.MoveEndpointByUnit(side,TextUnit.Character,start?-1:1)==0?"":one.GetText(2);
+    }
+    static bool InWord(string text){return text.Length>0&&Char.IsLetterOrDigit(text[0]);}
+    static bool WholeWords(TextPatternRange range,bool trim){
+        bool moved=false;string text=range.GetText(4000);
+        if(trim&&text.Length<4000){
+            int lead=0,tail=0;while(lead<text.Length&&!Char.IsLetterOrDigit(text[lead]))lead++;while(tail<text.Length-lead&&!Char.IsLetterOrDigit(text[text.Length-1-tail]))tail++;
+            if(lead<text.Length){if(lead>0){range.MoveEndpointByUnit(TextPatternRangeEndpoint.Start,TextUnit.Character,lead);moved=true;}if(tail>0){range.MoveEndpointByUnit(TextPatternRangeEndpoint.End,TextUnit.Character,-tail);moved=true;}}
+        }
+        foreach(bool start in new[]{true,false})for(int i=0;i<40;i++){
+            text=range.GetText(4000);if(text.Length==0||text.Length>=4000||!InWord(start?text:text.Substring(text.Length-1))||!InWord(Beside(range,start)))break;
+            if(range.MoveEndpointByUnit(start?TextPatternRangeEndpoint.Start:TextPatternRangeEndpoint.End,TextUnit.Character,start?-1:1)==0)break;moved=true;
+        }
+        return moved;
+    }
     static object SelectBetween(Dictionary<string,object> request,Point from,IntPtr window,object described){
         object rx,ry;if(!request.TryGetValue("toX",out rx)||!request.TryGetValue("toY",out ry)||!(rx is int)||!(ry is int))throw new Failure("request","Invalid point.");
         var to=new Point{X=(int)rx,Y=(int)ry};PlainText(from,window);PlainText(to,window);
@@ -531,12 +548,15 @@ internal static class TalbyDesktopHost {
         if(!same)throw new Failure("changed","A different window came to the front, so nothing was selected.");
         string selected=null,before="",after="";object editable=null;
         try{object pattern;var focused=AutomationElement.FocusedElement;
-            if(focused!=null&&focused.TryGetCurrentPattern(TextPattern.Pattern,out pattern)){var ranges=((TextPattern)pattern).GetSelection();selected="";foreach(var range in ranges)selected+=range.GetText(4000);if(selected.Length>4000)selected=selected.Substring(0,4000);
+            if(focused!=null&&focused.TryGetCurrentPattern(TextPattern.Pattern,out pattern)){var ranges=((TextPattern)pattern).GetSelection();
+                // The picture is a pixel or two off at times: a word cut at either end is completed, and with "trim" punctuation around the words is left out.
+                object rawTrim;bool trim=request.TryGetValue("trim",out rawTrim)&&rawTrim is bool&&(bool)rawTrim;
+                if(ranges.Length==1&&ranges[0].GetText(1).Length>0)try{if(WholeWords(ranges[0],trim)){ranges[0].Select();Thread.Sleep(20);ranges=((TextPattern)pattern).GetSelection();}}catch{ranges=((TextPattern)pattern).GetSelection();}
+                selected="";foreach(var range in ranges)selected+=range.GetText(4000);if(selected.Length>4000)selected=selected.Substring(0,4000);
                 // Before any edit: can this text be changed, and what stands right beside it?
                 if(ranges.Length==1&&selected.Length>0)try{
                     var fixedText=ranges[0].GetAttributeValue(TextPattern.IsReadOnlyAttribute);if(fixedText is bool)editable=!(bool)fixedText;
-                    var left=ranges[0].Clone();left.MoveEndpointByRange(TextPatternRangeEndpoint.End,ranges[0],TextPatternRangeEndpoint.Start);if(left.MoveEndpointByUnit(TextPatternRangeEndpoint.Start,TextUnit.Character,-1)!=0)before=left.GetText(2);
-                    var right=ranges[0].Clone();right.MoveEndpointByRange(TextPatternRangeEndpoint.Start,ranges[0],TextPatternRangeEndpoint.End);if(right.MoveEndpointByUnit(TextPatternRangeEndpoint.End,TextUnit.Character,1)!=0)after=right.GetText(2);
+                    before=Beside(ranges[0],true);after=Beside(ranges[0],false);
                 }catch{editable=null;}
             }
         }catch{selected=null;editable=null;}

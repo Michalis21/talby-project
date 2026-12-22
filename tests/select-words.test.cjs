@@ -43,8 +43,10 @@ test('an edit waits for the app to confirm the exact words, and keeps their capi
   const run=async(answer,intent={name:'red',how:'select',edit:'replace',put:'blue'})=>{const did=[],d=deps('',{type:async t=>did.push(t),erase:async n=>did.push(n)});d.bridge.selectBetween=async()=>answer;let r;try{r=await selectWords(intent,d);}catch(e){r=e;}return [did,r.message];};
   const ok={selected:'red.',editable:true,before:' ',after:' '};
   assert.deepEqual((await run(ok))[0],['blue.']);
-  assert.deepEqual((await run(ok,{name:'red',how:'select',edit:'delete'}))[0],[2]);
-  assert.deepEqual((await run({...ok,after:'\r'},{name:'red',how:'select',edit:'delete'}))[0],[1]);
+  assert.deepEqual((await run(ok,{name:'red',how:'select',edit:'delete'}))[0],[{back:1,forward:1}]);
+  assert.deepEqual((await run({...ok,after:'.'},{name:'red',how:'select',edit:'delete'}))[0],[{back:1,forward:1}],'no space is left before a full stop');
+  assert.deepEqual((await run({...ok,before:'\r'},{name:'red',how:'select',edit:'delete'}))[0],[{back:0,forward:2}]);
+  assert.deepEqual((await run({...ok,before:''  ,after:''},{name:'red',how:'select',edit:'delete'}))[0],[{back:0,forward:1}]);
   for(const bad of [{...ok,editable:null},{...ok,editable:false},{...ok,selected:'red. It'},{...ok,selected:null},{...ok,before:'a'}]){const [did,why]=await run(bad);assert.deepEqual(did,[]);assert.match(why,/nothing (?:was )?changed|changed nothing/);}
   const [did,why]=await run(ok,{name:'it',how:'select',edit:'delete'});assert.deepEqual(did,[]);assert.match(why,/changed nothing|don’t see/);
 });
@@ -68,7 +70,7 @@ const deps=(selected,extra={})=>{const calls=[];return {calls,bridge:{foreground
   read:async()=>({width:400,height:200,lines}),point:{x:240,y:230},blocked:()=>false,talbyPid:9,label:()=>'Notepad',...extra};};
 test('it presses the right spots and only calls it checked when the app agrees',async()=>{
   const d=deps('The umbrella is red.'),r=await selectWords({at:'pointer',name:'the pointer',how:'select',unit:'sentence'},d);
-  assert.deepEqual(d.calls[0],{x:102,y:232,toX:558,toY:232,handle:'A1'});
+  assert.deepEqual(d.calls[0],{x:98,y:232,toX:558,toY:232,handle:'A1'});
   assert.equal(r.evidence.state,'verified');assert.match(r.message,/^Selected the sentence: “The umbrella is red\.”/);
   assert.equal((await selectWords({name:'red',until:'nobody'},deps('something else'))).evidence.state,'handoff');
   assert.equal((await selectWords({name:'red',until:'nobody'},deps(null))).evidence.state,'handoff');

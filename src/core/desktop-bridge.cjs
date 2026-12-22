@@ -105,9 +105,9 @@ class DesktopBridge extends EventEmitter {
     return {window:cleanWindow(data?.window)};
   }
   // Selects the text between two points: a click, then a Shift-click. `selected` is the app's own answer, or null when it gives none.
-  async selectBetween({x,y,toX,toY,handle},{talbyPid,signal}={}){
+  async selectBetween({x,y,toX,toY,handle,trim},{talbyPid,signal}={}){
     if(![x,y,toX,toY].every(Number.isSafeInteger)||typeof handle!=='string'||!/^[0-9A-F]{1,16}$/i.test(handle))throw Object.assign(new Error('Invalid text to select.'),{notStarted:true});
-    const data=await this.#call({action:'click-point',x,y,toX,toY,handle,how:'select',...(talbyPid?{talbyPid}:{})},{signal,mutating:true});
+    const data=await this.#call({action:'click-point',x,y,toX,toY,handle,how:'select',...(trim?{trim:true}:{}),...(talbyPid?{talbyPid}:{})},{signal,mutating:true});
     if(data?.clicked!==true)throw new Error('Windows did not confirm the selection.');
     const near=v=>typeof v==='string'?v.slice(0,2):'';
     return {window:cleanWindow(data?.window),selected:typeof data.selected==='string'?data.selected.slice(0,4000):null,editable:typeof data.editable==='boolean'?data.editable:null,before:near(data.before),after:near(data.after)};
