@@ -343,7 +343,7 @@ async function runSystemAction(action,{host,openSettings,setRadio,waitForLock,si
     await openSettings(uri);
     return {message:a.control==='nightlight-settings'?`Opened ${name} settings. Windows doesn’t let apps flip ${name}, so use the switch there.`:`Opened ${name} settings.`,kind:'system',evidence:{state:'handoff',method:'system-settings-uri'}};
   }
-  if(a.control==='state')return require('./pc-state.cjs').runPcState(a.what,{host,signal,run:pcInfo?.run||require('./pc-info.cjs').runTool,readRadio:(kind,options)=>setRadio(kind,'read',options)});
+  if(a.control==='state')return require('./pc-state.cjs').runPcState(a.what,{host,signal,run:pcInfo?.run||require('./pc-info.cjs').runTool,mine:pcInfo?.mine,bootedAt:pcInfo?.bootedAt,readRadio:(kind,options)=>setRadio(kind,'read',options)});
   if(require('./pc-info.cjs').INFO_CONTROLS.includes(a.control))return {...await require('./pc-info.cjs').runPcInfo(a.control,{signal,disk:diskSpace||readDiskSpace,...(pcInfo||{})}),kind:'system'};
   if(a.control==='caps-lock'){
     const data=await host.call({action:'caps-lock',state:a.state||'read'},{signal});

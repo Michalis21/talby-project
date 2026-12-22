@@ -1630,7 +1630,7 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       const span=intent.minutes%60?`${intent.minutes} minutes`:intent.minutes===60?'1 hour':`${intent.minutes/60} hours`;
       return {message:`Your PC and screen will stay awake until ${until.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'})} (${span}) while Talby is running. Say “Let my PC sleep” to stop early.`,kind:'system',evidence:{state:'verified',method:'local-state'}};
     }
-    if(intent.type==='system'){if(!systemHost&&!['disk',...require('./core/pc-info.cjs').INFO_CONTROLS].includes(intent.control))throw new Error('Quick computer controls are unavailable.');runtime.set('executing','Changing a computer setting…');return runSystemAction(intent,{host:systemHost,signal,waitForLock,setRadio:(kind,state,options)=>require('./core/radios.cjs').setRadio(kind,state,options),remembered:rememberedWindow(signal),pcInfo:{displays:()=>require('electron').screen.getAllDisplays()},openSettings:uri=>{if(!SETTINGS_URIS.has(uri))throw new Error('Unsupported settings page.');return shell.openExternal(uri);}});}
+    if(intent.type==='system'){if(!systemHost&&!['disk',...require('./core/pc-info.cjs').INFO_CONTROLS].includes(intent.control))throw new Error('Quick computer controls are unavailable.');runtime.set('executing','Changing a computer setting…');return runSystemAction(intent,{host:systemHost,signal,waitForLock,setRadio:(kind,state,options)=>require('./core/radios.cjs').setRadio(kind,state,options),remembered:rememberedWindow(signal),pcInfo:{...whoIsMe(),displays:()=>require('electron').screen.getAllDisplays()},openSettings:uri=>{if(!SETTINGS_URIS.has(uri))throw new Error('Unsupported settings page.');return shell.openExternal(uri);}});}
     if(intent.type==='clipboard'){runtime.set('executing',intent.op==='read'?'Reading what you copied…':intent.op==='copy-answer'?'Copying the answer…':'Updating the copied text…');return runClipboardAction(intent,{clipboard:clip,state:clipboardState,lastAnswer:lastAnswerText(),saveNote:text=>dispatchLocal({type:'note',text},signal)});}
     if(intent.type==='screen-text'){runtime.set('executing',intent.source==='screenshots'?'Looking through your screenshots…':'Reading the text…');
       return runScreenText(intent,{signal,cache:screenTextCache,dir:path.join(app.getPath('pictures'),'Screenshots'),
@@ -1797,10 +1797,19 @@ function runNextRule(){
   if(rule.tell){const message=r.toldMessage(rule);addMessage('assistant',message,'answer');voiceNotice=message;if(!smokeMode&&Notification.isSupported())try{new Notification({title:'Talby',body:message.slice(0,180),silent:false}).show();}catch{}save();broadcast();return;}
   command(rule.run,{source:'schedule',later:true}).catch(error=>{addMessage('assistant',`${r.ruleText(rule)}. That didn’t work: ${error.message}`,'answer');save();broadcast();});
 }
+// Talby's own programs, so it can say “only me”, and when this PC started.
+function whoIsMe(){return {mine:[process.execPath,voiceConfig().python],bootedAt:Date.now()-require('node:os').uptime()*1000};}
+let ruleSensesAt=0;
 async function ruleTick(){
   runNextRule();const rules=rulesOf(),needs=on=>rules.some(r=>r.on.startsWith(on));if(ruleBusy||!rules.length||suspended||closing)return;ruleBusy=true;
   try{
     if(needs('online'))hitRules(ruleWatch.connection(rules,net.isOnline()));
+    // Slower looks: each one asks Windows a little more.
+    if(Date.now()-ruleSensesAt>=(smokeMode?500:4000)&&(needs('camera')||needs('microphone')||needs('headphones'))){
+      ruleSensesAt=Date.now();const who=require('./core/who-listens.cjs'),run=require('./core/pc-info.cjs').runTool;
+      for(const on of ['camera','microphone'])if(needs(on))hitRules(ruleWatch.uses(rules,on,who.liveNames(await who.readWhoUses(on+'-use',{run,...whoIsMe()}))));else delete ruleWatch.live[on];
+      if(needs('headphones')&&systemHost?.available)hitRules(ruleWatch.headphones(rules,require('./core/sound-device.cjs').hasEar((await systemHost.call({action:'output'},{timeout:3000}))?.devices)));else ruleWatch.ears=null;
+    }
     if(needs('app-')&&!screenLocked&&systemHost?.available)hitRules(ruleWatch.apps(rules,(await systemHost.call({action:'apps'},{timeout:3000}))?.windows||[]));
     if(needs('battery-')&&systemHost?.available&&Date.now()-ruleBatteryAt>60000){ruleBatteryAt=Date.now();hitRules(ruleWatch.level(rules,(await systemHost.call({action:'status'},{timeout:3000}))?.battery));}
   }catch{/* one missed look: the next one is in two seconds */}finally{ruleBusy=false;}
@@ -3914,6 +3923,17 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
         await command('When I unplug the charger, turn on dark mode');const cable=last().text;if(rulesOf().length)await command('Delete all my rules');
         assert('“When the timer ends, turn on dark mode” runs once by itself, “Tell me when Notepad opens” notices the real window, and rules can be listed, deleted and brought back (CAT-A389) · '+[promised,ran,asked,told,list,gone,cable].map(t=>t.slice(0,55)).join(' / '),
           /^When the timer ends, I’ll turn on dark mode\./.test(promised)&&!!ran&&used===0&&!!told&&/^You have one rule:/.test(list)&&/^Deleted: every time/.test(gone)&&left===0&&again===1&&/no battery|Every time you unplug/.test(cable)&&!rulesOf().length&&!ruleTimer);}
+      // Who uses the camera (CAT-A397): this machine has none, so the note Windows would write for Zoom is written here and
+      // read back through Windows' own tool. The key is removed again.
+      {const reg=(...args)=>require('./core/pc-info.cjs').runTool('reg.exe',args),key='HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\webcam\\NonPackaged\\C:#TalbySmoke#Zoom.exe';
+        const note=(name,ms)=>reg('add',key,'/v',name,'/t','REG_QWORD','/d',ms?String((BigInt(ms)+11644473600000n)*10000n):'0','/f'),last=()=>currentChat().messages.at(-1).text;let before='',promised='',told='',now='',after='';
+        try{await command('Is anyone using my camera?');before=last();await command('Tell me when an app uses my camera');promised=last();const from=currentChat().messages.at(-1).id;await new Promise(r=>setTimeout(r,2500));
+          await note('LastUsedTimeStart',Date.now());await note('LastUsedTimeStop',0);
+          for(let i=0;i<60&&!told;i++){await new Promise(r=>setTimeout(r,250));const all=currentChat().messages,at=all.findIndex(m=>m.id===from);told=all.slice(at+1).find(m=>/started using your camera/.test(m.text))?.text||'';}
+          await command('Is anyone using my camera?');now=last();await note('LastUsedTimeStop',Date.now());await command('Who used my camera last?');after=last();
+        }finally{await reg('delete',key,'/f').catch(()=>{});if(rulesOf().length)await command('Delete all my rules');}
+        assert('“Is anyone using my camera?” reads Windows’ own note, and “Tell me when an app uses my camera” says it by name within seconds (CAT-A397) · '+[before,promised,told,now,after].map(t=>t.slice(0,70)).join(' / '),
+          /^No\. Windows sees no app using your camera/.test(before)&&/^Every time an app uses your camera, I’ll tell you\./.test(promised)&&/^Zoom just started using your camera\./.test(told)&&/^Zoom is using your camera right now, since \d/.test(now)&&/^No\..* Zoom was the last, today at \d/.test(after));}
       // Say what is happening (CAT-A388): dark mode is read from Windows before, during and after.
       {const theme=async()=>{await command('Is dark mode on?');return currentChat().messages.at(-1).text;},last=()=>currentChat().messages.at(-1).text;
         await command('Turn off dark mode');await command('Movie time');const movie=last(),held=!!keepAwake,hush=!speaksAnswers()&&situations.silent(db.settings.situation),during=await theme();

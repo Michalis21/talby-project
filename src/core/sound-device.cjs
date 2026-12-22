@@ -78,4 +78,6 @@ async function readSoundDevice(what,{host,signal}){
   return `The sound plays through ${now.name}.${rest.length?` ${list(rest)} ${rest.length>1?'are':'is'} connected too.`:''}`;
 }
 const describeSoundDevice=a=>a.device==='other'?'Switch to the other speakers or headphones':`Play the sound through ${a.device}`;
-module.exports={parseSoundDevice,validateSoundDevice,runSoundDevice,readSoundDevice,describeSoundDevice,findDevice};
+// Are headphones or a headset connected? For the rule “When I unplug my headphones, pause the music”.
+const hasEar=devices=>(Array.isArray(devices)?devices:[]).some(d=>d&&typeof d.name==='string'&&isEar(d));
+module.exports={hasEar,parseSoundDevice,validateSoundDevice,runSoundDevice,readSoundDevice,describeSoundDevice,findDevice};

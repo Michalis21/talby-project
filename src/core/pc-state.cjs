@@ -2,7 +2,7 @@
 // "Is Bluetooth on?", "What's the volume?", "Is dark mode on?", "What's my Wi-Fi called?" (CAT-A384): read from Windows
 // and answered in a few words, never guessed by the AI. Signature: the answer stays in hand, so "turn it off" or
 // "turn it down" right after it changes that same thing. Nothing here changes a setting or leaves the PC.
-const WHAT=Object.freeze(['volume','brightness','dark-mode','night-light','wifi','bluetooth','wifi-name','speakers','microphone']);
+const WHAT=Object.freeze(['volume','brightness','dark-mode','night-light','wifi','bluetooth','wifi-name','speakers','microphone','camera-use','microphone-use']);
 const ON='(?:on|off|enabled|disabled|activated|active|turned on|turned off|switched on|switched off)(?: (?:right )?now| at the moment)?';
 const state=(name)=>new RegExp(`^(?:is|did i (?:turn|leave|switch)|have i (?:got|left)) (?:${name}) ${ON}$|^(?:check|what(?:'s| is)) (?:${name}) (?:state|status)$|^(?:is )?(?:${name}) on or off$|^(?:${name}) status$`);
 const ASKS=[
@@ -18,7 +18,7 @@ const ASKS=[
 // s: the folded request with "my/the/this" already removed (see system-controls.cjs).
 function parsePcState(s){
   for(const [what,re] of ASKS)if(re.test(s))return what&&{type:'system',control:'state',what};
-  return null;
+  return require('./who-listens.cjs').parseWhoListens(s);
 }
 
 // What the last request was about, and the words that change it. Only the request just before counts, so an old
@@ -42,6 +42,8 @@ function stateFollowup(text,previous,parse){
   const to=turn[2]?turn[2].toLowerCase():/^e/i.test(turn[3])?'on':'off';
   if(SWITCHES[about])return {type:'system',control:SWITCHES[about],state:to};
   if(about==='caps-lock')return {type:'system',control:'caps-lock',state:to};
+  // No app may close another app's camera: Windows' own switch is one tap away.
+  if(about==='camera-use'||about==='microphone-use'||about==='microphone')return {type:'system',control:'settings',page:about==='camera-use'?'camera':'microphone'};
   if(about==='night-light')return {type:'system',control:'nightlight-settings'};
   if(about==='volume')return {type:'system',control:to==='on'?'unmute':'mute'};
   return null;
@@ -59,9 +61,10 @@ function wifiInfo(out){
 }
 const strength=n=>n>=75?'strong':n>=45?'fair':'weak';
 
-async function runPcState(what,{host,readRadio,run,signal}){
+async function runPcState(what,{host,readRadio,run,signal,mine,bootedAt}){
   const done=message=>({message,kind:'system',evidence:{state:'verified',method:'system-read-back'}});
   const tool=async(file,args,sorry)=>{try{return await run(file,args,{signal,timeout:4000});}catch(error){if(signal?.aborted)throw error;throw failed(sorry);}};
+  if(what==='camera-use'||what==='microphone-use'){const w=require('./who-listens.cjs');return done(w.usesMessage(what,await w.readWhoUses(what,{run,signal,mine,bootedAt})));}
   if(what==='speakers'||what==='microphone')return done(await require('./sound-device.cjs').readSoundDevice(what,{host,signal}));
   if(what==='volume'||what==='brightness'){
     const data=await host.call({action:'status'},{signal});
@@ -94,5 +97,5 @@ async function runPcState(what,{host,readRadio,run,signal}){
   if(!['On','Off','Disabled'].includes(radio.state))throw failed(`Windows didn’t say whether ${name} is on.`);
   return done(radio.state==='Disabled'?`${name} is off, and Windows is holding it off (airplane mode or a hardware switch).`:`${name} is ${radio.state.toLowerCase()}.`);
 }
-const LABELS=Object.freeze({speakers:'which speakers are in use',microphone:'whether the microphone is muted',volume:'the volume',brightness:'the screen brightness','dark-mode':'whether dark mode is on','night-light':'whether Night light is on',wifi:'whether Wi-Fi is on',bluetooth:'whether Bluetooth is on','wifi-name':'the name of your Wi-Fi'});
+const LABELS=Object.freeze({'camera-use':'which app uses the camera','microphone-use':'which app uses the microphone',speakers:'which speakers are in use',microphone:'whether the microphone is muted',volume:'the volume',brightness:'the screen brightness','dark-mode':'whether dark mode is on','night-light':'whether Night light is on',wifi:'whether Wi-Fi is on',bluetooth:'whether Bluetooth is on','wifi-name':'the name of your Wi-Fi'});
 module.exports={WHAT,LABELS,parsePcState,stateFollowup,runPcState,nightLight,wifiInfo};
