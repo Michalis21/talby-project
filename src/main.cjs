@@ -1284,7 +1284,7 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
         await showNumbers(w,picks,{highlight:true,signal});
         const list=picks.map((p,i)=>`${i+1}. ${p.name||'Unnamed'} (${p.kind.replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase()})`).join('\n');
         return {message:picks.length===1?`Here it is in ${app}: “${picks[0].name}”, marked 1. Say “click 1” to press it, or “hide numbers”.`:`Here’s where to look in ${app}, best match first:\n${list}\nSay “click” and a number to press one, or “hide numbers”.`,kind:'window',evidence:{state:'unchanged',method:'uia-read'}};}
-      const shown=numberOverlay;if(!shown)throw Object.assign(new Error('Say “show numbers” first, then “click” and a number.'),{notStarted:true});
+      const shown=numberOverlay;if(!shown){const end=overlayEnd&&Date.now()-overlayEnd.at<180000?overlayEnd:null;throw Object.assign(new Error(end?require('./core/target-lifecycle.cjs').explain(end.reason).replace(/ Ask again and I’ll find it from where you are now\.$/,' Say “show numbers” to see them again.').replace('the highlight','the numbers'):'Say “show numbers” first, then “click” and a number.'),{notStarted:true});}
       if(shown.guide)return {message:'This guide only points. Say “next guide step” or “stop guide”.',kind:'window',evidence:{state:'unchanged',method:'uia-read'}};
       const item=shown.items[intent.number-1];if(!item)throw Object.assign(new Error(`There’s no number ${intent.number}. The numbers go up to ${shown.items.length}.`),{notStarted:true});
       if(require('./core/risky-click.cjs').riskyName(item.name)&&!(lastGoAhead&&lastGoAhead.request===`click ${intent.number}`&&Date.now()-lastGoAhead.at<=8000)){await issueApproval(`click ${intent.number}`,{window:shown.window});return {message:require('./core/risky-click.cjs').confirmMessage(item.name),kind:'window',evidence:{state:'unchanged',method:'uia-read'}};}
@@ -1739,8 +1739,8 @@ async function projectReview(intent,scope){
 }
 // The number overlay: a transparent, click-through window over the app in front. UI Automation gives
 // physical pixels; Electron places windows in DIPs, so each rectangle is converted per display.
-let numberOverlay=null;
-function hideNumbers(){if(!numberOverlay)return;clearTimeout(numberOverlay.timer);clearTimeout(numberOverlay.watch);const w=numberOverlay.win;numberOverlay=null;if(w&&!w.isDestroyed())w.destroy();}
+let numberOverlay=null,overlayEnd=null; // overlayEnd: why the numbers last went away, so “click 3” can say so (CAT-A312)
+function hideNumbers(reason){if(!numberOverlay)return;if(typeof reason==='string')overlayEnd={reason,at:Date.now()};else overlayEnd=null;clearTimeout(numberOverlay.timer);clearTimeout(numberOverlay.watch);const w=numberOverlay.win;numberOverlay=null;if(w&&!w.isDestroyed())w.destroy();}
 async function showNumbers(target,items,{highlight=false,guide=null,signal}={}){
   hideNumbers();
   const toDip=r=>process.platform==='win32'&&screen.screenToDipRect?screen.screenToDipRect(null,r):r;
@@ -1748,18 +1748,18 @@ async function showNumbers(target,items,{highlight=false,guide=null,signal}={}){
   const html=controlGuide.overlayHTML(area,items,rects,{highlight,guide,settings:db.settings});
   const win=new BrowserWindow({x:Math.round(area.x),y:Math.round(area.y),width:Math.max(1,Math.round(area.width)),height:Math.max(1,Math.round(area.height)),transparent:true,frame:false,focusable:false,skipTaskbar:true,resizable:false,hasShadow:false,alwaysOnTop:true,show:false,webPreferences:{javascript:false,sandbox:true,contextIsolation:true}});
   win.setAlwaysOnTop(true,'screen-saver');win.setIgnoreMouseEvents(true);
-  const shown=numberOverlay={win,window:target,items,guide,scope:memoryScope(),timer:setTimeout(hideNumbers,60000)};
+  const shown=numberOverlay={win,window:target,items,guide,scope:memoryScope(),timer:setTimeout(()=>hideNumbers('expired'),60000)};
   const stillHere=async()=>shown.scope===memoryScope()&&desktopBridge.foregroundMatches(target,{signal:AbortSignal.timeout(1500)});
   async function watch(){
     if(numberOverlay!==shown)return;
     try{
-      if(shown.scope!==memoryScope())return hideNumbers();
+      if(shown.scope!==memoryScope())return hideNumbers('superseded');
       if(highlight&&items.length===1&&desktopBridge.serve){
         const bounds=await desktopBridge.locateGuide(target,items[0],{
           signal:AbortSignal.timeout(1500),current:()=>shown===numberOverlay&&shown.scope===memoryScope()
         });
         if(numberOverlay!==shown)return;
-        if(!bounds||shown.scope!==memoryScope())return hideNumbers();
+        if(!bounds||shown.scope!==memoryScope())return hideNumbers(bounds?'superseded':'lost');
         const next=toDip(bounds);
         if(['x','y','width','height'].some(k=>rects[0][k]!==next[k])){
           rects[0]=next;
@@ -1767,10 +1767,10 @@ async function showNumbers(target,items,{highlight=false,guide=null,signal}={}){
           await win.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(moved));
         }
       }else if(!await stillHere()){
-        if(numberOverlay===shown)hideNumbers();
+        if(numberOverlay===shown)hideNumbers('focus-lost');
         return;
       }
-    }catch{if(numberOverlay===shown)hideNumbers();return;}
+    }catch{if(numberOverlay===shown)hideNumbers('lost');return;}
     if(numberOverlay!==shown)return;
     shown.watch=setTimeout(watch,desktopBridge.serve?450:1250);
   }
