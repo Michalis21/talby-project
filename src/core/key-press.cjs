@@ -78,7 +78,7 @@ const NAMED=[
   [/^(?:show|open|bring up)(?: me)?(?: my| the)? (?:browsing |browser |chrome )?history(?: page)?$/,{mods:['ctrl'],key:'h'},'Open history'],
   [/^(?:clear|delete|erase|wipe) (?:my |the )?(?:browsing |browser |chrome )?history$/,{mods:['ctrl','shift'],key:'delete'},'Clear browsing data (a dialog opens; nothing is deleted until you confirm)'],
   [/^(?:show|open|bring up)(?: me)?(?: my| the)? downloads (?:page|list)$|^(?:show|open|bring up)(?: me)?(?: my| the)? (?:chrome |browser )?downloads in (?:chrome|the browser)$/,{mods:['ctrl'],key:'j'},'Open downloads'],
-  [/^(?:go to|switch to|open|show) (?:the )?tab (?:number )?([1-8])$|^(?:go to|switch to) (?:the )?(first|second|third|fourth|fifth|sixth|seventh|eighth) tab$/,'tabn',null],
+  [/^(?:go to|switch to|open|show) (?:the )?tab (?:number )?([1-8])$|^(?:go to|switch to|open|show|select|jump to) (?:the )?(first|second|third|fourth|fifth|sixth|seventh|eighth) tab$/,'tabn',null],
   [/^(?:go to|switch to|jump to) (?:the )?last tab$/,{mods:['ctrl'],key:'9'},'Last tab'],
   [/^page (up|down)$/,null,null],
 ];
@@ -202,10 +202,14 @@ function parseFindCommand(s){
   m=t.match(new RegExp(`^(?:where(?:'s| is| are)|show me where|find|point (?:me )?(?:to|at)|highlight|show me) (?:the |a |an )?(.{1,60}?) ${CONTROL}(?: is| are)?${HERE}?$`))
     ||t.match(new RegExp(`^(?:where(?:'s| is| are)|show me where|point (?:me )?(?:to|at)|highlight) (?:the |a |an )?(.{1,60}?)(?: is| are)?${HERE}$`))
     ||t.match(new RegExp(`^(?:show|tell) me how (?:to|do i|can i) (.{2,80}?)${HERE}$`))
+    ||t.match(new RegExp(`^where(?:'s| is| are) (?:the |a |an )?(.{1,50}? (?:bar|box|field|panel|pane|toolbar|sidebar|ribbon|dropdown|checkbox|toggle|switch|slider))(?: is| are)?${HERE}?$`))
+    ||t.match(new RegExp(`^where (?:do|can|should) i (?:click|press|tap) (?:to |for |on |the |an? )*(?:to )?(.{2,50}?)${HERE}?$`))
+    ||t.match(new RegExp(`^where (?:do|can|should) i (?:find|look for|go) (?:to |for |on |the |an? )*(.{1,40}? (?:option|options|button|menu|tab|link|icon|setting|settings|field|bar|toolbar))${HERE}?$`))
     ||t.match(/^(?:δειξε μου|που ειναι) (?:το |τη |την )?(?:κουμπι )(.{1,60})$/);
   if(!m)return null;
   let query=m[1].replace(/^(?:the|a|an|my) /,'').replace(/^(?:the|a|an|my)$/,'').trim();
   if(!query)query=(t.match(new RegExp(`(${CONTROL})(?: is| are)?${HERE}?$`))||[])[1]||'';
+  query=query.replace(/^to /,'').replace(/^(.{2,}?) (?:option|options|button|menu|tab|link|icon)$/,'$1');
   return query&&query.length<=80?{type:'numbers',op:'find',query}:null;
 }
 function validateNumbersStep(step){

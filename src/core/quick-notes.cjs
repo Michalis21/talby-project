@@ -16,8 +16,8 @@ const oneLine=text=>String(text).replace(/\r\n?|\n/g,' / ').replace(/\s+/g,' ').
 function parseNotesCommand(s){
   if(typeof s!=='string')return null;
   s=s.replace(/[.!?;]+$/,'').trim();
-  if(/^(?:what|which) notes do i have$|^do i have any notes$|^(?:show|list|read|what are|what's in|whats in|tell me|go through)(?: me)?(?: all)? (?:my|the) (?:quick )?notes$|^(?:show|read|what(?:'s| is)|tell me)(?: me)?(?: my| the)? (?:last|latest|newest|most recent) (?:quick )?note$|^(?:my|the) notes$|^(?:δειξε|διαβασε)(?: μου)? (?:τις )?σημειωσεις(?: μου)?$|^(?:οι )?σημειωσεις μου$/.test(s))return {type:'notes',op:'list'};
-  {const m=/^(?:search|find|look (?:up|through)|look for|check) (?:my |the )?(?:quick )?notes (?:for|about|on|mentioning|with) (.{2,60})$/.exec(s);if(m)return {type:'notes',op:'search',query:m[1].replace(/^(?:the|a|an) /i,'').trim()};}
+  if(/^(?:what|which) notes do i have$|^what (?:did i|have i) (?:just )?(?:note|noted|note down|noted down|write down|wrote down|jot down|jotted down)$|^(?:what was|what(?:'s| is)) my (?:last|latest|newest|most recent) note$|^read (?:me )?back my (?:last|latest|newest|most recent) note$|^do i have any notes$|^(?:show|list|read|what are|what's in|whats in|tell me|go through)(?: me)?(?: all)? (?:my|the) (?:quick )?notes$|^(?:show|read|what(?:'s| is)|tell me)(?: me)?(?: my| the)? (?:last|latest|newest|most recent) (?:quick )?note$|^(?:my|the) notes$|^(?:δειξε|διαβασε)(?: μου)? (?:τις )?σημειωσεις(?: μου)?$|^(?:οι )?σημειωσεις μου$/.test(s))return {type:'notes',op:'list'};
+  {const m=/^what (?:did i|have i) (?:note|noted|write down|wrote down|jot down|jotted down) (?:about|on|regarding) (.{2,60})$/.exec(s)||/^(?:search|find|look (?:up|through)|look for|check) (?:my |the )?(?:quick )?notes (?:for|about|on|mentioning|with) (.{2,60})$/.exec(s);if(m)return {type:'notes',op:'search',query:m[1].replace(/^(?:the|a|an) /i,'').trim()};}
   if(/^open (?:my|the) (?:quick )?notes(?: file)?$|^ανοιξε (?:τις )?σημειωσεις(?: μου)?$/.test(s))return {type:'notes',op:'open'};
   return null;
 }

@@ -1,7 +1,10 @@
 'use strict';
 // "Click Send" / "Click Delete": a click that cannot be taken back is confirmed first, like Skydive's pause before send or delete.
 // Only the name of the control matters; everything else clicks straight away. "Go ahead" then runs exactly that request.
-const RISKY=/^(?:send|send now|send message|send email|send all|delete|delete all|delete forever|permanently delete|remove|remove all|erase|discard|submit|submit order|place order|pay|pay now|buy|buy now|purchase|confirm purchase|confirm order|publish|post|reply all|empty trash|empty recycle bin|format|uninstall)$/;
+const OBJ='(?: (?:now|all|it|this|that|selected|message|messages|email|emails|mail|money|payment|forever|permanently|file|files|item|items|order|account|post|thread|conversation|everything|history|data|your order|my order|the order|and close|and archive))*';
+const VERBS='send|delete|remove|erase|discard|submit|pay|buy|purchase|publish|post|transfer|wipe|uninstall|format|deactivate|reply all|forward|αποστολη|στειλε|διαγραφη|διαγραψε|αφαιρεση|υποβολη|πληρωμη|αγορα|δημοσιευση|μεταφορα';
+const FIXED='checkout|check out|complete (?:purchase|order|payment)|place (?:your |my |the )?order|confirm (?:purchase|order|payment|delete|deletion|transfer)|close account|cancel (?:subscription|order|account|membership|plan)|unsubscribe|empty (?:trash|recycle bin|bin)|clear all|clear history|reset (?:everything|all|device)|sign out of all devices|log out of all devices';
+const RISKY=new RegExp(`^(?:(?:${VERBS})${OBJ}|${FIXED})$`);
 const fold=t=>String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[“”"'‘’.,:;!?…]+/g,' ').replace(/\s+/g,' ').trim();
 function riskyName(name){return RISKY.test(fold(name));}
 function confirmMessage(name){const n=String(name||'').trim().slice(0,40);return `“${n}” can’t be taken back once it’s pressed, so I haven’t clicked it. Say “Go ahead” and I’ll click it, or just carry on to leave it alone.`;}
