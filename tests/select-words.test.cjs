@@ -35,7 +35,7 @@ test('editing by voice: said plainly, and never mistaken for a setting',()=>{
   assert.equal(e('delete this sentence'),'delete|sentence');
   assert.equal(e('change 3 pm to 4 pm'),'replace|3 pm|4 pm');
   assert.equal(e('change the volume to 50'),'system');
-  for(const t of ['change brightness to 40','change theme to dark','change language to english','change it to forecast','replace all budget with forecast','change my name to Mike','change the timer to ten minutes','delete this file'])assert.ok(!/replace|delete/.test(e(t)),t+' '+e(t));
+  for(const t of ['change brightness to 40','change theme to dark','change language to english','change it to forecast','change my name to Mike','change the timer to ten minutes','delete this file'])assert.ok(!/replace|delete/.test(e(t)),t+' '+e(t));
 });
 test('an edit waits for the app to confirm the exact words, and keeps their capital and punctuation',async()=>{
   const {dressed}=require('../src/core/select-words.cjs');
@@ -73,6 +73,25 @@ test('small ways to scroll and find',()=>{
   assert.deepEqual(one('scroll a little'),{type:'keys',scroll:'down',repeat:1});assert.equal(one('scroll up fast').repeat,10);
   assert.equal(one('go back to the top').combo,'ctrl+home');assert.equal(one('reject cookies').name,'reject all');
   assert.deepEqual(one('find the word budget on this page').steps.map(s=>s.combo||s.text),['ctrl+f','budget','enter']);
+});
+test('every one on the screen, beside a word, and capitals (CAT-A374)',async()=>{
+  const r=t=>{const {type,name,...x}=interpretRequest(t);return type==='click'?[x.edit,x.unit||name,x.put,x.side,x.every].filter(v=>v!==undefined).join('|'):type;};
+  assert.equal(r('Change every budget to forecast.'),'replace|budget|forecast|true');
+  assert.equal(r('change budget to forecast everywhere'),'replace|budget|forecast|true');
+  assert.equal(r('add a comma after budget'),'insert|budget|a comma|after');
+  assert.equal(r('insert the word very before happy'),'insert|happy|very|before');
+  assert.equal(r('put the cursor after budget'),'caret|budget|after');
+  assert.equal(r('capitalize this word'),'form|word|title');assert.equal(r('put this word in quotes'),'form|word|quotes');
+  for(const t of ['add a meeting after lunch','add milk to my shopping list','change all alarms to 7','put the kettle on after dinner','remind me to call Ana after work','play jazz after this song'])assert.ok(!/insert|replace|form/.test(r(t)),t+' '+r(t));
+  const {beside,formed}=require('../src/core/select-words.cjs');
+  assert.equal(beside('door.','old','before'),'old door.');assert.equal(beside('door.','today','after'),'door today.');assert.equal(beside('shoes','a comma','after'),'shoes,');
+  assert.equal(formed('new york','title'),'New York');assert.equal(formed('word,','quotes'),'"word",');assert.equal(formed('It is red.','quotes'),'"It is red."');assert.equal(formed('red.','brackets'),'(red).');
+  const every={name:'red',how:'select',edit:'replace',put:'blue',every:true},two=[row('red one',0),row('two red',60)];
+  const run=async answers=>{const typed=[],ys=[],d=deps('',{type:async t=>typed.push(t),read:async()=>({width:400,height:200,lines:two})});d.bridge.selectBetween=async p=>{ys.push(p.y);return answers.shift();};let out;try{out=await selectWords(every,d);}catch(e){out=e;}return {typed,ys,out};};
+  const ok={selected:'red',editable:true,before:' ',after:' '},all=await run([ok,ok]);
+  assert.deepEqual(all.typed,['blue','blue']);assert.ok(all.ys[0]>all.ys[1],'from the bottom up');assert.equal(all.out.edits,2);assert.match(all.out.message,/2 times/);
+  assert.match((await run([ok,{...ok,selected:'rod'}])).out.message,/once .*except 1/);
+  const none=await run([{...ok,editable:false}]);assert.deepEqual(none.typed,[]);assert.match(none.out.message,/nothing was changed/);
 });
 test('both ends are found in reading order',()=>{
   const on=(intent,p={x:70,y:65})=>spanOf(lines,intent,p);

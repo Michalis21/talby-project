@@ -26,7 +26,7 @@ function parseSelectThen(text){
   if(read)return {type:'plan',steps:[parseSelectWords('select this '+read[1]),{type:'speak',op:'selection'}]};
   if(m)return plan(parseSelectWords(m[1]),m[2]||m[3].replace(/^italics$/,'italic').replace(/^underlined$/,'underline'));
   if((m=s.match(/^copy (?:(?:everything|the text|the words|text) )?(from .+)$/))&&!/\b(?:downloads|documents|desktop|pictures|music|videos|folder|drive|usb)\b/.test(m[1]))return plan(parseSelectWords('select '+m[1]),'copy');
-  if((m=s.match(/^make (this (?:line|sentence|paragraph)) (bold|italic|underlined)$|^(bold|underline) (this (?:line|sentence|paragraph))$/)))return plan(parseSelectWords('select '+(m[1]||m[4])),(m[2]||m[3]).replace(/^underlined$/,'underline'));
+  if((m=s.match(/^make this (word|line|sentence|paragraph) (bold|italic|underlined)$|^(bold|underline) this (word|line|sentence|paragraph)$/)))return plan({type:'click',name:'the pointer',at:'pointer',how:'select',unit:m[1]||m[4]},(m[2]||m[3]).replace(/^underlined$/,'underline'));
   return null;
 }
 // "Change Tuesday to Wednesday", "replace this word with happy", "delete this sentence" (CAT-A372): the edit happens only after the app has
@@ -36,6 +36,15 @@ function parseEditWords(text){
   const s=String(text||'').replace(/[’‘]/g,"'").replace(/[.!?]+$/,'').replace(/\s+/g,' ').trim().replace(/^(?:(?:hey |ok |okay )?talby[,!]? )?(?:please |can you |could you )?/i,'').replace(/ please$/i,'');
   let m=s.match(/^(?:change|replace|swap|turn) this (word|line|sentence|paragraph) (?:to|with|for|into) (.{1,200})$/i);
   if(m)return {type:'click',name:'the pointer',at:'pointer',how:'select',unit:m[1].toLowerCase(),edit:'replace',put:m[2]};
+  // Everywhere it shows, before the single change below: "change budget to forecast everywhere" must not type the word everywhere.
+  if((m=s.match(/^(?:change|replace|swap) (?:every|all|each)(?: of)?(?: the)? (.{1,60}?)(?: words?)? (?:to|into|with|for) (.{1,200}?)(?: everywhere| on (?:the|this) (?:page|screen))?$/i))||(m=s.match(/^(?:change|replace|swap) (.{1,60}?) (?:to|into|with|for) (.{1,200}?) (?:everywhere|every time)$/i))&&!NOT_TEXT.test(m[1])){
+    if(!/\b(?:files?|folders?|windows?|tabs?|apps?|settings?|alarms?|timers?|reminders?|events?|meetings?|photos?|passwords?)$/i.test(m[1]))return {type:'click',name:m[1],how:'select',edit:'replace',put:m[2],every:true};
+    return null;
+  }
+  if((m=s.match(/^(?:delete|remove|erase) (?:every|all) (?:the )?words? (.{1,60})$/i)))return {type:'click',name:m[1],how:'select',edit:'delete',every:true};
+  for(const [form,how] of FORM)if((m=s.match(form))){const unit=(m[1]||m[3]||'').toLowerCase();return unit?{type:'click',name:'the pointer',at:'pointer',how:'select',unit,edit:'form',put:how}:{type:'click',name:m[2],how:'select',edit:'form',put:how};}
+  if((m=s.match(/^(?:add|insert|put|type|write) (?:the words? )?(.{1,120}?) (before|after) (?:the words? )?(.{1,60})$/i))&&!/\b(?:list|calendar|reminder|timer|alarm|event|meeting|note|task|cursor|caret|song|queue|am|pm|o'?clock|lunch|dinner|breakfast|work|school|noon|midnight|today|tomorrow|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday)s?\b/i.test(m[1]+' '+(/^the words? /i.test(m[3])?'':m[3])))return {type:'click',name:m[3],how:'select',edit:'insert',put:m[1],side:m[2].toLowerCase()};
+  if((m=s.match(/^(?:put|place|move|set) (?:the|my) (?:cursor|caret) (?:right )?(before|after) (?:the words? )?(.{1,60})$/i))||(m=s.match(/^(?:click|go) (?:right )?(before|after) the words? (.{1,60})$/i)))return {type:'click',name:m[2],how:'select',edit:'caret',side:m[1].toLowerCase()};
   // "Fix this sentence", "make this paragraph shorter" (CAT-A373): the person's own AI rewrites it right where it stands.
   if((m=s.match(/^(?:fix|correct|proofread|rewrite|rephrase|reword|shorten|simplify|polish|improve|tidy up|expand) this (line|sentence|paragraph)(?: .{1,120})?$/i))||(m=s.match(/^(?:fix|correct) (?:the |any )?(?:spelling|grammar|typos?|mistakes?|spelling and grammar) (?:in|of|on) this (line|sentence|paragraph)$/i))||(m=s.match(/^make this (line|sentence|paragraph) (?:sound )?(?!bold|italic|underlined?|bigger|larger|smaller)(?:a (?:bit|little) )?.{3,80}$/i)))
     return {type:'click',name:'the pointer',at:'pointer',how:'select',unit:m[1].toLowerCase(),edit:'rewrite',put:s};
@@ -45,6 +54,24 @@ function parseEditWords(text){
   if((m=s.match(/^(?:change (.{1,60}?) (?:to|into)|(?:replace|swap) (.{1,60}?) (?:with|for)) (.{1,200})$/i))&&!NOT_TEXT.test(m[1]||m[2]))return {type:'click',name:m[1]||m[2],how:'select',edit:'replace',put:m[3]};
   return null;
 }
+// "Add tomorrow after meeting": a word gets its space, a comma does not.
+const MARKS={comma:',','full stop':'.',period:'.','question mark':'?','exclamation mark':'!','exclamation point':'!',colon:':',semicolon:';',dash:' –',hyphen:'-'};
+function beside(old,put,side){
+  const mark=MARKS[put.toLowerCase().replace(/^an? /,'')],[,lead,core,tail]=/^([^\p{L}\p{N}]*)([\s\S]*?)([^\p{L}\p{N}]*)$/u.exec(old);
+  if(mark)return side==='before'?lead+mark.trim()+core+tail:lead+core+mark+tail;
+  return side==='before'?lead+put+' '+core+tail:lead+core+' '+put+tail;
+}
+// Capitals, quotes and brackets need no AI.
+function formed(old,how){
+  const [,lead,core,tail]=/^([^\p{L}\p{N}]*)([\s\S]*?)([^\p{L}\p{N}]*)$/u.exec(old);
+  if(how==='upper')return old.toUpperCase();if(how==='lower')return old.toLowerCase();
+  if(how==='title')return old.replace(/(^|[\s(“"'‘-])(\p{L})/gu,(m,a,c)=>a+c.toUpperCase());
+  return how==='quotes'?lead+'"'+core+(/^[.!?]+$/.test(tail)&&core.includes(' ')?tail+'"':'"'+tail):lead+'('+core+')'+tail;
+}
+const FORM=[[/^(?:make|put|turn|change) (?:this (word|line|sentence|paragraph)|the words? (.{1,60}?)) (?:in(?:to)? |to )?(?:all )?(?:upper ?case|capitals?|caps|capital letters)$/i,'upper'],[/^uppercase this (word|line|sentence|paragraph)$/i,'upper'],
+  [/^(?:make|put|turn|change) (?:this (word|line|sentence|paragraph)|the words? (.{1,60}?)) (?:in(?:to)? |to )?(?:all )?(?:lower ?case|small letters)$/i,'lower'],[/^lowercase this (word|line|sentence|paragraph)$/i,'lower'],
+  [/^capitali[sz]e (?:this (word|line|sentence|paragraph)|the words? (.{1,60}))$/i,'title'],[/^(?:make|put|turn) this (word|line|sentence) (?:in(?:to)? )?title case$/i,'title'],
+  [/^(?:put|wrap) (?:this (word|line|sentence)|the words? (.{1,60}?)) in(?:side)? (?:quotes|quotation marks|quote marks)$|^quote this (word|sentence)$/i,'quotes'],[/^(?:put|wrap) (?:this (word|line|sentence)|the words? (.{1,60}?)) in(?:side)? (?:brackets|parentheses)$/i,'brackets']];
 // The new words in the clothes of the old ones: the same capital at the start and the same punctuation around them.
 function dressed(put,old){
   const [,lead,core,tail]=/^([^\p{L}\p{N}]*)([\s\S]*?)([^\p{L}\p{N}]*)$/u.exec(old),first=[...core][0]||'',new1=[...put][0]||'';
@@ -59,7 +86,7 @@ function spanOf(lines,intent,point){
   const mouse=intent.at?wordsAt(lines,point,'word'):null;if(intent.at&&!mouse)return {missing:'pointer'};
   const boxes=words=>findWords(lines,words).map(x=>x.box).sort((a,b)=>a.y-b.y||a.x-b.x),pointed=mouse&&[mouse.box];
   const starts=intent.name==='the pointer'?pointed:boxes(intent.name);if(!starts.length)return {missing:intent.name};
-  if(!intent.until)return {text:intent.name,first:starts[0],last:starts[0],count:starts.length};
+  if(!intent.until)return {text:intent.name,first:starts[0],last:starts[0],count:starts.length,all:starts};
   const ends=intent.until==='the pointer'?pointed:boxes(intent.until);if(!ends.length)return {missing:intent.until};
   // The first pair that reads in order: the start nearest above its end, so "from total" means the total just before.
   for(const end of ends){const start=starts.filter(a=>after(end,a)).at(-1);if(start)return {first:start,last:end};}
@@ -78,28 +105,46 @@ async function selectWords(intent,{bridge,read,type,erase,rewrite,point,blocked,
   if(span.missing==='pointer')throw refuse('I don’t see any words under the mouse. Point at the text, then say it again.');
   if(span.missing)throw refuse(`I don’t see “${span.missing}” in ${app}. Both ends need to be on the screen.`);
   if(span.order)throw refuse(`“${intent.until}” comes before “${intent.name}” here. Say them the other way round.`);
-  if(intent.edit&&span.count>1)throw refuse(`“${intent.name}” appears ${span.count} times here, so I changed nothing. Point at the one you mean and say “${intent.edit==='delete'?'delete this word':`change this word to ${intent.put}`}”.`);
-  const {first,last}=span,at=(x,y)=>({x:Math.round(b.x+x*sx),y:Math.round(b.y+y*sy)});
-  const from=at(first.x-1,first.y+first.height/2),to=at(last.x+last.width-1,last.y+last.height/2);
-  const done=await bridge.selectBetween({...from,toX:to.x,toY:to.y,handle:window.handle,...(!intent.unit||intent.unit==='word'?{trim:true}:{})},{talbyPid,signal});
-  if(done.selected==='')throw new Error(`I clicked in ${app}, but it didn’t select the text. Some apps don’t allow it.`);
-  const got=typeof done.selected==='string'?done.selected.replace(/\s+/g,' ').trim():null,words=got??span.text??'';
-  // The app's own answer counts only if it is the text that was meant: the same first and last words.
-  const ends=t=>fold(t).split(' ').filter(Boolean),g=ends(got||''),want=span.text?ends(span.text):[...ends(intent.name==='the pointer'?g[0]||'':intent.name),...ends(intent.until==='the pointer'?g.at(-1)||'':intent.until)];
-  const verified=!!g.length&&g[0]===want[0]&&g.at(-1)===want.at(-1),short=words.length>120?words.slice(0,70).trim()+' … '+words.slice(-40).trim():words;
+  if(intent.edit&&!intent.every&&span.count>1)throw refuse(`“${intent.name}” appears ${span.count} times here, so I changed nothing. ${intent.edit==='delete'?`Point at the one you mean and say “delete this word”, or say “delete every ${intent.name}”`:intent.edit==='replace'?`Point at the one you mean and say “change this word to ${intent.put}”, or say “change every ${intent.name} to ${intent.put}”`:'Say a few of the words next to it too, so I know which one'}.`);
+  const at=(x,y)=>({x:Math.round(b.x+x*sx),y:Math.round(b.y+y*sy)}),letter=c=>/[\p{L}\p{N}]/u.test(c||'');
+  const ends=t=>fold(t).split(' ').filter(Boolean),shorten=t=>t.length>120?t.slice(0,70).trim()+' … '+t.slice(-40).trim():t;
+  const pick=async({first,last})=>{
+    const from=at(first.x-1,first.y+first.height/2),to=at(last.x+last.width-1,last.y+last.height/2);
+    const done=await bridge.selectBetween({...from,toX:to.x,toY:to.y,handle:window.handle,...(!intent.unit||intent.unit==='word'?{trim:true}:{})},{talbyPid,signal});
+    if(done.selected==='')throw new Error(`I clicked in ${app}, but it didn’t select the text. Some apps don’t allow it.`);
+    const got=typeof done.selected==='string'?done.selected.replace(/\s+/g,' ').trim():null,g=ends(got||'');
+    // The app's own answer counts only if it is the text that was meant: the same first and last words.
+    const want=span.text?ends(span.text):[...ends(intent.name==='the pointer'?g[0]||'':intent.name),...ends(intent.until==='the pointer'?g.at(-1)||'':intent.until)];
+    return {done,got,verified:!!g.length&&g[0]===want[0]&&g.at(-1)===want.at(-1)};
+  };
   if(intent.edit){
-    const letter=c=>/[\p{L}\p{N}]/u.test(c||'');
-    if(done.editable===false)throw new Error(`That text in ${app} can’t be edited, so nothing was changed.`);
-    // A long passage read from a picture may have a letter wrong; its first and last word and its length still have to match the app's own text.
-    const near=intent.unit&&intent.unit!=='word'&&g[0]===want[0]&&g.at(-1)===want.at(-1)&&Math.abs(fold(got||'').length-fold(span.text).length)<=Math.max(2,fold(span.text).length*.05);
-    if(done.editable!==true||!got||!near&&fold(got)!==fold(span.text)||letter(done.before)||letter(done.after))throw new Error(`I selected the text in ${app}, but couldn’t confirm it’s exactly “${span.text.slice(0,60)}”, so I changed nothing. If it looks right, say “type” and the new words.`);
-    signal?.throwIfAborted();
-    if(intent.edit==='delete'){
-      // One of the spaces around deleted words goes with them: the one before, or at the start of a line the one after.
-      const lineStart=!done.before||/[\r\n]/.test(done.before),before=/^[ \t]$/.test(done.before||'')&&!letter(done.after);
-      await erase({back:before?1:0,forward:lineStart&&done.after===' '?2:1});
-      return {message:`Deleted “${short}” in ${app}. Say “undo that” to bring it back.`,kind:'window',evidence:{state:'handoff',method:'send-input'}};
+    // Nothing is changed before the app has said which text is selected, that it is the text that was meant, and that it can be edited.
+    const sure=async place=>{
+      const {done,got,verified}=await pick(place);
+      if(done.editable===false)throw new Error(`That text in ${app} can’t be edited, so nothing was changed.`);
+      // A long passage read from a picture may have a letter wrong; its first and last word and its length still have to match the app's own text.
+      const near=intent.unit&&intent.unit!=='word'&&verified&&Math.abs(fold(got).length-fold(span.text).length)<=Math.max(2,fold(span.text).length*.05);
+      if(done.editable!==true||!got||!near&&fold(got)!==fold(span.text)||letter(done.before)||letter(done.after))throw new Error(`I selected the text in ${app}, but couldn’t confirm it’s exactly “${span.text.slice(0,60)}”, so I changed nothing. If it looks right, say “type” and the new words.`);
+      signal?.throwIfAborted();return {done,short:shorten(got)};
+    };
+    const change=async({done})=>{
+      if(intent.edit==='delete'){
+        // One of the spaces around deleted words goes with them: the one before, or at the start of a line the one after.
+        const lineStart=!done.before||/[\r\n]/.test(done.before),before=/^[ \t]$/.test(done.before||'')&&!letter(done.after);
+        await erase({back:before?1:0,forward:lineStart&&done.after===' '?2:1});return '';
+      }
+      const put=intent.edit==='insert'?beside(done.selected,intent.put,intent.side):intent.edit==='form'?formed(done.selected,intent.put):dressed(intent.put,done.selected);
+      if(put!==done.selected)await type(put);return put.trim();
+    };
+    if(intent.every){
+      // From the last one up, so the ones still to come have not moved. It stops at the first one it can't be sure of.
+      const places=span.all.slice(-40).reverse();let count=0;
+      for(const place of places){let one;try{one=await sure({first:place,last:place});}catch(error){if(!count||signal?.aborted)throw error;break;}await change(one);count++;}
+      const did=intent.edit==='delete'?`Deleted “${intent.name}”`:`Changed “${intent.name}” to “${intent.put}”`,times=count===1?'once':`${count} times`;
+      return {message:`${did} ${times} in ${app}, everywhere it shows on the screen${count<places.length?`, except ${places.length-count} I couldn’t be sure of`:''}. If there’s more further down, scroll and say it again.`,kind:'window',edits:count,evidence:{state:'handoff',method:'send-input'}};
     }
+    const one=await sure(span),{done,short}=one;
+    if(intent.edit==='caret'){await erase({arrow:intent.side==='before'?'left':'right'});return {message:`The cursor is ${intent.side} “${short}” in ${app}. Say “type” and your words.`,kind:'window',evidence:{state:'handoff',method:'send-input'}};}
     if(intent.edit==='rewrite'){
       if(done.selected.length>=4000)throw refuse('That is too long to rewrite in one go. Try one paragraph.');
       const fresh=await rewrite(intent.put,done.selected.trim());signal?.throwIfAborted();
@@ -107,13 +152,15 @@ async function selectWords(intent,{bridge,read,type,erase,rewrite,point,blocked,
       if(!fresh)throw new Error('The AI didn’t return any text, so nothing was changed.');
       if(fresh===done.selected.trim())return {message:`That ${intent.unit} already reads that way, so I changed nothing.`,kind:'window',evidence:{state:'unchanged',method:'uia-read-back'}};
       const [,lead,tail]=/^(\s*)[\s\S]*?(\s*)$/.exec(done.selected);await type(lead+fresh+tail);
-      return {message:`Rewrote the ${intent.unit} in ${app}: “${fresh.length>300?fresh.slice(0,299)+'…':fresh}” Say “undo that” to put the old one back.`,kind:'window',evidence:{state:'handoff',method:'send-input'}};
+      return {message:`Rewrote the ${intent.unit} in ${app}: “${fresh.length>300?fresh.slice(0,299)+'…':fresh}” Say “undo that” to put the old one back.`,kind:'window',edits:1,evidence:{state:'handoff',method:'send-input'}};
     }
-    const put=dressed(intent.put,done.selected);await type(put);
-    return {message:`Changed “${short}” to “${put.trim()}” in ${app}. Say “undo that” to put it back.`,kind:'window',evidence:{state:'handoff',method:'send-input'}};
+    const put=await change(one);
+    if(intent.edit!=='delete'&&put===done.selected.trim())return {message:`“${short}” already reads that way, so I changed nothing.`,kind:'window',evidence:{state:'unchanged',method:'uia-read-back'}};
+    return {message:intent.edit==='delete'?`Deleted “${short}” in ${app}. Say “undo that” to bring it back.`:`Changed “${short}” to “${shorten(put)}” in ${app}. Say “undo that” to put it back.`,kind:'window',edits:1,evidence:{state:'handoff',method:'send-input'}};
   }
+  const {got,verified}=await pick(span),short=shorten(got??span.text??'');
   const what=intent.unit?`the ${intent.unit}`:intent.until?'the text':'the words';
   const more=span.count>1?` It appears ${span.count} times; this is the first.`:'';
   return {message:`Selected ${what}${short?`: “${short}”${/[.!?…]$/.test(short)?'':'.'}`:` in ${app}.`}${more} Say “copy it” or “make it bold”.`,kind:'window',evidence:verified?{state:'verified',method:'uia-read-back'}:{state:'handoff',method:'send-input'}};
 }
-module.exports={parseEditWords,dressed,parseSelectWords,parseSelectThen,spanOf,selectWords};
+module.exports={beside,formed,parseEditWords,dressed,parseSelectWords,parseSelectThen,spanOf,selectWords};

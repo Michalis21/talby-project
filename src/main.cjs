@@ -615,7 +615,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   // Right after Talby selected text, "copy it" means that text, not Talby's last answer (CAT-A371).
   if(selectedAt&&Date.now()-selectedAt<60000&&intent.type==='clipboard'&&intent.op==='copy-answer'&&/^(?:please )?copy (?:it|that|this)(?: please)?[.!]?$/i.test(String(text).trim()))intent={type:'keys',combo:'ctrl+c',repeat:1};
   // After an edit by voice, "undo that" is the app's own undo (CAT-A372).
-  if(selectedAt&&selectedEdit&&Date.now()-selectedAt<60000&&intent.type==='undo')intent={type:'keys',combo:'ctrl+z',repeat:1};
+  if(selectedAt&&selectedEdit&&Date.now()-selectedAt<60000&&intent.type==='undo')intent={type:'keys',combo:'ctrl+z',repeat:Math.min(20,selectedEdit)};
   if(intent.type!=='help')selectedAt=0;
   if(intent.type==='help'&&intent.topic==='point-words')intent=await pointWordsRequest(intent);
   if(intent.type==='help'&&intent.topic==='note')intent=noteRequest(intent);
@@ -1428,7 +1428,7 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       if(privateActive())return {message:require('./core/private-mode.cjs').REFUSAL,kind:'window',evidence:{state:'unchanged',method:'ocr-read'}};
       checkPermission?.();signal.throwIfAborted();hideNumbers();
       const at=screen.dipToScreenPoint(screen.getCursorScreenPoint()),{windowsOcr}=require('./core/screen-text.cjs'),{blocked}=require('./core/screen-memory.cjs');
-      const done=await require('./core/select-words.cjs').selectWords(intent,{point:{x:Math.round(at.x),y:Math.round(at.y)},bridge:desktopBridge,talbyPid:process.pid,label:require('./core/window-control.cjs').labelFor,signal,
+      const {edits=0,...done}=await require('./core/select-words.cjs').selectWords(intent,{point:{x:Math.round(at.x),y:Math.round(at.y)},bridge:desktopBridge,talbyPid:process.pid,label:require('./core/window-control.cjs').labelFor,signal,
         blocked:w=>blocked({app:w.app,title:w.title}),
         ...(()=>{const front=async()=>{checkPermission?.();if(!systemHost?.available)throw new Error('Changing text needs Talby on 64-bit Windows. Nothing was changed.');return (await systemHost.call({action:'foreground'},{timeout:2000}))?.window;};
           return {rewrite:async(instruction,original)=>{
@@ -1439,9 +1439,9 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
               const now=await front();if(now?.handle!==target?.handle||(await copySelection(now)).trim()!==original.replace(/\r\n?/g,'\n').trim())return null;
               return plainWriting(answer);},
             type:async words=>systemHost.call({action:'type',text:words,target:await front(),talbyPid:process.pid},{timeout:30000}),
-            erase:async({forward,back})=>{const target=await front();for(const [combo,times] of [['delete',forward],['backspace',back]])if(times){const codes=require('./core/key-press.cjs').keyCodes({type:'keys',combo,repeat:times});await systemHost.call({action:'press-keys',mods:codes.mods,key:codes.key,repeat:times,target,talbyPid:process.pid},{timeout:6000});}}};})(),
+            erase:async({forward,back,arrow})=>{const target=await front();for(const [combo,times] of [['delete',forward],['backspace',back],[arrow,arrow?1:0]])if(times){const codes=require('./core/key-press.cjs').keyCodes({type:'keys',combo,repeat:times});await systemHost.call({action:'press-keys',mods:codes.mods,key:codes.key,repeat:times,target,talbyPid:process.pid},{timeout:6000});}}};})(),
         read:async w=>{const shot=await captureWindowFile(w);try{const {results:[one]=[]}=await windowsOcr([shot.file],{signal,words:true});if(!one?.ok)throw Object.assign(new Error('Windows could not read this window.'),{notStarted:true});return one;}finally{await shot.cleanup();}}});
-      selectedAt=Date.now();selectedEdit=!!intent.edit;return done;
+      selectedAt=Date.now();selectedEdit=edits;return done;
     }
     if(intent.type==='click'&&intent.at==='pointer'){
       if(!desktopBridge||process.platform!=='win32')throw Object.assign(new Error('Clicking where the mouse is needs Talby on Windows.'),{notStarted:true});
@@ -2199,7 +2199,7 @@ async function pointRequest(intent){
   return r.ask?{type:'ai',text:r.ask,fromPointer:true}:{type:'help',topic:'point-answer',message:r.answer,...(r.read?{read:r.read}:{})};
 }
 // The words under the mouse, read from a picture of that window on this PC (CAT-A370).
-let selectedAt=0,selectedEdit=false,smokeRewrite=null;
+let selectedAt=0,selectedEdit=0,smokeRewrite=null;
 async function pointWordsRequest(intent){
   const say=message=>({type:'help',topic:'note-answer',message}),at=screen.getCursorScreenPoint();
   if(privateActive())return say(require('./core/private-mode.cjs').REFUSAL);
@@ -3502,7 +3502,11 @@ app.whenReady().then(async()=>{
                   // Fix this sentence (CAT-A373), with a prepared answer: this machine has no AI. Without one nothing may change.
                   const without=await say('Fix this sentence'),same=await pageNow();smokeRewrite='The umbrella is bright red.';
                   const t4=Date.now(),fixed=await say('Make this sentence more vivid'),took4=Date.now()-t4,after4=await pageNow();smokeRewrite=null;
-                  assert('“Make this sentence more vivid” rewrites it where it stands, and without an AI nothing changes (CAT-A373) · '+took4+' ms without the AI’s own time · '+[without,same,fixed,after4].map(x=>x.slice(0,140)).join(' | '),same===after3&&/Nothing was changed/.test(without)&&/^Rewrote the sentence/.test(fixed)&&/Heading The umbrella is bright red\. It waits/.test(after4));}
+                  assert('“Make this sentence more vivid” rewrites it where it stands, and without an AI nothing changes (CAT-A373) · '+took4+' ms without the AI’s own time · '+[without,same,fixed,after4].map(x=>x.slice(0,140)).join(' | '),same===after3&&/Nothing was changed/.test(without)&&/^Rewrote the sentence/.test(fixed)&&/Heading The umbrella is bright red\. It waits/.test(after4));
+                  // Every one at once, adding beside a word, and capitals (CAT-A374).
+                  await say('Press ctrl+end');await say('Type and red shoes, red hats');await new Promise(r=>setTimeout(r,300));
+                  const t5=Date.now(),every=await say('Change every red to green'),took5=Date.now()-t5,after5=await pageNow(),beside=await say('Add old before the word door'),comma=await say('Add a comma after shoes'),caps=await say('Make the word heading uppercase'),after6=await pageNow();
+                  assert('“Change every red to green” changes each one it can see, “add … before …” and capitals land where they should (CAT-A374) · '+took5+' ms · '+[every,after5,beside,comma,caps,after6].map(x=>x.slice(0,200)).join(' | '),/^Changed “red” to “green” 3 times/.test(every)&&/bright green\..*and green shoes, green hats$/i.test(after5)&&!/\bred\b/i.test(after5)&&/by the old door/.test(after6)&&/already|^Changed/.test(comma)&&/^HEADING /.test(after6));}
                 assert('“Copy this word / sentence / paragraph” takes the words under the mouse (CAT-A370) · '+line,/ms · umbrella \| The umbrella is red\. \| The umbrella is red\. It stands by the door\. Nobody uses it in summer\.$/i.test(line));
                 try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}fs.rmSync(page,{force:true});}
               // Scroll until (CAT-A328): a long page in Notepad with the words far below the first screen.
