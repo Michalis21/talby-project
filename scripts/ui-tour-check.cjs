@@ -166,6 +166,16 @@ async function check(name,fn){if(only&&!name.includes(only))return;const started
     assert.deepEqual(await axe(p),[]);if(shots)await p.screenshot({path:path.join(shots,'tolby-week-card.png')});
     assert.deepEqual(p.errors,[]);await p.context().close();
   });
+  await check('A followed topic becomes story cards with Pip, the number of outlets, and chips to see more or stop',async()=>{
+    const p=await open({init:()=>{const t=Date.now(),id='c1',messages=[{id:'m0',role:'user',text:'Follow news about SpaceX',time:t-9000},
+      {id:'m1',role:'assistant',text:'News on SpaceX, which you follow:\n1. [SpaceX catches its booster and lands the ship in one flight](https://news.example.com/1) — BBC · 12 min ago · ✓ 11 outlets\n2. [SpaceX moves its next cargo mission to January](https://news.example.com/2) — Space · 1 h ago · one source so far',kind:'schedule',time:t}];
+      localStorage.setItem('talby-preview-v1',JSON.stringify({state:'idle',message:'Ready',mic:{state:'off',message:'',level:0},settings:{language:'auto'},chats:[{id,title:'Topic',created:t,count:2,messages}],active:id,messages,timers:[],files:[],tolby:{name:'Tolby',tone:'sky',level:'suggest'}}));}});
+    await p.waitForSelector('.brief-card .brief-chip');
+    assert.equal(await p.locator('.story').count(),2);assert.equal(await p.locator('.story-check').textContent(),'✓ 11 outlets');assert.equal(await p.locator('.story-solo').textContent(),'one source so far');
+    assert.deepEqual(await p.$$eval('.brief-chip',n=>n.map(b=>b.textContent)),['All the latest','What’s waiting?','Stop following']);
+    assert.deepEqual(await axe(p),[]);if(shots)await p.screenshot({path:path.join(shots,'tolby-topic-card.png')});
+    assert.deepEqual(p.errors,[]);await p.context().close();
+  });
   await check('“Show my watches” becomes a card with Pip scanning and a one-tap Stop chip per watch',async()=>{
     const p=await open({init:()=>{const t=Date.now(),id='c1',messages=[{id:'m1',role:'assistant',text:'Scheduled:\n1. watching your downloads folder for new files\n2. “weather in Athens” every day at 07:30',kind:'answer',route:'local',time:t}];
       localStorage.setItem('talby-preview-v1',JSON.stringify({state:'idle',message:'Ready',mic:{state:'off',message:'',level:0},settings:{language:'auto'},chats:[{id,title:'W',created:t,count:1,messages}],active:id,messages,timers:[],files:[],tolby:{name:'Tolby',tone:'sky',level:'suggest'}}));}});
