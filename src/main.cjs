@@ -1144,7 +1144,7 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId}){
   if(['secret','account-number','number-sequence','email-address','file-path'].includes(personalReason(goal)))return null;
   const look=async()=>{try{const {window,items}=await desktopBridge.listFront({talbyPid:process.pid,signal});return {window,items:items.filter(i=>i.name.trim())};}
     catch(error){if(signal.aborted)throw error;return {window:null,items:[]};}};
-  const first=await look(),known=first.window&&!waiting?moves.recall(db.settings.learnedMoves,goal,first.window.app):null;
+  const first=await look(),known=first.window&&!waiting&&!ca.isGame(goal)?moves.recall(db.settings.learnedMoves,goal,first.window.app):null;
   const usable=freeCloud?.usable()===true;if(!usable&&!known)return null;
   // Typed in Talby itself, no app is in front: only a request that names its app can still be done (it is opened first).
   if(!first.window&&!waiting&&!ca.namesApp(goal))return null;
@@ -1160,7 +1160,7 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId}){
   try{
     result=await ca.runCloudAction({goal,look,signal,known,resume:waiting&&waiting.kind!=='consent'?waiting.run:null,approved:wentAhead&&waiting?.kind==='step',
       paused:()=>pausableWorkflow?.requested===true,say:words=>runtime.set(/^Working out/.test(words)?'thinking':'executing',words),
-      maySee:db.settings.cloudWords===true,see:async window=>{
+      game:ca.isGame(goal),left:()=>freeCloud?.snapshot().remaining??0,maySee:db.settings.cloudWords===true,see:async window=>{
         const {windowsOcr}=require('./core/screen-text.cjs');let shot=null;
         try{shot=await captureWindowFile(window);const {results:[one]=[]}=await windowsOcr([shot.file],{signal,words:true});return one?.ok?require('./core/screen-words.cjs').screenWords(one,window):{items:[],text:''};}
         catch(error){if(signal.aborted)throw error;return {items:[],text:''};}finally{await shot?.cleanup();}},
@@ -1175,7 +1175,7 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId}){
         try{await act(target);return true;}catch(error){if(signal.aborted||/blocked in Extensions/.test(error.message))throw error;return false;}},
       ask:(messages,schema)=>{if(!usable)throw Object.assign(new Error('The steps I remembered didn’t work here, and free AI isn’t available right now.'),{code:'unavailable'});return freeCloud.act(messages,schema,signal);}});
   }finally{if(pausableWorkflow?.id===taskId){pausableWorkflow=null;syncHandsOff();}}
-  if(result.state==='words'){await issueApproval(text,{window:result.window});cloudPause={kind:'words',request:text,goal,run:result.run,at:Date.now()};return {message:require('./core/screen-words.cjs').CONSENT,evidence:{state:result.steps?'handoff':'unchanged',method:result.steps?'uia-invoke':'uia-read'}};}
+  if(result.state==='words'){await issueApproval(text,{window:result.window});cloudPause={kind:'words',request:text,goal,run:result.run,at:Date.now()};return {message:require('./core/screen-words.cjs')[ca.isGame(goal)?'GAME_CONSENT':'CONSENT'],evidence:{state:result.steps?'handoff':'unchanged',method:result.steps?'uia-invoke':'uia-read'}};}
   if(result.state==='approval'){await issueApproval(text,{window:result.window});cloudPause={kind:'step',request:text,goal,run:result.run,at:Date.now()};}
   else if(result.state==='paused'){voiceNotice='';cloudPause={kind:'paused',request:text,goal,run:result.run,at:Date.now(),scope,chat:db.active};}
   else{

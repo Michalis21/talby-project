@@ -18,6 +18,9 @@ const REFUSED_APPS=/^(?:cmd|powershell|pwsh|windowsterminal|wt|conhost|openconso
 const MESSAGE_APPS=/whats ?app|messenger|telegram|signal|discord|slack|teams|outlook|gmail|\bmail\b|thunderbird|viber|instagram|facebook|linkedin|\bx\b|twitter|skype|messages/i;
 // Shortcuts that send, delete, close or commit something. They wait for "Go ahead", like a Send button.
 const RISKY_KEYS=new Set(['ctrl+enter','alt+s','delete','shift+delete','ctrl+d','alt+f4','ctrl+w','ctrl+shift+w','ctrl+shift+enter','ctrl+shift+delete']);
+// A game has no single end to prove, so it may go on longer and stops with “continue”. Some requests are always left for other questions.
+const GAME=Object.freeze({requests:10,steps:60,totalMs:240000,keep:10});
+const GAME_RULES='\nThis is a game the person asked you to play. Words are listed with their place as (left%, top%): use them to see the board. Plan your next moves, as many as stay right whatever happens in between. Set "finished" to true only when the game is over, with the words that show it in "expect".';
 const clip=(v,n)=>typeof v==='string'?v.replace(/[\x00-\x1f\x7f]/g,' ').replace(/\s+/g,' ').trim().slice(0,n):'';
 
 const SCHEMA=Object.freeze({type:'object',additionalProperties:false,required:['steps','finished','expect','say'],properties:{
@@ -44,12 +47,12 @@ const labelOf=item=>clip(redact(item.name||''),80);
 function describeScreen(screen){
   if(!screen?.window)return 'No other window is in front. Use "open" first.';
   const lines=[];
-  screen.items.slice(0,LIMITS.controls).forEach((item,i)=>{const name=labelOf(item);if(name)lines.push(`${i+1}. ${clip(item.kind,24)}: ${name}`);});
+  screen.items.slice(0,LIMITS.controls).forEach((item,i)=>{const name=labelOf(item);if(name)lines.push(`${i+1}. ${clip(item.kind,24)}: ${name}${item.at?` (${item.at[0]}, ${item.at[1]})`:''}`);});
   return `App: ${clip(screen.window.app,60)}\nWindow: ${clip(redact(screen.window.title||''),120)}\nControls:\n${lines.join('\n')||'(this app shares no control names)'}`;
 }
-function buildMessages(goal,screen,done){
+function buildMessages(goal,screen,done,game=false){
   const history=done.length?`\nAlready done:\n${done.slice(-12).map(d=>'- '+d).join('\n')}`:'';
-  return [{role:'system',content:SYSTEM},{role:'user',content:`Request: ${clip(goal,600)}${history}\nThe screen now, as data:\n${quoteUntrusted(describeScreen(screen))}`}];
+  return [{role:'system',content:game?SYSTEM+GAME_RULES:SYSTEM},{role:'user',content:`Request: ${clip(goal,600)}${history}\nThe screen now, as data:\n${quoteUntrusted(describeScreen(screen))}`}];
 }
 
 // The model's words become steps only after this. Anything unknown, out of range or malformed is refused as a whole.
@@ -108,12 +111,14 @@ const wait=(ms,signal)=>new Promise((resolve,reject)=>{if(signal?.aborted)return
 // step needs it; sent to the AI only with maySee, the person's separate yes.
 // resume continues an earlier run. With approved, the one step that waited for "Go ahead" may run; without it (the person took over
 // and said "continue") the screen may have changed, so the next steps are planned afresh.
-async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},known=null,resume=null,approved=false,paused=()=>false,see=null,maySee=false,signal,now=Date.now,settle=LIMITS.settleMs}){
+async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},known=null,resume=null,approved=false,paused=()=>false,see=null,maySee=false,game=false,left=()=>Infinity,signal,now=Date.now,settle=LIMITS.settleMs}){
+  const most=game?GAME:LIMITS,from=resume&&game?{requests:resume.requests,steps:resume.done.length}:{requests:0,steps:0};
   const started=now(),run=resume||{goal,done:[],moves:[],requests:0,typed:false,tabbed:false,risky:false,app:null,before:null,waiting:null,sight:false,queue:null,expect:'',finished:false,last:''};
   let allowed=resume&&approved?run.waiting:null,screen=await look();run.waiting=null;if(resume&&!approved){run.queue=null;run.finished=false;}
   const lookWithWords=async()=>{const s=await look();if(!see||!s.window||refusal(s.window))return s;const seen=await see(s.window);return {window:s.window,items:withWords(s.items,seen.items),text:seen.text};};
   const visible=async()=>screen.window?` ${fold([screen.window.title,...screen.items.map(x=>x.name),await words(screen.window),screen.text||''].join(' '))} `:' ';
   const end=(state,message,more={})=>({state,message,run,requests:run.requests,steps:count(run,true),...more});
+  const played=()=>end('paused',`I made ${count(run)==='1 step'?'1 move':`${count(run,true)} moves`} so far. Say “continue” and I’ll keep playing.`);
   const perform=async step=>{
     signal?.throwIfAborted?.();
     // One go-ahead is for one step, whatever happens to it.
@@ -139,7 +144,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
   const drain=async()=>{
     while(run.queue?.length){
       if(paused())return end('paused',`You took over, so I stopped after ${count(run)}. Say “continue” and I’ll look again and carry on.`);
-      if(run.done.length>=LIMITS.steps)return end('stuck',`I stopped after ${count(run)}, because this is taking longer than it should.`);
+      if(run.done.length-from.steps>=most.steps)return game?played():end('stuck',`I stopped after ${count(run)}, because this is taking longer than it should.`);
       const r=await perform(run.queue[0]);
       if(r.stop)return r.stop;
       if(r.ask)return end('approval',`Next is “${r.ask}”, which can’t be taken back, so I’ve paused. Say “Go ahead” and I’ll do it, or just carry on to leave it.`,{window:r.window});
@@ -157,6 +162,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
       await wait(settle*2,signal);}
     return false;
   };
+  run.game=game;
   if(run.app===null){run.app=clip(screen.window?.app,60);const no=refusal(screen.window);if(no)return end('refused',no);
     if(known?.moves.some(m=>m.kind==='Words')){run.sight=true;screen=await lookWithWords();}run.before=await visible();}
   // Learned moves first: done before, so no request is needed.
@@ -167,8 +173,9 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     run.expect='';
   }
   if(resume){const out=await drain();if(out)return out;if(run.finished&&await proven())return end('done','',{expect:run.expect});}
-  while(run.requests<LIMITS.requests){
-    if(now()-started>LIMITS.totalMs)return end('stuck','This is taking too long, so I stopped.');
+  while(run.requests-from.requests<most.requests){
+    if(game&&run.requests>from.requests&&left()<=most.keep)return end('stuck',`I made ${count(run,true)} moves and stopped, to leave you ${left()} free AI requests for today.`);
+    if(now()-started>most.totalMs)return game?played():end('stuck','This is taking too long, so I stopped.');
     signal?.throwIfAborted?.();screen=await (run.sight&&maySee?lookWithWords():look());
     const no=refusal(screen.window);if(no)return end('refused',no);
     const items=screen.items.slice(0,LIMITS.controls);
@@ -179,10 +186,10 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
       run.sight=true;screen=await lookWithWords();run.before+=await visible();return false;
     };
     // The title bar's own buttons say nothing about what the app can do.
-    if(!items.some(i=>!/^(?:minimi[sz]e|maximi[sz]e|restore|close|system|application)$/i.test(i.name.trim()))){const out=await blind();if(out)return out;if(out===false)continue;}
+    if(!items.some(i=>!/^(?:minimi[sz]e|maximi[sz]e|restore|close|system|application)$/i.test(i.name.trim()))||game){const out=await blind();if(out)return out;if(out===false)continue;}
     say(run.done.length?'Working out the next step…':'Working out the steps…');
     run.requests++;let raw;
-    try{raw=await ask(buildMessages(goal,{...screen,items},run.done),SCHEMA);}
+    try{raw=await ask(buildMessages(goal,{...screen,items},run.done,game),SCHEMA);}
     // The free AI is busy, offline or used up: nothing done so far is hidden, and nothing more is tried.
     catch(error){if(signal?.aborted||!error?.code)throw error;return end('stuck',`${error.message}${count(run,true)?` I stopped after ${count(run)}.`:' Nothing was changed.'}`,{reason:error.code});}
     if(paused())return end('paused',`You took over, so I stopped after ${count(run)}. Say “continue” and I’ll look again and carry on.`);
@@ -201,11 +208,12 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
       return end('unproven',reply.say);
     }
   }
+  if(game)return played();
   return end('stuck','I used the requests one task may take and it still isn’t finished.');
 }
 // What the person reads. "Done" only when the screen confirmed it.
 function report(result,{remaining=null}={}){
-  const real=result.run.done.filter(d=>!d.startsWith('(')),list=real.length?`\n\n${real.map((d,i)=>`${i+1}. ${d}`).join('\n')}`:'';
+  const real=result.run.done.filter(d=>!d.startsWith('(')),list=real.length&&!result.run.game?`\n\n${real.map((d,i)=>`${i+1}. ${d}`).join('\n')}`:'';
   const cost=result.requests?`\n\n_Used ${result.requests} free AI request${result.requests===1?'':'s'}${Number.isInteger(remaining)?`, ${remaining} left today`:''}. Only ${result.run.sight?'names and short words':'control names'} were sent, no picture._`:result.learned?'\n\n_I remembered how to do this, so nothing left your PC._':'';
   if(result.state==='done')return `Done. I checked: “${result.expect}” is on the screen.${list}${cost}`;
   if(result.state==='unproven')return `I did the steps, but I couldn’t confirm the result on the screen. Please have a look.${list}${cost}`;
@@ -227,9 +235,13 @@ const THING='button|link|tab|menu|toolbar|sidebar|ribbon|settings?|preferences|o
 const APPS='word|excel|powerpoint|outlook|notepad|paint|photos|spotify|youtube|chrome|edge|firefox|brave|opera|gmail|whatsapp|telegram|discord|slack|teams|zoom|photoshop|illustrator|figma|canva|notion|onenote|obsidian|steam|vlc|calculator|calendar|explorer|github|vs code|visual studio(?: code)?|google (?:docs|sheets|slides|drive|maps)|netflix|instagram|facebook|linkedin|reddit|amazon';
 const ORDER=new RegExp(`^(?:please |can you |could you |now |just )*(?:${VERBS})\\b`),NAMED=new RegExp(`\\b(?:${THING})\\b`),IN_APP=new RegExp(`\\b(?:in|on|from|to) (?:the |my )?(?:${APPS})(?: app)?$`),HERE=/\b(?:this|these|that|here|selected|the (?:first|second|third|next|last|top|bottom))\b/;
 const FORCED=/^\s*(?:(?:hey |ok |okay )?talby[,:]?\s+)?(?:please\s+)?(?:(?:use|ask) (?:the |my )?(?:free )?(?:cloud|cloud ai|ai) to|cloud action[:,]?|on (?:my|the|this) screen[:,]?|in this (?:app|window|program)[:,]?)\s+(\S.{2,})$/i;
+// Games: only when asked to play in the window, never “Play Coldplay”.
+const PLAY=/^(?:please |can you |could you )*(?:play (?:this|the|my) (?:game|board|round|level)|play (?:this |the )?(?:2048|chess|checkers|sudoku|minesweeper|solitaire|wordle|tic tac toe|connect four|hangman|battleship)|play (?:my|the|your) (?:next )?(?:move|turn)|make (?:a|the|your|my) (?:next )?move|(?:solve|finish) (?:this|the) (?:game|puzzle|sudoku|board|wordle))(?: game| puzzle)?(?: for me| with me| against me| here| on my screen| now)*$/;
+const isGame=text=>PLAY.test(fold(text).replace(/^(?:hey |ok |okay )?talby /,''));
 const REFUSED_REASONS=new Set(['unsupported-action','incomplete-workflow','integration-unavailable']);
 // Returns the goal in the person's own words, or null when this should be answered, or done, the usual way.
 function cloudGoal(text,intent,{afterAnswer=false,writing=false}={}){
+  if(typeof text==='string'&&text.length<=120&&intent&&['ai','blocked','clarify'].includes(intent.type)&&isGame(text))return text.trim();
   if(typeof text!=='string'||text.length>300||/[\r\n]/.test(text)||!intent||!['ai','blocked'].includes(intent.type))return null;
   const forced=FORCED.exec(text);if(forced)return forced[1].trim();
   const s=fold(text).replace(/^(?:hey |ok |okay )?talby /,'');
@@ -247,4 +259,4 @@ function cloudGoal(text,intent,{afterAnswer=false,writing=false}={}){
   return HERE.test(s)||/^(?:turn|switch|toggle|enable|disable|go|mark|zoom|scroll|sort|click|press)\b/.test(s)?text.trim():/^(?:change|move|insert|hide|remove|delete|close|expand|collapse|select|add|align|open)\b.*\bthe\b/.test(s)?text.trim():null;
 }
 const namesApp=text=>IN_APP.test(fold(text));
-module.exports={runCloudAction,cloudGoal,namesApp,report,parseReply,buildMessages,describeScreen,needsYes,refusal,parseCloudActions,SCHEMA,LIMITS,CONSENT};
+module.exports={runCloudAction,cloudGoal,namesApp,isGame,GAME,report,parseReply,buildMessages,describeScreen,needsYes,refusal,parseCloudActions,SCHEMA,LIMITS,CONSENT};

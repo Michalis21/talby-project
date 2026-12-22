@@ -23,11 +23,12 @@ function screenWords(read,window){
   const labels=labelsOf(read?.lines),items=[];
   for(const l of labels){
     if(items.length>=MAX)break;
-    if(l.count>MAX_WORDS||l.text.length<2||l.text.length>MAX_CHARS||!/[\p{L}\p{N}]/u.test(l.text)||redact(l.text)!==l.text)continue;
+    if(l.count>MAX_WORDS||l.text.length>MAX_CHARS||!/[\p{L}\p{N}]/u.test(l.text)||redact(l.text)!==l.text)continue;
     if(['email-address','number-sequence','account-number','secret','file-path'].includes(personalReason(l.text)))continue;
     let point;try{point=toScreen(l.box,read,window.bounds);}catch{continue;}
     // The place is part of the reference, so the same word somewhere else is never taken for this one by accident.
-    items.push({ref:`words:${Math.round(point.x/12)}.${Math.round(point.y/12)}`,name:l.text,kind:'Words',point});
+    items.push({ref:`words:${Math.round(point.x/12)}.${Math.round(point.y/12)}`,name:l.text,kind:'Words',point,
+      at:[Math.round((point.x-window.bounds.x)/window.bounds.width*100),Math.round((point.y-window.bounds.y)/window.bounds.height*100)]});
   }
   return {items,text:labels.map(l=>l.text).join(' ')};
 }
@@ -37,4 +38,5 @@ function withWords(items,words){
   return [...items.slice(0,99-Math.min(words.length,40)),...words.filter(w=>!known.has(fold(w.name)))].slice(0,99);
 }
 const CONSENT='This app doesn’t name its buttons for Windows. I can read the short words in this window on your PC, delete the picture, and give your free AI only those words, no picture and no sentences. Say “Go ahead” to allow that from now on.';
-module.exports={screenWords,labelsOf,withWords,CONSENT};
+const GAME_CONSENT='To play, I read the short words and numbers in this window on your PC, delete the picture, and give your free AI only those words and where they stand, no picture. Say “Go ahead” to allow that from now on.';
+module.exports={screenWords,labelsOf,withWords,CONSENT,GAME_CONSENT};

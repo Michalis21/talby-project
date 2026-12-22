@@ -42,3 +42,31 @@ test('a plan that finds nothing among many names tries the words once, and a ris
     ask:async()=>JSON.stringify(s.asked++?{steps:[{do:'click',n:6}],finished:true,expect:'x',say:''}:{steps:[],finished:false,expect:'',say:'Not in the list.'})};
   const r=await ca.runCloudAction({goal:'g',...deps});assert.equal(r.state,'approval');assert.deepEqual(s.did,[]);assert.equal(s.asked,2);
 });
+
+// CAT-A504: turn-based games that show words or numbers.
+const {interpretRequest}=require('../src/core/request-routing.cjs');
+test('games: asked in everyday words, never confused with music',()=>{
+  const goal=t=>ca.cloudGoal(t,interpretRequest(t,{messages:[]}));
+  for(const t of ['Play this game for me','Play 2048','Play chess against me','Make the next move','Solve this sudoku'])assert.equal(goal(t),t);
+  for(const t of ['Play Coldplay','Play the first video','Play the new game trailer on YouTube','Play my playlist'])assert.ok(!ca.isGame(t),t);
+});
+// A small 2048: arrow keys move, the numbers are painted.
+function board(){
+  let n=2;const s={asked:[],keys:0};
+  const deps={settle:0,game:true,maySee:true,look:async()=>({window,items:[]}),words:async()=>'',open:async()=>true,click:async()=>{},keys:async()=>{s.keys++;n++;},
+    see:async()=>({items:[{ref:'words:1.1',name:String(n),kind:'Words',point:{x:1,y:1},at:[25,40]}],text:String(n)})};
+  const ask=async m=>{s.asked.push(m);return JSON.stringify({steps:[{do:'key',combo:'left'},{do:'key',combo:'up'}],finished:false,expect:'',say:''});};
+  return {s,deps,ask};
+}
+test('a game is played from the numbers and where they stand, pauses, and goes on with “continue”',async()=>{
+  const {s,deps,ask}=board(),r=await ca.runCloudAction({goal:'Play 2048',ask,...deps});
+  assert.equal(r.state,'paused');assert.equal(r.requests,ca.GAME.requests);assert.equal(s.keys,ca.GAME.requests*2);assert.match(r.message,/20 moves so far.*continue/);
+  assert.match(s.asked[0][1].content,/Words: 2 \(25, 40\)/);assert.match(s.asked[0][0].content,/This is a game/);
+  const more=await ca.runCloudAction({goal:'Play 2048',resume:r.run,ask,...deps});assert.equal(more.requests,ca.GAME.requests*2);
+});
+test('a game leaves free requests for the rest of the day, and needs the words’ own yes',async()=>{
+  const {deps,ask}=board();let left=12;
+  const r=await ca.runCloudAction({goal:'Play 2048',left:()=>left,ask:async m=>{left--;return ask(m);},...deps});
+  assert.equal(r.state,'stuck');assert.equal(left,10);assert.match(r.message,/leave you 10 free AI requests/);
+  assert.equal((await ca.runCloudAction({goal:'Play 2048',ask,...deps,maySee:false})).state,'words');
+});
