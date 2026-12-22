@@ -33,10 +33,30 @@ test('a source that never answers is given up at its own limit, and stopping the
   const c=new AbortController(),p=s.read(['calendar'],{wait:900,signal:c.signal});c.abort(new Error('Stopped.'));await assert.rejects(p,/Stopped/);
 });
 test('what a request needs is known from its words, and other requests load nothing',()=>{
-  const p=require('../src/core/intent.cjs').parseIntent;assert.deepEqual(needsOf(p('Tolby, what’s next?')),['calendar']);assert.deepEqual(needsOf(p('Tolby, brief me now')),['calendar','mail','weather']);
-  assert.deepEqual(needsOf(p('What did I miss?')),['calendar']);assert.deepEqual(needsOf(p('Open Chrome')),[]);assert.deepEqual(needsOf(null),[]);
+  const p=require('../src/core/intent.cjs').parseIntent;assert.deepEqual(needsOf(p('Tolby, what’s next?')),['calendar']);assert.deepEqual(needsOf(p('Tolby, brief me now')),['calendar','mail','weather','disk','downloads']);
+  assert.deepEqual(needsOf(p('What did I miss?')),['calendar','disk','downloads']);assert.deepEqual(needsOf(p('What did I miss?'),{off:true}),[]);assert.deepEqual(needsOf(p('Open Chrome')),[]);assert.deepEqual(needsOf(null),[]);
   const main=fs.readFileSync(path.join(__dirname,'../src/main.cjs'),'utf8');assert.match(main,/sources\.warm\(need\)/);assert.match(main,/write\(null\);calendarCache=null;sources\.forget\('calendar'\)/);assert.match(main,/store\.write\(url\);sources\.forget\('calendar'\)/);assert.equal(main.match(/sources\.forget\('mail'\)/g).length,2);
 });
 test('the brief says plainly when a source is missing',()=>{
   const text=require('../src/core/tolby-agent.cjs').composeBrief({now:new Date(2026,11,22,8),missing:lateNote(['mail'])});assert.match(text,/• Your email didn’t answer in time/);assert.doesNotMatch(text,/Nothing needs you yet/);
+});
+
+test('a folder that hangs is named, and is never opened a second time while the first try still hangs',async()=>{
+  let n=0,release;const s=new ReadySources({downloads:{fresh:1,stale:1,limit:30,once:true,load:()=>{n++;return n===1?new Promise(r=>{release=r;}):Promise.resolve(['a.exe']);}}});
+  assert.equal((await s.read(['downloads'],{wait:10})).downloads.state,'late');await sleep(50);
+  const from=performance.now();assert.equal((await s.read(['downloads'],{wait:500})).downloads.state,'late');assert.ok(performance.now()-from<200);assert.equal(n,1);
+  release(null);await sleep(5);assert.deepEqual((await s.read(['downloads'])).downloads.value,['a.exe']);assert.equal(n,2);
+  assert.equal(lateNote(['calendar','disk','downloads']),'Your calendar, disk space and Downloads folder didn’t answer in time, so they are not included. Ask again in a moment.');
+});
+test('“nothing slipped through” only calls fine what was really looked at',()=>{
+  const {report}=require('../src/core/tolby.cjs');
+  assert.match(report([],{calendarConnected:true}).text,/^Nothing slipped through\. Your tasks, reminders, calendar, disk and Downloads look fine\.$/);
+  const part=report([],{looked:{disk:true,downloads:false},calendarRead:false}).text;assert.equal(part,'Nothing slipped through. Your tasks, reminders and disk look fine.');
+  assert.match(report([],{looked:{}}).text,/Your tasks and reminders look fine\. Connect your calendar/);
+});
+test('typing and pointing give the same head start as speaking, and their words are neither kept nor logged',()=>{
+  const read=f=>fs.readFileSync(path.join(__dirname,'../src',f),'utf8'),main=read('main.cjs'),app=read('ui/app.js');
+  assert.match(main,/handle\('ready',text=>\(\{warming:warmFor\(text\)\.length>0\}\)\)/);assert.match(main,/chip=liveChip\(event\.text\);\}catch\{\}\s*warmFor\(event\.text\);/);
+  const body=/function warmFor\(text\)\{[\s\S]*?\n\}/.exec(main)[0];assert.doesNotMatch(body,/save\(|persist|console|addMessage/);
+  assert.match(read('preload.cjs'),/ready:text=>invoke\('ready',text\)/);assert.match(app,/setTimeout\(\(\)=>getReady\(commandInput\.value\),120\)/);assert.equal(app.match(/b\.dataset\.say=chip\.say/g).length,3);
 });

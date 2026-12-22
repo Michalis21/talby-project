@@ -306,15 +306,25 @@ const sources=new ReadySources({
     const text=calendarCache?.url===url&&Date.now()-calendarCache.at<120000?calendarCache.text:await fetchCalendarFeed(url,{fetch:(u,o)=>net.fetch(u,o),signal});if(signal.aborted)throw signal.reason;calendarCache={url,text,at:Date.now()};return {connected:true,events:parseICS(text)};}},
   mail:{fresh:300000,stale:900000,limit:6000,async load(){const saved=JSON.parse(await mailStore().read().catch(()=>null)||'null');return saved?.address?require('./core/imap-mail.cjs').unread({address:saved.address,password:saved.password,limit:3,timeoutMs:5000}):null;}},
   // Kept per saved city and per day, so yesterday's forecast is never read out as today's.
-  weather:{fresh:1800000,stale:10800000,limit:6000,key:()=>JSON.stringify(db.weatherPlace||null)+new Date().toDateString(),async load(signal){if(!db.weatherPlace||!net.isOnline())return null;return String((await runWeather({type:'weather',op:'forecast',day:'today',question:'general'},{fetch:(url,options)=>net.fetch(url,options),home:db.weatherPlace,saveHome:()=>{},signal})).message||'');}}
+  weather:{fresh:1800000,stale:10800000,limit:6000,key:()=>JSON.stringify(db.weatherPlace||null)+new Date().toDateString(),async load(signal){if(!db.weatherPlace||!net.isOnline())return null;return String((await runWeather({type:'weather',op:'forecast',day:'today',question:'general'},{fetch:(url,options)=>net.fetch(url,options),home:db.weatherPlace,saveHome:()=>{},signal})).message||'');}},
+  // On this PC, but not always quick: Downloads can sit on a sleeping network drive. Kept only for a moment, so a file you just removed is not named again.
+  disk:{fresh:10000,stale:10000,limit:6000,once:true,load:()=>require('./core/system-controls.cjs').readDiskSpace().catch(()=>null)},
+  downloads:{fresh:10000,stale:10000,limit:6000,once:true,load:oldInstallers}
 });
+// Names, sizes and dates of the installers in Downloads, never their contents.
+async function oldInstallers(){
+  try{const dir=app.getPath('downloads'),names=(await fs.promises.readdir(dir)).slice(0,400).filter(name=>/\.(?:exe|msi|msix|msixbundle|appx|iso|dmg)$/i.test(name));
+    return (await Promise.all(names.map(async name=>{try{const st=await fs.promises.stat(path.join(dir,name));return st.isFile()?{name,size:st.size,mtimeMs:st.mtimeMs}:null;}catch{return null;}}))).filter(Boolean);}catch{return null;}
+}
+// The words so far (spoken or typed), or the button under the pointer, already say what the answer will need: start loading it now. The words are not kept.
+function warmFor(text){
+  try{if(typeof text!=='string'||text.length<6||text.length>200)return [];
+    const need=needsOf(interpretRequest(text,{messages:[]}),{off:require('./core/tolby.cjs').normalizeLevel(db.settings.tolby)==='off'});if(need.length)sources.warm(need);return need;}catch{return [];}
+}
 // need: only what this question uses. wait: how long the question can spare; late sources are named in the answer.
 async function tolbySignals(signal,{need=['calendar','mail','weather','disk','downloads'],wait=1500}={}){
   const now=new Date(),outside=need.filter(n=>sources.defs[n]);
-  const [got,disk,downloads]=await Promise.all([sources.read(outside,{wait,signal}),
-    need.includes('disk')?require('./core/system-controls.cjs').readDiskSpace().catch(()=>null):null,
-    need.includes('downloads')?(async()=>{try{const dir=app.getPath('downloads'),names=(await fs.promises.readdir(dir)).slice(0,400).filter(name=>/\.(?:exe|msi|msix|msixbundle|appx|iso|dmg)$/i.test(name));
-      return (await Promise.all(names.map(async name=>{try{const st=await fs.promises.stat(path.join(dir,name));return st.isFile()?{name,size:st.size,mtimeMs:st.mtimeMs}:null;}catch{return null;}}))).filter(Boolean);}catch{return null;}})():null]);
+  const got=await sources.read(outside,{wait,signal}),disk=got.disk?.value||null,downloads=got.downloads?.value||null;
   const cal=got.calendar?.value,weather=got.weather?.value;let events=[];try{if(cal?.connected)events=calendarEventsBetween(cal.events,now.getTime()-3600000,now.getTime()+48*3600000);}catch{}
   const late=outside.filter(n=>got[n].state==='late'||got[n].state==='failed');
   return {weather:weather?weather.split('\n')[0]:null,now,tasks:db.tasks,reminders:db.reminders,events,disk,downloads,calendarConnected:cal?.connected===true,mail:got.mail?.value||null,routineRuns:db.settings.routineRuns,late};
@@ -848,7 +858,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
         return complete('Doing '+(queue.length===1?'it':'these '+queue.length)+' now: '+queue.map(t=>'“'+t+'”').join(', ')+'.','answer');}
       if(level==='off')return complete(tolby.report([],{level}).text,'answer');
       runtime.set('executing','Tolby is looking…');const signals=await tolbySignals(signal,{need:['calendar','disk','downloads'],wait:1200}),missing=lateNote(signals.late);
-      const r=tolby.report(tolbyFindings(signals),{level,dismissed:db.settings.tolbyDismissed||[],calendarConnected:signals.calendarConnected});
+      const r=tolby.report(tolbyFindings(signals),{level,dismissed:db.settings.tolbyDismissed||[],calendarConnected:signals.calendarConnected,calendarRead:!signals.late.includes('calendar'),looked:{disk:!!signals.disk,downloads:!!signals.downloads}});
       tolbyOffer={at:Date.now(),level,steps:r.steps,shown:r.shown};return complete(r.text+(missing?'\n'+missing:''),'answer');}
     if(intent.type==='help'&&intent.topic==='command-mode'){const view=dictationView();return complete(dictation.active?`Dictation stops when you press ${view.shortcut||'its shortcut'} again. Talby then listens for requests as usual.`:'You’re already in command mode: just type or speak a request. Dictation only runs in other apps, from its shortcut.');}
     if(intent.type==='help'&&intent.topic==='dictation'){
@@ -2392,8 +2402,7 @@ function audioEvent(event){
   if(event.type==='partial'){if(voicePhase==='capturing'||dictation.active){
     // Dictation types what was said, so it shows no action chip; a command shows what Talby understood so far.
     let chip=null,meant=event.text;if(!dictation.active){try{chip=liveChip(meant=asRequest(event.text));}catch{}
-      // The words so far already say what the answer will need: start loading it while the person is still speaking.
-      try{const need=needsOf(interpretRequest(event.text,{messages:[]}));if(need.length)sources.warm(need);}catch{}}
+      warmFor(event.text);}
     if(!dictation.active){const settled=Number.isSafeInteger(event.stable)?event.stable:0;early.hear({id:event.id,text:spell(event.text),stable:spell(event.text.slice(0,settled)).length});const begun=early.record;if(begun&&!begun.failed)chip={icon:'open',label:'Opening '+earlyLabel(begun).slice(0,40)};}
     voiceLive={id:event.id,text:event.text,stable:Number.isSafeInteger(event.stable)?event.stable:0,chip,pause:voiceLive?.id===event.id?voiceLive.pause:null};broadcast();
     // Every word is settled and it is already a whole request: the speech engine may stop waiting for more.
@@ -2909,7 +2918,7 @@ app.whenReady().then(async()=>{
     try{save();}catch(error){db.settings=previous;throw error;}
     ollama.autoSelect=db.settings.localEngine==='auto';ollama.setModel(db.settings.ollamaModel);if(ollama.autoSelect&&!ollama.entry())ollama.refresh().catch(()=>{});broadcast();return snapshot();
   });
-  handle('warm',async()=>({warming:warmLocal()}));
+  handle('warm',async()=>({warming:warmLocal()}));handle('ready',text=>({warming:warmFor(text).length>0}));
   handle('latency',async()=>latencyLog.summary());
   handle('voice-latency',async()=>voiceTrace.summary());
   // Connect free AI: the person's own OpenRouter account, one click, key kept encrypted on this PC.
@@ -3530,6 +3539,16 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
         finally{sources.defs.calendar=own;sources.forget('calendar');}
         assert(`“What’s next?” never waits for a slow calendar and says it is missing; with the calendar warmed it answers at once (CAT-A330) · ${slowMs} ms hung, ${fastMs} ms warmed · ${slow.slice(0,60)} | ${fast.slice(0,60)}`,
           slowMs<2500&&/Your calendar didn’t answer in time/.test(slow)&&fastMs<1000&&fastMs<slowMs&&!/didn’t answer/.test(fast));}
+      // Head start (CAT-A401): the real message box starts loading what a question needs before Enter; a Downloads folder that hangs cannot hold the answer up, and is named instead of being called fine.
+      {const cal=sources.defs.calendar,down=sources.defs.downloads,level=db.settings.tolby;let loads=0,before=0,release=()=>{},ms=0,said='',quiet=-1;
+        const pause=t=>new Promise(r=>setTimeout(r,t)),box=script=>main.webContents.executeJavaScript(script);
+        try{sources.forget('calendar');sources.defs.calendar={...cal,load:async()=>{loads++;return {connected:false,events:null};}};
+          await box("{const c=document.getElementById('command');c.value='Open Notepad';c.dispatchEvent(new Event('input',{bubbles:true}));}");await pause(500);quiet=loads;await box("{const c=document.getElementById('command');c.value='Tolby, what’s next?';c.dispatchEvent(new Event('input',{bubbles:true}));}");for(let w=0;w<30&&!loads;w++)await pause(50);before=loads;await box("{const c=document.getElementById('command');c.value='';c.dispatchEvent(new Event('input',{bubbles:true}));}");
+          sources.forget('downloads');sources.defs.downloads={...down,load:()=>new Promise(r=>{release=r;})};
+          const from=Date.now();await command('What did I miss?');ms=Date.now()-from;said=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';}
+        finally{release(null);await pause(20);sources.defs.calendar=cal;sources.defs.downloads=down;sources.forget('calendar');sources.forget('downloads');db.settings.tolby=level;}
+        assert(`Typing a question starts loading its answer before Enter, other words load nothing, and a hanging Downloads folder is named instead of waited for (CAT-A401) · ${quiet} then ${before} loads before Enter, ${ms} ms · ${said.replace(/\n/g,' ').slice(-110)}`,
+          quiet===0&&before===1&&ms<2700&&/Your Downloads folder didn’t answer in time/.test(said)&&!/Downloads look fine/.test(said));}
       // Followed topic (CAT-A309): silent on a single-source story, one message when a second outlet carries it, quiet after, holds during quiet time, stops.
       {const H=3600000,item=(title,source,h)=>`<item><title>${title} - ${source}</title><link>https://news.example.com/${encodeURIComponent(source)}</link><pubDate>${new Date(Date.now()-h*H).toUTCString()}</pubDate><source url="https://${source.toLowerCase()}.example.com">${source}</source></item>`;
         const old=['opens a museum in Lisbon','hires a new finance chief','sells its old factory building','sponsors the winter marathon','publishes yearly safety figures','moves its office to Bristol','wins a design award in Oslo'].map((x,i)=>item('Zebrakite '+x,'Paper'+i,20+i));

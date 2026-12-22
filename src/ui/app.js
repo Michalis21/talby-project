@@ -163,7 +163,7 @@ function updateMessageRow(row,message){
   if(message.role==='assistant'&&message.status!=='streaming'&&window.TalbyBriefCard?.isBrief(message.text)&&!row.briefCard){
     const card=document.createElement('div');card.className='brief-card';card.dataset.tone=state?.tolby?.tone||'sand';card.setAttribute('role','group');card.setAttribute('aria-label',window.TalbyBriefCard.cardLabel?window.TalbyBriefCard.cardLabel(message.text):'Quick replies');
     if(window.TalbyPip){const span=document.createElement('span');span.setAttribute('aria-hidden','true');span.innerHTML=window.TalbyPip.svg(window.TalbyBriefCard.isDone(message.text)?'done':window.TalbyBriefCard.isQuietOffer(message.text)?'sleep':window.TalbyBriefCard.isHeld(message.text)?'sleep':window.TalbyBriefCard.isList(message.text)||window.TalbyBriefCard.isTopicStart(message.text)?'scan':window.TalbyBriefCard.isRecap(message.text)?'found':window.TalbyBriefCard.isEvening(message.text)?'sleep':'found',state?.tolby?.tone||'sand');card.append(span);}
-    for(const chip of window.TalbyBriefCard.chipsFor(message.text)){const b=document.createElement('button');b.type='button';b.className='brief-chip';b.textContent=chip.label;if(chip.icon)b.dataset.icon=chip.icon;if(chip.quiet)b.dataset.quiet='1';b.onclick=()=>{card.classList.remove('pip-hop');void card.offsetWidth;card.classList.add('pip-hop');send(chip.say);};card.append(b);}
+    for(const chip of window.TalbyBriefCard.chipsFor(message.text)){const b=document.createElement('button');b.type='button';b.className='brief-chip';b.dataset.say=chip.say;b.textContent=chip.label;if(chip.icon)b.dataset.icon=chip.icon;if(chip.quiet)b.dataset.quiet='1';b.onclick=()=>{card.classList.remove('pip-hop');void card.offsetWidth;card.classList.add('pip-hop');send(chip.say);};card.append(b);}
     row.text.after(card);row.briefCard=card;changed=true;
   }
   // Receipts: the same words, shown as a timeline with a proof chip per action.
@@ -221,14 +221,14 @@ function updateMessageRow(row,message){
   if(message.role==='assistant'&&message.status!=='streaming'&&!row.tryCard&&window.TalbyBriefCard?.tryChips(message.text).length){
     const card=document.createElement('div');card.className='brief-card try-card';card.setAttribute('role','group');card.setAttribute('aria-label','Try instead');
     const lead=document.createElement('span');lead.className='try-lead';lead.textContent='Try instead';card.append(lead);
-    for(const chip of window.TalbyBriefCard.tryChips(message.text)){const b=document.createElement('button');b.type='button';b.className='brief-chip';b.textContent=chip.label;b.onclick=()=>{send(chip.say);};card.append(b);}
+    for(const chip of window.TalbyBriefCard.tryChips(message.text)){const b=document.createElement('button');b.type='button';b.className='brief-chip';b.dataset.say=chip.say;b.textContent=chip.label;b.onclick=()=>{send(chip.say);};card.append(b);}
     row.text.after(card);row.tryCard=card;changed=true;
   }
   // Unread-email answer: one-tap “Reply to X later” reminders.
   if(message.role==='assistant'&&message.status!=='streaming'&&!row.mailCard&&window.TalbyBriefCard?.mailChips(message.text).length){
     const card=document.createElement('div');card.className='brief-card try-card';card.dataset.tone=state?.tolby?.tone||'sand';card.setAttribute('role','group');card.setAttribute('aria-label','Reply later');
     const lead=document.createElement('span');lead.className='try-lead';lead.textContent='Reply later';card.append(lead);
-    for(const chip of window.TalbyBriefCard.mailChips(message.text)){const b=document.createElement('button');b.type='button';b.className='brief-chip';b.dataset.icon='mail';b.textContent=chip.label;b.onclick=()=>send(chip.say);card.append(b);}
+    for(const chip of window.TalbyBriefCard.mailChips(message.text)){const b=document.createElement('button');b.type='button';b.className='brief-chip';b.dataset.say=chip.say;b.dataset.icon='mail';b.textContent=chip.label;b.onclick=()=>send(chip.say);card.append(b);}
     row.text.after(card);row.mailCard=card;changed=true;
   }
   // A saved workspace shows its apps as small tags and starts with one tap.
@@ -492,7 +492,7 @@ async function send(text,fromComposer=false,reviewId=null){
 function stageCommand(text){
   if(!commandInput.value.trim()||commandInput.value===text)commandInput.value=text;
   else toast('Your existing draft is still in the composer.');
-  updateComposer();commandInput.focus();
+  updateComposer();commandInput.focus();getReady(commandInput.value);
 }
 function closeModalIfOpen(){if(modal.open)closeModal();}
 function renderSettingsVoice(next){
@@ -846,6 +846,14 @@ function usagePeriod(title,summary){
 let lastWarm=0;
 function warmOnDevice(){const now=Date.now();if(now-lastWarm<30000||typeof window.talby?.warm!=='function')return;lastWarm=now;window.talby.warm().catch(()=>{});}
 commandInput.addEventListener('focus',warmOnDevice);commandInput.addEventListener('input',warmOnDevice);
+// A head start: once the words you are typing, or the button you are about to press, make clear what the answer needs, Talby starts loading it. Nothing is sent or answered until you do.
+let readyTimer=0,readyText='',readyAt=0;
+function getReady(text){
+  const words=String(text||'').trim(),now=Date.now();if(words.length<6||words.length>200||(words===readyText&&now-readyAt<10000)||typeof window.talby?.ready!=='function')return;
+  readyText=words;readyAt=now;window.talby.ready(words).catch(()=>{});
+}
+commandInput.addEventListener('input',()=>{clearTimeout(readyTimer);readyTimer=setTimeout(()=>getReady(commandInput.value),120);});
+for(const kind of ['pointerover','focusin'])document.addEventListener(kind,event=>{const b=event.target?.closest?.('button[data-say],button[data-command]');if(b)getReady(b.dataset.say||b.dataset.command);},{passive:true});
 // How long Talby's own work took in this session, measured on this PC. Durations only; no words are kept.
 function speedPanel(){return '<section class="usage-panel speed-panel" id="speed-panel" aria-labelledby="speed-title"><h3 id="speed-title">Speed</h3><div id="speed-body" aria-live="polite"><p class="usage-empty">Loading…</p></div></section>';}
 async function renderSpeed(){
