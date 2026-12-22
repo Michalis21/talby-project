@@ -12,6 +12,7 @@ goes back to the end of the last word and listens a second time to the bit of si
 price. When only that bit is left, the second listen is skipped.
 """
 from collections import Counter
+from contextlib import contextmanager
 import re
 
 MARGIN = 4.0
@@ -19,11 +20,31 @@ SECOND = 15.0  # the second listen; measured to make the same word errors as the
 FULL = 30.0
 FRAMES_PER_SECOND = 100
 SAMPLE_RATE = 16000
+TOKENS_PER_SECOND = 12  # nobody speaks this fast (a quick speaker needs about 7), so only a looping model gets here
+MOST_TOKENS = 200
 TAIL = 0.45  # seconds after the last word: 0.25 s of padding from the speech detector, plus alignment slack
 
 
 class _Heard(Exception):
     """Raised inside a decode when everything that was said has been heard."""
+
+
+class GaveUp(BaseException):
+    """Raised inside a decode whose words nobody needs any more. Like a cancelled task, it is not an error:
+    a BaseException, so no "try the other way" handler mistakes it for a broken model."""
+
+
+@contextmanager
+def may_stop(engine, outdated):
+    """While this is open, a decode by engine ends early once outdated() is true. Hold the model's lock around it."""
+    if outdated is None or not hasattr(engine, "outdated"):
+        yield
+        return
+    engine.outdated = outdated
+    try:
+        yield
+    finally:
+        engine.outdated = None
 
 
 def window_seconds(samples, language):
@@ -58,8 +79,19 @@ def quick_whisper(base):
         _window = None
         _last_word = None  # end of the last aligned word, in the audio the speech detector kept
         _content = None    # how much audio that is
+        outdated = None    # see may_stop
+        listens = 0        # how many times the last decode went back to the recording
+
+        def _still_wanted(self):
+            if self.outdated is not None and self.outdated():
+                raise GaveUp
+
+        def generate_with_fallback(self, *args, **options):
+            self._still_wanted()
+            return super().generate_with_fallback(*args, **options)
 
         def encode(self, features):
+            self._still_wanted()
             if self._window:
                 if self._last_word is not None and self._content is not None and self._content - self._last_word <= TAIL:
                     raise _Heard
@@ -78,6 +110,11 @@ def quick_whisper(base):
             """One decode with this window. Returns (segments, info, seconds of speech)."""
             self._window, self._last_word, self._content = window, None, None
             segments = []
+            self.listens += 1
+            if window != FULL and not options.get("max_new_tokens"):
+                # A model stuck in a loop writes until its limit, which took 8 s. It is stopped once it has written
+                # more than anyone could have said, and the recording is heard again.
+                options = {**options, "max_new_tokens": min(MOST_TOKENS, 24 + int(TOKENS_PER_SECOND * len(audio) / SAMPLE_RATE))}
             try:
                 # Segments are produced lazily, so they are read here, while the window is set.
                 found, info = super().transcribe(audio, **options)
@@ -93,6 +130,7 @@ def quick_whisper(base):
 
         def transcribe(self, audio, language=None, word_timestamps=False, **options):
             options = {**options, "language": language, "word_timestamps": word_timestamps}
+            self.listens = 0
             window = window_seconds(len(audio), language) if hasattr(audio, "__len__") and not isinstance(audio, (str, bytes)) else None
             if not window:
                 return super().transcribe(audio, **options)

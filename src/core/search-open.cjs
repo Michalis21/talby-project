@@ -78,7 +78,7 @@ function parseWatch(text){
   if(/^(?:please )?show me (?:youtube|you tube)$/.test(s))return {type:'open',name:'youtube'};
   const m=WATCH.exec(s);if(!m)return null;
   const query=original.slice(...m.indices[1]).replace(/^(?:some|a few) /i,'').trim();
-  return query&&!/ (?:and|then) (?:open|play|search|show|set|turn|close|start|pause|send|type|click)\b/i.test(query)?{type:'search',query,site:'youtube'}:null;
+  return query&&!/ (?:and|then) (?:open|play|search|show|set|turn|close|start|pause|send|type|click)\b/i.test(query)?{type:'search',site:'youtube',query}:null;
 }
 const siteName=site=>site?SITES[site]?.name||'Google':'the web';
 module.exports={parseSearchOpen,parseWatch,resolveSearchFollowup,luckyURL,canOpenTop,siteName,DOMAINS};

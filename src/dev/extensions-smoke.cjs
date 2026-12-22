@@ -19,7 +19,8 @@ module.exports=async function extensionsSmoke({main,pill,profile,command,snapsho
   let active=null;
   try{
     await command('Cancel all timers');
-    const live=snapshot();
+    // What a window really receives when it opens.
+    const live=await ui('window.talby.snapshot().then(state=>({extensions:state.extensions,actions:state.actions.map(action=>({id:action.id}))}))');
     const listedActions=live.extensions.flatMap(extension=>extension.actions).sort();
     const executableActions=live.actions.map(action=>action.id).sort();
     assert('Actual extension catalog exposes four implemented integrations and all executable action contracts',live.extensions.length===4&&executableActions.length>0&&new Set(listedActions).size===listedActions.length&&JSON.stringify(listedActions)===JSON.stringify(executableActions)&&live.extensions.every(item=>item.execution==='local'&&item.origin==='Talby first-party'));

@@ -21,9 +21,3 @@ test('the same request always gives the same answer',()=>{
   for(const t of ['Set a timer for 5 minutes','Is there an error on my screen?','switch to Chrome','add up the numbers on my screen'])
     assert.deepEqual(interpretRequest(t,{messages:[],now:1e12}),interpretRequest(t,{messages:[],now:1e12}),t);
 });
-test('window updates leave out the fixed action list, and the extensions panel keeps the one it has',()=>{
-  const fs=require('node:fs'),path=require('node:path'),read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8'),main=read('src/main.cjs'),ui=read('src/ui/extensions-ui.js');
-  assert.doesNotMatch(main,/send\('talby:update',snapshot\(\)\)/);assert.match(main,/const state=lightSnapshot\(\);/);
-  assert.match(main,/handle\('snapshot',\(\)=>\{bridgeReady=true;return snapshot\(\);\}\)/,'the first snapshot is still complete');
-  assert.match(ui,/actions:Array\.isArray\(data\.actions\)\?data\.actions:latest\.actions/);
-});

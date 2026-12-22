@@ -464,9 +464,9 @@ internal static class TalbySystemHost {
             // Answer one version request before reading stdin, so the JSON and dispatch code is compiled
             // while the person is still speaking and the first real request is as quick as the rest.
             Answer("{\"action\":\"version\"}");
-            // The password check before typing loads UI Automation, about half a second the first time. Load it now, beside
-            // everything else, so the first words typed are as quick as the next. It reads one yes or no and keeps nothing.
-            var warm=new Thread(()=>{try{FocusedIsPassword();}catch{}});warm.IsBackground=true;warm.Start();
+            // The password-field check loads UI Automation the first time, which takes over half a second. Do that now,
+            // so the first typed words are instant and the check never runs out of time. It only reads; nothing is kept.
+            new Thread(()=>FocusedIsPassword()){IsBackground=true}.Start();
             var output=Console.Out;string line;
             while((line=Console.In.ReadLine())!=null){if(line.Length==0)continue;output.Write(Answer(line));output.Write("\n");output.Flush();}
             return 0;

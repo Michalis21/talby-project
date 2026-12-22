@@ -74,7 +74,7 @@ def main():
             return segments, info
         model.transcribe = transcribe
         # The full window is slow and was compared before, so a third of the requests is enough for it.
-        for accent, text, pcm in clips if name == "shipped" else [c for c in clips if c[1] in REQUESTS[:5]]:
+        for accent, text, pcm in clips if name == "shipped" else [c for c in clips if c[1] in REQUESTS[:7]]:
             samples = np.concatenate([np.zeros(4800, np.float32), pcm, np.zeros(9600, np.float32)])
             samples = (samples + rng.normal(0, .002, len(samples))).astype(np.float32)
             begun = time.perf_counter()

@@ -5,13 +5,13 @@
   "files": [
     {
       "path": "native-host/TalbySystemHost.cs",
-      "bytes": 42763,
-      "sha256": "f351b56cb63c7efb6d839bfc5836bd7d3f0429f474bc11809416ea888278a87d"
+      "bytes": 42723,
+      "sha256": "aa39ee693094a64c11f141d0a38a7eb0989bfdd1994f0f51e008250ebb39dd6b"
     },
     {
       "path": "native-host/TalbySystemHost.exe",
       "bytes": 54784,
-      "sha256": "26a0af6eb5610e213052b57a0f5d85a5052b39b06154cad01b752577e22946c3"
+      "sha256": "3df96c63cfb2db399a315452f32bf0da133929ad0fda813fba31cb99ea143317"
     },
     {
       "path": "native-host/app.manifest",
