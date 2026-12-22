@@ -1158,13 +1158,13 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId}){
   // Personal words such as “my calendar” are part of an order; passwords, numbers, addresses and paths never leave.
   if(['secret','account-number','number-sequence','email-address','file-path'].includes(personalReason(goal)))return null;
   // On a busy PC one reading can fail while another window is just coming or going, so it is tried again before giving up.
-  const again3=async read=>{for(let i=0;;i++){try{return await read();}catch(error){if(signal.aborted||i===2||error.code==='talby')throw error;cloudLookError=String(error.code||error.message).slice(0,80);await new Promise(r=>setTimeout(r,200*(i+1)));}}};
+  const again3=async read=>{for(let i=0;;i++){try{return await read();}catch(error){if(signal.aborted||i===4||error.code==='talby')throw error;cloudLookError=String(error.code||error.message).slice(0,80);await new Promise(r=>setTimeout(r,200*(i+1)));}}};
   const look=async()=>{try{const {window,items}=await again3(()=>desktopBridge.listFront({talbyPid:process.pid,signal}));return {window,items:items.filter(i=>i.name.trim())};}
     catch(error){if(signal.aborted)throw error;return {window:null,items:[]};}};
   const first=await look(),known=first.window&&!waiting&&!ca.isGame(goal)?moves.recall(db.settings.learnedMoves,goal,first.window.app):null;
   const usable=freeCloud?.usable()===true;if(!usable&&!known)return null;
   // Typed in Talby itself, no app is in front: only a request that names its app can still be done (it is opened first).
-  if(!first.window&&!waiting&&!ca.namesApp(goal))return goal===text.trim()?null:{message:'I can’t see an app in front. Click into the one you mean, then say it again by voice.',evidence:{state:'unchanged',method:'uia-read'}};
+  if(!first.window&&!waiting&&!ca.namesApp(goal))return goal===text.trim()&&!/\bthis (?:window|app|page|screen)\b/i.test(goal)?null:{message:'I can’t see an app in front. Click into the one you mean, then say it again by voice.',evidence:{state:'unchanged',method:'uia-read'}};
   // A private window is refused at once, not after asking for a yes.
   {const no=ca.refusal(first.window);if(no)return {message:no,evidence:{state:'unchanged',method:'local-state'}};}
   if(db.settings.cloudActions!==true&&!known){
