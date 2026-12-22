@@ -289,7 +289,29 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
 
 // A trailing "please", "thanks" or "?" is not part of a name or target: "switch to Word please" is "switch to Word",
 // "rename a.txt to b.txt?" is not a file called "b.txt?". A question stays a question for the AI, with its original words.
+// People talk around a request: "Um, …", "Okay, so …", "I want you to …", "… for me, thanks" (CAT-A446).
+const LEAD_IN=/^\s*(?:(?:(?:hey |ok |okay )?talby[,:]?\s+)?(?:(?:u+m+|u+h+|uhm+|erm|hmm+)[,.…]*\s+|(?:okay|ok),? so,?\s+|(?:alright|all right),?\s+|i (?:want|need) you to\s+|i(?:'d|’d| would) like you to\s+))+/i;
+const TAIL=/(?:,?\s+(?:for me|thanks|thank you|please))+\s*([.?!]*)$/i;
+// “now” often means something (“open now”, “join now”), so it is dropped only when nothing else fits.
+const NOW=/,?\s+now\s*([.?!]*)$/i;
+// Here the last words are part of what is wanted: typed, searched, played or saved exactly as said.
+const KEEPS_WORDS=/^(?:(?:please|can you|could you|would you) )*(?:type|write|dictate|say|note|take a note|remember|remind|add|send|tell|text|email|message|reply|search|play|ask|look up|google|translate|define|spell|how|what does)\b/i;
+const UNSURE=new Set(['ai','clarify','blocked']);
 function interpretRequest(text,options={}){
+  if(typeof text!=='string'||options.preparedPlan||text.length>200)return interpretSaid(text,options);
+  const said=text.replace(LEAD_IN,'')||text;
+  let got=interpretSaid(said,options);
+  for(const tail of [TAIL,NOW]){
+    if(!tail.test(said)||tail===NOW&&!UNSURE.has(got.type)||KEEPS_WORDS.test(said)&&!UNSURE.has(got.type))continue;
+    const short=said.replace(tail,'$1');if(!/[a-z]/i.test(short))continue;
+    const better=interpretSaid(short,options);
+    // “Click for me” names nothing: ask which one rather than looking for a button called “for me”.
+    if(got.type==='click'&&better.type==='blocked')return better;
+    if(!UNSURE.has(better.type))got=better;
+  }
+  return got;
+}
+function interpretSaid(text,options={}){
   if(!options.preparedPlan&&takenBack(text))return {type:'cancel'};
   // “Rewind 2 minutes and 30 seconds” is one move, not two steps; “go to 2:30” is a moment, not an app (CAT-A369).
   if(typeof text==='string'&&text.length<=160){
