@@ -192,3 +192,35 @@ test('free time does not block a free slot or count as double booked',()=>{
   const C=require('../src/core/ics-calendar.cjs'),e=parseICS(['BEGIN:VCALENDAR',ev('1','Focus','20261222T090000','20261222T120000','TRANSP:TRANSPARENT'),ev('2','Call','20261222T100000','20261222T103000'),'END:VCALENDAR'].join('\r\n'));
   assert.match(C.freeAnswer(e,'today',morning),/Today: 09:00–10:00, 10:30–18:00/);assert.equal(C.conflictsAnswer(e,'today',morning),'No overlapping events today.');assert.match(C.calendarAnswer(e,'today',morning),/You have 2 events today/);
 });}
+
+// --- Your own reply (CAT-A405) ---
+{const C=require('../src/core/ics-calendar.cjs'),now=new Date(2026,11,22,8),me='ada.byron@gmail.com',link='https://calendar.google.com/calendar/ical/ada.byron%40gmail.com/private-0/basic.ics';
+const guest=(who,reply)=>`ATTENDEE;CUTYPE=INDIVIDUAL;ROLE=REQ-PARTICIPANT;PARTSTAT=${reply};CN="${who}: PARTSTAT=X";X-NUM-GUESTS=0:mailto:${who}`;
+const meeting=(uid,title,hour,...more)=>['BEGIN:VEVENT','UID:'+uid,'SUMMARY:'+title,`DTSTART:20261222T${hour}0000`,`DTEND:20261222T${hour}4500`,...more,'END:VEVENT'].join('\r\n');
+const read=(owner,...list)=>C.parseICS(['BEGIN:VCALENDAR',...list,'END:VCALENDAR'].join('\r\n'),owner),day=(owner,...list)=>C.eventsBetween(read(owner,...list),now.getTime(),now.getTime()+40*H);
+test('a Google calendar link says whose calendar it is; shared and other calendars do not',()=>{
+  assert.equal(C.feedOwner(link),me);assert.equal(C.feedOwner('https://calendar.google.com/calendar/ical/abc%40group.calendar.google.com/private-0/basic.ics'),'');
+  for(const x of ['https://outlook.live.com/owa/calendar/a/b/calendar.ics','https://calendar.google.com/calendar/ical/%E0%A4%A/x.ics','',null])assert.equal(C.feedOwner(x),'');
+});
+test('a meeting you declined is left out; a colleague’s no, or no known owner, changes nothing',()=>{
+  const list=[meeting('1','Declined by me',10,guest(me,'DECLINED'),guest('bob@x.com','ACCEPTED')),meeting('2','Declined by Bob',11,guest(me,'ACCEPTED'),guest('bob@x.com','DECLINED'))];
+  assert.deepEqual(day(me,...list).map(e=>e.title),['Declined by me','Declined by Bob'].slice(1));assert.equal(day('',...list).length,2);
+  assert.equal(day(me,meeting('3','Other spelling',10,guest('AdaByron+work@googlemail.com','DECLINED'))).length,0,'the same Gmail mailbox');
+  assert.equal(day('a.b@firm.com',meeting('4','Not me',10,guest('ab@firm.com','DECLINED'))).length,1,'dots matter outside Gmail');
+});
+test('declining one day of a series hides that day only; accepting one day of a declined series shows that day only',()=>{
+  const series=(reply)=>meeting('9','Weekly',10,'RRULE:FREQ=DAILY;COUNT=2',guest(me,reply)),one=reply=>meeting('9','Weekly',10,'RECURRENCE-ID:20261222T100000',guest(me,reply));
+  assert.deepEqual(day(me,series('ACCEPTED'),one('DECLINED')).map(e=>new Date(e.start).getDate()),[23]);
+  assert.deepEqual(day(me,series('DECLINED'),one('ACCEPTED')).map(e=>new Date(e.start).getDate()),[22]);
+});
+test('an unanswered invitation is pointed out once, and a clash says which one is still open',()=>{
+  const say=(...list)=>tolby.scan({now,events:day(me,...list)}),alone=say(meeting('1','Budget review',10,guest(me,'NEEDS-ACTION')));
+  assert.deepEqual(alone.map(x=>x.text),['You have not answered the invitation to “Budget review”, today at 10:00.']);assert.equal(alone[0].say,'Open Google Calendar');
+  const both=say(meeting('1','Budget review',10,guest(me,'NEEDS-ACTION')),meeting('2','Client call',10,guest(me,'ACCEPTED'))).map(x=>x.text);
+  assert.ok(both.includes('“Budget review” and “Client call” overlap today at 10:00. You have not answered “Budget review” yet.'),both.join('\n'));assert.ok(!both.some(x=>/invitation/.test(x)));
+  assert.ok(!say(meeting('1','Accepted',10,guest(me,'ACCEPTED'))).some(x=>/answered/.test(x.text)));
+});
+test('a big guest list costs next to nothing',()=>{
+  const guests=Array.from({length:100},(_,i)=>guest(`p${i}@x.com`,i%2?'ACCEPTED':'NEEDS-ACTION')),list=Array.from({length:300},(_,i)=>meeting('g'+i,'M'+i,10,...guests,guest(me,'ACCEPTED')));
+  const from=performance.now();assert.equal(read(me,...list).length,300);assert.ok(performance.now()-from<1500,'30,000 guests in '+Math.round(performance.now()-from)+' ms');
+});}
