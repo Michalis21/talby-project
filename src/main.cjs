@@ -2682,7 +2682,7 @@ async function pointWordsRequest(intent){
 async function selectionRequest(intent,say){
   if(!systemHost?.available)return say('Reading the selected text needs Talby on 64-bit Windows.');
   let text;try{text=(await readForegroundSelection()).trim();}catch(error){return say(error.notStarted?'Select the text in your app first, then ask again.':'I could not read the selected text: '+String(error.message||error).slice(0,120));}
-  if(!text)return say('Nothing is selected. Select the text first, or point at it and say “this sentence” or “this paragraph”.');
+  if(!text)return say('Nothing is selected. Select the text first, or point at it and say what to do, like “Fix this sentence”.');
   if(intent.op==='mail-text'){
     const a=require('./core/point-things.cjs').actionFor(intent,{text,exact:true});if(smokeMode){smokeOpened.push(a.open.url);return say(a.message);}
     if(!app.getApplicationNameForProtocol('mailto:')){await clip.writeText(a.copy);return say(a.fallback);}
