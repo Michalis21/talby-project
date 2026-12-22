@@ -126,7 +126,7 @@ function oneThing({kind,now,overdue,dueToday,todays,findings,promises}){
 }
 
 // The brief or wrap text. late: ms the routine ran after its time (Talby was closed).
-function composeBrief({kind='brief',skip=[],now=new Date(),tasks=[],reminders=[],timers=[],events=[],calendarConnected=false,findings=[],promises=[],changes=[],late=0,mail=null,weather=null,news=[]}={}){
+function composeBrief({kind='brief',skip=[],now=new Date(),tasks=[],reminders=[],timers=[],events=[],calendarConnected=false,findings=[],promises=[],changes=[],late=0,mail=null,weather=null,news=[],missing=''}={}){
   const today=isoDay(now),tomorrowDate=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1),tomorrow=isoDay(tomorrowDate),t=now.getTime();
   const open=(Array.isArray(tasks)?tasks:[]).filter(x=>x&&!x.done&&typeof x.title==='string');
   const overdue=open.filter(x=>x.due&&x.due<today),dueToday=open.filter(x=>x.due===today),dueTomorrow=open.filter(x=>x.due===tomorrow);
@@ -162,6 +162,7 @@ function composeBrief({kind='brief',skip=[],now=new Date(),tasks=[],reminders=[]
   for(const p of promises.slice(0,2))lines.push('• Follow-up: '+p.text);
   const extra=findings.filter(f=>!/^(?:overdue|stale|duplicate)/.test(f.id)).slice(0,2);
   for(const f of extra)lines.push('• Noticed: '+f.text);
+  if(missing)lines.push('• '+missing);
   const first=oneThing({kind,now,overdue,dueToday,todays,findings,promises});
   if(lines.length===1)lines.push(kind==='brief'?'Nothing needs you yet. Enjoy the quiet start.':'Nothing is left hanging. Good night.');
   else if(first&&kind==='brief')lines.push('If you do one thing first: '+first+'.');

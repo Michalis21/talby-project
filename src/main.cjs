@@ -278,7 +278,7 @@ function tolbyView(){const t=require('./core/tolby.cjs'),policy=require('./core/
       if(verdict.ok){if(!(nudgeShown?.day===policy.dayKey(Date.now())&&nudgeShown.ids.includes(f.id))){nudgeShown=policy.remember(nudgeShown,f.id);shoreAdd('noticed',f.text,f.why);}lastOffer=f;offer={text:f.text,say:f.say||null};}}}catch{}
   return {name,tone,level:t.normalizeLevel(db.settings.tolby),offer,quietUntil:(db.settings.tolbyQuietUntil||0)>Date.now()?db.settings.tolbyQuietUntil:0,focusUntil:focusUntil()};}
 function tolbyNoticed(){const level=require('./core/tolby.cjs').normalizeLevel(db.settings.tolby);if(level!=='suggest'&&level!=='execute')return [];
-  if((!tolbyCache||Date.now()-tolbyCache.at>15*60000)&&!tolbyScanning){tolbyScanning=true;tolbySignals(AbortSignal.timeout(8000)).then(s=>{quietCache.meetingEvent=(s.events||[]).some(e=>e.start<=Date.now()&&(e.end||e.start+3600000)>Date.now());const dismissed=new Set(db.settings.tolbyDismissed||[]);tolbyCache={at:Date.now(),events:s.events||[],findings:tolbyFindings(s).filter(f=>!dismissed.has(f.id))};momentsCache=null;}).catch(()=>{tolbyCache={at:Date.now(),findings:[]};}).finally(()=>{tolbyScanning=false;});}
+  if((!tolbyCache||Date.now()-tolbyCache.at>15*60000)&&!tolbyScanning){tolbyScanning=true;tolbySignals(AbortSignal.timeout(10000),{wait:8000}).then(s=>{quietCache.meetingEvent=(s.events||[]).some(e=>e.start<=Date.now()&&(e.end||e.start+3600000)>Date.now());const dismissed=new Set(db.settings.tolbyDismissed||[]);tolbyCache={at:Date.now(),events:s.events||[],findings:tolbyFindings(s).filter(f=>!dismissed.has(f.id))};momentsCache=null;}).catch(()=>{tolbyCache={at:Date.now(),findings:[]};}).finally(()=>{tolbyScanning=false;});}
   const muted=db.settings.tolbyMuted||[];return (tolbyCache?.findings||[]).filter(f=>!muted.includes(require('./core/nudge-policy.cjs').kindOf(f.id)));}
 const shoreLog=require('./core/shore-log.cjs');
 function shoreAdd(kind,text,why){try{const next=shoreLog.add(db.settings.shoreLog,{kind,text,why});persistField('settings',{...db.settings,shoreLog:next});}catch{}}
@@ -299,33 +299,39 @@ async function syncTolbyCloud({force=false}={}){
 function syncCloudTimer(){if(db.settings.tolbyCloud&&!cloudTimer){cloudTimer=setInterval(()=>{syncTolbyCloud().catch(()=>{});},600000);cloudTimer.unref?.();setTimeout(()=>syncTolbyCloud().catch(()=>{}),15000).unref?.();}else if(!db.settings.tolbyCloud&&cloudTimer){clearInterval(cloudTimer);cloudTimer=null;}}
 function cleanRoutineRuns(value){const out={};if(!value||typeof value!=='object'||Array.isArray(value))return out;for(const [name,list] of Object.entries(value).slice(0,20)){if(typeof name==='string'&&name.length>=3&&name.length<=60&&Array.isArray(list))out[name]=list.filter(Number.isFinite).slice(-20);}return out;}
 function noteRoutineRun(name){try{const runs=cleanRoutineRuns(db.settings.routineRuns);runs[name]=[...(runs[name]||[]),Date.now()].slice(-20);persistField('settings',{...db.settings,routineRuns:runs});shoreAdd('ran','You started “'+name+'”.','You said its name.');tolbyCache=null;momentsCache=null;}catch{}}
-let mailCache=null,weatherLine=null;
-// Unread glance for the brief: only when email is connected, at most every 5 minutes, 5 s limit, never fails the brief.
-async function tolbyMail(signal){if(mailCache&&Date.now()-mailCache.at<300000)return mailCache.value;const saved=JSON.parse(await mailStore().read()||'null');if(!saved?.address)return null;
-  const value=await require('./core/imap-mail.cjs').unread({address:saved.address,password:saved.password,limit:3,timeoutMs:5000});mailCache={at:Date.now(),value};return value;}
-async function tolbySignals(signal){
-  const now=new Date();let events=[],calendarConnected=false,disk=null,downloads=null;
-  try{const url=await calendarStore().read();if(url){calendarConnected=true;const text=calendarCache?.url===url&&Date.now()-calendarCache.at<120000?calendarCache.text:await fetchCalendarFeed(url,{fetch:(u,o)=>net.fetch(u,o),signal:AbortSignal.any([signal,AbortSignal.timeout(4000)])});calendarCache={url,text,at:Date.now()};events=calendarEventsBetween(parseICS(text),now.getTime()-3600000,now.getTime()+48*3600000);}}catch{}
-  try{disk=await require('./core/system-controls.cjs').readDiskSpace();}catch{}
-  try{const dir=app.getPath('downloads'),names=(await fs.promises.readdir(dir)).slice(0,400);downloads=[];for(const name of names){if(!/\.(?:exe|msi|msix|msixbundle|appx|iso|dmg)$/i.test(name))continue;try{const st=await fs.promises.stat(path.join(dir,name));if(st.isFile())downloads.push({name,size:st.size,mtimeMs:st.mtimeMs});}catch{}}}catch{}
-  let mail=null;try{mail=await tolbyMail(signal);}catch{}
-  // One weather line for the brief when a home city is saved ("I live in Athens"): cached 30 min, 3 s limit, silent on any failure.
-  let weather=null;try{if(db.weatherPlace&&net.isOnline()){if(weatherLine&&Date.now()-weatherLine.at<1800000)weather=weatherLine.text;else{const r=await runWeather({type:'weather',op:'forecast',day:'today',question:'general'},{fetch:(url,options)=>net.fetch(url,options),home:db.weatherPlace,saveHome:()=>{},signal:AbortSignal.any([signal,AbortSignal.timeout(3000)])});weather=String(r.message||'').split('\n')[0];weatherLine={at:Date.now(),text:weather};}}}catch{}
-  return {weather,now,tasks:db.tasks,reminders:db.reminders,events,disk,downloads,calendarConnected,mail,routineRuns:db.settings.routineRuns};
+// The calendar link, unread email and weather, each loaded on its own and kept for a short while (src/core/ready-sources.cjs).
+const {ReadySources,lateNote,needsOf}=require('./core/ready-sources.cjs');
+const sources=new ReadySources({
+  calendar:{fresh:120000,stale:1800000,limit:6000,async load(signal){const url=await calendarStore().read().catch(()=>null);if(!url)return {connected:false,events:null};
+    const text=calendarCache?.url===url&&Date.now()-calendarCache.at<120000?calendarCache.text:await fetchCalendarFeed(url,{fetch:(u,o)=>net.fetch(u,o),signal});if(signal.aborted)throw signal.reason;calendarCache={url,text,at:Date.now()};return {connected:true,events:parseICS(text)};}},
+  mail:{fresh:300000,stale:900000,limit:6000,async load(){const saved=JSON.parse(await mailStore().read().catch(()=>null)||'null');return saved?.address?require('./core/imap-mail.cjs').unread({address:saved.address,password:saved.password,limit:3,timeoutMs:5000}):null;}},
+  // Kept per saved city and per day, so yesterday's forecast is never read out as today's.
+  weather:{fresh:1800000,stale:10800000,limit:6000,key:()=>JSON.stringify(db.weatherPlace||null)+new Date().toDateString(),async load(signal){if(!db.weatherPlace||!net.isOnline())return null;return String((await runWeather({type:'weather',op:'forecast',day:'today',question:'general'},{fetch:(url,options)=>net.fetch(url,options),home:db.weatherPlace,saveHome:()=>{},signal})).message||'');}}
+});
+// need: only what this question uses. wait: how long the question can spare; late sources are named in the answer.
+async function tolbySignals(signal,{need=['calendar','mail','weather','disk','downloads'],wait=1500}={}){
+  const now=new Date(),outside=need.filter(n=>sources.defs[n]);
+  const [got,disk,downloads]=await Promise.all([sources.read(outside,{wait,signal}),
+    need.includes('disk')?require('./core/system-controls.cjs').readDiskSpace().catch(()=>null):null,
+    need.includes('downloads')?(async()=>{try{const dir=app.getPath('downloads'),names=(await fs.promises.readdir(dir)).slice(0,400).filter(name=>/\.(?:exe|msi|msix|msixbundle|appx|iso|dmg)$/i.test(name));
+      return (await Promise.all(names.map(async name=>{try{const st=await fs.promises.stat(path.join(dir,name));return st.isFile()?{name,size:st.size,mtimeMs:st.mtimeMs}:null;}catch{return null;}}))).filter(Boolean);}catch{return null;}})():null]);
+  const cal=got.calendar?.value,weather=got.weather?.value;let events=[];try{if(cal?.connected)events=calendarEventsBetween(cal.events,now.getTime()-3600000,now.getTime()+48*3600000);}catch{}
+  const late=outside.filter(n=>got[n].state==='late'||got[n].state==='failed');
+  return {weather:weather?weather.split('\n')[0]:null,now,tasks:db.tasks,reminders:db.reminders,events,disk,downloads,calendarConnected:cal?.connected===true,mail:got.mail?.value||null,routineRuns:db.settings.routineRuns,late};
 }
 // Tolby as a scheduled agent (core/tolby-agent.cjs): follow-ups from your own words, and the
 // morning brief / evening wrap, run on demand or from a routine in the schedule list.
 function tolbyUserMessages(){const out=[];for(const chat of db.chats.slice(0,30))for(const m of chat.messages||[])if(m.role==='user')out.push(m);return out;}
 function tolbyFindings(signals){const tolby=require('./core/tolby.cjs'),agent=require('./core/tolby-agent.cjs');
   return [...tolby.scan(signals),...agent.findPromises(tolbyUserMessages(),{now:signals.now,tasks:db.tasks,reminders:db.reminders})].sort((a,b)=>(a.rank||9)-(b.rank||9));}
-async function runTolbyRoutine(kind,{late=0,signal=AbortSignal.timeout(10000)}={}){
+async function runTolbyRoutine(kind,{late=0,wait=8000,signal=AbortSignal.timeout(10000)}={}){
   const tolby=require('./core/tolby.cjs'),agent=require('./core/tolby-agent.cjs'),level=tolby.normalizeLevel(db.settings.tolby);
-  const signals=await tolbySignals(signal),dismissed=new Set(db.settings.tolbyDismissed||[]);
+  const signals=await tolbySignals(signal,{wait}),dismissed=new Set(db.settings.tolbyDismissed||[]);
   const findings=level==='off'?[]:tolbyFindings(signals).filter(f=>!dismissed.has(f.id));
   const promises=findings.filter(f=>/^promise:/.test(f.id)),others=findings.filter(f=>!/^promise:/.test(f.id));
   const allMessages=db.chats.slice(0,30).flatMap(c=>c.messages||[]);
   const since=Number(db.settings.tolbyLastBrief)||Date.now()-DAY_MS;
-  const text=agent.composeBrief({kind,weather:signals.weather,skip:db.settings.tolbyBriefSkip||[],now:signals.now,tasks:db.tasks,reminders:db.reminders,timers:db.timers,events:signals.events,calendarConnected:signals.calendarConnected,findings:others,promises,changes:agent.watchChanges(allMessages,{since,now:Date.now()}),news:require('./core/tolby-topics.cjs').headlines(db.schedules,db.watchState,{since}),late,mail:signals.mail});
+  const text=agent.composeBrief({kind,weather:signals.weather,skip:db.settings.tolbyBriefSkip||[],now:signals.now,tasks:db.tasks,reminders:db.reminders,timers:db.timers,events:signals.events,calendarConnected:signals.calendarConnected,findings:others,promises,changes:agent.watchChanges(allMessages,{since,now:Date.now()}),news:require('./core/tolby-topics.cjs').headlines(db.schedules,db.watchState,{since}),late,mail:signals.mail,missing:lateNote(signals.late.filter(n=>!(db.settings.tolbyBriefSkip||[]).includes(n==='mail'?'email':n)))});
   persistField('settings',{...db.settings,tolbyLastBrief:Date.now()});
   // At “act with your OK”, follow-ups and meeting reminders can be added with “Tolby, do them”.
   if(level==='execute'){const r=tolby.report(findings,{level,dismissed:[...dismissed]});tolbyOffer={at:Date.now(),level,steps:r.steps,shown:r.shown};}
@@ -765,14 +771,14 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
     if(intent.type==='help'&&intent.topic==='pick-up')return complete('I don’t have a last session to reopen yet. Open a few apps or sites and I’ll remember them for next time.','answer');
     // Email glance (T7, core/imap-mail.cjs): read-only unread senders and subjects over IMAP with an app password kept encrypted on this PC.
     if(intent.type==='help'&&intent.topic&&intent.topic.startsWith('mail-')){const imap=require('./core/imap-mail.cjs'),store=mailStore();
-      if(intent.topic==='mail-disconnect'){await store.write('');return complete('Disconnected. Your email app password was erased from this PC. You may also delete it in your provider’s security settings.','answer');}
+      if(intent.topic==='mail-disconnect'){await store.write('');sources.forget('mail');return complete('Disconnected. Your email app password was erased from this PC. You may also delete it in your provider’s security settings.','answer');}
       if(intent.topic==='mail-connect'){
         const address=intent.address;if(!address||!imap.hostFor(address))return complete(address?'Talby knows Gmail, Outlook, Yahoo and iCloud addresses. '+imap.CONNECT_HELP:imap.CONNECT_HELP,'answer');
         const password=String(await clip.readText().catch(()=>'')||'').replace(/\s+/g,'');
         if(password.length<8||password.length>100)return complete('Copy your app password first, then say it again. '+imap.CONNECT_HELP,'answer');
         runtime.set('executing','Checking your mailbox…');
         try{await imap.unread({address,password,limit:1});}catch(e){return complete('Your mail provider did not accept that sign-in: '+(e.message||'unknown error')+' Nothing was saved. '+imap.CONNECT_HELP,'answer');}
-        await store.write(JSON.stringify({address,password}));try{await clip.clear();}catch{}shoreAdd('rule','Email glance connected for '+address.replace(/^(.).*(@.*)$/,'$1…$2')+' (read-only).','You connected it.');
+        await store.write(JSON.stringify({address,password}));sources.forget('mail');try{await clip.clear();}catch{}shoreAdd('rule','Email glance connected for '+address.replace(/^(.).*(@.*)$/,'$1…$2')+' (read-only).','You connected it.');
         return complete('Connected. Talby stored your app password encrypted on this PC and cleared your clipboard. Ask “Any unread email?” any time. It only reads senders, subjects and dates.','answer');}
       let saved=null;try{saved=JSON.parse(await store.read()||'null');}catch{}
       if(!saved?.address)return complete('Email isn’t connected yet. '+imap.CONNECT_HELP,'answer');
@@ -781,8 +787,8 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       catch(e){return complete('Talby couldn’t read your inbox: '+(e.message||'unknown error')+' Your email stayed untouched.','answer');}}
     // Tolby (V3, core/tolby.cjs): notices what you might have missed, from what Talby already keeps on this PC.
     if(intent.type==='help'&&intent.topic&&intent.topic.startsWith('tolby-')){const tolby=require('./core/tolby.cjs');const level=tolby.normalizeLevel(db.settings.tolby);
-      if(intent.topic==='tolby-next'){const sig=await tolbySignals(signal);return complete(require('./core/tolby-next.cjs').nextUp({now:new Date(),events:sig.events,reminders:db.reminders,timers:db.timers,tasks:db.tasks,name:db.settings.tolbyName||'Tolby'}).text,'answer');}
-      if(intent.topic==='tolby-brief'){runtime.set('executing',intent.kind==='wrap'?'Tolby is wrapping up your day…':'Tolby is putting your brief together…');return complete(await runTolbyRoutine(intent.kind,{signal}),'answer');}
+      if(intent.topic==='tolby-next'){const sig=await tolbySignals(signal,{need:['calendar'],wait:1000}),note=lateNote(sig.late);return complete(require('./core/tolby-next.cjs').nextUp({now:new Date(),events:sig.events,reminders:db.reminders,timers:db.timers,tasks:db.tasks,name:db.settings.tolbyName||'Tolby'}).text+(note?' '+note:''),'answer');}
+      if(intent.topic==='tolby-brief'){runtime.set('executing',intent.kind==='wrap'?'Tolby is wrapping up your day…':'Tolby is putting your brief together…');return complete(await runTolbyRoutine(intent.kind,{signal,wait:2000}),'answer');}
       if(intent.topic==='tolby-week')return complete(require('./core/week-recap.cjs').weekRecap({tasks:db.tasks,shoreLog:db.settings.shoreLog||[],stats:db.settings.nudgeStats,name:db.settings.tolbyName||'Tolby'}),'answer');
       if(intent.topic==='tolby-about')return complete(tolby.ABOUT+' Right now it’s set to '+(level==='execute'?'act with your OK':level)+'.','answer');
       if(intent.topic==='tolby-cloud'){
@@ -826,9 +832,9 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
           await command(text,{source:'text'});ok++;}catch(error){addMessage('assistant','Tolby couldn’t do “'+text+'”: '+error.message,'error');}}if(ok)addMessage('assistant',`${db.settings.tolbyName||'Tolby'}’s tidy-up is done: ${ok} step${ok===1?'':'s'}. “Undo that” takes back the last one.`,'answer');});
         return complete('Doing '+(queue.length===1?'it':'these '+queue.length)+' now: '+queue.map(t=>'“'+t+'”').join(', ')+'.','answer');}
       if(level==='off')return complete(tolby.report([],{level}).text,'answer');
-      runtime.set('executing','Tolby is looking…');const signals=await tolbySignals(signal);
+      runtime.set('executing','Tolby is looking…');const signals=await tolbySignals(signal,{need:['calendar','disk','downloads'],wait:1200}),missing=lateNote(signals.late);
       const r=tolby.report(tolbyFindings(signals),{level,dismissed:db.settings.tolbyDismissed||[],calendarConnected:signals.calendarConnected});
-      tolbyOffer={at:Date.now(),level,steps:r.steps,shown:r.shown};return complete(r.text,'answer');}
+      tolbyOffer={at:Date.now(),level,steps:r.steps,shown:r.shown};return complete(r.text+(missing?'\n'+missing:''),'answer');}
     if(intent.type==='help'&&intent.topic==='command-mode'){const view=dictationView();return complete(dictation.active?`Dictation stops when you press ${view.shortcut||'its shortcut'} again. Talby then listens for requests as usual.`:'You’re already in command mode: just type or speak a request. Dictation only runs in other apps, from its shortcut.');}
     if(intent.type==='help'&&intent.topic==='dictation'){
       const view=dictationView();
@@ -1194,7 +1200,7 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
     }
     if(intent.type==='calendar'){
       const store=calendarStore(),done=(message,state='verified',method='calendar-feed')=>({message,kind:'calendar',evidence:{state,method}});
-      if(intent.op==='disconnect'){const had=!!await store.read().catch(()=>null);await store.write(null);calendarCache=null;return done(had?'Forgot your calendar link. Talby no longer reads your calendar.':'No calendar is connected.',had?'verified':'unchanged','local-state');}
+      if(intent.op==='disconnect'){const had=!!await store.read().catch(()=>null);await store.write(null);calendarCache=null;sources.forget('calendar');return done(had?'Forgot your calendar link. Talby no longer reads your calendar.':'No calendar is connected.',had?'verified':'unchanged','local-state');}
       if(intent.op==='connect'&&!intent.url)return done(CALENDAR_HELP,'unchanged','local-state');
       if(intent.op==='add'){
         // Talby fills in the event and opens it in the person's own calendar; they click Save.
@@ -1221,10 +1227,10 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       if(!url)return done('Your calendar isn’t connected yet. '+CALENDAR_HELP+'\nTo look right now, say “Open Google Calendar”.','unchanged','local-state');
       let text;
       if(intent.op==='list'&&calendarCache?.url===url&&Date.now()-calendarCache.at<120000)text=calendarCache.text;
-      else{text=await fetchCalendarFeed(url,{fetch:(u,o)=>net.fetch(u,o),signal});calendarCache={url,text,at:Date.now()};}
+      else{text=await fetchCalendarFeed(url,{fetch:(u,o)=>net.fetch(u,o),signal});calendarCache={url,text,at:Date.now()};sources.forget('calendar');}
       const events=parseICS(text);
       if(intent.op==='connect'){
-        await store.write(url);
+        await store.write(url);sources.forget('calendar');
         if(await store.read()!==url)throw new Error('Talby couldn’t save your calendar link. Try again.');
         return done(`Connected your ${calendarFeedLabel(url)}. ${calendarAnswer(events,'today')}\n\nAsk “What’s on my calendar tomorrow?” or “When is my next meeting?” any time.`);
       }
@@ -1438,12 +1444,13 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       return runAppSearch(intent,{signal,startApps:async({signal}={})=>(await startIndex.get({signal})).map(entry=>entry.name),builtIn:windowsBuiltIn,dirs:[process.env.APPDATA&&path.join(process.env.APPDATA,'Microsoft','Windows','Start Menu','Programs'),process.env.ProgramData&&path.join(process.env.ProgramData,'Microsoft','Windows','Start Menu','Programs')]});}
     if(intent.type==='briefing'){runtime.set('executing','Putting your briefing together…');
       const greek=/[\u0370-\u03ff]/.test(currentChat()?.messages.filter(m=>m.role==='user').at(-1)?.text||'');let weather=null,weatherNote='';
-      if(db.weatherPlace){try{weather=(await runWeather({type:'weather',op:'forecast',day:'today',question:'general'},{fetch:(url,options)=>net.fetch(url,options),home:db.weatherPlace,saveHome:place=>persistField('weatherPlace',place),signal,greek})).message;}catch{weatherNote=greek?'Ο καιρός δεν είναι διαθέσιμος αυτή τη στιγμή.':'The weather isn’t available right now.';}}
+      // Weather, calendar and Tolby's look load together, and a slow one never holds the briefing up.
+      const [outside,signals]=await Promise.all([greek&&db.weatherPlace?runWeather({type:'weather',op:'forecast',day:'today',question:'general'},{fetch:(url,options)=>net.fetch(url,options),home:db.weatherPlace,saveHome:place=>persistField('weatherPlace',place),signal:AbortSignal.any([signal,AbortSignal.timeout(2000)]),greek}).then(x=>({weather:{state:'loaded',value:x.message}}),()=>({weather:{state:'failed'}})):db.weatherPlace?sources.read(['weather'],{wait:2000,signal}):{},tolbySignals(signal,{need:['calendar','disk','downloads'],wait:2000})]);
+      if(db.weatherPlace){weather=outside.weather?.value||null;if(!weather)weatherNote=greek?'Ο καιρός δεν είναι διαθέσιμος αυτή τη στιγμή.':outside.weather?.state==='late'?'The weather hasn’t answered yet. Ask again in a moment.':'The weather isn’t available right now.';}
       else weatherNote=greek?'Πες «Μένω στην Αθήνα» για να περιλαμβάνεται ο καιρός.':'Say “I live in Athens” (or your town) to include the weather.';
-      // A connected calendar adds today's events; a slow or broken feed never holds the briefing up.
-      let calendar=null;try{const url=await calendarStore().read();if(url){const text=calendarCache?.url===url&&Date.now()-calendarCache.at<120000?calendarCache.text:await fetchCalendarFeed(url,{fetch:(u,o)=>net.fetch(u,o),signal:AbortSignal.any([signal,AbortSignal.timeout(4000)])});calendarCache={url,text,at:Date.now()};calendar=calendarAnswer(parseICS(text),'today').replace(/^You have/,'Calendar: you have').replace(/^Your calendar is clear today\./,'Calendar: nothing today.');}}catch{calendar=null;}
+      let calendar=null;try{const cal=sources.peek('calendar')?.value;if(cal?.connected)calendar=calendarAnswer(cal.events,'today').replace(/^You have/,'Calendar: you have').replace(/^Your calendar is clear today\./,'Calendar: nothing today.');else if(signals.late.includes('calendar'))calendar=lateNote(['calendar']);}catch{calendar=null;}
       // Tolby adds what the briefing itself doesn't cover (clashes, meetings with no reminder, disk, Downloads); tasks are already listed above.
-      let noticed='';try{const tolby=require('./core/tolby.cjs'),level=tolby.normalizeLevel(db.settings.tolby);if(level!=='off'){const found=tolby.scan(await tolbySignals(signal)).filter(f=>!/^(?:overdue|duplicate|stale)/.test(f.id));noticed=tolby.report(found,{level,dismissed:db.settings.tolbyDismissed||[],brief:true}).text;}}catch{}
+      let noticed='';try{const tolby=require('./core/tolby.cjs'),level=tolby.normalizeLevel(db.settings.tolby);if(level!=='off'){const found=tolby.scan(signals).filter(f=>!/^(?:overdue|duplicate|stale)/.test(f.id));noticed=tolby.report(found,{level,dismissed:db.settings.tolbyDismissed||[],brief:true}).text;}}catch{}
       return {message:buildBriefing({tasks:db.tasks,reminders:db.reminders,timers:db.timers.filter(t=>!t.fired).map(t=>({label:t.label,remainingMs:remaining(t)})),weather,weatherNote,calendar,greek})+(noticed?'\n'+noticed:''),kind:'briefing',evidence:{state:'verified',method:'local-state'}};}
     if(intent.type==='speak'){runtime.set('executing',intent.op==='read'?'Starting to read…':intent.op==='selection'?'Reading your selection…':'Updating Talby’s voice…');
       return runSpeech(intent,{engine:speechEngine,settings:db.settings,lastAnswer:lastAnswerText(),readSelection:systemHost?.available?readForegroundSelection:undefined,save:async patch=>{persistField('settings',{...db.settings,...patch});return db.settings;}});}
@@ -2305,7 +2312,9 @@ function audioEvent(event){
   if(event.type==='wake'&&inputTest)return;
   if(event.type==='partial'){if(voicePhase==='capturing'||dictation.active){
     // Dictation types what was said, so it shows no action chip; a command shows what Talby understood so far.
-    let chip=null;if(!dictation.active){try{chip=liveChip(event.text);}catch{}}
+    let chip=null;if(!dictation.active){try{chip=liveChip(event.text);}catch{}
+      // The words so far already say what the answer will need: start loading it while the person is still speaking.
+      try{const need=needsOf(interpretRequest(event.text,{messages:[]}));if(need.length)sources.warm(need);}catch{}}
     voiceLive={id:event.id,text:event.text,stable:Number.isSafeInteger(event.stable)?event.stable:0,chip,pause:voiceLive?.id===event.id?voiceLive.pause:null};broadcast();}return;}
   if(event.type==='endpoint'){if(voicePhase==='capturing'&&!dictation.active&&voiceLive?.id===event.id){voiceLive={...voiceLive,pause:event.state==='waiting'&&Number.isFinite(event.remaining)?{remaining:event.remaining,at:Date.now()}:null};broadcast();}return;}
   if(['capture-started','capture-resumed','wake','processing','transcript','review','empty','capture-error','error'].includes(event.type))voiceLive=null;
@@ -3404,6 +3413,14 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
         finally{server.close();}
         assert('Price watch: names the first price it found, tells once when it drops below the target, stays quiet while it stays low, and stops (CAT-A249) · '+dropped.split('\n')[0].slice(0,100),
           saved?.when?.op==='below'&&saved.when.value===80&&/the first price on the page is €89\.99/.test(first)&&/the price is €74\.99, below €80/.test(dropped)&&!/price is/.test(again)&&stopped);}
+      // Speed (CAT-A330): a calendar that never answers must not hold up “what’s next?”; the answer says it is missing, and the next ask with a ready calendar is immediate.
+      {const own=sources.defs.calendar,at=Date.now()+40*60000;let slow='',fast='',slowMs=0,fastMs=0;const last=()=>currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+        try{sources.forget('calendar');sources.defs.calendar={...own,load:()=>new Promise(()=>{})};let from=Date.now();await command('Tolby, what’s next?');slowMs=Date.now()-from;slow=last();
+          sources.forget('calendar');sources.defs.calendar={...own,load:async()=>({connected:true,events:parseICS('BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:speed\r\nSUMMARY:Speed check\r\nDTSTART:'+new Date(at).toISOString().replace(/[-:]|\.\d+/g,'')+'\r\nDTEND:'+new Date(at+1800000).toISOString().replace(/[-:]|\.\d+/g,'')+'\r\nEND:VEVENT\r\nEND:VCALENDAR')})};
+          sources.warm(['calendar']);await new Promise(r=>setTimeout(r,50));from=Date.now();await command('Tolby, what’s next?');fastMs=Date.now()-from;fast=last();}
+        finally{sources.defs.calendar=own;sources.forget('calendar');}
+        assert(`“What’s next?” never waits for a slow calendar and says it is missing; with the calendar warmed it answers at once (CAT-A330) · ${slowMs} ms hung, ${fastMs} ms warmed · ${slow.slice(0,60)} | ${fast.slice(0,60)}`,
+          slowMs<2500&&/Your calendar didn’t answer in time/.test(slow)&&fastMs<1000&&fastMs<slowMs&&!/didn’t answer/.test(fast));}
       // Followed topic (CAT-A309): silent on a single-source story, one message when a second outlet carries it, quiet after, holds during quiet time, stops.
       {const H=3600000,item=(title,source,h)=>`<item><title>${title} - ${source}</title><link>https://news.example.com/${encodeURIComponent(source)}</link><pubDate>${new Date(Date.now()-h*H).toUTCString()}</pubDate><source url="https://${source.toLowerCase()}.example.com">${source}</source></item>`;
         const old=['opens a museum in Lisbon','hires a new finance chief','sells its old factory building','sponsors the winter marathon','publishes yearly safety figures','moves its office to Bristol','wins a design award in Oslo'].map((x,i)=>item('Zebrakite '+x,'Paper'+i,20+i));
