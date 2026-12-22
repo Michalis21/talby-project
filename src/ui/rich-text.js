@@ -43,10 +43,10 @@
   function hue(name){let h=0;for(const c of String(name))h=(h*31+c.codePointAt(0))%360;return h;}
   function storyList(doc,fragment,block){
     const rows=block.items.map(item=>item.match(STORY));
-    if(rows.length<2||rows.some(row=>!row||!safeLink(row[2])))return false;
+    if(!rows.length||rows.some(row=>!row||!safeLink(row[2])))return false;
     const list=doc.createElement('ol');list.className='stories';
     for(const [,title,url,meta] of rows){
-      const [outlet='',...rest]=meta.split(' · '),badge=rest.find(x=>x.startsWith('✓')),time=rest.find(x=>!x.startsWith('✓'))||'';
+      const [outlet='',...rest]=meta.split(' · '),badge=rest.find(x=>x.startsWith('✓')),solo=rest.find(x=>x==='one source so far'),time=rest.find(x=>!x.startsWith('✓')&&x!==solo)||'';
       const li=doc.createElement('li');li.className='story';
       const avatar=doc.createElement('span');avatar.className='story-avatar';avatar.setAttribute('aria-hidden','true');avatar.textContent=(outlet.trim()[0]||'•').toUpperCase();avatar.style?.setProperty('--hue',String(hue(outlet)));
       const body=doc.createElement('span');body.className='story-body';
@@ -55,6 +55,7 @@
       const o=doc.createElement('span');o.className='story-outlet';o.textContent=outlet;line.append(o);
       if(time){const t=doc.createElement('span');t.className='story-time';t.textContent=time;line.append(t);}
       if(badge){const b=doc.createElement('span');b.className='story-check';b.textContent=badge;b.title='Several outlets report this story';line.append(b);}
+      if(solo){const b=doc.createElement('span');b.className='story-solo';b.textContent=solo;b.title='No other outlet has confirmed this yet';line.append(b);}
       body.append(a,line);li.append(avatar,body);list.append(li);
     }
     fragment.append(list);return true;

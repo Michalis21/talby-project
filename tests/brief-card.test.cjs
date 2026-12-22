@@ -106,3 +106,10 @@ test('“What can Tolby do?” becomes a live tour card whose chips all run real
   assert.equal(parseIntent('Tolby, brief me now').topic,'tolby-brief');assert.equal(parseIntent('What did I miss?').topic,'tolby-missed');
   for(const x of chips)assert.notEqual(parseIntent(x.say).type,'ai',x.say);
 });
+test('a followed topic gets a card: more, what is waiting, and stop; the list can stop it too',()=>{
+  const c=load(),text='News on World Cup, which you follow:\n1. [Final moved](https://a.example.com/1) — BBC · 1 h ago · ✓ 4 outlets';
+  assert.equal(c.isBrief(text),true);assert.equal(c.cardLabel(text),'More on this topic');assert.deepEqual(Array.from(c.chipsFor(text),x=>x.say),['What’s the latest on World Cup','Tolby, what’s waiting?','Stop following World Cup']);
+  assert.equal(c.isTopicStart('Following World Cup. Nothing new in the last two days yet, so you’ll hear from Tolby when there is.'),true);assert.equal(c.isTopic('Following the steps. Done.'),false);
+  assert.deepEqual(Array.from(c.chipsFor('Scheduled:\n1. following news on World Cup (every hour)'),x=>x.say),['Stop following World Cup']);
+  const {parseIntent}=require('../src/core/intent.cjs');for(const x of c.chipsFor(text))assert.notEqual(parseIntent(x.say).type,'ai',x.say);
+});

@@ -126,7 +126,7 @@ function oneThing({kind,now,overdue,dueToday,todays,findings,promises}){
 }
 
 // The brief or wrap text. late: ms the routine ran after its time (Talby was closed).
-function composeBrief({kind='brief',skip=[],now=new Date(),tasks=[],reminders=[],timers=[],events=[],calendarConnected=false,findings=[],promises=[],changes=[],late=0,mail=null,weather=null}={}){
+function composeBrief({kind='brief',skip=[],now=new Date(),tasks=[],reminders=[],timers=[],events=[],calendarConnected=false,findings=[],promises=[],changes=[],late=0,mail=null,weather=null,news=[]}={}){
   const today=isoDay(now),tomorrowDate=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1),tomorrow=isoDay(tomorrowDate),t=now.getTime();
   const open=(Array.isArray(tasks)?tasks:[]).filter(x=>x&&!x.done&&typeof x.title==='string');
   const overdue=open.filter(x=>x.due&&x.due<today),dueToday=open.filter(x=>x.due===today),dueTomorrow=open.filter(x=>x.due===tomorrow);
@@ -158,6 +158,7 @@ function composeBrief({kind='brief',skip=[],now=new Date(),tasks=[],reminders=[]
     if(running)lines.push('• '+plural(running,'timer')+' still running.');
   }
   if(!skip.includes('pages')&&changes.length)lines.push('• Pages you watch: '+changes.map(c=>c.host+' changed ('+c.summary+')').join('; ')+'.');
+  if(!skip.includes('news')&&news.length)lines.push('• News you follow: '+news.map(n=>n.topic+', “'+clip(n.title,90)+'”'+(n.outlets>1?' ('+n.outlets+' outlets)':'')).join('; ')+'.');
   for(const p of promises.slice(0,2))lines.push('• Follow-up: '+p.text);
   const extra=findings.filter(f=>!/^(?:overdue|stale|duplicate)/.test(f.id)).slice(0,2);
   for(const f of extra)lines.push('• Noticed: '+f.text);
@@ -165,15 +166,18 @@ function composeBrief({kind='brief',skip=[],now=new Date(),tasks=[],reminders=[]
   if(lines.length===1)lines.push(kind==='brief'?'Nothing needs you yet. Enjoy the quiet start.':'Nothing is left hanging. Good night.');
   else if(first&&kind==='brief')lines.push('If you do one thing first: '+first+'.');
   if(kind==='wrap'&&lines.length>1&&!/Good night\.$/.test(lines.at(-1)))lines.push('Good night.');
-  lines.push('Built on this PC from your tasks, reminders'+(calendarConnected?', calendar':'')+(mail&&mail.count>0?', the senders of your unread email':'')+(changes.length?', page watches':'')+' and your words in Talby. Nothing was sent anywhere.');
+  lines.push('Built on this PC from your tasks, reminders'+(calendarConnected?', calendar':'')+(mail&&mail.count>0?', the senders of your unread email':'')+(changes.length?', page watches':'')+' and your words in Talby. '+lookedUp(kind==='brief'&&!skip.includes('weather')&&!!weather,!skip.includes('news')&&news.length>0));
   return lines.join('\n');
 }
 
+// The closing line stays true when a line of the brief came from the web.
+function lookedUp(weather,news){return weather||news?'Only '+[weather?'your saved city':'',news?'the topics you follow':''].filter(Boolean).join(' and ')+' '+(news?'were':'was')+' looked up online.':'Nothing was sent anywhere.';}
+
 // “Tolby, leave the email out of my brief” / “put the calendar back in my brief”: which parts of the morning brief you see. Only the part names are kept.
-const BRIEF_PARTS={weather:'weather',email:'email',calendar:'calendar',tasks:'tasks',reminders:'reminders',pages:'watched pages'};
+const BRIEF_PARTS={weather:'weather',news:'news you follow',email:'email',calendar:'calendar',tasks:'tasks',reminders:'reminders',pages:'watched pages'};
 function parseBriefSkip(text){
   const s=String(text||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[’']/g,'').replace(/[^a-z ]+/g,' ').replace(/\s+/g,' ').trim().replace(/^(?:hey )?tolby /,'');
-  const part=w=>/\b(?:weather|forecast)\b/.test(w)?'weather':/\bemails?\b|\bmail\b|\binbox\b/.test(w)?'email':/\bcalendar\b|\bmeetings?\b|\bevents?\b/.test(w)?'calendar':/\btasks?\b|\bto ?dos?\b/.test(w)?'tasks':/\breminders?\b/.test(w)?'reminders':/\b(?:pages?|watch(?:es|ed)?)\b/.test(w)?'pages':null;
+  const part=w=>/\b(?:weather|forecast)\b/.test(w)?'weather':/\b(?:news|headlines|topics?)\b/.test(w)?'news':/\bemails?\b|\bmail\b|\binbox\b/.test(w)?'email':/\bcalendar\b|\bmeetings?\b|\bevents?\b/.test(w)?'calendar':/\btasks?\b|\bto ?dos?\b/.test(w)?'tasks':/\breminders?\b/.test(w)?'reminders':/\b(?:pages?|watch(?:es|ed)?)\b/.test(w)?'pages':null;
   let m=/^(?:leave|take|keep|drop) (?:out )?(?:the |my )?(.{3,30}?) out of (?:my |the )?(?:morning )?brief$|^(?:leave|take|drop) out (?:the |my )?(.{3,30}?) (?:from|of) (?:my |the )?(?:morning )?brief$|^(?:stop|dont) (?:putting|including|showing) (?:the |my )?(.{3,30}?) in (?:my |the )?(?:morning )?brief$/.exec(s);
   if(m){const p=part(m[1]||m[2]||m[3]);if(p)return {type:'help',topic:'tolby-brief-skip',part:p,skip:true};}
   m=/^(?:put|add|bring) (?:the |my )?(.{3,30}?) back (?:in|into|to) (?:my |the )?(?:morning )?brief$|^(?:include|show) (?:the |my )?(.{3,30}?) in (?:my |the )?(?:morning )?brief again$/.exec(s);

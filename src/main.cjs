@@ -69,7 +69,7 @@ function persistField(field,value){
   if(JSON.stringify(written)!==JSON.stringify(value))throw Object.assign(new Error('Talby saved the change but could not read it back. Check before trying again.'),{mayHaveRun:true});
 }
 // Last seen text of each watched page (hash plus up to 20,000 characters), kept only for watches that exist.
-function cleanWatchState(state,schedules){const out={};if(!state||typeof state!=='object')return out;for(const x of schedules||[]){const v=state[x.id];if(x.kind==='folder'&&v&&Array.isArray(v.names)){out[x.id]={names:v.names.filter(n=>typeof n==='string'&&n.length<=260).slice(0,2000)};continue;}if(x.kind!=='watch'||!v||typeof v!=='object')continue;const hash=typeof v.hash==='string'&&/^[0-9a-f]{64}$/.test(v.hash)?v.hash:'';const failures=Number.isInteger(v.failures)&&v.failures>0?Math.min(v.failures,1000):0;const price=v.price&&Number.isFinite(v.price.amount)&&['€','$','£'].includes(v.price.currency)&&typeof v.price.label==='string'?{amount:v.price.amount,currency:v.price.currency,label:v.price.label.slice(0,30)}:null;if(hash||failures)out[x.id]={hash,text:hash&&typeof v.text==='string'?v.text.slice(0,20000):'',checkedAt:Number.isFinite(v.checkedAt)?v.checkedAt:0,failures,...(price?{price}:{})};}return out;}
+function cleanWatchState(state,schedules){const out={};if(!state||typeof state!=='object')return out;for(const x of schedules||[]){const v=state[x.id];if(x.kind==='folder'&&v&&Array.isArray(v.names)){out[x.id]={names:v.names.filter(n=>typeof n==='string'&&n.length<=260).slice(0,2000)};continue;}if(x.kind==='topic'){const t=require('./core/tolby-topics.cjs').cleanState(v);if(t)out[x.id]=t;continue;}if(x.kind!=='watch'||!v||typeof v!=='object')continue;const hash=typeof v.hash==='string'&&/^[0-9a-f]{64}$/.test(v.hash)?v.hash:'';const failures=Number.isInteger(v.failures)&&v.failures>0?Math.min(v.failures,1000):0;const price=v.price&&Number.isFinite(v.price.amount)&&['€','$','£'].includes(v.price.currency)&&typeof v.price.label==='string'?{amount:v.price.amount,currency:v.price.currency,label:v.price.label.slice(0,30)}:null;if(hash||failures)out[x.id]={hash,text:hash&&typeof v.text==='string'?v.text.slice(0,20000):'',checkedAt:Number.isFinite(v.checkedAt)?v.checkedAt:0,failures,...(price?{price}:{})};}return out;}
 const WATCH_BYTES=3*1024*1024,SCHEDULE_LATE=3*3600000;
 // A watched known folder (Tolby, V3): names only, compared with the last look; new files are reported once.
 async function checkFolder(item){
@@ -82,6 +82,41 @@ async function checkFolder(item){
   const shown=diff.added.slice(0,3).map(n=>'“'+n.slice(0,80)+'”').join(', ')+(diff.added.length>3?` and ${diff.added.length-3} more`:'');
   addMessage('assistant',`${FOLDER_NAME[item.folder]} changed. New: ${shown}.`,'schedule');
   if(!smokeMode&&Notification.isSupported())new Notification({title:'Talby · New in '+FOLDER_NAME[item.folder],body:diff.added.slice(0,3).join(', ').slice(0,180),silent:true}).show();
+}
+// A followed topic (CAT-A309): one headline feed per check; speaks only when a new story clears the bar in tolby-topics.cjs.
+let topicFeedFor=null; // the Windows self-test points this at a local feed
+async function checkTopic(item){
+  const t=require('./core/tolby-topics.cjs'),previous=db.watchState[item.id]||{};let result;
+  const later=ms=>{db.schedules=db.schedules.map(x=>x.id===item.id?{...x,next:Date.now()+ms}:x);};
+  try{
+    const response=await net.fetch((topicFeedFor||t.feedFor)(item.topic),{signal:AbortSignal.timeout(15000),cache:'no-store'});
+    if(!response.ok)throw new Error('The news service answered '+response.status+'.');
+    const xml=(await response.text()).slice(0,t.LIMITS.bytes);if(!/<rss|<feed/i.test(xml.slice(0,2000)))throw new Error('The news service sent something else.');
+    result=t.check({topic:item.topic,xml,state:previous});
+  }catch(error){
+    const failures=(previous.failures||0)+1;db.watchState={...db.watchState,[item.id]:{...previous,failures}};
+    later(Math.min(6*3600000,failures*600000)); // try again in 10, 20, 30 … minutes instead of asking every tick
+    try{save();}catch{}
+    if(failures===3)addMessage('assistant',`Tolby could not check the news on ${item.topic} three times in a row (${error.message}). It will keep trying.`,'schedule');
+    return;
+  }
+  if(!db.schedules.some(x=>x.id===item.id))return; // stopped while it was being checked
+  const name=db.settings.tolbyName||'Tolby';
+  if(result.stories.length&&!result.first){
+    // Same manners as every other nudge: it waits for your focus session, meeting, full-screen app or quiet time. Nothing is marked as told, so it comes right after.
+    const policy=require('./core/nudge-policy.cjs');refreshQuiet();
+    const verdict=policy.allow({id:'event:news:'+item.id,stats:null,shown:null,context:{fullscreen:quietCache.fullscreen,inMeeting:quietCache.inMeeting,quietUntil:db.settings.tolbyQuietUntil||0,focusUntil:focusUntil()}});
+    if(!verdict.ok){noteHeld('event:news:'+item.id,`News on ${item.topic}: ${result.stories[0].title}`,verdict.reason);later(600000);try{save();}catch{}return;}
+  }
+  db.watchState={...db.watchState,[item.id]:result.state};try{save();}catch{}
+  if(result.first||result.stories.length){
+    addMessage('assistant',t.message(item.topic,result),'schedule');
+    if(result.stories.length)shoreAdd('noticed',`News on ${item.topic}: ${result.stories[0].title}`,result.stories[0].sources>1?`You follow this topic, and ${result.stories[0].outlets} outlets carry the story.`:'You follow this topic. One source so far.');
+    // At night the story waits in the chat without a notification.
+    const hour=new Date().getHours();
+    if(!result.first&&!smokeMode&&hour>=7&&hour<22&&Notification.isSupported()){const n=new Notification({title:`${name} · News on ${item.topic}`,body:result.stories[0].title.slice(0,180),silent:true});n.on('click',()=>showMain());n.show();}
+    broadcast();
+  }else if(previous.day!==result.state.day)shoreAdd('checked',`Checked the news on ${item.topic}: nothing new that is worth telling you.`,'You follow this topic.');
 }
 // Fetches one watched page (only that address, 20-second limit, 3 MB cap) and compares its text.
 async function checkWatch(item){
@@ -125,11 +160,12 @@ let scheduleRunning=false;
 async function scheduleTick(now=new Date()){
   if(scheduleRunning||!db.schedules.length)return;
   const {due,schedules}=dueSchedules(db.schedules,now);if(!due.length)return;
-  const idle=talbyIdle(),take=due.filter(x=>x.kind==='watch'||x.kind==='folder'||idle||now.getTime()-x.next>SCHEDULE_LATE);if(!take.length)return;
+  const idle=talbyIdle(),take=due.filter(x=>x.kind==='topic'||x.kind==='watch'||x.kind==='folder'||idle||now.getTime()-x.next>SCHEDULE_LATE);if(!take.length)return;
   const ids=new Set(take.map(x=>x.id));db.schedules=db.schedules.map(x=>ids.has(x.id)?schedules.find(y=>y.id===x.id)||x:x);try{save();}catch{}
   scheduleRunning=true;
   try{
-    for(const item of take){shoreAdd(item.kind==='watch'||item.kind==='folder'?'checked':'ran',(item.kind==='watch'?'Checked a page you asked me to watch: ':item.kind==='folder'?'Checked a folder you asked me to watch: ':'Ran your scheduled request: ')+String(item.text||item.url||item.folder||'').slice(0,90),'You set this up.');
+    for(const item of take){if(item.kind==='topic'){await checkTopic(item);continue;}
+      shoreAdd(item.kind==='watch'||item.kind==='folder'?'checked':'ran',(item.kind==='watch'?'Checked a page you asked me to watch: ':item.kind==='folder'?'Checked a folder you asked me to watch: ':'Ran your scheduled request: ')+String(item.text||item.url||item.folder||'').slice(0,90),'You set this up.');
       if(item.kind==='watch'){await checkWatch(item);continue;}
       if(item.kind==='folder'){await checkFolder(item);continue;}
       const tolbyAgent=require('./core/tolby-agent.cjs');
@@ -234,10 +270,11 @@ function refreshQuiet(){
 }
 // A running “Focus session” timer: Tolby holds its nudges until it ends (nothing else is read about the timer).
 function focusUntil(){const now=Date.now();let end=0;for(const t of db.timers||[]){if(!t||t.fired||!/^Focus session/i.test(String(t.label||'')))continue;const due=Number(t.due);if(due>now&&due>end)end=due;}return end;}
+function noteHeld(id,text,reason){const day=require('./core/nudge-policy.cjs').dayKey(Date.now());if(heldBack.day!==day){heldBack.day=day;heldBack.items.clear();}if(!heldBack.items.has(id)&&heldBack.items.size<20)heldBack.items.set(id,{text:String(text).slice(0,160),reason});}
 function tolbyView(){const t=require('./core/tolby.cjs'),policy=require('./core/nudge-policy.cjs'),name=db.settings.tolbyName||'Tolby',tone=t.TONES.includes(db.settings.tolbyTone)?db.settings.tolbyTone:t.toneFor(name);
   let offer=null;try{refreshQuiet();const f=tolbyNoticed().find(x=>String(x.id).startsWith('routine:'))||eventWatcher.current();
     if(f){const verdict=policy.allow({id:f.id,stats:db.settings.nudgeStats,shown:nudgeShown,rules:db.settings.tolbyMuted||[],context:{fullscreen:quietCache.fullscreen,inMeeting:quietCache.inMeeting,quietUntil:db.settings.tolbyQuietUntil||0,focusUntil:focusUntil()}});
-      if(!verdict.ok){const day=policy.dayKey(Date.now());if(heldBack.day!==day){heldBack.day=day;heldBack.items.clear();}if(!heldBack.items.has(f.id)&&heldBack.items.size<20)heldBack.items.set(f.id,{text:String(f.text).slice(0,160),reason:verdict.reason});}
+      if(!verdict.ok)noteHeld(f.id,f.text,verdict.reason);
       if(verdict.ok){if(!(nudgeShown?.day===policy.dayKey(Date.now())&&nudgeShown.ids.includes(f.id))){nudgeShown=policy.remember(nudgeShown,f.id);shoreAdd('noticed',f.text,f.why);}lastOffer=f;offer={text:f.text,say:f.say||null};}}}catch{}
   return {name,tone,level:t.normalizeLevel(db.settings.tolby),offer,quietUntil:(db.settings.tolbyQuietUntil||0)>Date.now()?db.settings.tolbyQuietUntil:0,focusUntil:focusUntil()};}
 function tolbyNoticed(){const level=require('./core/tolby.cjs').normalizeLevel(db.settings.tolby);if(level!=='suggest'&&level!=='execute')return [];
@@ -288,7 +325,7 @@ async function runTolbyRoutine(kind,{late=0,signal=AbortSignal.timeout(10000)}={
   const promises=findings.filter(f=>/^promise:/.test(f.id)),others=findings.filter(f=>!/^promise:/.test(f.id));
   const allMessages=db.chats.slice(0,30).flatMap(c=>c.messages||[]);
   const since=Number(db.settings.tolbyLastBrief)||Date.now()-DAY_MS;
-  const text=agent.composeBrief({kind,weather:signals.weather,skip:db.settings.tolbyBriefSkip||[],now:signals.now,tasks:db.tasks,reminders:db.reminders,timers:db.timers,events:signals.events,calendarConnected:signals.calendarConnected,findings:others,promises,changes:agent.watchChanges(allMessages,{since,now:Date.now()}),late,mail:signals.mail});
+  const text=agent.composeBrief({kind,weather:signals.weather,skip:db.settings.tolbyBriefSkip||[],now:signals.now,tasks:db.tasks,reminders:db.reminders,timers:db.timers,events:signals.events,calendarConnected:signals.calendarConnected,findings:others,promises,changes:agent.watchChanges(allMessages,{since,now:Date.now()}),news:require('./core/tolby-topics.cjs').headlines(db.schedules,db.watchState,{since}),late,mail:signals.mail});
   persistField('settings',{...db.settings,tolbyLastBrief:Date.now()});
   // At “act with your OK”, follow-ups and meeting reminders can be added with “Tolby, do them”.
   if(level==='execute'){const r=tolby.report(findings,{level,dismissed:[...dismissed]});tolbyOffer={at:Date.now(),level,steps:r.steps,shown:r.shown};}
@@ -772,7 +809,8 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
         return complete(intent.until?`${name} will hold its nudges until ${np.clockOf(intent.until)}. “What did I miss?” still shows everything, and “${name}, you can talk again” ends it.`:`${name} can speak up again.`,'answer');}
       if(intent.topic==='tolby-arrival'){const name=db.settings.tolbyName||'Tolby';persistField('settings',{...db.settings,tolbyArriveOff:intent.off===true});return complete(intent.off?`${name} won't offer your brief when you arrive in the morning. Say “${name}, turn on the morning hello” to bring it back.`:`${name} will offer your brief the first time you wake or unlock the PC each morning.`,'answer');}
       if(intent.topic==='tolby-intro'){persistField('settings',{...db.settings,tolbyIntroSeen:true});return complete(require('./core/tolby-intro.cjs').introText(db.settings.tolbyName||'Tolby'),'answer');}
-      if(intent.topic==='tolby-knows')return complete(require('./core/tolby-knows.cjs').describeKnows({name:db.settings.tolbyName||'Tolby',settings:db.settings,screenMoments:screenMemory.view().count}),'answer');
+      if(intent.topic==='tolby-knows')return complete(require('./core/tolby-knows.cjs').describeKnows({name:db.settings.tolbyName||'Tolby',settings:db.settings,screenMoments:screenMemory.view().count,topics:db.schedules.filter(x=>x.kind==='topic').map(x=>x.topic)}),'answer');
+      if(intent.topic==='tolby-topic-waiting')return complete(require('./core/tolby-topics.cjs').describeWaiting(db.schedules.filter(x=>x.kind==='topic').map(x=>({topic:x.topic,waiting:db.watchState[x.id]?.waiting||[]})),{name:db.settings.tolbyName||'Tolby'}),'answer');
       if(intent.topic==='tolby-rules'){const np=require('./core/nudge-policy.cjs');return complete(np.describeRules({level,quietUntil:db.settings.tolbyQuietUntil||0,muted:db.settings.tolbyMuted||[],stats:db.settings.nudgeStats,name:db.settings.tolbyName||'Tolby'}),'answer');}
       if(intent.topic==='tolby-feedback'){const policy=require('./core/nudge-policy.cjs');if(!lastOffer)return complete('Tolby hasn’t told you anything I can adjust yet.','answer');persistField('settings',{...db.settings,nudgeStats:policy.mark(db.settings.nudgeStats,lastOffer.id,intent.useful)});const nowMs=Date.now();if(!intent.useful){recentDismissals=[...recentDismissals.filter(t=>nowMs-t<30*60000),nowMs];}shoreAdd('feedback',(intent.useful?'You said this was useful: ':'You said this was not useful: ')+lastOffer.text,'It changes how often Tolby says this kind of thing.');tolbyCache=null;momentsCache=null;broadcast();return complete(intent.useful?'Noted: Tolby will say more things like that.':`Noted: Tolby will say fewer things like that${policy.muted(policy.cleanStats(db.settings.nudgeStats),policy.kindOf(lastOffer.id))?' and has stopped mentioning this kind on its own. It still answers “What did I miss?”':''}.`+(!intent.useful&&recentDismissals.length>=2&&!((db.settings.tolbyQuietUntil||0)>nowMs)?` ${db.settings.tolbyName||'Tolby'} can be quiet for a while. Say “${db.settings.tolbyName||'Tolby'}, quiet for 2 hours”.`:''),'answer');}
       if(intent.topic==='tolby-why'){const policy=require('./core/nudge-policy.cjs');return complete(policy.explain({finding:lastOffer,stats:db.settings.nudgeStats,shown:nudgeShown,context:{fullscreen:quietCache.fullscreen,inMeeting:quietCache.inMeeting,quietUntil:db.settings.tolbyQuietUntil||0,focusUntil:focusUntil()}}),'answer');}
@@ -1243,6 +1281,8 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       if(intent.op==='add'&&!tolbyAgent.isRoutine(intent.text)){const check=interpretRequest(intent.text,{messages:[]});if(!SCHEDULE_SAFE.has(check.type))throw Object.assign(new Error('Scheduled requests can only do things that change nothing: briefings, weather, plans, questions and summaries. For actions, set a reminder instead.'),{notStarted:true});}
       const r=runSchedule(intent,{schedules:db.schedules,now:new Date()});
       if(!r.unchanged){persistField('schedules',r.schedules);const keep=cleanWatchState(db.watchState,r.schedules);if(JSON.stringify(keep)!==JSON.stringify(db.watchState)){db.watchState=keep;try{save();}catch{}}}
+      // The first look happens right away, so you see where the topic stands instead of waiting for the next tick.
+      if(intent.op==='watch-topic'&&!r.unchanged&&!smokeMode)setTimeout(()=>scheduleTick().catch(()=>{}),400).unref?.();
       return {message:r.message,kind:'schedule',evidence:{state:r.unchanged?'unchanged':'verified',method:'local-state'}};}
     if(intent.type==='start-app'){
       if(process.platform!=='win32')throw Object.assign(new Error('Opening Start menu apps needs Talby on Windows.'),{notStarted:true});
@@ -3364,6 +3404,22 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
         finally{server.close();}
         assert('Price watch: names the first price it found, tells once when it drops below the target, stays quiet while it stays low, and stops (CAT-A249) · '+dropped.split('\n')[0].slice(0,100),
           saved?.when?.op==='below'&&saved.when.value===80&&/the first price on the page is €89\.99/.test(first)&&/the price is €74\.99, below €80/.test(dropped)&&!/price is/.test(again)&&stopped);}
+      // Followed topic (CAT-A309): silent on a single-source story, one message when a second outlet carries it, quiet after, holds during quiet time, stops.
+      {const H=3600000,item=(title,source,h)=>`<item><title>${title} - ${source}</title><link>https://news.example.com/${encodeURIComponent(source)}</link><pubDate>${new Date(Date.now()-h*H).toUTCString()}</pubDate><source url="https://${source.toLowerCase()}.example.com">${source}</source></item>`;
+        const old=['opens a museum in Lisbon','hires a new finance chief','sells its old factory building','sponsors the winter marathon','publishes yearly safety figures','moves its office to Bristol','wins a design award in Oslo'].map((x,i)=>item('Zebrakite '+x,'Paper'+i,20+i));
+        let feed=[...old],asked='';const server=require('node:http').createServer((req,res)=>{asked=decodeURIComponent(req.url);res.writeHead(200,{'content-type':'application/rss+xml; charset=utf-8'});res.end('<rss version="2.0"><channel>'+feed.join('')+'</channel></rss>');});
+        await new Promise(r=>server.listen(0,'127.0.0.1',r));topicFeedFor=topic=>`http://127.0.0.1:${server.address().port}/?q=${encodeURIComponent(topic)}`;
+        let saved=null,start='',solo='x',held='x',hit='',again='x',waiting='',stopped=false;const newText=since=>currentChat().messages.filter(m=>m.role==='assistant'&&m.sequence>since).map(m=>m.text).join(' ');
+        const look=async()=>{const since=currentChat().sequence||0,it=db.schedules.find(x=>x.id===saved.id);await scheduleTick(new Date(it.next+1000));return newText(since);};
+        try{await command('Follow news about Zebrakite');saved=db.schedules.find(x=>x.kind==='topic')||null;
+          if(saved){start=await look();feed.push(item('Zebrakite recalls electric scooters after battery fires','Reuters',2));solo=await look();
+            await command('Tolby, what’s waiting?');waiting=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+            feed.push(item('Battery fires force Zebrakite scooter recall across Europe','BBC',1));
+            await command('Tolby, quiet for 2 hours');held=await look();await command('Tolby, you can talk again');hit=await look();again=await look();}
+          await command('Stop following Zebrakite');stopped=!db.schedules.some(x=>x.kind==='topic')&&(!saved||!db.watchState[saved.id]);}
+        finally{topicFeedFor=null;server.close();}
+        assert('“Follow news about …”: stays silent on a single-source story, tells once when a second outlet carries it, waits for quiet time, and stops (CAT-A309) · '+hit.slice(0,140).replace(/\n/g,' '),
+          saved?.topic==='Zebrakite'&&/\?q=Zebrakite$/.test(asked)&&/^Following Zebrakite\./.test(start)&&solo===''&&/Waiting for a second outlet:/.test(waiting)&&/recalls electric scooters/.test(waiting)&&held===''&&/^News on Zebrakite, which you follow:\n1\. \[[^\]]*recall/.test(hit)&&/✓ 2 outlets/.test(hit)&&again===''&&stopped);}
       // Phrase watch (CAT-A291): tells once when the page newly mentions the words, quoting the sentence; quiet while it stays.
       {let page='<html><body><h1>Kettle</h1><p>Sold out for now.</p></body></html>';const server=require('node:http').createServer((req,res)=>{res.writeHead(200,{'content-type':'text/html; charset=utf-8'});res.end(page);});
         await new Promise(r=>server.listen(0,'127.0.0.1',r));const url=`http://127.0.0.1:${server.address().port}/kettle`;let saved=null,first='',hit='',again='',stopped=false;
