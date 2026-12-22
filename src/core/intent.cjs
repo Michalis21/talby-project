@@ -214,6 +214,7 @@ function parseTimerControl(s){
 // People correct themselves mid-sentence: "Open Spotify, no, YouTube", "Set a timer for 5 minutes,
 // actually 10". Only the correction runs. The part after the correction word is read alone, then with
 // the first part's verb ("open") or with the number swapped in, and only a confident action is taken.
+const {takenBack}=require('./take-back.cjs');
 const CORRECTION=/^(.{3,120}?)(?:,\s*|\s+)(?:no(?:,? no)?(?:,? wait)?|nope|sorry|i mean|i meant|actually|wait(?:,? no)?|scratch that|make (?:that|it)|or rather)[,.]?\s+(.{1,120})$/i;
 // A marker said between commas ("10, no, 15") or a spoken repair phrase is a deliberate correction;
 // only these may swap words, so "open Spotify no ads" never becomes "open ads".
@@ -240,6 +241,16 @@ function correctionTries(before,after,deliberate,earlier){
     if(BARE_NUMBER.test(after))tries.push(head+after+tail);
     tries.push(head+after);
   }
+  // "Remind me at five, no, at six" and "on Spotify, no, on YouTube": the same small word marks what to replace.
+  const prep=/^(at|on|in|to|from|for|by)\s+\S/i.exec(after);
+  if(prep&&deliberate){const at=b.toLowerCase().lastIndexOf(' '+prep[1].toLowerCase()+' ');if(at>0)tries.push(b.slice(0,at+1)+after);}
+  // "Remind me to call Anna, no, Maria, at five": one word is replaced and the sentence goes on.
+  const middle=deliberate&&/^([\p{L}'’-]+),?\s+((?:at|on|in|to|for|from|tomorrow|today|tonight)\b.*)$/iu.exec(after);
+  if(middle&&!NUMBER.test(middle[1]))tries.push(b.replace(/\S+$/,middle[1])+' '+middle[2]);
+  if(last&&/,/.test(after)&&new RegExp(`^${NUMBER.source},\\s`,'i').test(after))tries.push(b.slice(0,last.index)+after.replace(/,\s*/,' '));
+  // "Close Chrome, no, Notepad" closes Notepad. A bare name must never flip closing into opening.
+  const keep=/^((?:force )?close|quit|exit|minimi[sz]e|maximi[sz]e|restore|hide|mute|unmute|pause|stop)\b/i.exec(b);
+  if(keep&&deliberate&&after.split(/\s+/).length<=3&&!/^(?:open|play|launch|start|close|quit|exit|minimi[sz]e|maximi[sz]e|restore|hide|show|mute|unmute|pause|stop|set|turn|switch|go)\b/i.test(after))return [...tries,keep[1]+' '+after];
   tries.push(after);
   const verb=/^(open|play|launch|start|close|search for|search|set|turn|switch to|go to|show|find)\b/i.exec(b);
   if(verb&&deliberate)tries.push(verb[1]+' '+after);
@@ -249,6 +260,8 @@ function correctionTries(before,after,deliberate,earlier){
 }
 function corrected(raw){
   const text=raw.trim().replace(/[.!]+$/,'');const m=CORRECTION.exec(text);if(!m)return null;
+  // “No rush”, “no later than five” and “no ads” are part of the request, not a correction of it.
+  if(/\bno (?:rush|hurry|worries|problem|pressure|stress|big deal|matter|need|longer|more|less|later|earlier|sooner|ads?|sound|one|idea)\b/i.test(text))return null;
   const before=m[1],after=m[2].replace(/^(?:(?:no|wait|sorry|actually|i mean|i meant)[,.]?\s+)+/i,'').trim(),earlier=parseIntentOnce(before);if(!earlier||earlier.type==='ai'||!after)return null;
   // “No, make it 15” is how people say it aloud: the words to swap in are what follows “make it”.
   const deliberate=DELIBERATE.test(text),plain=after.replace(/^make (?:that|it)[,.]?\s+/i,'').trim();
@@ -257,6 +270,7 @@ function corrected(raw){
   return null;
 }
 function parseIntent(raw){
+  if(takenBack(raw))return {type:'cancel'};
   const fixed=typeof raw==='string'&&raw.length<=260?corrected(raw):null;if(fixed)return fixed;
   const first=parseIntentOnce(raw);
   if(first?.type!=='ai'||typeof raw!=='string'||!/[\u2018\u2019]/.test(raw))return first;

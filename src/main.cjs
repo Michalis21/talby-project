@@ -431,6 +431,7 @@ function schedulePillRest(messageId){
 // Kept for older callers: completed responses have no dismissal deadline.
 function schedulePillDismiss(){clearTimeout(hideTimer);hideTimer=null;}
 function dismiss(){followupSession.clear();voiceSessionToken=null;voiceCaptureAutomatic=false;voiceInbox.discardAutomatic();pillDismissed=true;voiceEpoch++;voice?.send({type:'cancel'});voicePhase=voicePreview?'review':'wake';followUpMessageId=null;pill?.setIgnoreMouseEvents(true,{forward:true});hideTimer=setTimeout(()=>pill?.hide(),240);broadcast();}
+const {takenBack}=require('./core/take-back.cjs'),LEFT_ALONE='Okay, I left that alone.';
 function cancelInteraction(){approvals.clear();lastGoAhead=null;hideNumbers();speechEngine.stop().catch(()=>{});clearTimeout(pillRestTimer);pillCompact=true;resetVoiceRequests();followUpMessageId=null;currentChat().pendingClarification=null;currentChat().pausedClarification=null;save();commandAdmission?.abort();runtime.cancel();broadcast();}
 function activate(sendCapture=true){
   // Barge-in: speaking to Talby silences Talby at once, so its own voice is not recorded
@@ -465,7 +466,7 @@ async function command(text,{source='text',utteranceId=null,sessionToken=null,re
   if(require('./core/everyday-extras.cjs').graceCancel(text,lastPower)){lastPower=null;text='Cancel the shutdown';}
   // Barge-in (CAT-A316): “hold on”, “wait”, “enough” while Talby is talking silences the voice and nothing else; said in silence it is read as usual.
   if(source!=='schedule'&&require('./core/interruption.cjs').isBargeIn(text)){let was=false;try{was=await speechEngine.stop();}catch{}if(was)return {message:'Stopped. Go on whenever you’re ready.',kind:'speech'};}
-  if(parseIntent(text).type==='cancel'){cancelInteraction();return {message:'Cancelled'};}
+  if(parseIntent(text).type==='cancel'){cancelInteraction();if(!takenBack(text))return {message:'Cancelled'};voiceNotice=LEFT_ALONE;broadcast();return {message:LEFT_ALONE};}
   // “Pause what you're doing” reaches a running workflow, which stops at its next safe checkpoint.
   if(sessionControl(text)==='pause'){
     if(pausableWorkflow){if(!pausableWorkflow.requested){pausableWorkflow.requested=true;broadcast();}return {message:'Pausing after the current step. Say “continue” to pick up where I stopped.'};}
@@ -2287,7 +2288,7 @@ function audioEvent(event){
   if(event.type==='capture-error'){addMessage('assistant',event.message,'error');showPill();voicePhase='wake';mic.level=0;if(!runtime.controller)runtime.set('error',event.message);broadcast();scheduleVoiceDrain();return;}
   if(event.type==='transcript'){
     voicePhase='wake';if(!event.text)return;
-    if(parseIntent(event.text).type==='cancel'){cancelInteraction();return;}
+    if(parseIntent(event.text).type==='cancel'){cancelInteraction();if(takenBack(event.text)){voiceNotice=LEFT_ALONE;broadcast();}return;}
     if(voiceCaptureAutomatic&&!followupSession.isCurrent(voiceSessionToken,voiceContext())){voiceCaptureAutomatic=false;broadcast();return;}
     let offered;try{offered=voiceInbox.offer(event,voiceContext(),{sessionToken:voiceSessionToken,automatic:voiceCaptureAutomatic});}catch{voiceNotice='Speech input was not valid. Please try again.';broadcast();return;}
     if(offered.status==='full'){voicePreview={id:event.id,text:event.text,originalText:event.original_text||event.text,language:event.language,reason:event.review_reason,alternative:event.alternative||null};voiceNotice='The voice queue is full. These captured words have not been submitted; review them before sending.';}

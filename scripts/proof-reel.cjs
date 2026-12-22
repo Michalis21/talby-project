@@ -7,7 +7,7 @@ const fs=require('node:fs'),path=require('node:path'),{spawnSync}=require('node:
 const seconds=ms=>Number.isFinite(ms)?(ms/1000).toFixed(1)+' s':'–';
 const clean=text=>String(text||'').replace(/\s+/g,' ').trim();
 const html=text=>clean(text).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
-const cell=text=>clean(text).replace(/\|/g,'\\|')||'–';
+const cell=text=>clean(text).replace(/[\\|]/g,'\\$&')||'–';
 const stamp=ms=>{const t=Math.max(0,Math.round(ms/10)),p=(n,l=2)=>String(n).padStart(l,'0');return `${Math.floor(t/360000)}:${p(Math.floor(t/6000)%60)}:${p(Math.floor(t/100)%60)}.${p(t%100)}`;};
 // ASS treats { } and \ as commands.
 const ass=text=>clean(text).replace(/[{}\\]/g,'');
