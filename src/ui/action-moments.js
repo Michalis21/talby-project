@@ -48,7 +48,7 @@
     if(timerOperation?.id===timerId){
       setText(status,({pause:'Pausing timer…',resume:'Resuming timer…',extend:'Adding one minute…',cancel:'Cancelling timer…'})[timerOperation.action]);
     }else if(timer){
-      setText(status,timer.paused?'Paused':timerRemaining(timer)>0?(Number.isFinite(timer.due)?'Rings at '+new Date(timer.due).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):'Counting down'):'Finishing…');
+      setText(status,timer.paused?'Paused':timerRemaining(timer)>0?(Number.isFinite(timer.due)?'Rings at '+TalbyClock.text(timer.due):'Counting down'):'Finishing…');
     }
     host.querySelector('.moment-actions').setAttribute('aria-busy',String(Boolean(timerOperation)));
   }

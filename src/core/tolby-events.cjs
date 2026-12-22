@@ -1,4 +1,5 @@
 'use strict';
+const {clockTime}=require('./clock.cjs');
 // Tolby reacts to what happens on this PC within seconds, not at the next scheduled check. Two events, both local:
 //  - a download finishes (a file in Downloads whose size stopped changing), and
 //  - a meeting starts in 10 minutes or less.
@@ -9,7 +10,7 @@ const fmtSize=b=>b>=1e9?(b/1e9).toFixed(1)+' GB':b>=1e6?Math.max(1,Math.round(b/
 // A meeting whose location is a call link on a well-known host gets a one-tap Join (the link is opened like “Open <address>”).
 const CALL_HOST=/^(?:meet\.google\.com|(?:[a-z0-9-]+\.)?zoom\.us|teams\.microsoft\.com|teams\.live\.com|whereby\.com|(?:[a-z0-9-]+\.)?webex\.com)$/i;
 function callLink(location){const m=/https:\/\/[^\s<>"]{4,300}/.exec(String(location||''));if(!m)return null;try{const u=new URL(m[0]);return !u.username&&!u.password&&CALL_HOST.test(u.hostname)?u.href:null;}catch{return null;}}
-const clock=ms=>{const d=new Date(ms);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');};
+const clock=ms=>clockTime(ms);
 class EventWatcher{
   constructor({now=()=>Date.now()}={}){this.now=now;this.seen=null;this.pending=new Map();this.told=new Set();this.offers=[];}
   // files: [{name,size,mtime}] from one listing of Downloads. The first listing is the baseline: nothing in it counts as new.

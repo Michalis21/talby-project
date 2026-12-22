@@ -4,10 +4,10 @@
     <div>
       <p class="eyebrow">Download</p>
       <h1 id="dl-h">Talby for Windows</h1>
-      <p class="lede">A free voice assistant for Windows 11. Everything you need to know before you install is on this page: the version, the file size, the checksum and what Windows will ask you.</p>
+      <p class="lede">A free voice assistant for Windows 11. Download one file, open it, and Talby opens by itself.</p>
       <ul class="ticks">
         <li>No account or payment details needed to download or use it.</li>
-        <li>Installs just for you, with no administrator rights. You choose the folder.</li>
+        <li>No administrator password. Keep it on any drive you like.</li>
         <li>About 486 MB of speech model downloads the first time you turn on voice, with a progress bar.</li>
       </ul>
     </div>
@@ -16,18 +16,24 @@
 </section>
 
 <section class="section-tight" id="install" aria-labelledby="install-h">
+  <div class="wrap">
+    <h2 id="install-h">Three steps, about a minute</h2>
+    <ol class="steps-v steps-3">
+      <li><strong>Open the file</strong>It's in your browser's downloads. Press <em>Install</em>. That's the only question.</li>
+      <li><strong>Talby opens by itself</strong>Press <em>Start talking</em> and ask for something. Next time, press <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Space</kbd> from anywhere.</li>
+      <li><strong>Keep it one click away</strong>Right-click Talby on the taskbar and choose <em>Pin to taskbar</em>.</li>
+    </ol>
+    <div class="notice gap-top" id="smartscreen"><div><p><strong>If Windows says it “protected your PC”</strong></p><p>Talby isn't code-signed yet, so Windows doesn't recognise it. <a href="#verify">Check the file is genuine</a>, then choose <em>More info</em> and <em>Run anyway</em>. If you'd rather wait for the signed version, that's a good choice too.</p></div></div>
+  </div>
+</section>
+
+<section class="section-tight" id="requirements" aria-labelledby="req-h">
   <div class="wrap two-col">
     <div class="intro">
-      <h2 id="install-h">Install in a minute</h2>
-      <p class="lede">The installer is a normal Windows setup program. Here is what you'll see.</p>
+      <h2 id="req-h">System requirements</h2>
+      <p class="lede">Talby runs on ordinary Windows PCs. On-device AI is faster on PCs with more memory or a graphics card.</p>
     </div>
-    <ol class="steps-v">
-      <li><strong>Run the installer</strong>Open the file you downloaded, usually in your Downloads folder.</li>
-      <li><strong>If Windows SmartScreen appears</strong>Because the installer isn't code-signed yet, Windows may say it “protected your PC”. Check the checksum below first. Then choose <em>More info</em> and <em>Run anyway</em>.</li>
-      <li><strong>Choose where to install</strong>The default is fine. You can pick another drive. No administrator password is needed.</li>
-      <li><strong>Say hello</strong>Talby opens when setup finishes and shows you what to try. The pill appears at the top of your screen. Press <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Space</kbd> and speak.</li>
-      <li><strong>Turn on what you want</strong>Voice downloads its speech model the first time. On-device AI and free cloud AI are optional, and you can add them later in Talby's settings.</li>
-    </ol>
+    <div>{{requirements}}</div>
   </div>
 </section>
 
@@ -45,16 +51,6 @@
       </li>
       <li><strong>Compare</strong>The long code under <em>Hash</em> must match the SHA-256 on this page, letter for letter (upper or lower case doesn't matter). If it doesn't, delete the file and <a href="mailto:{{email}}?subject=Checksum%20mismatch">tell us</a>.</li>
     </ol>
-  </div>
-</section>
-
-<section class="section-tight" id="requirements" aria-labelledby="req-h">
-  <div class="wrap two-col">
-    <div class="intro">
-      <h2 id="req-h">System requirements</h2>
-      <p class="lede">Talby runs on ordinary Windows PCs. On-device AI is faster on PCs with more memory or a graphics card.</p>
-    </div>
-    <div>{{requirements}}</div>
   </div>
 </section>
 

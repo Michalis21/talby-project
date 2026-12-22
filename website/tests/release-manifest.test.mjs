@@ -59,3 +59,12 @@ for (const [name, mutate] of Object.entries(bad)) {
     assert.match(r.stderr, /BUILD FAILED/);
   });
 }
+
+test('available manifest: one button, what to do next, and the facts folded', () => {
+  const r = build(good); assert.equal(r.status, 0, r.stderr);
+  const html = readFileSync(join(r.out, 'download/index.html'), 'utf8');
+  assert.equal((html.match(/id="get-talby"/g) || []).length, 1);
+  assert.match(html, /id="dl-next" role="status" hidden/);
+  assert.match(html, /press Install, and Talby opens by itself/);
+  assert.ok(html.indexOf('<details class="dl-facts">') < html.indexOf('id="sha-main"'));
+});

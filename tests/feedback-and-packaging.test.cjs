@@ -63,6 +63,7 @@ test('the installer is per-user, needs no admin, lets you pick the folder and ke
   assert.equal(n.oneClick,false);assert.equal(n.perMachine,false);assert.equal(n.allowElevation,false);
   assert.equal(n.allowToChangeInstallationDirectory,true,'Mike installs under D:');
   assert.equal(n.deleteAppDataOnUninstall,false);assert.equal(n.createStartMenuShortcut,true);
+  const nsh=fs.readFileSync(path.join(ROOT,'scripts','nsis','installer.nsh'),'utf8');assert.match(nsh,/customInstallMode[\s\S]*isForceCurrentInstall "1"/);assert.match(nsh,/customFinishPage[\s\S]*ExecShellAsUser[^\n]*launchLink/); // CAT-A424: one press, then Talby opens itself
   assert.equal(n.license,undefined,'no terms to accept until the owner approves them');
   assert.match(n.artifactName,/^Talby-Setup-\$\{version\}\.exe$/);
   assert.match(pkg.scripts.dist,/--win nsis portable/);
