@@ -69,6 +69,8 @@ const RULES=[
   [/^find (?:me )?(?:a |some )?(recipes?|ideas?|tips|instructions|directions) (for|to|on) (.+)$/i,'search for $1 $2 $3'],
   [/^(?:watch|put on|show me) (?!(?:for|out|my|this|that|it|some|a few)\b)(.+) on youtube$/i,'play $1 on youtube'],
   [/^how many ([a-z]+) (?:is|are|in) (\d+(?:\.\d+)?) ([a-z]+)$/i,'how much is $2 $3 in $1'],
+  // "Turn on Spotify", "switch off Chrome": kept only when it is an app Talby knows.
+  [/^(?:turn|switch) on (?:the |my )?(.+)$/i,'open $1'],[/^(?:turn|switch) off (?:the |my )?(.+)$/i,'close $1'],
   [new RegExp('^('+WHEN+'),? remind me (?:to |that |about )?(.+)$','i'),(all,when,what)=>when.trim()?'remind me to '+what+' '+when.trim():all]
 ];
 function otherWords(text){

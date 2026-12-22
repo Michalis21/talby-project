@@ -122,8 +122,8 @@ test('messages to "my landlord/dad" are drafted, never sent',()=>{
   for(const t of ['email my landlord that rent is late','text my dad I will be late']){const r=interpretRequest(t);assert.equal(r.type,'ai',t);assert.equal(r.fromWrite,true);}
   assert.notEqual(interpretRequest('email my invoices to bob').type,'ai');
 });
-test('monitor moves and "what is using my CPU" are answered, not refused',()=>{
-  for(const t of ['move this to my second monitor','move chrome to the other screen']){const r=interpretRequest(t);assert.equal(r.type,'clarify',t);assert.match(r.message,/Win \+ Shift/);}
+test('monitor moves are done and "what is using my CPU" is answered',()=>{
+  for(const t of ['move this to my second monitor','move chrome to the other screen']){const r=interpretRequest(t);assert.deepEqual([r.type,r.op,r.to],['window','screen','other'],t);}
   for(const t of ["what's using my cpu",'which app uses the most memory','what is eating my ram'])assert.deepEqual(interpretRequest(t),{type:'system',control:'health'},t);
 });
 test('focus mode and focus timer start a focus session, not a window switch',()=>{

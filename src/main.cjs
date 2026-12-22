@@ -1164,7 +1164,7 @@ async function journaledDispatch(intent,signal,resource,checkPermission){
 function recordUndo(intent,result,{fields,fileMark,clipMark}){
   const state=result?.evidence?.state;if(!['verified','handoff'].includes(state))return;
   const label=undoLabel(result.message,intent.type);
-  if(['system','media'].includes(result.undo?.type)){const step=result.undo;undoJournal.record({label,self:true,run:async signal=>(await dispatchLocal(step,signal)).message});return;}
+  if(['system','media','window'].includes(result.undo?.type)){const step=result.undo;undoJournal.record({label,self:true,run:async signal=>(await dispatchLocal(step,signal)).message});return;}
   const fileEntry=fileOperations?.journal?.at(-1);
   if(fileEntry&&fileEntry!==fileMark){undoJournal.record({label,self:true,run:async signal=>(await dispatchLocal({type:'files',op:'undo'},signal)).message});return;}
   if(intent.type==='clipboard'&&typeof clipboardState.undo==='string'&&clipboardState.undo!==clipMark){undoJournal.record({label,self:true,run:async signal=>(await dispatchLocal({type:'clipboard',op:'undo'},signal)).message});return;}

@@ -1,0 +1,45 @@
+name: Sound live check (Windows)
+
+# Volume, mute, one app's volume and "there is no sound", on real Windows with a virtual sound card.
+
+on:
+  pull_request:
+    paths:
+      - 'src/core/app-volume.cjs'
+      - 'src/core/system-controls.cjs'
+      - 'desktop/native-host/**'
+      - 'scripts/sound-live-check.cjs'
+      - 'scripts/ci-sound-card.ps1'
+      - 'tests/fixtures/sound/**'
+      - '.github/workflows/sound-live.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: sound-live-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  sound:
+    name: Sound on real Windows
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Add a virtual sound card
+        shell: pwsh
+        run: ./scripts/ci-sound-card.ps1
+      - name: Live sound checks
+        run: node scripts/sound-live-check.cjs --need-sound --json "$env:RUNNER_TEMP\sound-live.json"
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: sound-live-report
+          retention-days: 14
+          path: ${{ runner.temp }}/sound-live.json

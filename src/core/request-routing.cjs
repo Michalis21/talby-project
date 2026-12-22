@@ -174,9 +174,10 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
     return {type:'clarify',message:`I don’t delete files for you, so nothing disappears by mistake. I can find it so you can press Delete yourself: say “Find files named ${d[1].trim()}”.`,clarification:{kind:'command'}};}
   if(/^(?:please )?(?:mute|unmute) (?:this|the|my|that) (?:tab|site|page|video)$/i.test(text.trim().replace(/[.!?]+$/,'')))
     return {type:'clarify',message:'Chrome has no keyboard shortcut for muting one tab. Right-click the tab and choose “Mute site”. To silence everything, say “Mute”.',clarification:{kind:'command'}};
-  // Moving a window between monitors is a Windows shortcut Talby does not press for you: say so, and teach it.
-  if(/^(?:please )?(?:move|send|put|throw|push|shift)\s+(?:this|it|that|\S+)(?:\s+window)?\s+(?:to|onto|on)\s+(?:my |the )?(?:other|second|2nd|next|left|right|external|another|primary|main|first)\s+(?:monitor|screen|display)$/i.test(text.trim().replace(/[.!?]+$/,'')))
-    return {type:'clarify',message:'I don’t move windows between screens yet. Windows does it in one move: click the window, then press Win + Shift + Left or Right arrow. I can also snap it to a side of this screen: say “Snap this window to the left”.',clarification:{kind:'command'}};
+  // Another monitor. "The left screen" is the screen on that side, not a side of this one.
+  {const w=/^(?:please )?(?:move|send|put|throw|push|shift|drag|get|show)\s+(?:the |my )?(this|it|that|.{2,40}?)(?:\s+window)?\s+(?:to|onto|on|over to)\s+(?:my |the )?(other|second|2nd|next|left|right|left-hand|right-hand|external|another|primary|main|first|big|tv)\s+(?:monitor|screen|display|tv)$/i.exec(text.trim().replace(/[.!?]+$/,'').replace(/\s+(?:please|now)$/i,''));
+   if(w&&!/\b(?:this|that|it)\b.+/i.test(w[1])||w&&/^(?:this|that|it)$/i.test(w[1])){const to=/^left/i.test(w[2])?'left':/^(?:primary|main|first)$/i.test(w[2])?'main':/^right/i.test(w[2])?'right':'other',current=/^(?:this|it|that|window)$/i.test(w[1]);
+    if(current||!guessedApp(w[1]))return {type:'window',op:'screen',to,...(current?{target:'current'}:{app:w[1].trim()})};}}
   // Music transport goes to Spotify right after Spotify was opened, otherwise to the active media session.
   if(intent.type==='media'){const spotify=resolveSpotifyFollowup(text,messages,now);if(spotify)return spotify;}
   // “Open the first result” right after a search opens that search’s top result.

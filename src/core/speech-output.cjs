@@ -83,7 +83,16 @@ function speakableText(text,max=4000){
 const BRIEF_MAX=300,BRIEF_ENOUGH=140;
 // Whole sentences. "3.5" and "example.com" don't end one, and no word is ever dropped.
 const sentencesOf=text=>(String(text).replace(/\s+/g,' ').match(/\S.*?[.!?]+["'’”)]*(?=\s|$)|\S.*$/g)||[]).map(s=>s.trim());
+// The question is still in the ear, so a sum is answered with the number alone, as a person would: “It’s 30.” It starts
+// about half a second sooner. The screen keeps the whole line, so a misheard number is still easy to spot.
+const SUM=/^(?=.*\d)(?:√ ?)?[\d.,%\s+−–×÷*\/^()-]+(?: ?(?:of|off|split) [\d.,]+(?: ways)?| split \d+ ways)?(?: is|\s=|\s(≈)) (-?[\d.,]+)(?: each)?(?: \(you save [\d.,]+\))?\.?$/;
+const CONVERTED=/^-?[\d.,]+ ?[\p{L}°²³/ ]{1,24} = (-?[\d.,]+) ?([\p{L}°²³/ ]{1,24})\.?$/u;
+function sumOnly(text){
+  const unit=CONVERTED.exec(text);if(unit){const long=/\.\d{3,}$/.test(unit[1]),v=Number(unit[1].replace(/,/g,'')),n=long?String(Math.abs(v)<.1?Number(v.toPrecision(2)):Math.round(v*100)/100):unit[1];return `It’s ${long?'about ':''}${n} ${unit[2].trim()}.`;}
+  const m=SUM.exec(text);if(!m)return null;let n=m[2].replace(/[.,]+$/,'');
+  if(m[1]&&/\.\d{4,}$/.test(n))n=String(Math.round(Number(n.replace(/,/g,''))*1000)/1000);return `It’s ${m[1]?'about ':''}${n}${/ each\b/.test(text)?' each':''}.`;}
 function briefSpeech(text){
+  const sum=sumOnly(String(text||'').trim());if(sum)return {text:speakableText(sum),cut:false};
   // How it was checked belongs on the screen, not in the ear.
   const t=speakableText(String(text||'').replace(/(?<=[.!]) (?:Windows|Talby) confirmed [^.]{1,60}\.(?=\s|$)/g,''));if(t.length<=BRIEF_MAX)return {text:t,cut:false};
   let out='';for(const sent of sentencesOf(t)){if(out&&out.length+1+sent.length>BRIEF_MAX)break;out+=(out?' ':'')+sent;if(out.length>=BRIEF_ENOUGH)break;}

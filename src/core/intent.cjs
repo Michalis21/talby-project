@@ -359,6 +359,7 @@ function parseIntentOnce(raw) {
   if(/^(?:how (?:did|do) you know(?: (?:that|this|about (?:that|this|it)))?|why (?:did|do) you (?:show|mention|suggest) (?:that|this)|what (?:do you|did you) know about me|what have you (?:noticed|learned) about me)$/.test(subject.replace(/[?.!]+$/,"")))
     return {type:'help',topic:'how-i-knew'};
   // “Rewind 30 seconds” and “Skip to 2:30” move inside what is playing, before “go back” and “jump to” mean a page or a window.
+  {const mixer=require('./app-volume.cjs').parseAppVolume(durationNumbers(clean));if(mixer)return validateSystemStep(mixer);}
   {const seek=require('./media-seek.cjs').parseSeek(clean);if(seek)return validateMediaStep(seek);}
   const browserCommand=parseBrowserCommand(clean,WEBSITES);if(browserCommand)return browserCommand.type==='clarify'?browserCommand:validateBrowserStep(browserCommand);
   const folderCommand=parseFolderCommand(clean);if(folderCommand)return folderCommand.type==='clarify'?folderCommand:validateFolderStep(folderCommand);

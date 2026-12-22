@@ -102,3 +102,10 @@ test('titles and times are said as words, without a stop in the middle of a name
   assert.equal(say('Room No. 5.'),'Room number 5.');
   assert.equal(say('No. That is wrong. The Dr is in. Use MsBuild.'),'No. That is wrong. The Dr is in. Use MsBuild.');
 });
+test('a sum is answered with the number, as a person would say it; the screen keeps the whole line',()=>{
+  const said=t=>require('../src/core/speech-output.cjs').briefSpeech(t).text;
+  assert.equal(said('15% of 200 is 30.'),'It’s 30.');assert.equal(said('√81 = 9'),'It’s 9.');assert.equal(said('100/7 ≈ 14.2857142857'),'It’s about 14.286.');assert.equal(said('84 split 3 ways is 28 each.'),'It’s 28 each.');
+  assert.equal(said('5 miles = 8.0467 km'),'It’s about 8.05 kilometers.');assert.equal(said('5% of 1,000,000 is 50,000.'),'It’s 50,000.');
+  // More than one number matters here, and a sentence stays a sentence.
+  assert.match(said('A 15% tip on 42 is 6.30, so 48.30 in total.'),/48\.30 in total/);assert.equal(said('In 2024 the answer is 5.'),'In 2024 the answer is 5.');
+});
