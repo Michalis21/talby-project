@@ -106,7 +106,7 @@ def speaker(which, folder):
         def windows(text, take):
             file = Path(tempfile.gettempdir()) / "windows-voice.wav"
             subprocess.run(["powershell", "-NoProfile", "-Command", "Add-Type -AssemblyName System.Speech;$s=New-Object System.Speech.Synthesis.SpeechSynthesizer;"
-                            f"$s.SetOutputToWaveFile('{file}');$s.Speak('{text}');$s.Dispose()"], check=True)
+                            f"$s.SetOutputToWaveFile('{file}');$s.Speak('{text.replace(chr(39), chr(39) * 2)}');$s.Dispose()"], check=True)
             with wave.open(str(file)) as w:
                 return np.frombuffer(w.readframes(w.getnframes()), "<i2").astype(np.float32) / 32768, w.getframerate()
         return windows, [0]
