@@ -210,7 +210,7 @@ function syncScreenMemoryTimer(){if(screenMemory.on&&!screenMemoryTimer){screenM
 const {stopwatchStep,humanDuration}=require('./core/everyday-commands.cjs');let stopwatchState=null;
 const {toGreek}=require('./core/reply-language.cjs');const {fromGreeklish}=require('./core/greeklish.cjs');const {secureFile}=require('./core/secure-file.cjs');let accountStore=null;let freeKeyFile=null;
 const freeKeyStore=()=>freeKeyFile||=secureFile({file:path.join(app.getPath('userData'),'free-ai.enc'),safeStorage,unavailable:'Secure storage is unavailable on this computer, so free AI was not connected.'});
-const {DictationSession,cleanDictation,normalizeDictionary,describeResult,dictationStyle,expandSnippet,terminalTypingError}=require('./core/dictation.cjs');const {runSiteFind,runBookmarkSearch,readBookmarks}=require('./core/site-finder.cjs');const {runHistorySearch,readHistory}=require('./core/browser-history.cjs');const {runTabTools}=require('./core/tab-tools.cjs');const {parseCorrection,planCorrection,describeCorrection,findSwap,MAX_AGE_MS:CORRECTION_AGE_MS}=require('./core/dictation-corrections.cjs');const {feedOwner:calendarFeedOwner,freeAnswer:calendarFreeAnswer,conflictsAnswer:calendarConflictsAnswer,feedUrl:calendarFeedUrl,feedLabel:calendarFeedLabel,parseICS,calendarAnswer,fetchFeed:fetchCalendarFeed,CONNECT_HELP:CALENDAR_HELP,addEventLinks,describeNewEvent,eventsBetween:calendarEventsBetween}=require('./core/ics-calendar.cjs');let keepAwake=null,calendarCache=null,calendarFile=null;
+const {DictationSession,cleanDictation,normalizeDictionary,describeResult,dictationStyle,expandSnippet,terminalTypingError}=require('./core/dictation.cjs');const {runSiteFind,runBookmarkSearch,readBookmarks}=require('./core/site-finder.cjs');const {runHistorySearch,readHistory}=require('./core/browser-history.cjs');const {runTabTools}=require('./core/tab-tools.cjs');const {parseCorrection,planCorrection,describeCorrection,findSwap,MAX_AGE_MS:CORRECTION_AGE_MS}=require('./core/dictation-corrections.cjs');const {feedOwner:calendarFeedOwner,invitationsAnswer:calendarInvitationsAnswer,movedAnswer:calendarMovedAnswer,freeAnswer:calendarFreeAnswer,conflictsAnswer:calendarConflictsAnswer,feedUrl:calendarFeedUrl,feedLabel:calendarFeedLabel,parseICS,calendarAnswer,fetchFeed:fetchCalendarFeed,CONNECT_HELP:CALENDAR_HELP,addEventLinks,describeNewEvent,eventsBetween:calendarEventsBetween}=require('./core/ics-calendar.cjs');let keepAwake=null,calendarCache=null,calendarFile=null;
 const mailStore=()=>mailFile||=secureFile({file:path.join(app.getPath('userData'),'mail-glance.enc'),safeStorage,unavailable:'Secure storage is unavailable on this computer, so nothing was saved.'});let mailFile=null;
 const calendarStore=()=>calendarFile||=secureFile({file:path.join(app.getPath('userData'),'calendar-link.enc'),safeStorage,unavailable:'Secure storage is unavailable on this computer, so the calendar link was not saved.'});
 // What Tolby reads: only data Talby already holds, gathered on this PC. A slow calendar feed or
@@ -1267,7 +1267,7 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
         if(await store.read()!==url)throw new Error('Talby couldn’t save your calendar link. Try again.');
         return done(`Connected your ${calendarFeedLabel(url)}. ${calendarAnswer(events,'today')}\n\nAsk “What’s on my calendar tomorrow?” or “When is my next meeting?” any time.`);
       }
-      return done(intent.op==='free'?calendarFreeAnswer(events,intent.span):intent.op==='conflicts'?calendarConflictsAnswer(events,intent.span):calendarAnswer(events,intent.span));
+      return done(intent.op==='free'?calendarFreeAnswer(events,intent.span):intent.op==='conflicts'?calendarConflictsAnswer(events,intent.span):intent.op==='invitations'?calendarInvitationsAnswer(events,!!calendarFeedOwner(url)):intent.op==='moved'?calendarMovedAnswer(events):calendarAnswer(events,intent.span));
     }
     if(intent.type==='dictionary'){
       const words=db.settings.dictationDictionary||[];
@@ -1312,13 +1312,15 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
     }
     if(intent.type==='schedule'){
       const tolbyAgent=require('./core/tolby-agent.cjs');
+      let routine=null;
       if(intent.op==='add'&&tolbyAgent.isRoutine(intent.text)){
         if(!tolbyAgent.routinesAllowed(gateway?.snapshot?.()))throw Object.assign(new Error(tolbyAgent.UPSELL),{notStarted:true});
-        // One routine of each kind: a new time replaces the old one.
+        // One routine of each kind: a new time replaces the old one. “Move my brief to 9” keeps the days it ran on.
+        routine=tolbyAgent.keepDays(intent,db.schedules);
         const kept=db.schedules.filter(x=>x.text!==intent.text);if(kept.length!==db.schedules.length)db.schedules=kept;
       }
       if(intent.op==='add'&&!tolbyAgent.isRoutine(intent.text)){const check=interpretRequest(intent.text,{messages:[]});if(!SCHEDULE_SAFE.has(check.type))throw Object.assign(new Error('Scheduled requests can only do things that change nothing: briefings, weather, plans, questions and summaries. For actions, set a reminder instead.'),{notStarted:true});}
-      const r=runSchedule(intent,{schedules:db.schedules,now:new Date()});
+      const r=runSchedule(routine||intent,{schedules:db.schedules,now:new Date()});
       if(!r.unchanged){persistField('schedules',r.schedules);const keep=cleanWatchState(db.watchState,r.schedules);if(JSON.stringify(keep)!==JSON.stringify(db.watchState)){db.watchState=keep;try{save();}catch{}}}
       // The first look happens right away, so you see where the topic stands instead of waiting for the next tick.
       if(intent.op==='watch-topic'&&!r.unchanged&&!smokeMode)setTimeout(()=>scheduleTick().catch(()=>{}),400).unref?.();
@@ -3596,6 +3598,13 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
         try{db.settings.tolby='suggest';db.settings.tolbyDismissed=[];sources.forget('calendar');sources.defs.calendar={...own,load:async()=>{keepCalendar(link,ics);return {connected:true,events:readCalendar(ics)};}};await command('What did I miss?');said=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';}
         finally{db.settings.tolby=level;db.settings.tolbyDismissed=dismissed;sources.defs.calendar=own;calendarCache=cached;sources.forget('calendar');}
         assert('“What did I miss?” leaves out a meeting you declined and points out an invitation you have not answered (CAT-A405) · '+(said.split('\n').find(x=>/answered/.test(x))||said).slice(0,150),/not answered the invitation to “Heron budget”/.test(said)&&/“Heron review” starts/.test(said)&&!/Heron social|overlap/.test(said));}
+      // Everyday words (CAT-A406): typed as people say them, without Tolby's name.
+      {const quiet=db.settings.tolbyQuietUntil,level=db.settings.tolby,kept=db.schedules,last=()=>currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';let next='',calm='',until=0,rule=null,took=0;
+        try{db.settings.tolby='suggest';const from=performance.now();await command('What’s next?');took=Math.round(performance.now()-from);next=last();await command('Leave me alone for an hour');calm=last();until=db.settings.tolbyQuietUntil;await command('You can talk again');
+          db.schedules=[{id:'smoke-brief',text:'Tolby morning brief',rule:{freq:'weekdays',time:'08:00'},next:Date.now()+86400000,createdAt:Date.now()}];await command('Move my morning brief to 9');rule=db.schedules.find(x=>x.text==='Tolby morning brief')?.rule;}
+        finally{persistField('schedules',kept);persistField('settings',{...db.settings,tolby:level,tolbyQuietUntil:quiet});}
+        assert('Everyday words reach Tolby without its name: “What’s next?”, “Leave me alone for an hour”, and “Move my morning brief to 9” keeps weekdays (CAT-A406) · '+took+' ms · '+next.slice(0,70)+' · '+calm.slice(0,70)+' · '+JSON.stringify(rule),
+          /^(?:Next: |Nothing )/.test(next)&&Math.abs(until-Date.now()-3600000)<60000&&rule?.freq==='weekdays'&&rule?.time==='09:00');}
       // Saving with a long history (CAT-A402): a made-up profile of 100 conversations with 300 messages each, in its own file; the same bytes and the same check on disk, without rebuilding what did not change.
       {const {ProfileJson}=require('./core/profile-json.cjs'),file=path.join(app.getPath('userData'),'speed-probe.json'),big={settings:{n:0},timers:[],chats:Array.from({length:100},(_,c)=>({id:'p'+c,title:'Probe',messages:Array.from({length:300},(_,i)=>({id:c+'-'+i,role:i%2?'assistant':'user',time:i,text:i%2?'A typical answer with a few useful sentences in it. '.repeat(8):'What did I miss today?'}))}))};
         const middle=run=>{const t=[];for(let i=0;i<5;i++){const from=performance.now();run(i);t.push(performance.now()-from);}return Math.round(t.sort((x,y)=>x-y)[2]);};let ok=true,before=0,after=0;const w=new ProfileJson();

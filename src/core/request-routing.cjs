@@ -115,6 +115,8 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
   if(messages.length){const lf=require('./list-followup.cjs'),want=lf.parsePartFollowup(text);if(want){const last=lf.lastAnswer(messages),res=last&&lf.answerPart(want,last);if(res)return {type:'help',topic:'note-answer',message:res.message};}}
   let intent=parseIntent(text);
   {const refined=require('./search-refine.cjs').refine(text,intent,messages,parseIntent);if(refined)return refined;}
+  // Everyday words for Tolby and the calendar: “What’s next?”, “Leave me alone until 3”, “How’s my week looking?” (CAT-A406).
+  if(!pending&&['ai','blocked','timer-list'].includes(intent.type)){const said=require('./tolby-everyday.cjs').everyday(text,{messages,now});if(said){const again=typeof said==='string'?parseIntent(said):validateAction(said);if(!['ai','blocked'].includes(again.type))return again;}}
   // "Restart Chrome": close it, then open it again (a plain two-step plan, no new permissions).
   if(intent.type==='ai'){
     const again=/^(?:please )?(?:restart|relaunch|reopen|refresh)(?: the)? ([a-z0-9][a-z0-9 .+-]{1,30}?)(?: app)?[.!]?$/i.exec(text.trim());
