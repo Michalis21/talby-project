@@ -1392,6 +1392,12 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       return {message:`Clicked ${intent.number} (“${r.clicked}”).${r.state?` It’s now ${r.state.toLowerCase()}.`:''}`,kind:'window',evidence:r.verified?{state:'verified',method:'uia-read-back'}:{state:'handoff',method:'uia-invoke'}};
     }
     // "Click Save": the named control in the app in front (TalbyDesktopHost, UI Automation).
+    if(intent.type==='click'&&intent.at==='pointer'){
+      if(!desktopBridge||process.platform!=='win32')throw Object.assign(new Error('Clicking where the mouse is needs Talby on Windows.'),{notStarted:true});
+      checkPermission?.();signal.throwIfAborted();
+      const at=screen.dipToScreenPoint(screen.getCursorScreenPoint());
+      return require('./core/pointer-click.cjs').clickPointer(intent,{point:{x:Math.round(at.x),y:Math.round(at.y)},bridge:desktopBridge,talbyPid:process.pid,label:require('./core/window-control.cjs').labelFor,signal});
+    }
     if(intent.type==='click'&&process.platform==='darwin'){
       if(intent.want)throw Object.assign(new Error(`On a Mac I can’t see yet whether “${intent.name}” is ticked, so I left it alone. Say “click ${intent.name}” to press it.`),{notStarted:true});
       // macOS: the Swift helper presses the named control through the Accessibility API.
@@ -3332,6 +3338,13 @@ app.whenReady().then(async()=>{
               {await say('Type tick test');await say('Press ctrl+f');await new Promise(r=>setTimeout(r,900));
                 const t0=Date.now(),on=await say('Tick match case'),ms=Date.now()-t0,again=await say('Tick match case'),off=await say('Untick match case'),none=await say('Tick no such box');await say('Press escape');
                 assert('“Tick match case” ends ticked however often it is said, and “untick” clears it (CAT-A326) · '+ms+' ms · '+[on,again,off,none].map(x=>x.slice(0,70)).join(' | '),/^Ticked “/.test(on)&&/already ticked/.test(again)&&/^Unticked “/.test(off)&&/changed nothing/.test(none));}
+              // Right click here (CAT-A327): the mouse rests on Notepad's page; the menu that opens there is read back.
+              {const w=await desktopBridge.foregroundWindow({}),x=Math.round(w.bounds.x+w.bounds.width/2),y=Math.round(w.bounds.y+w.bounds.height/2);
+                require('node:child_process').execFileSync('powershell.exe',['-NoProfile','-Command',`Add-Type -AssemblyName System.Windows.Forms;[System.Windows.Forms.Cursor]::Position=New-Object System.Drawing.Point(${x},${y})`],{windowsHide:true,timeout:20000});
+                const t0=Date.now(),done=await say('Right click here'),ms=Date.now()-t0;await new Promise(r=>setTimeout(r,400));
+                let menu='';try{menu=(await desktopBridge.pointElement({x:x+20,y:y+12},{})).element.kind;}catch(e){menu=String(e?.message||e);}
+                await say('Press escape');
+                assert('“Right click here” opens the menu under the mouse (CAT-A327) · '+ms+' ms · '+done.slice(0,80)+' · found '+menu,/^Right-clicked where the mouse is/.test(done)&&/^Menu/.test(menu));}
               const shownText=await say('Show numbers'),had=!!numberOverlay;
               try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}
               {const until=Date.now()+8000;while(numberOverlay&&Date.now()<until)await new Promise(r=>setTimeout(r,200));}

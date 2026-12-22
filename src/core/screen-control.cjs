@@ -41,7 +41,8 @@ function parseScreenControl(text){
   if(!s||s.length>120)return null;
   let m;
   if(HIDE.test(s))return {type:'numbers',op:'hide'};
-  {const tick=parseTick(s);if(tick)return tick;}
+  {const tick=parseTick(s)||require('./pointer-click.cjs').parsePointerClick(s);if(tick)return tick;}
+  if(/^(?:save|export|download) (?:(?:it|this|that|this page|the page) )?(?:as|to) (?:an? )?pdf$/.test(s))return {type:'browser-capture',mode:'pdf'};
   if((m=s.match(/^(?:click|tap|press)(?: on)? (number )?([a-z0-9 -]{1,14})$/))){
     // "Press seven" may mean the key, so a bare number needs "click" or "tap".
     const n=spokenNumber(m[2]);if(n&&(m[1]||!s.startsWith('press')))return {type:'numbers',op:'click',number:n};
