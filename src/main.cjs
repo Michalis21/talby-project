@@ -617,6 +617,8 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   if(!write&&lostFoundPick&&Date.now()-lostFoundPick.at<10*60000){const n=require('./core/lost-found.cjs').parsePick(text);if(n)intent={type:'help',topic:'lost-found-open',index:n-1};}
   // “Remember I parked on level 3”, “Where’s my car?” (CAT-A409): answered from what the person said, before any AI or file search.
   if(!write&&!pending&&!agentPlan&&!saved&&source!=='schedule')intent=toldRequest(text,intent);
+  // “Fix my spelling”, “Make this shorter” (CAT-A417): the text selected in the app in front, or Talby's last answer.
+  if(!write&&!pending&&!agentPlan&&!saved&&!learned&&source!=='schedule'){const want=require('./core/rewrite-here.cjs').rewriteHere(text);if(want)intent=await rewriteRequestHere(text,want,intent);}
   // A pasted private calendar link (alone, or after “connect my calendar”) connects the calendar.
   if(!write&&source!=='schedule'){const url=calendarFeedUrl(text.trim().replace(/^(?:connect|use|add|link)(?: my)? calendar[:\s]+/i,''));if(url)intent={type:'calendar',op:'connect',url};}
   // A scheduled request only ever runs requests that change nothing, checked again at run time.
@@ -2642,23 +2644,35 @@ function forgetWritingStyle(){
   try{save();}catch(error){db.settings=previous;return dictationStatus('Talby couldn’t forget your writing style. '+error.message,'error');}
   dictationStatus('Forgot your writing style. Write mode is back to its neutral voice.');broadcast();
 }
-async function deliverRewrite(session,request){
+// Said without Write mode: what is selected in the window in front is rewritten there, once this request has ended.
+let smokeWriter=null;
+async function rewriteRequestHere(text,want,intent){
+  const r=require('./core/rewrite-here.cjs'),said=[...(currentChat()?.messages||[])].reverse().find(m=>m.role==='user'),answered=said?.kind==='ai'&&Date.now()-said.time<10*60000&&!!lastAnswerText();
+  let target=null,selection='';
+  if(systemHost?.available&&!(want.about==='it'&&answered))try{target=(await systemHost.call({action:'foreground'},{timeout:1500}))?.window||null;if(target&&target.pid!==process.pid)selection=await copySelection(target);}catch{selection='';}
+  const which=r.whichText(want,{selection,answered});if(which==='answer')return intent.type==='ai'?intent:{type:'ai',text:r.instruction(text)};
+  const note=message=>({type:'help',topic:'note-answer',message});if(which==='none')return note(r.NOTHING);
+  if(selection.length>MAX_SELECTION)return note('That’s too long to change in one go (over 4,000 characters). Select a shorter part and say it again. Nothing was changed.');
+  const begun=Date.now(),go=()=>{if(closing)return;if((commandPending||runtime.controller)&&Date.now()-begun<15000){setTimeout(go,20);return;}deliverRewrite({target},r.instruction(text),selection).catch(error=>dictationStatus(error.message+' Your selection was not changed.','error'));};
+  setTimeout(go,0);return note(r.started(selection,target.app?require('./core/window-control.cjs').labelFor(target.app):''));
+}
+async function deliverRewrite(session,request,known=null){
   if(!runtime.controller)runtime.set('executing','Reading your selection in '+(session.target.app?require('./core/window-control.cjs').labelFor(session.target.app):'the active app')+'…');broadcast();
   let original;
-  try{original=await copySelection(session.target);}
+  try{original=known??await copySelection(session.target);}
   catch(error){return dictationStatus(error.message||'Talby couldn’t read your selection. Nothing was changed.','error');}
   if(!original.trim())return dictationStatus('Select the text you want changed first, then press '+(dictationView().writeShortcut||'the Write shortcut')+' again. Nothing was changed.','error');
   if(original.length>MAX_SELECTION)return dictationStatus('That selection is too long to rewrite in place (over 4,000 characters). Select a shorter part. Nothing was changed.','error');
   dictation.rememberOriginal(original);
   let result;
-  try{result=await command(request,{source:'voice',write:{selection:original}});}
+  try{result=smokeMode&&smokeWriter?{message:smokeWriter(original,request)}:await command(request,{source:'voice',write:{selection:original}});}
   catch(error){return dictationStatus((error.message||'Talby couldn’t rewrite that.')+' Your selection was not changed.','error');}
   const text=plainWriting(result?.message);
   if(!text)return dictationStatus('The AI didn’t return any text, so your selection was not changed.','error');
   if(text===original.trim())return dictationStatus('Your selection already reads that way, so nothing was changed.');
   dictation.remember(text);
   // Typing over the still-selected text replaces it, with the same window and password checks.
-  await typeInto(session,text,' Your selection was not changed. The rewrite is in Talby: use Copy last dictation.',{rewrite:{original}});
+  await typeInto(session,require('./core/rewrite-here.cjs').sameEdges(original,text),' Your selection was not changed. The rewrite is in Talby: use Copy last dictation.',{rewrite:{original}});
 }
 // Early start (CAT-A320): a website, a results page or an app may open while the person is still speaking (core/early-start.cjs).
 const {EarlyStart,ownTab,confirmMove,headStart,label:earlyLabel}=require('./core/early-start.cjs');
@@ -3517,7 +3531,12 @@ app.whenReady().then(async()=>{
             try{await command('Double click zebrafish');reply=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';}catch(error){reply='ERROR '+error.message;}
             await new Promise(r=>setTimeout(r,500));
             const target=(await systemHost.call({action:'foreground'},{timeout:2000}))?.window;
-            if(target&&/notepad/i.test(target.app||''))picked=await copySelection(target);}
+            if(target&&/notepad/i.test(target.app||''))picked=await copySelection(target);
+            // Said plainly, without Write mode (CAT-A417). A stand-in writes, because this machine has no AI; everything else is real.
+            if(picked.trim()==='zebrafish'){let asked='',told='',after='';smokeWriter=(words,request)=>{asked=request+' · '+words.trim();return 'striped fish ';};
+              try{await command('Make this longer');told=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';for(let i=0;i<40&&!(asked&&dictation.typed?.text.startsWith('striped'));i++)await new Promise(r=>setTimeout(r,150));await new Promise(r=>setTimeout(r,400));
+                await clip.writeText('empty');await command('Select all and copy');await new Promise(r=>setTimeout(r,600));after=await clip.readText();}catch(error){told+=' ERROR '+error.message;}finally{smokeWriter=null;}
+              assert('“Make this longer” rewrites the word selected in the real Notepad and types it over itself, with no special mode (CAT-A417) · '+[asked,told,after].map(t=>t.slice(0,110)).join(' / '),asked==='Make this longer · zebrafish'&&/^Working on the word you selected in Notepad\./.test(told)&&/^alpha striped fish gamma$/.test(after.trim()));}}
           finally{try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}}
           report.observations.push({feature:'double-click',reply:reply.slice(0,200),picked:picked.slice(0,40)});
           assert('“Double click zebrafish” double-clicks the word in the real Notepad and exactly that word ends up selected, read back with Ctrl+C (CAT-A282) · '+reply.slice(0,120)+' · selected “'+picked.trim()+'”',/^Double-clicked “zebrafish”/.test(reply)&&picked.trim()==='zebrafish');}
