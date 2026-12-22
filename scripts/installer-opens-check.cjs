@@ -29,7 +29,7 @@ async function until(fn,ms,step=250){const end=Date.now()+ms;while(Date.now()<en
   fs.mkdirSync(work,{recursive:true});
   const setup=spawn(installer,['/D='+dir],{stdio:'ignore',windowsVerbatimArguments:true});let code=null;setup.once('exit',value=>{code=value??-1;});
   const first=await until(()=>{const page=look();return page?.text?.some(t=>/Install$/.test(t))?page:null;},60000);report.pages.push(first);
-  record('The first page asks only where, and says Talby opens by itself',first?.text.some(t=>/opens by itself/.test(t))&&!first.text.some(t=>/anyone|all users|Back$/i.test(t)),first?.text);
+  record('The first page asks only where, and says Talby opens by itself',first?.text.some(t=>/opens by itself/.test(t))&&!first.text.some(t=>/\b(?:anyone|all users|back)\b/i.test(t)),first?.text);
   const from=Date.now(),pressed=await until(()=>look(true)?.pressed,20000);
   record('One press of Install starts it',pressed,pressed?undefined:look());if(!pressed){setup.kill();return;}
   const opened=await until(talbyWindow,180000);if(!opened)report.pages.push(look());report.timings.installToWindowMs=Date.now()-from;

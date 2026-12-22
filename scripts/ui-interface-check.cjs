@@ -18,7 +18,9 @@ function serve(base){
 }
 const listen=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',()=>resolve(server.address().port)));
 const results=[];
-async function check(name,fn){try{await fn();results.push(['pass',name]);}catch(error){results.push(['fail',name,error.message]);}}
+// TALBY_PART=1/3 runs every third check, so three copies side by side finish in a third of the time.
+const [part,parts]=(process.env.TALBY_PART||'1/1').split('/').map(Number);let seen=0;
+async function check(name,fn){if(seen++%parts!==part-1)return;try{await fn();results.push(['pass',name]);}catch(error){results.push(['fail',name,error.message]);}}
 (async()=>{
   const appServer=serve(path.join(root,'src','ui')),siteServer=serve(path.join(root,'site'));
   const appPort=await listen(appServer),sitePort=await listen(siteServer);
