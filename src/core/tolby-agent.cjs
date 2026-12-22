@@ -37,9 +37,9 @@ function clockFrom(text){
 // Built once: routine phrasings are checked on every request, so they must cost nothing.
 const time='(?: (?:at|around|by) ([0-9]{1,2}(?:[:.][0-9]{2})?(?: ?(?:am|pm|a\\.m\\.|p\\.m\\.))?))?';
 const days='(?: (?:on )?(weekdays|every weekday|on weekdays|monday to friday|every day|daily|each day))?';
-const BRIEF_SET=new RegExp('^(?:(?:every|each) morning'+time+',? )?(?:tolby,? )?(?:brief me|give me (?:a |my )?(?:morning )?brief|(?:send|do) (?:me )?(?:a |my )?(?:morning |daily )?brief|morning brief|daily brief)(?: (?:every|each) (?:morning|day|weekday))?'+time+days+'$');
+const BRIEF_SET=new RegExp('^(?:(?:every|each) (?:morning|day|weekday)'+time+',? )?(?:tolby,? )?(?:brief me|give me (?:a |my )?(?:morning )?brief|(?:send|do|give) (?:me )?(?:a |my |the )?(?:morning |daily )?(?:brief|briefing|summary|rundown)|morning brief|daily brief)(?: (?:every|each) (?:morning|day|weekday))?'+time+days+'$');
 const WRAP_SET=new RegExp('^(?:(?:every|each) (?:evening|night)'+time+',? )?(?:tolby,? )?(?:wrap up my day|wrap (?:up )?the day|(?:send|do|give) (?:me )?(?:an |my )?evening wrap|evening wrap|daily wrap)(?: (?:every|each) (?:evening|day|weekday))?'+time+days+'$');
-const MUST_SAY=/^tolby |^(?:every|each) (?:morning|evening|night)/;
+const MUST_SAY=/^tolby |^(?:every|each) (?:morning|day|weekday|evening|night)/;
 
 // Routines and "brief me now". Returns an ordinary schedule step for set/stop/list, so the
 // existing schedule store, "undo that" and the scheduled-tasks list all apply.
@@ -51,6 +51,10 @@ function parseRoutine(text){
   if(/^(?:tolby (?:wrap up my day|wrap (?:up )?(?:the|my) day)|give me (?:my |the )?(?:tolby )?evening wrap|(?:run|start) (?:my |the )?(?:tolby )?evening wrap)(?: now)?$/.test(s)||s==='tolby evening wrap'||s==='tolby wrap')return {type:'help',topic:'tolby-brief',kind:'wrap'};
   // Stop.
   if((m=/^(?:tolby )?(?:stop|cancel|turn off|remove|delete|no more)(?: my| the)? (?:tolby )?(morning brief|daily brief|brief|evening wrap|wrap up|daily wrap|wrap)(?:s| schedule)?$/.exec(s)))return {type:'schedule',op:'stop',match:/brief/.test(m[1])?ROUTINES.brief:ROUTINES.wrap};
+  // Another time, on the same days as before: "Move my morning brief to 9".
+  if((m=/^(?:tolby )?(?:move|change|set|switch|push|shift|put) (?:my |the )?(?:tolby )?(morning brief|daily brief|brief|briefing|evening wrap|daily wrap|wrap)(?: time)? (?:back |forward )?(?:to|for|at|until) ([0-9]{1,2}(?:[:.][0-9]{2})?(?: ?(?:am|pm|a\.m\.|p\.m\.))?)$/.exec(s))){
+    const kind=/brief/.test(m[1])?'brief':'wrap',set=parseRoutine((kind==='brief'?'tolby brief me every day at ':'tolby wrap up my day every day at ')+m[2]);
+    return set?.type==='schedule'?{...set,match:KEEP_DAYS}:set;}
   // List.
   if(/^(?:tolby )?(?:what(?:'s| is) (?:scheduled|tolby'?s? schedule)|show (?:me )?(?:my )?tolby(?:'s)? (?:schedule|routines)|tolby routines|tolby schedule)$/.test(s))return {type:'schedule',op:'list'};
   // Set: "Tolby, brief me every morning at 7:30", "Tolby morning brief at 8 on weekdays",
@@ -63,11 +67,15 @@ function parseRoutine(text){
     if(said&&!at)return {type:'clarify',message:'What time should Tolby '+(kind==='brief'?'brief you':'wrap up your day')+'? For example “at 7:30 am”.',clarification:{kind:'command'}};
     // A bare hour reads as morning for the brief and evening for the wrap: "wrap up at 6" is 18:00.
     let hhmm=at;if(said&&!/am|pm|a\.m|p\.m/.test(said)&&!/^\d{2}:/.test(said)&&kind==='wrap'&&Number(at.slice(0,2))<12)hhmm=pad(Number(at.slice(0,2))+12)+at.slice(2);
-    const weekdays=/weekday|monday to friday/.test(m[3]||'');
+    const weekdays=/\bweekdays?\b|monday to friday/.test(s);
     return {type:'schedule',op:'add',text:ROUTINES[kind],rule:{freq:weekdays?'weekdays':'daily',time:hhmm}};
   }
   return null;
 }
+const KEEP_DAYS='same days';
+function keepDays(step,schedules){
+  if(step?.match!==KEEP_DAYS)return step;const {match,...rest}=step,old=(schedules||[]).find(x=>x.text===step.text);
+  return old?.rule?.freq?{...rest,rule:{...step.rule,freq:old.rule.freq,...(old.rule.freq==='weekly'?{weekday:old.rule.weekday}:{})}}:rest;}
 const isRoutine=text=>Object.values(ROUTINES).includes(String(text||''));
 const routineKind=text=>String(text)===ROUTINES.wrap?'wrap':'brief';
 
@@ -192,4 +200,4 @@ const PREMIUM_EARLY_ACCESS=true;
 function routinesAllowed(account){return PREMIUM_EARLY_ACCESS||account?.usage?.plan==='premium';}
 const UPSELL='Scheduled Tolby briefs are part of Talby Premium (€9.99 a month, or €89.99 a year). “What did I miss?” stays free, any time you ask.';
 
-module.exports={ROUTINES,DEFAULT_TIME,CATCH_UP_UNTIL,clockFrom,parseRoutine,isRoutine,routineKind,catchUp,findPromises,watchChanges,composeBrief,parseBriefSkip,BRIEF_PARTS,routinesAllowed,UPSELL,PREMIUM_EARLY_ACCESS};
+module.exports={keepDays,ROUTINES,DEFAULT_TIME,CATCH_UP_UNTIL,clockFrom,parseRoutine,isRoutine,routineKind,catchUp,findPromises,watchChanges,composeBrief,parseBriefSkip,BRIEF_PARTS,routinesAllowed,UPSELL,PREMIUM_EARLY_ACCESS};

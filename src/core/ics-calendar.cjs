@@ -55,7 +55,7 @@ function parseCalendarCommand(s){
 function validateCalendarStep(step){
   if(!step||step.type!=='calendar')return null;
   const keys=Object.keys(step).filter(k=>k!=='type');
-  if(['list','free','conflicts'].includes(step.op)){if(!['today','tomorrow','week','next'].includes(step.span)||keys.some(k=>!['op','span'].includes(k)))throw new Error('Choose today, tomorrow, this week or your next meeting.');return {type:'calendar',op:step.op,span:step.span};}
+  if(['list','free','conflicts','invitations','moved'].includes(step.op)){if(!['today','tomorrow','week','next'].includes(step.span)||keys.some(k=>!['op','span'].includes(k)))throw new Error('Choose today, tomorrow, this week or your next meeting.');return {type:'calendar',op:step.op,span:step.span};}
   if(step.op==='connect'){if(step.url!==undefined&&!feedUrl(step.url)||keys.some(k=>!['op','url'].includes(k)))throw new Error('That isn’t a calendar link Talby can read.');return {type:'calendar',op:'connect',...(step.url?{url:feedUrl(step.url)}:{})};}
   if(step.op==='add'){
     if(keys.some(k=>!['op','title','date','time','minutes'].includes(k))||typeof step.title!=='string'||!step.title.trim()||step.title.length>120||/[\x00-\x1f]/.test(step.title)||!/^\d{4}-\d{2}-\d{2}$/.test(step.date||'')||isNaN(new Date(step.date+'T00:00'))||(step.time!==undefined)!==(step.minutes!==undefined)||step.time!==undefined&&(!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(step.time)||!Number.isInteger(step.minutes)||step.minutes<1||step.minutes>1440))throw new Error('Give the event a name, a day and, if you like, a time.');
@@ -268,6 +268,20 @@ function conflictsAnswer(events,span,now=new Date()){
   return `${pairs.length} ${pairs.length===1?'clash':'clashes'} ${when}:\n`+pairs.slice(0,10).map(([a,b])=>`${dayName(a.start)}: ${a.title} (${clock(a.start)}–${clock(a.end)}) overlaps ${b.title} (${clock(b.start)}–${clock(b.end)})`).join('\n');
 }
 
+// Invitations still waiting for your answer in the next 14 days; a repeating one is named once.
+function invitationsAnswer(events,known,now=new Date()){
+  if(!known)return 'Your calendar link doesn’t say which invitations you answered. A Google Calendar link does; open your calendar to see them.';
+  const seen=new Set(),list=eventsBetween(events,now.getTime(),now.getTime()+14*DAY).filter(e=>e.unanswered&&(!e.repeats||!seen.has(e.title)&&seen.add(e.title))).sort((a,b)=>a.start-b.start);
+  if(!list.length)return 'You have answered every invitation for the next 14 days.';
+  return `${list.length===1?'1 invitation is':list.length+' invitations are'} waiting for your answer:\n`+list.slice(0,10).map(e=>dayName(e.start)+' · '+line(e)).join('\n')+(list.length>10?`\nand ${list.length-10} more`:'')+'\nSay “Open Google Calendar” to answer.';
+}
+// Repeating meetings that are not at their usual time in the next 7 days.
+function movedAnswer(events,now=new Date()){
+  const list=eventsBetween(events,now.getTime(),now.getTime()+7*DAY).filter(e=>Number.isFinite(e.usual)&&e.start>now.getTime());
+  if(!list.length)return 'None of your repeating meetings has moved in the next 7 days. A one-off meeting doesn’t say where it was before.';
+  return `${list.length===1?'1 repeating meeting has':list.length+' repeating meetings have'} moved in the next 7 days:\n`+list.slice(0,10).map(e=>`${e.title}: ${dayName(e.start)} at ${clock(e.start)}, usually ${new Date(e.usual).toDateString()===new Date(e.start).toDateString()?'':dayName(e.usual)+' at '}${clock(e.usual)}`).join('\n');
+}
+
 const CONNECT_HELP='Paste your calendar’s private link here and Talby will read it on this PC.\n'+
   '• Google Calendar: Settings › your calendar › Integrate calendar › copy “Secret address in iCal format”.\n'+
   '• Outlook.com: Settings › Calendar › Shared calendars › Publish a calendar › copy the ICS link.\n'+
@@ -353,4 +367,4 @@ function describeNewEvent(step,now=new Date()){
   return `“${step.title}” ${when}${allDay?', all day':`, ${hm(startAt)}–${hm(endAt)}`}`;
 }
 
-module.exports={parseAddEvent,addEventLinks,describeNewEvent,freeAnswer,conflictsAnswer,feedUrl,feedLabel,parseCalendarCommand,validateCalendarStep,parseICS,feedOwner,eventsBetween,occurrenceStarts,calendarAnswer,spanRange,wallToMs,zoneOffset,fetchFeed,CONNECT_HELP};
+module.exports={invitationsAnswer,movedAnswer,parseAddEvent,addEventLinks,describeNewEvent,freeAnswer,conflictsAnswer,feedUrl,feedLabel,parseCalendarCommand,validateCalendarStep,parseICS,feedOwner,eventsBetween,occurrenceStarts,calendarAnswer,spanRange,wallToMs,zoneOffset,fetchFeed,CONNECT_HELP};

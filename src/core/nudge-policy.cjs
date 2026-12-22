@@ -62,7 +62,9 @@ function parseQuiet(text,now=Date.now()){
   m=/^(?:be )?quiet until (\d{1,2})(?::(\d{2}))? ?(am|pm)?$/.exec(r);
   if(m){let h=Number(m[1]);const min=Number(m[2]||0);if(min>59||h>24||(m[3]&&(h<1||h>12)))return null;
     if(m[3]==='pm'&&h<12)h+=12;if(m[3]==='am'&&h===12)h=0;if(h===24)h=0;
-    const d=new Date(now);d.setHours(h,min,0,0);if(d.getTime()<=now)d.setDate(d.getDate()+1);
+    const d=new Date(now);d.setHours(h,min,0,0);
+    if(!m[3]&&h>=1&&h<=7&&d.getTime()<=now){d.setHours(h+12);} // “until 3”, said at noon, is this afternoon
+    if(d.getTime()<=now)d.setDate(d.getDate()+1);
     if(d.getTime()-now>MAX_QUIET_MS)return null;return {type:'help',topic:'tolby-quiet',until:d.getTime()};}
   return null;
 }
