@@ -467,7 +467,7 @@ internal static class TalbyDesktopHost {
         for(int i=0;i<12&&focused!=null;i++){
             var c=focused.Current;if(c.IsPassword)throw new Failure("password","Talby doesn't read password fields.");
             // A one-line box, such as a search bar, is not the page.
-            if((c.ControlType==ControlType.Document||c.ControlType==ControlType.Edit&&c.BoundingRectangle.Height>120)&&focused.TryGetCurrentPattern(TextPattern.Pattern,out pattern)&&GetAncestor(new IntPtr(OwnerHandle(focused)),2)==window){whole=c.ControlType==ControlType.Edit;return (TextPattern)pattern;}
+            if((c.ControlType==ControlType.Document||c.ControlType==ControlType.Edit&&c.BoundingRectangle.Height>120)&&focused.TryGetCurrentPattern(TextPattern.Pattern,out pattern)&&GetAncestor(new IntPtr(OwnerHandle(focused)),2)==window){whole=c.ControlType==ControlType.Edit||c.ClassName=="Edit"||(c.ClassName??"").StartsWith("RichEdit",StringComparison.OrdinalIgnoreCase);return (TextPattern)pattern;}
             if(c.NativeWindowHandle!=0&&new IntPtr(c.NativeWindowHandle)==window)break;focused=TreeWalker.ControlViewWalker.GetParent(focused);
         }
         return null;
@@ -500,6 +500,45 @@ internal static class TalbyDesktopHost {
             }
             return new {window=described,state="unsupported"};
         }catch(Failure){throw;}catch{return new {window=described,state="unsupported"};}
+    }
+    static List<TextPatternRange> WholeHits(TextPatternRange within,string words){
+        var hits=new List<TextPatternRange>();var rest=within.Clone();
+        for(int i=0;i<200&&hits.Count<60;i++){
+            var hit=rest.FindText(words,false,true);if(hit==null)break;
+            if(!InWord(Beside(hit,true))&&!InWord(Beside(hit,false)))hits.Add(hit);
+            rest.MoveEndpointByRange(TextPatternRangeEndpoint.Start,hit,TextPatternRangeEndpoint.End);
+        }
+        return hits;
+    }
+    // Selects words that are on the screen in the text box you are in, through the app itself: no picture, no mouse. With "nth" it takes that one;
+    // without it, words that appear more than once are only counted. The selection is read back from the app, like a selection made by mouse.
+    static object SelectText(Dictionary<string,object> request){
+        string query=Str(request,"query",80),handle=Str(request,"handle",20);object rawUntil;string until=request.TryGetValue("until",out rawUntil)?Str(request,"until",80):null;
+        int nth=-1;object rawNth;if(request.TryGetValue("nth",out rawNth)){if(!(rawNth is int)||(int)rawNth<0||(int)rawNth>59)throw new Failure("request","Invalid choice.");nth=(int)rawNth;}
+        IntPtr window=GetForegroundWindow();var described=Describe(window,true);
+        if(!String.Equals((string)described["handle"],handle,StringComparison.OrdinalIgnoreCase))throw new Failure("changed","A different window came to the front, so nothing was selected.");
+        try{
+            bool whole;var text=MainText(window,out whole);var visible=text==null?null:text.GetVisibleRanges();
+            if(visible==null||visible.Length==0)return new {window=described,state="unsupported"};
+            var area=visible[0].Clone();area.MoveEndpointByRange(TextPatternRangeEndpoint.End,visible[visible.Length-1],TextPatternRangeEndpoint.End);
+            var hits=WholeHits(area,query);if(hits.Count==0)return new {window=described,state="absent"};
+            TextPatternRange pick=null;
+            if(until!=null){
+                foreach(var end in WholeHits(area,until)){
+                    foreach(var start in hits)if(start.CompareEndpoints(TextPatternRangeEndpoint.End,end,TextPatternRangeEndpoint.Start)<=0)pick=start;
+                    if(pick!=null){pick=pick.Clone();pick.MoveEndpointByRange(TextPatternRangeEndpoint.End,end,TextPatternRangeEndpoint.End);break;}
+                }
+                if(pick==null)return new {window=described,state="absent"};
+            }else{
+                if(nth<0&&hits.Count>1)return new {window=described,state="several",count=hits.Count};
+                if(nth>=hits.Count)return new {window=described,state="absent"};
+                pick=hits[Math.Max(0,nth)];
+            }
+            SideEffectStarted=true;pick.Select();Thread.Sleep(20);
+            var now=text.GetSelection();string selected=now.Length==1?now[0].GetText(4000):"",before="",after="";object editable=null;
+            if(selected.Length>0)Around(now[0],out editable,out before,out after);
+            return new {window=described,state="selected",count=hits.Count,clicked=true,selected=selected,editable=editable,before=before,after=after};
+        }catch(Failure){throw;}catch{if(SideEffectStarted)throw;return new {window=described,state="unsupported"};}
     }
     static object ClickFront(Dictionary<string,object> request){
         if(request.ContainsKey("ref"))return ClickRef(request);
@@ -560,6 +599,11 @@ internal static class TalbyDesktopHost {
         }catch(Failure){throw;}catch{}
     }
     static void LeftClick(){mouse_event(0x0002,0,0,0,UIntPtr.Zero);mouse_event(0x0004,0,0,0,UIntPtr.Zero);}
+    // Before any edit: can this text be changed, and what stands right beside it?
+    static void Around(TextPatternRange range,out object editable,out string before,out string after){
+        editable=null;before="";after="";
+        try{var fixedText=range.GetAttributeValue(TextPattern.IsReadOnlyAttribute);if(fixedText is bool)editable=!(bool)fixedText;before=Beside(range,true);after=Beside(range,false);}catch{editable=null;}
+    }
     static string Beside(TextPatternRange range,bool start){
         var one=range.Clone();var side=start?TextPatternRangeEndpoint.Start:TextPatternRangeEndpoint.End;var other=start?TextPatternRangeEndpoint.End:TextPatternRangeEndpoint.Start;
         one.MoveEndpointByRange(other,range,side);return one.MoveEndpointByUnit(side,TextUnit.Character,start?-1:1)==0?"":one.GetText(2);
@@ -595,11 +639,7 @@ internal static class TalbyDesktopHost {
                 object rawTrim;bool trim=request.TryGetValue("trim",out rawTrim)&&rawTrim is bool&&(bool)rawTrim;
                 if(ranges.Length==1&&ranges[0].GetText(1).Length>0)try{if(WholeWords(ranges[0],trim)){ranges[0].Select();Thread.Sleep(20);ranges=((TextPattern)pattern).GetSelection();}}catch{ranges=((TextPattern)pattern).GetSelection();}
                 selected="";foreach(var range in ranges)selected+=range.GetText(4000);if(selected.Length>4000)selected=selected.Substring(0,4000);
-                // Before any edit: can this text be changed, and what stands right beside it?
-                if(ranges.Length==1&&selected.Length>0)try{
-                    var fixedText=ranges[0].GetAttributeValue(TextPattern.IsReadOnlyAttribute);if(fixedText is bool)editable=!(bool)fixedText;
-                    before=Beside(ranges[0],true);after=Beside(ranges[0],false);
-                }catch{editable=null;}
+                if(ranges.Length==1&&selected.Length>0)Around(ranges[0],out editable,out before,out after);
             }
         }catch{selected=null;editable=null;}
         return new {window=described,clicked=true,selected=selected,editable=editable,before=before,after=after};
@@ -641,7 +681,7 @@ internal static class TalbyDesktopHost {
         if(action=="probe-app")return ProbeApp(request);
         if(action=="locate-app")return LocateApp(request);
         if(action=="launch-package")return LaunchPackage(request);
-        if(action=="version")return new { protocol=1,platform="windows-x64",capabilities=new[]{"windows","geometry","focus","position","app-registration","app-launch","read","controls","click-front","click-point","list-front","context-front","seek-text"} };
+        if(action=="version")return new { protocol=1,platform="windows-x64",capabilities=new[]{"windows","geometry","focus","position","app-registration","app-launch","read","controls","click-front","click-point","list-front","context-front","seek-text","select-text"} };
         if(action=="display"){var display=ActiveDisplay();return new { device=display.Device,workArea=Bounds(display.Work) };}
         if(action=="foreground")return new { window=Describe(GetForegroundWindow(),true) };
         if(action=="click-front")return ClickFront(request);
@@ -649,6 +689,7 @@ internal static class TalbyDesktopHost {
         if(action=="list-front")return ListFront(request);
         if(action=="context-front")return ContextFront(request);
         if(action=="seek-text")return SeekText(request);
+        if(action=="select-text")return SelectText(request);
         if(action=="point")return PointElement(request);
         if(action=="check"){
             object supplied;if(!request.TryGetValue("windows",out supplied))throw new Failure("request","Choose connected windows to check.");var entries=supplied as object[];if(entries==null||entries.Length>12)throw new Failure("request","Too many connected windows.");var results=new List<object>();

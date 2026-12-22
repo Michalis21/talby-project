@@ -6,6 +6,11 @@ const canManage=mode=>mode==='manage'||mode==='control';
 const text=(v,max)=>typeof v==='string'&&v.length>0&&v.length<=max&&!/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(v);
 function bounds(value){if(!value||!['x','y','width','height'].every(k=>Number.isSafeInteger(value[k]))||Math.abs(value.x)>1000000||Math.abs(value.y)>1000000||value.width<0||value.height<0||value.width>100000||value.height>100000)throw new Error('Windows returned invalid window geometry.');return {x:value.x,y:value.y,width:value.width,height:value.height};}
 const {windowReason}=require('./target-lifecycle.cjs');
+// The app's own answer about a selection: its text, whether it can be edited, and the characters beside it.
+function picked(data){
+  const near=v=>typeof v==='string'?v.slice(0,2):'';
+  return {selected:typeof data.selected==='string'?data.selected.slice(0,4000):null,editable:typeof data.editable==='boolean'?data.editable:null,before:near(data.before),after:near(data.after)};
+}
 function cleanWindow(value){
   if(!value||!text(value.handle,16)||!/^[A-Fa-f0-9]+$/.test(value.handle)||!Number.isSafeInteger(value.pid)||value.pid<1||!text(value.started,20)||!/^\d{15,20}$/.test(value.started)||!text(value.className,256)||!text(value.title,180)||!text(value.app,180)||!['minimized','maximized','resizable'].every(k=>typeof value[k]==='boolean'))throw new Error('Windows returned invalid window information.');
   return {...Object.fromEntries(['handle','pid','started','className','title','app','minimized','maximized','resizable'].map(k=>[k,value[k]])),bounds:bounds(value.bounds)};
@@ -109,8 +114,14 @@ class DesktopBridge extends EventEmitter {
     if(![x,y,toX,toY].every(Number.isSafeInteger)||typeof handle!=='string'||!/^[0-9A-F]{1,16}$/i.test(handle))throw Object.assign(new Error('Invalid text to select.'),{notStarted:true});
     const data=await this.#call({action:'click-point',x,y,toX,toY,handle,how:'select',...(trim?{trim:true}:{}),...(talbyPid?{talbyPid}:{})},{signal,mutating:true});
     if(data?.clicked!==true)throw new Error('Windows did not confirm the selection.');
-    const near=v=>typeof v==='string'?v.slice(0,2):'';
-    return {window:cleanWindow(data?.window),selected:typeof data.selected==='string'?data.selected.slice(0,4000):null,editable:typeof data.editable==='boolean'?data.editable:null,before:near(data.before),after:near(data.after)};
+    return {window:cleanWindow(data?.window),...picked(data)};
+  }
+  // The same through the app's own text, without a picture or the mouse. state: selected, several (count), absent or unsupported.
+  async selectText({query,until,nth,handle},{talbyPid,signal}={}){
+    if(![query,until??'x'].every(v=>typeof v==='string'&&v.trim()&&v.length<=80)||typeof handle!=='string'||!/^[0-9A-F]{1,16}$/i.test(handle)||nth!==undefined&&!(Number.isInteger(nth)&&nth>=0&&nth<60))throw Object.assign(new Error('Invalid text to select.'),{notStarted:true});
+    const data=await this.#call({action:'select-text',query:query.trim(),handle,...(until?{until:until.trim()}:{}),...(nth!==undefined?{nth}:{}),...(talbyPid?{talbyPid}:{})},{signal,mutating:true});
+    const state=['selected','several','absent'].includes(data?.state)?data.state:'unsupported';
+    return {window:cleanWindow(data?.window),state,count:Number.isSafeInteger(data?.count)?data.count:0,...(state==='selected'?picked(data):{})};
   }
   // Words further along in the page, looked up in the app's own text and scrolled into view. state: found, moved (in view, place unknown),
   // absent (whole: the app shares all its text, so it really isn't there; a web page may still load more; not in the text the app shares) or unsupported (the app shares none).

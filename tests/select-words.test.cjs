@@ -94,6 +94,16 @@ test('every one on the screen, beside a word, and capitals (CAT-A374)',async()=>
   assert.match((await run([ok,{...ok,selected:'rod'}])).out.message,/once .*except 1/);
   const none=await run([{...ok,editable:false}]);assert.deepEqual(none.typed,[]);assert.match(none.out.message,/nothing was changed/);
 });
+test('named words are taken from the app’s own text when it shares it, and from the picture when it doesn’t (CAT-A377)',async()=>{
+  const run=async(answers,intent={name:'red',how:'select',edit:'replace',put:'blue'})=>{const typed=[],asked=[];let looked=0;const d=deps('red',{type:async t=>typed.push(t)}),read=d.read;d.read=async w=>{looked++;return read(w);};
+    d.bridge.selectBetween=async()=>({selected:'red',editable:true,before:' ',after:' '});d.bridge.selectText=async q=>{asked.push(q.nth);return answers.shift();};let out;try{out=await selectWords(intent,d);}catch(e){out=e;}return {typed,asked,looked,said:out.message};};
+  const hit={state:'selected',count:1,selected:'red',editable:true,before:' ',after:'.'};
+  let r=await run([hit]);assert.deepEqual([r.typed,r.looked],[['blue'],0]);
+  for(const no of [{state:'absent'},{state:'unsupported'},{...hit,editable:false}]){r=await run([no]);assert.deepEqual([r.typed,r.looked],[['blue'],1],no.state);}
+  r=await run([{state:'several',count:3}]);assert.deepEqual([r.typed,r.looked],[[],0]);assert.match(r.said,/appears 3 times/);
+  r=await run([{state:'several',count:2},{...hit},{...hit}],{name:'red',how:'select',edit:'replace',put:'blue',every:true});assert.deepEqual([r.typed,r.asked],[['blue','blue'],[undefined,1,0]]);assert.match(r.said,/2 times/);
+  r=await run([{...hit,selected:'red is here'}]);assert.deepEqual(r.typed,[]);
+});
 test('both ends are found in reading order',()=>{
   const on=(intent,p={x:70,y:65})=>spanOf(lines,intent,p);
   const s=on({unit:'sentence',at:'pointer'});assert.equal(s.text,'The umbrella is red.');assert.equal(s.last.x,180);

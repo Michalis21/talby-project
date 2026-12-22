@@ -100,17 +100,35 @@ async function selectWords(intent,{bridge,read,type,erase,rewrite,point,blocked,
   if(/^explorer(?:\.exe)?$/i.test(window.app||''))throw refuse('That’s File Explorer, where this would pick files, not text. Open the document first.');
   if(blocked(window))throw refuse('That window looks private (a password manager, bank or private window), so I did not look at it.');
   if(intent.at&&(point.x<b.x||point.y<b.y||point.x>=b.x+b.width||point.y>=b.y+b.height))throw refuse(`The mouse isn’t over ${app}, the window in front. Point at the words, then say it again.`);
-  const view=await read(window);signal?.throwIfAborted();
-  const sx=b.width/view.width,sy=b.height/view.height,span=spanOf(view.lines,intent,{x:(point.x-b.x)/sx,y:(point.y-b.y)/sy});
+  // Words named out loud are first looked up in the app's own text, in the box you are in (CAT-A377): no picture, no mouse, several times faster.
+  let quick=null;
+  if(!intent.at&&bridge.selectText){
+    try{quick=await bridge.selectText({query:intent.name,until:intent.until,handle:window.handle,...(!intent.edit&&!intent.until?{nth:0}:{})},{talbyPid,signal});}catch(error){if(signal?.aborted||error.mayHaveRun)throw error;}
+    // A page that can't be edited may still hold a box that can: that one is found by eye.
+    if(quick&&(!['selected','several'].includes(quick.state)||intent.edit&&quick.state==='selected'&&quick.editable!==true))quick=null;
+  }
+  let span,sx=1,sy=1;
+  if(quick)span={...(intent.until?{}:{text:intent.name,count:quick.count}),nth:0,all:Array.from({length:quick.count},(_,nth)=>({nth}))};
+  else{
+    const view=await read(window);signal?.throwIfAborted();
+    sx=b.width/view.width;sy=b.height/view.height;span=spanOf(view.lines,intent,{x:(point.x-b.x)/sx,y:(point.y-b.y)/sy});
+  }
   if(span.missing==='pointer')throw refuse('I don’t see any words under the mouse. Point at the text, then say it again.');
   if(span.missing)throw refuse(`I don’t see “${span.missing}” in ${app}. Both ends need to be on the screen.`);
   if(span.order)throw refuse(`“${intent.until}” comes before “${intent.name}” here. Say them the other way round.`);
   if(intent.edit&&!intent.every&&span.count>1)throw refuse(`“${intent.name}” appears ${span.count} times here, so I changed nothing. ${intent.edit==='delete'?`Point at the one you mean and say “delete this word”, or say “delete every ${intent.name}”`:intent.edit==='replace'?`Point at the one you mean and say “change this word to ${intent.put}”, or say “change every ${intent.name} to ${intent.put}”`:'Say a few of the words next to it too, so I know which one'}.`);
   const at=(x,y)=>({x:Math.round(b.x+x*sx),y:Math.round(b.y+y*sy)}),letter=c=>/[\p{L}\p{N}]/u.test(c||'');
   const ends=t=>fold(t).split(' ').filter(Boolean),shorten=t=>t.length>120?t.slice(0,70).trim()+' … '+t.slice(-40).trim():t;
-  const pick=async({first,last})=>{
-    const from=at(first.x-1,first.y+first.height/2),to=at(last.x+last.width-1,last.y+last.height/2);
+  const pick=async place=>{
+    if(place.nth!==undefined){
+      const done=quick?.state==='selected'?quick:await bridge.selectText({query:intent.name,nth:place.nth,handle:window.handle},{talbyPid,signal});
+      quick=null;return answer(done.state==='selected'?done:{selected:null});
+    }
+    const {first,last}=place,from=at(first.x-1,first.y+first.height/2),to=at(last.x+last.width-1,last.y+last.height/2);
     const done=await bridge.selectBetween({...from,toX:to.x,toY:to.y,handle:window.handle,...(!intent.unit||intent.unit==='word'?{trim:true}:{})},{talbyPid,signal});
+    return answer(done);
+  };
+  const answer=done=>{
     if(done.selected==='')throw new Error(`I clicked in ${app}, but it didn’t select the text. Some apps don’t allow it.`);
     const got=typeof done.selected==='string'?done.selected.replace(/\s+/g,' ').trim():null,g=ends(got||'');
     // The app's own answer counts only if it is the text that was meant: the same first and last words.
@@ -140,7 +158,7 @@ async function selectWords(intent,{bridge,read,type,erase,rewrite,point,blocked,
     if(intent.every){
       // From the last one up, so the ones still to come have not moved. It stops at the first one it can't be sure of.
       const places=span.all.slice(-40).reverse();let count=0;
-      for(const place of places){let one;try{one=await sure({first:place,last:place});}catch(error){if(!count||signal?.aborted)throw error;break;}await change(one);count++;}
+      for(const place of places){let one;try{one=await sure(place.nth===undefined?{first:place,last:place}:place);}catch(error){if(!count||signal?.aborted)throw error;break;}await change(one);count++;}
       const did=intent.edit==='delete'?`Deleted “${intent.name}”`:`Changed “${intent.name}” to “${intent.put}”`,times=count===1?'once':`${count} times`;
       return {message:`${did} ${times} in ${app}, everywhere it shows on the screen${count<places.length?`, except ${places.length-count} I couldn’t be sure of`:''}. If there’s more further down, scroll and say it again.`,kind:'window',edits:count,evidence:{state:'handoff',method:'send-input'}};
     }
