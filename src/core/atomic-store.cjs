@@ -21,7 +21,7 @@ function readProfile(file,io=fs){
 // Keep the existing synchronous commit contract: callers cannot report a saved
 // result before replacement succeeds. Never unlink the previous destination.
 function atomicWrite(file,content,{io=fs,wait=pause,delays=[10,20,40,80]}={}){
-  if(typeof content!=='string'||!path.isAbsolute(file)||delays.length>5||delays.some(n=>!Number.isInteger(n)||n<0||n>100))throw new Error('Invalid atomic write.');
+  if(typeof content!=='string'&&!Buffer.isBuffer(content)||!path.isAbsolute(file)||delays.length>5||delays.some(n=>!Number.isInteger(n)||n<0||n>100))throw new Error('Invalid atomic write.');
   const directory=path.dirname(file),prefix=path.basename(file)+'.pending-',temporary=path.join(directory,prefix+randomUUID()+'.tmp');
   let descriptor=null,created=false,durable=false;
   try{
