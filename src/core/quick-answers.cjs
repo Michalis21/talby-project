@@ -180,6 +180,11 @@ function dates(s,greek,now){
   let m;
   if(/^(?:whats (?:the )?(?:date )?today|what(?: is|'s) (?:the )?(?:date )?today(?:'s date)?|what(?: is|'s) (?:the |today's )date(?: today)?|what day is (?:it )?today|what day is it|which day is (?:it|today)(?: today)?|what(?: is|'s) today|what day of the week is (?:it|today)|what(?: is|'s) (?:the )?day today|today's date|τι μερα ειναι(?: σημερα)?|τι ημερομηνια (?:εχουμε|ειναι)(?: σημερα)?|ποια ειναι η ημερομηνια σημερα|τι μερα ειναι σημερα)$/.test(s))
     return answer((greek?'Σήμερα είναι ':'Today is ')+dateText(now,greek)+'.');
+  if((m=s.match(/^what(?: is|'s| was| will be)? ?(?:the )?(?:day|date)(?: of the week)?(?: is| was| will)?(?: it)?(?: be)? (?:on )?(tomorrow|yesterday|the day after tomorrow|the day before yesterday)$|^what(?: is|'s| was) (tomorrow|yesterday)(?:'s (?:date|day))?$/))){
+    const word=m[1]||m[2],by=/after/.test(word)?2:/before/.test(word)?-2:word==='tomorrow'?1:-1,d=new Date(now);d.setDate(d.getDate()+by);
+    return answer(`${word[0].toUpperCase()+word.slice(1)} ${by>0?'is':'was'} ${dateText(d,false)}.`);
+  }
+  if(/^(?:what|which) month (?:is it|are we in)(?: now)?$/.test(s))return answer('It’s '+now.toLocaleDateString('en-GB',{month:'long',year:'numeric'})+'.');
   if((m=s.match(/^(?:what (?:date|day) (?:is|will it be|was it|was) )?(\d{1,4}) (days?|weeks?|months?|years?|ημερες|μερες|μερα|εβδομαδες|εβδομαδα|μηνες|μηνα|χρονια) (from (?:today|now)|after today|ago|before today|απο σημερα|απο τωρα|πριν)$/))||
      (m=s.match(/^(?:τι ημερομηνια (?:θα )?ειναι|ποια ημερομηνια ειναι) (?:σε |σε )?(\d{1,4}) (ημερες|μερες|εβδομαδες|μηνες|χρονια)(?: απο σημερα)?()$/))){
     const n=+m[1],u=m[2],past=/ago|before|πριν/.test(m[3]||'');if(n>36500)return null;
@@ -350,6 +355,16 @@ function facts(s,now,localZone){
 // is read once a minute rather than on every request (a time-zone change shows within a minute).
 let zoneCache={at:0,zone:'UTC'};
 function systemZone(){const t=Date.now();if(t-zoneCache.at>60000){try{zoneCache={at:t,zone:Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'};}catch{zoneCache={at:t,zone:'UTC'};}}return zoneCache.zone;}
+// A word of courtesy is answered at once, the way a person does, not after a trip to the AI (CAT-A368). Whole phrases
+// only: "thank you note for mum" is a request. Each reply is short, so it is over before you say the next thing.
+const COURTESY=[
+  [/^(?:(?:ok(?:ay)?|great|perfect|cool|nice|awesome|brilliant|lovely|alright),? )?(?:thank you|thanks|thank u|thx|cheers|ta|much appreciated|i appreciate it)(?: (?:so much|very much|a lot|a bunch|a million|again|mate|buddy|man|for (?:that|this|the help|your help|helping)))*$/,['You’re welcome.','Any time.','Glad to.']],
+  [/^(?:(?:good|great|nice|excellent|amazing) (?:job|work|one)|well done|you(?:'re| are) (?:the best|great|awesome|amazing|brilliant|so good|a (?:star|legend|lifesaver))|(?:i )?love you|that(?:'s| is| was) (?:great|perfect|awesome|amazing|brilliant|exactly what i (?:wanted|needed)))$/,['Thank you, that’s good to hear.','Glad it helped.','Thanks. On to the next one?']],
+  [/^(?:how are you(?: doing| today| doing today)?|how(?:'s| is) it going|how do you do|what's up|sup|are you (?:ok|okay|alright))$/,['All good here, and ready when you are.','Good, thanks. What are we doing today?']],
+  [/^(?:goodbye|bye|bye bye|see you|see you (?:later|soon|tomorrow|around)|talk to you later|take care|have a (?:good|nice|great) (?:day|evening|weekend|night|one))$/,['See you later.','Bye for now.','Take care.']],
+  [/^(?:sorry|i'm sorry|my bad|my mistake|sorry about that|i apologi[sz]e)$/,['No worries.','No problem at all.']],
+];
+function courtesy(s,pick){for(const [phrase,replies] of COURTESY)if(phrase.test(s))return answer(replies[pick(replies.length)]);return null;}
 function quickAnswer(input,{now=new Date(),timeZone=systemZone(),pick=n=>randomInt(n)}={}){
   if(typeof input!=='string'||input.length>400)return null;
   // Keep the original options' spelling for random picks.
@@ -357,7 +372,7 @@ function quickAnswer(input,{now=new Date(),timeZone=systemZone(),pick=n=>randomI
   const s=fold(input).replace(/^(?:work out|compute|figure out) /,'calculate '),greek=isGreek(input);ORIGINAL=input;
   const r=random(s,greek,pick);
   if(r){const m=original.match(/:\s*(.+)$/);if(m&&r.result.startsWith(greek?'Διάλεξα':'I picked')){const options=m[1].split(SPLIT).filter(Boolean);const folded=r.result.replace(/^[^:]+:\s*/,'').replace(/\.$/,'');const same=options.find(o=>fold(o)===folded);if(same)return answer((greek?'Διάλεξα: ':'I picked: ')+same+'.');}return r;}
-  return everyday(s)||facts(s,now,timeZone)||maths(s)||percentages(s,greek)||units(s,greek)||roots(s,greek)||dates(s,greek,now)||worldClock(s,greek,now,timeZone)||null;
+  return courtesy(s,pick)||everyday(s)||facts(s,now,timeZone)||maths(s)||percentages(s,greek)||units(s,greek)||roots(s,greek)||dates(s,greek,now)||worldClock(s,greek,now,timeZone)||null;
 }
 
 module.exports={quickAnswer,CITIES,UNITS};

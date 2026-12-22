@@ -25,7 +25,7 @@ function parseMediaCommand(clean){
     const key=/^(?:pause)$/.test(verb)?'pause':verb==='stop'?'stop':/^(?:resume|unpause|continue)$/.test(verb)?'play':/^(?:skip|next)$/.test(verb)?'next':'previous';
     return {type:'media',key,app};
   }
-  if(/^what(?:'s| is)(?: currently)? playing(?: (?:right )?now)?$|^what (?:song|track|music) is (?:this|playing)$|^τι (?:παιζει|ακουγεται)(?: τωρα)?$|^ποιο τραγουδι παιζει$/.test(s))return {type:'now-playing'};
+  if(/^what(?:'s| is)(?: currently)? playing(?: (?:right )?now)?$|^what (?:song|track|music) is (?:this|playing)$|^who(?:'s| is)? (?:sings|singing|sang|the (?:singer|artist|band)|playing)(?: (?:this|it|that|here|now|right now))?(?: (?:song|track|one|tune))?$|^what(?:'s| is) (?:this|that|the) (?:song|track|tune)(?: called)?$|^(?:name|identify) (?:this|that) (?:song|track|tune)$|^what am i listening to$|^τι (?:παιζει|ακουγεται)(?: τωρα)?$|^ποιο τραγουδι παιζει$/.test(s))return {type:'now-playing'};
   if(rx(`^pause ${MEDIA}$|^(?:παυσε|σταματα προσωρινα) (?:το βιντεο|το podcast|την αναπαραγωγη|την ταινια|το επεισοδιο)$`).test(s))return {type:'media',key:'pause'};
   if(rx(`^(?:resume|play|unpause|continue) ${MEDIA}$|^(?:συνεχισε|παιξε) (?:το βιντεο|το podcast|την αναπαραγωγη|την ταινια|το επεισοδιο)$`).test(s))return {type:'media',key:'play'};
   if(rx(`^(?:next|skip)(?: the| this| that)? (?:video|episode)(?: please)?$|^(?:επομενο (?:βιντεο|επεισοδιο))$`).test(s))return {type:'media',key:'next'};

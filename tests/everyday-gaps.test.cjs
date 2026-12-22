@@ -456,3 +456,23 @@ test('case changes and find-and-replace get a true how-to instead of a chat gues
 test('"what apps are using the most memory" checks the PC health instead of asking the AI',()=>{
   for(const t of ['what apps are using the most memory','which program is using the most cpu'])assert.deepEqual(interpretRequest(t),{type:'system',control:'health'},t);
 });
+
+test('courtesy, days, songs, articles and places are handled at once, not by the AI (CAT-A368)',()=>{
+  const {quickAnswer}=require('../src/core/quick-answers.cjs'),now=new Date(2026,11,31,12),say=text=>quickAnswer(text,{now,pick:()=>0})?.result;
+  assert.equal(say('Thank you!'),'You’re welcome.');assert.equal(say('OK, thanks a lot.'),'You’re welcome.');
+  assert.equal(say('thank you note for mum'),undefined);assert.equal(say('later'),undefined);
+  assert.equal(say('What day is it tomorrow?'),'Tomorrow is Friday, 1 January 2027.');
+  assert.equal(say('what was yesterday’s date'),'Yesterday was Wednesday, 30 December 2026.');
+  assert.equal(say('what day will it be the day after tomorrow'),'The day after tomorrow is Saturday, 2 January 2027.');
+  assert.equal(say('what month is it'),'It’s December 2026.');
+  for(const t of ['who sings this','what’s this song','what am I listening to'])assert.equal(interpretRequest(t).type,'now-playing',t);
+  for(const t of ['who sings Bohemian Rhapsody','who is playing tonight'])assert.notEqual(interpretRequest(t).type,'now-playing',t);
+  for(const t of ['summarize this article','tl;dr','give me the gist of this page','what does this article say'])assert.deepEqual(interpretRequest(t),{type:'browser-capture',mode:'brief'},t);
+  assert.equal(interpretRequest('what’s the temperature outside').type,'weather');
+  assert.equal(interpretRequest('what is temperature').type,'ai');
+  assert.deepEqual(interpretRequest('look up the best pizza near me'),{type:'search',query:'best pizza near me',site:'maps'});
+  assert.deepEqual(interpretRequest('where can I get coffee'),{type:'search',query:'coffee near me',site:'maps'});
+  assert.deepEqual(interpretRequest('find me a hotel near the airport'),{type:'search',query:'hotel near the airport',site:'maps'});
+  for(const t of ['where can I find my downloads folder','where do I find the settings menu'])assert.notEqual(interpretRequest(t).site,'maps',t);
+  assert.equal(interpretRequest('reopen that tab').combo,'ctrl+shift+t');
+});

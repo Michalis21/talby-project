@@ -54,10 +54,15 @@ function parseSiteSearch(text){
   // "directions to the airport", "navigate to Times Square": the place opens in Google Maps.
   m=/^(?:please )?(?:(?:get |give me |show me )?directions|navigate|route|how (?:do|can) i get) to (.+)$/d.exec(s);
   if(m){const query=original.slice(m.indices[1][0]).trim().replace(/^the\s+/i,'');if(query&&!/^(?:here|there|it|this|that)$/i.test(query))return {type:'search',query:query.slice(0,500),site:'maps'};}
+  // "where can I get coffee", "find me a hotel near the airport": also a place, also Maps.
+  m=/^where (?:can|could|do|should) (?:i|we) (?:get|buy|eat|grab) (?:an? |some |the )?(?!(?:it|this|that|these|those|them)\b)(.{2,60}?)(?: (?:here|near here|around here|near me|nearby|close by))?$/d.exec(s);
+  if(m&&!/\b(?:file|files|folder|document|setting|settings|option|button|menu|license|licence|key|password|download|update|info|information|help|answer|online|on (?:my|this)|in (?:word|excel|windows|chrome|the))\b/.test(m[1]))return {type:'search',query:(original.slice(m.indices[1][0],m.indices[1][1]).trim()+' near me').slice(0,500),site:'maps'};
+  m=/^(?:please )?(?:find|show|get|look up|search for) (?:me )?(?:an? |some )?((?:cheap |good |nice |great |quiet |open )?(?:hotels?|restaurants?|cafes?|coffee shops?|bars?|pubs?|gyms?|pharmac(?:y|ies)|supermarkets?|bakery|bakeries|parking|gas stations?|petrol stations?|hospitals?|dentists?|banks?|atms?|hostels?) (?:near|close to|around|by|next to) .{2,60})$/d.exec(s);
+  if(m)return {type:'search',query:original.slice(m.indices[1][0]).trim().slice(0,500),site:'maps'};
   // "where is the nearest pharmacy", "find a coffee shop near me": a place nearby opens in Google Maps.
   m=/^(?:where(?:'s| is| are) (?:the )?(?:nearest|closest)|(?:find|show)(?: me)? (?:the )?(?:nearest|closest)) (.{2,80})$/d.exec(s);
   if(m)return {type:'search',query:(original.slice(m.indices[1][0]).trim()+' near me').slice(0,500),site:'maps'};
-  m=/^(?:(?:find|show|get)(?: me)? |(?:are there|is there) )?(?:an? |some |the )?(.{2,80}?) (?:near me|nearby|close by|around here)$/d.exec(s);
+  m=/^(?:(?:please )?(?:(?:can|could) you )?(?:find|show|get|look up|look for|search for|search|google|give)(?: me)? |(?:are there|is there) )?(?:any |an? |some |the )?(.{2,80}?) (?:near me|nearby|close by|around here)$/d.exec(s);
   if(m&&!/^(?:anyone|anybody|someone|something)$/.test(m[1]))return {type:'search',query:(original.slice(m.indices[1][0],m.indices[1][1]).trim()+' near me').slice(0,500),site:'maps'};
   return null;
 }

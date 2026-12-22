@@ -24,7 +24,7 @@ function parseWeatherCommand(clean){
   const sunQuestion=/^(?:(?:when|what time)(?: is| does| will| do)?(?: the)? (?:sun ?rise|sun ?set|sun (?:rise|set|go down|come up))|sun ?(?:rise|set)(?: time)?)(?: (?:today|tomorrow|tonight|in [a-z ]{2,40}|here))*$/.test(s);
   if(!weatherish&&!sunQuestion)return null;
   // Questions about the weather word itself go to the AI ("what is weather?", "explain rain").
-  if(/^(?:what is|what's|explain|define|why does it|why is it|how does)\b(?! the weather| it going| the forecast)/.test(s)&&!/(?:today|tomorrow|tonight|weekend|this week|in [a-z])/.test(s))return null;
+  if(/^(?:what is|what's|explain|define|why does it|why is it|how does)\b(?! the weather| it going| the forecast| (?:the )?temperature (?:outside|out there|right now|now|like))/.test(s)&&!/(?:today|tomorrow|tonight|weekend|this week|in [a-z])/.test(s))return null;
   if(/^(?:write|make|create|compose|draw)\b/.test(s))return null;
   const day=/tomorrow|αυριο/.test(s)?'tomorrow':/this week|the week|week ahead|weekly|next (?:few|7|seven) days|weekend|εβδομαδα|σαββατοκυριακο|επομενες μερες/.test(s)?'week':'today';
   const partKey=Object.keys(PART_WORDS).find(k=>new RegExp(`(?:^|\\s)${k}(?:\\s|$)`).test(s));

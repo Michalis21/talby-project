@@ -37,7 +37,7 @@ function parseScreenControl(text){
     if(n>MAX_REPEAT)return {type:'clarify',message:`I can zoom up to ${MAX_REPEAT} steps at once.`};
     return {type:'keys',combo:m[1]==='in'?'ctrl+plus':'ctrl+minus',repeat:n};
   }
-  if(/^(?:reopen|restore|bring back|open) (?:the )?(?:last )?tab (?:that )?i (?:just )?closed$|^undo (?:close|closing) (?:the |that )?tab$/.test(s))return {type:'keys',combo:'ctrl+shift+t',repeat:1};
+  if(/^(?:reopen|restore|bring back|open) (?:the )?(?:last )?tab (?:that )?i (?:just )?closed$|^(?:reopen|restore|bring back) (?:the last|the previous|that|the closed|my last) tab$|^undo (?:close|closing) (?:the |that )?tab$/.test(s))return {type:'keys',combo:'ctrl+shift+t',repeat:1};
   if(/^(?:what|which) (?:app|window|program) (?:is this|am i in|am i using)$/.test(s))return {type:'help',topic:'screen-ask',question:'Say in one sentence which app this is and what it is showing.'};
   if((m=s.match(/^translate (?:this|my|the) (?:window|screen)(?: (?:in)?to ([a-z]{3,20}))?$/)))return {type:'help',topic:'screen-ask',question:`Translate the words on this screen into ${m[1]?m[1][0].toUpperCase()+m[1].slice(1):'English'}.`};
   if(/^(?:add up|sum|total) (?:these|those) (?:numbers|figures|amounts|prices)$|^what(?:'s| is) the total (?:here|of (?:these|those)(?: numbers)?)$/.test(s))return {type:'help',topic:'screen-math',op:'sum'};
