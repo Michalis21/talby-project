@@ -19,7 +19,9 @@ test('nothing but days and counts is kept, and damaged numbers count as nothing'
 });
 test('the app counts where it stamps each finished answer',()=>{
   const main=fs.readFileSync(path.join(__dirname,'../src/main.cjs'),'utf8');
-  assert.match(main,/localTally\.add\(db\.settings\.tally,message\.route\)/);
+  assert.match(main,/localTally\.add\(db\.tally,message\.route\)/);assert.match(main,/localTally\.clean\(saved\.tally\)/);
+  // “Undo that” refuses when the settings changed since, so the count must never live inside them.
+  assert.doesNotMatch(main,/db\.settings\.tally/);
 });
 test('the count survives a restart, and a damaged one is dropped',()=>{
   const t=add(add(null,'pc',at(21)),'cloud',at(22));
