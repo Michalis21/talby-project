@@ -300,9 +300,12 @@ function cleanRoutineRuns(value){const out={};if(!value||typeof value!=='object'
 function noteRoutineRun(name){try{const runs=cleanRoutineRuns(db.settings.routineRuns);runs[name]=[...(runs[name]||[]),Date.now()].slice(-20);persistField('settings',{...db.settings,routineRuns:runs});shoreAdd('ran','You started “'+name+'”.','You said its name.');tolbyCache=null;momentsCache=null;}catch{}}
 // The calendar link, unread email and weather, each loaded on its own and kept for a short while (src/core/ready-sources.cjs).
 const {ReadySources,lateNote,needsOf}=require('./core/ready-sources.cjs');
+// A calendar that has not changed since the last look is not read again. Its events go away with it when you disconnect.
+function keepCalendar(url,text){const had=calendarCache;calendarCache={url,text,at:Date.now(),events:had?.url===url&&had.text===text?had.events:null};}
+function readCalendar(text){if(calendarCache?.text!==text)return parseICS(text);return calendarCache.events||=parseICS(text);}
 const sources=new ReadySources({
   calendar:{fresh:120000,stale:1800000,limit:6000,async load(signal){const url=await calendarStore().read().catch(()=>null);if(!url)return {connected:false,events:null};
-    const text=calendarCache?.url===url&&Date.now()-calendarCache.at<120000?calendarCache.text:await fetchCalendarFeed(url,{fetch:(u,o)=>net.fetch(u,o),signal});if(signal.aborted)throw signal.reason;calendarCache={url,text,at:Date.now()};return {connected:true,events:parseICS(text)};}},
+    const text=calendarCache?.url===url&&Date.now()-calendarCache.at<120000?calendarCache.text:await fetchCalendarFeed(url,{fetch:(u,o)=>net.fetch(u,o),signal});if(signal.aborted)throw signal.reason;keepCalendar(url,text);return {connected:true,events:readCalendar(text)};}},
   mail:{fresh:300000,stale:900000,limit:6000,async load(){const saved=JSON.parse(await mailStore().read().catch(()=>null)||'null');return saved?.address?require('./core/imap-mail.cjs').unread({address:saved.address,password:saved.password,limit:3,timeoutMs:5000}):null;}},
   // Kept per saved city and per day, so yesterday's forecast is never read out as today's.
   weather:{fresh:1800000,stale:10800000,limit:6000,key:()=>JSON.stringify(db.weatherPlace||null)+new Date().toDateString(),async load(signal){if(!db.weatherPlace||!net.isOnline())return null;return String((await runWeather({type:'weather',op:'forecast',day:'today',question:'general'},{fetch:(url,options)=>net.fetch(url,options),home:db.weatherPlace,saveHome:()=>{},signal})).message||'');}},
@@ -1239,8 +1242,8 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
         if(links.endAt<=Date.now())return done(`${what} is already over. Say a later day or time.`,'unchanged','local-state');
         // With a connected calendar, warn about a clash before the person saves (best effort, never blocks).
         let clash='';
-        if(feed&&!links.allDay){try{const text=calendarCache?.url===feed&&Date.now()-calendarCache.at<120000?calendarCache.text:await fetchCalendarFeed(feed,{fetch:(u,o)=>net.fetch(u,o),signal:AbortSignal.any([signal,AbortSignal.timeout(4000)].filter(Boolean))});calendarCache={url:feed,text,at:Date.now()};
-          const hm=t=>new Date(t).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}),hit=calendarEventsBetween(parseICS(text),links.startAt.getTime(),links.endAt.getTime()).filter(e=>!e.allDay&&e.end>e.start);
+        if(feed&&!links.allDay){try{const text=calendarCache?.url===feed&&Date.now()-calendarCache.at<120000?calendarCache.text:await fetchCalendarFeed(feed,{fetch:(u,o)=>net.fetch(u,o),signal:AbortSignal.any([signal,AbortSignal.timeout(4000)].filter(Boolean))});keepCalendar(feed,text);
+          const hm=t=>new Date(t).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}),hit=calendarEventsBetween(readCalendar(text),links.startAt.getTime(),links.endAt.getTime()).filter(e=>!e.allDay&&e.end>e.start);
           if(hit.length)clash=`\nHeads-up: it overlaps “${hit[0].title}” (${hm(hit[0].start)}–${hm(hit[0].end)})${hit.length>1?` and ${hit.length-1} more`:''}.`;}catch{}}
         signal?.throwIfAborted();
         if(links.web){checkPermission?.();await shell.openExternal(links.web);return done(`Opened ${what} in ${links.app}. Click Save there to add it.${clash}`,'handoff','browser-url-handoff');}
@@ -1258,8 +1261,8 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       if(!url)return done('Your calendar isn’t connected yet. '+CALENDAR_HELP+'\nTo look right now, say “Open Google Calendar”.','unchanged','local-state');
       let text;
       if(intent.op==='list'&&calendarCache?.url===url&&Date.now()-calendarCache.at<120000)text=calendarCache.text;
-      else{text=await fetchCalendarFeed(url,{fetch:(u,o)=>net.fetch(u,o),signal});calendarCache={url,text,at:Date.now()};sources.forget('calendar');}
-      const events=parseICS(text);
+      else{text=await fetchCalendarFeed(url,{fetch:(u,o)=>net.fetch(u,o),signal});keepCalendar(url,text);sources.forget('calendar');}
+      const events=readCalendar(text);
       if(intent.op==='connect'){
         await store.write(url);sources.forget('calendar');
         if(await store.read()!==url)throw new Error('Talby couldn’t save your calendar link. Try again.');
@@ -3578,6 +3581,11 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
         finally{sources.defs.calendar=own;sources.forget('calendar');}
         assert(`“What’s next?” never waits for a slow calendar and says it is missing; with the calendar warmed it answers at once (CAT-A330) · ${slowMs} ms hung, ${fastMs} ms warmed · ${slow.slice(0,60)} | ${fast.slice(0,60)}`,
           slowMs<2500&&/Your calendar didn’t answer in time/.test(slow)&&fastMs<1000&&fastMs<slowMs&&!/didn’t answer/.test(fast));}
+      // A big calendar (CAT-A403): 2,000 events in named time zones, a tenth of them repeating for years, are read and searched without freezing the app.
+      {const pad=x=>String(x).padStart(2,'0'),wall=t=>{const d=new Date(t);return `${d.getUTCFullYear()}${pad(d.getUTCMonth()+1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}00`;},zones=['Europe/Athens','America/New_York','Europe/London','Asia/Tokyo'],now=Date.now(),list=['BEGIN:VCALENDAR'];
+        for(let i=0;i<2000;i++){const at=Math.floor((now-(1900-i)*6*3600000)/900000)*900000,zone=zones[i%4];list.push('BEGIN:VEVENT','UID:big'+i,'SUMMARY:Big '+i,`DTSTART;TZID=${zone}:${wall(at)}`,`DTEND;TZID=${zone}:${wall(at+1800000)}`,...(i%10===0?['RRULE:FREQ='+(i%20?'WEEKLY':'DAILY')]:[]),'DESCRIPTION:'+'Agenda. '.repeat(30),'END:VEVENT');}
+        const text=[...list,'END:VCALENDAR'].join('\r\n');let from=performance.now();const events=parseICS(text),readMs=Math.round(performance.now()-from);from=performance.now();const found=calendarEventsBetween(events,now,now+48*3600000),askMs=Math.round(performance.now()-from);
+        assert(`A calendar with 2,000 events in four time zones is read and searched in a moment (CAT-A403) · read ${readMs} ms, searched ${askMs} ms · ${found.length} in the next two days`,events.length===2000&&found.length>=200&&readMs<1500&&askMs<500);}
       // Saving with a long history (CAT-A402): a made-up profile of 100 conversations with 300 messages each, in its own file; the same bytes and the same check on disk, without rebuilding what did not change.
       {const {ProfileJson}=require('./core/profile-json.cjs'),file=path.join(app.getPath('userData'),'speed-probe.json'),big={settings:{n:0},timers:[],chats:Array.from({length:100},(_,c)=>({id:'p'+c,title:'Probe',messages:Array.from({length:300},(_,i)=>({id:c+'-'+i,role:i%2?'assistant':'user',time:i,text:i%2?'A typical answer with a few useful sentences in it. '.repeat(8):'What did I miss today?'}))}))};
         const middle=run=>{const t=[];for(let i=0;i<5;i++){const from=performance.now();run(i);t.push(performance.now()-from);}return Math.round(t.sort((x,y)=>x-y)[2]);};let ok=true,before=0,after=0;const w=new ProfileJson();
