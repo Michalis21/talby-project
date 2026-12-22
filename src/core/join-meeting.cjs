@@ -56,8 +56,8 @@ function pickMeeting(events,{title,time,early}={},now=Date.now()){
   const next=[...list].sort((a,b)=>a.start-b.start)[0];
   return next?early?{event:next}:{early:next}:{};
 }
-const clock=ms=>{const d=new Date(ms);return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;};
-function howLate(start,now){const m=Math.round((now-start)/MIN);return m>=1?`it started ${m===1?'a minute':m<60?m+' minutes':'at '+clock(start)} ago`.replace(/(at \d\d:\d\d) ago/,'$1'):m<=-1?`it starts ${m<-60?'at '+clock(start):`in ${m===-1?'a minute':-m+' minutes'}`}`:'it’s starting now';}
+const clock=at=>require('./clock.cjs').clockTime(at);
+function howLate(start,now){const m=Math.round((now-start)/MIN);return m>=1?`it started ${m===1?'a minute':m<60?m+' minutes':'at '+clock(start)} ago`.replace(/(at \d{1,2}:\d\d(?: [AP]M)?) ago/,'$1'):m<=-1?`it starts ${m<-60?'at '+clock(start):`in ${m===-1?'a minute':-m+' minutes'}`}`:'it’s starting now';}
 function earlyMessage(e,now){
   const today=new Date(e.start).toDateString()===new Date(now).toDateString(),day=today?'':' on '+new Date(e.start).toLocaleDateString('en-GB',{weekday:'long'}),mins=Math.round((e.start-now)/MIN);
   return `Your next meeting is ${e.title} at ${clock(e.start)}${day}${mins<120?`, in ${mins} minutes`:''}.${e.link?' Say “Join it now” to open it early.':''}`;

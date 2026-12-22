@@ -27,7 +27,7 @@ const RULES=[
   [/^Opened your (\w+) folder\.$/,m=>`Άνοιξα τον φάκελο ${m[1]}.`],
   [/^Timer set for (.+)\.$/,m=>`Το χρονόμετρο ξεκίνησε για ${dur(m[1])}.`],
   [/^Reminder set for (.+)\.$/,m=>`Η υπενθύμιση ορίστηκε σε ${dur(m[1])}.`],
-  [/^Alarm set for (\d\d:\d\d), (.+) from now\.$/,m=>`Το ξυπνητήρι ορίστηκε για τις ${m[1]}, σε ${dur(m[2])}.`],
+  [/^Alarm set for (\d{1,2}:\d\d(?: [AP]M)?), (.+) from now\.$/,m=>`Το ξυπνητήρι ορίστηκε για τις ${m[1]}, σε ${dur(m[2])}.`],
   [/^It rings while your PC is awake and Talby is running\.$/,()=>'Χτυπά όσο ο υπολογιστής είναι ανοιχτός και το Talby τρέχει.'],
   [/^(\d+) timers? cancelled\.$/,m=>m[1]==='1'?'Ακύρωσα 1 χρονόμετρο.':`Ακύρωσα ${m[1]} χρονόμετρα.`],
   [/^No active timers or reminders to cancel\.$/,()=>'Δεν υπάρχουν ενεργά χρονόμετρα ή υπενθυμίσεις για ακύρωση.'],

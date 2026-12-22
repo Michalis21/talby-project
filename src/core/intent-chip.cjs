@@ -20,7 +20,7 @@ function chipFor(action){
   if(!action||typeof action!=='object')return null;
   switch(action.type){
     case 'timer':{
-      const alarm=/^Alarm \((\d{2}:\d{2})\)$/.exec(action.label||'');
+      const alarm=/^Alarm \((\d{1,2}:\d\d(?: [AP]M)?)\)$/.exec(action.label||'');
       if(alarm)return {icon:'alarm',label:'Alarm · '+alarm[1]};
       return {icon:'timer',label:(action.label?'Reminder · ':'Timer · ')+duration(action.seconds)+(action.label?': '+cap(action.label,18):'')};
     }

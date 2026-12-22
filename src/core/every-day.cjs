@@ -80,7 +80,7 @@ function dayText(days){
   if(same(days,ALL))return 'every day';if(same(days,WORK))return 'every weekday';if(same(days,REST))return 'every Saturday and Sunday';
   const names=[...days].sort((a,b)=>(a||7)-(b||7)).map(d=>cap(DAY[d]));return 'every '+(names.length>1?names.slice(0,-1).join(', ')+' and '+names.at(-1):names[0]);
 }
-const whenText=({days,time})=>`${dayText(days)}${time==='first'?', when you first use your PC':` at ${time}`}`;
+const whenText=({days,time})=>`${dayText(days)}${time==='first'?', when you first use your PC':` at ${require('./clock.cjs').clockOf(time)}`}`;
 const valid=r=>Array.isArray(r.days)&&r.days.length>0&&r.days.length<=7&&r.days.every((d,i)=>Number.isInteger(d)&&d>=0&&d<=6&&(i===0||d>r.days[i-1]))&&(r.time==='first'||/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(r.time||''));
 
 const dayKey=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;

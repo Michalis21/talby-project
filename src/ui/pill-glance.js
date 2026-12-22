@@ -23,7 +23,7 @@
       if(!t||typeof t.id!=='string'||seen.has(t.id)||t.fired===true||!finite(t.seconds)||t.seconds<1||t.seconds>86400*7||!finite(t.due))continue;
       const paused=t.paused===true;if(paused&&!finite(t.remainingMs))continue;seen.add(t.id);
       const remainingMs=Math.max(0,paused?t.remainingMs:t.due-now),total=t.seconds*1000;
-      list.push({id:t.id,label:t.reminder?clean(t.label,60)||'Reminder':/^(?:Alarm|Ξυπνητήρι) \(\d\d:\d\d\)$/u.test(t.label||'')?clean(t.label,40):'Timer',reminder:t.reminder===true,alarm:/^(?:Alarm|Ξυπνητήρι) \(/u.test(t.label||''),paused,due:paused?now+remainingMs:t.due,seconds:t.seconds,created:t.due-total,remainingMs,progress:Math.max(0,Math.min(1,remainingMs/total))});
+      list.push({id:t.id,label:t.reminder?clean(t.label,60)||'Reminder':/^(?:Alarm|Ξυπνητήρι) \(\d{1,2}:\d\d(?: [AP]M)?\)$/u.test(t.label||'')?clean(t.label,40):'Timer',reminder:t.reminder===true,alarm:/^(?:Alarm|Ξυπνητήρι) \(/u.test(t.label||''),paused,due:paused?now+remainingMs:t.due,seconds:t.seconds,created:t.due-total,remainingMs,progress:Math.max(0,Math.min(1,remainingMs/total))});
     }
     return list.sort((a,b)=>Number(a.paused)-Number(b.paused)||a.remainingMs-b.remainingMs||a.id.localeCompare(b.id));
   }

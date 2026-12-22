@@ -39,7 +39,7 @@ function parseSituation(text,interpret){
   const seconds=timer?.type==='timer'&&timer.seconds;
   return seconds>=60&&seconds<=12*3600?{type:'help',topic:'situation',op:'start',name,seconds:Math.round(seconds)}:null;
 }
-const clock=ms=>{const d=new Date(ms);return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;};
+const clock=at=>require('./clock.cjs').clockTime(at);
 function untilOf(name,seconds,now){
   if(seconds)return now+seconds*1000;
   if(name!=='sleep')return now+KINDS[name].hours*HOUR;

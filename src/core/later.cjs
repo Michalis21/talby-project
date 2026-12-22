@@ -70,7 +70,7 @@ function parseLater(text,interpret){
   if((m=AT_FIRST.exec(said)))return later(m[2],until(m[1]),'at '+m[1]);
   return null;
 }
-const clock=at=>`${String(at.getHours()).padStart(2,'0')}:${String(at.getMinutes()).padStart(2,'0')}`;
+const clock=at=>require('./clock.cjs').clockTime(at);
 const asPromise=label=>(label.charAt(0).toLowerCase()+label.slice(1)).replace(/\bmy\b/gi,'your');
 function laterMessage({label,seconds},now=new Date()){
   const at=new Date(now.getTime()+seconds*1000),tomorrow=at.toDateString()!==now.toDateString();

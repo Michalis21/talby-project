@@ -118,7 +118,7 @@ function answerWhen(reply,what,interpret,now=new Date()){
 
 // ---- Which meeting, and when ----
 const fold=s=>String(s||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
-const clock=ms=>{const d=new Date(ms);return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;};
+const clock=at=>require('./clock.cjs').clockTime(at);
 const dayWord=(ms,now)=>{const n=Math.round((new Date(ms).setHours(0,0,0,0)-new Date(now).setHours(0,0,0,0))/86400000);return n<=0?'':n===1?'tomorrow ':new Date(ms).toLocaleDateString('en-GB',{weekday:'long'})+' ';};
 // events: from eventsBetween. → {event, at} or {soon: event} (too late for that lead) or {}.
 function pickEvent(events,{edge,lead,title,next},now=Date.now()){
@@ -137,7 +137,7 @@ const spanText=min=>min%60===0&&min>0?min===60?'an hour':`${min/60} hours`:min==
 function place(edge,lead,title){const m=Math.abs(lead);return edge==='end'?m?`${spanText(m)} after ${title}`:`when ${title} ends`:m?`${spanText(m)} before ${title}`:`when ${title} starts`;}
 const short=title=>String(title).replace(/\s+/g,' ').trim().slice(0,60);
 function meetingLabel({tell,edge,lead,title},at,now=Date.now()){const where=place(edge,lead,short(title));return `${tell||where.charAt(0).toUpperCase()+where.slice(1)} (${tell?where+', ':''}${dayWord(at,now)}${clock(at)})`.slice(0,240);}
-function meetingMessage({tell,edge,lead},event,at,now=Date.now()){return `I’ll remind you${tell?` to ${tell.replace(/\bmy\b/gi,'your')}`:''} ${place(edge,lead,short(event.title))}, ${dayWord(at,now)||'at '}${clock(at)}. If it moves, so does the reminder.`.replace(/ (tomorrow|[A-Z]\w+day) (\d\d:\d\d)\. If/,' $1 at $2. If');}
+function meetingMessage({tell,edge,lead},event,at,now=Date.now()){return `I’ll remind you${tell?` to ${tell.replace(/\bmy\b/gi,'your')}`:''} ${place(edge,lead,short(event.title))}, ${dayWord(at,now)||'at '}${clock(at)}. If it moves, so does the reminder.`.replace(/ (tomorrow|[A-Z]\w+day) (\d{1,2}:\d\d(?: [AP]M)?)\. If/,' $1 at $2. If');}
 function soonMessage(event,{tell},now=Date.now()){const m=Math.max(1,Math.round((event.start-now)/MIN));return `${short(event.title)} starts in ${m===1?'a minute':m+' minutes'}, so here it is now${tell?`: ${tell}`:''}.`;}
 // Kept with the timer, so the meeting can be found again. Checked like anything read from disk.
 function cleanMeeting(m){
@@ -160,13 +160,13 @@ const movedMessage=({event,longer},at,now=Date.now())=>`${short(event.title)} ${
 // ---- "this": the page or document in front ----
 const THIS=/^(?:about )?(?:(?:read|finish|check|look at|come back to|get back to|return to|open|watch|reply to|answer|review|continue|go through|deal with) )?(?:this|that|it)(?: (?:page|article|video|email|e-mail|mail|message|document|doc|file|site|website|thing|pdf|spreadsheet|later))?$/i;
 const BROWSER=/^(.*?)(?: and \d+ more pages?)?(?: - (?:Profile \d+|Personal|Work|Person \d+))? ?[-—–] ?(?:Google Chrome|Microsoft.{0,3} ?Edge|Brave|Mozilla Firefox|Opera|Vivaldi)$/u;
-const wantsThis=label=>THIS.test(String(label).replace(/ \([^()]*\d\d:\d\d\)$/,''));
+const wantsThis=label=>THIS.test(String(label).replace(/ \([^()]*\d{1,2}:\d\d(?: [AP]M)?\)$/,''));
 // "Invoice 2027 - Google Chrome" → {name:"Invoice 2027", web:true}
 function windowName(title){const t=String(title||'').replace(/^[*●•\s]+/,'').replace(/^\(\d+\) /,'').replace(/\s+/g,' ').trim(),web=BROWSER.exec(t);return web?{name:web[1].trim().slice(0,120),web:true}:{name:t.replace(/ [-–—] (?:Word|Excel|PowerPoint|Notepad|Adobe Acrobat.*|WordPad|Paint)$/,'').slice(0,120),web:false};}
 // The page with that title that was open last. Only http(s), and only an exact title: a near miss is somebody else's page.
 function pageFor(name,pages){const want=fold(name),hit=want.length>1&&pages.filter(p=>fold(p.title)===want&&/^https?:\/\//.test(p.url)).sort((a,b)=>b.at-a.at)[0];return hit?hit.url:null;}
 // "this (tomorrow 09:00)" → "Invoice 2027 (tomorrow 09:00)"; "read this" → "read “Invoice 2027”".
-function nameThis(label,name){const at=/ \([^()]*\d\d:\d\d\)$/.exec(label)?.[0]||'',words=label.slice(0,label.length-at.length).replace(/^about /i,'');return (/^(?:this|that|it)(?: \w+)?$/i.test(words)?name:words.replace(/\b(?:this|that|it)(?: \w+)?$/i,`“${name}”`))+at;}
+function nameThis(label,name){const at=/ \([^()]*\d{1,2}:\d\d(?: [AP]M)?\)$/.exec(label)?.[0]||'',words=label.slice(0,label.length-at.length).replace(/^about /i,'');return (/^(?:this|that|it)(?: \w+)?$/i.test(words)?name:words.replace(/\b(?:this|that|it)(?: \w+)?$/i,`“${name}”`))+at;}
 function cleanAbout(a){return a&&typeof a==='object'&&typeof a.name==='string'&&a.name.length<=120&&(typeof a.url==='string'&&/^https?:\/\/[^\s]{3,2000}$/.test(a.url)||typeof a.link==='string'&&a.link.length<=500)?{name:a.name,...(a.url?{url:a.url}:{link:a.link,...(a.folder===true?{folder:true}:{})})}:null;}
 const OPEN_IT=/^(?:(?:ok|okay|yes|yeah|sure),? )?(?:please )?(?:open|show(?: me)?|take me to|go (?:back )?to|bring up) (?:it|that|this|that one|the (?:page|document|file|thing))(?: (?:now|please|again|up))?[.!]*$/i;
 module.exports={parseMoment,answerWhen,pickEvent,meetingLabel,meetingMessage,soonMessage,cleanMeeting,moved,movedMessage,wantsThis,windowName,pageFor,nameThis,cleanAbout,OPEN_IT,LEAD_MIN};

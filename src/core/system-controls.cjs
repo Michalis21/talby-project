@@ -256,7 +256,7 @@ function diskMessage(info){
   return `You have ${gigabytes(info.free)} free${on}, out of ${gigabytes(info.total)} (${pct}% free).${tip}`;
 }
 const span=minutes=>minutes>=60?Math.floor(minutes/60)+' h'+(minutes%60?` ${minutes%60} min`:''):minutes+' min';
-const clock=at=>`${String(at.getHours()).padStart(2,'0')}:${String(at.getMinutes()).padStart(2,'0')}`;
+const clock=at=>require('./clock.cjs').clockTime(at);
 // "Will my battery last until six?" (CAT-A385): the minutes from now until the time that was said; without am or pm, the next one.
 function batteryNeed(s,now=new Date()){
   let m=/^(?:will|would|can|does|is) (?:battery|laptop|pc|computer|charge) (?:going to )?(?:last|make it|survive|hold(?: out)?|be enough)(?: me)? (?:(?:for )?(?:another )?(\d{1,3}|an?) (more )?(hours?|minutes?|mins?)(?: more)?|(?:until|till|til|to) (\d{1,2})(?:[:. ](\d{2}))?(?: ?(am|pm|o'?clock))?|(?:until|till|til) (noon|midday|midnight))$/.exec(s.replace(/\banother (?=hour)/,'an '));
