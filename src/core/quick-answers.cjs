@@ -108,7 +108,7 @@ unit('volume',0.0295735295625,['fluid ounces','fluid ounce','fl oz']);
 unit('volume',0.2365882365,['cups','cup','φλιτζανια']);
 unit('volume',0.01478676478125,['tablespoons','tablespoon','tbsp']);unit('volume',0.00492892159375,['teaspoons','teaspoon','tsp']);unit('volume',0.473176473,['pints','pint','pt']);unit('volume',0.946352946,['quarts','quart','qt']);
 unit('time',1,['seconds','second','secs','sec','s']);unit('time',60,['minutes','minute','mins','min']);unit('time',3600,['hours','hour','hrs','hr','h']);unit('time',86400,['days','day']);unit('time',604800,['weeks','week']);unit('time',31556952,['years','year','yrs']);
-unit('speed',1/3.6,['kilometers per hour','km/h','kph','χιλιομετρα την ωρα']);
+unit('speed',1/3.6,['kilometers per hour','km/h','kph','kmh','km per hour','kilometres per hour','χιλιομετρα την ωρα']);
 unit('speed',0.44704,['miles per hour','mph','μιλια την ωρα']);
 unit('speed',1,['meters per second','m/s']);
 unit('speed',0.514444,['knots','knot','κομβοι']);
@@ -178,6 +178,8 @@ function parseDate(text,now){
 function valid(d,month,day){return d.getMonth()===month&&d.getDate()===day?d:null;}
 function nextOrYear(day,month,year,now){if(year)return valid(new Date(+year,month,day),month,day);let d=valid(new Date(now.getFullYear(),month,day),month,day);if(d&&startOfDay(d)<startOfDay(now))d=valid(new Date(now.getFullYear()+1,month,day),month,day);return d;}
 const UNIT_DAYS={day:1,days:1,week:7,weeks:7,ημερες:1,μερες:1,μερα:1,ημερα:1,εβδομαδες:7,εβδομαδα:7};
+// "0.4 weeks" is nobody's answer: whole weeks, and the days left over.
+function weeksAndDays(days){const w=Math.floor(days/7),left=days%7;return [w&&`${w} week${w===1?'':'s'}`,(left||!w)&&`${left} day${left===1?'':'s'}`].filter(Boolean).join(' and ');}
 function dates(s,greek,now){
   let m;
   if(/^(?:whats (?:the )?(?:date )?today|what(?: is|'s) (?:the )?(?:date )?today(?:'s date)?|what(?: is|'s) (?:the |today's )date(?: today)?|what day is (?:it )?today|what day is it|which day is (?:it|today)(?: today)?|what(?: is|'s) today|what day of the week is (?:it|today)|what(?: is|'s) (?:the )?day today|today's date|τι μερα ειναι(?: σημερα)?|τι ημερομηνια (?:εχουμε|ειναι)(?: σημερα)?|ποια ειναι η ημερομηνια σημερα|τι μερα ειναι σημερα)$/.test(s))
@@ -207,9 +209,9 @@ function dates(s,greek,now){
     const d=parseDate(m[3],now);if(!d)return null;const days=Math.round((startOfDay(d)-startOfDay(now))/86400000);
     if(days<0)return answer('That date has already passed.');
     if(days===0)return answer(`That’s today, ${dateText(d,false)}.`);
-    const unit=m[1]||m[2]||'days',weeks=unit==='weeks',val=weeks?fmt(days/7,false,1):String(days);
-    const word=weeks?'weeks':unit==='sleeps'?(days===1?'sleep':'sleeps'):(days===1?'day':'days');
-    return answer(`${val} ${word} until ${dateText(d,false)}.`+(!m[1]&&!m[2]&&days>=14?` That’s ${fmt(days/7,false,1)} weeks.`:''));
+    const unit=m[1]||m[2]||'days',weeks=unit==='weeks',val=String(days);
+    const word=unit==='sleeps'?(days===1?'sleep':'sleeps'):(days===1?'day':'days');
+    return answer(`${weeks?weeksAndDays(days):val+' '+word} until ${dateText(d,false)}.`+(!m[1]&&!m[2]&&days>=14?` That’s ${weeksAndDays(days)}.`:''));
   }
   if((m=s.match(/^how many (days|weeks) (?:are there )?(?:until|till|to|before) (.+)$/))||(m=s.match(/^ποσες (μερες|ημερες|εβδομαδες) (?:μενουν )?(?:μεχρι|ως) (?:τα |την |τη |το )?(.+)$/))){
     const d=parseDate(m[2],now);if(!d)return null;const days=Math.round((startOfDay(d)-startOfDay(now))/86400000);
@@ -229,6 +231,7 @@ function dates(s,greek,now){
 // ---- World clock ----------------------------------------------------------
 const {CITIES}=require('./world-cities.cjs'),{worldTime}=require('./world-time.cjs');
 function clockText(now,zone,greek){return dateFormat(greek?'el-GR':'en-GB',{hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:zone}).format(now);}
+function inWords(s){const said=require('./small-sums.cjs').smallSum(s);return said?answer(said):null;}
 function between(s,now,localZone){const said=worldTime(s,{now,localZone});return said?answer(said):null;}
 function dayDiff(now,zone,localZone){const f=z=>dateFormat('en-CA',{timeZone:z}).format(now);const a=f(zone),b=f(localZone);return a===b?0:a>b?1:-1;}
 function worldClock(s,greek,now,localZone){
@@ -362,10 +365,10 @@ function quickAnswer(input,{now=new Date(),timeZone=systemZone(),pick=n=>randomI
   if(typeof input!=='string'||input.length>400)return null;
   // Keep the original options' spelling for random picks.
   const original=input.trim().replace(/[?!.;\u037e]+$/,'');
-  const s=fold(input).replace(/^(?:work out|compute|figure out) /,'calculate '),greek=isGreek(input);ORIGINAL=input;
+  const s=fold(input).replace(/^(?:work out|compute|figure out) /,'calculate ').replace(/^what(?:'s| is) the time in (?=(?:\d|an? |one |two |three |half ))/,'what time is it in '),greek=isGreek(input);ORIGINAL=input;
   const r=random(s,greek,pick);
   if(r){const m=original.match(/:\s*(.+)$/);if(m&&r.result.startsWith(greek?'Διάλεξα':'I picked')){const options=m[1].split(SPLIT).filter(Boolean);const folded=r.result.replace(/^[^:]+:\s*/,'').replace(/\.$/,'');const same=options.find(o=>fold(o)===folded);if(same)return answer((greek?'Διάλεξα: ':'I picked: ')+same+'.');}return r;}
-  return courtesy(s,pick)||everyday(s)||facts(s,now,timeZone)||maths(s)||percentages(s,greek)||units(s,greek)||roots(s,greek)||dates(s,greek,now)||worldClock(s,greek,now,timeZone)||(greek?null:between(s,now,timeZone));
+  return courtesy(s,pick)||everyday(s)||facts(s,now,timeZone)||maths(s)||percentages(s,greek)||units(s,greek)||roots(s,greek)||dates(s,greek,now)||worldClock(s,greek,now,timeZone)||(greek?null:between(s,now,timeZone)||inWords(s));
 }
 
 module.exports={quickAnswer,CITIES,UNITS};
