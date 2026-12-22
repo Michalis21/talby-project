@@ -86,6 +86,7 @@ test('every one on the screen, beside a word, and capitals (CAT-A374)',async()=>
   const {beside,formed}=require('../src/core/select-words.cjs');
   assert.equal(beside('door.','old','before'),'old door.');assert.equal(beside('door.','today','after'),'door today.');assert.equal(beside('shoes','a comma','after'),'shoes,');
   assert.equal(formed('new york','title'),'New York');assert.equal(formed('word,','quotes'),'"word",');assert.equal(formed('It is red.','quotes'),'"It is red."');assert.equal(formed('red.','brackets'),'(red).');
+  {const typed=[],d=deps('',{type:async t=>typed.push(t)});d.bridge.selectBetween=async()=>({selected:'red',editable:true,before:' ',after:','});const said=await selectWords({name:'red',how:'select',edit:'insert',put:'a comma',side:'after'},d);assert.deepEqual(typed,[]);assert.match(said.message,/already/);}
   const every={name:'red',how:'select',edit:'replace',put:'blue',every:true},two=[row('red one',0),row('two red',60)];
   const run=async answers=>{const typed=[],ys=[],d=deps('',{type:async t=>typed.push(t),read:async()=>({width:400,height:200,lines:two})});d.bridge.selectBetween=async p=>{ys.push(p.y);return answers.shift();};let out;try{out=await selectWords(every,d);}catch(e){out=e;}return {typed,ys,out};};
   const ok={selected:'red',editable:true,before:' ',after:' '},all=await run([ok,ok]);

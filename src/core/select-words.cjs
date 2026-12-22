@@ -133,6 +133,7 @@ async function selectWords(intent,{bridge,read,type,erase,rewrite,point,blocked,
         const lineStart=!done.before||/[\r\n]/.test(done.before),before=/^[ \t]$/.test(done.before||'')&&!letter(done.after);
         await erase({back:before?1:0,forward:lineStart&&done.after===' '?2:1});return '';
       }
+      const mark=intent.edit==='insert'&&MARKS[intent.put.toLowerCase().replace(/^an? /,'')];if(mark&&intent.side==='after'&&(done.after||'').startsWith(mark))return done.selected.trim();
       const put=intent.edit==='insert'?beside(done.selected,intent.put,intent.side):intent.edit==='form'?formed(done.selected,intent.put):dressed(intent.put,done.selected);
       if(put!==done.selected)await type(put);return put.trim();
     };
