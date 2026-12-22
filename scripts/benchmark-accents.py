@@ -65,7 +65,9 @@ def cut_early(samples, quiet=.2):
 
 # The whole recording with its silence, and the early cut the app decodes. They understood the same number of requests
 # (183 and 183 of 210, then 184 and 185, on 22 Dec 2026), and adding silence back to the cut did not help.
-WAYS = {"whole": lambda s: s, "early": cut_early}
+WAYS = {"early": cut_early}
+# How much silence is added after the recording, and how many wordings the model keeps in mind (22 Dec 2026).
+TRIES = {"margin 4, beam 5": (4.0, 5), "margin 3, beam 5": (3.0, 5), "margin 2, beam 5": (2.0, 5), "margin 4, beam 3": (4.0, 3), "margin 3, beam 2": (3.0, 2)}
 
 
 def main():
@@ -75,12 +77,15 @@ def main():
     from window import quick_whisper
     clips, rng, rows = speak(sys.argv[2]), np.random.default_rng(7), []
     print(f"{len(clips)} clips from {len({c[0] for c in clips})} speakers", flush=True)
-    for name, way in WAYS.items():
+    import window as windows
+    for name, (margin, beam) in TRIES.items():
+        way, windows.MARGIN, again = cut_early, margin, 0
+        rng = np.random.default_rng(7)  # the same noise for every try
         model = quick_whisper(WhisperModel)(sys.argv[1], device="cpu", compute_type="int8", cpu_threads=4, local_files_only=True)
         scores, listen, live = [], model.transcribe, []
 
         def transcribe(*args, **options):
-            segments, info = listen(*args, **options)
+            segments, info = listen(*args, **{**options, "beam_size": beam})
             segments = list(segments)
             scores.append(min((s.avg_logprob for s in segments), default=0))
             return segments, info
@@ -91,15 +96,16 @@ def main():
             begun = time.perf_counter()
             result = recognize_pcm(model, samples, language="en", foreground_floor=.0012)
             took = time.perf_counter() - begun
+            again += model.listens > 1
             rows.append({"window": name, "accent": accent, "said": text, "heard": result.text, "status": result.status,
                          "seconds": round(took, 3), "logprob": round(scores[-1], 2)})
-            if name == "whole" and len(live) < 30:
+            if False and len(live) < 30:
                 # What one live preview costs halfway through a sentence.
                 begun = time.perf_counter()
                 list(listen(samples[:len(samples) // 2], **preview_options("en"))[0])
                 live.append(time.perf_counter() - begun)
         times = [r["seconds"] for r in rows if r["window"] == name]
-        print(json.dumps({"window": name, "median_s": round(statistics.median(times), 2), "max_s": round(max(times), 2),
+        print(json.dumps({"window": name, "median_s": round(statistics.median(times), 2), "p90_s": round(sorted(times)[int(len(times) * .9)], 2), "max_s": round(max(times), 2), "heard_again": again,
                           **({"live_words_median_s": round(statistics.median(live), 2)} if live else {})}), flush=True)
     Path(sys.argv[3]).write_text(json.dumps(rows), encoding="utf8")
 

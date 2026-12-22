@@ -42,9 +42,9 @@ jobs:
       fail-fast: false
       matrix:
         # shipped, then candidates; the shipped one stays first in every comparison.
-        model: [shipped, Systran/faster-whisper-small.en]
+        model: [Systran/faster-whisper-small.en]
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
