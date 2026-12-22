@@ -63,8 +63,8 @@ function destination(text,site,{interpret}){
 }
 const label=st=>st.kind==='app'?st.name||st.app:st.kind==='search'?`${SITES[st.site]?.name||'Google'} results for “${st.query}”`:SITES[st.site]?.name||String(st.site).replace(/(^|\s)\p{Ll}/gu,c=>c.toUpperCase());
 const TTL=30000,QUIET=200;
-// Live words come without the final spelling: "mr beast" and "Mr. Beast" are the same results page.
-const plainUrl=u=>{let v=String(u);try{v=decodeURIComponent(v);}catch{}return v.toLowerCase().replace(/['’]/g,'').replace(/[.,!?'’+\s]+/g,' ').trim();};
+// Live words come without the final spelling: "mr beast" and "Mr. Beast", "lo fi" and "lo-fi" are the same results page.
+const plainUrl=u=>{let v=String(u);try{v=decodeURIComponent(v);}catch{}return v.toLowerCase().replace(/['’]/g,'').replace(/[.,!?'’+\s-]+/g,'');};
 const sameUrl=(a,b)=>plainUrl(a)===plainUrl(b);
 // Is the window in front the page Talby just opened, and not one the person already had there? The title must have changed
 // since before it opened, and must be that site's front page (or the results for those words).
@@ -73,6 +73,8 @@ function ownTab(record,before,front,browsers){
   if(before&&before.handle===front.handle&&before.title===front.title)return false;
   const title=fold(front.title).replace(/^\(\d+\)\s*/,''),name=fold(SITES[record.site]?.name||record.site);
   if(record.kind==='site')return title.startsWith(name);
+  // While a page loads, the browser shows its address as the title.
+  if(record.kind==='search'&&record.url&&plainUrl(front.title).startsWith(plainUrl(record.url).replace(/^https:\/\/(?:www)?/,'')))return true;
   if(record.kind==='search')return title.includes(name)&&title.replace(/[.,!?']/g,'').startsWith(fold(record.query).replace(/[.,!?']/g,'').slice(0,40));
   return false;
 }

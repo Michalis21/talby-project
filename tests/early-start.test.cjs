@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-const {EarlyStart,plan,ownTab,confirmMove,headStart,parseEarlyCommand}=require('../src/core/early-start.cjs');
+const {EarlyStart,plan,ownTab,sameUrl,confirmMove,headStart,parseEarlyCommand}=require('../src/core/early-start.cjs');
 const {interpretRequest}=require('../src/core/request-routing.cjs');
 const {WEBSITES,appNames,parseIntent}=require('../src/core/intent.cjs');
 const {siteSearchURL}=require('../src/core/site-search.cjs');
@@ -132,4 +132,13 @@ test('a tab that did not move gets its page in a new tab; one that moved, or was
   assert.deepEqual(await run([at('Mail','2')]),['left',0]);
   assert.deepEqual(await run([null]),['unknown',0]);
   let opened=0;assert.equal(await confirmMove({target:at('YouTube'),current:()=>false,sleep:async()=>{},front:async()=>at('YouTube'),reopen:()=>{opened++;}}),'replaced');assert.equal(opened,0);
+});
+
+test('the final spelling of the same words does not open a second page, and a page still loading is recognised',()=>{
+  const url=q=>siteSearchURL('youtube',q);
+  for(const [a,b] of [['lo fi music','lo-fi music'],['lofi music','Lo-Fi music'],["mr beasts show","Mr. Beast's show"]])assert.equal(sameUrl(url(a),url(b)),true,a);
+  assert.equal(sameUrl(url('lo-fi music'),url('lo-fi musicals')),false);
+  const record={kind:'search',site:'youtube',query:'lo fi music',url:url('lo fi music')},front=title=>({app:'msedge',handle:'1',title});
+  assert.equal(ownTab(record,null,front('youtube.com/results?search_query=lo+fi+music and 3 more pages - Profile 1 - Edge'),new Set(['msedge'])),true);
+  assert.equal(ownTab(record,null,front('youtube.com/@BeastAnimations and 1 more page'),new Set(['msedge'])),false);
 });
