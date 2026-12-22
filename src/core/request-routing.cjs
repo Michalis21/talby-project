@@ -311,6 +311,8 @@ function interpretRequest(text,options={}){
     const small=require('./eject.cjs').parseEject(bare)||require('./find-mouse.cjs').parseFindMouse(bare);if(small)return small;
     // "My mouse is too fast", "My taskbar disappeared" (CAT-A419).
     const tweak=require('./windows-tweaks.cjs').parseTweak(bare);if(tweak)return validateAction(tweak);
+    // "Is the file I just downloaded safe?", "Scan for viruses" (CAT-A442).
+    const scan=require('./virus-scan.cjs').parseScan(bare);if(scan)return scan;
     // "Close everything except Chrome and Word" is one wish, not two steps (CAT-A441).
     const only=require('./only-this.cjs').parseOnly(bare,require('./window-control.cjs').processesFor);if(only)return only;
     // "Nobody can hear me", "My laptop is hot", "My disk is full" (CAT-A440).

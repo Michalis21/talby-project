@@ -53,6 +53,10 @@ jobs:
           TALBY_SMOKE_UNATTENDED: '1'
         run: |
           $env:TALBY_TEST_WINDOW_FIXTURE = Join-Path $env:TALBY_SMOKE_PROFILE 'TalbyWindowFixture.exe'
+          # The standard harmless test file every virus scanner recognises, made here in two halves (CAT-A442).
+          $scan = New-Item -ItemType Directory -Force -Path (Join-Path $env:RUNNER_TEMP 'talby-work/scan-test')
+          $env:TALBY_SCAN_TEST = Join-Path $scan 'test.com'
+          try { [IO.File]::WriteAllText($env:TALBY_SCAN_TEST, 'X5O!P%@AP[4\PZX54(P^)7CC)7}$' + 'EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*') } catch { Write-Host 'The scanner removed the test file at once.' }
           node scripts/run-native-smoke.cjs 420
       - name: Summarise the report
         if: always()

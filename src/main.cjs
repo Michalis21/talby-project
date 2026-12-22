@@ -649,6 +649,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
     intent={type:'help',topic:'note-answer',message:pm.describe(intent.op,{minutes:intent.minutes,stopped,until:privateUntil,eyes})};broadcast();}
   if(intent.type==='help'&&intent.topic==='screen-watch')intent=await screenWatchRequest(intent);
   if(intent.type==='help'&&intent.topic==='download-watch')intent=await downloadRequest(intent);
+  if(intent.type==='help'&&intent.topic==='virus-scan')intent=await virusRequest(intent);
   if(intent.type==='help'&&intent.topic==='screen-copy')intent=await screenCopyRequest(intent);
   if(intent.type==='help'&&intent.topic==='screen-has')intent=await screenHasRequest(intent);
   if(intent.type==='help'&&intent.topic==='screen-math')intent=await screenHasRequest(intent);
@@ -2335,6 +2336,16 @@ async function downloadRequest(intent){
   const say=message=>({type:'help',topic:'note-answer',message}),d=downloadTeller();
   if(intent.op==='stop')return say(d.stop()?'Okay, I won’t tell you about that download.':'I wasn’t waiting for a download.');
   try{return say(await (intent.op==='start'?d.start():d.status()));}catch{return say('Talby can’t read your Downloads folder right now, so it can’t tell when a download finishes.');}
+}
+// "Is the file I just downloaded safe?" (CAT-A442, src/core/virus-scan.cjs): Windows' own scanner looks, Talby says how it ended.
+let virusScan=null;
+async function virusRequest(intent){
+  const say=message=>({type:'help',topic:'note-answer',message});if(process.platform!=='win32')return say('Checking for viruses needs Talby on Windows.');
+  const v=require('./core/virus-scan.cjs');
+  virusScan??=new v.VirusScan({run:args=>v.runScanner(args),folder:()=>downloadsDir(),
+    newest:async()=>{const {ARRIVING}=require('./core/download-ask.cjs'),files=(await downloadTeller().list()).filter(f=>f.size>0&&!ARRIVING.test(f.name)&&!/^\.|^~\$|^desktop\.ini$/i.test(f.name)).sort((a,b)=>b.mtime-a.mtime);return files[0]?{name:files[0].name,path:path.join(downloadsDir(),files[0].name)}:null;},
+    tell:message=>{addMessage('assistant',message,'answer');voiceNotice=message;if(!smokeMode&&Notification.isSupported())try{new Notification({title:'Virus scan',body:message.slice(0,180),silent:false}).show();}catch{}save();broadcast();}});
+  try{return say(await virusScan.ask(intent.op));}catch{return say('Talby can’t read your Downloads folder right now.');}
 }
 async function screenWatchRequest(intent){
   const say=message=>({type:'help',topic:'note-answer',message});
@@ -4182,6 +4193,14 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
         const bin=await systemHost.call({action:'bin'},{timeout:5000}).catch(error=>({error:error.message}));
         assert('“My laptop is so loud” names the program at work; “Nobody can hear me”, “My disk is full”, “My battery drains fast” and “Is my computer safe?” are answered by Windows (CAT-A440) · bin '+JSON.stringify(bin)+' · '+Object.entries(said).map(([k,v])=>`${k} ${v.ms} ms: ${v.text.slice(0,110)}`).join(' / '),
           /power ?shell/i.test(said.hot.text)&&said.hot.ms<6000&&/^(?:Windows doesn’t see any microphone|.+ (?:is|was) (?:on|muted|turned))/.test(said.mic.text)&&/(?:left out of|It isn’t full)/.test(said.full.text)&&Number.isFinite(bin.size)&&/battery|power/.test(said.drain.text)&&/^(?:Yes\.|Mostly|Not fully|.+ protects this PC|Windows didn’t share)/.test(said.safe.text));}
+      // Windows' own scanner (CAT-A442): a harmless file, and the standard harmless test file when the workflow made one.
+      if(process.platform==='win32'){const last=()=>currentChat().messages.at(-1).text,kept=downloadsDir,dir=path.join(app.getPath('userData'),'scan-check');fs.mkdirSync(dir,{recursive:true});let clean='',bad='',ms=0;
+        const settle=async()=>{for(let i=0;i<240&&virusScan?.active;i++)await new Promise(r=>setTimeout(r,250));await new Promise(r=>setTimeout(r,50));return last();};
+        const raw=await require('./core/virus-scan.cjs').runScanner(['-Scan','-ScanType','3','-File',__filename,'-DisableRemediation']).catch(error=>({code:'none',out:error.message}));
+        try{downloadsDir=()=>dir;fs.writeFileSync(path.join(dir,'holiday plan.txt'),'Pack the sunscreen.');const at=Date.now();await command('Is the file I just downloaded safe?');clean=await settle();ms=Date.now()-at;
+          const test=process.env.TALBY_SCAN_TEST;if(test&&fs.existsSync(test)){downloadsDir=()=>path.dirname(test);await command('Is the file I just downloaded safe?');bad=await settle();}
+        }finally{downloadsDir=kept;}
+        assert('“Is the file I just downloaded safe?” asks Windows’ own scanner, and says it plainly when the scanner is off (CAT-A442) · scanner '+raw.code+' '+raw.out.replace(/\s+/g,' ').slice(-160)+' · '+[ms+' ms',clean,bad].join(' / '),raw.code===0?/^“holiday plan\.txt” looks clean/.test(clean)&&(!bad||/^Don’t open/.test(bad)):/^Windows’ virus scanner didn’t answer/.test(clean));}
       // One window stays and the rest come back (CAT-A441), on the real desktop.
       if(systemHost?.available){const last=()=>currentChat().messages.at(-1).text,list=async()=>((await systemHost.call({action:'apps'},{timeout:5000}).catch(()=>null))?.windows||[]).filter(w=>w.pid!==process.pid),small=w=>w.width<=200&&w.height<=40;let only='',back='',before=[],during=[],after=[];
         const names=l=>l.filter(w=>!small(w)).map(w=>w.app).sort();
