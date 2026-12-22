@@ -60,8 +60,10 @@ internal static class TalbyDesktopHost {
     static MonitorInfo Monitor(IntPtr monitor){var result=new MonitorInfo { Size=Marshal.SizeOf(typeof(MonitorInfo)) };if(monitor==IntPtr.Zero||!GetMonitorInfo(monitor,ref result))throw new Failure("display","The display is unavailable.");return result;}
     static MonitorInfo ActiveDisplay(){Point point;if(!GetCursorPos(out point))throw new Failure("display","The active display could not be determined.");return Monitor(MonitorFromPoint(point,2));}
     static MonitorInfo NamedDisplay(string device){IntPtr found=IntPtr.Zero;EnumDisplayMonitors(IntPtr.Zero,IntPtr.Zero,delegate(IntPtr m,IntPtr h,ref Rect r,IntPtr d){if(Monitor(m).Device==device){found=m;return false;}return true;},IntPtr.Zero);return Monitor(found);}
-    static Dictionary<string,object> Describe(IntPtr hwnd){
-        if(!IsWindow(hwnd)||!IsWindowVisible(hwnd)||GetWindow(hwnd,4)!=IntPtr.Zero)throw new Failure("window","This window is no longer available.");
+    // A window that belongs to another one is a dialog ("Save changes?", Find, Open). It is never offered for connecting or arranging,
+    // but when it is in front it is exactly what "click Don't Save" means.
+    static Dictionary<string,object> Describe(IntPtr hwnd,bool front=false){
+        if(!IsWindow(hwnd)||!IsWindowVisible(hwnd)||!front&&GetWindow(hwnd,4)!=IntPtr.Zero)throw new Failure("window","This window is no longer available.");
         long style=GetWindowLongPtr(hwnd,-16).ToInt64(),extended=GetWindowLongPtr(hwnd,-20).ToInt64();if((style&0x00C00000L)==0||(extended&0x80)!=0)throw new Failure("window","Choose an ordinary application window.");
         int cloaked;if(DwmGetWindowAttribute(hwnd,14,out cloaked,4)==0&&cloaked!=0)throw new Failure("window","The window is on another desktop or is hidden.");
         var title=new StringBuilder(181);GetWindowText(hwnd,title,title.Capacity);if(title.Length==0)throw new Failure("window","The window has no available title.");
@@ -329,7 +331,7 @@ internal static class TalbyDesktopHost {
         string key=Str(request,"ref",200);if(!Regex.IsMatch(key,"^-?[0-9]{1,10}(\\.-?[0-9]{1,10}){0,15}$"))throw new Failure("request","Invalid control.");
         string handle=Str(request,"handle",16);if(!Regex.IsMatch(handle,"^[0-9A-Fa-f]{1,16}$"))throw new Failure("request","Invalid window.");
         IntPtr window=GetForegroundWindow();if(window.ToInt64().ToString("X",CultureInfo.InvariantCulture)!=handle.ToUpperInvariant())throw new Failure("focus_changed","A different window is in front now. Say “show numbers” again.");
-        var described=Describe(window);string[] parts=key.Split('.');var id=new int[parts.Length];for(int i=0;i<parts.Length;i++)id[i]=Int32.Parse(parts[i],NumberStyles.AllowLeadingSign,CultureInfo.InvariantCulture);
+        var described=Describe(window,true);string[] parts=key.Split('.');var id=new int[parts.Length];for(int i=0;i<parts.Length;i++)id[i]=Int32.Parse(parts[i],NumberStyles.AllowLeadingSign,CultureInfo.InvariantCulture);
         var root=AutomationElement.FromHandle(window);var element=root==null?null:root.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.RuntimeIdProperty,id));
         if(element==null)throw new Failure("stale","That control has gone. Say “show numbers” again.");
         var info=element.Current;if(!info.IsEnabled)throw new Failure("disabled","That control is turned off right now, so nothing was clicked.");if(info.IsPassword)throw new Failure("password","Talby doesn't click in password fields.");
@@ -341,7 +343,7 @@ internal static class TalbyDesktopHost {
     }
     static object ListFront(Dictionary<string,object> request){
         int talby=0;object rawTalby;if(request.TryGetValue("talbyPid",out rawTalby)&&rawTalby is int)talby=(int)rawTalby;
-        IntPtr window=GetForegroundWindow();var described=Describe(window);
+        IntPtr window=GetForegroundWindow();var described=Describe(window,true);
         if((int)described["pid"]==talby)throw new Failure("talby","Click into the app you want first, then say “show numbers”.");
         var root=AutomationElement.FromHandle(window);if(root==null)throw new Failure("unreadable","Windows did not share this window's contents.");
         var items=new List<object>();int scanned=0;
@@ -363,7 +365,7 @@ internal static class TalbyDesktopHost {
         if(request.TryGetValue("x",out rx)&&request.TryGetValue("y",out ry)){if(!(rx is int)||!(ry is int))throw new Failure("request","Invalid point.");at=new Point{X=(int)rx,Y=(int)ry};}
         else if(!GetCursorPos(out at))throw new Failure("pointer","Windows did not report the mouse position.");
         IntPtr top=GetAncestor(WindowFromPoint(at),2);if(top==IntPtr.Zero)throw new Failure("unreadable","There's no window under the mouse.");
-        var described=Describe(top);
+        var described=Describe(top,true);
         AutomationElement e=null;try{e=AutomationElement.FromPoint(new System.Windows.Point(at.X,at.Y));}catch{}
         if(e==null)throw new Failure("unreadable","Windows did not share what's under the mouse.");
         string name="",kind="",value="",help="",parent="";
@@ -378,7 +380,7 @@ internal static class TalbyDesktopHost {
     static object ContextFront(Dictionary<string,object> request){
         string handle=Str(request,"handle",16);if(!Regex.IsMatch(handle,"^[0-9A-Fa-f]{1,16}$"))throw new Failure("request","Invalid window.");
         IntPtr window=GetForegroundWindow();if(window.ToInt64().ToString("X",CultureInfo.InvariantCulture)!=handle.ToUpperInvariant())throw new Failure("focus_changed","A different window is in front now.");
-        var described=Describe(window);
+        var described=Describe(window,true);
         var root=AutomationElement.FromHandle(window);if(root==null)throw new Failure("unreadable","Windows did not share this window's contents.");
         var texts=new List<string>();var seen=new HashSet<string>();int scanned=0;var clock=System.Diagnostics.Stopwatch.StartNew();
         Action<string> add=t=>{if(String.IsNullOrWhiteSpace(t))return;t=t.Trim();if(t.Length>160)t=t.Substring(0,160);if(seen.Add(t))texts.Add(t);};
@@ -398,7 +400,7 @@ internal static class TalbyDesktopHost {
         string want=null;object rawWant;if(request.TryGetValue("want",out rawWant)){want=rawWant as string;if(want!="on"&&want!="off")throw new Failure("request","Choose on or off.");}
         bool anyBox=want!=null&&wanted=="checkbox";
         int talby=0;object rawTalby;if(request.TryGetValue("talbyPid",out rawTalby)&&rawTalby is int)talby=(int)rawTalby;
-        IntPtr window=GetForegroundWindow();var described=Describe(window);
+        IntPtr window=GetForegroundWindow();var described=Describe(window,true);
         if((int)described["pid"]==talby)throw new Failure("talby","Click into the app you want first, then say it by voice.");
         var root=AutomationElement.FromHandle(window);if(root==null)throw new Failure("unreadable","Windows did not share this window's contents.");
         Condition clickable=want!=null?(Condition)new PropertyCondition(AutomationElement.IsTogglePatternAvailableProperty,true):new OrCondition(new Condition[]{
@@ -439,11 +441,20 @@ internal static class TalbyDesktopHost {
         object rx,ry;if(!request.TryGetValue("x",out rx)||!request.TryGetValue("y",out ry)||!(rx is int)||!(ry is int))throw new Failure("request","Invalid point.");
         var at=new Point{X=(int)rx,Y=(int)ry};string handle=Str(request,"handle",20);
         int talby=0;object rawTalby;if(request.TryGetValue("talbyPid",out rawTalby)&&rawTalby is int)talby=(int)rawTalby;
-        IntPtr window=GetForegroundWindow();var described=Describe(window);
+        IntPtr window=GetForegroundWindow();var described=Describe(window,true);
         if((int)described["pid"]==talby)throw new Failure("talby","Click into the app you want first, then say it by voice.");
         if(!String.Equals((string)described["handle"],handle,StringComparison.OrdinalIgnoreCase))throw new Failure("changed","A different window came to the front, so nothing was clicked.");
         if(GetAncestor(WindowFromPoint(at),2)!=window)throw new Failure("covered","Something is covering that spot, so nothing was clicked.");
         try{var e=AutomationElement.FromPoint(new System.Windows.Point(at.X,at.Y));if(e!=null&&e.Current.IsPassword)throw new Failure("password","Talby doesn't click in password fields.");}catch(Failure){throw;}catch{}
+        // "look" says what stands at the spot and presses nothing: the button around the words, when there is one.
+        object rawLook;if(request.TryGetValue("look",out rawLook)&&rawLook is bool&&(bool)rawLook){
+            string name="",kind="";
+            try{var walker=TreeWalker.ControlViewWalker;var e=AutomationElement.FromPoint(new System.Windows.Point(at.X,at.Y));
+                for(int i=0;i<4&&e!=null;i++){var c=e.Current;string k=c.ControlType.ProgrammaticName.Replace("ControlType.","");bool pressable=k=="Button"||k=="SplitButton"||k=="Hyperlink"||k=="MenuItem";
+                    if(i==0||pressable){name=Clip(c.Name,80);kind=k;}if(pressable)break;e=walker.GetParent(e);}
+            }catch{}
+            return new {window=described,clicked=false,name=name,kind=kind};
+        }
         Point back;bool had=GetCursorPos(out back);
         if(!SetCursorPos(at.X,at.Y))throw new Failure("pointer","Windows did not move the pointer.");
         SideEffectStarted=true;
@@ -461,7 +472,7 @@ internal static class TalbyDesktopHost {
         if(action=="launch-package")return LaunchPackage(request);
         if(action=="version")return new { protocol=1,platform="windows-x64",capabilities=new[]{"windows","geometry","focus","position","app-registration","app-launch","read","controls","click-front","click-point","list-front","context-front"} };
         if(action=="display"){var display=ActiveDisplay();return new { device=display.Device,workArea=Bounds(display.Work) };}
-        if(action=="foreground")return new { window=Describe(GetForegroundWindow()) };
+        if(action=="foreground")return new { window=Describe(GetForegroundWindow(),true) };
         if(action=="click-front")return ClickFront(request);
         if(action=="click-point")return ClickPoint(request);
         if(action=="list-front")return ListFront(request);

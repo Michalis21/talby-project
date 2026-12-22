@@ -3336,15 +3336,15 @@ app.whenReady().then(async()=>{
                 assert('“Two”, said while the numbers are on the screen, clicks number 2 (CAT-A325) · '+count+' numbers · '+meant+' · '+done.slice(0,70),count>1&&meant==='click 2'&&/^Clicked 2/.test(done)&&!numberOverlay&&after!=='click 2');}
               // Tick (CAT-A326): Notepad's own Find window has a “Match case” box. Ticking it twice must leave it ticked.
               {await say('Type tick test');await say('Press ctrl+f');await new Promise(r=>setTimeout(r,900));
-                const t0=Date.now(),on=await say('Tick match case'),ms=Date.now()-t0,again=await say('Tick match case'),off=await say('Untick match case'),none=await say('Tick no such box');await say('Press escape');
-                assert('“Tick match case” ends ticked however often it is said, and “untick” clears it (CAT-A326) · '+ms+' ms · '+[on,again,off,none].map(x=>x.slice(0,70)).join(' | '),/^Ticked “/.test(on)&&/already ticked/.test(again)&&/^Unticked “/.test(off)&&/changed nothing/.test(none));}
+                const t0=Date.now(),on=await say('Tick match case'),ms=Date.now()-t0,again=await say('Tick match case'),off=await say('Untick match case'),none=await say('Tick no such box'),closed=await say('Click cancel');
+                assert('“Tick match case” ends ticked however often it is said, and “untick” clears it (CAT-A326) · '+ms+' ms · '+[on,again,off,none,closed].map(x=>x.slice(0,70)).join(' | '),/^Clicked “Cancel”/.test(closed)&&/^Ticked “/.test(on)&&/already ticked/.test(again)&&/^Unticked “/.test(off)&&/changed nothing/.test(none));}
               // Right click here (CAT-A327): the mouse rests on Notepad's page; the menu that opens there is read back.
               {const w=await desktopBridge.foregroundWindow({}),x=Math.round(w.bounds.x+w.bounds.width/2),y=Math.round(w.bounds.y+w.bounds.height/2);
                 require('node:child_process').execFileSync('powershell.exe',['-NoProfile','-Command',`Add-Type -AssemblyName System.Windows.Forms;[System.Windows.Forms.Cursor]::Position=New-Object System.Drawing.Point(${x},${y})`],{windowsHide:true,timeout:20000});
                 const t0=Date.now(),done=await say('Right click here'),ms=Date.now()-t0;await new Promise(r=>setTimeout(r,400));
-                let menu='';try{menu=(await desktopBridge.pointElement({x:x+20,y:y+12},{})).element.kind;}catch(e){menu=String(e?.message||e);}
+                const menu=require('node:child_process').execFileSync('powershell.exe',['-NoProfile','-Command',`Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes,WindowsBase;[System.Windows.Automation.AutomationElement]::FromPoint((New-Object System.Windows.Point(${x+20},${y+12}))).Current.ControlType.ProgrammaticName`],{windowsHide:true,timeout:20000,encoding:'utf8'}).trim();
                 await say('Press escape');
-                assert('“Right click here” opens the menu under the mouse (CAT-A327) · '+ms+' ms · '+done.slice(0,80)+' · found '+menu,/^Right-clicked where the mouse is/.test(done)&&/^Menu/.test(menu));}
+                assert('“Right click here” opens the menu under the mouse (CAT-A327) · '+ms+' ms · '+done.slice(0,80)+' · found '+menu,/^Right-clicked where the mouse is/.test(done)&&/Menu/.test(menu));}
               const shownText=await say('Show numbers'),had=!!numberOverlay;
               try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}
               {const until=Date.now()+8000;while(numberOverlay&&Date.now()<until)await new Promise(r=>setTimeout(r,200));}

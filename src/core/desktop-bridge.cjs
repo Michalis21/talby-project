@@ -104,6 +104,12 @@ class DesktopBridge extends EventEmitter {
     if(data?.clicked!==true)throw new Error('Windows did not confirm the click.');
     return {window:cleanWindow(data?.window)};
   }
+  // What stands at that spot, by name and kind only; presses nothing. Same checks as the click itself.
+  async lookPoint({x,y,handle},{talbyPid,signal}={}){
+    if(![x,y].every(Number.isSafeInteger)||typeof handle!=='string'||!/^[0-9A-F]{1,16}$/i.test(handle))throw Object.assign(new Error('Invalid point.'),{notStarted:true});
+    const data=await this.#call({action:'click-point',x,y,handle,look:true,...(talbyPid?{talbyPid}:{})},{signal});
+    return {name:typeof data?.name==='string'?data.name.slice(0,80):'',kind:text(data?.kind,40)?data.kind:''};
+  }
   // "Show numbers": clickable controls of the app in front with their screen rectangles (physical pixels).
   // Why the window a target lives in no longer matches the one in front: null, or {reason,detail} (CAT-A312).
   async foregroundReason(target,{signal}={}){

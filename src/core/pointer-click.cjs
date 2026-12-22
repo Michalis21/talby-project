@@ -11,18 +11,18 @@ function parsePointerClick(s){
 }
 const refuse=message=>Object.assign(new Error(message),{notStarted:true});
 async function clickPointer(intent,{point,bridge,talbyPid,label=app=>app,signal}){
-  const {window,element}=await bridge.pointElement(point,{signal});
-  const name=element.name.slice(0,60),named=/^(?:Button|Hyperlink|MenuItem|SplitButton)$/.test(element.kind);
-  if(window.pid===talbyPid)throw refuse('The mouse is over Talby. Move it to the spot you mean, then say it again.');
+  const window=await bridge.foregroundWindow({signal}),app=label(window.app)||'the app in front',spot={...point,handle:window.handle};
+  let seen;
+  try{seen=await bridge.lookPoint(spot,{talbyPid,signal});}
+  catch(error){throw refuse(/covering that spot/.test(error.message)?`The mouse isn’t over ${app}, the window in front. Click into the window you mean first, then say it again.`:error.message);}
+  const {name}=seen,named=/^(?:Button|Hyperlink|MenuItem|SplitButton)$/.test(seen.kind);
   if(intent.how!=='right'){
     if(riskyName(name))throw refuse(`“${name}” can’t be taken back once it’s pressed, so I haven’t clicked it. Say “click ${name}” if you want it, and I’ll ask once more.`);
     if(named&&!name)throw refuse('This button doesn’t tell Windows what it does, so I left it alone. Click it yourself, or say “right click here”.');
   }
-  const front=await bridge.foregroundWindow({signal});
-  if(front.handle!==window.handle)throw refuse(`The mouse is over ${label(window.app)||'another window'}, which isn’t in front. Click into it first, then say it again.`);
   signal?.throwIfAborted();
-  await bridge.clickPoint({x:point.x,y:point.y,handle:window.handle,how:intent.how},{talbyPid,signal});
+  await bridge.clickPoint({...spot,how:intent.how},{talbyPid,signal});
   const did=intent.how==='right'?'Right-clicked':intent.how==='double'?'Double-clicked':'Clicked';
-  return {message:`${did} ${named&&name?`“${name}”`:'where the mouse is'} in ${label(window.app)||'the app in front'}.`,kind:'window',evidence:{state:'handoff',method:'send-input'}};
+  return {message:`${did} ${named&&name?`“${name}”`:'where the mouse is'} in ${app}.`,kind:'window',evidence:{state:'handoff',method:'send-input'}};
 }
 module.exports={parsePointerClick,clickPointer};
