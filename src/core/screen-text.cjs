@@ -56,7 +56,7 @@ function validateScreenTextStep(step){
 // Windows PowerShell 5.1 can await WinRT calls through AsTask. The image paths arrive as
 // base64 of their JSON inside a single-quoted literal (only A-Z, a-z, 0-9, + / =), so a
 // file name can never change what runs.
-const OCR_SCRIPT=String.raw`$ErrorActionPreference='Stop'
+const OCR_READY=String.raw`$ErrorActionPreference='Stop'
 [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
 $null=[Windows.Storage.StorageFile,Windows.Storage,ContentType=WindowsRuntime]
@@ -66,7 +66,8 @@ $asTask=([System.WindowsRuntimeSystemExtensions].GetMethods()|Where-Object{$_.Na
 function Await($op,[Type]$type){$t=$asTask.MakeGenericMethod($type).Invoke($null,@($op));$null=$t.Wait(-1);$t.Result}
 $engine=[Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()
 if($null -eq $engine){$langs=[Windows.Media.Ocr.OcrEngine]::AvailableRecognizerLanguages;if($langs.Count -gt 0){$engine=[Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage($langs[0])}}
-if($null -eq $engine){[Console]::Out.Write((ConvertTo-Json @{ok=$false;code='no_language'} -Compress));exit 0}
+`;
+const OCR_SCRIPT=OCR_READY+String.raw`if($null -eq $engine){[Console]::Out.Write((ConvertTo-Json @{ok=$false;code='no_language'} -Compress));exit 0}
 $out=@()
 foreach($p in (ConvertFrom-Json ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('__PATHS__'))))){
   try{
@@ -91,7 +92,9 @@ function ocrScript(paths,{words=false}={}){
 }
 // One spare PowerShell waits after each read, so the next read skips the start-up second.
 let warmShell=null;
-const shell=()=>warmShell||=new WarmPowerShell({binary:POWERSHELL(),fallback:promisify(execFile)});
+// While it waits, the spare already loads Windows' text reader and reads an empty square, so the first real picture finds it awake.
+const OCR_WAKE=OCR_READY+String.raw`if($null -ne $engine){$null=Await ($engine.RecognizeAsync([Windows.Graphics.Imaging.SoftwareBitmap]::new([Windows.Graphics.Imaging.BitmapPixelFormat]::Bgra8,64,64))) ([Windows.Media.Ocr.OcrResult])}`;
+const shell=()=>warmShell||=new WarmPowerShell({binary:POWERSHELL(),fallback:promisify(execFile),prelude:OCR_WAKE});
 // Reads the text in each image. Returns {language, results:[{path, ok, text}]}.
 async function windowsOcr(paths,{signal,run,words=false,timeout=20000+paths.length*1500}={}){
   if(process.platform!=='win32')throw Object.assign(new Error('Reading text from the screen needs Windows.'),{notStarted:true});
@@ -110,6 +113,8 @@ async function windowsOcr(paths,{signal,run,words=false,timeout=20000+paths.leng
   return {language:typeof data.language==='string'?data.language:'',results:list.map(r=>({path:String(r.path),ok:r.ok===true,text:arr(r.lines).map(String).join('\n')}))};
 }
 // Starts the spare early, for example when the Read-text command is first typed.
+// "Click …", "what's on my screen", "read this window": the reader wakes while the person is still speaking.
+const readsScreen=action=>!!action&&(action.type==='click'||action.type==='screen-text'||action.type==='help'&&/^(?:screen-|point$)/.test(action.topic||''));
 function warmOcr(){if(process.platform==='win32')shell().warm();}
 function closeOcr(){warmShell?.close();warmShell=null;}
 
@@ -161,4 +166,4 @@ async function runScreenText(action,deps){
   return {message:`Text in ${what}:\n\n${shown.text}${shown.truncated?'\n…':''}`,kind:'screen-text',evidence,preview:shown};
 }
 
-module.exports={parseScreenTextCommand,validateScreenTextStep,runScreenText,windowsOcr,warmOcr,closeOcr,newestImages,ocrScript,OCR_SCRIPT};
+module.exports={parseScreenTextCommand,validateScreenTextStep,runScreenText,windowsOcr,warmOcr,readsScreen,closeOcr,newestImages,ocrScript,OCR_SCRIPT};

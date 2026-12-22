@@ -51,7 +51,7 @@ const {deliverablePrompt,buildDeliverable,safeFileName,FORMATS:DELIVERABLE_FORMA
 const {extractDocumentText}=require('./core/document-text.cjs');
 const {readZip}=require('./core/zip.cjs');
 const {runClipboardAction,unwrapAnswer,ensureBullets}=require('./core/clipboard-tools.cjs');
-const {takeScreenshot}=require('./core/screenshots.cjs');const {runQuickNote,runNotes,FILE_NAME:QUICK_NOTES_FILE}=require('./core/quick-notes.cjs');const {runResearch}=require('./core/research.cjs');const {runNews}=require('./core/news.cjs');const {runDefine}=require('./core/definitions.cjs');const {runScreenText,warmOcr}=require('./core/screen-text.cjs');const screenTextCache=new Map();
+const {takeScreenshot}=require('./core/screenshots.cjs');const {runQuickNote,runNotes,FILE_NAME:QUICK_NOTES_FILE}=require('./core/quick-notes.cjs');const {runResearch}=require('./core/research.cjs');const {runNews}=require('./core/news.cjs');const {runDefine}=require('./core/definitions.cjs');const {runScreenText,warmOcr,readsScreen}=require('./core/screen-text.cjs');const screenTextCache=new Map();
 const {FileOperations}=require('./core/file-operations.cjs');
 let fileOperations=null;
 const {runTask,runRecurring,dueReminders,cleanTasks,cleanReminders,cleanSnippets}=require('./core/productivity.cjs');
@@ -318,7 +318,8 @@ async function oldInstallers(){
 // The words so far (spoken or typed), or the button under the pointer, already say what the answer will need: start loading it now. The words are not kept.
 function warmFor(text){
   try{if(typeof text!=='string'||text.length<6||text.length>200)return [];
-    const need=needsOf(interpretRequest(text,{messages:[]}),{off:require('./core/tolby.cjs').normalizeLevel(db.settings.tolby)==='off'});if(need.length)sources.warm(need);return need;}catch{return [];}
+    const asked=interpretRequest(text,{messages:[]});if(readsScreen(asked))warmOcr();
+    const need=needsOf(asked,{off:require('./core/tolby.cjs').normalizeLevel(db.settings.tolby)==='off'});if(need.length)sources.warm(need);return need;}catch{return [];}
 }
 // need: only what this question uses. wait: how long the question can spare; late sources are named in the answer.
 async function tolbySignals(signal,{need=['calendar','mail','weather','disk','downloads'],wait=1500}={}){
@@ -2230,16 +2231,16 @@ async function copySelection(target){
 // app when they spoke through the pill. Talby's own window has no selection to read.
 // Click by sight: capture only the window in front, read its words with Windows OCR, click their middle.
 let macBridgeInstance=null;function macBridge(){if(!macBridgeInstance){const {MacBridge}=require('./core/mac-bridge.cjs');const helper=app.isPackaged?path.join(process.resourcesPath,'desktop','TalbyMacHost'):undefined;macBridgeInstance=new MacBridge({helperPath:helper});}return macBridgeInstance;}
-async function captureWindowFile(window){
+async function captureWindowFile(window,{png=false}={}){
   const {handleOf}=require('./core/screenshots.cjs');
   const b=window.bounds||{},size={width:Math.max(1,Math.min(7680,b.width|0)),height:Math.max(1,Math.min(4320,b.height|0))};
   const sources=await desktopCapturer.getSources({types:['window'],thumbnailSize:size,fetchWindowIcons:false});
   const source=sources.find(x=>handleOf(x.id)===String(window.handle).toUpperCase());
   if(!source||source.thumbnail.isEmpty())throw Object.assign(new Error('Windows didn’t share a picture of this window.'),{notStarted:true});
-  const dir=await fs.promises.mkdtemp(path.join(app.getPath('temp'),'talby-sight-')),file=path.join(dir,'window.png');
+  const dir=await fs.promises.mkdtemp(path.join(app.getPath('temp'),'talby-sight-')),file=path.join(dir,png?'window.png':'window.bmp');
   // Small text reads far better when enlarged first (the OCR engine wants roughly 20 px letters); the boxes are mapped back to the window by ratio.
   const grow=source.thumbnail.getSize().width<900?3:source.thumbnail.getSize().width<1800?2:1,picture=grow>1?source.thumbnail.resize({width:source.thumbnail.getSize().width*grow,height:source.thumbnail.getSize().height*grow,quality:'best'}):source.thumbnail;
-  await fs.promises.writeFile(file,picture.toPNG());
+  await fs.promises.writeFile(file,png?picture.toPNG():require('./core/bmp.cjs').bmp(picture.toBitmap(),picture.getSize()));
   return {file,cleanup:()=>fs.promises.rm(dir,{recursive:true,force:true})};
 }
 async function clickBySightFront(intent,signal){
@@ -3195,8 +3196,9 @@ app.whenReady().then(async()=>{
         // Goal S8 (CAT-A252): Notepad's text area is not a named button, so UI Automation finds nothing and Talby reads the window's pixels, finds the words and clicks them.
         if(systemHost?.available&&desktopBridge){let reply='',front='';
           try{await command('Open Notepad and type Archive now button');await new Promise(r=>setTimeout(r,2500));front=(await systemHost.call({action:'foreground'},{timeout:2000}))?.window?.app||'';
-            try{await command('Click Archive now');const m=currentChat().messages.filter(x=>x.role==='assistant').at(-1);reply=m?.text||'';}catch(error){reply='ERROR '+error.message+' · saw: “'+(error.seen||'')+'” · app '+(error.frontApp||'?')+' · picture '+(error.pictureSize||'?');}}
-          finally{try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}}
+            try{await command('Click Archive now');const m=currentChat().messages.filter(x=>x.role==='assistant').at(-1);reply=m?.text||'';}catch(error){reply='ERROR '+error.message+' · saw: “'+(error.seen||'')+'” · app '+(error.frontApp||'?')+' · picture '+(error.pictureSize||'?');}
+            try{await require('./dev/sight-smoke.cjs').run({assert,front:()=>desktopBridge.foregroundWindow({}),capture:captureWindowFile});}catch(error){assert('Reading a window quickly (CAT-A324) · '+error.message,false);}
+          }finally{try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}}
           report.observations.push({feature:'click-by-sight',reply:reply.slice(0,200),app:front});
           assert('“Click Archive now” on words that are only pixels in Notepad: Windows OCR finds them and the click lands (CAT-A252) · '+front+' · '+reply.slice(0,420),/^Clicked “Archive now”/.test(reply));}
         // Double-click by name (CAT-A282): the helper double-clicks the found word; Notepad selects exactly that word, read back with Ctrl+C.
