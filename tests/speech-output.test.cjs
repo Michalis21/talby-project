@@ -79,7 +79,7 @@ test('"No, I meant…" corrects the previous request',()=>{
   assert.equal(interpretRequest('No, I meant Excel').type!=='window',true,'with nothing to correct it is an ordinary request');
 });
 
-test('spoken form turns symbols and list items into words a voice reads well (CAT-A315)',()=>{
+test('spoken form turns symbols and list items into words a voice reads well (CAT-A335)',()=>{
   const {speakableText:f}=require('../src/core/speech-output.cjs');
   assert.equal(f('It is 25°C and 3.5% cheaper, about €12.50, e.g. vs. last year'),'It is 25 degrees Celsius and 3.5 percent cheaper, about 12.50 euros, for example, versus last year');
   assert.equal(f('Open C:\\Users\\me\\a.txt'),'Open a file path');
@@ -87,7 +87,7 @@ test('spoken form turns symbols and list items into words a voice reads well (CA
   assert.equal(f('Γεια σου 25°C'),'Γεια σου 25°C');
 });
 
-test('a spoken reply to a spoken request is the short version, and "read it all" asks for the rest (CAT-A320)',()=>{
+test('a spoken reply to a spoken request is the short version, and "read it all" asks for the rest (CAT-A340)',()=>{
   const {briefSpeech,parseSpeechCommand}=require('../src/core/speech-output.cjs');
   assert.deepEqual(briefSpeech('Opened Chrome.'),{text:'Opened Chrome.',cut:false});
   const long='The Roman Empire was one of the largest empires in history. It lasted for centuries and shaped law, language and architecture across Europe. Its capital moved several times over the years, and the western half fell in 476 AD. The eastern half continued as the Byzantine Empire until 1453, when Constantinople fell to the Ottomans. Many historians debate exactly when it ended.';

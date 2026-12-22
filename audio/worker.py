@@ -194,6 +194,8 @@ def main():
                 compare_inputs(sd, np)
             return
         from faster_whisper import WhisperModel
+        from window import quick_whisper
+        WhisperModel = quick_whisper(WhisperModel)
         if args.devices:
             emit("devices", devices=[{"index": i, "name": d["name"], "channels": d["max_input_channels"]} for i, d in enumerate(sd.query_devices()) if d["max_input_channels"] > 0])
             return

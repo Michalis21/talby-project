@@ -48,7 +48,7 @@ function validateSpeechStep(step){
 }
 
 // Markdown and links read badly; keep the words.
-// Spoken-form clean-up (CAT-A315, Smart Speech): symbols and abbreviations a voice would stumble on become words,
+// Spoken-form clean-up (CAT-A335, Smart Speech): symbols and abbreviations a voice would stumble on become words,
 // each list item and heading becomes its own sentence so the voice pauses, and file paths are named rather than spelled.
 // English only; Greek text is left to the voice. The screen text is never changed.
 const UNITS={'m²':'square meters','km²':'square kilometers','m³':'cubic meters','°C':'degrees Celsius','°F':'degrees Fahrenheit','°':'degrees','MB/s':'megabytes per second','GB/s':'gigabytes per second','Mbps':'megabits per second','km/h':'kilometers per hour','mph':'miles per hour'};
@@ -68,7 +68,7 @@ function speakableText(text,max=4000){
   if(t.length>max){const cut=t.lastIndexOf('. ',max);t=t.slice(0,cut>max*0.6?cut+1:max)+' … The rest is on screen.';}
   return t;
 }
-// Smart Speech (CAT-A320): a spoken reply to a spoken request is the short version. Short answers are read whole; a long one is
+// Smart Speech (CAT-A340): a spoken reply to a spoken request is the short version. Short answers are read whole; a long one is
 // read as its first sentences with a pointer to the rest on screen, and "read it all" reads everything. Numbers are never cut mid-sentence.
 const BRIEF_MAX=300;
 function briefSpeech(text){

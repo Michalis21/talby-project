@@ -377,7 +377,7 @@ const {openUsageRecorder,beginUsage}=require('./core/ai-usage.cjs');
 const {normalizeMode,normalizeManualRoute,cloudHistory,planRoute}=require('./core/intelligence-modes.cjs');
 let aiLedger=null,lastRouting=null;
 const ROOT=path.resolve(__dirname,'..'),UI=path.join(__dirname,'ui');
-const smokeMode=process.argv.includes('--smoke-test')&&!!process.env.TALBY_SMOKE_PROFILE;let bridgeReady=false;
+const smokeMode=process.argv.includes('--smoke-test')&&!!process.env.TALBY_SMOKE_PROFILE,reelMode=smokeMode&&process.env.TALBY_SMOKE_PROOF_REEL==='1';let bridgeReady=false;
 const usageSessionId=randomUUID();
 const smokeVoiceResets=[];
 // P4 Crash report you control: crashes are noted on this PC only (crash-log.cjs) and offered once on the next start.
@@ -483,7 +483,7 @@ function broadcast(){
   });
 }
 function positionPill(){if(!pill||pill.isDestroyed())return;const display=pill.isVisible()?screen.getDisplayMatching(pill.getBounds()):screen.getDisplayNearestPoint(screen.getCursorScreenPoint()),next=pillBounds(display,pillLayout),current=pill.getBounds();if(Object.keys(next).some(key=>current[key]!==next[key]))pill.setBounds(next);}
-function showPill(){if(commandPending||runtime.controller||currentChat()?.pendingClarification||voicePreview||runtime.state==='error')pillCompact=false;pillDismissed=false;clearTimeout(hideTimer);positionPill();if(!smokeMode)pill.showInactive();pill.webContents.send('talby:update',snapshot());}
+function showPill(){if(commandPending||runtime.controller||currentChat()?.pendingClarification||voicePreview||runtime.state==='error')pillCompact=false;pillDismissed=false;clearTimeout(hideTimer);positionPill();if(!smokeMode||reelMode)pill.showInactive();pill.webContents.send('talby:update',snapshot());}
 function schedulePillRest(messageId){
   clearTimeout(pillRestTimer);const context=voiceContext();
   pillRestTimer=setTimeout(()=>{const now=voiceContext();if(pillDismissed||!pill?.isVisible()||context.scope!==now.scope||context.conversationId!==now.conversationId||currentChat()?.messages.at(-1)?.id!==messageId||commandPending||runtime.controller||voicePreview||currentChat()?.pendingClarification||extensionPolicy?.peek(memoryScope()).pending||browserBridge?.snapshot().approval||['starting','capturing','transcribing'].includes(voicePhase)||runtime.state==='error')return;pillCompact=true;broadcast();},3000);pillRestTimer.unref();
@@ -491,6 +491,7 @@ function schedulePillRest(messageId){
 // Kept for older callers: completed responses have no dismissal deadline.
 function schedulePillDismiss(){clearTimeout(hideTimer);hideTimer=null;}
 function dismiss(){followupSession.clear();voiceSessionToken=null;voiceCaptureAutomatic=false;voiceInbox.discardAutomatic();pillDismissed=true;voiceEpoch++;voice?.send({type:'cancel'});voicePhase=voicePreview?'review':'wake';followUpMessageId=null;pill?.setIgnoreMouseEvents(true,{forward:true});hideTimer=setTimeout(()=>pill?.hide(),240);broadcast();}
+const {takenBack}=require('./core/take-back.cjs'),LEFT_ALONE='Okay, I left that alone.';
 function cancelInteraction(){approvals.clear();lastGoAhead=null;hideNumbers();speechEngine.stop().catch(()=>{});clearTimeout(pillRestTimer);pillCompact=true;resetVoiceRequests();followUpMessageId=null;currentChat().pendingClarification=null;currentChat().pausedClarification=null;save();commandAdmission?.abort();runtime.cancel();broadcast();}
 function activate(sendCapture=true){
   // Barge-in: speaking to Talby silences Talby at once, so its own voice is not recorded
@@ -519,13 +520,13 @@ async function command(text,{source='text',utteranceId=null,sessionToken=null,re
   if(typeof text!=='string'||!text.trim()||text.length>8000)throw new Error('Enter a command up to 8,000 characters.');
   if(!['text','voice','schedule'].includes(source)||utteranceId!==null&&!validUtteranceId(utteranceId))throw new Error('Invalid command source.');
   if(reviewId!==null)requireVoiceReview(reviewId);
-  // One effect per utterance (CAT-A314): the same utterance id delivered twice (a replayed or doubled native event) never runs twice.
+  // One effect per utterance (CAT-A334): the same utterance id delivered twice (a replayed or doubled native event) never runs twice.
   if(utteranceId&&seenUtterances.has(utteranceId))return {message:seenUtterances.get(utteranceId)||'That was already done.',duplicate:true};
   // Silent confirm: “Stop” in the seconds after a shutdown or restart cancels it, before any other meaning of “stop”.
   if(require('./core/everyday-extras.cjs').graceCancel(text,lastPower)){lastPower=null;text='Cancel the shutdown';}
-  // Barge-in (CAT-A316): “hold on”, “wait”, “enough” while Talby is talking silences the voice and nothing else; said in silence it is read as usual.
+  // Barge-in (CAT-A336): “hold on”, “wait”, “enough” while Talby is talking silences the voice and nothing else; said in silence it is read as usual.
   if(source!=='schedule'&&require('./core/interruption.cjs').isBargeIn(text)){let was=false;try{was=await speechEngine.stop();}catch{}if(was)return {message:'Stopped. Go on whenever you’re ready.',kind:'speech'};}
-  if(parseIntent(text).type==='cancel'){cancelInteraction();return {message:'Cancelled'};}
+  if(parseIntent(text).type==='cancel'){cancelInteraction();if(!takenBack(text))return {message:'Cancelled'};voiceNotice=LEFT_ALONE;broadcast();return {message:LEFT_ALONE};}
   // “Pause what you're doing” reaches a running workflow, which stops at its next safe checkpoint.
   if(sessionControl(text)==='pause'){
     if(pausableWorkflow){if(!pausableWorkflow.requested){pausableWorkflow.requested=true;broadcast();}return {message:'Pausing after the current step. Say “continue” to pick up where I stopped.'};}
@@ -545,7 +546,7 @@ async function command(text,{source='text',utteranceId=null,sessionToken=null,re
 }
 // write: Write mode (see core/write-mode.cjs). The spoken description becomes one AI writing
 // request; shortcuts, saved workflows, preferences and pending questions are not consulted.
-// Approval tickets (CAT-A311): a reviewed request is frozen with its profile, conversation and front window; “Go ahead” redeems it once.
+// Approval tickets (CAT-A331): a reviewed request is frozen with its profile, conversation and front window; “Go ahead” redeems it once.
 const approvals=require('./core/approval-ticket.cjs').createStore();let lastGoAhead=null,privateUntil=0;
 const frontWindow=async()=>{try{return await desktopBridge.foregroundWindow({signal:AbortSignal.timeout(1200)});}catch{return null;}};
 const issueApproval=async(request,{window}={})=>approvals.issue({request,scope:memoryScope(),conversationId:db.active,window:window===undefined?await frontWindow():window});const privateActive=()=>privateUntil>Date.now();
@@ -2049,6 +2050,7 @@ function rememberedWindow(signal){return ()=>systemHost?.available?findUserWindo
 const shortcutLabel=binding=>binding?binding.replace('CommandOrControl','Ctrl').split('+').join(' + '):null;
 function dictationView(){return {enabled:db.settings.dictationEnabled!==false,context:db.settings.dictationContext!==false,available:!!systemHost?.available,active:dictation.active,mode:dictation.active?dictation.current.mode:null,shortcut:shortcutLabel(dictationBinding),writeShortcut:shortcutLabel(writeBinding),dictionary:db.settings.dictationDictionary||[],last:dictation.last?{words:dictation.last.text.split(/\s+/).filter(Boolean).length,at:dictation.last.at}:null,original:!!dictation.original,draft:dictation.draft&&Date.now()-dictation.draft.at<DRAFT_AGE_MS?{app:dictation.draft.target.app||'',messageId:dictation.draft.messageId}:null,style:db.settings.writingStyle?{text:db.settings.writingStyle.text,words:db.settings.writingStyle.words}:null};}
 // Words from the person's dictionary are also spelling hints for the speech recognizer.
+const {ownName}=require('./core/own-name.cjs');
 function dictionaryHints(){return (db.settings.dictationDictionary||[]).map(entry=>entry.write);}
 function dictationStatus(message,state='idle'){if(!runtime.controller)runtime.set(state,message);showPill();broadcast();}
 function waitForLock(ms){return new Promise(resolve=>{let done=false;const on=()=>{if(done)return;done=true;clearTimeout(timer);resolve(true);};const timer=setTimeout(()=>{if(done)return;done=true;powerMonitor.removeListener('lock-screen',on);resolve(false);},ms);powerMonitor.once('lock-screen',on);});}
@@ -2307,6 +2309,7 @@ async function deliverRewrite(session,request){
   await typeInto(session,text,' Your selection was not changed. The rewrite is in Talby: use Copy last dictation.',{rewrite:{original}});
 }
 function audioEvent(event){
+  if(typeof event.text==='string'&&['partial','transcript','review'].includes(event.type))event={...event,text:ownName(event.text,dictionaryHints())};
   {const stage={wake:'wake','capture-started':'capture',partial:'firstWords',processing:'endpoint',transcript:'transcript'}[event.type];if(stage)voiceTrace.mark(stage);if(['empty','capture-error','error'].includes(event.type))voiceTrace.finish('failed');}
   if(!['level','heartbeat'].includes(event.type))scheduleVoiceHealth();
   if(event.type==='wake'&&inputTest)return;
@@ -2355,7 +2358,7 @@ function audioEvent(event){
   if(event.type==='capture-error'){addMessage('assistant',event.message,'error');showPill();voicePhase='wake';mic.level=0;if(!runtime.controller)runtime.set('error',event.message);broadcast();scheduleVoiceDrain();return;}
   if(event.type==='transcript'){
     voicePhase='wake';if(!event.text)return;
-    if(parseIntent(event.text).type==='cancel'){cancelInteraction();return;}
+    if(parseIntent(event.text).type==='cancel'){cancelInteraction();if(takenBack(event.text)){voiceNotice=LEFT_ALONE;broadcast();}return;}
     if(voiceCaptureAutomatic&&!followupSession.isCurrent(voiceSessionToken,voiceContext())){voiceCaptureAutomatic=false;broadcast();return;}
     let offered;try{offered=voiceInbox.offer(event,voiceContext(),{sessionToken:voiceSessionToken,automatic:voiceCaptureAutomatic});}catch{voiceNotice='Speech input was not valid. Please try again.';broadcast();return;}
     if(offered.status==='full'){voicePreview={id:event.id,text:event.text,originalText:event.original_text||event.text,language:event.language,reason:event.review_reason,alternative:event.alternative||null};voiceNotice='The voice queue is full. These captured words have not been submitted; review them before sending.';}
@@ -2954,6 +2957,8 @@ app.whenReady().then(async()=>{
     let smokeFinished=false;const smokeDeadline=setTimeout(async()=>{if(smokeFinished)return;smokeFinished=true;closing=true;report.errors.push('Native verification exceeded its 300-second deadline, including physical activation waits.');commandAdmission?.abort();runtime.cancel();browserBridge?.dispose();voice?.dispose();localAI?.dispose();globalShortcut.unregisterAll();await desktopBridge?.dispose().catch(()=>{});report.finalSourceDigest=sourceDigest(__dirname);fs.writeFileSync(path.join(app.getPath('userData'),'smoke-report.json'),JSON.stringify(report,null,2));app.exit(1);},smokeLimitMs);smokeDeadline.unref();
     setTimeout(async()=>{try{
       const rendererReady=await main.webContents.executeJavaScript(`window.talby.snapshot().then(value=>value.native===true)`);assert('Native renderer and isolated IPC bridge loaded',bridgeReady&&rendererReady);
+      // Proof reel: spoken requests on a recorded desktop, instead of the full check list (TALBY_SMOKE_PROOF_REEL).
+      if(reelMode){await require('./dev/proof-reel.cjs').run({assert,report,app,db,mic,voice,standardSpeech,audioStart,activate,snapshot,currentChat,main,phase:()=>voicePhase,busy:()=>commandPending||!!runtime.controller});return;}
       // Activation is an explicit user action and turns voice on by itself (audioStart), so the fresh-profile
       // guarantee is checked without activating: the microphone is off, nothing is capturing, and the UI offers to enable voice.
       assert('A fresh profile starts with the microphone off and nothing capturing until the user turns voice on',db.settings.voiceEnabled===false&&!voice.running&&!voice.enabled&&(await main.webContents.executeJavaScript("window.talby.snapshot()")).mic?.state==='off');
@@ -3779,7 +3784,7 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
       const delivered=currentChat().messages.filter(m=>m.role==='user'&&m.source==='voice'&&m.utteranceId?.startsWith('22222222-2222-4222-8222-222222222222:'));
       assert('Queued native voice requests execute once in arrival order',delivered.length===2&&delivered[0].utteranceId.endsWith(':101')&&delivered[1].utteranceId.endsWith(':102')&&snapshot().timers.some(t=>t.seconds===71)&&snapshot().timers.some(t=>t.seconds===73));
       {const before=snapshot().timers.length;const again=await command('Set a timer for 71 seconds',{source:'voice',utteranceId:'22222222-2222-4222-8222-222222222222:101'});
-        assert('The same utterance delivered twice makes one timer, not two (CAT-A314)',again?.duplicate===true&&snapshot().timers.length===before);}
+        assert('The same utterance delivered twice makes one timer, not two (CAT-A334)',again?.duplicate===true&&snapshot().timers.length===before);}
       const persistedVoice=JSON.parse(fs.readFileSync(dataPath(),'utf8')).chats.find(c=>c.id===db.active).messages.filter(m=>m.source==='voice');
       assert('Actual submitted voice requests retain their utterance IDs in local chat history',persistedVoice.length===2&&persistedVoice.every(m=>validUtteranceId(m.utteranceId)));
       voicePreview={id:'22222222-2222-4222-8222-222222222222:199',text:'Do not delete my files.'};pill.showInactive();
