@@ -7,6 +7,7 @@
 const fs=require('node:fs');
 const path=require('node:path');
 const {spawn,spawnSync}=require('node:child_process');
+const {ownName}=require('../core/own-name.cjs');
 const {until,synthesize,installedVoices,replyAfter,words}=require('./voice-smoke.cjs');
 
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -26,6 +27,7 @@ const STEPS=[
   {say:'Maximize Notepad.',proof:'Windows reports the window as maximized',before:()=>notepadZoomed()==='False',check:()=>notepadZoomed()==='True'},
   {say:'Set a timer for ten minutes, no, make it fifteen.',proof:'Only a 15-minute timer is added',check:ctx=>timers(ctx).some(t=>t.seconds===900)&&!timers(ctx).some(t=>t.seconds===600)},
   {say:'Remind me to call the dentist tomorrow at nine.',proof:'The reminder is saved for 9:00 tomorrow',check:ctx=>timers(ctx).some(t=>{const due=new Date(t.due),next=new Date(Date.now()+86400000);return /dentist/i.test(t.label||'')&&due.getHours()===9&&due.getMinutes()===0&&(due.getDate()===next.getDate()||new Date().getHours()<6);})},
+  {say:'Set a timer for twenty minutes. No, never mind.',proof:'No timer is added',quiet:true,check:ctx=>!timers(ctx).some(t=>t.seconds===1200)},
   {say:'What time is it?',proof:'The answer matches the PC clock',check:(ctx,reply)=>{const m=/\b(\d{1,2})[:.](\d{2})\b/.exec(reply);if(!m)return false;const now=new Date(),said=Number(m[1])%12*60+Number(m[2]),real=now.getHours()%12*60+now.getMinutes();return Math.min((real-said+720)%720,(said-real+720)%720)<=1;}}
 ];
 
@@ -65,9 +67,10 @@ async function run(ctx){
       await until(verdict,60000);const result=verdict();
       const played=JSON.parse(fs.readFileSync(path.join(micDir,name+'.played'),'utf8'));
       record.speechStart=played.startedAt-startedAt;record.speechEnd=played.endedAt-startedAt;
-      record.heard=result?.text||null;if(result)record.wordsMs=result.at-played.endedAt;
-      record.exact=!!result&&words(result.text)===words(step.say);
+      record.heard=result?.text?ownName(result.text):null;if(result)record.wordsMs=result.at-played.endedAt;
+      record.exact=!!result&&words(ownName(result.text))===words(step.say);
       if(result?.type!=='transcript')throw new Error('Talby did not take the words as a request ('+(result?.type||'nothing heard')+')');
+      if(step.quiet){await wait(2500);record.answerMs=null;record.answerAt=Date.now()-startedAt;record.reply='(left alone)';record.passed=!!step.check(ctx,'')&&!!record.heard;record.endAt=record.answerAt;continue;}
       const answer=()=>replyAfter(ctx.currentChat(),chatId,sequence);
       if(!await until(()=>!ctx.busy()&&answer(),45000))throw new Error('No answer arrived');
       record.answerMs=Date.now()-played.endedAt;record.answerAt=Date.now()-startedAt;record.reply=String(answer().text||'').slice(0,220);

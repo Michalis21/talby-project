@@ -84,3 +84,28 @@ jobs:
             ${{ runner.temp }}/talby-work/reel/proof-reel.html
             ${{ runner.temp }}/talby-work/reel/reel.json
             ${{ runner.temp }}/talby-work/smoke-profile/smoke-report.json
+
+  # The finished reel replaces the last one on its own branch, so it opens from a link on a phone and old
+  # recordings never pile up in the repository. This job runs no code from the pull request.
+  publish:
+    name: Put the reel on the proof-reel branch
+    needs: reel
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: proof-reel
+          path: reel
+      - name: Replace the last reel
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          mkdir out && find reel -type f \( -name 'proof-reel.*' -o -name 'reel.json' \) -exec cp {} out/ \;
+          cd out && test -s proof-reel.mp4
+          git init -q -b proof-reel && git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -q -m "Proof reel from run $GITHUB_RUN_ID"
+          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" push -q -f "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" proof-reel
