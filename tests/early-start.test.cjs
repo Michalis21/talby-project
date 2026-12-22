@@ -68,7 +68,7 @@ test('at the pause the open page already moves on, so the finished sentence find
 test('a whole sentence that starts only at the pause goes straight to its page, and an apostrophe is not a different page',async()=>{
   const {e,opened,moved}=rig(),text="Search YouTube and open MrBeast's show";e.pause(true);e.hear({id:'a',text,stable:0});e.serve('a');await flush();
   assert.equal(opened.length,1);assert.match(opened[0],/^https:\/\/duckduckgo\.com\//);
-  const c=await e.claimUrl(opened[0].replace('%27','').replace("'",''));assert.deepEqual([c.how,moved.length],['same',0]);
+  const c=await e.claimUrl(opened[0].replace(/%27/g,'').replace(/'/g,''));assert.deepEqual([c.how,moved.length],['same',0]);
 });
 test('a pause before a different kind of request moves nothing',async()=>{
   for(const text of ['Search YouTube and send it to Anna','Search YouTube for cats, no wait','Search YouTube and open Google','Search YouTube and set a timer for ten minutes']){
