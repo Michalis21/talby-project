@@ -1,0 +1,21 @@
+name: Free AI benchmark
+# Real free models, made-up screens, no key. Run by hand, or when the benchmark itself changes.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['scripts/free-ai-bench.cjs', '.github/workflows/free-ai-bench.yml']
+permissions:
+  contents: read
+jobs:
+  bench:
+    name: Ask the free models
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node scripts/free-ai-bench.cjs --out bench.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: free-ai-bench, path: bench.json }
