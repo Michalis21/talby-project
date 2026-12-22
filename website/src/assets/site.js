@@ -60,6 +60,10 @@
     });
   });
 
+  /* After the download click, the page says what happens next, right where the person is looking. */
+  var get = document.getElementById('get-talby'), next = document.getElementById('dl-next');
+  if (get && next) get.addEventListener('click', function () { next.hidden = false; });
+
   /* ---------- Shared: run things only while they are on screen ---------- */
   var still = reduce.matches;
   function whenVisible(el, onShow, onHide) {
