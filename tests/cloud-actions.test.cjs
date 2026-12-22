@@ -120,3 +120,9 @@ test('never remembered: anything that needed a yes, unproven work, words the per
   assert.equal(moves.learn([],{goal:'type hello',result:run({moves:[{do:'type',text:'secret'}]})}).length,0);
   assert.equal(moves.cleanMoves([{key:'a|b',expect:'x',moves:[{do:'click',name:'Delete account',kind:'Button'}]},{key:'a|b',expect:'x',moves:[{do:'run'}]},null]).length,0);
 });
+test('a control that is missing for one reading is looked for once more',async()=>{
+  const {state,deps}=desk({on:{View:s=>{s.texts.push('Ready now');}}}),real=deps.look;let n=0;
+  deps.look=async()=>{const s=await real();return ++n===3?{...s,items:[]}:s;};
+  const r=await ca.runCloudAction({goal:'g',ask:model({steps:[click(1)],finished:true,expect:'Ready now'}),...deps});
+  assert.equal(r.state,'done');assert.equal(r.requests,1);assert.deepEqual(state.did,['click View']);
+});

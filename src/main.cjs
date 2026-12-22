@@ -584,7 +584,7 @@ async function command(text,{source='text',utteranceId=null,sessionToken=null,re
 // Approval tickets (CAT-A331): a reviewed request is frozen with its profile, conversation and front window; “Go ahead” redeems it once.
 const approvals=require('./core/approval-ticket.cjs').createStore();let lastGoAhead=null,privateUntil=0;
 // A cloud action that stopped for a yes, for consent, or because the person took over (CAT-A501). In memory only, for a few minutes.
-let cloudPause=null;const cloudWaiting=request=>cloudPause&&cloudPause.request===request&&Date.now()-cloudPause.at<=180000?cloudPause:null;
+let cloudPause=null,cloudLookError='';const cloudWaiting=request=>cloudPause&&cloudPause.request===request&&Date.now()-cloudPause.at<=180000?cloudPause:null;
 const frontWindow=async()=>{try{return await desktopBridge.foregroundWindow({signal:AbortSignal.timeout(1200)});}catch{return null;}};
 const issueApproval=async(request,{window}={})=>approvals.issue({request,scope:memoryScope(),conversationId:db.active,window:window===undefined?await frontWindow():window});const privateActive=()=>privateUntil>Date.now();
 async function executeCommand(text,{source='text',utteranceId=null,reviewId=null,agentPlan=null,write=null,late=false,later=false,admissionSignal}={}){
@@ -1145,12 +1145,14 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId}){
   if(privateActive()||['local','manual'].includes(normalizeMode(db.settings.routeMode))||db.settings.cloudActions===false)return null;
   // Personal words such as “my calendar” are part of an order; passwords, numbers, addresses and paths never leave.
   if(['secret','account-number','number-sequence','email-address','file-path'].includes(personalReason(goal)))return null;
-  const look=async()=>{try{const {window,items}=await desktopBridge.listFront({talbyPid:process.pid,signal});return {window,items:items.filter(i=>i.name.trim())};}
+  // On a busy PC one reading can fail while another window is just coming or going, so it is tried again before giving up.
+  const again3=async read=>{for(let i=0;;i++){try{return await read();}catch(error){if(signal.aborted||i===2||error.code==='talby')throw error;cloudLookError=String(error.code||error.message).slice(0,80);await new Promise(r=>setTimeout(r,200*(i+1)));}}};
+  const look=async()=>{try{const {window,items}=await again3(()=>desktopBridge.listFront({talbyPid:process.pid,signal}));return {window,items:items.filter(i=>i.name.trim())};}
     catch(error){if(signal.aborted)throw error;return {window:null,items:[]};}};
   const first=await look(),known=first.window&&!waiting&&!ca.isGame(goal)?moves.recall(db.settings.learnedMoves,goal,first.window.app):null;
   const usable=freeCloud?.usable()===true;if(!usable&&!known)return null;
   // Typed in Talby itself, no app is in front: only a request that names its app can still be done (it is opened first).
-  if(!first.window&&!waiting&&!ca.namesApp(goal))return null;
+  if(!first.window&&!waiting&&!ca.namesApp(goal))return goal===text.trim()?null:{message:'I can’t see an app in front. Click into the one you mean, then say it again by voice.',evidence:{state:'unchanged',method:'uia-read'}};
   // A private window is refused at once, not after asking for a yes.
   {const no=ca.refusal(first.window);if(no)return {message:no,evidence:{state:'unchanged',method:'local-state'}};}
   if(db.settings.cloudActions!==true&&!known){
@@ -1167,7 +1169,7 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId}){
         const {windowsOcr}=require('./core/screen-text.cjs');let shot=null;
         try{shot=await captureWindowFile(window);const {results:[one]=[]}=await windowsOcr([shot.file],{signal,words:true});return one?.ok?require('./core/screen-words.cjs').screenWords(one,window):{items:[],text:''};}
         catch(error){if(signal.aborted)throw error;return {items:[],text:''};}finally{await shot?.cleanup();}},
-      words:async window=>{try{return (await desktopBridge.contextFront(window.handle,{signal})).texts.join(' ');}catch(error){if(signal.aborted)throw error;return '';}},
+      words:async window=>{try{return (await again3(()=>desktopBridge.contextFront(window.handle,{signal}))).texts.join(' ');}catch(error){if(signal.aborted)throw error;return '';}},
       click:async(item,handle)=>{
         const action={type:'click',name:item.name.trim().slice(0,80)},view={label:item.name.slice(0,80)};
         const receipt=extensionPolicy?await extensionPolicy.authorize(action,{scope,taskId,signal,target:view}):null;
@@ -3495,7 +3497,7 @@ app.whenReady().then(async()=>{
             {const file=selectedFile,mode=db.settings.routeMode;selectedFile=null;db.settings.routeMode='auto';
               try{await require('./dev/cloud-actions-smoke.cjs').run({assert,report,db,command,last:()=>currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'',front:()=>desktopBridge.foregroundWindow({}),
                 swapFree:fake=>{const real=freeCloud;freeCloud=Object.assign(Object.create(real),{usable:()=>true,snapshot:()=>({...real.snapshot(),state:'ready',connected:true,usable:true,remaining:48,limit:50})},fake);return ()=>{freeCloud=real;};},
-                clearSettings:()=>{delete db.settings.cloudActions;db.settings.cloudWords=false;db.settings.learnedMoves=[];save();}});}
+                lookError:()=>cloudLookError,clearSettings:()=>{delete db.settings.cloudActions;db.settings.cloudWords=false;db.settings.learnedMoves=[];save();}});}
               catch(error){assert('Cloud actions in a real window (CAT-A501) · '+error.message,false);}
               finally{selectedFile=file;db.settings.routeMode=mode;}
               // A closed window leaves nothing in front, and Windows then only brings a fresh app forward.

@@ -127,7 +127,9 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     if(step.do!=='open')screen=await (step.do==='click'&&step.want.kind==='Words'?lookWithWords():look());
     const no=refusal(screen.window);if(no&&step.do!=='open')return {stop:end('refused',no)};
     if(!screen.window&&step.do!=='open')return {stop:end('stuck','Click into the app you want first, then say it again by voice.')};
-    let item=null;if(step.do==='click'){item=sameControl(screen.items,step.want);if(!item)return {lost:true};}
+    let item=null;if(step.do==='click'){item=sameControl(screen.items,step.want);
+      // A window that is still drawing may not list it yet: one more look, then it counts as gone.
+      if(!item){await wait(settle*2,signal);screen=await (step.want.kind==='Words'?lookWithWords():look());if(!screen.window||refusal(screen.window))return {lost:true};item=sameControl(screen.items,step.want);if(!item)return {lost:true};}}
     const why=needsYes(step,item,{window:screen.window,typed:run.typed,tabbed:run.tabbed,items:screen.items});
     if(why&&yes!==why){run.waiting=why;run.risky=true;return {ask:why,window:screen.window};}
     say(step.do==='click'?`Clicking “${item.name.slice(0,40)}”…`:step.do==='open'?`Opening ${step.name}…`:step.do==='type'?'Typing…':'Working…');
