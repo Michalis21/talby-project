@@ -20,6 +20,8 @@ import re
 # Pause after a complete command. 0.6 cut "Set a timer for twenty minutes. No, never mind." in half in the
 # real app (22 Dec 2026). The words are ready before the pause ends, so this is also the whole wait.
 FAST = 0.9
+# The least the app may ask for, and only for controls that are done and undone in a moment ("Mute the sound").
+QUICK = 0.5
 SLOW = 2.2          # pause after words that promise more
 COVER_SLACK = 0.25  # the preview may end this much before the last voiced audio
 
@@ -110,8 +112,8 @@ def pause_for(base, text, covered_until, voice_until, adaptive=True, enough=None
     if kind == "continues":
         return max(base, SLOW)
     fresh = covered_until is not None and voice_until is not None and covered_until + COVER_SLACK >= voice_until
+    if fresh and enough is not None:
+        return min(base, max(QUICK, enough))
     if kind == "complete" and fresh:
         return min(base, FAST)
-    if fresh and enough is not None:
-        return min(base, max(FAST, enough))
     return base

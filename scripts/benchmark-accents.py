@@ -63,8 +63,9 @@ def cut_early(samples, quiet=.2):
     return samples[:min(len(samples), (loud[-1] + size if loud else len(samples)) + int(quiet * 16000))]
 
 
-# The whole recording with its silence, the early cut the app decodes, and that cut with some silence added back.
-WAYS = {"whole": lambda s: s, "early": cut_early, "padded": lambda s: np.concatenate([cut_early(s), np.zeros(6400, np.float32)])}
+# The whole recording with its silence, and the early cut the app decodes. They understood the same number of requests
+# (183 and 183 of 210, then 184 and 185, on 22 Dec 2026), and adding silence back to the cut did not help.
+WAYS = {"whole": lambda s: s, "early": cut_early}
 
 
 def main():

@@ -18,7 +18,7 @@ from contextlib import contextmanager, ExitStack
 from denoise import NoiseSuppressor, suppression_enabled
 from early_final import EarlyFinal, has_speech
 from preview import LivePreview, mode_enabled
-from endpointing import FAST, pause_for
+from endpointing import QUICK, pause_for
 from activation import WakeDetector, SpeechGate, CommandEndpoint, WakeProbe, wake_word_end, wake_boundary_complete, has_wake_name
 from pcm import PCMResampler
 from transcription import recognize_pcm, hint_text
@@ -624,7 +624,7 @@ def main():
                     if kind == "ready":
                         # The app understood the settled words as a whole request (request-ready.cjs).
                         seconds = control.get("pause")
-                        if control.get("id") == f"{session_id}:{generation}" and isinstance(seconds, (int, float)) and FAST <= seconds <= 3 and control.get("text") == live_preview.last_text[0]:
+                        if control.get("id") == f"{session_id}:{generation}" and isinstance(seconds, (int, float)) and QUICK <= seconds <= 3 and control.get("text") == live_preview.last_text[0]:
                             understood = (generation, live_preview.heard[0], float(seconds))
                         continue
                     if kind in ("capture", "followup"):
