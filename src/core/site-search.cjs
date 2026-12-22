@@ -41,7 +41,8 @@ function parseSiteSearch(text){
     const site=ALIASES[siteWord];if(!site)continue;
     const [from,to]=m.indices[q];
     const query=original.slice(from,to).replace(/^(?:for|about|για)\s+/i,'').trim();
-    if(!query)return null;
+    // “Search YouTube and open Notepad”: the words after “and” are the next step, not the search.
+    if(!query||/^(?:and|then)\s+(?:then\s+)?(?:open|play|show|find|watch|go|put|set|close|pause)\b/i.test(query))return null;
     return {type:'search',query:query.slice(0,500),site};
   }
   // "youtube cats", "wikipedia black holes": a site name and nothing else before the query.

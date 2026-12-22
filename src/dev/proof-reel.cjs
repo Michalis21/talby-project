@@ -15,6 +15,7 @@ const powershell=script=>String(spawnSync('powershell.exe',['-NoProfile','-NonIn
 const notepad=()=>powershell("@(Get-Process notepad -ErrorAction SilentlyContinue).Count");
 const notepadTitle=()=>powershell("(Get-Process notepad -ErrorAction SilentlyContinue|Where-Object{$_.MainWindowHandle -ne 0}|Select-Object -First 1).MainWindowTitle");
 const notepadZoomed=()=>powershell("Add-Type -Namespace T -Name W -MemberDefinition '[System.Runtime.InteropServices.DllImport(\"user32.dll\")]public static extern bool IsZoomed(System.IntPtr h);';$p=Get-Process notepad -ErrorAction SilentlyContinue|Where-Object{$_.MainWindowHandle -ne 0}|Select-Object -First 1;if($p){[T.W]::IsZoomed($p.MainWindowHandle)}");
+const browser=()=>powershell("(Get-Process msedge,chrome,firefox -ErrorAction SilentlyContinue|Where-Object{$_.MainWindowTitle}|Select-Object -First 1).MainWindowTitle");
 const timers=ctx=>ctx.db.timers.filter(t=>!t.fired);
 
 // proof: what was looked at, in plain words. check: that look, never Talby's own claim, except
@@ -28,6 +29,7 @@ const STEPS=[
   {say:'Set a timer for ten minutes, no, make it fifteen.',proof:'Only a 15-minute timer is added',check:ctx=>timers(ctx).some(t=>t.seconds===900)&&!timers(ctx).some(t=>t.seconds===600)},
   {say:'Remind me to call the dentist tomorrow at nine.',proof:'The reminder is saved for 9:00 tomorrow',check:ctx=>timers(ctx).some(t=>{const due=new Date(t.due),next=new Date(Date.now()+86400000);return /dentist/i.test(t.label||'')&&due.getHours()===9&&due.getMinutes()===0&&(due.getDate()===next.getDate()||new Date().getHours()<6);})},
   {say:'Set a timer for twenty minutes. No, never mind.',proof:'No timer is added',quiet:true,check:ctx=>!timers(ctx).some(t=>t.seconds===1200)},
+  {say:"Search YouTube and open MrBeast's show.",proof:'The browser window shows YouTube',before:()=>!/youtube/i.test(browser()),check:async(ctx,reply,record)=>{let title='';const seen=await until(()=>/youtube/i.test(title=browser()),20000,400);record.windowTitle=title;return seen;}},
   {say:'What time is it?',proof:'The answer matches the PC clock',check:(ctx,reply)=>{const m=/\b(\d{1,2})[:.](\d{2})\b/.exec(reply);if(!m)return false;const now=new Date(),said=Number(m[1])%12*60+Number(m[2]),real=now.getHours()%12*60+now.getMinutes();return Math.min((real-said+720)%720,(said-real+720)%720)<=1;}}
 ];
 
@@ -70,6 +72,9 @@ async function run(ctx){
       const played=JSON.parse(fs.readFileSync(path.join(micDir,name+'.played'),'utf8'));
       record.speechStart=played.startedAt-startedAt;record.speechEnd=played.endedAt-startedAt;
       record.heard=result?.text?ownName(result.text):null;if(result)record.wordsMs=result.at-played.endedAt;
+      // Where the time went: live words while speaking (negative means before the last word), the pause that ends a request, the decode.
+      const heardAt=type=>events.slice(from).find(e=>e.type===type)?.at,live=heardAt('partial'),ended=heardAt('processing');
+      if(live)record.liveWordsMs=live-played.endedAt;if(ended){record.endpointMs=ended-played.endedAt;if(result)record.decodeMs=result.at-ended;}
       record.exact=!!result&&words(ownName(result.text))===words(step.say);
       if(result?.type!=='transcript')throw new Error('Talby did not take the words as a request ('+(result?.type||'nothing heard')+')');
       if(step.quiet){await wait(2500);record.answerMs=null;record.answerAt=Date.now()-startedAt;record.reply='(left alone)';record.passed=!!step.check(ctx,'')&&!!record.heard;record.endAt=record.answerAt;continue;}
@@ -77,7 +82,7 @@ async function run(ctx){
       if(!await until(()=>!ctx.busy()&&answer(),45000))throw new Error('No answer arrived');
       record.answerMs=Date.now()-played.endedAt;record.answerAt=Date.now()-startedAt;record.reply=String(answer().text||'').slice(0,220);
       await wait(700);
-      record.passed=!!step.check(ctx,record.reply)&&!!clean;if(!clean)record.error='The starting state was not clean, so this proves nothing';
+      record.passed=!!await step.check(ctx,record.reply,record)&&!!clean;if(!clean)record.error='The starting state was not clean, so this proves nothing';
     }catch(error){record.error=String(error.message||error).slice(0,200);}
     record.endAt=Date.now()-startedAt;
     await wait(2600);

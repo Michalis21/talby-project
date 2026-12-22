@@ -483,6 +483,8 @@ def main():
                 warm_up(enhanced, load_model, release_standard, model_lock,
                         lambda: emit("model", ready=True, inference=inference_metadata()),
                         (Path(args.model_cache) / "model.bin").is_file())
+                if args.live_preview == "auto" and args.language == "en" and enhanced.engine is None and local_engine.model is not None:
+                    live_preview.measure(local_engine.model, model_lock)
             except Exception as error:
                 memory=failure_category(error)=='gpu-memory-unavailable'
                 emit("error", recoverable=False, code='model-memory' if memory else 'model-unavailable',
@@ -811,7 +813,7 @@ def main():
                 elif mode in ("candidate", "capture"):
                     capture.append(raw)
                     if mode == "capture" and not finish_requested:
-                        live_preview.enabled = mode_enabled(args.live_preview, "cuda" if enhanced.engine is not None else local_engine.metadata.get("device"))
+                        live_preview.enabled = mode_enabled(args.live_preview, "cuda" if enhanced.engine is not None else local_engine.metadata.get("device"), args.language, live_preview.cost)
                         captured_seconds = sum(len(x) for x in capture)/32000
                         if endpoint_generation != generation:
                             # A new capture never inherits the previous one's words.
@@ -821,7 +823,9 @@ def main():
                         _, covered = live_preview.heard
                         paused = now - last_voice >= 0.2 and voice_until is not None and (covered is None or covered + 0.25 < voice_until)
                         quick = decode_speed["last"] is not None and decode_speed["last"] <= 1.2
-                        if live_preview.due(captured_seconds, generation, force=paused, probe=args.live_preview != "off" and quick):
+                        # Silence holds no new words, so nothing is decoded then: the model stays free for the final decode.
+                        speaking = now - last_voice < 0.2
+                        if (speaking or paused) and live_preview.due(captured_seconds, generation, force=paused, probe=args.live_preview != "off" and quick):
                             preview_audio = np.frombuffer(b"".join(capture[-int(12/.08)-2:]), dtype=np.int16).astype(np.float32)/32768
                             live_preview.start(preview_engine, preview_audio, model_lock, generation, publish_preview, args.language, capture_origin == "wake", covered=captured_seconds)
                     if command_endpoint is not None:

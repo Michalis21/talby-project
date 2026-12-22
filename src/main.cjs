@@ -2003,7 +2003,7 @@ function rememberedWindow(signal){return ()=>systemHost?.available?findUserWindo
 const shortcutLabel=binding=>binding?binding.replace('CommandOrControl','Ctrl').split('+').join(' + '):null;
 function dictationView(){return {enabled:db.settings.dictationEnabled!==false,context:db.settings.dictationContext!==false,available:!!systemHost?.available,active:dictation.active,mode:dictation.active?dictation.current.mode:null,shortcut:shortcutLabel(dictationBinding),writeShortcut:shortcutLabel(writeBinding),dictionary:db.settings.dictationDictionary||[],last:dictation.last?{words:dictation.last.text.split(/\s+/).filter(Boolean).length,at:dictation.last.at}:null,original:!!dictation.original,draft:dictation.draft&&Date.now()-dictation.draft.at<DRAFT_AGE_MS?{app:dictation.draft.target.app||'',messageId:dictation.draft.messageId}:null,style:db.settings.writingStyle?{text:db.settings.writingStyle.text,words:db.settings.writingStyle.words}:null};}
 // Words from the person's dictionary are also spelling hints for the speech recognizer.
-const {ownName}=require('./core/own-name.cjs');
+const {ownName}=require('./core/own-name.cjs');const {fixMisheard}=require('./core/misheard.cjs');
 function dictionaryHints(){return (db.settings.dictationDictionary||[]).map(entry=>entry.write);}
 function dictationStatus(message,state='idle'){if(!runtime.controller)runtime.set(state,message);showPill();broadcast();}
 function waitForLock(ms){return new Promise(resolve=>{let done=false;const on=()=>{if(done)return;done=true;clearTimeout(timer);resolve(true);};const timer=setTimeout(()=>{if(done)return;done=true;powerMonitor.removeListener('lock-screen',on);resolve(false);},ms);powerMonitor.once('lock-screen',on);});}
@@ -2262,10 +2262,12 @@ async function deliverRewrite(session,request){
   await typeInto(session,text,' Your selection was not changed. The rewrite is in Talby: use Copy last dictation.',{rewrite:{original}});
 }
 function audioEvent(event){
-  if(typeof event.text==='string'&&['partial','transcript','review'].includes(event.type))event={...event,text:ownName(event.text,dictionaryHints())};
+  if(typeof event.text==='string'&&['partial','transcript','review'].includes(event.type)){const hints=dictionaryHints(),heard=event.text;event={...event,text:ownName(heard,hints),...(Number.isSafeInteger(event.stable)?{stable:ownName(heard.slice(0,event.stable),hints).length}:{})};}
   {const stage={wake:'wake','capture-started':'capture',partial:'firstWords',processing:'endpoint',transcript:'transcript'}[event.type];if(stage)voiceTrace.mark(stage);if(['empty','capture-error','error'].includes(event.type))voiceTrace.finish('failed');}
   if(!['level','heartbeat'].includes(event.type))scheduleVoiceHealth();
   if(event.type==='wake'&&inputTest)return;
+  // Only a request is repaired; dictation and meetings keep the words as they were heard.
+  if(event.type==='transcript'&&!dictation.active&&!meeting.active)event={...event,text:fixMisheard(event.text)};
   if(event.type==='partial'){if(voicePhase==='capturing'||dictation.active){
     // Dictation types what was said, so it shows no action chip; a command shows what Talby understood so far.
     let chip=null;if(!dictation.active){try{chip=liveChip(event.text);}catch{}}
