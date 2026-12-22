@@ -611,6 +611,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   if(source==='schedule'&&!SCHEDULE_SAFE.has(intent.type))throw Object.assign(new Error('That scheduled request would change something, so Talby did not run it.'),{notStarted:true});
   if(intent.type==='document-ask')intent=await documentRequest(intent,scope);
   if(intent.type==='help'&&intent.topic==='point')intent=await pointRequest(intent);
+  if(intent.type==='help'&&intent.topic==='point-words')intent=await pointWordsRequest(intent);
   if(intent.type==='help'&&intent.topic==='note')intent=noteRequest(intent);
   if(intent.type==='help'&&intent.topic==='receipts'&&intent.op==='worked')intent={type:'help',topic:'note-answer',message:require('./core/receipts.cjs').didItWork(actionDiagnostics?.events||[])};
   if(intent.type==='help'&&intent.topic==='receipts'&&intent.op==='why')intent={type:'help',topic:'note-answer',message:require('./core/receipts.cjs').explainFailure(actionDiagnostics?.events||[])};
@@ -1376,6 +1377,7 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
         hideNumbers();const seek=require('./core/scroll-until.cjs'),{windowsOcr}=require('./core/screen-text.cjs'),{keyCodes}=require('./core/key-press.cjs'),way=intent.way||'down';
         const target=(await systemHost.call({action:'foreground'},{timeout:2000}))?.window,turn=keyCodes({type:'keys',repeat:1,combo:way==='up'?'page up':'page down'});
         runtime.set('executing',`Looking for “${intent.query}”…`);
+        if(target&&require('./core/screen-memory.cjs').blocked({app:target.app,title:target.title||''}))return {message:'That window looks private (a password manager, bank or private window), so I did not look at it.',kind:'window',evidence:{state:'unchanged',method:'ocr-read'}};
         const looks=[];if(smokeMode)seekLooks=looks;
         const found=await seek.scrollUntil(intent.query,{way,signal,onLook:smokeMode?(n,view)=>{const all=(view.lines||[]).map(l=>l.words.map(w=>w.text).join(' '));looks.push(Date.now()+' '+all.length+' lines “'+(all[2]||'')+'” to “'+(all.at(-2)||'')+'” '+all.filter(x=>/pric|start/i.test(x)).join('/'));}:undefined,talbyPid:process.pid,front:()=>desktopBridge.foregroundWindow({signal}),
           same:async w=>(await desktopBridge.foregroundWindow({signal})).handle===w.handle,
@@ -2124,6 +2126,31 @@ async function pointRequest(intent){
   const r=pointerAnswer(intent,read,{talbyPid:process.pid});
   if(read.window.pid!==process.pid&&!smokeMode){try{markPointer(at);}catch{/* An unavailable visual cue must not block the answer. */}}
   return r.ask?{type:'ai',text:r.ask,fromPointer:true}:{type:'help',topic:'point-answer',message:r.answer,...(r.read?{read:r.read}:{})};
+}
+// The words under the mouse, read from a picture of that window on this PC (CAT-A370).
+async function pointWordsRequest(intent){
+  const say=message=>({type:'help',topic:'note-answer',message}),at=screen.getCursorScreenPoint();
+  if(privateActive())return say(require('./core/private-mode.cjs').REFUSAL);
+  if(process.platform!=='win32'||!desktopBridge)return say('Reading the words under the mouse needs Talby on Windows.');
+  let shot;
+  try{
+    const window=await desktopBridge.foregroundWindow({signal:AbortSignal.timeout(2500)}),p=screen.dipToScreenPoint(at),b=window.bounds;
+    if(window.pid===process.pid)return say('Talby is in front. Click the window you mean, then ask again.');
+    if(p.x<b.x||p.y<b.y||p.x>=b.x+b.width||p.y>=b.y+b.height)return say('The mouse isn’t over the window in front. Point at the words, then ask again.');
+    const {blocked}=require('./core/screen-memory.cjs'),pw=require('./core/point-words.cjs'),{windowsOcr}=require('./core/screen-text.cjs');
+    if(blocked({app:window.app,title:window.title}))return say('That window looks private (a password manager, bank or private window), so I did not look at it. Nothing was captured.');
+    shot=await captureWindowFile(window);
+    const {results:[one]=[]}=await windowsOcr([shot.file],{words:true});if(!one?.ok)return say('Windows could not read that window.');
+    const sx=b.width/one.width,sy=b.height/one.height,hit=pw.wordsAt(one.lines,{x:(p.x-b.x)/sx,y:(p.y-b.y)/sy},intent.unit);
+    if(!hit)return say(`I don’t see any words under the mouse. Point at the ${intent.unit}, then ask again.`);
+    // The words Talby took are circled for a moment, so you can see it read the right ones. A missing mark never blocks the answer.
+    showNumbers(window,[{name:hit.text.slice(0,60),kind:'Text',bounds:{x:Math.round(b.x+hit.box.x*sx),y:Math.round(b.y+hit.box.y*sy),width:Math.max(1,Math.round(hit.box.width*sx)),height:Math.max(1,Math.round(hit.box.height*sy))}}],{highlight:true})
+      .then(()=>{const mark=numberOverlay;setTimeout(()=>{if(mark&&numberOverlay===mark)hideNumbers();},2500).unref?.();}).catch(()=>{});
+    if(intent.op==='copy'){await clip.writeText(hit.text);if(await clip.readText()!==hit.text)return say('The text could not be copied. Try again.');
+      return say(`Copied the ${intent.unit}: “${hit.text.length>160?hit.text.slice(0,159)+'…':hit.text}”`);}
+    return pw.requestFor(intent.op,intent.unit,hit.text,intent.to);
+  }catch(error){return say('I could not read the words under the mouse: '+String(error.message||error).slice(0,120));}
+  finally{try{await shot?.cleanup();}catch{}}
 }
 async function documentRequest(intent,scope){
   if(!scope||!folderAccess)return {type:'clarify',message:'Wait for a verified profile before using connected folders.',clarification:{kind:'command'}};
@@ -3373,6 +3400,16 @@ app.whenReady().then(async()=>{
               {const until=Date.now()+8000;while(numberOverlay&&Date.now()<until)await new Promise(r=>setTimeout(r,200));}
               const why=await say('Click 3');
               assert('When the numbered window goes away, “Click 3” clicks nothing and says why (CAT-A312) · '+shownText.slice(0,40)+' · '+why.slice(0,110),had&&!numberOverlay&&/I let go of the numbers because .+ Say “show numbers” to see them again/.test(why));
+              // Point at words (CAT-A370): a paragraph on the screen, the mouse on one word of it.
+              {const page=path.join(app.getPath('temp'),'talby-point-check.txt');fs.writeFileSync(page,'Heading\r\n\r\nThe umbrella is red. It stands by the door.\r\nNobody uses it in summer.\r\n\r\nAnother part.');
+                require('node:child_process').spawn('notepad.exe',[page],{detached:true,stdio:'ignore'}).unref();await new Promise(r=>setTimeout(r,2500));await say('Switch to Notepad');await new Promise(r=>setTimeout(r,600));
+                const w=await desktopBridge.foregroundWindow({}),shot=await captureWindowFile(w),{results:[one]=[]}=await require('./core/screen-text.cjs').windowsOcr([shot.file],{words:true});await shot.cleanup();
+                const word=(one?.lines||[]).flatMap(l=>l.words).find(x=>/umbrella/i.test(x.text));let line='no word found';
+                if(word){const x=Math.round(w.bounds.x+(word.x+word.width/2)*w.bounds.width/one.width),y=Math.round(w.bounds.y+(word.y+word.height/2)*w.bounds.height/one.height);
+                  require('node:child_process').execFileSync('powershell.exe',['-NoProfile','-Command',`Add-Type -AssemblyName System.Windows.Forms;[System.Windows.Forms.Cursor]::Position=New-Object System.Drawing.Point(${x},${y})`],{windowsHide:true,timeout:20000});
+                  const t0=Date.now();await say('Copy this word');const ms=Date.now()-t0,one1=await clip.readText();await say('Copy this sentence');const two=await clip.readText();await say('Copy this paragraph');const three=await clip.readText();line=ms+' ms · '+[one1,two,three].join(' | ');}
+                assert('“Copy this word / sentence / paragraph” takes the words under the mouse (CAT-A370) · '+line,/ms · umbrella \| The umbrella is red\. \| The umbrella is red\. It stands by the door\. Nobody uses it in summer\.$/i.test(line));
+                try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}fs.rmSync(page,{force:true});}
               // Scroll until (CAT-A328): a long page in Notepad with the words far below the first screen.
               {const page=path.join(app.getPath('temp'),'talby-scroll-check.txt');fs.writeFileSync(page,Array.from({length:240},(_,i)=>i===130?'Pricing starts here':'Line of plain words number '+(i+1)).join('\r\n'));
                 require('node:child_process').spawn('notepad.exe',[page],{detached:true,stdio:'ignore'}).unref();await new Promise(r=>setTimeout(r,2500));await say('Switch to Notepad');await new Promise(r=>setTimeout(r,600));
