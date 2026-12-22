@@ -19,7 +19,7 @@ const KNOWN=Object.freeze({
   'settings':['systemsettings'],'task manager':['taskmgr'],'acrobat':['acrobat','acrord32'],'adobe reader':['acrord32','acrobat'],
 });
 // Display names where capitalising the process name reads wrong.
-const LABELS=Object.freeze({code:'VS Code',devenv:'Visual Studio','ms-teams':'Teams',teams:'Teams',olk:'Outlook',outlook:'Outlook',whatsapp:'WhatsApp','whatsapp.root':'WhatsApp',vlc:'VLC',onenote:'OneNote',windowsterminal:'Terminal',systemsettings:'Settings',taskmgr:'Task Manager',acrord32:'Adobe Reader',acrobat:'Adobe Acrobat',explorer:'File Explorer'});
+const LABELS=Object.freeze({code:'VS Code',devenv:'Visual Studio','ms-teams':'Teams',teams:'Teams',olk:'Outlook',outlook:'Outlook',whatsapp:'WhatsApp','whatsapp.root':'WhatsApp',vlc:'VLC',onenote:'OneNote',windowsterminal:'Terminal',systemsettings:'Settings',taskmgr:'Task Manager',acrord32:'Adobe Reader',acrobat:'Adobe Acrobat',explorer:'File Explorer',powershell:'PowerShell',cmd:'Command Prompt'});
 const titleCase=v=>String(v).replace(/(^|\s)\p{L}/gu,c=>c.toLocaleUpperCase());
 function processesFor(name){
   const n=fold(name).replace(/^(?:the|my|το|τον|την|τη)\s+/,'').replace(/\s+(?:app|application|window|εφαρμογη|παραθυρο)$/,'');
