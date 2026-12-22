@@ -11,7 +11,7 @@ const LONG_MS=4000,GAP_MS=20000,RARE_MS=180000,RARE_COUNT=5;
 const WORDS=Object.freeze({
   verified:['Done.','All set.','Okay, done.'],
   handoff:['Okay.','Sure.','Alright.'],
-  long:['All done.','Okay, that’s finished.','That’s done.'],
+  long:['All done.','Finished.','That’s done.'],
 });
 // The result is somewhere the person isn't looking.
 const UNSEEN=new Set(['timer','timer-control','timer-cancel','note','task','recurring','schedule','snippet','teach','dictionary','files','clipboard','export','screenshot','system','report','folder-create','folder-report','folder-brief','browser-download','undo']);
