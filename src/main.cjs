@@ -1752,7 +1752,7 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       if(!active.length)return {message:'There’s no active timer or alarm right now.',kind:'timer',evidence:{state:'unchanged',method:'local-state'}};
       const candidates=op==='pause'?active.filter(t=>!t.paused):op==='resume'?active.filter(t=>t.paused):active;
       if(!candidates.length)return {message:active.length===1?(op==='pause'?'Your timer is already paused.':'Your timer is already running.'):(op==='pause'?'All your timers are already paused.':'None of your timers is paused.'),kind:'timer',evidence:{state:'unchanged',method:'local-state'}};
-      if(candidates.length>1)return {message:'There are '+candidates.length+' timers that could mean. Use the buttons in Timers & Actions to choose one.',kind:'clarify'};
+      if(candidates.length>1)return {message:'There are '+candidates.length+' timers that could mean. Use the buttons in Timers & Actions to choose one.',kind:'clarify',evidence:{state:'unchanged',method:'local-state'}};
       const chosen=candidates[0],before=remaining(chosen);
       saveTimers(controlTimer(db.timers.map(timer=>({...timer})),{id:chosen.id,action:op,...(op==='extend'?{minutes:intent.minutes}:{})}));broadcast();
       const saved=db.timers.find(t=>t.id===chosen.id),left=saved?remaining(saved):0;
