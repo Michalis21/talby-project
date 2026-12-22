@@ -62,6 +62,9 @@ test('an idle voice gives its memory back and returns by itself',async()=>{
 test('people can ask for it, and for the Windows voice back, in their own words',()=>{
   for(const t of ['Use a natural voice','Can you sound more human?','sound less robotic','Speak more naturally','use a better voice please','Get a more natural voice','talk like a real person'])assert.deepEqual(parseSpeechCommand(t),{type:'speak',op:'voice',natural:true},t);
   for(const t of ['Use the Windows voice','go back to the old voice','switch back to your normal voice'])assert.deepEqual(parseSpeechCommand(t),{type:'speak',op:'voice',system:true},t);
+  // The whole path the app takes, not only the parser: the registry once refused these as unknown fields.
+  const {validateAction,actionReview}=require('../src/core/action-registry.cjs'),{interpretRequest}=require('../src/core/request-routing.cjs');
+  for(const t of ['Use a natural voice.','Use the Windows voice.','Use a male voice','Use a different voice']){const action=interpretRequest(t);assert.deepEqual(validateAction(action),action,t);assert.ok(actionReview(action),t);}
   assert.deepEqual(parseSpeechCommand('use the Coral voice'),{type:'speak',op:'voice',name:'coral'});
   for(const t of ['open voice recorder','talk like a pirate','what is a natural voice'])assert.notEqual(parseSpeechCommand(t)?.natural,true,t);
 });
