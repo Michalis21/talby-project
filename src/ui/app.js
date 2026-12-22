@@ -1155,10 +1155,12 @@ const SCREEN_SKILLS=[
   {title:'Preview before running',example:'Rehearse opening Notepad and typing hello',permission:'Shows each step and what it touches; nothing runs until you say Go ahead.'},
   {title:'Private mode',example:'Go private',permission:'Stops screen memory and watching until you say Leave private mode.'}
 ];
-function explore(){openModal('Commands',`<p class="dialog-copy">${shortcutKeys()?`Press ${escapeHTML(shortcutKeys())} or say`:'Say'} “Hey Talby”, then your request. These are the actions Talby supports in this build.</p>${(state.moments?.says||[]).length?`<h3 class="dialog-subhead">Your usual</h3><ul class="dialog-list">${state.moments.says.map(x=>`<li><strong>“${escapeHTML(x.say)}”</strong><br><span class="dialog-copy">${escapeHTML(x.result)}</span></li>`).join('')}</ul><h3 class="dialog-subhead">Everything Talby can do</h3>`:''}<input id="explore-filter" class="explore-filter" type="search" placeholder="Search what Talby can do" aria-label="Search commands" autocomplete="off"><ul class="dialog-list explore-list" id="explore-list">${[...(state.capabilities||[]),...SCREEN_SKILLS].map(c=>`<li data-q="${escapeHTML((c.title+' '+c.example).toLowerCase())}"><button type="button" class="explore-item" data-say="${escapeHTML(c.example)}"><strong>${escapeHTML(c.title)}</strong><span class="explore-say">“${escapeHTML(c.example)}”</span><span class="dialog-copy">${escapeHTML(c.permission)}</span><span class="explore-go" aria-hidden="true">Try ↵</span></button></li>`).join('')}</ul><p class="dialog-copy">On-device AI answers short questions without sign-in. Browser searches open results; they do not read them. Arbitrary desktop control and synchronized calendars are not connected.</p><div class="dialog-actions"><button class="primary-button" id="explore-try">Try a command</button></div>`);$('explore-try').onclick=()=>{closeModal();$('command').focus();};
-  const exFilter=$('explore-filter');exFilter.oninput=()=>{const q=exFilter.value.trim().toLowerCase();for(const li of document.querySelectorAll('#explore-list li'))li.hidden=!!q&&!li.dataset.q.includes(q);const vis=[...document.querySelectorAll('#explore-list li')].filter(li=>!li.hidden);for(const li of document.querySelectorAll('#explore-list li'))li.classList.toggle('explore-first',li===vis[0]);};exFilter.oninput();
-  exFilter.onkeydown=e=>{if(e.key==='Enter'){const first=document.querySelector('#explore-list li:not([hidden]) .explore-item');if(first){e.preventDefault();first.click();}}};exFilter.focus({preventScroll:true});
-  for(const b of document.querySelectorAll('.explore-item'))b.onclick=()=>{closeModal();stageCommand(b.dataset.say);};}
+function explore(){
+  const keys=shortcutKeys();
+  window.TalbyCommands.open({title:'Commands',intro:`${keys?`Press ${keys} or say`:'Say'} “Hey Talby”, then any of these in your own words.`,
+    rows:window.TalbyCommands.sort(state.capabilities||[],SCREEN_SKILLS),usual:state.moments?.says||[],openModal,escapeHTML,rank:window.TalbyFinder.rank,
+    run:text=>{closeModal();stageCommand(text);}});
+}
 const chatTitle=chat=>chat.title?.trim()||'Untitled conversation';
 const searchKey=text=>text.normalize('NFD').replace(/\p{M}/gu,'').trim().replace(/\s+/g,' ').toLowerCase();
 async function navigateChat(id,origin){
