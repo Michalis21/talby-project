@@ -1785,7 +1785,7 @@ const speechEngine={
 };
 // A conversation, not a walkie-talkie: once Talby has said its answer, it listens for the next words the same way it does
 // after a silent answer. The short pause lets the room go quiet first. A new request or “stop” in between ends the session.
-const OFTEN_SAID=['Done.','Okay.','All set.','Sure.','Alright.','Okay, done.','Cancelled.','Stopped.'];
+const OFTEN_SAID=[...Object.values(require('./core/spoken-ack.cjs').WORDS).flat(),'Cancelled.','Stopped.'];
 let openFollowup=()=>{};
 async function followSpoken(result,sessionToken){
   if(!result?.messageId||!db.settings.followUpEnabled)return;

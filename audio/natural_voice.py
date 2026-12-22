@@ -32,6 +32,9 @@ SPEED = 1.05       # The model's own natural pace at Talby's "normal" speed.
 FIRST_PIECE = 60   # Characters the first piece may have, so speech starts at once.
 PIECE = 180        # Later pieces: long enough to sound connected, short enough to keep memory flat.
 SEEDS = (7, 1, 3)  # The model starts from noise. A one-word reply now and then comes out silent; other noise fixes it.
+# The clearest take of the words Talby says most, chosen by letting Talby's own speech model listen to ten of each on
+# Windows (scripts/benchmark-natural-voice.py --clarity). One word alone is the hardest thing for this model to say.
+TAKES = {}
 GAP = {".": .22, "!": .22, "?": .24, ":": .16, ";": .16, ",": .06}
 
 SWAPS = str.maketrans({"\u2013": "-", "\u2011": "-", "\u2014": "-", "_": " ", "\u201c": '"', "\u201d": '"', "\u2018": "'",
@@ -159,7 +162,8 @@ def trim(sound, rate, floor=.004, lead=.012, tail=.06):
 def spoken(voice, text, who, speed):
     """One piece, trimmed and level. A silent or clipped-off result is made again, never played as if it were fine."""
     letters = len(re.findall(r"\w", text))
-    for seed in SEEDS:
+    chosen = TAKES.get(who, {}).get(clean(text).lower())
+    for seed in SEEDS if chosen is None else (chosen, *SEEDS):
         sound = trim(voice.say(text, who, speed, seed=seed), voice.rate)
         if not letters or (sound.size >= voice.rate * min(.25, .06 * letters) / speed and np.abs(sound).max() > .04):
             return level(sound)

@@ -3,7 +3,7 @@
 // it is complete, so the voice starts after the first sentence instead of after the last one. What is said early is
 // always the beginning of what would have been read anyway; if the finished answer turns out different, it starts over.
 const {speakableText,briefSpeech,sentencesOf,BRIEF_ENOUGH}=require('./speech-output.cjs');
-const ABBREVIATION=/(?:^|\s)(?:mr|mrs|ms|dr|prof|st|vs|etc|e\.g|i\.e|approx|no|fig|inc|ltd|jr|sr|dept|est|vol|p|pp|[a-z]|\d+)\.$/i;
+const ABBREVIATION=/(?:^|\s)(?:mr|mrs|ms|dr|prof|st|vs|etc|e\.g|i\.e|approx|[ap]\.m|[ap]\. m|u\.s|u\.k|no|fig|inc|ltd|jr|sr|dept|est|vol|p|pp|[a-z]|\d+)\.$/i;
 
 // The part of an unfinished answer whose sentences can no longer change, or '' when nothing is certain yet.
 function settled(raw){

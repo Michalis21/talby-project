@@ -120,3 +120,27 @@ def test_a_tampered_or_foreign_download_is_refused(tmp_path):
 def test_the_shipped_manifest_is_the_pinned_one():
     archive, files = install_voice.checked(install_voice.trusted_manifest(install_voice.MANIFEST, install_voice.MANIFEST_SHA256))
     assert {f["file"] for f in files} == set(nv.FILES) and archive["bytes"] == 84692981
+
+
+def test_the_chosen_take_of_a_common_word_is_tried_first(monkeypatch):
+    class Fake:
+        rate = 1000
+        seeds = []
+
+        def say(self, text, who, speed, seed):
+            self.seeds.append(seed)
+            return np.zeros(900, np.float32) if seed == 9 else np.full(900, .3, np.float32)
+
+    monkeypatch.setattr(nv, "TAKES", {2: {"that's done.": 5, "okay.": 9}})
+    voice = Fake()
+    nv.spoken(voice, "That\u2019s done.", 2, 1.0)
+    nv.spoken(voice, "That's done.", 3, 1.0)   # Another voice has its own takes.
+    nv.spoken(voice, "Okay.", 2, 1.0)          # A chosen take that fails is still made again.
+    assert voice.seeds == [5, nv.SEEDS[0], 9, nv.SEEDS[0]]
+
+
+def test_every_chosen_take_belongs_to_a_voice_and_is_written_as_the_model_reads_it():
+    for who, takes in nv.TAKES.items():
+        assert 0 <= who < 10
+        for text, seed in takes.items():
+            assert text == nv.clean(text).lower() and isinstance(seed, int)

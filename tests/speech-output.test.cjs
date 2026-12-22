@@ -94,3 +94,11 @@ test('a spoken reply to a spoken request is the short version, and "read it all"
   const b=briefSpeech(long);assert.equal(b.cut,true);assert.ok(b.text.length<360);assert.match(b.text,/^The Roman Empire was one of the largest empires in history\./);assert.match(b.text,/read it all/);
   for(const t of ['read it all','read the rest','keep reading','read more'])assert.deepEqual(parseSpeechCommand(t),{type:'speak',op:'read'},t);
 });
+test('titles and times are said as words, without a stop in the middle of a name (CAT-A366)',()=>{
+  const say=text=>speakableText(text);
+  assert.equal(say('I opened YouTube and searched for MrBeast.'),'I opened YouTube and searched for Mister Beast.');
+  assert.equal(say('Mr. Smith met Dr. Jones at 3 p.m. on Friday.'),'Mister Smith met Doctor Jones at 3 PM on Friday.');
+  assert.equal(say('It ends at 10 a.m. The next one is at 4 p.m.'),'It ends at 10 AM. The next one is at 4 PM.');
+  assert.equal(say('Room No. 5.'),'Room number 5.');
+  assert.equal(say('No. That is wrong. The Dr is in. Use MsBuild.'),'No. That is wrong. The Dr is in. Use MsBuild.');
+});

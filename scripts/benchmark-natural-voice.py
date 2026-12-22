@@ -21,12 +21,16 @@ VOICES = {"Coral": 2, "Marina": 1, "Finn": 7, "Reef": 6}
 REPLIES = ["Done.", "Timer set for ten minutes.", "18 percent of 240 is 43.2.", "I opened YouTube and searched for MrBeast.",
            "I found three windows open. The first is your browser, the second is your notes, and the third is the calendar.",
            "The meeting moved to Thursday at three in the afternoon because of the holiday, so I also moved your reminder."]
-SHORT = ["Done.", "Okay.", "Okay, fine.", "Stopped.", "Yes.", "No.", "Muted.", "Timer set.", "Paused.", "Got it.", "Sure.", "Undone.", "Cancelled.", "Opened Chrome.", "Hi."]
-NUMBERS = {"ten": "10", "three": "3", "first": "1st", "second": "2nd", "third": "3rd"}
+# What Talby says most often: every word of src/core/spoken-ack.cjs and the shortest answers.
+SHORT = ["Done.", "Okay.", "Okay, fine.", "Okay, done.", "All set.", "All done.", "Finished.", "That's done.", "Alright.", "Sure.", "Got it.", "Stopped.",
+         "Cancelled.", "Undone.", "Paused.", "Muted.", "Yes.", "No.", "Hi.", "Timer set.", "Opened Chrome."]
+# Two spellings of the same words are not a mistake of the voice.
+NUMBERS = {"ten": "10", "three": "3", "nine": "9", "five": "5", "forty": "40", "eighty": "80", "first": "1st", "second": "2nd", "third": "3rd",
+           "canceled": "cancelled", "ok": "okay"}
 
 
 def words(text):
-    text = re.sub(r"(\d)\s*%", r"\1 percent", text.lower())
+    text = re.sub(r"(\d)\s*%", r"\1 percent", text.lower()).replace("one hundred", "100")
     return [NUMBERS.get(w, w) for w in re.findall(r"[a-z0-9.']*[a-z0-9]", text)]
 
 
@@ -45,11 +49,14 @@ def transcriber(path):
     from faster_whisper import WhisperModel
     model = WhisperModel(path, device="cpu", compute_type="int8")
 
-    def heard(audio, rate):
+    def heard(audio, rate, hiss=0):
         smooth = np.convolve(audio, np.ones(3, np.float32) / 3, "same")
         quiet = np.zeros(8000, np.float32)
         at16 = np.interp(np.arange(0, len(audio) - 1, rate / 16000), np.arange(len(audio)), smooth).astype(np.float32)
-        segments, _ = model.transcribe(np.concatenate([quiet, at16, quiet]), language="en", beam_size=5)
+        sound = np.concatenate([quiet, at16, quiet])
+        if hiss:
+            sound = sound + np.random.default_rng(hiss).normal(0, .006, len(sound)).astype(np.float32)
+        segments, _ = model.transcribe(sound, language="en", beam_size=5)
         return " ".join(s.text.strip() for s in segments)
     return heard
 
@@ -61,22 +68,30 @@ TALK = ["I moved the meeting to Thursday.", "Your reminder is set for nine tomor
 
 
 def sweep(speak, name, heard, takes):
-    """How clearly one voice says single words and ordinary sentences. speak(text, take) returns (sound, rate)."""
-    table, right = {}, 0
+    """How clearly one voice says single words and ordinary sentences. speak(text, take) returns (sound, rate).
+
+    A single word is listened to three times: clean, and in two quiet rooms' worth of hiss. The take that is understood
+    most often is the one to ship (TAKES in audio/natural_voice.py); the shorter list number wins a tie.
+    """
+    first = best = sentences = 0
+    chosen = {}
     for text in SHORT + TALK:
+        rows = []
         for take in takes if text in SHORT else takes[:1]:
             sound, rate = speak(text, take)
-            got = heard(sound, rate) if len(sound) else ""
-            good = not missed(words(text), words(got))
-            if text in TALK:
-                right += good
-            table.setdefault(text, []).append([take, good, got])
-    for text, rows in table.items():
-        print(f"{name} | {text} | clear: {[r[0] for r in rows if r[1]]} | not: {[(r[0], r[2]) for r in rows if not r[1]]}", flush=True)
-    first = sum(rows[0][1] for text, rows in table.items() if text in SHORT)
-    any_take = sum(any(r[1] for r in rows) for text, rows in table.items() if text in SHORT)
-    print(f"{name} SUMMARY: sentences {right} of {len(TALK)}; single words {first} of {len(SHORT)} at first, {any_take} of {len(SHORT)} with the best take", flush=True)
-    return table
+            listens = [heard(sound, rate, hiss) if len(sound) else "" for hiss in ((0, 1, 2) if text in SHORT else (0,))]
+            rows.append((sum(not missed(words(text), words(got)) for got in listens), take, listens))
+        top = max(rows, key=lambda r: r[0])
+        if text in TALK:
+            sentences += top[0]
+        else:
+            first += rows[0][0] == 3
+            best += top[0] == 3
+            chosen[text] = [top[1], top[0]]
+        print(f"{name} | {text} | " + ", ".join(f"{take}: {n}" + ("" if n == len(got) else f" {got}") for n, take, got in rows), flush=True)
+    print(f"{name} SUMMARY: sentences {sentences} of {len(TALK)}; single words {first} of {len(SHORT)} at first, {best} of {len(SHORT)} with the best take", flush=True)
+    print(f"{name} TAKES " + json.dumps(chosen), flush=True)
+    return chosen
 
 
 def speaker(which, folder):
@@ -106,11 +121,10 @@ def speaker(which, folder):
             return nv.level(nv.trim(np.array(made.samples, np.float32), made.sample_rate)), made.sample_rate
         return kokoro, [0]
     voice = nv.NaturalVoice(folder)
-    takes = [f"{steps}/{seed}" for steps in (5, 12) for seed in (7, 1, 2, 3, 4, 5)]
+    takes = [7, 1, 3, 2, 4, 5, 6, 8, 9, 10]
 
     def natural(text, take):
-        steps, seed = map(int, take.split("/"))
-        return nv.level(nv.trim(voice.say(text, int(which), steps=steps, seed=seed), voice.rate)), voice.rate
+        return nv.level(nv.trim(voice.say(text, int(which), seed=take), voice.rate)), voice.rate
     return natural, takes
 
 

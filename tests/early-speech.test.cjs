@@ -64,3 +64,7 @@ test('a certain reply is prepared word for word as Talby will say it, and nothin
   const main=require('node:fs').readFileSync(require('node:path').join(__dirname,'..','src','main.cjs'),'utf8');
   assert.ok(main.includes("'Timer'} set for ${humanDuration(intent.seconds)}."));assert.ok(main.includes('`Opened ${appNames[intent.target]}. Windows confirmed its window.`'));
 });
+test('a time such as 3 p.m. does not end a sentence that is still being written (CAT-A366)',()=>{
+  assert.equal(settled('The meeting is at 3 p.m. tomorrow'),'');
+  assert.equal(settled('The meeting is at 3 p.m. tomorrow. Bring'),'The meeting is at 3 p.m. tomorrow.');
+});
