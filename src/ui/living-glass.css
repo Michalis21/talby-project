@@ -195,7 +195,7 @@ html[data-motion=reduce] body :is(button,select,.chrome-access-track),html[data-
     & .access-badge, & .access-overview {background:#233e37}
   }
   html:root body.nocturne-app.calm :is(#action-panel,#plan-review) {
-    & :is(#action-step-count,.action-method,.action-step-description small,.action-step-execution,.action-step-columns span) {color:var(--softInk)}
+    & :is(#action-step-count,.action-step-line,.action-step-description small) {color:var(--softInk)}
     & .action-undo {color:var(--lg-active)}
   }
 }
@@ -330,7 +330,8 @@ html:root body.nocturne-app #modal .settings-map[data-optics] button[aria-curren
   text-decoration:underline;text-decoration-color:color-mix(in srgb,currentColor 32%,transparent);text-underline-offset:3px
 }
 #modal .usage-bars .model-detail{grid-column:1/-1;color:inherit;line-height:1.55;overflow-wrap:anywhere}
-#modal .usage-bars button.usage-model:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+#modal .usage-bars button.usage-model{border-radius:6px}
+#modal .usage-bars button.usage-model:focus-visible{outline:2px solid var(--lg-active);outline-offset:3px}
 @media(prefers-reduced-motion:no-preference) and (forced-colors:none){
   html:not([data-motion=reduce]) #modal .usage-bar i{transform-origin:left;animation:talby-measure .46s cubic-bezier(.2,.8,.25,1)}
   html:not([data-motion=reduce]) #modal .model-detail:not([hidden]){animation:talby-detail .22s ease-out}

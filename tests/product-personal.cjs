@@ -73,14 +73,20 @@ async function run(){
    await shot('prefs');
    assert.ok(await page.evaluate(()=>window.tasks.every(ms=>ms<1000)));
    assert.equal(await page.locator('.personal-tabs .section-glass').count(),reducedMotion==='reduce'?0:1);
-   const save=await page.locator('#personal-preferences button[type=submit]').boundingBox();
-   const modal=await page.locator('#modal').boundingBox();
-   assert.ok(save.y+save.height<=modal.y+modal.height);
    assert.match(await page.textContent('.preference-example blockquote'),/8:20/);
    await page.selectOption('#personal-length','detailed');
    assert.match(await page.textContent('.preference-example blockquote'),/8:45/);
-   await page.click('#personal-preferences button[type=submit]');
-   await page.waitForFunction(()=>document.querySelector('#personal-status').textContent.includes('saved'));
+   await page.waitForFunction(()=>document.querySelector('#personal-status').textContent==='Saved.');
+   // Two quick choices are both kept, in order; one that can't be saved goes back to what is kept (CAT-A430).
+   await page.evaluate(()=>{window.kept=[];const real=window.talby.memory;window.realMemory=real;window.talby.memory=async request=>{window.kept.push(request.value);await new Promise(r=>setTimeout(r,60));return real(request);};});
+   await page.selectOption('#personal-length','concise');await page.selectOption('#personal-length','balanced');
+   await page.waitForFunction(()=>window.kept.length===2);await page.waitForTimeout(120);
+   assert.deepEqual(await page.evaluate(()=>window.kept),['concise','balanced']);
+   await page.evaluate(()=>{window.talby.memory=async()=>{throw Error('The disk is full.');};});
+   await page.selectOption('#personal-length','detailed');
+   await page.waitForFunction(()=>document.querySelector('#personal-length').value==='balanced');
+   assert.match(await page.innerText('#modal'),/That wasn’t saved\. The disk is full\./);
+   await page.evaluate(()=>{window.talby.memory=window.realMemory;});
    await page.locator('#personal-tab-preferences').focus();
    await page.keyboard.press('End');
    assert.equal(await page.evaluate(()=>document.activeElement.id),'personal-tab-learning');

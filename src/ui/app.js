@@ -1067,7 +1067,7 @@ function account(){
   const error='<p id="account-error" class="inline-error" role="alert"></p>';
   const routePanel=routeModePanel(a);
   if(!a.configured){
-    openModal('Talby Local',`<p class="dialog-copy">Use voice, timers and quick actions on this computer without creating an account.</p>${routePanel}${localPanel}<p class="dialog-copy">Premium cloud AI will be available after release verification.</p>${error}`);
+    openModal('Talby Local',`<p class="dialog-copy">Use voice, timers and quick actions on this computer without creating an account.</p>${routePanel}${localPanel}<p class="dialog-copy">Premium cloud AI isn’t available yet.</p>${error}`);
   }else{
     const summary=a.signedIn?`<div class="account-summary"><span>${escapeHTML(a.email||'Your Talby account')}</span><b>${escapeHTML(u?.name||'Talby Free')}</b></div>`:'';
     const freeCloud=free?.cloudAvailable?`<li>Up to ${count(free.dailyRequests)} sponsored cloud requests per day, while shared capacity lasts</li>`:'';
