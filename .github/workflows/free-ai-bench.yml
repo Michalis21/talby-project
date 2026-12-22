@@ -1,23 +1,27 @@
 name: Free AI benchmark
-# Real free models, made-up screens, no key. A change here probes the limits; the full benchmark is run by hand.
+# Made-up screens only. Run by hand against any OpenAI-style endpoint; a key, if one is needed, is the BENCH_KEY secret.
 on:
   workflow_dispatch:
-  pull_request:
-    paths: ['scripts/free-ai-bench.cjs', 'scripts/free-ai-probe.cjs', '.github/workflows/free-ai-bench.yml']
+    inputs:
+      url: { description: 'Endpoint, ending in /v1', required: true }
+      models: { description: 'Model names, comma separated', required: true }
+      gap: { description: 'Milliseconds between requests to one model', default: '3000' }
 permissions:
   contents: read
 jobs:
   bench:
-    name: Ask the free models
+    name: Ask the models
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: node scripts/free-ai-probe.cjs
-      - run: node scripts/free-ai-bench.cjs --out bench.json
-        if: github.event_name == 'workflow_dispatch'
+      - run: node scripts/free-ai-bench.cjs --models "$MODELS" --gap "$GAP" --pictures --out bench.json
+        env:
+          BENCH_URL: ${{ inputs.url }}
+          BENCH_KEY: ${{ secrets.BENCH_KEY }}
+          MODELS: ${{ inputs.models }}
+          GAP: ${{ inputs.gap }}
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'workflow_dispatch'
         with: { name: free-ai-bench, path: bench.json }

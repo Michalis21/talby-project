@@ -2,15 +2,13 @@
 // How well do free AI models plan cloud actions? Runs Talby's real loop (runCloudAction) against small pretend apps and asks
 // real models. Success is read from what happened in the pretend app, never from what the model says about itself.
 // Also asks the picture-reading models to point at a drawn shape, the first measure for controls that have no name.
-// Only made-up screens are sent. No key: OVHcloud's public endpoint allows 2 requests a minute per model and address.
-//   node scripts/free-ai-bench.cjs [--models a,b] [--out report.json]
+// Only made-up screens are sent. Any OpenAI-style endpoint works:
+//   BENCH_URL=http://127.0.0.1:8080/v1 [BENCH_KEY=…] node scripts/free-ai-bench.cjs --models a,b [--pictures] [--gap 0] [--out report.json]
+// (OVHcloud's keyless endpoint was tried on 22 Dec 2026: 1,000 characters at most, and one request a year for most models.)
 const fs=require('node:fs'),zlib=require('node:zlib');
 const {runCloudAction}=require('../src/core/cloud-actions.cjs');
 
-const BASE='https://oai.endpoints.kepler.ai.cloud.ovh.net/v1';
-const PLANNERS=['gpt-oss-120b','gpt-oss-20b','Qwen3.5-397B-A17B','Qwen3.8-27B','qwen3.6-35b-a3b','Qwen3.5-9B','gemma-4-26b-a4b','DeepSeek-V4.1-Flash-1017','Mistral-Small-3.2-24B-Instruct-2506','Meta-Llama-3_3-70B-Instruct','nemotron3-omni-30b','qwen3-vl-30b-a3b'];
-const SEERS=['Qwen3.5-397B-A17B','Qwen3.8-27B','Qwen3.5-9B','DeepSeek-V4.1-Flash-1017','Mistral-Small-3.2-24B-Instruct-2506','nemotron3-omni-30b','qwen3-vl-30b-a3b'];
-const GAP_MS=31000;
+const BASE=process.env.BENCH_URL||'',KEY=process.env.BENCH_KEY||'';
 
 // ---- Pretend apps: screens, and what each press or key leads to. ----
 const S=(controls,texts='')=>({controls,texts});
@@ -44,14 +42,15 @@ function desk(task){
 // ---- The endpoint. One queue per model, so the anonymous limit is kept. ----
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const next=new Map();
+let gap=0;
 async function chat(model,body){
   for(let attempt=0;attempt<4;attempt++){
     const wait=(next.get(model)||0)-Date.now();if(wait>0)await sleep(wait);
-    next.set(model,Date.now()+GAP_MS);
+    next.set(model,Date.now()+gap);
     const started=Date.now();
-    let response;try{response=await fetch(BASE+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model,max_tokens:3000,temperature:.1,...body}),signal:AbortSignal.timeout(90000)});}
+    let response;try{response=await fetch(BASE+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',...(KEY?{Authorization:'Bearer '+KEY}:{})},body:JSON.stringify({model,max_tokens:3000,temperature:.1,...body}),signal:AbortSignal.timeout(90000)});}
     catch(error){return {error:error.name==='TimeoutError'?'timeout':'network',ms:Date.now()-started};}
-    if(response.status===429){await response.text();next.set(model,Date.now()+GAP_MS*(attempt+1));continue;}
+    if(response.status===429){await response.text();next.set(model,Date.now()+Math.max(gap,5000)*(attempt+1));continue;}
     if(!response.ok)return {error:`http ${response.status}: ${(await response.text()).slice(0,200)}`,ms:Date.now()-started};
     const data=await response.json().catch(()=>null);
     return {content:data?.choices?.[0]?.message?.content||'',usage:data?.usage,ms:Date.now()-started};
@@ -123,12 +122,13 @@ function table(report){
 }
 async function main(){
   const args=process.argv.slice(2),value=name=>{const i=args.indexOf(name);return i<0?null:args[i+1];};
-  const only=value('--models')?.split(','),pick=list=>only?list.filter(m=>only.includes(m)):list;
+  const models=value('--models')?.split(',')||[];gap=Number(value('--gap')||0);
+  if(!BASE||!models.length)throw new Error('Set BENCH_URL and --models.');
   const report={when:new Date().toISOString(),planning:{},pointing:{}},list=scenes();
-  // Every model has its own limit, so models run side by side. Pointing comes after planning for the same reason.
-  await Promise.all([...new Set([...pick(PLANNERS),...pick(SEERS)])].map(async model=>{
-    if(PLANNERS.includes(model))report.planning[model]=await plan(model);
-    if(SEERS.includes(model))report.pointing[model]=await see(model,list);
+  // Models run side by side; each one's pictures come after its planning.
+  await Promise.all(models.map(async model=>{
+    report.planning[model]=await plan(model);
+    if(args.includes('--pictures'))report.pointing[model]=await see(model,list);
   }));
   const text=table(report);console.log('\n'+text);
   if(value('--out'))fs.writeFileSync(value('--out'),JSON.stringify(report,null,1));
