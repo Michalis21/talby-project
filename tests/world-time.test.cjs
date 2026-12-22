@@ -61,5 +61,5 @@ test('Talby never sounds as if it is calling someone',()=>{
   assert.equal(phoneCall('call mum').result,'I can’t ring mum myself. Say “Open WhatsApp” and you can call from there.');
   assert.equal(phoneCall('video call george on teams').result,'I can’t ring George myself. Say “Open Teams” and you can call from there.');
   assert.match(interpretRequest('Ring the dentist').result,/^I can’t ring the dentist myself/);
-  for(const t of ['call me Mike','call it a day','call off the search','call of duty','call center near me','ring light','phone settings','call me back','get the police report','circle the save button','remind me to call mum at 5'])assert.equal(phoneCall(t),null,t);
+  for(const t of ['call Tolby Iggy','call yourself Max','call me Mike','call it a day','call off the search','call of duty','call center near me','ring light','phone settings','call me back','get the police report','circle the save button','remind me to call mum at 5'])assert.equal(phoneCall(t),null,t);
 });
