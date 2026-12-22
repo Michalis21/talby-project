@@ -8,6 +8,8 @@
 const crypto=require('node:crypto');
 const {nextOccurrence,describeRule,parseClock}=require('./productivity.cjs');
 
+const topics=require('./tolby-topics.cjs');
+
 const LIMITS=Object.freeze({schedules:30,watches:20,text:300});
 const FOLDERS=Object.freeze(['downloads','desktop','documents','pictures','screenshots']);
 const FOLDER_NAME={downloads:'Downloads',desktop:'Desktop',documents:'Documents',pictures:'Pictures',screenshots:'Screenshots'};
@@ -49,7 +51,7 @@ function parseSchedule(text,parse){
     if(!/^https?:$/.test(url.protocol)||url.username||url.password)return {type:'clarify',message:'Talby can only watch ordinary http or https pages.',clarification:{kind:'command'}};
     return {type:'schedule',op:'watch',url:url.href,interval:/hour/i.test(m[2]||'')?'hourly':'daily'};
   }
-  if(/^(?:monitor|watch|track) (?:this|the|a) (?:topic|subject|news)/.test(s))return {type:'clarify',message:'Talby can watch one web page for changes. Say “Watch https://… and tell me when it changes”. Watching a whole topic across the web isn’t supported yet.',clarification:{kind:'command'}};
+  if(/^(?:monitor|watch|track) (?:this|the|a) (?:topic|subject|news)/.test(s))return {type:'clarify',message:'Talby can watch one web page for changes. Say “Watch https://… and tell me when it changes”. To follow a topic, say “Follow news about SpaceX”.',clarification:{kind:'command'}};
   const en=/^(every (?:day|weekday|morning|evening|week|(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday))|each (?:day|morning|week|(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday))|daily|weekly|on (?:sundays|mondays|tuesdays|wednesdays|thursdays|fridays|saturdays))(?: at ([0-9]{1,2}(?:[:.][0-9]{2})?(?: ?[ap]m)?))?[,:]? (.{3,300})$/.exec(s);
   const el=/^(καθε (?:μερα|πρωι|βραδυ|εβδομαδα|(?:κυριακη|δευτερα|τριτη|τεταρτη|πεμπτη|παρασκευη|σαββατο))|καθημερινα)(?: (?:στις|τις) ([0-9]{1,2}(?:[:.][0-9]{2})?))?[,:]? (.{3,300})$/.exec(s);
   const hit=en||el;if(!hit)return null;
@@ -70,22 +72,32 @@ function validateScheduleStep(step){
     const w=step.when,isMention=w&&w.op==='mentions'&&typeof w.text==='string'&&w.text.trim().length>=2&&w.text.length<=60&&!/[\x00-\x1f]/.test(w.text)&&Object.keys(w).length===2;
     if(w!==undefined&&!isMention&&!(w&&['below','above'].includes(w.op)&&Number.isFinite(w.value)&&w.value>0&&w.value<=1e9&&Object.keys(w).length===2))throw new Error('Invalid watch condition.');
     return {type:'schedule',op:'watch',url:u.href,interval:step.interval,...(w?{when:isMention?{op:'mentions',text:w.text.trim()}:{op:w.op,value:w.value}}:{})};}
+  if(step.op==='watch-topic'&&keys.every(k=>['op','topic','interval'].includes(k))&&topics.validTopic(step.topic)&&['hourly','daily'].includes(step.interval))return {type:'schedule',op:'watch-topic',topic:step.topic.trim(),interval:step.interval};
   if(step.op==='watch-folder'&&keys.length===2&&FOLDERS.includes(step.folder))return {type:'schedule',op:'watch-folder',folder:step.folder};
   if(step.op==='add'&&keys.every(k=>['op','text','rule'].includes(k))&&typeof step.text==='string'&&step.text.trim()&&step.text.length<=LIMITS.text&&step.rule&&/^\d{2}:\d{2}$/.test(step.rule.time||'')&&['daily','weekdays','weekly'].includes(step.rule.freq)&&(step.rule.freq!=='weekly'||Number.isInteger(step.rule.weekday)&&step.rule.weekday>=0&&step.rule.weekday<=6))
     return {type:'schedule',op:'add',text:step.text.trim(),rule:{freq:step.rule.freq,time:step.rule.time,...(step.rule.freq==='weekly'?{weekday:step.rule.weekday}:{})}};
   throw new Error('Invalid scheduled request.');
 }
-function cleanSchedules(list){return (Array.isArray(list)?list:[]).filter(x=>{try{if(!x||typeof x.id!=='string'||!Number.isFinite(x.next))return false;return x.kind==='folder'?FOLDERS.includes(x.folder):x.kind==='watch'?!!validateScheduleStep({type:'schedule',op:'watch',url:x.url,interval:x.interval,...(x.when?{when:x.when}:{})}):!!validateScheduleStep({type:'schedule',op:'add',text:x.text,rule:x.rule});}catch{return false;}}).slice(-(LIMITS.schedules+LIMITS.watches));}
+function cleanSchedules(list){return (Array.isArray(list)?list:[]).filter(x=>{try{if(!x||typeof x.id!=='string'||!Number.isFinite(x.next))return false;return x.kind==='topic'?!!validateScheduleStep({type:'schedule',op:'watch-topic',topic:x.topic,interval:x.interval}):x.kind==='folder'?FOLDERS.includes(x.folder):x.kind==='watch'?!!validateScheduleStep({type:'schedule',op:'watch',url:x.url,interval:x.interval,...(x.when?{when:x.when}:{})}):!!validateScheduleStep({type:'schedule',op:'add',text:x.text,rule:x.rule});}catch{return false;}}).slice(-(LIMITS.schedules+LIMITS.watches+topics.LIMITS.topics));}
 const HOUR=3600000,DAY=24*HOUR;
 function runSchedule(action,{schedules,now=new Date()}){
   const a=validateScheduleStep(action);const list=cleanSchedules(schedules).map(x=>({...x}));
-  const label=x=>x.kind==='folder'?`watching your ${FOLDER_NAME[x.folder]} folder for new files`:x.kind==='watch'?`watching ${x.url}${x.when?(x.when.op==='mentions'?` for it to mention “${x.when.text}”`:` for a price ${x.when.op} ${formatAmount(x.when.value)}`):''} (${x.interval==='hourly'?'every hour':'once a day'})`:`“${x.text}” ${describeRule(x.rule)}`;
+  const label=x=>x.kind==='topic'?`following news on ${x.topic} (${x.interval==='hourly'?'every hour':'once a day'})`:x.kind==='folder'?`watching your ${FOLDER_NAME[x.folder]} folder for new files`:x.kind==='watch'?`watching ${x.url}${x.when?(x.when.op==='mentions'?` for it to mention “${x.when.text}”`:` for a price ${x.when.op} ${formatAmount(x.when.value)}`):''} (${x.interval==='hourly'?'every hour':'once a day'})`:`“${x.text}” ${describeRule(x.rule)}`;
   if(a.op==='list')return {schedules:list,message:list.length?'Scheduled:\n'+list.map((x,i)=>`${i+1}. ${label(x)}`).join('\n'):'Nothing is scheduled.',unchanged:true};
   if(a.op==='stop'){
-    const want=fold(a.match),hits=list.filter(x=>fold(x.kind==='folder'?x.folder:x.kind==='watch'?x.url:x.text).includes(want));
+    const want=fold(a.match),nameOf=x=>fold(x.kind==='topic'?x.topic:x.kind==='folder'?x.folder:x.kind==='watch'?x.url:x.text);
+    // A topic said by its exact name is that topic, even when a scheduled request mentions the same word.
+    const exact=list.filter(x=>x.kind==='topic'&&nameOf(x)===want),hits=exact.length===1?exact:list.filter(x=>nameOf(x).includes(want));
     if(!hits.length)throw Object.assign(new Error(`Nothing scheduled matches “${a.match}”. Say “Show my scheduled tasks”.`),{notStarted:true});
     if(hits.length>1)throw Object.assign(new Error(`More than one matches: ${hits.map(label).join('; ')}. Say more of it.`),{notStarted:true,code:'clarify'});
     return {schedules:list.filter(x=>x!==hits[0]),message:`Stopped ${label(hits[0])}.`};
+  }
+  if(a.op==='watch-topic'){
+    const problem=topics.topicProblem(a.topic);if(problem)throw Object.assign(new Error(problem),{notStarted:true,code:'personal'});
+    if(list.some(x=>x.kind==='topic'&&fold(x.topic)===fold(a.topic)))return {schedules:list,message:`Tolby is already following ${a.topic}. Say “Stop following ${a.topic}” to stop.`,unchanged:true};
+    if(list.filter(x=>x.kind==='topic').length>=topics.LIMITS.topics)throw Object.assign(new Error(`Tolby can follow ${topics.LIMITS.topics} topics. Say “Show my topics” and stop one first.`),{notStarted:true});
+    list.push({id:crypto.randomUUID(),kind:'topic',topic:a.topic,interval:a.interval,next:now.getTime(),createdAt:now.getTime()});
+    return {schedules:list,message:`Tolby is following ${a.topic}. It checks the headlines ${a.interval==='hourly'?'every hour':'once a day'} while Talby is running, and speaks up once when a new story is carried by more than one outlet. Only the topic is sent, to Google News.`};
   }
   if(a.op==='watch-folder'){
     if(list.some(x=>x.kind==='folder'&&x.folder===a.folder))return {schedules:list,message:`Talby is already watching your ${FOLDER_NAME[a.folder]} folder.`,unchanged:true};
@@ -102,13 +114,13 @@ function runSchedule(action,{schedules,now=new Date()}){
     if(a.when)return {schedules:list,message:`Talby will check the price on ${new URL(a.url).hostname} ${a.interval==='hourly'?'every hour':'once a day'} and tell you when it is ${a.when.op} ${formatAmount(a.when.value)}. It reads the first price on the page and tells you which one it found on the first check. Only that page is fetched, and only while Talby is running.`};
     return {schedules:list,message:`Talby will check ${a.url} ${a.interval==='hourly'?'every hour':'once a day'} and tell you when its text changes. Only that page is fetched, and only while Talby is running. Say “Stop watching ${new URL(a.url).hostname}” to stop.`};
   }
-  if(list.filter(x=>x.kind!=='watch').length>=LIMITS.schedules)throw Object.assign(new Error('You have 30 scheduled requests. Stop one first.'),{notStarted:true});
+  if(list.filter(x=>x.kind!=='watch'&&x.kind!=='topic').length>=LIMITS.schedules)throw Object.assign(new Error('You have 30 scheduled requests. Stop one first.'),{notStarted:true});
   const next=nextOccurrence(a.rule,now);const item={id:crypto.randomUUID(),kind:'request',text:a.text,rule:a.rule,next,createdAt:now.getTime()};list.push(item);
   return {schedules:list,message:`Scheduled: “${a.text}” ${describeRule(a.rule)}. The first run is ${new Date(next).toLocaleString('en-GB',{weekday:'long',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})}. Talby needs to be running, and it only runs requests that change nothing.`};
 }
 // Clock tick: returns due items and the list with their next times.
 function dueSchedules(schedules,now=new Date()){
-  const due=[];const list=cleanSchedules(schedules).map(x=>{if(x.next>now.getTime())return x;due.push(x);return {...x,next:x.kind==='folder'?now.getTime()+60000:x.kind==='watch'?now.getTime()+(x.interval==='hourly'?HOUR:DAY):nextOccurrence(x.rule,now)};});
+  const due=[];const list=cleanSchedules(schedules).map(x=>{if(x.next>now.getTime())return x;due.push(x);return {...x,next:x.kind==='folder'?now.getTime()+60000:x.kind==='watch'||x.kind==='topic'?now.getTime()+(x.interval==='hourly'?HOUR:DAY):nextOccurrence(x.rule,now)};});
   return {due,schedules:list};
 }
 // Page text for change detection: scripts, styles and tags removed, spaces collapsed.

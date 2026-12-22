@@ -602,6 +602,7 @@ html[data-motion="reduce"] body.pill-page .pill-processing::after { animation: n
 .rich a.story-title:hover { color: var(--oi-accent); text-decoration: underline; }
 .story-meta { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: .82em; color: var(--oi-text-muted); }
 .story-outlet { font-weight: 600; color: var(--oi-text-2); }
+.story-solo { padding: 1px 8px; border-radius: 999px; color: var(--oi-text-muted); border: 1px dashed color-mix(in srgb, currentColor 45%, transparent); }
 .story-check { padding: 1px 8px; border-radius: 999px; color: var(--oi-success); background: color-mix(in srgb, var(--oi-success) 12%, transparent); font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { :root body.nocturne-app .message-text.rich ol.stories li.story { transition: none; } :root body.nocturne-app .message-text.rich ol.stories li.story:hover { transform: none; } }
 
