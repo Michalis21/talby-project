@@ -14,7 +14,7 @@ class Desk:Form{
  [STAThread]static void Main(string[] a){Application.Run(new Desk(a[0]));}
 }`;
 async function run({assert,report,db,command,last,front,swapFree,clearSettings}){
-  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'talby-desk-')),exe=path.join(dir,'TalbyDeskCheck.exe'),log=path.join(dir,'log.txt'),source=path.join(dir,'desk.cs');
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'desk-check-')),exe=path.join(dir,'DeskCheck.exe'),log=path.join(dir,'log.txt'),source=path.join(dir,'desk.cs');
   fs.writeFileSync(source,SOURCE);fs.writeFileSync(log,'');let child=null,restore=()=>{};
   const did=()=>fs.readFileSync(log,'utf8').trim().split('\n').filter(Boolean).join(', ');
   const say=async text=>{try{await command(text);}catch(error){return 'ERROR '+error.message;}return last();};

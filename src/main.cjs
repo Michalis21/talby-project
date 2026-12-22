@@ -1148,6 +1148,8 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId}){
   const usable=freeCloud?.usable()===true;if(!usable&&!known)return null;
   // Typed in Talby itself, no app is in front: only a request that names its app can still be done (it is opened first).
   if(!first.window&&!waiting&&!ca.namesApp(goal))return null;
+  // A private window is refused at once, not after asking for a yes.
+  {const no=ca.refusal(first.window);if(no)return {message:no,evidence:{state:'unchanged',method:'local-state'}};}
   if(db.settings.cloudActions!==true&&!known){
     if(waiting?.kind==='consent'&&wentAhead)persistField('settings',{...db.settings,cloudActions:true});
     else{await issueApproval(text,{window:first.window});cloudPause={kind:'consent',request:text,goal,at:Date.now()};return {message:ca.CONSENT,evidence:{state:'unchanged',method:'local-state'}};}
@@ -3484,7 +3486,9 @@ app.whenReady().then(async()=>{
                 clearSettings:()=>{delete db.settings.cloudActions;db.settings.learnedMoves=[];save();}});}
               catch(error){assert('Cloud actions in a real window (CAT-A501) · '+error.message,false);}
               finally{selectedFile=file;db.settings.routeMode=mode;}
-              await command('Open Notepad').catch(()=>{});await new Promise(r=>setTimeout(r,1200));}
+              // A closed window leaves nothing in front, and Windows then only brings a fresh app forward.
+              try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}
+              await command('Open Notepad').catch(()=>{});await new Promise(r=>setTimeout(r,2000));}
             // Confirm before send / delete (CAT-A279): “Click Send” is held until “Go ahead”.
             {await command('Click Send');const held=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
               assert('“Click Send” is held and asks for “Go ahead” instead of clicking (CAT-A279) · '+held.slice(0,70),/can’t be taken back/.test(held)&&/Go ahead/.test(held));approvals.clear();
