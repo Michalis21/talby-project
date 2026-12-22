@@ -51,19 +51,20 @@ function describeChange(before,after,{element=null}={}){
   return {changed:true,summary:'What changed: '+shown.join(' ')+(more>0?' And '+more+' more change'+(more===1?'':'s')+'.':''),details:texts};
 }
 
-// How long to let the app react before reading again. Short enough to feel instant,
-// with one retry for slower apps.
-const SETTLE_MS=[250,700];
+// How long to let the app react before each look. A quick app is reported after 60 ms; a slow one still gets 950 ms in all.
+const SETTLE_MS=[60,90,150,250,400],SETTLED=300;
 
 // Runs the before/after comparison around an act. `read` is desktopBridge.read bound to
 // the window; `wait` is injectable for tests. Returns the comparison and the latest reading.
 async function checkOutcome({before,read,wait=ms=>new Promise(r=>setTimeout(r,ms)),signal,element}){
   let latest=null,result={changed:false,summary:'',details:[]};
+  let waited=0;
   for(const ms of SETTLE_MS){
-    await wait(ms);signal?.throwIfAborted?.();
+    await wait(ms);waited+=ms;signal?.throwIfAborted?.();
     try{latest=await read();}catch(error){if(error?.cancelled||signal?.aborted)throw error;latest=null;}
     result=describeChange(before,latest,{element});
-    if(result.changed)break;
+    // Something only disappearing is often the first half of a change (a menu closes, then the dialog opens): give it until 300 ms.
+    if(result.changed&&(waited>=SETTLED||!result.closed&&result.details.some(d=>!/ went away\.$/.test(d))))break;
   }
   return {...result,after:latest};
 }
@@ -76,4 +77,9 @@ function keysChange(before,after){
   if((before.title||'')!==(after.title||'')&&t)return 'What changed: the window is now '+quote(t)+'.';
   return '';
 }
-module.exports={keysChange,describeChange,checkOutcome,SETTLE_MS};
+// How long to look for a result after a shortcut. Moving around never changes a title, so those keys are answered at once;
+// shortcuts that open a dialog or a window get several looks, everything else three quick ones.
+const MOVES=/^(?:page up|page down|pageup|pagedown|up|down|left|right|home|end|ctrl\+(?:home|end|left|right|up|down|c))$/;
+const OPENS=/^(?:ctrl\+(?:s|o|n|p|shift\+s|shift\+n|t)|alt\+f4|f12)$/;
+function keyWaits(combo){const c=String(combo||'');return MOVES.test(c)?[]:OPENS.test(c)?[80,120,200,400,450,400,400,800,800,800]:[50,70,130];}
+module.exports={keysChange,keyWaits,describeChange,checkOutcome,SETTLE_MS};

@@ -296,7 +296,8 @@ class WindowsApps {
       if(signal?.aborted)throw stopped();
       let state=null;
       try{state=await this.observe(target,executable,verificationSignal);}catch{if(signal?.aborted)throw stopped();if(detection.aborted)break;}
-      if(state?.visible)return {existing:before.visible,verified:true};
+      // Someone else (an early start) may have looked before this window came up: that look is out of date now.
+      if(state?.visible){this.noteWindowChange();return {existing:before.visible,verified:true};}
       try{await this.waitFor(200,undefined,{signal:verificationSignal});}catch{if(signal?.aborted)throw stopped();break;}
     }while(this.now()<deadline);
     throw uncertain('Windows accepted the launch request, but Talby could not verify a '+appNames[target]+' window. Check the app before trying again.');

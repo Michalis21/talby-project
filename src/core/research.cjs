@@ -59,13 +59,16 @@ async function getJSON(fetchFn,url,signal){
 async function findSources(topic,{fetch:fetchFn,signal,greek=/[Ͱ-Ͽ]/.test(topic),limit=MAX_SOURCES,chars=EXTRACT_CHARS}){
   const host=`https://${greek?'el':'en'}.wikipedia.org/w/api.php`;
   const q=new URLSearchParams({action:'query',list:'search',srsearch:topic,srlimit:String(limit),srprop:'',format:'json',formatversion:'2'});
-  const found=(await getJSON(fetchFn,`${host}?${q}`,signal))?.query?.search||[];
-  let ids=found.map(r=>r.pageid).filter(Number.isInteger).slice(0,limit);
-  // Rarely the search comes back empty even though articles exist (seen on shared CI addresses): ask the title search once instead.
+  // A search that failed on Wikipedia's side still answers 200, with an error or an empty list. That is not "no article":
+  // it is asked once more, then the title search is tried, and only an answer without any error counts as nothing found.
+  let failed=false,ids=[];
+  const search=async()=>{const r=await getJSON(fetchFn,`${host}?${q}`,signal);failed=!Array.isArray(r?.query?.search);return failed?[]:r.query.search.map(x=>x.pageid).filter(Number.isInteger).slice(0,limit);};
+  ids=await search();if(!ids.length)ids=await search();
   let titles=[];
   if(!ids.length){
-    const o=new URLSearchParams({action:'opensearch',search:topic,limit:String(limit),namespace:'0',format:'json'});
-    try{const r=await getJSON(fetchFn,`${host}?${o}`,signal);titles=(Array.isArray(r)&&Array.isArray(r[1])?r[1]:[]).filter(t=>typeof t==='string'&&t).slice(0,limit);}catch{}
+    const o=new URLSearchParams({action:'opensearch',search:topic.replace(/^(?:the|an?) (?=\S)/i,''),limit:String(limit),namespace:'0',format:'json'});
+    try{const r=await getJSON(fetchFn,`${host}?${o}`,signal);titles=(Array.isArray(r)&&Array.isArray(r[1])?r[1]:[]).filter(t=>typeof t==='string'&&t).slice(0,limit);}catch{signal?.throwIfAborted();failed=true;}
+    if(!titles.length&&failed)throw Object.assign(new Error('Wikipedia’s search is not working right now. Try again in a minute.'),{notStarted:true,code:'offline'});
     if(!titles.length)return [];
   }
   const p=new URLSearchParams({action:'query',prop:'extracts|info',exintro:'1',explaintext:'1',inprop:'url',...(ids.length?{pageids:ids.join('|')}:{titles:titles.join('|')}),format:'json',formatversion:'2'});

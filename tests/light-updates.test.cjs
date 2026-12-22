@@ -16,3 +16,10 @@ test('the extensions view keeps the actions it was given when an update leaves t
   assert.deepEqual(JSON.parse(JSON.stringify(scope.latest)),{extensions:[2],actions:[{id:'a'}],extensionPolicy:{ready:false}});
   scope.accept({extensions:'bad',extensionPolicy:{}});assert.equal(scope.latest.extensions[0],2);
 });
+
+// A merge once kept a call to a function it had removed: approvals then failed the moment they were shown.
+test('every window update is made by a function that exists',()=>{
+  const main=read('src/main.cjs'),makers=[...main.matchAll(/send\('talby:update',(\w+)\(/g)].map(found=>found[1]);
+  assert.ok(makers.length>0);
+  for(const name of new Set(makers))assert.match(main,new RegExp(`(?:function ${name}\\(|const ${name}=)`),name);
+});

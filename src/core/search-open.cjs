@@ -22,6 +22,7 @@ const SITE_WORDS={google:'google',youtube:'youtube','you tube':'youtube',wikiped
 const SITE='(google|youtube|you tube|wikipedia|amazon|ebay|github|reddit|skroutz|bing|duckduckgo|γιουτιουμπ|βικιπαιδεια|σκρουτζ)';
 const RESULT='(?:(?:very |most )?(?:first|top|1st|best|most relevant|main|number one|#1) )(?:search )?(?:result|link|hit|match|one|video|page|answer)';
 const GR_RESULT='(?:το )?(?:πρωτο|καλυτερο|κορυφαιο|πιο σχετικο) (?:αποτελεσμα|βιντεο|λινκ|συνδεσμο)';
+const TAIL_SITE=new RegExp(` (?:on|in) ${SITE}$`);
 // Patterns on the folded text; the query is cut from the person's own words by position.
 const PATTERNS=[
   // search (YouTube) for X and open the first result
@@ -48,8 +49,9 @@ function parseSearchOpen(text){
   for(const [re,q,siteGroup] of PATTERNS){
     const m=re.exec(s);if(!m)continue;
     const siteWord=[].concat(siteGroup).map(i=>m[i]).find(Boolean);
-    const site=siteWord?SITE_WORDS[siteWord.replace(/\s+/g,' ')]:undefined;
-    const [from,to]=m.indices[q];
+    let site=siteWord?SITE_WORDS[siteWord.replace(/\s+/g,' ')]:undefined,[from,to]=m.indices[q];
+    // "Search Mr Beast on YouTube and open the first video": the site named after the words counts too.
+    const after=site?null:TAIL_SITE.exec(s.slice(from,to));if(after){site=SITE_WORDS[after[1]];to=from+after.index;}
     const query=original.slice(from,to).replace(/^(?:for|about|για)\s+/i,'').replace(/^["“'‘]|["”'’]$/g,'').trim();
     if(!query||/^(?:it|this|that|them|αυτο)$/i.test(query))return null;
     return {type:'search',query:query.slice(0,500),...(site&&site!=='google'?{site}:{}),lucky:true};
@@ -67,5 +69,16 @@ function resolveSearchFollowup(intent,messages,parse,now=Date.now()){
   }
   return null;
 }
+// "Watch Mr Beast on YouTube", "I want to see cat videos on YouTube", "show me YouTube": plain words for a search or the site
+// itself. "Watch for…" and "watch my…" stay with the tools that keep an eye on things.
+const WATCH=/^(?:please )?(?:(?:i(?:'d| would) like to|i (?:want to|wanna)|let(?:'s| us|s)|can we|can i) )?(?:watch|see|show me|find me|get me) (?!(?:for|out|my|this|that|it|these|if|when|over)\b)(.+?) (?:on|in) (youtube|you tube)$/d;
+function parseWatch(text){
+  const original=String(text||'').trim().replace(/[.!?;]+$/,'').replace(/[’]/g,"'").replace(/\s+/g,' ');if(!original||original.length>300)return null;
+  const s=fold(original);if(s.length!==original.length)return null;
+  if(/^(?:please )?show me (?:youtube|you tube)$/.test(s))return {type:'open',name:'youtube'};
+  const m=WATCH.exec(s);if(!m)return null;
+  const query=original.slice(...m.indices[1]).replace(/^(?:some|a few) /i,'').trim();
+  return query&&!/ (?:and|then) (?:open|play|search|show|set|turn|close|start|pause|send|type|click)\b/i.test(query)?{type:'search',site:'youtube',query}:null;
+}
 const siteName=site=>site?SITES[site]?.name||'Google':'the web';
-module.exports={parseSearchOpen,resolveSearchFollowup,luckyURL,canOpenTop,siteName,DOMAINS};
+module.exports={parseSearchOpen,parseWatch,resolveSearchFollowup,luckyURL,canOpenTop,siteName,DOMAINS};

@@ -35,6 +35,8 @@ const STEPS=[
   {say:'No, never mind.',follows:true,proof:'That timer is gone again',before:ctx=>timers(ctx).some(t=>t.seconds===1800),check:ctx=>!timers(ctx).some(t=>[1800,2400].includes(t.seconds))},
   // As most people say it. The built-in voice reads the written name letter by letter: "M R Beast".
   {say:"Search YouTube and open MrBeast's show.",spoken:"Search YouTube and open Mister Beast's show.",proof:'The browser window shows YouTube, for the right show',before:()=>!/youtube/i.test(browser()),check:async(ctx,reply,record)=>{let title='';const seen=await until(()=>/youtube/i.test(title=browser()),20000,400);record.windowTitle=title;return seen&&/mr\.? ?beast['’]?s? show/i.test(asRequest(record.heard));}},
+  // The everyday case: the browser is already open.
+  {say:'Search YouTube for lofi music.',proof:'The browser window shows the lofi results',before:()=>!/lo-?fi/i.test(browser()),check:async(ctx,reply,record)=>{let title='';const seen=await until(()=>/lo-?fi/i.test(title=browser()),20000,400);record.windowTitle=title;return seen;}},
   {say:'Set the timer to eight minutes, mate.',proof:'An 8-minute timer is saved',check:ctx=>timers(ctx).some(t=>t.seconds===480)},
   {say:'What time is it?',proof:'The answer matches the PC clock',check:(ctx,reply)=>{const m=/\b(\d{1,2})[:.](\d{2})\b/.exec(reply);if(!m)return false;const now=new Date(),said=Number(m[1])%12*60+Number(m[2]),real=now.getHours()%12*60+now.getMinutes();return Math.min((real-said+720)%720,(said-real+720)%720)<=1;}},
   // Talby's own voice (CAT-A361): fetched, chosen, then heard. What it says is mixed into the video.
@@ -101,7 +103,7 @@ async function run(ctx){
       // Where the time went: live words while speaking (negative means before the last word), the pause that ends a request, the decode.
       const heardAt=type=>events.slice(from).find(e=>e.type===type)?.at,live=heardAt('partial'),ended=heardAt('processing');
       if(live)record.liveWordsMs=live-played.endedAt;if(ended){record.endpointMs=ended-played.endedAt;if(result)record.decodeMs=result.at-ended;}
-      const early=ctx.snapshot?.().voice?.early;if(early&&result&&early.id===result.id)record.startedEarlyMs=early.at-played.endedAt;
+      const early=ctx.snapshot?.().voice?.early;if(early&&result&&early.id===result.id){record.startedEarlyMs=early.at-played.endedAt;record.earlyTrace=early.trace;}
       if(result?.timing)record.listening=result.timing; // ready early or not, times the recording was heard
       record.exact=!!result&&words(ownName(result.text))===words(step.say);
       if(result?.type!=='transcript')throw new Error('Talby did not take the words as a request ('+(result?.type||'nothing heard')+')');

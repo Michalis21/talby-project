@@ -67,3 +67,22 @@ test('small everyday additions keep to tools that exist',()=>{
   same(['copy the link to this page'],{type:'plan'});
   same(['what would happen if I said open notepad and close chrome'],{type:'help',topic:'rehearse'});
 });
+test('a yes-or-no question looks for the thing, not for the word “there”',()=>{
+  const needle=t=>route(t).needle;
+  assert.equal(needle('is there a discount code on my screen'),'discount code');
+  assert.equal(needle('are there any refunds on this page'),'refunds');
+  assert.equal(needle('is there an invoice number in this window'),'invoice number');
+  assert.equal(needle('is the word total on my screen'),'total');
+  assert.equal(route('is there a phone number on this page').what,'phone');
+  const {look}=require('../src/core/screen-has.cjs');
+  assert.equal(look(route('is there a discount code on my screen'),'Your discount code: SAVE').found,true);
+});
+test('slides, videos, popups and links',()=>{
+  same(['next slide','go to the next slide'],{type:'keys',combo:'page down'});
+  same(['previous slide','go back a slide'],{type:'keys',combo:'page up'});
+  same(['pause this video'],{type:'media',key:'pause'});
+  same(['close this popup','close the dialog','dismiss this pop-up'],{type:'keys',combo:'escape'});
+  same(['open the second link'],{type:'click',name:'link',pick:2});
+  same(['how do I print this'],{type:'numbers',op:'guide',query:'file to print'});
+  same(['close Chrome'],{type:'window',op:'close'});
+});
