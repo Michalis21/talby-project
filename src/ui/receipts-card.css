@@ -11,10 +11,10 @@
 .outcome-card .oc-tag,.outcome-card .oc-foot{display:flex;align-items:center;gap:8px;padding:6px 10px 9px;font-size:calc(11px + var(--refine-step));line-height:1.45;color:var(--talby-silver)}
 .outcome-card .oc-foot{padding:9px 10px 5px}
 .outcome-card .oc-body{overflow:hidden;border-radius:16px;background:var(--talby-surface);border:1px solid var(--talby-line)}
-.outcome-card .oc-body>*{border-top:1px solid var(--talby-line);animation:oc-in 260ms var(--ease,ease) both;animation-delay:calc(var(--i,0)*45ms)}
+.outcome-card .oc-body>*{border-top:1px solid var(--talby-line);animation:oc-in 260ms var(--ease,ease) both;animation-delay:calc(var(--i,0)*18ms)}
 .outcome-card .oc-body>:first-child{border-top:0}
 .outcome-card small{display:block;margin-top:2px;font-size:calc(11px + var(--refine-step));line-height:1.5;color:var(--talby-muted)}
-@keyframes oc-in{from{opacity:0;transform:translateY(4px)}}
+@keyframes oc-in{from{opacity:0;transform:translateY(4px)}30%{opacity:1}}
 @keyframes oc-pop{from{transform:scale(0)}}
 
 /* Receipts: a quiet timeline with the proof as the hero */
@@ -23,7 +23,7 @@
 .receipts-card .rc-time{font-size:calc(11px + var(--refine-step));color:var(--talby-muted);font-variant-numeric:tabular-nums}
 .receipts-card .rc-name{font-size:calc(13px + var(--refine-step));color:var(--talby-text)}
 .receipts-card .rc-chip{display:inline-flex;align-items:center;gap:6px;max-width:220px;padding:4px 10px 4px 8px;border-radius:12px;font-size:calc(11px + var(--refine-step));line-height:1.35;background:var(--oc-ok-bg);color:var(--oc-ok)}
-.receipts-card .rc-chip:before{content:"";flex:none;width:6px;height:6px;border-radius:50%;background:var(--oc-ok-dot);box-shadow:0 0 0 3px color-mix(in srgb,var(--oc-ok-dot) 20%,transparent);animation:oc-pop 360ms cubic-bezier(.2,1.4,.4,1) both;animation-delay:calc(var(--i,0)*45ms + 120ms)}
+.receipts-card .rc-chip:before{content:"";flex:none;width:6px;height:6px;border-radius:50%;background:var(--oc-ok-dot);box-shadow:0 0 0 3px color-mix(in srgb,var(--oc-ok-dot) 20%,transparent);animation:oc-pop 360ms cubic-bezier(.2,1.4,.4,1) both;animation-delay:calc(var(--i,0)*18ms + 40ms)}
 .receipts-card .rc-chip[data-ok="0"]{background:var(--oc-warn-bg);color:var(--oc-warn)}
 .receipts-card .rc-chip[data-ok="0"]:before{background:var(--oc-warn-dot);box-shadow:0 0 0 3px color-mix(in srgb,var(--oc-warn-dot) 20%,transparent)}
 

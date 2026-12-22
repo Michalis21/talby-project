@@ -54,7 +54,7 @@ html:root body.nocturne-app.calm[data-assistant-state="success"] .conversation{a
 @keyframes calm-edge{from{background-position:-40% 0}to{background-position:140% 0}}
 @keyframes calm-rest{to{background-size:100% 100%;background-position:0 0;opacity:.55}}
 @keyframes calm-done{0%{box-shadow:0 0 0 0 #e7b95a00}35%{box-shadow:0 0 0 3px #e7b95a55,0 10px 40px #e7b95a33}100%{box-shadow:0 0 0 0 #e7b95a00}}
-@keyframes calm-hero-in{from{opacity:0;transform:translateY(6px)}}
+@keyframes calm-hero-in{from{opacity:0;transform:translateY(6px)}30%{opacity:1}}
 
 /* ---- One floating sheet ------------------------------------------------------------------ */
 html:root body.nocturne-app.calm .conversation{border:0;box-shadow:0 1px 2px #1a2b2608,0 24px 64px -24px #1a2b2633}
@@ -63,7 +63,7 @@ html:root body.nocturne-app.calm .composer{border-color:#dfe5e1}
 /* ---- Words glide from the pill into the window ------------------------------------------- */
 /* A request that arrived by voice enters from the top centre, where the pill sits. */
 html:root body.nocturne-app.calm .message.user.from-voice{animation:calm-glide 320ms var(--talby-ease,ease) both;transform-origin:50% 0}
-@keyframes calm-glide{from{opacity:0;transform:translate(-12%,-48px) scale(.92)}}
+@keyframes calm-glide{from{opacity:0;transform:translate(-12%,-48px) scale(.92)}25%{opacity:1}}
 
 /* ---- Focus mode (Ctrl+.) ----------------------------------------------------------------- */
 html:root body.nocturne-app.calm.focus-mode .rail,html:root body.nocturne-app.calm.focus-mode .composer-footnote{display:none}

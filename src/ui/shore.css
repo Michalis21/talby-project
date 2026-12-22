@@ -197,7 +197,7 @@
 :root body.nocturne-app .welcome .welcome-greeting { color: var(--shore-text-2); }
 
 /* Arrival: each line rises a little after the last */
-@keyframes shore-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes shore-rise { from { opacity: 0; transform: translateY(14px); }19%{opacity:1} to { opacity: 1; transform: none; } }
 :root body.nocturne-app .welcome:not([hidden]) :is(#welcome-say-title, .welcome-says > li, .welcome-actions, #welcome-line) {
   animation: shore-rise var(--shore-slow) var(--shore-glide) both;
 }
@@ -358,7 +358,7 @@
 /* --------------------------------------------------------------------------
    6. Dialogs and settings
    -------------------------------------------------------------------------- */
-@keyframes shore-sheet { from { opacity: 0; transform: translateY(16px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes shore-sheet { from { opacity: 0; transform: translateY(16px) scale(.98); }19%{opacity:1} to { opacity: 1; transform: none; } }
 @keyframes shore-veil { from { opacity: 0; } to { opacity: 1; } }
 :root body.nocturne-app #modal {
   background: var(--shore-white);
@@ -468,7 +468,7 @@
    7. The desktop pill: a shell-ink capsule with a lagoon heartbeat
    -------------------------------------------------------------------------- */
 body.pill-page .desktop-pill { border-color: transparent; transition: opacity 140ms ease-out, transform 260ms var(--shore-spring); }
-@keyframes shore-pill-arrive { from { opacity: 0; transform: translateY(-8px) scale(.94); } to { opacity: 1; transform: none; } }
+@keyframes shore-pill-arrive { from { opacity: 0; transform: translateY(-8px) scale(.94); }19%{opacity:1} to { opacity: 1; transform: none; } }
 body.pill-page .desktop-pill:not(.closing) { animation: shore-pill-arrive 420ms var(--shore-spring) both; }
 body.pill-page .desktop-pill .pill-surface {
   background: linear-gradient(180deg, #1c2b25 0%, var(--shore-ink) 55%, #0e1814 100%);
@@ -564,7 +564,7 @@ body.nocturne-app .app-notice .text-button:disabled { opacity: .55; }
 body.nocturne-app .app-notice[data-tone=privacy] .app-notice-dot { background: var(--shore-lagoon-deep, currentColor); box-shadow: 0 0 0 0 color-mix(in srgb, var(--shore-lagoon-deep, currentColor) 45%, transparent); animation: privacy-breathe 3.2s ease-in-out infinite; }
 @keyframes privacy-breathe { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--shore-lagoon-deep, currentColor) 0%, transparent); } 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--shore-lagoon-deep, currentColor) 22%, transparent); } }
 @media (prefers-reduced-motion: reduce) { body.nocturne-app .app-notice[data-tone=privacy] .app-notice-dot { animation: none; } }
-@keyframes shore-notice-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes shore-notice-in { from { opacity: 0; transform: translateY(4px); }33%{opacity:1} to { opacity: 1; transform: none; } }
 
 /* Until Talby has answered once, the welcome shortcuts wait too. */
 /* !important: the welcome's arrival animation would otherwise keep its own opacity. */

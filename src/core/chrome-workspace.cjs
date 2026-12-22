@@ -12,6 +12,8 @@ const {navigationURL,isChromeSearchURL,matchesChromeSearch}=require('./browser-u
 const manifest=require('../browser-resources.json');
 
 const run=promisify(execFile);
+// Look again almost at once, then less often: a page that is ready after 20 ms is not left waiting for 100.
+const pace=turn=>[15,25,40,70][turn]??100;
 const ps=String.raw`$ErrorActionPreference='Stop'
 $signature=Get-AuthenticodeSignature -LiteralPath $env:TALBY_CHROME_BINARY
 if($signature.Status -eq 'Valid' -and $signature.SignerCertificate.Subject -match '(?:^|, )CN=Google LLC(?:,|$)'){ 'signed' }`;
@@ -135,7 +137,7 @@ class ChromeWorkspace extends EventEmitter{
     };
     check();
     if(this.targets.size>=20)throw refused('Close a tab in Talby Chrome before opening another.');
-    let targetId,session,landed,started=false;
+    let targetId,session,landed,started=false,turn=0;
     try{
       checkPermission?.();
       started=true;
@@ -174,7 +176,7 @@ class ChromeWorkspace extends EventEmitter{
             const updated=typeof state?.url==='string'?new URL(state.url):null;
             if(updated)checkGooglePrompt(updated);
             if(search&&updated&&matchesChromeSearch(updated,destination)){
-              await wait(100,undefined,{signal:operation});
+              await wait(pace(turn++),undefined,{signal:operation});
               continue;
             }
             throw new Error('The address changed while Chrome loaded the page.');
@@ -182,7 +184,7 @@ class ChromeWorkspace extends EventEmitter{
           if(state.status>=400)throw new Error('The website returned an error instead of the requested page.');
           if(['interactive','complete'].includes(state.ready))break;
         }
-        await wait(100,undefined,{signal:operation});
+        await wait(pace(turn++),undefined,{signal:operation});
       }
       while(this.targets.get(targetId)?.url!==landed){
         check();
@@ -194,7 +196,7 @@ class ChromeWorkspace extends EventEmitter{
           checkGooglePrompt(location);
           if(matchesChromeSearch(location,destination)){landed=current;break;}
         }
-        await wait(100,undefined,{signal:operation});
+        await wait(pace(turn++),undefined,{signal:operation});
       }
       check();
       return {targetId,url:landed};
@@ -230,8 +232,8 @@ class ChromeWorkspace extends EventEmitter{
       check();
       frame=frameTree.frame;
       if(frame.url+String(frame.urlFragment||'')===url)break;
-      if(action!=='read'||attempt===5)throw refused('The page changed. Read the current page again.');
-      await wait(75);
+      if(action!=='read'||attempt===7)throw refused('The page changed. Read the current page again.');
+      await wait(pace(attempt-1));
       check();
     }
     const world=await pipe.send('Page.createIsolatedWorld',{frameId:frame.id,worldName:'Talby workspace'},session.id);
@@ -266,7 +268,7 @@ class ChromeWorkspace extends EventEmitter{
     for(const id of targetIds){check();await pipe.send('Target.closeTarget',{targetId:id},undefined,signal).catch(()=>{});}
     // Chrome closes tabs a moment later; read its list until they are gone (up to 2 s).
     let after=before;
-    for(let i=0;i<20;i++){check();after=await open();if(targetIds.every(id=>!after.has(id)))break;await new Promise(r=>setTimeout(r,100));}
+    for(let i=0;i<23;i++){check();after=await open();if(targetIds.every(id=>!after.has(id)))break;await wait(pace(i));}
     this.refresh(epoch).catch(()=>{});
     return {closed:targetIds.filter(id=>!after.has(id)).length,left:after.size};
   }
