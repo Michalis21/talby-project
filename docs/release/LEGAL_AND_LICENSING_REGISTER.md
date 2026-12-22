@@ -28,6 +28,7 @@ Status key: **OK** checked and no action needed · **Done** fixed in this round 
 | Item | Source (pinned) | Licence | Notes | Status |
 |---|---|---|---|---|
 | Speech model, standard | `Systran/faster-whisper-small` @ 536b066 | MIT (Whisper weights, OpenAI) | `notices/upstream/Whisper-LICENSE.txt` | OK |
+| End-of-turn model | Smart Turn v3.2 (from the `pipecat-ai` 1.19.0 wheel), pinned by hash in `audio/turn_model.py`; sound-picture code from the same wheel, derived from Hugging Face Transformers | BSD-2-Clause (model and code, `audio/turn/LICENSE`); Apache-2.0 (the Transformers-derived part) | `audio/turn/LICENSE`, the header of `audio/turn_model.py` | OK |
 | Speech model, English | `Systran/faster-whisper-small.en` (revision in `audio/speech-english-manifest.json`) | MIT (Whisper weights, OpenAI) | `notices/upstream/Whisper-LICENSE.txt`; used when English is the only spoken language | OK |
 | Speech model, enhanced | `dropbox-dash/faster-whisper-large-v3-turbo` @ 0a363e9 | MIT (conversion of OpenAI whisper-large-v3-turbo, MIT) | Third-party conversion: keep the pinned SHA-256 | OK |
 | On-device AI model | `unsloth/Qwen3-4B-Instruct-2507-GGUF` Q4_K_M @ a06e946 | Apache-2.0 (Qwen3-2507 release; `notices/upstream/Qwen-LICENSE.txt`) | Unsloth quantisation of Alibaba's model; Apache-2.0 permits commercial use | OK |
