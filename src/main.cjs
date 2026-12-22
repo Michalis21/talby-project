@@ -2384,7 +2384,8 @@ const early=new EarlyStart({interpret:text=>interpretRequest(text,{messages:[]})
     const {BROWSERS}=require('./core/spoken-bookmarks.cjs');let target=null;
     for(const begun=Date.now();;){const front=await frontNow();if(early.record!==step)return false;if(ownTab(step,step.before,front,BROWSERS)){target=front;step.trace.found=Date.now()-step.at;break;}
       if(!step.trace.looked)step.trace.looked=Date.now()-step.at;step.trace.browserInFront=BROWSERS.has(String(front?.app||'').toLowerCase().replace(/\.exe$/,''));step.trace.shows=!front?.title?'nothing':/^(?:new tab|untitled|about:blank)/i.test(front.title)?'blank':/^(?:https?:\/\/)?(?:www\.)?[\w-]+\.[a-z]{2,}/i.test(front.title)?'address':'title';
-      if(Date.now()>=(step.hurryAt?step.hurryAt+350:begun+3000))return false;await new Promise(done=>setTimeout(done,40));}
+      // A browser that is only just starting shows an empty tab: with someone waiting, a new tab is quicker.
+      if(step.hurryAt&&step.trace.shows==='blank'||Date.now()>=(step.hurryAt?step.hurryAt+350:begun+3000))return false;await new Promise(done=>setTimeout(done,40));}
     await systemHost.call({action:'browser-go',url,target,talbyPid:process.pid},{timeout:5000});
     // The answer doesn't wait for this check.
     const move=step.move={};confirmMove({target,front:frontNow,current:()=>step.move===move,reopen:()=>shell.openExternal(url)}).then(how=>{step.trace.move=how;}).catch(()=>{});
