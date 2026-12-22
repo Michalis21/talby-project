@@ -66,3 +66,7 @@ html:root body.nocturne-app #modal .command-touches { position: sticky; bottom: 
   html:root body.nocturne-app #modal .command-touches { bottom: -16px; margin: 10px -16px -16px; padding-inline: 16px; }
 }
 @media (forced-colors: active) { html:root body.nocturne-app #modal :is(.command-groups button, .explore-item) { border: 1px solid ButtonBorder; } html:root body.nocturne-app #modal .command-groups button[aria-pressed=true] { border-color: Highlight; } }
+
+/* One shape for every button, and a target that is easy to hit. */
+html:root body.nocturne-app #modal .timer-row button { border-radius: 999px; min-height: 40px; padding-inline: 16px; }
+html:root body.nocturne-app #modal .settings-map button { min-height: 34px; padding-inline: 13px; }
