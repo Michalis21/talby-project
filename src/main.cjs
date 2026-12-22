@@ -1785,12 +1785,13 @@ async function hideWindows(windows){
   return async()=>shown.forEach(w=>{if(!w.isDestroyed())w.setOpacity(1);});
 }
 const hideTalby=()=>hideWindows([main,pill]);
-// The next picture an offscreen window paints, or the end of the wait.
-const painted=(contents,limit=150)=>new Promise(resolve=>{const done=()=>{clearTimeout(timer);contents.off('paint',done);resolve();},timer=setTimeout(done,limit);contents.once('paint',done);contents.invalidate();});
+// The next whole picture an offscreen window paints, or null at the end of the wait.
+const painted=(contents,limit=150)=>new Promise(resolve=>{const done=(event,area,image)=>{clearTimeout(timer);contents.off('paint',done);resolve(image&&!image.isEmpty()?image:null);},timer=setTimeout(done,limit);contents.once('paint',done);contents.invalidate();});
 // Draws an SVG (a chart) into a PNG in a hidden window with scripts off.
 async function renderSvg(svg,{width,height}){
   const win=new BrowserWindow({show:false,width,height,useContentSize:true,paintWhenInitiallyHidden:true,webPreferences:{offscreen:true,javascript:false,sandbox:true,contextIsolation:true}});
-  try{await win.loadURL('data:image/svg+xml;base64,'+Buffer.from(svg,'utf8').toString('base64'));await painted(win.webContents);return (await win.webContents.capturePage({x:0,y:0,width,height})).toPNG();}
+  try{await win.loadURL('data:image/svg+xml;base64,'+Buffer.from(svg,'utf8').toString('base64'));const image=await painted(win.webContents),size=image?.getSize();
+    return (size?.width===width&&size.height===height?image:await win.webContents.capturePage({x:0,y:0,width,height})).toPNG();}
   finally{if(!win.isDestroyed())win.destroy();}
 }
 const deliverablesDir=()=>smokeMode?path.join(app.getPath('userData'),'smoke-documents'):path.join(app.getPath('documents'),'Talby documents');
