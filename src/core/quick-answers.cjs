@@ -362,6 +362,7 @@ const COURTESY=[
   [/^(?:(?:good|great|nice|excellent|amazing) (?:job|work|one)|well done|you(?:'re| are) (?:the best|great|awesome|amazing|brilliant|so good|a (?:star|legend|lifesaver))|(?:i )?love you|that(?:'s| is| was) (?:great|perfect|awesome|amazing|brilliant|exactly what i (?:wanted|needed)))$/,['Thank you, that’s good to hear.','Glad it helped.','Thanks. On to the next one?']],
   [/^(?:how are you(?: doing| today| doing today)?|how(?:'s| is) it going|how do you do|what's up|sup|are you (?:ok|okay|alright))$/,['All good here, and ready when you are.','Good, thanks. What are we doing today?']],
   [/^(?:goodbye|bye|bye bye|see you|see you (?:later|soon|tomorrow|around)|talk to you later|take care|have a (?:good|nice|great) (?:day|evening|weekend|night|one))$/,['See you later.','Bye for now.','Take care.']],
+  [/^(?:are you (?:listening|there|awake|still there)|can you hear me(?: now)?|do you hear me|you there)$/,['Yes, I’m here.','I’m here. Go ahead.']],
   [/^(?:sorry|i'm sorry|my bad|my mistake|sorry about that|i apologi[sz]e)$/,['No worries.','No problem at all.']],
 ];
 function courtesy(s,pick){for(const [phrase,replies] of COURTESY)if(phrase.test(s))return answer(replies[pick(replies.length)]);return null;}

@@ -71,6 +71,6 @@ function liveChip(text){
   if(OPEN_END.test(text.trim()))return null;
   const words=text.trim().split(/\s+/).filter(Boolean);
   if(words.length<2||text.length>280)return null;
-  try{const action=interpretRequest(text);return action?.type==='calculation'&&byChance(text)?{icon:'answer',label:'Ready when you are'}:chipFor(action);}catch{return null;}
+  try{const action=interpretRequest(text);return action?.type==='calculation'&&(byChance(text)||byChance(require('./other-words.cjs').otherWords(text)||''))?{icon:'answer',label:'Ready when you are'}:chipFor(action);}catch{return null;}
 }
 module.exports={chipFor,liveChip,duration};

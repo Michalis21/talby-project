@@ -483,3 +483,10 @@ test('check, show, tell and give ask the same question',()=>{
   for(const t of ['show the time in London','check the time in London','tell me the time in London'])assert.match(r(t).result||'',/in London/,t);
   assert.ok(r('give me the date').result);assert.equal(r('check my timers').type,'timer-list');assert.equal(r('check my battery').control,'battery');
 });
+test('short forms of small questions are answered on this PC',()=>{
+  const r=t=>interpretRequest(t);
+  for(const t of ["what's the date in 3 weeks",'what day is it in 10 days'])assert.match(r(t).result||'',/\d{4}\.$/,t);
+  assert.match(r('heads or tails').result,/^(?:Heads|Tails)\.$/);assert.match(r('random number').result,/^\d+\.$/);assert.match(r('are you listening?').result,/here/);
+  assert.equal(require('../src/core/intent-chip.cjs').liveChip('heads or tails').label,'Ready when you are','the pill never shows a draw early');
+  assert.deepEqual(r('pause everything'),{type:'media',key:'pause'});assert.equal(r('open incognito').combo,'ctrl+shift+n');assert.equal(r('lower the music').control,'volume-down');
+});
