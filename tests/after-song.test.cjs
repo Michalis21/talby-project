@@ -9,6 +9,14 @@ test('the end of a song, an episode or a film is a time (CAT-A443)',()=>{
   assert.deepEqual(q('sleep timer 20 minutes'),q('pause the music in 20 minutes'));
   for(const t of ["tell me when it's done",'what is this song about','remind me to call mom after lunch','tell me when my download is done','delete my files after this song','send Anna a message when the movie ends','stop the music in 20 minutes','write a story that stops after this song'])assert.notEqual(q(t).topic,'after-song',t);
 });
+test('when it ends is told by the clock, from the player’s own timeline',async()=>{
+  for(const t of ['When does this movie end?','what time does this film finish','how much is left of this song','how long until this episode ends','how long is this video','how much time left in this podcast'])assert.equal(op(t),'when',t);
+  for(const t of ['how long is the Titanic movie','when does the war end','how much time is left','what time does the shop close','when does my timer end'])assert.notEqual(op(t),'when',t);
+  const {clockTime}=require('../src/core/clock.cjs');
+  assert.equal(await room({title:'Dune',at:3600000,end:9300000}).w.when('movie'),`“Dune” ends at ${clockTime(5700000)}, in 1 hour and 35 minutes. It’s 2 hours and 35 minutes long.`);
+  assert.equal(await room({status:'Paused',at:100000}).w.when('song'),'“Blue” is paused, with 2 minutes left. It’s 3 minutes long.');
+  assert.match(await room({end:0}).w.when('video'),/doesn’t say how long it is/);
+});
 // A player and a clock that both move only when told.
 function room({title='Blue',at=0,end=200000,status='Playing'}={}){
   let now=0,due=[];const p={title,at,end,status},told=[],ran=[],paused=[];

@@ -2347,6 +2347,7 @@ async function afterSongRequest(intent){
     tell:message=>{addMessage('assistant',message,'answer');voiceNotice=message;if(!smokeMode&&Notification.isSupported())try{new Notification({title:'Talby',body:message.slice(0,180),silent:true}).show();}catch{}save();broadcast();},
     run:words=>{command(words,{source:'schedule',later:true}).catch(error=>{addMessage('assistant',`${words}: that didn’t work. ${error.message}`,'answer');save();broadcast();});}});
   if(intent.op==='cancel')return say(afterSong.stop()?'Okay, the music plays on.':'I wasn’t waiting for a song to end.');
+  if(intent.op==='when')return say(await afterSong.when(intent.thing));
   const {op,thing,about,run}=intent;return say(await afterSong.start({op,thing,...(about?{about}:{}),...(run?{run}:{})}));
 }
 // "Is the file I just downloaded safe?" (CAT-A442, src/core/virus-scan.cjs): Windows' own scanner looks, Talby says how it ended.

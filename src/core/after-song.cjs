@@ -10,12 +10,15 @@ const LAST=new RegExp(`^(.{2,80}?),? (?:${ENDS})$`),FIRST=new RegExp(`^(?:${ENDS
 const STOP=/^(?:stop|pause|stop (?:the )?(?:music|playing|it|playback|spotify|youtube)|pause (?:the )?(?:music|it|playback|video|spotify|youtube)|turn (?:it|the music) off|turn off the music|stop playing(?: music)?|don't play (?:anything|any) more|don't autoplay|don't play the next (?:one|song|episode|video))$/;
 const TELL=/^(?:tell|remind|let|ping|alert|notify) me(?: know)?(?: (?:to|that i (?:need|have) to|about) (.{2,70}))?$/;
 const CANCEL=new RegExp(`^(?:don't|do not|never mind,? don't) (?:stop|pause)(?: it| the music| playing)? after (?:this|the) ${THING}$|^(?:let it|just) keep playing(?: after this ${THING})?$|^cancel (?:the )?(?:stop|pause) after (?:this|the) ${THING}$`);
+// "When does this movie end?", "How much is left of this episode?", "How long is this video?"
+const WHEN=new RegExp(`^(?:(?:when|what time|at what time) (?:does|will|is) (?:this|the|my) ${THING}(?: going to)? (?:end|finish|be over|over|done)|(?:how (?:much|long)(?: more| time)?(?: is| do i have)? (?:left|until the end|remaining|to go)|how much more)(?: (?:of|in|on|for) (?:this|the|my) ${THING})|how long (?:until|till|before) (?:this|the|my) ${THING} (?:ends?|finishes|is over|is done)|how (?:far (?:along|in)|far into) (?:am i|are we)(?: in(?:to)?)? (?:this|the) ${THING}|how long is (?:this|the) ${THING})$`);
 const fold=t=>String(t||'').replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim().replace(/^(?:(?:hey |ok |okay )?talby[,:]? )?(?:(?:please|can you|could you|and) )*/i,'').replace(/[.!?]+$/,'').replace(/,? (?:please|thanks)$/i,'');
 // interpret reads "turn the screen off" with the same words as always; only what may run with nobody there is accepted.
 function parseAfter(text,interpret){
   if(typeof text!=='string'||text.length>180)return null;
   const s=fold(text).replace(/^set (?:a |the )?sleep timer|^sleep timer/i,'sleep timer'),low=s.toLowerCase();
   const nap=/^sleep timer(?: (?:for|of|in))? (.{3,30})$/.exec(low);if(nap)return interpret?interpret(`pause the music in ${nap[1]}`):null;
+  if(WHEN.test(low))return {type:'help',topic:'after-song',op:'when',thing:new RegExp(THING).exec(low)[0]};
   if(CANCEL.test(low))return {type:'help',topic:'after-song',op:'cancel'};
   if(!/\b(?:when|once|after|as soon as|at the end of)\b/.test(low))return null;
   let m=LAST.exec(low),what,thing;
@@ -47,6 +50,16 @@ class AfterSong{
     this.plan(job,p);
     const what={pause:'I’ll pause it when',tell:want.about?`I’ll remind you to ${want.about} when`:'I’ll tell you when',run:`${want.run}: I’ll do that when`}[want.op];
     return `${what} “${name}” ends, in ${span(job.left)}.`;
+  }
+  // The clock first: that is what decides if there is time for tea.
+  async when(thing){
+    let p;try{p=await this.place();}catch{p=null;}
+    if(!p?.session)return 'Nothing is playing right now.';
+    const name=clip(p.session.title)?`“${clip(p.session.title)}”`:`The ${thing}`;
+    if(!(p.end>0))return `${name} doesn’t say how long it is. Live streams and some players keep that to themselves.`;
+    const left=p.end-p.at,whole=p.end>=60000?` It’s ${span(p.end)} long.`:'';
+    if(p.session.status!=='Playing')return `${name} is paused, with ${span(left)} left.${whole}`;
+    return `${name} ends at ${require('./clock.cjs').clockTime(this.now()+left)}, in ${span(left)}.${whole}`;
   }
   plan(job,p){
     const playing=p?.session?.status==='Playing',left=job.left,lead=job.op==='pause'?EARLY:0;
