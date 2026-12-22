@@ -36,7 +36,7 @@ def test_a_short_english_request_uses_a_short_window():
 
 
 def test_only_what_was_measured_is_shortened():
-    for options in ({"language": "el"}, {"language": None}, {"language": "en", "word_timestamps": True}):
+    for options in ({"language": "el"}, {"language": None}):
         assert run([[seg("x")]], **options)[1] == [3000]
     assert run([[seg("x")]], seconds=24, language="en")[1] == [3000]
     assert window_seconds(16000 * 60, "en") is None
@@ -53,3 +53,35 @@ def test_quiet_rooms_and_real_repeats_do_not_cost_a_second_listen():
     assert not suspicious([], .1)
     assert not suspicious([seg("no no no, stop")], 2)
     assert not suspicious([seg("Set a timer for ten minutes, then set a timer for five minutes.")], 4)
+
+
+class Timed(Fake):
+    """Like faster-whisper with word times: after the first listen it goes back for whatever follows the last word."""
+    last_word = 2.6
+
+    def add_word_timestamps(self, segments, *args):
+        for segment in segments[0]:
+            segment["words"] = [{"end": self.last_word}]
+
+    def transcribe(self, audio, language=None, word_timestamps=False, **options):
+        def lazily():
+            self.encode(np.zeros((80, 3000), np.float32))
+            self.add_word_timestamps([[{}]])
+            yield from self.answers.pop(0)
+            self.encode(np.zeros((80, 3000), np.float32))
+            yield from self.answers.pop(0)
+        return lazily(), NS(language=language, duration_after_vad=3)
+
+
+def timed(last_word):
+    model = quick_whisper(type("T", (Timed,), {"last_word": last_word}))([[seg("Open Notepad")], [seg("and Chrome.")]])
+    segments, _ = model.transcribe(np.zeros(48000, np.float32), language="en", word_timestamps=True)
+    return " ".join(s.text for s in segments), model.frames
+
+
+def test_the_silence_after_the_last_word_is_not_listened_to_twice():
+    assert timed(2.6) == ("Open Notepad", [700])
+
+
+def test_words_that_may_still_follow_are_always_heard():
+    assert timed(2.0) == ("Open Notepad and Chrome.", [700, 700])

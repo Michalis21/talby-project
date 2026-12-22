@@ -68,7 +68,7 @@ def main():
             samples = np.concatenate([np.zeros(4800, np.float32), pcm, np.zeros(9600, np.float32)])
             samples = (samples + rng.normal(0, .002, len(samples))).astype(np.float32)
             begun = time.perf_counter()
-            result = recognize_pcm(model, samples, language="en")
+            result = recognize_pcm(model, samples, language="en", foreground_floor=.0012)
             took = time.perf_counter() - begun
             rows.append({"window": name, "accent": accent, "said": text, "heard": result.text, "status": result.status,
                          "seconds": round(took, 3), "logprob": round(scores[-1], 2)})

@@ -2008,7 +2008,7 @@ function rememberedWindow(signal){return ()=>systemHost?.available?findUserWindo
 const shortcutLabel=binding=>binding?binding.replace('CommandOrControl','Ctrl').split('+').join(' + '):null;
 function dictationView(){return {enabled:db.settings.dictationEnabled!==false,context:db.settings.dictationContext!==false,available:!!systemHost?.available,active:dictation.active,mode:dictation.active?dictation.current.mode:null,shortcut:shortcutLabel(dictationBinding),writeShortcut:shortcutLabel(writeBinding),dictionary:db.settings.dictationDictionary||[],last:dictation.last?{words:dictation.last.text.split(/\s+/).filter(Boolean).length,at:dictation.last.at}:null,original:!!dictation.original,draft:dictation.draft&&Date.now()-dictation.draft.at<DRAFT_AGE_MS?{app:dictation.draft.target.app||'',messageId:dictation.draft.messageId}:null,style:db.settings.writingStyle?{text:db.settings.writingStyle.text,words:db.settings.writingStyle.words}:null};}
 // Words from the person's dictionary are also spelling hints for the speech recognizer.
-const {ownName}=require('./core/own-name.cjs');const {fixMisheard}=require('./core/misheard.cjs');
+const {ownName}=require('./core/own-name.cjs');const {fixMisheard}=require('./core/misheard.cjs');const {readyPause}=require('./core/request-ready.cjs');
 function dictionaryHints(){return (db.settings.dictationDictionary||[]).map(entry=>entry.write);}
 function dictationStatus(message,state='idle'){if(!runtime.controller)runtime.set(state,message);showPill();broadcast();}
 function waitForLock(ms){return new Promise(resolve=>{let done=false;const on=()=>{if(done)return;done=true;clearTimeout(timer);resolve(true);};const timer=setTimeout(()=>{if(done)return;done=true;powerMonitor.removeListener('lock-screen',on);resolve(false);},ms);powerMonitor.once('lock-screen',on);});}
@@ -2293,6 +2293,7 @@ const early=new EarlyStart({interpret:text=>interpretRequest(text,{messages:[]})
   }});
 const openWeb=async url=>{const claimed=await early.claimUrl(url);if(!claimed.done)await shell.openExternal(url);return headStart(claimed);};
 function audioEvent(event){
+  const spoken=event.text;
   if(typeof event.text==='string'&&['partial','transcript','review'].includes(event.type)){const hints=dictionaryHints(),heard=event.text;event={...event,text:ownName(heard,hints),...(Number.isSafeInteger(event.stable)?{stable:ownName(heard.slice(0,event.stable),hints).length}:{})};}
   {const stage={wake:'wake','capture-started':'capture',partial:'firstWords',processing:'endpoint',transcript:'transcript'}[event.type];if(stage)voiceTrace.mark(stage);if(['empty','capture-error','error'].includes(event.type))voiceTrace.finish('failed');}
   if(!['level','heartbeat'].includes(event.type))scheduleVoiceHealth();
@@ -2303,7 +2304,9 @@ function audioEvent(event){
     // Dictation types what was said, so it shows no action chip; a command shows what Talby understood so far.
     let chip=null;if(!dictation.active){try{chip=liveChip(event.text);}catch{}}
     if(!dictation.active){early.hear({id:event.id,text:event.text,stable:event.stable});const begun=early.record;if(begun&&!begun.failed)chip={icon:'open',label:'Opening '+earlyLabel(begun).slice(0,40)};}
-    voiceLive={id:event.id,text:event.text,stable:Number.isSafeInteger(event.stable)?event.stable:0,chip,pause:voiceLive?.id===event.id?voiceLive.pause:null};broadcast();}return;}
+    voiceLive={id:event.id,text:event.text,stable:Number.isSafeInteger(event.stable)?event.stable:0,chip,pause:voiceLive?.id===event.id?voiceLive.pause:null};broadcast();
+    // Every word is settled and it is already a whole request: the speech engine may stop waiting for more.
+    if(!dictation.active&&!meeting.active&&event.stable>=event.text.length){const pause=readyPause(fixMisheard(event.text),interpretRequest);if(pause)voice.send({type:'ready',id:event.id,text:spoken,pause});}}return;}
   if(event.type==='endpoint')early.pause(event.state==='waiting');
   if(event.type==='processing')early.finish();
   if(event.type==='capture-started'){early.begin();const scope=memoryScope();if(scope)extensionPolicy?.view(scope).catch(()=>{});}

@@ -48,11 +48,11 @@ def main():
     kinds = [("full, 30 s", WhisperModel), ("as shipped (audio/window.py)", quick_whisper(WhisperModel))]
     for name, kind in kinds:
         model = kind(str(model_dir), device="cpu", compute_type="int8", cpu_threads=4, local_files_only=True)
-        recognize_pcm(model, audio[0][0], language="en")  # warm-up
+        recognize_pcm(model, audio[0][0], language="en", foreground_floor=.0012)  # warm-up; the app always asks for word times
         times, errors, wrong = [], [], []
         for samples, text in audio:
             begun = time.perf_counter()
-            result = recognize_pcm(model, samples, language="en")
+            result = recognize_pcm(model, samples, language="en", foreground_floor=.0012)
             times.append(time.perf_counter() - begun)
             errors.append(word_error_rate(text, result.text))
             if errors[-1] or result.status != "ready":
