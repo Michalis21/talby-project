@@ -62,7 +62,7 @@
     const linked=extensionEnabled && (data.extensionConnected??(data.workspace?0:data.connected))>0;
     const shared=linked && data.shared?.length>0;
     setText($('browser-state'),switching===false?'Turning off…':busy?'Opening…':data.proof==='probe-failed'||data.state==='error'?'Check connection':
-      shared?'Tab shared':linked?'Extension linked':extensionEnabled?'Setup incomplete':data.proof==='ready'?'Connected':data.workspace?'Separate window on':'Off');
+      data.proof==='ready'&&(shared||data.workspace)?'Connected':shared?'Tab shared':linked?'Extension linked':extensionEnabled?'Setup incomplete':data.proof==='ready'?'Connected':data.workspace?'Separate window on':'Off');
     setText($('browser-status'),(['ready','probe-failed'].includes(data.proof)&&data.proofMessage)||data.message||(data.workspace?'Only pages in the separate window are available through this switch.':extensionEnabled?'Separate window off.':'Chrome access is off.'));
     $('browser-disconnect').hidden=!data.enabled;
     setText($('chrome-share-help'),shared?'Choose an authorized tab below. Read only allows viewing. Interactions still require approval.':

@@ -98,6 +98,7 @@ jobs:
       - name: First minute, personal memory and product states (Chrome)
         run: |
           node tests/product-firstrun.cjs
+          node tests/product-finder.cjs
           node tests/product-personal.cjs
           node tests/product-surface.cjs
       - name: Pill glance cards and automatic sizing (Chrome)

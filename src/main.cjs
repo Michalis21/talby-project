@@ -3104,6 +3104,7 @@ app.whenReady().then(async()=>{
   });
   handle('timer-control',value=>{saveTimers(controlTimer(db.timers.map(timer=>({...timer})),value));broadcast();return snapshot();});
   handle('timer-cancel',id=>{db.timers=db.timers.filter(t=>t.id!==id);save();broadcast();});
+  handle('peek',text=>require('./core/peek.cjs').peek(text));
   handle('attach',()=>command('Read a file'));handle('export',()=>command('Export conversation'));
   // Repeating reminders: checked every 15 seconds while Talby runs; a missed one fires once on return.
   setInterval(()=>{scheduleTick().catch(()=>{});},15000).unref();
@@ -4012,6 +4013,7 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
       await require('./dev/browser-smoke.cjs')({bridge:browserBridge,main,profile:app.getPath('userData'),command,snapshot,assert,
         withSaveFile:async(file,run)=>{const previous=smokeIO;smokeIO={...previous,save:file};try{return await run();}finally{smokeIO=previous;}}
       });
+      await require('./dev/finder-smoke.cjs')({main,assert});
       const windowQA=await require('./dev/desktop-smoke.cjs')({bridge:desktopBridge,main,pill,profile:app.getPath('userData'),command,snapshot,assert,observe:value=>report.observations.push(value),unattended:process.env.TALBY_SMOKE_UNATTENDED==='1'});
       if(windowQA.focusBlocked)report.errors.push('Windows foreground focus needs a physical confirmation.');
       const messagesBeforeReview=currentChat().messages.length;audioEvent({type:'review',id:'11111111-1111-4111-8111-111111111111:1',text:'Do not set a timer for 23 minutes.'});

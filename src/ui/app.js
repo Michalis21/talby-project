@@ -98,7 +98,7 @@ function icon(name){return window.TalbyVisual.icon(name);}
 function closeModal(){if(modal.open)modal.close();}
 function ownsModal(node){return Boolean(modal.open&&node&&$('modal-content').contains(node));}
 function openModal(title,content){
-  cancelMicrophoneTest();
+  cancelMicrophoneTest();delete modal.dataset.view;
   if(!modal.open)modalReturnFocus=document.activeElement;
   setText($('modal-title'),title);$('modal-content').innerHTML=content;
   window.TalbyVisual.mount(modal);
@@ -1137,7 +1137,7 @@ const searchKey=text=>text.normalize('NFD').replace(/\p{M}/gu,'').trim().replace
 async function navigateChat(id,origin){
   if(navigatingChat||!state)return;
   if(taskBusy()){toast('Finish or cancel your task before switching conversations.');return;}
-  const results=ownsModal(origin)?$('dialog-history'):null;
+  const results=ownsModal(origin)?$('dialog-history')||$('finder-list'):null;
   navigatingChat=true;
   try{
     await (id?window.talby.selectChat(id):window.talby.newChat());
@@ -1175,27 +1175,17 @@ function renderHistory(next){
     else if(next.chats.length)list.querySelector('.history-empty')?.remove();
   }
   if(ownsModal($('dialog-history')))renderHistoryResults();
+  if(ownsModal($('finder-list')))renderFinder();
 }
 function history(search=false){
-  openModal(search?'Search Talby':'Your conversations',`${search?'<label class="field">Conversations, tools and settings<input type="search" class="search-field" id="search-conversations" placeholder="Search or ask Talby…" autofocus aria-controls="dialog-history"></label>':''}<p class="dialog-copy" id="history-result-count" role="status"></p><div id="dialog-history" class="history-results"></div>${!search&&window.talby?.workflows?'<div class="dialog-actions"><button class="secondary-button" id="workflow-history">Workflow history</button></div>':''}`);
+  if(search){finder();return;}
+  openModal('Your conversations',`<p class="dialog-copy" id="history-result-count" role="status"></p><div id="dialog-history" class="history-results"></div>${window.talby?.workflows?'<div class="dialog-actions"><button class="secondary-button" id="workflow-history">Workflow history</button></div>':''}`);
   if($('workflow-history'))$('workflow-history').onclick=showWorkflows;
-  const input=$('search-conversations');
-  if(input){
-    input.oninput=renderHistoryResults;
-    input.onsearch=renderHistoryResults;
-    input.onkeydown=event=>{
-      if(event.isComposing||event.repeat)return;
-      const first=$('dialog-history').querySelector('button');
-      if(first&&event.key==='ArrowDown'){event.preventDefault();first.focus();}
-      if(first&&event.key==='Enter'){event.preventDefault();first.click();}
-      if(event.key==='Escape'&&input.value){event.preventDefault();event.stopPropagation();input.value='';renderHistoryResults();}
-    };
-  }
   $('dialog-history').onkeydown=event=>{
     const items=[...$('dialog-history').querySelectorAll('button')];
     const index=items.indexOf(event.target);
     if(index<0||event.altKey||event.ctrlKey||event.metaKey||event.isComposing)return;
-    const target={ArrowUp:items[index-1]||input,ArrowDown:items[index+1],Home:items[0],End:items.at(-1)}[event.key];
+    const target={ArrowUp:items[index-1],ArrowDown:items[index+1],Home:items[0],End:items.at(-1)}[event.key];
     if(target){event.preventDefault();target.focus();}
   };
   renderHistoryResults();
@@ -1237,42 +1227,142 @@ async function showWorkflows(){
   }
   await refresh();
 }
-// Everything the calm window keeps out of sight, one search away. Each entry opens the same screen
-// its old button did, so nothing was lost by removing the buttons.
+// Everything the calm window keeps out of sight, one search away. Each entry opens the same screen its old button
+// did. `say` is the request that does the same by voice, and is only given where Talby really understands it
+// (tests/finder.test.cjs asks the intent parser about every one).
 const PLACES=[
-  ['Calendar','calendar events schedule',()=>$('calendar-tool').click()],
-  ['Timers','timer alarm countdown',()=>timers()],
-  ['Attach a file','file files attach upload document',()=>attachFile()],
-  ['Create a PDF report','pdf report document',()=>send('Create a PDF report')],
-  ['Export this conversation','export save share download conversation',()=>$('export').click()],
-  ['Quick actions','quick actions apps shortcuts',()=>quickActions()],
-  ['All commands','commands explore help what can you do',()=>explore()],
-  ['All conversations','history conversations chats past',()=>history(false)],
-  ['What I know','what i know memory remember preferences personal',()=>window.TalbyPersonal?.open()],
-  ['Extensions and permissions','extensions permissions browser access',()=>window.TalbyExtensions?.open()],
-  ['Settings','settings preferences voice microphone language text size',()=>settingsModal()],
-  ['AI and account','account ai model openrouter sign in cloud provider',()=>account()],
-  ['Intelligence and usage','intelligence usage speed privacy local cloud',()=>openIntelligence()],
-  ['About Talby','about version updates feedback help',()=>openAbout()],
-  ['Focus mode','focus distraction calm hide zen',()=>toggleFocus()],
+  {label:'Calendar',words:'calendar events schedule agenda meetings',icon:'calendar',say:'What’s on my calendar today?',run:()=>$('calendar-tool').click()},
+  {label:'Timers',words:'timer alarm countdown',icon:'timer',say:'Show my timers',run:()=>timers()},
+  {label:'Attach a file',words:'file files attach upload document read',icon:'file',say:'Read a file',run:()=>attachFile()},
+  {label:'Create a PDF report',words:'pdf report document',icon:'file',say:'Create a PDF report',run:()=>send('Create a PDF report')},
+  {label:'Export this conversation',words:'export save share download conversation',icon:'share',say:'Export conversation',run:()=>$('export').click()},
+  {label:'New conversation',words:'new chat start fresh clear',icon:'plus',run:()=>$('new-chat').click()},
+  {label:'Quick actions',words:'quick actions apps shortcuts',icon:'grid',run:()=>quickActions()},
+  {label:'All commands',words:'commands explore help what can you do',icon:'compass',say:'What can you do?',run:()=>explore()},
+  {label:'All conversations',words:'history conversations chats past',icon:'history',run:()=>history(false)},
+  {label:'What I know',words:'what i know memory remember preferences personal about me',icon:'memory',run:()=>window.TalbyPersonal?.open()},
+  {label:'Extensions and permissions',words:'extensions permissions browser access chrome folders',icon:'shell',run:()=>window.TalbyExtensions?.open()},
+  {label:'Settings',words:'settings preferences options',icon:'settings',run:()=>settingsModal()},
+  {label:'AI and account',words:'account ai model openrouter sign in cloud provider plan premium',icon:'panel',run:()=>account()},
+  {label:'Intelligence and usage',words:'intelligence usage speed privacy local cloud',icon:'compass',run:()=>openIntelligence()},
+  {label:'About Talby',words:'about version updates feedback help bug problem contact',icon:'shell',run:()=>openAbout()},
+  {label:'Focus mode',words:'focus distraction calm hide zen',icon:'panel',run:()=>toggleFocus()},
 ];
+// Settings by what bothers you ("text too small", "doesn't hear me"), not only by what we named them. Each opens
+// the right page with the right control under your fingers.
+const SETTINGS=[
+  ['Text size','text size font bigger larger smaller small tiny read zoom letters','display','textSize'],
+  ['Appearance','dark light night mode theme colour color bright white black','display','appearance'],
+  ['Contrast','contrast hard see readable accessibility vision','display','contrast'],
+  ['Window surfaces','transparent translucent glass blur opaque see through','display','surfaces'],
+  ['Turtle reactions','turtle mascot animation still','display','mascot'],
+  ['Microphone','microphone mic input hear hears hearing headset wrong device listening','settings','microphone'],
+  ['Motion','motion animation animations stop dizzy reduce still slow','settings','motion-mode'],
+  ['Hey Talby wake word','wake word hey talby hands free name listen always','settings','wake-word'],
+  ['Wake sensitivity','wake sensitivity wakes itself accident false loud quiet','settings','wake-sensitivity'],
+  ['Follow-up listening','follow up followup keep listening after conversation','settings','followup-listening'],
+  ['Speech language','speech language accent english understand','settings','language'],
+  ['Dictation','dictation dictate typing type write words names spelling','settings','dictation-enabled'],
+  ['Spoken answers','voice volume quiet loud speed fast slow faster slower talk talks talking read aloud sound sample','settings','speech-settings'],
+].map(([label,words,page,id])=>({label,words,icon:'settings',kind:'setting',run:()=>openSetting(page,id)}));
+function openSetting(page,id){
+  if(page==='display')window.TalbyPresentation.open(state.settings);else settingsModal();
+  const control=page==='display'?document.querySelector(`#presentation-form [name="${id}"]`):$(id);if(!control)return;
+  const field=control.closest('.field,.dictation-settings')||control;
+  field.classList.add('setting-found');field.scrollIntoView({block:'center'});
+  if(control.matches('select,input,button')&&!control.disabled)control.focus({preventScroll:true});
+}
+// Requests that only look something up or open one thing run at once; anything with details to change is written
+// into the message box first, so nobody's reminder says "drink water" by accident.
+const RUN_NOW=new Set(['timer-list','calendar','briefing','now-playing','notes','show-desktop','start-menu','recycle-bin','folder-connections','screen-text']);
+function commandEntries(){
+  return [...(state.capabilities||[]),...SCREEN_SKILLS].map(item=>{
+    const now=RUN_NOW.has(item.id);
+    return {label:item.title,words:(item.id||'').replace(/-/g,' '),icon:'mic',say:item.example,kind:'command',now,run:()=>now?send(item.example):stageCommand(item.example)};
+  });
+}
+let finderRows=[],finderAt=0,finderAnswer=null,finderAsked=0,finderCommands=[];
+function finder(){
+  finderAnswer=null;finderAt=0;finderCommands=commandEntries();
+  openModal('Search Talby',`<div class="finder-box">${icon('search')}<input type="text" id="finder-input" role="combobox" aria-expanded="true" aria-controls="finder-list" aria-autocomplete="list" aria-label="Search Talby, or ask" placeholder="Find, open or ask" autocomplete="off" spellcheck="false" autofocus></div>
+    <div id="finder-list" class="finder-list" role="listbox" aria-label="Results"></div>
+    <div class="finder-foot"><p id="finder-say" class="finder-say"></p><p id="finder-hint" class="finder-hint" aria-hidden="true"></p></div><p id="finder-count" class="sr-only" role="status"></p>`);
+  modal.dataset.view='finder';
+  const input=$('finder-input');
+  input.oninput=()=>{finderAt=0;finderAnswer=null;renderFinder();peekAnswer(input.value);};
+  input.onkeydown=event=>{
+    if(event.isComposing)return;
+    const page=event.key==='PageDown'?5:event.key==='PageUp'?-5:0,step={ArrowDown:1,ArrowUp:-1}[event.key]||page;
+    if(step&&finderRows.length){event.preventDefault();const last=finderRows.length-1;selectFinder(page?Math.max(0,Math.min(last,finderAt+step)):(finderAt+step+last+1)%(last+1),true);}
+    else if(event.key==='Enter'&&!event.repeat){event.preventDefault();runFinder(finderAt);}
+    else if(event.key==='Escape'&&input.value){event.preventDefault();event.stopPropagation();input.value='';input.oninput();}
+  };
+  renderFinder(true);
+}
+// Sums, units, dates and world clocks answer while you type, on this PC. A late reply to older words is dropped.
+async function peekAnswer(text){
+  const turn=++finderAsked;
+  if(!window.talby.peek||text.trim().length<3)return;
+  try{const found=await window.talby.peek(text);if(turn!==finderAsked||!ownsModal($('finder-list'))||!found?.result)return;finderAnswer=found.result;if(finderAt)finderAt++;renderFinder();}catch{}
+}
+function renderFinder(fresh=false){
+  const host=$('finder-list'),raw=$('finder-input').value.trim(),find=window.TalbyFinder,groups=[];
+  const chatEntry=chat=>({label:chatTitle(chat),icon:'history',kind:'chat',id:chat.id,current:chat.id===state.active,run:()=>navigateChat(chat.id,$('finder-input'))});
+  if(!raw){
+    const usual=(state.moments?.says||[]).slice(0,3).map(item=>({label:item.say,icon:'mic',say:item.say,kind:'command',now:true,run:()=>send(item.say)}));
+    if(usual.length)groups.push(['Your usual',usual]);
+    const recent=state.chats.filter(chat=>chat.id!==state.active).slice(0,3).map(chatEntry);
+    if(recent.length)groups.push(['Pick up again',recent]);
+    groups.push(['Go to',PLACES]);
+  }else{
+    if(finderAnswer)groups.push(['Answer',[{label:finderAnswer,icon:'check',kind:'answer',run:async()=>{try{await navigator.clipboard.writeText(finderAnswer);toast('Answer copied.');}catch{toast('The answer couldn’t be copied.');}}}]]);
+    const chats=find.rank(raw,state.chats.map(chatEntry),4),places=find.rank(raw,PLACES,4),settings=find.rank(raw,SETTINGS,3),commands=find.rank(raw,finderCommands,5);
+    // A place and a command that say the same thing are one result, not two.
+    const said=new Set(places.map(item=>item.say).filter(Boolean));
+    const sections=[['Go to',places],['Settings',settings],['Ask Talby to',commands.filter(item=>!said.has(item.say))],['Conversations',chats]].filter(([,items])=>items.length);
+    // An old conversation that happens to be called "Timer" never pushes the timers themselves down.
+    const best=items=>Math.min(items===chats?20:Infinity,Math.max(...items.map(item=>find.score(find.fold(raw),item))));
+    groups.push(...sections.sort((a,b)=>best(b[1])-best(a[1])));
+    if(raw.length>2)groups.push([sections.length||finderAnswer?'Or':'',[{label:`Ask Talby: “${raw}”`,icon:'send',kind:'ask',say:raw,run:()=>send(raw)}]]);
+  }
+  const key=JSON.stringify([raw,state.active,groups.map(([title,items])=>[title,items.map(item=>item.label)])]);
+  if(host.dataset.key===key)return;host.dataset.key=key;
+  finderRows=groups.flatMap(([,items])=>items);finderAt=Math.min(finderAt,Math.max(0,finderRows.length-1));
+  let index=0;
+  host.innerHTML=groups.map(([title,items],group)=>`<div class="finder-group" role="group" ${title?`aria-labelledby="finder-group-${group}"`:'aria-label="Ask"'}>${title?`<p class="finder-title" id="finder-group-${group}" role="presentation">${escapeHTML(title)}</p>`:''}${items.map(item=>`<button type="button" class="finder-row" role="option" tabindex="-1" id="finder-row-${index}" data-index="${index++}" data-kind="${item.kind||'place'}" aria-selected="false" dir="auto"><span class="finder-icon">${icon(item.icon)}</span><span class="finder-label">${raw&&!['ask','answer'].includes(item.kind)?find.marks(item.label,raw).map(([text,hit])=>hit?`<mark>${escapeHTML(text)}</mark>`:escapeHTML(text)).join(''):escapeHTML(item.label)}</span>${item.current?'<span class="finder-now">Open now</span>':''}</button>`).join('')}</div>`).join('')||'<p class="finder-empty">One more letter and Talby can look, or you can ask.</p>';
+  for(const row of host.querySelectorAll('.finder-row')){
+    row.onclick=()=>runFinder(Number(row.dataset.index));
+    row.onpointermove=()=>{if(finderAt!==Number(row.dataset.index))selectFinder(Number(row.dataset.index));};
+    row.onpointerdown=event=>event.preventDefault();
+  }
+  setText($('finder-count'),raw?finderRows.length===1?'1 result':finderRows.length+' results':'');
+  selectFinder(finderAt,!fresh);if(fresh)host.scrollTop=0;
+}
+function selectFinder(index,scroll=false){
+  const host=$('finder-list'),item=finderRows[index];finderAt=index;
+  host.querySelector('[aria-selected="true"]')?.setAttribute('aria-selected','false');
+  const row=$('finder-row-'+index),input=$('finder-input'),line=$('finder-say');
+  if(!row||!item){input.removeAttribute('aria-activedescendant');line.replaceChildren();setText($('finder-hint'),'');return;}
+  row.setAttribute('aria-selected','true');input.setAttribute('aria-activedescendant',row.id);
+  if(scroll){if(index)row.scrollIntoView({block:'nearest'});else host.scrollTop=0;}
+  setText($('finder-hint'),'Enter to '+({chat:'open',setting:'change',answer:'copy',ask:'ask',command:item.now?'do it':'write it'}[item.kind]||'open'));
+  const say=item.kind==='ask'?'':item.say||'';
+  if(line.dataset.say===say)return;line.dataset.say=say;
+  line.innerHTML=say?`<span class="finder-wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>Next time, say <b dir="auto">“${escapeHTML(say.replace(/[.]$/,''))}”</b></span>`:'';
+  if(say)row.setAttribute('aria-describedby','finder-say');
+}
+function runFinder(index){
+  const item=finderRows[index];if(!item)return;
+  if(item.kind==='chat'){item.run();return;}
+  closeModal();item.run();
+}
 function renderHistoryResults(){
-  const host=$('dialog-history'),raw=$('search-conversations')?.value||'',query=searchKey(raw),searching=Boolean($('search-conversations'));
-  const matches=state.chats.filter(chat=>searchKey(chatTitle(chat)).includes(query));
-  // An empty search lists every place, so nothing hidden is undiscoverable (NN/g: hidden features need a visible way in).
-  const places=searching&&!query?PLACES:searching&&query?PLACES.filter(([label,words])=>` ${searchKey(label+' '+words)}`.includes(' '+query)):[];
-  const ask=searching&&raw.trim().length>=3&&!places.length&&!matches.length?raw.trim():'';
-  const key=JSON.stringify([state.active,query,matches.map(chat=>[chat.id,chat.title]),places.map(p=>p[0]),ask]);
+  const host=$('dialog-history'),matches=state.chats;
+  const key=JSON.stringify([state.active,matches.map(chat=>[chat.id,chat.title])]);
   if(host.dataset.results===key)return;
   const previousId=document.activeElement?.dataset.chatId;
   host.dataset.results=key;host.replaceChildren();
-  for(const [label,,run] of places){
-    const button=document.createElement('button');button.type='button';button.className='action-tile place-result';button.textContent=label;
-    button.onclick=()=>{closeModal();run();};host.append(button);
-  }
-  if(ask){const button=document.createElement('button');button.type='button';button.className='action-tile place-result ask-result';button.textContent=`Ask Talby: “${ask}”`;button.dir='auto';button.onclick=()=>{closeModal();send(ask);};host.append(button);}
-  const found=[places.length&&(places.length===1?'1 place':places.length+' places'),matches.length&&(matches.length===1?'1 conversation':matches.length+' conversations')].filter(Boolean).join(' and ');
-  setText($('history-result-count'),found?found+'.':ask?'Nothing found. Press Enter to ask Talby.':query?'No matching conversations.':'No conversations yet.');
+  setText($('history-result-count'),matches.length?(matches.length===1?'1 conversation':matches.length+' conversations')+'.':'No conversations yet.');
   for(const chat of matches){
     const button=document.createElement('button');button.type='button';button.className='action-tile';
     button.dataset.chatId=chat.id;button.textContent=chatTitle(chat);button.dir='auto';
@@ -1280,7 +1370,7 @@ function renderHistoryResults(){
     markCurrent(button,chat.id===state.active);
     button.onclick=()=>navigateChat(chat.id,button);host.append(button);
   }
-  if(previousId)([...host.children].find(button=>button.dataset.chatId===previousId)||$('search-conversations')||$('modal-title')).focus({preventScroll:true});
+  if(previousId)([...host.children].find(button=>button.dataset.chatId===previousId)||$('modal-title')).focus({preventScroll:true});
 }
 function updateCalendar(){
   const date=new Date();
