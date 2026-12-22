@@ -32,8 +32,8 @@
     const busy=switching!==null||!!data.workspaceStarting;
     toggle.checked=Boolean(data.enabled);toggle.disabled=busy;
     $('access-browser').setAttribute('aria-busy',String(busy));
-    setText($('browser-state'),switching===false?'Turning off…':busy?'Opening…':data.workspace?'On':data.state==='connected'?'Connected':extensionEnabled?'Bridge ready':data.state==='error'?'Check connection':'Off');
-    setText($('browser-status'),data.message||'Chrome access is off.');
+    setText($('browser-state'),switching===false?'Turning off…':busy?'Opening…':data.proof==='ready'?'Connected':data.proof==='probe-failed'?'Check connection':data.workspace?'On':data.state==='connected'?'Linked':extensionEnabled?'Bridge ready':data.state==='error'?'Check connection':'Off');
+    setText($('browser-status'),(['ready','probe-failed'].includes(data.proof)&&data.proofMessage)||data.message||'Chrome access is off.');
     $('browser-optional').hidden=false;
     $('browser-legacy-setup').hidden=!!extensionEnabled;
     $('browser-install').hidden=!extensionEnabled;

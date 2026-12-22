@@ -20,3 +20,9 @@ test('summary gives p50/p95 per segment over the kept traces',()=>{
   const s=v.summary().find(x=>x.name==='endpointToText');
   assert.equal(s.count,10);assert.equal(s.p50Ms,600);assert.equal(s.p95Ms,1000);assert.equal(s.maxMs,1000);
 });
+test('the painted answer is counted once, on the request it belongs to, and never when the pill appears much later',()=>{
+  const {v,at}=mk();
+  at(0,'capture');at(500,'endpoint');at(700,'transcript');at(720,'acted');v.finish();at(790,'bogus');
+  assert.deepEqual([v.shown()?.seg.resultToShown,v.shown()],[70,null]);assert.equal(v.summary().find(x=>x.name==='endToShown').p50Ms,290);
+  at(1000,'capture');at(1100,'endpoint');at(1200,'acted');v.finish();at(9000,'bogus');assert.equal(v.shown(),null);
+});

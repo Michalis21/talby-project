@@ -93,6 +93,7 @@ internal static class TalbySystemHost {
     [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr hwnd,uint flags);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern bool GetMonitorInfo(IntPtr monitor,ref MonitorInfo info);
     [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr hwnd,int attribute,out Rect value,int size);
+    [DllImport("dwmapi.dll")] static extern int DwmFlush();
     [DllImport("dwmapi.dll",EntryPoint="DwmGetWindowAttribute")] static extern int DwmCloaked(IntPtr hwnd,int attribute,out int value,int size);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern IntPtr LoadKeyboardLayout(string id,uint flags);
     [DllImport("user32.dll")] static extern int GetKeyboardLayoutList(int count,IntPtr[] list);
@@ -324,6 +325,19 @@ internal static class TalbySystemHost {
         Thread.Sleep(20);
         return new {window=window,verified=false};
     }
+    // Takes the browser tab in front to a web address in one request: address bar, address, no suggestion, Enter.
+    // Only a browser, only http or https, and the same window is checked before every step.
+    static readonly HashSet<string> Browsers=new HashSet<string>(StringComparer.OrdinalIgnoreCase){"chrome","msedge","firefox","brave","opera","vivaldi","arc"};
+    static object BrowserGo(Dictionary<string,object> request){
+        string url=Str(request,"url",2000);if(!Regex.IsMatch(url,@"^https?://[\x21-\x7E]+$"))throw new Failure("request","That address can't be opened.");
+        IntPtr hwnd;var window=FrontTarget(request,out hwnd);if(!Browsers.Contains((string)window["app"]))throw new Failure("not_browser","The window in front is not a browser, so nothing was typed.");
+        Action<List<INPUT>,int> send=(keys,rest)=>{if(GetForegroundWindow()!=hwnd)throw new Failure("focus_changed","You switched windows, so Talby stopped.",SideEffectStarted);
+            SideEffectStarted=true;var arr=keys.ToArray();if(SendInput((uint)arr.Length,arr,Marshal.SizeOf(typeof(INPUT)))!=arr.Length)throw new Failure("blocked","Windows blocked Talby's keys in this app.",true);Thread.Sleep(rest);};
+        send(new List<INPUT>{Key(0x11,false),Key(0x4C,false),Key(0x4C,true),Key(0x11,true)},50);
+        var text=new List<INPUT>();foreach(char c in url){text.Add(Unit(c,false));text.Add(Unit(c,true));}send(text,40);
+        send(new List<INPUT>{Key(0x2E,false),Key(0x2E,true)},15);send(new List<INPUT>{Key(0x0D,false),Key(0x0D,true)},0);
+        return new {window=window,verified=false};
+    }
     // Caps Lock is global (not tied to the window in front), so it is read and toggled directly. A console
     // thread's key state only refreshes when asked, so it is re-synced before every read.
     static bool CapsOn(){GetKeyState(0x14);var keys=new byte[256];GetKeyboardState(keys);return (keys[0x14]&1)!=0;}
@@ -423,8 +437,10 @@ internal static class TalbySystemHost {
 
     static object Execute(Dictionary<string,object> request){
         string action=Str(request,"action",24);
-        if(action=="version")return new {protocol=1,platform="windows-x64",capabilities=new[]{"volume","mute","brightness","battery","lock","media","foreground","type","apps","window","keyboard","key-wait","copy-selection","edit-keys","press-keys","scroll","theme","screen-off","caps-lock"}};
+        if(action=="version")return new {protocol=1,platform="windows-x64",capabilities=new[]{"volume","mute","brightness","battery","lock","media","foreground","type","apps","window","keyboard","key-wait","copy-selection","edit-keys","press-keys","browser-go","frames","scroll","theme","screen-off","caps-lock"}};
         if(action=="status"){object volume=null;try{volume=ReadVolume(Endpoint());}catch{}return new {volume=volume,brightness=ReadBrightness(),battery=Battery()};}
+        // Two finished frames: whatever was hidden before this call is off the screen when it returns.
+        if(action=="frames"){if(DwmFlush()!=0||DwmFlush()!=0)throw new Failure("unavailable","Windows did not report its frames.");return new {shown=2};}
         if(action=="foreground")return new {window=Describe(GetForegroundWindow())};
         if(action=="volume")return SetVolume(request);
         if(action=="mute")return SetMute(request);
@@ -439,6 +455,7 @@ internal static class TalbySystemHost {
         if(action=="copy-selection")return CopySelection(request);
         if(action=="edit-keys")return EditKeys(request);
         if(action=="press-keys")return PressKeys(request);
+        if(action=="browser-go")return BrowserGo(request);
         if(action=="scroll")return Scroll(request);
         if(action=="key-wait")return KeyWait(request);
         if(action=="apps")return new {windows=AppWindows()};

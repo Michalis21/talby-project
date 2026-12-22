@@ -1,5 +1,6 @@
 'use strict';
 const {EventEmitter}=require('node:events'),fs=require('node:fs/promises'),path=require('node:path'),net=require('node:net'),crypto=require('node:crypto'),{spawn}=require('node:child_process');
+const {readiness}=require('./browser-readiness.cjs');
 const {frame,BrowserFrames}=require('./browser-wire.cjs'),config=require('../browser-config.json'),hostManifest=require('../browser-host-manifest.json');
 const resourceManifest=require('../browser-resources.json');
 const {ChromeWorkspace}=require('./chrome-workspace.cjs');
@@ -22,7 +23,11 @@ class BrowserBridge extends EventEmitter{
     const extensionConnected=[...this.clients.values()].filter(c=>c.socket&&c.ready&&c.scope===scope).length;
     const state=workspace?'connected':starting?'installing':this.state;
     const message=workspace?'Talby Chrome is connected. Open the page you want to use in that window.':starting?'Opening a dedicated Chrome window…':this.message;
-    return {state,message,workspace,workspaceStarting:starting,enabled:workspace||this.enabled,extensionEnabled:this.enabled,extensionConnected,connected:extensionConnected+Number(workspace),extensionId:config.extensionId,selected:this.selected,shared:[...this.grants.values()].filter(g=>g.scope===scope&&g.expiresAt>this.now()).map(({id,title,url,mode,expiresAt})=>({id,title,url:displayURL(url),mode,expiresAt})),approval:this.approval&&this.approval.scope===scope?{id:this.approval.id,action:this.approval.action,label:this.approval.label,value:this.approval.value,url:displayURL(this.approval.url),expiresAt:this.approval.expiresAt}:null};
+    const view={state,message,workspace,workspaceStarting:starting,enabled:workspace||this.enabled,extensionEnabled:this.enabled,extensionConnected,connected:extensionConnected+Number(workspace),extensionId:config.extensionId,selected:this.selected,shared:[...this.grants.values()].filter(g=>g.scope===scope&&g.expiresAt>this.now()).map(({id,title,url,mode,expiresAt})=>({id,title,url:displayURL(url),mode,expiresAt})),approval:this.approval&&this.approval.scope===scope?{id:this.approval.id,action:this.approval.action,label:this.approval.label,value:this.approval.value,url:displayURL(this.approval.url),expiresAt:this.approval.expiresAt}:null};
+    // A proof only counts for the same profile and a tab that is still shared.
+    const probe=this.lastRead?.scope===scope&&this.grants.has(this.lastRead.grantId)?this.lastRead:null;
+    const {state:proof,message:proofMessage}=readiness(view,{probe,now:this.now()});
+    return {...view,proof,proofMessage};
   }
   async enableWorkspace(){
     const scope=this.scope();
@@ -234,7 +239,16 @@ class BrowserBridge extends EventEmitter{
       }catch{fail(new Error('The browser disconnected.'));}
     });
   }
-  read(id,signal,checkPermission){return this.#request('read',id,{},signal,checkPermission);}
+  // Every read the person asks for is also the live proof behind “Connected” (CAT-A314). Talby never reads a page only to test itself.
+  async read(id,signal,checkPermission){
+    const grantId=id??this.selected,scope=this.scope();
+    const note=(ok,reason)=>{this.lastRead={ok,reason,at:this.now(),grantId,scope};this.update();};
+    try{const page=await this.#request('read',id,{},signal,checkPermission);note(true);return page;}
+    catch(error){
+      if(!error?.cancelled&&!error?.notStarted&&error?.name!=='AbortError'&&this.grants.has(grantId))note(false,/did not respond in time/.test(error?.message)?'timeout':'unknown');
+      throw error;
+    }
+  }
   prepareNavigation(){
     const workspace=this.workspace,client=this.workspaceClient;
     if(!workspace?.active||!client?.ready||client.scope!==this.scope()){

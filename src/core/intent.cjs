@@ -22,7 +22,7 @@ const {parseDeliverable,validateDeliverable}=require('./deliverables.cjs');
 const {parseWorkstreams,validateWorkstreams}=require('./workstreams.cjs');
 const {parseSchedule,validateScheduleStep}=require('./scheduled.cjs');
 const {parseSiteSearch,SITES:SEARCH_SITES}=require('./site-search.cjs');
-const {parseSearchOpen,canOpenTop}=require('./search-open.cjs');const {parseSiteThen}=require('./site-then.cjs');
+const {parseSearchOpen,parseWatch,canOpenTop}=require('./search-open.cjs');const {parseSiteThen}=require('./site-then.cjs');
 const {sessionControl}=require('./session-controls.cjs');
 const {parseClipboardHistory,validateClipHistoryStep}=require('./clipboard-history.cjs');
 const {parseScreenMemory,validateScreenMemoryStep}=require('./screen-memory.cjs');
@@ -289,6 +289,8 @@ function parseIntentOnce(raw) {
   {const t=/^(?:go to|switch to|jump to) (?:the )?(?:(?:first|second|third|fourth|fifth|sixth|seventh|eighth|last) tab|tab (?:number )?\d)[.!]?$/i.exec(raw.trim().replace(/^(?:hey |ok |okay )?talby[,!]?\s*/i,'').replace(/\s+please$/i,''));if(t){const k=parseKeyCommand(t[0].toLowerCase().replace(/[.!]$/,''));if(k)return validateKeyStep(k);}}
   {const k=/^(?:go to|jump to|scroll to) (?:the )?(?:top|bottom|start|beginning|end)(?: of (?:the|this) page)?[.!]?$/i.test(raw.trim().replace(/^(?:hey |ok |okay )?talby[,!]?\s*/i,'').replace(/\s+please$/i,''))?parseKeyCommand('go to the '+(/bottom|end/i.test(raw)?'bottom':'top')):null;if(k)return validateKeyStep(k);}
   {const sc=require('./screen-control.cjs').parseScreenControl(clean);if(sc)return sc;}
+  {const sa=/\b(?:okay|ok|done|all set|confirmations)\b/i.test(raw)?require('./spoken-ack.cjs').parseAckCommand(raw):null;if(sa)return sa;}
+  {const es=/\b(?:finish|done|speaking|talking|speak|talk)/i.test(clean)?require('./early-start.cjs').parseEarlyCommand(clean):null;if(es)return es;}
   const desktopCommand=parseDesktopCommand(clean);if(desktopCommand)return desktopCommand.type==='clarify'?desktopCommand:validateDesktopStep(desktopCommand);
   // "Add Kubernetes to my dictionary": the spelling is kept exactly as written.
   // "Undo that": Talby reverses its own most recent change.
@@ -298,6 +300,7 @@ function parseIntentOnce(raw) {
   const dictionaryCommand=parseDictionaryCommand(clean);if(dictionaryCommand)return validateDictionaryStep(dictionaryCommand);
   // “Search X and open the first result” goes straight to the top result.
   const searchOpen=parseSearchOpen(clean);if(searchOpen)return searchOpen;
+  {const w=parseWatch(clean);if(w)return w.type==='open'?parseIntent('open '+w.name):w;}
   const chromeSearch=parseChromeSearch(clean);if(chromeSearch)return chromeSearch;
   // “Let me type this” and “keep listening for my next instruction” control Talby itself.
   const control=sessionControl(clean);if(control==='typing')return {type:'help',topic:'typing'};if(control==='listen')return {type:'listen'};

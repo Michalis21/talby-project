@@ -14,7 +14,7 @@
   const chunks=text=>{const parts=String(text).match(/[^.!?;\n]+[.!?;]*\s*|\n+/g)||[String(text)];const out=[];let cur='';
     for(const p of parts){if((cur+p).length>220&&cur){out.push(cur.trim());cur='';}cur+=p;}if(cur.trim())out.push(cur.trim());return out.filter(Boolean);};
   let generation=0;
-  function speak({text,voice,rate=1,lang,volume=1}={}){
+  function speak({text,voice,rate=1,lang,volume=1,untilEnd=false}={}){
     if(!synth)return Promise.resolve({started:false});
     const gen=++generation;synth.cancel();
     const v=synth.getVoices().find(x=>x.name===voice)||null;
@@ -24,7 +24,9 @@
       list.forEach((part,i)=>{const u=new SpeechSynthesisUtterance(part);if(v)u.voice=v;if(lang)u.lang=lang;u.rate=Math.min(2,Math.max(0.5,Number(rate)||1));u.volume=Math.min(1,Math.max(0.1,Number(volume)||1));
         // Word boundaries drive the turtle's mouth; voices that send none leave it closed.
         u.onboundary=event=>{if(gen===generation&&event.name!=='sentence')window.TalbyMotion?.speak?.(part.slice(event.charIndex,event.charIndex+(event.charLength||part.slice(event.charIndex).search(/\s|$/))));};
-        if(i===0){u.onstart=()=>settle({started:gen===generation});u.onerror=()=>settle({started:false});}
+        if(i===0){if(!untilEnd)u.onstart=()=>settle({started:gen===generation});u.onerror=event=>settle({started:false,reason:String(event?.error||'')});}
+        // A short word is awaited to its end, so the microphone opens only after it.
+        if(untilEnd&&i===list.length-1)u.onend=()=>settle({started:gen===generation});
         synth.speak(u);});
       setTimeout(()=>settle({started:synth.speaking&&gen===generation}),3000);
     });

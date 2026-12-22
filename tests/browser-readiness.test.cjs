@@ -26,3 +26,25 @@ test('revoked or lost sharing downgrades a previously ready state',()=>{
   const p={ok:true,at:T};assert.equal(r(snap(),{probe:p,now:T}).state,'ready');
   assert.equal(r(snap({shared:[]}),{probe:p,now:T}).state,'waiting-tab');assert.equal(r(snap({connected:0,shared:[]}),{probe:p,now:T}).state,'waiting-extension');
 });
+test('the bridge says Connected only after a page the person asked for was really read',async t=>{
+  const {BrowserBridge}=require('../src/core/browser-bridge.cjs'),{randomUUID}=require('node:crypto');
+  let now=1e6,scope='local',reply='ok';
+  const bridge=new BrowserBridge({dir:'/tmp/none',resources:'/tmp/none',scope:()=>scope,now:()=>now,requestTimeout:30});
+  const alive=setInterval(()=>{},20); // the bridge's own timers never keep the process running
+  t.after(()=>{clearInterval(alive);bridge.dispose();});
+  bridge.enabled=true;bridge.state='connected';
+  bridge.clients.set('c1',{id:'c1',ready:true,scope,socket:{destroy(){},end(){}}});
+  bridge.grants.set('g1',{id:'g1',clientId:'c1',scope,title:'A',url:'https://example.com/',mode:'read',expiresAt:now+3600000});bridge.selected='g1';
+  bridge.send=(client,message)=>{if(message.type!=='action'||reply==='silent')return;
+    queueMicrotask(()=>{const job=bridge.pending.get(message.id);try{job.done(bridge.result(job,{url:'https://example.com/',title:'A',text:'hello',elements:[],snapshotId:randomUUID()}));}catch(e){job.fail(e);}});};
+  assert.equal(bridge.snapshot().proof,'untested');
+  await bridge.read('g1');
+  assert.equal(bridge.snapshot().proof,'ready');
+  now+=6*60000;assert.equal(bridge.snapshot().proof,'untested','an old read is not proof');
+  reply='silent';await assert.rejects(bridge.read(),/did not respond/);
+  assert.equal(bridge.snapshot().proof,'probe-failed');assert.match(bridge.snapshot().proofMessage,/didn’t answer in time/);
+  const stop=new AbortController(),pending=bridge.read('g1',stop.signal);const before=bridge.lastRead;stop.abort();await assert.rejects(pending);
+  assert.equal(bridge.lastRead,before,'cancelling says nothing about the connection');
+  reply='ok';await bridge.read('g1');assert.equal(bridge.snapshot().proof,'ready');
+  bridge.grants.delete('g1');assert.notEqual(bridge.snapshot().proof,'ready','proof ends with the shared tab');
+});

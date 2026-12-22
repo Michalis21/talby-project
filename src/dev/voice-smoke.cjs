@@ -114,6 +114,8 @@ async function run(ctx){
     const verdict=()=>events.slice(from).find(e=>['transcript','review','empty','capture-error','error'].includes(e.type));
     await until(verdict,60000);
     const result=verdict(),played=path.join(micDir,name+'.played');
+    // A quick answer can come before the clip's own silence is over.
+    if(result)await until(()=>(fs.statSync(played,{throwIfNoEntry:false})?.size||0)>0,5000);
     let spokenEnd=null;try{spokenEnd=JSON.parse(fs.readFileSync(played,'utf8')).endedAt-quietEnd(clip.file);fs.rmSync(played);}catch{}
     record.heard=result?.text||null;record.outcome=result?.type||'timeout';
     if(result&&spokenEnd)record.speechEndToWordsMs=result.at-spokenEnd;

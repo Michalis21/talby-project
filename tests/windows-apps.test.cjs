@@ -209,3 +209,11 @@ test('after another step closed a window, the earlier look at the app is not reu
   const opened=await apps.open(prepared);
   assert.equal(opened.existing,false);
 });
+
+// Seen on Windows: "Open Notepad" began early, the finished request had looked just before that window came up, and two opened.
+test('an app that opened after the look is not opened a second time',async()=>{
+  const {apps,sent}=setup([false,false,true,true]);
+  const early=await apps.prepare('notepad'),final=await apps.prepare('notepad');
+  assert.equal((await apps.open(early)).existing,false);assert.equal(sent.length,1);
+  assert.deepEqual(await apps.open(final),{existing:true,verified:true});assert.equal(sent.length,1);
+});
