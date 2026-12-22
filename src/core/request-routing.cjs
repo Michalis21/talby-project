@@ -319,6 +319,8 @@ function interpretRequest(text,options={}){
     const desk=require('./desk-time.cjs').parseDeskTime(bare);if(desk)return desk;
     // "Join my meeting" (CAT-A415).
     const join=require('./join-meeting.cjs').parseJoin(bare);if(join)return validateAction(join);
+    // "Remind me when I'm back", "Ten minutes before my meeting", "after lunch" (CAT-A418).
+    const moment=require('./remind-moment.cjs').parseMoment(bare,words=>interpretRequest(words,{now:options.now}),new Date(options.now??Date.now()));if(moment)return ['timer','calendar'].includes(moment.type)?validateAction(moment):moment;
     // "Open Outlook every weekday at 9", "Every morning, open my news" (CAT-A411).
     const often=require('./every-day.cjs').parseEveryDay(bare,words=>interpretRequest(words,{now:options.now}));if(often)return often;
     const rule=require('./rules.cjs').parseRule(bare,words=>interpretRequest(words,{now:options.now}));if(rule)return rule;

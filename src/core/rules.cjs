@@ -7,7 +7,7 @@
 const {processesFor}=require('./window-control.cjs');
 const {mayRunLater,asPromise,plainWords,putBack}=require('./later.cjs');
 const desk=require('./desk-time.cjs'),everyDay=require('./every-day.cjs');
-const MOST_AWAKE=720,MAX_RULES=20,PENDING_MS=2*60000;
+const BACK_MS=5*60000,MOST_AWAKE=720,MAX_RULES=20,PENDING_MS=2*60000;
 const PC='(?:pc|computer|laptop|machine|notebook|screen)',THE='(?:the |my |this )',END='(?:ends|ended|is done|is up|is over|is finished|is complete|finishes|finished|completes|goes off|rings|runs out)';
 const POWER='(?:charger|power(?: cable| cord)?|cable|laptop|pc|computer|notebook)';
 const EARS='(?:headphones|headset|earphones|earbuds|ear buds|airpods|buds)',USER='(?:an app|any app|another app|some app|an app or website|someone|somebody|anyone|anybody|something|anything)',USES='(?:uses|is using|opens|starts using|turns on|switches on|accesses|gets into)',COMES='(?:turns on|comes on|goes on|switches on|is on|is used|is being used|gets used|starts)';
@@ -28,6 +28,8 @@ const PLAIN=[
   ['plug',`i plug in ${THE}?${POWER}|i plug ${THE}?${POWER} in|i (?:connect|charge) ${THE}?${POWER}|${THE}(?:charger|laptop|cable) (?:is|gets) (?:plugged in|connected)|${THE}(?:laptop|battery) (?:is|starts) charging`],
   ['unlock',`i unlock ${THE}?${PC}`],['lock',`i lock ${THE}?${PC}|${PC} (?:is|gets) locked`],
   ['online',`${THE}(?:internet|wi-?fi|connection|network) (?:is|comes|gets) (?:back(?: on| online)?|working(?: again)?)|i'm (?:back )?online(?: again)?`],
+  // After “online”: “I'm back online” is about the connection (CAT-A418).
+  ['back',`(?:i(?:'m| am| get| come| have come|'ve come)?|we get|we're) back(?: (?:to|at|in|on|in front of) ${THE}?(?:pc|computer|laptop|desk|office|work|screen|house))?(?: from (?!the pc)(?:(?:the|my|a) )?[a-z]+)?|i return(?: to ${THE}?(?:pc|computer|laptop|desk))?|i(?:'m| am) (?:at|on|using) ${THE}?(?:pc|computer|laptop)(?: again)?|i sit (?:back )?down(?: again)?`],
   ['battery-full',`${THE}battery (?:is|gets) (?:full|fully charged|charged)|${THE}(?:laptop|pc|computer) is (?:fully )?charged`],
   ['battery-above',`${THE}battery (?:reaches|hits|gets to|is at|is above|is over|goes above|goes over) (\\d{1,3}) ?(?:%|percent)`],
   ['battery-low',`${THE}battery (?:is|gets|runs|is getting) low|${THE}battery (?:drops|falls|goes|is|gets) (?:to|under|below) (\\d{1,3}) ?(?:%|percent)`]
@@ -71,7 +73,7 @@ function parseRule(text,interpret){
   for(const [re,read] of COMMANDS){const m=re.exec(said),got=m&&read(m,said);if(got)return {type:'help',topic:'rules',...got};}
   // “Keep my PC awake until the download finishes”: done now, put back by a rule that runs once (CAT-A408).
   const until=/^(.{3,80}?),? (?:until|till) (.{4,80})$/.exec(said),when=until&&readCondition(until[2]);
-  if(when&&!when.rest.trim()&&!['camera','microphone','start'].includes(when.on)){
+  if(when&&!when.rest.trim()&&!['camera','microphone','start','back'].includes(when.on)){
     const words=plainWords(cased(clean,until[1]));let now=null;try{now=interpret(words);}catch{}
     const back=putBack(now);
     if(back&&(now.control==='keep-awake'||mayRunLater(now)))return {type:'help',topic:'rules',op:'add',now:now.control==='keep-awake'?{...now,minutes:MOST_AWAKE}:now,rule:{on:when.on,...(when.app?{app:when.app}:{}),...(when.at?{at:when.at}:{}),run:back,every:false}};
@@ -113,14 +115,14 @@ function parseRule(text,interpret){
   return make(lead,cond,always,run,tell);
 }
 function make(lead,{rest,...when},always,run,tell){
-  const every=/^(?:whenever|every ?time|each time)$/.test(lead)||always?true:/^(?:as soon as|once|the next time|next time)$/.test(lead)||['timer','download'].includes(when.on)?false:['camera','microphone','start'].includes(when.on)||!tell; // A lookout that stops after one app is no lookout.
+  const every=/^(?:whenever|every ?time|each time)$/.test(lead)||always?true:/^(?:as soon as|once|the next time|next time)$/.test(lead)||['timer','download','back'].includes(when.on)?false:['camera','microphone','start'].includes(when.on)||!tell; // A lookout that stops after one app is no lookout.
   return {type:'help',topic:'rules',op:'add',rule:{...when,...(run?{run:run.charAt(0).toUpperCase()+run.slice(1)}:{tell}),every}};
 }
 // The words as they were said, with their capitals: "Coldplay", not "coldplay".
 function cased(original,lower){const at=original.toLowerCase().indexOf(lower);return at<0?lower:original.slice(at,at+lower.length);}
 // The condition said back to the person.
 function spoken({on,app,at}){
-  return {start:'your PC starts',away:`you’ve been away for ${on==='away'?desk.span(at*60000):''}`,desk:`you have worked for ${on==='desk'?desk.span(at*60000):''}`,camera:'an app uses your camera',microphone:'another app uses your microphone','headphones-on':'you connect your headphones','headphones-off':'you disconnect your headphones',timer:'the timer ends',download:'the download finishes',unplug:'you unplug the charger',plug:'you plug in the charger',lock:'you lock this PC',unlock:'you unlock this PC',online:'the internet is back',
+  return {start:'your PC starts',back:'you’re back at this PC',away:`you’ve been away for ${on==='away'?desk.span(at*60000):''}`,desk:`you have worked for ${on==='desk'?desk.span(at*60000):''}`,camera:'an app uses your camera',microphone:'another app uses your microphone','headphones-on':'you connect your headphones','headphones-off':'you disconnect your headphones',timer:'the timer ends',download:'the download finishes',unplug:'you unplug the charger',plug:'you plug in the charger',lock:'you lock this PC',unlock:'you unlock this PC',online:'the internet is back',
     'battery-full':'the battery is full','battery-above':`the battery reaches ${at}%`,'battery-low':`the battery drops to ${at}%`,'app-open':`${app} opens`,'app-close':`${app} closes`}[on];
 }
 const deed=rule=>rule.run?asPromise(rule.run):rule.tell==='it'?'tell you':`remind you: ${rule.tell}`;
@@ -129,7 +131,7 @@ function addedMessage(rule,{note=''}={}){return (rule.on==='desk'?desk.addedMess
 // The first sentence says what happened; its own hint about undoing would contradict the promise that follows.
 function untilMessage(done,rule){return /PC sleep/.test(rule.run)?`Your PC and screen stay awake. When ${spoken(rule)}, I’ll let them sleep again, or after ${MOST_AWAKE/60} hours at the latest.`:`${String(done).split(/(?<=[.!])\s/)[0]} When ${spoken(rule)}, I’ll ${deed(rule)}.`;}
 function listMessage(rules){return rules.length?`${rules.length===1?'You have one rule':`You have ${rules.length} rules`}:\n${rules.map((r,i)=>`${i+1}. ${ruleText(r)}`).join('\n')}\nSay “Delete rule 1” to stop one.`:'You have no rules yet. Try “When I open Spotify, set the volume to 40”.';}
-const ONS=new Set(['clock','start','away','desk','camera','microphone','headphones-on','headphones-off','timer','download','unplug','plug','lock','unlock','online','battery-full','battery-above','battery-low','app-open','app-close']);
+const ONS=new Set(['clock','start','away','back','desk','camera','microphone','headphones-on','headphones-off','timer','download','unplug','plug','lock','unlock','online','battery-full','battery-above','battery-low','app-open','app-close']);
 // Saved with the settings, so each rule is checked like anything read from disk.
 function cleanRules(value){
   if(!Array.isArray(value))return [];
@@ -185,12 +187,18 @@ class RuleWatch{
     this.left??=new Set();if(idle<60000)this.left.clear();
     return rules.filter(r=>r.on==='away'&&idle>=r.at*60000&&!this.left.has(r.id)&&this.left.add(r.id));
   }
+  // Back at the PC (CAT-A418): the first key or mouse move after five minutes without one, after a lock, or after Talby was off.
+  leave(){this.leftAt=true;}
+  back(rules,idle){
+    if(idle>=BACK_MS)this.leftAt=true;else if(this.leftAt&&idle<30000){this.leftAt=false;return rules.filter(r=>r.on==='back');}
+    return [];
+  }
   // Windows can report the cable twice for one plug.
   cable(rules,onBattery){const changed=this.power!==null&&this.power!==onBattery;this.power=onBattery;return changed?rules.filter(r=>r.on===(onBattery?'unplug':'plug')):[];}
   queue(rules){const at=this.now();for(const rule of rules)if(!this.waiting.some(w=>w.rule.id===rule.id))this.waiting.push({rule,at});}
   // Runs one at a time, when Talby is free. Too late to matter means not at all.
   next(){const now=this.now();this.waiting=this.waiting.filter(w=>now-w.at<=PENDING_MS);return this.waiting.shift()?.rule||null;}
 }
-const toldMessage=rule=>rule.on==='desk'?desk.breakMessage(rule):rule.tell==='it'&&rule.who?.length?`${rule.who.join(' and ')} just started using your ${rule.on}. Say “Open ${rule.on} settings” to decide which apps may.`:rule.tell==='it'?spoken(rule).replace(/^./,c=>c.toUpperCase())
+const toldMessage=rule=>rule.on==='desk'?desk.breakMessage(rule):rule.on==='back'&&rule.tell!=='it'?`Welcome back. You wanted a reminder: ${rule.tell}.`:rule.tell==='it'&&rule.who?.length?`${rule.who.join(' and ')} just started using your ${rule.on}. Say “Open ${rule.on} settings” to decide which apps may.`:rule.tell==='it'?spoken(rule).replace(/^./,c=>c.toUpperCase())
   .replace(/ ends$/,' has ended').replace(/ finishes$/,' is finished').replace(/ opens$/,' is open now').replace(/ closes$/,' is closed now').replace(/^(You) (dis)?connect /,'$1 $2connected ').replace(/^You /,'You just ').replace(/ just (un)?plug(?= )/,' just $1plugged').replace(/ just (un)?lock(?= )/,' just $1locked').replace(/ drops to .*/,' is low').replace(/ reaches (\d+%)$/,' is at $1')+'.':'You wanted a reminder: '+rule.tell+'.';
 module.exports={parseRule,cleanRules,pickRules,same,ruleText,addedMessage,untilMessage,listMessage,toldMessage,spoken,RuleWatch,MAX_RULES,PENDING_MS};

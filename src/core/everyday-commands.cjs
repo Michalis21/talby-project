@@ -91,6 +91,8 @@ function parseClockReminder(s,now=new Date(),clean){
   if(day==='tonight'&&!clock.fixed){if(clock.hour>=1&&clock.hour<12)clock.hour+=12;else if(clock.hour===12)clock.hour=0;clock.fixed=true;}
   const tomorrow=/tomorrow|αυριο/.test(day);
   let next=secondsUntil(clock,now,weekday||(tomorrow?1:0));
+  // “At 5”, asked in the evening, is five tomorrow afternoon, not five in the morning (CAT-A418). A night owl's “at 1” is still tonight.
+  if(!clock.fixed&&now.getHours()>=6&&clock.hour>=1&&clock.hour<=6&&next.target.getHours()===clock.hour&&next.seconds>4*3600){clock.hour+=12;clock.fixed=true;next=secondsUntil(clock,now,weekday||(tomorrow?1:0));}
   // Just after midnight, "tomorrow at 9" means the coming morning.
   if(tomorrow&&!weekday&&now.getHours()<4){const today=secondsUntil(clock,now,0);if(today.target.getDate()===now.getDate())next=today;}
   const {seconds,target}=next;

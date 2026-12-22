@@ -62,6 +62,7 @@ function validateCalendarStep(step){
     return {type:'calendar',op:'add',title:step.title.trim(),date:step.date,...(step.time?{time:step.time,minutes:step.minutes}:{})};
   }
   if(step.op==='join'){if(keys.some(k=>!['op','title','time','early'].includes(k))||step.title!==undefined&&(typeof step.title!=='string'||step.title.length<2||step.title.length>60)||step.time!==undefined&&!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(step.time)||step.early!==undefined&&step.early!==true)throw new Error('Say which meeting to join.');return {type:'calendar',op:'join',...(step.title?{title:step.title}:{}),...(step.time?{time:step.time}:{}),...(step.early?{early:true}:{})};}
+  if(step.op==='remind'){if(keys.some(k=>!['op','edge','lead','title','tell','next'].includes(k))||!['start','end'].includes(step.edge)||!Number.isInteger(step.lead)||Math.abs(step.lead)>240||step.title!==undefined&&(typeof step.title!=='string'||step.title.length<2||step.title.length>60)||step.tell!==undefined&&(typeof step.tell!=='string'||!step.tell.trim()||step.tell.length>120)||step.next!==undefined&&step.next!==true)throw new Error('Say which meeting to remind you about.');return {type:'calendar',op:'remind',edge:step.edge,lead:step.lead,...(step.title?{title:step.title}:{}),...(step.tell?{tell:step.tell}:{}),...(step.next?{next:true}:{})};}
   if(step.op==='disconnect'){if(keys.length!==1)throw new Error('Disconnecting takes no details.');return {type:'calendar',op:'disconnect'};}
   throw new Error('This calendar action is not supported.');
 }
@@ -191,11 +192,11 @@ function spanOf(e){
 // Surely outside the window, told from the clock times alone.
 function farAway(e,from,to){const start=roughMs(e.start.w),end=e.end?roughMs(e.end.w):start+Math.max(0,e.duration??DAY);return start-SLACK>=to||Math.max(start,end)+SLACK+1<=from;}
 // Every event that overlaps [from, to), with recurring events expanded, moved ones moved and cancelled ones left out.
-function eventsBetween(events,from,to){
+function eventsBetween(events,from,to,{ids=false}={}){
   const moved=new Map(),series=new Map(),out=[];
   for(const e of events)if(e.recurrenceId!==undefined&&e.uid)moved.set(e.uid+'|'+e.recurrenceId,e);
   // free: not a commitment. repeats: part of a series. usual: when a moved occurrence would normally have been.
-  const add=(e,title,start,length,more)=>{if(start<to&&start+Math.max(length,1)>from)out.push({title:title||'(No title)',location:e.location||'',start,end:start+length,allDay:!!e.start.w.date,...(e.free?{free:true}:{}),...(e.unanswered?{unanswered:true}:{}),...(e.link?{link:e.link}:{}),...more});};
+  const add=(e,title,start,length,more)=>{if(start<to&&start+Math.max(length,1)>from)out.push({title:title||'(No title)',location:e.location||'',start,end:start+length,allDay:!!e.start.w.date,...(e.free?{free:true}:{}),...(e.unanswered?{unanswered:true}:{}),...(e.link?{link:e.link}:{}),...(ids&&e.uid?{uid:e.uid}:{}),...more});};
   for(const e of events){
     if(e.recurrenceId!==undefined||e.status==='CANCELLED')continue;
     if(moved.size&&e.uid&&!series.has(e.uid))series.set(e.uid,e);

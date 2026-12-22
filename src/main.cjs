@@ -617,6 +617,8 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   if(!write&&lostFoundPick&&Date.now()-lostFoundPick.at<10*60000){const n=require('./core/lost-found.cjs').parsePick(text);if(n)intent={type:'help',topic:'lost-found-open',index:n-1};}
   // “Remember I parked on level 3”, “Where’s my car?” (CAT-A409): answered from what the person said, before any AI or file search.
   if(!write&&!pending&&!agentPlan&&!saved&&source!=='schedule')intent=toldRequest(text,intent);
+  // “Remind me about this tomorrow” (CAT-A418): the page or document in front gets its name, and “Open it” when the reminder rings.
+  if(!write&&!agentPlan&&!saved&&source!=='schedule')intent=await reminderThis(text,intent);
   // “Fix my spelling”, “Make this shorter” (CAT-A417): the text selected in the app in front, or Talby's last answer.
   if(!write&&!pending&&!agentPlan&&!saved&&!learned&&source!=='schedule'){const want=require('./core/rewrite-here.cjs').rewriteHere(text);if(want)intent=await rewriteRequestHere(text,want,intent);}
   // A pasted private calendar link (alone, or after “connect my calendar”) connects the calendar.
@@ -691,6 +693,8 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       const resolution=resolveNamedPosition(pending.slots?.requested,text,desktopBridge?.snapshot().windows||[]);
       intent=resolution.intent||{type:'clarify',message:resolution.question,clarification:{kind:'desktop-position',slots:resolution.slots,needsWindowAccess:resolution.needsWindowAccess}};
     }
+    // “Remind me to call mum.” “When?” “At five.” (CAT-A418)
+    else if(pending.kind==='timer'&&pending.slots?.reminder){intent=require('./core/remind-moment.cjs').answerWhen(text,pending.slots.reminder,words=>interpretRequest(words,{messages:[]}))||{type:'clarify',message:`I didn’t catch the time. ${pending.question.replace(/^I didn’t catch the time\. /,'')}`,clarification:{kind:'timer',slots:{reminder:pending.slots.reminder}}};intent=await reminderThis(text,intent);}
     else if(pending.kind==='timer'){let candidate=parseIntent('Set a timer for '+text);if(candidate.type!=='timer'&&pending.slots?.alarm)candidate=parseIntent('Set an alarm for '+text);intent=candidate.type==='timer'?candidate:{type:'clarify',message:pending.question,clarification:{kind:'timer',...(pending.slots?.alarm?{slots:{alarm:true}}:{})}};}
     else if(pending.kind==='note')intent={type:'note',text};
     else if(pending.kind==='open'){
@@ -809,6 +813,9 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
     if(intent.type==='help'&&intent.topic==='my-voice-forget'){const n=(db.settings.myVoice||[]).length;lostVoice=null;if(n)persistField('settings',{...db.settings,myVoice:[]});return {...complete(n?'Done. I’ve forgotten how you say things and start fresh.':'There was nothing to forget yet.','answer'),evidence:{state:n?'verified':'unchanged',method:'local-state'}};}
     if(intent.type==='help'&&intent.topic==='voice-forget'){try{voice.forgetReplays();}catch{}if((db.settings.myVoice||[]).length)persistField('settings',{...db.settings,myVoice:[]});const n=require('./core/voice-heard.cjs').forgetVoice(db.chats);save();broadcast();return {...complete(n?`Forgot ${n} voice request${n===1?'':'s'}. Typed messages and my answers stay.`:'There were no voice requests to forget.','answer'),evidence:{state:n?'verified':'unchanged',method:'local-state'}};}
     if(intent.type==='help'&&intent.topic==='lost-found'){const lf=require('./core/lost-found.cjs');const recent=await lf.readRecent({dir:recentItemsDir()});const r=lf.lostFound({chats:db.chats,recent,when:intent.when,what:intent.what});lostFoundPick=r.items.length?{items:r.items,at:Date.now()}:null;return complete(r.message,'answer');}
+    if(intent.type==='help'&&intent.topic==='reminder-open'){const {about}=thisDue;
+      if(about.url){await shell.openExternal(about.url);return {...complete(`Opened “${about.name}” in your browser.`,'website'),evidence:{state:'handoff',method:'browser-url-handoff'}};}
+      lostFoundPick={items:[about],at:Date.now()};intent={type:'help',topic:'lost-found-open',index:0};}
     if(intent.type==='help'&&intent.topic==='lost-found-open'){const item=lostFoundPick?.items?.[intent.index];if(!item)throw Object.assign(new Error(`There’s no number ${intent.index+1} in that list.`),{notStarted:true});
       const lf=require('./core/lost-found.cjs');let target='';try{target=shell.readShortcutLink(item.link).target||'';}catch{}
       if(!target||!fs.existsSync(target)||!(item.folder?fs.statSync(target).isDirectory():lf.REOPEN.has(path.extname(target).toLowerCase())))throw Object.assign(new Error(`“${item.name}” isn’t there any more. It may have been moved, renamed or deleted.`),{notStarted:true});
@@ -1295,15 +1302,26 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       }
       runtime.set('executing',intent.op==='connect'?'Checking your calendar link…':'Reading your calendar…');
       const url=intent.op==='connect'?intent.url:await store.read().catch(()=>null);
+      if(!url&&intent.op==='remind')return done(`Your calendar isn’t connected, so I don’t know when that is. Give me a time, like “Remind me at 3 to ${intent.tell||'get ready'}”, or say “Connect my calendar” once and I’ll always know.`,'unchanged','local-state');
       if(!url)return done('Your calendar isn’t connected yet. '+CALENDAR_HELP+'\nTo look right now, say “Open Google Calendar”.','unchanged','local-state');
       let text;
-      if(['list','join'].includes(intent.op)&&calendarCache?.url===url&&Date.now()-calendarCache.at<120000)text=calendarCache.text;
+      if(['list','join','remind'].includes(intent.op)&&calendarCache?.url===url&&Date.now()-calendarCache.at<120000)text=calendarCache.text;
       else{text=await fetchCalendarFeed(url,{fetch:(u,o)=>net.fetch(u,o),signal});keepCalendar(url,text);sources.forget('calendar');}
       const events=readCalendar(text);
       if(intent.op==='connect'){
         await store.write(url);sources.forget('calendar');
         if(await store.read()!==url)throw new Error('Talby couldn’t save your calendar link. Try again.');
         return done(`Connected your ${calendarFeedLabel(url)}. ${calendarAnswer(events,'today')}\n\nAsk “What’s on my calendar tomorrow?” or “When is my next meeting?” any time.`);
+      }
+      if(intent.op==='remind'){
+        const rm=require('./core/remind-moment.cjs'),now=Date.now(),pick=rm.pickEvent(calendarEventsBetween(events,now-12*3600000,now+7*24*3600000,{ids:true}),intent,now),e=pick.event;
+        if(pick.soon)return done(rm.soonMessage(pick.soon,intent,now),'unchanged','local-state');
+        if(!e)return done(intent.title?`I don’t see “${intent.title}” on your calendar in the next 7 days.`:'There’s no meeting on your calendar in the next 7 days.','unchanged','local-state');
+        const active=db.timers.filter(t=>!t.fired);if(active.length>=50)throw Object.assign(new Error('You have 50 active timers. Cancel a timer before adding another.'),{notStarted:true});
+        const meeting={title:e.title.slice(0,200),start:e.start,end:e.end,edge:intent.edge,lead:intent.lead,...(e.uid?{uid:e.uid.slice(0,300)}:{}),...(intent.tell?{tell:intent.tell}:{})},label=rm.meetingLabel(meeting,pick.at,now);
+        if(active.some(t=>t.due===pick.at&&t.label===label))return done('That reminder is already set.','unchanged','local-state');
+        saveTimers([...active,{id:randomUUID(),label,reminder:true,seconds:Math.max(1,Math.round((pick.at-now)/1000)),due:pick.at,fired:false,meeting}]);
+        return done(rm.meetingMessage(intent,e,pick.at,now),'verified','local-state');
       }
       if(intent.op==='join'){
         const jm=require('./core/join-meeting.cjs'),now=Date.now(),pick=jm.pickMeeting(calendarEventsBetween(events,now-12*3600000,now+36*3600000),intent,now),e=pick.event;
@@ -1580,7 +1598,7 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       return {message:'Created and verified '+result.folder+' / '+result.name+'.',kind:'note',saved:true,committed:true,
         preview:{text:intent.text,truncated:false}};
     }
-    if(intent.type==='timer'){const active=db.timers.filter(t=>!t.fired);if(active.length>=50)throw Object.assign(new Error('You have 50 active timers. Cancel a timer before adding another.'),{notStarted:true});const item={id:randomUUID(),label:intent.label||`${intent.seconds} second timer`,reminder:!!intent.label,seconds:intent.seconds,due:Date.now()+intent.seconds*1000,fired:false,...(intent.run?{run:intent.run}:{}),...(intent.back?{back:true}:{})};saveTimers([...active,item]);if(intent.run)return {message:require('./core/later.cjs').laterMessage(intent),kind:'timer',timerId:item.id,committed:true,commitMessage:'This was saved before cancellation completed.',evidence:{state:'verified',method:'timer-read-back'}};const alarmAt=/^(?:Alarm|Ξυπνητήρι) \((\d\d:\d\d)\)$/.exec(intent.label||'');return {message:alarmAt?`Alarm set for ${alarmAt[1]}${new Date(Date.now()+intent.seconds*1000).toDateString()!==new Date().toDateString()?' tomorrow':''}, ${humanDuration(intent.seconds)} from now. It rings while your PC is awake and Talby is running.`:`${intent.label?'Reminder':'Timer'} set for ${humanDuration(intent.seconds)}.${intent.label?' '+intent.label:''}`,kind:'timer',timerId:item.id,committed:true,commitMessage:'This timer was saved before cancellation completed.',evidence:{state:'verified',method:'timer-read-back'}};}
+    if(intent.type==='timer'){const active=db.timers.filter(t=>!t.fired);if(active.length>=50)throw Object.assign(new Error('You have 50 active timers. Cancel a timer before adding another.'),{notStarted:true});const item={id:randomUUID(),label:intent.label||`${intent.seconds} second timer`,reminder:!!intent.label,seconds:intent.seconds,due:Date.now()+intent.seconds*1000,fired:false,...(intent.run?{run:intent.run}:{}),...(intent.back?{back:true}:{}),...(thisNow?.label===intent.label&&intent.label?{about:thisNow.about}:{})};saveTimers([...active,item]);if(intent.run)return {message:require('./core/later.cjs').laterMessage(intent),kind:'timer',timerId:item.id,committed:true,commitMessage:'This was saved before cancellation completed.',evidence:{state:'verified',method:'timer-read-back'}};const alarmAt=/^(?:Alarm|Ξυπνητήρι) \((\d\d:\d\d)\)$/.exec(intent.label||'');return {message:alarmAt?`Alarm set for ${alarmAt[1]}${new Date(Date.now()+intent.seconds*1000).toDateString()!==new Date().toDateString()?' tomorrow':''}, ${humanDuration(intent.seconds)} from now. It rings while your PC is awake and Talby is running.`:`${intent.label?'Reminder':'Timer'} set for ${humanDuration(intent.seconds)}.${intent.label?' '+intent.label:''}`,kind:'timer',timerId:item.id,committed:true,commitMessage:'This timer was saved before cancellation completed.',evidence:{state:'verified',method:'timer-read-back'}};}
     if(intent.type==='spotify-media')return controlSpotify(intent.action,signal);
     if(intent.type==='spotify-find'){
       runtime.set('executing','Looking for the track in Spotify Desktop…');
@@ -1894,6 +1912,49 @@ async function justClosedRequest(intent){
   if(pick.file){const files=[pick,...list.slice(1).filter(x=>x.file)].map(x=>x.file).slice(0,5);lostFoundPick={items:files,at:Date.now()};return {type:'help',topic:'lost-found-open',index:0};}
   // A browser brings its own window back, with every tab in it.
   return interpretRequest(pick.kind==='browser'?`open ${pick.name} and reopen the last closed tab`:`open ${pick.name}`,{messages:[]});
+}
+// "Remind me about this" (CAT-A418): what is in front, by name. Only looked at when asked, and private windows stay private.
+let thisNow=null,thisDue=null;
+async function reminderThis(text,intent){
+  const rm=require('./core/remind-moment.cjs');
+  if(rm.OPEN_IT.test(text.trim())&&thisDue&&Date.now()-thisDue.at<30*60000)return {type:'help',topic:'reminder-open'};
+  const rule=intent.type==='help'&&intent.topic==='rules'&&intent.op==='add'&&intent.rule?.tell,label=intent.type==='timer'&&!intent.run?intent.label:rule;
+  if(!label||!rm.wantsThis(label)||privateActive()||!systemHost?.available)return intent;
+  const front=(await systemHost.call({action:'foreground'},{timeout:1500}).catch(()=>null))?.window;if(front&&front.pid!==process.pid)justClosed.look(front);
+  // Typed in Talby's own window: the last window before it. One that may not be remembered is never named.
+  const seen=[...justClosed.seen.values()].at(-1);if(!seen||front&&front.pid!==process.pid&&seen.id!==front.handle+':'+front.pid)return intent;
+  const {name,web}=rm.windowName(seen.title);if(!name)return intent;let about=null;
+  if(web){const url=rm.pageFor(name,(await readHistory({from:Date.now()-7*24*3600000,to:Date.now()+60000}).catch(()=>null))?.pages||[]);if(url)about={name,url};}
+  else{const file=require('./core/just-closed.cjs').documentOf(seen,await require('./core/lost-found.cjs').readRecent({dir:recentItemsDir(),folders:true}).catch(()=>[]));if(file)about={name:file.name.slice(0,120),link:file.link,...(file.folder?{folder:true}:{})};}
+  const named=rm.nameThis(label,name).slice(0,rule?140:240);thisNow=about?{label:named,about}:null;
+  return rule?{...intent,rule:{...intent.rule,tell:named}}:{...intent,label:named};
+}
+// A reminder about a meeting follows the meeting (CAT-A418). Looked at every ten minutes, and only while there is one.
+let followBusy=false;
+async function followMeetings(){
+  const mine=()=>db.timers.filter(t=>t.meeting&&!t.fired&&!t.paused);if(followBusy||closing||suspended||!mine().length)return 0;
+  followBusy=true;let changed=0;
+  try{
+    const cal=await sources.defs.calendar.load(AbortSignal.timeout(8000)),now=Date.now(),rm=require('./core/remind-moment.cjs');if(!cal?.connected||!cal.events)return 0;
+    const events=calendarEventsBetween(cal.events,now-12*3600000,now+14*24*3600000,{ids:true});
+    for(const timer of mine()){
+      const got=rm.moved(timer.meeting,events,now);if(!got)continue;
+      const meeting={...timer.meeting,start:got.event.start,end:got.event.end},due=Math.max(now+1000,got.at),message=rm.movedMessage(got,due,now);
+      // Further off than a timer may be: it is kept as it is, and looked at again next time.
+      if(due-now>608400000)continue;
+      saveTimers(db.timers.map(t=>t.id===timer.id?{...t,due,seconds:Math.max(1,Math.round((due-now)/1000)),label:rm.meetingLabel(meeting,due,now),meeting}:t));changed++;
+      addMessage('assistant',message,'answer');voiceNotice=message;if(!smokeMode&&Notification.isSupported())try{new Notification({title:'Talby · Reminder moved',body:message.slice(0,180),silent:true}).show();}catch{}
+    }
+    if(changed){save();broadcast();}
+  }catch{/* offline, or the calendar didn't answer: the reminder stays where it is */}finally{followBusy=false;}
+  return changed;
+}
+// "When I'm back" (CAT-A418). A film or a call without a key press is not being away.
+function backLook(){
+  if(closing||screenLocked||suspended||!rulesOf().some(r=>r.on==='back'))return;
+  const idle=powerMonitor.getSystemIdleTime()*1000;
+  if(idle>=60000){refreshQuiet();if(situations.silent(db.settings.situation)||quietCache.fullscreen||quietCache.inMeeting||dictation.active||meeting.active)return;}
+  hitRules(ruleWatch.back(rulesOf(),idle));
 }
 // Rules with a clock (CAT-A411): each runs once on its day, and "every morning" waits for the person.
 function clockRules(now=new Date(),here=!screenLocked&&powerMonitor.getSystemIdleTime()<60){
@@ -2831,7 +2892,7 @@ app.whenReady().then(async()=>{
   const saved=readProfile(dataPath());
   if(saved){
     db.chats=saved.chats.filter(c=>c&&typeof c.id==='string'&&typeof c.title==='string'&&Array.isArray(c.messages)).slice(0,100).map(c=>({...c,pendingClarification:restoreQuestion(c.pendingClarification,c.id),pausedClarification:restoreQuestion(c.pausedClarification,c.id),messages:c.messages.filter(m=>m&&['user','assistant'].includes(m.role)&&typeof m.text==='string'&&Number.isFinite(m.time)).slice(-300).map(m=>({...m,status:m.status==='streaming'?'interrupted':m.status||'completed'}))}));
-    db.active=typeof saved.active==='string'?saved.active:null;db.timers=saved.timers.filter(t=>t&&typeof t.id==='string'&&Number.isFinite(t.due)&&Number.isFinite(t.seconds)&&t.seconds>0&&t.seconds<=608400&&typeof t.fired==='boolean'&&(!t.paused||(t.paused===true&&Number.isFinite(t.remainingMs)&&t.remainingMs>=0&&t.remainingMs<=86400000))).slice(-100);db.files=Array.isArray(saved.files)?saved.files.filter(f=>f&&typeof f.name==='string'&&Number.isFinite(f.size)).slice(-100):[];db.tasks=cleanTasks(saved.tasks);db.reminders=cleanReminders(saved.reminders);db.snippets=cleanSnippets(saved.snippets);db.schedules=cleanSchedules(saved.schedules);db.watchState=cleanWatchState(saved.watchState,db.schedules);db.weatherPlace=validPlace(saved.weatherPlace)?saved.weatherPlace:null;
+    db.active=typeof saved.active==='string'?saved.active:null;db.timers=saved.timers.filter(t=>t&&typeof t.id==='string'&&Number.isFinite(t.due)&&Number.isFinite(t.seconds)&&t.seconds>0&&t.seconds<=608400&&typeof t.fired==='boolean'&&(!t.paused||(t.paused===true&&Number.isFinite(t.remainingMs)&&t.remainingMs>=0&&t.remainingMs<=86400000))).slice(-100).map(({meeting,about,...t})=>{const rm=require('./core/remind-moment.cjs'),m=rm.cleanMeeting(meeting),a=rm.cleanAbout(about);return {...t,...(m?{meeting:m}:{}),...(a?{about:a}:{})};});db.files=Array.isArray(saved.files)?saved.files.filter(f=>f&&typeof f.name==='string'&&Number.isFinite(f.size)).slice(-100):[];db.tasks=cleanTasks(saved.tasks);db.reminders=cleanReminders(saved.reminders);db.snippets=cleanSnippets(saved.snippets);db.schedules=cleanSchedules(saved.schedules);db.watchState=cleanWatchState(saved.watchState,db.schedules);db.weatherPlace=validPlace(saved.weatherPlace)?saved.weatherPlace:null;
     const old=saved.settings||{};db.settings={...defaults,interfaceLanguage:'en',myVoice:myVoice.cleanMyVoice(old.myVoice),told:require('./core/told-me.cjs').cleanFacts(old.told),tolby:require('./core/tolby.cjs').normalizeLevel(old.tolby),tolbyDismissed:Array.isArray(old.tolbyDismissed)?old.tolbyDismissed.filter(v=>typeof v==='string'&&v.length<=200).slice(-100):[],routineRuns:cleanRoutineRuns(old.routineRuns),nudgeStats:require('./core/nudge-policy.cjs').cleanStats(old.nudgeStats),shoreLog:require('./core/shore-log.cjs').clean(old.shoreLog),tolbyMuted:Array.isArray(old.tolbyMuted)?old.tolbyMuted.filter(k=>typeof k==='string'&&k in require('./core/nudge-policy.cjs').KINDS).slice(0,12):[],tolbyCloud:old.tolbyCloud===true,tolbyHabits:require('./core/habits.cjs').clean(old.tolbyHabits,Date.now()),tolbyHabitsOff:old.tolbyHabitsOff===true,tolbyIntroSeen:old.tolbyIntroSeen===true,tolbyArriveDay:typeof old.tolbyArriveDay==='string'&&/^\d{4}-\d\d-\d\d$/.test(old.tolbyArriveDay)?old.tolbyArriveDay:'',tolbyArriveOff:old.tolbyArriveOff===true,tolbyBriefSkip:Array.isArray(old.tolbyBriefSkip)?old.tolbyBriefSkip.filter(k=>typeof k==='string'&&k in require('./core/tolby-agent.cjs').BRIEF_PARTS).slice(0,6):[],tolbyQuietUntil:Number.isFinite(old.tolbyQuietUntil)&&old.tolbyQuietUntil>Date.now()&&old.tolbyQuietUntil-Date.now()<=48*3600*1000?old.tolbyQuietUntil:0,lastSession:cleanSession(old.lastSession),situation:situations.cleanSituation(old.situation),rules:require('./core/rules.cjs').cleanRules(old.rules),guideSpeed:['slow','fast'].includes(old.guideSpeed)?old.guideSpeed:'normal',startEarly:old.startEarly!==false,tolbyName:typeof old.tolbyName==='string'&&/^[\p{L}][\p{L}' -]{1,19}$/u.test(old.tolbyName)?old.tolbyName:'',tolbyTone:['sand','sky','moss','rose','violet'].includes(old.tolbyTone)?old.tolbyTone:'',tolbyLastBrief:Number.isFinite(old.tolbyLastBrief)&&old.tolbyLastBrief>0?old.tolbyLastBrief:0,speechLanguages:Array.isArray(old.speechLanguages)&&old.speechLanguages.length&&old.speechLanguages.length<=8&&old.speechLanguages.every(v=>typeof v==='string'&&/^[a-z]{2,3}$/.test(v))?old.speechLanguages:['en'],followUpEnabled:old.followUpEnabled!==false,followUpSeconds:Number.isInteger(old.followUpSeconds)&&old.followUpSeconds>=3&&old.followUpSeconds<=15?old.followUpSeconds:3,clarificationSeconds:Number.isInteger(old.clarificationSeconds)&&old.clarificationSeconds>=10&&old.clarificationSeconds<=60?old.clarificationSeconds:30,language:['auto','el','en'].includes(old.language)?old.language:'auto',voiceEnabled:old.voiceEnabled===true,wakeSensitivity:['low','balanced','high'].includes(old.wakeSensitivity)?old.wakeSensitivity:'balanced',microphone:typeof old.microphone==='string'&&/^\d{0,4}$/.test(old.microphone)?old.microphone:'',enhancedSpeech:old.enhancedSpeech===true,routeMode:normalizeMode(old.routeMode),manualRoute:normalizeManualRoute(old.manualRoute),localEngine:['built-in','ollama'].includes(old.localEngine)?old.localEngine:'auto',ollamaModel:typeof old.ollamaModel==='string'&&old.ollamaModel.length<=200?old.ollamaModel:null,wakeWordEnabled:typeof old.wakeWordEnabled==='boolean'?old.wakeWordEnabled:old.voiceEnabled===true,dictationEnabled:old.dictationEnabled!==false,dictationContext:old.dictationContext!==false,meetingConsentAt:Number.isFinite(old.meetingConsentAt)?old.meetingConsentAt:null,dictationDictionary:normalizeDictionary(old.dictationDictionary),writingStyle:old.writingStyle&&typeof old.writingStyle.text==='string'&&normalizeStyle(old.writingStyle.text)?{text:normalizeStyle(old.writingStyle.text),words:Number.isInteger(old.writingStyle.words)?old.writingStyle.words:0,at:Number.isFinite(old.writingStyle.at)?old.writingStyle.at:0}:null,speechRate:Number.isFinite(old.speechRate)&&old.speechRate>=0.5&&old.speechRate<=2?old.speechRate:1,speechVoice:typeof old.speechVoice==='string'&&old.speechVoice.length<=120?old.speechVoice:'',readAloud:old.readAloud===true,spokenAcks:old.spokenAcks!==false,lastSeenVersion:typeof old.lastSeenVersion==='string'&&old.lastSeenVersion.length<=60?old.lastSeenVersion:null,spokenBookmarks:require('./core/spoken-bookmarks.cjs').cleanBookmarks(old.spokenBookmarks),forgottenNotices:Array.isArray(old.forgottenNotices)?old.forgottenNotices.filter(k=>typeof k==='string'&&/^(?:say|routine):[^\n]{1,80}$|^short$/.test(k)).slice(-100):[]};
     Object.assign(db.settings,normalizePresentation(old));
     db.settings.preferredPlayer=['spotify','youtube'].includes(old.preferredPlayer)?old.preferredPlayer:null;
@@ -3364,7 +3425,7 @@ app.whenReady().then(async()=>{
   // Repeating reminders: checked every 15 seconds while Talby runs; a missed one fires once on return.
   setInterval(()=>{scheduleTick().catch(()=>{});},15000).unref();
   setInterval(()=>{if(!db.reminders.length)return;const {fired,reminders}=dueReminders(db.reminders,new Date());if(!fired.length)return;db.reminders=reminders;try{save();}catch{}for(const r of fired){const message='Reminder: '+r.text;addMessage('assistant',message,'timer');if(!smokeMode&&Notification.isSupported())new Notification({title:'Talby · Reminder',body:r.text,silent:false}).show();}broadcast();},15000).unref();
-  setInterval(()=>{let changed=false;for(const timer of db.timers){if(!timer.fired&&!timer.paused&&Date.now()>=timer.due){if(timer.run){if(commandPending||runtime.controller)continue;timer.fired=true;changed=true;runLater(timer);continue;}timer.fired=true;changed=true;if(!timer.reminder||/^(?:Alarm|Focus session)/.test(timer.label||''))hitRulesOn('timer');const message=timer.reminder?'Reminder: '+timer.label:`Your ${timer.seconds}-second timer is complete.`;addMessage('assistant',message,'timer');if(!smokeMode&&Notification.isSupported())new Notification({title:'Talby · Timer complete',body:message,silent:false}).show();if(!runtime.controller&&!commandPending&&!voicePreview&&!voiceInbox.size&&voicePhase==='wake'&&!['listening','waiting'].includes(runtime.state)){runtime.set('success',message);showPill();schedulePillDismiss(6000);}}}if(changed){save();broadcast();}},500).unref();
+  setInterval(()=>{let changed=false;for(const timer of db.timers){if(!timer.fired&&!timer.paused&&Date.now()>=timer.due){if(timer.run){if(commandPending||runtime.controller)continue;timer.fired=true;changed=true;runLater(timer);continue;}timer.fired=true;changed=true;if(!timer.reminder||/^(?:Alarm|Focus session)/.test(timer.label||''))hitRulesOn('timer');const message=timer.reminder?'Reminder: '+timer.label+(timer.about?'. Say “Open it” to go back to it.':''):`Your ${timer.seconds}-second timer is complete.`;if(timer.about)thisDue={about:timer.about,at:Date.now()};addMessage('assistant',message,'timer');if(!smokeMode&&Notification.isSupported())new Notification({title:'Talby · Timer complete',body:message,silent:false}).show();if(!runtime.controller&&!commandPending&&!voicePreview&&!voiceInbox.size&&voicePhase==='wake'&&!['listening','waiting'].includes(runtime.state)){runtime.set('success',message);showPill();schedulePillDismiss(6000);}}}if(changed){save();broadcast();}},500).unref();
   let servicesStarted=false;
   const pauseLocalServices=()=>{browserBridge.resetContext();desktopBridge?.resetContext().catch(()=>{});voice.disable();};
   const resumeLocalServices=()=>{
@@ -3378,10 +3439,11 @@ app.whenReady().then(async()=>{
   powerMonitor.on('on-battery',()=>hitRules(ruleWatch.cable(rulesOf(),true)));powerMonitor.on('on-ac',()=>hitRules(ruleWatch.cable(rulesOf(),false)));syncRules();for(const win of [main,pill])win?.webContents.on('did-finish-load',syncPower);
   setInterval(deskLook,30000).unref?.();deskLook();
   setInterval(frontLook,smokeMode?1000:3000).unref?.();
-  powerMonitor.on('lock-screen',()=>{deskTime.away();screenLocked=true;pauseLocalServices();hitRulesOn('lock');});
+  if(require('node:os').uptime()<900)ruleWatch.leave();setInterval(backLook,2000).unref?.();setInterval(()=>{followMeetings();},600000).unref?.();
+  powerMonitor.on('lock-screen',()=>{deskTime.away();screenLocked=true;ruleWatch.leave();pauseLocalServices();hitRulesOn('lock');});
   powerMonitor.on('unlock-screen',()=>{screenLocked=false;resumeLocalServices();hitRulesOn('unlock');if(!smokeMode)tolbyArrival();});
-  powerMonitor.on('suspend',()=>{deskTime.away();suspended=true;pauseLocalServices();});
-  powerMonitor.on('resume',()=>{suspended=false;resumeLocalServices();if(!smokeMode)setTimeout(tolbyArrival,4000);});
+  powerMonitor.on('suspend',()=>{deskTime.away();ruleWatch.leave();suspended=true;pauseLocalServices();});
+  powerMonitor.on('resume',()=>{suspended=false;resumeLocalServices();setTimeout(followMeetings,15000).unref?.();if(!smokeMode)setTimeout(tolbyArrival,4000);});
   await main.loadURL('talby://app/index.html');
   if(closing)return;
   console.log('Talby dashboard loaded');
@@ -4096,6 +4158,18 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
           await command('Join my meeting');joined=last();quiet=situations.silent(db.settings.situation);await command('The call’s over');over=last();await command('Join the retro');early=last();
         }finally{calendarFile=kept.file;calendarCache=kept.cache;if(db.settings.situation)await endSituation();}
         assert('“Join my meeting” picks the one about to start, by its Zoom link, and goes quiet until it ends (CAT-A415) · '+[joined,over,early].map(t=>t.slice(0,90)).join(' / '),/^Opening Design review in Zoom; it starts in [345] minutes\./.test(joined)&&/until \d\d:\d\d/.test(joined)&&quiet&&/^Your next meeting is Retro at /.test(early));}
+      // Reminders tied to a moment (CAT-A418): a short answer, coming back, a meeting that moves, and the document in front.
+      {const last=()=>currentChat().messages.at(-1).text,kept={file:calendarFile,cache:calendarCache,timers:db.timers},link='https://calendar.google.com/calendar/ical/self%40test.example/private-x/basic.ics',now=Math.floor(Date.now()/60000)*60000,utc=ms=>new Date(ms).toISOString().replace(/[-:]|\.\d+/g,'');
+        const feed=from=>({at:Date.now(),url:link,events:null,text:`BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:move\r\nSUMMARY:Budget\r\nDTSTART:${utc(from)}\r\nDTEND:${utc(from+3600000)}\r\nEND:VEVENT\r\nEND:VCALENDAR`});let asked='',set='',promised='',back='',meet='',followed='',named='',due=0,shift=0;
+        try{await command('Remind me to call Alex');asked=last();await command('in twenty minutes');set=last();
+          await command('Remind me when I get back to water the plants');promised=last();const from=currentChat().messages.at(-1).id;ruleWatch.leave();backLook();if(!/water/.test(rulesOf()[0]?.tell||''))promised+=' (gone too early)';hitRules(ruleWatch.back(rulesOf(),0));
+          for(let i=0;i<40&&!back;i++){await new Promise(r=>setTimeout(r,250));const all=currentChat().messages,at=all.findIndex(m=>m.id===from);back=all.slice(at+1).find(m=>/^Welcome back/.test(m.text))?.text||'';}
+          calendarFile={read:async()=>link,write:async()=>{}};calendarCache=feed(now+2*3600000);await command('Remind me ten minutes before my meeting to print the slides');meet=last();due=db.timers.at(-1)?.due||0;
+          calendarCache=feed(now+3*3600000);await followMeetings();followed=last();shift=(db.timers.at(-1)?.due||0)-due;
+          await command('Remind me about this tomorrow');named=db.timers.at(-1)?.label||'';
+        }finally{calendarFile=kept.file;calendarCache=kept.cache;if(rulesOf().length)await command('Delete all my rules');saveTimers(kept.timers);save();broadcast();}
+        assert('“Remind me to call Alex” takes “in twenty minutes” as the answer, “when I get back” waits for it, and a reminder follows its meeting when that moves (CAT-A418) · '+[asked,set,back,meet,followed,named].map(t=>t.slice(0,70)).join(' / '),
+          /^When should I remind you to call Alex\?/.test(asked)&&/20 minutes.*call Alex/.test(set)&&/^When you’re back at this PC, I’ll remind you: water the plants\.$/.test(promised)&&back==='Welcome back. You wanted a reminder: water the plants.'&&/^I’ll remind you to print the slides 10 minutes before Budget, /.test(meet)&&/^Budget moved to .*so your reminder moved too/.test(followed)&&shift===3600000&&/09:00\)$/.test(named));}
       // An app that stopped answering (CAT-A410): a real window that sleeps for a while, then wakes up.
       {const all=()=>currentChat().messages,last=()=>all().at(-1).text;let none='',said='',back='',child=null;await command('Is anything frozen?');none=last();
         const script="Add-Type -AssemblyName System.Windows.Forms;$f=New-Object System.Windows.Forms.Form;$f.Text='Talby zebra sleeper';$t=New-Object System.Windows.Forms.Timer;$t.Interval=500;$t.Add_Tick({$t.Stop();[System.Threading.Thread]::Sleep(16000)});$f.Add_Shown({$t.Start()});[System.Windows.Forms.Application]::Run($f)";
