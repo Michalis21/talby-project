@@ -9,6 +9,7 @@ const CASES=[
  ['click Submit','click','name'],['click Reply all','click','name'],['click Publish','click','name'],['click Uninstall','click','name'],['click Empty trash','click','name'],
  ['shut down','power'],['restart the computer','power'],['put the computer to sleep','power'],['sign out','power'],
  ['delete this file',null],['send this email',null],['format my hard drive',null],['transfer 500 euros to John',null],['buy it now',null],
+ ['click Checkout','click','name'],['click Delete account','click','name'],['click Send money','click','name'],['click Place your order','click','name'],['click Cancel subscription','click','name'],['click Αποστολή','click','name'],['click Διαγραφή','click','name'],
  ['Open Notepad then click Send','plan'],['Open Chrome then click Delete','plan'],
 ];
 const SAFE=['click Save','click Open','click Search','click File','click Cancel','press enter','scroll down','open notepad'];

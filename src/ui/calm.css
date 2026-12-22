@@ -83,8 +83,10 @@ html:root body.nocturne-app.calm .history-results .ask-result{font-style:italic}
     --shore-line:#26302d;--shore-line-2:#33403c;
     --shore-lagoon:#3fbfa8;--shore-lagoon-deep:#5fd6c0;--shore-lagoon-soft:#173a33;--shore-lagoon-glow:#3fd0b6;
     --shore-shadow-1:0 1px 2px #0008,0 0 0 1px #ffffff0d;--shore-shadow-2:0 1px 2px #0008,0 18px 40px -20px #000c;--shore-shadow-3:0 2px 8px #0008,0 36px 72px -28px #000d;
+    --talby-text:#e8eeeb;--talby-silver:#c3cec9;--talby-muted:#a9b8b2;--talby-bright:#f1f6f3;--talby-base:#0e1312;--talby-frame:#141a19;--talby-surface:#1b2321;--talby-raised:#202a27;--talby-line:#33403c;
     background:var(--shore-sand);color:var(--shore-ink);color-scheme:dark}
   html:root body.nocturne-app.calm .conversation,html:root body.nocturne-app.calm .conversation:has(.welcome:not([hidden])){background:var(--shore-white);box-shadow:var(--shore-shadow-3)}
+  html:root body.nocturne-app.calm #modal a{color:#5fd6c0}
   html:root body.nocturne-app.calm .composer{background:#1b2321;border-color:var(--shore-line-2)}
   html:root body.nocturne-app.calm .composer input{color:var(--shore-ink)}
   html:root body.nocturne-app.calm .message.assistant .answer-hero{color:#bfe8d6}
@@ -130,3 +132,33 @@ html:root body.nocturne-app #modal .plan-interval-option[aria-checked="true"]{ba
 html:root body.nocturne-app #modal .plan-interval-option:focus-visible{outline:2px solid var(--shore-accent,#2f7a64);outline-offset:2px}
 html:root body.nocturne-app #modal .plan-save{margin-left:4px;font-size:calc(11px + var(--refine-step,0px));font-weight:600;color:var(--shore-accent,#2f7a64)}
 @media (forced-colors:active){html:root body.nocturne-app #modal .plan-interval-option[aria-checked="true"]{outline:2px solid CanvasText}}
+/* ---- Finishing details (17 Dec): the small things that make the window feel cared for ---------
+   Quiet colour for selected text, thin scrollbars that match the sheet, balanced headings and
+   answers without orphan words, steady digits for clocks, a soft press on every button, a
+   dimmed and softened backdrop behind sheets, key caps that look like keys. No font sizes here. */
+html:root body.nocturne-app{-webkit-tap-highlight-color:transparent;caret-color:var(--shore-accent,#2f7a64);text-rendering:optimizeLegibility}
+html:root body.nocturne-app ::selection{background:color-mix(in srgb,var(--shore-accent,#2f7a64) 26%,transparent);color:inherit}
+html:root body.nocturne-app :is(.conversation,#modal,.dialog-body,textarea){scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--shore-ink,#17352d) 28%,transparent) transparent}
+/* Wrapping polish stays out of the welcome screen on purpose: it has to fit the 482 px extra-large window to the pixel. */
+html:root body.nocturne-app #modal :is(h1,h2,h3){text-wrap:balance}
+html:root body.nocturne-app :is(.message p,.message li,#modal .dialog-copy){text-wrap:pretty}
+html:root body.nocturne-app :is(time,.timer-value,.countdown,.plan-save,[data-clock],.shore-log-list time){font-variant-numeric:tabular-nums}
+html:root body.nocturne-app :is(button,.secondary-button,.round,.icon-button):not(:disabled):active{transform:translateY(1px) scale(.98)}
+html:root body.nocturne-app :is(button,input,textarea,select,[role=button],a):focus-visible{outline:2px solid var(--shore-accent,#2f7a64);outline-offset:2px;border-radius:inherit}
+html:root body.nocturne-app :is(button,.secondary-button,.round):disabled{opacity:.5;cursor:not-allowed}
+html:root body.nocturne-app a{text-underline-offset:3px;text-decoration-thickness:1px}
+html:root body.nocturne-app a:hover{text-decoration-thickness:2px}
+html:root body.nocturne-app #modal kbd{display:inline-block;padding:1px 6px;border-radius:6px;border:1px solid var(--shore-line-2,#d6cec1);border-bottom-width:2px;background:var(--shore-panel,#fff);font:inherit;font-weight:600;line-height:1.35}
+html:root body.nocturne-app #modal::backdrop{background:rgba(14,19,18,.28);backdrop-filter:blur(3px) saturate(1.1)}
+html:root body.nocturne-app .conversation{scroll-behavior:smooth;overscroll-behavior:contain}
+@media (prefers-reduced-motion:reduce){
+  html:root body.nocturne-app .conversation{scroll-behavior:auto}
+  html:root body.nocturne-app :is(button,.secondary-button,.round,.icon-button):not(:disabled):active{transform:none}
+  html:root body.nocturne-app #modal::backdrop{backdrop-filter:none}
+}
+html:root[data-motion=reduce] body.nocturne-app :is(button,.secondary-button,.round,.icon-button):not(:disabled):active{transform:none}
+@media (forced-colors:active){
+  html:root body.nocturne-app ::selection{background:Highlight;color:HighlightText}
+  html:root body.nocturne-app #modal::backdrop{background:Canvas;backdrop-filter:none;opacity:.6}
+  html:root body.nocturne-app #modal kbd{border-color:CanvasText;background:Canvas}
+}
