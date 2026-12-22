@@ -16,10 +16,11 @@ def failure_category(error):
 class LocalWhisper:
     """One lazily loaded model; unavailable GPU safely falls back once to CPU."""
 
-    def __init__(self, source, cache, requested="auto", factory=None, capabilities=None, warmup=None):
+    def __init__(self, source, cache, requested="auto", factory=None, capabilities=None, warmup=None, cpu_threads=4):
         if requested not in ("auto", "cpu", "cuda"):
             raise ValueError("Unsupported inference device.")
         self.source, self.cache, self.requested = str(source), str(cache), requested
+        self.cpu_threads = cpu_threads  # measured on this PC when it matters (tune.py)
         self.factory, self.capabilities = factory, capabilities
         self.warmup = warmup or self._warmup
         self.model = None
@@ -67,7 +68,7 @@ class LocalWhisper:
                 precision = "int8_float16" if "int8_float16" in supported else "float16" if "float16" in supported else None
                 if precision:
                     candidate = self.factory(self.source, device="cuda", compute_type=precision,
-                        cpu_threads=4, download_root=self.cache, local_files_only=True)
+                        cpu_threads=self.cpu_threads, download_root=self.cache, local_files_only=True)
                     self.warmup(candidate)
                     self.model = candidate
                     self.metadata = {"device": "cuda", "compute_type": precision, "fallback_reason": None}
@@ -83,7 +84,7 @@ class LocalWhisper:
                 # result as GPU performance. Product default is resilient auto.
                 raise RuntimeError(fallback)
         candidate = self.factory(self.source, device="cpu", compute_type="int8",
-            cpu_threads=4, download_root=self.cache, local_files_only=True)
+            cpu_threads=self.cpu_threads, download_root=self.cache, local_files_only=True)
         self.warmup(candidate)
         self.model = candidate
         self.metadata = {"device": "cpu", "compute_type": "int8", "fallback_reason": fallback}

@@ -169,6 +169,7 @@ def main():
     parser.add_argument("--transcribe-fixture")
     parser.add_argument("--endpoint-seconds", type=float, default=1.4)
     parser.add_argument("--max-capture-seconds", type=float, default=60)
+    parser.add_argument("--cpu-threads", type=int, choices=range(1, 17), default=4, metavar="1-16")
     # Hotkey-only listening: keep the input open for requested captures, never start one from a wake phrase.
     parser.add_argument("--no-wake", action="store_true")
     # Cleans only the copy heard by the wake detector; transcription keeps the original audio.
@@ -234,7 +235,7 @@ def main():
             return
         model = None
         model_source = args.model_cache if (Path(args.model_cache) / "model.bin").is_file() else "small"
-        local_engine = LocalWhisper(model_source, args.model_cache, "cpu" if any((args.quality_model, args.quality_manifest, args.gpu_runtime, args.gpu_manifest)) else args.inference_device, factory=WhisperModel)
+        local_engine = LocalWhisper(model_source, args.model_cache, "cpu" if any((args.quality_model, args.quality_manifest, args.gpu_runtime, args.gpu_manifest)) else args.inference_device, factory=WhisperModel, cpu_threads=args.cpu_threads)
         startup_messages = {
             'verify-model': 'Checking the local speech model…',
             'verify-runtime': 'Checking voice acceleration files…',

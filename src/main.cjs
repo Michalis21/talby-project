@@ -438,12 +438,12 @@ let inputTest=null,screenLocked=false,suspended=false;
 const {normalizePresentation,themeSource}=require('./core/presentation.cjs');
 const defaults={...normalizePresentation(),writingStyle:null,language:'auto',interfaceLanguage:'en',speechLanguages:['en'],followUpEnabled:true,followUpSeconds:3,clarificationSeconds:30,voiceEnabled:false,wakeSensitivity:'balanced',microphone:'',enhancedSpeech:false,reduceMotion:false,routeMode:'auto',manualRoute:null,localEngine:'auto',ollamaModel:null,wakeWordEnabled:false,dictationEnabled:true,dictationDictionary:[],speechRate:1,speechVoice:'',readAloud:false,spokenAcks:true,preferredPlayer:null,tolby:'observe',tolbyDismissed:[]};let db={settings:{...defaults},chats:[],active:null,timers:[],files:[],tasks:[],reminders:[],snippets:[],schedules:[],watchState:{},weatherPlace:null};const latencyLog=new LatencyLog(),memoryWrites=new Set();
 const latencyKind=type=>['ai','plan','clarify','blocked','calculation','system','folder'].includes(type)?type:/^timer|^stopwatch/.test(type)?'timer':['app','spotify-media'].includes(type)?'app':['website','search'].includes(type)?'browser':'local';
-let gateway,localAI,ollama,freeCloud,localSpeech,speechRestartPending=false,personalMemory,memoryWarning='';
+let gateway,localAI,ollama,freeCloud,localSpeech,speechRestartPending=false,speechTuning=null,personalMemory,memoryWarning='';
 let pillCompact=true,pillRestTimer,pillLayout={mode:'idle',width:92,height:44},pillDismissed=true,activeTaskId=null,followUpMessageId=null;
 let folderAccess,accessWarning='',extensionPolicy,extensionPolicyWarning='';
 let browserBridge,desktopBridge,shutdownPending=false,shutdownComplete=false;
 let voiceHealthTimer=null,broadcastScheduled=false;
-function voiceDiagnostics(){return {schema:1,version:app.getVersion(),platform:process.platform,architecture:process.arch,voice:voice?.diagnostics()||null,onDeviceAI:{state:localAI?.state||'not-installed'},privacy:'Local technical state only. No audio, words, conversations, names, device names, paths, accounts or credentials. No remote transmission.'};}
+function voiceDiagnostics(){return {schema:1,version:app.getVersion(),platform:process.platform,architecture:process.arch,voice:voice?.diagnostics()||null,hearing:speechTuning?.report()||null,onDeviceAI:{state:localAI?.state||'not-installed'},privacy:'Local technical state only. No audio, words, conversations, names, device names, paths, accounts or credentials. No remote transmission.'};}
 function diagnosticBundle(){return {...voiceDiagnostics(),actions:actionDiagnostics?.snapshot()||null};}
 function scheduleVoiceHealth(){if(voiceHealthTimer||closing)return;voiceHealthTimer=setTimeout(()=>{voiceHealthTimer=null;try{const file=path.join(app.getPath('userData'),'voice-health.json');fs.writeFileSync(file+'.tmp',JSON.stringify(voiceDiagnostics(),null,2),{mode:0o600});fs.renameSync(file+'.tmp',file);}catch{}},5000);voiceHealthTimer.unref();}
 const dataPath=()=>path.join(app.getPath('userData'),'talby.json');
@@ -548,6 +548,7 @@ async function command(text,{source='text',utteranceId=null,sessionToken=null,re
   if(typeof text!=='string'||!text.trim()||text.length>8000)throw new Error('Enter a command up to 8,000 characters.');
   if(!['text','voice','schedule'].includes(source)||utteranceId!==null&&!validUtteranceId(utteranceId))throw new Error('Invalid command source.');
   if(reviewId!==null)requireVoiceReview(reviewId);
+  speechTuning?.stop();
   // One effect per utterance (CAT-A334): the same utterance id delivered twice (a replayed or doubled native event) never runs twice.
   if(utteranceId&&seenUtterances.has(utteranceId))return {message:seenUtterances.get(utteranceId)||'That was already done.',duplicate:true};
   // Silent confirm: “Stop” in the seconds after a shutdown or restart cancels it, before any other meaning of “stop”.
@@ -2593,6 +2594,7 @@ function audioEvent(event){
   {const stage={wake:'wake','capture-started':'capture',partial:'firstWords',processing:'endpoint',transcript:'transcript'}[event.type];if(stage)voiceTrace.mark(stage);if(['empty','capture-error','error'].includes(event.type))voiceTrace.finish('failed');}
   if(!['level','heartbeat'].includes(event.type))scheduleVoiceHealth();
   if(event.type==='wake'&&inputTest)return;
+  if(['wake','capture-started'].includes(event.type))speechTuning?.stop();
   // Only a request is repaired; dictation and meetings keep the words as they were heard.
   if(event.type==='transcript'&&!dictation.active&&!meeting.active)event={...event,text:asRequest(event.text)};
   if(event.type==='partial'){if(voicePhase==='capturing'||dictation.active){
@@ -2666,7 +2668,7 @@ function standardModelDir(){const bundled=path.join(process.resourcesPath||'','a
 // Someone who speaks only English gets English decoding straight away: no language detection
 // pass before each request (about one extra run of the speech model on a CPU).
 function speechLanguage(){const chosen=db.settings.language,spoken=db.settings.speechLanguages||['en'];return chosen==='auto'&&spoken.length===1&&spoken[0]==='en'?'en':chosen;}
-function voiceConfig(){const audioRoot=app.isPackaged?path.join(process.resourcesPath,'audio'):path.join(ROOT,'audio');const bundled=app.isPackaged?path.join(process.resourcesPath,'audio-runtime','python.exe'):path.join(ROOT,'.runtime','Scripts','python.exe');return {python:fs.existsSync(bundled)?bundled:'python',script:path.join(audioRoot,'worker.py'),language:speechLanguage(),speechLanguages:db.settings.speechLanguages,modelCache:standardSpeech?.destination||standardModelDir(),sensitivity:db.settings.wakeSensitivity||'balanced',wakeWord:db.settings.wakeWordEnabled===true,device:db.settings.microphone||'',...(db.settings.enhancedSpeech?localSpeech?.options():{})};}
+function voiceConfig(){const audioRoot=app.isPackaged?path.join(process.resourcesPath,'audio'):path.join(ROOT,'audio');const bundled=app.isPackaged?path.join(process.resourcesPath,'audio-runtime','python.exe'):path.join(ROOT,'.runtime','Scripts','python.exe');return {python:fs.existsSync(bundled)?bundled:'python',script:path.join(audioRoot,'worker.py'),language:speechLanguage(),speechLanguages:db.settings.speechLanguages,modelCache:standardSpeech?.destination||standardModelDir(),cpuThreads:speechTuning?.threads()??4,sensitivity:db.settings.wakeSensitivity||'balanced',wakeWord:db.settings.wakeWordEnabled===true,device:db.settings.microphone||'',...(db.settings.enhancedSpeech?localSpeech?.options():{})};}
 function audioStart(){if(inputTest)throw new Error('Wait for the microphone test to finish.');voiceNotice='';db.settings.voiceEnabled=true;save();if(!voice.running)speechRestartPending=false;voice.enable();}
 function maybeRestartSpeech(){if(!speechRestartPending||!voice||commandPending||runtime.controller||voiceInbox.size||voicePreview||currentChat()?.pendingClarification||['starting','capturing','transcribing'].includes(voicePhase))return;speechRestartPending=false;if(db.settings.voiceEnabled){voice.disable();voicePhase='wake';voice.enable();}}
 function audioStop(persist=false){followupSession.clear();voiceSessionToken=null;voiceCaptureAutomatic=false;voiceInbox.discardAutomatic();if(persist){db.settings.voiceEnabled=false;save();standardSpeech?.cancel();}voiceEpoch++;voicePhase=voicePreview?'review':'wake';voiceNotice='Microphone paused. You can still type or resume voice.';voice?.disable();if(!runtime.controller)runtime.set(interactionView(currentChat(),memoryScope()).pending?'waiting':'idle','Microphone paused.');broadcast();scheduleVoiceDrain();}
@@ -2780,6 +2782,13 @@ app.whenReady().then(async()=>{
   // A PC set up before the English model existed gets it quietly and switches between two requests. A failed try costs nothing.
   const improveSpeech=()=>{if(closing||smokeMode||!db.settings.voiceEnabled)return;standardSpeech.improve().then(better=>{if(better&&!closing&&db.settings.voiceEnabled){speechRestartPending=true;maybeRestartSpeech();}}).catch(()=>{});};
   setTimeout(improveSpeech,60000).unref?.();setInterval(improveSpeech,60*60*1000).unref?.();
+  // While nobody is at the PC, measure once which number of processor threads understands speech fastest here (CAT-A396).
+  speechTuning=new (require('./core/speech-tuning.cjs').SpeechTuning)({file:path.join(app.getPath('userData'),'speech-tuning.json'),python:voiceConfig().python,script:path.join(audioDir,'tune.py'),model:()=>standardSpeech.destination,cpus:require('node:os').cpus()});
+  const quietPC=()=>!closing&&!screenLocked&&!suspended&&db.settings.voiceEnabled&&!db.settings.enhancedSpeech&&voice?.ready&&voicePhase==='wake'&&!commandPending&&!runtime.controller&&!dictation.active&&!meeting.active&&powerMonitor.isOnBatteryPower?.()!==true&&powerMonitor.getSystemIdleTime()>=90;
+  if(!smokeMode)setInterval(()=>{
+    if(speechTuning.child){if(!quietPC())speechTuning.stop();return;}
+    if(quietPC()&&standardSpeech.ready()&&speechTuning.due())speechTuning.run().then(threads=>{if(threads&&threads!==4&&!closing){speechRestartPending=true;maybeRestartSpeech();}}).catch(()=>{});
+  },5000).unref?.();
   const prepareSpeech=async()=>{if((!smokeMode||process.env.TALBY_SMOKE_VOICE_SUITE==='1')&&!standardSpeech.ready()){mic.state='starting';mic.message='Downloading the speech model (about '+Math.round(standardSpeech.downloadBytes/1e6)+' MB)…';broadcast();await standardSpeech.ensure();}if(db.settings.enhancedSpeech)await speechPreparation;};
   voice=new VoiceService({getConfig:voiceConfig,prepareConfig:prepareSpeech,preparationTimeoutMs:45*60*1000});voice.on('update',audioEvent);voice.setHints(dictionaryHints());
   const localDir=smokeMode&&process.env.TALBY_SMOKE_AI_DIR?path.resolve(process.env.TALBY_SMOKE_AI_DIR):app.isPackaged?path.join(app.getPath('userData'),'on-device-ai'):path.join(ROOT,'.local-ai');const packagedEngine=path.join(process.resourcesPath,'local-ai-runtime');
@@ -4411,6 +4420,7 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
   app.quit();
 });
 app.on('before-quit',event=>{
+  speechTuning?.stop();
   closing=true;
   screenMemory.stop();
   dictationCursor.stop();
