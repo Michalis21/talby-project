@@ -1,14 +1,14 @@
 'use strict';
-// Talby's natural voice (CAT-A361): Supertonic 2 on this PC, through audio/natural_voice.py.
-// It is an optional 85 MB download. Until it is there, and whenever it fails, the Windows voices speak instead.
+// Talby's natural voice (CAT-A361): Supertonic 3 on this PC, through audio/natural_voice.py.
+// It is an optional 129 MB download. Until it is there, and whenever it fails, the Windows voices speak instead.
 // A reply starts with its first short piece while the rest is still being made, so a long answer starts as fast as a
 // short one. Short replies that were said before are kept and start at once. Nothing is sent anywhere or written to disk.
 const {spawn}=require('node:child_process');
 
 // The four voices offered, two female and two male. `id` is the voice's place in the model's voice file.
 const VOICES=Object.freeze([
-  Object.freeze({name:'Coral',id:2,gender:'female'}),Object.freeze({name:'Marina',id:1,gender:'female'}),
-  Object.freeze({name:'Finn',id:7,gender:'male'}),Object.freeze({name:'Reef',id:6,gender:'male'}),
+  Object.freeze({name:'Coral',id:2,gender:'female'}),Object.freeze({name:'Marina',id:3,gender:'female'}),
+  Object.freeze({name:'Finn',id:7,gender:'male'}),Object.freeze({name:'Reef',id:8,gender:'male'}),
 ]);
 const voiceNamed=name=>VOICES.find(v=>v.name===name)||null;
 const FIRST_SOUND_MS=2500,IDLE_MS=10*60*1000,KEEP=40,KEEP_CHARS=60;

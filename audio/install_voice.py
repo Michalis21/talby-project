@@ -1,4 +1,4 @@
-"""Download and verify Talby's natural voice (85 MB, optional).
+"""Download and verify Talby's natural voice (129 MB, optional).
 
 One release archive, pinned by address, size and SHA-256 in voice-natural-manifest.json, which is itself pinned below.
 Only the listed files are unpacked, each checked before it is moved into place, and the archive is deleted afterwards.
@@ -22,7 +22,7 @@ from install_model import CHUNK, DISK_MARGIN, ChecksumFailed, DiskFull, already_
 from quality import trusted_manifest, verified_files
 
 MANIFEST = Path(__file__).parent / "voice-natural-manifest.json"
-MANIFEST_SHA256 = "112067194674ba5983565387b3c9657215e02c706ebdb81ab6e0ac3baee097e5"
+MANIFEST_SHA256 = "3b2429093cd92c8c4b4e60ca76209f99d0ab9ccc3811138fd2eaf57da050f3bb"
 ALLOWED_HOSTS = {"github.com"}
 
 

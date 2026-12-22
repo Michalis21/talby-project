@@ -119,7 +119,7 @@ def test_a_tampered_or_foreign_download_is_refused(tmp_path):
 
 def test_the_shipped_manifest_is_the_pinned_one():
     archive, files = install_voice.checked(install_voice.trusted_manifest(install_voice.MANIFEST, install_voice.MANIFEST_SHA256))
-    assert {f["file"] for f in files} == set(nv.FILES) and archive["bytes"] == 84692981
+    assert {f["file"] for f in files} == set(nv.FILES) and archive["bytes"] == 128774318
 
 
 def test_the_chosen_take_of_a_common_word_is_tried_first(monkeypatch):

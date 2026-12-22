@@ -47,7 +47,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        voice: ['0', '2', '3', '6', '7', '8', '9', windows, kokoro]
+        voice: ['2', '3', '7', '8', windows, kokoro]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7

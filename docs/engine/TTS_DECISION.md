@@ -48,3 +48,29 @@ What Talby adds on top of the model (`audio/natural_voice.py`, `src/core/natural
 It uses the ONNX Runtime and NumPy that the speech worker already ships, so the installer does not grow.
 
 Still open: pleasantness can only be judged by ear on a real PC, and the licence limits in `docs/release/LEGAL_AND_LICENSING_REGISTER.md` must reach the terms before it is advertised or becomes the default. The Kokoro script was removed; its numbers are above.
+
+## Corrected the same day: Supertonic 3 replaces Supertonic 2 (CAT-A367)
+
+The speed numbers above were right, but the earlier check only counted wrong words in six long replies. Fifteen everyday sentences showed the real problem: version 2 swallows small words ("Your battery, 80%"). Slowing it down or giving it more steps did not help. Version 3 has the same interface and does not do it.
+
+Fifteen sentences and 21 common short replies, understood exactly by Whisper small.en on the same 4-core Linux machine:
+
+| Voice | Sentences right, version 2 | Sentences right, version 3 | Short replies right, version 3 |
+|---|---|---|---|
+| Coral (2) | 12 of 15 | 15 of 15 | 21 of 21 |
+| Marina (3) | 6 of 15 | 15 of 15 | 20 of 21 |
+| Finn (7) | not measured | 14 of 15 | 20 of 21 |
+| Reef (8) | 9 of 15 | 15 of 15 | 20 of 21 |
+
+The miss in the short replies is "Opened Chrome", heard as "Open Chrome"; the Windows voice misses it too ("Opened crow").
+
+| 2 threads | "Done." | 32 characters | 111 characters | Download | Memory |
+|---|---|---|---|---|---|
+| Version 3 as published | 0.51 to 0.56 s | 0.65 to 0.75 s | 1.27 s | 129 MB | about 345 MB |
+| Version 3 in Talby | 0.33 to 0.38 s | 0.45 to 0.53 s | 1.09 to 1.25 s | 129 MB | about 490 MB |
+
+The gain comes from unpacking the compressed weights once instead of on every step. It is still slower than version 2 (about 0.2 s for "Done."), which is why the words Talby says most, and replies that are already certain, are made ahead.
+
+Numbers are turned into words first (`audio/spoken_numbers.py`), because even version 3 read "-3 degrees" as "3 degrees" and "1,250" as "11050".
+
+Upkeep: Supertone has archived the project, so no fixes will come. The files are pinned by hash and come from the sherpa-onnx release.

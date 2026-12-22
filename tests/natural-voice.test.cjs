@@ -71,9 +71,9 @@ test('people can ask for it, and for the Windows voice back, in their own words'
 
 test('choosing it downloads once, then switches; the Windows voice stays one sentence away',async()=>{
   let saved={speechVoice:''},asked=0,own=[];const windows=[{name:'Microsoft Zira',lang:'en-US',default:true}];
-  const engine={voices:async()=>[...own,...windows],speak:async()=>({started:true}),stop:async()=>false,getNatural:()=>({megabytes:85,already:asked++>0})},save=async p=>(saved={...saved,...p});
+  const engine={voices:async()=>[...own,...windows],speak:async()=>({started:true}),stop:async()=>false,getNatural:()=>({megabytes:129,already:asked++>0})},save=async p=>(saved={...saved,...p});
   const ask=text=>runSpeech(parseSpeechCommand(text),{engine,settings:saved,save,lastAnswer:'Hello'});
-  assert.match((await ask('Use a natural voice')).message,/85 MB, once/);assert.match((await ask('Use a natural voice')).message,/still downloading/);assert.equal(saved.speechVoice,'');
+  assert.match((await ask('Use a natural voice')).message,/129 MB, once/);assert.match((await ask('Use a natural voice')).message,/still downloading/);assert.equal(saved.speechVoice,'');
   own=VOICES.map(v=>({...v,lang:'en-US',natural:true,default:false}));
   await ask('Use a natural voice');assert.equal(saved.speechVoice,'Coral');
   await ask('Use a male voice');assert.equal(saved.speechVoice,'Finn');await ask('Change your voice');assert.equal(saved.speechVoice,'Reef');
@@ -86,7 +86,7 @@ test('the download is pinned, ships with the app, and its licence is on record',
   const file=fs.readFileSync(path.join(root,'audio','voice-natural-manifest.json')),pin=/MANIFEST_SHA256 = "([a-f0-9]{64})"/.exec(fs.readFileSync(path.join(root,'audio','install_voice.py'),'utf8'))[1];
   assert.equal(crypto.createHash('sha256').update(file).digest('hex'),pin);
   assert.ok(require('../package.json').build.extraResources.some(r=>r.from==='audio'&&r.filter.includes('voice-natural-manifest.json')));
-  assert.match(fs.readFileSync(path.join(root,'docs','release','LEGAL_AND_LICENSING_REGISTER.md'),'utf8'),/Supertonic 2/);
+  assert.match(fs.readFileSync(path.join(root,'docs','release','LEGAL_AND_LICENSING_REGISTER.md'),'utf8'),/Supertonic 3/);
 });
 
 // The real player with a stand-in sound card whose clock the test controls.

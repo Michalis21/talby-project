@@ -17,7 +17,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VOICES = {"Coral": 2, "Marina": 1, "Finn": 7, "Reef": 6}
+VOICES = {"Coral": 2, "Marina": 3, "Finn": 7, "Reef": 8}
 REPLIES = ["Done.", "Timer set for ten minutes.", "18 percent of 240 is 43.2.", "I opened YouTube and searched for MrBeast.",
            "I found three windows open. The first is your browser, the second is your notes, and the third is the calendar.",
            "The meeting moved to Thursday at three in the afternoon because of the holiday, so I also moved your reminder."]
@@ -30,7 +30,7 @@ NUMBERS = {"ten": "10", "three": "3", "nine": "9", "five": "5", "forty": "40", "
 
 
 def words(text):
-    text = re.sub(r"(\d)\s*%", r"\1 percent", text.lower()).replace("one hundred", "100")
+    text = re.sub(r"(\d)\s*%", r"\1 percent", text.lower()).replace("one hundred", "100").replace("all right", "alright")
     return [NUMBERS.get(w, w) for w in re.findall(r"[a-z0-9.']*[a-z0-9]", text)]
 
 

@@ -1,4 +1,4 @@
-"""Talby's natural voice: Supertonic 2 (int8) on this PC, with the ONNX Runtime the speech worker already ships.
+"""Talby's natural voice: Supertonic 3 (int8) on this PC, with the ONNX Runtime the speech worker already ships.
 
 One short piece of text goes in, 44.1 kHz 16-bit sound comes out. Nothing is sent anywhere.
 The model is an optional download (voice-natural-manifest.json); the voices installed in Windows
@@ -25,6 +25,8 @@ from unicodedata import normalize
 
 import numpy as np
 
+from spoken_numbers import in_words
+
 FILES = ("duration_predictor.int8.onnx", "text_encoder.int8.onnx", "vector_estimator.int8.onnx", "vocoder.int8.onnx",
          "tts.json", "unicode_indexer.bin", "voice.bin")
 STEPS = 5          # Fewer is faster but audibly rougher: a public listening model rates 5 steps 4.3 of 5 and 2 steps 1.5.
@@ -32,9 +34,13 @@ SPEED = 1.05       # The model's own natural pace at Talby's "normal" speed.
 FIRST_PIECE = 60   # Characters the first piece may have, so speech starts at once.
 PIECE = 180        # Later pieces: long enough to sound connected, short enough to keep memory flat.
 SEEDS = (7, 1, 3)  # The model starts from noise. A one-word reply now and then comes out silent; other noise fixes it.
-# The clearest take of the words Talby says most, chosen by letting Talby's own speech model listen to ten of each on
-# Windows (scripts/benchmark-natural-voice.py --clarity). One word alone is the hardest thing for this model to say.
-TAKES = {}
+# The clearest take of the words Talby says most, where the first one was not understood every time. Chosen by letting a
+# speech model listen to ten of each, clean and with hiss (scripts/benchmark-natural-voice.py --clarity). One word alone is the hardest thing for this model to say.
+TAKES = {
+    2: {"okay, fine.": 1, "stopped.": 1, "undone.": 1, "opened chrome.": 1},
+    3: {"cancelled.": 1, "undone.": 1},
+    8: {"hi.": 3},
+}
 GAP = {".": .22, "!": .22, "?": .24, ":": .16, ";": .16, ",": .06}
 
 SWAPS = str.maketrans({"\u2013": "-", "\u2011": "-", "\u2014": "-", "_": " ", "\u201c": '"', "\u201d": '"', "\u2018": "'",
@@ -44,9 +50,9 @@ SWAPS = str.maketrans({"\u2013": "-", "\u2011": "-", "\u2014": "-", "_": " ", "\
 
 def clean(text):
     """The text as the model was trained to read it. Characters it never saw are left out, not guessed."""
-    text = normalize("NFKD", str(text).translate(SWAPS)).replace("@", " at ")
+    text = normalize("NFKD", in_words(str(text)).translate(SWAPS)).replace("@", " at ")
     text = re.sub(r"\s+([,.!?;:])", r"\1", text)
-    text = re.sub(r"\s+", " ", text).strip()
+    text = in_words(re.sub(r"\s+", " ", text).strip())  # Again: what NFKD just turned into a digit.
     if text and text[-1] not in ".!?;:,'\")":
         text += "."
     return text
@@ -103,7 +109,11 @@ class NaturalVoice:
         options.add_session_config_entry("session.intra_op.allow_spinning", "0")
         options.log_severity_level = 3
         load = lambda name: ort.InferenceSession(str(folder / name), options, providers=["CPUExecutionProvider"])
-        self.duration, self.encoder, self.estimator, self.vocoder = (load(name) for name in FILES[:4])
+        self.duration, self.encoder, self.vocoder = load(FILES[0]), load(FILES[1]), load(FILES[3])
+        # The part that runs once per step unpacks its compressed weights once, not on every step: a third faster on a
+        # short reply for about 150 MB more memory, which is given back when the voice rests.
+        options.add_session_config_entry("session.disable_quant_qdq", "1")
+        self.estimator = load(FILES[2])
         config = json.loads((folder / "tts.json").read_text("utf-8"))
         self.rate = int(config["ae"]["sample_rate"])
         self.factor = int(config["ttl"]["chunk_compress_factor"])

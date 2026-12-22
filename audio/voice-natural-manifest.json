@@ -1,48 +1,48 @@
 {
  "schema": 1,
- "model": "Supertonic 2 (int8)",
- "revision": "2026-03-06",
+ "model": "Supertonic 3 (int8)",
+ "revision": "2026-05-11",
  "archive": {
-  "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-supertonic-tts-int8-2026-03-06.tar.bz2",
-  "folder": "sherpa-onnx-supertonic-tts-int8-2026-03-06",
-  "bytes": 84692981,
-  "sha256": "8c74359f63edd5045d47747f65331f0f6dbcbc91d7e898dd756d631295fe3259"
+  "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2",
+  "folder": "sherpa-onnx-supertonic-3-tts-int8-2026-05-11",
+  "bytes": 128774318,
+  "sha256": "82fa96f91c4ef8abaae3a14a3f4153facf88bed821d1f7331cec2700f432c427"
  },
  "files": [
   {
    "file": "duration_predictor.int8.onnx",
-   "bytes": 1521526,
-   "sha256": "6d556b3691165c364be91dc0bd894656b5949f5acd2750d8ec2f954010845011"
+   "bytes": 3700147,
+   "sha256": "c3eb91414d5ff8a7a239b7fe9e34e7e2bf8a8140d8375ffb14718b1c639325db"
   },
   {
    "file": "text_encoder.int8.onnx",
-   "bytes": 27431318,
-   "sha256": "dd5f535ed629f7df86071043e15f541ce1b2ab7f1bdbce4c7892b307bca79fa3"
+   "bytes": 36416150,
+   "sha256": "c7befd5ea8c3119769e8a6c1486c4edc6a3bc8365c67621c881bbb774b9902ff"
   },
   {
    "file": "vector_estimator.int8.onnx",
-   "bytes": 40686657,
-   "sha256": "9cce89801068dc998719fbc91777f99f3f4d16ee36592281f8703f32e305daa2"
+   "bytes": 78400833,
+   "sha256": "20cd86fa5c6effedfda0e7cffe5b0569ca401c440a0c3a1d72bf39286c0db3fd"
   },
   {
    "file": "vocoder.int8.onnx",
-   "bytes": 25977132,
-   "sha256": "db99c36fb871fbfb128b903662995f2e22213e875f2434f319f8d10ee0f10e90"
+   "bytes": 25991073,
+   "sha256": "e923d60f53f95eb1ce235f1dc33ec56d9c057823c96fa6f8acf98f32b0da6152"
   },
   {
    "file": "tts.json",
-   "bytes": 8699,
-   "sha256": "ee531d9af9b80438a2ed703e22155ee6c83b12595ab22fd3bb6de94c7502fe96"
+   "bytes": 8253,
+   "sha256": "42078d3aef1cd43ab43021f3c54f47d2d75ceb4e75f627f118890128b06a0d09"
   },
   {
    "file": "unicode_indexer.bin",
    "bytes": 262144,
-   "sha256": "06557ec23778a2c67130a99e28f5f550b9598fc1f04049cbb35d864549913154"
+   "sha256": "8402ca48e5189a8950138580b0fff64db6f072f24ac07cd54ba8b2fbb9883b30"
   },
   {
    "file": "voice.bin",
    "bytes": 517168,
-   "sha256": "12e0919ffc641ff20858026a4c655fbd9e5c414800bb1b756c9d4011e2536325"
+   "sha256": "67d5209b0ee8ce6c74105ffbe12fe6a7628aea3b4ba2fcb308a4a67938a93ce8"
   }
  ]
 }
