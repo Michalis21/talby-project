@@ -45,6 +45,7 @@ internal static class TalbyDesktopHost {
     [DllImport("user32.dll")] static extern bool GetCursorPos(out Point point);
     [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point point);
     [DllImport("user32.dll")] static extern bool SetCursorPos(int x,int y);
+    [DllImport("user32.dll")] static extern void keybd_event(byte key,byte scan,uint flags,UIntPtr extra);
     [DllImport("user32.dll")] static extern void mouse_event(uint flags,int dx,int dy,uint data,UIntPtr extra);
     [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr hwnd,uint flags);
     [DllImport("user32.dll")] static extern IntPtr MonitorFromPoint(Point point,uint flags);
@@ -505,6 +506,35 @@ internal static class TalbyDesktopHost {
         throw new Failure("unsupported","Talby can't click that control.");
     }
 
+    // Text ends must be plain text: a Shift-click on a link opens a new window, and a password is never touched.
+    static void PlainText(Point at,IntPtr window){
+        if(GetAncestor(WindowFromPoint(at),2)!=window)throw new Failure("covered","Something is covering that text, so nothing was selected.");
+        try{var walker=TreeWalker.ControlViewWalker;var e=AutomationElement.FromPoint(new System.Windows.Point(at.X,at.Y));
+            for(int i=0;i<4&&e!=null;i++){var c=e.Current;var k=c.ControlType;
+                if(c.IsPassword)throw new Failure("password","Talby doesn't click in password fields.");
+                if(k==ControlType.Button||k==ControlType.SplitButton||k==ControlType.Hyperlink||k==ControlType.MenuItem||k==ControlType.TabItem||k==ControlType.CheckBox||k==ControlType.RadioButton)throw new Failure("unsupported","That text starts or ends on a link or button, and clicking there would open it, so nothing was selected.");
+                if(k==ControlType.Edit||k==ControlType.Document||k==ControlType.Window)break;e=walker.GetParent(e);}
+        }catch(Failure){throw;}catch{}
+    }
+    static void LeftClick(){mouse_event(0x0002,0,0,0,UIntPtr.Zero);mouse_event(0x0004,0,0,0,UIntPtr.Zero);}
+    static object SelectBetween(Dictionary<string,object> request,Point from,IntPtr window,object described){
+        object rx,ry;if(!request.TryGetValue("toX",out rx)||!request.TryGetValue("toY",out ry)||!(rx is int)||!(ry is int))throw new Failure("request","Invalid point.");
+        var to=new Point{X=(int)rx,Y=(int)ry};PlainText(from,window);PlainText(to,window);
+        Point back;bool had=GetCursorPos(out back);
+        if(!SetCursorPos(from.X,from.Y))throw new Failure("pointer","Windows did not move the pointer.");
+        SideEffectStarted=true;LeftClick();Thread.Sleep(40);
+        // The first click may have brought something up; the second is only made if the same window is still there.
+        bool same=GetForegroundWindow()==window&&GetAncestor(WindowFromPoint(to),2)==window;
+        if(same){SetCursorPos(to.X,to.Y);keybd_event(0x10,0,0,UIntPtr.Zero);try{LeftClick();Thread.Sleep(30);}finally{keybd_event(0x10,0,0x0002,UIntPtr.Zero);}}
+        Thread.Sleep(30);if(had)SetCursorPos(back.X,back.Y);
+        if(!same)throw new Failure("changed","A different window came to the front, so nothing was selected.");
+        string selected=null;
+        try{object pattern;var focused=AutomationElement.FocusedElement;
+            if(focused!=null&&focused.TryGetCurrentPattern(TextPattern.Pattern,out pattern)){var ranges=((TextPattern)pattern).GetSelection();selected="";foreach(var range in ranges)selected+=range.GetText(4000);if(selected.Length>4000)selected=selected.Substring(0,4000);}
+        }catch{selected=null;}
+        return new {window=described,clicked=true,selected=selected};
+    }
+
     // "Click Archive" found by reading the window's pixels (UI Automation had no such name). Clicks only
     // if the same window is still in front, nothing covers the spot, and it is not a password field.
     static object ClickPoint(Dictionary<string,object> request){
@@ -525,6 +555,7 @@ internal static class TalbyDesktopHost {
             }catch{}
             return new {window=described,clicked=false,name=name,kind=kind};
         }
+        object rawSelect;if(request.TryGetValue("how",out rawSelect)&&(rawSelect as string)=="select")return SelectBetween(request,at,window,described);
         Point back;bool had=GetCursorPos(out back);
         if(!SetCursorPos(at.X,at.Y))throw new Failure("pointer","Windows did not move the pointer.");
         SideEffectStarted=true;

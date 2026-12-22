@@ -612,6 +612,9 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   if(source==='schedule'&&!SCHEDULE_SAFE.has(intent.type))throw Object.assign(new Error('That scheduled request would change something, so Talby did not run it.'),{notStarted:true});
   if(intent.type==='document-ask')intent=await documentRequest(intent,scope);
   if(intent.type==='help'&&intent.topic==='point')intent=await pointRequest(intent);
+  // Right after Talby selected text, "copy it" means that text, not Talby's last answer (CAT-A371).
+  if(selectedAt&&Date.now()-selectedAt<60000&&intent.type==='clipboard'&&intent.op==='copy-answer'&&/^(?:please )?copy (?:it|that|this)(?: please)?[.!]?$/i.test(String(text).trim()))intent={type:'keys',combo:'ctrl+c',repeat:1};
+  if(intent.type!=='help')selectedAt=0;
   if(intent.type==='help'&&intent.topic==='point-words')intent=await pointWordsRequest(intent);
   if(intent.type==='help'&&intent.topic==='note')intent=noteRequest(intent);
   if(intent.type==='help'&&intent.topic==='receipts'&&intent.op==='worked')intent={type:'help',topic:'note-answer',message:require('./core/receipts.cjs').didItWork(actionDiagnostics?.events||[])};
@@ -1381,7 +1384,7 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
         hideNumbers();const seek=require('./core/scroll-until.cjs'),{windowsOcr}=require('./core/screen-text.cjs'),{keyCodes}=require('./core/key-press.cjs'),way=intent.way||'down';
         const target=(await systemHost.call({action:'foreground'},{timeout:2000}))?.window;
         runtime.set('executing',`Looking for “${intent.query}”…`);
-        if(target&&require('./core/screen-memory.cjs').blocked({app:target.app,title:target.title||''}))return {message:'That window looks private (a password manager, bank or private window), so I did not look at it.',kind:'window',evidence:{state:'unchanged',method:'ocr-read'}};
+        if(target?.pid!==process.pid&&target&&require('./core/screen-memory.cjs').blocked({app:target.app,title:target.title||''}))return {message:'That window looks private (a password manager, bank or private window), so I did not look at it.',kind:'window',evidence:{state:'unchanged',method:'ocr-read'}};
         const looks=[];if(smokeMode)seekLooks=looks;
         const found=await seek.scrollUntil(intent.query,{way,signal,onLook:smokeMode?(n,view)=>{const all=(view.lines||[]).map(l=>l.words.map(w=>w.text).join(' '));looks.push(Date.now()+' '+all.length+' lines “'+(all[2]||'')+'” to “'+(all.at(-2)||'')+'” '+all.filter(x=>/pric|start/i.test(x)).join('/'));}:undefined,talbyPid:process.pid,front:()=>desktopBridge.foregroundWindow({signal}),
           same:async w=>(await desktopBridge.foregroundWindow({signal})).handle===w.handle,
@@ -1418,6 +1421,16 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       return {message:`Clicked ${intent.number} (“${r.clicked}”).${r.state?` It’s now ${r.state.toLowerCase()}.`:''}`,kind:'window',evidence:r.verified?{state:'verified',method:'uia-read-back'}:{state:'handoff',method:'uia-invoke'}};
     }
     // "Click Save": the named control in the app in front (TalbyDesktopHost, UI Automation).
+    if(intent.type==='click'&&intent.how==='select'){
+      if(!desktopBridge||process.platform!=='win32')throw Object.assign(new Error('Selecting text by voice needs Talby on Windows.'),{notStarted:true});
+      if(privateActive())return {message:require('./core/private-mode.cjs').REFUSAL,kind:'window',evidence:{state:'unchanged',method:'ocr-read'}};
+      checkPermission?.();signal.throwIfAborted();hideNumbers();
+      const at=screen.dipToScreenPoint(screen.getCursorScreenPoint()),{windowsOcr}=require('./core/screen-text.cjs'),{blocked}=require('./core/screen-memory.cjs');
+      const done=await require('./core/select-words.cjs').selectWords(intent,{point:{x:Math.round(at.x),y:Math.round(at.y)},bridge:desktopBridge,talbyPid:process.pid,label:require('./core/window-control.cjs').labelFor,signal,
+        blocked:w=>blocked({app:w.app,title:w.title}),
+        read:async w=>{const shot=await captureWindowFile(w);try{const {results:[one]=[]}=await windowsOcr([shot.file],{signal,words:true});if(!one?.ok)throw Object.assign(new Error('Windows could not read this window.'),{notStarted:true});return one;}finally{await shot.cleanup();}}});
+      selectedAt=Date.now();return done;
+    }
     if(intent.type==='click'&&intent.at==='pointer'){
       if(!desktopBridge||process.platform!=='win32')throw Object.assign(new Error('Clicking where the mouse is needs Talby on Windows.'),{notStarted:true});
       checkPermission?.();signal.throwIfAborted();
@@ -2174,6 +2187,7 @@ async function pointRequest(intent){
   return r.ask?{type:'ai',text:r.ask,fromPointer:true}:{type:'help',topic:'point-answer',message:r.answer,...(r.read?{read:r.read}:{})};
 }
 // The words under the mouse, read from a picture of that window on this PC (CAT-A370).
+let selectedAt=0;
 async function pointWordsRequest(intent){
   const say=message=>({type:'help',topic:'note-answer',message}),at=screen.getCursorScreenPoint();
   if(privateActive())return say(require('./core/private-mode.cjs').REFUSAL);
@@ -3439,7 +3453,7 @@ app.whenReady().then(async()=>{
               {await say('Show numbers');const count=numberOverlay?.items.length||0,names=(numberOverlay?.items||[]).map(x=>x.name+'/'+x.kind).join(', '),meant=asRequest('Two.'),done=await say(meant),after=asRequest('Two.');await say('Press escape');
                 assert('“Two”, said while the numbers are on the screen, clicks number 2 (CAT-A325) · '+count+' numbers · '+meant+' · '+done.slice(0,90)+' · '+names,count>1&&meant==='click 2'&&/^Clicked 2/.test(done)&&!numberOverlay&&after!=='click 2');}
               // Tick (CAT-A326): Notepad's own Find window has a “Match case” box. Ticking it twice must leave it ticked.
-              {await say('Type tick test');await say('Press ctrl+f');await new Promise(r=>setTimeout(r,900));
+              {await say('Press escape');await say('Press escape');await say('Type tick test');await say('Press ctrl+f');await new Promise(r=>setTimeout(r,900));
                 const t0=Date.now(),on=await say('Tick match case'),ms=Date.now()-t0,again=await say('Tick match case'),off=await say('Untick match case'),typed=await say('Type budget in the find what box'),none=await say('Tick no such box'),closed=await say('Click cancel');
                 assert('“Tick match case” ends ticked however often it is said, and “untick” clears it (CAT-A326), and “type budget in the find what box” types there (CAT-A329) · '+ms+' ms · '+[on,again,off,typed,none,closed].map(x=>x.slice(0,70)).join(' | '),/^Clicked “Cancel”/.test(closed)&&/^Ticked “/.test(on)&&/already ticked/.test(again)&&/Typed 6 characters/.test(typed)&&/^Unticked “/.test(off)&&/changed nothing/.test(none));}
               // Right click here (CAT-A327): the mouse rests on Notepad's page; the menu that opens there is read back.
@@ -3461,7 +3475,10 @@ app.whenReady().then(async()=>{
                 const word=(one?.lines||[]).flatMap(l=>l.words).find(x=>/umbrella/i.test(x.text));let line='no word found';
                 if(word){const x=Math.round(w.bounds.x+(word.x+word.width/2)*w.bounds.width/one.width),y=Math.round(w.bounds.y+(word.y+word.height/2)*w.bounds.height/one.height);
                   require('node:child_process').execFileSync('powershell.exe',['-NoProfile','-Command',`Add-Type -AssemblyName System.Windows.Forms;[System.Windows.Forms.Cursor]::Position=New-Object System.Drawing.Point(${x},${y})`],{windowsHide:true,timeout:20000});
-                  const t0=Date.now();await say('Copy this word');const ms=Date.now()-t0,one1=await clip.readText();await say('Copy this sentence');const two=await clip.readText();await say('Copy this paragraph');const three=await clip.readText();line=ms+' ms · '+[one1,two,three].join(' | ');}
+                  const t0=Date.now();const said1=await say('Copy this word');const ms=Date.now()-t0,one1=await clip.readText();await say('Copy this sentence');const two=await clip.readText();await say('Copy this paragraph');const three=await clip.readText();line=ms+' ms · '+[one1,two,three].join(' | ');if(!/^umbrella$/i.test(one1))line+=' · in '+w.app+' “'+w.title+'” · '+said1.slice(0,120);
+                  // Select (CAT-A371): the selection is read back by copying it with the keyboard.
+                  const picks=[];for(const ask of ['Select this sentence','Select this paragraph','Select from door to nobody']){await clip.writeText('empty');const t1=Date.now(),said=await say(ask),took=Date.now()-t1;await say('Copy it');await new Promise(r=>setTimeout(r,250));picks.push(took+' ms “'+String(await clip.readText()).replace(/\s+/g,' ').trim()+'” '+said.slice(0,60));}
+                  assert('“Select this sentence / paragraph” and “select from … to …” select exactly that text, and “copy it” copies it (CAT-A371) · '+picks.join(' | '),/“The umbrella is red\.”/i.test(picks[0])&&/“The umbrella is red\. It stands by the door\. Nobody uses it in summer\.”/i.test(picks[1])&&/“door\. Nobody”/i.test(picks[2]));}
                 assert('“Copy this word / sentence / paragraph” takes the words under the mouse (CAT-A370) · '+line,/ms · umbrella \| The umbrella is red\. \| The umbrella is red\. It stands by the door\. Nobody uses it in summer\.$/i.test(line));
                 try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}fs.rmSync(page,{force:true});}
               // Scroll until (CAT-A328): a long page in Notepad with the words far below the first screen.

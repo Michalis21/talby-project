@@ -104,6 +104,13 @@ class DesktopBridge extends EventEmitter {
     if(data?.clicked!==true)throw new Error('Windows did not confirm the click.');
     return {window:cleanWindow(data?.window)};
   }
+  // Selects the text between two points: a click, then a Shift-click. `selected` is the app's own answer, or null when it gives none.
+  async selectBetween({x,y,toX,toY,handle},{talbyPid,signal}={}){
+    if(![x,y,toX,toY].every(Number.isSafeInteger)||typeof handle!=='string'||!/^[0-9A-F]{1,16}$/i.test(handle))throw Object.assign(new Error('Invalid text to select.'),{notStarted:true});
+    const data=await this.#call({action:'click-point',x,y,toX,toY,handle,how:'select',...(talbyPid?{talbyPid}:{})},{signal,mutating:true});
+    if(data?.clicked!==true)throw new Error('Windows did not confirm the selection.');
+    return {window:cleanWindow(data?.window),selected:typeof data.selected==='string'?data.selected.slice(0,4000):null};
+  }
   // What stands at that spot, by name and kind only; presses nothing. Same checks as the click itself.
   async lookPoint({x,y,handle},{talbyPid,signal}={}){
     if(![x,y].every(Number.isSafeInteger)||typeof handle!=='string'||!/^[0-9A-F]{1,16}$/i.test(handle))throw Object.assign(new Error('Invalid point.'),{notStarted:true});
@@ -132,7 +139,9 @@ class DesktopBridge extends EventEmitter {
   async listFront({talbyPid,signal}={}){
     const data=await this.#call({action:'list-front',...(talbyPid?{talbyPid}:{})},{signal});const window=cleanWindow(data?.window);
     const items=(Array.isArray(data?.items)?data.items:[]).slice(0,99).filter(i=>text(i?.ref,200)&&/^-?\d{1,10}(?:\.-?\d{1,10}){0,15}$/.test(i.ref)).map(i=>{try{return {ref:i.ref,name:typeof i.name==='string'?i.name.slice(0,80):'',kind:text(i.kind,40)?i.kind:'Control',bounds:bounds(i.bounds)};}catch{return null;}}).filter(Boolean);
-    return {window,items};
+    // The window's own Minimize, Maximize and Close come last: the low numbers are the ones easiest to say, and they belong to the contents.
+    const frame=i=>/^(?:system|minimi[sz]e|maximi[sz]e|restore(?: down)?|close)$/i.test(i.name)&&/^(?:Button|MenuItem)$/.test(i.kind)&&i.bounds.y<window.bounds.y+60;
+    return {window,items:[...items.filter(i=>!frame(i)),...items.filter(frame)]};
   }
   // "What's this?": the UI element under the mouse pointer (x/y only for tests). Read-only; passwords are refused by the helper.
   async pointElement({x,y}={},{signal}={}){

@@ -127,6 +127,7 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
   // "Next window" is not a music command: Alt+Tab is never pressed for you, so name the app instead.
   if(/^(?:please )?(?:next|previous|other|switch|change)(?: the)? window$|^switch windows$|^alt tab$/i.test(text.trim().replace(/[.!?]+$/,'')))
     return {type:'clarify',message:'Which window? Say “Switch to Chrome” or “Switch to Notepad”. I never press Alt+Tab for you, so nothing jumps to the wrong place.',clarification:{kind:'command'}};
+  {const picked=require('./select-words.cjs').parseSelectThen(text);if(picked)return {type:'plan',steps:picked.steps.map(validateAction)};}
   {const field=require('./field-type.cjs').parseFieldType(text);if(field)return {type:'plan',steps:field.steps.map(validateAction)};}
   {const said=text.trim().replace(/[.!?]+$/,'').replace(/^(?:(?:hey |ok |okay )?talby[,:]?\s+)?(?:please |can you |could you )?/i,'').replace(/ (?:please|now)$/i,'');
     // Two things here can sleep, and one of them may hold unsaved work.

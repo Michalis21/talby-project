@@ -54,7 +54,7 @@ function parseScreenControl(text){
   if(/^(?:go to|open|focus|focus on|click|click in|select) (?:the )?address bar$/.test(s))return {type:'keys',combo:'ctrl+l',repeat:1};
   if((m=s.match(/^(?:press |hit )?tab (?:(once|twice)|(\d{1,2}|[a-z]+) times)$/))){const n=m[1]?(m[1]==='once'?1:2):spokenNumber(m[2]);if(n&&n<=MAX_REPEAT)return {type:'keys',combo:'tab',repeat:n};}
   if(HIDE.test(s))return {type:'numbers',op:'hide'};
-  {const words=require('./point-words.cjs').parsePointWords(s);if(words)return words;}
+  {const words=require('./point-words.cjs').parsePointWords(s)||require('./select-words.cjs').parseSelectWords(s);if(words)return words;}
   {const tick=parseTick(s)||require('./pointer-click.cjs').parsePointerClick(s);if(tick)return tick;}
   if(/^(?:save|export|download) (?:(?:it|this|that|this page|the page) )?(?:as|to) (?:an? )?pdf$/.test(s))return {type:'browser-capture',mode:'pdf'};
   if((m=s.match(/^(?:click|tap|press)(?: on)? (number )?([a-z0-9 -]{1,14})$/))){
