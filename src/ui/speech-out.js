@@ -24,7 +24,7 @@
       list.forEach((part,i)=>{const u=new SpeechSynthesisUtterance(part);if(v)u.voice=v;if(lang)u.lang=lang;u.rate=Math.min(2,Math.max(0.5,Number(rate)||1));u.volume=Math.min(1,Math.max(0.1,Number(volume)||1));
         // Word boundaries drive the turtle's mouth; voices that send none leave it closed.
         u.onboundary=event=>{if(gen===generation&&event.name!=='sentence')window.TalbyMotion?.speak?.(part.slice(event.charIndex,event.charIndex+(event.charLength||part.slice(event.charIndex).search(/\s|$/))));};
-        if(i===0){if(!untilEnd)u.onstart=()=>settle({started:gen===generation});u.onerror=()=>settle({started:false});}
+        if(i===0){if(!untilEnd)u.onstart=()=>settle({started:gen===generation});u.onerror=event=>settle({started:false,reason:String(event?.error||'')});}
         // A short word is awaited to its end, so the microphone opens only after it.
         if(untilEnd&&i===list.length-1)u.onend=()=>settle({started:gen===generation});
         synth.speak(u);});

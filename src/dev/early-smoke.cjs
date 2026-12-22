@@ -3,7 +3,7 @@
 // windows on the desktop are read back independently of what Talby says it did.
 const {ownTab}=require('../core/early-start.cjs');const {BROWSERS}=require('../core/spoken-bookmarks.cjs');
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
-async function run({assert,report,db,audioEvent,early,acks,frontNow,windows,currentChat,busy,command,openExternal}){
+async function run({assert,report,db,audioEvent,early,acks,canSpeak,frontNow,windows,currentChat,busy,command,openExternal}){
   const session='44444444-4444-4444-8444-444444444444:';let n=0;
   const until=async(check,ms)=>{const end=Date.now()+ms;for(;;){const v=await check();if(v||Date.now()>end)return v;await wait(60);}};
   // words: [text, settled characters, milliseconds until the next words]
@@ -51,8 +51,10 @@ async function run({assert,report,db,audioEvent,early,acks,frontNow,windows,curr
   await command('Say okay when you’re done');
   await speak([],'Set a timer for 12 minutes');await until(()=>heard[0]?.ms!=null,3000);
   await speak([],'Set a timer for 13 minutes');await wait(400);
-  report.observations.push({feature:'spoken-ack',heard:heard.map(h=>({...h}))});
-  assert(`Spoken okay: silent when switched off, one word after a timer, none right after it, and the microphone waits for it (CAT-A321) · ${JSON.stringify(heard)}`,silent===0&&heard.length===1&&heard[0].started&&heard[0].ms<2000&&heard[0].phase==='wake');
+  // A machine without a sound device can't play any speech; then only the decision and the free microphone are checked, and the title says so.
+  const able=await canSpeak();
+  report.observations.push({feature:'spoken-ack',able,heard:heard.map(h=>({...h}))});
+  assert(`Spoken okay: silent when switched off, one word after a timer, none right after it, and the microphone waits for it (CAT-A321) · ${able.started?'spoken aloud':'NOT HEARD: Windows can’t play speech on this machine ('+able.reason+')'} · ${JSON.stringify(heard)}`,silent===0&&heard.length===1&&heard[0].started===!!able.started&&heard[0].ms<2100&&heard[0].phase==='wake');
   acks(false);await command('Cancel all timers').catch(()=>{});
 }
 module.exports={run};

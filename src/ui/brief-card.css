@@ -15,7 +15,7 @@
 .brief-chip { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 13px; line-height: 1; padding: 8px 12px; border-radius: 999px; cursor: pointer; color: var(--shore-ink, #13201b);
   background: transparent; border: 1px solid color-mix(in srgb, var(--tint, #c9a66b) 22%, transparent);
   transition: transform .16s ease, background-color .16s ease, border-color .16s ease, box-shadow .16s ease; animation: chip-in .34s cubic-bezier(.2, .8, .2, 1) both; }
-.brief-chip:nth-of-type(2) { animation-delay: 50ms; } .brief-chip:nth-of-type(3) { animation-delay: 100ms; } .brief-chip:nth-of-type(4) { animation-delay: 150ms; }
+.brief-chip:nth-of-type(2) { animation-delay: 20ms; } .brief-chip:nth-of-type(3) { animation-delay: 40ms; } .brief-chip:nth-of-type(4) { animation-delay: 60ms; }
 .brief-chip:first-of-type { background: color-mix(in srgb, var(--tint, #c9a66b) 22%, transparent); border-color: color-mix(in srgb, var(--tint, #c9a66b) 45%, transparent); color: var(--shore-ink, #13201b); font-weight: 600; }
 .brief-chip:hover, .brief-chip:focus-visible { transform: translateY(-1px); border-color: color-mix(in srgb, var(--tint, #c9a66b) 70%, transparent); box-shadow: 0 6px 16px -8px var(--tint, #c9a66b); }
 .brief-chip:focus-visible { outline: 2px solid var(--shore-lagoon-deep, #0b7d6e); outline-offset: 2px; }
