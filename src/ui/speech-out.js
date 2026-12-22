@@ -49,17 +49,24 @@
       const words=String(packet.text).split(/\s+/).filter(Boolean),letters=words.reduce((n,w)=>n+w.length+1,0);let sum=0;
       for(const word of words){const wait=(at-now+buffer.duration*sum/letters)*1000;sum+=word.length+1;const timer=setTimeout(()=>{own.timers.delete(timer);if(reply===own)window.TalbyMotion?.speak?.(word);},wait);own.timers.add(timer);}
       // A PC without a working speaker keeps the clock still: say so instead of claiming to speak.
-      return new Promise(resolve=>{const until=performance.now()+1200,look=()=>{if(reply!==own)resolve({started:false});else if(audio.currentTime>=at)resolve({started:true});else if(performance.now()>until)resolve({started:false});else setTimeout(look,8);};look();});
+      // The sound card reports the moment itself, because timers run late while Talby's window is hidden.
+      return new Promise(resolve=>{const mark=audio.createConstantSource();mark.offset.value=0;mark.connect(gain);const late=setTimeout(()=>resolve({started:reply===own&&audio.currentTime>=at}),1200+Math.max(0,at-now)*1000);mark.onended=()=>{clearTimeout(late);resolve({started:reply===own});};mark.start(now);mark.stop(at+.001);});
     }catch{return Promise.resolve({started:false});}
   }
-  function finished(own){if(reply===own&&own.last&&!own.nodes.size){reply=null;rest();}}
+  function finished(own){if(reply===own&&own.last&&!own.nodes.size){reply=null;own.over?.();rest();}}
+  // Resolves when the voice has gone quiet, whether it finished or was stopped.
+  async function ended(){
+    while(reply){const own=reply;await new Promise(resolve=>{const before=own.over;own.over=()=>{before?.();resolve();};});}
+    while(synth&&(synth.speaking||synth.pending))await new Promise(r=>setTimeout(r,60));
+    return true;
+  }
   function rest(){clearTimeout(resting);resting=setTimeout(()=>{if(!reply)audio?.suspend();},20000);}
   // A 12 ms fade instead of a cut: stopping is instant to the ear and never clicks.
   function silence(){
-    const own=reply;if(!own)return false;reply=null;own.cut=true;for(const t of own.timers)clearTimeout(t);
+    const own=reply;if(!own)return false;reply=null;own.cut=true;own.over?.();for(const t of own.timers)clearTimeout(t);
     if(audio&&gain){const now=audio.currentTime,old=gain;old.gain.cancelScheduledValues(now);old.gain.setValueAtTime(old.gain.value,now);old.gain.linearRampToValueAtTime(0,now+.012);gain=null;for(const n of own.nodes)try{n.onended=null;n.stop(now+.015);}catch{}setTimeout(()=>old.disconnect(),60);rest();}
     return true;
   }
   function stop(){const natural=silence();if(!synth)return natural;const was=synth.speaking||synth.pending;generation++;synth.cancel();return was||natural;}
-  window.talbySpeech=Object.freeze({voices,speak,stop,play,silence,speaking:()=>!!reply||!!synth&&synth.speaking});
+  window.talbySpeech=Object.freeze({voices,speak,stop,play,silence,ended,speaking:()=>!!reply||!!synth&&synth.speaking});
 })();

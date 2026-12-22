@@ -554,8 +554,8 @@ async function command(text,{source='text',utteranceId=null,sessionToken=null,re
     // Write mode types the answer itself: no spoken answer and no follow-up microphone.
     if(write)return result;
     // With Read answers aloud on, a spoken request gets a spoken answer. The follow-up microphone
-    // is not reopened then, so Talby doesn't hear itself.
-    if(source==='voice'&&db.settings.readAloud&&result?.message&&result.kind!=='speech'){const live=liveSpeech,message=result.message,quiet=lastLoudness.whisper;(async()=>{if(live){const done=await live.finish(message).catch(()=>false);if(liveSpeech===live)liveSpeech=null;if(done)return;}await readAloud(message,{quiet});})();}
+    // opens when the voice has finished, so Talby doesn't hear itself (CAT-A364).
+    if(source==='voice'&&db.settings.readAloud&&result?.message&&result.kind!=='speech'){const live=liveSpeech,message=result.message,quiet=lastLoudness.whisper;(async()=>{if(live){const done=await live.finish(message).catch(()=>false);if(liveSpeech===live)liveSpeech=null;if(!done)await readAloud(message,{quiet});}else await readAloud(message,{quiet});await followSpoken(result,sessionToken);})().catch(()=>{});}
     else if(source==='voice'&&result?.messageId)followupSession.bind(sessionToken,voiceContext(),result.messageId);return result;}catch(error){liveSpeech?.abandon();liveSpeech=null;throw error;}finally{if(commandAdmission===admission)commandAdmission=null;commandPending=false;broadcast();scheduleVoiceDrain();maybeRestartSpeech();}
 }
 // write: Write mode (see core/write-mode.cjs). The spoken description becomes one AI writing
@@ -1760,6 +1760,7 @@ const speechEngine={
   async append(args){if(naturalVoice?.append(args.text))return {started:true};const list=await this.call('window.talbySpeech?window.talbySpeech.voices():[]'),voice=list.find(v=>v.name===args.voice)||pickVoice(list,{lang:'en'});return voice?this.system({...args,voice:voice.name,lang:voice.lang,append:true,after:true}):{started:false};},
   system(args){if(!args.after)naturalVoice?.stop();return this.call(`window.talbySpeech?window.talbySpeech.speak(${JSON.stringify(args)}):{started:false}`);},
   async stop(){liveSpeech?.cancel();liveSpeech=null;const was=naturalVoice?.stop()||false;return await this.call('window.talbySpeech?window.talbySpeech.stop():false')||was;},
+  ended(){return this.call('window.talbySpeech?window.talbySpeech.ended():true');},
   // Loads the chosen voice while the person is still talking, so the reply doesn't wait for it.
   warm(){if(voiceNamed(db.settings.speechVoice))naturalVoice?.warm();},
   // “Use a natural voice”: one download, then Talby switches and says hello in it.
@@ -1772,6 +1773,15 @@ const speechEngine={
     return {megabytes,already};
   },
 };
+// A conversation, not a walkie-talkie: once Talby has said its answer, it listens for the next words the same way it does
+// after a silent answer. The short pause lets the room go quiet first. A new request or “stop” in between ends the session.
+let openFollowup=()=>{};
+async function followSpoken(result,sessionToken){
+  if(!result?.messageId||!db.settings.followUpEnabled)return;
+  await speechEngine.ended();await new Promise(r=>setTimeout(r,250));
+  if(closing||!followupSession.bind(sessionToken,voiceContext(),result.messageId))return;
+  openFollowup({conversationId:db.active,messageId:result.messageId});
+}
 let naturalVoice=null,naturalModel=null,liveSpeech=null;
 // Reads a streamed answer sentence by sentence while the rest is still being written (CAT-A362). English only: other text waits for the whole answer.
 async function startLiveSpeech(){
@@ -2667,13 +2677,14 @@ app.whenReady().then(async()=>{
   handle('connect-windows',async()=>{await showMain();await main.webContents.executeJavaScript('window.TalbyAccess.open()');});
   handle('clarification-resume',()=>{if(commandPending||runtime.controller)throw new Error('Finish the current task first.');const paused=interactionView(currentChat(),memoryScope()).paused;if(!paused)return;currentChat().pendingClarification=paused;currentChat().pausedClarification=null;save();followUpMessageId=null;const repeated=addMessage('assistant',paused.question,'clarification',{taskId:paused.taskId});paused.messageId=repeated.id;save();runtime.set('waiting',paused.question);showPill();broadcast();});
   handle('pill-view',(value,event)=>{if(event.sender!==pill.webContents)throw new Error('Only the pill can request its layout.');pillLayout=pillView(value);positionPill();return {...pillLayout,bounds:pill.getBounds()};});
-  handle('response-visible',(value,event)=>{
-    if(event.sender!==pill.webContents||pillDismissed||!pill.isVisible()||!value||value.conversationId!==db.active||value.messageId!==currentChat()?.messages.at(-1)?.id||followUpMessageId===value.messageId||!['success','waiting','idle'].includes(runtime.state)||commandPending||runtime.controller||voicePreview||voiceInbox.size||voicePhase!=='wake')return;
+  handle('response-visible',(value,event)=>{if(event.sender===pill.webContents)openFollowup(value);});
+  openFollowup=value=>{
+    if(pillDismissed||!pill.isVisible()||!value||value.conversationId!==db.active||value.messageId!==currentChat()?.messages.at(-1)?.id||followUpMessageId===value.messageId||!['success','waiting','idle'].includes(runtime.state)||commandPending||runtime.controller||voicePreview||voiceInbox.size||voicePhase!=='wake')return;
     const message=currentChat().messages.at(-1);if(message.role!=='assistant'||!['response','clarification'].includes(message.contentType))return;
     const pending=interactionView(currentChat(),memoryScope()).pending;if(!pending)schedulePillRest(value.messageId);if(!db.settings.followUpEnabled||!voice?.ready||!db.settings.voiceEnabled)return;
     const permit=followupSession.claim(voiceContext(),value.messageId);if(!permit||permit.remainingMs<3000)return;
     followUpMessageId=value.messageId;voiceSessionToken=permit.token;voiceCaptureAutomatic=true;voicePhase='starting';if(!voice.send({type:'followup',seconds:Math.min(pending?db.settings.clarificationSeconds:db.settings.followUpSeconds,permit.remainingMs/1000)})){voiceCaptureAutomatic=false;voicePhase='wake';voiceNotice='The microphone is unavailable. Your conversation is preserved.';}broadcast();
-  });
+  };
   handle('voice-stop',()=>{if(voicePhase!=='capturing')throw new Error('There is no active recording to finish.');if(!voice.send({type:'stop'}))throw new Error('The microphone disconnected. Please try again.');});
   handle('voice-devices',()=>voice.devices());
   handle('voice-input-test',async(value,event)=>{

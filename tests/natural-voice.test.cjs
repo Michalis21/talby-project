@@ -92,7 +92,8 @@ function player(){
   class AudioContext{constructor(){context=this;this.currentTime=1;this.state='running';this.destination={};}resume(){this.state='running';}suspend(){this.state='suspended';}
     createGain(){return {gain:{value:1,cancelScheduledValues(){},setValueAtTime(v){this.value=v;},linearRampToValueAtTime(){}},connect(){},disconnect(){}};}
     createBuffer(_c,length,rate){return {duration:length/rate,getChannelData:()=>new Float32Array(length)};}
-    createBufferSource(){const n={connect(){},start(at){this.at=at;},stop(at){this.stopped=at;}};nodes.push(n);return n;}}
+    createBufferSource(){const n={connect(){},start(at){this.at=at;},stop(at){this.stopped=at;}};nodes.push(n);return n;}
+    createConstantSource(){const n={offset:{value:1},connect(){},start(){},stop:at=>{let tries=0;const look=()=>{if(this.currentTime>=at-.002)n.onended?.();else if(!this.dead&&++tries<100)setTimeout(look,2);};look();}};return n;}}
   const window={},sandbox={window,AudioContext,atob,setTimeout,clearTimeout,performance,Uint8Array,Int16Array,Promise};
   vm.runInNewContext(fs.readFileSync(path.join(root,'src','ui','speech-out.js'),'utf8'),sandbox);
   return {speech:window.talbySpeech,nodes,get context(){return context;}};
@@ -104,13 +105,13 @@ test('the player joins pieces on the sound card clock and says it started only w
   await tick(20);assert.equal(heard,null,'queued is not heard');p.context.currentTime=1.01;await first;assert.equal(heard,true);
   p.speech.play({id:1,index:1,rate:44100,text:'Three.',gap:0,pcm:second});
   assert.ok(Math.abs(p.nodes[1].at-(p.nodes[0].at+1.2))<1e-9,'exactly one gap later');
-  p.speech.play({id:1,last:true});assert.equal(p.speech.speaking(),true);p.nodes[0].onended();p.nodes[1].onended();assert.equal(p.speech.speaking(),false);
+  p.speech.play({id:1,last:true});assert.equal(p.speech.speaking(),true);let quiet=false;const over=p.speech.ended().then(()=>{quiet=true;});p.nodes[0].onended();await tick(5);assert.equal(quiet,false,'still speaking');p.nodes[1].onended();assert.equal(p.speech.speaking(),false);await over;
 });
 
 test('stopping the player fades within 15 ms and a dead sound card is reported',async()=>{
   const p=player(),playing=p.speech.play({id:1,index:0,rate:44100,text:'Hi.',gap:0,pcm:second});assert.equal(p.speech.stop(),true);
   assert.ok(p.nodes[0].stopped-p.context.currentTime<=.0151);assert.equal((await playing).started,false);assert.equal(p.speech.stop(),false);
-  const dead=player();assert.equal((await dead.speech.play({id:2,index:0,rate:44100,text:'Hi.',gap:0,pcm:second})).started,false);
+  p.context.dead=true;const dead=player(),silent=dead.speech.play({id:2,index:0,rate:44100,text:'Hi.',gap:0,pcm:second});dead.context.dead=true;assert.equal((await silent).started,false);
 });
 
 test('an open reply keeps going sentence by sentence and ends only when told',async()=>{
