@@ -38,6 +38,8 @@ const STEPS=[
   // The everyday case: the browser is already open.
   {say:'Search YouTube for lofi music.',proof:'The browser window shows the lofi results',before:()=>!/lo-?fi/i.test(browser()),check:async(ctx,reply,record)=>{let title='';const seen=await until(()=>/lo-?fi/i.test(title=browser()),20000,400);record.windowTitle=title;return seen;}},
   {say:'Set the timer to eight minutes, mate.',proof:'An 8-minute timer is saved',check:ctx=>timers(ctx).some(t=>t.seconds===480)},
+  // Online: asked for in the pause after the last word (CAT-A322).
+  {say:'What is the weather in Athens?',proof:'The answer is today’s live weather for Athens',check:(ctx,reply)=>/Athens/.test(reply)&&/Open-Meteo/.test(reply)&&/°C/.test(reply)},
   {say:'What time is it?',proof:'The answer matches the PC clock',check:(ctx,reply)=>{const m=/\b(\d{1,2})[:.](\d{2})\b/.exec(reply);if(!m)return false;const now=new Date(),said=Number(m[1])%12*60+Number(m[2]),real=now.getHours()%12*60+now.getMinutes();return Math.min((real-said+720)%720,(said-real+720)%720)<=1;}}
 ];
 
