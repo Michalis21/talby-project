@@ -26,4 +26,4 @@ Real microphone session (30 EN commands, quiet and music wake), live Stripe pric
 ## Next three engineering actions
 1. Kokoro ONNX worker spike with the install/hash pattern in `audio/` and a matched Windows benchmark (docs/engine/TTS_DECISION.md).
 2. Wire `target-lifecycle.cjs` (Skydive thread) into the number-overlay watch loop in main.cjs once #88 merges.
-3. Register CAT-A311 to A320 in the release register in one pass (docs/engine/ENGINE_LEDGER_PENDING.md).
+3. Register CAT-A331 to A320 in the release register in one pass (docs/engine/ENGINE_LEDGER_PENDING.md).

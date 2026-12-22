@@ -130,7 +130,7 @@ class TestWakeProbe:
 
 
 def test_open_number_and_correction_markers_keep_listening():
-    # "set a timer for twenty..." and "open Spotify, no..." are mid-thought: wait the longer pause (CAT-A318).
+    # "set a timer for twenty..." and "open Spotify, no..." are mid-thought: wait the longer pause (CAT-A338).
     import endpointing as e
     for text in ("set a timer for twenty", "set a timer for twenty actually", "open spotify no", "remind me in 5", "όχι"):
         assert e.classify(text) == "continues", text

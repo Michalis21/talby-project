@@ -477,11 +477,11 @@ async function command(text,{source='text',utteranceId=null,sessionToken=null,re
   if(typeof text!=='string'||!text.trim()||text.length>8000)throw new Error('Enter a command up to 8,000 characters.');
   if(!['text','voice','schedule'].includes(source)||utteranceId!==null&&!validUtteranceId(utteranceId))throw new Error('Invalid command source.');
   if(reviewId!==null)requireVoiceReview(reviewId);
-  // One effect per utterance (CAT-A314): the same utterance id delivered twice (a replayed or doubled native event) never runs twice.
+  // One effect per utterance (CAT-A334): the same utterance id delivered twice (a replayed or doubled native event) never runs twice.
   if(utteranceId&&seenUtterances.has(utteranceId))return {message:seenUtterances.get(utteranceId)||'That was already done.',duplicate:true};
   // Silent confirm: “Stop” in the seconds after a shutdown or restart cancels it, before any other meaning of “stop”.
   if(require('./core/everyday-extras.cjs').graceCancel(text,lastPower)){lastPower=null;text='Cancel the shutdown';}
-  // Barge-in (CAT-A316): “hold on”, “wait”, “enough” while Talby is talking silences the voice and nothing else; said in silence it is read as usual.
+  // Barge-in (CAT-A336): “hold on”, “wait”, “enough” while Talby is talking silences the voice and nothing else; said in silence it is read as usual.
   if(source!=='schedule'&&require('./core/interruption.cjs').isBargeIn(text)){let was=false;try{was=await speechEngine.stop();}catch{}if(was)return {message:'Stopped. Go on whenever you’re ready.',kind:'speech'};}
   if(parseIntent(text).type==='cancel'){cancelInteraction();if(!takenBack(text))return {message:'Cancelled'};voiceNotice=LEFT_ALONE;broadcast();return {message:LEFT_ALONE};}
   // “Pause what you're doing” reaches a running workflow, which stops at its next safe checkpoint.
@@ -503,7 +503,7 @@ async function command(text,{source='text',utteranceId=null,sessionToken=null,re
 }
 // write: Write mode (see core/write-mode.cjs). The spoken description becomes one AI writing
 // request; shortcuts, saved workflows, preferences and pending questions are not consulted.
-// Approval tickets (CAT-A311): a reviewed request is frozen with its profile, conversation and front window; “Go ahead” redeems it once.
+// Approval tickets (CAT-A331): a reviewed request is frozen with its profile, conversation and front window; “Go ahead” redeems it once.
 const approvals=require('./core/approval-ticket.cjs').createStore();let lastGoAhead=null,privateUntil=0;
 const frontWindow=async()=>{try{return await desktopBridge.foregroundWindow({signal:AbortSignal.timeout(1200)});}catch{return null;}};
 const issueApproval=async(request,{window}={})=>approvals.issue({request,scope:memoryScope(),conversationId:db.active,window:window===undefined?await frontWindow():window});const privateActive=()=>privateUntil>Date.now();
@@ -3711,7 +3711,7 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
       const delivered=currentChat().messages.filter(m=>m.role==='user'&&m.source==='voice'&&m.utteranceId?.startsWith('22222222-2222-4222-8222-222222222222:'));
       assert('Queued native voice requests execute once in arrival order',delivered.length===2&&delivered[0].utteranceId.endsWith(':101')&&delivered[1].utteranceId.endsWith(':102')&&snapshot().timers.some(t=>t.seconds===71)&&snapshot().timers.some(t=>t.seconds===73));
       {const before=snapshot().timers.length;const again=await command('Set a timer for 71 seconds',{source:'voice',utteranceId:'22222222-2222-4222-8222-222222222222:101'});
-        assert('The same utterance delivered twice makes one timer, not two (CAT-A314)',again?.duplicate===true&&snapshot().timers.length===before);}
+        assert('The same utterance delivered twice makes one timer, not two (CAT-A334)',again?.duplicate===true&&snapshot().timers.length===before);}
       const persistedVoice=JSON.parse(fs.readFileSync(dataPath(),'utf8')).chats.find(c=>c.id===db.active).messages.filter(m=>m.source==='voice');
       assert('Actual submitted voice requests retain their utterance IDs in local chat history',persistedVoice.length===2&&persistedVoice.every(m=>validUtteranceId(m.utteranceId)));
       voicePreview={id:'22222222-2222-4222-8222-222222222222:199',text:'Do not delete my files.'};pill.showInactive();

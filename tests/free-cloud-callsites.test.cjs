@@ -1,4 +1,4 @@
-// Egress guard (CAT-A319): every place main.cjs sends a prompt to the free cloud must be behind Local-only mode
+// Egress guard (CAT-A339): every place main.cjs sends a prompt to the free cloud must be behind Local-only mode
 // and either the eligibility check (the main answer path) or built from public sources / flagged privateOnly.
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const src=fs.readFileSync(path.join(__dirname,'../src/main.cjs'),'utf8').split('\n');
