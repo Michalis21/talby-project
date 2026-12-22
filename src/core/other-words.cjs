@@ -55,6 +55,9 @@ const RULES=[
   [/^close (?:this|that|it)(?: one)?(?: down| now)$|^close this$/i,'close this window'],
   [/^(?:empty|clear|clean(?: out)?) (?:the |my )?(?:bin|trash|rubbish|garbage|recycling)(?: can)?$/i,'empty the recycle bin'],
   [/^(?:add|give me|give it) (five|ten|fifteen|twenty|thirty|[1-9]\d?) (?:more )?(minutes?|mins?)$/i,'add $1 minutes to the timer'],
+  // In a call, "mute me" means the call's own mute button.
+  [/^mute (?:me|myself|my line|me in (?:the|this) (?:call|meeting))$/i,'click mute'],[/^un ?mute (?:me|myself|my line|me in (?:the|this) (?:call|meeting))$/i,'click unmute'],
+  [/^(?:open|bring back|restore) (?:the |my )?(?:last|previous|closed|last closed) tab$/i,'reopen the last tab'],
   // Small questions asked a shorter way.
   [/^what(?:'s| is| will be)? (?:the )?(?:date|day)(?: of the week)?(?: is it| will it be)? (?:in )?((?:\d{1,4}|an?|one|two|three|four|five|six|seven|eight|nine|ten|twelve) (?:days?|weeks?|months?|years?))(?: from (?:now|today))?$/i,'$1 from today'],
   [/^(?:call )?(?:it )?heads or tails$/i,'flip a coin'],[/^(?:give me |pick |choose |say )?(?:a )?random number$/i,'pick a number between 1 and 100'],

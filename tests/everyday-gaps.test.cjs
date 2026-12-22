@@ -490,3 +490,12 @@ test('short forms of small questions are answered on this PC',()=>{
   assert.equal(require('../src/core/intent-chip.cjs').liveChip('heads or tails').label,'Ready when you are','the pill never shows a draw early');
   assert.deepEqual(r('pause everything'),{type:'media',key:'pause'});assert.equal(r('open incognito').combo,'ctrl+shift+n');assert.equal(r('lower the music').control,'volume-down');
 });
+
+test('sleep, tabs and "mute me" mean what people mean by them',()=>{
+  const go=t=>interpretRequest(t);
+  for(const t of ['go to sleep','Talby, sleep']){const r=go(t);assert.equal(r.type,'clarify',t);assert.match(r.message,/The PC or me\?/);}
+  for(const t of ['hibernate','hibernate the computer','put the computer to sleep'])assert.deepEqual(go(t),{type:'power',op:'sleep'},t);
+  assert.deepEqual(go('mute me'),{type:'click',name:'mute'});assert.deepEqual(go('unmute me'),{type:'click',name:'unmute'});
+  assert.equal(go('mute my mic').type,'mic-off');assert.equal(go('open the last tab').combo,'ctrl+shift+t');
+  assert.equal(go('close all tabs').type,'clarify');assert.equal(go('close this tab').combo,'ctrl+w');
+});
