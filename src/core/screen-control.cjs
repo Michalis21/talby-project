@@ -45,6 +45,10 @@ function parseScreenControl(text){
   if((m=s.match(/^(?:press|say|answer|choose) (yes|no|ok|okay)(?: (?:to|in|on) (?:it|this|that|the (?:dialog(?:ue)?(?: box)?|pop-?up|message|question)))?$/)))return {type:'click',name:m[1]==='okay'?'ok':m[1]};
   if(/^(?:cancel|leave) (?:the|this|that) (?:dialog(?:ue)?(?: box)?|pop-?up)$/.test(s))return {type:'keys',combo:'escape',repeat:1};
   if(/^what can i (?:click|press)(?: here| on)?$|^(?:what|which) (?:buttons|controls) (?:are there|are here|can i (?:click|press))$|^what are my (?:options|choices) here$/.test(s))return {type:'numbers',op:'show'};
+  if((m=s.match(/^(?:click|tap|press)(?: on)? in(?:side)? (?:the )?(.{2,40}?) (?:box|field|bar|text ?box)$|^(?:go to|jump to|focus(?: on)?|put (?:the|my) cursor in) (?:the )?(.{2,40}?) (?:search bar|box|field|text ?box)$/))&&!/^(?:drop|in|mail|chat|check|tick|text)$/.test(m[1]||m[2]))return {type:'click',name:m[1]||m[2]};
+  // "Go to the search box" arrives here as "open the search box".
+  if((m=s.match(/^open the (search|find|message|comment|reply|email|name|subject) (?:bar|box|field)$/)))return {type:'click',name:m[1]};
+  if((m=s.match(/^(?:open|expand|show|click|drop down) (?:the )?(.{2,40}?) (?:drop-?down|drop down|combo ?box)(?: (?:menu|list))?$/)))return {type:'click',name:m[1],part:'dropdown'};
   {const seek=require('./scroll-until.cjs').parseScrollUntil(s);if(seek)return seek;}
   if((m=s.match(/^which button (saves|sends|prints|exports|deletes|closes|shares) (?:this|it|that)$/)))return {type:'numbers',op:'find',query:m[1].replace(/s$/,'')};
   if(/^(?:go to|open|focus|focus on|click|click in|select) (?:the )?address bar$/.test(s))return {type:'keys',combo:'ctrl+l',repeat:1};

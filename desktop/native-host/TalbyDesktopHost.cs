@@ -324,8 +324,45 @@ internal static class TalbyDesktopHost {
     // items, check boxes and list items whose visible name matches what was said. Several matches are
     // listed back instead of guessing; protected windows, sign-in screens and Talby itself are refused.
     static string Fold(string text){if(String.IsNullOrEmpty(text))return "";var d=text.Normalize(NormalizationForm.FormD);var b=new StringBuilder();foreach(char c in d){if(CharUnicodeInfo.GetUnicodeCategory(c)==UnicodeCategory.NonSpacingMark)continue;b.Append(Char.IsLetterOrDigit(c)?Char.ToLowerInvariant(c):' ');}return Regex.Replace(b.ToString(),"\\s+"," ").Trim();}
+    // Text boxes, dropdowns and classic menus answer to neither press nor tick: a box takes the cursor, a list opens.
+    static Condition OpenableCondition(){return new OrCondition(new Condition[]{new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit),
+        new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.ComboBox),new PropertyCondition(AutomationElement.IsExpandCollapsePatternAvailableProperty,true)});}
+    static object Engage(AutomationElement element,Dictionary<string,object> described,string name,string kind,string part){
+        object pattern;string clicked=String.IsNullOrEmpty(name)?kind:name;
+        bool takesText=kind=="Edit"||kind=="ComboBox"&&element.TryGetCurrentPattern(ValuePattern.Pattern,out pattern)&&!((ValuePattern)pattern).Current.IsReadOnly;
+        if(part!="dropdown"&&(takesText||part=="field")){
+            if(!takesText&&kind!="ComboBox")throw new Failure("not_found","I couldn't find a text box called that in this window.");
+            SideEffectStarted=true;element.SetFocus();bool ready=false;var clock=Stopwatch.StartNew();
+            // Proof before any typing: the cursor is in this box, or in the text part inside it.
+            do{try{var walker=TreeWalker.ControlViewWalker;var at=AutomationElement.FocusedElement;for(int i=0;i<4&&at!=null&&!ready;i++){ready=at.Equals(element);at=walker.GetParent(at);}}catch{}if(!ready)Thread.Sleep(15);}while(!ready&&clock.ElapsedMilliseconds<400);
+            if(part=="field"&&!ready)throw new Failure("not_focused","That box didn't take the cursor, so nothing was typed.",true);
+            return new {window=described,clicked=clicked,kind=kind,verified=ready,state=ready?"Ready for typing":"Not ready"};
+        }
+        if(!element.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out pattern))throw new Failure("unsupported","Talby can't open that control.");
+        var list=(ExpandCollapsePattern)pattern;var was=list.Current.ExpandCollapseState;bool open=was!=ExpandCollapseState.Expanded||part=="dropdown";
+        if(open&&was==ExpandCollapseState.Expanded)return new {window=described,clicked=clicked,kind=kind,verified=true,unchanged=true,state="Open"};
+        SideEffectStarted=true;if(open)list.Expand();else list.Collapse();
+        var now=was;try{now=list.Current.ExpandCollapseState;}catch{}
+        return new {window=described,clicked=clicked,kind=kind,verified=open?now==ExpandCollapseState.Expanded:now==ExpandCollapseState.Collapsed,state=open?"Open":"Closed"};
+    }
+    // By name, or by the grey hint inside an unnamed box. Null when nothing fits.
+    static object EngageNamed(AutomationElement root,Dictionary<string,object> described,string wanted,int pick,string part){
+        Condition what=part=="field"?new OrCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit),new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.ComboBox)):OpenableCondition();
+        if(part=="dropdown")what=new PropertyCondition(AutomationElement.IsExpandCollapsePatternAvailableProperty,true);
+        var found=root.FindAll(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.IsEnabledProperty,true),new PropertyCondition(AutomationElement.IsOffscreenProperty,false),what));
+        var exact=new List<AutomationElement>();var partial=new List<AutomationElement>();int scanned=0;
+        foreach(AutomationElement e in found){if(++scanned>2000)break;string name;try{var c=e.Current;name=Fold(c.Name);if(name.Length==0)name=Fold(c.HelpText);
+                // The text part of a dropdown carries the same name as the dropdown around it: that is one box, not two.
+                if(c.ControlType==ControlType.Edit){var up=TreeWalker.ControlViewWalker.GetParent(e);if(up!=null&&up.Current.ControlType==ControlType.ComboBox)continue;}}catch{continue;}
+            if(name.Length==0||name.Length>120)continue;if(name==wanted)exact.Add(e);else if((" "+name+" ").Contains(" "+wanted+" "))partial.Add(e);}
+        var matches=exact.Count>0?exact:partial;if(matches.Count==0)return null;
+        if(matches.Count>1&&pick==0){var names=new List<object>();for(int i=0;i<matches.Count&&i<9;i++){var c=matches[i].Current;string label=c.ControlType.ProgrammaticName.Replace("ControlType.","");names.Add(new {name=String.IsNullOrEmpty(c.Name)?label:c.Name,kind=label});}return new {window=described,choices=names,total=matches.Count};}
+        if(pick>matches.Count)throw new Failure("request","There aren't that many matches.");
+        var chosen=matches[pick>0?pick-1:0];var info=chosen.Current;if(info.IsPassword)throw new Failure("password","Talby doesn't click in password fields.");
+        return Engage(chosen,described,info.Name,info.ControlType.ProgrammaticName.Replace("ControlType.",""),part);
+    }
     static AndCondition ClickableCondition(){return new AndCondition(new PropertyCondition(AutomationElement.IsEnabledProperty,true),new PropertyCondition(AutomationElement.IsOffscreenProperty,false),new OrCondition(new Condition[]{
-            new PropertyCondition(AutomationElement.IsInvokePatternAvailableProperty,true),new PropertyCondition(AutomationElement.IsTogglePatternAvailableProperty,true),new PropertyCondition(AutomationElement.IsSelectionItemPatternAvailableProperty,true)}));}
+            new PropertyCondition(AutomationElement.IsInvokePatternAvailableProperty,true),new PropertyCondition(AutomationElement.IsTogglePatternAvailableProperty,true),new PropertyCondition(AutomationElement.IsSelectionItemPatternAvailableProperty,true),OpenableCondition()}));}
     // "Cancel", "OK" and "Save" close their own dialog, and Windows then reports the button as gone in the middle of the press.
     // A dialog that has closed means the press worked; anything else is still a failure.
     static void Press(InvokePattern button,IntPtr window){
@@ -351,7 +388,7 @@ internal static class TalbyDesktopHost {
         if(element.TryGetCurrentPattern(InvokePattern.Pattern,out pattern)){Press((InvokePattern)pattern,window);return new {window=described,clicked=String.IsNullOrEmpty(pressed)?kind:pressed,kind=kind,verified=false};}
         if(element.TryGetCurrentPattern(TogglePattern.Pattern,out pattern)){var t=(TogglePattern)pattern;var before=t.Current.ToggleState;SideEffectStarted=true;t.Toggle();var after=t.Current.ToggleState;return new {window=described,clicked=String.IsNullOrEmpty(info.Name)?kind:info.Name,kind=kind,verified=after!=before,state=after==ToggleState.On?"On":after==ToggleState.Off?"Off":"Mixed"};}
         if(element.TryGetCurrentPattern(SelectionItemPattern.Pattern,out pattern)){var item=(SelectionItemPattern)pattern;SideEffectStarted=true;item.Select();return new {window=described,clicked=String.IsNullOrEmpty(info.Name)?kind:info.Name,kind=kind,verified=item.Current.IsSelected,state="Selected"};}
-        throw new Failure("unsupported","Talby can't click that control.");
+        return Engage(element,described,pressed,kind,null);
     }
     static object ListFront(Dictionary<string,object> request){
         int talby=0;object rawTalby;if(request.TryGetValue("talbyPid",out rawTalby)&&rawTalby is int)talby=(int)rawTalby;
@@ -415,6 +452,8 @@ internal static class TalbyDesktopHost {
         IntPtr window=GetForegroundWindow();var described=Describe(window,true);
         if((int)described["pid"]==talby)throw new Failure("talby","Click into the app you want first, then say it by voice.");
         var root=AutomationElement.FromHandle(window);if(root==null)throw new Failure("unreadable","Windows did not share this window's contents.");
+        string part=null;object rawPart;if(request.TryGetValue("part",out rawPart)){part=rawPart as string;if(part!="field"&&part!="dropdown")throw new Failure("request","Choose a text box or a dropdown.");}
+        if(part!=null){var box=EngageNamed(root,described,wanted,pick,part);if(box==null)throw new Failure("not_found",part=="field"?"I couldn't find a text box called that in this window.":"I couldn't find a dropdown called that in this window.");return box;}
         Condition clickable=want!=null?(Condition)new PropertyCondition(AutomationElement.IsTogglePatternAvailableProperty,true):new OrCondition(new Condition[]{
             new PropertyCondition(AutomationElement.IsInvokePatternAvailableProperty,true),
             new PropertyCondition(AutomationElement.IsTogglePatternAvailableProperty,true),
@@ -424,6 +463,7 @@ internal static class TalbyDesktopHost {
         foreach(AutomationElement e in found){if(++scanned>2000)break;string name;try{name=Fold(e.Current.Name);if(anyBox){if(e.Current.ControlType==ControlType.CheckBox)exact.Add(e);continue;}}catch{continue;}if(name.Length==0||name.Length>120)continue;
             if(name==wanted)exact.Add(e);else if((" "+name+" ").Contains(" "+wanted+" "))partial.Add(e);}
         var matches=exact.Count>0?exact:partial;
+        if(matches.Count==0&&want==null){var other=EngageNamed(root,described,wanted,pick,null);if(other!=null)return other;}
         if(matches.Count==0)throw new Failure("not_found",want!=null?"I couldn't find a box or switch called that in this window.":"I couldn't find a button called that in this window.");
         if(matches.Count>1&&pick==0){var names=new List<object>();for(int i=0;i<matches.Count&&i<9;i++){var c=matches[i].Current;string label=c.ControlType.ProgrammaticName.Replace("ControlType.","");names.Add(new {name=want!=null&&String.IsNullOrEmpty(c.Name)?label:c.Name,kind=label});}return new {window=described,choices=names,total=matches.Count};}
         if(pick>matches.Count)throw new Failure("request","There aren't that many matches.");

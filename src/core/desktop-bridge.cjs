@@ -86,10 +86,10 @@ class DesktopBridge extends EventEmitter {
   #matching(window){return [...this.#grants.values()].find(g=>g.expiresAt>this.now()&&['handle','pid','started','className'].every(k=>g.window[k]===window[k]));}
   // "Click Save" in the app in front (no connected window needed, like Windows Voice Access).
   // Returns {clicked, kind, window} or {choices:[{name,kind}], total} when several controls match.
-  async clickFront(name,{pick,want,talbyPid,signal}={}){
+  async clickFront(name,{pick,want,part,talbyPid,signal}={}){
     if(typeof name!=='string'||!name.trim()||name.length>80)throw Object.assign(new Error('Say the name of the button to click.'),{notStarted:true});
     if(pick!==undefined&&!(Number.isInteger(pick)&&pick>=1&&pick<=9))throw Object.assign(new Error('Choose 1 to 9.'),{notStarted:true});
-    const data=await this.#call({action:'click-front',name:name.trim(),...(pick?{pick}:{}),...(want==='on'||want==='off'?{want}:{}),...(talbyPid?{talbyPid}:{})},{signal,mutating:true});
+    const data=await this.#call({action:'click-front',name:name.trim(),...(pick?{pick}:{}),...(want==='on'||want==='off'?{want}:{}),...(part==='field'||part==='dropdown'?{part}:{}),...(talbyPid?{talbyPid}:{})},{signal,mutating:true});
     const window=cleanWindow(data?.window);
     if(Array.isArray(data?.choices)){const choices=data.choices.slice(0,9).filter(c=>text(c?.name,120)).map(c=>({name:c.name,kind:text(c.kind,40)?c.kind:'Control'}));return {window,choices,total:Number.isSafeInteger(data.total)?data.total:choices.length};}
     if(!text(data?.clicked,120))throw new Error('Windows did not confirm the click.');

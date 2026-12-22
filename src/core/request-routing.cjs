@@ -126,6 +126,7 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
   // "Next window" is not a music command: Alt+Tab is never pressed for you, so name the app instead.
   if(/^(?:please )?(?:next|previous|other|switch|change)(?: the)? window$|^switch windows$|^alt tab$/i.test(text.trim().replace(/[.!?]+$/,'')))
     return {type:'clarify',message:'Which window? Say “Switch to Chrome” or “Switch to Notepad”. I never press Alt+Tab for you, so nothing jumps to the wrong place.',clarification:{kind:'command'}};
+  {const field=require('./field-type.cjs').parseFieldType(text);if(field)return {type:'plan',steps:field.steps.map(validateAction)};}
   // "Type my name in the first field" is not text to type: Talby types exactly what follows, after you click the field.
   if(/^(?:please )?(?:type|write|enter|fill in|put)\b.{1,80}\b(?:in|into|on) (?:the |this |that )?(?:first |second |next |last |search |name |email |password )?(?:field|box|form|input|textbox|text box)$/i.test(text.trim().replace(/[.!?]+$/,'')))
     return {type:'clarify',message:'I type exactly the words you say. Click the field first, like “Click the search box”, then say “Type” and the words.',clarification:{kind:'command'}};

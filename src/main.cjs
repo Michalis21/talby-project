@@ -1374,7 +1374,7 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
         if(privateActive())return {message:require('./core/private-mode.cjs').REFUSAL,kind:'window',evidence:{state:'unchanged',method:'ocr-read'}};
         if(!systemHost?.available)throw Object.assign(new Error('Scrolling needs Talby on 64-bit Windows.'),{notStarted:true});
         hideNumbers();const seek=require('./core/scroll-until.cjs'),{windowsOcr}=require('./core/screen-text.cjs'),{keyCodes}=require('./core/key-press.cjs'),way=intent.way||'down';
-        const target=(await systemHost.call({action:'foreground'},{timeout:2000}))?.window,turn=keyCodes({combo:way==='up'?'page up':'page down'});
+        const target=(await systemHost.call({action:'foreground'},{timeout:2000}))?.window,turn=keyCodes({type:'keys',repeat:1,combo:way==='up'?'page up':'page down'});
         runtime.set('executing',`Looking for “${intent.query}”…`);
         const found=await seek.scrollUntil(intent.query,{way,signal,talbyPid:process.pid,front:()=>desktopBridge.foregroundWindow({signal}),
           same:async w=>(await desktopBridge.foregroundWindow({signal})).handle===w.handle,
@@ -1430,9 +1430,10 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
     if(intent.type==='click'){
       if(!desktopBridge||process.platform!=='win32')throw Object.assign(new Error('Clicking needs Talby on Windows.'),{notStarted:true});
       checkPermission?.();signal.throwIfAborted();runtime.set('executing',`${intent.want?(intent.want==='on'?'Ticking':'Unticking'):'Clicking'} “${intent.name}”…`);
-      let r;try{if(intent.how)throw Object.assign(new Error('not_found'),{code:'not_found'});r=await desktopBridge.clickFront(intent.name,{pick:intent.pick,want:intent.want,talbyPid:process.pid,signal});}
+      let r;try{if(intent.how)throw Object.assign(new Error('not_found'),{code:'not_found'});r=await desktopBridge.clickFront(intent.name,{pick:intent.pick,want:intent.want,part:intent.part,talbyPid:process.pid,signal});}
       catch(error){if(!/not_found|couldn't find/i.test(error.message))throw error;
         // A picture can’t tell reliably whether a box is ticked, so a tick is never guessed from one.
+        if(intent.part)throw Object.assign(new Error(`I couldn’t find a ${intent.part==='field'?'text box':'dropdown'} called “${intent.name}” in the app in front, so I did nothing. Say “show numbers” to see what’s there.`),{notStarted:true});
         if(intent.want)throw Object.assign(new Error(`I couldn’t find a box or switch called “${intent.name}” that shows Windows whether it’s ticked, so I changed nothing. Say “click ${intent.name}” to press it anyway.`),{notStarted:true});
         // The app doesn't name that control for Windows: read the window's own pixels on this PC and click the words (goal S8).
         runtime.set('executing',`Looking for “${intent.name}” on screen…`);
@@ -1442,6 +1443,8 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
         if(r.choices)return {message:`“${intent.name}” appears ${r.total} times in ${app}:\n${r.choices.map((c,i)=>`${i+1}. ${c.name}`).join('\n')}\n\nSay “click ${intent.name} 2” to choose one. Nothing was clicked.`,kind:'window',evidence:{state:'unchanged',method:'ocr-read'}};
         return {message:`${intent.how==='right'?'Right-clicked':intent.how==='double'?'Double-clicked':'Clicked'} “${r.clicked}” in ${app}. ${intent.how?'I found the words on screen':'This app doesn’t name its buttons for Windows, so I found the words on screen'}. The picture was read on this PC and deleted.`,kind:'window',evidence:{state:'handoff',method:'ocr-click'}};}
       const app=require('./core/window-control.cjs').labelFor(r.window?.app||'')||'the app in front';
+      // Two boxes with that name: stop here, so a following “type” can never land in the wrong one.
+      if(r.choices&&intent.part)throw Object.assign(new Error(`${r.total} ${intent.part==='field'?'text boxes':'dropdowns'} in ${app} are called “${intent.name}”: ${r.choices.map(c=>c.name).join(', ')}. I did nothing. Say “show numbers”, then the number you mean.`),{notStarted:true});
       if(r.choices)return {message:`${r.total} controls in ${app} are called “${intent.name}”:\n${r.choices.map((c,i)=>`${i+1}. ${c.name} (${c.kind.replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase()})`).join('\n')}\n\nSay “${intent.want?`${intent.want==='on'?'tick':'untick'} the second ${intent.name}`:`click ${intent.name} 2`}” to choose one. Nothing was clicked.`,kind:'window',evidence:{state:'unchanged',method:'uia-read'}};
       if(intent.want)return require('./core/screen-control.cjs').tickReply(r,intent.want,app);
       return {message:`Clicked “${r.clicked}” in ${app}.${r.state?` It’s now ${r.state.toLowerCase()}.`:''}`,kind:'window',evidence:r.verified?{state:'verified',method:'uia-read-back'}:{state:'handoff',method:'uia-invoke'}};
@@ -3355,8 +3358,8 @@ app.whenReady().then(async()=>{
                 assert('“Two”, said while the numbers are on the screen, clicks number 2 (CAT-A325) · '+count+' numbers · '+meant+' · '+done.slice(0,70),count>1&&meant==='click 2'&&/^Clicked 2/.test(done)&&!numberOverlay&&after!=='click 2');}
               // Tick (CAT-A326): Notepad's own Find window has a “Match case” box. Ticking it twice must leave it ticked.
               {await say('Type tick test');await say('Press ctrl+f');await new Promise(r=>setTimeout(r,900));
-                const t0=Date.now(),on=await say('Tick match case'),ms=Date.now()-t0,again=await say('Tick match case'),off=await say('Untick match case'),none=await say('Tick no such box'),closed=await say('Click cancel');
-                assert('“Tick match case” ends ticked however often it is said, and “untick” clears it (CAT-A326) · '+ms+' ms · '+[on,again,off,none,closed].map(x=>x.slice(0,70)).join(' | '),/^Clicked “Cancel”/.test(closed)&&/^Ticked “/.test(on)&&/already ticked/.test(again)&&/^Unticked “/.test(off)&&/changed nothing/.test(none));}
+                const t0=Date.now(),on=await say('Tick match case'),ms=Date.now()-t0,again=await say('Tick match case'),off=await say('Untick match case'),typed=await say('Type budget in the find what box'),none=await say('Tick no such box'),closed=await say('Click cancel');
+                assert('“Tick match case” ends ticked however often it is said, and “untick” clears it (CAT-A326), and “type budget in the find what box” types there (CAT-A329) · '+ms+' ms · '+[on,again,off,typed,none,closed].map(x=>x.slice(0,70)).join(' | '),/^Clicked “Cancel”/.test(closed)&&/^Ticked “/.test(on)&&/already ticked/.test(again)&&/Typed 6 characters/.test(typed)&&/^Unticked “/.test(off)&&/changed nothing/.test(none));}
               // Right click here (CAT-A327): the mouse rests on Notepad's page; the menu that opens there is read back.
               {const w=await desktopBridge.foregroundWindow({}),x=Math.round(w.bounds.x+w.bounds.width/2),y=Math.round(w.bounds.y+w.bounds.height/2);
                 require('node:child_process').execFileSync('powershell.exe',['-NoProfile','-Command',`Add-Type -AssemblyName System.Windows.Forms;[System.Windows.Forms.Cursor]::Position=New-Object System.Drawing.Point(${x},${y})`],{windowsHide:true,timeout:20000});

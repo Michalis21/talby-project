@@ -230,12 +230,13 @@ function validateNumbersStep(step){
 function validateClickStep(step){
   if(!step||step.type!=='click')return null;
   const keys=Object.keys(step).filter(k=>k!=='type');
-  if(typeof step.name!=='string'||!step.name.trim()||step.name.length>80||keys.some(k=>!['name','pick','how','want','at'].includes(k)))throw new Error('Say the name of the button to click.');
+  if(typeof step.name!=='string'||!step.name.trim()||step.name.length>80||keys.some(k=>!['name','pick','how','want','at','part'].includes(k)))throw new Error('Say the name of the button to click.');
   if(step.pick!==undefined&&!(Number.isInteger(step.pick)&&step.pick>=1&&step.pick<=9))throw new Error('Choose 1 to 9.');
   if(step.how!==undefined&&!['right','double'].includes(step.how))throw new Error('Choose right or double click.');
   if(step.at!==undefined&&(step.at!=='pointer'||step.want||step.pick))throw new Error('Point at the spot with the mouse.');
+  if(step.part!==undefined&&(!['field','dropdown'].includes(step.part)||step.want||step.at||step.how))throw new Error('Choose a text box or a dropdown.');
   if(step.want!==undefined&&!['on','off'].includes(step.want))throw new Error('Choose on or off.');
-  return {type:'click',name:step.name.trim(),...(step.at?{at:step.at}:{}),...(step.want?{want:step.want}:{}),...(step.how?{how:step.how}:{}),...(step.pick?{pick:step.pick}:{})};
+  return {type:'click',name:step.name.trim(),...(step.at?{at:step.at}:{}),...(step.part?{part:step.part}:{}),...(step.want?{want:step.want}:{}),...(step.how?{how:step.how}:{}),...(step.pick?{pick:step.pick}:{})};
 }
 
 function validateKeyStep(step){
