@@ -1,6 +1,7 @@
 'use strict';
 const {EventEmitter}=require('node:events');
 const {randomUUID}=require('node:crypto');
+const {plainError}=require('./plain-errors.cjs');
 const kinds=new Set(['task','plan','ai','help','clarify','preference','calculation',...require('../ui/commands.json').map(c=>c.id)]);
 const statusFor={thinking:'running',executing:'running',waiting:'waiting',success:'completed',error:'failed',idle:'cancelled'};
 const proofStates=new Set(['verified','handoff','partial','unchanged']);
@@ -10,7 +11,7 @@ class TaskRuntime extends EventEmitter {
   taskSnapshot(context){if(!this.#task||context&&(context.scope!==this.#task.scope||context.conversationId!==this.#task.conversationId))return null;const {scope,conversationId,...task}=this.#task;return {...task,step:task.step?{...task.step}:null,actions:task.actions.map(action=>({...action,...(action.preview?{preview:{...action.preview}}:{})}))};}
   #event(event){this.#task.sequence=++this.#sequence;this.#task.event=event;this.#task.updatedAt=this.now();this.emit('task',this.taskSnapshot());}
   clearTask(){if(!this.#task)return;this.#task.status='dismissed';this.#event('dismissed');this.#task=null;}
-  set(state,message){this.state=state;this.message=message;if(this.#task&&(this.controller||this.#task.status==='waiting')&&statusFor[state]){this.#task.status=statusFor[state];this.#task.message=typeof message==='string'?message.slice(0,320):'';this.#event(({waiting:'awaiting-input',success:'completed',error:'failed',idle:'cancelled'})[state]||'state');}this.emit('state',{state,message});}
+  set(state,message){if(state==='error')message=plainError(message);this.state=state;this.message=message;if(this.#task&&(this.controller||this.#task.status==='waiting')&&statusFor[state]){this.#task.status=statusFor[state];this.#task.message=typeof message==='string'?message.slice(0,320):'';this.#event(({waiting:'awaiting-input',success:'completed',error:'failed',idle:'cancelled'})[state]||'state');}this.emit('state',{state,message});}
   step(current,total,completed=false){if(!this.controller||!this.#task||!Number.isSafeInteger(current)||!Number.isSafeInteger(total)||current<1||total<current||total>6)throw new Error('Invalid task step.');this.#task.step={current,total,completed:completed?current:current-1};this.#event(completed?'step-completed':'step-started');this.emit('state',{state:this.state,message:this.message});}
   actionStage(index,{stage,target,outcome,verification,reason,notStarted,preview,timerId}){
     const action=this.#task?.actions[index];
