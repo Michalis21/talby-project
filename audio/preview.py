@@ -1,8 +1,12 @@
-"""Live words while the person is still speaking. Display only.
+"""Live words while the person is still speaking.
 
-A preview is a quick, low-effort decode of the audio captured so far. It is
-emitted as a "partial" event that the pill may show. It never reaches command
-parsing or execution: only the final transcript of the complete capture does.
+A preview is a quick, low-effort decode of the audio captured so far, emitted as a
+"partial" event. The pill shows it, and the app may use the words two decodes agreed on
+(stable_chars) to open something harmless early. Every other request waits for the final
+transcript of the complete capture.
+
+On a processor the previews run only while they are cheap: the cost of the last one is
+measured, and a PC that falls behind goes back to deciding at the end of the sentence.
 
 A preview never waits for the speech model. If the final decode or a wake check
 holds the model, the preview is skipped, so it cannot delay a result.
@@ -11,6 +15,8 @@ import re
 import threading
 import time
 
+import numpy as np
+
 from activation import strip_wake_phrase
 from stabilize import Stabilizer
 
@@ -18,6 +24,8 @@ INTERVAL = 0.9        # seconds between previews
 MIN_AUDIO = 0.8       # do not decode less than this much captured audio
 MAX_AUDIO = 12.0      # only the most recent seconds are decoded
 MAX_CHARS = 280
+MIN_INTERVAL = 0.5     # the shortest gap between previews, on a PC where one costs almost nothing
+CPU_COST = 1.0         # seconds; previews on the processor stop when one takes longer
 PROBE_MAX_AUDIO = 6.0  # pause probes only for short commands, where a decode is cheap
 
 
@@ -61,13 +69,14 @@ def _stable_chars(shown, stable):
     return 0
 
 
-def mode_enabled(setting, device):
-    """auto: only where previews are cheap (GPU speech). on/off force it."""
+def mode_enabled(setting, device, language=None, cost=None):
+    """auto: GPU speech, and English on a processor where a preview was measured to be quick
+    (only English gets the short window, see window.py). on/off force it."""
     if setting == "on":
         return True
     if setting == "off":
         return False
-    return device == "cuda"
+    return device == "cuda" or language == "en" and cost is not None and cost <= CPU_COST
 
 
 class LivePreview:
@@ -75,8 +84,9 @@ class LivePreview:
         self.enabled = bool(enabled)
         self.clock = clock
         self.busy = False
+        self.cost = None  # seconds one preview takes on this PC
         self.last_at = float("-inf")
-        self.last_text = ""
+        self.last_text = ("", 0)
         self.generation = None
         # (text, audio seconds the decode covered) of the newest preview, for endpointing.
         self.heard = ("", None)
@@ -84,29 +94,49 @@ class LivePreview:
 
     def reset(self, generation=None):
         self.last_at = float("-inf")
-        self.last_text = ""
+        self.last_text = ("", 0)
         self.generation = generation
+        if self.cost is not None and self.cost > CPU_COST:
+            # One slow moment (another app was busy) must not switch live words off for good.
+            self.cost *= .8
         self.heard = ("", None)
         self.stabilizer.reset()
+
+    def measure(self, engine, lock):
+        """Time one decode right after the model loads, so the first request already has live words."""
+        noise = np.random.default_rng(1).normal(0, .002, 2 * 16000).astype(np.float32)
+        try:
+            with lock:
+                begun = time.perf_counter()
+                segments, _ = engine.transcribe(noise, **{**preview_options("en"), "vad_filter": False, "max_new_tokens": 8})
+                list(segments)
+                self.cost = time.perf_counter() - begun
+        except Exception:
+            self.cost = None
+
+    def interval(self):
+        return INTERVAL if self.cost is None else min(INTERVAL, max(MIN_INTERVAL, 1.5 * self.cost))
 
     def due(self, audio_seconds, generation, force=False, probe=False):
         """force: the speaker just paused, so decode now instead of waiting for the interval.
         probe: previews are off (CPU speech), but one decode at a pause in a short command is
-        still worth it, because it can end the capture up to a second sooner. Not shown."""
+        still worth it, because it can end the capture up to a second sooner."""
         allowed = self.enabled or (probe and force and audio_seconds <= PROBE_MAX_AUDIO)
         if not allowed or self.busy or audio_seconds < MIN_AUDIO:
             return False
         if generation != self.generation:
             self.reset(generation)
-        return force or self.clock() - self.last_at >= INTERVAL
+        return force or self.clock() - self.last_at >= self.interval()
 
     def decode(self, engine, audio, lock, language="auto", wake_capture=False):
         """Return preview text, or None when the model is busy or the decode fails."""
         if not lock.acquire(blocking=False):
             return None
+        begun = time.perf_counter()
         try:
             segments, _ = engine.transcribe(audio[-int(MAX_AUDIO * 16000):], **preview_options(language))
             text = " ".join(getattr(segment, "text", "") for segment in segments)
+            self.cost = time.perf_counter() - begun
         except Exception:
             return None
         finally:
@@ -130,9 +160,11 @@ class LivePreview:
                     # Words two decodes agree on stay put; only the tail may still change.
                     stable, tentative = self.stabilizer.update(text, windowed=len(audio) > MAX_AUDIO * 16000)
                     shown = clean_preview(" ".join(part for part in (stable, tentative) if part))
-                    if shown and shown != self.last_text and self.enabled:
-                        self.last_text = shown
-                        publish(shown, generation, stable_chars=_stable_chars(shown, stable))
+                    # The same words heard twice are news too: they are now settled.
+                    news = (shown, _stable_chars(shown, stable))
+                    if shown and news != self.last_text:
+                        self.last_text = news
+                        publish(shown, generation, stable_chars=news[1])
             finally:
                 self.busy = False
 

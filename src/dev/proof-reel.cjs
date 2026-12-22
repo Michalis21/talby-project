@@ -1,0 +1,96 @@
+'use strict';
+// Proof reel (TALBY_SMOKE_PROOF_REEL=1, Windows only, isolated profile).
+// Records the real desktop while Windows' own voices speak requests into the virtual
+// microphone (audio/virtual_mic.py), then checks each result separately from Talby's reply:
+// a running process, a window state, a saved timer. A miss is written down as a miss.
+// scripts/proof-reel.cjs turns the output into a captioned video, a table and one phone-ready page.
+const fs=require('node:fs');
+const path=require('node:path');
+const {spawn,spawnSync}=require('node:child_process');
+const {ownName}=require('../core/own-name.cjs');
+const {until,synthesize,installedVoices,replyAfter,words}=require('./voice-smoke.cjs');
+
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const powershell=script=>String(spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',script],{encoding:'utf8',windowsHide:true,timeout:20000}).stdout||'').trim();
+const notepad=()=>powershell("@(Get-Process notepad -ErrorAction SilentlyContinue).Count");
+const notepadTitle=()=>powershell("(Get-Process notepad -ErrorAction SilentlyContinue|Where-Object{$_.MainWindowHandle -ne 0}|Select-Object -First 1).MainWindowTitle");
+const notepadZoomed=()=>powershell("Add-Type -Namespace T -Name W -MemberDefinition '[System.Runtime.InteropServices.DllImport(\"user32.dll\")]public static extern bool IsZoomed(System.IntPtr h);';$p=Get-Process notepad -ErrorAction SilentlyContinue|Where-Object{$_.MainWindowHandle -ne 0}|Select-Object -First 1;if($p){[T.W]::IsZoomed($p.MainWindowHandle)}");
+const browser=()=>powershell("(Get-Process msedge,chrome,firefox -ErrorAction SilentlyContinue|Where-Object{$_.MainWindowTitle}|Select-Object -First 1).MainWindowTitle");
+const timers=ctx=>ctx.db.timers.filter(t=>!t.fired);
+
+// proof: what was looked at, in plain words. check: that look, never Talby's own claim, except
+// where the reply is the whole result (a sum, the time).
+const STEPS=[
+  {say:'Set a timer for five minutes.',proof:'A 5-minute timer is saved',check:ctx=>timers(ctx).some(t=>t.seconds===300)},
+  {say:'What is eighteen percent of two hundred and forty?',proof:'The answer says 43.2',check:(ctx,reply)=>/\b43[.,]2\b/.test(reply)},
+  {say:'Open Notepad.',proof:'Windows lists Notepad as running',before:()=>notepad()==='0',check:()=>Number(notepad())>0},
+  {say:'Type hello from Talby.',proof:'Notepad’s title shows new unsaved text',before:()=>!notepadTitle().startsWith('*'),check:()=>notepadTitle().startsWith('*')},
+  {say:'Maximize Notepad.',proof:'Windows reports the window as maximized',before:()=>notepadZoomed()==='False',check:()=>notepadZoomed()==='True'},
+  {say:'Set a timer for ten minutes, no, make it fifteen.',proof:'Only a 15-minute timer is added',check:ctx=>timers(ctx).some(t=>t.seconds===900)&&!timers(ctx).some(t=>t.seconds===600)},
+  {say:'Remind me to call the dentist tomorrow at nine.',proof:'The reminder is saved for 9:00 tomorrow',check:ctx=>timers(ctx).some(t=>{const due=new Date(t.due),next=new Date(Date.now()+86400000);return /dentist/i.test(t.label||'')&&due.getHours()===9&&due.getMinutes()===0&&(due.getDate()===next.getDate()||new Date().getHours()<6);})},
+  {say:'Set a timer for twenty minutes. No, never mind.',proof:'No timer is added',quiet:true,check:ctx=>!timers(ctx).some(t=>t.seconds===1200)},
+  {say:"Search YouTube and open MrBeast's show.",proof:'The browser window shows YouTube',before:()=>!/youtube/i.test(browser()),check:async(ctx,reply,record)=>{let title='';const seen=await until(()=>/youtube/i.test(title=browser()),20000,400);record.windowTitle=title;return seen;}},
+  {say:'What time is it?',proof:'The answer matches the PC clock',check:(ctx,reply)=>{const m=/\b(\d{1,2})[:.](\d{2})\b/.exec(reply);if(!m)return false;const now=new Date(),said=Number(m[1])%12*60+Number(m[2]),real=now.getHours()%12*60+now.getMinutes();return Math.min((real-said+720)%720,(said-real+720)%720)<=1;}}
+];
+
+function recorder(ffmpeg,file){
+  const child=spawn(ffmpeg,['-y','-f','gdigrab','-framerate','15','-draw_mouse','0','-i','desktop','-c:v','libx264','-preset','ultrafast','-crf','20','-pix_fmt','yuv420p','-vf','crop=trunc(iw/2)*2:trunc(ih/2)*2',file],{stdio:['pipe','ignore','pipe'],windowsHide:true});
+  let log='',startedAt=0,ended=false;child.on('error',error=>{log+=error.message;ended=true;});child.on('exit',()=>{ended=true;});
+  child.stderr.on('data',chunk=>{log=(log+chunk).slice(-4000);if(!startedAt&&/Press \[q\]|frame=/.test(log))startedAt=Date.now();});
+  return {ready:async()=>{await until(()=>startedAt||ended,20000);return ended?0:startedAt;},stop:async()=>{try{child.stdin.write('q');}catch{}if(!await until(()=>ended,30000))child.kill();},log:()=>log};
+}
+
+async function run(ctx){
+  const {assert,report,app,db,mic,voice}=ctx,micDir=process.env.TALBY_VIRTUAL_MIC,out=process.env.TALBY_REEL_DIR,ffmpeg=process.env.TALBY_REEL_FFMPEG;
+  if(process.platform!=='win32'||!micDir||!out||!ffmpeg){assert('The proof reel has Windows, a virtual microphone, an output folder and a recorder',false);return;}
+  fs.mkdirSync(micDir,{recursive:true});fs.mkdirSync(out,{recursive:true});db.settings.followUpEnabled=false;
+  const events=[];voice.on('update',event=>events.push({...event,at:Date.now()}));
+  ctx.audioStart();
+  const ready=await until(()=>voice.ready&&mic.state==='ready',20*60000,200);
+  assert(`The speech engine is ready (${mic.state})`,ready);if(!ready)return;
+  const available=installedVoices(),voices=[available.find(n=>/Zira/i.test(n)),available.find(n=>/David/i.test(n))].filter(Boolean);
+  if(!voices.length)voices.push(...available.slice(0,1));
+  const clips=STEPS.map((step,i)=>({text:step.say,voice:voices[i%voices.length],file:path.join(out,`clip-${i+1}.wav`)}));synthesize(clips);
+
+  // The test machine's own console is not part of Talby.
+  powershell('(New-Object -ComObject Shell.Application).MinimizeAll()');await wait(1200);
+  const video=recorder(ffmpeg,path.join(out,'desktop.mp4')),startedAt=await video.ready();
+  assert('The desktop recording started'+(startedAt?'':' · '+video.log().slice(-300)),!!startedAt);
+  const steps=[];
+  for(const [i,step] of STEPS.entries()){
+    const record={said:step.say,voice:clips[i].voice,proof:step.proof,heard:null,reply:'',passed:false};steps.push(record);
+    try{
+      const clean=step.before?step.before(ctx):true;
+      if(!await until(()=>!ctx.busy()&&ctx.phase()==='wake',30000))throw new Error('Talby was still busy');
+      ctx.activate(true);
+      if(!await until(()=>ctx.phase()==='capturing',20000))throw new Error('The microphone did not open');
+      await wait(600);
+      const chat=ctx.currentChat(),chatId=chat.id,sequence=chat.sequence||0,from=events.length,name=String(i+1).padStart(3,'0');
+      fs.copyFileSync(clips[i].file,path.join(micDir,name+'.tmp'));fs.renameSync(path.join(micDir,name+'.tmp'),path.join(micDir,name+'.wav'));
+      const verdict=()=>events.slice(from).find(e=>['transcript','review','empty','capture-error','error'].includes(e.type));
+      await until(verdict,60000);const result=verdict();
+      const played=JSON.parse(fs.readFileSync(path.join(micDir,name+'.played'),'utf8'));
+      record.speechStart=played.startedAt-startedAt;record.speechEnd=played.endedAt-startedAt;
+      record.heard=result?.text?ownName(result.text):null;if(result)record.wordsMs=result.at-played.endedAt;
+      // Where the time went: live words while speaking (negative means before the last word), the pause that ends a request, the decode.
+      const heardAt=type=>events.slice(from).find(e=>e.type===type)?.at,live=heardAt('partial'),ended=heardAt('processing');
+      if(live)record.liveWordsMs=live-played.endedAt;if(ended){record.endpointMs=ended-played.endedAt;if(result)record.decodeMs=result.at-ended;}
+      record.exact=!!result&&words(ownName(result.text))===words(step.say);
+      if(result?.type!=='transcript')throw new Error('Talby did not take the words as a request ('+(result?.type||'nothing heard')+')');
+      if(step.quiet){await wait(2500);record.answerMs=null;record.answerAt=Date.now()-startedAt;record.reply='(left alone)';record.passed=!!step.check(ctx,'')&&!!record.heard;record.endAt=record.answerAt;continue;}
+      const answer=()=>replyAfter(ctx.currentChat(),chatId,sequence);
+      if(!await until(()=>!ctx.busy()&&answer(),45000))throw new Error('No answer arrived');
+      record.answerMs=Date.now()-played.endedAt;record.answerAt=Date.now()-startedAt;record.reply=String(answer().text||'').slice(0,220);
+      await wait(700);
+      record.passed=!!await step.check(ctx,record.reply,record)&&!!clean;if(!clean)record.error='The starting state was not clean, so this proves nothing';
+    }catch(error){record.error=String(error.message||error).slice(0,200);}
+    record.endAt=Date.now()-startedAt;
+    await wait(2600);
+  }
+  ctx.main.show();await wait(3000);
+  await video.stop();
+  fs.writeFileSync(path.join(out,'reel.json'),JSON.stringify({version:app.getVersion(),commit:process.env.TALBY_REEL_COMMIT||'',recordedAt:new Date(startedAt||Date.now()).toISOString(),steps},null,2));
+  report.observations.push({feature:'proof-reel',steps});
+  for(const s of steps)assert(`Spoken “${s.said}”: ${s.proof} (heard “${s.heard}”${s.error?', '+s.error:''}; reply “${s.reply.slice(0,80)}”)`,s.passed);
+}
+module.exports={run,STEPS};

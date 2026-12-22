@@ -1,0 +1,67 @@
+name: Speech window timing (Windows)
+
+# Measurement only: the speech model with the full 30 s window against the shorter one Talby uses.
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/speech-window.yml'
+      - 'scripts/benchmark-short-context.py'
+      - 'audio/window.py'
+      - 'scripts/benchmark-accents.py'
+      - 'scripts/score-accents.cjs'
+  workflow_dispatch:
+
+concurrency:
+  group: speech-window-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  window:
+    name: Shorter listening window
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+          architecture: x64
+          cache: pip
+          cache-dependency-path: audio/requirements-lock.txt
+      - run: python -m pip install --disable-pip-version-check -r audio\requirements-lock.txt
+      - run: python audio\install_model.py --destination "$env:RUNNER_TEMP\model"
+      - run: python scripts\benchmark-short-context.py "$env:RUNNER_TEMP\model" "$env:RUNNER_TEMP\clips"
+  accents:
+    name: English accents
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      VOICE: vits-piper-en_GB-vctk-medium
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+          architecture: x64
+          cache: pip
+          cache-dependency-path: audio/requirements-lock.txt
+      - run: python -m pip install --disable-pip-version-check -r audio\requirements-lock.txt
+      # Only this test machine speaks with these voices; they are not part of Talby.
+      - run: python -m pip install --disable-pip-version-check --no-deps sherpa-onnx==1.12.40 sherpa-onnx-core==1.12.40
+      - run: python audio\install_model.py --destination "$env:RUNNER_TEMP\model"
+      - name: Fetch the voices
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o voice.tar.bz2 "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/$VOICE.tar.bz2"
+          echo "abafd35bdab0a72a3c6b947228ae3cccdf3624db83313c77d1abb5cbc75e1f64  voice.tar.bz2" | sha256sum -c
+          tar xjf voice.tar.bz2
+      - run: python scripts\benchmark-accents.py "$env:RUNNER_TEMP\model" "$env:RUNNER_TEMP\$env:VOICE" "$env:RUNNER_TEMP\accents.json"
+      - run: node scripts\score-accents.cjs "$env:RUNNER_TEMP\accents.json"

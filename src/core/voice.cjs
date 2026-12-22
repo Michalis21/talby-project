@@ -1,4 +1,5 @@
 'use strict';
+const os=require('node:os');
 const {EventEmitter}=require('node:events');const {spawn}=require('node:child_process');const {createInterface}=require('node:readline');
 const {randomUUID}=require('node:crypto');const {validId}=require('./voice-inbox.cjs');
 const {needsLanguageReview}=require('./speech-policy.cjs');
@@ -153,6 +154,8 @@ class VoiceService extends EventEmitter {
     if(this.standardFallback)args.push('--inference-device','cpu');
     if(config.wakeWord===false)args.push('--no-wake');
     let child;try{child=this.spawnProcess(config.python,args,{stdio:['pipe','pipe','pipe'],windowsHide:true,shell:false});}catch{this.fail('Voice runtime unavailable. Run Setup Voice.',false);return;}
+    // Hearing the person comes before a busy download or video in another app. It only matters in the moments speech is decoded.
+    if(process.platform==='win32'&&Number.isInteger(child.pid))try{os.setPriority(child.pid,os.constants.priority.PRIORITY_ABOVE_NORMAL);}catch{/* normal priority works too */}
     this.child=child;child.stdin.on('error',()=>{});this.stderrTail='';child.stderr.on('data',chunk=>{if(this.child===child)this.stderrTail=(this.stderrTail+chunk.toString('utf8')).slice(-2000);});if(this.hints.length)this.#sendHints(child);
     const retryWithStandard=()=>{
       if(!usingEnhanced||this.modelReady||!this.enabled||this.child!==child)return false;

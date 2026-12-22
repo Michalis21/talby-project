@@ -32,7 +32,7 @@ function secondsUntil(clock,now=new Date(),dayOffset=0){
   const at=(h)=>{const d=new Date(now);d.setSeconds(0,0);d.setHours(h,clock.minute,0,0);d.setDate(d.getDate()+dayOffset);if(!dayOffset&&d<=now)d.setDate(d.getDate()+1);return d;};
   const options=[at(clock.hour)];if(!clock.fixed&&clock.hour<12)options.push(at(clock.hour+12));
   const target=options.sort((a,b)=>a-b)[0];
-  return {seconds:Math.round((target-now)/1000),target};
+  return {seconds:Math.ceil((target-now)/1000),target};// rounded up: “at nine” never rings at 8:59:59
 }
 function clockLabel(date,greek){return dateFormat(greek?'el-GR':'en-GB',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(date);}
 // "tomorrow 09:00" when the time falls on the next calendar day; a time after midnight but before

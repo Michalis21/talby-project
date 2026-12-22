@@ -101,6 +101,7 @@ function stripPolite(text){
   return t.length>=2&&t.length<=200?t:'';
 }
 
+const {takenBack}=require('./take-back.cjs');
 function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,preparedPlan,readClipboard}={}){
   if(preparedPlan)return {type:'plan',steps:preparedPlan.map(validateAction)};
   // "No, I meant Discord" re-reads the previous request with the correction.
@@ -267,6 +268,9 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
 // A trailing "please", "thanks" or "?" is not part of a name or target: "switch to Word please" is "switch to Word",
 // "rename a.txt to b.txt?" is not a file called "b.txt?". A question stays a question for the AI, with its original words.
 function interpretRequest(text,options={}){
+  if(!options.preparedPlan&&takenBack(text))return {type:'cancel'};
+  // "Play Coldplay on Spotify, no, on YouTube": only the player changes.
+  if(typeof text==='string'&&text.length<=260)text=text.replace(/^(.{0,40}\bplay .{1,120}? on )(?:spotify|youtube),? (?:no|sorry|actually|wait|i mean)[,.]? (?:(?:no|wait|i mean|make it)[,.]? )?(?:on )?(spotify|youtube)([.!]?)$/i,'$1$2$3');
   // Speech recognition and fast typing drop the apostrophe: "whats on my clipboard" means "what's on my clipboard".
   if(typeof text==='string')text=text.replace(/^(\s*(?:(?:hey |ok |okay )?talby[,:]?\s+)?)whats\b/i,"$1what's");
   if(typeof text==='string')text=require('./number-words.cjs').wordsToDigits(text);

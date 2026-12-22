@@ -1,6 +1,6 @@
 const test=require("node:test"),assert=require("node:assert/strict");
 
-test('screen, pointer and task origins never leave the PC, even with no sensitive words (CAT-A312)',()=>{
+test('screen, pointer and task origins never leave the PC, even with no sensitive words (CAT-A332)',()=>{
   const {eligibility,originsOf}=require('../src/core/free-eligibility.cjs');
   const text='Summarise the quarterly roadmap in three bullet points and compare the two options';
   assert.equal(eligibility({text,hard:true,localAvailable:true}).ok,true);
