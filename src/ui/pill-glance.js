@@ -180,7 +180,7 @@
     if(kind==='timer'||kind==='stopwatch'){
       const timers=timerList(state,now),created=finite(message?.time)?message.time:now;
       const fresh=timers.filter(t=>Math.abs(t.created-created)<15000).sort((a,b)=>b.created-a.created)[0];
-      if(fresh&&/^(?:Timer|Reminder|Alarm|Υπενθύμιση|Χρονόμετρο|Ξυπνητήρι)/u.test(text))card={type:'timer',...fresh};
+      if(fresh&&/^(?:Timer|Reminder|Alarm|I’ll remind you|Υπενθύμιση|Θα στο θυμίσω|Χρονόμετρο|Ξυπνητήρι)/u.test(text))card={type:'timer',...fresh};
       else if(timers.length>1&&/ left|seconds left|paused/u.test(text)&&!/^(?:Paused|Resumed|Added)/u.test(text))card={type:'timers',caption:'',items:timers.slice(0,3),more:Math.max(0,timers.length-3)};
       else if(timers.length===1&&/ left|seconds left|paused/u.test(text)&&!/^(?:Paused|Resumed|Added)/u.test(text))card={type:'timer',...timers[0]};
       card=card||changed(text,timers)||finished(text,message);
