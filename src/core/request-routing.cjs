@@ -7,7 +7,7 @@ const {inspectLocalPlan,analyticsWorkflowGap}=require('./plans.cjs');
 const {actionContract,validateAction}=require('./action-registry.cjs');
 const {fixTypos}=require('./typo-fix.cjs');
 const {otherWords}=require('./other-words.cjs');
-const WINDOWS_TOOLS=/^open (?:task manager|device manager|file explorer)$/i;
+const WINDOWS_TOOLS=/^open (?:task manager|device manager|file explorer|live captions)$/i;
 const guessedApp=app=>!!app&&app!=='this'&&!!require('./window-control.cjs').processesFor(app).guess;
 const NOT_ACTIONS=new Set(['ai','blocked','clarify','plan','start-app','power']);
 const {explicitAction,normalizeRequest,textRequirements,writingRequest}=require('./command-request.cjs');const {fromGreeklish}=require('./greeklish.cjs');
@@ -311,6 +311,8 @@ function interpretRequest(text,options={}){
     const small=require('./eject.cjs').parseEject(bare)||require('./find-mouse.cjs').parseFindMouse(bare);if(small)return small;
     // "My mouse is too fast", "My taskbar disappeared" (CAT-A419).
     const tweak=require('./windows-tweaks.cjs').parseTweak(bare);if(tweak)return validateAction(tweak);
+    // "Nobody can hear me", "My laptop is hot", "My disk is full" (CAT-A440).
+    const wrong=require('./whats-wrong.cjs').parseWrong(bare);if(wrong)return wrong;
     // "Word is frozen", "Is anything stuck?" (CAT-A410).
     const hang=require('./stuck.cjs').parseStuck(bare);if(hang)return hang;
     const boot=require('./start-up.cjs').parseStartUp(bare);if(boot)return boot;

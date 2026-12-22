@@ -36,7 +36,7 @@ function parseDeskTime(text){
 const rule=(at,tell)=>({type:'help',topic:'rules',op:'add',rule:{on:'desk',at,tell,every:true}});
 
 function span(ms){const n=Math.max(1,Math.round(ms/MIN)),h=Math.floor(n/60),m=n%60;return h?`${h===1?'an hour':h+' hours'}${m?` and ${m} minute${m>1?'s':''}`:''}`:`${n} minute${n>1?'s':''}`;}
-const clock=ms=>{const d=new Date(ms);return `${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`;};
+const clock=ms=>require('./clock.cjs').clockTime(ms);
 class DeskTime{
   constructor({now=Date.now()}={}){this.watching=now;this.since=null;this.last=null;this.today=0;this.day=new Date(now).toDateString();this.breakAt=null;this.told=new Map();}
   // Called about once a minute. idle: milliseconds since the last key or mouse movement.

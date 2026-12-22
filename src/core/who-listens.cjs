@@ -40,7 +40,7 @@ function readUses(out,{mine=[],bootedAt=0}={}){
   keep();return [...found.values()].sort((a,b)=>b.start-a.start);
 }
 const list=names=>names.length>1?names.slice(0,-1).join(', ')+' and '+names.at(-1):names[0];
-const clock=ms=>{const d=new Date(ms);return `${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`;};
+const clock=ms=>require('./clock.cjs').clockTime(ms);
 function when(ms,now){
   const day=t=>new Date(t).toDateString();
   return day(ms)===day(now)?`today at ${clock(ms)}`:day(ms)===day(now-86400000)?`yesterday at ${clock(ms)}`:`on ${new Date(ms).toLocaleDateString('en-GB',{day:'numeric',month:'long',...(new Date(ms).getFullYear()===new Date(now).getFullYear()?{}:{year:'numeric'})})}`;

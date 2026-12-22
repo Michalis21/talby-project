@@ -20,7 +20,7 @@ test('only time at the PC counts, and five quiet minutes are a break',()=>{
   // Away from 9:50 to 10:05: the fifth quiet minute ends the stretch, and the break began at 9:50.
   at(d,51,65,m=>(m-50)*MIN);assert.equal(d.working(T0+65*MIN),0);assert.equal(d.breakAt,T0+50*MIN);
   at(d,66,76);assert.equal(d.working(T0+76*MIN),10*MIN);
-  assert.match(d.message(T0+76*MIN),/^You’ve been at it for 10 minutes without a break\. Your last break started at 9:50\. Today it’s an hour and 1 minute at this PC, counting from 9:00, when I started\./);
+  assert.match(d.message(T0+76*MIN),/^You’ve been at it for 10 minutes without a break\. Your last break started at 09:50\. Today it’s an hour and 1 minute at this PC, counting from 09:00, when I started\./);
 });
 test('reading for four minutes is still working; sleep and the lock screen are breaks',()=>{
   const d=new DeskTime({now:T0});at(d,0,30,m=>(m%5)*MIN);assert.equal(d.working(T0+30*MIN),30*MIN);

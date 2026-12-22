@@ -289,12 +289,43 @@ internal static class TalbySystemHost {
         for(int i=0;i<ids.Count;i++)devices.Add(new {id=ids[i],name=names[i],form=forms[i],current=ids[i]==now});
         return new {devices=devices,before=before,current=now,verified=want==null||now==want};
     }
-    static object Microphone(){
+    // open: the person says nobody can hear them, so the microphone is unmuted, and raised if it was turned right down.
+    static object Microphone(Dictionary<string,object> request){
+        object raw;bool open=request.TryGetValue("open",out raw)&&raw is bool&&(bool)raw;
         var enumerator=(IMMDeviceEnumerator)new MMDeviceEnumeratorCom();IMMDevice device;
         if(enumerator.GetDefaultAudioEndpoint(1,1,out device)!=0||device==null)return new {present=false};
         Guid iid=typeof(IAudioEndpointVolume).GUID;object endpoint;
         if(device.Activate(ref iid,23,IntPtr.Zero,out endpoint)!=0||endpoint==null)return new {present=true,name=DeviceName(device)};
-        var state=ReadVolume((IAudioEndpointVolume)endpoint);return new {present=true,name=DeviceName(device),level=state["level"],muted=state["muted"]};
+        var volume=(IAudioEndpointVolume)endpoint;
+        if(open){
+            Guid context=Guid.Empty;SideEffectStarted=true;
+            if(volume.SetMute(false,ref context)!=0)throw new Failure("audio","Windows rejected the microphone change.",true);
+            if((int)ReadVolume(volume)["level"]<20)volume.SetMasterVolumeLevelScalar(0.8f,ref context);
+        }
+        var state=ReadVolume(volume);return new {present=true,name=DeviceName(device),level=state["level"],muted=state["muted"]};
+    }
+
+    // ---- What is working the PC hard ----------------------------------------
+    // The processor time of every program over a short moment. Names only: no window titles, files or command lines.
+    static object Busy(){
+        var before=new Dictionary<int,double>();var clock=Stopwatch.StartNew();
+        foreach(Process p in Process.GetProcesses())using(p){try{before[p.Id]=p.TotalProcessorTime.TotalMilliseconds;}catch{}}
+        Thread.Sleep(900);
+        double span=0;var sum=new Dictionary<string,double>(StringComparer.OrdinalIgnoreCase);double all=0;
+        foreach(Process p in Process.GetProcesses())using(p){
+            try{double was,now=p.TotalProcessorTime.TotalMilliseconds;if(p.Id==0||!before.TryGetValue(p.Id,out was)||now<=was)continue;double had;sum.TryGetValue(p.ProcessName,out had);sum[p.ProcessName]=had+now-was;all+=now-was;}catch{}
+        }
+        span=clock.Elapsed.TotalMilliseconds*Environment.ProcessorCount;
+        var names=new List<string>(sum.Keys);names.Sort(delegate(string a,string b){return sum[b].CompareTo(sum[a]);});
+        var apps=new List<object>();foreach(string name in names){if(apps.Count>=24)break;apps.Add(new {name=name,share=Math.Round(sum[name]/span*100,1)});}
+        return new {busy=Math.Min(100,Math.Round(all/span*100)),apps=apps};
+    }
+    [StructLayout(LayoutKind.Sequential)] struct BinInfo{public int Size;public long Bytes;public long Items;}
+    [DllImport("shell32.dll",CharSet=CharSet.Unicode)] static extern int SHQueryRecycleBin(string root,ref BinInfo info);
+    static object Bin(){
+        var info=new BinInfo{Size=Marshal.SizeOf(typeof(BinInfo))};
+        if(SHQueryRecycleBin(null,ref info)!=0)throw new Failure("unavailable","Windows did not report the Recycle Bin.");
+        return new {size=info.Bytes,items=info.Items};
     }
 
     // ---- The volume of one app ----------------------------------------------
@@ -750,7 +781,9 @@ internal static class TalbySystemHost {
         if(action=="mute")return SetMute(request);
         if(action=="sound")return Sound();
         if(action=="output")return Output(request);
-        if(action=="microphone")return Microphone();
+        if(action=="microphone")return Microphone(request);
+        if(action=="busy")return Busy();
+        if(action=="bin")return Bin();
         if(action=="app-volume")return AppVolume(request);
         if(action=="theme")return SetTheme(request);
         if(action=="caps-lock")return CapsLock(request);

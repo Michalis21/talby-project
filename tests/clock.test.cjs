@@ -35,5 +35,5 @@ test('on a 12-hour Windows, alarms, meetings and rules keep working and read the
 });
 test('no module builds its own clock out of hours and minutes',()=>{
   // planning.cjs writes dates for the AI, never for the person.
-  for(const f of fs.readdirSync(path.join(__dirname,'../src/core')).filter(f=>f.endsWith('.cjs')&&!['clock.cjs','planning.cjs'].includes(f)))assert.doesNotMatch(fs.readFileSync(path.join(__dirname,'../src/core',f),'utf8'),/\$\{String\(\w+\.getHours\(\)\)/,f);
+  for(const f of fs.readdirSync(path.join(__dirname,'../src/core')).filter(f=>f.endsWith('.cjs')&&!['clock.cjs','planning.cjs'].includes(f)))assert.doesNotMatch(fs.readFileSync(path.join(__dirname,'../src/core',f),'utf8'),/\$\{String\(\w+\.getHours\(\)\)|\$\{\w+\.getHours\(\)\}:/,f);
 });
