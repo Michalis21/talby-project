@@ -26,6 +26,33 @@ test('selecting and what to do with it, in one sentence',()=>{
   assert.deepEqual(steps('copy from budget to net total'),['budget>net total','ctrl+c']);
   assert.ok(!JSON.stringify(interpretRequest('copy from downloads to documents')).includes('select'));
 });
+test('editing by voice: said plainly, and never mistaken for a setting',()=>{
+  const e=t=>{const r=interpretRequest(t);return r.type==='click'&&r.edit?[r.edit,r.unit||r.name,r.put].filter(Boolean).join('|'):r.type;};
+  assert.equal(e('Change Tuesday to Wednesday.'),'replace|Tuesday|Wednesday');
+  assert.equal(e('change budget to forecast'),'replace|budget|forecast');
+  assert.equal(e('change the word budget to forecast'),'replace|budget|forecast');
+  assert.equal(e('replace this word with happy'),'replace|word|happy');
+  assert.equal(e('delete this sentence'),'delete|sentence');
+  assert.equal(e('change 3 pm to 4 pm'),'replace|3 pm|4 pm');
+  assert.equal(e('change the volume to 50'),'system');
+  for(const t of ['change brightness to 40','change theme to dark','change language to english','change it to forecast','replace all budget with forecast','change my name to Mike','change the timer to ten minutes','delete this file'])assert.ok(!/replace|delete/.test(e(t)),t+' '+e(t));
+});
+test('an edit waits for the app to confirm the exact words, and keeps their capital and punctuation',async()=>{
+  const {dressed}=require('../src/core/select-words.cjs');
+  assert.equal(dressed('wednesday','Tuesday,'),'Wednesday,');assert.equal(dressed('happy','sad'),'happy');assert.equal(dressed('Stop now.','Go on.'),'Stop now.');assert.equal(dressed('new','OLD'),'NEW');
+  const run=async(answer,intent={name:'red',how:'select',edit:'replace',put:'blue'})=>{const did=[],d=deps('',{type:async t=>did.push(t),erase:async n=>did.push(n)});d.bridge.selectBetween=async()=>answer;let r;try{r=await selectWords(intent,d);}catch(e){r=e;}return [did,r.message];};
+  const ok={selected:'red.',editable:true,before:' ',after:' '};
+  assert.deepEqual((await run(ok))[0],['blue.']);
+  assert.deepEqual((await run(ok,{name:'red',how:'select',edit:'delete'}))[0],[2]);
+  assert.deepEqual((await run({...ok,after:'\r'},{name:'red',how:'select',edit:'delete'}))[0],[1]);
+  for(const bad of [{...ok,editable:null},{...ok,editable:false},{...ok,selected:'red. It'},{...ok,selected:null},{...ok,before:'a'}]){const [did,why]=await run(bad);assert.deepEqual(did,[]);assert.match(why,/nothing (?:was )?changed|changed nothing/);}
+  const [did,why]=await run(ok,{name:'it',how:'select',edit:'delete'});assert.deepEqual(did,[]);assert.match(why,/changed nothing|don’t see/);
+});
+test('a document that only mentions Talby can be read; Talby itself and private windows can’t',()=>{
+  const {blocked}=require('../src/core/screen-memory.cjs');
+  assert.equal(blocked({app:'notepad',title:'talby-notes.txt - Notepad'}),false);
+  for(const w of [{app:'Talby',title:'Chat'},{app:'x',title:'Talby'},{app:'chrome',title:'Bitwarden and Talby'},{app:'chrome',title:'Sign in - Talby'}])assert.equal(blocked(w),true,w.title);
+});
 test('both ends are found in reading order',()=>{
   const on=(intent,p={x:70,y:65})=>spanOf(lines,intent,p);
   const s=on({unit:'sentence',at:'pointer'});assert.equal(s.text,'The umbrella is red.');assert.equal(s.last.x,180);

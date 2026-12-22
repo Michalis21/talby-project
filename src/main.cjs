@@ -614,6 +614,8 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   if(intent.type==='help'&&intent.topic==='point')intent=await pointRequest(intent);
   // Right after Talby selected text, "copy it" means that text, not Talby's last answer (CAT-A371).
   if(selectedAt&&Date.now()-selectedAt<60000&&intent.type==='clipboard'&&intent.op==='copy-answer'&&/^(?:please )?copy (?:it|that|this)(?: please)?[.!]?$/i.test(String(text).trim()))intent={type:'keys',combo:'ctrl+c',repeat:1};
+  // After an edit by voice, "undo that" is the app's own undo (CAT-A372).
+  if(selectedAt&&selectedEdit&&Date.now()-selectedAt<60000&&intent.type==='undo')intent={type:'keys',combo:'ctrl+z',repeat:1};
   if(intent.type!=='help')selectedAt=0;
   if(intent.type==='help'&&intent.topic==='point-words')intent=await pointWordsRequest(intent);
   if(intent.type==='help'&&intent.topic==='note')intent=noteRequest(intent);
@@ -1428,8 +1430,11 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       const at=screen.dipToScreenPoint(screen.getCursorScreenPoint()),{windowsOcr}=require('./core/screen-text.cjs'),{blocked}=require('./core/screen-memory.cjs');
       const done=await require('./core/select-words.cjs').selectWords(intent,{point:{x:Math.round(at.x),y:Math.round(at.y)},bridge:desktopBridge,talbyPid:process.pid,label:require('./core/window-control.cjs').labelFor,signal,
         blocked:w=>blocked({app:w.app,title:w.title}),
+        ...(()=>{const front=async()=>{checkPermission?.();if(!systemHost?.available)throw new Error('Changing text needs Talby on 64-bit Windows. Nothing was changed.');return (await systemHost.call({action:'foreground'},{timeout:2000}))?.window;};
+          return {type:async words=>systemHost.call({action:'type',text:words,target:await front(),talbyPid:process.pid},{timeout:30000}),
+            erase:async times=>{const codes=require('./core/key-press.cjs').keyCodes({type:'keys',combo:'delete',repeat:times});await systemHost.call({action:'press-keys',mods:codes.mods,key:codes.key,repeat:times,target:await front(),talbyPid:process.pid},{timeout:6000});}};})(),
         read:async w=>{const shot=await captureWindowFile(w);try{const {results:[one]=[]}=await windowsOcr([shot.file],{signal,words:true});if(!one?.ok)throw Object.assign(new Error('Windows could not read this window.'),{notStarted:true});return one;}finally{await shot.cleanup();}}});
-      selectedAt=Date.now();return done;
+      selectedAt=Date.now();selectedEdit=!!intent.edit;return done;
     }
     if(intent.type==='click'&&intent.at==='pointer'){
       if(!desktopBridge||process.platform!=='win32')throw Object.assign(new Error('Clicking where the mouse is needs Talby on Windows.'),{notStarted:true});
@@ -2187,7 +2192,7 @@ async function pointRequest(intent){
   return r.ask?{type:'ai',text:r.ask,fromPointer:true}:{type:'help',topic:'point-answer',message:r.answer,...(r.read?{read:r.read}:{})};
 }
 // The words under the mouse, read from a picture of that window on this PC (CAT-A370).
-let selectedAt=0;
+let selectedAt=0,selectedEdit=false;
 async function pointWordsRequest(intent){
   const say=message=>({type:'help',topic:'note-answer',message}),at=screen.getCursorScreenPoint();
   if(privateActive())return say(require('./core/private-mode.cjs').REFUSAL);
@@ -3478,7 +3483,11 @@ app.whenReady().then(async()=>{
                   const t0=Date.now();const said1=await say('Copy this word');const ms=Date.now()-t0,one1=await clip.readText();await say('Copy this sentence');const two=await clip.readText();await say('Copy this paragraph');const three=await clip.readText();line=ms+' ms · '+[one1,two,three].join(' | ');if(!/^umbrella$/i.test(one1))line+=' · in '+w.app+' “'+w.title+'” · '+said1.slice(0,120);
                   // Select (CAT-A371): the selection is read back by copying it with the keyboard.
                   const picks=[];for(const ask of ['Select this sentence','Select this paragraph','Select from door to nobody']){await clip.writeText('empty');const t1=Date.now(),said=await say(ask),took=Date.now()-t1;await say('Copy it');await new Promise(r=>setTimeout(r,250));picks.push(took+' ms “'+String(await clip.readText()).replace(/\s+/g,' ').trim()+'” '+said.slice(0,60));}
-                  assert('“Select this sentence / paragraph” and “select from … to …” select exactly that text, and “copy it” copies it (CAT-A371) · '+picks.join(' | '),/“The umbrella is red\.”/i.test(picks[0])&&/“The umbrella is red\. It stands by the door\. Nobody uses it in summer\.”/i.test(picks[1])&&/“door\. Nobody”/i.test(picks[2]));}
+                  assert('“Select this sentence / paragraph” and “select from … to …” select exactly that text, and “copy it” copies it (CAT-A371) · '+picks.join(' | '),/“The umbrella is red\.”/i.test(picks[0])&&/“The umbrella is red\. It stands by the door\. Nobody uses it in summer\.”/i.test(picks[1])&&/“door\. Nobody”/i.test(picks[2]));
+                  // Edit by voice (CAT-A372): each change is read back by copying the whole page.
+                  const pageNow=async()=>{await say('Press ctrl+a');await say('Press ctrl+c');await new Promise(r=>setTimeout(r,250));return String(await clip.readText()).replace(/\s+/g,' ').trim();},t2=Date.now(),changed=await say('Change stands to waits'),took2=Date.now()-t2,after1=await pageNow(),gone=await say('Delete the words in summer'),after2=await pageNow(),absent=await say('Change giraffe to zebra');
+                  const redo=await say('Change waits to leans'),undone=await say('Undo that'),after3=await pageNow();
+                  assert('“Change stands to waits” and “delete the words …” edit exactly those words, and “undo that” puts them back (CAT-A372) · '+took2+' ms · '+[changed,after1,gone,after2,absent,redo,undone,after3].map(x=>x.slice(0,170)).join(' | '),/^Changed “stands” to “waits”/.test(changed)&&/It waits by the door/.test(after1)&&/Nobody uses it ?\. Another/.test(after2)&&/don’t see “giraffe”/.test(absent)&&/It waits by the door/.test(after3));}
                 assert('“Copy this word / sentence / paragraph” takes the words under the mouse (CAT-A370) · '+line,/ms · umbrella \| The umbrella is red\. \| The umbrella is red\. It stands by the door\. Nobody uses it in summer\.$/i.test(line));
                 try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}fs.rmSync(page,{force:true});}
               // Scroll until (CAT-A328): a long page in Notepad with the words far below the first screen.

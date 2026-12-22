@@ -127,6 +127,7 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
   // "Next window" is not a music command: Alt+Tab is never pressed for you, so name the app instead.
   if(/^(?:please )?(?:next|previous|other|switch|change)(?: the)? window$|^switch windows$|^alt tab$/i.test(text.trim().replace(/[.!?]+$/,'')))
     return {type:'clarify',message:'Which window? Say “Switch to Chrome” or “Switch to Notepad”. I never press Alt+Tab for you, so nothing jumps to the wrong place.',clarification:{kind:'command'}};
+  {const edit=require('./select-words.cjs').parseEditWords(text);if(edit)return validateAction(edit);}
   {const picked=require('./select-words.cjs').parseSelectThen(text);if(picked)return {type:'plan',steps:picked.steps.map(validateAction)};}
   {const field=require('./field-type.cjs').parseFieldType(text);if(field)return {type:'plan',steps:field.steps.map(validateAction)};}
   {const said=text.trim().replace(/[.!?]+$/,'').replace(/^(?:(?:hey |ok |okay )?talby[,:]?\s+)?(?:please |can you |could you )?/i,'').replace(/ (?:please|now)$/i,'');
@@ -152,7 +153,7 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
   {const tt=text.trim().replace(/[.!?]+$/,'');
    if(/^(?:please )?(?:capitali[sz]e|uppercase|lowercase|title case|make (?:it|that|this) (?:upper ?case|lower ?case|capital))(?: (?:that|this|it|the (?:selection|selected text)))?$/i.test(tt))
      return {type:'clarify',message:'I don’t change the case of text yet. In Word, select the text and press Shift+F3 to cycle upper, lower and title case. In most other apps, retype it, or say “Type …” with the capitals you want.',clarification:{kind:'command'}};
-   const rp=/^(?:please )?(?:find and )?replace (.{1,60}?) with (.{1,60})$/i.exec(tt);
+   const rp=/^(?:please )?(?:find and )?replace (?:(?:all|every)(?: the)? )?(.{1,60}?) with (.{1,60})$/i.exec(tt);
    if(rp)return {type:'clarify',message:'Find and replace is Ctrl+H in Word, Notepad and most editors. Say “Press Ctrl+H”, then “Type '+rp[1]+'”, press Tab, and “Type '+rp[2]+'”. I stay out of the replace button so nothing is changed all at once.',clarification:{kind:'command'}};}
   {const about=require('./about-talby.cjs').parseAbout(text);
    if(about){let version='';try{version=require('../../package.json').version||'';}catch{}return {type:'clarify',message:require('./about-talby.cjs').aboutAnswer(about,{version}),clarification:{kind:'command'}};}}

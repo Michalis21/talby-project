@@ -528,11 +528,18 @@ internal static class TalbyDesktopHost {
         if(same){SetCursorPos(to.X,to.Y);keybd_event(0x10,0,0,UIntPtr.Zero);try{LeftClick();Thread.Sleep(30);}finally{keybd_event(0x10,0,0x0002,UIntPtr.Zero);}}
         Thread.Sleep(30);if(had)SetCursorPos(back.X,back.Y);
         if(!same)throw new Failure("changed","A different window came to the front, so nothing was selected.");
-        string selected=null;
+        string selected=null,before="",after="";object editable=null;
         try{object pattern;var focused=AutomationElement.FocusedElement;
-            if(focused!=null&&focused.TryGetCurrentPattern(TextPattern.Pattern,out pattern)){var ranges=((TextPattern)pattern).GetSelection();selected="";foreach(var range in ranges)selected+=range.GetText(4000);if(selected.Length>4000)selected=selected.Substring(0,4000);}
-        }catch{selected=null;}
-        return new {window=described,clicked=true,selected=selected};
+            if(focused!=null&&focused.TryGetCurrentPattern(TextPattern.Pattern,out pattern)){var ranges=((TextPattern)pattern).GetSelection();selected="";foreach(var range in ranges)selected+=range.GetText(4000);if(selected.Length>4000)selected=selected.Substring(0,4000);
+                // Before any edit: can this text be changed, and what stands right beside it?
+                if(ranges.Length==1&&selected.Length>0)try{
+                    var fixedText=ranges[0].GetAttributeValue(TextPattern.IsReadOnlyAttribute);if(fixedText is bool)editable=!(bool)fixedText;
+                    var left=ranges[0].Clone();left.MoveEndpointByRange(TextPatternRangeEndpoint.End,ranges[0],TextPatternRangeEndpoint.Start);if(left.MoveEndpointByUnit(TextPatternRangeEndpoint.Start,TextUnit.Character,-1)!=0)before=left.GetText(2);
+                    var right=ranges[0].Clone();right.MoveEndpointByRange(TextPatternRangeEndpoint.Start,ranges[0],TextPatternRangeEndpoint.End);if(right.MoveEndpointByUnit(TextPatternRangeEndpoint.End,TextUnit.Character,1)!=0)after=right.GetText(2);
+                }catch{editable=null;}
+            }
+        }catch{selected=null;editable=null;}
+        return new {window=described,clicked=true,selected=selected,editable=editable,before=before,after=after};
     }
 
     // "Click Archive" found by reading the window's pixels (UI Automation had no such name). Clicks only
