@@ -214,15 +214,14 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
   return end('stuck','I used the requests one task may take and it still isn’t finished.');
 }
 // What the person reads. "Done" only when the screen confirmed it.
-function report(result,{remaining=null,open=false}={}){
+function report(result,{remaining=null}={}){
   const real=result.run.done.filter(d=>!d.startsWith('(')),list=real.length&&!result.run.game?`\n\n${real.map((d,i)=>`${i+1}. ${d}`).join('\n')}`:'';
-  const asked=`${result.requests} free AI request${result.requests===1?'':'s'}`,sent=`Only ${result.run.sight?'names and short words':'control names'} were sent, no picture`;
-  const cost=result.requests?(open?`\n\n_Used ${asked}, no account: the steps were planned in the EU by a service that keeps nothing. ${sent}._`:`\n\n_Used ${asked}${Number.isInteger(remaining)?`, ${remaining} left today`:''}. ${sent}._`):result.learned?'\n\n_I remembered how to do this, so nothing left your PC._':'';
+  const cost=result.requests?`\n\n_Used ${result.requests} free AI request${result.requests===1?'':'s'}${Number.isInteger(remaining)?`, ${remaining} left today`:''}. Only ${result.run.sight?'names and short words':'control names'} were sent, no picture._`:result.learned?'\n\n_I remembered how to do this, so nothing left your PC._':'';
   if(result.state==='done')return `Done. I checked: “${result.expect}” is on the screen.${list}${cost}`;
   if(result.state==='unproven')return `I did the steps, but I couldn’t confirm the result on the screen. Please have a look.${list}${cost}`;
   return `${result.message}${list}${cost}`;
 }
-const CONSENT='I can work this out with a free AI that keeps nothing: one in the EU that needs no account, or yours if you’ve connected it. It would get your request, the name of this window and the names of its buttons, never a picture and never what’s written in your fields. Say “Go ahead” to allow cloud actions from now on, or “Turn off cloud actions” at any time.';
+const CONSENT='I can work this out with your free AI. It would get your request, the name of this window and the names of its buttons, never a picture and never what’s written in your fields. Say “Go ahead” to allow cloud actions from now on, or “Turn off cloud actions” at any time.';
 function parseCloudActions(text){
   const s=fold(text).replace(/^(?:hey |ok |okay )?(?:talby|tolby) /,'').replace(/ please$/,'');
   if(/^(?:turn off|stop|disable|switch off) (?:the )?cloud actions$/.test(s))return {op:'off'};
