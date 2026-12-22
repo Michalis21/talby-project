@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const {add,summary,KEEP_DAYS}=require('../src/core/local-tally.cjs');
+const {add,clean,summary,KEEP_DAYS}=require('../src/core/local-tally.cjs');
 const at=(day,hour=12)=>new Date(2026,11,day,hour).getTime();
 test('only work done by Talby itself counts as done without AI',()=>{
   let t=null;for(const route of ['pc','web','pc','local','cloud'])t=add(t,route,at(22));
@@ -20,4 +20,9 @@ test('nothing but days and counts is kept, and damaged numbers count as nothing'
 test('the app counts where it stamps each finished answer',()=>{
   const main=fs.readFileSync(path.join(__dirname,'../src/main.cjs'),'utf8');
   assert.match(main,/localTally\.add\(db\.settings\.tally,message\.route\)/);
+});
+test('the count survives a restart, and a damaged one is dropped',()=>{
+  const t=add(add(null,'pc',at(21)),'cloud',at(22));
+  assert.deepEqual(clean(JSON.parse(JSON.stringify(t)),at(22)),t);
+  for(const bad of [undefined,null,5,{},{days:'x'},{days:{junk:{}}}])assert.equal(clean(bad,at(22)),null);
 });

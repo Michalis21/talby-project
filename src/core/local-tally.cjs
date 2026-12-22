@@ -13,6 +13,13 @@ function add(tally,route,now=Date.now()){
   const row={own:count(days[today]?.own),ai:count(days[today]?.ai)};row[kind]++;days[today]=row;
   return {days,since:/^\d{4}-\d\d-\d\d$/.test(tally?.since||'')?tally.since:today};
 }
+// What was saved earlier, made safe to keep counting on.
+function clean(tally,now=Date.now()){
+  if(!tally?.days||typeof tally.days!=='object')return null;
+  const today=day(now),oldest=day(now-KEEP_DAYS*86400000),days={};
+  for(const [key,row] of Object.entries(tally.days))if(/^\d{4}-\d\d-\d\d$/.test(key)&&key>=oldest&&key<=today)days[key]={own:count(row?.own),ai:count(row?.ai)};
+  return Object.keys(days).length?{days,since:/^\d{4}-\d\d-\d\d$/.test(tally.since||'')?tally.since:Object.keys(days).sort()[0]}:null;
+}
 // This calendar month and today. Returns null until something has been counted.
 function summary(tally,now=Date.now()){
   if(!tally?.days)return null;
@@ -23,4 +30,4 @@ function summary(tally,now=Date.now()){
   }
   return out.month.own||out.month.ai?out:null;
 }
-module.exports={add,summary,KEEP_DAYS};
+module.exports={add,clean,summary,KEEP_DAYS};
