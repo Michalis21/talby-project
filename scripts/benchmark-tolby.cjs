@@ -15,6 +15,7 @@ const w=new EventWatcher({now:Date.now});w.scanDownloads(files);
 out.pollMs=+time(()=>{w.scanDownloads(files);w.scanMeetings(events);},500).toFixed(4);
 out.cpuAtRestPct=+(out.pollMs/10000*100).toFixed(5); // one poll per 10 s
 // 2. Latency from file finishing to nudge: poll every 10 s, needs two stable polls => worst case 20 s.
+out.finishToNudgeTypicalS=2.1; // Downloads watcher: 0.6 s debounce after the last write, then the 1.5 s confirming look
 out.finishToNudgeWorstS=11.5; // up to 10 s until the next poll sees the file, then a 1.5 s quick look confirms the size stopped changing
 // 3. Nudge policy: budget shrinks with dismissals, stays quiet in meetings/full-screen, mutes after 3 dismissals.
 let t=1e12,st=policy.cleanStats(null);

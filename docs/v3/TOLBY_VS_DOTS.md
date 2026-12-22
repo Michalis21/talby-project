@@ -82,3 +82,11 @@ Sources: openai.com/index/introducing-dots (read in full 16 Dec 2026, updated by
 
 ## 6. How we will prove "better than dots"
 Scorecard rows per factor in docs/v3/GOAL_SCORECARD.md. Measured wherever we can (nudge latency, CPU at rest, nudges per day vs dismissals, offline behaviour, screenshots). Anything that needs a ChatGPT Plus/Pro account stays **Unverified** until Mike can run it.
+
+### Added 21–22 Dec (unit-tested; Windows proof pending unless noted)
+- **Arrival** (A306): the first wake or unlock of a morning offers your brief once; no clock to set (dots run on a schedule you set). Off by voice.
+- **What's next** (A307): answered on the PC in a moment from meetings, reminders, timers and tasks, with one-tap focus. Dots send questions to the cloud.
+- **Habits** (A301/A302): counts of which app you open at which hour (never content); offered at your usual hour; “forget my habits”, “what do you know about me?” (A303, Verified on Windows CI) list and remove every item Tolby keeps.
+- **Events**: battery low, disk low, back online after a gap, and finished downloads in about 2 s (Downloads watcher; 2.1 s typical by design: 0.6 s debounce plus a 1.5 s confirming look, not yet timed on a real PC; 11.5 s worst without the watcher).
+- **Brief**: one weather line when a home city is saved (A308); focus-end recap says what was held back (A304).
+- **Look**: minimal light Liquid Glass (rim light, sheen, spring, no waves), UI tour 111/111 with accessibility checks.

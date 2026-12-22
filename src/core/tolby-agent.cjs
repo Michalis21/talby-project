@@ -126,7 +126,7 @@ function oneThing({kind,now,overdue,dueToday,todays,findings,promises}){
 }
 
 // The brief or wrap text. late: ms the routine ran after its time (Talby was closed).
-function composeBrief({kind='brief',skip=[],now=new Date(),tasks=[],reminders=[],timers=[],events=[],calendarConnected=false,findings=[],promises=[],changes=[],late=0,mail=null}={}){
+function composeBrief({kind='brief',skip=[],now=new Date(),tasks=[],reminders=[],timers=[],events=[],calendarConnected=false,findings=[],promises=[],changes=[],late=0,mail=null,weather=null}={}){
   const today=isoDay(now),tomorrowDate=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1),tomorrow=isoDay(tomorrowDate),t=now.getTime();
   const open=(Array.isArray(tasks)?tasks:[]).filter(x=>x&&!x.done&&typeof x.title==='string');
   const overdue=open.filter(x=>x.due&&x.due<today),dueToday=open.filter(x=>x.due===today),dueTomorrow=open.filter(x=>x.due===tomorrow);
@@ -138,6 +138,7 @@ function composeBrief({kind='brief',skip=[],now=new Date(),tasks=[],reminders=[]
   if(kind==='brief'){
     lines.push('Tolby’s morning brief for '+date+lateNote+'.');
     if(!skip.includes('email')&&mail&&mail.count>0)lines.push('• Email: '+plural(mail.count,'unread email')+(mail.items?.length?', newest from '+[...new Set(mail.items.slice(0,3).map(i=>i.from))].join(', '):'')+'. Say “Any unread email?” for subjects.');
+    if(!skip.includes('weather')&&typeof weather==='string'&&weather.trim())lines.push('• Weather: '+clip(weather.trim(),160));
     const left=todays.filter(e=>e.allDay||e.start>t-30*60000);
     if(skip.includes('calendar')){}
     else if(left.length)lines.push('• Calendar: '+plural(left.length,'event')+(left.find(e=>!e.allDay)?', first “'+clip(left.find(e=>!e.allDay).title,40)+'” at '+clock(left.find(e=>!e.allDay).start):'')+'.');
@@ -169,10 +170,10 @@ function composeBrief({kind='brief',skip=[],now=new Date(),tasks=[],reminders=[]
 }
 
 // “Tolby, leave the email out of my brief” / “put the calendar back in my brief”: which parts of the morning brief you see. Only the part names are kept.
-const BRIEF_PARTS={email:'email',calendar:'calendar',tasks:'tasks',reminders:'reminders',pages:'watched pages'};
+const BRIEF_PARTS={weather:'weather',email:'email',calendar:'calendar',tasks:'tasks',reminders:'reminders',pages:'watched pages'};
 function parseBriefSkip(text){
   const s=String(text||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[’']/g,'').replace(/[^a-z ]+/g,' ').replace(/\s+/g,' ').trim().replace(/^(?:hey )?tolby /,'');
-  const part=w=>/\bemails?\b|\bmail\b|\binbox\b/.test(w)?'email':/\bcalendar\b|\bmeetings?\b|\bevents?\b/.test(w)?'calendar':/\btasks?\b|\bto ?dos?\b/.test(w)?'tasks':/\breminders?\b/.test(w)?'reminders':/\b(?:pages?|watch(?:es|ed)?)\b/.test(w)?'pages':null;
+  const part=w=>/\b(?:weather|forecast)\b/.test(w)?'weather':/\bemails?\b|\bmail\b|\binbox\b/.test(w)?'email':/\bcalendar\b|\bmeetings?\b|\bevents?\b/.test(w)?'calendar':/\btasks?\b|\bto ?dos?\b/.test(w)?'tasks':/\breminders?\b/.test(w)?'reminders':/\b(?:pages?|watch(?:es|ed)?)\b/.test(w)?'pages':null;
   let m=/^(?:leave|take|keep|drop) (?:out )?(?:the |my )?(.{3,30}?) out of (?:my |the )?(?:morning )?brief$|^(?:leave|take|drop) out (?:the |my )?(.{3,30}?) (?:from|of) (?:my |the )?(?:morning )?brief$|^(?:stop|dont) (?:putting|including|showing) (?:the |my )?(.{3,30}?) in (?:my |the )?(?:morning )?brief$/.exec(s);
   if(m){const p=part(m[1]||m[2]||m[3]);if(p)return {type:'help',topic:'tolby-brief-skip',part:p,skip:true};}
   m=/^(?:put|add|bring) (?:the |my )?(.{3,30}?) back (?:in|into|to) (?:my |the )?(?:morning )?brief$|^(?:include|show) (?:the |my )?(.{3,30}?) in (?:my |the )?(?:morning )?brief again$/.exec(s);

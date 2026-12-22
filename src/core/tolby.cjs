@@ -168,14 +168,14 @@ function report(findings,{level=DEFAULT_LEVEL,dismissed=[],calendarConnected=fal
 // "What did I miss?", level changes, "Tolby, do them", "Tolby, forget number 2".
 function parseTolby(text){
   const s=fold(text).replace(/\b(?:toby|tolbi|tolbee|tollby|tolbie)\b/g,'tolby').replace(/^(?:hey |ok |okay )?(?:talby|tolby)[, ]+(?=\S)/,m=>/tolby/.test(m)?'tolby ':'');
-  if(/^(?:tolby )?(?:what did i miss|what have i missed|did i miss anything|anything i(?: might)? have missed|anything i should know(?: about)?|what should i know|what (?:did|have) you notice[d]?|what did tolby notice|tolby|tolby what did i miss|tolby anything new)(?: today)?(?: please)?$/.test(s))return {type:'help',topic:'tolby-missed'};
+  if(/^(?:tolby )?(?:what did i miss|what have i missed|did i miss anything|anything i(?: might)? have missed|anything i should know(?: about)?|what should i know|what (?:did|have) you notice[d]?|what did tolby notice|(?:tolby )?(?:i'?m|i am) back(?: now)?|(?:tolby )?catch me up|tolby|tolby what did i miss|tolby anything new)(?: today)?(?: please)?$/.test(s))return {type:'help',topic:'tolby-missed'};
   // Give your Tolby a name and a colour (dots are named and coloured; yours is too).
   const raw=String(text||'').replace(/^\s*(?:hey |ok |okay )?(?:talby|tolby)[, ]+(?=(?:call|name|rename|make))/i,'').replace(/[.!?]+\s*$/,'').trim();
   let nm=/^(?:call|name|rename) (?:my )?tolby(?: to| as)? ([\p{L}][\p{L}' -]{1,19})$/iu.exec(raw);
   if(nm&&!/^(?:something|it|that|this)$/i.test(nm[1].trim()))return {type:'help',topic:'tolby-name',name:nm[1].trim().replace(/\s+/g,' ').replace(/^./u,c=>c.toUpperCase())};
   nm=/^make (?:my )?tolby (sand|sandy|brown|blue|sky|green|moss|pink|rose|violet|purple)$/i.exec(raw);
   if(nm)return {type:'help',topic:'tolby-tone',tone:({sand:'sand',sandy:'sand',brown:'sand',blue:'sky',sky:'sky',green:'moss',moss:'moss',pink:'rose',rose:'rose',violet:'violet',purple:'violet'})[nm[1].toLowerCase()]};
-  {const np=require('./nudge-policy.cjs'),fb=np.parseFeedback(text)||require('./tolby-agent.cjs').parseBriefSkip(text)||require('./habits.cjs').parseHabits(text)||require('./tolby-knows.cjs').parseKnows(text)||require('./tolby-intro.cjs').parseIntro(text)||np.parseHeld(text)||np.parseQuiet(text)||np.parseRule(text)||require('./shore-log.cjs').parse(text)||require('./tolby-cloud-sync.cjs').parseCloudToggle(text);if(fb)return fb;}
+  {const np=require('./nudge-policy.cjs'),fb=np.parseFeedback(text)||require('./tolby-agent.cjs').parseBriefSkip(text)||require('./habits.cjs').parseHabits(text)||require('./tolby-knows.cjs').parseKnows(text)||require('./tolby-intro.cjs').parseIntro(text)||require('./tolby-arrival.cjs').parseArrival(text)||require('./tolby-next.cjs').parseNext(text)||np.parseHeld(text)||np.parseQuiet(text)||np.parseRule(text)||require('./shore-log.cjs').parse(text)||require('./tolby-cloud-sync.cjs').parseCloudToggle(text);if(fb)return fb;}
   if(/^(?:turn off|disable|stop|switch off) tolby$|^tolby off$/.test(s))return {type:'help',topic:'tolby-level',level:'off'};
   if(/^(?:turn on|enable|start|switch on) tolby$|^tolby on$|^(?:let )?tolby (?:only )?(?:observe|watch|look)(?: only)?$/.test(s))return {type:'help',topic:'tolby-level',level:'observe'};
   if(/^(?:let )?tolby (?:make )?suggest(?:ions?)?$|^tolby suggest(?:ions)? on$/.test(s))return {type:'help',topic:'tolby-level',level:'suggest'};

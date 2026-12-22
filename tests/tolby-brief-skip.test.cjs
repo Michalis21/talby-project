@@ -22,3 +22,12 @@ test('main wires the skip list into the brief and keeps only known part names',(
   const main=fs.readFileSync(path.join(__dirname,'../src/main.cjs'),'utf8');
   assert.match(main,/skip:db\.settings\.tolbyBriefSkip\|\|\[\]/);assert.match(main,/intent\.topic==='tolby-brief-skip'/);assert.match(main,/tolbyBriefSkip:Array\.isArray\(old\.tolbyBriefSkip\)/);
 });
+test('the brief carries one weather line when a home city is saved, and it can be left out',()=>{
+  const a=require('../src/core/tolby-agent.cjs'),now=new Date(2026,11,21,8,0);
+  const withW=a.composeBrief({kind:'brief',now,weather:'Athens today: 14°C, light rain after 15:00.'});
+  assert.match(withW,/• Weather: Athens today: 14°C, light rain after 15:00\./);
+  assert.doesNotMatch(a.composeBrief({kind:'brief',now,weather:'x',skip:['weather']}),/Weather/);
+  assert.doesNotMatch(a.composeBrief({kind:'brief',now}),/Weather/);
+  assert.doesNotMatch(a.composeBrief({kind:'wrap',now,weather:'x'}),/Weather/);
+  assert.equal(a.parseBriefSkip('Tolby, leave the weather out of my brief').part,'weather');
+});
