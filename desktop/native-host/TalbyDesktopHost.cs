@@ -326,6 +326,16 @@ internal static class TalbyDesktopHost {
     static string Fold(string text){if(String.IsNullOrEmpty(text))return "";var d=text.Normalize(NormalizationForm.FormD);var b=new StringBuilder();foreach(char c in d){if(CharUnicodeInfo.GetUnicodeCategory(c)==UnicodeCategory.NonSpacingMark)continue;b.Append(Char.IsLetterOrDigit(c)?Char.ToLowerInvariant(c):' ');}return Regex.Replace(b.ToString(),"\\s+"," ").Trim();}
     static AndCondition ClickableCondition(){return new AndCondition(new PropertyCondition(AutomationElement.IsEnabledProperty,true),new PropertyCondition(AutomationElement.IsOffscreenProperty,false),new OrCondition(new Condition[]{
             new PropertyCondition(AutomationElement.IsInvokePatternAvailableProperty,true),new PropertyCondition(AutomationElement.IsTogglePatternAvailableProperty,true),new PropertyCondition(AutomationElement.IsSelectionItemPatternAvailableProperty,true)}));}
+    // "Cancel", "OK" and "Save" close their own dialog, and Windows then reports the button as gone in the middle of the press.
+    // A dialog that has closed means the press worked; anything else is still a failure.
+    static void Press(InvokePattern button,IntPtr window){
+        SideEffectStarted=true;
+        try{button.Invoke();}
+        catch(Exception error){
+            var clock=Stopwatch.StartNew();
+            while(IsWindow(window)&&IsWindowVisible(window)){if(clock.ElapsedMilliseconds>400)throw new Failure("press_"+error.GetType().Name,"The app didn't confirm that press. Check the window before trying again.",true);Thread.Sleep(20);}
+        }
+    }
     // "Show numbers": every clickable control in the app in front, with its place on screen (physical pixels).
     static object ClickRef(Dictionary<string,object> request){
         string key=Str(request,"ref",200);if(!Regex.IsMatch(key,"^-?[0-9]{1,10}(\\.-?[0-9]{1,10}){0,15}$"))throw new Failure("request","Invalid control.");
@@ -336,7 +346,7 @@ internal static class TalbyDesktopHost {
         if(element==null)throw new Failure("stale","That control has gone. Say “show numbers” again.");
         var info=element.Current;if(!info.IsEnabled)throw new Failure("disabled","That control is turned off right now, so nothing was clicked.");if(info.IsPassword)throw new Failure("password","Talby doesn't click in password fields.");
         string kind=info.ControlType.ProgrammaticName.Replace("ControlType.","");object pattern;
-        if(element.TryGetCurrentPattern(InvokePattern.Pattern,out pattern)){SideEffectStarted=true;((InvokePattern)pattern).Invoke();return new {window=described,clicked=String.IsNullOrEmpty(info.Name)?kind:info.Name,kind=kind,verified=false};}
+        if(element.TryGetCurrentPattern(InvokePattern.Pattern,out pattern)){Press((InvokePattern)pattern,window);return new {window=described,clicked=String.IsNullOrEmpty(info.Name)?kind:info.Name,kind=kind,verified=false};}
         if(element.TryGetCurrentPattern(TogglePattern.Pattern,out pattern)){var t=(TogglePattern)pattern;var before=t.Current.ToggleState;SideEffectStarted=true;t.Toggle();var after=t.Current.ToggleState;return new {window=described,clicked=String.IsNullOrEmpty(info.Name)?kind:info.Name,kind=kind,verified=after!=before,state=after==ToggleState.On?"On":after==ToggleState.Off?"Off":"Mixed"};}
         if(element.TryGetCurrentPattern(SelectionItemPattern.Pattern,out pattern)){var item=(SelectionItemPattern)pattern;SideEffectStarted=true;item.Select();return new {window=described,clicked=String.IsNullOrEmpty(info.Name)?kind:info.Name,kind=kind,verified=item.Current.IsSelected,state="Selected"};}
         throw new Failure("unsupported","Talby can't click that control.");
@@ -429,7 +439,7 @@ internal static class TalbyDesktopHost {
             }
             return new {window=described,clicked=String.IsNullOrEmpty(info.Name)?kind:info.Name,kind=kind,verified=state==goal,unchanged=already,state=state==ToggleState.On?"On":state==ToggleState.Off?"Off":"Mixed"};
         }
-        if(element.TryGetCurrentPattern(InvokePattern.Pattern,out pattern)){SideEffectStarted=true;((InvokePattern)pattern).Invoke();return new {window=described,clicked=info.Name,kind=kind,verified=false};}
+        if(element.TryGetCurrentPattern(InvokePattern.Pattern,out pattern)){Press((InvokePattern)pattern,window);return new {window=described,clicked=info.Name,kind=kind,verified=false};}
         if(element.TryGetCurrentPattern(TogglePattern.Pattern,out pattern)){var t=(TogglePattern)pattern;var before=t.Current.ToggleState;SideEffectStarted=true;t.Toggle();var after=t.Current.ToggleState;return new {window=described,clicked=info.Name,kind=kind,verified=after!=before,state=after==ToggleState.On?"On":after==ToggleState.Off?"Off":"Mixed"};}
         if(element.TryGetCurrentPattern(SelectionItemPattern.Pattern,out pattern)){var item=(SelectionItemPattern)pattern;SideEffectStarted=true;item.Select();return new {window=described,clicked=info.Name,kind=kind,verified=item.Current.IsSelected,state="Selected"};}
         throw new Failure("unsupported","Talby can't click that control.");

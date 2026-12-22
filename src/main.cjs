@@ -3329,7 +3329,7 @@ app.whenReady().then(async()=>{
             {let where='';try{await command('Where is the File menu?');}catch(e){where=String(e?.message||e);}where=where||currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
               assert('“Where is the File menu?” routes to the on-screen finder, not the AI (CAT-A317) · '+where.slice(0,80),/Here it is in|Here’s where to look|couldn’t find/.test(where));await command('Hide numbers').catch(()=>{});}
             // Target lifecycle (CAT-A312): the numbers belong to one window. When it goes away, “click 3” clicks nothing and says why.
-            {const say=async text=>{try{await command(text);}catch(e){return String(e?.message||e);}return currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';};
+            {const say=async text=>{try{await command(text);}catch(e){return String(e?.message||e)+(e?.code?' ['+e.code+']':'');}return currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';};
               await command('Open Notepad');await new Promise(r=>setTimeout(r,2000));
               // The number alone (CAT-A325): "Two." spoken while the numbers are shown clicks number 2; without numbers it stays a word.
               {await say('Show numbers');const count=numberOverlay?.items.length||0,meant=asRequest('Two.'),done=await say(meant),after=asRequest('Two.');await say('Press escape');
@@ -3342,9 +3342,9 @@ app.whenReady().then(async()=>{
               {const w=await desktopBridge.foregroundWindow({}),x=Math.round(w.bounds.x+w.bounds.width/2),y=Math.round(w.bounds.y+w.bounds.height/2);
                 require('node:child_process').execFileSync('powershell.exe',['-NoProfile','-Command',`Add-Type -AssemblyName System.Windows.Forms;[System.Windows.Forms.Cursor]::Position=New-Object System.Drawing.Point(${x},${y})`],{windowsHide:true,timeout:20000});
                 const t0=Date.now(),done=await say('Right click here'),ms=Date.now()-t0;await new Promise(r=>setTimeout(r,400));
-                const menu=require('node:child_process').execFileSync('powershell.exe',['-NoProfile','-Command',`Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes,WindowsBase;[System.Windows.Automation.AutomationElement]::FromPoint((New-Object System.Windows.Point(${x+20},${y+12}))).Current.ControlType.ProgrammaticName`],{windowsHide:true,timeout:20000,encoding:'utf8'}).trim();
+                const menu=require('node:child_process').execFileSync('powershell.exe',['-NoProfile','-Command',`Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes,WindowsBase;[System.Windows.Automation.AutomationElement]::FromPoint((New-Object System.Windows.Point(${x+20},${y+12}))).Current|ForEach-Object{$_.ControlType.ProgrammaticName+' '+$_.Name+' '+$_.ClassName}`],{windowsHide:true,timeout:20000,encoding:'utf8'}).trim();
                 await say('Press escape');
-                assert('“Right click here” opens the menu under the mouse (CAT-A327) · '+ms+' ms · '+done.slice(0,80)+' · found '+menu,/^Right-clicked where the mouse is/.test(done)&&/Menu/.test(menu));}
+                assert('“Right click here” opens the menu under the mouse (CAT-A327) · '+ms+' ms · '+done.slice(0,80)+' · in “'+w.title+'” '+w.className+' '+[w.bounds.x,w.bounds.y,w.bounds.width,w.bounds.height].join(',')+' · found '+menu.slice(0,90),/^Right-clicked where the mouse is/.test(done)&&/Menu/.test(menu));}
               const shownText=await say('Show numbers'),had=!!numberOverlay;
               try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}
               {const until=Date.now()+8000;while(numberOverlay&&Date.now()<until)await new Promise(r=>setTimeout(r,200));}
