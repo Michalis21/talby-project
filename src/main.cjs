@@ -4611,7 +4611,7 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
           'Add finish the roll call to my tasks','Add Kubernetes to my dictionary','What’s on my calendar today?','Give me my daily briefing',
           'Find my saved design references','Repeat that','Open the Recycle Bin','How much did you do without AI?'],lines=[],broken=[];
         for(const ask of roll){const t0=Date.now(),said=await say(ask),ms=Date.now()-t0;lines.push(ask+' → '+ms+' ms '+said.replace(/\s+/g,' ').slice(0,70));
-          if(!said.trim()||!/^No speakers or headphones/.test(said)&&/couldn’t|could not|failed|went wrong|didn’t work|not a function|is not defined|cannot read|undefined|\[[a-z_]+\]$/i.test(said))broken.push(ask+' → '+said.slice(0,160));}
+          if(!said.trim()||!/^No speakers or headphones/.test(said)&&(/couldn’t|could not|failed|went wrong|didn’t work|not a function|is not defined|cannot read|undefined/i.test(said)||/\[[a-z_]+\]$/i.test(said)))broken.push(ask+' → '+said.slice(0,160));}
         if(!/^Today, out of \d+ requests:[\s\S]*done by Talby itself on this PC/.test(currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||''))broken.push('the free count did not add up');
         assert('Roll call: '+roll.length+' everyday actions each answer for real without an error (CAT-A614) · '+(broken.length?'BROKEN: '+broken.join(' | ')+' · ':'')+lines.join(' | '),!broken.length);
         await say('Cancel my timer');}
