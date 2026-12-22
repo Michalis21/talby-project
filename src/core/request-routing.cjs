@@ -102,7 +102,7 @@ function stripPolite(text){
       .replace(/[\s,]*(?:please|pls|plz|thanks|thank you|for me|if you can|if you don'?t mind|right now|now)?[\s.!?]*$/i,'').trim();
     if(t===before)break;
   }
-  return t.length>=2&&t.length<=200?t:'';
+  return t.length>=2&&t.length<=200&&!/(?:^|\s)(?:play|search(?: for)?|google|find|look up)$/i.test(t)?t:'';
 }
 
 const {takenBack}=require('./take-back.cjs');
@@ -288,7 +288,16 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
 
 // A trailing "please", "thanks" or "?" is not part of a name or target: "switch to Word please" is "switch to Word",
 // "rename a.txt to b.txt?" is not a file called "b.txt?". A question stays a question for the AI, with its original words.
+// The same request, however politely or hesitantly it is put (CAT-A613). The words as said win whenever they already mean an action of their own.
+const CHATTY=new Set(['ai','clarify','blocked']);
 function interpretRequest(text,options={}){
+  const {lead,tail}=require('./courtesy.cjs').courtesy(text);
+  const said=interpretRequestAsSaid(lead,options);
+  if(tail===null||!tail.trim())return said;
+  const plain=interpretRequestAsSaid(tail,options);
+  return CHATTY.has(plain.type)?said:plain;
+}
+function interpretRequestAsSaid(text,options={}){
   if(!options.preparedPlan&&takenBack(text))return {type:'cancel'};
   // “Rewind 2 minutes and 30 seconds” is one move, not two steps; “go to 2:30” is a moment, not an app (CAT-A369).
   if(typeof text==='string'&&text.length<=160){
@@ -330,7 +339,8 @@ function interpretRequest(text,options={}){
     const tail=/[\s,]*(?:please|pls|plz|thanks|thank you)?[\s.!?]*$/i.exec(text);
     if(tail&&tail[0].trim()&&/[?!]|please|pls|plz|thanks|thank you/i.test(tail[0])){
       const bare=text.slice(0,tail.index).trim();
-      if(bare.length>=2){const inner=interpretRequestCore(bare,options);if(inner.type!=='ai')return inner;}
+      // "Play Thank You" is a song, not "play" and some manners.
+      if(bare.length>=2&&!/(?:^|\s)(?:play|search(?: for)?|google|find|look up)$/i.test(bare)){const inner=interpretRequestCore(bare,options);if(inner.type!=='ai')return inner;}
     }
   }
   return interpretRequestCore(text,options);
