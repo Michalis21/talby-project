@@ -392,8 +392,11 @@ test('repeating reminders are stopped by naming what they were for, and minute i
   assert.deepEqual(interpretRequest('stop reminding me to drink water'),{type:'recurring',op:'stop',match:'drink water'});
   assert.deepEqual(interpretRequest('no more stretch reminders'),{type:'recurring',op:'stop',match:'stretch'});
   assert.notEqual(interpretRequest('stop the timer reminders').type,'recurring');
-  const m=interpretRequest('remind me to stretch every 30 minutes');
+  const m=interpretRequest('remind me to check the oven every 30 minutes');
   assert.equal(m.type,'clarify');assert.match(m.message,/every hour/);assert.match(m.message,/timer for 30 minutes/);
+  // A break is different: it counts the time really worked (CAT-A398).
+  assert.equal(interpretRequest('remind me to stretch every 30 minutes').rule.on,'desk');
+  assert.equal(interpretRequest('remind me to stretch every 2 hours').type,'recurring');
   assert.equal(interpretRequest('remind me to drink water every hour').type,'recurring');
 });
 

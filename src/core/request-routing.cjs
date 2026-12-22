@@ -303,6 +303,7 @@ function interpretRequest(text,options={}){
     const small=require('./eject.cjs').parseEject(bare)||require('./find-mouse.cjs').parseFindMouse(bare);if(small)return small;
     const sound=require('./sound-device.cjs').parseSoundDevice(bare);if(sound)return validateAction(sound);
     // "When I open Zoom, pause the music", "Tell me when the battery is full" (CAT-A389).
+    const desk=require('./desk-time.cjs').parseDeskTime(bare);if(desk)return desk;
     const rule=require('./rules.cjs').parseRule(bare,words=>interpretRequest(words,{now:options.now}));if(rule)return rule;
     // "Pause the music in 20 minutes", "Mute for ten minutes" (CAT-A386).
     const wait=require('./later.cjs').parseLater(bare,words=>interpretRequest(words,{now:options.now}));if(wait)return wait.type==='clarify'?wait:wait.type==='plan'?{type:'plan',steps:wait.steps.map(validateAction)}:validateAction(wait);

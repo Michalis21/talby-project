@@ -816,6 +816,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
     if(intent.type==='help'&&intent.topic==='spell-that')return complete(require('./core/say-again.cjs').spellMessage(lastAnswerText()),'calculation');
     if(intent.type==='help'&&intent.topic==='my-question')return complete(require('./core/say-again.cjs').myQuestion(currentChat()?.messages),'answer');
     if(intent.type==='help'&&intent.topic==='find-mouse')return complete(findMouse(),'answer');
+    if(intent.type==='help'&&intent.topic==='desk-time'){deskLook();return complete(deskTime.message(),'answer');}
     if(intent.type==='help'&&intent.topic==='rules')return complete(await rulesRequest(intent,signal),'answer');
     if(intent.type==='help'&&intent.topic==='situation'){runtime.set('executing',intent.op==='end'?'Putting things back…':'Getting things ready…');return complete(intent.op==='end'?await endSituation(signal)||'There was nothing for me to put back.':await startSituation(intent,signal),'answer');}
     if(intent.type==='help'&&intent.topic==='close-day')return complete(require('./core/personal-context.cjs').closeDay({tasks:db.tasks,timers:db.timers,reminders:db.reminders}),'answer');
@@ -1783,6 +1784,7 @@ async function rulesRequest(intent,signal){
     if(!battery||battery.present===false)return 'This PC has no battery, so that would never happen here.';
   }
   if(rule.on==='timer'&&!db.timers.some(t=>!t.fired&&!t.run))note='No timer is running yet, so I’ll wait for the next one.';
+  if(rule.on==='desk')deskTime.learn(rule);
   saveRules([...rules,rule]);
   undoJournal.record({label:r.addedMessage(rule),self:true,run:async()=>{saveRules(rulesOf().filter(x=>x.id!==rule.id));return 'That rule is gone.';}});
   return r.addedMessage(rule,{note});
@@ -1799,6 +1801,15 @@ function runNextRule(){
 }
 // Talby's own programs, so it can say “only me”, and when this PC started.
 function whoIsMe(){return {mine:[process.execPath,voiceConfig().python],bootedAt:Date.now()-require('node:os').uptime()*1000};}
+// How long somebody has really been at this PC (CAT-A398): only how long ago the last key was, never which one.
+const deskTime=new (require('./core/desk-time.cjs').DeskTime)();
+function deskLook(){
+  if(closing||screenLocked||suspended)return;deskTime.look(powerMonitor.getSystemIdleTime()*1000);
+  if(!rulesOf().some(r=>r.on==='desk'))return;
+  // Not in the middle of a call, a presentation or a film: it is said once that is over.
+  refreshQuiet();if(situations.silent(db.settings.situation)||quietCache.fullscreen||quietCache.inMeeting||dictation.active||meeting.active||focusUntil()>Date.now())return;
+  hitRules(deskTime.due(rulesOf()));
+}
 let ruleSensesAt=0;
 async function ruleTick(){
   runNextRule();const rules=rulesOf(),needs=on=>rules.some(r=>r.on.startsWith(on));if(ruleBusy||!rules.length||suspended||closing)return;ruleBusy=true;
@@ -3257,9 +3268,10 @@ app.whenReady().then(async()=>{
   const syncPower=()=>{const saver=powerMonitor.isOnBatteryPower?.()===true;for(const win of [main,pill])if(win&&!win.isDestroyed())win.webContents.executeJavaScript(`document.documentElement.dataset.power=${saver?"'saver'":"'normal'"}`,true).catch(()=>{});};
   powerMonitor.on('on-battery',syncPower);powerMonitor.on('on-ac',syncPower);ruleWatch.power=powerMonitor.isOnBatteryPower?.()===true;
   powerMonitor.on('on-battery',()=>hitRules(ruleWatch.cable(rulesOf(),true)));powerMonitor.on('on-ac',()=>hitRules(ruleWatch.cable(rulesOf(),false)));syncRules();for(const win of [main,pill])win?.webContents.on('did-finish-load',syncPower);
-  powerMonitor.on('lock-screen',()=>{screenLocked=true;pauseLocalServices();hitRulesOn('lock');});
+  setInterval(deskLook,30000).unref?.();deskLook();
+  powerMonitor.on('lock-screen',()=>{deskTime.away();screenLocked=true;pauseLocalServices();hitRulesOn('lock');});
   powerMonitor.on('unlock-screen',()=>{screenLocked=false;resumeLocalServices();hitRulesOn('unlock');if(!smokeMode)tolbyArrival();});
-  powerMonitor.on('suspend',()=>{suspended=true;pauseLocalServices();});
+  powerMonitor.on('suspend',()=>{deskTime.away();suspended=true;pauseLocalServices();});
   powerMonitor.on('resume',()=>{suspended=false;resumeLocalServices();if(!smokeMode)setTimeout(tolbyArrival,4000);});
   await main.loadURL('talby://app/index.html');
   if(closing)return;
@@ -3934,6 +3946,9 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
         }finally{await reg('delete',key,'/f').catch(()=>{});if(rulesOf().length)await command('Delete all my rules');}
         assert('“Is anyone using my camera?” reads Windows’ own note, and “Tell me when an app uses my camera” says it by name within seconds (CAT-A397) · '+[before,promised,told,now,after].map(t=>t.slice(0,70)).join(' / '),
           /^No\. Windows sees no app using your camera/.test(before)&&/^Every time an app uses your camera, I’ll tell you\./.test(promised)&&/^Zoom just started using your camera\./.test(told)&&/^Zoom is using your camera right now, since \d/.test(now)&&/^No\..* Zoom was the last, today at \d/.test(after));}
+      // Time at the desk (CAT-A398): counted from Windows' own idle clock.
+      {const last=()=>currentChat().messages.at(-1).text;await command('How long have I been working?');const now=last();await command('Remind me to take a break every hour');const asked=last(),kept=rulesOf().find(r=>r.on==='desk');
+        await command('Delete all my rules');assert('“How long have I been working?” counts real time at the PC, and “Remind me to take a break every hour” keeps a rule about that time (CAT-A398) · '+[now,asked].map(t=>t.slice(0,80)).join(' / '),/^(?:You just got here\.|You’ve been at it for )/.test(now)&&/^I’ll tell you to take a break after every hour you really work\./.test(asked)&&kept?.at===60);}
       // Say what is happening (CAT-A388): dark mode is read from Windows before, during and after.
       {const theme=async()=>{await command('Is dark mode on?');return currentChat().messages.at(-1).text;},last=()=>currentChat().messages.at(-1).text;
         await command('Turn off dark mode');await command('Movie time');const movie=last(),held=!!keepAwake,hush=!speaksAnswers()&&situations.silent(db.settings.situation),during=await theme();

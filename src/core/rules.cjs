@@ -6,6 +6,7 @@
 // What is looked at: which apps have a window, the power cable, the battery level, the lock screen, and the connection.
 const {processesFor}=require('./window-control.cjs');
 const {mayRunLater,asPromise,plainWords}=require('./later.cjs');
+const desk=require('./desk-time.cjs');
 const MAX_RULES=20,PENDING_MS=2*60000;
 const PC='(?:pc|computer|laptop|machine|notebook|screen)',THE='(?:the |my |this )',END='(?:ends|ended|is done|is up|is over|is finished|is complete|finishes|finished|completes|goes off|rings|runs out)';
 const POWER='(?:charger|power(?: cable| cord)?|cable|laptop|pc|computer|notebook)';
@@ -101,19 +102,19 @@ function make(lead,{rest,...when},always,run,tell){
 function cased(original,lower){const at=original.toLowerCase().indexOf(lower);return at<0?lower:original.slice(at,at+lower.length);}
 // The condition said back to the person.
 function spoken({on,app,at}){
-  return {camera:'an app uses your camera',microphone:'another app uses your microphone','headphones-on':'you connect your headphones','headphones-off':'you disconnect your headphones',timer:'the timer ends',download:'the download finishes',unplug:'you unplug the charger',plug:'you plug in the charger',lock:'you lock this PC',unlock:'you unlock this PC',online:'the internet is back',
+  return {desk:`you have worked for ${on==='desk'?desk.span(at*60000):''}`,camera:'an app uses your camera',microphone:'another app uses your microphone','headphones-on':'you connect your headphones','headphones-off':'you disconnect your headphones',timer:'the timer ends',download:'the download finishes',unplug:'you unplug the charger',plug:'you plug in the charger',lock:'you lock this PC',unlock:'you unlock this PC',online:'the internet is back',
     'battery-full':'the battery is full','battery-above':`the battery reaches ${at}%`,'battery-low':`the battery drops to ${at}%`,'app-open':`${app} opens`,'app-close':`${app} closes`}[on];
 }
 const deed=rule=>rule.run?asPromise(rule.run):rule.tell==='it'?'tell you':`remind you: ${rule.tell}`;
 const ruleText=rule=>`${rule.every?'Every time':'Once, when'} ${spoken(rule)}: ${deed(rule)}`;
-function addedMessage(rule,{note=''}={}){return (rule.every?`Every time ${spoken(rule)}, I’ll ${deed(rule)}. Say “Stop that rule” to end it.`:`When ${spoken(rule)}, I’ll ${deed(rule)}.`)+(note?' '+note:'');}
+function addedMessage(rule,{note=''}={}){return (rule.on==='desk'?desk.addedMessage(rule):rule.every?`Every time ${spoken(rule)}, I’ll ${deed(rule)}. Say “Stop that rule” to end it.`:`When ${spoken(rule)}, I’ll ${deed(rule)}.`)+(note?' '+note:'');}
 function listMessage(rules){return rules.length?`${rules.length===1?'You have one rule':`You have ${rules.length} rules`}:\n${rules.map((r,i)=>`${i+1}. ${ruleText(r)}`).join('\n')}\nSay “Delete rule 1” to stop one.`:'You have no rules yet. Try “When I open Spotify, set the volume to 40”.';}
-const ONS=new Set(['camera','microphone','headphones-on','headphones-off','timer','download','unplug','plug','lock','unlock','online','battery-full','battery-above','battery-low','app-open','app-close']);
+const ONS=new Set(['desk','camera','microphone','headphones-on','headphones-off','timer','download','unplug','plug','lock','unlock','online','battery-full','battery-above','battery-low','app-open','app-close']);
 // Saved with the settings, so each rule is checked like anything read from disk.
 function cleanRules(value){
   if(!Array.isArray(value))return [];
   return value.filter(r=>r&&typeof r==='object'&&typeof r.id==='string'&&/^[\w-]{1,40}$/.test(r.id)&&ONS.has(r.on)&&typeof r.every==='boolean'
-    &&(!r.on.startsWith('app-')||typeof r.app==='string'&&!!known(r.app))&&(!['battery-above','battery-low'].includes(r.on)||Number.isInteger(r.at)&&r.at>=5&&r.at<=100)
+    &&(!r.on.startsWith('app-')||typeof r.app==='string'&&!!known(r.app))&&(!['battery-above','battery-low'].includes(r.on)||Number.isInteger(r.at)&&r.at>=5&&r.at<=100)&&(r.on!=='desk'||Number.isInteger(r.at)&&r.at>=desk.LEAST&&r.at<=desk.MOST&&!!r.tell)
     &&(typeof r.run==='string'&&r.run.length>0&&r.run.length<=100)!==(typeof r.tell==='string'&&r.tell.length>0&&r.tell.length<=140))
     .slice(0,MAX_RULES).map(r=>({id:r.id,on:r.on,every:r.every,...(r.app?{app:r.app}:{}),...(r.at?{at:r.at}:{}),...(r.run?{run:r.run}:{tell:r.tell})}));
 }
@@ -165,6 +166,6 @@ class RuleWatch{
   // Runs one at a time, when Talby is free. Too late to matter means not at all.
   next(){const now=this.now();this.waiting=this.waiting.filter(w=>now-w.at<=PENDING_MS);return this.waiting.shift()?.rule||null;}
 }
-const toldMessage=rule=>rule.tell==='it'&&rule.who?.length?`${rule.who.join(' and ')} just started using your ${rule.on}. Say “Open ${rule.on} settings” to decide which apps may.`:rule.tell==='it'?spoken(rule).replace(/^./,c=>c.toUpperCase())
+const toldMessage=rule=>rule.on==='desk'?desk.breakMessage(rule):rule.tell==='it'&&rule.who?.length?`${rule.who.join(' and ')} just started using your ${rule.on}. Say “Open ${rule.on} settings” to decide which apps may.`:rule.tell==='it'?spoken(rule).replace(/^./,c=>c.toUpperCase())
   .replace(/ ends$/,' has ended').replace(/ finishes$/,' is finished').replace(/ opens$/,' is open now').replace(/ closes$/,' is closed now').replace(/^(You) (dis)?connect /,'$1 $2connected ').replace(/^You /,'You just ').replace(/ just (un)?plug(?= )/,' just $1plugged').replace(/ just (un)?lock(?= )/,' just $1locked').replace(/ drops to .*/,' is low').replace(/ reaches (\d+%)$/,' is at $1')+'.':'You wanted a reminder: '+rule.tell+'.';
 module.exports={parseRule,cleanRules,pickRules,same,ruleText,addedMessage,listMessage,toldMessage,spoken,RuleWatch,MAX_RULES,PENDING_MS};
