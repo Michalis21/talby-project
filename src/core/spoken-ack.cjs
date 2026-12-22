@@ -18,7 +18,7 @@ const UNSEEN=new Set(['timer','timer-control','timer-cancel','note','task','recu
 const SEEN=new Set(['app','start-app','website','address','search','window','show-desktop','desktop-focus','desktop-position','desktop-split','browser-manage']);
 const READS=new Set(['read','list','show','find','count','search','open']);
 // Questions about this PC are answers to read, and a hedged result needs its whole sentence.
-const ANSWERS=new Set([...require('./pc-info.cjs').INFO_CONTROLS,'disk','battery']);
+const ANSWERS=new Set([...require('./pc-info.cjs').INFO_CONTROLS,'state','disk','battery']);
 const HEDGED=/\b(?:couldn[’']t|can[’']t|doesn[’']t|didn[’']t|wasn[’']t|isn[’']t|not|but|already|yourself|only|nothing)\b/i;
 
 class SpokenAck{

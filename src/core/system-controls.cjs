@@ -7,7 +7,7 @@ const path=require('node:path'),fs=require('node:fs/promises'),crypto=require('n
 const {HelperServer}=require('./helper-server.cjs');
 const {spawn}=require('node:child_process');
 
-const CONTROLS=Object.freeze(['volume-set','volume-up','volume-down','mute','unmute','sound-check','app-volume','brightness-set','brightness-up','brightness-down','battery','disk','dark-mode','memory','windows-version','ip','computer-name','uptime','cpu','internet','health','architecture','mac','gpu','battery-health','screen','username','caps-lock','screen-off','lock','wifi-settings','bluetooth-settings','nightlight-settings','keyboard','settings','keep-awake']);
+const CONTROLS=Object.freeze(['volume-set','volume-up','volume-down','mute','unmute','sound-check','app-volume','state','brightness-set','brightness-up','brightness-down','battery','disk','dark-mode','memory','windows-version','ip','computer-name','uptime','cpu','internet','health','architecture','mac','gpu','battery-health','screen','username','caps-lock','screen-off','lock','wifi-settings','bluetooth-settings','nightlight-settings','keyboard','settings','keep-awake']);
 const SETTINGS=Object.freeze({'wifi-settings':['ms-settings:network-wifi','Wi-Fi'],'bluetooth-settings':['ms-settings:bluetooth','Bluetooth'],'nightlight-settings':['ms-settings:nightlight','Night light']});
 const DEFAULT_STEP=10;
 // Keyboard languages Talby can switch to. Windows only switches to layouts that are
@@ -84,6 +84,7 @@ function parseSystemCommand(s){
   // Windows doesn't let apps switch airplane mode, so Talby opens its switch.
   if(/^(?:(?:turn|switch|put) (?:on|off) airplane mode|airplane mode(?: on| off)?|(?:enable|disable) airplane mode|(?:turn|switch|put) airplane mode (?:on|off)|(?:open|show) airplane mode(?: settings)?|flight mode(?: on| off)?|(?:turn|switch) (?:on|off) flight mode)$/.test(s))return out('settings',{page:'airplane'});
   if(/^(?:disk cleanup|clean ?up (?:my )?(?:disk|drive|storage|pc|computer)|free up (?:some )?(?:disk )?space|make (?:more )?space(?: on (?:my )?(?:pc|computer|laptop|disk))?)$/.test(s))return out('settings',{page:'storage'});
+  {const state=require('./pc-state.cjs').parsePcState(s);if(state)return state;}
   {const info=require('./pc-info.cjs').parsePcInfo(s);if(info)return info;}
   // Disk space is read straight from the drive, so the answer is instant and needs no window.
   if(/^(?:how much (?:storage|disk space|disk|space|free space|room|hard drive space|ssd space)(?: do i have| is left| have i got| is free| left| is there)?(?: (?:left|free))?(?: on (?:(?:my|this|the) )?(?:pc|computer|laptop|disk|drive|hard drive|ssd|c drive))?|is (?:my )?(?:disk|drive|hard drive|ssd|computer|pc|laptop|c drive) (?:full|nearly full|almost full|running out of space)|am i running (?:out|low) (?:of|on) (?:space|storage|disk space)|(?:check|show)(?: me)?(?: my| the)? (?:storage|disk space|free space|disk)|(?:free|disk|storage) space(?: left)?|disk usage|storage left|ποσο (?:χωρο|ελευθερο χωρο) (?:εχω|εχει)(?: ο δισκος| ο υπολογιστης)?|χωρος (?:στο )?δισκο)$/.test(s))return out('disk');
@@ -163,6 +164,7 @@ function validateSystemStep(step){
   if(!CONTROLS.includes(step.control))throw new Error('This computer control is not supported.');
   const keys=Object.keys(step).filter(k=>!['type','control'].includes(k));
   if(step.control==='app-volume')return require('./app-volume.cjs').validateAppVolume(step);
+  if(step.control==='state'){if(!require('./pc-state.cjs').WHAT.includes(step.what)||keys.some(k=>k!=='what'))throw new Error('Talby can’t read that setting.');return {type:'system',control:'state',what:step.what};}
   const set=step.control.endsWith('-set'),relative=/-(?:up|down)$/.test(step.control);
   if(set){if(!Number.isInteger(step.level)||step.level<0||step.level>100||keys.some(k=>k!=='level'))throw new Error('Choose a level between 0 and 100.');return {type:'system',control:step.control,level:step.level};}
   if(relative){if(step.step!==undefined&&(!Number.isInteger(step.step)||step.step<1||step.step>100)||keys.some(k=>k!=='step'))throw new Error('Choose a step between 1 and 100.');return {type:'system',control:step.control,...(step.step!==undefined?{step:step.step}:{})};}
@@ -317,6 +319,7 @@ async function runSystemAction(action,{host,openSettings,setRadio,waitForLock,si
     await openSettings(uri);
     return {message:a.control==='nightlight-settings'?`Opened ${name} settings. Windows doesn’t let apps flip ${name}, so use the switch there.`:`Opened ${name} settings.`,kind:'system',evidence:{state:'handoff',method:'system-settings-uri'}};
   }
+  if(a.control==='state')return require('./pc-state.cjs').runPcState(a.what,{host,signal,run:pcInfo?.run||require('./pc-info.cjs').runTool,readRadio:(kind,options)=>setRadio(kind,'read',options)});
   if(require('./pc-info.cjs').INFO_CONTROLS.includes(a.control))return {...await require('./pc-info.cjs').runPcInfo(a.control,{signal,disk:diskSpace||readDiskSpace,...(pcInfo||{})}),kind:'system'};
   if(a.control==='caps-lock'){
     const data=await host.call({action:'caps-lock',state:a.state||'read'},{signal});
@@ -363,6 +366,7 @@ async function runSystemAction(action,{host,openSettings,setRadio,waitForLock,si
 function describeControl(action){
   const a=validateSystemStep(action);
   if(a.control==='app-volume')return require('./app-volume.cjs').describeAppVolume(a);
+  if(a.control==='state')return 'Read '+require('./pc-state.cjs').LABELS[a.what];
   const labels={'volume-set':`Set the volume to ${a.level}%`,'volume-up':`Turn the volume up ${a.step||DEFAULT_STEP}%`,'volume-down':`Turn the volume down ${a.step||DEFAULT_STEP}%`,mute:'Mute the sound',unmute:'Unmute the sound','sound-check':'Find out why there is no sound, and turn it on if it is muted or very low','brightness-set':`Set screen brightness to ${a.level}%`,'brightness-up':`Raise brightness ${a.step||DEFAULT_STEP}%`,'brightness-down':`Lower brightness ${a.step||DEFAULT_STEP}%`,disk:'Check how much disk space is free','dark-mode':`Switch dark mode ${a.state}`,memory:'Check memory (RAM)','windows-version':'Check the Windows version',ip:'Show this PC’s network address','computer-name':'Show the PC’s name',uptime:'Check how long the PC has been on',cpu:'Check the processor',internet:'Test the internet connection',health:'Check why the PC is slow',architecture:'Check whether Windows is 64-bit',mac:'Read the MAC address',gpu:'Read the graphics card','battery-health':'Check battery health',screen:'Read the screen resolution',username:'Read the Windows user name','caps-lock':a.state?`Turn Caps Lock ${a.state}`:'Check Caps Lock','screen-off':'Turn the screen off','keep-awake':a.minutes?`Keep the PC awake for ${a.minutes} minutes`:'Let the PC sleep again',battery:'Check the battery',lock:'Lock the computer',keyboard:`Switch the keyboard to ${KEYBOARDS[a.language]?.[1]}`,settings:a.page==='screen-record'?'Open the Snipping Tool screen recorder':`Open ${PAGES[a.page]?.[1]} in Windows Settings`,'wifi-settings':a.state?`Turn Wi-Fi ${a.state}`:'Open Wi-Fi settings','bluetooth-settings':a.state?`Turn Bluetooth ${a.state}`:'Open Bluetooth settings','nightlight-settings':'Open Night light settings'};
   return labels[a.control];
 }

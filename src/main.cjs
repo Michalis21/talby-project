@@ -509,6 +509,8 @@ function schedulePillRest(messageId){
 }
 // Kept for older callers: completed responses have no dismissal deadline.
 function schedulePillDismiss(){clearTimeout(hideTimer);hideTimer=null;}
+// Screenshots live inside Pictures; the other standard folders are Windows' own.
+const knownFolderPath=name=>name==='screenshots'?path.join(app.getPath('pictures'),'Screenshots'):app.getPath(name);
 function dismiss(){followupSession.clear();voiceSessionToken=null;voiceCaptureAutomatic=false;voiceInbox.discardAutomatic();pillDismissed=true;voiceEpoch++;voice?.send({type:'cancel'});voicePhase=voicePreview?'review':'wake';followUpMessageId=null;pill?.setIgnoreMouseEvents(true,{forward:true});hideTimer=setTimeout(()=>pill?.hide(),240);broadcast();}
 const {secondThought,replaces}=require('./core/second-thought.cjs'),{parseCorrection:parseRequestCorrection}=require('./core/corrections.cjs');let replacing=null;
 const {takenBack}=require('./core/take-back.cjs'),LEFT_ALONE='Okay, I left that alone.';
@@ -1474,8 +1476,8 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
     }
     if(intent.type==='address'){checkPermission?.();await shell.openExternal(intent.url);
       return {message:`Sent ${intent.host} to your default browser. The page itself was not checked.`,kind:'website',committed:true,commitMessage:'The website request was sent before cancellation completed.',evidence:{state:'handoff',method:'browser-url-handoff'}};}
-    if(intent.type==='known-folder'&&intent.size){runtime.set('executing','Adding up file sizes…');checkPermission?.();return require('./core/folder-size.cjs').runFolderSize(app.getPath(intent.folder),KNOWN_FOLDERS[intent.folder]);}
-    if(intent.type==='known-folder'){const folder=app.getPath(intent.folder);checkPermission?.();const problem=await shell.openPath(folder);
+    if(intent.type==='known-folder'&&intent.size){runtime.set('executing','Adding up file sizes…');checkPermission?.();return require('./core/folder-size.cjs').runFolderSize(knownFolderPath(intent.folder),KNOWN_FOLDERS[intent.folder]);}
+    if(intent.type==='known-folder'){const folder=knownFolderPath(intent.folder);if(intent.folder==='screenshots'&&!fs.existsSync(folder))throw Object.assign(new Error('There are no screenshots yet. Say “Take a screenshot” and it’s saved in Pictures › Screenshots.'),{notStarted:true});checkPermission?.();const problem=await shell.openPath(folder);
       if(problem)throw Object.assign(new Error(`Windows couldn’t open your ${KNOWN_FOLDERS[intent.folder]} folder.`),{notStarted:true});
       return {message:`Opened your ${KNOWN_FOLDERS[intent.folder]} folder.`,kind:'file',evidence:{state:'handoff',method:'shell-open-folder'}};}
     if(intent.type==='app-search'){runtime.set('executing','Looking through your Start menu…');
@@ -3733,6 +3735,10 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
           !!name&&/electric scooter/i.test(said.split('\n')[0])&&/\[1\]/.test(saved)&&/^1\. \[[^\]]+\]\(https:\/\/en\.wikipedia\.org\/wiki\/[^)\s]+\)/m.test(saved));}
       {await command('How much battery do I have?');const said=currentChat().messages.at(-1).text;
         assert('“How much battery do I have?” answers from Windows’ own power status (CAT-A039) · '+said.slice(0,100),/^This computer has no battery|^Windows did not report a battery level|\d{1,3}%/.test(said));}
+      {await command('Turn on dark mode');await command('Is dark mode on?');const on=currentChat().messages.at(-1).text;await command('Turn it off');const off=currentChat().messages.at(-1).text;await command('Is dark mode on?');const read=currentChat().messages.at(-1).text;
+        assert('“Is dark mode on?” is read from Windows, and “Turn it off” right after changes that same thing (CAT-A384) · '+[on,off,read].map(t=>t.slice(0,40)).join(' / '),/^Dark mode is on\./.test(on)&&/^Dark mode is off\./.test(off)&&/^Dark mode is off\./.test(read));
+        await command('Is Bluetooth on?');const radio=currentChat().messages.at(-1).text;await command('What’s the volume?');const sound=currentChat().messages.at(-1).text;
+        assert('“Is Bluetooth on?” and “What’s the volume?” answer from Windows, also when the PC has neither (CAT-A384) · '+radio.slice(0,60)+' / '+sound.slice(0,60),/Bluetooth is (?:on|off)|This PC has no Bluetooth/.test(radio)&&/volume is at \d+%|sound is muted|doesn’t see any speakers/.test(sound));}
       {await command('Turn on dark mode');const on=currentChat().messages.at(-1).text;await command('Undo that');const back=currentChat().messages.at(-1).text;
         assert('“Turn on dark mode” switches Windows to dark for real and reads it back, and “Undo that” puts the old theme back · '+on.slice(0,40)+' / '+back.slice(0,40),/^Dark mode (?:is|was already) on\./.test(on)&&(/^Dark mode was already on/.test(on)?/nothing for Talby to undo|can’t undo/.test(back)||/^Undone/.test(back):/^Undone\. Dark mode is off\./.test(back)));}
       // A calendar from its private iCal link: a public test feed with one event every day (tests/fixtures/talby-test-calendar.ics).

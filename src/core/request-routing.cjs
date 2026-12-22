@@ -114,6 +114,8 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
   // "Just the first one" after a list answer: answered from that list on the PC (CAT-A313).
   if(messages.length){const lf=require('./list-followup.cjs'),want=lf.parseListFollowup(text);if(want){const list=lf.lastListAnswer(messages),res=list&&lf.answerFollowup(want,list);if(res)return {type:'help',topic:'note-answer',message:res.message};}}
   if(messages.length){const lf=require('./list-followup.cjs'),want=lf.parsePartFollowup(text);if(want){const last=lf.lastAnswer(messages),res=last&&lf.answerPart(want,last);if(res)return {type:'help',topic:'note-answer',message:res.message};}}
+  // "Is Bluetooth on?", then "turn it off": the same thing, not whatever is playing (CAT-A384).
+  if(previous&&!pending){const same=require('./pc-state.cjs').stateFollowup(text,previous.text,parseIntent);if(same)return same;}
   let intent=parseIntent(text);
   {const refined=require('./search-refine.cjs').refine(text,intent,messages,parseIntent);if(refined)return refined;}
   // "Restart Chrome": close it, then open it again (a plain two-step plan, no new permissions).
