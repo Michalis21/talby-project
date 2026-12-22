@@ -8,9 +8,10 @@
 const path=require('node:path');
 const {execFile}=require('node:child_process');
 const {promisify}=require('node:util');
+const {MODES}=require('./media-modes.cjs');
 const {WarmPowerShell}=require('./warm-powershell.cjs');
 
-const ACTIONS=Object.freeze(['status','play','pause','toggle','next','previous','stop','seek']);
+const ACTIONS=Object.freeze(['status','play','pause','toggle','next','previous','stop','seek','shuffle','repeat']);
 // Players a person can name: "pause YouTube" means the browser session, whichever browser it is.
 const APP_TARGETS=Object.freeze({
   browser:'^(?:chrome|msedge|microsoftedge|firefox|308046b0af4a39cb|brave|opera|vivaldi|arc)(?:\\.exe)?$|^(?:chrome|msedge|brave|vivaldi|opera)\\b|microsoft\\.microsoftedge',
@@ -52,7 +53,7 @@ const powershell=path.join(process.env.SystemRoot||'C:\\Windows','System32','Win
 const warmShell=new WarmPowerShell({binary:powershell,fallback:promisify(execFile)});
 const b64=value=>Buffer.from(String(value||''),'utf8').toString('base64');
 
-function script(action,pattern,seek={}){
+function script(action,pattern,seek={},mode=''){
   return `
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
@@ -70,6 +71,7 @@ $action='${action}'
 $by=${seek.by==null?'$null':Math.round(seek.by*1000)}
 $at=${seek.at==null?'$null':Math.round(seek.at*1000)}
 $part=${seek.part==null?'$null':Number(seek.part)}
+$want='${mode}'
 $pattern=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${b64(pattern)}'))
 $manager=Await-Result ($managerType::RequestAsync()) $managerType
 $all=@($manager.GetSessions())
@@ -124,6 +126,8 @@ $allowed=switch($action){
   'previous'{ $controls.IsPreviousEnabled }
   'stop'{ $controls.IsStopEnabled -or $controls.IsPauseEnabled }
   'seek'{ $controls.IsPlaybackPositionEnabled }
+  'shuffle'{ $controls.IsShuffleEnabled }
+  'repeat'{ $controls.IsRepeatEnabled }
 }
 # Players tell Windows their place only now and then, so while playing the time since then is added.
 function Place($s){
@@ -159,6 +163,25 @@ if($action -eq 'seek'){
   Emit 'accepted' $pick
 }
 if(-not $allowed){ Emit 'unavailable' $pick }
+if($action -in @('shuffle','repeat')){
+  function Mode-Of($s){
+    $i=$s.GetPlaybackInfo()
+    if($action -eq 'shuffle'){ if($i.IsShuffleActive -eq $true){ 'on' }else{ 'off' } }
+    else{ switch([string]$i.AutoRepeatMode){ 'Track'{ 'one' } 'List'{ 'all' } default{ 'off' } } }
+  }
+  $was=Mode-Of $pick;$now=$was
+  if($was -ne $want){
+    $done=if($action -eq 'shuffle'){ Await-Result ($pick.TryChangeShuffleActiveAsync($want -eq 'on')) ([bool]) }else{
+      $modes=[Windows.Media.MediaPlaybackAutoRepeatMode,Windows.Media,ContentType=WindowsRuntime]
+      Await-Result ($pick.TryChangeAutoRepeatModeAsync([Enum]::Parse($modes,$(switch($want){ 'one'{ 'Track' } 'all'{ 'List' } default{ 'None' } })))) ([bool])
+    }
+    if(-not $done){ Emit 'rejected' $pick }
+    for($i=0;$i -lt 20 -and $now -ne $want;$i++){ Start-Sleep -Milliseconds 80;$now=Mode-Of $pick }
+    if($now -ne $want){ Emit 'accepted' $pick }
+  }
+  ConvertTo-Json -InputObject ([ordered]@{outcome='mode';session=(Describe $pick);mode=[ordered]@{from=$was;to=$now}}) -Compress -Depth 4
+  exit 0
+}
 $before=Track-Key $pick
 $beforeStatus=[string]$info.PlaybackStatus
 $beforePosition=0
@@ -195,14 +218,15 @@ Emit 'accepted' $pick
 // Runs one request against Windows' media sessions. Resolves {outcome, session?, sessions?}.
 // Throws {unavailable:true} when Windows' media sessions can't be reached at all, so the caller
 // can fall back to a media key; throws {mayHaveRun:true} when the request may have reached the player.
-async function mediaSession(action,{app='',seek,signal,runProcess=(b,a,o)=>warmShell.run(b,a,o),platform=process.platform}={}){
+async function mediaSession(action,{app='',seek,mode='',signal,runProcess=(b,a,o)=>warmShell.run(b,a,o),platform=process.platform}={}){
   if(!ACTIONS.includes(action))throw new Error('Unsupported media request.');
   if(app&&!Object.hasOwn(APP_TARGETS,app))throw new Error('Unsupported player.');
+  if(action==='shuffle'||action==='repeat'?!MODES[action].includes(mode):mode)throw new Error('Unsupported media request.');
   if(platform!=='win32')throw Object.assign(new Error('Media sessions need Windows.'),{unavailable:true});
   signal?.throwIfAborted();
   let stdout;
   try{
-    ({stdout}=await runProcess(powershell,['-NoProfile','-NonInteractive','-EncodedCommand',Buffer.from(script(action,app?APP_TARGETS[app]:'',seek),'utf16le').toString('base64')],{windowsHide:true,timeout:9000,maxBuffer:64*1024,signal,encoding:'utf8'}));
+    ({stdout}=await runProcess(powershell,['-NoProfile','-NonInteractive','-EncodedCommand',Buffer.from(script(action,app?APP_TARGETS[app]:'',seek,mode),'utf16le').toString('base64')],{windowsHide:true,timeout:9000,maxBuffer:64*1024,signal,encoding:'utf8'}));
   }catch(error){
     signal?.throwIfAborted();
     if(action==='status')throw Object.assign(new Error('Windows didn’t answer the media request.'),{unavailable:true,cause:error});
@@ -216,6 +240,11 @@ async function mediaSession(action,{app='',seek,signal,runProcess=(b,a,o)=>warmS
     const place=Object.fromEntries(['from','to','length'].map(k=>[k,Number(value.seek?.[k])]));
     if(Object.values(place).some(n=>!Number.isFinite(n)||n<0))throw Object.assign(new Error('Windows gave an unreadable media answer.'),{mayHaveRun:true});
     return {outcome,session:normalizeSession(value.session),seek:place};
+  }
+  if(outcome==='mode'){
+    const {from,to}=value.mode||{};
+    if(!MODES[action]?.includes(from)||to!==mode)throw Object.assign(new Error('Windows gave an unreadable media answer.'),{mayHaveRun:true});
+    return {outcome,session:normalizeSession(value.session),mode:{from,to}};
   }
   return {outcome,session:normalizeSession(value.session)};
 }

@@ -413,7 +413,7 @@ function parseIntentOnce(raw) {
   const media=parseMediaCommand(clean);if(media)return validateMediaStep(media);
   const notes=parseNotesCommand(s);if(notes)return validateNotesStep(notes);
   // "Note that …", "Jot down …", "Make a note that …": the words after are the note.
-  const note=s.match(/^(?:(?:save|make|create|write|take|jot down)(?:\s+(?:me|a|an|the|my)){0,3}\s+note|note(?=\s+that\s)|note to self(?=\s)|jot down(?=\s)|write down(?=\s)|note:|σημειωση:|(?:αποθηκευσε|φτιαξε|γραψε|δημιουργησε|κρατα)(?: μου)?(?: μια| τη| την)? σημειωση)(?=\s|:|$)(?:\s*(?::|saying|that says|with the text|that(?=\s)))?\s*/);
+  const note=s.match(/^(?:(?:save|make|create|write|take|jot down|add|start)(?:\s+(?:me|a|an|the|my|new)){0,3}\s+note|note(?=\s+that\s)|note to self(?=\s)|jot down(?=\s)|write down(?=\s)|note:|σημειωση:|(?:αποθηκευσε|φτιαξε|γραψε|δημιουργησε|κρατα)(?: μου)?(?: μια| τη| την)? σημειωση)(?=\s|:|$)(?:\s*(?::|saying|that says|with the text|that(?=\s)))?\s*/);
   if(note){const text=clean.slice(note[0].length).trim();return text?{type:'note',text}:{type:'clarify',message:'What would you like to save in your note?',clarification:{kind:'note'}};}
   // Pause, resume or add time to a running timer or alarm: "pause the timer", "add 5 minutes to my timer".
   const timerControl=parseTimerControl(durationNumbers(s));if(timerControl)return timerControl;

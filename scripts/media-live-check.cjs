@@ -90,6 +90,15 @@ async function main(){
   {const before=buttons.length;const back=await runMedia(sought.undo||{},{host}).catch(e=>e);await wait(150);const got=buttons.slice(before).map(b=>b.button);
     checks.push({id:'CAT-A369',phrase:'(undo returns to the spot it left)',ok:near(got,300),message:back.message+' · player got '+JSON.stringify(got)});}
   await check('CAT-A369','Start the video over.',({result,got})=>ok(verified(result)&&near(got,0)&&/^Back to the start/.test(result.message),'not at the start'));
+  // Shuffle and repeat (CAT-A380): the player reports the state it was given.
+  let shuffled=null;
+  await check('CAT-A380','Shuffle my music.',({result,got})=>{shuffled=result;return ok(verified(result)&&got.join()==='Shuffle:True'&&/^Shuffle is on in /.test(result.message),'shuffle not on');});
+  await check('CAT-A380','Turn shuffle on.',({result,got})=>ok(result.evidence?.state==='unchanged'&&!got.length&&/already on/.test(result.message),'asked again though it was on'));
+  {const before=buttons.length;const back=await runMedia(shuffled?.undo||{},{host}).catch(e=>e);await wait(150);const got=buttons.slice(before).map(b=>b.button);
+    checks.push({id:'CAT-A380',phrase:'(undo restores shuffle)',ok:got.join()==='Shuffle:False',message:back.message+' · player got '+JSON.stringify(got)});}
+  await check('CAT-A380','Put this song on repeat.',({result,got})=>ok(verified(result)&&got.join()==='Repeat:Track'&&/is on repeat\.$/.test(result.message),'song not repeated'));
+  await check('CAT-A380','Repeat the playlist.',({result,got})=>ok(verified(result)&&got.join()==='Repeat:List','list not repeated'));
+  await check('CAT-A380','Stop repeating.',({result,got})=>ok(verified(result)&&got.join()==='Repeat:None','still repeating'));
   await check('CAT-A171','Stop the video.',({result,after,got})=>ok(verified(result)&&['Stopped','Paused'].includes(after?.status)&&got.join()==='Stop','not stopped'));
 
   // Music volume (CAT-A169): the system volume, read back from Windows. Without a speaker

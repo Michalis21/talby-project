@@ -13,6 +13,17 @@ const BROKEN=[
   [new RegExp(`^(?:${broken('mic|microphone')})$`,'i'),'open microphone settings'],
   [new RegExp(`^(?:${broken('camera|webcam')})$`,'i'),'open camera settings']
 ];
+// How far, and how long the way takes: from one place to another, or from here. Null when it is not about a journey.
+const NOT_A_PLACE=/^(?:the |a |my )?(?:it|this|that|here|now|today|tomorrow|too|video|movie|film|song|timer|track|meeting|christmas|sun|moon|earth|mars|know|sleep|bed|work out|level|go|be|do)\b/i;
+function howFar(said){
+  const TRAVEL='(?:drive|walk|cycle|fly|get|travel)',s=said.trim();let m,from,to;
+  if((m=new RegExp(`^how (?:far|long)(?: is it| does it take| will it take| is the (?:drive|walk|trip|flight|journey))?(?: to ${TRAVEL})? from (.{2,40}?) to (.{2,40})$`,'i').exec(s)))[,from,to]=m;
+  else if((m=/^how far(?: away)? is (?!it\b)(.{2,50}?)(?: away)?(?: from (.{2,40}))?$/i.exec(s)))[,to,from]=m;
+  else if((m=new RegExp(`^how far is it to (.{2,50}?)(?: from (.{2,40}))?$|^how long (?:(?:does|will|would) it take )?(?:to )?${TRAVEL} to (.{2,50}?)(?: from (.{2,40}))?$|^how long is the (?:drive|walk|trip|flight|journey) to (.{2,50}?)(?: from (.{2,40}))?$`,'i').exec(s))){to=m[1]||m[3]||m[5];from=m[2]||m[4]||m[6];}
+  if(/^here$/i.test(from||''))from=null;
+  if(!to||NOT_A_PLACE.test(to)||from&&NOT_A_PLACE.test(from))return said;
+  return `how do i get ${from?`from ${from} `:''}to ${to}`;
+}
 const RULES=[
   // Friendly words at the end that belong to the person, not the request.
   [/^(.{4,}?),? (?:mate|buddy|bro|bruh|dude|man|pal|love|my friend|will you|would you|can you|yeah|innit|thx|ta|cheers)$/i,'$1'],
@@ -58,6 +69,11 @@ const RULES=[
   // In a call, "mute me" means the call's own mute button.
   [/^mute (?:me|myself|my line|me in (?:the|this) (?:call|meeting))$/i,'click mute'],[/^un ?mute (?:me|myself|my line|me in (?:the|this) (?:call|meeting))$/i,'click unmute'],
   [/^(?:open|bring back|restore) (?:the |my )?(?:last|previous|closed|last closed) tab$/i,'reopen the last tab'],
+  // The map answers how far and how long, with the traffic there is now.
+  [/^how (?:far|long) .+$/i,howFar],
+  [/^(?:what time (?:did i set|is) (?:the|my) (?:alarm|timer)(?: (?:for|set for|at))?|when (?:is|does) (?:the|my) (?:alarm|timer)(?: (?:set for|go off|ring|end))?|how long did i (?:say|set (?:the timer|it) for))$/i,'what are my timers'],
+  [/^copy (?:that answer|your reply|that reply|the last (?:thing you said|answer|reply)|what you (?:just )?said)$/i,'copy your last answer'],
+  [/^(?:find|show me) (?:the |my )?(photo|picture)s? (?:from|i took) (yesterday|today)$/i,'find $1s from $2'],
   // Small questions asked a shorter way.
   [/^what(?:'s| is| will be)? (?:the )?(?:date|day)(?: of the week)?(?: is it| will it be)? (?:in )?((?:\d{1,4}|an?|one|two|three|four|five|six|seven|eight|nine|ten|twelve) (?:days?|weeks?|months?|years?))(?: from (?:now|today))?$/i,'$1 from today'],
   [/^(?:call )?(?:it )?heads or tails$/i,'flip a coin'],[/^(?:give me |pick |choose |say )?(?:a )?random number$/i,'pick a number between 1 and 100'],

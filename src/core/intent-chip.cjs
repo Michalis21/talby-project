@@ -12,7 +12,7 @@ function duration(seconds){
   const h=Math.floor(s/3600),m=Math.round(s%3600/60);
   return h?(m?`${h} h ${m} min`:`${h} h`):`${m} min`;
 }
-const MEDIA={'play-pause':'Play or pause',pause:'Pause',play:'Play',next:'Next track',previous:'Previous track',stop:'Stop',seek:'Move in what’s playing'};
+const MEDIA={'play-pause':'Play or pause',pause:'Pause',play:'Play',next:'Next track',previous:'Previous track',stop:'Stop',seek:'Move in what’s playing',shuffle:'Shuffle',repeat:'Repeat'};
 const WINDOW={minimize:'Minimise',maximize:'Maximise',close:'Close',focus:'Switch to',restore:'Restore',pin:'Keep on top',unpin:'Stop keeping on top',snap:'Snap',screen:'Other screen:'};
 
 // action → {icon, label} or null. icon is a short name the pill maps to a glyph.

@@ -57,6 +57,14 @@ static class MediaFixture {
         smtc.PlaybackPositionChangeRequested += (sender, args) => {
             lock (gate) { place = args.RequestedPlaybackPosition; Timeline(); Log("Seek:" + (long)place.TotalSeconds); }
         };
+        // Shuffle and repeat, offered the way Spotify does.
+        smtc.ShuffleEnabled = false; smtc.AutoRepeatMode = MediaPlaybackAutoRepeatMode.None;
+        smtc.ShuffleEnabledChangeRequested += (sender, args) => {
+            lock (gate) { smtc.ShuffleEnabled = args.RequestedShuffleEnabled; Log("Shuffle:" + args.RequestedShuffleEnabled); }
+        };
+        smtc.AutoRepeatModeChangeRequested += (sender, args) => {
+            lock (gate) { smtc.AutoRepeatMode = args.RequestedAutoRepeatMode; Log("Repeat:" + args.RequestedAutoRepeatMode); }
+        };
         lock (gate) { Show(MediaPlaybackStatus.Playing); Log("Started"); }
         // Ends when the check closes stdin, or after ten minutes at most.
         var done = new ManualResetEvent(false);
