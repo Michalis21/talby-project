@@ -104,3 +104,26 @@ test('while numbers are on the screen, the number alone picks one',()=>{
   const main=require('node:fs').readFileSync(require('node:path').join(__dirname,'../src/main.cjs'),'utf8');
   assert.match(main,/numberOverlay\?\.items\.length>1\)\|\|currentChat\(\)\?\.pendingClarification\)return null/,'a question waiting for an answer comes first');
 });
+test('tick and untick name the state to end in, so saying it twice changes nothing (CAT-A326)',()=>{
+  const {tickReply}=require('../src/core/screen-control.cjs');
+  same(['tick remember me','check the remember me box','turn on the remember me toggle'],{type:'click',name:'remember me',want:'on'});
+  same(['uncheck subscribe','untick the subscribe checkbox'],{type:'click',name:'subscribe',want:'off'});
+  same(['untick the second box'],{type:'click',name:'checkbox',want:'off',pick:2});
+  same(['tick the terms and conditions box'],{type:'click',name:'terms and conditions',want:'on'});
+  // Words that only look like it keep their own tool.
+  for(const [t,type] of [['tick off milk','task'],['turn on bluetooth','system'],['enable dark mode','system'],['check the weather','weather'],['toggle the checkbox','click']])assert.equal(route(t).type,type,t);
+  assert.equal(route('toggle the checkbox').want,undefined);assert.notEqual(route('check my mail box').type,'click');
+  const base={clicked:'Match case',kind:'CheckBox'};
+  assert.match(tickReply({...base,unchanged:true,verified:true},'on','Notepad').message,/already ticked in Notepad, so I left it/);
+  assert.deepEqual(tickReply({...base,verified:true},'off','Notepad').evidence,{state:'verified',method:'uia-read-back'});
+  assert.equal(tickReply({...base,verified:false},'on','Notepad').evidence.state,'handoff','a press that did not take is never called done');
+});
+test('a waiting dialog is answered with its own words',()=>{
+  same(["don't save","don't save the changes"],{type:'click',name:"don't save"});
+  same(['press yes','say yes to the dialog'],{type:'click',name:'yes'});same(['press okay'],{type:'click',name:'ok'});
+  same(['cancel the dialog'],{type:'keys',combo:'escape'});
+  same(['what can I click','what buttons are there','what are my options here'],{type:'numbers',op:'show'});
+  same(['which button saves this'],{type:'numbers',op:'find',query:'save'});
+  same(['go to the address bar','focus the address bar'],{type:'keys',combo:'ctrl+l'});same(['tab three times'],{type:'keys',combo:'tab',repeat:3});
+  for(const t of ['yes','no','cancel','ok'])assert.notEqual(route(t).type,'click','a bare word may answer Talby itself: '+t);
+});

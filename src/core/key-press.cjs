@@ -156,8 +156,8 @@ function parseClickCommand(input){
      /^(?:go to |open |show )?(?:the )?(?:previous|prev) page$/.test(s)?'previous':
      /^(?:submit|send)(?: the| this)? (?:form|application|request)$/.test(s)?'submit':null;
    if(g)return {type:'click',name:g};}
-  {const c=s.match(/^(?:check|tick|toggle)(?: the)?(?: (first|second|third|fourth|fifth|1st|2nd|3rd))? (?:check ?box|box)$/);
-   if(c)return {type:'click',name:'checkbox',...(ORDINAL[c[1]]?{pick:ORDINAL[c[1]]}:{})};}
+  {const c=s.match(/^(check|tick|toggle|uncheck|untick)(?: the)?(?: (first|second|third|fourth|fifth|1st|2nd|3rd))? (?:check ?box|box)$/);
+   if(c)return {type:'click',name:'checkbox',...(c[1]==='toggle'?{}:{want:c[1].startsWith('un')?'off':'on'}),...(ORDINAL[c[2]]?{pick:ORDINAL[c[2]]}:{})};}
   let m=s.match(rx(`^(?:click|tap|hit|press|push|select)(?: on)?(?: the)?(?: (first|second|third|fourth|fifth|1st|2nd|3rd))? (.+?)(?: (?:${KINDS}))?(?: ([1-9]))?$`));
   let greek=false;
   if(!m){m=s.match(/^(?:πατα|πατησε|κανε κλικ (?:στο|στη|στην))(?: (?:το|τη|την))?(?: κουμπι)? (.+)$/);greek=!!m;}
@@ -218,13 +218,14 @@ function parseFindCommand(s){
 }
 function validateNumbersStep(step){
   if(!step||step.type!=='numbers')return null;
-  if(!['show','hide','click','find','guide','advance','previous','tour'].includes(step.op))throw new Error('Choose show, hide or click a number.');
+  if(!['show','hide','click','find','guide','advance','previous','tour','seek'].includes(step.op))throw new Error('Choose show, hide or click a number.');
   const keys=Object.keys(step).filter(k=>!['type','op'].includes(k));
   if(step.op==='guide'){
     if(keys.length!==1||keys[0]!=='query')throw new Error('Invalid guide request.');
     require('./control-guide.cjs').labels(step.query);
     return {type:'numbers',op:'guide',query:step.query};
   }
+  if(step.op==='seek'){if(typeof step.query!=='string'||!step.query.trim()||step.query.length>80||/[\n\r<>]/.test(step.query)||keys.some(k=>!['query','way'].includes(k))||step.way!==undefined&&!['up','down'].includes(step.way))throw new Error('Say the words to scroll to.');return {type:'numbers',op:'seek',query:step.query.trim(),...(step.way?{way:step.way}:{})};}
   if(step.op==='find'){if(typeof step.query!=='string'||!step.query.trim()||step.query.length>80||/[\n\r<>]/.test(step.query)||keys.some(k=>!['query','near'].includes(k))||(step.near!==undefined&&!['right','left','above','below','next'].includes(step.near)))throw new Error('Say what you’re looking for.');return {type:'numbers',op:'find',query:step.query.trim(),...(step.near?{near:step.near}:{})};}
   if(step.op==='click'){if(!Number.isInteger(step.number)||step.number<1||step.number>99||keys.some(k=>k!=='number'))throw new Error('Choose a number from 1 to 99.');return {type:'numbers',op:'click',number:step.number};}
   if(keys.length)throw new Error('Invalid request.');return {type:'numbers',op:step.op};
@@ -232,10 +233,20 @@ function validateNumbersStep(step){
 function validateClickStep(step){
   if(!step||step.type!=='click')return null;
   const keys=Object.keys(step).filter(k=>k!=='type');
-  if(typeof step.name!=='string'||!step.name.trim()||step.name.length>80||keys.some(k=>!['name','pick','how'].includes(k)))throw new Error('Say the name of the button to click.');
+  if(typeof step.name!=='string'||!step.name.trim()||step.name.length>80||keys.some(k=>!['name','pick','how','want','at','part','unit','until','edit','put','side','every'].includes(k)))throw new Error('Say the name of the button to click.');
   if(step.pick!==undefined&&!(Number.isInteger(step.pick)&&step.pick>=1&&step.pick<=9))throw new Error('Choose 1 to 9.');
-  if(step.how!==undefined&&!['right','double'].includes(step.how))throw new Error('Choose right or double click.');
-  return {type:'click',name:step.name.trim(),...(step.how?{how:step.how}:{}),...(step.pick?{pick:step.pick}:{})};
+  if(step.how!==undefined&&!['right','double','select'].includes(step.how))throw new Error('Choose right or double click.');
+  if(step.at!==undefined&&(step.at!=='pointer'||step.want||step.pick))throw new Error('Point at the spot with the mouse.');
+  if(step.part!==undefined&&(!['field','dropdown'].includes(step.part)||step.want||step.at||step.how))throw new Error('Choose a text box or a dropdown.');
+  if((step.unit!==undefined||step.until!==undefined)&&step.how!=='select'||step.how==='select'&&(step.pick||step.at&&!step.unit&&!step.until))throw new Error('Say which text to select.');
+  if(step.unit!==undefined&&(!['word','line','sentence','paragraph'].includes(step.unit)||!step.at||step.until!==undefined))throw new Error('Choose a line, sentence or paragraph.');
+  if(step.edit==='tidy'){if(step.how!=='select'||step.name!=='the selection'||!require('./tidy-lines.cjs').OPS.includes(step.put)||['unit','until','at','side','every','pick','want','part'].some(k=>step[k]!==undefined))throw new Error('Say how to tidy the selected text.');}
+  else if(step.edit!==undefined&&(!['replace','delete','rewrite','insert','form','caret'].includes(step.edit)||step.edit==='rewrite'&&(!step.unit||step.unit==='word')||step.how!=='select'||step.until!==undefined||['replace','rewrite','insert','form'].includes(step.edit)!==(step.put!==undefined)||step.edit==='form'&&!['upper','lower','title','quotes','brackets'].includes(step.put)||['insert','caret'].includes(step.edit)!==(step.side!==undefined)))throw new Error('Say what to change.');
+  if(step.side!==undefined&&!['before','after'].includes(step.side)||step.every!==undefined&&(step.every!==true||step.at||!['replace','delete'].includes(step.edit)))throw new Error('Say where to change it.');
+  if(step.put!==undefined&&(!step.edit||typeof step.put!=='string'||!step.put.trim()||step.put.length>200||/[\u0000-\u001f\u007f]/.test(step.put)))throw new Error('Say the new words, up to 200 characters.');
+  if(step.until!==undefined&&(typeof step.until!=='string'||!step.until.trim()||step.until.length>80||/[\n\r<>]/.test(step.until)))throw new Error('Say the last words to select.');
+  if(step.want!==undefined&&!['on','off'].includes(step.want))throw new Error('Choose on or off.');
+  return {type:'click',name:step.name.trim(),...(step.at?{at:step.at}:{}),...(step.part?{part:step.part}:{}),...(step.want?{want:step.want}:{}),...(step.how?{how:step.how}:{}),...(step.unit?{unit:step.unit}:{}),...(step.until?{until:step.until.trim()}:{}),...(step.edit?{edit:step.edit}:{}),...(step.put?{put:step.put.trim()}:{}),...(step.side?{side:step.side}:{}),...(step.every?{every:true}:{}),...(step.pick?{pick:step.pick}:{})};
 }
 
 function validateKeyStep(step){
