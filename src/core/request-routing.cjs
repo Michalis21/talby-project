@@ -293,6 +293,8 @@ function interpretRequest(text,options={}){
         const bare=text.replace(/^\s*(?:(?:hey |ok |okay )?talby[,:]?\s+)?/i,''),seek=require('./media-seek.cjs').parseSeek(bare);if(seek)return seek;
     const pages=/^(?:please )?(?:go|take me) (back|forward) (?:(two|2|three|3|four|4) (?:pages?|times|steps)|(twice))[.!]*$/i.exec(bare.trim());
     if(pages)return {type:'keys',combo:pages[1].toLowerCase()==='back'?'alt+left':'alt+right',repeat:pages[3]?2:{two:2,three:3,four:4}[pages[2].toLowerCase()]||+pages[2]};
+    // “Sorry?” asks for it again; “Sorry” is an apology, and is answered like one (CAT-A394).
+    if(/^(?:i'?m )?sorry[,.]?(?: what)?\s*\?+$/i.test(bare.trim().replace('’',"'")))return {type:'repeat'};
     const mode=require('./media-modes.cjs').parseMode(bare);if(mode)return mode;
     // Before anything can guess: an emergency gets a number, not a chat (CAT-A377).
     const call=require('./phone-calls.cjs').phoneCall(bare);if(call)return call;

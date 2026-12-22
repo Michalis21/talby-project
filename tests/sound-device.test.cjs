@@ -2,7 +2,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const {interpretRequest}=require('../src/core/request-routing.cjs');
-const {validateAction,actionReview}=require('../src/core/action-registry.cjs');
+const {validateAction,validateActionResult,actionReview}=require('../src/core/action-registry.cjs');
 const {runSystemAction}=require('../src/core/system-controls.cjs');
 const {findDevice}=require('../src/core/sound-device.cjs');
 const {mayRunLater}=require('../src/core/later.cjs');
@@ -10,7 +10,8 @@ const ALL=[{id:'1',name:'Speakers (Realtek(R) Audio)',form:1},{id:'2',name:'Head
 function pc(devices=ALL,current='1',mic){
   const p={current,calls:[]};
   p.host={call:async packet=>{p.calls.push(packet);if(packet.action==='microphone')return mic;if(packet.id)p.current=packet.id;return {devices:devices.map(d=>({...d,current:d.id===p.current})),verified:true};}};
-  p.say=async text=>runSystemAction(interpretRequest(text),{host:p.host,openSettings:async()=>{}});return p;
+  // Through the same check as in the app: a reply it doesn’t accept is an error for the person, even when the sound moved.
+  p.say=async text=>{const a=interpretRequest(text);return validateActionResult('system',await runSystemAction(a,{host:p.host,openSettings:async()=>{}}),a);};return p;
 }
 
 test('people name the thing, not the driver',()=>{
@@ -38,7 +39,7 @@ test('not connected, two that fit, or only one: it says so and changes nothing',
   assert.match((await two.say('Use my headphones')).message,/^Which one\? I see Headphones \(WH-1000XM4\) and Headset \(Jabra\)\./);assert.match((await pc().say('Switch speakers')).message,/^Which one\?/);
   assert.ok(![...none.calls,...two.calls].some(c=>c.id));assert.match((await pc([]).say('Use my headphones')).message,/doesn’t see any speakers/);
   // An older helper, or a Mac: the settings page instead of an error.
-  let opened='';const r=await runSystemAction(interpretRequest('Use my headphones'),{host:{call:async()=>{throw new Error('Unknown system action.');}},openSettings:async uri=>{opened=uri;}});assert.equal(opened,'ms-settings:sound');assert.equal(r.evidence.state,'handoff');
+  let opened='';const r=await runSystemAction(interpretRequest('Use my headphones'),{host:{call:async()=>{throw new Error('Unknown system action.');}},openSettings:async uri=>{opened=uri;}});validateActionResult('system',r,interpretRequest('Use my headphones'));assert.equal(opened,'ms-settings:sound');assert.equal(r.evidence.state,'handoff');
 });
 test('the microphone answer never promises more than Windows knows',async()=>{
   const say=async mic=>(await pc(ALL,'1',mic).say('Is my mic muted?')).message;

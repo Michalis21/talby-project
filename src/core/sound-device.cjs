@@ -63,7 +63,7 @@ async function runSoundDevice(action,{host,signal,openSettings}){
   if(found.length>1)return answer(`Which one? I see ${list(found.map(d=>d.name))}. Say “Switch the sound to ${found[0].name}”.`);
   const after=await host.call({action:'output',id:found[0].id},{signal}),set=after?.devices?.find(d=>d.current);
   if(after?.verified!==true||set?.id!==found[0].id)throw Object.assign(new Error('Windows did not confirm the change of speakers. Check the sound icon next to the clock.'),{mayHaveRun:true});
-  return answer(`The sound now plays through ${set.name}.`,'verified',now?{type:'system',control:'sound-device',op:'set',device:now.name}:null);
+  return answer(`The sound now plays through ${set.name}.`,'verified',now&&now.name.length<=80?{type:'system',control:'sound-device',op:'set',device:now.name}:null);
 }
 async function readSoundDevice(what,{host,signal}){
   if(what==='microphone'){

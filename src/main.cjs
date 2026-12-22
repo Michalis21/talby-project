@@ -573,7 +573,7 @@ async function command(text,{source='text',utteranceId=null,sessionToken=null,re
     if(write)return result;
     // With Read answers aloud on, a spoken request gets a spoken answer. The follow-up microphone
     // opens when the voice has finished, so Talby doesn't hear itself (CAT-A364).
-    if(source==='voice'&&speaksAnswers()&&result?.message&&result.kind!=='speech'){const live=liveSpeech,message=result.message,quiet=lastLoudness.whisper;(async()=>{if(live){const done=await live.finish(message).catch(()=>false);if(liveSpeech===live)liveSpeech=null;if(!done)await readAloud(message,{quiet});}else await readAloud(message,{quiet});await followSpoken(result,sessionToken);})().catch(()=>{});}
+    if(source==='voice'&&speaksAnswers()&&result?.message&&result.kind!=='speech'){const live=liveSpeech,message=result.message,quiet=lastLoudness.whisper;(async()=>{if(live){const done=await live.finish(message).catch(()=>false);if(liveSpeech===live)liveSpeech=null;if(!done)await readAloud(message,{quiet});}else{const again=result.kind==='repeat';if(!again)sayingAgain.reset();await readAloud(message,{quiet,again});}await followSpoken(result,sessionToken);})().catch(()=>{});}
     else{if(source==='voice')maybeSayDone(result,performance.now()-startedAt);if(source==='voice'&&result?.messageId)followupSession.bind(sessionToken,voiceContext(),result.messageId);}return result;}catch(error){liveSpeech?.abandon();liveSpeech=null;throw error;}finally{if(source==='voice'){const left=early.leftover(utteranceId);if(left)voiceNotice=left;}early.serve(null);if(commandAdmission===admission)commandAdmission=null;commandPending=false;broadcast();scheduleVoiceDrain();maybeRestartSpeech();}
 }
 // write: Write mode (see core/write-mode.cjs). The spoken description becomes one AI writing
@@ -809,6 +809,11 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       return {...complete(`Opened “${item.name}”.`,'file'),evidence:{state:'handoff',method:'shell-open'}};}
     if(intent.type==='help'&&(intent.topic==='point-answer'||intent.topic==='note-answer')){if(intent.read)readAloud(intent.read,{full:true});return complete(intent.message,'answer');}
     if(intent.type==='help'&&intent.topic==='eject'){runtime.set('executing',intent.ask?'Looking at your drives…':'Ejecting it…');return complete(await require('./core/eject.cjs').runEject(intent,{run:require('./core/pc-info.cjs').runTool,signal}),'answer');}
+    if(intent.type==='help'&&intent.topic==='work-again'){const lf=require('./core/lost-found.cjs');runtime.set('executing','Opening your work…');
+      const r=await lf.openWork(await lf.readRecent({dir:recentItemsDir()}),{when:intent.when,target:f=>{try{const at=shell.readShortcutLink(f.link).target||'';return lf.REOPEN.has(path.extname(at).toLowerCase())&&fs.existsSync(at)?at:'';}catch{return '';}},open:at=>shell.openPath(at)});
+      lostFoundPick={items:r.items,at:Date.now()};return {...complete(r.message,'file'),evidence:{state:'handoff',method:'shell-open'}};}
+    if(intent.type==='help'&&intent.topic==='spell-that')return complete(require('./core/say-again.cjs').spellMessage(lastAnswerText()),'calculation');
+    if(intent.type==='help'&&intent.topic==='my-question')return complete(require('./core/say-again.cjs').myQuestion(currentChat()?.messages),'answer');
     if(intent.type==='help'&&intent.topic==='find-mouse')return complete(findMouse(),'answer');
     if(intent.type==='help'&&intent.topic==='rules')return complete(await rulesRequest(intent,signal),'answer');
     if(intent.type==='help'&&intent.topic==='situation'){runtime.set('executing',intent.op==='end'?'Putting things back…':'Getting things ready…');return complete(intent.op==='end'?await endSituation(signal)||'There was nothing for me to put back.':await startSituation(intent,signal),'answer');}
@@ -1893,10 +1898,11 @@ async function startLiveSpeech(){
   return new EarlySpeech({begin:async text=>free()&&(await speechEngine.speak({...args,text,open:true}))?.started===true,more:async text=>free()&&(await speechEngine.append({...args,text}))?.started===true,end:()=>naturalVoice?.end(),restart:text=>speechEngine.speak({...args,text})});
 }
 function lastAnswerText(){return [...(currentChat()?.messages||[])].reverse().find(m=>m.role==='assistant'&&m.status!=='streaming'&&!['speech','error','repeat'].includes(m.kind))?.text||'';}
-async function readAloud(message,{quiet=false,full=false}={}){
+const sayingAgain=new (require('./core/say-again.cjs').Again)();
+async function readAloud(message,{quiet=false,full=false,again=false}={}){
   try{const text=full?speakableText(message):briefSpeech(message).text;if(!text)return;const voices=await speechEngine.voices();const voice=pickVoice(voices,{lang:languageOf(text),preferred:db.settings.speechVoice});
     // Never start talking over a person who has already begun a new request.
-    if(voice&&!['starting','capturing'].includes(voicePhase))await speechEngine.speak({text,voice:voice.name,rate:db.settings.speechRate||1,lang:voice.lang,...(quiet?{volume:require('./core/whisper.cjs').SOFT_VOLUME}:{})});}catch{}
+    if(voice&&!['starting','capturing'].includes(voicePhase))await speechEngine.speak({text,voice:voice.name,rate:again?sayingAgain.rate(db.settings.speechRate):db.settings.speechRate||1,lang:voice.lang,...(quiet?{volume:require('./core/whisper.cjs').SOFT_VOLUME}:{})});}catch{}
 }
 // A spoken “Okay” or “Done” now and then (CAT-A321). It never delays the result, gives up if the voice is
 // slow to start, and the follow-up microphone waits for it, so Talby doesn't hear itself.
@@ -3662,8 +3668,11 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
         const closed=await ask('Close the day'),carried=await ask('Move them to tomorrow'),moved=db.tasks.find(t=>t.id==='smoke-personal');
         assert('“Close the day” sums up the day and “Move them to tomorrow” carries the overdue task (innovation 10) · '+closed.slice(0,60)+' | '+carried.slice(0,50),/Send the invoice to Nikos/.test(closed)&&/Good night/.test(closed)&&moved&&moved.due>iso&&/tomorrow/.test(carried));
         {const probeFile=path.join(app.getPath('userData'),'lost-found-probe.txt'),lnk=path.join(recentItemsDir(),'lost-found-probe.txt.lnk');fs.writeFileSync(probeFile,'Lost and found probe\n');const made=shell.writeShortcutLink(lnk,'create',{target:probeFile});
-          const lost=await ask('What file was I working on?');const opened=await ask('Open the first one');try{fs.rmSync(lnk,{force:true});}catch{}await new Promise(r=>setTimeout(r,1500));await ask('Close Notepad').catch(()=>{});
-          assert('Lost and found lists the file Windows saw opened, with its time, and “Open the first one” reopens it (innovation 5) · '+lost.replace(/\n/g,' ').slice(0,80)+' | '+opened.slice(0,40),made&&/1\. lost-found-probe\.txt · \d{1,2}:\d\d/.test(lost)&&/Opened “lost-found-probe\.txt”/.test(opened));}
+          const lost=await ask('What file was I working on?');const opened=await ask('Open the first one');await new Promise(r=>setTimeout(r,1500));await ask('Close Notepad').catch(()=>{});const work=await ask('Open what I was working on').catch(e=>String(e?.message||e));try{fs.rmSync(lnk,{force:true});}catch{}await new Promise(r=>setTimeout(r,1500));await ask('Close Notepad').catch(()=>{});
+          assert('Lost and found lists the file Windows saw opened, with its time, and “Open the first one” reopens it (innovation 5) · '+lost.replace(/\n/g,' ').slice(0,80)+' | '+opened.slice(0,40),made&&/1\. lost-found-probe\.txt · \d{1,2}:\d\d/.test(lost)&&/Opened “lost-found-probe\.txt”/.test(opened));
+          assert('“Open what I was working on” opens the newest document from Windows’ own list and says when it was used (CAT-A395) · '+work.replace(/\n/g,' ').slice(0,110),/^Opened “lost-found-probe\.txt”, last used just now\./.test(work));
+          const sum=await ask('What is 12 times 7?'),mine=await ask('What did I just ask?'),what=await ask('What?'),spell=await ask('Spell that').catch(e=>String(e?.message||e)),fast=db.settings.speechRate;let slow='';try{slow=await ask('Say it slower');}catch(e){slow=String(e?.message||e);}
+          assert('“What did I just ask?”, “What?”, “Spell that” and “Say it slower” answer from this chat and leave the saved speed alone (CAT-A394) · '+[mine,what,spell,slow].map(t=>t.replace(/\n/g,' ').slice(0,60)).join(' | '),/84/.test(sum)&&/^You asked “What is 12 times 7\?”, just now\./.test(mine)&&what===mine&&/^Which word\?/.test(spell)&&!!slow&&db.settings.speechRate===fast);}
         {const saved=await ask('Remember this'),cue=(saved.match(/Say “(Where was that [^”]+)”/)||[])[1]||'Where was that nothing thing?',listed=await ask('Show my saved places'),back=await ask(cue),forgot=await ask('Forget my saved places');
           assert('Spoken bookmarks: “Remember this” keeps the window you were using and its own words bring it back (innovation 7) · '+saved.slice(0,70)+' | '+back.slice(0,50),/Saved “.+” from /.test(saved)&&/(?:^|\s)1\. “/.test(listed)&&/(?:Back to|Opened) “|isn’t open any more/.test(back)&&/Forgot /.test(forgot)&&!(db.settings.spokenBookmarks||[]).length);}
         {await ask('Remind me in 5 minutes to stretch');updateTray(moments(),'');const warm=trayWarm,tip=trayTip;db.timers=db.timers.filter(t=>t.label!=='stretch');save();broadcast();updateTray(moments(),'');

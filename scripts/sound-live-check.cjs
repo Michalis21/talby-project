@@ -27,7 +27,7 @@ async function check(id,phrase,verify,action){
   const t=performance.now();let ms=null;
   try{
     const intent=validateAction(action||interpretRequest(phrase));if(intent.type!=='system')throw new Error('Understood as '+intent.type);
-    const r=validateActionResult('system',await runSystemAction(intent,{host,openSettings:async()=>{}}));ms=Math.round(performance.now()-t);
+    const r=validateActionResult('system',await runSystemAction(intent,{host,openSettings:async()=>{}}),intent);ms=Math.round(performance.now()-t);
     await wait(250);await verify(r);checks.push({id,phrase,ok:true,message:r.message,ms});return r;
   }catch(error){checks.push({id,phrase,ok:false,message:error.message,ms});return {};}
 }
