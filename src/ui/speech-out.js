@@ -5,7 +5,9 @@
 // very long utterance can stop part-way on some systems.
 (()=>{
   const synth=window.speechSynthesis;
-  const listVoices=()=>synth?synth.getVoices().map(v=>({name:v.name,lang:v.lang,default:v.default})):[];
+  const localVoices=()=>synth?synth.getVoices().filter(v=>v.localService===true||(v.localService===undefined&&!window.SpeechSynthesisVoice)):[];
+  const resetPreview=()=>window.dispatchEvent?.(new CustomEvent('talby-playback-reset'));
+  const listVoices=()=>synth?localVoices().map(v=>({name:v.name,lang:v.lang,default:v.default})):[];
   async function voices(){
     if(!synth)return [];let list=listVoices();if(list.length)return list;
     await new Promise(resolve=>{const done=()=>{synth.removeEventListener('voiceschanged',done);resolve();};synth.addEventListener('voiceschanged',done);setTimeout(done,1500);});
@@ -16,8 +18,9 @@
   let generation=0;
   function speak({text,voice,rate=1,lang,volume=1,untilEnd=false}={}){
     if(!synth)return Promise.resolve({started:false});
-    const gen=++generation;synth.cancel();
-    const v=synth.getVoices().find(x=>x.name===voice)||null;
+    const gen=++generation;resetPreview();synth.cancel();
+    const v=localVoices().find(x=>x.name===voice&&(!lang||x.lang===lang));
+    if(!v)return Promise.resolve({started:false});
     return new Promise(resolve=>{
       let settled=false;const settle=value=>{if(!settled){settled=true;resolve(value);}};
       const list=chunks(text);if(!list.length)return settle({started:false});
@@ -31,6 +34,6 @@
       setTimeout(()=>settle({started:synth.speaking&&gen===generation}),3000);
     });
   }
-  function stop(){if(!synth)return false;const was=synth.speaking||synth.pending;generation++;synth.cancel();return was;}
+  function stop(){if(!synth)return false;const was=synth.speaking||synth.pending;generation++;resetPreview();synth.cancel();return was;}
   window.talbySpeech=Object.freeze({voices,speak,stop,speaking:()=>!!synth&&synth.speaking});
 })();

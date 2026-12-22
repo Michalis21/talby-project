@@ -1,10 +1,12 @@
-// Talby website build. Zero dependencies: Node 18+.
+// Talby website build. Node 20+.
 //   node build.mjs                 -> dist/ (preview: noindex)
 //   SITE_URL=https://talby.app INDEXABLE=1 node build.mjs   -> production
 // Reads release/manifest.json, renders src/pages/*.html into a shared layout,
 // fingerprints assets, writes sitemap.xml, robots.txt, _headers, _redirects and
 // download/latest.json, then checks every internal link and asset reference.
 import { readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync, statSync, copyFileSync, existsSync } from 'node:fs';
+import { transformSync } from 'esbuild';
+import { glassBundle } from './glass-build.mjs';
 import { createHash } from 'node:crypto';
 import { join, dirname, extname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -53,6 +55,13 @@ mkdirSync(OUT, { recursive: true });
 // empty the folder instead of deleting it, so a running `wrangler dev` keeps watching it
 for (const f of readdirSync(OUT)) rmSync(join(OUT, f), { recursive: true, force: true });
 const assetMap = {};
+// Share the desktop interaction engine without publishing Electron code or APIs.
+import motion from '../scripts/motion.cjs';
+mkdirSync(join(OUT,'assets/fonts'),{recursive:true});
+copyFileSync(join(root,'../site/instrument-serif-latin-400-italic.woff2'),join(OUT,'assets/fonts/shore.woff2'));
+const engine = motion(root) + '\n;' + glassBundle() + '\n;' + readFileSync(join(root,'../src/ui/response.js'),'utf8');
+const motionUrl = '/assets/motion.' + createHash('sha256').update(engine).digest('hex').slice(0,10) + '.js';
+writeFileSync(join(OUT,motionUrl),engine);
 function walk(dir) { return readdirSync(dir).flatMap((f) => { const p = join(dir, f); return statSync(p).isDirectory() ? walk(p) : [p]; }); }
 for (const file of walk(join(SRC, 'assets'))) {
   const rel = '/' + relative(SRC, file).split('\\').join('/');
@@ -73,6 +82,19 @@ for (const [from, to] of Object.entries(assetMap)) {
     writeFileSync(dest, css);
   } else copyFileSync(join(SRC, from), dest);
 }
+// One cacheable stylesheet and one deferred script per page. Resolve fonts before hashing.
+function bundle(type, names) {
+  const sources = names.map(name => readFileSync(join(OUT, asset('/assets/' + name + '.' + type)), 'utf8'));
+  const { code } = transformSync(sources.join(type === 'js' ? '\n;\n' : '\n'), {
+    minify: true, loader: type, target: ['chrome105','safari16','firefox121'],
+  });
+  const url = '/assets/' + names[0] + '.' + createHash('sha256').update(code).digest('hex').slice(0,10) + '.' + type;
+  writeFileSync(join(OUT, url), code);
+  return url;
+}
+const homeAssets = ['site','landscape','signature'];
+const homeStyle = bundle('css',homeAssets);
+const homeScript = bundle('js',homeAssets);
 // stable-name public files (favicons, og image, well-known)
 for (const file of walk(join(SRC, 'public'))) {
   const dest = join(OUT, relative(join(SRC, 'public'), file));
@@ -98,7 +120,7 @@ function header(current) {
   <div class="wrap bar">
     <a class="brand" href="/" aria-label="Talby home"><span class="brand-mark">${turtle()}</span>Talby</a>
     <nav class="nav" aria-label="Main">${links}</nav>
-    <a class="btn btn-sm" href="/download/"${current === 'download' ? ' aria-current="page"' : ''}>${dlLabel} for Windows</a>
+    <a class="preview-link btn btn-sm" href="/app/">App preview <span aria-hidden="true">↗</span></a>
     <div class="menu">
       <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="menu-panel" aria-label="Open menu">
         <svg class="open" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
@@ -116,7 +138,7 @@ const footer = `<footer class="footer">
         <a class="brand" href="/" aria-label="Talby home"><span class="brand-mark">${turtle()}</span>Talby</a>
         <p>A voice-first assistant for Windows that works on your PC first.</p>
       </div>
-      <div><h2>Product</h2><ul><li><a href="/#features">Features</a></li><li><a href="/#how">How it works</a></li><li><a href="/#intelligence">AI and models</a></li><li><a href="/download/">Download</a></li><li><a href="/download/#notes">Release notes</a></li></ul></div>
+      <div><h2>Product</h2><ul><li><a href="/#features">Features</a></li><li><a href="/#how">How it works</a></li><li><a href="/#intelligence">AI and models</a><a href="/#why-talby">Compare Talby</a></li><li><a href="/download/">Download</a></li><li><a href="/download/#notes">Release notes</a></li></ul></div>
       <div><h2>Help</h2><ul><li><a href="/support/">Support</a></li><li><a href="/#faq">FAQ</a></li><li><a href="/download/#install">Install guide</a></li><li><a href="mailto:${EMAIL}">${EMAIL}</a></li></ul></div>
       <div><h2>Trust</h2><ul><li><a href="/privacy/">Privacy</a></li><li><a href="/terms/">Terms</a></li><li><a href="/download/#verify">Verify a download</a></li><li><a href="/support/#security">Report a security issue</a></li></ul></div>
     </div>
@@ -155,8 +177,10 @@ ${meta.noindex || !INDEXABLE ? '<meta name="robots" content="noindex, follow">' 
 <meta property="og:locale" content="en_GB">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="/assets/fonts/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="${asset('/assets/site.css')}">
-<script src="${asset('/assets/site.js')}" defer></script>
+${meta.path === '/' ? `<link rel="preload" href="/assets/fonts/shore.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="${homeStyle}">
+<script defer src="${homeScript}" data-motion-src="${motionUrl}"></script>` : `<link rel="stylesheet" href="${asset('/assets/site.css')}">
+<script defer src="${asset('/assets/site.js')}"></script>`}
 ${ld}
 </head>
 <body>
@@ -319,6 +343,12 @@ mkdirSync(join(OUT, '.well-known'), { recursive: true });
 writeFileSync(join(OUT, '.well-known/security.txt'), `Contact: mailto:${EMAIL}\nExpires: ${expires}\nPreferred-Languages: en\nCanonical: ${SITE_URL}/.well-known/security.txt\nPolicy: ${SITE_URL}/support/#security\n`);
 
 // ---------- Self-check: every internal link and asset must resolve ----------
+// Standalone, simulated workspace. It uses no Electron APIs or real user data.
+const workspace = readFileSync(join(SRC, 'workspace.html'), 'utf8')
+  .replace(/\{\{asset:([^}]+)\}\}/g, (_, file) => asset(file));
+mkdirSync(join(OUT, 'app'), { recursive: true });
+writeFileSync(join(OUT, 'app/index.html'), workspace.replace('</head>', '<script defer src="' + motionUrl + '"></script></head>'));
+
 const htmlFiles = walk(OUT).filter((f) => f.endsWith('.html'));
 const exists = (p) => {
   const clean = decodeURIComponent(p.split('#')[0].split('?')[0]);

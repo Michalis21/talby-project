@@ -76,12 +76,13 @@ async function main(){
   report.timings.firstStartProfileMs=created?Date.now()-started:null;
   record('First start creates the standard profile',created,{ms:report.timings.firstStartProfileMs});
   record('First start keeps running (no crash in 5 s)',await wait(5000).then(()=>first.exitCode===null&&first.signalCode===null));
+  // Finish measuring startup before the handoff launches a competing Electron process.
+  report.timings.coldDashboardMs=await firstDashboard;
   started=Date.now();
   const second=spawn(exe,[],{stdio:'ignore'});
   const secondExit=await Promise.race([exited(second),wait(15000).then(()=>'timeout')]);
-  record('A second launch hands over to the running copy and exits',secondExit!=='timeout'&&first.exitCode===null,{ms:Date.now()-started,exit:secondExit});
+  record('A second launch hands over to the running copy and exits',secondExit===0&&first.exitCode===null&&first.signalCode===null,{ms:Date.now()-started,exit:secondExit});
   if(secondExit==='timeout')second.kill();
-  report.timings.coldDashboardMs=await firstDashboard;
   spawnSync('taskkill',['/IM','Talby.exe','/T','/F'],{stdio:'ignore'});
   await until(()=>!running(),15000);
   const again=spawn(exe,[],{stdio:['ignore','pipe','ignore']});
