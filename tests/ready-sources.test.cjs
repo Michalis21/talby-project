@@ -35,7 +35,7 @@ test('a source that never answers is given up at its own limit, and stopping the
 test('what a request needs is known from its words, and other requests load nothing',()=>{
   const p=require('../src/core/intent.cjs').parseIntent;assert.deepEqual(needsOf(p('Tolby, what’s next?')),['calendar']);assert.deepEqual(needsOf(p('Tolby, brief me now')),['calendar','mail','weather']);
   assert.deepEqual(needsOf(p('What did I miss?')),['calendar']);assert.deepEqual(needsOf(p('Open Chrome')),[]);assert.deepEqual(needsOf(null),[]);
-  const main=fs.readFileSync(path.join(__dirname,'../src/main.cjs'),'utf8');assert.match(main,/sources\.warm\(need\)/);assert.equal(main.match(/sources\.forget\('calendar'\)/g).length,3);assert.equal(main.match(/sources\.forget\('mail'\)/g).length,2);
+  const main=fs.readFileSync(path.join(__dirname,'../src/main.cjs'),'utf8');assert.match(main,/sources\.warm\(need\)/);assert.match(main,/write\(null\);calendarCache=null;sources\.forget\('calendar'\)/);assert.match(main,/store\.write\(url\);sources\.forget\('calendar'\)/);assert.equal(main.match(/sources\.forget\('mail'\)/g).length,2);
 });
 test('the brief says plainly when a source is missing',()=>{
   const text=require('../src/core/tolby-agent.cjs').composeBrief({now:new Date(2026,11,22,8),missing:lateNote(['mail'])});assert.match(text,/• Your email didn’t answer in time/);assert.doesNotMatch(text,/Nothing needs you yet/);
