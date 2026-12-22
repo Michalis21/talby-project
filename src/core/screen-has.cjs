@@ -17,6 +17,7 @@ function parseScreenHas(text){
 function parseScreenRead(text){
   const t=clean(text);let m;
   if((m=t.match(new RegExp(`^read (?:out )?(?:the )?(error|errors|error message|warning)s? (?:on|in|from) ${WHERE}(?: (?:out loud|aloud))?$|^read (?:me )?(?:the )?(error|error message)s? (?:on|in|from) ${WHERE} (?:to me|out loud|aloud)$`)))||(m=t.match(new RegExp(`^read ${WHERE} (?:out loud|aloud)$|^read (?:out loud|aloud) ${WHERE}$`))))return {type:'help',topic:'screen-read',...(m[1]||m[2]?{what:'error'}:{})};
+  if(/^read (?:me )?(?:the )?(?:error|error message|warning)(?: message)? (?:out loud|aloud|to me)$/.test(t))return {type:'help',topic:'screen-read',what:'error'};
   return null;
 }
 const KIND={error:'error',warning:'error',email:'email',link:'link',phone:'phone',code:'code',number:'number'};

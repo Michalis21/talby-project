@@ -11,6 +11,7 @@ function parseScreenAsk(text){
   let m;
   if(/^(?:summari[sz]e|sum up|tldr) (?:what(?:'s| is) on )?(?:my screen|the screen|this screen|this window)$/.test(t))return {type:'help',topic:'screen-ask',question:'Summarize what is on this screen in three short sentences.'};
   if(/^(?:explain|what(?:'s| is)|what does) (?:what(?:'s| is) )?(?:on|this on|going on on|happening on) (?:my screen|the screen|this screen|this window)(?: mean| say)?$/.test(t)||/^what(?:'s| is) (?:on|going on on|happening on) (?:my screen|the screen)$/.test(t))return {type:'help',topic:'screen-ask',question:'Explain in plain words what is on this screen and what I can do next.'};
+  if(/^(?:what am i (?:looking at|seeing)(?: (?:right )?now)?|explain (?:this|my|the) screen|describe (?:this|my|the) screen|what(?:'s| is) this (?:screen|window))$/.test(t))return {type:'help',topic:'screen-ask',question:'Explain in two short sentences what is on this screen and what it is for.'};
   if((m=t.match(new RegExp(`^(?:ask|look at|check) ${SCREEN}(?: and (?:tell me|answer|find))?[:,]?\\s*(.{4,200})$`))))return {type:'help',topic:'screen-ask',question:m[1]};
   if((m=t.match(new RegExp(`^(.{4,160}?) (?:on|in|from) ${SCREEN}$`)))&&/^(?:what|which|who|how|where|when|why|is|are|does|do|find|tell me|read|list|any)\b/.test(m[1])&&!/\b(?:files?|folder|tabs?|emails?|calendar)\b/.test(m[1])&&!/text|words|writing/.test(m[1]))return {type:'help',topic:'screen-ask',question:m[1][0].toUpperCase()+m[1].slice(1)};
   return null;
