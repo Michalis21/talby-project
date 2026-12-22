@@ -808,6 +808,8 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       const failed=await shell.openPath(target);if(failed)throw Object.assign(new Error(`Windows couldn’t open “${item.name}”: ${failed}`),{notStarted:true});
       return {...complete(`Opened “${item.name}”.`,'file'),evidence:{state:'handoff',method:'shell-open'}};}
     if(intent.type==='help'&&(intent.topic==='point-answer'||intent.topic==='note-answer')){if(intent.read)readAloud(intent.read,{full:true});return complete(intent.message,'answer');}
+    if(intent.type==='help'&&intent.topic==='eject'){runtime.set('executing',intent.ask?'Looking at your drives…':'Ejecting it…');return complete(await require('./core/eject.cjs').runEject(intent,{run:require('./core/pc-info.cjs').runTool,signal}),'answer');}
+    if(intent.type==='help'&&intent.topic==='find-mouse')return complete(findMouse(),'answer');
     if(intent.type==='help'&&intent.topic==='rules')return complete(await rulesRequest(intent,signal),'answer');
     if(intent.type==='help'&&intent.topic==='situation'){runtime.set('executing',intent.op==='end'?'Putting things back…':'Getting things ready…');return complete(intent.op==='end'?await endSituation(signal)||'There was nothing for me to put back.':await startSituation(intent,signal),'answer');}
     if(intent.type==='help'&&intent.topic==='close-day')return complete(require('./core/personal-context.cjs').closeDay({tasks:db.tasks,timers:db.timers,reminders:db.reminders}),'answer');
@@ -2087,6 +2089,19 @@ function markPointer(at){
     if(Math.hypot(p.x-at.x,p.y-at.y)>6)return close();
     if(!ring.isDestroyed())ring.showInactive();
   }).catch(close);
+}
+// "Where's my mouse?" (CAT-A392): the rings follow the pointer, because the first thing anyone does is move it.
+let mouseRing=null;
+function findMouse(){
+  const {HTML,SIZE,LASTS,mouseMessage}=require('./core/find-mouse.cjs'),half=SIZE/2,at=screen.getCursorScreenPoint();
+  if(mouseRing&&!mouseRing.isDestroyed())mouseRing.destroy();
+  const ring=mouseRing=new BrowserWindow({x:at.x-half,y:at.y-half,width:SIZE,height:SIZE,frame:false,transparent:true,focusable:false,skipTaskbar:true,resizable:false,hasShadow:false,alwaysOnTop:true,show:false,webPreferences:{javascript:false,sandbox:true,contextIsolation:true}});
+  ring.setIgnoreMouseEvents(true);ring.setAlwaysOnTop(true,'screen-saver');
+  let shown=at;const follow=setInterval(()=>{if(ring.isDestroyed())return;const p=screen.getCursorScreenPoint();if(p.x===shown.x&&p.y===shown.y)return;shown=p;ring.setBounds({x:p.x-half,y:p.y-half,width:SIZE,height:SIZE});},16);
+  const timer=setTimeout(()=>{if(!ring.isDestroyed())ring.destroy();},LASTS+400);
+  ring.once('closed',()=>{clearInterval(follow);clearTimeout(timer);if(mouseRing===ring)mouseRing=null;});
+  ring.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(HTML)).then(()=>{if(!ring.isDestroyed())ring.showInactive();}).catch(()=>{if(!ring.isDestroyed())ring.destroy();});
+  return mouseMessage(at,screen.getAllDisplays());
 }
 // "Write on my screen" (CAT-A269): click-through notes beside the pointer, in a colour chosen by voice.
 const screenNotes=[];
@@ -3868,6 +3883,11 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
         assert('“Turn on dark mode in two seconds” happens by itself, and “for two seconds” is put back by itself (CAT-A386) · '+[promise,waited,back].map(t=>t.slice(0,45)).join(' / '),/^I’ll turn on dark mode in 2 s/.test(promise)&&!!waited&&!!back&&!db.timers.some(t=>t.run&&!t.fired));
         await command('Is Bluetooth on?');const radio=currentChat().messages.at(-1).text;await command('What’s the volume?');const sound=currentChat().messages.at(-1).text;
         assert('“Is Bluetooth on?” and “What’s the volume?” answer from Windows, also when the PC has neither (CAT-A384) · '+radio.slice(0,60)+' / '+sound.slice(0,60),/Bluetooth is (?:on|off)|This PC has no Bluetooth/.test(radio)&&/volume is at \d+%|sound is muted|doesn’t see any speakers/.test(sound));}
+      // Small daily things (CAT-A391, CAT-A392): the drives as Windows lists them, and rings around the real pointer.
+      {await command('Eject my USB stick');const none=currentChat().messages.at(-1).text;await command('Where’s my mouse?');const here=currentChat().messages.at(-1).text;let near=false,quiet=false;
+        for(let i=0;i<30&&!near;i++){await new Promise(r=>setTimeout(r,50));const ring=mouseRing;if(!ring||ring.isDestroyed()||!ring.isVisible())continue;const b=ring.getBounds(),p=screen.getCursorScreenPoint();near=Math.hypot(b.x+b.width/2-p.x,b.y+b.height/2-p.y)<=8;quiet=!ring.isFocused();}
+        for(let i=0;i<40&&mouseRing;i++)await new Promise(r=>setTimeout(r,150));
+        assert('“Eject my USB stick” asks Windows for its drives, and “Where’s my mouse?” puts rings around the real pointer that go away by themselves (CAT-A391, CAT-A392) · '+none.slice(0,60)+' / '+here+' / around the pointer '+near,/I don’t see a USB stick|safe to take out|Which one\?|couldn’t eject/.test(none)&&near&&quiet&&!mouseRing);}
       // Rules (CAT-A389): one that runs once after a timer, and one that notices a real window opening.
       {const wait=async(re,from)=>{for(let i=0;i<60;i++){const all=currentChat().messages,at=all.findIndex(m=>m.id===from),hit=all.slice(at+1).find(m=>m.role==='assistant'&&re.test(m.text));if(hit)return hit.text;await new Promise(r=>setTimeout(r,250));}return '';},last=()=>currentChat().messages.at(-1);
         await command('Turn off dark mode');await command('When the timer ends, turn on dark mode');const promised=last().text;await command('Set a timer for 2 seconds');const ran=await wait(/^Dark mode is on\./,last().id),used=rulesOf().length;await command('Turn off dark mode');

@@ -49,6 +49,9 @@ const RULES=[
   ...BROKEN,
   [/^brighten (?:up )?(?:the |my )?(?:screen|display|monitor)(?: (?:a (?:bit|little)|up))?$|^(?:the |my )?(?:screen|display) is (?:way |a bit |a little )?too dark$/i,'turn the brightness up'],
   [/^(?:dim|darken) (?:the |my )?(?:screen|display|monitor)(?: (?:a (?:bit|little)|down))?$|^(?:the |my )?(?:screen|display) is (?:way |a bit |a little )?too bright$/i,'turn the brightness down'],
+  [/^(?:when|what time) (?:does|will|is) it (?:get(?:ting)? |be |going to be |going to get )?dark(?: (?:today|tonight|outside|here))*$/i,'when is sunset'],[/^(?:when|what time) (?:does|will) it get (?:light|bright)(?: (?:tomorrow|outside|here))*$/i,'what time is sunrise tomorrow'],
+  [/^focus (?:time|mode|session)$|^(?:it's |it is )?time to focus$|^i (?:need|want) to focus$|^help me focus$/i,'start a focus session'],
+  [/^(?:how many|which) (?:windows|apps|programs) (?:are|do i have) open(?: (?:right )?now)?$/i,'what windows are open'],
   [/^(?:put (?:the |it at )?)?half (?:the )?volume$|^volume (?:at |to )?half$/i,'set the volume to 50%'],
   [/^what(?:'s| is) it (?:like |looking like )?(?:outside|out there)$/i,"what's the weather"],
   // Timers and reminders without the word.
