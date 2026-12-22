@@ -289,6 +289,7 @@ function parseIntentOnce(raw) {
   {const t=/^(?:go to|switch to|jump to) (?:the )?(?:(?:first|second|third|fourth|fifth|sixth|seventh|eighth|last) tab|tab (?:number )?\d)[.!]?$/i.exec(raw.trim().replace(/^(?:hey |ok |okay )?talby[,!]?\s*/i,'').replace(/\s+please$/i,''));if(t){const k=parseKeyCommand(t[0].toLowerCase().replace(/[.!]$/,''));if(k)return validateKeyStep(k);}}
   {const k=/^(?:go to|jump to|scroll to) (?:the )?(?:top|bottom|start|beginning|end)(?: of (?:the|this) page)?[.!]?$/i.test(raw.trim().replace(/^(?:hey |ok |okay )?talby[,!]?\s*/i,'').replace(/\s+please$/i,''))?parseKeyCommand('go to the '+(/bottom|end/i.test(raw)?'bottom':'top')):null;if(k)return validateKeyStep(k);}
   {const sc=require('./screen-control.cjs').parseScreenControl(clean);if(sc)return sc;}
+  {const sa=/\b(?:okay|ok|done|all set|confirmations)\b/i.test(raw)?require('./spoken-ack.cjs').parseAckCommand(raw):null;if(sa)return sa;}
   {const es=/\b(?:finish|done|speaking|talking|speak|talk)/i.test(clean)?require('./early-start.cjs').parseEarlyCommand(clean):null;if(es)return es;}
   const desktopCommand=parseDesktopCommand(clean);if(desktopCommand)return desktopCommand.type==='clarify'?desktopCommand:validateDesktopStep(desktopCommand);
   // "Add Kubernetes to my dictionary": the spelling is kept exactly as written.

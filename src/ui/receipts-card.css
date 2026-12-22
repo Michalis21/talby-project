@@ -14,7 +14,7 @@
 .outcome-card .oc-body>*{border-top:1px solid var(--talby-line);animation:oc-in 260ms var(--ease,ease) both;animation-delay:calc(var(--i,0)*45ms)}
 .outcome-card .oc-body>:first-child{border-top:0}
 .outcome-card small{display:block;margin-top:2px;font-size:calc(11px + var(--refine-step));line-height:1.5;color:var(--talby-muted)}
-@keyframes oc-in{from{opacity:0;transform:translateY(4px)}}
+@keyframes oc-in{from{opacity:0;transform:translateY(4px)}30%{opacity:1}}
 @keyframes oc-pop{from{transform:scale(0)}}
 
 /* Receipts: a quiet timeline with the proof as the hero */

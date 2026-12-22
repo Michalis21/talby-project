@@ -29,7 +29,7 @@ body.pill-page .desktop-pill:is([data-glance="forecast"], [data-glance="list"], 
 }
 .pill-glance:hover { background: rgb(255 255 255 / .08); }
 .pill-glance:focus-visible { outline: 2px solid var(--glance-accent); outline-offset: 2px; }
-@keyframes glance-in { from { opacity: 0; transform: translateY(-3px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes glance-in { from { opacity: 0; transform: translateY(-3px) scale(.98); }30%{opacity:1} to { opacity: 1; transform: none; } }
 .pill-glance svg { flex: none; overflow: visible; }
 .pill-glance b { font-weight: 650; color: var(--glance-ink); }
 .pill-glance small { font-size: 10px; line-height: 14px; color: var(--glance-muted); }
@@ -55,7 +55,7 @@ body.pill-page .desktop-pill:is([data-glance="forecast"], [data-glance="list"], 
 .glance-rows li[data-paused="true"] { opacity: .6; }
 .glance-rows li > b { font-weight: 600; }
 .glance-rows .glance-more { display: block; color: var(--glance-muted); font-size: 10px; }
-@keyframes glance-row { from { opacity: 0; transform: translateX(-4px); } to { opacity: 1; transform: none; } }
+@keyframes glance-row { from { opacity: 0; transform: translateX(-4px); }33%{opacity:1} to { opacity: 1; transform: none; } }
 
 /* Weather: one glyph, the range, the place and a rain gauge. */
 .glance-glyph { width: 18px; height: 18px; fill: none; stroke: var(--glance-ink); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
@@ -88,7 +88,7 @@ body.pill-page .desktop-pill:is([data-glance="forecast"], [data-glance="list"], 
 .glance-days li > b { font-size: 10px; line-height: 13px; font-weight: 600; }
 .glance-range { position: relative; width: 4px; height: 22px; border-radius: 4px; background: var(--glance-faint); }
 .glance-range > i { position: absolute; left: 0; right: 0; bottom: calc(var(--from) * 100%); top: calc((1 - var(--to)) * 100%); min-height: 3px; border-radius: 4px; background: linear-gradient(0deg, var(--glance-accent), var(--glance-warm)); }
-@keyframes glance-rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes glance-rise { from { opacity: 0; transform: translateY(4px); }28%{opacity:1} to { opacity: 1; transform: none; } }
 
 /* Files and lists: a type badge, the name, and quiet details. */
 .glance-rows.is-list li { grid-template-columns: auto minmax(0, 1fr) auto; }
@@ -113,7 +113,7 @@ body.pill-page .desktop-pill:is([data-glance="forecast"], [data-glance="list"], 
 /* A site or an app: a stable colour tile, the name and a verified mark. */
 .glance-tile { flex: none; width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; font-size: 14px; font-weight: 700; color: #0e1814; background: hsl(var(--tile-hue) 62% 72%); box-shadow: inset 0 -2px 0 rgb(0 0 0 / .12); animation: glance-pop 320ms var(--shore-spring, ease-out) both; }
 .glance-tile.is-tiny { width: 14px; height: 14px; border-radius: 50%; font-size: 8px; box-shadow: none; animation: none; }
-@keyframes glance-pop { from { transform: scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes glance-pop { from { transform: scale(.6); opacity: 0; }25%{opacity:1} to { transform: none; opacity: 1; } }
 .glance-verb { flex: none; display: inline-flex; align-items: center; gap: 3px; padding: 2px 7px; border-radius: 999px; font-size: 10px; color: var(--glance-muted); background: rgb(255 255 255 / .06); }
 .glance-verb[data-verified="true"] { color: var(--glance-accent); background: rgb(63 208 182 / .12); }
 .glance-check { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -189,7 +189,7 @@ body.pill-page .desktop-pill[data-compact="true"][data-mini="true"] .pill-status
 /* Round two: quick answers, definitions, the finished-timer moment, the day and plans. */
 .glance-main.is-answer { justify-items: start; }
 .glance-value { font-size: 22px; line-height: 26px; font-weight: 650; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; max-width: 100%; animation: glance-count 320ms var(--glance-ease) both; }
-@keyframes glance-count { from { opacity: 0; transform: translateY(6px); filter: blur(2px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes glance-count { from { opacity: 0; transform: translateY(6px); filter: blur(2px); }25%{opacity:1;filter:none} to { opacity: 1; transform: none; filter: none; } }
 .glance-word { font-size: 17px; line-height: 22px; font-weight: 650; }
 .glance-tags { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
 .glance-tags > i { font-style: normal; font-size: 9px; line-height: 14px; padding: 0 6px; border-radius: 999px; background: rgb(255 255 255 / .08); color: var(--glance-muted); white-space: nowrap; }

@@ -3,7 +3,7 @@
 // windows on the desktop are read back independently of what Talby says it did.
 const {ownTab}=require('../core/early-start.cjs');const {BROWSERS}=require('../core/spoken-bookmarks.cjs');
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
-async function run({assert,report,db,audioEvent,early,frontNow,windows,currentChat,busy,command,openExternal}){
+async function run({assert,report,db,audioEvent,early,acks,frontNow,windows,currentChat,busy,command,openExternal}){
   const session='44444444-4444-4444-8444-444444444444:';let n=0;
   const until=async(check,ms)=>{const end=Date.now()+ms;for(;;){const v=await check();if(v||Date.now()>end)return v;await wait(60);}};
   // words: [text, settled characters, milliseconds until the next words]
@@ -45,5 +45,14 @@ async function run({assert,report,db,audioEvent,early,frontNow,windows,currentCh
   const off=await speak([['Search YouTube for',18,400]],'What time is it?',async()=>early.record);
   await command('Start while I’m talking');
   assert('Early start: “Wait until I finish speaking” turns it off, “Start while I’m talking” turns it on again (CAT-A320)',off.seen===null&&db.settings.startEarly===true);
+  // A spoken “Done” now and then (CAT-A321), with the voice installed in Windows. It must end before the follow-up microphone opens.
+  await command('Stop saying okay');const heard=acks(true);
+  await speak([],'Set a timer for 11 minutes');await wait(400);const silent=heard.length;
+  await command('Say okay when you’re done');
+  await speak([],'Set a timer for 12 minutes');await until(()=>heard[0]?.ms!=null,3000);
+  await speak([],'Set a timer for 13 minutes');await wait(400);
+  report.observations.push({feature:'spoken-ack',heard:heard.map(h=>({...h}))});
+  assert(`Spoken okay: silent when switched off, one word after a timer, none right after it, and the microphone waits for it (CAT-A321) · ${JSON.stringify(heard)}`,silent===0&&heard.length===1&&heard[0].started&&heard[0].ms<2000&&heard[0].phase==='wake');
+  acks(false);await command('Cancel all timers').catch(()=>{});
 }
 module.exports={run};
