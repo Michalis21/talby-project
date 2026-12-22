@@ -1153,12 +1153,6 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId}){
     catch(error){if(signal.aborted)throw error;return {window:null,items:[]};}};
   const first=await look(),known=first.window&&!waiting&&!ca.isGame(goal)?moves.recall(db.settings.learnedMoves,goal,first.window.app):null;
   const usable=freeCloud?.usable()===true;if(!usable&&!openCloud&&!known)return null;
-  // The person's own free AI first when connected; the open one needs no account. A game takes many turns, so it starts with the one that has no daily limit.
-  const planners=[usable&&['own',freeCloud],openCloud&&['open',openCloud]].filter(Boolean);if(ca.isGame(goal))planners.reverse();
-  let usedOpen=false;
-  const plan=async(messages,schema)=>{let failed=null;
-    for(const [name,planner] of planners){try{if(name==='open')usedOpen=true;return await planner.act(messages,schema,signal);}catch(error){if(signal.aborted||!error.code)throw error;failed??=error;}}
-    throw failed||Object.assign(new Error('The steps I remembered didn’t work here, and free AI isn’t available right now.'),{code:'unavailable'});};
   // Typed in Talby itself, no app is in front: only a request that names its app can still be done (it is opened first).
   if(!first.window&&!waiting&&!ca.namesApp(goal))return goal===text.trim()?null:{message:'I can’t see an app in front. Click into the one you mean, then say it again by voice.',evidence:{state:'unchanged',method:'uia-read'}};
   // A private window is refused at once, not after asking for a yes.
@@ -1168,6 +1162,12 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId}){
     else{await issueApproval(text,{window:first.window});cloudPause={kind:'consent',request:text,goal,at:Date.now()};return {message:ca.CONSENT,evidence:{state:'unchanged',method:'local-state'}};}
   }
   if(waiting?.kind==='words'&&wentAhead)persistField('settings',{...db.settings,cloudWords:true});
+  // The person's own free AI first when connected; the open one needs no account. A game takes many turns, so it starts with the one that has no daily limit.
+  const planners=[usable&&['own',freeCloud],openCloud&&['open',openCloud]].filter(Boolean);if(ca.isGame(goal))planners.reverse();
+  let usedOpen=false;
+  const plan=async(messages,schema)=>{let failed=null;
+    for(const [name,planner] of planners){try{if(name==='open')usedOpen=true;return await planner.act(messages,schema,signal);}catch(error){if(signal.aborted||!error.code)throw error;failed??=error;}}
+    throw failed||Object.assign(new Error('The steps I remembered didn’t work here, and free AI isn’t available right now.'),{code:'unavailable'});};
   const act=async step=>{const r=await executeLocal(step,signal);if(r?.evidence?.state==='unchanged')throw Object.assign(new Error(r.message||'That did nothing.'),{notStarted:true});return r;};
   pausableWorkflow={id:taskId,requested:false};syncHandsOff();let result;
   try{
