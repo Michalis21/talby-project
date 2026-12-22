@@ -1,4 +1,5 @@
 'use strict';
+const {plainError}=require('./core/plain-errors.cjs');
 const {clockTime}=require('./core/clock.cjs');
 const {app,BrowserWindow,ipcMain,screen,globalShortcut,Tray,Menu,nativeImage,nativeTheme,shell,dialog,safeStorage,Notification,protocol,net,session,powerMonitor,powerSaveBlocker,clipboard,desktopCapturer}=require('electron');
 // Electron 44+ clipboard calls are promises; every clipboard use goes through this async wrapper.
@@ -98,7 +99,7 @@ async function checkTopic(item){
     const failures=(previous.failures||0)+1;db.watchState={...db.watchState,[item.id]:{...previous,failures}};
     later(Math.min(6*3600000,failures*600000)); // try again in 10, 20, 30 … minutes instead of asking every tick
     try{save();}catch{}
-    if(failures===3)addMessage('assistant',`Tolby could not check the news on ${item.topic} three times in a row (${error.message}). It will keep trying.`,'schedule');
+    if(failures===3)addMessage('assistant',`Tolby could not check the news on ${item.topic} three times in a row (${plainError(error).replace(/\.$/,'')}). It will keep trying.`,'schedule');
     return;
   }
   if(!db.schedules.some(x=>x.id===item.id))return; // stopped while it was being checked
@@ -131,7 +132,7 @@ async function checkWatch(item){
     outcome=compareWatch(previous.hash?previous:null,body.toString('utf8'));
   }catch(error){
     const failures=(previous.failures||0)+1;db.watchState={...db.watchState,[item.id]:{...previous,failures,checkedAt:Date.now()}};try{save();}catch{}
-    if(failures===3)addMessage('assistant',`Talby could not check ${item.url} three times in a row (${error.message}). It will keep trying.`,'schedule');
+    if(failures===3)addMessage('assistant',`Talby could not check ${item.url} three times in a row (${plainError(error).replace(/\.$/,'')}). It will keep trying.`,'schedule');
     return;
   }
   // Phrase watch (Tolby): tells you when the page newly mentions your words, and quotes the sentence it found.
@@ -467,6 +468,7 @@ function currentChat(){return db.chats.find(c=>c.id===db.active);}
 function newChat(){const chat={id:randomUUID(),title:'New conversation',created:Date.now(),messages:[]};db.chats.unshift(chat);db.chats=db.chats.slice(0,100);db.active=chat.id;save();return chat;}
 function addMessage(role,text,kind,metadata){
   const chat=currentChat()||newChat(),previous={messages:chat.messages.slice(),sequence:chat.sequence,title:chat.title};
+  if(role==='assistant'&&kind==='error')text=plainError(text);
   const message=appendMessage(chat,{role,text,kind,taskId:activeTaskId,...metadata});
   if(role==='user'&&chat.title==='New conversation')chat.title=text.slice(0,42);
   try{save();}catch(error){Object.assign(chat,previous);throw error;}
@@ -583,6 +585,8 @@ async function command(text,{source='text',utteranceId=null,sessionToken=null,re
 // request; shortcuts, saved workflows, preferences and pending questions are not consulted.
 // Approval tickets (CAT-A331): a reviewed request is frozen with its profile, conversation and front window; “Go ahead” redeems it once.
 const approvals=require('./core/approval-ticket.cjs').createStore();let lastGoAhead=null,privateUntil=0;
+// A cloud action that stopped for a yes, for consent, or because the person took over (CAT-A501). In memory only, for a few minutes.
+let cloudPause=null,cloudLookError='';const cloudWaiting=request=>cloudPause&&cloudPause.request===request&&Date.now()-cloudPause.at<=180000?cloudPause:null;
 const frontWindow=async()=>{try{return await desktopBridge.foregroundWindow({signal:AbortSignal.timeout(1200)});}catch{return null;}};
 const issueApproval=async(request,{window}={})=>approvals.issue({request,scope:memoryScope(),conversationId:db.active,window:window===undefined?await frontWindow():window});const privateActive=()=>privateUntil>Date.now();
 async function executeCommand(text,{source='text',utteranceId=null,reviewId=null,agentPlan=null,write=null,late=false,later=false,admissionSignal}={}){
@@ -598,9 +602,13 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
     else if(got.reason!=='none')return {message:require('./core/approval-ticket.cjs').REFUSALS[got.reason]};}
   const scope=memoryScope(),conversationId=db.active;
   const control=!write&&source!=='schedule'?sessionControl(text):null;
-  let resumeRequested=!write&&(control==='resume'||/^(?:resume (?:the |my |last )?workflow|συνεχισε τη ροη εργασιας)[.!]?$/i.test(text.trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'')));
+  let cloudAgain=false;
+  if(!wentAhead&&!write&&source!=='schedule'&&cloudPause){
+    if(cloudPause.kind==='paused'&&['resume','resume-if-paused'].includes(control)&&cloudWaiting(cloudPause.request)&&cloudPause.scope===scope&&cloudPause.chat===conversationId){text=cloudPause.request;cloudAgain=true;}
+    else cloudPause=null;}
+  let resumeRequested=!cloudAgain&&!write&&(control==='resume'||/^(?:resume (?:the |my |last )?workflow|συνεχισε τη ροη εργασιας)[.!]?$/i.test(text.trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'')));
   // A bare “Continue.” resumes a paused workflow; with nothing paused it stays a media key.
-  if(!resumeRequested&&control==='resume-if-paused'&&scope&&workflowHistory){try{const last=await workflowHistory.latest(scope,conversationId);if(last?.status==='checkpoint'&&canResume(last))resumeRequested=true;}catch{}}
+  if(!cloudAgain&&!resumeRequested&&control==='resume-if-paused'&&scope&&workflowHistory){try{const last=await workflowHistory.latest(scope,conversationId);if(last?.status==='checkpoint'&&canResume(last))resumeRequested=true;}catch{}}
   const saved=resumeRequested&&scope&&workflowHistory?await workflowHistory.resume(scope,conversationId):null;
   if(resumeRequested&&!saved)throw new Error('Open a verified profile with secure workflow storage to resume.');
   let personal=null,learned=null;if(scope&&personalMemory){try{personal=await personalMemory.snapshot(scope);if(!saved&&!agentPlan&&!write)learned=await personalMemory.resolve(scope,text);}catch{}}
@@ -654,6 +662,10 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   if(intent.type==='help'&&intent.topic==='screen-read')intent=await screenHasRequest(intent);
   if(intent.type==='help'&&intent.topic==='screen-xray')intent=await screenHasRequest(intent);
   if(intent.type==='help'&&intent.topic==='screen-ask')intent=await screenAskRequest(intent);
+  if(!write&&source!=='schedule'){const ca=require('./core/cloud-actions.cjs').parseCloudActions(text);
+    if(ca){const kept=require('./core/learned-moves.cjs').cleanMoves(db.settings.learnedMoves).length;cloudPause=null;
+      if(ca.op==='forget')persistField('settings',{...db.settings,learnedMoves:[]});else persistField('settings',{...db.settings,cloudActions:ca.op==='on',...(ca.op==='off'?{cloudWords:false}:{})});
+      intent={type:'help',topic:'note-answer',message:ca.op==='on'?'Cloud actions are on. When I don’t know how to do something myself, your free AI works out the steps from the names on the screen, never a picture.'+(freeCloud?.snapshot().connected?'':' Connect free AI in Account & plan to use them.'):ca.op==='off'?'Cloud actions are off. Nothing about your screen goes to a cloud AI.':kept?`Forgot the ${kept===1?'one task':`${kept} tasks`} I had learned to do.`:'I haven’t learned any tasks yet.'};}}
   if(intent.type==='help'&&intent.topic==='early-start'){db.settings.startEarly=intent.on;save();intent={type:'help',topic:'note-answer',message:intent.on?'Okay. I’ll open sites and apps while you’re still talking. Everything else waits for your whole sentence.':'Okay, I’ll wait until you finish speaking. Say “Start while I’m talking” to change it back.'};}
   if(intent.type==='help'&&intent.topic==='spoken-ack'){db.settings.spokenAcks=intent.on;save();intent={type:'help',topic:'note-answer',message:intent.on?'Okay. I’ll say a short word now and then when something is done.':'Okay, I’ll stay quiet when I finish things. Say “Say okay when you’re done” to change it back.'};}
   if(intent.type==='help'&&intent.topic==='guide-speed'){db.settings.guideSpeed=intent.speed;save();intent={type:'help',topic:'note-answer',message:intent.speed==='slow'?'Okay, I’ll show you things slower. Say “Show me faster” to speed up.':intent.speed==='fast'?'Okay, I’ll show you things faster. Say “Show me slower” to slow down.':'Back to the normal pace.'};}
@@ -727,7 +739,8 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   const activationEpoch=voiceEpoch;
   voicePhase=voicePreview?'review':'wake';voiceNotice='';runtime.activity=intent.type;runtime.visual=null;voice?.send({type:'pause'});
   followUpMessageId=null;
-  let taskOutcome='failed',traceOutcome,stopReason;
+  // tallyAs: set when something other than the request's kind decides where it was done (cloud actions).
+  let taskOutcome='failed',traceOutcome,stopReason,tallyAs;
   // A Greek (or Greeklish) request gets its local result in Greek when the reply is a known one.
   const replyGreek=typeof text==='string'&&(/[\u0370-\u03ff]/.test(text)||!!fromGreeklish(text));
   const traced=outcome=>{traceOutcome=outcome.evidence?.state;if(replyGreek&&outcome&&typeof outcome.message==='string')outcome.message=toGreek(outcome.message);return outcome;};
@@ -751,7 +764,15 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
     model:route.model==='local-text'?localTextModel.identifier:route.model==='cloud'?(route.quality==='high'?'cloud-advanced':'cloud-text'):undefined});
   broadcast();
   try{const taskResult=await runtime.run(async signal=>{
-    if(intent.type==='blocked')throw Object.assign(new Error(intent.message),{reason:intent.reason,notStarted:true});
+    // What no local rule can do, the person's own free AI may work out step by step in the app in front (CAT-A501).
+    // Typed plans, copied or screen text, documents, Local only, Manual and private mode never come here.
+    if(!write&&!agentPlan&&source!=='schedule'&&process.platform==='win32'&&desktopBridge&&!selectedFile&&!require('./core/free-eligibility.cjs').originsOf(intent).length){
+      const last=currentChat().messages.slice(0,-1).at(-1);
+      const goal=cloudWaiting(text)?.goal||require('./core/cloud-actions.cjs').cloudGoal(text,intent,{writing:writingRequest(text),afterAnswer:last?.role==='assistant'&&['ai','ai-local'].includes(last.kind)&&Date.now()-last.time<600000});
+      const reply=goal&&await cloudAction(goal,{text,wentAhead,again:cloudAgain,signal,scope,taskId});
+      if(reply){tallyAs=reply.used||null;delete reply.used;if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}
+    }
+    if(intent.type==='blocked')throw Object.assign(new Error(intent.message+(process.platform==='win32'&&freeCloud?.snapshot().connected===false&&!['local','manual'].includes(normalizeMode(db.settings.routeMode))&&db.settings.cloudActions!==false&&require('./core/cloud-actions.cjs').cloudGoal(text,intent)?' Or connect free AI in Account & plan, and I can work out the steps in the app in front.':'')),{reason:intent.reason,notStarted:true});
     if(intent.type==='calculation'){
       if(intent.error)throw Object.assign(new Error(intent.error),{reason:'validation',notStarted:true});
       traceOutcome='answered';
@@ -830,14 +851,14 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
         const password=String(await clip.readText().catch(()=>'')||'').replace(/\s+/g,'');
         if(password.length<8||password.length>100)return complete('Copy your app password first, then say it again. '+imap.CONNECT_HELP,'answer');
         runtime.set('executing','Checking your mailbox…');
-        try{await imap.unread({address,password,limit:1});}catch(e){return complete('Your mail provider did not accept that sign-in: '+(e.message||'unknown error')+' Nothing was saved. '+imap.CONNECT_HELP,'answer');}
+        try{await imap.unread({address,password,limit:1});}catch(e){return complete('Your mail provider did not accept that sign-in: '+plainError(e)+' Nothing was saved. '+imap.CONNECT_HELP,'answer');}
         await store.write(JSON.stringify({address,password}));sources.forget('mail');try{await clip.clear();}catch{}shoreAdd('rule','Email glance connected for '+address.replace(/^(.).*(@.*)$/,'$1…$2')+' (read-only).','You connected it.');
         return complete('Connected. Talby stored your app password encrypted on this PC and cleared your clipboard. Ask “Any unread email?” any time. It only reads senders, subjects and dates.','answer');}
       let saved=null;try{saved=JSON.parse(await store.read()||'null');}catch{}
       if(!saved?.address)return complete('Email isn’t connected yet. '+imap.CONNECT_HELP,'answer');
       runtime.set('executing','Checking your inbox…');
       try{return complete(imap.describe(await imap.unread({address:saved.address,password:saved.password,limit:5})),'answer');}
-      catch(e){return complete('Talby couldn’t read your inbox: '+(e.message||'unknown error')+' Your email stayed untouched.','answer');}}
+      catch(e){return complete('Talby couldn’t read your inbox: '+plainError(e)+' Your email stayed untouched.','answer');}}
     // Tolby (V3, core/tolby.cjs): notices what you might have missed, from what Talby already keeps on this PC.
     if(intent.type==='help'&&intent.topic&&intent.topic.startsWith('tolby-')){const tolby=require('./core/tolby.cjs');const level=tolby.normalizeLevel(db.settings.tolby);
       if(intent.topic==='tolby-next'){const sig=await tolbySignals(signal,{need:['calendar'],wait:1000}),note=lateNote(sig.late);return complete(require('./core/tolby-next.cjs').nextUp({now:new Date(),events:sig.events,reminders:db.reminders,timers:db.timers,tasks:db.tasks,name:db.settings.tolbyName||'Tolby'}).text+(note?' '+note:''),'answer');}
@@ -1061,7 +1082,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
     // N5: the same request failing twice gets a different way that works, not the same error again.
     const rescueTip=taskOutcome!=='cancelled'&&e.needsInput!==true&&typeof text==='string'?secondTry.fail(text,intent):null;
     if(e.shownInterrupted!==true)addMessage('assistant',e.message+(rescueTip?'\n\n'+rescueTip:''),e.needsInput===true?'action-needed':'error');if(e.needsInput===true)showPill();broadcast();throw e;}
-  finally{if(taskOutcome==='success')lastDoneIntent=intent;if(taskOutcome==='success'&&typeof text==='string')secondTry.succeed(text);if(taskOutcome==='success'&&source!=='schedule'){recentActions.note(intent);if(sessionTrail.note(intent)){try{persistField('settings',{...db.settings,lastSession:sessionSnapshot()});}catch{}}}if(taskOutcome==='success'&&learned?.name&&learned.name!=='Pick up where I left off')noteRoutineRun(learned.name);if(taskOutcome==='success'&&source!=='schedule'){const tally=require('./core/tally.cjs'),where=tally.routeOf(intent.type,lastRouting?.provider==='openrouter'?'openrouter':lastRouting?.route);if(where)db.tally=tally.add(db.tally,where,performance.now()-entered);}if(taskOutcome==='success')stampSpeed(enteredWall,performance.now()-entered,firstWordAt===null?null:firstWordAt-entered,intent.type==='ai',intent.type==='ai'?null:['search','website','weather'].includes(intent.type)?'web':'pc');trace({stage:'finished',outcome:traceOutcome||taskOutcome,reason:stopReason,elapsedMs:performance.now()-started});latencyLog.record({kind:latencyKind(intent.type),route:intent.type==='ai'&&taskOutcome==='success'?(lastRouting?.provider==='openrouter'?'free':lastRouting?.route==='cloud'?'cloud':'local'):'none',source,ms:performance.now()-entered,firstWordMs:firstWordAt===null?null:firstWordAt-entered,outcome:taskOutcome});if(taskOutcome!=='waiting'&&scope&&personalMemory&&personal?.enabled&&!['preference','help','clarify','blocked','calculation'].includes(intent.type)){const writing=personalMemory.record(scope,{id:taskId,kind:intent.type==='ai'?'ai':'tool',outcome:intent.type==='ai'&&taskOutcome==='success'?'answered':taskOutcome,steps:intent.type==='plan'?intent.steps:[intent],shortcutId:learned?.id,durationMs:performance.now()-started,source:learned?'shortcut':source,category:taskOutcome==='failed'?(intent.type==='ai'?'inference':'tool'):taskOutcome==='cancelled'?'cancelled':null}).catch(()=>{memoryWarning='The task finished, but its learning signal could not be saved.';}).finally(()=>{memoryWrites.delete(writing);broadcast();});memoryWrites.add(writing);}activeTaskId=null;if(activationEpoch===voiceEpoch){voice?.send({type:'resume'});broadcast();}}
+  finally{if(taskOutcome==='success')lastDoneIntent=intent;if(taskOutcome==='success'&&typeof text==='string')secondTry.succeed(text);if(taskOutcome==='success'&&source!=='schedule'){recentActions.note(intent);if(sessionTrail.note(intent)){try{persistField('settings',{...db.settings,lastSession:sessionSnapshot()});}catch{}}}if(taskOutcome==='success'&&learned?.name&&learned.name!=='Pick up where I left off')noteRoutineRun(learned.name);if(taskOutcome==='success'&&source!=='schedule'){const tally=require('./core/tally.cjs'),where=tallyAs!==undefined?tallyAs:tally.routeOf(intent.type,lastRouting?.provider==='openrouter'?'openrouter':lastRouting?.route);if(where)db.tally=tally.add(db.tally,where,performance.now()-entered);}if(taskOutcome==='success')stampSpeed(enteredWall,performance.now()-entered,firstWordAt===null?null:firstWordAt-entered,intent.type==='ai',intent.type==='ai'?null:['search','website','weather'].includes(intent.type)?'web':'pc');trace({stage:'finished',outcome:traceOutcome||taskOutcome,reason:stopReason,elapsedMs:performance.now()-started});latencyLog.record({kind:latencyKind(intent.type),route:intent.type==='ai'&&taskOutcome==='success'?(lastRouting?.provider==='openrouter'?'free':lastRouting?.route==='cloud'?'cloud':'local'):'none',source,ms:performance.now()-entered,firstWordMs:firstWordAt===null?null:firstWordAt-entered,outcome:taskOutcome});if(taskOutcome!=='waiting'&&scope&&personalMemory&&personal?.enabled&&!['preference','help','clarify','blocked','calculation'].includes(intent.type)){const writing=personalMemory.record(scope,{id:taskId,kind:intent.type==='ai'?'ai':'tool',outcome:intent.type==='ai'&&taskOutcome==='success'?'answered':taskOutcome,steps:intent.type==='plan'?intent.steps:[intent],shortcutId:learned?.id,durationMs:performance.now()-started,source:learned?'shortcut':source,category:taskOutcome==='failed'?(intent.type==='ai'?'inference':'tool'):taskOutcome==='cancelled'?'cancelled':null}).catch(()=>{memoryWarning='The task finished, but its learning signal could not be saved.';}).finally(()=>{memoryWrites.delete(writing);broadcast();});memoryWrites.add(writing);}activeTaskId=null;if(activationEpoch===voiceEpoch){voice?.send({type:'resume'});broadcast();}}
 }
 // The on-device engine for answers and plans. Ollama is used only when the person chose it
 // and it is running with the chosen model; otherwise the built-in engine answers. Both run on this PC.
@@ -1126,6 +1147,60 @@ async function prepareLocal(intent,signal){
       resource.target={label:'Google Chrome',resourceId:'chrome',url,mode:'launch'};
     }
     return resource;
+}
+// Cloud actions (CAT-A501): the loop, its checks and its words live in core/cloud-actions.cjs. Here it gets eyes, hands and the free AI.
+// Returns null when this can't or may not run, so the request goes on the usual way.
+async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId}){
+  const ca=require('./core/cloud-actions.cjs'),moves=require('./core/learned-moves.cjs'),{personalReason}=require('./core/free-eligibility.cjs');
+  const waiting=cloudWaiting(text);cloudPause=null;lastGoAhead=null;
+  if(privateActive()||['local','manual'].includes(normalizeMode(db.settings.routeMode))||db.settings.cloudActions===false)return null;
+  // Personal words such as “my calendar” are part of an order; passwords, numbers, addresses and paths never leave.
+  if(['secret','account-number','number-sequence','email-address','file-path'].includes(personalReason(goal)))return null;
+  // On a busy PC one reading can fail while another window is just coming or going, so it is tried again before giving up.
+  const again3=async read=>{for(let i=0;;i++){try{return await read();}catch(error){if(signal.aborted||i===2||error.code==='talby')throw error;cloudLookError=String(error.code||error.message).slice(0,80);await new Promise(r=>setTimeout(r,200*(i+1)));}}};
+  const look=async()=>{try{const {window,items}=await again3(()=>desktopBridge.listFront({talbyPid:process.pid,signal}));return {window,items:items.filter(i=>i.name.trim())};}
+    catch(error){if(signal.aborted)throw error;return {window:null,items:[]};}};
+  const first=await look(),known=first.window&&!waiting&&!ca.isGame(goal)?moves.recall(db.settings.learnedMoves,goal,first.window.app):null;
+  const usable=freeCloud?.usable()===true;if(!usable&&!known)return null;
+  // Typed in Talby itself, no app is in front: only a request that names its app can still be done (it is opened first).
+  if(!first.window&&!waiting&&!ca.namesApp(goal))return goal===text.trim()?null:{message:'I can’t see an app in front. Click into the one you mean, then say it again by voice.',evidence:{state:'unchanged',method:'uia-read'}};
+  // A private window is refused at once, not after asking for a yes.
+  {const no=ca.refusal(first.window);if(no)return {message:no,evidence:{state:'unchanged',method:'local-state'}};}
+  if(db.settings.cloudActions!==true&&!known){
+    if(waiting?.kind==='consent'&&wentAhead)persistField('settings',{...db.settings,cloudActions:true});
+    else{await issueApproval(text,{window:first.window});cloudPause={kind:'consent',request:text,goal,at:Date.now()};return {message:ca.CONSENT,evidence:{state:'unchanged',method:'local-state'}};}
+  }
+  if(waiting?.kind==='words'&&wentAhead)persistField('settings',{...db.settings,cloudWords:true});
+  const act=async step=>{const r=await executeLocal(step,signal);if(r?.evidence?.state==='unchanged')throw Object.assign(new Error(r.message||'That did nothing.'),{notStarted:true});return r;};
+  pausableWorkflow={id:taskId,requested:false};syncHandsOff();let result;
+  try{
+    result=await ca.runCloudAction({goal,look,signal,known,resume:waiting&&waiting.kind!=='consent'?waiting.run:null,approved:wentAhead&&waiting?.kind==='step',
+      paused:()=>pausableWorkflow?.requested===true,say:words=>runtime.set(/^Working out/.test(words)?'thinking':'executing',words),
+      game:ca.isGame(goal),left:()=>freeCloud?.snapshot().remaining??0,maySee:db.settings.cloudWords===true,see:async window=>{
+        const {windowsOcr}=require('./core/screen-text.cjs');let shot=null;
+        try{shot=await captureWindowFile(window);const {results:[one]=[]}=await windowsOcr([shot.file],{signal,words:true});return one?.ok?require('./core/screen-words.cjs').screenWords(one,window):{items:[],text:''};}
+        catch(error){if(signal.aborted)throw error;return {items:[],text:''};}finally{await shot?.cleanup();}},
+      words:async window=>{try{return (await again3(()=>desktopBridge.contextFront(window.handle,{signal}))).texts.join(' ');}catch(error){if(signal.aborted)throw error;return '';}},
+      click:async(item,handle)=>{
+        const action={type:'click',name:item.name.trim().slice(0,80)},view={label:item.name.slice(0,80)};
+        const receipt=extensionPolicy?await extensionPolicy.authorize(action,{scope,taskId,signal,target:view}):null;
+        signal.throwIfAborted();if(receipt)extensionPolicy.assertDispatchAllowed(action,{scope,taskId,receipt});
+        if(item.point)await desktopBridge.clickPoint({...item.point,handle},{talbyPid:process.pid,signal});else await desktopBridge.clickRef(item.ref,handle,{signal});},
+      keys:step=>act(step.do==='type'?{type:'keys',text:step.text,repeat:1}:step.do==='key'?{type:'keys',combo:step.combo,repeat:1}:{type:'keys',scroll:step.direction,repeat:3}),
+      open:async name=>{const target=interpretRequest('open '+name,{messages:[]});if(!['app','website','start-app','address'].includes(target.type))return false;
+        try{await act(target);return true;}catch(error){if(signal.aborted||/blocked in Extensions/.test(error.message))throw error;return false;}},
+      ask:(messages,schema)=>{if(!usable)throw Object.assign(new Error('The steps I remembered didn’t work here, and free AI isn’t available right now.'),{code:'unavailable'});return freeCloud.act(messages,schema,signal);}});
+  }finally{if(pausableWorkflow?.id===taskId){pausableWorkflow=null;syncHandsOff();}}
+  if(result.state==='words'){await issueApproval(text,{window:result.window});cloudPause={kind:'words',request:text,goal,run:result.run,at:Date.now()};return {message:require('./core/screen-words.cjs')[ca.isGame(goal)?'GAME_CONSENT':'CONSENT'],evidence:{state:result.steps?'handoff':'unchanged',method:result.steps?'uia-invoke':'uia-read'}};}
+  if(result.state==='approval'){await issueApproval(text,{window:result.window});cloudPause={kind:'step',request:text,goal,run:result.run,at:Date.now()};}
+  else if(result.state==='paused'){voiceNotice='';cloudPause={kind:'paused',request:text,goal,run:result.run,at:Date.now(),scope,chat:db.active};}
+  else{
+    const before=db.settings.learnedMoves||[],after=result.state==='done'?moves.learn(before,{goal,result}):known&&!result.learned?moves.forget(before,goal,first.window.app):before;
+    if(JSON.stringify(after)!==JSON.stringify(before))persistField('settings',{...db.settings,learnedMoves:after});
+  }
+  const state=result.state==='done'?'verified':result.steps?'handoff':'unchanged';
+  // For the free count: cloud AI was asked, or Talby did remembered steps by itself.
+  return {used:result.requests?'cloud':result.steps?'pc':null,message:ca.report(result,{remaining:freeCloud?.snapshot().remaining}),evidence:{state,method:state==='verified'?'uia-read-back':state==='handoff'?'uia-invoke':'uia-read'}};
 }
 async function executeLocal(intent,signal,beforeDispatch,prepared,index=0){
     const scope=memoryScope(),taskId=activeTaskId;
@@ -1243,7 +1318,7 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
         if(!entry)break;
         if(entry.undoable===false){done.push(`Stopped at “${entry.label}”: Talby can’t undo that itself. ${entry.hint}`);break;}
         undoJournal.take();
-        try{await entry.run(signal);done.push(`Undone: ${entry.label}`);}catch(e){done.push(`Couldn’t undo “${entry.label}”: ${e.message}`);break;}
+        try{await entry.run(signal);done.push(`Undone: ${entry.label}`);}catch(e){done.push(`Couldn’t undo “${entry.label}”: ${plainError(e)}`);break;}
       }
       if(!done.length)return {message:'There’s nothing for Talby to undo from the last 30 minutes.',kind:'undo',evidence:{state:'unchanged',method:'local-state'}};
       const undone=done.filter(t=>t.startsWith('Undone')).length;
@@ -1973,14 +2048,14 @@ async function saveNewFile(dir,name,data){
 // allows new files (or the folder named), otherwise Documents\Talby documents. Never replaces
 // a file. Returns a line for the answer.
 async function saveDeliverable(deliver,answer,signal){
-  let built;try{built=buildDeliverable(deliver,answer);if(built.html)built.data=await htmlToPdf(built.html,signal);}catch(error){return `No file was saved: ${error.message}`;}
+  let built;try{built=buildDeliverable(deliver,answer);if(built.html)built.data=await htmlToPdf(built.html,signal);}catch(error){return `No file was saved: ${plainError(error)}`;}
   const base=safeFileName(built.title)+built.ext;let target,label,folderSave=false;
   const scope=memoryScope();
-  if(scope&&folderAccess){try{const folder=await fileOps().folderFor(scope,deliver.folder,'create');const name=await fileOps().saveNew(scope,folder.root,base,built.data);target=path.join(folder.root,name);label=`${folder.label}/${name}`;folderSave=true;}catch(error){if(deliver.folder)return `No file was saved: ${error.message}`;}}
+  if(scope&&folderAccess){try{const folder=await fileOps().folderFor(scope,deliver.folder,'create');const name=await fileOps().saveNew(scope,folder.root,base,built.data);target=path.join(folder.root,name);label=`${folder.label}/${name}`;folderSave=true;}catch(error){if(deliver.folder)return `No file was saved: ${plainError(error)}`;}}
   // No folder allows new files: save straight to Documents\Talby documents as a new file, with no Save window to answer.
   if(!folderSave){
     try{const saved=await saveNewFile(deliverablesDir(),base,built.data);target=saved.path;label=smokeMode?saved.name:`Documents › Talby documents › ${saved.name}`;}
-    catch(error){return `No file was saved: ${error.message}`;}
+    catch(error){return `No file was saved: ${plainError(error)}`;}
   }
   signal?.throwIfAborted();
   // Read the file back and open it the way Talby reads documents, to be sure it is valid.
@@ -2181,7 +2256,7 @@ async function screenWatchRequest(intent){
     if(!w.start(intent.phrase,label,then))return say('Tell me what to watch for, for example “Tell me when this window says Download complete”.');
     if(!smokeMode){try{spawnNote(`Watching ${label} for “${intent.phrase}”`,'blue',4500);}catch{}}
     return say(`Watching ${label} for “${intent.phrase}”. I read that one window on this PC every few seconds (the picture is deleted each time) and tell you the moment it appears${then?`, then run “${then}”`:''}. I stop after 30 minutes. Say “Stop watching” to end it.${thenNote}`);
-  }catch(error){return say('I could not start watching: '+String(error.message||error).slice(0,120));}
+  }catch(error){return say('I could not start watching: '+plainError(error));}
 }
 // Is it on my screen (CAT-A287): a yes-or-no look at the window in front, counted on this PC with no AI.
 async function screenHasRequest(intent){
@@ -2208,7 +2283,7 @@ async function screenHasRequest(intent){
     }
     if(intent.topic==='screen-math'){const sm=require('./core/screen-math.cjs');return say(sm.answer(intent.op,sm.numbersIn(text),window.app));}
     return say(sh.answer(sh.look(intent,text),window.app));
-  }catch(error){return say('I could not look at that window: '+String(error.message||error).slice(0,120));}
+  }catch(error){return say('I could not look at that window: '+plainError(error));}
   finally{try{await shot?.cleanup();}catch{}}
 }
 // Copy it off the screen (CAT-A286): the same private read as Ask the screen, but the answer is picked out on this PC and put on the clipboard.
@@ -2230,7 +2305,7 @@ async function screenCopyRequest(intent){
     const result=sc.extract(intent.kind,text,{all:!!intent.all,nth:Number(intent.nth)||0});
     if(result){await clip.writeText(result.value);if(await clip.readText()!==result.value)return say('The text could not be copied. Try again.');}
     return say(sc.describe(intent.kind,result,window.app));
-  }catch(error){return say('I could not look at that window: '+String(error.message||error).slice(0,120));}
+  }catch(error){return say('I could not look at that window: '+plainError(error));}
   finally{try{await shot?.cleanup();}catch{}}
 }
 async function screenAskRequest(intent){
@@ -2249,7 +2324,7 @@ async function screenAskRequest(intent){
     const text=one.text||(one.lines||[]).map(l=>l.text||(l.words||[]).map(w=>w.text).join(' ')).join('\n');
     if(!text.trim())return say('I could not find any readable words in that window, so there is nothing to answer from.');
     return {type:'ai',text:screenPrompt({question:intent.question,app:window.app,title:window.title,text}),fromScreen:{app:window.app,words:wordCount(text)}};
-  }catch(error){return say('I could not look at that window: '+String(error.message||error).slice(0,120));}
+  }catch(error){return say('I could not look at that window: '+plainError(error));}
   finally{try{await shot?.cleanup();}catch{}}
 }
 async function pointRequest(intent){
@@ -2744,7 +2819,7 @@ function secureWindow(win){win.webContents.setWindowOpenHandler(()=>({action:'de
 function handle(name,fn){ipcMain.handle(`talby:${name}`,async(event,arg)=>{
   const known=[main,pill].some(w=>w&&!w.isDestroyed()&&w.webContents===event.sender);
   if(!known||event.senderFrame!==event.sender.mainFrame||!event.senderFrame.url.startsWith('talby://app/'))return {ok:false,error:'Untrusted request.'};
-  try{return {ok:true,data:await fn(arg,event)};}catch(e){return {ok:false,error:e.message,...(e.commandAdmitted?{commandAdmitted:true}:{})};}
+  try{return {ok:true,data:await fn(arg,event)};}catch(e){return {ok:false,error:plainError(e),...(e.commandAdmitted?{commandAdmitted:true}:{})};}
 });}
 async function showMain(){
   if(closing||!main||main.isDestroyed()||main.isFocused())return;
@@ -2777,7 +2852,7 @@ app.whenReady().then(async()=>{
   if(saved){
     db.chats=saved.chats.filter(c=>c&&typeof c.id==='string'&&typeof c.title==='string'&&Array.isArray(c.messages)).slice(0,100).map(c=>({...c,pendingClarification:restoreQuestion(c.pendingClarification,c.id),pausedClarification:restoreQuestion(c.pausedClarification,c.id),messages:c.messages.filter(m=>m&&['user','assistant'].includes(m.role)&&typeof m.text==='string'&&Number.isFinite(m.time)).slice(-300).map(m=>({...m,status:m.status==='streaming'?'interrupted':m.status||'completed'}))}));
     db.tally=require('./core/tally.cjs').clean(saved.tally);db.active=typeof saved.active==='string'?saved.active:null;db.timers=saved.timers.filter(t=>t&&typeof t.id==='string'&&Number.isFinite(t.due)&&Number.isFinite(t.seconds)&&t.seconds>0&&t.seconds<=608400&&typeof t.fired==='boolean'&&(!t.paused||(t.paused===true&&Number.isFinite(t.remainingMs)&&t.remainingMs>=0&&t.remainingMs<=86400000))).slice(-100);db.files=Array.isArray(saved.files)?saved.files.filter(f=>f&&typeof f.name==='string'&&Number.isFinite(f.size)).slice(-100):[];db.tasks=cleanTasks(saved.tasks);db.reminders=cleanReminders(saved.reminders);db.snippets=cleanSnippets(saved.snippets);db.schedules=cleanSchedules(saved.schedules);db.watchState=cleanWatchState(saved.watchState,db.schedules);db.weatherPlace=validPlace(saved.weatherPlace)?saved.weatherPlace:null;
-    const old=saved.settings||{};db.settings={...defaults,interfaceLanguage:'en',myVoice:myVoice.cleanMyVoice(old.myVoice),tolby:require('./core/tolby.cjs').normalizeLevel(old.tolby),tolbyDismissed:Array.isArray(old.tolbyDismissed)?old.tolbyDismissed.filter(v=>typeof v==='string'&&v.length<=200).slice(-100):[],routineRuns:cleanRoutineRuns(old.routineRuns),nudgeStats:require('./core/nudge-policy.cjs').cleanStats(old.nudgeStats),shoreLog:require('./core/shore-log.cjs').clean(old.shoreLog),tolbyMuted:Array.isArray(old.tolbyMuted)?old.tolbyMuted.filter(k=>typeof k==='string'&&k in require('./core/nudge-policy.cjs').KINDS).slice(0,12):[],tolbyCloud:old.tolbyCloud===true,tolbyHabits:require('./core/habits.cjs').clean(old.tolbyHabits,Date.now()),tolbyHabitsOff:old.tolbyHabitsOff===true,tolbyIntroSeen:old.tolbyIntroSeen===true,tolbyArriveDay:typeof old.tolbyArriveDay==='string'&&/^\d{4}-\d\d-\d\d$/.test(old.tolbyArriveDay)?old.tolbyArriveDay:'',tolbyArriveOff:old.tolbyArriveOff===true,tolbyBriefSkip:Array.isArray(old.tolbyBriefSkip)?old.tolbyBriefSkip.filter(k=>typeof k==='string'&&k in require('./core/tolby-agent.cjs').BRIEF_PARTS).slice(0,6):[],tolbyQuietUntil:Number.isFinite(old.tolbyQuietUntil)&&old.tolbyQuietUntil>Date.now()&&old.tolbyQuietUntil-Date.now()<=48*3600*1000?old.tolbyQuietUntil:0,lastSession:cleanSession(old.lastSession),guideSpeed:['slow','fast'].includes(old.guideSpeed)?old.guideSpeed:'normal',startEarly:old.startEarly!==false,tolbyName:typeof old.tolbyName==='string'&&/^[\p{L}][\p{L}' -]{1,19}$/u.test(old.tolbyName)?old.tolbyName:'',tolbyTone:['sand','sky','moss','rose','violet'].includes(old.tolbyTone)?old.tolbyTone:'',tolbyLastBrief:Number.isFinite(old.tolbyLastBrief)&&old.tolbyLastBrief>0?old.tolbyLastBrief:0,speechLanguages:Array.isArray(old.speechLanguages)&&old.speechLanguages.length&&old.speechLanguages.length<=8&&old.speechLanguages.every(v=>typeof v==='string'&&/^[a-z]{2,3}$/.test(v))?old.speechLanguages:['en'],followUpEnabled:old.followUpEnabled!==false,followUpSeconds:Number.isInteger(old.followUpSeconds)&&old.followUpSeconds>=3&&old.followUpSeconds<=15?old.followUpSeconds:3,clarificationSeconds:Number.isInteger(old.clarificationSeconds)&&old.clarificationSeconds>=10&&old.clarificationSeconds<=60?old.clarificationSeconds:30,language:['auto','el','en'].includes(old.language)?old.language:'auto',voiceEnabled:old.voiceEnabled===true,wakeSensitivity:['low','balanced','high'].includes(old.wakeSensitivity)?old.wakeSensitivity:'balanced',microphone:typeof old.microphone==='string'&&/^\d{0,4}$/.test(old.microphone)?old.microphone:'',enhancedSpeech:old.enhancedSpeech===true,routeMode:normalizeMode(old.routeMode),manualRoute:normalizeManualRoute(old.manualRoute),localEngine:['built-in','ollama'].includes(old.localEngine)?old.localEngine:'auto',ollamaModel:typeof old.ollamaModel==='string'&&old.ollamaModel.length<=200?old.ollamaModel:null,wakeWordEnabled:typeof old.wakeWordEnabled==='boolean'?old.wakeWordEnabled:old.voiceEnabled===true,dictationEnabled:old.dictationEnabled!==false,dictationContext:old.dictationContext!==false,meetingConsentAt:Number.isFinite(old.meetingConsentAt)?old.meetingConsentAt:null,dictationDictionary:normalizeDictionary(old.dictationDictionary),writingStyle:old.writingStyle&&typeof old.writingStyle.text==='string'&&normalizeStyle(old.writingStyle.text)?{text:normalizeStyle(old.writingStyle.text),words:Number.isInteger(old.writingStyle.words)?old.writingStyle.words:0,at:Number.isFinite(old.writingStyle.at)?old.writingStyle.at:0}:null,speechRate:Number.isFinite(old.speechRate)&&old.speechRate>=0.5&&old.speechRate<=2?old.speechRate:1,speechVoice:typeof old.speechVoice==='string'&&old.speechVoice.length<=120?old.speechVoice:'',readAloud:old.readAloud===true,spokenAcks:old.spokenAcks!==false,lastSeenVersion:typeof old.lastSeenVersion==='string'&&old.lastSeenVersion.length<=60?old.lastSeenVersion:null,spokenBookmarks:require('./core/spoken-bookmarks.cjs').cleanBookmarks(old.spokenBookmarks),forgottenNotices:Array.isArray(old.forgottenNotices)?old.forgottenNotices.filter(k=>typeof k==='string'&&/^(?:say|routine):[^\n]{1,80}$|^short$/.test(k)).slice(-100):[]};
+    const old=saved.settings||{};db.settings={...defaults,interfaceLanguage:'en',myVoice:myVoice.cleanMyVoice(old.myVoice),tolby:require('./core/tolby.cjs').normalizeLevel(old.tolby),tolbyDismissed:Array.isArray(old.tolbyDismissed)?old.tolbyDismissed.filter(v=>typeof v==='string'&&v.length<=200).slice(-100):[],routineRuns:cleanRoutineRuns(old.routineRuns),nudgeStats:require('./core/nudge-policy.cjs').cleanStats(old.nudgeStats),shoreLog:require('./core/shore-log.cjs').clean(old.shoreLog),tolbyMuted:Array.isArray(old.tolbyMuted)?old.tolbyMuted.filter(k=>typeof k==='string'&&k in require('./core/nudge-policy.cjs').KINDS).slice(0,12):[],tolbyCloud:old.tolbyCloud===true,tolbyHabits:require('./core/habits.cjs').clean(old.tolbyHabits,Date.now()),tolbyHabitsOff:old.tolbyHabitsOff===true,tolbyIntroSeen:old.tolbyIntroSeen===true,tolbyArriveDay:typeof old.tolbyArriveDay==='string'&&/^\d{4}-\d\d-\d\d$/.test(old.tolbyArriveDay)?old.tolbyArriveDay:'',tolbyArriveOff:old.tolbyArriveOff===true,tolbyBriefSkip:Array.isArray(old.tolbyBriefSkip)?old.tolbyBriefSkip.filter(k=>typeof k==='string'&&k in require('./core/tolby-agent.cjs').BRIEF_PARTS).slice(0,6):[],tolbyQuietUntil:Number.isFinite(old.tolbyQuietUntil)&&old.tolbyQuietUntil>Date.now()&&old.tolbyQuietUntil-Date.now()<=48*3600*1000?old.tolbyQuietUntil:0,lastSession:cleanSession(old.lastSession),guideSpeed:['slow','fast'].includes(old.guideSpeed)?old.guideSpeed:'normal',startEarly:old.startEarly!==false,...(typeof old.cloudActions==='boolean'?{cloudActions:old.cloudActions}:{}),cloudWords:old.cloudWords===true,learnedMoves:require('./core/learned-moves.cjs').cleanMoves(old.learnedMoves),tolbyName:typeof old.tolbyName==='string'&&/^[\p{L}][\p{L}' -]{1,19}$/u.test(old.tolbyName)?old.tolbyName:'',tolbyTone:['sand','sky','moss','rose','violet'].includes(old.tolbyTone)?old.tolbyTone:'',tolbyLastBrief:Number.isFinite(old.tolbyLastBrief)&&old.tolbyLastBrief>0?old.tolbyLastBrief:0,speechLanguages:Array.isArray(old.speechLanguages)&&old.speechLanguages.length&&old.speechLanguages.length<=8&&old.speechLanguages.every(v=>typeof v==='string'&&/^[a-z]{2,3}$/.test(v))?old.speechLanguages:['en'],followUpEnabled:old.followUpEnabled!==false,followUpSeconds:Number.isInteger(old.followUpSeconds)&&old.followUpSeconds>=3&&old.followUpSeconds<=15?old.followUpSeconds:3,clarificationSeconds:Number.isInteger(old.clarificationSeconds)&&old.clarificationSeconds>=10&&old.clarificationSeconds<=60?old.clarificationSeconds:30,language:['auto','el','en'].includes(old.language)?old.language:'auto',voiceEnabled:old.voiceEnabled===true,wakeSensitivity:['low','balanced','high'].includes(old.wakeSensitivity)?old.wakeSensitivity:'balanced',microphone:typeof old.microphone==='string'&&/^\d{0,4}$/.test(old.microphone)?old.microphone:'',enhancedSpeech:old.enhancedSpeech===true,routeMode:normalizeMode(old.routeMode),manualRoute:normalizeManualRoute(old.manualRoute),localEngine:['built-in','ollama'].includes(old.localEngine)?old.localEngine:'auto',ollamaModel:typeof old.ollamaModel==='string'&&old.ollamaModel.length<=200?old.ollamaModel:null,wakeWordEnabled:typeof old.wakeWordEnabled==='boolean'?old.wakeWordEnabled:old.voiceEnabled===true,dictationEnabled:old.dictationEnabled!==false,dictationContext:old.dictationContext!==false,meetingConsentAt:Number.isFinite(old.meetingConsentAt)?old.meetingConsentAt:null,dictationDictionary:normalizeDictionary(old.dictationDictionary),writingStyle:old.writingStyle&&typeof old.writingStyle.text==='string'&&normalizeStyle(old.writingStyle.text)?{text:normalizeStyle(old.writingStyle.text),words:Number.isInteger(old.writingStyle.words)?old.writingStyle.words:0,at:Number.isFinite(old.writingStyle.at)?old.writingStyle.at:0}:null,speechRate:Number.isFinite(old.speechRate)&&old.speechRate>=0.5&&old.speechRate<=2?old.speechRate:1,speechVoice:typeof old.speechVoice==='string'&&old.speechVoice.length<=120?old.speechVoice:'',readAloud:old.readAloud===true,spokenAcks:old.spokenAcks!==false,lastSeenVersion:typeof old.lastSeenVersion==='string'&&old.lastSeenVersion.length<=60?old.lastSeenVersion:null,spokenBookmarks:require('./core/spoken-bookmarks.cjs').cleanBookmarks(old.spokenBookmarks),forgottenNotices:Array.isArray(old.forgottenNotices)?old.forgottenNotices.filter(k=>typeof k==='string'&&/^(?:say|routine):[^\n]{1,80}$|^short$/.test(k)).slice(-100):[]};
     Object.assign(db.settings,normalizePresentation(old));
     db.settings.preferredPlayer=['spotify','youtube'].includes(old.preferredPlayer)?old.preferredPlayer:null;
     // What's new (P1): one plain message after an update; a fresh install says nothing.
@@ -3653,6 +3728,16 @@ app.whenReady().then(async()=>{
                 assert('“Scroll until you see …” stops at the words and marks them, or says it reached the end (CAT-A328) · '+ms+' ms · '+found.slice(0,80)+' · marked “'+marked+'” · '+ms2+' ms · '+missing.slice(0,90)+' · asked the app: '+(seekQuick||'found')+' · looks: '+looks,/^Here’s “Pricing starts here”/i.test(found)&&/pricing/i.test(marked)&&/to the end and didn’t see/.test(missing));
                 try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}fs.rmSync(page,{force:true});}
               await command('Open Notepad');await new Promise(r=>setTimeout(r,2000));}
+            // Cloud actions (CAT-A501, CAT-A502) in a window of their own; Notepad is brought back for the checks after it.
+            {const file=selectedFile,mode=db.settings.routeMode;selectedFile=null;db.settings.routeMode='auto';
+              try{await require('./dev/cloud-actions-smoke.cjs').run({assert,report,db,command,last:()=>currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'',front:()=>desktopBridge.foregroundWindow({}),
+                swapFree:fake=>{const real=freeCloud;freeCloud=Object.assign(Object.create(real),{usable:()=>true,snapshot:()=>({...real.snapshot(),state:'ready',connected:true,usable:true,remaining:48,limit:50})},fake);return ()=>{freeCloud=real;};},
+                lookError:()=>cloudLookError,clearSettings:()=>{delete db.settings.cloudActions;db.settings.cloudWords=false;db.settings.learnedMoves=[];save();}});}
+              catch(error){assert('Cloud actions in a real window (CAT-A501) · '+error.message,false);}
+              finally{selectedFile=file;db.settings.routeMode=mode;}
+              // A closed window leaves nothing in front, and Windows then only brings a fresh app forward.
+              try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}
+              await command('Open Notepad').catch(()=>{});await new Promise(r=>setTimeout(r,2000));}
             // Confirm before send / delete (CAT-A279): “Click Send” is held until “Go ahead”.
             {await command('Click Send');const held=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
               assert('“Click Send” is held and asks for “Go ahead” instead of clicking (CAT-A279) · '+held.slice(0,70),/can’t be taken back/.test(held)&&/Go ahead/.test(held));approvals.clear();

@@ -195,3 +195,27 @@ test('times and date ranges in a day plan do not count as a phone number, but re
   for(const t of ['9.00 - 10.30 Talby design, 10.30 - 12.00 email','The trip runs 2026-12-02 to 2026-12-05','From 1990 to 2000 sales doubled'])assert.equal(personalReason(t),null,t);
   for(const t of ['Call me on +30 694 123 4567','My card is 4111 1111 1111 1111','Ring 020 7946 0958 tomorrow'])assert.equal(personalReason(t),'number-sequence',t);
 });
+
+// Cloud actions (CAT-A501): one planning request, only on hosts that keep nothing.
+const planner=(id,extra={})=>model(id,{supported_parameters:['structured_outputs','reasoning'],...extra});
+const plan=()=>Response.json({choices:[{message:{content:'{"steps":[]}'}}]});
+const actRoutes=chat=>({'/models?max_price=0':()=>Response.json({data:[model('a/no-shape:free',{benchmarks:{artificial_analysis:{intelligence_index:50}}}),planner('b/strong:free',{reasoning:{mandatory:true},benchmarks:{artificial_analysis:{intelligence_index:40}}}),planner('c/small:free')]}),'/chat/completions':chat});
+test('a planning request demands zero retention, a fixed shape and the strongest planner, and is counted',async()=>{
+  const h=await ready(actRoutes(plan)),before=h.free.usage.used;
+  assert.equal(await h.free.act([{role:'user',content:'x'}],{type:'object'}),'{"steps":[]}');
+  const body=JSON.parse(h.calls.find(c=>c.url.endsWith('/chat/completions')).init.body);
+  assert.deepEqual(body.models,['b/strong:free','c/small:free']);assert.equal(body.provider.zdr,true);assert.equal(body.provider.data_collection,'deny');
+  assert.equal(body.provider.require_parameters,true);assert.equal(body.response_format.type,'json_schema');assert.equal(body.reasoning.effort,'low');
+  assert.equal(h.free.usage.used,before+1);assert.equal(h.free.active,false);
+});
+test('when the best planners have no such host, the list of hosts that keep nothing is read once and used',async()=>{
+  const sent=[],h=await ready({...actRoutes(init=>{const b=JSON.parse(init.body);sent.push(b.models);return b.models.includes('b/strong:free')?new Response('{}',{status:404}):plan();}),'/endpoints/zdr':()=>Response.json({data:[{model_id:'c/small:free'}]})});
+  await h.free.act([],{});assert.deepEqual(sent,[['b/strong:free','c/small:free'],['c/small:free']]);
+  await h.free.act([],{});assert.equal(h.calls.filter(c=>c.url.endsWith('/endpoints/zdr')).length,1);
+});
+test('a planning request never falls back to a host that may keep the names',async()=>{
+  const h=await ready(actRoutes(()=>new Response('{}',{status:404})));
+  await assert.rejects(h.free.act([],{}),e=>e.code==='unavailable');assert.equal(h.free.active,false);
+  const none=await ready({'/chat/completions':plan});await assert.rejects(none.free.act([],{}),e=>e.code==='unavailable');
+  assert.equal(none.calls.filter(c=>c.url.endsWith('/chat/completions')).length,0);
+});
