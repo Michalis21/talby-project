@@ -2220,7 +2220,7 @@ async function pointWordsRequest(intent){
     if(p.x<b.x||p.y<b.y||p.x>=b.x+b.width||p.y>=b.y+b.height)return say('The mouse isn’t over the window in front. Point at the words, then ask again.');
     const {blocked}=require('./core/screen-memory.cjs'),pw=require('./core/point-words.cjs'),{windowsOcr}=require('./core/screen-text.cjs');
     if(blocked({app:window.app,title:window.title}))return say('That window looks private (a password manager, bank or private window), so I did not look at it. Nothing was captured.');
-    const things=['call','mail','mail-text','open','map','route','copy-thing','say','offer'].includes(intent.op)?require('./core/point-things.cjs'):null;
+    const things=['call','text','whatsapp','mail','mail-text','open','map','route','copy-thing','say','offer'].includes(intent.op)?require('./core/point-things.cjs'):null;
     const mark=(name,bounds)=>showNumbers(window,[{name:name.slice(0,60),kind:'Text',bounds}],{highlight:true}).then(()=>{const mark=numberOverlay;setTimeout(()=>{if(mark&&numberOverlay===mark)hideNumbers();},2500).unref?.();}).catch(()=>{});
     const act=async found=>{
       const a=things.actionFor(intent,found);

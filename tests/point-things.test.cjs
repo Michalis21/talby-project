@@ -5,7 +5,7 @@ const op=t=>interpretRequest(t,{messages:[]}).op;
 const text='Call +30 210 123 4567 or 0800-555-111, write to anna.k@example.co.uk, see www.example.com/menu. Lunch is €12.50 on 2026-12-22.';
 const at=w=>text.indexOf(w)+2;
 test('pointing words choose what to do (CAT-A609)',()=>{
-  for(const [t,want] of [['Call this number.','call'],['Email this address','mail'],['Email this paragraph','mail-text'],['Send that sentence by email','mail-text'],['Open this link','open'],['Go to this website','open'],['Show me this address on the map','map'],['Where is this place?','map'],['Directions to this address','route'],['Copy this phone number','copy-thing'],['How do you pronounce this word?','say']])assert.equal(op(t),want,t);
+  for(const [t,want] of [['Call this number.','call'],['Text this number','text'],['WhatsApp this number','whatsapp'],['Message this number on WhatsApp','whatsapp'],['Email this address','mail'],['Email this paragraph','mail-text'],['Send that sentence by email','mail-text'],['Open this link','open'],['Go to this website','open'],['Show me this address on the map','map'],['Where is this place?','map'],['Directions to this address','route'],['Copy this phone number','copy-thing'],['How do you pronounce this word?','say']])assert.equal(op(t),want,t);
   // Said about somebody or something else, these stay what they were.
   for(const t of ['Call Anna','Email Anna that I’m late','Open YouTube','Copy this link','Directions to the airport','Copy this','Call this meeting off'])assert.notEqual(interpretRequest(t,{messages:[]}).topic,'point-words',t);
 });
@@ -23,6 +23,9 @@ test('your own app opens with it filled in, and says so when it was read from a 
   const call=actionFor({op:'call'},{text,at:at('+30'),exact:true});
   assert.equal(call.open.url,'tel:+302101234567');assert.match(call.message,/Start the call there\.$/);assert.match(call.fallback,/copied \+30 210 123 4567/);
   assert.match(actionFor({op:'call'},{text,at:at('+30')}).message,/check it first/);
+  assert.equal(actionFor({op:'text'},{text,at:at('0800'),exact:true}).open.url,'sms:0800555111');
+  assert.equal(actionFor({op:'whatsapp'},{text,at:at('+30'),exact:true}).open.url,'https://wa.me/302101234567');
+  assert.ok(!actionFor({op:'whatsapp'},{text,at:at('0800'),exact:true}).open,'no country code: never guessed');
   assert.equal(actionFor({op:'mail'},{text,exact:true}).open.url,'mailto:anna.k@example.co.uk');
   const mail=actionFor({op:'mail-text',unit:'paragraph'},{text:'We moved & grew. See you?\nBring 50% off.',exact:true}).open.url;
   assert.equal(mail,'mailto:?subject=We%20moved%20%26%20grew&body=We%20moved%20%26%20grew.%20See%20you%3F%20Bring%2050%25%20off.');

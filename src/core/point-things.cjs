@@ -7,6 +7,8 @@ const THING={'number':'number','phone number':'phone','email':'email','e-mail':'
 function parsePointThings(s){
   let m;
   if(/^(?:call|dial|ring|phone) (?:this|that) (?:(?:phone|mobile|telephone|cell) )?number$/.test(s))return op('call',{unit:'line'});
+  if(/^(?:whats ?app|(?:text|message|write to) (?:this|that) (?:(?:phone|mobile|cell) )?number (?:on|in|with|via|over) whats ?app)(?: (?:this|that) (?:(?:phone|mobile|cell) )?number)?$/.test(s)&&/number/.test(s))return op('whatsapp',{unit:'line'});
+  if(/^(?:text|sms|message|send an? (?:text|sms|message) to) (?:this|that) (?:(?:phone|mobile|cell) )?number$/.test(s))return op('text',{unit:'line'});
   if(/^(?:e-?mail|write to|(?:write|send|start) an? (?:new )?e-?mail to) (?:this|that) (?:e-?mail )?address$/.test(s))return op('mail',{unit:'line'});
   if((m=s.match(/^(?:e-?mail (?:this|that) (line|sentence|paragraph)|send (?:this|that) (line|sentence|paragraph) (?:by|in|as) (?:an )?e-?mail)(?: to (?:me|myself|someone|somebody))?$/)))return op('mail-text',{unit:m[1]||m[2]});
   if((m=s.match(/^(?:open|go to|visit|follow) (?:this|that) (?:(link)|url|address|web ?address|web ?site|site)$/)))return op('open',{unit:'line'});
@@ -49,7 +51,7 @@ function offer(text,at){
   let t;
   if((t=here('email')))return `That’s an email address, ${short(t)}. Say “email this address” or “copy this email”.`;
   if((t=here('link')))return `That’s a web address, ${short(t)}. Say “open this address”.`;
-  if((t=here('phone')))return `That’s a phone number, ${short(t)}. Say “call this number” or “copy this number”.`;
+  if((t=here('phone')))return `That’s a phone number, ${short(t)}. Say “call this number”, “text this number” or “copy this number”.`;
   if((t=here('price')))return `That’s a price, ${short(t)}. Say “copy this price”.`;
   const words=text.trim().split(/\s+/).filter(w=>/\p{L}/u.test(w)).length;
   if(!words)return null;
@@ -58,12 +60,19 @@ function offer(text,at){
 }
 // What to do, as plain data: {open:{scheme,url},copy,message,fallback} | {request} | {message}. exact: the app itself gave the text.
 function actionFor(intent,{text,at=-1,exact=false}){
-  const kind={call:'phone',mail:'email',open:'link','copy-thing':intent.thing}[intent.op],check=exact?'':' I read it from a picture, so check it first.';
+  const kind={call:'phone',text:'phone',whatsapp:'phone',mail:'email',open:'link','copy-thing':intent.thing}[intent.op],check=exact?'':' I read it from a picture, so check it first.';
   if(kind){
     const thing=findThing(text,at,kind);if(!thing)return intent.op==='open'?{press:true,message:missing('link')}:{message:missing(kind)};
     const t=thing.text.trim();
     if(intent.op==='copy-thing')return {copy:t,message:`Copied ${t}.${check}`,thing};
-    if(intent.op==='call'){const dial=t.replace(/(?!^\+)\D/g,'');return {open:{scheme:'tel',url:'tel:'+dial},message:`Your calling app has ${t}. Start the call there.${check}`,copy:t,fallback:`No calling app is set up on this PC, so I copied ${t}.${check}`,thing};}
+    const dial=t.replace(/(?!^\+)\D/g,'');
+    if(intent.op==='text')return {open:{scheme:'sms',url:'sms:'+dial},message:`Started a text to ${t}. Nothing is sent until you send it.${check}`,copy:t,fallback:`No texting app is set up on this PC, so I copied ${t}. “WhatsApp this number” works in the browser.${check}`,thing};
+    if(intent.op==='whatsapp'){
+      // WhatsApp needs the country code; guessing one could reach a stranger.
+      if(!/^(?:\+|00)/.test(dial))return {copy:t,message:`WhatsApp needs the number with its country code, like +30, and ${t} has none. I copied it for you.`,thing};
+      return {open:{scheme:'https',url:'https://wa.me/'+dial.replace(/^(?:\+|00)/,'')},message:`Opened WhatsApp with ${t}. Nothing is sent until you send it.${check}`,thing};
+    }
+    if(intent.op==='call')return {open:{scheme:'tel',url:'tel:'+dial},message:`Your calling app has ${t}. Start the call there.${check}`,copy:t,fallback:`No calling app is set up on this PC, so I copied ${t}.${check}`,thing};
     if(intent.op==='mail')return {open:{scheme:'mailto',url:'mailto:'+encodeURIComponent(t).replace('%40','@')},message:`Started an email to ${t}. Nothing is sent until you send it.${check}`,copy:t,fallback:`No email app is set up on this PC, so I copied ${t}.${check}`,thing};
     // One misread letter can be somebody else's site: an address from a picture is searched for, never opened.
     if(!exact)return {request:{type:'search',query:t.slice(0,200)},thing};
