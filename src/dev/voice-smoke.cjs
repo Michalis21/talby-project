@@ -187,4 +187,4 @@ async function run(ctx){
   assert(`English requests in ${voices.length} Windows voice(s) were understood word for word: ${heard} of ${all.length} (end of speech to words p50 ${observation.timing.speechEndToWords.p50} ms, p95 ${observation.timing.speechEndToWords.p95} ms; end-of-speech wait p50 ${observation.timing.endpoint.p50} ms; decode p50 ${observation.timing.decode.p50} ms)`,all.length>0&&heard===all.length);
   if(!process.env.TALBY_TEST_WORK)fs.rmSync(staging,{recursive:true,force:true});
 }
-module.exports={run,words,percentile,replyAfter};
+module.exports={run,words,percentile,replyAfter,until,synthesize,installedVoices};

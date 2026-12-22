@@ -18,7 +18,18 @@ First audible sample (p50/p95), real-time factor, peak memory, idle memory after
 ## Integration shape (no renderer rewrite)
 A provider interface behind `speechEngine` in `src/main.cjs`: `voices()`, `speak()`, `stop()` stay the same; a local worker produces PCM in small chunks, one playback owner drains a bounded queue, `stop()` flushes it. `src/ui/speech-out.js` stays the fallback. Never show "offline" while a cloud voice is used.
 
+## Measured on Windows (CI, windows-latest, 22 Dec 2026, `audio/spikes/kokoro_bench.py`)
+| What | Result |
+|---|---|
+| Download | 92 MB int8 model + 28 MB voices |
+| Load | 0.7 s, 204 MB of memory |
+| Speed | 0.44 to 0.59 seconds of work per second of speech, on all four voices |
+| Whole short sentence (40 characters) ready | about 1.2 s |
+| Peak memory after an 863-character paragraph in one go | 1.39 GB |
+
+Reading: fast enough to keep up once it is speaking, but **not** instant if a reply waits for its whole first sentence, and too heavy if a long text goes in at once. It is only worth shipping if the worker (a) speaks the first clause alone, (b) splits text into short pieces, which should also cap memory (to be measured), and (c) unloads when idle. Until (a) and (b) are measured, the system voice stays the default. The runner has no speakers, so voice quality is still unjudged.
+
 ## Next
-1. Kokoro ONNX worker spike in `audio/` with the existing install/hash pattern (`install_speech.py`).
+1. Measure first-clause latency and memory with short pieces (extend `audio/spikes/kokoro_bench.py`).
 2. Matched benchmark on a Windows PC (owner or CI with a loopback capture).
 3. Decide the four presets by listening.

@@ -1,0 +1,86 @@
+name: Proof reel (Windows)
+
+# Records the real app on a windows-latest desktop while spoken requests play into its virtual
+# microphone, checks each result separately, and makes a captioned video, a phone-ready page and
+# a table in the run summary. A miss is reported in the reel; the job fails only if nothing was recorded.
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/proof-reel.yml'
+      - 'src/dev/proof-reel.cjs'
+      - 'scripts/proof-reel.cjs'
+  workflow_dispatch:
+
+concurrency:
+  group: proof-reel-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  reel:
+    name: Record spoken requests in the real app
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Prepare an isolated test folder
+        shell: bash
+        run: |
+          echo "TALBY_TEST_WORK=$RUNNER_TEMP\\talby-work" >> "$GITHUB_ENV"
+          echo "TALBY_SMOKE_PROFILE=$RUNNER_TEMP\\talby-work\\smoke-profile" >> "$GITHUB_ENV"
+          echo "TALBY_VIRTUAL_MIC=$RUNNER_TEMP\\talby-work\\virtual-mic" >> "$GITHUB_ENV"
+          echo "TALBY_REEL_DIR=$RUNNER_TEMP\\talby-work\\reel" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+          architecture: x64
+          cache: pip
+          cache-dependency-path: audio/requirements-lock.txt
+      - name: Install the recorder (kept out of the app's own runtime)
+        shell: pwsh
+        run: |
+          python -m venv "$env:RUNNER_TEMP\recorder"
+          & "$env:RUNNER_TEMP\recorder\Scripts\python" -m pip install --disable-pip-version-check imageio-ffmpeg==0.6.0
+          $ffmpeg = & "$env:RUNNER_TEMP\recorder\Scripts\python" -c "import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpeg_exe())"
+          "TALBY_REEL_FFMPEG=$ffmpeg" >> $env:GITHUB_ENV
+      - name: Build the shipped voice runtime
+        shell: pwsh
+        run: |
+          python -m venv .runtime
+          .runtime\Scripts\python -m pip install --disable-pip-version-check -r audio\requirements-lock.txt
+          .runtime\Scripts\python scripts\prepare-speech-runtime.py
+      - name: Use a normal screen size
+        continue-on-error: true
+        shell: pwsh
+        run: Set-DisplayResolution -Width 1600 -Height 900 -Force
+      - name: Record
+        continue-on-error: true
+        env:
+          TALBY_SMOKE_UNATTENDED: '1'
+          TALBY_SMOKE_VOICE_SUITE: '1'
+          TALBY_SMOKE_PROOF_REEL: '1'
+          TALBY_REEL_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: node scripts/run-native-smoke.cjs 1800
+      - name: Summarise the checks
+        continue-on-error: true
+        run: node scripts/smoke-summary.cjs "$env:TALBY_SMOKE_PROFILE\smoke-report.json"
+      - name: Make the video and the page
+        run: node scripts/proof-reel.cjs "$env:TALBY_REEL_DIR" "$env:TALBY_REEL_FFMPEG"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: proof-reel
+          retention-days: 30
+          path: |
+            ${{ runner.temp }}/talby-work/reel/proof-reel.mp4
+            ${{ runner.temp }}/talby-work/reel/proof-reel.html
+            ${{ runner.temp }}/talby-work/reel/reel.json
+            ${{ runner.temp }}/talby-work/smoke-profile/smoke-report.json

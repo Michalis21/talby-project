@@ -250,7 +250,10 @@ function correctionTries(before,after,deliberate,earlier){
 function corrected(raw){
   const text=raw.trim().replace(/[.!]+$/,'');const m=CORRECTION.exec(text);if(!m)return null;
   const before=m[1],after=m[2].replace(/^(?:(?:no|wait|sorry|actually|i mean|i meant)[,.]?\s+)+/i,'').trim(),earlier=parseIntentOnce(before);if(!earlier||earlier.type==='ai'||!after)return null;
-  for(const attempt of correctionTries(before,after,DELIBERATE.test(text),earlier)){let next;try{next=parseIntentOnce(attempt);}catch{continue;}if(next&&next.type!=='ai'&&next.type!=='clarify'){if(typeof next==='object')SELF_CORRECTED.add(next);return next;}}
+  // “No, make it 15” is how people say it aloud: the words to swap in are what follows “make it”.
+  const deliberate=DELIBERATE.test(text),plain=after.replace(/^make (?:that|it)[,.]?\s+/i,'').trim();
+  const tries=plain&&plain!==after?[...correctionTries(before,plain,deliberate,earlier),...correctionTries(before,after,deliberate,earlier)]:correctionTries(before,after,deliberate,earlier);
+  for(const attempt of tries){let next;try{next=parseIntentOnce(attempt);}catch{continue;}if(next&&next.type!=='ai'&&next.type!=='clarify'){if(typeof next==='object')SELF_CORRECTED.add(next);return next;}}
   return null;
 }
 function parseIntent(raw){

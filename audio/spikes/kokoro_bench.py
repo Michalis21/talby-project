@@ -44,6 +44,15 @@ def main():
     k = Kokoro(os.path.join(dest, FILES[0]), os.path.join(dest, FILES[1]))
     report["load_s"] = round(time.perf_counter() - t, 2)
     report["rss_after_load_mb"] = rss_mb()
+    # What a real worker would do: first clause alone, then short pieces, before any long text.
+    clauses = ["Done.", "Your timer is set.", "I found three windows open."]
+    pieces = []
+    for text in clauses * 3 + [LONG[:71]] * 12:
+        t = time.perf_counter()
+        samples, rate = k.create(text, voice=VOICES[0], speed=1.0, lang="en-us")
+        pieces.append({"chars": len(text), "wall_s": round(time.perf_counter() - t, 3), "audio_s": round(len(samples) / rate, 2)})
+    report["pieces"] = pieces
+    report["rss_after_pieces_mb"] = rss_mb()
     runs = []
     for voice in VOICES:
         for text in SENTENCES + [LONG]:

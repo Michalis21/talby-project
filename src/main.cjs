@@ -317,7 +317,7 @@ const {openUsageRecorder,beginUsage}=require('./core/ai-usage.cjs');
 const {normalizeMode,normalizeManualRoute,cloudHistory,planRoute}=require('./core/intelligence-modes.cjs');
 let aiLedger=null,lastRouting=null;
 const ROOT=path.resolve(__dirname,'..'),UI=path.join(__dirname,'ui');
-const smokeMode=process.argv.includes('--smoke-test')&&!!process.env.TALBY_SMOKE_PROFILE;let bridgeReady=false;
+const smokeMode=process.argv.includes('--smoke-test')&&!!process.env.TALBY_SMOKE_PROFILE,reelMode=smokeMode&&process.env.TALBY_SMOKE_PROOF_REEL==='1';let bridgeReady=false;
 const usageSessionId=randomUUID();
 const smokeVoiceResets=[];
 // P4 Crash report you control: crashes are noted on this PC only (crash-log.cjs) and offered once on the next start.
@@ -423,7 +423,7 @@ function broadcast(){
   });
 }
 function positionPill(){if(!pill||pill.isDestroyed())return;const display=pill.isVisible()?screen.getDisplayMatching(pill.getBounds()):screen.getDisplayNearestPoint(screen.getCursorScreenPoint()),next=pillBounds(display,pillLayout),current=pill.getBounds();if(Object.keys(next).some(key=>current[key]!==next[key]))pill.setBounds(next);}
-function showPill(){if(commandPending||runtime.controller||currentChat()?.pendingClarification||voicePreview||runtime.state==='error')pillCompact=false;pillDismissed=false;clearTimeout(hideTimer);positionPill();if(!smokeMode)pill.showInactive();pill.webContents.send('talby:update',snapshot());}
+function showPill(){if(commandPending||runtime.controller||currentChat()?.pendingClarification||voicePreview||runtime.state==='error')pillCompact=false;pillDismissed=false;clearTimeout(hideTimer);positionPill();if(!smokeMode||reelMode)pill.showInactive();pill.webContents.send('talby:update',snapshot());}
 function schedulePillRest(messageId){
   clearTimeout(pillRestTimer);const context=voiceContext();
   pillRestTimer=setTimeout(()=>{const now=voiceContext();if(pillDismissed||!pill?.isVisible()||context.scope!==now.scope||context.conversationId!==now.conversationId||currentChat()?.messages.at(-1)?.id!==messageId||commandPending||runtime.controller||voicePreview||currentChat()?.pendingClarification||extensionPolicy?.peek(memoryScope()).pending||browserBridge?.snapshot().approval||['starting','capturing','transcribing'].includes(voicePhase)||runtime.state==='error')return;pillCompact=true;broadcast();},3000);pillRestTimer.unref();
@@ -2886,6 +2886,8 @@ app.whenReady().then(async()=>{
     let smokeFinished=false;const smokeDeadline=setTimeout(async()=>{if(smokeFinished)return;smokeFinished=true;closing=true;report.errors.push('Native verification exceeded its 300-second deadline, including physical activation waits.');commandAdmission?.abort();runtime.cancel();browserBridge?.dispose();voice?.dispose();localAI?.dispose();globalShortcut.unregisterAll();await desktopBridge?.dispose().catch(()=>{});report.finalSourceDigest=sourceDigest(__dirname);fs.writeFileSync(path.join(app.getPath('userData'),'smoke-report.json'),JSON.stringify(report,null,2));app.exit(1);},smokeLimitMs);smokeDeadline.unref();
     setTimeout(async()=>{try{
       const rendererReady=await main.webContents.executeJavaScript(`window.talby.snapshot().then(value=>value.native===true)`);assert('Native renderer and isolated IPC bridge loaded',bridgeReady&&rendererReady);
+      // Proof reel: spoken requests on a recorded desktop, instead of the full check list (TALBY_SMOKE_PROOF_REEL).
+      if(reelMode){await require('./dev/proof-reel.cjs').run({assert,report,app,db,mic,voice,standardSpeech,audioStart,activate,snapshot,currentChat,main,phase:()=>voicePhase,busy:()=>commandPending||!!runtime.controller});return;}
       // Activation is an explicit user action and turns voice on by itself (audioStart), so the fresh-profile
       // guarantee is checked without activating: the microphone is off, nothing is capturing, and the UI offers to enable voice.
       assert('A fresh profile starts with the microphone off and nothing capturing until the user turns voice on',db.settings.voiceEnabled===false&&!voice.running&&!voice.enabled&&(await main.webContents.executeJavaScript("window.talby.snapshot()")).mic?.state==='off');
