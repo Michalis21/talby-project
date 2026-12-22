@@ -150,3 +150,13 @@ def test_a_looping_model_is_stopped_after_more_words_than_anyone_could_say():
     model = quick_whisper(Watched)([[seg("x", logprob=-2)], [], [seg("Open Notepad.")]])
     list(model.transcribe(np.zeros(16000 * 3, np.float32), language="en")[0])
     assert limits == [60, 60, None]
+
+
+def test_a_short_phrase_written_three_times_is_heard_again():
+    # The Windows recording: "Speak slower." came back three times. Two words never made a repeated triple.
+    three, twice, once = [seg("Speak slower. Speak slower. Speak slower.")], [seg("Next song, next song.")], [seg("Speak slower.")]
+    assert run([three, once], language="en") == ("Speak slower.", [700, 1500])
+    assert run([three, three, once], language="en") == ("Speak slower.", [700, 1500, 3000])
+    # Said twice on purpose: the second listen agrees, and that is enough.
+    assert run([twice, twice], language="en") == ("Next song, next song.", [700, 1500])
+    assert not suspicious([seg("no no no")], 1)

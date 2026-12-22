@@ -60,14 +60,26 @@ def suspicious(segments, speech_seconds):
         return speech_seconds > .3
     if any(getattr(s, "avg_logprob", 0) < -.9 or getattr(s, "compression_ratio", 0) > 2.2 for s in segments):
         return True
-    return looping(_words(segments), speech_seconds)
+    words = _words(segments)
+    return times_over(words) > 1 or looping(words, speech_seconds)
 
 
 def _words(segments):
     return re.findall(r"\w+", " ".join(s.text for s in segments).casefold(), re.UNICODE)
 
 
+def times_over(words):
+    """How often one phrase of two words or more makes up everything that was heard: "Speak slower. Speak slower." is 2.
+    People do say things twice, so twice only earns a second listen; three times is a stuck model until the full listen agrees."""
+    for size in range(2, len(words) // 2 + 1):
+        if len(words) % size == 0 and words == words[:size] * (len(words) // size):
+            return len(words) // size
+    return 1
+
+
 def looping(words, speech_seconds):
+    if times_over(words) >= 3:
+        return True
     # The same three words said three times over is the model looping, not a request.
     triples = Counter(zip(words, words[1:], words[2:]))
     return max(triples.values(), default=0) >= 3 or len(words) > 8 + 7 * max(speech_seconds, .5)
