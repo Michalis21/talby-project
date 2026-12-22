@@ -160,7 +160,7 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
   if(/^(?:please )?(?:select (?:all|everything)(?: (?:and|then) copy(?: it| that| all)?)?|copy (?:all|everything)(?: on (?:this|the) page)?)$/i.test(text.trim().replace(/[.!?]+$/,''))&&/copy|everything|all and/i.test(text)&&!/^(?:please )?select (?:all|everything)$/i.test(text.trim().replace(/[.!?]+$/,'')))
     return {type:'plan',steps:[{type:'keys',combo:'ctrl+a',repeat:1},{type:'keys',combo:'ctrl+c',repeat:1}]};
   // "Copy the URL": select the address bar, then copy it. Two shortcuts in the browser in front.
-  if(/^(?:please )?copy (?:the |this |current )?(?:page |web ?site )?(?:url|link|address)(?: of this page| to (?:the )?clipboard)?$/i.test(text.trim().replace(/[.!?]+$/,'')))
+  if(/^(?:please )?copy (?:the |this |current )?(?:page |web ?site )?(?:url|link|address)(?: (?:of|to|for) (?:this|the) (?:page|site|website)| to (?:the )?clipboard)?$/i.test(text.trim().replace(/[.!?]+$/,'')))
     return {type:'plan',steps:[{type:'keys',combo:'ctrl+l',repeat:1},{type:'keys',combo:'ctrl+c',repeat:1}]};
   // Deleting is never done silently, and there is no undo for a bin that is emptied: point to the safe path.
   {const d=/^(?:please )?(?:delete|remove|erase|trash)\s+(?:the |my )?(?:(?:file|folder|document)s? (?:named |called )?|(?:file|folder)\s+)?(?:named |called )?(.{2,60})$/i.exec(text.trim().replace(/[.!?]+$/,''));const fileish=d&&(/^(?:please )?(?:delete|remove|erase|trash)\s+(?:the |my )?(?:files?|folders?|documents?)\b|\b(?:named|called)\b|\.[a-z0-9]{2,4}$/i.test(text.trim().replace(/[.!?]+$/,'')));
@@ -203,6 +203,8 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
   if(gap&&['ai','clarify'].includes(intent.type))return blocked('integration-unavailable',gap);
   // "Open Spotify, no, Chrome" is one corrected request, never a two-step plan.
   if(isSelfCorrected(intent))return intent;
+  // "Rehearse: open Spotify and set a timer" is one rehearsal of the whole request; splitting it first would lose the word Rehearse.
+  {const rehearsal=require('./rehearse.cjs').parseRehearse(text);if(rehearsal)return rehearsal;}
   // "Tell me when this says Done, then set a timer" is one watch with a follow-up, not a two-step plan.
   if(intent.type==='help'&&intent.topic==='screen-watch')return intent;
   const compound=inspectLocalPlan(text,intent);

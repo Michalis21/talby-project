@@ -43,3 +43,27 @@ test('nearby requests keep their own meaning',()=>{
   const {spokenNumber}=require('../src/core/screen-control.cjs');
   assert.deepEqual(['0','7','twelve','twenty','twenty-one','twenty twelve','ninety nine','many'].map(spokenNumber),[null,7,12,20,21,null,99,null]);
 });
+test('the other window is the one behind, not an app called “other window”',async()=>{
+  same(['switch to the other window','go back to the previous window','switch to my last window','switch back','go back to what I was doing'],{type:'window',op:'focus',app:'previous window'});
+  same(['go back'],{type:'keys',combo:'alt+left'});
+  same(['switch to Chrome'],{type:'window',op:'focus',app:'chrome'});
+  const {runWindowAction,previousWindow}=require('../src/core/window-control.cjs');
+  const w=(app,pid,minimized=false)=>({handle:'A'+pid,pid,app,title:app,...(minimized?{width:160,height:28}:{width:900,height:700})});
+  const list=[w('winword',1),w('slack',2,true),w('chrome',3),w('notepad',4)];
+  assert.equal(previousWindow(list,99).app,'chrome','minimized windows are skipped');
+  assert.equal(previousWindow([w('talby',99),...list],99).app,'winword','from Talby, it is the window you came from');
+  assert.equal(previousWindow([w('talby',50),...list.slice(0,1)],50).app,'winword');
+  assert.equal(previousWindow([w('winword',1)],99),null);
+  const calls=[],host={call:async r=>{calls.push(r);return r.action==='apps'?{windows:list}:{verified:true};}};
+  assert.equal((await runWindowAction({type:'window',op:'focus',app:'previous window'},{host,talbyPid:99})).message,'Switched to Chrome.');
+  assert.deepEqual(calls[1].target,{handle:'A3',pid:3});
+  await assert.rejects(runWindowAction({type:'window',op:'focus',app:'previous window'},{host:{call:async()=>({windows:[]})},talbyPid:99}),/no other open window/);
+});
+test('small everyday additions keep to tools that exist',()=>{
+  same(['undo twice','undo two times'],{type:'undo',count:2});
+  same(['highlight the word refund'],{type:'numbers',op:'find',query:'refund'});
+  same(['go to the end of the document','scroll to the end of the page'],{type:'keys',combo:'ctrl+end'});
+  same(['keep scrolling'],{type:'keys',scroll:'down'});
+  same(['copy the link to this page'],{type:'plan'});
+  same(['what would happen if I said open notepad and close chrome'],{type:'help',topic:'rehearse'});
+});

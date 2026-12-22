@@ -99,6 +99,17 @@ async function findUserWindow(host,{talbyPid=process.pid,signal}={}){
   const {windows=[]}=await host.call({action:'apps'},{signal,timeout:3000});
   return windows.find(w=>w&&w.pid!==talbyPid&&w.handle)||null;
 }
+// "Switch to the other window": Windows lists windows front to back, so it is the one behind the window in use.
+// When Talby's own window is in front, the window behind it is the one the person came from.
+// The helper does not report minimized, but Windows shrinks a minimized window to a caption stub (about 160 × 28).
+const PREVIOUS='previous window';
+const tucked=w=>w.minimized===true||w.width<=200&&w.height<=40;
+function previousWindow(windows,talbyPid){
+  const open=(Array.isArray(windows)?windows:[]).filter(w=>w&&w.handle&&!tucked(w));
+  if(!open.length)return null;
+  const others=open.filter(w=>w.pid!==talbyPid);
+  return (open[0].pid===talbyPid?others[0]:others[1])||null;
+}
 // remembered: the window the person was using, or an async function that finds it.
 async function runWindowAction(action,{host,remembered,signal,talbyPid=process.pid}){
   const a=validateWindowStep(action);
@@ -120,6 +131,11 @@ async function runWindowAction(action,{host,remembered,signal,talbyPid=process.p
     if(typeof remembered==='function')remembered=await remembered();
     if(!remembered)throw Object.assign(new Error('I’m not sure which window you mean. Name the app, for example “Minimize Chrome”.'),{notStarted:true,code:'clarify'});
     target=remembered;label=remembered.app||'the window';
+  }else if(a.op==='focus'&&a.app===PREVIOUS){
+    const {windows=[]}=await host.call({action:'apps'},{signal});
+    target=previousWindow(windows,talbyPid);
+    if(!target)throw Object.assign(new Error('There is no other open window to switch to.'),{notStarted:true,code:'not_running'});
+    label=labelFor(target.app);
   }else{
     const want=processesFor(a.app);label=want.label;
     const {windows=[]}=await host.call({action:'apps'},{signal});
@@ -140,4 +156,4 @@ async function runWindowAction(action,{host,remembered,signal,talbyPid=process.p
   return {message:a.op==='pin'?`Pinned ${label} on top: it stays above other windows. Say “Unpin ${label==='the window'?'this window':label}” to stop.`:a.op==='unpin'?`${label[0].toUpperCase()+label.slice(1)} is no longer kept on top.`:`${VERB[a.op]} ${label}.`,kind:'window',evidence:{state:'verified',method:'win32-window-state'}};
 }
 
-module.exports={findUserWindow,OPS,parseWindowCommand,validateWindowStep,runWindowAction,processesFor,labelFor};
+module.exports={findUserWindow,previousWindow,PREVIOUS,OPS,parseWindowCommand,validateWindowStep,runWindowAction,processesFor,labelFor};

@@ -3158,6 +3158,11 @@ app.whenReady().then(async()=>{
         // List follow-ups (CAT-A313): a narrowing request is answered from the list Talby just gave, on the PC.
         {const last=()=>currentChat().messages.filter(x=>x.role==='assistant').at(-1);await command('Rehearse: set a timer for 9 minutes then open notepad');await command('Just the second one');const one=last();
           assert('“Just the second one” quotes item 2 of the list Talby just gave, without the AI (CAT-A313) · '+String(one?.text).slice(0,80),/^Item 2 of 2: /.test(one?.text||'')&&/notepad/i.test(one?.text||''));}
+        // The other window (CAT-A319): the one behind the window in use, brought to the front and read back from Windows.
+        {const last=()=>currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';let said='';
+          try{await command('Open Calculator');await new Promise(r=>setTimeout(r,2500));await command('Open Notepad');await new Promise(r=>setTimeout(r,2500));await command('Switch to the other window');said=last();}catch(e){said=String(e?.message||e);}
+          assert('“Switch to the other window” brings the window behind to the front, or says plainly that Windows refused (CAT-A319) · '+said.slice(0,80),/^Switched to (?!Notepad)|didn’t let Talby bring (?!previous)/.test(said));
+          await command('Close Notepad').catch(()=>{});await command('Close Calculator').catch(()=>{});}
         // Guide pace (CAT-A270): voice sets and saves the highlight speed; Ask the screen (CAT-A271) answers in plain words even when no window can be read.
         {await command('Show me slower');const slow=db.settings.guideSpeed,said1=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';await command('Show me at normal pace');const normal=db.settings.guideSpeed;
           assert('“Show me slower” saves a slower guide pace and “Show me at normal pace” resets it (CAT-A270) · '+said1.slice(0,50),slow==='slow'&&normal==='normal'&&/slower/.test(said1));}

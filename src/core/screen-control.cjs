@@ -42,6 +42,11 @@ function parseScreenControl(text){
   if((m=s.match(/^translate (?:this|my|the) (?:window|screen)(?: (?:in)?to ([a-z]{3,20}))?$/)))return {type:'help',topic:'screen-ask',question:`Translate the words on this screen into ${m[1]?m[1][0].toUpperCase()+m[1].slice(1):'English'}.`};
   if(/^(?:add up|sum|total) (?:these|those) (?:numbers|figures|amounts|prices)$|^what(?:'s| is) the total (?:here|of (?:these|those)(?: numbers)?)$/.test(s))return {type:'help',topic:'screen-math',op:'sum'};
   if(/^did (?:it|that|this) save$/.test(s))return {type:'help',topic:'receipts',op:'worked'};
+  if(/^(?:switch|flip) back$|^(?:switch|go|flip|jump) back to (?:what i was doing|where i was)$|^(?:switch|go|change|jump) (?:back )?to (?:the |my )?(?:previous|last|other) (?:window|app|program)$/.test(s))return {type:'window',op:'focus',app:'previous window'};
+  if((m=s.match(/^undo (?:it |that )?(?:(twice)|(two|three|four|five|[2-5]) times)$/)))return {type:'undo',count:m[1]?2:spokenNumber(m[2])};
+  if((m=s.match(/^(?:highlight|circle|underline|point (?:to|at)) the words? ["“]?(.{2,50}?)["”]?$/)))return {type:'numbers',op:'find',query:m[1]};
+  if((m=s.match(/^(?:go|open|jump|scroll|skip)(?: to)? (?:the )?(top|start|beginning|bottom|end) of (?:the |this |my )?(?:document|file|page|list|email|article)$/)))return {type:'keys',combo:/bottom|end/.test(m[1])?'ctrl+end':'ctrl+home',repeat:1};
+  if((m=s.match(/^keep (?:on )?scrolling(?: (up|down))?$|^scroll (?:some |a bit |a little )?more$/)))return {type:'keys',scroll:m[1]||'down',repeat:5};
   if((m=s.match(/^drag (?:this|the) window to the (left|right|center|middle)(?: side)?$/)))return {type:'desktop-position',index:'current',position:m[1]==='middle'?'center':m[1]};
   return null;
 }
