@@ -164,3 +164,15 @@ def test_clean_preview(raw, wake, expected):
 def test_long_preview_keeps_the_latest_words():
     text = clean_preview(" ".join(f"word{i}" for i in range(200)))
     assert len(text) <= 280 and text.startswith("…") and text.endswith("word199")
+
+
+def test_the_first_words_are_checked_more_often_than_the_rest():
+    preview = LivePreview(True, clock=lambda: 0)
+    preview.cost = .1
+    assert preview.interval(1.0) == .25 and preview.interval(6.0) == .5
+    preview.cost = .4
+    assert preview.interval(1.0) == pytest.approx(.46)
+    preview.cost = 3.0
+    assert preview.interval(1.0) == INTERVAL
+    preview.cost = None
+    assert preview.interval(1.0) == INTERVAL

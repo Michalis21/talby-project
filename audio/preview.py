@@ -21,10 +21,12 @@ from activation import strip_wake_phrase
 from stabilize import Stabilizer
 
 INTERVAL = 0.9        # seconds between previews
-MIN_AUDIO = 0.8       # do not decode less than this much captured audio
+MIN_AUDIO = 0.6       # do not decode less than this much captured audio
 MAX_AUDIO = 12.0      # only the most recent seconds are decoded
 MAX_CHARS = 280
 MIN_INTERVAL = 0.5     # the shortest gap between previews, on a PC where one costs almost nothing
+EAGER_SECONDS = 5.0    # the first words decide what Talby can already start, so they are checked more often
+EAGER_INTERVAL = 0.25
 CPU_COST = 1.0         # seconds; previews on the processor stop when one takes longer
 PROBE_MAX_AUDIO = 6.0  # pause probes only for short commands, where a decode is cheap
 
@@ -114,8 +116,13 @@ class LivePreview:
         except Exception:
             self.cost = None
 
-    def interval(self):
-        return INTERVAL if self.cost is None else min(INTERVAL, max(MIN_INTERVAL, 1.5 * self.cost))
+    def interval(self, audio_seconds=None):
+        if self.cost is None:
+            return INTERVAL
+        if audio_seconds is not None and audio_seconds <= EAGER_SECONDS:
+            # Nearly back to back, with a breath between two decodes so the rest of the PC stays smooth.
+            return min(INTERVAL, max(EAGER_INTERVAL, 1.15 * self.cost))
+        return min(INTERVAL, max(MIN_INTERVAL, 1.5 * self.cost))
 
     def due(self, audio_seconds, generation, force=False, probe=False):
         """force: the speaker just paused, so decode now instead of waiting for the interval.
@@ -126,7 +133,7 @@ class LivePreview:
             return False
         if generation != self.generation:
             self.reset(generation)
-        return force or self.clock() - self.last_at >= self.interval()
+        return force or self.clock() - self.last_at >= self.interval(audio_seconds)
 
     def decode(self, engine, audio, lock, language="auto", wake_capture=False):
         """Return preview text, or None when the model is busy or the decode fails."""
