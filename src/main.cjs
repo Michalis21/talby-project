@@ -3432,9 +3432,9 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
           slowMs<2500&&/Your calendar didn’t answer in time/.test(slow)&&fastMs<1000&&fastMs<slowMs&&!/didn’t answer/.test(fast));}
       // Head start (CAT-A331): the real message box starts loading what a question needs before Enter; a Downloads folder that hangs cannot hold the answer up, and is named instead of being called fine.
       {const cal=sources.defs.calendar,down=sources.defs.downloads,level=db.settings.tolby;let loads=0,before=0,release=()=>{},ms=0,said='',quiet=-1;
-        const type=text=>main.webContents.executeJavaScript(`(()=>{const c=document.getElementById('command');c.value=${JSON.stringify(text)};c.dispatchEvent(new Event('input',{bubbles:true}));})()`),pause=t=>new Promise(r=>setTimeout(r,t));
+        const pause=t=>new Promise(r=>setTimeout(r,t)),box=script=>main.webContents.executeJavaScript(script);
         try{sources.forget('calendar');sources.defs.calendar={...cal,load:async()=>{loads++;return {connected:false,events:null};}};
-          await type('Open Notepad');await pause(500);quiet=loads;await type('Tolby, what’s next?');for(let w=0;w<30&&!loads;w++)await pause(50);before=loads;await type('');
+          await box("{const c=document.getElementById('command');c.value='Open Notepad';c.dispatchEvent(new Event('input',{bubbles:true}));}");await pause(500);quiet=loads;await box("{const c=document.getElementById('command');c.value='Tolby, what’s next?';c.dispatchEvent(new Event('input',{bubbles:true}));}");for(let w=0;w<30&&!loads;w++)await pause(50);before=loads;await box("{const c=document.getElementById('command');c.value='';c.dispatchEvent(new Event('input',{bubbles:true}));}");
           sources.forget('downloads');sources.defs.downloads={...down,load:()=>new Promise(r=>{release=r;})};
           const from=Date.now();await command('What did I miss?');ms=Date.now()-from;said=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';}
         finally{release(null);await pause(20);sources.defs.calendar=cal;sources.defs.downloads=down;sources.forget('calendar');sources.forget('downloads');db.settings.tolby=level;}
