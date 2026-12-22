@@ -23,8 +23,8 @@ COVER_SLACK = 0.25  # the preview may end this much before the last voiced audio
 
 _FILLER_END = re.compile(
     r"(?:^|\s)(?:and|or|but|then|so|because|the|a|an|to|for|with|of|in|on|at|from|into|my|your|this|that|"
-    r"um+|uh+|erm+|hmm+|like|also|plus|about|named|called|titled|saying|says|than|until|after|before|if|when|where|which|who|whether|"
-    r"και|ή|αλλά|μετά|να|το|τη|την|τον|τα|στο|στη|στην|στον|για|με|από|μου|εε+|εμ+)$")
+    r"um+|uh+|erm+|hmm+|like|also|plus|actually|wait|no|nope|sorry|instead|except|rather|about|named|called|titled|saying|says|than|until|after|before|if|when|where|which|who|whether|"
+    r"και|ή|αλλά|μετά|όχι|οχι|άκυρο|ακυρο|περίμενε|περιμενε|εκτός|να|το|τη|την|τον|τα|στο|στη|στην|στον|για|με|από|μου|εε+|εμ+)$")
 
 # A verb that still needs its object: "open", "remind me", "search". Ends never come
 # this early, so the speaker gets the longer pause to finish.
@@ -64,6 +64,11 @@ _COMPLETE = [re.compile(p) for p in (
 )]
 
 
+# A duration that still lacks its unit ("set a timer for twenty", "in 5"): the speaker is mid-number.
+_NUMBER_NO_UNIT = re.compile(r"\b(?:for|in) (?:\d+(?:[.,]\d+)?|a|one|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty|forty|forty-five|sixty|half|"
+                             r"\d+ (?:and|point) (?:a half|\d+))$")
+
+
 def normalize(text):
     text = str(text or "").lower().strip()
     text = re.sub(r"^(?:hey|hi|γεια)[,\s]+(?:talby|τάλμπι)[,.:!\s]*", "", text)
@@ -82,7 +87,7 @@ def classify(text):
     words = normalize(raw)
     if not words:
         return "open"
-    if _FILLER_END.search(words) or _NEEDS_OBJECT.match(words):
+    if _FILLER_END.search(words) or _NEEDS_OBJECT.match(words) or _NUMBER_NO_UNIT.search(words):
         return "continues"
     if len(words) <= 60 and any(p.match(words) for p in _COMPLETE):
         return "complete"
