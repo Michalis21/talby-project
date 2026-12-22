@@ -1,18 +1,135 @@
 'use strict';
-// A few short commands sound like another word when the room is noisy: "Pause the music" came back as
-// "Pass the music" and "Mute" as "Newt" in the Windows speech checks (22 Dec 2026). Only a whole request
-// that makes no sense as anything else is repaired, and only towards something harmless and easy to undo.
-const THING='(?:the |this |my )?(?:music|song|track|video|playback)';
-const REPAIRS=[
-  [new RegExp(`^(?:pass|cause|paws|pours|pose|pulse) (${THING})$`,'i'),(m)=>'Pause '+m[1]],
-  [/^(?:newt|nude|moot|mewt|new to|meet)$/i,()=>'Mute'],
-  [/^(?:newt|nude|moot|mewt|meet) (the (?:sound|volume|computer|music|audio))$/i,m=>'Mute '+m[1]],
-  [/^(?:on|an|and) ?mute$/i,()=>'Unmute']
+// People say the same request in many ways, and a recogniser writes down what it thinks it heard: "mister Beast",
+// "thirty per cent", "open no pad", "that a timer for ten minutes". This reads the words for what they sound like.
+// Three steps, from always safe to careful:
+//   1. one spelling for things written several ways (never changes the meaning);
+//   2. an app or site named after "open", "close" and the like, matched by sound to a name Talby knows;
+//   3. a first word that came out wrong, only when the rest of the sentence already says what was meant.
+// Steps 2 and 3 run only when the request makes no sense as it stands, and only towards something harmless.
+// Dictation and meetings never come here: those keep the words exactly as heard.
+const {alike,closest,startsAlike}=require('./sounds-like.cjs');
+
+const FORMS=[
+  [/\bper cent\b/gi,'percent'],[/\bto[ -]morrow\b/gi,'tomorrow'],[/\bto[ -]night\b/gi,'tonight'],
+  [/\b(?:u[ -]?tube|yoo ?tube|you[ -]tube|ut?ube)\b/gi,'YouTube'],
+  [/\b(?:you to+|your tube|tube)(?= and (?:open|play|find|show|search)\b)/gi,'YouTube'],
+  [/\b(?:mister|mistah|mistar)\.? (?=[a-z])/gi,'Mr. '],[/\bm\.? ?r\.? (?=[a-z]{2})/gi,'Mr. '],[/\b(?:missus|missis)\.? (?=[a-z])/gi,'Mrs. '],
+  // The best known channel of all is written as one word.
+  [/\bmr\.? ?beast(?=['’]?s?\b)/gi,'MrBeast'],
+  [/\b(?:wi|why|wee|whi) ?(?:fi|fy|phi|fee)\b/gi,'Wi-Fi'],[/\bblue tooth\b/gi,'Bluetooth'],
+  [/\bscreen (?:shot|shut|short|shoot)\b/gi,'screenshot'],[/\bnote pad\b/gi,'Notepad'],
+  // "… for ten minutes, now make it fifteen": said as a correction, heard as "now".
+  [/\b((?:seconds?|minutes?|hours?|percent|am|pm)|\d+%)[,.?!]? (?:no|now|know)[,.]? (?:make it|make a|mega|maker) (?=\d|[a-z]+teen\b|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|sixty)\b)/gi,'$1, no, make it ']
 ];
-function fixMisheard(text){
-  if(typeof text!=='string')return text;
-  const words=text.trim().replace(/[.!?]+$/,'').replace(/\s+/g,' ');
-  for(const [re,fix] of REPAIRS){const m=re.exec(words);if(m)return fix(m)+'.';}
-  return text;
+// "for seven thirty" comes back as "for 730", "7.30" or "7-30". Only next to a word about time.
+const CLOCK=/\b(at|for|by|until|till) (\d{1,2})[-. ]?([0-5]\d)(?!\d|[.:-]\d|%| ?(?:seconds?|minutes?|mins?|hours?|days?|percent|euros?|dollars?|pounds?|people|items?|km|miles?|words?|pages?)\b)/gi;
+const spell=text=>{
+  const words=FORMS.reduce((w,[from,to])=>w.replace(from,to),text);
+  return /\b(?:alarm|remind|reminder|wake|meeting|appointment|calendar)\b/i.test(words)?words.replace(CLOCK,(all,at,h,m)=>Number(h)<24&&Number(h)>0?`${at} ${h}:${m}`:all):words;
+};
+
+const THING='(?:the |this |my )?(?:music|song|track|video|playback)';
+const SOUND='(?:the )?(?:sound|volume|computer|audio)';
+const COUNT='(?:\\d+|an?|half|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|forty-five|fifty|sixty|ninety)';
+// [the rest of the sentence, the first word it needs, how alike the heard word must be (0: any stray word will do)]
+const FRAMES=[
+  [new RegExp(`^(?:a |the |an )?(?:timer?|time of|time for|dimer|tamer)(?: (?:for|of|to))? (${COUNT}[ -].*(?:seconds?|minutes?|hours?).*)$`,'i'),m=>'Set a timer for '+m[1],'set',0],
+  [/^(?:an? |the )?(alarm (?:for|at) .+)$/i,m=>'Set an '+m[1],'set',0],
+  [/^(the (?:volume|brightness) (?:up|down)(?: (?:to|by) .+)?)$/i,m=>'Turn '+m[1],'turn',m=>/ (?:to|by) /.test(m[1])?0:0.6],
+  [/^(?:a |the )?(screenshots?)$/i,()=>'Take a screenshot','take',0],
+  [/^(time is it(?: now)?)$/i,m=>'What '+m[1],'what',0],
+  [/^me (to|about|that) (.+)$/i,m=>'Remind me '+m[1]+' '+m[2],'remind',0.5],
+  [/^(YouTube (?:and|for) .+)$/i,m=>'Search '+m[1],'search',0],
+  [/^(for .+)$/i,m=>'Search '+m[1],'search',0.36],
+  [new RegExp(`^(${THING})$`,'i'),m=>'Pause '+m[1],'pause',0.62],
+  [new RegExp(`^(${SOUND})$`,'i'),m=>'Mute '+m[1],'mute',0.38]
+];
+// Real words that also stand in front of these endings. They mean what they say.
+const MEANT=new Set(('a an the is are was were do does did dont never not no and or but if when why how hows who whos where wheres what whats which play stop start cancel delete remove '+
+  'pause resume unpause mute unmute raise lower increase decrease keep leave hear love like hate check test change fix show tell explain describe find give record download buy make share need want '+
+  'open close quit launch turn set take search look remind call send email write read say type copy paste add put move lock minimize maximize restore switch help skip next previous louder quieter it this that').split(' '));
+// Heard this often for a short command although it is a word of its own, and harmless to follow.
+const SAID=[
+  [/^(?:pass|cause|paws|pours|pose|pulse|oz|poors|pores|was|twas)$/i,'pause'],
+  [/^(?:newt|nude|moot|mewt|meet|you|ute|hugh|yeet|knew|new|neat|need|eat|meat|mud|beat|use|u|you to|new to|you do|it'?ll)$/i,'mute'],
+  [/^(?:flow|flows|blow|blows|low|lows|glow|clothes|cloth|floa|lose|loss|plus|chloe|clothe|those)$/i,'close'],
+  [/^(?:burn|turned|burned|dunned|run|drawn|done|down|pin|torn|term|ten|tone|and)$/i,'turn']
+];
+const VERBS={open:'Open',close:'Close',maximize:'Maximize',minimize:'Minimize'};
+const TARGETED=/^(open(?: up)?|launch|start|close|quit|exit|maximi[sz]e|minimi[sz]e|restore|switch to|go to)( (?:the|my))? (.+?)((?: (?:and|then) .+|, .+)?)$/i;
+let vocabulary=null;
+// Every app and site name Talby already knows, in Latin letters. Short names are left out: too much sounds like "word".
+function known(){
+  if(vocabulary)return vocabulary;
+  const {apps}=require('./app-catalog.cjs'),{KNOWN}=require('./window-control.cjs'),{ALIASES}=require('./open-anything.cjs'),{WEBSITES}=require('./intent.cjs');
+  const names=new Set([...Object.values(apps).flatMap(a=>a.aliases),...Object.keys(KNOWN||{}),...Object.keys(ALIASES||{}),...Object.keys(WEBSITES||{})]);
+  return vocabulary=[...names].filter(n=>/^[a-z][a-z0-9 .+-]*$/.test(n)&&n.replace(/[^a-z]/g,'').length>=5&&!/\.[a-z]{2,3}$/.test(n));
 }
-module.exports={fixMisheard};
+const title=s=>s.replace(/(^| )[a-z]/g,c=>c.toUpperCase());
+function nameByEar(text,installed){
+  const m=TARGETED.exec(text);if(!m)return null;
+  const heard=m[3].replace(/ (?:app|application|program|window|browser)$/i,'').toLowerCase(),names=known();
+  if(heard.length<3||heard.split(' ').length>4||names.includes(heard)||/\.\w{2,}$|\d/.test(heard))return null;
+  // Something of this name is on the PC: then that is what was meant, however odd it looks.
+  if(installed.some(n=>n.toLowerCase().includes(heard)))return null;
+  const found=closest(heard,[...names,...installed.filter(n=>n.length>=5)],{least:0.7,lead:0.04});
+  // "Blender" is one sound away from "calendar": a name that starts differently has to match almost exactly.
+  if(found&&found.score<0.88&&!startsAlike(heard,found.name))return null;
+  return found?m[1]+' '+title(found.name)+m[4]:null;
+}
+const clean=text=>text.trim().replace(/[.!?]+$/,'').replace(/\s+/g,' ');
+function firstWord(text,asked){
+  if(/^(?:on|an|and) ?mute$/i.test(text))return 'Unmute';
+  {const m=/^(?:on|an|and|im|in|i'm|one) ?(?:mute|nuke|knew|newt) (the (?:sound|volume|computer|audio))$/i.exec(text);if(m)return 'Unmute '+m[1];}
+  if(/^(?:e?x|ext|necks?|next)[ -]?(?:t[ -]?)?(?:songs?|som|sum|salm|psalm|sung)$/i.test(text))return 'Next song';
+  {const m=/^(?:(?:the|it|of|a|i) )?(?:re)?(?:mind|mine|mined) (?:me|we|need|knee|be) to (.+)$/i.exec(text);if(m)return 'Remind me to '+m[1];}
+  if(SAID[1][0].test(text)&&/^(?:newt|nude|moot|mewt|new to|meet)$/i.test(text))return 'Mute';
+  const words=text.split(' ');
+  // The first word may be missing, one word, or two that were one ("of mind me to").
+  for(const [skip,first] of [[0,''],[1,words[0]],[2,words.slice(0,2).join(' ')]]){
+    const rest=words.slice(skip).join(' ');if(!rest)break;
+    const bare=first.toLowerCase().replace(/[^a-z ]/g,'');
+    for(const [shape,fix,verb,least] of FRAMES){
+      const m=shape.exec(rest);if(!m)continue;
+      const need=typeof least==='function'?least(m):least,said=SAID.find(s=>s[1]===verb)?.[0].test(first);
+      if(!skip){if(need===0&&verb!=='search'&&verb!=='turn'&&!/^the /i.test(text))return fix(m);continue;}
+      // "Was the music …?" is a question; so is anything that starts with a word that means something here.
+      if(asked&&verb!=='what'&&verb!=='remind'&&/^(?:pause|mute)$/.test(verb))continue;
+      if(!said&&need===0){if(skip===1&&!MEANT.has(bare)||/^(?:that|need|there|theres|thats|take|it|at)(?: (?:s|is|the))?$/.test(bare)&&verb==='set'||skip===2&&/^(?:that|there|their|theyre|at)\b/.test(bare)&&verb!=='what')return fix(m);continue;}
+      if(!said&&MEANT.has(bare))continue;
+      if(said||alike(first,verb)>=need)return fix(m);
+    }
+  }
+  // "In a mice Chrome", "flow Spotify": an app Talby knows, after something that sounds like open, close, maximize or minimize.
+  for(let skip=1;skip<=3&&skip<words.length;skip++){
+    const first=words.slice(0,skip).join(' '),app=/^(.+?)((?: and .+)?)$/i.exec(words.slice(skip).join(' ')),bare=first.toLowerCase().replace(/[^a-z ]/g,'');
+    if(!app||MEANT.has(bare)||app[1].split(' ').length>3)continue;
+    const heard=app[1].toLowerCase(),names=known(),target=names.includes(heard)?app[1]:skip>1&&closest(heard,names,{least:0.85,lead:0.05})?.name;if(!target)continue;
+    const verb=SAID.find(s=>s[1]==='close')[0].test(first)?'close':closest(first,Object.keys(VERBS),{least:skip>1?0.68:0.55,lead:0.06})?.name;
+    if(verb)return VERBS[verb]+' '+title(target)+app[2];
+  }
+  return null;
+}
+// interpret: the request parser. A sentence it already understands is never touched beyond its spelling.
+const LOST=new Set(['ai','blocked','clarify']);
+const RISKY=new Set(['ai','blocked','clarify','power','files','file','send','email','clipboard','recycle-bin','keys','type','click']);
+function fixMisheard(text,{interpret,installed=[]}={}){
+  if(typeof text!=='string'||text.length>400)return text;
+  const spelled=spell(text),words=clean(spelled);
+  if(!words||words.length>160||/[Ͱ-Ͽ]/.test(words))return spelled;
+  const read=interpret||(t=>require('./request-routing.cjs').interpretRequest(t,{messages:[]}));
+  const type=t=>{try{return read(t);}catch{return {type:'ai'};}};
+  const now=type(words),lost=LOST.has(now?.type),guess=now?.type==='start-app'||now?.type==='window'||now?.type==='plan'&&now.steps?.some(s=>s.type==='start-app');
+  if(!lost&&!guess){
+    // Understood anyway, but written oddly ("Cause the music" already pauses): show the words that were meant.
+    const same=SAID.some(([re])=>re.test(words.split(' ')[0]))&&firstWord(words,/\?\s*$/.test(spelled));
+    return same&&JSON.stringify(type(same))===JSON.stringify(now)?same+'.':spelled;
+  }
+  for(const better of [nameByEar(words,installed),lost?firstWord(words,/\?\s*$/.test(spelled)):null]){
+    if(!better||better.toLowerCase()===words.toLowerCase())continue;
+    const next=nameByEar(better,installed)||better,intent=type(next);
+    if(intent&&!RISKY.has(intent.type)&&!(intent.type==='plan'&&intent.steps?.some(s=>RISKY.has(s.type))))return next+'.';
+  }
+  return spelled;
+}
+module.exports={fixMisheard,spell};

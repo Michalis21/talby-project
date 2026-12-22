@@ -7,6 +7,8 @@ function parseVoiceHeard(text){
   const t=fold(text).replace(/^(?:hey |ok |okay )?talby[,!]?\s*/,'');
   if(/^(?:what (?:did|have) you (?:just )?(?:hear|heard)|what have you heard|what did you just hear|what did i (?:just )?say|show (?:me )?what you (?:heard|recorded)|what have you recorded)(?: me say)?(?: today| recently)?$/.test(t))return {type:'help',topic:'voice-heard'};
   if(/^(?:forget|delete|clear|erase) (?:what you (?:heard|recorded)|(?:my |all my |the )?voice (?:requests|history|transcripts?))$/.test(t))return {type:'help',topic:'voice-forget'};
+  if(/^(?:what (?:have|did) you (?:learn|learned|learnt)(?: about)? (?:about )?(?:how i (?:say|pronounce) things|my (?:voice|accent|pronunciation))|(?:show|tell me) how i (?:say|pronounce) things|do you (?:know|understand) my accent)$/.test(t))return {type:'help',topic:'my-voice'};
+  if(/^(?:forget|reset|clear|delete) (?:how i (?:say|pronounce) things|my (?:accent|pronunciations?))$/.test(t))return {type:'help',topic:'my-voice-forget'};
   if(/^(?:play(?: me)? back|replay|play) (?:what (?:you|talby) (?:just )?heard|(?:my |the )?last (?:voice )?(?:request|recording)|what i (?:just )?said)$|^(?:replay|play back) (?:that|it)$|^what did (?:that|i) sound like$|^let me hear what you heard$|^why did you mis(?:hear|understand)(?: me| that| what i said)?$|^how did i sound$/.test(t))return {type:'help',topic:'voice-replay'};
   return null;
 }

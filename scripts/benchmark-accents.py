@@ -1,8 +1,8 @@
 """How well does Talby hear English spoken with different accents?
 
-python benchmark-accents.py MODEL_DIR VOICE_DIR OUT.json
-Speaks everyday requests with voices trained on real speakers from ten regions (the VCTK recordings, CC BY 4.0,
-through the Piper voice in VOICE_DIR) and decodes each one twice: with the full 30 s window and as shipped
+python benchmark-accents.py MODEL_DIR VOICES_DIR OUT.json
+Speaks everyday requests with voices trained on real speakers (the Piper voices below, inside VOICES_DIR)
+and decodes each one twice: with the full 30 s window and as shipped
 (audio/window.py). scripts/score-accents.cjs then asks Talby's own request parser whether the heard words lead to
 the same action. Measurement only, nothing here ships. A synthetic voice softens an accent, so this can show a
 problem but it cannot prove that every real speaker is understood.
@@ -19,31 +19,40 @@ from platform_support import prepare_platform  # noqa: E402
 prepare_platform()
 import numpy as np  # noqa: E402
 
-SPEAKERS = {"Indian (p248)": "p248", "Indian (p376)": "p376", "Scottish (p234)": "p234", "Irish (p245)": "p245",
-            "Northern Irish (p292)": "p292", "Welsh (p253)": "p253", "English (p226)": "p226", "Australian (p326)": "p326",
-            "New Zealand (p335)": "p335", "South African (p314)": "p314", "American (p294)": "p294", "Canadian (p302)": "p302"}
+# Two sets of voices trained on real speakers: CMU ARCTIC (people from several countries) and LibriTTS-R (free to use).
+VOICES = {"vits-piper-en_US-arctic-medium": {"Scottish": "awb", "Canadian": "jmk", "Indian 1": "ksp", "Indian 2": "aup", "Indian 3": "axb",
+                                             "Indian 4": "gka", "Indian 5": "slp", "American 1": "slt", "American 2": "bdl"},
+          "vits-piper-en_US-libritts_r-medium": {"Reader 1": 0, "Reader 2": 100, "Reader 3": 250, "Reader 4": 400, "Reader 5": 600, "Reader 6": 800}}
 REQUESTS = ["Search YouTube and open MrBeast's show.", "Open Notepad.", "Mute the sound.", "Pause the music.", "Open Spotify and play Coldplay.",
             "Set a timer for ten minutes.", "Set a timer for ten minutes, no, make it fifteen.", "Turn the volume down to thirty percent.",
             "Remind me to call the dentist tomorrow at nine.", "Search for flights to Rome.", "Close Chrome and open the calculator.",
             "Take a screenshot.", "What time is it?", "Maximize Notepad."]
 
 
-def speak(voice_dir):
+def resample(pcm, rate, to=16000):
+    """Without folding: plain interpolation turned every "s" into noise and blamed the accent for it."""
+    count = int(len(pcm) * to / rate)
+    spectrum, out = np.fft.rfft(pcm), np.zeros(count // 2 + 1, complex)
+    keep = min(len(spectrum), len(out))
+    out[:keep] = spectrum[:keep]
+    return (np.fft.irfft(out, count) * count / len(pcm)).astype(np.float32)
+
+
+def speak(voices_dir):
     import sherpa_onnx
-    voice_dir = Path(voice_dir)
-    model = next(voice_dir.glob("*.onnx"))
-    ids = json.loads((voice_dir / (model.name + ".json")).read_text(encoding="utf8"))["speaker_id_map"]
-    tts = sherpa_onnx.OfflineTts(sherpa_onnx.OfflineTtsConfig(model=sherpa_onnx.OfflineTtsModelConfig(
-        vits=sherpa_onnx.OfflineTtsVitsModelConfig(model=str(model), tokens=str(voice_dir / "tokens.txt"), data_dir=str(voice_dir / "espeak-ng-data")),
-        num_threads=4)))
     clips = []
-    for accent, name in SPEAKERS.items():
-        for text in REQUESTS:
-            made = tts.generate(text, sid=ids[name], speed=1.0)
-            pcm = np.asarray(made.samples, dtype=np.float32)
-            at = np.arange(0, len(pcm), made.sample_rate / 16000)
-            pcm = np.interp(at, np.arange(len(pcm)), pcm).astype(np.float32)
-            clips.append((accent, text, pcm * (.5 / max(.01, float(np.abs(pcm).max())))))
+    for folder, speakers in VOICES.items():
+        voice_dir = Path(voices_dir) / folder
+        model = next(voice_dir.glob("*.onnx"))
+        ids = json.loads((voice_dir / (model.name + ".json")).read_text(encoding="utf8")).get("speaker_id_map", {})
+        tts = sherpa_onnx.OfflineTts(sherpa_onnx.OfflineTtsConfig(model=sherpa_onnx.OfflineTtsModelConfig(
+            vits=sherpa_onnx.OfflineTtsVitsModelConfig(model=str(model), tokens=str(voice_dir / "tokens.txt"), data_dir=str(voice_dir / "espeak-ng-data")),
+            num_threads=4)))
+        for accent, name in speakers.items():
+            for text in REQUESTS:
+                made = tts.generate(text, sid=ids[name] if isinstance(name, str) else name, speed=1.0)
+                pcm = resample(np.asarray(made.samples, dtype=np.float32), made.sample_rate)
+                clips.append((accent, text, pcm * (.5 / max(.01, float(np.abs(pcm).max())))))
     return clips
 
 
@@ -53,7 +62,7 @@ def main():
     from transcription import recognize_pcm
     from window import quick_whisper
     clips, rng, rows = speak(sys.argv[2]), np.random.default_rng(7), []
-    print(f"{len(clips)} clips from {len(SPEAKERS)} speakers", flush=True)
+    print(f"{len(clips)} clips from {len({c[0] for c in clips})} speakers", flush=True)
     for name, kind in (("full", WhisperModel), ("shipped", quick_whisper(WhisperModel))):
         model = kind(sys.argv[1], device="cpu", compute_type="int8", cpu_threads=4, local_files_only=True)
         scores, listen, live = [], model.transcribe, []
