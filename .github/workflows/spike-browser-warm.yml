@@ -1,0 +1,30 @@
+name: Spike browser warm-up
+on:
+  push:
+    branches: [claude/spike-browser-warm]
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - shell: pwsh
+        run: |
+          $page="$env:RUNNER_TEMP\page.html"; Set-Content $page '<title>SPIKEPAGE</title>ok'; $url='file:///'+$page.Replace('\','/')
+          $paths=@{chrome=@("$env:ProgramFiles\Google\Chrome\Application\chrome.exe");msedge=@("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe")}
+          function Quit($n){ Get-Process $n -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 3 }
+          function Seen($n,$sw){ while($sw.ElapsedMilliseconds -lt 20000){ if(Get-Process $n -ErrorAction SilentlyContinue | Where-Object {$_.MainWindowTitle -like '*SPIKEPAGE*'}){return $sw.ElapsedMilliseconds}; Start-Sleep -Milliseconds 15 }; return -1 }
+          foreach($n in 'chrome','msedge'){
+            $exe=$paths[$n][0]; Quit $n
+            Start-Process $exe @('--no-first-run','--no-default-browser-check',$url); Start-Sleep 12; Quit $n   # first-ever start does not count
+            foreach($round in 1..5){ foreach($kind in 'cold','warm300','warm800','running'){
+              Quit $n
+              if($kind -like 'warm*'){ Start-Process $exe @('--no-startup-window','--no-first-run'); Start-Sleep -Milliseconds ([int]$kind.Substring(4)) }
+              if($kind -eq 'running'){ Start-Process $exe @('--no-first-run','about:blank'); Start-Sleep 5 }
+              $shown=@(Get-Process $n -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0).Count
+              $sw=[Diagnostics.Stopwatch]::StartNew(); Start-Process $exe @('--no-first-run',$url); $ms=Seen $n $sw
+              Write-Output "RESULT $n $kind round=$round ms=$ms windowsBefore=$shown"
+            }}
+            Quit $n; Start-Process $exe @('--no-startup-window','--no-first-run'); foreach($s in 2,10,30){ Start-Sleep $s; $p=@(Get-Process $n -ErrorAction SilentlyContinue); Write-Output "ALIVE $n after+$s processes=$($p.Count) memMB=$([int](($p|Measure-Object WorkingSet64 -Sum).Sum/1MB)) windows=$(@($p|Where-Object MainWindowHandle -ne 0).Count)" }
+          }
