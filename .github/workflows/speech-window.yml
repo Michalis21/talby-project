@@ -36,7 +36,12 @@ jobs:
       - run: python audio\install_model.py --destination "$env:RUNNER_TEMP\model"
       - run: python scripts\benchmark-short-context.py "$env:RUNNER_TEMP\model" "$env:RUNNER_TEMP\clips"
   accents:
-    name: English accents
+    name: English accents (${{ matrix.model }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # shipped, then candidates; the shipped one stays first in every comparison.
+        model: [shipped, Systran/faster-whisper-small.en, Systran/faster-distil-whisper-small.en]
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -53,7 +58,10 @@ jobs:
       - run: python -m pip install --disable-pip-version-check -r audio\requirements-lock.txt
       # Only this test machine speaks with these voices; they are not part of Talby.
       - run: python -m pip install --disable-pip-version-check --no-deps sherpa-onnx==1.12.40 sherpa-onnx-core==1.12.40
-      - run: python audio\install_model.py --destination "$env:RUNNER_TEMP\model"
+      - if: matrix.model == 'shipped'
+        run: python audio\install_model.py --destination "$env:RUNNER_TEMP\model"
+      - if: matrix.model != 'shipped'
+        run: python -c "from faster_whisper import download_model; import os; download_model('${{ matrix.model }}', output_dir=os.path.join(os.environ['RUNNER_TEMP'], 'model'))"
       - name: Fetch the voices
         shell: bash
         run: |

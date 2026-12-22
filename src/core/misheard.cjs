@@ -16,6 +16,10 @@ const FORMS=[
   [/\b(?:mister|mistah|mistar)\.? (?=[a-z])/gi,'Mr. '],[/\bm\.? ?r\.? (?=[a-z]{2})/gi,'Mr. '],[/\b(?:missus|missis)\.? (?=[a-z])/gi,'Mrs. '],
   // The best known channel of all is written as one word.
   [/\bmr\.? ?beast(?=['’]?s?\b)/gi,'MrBeast'],
+  [/\bopen(?=mr\.? ?beast)/gi,'open '],[/\b(mrbeast(?:['’]?s)?)(?=(?:show|channel|video)s?\b)/gi,'$1 '],
+  // A pause for breath after the first word: "Open, Spotify, and play Coldplay".
+  [/^(open|close|play|launch|start|search|mute|pause|take|set), (?=\S)/i,'$1 '],[/^(open [\w .]{2,24}), (and play\b)/i,'$1 $2'],
+  [/^take (?:the|this|my) screenshot(?=[.!]?$)/i,'take a screenshot'],
   [/\b(?:wi|why|wee|whi) ?(?:fi|fy|phi|fee)\b/gi,'Wi-Fi'],[/\bblue tooth\b/gi,'Bluetooth'],
   [/\bscreen (?:shot|shut|short|shoot)\b/gi,'screenshot'],[/\bnote pad\b/gi,'Notepad'],
   // "… for ten minutes, now make it fifteen": said as a correction, heard as "now".
@@ -50,8 +54,8 @@ const MEANT=new Set(('a an the is are was were do does did dont never not no and
   'open close quit launch turn set take search look remind call send email write read say type copy paste add put move lock minimize maximize restore switch help skip next previous louder quieter it this that').split(' '));
 // Heard this often for a short command although it is a word of its own, and harmless to follow.
 const SAID=[
-  [/^(?:pass|cause|paws|pours|pose|pulse|oz|poors|pores|was|twas)$/i,'pause'],
-  [/^(?:newt|nude|moot|mewt|meet|you|ute|hugh|yeet|knew|new|neat|need|eat|meat|mud|beat|use|u|you to|new to|you do|it'?ll)$/i,'mute'],
+  [/^(?:pass|cause|paws|pours|pose|pulse|oz|poors|pores|was|twas|post|host|ask|as|has|ours|buzz|force)$/i,'pause'],
+  [/^(?:newt|nude|moot|mewt|meet|you|ute|hugh|yeet|knew|new|neat|need|eat|meat|mud|beat|use|u|you to|new to|you do|it'?ll|upe|youth|yuta)$/i,'mute'],
   [/^(?:flow|flows|blow|blows|low|lows|glow|clothes|cloth|floa|lose|loss|plus|chloe|clothe|those)$/i,'close'],
   [/^(?:burn|turned|burned|dunned|run|drawn|done|down|pin|torn|term|ten|tone|and)$/i,'turn']
 ];
@@ -119,7 +123,7 @@ function fixMisheard(text,{interpret,installed=[]}={}){
   if(!words||words.length>160||/[Ͱ-Ͽ]/.test(words))return spelled;
   const read=interpret||(t=>require('./request-routing.cjs').interpretRequest(t,{messages:[]}));
   const type=t=>{try{return read(t);}catch{return {type:'ai'};}};
-  const now=type(words),lost=LOST.has(now?.type),guess=now?.type==='start-app'||now?.type==='window'||now?.type==='plan'&&now.steps?.some(s=>s.type==='start-app');
+  const now=type(words),lost=LOST.has(now?.type),guess=now?.type==='start-app'||now?.type==='window'||now?.type==='plan'&&now.steps?.some(s=>['start-app','window'].includes(s.type));
   if(!lost&&!guess){
     // Understood anyway, but written oddly ("Cause the music" already pauses): show the words that were meant.
     const same=SAID.some(([re])=>re.test(words.split(' ')[0]))&&firstWord(words,/\?\s*$/.test(spelled));

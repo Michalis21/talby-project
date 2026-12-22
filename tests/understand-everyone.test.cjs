@@ -91,3 +91,16 @@ test('an app name says enough when the word before it was lost',()=>{
   same('Remind me to water the plants in twenty minutes',['The mind need to water the plants in 20 minutes','the mine need to water the plants in twenty minutes']);
   for(const said of ['Hello Spotify','Twelve Spotify','I love Chrome','Is Chrome fast?','Those songs','next summer','Blow up the balloons'])assert.equal(interpretRequest(fixMisheard(said),{now}).type,interpretRequest(said,{now}).type,said);
 });
+test('said as a wish, still a request',()=>{
+  same('turn the volume down',["it's too loud",'too loud']);same('turn the volume up',["I can't hear it","I can't hear anything"]);
+  same('turn the brightness down',['the screen is too bright','dim the screen a little']);same('set the volume to 50%',['half volume']);
+  same('set a timer for five minutes',['give me five minutes','countdown from five minutes','let me know when five minutes are up','set a pasta timer for five minutes','ping me in five minutes']);
+  same('remind me in half an hour to call mum',['nudge me in half an hour to call mum']);same('remind me to call dad at five',["don't let me forget to call dad at five"]);
+  same('pause',['pause that','pause it']);same('next song',['skip this','next one']);same('open Notepad',['run notepad','can you get notepad going']);
+  same('play MrBeast on youtube',['watch MrBeast on YouTube']);
+  for(const said of ['give me a minute','run a marathon with me','tell me when the war ended','time flies','close it','stop that'])assert.ok(!['timer','app','window','search'].includes(interpretRequest(said,{now}).type),said);
+});
+test('small slips of the pen around a name',()=>{
+  same("Search YouTube and open MrBeast's show",["Search YouTube and OpenMrBeast's show"]);same('Open Spotify and play Coldplay',['Open, Spotify, and play Coldplay.']);
+  same('Pause the music',['Host the music.','Ask the music.']);same('Close Chrome and open the calculator',['Close Crone and open the calculator.']);same('Take a screenshot',['Take the screenshot.']);
+});
