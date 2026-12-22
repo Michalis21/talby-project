@@ -24,7 +24,7 @@ const base0={state:'idle',message:'',settings:{interfaceLanguage:'en',voiceEnabl
 const user={id:'u1',role:'user',text:'x',time:now-1000};
 const scenarios=[
   ['timer',{...base0,messages:[user,msg('Timer set for 25 minutes.','timer')],timers:[{id:'t1',label:'25 minute timer',reminder:false,seconds:1500,due:now+1499000,fired:false}]},'timer'],
-  ['reminder',{...base0,messages:[user,msg('Reminder set for 20 minutes. Call mum','timer')],timers:[{id:'t2',label:'Call mum',reminder:true,seconds:1200,due:now+1199000,fired:false}]},'timer'],
+  ['reminder',{...base0,messages:[user,msg('I’ll remind you at 20:34, in 20 minutes: Call mum.','timer')],timers:[{id:'t2',label:'Call mum',reminder:true,seconds:1200,due:now+1199000,fired:false}]},'timer'],
   ['timers',{...base0,messages:[user,msg('Call mum — 1190 seconds left.\nTimer — 300 seconds left.\nTea — 61 seconds left · paused.','timer',{time:now-60000})],timers:[{id:'t2',label:'Call mum',reminder:true,seconds:1200,due:now+1190000,fired:false},{id:'t4',label:'',reminder:false,seconds:600,due:now+300000,fired:false},{id:'t5',label:'Tea',reminder:true,seconds:240,due:now+61000,paused:true,remainingMs:61000,fired:false}]},'timers'],
   ['weather',{...base0,messages:[user,msg('Today, Athens, Greece: partly cloudy, 12–21°C, chance of rain up to 20%.\nSource: Open-Meteo.','weather')]},'weather'],
   ['rain',{...base0,messages:[user,msg('Yes, rain is likely. Tomorrow morning in London, United Kingdom: chance of rain up to 80%, light rain, 7–11°C.\nSource: Open-Meteo.','weather')]},'weather'],

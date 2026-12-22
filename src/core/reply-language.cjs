@@ -53,7 +53,7 @@ const RULES=[
 // Split after a full stop that ends a sentence, keeping names such as "talby.app" whole.
 const sentences=text=>text.split(/(?<=\.)\s+(?=\p{Lu}|“|\d)/u);
 // Whole replies that carry a free-text label after the first sentence.
-const WHOLE=[[/^Reminder set for (\d[^.]*)\. (.+)$/s,m=>`Η υπενθύμιση ορίστηκε σε ${dur(m[1])}: ${m[2]}`]];
+const WHOLE=[[/^I’ll remind you at (\d{1,2}:\d\d(?: [AP]M)?), in [^:]+: (.+)$/s,m=>`Θα στο θυμίσω στις ${m[1]}: ${m[2]}`],[/^Reminder set for (\d[^.]*)\. (.+)$/s,m=>`Η υπενθύμιση ορίστηκε σε ${dur(m[1])}: ${m[2]}`]];
 function toGreek(message){
   if(typeof message!=='string'||!message||/\n/.test(message))return message;
   for(const [re,fn] of WHOLE){const m=message.trim().match(re);if(m)return fn(m);}

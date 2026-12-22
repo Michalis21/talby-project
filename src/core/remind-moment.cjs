@@ -116,6 +116,16 @@ function answerWhen(reply,what,interpret,now=new Date()){
   return r&&(r.type==='timer'||r.type==='recurring'||r.type==='calendar'||r.type==='help'&&r.topic==='rules')?r:null;
 }
 
+// "I’ll remind you at 20:34, in 20 minutes: call Alex." The time first: it is what people check.
+function longSpan(seconds){
+  const h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60),s=Math.round(seconds%60),n=(x,w)=>`${x} ${w}${x===1?'':'s'}`;
+  return [h&&n(h,'hour'),m&&n(m,'minute'),!h&&s&&n(s,'second')].filter(Boolean).join(' and ')||'a moment';
+}
+function setMessage({label,seconds},now=Date.now()){
+  const at=/^(.*?) \((?:(tomorrow|[A-Z]\w+day) )?(\d{1,2}:\d\d(?: [AP]M)?)\)$/s.exec(label),words=(at?at[1]:label).trim(),what=/^(?:your )?reminder$/i.test(words)?'':`: ${words.replace(/\bmy\b/g,'your')}`;
+  const when=at?`${at[2]?at[2]==='tomorrow'?'tomorrow ':`on ${at[2]} `:''}at ${at[3]}`:seconds<60?`in ${longSpan(seconds)}`:`at ${clock(now+seconds*1000)}, in ${longSpan(seconds)}`;
+  return `I’ll remind you ${when}${what}${/[.!?]$/.test(what)?'':'.'}`;
+}
 // ---- Which meeting, and when ----
 const fold=s=>String(s||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 const clock=at=>require('./clock.cjs').clockTime(at);
@@ -162,11 +172,13 @@ const THIS=/^(?:about )?(?:(?:read|finish|check|look at|come back to|get back to
 const BROWSER=/^(.*?)(?: and \d+ more pages?)?(?: - (?:Profile \d+|Personal|Work|Person \d+))? ?[-—–] ?(?:Google Chrome|Microsoft.{0,3} ?Edge|Brave|Mozilla Firefox|Opera|Vivaldi)$/u;
 const wantsThis=label=>THIS.test(String(label).replace(/ \([^()]*\d{1,2}:\d\d(?: [AP]M)?\)$/,''));
 // "Invoice 2027 - Google Chrome" → {name:"Invoice 2027", web:true}
-function windowName(title){const t=String(title||'').replace(/^[*●•\s]+/,'').replace(/^\(\d+\) /,'').replace(/\s+/g,' ').trim(),web=BROWSER.exec(t);return web?{name:web[1].trim().slice(0,120),web:true}:{name:t.replace(/ [-–—] (?:Word|Excel|PowerPoint|Notepad|Adobe Acrobat.*|WordPad|Paint)$/,'').slice(0,120),web:false};}
+const NOBODY=/^(?:untitled|default|new tab|start page|home|about:blank|document ?\d*|book ?\d*|presentation ?\d*|program manager|)$/i;
+function windowName(title,app=''){const got=nameOf(title);return NOBODY.test(got.name)?{name:app?`the ${app} window`:'',web:false}:got;}
+function nameOf(title){const t=String(title||'').replace(/^[*●•\s]+/,'').replace(/^\(\d+\) /,'').replace(/\s+/g,' ').trim(),web=BROWSER.exec(t);return web?{name:web[1].trim().slice(0,120),web:true}:{name:t.replace(/ [-–—] (?:Word|Excel|PowerPoint|Notepad|Adobe Acrobat.*|WordPad|Paint)$/,'').slice(0,120),web:false};}
 // The page with that title that was open last. Only http(s), and only an exact title: a near miss is somebody else's page.
 function pageFor(name,pages){const want=fold(name),hit=want.length>1&&pages.filter(p=>fold(p.title)===want&&/^https?:\/\//.test(p.url)).sort((a,b)=>b.at-a.at)[0];return hit?hit.url:null;}
 // "this (tomorrow 09:00)" → "Invoice 2027 (tomorrow 09:00)"; "read this" → "read “Invoice 2027”".
 function nameThis(label,name){const at=/ \([^()]*\d{1,2}:\d\d(?: [AP]M)?\)$/.exec(label)?.[0]||'',words=label.slice(0,label.length-at.length).replace(/^about /i,'');return (/^(?:this|that|it)(?: \w+)?$/i.test(words)?name:words.replace(/\b(?:this|that|it)(?: \w+)?$/i,`“${name}”`))+at;}
 function cleanAbout(a){return a&&typeof a==='object'&&typeof a.name==='string'&&a.name.length<=120&&(typeof a.url==='string'&&/^https?:\/\/[^\s]{3,2000}$/.test(a.url)||typeof a.link==='string'&&a.link.length<=500)?{name:a.name,...(a.url?{url:a.url}:{link:a.link,...(a.folder===true?{folder:true}:{})})}:null;}
 const OPEN_IT=/^(?:(?:ok|okay|yes|yeah|sure),? )?(?:please )?(?:open|show(?: me)?|take me to|go (?:back )?to|bring up) (?:it|that|this|that one|the (?:page|document|file|thing))(?: (?:now|please|again|up))?[.!]*$/i;
-module.exports={parseMoment,answerWhen,pickEvent,meetingLabel,meetingMessage,soonMessage,cleanMeeting,moved,movedMessage,wantsThis,windowName,pageFor,nameThis,cleanAbout,OPEN_IT,LEAD_MIN};
+module.exports={setMessage,parseMoment,answerWhen,pickEvent,meetingLabel,meetingMessage,soonMessage,cleanMeeting,moved,movedMessage,wantsThis,windowName,pageFor,nameThis,cleanAbout,OPEN_IT,LEAD_MIN};

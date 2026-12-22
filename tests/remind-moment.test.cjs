@@ -83,9 +83,16 @@ test('when the meeting moves, the reminder moves; an empty calendar or next week
   const z=ms=>new Date(ms).toISOString().replace(/[-:]|\.\d+/g,''),ics=parseICS(`BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:q1\nSUMMARY:Budget\nDTSTART:${z(now)}\nDTEND:${z(now+MIN)}\nEND:VEVENT\nEND:VCALENDAR`);
   assert.equal(eventsBetween(ics,now-1,now+MIN,{ids:true})[0].uid,'q1');assert.equal('uid' in eventsBetween(ics,now-1,now+MIN)[0],false);
 });
+test('the answer names the time first, then what',()=>{
+  const at=(label,seconds)=>rm.setMessage({label,seconds},now);
+  assert.equal(at('call Alex',1200),'I’ll remind you at 10:20, in 20 minutes: call Alex.');assert.equal(at('stretch',5400),'I’ll remind you at 11:30, in 1 hour and 30 minutes: stretch.');
+  assert.equal(at('take my pills (tomorrow 09:00)',82800),'I’ll remind you tomorrow at 09:00: take your pills.');assert.equal(at('pay rent (Friday 9:00 AM)',9e4),'I’ll remind you on Friday at 9:00 AM: pay rent.');
+  assert.equal(at('Reminder (18:00)',28800),'I’ll remind you at 18:00.');assert.equal(at('look up',30),'I’ll remind you in 30 seconds: look up.');
+});
 test('“this” gets the name of the page or document in front, and only an exact page is kept',()=>{
   assert.deepEqual(rm.windowName('(3) Cheap flights to Rome and 4 more pages - Personal - Microsoft\u200b Edge'),{name:'Cheap flights to Rome',web:true});
   assert.deepEqual(rm.windowName('*Budget 2027.xlsx - Excel'),{name:'Budget 2027.xlsx',web:false});
+  assert.deepEqual(rm.windowName('Untitled - Notepad','Notepad'),{name:'the Notepad window',web:false});assert.equal(rm.windowName('New Tab - Google Chrome','Chrome').name,'the Chrome window');
   assert.equal(rm.nameThis('this (tomorrow 09:00)','Cheap flights'),'Cheap flights (tomorrow 09:00)');assert.equal(rm.nameThis('read this article','Cheap flights'),'read “Cheap flights”');
   for(const t of ['this','it (tomorrow 09:00)','finish this','reply to this email'])assert.equal(rm.wantsThis(t),true,t);
   for(const t of ['call mum','this is a test','do it all','buy this and that'])assert.equal(rm.wantsThis(t),false,t);
