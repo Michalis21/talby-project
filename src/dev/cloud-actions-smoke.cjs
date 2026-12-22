@@ -25,9 +25,9 @@ class Drawn:Form{
   Shown+=(s,e)=>{keybd_event(0x12,0,0,UIntPtr.Zero);SetForegroundWindow(Handle);keybd_event(0x12,0,2,UIntPtr.Zero);Activate();};}
  protected override void OnPaint(PaintEventArgs e){e.Graphics.DrawString("Blue brush",big,Brushes.Black,30,45);e.Graphics.DrawString("Red brush",big,Brushes.Black,30,115);e.Graphics.DrawString(state,big,Brushes.Black,30,210);}
 }`;
-async function run({assert,report,db,command,last,front,swapFree,lookError,clearSettings}){
+async function run({assert,report,db,command,last,front,swapFree,swapOpen,lookError,clearSettings}){
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'desk-check-')),exe=path.join(dir,'DeskCheck.exe'),log=path.join(dir,'log.txt'),source=path.join(dir,'desk.cs');
-  fs.writeFileSync(source,SOURCE+DRAWN);fs.writeFileSync(log,'');let child=null,restore=()=>{};
+  fs.writeFileSync(source,SOURCE+DRAWN);fs.writeFileSync(log,'');let child=null,restore=()=>{},restoreOpen=()=>{};
   const did=()=>fs.readFileSync(log,'utf8').trim().split('\n').filter(Boolean).join(', ');
   const say=async text=>{try{await command(text);}catch(error){return 'ERROR '+error.message;}return last();};
   try{
@@ -59,10 +59,16 @@ async function run({assert,report,db,command,last,front,swapFree,lookError,clear
     assert('An app that names no buttons is read on this PC, after its own yes, and the painted words are clicked (CAT-A503) · '+drawnMs+' ms · '+words.slice(0,50)+' · '+drawn.replace(/\s+/g,' ').slice(0,140)+' · sent: '+(sent[n]||'').split('Controls:')[1]?.replace(/\s+/g,' ').slice(0,120),/doesn’t name its buttons/.test(words)&&still&&/^Done\. I checked: “Colour is blue”/.test(drawn)&&/drawn Blue$/.test(did()));
     wanted={keys:['left','up','left'],expect:'Score is 3'};const t3=performance.now(),played=await say('Play this game for me'),gameMs=Math.round(performance.now()-t3);
     assert('A game is played from what is painted: three moves land and the new score is read back (CAT-A504) · '+gameMs+' ms · '+played.replace(/\s+/g,' ').slice(0,120),/^Done\. I checked: “Score is 3”/.test(played)&&/(?:, move){3}$/.test(did())&&db.settings.learnedMoves.length===2);
+    // No account at all: free AI is not connected, and the open one plans the same task.
+    restore();restore=swapFree({usable:()=>false});let opened=0;
+    restoreOpen=swapOpen({act:async messages=>{opened++;const n=Number(/(\d+)\. \w+: Wrap lines/.exec(messages[1].content)?.[1]);return JSON.stringify({steps:[{do:'click',n}],finished:true,expect:'Lines are wrapped',say:''});}});
+    db.settings.learnedMoves=[];child.kill();await wait(300);child=spawn(exe,[log],{stdio:'ignore'});for(let i=0;i<40&&at?.title!=='Desk check';i++){await wait(150);at=await front().catch(()=>null);}await wait(400);
+    const t4=performance.now(),open=await say('Turn on line wrapping in this window'),openMs=Math.round(performance.now()-t4);
+    assert('With no account connected, the open AI plans the task and the answer says so (CAT-A505) · '+openMs+' ms without the AI’s own time · '+open.replace(/\s+/g,' ').slice(0,200),/^Done\./.test(open)&&/no account/.test(open)&&opened===1&&/Wrap lines$/.test(did()));
     const settled=did();
     const count=sent.length,off=await say('Turn off cloud actions');await say('Turn on line wrapping in this window').catch(()=>{});
-    assert('“Turn off cloud actions” really stops them (CAT-A501) · '+off.slice(0,60),/are off/.test(off)&&sent.length===count&&did()===settled);
+    assert('“Turn off cloud actions” really stops them (CAT-A501) · '+off.slice(0,60),/are off/.test(off)&&sent.length===count&&opened===1&&did()===settled);
     report.observations.push({feature:'cloud-actions',lookError:lookError(),firstMs:ms,learnedMs:fast,drawnMs,sentCharacters:sent[0]?.length});
-  }finally{restore();clearSettings();try{child?.kill();}catch{}await wait(300);try{fs.rmSync(dir,{recursive:true,force:true});}catch{}}
+  }finally{restoreOpen();restore();clearSettings();try{child?.kill();}catch{}await wait(300);try{fs.rmSync(dir,{recursive:true,force:true});}catch{}}
 }
 module.exports={run};

@@ -442,7 +442,7 @@ let inputTest=null,screenLocked=false,suspended=false;
 const {normalizePresentation,themeSource}=require('./core/presentation.cjs');
 const defaults={...normalizePresentation(),writingStyle:null,language:'auto',interfaceLanguage:'en',speechLanguages:['en'],followUpEnabled:true,followUpSeconds:3,clarificationSeconds:30,voiceEnabled:false,wakeSensitivity:'balanced',microphone:'',enhancedSpeech:false,reduceMotion:false,routeMode:'auto',manualRoute:null,localEngine:'auto',ollamaModel:null,wakeWordEnabled:false,dictationEnabled:true,dictationDictionary:[],speechRate:1,speechVoice:'',readAloud:false,spokenAcks:true,preferredPlayer:null,tolby:'observe',tolbyDismissed:[]};let db={settings:{...defaults},chats:[],active:null,timers:[],files:[],tasks:[],reminders:[],snippets:[],schedules:[],watchState:{},weatherPlace:null};const latencyLog=new LatencyLog(),memoryWrites=new Set();
 const latencyKind=type=>['ai','plan','clarify','blocked','calculation','system','folder'].includes(type)?type:/^timer|^stopwatch/.test(type)?'timer':['app','spotify-media'].includes(type)?'app':['website','search'].includes(type)?'browser':'local';
-let gateway,localAI,ollama,freeCloud,localSpeech,speechRestartPending=false,personalMemory,memoryWarning='';
+let gateway,localAI,ollama,freeCloud,openCloud,localSpeech,speechRestartPending=false,personalMemory,memoryWarning='';
 let pillCompact=true,pillRestTimer,pillLayout={mode:'idle',width:92,height:44},pillDismissed=true,activeTaskId=null,followUpMessageId=null;
 let folderAccess,accessWarning='',extensionPolicy,extensionPolicyWarning='';
 let browserBridge,desktopBridge,shutdownPending=false,shutdownComplete=false;
@@ -657,7 +657,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   if(!write&&source!=='schedule'){const ca=require('./core/cloud-actions.cjs').parseCloudActions(text);
     if(ca){const kept=require('./core/learned-moves.cjs').cleanMoves(db.settings.learnedMoves).length;cloudPause=null;
       if(ca.op==='forget')persistField('settings',{...db.settings,learnedMoves:[]});else persistField('settings',{...db.settings,cloudActions:ca.op==='on',...(ca.op==='off'?{cloudWords:false}:{})});
-      intent={type:'help',topic:'note-answer',message:ca.op==='on'?'Cloud actions are on. When I don’t know how to do something myself, your free AI works out the steps from the names on the screen, never a picture.'+(freeCloud?.snapshot().connected?'':' Connect free AI in Account & plan to use them.'):ca.op==='off'?'Cloud actions are off. Nothing about your screen goes to a cloud AI.':kept?`Forgot the ${kept===1?'one task':`${kept} tasks`} I had learned to do.`:'I haven’t learned any tasks yet.'};}}
+      intent={type:'help',topic:'note-answer',message:ca.op==='on'?'Cloud actions are on. When I don’t know how to do something myself, a free AI works out the steps from the names on the screen, never a picture. No account is needed.':ca.op==='off'?'Cloud actions are off. Nothing about your screen goes to a cloud AI.':kept?`Forgot the ${kept===1?'one task':`${kept} tasks`} I had learned to do.`:'I haven’t learned any tasks yet.'};}}
   if(intent.type==='help'&&intent.topic==='early-start'){db.settings.startEarly=intent.on;save();intent={type:'help',topic:'note-answer',message:intent.on?'Okay. I’ll open sites and apps while you’re still talking. Everything else waits for your whole sentence.':'Okay, I’ll wait until you finish speaking. Say “Start while I’m talking” to change it back.'};}
   if(intent.type==='help'&&intent.topic==='spoken-ack'){db.settings.spokenAcks=intent.on;save();intent={type:'help',topic:'note-answer',message:intent.on?'Okay. I’ll say a short word now and then when something is done.':'Okay, I’ll stay quiet when I finish things. Say “Say okay when you’re done” to change it back.'};}
   if(intent.type==='help'&&intent.topic==='guide-speed'){db.settings.guideSpeed=intent.speed;save();intent={type:'help',topic:'note-answer',message:intent.speed==='slow'?'Okay, I’ll show you things slower. Say “Show me faster” to speed up.':intent.speed==='fast'?'Okay, I’ll show you things faster. Say “Show me slower” to slow down.':'Back to the normal pace.'};}
@@ -763,7 +763,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       const reply=goal&&await cloudAction(goal,{text,wentAhead,again:cloudAgain,signal,scope,taskId});
       if(reply){if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}
     }
-    if(intent.type==='blocked')throw Object.assign(new Error(intent.message+(process.platform==='win32'&&freeCloud?.snapshot().connected===false&&!['local','manual'].includes(normalizeMode(db.settings.routeMode))&&db.settings.cloudActions!==false&&require('./core/cloud-actions.cjs').cloudGoal(text,intent)?' Or connect free AI in Account & plan, and I can work out the steps in the app in front.':'')),{reason:intent.reason,notStarted:true});
+    if(intent.type==='blocked')throw Object.assign(new Error(intent.message),{reason:intent.reason,notStarted:true});
     if(intent.type==='calculation'){
       if(intent.error)throw Object.assign(new Error(intent.error),{reason:'validation',notStarted:true});
       traceOutcome='answered';
@@ -1152,7 +1152,13 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId}){
   const look=async()=>{try{const {window,items}=await again3(()=>desktopBridge.listFront({talbyPid:process.pid,signal}));return {window,items:items.filter(i=>i.name.trim())};}
     catch(error){if(signal.aborted)throw error;return {window:null,items:[]};}};
   const first=await look(),known=first.window&&!waiting&&!ca.isGame(goal)?moves.recall(db.settings.learnedMoves,goal,first.window.app):null;
-  const usable=freeCloud?.usable()===true;if(!usable&&!known)return null;
+  const usable=freeCloud?.usable()===true;if(!usable&&!openCloud&&!known)return null;
+  // The person's own free AI first when connected; the open one needs no account. A game takes many turns, so it starts with the one that has no daily limit.
+  const planners=[usable&&['own',freeCloud],openCloud&&['open',openCloud]].filter(Boolean);if(ca.isGame(goal))planners.reverse();
+  let usedOpen=false;
+  const plan=async(messages,schema)=>{let failed=null;
+    for(const [name,planner] of planners){try{if(name==='open')usedOpen=true;return await planner.act(messages,schema,signal);}catch(error){if(signal.aborted||!error.code)throw error;failed??=error;}}
+    throw failed||Object.assign(new Error('The steps I remembered didn’t work here, and free AI isn’t available right now.'),{code:'unavailable'});};
   // Typed in Talby itself, no app is in front: only a request that names its app can still be done (it is opened first).
   if(!first.window&&!waiting&&!ca.namesApp(goal))return goal===text.trim()?null:{message:'I can’t see an app in front. Click into the one you mean, then say it again by voice.',evidence:{state:'unchanged',method:'uia-read'}};
   // A private window is refused at once, not after asking for a yes.
@@ -1167,7 +1173,7 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId}){
   try{
     result=await ca.runCloudAction({goal,look,signal,known,resume:waiting&&waiting.kind!=='consent'?waiting.run:null,approved:wentAhead&&waiting?.kind==='step',
       paused:()=>pausableWorkflow?.requested===true,say:words=>runtime.set(/^Working out/.test(words)?'thinking':'executing',words),
-      game:ca.isGame(goal),left:()=>freeCloud?.snapshot().remaining??0,maySee:db.settings.cloudWords===true,see:async window=>{
+      game:ca.isGame(goal),left:()=>openCloud?Infinity:freeCloud?.snapshot().remaining??0,maySee:db.settings.cloudWords===true,see:async window=>{
         const {windowsOcr}=require('./core/screen-text.cjs');let shot=null;
         try{shot=await captureWindowFile(window);const {results:[one]=[]}=await windowsOcr([shot.file],{signal,words:true});return one?.ok?require('./core/screen-words.cjs').screenWords(one,window):{items:[],text:''};}
         catch(error){if(signal.aborted)throw error;return {items:[],text:''};}finally{await shot?.cleanup();}},
@@ -1180,7 +1186,7 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId}){
       keys:step=>act(step.do==='type'?{type:'keys',text:step.text,repeat:1}:step.do==='key'?{type:'keys',combo:step.combo,repeat:1}:{type:'keys',scroll:step.direction,repeat:3}),
       open:async name=>{const target=interpretRequest('open '+name,{messages:[]});if(!['app','website','start-app','address'].includes(target.type))return false;
         try{await act(target);return true;}catch(error){if(signal.aborted||/blocked in Extensions/.test(error.message))throw error;return false;}},
-      ask:(messages,schema)=>{if(!usable)throw Object.assign(new Error('The steps I remembered didn’t work here, and free AI isn’t available right now.'),{code:'unavailable'});return freeCloud.act(messages,schema,signal);}});
+      ask:plan});
   }finally{if(pausableWorkflow?.id===taskId){pausableWorkflow=null;syncHandsOff();}}
   if(result.state==='words'){await issueApproval(text,{window:result.window});cloudPause={kind:'words',request:text,goal,run:result.run,at:Date.now()};return {message:require('./core/screen-words.cjs')[ca.isGame(goal)?'GAME_CONSENT':'CONSENT'],evidence:{state:result.steps?'handoff':'unchanged',method:result.steps?'uia-invoke':'uia-read'}};}
   if(result.state==='approval'){await issueApproval(text,{window:result.window});cloudPause={kind:'step',request:text,goal,run:result.run,at:Date.now()};}
@@ -1190,7 +1196,7 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId}){
     if(JSON.stringify(after)!==JSON.stringify(before))persistField('settings',{...db.settings,learnedMoves:after});
   }
   const state=result.state==='done'?'verified':result.steps?'handoff':'unchanged';
-  return {message:ca.report(result,{remaining:freeCloud?.snapshot().remaining}),evidence:{state,method:state==='verified'?'uia-read-back':state==='handoff'?'uia-invoke':'uia-read'}};
+  return {message:ca.report(result,{remaining:freeCloud?.snapshot().remaining,open:usedOpen}),evidence:{state,method:state==='verified'?'uia-read-back':state==='handoff'?'uia-invoke':'uia-read'}};
 }
 async function executeLocal(intent,signal,beforeDispatch,prepared,index=0){
     const scope=memoryScope(),taskId=activeTaskId;
@@ -2782,6 +2788,8 @@ app.whenReady().then(async()=>{
   // A fresh profile (development copies run with their own) reuses the model the installed Talby already verified.
   if(app.isPackaged&&!smokeMode&&!localAI.installed()){const installedProfile=path.join(app.getPath('appData'),'talby-desktop','on-device-ai');
     if(path.resolve(installedProfile).toLowerCase()!==path.resolve(localDir).toLowerCase())setTimeout(()=>localAI.importFrom(installedProfile).catch(()=>{}),3000).unref();}
+  // No account needed for cloud actions. Self-tests must not reach a real service, so they swap in their own.
+  openCloud=smokeMode?null:new (require('./core/open-cloud.cjs').OpenCloud)();
   freeCloud=new FreeCloud({
     openUrl:url=>shell.openExternal(url),
     loadKey:()=>freeKeyStore().read(),
@@ -3499,6 +3507,7 @@ app.whenReady().then(async()=>{
             {const file=selectedFile,mode=db.settings.routeMode;selectedFile=null;db.settings.routeMode='auto';
               try{await require('./dev/cloud-actions-smoke.cjs').run({assert,report,db,command,last:()=>currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'',front:()=>desktopBridge.foregroundWindow({}),
                 swapFree:fake=>{const real=freeCloud;freeCloud=Object.assign(Object.create(real),{usable:()=>true,snapshot:()=>({...real.snapshot(),state:'ready',connected:true,usable:true,remaining:48,limit:50})},fake);return ()=>{freeCloud=real;};},
+                swapOpen:fake=>{const real=openCloud;openCloud=fake;return ()=>{openCloud=real;};},
                 lookError:()=>cloudLookError,clearSettings:()=>{delete db.settings.cloudActions;db.settings.cloudWords=false;db.settings.learnedMoves=[];save();}});}
               catch(error){assert('Cloud actions in a real window (CAT-A501) · '+error.message,false);}
               finally{selectedFile=file;db.settings.routeMode=mode;}
