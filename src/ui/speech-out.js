@@ -5,7 +5,9 @@
 // very long utterance can stop part-way on some systems.
 (()=>{
   const synth=window.speechSynthesis;
-  const listVoices=()=>synth?synth.getVoices().map(v=>({name:v.name,lang:v.lang,default:v.default})):[];
+  const localVoices=()=>synth?synth.getVoices().filter(v=>v.localService===true||(v.localService===undefined&&!window.SpeechSynthesisVoice)):[];
+  const resetPreview=()=>window.dispatchEvent?.(new CustomEvent('talby-playback-reset'));
+  const listVoices=()=>synth?localVoices().map(v=>({name:v.name,lang:v.lang,default:v.default})):[];
   async function voices(){
     if(!synth)return [];let list=listVoices();if(list.length)return list;
     await new Promise(resolve=>{const done=()=>{synth.removeEventListener('voiceschanged',done);resolve();};synth.addEventListener('voiceschanged',done);setTimeout(done,1500);});
@@ -18,8 +20,10 @@
     if(!synth)return {started:false};
     // Finishing a reply the natural voice couldn't: wait until what it already made has been heard.
     if(after&&reply){const own=reply;while(reply===own)await new Promise(r=>setTimeout(r,25));if(own.cut)return {started:false};}
-    const gen=append?generation:++generation;if(!append){silence();synth.cancel();}
-    const v=synth.getVoices().find(x=>x.name===voice)||null;
+    const gen=append?generation:++generation;if(!append){silence();resetPreview();synth.cancel();}
+    // Only voices that live on this PC: an online voice would send the words away.
+    const own=localVoices(),v=own.find(x=>x.name===voice&&(!lang||x.lang===lang))||own.find(x=>x.name===voice)||own.find(x=>lang&&x.lang.slice(0,2)===lang.slice(0,2))||(voice?null:own[0]);
+    if(!v)return {started:false};
     return new Promise(resolve=>{
       let settled=false;const settle=value=>{if(!settled){settled=true;resolve(value);}};
       const list=chunks(text);if(!list.length)return settle({started:false});
@@ -69,6 +73,6 @@
     if(audio&&gain){const now=audio.currentTime,old=gain;old.gain.cancelScheduledValues(now);old.gain.setValueAtTime(old.gain.value,now);old.gain.linearRampToValueAtTime(0,now+.012);gain=null;for(const n of own.nodes)try{n.onended=null;n.stop(now+.015);}catch{}setTimeout(()=>old.disconnect(),60);rest();}
     return true;
   }
-  function stop(){const natural=silence();if(!synth)return natural;const was=synth.speaking||synth.pending;generation++;synth.cancel();return was||natural;}
+  function stop(){const natural=silence();if(!synth)return natural;const was=synth.speaking||synth.pending;generation++;resetPreview();synth.cancel();return was||natural;}
   window.talbySpeech=Object.freeze({voices,speak,stop,play,silence,ended,speaking:()=>!!reply||!!synth&&synth.speaking});
 })();

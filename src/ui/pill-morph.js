@@ -5,7 +5,9 @@
     const tokens=getComputedStyle(element);
     const opening=parseFloat(tokens.getPropertyValue('--talby-motion-open'))||220,closing=parseFloat(tokens.getPropertyValue('--talby-motion-close'))||180;
     const reveal=parseFloat(tokens.getPropertyValue('--talby-motion-content'))||140,easing=tokens.getPropertyValue('--talby-ease').trim()||'ease-out';
-    let epoch=0,disposed=false,pending=false,animations=[],anchor=null,key='',canvas={width:Math.round(innerWidth*zoom()),height:Math.round(innerHeight*zoom())};
+    // The initial host viewport may include unused transparent space. Only retain
+    // space for a previous pill once we have actually requested one.
+    let epoch=0,disposed=false,pending=false,animations=[],anchor=null,key='',canvas={width:0,height:0};
     const pose=()=>{const shape=surface.getBoundingClientRect(),icon=mascot.getBoundingClientRect();return {width:shape.width,height:shape.height,radius:parseFloat(getComputedStyle(surface).borderRadius)||16,mascotX:(icon.left+icon.right)/2-innerWidth/2};};
     const stop=()=>{for(const animation of animations)animation.cancel();animations=[];};
     function capture(){if(!disposed)anchor=pose();}

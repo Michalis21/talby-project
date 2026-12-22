@@ -2944,13 +2944,16 @@ app.whenReady().then(async()=>{
       if(typeof value.enabled!=='boolean')throw new Error('Choose whether to enable Chrome access.');
       return value.enabled?browserBridge.enableWorkspace():browserBridge.disable();
     }
+    if(value.action==='stop-workspace'){
+      browserBridge.stopWorkspace(false);browserBridge.update();return browserBridge.snapshot();
+    }
     if(value.action==='setup')return browserBridge.setup();
     if(value.action==='disable')return browserBridge.disable();
     if(value.action==='select')return browserBridge.select(value.id);
     if(value.action==='approve'){browserBridge.approve(value.id,value.allowed);return {submitted:true};}
     if(value.action==='copy-path'||value.action==='show-folder'){if(!browserBridge.extensionDir)throw new Error('Enable the local Chrome bridge first.');if(value.action==='copy-path'){await clip.writeText(browserBridge.extensionDir);return {copied:true};}const error=await shell.openPath(browserBridge.extensionDir);if(error)throw new Error('The extension folder could not be opened.');return {opened:true};}
     if(value.action==='open-extensions'){
-      const candidates=[process.env.ProgramFiles,process.env['ProgramFiles(x86)'],process.env.LOCALAPPDATA].filter(Boolean).map(root=>path.join(root,'Google/Chrome/Application/chrome.exe'));const executable=candidates.find(file=>fs.existsSync(file));if(!executable)throw new Error('Open Chrome and visit chrome://extensions to load the Talby extension.');
+      const executable=await findChrome();
       await new Promise((resolve,reject)=>{const child=spawn(executable,['chrome://extensions/'],{shell:false,detached:true,stdio:'ignore',windowsHide:false});child.once('error',()=>reject(new Error('Chrome could not be opened.')));child.once('spawn',()=>{child.unref();resolve();});});return {opened:true};
     }
     throw new Error('Unsupported browser action.');
@@ -3129,6 +3132,7 @@ app.whenReady().then(async()=>{
   });
   handle('timer-control',value=>{saveTimers(controlTimer(db.timers.map(timer=>({...timer})),value));broadcast();return snapshot();});
   handle('timer-cancel',id=>{db.timers=db.timers.filter(t=>t.id!==id);save();broadcast();});
+  handle('peek',text=>require('./core/peek.cjs').peek(text));
   handle('attach',()=>command('Read a file'));handle('export',()=>command('Export conversation'));
   // Repeating reminders: checked every 15 seconds while Talby runs; a missed one fires once on return.
   setInterval(()=>{scheduleTick().catch(()=>{});},15000).unref();
@@ -3138,7 +3142,7 @@ app.whenReady().then(async()=>{
   const pauseLocalServices=()=>{browserBridge.resetContext();desktopBridge?.resetContext().catch(()=>{});voice.disable();};
   const resumeLocalServices=()=>{
     if(!servicesStarted||screenLocked||suspended||closing||smokeMode)return;
-    if(app.isPackaged)void browserBridge.restoreExtension();
+    void browserBridge.restoreExtension();
     if(db.settings.voiceEnabled&&!inputTest)voice.enable();
   };
   // Liquid Glass: on battery power the glass drops to a plain surface (html[data-power="saver"]), so the GPU stays quiet.
@@ -4064,6 +4068,7 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
       await require('./dev/browser-smoke.cjs')({bridge:browserBridge,main,profile:app.getPath('userData'),command,snapshot,assert,
         withSaveFile:async(file,run)=>{const previous=smokeIO;smokeIO={...previous,save:file};try{return await run();}finally{smokeIO=previous;}}
       });
+      await require('./dev/finder-smoke.cjs')({main,assert});
       const windowQA=await require('./dev/desktop-smoke.cjs')({bridge:desktopBridge,main,pill,profile:app.getPath('userData'),command,snapshot,assert,observe:value=>report.observations.push(value),unattended:process.env.TALBY_SMOKE_UNATTENDED==='1'});
       if(windowQA.focusBlocked)report.errors.push('Windows foreground focus needs a physical confirmation.');
       const messagesBeforeReview=currentChat().messages.length;audioEvent({type:'review',id:'11111111-1111-4111-8111-111111111111:1',text:'Do not set a timer for 23 minutes.'});

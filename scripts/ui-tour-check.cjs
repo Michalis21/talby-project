@@ -243,14 +243,14 @@ async function check(name,fn){if(only&&!name.includes(only))return;const started
   await check('Ctrl+K finds tools, settings and conversations, and offers to ask Talby',async()=>{
     const p=await open(SITUATIONS.data);await p.keyboard.press('Control+k');
     await p.waitForFunction(()=>document.getElementById('modal').open&&document.getElementById('modal-title').textContent==='Search Talby');
-    const empty=await p.$$eval('#dialog-history .place-result',n=>n.length);assert.ok(empty>=12,`an empty search lists every place (${empty})`);
-    await p.fill('#search-conversations','timer');await p.waitForFunction(()=>[...document.querySelectorAll('#dialog-history button')].map(b=>b.textContent).join('|')==='Timers|Timer',null,{timeout:3000}).catch(()=>{});
-    assert.deepEqual(await p.$$eval('#dialog-history button',n=>n.map(b=>b.textContent)),['Timers','Timer']);
-    await p.press('#search-conversations','Enter');await p.waitForFunction(()=>/Timer/.test(document.getElementById('modal-title').textContent));
+    const rows=()=>p.$$eval('#finder-list .finder-label',n=>n.map(b=>b.textContent));
+    assert.ok((await rows()).length>=15,'an empty search lists every place');assert.deepEqual(await axe(p,'#modal'),[]);
+    await p.fill('#finder-input','timer');const found=await rows();
+    assert.equal(found[0],'Timers');assert.ok(found.includes('Timer'),'the conversation called Timer is found too');
+    await p.press('#finder-input','Enter');await p.waitForFunction(()=>/Timer/.test(document.getElementById('modal-title').textContent));
     await p.keyboard.press('Escape');await p.keyboard.press('Control+k');await p.waitForFunction(()=>document.getElementById('modal').open);
-    await p.fill('#search-conversations','dark');await p.waitForFunction(()=>/Ask Talby/.test(document.querySelector('#dialog-history button')?.textContent||''),null,{timeout:3000}).catch(()=>{});
-    assert.deepEqual(await p.$$eval('#dialog-history button',n=>n.map(b=>b.textContent)),['Ask Talby: “dark”']);
-    assert.match(await p.textContent('#history-result-count'),/Press Enter to ask Talby/);
+    await p.fill('#finder-input','it is too dark');assert.equal((await rows())[0],'Appearance');
+    await p.fill('#finder-input','zzqx');assert.deepEqual(await rows(),['Ask Talby: “zzqx”']);
     assert.deepEqual(await axe(p,'#modal'),[]);
     if(shots)await p.screenshot({path:path.join(shots,'search-everything.png')});
     assert.deepEqual(p.errors,[]);await p.context().close();
