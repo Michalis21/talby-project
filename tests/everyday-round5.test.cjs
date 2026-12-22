@@ -98,7 +98,7 @@ test('media, listening, screenshots, folders, shopping and quick answers',()=>{
   assert.deepEqual(route('show me my pictures'),{type:'known-folder',folder:'pictures'});
   assert.deepEqual(route('show me my photos'),{type:'known-folder',folder:'pictures'});
   assert.deepEqual(route('δείξε μου τα έγγραφά μου'),{type:'known-folder',folder:'documents'});
-  assert.equal(route('show me pictures of cats').type,'ai');
+  assert.equal(route('show me pictures of cats').site,'images');
   assert.equal(route('open photos').type,'start-app');
   assert.deepEqual(route('add eggs to my shopping list'),{type:'task',op:'add',title:'Buy eggs'});
   assert.deepEqual(route('add buy bread to the grocery list'),{type:'task',op:'add',title:'buy bread'});

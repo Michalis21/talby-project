@@ -29,7 +29,7 @@ test('weather reads a lower-case place instead of quietly using home',()=>{
 test('maps, YouTube and nearby searches open the right site',()=>{
   assert.deepEqual(route('youtube cats'),{type:'search',query:'cats',site:'youtube'});
   assert.notEqual(route('youtube music').type,'search');
-  assert.deepEqual(route('directions to the airport'),{type:'search',query:'airport',site:'maps'});
+  assert.deepEqual(route('directions to the airport'),{type:'search',query:'the airport',site:'directions'});
   assert.deepEqual(route('where is the nearest pharmacy'),{type:'search',query:'pharmacy near me',site:'maps'});
   assert.deepEqual(route('coffee shops near me'),{type:'search',query:'coffee shops near me',site:'maps'});
   assert.equal(route('search google for best pizza near me').site,'google');

@@ -7,7 +7,7 @@ const {rx}=require('./rx.cjs');
 // the app to close normally, so it can still ask to save; Talby never forces it.
 const {apps}=require('./app-catalog.cjs');
 
-const OPS=Object.freeze(['focus','minimize','maximize','restore','close','list','pin','unpin','check']);
+const OPS=Object.freeze(['focus','minimize','maximize','restore','close','list','pin','unpin','check','screen']);
 const fold=v=>String(v).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim();
 // Spoken names for common apps that are not in the launch catalogue.
 const KNOWN=Object.freeze({
@@ -84,6 +84,10 @@ function validateWindowStep(step){
   if(!OPS.includes(step.op))throw new Error('This window action is not supported.');
   const keys=Object.keys(step).filter(k=>!['type','op'].includes(k));
   if(step.op==='list'){if(keys.length)throw new Error('Invalid window action.');return {type:'window',op:'list'};}
+  if(step.op==='screen'){
+    if(!['left','right','main','other','back'].includes(step.to))throw new Error('Choose the left, right or main screen.');
+    const {to,...rest}=step;return {...validateWindowStep({...rest,op:'focus'}),op:'screen',to};
+  }
   if(step.app!==undefined){if(typeof step.app!=='string'||!step.app.trim()||step.app.length>60||/[\x00-\x1f]/.test(step.app)||keys.some(k=>k!=='app'))throw new Error('Name the app in up to 60 characters.');return {type:'window',op:step.op,app:step.app.trim()};}
   if(step.target!=='current'||keys.some(k=>k!=='target'))throw new Error('Name the app or say “this window”.');
   return {type:'window',op:step.op,target:'current'};
@@ -148,10 +152,17 @@ async function runWindowAction(action,{host,remembered,signal,talbyPid=process.p
     if(!found.length)throw Object.assign(new Error(`${label} isn’t open.`+(a.op==='focus'&&!want.guess?` Say “Open ${label}” to start it.`:'')),{notStarted:true,code:'not_running'});
     target=found[0];if(byTitle.length)label=labelFor(found[0].app);
   }
-  const data=await host.call({action:'window',op:a.op,target:{handle:target.handle,pid:target.pid},talbyPid},{signal});
+  const data=await host.call({action:'window',op:a.op,...(a.to?{to:a.to}:{}),target:{handle:target.handle,pid:target.pid},talbyPid},{signal});
   if(a.op==='close'){
     if(data.closed)return {message:`Closed ${label}.`,kind:'window',evidence:{state:'verified',method:'win32-window-state'}};
     return {message:`Asked ${label} to close. It’s still open, probably asking you something, such as whether to save.`,kind:'window',evidence:{state:'handoff',method:'win32-window-state'}};
+  }
+  if(a.op==='screen'){
+    const named=label[0].toUpperCase()+label.slice(1);
+    if(!data.verified)return {message:`Asked Windows to move ${label} to the other screen, but it stayed where it was. Press Win + Shift + Right arrow to try it yourself.`,kind:'window',evidence:{state:'handoff',method:'win32-window-state'}};
+    if(data.already)return {message:`${named} is already on your ${a.to} screen.`,kind:'window',evidence:{state:'verified',method:'win32-window-state'}};
+    // The arrow the other way is the exact way back. “This window” is still the one in front.
+    return {message:`Moved ${label} to your ${a.to==='back'?'other':a.to} screen.`,kind:'window',evidence:{state:'verified',method:'win32-window-state'},...(a.to==='main'?{}:{undo:{...a,to:a.to==='left'||a.to==='back'?'other':'back'}})};
   }
   if(!data.verified)return {message:a.op==='focus'?`Windows didn’t let Talby bring ${label} to the front. Click it in the taskbar.`:`Asked Windows to ${a.op} ${label}, but couldn’t confirm it.`,kind:'window',evidence:{state:'handoff',method:'win32-window-state'}};
   return {message:a.op==='pin'?`Pinned ${label} on top: it stays above other windows. Say “Unpin ${label==='the window'?'this window':label}” to stop.`:a.op==='unpin'?`${label[0].toUpperCase()+label.slice(1)} is no longer kept on top.`:`${VERB[a.op]} ${label}.`,kind:'window',evidence:{state:'verified',method:'win32-window-state'}};

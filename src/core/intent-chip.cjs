@@ -12,8 +12,8 @@ function duration(seconds){
   const h=Math.floor(s/3600),m=Math.round(s%3600/60);
   return h?(m?`${h} h ${m} min`:`${h} h`):`${m} min`;
 }
-const MEDIA={'play-pause':'Play or pause',pause:'Pause',play:'Play',next:'Next track',previous:'Previous track',stop:'Stop'};
-const WINDOW={minimize:'Minimise',maximize:'Maximise',close:'Close',focus:'Switch to',restore:'Restore',pin:'Keep on top',unpin:'Stop keeping on top',snap:'Snap'};
+const MEDIA={'play-pause':'Play or pause',pause:'Pause',play:'Play',next:'Next track',previous:'Previous track',stop:'Stop',seek:'Move in what’s playing',shuffle:'Shuffle',repeat:'Repeat'};
+const WINDOW={minimize:'Minimise',maximize:'Maximise',close:'Close',focus:'Switch to',restore:'Restore',pin:'Keep on top',unpin:'Stop keeping on top',snap:'Snap',screen:'Other screen:'};
 
 // action → {icon, label} or null. icon is a short name the pill maps to a glyph.
 function chipFor(action){
@@ -30,7 +30,8 @@ function chipFor(action){
     case 'app':case 'start-app':return {icon:'open',label:'Open '+cap(title(action.target||action.name),26)};
     case 'calculation':return typeof action.result==='string'&&action.result.length<=48?{icon:'answer',label:cap(action.result,48)}:{icon:'answer',label:'Quick answer'};
     case 'weather':return {icon:'weather',label:'Weather'+(action.place?' · '+cap(action.place,16):'')+(action.day&&action.day!=='today'?' · '+action.day:'')};
-    case 'media':return {icon:'media',label:MEDIA[action.key]||'Media'};
+    case 'media':if(action.by)return {icon:'media',label:(action.by<0?'Back ':'Ahead ')+duration(Math.abs(action.by))};
+      return {icon:'media',label:MEDIA[action.key]||'Media'};
     case 'now-playing':return {icon:'media',label:'What’s playing'};
     case 'search':return {icon:'search',label:'Search “'+cap(action.query,22)+'”'};
     case 'address':return {icon:'open',label:'Go to '+cap(action.host,24)};
@@ -70,6 +71,6 @@ function liveChip(text){
   if(OPEN_END.test(text.trim()))return null;
   const words=text.trim().split(/\s+/).filter(Boolean);
   if(words.length<2||text.length>280)return null;
-  try{const action=interpretRequest(text);return action?.type==='calculation'&&byChance(text)?{icon:'answer',label:'Ready when you are'}:chipFor(action);}catch{return null;}
+  try{const action=interpretRequest(text);return action?.type==='calculation'&&(byChance(text)||byChance(require('./other-words.cjs').otherWords(text)||''))?{icon:'answer',label:'Ready when you are'}:chipFor(action);}catch{return null;}
 }
 module.exports={chipFor,liveChip,duration};

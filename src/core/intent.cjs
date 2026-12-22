@@ -358,6 +358,9 @@ function parseIntentOnce(raw) {
   // "How did you know?": Talby names the signal behind anything personal it said (authentic Talby, rule 2).
   if(/^(?:how (?:did|do) you know(?: (?:that|this|about (?:that|this|it)))?|why (?:did|do) you (?:show|mention|suggest) (?:that|this)|what (?:do you|did you) know about me|what have you (?:noticed|learned) about me)$/.test(subject.replace(/[?.!]+$/,"")))
     return {type:'help',topic:'how-i-knew'};
+  // “Rewind 30 seconds” and “Skip to 2:30” move inside what is playing, before “go back” and “jump to” mean a page or a window.
+  {const mixer=require('./app-volume.cjs').parseAppVolume(durationNumbers(clean));if(mixer)return validateSystemStep(mixer);}
+  {const seek=require('./media-seek.cjs').parseSeek(clean);if(seek)return validateMediaStep(seek);}
   const browserCommand=parseBrowserCommand(clean,WEBSITES);if(browserCommand)return browserCommand.type==='clarify'?browserCommand:validateBrowserStep(browserCommand);
   const folderCommand=parseFolderCommand(clean);if(folderCommand)return folderCommand.type==='clarify'?folderCommand:validateFolderStep(folderCommand);
   // "Research A and B, compare them, and prepare a document": several steps into one file.
@@ -410,7 +413,7 @@ function parseIntentOnce(raw) {
   const media=parseMediaCommand(clean);if(media)return validateMediaStep(media);
   const notes=parseNotesCommand(s);if(notes)return validateNotesStep(notes);
   // "Note that …", "Jot down …", "Make a note that …": the words after are the note.
-  const note=s.match(/^(?:(?:save|make|create|write|take|jot down)(?:\s+(?:me|a|an|the|my)){0,3}\s+note|note(?=\s+that\s)|note to self(?=\s)|jot down(?=\s)|write down(?=\s)|note:|σημειωση:|(?:αποθηκευσε|φτιαξε|γραψε|δημιουργησε|κρατα)(?: μου)?(?: μια| τη| την)? σημειωση)(?=\s|:|$)(?:\s*(?::|saying|that says|with the text|that(?=\s)))?\s*/);
+  const note=s.match(/^(?:(?:save|make|create|write|take|jot down|add|start)(?:\s+(?:me|a|an|the|my|new)){0,3}\s+note|note(?=\s+that\s)|note to self(?=\s)|jot down(?=\s)|write down(?=\s)|note:|σημειωση:|(?:αποθηκευσε|φτιαξε|γραψε|δημιουργησε|κρατα)(?: μου)?(?: μια| τη| την)? σημειωση)(?=\s|:|$)(?:\s*(?::|saying|that says|with the text|that(?=\s)))?\s*/);
   if(note){const text=clean.slice(note[0].length).trim();return text?{type:'note',text}:{type:'clarify',message:'What would you like to save in your note?',clarification:{kind:'note'}};}
   // Pause, resume or add time to a running timer or alarm: "pause the timer", "add 5 minutes to my timer".
   const timerControl=parseTimerControl(durationNumbers(s));if(timerControl)return timerControl;

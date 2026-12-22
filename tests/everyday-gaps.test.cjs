@@ -122,8 +122,8 @@ test('messages to "my landlord/dad" are drafted, never sent',()=>{
   for(const t of ['email my landlord that rent is late','text my dad I will be late']){const r=interpretRequest(t);assert.equal(r.type,'ai',t);assert.equal(r.fromWrite,true);}
   assert.notEqual(interpretRequest('email my invoices to bob').type,'ai');
 });
-test('monitor moves and "what is using my CPU" are answered, not refused',()=>{
-  for(const t of ['move this to my second monitor','move chrome to the other screen']){const r=interpretRequest(t);assert.equal(r.type,'clarify',t);assert.match(r.message,/Win \+ Shift/);}
+test('monitor moves are done and "what is using my CPU" is answered',()=>{
+  for(const t of ['move this to my second monitor','move chrome to the other screen']){const r=interpretRequest(t);assert.deepEqual([r.type,r.op,r.to],['window','screen','other'],t);}
   for(const t of ["what's using my cpu",'which app uses the most memory','what is eating my ram'])assert.deepEqual(interpretRequest(t),{type:'system',control:'health'},t);
 });
 test('focus mode and focus timer start a focus session, not a window switch',()=>{
@@ -318,7 +318,7 @@ test('calendar: "am I free tomorrow afternoon" and "what time is my first meetin
 test('voice setup questions (wake word, shortcut, microphone, spoken answers) point to the right Settings section',()=>{
   const {parseAbout}=require('../src/core/about-talby.cjs');
   assert.equal(parseAbout('turn off the wake word'),'wake');assert.equal(parseAbout('what is the shortcut'),'shortcut');
-  assert.equal(parseAbout('change my microphone'),'mic');assert.equal(parseAbout('stop reading answers'),'spoken');
+  assert.equal(parseAbout('change my microphone'),'mic');assert.equal(parseAbout('turn off sound effects'),'spoken');for(const t of ['stop reading answers','read answers out loud','turn on spoken answers','use a different voice','mute your voice'])assert.equal(interpretRequest(t).type,'speak',t);
   assert.match(interpretRequest('change my microphone').message,/Microphone and language/);
   assert.equal(interpretRequest('stop talking').type,'speak');
   assert.equal(parseAbout('turn off the lights'),null);
@@ -455,4 +455,47 @@ test('case changes and find-and-replace get a true how-to instead of a chat gues
 
 test('"what apps are using the most memory" checks the PC health instead of asking the AI',()=>{
   for(const t of ['what apps are using the most memory','which program is using the most cpu'])assert.deepEqual(interpretRequest(t),{type:'system',control:'health'},t);
+});
+
+test('courtesy, days, songs, articles and places are handled at once, not by the AI (CAT-A368)',()=>{
+  const {quickAnswer}=require('../src/core/quick-answers.cjs'),now=new Date(2026,11,31,12),say=text=>quickAnswer(text,{now,pick:()=>0})?.result;
+  assert.equal(say('Thank you!'),'You’re welcome.');assert.equal(say('OK, thanks a lot.'),'You’re welcome.');
+  assert.equal(say('thank you note for mum'),undefined);assert.equal(say('later'),undefined);
+  assert.equal(say('What day is it tomorrow?'),'Tomorrow is Friday, 1 January 2027.');
+  assert.equal(say('what was yesterday’s date'),'Yesterday was Wednesday, 30 December 2026.');
+  assert.equal(say('what day will it be the day after tomorrow'),'The day after tomorrow is Saturday, 2 January 2027.');
+  assert.equal(say('what month is it'),'It’s December 2026.');
+  for(const t of ['who sings this','what’s this song','what am I listening to'])assert.equal(interpretRequest(t).type,'now-playing',t);
+  for(const t of ['who sings Bohemian Rhapsody','who is playing tonight'])assert.notEqual(interpretRequest(t).type,'now-playing',t);
+  for(const t of ['summarize this article','tl;dr','give me the gist of this page','what does this article say'])assert.deepEqual(interpretRequest(t),{type:'browser-capture',mode:'brief'},t);
+  assert.equal(interpretRequest('what’s the temperature outside').type,'weather');
+  assert.equal(interpretRequest('what is temperature').type,'ai');
+  assert.deepEqual(interpretRequest('look up the best pizza near me'),{type:'search',query:'best pizza near me',site:'maps'});
+  assert.deepEqual(interpretRequest('where can I get coffee'),{type:'search',query:'coffee near me',site:'maps'});
+  assert.deepEqual(interpretRequest('find me a hotel near the airport'),{type:'search',query:'hotel near the airport',site:'maps'});
+  for(const t of ['where can I find my downloads folder','where do I find the settings menu'])assert.notEqual(interpretRequest(t).site,'maps',t);
+  assert.equal(interpretRequest('reopen that tab').combo,'ctrl+shift+t');
+});
+test('check, show, tell and give ask the same question',()=>{
+  const r=t=>interpretRequest(t);
+  for(const t of ['check the news','show the news','read me the headlines'])assert.equal(r(t).type,'news',t);
+  for(const t of ['check the time','say the time'])assert.match(r(t).result||'',/\d{1,2}:\d{2}/,t);
+  for(const t of ['show the time in London','check the time in London','tell me the time in London'])assert.match(r(t).result||'',/in London/,t);
+  assert.ok(r('give me the date').result);assert.equal(r('check my timers').type,'timer-list');assert.equal(r('check my battery').control,'battery');
+});
+test('short forms of small questions are answered on this PC',()=>{
+  const r=t=>interpretRequest(t);
+  for(const t of ["what's the date in 3 weeks",'what day is it in 10 days'])assert.match(r(t).result||'',/\d{4}\.$/,t);
+  assert.match(r('heads or tails').result,/^(?:Heads|Tails)\.$/);assert.match(r('random number').result,/^\d+\.$/);assert.match(r('are you listening?').result,/here/);
+  assert.equal(require('../src/core/intent-chip.cjs').liveChip('heads or tails').label,'Ready when you are','the pill never shows a draw early');
+  assert.deepEqual(r('pause everything'),{type:'media',key:'pause'});assert.equal(r('open incognito').combo,'ctrl+shift+n');assert.equal(r('lower the music').control,'volume-down');
+});
+
+test('sleep, tabs and "mute me" mean what people mean by them',()=>{
+  const go=t=>interpretRequest(t);
+  for(const t of ['go to sleep','Talby, sleep']){const r=go(t);assert.equal(r.type,'clarify',t);assert.match(r.message,/The PC or me\?/);}
+  for(const t of ['hibernate','hibernate the computer','put the computer to sleep'])assert.deepEqual(go(t),{type:'power',op:'sleep'},t);
+  assert.deepEqual(go('mute me'),{type:'click',name:'mute'});assert.deepEqual(go('unmute me'),{type:'click',name:'unmute'});
+  assert.equal(go('mute my mic').type,'mic-off');assert.equal(go('open the last tab').combo,'ctrl+shift+t');
+  assert.equal(go('close all tabs').type,'clarify');assert.equal(go('close this tab').combo,'ctrl+w');
 });

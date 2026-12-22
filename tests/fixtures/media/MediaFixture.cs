@@ -22,6 +22,15 @@ static class MediaFixture {
         d.MusicProperties.Artist = "Talby Fixture Band";
         d.MusicProperties.AlbumTitle = "Talby Fixture Album";
         d.Update();
+        Timeline();
+    }
+    // A ten-minute song whose place moves with the clock while it plays, reported the way real players do.
+    static TimeSpan place = TimeSpan.FromMinutes(5);
+    static void Timeline() {
+        smtc.UpdateTimelineProperties(new SystemMediaTransportControlsTimelineProperties {
+            StartTime = TimeSpan.Zero, MinSeekTime = TimeSpan.Zero, Position = place,
+            EndTime = TimeSpan.FromMinutes(10), MaxSeekTime = TimeSpan.FromMinutes(10)
+        });
     }
     static void Log(string button) {
         Console.WriteLine("{\"button\":\"" + button + "\",\"title\":\"" + Songs[index] + "\",\"status\":\"" + smtc.PlaybackStatus + "\"}");
@@ -44,6 +53,17 @@ static class MediaFixture {
                 else if (button == SystemMediaTransportControlsButton.Previous) { index = Math.Max(index - 1, 0); Show(MediaPlaybackStatus.Playing); }
                 Log(button.ToString());
             }
+        };
+        smtc.PlaybackPositionChangeRequested += (sender, args) => {
+            lock (gate) { place = args.RequestedPlaybackPosition; Timeline(); Log("Seek:" + (long)place.TotalSeconds); }
+        };
+        // Shuffle and repeat, offered the way Spotify does.
+        smtc.ShuffleEnabled = false; smtc.AutoRepeatMode = MediaPlaybackAutoRepeatMode.None;
+        smtc.ShuffleEnabledChangeRequested += (sender, args) => {
+            lock (gate) { smtc.ShuffleEnabled = args.RequestedShuffleEnabled; Log("Shuffle:" + args.RequestedShuffleEnabled); }
+        };
+        smtc.AutoRepeatModeChangeRequested += (sender, args) => {
+            lock (gate) { smtc.AutoRepeatMode = args.RequestedAutoRepeatMode; Log("Repeat:" + args.RequestedAutoRepeatMode); }
         };
         lock (gate) { Show(MediaPlaybackStatus.Playing); Log("Started"); }
         // Ends when the check closes stdin, or after ten minutes at most.

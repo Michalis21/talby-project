@@ -53,7 +53,7 @@ function scan(signals={}){
     why:'Your task list on this PC.',say:'Plan my day',step:{kind:'carry',request:'Move them to tomorrow'}});
 
   // 2. A meeting soon with no reminder near it. Not the ones you go to every day or week anyway.
-  for(const e of events.filter(e=>!e.repeats&&e.start>t+15*MIN&&e.start<t+4*HOUR).slice(0,2)){
+  for(const e of events.filter(e=>!e.repeats&&!e.unanswered&&e.start>t+15*MIN&&e.start<t+4*HOUR).slice(0,2)){
     const covered=reminders.some(r=>Math.abs(r.next-(e.start-10*MIN))<=20*MIN);
     if(covered)continue;
     const at=e.start-10*MIN;
@@ -68,9 +68,16 @@ function scan(signals={}){
   for(let i=0;i<window.length&&clashes<2;i++)for(let j=i+1;j<window.length&&clashes<2;j++){
     const a=window[i],b=window[j];if(!Number.isFinite(a.end)||b.start>=a.end)break;
     clashes++;findings.push({id:'clash:'+a.start+':'+b.start,rank:1.5,
-      text:'“'+clip(a.title,40)+'” and “'+clip(b.title,40)+'” overlap '+dayWord(b.start)+' at '+clock(b.start)+'.',
+      text:'“'+clip(a.title,40)+'” and “'+clip(b.title,40)+'” overlap '+dayWord(b.start)+' at '+clock(b.start)+'.'+(a.unanswered!==b.unanswered?' You have not answered “'+clip((a.unanswered?a:b).title,40)+'” yet.':''),
       why:'Your connected calendar.',say:null});
   }
+
+  // 3a. An invitation that is about to happen and still has no answer (a clash already says so).
+  const clashing=new Set(findings.filter(f=>f.id.startsWith('clash:')).flatMap(f=>f.id.split(':').slice(1).map(Number)));
+  const invited=events.filter(e=>e.unanswered&&!e.repeats&&e.start>t&&e.start<t+36*HOUR).sort((a,b)=>a.start-b.start),invite=invited.find(e=>!clashing.has(e.start));
+  if(invite)findings.push({id:'invite:'+invite.start,rank:2,
+    text:'You have not answered the invitation to “'+clip(invite.title)+'”, '+dayWord(invite.start)+' at '+clock(invite.start)+'.',
+    why:'Your connected calendar.',say:'Open Google Calendar'});
 
   // 3b. A repeating meeting that is not at its usual time: the one habit walks you past.
   const moved=events.find(e=>Number.isFinite(e.usual)&&e.start>t&&e.start<t+36*HOUR);

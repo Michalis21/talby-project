@@ -108,7 +108,7 @@ unit('volume',0.0295735295625,['fluid ounces','fluid ounce','fl oz']);
 unit('volume',0.2365882365,['cups','cup','φλιτζανια']);
 unit('volume',0.01478676478125,['tablespoons','tablespoon','tbsp']);unit('volume',0.00492892159375,['teaspoons','teaspoon','tsp']);unit('volume',0.473176473,['pints','pint','pt']);unit('volume',0.946352946,['quarts','quart','qt']);
 unit('time',1,['seconds','second','secs','sec','s']);unit('time',60,['minutes','minute','mins','min']);unit('time',3600,['hours','hour','hrs','hr','h']);unit('time',86400,['days','day']);unit('time',604800,['weeks','week']);unit('time',31556952,['years','year','yrs']);
-unit('speed',1/3.6,['kilometers per hour','km/h','kph','χιλιομετρα την ωρα']);
+unit('speed',1/3.6,['kilometers per hour','km/h','kph','kmh','km per hour','kilometres per hour','χιλιομετρα την ωρα']);
 unit('speed',0.44704,['miles per hour','mph','μιλια την ωρα']);
 unit('speed',1,['meters per second','m/s']);
 unit('speed',0.514444,['knots','knot','κομβοι']);
@@ -171,15 +171,24 @@ function parseDate(text,now){
   if((m=text.match(/^(\d{1,2})[/.](\d{1,2})[/.](\d{4})$/)))return valid(new Date(+m[3],+m[2]-1,+m[1]),+m[2]-1,+m[1]); // day first (Europe)
   if((m=text.match(/^(\d{1,2})(?:st|nd|rd|th)? (?:of )?([a-zα-ω]+)(?: (\d{4}))?$/))&&Object.hasOwn(MONTHS,m[2]))return nextOrYear(+m[1],MONTHS[m[2]],m[3],now);
   if((m=text.match(/^([a-z]+) (\d{1,2})(?:st|nd|rd|th)?(?:,? (\d{4}))?$/))&&Object.hasOwn(MONTHS,m[1]))return nextOrYear(+m[2],MONTHS[m[1]],m[3],now);
+  // "the 14th": this month's, or next month's once it has passed.
+  if((m=text.match(/^(\d{1,2})(?:st|nd|rd|th)(?: of (this|next) month)?$/))){const want=+m[1];for(let k=m[2]==='next'?1:0;k<3;k++){const d=valid(new Date(now.getFullYear(),now.getMonth()+k,want),(now.getMonth()+k)%12,want);if(d&&(m[2]||startOfDay(d)>=startOfDay(now)))return d;if(m[2])return null;}return null;}
   return null;
 }
 function valid(d,month,day){return d.getMonth()===month&&d.getDate()===day?d:null;}
 function nextOrYear(day,month,year,now){if(year)return valid(new Date(+year,month,day),month,day);let d=valid(new Date(now.getFullYear(),month,day),month,day);if(d&&startOfDay(d)<startOfDay(now))d=valid(new Date(now.getFullYear()+1,month,day),month,day);return d;}
 const UNIT_DAYS={day:1,days:1,week:7,weeks:7,ημερες:1,μερες:1,μερα:1,ημερα:1,εβδομαδες:7,εβδομαδα:7};
+// "0.4 weeks" is nobody's answer: whole weeks, and the days left over.
+function weeksAndDays(days){const w=Math.floor(days/7),left=days%7;return [w&&`${w} week${w===1?'':'s'}`,(left||!w)&&`${left} day${left===1?'':'s'}`].filter(Boolean).join(' and ');}
 function dates(s,greek,now){
   let m;
   if(/^(?:whats (?:the )?(?:date )?today|what(?: is|'s) (?:the )?(?:date )?today(?:'s date)?|what(?: is|'s) (?:the |today's )date(?: today)?|what day is (?:it )?today|what day is it|which day is (?:it|today)(?: today)?|what(?: is|'s) today|what day of the week is (?:it|today)|what(?: is|'s) (?:the )?day today|today's date|τι μερα ειναι(?: σημερα)?|τι ημερομηνια (?:εχουμε|ειναι)(?: σημερα)?|ποια ειναι η ημερομηνια σημερα|τι μερα ειναι σημερα)$/.test(s))
     return answer((greek?'Σήμερα είναι ':'Today is ')+dateText(now,greek)+'.');
+  if((m=s.match(/^what(?: is|'s| was| will be)? ?(?:the )?(?:day|date)(?: of the week)?(?: is| was| will)?(?: it)?(?: be)? (?:on )?(tomorrow|yesterday|the day after tomorrow|the day before yesterday)$|^what(?: is|'s| was) (tomorrow|yesterday)(?:'s (?:date|day))?$/))){
+    const word=m[1]||m[2],by=/after/.test(word)?2:/before/.test(word)?-2:word==='tomorrow'?1:-1,d=new Date(now);d.setDate(d.getDate()+by);
+    return answer(`${word[0].toUpperCase()+word.slice(1)} ${by>0?'is':'was'} ${dateText(d,false)}.`);
+  }
+  if(/^(?:what|which) month (?:is it|are we in)(?: now)?$/.test(s))return answer('It’s '+now.toLocaleDateString('en-GB',{month:'long',year:'numeric'})+'.');
   if((m=s.match(/^(?:what (?:date|day) (?:is|will it be|was it|was) )?(\d{1,4}) (days?|weeks?|months?|years?|ημερες|μερες|μερα|εβδομαδες|εβδομαδα|μηνες|μηνα|χρονια) (from (?:today|now)|after today|ago|before today|απο σημερα|απο τωρα|πριν)$/))||
      (m=s.match(/^(?:τι ημερομηνια (?:θα )?ειναι|ποια ημερομηνια ειναι) (?:σε |σε )?(\d{1,4}) (ημερες|μερες|εβδομαδες|μηνες|χρονια)(?: απο σημερα)?()$/))){
     const n=+m[1],u=m[2],past=/ago|before|πριν/.test(m[3]||'');if(n>36500)return null;
@@ -200,9 +209,9 @@ function dates(s,greek,now){
     const d=parseDate(m[3],now);if(!d)return null;const days=Math.round((startOfDay(d)-startOfDay(now))/86400000);
     if(days<0)return answer('That date has already passed.');
     if(days===0)return answer(`That’s today, ${dateText(d,false)}.`);
-    const unit=m[1]||m[2]||'days',weeks=unit==='weeks',val=weeks?fmt(days/7,false,1):String(days);
-    const word=weeks?'weeks':unit==='sleeps'?(days===1?'sleep':'sleeps'):(days===1?'day':'days');
-    return answer(`${val} ${word} until ${dateText(d,false)}.`+(!m[1]&&!m[2]&&days>=14?` That’s ${fmt(days/7,false,1)} weeks.`:''));
+    const unit=m[1]||m[2]||'days',weeks=unit==='weeks',val=String(days);
+    const word=unit==='sleeps'?(days===1?'sleep':'sleeps'):(days===1?'day':'days');
+    return answer(`${weeks?weeksAndDays(days):val+' '+word} until ${dateText(d,false)}.`+(!m[1]&&!m[2]&&days>=14?` That’s ${weeksAndDays(days)}.`:''));
   }
   if((m=s.match(/^how many (days|weeks) (?:are there )?(?:until|till|to|before) (.+)$/))||(m=s.match(/^ποσες (μερες|ημερες|εβδομαδες) (?:μενουν )?(?:μεχρι|ως) (?:τα |την |τη |το )?(.+)$/))){
     const d=parseDate(m[2],now);if(!d)return null;const days=Math.round((startOfDay(d)-startOfDay(now))/86400000);
@@ -220,19 +229,10 @@ function dates(s,greek,now){
 }
 
 // ---- World clock ----------------------------------------------------------
-const CITIES={
-  'new york':'America/New_York','nyc':'America/New_York','νεα υορκη':'America/New_York','boston':'America/New_York','washington':'America/New_York','miami':'America/New_York','toronto':'America/Toronto','montreal':'America/Toronto',
-  'chicago':'America/Chicago','σικαγο':'America/Chicago','houston':'America/Chicago','dallas':'America/Chicago','mexico city':'America/Mexico_City','denver':'America/Denver',
-  'los angeles':'America/Los_Angeles','la':'America/Los_Angeles','λος αντζελες':'America/Los_Angeles','san francisco':'America/Los_Angeles','san fransisco':'America/Los_Angeles','seattle':'America/Los_Angeles','vancouver':'America/Vancouver',
-  'sao paulo':'America/Sao_Paulo','rio':'America/Sao_Paulo','buenos aires':'America/Argentina/Buenos_Aires','bogota':'America/Bogota','lima':'America/Lima','santiago':'America/Santiago',
-  'london':'Europe/London','λονδινο':'Europe/London','dublin':'Europe/Dublin','lisbon':'Europe/Lisbon','λισαβονα':'Europe/Lisbon','reykjavik':'Atlantic/Reykjavik',
-  'paris':'Europe/Paris','παρισι':'Europe/Paris','berlin':'Europe/Berlin','βερολινο':'Europe/Berlin','munich':'Europe/Berlin','frankfurt':'Europe/Berlin','madrid':'Europe/Madrid','μαδριτη':'Europe/Madrid','barcelona':'Europe/Madrid','rome':'Europe/Rome','ρωμη':'Europe/Rome','milan':'Europe/Rome','amsterdam':'Europe/Amsterdam','brussels':'Europe/Brussels','βρυξελλες':'Europe/Brussels','vienna':'Europe/Vienna','βιεννη':'Europe/Vienna','zurich':'Europe/Zurich','geneva':'Europe/Zurich','stockholm':'Europe/Stockholm','oslo':'Europe/Oslo','copenhagen':'Europe/Copenhagen','prague':'Europe/Prague','warsaw':'Europe/Warsaw','budapest':'Europe/Budapest',
-  'athens':'Europe/Athens','αθηνα':'Europe/Athens','thessaloniki':'Europe/Athens','θεσσαλονικη':'Europe/Athens','nicosia':'Asia/Nicosia','λευκωσια':'Asia/Nicosia','cyprus':'Asia/Nicosia','κυπρο':'Asia/Nicosia','κυπρος':'Asia/Nicosia','sofia':'Europe/Sofia','σοφια':'Europe/Sofia','bucharest':'Europe/Bucharest','helsinki':'Europe/Helsinki','kyiv':'Europe/Kyiv','kiev':'Europe/Kyiv','istanbul':'Europe/Istanbul','κωνσταντινουπολη':'Europe/Istanbul','moscow':'Europe/Moscow','μοσχα':'Europe/Moscow',
-  'cairo':'Africa/Cairo','καιρο':'Africa/Cairo','johannesburg':'Africa/Johannesburg','lagos':'Africa/Lagos','nairobi':'Africa/Nairobi','tel aviv':'Asia/Jerusalem','jerusalem':'Asia/Jerusalem','dubai':'Asia/Dubai','ντουμπαι':'Asia/Dubai','abu dhabi':'Asia/Dubai','riyadh':'Asia/Riyadh','tehran':'Asia/Tehran',
-  'karachi':'Asia/Karachi','delhi':'Asia/Kolkata','new delhi':'Asia/Kolkata','mumbai':'Asia/Kolkata','bangalore':'Asia/Kolkata','india':'Asia/Kolkata','dhaka':'Asia/Dhaka','bangkok':'Asia/Bangkok','μπανγκοκ':'Asia/Bangkok','jakarta':'Asia/Jakarta','singapore':'Asia/Singapore','σινγκαπουρη':'Asia/Singapore','kuala lumpur':'Asia/Kuala_Lumpur','hong kong':'Asia/Hong_Kong','χονγκ κονγκ':'Asia/Hong_Kong','beijing':'Asia/Shanghai','πεκινο':'Asia/Shanghai','shanghai':'Asia/Shanghai','taipei':'Asia/Taipei','manila':'Asia/Manila','seoul':'Asia/Seoul','σεουλ':'Asia/Seoul','tokyo':'Asia/Tokyo','τοκιο':'Asia/Tokyo','osaka':'Asia/Tokyo',
-  'sydney':'Australia/Sydney','σιδνεϋ':'Australia/Sydney','σιδνει':'Australia/Sydney','melbourne':'Australia/Melbourne','μελβουρνη':'Australia/Melbourne','brisbane':'Australia/Brisbane','perth':'Australia/Perth','auckland':'Pacific/Auckland','honolulu':'Pacific/Honolulu','hawaii':'Pacific/Honolulu',
-};
+const {CITIES}=require('./world-cities.cjs'),{worldTime}=require('./world-time.cjs');
 function clockText(now,zone,greek){return dateFormat(greek?'el-GR':'en-GB',{hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:zone}).format(now);}
+function inWords(s){const said=require('./small-sums.cjs').smallSum(s);return said?answer(said):null;}
+function between(s,now,localZone){const said=worldTime(s,{now,localZone});return said?answer(said):null;}
 function dayDiff(now,zone,localZone){const f=z=>dateFormat('en-CA',{timeZone:z}).format(now);const a=f(zone),b=f(localZone);return a===b?0:a>b?1:-1;}
 function worldClock(s,greek,now,localZone){
   let m=s.match(/^(?:what(?: is|'s) the )?(?:current )?(?:local )?time (?:is it )?(?:in|at) (.+?)(?: (?:right )?now)?$/)||s.match(/^what time is it (?:in|at) (.+?)(?: (?:right )?now)?$/)||s.match(/^(?:τι ωρα ειναι|ποια ειναι η ωρα|τι ωρα εχει) (?:τωρα )?(?:στη |στην |στο |στον |στα |στις |στους |σε )(.+?)(?: τωρα)?$/);
@@ -350,14 +350,25 @@ function facts(s,now,localZone){
 // is read once a minute rather than on every request (a time-zone change shows within a minute).
 let zoneCache={at:0,zone:'UTC'};
 function systemZone(){const t=Date.now();if(t-zoneCache.at>60000){try{zoneCache={at:t,zone:Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'};}catch{zoneCache={at:t,zone:'UTC'};}}return zoneCache.zone;}
+// A word of courtesy is answered at once, the way a person does, not after a trip to the AI (CAT-A368). Whole phrases
+// only: "thank you note for mum" is a request. Each reply is short, so it is over before you say the next thing.
+const COURTESY=[
+  [/^(?:(?:ok(?:ay)?|great|perfect|cool|nice|awesome|brilliant|lovely|alright),? )?(?:thank you|thanks|thank u|thx|cheers|ta|much appreciated|i appreciate it)(?: (?:so much|very much|a lot|a bunch|a million|again|mate|buddy|man|for (?:that|this|the help|your help|helping)))*$/,['You’re welcome.','Any time.','Glad to.']],
+  [/^(?:(?:good|great|nice|excellent|amazing) (?:job|work|one)|well done|you(?:'re| are) (?:the best|great|awesome|amazing|brilliant|so good|a (?:star|legend|lifesaver))|(?:i )?love you|that(?:'s| is| was) (?:great|perfect|awesome|amazing|brilliant|exactly what i (?:wanted|needed)))$/,['Thank you, that’s good to hear.','Glad it helped.','Thanks. On to the next one?']],
+  [/^(?:how are you(?: doing| today| doing today)?|how(?:'s| is) it going|how do you do|what's up|sup|are you (?:ok|okay|alright))$/,['All good here, and ready when you are.','Good, thanks. What are we doing today?']],
+  [/^(?:goodbye|bye|bye bye|see you|see you (?:later|soon|tomorrow|around)|talk to you later|take care|have a (?:good|nice|great) (?:day|evening|weekend|night|one))$/,['See you later.','Bye for now.','Take care.']],
+  [/^(?:are you (?:listening|there|awake|still there)|can you hear me(?: now)?|do you hear me|you there)$/,['Yes, I’m here.','I’m here. Go ahead.']],
+  [/^(?:sorry|i'm sorry|my bad|my mistake|sorry about that|i apologi[sz]e)$/,['No worries.','No problem at all.']],
+];
+function courtesy(s,pick){for(const [phrase,replies] of COURTESY)if(phrase.test(s))return answer(replies[pick(replies.length)]);return null;}
 function quickAnswer(input,{now=new Date(),timeZone=systemZone(),pick=n=>randomInt(n)}={}){
   if(typeof input!=='string'||input.length>400)return null;
   // Keep the original options' spelling for random picks.
   const original=input.trim().replace(/[?!.;\u037e]+$/,'');
-  const s=fold(input).replace(/^(?:work out|compute|figure out) /,'calculate '),greek=isGreek(input);ORIGINAL=input;
+  const s=fold(input).replace(/^(?:work out|compute|figure out) /,'calculate ').replace(/^what(?:'s| is) the time in (?=(?:\d|an? |one |two |three |half ))/,'what time is it in '),greek=isGreek(input);ORIGINAL=input;
   const r=random(s,greek,pick);
   if(r){const m=original.match(/:\s*(.+)$/);if(m&&r.result.startsWith(greek?'Διάλεξα':'I picked')){const options=m[1].split(SPLIT).filter(Boolean);const folded=r.result.replace(/^[^:]+:\s*/,'').replace(/\.$/,'');const same=options.find(o=>fold(o)===folded);if(same)return answer((greek?'Διάλεξα: ':'I picked: ')+same+'.');}return r;}
-  return everyday(s)||facts(s,now,timeZone)||maths(s)||percentages(s,greek)||units(s,greek)||roots(s,greek)||dates(s,greek,now)||worldClock(s,greek,now,timeZone)||null;
+  return courtesy(s,pick)||everyday(s)||facts(s,now,timeZone)||maths(s)||percentages(s,greek)||units(s,greek)||roots(s,greek)||dates(s,greek,now)||worldClock(s,greek,now,timeZone)||(greek?null:between(s,now,timeZone)||inWords(s));
 }
 
 module.exports={quickAnswer,CITIES,UNITS};

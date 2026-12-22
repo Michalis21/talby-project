@@ -14,6 +14,7 @@ if(process.platform!=='win32'){console.error('Run this on Windows.');process.exi
 if(!process.env.CI&&!process.argv.includes('--yes')){console.error('This check changes real settings (Wi-Fi, Bluetooth, volume). Run it on CI, or add --yes on a test machine.');process.exit(2);}
 const root=path.resolve(__dirname,'..');
 const {parseIntent}=require(path.join(root,'src/core/intent.cjs'));
+const {interpretRequest}=require(path.join(root,'src/core/request-routing.cjs'));
 const {SystemHost,runSystemAction}=require(path.join(root,'src/core/system-controls.cjs'));
 const {runWindowAction}=require(path.join(root,'src/core/window-control.cjs'));
 const {runAppSearch}=require(path.join(root,'src/core/installed-apps.cjs'));
@@ -30,7 +31,7 @@ const honest=e=>e&&typeof e.message==='string'&&e.message.length>10&&!/invalid r
 async function check(id,phrase,expectType,run){
   const t=performance.now();let intent;
   try{
-    intent=parseIntent(phrase);
+    intent=parseIntent(phrase);if(intent?.type==='ai')intent=interpretRequest(phrase); // everyday wordings are recognised one step later, as in the app
     if(intent?.type!==expectType)throw new Error(`parsed as ${JSON.stringify(intent)}, expected ${expectType}`);
     const outcome=await run(intent);
     checks.push({id,phrase,ok:true,outcome:outcome.outcome||'verified',message:outcome.message,ms:Math.round(performance.now()-t)});
@@ -50,6 +51,13 @@ async function main(){
   await sound('CAT-A032','Turn the volume up.',(r,a)=>{if(a.volume?.level!==50)throw new Error(`expected 50%, Windows reads ${a.volume?.level}%`);});
   await sound('CAT-A033','Mute my computer.',(r,a)=>{if(a.volume?.muted!==true)throw new Error('Windows does not report muted');});
   await sound('CAT-A033','Unmute my computer.',(r,a)=>{if(a.volume?.muted!==false)throw new Error('Windows still reports muted');});
+  // "The sound isn't working" on a muted PC: found and put right. Without speakers, that is the honest answer.
+  if(hasSpeaker)await host.call({action:'mute',muted:true}).catch(()=>{});
+  await check('CAT-A371',"The sound isn't working.",'system',async intent=>{
+    const r=await runSystemAction(intent,{host,openSettings:async()=>{}}),after=await status();
+    if(!hasSpeaker){if(!/can’t find any speakers/.test(r.message))throw new Error('No speakers, but Talby said: '+r.message);return {outcome:'honest-unavailable',message:r.message};}
+    if(after.volume?.muted!==false||!/was muted/.test(r.message)||r.undo?.control!=='mute')throw new Error(`Windows muted: ${after.volume?.muted}, Talby said: ${r.message}`);return {message:r.message};
+  });
   if(hasSpeaker)await host.call({action:'volume',level:before.volume.level}).catch(()=>{});
   // Brightness: desktop VMs and most external monitors have no adjustable backlight.
   await check('CAT-A034','Make my screen brighter.','system',async intent=>{
