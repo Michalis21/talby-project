@@ -132,7 +132,8 @@ async function run(){
      const task={status:'completed',taskId:'a',sequence:1,actions:[{title:'Open example',proof:'handoff',execution:'ran'}]};
      window.TalbyActionPanel.update({...state,interaction:{task}},true);
    });
-   assert.match(await page.textContent('#action-outcome-help'),/Check the destination/);
+   assert.equal(await page.textContent('#action-panel-status'),'Sent, not confirmed');
+   assert.match(await page.textContent('.action-step-line'),/can’t see the result/);
    await take('receipt');
    await page.evaluate(()=>{
      window.renderTrack=(proof,method)=>{
@@ -154,7 +155,7 @@ async function run(){
    assert.deepEqual(require('../src/core/intent.cjs').parseIntent(request),{type:'spotify-find',query:'Solace by Txmy',play:true});
    await page.evaluate(()=>window.renderTrack('verified','spotify-session'));
    assert.equal(await page.locator('.track-recovery').count(),0);
-   assert.equal(await page.textContent('#action-panel-status'),'Verified');
+   assert.equal(await page.textContent('#action-panel-status'),'Done and checked');
    await page.evaluate(()=>{
      const task={status:'waiting',taskId:'b',sequence:2,actions:[{title:'Fill name'}]};
      const approval={id:'form',label:'Name',url:'example.test',action:'fill',expiresAt:Date.now()+250};
