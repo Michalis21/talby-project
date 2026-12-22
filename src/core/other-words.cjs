@@ -3,6 +3,16 @@
 // "got the time?", "tomorrow at nine remind me to call Anna". Returns the plain wording, or null. The caller keeps it
 // only when it becomes a real local action, so a sentence that merely looks similar is never rewritten.
 const WHEN='(?:(?:today|tomorrow|tonight)(?: (?:morning|afternoon|evening|night))?|(?:on |next )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday))?(?:,? ?(?:at|in|by) [\\w: ]{1,24}?)?';
+const FAILS="(?:(?:is|are)(?:n'?t| not) (?:working|playing|coming out|on|responding|connecting)|(?:do|does)(?:n'?t| not) (?:work|play|connect|respond)|won'?t (?:work|play|connect|turn on)|(?:has |have )?(?:stopped|quit) working|(?:is|are) (?:broken|dead|gone|down|not right))(?: (?:any ?more|again|at all|properly|right now|today))?";
+const broken=what=>`(?:why (?:is|are|do|does)(?:n'?t| not)? )?(?:the |my |this )?(?:${what}) ${FAILS}|why (?:is|are|do|does)(?:n'?t| not) (?:the |my |this )?(?:${what}) (?:working|playing|work|play|connecting|connect)|(?:fix|repair|troubleshoot) (?:the |my )?(?:${what})(?: problems?)?`;
+const BROKEN=[
+  [new RegExp(`^(?:${broken('sound|audio|speakers?|headphones|headset|earphones|earbuds|volume')}|(?:why (?:is there|do i have|have i got|am i getting) |there(?:'s| is) |i(?:'ve got| have| get|'m getting) )?no (?:sound|audio)(?: at all| coming out| on (?:my|this) (?:pc|computer|laptop))?|(?:why )?(?:i )?can(?:'t|not| not)(?: i)? hear anything|(?:i )?(?:lost|have lost) (?:the |my )?(?:sound|audio))$`,'i'),'check the sound'],
+  [new RegExp(`^(?:${broken('internet|wi-?fi|network|connection|internet connection')}|(?:why is )?(?:the |my |this )?(?:internet|wi-?fi|connection)(?: is)? (?:so |really |very |super )?(?:slow|laggy|bad|unstable)(?: today| right now)?|(?:there(?:'s| is) |i have )?no (?:internet|wi-?fi)(?: connection)?)$`,'i'),'test my internet'],
+  [new RegExp(`^(?:${broken('bluetooth')})$`,'i'),'open bluetooth settings'],
+  [new RegExp(`^(?:${broken('printer')}|(?:the |my )?printer (?:won'?t|will not|doesn'?t) print|i can(?:'t|not) print)$`,'i'),'open printer settings'],
+  [new RegExp(`^(?:${broken('mic|microphone')})$`,'i'),'open microphone settings'],
+  [new RegExp(`^(?:${broken('camera|webcam')})$`,'i'),'open camera settings']
+];
 const RULES=[
   // Friendly words at the end that belong to the person, not the request.
   [/^(.{4,}?),? (?:mate|buddy|bro|bruh|dude|man|pal|love|my friend|will you|would you|can you|yeah|innit|thx|ta|cheers)$/i,'$1'],
@@ -12,8 +22,8 @@ const RULES=[
   [/^(?:make|put|blow up) (?:the )?(.+?) (?:in(?:to)? |on )?(?:full ?screen|big(?:ger)?|as big as (?:it goes|possible))$/i,'maximize $1'],
   [/^(?:screenshot|screen grab|screengrab|snapshot) (?:this|that|it|my screen|the screen|now)$|^(?:capture|grab|snap) (?:this|my screen|the screen)$/i,'take a screenshot'],
   [/^(?:have you )?(?:got|do you have) the time$|^(?:what|which) hour is it$|^what does the clock say$/i,'what time is it'],
-  [/^(?:mute|silence|hush|shush) (?:it|that|this|everything|my (?:pc|computer|laptop))$|^(?:turn|switch) (?:the )?(?:sound|audio) off$|^no sound$/i,'mute the sound'],
-  [/^(?:unmute|un mute) (?:it|that|this|everything|my (?:pc|computer|laptop))$|^(?:turn|switch) (?:the )?(?:sound|audio) (?:back )?on$/i,'unmute the sound'],
+  [/^(?:mute|silence|hush|shush) (?:it|that|this|everything|my (?:pc|computer|laptop))$|^(?:(?:turn|switch) )?(?:the )?(?:sound|audio) off$/i,'mute the sound'],
+  [/^(?:unmute|un mute) (?:it|that|this|everything|my (?:pc|computer|laptop))$|^(?:(?:turn|switch) )?(?:the )?(?:sound|audio) (?:back )?on$/i,'unmute the sound'],
   [/^set (?:the|my) timer (?:to|at|on) (.+)$/i,'set a timer for $1'],
   [/^(?:search|search up) (?!for\b|the\b|my\b|this\b|in\b|on\b)((?:(?! (?:and|then) ).){3,})$/i,'search for $1'],
   [/^(?:run|can you get|could you get|get) (?:the |my )?(.+?)(?: going| running| up| started)?$/i,(all,app)=>/^(?:run )/i.test(all)||/ (?:going|running|up|started)$/i.test(all)?'open '+app:all],
@@ -22,7 +32,10 @@ const RULES=[
   [/^skip (?:it|that|this|this one|that one)$|^next one$|^(?:i )?(?:hate|don't like|do not like) this (?:song|one|track)$/i,'next song'],
   // Said about the sound or the screen, meant as a request.
   [/^(?:it's |it is |that's |that is |this is |the (?:sound|volume|music) is )?(?:way |much |a bit |a little )?too loud$/i,'turn the volume down'],
-  [/^(?:it's |it is |that's |that is |the (?:sound|volume|music) is )?(?:way |much |a bit |a little )?too quiet$|^i can(?:'t|not| not) hear (?:it|this|that|anything|the (?:music|video|sound))$/i,'turn the volume up'],
+  [/^(?:it's |it is |that's |that is |the (?:sound|volume|music) is )?(?:way |much |a bit |a little )?too quiet$|^i can(?:'t|not| not) hear (?:it|this|that|the (?:music|video|sound))$|^(?:speak up|(?:talk|speak) (?:louder|up))(?: a (?:bit|little))?$/i,'turn the volume up'],
+  [/^(?:speak|talk) (?:more quietly|quieter|softer|more softly)$/i,'turn the volume down'],
+  // Something doesn't work: Talby looks for the reason (and fixes what it can) instead of explaining where to click.
+  ...BROKEN,
   [/^brighten (?:up )?(?:the |my )?(?:screen|display|monitor)(?: (?:a (?:bit|little)|up))?$|^(?:the |my )?(?:screen|display) is (?:way |a bit |a little )?too dark$/i,'turn the brightness up'],
   [/^(?:dim|darken) (?:the |my )?(?:screen|display|monitor)(?: (?:a (?:bit|little)|down))?$|^(?:the |my )?(?:screen|display) is (?:way |a bit |a little )?too bright$/i,'turn the brightness down'],
   [/^(?:put (?:the |it at )?)?half (?:the )?volume$|^volume (?:at |to )?half$/i,'set the volume to 50%'],
@@ -41,7 +54,18 @@ const RULES=[
   [/^(add|give it|put) (five|ten|fifteen|twenty|thirty|forty|forty[ -]five|fifty|sixty|[5-9]|[1-9]\d|1\d\d) (?:more )?(?:to|on) (?:the|my) timer$/i,'add $2 minutes to the timer'],
   [/^close (?:this|that|it)(?: one)?(?: down| now)$|^close this$/i,'close this window'],
   [/^(?:empty|clear|clean(?: out)?) (?:the |my )?(?:bin|trash|rubbish|garbage|recycling)(?: can)?$/i,'empty the recycle bin'],
+  [/^(?:add|give me|give it) (five|ten|fifteen|twenty|thirty|[1-9]\d?) (?:more )?(minutes?|mins?)$/i,'add $1 minutes to the timer'],
+  // Names said on their own.
+  [/^(task manager|device manager|file explorer)$/i,'open $1'],[/^control panel$/i,'open control panel'],
+  [/^(?:show |open )?(?:the |my )?clipboard history$/i,'show my clipboard history'],[/^(?:turn on |start |open )?(?:the )?live captions$/i,'turn on captions'],
+  [/^(?:update|upgrade) (?:my |the |this )?(?:pc|computer|laptop|system)$/i,'check for updates'],
+  [/^(turn on|turn off|switch on|switch off|show|hide|enable|disable|toggle) (?:the )?(?:subtitles|subs|closed captions|cc)$/i,'click subtitles'],
+  [/^(?:navigate |take me |bring me )?to (?:the )?settings$|^how (?:do|can) i get to (?:the )?settings$/i,'open settings'],
+  [/^(?:the |my )?(printer|sound|display|mouse|keyboard|privacy|notification|bluetooth|wi-?fi|network|battery|storage|language|camera|microphone) settings$/i,'open $1 settings'],
+  // Ways to a place.
+  [/^(?:take|drive|navigate|get) me (home|to work)$|^(?:(?:show me |get )?(?:the )?(?:directions|route|way|traffic) )(home|to work)$/i,(all,a,b)=>'directions to '+(a||b).replace(/^to /i,'')],
   // Things to look at.
+  [/^(?:(?:show|find|get|give)(?: me)? |look up |i want to see |can i see )?(?:some |a few |a )?(?:pictures?|images?|photos?|pics?) of (?!(?:me|us|my|our|mine|this|that|it|him|her|them|the (?:screen|page|window|family|kids))\b)(.{2,80})$/i,'search images for $1'],
   [/^find (?:me )?(?:a |some )?(recipes?|ideas?|tips|instructions|directions) (for|to|on) (.+)$/i,'search for $1 $2 $3'],
   [/^(?:watch|put on|show me) (?!(?:for|out|my|this|that|it|some|a few)\b)(.+) on youtube$/i,'play $1 on youtube'],
   [/^how many ([a-z]+) (?:is|are|in) (\d+(?:\.\d+)?) ([a-z]+)$/i,'how much is $2 $3 in $1'],

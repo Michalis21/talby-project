@@ -50,6 +50,13 @@ async function main(){
   await sound('CAT-A032','Turn the volume up.',(r,a)=>{if(a.volume?.level!==50)throw new Error(`expected 50%, Windows reads ${a.volume?.level}%`);});
   await sound('CAT-A033','Mute my computer.',(r,a)=>{if(a.volume?.muted!==true)throw new Error('Windows does not report muted');});
   await sound('CAT-A033','Unmute my computer.',(r,a)=>{if(a.volume?.muted!==false)throw new Error('Windows still reports muted');});
+  // "The sound isn't working" on a muted PC: found and put right. Without speakers, that is the honest answer.
+  if(hasSpeaker)await host.call({action:'mute',muted:true}).catch(()=>{});
+  await check('CAT-A371',"The sound isn't working.",'system',async intent=>{
+    const r=await runSystemAction(intent,{host,openSettings:async()=>{}}),after=await status();
+    if(!hasSpeaker){if(!/can’t find any speakers/.test(r.message))throw new Error('No speakers, but Talby said: '+r.message);return {outcome:'honest-unavailable',message:r.message};}
+    if(after.volume?.muted!==false||!/was muted/.test(r.message)||r.undo?.control!=='mute')throw new Error(`Windows muted: ${after.volume?.muted}, Talby said: ${r.message}`);return {message:r.message};
+  });
   if(hasSpeaker)await host.call({action:'volume',level:before.volume.level}).catch(()=>{});
   // Brightness: desktop VMs and most external monitors have no adjustable backlight.
   await check('CAT-A034','Make my screen brighter.','system',async intent=>{

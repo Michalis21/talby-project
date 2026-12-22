@@ -31,7 +31,7 @@ const {EarlySpeech}=require('./core/early-speech.cjs');const {NaturalVoice,VOICE
 const {runSpeech,briefSpeech,speakableText,languageOf,pickVoice,genderOf}=require('./core/speech-output.cjs');
 const {buildBriefing,planPrompt}=require('./core/planning.cjs');
 const {playerFollowup,rememberPlayer}=require('./core/player-followup.cjs');
-const {SITES:SEARCH_SITES,siteSearchURL}=require('./core/site-search.cjs');const {luckyURL}=require('./core/search-open.cjs');
+const {SITES:SEARCH_SITES,siteSearchURL,wayTo}=require('./core/site-search.cjs');const {luckyURL}=require('./core/search-open.cjs');
 const {ClipboardHistory,runClipHistory}=require('./core/clipboard-history.cjs');
 const {ScreenMemory,runScreenMemory,blocked:screenBlocked}=require('./core/screen-memory.cjs');
 const {RecentActions,runTeach,SessionTrail,isPickUp,cleanSession,resumeOffer}=require('./core/teach.cjs');const recentActions=new RecentActions(),sessionTrail=new SessionTrail();const sessionSnapshot=()=>({at:Date.now(),steps:sessionTrail.steps()});
@@ -1590,6 +1590,7 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       if(resource?.app)await windowsApps.open(resource.app,signal,checkPermission);
       else head=await openWeb(intent.lucky?luckyURL(intent.query,intent.site):intent.site?siteSearchURL(intent.site,intent.query):'https://www.google.com/search?q='+encodeURIComponent(intent.query));
       if(intent.lucky)return {message:'Opening the top '+(intent.site?SEARCH_SITES[intent.site].name+' ':'')+'result for “'+intent.query+'” in '+browser+'. If it isn’t the one you wanted, say “Search for '+intent.query+'” to see them all.'+head,kind:'website',committed:true,commitMessage:'The browser was sent to the top result before cancellation completed.',evidence:{state:'handoff',method:'browser-url-handoff'}};
+      if(intent.site==='directions')return {message:wayTo(intent.query)+' in '+browser+', with the time and the traffic.'+head,kind:'website',committed:true,commitMessage:'The directions were opened before cancellation completed.',evidence:{state:'handoff',method:'browser-url-handoff'}};
       return {message:'Sent a '+(intent.site?SEARCH_SITES[intent.site].name:'Google')+' search for “'+intent.query+'” to '+browser+'. Check the tab for results.'+head,kind:'website',committed:true,commitMessage:'The search request was sent before cancellation completed.',evidence:{state:'handoff',method:'browser-url-handoff'}};
     }
     if(intent.type==='mic-off'){audioStop(true);return {message:'Microphone is off. Enable voice again in Settings.',kind:'voice'};}

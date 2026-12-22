@@ -22,8 +22,9 @@ const seconds=text=>[...text.matchAll(/(\d+(?:\.\d+)?) (h|m|s)/g)].reduce((sum,[
 // The words as numbers: “a minute and a half” is read by the same reader timers use.
 function parseSeek(clean){
   if(typeof clean!=='string'||clean.length>120)return null;
-  const s=fold(clean);if(!/^(?:please|rewind|back|go|skip|jump|move|wind|take|scrub|fast|forward|seek|start|play|restart|replay|repeat|run|wait|sorry|hang|what|i missed)\b/.test(s))return null;
+  const s=fold(clean);if(!/^(?:please|from|rewind|back|go|skip|jump|move|wind|take|scrub|fast|forward|seek|start|play|restart|replay|repeat|run|wait|sorry|hang|what|i missed)\b/.test(s))return null;
   if(RX.missed.test(s))return {type:'media',key:'seek',by:-MISSED};
+  if(/^(?:start (?:over|again)|play (?:that|it|this) (?:again|over)|replay(?: (?:that|it|this))?|(?:play |start )?from the (?:start|beginning|top))$/.test(s))return {type:'media',key:'seek',at:0};
   if(RX.start.test(s))return {type:'media',key:'seek',at:0};
   if(RX.middle.test(s))return {type:'media',key:'seek',part:0.5};
   if(RX.alittle.test(s))return {type:'media',key:'seek',by:-LITTLE};

@@ -22,12 +22,31 @@ internal sealed class Failure : Exception {
 [ComImport,Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] internal class MMDeviceEnumeratorCom {}
 [Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 internal interface IMMDeviceEnumerator {
-    [PreserveSig] int EnumAudioEndpoints(int dataFlow,int stateMask,out IntPtr devices);
+    [PreserveSig] int EnumAudioEndpoints(int dataFlow,int stateMask,out IMMDeviceCollection devices);
     [PreserveSig] int GetDefaultAudioEndpoint(int dataFlow,int role,out IMMDevice device);
 }
 [Guid("D666063F-1587-4E43-81F1-B948E807363F"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 internal interface IMMDevice {
     [PreserveSig] int Activate(ref Guid iid,int clsCtx,IntPtr activationParams,[MarshalAs(UnmanagedType.IUnknown)] out object endpoint);
+    [PreserveSig] int OpenPropertyStore(int access,out IPropertyStore properties);
+    [PreserveSig] int GetId([MarshalAs(UnmanagedType.LPWStr)] out string id);
+}
+[Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+internal interface IMMDeviceCollection {
+    [PreserveSig] int GetCount(out uint count);
+    [PreserveSig] int Item(uint index,out IMMDevice device);
+}
+[StructLayout(LayoutKind.Sequential,Pack=4)] internal struct PropertyKey { public Guid Format; public uint Id; }
+[StructLayout(LayoutKind.Sequential)] internal struct PropVariant { public ushort Type,R1,R2,R3; public IntPtr Value,Extra; }
+[Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+internal interface IPropertyStore {
+    [PreserveSig] int GetCount(out uint count);
+    [PreserveSig] int GetAt(uint index,out PropertyKey key);
+    [PreserveSig] int GetValue(ref PropertyKey key,out PropVariant value);
+}
+[Guid("C02216F6-8C67-4B5B-9D00-D008E73E0064"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+internal interface IAudioMeterInformation {
+    [PreserveSig] int GetPeakValue(out float peak);
 }
 [Guid("5CDF2C82-841E-4546-9722-0CF74078229A"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 internal interface IAudioEndpointVolume {
@@ -157,10 +176,41 @@ internal static class TalbySystemHost {
         return new {dark=after,before=before,verified=true};
     }
 
+    // ---- "Why is there no sound?" -------------------------------------------
+    // Which speakers Windows plays through, what else is connected, and whether any sound is coming out right now.
+    [DllImport("ole32.dll")] static extern int PropVariantClear(ref PropVariant value);
+    static string DeviceName(IMMDevice device){
+        try{
+            IPropertyStore store;if(device.OpenPropertyStore(0,out store)!=0||store==null)return null;
+            var key=new PropertyKey{Format=new Guid("A45C254E-DF1C-4EFD-8020-67D146A850E0"),Id=14};PropVariant value;
+            if(store.GetValue(ref key,out value)!=0)return null;
+            string name=value.Type==31?Marshal.PtrToStringUni(value.Value):null;PropVariantClear(ref value);
+            return String.IsNullOrWhiteSpace(name)?null:name.Length>80?name.Substring(0,80):name.Trim();
+        }catch{return null;}
+    }
+    static object Sound(){
+        var enumerator=(IMMDeviceEnumerator)new MMDeviceEnumeratorCom();IMMDevice device;
+        if(enumerator.GetDefaultAudioEndpoint(0,1,out device)!=0||device==null)return new {present=false};
+        string id;device.GetId(out id);var others=new List<string>();
+        try{
+            IMMDeviceCollection all;uint count;if(enumerator.EnumAudioEndpoints(0,1,out all)==0&&all!=null&&all.GetCount(out count)==0)
+                for(uint i=0;i<count&&others.Count<4;i++){IMMDevice other;string otherId;if(all.Item(i,out other)!=0||other==null||other.GetId(out otherId)!=0||otherId==id)continue;string name=DeviceName(other);if(name!=null)others.Add(name);}
+        }catch{}
+        bool? playing=null;
+        try{
+            Guid iid=typeof(IAudioMeterInformation).GUID;object raw;
+            if(device.Activate(ref iid,23,IntPtr.Zero,out raw)==0&&raw!=null){
+                var meter=(IAudioMeterInformation)raw;float peak;
+                for(int i=0;i<8&&playing!=true;i++){if(i>0)Thread.Sleep(40);if(meter.GetPeakValue(out peak)==0)playing=peak>0.0005f;}
+            }
+        }catch{}
+        return new {present=true,output=DeviceName(device),others=others,playing=playing,volume=ReadVolume(Endpoint())};
+    }
+
     static object SetMute(Dictionary<string,object> request){
         object raw;if(!request.TryGetValue("muted",out raw)||!(raw is bool))throw new Failure("request","Invalid system request.");bool muted=(bool)raw;
-        var v=Endpoint();Guid context=Guid.Empty;SideEffectStarted=true;if(v.SetMute(muted,ref context)!=0)throw new Failure("audio","Windows rejected the mute change.",true);
-        var after=ReadVolume(v);if((bool)after["muted"]!=muted)throw new Failure("not_verified","Windows did not confirm the mute change.",true);return new {volume=after,verified=true};
+        var v=Endpoint();var before=ReadVolume(v);Guid context=Guid.Empty;SideEffectStarted=true;if(v.SetMute(muted,ref context)!=0)throw new Failure("audio","Windows rejected the mute change.",true);
+        var after=ReadVolume(v);if((bool)after["muted"]!=muted)throw new Failure("not_verified","Windows did not confirm the mute change.",true);return new {volume=after,before=before,verified=true};
     }
 
     // ---- Brightness (built-in displays only) --------------------------------
@@ -437,13 +487,14 @@ internal static class TalbySystemHost {
 
     static object Execute(Dictionary<string,object> request){
         string action=Str(request,"action",24);
-        if(action=="version")return new {protocol=1,platform="windows-x64",capabilities=new[]{"volume","mute","brightness","battery","lock","media","foreground","type","apps","window","keyboard","key-wait","copy-selection","edit-keys","press-keys","browser-go","frames","scroll","theme","screen-off","caps-lock"}};
+        if(action=="version")return new {protocol=1,platform="windows-x64",capabilities=new[]{"volume","mute","sound","brightness","battery","lock","media","foreground","type","apps","window","keyboard","key-wait","copy-selection","edit-keys","press-keys","browser-go","frames","scroll","theme","screen-off","caps-lock"}};
         if(action=="status"){object volume=null;try{volume=ReadVolume(Endpoint());}catch{}return new {volume=volume,brightness=ReadBrightness(),battery=Battery()};}
         // Two finished frames: whatever was hidden before this call is off the screen when it returns.
         if(action=="frames"){if(DwmFlush()!=0||DwmFlush()!=0)throw new Failure("unavailable","Windows did not report its frames.");return new {shown=2};}
         if(action=="foreground")return new {window=Describe(GetForegroundWindow())};
         if(action=="volume")return SetVolume(request);
         if(action=="mute")return SetMute(request);
+        if(action=="sound")return Sound();
         if(action=="theme")return SetTheme(request);
         if(action=="caps-lock")return CapsLock(request);
         // Screens go dark until the mouse moves or a key is pressed, as with the power button on many laptops.
