@@ -7,11 +7,17 @@ Invoke-WebRequest 'https://github.com/duncanthrax/scream/releases/download/4.0/S
 if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne 'FA33E25F9A46C61E4E0CD83362C51C3D2A45C6FE4091AAD7507E240E40F1A520') { throw 'The sound card download is not the expected file.' }
 Expand-Archive $zip $dir -Force
 $driver = Join-Path $dir 'Install\driver\x64'
-$signer = (Get-AuthenticodeSignature (Join-Path $driver 'Scream.sys')).SignerCertificate
-$store = [System.Security.Cryptography.X509Certificates.X509Store]::new('TrustedPublisher', 'LocalMachine')
-$store.Open('ReadWrite'); $store.Add($signer); $store.Close()
+# The publisher's certificate has expired, so Windows would stop and ask. The catalog is signed again with a certificate
+# made here and trusted only by this machine, which is thrown away after the run.
+$mine = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=Talby CI sound card' -CertStoreLocation Cert:\LocalMachine\My
+foreach ($name in 'Root', 'TrustedPublisher') {
+  $store = [System.Security.Cryptography.X509Certificates.X509Store]::new($name, 'LocalMachine')
+  $store.Open('ReadWrite'); $store.Add($mine); $store.Close()
+}
+(Set-AuthenticodeSignature (Join-Path $driver 'scream.cat') $mine -HashAlgorithm SHA256).Status | Out-Host
 Set-Service Audiosrv -StartupType Automatic; Start-Service Audiosrv
-& (Join-Path $dir 'Install\helpers\devcon-x64.exe') install (Join-Path $driver 'Scream.inf') '*Scream' | Out-Host
+$install = Start-Process (Join-Path $dir 'Install\helpers\devcon-x64.exe') -ArgumentList 'install', "`"$(Join-Path $driver 'Scream.inf')`"", '*Scream' -PassThru -NoNewWindow
+if (-not $install.WaitForExit(90000)) { $install.Kill(); Get-Content "$env:windir\INF\setupapi.dev.log" -Tail 60 | Out-Host; throw 'The sound card did not install in 90 seconds.' }
 Start-Sleep 3
 foreach ($name in 'AudioEndpointBuilder', 'Audiosrv') { try { Restart-Service $name -Force } catch { Write-Warning "$name did not restart: $_" } }
 Get-PnpDevice -Class MEDIA -ErrorAction SilentlyContinue | Format-Table -AutoSize Status, FriendlyName | Out-Host

@@ -14,6 +14,7 @@ if(process.platform!=='win32'){console.error('Run this on Windows.');process.exi
 if(!process.env.CI&&!process.argv.includes('--yes')){console.error('This check changes real settings (Wi-Fi, Bluetooth, volume). Run it on CI, or add --yes on a test machine.');process.exit(2);}
 const root=path.resolve(__dirname,'..');
 const {parseIntent}=require(path.join(root,'src/core/intent.cjs'));
+const {interpretRequest}=require(path.join(root,'src/core/request-routing.cjs'));
 const {SystemHost,runSystemAction}=require(path.join(root,'src/core/system-controls.cjs'));
 const {runWindowAction}=require(path.join(root,'src/core/window-control.cjs'));
 const {runAppSearch}=require(path.join(root,'src/core/installed-apps.cjs'));
@@ -30,7 +31,7 @@ const honest=e=>e&&typeof e.message==='string'&&e.message.length>10&&!/invalid r
 async function check(id,phrase,expectType,run){
   const t=performance.now();let intent;
   try{
-    intent=parseIntent(phrase);
+    intent=parseIntent(phrase);if(intent?.type==='ai')intent=interpretRequest(phrase); // everyday wordings are recognised one step later, as in the app
     if(intent?.type!==expectType)throw new Error(`parsed as ${JSON.stringify(intent)}, expected ${expectType}`);
     const outcome=await run(intent);
     checks.push({id,phrase,ok:true,outcome:outcome.outcome||'verified',message:outcome.message,ms:Math.round(performance.now()-t)});
