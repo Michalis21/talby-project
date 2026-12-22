@@ -1,0 +1,37 @@
+name: TTS spike (Kokoro, Windows)
+
+# Measurement only: loads the Kokoro ONNX model on a real windows-latest machine and prints
+# synthesis time, real-time factor and memory. Runs when the spike script changes. Not a gate.
+
+on:
+  pull_request:
+    paths:
+      - 'audio/spikes/kokoro_bench.py'
+      - '.github/workflows/tts-spike.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: tts-spike-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  kokoro:
+    name: Kokoro ONNX timing
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Install measurement-only packages
+        run: python -m pip install kokoro-onnx psutil soundfile
+      - name: Measure
+        run: python audio/spikes/kokoro_bench.py kokoro-models | Tee-Object kokoro-report.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: kokoro-report
+          path: kokoro-report.json
