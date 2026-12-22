@@ -1,4 +1,5 @@
 'use strict';
+const {rx}=require('./rx.cjs');
 
 const {parseIntent,resolveSpotifyFollowup,isSelfCorrected}=require('./intent.cjs');
 const {resolveSearchFollowup}=require('./search-open.cjs');
@@ -49,7 +50,7 @@ function standaloneOpen(text){
 // "Find a playlist for studying", "Search for music to focus to": a music search, played in the
 // person's player (asked once, then remembered) instead of an AI answer about playlists.
 const MUSIC_NOUN='(?:playlists?|mix(?:es|tape)?|radio station|(?:some |a few )?(?:music|songs|tracks|tunes|albums?))';
-const MUSIC_FIND=new RegExp('^(?:(?:can|could) you\\s+|please\\s+)?(?:find|search(?: for)?|look for|look up|get|recommend|suggest|put on)\\s+(?:me\\s+)?(?:a\\s+|an\\s+|some\\s+|good\\s+)?((?:[\\w&\'-]+\\s+){0,3}?'+MUSIC_NOUN+'(?:\\s+(?:for|to|while|like|by|from|with|that)\\s+.{2,120})?)$','i');
+const MUSIC_FIND=rx('^(?:(?:can|could) you\\s+|please\\s+)?(?:find|search(?: for)?|look for|look up|get|recommend|suggest|put on)\\s+(?:me\\s+)?(?:a\\s+|an\\s+|some\\s+|good\\s+)?((?:[\\w&\'-]+\\s+){0,3}?'+MUSIC_NOUN+'(?:\\s+(?:for|to|while|like|by|from|with|that)\\s+.{2,120})?)$','i');
 const COPIED=/\s*\b(?:(?:from|of|using|based on|out of)\s+)?(?:what i(?: just| have)? copied|the (?:text|notes|transcript) i(?: just)? copied|the copied (?:text|notes|transcript)|(?:my|the) clipboard)\b/i;
 function musicSearch(text){
   const clean=normalizeRequest(text).replace(/[.!?]+$/,'').trim();
@@ -75,8 +76,8 @@ function nearestCommands(clean,limit=2){
 function messageDraft(clean){
   const t=String(clean||'').trim().replace(/[.!?]+$/,'');
   const via='(?:e-?mail|mail|text|sms|message|msg|whats ?app|telegram|messenger|dm)';
-  let m=new RegExp('^(?:please )?(?:send|write|compose|shoot)(?: an?)?(?: quick| short)? '+via+'(?: message)? to ([a-z][a-z .\'-]{0,30}?)(?: (?:on|via|through|in) (whats ?app|telegram|messenger|e-?mail|sms))?(?: (?:about|saying|that says|that|to say|telling (?:him|her|them))\\s*(.+))?$','i').exec(t);
-  let channel=m&&(m[2]||t.match(new RegExp('\\b'+via+'\\b','i'))[0]),who=m&&m[1],body=m&&m[3];
+  let m=rx('^(?:please )?(?:send|write|compose|shoot)(?: an?)?(?: quick| short)? '+via+'(?: message)? to ([a-z][a-z .\'-]{0,30}?)(?: (?:on|via|through|in) (whats ?app|telegram|messenger|e-?mail|sms))?(?: (?:about|saying|that says|that|to say|telling (?:him|her|them))\\s*(.+))?$','i').exec(t);
+  let channel=m&&(m[2]||t.match(rx('\\b'+via+'\\b','i'))[0]),who=m&&m[1],body=m&&m[3];
   if(!m){
     m=/^(?:please )?(e-?mail|mail|text|whats ?app|telegram|message|dm) (my (?:landlord|boss|mom|mum|dad|mother|father|wife|husband|friend|teacher|manager|team|sister|brother|partner|doctor|colleague|client|girlfriend|boyfriend|son|daughter)|[a-z][a-z'-]{1,20})(?: (?:on (whats ?app|telegram|messenger))?)?(?:\s*(?:about|saying|that|to say|:)?\s+(.+))?$/i.exec(t);
     if(!m||/^(?:me|my|us|them|him|her|it|this|that|the|a|an|everyone|all)$/i.test(m[2]))return null;

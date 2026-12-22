@@ -1,4 +1,5 @@
 'use strict';
+const {rx}=require('./rx.cjs');
 // Lost and found (authentic Talby, innovation 5): "What was the file I had open an hour ago?"
 // Two real sources, both already on this PC and read only when asked:
 //   1. Windows' own Recent items list (%APPDATA%\Microsoft\Windows\Recent), which Windows keeps for every
@@ -21,18 +22,18 @@ function parseLostFound(text){
   let m;
   const pick=w=>w?w.replace(/^earlier today$/,'today').replace(/^earlier$/,'today').replace(/^tonight$/,'this evening').replace(/^before$/,'recently'):'recently';
   if(/^(?:lost and found|show (?:me )?(?:my )?lost and found)$/.test(t))return {type:'help',topic:'lost-found',when:'today',what:'any'};
-  if((m=t.match(new RegExp(`^(?:what|which) (?:was |were )?(?:the |that )?(file|files|document|documents|doc|docs|spreadsheet|picture|photo|pdf)s? (?:did |that )?i (?:had open|have open|was working on|worked on|opened|open|closed|close|used|was using|was looking at|looked at|edited|edit|worked with)(?: it| them)?(?: ${WHEN})?$`))))
+  if((m=t.match(rx(`^(?:what|which) (?:was |were )?(?:the |that )?(file|files|document|documents|doc|docs|spreadsheet|picture|photo|pdf)s? (?:did |that )?i (?:had open|have open|was working on|worked on|opened|open|closed|close|used|was using|was looking at|looked at|edited|edit|worked with)(?: it| them)?(?: ${WHEN})?$`))))
     return {type:'help',topic:'lost-found',when:pick(m[2]),what:'file'};
-  if((m=t.match(new RegExp(`^(?:what|which) (?:did i|have i) (open|opened|close|closed|do|work on|ask you(?: to do)?|ask talby(?: to do)?) ${WHEN}$`))))
+  if((m=t.match(rx(`^(?:what|which) (?:did i|have i) (open|opened|close|closed|do|work on|ask you(?: to do)?|ask talby(?: to do)?) ${WHEN}$`))))
     return {type:'help',topic:'lost-found',when:pick(m[2]),what:/clos/.test(m[1])?'file':/open/.test(m[1])?'open':'any'};
-  if((m=t.match(new RegExp(`^(?:what|which) (?:file|document|doc|spreadsheet) (?:was i|did i have) (?:working on|using|looking at|editing|open)(?: ${WHEN})?$`))))
+  if((m=t.match(rx(`^(?:what|which) (?:file|document|doc|spreadsheet) (?:was i|did i have) (?:working on|using|looking at|editing|open)(?: ${WHEN})?$`))))
     return {type:'help',topic:'lost-found',when:pick(m[1]),what:'file'};
-  if((m=t.match(new RegExp(`^(?:what|which) (?:apps|programs|websites|sites|things) did i (?:open|use|start)(?: ${WHEN})?$`))))
+  if((m=t.match(rx(`^(?:what|which) (?:apps|programs|websites|sites|things) did i (?:open|use|start)(?: ${WHEN})?$`))))
     return {type:'help',topic:'lost-found',when:pick(m[1]),what:'open'};
   if(/^what was i (?:just )?(?:working on|doing)$/.test(t))return {type:'help',topic:'lost-found',when:'recently',what:'any'};
-  if((m=t.match(new RegExp(`^what was i (?:working on|doing|looking at) ${WHEN}$`))))
+  if((m=t.match(rx(`^what was i (?:working on|doing|looking at) ${WHEN}$`))))
     return {type:'help',topic:'lost-found',when:pick(m[1]),what:'any'};
-  if((m=t.match(new RegExp(`^(?:find|show me|show) (?:the )?(?:file|document)s? i (?:had open|opened|closed|was working on) ${WHEN}$`))))
+  if((m=t.match(rx(`^(?:find|show me|show) (?:the )?(?:file|document)s? i (?:had open|opened|closed|was working on) ${WHEN}$`))))
     return {type:'help',topic:'lost-found',when:pick(m[1]),what:'file'};
   return null;
 }

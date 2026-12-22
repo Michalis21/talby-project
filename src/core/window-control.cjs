@@ -1,4 +1,5 @@
 'use strict';
+const {rx}=require('./rx.cjs');
 // Voice control of running apps' windows: switch to, minimize, maximize, restore
 // and close, for a named app or "this window". Side-by-side positioning stays with
 // the connected-window flow (desktop-commands), which asks for window access first. Talby asks Windows
@@ -41,7 +42,7 @@ function parseWindowCommand(s){
   // "Hide all windows except this one", "close all other windows": never guessed as an app called "all other windows".
   if(/^(?:close|quit|exit|minimi[sz]e|hide|kill)\b.*\b(?:except|everything else|all (?:the )?other|every other|the others?|other (?:windows|apps|programs))\b/.test(s))
     return {type:'clarify',message:'I don’t close or hide groups of windows by guesswork. Name the window, like “minimize Chrome”, or say “show the desktop” to see everything fresh.',clarification:{kind:'command'}};
-  const CURRENT=new RegExp(`^(?:${THIS})$`);
+  const CURRENT=rx(`^(?:${THIS})$`);
   const app=raw=>{const name=String(raw||'').trim().replace(/^(?:the|my|το|τον|την|τη|τα)\s+/,'').trim();return name&&!CURRENT.test(name)&&!CURRENT.test(String(raw).trim())&&!/^(?:window|παραθυρο)$/.test(name)?{app:name.slice(0,60)}:{target:'current'};};
   let m;
   if(/^(?:show|list|what are)(?: me)?(?: all)? (?:my |the )?(?:open|running) (?:windows|apps|applications|programs)$|^(?:show|list)(?: me)? (?:all )?my windows$|^(?:what|which) (?:windows|apps|programs) (?:are|do i have) (?:open|running)$|^(?:δειξε|ποια ειναι)(?: μου)? (?:τα )?(?:ανοιχτα|ανοικτα) (?:παραθυρα|προγραμματα|εφαρμογες)$/.test(s))return {type:'window',op:'list'};
@@ -51,18 +52,18 @@ function parseWindowCommand(s){
   if((m=s.match(/^(?:switch|go|change) (?:back )?to (.+)$|^(?:bring up|jump to) (.+)$|^(?:αλλαξε|πηγαινε|γυρνα) (?:στο|στον|στην|στα) (.+)$/))){const name=m[1]||m[2]||m[3];
     // "switch to dictation mode", "switch my keyboard…" are other commands.
     if(/mode$|\bsleep$|\bbed$|keyboard|πληκτρολογιο|λειτουργια|greek|english|ελληνικα|αγγλικα|dark|light/.test(name))return null;return {type:'window',op:'focus',...app(name)};}
-  if((m=s.match(new RegExp(`^(?:minimi[sz]e|hide) (${THIS}|.+?)$|^(?:ελαχιστοποιησε|κρυψε) (${THIS}|.+?)$`))))return {type:'window',op:'minimize',...app(m[1]||m[2])};
+  if((m=s.match(rx(`^(?:minimi[sz]e|hide) (${THIS}|.+?)$|^(?:ελαχιστοποιησε|κρυψε) (${THIS}|.+?)$`))))return {type:'window',op:'minimize',...app(m[1]||m[2])};
   if(/^(?:maximi[sz]e|maximi[sz]e it|make it big)$/.test(s))return {type:'window',op:'maximize',target:'current'};
   if(/^(?:minimi[sz]e|minimi[sz]e it)$/.test(s))return {type:'window',op:'minimize',target:'current'};
   if(/^(?:show|list|see) all (?:the |my |open )?windows$/.test(s))return {type:'window',op:'list'};
   if(/^make (?:this|it|that)(?: window)? (?:full ?screen|bigger)$/.test(s))return {type:'window',op:'maximize',...app('this')};
-  if((m=s.match(new RegExp(`^(?:maximi[sz]e|make (?:full ?screen|bigger)|full ?screen) (${THIS}|.+?)$|^(?:μεγιστοποιησε|μεγαλωσε) (${THIS}|.+?)$`))))return {type:'window',op:'maximize',...app(m[1]||m[2])};
+  if((m=s.match(rx(`^(?:maximi[sz]e|make (?:full ?screen|bigger)|full ?screen) (${THIS}|.+?)$|^(?:μεγιστοποιησε|μεγαλωσε) (${THIS}|.+?)$`))))return {type:'window',op:'maximize',...app(m[1]||m[2])};
   if((m=s.match(/^(?:restore|unminimi[sz]e|bring back|bring (.+?) back)(?: (.+))?$|^(?:επαναφερε|φερε πισω) (.+)$/))){const name=m[1]||m[2]||m[3];return {type:'window',op:'restore',...app(name)};}
   // Always on top: "pin this window on top", "keep Notepad on top", "unpin this window".
-  if((m=s.match(new RegExp(`^(?:pin|keep|put|make|set) (${THIS}|.+?) (?:always )?(?:on top|above (?:everything|other windows|all windows))(?: of (?:everything|other windows))?$|^(?:pin) (${THIS})$|^(?:make|set) (${THIS}|.+?) always on top$`)))){const n=m[1]||m[2]||m[3];if(/\btabs?\b|taskbar|start menu/.test(n))return null;return {type:'window',op:'pin',...app(n)};}
-  if((m=s.match(new RegExp(`^(?:unpin|stop pinning) (${THIS})(?: from (?:the )?top)?$|^(?:unpin|stop pinning) (?!.*\\b(?:tab|taskbar|start)\\b)(.+?) from (?:the )?top$|^(?:don'?t keep|stop keeping) (${THIS}|.+?) on top$|^(?:make|set) (${THIS}|.+?) (?:not always on top|normal again)$`))))return {type:'window',op:'unpin',...app(m[1]||m[2]||m[3]||m[4])};
+  if((m=s.match(rx(`^(?:pin|keep|put|make|set) (${THIS}|.+?) (?:always )?(?:on top|above (?:everything|other windows|all windows))(?: of (?:everything|other windows))?$|^(?:pin) (${THIS})$|^(?:make|set) (${THIS}|.+?) always on top$`)))){const n=m[1]||m[2]||m[3];if(/\btabs?\b|taskbar|start menu/.test(n))return null;return {type:'window',op:'pin',...app(n)};}
+  if((m=s.match(rx(`^(?:unpin|stop pinning) (${THIS})(?: from (?:the )?top)?$|^(?:unpin|stop pinning) (?!.*\\b(?:tab|taskbar|start)\\b)(.+?) from (?:the )?top$|^(?:don'?t keep|stop keeping) (${THIS}|.+?) on top$|^(?:make|set) (${THIS}|.+?) (?:not always on top|normal again)$`))))return {type:'window',op:'unpin',...app(m[1]||m[2]||m[3]||m[4])};
   // Side-by-side positioning belongs to the connected-window flow, which checks window access.
-  if((m=s.match(new RegExp(`^(?:put|move|snap|dock) (?:${THIS}) (?:on |to )?(?:the )?(left|right)(?: side| half)?(?: of (?:the |my )?screen)?$|^(?:βαλε|μετακινησε) (?:${THIS}) (?:στα )?(αριστερα|δεξια)$`))))return {type:'desktop-position',index:'current',position:/left|αριστερα/.test(m[1]||m[2])?'left':'right'};
+  if((m=s.match(rx(`^(?:put|move|snap|dock) (?:${THIS}) (?:on |to )?(?:the )?(left|right)(?: side| half)?(?: of (?:the |my )?screen)?$|^(?:βαλε|μετακινησε) (?:${THIS}) (?:στα )?(αριστερα|δεξια)$`))))return {type:'desktop-position',index:'current',position:/left|αριστερα/.test(m[1]||m[2])?'left':'right'};
   // "Close all Chrome windows", "kill Spotify", "force quit Word": Talby closes the app the normal way,
   // so unsaved work still gets the app's own "Save?" prompt.
   if((m=s.match(/^(?:close|quit|exit) all (?:the |my |of )?(?!tabs?\b)(.+?) windows$|^(?:kill|force (?:quit|close|stop)|end task(?: for| on)?|terminate) (?:the )?(.+?)(?: app| application| process| window)?$/))&&!/^(?:all|everything|it|that|this|(?:my )?(?:computer|pc|laptop)|windows|explorer|talby)$/.test((m[1]||m[2]).trim()))

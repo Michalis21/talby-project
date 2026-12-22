@@ -1,4 +1,5 @@
 'use strict';
+const {rx}=require('./rx.cjs');
 const {parseLiveData}=require('./live-data.cjs');
 const {parseSystemCommand,validateSystemStep}=require('./system-controls.cjs');
 const {parseWindowCommand,validateWindowStep}=require('./window-control.cjs');
@@ -55,7 +56,7 @@ const aliases=Object.freeze({
   maps:'google maps','x.com':'twitter','disney+':'disney plus','gdrive':'google drive','βικιπαιδεια':'wikipedia'
 });
 const openVerbs='open|launch|start|ανοιξε|ανοιγμα|εκκινησε';
-const openTarget=new RegExp('^(?:'+openVerbs+')\\s+(?:(?:me|μου)\\s+)?(?:(?:the|my|το|τον|τη|την|τα)\\s+)?');
+const openTarget=rx('^(?:'+openVerbs+')\\s+(?:(?:me|μου)\\s+)?(?:(?:the|my|το|τον|τη|την|τα)\\s+)?');
 function normalize(text) { return text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim(); }
 function parseOpenTarget(raw,{onlyNative=false}={}){
   const name=normalize(raw).replace(/^(?:(?:the|my|το|τον|τη|την|τα)\s+)/,'').replace(/[.!?;;]+$/,'').replace(/(?:,?\s+(?:please|only|for me))+$/,'').replace(/\s+(?:app|application|program)$/,'')
@@ -102,8 +103,8 @@ function parseAppList(text){
 const DURATION_WORDS={zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,thirty:30,forty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90,ενα:1,ενας:1,μια:1,δυο:2,τρια:3,τρεις:3,τεσσερα:4,τεσσερις:4,πεντε:5,εξι:6,επτα:7,εφτα:7,οκτω:8,οχτω:8,εννεα:9,εννια:9,δεκα:10,εντεκα:11,δωδεκα:12,δεκατρια:13,δεκατεσσερα:14,δεκαπεντε:15,δεκαεξι:16,δεκαεπτα:17,δεκαοκτω:18,δεκαεννεα:19,εικοσι:20,τριαντα:30,σαραντα:40,πενηντα:50,εξηντα:60,εβδομηντα:70,ογδοντα:80,ενενηντα:90,εκατο:100,δεκατρεις:13,δεκατεσσερις:14,δεκαεφτα:17,δεκαοχτω:18,δεκαεννια:19,εναμιση:1.5,εναμισι:1.5,μιαμιση:1.5,μιαμισι:1.5,δυομισι:2.5,τρεισημισι:3.5,τρισημισι:3.5,τεσσερισημισι:4.5,πεντεμισι:5.5,μιση:0.5,μισο:0.5};
 const DURATION_UNITS='hours?|hrs?|minutes?|mins?|seconds?|secs?|ωρες|ωρα|ωρων|λεπτα|λεπτο|λεπτων|δευτερολεπτα|δευτερολεπτο|δευτερολεπτων';
 // Built once: these used to be rebuilt on every request.
-const HALF_AFTER=new RegExp('(\\d+(?:\\.\\d+)?) (?:and|και) (?:a half|0\\.5) ('+DURATION_UNITS+')(?=$|[\\s,])','gu');
-const HALF_TRAILING=new RegExp('(\\d+(?:\\.\\d+)?) ('+DURATION_UNITS+') (?:and|και) (?:a half|0\\.5)(?! (?:'+DURATION_UNITS+'))(?=$|[\\s,])','gu');
+const HALF_AFTER=rx('(\\d+(?:\\.\\d+)?) (?:and|και) (?:a half|0\\.5) ('+DURATION_UNITS+')(?=$|[\\s,])','gu');
+const HALF_TRAILING=rx('(\\d+(?:\\.\\d+)?) ('+DURATION_UNITS+') (?:and|και) (?:a half|0\\.5)(?! (?:'+DURATION_UNITS+'))(?=$|[\\s,])','gu');
 function durationNumbers(text){
   const words=DURATION_WORDS;
   const prepared=text.replace(/\b(\d{1,2})h ?(\d{1,2})\b( ?(?:minutes?|mins?|m)\b)?/g,(m,h,min)=>h+' hours '+min+' minutes').replace(/\b(\d{1,3})m\b/g,'$1 minutes').replace(/\b(?:one|a) hundred\b|\bhundred\b/g,'100').replace(/\ba couple of (?=(?:seconds|minutes|hours)\b)/g,'2 ').replace(/one and a half/g,'1.5').replace(/half an? hour/g,'0.5 hour').replace(/half an? minute/g,'0.5 minute')
@@ -121,10 +122,10 @@ const durationUnit='hours?|hrs?|minutes?|mins?|seconds?|secs?|ωρες|ωρα|ω
 function halves(text){
   const plus=n=>String(Number(n.replace(',','.'))+0.5);
   return text.replace(/\b(?:a|an) (?=hours?\b|minutes?\b)/g,'1 ')
-    .replace(new RegExp('(\\d+(?:[.,]\\d+)?) ('+durationUnit+') (?:and a half|και (?:μιση|μισο|0\\.5))(?=$|[\\s,.!?])','gu'),(_,n,u)=>plus(n)+' '+u)
-    .replace(new RegExp('(\\d+) (?:and a half|και (?:μιση|μισο|0\\.5)) ('+durationUnit+')(?=$|[\\s,.!?])','gu'),(_,n,u)=>plus(n)+' '+u);
+    .replace(rx('(\\d+(?:[.,]\\d+)?) ('+durationUnit+') (?:and a half|και (?:μιση|μισο|0\\.5))(?=$|[\\s,.!?])','gu'),(_,n,u)=>plus(n)+' '+u)
+    .replace(rx('(\\d+) (?:and a half|και (?:μιση|μισο|0\\.5)) ('+durationUnit+')(?=$|[\\s,.!?])','gu'),(_,n,u)=>plus(n)+' '+u);
 }
-const durationFragment=new RegExp('^(?:(?:a|an) )?(?:half|μιση|μισο|0[.,]5|\\d+(?:[.,]\\d+)? ?(?:'+durationUnit+'))$','u');
+const durationFragment=rx('^(?:(?:a|an) )?(?:half|μιση|μισο|0[.,]5|\\d+(?:[.,]\\d+)? ?(?:'+durationUnit+'))$','u');
 // Keep the reminder body literal, including numbers and other action verbs.
 function parseReminder(clean) {
   const body = clean.replace(/^(?:remind me|(?:υπενθ|θ)[ύυ]μισ[έε](?: μου)?)\s*/iu, '').replace(/[.!?;;]+$/, '').trim();
@@ -175,7 +176,7 @@ const MINUTE_WORDS={'fifty five':55,'fifty':50,'forty five':45,'forty':40,'thirt
 // "six thirty" would otherwise be added up as a duration (36): read hour + minute words as a clock first.
 function clockWords(text){
   const minute=Object.keys(MINUTE_WORDS).sort((a,b)=>b.length-a.length).join('|').replace(/ /g,'[ -]');
-  return String(text).replace(new RegExp(`\\b(${Object.keys(HOUR_WORDS).join('|')}) (${minute})(?! ?(?:minutes?|mins?|hours?|hrs?|seconds?|secs?|days?|weeks?|percent|%))\\b`,'gi'),
+  return String(text).replace(rx(`\\b(${Object.keys(HOUR_WORDS).join('|')}) (${minute})(?! ?(?:minutes?|mins?|hours?|hrs?|seconds?|secs?|days?|weeks?|percent|%))\\b`,'gi'),
     (_m,h,mm)=>HOUR_WORDS[h.toLowerCase()]+':'+String(MINUTE_WORDS[mm.toLowerCase().replace(/-/g,' ')]).padStart(2,'0'));
 }
 function spokenClock(text){
@@ -199,9 +200,9 @@ function parseAlarm(rest,greek){
 // Timer control by voice. Without a timer word nothing matches, so "pause" stays a media key.
 function parseTimerControl(s){
   const T='(?:(?:the|my|this|that) )?(?:timer|alarm|reminder|countdown)';const G='(?:το |την )?(?:χρονομετρο|ξυπνητηρι|υπενθυμιση)';
-  if(new RegExp(`^(?:pause|hold|freeze) ${T}$|^(?:παγωσε|παυσε|σταματα προσωρινα) ${G}$`).test(s))return {type:'timer-control',op:'pause'};
-  if(new RegExp(`^(?:resume|unpause|continue) ${T}$|^(?:συνεχισε|ξεκινα ξανα) ${G}$`).test(s))return {type:'timer-control',op:'resume'};
-  const m=s.match(new RegExp(`^(?:add|put) (\\d{1,3}) (?:more )?(minutes?|mins?|hours?) (?:to|on) ${T}$|^(?:extend|snooze) ${T} (?:by|for) (\\d{1,3}) (minutes?|mins?|hours?)$|^(?:give me|i need) (\\d{1,3}) more (minutes?|mins?)$|^(?:προσθεσε|βαλε) (\\d{1,3}) (?:ακομα )?(λεπτα|λεπτο|ωρα|ωρες) (?:στο |στην )?(?:χρονομετρο|ξυπνητηρι|υπενθυμιση)$`));
+  if(rx(`^(?:pause|hold|freeze) ${T}$|^(?:παγωσε|παυσε|σταματα προσωρινα) ${G}$`).test(s))return {type:'timer-control',op:'pause'};
+  if(rx(`^(?:resume|unpause|continue) ${T}$|^(?:συνεχισε|ξεκινα ξανα) ${G}$`).test(s))return {type:'timer-control',op:'resume'};
+  const m=s.match(rx(`^(?:add|put) (\\d{1,3}) (?:more )?(minutes?|mins?|hours?) (?:to|on) ${T}$|^(?:extend|snooze) ${T} (?:by|for) (\\d{1,3}) (minutes?|mins?|hours?)$|^(?:give me|i need) (\\d{1,3}) more (minutes?|mins?)$|^(?:προσθεσε|βαλε) (\\d{1,3}) (?:ακομα )?(λεπτα|λεπτο|ωρα|ωρες) (?:στο |στην )?(?:χρονομετρο|ξυπνητηρι|υπενθυμιση)$`));
   if(m){const n=Number(m[1]||m[3]||m[5]||m[7]),unit=m[2]||m[4]||m[6]||m[8];const minutes=/^(?:h|ω)/.test(unit)?n*60:n;
     if(!Number.isInteger(minutes)||minutes<1||minutes>240)return {type:'clarify',message:/[\u0370-\u03ff]/.test(s)?'Μπορώ να προσθέσω από 1 λεπτό έως 4 ώρες.':'I can add between 1 minute and 4 hours to a timer.',clarification:{kind:'command'}};
     return {type:'timer-control',op:'extend',minutes};}
@@ -219,9 +220,9 @@ const CORRECTION=/^(.{3,120}?)(?:,\s*|\s+)(?:no(?:,? no)?(?:,? wait)?|nope|sorry
 // only these may swap words, so "open Spotify no ads" never becomes "open ads".
 const DELIBERATE=/(?:,\s*(?:no|nope|sorry|wait)\b|\bsorry,? (?:i meant?|make it)\b|\b(?:i mean|i meant|actually|scratch that|make (?:that|it)|or rather|no,? wait|wait,? no)\b|(?:,\s*|\s)(?:όχι|οχι|εννοώ|εννοω|ή μάλλον|ή μαλλον|συγγνώμη|συγνώμη|συγγνωμη)(?=[\s,.]|$))/i;
 const NUM_WORD='zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|ninety|half';
-const NUMBER=new RegExp(`(?:\\d+(?:[.:,]\\d+)?|\\b(?:${NUM_WORD})\\b)`,'i');
-const LAST_NUMBER=new RegExp(`(?:\\d+(?:[.:,]\\d+)?|\\b(?:${NUM_WORD})\\b)(?!.*(?:\\d|\\b(?:${NUM_WORD})\\b))`,'i');
-const BARE_NUMBER=new RegExp(`^(?:\\d+(?:[.:,]\\d+)?|${NUM_WORD})(?:\\s*(?:am|pm|a\\.m\\.|p\\.m\\.))?$`,'i');
+const NUMBER=rx(`(?:\\d+(?:[.:,]\\d+)?|\\b(?:${NUM_WORD})\\b)`,'i');
+const LAST_NUMBER=rx(`(?:\\d+(?:[.:,]\\d+)?|\\b(?:${NUM_WORD})\\b)(?!.*(?:\\d|\\b(?:${NUM_WORD})\\b))`,'i');
+const BARE_NUMBER=rx(`^(?:\\d+(?:[.:,]\\d+)?|${NUM_WORD})(?:\\s*(?:am|pm|a\\.m\\.|p\\.m\\.))?$`,'i');
 const SELF_CORRECTED=new WeakSet();
 const isSelfCorrected=intent=>!!intent&&typeof intent==='object'&&SELF_CORRECTED.has(intent);
 // Candidate readings of "<before>, no, <after>", most specific first:
@@ -235,7 +236,7 @@ function correctionTries(before,after,deliberate,earlier){
   if(deliberate&&earlier&&!NUMBER.test(after))for(const key of ['query','text','name','target']){const v=earlier[key];
     if(typeof v==='string'&&v.length>=2&&b.toLowerCase().endsWith(v.toLowerCase())&&!v.includes(' and '))tries.push(b.slice(0,b.length-v.length)+after);}
   const last=LAST_NUMBER.exec(b);
-  if(last&&NUMBER.test(after.split(/\s+/)[0])&&new RegExp(`^${NUMBER.source}`,'i').test(after)){
+  if(last&&NUMBER.test(after.split(/\s+/)[0])&&rx(`^${NUMBER.source}`,'i').test(after)){
     const head=b.slice(0,last.index),tail=b.slice(last.index+last[0].length);
     if(BARE_NUMBER.test(after))tries.push(head+after+tail);
     tries.push(head+after);

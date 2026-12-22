@@ -1,13 +1,14 @@
 'use strict';
+const {rx}=require('./rx.cjs');
 const {navigationURL,chromeSearchURL}=require('./browser-url.cjs');
 const {parseFormReview}=require('./form-review.cjs');
 const fold=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[.!?]+$/,'').trim();
 const chrome='(?<browser>(?:talby |google )?chrome)';
 const search='(?:search(?: the web| google)?|look up|ψ[άα]ξε|αναζ[ήη]τησε|ψ[άα]ξεις|αναζητ[ήη]σεις)';
 const chromeSearchPatterns=[
-  new RegExp('^'+search+' (?:in|on|using|with|στο) '+chrome+' (?:(?:for|για) )?(?<query>.+)$','iu'),
-  new RegExp('^'+search+' (?:(?:for|για) )?(?<query>.+?) (?:in|on|using|with|στο) '+chrome+'$','iu'),
-  new RegExp('^(?:open|launch|start) '+chrome+' (?:and(?: then)?|then|to) '+search+' (?:for )?(?<query>.+)$','iu')
+  rx('^'+search+' (?:in|on|using|with|στο) '+chrome+' (?:(?:for|για) )?(?<query>.+)$','iu'),
+  rx('^'+search+' (?:(?:for|για) )?(?<query>.+?) (?:in|on|using|with|στο) '+chrome+'$','iu'),
+  rx('^(?:open|launch|start) '+chrome+' (?:and(?: then)?|then|to) '+search+' (?:for )?(?<query>.+)$','iu')
 ];
 
 function parseChromeSearch(clean){
@@ -23,12 +24,12 @@ function parseChromeSearch(clean){
   return null;
 }
 const namedPage='(?:the |this |my )?(?:shared |active |current |selected )?(?:(?:chrome|browser) )?(?:page|tab)(?: (\\d{1,2}))?';
-const pageBrief=new RegExp('^(?:summari[sz]e|give me a brief of) '+namedPage+'$');
-const pagePDF=new RegExp('^(?:save|export|capture) '+namedPage+' (?:as|to) (?:a )?pdf$');
+const pageBrief=rx('^(?:summari[sz]e|give me a brief of) '+namedPage+'$');
+const pagePDF=rx('^(?:save|export|capture) '+namedPage+' (?:as|to) (?:a )?pdf$');
 // "Copy the text from this page into a new Word document", "Save this page as a Word doc",
 // "Make a Word document from this page": the page's own text, word for word, as a .docx.
 const wordDoc='(?:a )?(?:new )?(?:word (?:document|doc|file)|docx(?: file)?|word)';
-const pageDocx=new RegExp('^(?:(?:copy|put|paste|save|export|turn|convert|send)(?: all)?(?: of)?(?: the)?(?: (?:text|contents?|words|article))?(?: (?:from|of|on|in))? '+namedPage+' (?:in|into|to|as|in ?to) '+wordDoc+'|(?:make|create|start)(?: me)? '+wordDoc+' (?:from|of|with) (?:the (?:text|contents?) (?:of|from|on) )?'+namedPage+')$');
+const pageDocx=rx('^(?:(?:copy|put|paste|save|export|turn|convert|send)(?: all)?(?: of)?(?: the)?(?: (?:text|contents?|words|article))?(?: (?:from|of|on|in))? '+namedPage+' (?:in|into|to|as|in ?to) '+wordDoc+'|(?:make|create|start)(?: me)? '+wordDoc+' (?:from|of|with) (?:the (?:text|contents?) (?:of|from|on) )?'+namedPage+')$');
 const followups=[
   ['read',/^(?:read|inspect) (?:it|that (?:page|tab))$|^διαβασε (?:τη|την) σελιδα$/],
   ['brief',/^summari[sz]e (?:it|that (?:page|tab))$|^συνοψισε (?:τη|την) σελιδα$/],
@@ -69,7 +70,7 @@ function pageQuestion(text){
   const f=fold(t).replace(/[.!?]+$/,'');
   let m=f.match(/^read (?:this|the) (?:article|page)(?: for me)?,? and (.+)$/);
   if(m)return t.replace(/^read (?:this|the) (?:article|page)(?: for me)?,? and /i,'').replace(/^./,c=>c.toUpperCase());
-  if(new RegExp(`^(?:what|which|who|when|where|why|how|is|are|does|do|can|list|find|get|extract|pull out|give me|tell me|show me)\\b.*\\b${PAGE}$`).test(f))return t;
+  if(rx(`^(?:what|which|who|when|where|why|how|is|are|does|do|can|list|find|get|extract|pull out|give me|tell me|show me)\\b.*\\b${PAGE}$`).test(f))return t;
   if(/^(?:what|how) (?:does|do) (?:this|the) (?:page|article|tab|site|post) (?:say|says|explain|describe)\b|^(?:does|did|do|is|are) (?:this|the) (?:page|article|tab|site|post) (?:say|mention|list|state|claim|show|include)\b|\baccording to (?:this|the) (?:page|article|tab|site)\b/.test(f))return t;
   // A bare "here" counts only with page words: "what time is it here" is not about the page.
   if(/\bhere$/.test(f)&&/\b(?:points?|arguments?|price|prices|dates?|says?|said|mentioned|author|important|main|key|details|listed|written|summary|claims?|conclusions?|steps)\b/.test(f)&&/^(?:what|which|who|when|where|why|how|is|are|does|do|list|find|get|extract|give me|tell me|show me)\b/.test(f))return t;
@@ -88,7 +89,7 @@ function tabsCommand(text){
   const t=String(text).replace(/\s+/g,' ').trim();
   if(!t||t.length>300)return null;
   const f=fold(t).replace(/[.!?]+$/,'');
-  let m=f.match(new RegExp(`^(?:please )?compare (?:these|the|my|all(?: the| my)?|the open|my open)(?: (?:two|three|four|five|six|\\d))? (?:open )?${WEB_THINGS}(?: (?:i have open|i've got open|that are open|in my tabs|in these tabs|i opened))?(?:,? (?:by|on|for|in terms of|looking at|focusing on) (.+))?$`));
+  let m=f.match(rx(`^(?:please )?compare (?:these|the|my|all(?: the| my)?|the open|my open)(?: (?:two|three|four|five|six|\\d))? (?:open )?${WEB_THINGS}(?: (?:i have open|i've got open|that are open|in my tabs|in these tabs|i opened))?(?:,? (?:by|on|for|in terms of|looking at|focusing on) (.+))?$`));
   if(m){const focus=m[1]?t.slice(t.length-m[1].length-(t.match(/[.!?]+$/)?.[0].length||0)).replace(/[.!?]+$/,'').trim():'';return {type:'browser-capture',mode:'compare',...(focus?{question:focus.slice(0,300)}:{})};}
   if(/^(?:please )?(?:summari[sz]e|recap|give me (?:a summary|an overview) of|what(?:'s| is) in) (?:everything|all(?: of)? (?:the )?(?:pages|tabs|sites)?) ?(?:i have|i've got|that's|that is|i've) open$|^(?:please )?(?:summari[sz]e|recap|give me (?:a summary|an overview) of|what(?:'s| is) in) (?:all )?(?:of )?my (?:open )?tabs$|^(?:please )?(?:summari[sz]e|recap) (?:all )?(?:the |my )?(?:open )?tabs$/.test(f))return {type:'browser-capture',mode:'tabs'};
   return null;
