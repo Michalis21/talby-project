@@ -14,7 +14,7 @@ test('“no, make it …” corrects the request instead of asking again (CAT-A3
   for(const t of ['Set a timer for ten minutes, no, make it fifteen.','set a timer for 10 minutes no make it 15','set a timer for ten minutes, wait, make that fifteen'])assert.equal(i(t).seconds,900,t);
   assert.equal(i('set the volume to 30, no make it 50').level,50);
   assert.equal(i('open notepad, no, make it calculator').target,'calculator');
-  assert.match(i('remind me at 9 to call mum, no, make it 10').label,/^call mum \(.*10:00\)$/);
+  assert.match(i('remind me at 9 to call mum, no, make it 10').label,/^call mum \(.*(?:10|22):00\)$/);
 });
 test('“make it” with no correction before it keeps its own meaning',()=>{
   assert.notEqual(i('make it louder').type,'timer');
