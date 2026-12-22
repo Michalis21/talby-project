@@ -3651,6 +3651,17 @@ app.whenReady().then(async()=>{
                 const t1=Date.now(),missing=await say('Scroll until you see purple elephants'),ms2=Date.now()-t1;
                 assert('“Scroll until you see …” stops at the words and marks them, or says it reached the end (CAT-A328) · '+ms+' ms · '+found.slice(0,80)+' · marked “'+marked+'” · '+ms2+' ms · '+missing.slice(0,90)+' · asked the app: '+(seekQuick||'found')+' · looks: '+looks,/^Here’s “Pricing starts here”/i.test(found)&&/pricing/i.test(marked)&&/to the end and didn’t see/.test(missing));
                 try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}fs.rmSync(page,{force:true});}
+              // Roll call (CAT-A614): every everyday action that is safe to run here is asked for by its plain words, once, for real.
+              // What matters is that each one answers, quickly, without an error. Things changed are put back right after.
+              {const roll=['Is Notepad installed?','Show connected folders','Show shared browser tabs','Show desktop windows','Show my desktop','Show my desktop',
+                  'Set a timer for 9 minutes','Add 5 minutes to my timer','Show my timers','Cancel my timer','Start a stopwatch','Stop the stopwatch',
+                  'Show my notes','Show my snippets','What’s playing right now?','Set the volume to 30','Undo that','What did you change?',
+                  'Add finish the roll call to my tasks','Add Kubernetes to my dictionary','What’s on my calendar today?','Give me my daily briefing',
+                  'Find my saved design references','Repeat that','Open the Recycle Bin'],lines=[],broken=[];
+                for(const ask of roll){const t0=Date.now(),said=await say(ask),ms=Date.now()-t0,short=said.replace(/\s+/g,' ').slice(0,70);
+                  lines.push(ask+' → '+ms+' ms '+short);
+                  if(!said.trim()||/couldn’t|could not|failed|went wrong|didn’t work|not a function|is not defined|cannot read|undefined|\[[a-z_]+\]$/i.test(said))broken.push(ask+' → '+said.slice(0,160));}
+                assert('Roll call: '+roll.length+' everyday actions each answer for real without an error (CAT-A614) · '+(broken.length?'BROKEN: '+broken.join(' | ')+' · ':'')+lines.join(' | '),!broken.length);}
               await command('Open Notepad');await new Promise(r=>setTimeout(r,2000));}
             // Confirm before send / delete (CAT-A279): “Click Send” is held until “Go ahead”.
             {await command('Click Send');const held=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
