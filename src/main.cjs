@@ -3161,7 +3161,7 @@ app.whenReady().then(async()=>{
         // The other window (CAT-A319): the one behind Notepad (the runner's own terminal is always open), brought to the front and read back from Windows.
         {const last=()=>currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';let said='';
           try{await command('Open Notepad');await new Promise(r=>setTimeout(r,2500));await command('Switch to the other window');said=last();}catch(e){said=String(e?.message||e);}
-          assert('“Switch to the other window” brings the window behind to the front, or says plainly that Windows refused (CAT-A319) · '+said.slice(0,80),/^Switched to (?!Notepad)|didn’t let Talby bring (?!previous)/.test(said));
+          assert('“Switch to the other window” brings the window behind to the front, or says plainly that Windows refused (CAT-A319) · '+said.slice(0,80),/^(?:Switched to (?!Notepad)|Windows didn’t let Talby bring )/.test(said));
           await command('Close Notepad').catch(()=>{});}
         // Guide pace (CAT-A270): voice sets and saves the highlight speed; Ask the screen (CAT-A271) answers in plain words even when no window can be read.
         {await command('Show me slower');const slow=db.settings.guideSpeed,said1=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';await command('Show me at normal pace');const normal=db.settings.guideSpeed;
