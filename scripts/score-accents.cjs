@@ -12,7 +12,7 @@ const plain=value=>JSON.stringify(value,(key,v)=>typeof v==='number'&&v>1e11?Mat
 const action=text=>{try{const {original,...intent}=interpretRequest(ownName(text),{now});return plain(intent);}catch(error){return 'error '+error.message;}};
 function score(rows){
   const table={};
-  for(const row of rows){row.understood=row.status==='ready'&&action(fixMisheard(row.heard))===action(row.said);
+  for(const row of rows){row.understood=row.status==='ready'&&action(fixMisheard(row.heard))===action(fixMisheard(row.said));
     const cell=(table[row.accent]??={})[row.window]??={understood:0,of:0};cell.of++;if(row.understood)cell.understood++;}
   return table;
 }

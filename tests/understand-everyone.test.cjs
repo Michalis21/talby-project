@@ -78,3 +78,16 @@ test('it learns only from a real repeat, and only harmless things',()=>{
   assert.equal(cleanMyVoice(Array.from({length:200},(_,i)=>({heard:'word '+i,meant:'Open Spotify'}))).length,LIMIT);
   assert.deepEqual(cleanMyVoice([{heard:'<b>',meant:''},null,{heard:'open spotify',meant:'Open Spotify'}]),[]);
 });
+test('times written without a colon are still times',()=>{
+  same('Set an alarm for 7:30',['Set an alarm for 730.','set an alarm for 7.30','Get an alarm for 7-30']);
+  same('Remind me to call Anna at 10:15',['Remind me to call Anna at 1015','remind me to call Anna at 10 15']);
+  for(const [said,kept] of [['Remind me to order chairs for 730 people','730 people'],['Remind me to pay 730 euros','730 euros'],['Search for 730 days','730 days'],['remind me to stretch for 45 minutes','45 minutes'],['Remind me to call at 18005551234','18005551234']])assert.ok(spell(said).includes(kept),said);
+});
+test('an app name says enough when the word before it was lost',()=>{
+  same('Close Spotify',['Flow Spotify','Blow Spotify.','low Spotify','clothes Spotify']);
+  same('Minimize Chrome',['In a mice Chrome','in a mice crome']);
+  same('Next song',['x-som','ext song','X-Sum']);
+  same('Unmute the sound',['and mute the sound','Immute the sound'.replace('Immute','im mute')]);
+  same('Remind me to water the plants in twenty minutes',['The mind need to water the plants in 20 minutes','the mine need to water the plants in twenty minutes']);
+  for(const said of ['Hello Spotify','Twelve Spotify','I love Chrome','Is Chrome fast?','Those songs','next summer','Blow up the balloons'])assert.equal(interpretRequest(fixMisheard(said),{now}).type,interpretRequest(said,{now}).type,said);
+});

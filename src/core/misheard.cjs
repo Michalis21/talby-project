@@ -21,7 +21,12 @@ const FORMS=[
   // "… for ten minutes, now make it fifteen": said as a correction, heard as "now".
   [/\b((?:seconds?|minutes?|hours?|percent|am|pm)|\d+%)[,.?!]? (?:no|now|know)[,.]? (?:make it|make a|mega|maker) (?=\d|[a-z]+teen\b|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|sixty)\b)/gi,'$1, no, make it ']
 ];
-const spell=text=>FORMS.reduce((words,[from,to])=>words.replace(from,to),text);
+// "for seven thirty" comes back as "for 730", "7.30" or "7-30". Only next to a word about time.
+const CLOCK=/\b(at|for|by|until|till) (\d{1,2})[-. ]?([0-5]\d)(?!\d|[.:-]\d|%| ?(?:seconds?|minutes?|mins?|hours?|days?|percent|euros?|dollars?|pounds?|people|items?|km|miles?|words?|pages?)\b)/gi;
+const spell=text=>{
+  const words=FORMS.reduce((w,[from,to])=>w.replace(from,to),text);
+  return /\b(?:alarm|remind|reminder|wake|meeting|appointment|calendar)\b/i.test(words)?words.replace(CLOCK,(all,at,h,m)=>Number(h)<24&&Number(h)>0?`${at} ${h}:${m}`:all):words;
+};
 
 const THING='(?:the |this |my )?(?:music|song|track|video|playback)';
 const SOUND='(?:the )?(?:sound|volume|computer|audio)';
@@ -47,6 +52,7 @@ const MEANT=new Set(('a an the is are was were do does did dont never not no and
 const SAID=[
   [/^(?:pass|cause|paws|pours|pose|pulse|oz|poors|pores|was|twas)$/i,'pause'],
   [/^(?:newt|nude|moot|mewt|meet|you|ute|hugh|yeet|knew|new|neat|need|eat|meat|mud|beat|use|u|you to|new to|you do|it'?ll)$/i,'mute'],
+  [/^(?:flow|flows|blow|blows|low|lows|glow|clothes|cloth|floa|lose|loss|plus|chloe|clothe|those)$/i,'close'],
   [/^(?:burn|turned|burned|dunned|run|drawn|done|down|pin|torn|term|ten|tone|and)$/i,'turn']
 ];
 const VERBS={open:'Open',close:'Close',maximize:'Maximize',minimize:'Minimize'};
@@ -74,6 +80,9 @@ function nameByEar(text,installed){
 const clean=text=>text.trim().replace(/[.!?]+$/,'').replace(/\s+/g,' ');
 function firstWord(text,asked){
   if(/^(?:on|an|and) ?mute$/i.test(text))return 'Unmute';
+  {const m=/^(?:on|an|and|im|in|i'm|one) ?(?:mute|nuke|knew|newt) (the (?:sound|volume|computer|audio))$/i.exec(text);if(m)return 'Unmute '+m[1];}
+  if(/^(?:e?x|ext|necks?|next)[ -]?(?:t[ -]?)?(?:songs?|som|sum|salm|psalm|sung)$/i.test(text))return 'Next song';
+  {const m=/^(?:(?:the|it|of|a|i) )?(?:re)?(?:mind|mine|mined) (?:me|we|need|knee|be) to (.+)$/i.exec(text);if(m)return 'Remind me to '+m[1];}
   if(SAID[1][0].test(text)&&/^(?:newt|nude|moot|mewt|new to|meet)$/i.test(text))return 'Mute';
   const words=text.split(' ');
   // The first word may be missing, one word, or two that were one ("of mind me to").
@@ -90,10 +99,14 @@ function firstWord(text,asked){
       if(!said&&MEANT.has(bare))continue;
       if(said||alike(first,verb)>=need)return fix(m);
     }
-    if(skip===1&&!MEANT.has(bare)){
-      const app=/^(.+?)((?: and .+)?)$/i.exec(rest),target=app&&known().find(n=>n===app[1].toLowerCase());
-      if(target){const verb=closest(first,Object.keys(VERBS),{least:0.55,lead:0.06});if(verb)return VERBS[verb.name]+' '+rest;}
-    }
+  }
+  // "In a mice Chrome", "flow Spotify": an app Talby knows, after something that sounds like open, close, maximize or minimize.
+  for(let skip=1;skip<=3&&skip<words.length;skip++){
+    const first=words.slice(0,skip).join(' '),app=/^(.+?)((?: and .+)?)$/i.exec(words.slice(skip).join(' ')),bare=first.toLowerCase().replace(/[^a-z ]/g,'');
+    if(!app||MEANT.has(bare)||app[1].split(' ').length>3)continue;
+    const heard=app[1].toLowerCase(),names=known(),target=names.includes(heard)?app[1]:skip>1&&closest(heard,names,{least:0.85,lead:0.05})?.name;if(!target)continue;
+    const verb=SAID.find(s=>s[1]==='close')[0].test(first)?'close':closest(first,Object.keys(VERBS),{least:skip>1?0.68:0.55,lead:0.06})?.name;
+    if(verb)return VERBS[verb]+' '+title(target)+app[2];
   }
   return null;
 }
