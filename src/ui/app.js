@@ -1146,6 +1146,13 @@ async function xrayCopy(button,text){
   catch{toast('Select the text and press Ctrl+C.');}
 }
 const SCREEN_SKILLS=[
+  {title:'Point at anything and ask',example:'What can I do with this?',permission:'Names what the mouse is on and the words to say. Read on this PC.'},
+  {title:'Use what you point at',example:'Call this number',permission:'Also “email this address”, “open this address”, “show this address on the map”. Your own app opens filled in; you press send or call.'},
+  {title:'Change words where they stand',example:'Change Tuesday to Wednesday',permission:'Types only after the app confirms the exact words. “Undo that” puts them back.'},
+  {title:'Fix the sentence you point at',example:'Fix this sentence',permission:'Rewritten by your own AI, right where it stands. “Undo that” puts it back.'},
+  {title:'Tidy the text you selected',example:'Sort these lines',permission:'Also “number them”, “remove duplicates”, “make this uppercase”. No AI, and your clipboard stays as it was.'},
+  {title:'Read what you point at',example:'Translate this paragraph',permission:'Also “define this word”, “copy this sentence”, “spell this word”. Nothing to select first.'},
+  {title:'Scroll to the words you want',example:'Scroll until you see pricing',permission:'Stops at the words and marks them, or says it reached the end.'},
   {title:'Screen X-ray',example:'X-ray my screen',permission:'Pulls every email, link, phone number, code, amount and error off the window as tap-to-copy chips. On this PC, no AI.'},
   {title:'Ask about your screen',example:'Is there an error on my screen?',permission:'Reads only the window in front, on this PC; the picture is deleted at once. Skips banks and password managers.'},
   {title:'Copy it off the screen',example:'Copy the email address on my screen',permission:'Also links, phone numbers, codes and error lines; says exactly what it copied. Nothing leaves this PC.'},
