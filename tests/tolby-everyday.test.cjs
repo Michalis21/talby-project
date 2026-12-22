@@ -42,7 +42,7 @@ test('the morning brief: every weekday is weekdays only, and a new time keeps th
   assert.deepEqual(kept,{type:'schedule',op:'add',text:'Tolby morning brief',rule:{freq:'weekdays',time:'09:00'}});assert.deepEqual(agent.keepDays(move,[]).rule,{freq:'daily',time:'09:00'});assert.equal(agent.keepDays(move,[]).match,undefined);
 });
 test('nothing else is taken over',()=>{
-  for(const text of ['Leave me alone by Green Day lyrics','What’s next in the recipe?','How does my day job affect taxes?','Don’t disturb my files','Did any of my files move?','Keep me posted on my order','Keep me posted on this','What did I miss in the lecture?','I’m in a meeting','Not now'])assert.equal(read(text).type,'ai',text);
+  for(const text of ['Leave me alone by Green Day lyrics','What’s next in the recipe?','How does my day job affect taxes?','Don’t disturb my files','Did any of my files move?','Keep me posted on my order','Keep me posted on this','What did I miss in the lecture?','I’m in a meeting with my boss tomorrow','Not now'])assert.equal(read(text).type,'ai',text);
   assert.equal(short(read('Move my brief to Documents')),'files:move');assert.equal(short(read('Move brief to 9 folder')),'files:move');assert.equal(read('Turn on do not disturb').type,'system');assert.equal(read('What’s new in Windows 11?').type,'news');assert.equal(short(read('Be quiet')),'speak:stop');assert.equal(read('How much time is left?').type,'timer-list');
 });
 test('invitations and moved meetings are answered in one look, and honestly when the link cannot tell',()=>{

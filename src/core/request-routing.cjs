@@ -296,6 +296,8 @@ function interpretRequest(text,options={}){
     const mode=require('./media-modes.cjs').parseMode(bare);if(mode)return mode;
     // Before anything can guess: an emergency gets a number, not a chat (CAT-A377).
     const call=require('./phone-calls.cjs').phoneCall(bare);if(call)return call;
+    // "I'm on a call", "Movie time", "Be right back for ten minutes" (CAT-A388).
+    const now=require('./situations.cjs').parseSituation(bare,words=>interpretRequest(words,{now:options.now}));if(now)return now;
     // "Pause the music in 20 minutes", "Mute for ten minutes" (CAT-A386).
     const wait=require('./later.cjs').parseLater(bare,words=>interpretRequest(words,{now:options.now}));if(wait)return wait.type==='clarify'?wait:wait.type==='plan'?{type:'plan',steps:wait.steps.map(validateAction)}:validateAction(wait);
     // Streaming sites put these on a button.
