@@ -2385,7 +2385,7 @@ const early=new EarlyStart({interpret:text=>interpretRequest(text,{messages:[]})
     const {BROWSERS}=require('./core/spoken-bookmarks.cjs'),{keyCodes}=require('./core/key-press.cjs');let target=null;
     for(const begun=Date.now();;){const front=await frontNow();if(early.record!==step)return false;if(ownTab(step,step.before,front,BROWSERS)){target=front;step.trace.found=Date.now()-step.at;break;}
       if(!step.trace.looked)step.trace.looked=Date.now()-step.at;step.trace.browserInFront=BROWSERS.has(String(front?.app||'').toLowerCase().replace(/\.exe$/,''));step.trace.titled=!!front?.title;
-      if(Date.now()>=(step.hurryAt?Math.max(step.hurryAt+300,step.at+1800):begun+3000))return false;await new Promise(done=>setTimeout(done,40));}
+      if(Date.now()>=(step.hurryAt?step.hurryAt+350:begun+3000))return false;await new Promise(done=>setTimeout(done,40));}
     const press=combo=>{const codes=keyCodes({type:'keys',combo,repeat:1});return systemHost.call({action:'press-keys',mods:codes.mods,key:codes.key,repeat:1,target,talbyPid:process.pid},{timeout:3000});};
     await press('ctrl+l');await systemHost.call({action:'type',text:url,target,talbyPid:process.pid},{timeout:5000});
     await press('delete');await press('enter');return true; // Delete drops the address bar's own suggestion

@@ -64,7 +64,7 @@ function destination(text,site,{interpret}){
 const label=st=>st.kind==='app'?st.name||st.app:st.kind==='search'?`${SITES[st.site]?.name||'Google'} results for “${st.query}”`:SITES[st.site]?.name||String(st.site).replace(/(^|\s)\p{Ll}/gu,c=>c.toUpperCase());
 const TTL=30000;
 // Live words come without the final spelling: "mr beast" and "Mr. Beast" are the same results page.
-const plainUrl=u=>{let v=String(u);try{v=decodeURIComponent(v);}catch{}return v.toLowerCase().replace(/[.,!?'’+\s]+/g,' ').trim();};
+const plainUrl=u=>{let v=String(u);try{v=decodeURIComponent(v);}catch{}return v.toLowerCase().replace(/['’]/g,'').replace(/[.,!?'’+\s]+/g,' ').trim();};
 const sameUrl=(a,b)=>plainUrl(a)===plainUrl(b);
 // Is the window in front the page Talby just opened, and not one the person already had there? The title must have changed
 // since before it opened, and must be that site's front page (or the results for those words).
@@ -92,7 +92,9 @@ class EarlyStart{
     if(this.record||text.startsWith('…'))return null;
     // Settled words only. A word cut in half by the count is not a word yet.
     let settled=text.slice(0,Math.max(0,stable));if(stable<text.length&&!/\s/.test(text[stable]||' '))settled=settled.replace(/\S*$/,'');
-    const st=plan(settled,this)||sooner(text,settled,this)||(this.paused?plan(text,{...this,paused:true}):null);
+    let st=plan(settled,this)||sooner(text,settled,this)||(this.paused?plan(text,{...this,paused:true}):null);
+    // Nothing is open yet and the sentence is already whole: go straight to where it leads, not to the front page first.
+    if(this.paused&&st?.kind==='site'){const to=destination(text,st.site,this);if(to)st={kind:'search',site:st.site,query:to.action.query,url:to.url,action:to.action};}
     if(!st||!this.allowed(st))return null;
     const record={...st,id,at:this.now(),used:false,failed:false};this.record=record;
     record.ready=Promise.resolve().then(()=>this.open(record)).then(()=>true,()=>{record.failed=true;return false;});
