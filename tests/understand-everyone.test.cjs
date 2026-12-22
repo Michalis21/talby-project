@@ -4,6 +4,8 @@ const {alike,closest}=require('../src/core/sounds-like.cjs');
 const {otherWords}=require('../src/core/other-words.cjs');
 const {learnRepeat,remember,myWay,cleanMyVoice,myVoiceMessage,LIMIT}=require('../src/core/my-voice.cjs');
 const {interpretRequest}=require('../src/core/request-routing.cjs');
+// One clock for the whole file: an alarm counts the seconds until its time, so two readings could differ by one.
+test.mock.timers.enable({apis:['Date'],now:Date.now()});
 const now=Date.now(),act=t=>{const {original,...i}=interpretRequest(fixMisheard(t),{now});return JSON.stringify(i,(k,v)=>typeof v==='number'&&v>1e11?Math.round(v/60000):typeof v==='string'?v.toLowerCase().replace(/[.,]+$/,''):v);};
 const same=(meant,ways)=>{for(const way of ways)assert.equal(act(way),act(meant),way);};
 

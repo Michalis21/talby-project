@@ -7,7 +7,7 @@
 //   3. a first word that came out wrong, only when the rest of the sentence already says what was meant.
 // Steps 2 and 3 run only when the request makes no sense as it stands, and only towards something harmless.
 // Dictation and meetings never come here: those keep the words exactly as heard.
-const {alike,closest,startsAlike}=require('./sounds-like.cjs');
+const {alike,closest,startsAlike}=require('./sounds-like.cjs'),{famousName}=require('./famous-names.cjs');
 
 const FORMS=[
   [/\bper cent\b/gi,'percent'],[/\bto[ -]morrow\b/gi,'tomorrow'],[/\bto[ -]night\b/gi,'tonight'],
@@ -28,7 +28,7 @@ const FORMS=[
 // "for seven thirty" comes back as "for 730", "7.30" or "7-30". Only next to a word about time.
 const CLOCK=/\b(at|for|by|until|till) (\d{1,2})[-. ]?([0-5]\d)(?!\d|[.:-]\d|%| ?(?:seconds?|minutes?|mins?|hours?|days?|percent|euros?|dollars?|pounds?|people|items?|km|miles?|words?|pages?)\b)/gi;
 const spell=text=>{
-  const words=FORMS.reduce((w,[from,to])=>w.replace(from,to),text);
+  const words=famousName(FORMS.reduce((w,[from,to])=>w.replace(from,to),text));
   return /\b(?:alarm|remind|reminder|wake|meeting|appointment|calendar)\b/i.test(words)?words.replace(CLOCK,(all,at,h,m)=>Number(h)<24&&Number(h)>0?`${at} ${h}:${m}`:all):words;
 };
 

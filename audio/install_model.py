@@ -1,4 +1,4 @@
-"""Download and verify the standard local speech model (faster-whisper-small).
+"""Download and verify a local speech model (faster-whisper-small, or its English-only version).
 
 worker.py loads the standard model from --model-cache with local_files_only=True,
 so a clean machine has no usable model until this step runs. Every file comes
@@ -12,7 +12,7 @@ so a dropped connection at 90% doesn't cost the whole 486 MB again.
 No package installation, registry or global PATH change occurs. Errors are
 reported without local paths or tracebacks.
 
-  python install_model.py [--destination DIR] [--verify-only]
+  python install_model.py [--model english] [--destination DIR] [--verify-only]
 """
 from platform_support import prepare_platform
 prepare_platform()
@@ -33,6 +33,9 @@ from quality import digest, trusted_manifest, verified_files
 
 STANDARD_MANIFEST_SHA256 = "c809fce123d038bd638bcc468e733c86de9354ac041acd15801802cf7b5857d8"
 DEFAULT_MANIFEST = Path(__file__).parent / "speech-standard-manifest.json"
+ENGLISH_MANIFEST_SHA256 = "PIN"
+MODELS = {"standard": (DEFAULT_MANIFEST, STANDARD_MANIFEST_SHA256),
+          "english": (Path(__file__).parent / "speech-english-manifest.json", ENGLISH_MANIFEST_SHA256)}
 DEFAULT_DESTINATION = Path(__file__).parent / "models"  # worker.py's --model-cache default
 ALLOWED_HOSTS = {"huggingface.co"}
 CHUNK = 1024 * 1024
@@ -184,6 +187,7 @@ def install(destination=DEFAULT_DESTINATION, manifest_file=DEFAULT_MANIFEST, exp
 
 def main():
     parser = argparse.ArgumentParser()
+    parser.add_argument("--model", choices=sorted(MODELS), default="standard")
     parser.add_argument("--destination", default=str(DEFAULT_DESTINATION))
     parser.add_argument("--verify-only", action="store_true")
     parser.add_argument("--progress", action="store_true", help="Emit JSON progress lines.")
@@ -197,7 +201,8 @@ def main():
             print(json.dumps({"event": "progress", "file": name, "received": received, "total": total}), flush=True)
 
     try:
-        result = install(args.destination, verify_only=args.verify_only, progress=progress)
+        manifest_file, expected = MODELS[args.model]
+        result = install(args.destination, manifest_file, expected, verify_only=args.verify_only, progress=progress)
         print(json.dumps(result), flush=True)
     except Exception as error:
         print(json.dumps({"installed": False, "code": classify(error),

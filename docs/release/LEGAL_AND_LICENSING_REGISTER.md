@@ -28,6 +28,7 @@ Status key: **OK** checked and no action needed · **Done** fixed in this round 
 | Item | Source (pinned) | Licence | Notes | Status |
 |---|---|---|---|---|
 | Speech model, standard | `Systran/faster-whisper-small` @ 536b066 | MIT (Whisper weights, OpenAI) | `notices/upstream/Whisper-LICENSE.txt` | OK |
+| Speech model, English | `Systran/faster-whisper-small.en` (revision in `audio/speech-english-manifest.json`) | MIT (Whisper weights, OpenAI) | `notices/upstream/Whisper-LICENSE.txt`; used when English is the only spoken language | OK |
 | Speech model, enhanced | `dropbox-dash/faster-whisper-large-v3-turbo` @ 0a363e9 | MIT (conversion of OpenAI whisper-large-v3-turbo, MIT) | Third-party conversion: keep the pinned SHA-256 | OK |
 | On-device AI model | `unsloth/Qwen3-4B-Instruct-2507-GGUF` Q4_K_M @ a06e946 | Apache-2.0 (Qwen3-2507 release; `notices/upstream/Qwen-LICENSE.txt`) | Unsloth quantisation of Alibaba's model; Apache-2.0 permits commercial use | OK |
 | llama.cpp runtime (CPU, Vulkan) | b11852 release zips | MIT (`notices/upstream/llama-cpp-LICENSE.txt`) | | OK |
