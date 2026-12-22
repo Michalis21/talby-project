@@ -1597,17 +1597,16 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
     if(intent.type==='system'){if(!systemHost&&!['disk',...require('./core/pc-info.cjs').INFO_CONTROLS].includes(intent.control))throw new Error('Quick computer controls are unavailable.');runtime.set('executing','Changing a computer setting…');return runSystemAction(intent,{host:systemHost,signal,waitForLock,setRadio:(kind,state,options)=>require('./core/radios.cjs').setRadio(kind,state,options),remembered:rememberedWindow(signal),pcInfo:{displays:()=>require('electron').screen.getAllDisplays()},openSettings:uri=>{if(!SETTINGS_URIS.has(uri))throw new Error('Unsupported settings page.');return shell.openExternal(uri);}});}
     if(intent.type==='clipboard'){runtime.set('executing',intent.op==='read'?'Reading what you copied…':intent.op==='copy-answer'?'Copying the answer…':'Updating the copied text…');return runClipboardAction(intent,{clipboard:clip,state:clipboardState,lastAnswer:lastAnswerText(),saveNote:text=>dispatchLocal({type:'note',text},signal)});}
     if(intent.type==='screen-text'){runtime.set('executing',intent.source==='screenshots'?'Looking through your screenshots…':'Reading the text…');
-      const hide=async()=>{const shown=[main,pill].filter(w=>w&&!w.isDestroyed()&&w.isVisible());shown.forEach(w=>w.setOpacity(0));await new Promise(r=>setTimeout(r,180));return async()=>shown.forEach(w=>{if(!w.isDestroyed())w.setOpacity(1);});};
       return runScreenText(intent,{signal,cache:screenTextCache,dir:path.join(app.getPath('pictures'),'Screenshots'),
         // A private, temporary capture: read, then removed with its folder before Talby answers.
         capture:async()=>{const dir=await fs.promises.mkdtemp(path.join(app.getPath('temp'),'talby-read-'));const cleanup=async()=>{for(const name of await fs.promises.readdir(dir).catch(()=>[]))if(/\.png$/i.test(name))await fs.promises.unlink(path.join(dir,name)).catch(()=>{});await fs.promises.rmdir(dir).catch(()=>{});};
-          try{await takeScreenshot({type:'screenshot',target:'screen'},{capturer:desktopCapturer,screen,dir,hideTalby:hide});const [name]=await fs.promises.readdir(dir);return {file:path.join(dir,name),cleanup};}catch(error){await cleanup().catch(()=>{});throw error;}},
+          try{await takeScreenshot({type:'screenshot',target:'screen'},{capturer:desktopCapturer,screen,dir,hideTalby});const [name]=await fs.promises.readdir(dir);return {file:path.join(dir,name),cleanup};}catch(error){await cleanup().catch(()=>{});throw error;}},
         copyText:async text=>{await clip.writeText(text);if(await clip.readText()!==text)throw new Error('The text could not be copied. Try again.');}});}
     // A screenshot is often read next: have the text reader ready.
     if(intent.type==='screenshot')warmOcr();
     if(intent.type==='screenshot'){runtime.set('executing','Taking the screenshot…');return takeScreenshot(intent,{capturer:desktopCapturer,screen,dir:intent.folder?app.getPath(intent.folder):path.join(app.getPath('pictures'),'Screenshots'),
       // Talby's own windows step aside for the capture and come back afterwards.
-      hideTalby:async()=>{const shown=[main,pill].filter(w=>w&&!w.isDestroyed()&&w.isVisible());shown.forEach(w=>w.setOpacity(0));await new Promise(r=>setTimeout(r,180));return async()=>shown.forEach(w=>{if(!w.isDestroyed())w.setOpacity(1);});},
+      hideTalby,
       windowsFor:async name=>{if(!systemHost?.available)return null;const want=processesFor(name);
         // If Windows is slow to list its windows, match the window by its title instead of failing the capture.
         let windows=[];try{({windows=[]}=await systemHost.call({action:'apps'},{signal,timeout:3000}));}catch(error){if(error.cancelled)throw error;return null;}return windows.filter(w=>w.pid!==process.pid&&want.processes.includes(String(w.app).toLowerCase())).map(w=>({handle:w.handle,label:want.label,width:w.width,height:w.height}));}});}
@@ -1776,10 +1775,22 @@ function maybeSayDone(result,elapsedMs){
   const mine=ackSpeech=Promise.race([said,limit]).finally(()=>{clearTimeout(timer);seen.ms=Math.round(performance.now()-begunAt);seen.phase=voicePhase;if(ackSpeech===mine)ackSpeech=null;});
 }
 function fileOps(){return fileOperations??=new FileOperations({access:folderAccess,trash:file=>shell.trashItem(file),reveal:file=>shell.showItemInFolder(file),open:file=>shell.openPath(file),images:createImageCodec(nativeImage),renderChart:renderSvg});}
+// Talby steps out of a picture of the screen, and only for as long as that takes: two screen frames as Windows counts
+// them, not a fixed wait. Nothing to hide means no wait.
+async function hideWindows(windows){
+  const shown=windows.filter(w=>w&&!w.isDestroyed()&&w.isVisible());if(!shown.length)return async()=>{};
+  shown.forEach(w=>w.setOpacity(0));
+  try{if(!systemHost?.available)throw new Error('no helper');await systemHost.call({action:'frames'},{timeout:1000});}
+  catch{await new Promise(r=>setTimeout(r,180));}
+  return async()=>shown.forEach(w=>{if(!w.isDestroyed())w.setOpacity(1);});
+}
+const hideTalby=()=>hideWindows([main,pill]);
+// The next picture an offscreen window paints, or the end of the wait.
+const painted=(contents,limit=150)=>new Promise(resolve=>{const done=()=>{clearTimeout(timer);contents.off('paint',done);resolve();},timer=setTimeout(done,limit);contents.once('paint',done);contents.invalidate();});
 // Draws an SVG (a chart) into a PNG in a hidden window with scripts off.
 async function renderSvg(svg,{width,height}){
   const win=new BrowserWindow({show:false,width,height,useContentSize:true,paintWhenInitiallyHidden:true,webPreferences:{offscreen:true,javascript:false,sandbox:true,contextIsolation:true}});
-  try{await win.loadURL('data:image/svg+xml;base64,'+Buffer.from(svg,'utf8').toString('base64'));await new Promise(r=>setTimeout(r,150));return (await win.webContents.capturePage({x:0,y:0,width,height})).toPNG();}
+  try{await win.loadURL('data:image/svg+xml;base64,'+Buffer.from(svg,'utf8').toString('base64'));await painted(win.webContents);return (await win.webContents.capturePage({x:0,y:0,width,height})).toPNG();}
   finally{if(!win.isDestroyed())win.destroy();}
 }
 const deliverablesDir=()=>smokeMode?path.join(app.getPath('userData'),'smoke-documents'):path.join(app.getPath('documents'),'Talby documents');
@@ -3142,6 +3153,14 @@ app.whenReady().then(async()=>{
         const pinned=db.snippets.some(x=>x.text==='https://example.com/venue'&&/^Pinned /.test(x.name))&&readProfile(dataPath())?.snippets?.some(x=>x.text==='https://example.com/venue');await command('Turn off clipboard history');
         assert('“Save this copied text to my notes” and “Keep this link in my saved clipboard items” keep the real copied text on disk (CAT-A084, CAT-A088)',noted&&pinned);
         const shot=async request=>{await command(request);const name=/: ([^:]+\.png)\.$/.exec(currentChat().messages.at(-1).text)?.[1];if(!name)return null;const file=path.join(app.getPath('pictures'),'Screenshots',name);const size=nativeImage.createFromPath(file).getSize();fs.rmSync(file,{force:true});return size;};
+        {// A bright window over the middle of the screen: in the picture when nothing hides it, never once it was told to hide.
+          const area=screen.getPrimaryDisplay(),w=new BrowserWindow({x:area.bounds.x+300,y:area.bounds.y+300,width:200,height:200,frame:false,skipTaskbar:true,focusable:false,alwaysOnTop:true,show:false,backgroundColor:'#ff00ff'});
+          try{await w.loadURL('data:text/html,<body style="background:%23ff00ff">');w.showInactive();await new Promise(r=>setTimeout(r,600));
+            const pink=async()=>{const size={width:area.bounds.width,height:area.bounds.height},[source]=await desktopCapturer.getSources({types:['screen'],thumbnailSize:size}),b=source.thumbnail.crop({x:395,y:395,width:4,height:4}).toBitmap();return b[0]>200&&b[1]<60&&b[2]>200;};
+            const control=await pink();let seen=0;const took=[];
+            for(let i=0;i<12;i++){const at=performance.now(),back=await hideWindows([w]);took.push(Math.round(performance.now()-at));if(await pink())seen++;await back();await new Promise(r=>setTimeout(r,120));}
+            assert(`Talby leaves the screen before a picture is taken, in two frames instead of 180 ms · shown without hiding ${control} · left behind ${seen} of 12 · ${took.sort((a,b)=>a-b).join(', ')} ms`,control&&seen===0&&took[6]<120);
+          }finally{w.destroy();}}
         const whole=await shot('Take a screenshot.'),wholeReply=currentChat().messages.at(-1).text.slice(0,140);let windowReply='';
         const pad=require('node:child_process').spawn('notepad.exe',[],{detached:false,stdio:'ignore'});let window=null;
         try{for(let attempt=0;attempt<4&&!window;attempt++){await new Promise(r=>setTimeout(r,attempt?2500:1500));try{window=await shot('Capture only Notepad.');}catch(error){if(!/isn’t open|minimized/.test(error.message)||attempt===3)throw error;}}windowReply=currentChat().messages.at(-1).text.slice(0,140);}finally{try{pad.kill();}catch{}}
@@ -3831,7 +3850,9 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
           const jpg=await made('Convert logo.png to JPG.'),small=await made('Resize logo.png to 800 pixels wide.'),turned=await made('Rotate logo.png 90 degrees to the right.');
           assert('Convert, resize and rotate a real picture: each new file opens at the right size and the original is untouched (CAT-A076, CAT-A077, CAT-A078)',jpg?.bytes[0]===0xff&&jpg.bytes[1]===0xd8&&jpg.size.width===1200&&jpg.size.height===600&&small?.size.width===800&&small.size.height===400&&turned?.size.width===600&&turned.size.height===1200&&fs.readFileSync(at('logo.png')).equals(original));
           const chart=await made('Make a chart from report.csv');
-          assert('“Make a chart from report.csv” saves a real chart picture beside the table (CAT-A180)',/\.png$/.test(chart?.name||'')&&chart.size.width>=600&&chart.size.height>=300);}
+          assert('“Make a chart from report.csv” saves a real chart picture beside the table (CAT-A180)',/\.png$/.test(chart?.name||'')&&chart.size.width>=600&&chart.size.height>=300);
+          {const at=performance.now(),b=nativeImage.createFromBuffer(await renderSvg('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><rect width="640" height="360" fill="#0a7d5a"/></svg>',{width:640,height:360})).crop({x:600,y:320,width:2,height:2}).toBitmap();
+            assert(`A chart picture is drawn completely, without a fixed wait · ${Math.round(performance.now()-at)} ms · bottom corner ${[...b.subarray(0,3)]}`,Math.abs(b[0]-0x5a)<8&&Math.abs(b[1]-0x7d)<8&&Math.abs(b[2]-0x0a)<8);}}
         // Batch changes show a preview, run only on “Go ahead”, and undo completely (CAT-A071, CAT-A072).
         {const trip=at('Holiday');fs.mkdirSync(trip);fs.copyFileSync(at('logo.png'),path.join(trip,'beach.png'));fs.copyFileSync(at('logo.png'),path.join(trip,'sunset.png'));fs.writeFileSync(path.join(trip,'notes.txt'),'packing list');fs.writeFileSync(path.join(trip,'plan.pdf'),'%PDF-1.4');
           const list=()=>fs.readdirSync(trip).sort().join(',');const before=list();
