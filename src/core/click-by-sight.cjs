@@ -11,7 +11,22 @@ const fold=t=>String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase(
 
 // Every place where the words of `name` appear in order, on one OCR line.
 // Returns [{text, box:{x,y,width,height}, exact}] in image pixels, exact matches first.
+// The reader sometimes cuts one row of text into columns ("Pricing", "starts here"). Pieces on the same row, a few spaces apart, are one row again.
+function joinRows(lines){
+  const rows=[];
+  const parts=(Array.isArray(lines)?lines:[]).map(l=>(l?.words||[]).filter(w=>w.width>0&&w.height>0)).filter(w=>w.length).map(words=>{const x=Math.min(...words.map(w=>w.x)),y=Math.min(...words.map(w=>w.y));return {words,x,y,right:Math.max(...words.map(w=>w.x+w.width)),bottom:Math.max(...words.map(w=>w.y+w.height))};}).sort((a,b)=>a.x-b.x);
+  for(const p of parts){
+    const h=p.bottom-p.y,row=rows.find(r=>{const tall=Math.max(h,r.bottom-r.y),shared=Math.min(r.bottom,p.bottom)-Math.max(r.y,p.y);return shared>tall*.5&&p.x>=r.right-tall*.3&&p.x-r.right<tall*1.6;});
+    if(!row)rows.push({...p,words:[...p.words]});
+    else{row.words.push(...p.words);row.right=Math.max(row.right,p.right);row.y=Math.min(row.y,p.y);row.bottom=Math.max(row.bottom,p.bottom);}
+  }
+  return rows.sort((a,b)=>a.y-b.y||a.x-b.x).map(r=>({words:r.words}));
+}
 function findWords(lines,name){
+  const whole=wordsIn(lines,name);
+  return whole.length?whole:wordsIn(joinRows(lines),name);
+}
+function wordsIn(lines,name){
   const want=fold(name).split(' ').filter(Boolean);
   if(!want.length||want.length>8)return [];
   const found=[];
@@ -57,4 +72,4 @@ async function clickBySight(name,{pick,how,front,capture,ocr,click,talbyPid,sign
   return {window:done?.window||window,clicked:target.text,kind:'Text on screen',point,verified:false,sight:true};
 }
 
-module.exports={fold,findWords,toScreen,clickBySight};
+module.exports={fold,findWords,joinRows,toScreen,clickBySight};

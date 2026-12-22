@@ -1379,15 +1379,15 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
         if(privateActive())return {message:require('./core/private-mode.cjs').REFUSAL,kind:'window',evidence:{state:'unchanged',method:'ocr-read'}};
         if(!systemHost?.available)throw Object.assign(new Error('Scrolling needs Talby on 64-bit Windows.'),{notStarted:true});
         hideNumbers();const seek=require('./core/scroll-until.cjs'),{windowsOcr}=require('./core/screen-text.cjs'),{keyCodes}=require('./core/key-press.cjs'),way=intent.way||'down';
-        const target=(await systemHost.call({action:'foreground'},{timeout:2000}))?.window,turn=keyCodes({type:'keys',repeat:1,combo:way==='up'?'page up':'page down'});
+        const target=(await systemHost.call({action:'foreground'},{timeout:2000}))?.window;
         runtime.set('executing',`Looking for “${intent.query}”…`);
         if(target&&require('./core/screen-memory.cjs').blocked({app:target.app,title:target.title||''}))return {message:'That window looks private (a password manager, bank or private window), so I did not look at it.',kind:'window',evidence:{state:'unchanged',method:'ocr-read'}};
         const looks=[];if(smokeMode)seekLooks=looks;
         const found=await seek.scrollUntil(intent.query,{way,signal,onLook:smokeMode?(n,view)=>{const all=(view.lines||[]).map(l=>l.words.map(w=>w.text).join(' '));looks.push(Date.now()+' '+all.length+' lines “'+(all[2]||'')+'” to “'+(all.at(-2)||'')+'” '+all.filter(x=>/pric|start/i.test(x)).join('/'));}:undefined,talbyPid:process.pid,front:()=>desktopBridge.foregroundWindow({signal}),
           same:async w=>(await desktopBridge.foregroundWindow({signal})).handle===w.handle,
-          read:async w=>{const shot=await captureWindowFile(w);try{const {results:[one]=[]}=await windowsOcr([shot.file],{signal,words:true});if(!one?.ok)throw Object.assign(new Error('Windows could not read this window.'),{notStarted:true});return one;}finally{await shot.cleanup();}},
+          read:async(w,captured)=>{const shot=await captureWindowFile(w);captured?.();try{const {results:[one]=[]}=await windowsOcr([shot.file],{signal,words:true});if(!one?.ok)throw Object.assign(new Error('Windows could not read this window.'),{notStarted:true});return one;}finally{await shot.cleanup();}},
           scroll:async(direction,amount)=>{checkPermission?.();return (await systemHost.call({action:'scroll',direction,amount,target,talbyPid:process.pid},{timeout:6000}))?.method;},
-          page:async()=>{checkPermission?.();await systemHost.call({action:'press-keys',mods:turn.mods,key:turn.key,repeat:1,target,talbyPid:process.pid},{timeout:6000});}});
+          page:async direction=>{checkPermission?.();const turn=keyCodes({type:'keys',repeat:1,combo:direction==='up'?'page up':'page down'});await systemHost.call({action:'press-keys',mods:turn.mods,key:turn.key,repeat:1,target,talbyPid:process.pid},{timeout:6000});}});
         const appName=require('./core/window-control.cjs').labelFor(found.window.app)||found.window.app||'this app';
         if(found.found){
           const b=found.hit.box,w=found.window.bounds,sx=w.width/found.image.width,sy=w.height/found.image.height;

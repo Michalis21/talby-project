@@ -1,6 +1,7 @@
 'use strict';
 // "Define this word", "copy this paragraph", "translate this sentence" (CAT-A370): the mouse points, the voice asks. The words come from a
 // picture of the window read on this PC, so it works in any app, needs no selecting and changes nothing there.
+const {joinRows}=require('./click-by-sight.cjs');
 const UNIT='(word|line|sentence|paragraph)';
 const LANG=/^(?:english|greek|spanish|french|german|italian|portuguese|dutch|polish|swedish|norwegian|danish|finnish|turkish|arabic|hebrew|hindi|chinese|japanese|korean|russian|ukrainian|romanian|bulgarian|czech|hungarian|albanian|serbian|croatian|latin)$/;
 function parsePointWords(s){
@@ -19,7 +20,7 @@ const bare=w=>w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu,'').replace(/['’]s
 const boxOf=words=>{const x=Math.min(...words.map(w=>w.x)),y=Math.min(...words.map(w=>w.y));return {x,y,width:Math.max(...words.map(w=>w.x+w.width))-x,height:Math.max(...words.map(w=>w.y+w.height))-y};};
 // The words at a point of the picture: {text, box}, or null when the point is not on or right beside any words.
 function wordsAt(lines,p,unit){
-  const rows=(Array.isArray(lines)?lines:[]).map(l=>({words:(l.words||[]).filter(w=>w.text&&w.width>0&&w.height>0)})).filter(r=>r.words.length).map(r=>({...r,box:boxOf(r.words)}));
+  const rows=joinRows(lines).map(l=>({words:(l.words||[]).filter(w=>w.text&&w.width>0&&w.height>0)})).filter(r=>r.words.length).map(r=>({...r,box:boxOf(r.words)}));
   let best=null;
   rows.forEach((row,r)=>row.words.forEach((w,i)=>{
     const dx=Math.max(w.x-p.x,0,p.x-w.x-w.width),dy=Math.max(row.box.y-p.y,0,p.y-row.box.y-row.box.height),far=Math.hypot(dx,dy);

@@ -325,7 +325,9 @@ internal static class TalbyDesktopHost {
     // listed back instead of guessing; protected windows, sign-in screens and Talby itself are refused.
     static string Fold(string text){if(String.IsNullOrEmpty(text))return "";var d=text.Normalize(NormalizationForm.FormD);var b=new StringBuilder();foreach(char c in d){if(CharUnicodeInfo.GetUnicodeCategory(c)==UnicodeCategory.NonSpacingMark)continue;b.Append(Char.IsLetterOrDigit(c)?Char.ToLowerInvariant(c):' ');}return Regex.Replace(b.ToString(),"\\s+"," ").Trim();}
     // Text boxes, dropdowns and classic menus answer to neither press nor tick: a box takes the cursor, a list opens.
-    static Condition OpenableCondition(){return new OrCondition(new Condition[]{new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit),
+    // Status bars call their labels text boxes too; only one that can hold the cursor counts.
+    static Condition TextBoxCondition(){return new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit),new PropertyCondition(AutomationElement.IsKeyboardFocusableProperty,true));}
+    static Condition OpenableCondition(){return new OrCondition(new Condition[]{TextBoxCondition(),
         new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.ComboBox),new PropertyCondition(AutomationElement.IsExpandCollapsePatternAvailableProperty,true)});}
     static object Engage(AutomationElement element,Dictionary<string,object> described,string name,string kind,string part){
         object pattern;string clicked=String.IsNullOrEmpty(name)?kind:name;
@@ -361,7 +363,7 @@ internal static class TalbyDesktopHost {
     }
     // By name, or by the grey hint inside an unnamed box. Null when nothing fits.
     static object EngageNamed(AutomationElement root,Dictionary<string,object> described,string wanted,int pick,string part){
-        Condition what=part=="field"?new OrCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit),new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.ComboBox)):OpenableCondition();
+        Condition what=part=="field"?new OrCondition(TextBoxCondition(),new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.ComboBox)):OpenableCondition();
         if(part=="dropdown")what=new PropertyCondition(AutomationElement.IsExpandCollapsePatternAvailableProperty,true);
         var found=root.FindAll(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.IsEnabledProperty,true),new PropertyCondition(AutomationElement.IsOffscreenProperty,false),what));
         var exact=new List<AutomationElement>();var partial=new List<AutomationElement>();int scanned=0;
