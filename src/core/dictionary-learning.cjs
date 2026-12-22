@@ -1,4 +1,5 @@
 'use strict';
+const {rx}=require('./rx.cjs');
 // The dictation dictionary learns from corrections. When the person says "replace the last
 // word with Kubernetes" after Talby typed "cuban eighties", Talby remembers that it heard
 // those words and should type "Kubernetes" next time. It only learns when the correction
@@ -102,13 +103,13 @@ function parseDictionaryCommand(request){
   if(typeof request!=='string')return null;
   const t=clean(request).replace(/[.!?]+$/,'').replace(/^(?:please |hey talby,? |talby,? )/i,'').replace(/ please$/i,'');
   if(!t||t.length>200)return null;
-  if(new RegExp(`^(?:show|list|open|what(?:'s| is) in) ${DICT}$|^what (?:words|names) (?:do you|does talby) know$|^show (?:me )?(?:the )?words (?:you|talby) learn(?:ed|t)$`,'i').test(t))return {type:'dictionary',op:'list'};
-  let m=t.match(new RegExp(`^(?:add|save|put) (?:the (?:word|name|term) )?["“]?(.+?)["”]? (?:to|in|into) ${DICT}(?:[,;] (?:it |that )?(?:sounds like|is heard as|you hear(?: it as)?|when i say) ["“]?(.+?)["”]?)?$`,'i'))
+  if(rx(`^(?:show|list|open|what(?:'s| is) in) ${DICT}$|^what (?:words|names) (?:do you|does talby) know$|^show (?:me )?(?:the )?words (?:you|talby) learn(?:ed|t)$`,'i').test(t))return {type:'dictionary',op:'list'};
+  let m=t.match(rx(`^(?:add|save|put) (?:the (?:word|name|term) )?["“]?(.+?)["”]? (?:to|in|into) ${DICT}(?:[,;] (?:it |that )?(?:sounds like|is heard as|you hear(?: it as)?|when i say) ["“]?(.+?)["”]?)?$`,'i'))
     ||t.match(/^(?:remember|learn) (?:the (?:word|name|term|spelling) )["“]?(.+?)["”]?(?:[,;] (?:it |that )?(?:sounds like|is heard as|you hear(?: it as)?) ["“]?(.+?)["”]?)?$/i)
     ||t.match(/^(?:teach (?:talby|yourself) (?:the (?:word|name|term) )?|learn how to (?:spell|write) )["“]?(.+?)["”]?$/i);
   m=m||t.match(/^(?:πρ[οό]σθεσε|β[αά]λε) (?:τη λ[εέ]ξη |το |τη |τον )?["“]?(.+?)["”]? στο λεξικ[οό](?: μου)?$/i);
   if(m){const word=clean(m[1]),heard=m[2]?clean(m[2]).split(/\s*(?:,| or )\s*/).filter(Boolean):[];return word?{type:'dictionary',op:'add',word,...(heard.length?{heard}:{})}:null;}
-  m=t.match(new RegExp(`^(?:remove|delete|take) ["“]?(.+?)["”]? (?:out of|off|from) ${DICT}$`,'i'))
+  m=t.match(rx(`^(?:remove|delete|take) ["“]?(.+?)["”]? (?:out of|off|from) ${DICT}$`,'i'))
     ||t.match(/^(?:forget|unlearn) (?:the (?:word|name|term|spelling) )["“]?(.+?)["”]?$/i)
     ||t.match(/^stop (?:changing|correcting|typing) (?:it to |things to )?["“](.+?)["”]$/i);
   if(m){const word=clean(m[1]);return word?{type:'dictionary',op:'remove',word}:null;}

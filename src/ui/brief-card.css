@@ -15,7 +15,7 @@
 .brief-chip { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 13px; line-height: 1; padding: 8px 12px; border-radius: 999px; cursor: pointer; color: var(--shore-ink, #13201b);
   background: transparent; border: 1px solid color-mix(in srgb, var(--tint, #c9a66b) 22%, transparent);
   transition: transform .16s ease, background-color .16s ease, border-color .16s ease, box-shadow .16s ease; animation: chip-in .34s cubic-bezier(.2, .8, .2, 1) both; }
-.brief-chip:nth-of-type(2) { animation-delay: 50ms; } .brief-chip:nth-of-type(3) { animation-delay: 100ms; } .brief-chip:nth-of-type(4) { animation-delay: 150ms; }
+.brief-chip:nth-of-type(2) { animation-delay: 20ms; } .brief-chip:nth-of-type(3) { animation-delay: 40ms; } .brief-chip:nth-of-type(4) { animation-delay: 60ms; }
 .brief-chip:first-of-type { background: color-mix(in srgb, var(--tint, #c9a66b) 22%, transparent); border-color: color-mix(in srgb, var(--tint, #c9a66b) 45%, transparent); color: var(--shore-ink, #13201b); font-weight: 600; }
 .brief-chip:hover, .brief-chip:focus-visible { transform: translateY(-1px); border-color: color-mix(in srgb, var(--tint, #c9a66b) 70%, transparent); box-shadow: 0 6px 16px -8px var(--tint, #c9a66b); }
 .brief-chip:focus-visible { outline: 2px solid var(--shore-lagoon-deep, #0b7d6e); outline-offset: 2px; }
@@ -29,7 +29,7 @@
 .brief-chip[data-icon=eye] { --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M1 8s2.6-4.5 7-4.5S15 8 15 8s-2.6 4.5-7 4.5S1 8 1 8z' fill='none' stroke='black' stroke-width='1.6'/%3E%3Ccircle cx='8' cy='8' r='2' fill='black'/%3E%3C/svg%3E"); }
 .brief-chip[data-icon=why] { --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6.2' fill='none' stroke='black' stroke-width='1.6'/%3E%3Cpath d='M6.2 6.3a1.9 1.9 0 113.1 1.5c-.7.5-1.3.8-1.3 1.7M8 11.4v.2' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E"); }
 .brief-chip[data-icon=hush] { --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 3l10 10M5 5.5A4 4 0 004 8v2.5L3 12h8.5M7 13.2a1.2 1.2 0 002 0M12 9.5V8a4 4 0 00-5-3.9' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
-@keyframes card-rise { from { opacity: 0; transform: translateY(8px) scale(.985); } }
+@keyframes card-rise { from { opacity: 0; transform: translateY(8px) scale(.985); }21%{opacity:1} }
 @keyframes chip-in { from { opacity: 0; transform: translateY(6px); } }
 @media (prefers-reduced-motion: reduce) { .brief-card, .brief-chip, .brief-card > span:first-child::before { animation: none !important; } .brief-chip { transition: none; } .brief-chip:hover, .brief-chip:focus-visible, .brief-chip:active { transform: none; } }
 
@@ -82,7 +82,7 @@ body.nocturne-app .app-notice:is([data-tone=tolby],[data-tone=tolby-quiet]) #app
 body.nocturne-app .app-notice:is([data-tone=tolby],[data-tone=tolby-quiet]):not([hidden]) { animation: notice-glide .32s cubic-bezier(.2, .8, .2, 1) both; }
 body.nocturne-app .app-notice:is([data-tone=tolby],[data-tone=tolby-quiet]) .text-button:active { transform: translateY(0) scale(.97); box-shadow: none; }
 body.nocturne-app .app-notice:is([data-tone=tolby],[data-tone=tolby-quiet]) .text-button:focus-visible { outline: 2px solid var(--shore-lagoon-deep, #0b7d6e); outline-offset: 2px; }
-@keyframes notice-glide { from { opacity: 0; transform: translateY(6px) scale(.99); } }
+@keyframes notice-glide { from { opacity: 0; transform: translateY(6px) scale(.99); }25%{opacity:1} }
 @media (prefers-reduced-motion: reduce) { body.nocturne-app .app-notice:is([data-tone=tolby],[data-tone=tolby-quiet]) { animation: none !important; } body.nocturne-app .app-notice:is([data-tone=tolby],[data-tone=tolby-quiet]) .text-button:active { transform: none; } }
 
 /* Very large text on a small window: the Tolby notice keeps its one main button and trims its text, so the welcome screen still fits without scrolling. */

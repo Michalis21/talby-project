@@ -1,4 +1,5 @@
 'use strict';
+const {rx}=require('./rx.cjs');
 // Multi-step research into a file, in one request: "Research Notion, Obsidian and Evernote, compare
 // them, and prepare the final information in a document", "Research the competitors of Notion,
 // analyze the note-taking market, and prepare the presentation as separate workstreams".
@@ -38,7 +39,7 @@ function greekToEnglish(text){
   let t=' '+text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   // Keep the casing of Latin names ("Notion") from the original.
   for(const [re,to] of GREEK)t=t.replace(re,to);
-  return t.replace(/\s+/g,' ').trim().replace(/[a-z][a-z0-9.+-]*/g,w=>{const m=new RegExp(`\\b${w.replace(/[\\^$.*+?()[\]{}|-]/g,'\\$&')}\\b`,'i').exec(text);return m&&!/^(?:research|compare|them|analyze|prepare|spreadsheet|document|presentation|and|in|parallel)$/.test(w)?m[0]:w;});
+  return t.replace(/\s+/g,' ').trim().replace(/[a-z][a-z0-9.+-]*/g,w=>{const m=rx(`\\b${w.replace(/[\\^$.*+?()[\]{}|-]/g,'\\$&')}\\b`,'i').exec(text);return m&&!/^(?:research|compare|them|analyze|prepare|spreadsheet|document|presentation|and|in|parallel)$/.test(w)?m[0]:w;});
 }
 function parseWorkstreams(text){
   if(typeof text!=='string')return null;
@@ -51,7 +52,7 @@ function parseWorkstreams(text){
   const parallel=PARALLEL.test(s);s=s.replace(PARALLEL,'');
   // Clauses: "A, B, and C" or "A and then C", where each clause starts with its own verb.
   const verbs='(?:research|look into|investigate|analy[sz]e|study|compare|evaluate|explore|find out about|read up on|prepare|create|make|write|put|turn|build|produce|draft|compile|summari[sz]e|present|deliver|save)\\b';
-  const clauses=s.split(new RegExp(`\\s*,\\s*(?:and\\s+)?(?:then\\s+)?(?=${verbs})|\\s+(?:and\\s+)?then\\s+(?=${verbs})|\\s+and\\s+(?=${verbs})`,'i')).map(c=>c.trim()).filter(Boolean);
+  const clauses=s.split(rx(`\\s*,\\s*(?:and\\s+)?(?:then\\s+)?(?=${verbs})|\\s+(?:and\\s+)?then\\s+(?=${verbs})|\\s+and\\s+(?=${verbs})`,'i')).map(c=>c.trim()).filter(Boolean);
   if(clauses.length<2)return null;
   const last=clauses.at(-1),format=formatOf(last);
   if(!DELIVER_VERB.test(last)||!format)return null;

@@ -1,4 +1,5 @@
 'use strict';
+const {rx}=require('./rx.cjs');
 // Opt-in clipboard history. Off unless the person turns it on ("Turn on clipboard history"),
 // and only for this session: it is never written to disk, it stops and empties when turned off
 // or when Talby closes, and Talby says so when it starts. While it is on Talby checks the
@@ -50,9 +51,9 @@ class ClipboardHistory{
 function parseClipboardHistory(text){
   const s=fold(text);let m;
   const H='(?:clipboard history|copy history|ιστορικο (?:του )?προχειρου)';
-  if(new RegExp(`^(?:turn on|start|enable|switch on|keep) (?:the |my |a )?${H}$|^(?:ενεργοποιησε|ανοιξε|ξεκινα) (?:το )?${H}$`).test(s))return {type:'clip-history',op:'on'};
-  if(new RegExp(`^(?:turn off|stop|disable|switch off|clear|delete|erase) (?:the |my )?${H}$|^(?:απενεργοποιησε|κλεισε|σταματα|σβησε|καθαρισε) (?:το )?${H}$`).test(s))return {type:'clip-history',op:'off'};
-  if(new RegExp(`^(?:show|list|what(?:'s| is) in)(?: me)? (?:the |my )?${H}$|^(?:what (?:have|did) i copy(?: earlier| today| before)?)$|^(?:δειξε|ποιο ειναι) (?:μου )?(?:το )?${H}$`).test(s))return {type:'clip-history',op:'list'};
+  if(rx(`^(?:turn on|start|enable|switch on|keep) (?:the |my |a )?${H}$|^(?:ενεργοποιησε|ανοιξε|ξεκινα) (?:το )?${H}$`).test(s))return {type:'clip-history',op:'on'};
+  if(rx(`^(?:turn off|stop|disable|switch off|clear|delete|erase) (?:the |my )?${H}$|^(?:απενεργοποιησε|κλεισε|σταματα|σβησε|καθαρισε) (?:το )?${H}$`).test(s))return {type:'clip-history',op:'off'};
+  if(rx(`^(?:show|list|what(?:'s| is) in)(?: me)? (?:the |my )?${H}$|^(?:what (?:have|did) i copy(?: earlier| today| before)?)$|^(?:δειξε|ποιο ειναι) (?:μου )?(?:το )?${H}$`).test(s))return {type:'clip-history',op:'list'};
   if((m=/^(?:find|search for|look for|get|show me)(?: me)? the (link|url|address|email|text|number|phone number)(?: (?:about|with|containing|mentioning|for) (.{2,80}?))? (?:that )?i copied(?: earlier| before| today| yesterday)?(?: (?:about|with|containing) (.{2,80}))?$/.exec(s)))
     return {type:'clip-history',op:'find',kind:{url:'link',address:'link',link:'link',email:'email',number:'number','phone number':'number'}[m[1]]||'text',...((m[2]||m[3])?{query:(m[2]||m[3]).trim()}:{})};
   // "Paste the link I copied this morning": the same search, said the way people say it (innovation 6).

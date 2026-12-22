@@ -1,0 +1,69 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {interpretRequest}=require('../src/core/request-routing.cjs');
+const route=t=>interpretRequest(t,{messages:[]});
+const same=(list,want)=>{for(const t of list){const got=route(t);for(const [k,v] of Object.entries(want))assert.equal(got?.[k],v,`${t} → ${JSON.stringify(got)}`);}};
+test('hiding a highlight clears it and never minimizes a window',()=>{
+  same(['hide the highlight','clear the highlight','stop highlighting','turn off the highlight','hide the circle','stop pointing'],{type:'numbers',op:'hide'});
+  same(['hide Chrome'],{type:'window',op:'minimize'});
+});
+test('spoken numbers click the numbered control',()=>{
+  same(['click number four','click four','tap number 4'],{type:'numbers',op:'click',number:4});
+  same(['click number twenty one'],{type:'numbers',op:'click',number:21});
+  same(['click save'],{type:'click',name:'save'});
+});
+test('zoom can be repeated and a closed tab comes back',()=>{
+  same(['zoom in twice'],{type:'keys',combo:'ctrl+plus',repeat:2});
+  same(['zoom out three times','zoom out 3 times'],{type:'keys',combo:'ctrl+minus',repeat:3});
+  assert.equal(route('zoom in 99 times').type,'clarify');
+  same(['reopen the tab I just closed','bring back the tab I closed','undo close tab'],{type:'keys',combo:'ctrl+shift+t'});
+});
+test('guide steps are not music and lessons start from everyday words',()=>{
+  same(['next step','go to the next step'],{type:'numbers',op:'advance'});
+  same(['previous step','go back a step'],{type:'numbers',op:'previous'});
+  same(['guide me through saving as PDF','show me how to save as a pdf'],{type:'numbers',op:'guide',query:'file to save as'});
+  same(['walk me through this window'],{type:'numbers',op:'tour'});
+  assert.equal(route('next song').type,'media');
+});
+test('getting to a named control points at it instead of opening Maps',()=>{
+  same(['how do I get to the export menu','how do I open the export menu'],{type:'numbers',op:'find',query:'export'});
+  assert.equal(route('how do I get to the airport').site,'maps');
+  assert.notEqual(route('how do I open the start menu').type,'numbers');
+});
+test('this window, these numbers and saving are answered here',()=>{
+  same(['what app is this','what window is this'],{type:'help',topic:'screen-ask'});
+  same(['translate this window to Greek'],{type:'help',topic:'screen-ask'});
+  same(['add up these numbers',"what's the total here"],{type:'help',topic:'screen-math',op:'sum'});
+  same(['did it save','did that save'],{type:'help',topic:'receipts',op:'worked'});
+  same(['drag this window to the left'],{type:'desktop-position',position:'left'});
+});
+test('nearby requests keep their own meaning',()=>{
+  const {parseScreenControl}=require('../src/core/screen-control.cjs');
+  for(const t of ['click one drive','press seven','press enter','hide the taskbar','stop the music','zoom in','next','how do I open the front door','highlight the save button','click the second link','remove the highlight from this text','what is the total population of Greece','did it rain'])assert.equal(parseScreenControl(t),null,t);
+  const {spokenNumber}=require('../src/core/screen-control.cjs');
+  assert.deepEqual(['0','7','twelve','twenty','twenty-one','twenty twelve','ninety nine','many'].map(spokenNumber),[null,7,12,20,21,null,99,null]);
+});
+test('the other window is the one behind, not an app called “other window”',async()=>{
+  same(['switch to the other window','go back to the previous window','switch to my last window','switch back','go back to what I was doing'],{type:'window',op:'focus',app:'previous window'});
+  same(['go back'],{type:'keys',combo:'alt+left'});
+  same(['switch to Chrome'],{type:'window',op:'focus',app:'chrome'});
+  const {runWindowAction,previousWindow}=require('../src/core/window-control.cjs');
+  const w=(app,pid,minimized=false)=>({handle:'A'+pid,pid,app,title:app,...(minimized?{width:160,height:28}:{width:900,height:700})});
+  const list=[w('winword',1),w('slack',2,true),w('chrome',3),w('notepad',4)];
+  assert.equal(previousWindow(list,99).app,'chrome','minimized windows are skipped');
+  assert.equal(previousWindow([w('talby',99),...list],99).app,'winword','from Talby, it is the window you came from');
+  assert.equal(previousWindow([w('talby',50),...list.slice(0,1)],50).app,'winword');
+  assert.equal(previousWindow([w('winword',1)],99),null);
+  const calls=[],host={call:async r=>{calls.push(r);return r.action==='apps'?{windows:list}:{verified:true};}};
+  assert.equal((await runWindowAction({type:'window',op:'focus',app:'previous window'},{host,talbyPid:99})).message,'Switched to Chrome.');
+  assert.deepEqual(calls[1].target,{handle:'A3',pid:3});
+  await assert.rejects(runWindowAction({type:'window',op:'focus',app:'previous window'},{host:{call:async()=>({windows:[]})},talbyPid:99}),/no other open window/);
+});
+test('small everyday additions keep to tools that exist',()=>{
+  same(['undo twice','undo two times'],{type:'undo',count:2});
+  same(['highlight the word refund'],{type:'numbers',op:'find',query:'refund'});
+  same(['go to the end of the document','scroll to the end of the page'],{type:'keys',combo:'ctrl+end'});
+  same(['keep scrolling'],{type:'keys',scroll:'down'});
+  same(['copy the link to this page'],{type:'plan'});
+  same(['what would happen if I said open notepad and close chrome'],{type:'help',topic:'rehearse'});
+});

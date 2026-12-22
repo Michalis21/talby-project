@@ -1,4 +1,5 @@
 'use strict';
+const {rx}=require('./rx.cjs');
 // On-device meeting notes. "Start meeting notes" listens with the same on-device speech
 // recognizer Talby uses for voice, one stretch of speech at a time, and keeps the words in
 // memory. "Stop meeting notes" turns them into notes (summary, decisions, action items) with
@@ -15,8 +16,8 @@ function parseMeetingCommand(request){
   if(typeof request!=='string')return null;
   const t=fold(request).replace(/^(?:hey |ok |okay )?talby[,!]?\s*/,'').replace(/[.!?]+$/,'').replace(/^(?:please |can you |could you )/,'').replace(/ please$/,'').replace(/\s+/g,' ').trim();
   if(!t||t.length>80)return null;
-  if(new RegExp(`^(?:start|begin) (?:taking )?${NOTES}$|^take (?:meeting (?:notes|minutes)|(?:notes|minutes) (?:for|of|in|during) (?:this|the|my) (?:meeting|call))$|^(?:start )?(?:take|taking) notes (?:of|for|in|during) (?:this|the|my) (?:meeting|call)$|^(?:transcribe|take notes on) (?:this|the|my) (?:meeting|call)$`).test(t))return {type:'meeting',op:'start'};
-  if(new RegExp(`^(?:stop|end|finish|wrap up) (?:taking )?(?:the )?${NOTES}$|^(?:stop|end|finish) (?:taking notes|transcribing)$|^(?:the )?meeting (?:is )?(?:over|done|finished)$`).test(t))return {type:'meeting',op:'stop'};
+  if(rx(`^(?:start|begin) (?:taking )?${NOTES}$|^take (?:meeting (?:notes|minutes)|(?:notes|minutes) (?:for|of|in|during) (?:this|the|my) (?:meeting|call))$|^(?:start )?(?:take|taking) notes (?:of|for|in|during) (?:this|the|my) (?:meeting|call)$|^(?:transcribe|take notes on) (?:this|the|my) (?:meeting|call)$`).test(t))return {type:'meeting',op:'start'};
+  if(rx(`^(?:stop|end|finish|wrap up) (?:taking )?(?:the )?${NOTES}$|^(?:stop|end|finish) (?:taking notes|transcribing)$|^(?:the )?meeting (?:is )?(?:over|done|finished)$`).test(t))return {type:'meeting',op:'stop'};
   if(/^(?:are you (?:still )?taking notes|(?:meeting )?notes status|how long (?:have you been|has the meeting been) (?:taking notes|recording|going))$/.test(t))return {type:'meeting',op:'status'};
   return null;
 }

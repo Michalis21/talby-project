@@ -1,4 +1,5 @@
 'use strict';
+const {rx}=require('./rx.cjs');
 // "Add up the numbers on my screen" (CAT-A288): exact arithmetic on the numbers in the window in front. Language models
 // are unreliable at long sums, so Talby reads the window on this PC, does the sum itself and shows the numbers it used,
 // so you can see at a glance whether it read them right. No AI, no network, the picture is deleted straight after reading.
@@ -7,10 +8,10 @@ const WHERE='(?:(?:my |the |this )?(?:screen|window))';
 const OPS={'add up':'sum','sum':'sum','sum up':'sum','total':'sum','average':'average','count':'count','biggest':'max','largest':'max','bigger':'max','highest':'max','smallest':'min','lowest':'min','smaller':'min'};
 function parseScreenMath(text){
   const t=clean(text);let m;
-  if((m=t.match(new RegExp(`^(add up|sum up|sum|total|average|count) (?:all )?(?:of )?(?:the )?(?:numbers|figures|amounts|prices)(?: (?:on|in|from)) ${WHERE}$`))))return {type:'help',topic:'screen-math',op:OPS[m[1]]};
-  if((m=t.match(new RegExp(`^what(?:'s| is) the (total|sum|average|biggest|largest|highest|smallest|lowest)(?: number| amount| price| figure)? (?:on|in|from) ${WHERE}$`))))return {type:'help',topic:'screen-math',op:OPS[m[1]]};
-  if((m=t.match(new RegExp(`^which (?:number|amount|price|figure) is (?:the )?(biggest|bigger|largest|highest|smallest|smaller|lowest) (?:on|in|from) ${WHERE}$`))))return {type:'help',topic:'screen-math',op:OPS[m[1]]};
-  if((m=t.match(new RegExp(`^how many numbers (?:are )?(?:on|in) ${WHERE}$`))))return {type:'help',topic:'screen-math',op:'count'};
+  if((m=t.match(rx(`^(add up|sum up|sum|total|average|count) (?:all )?(?:of )?(?:the )?(?:numbers|figures|amounts|prices)(?: (?:on|in|from)) ${WHERE}$`))))return {type:'help',topic:'screen-math',op:OPS[m[1]]};
+  if((m=t.match(rx(`^what(?:'s| is) the (total|sum|average|biggest|largest|highest|smallest|lowest)(?: number| amount| price| figure)? (?:on|in|from) ${WHERE}$`))))return {type:'help',topic:'screen-math',op:OPS[m[1]]};
+  if((m=t.match(rx(`^which (?:number|amount|price|figure) is (?:the )?(biggest|bigger|largest|highest|smallest|smaller|lowest) (?:on|in|from) ${WHERE}$`))))return {type:'help',topic:'screen-math',op:OPS[m[1]]};
+  if((m=t.match(rx(`^how many numbers (?:are )?(?:on|in) ${WHERE}$`))))return {type:'help',topic:'screen-math',op:'count'};
   return null;
 }
 // Numbers as people write them: 1,250.50  $12  €3.99  12%  -4. European 1.250,50 is read when the shape is unmistakable.

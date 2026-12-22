@@ -1363,7 +1363,7 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
         await showNumbers(w,picks,{highlight:true,signal});
         const list=picks.map((p,i)=>`${i+1}. ${p.name||'Unnamed'} (${p.kind.replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase()})`).join('\n');
         return {message:picks.length===1?`Here it is in ${app}: “${picks[0].name}”, marked 1. Say “click 1” to press it, or “hide numbers”.`:`Here’s where to look in ${app}, best match first:\n${list}\nSay “click” and a number to press one, or “hide numbers”.`,kind:'window',evidence:{state:'unchanged',method:'uia-read'}};}
-      const shown=numberOverlay;if(!shown){const end=overlayEnd&&Date.now()-overlayEnd.at<180000?overlayEnd:null;throw Object.assign(new Error(end?require('./core/target-lifecycle.cjs').explain(end.reason).replace(/ Ask again and I’ll find it from where you are now\.$/,' Say “show numbers” to see them again.').replace('the highlight','the numbers'):'Say “show numbers” first, then “click” and a number.'),{notStarted:true});}
+      const shown=numberOverlay;if(!shown){const end=overlayEnd&&Date.now()-overlayEnd.at<180000?overlayEnd:null;throw Object.assign(new Error(end?require('./core/target-lifecycle.cjs').explain(end.reason,end.detail,'numbers'):'Say “show numbers” first, then “click” and a number.'),{notStarted:true});}
       if(shown.guide)return {message:'This guide only points. Say “next guide step” or “stop guide”.',kind:'window',evidence:{state:'unchanged',method:'uia-read'}};
       const item=shown.items[intent.number-1];if(!item)throw Object.assign(new Error(`There’s no number ${intent.number}. The numbers go up to ${shown.items.length}.`),{notStarted:true});
       if(require('./core/risky-click.cjs').riskyName(item.name)&&!(lastGoAhead&&lastGoAhead.request===`click ${intent.number}`&&Date.now()-lastGoAhead.at<=8000)){await issueApproval(`click ${intent.number}`,{window:shown.window});return {message:require('./core/risky-click.cjs').confirmMessage(item.name),kind:'window',evidence:{state:'unchanged',method:'uia-read'}};}
@@ -1820,7 +1820,7 @@ async function projectReview(intent,scope){
 // The number overlay: a transparent, click-through window over the app in front. UI Automation gives
 // physical pixels; Electron places windows in DIPs, so each rectangle is converted per display.
 let numberOverlay=null,overlayEnd=null; // overlayEnd: why the numbers last went away, so “click 3” can say so (CAT-A312)
-function hideNumbers(reason){if(!numberOverlay)return;if(typeof reason==='string')overlayEnd={reason,at:Date.now()};else overlayEnd=null;clearTimeout(numberOverlay.timer);clearTimeout(numberOverlay.watch);const w=numberOverlay.win;numberOverlay=null;if(w&&!w.isDestroyed())w.destroy();}
+function hideNumbers(reason,detail){if(!numberOverlay)return;if(typeof reason==='string')overlayEnd={reason,detail,at:Date.now()};else overlayEnd=null;clearTimeout(numberOverlay.timer);clearTimeout(numberOverlay.watch);const w=numberOverlay.win;numberOverlay=null;if(w&&!w.isDestroyed())w.destroy();}
 async function showNumbers(target,items,{highlight=false,guide=null,signal}={}){
   hideNumbers();
   const toDip=r=>process.platform==='win32'&&screen.screenToDipRect?screen.screenToDipRect(null,r):r;
@@ -1829,26 +1829,27 @@ async function showNumbers(target,items,{highlight=false,guide=null,signal}={}){
   const win=new BrowserWindow({x:Math.round(area.x),y:Math.round(area.y),width:Math.max(1,Math.round(area.width)),height:Math.max(1,Math.round(area.height)),transparent:true,frame:false,focusable:false,skipTaskbar:true,resizable:false,hasShadow:false,alwaysOnTop:true,show:false,webPreferences:{javascript:false,sandbox:true,contextIsolation:true}});
   win.setAlwaysOnTop(true,'screen-saver');win.setIgnoreMouseEvents(true);
   const shown=numberOverlay={win,window:target,items,guide,scope:memoryScope(),timer:setTimeout(()=>hideNumbers('expired'),60000)};
-  const stillHere=async()=>shown.scope===memoryScope()&&desktopBridge.foregroundMatches(target,{signal:AbortSignal.timeout(1500)});
+  const gone=async()=>shown.scope!==memoryScope()?{reason:'superseded'}:desktopBridge.foregroundReason(target,{signal:AbortSignal.timeout(1500)});
   async function watch(){
     if(numberOverlay!==shown)return;
     try{
       if(shown.scope!==memoryScope())return hideNumbers('superseded');
       if(highlight&&items.length===1&&desktopBridge.serve){
-        const bounds=await desktopBridge.locateGuide(target,items[0],{
+        let why={reason:'lost'};
+        const bounds=await desktopBridge.locateGuide(target,items[0],{lost:x=>{why=x;},
           signal:AbortSignal.timeout(1500),current:()=>shown===numberOverlay&&shown.scope===memoryScope()
         });
         if(numberOverlay!==shown)return;
-        if(!bounds||shown.scope!==memoryScope())return hideNumbers(bounds?'superseded':'lost');
+        if(!bounds||shown.scope!==memoryScope())return bounds?hideNumbers('superseded'):hideNumbers(why.reason,why.detail);
         const next=toDip(bounds);
         if(['x','y','width','height'].some(k=>rects[0][k]!==next[k])){
           rects[0]=next;
           const moved=controlGuide.overlayHTML(area,items,rects,{highlight,guide,settings:db.settings,redraw:true});
           await win.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(moved));
         }
-      }else if(!await stillHere()){
-        if(numberOverlay===shown)hideNumbers('focus-lost');
-        return;
+      }else{
+        const why=await gone();
+        if(why){if(numberOverlay===shown)hideNumbers(why.reason,why.detail);return;}
       }
     }catch{if(numberOverlay===shown)hideNumbers('lost');return;}
     if(numberOverlay!==shown)return;
@@ -1856,7 +1857,7 @@ async function showNumbers(target,items,{highlight=false,guide=null,signal}={}){
   }
   try{
     await win.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(html));
-    if(!await stillHere()||shown!==numberOverlay||win.isDestroyed())throw new Error('The active window changed. Try again.');
+    if(await gone()||shown!==numberOverlay||win.isDestroyed())throw new Error('The active window changed. Try again.');
     signal?.throwIfAborted();
     win.showInactive();
     shown.watch=setTimeout(watch,500);
@@ -3189,6 +3190,17 @@ app.whenReady().then(async()=>{
           // Pointing phrasings (CAT-A276): “Point at File” goes to the on-screen finder, never to the AI.
           {let said='';try{await command('Point at File');}catch(e){said=String(e?.message||e);}said=said||currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
             assert('“Point at File” routes to the on-screen finder, not the AI (CAT-A276) · '+said.slice(0,80),/Here it is in|Here’s where to look|couldn’t find|Enable Window access|Looking for it/.test(said));await command('Hide numbers').catch(()=>{});
+            // Where is … (CAT-A317): the everyday question goes to the same finder.
+            {let where='';try{await command('Where is the File menu?');}catch(e){where=String(e?.message||e);}where=where||currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+              assert('“Where is the File menu?” routes to the on-screen finder, not the AI (CAT-A317) · '+where.slice(0,80),/Here it is in|Here’s where to look|couldn’t find/.test(where));await command('Hide numbers').catch(()=>{});}
+            // Target lifecycle (CAT-A312): the numbers belong to one window. When it goes away, “click 3” clicks nothing and says why.
+            {const say=async text=>{try{await command(text);}catch(e){return String(e?.message||e);}return currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';};
+              await command('Open Notepad');await new Promise(r=>setTimeout(r,2000));const shownText=await say('Show numbers'),had=!!numberOverlay;
+              try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}
+              {const until=Date.now()+8000;while(numberOverlay&&Date.now()<until)await new Promise(r=>setTimeout(r,200));}
+              const why=await say('Click 3');
+              assert('When the numbered window goes away, “Click 3” clicks nothing and says why (CAT-A312) · '+shownText.slice(0,40)+' · '+why.slice(0,110),had&&!numberOverlay&&/I let go of the numbers because .+ Say “show numbers” to see them again/.test(why));
+              await command('Open Notepad');await new Promise(r=>setTimeout(r,2000));}
             // Confirm before send / delete (CAT-A279): “Click Send” is held until “Go ahead”.
             {await command('Click Send');const held=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
               assert('“Click Send” is held and asks for “Go ahead” instead of clicking (CAT-A279) · '+held.slice(0,70),/can’t be taken back/.test(held)&&/Go ahead/.test(held));approvals.clear();
@@ -3209,6 +3221,14 @@ app.whenReady().then(async()=>{
         // Rehearse (CAT-A274): shows the steps, runs nothing; “Go ahead” then runs exactly that request.
         {const before=snapshot().timers.length;await command('Rehearse: set a timer for 9 minutes');const shown=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'',same=snapshot().timers.length===before;await command('Go ahead');const after=snapshot().timers.length;
           assert('“Rehearse: …” lists the steps without running them, and “Go ahead” runs that request (CAT-A274) · '+shown.split('\n')[1]?.slice(0,70),/nothing has run/.test(shown)&&same&&after===before+1);await command('Cancel all timers').catch(()=>{});}
+        // List follow-ups (CAT-A313): a narrowing request is answered from the list Talby just gave, on the PC.
+        {const last=()=>currentChat().messages.filter(x=>x.role==='assistant').at(-1);await command('Rehearse: set a timer for 9 minutes then open notepad');await command('Just the second one');const one=last();
+          assert('“Just the second one” quotes item 2 of the list Talby just gave, without the AI (CAT-A313) · '+String(one?.text).slice(0,80),/^Item 2 of 2: /.test(one?.text||'')&&/notepad/i.test(one?.text||''));}
+        // The other window (CAT-A319): the one behind Notepad (the runner's own terminal is always open), brought to the front and read back from Windows.
+        {const last=()=>currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';let said='';
+          try{await command('Open Notepad');await new Promise(r=>setTimeout(r,2500));await command('Switch to the other window');said=last();}catch(e){said=String(e?.message||e);}
+          assert('“Switch to the other window” brings the window behind to the front, or says plainly that Windows refused (CAT-A319) · '+said.slice(0,80),/^(?:Switched to (?!Notepad)|Windows didn’t let Talby bring )/.test(said));
+          await command('Close Notepad').catch(()=>{});}
         // Guide pace (CAT-A270): voice sets and saves the highlight speed; Ask the screen (CAT-A271) answers in plain words even when no window can be read.
         {await command('Show me slower');const slow=db.settings.guideSpeed,said1=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';await command('Show me at normal pace');const normal=db.settings.guideSpeed;
           assert('“Show me slower” saves a slower guide pace and “Show me at normal pace” resets it (CAT-A270) · '+said1.slice(0,50),slow==='slow'&&normal==='normal'&&/slower/.test(said1));}
@@ -3319,7 +3339,7 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
       selectedFile={name:'verified-table.csv',text:'Item,Revenue\nOne,12.5\nTwo,7.5',size:40};
       await command('Analyze this CSV');assert('Local table analysis uses actual selected data',currentChat().messages.at(-1).text.includes('total 20'));
       // ACT-003: actions Talby can't do yet answer honestly with a way forward, never an invented result.
-      {const replies=[];for(const phrase of ['Find the latest email about the project.','Show me emails I haven’t replied to.','Find the latest discussion about this issue.','Group all my Talby research tabs together.','Move my meeting to 4 PM.']){const before=currentChat().messages.length;let reply='';try{await command(phrase);reply=currentChat().messages.slice(before).filter(m=>m.role==='assistant').map(m=>m.text).join(' ');}catch(error){reply=error.message;}replies.push(reply);}
+      {const replies=[];for(const phrase of ['Find the latest email about the project.','Show me emails I haven’t replied to.','Find the latest discussion about this issue.','Group all my Talby research tabs together.','Move my meeting to 4 PM.']){const since=currentChat().sequence||0;let reply='';try{await command(phrase);reply=currentChat().messages.filter(m=>m.role==='assistant'&&m.sequence>since).map(m=>m.text).join(' ');}catch(error){reply=error.message;}replies.push(reply);}
         assert('Five unbuilt actions answer honestly with a way forward, nothing invented (ACT-003) · '+replies.map(r=>String(r).slice(0,48)).join(' | '),replies.every(r=>/can’t|isn’t connected|not connected/.test(r)&&!/here (?:is|are) your|you have \d+ (?:new |unread )?(?:emails?|messages?)/i.test(r)));}
       // Authentic Talby, phase 1: the opening screen and message box speak from real state on this PC, never stock lines.
       {const yesterday=new Date(Date.now()-86400000),iso=`${yesterday.getFullYear()}-${String(yesterday.getMonth()+1).padStart(2,'0')}-${String(yesterday.getDate()).padStart(2,'0')}`,probe={id:'smoke-personal',title:'Send the invoice to Nikos',done:false,createdAt:Date.now(),due:iso};

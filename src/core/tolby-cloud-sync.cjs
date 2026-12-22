@@ -1,4 +1,5 @@
 'use strict';
+const {rx}=require('./rx.cjs');
 // Client side of "Tolby while my PC is off" (Premium, opt-in). Talby sends only the page and price watches you already
 // set (their address, your price rule, how often) to Talby's cloud runner, and brings back what it found. Nothing else
 // leaves the PC: no files, screen words, clipboard, calendar or conversations. Turning it off asks the cloud to erase the jobs and inbox.
@@ -21,8 +22,8 @@ const fingerprint=jobs=>JSON.stringify(jobs);
 function parseCloudToggle(text){
   const s=String(text||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[’']/g,'').replace(/[^a-z ]+/g,' ').replace(/\s+/g,' ').trim().replace(/^(?:hey )?(?:talby|tolby) /,'');
   const away='(?:while (?:my |the )?(?:pc|computer|laptop) is (?:off|asleep|shut down)|when (?:my |the )?(?:pc|computer|laptop) is (?:off|asleep|shut down)|in the cloud|when im away|while im away)';
-  if(new RegExp(`^(?:let |have |make )?(?:tolby )?(?:keep )?(?:work(?:ing)?|watch(?:ing)?|check(?:ing)?|run(?:ning)?) ${away}$|^(?:turn on|enable|start) (?:cloud tolby|tolby ${away})$`).test(s))return {type:'help',topic:'tolby-cloud',on:true};
-  if(new RegExp(`^(?:stop|dont|do not) (?:let )?(?:tolby )?(?:work(?:ing)?|watch(?:ing)?|check(?:ing)?|run(?:ning)?) ${away}$|^(?:turn off|disable|stop) (?:cloud tolby|tolby ${away})$`).test(s))return {type:'help',topic:'tolby-cloud',on:false};
+  if(rx(`^(?:let |have |make )?(?:tolby )?(?:keep )?(?:work(?:ing)?|watch(?:ing)?|check(?:ing)?|run(?:ning)?) ${away}$|^(?:turn on|enable|start) (?:cloud tolby|tolby ${away})$`).test(s))return {type:'help',topic:'tolby-cloud',on:true};
+  if(rx(`^(?:stop|dont|do not) (?:let )?(?:tolby )?(?:work(?:ing)?|watch(?:ing)?|check(?:ing)?|run(?:ning)?) ${away}$|^(?:turn off|disable|stop) (?:cloud tolby|tolby ${away})$`).test(s))return {type:'help',topic:'tolby-cloud',on:false};
   if(/^(?:is )?cloud tolby (?:on|working|running)$|^what (?:is|does) tolby (?:doing|do) (?:while|when) (?:my )?(?:pc|computer) is off$/.test(s))return {type:'help',topic:'tolby-cloud-status'};
   return null;
 }

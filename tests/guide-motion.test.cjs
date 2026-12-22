@@ -34,7 +34,7 @@ test('follow only one unchanged Windows identity and stop reading on focus loss'
   const item={ref:'1.2',name:'Print',kind:'Button',bounds:area};
   const moved={...item,bounds:{...area,y:20}};
   const locate=(items,window=target,focused=true)=>DesktopBridge.prototype.locateGuide.call({
-    foregroundMatches:async()=>focused,listFront:async()=>{assert(focused);return {window,items};}
+    foregroundReason:async()=>focused?null:{reason:'focus-lost'},listFront:async()=>{assert(focused);return {window,items};}
   },target,item);
   assert.deepEqual(await locate([moved]),moved.bounds);
   for(const items of [[],[item,moved],[{...item,name:'Delete'}],[{...item,ref:'1.3'}],[{...item,kind:'Link'}]])

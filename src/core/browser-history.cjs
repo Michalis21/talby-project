@@ -1,4 +1,5 @@
 'use strict';
+const {rx}=require('./rx.cjs');
 // "Find the website I visited last week about AI": Talby searches the person's own Chrome,
 // Edge and Brave history on this PC. The history files are copied to a private temp file
 // (the browser keeps the original open), read with SQLite, and deleted straight away.
@@ -20,13 +21,13 @@ function parseHistorySearch(s){
   if(!t||t.length>160)return null;
   let query=null,when=null,m;
   const pick=(...parts)=>{for(const p of parts)if(p&&WHEN[p.trim()]){when=WHEN[p.trim()];}};
-  if((m=t.match(new RegExp(`^(?:please )?(?:can you )?(?:find|show|get|open|bring up|look up|what was|which was|whats|what's)(?: me)? (?:the|that) ${THING} (?:that )?i ${SEEN}(?: (${WHEN_RE}))?(?: (?:about|on|with|for|called|named) (.+?))?(?: (${WHEN_RE}))?$`)))){query=m[2];pick(m[1],m[3]);}
-  else if((m=t.match(new RegExp(`^(?:please )?(?:find|show|get|open|bring up|look up)(?: me)? (?:the|that) ${THING} (?:about|on|with|for|called|named) (.+?) (?:that )?i ${SEEN}(?: (${WHEN_RE}))?$`)))){query=m[1];pick(m[2]);}
+  if((m=t.match(rx(`^(?:please )?(?:can you )?(?:find|show|get|open|bring up|look up|what was|which was|whats|what's)(?: me)? (?:the|that) ${THING} (?:that )?i ${SEEN}(?: (${WHEN_RE}))?(?: (?:about|on|with|for|called|named) (.+?))?(?: (${WHEN_RE}))?$`)))){query=m[2];pick(m[1],m[3]);}
+  else if((m=t.match(rx(`^(?:please )?(?:find|show|get|open|bring up|look up)(?: me)? (?:the|that) ${THING} (?:about|on|with|for|called|named) (.+?) (?:that )?i ${SEEN}(?: (${WHEN_RE}))?$`)))){query=m[1];pick(m[2]);}
   else if((m=t.match(/^(?:please )?(?:search|check|look through|go through) my (?:browser |browsing |chrome |edge |web )?history (?:for|about) (.+)$/))){query=m[1];}
   else if((m=t.match(/^(?:please )?(?:find|look for|search for) (.+?) in my (?:browser |browsing |chrome |edge |web )?history$/))){query=m[1];}
   else if((m=t.match(/^(?:βρες|ψαξε) (?:στο ιστορικο(?: μου)?|τη σελιδα που (?:ειδα|επισκεφτηκα|διαβασα)(?: (?:χθες|σημερα|την προηγουμενη εβδομαδα))?) (?:για )?(.+)$/))){query=m[1];if(/χθες/.test(t))when='yesterday';else if(/σημερα/.test(t))when='today';else if(/εβδομαδα/.test(t))when='2weeks';}
   if(!query)return null;
-  const timeTail=new RegExp(`\\s+${WHEN_RE}$`),found=query.match(timeTail);
+  const timeTail=rx(`\\s+${WHEN_RE}$`),found=query.match(timeTail);
   if(found){pick(found[0]);query=query.replace(timeTail,'');}
   query=query.replace(FILLER,'').replace(/\s+/g,' ').trim();
   if(!query||query.length>80||BANNED.test(query))return null;

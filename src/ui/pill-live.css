@@ -31,7 +31,7 @@
 }
 .pill-live-words>span.enter{animation:live-word-in .26s cubic-bezier(.2,.8,.2,1) both}
 .pill-live-words>span.swap{animation:live-word-swap .3s ease both}
-@keyframes live-word-in{from{opacity:0;transform:translateY(4px);filter:blur(3px)}to{transform:none;filter:none}}
+@keyframes live-word-in{from{opacity:0;transform:translateY(4px);filter:blur(3px)}30%{opacity:1;filter:none}to{transform:none;filter:none}}
 @keyframes live-word-swap{from{opacity:.15;filter:blur(2px)}to{filter:none}}
 .pill-live.leaving .pill-live-words{animation:live-leave .24s ease forwards}
 @keyframes live-leave{to{opacity:0;transform:translateY(-6px);filter:blur(3px)}}
@@ -44,7 +44,7 @@
 .pill-chip>.chip-text{overflow:hidden;text-overflow:ellipsis}
 .pill-chip.changed{animation:chip-change .26s ease both}
 .pill-chip[data-done=true]{background:color-mix(in srgb,#7fe0a8 85%,#fff)}
-@keyframes chip-in{from{opacity:0;transform:scale(.92)}}
+@keyframes chip-in{from{opacity:0;transform:scale(.92)}36%{opacity:1}}
 @keyframes chip-change{from{opacity:.35;transform:scale(.96)}}
 
 /* "About to act": a thin line traces the pill's edge during the pause before Talby acts. Tap the pill to send now. */
