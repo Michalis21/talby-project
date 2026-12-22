@@ -12,14 +12,18 @@ const AFTER=new RegExp(`^(.{3,80}?),? (?:in|after) (${LENGTH})(?: from now)?$`,'
 const AT=new RegExp(`^(.{3,80}?),? at (${CLOCK})$`,'i'),AT_FIRST=new RegExp(`^at (${CLOCK}),? (.{3,80})$`,'i'),DURING=new RegExp(`^(.{3,80}?),? for (?:the next |about |another )?(${LENGTH})$`,'i');
 
 const CONTROLS=new Set(['volume-set','volume-up','volume-down','mute','unmute','brightness-set','brightness-up','brightness-down','dark-mode','wifi-settings','bluetooth-settings','screen-off','lock']);
-const OPENS=new Set(['app','website','known-folder','screenshot','show-desktop']);
+const OPENS=new Set(['app','start-app','website','known-folder','screenshot','show-desktop']);
 // Nothing here closes a window, writes, sends, types or clicks.
 function mayRunLater(action){
   if(!action)return false;
   if(action.type==='system')return CONTROLS.has(action.control)&&!(/^(?:wifi|bluetooth)-settings$/.test(action.control)&&!action.state);
   if(action.type==='media')return ['pause','play','next','previous','stop'].includes(action.key)&&Object.keys(action).length===2;
+  // “Open Spotify and turn the volume to 30”: each step on its own must be allowed.
+  if(action.type==='plan')return Array.isArray(action.steps)&&action.steps.length>0&&action.steps.length<=4&&action.steps.every(step=>step?.type!=='plan'&&mayRunLater(step));
   return OPENS.has(action.type);
 }
+// With nobody there to say which player, “play music” means going on with what was playing.
+function plainWords(words){return words.replace(/^(?:play|start|put on) (?:some |the |my )?(?:music|songs?|tunes)$/i,'Resume the music');}
 // What puts it back. Only a change with one plain opposite has one.
 function putBack(action){
   if(action?.type==='media')return action.key==='pause'?'Resume the music':null;
@@ -39,7 +43,7 @@ function parseLater(text,interpret){
   const read=words=>{try{return interpret(words);}catch{return null;}};
   const seconds=words=>{const t=read('set a timer for '+words);return t?.type==='timer'&&!t.label?t.seconds:null;};
   const until=words=>{const t=read('set an alarm for '+words);return t?.type==='timer'?t.seconds:null;};
-  const tidy=words=>words.replace(LEAD,'').replace(/^(?:then |and )/i,'').trim();
+  const tidy=words=>plainWords(words.replace(LEAD,'').replace(/^(?:then |and )/i,'').trim());
   const later=(words,wait,when)=>{
     const run=tidy(words),action=wait&&read(run);
     if(action?.type==='window'&&action.op==='close')return {type:'clarify',message:`I don’t close windows on my own, because unsaved work could be lost. Say “Remind me ${when} to ${asPromise(run)}” and I’ll tell you when it’s time.`};
@@ -66,4 +70,4 @@ function laterMessage({label,seconds},now=new Date()){
 const LATE_MS=2*60*1000;
 function due(timer,now=Date.now()){return timer.back===true||now-timer.due<=LATE_MS?'run':'missed';}
 const missedMessage=timer=>`I didn’t ${asPromise(timer.label)} at ${clock(new Date(timer.due))}, because this PC was asleep or Talby was closed.`;
-module.exports={parseLater,mayRunLater,putBack,laterMessage,due,missedMessage,LATE_MS};
+module.exports={parseLater,asPromise,plainWords,mayRunLater,putBack,laterMessage,due,missedMessage,LATE_MS};

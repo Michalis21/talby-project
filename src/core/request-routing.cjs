@@ -298,6 +298,8 @@ function interpretRequest(text,options={}){
     const call=require('./phone-calls.cjs').phoneCall(bare);if(call)return call;
     // "I'm on a call", "Movie time", "Be right back for ten minutes" (CAT-A388).
     const now=require('./situations.cjs').parseSituation(bare,words=>interpretRequest(words,{now:options.now}));if(now)return now;
+    // "When I open Zoom, pause the music", "Tell me when the battery is full" (CAT-A389).
+    const rule=require('./rules.cjs').parseRule(bare,words=>interpretRequest(words,{now:options.now}));if(rule)return rule;
     // "Pause the music in 20 minutes", "Mute for ten minutes" (CAT-A386).
     const wait=require('./later.cjs').parseLater(bare,words=>interpretRequest(words,{now:options.now}));if(wait)return wait.type==='clarify'?wait:wait.type==='plan'?{type:'plan',steps:wait.steps.map(validateAction)}:validateAction(wait);
     // Streaming sites put these on a button.
