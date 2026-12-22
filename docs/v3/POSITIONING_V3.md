@@ -6,7 +6,7 @@
 
 | Segment | Why they switch or choose Talby | Strength of reason |
 |---|---|---|
-| **Windows users** (most PCs; students, office workers, gamers) | Skydive is macOS only; Windows "soon" with no date | Strongest, today |
+| **Windows users** (most PCs; students, office workers, gamers) | Skydive has been on Windows since 18 Dec 2026, but needs a paid ChatGPT plan, is metered and streams the desktop to the cloud | Price, privacy and offline use; no longer the platform |
 | **People in the EU, UK and Switzerland** | Skydive is not offered to Pro users there yet | Strong until OpenAI ships |
 | **Anyone not paying US$100+/month** | Skydive needs Pro (US$100/month, about 5 h/week); Talby's Free tier has no meter | Strong and durable |
 | **Privacy-minded users and workplaces** | Skydive streams the whole desktop to the cloud; Talby reads only windows you connect, on the PC | Durable |
