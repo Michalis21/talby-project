@@ -13,6 +13,7 @@ window.TalbyBriefCard=(function(){
       const m=/^\d+\. (.+)$/.exec(line);if(!m)continue;const t=m[1];let say='',label='';
       let f=/^watching your (\w+) folder for new files$/.exec(t);
       if(f){say='Stop watching '+f[1];label='Stop: '+f[1]+' folder';}
+      else if((f=/^following news on (.{2,60}) \((?:every hour|once a day)\)$/.exec(t))){say='Stop following '+f[1];label='Stop: '+f[1].slice(0,26);}
       else if((f=/^watching (\S+)/.exec(t))){say='Stop watching '+f[1];label='Stop: '+f[1].replace(/^https?:\/\//,'').slice(0,26);}
       else if((f=/^“([^”]{2,80})”/.exec(t))){say='Stop scheduled task '+f[1];label='Stop: '+f[1].slice(0,26);}
       if(say&&say.length<=200)out.push({icon:'hush',label,say});
@@ -32,6 +33,11 @@ window.TalbyBriefCard=(function(){
     if(m)out.push({icon:'hush',label:'Forget number 1',say:m[1],quiet:true});
     return out.slice(0,3);
   }
+  // A topic you follow: where it stands when you start, then one card per new story.
+  const TOPIC=/^(?:News on (.{2,60}), which you follow:\n1\. \[|Following (.{2,60}?)\. (?:Where it stands today:|Nothing ))/;
+  const topicOf=text=>{const m=TOPIC.exec(String(text||''));return m?m[1]||m[2]:'';};
+  const isTopic=text=>!!topicOf(text);
+  const isTopicStart=text=>isTopic(text)&&/^Following /.test(String(text));
   // “Tolby held back 2 things today:”: Pip asleep, with one tap to see them now.
   const isNext=text=>/^(?:Next: |Nothing timed is coming up\. )[^\n]{3,300}$/.test(String(text||''));
   const isIntro=text=>/^Meet [^\n]{1,40}, the one that notices things for you:\n/.test(String(text||''));
@@ -39,8 +45,8 @@ window.TalbyBriefCard=(function(){
   const isHeld=text=>/^[^\n]{1,40} held back \d+ things? today:\n1\. /.test(String(text||''));
   // What a screen reader hears for the group of chips under each kind of Tolby answer.
   function cardLabel(text){const t=String(text||'');
-    return isNext(t)?'Next up actions':isIntro(t)?'Try Tolby now':isKnows(t)?'Review or forget what Tolby keeps':isDone(t)?'Undo or see receipts':isQuietOffer(t)?'Quiet time options':isHeld(t)?'See or quiet what Tolby held back':isList(t)?'Stop a watch':isRecap(t)?'Week recap actions':isMissed(t)?'Act on what Tolby noticed':isEvening(t)?'Evening wrap quick replies':'Quick replies';}
-  const isBrief=text=>BRIEF.test(String(text||''))||isNext(text)||isIntro(text)||isKnows(text)||isHeld(text)||isDone(text)||isQuietOffer(text)||isList(text)||isRecap(text)||(isMissed(text)&&missedChips(text).length>0);
+    return isTopic(t)?'More on this topic':isNext(t)?'Next up actions':isIntro(t)?'Try Tolby now':isKnows(t)?'Review or forget what Tolby keeps':isDone(t)?'Undo or see receipts':isQuietOffer(t)?'Quiet time options':isHeld(t)?'See or quiet what Tolby held back':isList(t)?'Stop a watch':isRecap(t)?'Week recap actions':isMissed(t)?'Act on what Tolby noticed':isEvening(t)?'Evening wrap quick replies':'Quick replies';}
+  const isBrief=text=>BRIEF.test(String(text||''))||isTopic(text)||isNext(text)||isIntro(text)||isKnows(text)||isHeld(text)||isDone(text)||isQuietOffer(text)||isList(text)||isRecap(text)||(isMissed(text)&&missedChips(text).length>0);
   // Pip greets the morning brief with a found shell and settles for the evening wrap (head tucked), so the card feels like the time of day.
   const isEvening=text=>/^[^\n]{1,40}’s evening wrap\b/.test(String(text||''));
   function chipsFor(text){
@@ -48,6 +54,7 @@ window.TalbyBriefCard=(function(){
     if(!isBrief(t))return chips;
     // After “Tolby, do them”: take it back, or see the proof. Pip nods with a tick.
     if(isQuietOffer(t)){const n=QUIET.exec(t)[1];return [{icon:'moon',label:'Quiet for 2 hours',say:n+', quiet for 2 hours'},{icon:'moon',label:'Quiet until tomorrow',say:n+', quiet until tomorrow'}];}
+    if(isTopic(t)){const n=topicOf(t);return [{icon:'eye',label:'All the latest',say:'What’s the latest on '+n},{icon:'why',label:'What’s waiting?',say:'Tolby, what’s waiting?'},{icon:'hush',label:'Stop following',say:'Stop following '+n,quiet:true}];}
     if(isNext(t))return [{icon:'check',label:'Start 25 min focus',say:'Start a 25 minute focus session'}].concat(/task/.test(t)?[{icon:'eye',label:'What should I do next?',say:'What should I do next?'}]:[]);
     if(isIntro(t))return [{icon:'check',label:'Brief me now',say:'Tolby, brief me now'},{icon:'eye',label:'What did I miss?',say:'What did I miss?'},{icon:'why',label:'What do you know about me?',say:'Tolby, what do you know about me?'},{icon:'hush',label:'Show Tolby’s rules',say:'Show Tolby’s rules'}];
     if(isKnows(t))return [{icon:'hush',label:'Forget my habits',say:'Tolby, forget my habits'},{icon:'why',label:'Show Tolby’s rules',say:'Show Tolby’s rules'},{icon:'eye',label:'Show Tolby’s log',say:'Show Tolby’s log'}];
@@ -86,5 +93,5 @@ window.TalbyBriefCard=(function(){
     const m=/^Saved “([^”]{3,60})”: ([^.\n]{2,200})\.[^\n]*Say “Start [^”]+” any time to open them together/.exec(String(text||''));
     return m?{name:m[1],apps:m[2].split(/,\s*/).map(x=>x.trim()).filter(Boolean).slice(0,6)}:null;
   }
-  return {cardLabel,isNext,isIntro,isKnows,isHeld,isMissed,isRecap,isList,isQuietOffer,isDone,isBrief,isEvening,chipsFor,tryChips,mailChips,workspace};
+  return {cardLabel,isTopic,isTopicStart,topicOf,isNext,isIntro,isKnows,isHeld,isMissed,isRecap,isList,isQuietOffer,isDone,isBrief,isEvening,chipsFor,tryChips,mailChips,workspace};
 })();

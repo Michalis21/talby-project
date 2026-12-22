@@ -16,7 +16,7 @@ test('the answer becomes a card with Pip asleep and chips Talby understands',()=
   assert.equal(c.isHeld(text),true);assert.equal(c.isHeld('Pip hasn’t held anything back today.'),false);
   const chips=c.chipsFor(text);assert.equal(chips.map(x=>x.say).join('|'),'What did I miss?|Tolby, quiet for 2 hours');
   for(const x of chips)assert.notEqual(parseIntent(x.say).type,'ai',x.say);
-  const main=fs.readFileSync(path.join(__dirname,'../src/main.cjs'),'utf8');assert.match(main,/intent\.topic==='tolby-held'/);assert.match(main,/heldBack\.items\.set\(f\.id/);
+  const main=fs.readFileSync(path.join(__dirname,'../src/main.cjs'),'utf8');assert.match(main,/intent\.topic==='tolby-held'/);assert.match(main,/noteHeld\(f\.id,f\.text,verdict\.reason\)/);
 });
 test('when a focus session runs out Tolby says once what it held back (code shape)',()=>{
   const src=require('node:fs').readFileSync(require('node:path').join(__dirname,'../src/main.cjs'),'utf8');

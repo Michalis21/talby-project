@@ -31,5 +31,18 @@ out.allowMs=+time(()=>policy.allow({id:'event:download:x',now:t,stats:st}),2000)
 let log=[];for(let i=0;i<60;i++)log=shore.add(log,{kind:'ran',text:'line '+i,why:'because '+i},t+i);
 out.logLines=log.length;
 out.logRenderMs=+time(()=>shore.render(log,{now:t}),500).toFixed(4);
+// 5. Waiting for the outside world, with SIMULATED answer times (calendar 300 ms, email 800 ms, weather 500 ms): the same three sources one after
+// the other (how Tolby worked before 22 Dec), together, when warmed while you speak for 1 s, and when one of them hangs.
+const {ReadySources}=require('../src/core/ready-sources.cjs'),wait=ms=>new Promise(r=>setTimeout(r,ms)),NEED=['calendar','mail','weather'];
+const defs=(mail=800)=>Object.fromEntries([['calendar',300],['mail',mail],['weather',500]].map(([k,ms])=>[k,{fresh:9e9,stale:9e9,limit:6000,load:async()=>{await wait(ms);return k;}}]));
+const clocked=async fn=>{const t0=performance.now();await fn();return Math.round(performance.now()-t0);};
+async function outside(){
+  out.briefBeforeSimMs=await clocked(async()=>{for(const d of Object.values(defs()))await d.load();});
+  out.briefTogetherSimMs=await clocked(()=>new ReadySources(defs()).read(NEED,{wait:2000}));
+  const warm=new ReadySources(defs());warm.warm(NEED);await wait(1000);out.briefWarmedSimMs=await clocked(()=>warm.read(NEED,{wait:2000}));
+  out.nextWithHungCalendarMs=await clocked(()=>new ReadySources({calendar:{fresh:1,stale:1,limit:6000,load:()=>wait(3000)}}).read(['calendar'],{wait:1000}));
+}
+outside().then(()=>{
 if(process.argv.includes('--json'))console.log(JSON.stringify(out,null,1));
 else for(const[k,v]of Object.entries(out))console.log(k.padEnd(22),v);
+process.exit(0);});
