@@ -1,5 +1,5 @@
 'use strict';
-// "Go to the end of the line", "select the last three words", "go down two lines", "delete to the end of the line" (CAT-A375).
+// "Go to the end of the line", "select the last three words", "go down two lines", "delete to the end of the line" (CAT-A605).
 // Plain keyboard moves that every Windows text box understands, so they are instant and need no picture. The text cursor moves, never the mouse.
 const N={a:1,an:1,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,'a couple of':2,'a few':3};
 const COUNT='(?:(\\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|a couple of|a few) )?';

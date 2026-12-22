@@ -7,7 +7,7 @@ function bridgeWith(data,sent){
     child.stdin=new Writable({write(chunk,_,done){sent.push(JSON.parse(chunk));done();},final(done){done();setImmediate(()=>{child.stdout.emit('data',Buffer.from(JSON.stringify({ok:true,data:{window,...data}})));child.emit('close',0);});}});return child;};
   return new DesktopBridge({resources:'/x',scope:()=>'local',spawnProcess,serve:false});
 }
-test('words are looked up in the app’s own text, and every other answer falls back safely (CAT-A376)',async()=>{
+test('words are looked up in the app’s own text, and every other answer falls back safely (CAT-A606)',async()=>{
   const ask=async(data,options={query:' pricing ',way:'up'})=>{const sent=[],bridge=bridgeWith(data,sent),r=await bridge.seekText(options,{talbyPid:9});await bridge.dispose?.();delete r.window;return [r,sent[0]];};
   const [found,packet]=await ask({state:'found',moved:true,name:'Pricing',bounds:area});
   assert.deepEqual(found,{state:'found',moved:true,name:'Pricing',bounds:area});assert.deepEqual(packet,{action:'seek-text',query:'pricing',up:true,talbyPid:9});

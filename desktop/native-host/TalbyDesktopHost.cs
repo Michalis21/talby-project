@@ -647,6 +647,32 @@ internal static class TalbyDesktopHost {
 
     // "Click Archive" found by reading the window's pixels (UI Automation had no such name). Clicks only
     // if the same window is still in front, nothing covers the spot, and it is not a password field.
+    // The paragraph at a spot, as the app itself has it, and the place in it: exact where a picture could mistake one letter for another.
+    // Nothing is selected or moved. An app that shares only the name of what is there gives that, with no place in it.
+    static object TextAt(Point at,IntPtr window,object described){
+        try{
+            var spot=new System.Windows.Point(at.X,at.Y);var walker=TreeWalker.ControlViewWalker;var e=AutomationElement.FromPoint(spot);string name="";object pattern;
+            for(int i=0;i<12&&e!=null;i++){
+                var c=e.Current;if(c.IsPassword)throw new Failure("password","Talby doesn't read password fields.");
+                if(i==0&&(c.ControlType==ControlType.Text||c.ControlType==ControlType.Hyperlink||c.ControlType==ControlType.ListItem||c.ControlType==ControlType.DataItem))name=c.Name??"";
+                if(e.TryGetCurrentPattern(TextPattern.Pattern,out pattern)){
+                    var place=((TextPattern)pattern).RangeFromPoint(spot);var word=place.Clone();word.ExpandToEnclosingUnit(TextUnit.Word);
+                    var block=place.Clone();block.ExpandToEnclosingUnit(TextUnit.Paragraph);string text=block.GetText(4000);
+                    var before=block.Clone();before.MoveEndpointByRange(TextPatternRangeEndpoint.End,place,TextPatternRangeEndpoint.Start);
+                    // Beside the words, not on them: the nearest text is not what the mouse points at.
+                    foreach(var r in word.GetBoundingRectangles()){
+                        var near=r;near.Inflate(r.Height*.6,r.Height*.4);
+                        if(!r.IsEmpty&&near.Contains(spot)&&text.Trim().Length>0&&text.Length<4000)
+                            return new {window=described,clicked=false,text=text,at=Math.Min(text.Length,before.GetText(4000).Length),box=new {x=(int)r.X,y=(int)r.Y,width=Math.Max(1,(int)r.Width),height=Math.Max(1,(int)r.Height)}};
+                    }
+                    break;
+                }
+                if(c.NativeWindowHandle!=0&&new IntPtr(c.NativeWindowHandle)==window)break;e=walker.GetParent(e);
+            }
+            if(name.Trim().Length>0&&name.Length<4000)return new {window=described,clicked=false,text=name,at=-1};
+        }catch(Failure){throw;}catch{}
+        return new {window=described,clicked=false};
+    }
     static object ClickPoint(Dictionary<string,object> request){
         object rx,ry;if(!request.TryGetValue("x",out rx)||!request.TryGetValue("y",out ry)||!(rx is int)||!(ry is int))throw new Failure("request","Invalid point.");
         var at=new Point{X=(int)rx,Y=(int)ry};string handle=Str(request,"handle",20);
@@ -658,6 +684,7 @@ internal static class TalbyDesktopHost {
         try{var e=AutomationElement.FromPoint(new System.Windows.Point(at.X,at.Y));if(e!=null&&e.Current.IsPassword)throw new Failure("password","Talby doesn't click in password fields.");}catch(Failure){throw;}catch{}
         // "look" says what stands at the spot and presses nothing: the button around the words, when there is one.
         object rawLook;if(request.TryGetValue("look",out rawLook)&&rawLook is bool&&(bool)rawLook){
+            object rawText;if(request.TryGetValue("text",out rawText)&&rawText is bool&&(bool)rawText)return TextAt(at,window,described);
             string name="",kind="";
             try{var walker=TreeWalker.ControlViewWalker;var e=AutomationElement.FromPoint(new System.Windows.Point(at.X,at.Y));
                 for(int i=0;i<4&&e!=null;i++){var c=e.Current;string k=c.ControlType.ProgrammaticName.Replace("ControlType.","");bool pressable=k=="Button"||k=="SplitButton"||k=="Hyperlink"||k=="MenuItem";

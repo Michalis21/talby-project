@@ -74,7 +74,7 @@ test('small ways to scroll and find',()=>{
   assert.equal(one('go back to the top').combo,'ctrl+home');assert.equal(one('reject cookies').name,'reject all');
   assert.deepEqual(one('find the word budget on this page').steps.map(s=>s.combo||s.text),['ctrl+f','budget','enter']);
 });
-test('every one on the screen, beside a word, and capitals (CAT-A374)',async()=>{
+test('every one on the screen, beside a word, and capitals (CAT-A604)',async()=>{
   const r=t=>{const {type,name,...x}=interpretRequest(t);return type==='click'?[x.edit,x.unit||name,x.put,x.side,x.every].filter(v=>v!==undefined).join('|'):type;};
   assert.equal(r('Change every budget to forecast.'),'replace|budget|forecast|true');
   assert.equal(r('change budget to forecast everywhere'),'replace|budget|forecast|true');
@@ -94,7 +94,7 @@ test('every one on the screen, beside a word, and capitals (CAT-A374)',async()=>
   assert.match((await run([ok,{...ok,selected:'rod'}])).out.message,/once .*except 1/);
   const none=await run([{...ok,editable:false}]);assert.deepEqual(none.typed,[]);assert.match(none.out.message,/nothing was changed/);
 });
-test('named words are taken from the app’s own text when it shares it, and from the picture when it doesn’t (CAT-A377)',async()=>{
+test('named words are taken from the app’s own text when it shares it, and from the picture when it doesn’t (CAT-A607)',async()=>{
   const run=async(answers,intent={name:'red',how:'select',edit:'replace',put:'blue'})=>{const typed=[],asked=[];let looked=0;const d=deps('red',{type:async t=>typed.push(t)}),read=d.read;d.read=async w=>{looked++;return read(w);};
     d.bridge.selectBetween=async()=>({selected:'red',editable:true,before:' ',after:' '});d.bridge.selectText=async q=>{asked.push(q.nth);return answers.shift();};let out;try{out=await selectWords(intent,d);}catch(e){out=e;}return {typed,asked,looked,said:out.message};};
   const hit={state:'selected',count:1,selected:'red',editable:true,before:' ',after:'.'};

@@ -136,6 +136,13 @@ class DesktopBridge extends EventEmitter {
     const data=await this.#call({action:'click-point',x,y,handle,look:true,...(talbyPid?{talbyPid}:{})},{signal});
     return {name:typeof data?.name==='string'?data.name.slice(0,80):'',kind:text(data?.kind,40)?data.kind:''};
   }
+  // The app's own text at that spot (CAT-A608): the paragraph, where in it the mouse is (-1: not known) and the box of the word there. null when it shares none.
+  async textAt({x,y,handle},{talbyPid,signal}={}){
+    if(![x,y].every(Number.isSafeInteger)||typeof handle!=='string'||!/^[0-9A-F]{1,16}$/i.test(handle))throw Object.assign(new Error('Invalid point.'),{notStarted:true});
+    const data=await this.#call({action:'click-point',x,y,handle,look:true,text:true,...(talbyPid?{talbyPid}:{})},{signal});
+    if(typeof data?.text!=='string'||!data.text.trim()||data.text.length>4000)return null;
+    return {text:data.text,at:Number.isSafeInteger(data.at)&&data.at>=0&&data.at<=data.text.length?data.at:-1,box:data.box?bounds(data.box):null};
+  }
   // "Show numbers": clickable controls of the app in front with their screen rectangles (physical pixels).
   // Why the window a target lives in no longer matches the one in front: null, or {reason,detail} (CAT-A312).
   async foregroundReason(target,{signal}={}){

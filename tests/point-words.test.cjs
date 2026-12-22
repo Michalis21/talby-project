@@ -2,7 +2,7 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const {interpretRequest}=require('../src/core/request-routing.cjs'),{wordsAt,requestFor}=require('../src/core/point-words.cjs');
 const route=t=>interpretRequest(t,{messages:[]});
-test('“this word” and its bigger brothers are what the mouse points at (CAT-A370)',()=>{
+test('“this word” and its bigger brothers are what the mouse points at (CAT-A600)',()=>{
   assert.deepEqual(route('define this word'),{type:'help',topic:'point-words',op:'define',unit:'word'});
   assert.deepEqual(route('What does this word mean?'),{type:'help',topic:'point-words',op:'define',unit:'word'});
   assert.deepEqual(route('translate this paragraph to Greek'),{type:'help',topic:'point-words',op:'translate',unit:'paragraph',to:'Greek'});

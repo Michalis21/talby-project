@@ -63,7 +63,7 @@ function parseScreenControl(text){
   if(/^(?:go to |open )?(?:the )?next match$/.test(s))return {type:'keys',combo:'f3',repeat:1};
   if(HIDE.test(s))return {type:'numbers',op:'hide'};
   {const move=require('./caret-move.cjs').parseCaretMove(s);if(move)return move;}
-  {const words=require('./point-words.cjs').parsePointWords(s)||require('./select-words.cjs').parseSelectWords(s);if(words)return words;}
+  {const words=require('./point-words.cjs').parsePointWords(s)||require('./point-things.cjs').parsePointThings(s)||require('./select-words.cjs').parseSelectWords(s);if(words)return words;}
   {const tick=parseTick(s)||require('./pointer-click.cjs').parsePointerClick(s);if(tick)return tick;}
   if(/^(?:save|export|download) (?:(?:it|this|that|this page|the page) )?(?:as|to) (?:an? )?pdf$/.test(s))return {type:'browser-capture',mode:'pdf'};
   if((m=s.match(/^(?:click|tap|press)(?: on)? (number )?([a-z0-9 -]{1,14})$/))){
