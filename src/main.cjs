@@ -3981,8 +3981,10 @@ app.whenReady().then(async()=>{
                 assert('“Two”, said while the numbers are on the screen, clicks number 2 (CAT-A325) · '+count+' numbers · '+meant+' · '+done.slice(0,90)+' · '+names,count>1&&meant==='click 2'&&/^Clicked 2/.test(done)&&!numberOverlay&&after!=='click 2');}
               // Tick (CAT-A326): Notepad's own Find window has a “Match case” box. Ticking it twice must leave it ticked.
               {await say('Press escape');await say('Press escape');await say('Type tick test');await say('Press ctrl+f');await new Promise(r=>setTimeout(r,900));
-                const t0=Date.now(),on=await say('Tick match case'),ms=Date.now()-t0,again=await say('Tick match case'),off=await say('Untick match case'),typed=await say('Type budget in the find what box'),none=await say('Tick no such box'),closed=await say('Click cancel');
-                assert('“Tick match case” ends ticked however often it is said, and “untick” clears it (CAT-A326), and “type budget in the find what box” types there (CAT-A329) · '+ms+' ms · '+[on,again,off,typed,none,closed].map(x=>x.slice(0,70)).join(' | '),/^Clicked “Cancel”/.test(closed)&&/^Ticked “/.test(on)&&/already ticked/.test(again)&&/Typed 6 characters/.test(typed)&&/^Unticked “/.test(off)&&/changed nothing/.test(none));}
+                // What is in front after each step is noted: tonight something else sometimes took the focus after the tick.
+                const inFront=[],step=async text=>{const said=await say(text),w=await desktopBridge.foregroundWindow({}).catch(e=>({app:'?',title:String(e?.code||e.message)}));inFront.push(text+' → '+String(w?.app||'nothing')+' “'+String(w?.title||'').slice(0,30)+'”');return said;};
+                const t0=Date.now(),on=await step('Tick match case'),ms=Date.now()-t0,again=await step('Tick match case'),off=await step('Untick match case'),typed=await step('Type budget in the find what box'),none=await step('Tick no such box'),closed=await step('Click cancel');
+                assert('“Tick match case” ends ticked however often it is said, and “untick” clears it (CAT-A326), and “type budget in the find what box” types there (CAT-A329) · '+ms+' ms · '+[on,again,off,typed,none,closed].map(x=>x.slice(0,70)).join(' | ')+' · in front: '+inFront.join(' | '),/^Clicked “Cancel”/.test(closed)&&/^Ticked “/.test(on)&&/already ticked/.test(again)&&/Typed 6 characters/.test(typed)&&/^Unticked “/.test(off)&&/changed nothing/.test(none));}
               // Right click here (CAT-A327): the mouse rests on Notepad's page; the menu that opens there is read back.
               {const w=await desktopBridge.foregroundWindow({}),x=Math.round(w.bounds.x+w.bounds.width/2),y=Math.round(w.bounds.y+w.bounds.height/2);
                 require('node:child_process').execFileSync('powershell.exe',['-NoProfile','-Command',`Add-Type -AssemblyName System.Windows.Forms;[System.Windows.Forms.Cursor]::Position=New-Object System.Drawing.Point(${x},${y})`],{windowsHide:true,timeout:20000});
@@ -5083,7 +5085,9 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
           'Set a timer for 9 minutes','Add 5 minutes to my timer','Show my timers','Cancel my timer','Start a stopwatch','Stop the stopwatch',
           'Show my notes','Show my snippets','What’s playing right now?','Set the volume to 30','Undo that','What did you change?',
           'Add finish the roll call to my tasks','Add Kubernetes to my dictionary','What’s on my calendar today?','Give me my daily briefing',
-          'Find my saved design references','Repeat that','Open the Recycle Bin','How much did you do without AI?'],lines=[],broken=[];
+          'Find my saved design references','Repeat that','Open the Recycle Bin','Set a timer for 3 minutes','Pause my timer','Resume my timer','Cancel my timer',
+          'Start a focus session','Cancel my timer','What time is it','What’s 18 percent of 240','How much battery do I have','How much disk space is left','Is my PC slow',
+          'Put buy milk in my notes','Show my clipboard history','Show my downloads folder','Mute','How much did you do without AI?'],lines=[],broken=[];
         for(const ask of roll){const t0=Date.now(),said=await say(ask),ms=Date.now()-t0;lines.push(ask+' → '+ms+' ms '+said.replace(/\s+/g,' ').slice(0,70));
           if(!said.trim()||!/^No speakers or headphones/.test(said)&&(/couldn’t|could not|failed|went wrong|didn’t work|not a function|is not defined|cannot read|undefined/i.test(said)||/\[[a-z_]+\]$/i.test(said)))broken.push(ask+' → '+said.slice(0,160));}
         if(!/^This month Talby did [\d,]+ things? itself, with no AI and no tokens/.test(currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||''))broken.push('the free count did not add up');
