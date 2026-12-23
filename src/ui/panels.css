@@ -94,3 +94,13 @@ html:root body.nocturne-app .action-moment .moment-actions button { border-radiu
   html:root body.nocturne-app #modal .dialog-header { padding-block: 0 !important; min-height: 0 !important; }
   html:root body.nocturne-app #modal #modal-title { font-size: 20px !important; }
 }
+
+/* Say it once: a status that only repeats the last answer is for screen readers. */
+#status-line[data-repeat] > :is(#tide-signal,#status-text) { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+/* Talby finishes your sentence (CAT-A441). */
+.composer { position:relative; }
+.composer-ghost { position:absolute; display:flex; align-items:center; gap:0; box-sizing:border-box; overflow:hidden; white-space:pre; pointer-events:none; font:inherit; font-size:inherit; }
+.composer-ghost[hidden] { display:none; }
+.composer-ghost .ghost-typed { visibility:hidden; }
+.composer-ghost .ghost-rest { opacity:.45; }
+.composer-ghost kbd { margin-inline-start:8px; font:600 10px/1.6 inherit; opacity:.55; border:1px solid currentColor; border-radius:5px; padding:0 5px; }

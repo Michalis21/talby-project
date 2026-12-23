@@ -326,7 +326,7 @@ async function check(name,fn){if(only&&!name.includes(only))return;const started
   // 3. Every screen fits a narrow window.
   for(const [id] of SCREENS)await check(`${id}: fits 390 px without sideways scrolling`,async()=>{
     const p=await open(SITUATIONS.data,{width:390,height:844});
-    const opener=id==='settings-button'?'mobile-settings':id;
+    const opener=id;
     if(!(await p.isVisible('#'+opener))){await p.context().close();return;} // not offered on a phone-width window
     await openScreen(p,opener);
     const overflow=await p.$eval('#modal',d=>d.scrollWidth-d.clientWidth);assert.ok(overflow<=0,`overflows by ${overflow}px`);

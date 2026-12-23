@@ -53,7 +53,7 @@ async function check(name,fn){if(seen++%parts!==part-1)return;try{await fn();res
   for(const [width,height] of [[1280,800],[390,844]])await check(`intelligence modes switch by keyboard and persist (${width}px)`,async()=>{
     const p=await page(width,height);await seedConversation(p);
     // Calm layout: the account screen is reached from Settings at every width (the side panel is gone).
-    const opener=width<500?'mobile-settings':'settings-button';
+    const opener='settings-button';
     await p.focus('#'+opener);await p.keyboard.press('Enter');
     await p.waitForSelector('#settings-account');await p.click('#settings-account');
     await p.waitForSelector('#route-modes');
@@ -83,7 +83,7 @@ async function check(name,fn){if(seen++%parts!==part-1)return;try{await fn();res
       Object.defineProperty(window,'talby',{configurable:true,get:()=>bridge,set:value=>{const snapshot=value.snapshot,subscribe=value.subscribe;value.snapshot=async()=>({...(await snapshot()),account});value.subscribe=fn=>subscribe(next=>fn({...next,account}));bridge=value;}});});
     await seedConversation(p);
     await p.evaluate(()=>{window.__accountCalls=[];const original=window.talby.account;window.talby.account=async action=>{window.__accountCalls.push(action);if(action==='export')return {saved:true};if(action==='delete')return {deleted:true};return original?.(action);};});
-    const opener=width<500?'mobile-settings':'settings-button';await p.click('#'+opener);
+    const opener='settings-button';await p.click('#'+opener);
     await p.waitForSelector('#settings-account');await p.click('#settings-account');
     await p.waitForSelector('.account-rights');
     assert.equal(await p.$eval('.account-rights',d=>d.open),false,'rights stay folded by default');

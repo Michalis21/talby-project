@@ -353,6 +353,9 @@ function renderStatus(next){
   if(status.length>140)status=next.state==='success'?'Done. See the conversation for the result.':status.slice(0,139).trimEnd()+'…';
   setText($('status-text'),status);
   const host=$('status-line');
+  // The answer is already in the conversation: say it once on screen, and keep it for screen readers.
+  const said=[...(next.messages||[])].reverse().find(m=>m.role==='assistant');
+  host.toggleAttribute('data-repeat',!waitReason&&!next.voice?.notice&&!capture[next.voice?.phase]&&Boolean(next.message)&&(said?.content??said?.text)===next.message);
   const focus=next.desktop?.focusRequest,queued=next.voice?.queue?.length||0;
   const actions=[
     ['desktop-focus-request','Bring window forward',focus,()=>act(()=>window.talby.desktop({action:'focus-request',id:state.desktop.focusRequest.id}))],
@@ -1531,7 +1534,12 @@ commandInput.addEventListener('input',updateComposer);
 thread.addEventListener('scroll',updateLatest,{passive:true});
 jumpLatest.onclick=()=>{thread.scrollTop=thread.scrollHeight;updateLatest();thread.focus({preventScroll:true});};
 $('intro-prompt').onclick=explore;for(const say of document.querySelectorAll('.welcome-say'))say.onclick=()=>stageCommand(say.dataset.say);$('new-chat').onclick=event=>navigateChat(null,event.currentTarget);$('search').onclick=()=>history(true);$('history').onclick=()=>history(false);$('apps').onclick=quickActions;$('explore').onclick=explore;$('timer-tool').onclick=timers;$('report-tool').onclick=()=>send('Create a PDF report');
-for(const id of ['settings-button','mobile-settings','mic-status'])$(id).onclick=settingsModal;
+// Your own requests first, then what Talby learned from you, then the examples.
+window.TalbyGhost?.attach(commandInput,()=>[
+  ...(state?.messages||[]).filter(m=>m.role==='user').map(m=>m.content??m.text).reverse(),
+  ...(state?.learned||[]).map(row=>row.example),...(state?.moments?.says||[]).map(item=>item.say),
+  ...(state?.capabilities||[]).map(row=>row.example),...SCREEN_SKILLS.map(row=>row.example)]);
+for(const id of ['settings-button','mic-status'])$(id).onclick=settingsModal;
 $('provider-button').onclick=account;if($('intelligence-chip'))$('intelligence-chip').onclick=openIntelligence;$('memory-button').onclick=()=>window.TalbyPersonal.open();$('extensions-button').onclick=()=>window.TalbyExtensions.open();
 const fileButtons=[$('attach'),$('file-tool')];
 async function attachFile(){
