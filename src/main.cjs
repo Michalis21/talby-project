@@ -717,7 +717,10 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   {const remembered=rememberPlayer({text,intent,answeredPlayer:continuing&&pending?.kind==='player',preferred:db.settings.preferredPlayer,messages:currentChat()?.messages||[]});
     if(remembered.preferred!==db.settings.preferredPlayer){db.settings.preferredPlayer=remembered.preferred;save();}
     intent=remembered.intent;playerNote=remembered.note;}
-  if(!continuing&&pending&&pending.kind!=='player'&&!intent.fromClipboard&&!intent.fromScreen&&!intent.fromDocument&&!intent.fromTasks&&!intent.fromDeliverable&&(intent.type==='ai'||pending.kind==='note')&&!/^(?:what|who|why|how|explain|tell me|τι |ποιος|γιατι|πως |εξηγησε)/i.test(text.normalize('NFD').replace(/[\u0300-\u036f]/g,''))){
+  // A short spoken command that only sounds like one is asked about, never run; “yes” runs it (CAT-A454).
+  if(source==='voice'&&!write&&!pending&&!later&&intent.type==='ai'&&!intent.fromClipboard&&!intent.fromScreen&&!intent.fromDocument&&!intent.fromTasks&&!intent.fromDeliverable){const meant=require('./core/did-you-mean.cjs'),guess=meant.didYouMean(text,{apps:(startIndex.entries||[]).map(entry=>entry.name)});if(guess)intent=meant.question(guess.command,text);}
+  if(!continuing&&pending?.kind==='meant'){const answer=require('./core/did-you-mean.cjs').answerTo(text);if(answer){continuing=true;intent=answer==='yes'?interpretRequest(pending.slots.command,{messages:[]}):{type:'cancel'};if(answer==='yes')learnYes(pending.slots);}}
+  if(!continuing&&pending&&pending.kind!=='player'&&pending.kind!=='meant'&&!intent.fromClipboard&&!intent.fromScreen&&!intent.fromDocument&&!intent.fromTasks&&!intent.fromDeliverable&&(intent.type==='ai'||pending.kind==='note')&&!/^(?:what|who|why|how|explain|tell me|τι |ποιος|γιατι|πως |εξηγησε)/i.test(text.normalize('NFD').replace(/[\u0300-\u036f]/g,''))){
     continuing=true;
     if(pending.kind==='desktop-split'){const resolution=resolveSplit(pending,text,desktopBridge?.snapshot().windows||[]);intent=resolution.intent||{type:'clarify',message:resolution.question,clarification:{kind:'desktop-split',slots:resolution.slots,needsWindowAccess:resolution.needsWindowAccess}};}
     else if(pending.kind==='desktop-position'){
@@ -2765,6 +2768,11 @@ function learnVoice(text,result){
   lostVoice=['ai','blocked','clarify'].includes(type)||result?.kind==='clarify'?{text,at:Date.now(),failed:result?.kind==='clarify'}:null;
   if(!pair||lostVoice)return;
   try{persistField('settings',{...db.settings,myVoice:myVoice.remember(db.settings.myVoice,pair)});voiceNotice=`Got it. Next time “${pair.heard.slice(0,40)}” works too.`;broadcast();}catch{/* learning is a bonus: the request itself is done */}
+}
+// A yes to “Did you mean …?” teaches Talby this person's way of saying it (never in private mode).
+function learnYes({heard,command}={}){
+  const pair=privateActive()?null:myVoice.learnConfirmed(heard,command,{interpret:interpretRequest});if(!pair)return;
+  try{persistField('settings',{...db.settings,myVoice:myVoice.remember(db.settings.myVoice,pair)});voiceNotice=`Got it. Next time “${pair.heard.slice(0,40)}” works right away.`;broadcast();}catch{/* learning is a bonus: the request itself is done */}
 }
 function dictionaryHints(){return (db.settings.dictationDictionary||[]).map(entry=>entry.write);}
 function dictationStatus(message,state='idle'){if(!runtime.controller)runtime.set(state,message);showPill();broadcast();}

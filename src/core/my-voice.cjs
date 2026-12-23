@@ -29,6 +29,12 @@ function learnRepeat(last,next,{interpret,now=Date.now()}={}){
   if(!safe(read(meant,interpret))||alike(heard,meant)<LIKE)return null;
   return {heard,meant:meant.replace(/[.!]+$/,''),at:now};
 }
+// “Did you mean …?” answered with yes is the same lesson, taught in one word (CAT-A455).
+function learnConfirmed(heard,meant,{interpret,now=Date.now()}={}){
+  const said=plain(heard);
+  if(!said||said.length>120||typeof meant!=='string'||said===plain(meant)||!safe(read(meant,interpret)))return null;
+  return {heard:said,meant:meant.replace(/[.!]+$/,''),at:now};
+}
 const remember=(list,entry)=>cleanMyVoice([entry,...cleanMyVoice(list).filter(e=>e.heard!==entry.heard)]);
 // What this person means by these words, or null. The parser has the last word: only a harmless action comes back.
 function myWay(text,list,interpret){
@@ -40,4 +46,4 @@ function myVoiceMessage(list){
   if(!words.length)return 'Nothing special yet. When I get you wrong, just say it again: I remember how you said it, so it works the first time from then on.';
   return `I’ve learned ${words.length===1?'one thing':words.length+' things'} about how you say things:\n`+words.slice(0,20).map((e,i)=>`${i+1}. “${e.heard}” means “${e.meant}”`).join('\n')+(words.length>20?`\nand ${words.length-20} more.`:'')+'\nThis stays on this PC. Say “Forget how I say things” to start over.';
 }
-module.exports={learnRepeat,remember,myWay,cleanMyVoice,myVoiceMessage,LIMIT};
+module.exports={learnRepeat,learnConfirmed,remember,myWay,cleanMyVoice,myVoiceMessage,LIMIT};
