@@ -32,7 +32,6 @@ body:has(.journey) .header.is-scrolled{background:#f6faf1ed}
 .showcase .demo-intro{font-size:clamp(34px,4.2vw,62px);letter-spacing:-.035em;margin:0 auto}
 .showcase .stage-wrap{margin-top:36px;text-align:left}.showcase .facts{text-align:left}
 .showcase .cta-note{margin-top:26px}
-#compare{background:#e2eee7;padding:clamp(56px,8vw,108px) 0}
 .pairing{display:grid;grid-template-columns:4fr 6fr;gap:6%;align-items:center}
 .pairing h2{line-height:1.04;letter-spacing:-.036em;font-size:clamp(40px,4.5vw,68px);margin:15px 0 24px}
 .pairing .spoken{font-size:clamp(19px,1.65vw,24px);line-height:1.42;max-width:31ch;margin-bottom:14px}
