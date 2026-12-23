@@ -1013,7 +1013,7 @@ async function renderUsage(){
   });
 }
 // On-device engine: the built-in model or an Ollama model already running on this PC.
-// Connect free AI: the person's own free OpenRouter account, kept on this PC.
+// Optional extra: the person's own free OpenRouter account. Talby is complete without it, so it stays folded (CAT-A465).
 function freePanel(){
   const f=state.intelligence?.freeCloud||{state:'disconnected'};
   const time=f.resetsAt?TalbyClock.text(f.resetsAt):'';
@@ -1021,8 +1021,8 @@ function freePanel(){
   let body,actions;
   if(f.state==='connecting'){body='Finish connecting in your browser. Talby is waiting…';actions='<button type="button" class="secondary-button" id="free-cancel">Cancel</button>';}
   else if(f.state==='disconnected'||f.state==='reconnect'){
-    body=(f.state==='reconnect'&&f.message?escapeHTML(f.message)+' ':'')+'Get stronger answers to hard questions at no cost. Connect your own free OpenRouter account in one click.';
-    actions='<button type="button" class="primary-button" id="free-connect" data-needs-internet>Connect free AI</button>';
+    body=(f.state==='reconnect'&&f.message?escapeHTML(f.message)+' ':'')+'Talby works without this. If you already use OpenRouter, you can add your own free account for hard general questions.';
+    actions='<button type="button" class="secondary-button" id="free-connect" data-needs-internet>Add OpenRouter</button>';
   }else{
     const left=Number.isFinite(f.remaining)&&Number.isFinite(f.limit)&&f.limit>0?Math.max(0,Math.min(100,Math.round(100*f.remaining/f.limit))):null;
     body=f.state==='used-up'?`Today’s free allowance is used up${time?', it renews around '+escapeHTML(time):''}. Talby answers on this PC until then.`
@@ -1031,7 +1031,7 @@ function freePanel(){
     body+=left===null?'':`<span class="free-meter" aria-hidden="true"><i data-w="${left}"></i></span>`;
     actions='<button type="button" class="secondary-button" id="free-disconnect">Disconnect</button>';
   }
-  return `<section class="engine-panel free-panel" id="free-panel" aria-labelledby="free-title"><h3 id="free-title">Free cloud AI</h3><p class="dialog-copy free-status" aria-live="polite">${body}</p><p class="dialog-copy">${privacy}</p>${actions}<p id="free-error" class="inline-error" role="alert"></p></section>`;
+  return `<details class="engine-panel free-panel intelligence-more" id="free-panel"${f.state==='disconnected'?'':' open'}><summary id="free-title">Add another AI (optional)</summary><p class="dialog-copy free-status" aria-live="polite">${body}</p><p class="dialog-copy">${privacy}</p>${actions}<p id="free-error" class="inline-error" role="alert"></p></details>`;
 }
 function bindFree(){
   const box=$('free-panel');if(!box||typeof window.talby.freeAI!=='function')return;

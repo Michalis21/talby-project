@@ -473,7 +473,7 @@ function answerRoute(text,account,{mode='auto',localReady=true,localWarm=false,m
   const cloud=remote&&(routeMode==='quality'||hard||!localReady||routeMode==='fast'&&!localWarm);
   if(cloud)return {...requirement,route:'answer',model:'cloud',mode:routeMode,reason:routeMode==='quality'?'quality-mode':hard?'task-needs-cloud':routeMode==='fast'?'fast-mode':'on-device-unavailable'};
   if(hard&&!localReady)return {...requirement,route:'blocked',mode:routeMode,reason:'reasoning-unavailable',
-    message:'This one needs a stronger AI. Connect free AI or install on-device AI, or ask a shorter, specific question.'};
+    message:'This one needs more thought. Turn on on-device AI, or ask a shorter, specific question.'};
   // Not installed: the on-device answer path explains the one-time download.
   return local('on-device-text')||{...requirement,route:'answer',model:'local-text',mode:routeMode,reason:'on-device-text'};
 }

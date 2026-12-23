@@ -74,7 +74,7 @@ async function runDefine(action,{fetch:fetchFn,signal,ask}={}){
   let answer=null;
   if(typeof ask==='function'){try{answer=await ask(`In two or three short sentences, define “${a.word}” in plain English and give one example sentence. If it is not a real word or phrase, say so.`,{signal});}catch(error){if(signal?.aborted)throw error;}}
   if(answer&&String(answer).trim())return {message:`${String(answer).trim()}\n\n(${why}, so your AI answered.)`,kind:'define',evidence:{state:'unchanged',method:'wiktionary'}};
-  return {message:`${why}. Check the spelling${offline?' or the internet connection':''}, or turn on on-device AI or connect free AI to get an explanation.`,kind:'define',evidence:{state:'unchanged',method:'wiktionary'}};
+  return {message:`${why}. Check the spelling${offline?' or the internet connection':''}, or turn on on-device AI to get an explanation.`,kind:'define',evidence:{state:'unchanged',method:'wiktionary'}};
 }
 
 module.exports={parseDefineCommand,validateDefineStep,runDefine,lookUp,format,plain};

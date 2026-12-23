@@ -26,11 +26,11 @@ const ONLINE = new Set(['weather', 'research', 'define', 'search', 'website', 'a
 const AI = new Set(['ai', 'writing']);
 function verdict(intent) {
   const type = intent?.type;
-  if (!type) return { kind: 'ai', title: 'A question for AI', note: 'Answered by the optional AI on your PC, or a free cloud AI you connect.' };
+  if (!type) return { kind: 'ai', title: 'A question for AI', note: 'Answered by Talby’s optional on-device AI, on your PC.' };
   if (type === 'blocked') return { kind: 'ask', title: 'Talby can’t do this yet', note: 'It says so instead of guessing.' };
   if (type === 'power' && (intent.op === 'shutdown' || intent.op === 'restart') && !intent.delay) return { kind: 'pc', title: 'Runs on your PC, no AI', note: 'It waits a few seconds first, so you can say “Stop”.' };
   if (type === 'recycle-bin') return { kind: 'pc', title: 'Runs on your PC, no AI', note: 'Opens the Recycle Bin. Talby never deletes files for you.' };
-  if (AI.has(type)) return { kind: 'ai', title: 'A question for AI', note: 'Answered by the optional AI on your PC, or a free cloud AI you connect.' };
+  if (AI.has(type)) return { kind: 'ai', title: 'A question for AI', note: 'Answered by Talby’s optional on-device AI, on your PC.' };
   if (ONLINE.has(type)) return { kind: 'net', title: 'Talby does this, with the internet', note: 'No AI needed to understand it.' };
   if (type === 'clarify') return { kind: 'ask', title: 'Talby asks you first', note: intent.clarification?.question || intent.question || intent.message || 'It needs one more detail or your permission.' };
   if (type === 'plan' && intent.steps?.some((step) => ONLINE.has(step.type) || AI.has(step.type))) return { kind: 'net', title: 'Several steps, some need the internet', note: 'The steps on your PC use no AI.' };
