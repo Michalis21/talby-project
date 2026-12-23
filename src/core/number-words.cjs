@@ -5,6 +5,10 @@ const ONES={zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:
 const TENS={twenty:20,thirty:30,forty:40,fourty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90};
 const SCALE={hundred:100,thousand:1000,million:1e6};
 const OP=/\b(?:plus|minus|times|multiplied by|divided by|over|percent of|per cent of|to the power of|squared|cubed)\b/i;
+// Other things the PC answers by itself, when said as a whole request: tips, bill splits, conversions and dates.
+const ASKS=/^(?:(?:what(?:'s|’s| is) )?(?:a )?tip\b|split\b.*\b(?:ways?|between|among|people)\b|(?:convert|what(?:'s|’s| is| was)?|how (?:many|much))\b.*\b(?:miles?|kilomet(?:er|re)s?|km|feet|foot|inch(?:es)?|met(?:er|re)s?|kilos?|kilograms?|pounds?|ounces?|celsius|fahrenheit|lit(?:er|re)s?|gallons?|days? (?:until|till|from|ago)|date (?:in|is it in))\b)/i;
+const ORDINAL={first:1,second:2,third:3,fourth:4,fifth:5,sixth:6,seventh:7,eighth:8,ninth:9,tenth:10,eleventh:11,twelfth:12,thirteenth:13,fourteenth:14,fifteenth:15,sixteenth:16,seventeenth:17,eighteenth:18,nineteenth:19,twentieth:20,thirtieth:30};
+const DAY=new RegExp(`\\b(january|february|march|april|may|june|july|august|september|october|november|december)( the)? (?:(twenty|thirty)[- ])?(${Object.keys(ORDINAL).join('|')})\\b`,'gi');
 function parseRun(words){
   let total=0,cur=0,seen=false;
   for(const w of words){
@@ -18,8 +22,11 @@ function parseRun(words){
   return seen?total+cur:null;
 }
 function wordsToDigits(text){
-  const s=String(text||'');
-  if(!OP.test(s)||s.length>160||!/\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fourty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million)\b/i.test(s))return s;
+  let s=String(text||'');
+  const asks=s.length<=160&&ASKS.test(s);
+  if(asks)s=s.replace(DAY,(_,month,the,tens,day)=>`${month} ${(tens?TENS[tens.toLowerCase()]:0)+ORDINAL[day.toLowerCase()]}`);
+  if(asks||OP.test(s))s=s.replace(/\b(?:a|an) (?=(?:hundred|thousand|million)\b)/gi,'one ');
+  if(!(asks||OP.test(s))||s.length>160||!/\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fourty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million)\b/i.test(s))return s;
   const tokens=s.split(/(\s+)/);const out=[];let run=[],runRaw=[];
   const flush=()=>{if(run.length){const n=parseRun(run.map(w=>w.toLowerCase().replace(/-/g,' ')).flatMap(w=>w.split(' ')));out.push(n===null?runRaw.join(''):String(n));run=[];runRaw=[];}};
   for(let i=0;i<tokens.length;i++){
