@@ -1,0 +1,21 @@
+name: Meaning matcher
+# Measures the exact model Talby downloads on the held-out phrasings (CAT-A636).
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['src/core/meaning*', 'audio/meaning*', 'audio/meaning/**', 'tests/fixtures/odd-phrasings.json', 'scripts/measure-meaning.cjs', '.github/workflows/meaning.yml']
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: {node-version: 22}
+      - uses: actions/setup-python@v7
+        with: {python-version: '3.12'}
+      - run: python -m pip install onnxruntime==1.31.0 tokenizers==0.23.3 numpy
+      - run: python audio/install_model.py --model meaning --destination meaning-model
+      - run: node scripts/measure-meaning.cjs python meaning-model/model_quantized.onnx --check

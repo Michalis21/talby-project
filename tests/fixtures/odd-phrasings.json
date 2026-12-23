@@ -1,0 +1,620 @@
+{
+"positives": [
+{
+"say": "i can barely hear this",
+"want": "turn the volume up"
+},
+{
+"say": "could you make it a bit louder",
+"want": "turn the volume up"
+},
+{
+"say": "sound's way too low",
+"want": "turn the volume up"
+},
+{
+"say": "crank it up a notch",
+"want": "turn the volume up"
+},
+{
+"say": "more volume please",
+"want": "turn the volume up"
+},
+{
+"say": "this is so quiet, fix that",
+"want": "turn the volume up"
+},
+{
+"say": "that's way too loud",
+"want": "turn the volume down"
+},
+{
+"say": "could you quieten it a bit",
+"want": "turn the volume down"
+},
+{
+"say": "my ears hurt, lower it",
+"want": "turn the volume down"
+},
+{
+"say": "bring the noise down",
+"want": "turn the volume down"
+},
+{
+"say": "a little less loud please",
+"want": "turn the volume down"
+},
+{
+"say": "tone it down",
+"want": "turn the volume down"
+},
+{
+"say": "shut the sound off",
+"want": "mute"
+},
+{
+"say": "i need silence right now",
+"want": "mute"
+},
+{
+"say": "kill the audio",
+"want": "mute"
+},
+{
+"say": "no sound please",
+"want": "mute"
+},
+{
+"say": "make it stop making noise",
+"want": "mute"
+},
+{
+"say": "give me the sound back",
+"want": "unmute"
+},
+{
+"say": "i can't hear anything because it's muted, fix that",
+"want": "unmute"
+},
+{
+"say": "turn audio back on",
+"want": "unmute"
+},
+{
+"say": "let me hear it again",
+"want": "unmute"
+},
+{
+"say": "hold the song for a sec",
+"want": "pause the music"
+},
+{
+"say": "stop the tune a moment",
+"want": "pause the music"
+},
+{
+"say": "freeze the playback",
+"want": "pause the music"
+},
+{
+"say": "can the music wait",
+"want": "pause the music"
+},
+{
+"say": "hang on, stop what's playing",
+"want": "pause the music"
+},
+{
+"say": "i don't like this track",
+"want": "next song"
+},
+{
+"say": "skip this one",
+"want": "next song"
+},
+{
+"say": "move on to another tune",
+"want": "next song"
+},
+{
+"say": "this song is boring, change it",
+"want": "next song"
+},
+{
+"say": "give me the following one",
+"want": "next song"
+},
+{
+"say": "go back to the one before",
+"want": "previous song"
+},
+{
+"say": "i want to hear the last track again",
+"want": "previous song"
+},
+{
+"say": "that earlier tune, play it again",
+"want": "previous song"
+},
+{
+"say": "capture what i'm seeing",
+"want": "take a screenshot"
+},
+{
+"say": "snap a picture of my screen",
+"want": "take a screenshot"
+},
+{
+"say": "save an image of this display",
+"want": "take a screenshot"
+},
+{
+"say": "grab my screen",
+"want": "take a screenshot"
+},
+{
+"say": "photograph the screen for me",
+"want": "take a screenshot"
+},
+{
+"say": "i'm stepping away, secure my pc",
+"want": "lock the computer"
+},
+{
+"say": "lock it up, i'm leaving",
+"want": "lock the computer"
+},
+{
+"say": "don't let anyone use my laptop while i'm gone",
+"want": "lock the computer"
+},
+{
+"say": "secure the screen",
+"want": "lock the computer"
+},
+{
+"say": "bring up the notepad thing",
+"want": "open notepad"
+},
+{
+"say": "i need somewhere to jot, the notepad",
+"want": "open notepad"
+},
+{
+"say": "can you get notepad going",
+"want": "open notepad"
+},
+{
+"say": "notepad, open it up for me",
+"want": "open notepad"
+},
+{
+"say": "fire up notepad",
+"want": "open notepad"
+},
+{
+"say": "get rid of notepad",
+"want": "close notepad"
+},
+{
+"say": "i'm done with notepad",
+"want": "close notepad"
+},
+{
+"say": "shut that notepad window",
+"want": "close notepad"
+},
+{
+"say": "notepad can go now",
+"want": "close notepad"
+},
+{
+"say": "i need to do some sums, calculator",
+"want": "open calculator"
+},
+{
+"say": "pull up the calculator",
+"want": "open calculator"
+},
+{
+"say": "calculator please, i have maths",
+"want": "open calculator"
+},
+{
+"say": "take me to the computer's options",
+"want": "open settings"
+},
+{
+"say": "where i change pc preferences, open that",
+"want": "open settings"
+},
+{
+"say": "bring up the system settings",
+"want": "open settings"
+},
+{
+"say": "where did the stuff i downloaded go, show me",
+"want": "open downloads"
+},
+{
+"say": "show me my downloaded files",
+"want": "open downloads"
+},
+{
+"say": "take me to the download folder",
+"want": "open downloads"
+},
+{
+"say": "count down ten minutes for me",
+"want": "set a timer for 10 minutes"
+},
+{
+"say": "give me a ten minute heads up",
+"want": "set a timer for 10 minutes"
+},
+{
+"say": "ping me in 10 minutes",
+"want": "set a timer for 10 minutes"
+},
+{
+"say": "i need ten minutes on the clock",
+"want": "set a timer for 10 minutes"
+},
+{
+"say": "10 minute countdown please",
+"want": "set a timer for 10 minutes"
+},
+{
+"say": "do you know the hour",
+"want": "what time is it"
+},
+{
+"say": "got the time",
+"want": "what time is it"
+},
+{
+"say": "how late is it",
+"want": "what time is it"
+},
+{
+"say": "tell me the clock",
+"want": "what time is it"
+},
+{
+"say": "which day are we on",
+"want": "what's the date today"
+},
+{
+"say": "today's date, what is it",
+"want": "what's the date today"
+},
+{
+"say": "what's the calendar say today",
+"want": "what's the date today"
+},
+{
+"say": "how much juice is left",
+"want": "what's the battery level"
+},
+{
+"say": "am i about to run out of power",
+"want": "what's the battery level"
+},
+{
+"say": "how's my battery doing",
+"want": "what's the battery level"
+},
+{
+"say": "should i plug in",
+"want": "what's the battery level"
+},
+{
+"say": "hide everything and show me the background",
+"want": "show the desktop"
+},
+{
+"say": "get all these windows out of the way",
+"want": "show the desktop"
+},
+{
+"say": "clear my view to the desktop",
+"want": "show the desktop"
+},
+{
+"say": "tuck this away for now",
+"want": "minimize this window"
+},
+{
+"say": "shrink this to the bottom bar",
+"want": "minimize this window"
+},
+{
+"say": "put this window out of sight",
+"want": "minimize this window"
+},
+{
+"say": "make this fill the whole screen area",
+"want": "maximize this window"
+},
+{
+"say": "blow this window up to full size",
+"want": "maximize this window"
+},
+{
+"say": "make this window as big as possible",
+"want": "maximize this window"
+},
+{
+"say": "get rid of what's in front of me",
+"want": "close this window"
+},
+{
+"say": "shut this thing",
+"want": "close this window"
+},
+{
+"say": "i'm finished with this window",
+"want": "close this window"
+},
+{
+"say": "give me a fresh tab",
+"want": "new tab"
+},
+{
+"say": "one more tab in the browser please",
+"want": "new tab"
+},
+{
+"say": "start a blank tab",
+"want": "new tab"
+},
+{
+"say": "lose this tab",
+"want": "close the tab"
+},
+{
+"say": "i don't need this page open anymore",
+"want": "close the tab"
+},
+{
+"say": "shut this tab",
+"want": "close the tab"
+},
+{
+"say": "oops i shut a page by mistake, bring it back",
+"want": "reopen the closed tab"
+},
+{
+"say": "get that tab i just killed",
+"want": "reopen the closed tab"
+},
+{
+"say": "undo closing that tab",
+"want": "reopen the closed tab"
+},
+{
+"say": "the letters are tiny, enlarge them",
+"want": "zoom in"
+},
+{
+"say": "make everything on the page larger",
+"want": "zoom in"
+},
+{
+"say": "i can't read this, make it bigger",
+"want": "zoom in"
+},
+{
+"say": "this is too huge, shrink the page",
+"want": "zoom out"
+},
+{
+"say": "make the content smaller",
+"want": "zoom out"
+},
+{
+"say": "i want to see more of the page at once",
+"want": "zoom out"
+},
+{
+"say": "show me what's further below",
+"want": "scroll down"
+},
+{
+"say": "move the page lower",
+"want": "scroll down"
+},
+{
+"say": "keep going down the page",
+"want": "scroll down"
+},
+{
+"say": "take me back higher on the page",
+"want": "scroll up"
+},
+{
+"say": "show what was above",
+"want": "scroll up"
+},
+{
+"say": "move the page toward the top a bit",
+"want": "scroll up"
+},
+{
+"say": "keep a copy of the highlighted bit",
+"want": "copy"
+},
+{
+"say": "grab this text to the clipboard",
+"want": "copy"
+},
+{
+"say": "duplicate the selection to memory",
+"want": "copy"
+},
+{
+"say": "drop what i copied right here",
+"want": "paste"
+},
+{
+"say": "put the clipboard contents in",
+"want": "paste"
+},
+{
+"say": "stick that in here",
+"want": "paste"
+},
+{
+"say": "oh no, reverse that",
+"want": "undo"
+},
+{
+"say": "take back the last thing i did",
+"want": "undo"
+},
+{
+"say": "i didn't mean to do that, go back a step",
+"want": "undo"
+},
+{
+"say": "keep my work",
+"want": "save"
+},
+{
+"say": "make sure this file is stored",
+"want": "save"
+},
+{
+"say": "don't let me lose this document",
+"want": "save"
+},
+{
+"say": "highlight the entire thing",
+"want": "select all"
+},
+{
+"say": "mark everything on here",
+"want": "select all"
+},
+{
+"say": "grab the whole text",
+"want": "select all"
+},
+{
+"say": "load the page again",
+"want": "refresh"
+},
+{
+"say": "this page is stale, get it fresh",
+"want": "refresh"
+},
+{
+"say": "redo the page loading",
+"want": "refresh"
+},
+{
+"say": "my eyes are burning, make windows dark",
+"want": "turn on dark mode"
+},
+{
+"say": "switch to the night look",
+"want": "turn on dark mode"
+},
+{
+"say": "go dark theme",
+"want": "turn on dark mode"
+},
+{
+"say": "i need to concentrate, block distractions",
+"want": "turn on focus mode"
+},
+{
+"say": "help me stay focused now",
+"want": "turn on focus mode"
+},
+{
+"say": "no interruptions for a while please",
+"want": "turn on focus mode"
+},
+{
+"say": "what do i still have to get done",
+"want": "show my to-do list"
+},
+{
+"say": "what's on my plate",
+"want": "show my to-do list"
+},
+{
+"say": "remind me of my pending tasks",
+"want": "show my to-do list"
+},
+{
+"say": "what's sitting in my clipboard",
+"want": "what did i copy"
+},
+{
+"say": "tell me the last thing i grabbed",
+"want": "what did i copy"
+},
+{
+"say": "describe what you see in front of me",
+"want": "what's on my screen"
+},
+{
+"say": "tell me what is showing right now",
+"want": "what's on my screen"
+}
+],
+"negatives": [
+"i hate it when songs are too loud",
+"my neighbour plays music all night, what can i do",
+"don't turn the volume up",
+"do not mute",
+"please don't close notepad",
+"i never want to lock my computer by accident",
+"why does my screen go dark",
+"how does a screenshot work",
+"what is a timer",
+"the word pause has five letters",
+"can you explain how to make a pc louder",
+"i was thinking about deleting my old photos someday",
+"tell me a joke about calculators",
+"what's the history of the clipboard",
+"stop being so formal",
+"she told me to shut the door",
+"the meeting was loud and long",
+"write a poem about silence",
+"how do i become more focused in life",
+"my battery research paper is due, help me outline it",
+"is dark mode better for your eyes",
+"what time zone is tokyo in",
+"who invented the desktop computer",
+"i can't hear you",
+"the movie was too quiet in places, didn't you think",
+"never skip the intro",
+"don't pause anything",
+"should i buy a new laptop",
+"how do tabs differ from spaces",
+"close the deal with the client, what should i say",
+"open a bank account, what do i need",
+"save money tips",
+"copy of the contract was sent yesterday",
+"he pasted a smile on his face",
+"refresh my memory about the french revolution",
+"undo is a great feature isn't it",
+"send an email to my boss saying i'm sick",
+"delete all my files",
+"buy me a coffee",
+"thanks that's great",
+"good morning",
+"how are you today",
+"you did that wrong",
+"maybe later",
+"i love this song",
+"what a day",
+"we need to talk about the volume of sales",
+"turn this idea into a plan",
+"can you lower the price in this quote",
+"make this paragraph bigger in scope"
+]
+}

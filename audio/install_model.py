@@ -36,6 +36,8 @@ DEFAULT_MANIFEST = Path(__file__).parent / "speech-standard-manifest.json"
 ENGLISH_MANIFEST_SHA256 = "1dff5fcb352332c3b62d175d59c657f9b0314d92b1294950fdd294b237875df4"
 MODELS = {"standard": (DEFAULT_MANIFEST, STANDARD_MANIFEST_SHA256),
           "english": (Path(__file__).parent / "speech-english-manifest.json", ENGLISH_MANIFEST_SHA256)}
+MEANING_MANIFEST_SHA256 = "9f96b42ad8edbb90c4149257a4db6b030b45cc442504a3c3b68863f80fe9dae9"
+MODELS["meaning"] = (Path(__file__).parent / "meaning-manifest.json", MEANING_MANIFEST_SHA256)
 DEFAULT_DESTINATION = Path(__file__).parent / "models"  # worker.py's --model-cache default
 ALLOWED_HOSTS = {"huggingface.co"}
 CHUNK = 1024 * 1024

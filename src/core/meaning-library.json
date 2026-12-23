@@ -1,0 +1,263 @@
+{
+ "lib": {
+  "turn the volume up": [
+   "louder",
+   "increase the volume",
+   "raise the sound",
+   "i can't hear it well",
+   "make the audio louder",
+   "boost the sound",
+   "volume higher",
+   "it's too quiet"
+  ],
+  "turn the volume down": [
+   "quieter",
+   "decrease the volume",
+   "lower the sound",
+   "it's too loud",
+   "make the audio softer",
+   "reduce the noise level",
+   "volume lower",
+   "soften it"
+  ],
+  "mute": [
+   "silence the sound",
+   "turn the audio off",
+   "sound off",
+   "be quiet, cut the sound",
+   "switch off the speakers",
+   "stop all the noise"
+  ],
+  "unmute": [
+   "turn the sound on again",
+   "restore the audio",
+   "sound back on",
+   "i want to hear it again",
+   "switch the speakers back on"
+  ],
+  "pause the music": [
+   "stop the song for a moment",
+   "hold the playback",
+   "pause what is playing",
+   "halt the track",
+   "wait, stop the video"
+  ],
+  "next song": [
+   "skip this track",
+   "play the following song",
+   "i don't want this one, another",
+   "go to the next tune",
+   "change the song"
+  ],
+  "previous song": [
+   "play the last song again",
+   "go back a track",
+   "the one before this one",
+   "replay the earlier song"
+  ],
+  "take a screenshot": [
+   "capture the screen",
+   "snap the display",
+   "photo of what is on my monitor",
+   "save a picture of the screen",
+   "grab an image of the screen"
+  ],
+  "lock the computer": [
+   "secure my pc",
+   "lock the screen",
+   "i am leaving the desk, lock it",
+   "keep others out of my laptop"
+  ],
+  "open notepad": [
+   "start notepad",
+   "launch the notepad app",
+   "i want to use notepad",
+   "get me notepad",
+   "bring up notepad"
+  ],
+  "close notepad": [
+   "quit notepad",
+   "exit the notepad app",
+   "shut notepad down",
+   "i'm finished with notepad"
+  ],
+  "open calculator": [
+   "start the calculator",
+   "launch calc",
+   "i need a calculator",
+   "bring up the calculator"
+  ],
+  "open settings": [
+   "show the windows settings",
+   "computer preferences",
+   "take me to the system options",
+   "open the control panel"
+  ],
+  "open downloads": [
+   "show the downloads folder",
+   "where are my downloaded files",
+   "take me to downloads"
+  ],
+  "set a timer for 10 minutes": [
+   "count 10 minutes",
+   "10 minute countdown",
+   "wake me in 10 minutes",
+   "let me know when 10 minutes pass",
+   "time me for 10 minutes"
+  ],
+  "what time is it": [
+   "tell me the time",
+   "current time please",
+   "what's the hour",
+   "do you have the time"
+  ],
+  "what's the date today": [
+   "which day is it",
+   "tell me today's date",
+   "what date are we on"
+  ],
+  "what's the battery level": [
+   "how much power is left",
+   "battery percentage",
+   "is my battery running low",
+   "how charged is my laptop"
+  ],
+  "show the desktop": [
+   "hide all windows",
+   "clear the screen to the desktop",
+   "minimise everything",
+   "let me see the wallpaper"
+  ],
+  "minimize this window": [
+   "send this window to the taskbar",
+   "hide this window",
+   "get this out of the way"
+  ],
+  "maximize this window": [
+   "make this window full size",
+   "enlarge this window",
+   "fill the screen with this"
+  ],
+  "close this window": [
+   "shut the window",
+   "close what i'm looking at",
+   "get rid of this window",
+   "exit this"
+  ],
+  "new tab": [
+   "open another tab",
+   "add a browser tab",
+   "blank tab please"
+  ],
+  "close the tab": [
+   "remove this tab",
+   "i am done with this page"
+  ],
+  "reopen the closed tab": [
+   "bring back the tab i closed",
+   "restore the last tab",
+   "i closed a tab by accident"
+  ],
+  "zoom in": [
+   "bigger text",
+   "make the page larger",
+   "enlarge the writing",
+   "it's too small to read"
+  ],
+  "zoom out": [
+   "smaller text",
+   "shrink the page",
+   "everything is too big",
+   "fit more on the screen"
+  ],
+  "scroll down": [
+   "go further down",
+   "move down the page",
+   "show more below"
+  ],
+  "scroll up": [
+   "go back up",
+   "move up the page",
+   "show what is above"
+  ],
+  "copy": [
+   "copy the selection",
+   "put the highlighted text on the clipboard",
+   "keep a copy of this"
+  ],
+  "paste": [
+   "insert what i copied",
+   "put the copied text here",
+   "drop the clipboard in"
+  ],
+  "undo": [
+   "reverse the last change",
+   "take that back",
+   "go one step back",
+   "revert what i just did"
+  ],
+  "save": [
+   "save this file",
+   "store my work",
+   "don't lose my changes"
+  ],
+  "select all": [
+   "highlight everything",
+   "mark all the text",
+   "select the whole document"
+  ],
+  "refresh": [
+   "reload the page",
+   "refresh this",
+   "get the page again"
+  ],
+  "turn on dark mode": [
+   "switch windows to dark",
+   "use the dark theme",
+   "night mode on",
+   "the screen is too bright, go dark"
+  ],
+  "turn on focus mode": [
+   "block distractions",
+   "i need to focus",
+   "do not disturb me",
+   "quiet time so i can work"
+  ],
+  "show my to-do list": [
+   "what tasks are left",
+   "my pending things",
+   "what do i need to do",
+   "list my todos"
+  ],
+  "what did i copy": [
+   "what is on the clipboard",
+   "show the copied text",
+   "read me what i copied"
+  ],
+  "what's on my screen": [
+   "describe my screen",
+   "what am i looking at",
+   "tell me what is visible"
+  ]
+ },
+ "chat": [
+  "tell me a story",
+  "what do you think about that",
+  "how does this work",
+  "why is the sky blue",
+  "thank you very much",
+  "hello there",
+  "write an email for me",
+  "i had a long day",
+  "explain quantum physics",
+  "who won the game",
+  "give me advice about my job",
+  "that's not what i meant",
+  "can you help me with homework",
+  "what is the meaning of this word",
+  "i like music",
+  "send this to my friend",
+  "delete everything",
+  "order food for me"
+ ]
+}

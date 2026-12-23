@@ -52,6 +52,14 @@ jobs:
       - run: npm ci
       - name: Build the owned window fixture
         run: node scripts/build-window-fixture.cjs "$env:TALBY_SMOKE_PROFILE"
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Install the small wording model (CAT-A636)
+        run: |
+          python -m pip install onnxruntime==1.31.0 tokenizers==0.23.3 numpy
+          python audio/install_model.py --model meaning --destination "$env:RUNNER_TEMP/talby-work/meaning"
+          "TALBY_SMOKE_MEANING=$env:RUNNER_TEMP/talby-work/meaning" >> $env:GITHUB_ENV
       - name: Run the native smoke
         shell: pwsh
         env:

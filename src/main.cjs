@@ -732,6 +732,20 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
     intent=remembered.intent;playerNote=remembered.note;}
   // A short spoken command that only sounds like one is asked about, never run; “yes” runs it (CAT-A454).
   if(source==='voice'&&!write&&!pending&&!later&&intent.type==='ai'&&!intent.fromClipboard&&!intent.fromScreen&&!intent.fromDocument&&!intent.fromTasks&&!intent.fromDeliverable){const meant=require('./core/did-you-mean.cjs'),guess=meant.didYouMean(text,{apps:(startIndex.entries||[]).map(entry=>entry.name)});if(guess)intent=meant.question(guess.command,text);}
+  if(meaningMissed&&require('./core/meaning.cjs').explains(meaningMissed,intent,{interpret:interpretRequest}))learnYes({heard:meaningMissed.text,command:text});
+  meaningMissed=null;takenAs='';
+  // The same action said in other words (CAT-A636): compared on this PC, run when sure, asked about when only likely.
+  if(!write&&!pending&&!later&&!agentPlan&&intent.type==='ai'&&!intent.fromClipboard&&!intent.fromScreen&&!intent.fromDocument&&!intent.fromTasks&&!intent.fromDeliverable&&!cloudWaiting(text)&&meaning&&meaningModel.ready()){
+    const hit=await meaning.match(text,{apps:(startIndex.entries||[]).map(entry=>entry.name)});
+    const understood=hit&&interpretRequest(hit.command,{messages:[]});
+    if(understood&&!['ai','blocked','clarify'].includes(understood.type)){
+      if(hit.near)meaningMissed={text,command:hit.command,at:Date.now()};
+      // A task the person's free AI can carry out goes to it unless the match is sure: a question would only be in the way.
+      else if(!hit.act&&db.settings.cloudActions!==false&&freeCloud?.usable()===true&&!['local','manual'].includes(normalizeMode(db.settings.routeMode))&&require('./core/cloud-actions.cjs').cloudGoal(text,intent,{writing:writingRequest(text)})){}
+      else if(hit.act){intent=understood;takenAs=`\n(I took that as “${hit.command}”.)`;}
+      else intent=require('./core/did-you-mean.cjs').question(hit.command,text);
+    }
+  }
   if(!continuing&&pending?.kind==='meant'){const answer=require('./core/did-you-mean.cjs').answerTo(text);if(answer){continuing=true;intent=answer==='yes'?interpretRequest(pending.slots.command,{messages:[]}):{type:'cancel'};if(answer==='yes')learnYes(pending.slots);}}
   if(!continuing&&pending&&pending.kind!=='player'&&pending.kind!=='meant'&&!intent.fromClipboard&&!intent.fromScreen&&!intent.fromDocument&&!intent.fromTasks&&!intent.fromDeliverable&&(intent.type==='ai'||pending.kind==='note')&&!/^(?:what|who|why|how|explain|tell me|τι |ποιος|γιατι|πως |εξηγησε)/i.test(text.normalize('NFD').replace(/[\u0300-\u036f]/g,''))){
     continuing=true;
@@ -1154,7 +1168,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
     // N5: the same request failing twice gets a different way that works, not the same error again.
     const rescueTip=taskOutcome!=='cancelled'&&e.needsInput!==true&&typeof text==='string'?secondTry.fail(text,intent):null;
     if(e.shownInterrupted!==true)addMessage('assistant',e.message+(rescueTip?'\n\n'+rescueTip:''),e.needsInput===true?'action-needed':'error',require('./core/request-routing.cjs').needsAiSetup(e.reason)?{fix:'setup-ai'}:undefined);if(e.needsInput===true)showPill();broadcast();throw e;}
-  finally{if(taskOutcome==='success')lastDoneIntent=intent;if(taskOutcome==='success'&&typeof text==='string')secondTry.succeed(text);if(taskOutcome==='success'&&source!=='schedule'){recentActions.note(intent);if(sessionTrail.note(intent)){try{persistField('settings',{...db.settings,lastSession:sessionSnapshot()});}catch{}}}if(taskOutcome==='success'&&learned?.name&&learned.name!=='Pick up where I left off')noteRoutineRun(learned.name);if(taskOutcome==='success')stampSpeed(enteredWall,performance.now()-entered,firstWordAt===null?null:firstWordAt-entered,intent.type==='ai',intent.type==='ai'?null:tallyAs==='cloud'?'cloud':['search','website','weather'].includes(intent.type)?'web':'pc');trace({stage:'finished',outcome:traceOutcome||taskOutcome,reason:stopReason,elapsedMs:performance.now()-started});latencyLog.record({kind:latencyKind(intent.type),route:intent.type==='ai'&&taskOutcome==='success'?(lastRouting?.provider==='openrouter'?'free':lastRouting?.route==='cloud'?'cloud':'local'):'none',source,ms:performance.now()-entered,firstWordMs:firstWordAt===null?null:firstWordAt-entered,outcome:taskOutcome});if(taskOutcome!=='waiting'&&scope&&personalMemory&&personal?.enabled&&!['preference','help','clarify','blocked','calculation'].includes(intent.type)){const writing=personalMemory.record(scope,{id:taskId,kind:intent.type==='ai'?'ai':'tool',outcome:intent.type==='ai'&&taskOutcome==='success'?'answered':taskOutcome,steps:intent.type==='plan'?intent.steps:[intent],shortcutId:learned?.id,durationMs:performance.now()-started,source:learned?'shortcut':source,category:taskOutcome==='failed'?(intent.type==='ai'?'inference':'tool'):taskOutcome==='cancelled'?'cancelled':null}).catch(()=>{memoryWarning='The task finished, but its learning signal could not be saved.';}).finally(()=>{memoryWrites.delete(writing);broadcast();});memoryWrites.add(writing);}activeTaskId=null;if(activationEpoch===voiceEpoch){voice?.send({type:'resume'});broadcast();}}
+  finally{takenAs='';if(taskOutcome==='success')lastDoneIntent=intent;if(taskOutcome==='success'&&typeof text==='string')secondTry.succeed(text);if(taskOutcome==='success'&&source!=='schedule'){recentActions.note(intent);if(sessionTrail.note(intent)){try{persistField('settings',{...db.settings,lastSession:sessionSnapshot()});}catch{}}}if(taskOutcome==='success'&&learned?.name&&learned.name!=='Pick up where I left off')noteRoutineRun(learned.name);if(taskOutcome==='success')stampSpeed(enteredWall,performance.now()-entered,firstWordAt===null?null:firstWordAt-entered,intent.type==='ai',intent.type==='ai'?null:tallyAs==='cloud'?'cloud':['search','website','weather'].includes(intent.type)?'web':'pc');trace({stage:'finished',outcome:traceOutcome||taskOutcome,reason:stopReason,elapsedMs:performance.now()-started});latencyLog.record({kind:latencyKind(intent.type),route:intent.type==='ai'&&taskOutcome==='success'?(lastRouting?.provider==='openrouter'?'free':lastRouting?.route==='cloud'?'cloud':'local'):'none',source,ms:performance.now()-entered,firstWordMs:firstWordAt===null?null:firstWordAt-entered,outcome:taskOutcome});if(taskOutcome!=='waiting'&&scope&&personalMemory&&personal?.enabled&&!['preference','help','clarify','blocked','calculation'].includes(intent.type)){const writing=personalMemory.record(scope,{id:taskId,kind:intent.type==='ai'?'ai':'tool',outcome:intent.type==='ai'&&taskOutcome==='success'?'answered':taskOutcome,steps:intent.type==='plan'?intent.steps:[intent],shortcutId:learned?.id,durationMs:performance.now()-started,source:learned?'shortcut':source,category:taskOutcome==='failed'?(intent.type==='ai'?'inference':'tool'):taskOutcome==='cancelled'?'cancelled':null}).catch(()=>{memoryWarning='The task finished, but its learning signal could not be saved.';}).finally(()=>{memoryWrites.delete(writing);broadcast();});memoryWrites.add(writing);}activeTaskId=null;if(activationEpoch===voiceEpoch){voice?.send({type:'resume'});broadcast();}}
 }
 // The on-device engine for answers and plans. Ollama is used only when the person chose it
 // and it is running with the chosen model; otherwise the built-in engine answers. Both run on this PC.
@@ -2243,7 +2257,8 @@ async function endSituation(signal){
   if(db.settings.situation)persistField('settings',{...db.settings,situation:null,...(done?{tolbyQuietUntil:done.quietUntil}:{})});
   return done?.message||null;
 }
-function complete(message,kind){const created=addMessage('assistant',message,kind);return {message,kind,messageId:created.id};}
+// “I took that as …” goes on whatever answer comes next, by whichever route it is given (CAT-A636).
+function complete(message,kind){if(takenAs&&typeof message==='string'){message+=takenAs;takenAs='';}const created=addMessage('assistant',message,kind);return {message,kind,messageId:created.id};}
 // Hands off (CAT-A267): while a multi-step job runs, moving the mouse pauses it at the next safe step and Escape twice stops it.
 const {HandsOff}=require('./core/hands-off.cjs');const handsOff=new HandsOff();let handsOffTimer=null,escapeBound=false;
 function syncHandsOff(){
@@ -2303,7 +2318,7 @@ async function followSpoken(result,sessionToken){
   if(closing||!followupSession.bind(sessionToken,voiceContext(),result.messageId))return;
   openFollowup({conversationId:db.active,messageId:result.messageId});
 }
-let naturalVoice=null,naturalModel=null,liveSpeech=null;
+let naturalVoice=null,naturalModel=null,liveSpeech=null,meaning=null,meaningModel=null,meaningMissed=null,takenAs='';
 // Reads a streamed answer sentence by sentence while the rest is still being written (CAT-A362). English only: other text waits for the whole answer.
 async function startLiveSpeech(){
   const voices=await speechEngine.voices(),voice=pickVoice(voices,{lang:'en',preferred:db.settings.speechVoice});if(!voice)return null;
@@ -3307,6 +3322,11 @@ app.whenReady().then(async()=>{
   naturalModel=new StandardSpeech({python:voiceConfig().python,script:path.join(audioDir,'install_voice.py'),manifest:path.join(audioDir,'voice-natural-manifest.json'),destination:path.join(app.getPath('userData'),'voice-natural'),describe:voiceFailureMessage});
   naturalVoice=new NaturalVoice({python:voiceConfig().python,script:path.join(audioDir,'natural_voice.py'),model:naturalModel.destination,ready:()=>naturalModel.ready(),
     play:packet=>speechEngine.call(`window.talbySpeech?window.talbySpeech.play(${JSON.stringify(packet)}):{started:false}`),silence:()=>speechEngine.call('window.talbySpeech?.silence()').catch(()=>{})});
+  // The small model that understands other wordings (23 MB) arrives quietly; until then the exact rules work as before.
+  meaningModel=new StandardSpeech({python:voiceConfig().python,script:path.join(audioDir,'install_model.py'),model:'meaning',manifest:path.join(audioDir,'meaning-manifest.json'),destination:(smokeMode&&process.env.TALBY_SMOKE_MEANING)||path.join(app.getPath('userData'),'meaning')});
+  meaning=new (require('./core/meaning.cjs').MeaningMatcher)({python:voiceConfig().python,script:path.join(audioDir,'meaning.py'),model:path.join(meaningModel.destination,'model_quantized.onnx'),tokenizer:path.join(audioDir,'meaning','tokenizer.json')});
+  const prepareMeaning=()=>{if(closing||smokeMode)return;meaningModel.ensure().then(()=>{if(!closing)return meaning.warm();}).catch(()=>{});};
+  setTimeout(prepareMeaning,8000).unref?.();setInterval(prepareMeaning,60*60*1000).unref?.();
   // A PC set up before the English model existed gets it quietly and switches between two requests. A failed try costs nothing.
   const improveSpeech=()=>{if(closing||smokeMode||!db.settings.voiceEnabled)return;standardSpeech.improve().then(better=>{if(better&&!closing&&db.settings.voiceEnabled){speechRestartPending=true;maybeRestartSpeech();}}).catch(()=>{});};
   setTimeout(improveSpeech,60000).unref?.();setInterval(improveSpeech,60*60*1000).unref?.();
@@ -4025,6 +4045,9 @@ app.whenReady().then(async()=>{
         {const before=await clip.readText();await clip.writeText('Rent 1,200.00\nPower 84.50');await command('Add up what I copied');const added=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
           await command('Copy that');const figure=await clip.readText();await clip.writeText(before);
           assert('“Add up what I copied” totals the clipboard and “copy that” copies the number alone (CAT-A633) · '+added.slice(0,40),/^Total 1,284\.50 from 2 numbers/.test(added)&&figure==='1,284.50');}
+        // Other wordings (CAT-A636), with the real model where the runner installed it: a sure one runs, chat does not.
+        if(process.env.TALBY_SMOKE_MEANING){await meaning.warm();await command('Which day is it today, then');const day=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+          assert('Other wordings are understood by the model on this PC, and said back (CAT-A636) · '+day.slice(0,60),meaningModel.ready()&&/I took that as “what's the date today”/.test(day));}
         // Clean what I copied (CAT-A634): the real clipboard loses the tracking tags, and undo puts the original back.
         {const before=await clip.readText(),dirty='https://example.com/a?id=7&utm_source=mail&fbclid=abc';await clip.writeText(dirty);await command('Clean the link I copied');const cleaned=await clip.readText();
           await command('Undo the clipboard change');const back=await clip.readText();await clip.writeText(before);
@@ -5228,7 +5251,7 @@ app.on('before-quit',event=>{
   closing=true;
   screenMemory.stop();
   dictationCursor.stop();
-  try{naturalModel?.cancel();naturalVoice?.close();}catch{}
+  try{naturalModel?.cancel();naturalVoice?.close();meaningModel?.cancel();meaning?.stop();}catch{}
   try{require('./core/spotify-media.cjs').warmShell.close();}catch{}try{require('./core/media-session.cjs').warmShell.close();}catch{}
   try{require('./core/screen-text.cjs').closeOcr();}catch{}
   try{require('./core/radios.cjs').closeRadios();}catch{}try{systemHost?.stop?.();}catch{}try{require('./core/helper-server.cjs').HelperServer.stopAll();}catch{}
