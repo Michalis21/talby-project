@@ -68,7 +68,7 @@ test('every request shown as working offline is handled by the app without AI', 
 });
 
 test('“Type what you’d say” answers in words that match what the router decided', () => {
-  const { verdict } = require('../src/try/verdict.cjs');
+  const { verdict } = require('../../src/core/foresee.cjs');
   const say = (text) => verdict(interpretRequest(text)).kind;
   assert.equal(say('Set a timer for 5 minutes'), 'pc');
   assert.equal(say('What is 18 percent of 240'), 'pc');
@@ -78,7 +78,7 @@ test('“Type what you’d say” answers in words that match what the router de
 });
 
 test('shutting down and the Recycle Bin are described as the app really does them', () => {
-  const { verdict } = require('../src/try/verdict.cjs');
+  const { verdict } = require('../../src/core/foresee.cjs');
   assert.match(verdict(interpretRequest('Shut down my PC')).note, /say “Stop”/);
   assert.match(verdict(interpretRequest('Empty the recycle bin')).note, /never deletes/);
 });
