@@ -11,7 +11,16 @@ class Desk:Form{
  Button Make(string name,int y,string after){var b=new Button{Text=name,Location=new Point(20,y),Size=new Size(260,34)};b.Click+=(s,e)=>{state.Text=after;File.AppendAllText(log,name+"\\n");};Controls.Add(b);return b;}
  Desk(string file){log=file;Text="Desk check";ClientSize=new Size(420,200);StartPosition=FormStartPosition.CenterScreen;Make("Wrap lines",10,"Lines are wrapped");Make("Start over",50,"Nothing yet");Make("Send",90,"Message has left");Controls.Add(state);
   Shown+=(s,e)=>{keybd_event(0x12,0,0,UIntPtr.Zero);SetForegroundWindow(Handle);keybd_event(0x12,0,2,UIntPtr.Zero);Activate();};}
- [STAThread]static void Main(string[] a){Application.Run(a.Length>1?(Form)new Drawn(a[0]):new Desk(a[0]));}
+ [STAThread]static void Main(string[] a){Application.Run(a.Length<2?(Form)new Desk(a[0]):a[1]=="jar"?(Form)new Jar(a[0]):new Drawn(a[0]));}
+}`;
+// A box to type a name into and a button that uses it, for steps learned with one name and repeated with another.
+const JAR=`
+class Jar:Form{
+ [DllImport("user32.dll")]static extern bool SetForegroundWindow(IntPtr h);[DllImport("user32.dll")]static extern void keybd_event(byte k,byte s,uint f,UIntPtr e);
+ public Jar(string log){Text="Jar check";ClientSize=new Size(420,160);StartPosition=FormStartPosition.CenterScreen;
+  var box=new TextBox{Location=new Point(20,20),Width=260};var state=new Label{Text="Empty",Location=new Point(20,120),AutoSize=true};var b=new Button{Text="Stick label",Location=new Point(20,60),Size=new Size(260,34)};
+  b.Click+=(s,e)=>{state.Text="Jar says "+box.Text;File.AppendAllText(log,"label "+box.Text+"\\n");box.Clear();box.Focus();};Controls.Add(box);Controls.Add(b);Controls.Add(state);
+  Shown+=(s,e)=>{keybd_event(0x12,0,0,UIntPtr.Zero);SetForegroundWindow(Handle);keybd_event(0x12,0,2,UIntPtr.Zero);Activate();box.Focus();};}
 }`;
 // A window that only paints its words, like a game: Windows knows no button in it.
 const DRAWN=`
@@ -27,7 +36,7 @@ class Drawn:Form{
 }`;
 async function run({assert,report,db,command,last,front,swapFree,lookError,clearSettings}){
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'desk-check-')),exe=path.join(dir,'DeskCheck.exe'),log=path.join(dir,'log.txt'),source=path.join(dir,'desk.cs');
-  fs.writeFileSync(source,SOURCE+DRAWN);fs.writeFileSync(log,'');let child=null,restore=()=>{};
+  fs.writeFileSync(source,SOURCE+JAR+DRAWN);fs.writeFileSync(log,'');let child=null,restore=()=>{};
   const did=()=>fs.readFileSync(log,'utf8').trim().split('\n').filter(Boolean).join(', ');
   const say=async text=>{try{await command(text);}catch(error){return 'ERROR '+error.message;}return last();};
   // The installed app can lose the front for a moment after a click: wait for the test window, and ask for it if it stays away, as a person would.
@@ -38,6 +47,7 @@ async function run({assert,report,db,command,last,front,swapFree,lookError,clear
     // The pretend planner finds a control by its name in the list it was sent, as a real one must.
     const sent=[];let wanted=null;
     restore=swapFree({act:async messages=>{const text=messages[1].content;sent.push(text);const n=Number(new RegExp('(\\d+)\\. \\w+: '+wanted.name).exec(text)?.[1]);
+      if(wanted.typed)return JSON.stringify({steps:[{do:'type',text:wanted.typed},{do:'click',n}],finished:true,expect:wanted.typed,say:''});
       if(wanted.keys)return JSON.stringify({steps:wanted.keys.map(combo=>({do:'key',combo})),finished:true,expect:wanted.expect,say:''});
       return JSON.stringify({steps:Number.isInteger(n)?[{do:'click',n}]:[],finished:true,expect:wanted.expect,say:Number.isInteger(n)?'':'not in the list'});}});
     wanted={name:'Wrap lines',expect:'Lines are wrapped'};
@@ -61,6 +71,10 @@ async function run({assert,report,db,command,last,front,swapFree,lookError,clear
     assert('An app that names no buttons is read on this PC, after its own yes, and the painted words are clicked (CAT-A503) · '+drawnMs+' ms · '+words.slice(0,50)+' · '+drawn.replace(/\s+/g,' ').slice(0,140)+' · sent: '+(sent[n]||'').split('Controls:')[1]?.replace(/\s+/g,' ').slice(0,120),/doesn’t name its buttons/.test(words)&&still&&/^Done\. I checked: “Colour is blue”/.test(drawn)&&/drawn Blue$/.test(did()));
     wanted={keys:['left','up','left'],expect:'Score is 3'};const t3=performance.now(),played=await say('Play this game for me'),gameMs=Math.round(performance.now()-t3);
     assert('A game is played from what is painted: three moves land and the new score is read back (CAT-A504) · '+gameMs+' ms · '+played.replace(/\s+/g,' ').slice(0,120),/^Done\. I checked: “Score is 3”/.test(played)&&/(?:, move){3}$/.test(did())&&db.settings.learnedMoves.length===2);
+    child.kill();await wait(300);child=spawn(exe,[log,'jar'],{stdio:'ignore'});for(let i=0;i<40&&at?.title!=='Jar check';i++){await wait(150);at=await front().catch(()=>null);}await wait(400);
+    wanted={name:'Stick label',typed:'Plum'};const firstJar=await say('On my screen, label this jar Plum please'),jarSent=sent.length;
+    const t4=performance.now(),secondJar=await say('On my screen, label this jar Sour Cherry please'),jarMs=Math.round(performance.now()-t4);
+    assert('Learned with one name, done with another, with no AI request (CAT-A505) · '+jarMs+' ms · '+firstJar.replace(/\s+/g,' ').slice(0,60)+' · '+secondJar.replace(/\s+/g,' ').slice(0,120),/^Done\./.test(firstJar)&&/^Done\. I checked: “Sour Cherry”/.test(secondJar)&&/nothing left your PC/.test(secondJar)&&sent.length===jarSent&&/label Plum, label Sour Cherry$/.test(did()));
     const settled=did();
     const count=sent.length,off=await say('Turn off cloud actions');await say('Turn on line wrapping in this window').catch(()=>{});
     assert('“Turn off cloud actions” really stops them (CAT-A501) · '+off.slice(0,60),/are off/.test(off)&&sent.length===count&&did()===settled);
