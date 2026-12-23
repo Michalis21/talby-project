@@ -1,4 +1,5 @@
 'use strict';
+const {appKey}=require('./app-catalog.cjs');
 const {rx}=require('./rx.cjs');
 const fold=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[.!?]+$/,'').trim();
 const index=value=>/current|τρεχον/.test(value)?'current':Number(value);
@@ -29,6 +30,9 @@ function parseDesktopCommand(raw){
   const pair=named||original.match(/^(?:(?:open|put|show|place|arrange|snap|have|i want|give me) )?(?:the |my )?(.{1,60}?) and (?:the |my )?(.{1,60}?) (?:side by side|next to each other|beside each other)(?: on (?:the|my) screen)?$/)||
     original.match(/^(?:(?:put|place|move|snap|show) )?(?:the |my )?(.{1,60}?) (?:on|to|at) the left(?: side)?,? and (?:the |my )?(.{1,60}?) (?:on|to|at) the right(?: side)?$/)||
     original.match(/^(?:snap|put|move) (?:the |my )?(.{1,60}?) left,? and (?:the |my )?(.{1,60}?) right$/);
+  // The shortest forms also read like sums and shopping ("split the bill and the tip"), so both must be apps Talby knows.
+  const short=!pair&&original.match(/^(?:split|(?:put|place|snap)(?= .+ (?:next to|beside) )) (?:the |my )?(.{1,40}?) (?:and|next to|beside) (?:the |my )?(.{1,40}?)$/);
+  if(short&&appKey(short[1])&&appKey(short[2]))return {type:'clarify',message:'I need access to the windows before arranging them.',clarification:{kind:'desktop-split',requested:{left:short[1],right:short[2]}}};
   if(!named&&pair&&![pair[1],pair[2]].some(v=>/\bwindows?\b|^(?:screen|it|this|that)$/.test(v.trim()))){const bare=v=>v.replace(/^(?:the|my)\s+/,'').trim();return {type:'clarify',message:'I need access to the windows before arranging them.',clarification:{kind:'desktop-split',requested:{left:bare(pair[1]),right:bare(pair[2])}}};}
   if(named){const bare=v=>v.replace(/^(?:the|my|το|τον|την|τη|του|της)\s+/,'').trim();return {type:'clarify',message:'I need access to the windows before arranging them.',clarification:{kind:'desktop-split',requested:{left:bare(named[1]),right:bare(named[2])}}};}
   if(/^(?:split|divide) (?:my |the )?screen (?:in half|in (?:two|2)|into (?:two|2))(?: and keep (?:my |the )?current task on the left)?$|^(?:χωρισε|χωρησε) (?:μου )?(?:την |τη )?οθονη (?:στα (?:δυο|2)|στη μεση)$/.test(text))return {type:'clarify',message:'Which two connected windows should I place side by side?',clarification:{kind:'desktop-split',currentLeft:/current task/.test(text)}};
