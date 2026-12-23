@@ -10,3 +10,10 @@ test('everyday requests Talby can do itself no longer go to the AI',()=>{
   for(const said of ['Give me a random number','Tip 15 percent on 60','Tip 10% on €45'])assert.equal(interpretRequest(said).type,'calculation',said);
   for(const said of ['How long until Christmas dinner is ready in a slow cooker','Give me a tip on writing better'])assert.equal(interpretRequest(said).type,'ai',said);
 });
+
+test('a named break reminder repeats, and an older copy can be pasted by saying so',()=>{
+  const r=interpretRequest('Take a break reminder every hour');assert.deepEqual([r.type,r.text,r.rule.every],['recurring','take a break',1]);
+  assert.equal(interpretRequest('Set up a water reminder every 2 hours').text,'drink water');
+  assert.match(interpretRequest('Stretch reminder every 45 minutes').message||'',/every hour or more|When should I remind you/);
+  assert.deepEqual(interpretRequest('Paste the second thing I copied'),{type:'clip-history',op:'copy',item:2});
+});

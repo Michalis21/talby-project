@@ -127,6 +127,9 @@ function parseRecurring(clean){
     ((m=s.match(/^(?:υπενθυμισε μου|θυμισε μου) (?:να |για )(.+?) (καθε (?:μερα|πρωι|βραδυ|εβδομαδα|(?:κυριακη|δευτερα|τριτη|τεταρτη|πεμπτη|παρασκευη|σαββατο))|καθημερινα)(?: (?:στις|τις) ([0-9:.]+))?$/))&&[null,m[2],m[3],m[1]]);
   // "remind me every hour to drink water", "remind me to stretch every 2 hours", "θύμισέ μου κάθε ώρα να πιω νερό".
   const N={a:1,an:1,one:1,two:2,three:3,four:4,five:5,six:6,ενα:1,μια:1,δυο:2,τρεις:3,τεσσερις:4,πεντε:5,εξι:6};
+  // “Take a break reminder every hour”: the same repeating reminder, said as its name.
+  const named=s.match(/^(?:(?:set(?: up)?|give me|add|create|i need)(?: me)? )?(?:a |an )?(break|stretch|water|posture)(?: break)? reminder every (.+)$|^take a (break) reminder every (.+)$/);
+  if(named){const what=named[1]||named[3];return parseRecurring(`Remind me every ${named[2]||named[4]} to ${{break:'take a break',stretch:'stretch',water:'drink water',posture:'check my posture'}[what]}`)||{type:'clarify',message:'Repeating reminders ring every hour or more, between 08:00 and 22:00, so they never nag. Say the same with “every hour”.',clarification:{kind:'command'}};}
   const hourly=s.match(/^remind me every (?:(\d{1,2}|an?|one|two|three|four|five|six) )?hours? (?:to |about )(.+)$/)||(m=s.match(/^remind me (?:to |about )(.+?) every (?:(\d{1,2}|an?|one|two|three|four|five|six) )?hours?$/))&&[m[0],m[2],m[1]]||
     s.match(/^(?:υπενθυμισε|θυμισε) μου καθε (?:(\d{1,2}|δυο|τρεις|τεσσερις|πεντε|εξι) )?ωρ(?:α|ες) (?:να |για )(.+)$/)||(m=s.match(/^(?:υπενθυμισε|θυμισε) μου (?:να |για )(.+?) καθε (?:(\d{1,2}|δυο|τρεις|τεσσερις|πεντε|εξι) )?ωρ(?:α|ες)$/))&&[m[0],m[2],m[1]];
   if(hourly){
