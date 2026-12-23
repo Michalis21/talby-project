@@ -73,6 +73,8 @@
           "*.txt",
           "speech-standard-manifest.json",
           "speech-english-manifest.json",
+          "meaning-manifest.json",
+          "meaning/tokenizer.json",
           "voice-natural-manifest.json",
           "turn/*.onnx",
           "turn/LICENSE"

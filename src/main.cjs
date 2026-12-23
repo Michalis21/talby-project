@@ -732,6 +732,18 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
     intent=remembered.intent;playerNote=remembered.note;}
   // A short spoken command that only sounds like one is asked about, never run; “yes” runs it (CAT-A454).
   if(source==='voice'&&!write&&!pending&&!later&&intent.type==='ai'&&!intent.fromClipboard&&!intent.fromScreen&&!intent.fromDocument&&!intent.fromTasks&&!intent.fromDeliverable){const meant=require('./core/did-you-mean.cjs'),guess=meant.didYouMean(text,{apps:(startIndex.entries||[]).map(entry=>entry.name)});if(guess)intent=meant.question(guess.command,text);}
+  if(meaningMissed&&require('./core/meaning.cjs').explains(meaningMissed,intent,{interpret:interpretRequest}))learnYes({heard:meaningMissed.text,command:text});
+  meaningMissed=null;
+  // The same action said in other words (CAT-A636): compared on this PC, run when sure, asked about when only likely.
+  if(!write&&!pending&&!later&&!agentPlan&&intent.type==='ai'&&!intent.fromClipboard&&!intent.fromScreen&&!intent.fromDocument&&!intent.fromTasks&&!intent.fromDeliverable&&meaning&&meaningModel.ready()){
+    const hit=await meaning.match(text,{apps:(startIndex.entries||[]).map(entry=>entry.name)});
+    const understood=hit&&interpretRequest(hit.command,{messages:[]});
+    if(understood&&!['ai','blocked','clarify'].includes(understood.type)){
+      if(hit.near)meaningMissed={text,command:hit.command,at:Date.now()};
+      else if(hit.act){intent=understood;playerNote+=`\n(I took that as “${hit.command}”.)`;}
+      else intent=require('./core/did-you-mean.cjs').question(hit.command,text);
+    }
+  }
   if(!continuing&&pending?.kind==='meant'){const answer=require('./core/did-you-mean.cjs').answerTo(text);if(answer){continuing=true;intent=answer==='yes'?interpretRequest(pending.slots.command,{messages:[]}):{type:'cancel'};if(answer==='yes')learnYes(pending.slots);}}
   if(!continuing&&pending&&pending.kind!=='player'&&pending.kind!=='meant'&&!intent.fromClipboard&&!intent.fromScreen&&!intent.fromDocument&&!intent.fromTasks&&!intent.fromDeliverable&&(intent.type==='ai'||pending.kind==='note')&&!/^(?:what|who|why|how|explain|tell me|τι |ποιος|γιατι|πως |εξηγησε)/i.test(text.normalize('NFD').replace(/[\u0300-\u036f]/g,''))){
     continuing=true;
@@ -2303,7 +2315,7 @@ async function followSpoken(result,sessionToken){
   if(closing||!followupSession.bind(sessionToken,voiceContext(),result.messageId))return;
   openFollowup({conversationId:db.active,messageId:result.messageId});
 }
-let naturalVoice=null,naturalModel=null,liveSpeech=null;
+let naturalVoice=null,naturalModel=null,liveSpeech=null,meaning=null,meaningModel=null,meaningMissed=null;
 // Reads a streamed answer sentence by sentence while the rest is still being written (CAT-A362). English only: other text waits for the whole answer.
 async function startLiveSpeech(){
   const voices=await speechEngine.voices(),voice=pickVoice(voices,{lang:'en',preferred:db.settings.speechVoice});if(!voice)return null;
@@ -3307,6 +3319,11 @@ app.whenReady().then(async()=>{
   naturalModel=new StandardSpeech({python:voiceConfig().python,script:path.join(audioDir,'install_voice.py'),manifest:path.join(audioDir,'voice-natural-manifest.json'),destination:path.join(app.getPath('userData'),'voice-natural'),describe:voiceFailureMessage});
   naturalVoice=new NaturalVoice({python:voiceConfig().python,script:path.join(audioDir,'natural_voice.py'),model:naturalModel.destination,ready:()=>naturalModel.ready(),
     play:packet=>speechEngine.call(`window.talbySpeech?window.talbySpeech.play(${JSON.stringify(packet)}):{started:false}`),silence:()=>speechEngine.call('window.talbySpeech?.silence()').catch(()=>{})});
+  // The small model that understands other wordings (23 MB) arrives quietly; until then the exact rules work as before.
+  meaningModel=new StandardSpeech({python:voiceConfig().python,script:path.join(audioDir,'install_model.py'),model:'meaning',manifest:path.join(audioDir,'meaning-manifest.json'),destination:path.join(app.getPath('userData'),'meaning')});
+  meaning=new (require('./core/meaning.cjs').MeaningMatcher)({python:voiceConfig().python,script:path.join(audioDir,'meaning.py'),model:path.join(meaningModel.destination,'model_quantized.onnx'),tokenizer:path.join(audioDir,'meaning','tokenizer.json')});
+  const prepareMeaning=()=>{if(closing||smokeMode)return;meaningModel.ensure().then(()=>{if(!closing)return meaning.warm();}).catch(()=>{});};
+  setTimeout(prepareMeaning,8000).unref?.();setInterval(prepareMeaning,60*60*1000).unref?.();
   // A PC set up before the English model existed gets it quietly and switches between two requests. A failed try costs nothing.
   const improveSpeech=()=>{if(closing||smokeMode||!db.settings.voiceEnabled)return;standardSpeech.improve().then(better=>{if(better&&!closing&&db.settings.voiceEnabled){speechRestartPending=true;maybeRestartSpeech();}}).catch(()=>{});};
   setTimeout(improveSpeech,60000).unref?.();setInterval(improveSpeech,60*60*1000).unref?.();
@@ -5224,7 +5241,7 @@ app.on('before-quit',event=>{
   closing=true;
   screenMemory.stop();
   dictationCursor.stop();
-  try{naturalModel?.cancel();naturalVoice?.close();}catch{}
+  try{naturalModel?.cancel();naturalVoice?.close();meaningModel?.cancel();meaning?.stop();}catch{}
   try{require('./core/spotify-media.cjs').warmShell.close();}catch{}try{require('./core/media-session.cjs').warmShell.close();}catch{}
   try{require('./core/screen-text.cjs').closeOcr();}catch{}
   try{require('./core/radios.cjs').closeRadios();}catch{}try{systemHost?.stop?.();}catch{}try{require('./core/helper-server.cjs').HelperServer.stopAll();}catch{}
