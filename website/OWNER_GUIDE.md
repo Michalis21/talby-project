@@ -35,17 +35,11 @@ The installer is far larger than Cloudflare's 25 MiB per-file limit for website 
 
 ## 3. Mike: publish the release on the site
 
-1. In `talby-website/release/manifest.json` set `"status": "available"` and fill `release`:
-   ```json
-   "release": {
-     "version": "1.0.0-rc.47",
-     "date": "2026-12-01",
-     "signed": false,
-     "artifacts": [{ "kind": "installer", "arch": "x64", "file": "Talby-Setup-1.0.0-rc.47.exe",
-       "url": "https://…/v1.0.0-rc.47/Talby-Setup-1.0.0-rc.47.exe", "bytes": 187654321, "sha256": "…64 lowercase hex…" }]
-   }
+1. From the project folder, run one command with the installer and the address it was uploaded to. It fills in the version, size and checksum, so nothing is typed by hand:
+   ```powershell
+   node scripts/release-manifest.cjs .\release\Talby-Setup-<version>.exe https://…/v<version>/Talby-Setup-<version>.exe
    ```
-   Also update `notes` with what changed. Keep `"signed": false` until the file is really signed.
+   Check the `notes` list in `website/release/manifest.json` says what changed. Add `--signed "Publisher name"` only once the file is really signed.
 2. `npm test`, then commit and push to `main`. Cloudflare builds and deploys it automatically.
 3. Download it from the live site, run `Get-FileHash`, and check the checksum matches the page.
 

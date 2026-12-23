@@ -1208,7 +1208,7 @@ const SCREEN_SKILLS=[
 function explore(){
   const keys=shortcutKeys();
   window.TalbyCommands.open({title:'Commands',intro:`${keys?`Press ${keys} or say`:'Say'} “Hey Talby”, then any of these in your own words.`,
-    rows:window.TalbyCommands.sort(state.capabilities||[],SCREEN_SKILLS),usual:state.moments?.says||[],openModal,escapeHTML,rank:window.TalbyFinder.rank,
+    rows:window.TalbyCommands.sort([...(state.learned||[]),...(state.capabilities||[])],SCREEN_SKILLS),usual:state.moments?.says||[],openModal,escapeHTML,rank:window.TalbyFinder.rank,
     run:text=>{closeModal();stageCommand(text);}});
 }
 const chatTitle=chat=>chat.title?.trim()||'Untitled conversation';

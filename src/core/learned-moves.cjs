@@ -88,6 +88,11 @@ function tell(list){
   const lines=all.slice(0,12).map(e=>{const app=e.key.slice(e.key.lastIndexOf('|')+1),said=e.slot?`${e.slot.before} … ${e.slot.after}`.trim():e.key.slice(0,e.key.lastIndexOf('|'));return `• ${e.alias?`**${e.alias}**: `:''}“${said}”${app?` in ${app}`:''}${e.runs?`, done ${e.runs===1?'once':`${e.runs} times`} since`:''}`;});
   return `I’ve learned ${all.length===1?'1 thing':`${all.length} things`}, and can do ${all.length===1?'it':'them'} by myself, with no AI:\n${lines.join('\n')}${all.length>12?`\n…and ${all.length-12} more.`:''}\nSay “forget the last task you learned” or “forget learned moves” to remove them.`;
 }
+// The same tasks as rows for the Commands sheet (CAT-A440): taught once, then one tap away.
+function rows(list){
+  return cleanMoves(list).sort((a,b)=>b.at-a.at).slice(0,12).map(e=>{const cut=e.key.lastIndexOf('|'),goal=e.key.slice(0,cut),name=e.key.slice(cut+1),app=name.charAt(0).toUpperCase()+name.slice(1),say=e.alias||goal;
+    return {id:'learned',title:e.alias?goal:app?`In ${app}`:'Learned',example:say.charAt(0).toUpperCase()+say.slice(1),permission:`Talby learned this${app?` in ${app}`:''} and replays it on this PC, with no AI`};});
+}
 // Your own words for a learned task (CAT-A513): “call that task morning setup”, then just “morning setup”.
 function name(list,alias,now=Date.now()){
   const all=cleanMoves(list),when=e=>Math.max(e.at,e.used||0),last=all.reduce((a,e)=>!a||when(e)>=when(a)?e:a,null);if(!last)return null;
@@ -104,4 +109,4 @@ function named(list,text){
 }
 const newest=list=>cleanMoves(list).sort((a,b)=>b.at-a.at)[0]||null;
 const forgetLast=list=>{const all=cleanMoves(list),gone=all.reduce((a,e)=>!a||e.at>=a.at?e:a,null);return all.filter(e=>e!==gone);};
-module.exports={name,named,tell,newest,forgetLast,recall,learn,forget,cleanMoves,keyOf,MAX,MAX_STEPS};
+module.exports={rows,name,named,tell,newest,forgetLast,recall,learn,forget,cleanMoves,keyOf,MAX,MAX_STEPS};

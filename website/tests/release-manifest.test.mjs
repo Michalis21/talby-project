@@ -6,7 +6,10 @@ import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const base = JSON.parse(readFileSync('release/manifest.json', 'utf8'));
+// The same checks must pass before and after release day, so the pending base never depends on what is live today.
+const current = JSON.parse(readFileSync('release/manifest.json', 'utf8'));
+const base = { ...current, status: 'pending', release: null,
+  pending: current.pending || { headline: 'Being tested', message: 'Nothing to download yet.', nextVersion: '1.0.0', lastBuild: '1.0.0', lastBuildDate: '2026-12-01' } };
 const good = {
   ...base, status: 'available',
   release: { version: '1.0.0-rc.47', date: '2026-12-01', signed: false, artifacts: [
