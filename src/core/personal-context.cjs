@@ -55,7 +55,7 @@ function openTasks(tasks,today){
   };
 }
 
-function timerName(t){return t.label?clip(t.label,24):`${Math.round((t.seconds||0)/60)||1}-minute`;}
+function timerName(t){return t.label?clip(t.label,24).replace(/ timer$/,''):`${Math.round((t.seconds||0)/60)||1}-minute`;}
 
 // Requests the person repeats at about the same time of day, on 3+ different days in two weeks.
 function routines(chats,now){

@@ -11,7 +11,7 @@
     ['files','Files',['files','file','analyze','report','folder-connections','folder-list','folder-find','folder-read','folder-create','folder-report','folder-brief','folder-reconcile','export']],
     ['screen','Your screen',['screen-text','screen-memory']],
     ['words','Words',['clipboard','clip-history','snippet','dictionary']],
-    ['auto','On its own',['teach','schedule']],
+    ['auto','On its own',['teach','schedule','tally']],
     ['linked','Chrome and windows',['browser-tabs','browser-manage','browser-capture','browser-read','browser-click','browser-type','browser-fill','browser-download','browser-scroll','desktop-windows','desktop-inspect','desktop-read','desktop-act','desktop-focus','desktop-position','desktop-split']]
   ];
   const home=new Map(GROUPS.flatMap(([id,,ids])=>ids.map(command=>[command,id])));

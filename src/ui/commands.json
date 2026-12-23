@@ -320,6 +320,14 @@
     "offline": true
   },
   {
+    "id": "tally",
+    "title": "See what was done for free",
+    "example": "How much did you do without AI?",
+    "greek": "Πόσα έκανες χωρίς AI;",
+    "permission": "Talby’s own daily counts, numbers only",
+    "offline": true
+  },
+  {
     "id": "reminder",
     "title": "Remember something",
     "example": "Remind me in five minutes to drink water",
