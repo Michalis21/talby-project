@@ -4,7 +4,9 @@ const {interpretRequest}=require('../src/core/request-routing.cjs');
 const steps=[{said:'Open {x} | <b>',heard:'Open',proof:'It is running',passed:true,reply:'Done',speechStart:1000,speechEnd:2000,answerAt:3000,answerMs:1000,endAt:3700},
   {said:'Two',heard:null,proof:'P',passed:false,error:'No answer arrived',reply:'',speechStart:7000,speechEnd:8000,endAt:9000}];
 const reel={version:'1',commit:'abcdef123',recordedAt:'2026-12-22T06:00:00.000Z',steps};
-test('every reel request is one Talby handles itself, without a cloud or a question back',()=>{
+test('every reel request is one Talby handles itself, without a cloud or a question back',t=>{
+  // Midday: before dawn Talby rightly asks which day “tomorrow” means.
+  t.mock.timers.enable({apis:['Date'],now:new Date(2026,11,22,12,0).getTime()});
   for(const [i,s] of STEPS.entries()){if(s.follows){assert.ok(i>0,'a follow-up needs something before it');continue;}const r=interpretRequest(s.say);if(s.quiet){assert.equal(r.type,'cancel');continue;}assert.ok(!['ai','clarify'].includes(r.type),`${s.say} -> ${r.type}`);assert.ok(s.proof);}
 });
 test('captions keep time order and cannot be broken by the words in them',()=>{

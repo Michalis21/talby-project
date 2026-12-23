@@ -18,3 +18,12 @@ test('spoken numbers reach the on-PC answers for tips, splits, conversions and d
   for(const said of ['Tip fifteen percent on sixty','Split ninety euros four ways','What is a hundred divided by eight','Convert five miles to kilometers','How many miles is ten kilometres','What’s the date in thirty days','How many days until March third','How many days until December the twenty fifth'])assert.equal(interpretRequest(said).type,'calculation',said);
   assert.equal(interpretRequest('Type five miles to the office').text,'five miles to the office');
 });
+
+test('a password of a said length is made on the PC',()=>{
+  const {interpretRequest}=require('../src/core/request-routing.cjs');
+  for(const said of ['Give me a twelve character password','Make me a 20-character password','Generate a strong password with twenty characters','I need a password 14 characters long']){
+    const got=interpretRequest(said);assert.equal(got.type,'calculation',said);
+    const n=+/That’s (\d+) characters/.exec(got.result)[1];assert.equal(got.result.split('\n')[0].length,n,said);
+    assert.equal(n,{'Give me a twelve character password':12,'Make me a 20-character password':20,'Generate a strong password with twenty characters':20,'I need a password 14 characters long':14}[said],said);
+  }
+});
