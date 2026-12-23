@@ -2,7 +2,9 @@
 // People breathe in the middle of a sentence and the recognizer writes it down. The request must stay the same.
 const test=require('node:test'),assert=require('node:assert/strict');
 const {interpretRequest}=require('../src/core/request-routing.cjs');
-const now=Date.now();
+// The clock is held still at midday: two readings a millisecond apart could differ by a second (seen on CI).
+const now=new Date(2026,11,23,12,0,0).getTime();
+test.mock.timers.enable({apis:['Date'],now});
 const read=text=>{const {original,...intent}=interpretRequest(text,{now});return JSON.stringify(intent,(key,value)=>typeof value==='number'&&value>1e11?0:typeof value==='string'?value.toLowerCase().replace(/[.!?]+$/,''):value);};
 
 for(const [paused,plain] of [

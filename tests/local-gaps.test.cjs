@@ -35,3 +35,10 @@ test('camera, the busiest app and time left, said the everyday way',()=>{
   assert.equal(interpretRequest('How much longer on the timer').type,'timer-list');
   assert.equal(interpretRequest('Take a picture of the screen').type,'screenshot');
 });
+
+test('email in a list of apps, screenshots and a lost window',()=>{
+  assert.deepEqual(interpretRequest('Open my email and calendar').steps.map(s=>s.name),['mail','calendar']);
+  assert.equal(interpretRequest('Open email and Chrome').steps.length,2);
+  for(const said of ['Show my recent screenshots','Where did my screenshot go'])assert.deepEqual(interpretRequest(said),{type:'known-folder',folder:'screenshots'},said);
+  assert.deepEqual(interpretRequest('Where did my window go'),{type:'window',op:'restore',target:'current'});
+});
