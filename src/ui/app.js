@@ -1539,7 +1539,7 @@ window.TalbyGhost?.attach(commandInput,()=>[
   ...(state?.messages||[]).filter(m=>m.role==='user').map(m=>m.content??m.text).reverse(),
   ...(state?.learned||[]).map(row=>row.example),...(state?.moments?.says||[]).map(item=>item.say),
   ...(state?.capabilities||[]).map(row=>row.example),...SCREEN_SKILLS.map(row=>row.example)]);
-for(const id of ['settings-button','mobile-settings','mic-status'])$(id).onclick=settingsModal;
+for(const id of ['settings-button','mic-status'])$(id).onclick=settingsModal;
 $('provider-button').onclick=account;if($('intelligence-chip'))$('intelligence-chip').onclick=openIntelligence;$('memory-button').onclick=()=>window.TalbyPersonal.open();$('extensions-button').onclick=()=>window.TalbyExtensions.open();
 const fileButtons=[$('attach'),$('file-tool')];
 async function attachFile(){
