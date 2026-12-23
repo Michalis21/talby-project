@@ -17,9 +17,12 @@ class Desk:Form{
 const JAR=`
 class Jar:Form{
  [DllImport("user32.dll")]static extern bool SetForegroundWindow(IntPtr h);[DllImport("user32.dll")]static extern void keybd_event(byte k,byte s,uint f,UIntPtr e);
- public Jar(string log){Text="Jar check";ClientSize=new Size(420,160);StartPosition=FormStartPosition.CenterScreen;
+ public Jar(string log){Text="Jar check";ClientSize=new Size(420,230);StartPosition=FormStartPosition.CenterScreen;
   var box=new TextBox{Location=new Point(20,20),Width=260};var state=new Label{Text="Empty",Location=new Point(20,120),AutoSize=true};var b=new Button{Text="Stick label",Location=new Point(20,60),Size=new Size(260,34)};
   b.Click+=(s,e)=>{state.Text="Jar says "+box.Text;File.AppendAllText(log,"label "+box.Text+"\\n");box.Clear();box.Focus();};Controls.Add(box);Controls.Add(b);Controls.Add(state);
+  // A list whose item only opens on a double-click, as files and mail do.
+  var files=new ListBox{Location=new Point(20,150),Size=new Size(260,60)};files.Items.Add("Quarterly report");files.DoubleClick+=(s,e)=>{state.Text="Opened the report";File.AppendAllText(log,"opened\\n");};Controls.Add(files);
+  var menu=new ContextMenuStrip();menu.Items.Add("Archive report",null,(s,e)=>{state.Text="Report archived";File.AppendAllText(log,"archived\\n");});files.ContextMenuStrip=menu;
   Shown+=(s,e)=>{keybd_event(0x12,0,0,UIntPtr.Zero);SetForegroundWindow(Handle);keybd_event(0x12,0,2,UIntPtr.Zero);Activate();
    // Letting go of Alt over its own window leaves it in menu mode, where typed letters are swallowed: Escape ends that.
    keybd_event(0x1B,0,0,UIntPtr.Zero);keybd_event(0x1B,0,2,UIntPtr.Zero);box.Focus();};}
@@ -49,6 +52,8 @@ async function run({assert,report,db,command,last,front,swapFree,lookError,clear
     // The pretend planner finds a control by its name in the list it was sent, as a real one must.
     const sent=[];let wanted=null;
     restore=swapFree({act:async messages=>{const text=messages[1].content;sent.push(text);const n=Number(new RegExp('(\\d+)\\. \\w+: '+wanted.name).exec(text)?.[1]);
+      if(wanted.menu){const at=Number(new RegExp('(\\d+)\\. \\w+: '+wanted.menu).exec(text)?.[1]);return JSON.stringify(Number.isInteger(at)?{steps:[{do:'click',n:at}],finished:true,expect:wanted.expect,say:''}:{steps:[{do:'right',n}],finished:false,expect:'',say:''});}
+      if(wanted.open)return JSON.stringify({steps:[{do:'wait'},{do:'double',n}],finished:true,expect:wanted.expect,say:''});
       if(wanted.typed)return JSON.stringify({steps:[{do:'type',text:wanted.typed},{do:'click',n}],finished:true,expect:wanted.typed,say:''});
       if(wanted.keys)return JSON.stringify({steps:wanted.keys.map(combo=>({do:'key',combo})),finished:true,expect:wanted.expect,say:''});
       return JSON.stringify({steps:Number.isInteger(n)?[{do:'click',n}]:[],finished:true,expect:wanted.expect,say:Number.isInteger(n)?'':'not in the list'});}});
@@ -76,7 +81,11 @@ async function run({assert,report,db,command,last,front,swapFree,lookError,clear
     child.kill();await wait(300);child=spawn(exe,[log,'jar'],{stdio:'ignore'});for(let i=0;i<40&&at?.title!=='Jar check';i++){await wait(150);at=await front().catch(()=>null);}await wait(400);
     wanted={name:'Stick label',typed:'Plum'};const firstJar=await say('On my screen, label this jar Plum please'),jarSent=sent.length;
     const t4=performance.now(),secondJar=await say('On my screen, label this jar Sour Cherry please'),jarMs=Math.round(performance.now()-t4);
-    assert('Learned with one name, done with another, with no AI request (CAT-A505) · '+jarMs+' ms · '+firstJar.replace(/\s+/g,' ').slice(0,60)+' · '+secondJar.replace(/\s+/g,' ').slice(0,120)+' · '+did().slice(-60),/^Done\./.test(firstJar)&&/^Done\. I checked: “Sour Cherry”/.test(secondJar)&&/nothing left your PC/.test(secondJar)&&sent.length===jarSent&&/label Plum, label Sour Cherry$/.test(did()));
+    assert('Learned with one name, done with another, with no AI request (CAT-A505) · '+jarMs+' ms · '+firstJar.replace(/\s+/g,' ').slice(0,60)+' · '+secondJar.replace(/\s+/g,' ').slice(0,120)+' · '+did().slice(-60),/^Done\./.test(firstJar)&&/I’ve learned this one/.test(firstJar)&&!/I’ve learned this one/.test(secondJar)&&/^Done\. I checked: “Sour Cherry”/.test(secondJar)&&/nothing left your PC/.test(secondJar)&&sent.length===jarSent&&/label Plum, label Sour Cherry$/.test(did()));
+    wanted={name:'Quarterly report',open:true,expect:'Opened the report'};const opened=await say('On my screen, open the quarterly report please');
+    assert('It waits for loading, then double-clicks to open (CAT-A510) · '+opened.replace(/\s+/g,' ').slice(0,160)+' · '+did().slice(-30),/^Done\. I checked/.test(opened)&&/Double-clicked “Quarterly report”/.test(opened)&&/opened$/.test(did()));
+    wanted={name:'Quarterly report',menu:'Archive report',expect:'Report archived'};const filed=await say('On my screen, archive the quarterly report please');
+    assert('It right-clicks, reads the menu that opens and picks from it (CAT-A512) · '+filed.replace(/\s+/g,' ').slice(0,200)+' · '+did().slice(-30),/^Done\. I checked/.test(filed)&&/Right-clicked “Quarterly report”/.test(filed)&&/archived$/.test(did()));
     // “Show me how”: Talby only points; the window's own button is pressed here, standing in for the person's finger.
     child.kill();await wait(300);child=spawn(exe,[log],{stdio:'ignore'});for(let i=0;i<40&&at?.title!=='Desk check';i++){await wait(150);at=await front().catch(()=>null);}await wait(400);
     wanted={name:'Wrap lines',expect:'Lines are wrapped'};const pressed=did(),asks=sent.length;let done_=false,shownReply='';
@@ -86,8 +95,13 @@ async function run({assert,report,db,command,last,front,swapFree,lookError,clear
     assert('“Show me how” highlights the step, presses nothing, and goes on once the person has pressed it (CAT-A506) · '+pointed+' · '+shownReply.replace(/\s+/g,' ').slice(0,120),pointed&&untouched&&/^That’s it, you did it/.test(shownReply)&&sent.length===asks+1);
     const listed=await say('What have you learned to do?');
     assert('“What have you learned to do?” lists the learned tasks, with no AI (CAT-A507) · '+listed.replace(/\s+/g,' ').slice(0,140),/with no AI/.test(listed)&&/label this jar …/.test(listed)&&sent.length===asks+1);
+    // Named in your own words, a learned task runs from those words alone, with no AI.
+    // “That task” is the one just done, here replayed from memory.
+    await press('Start over');await wait(400);await inFront();await say('Turn on line wrapping in this window');
+    const call=await say('Call that task tidy lines'),n4=sent.length;await press('Start over');await wait(400);await inFront();const byName=await say('Do my tidy lines');
+    assert('A learned task runs by the name you gave it (CAT-A513) · '+call.slice(0,80)+' · '+byName.replace(/\s+/g,' ').slice(0,100),/now means/.test(call)&&/^Done\. I checked/.test(byName)&&sent.length===n4);
     // With no free AI, the model on the PC plans a “show me” and nothing is sent anywhere. Its reply is written here.
-    await press('Start over');await wait(400);
+    await press('Start over');await wait(400);await inFront();
     const cloudAsks=sent.length,localAsks=[],noCloud=swapFree({usable:()=>false,act:async()=>{throw new Error('the cloud was asked');}});
     const noLocal=swapLocal({act:async messages=>{localAsks.push(messages);const n=Number(/(\d+)\. \w+: Wrap lines/.exec(messages[1].content)?.[1]);return JSON.stringify({steps:[{do:'click',n}],finished:true,expect:'Lines are wrapped',say:''});}});
     const ear=listen();

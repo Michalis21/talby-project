@@ -25,13 +25,16 @@ const clip=(v,n)=>typeof v==='string'?v.replace(/[\x00-\x1f\x7f]/g,' ').replace(
 
 const SCHEMA=Object.freeze({type:'object',additionalProperties:false,required:['steps','finished','expect','say'],properties:{
   steps:{type:'array',maxItems:LIMITS.batch,items:{type:'object',additionalProperties:false,required:['do'],properties:{
-    do:{type:'string',enum:['click','type','key','scroll','open']},n:{type:'integer'},text:{type:'string'},combo:{type:'string'},direction:{type:'string',enum:['up','down']},name:{type:'string'}}}},
+    do:{type:'string',enum:['click','double','right','type','key','scroll','open','wait']},n:{type:'integer'},text:{type:'string'},combo:{type:'string'},direction:{type:'string',enum:['up','down']},name:{type:'string'}}}},
   finished:{type:'boolean'},expect:{type:'string'},say:{type:'string'}}});
 
 const SYSTEM=`You operate a Windows PC for a person, through Talby. You get their request, the window in front and a numbered list of its controls.
 Reply with JSON only: {"steps":[...],"finished":true|false,"expect":"...","say":"..."}.
 Steps, at most ${LIMITS.batch}, run in order:
 {"do":"click","n":12} presses control 12 of the list
+{"do":"double","n":12} double-clicks it, to open a file, a folder or an item in a list
+{"do":"right","n":12} right-clicks it, to open its menu; you are then shown what the menu holds
+{"do":"wait"} gives something that is still loading a few seconds, then you are shown the screen again
 {"do":"type","text":"..."} types where the cursor is
 {"do":"key","combo":"ctrl+s"} presses a key or shortcut (enter, tab, escape, arrows, page down, f1 to f12, ctrl/alt/shift + key)
 {"do":"scroll","direction":"down"}
@@ -65,6 +68,8 @@ const unseen=(items,known)=>{const had=new Set(known);return new Set(namesOf(ite
 const OPENER=/^(?:(?:main )?menu|more(?: options| actions)?|see more|view|settings|settings and more|preferences|options|tools|profile|user settings|account|my status)$/i;
 const openersOf=items=>items.map(labelOf).filter(n=>OPENER.test(n)).slice(0,4);
 
+// A press or double-click names a control of the list.
+const onControl=step=>step.do==='click'||step.do==='double'||step.do==='right';
 // The model's words become steps only after this. Anything unknown, out of range or malformed is refused as a whole.
 function parseReply(raw,count){
   let data;try{data=typeof raw==='string'?JSON.parse(raw.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g,'')):raw;}catch{return null;}
@@ -72,7 +77,8 @@ function parseReply(raw,count){
   const steps=[];
   for(const s of data.steps){
     if(!s||typeof s!=='object')return null;
-    if(s.do==='click'){if(!Number.isInteger(s.n)||s.n<1||s.n>count)return null;steps.push({do:'click',n:s.n});}
+    if(onControl(s)){if(!Number.isInteger(s.n)||s.n<1||s.n>count)return null;steps.push({do:s.do,n:s.n});}
+    else if(s.do==='wait')steps.push({do:'wait'});
     else if(s.do==='type'){
       // One line only: a line break would press Enter, which is a step of its own and may need a yes.
       const text=typeof s.text==='string'?s.text:'';if(!text.trim()||text.length>LIMITS.text||/[\x00-\x1f\x7f]/.test(text))return null;steps.push({do:'type',text});}
@@ -92,7 +98,7 @@ function sameControl(items,want){
 }
 // Why a step must wait for the person, or null.
 function needsYes(step,item,{window,typed,tabbed,items=[]}){
-  if(step.do==='click'&&riskyName(item.name))return item.name;
+  if(onControl(step)&&step.do!=='right'&&riskyName(item.name))return item.name;
   if(step.do==='key'){
     if(RISKY_KEYS.has(step.combo))return step.combo;
     if(step.combo==='enter'||step.combo==='space'){
@@ -112,8 +118,8 @@ function refusal(window){
 }
 // Steps that really ran, in words. A note to the model is not a step.
 const count=(run,number=false)=>{const n=run.done.filter(d=>!d.startsWith('(')).length;return number?n:n===1?'1 step':`${n} steps`;};
-const describe=(step,item)=>step.do==='click'?`Clicked “${labelOf(item)||'a control'}”`:step.do==='type'?`Typed “${step.text.slice(0,60)}”`:step.do==='key'?`Pressed ${step.combo}`:step.do==='scroll'?`Scrolled ${step.direction}`:`Opened ${step.name}`;
-const instruction=(step,item)=>step.do==='click'?`click “${labelOf(item)||'the highlighted control'}”`:step.do==='type'?`type “${step.text.slice(0,60)}”`:step.do==='key'?`press ${step.combo}`:step.do==='scroll'?`scroll ${step.direction}`:`open ${step.name}`;
+const describe=(step,item)=>step.do==='click'?`Clicked “${labelOf(item)||'a control'}”`:step.do==='double'?`Double-clicked “${labelOf(item)||'a control'}”`:step.do==='right'?`Right-clicked “${labelOf(item)||'a control'}”`:step.do==='wait'?'Waited for it to load':step.do==='type'?`Typed “${step.text.slice(0,60)}”`:step.do==='key'?`Pressed ${step.combo}`:step.do==='scroll'?`Scrolled ${step.direction}`:`Opened ${step.name}`;
+const instruction=(step,item)=>step.do==='click'?`click “${labelOf(item)||'the highlighted control'}”`:step.do==='right'?`right-click “${labelOf(item)||'the highlighted control'}”`:step.do==='double'?`double-click “${labelOf(item)||'the highlighted control'}”`:step.do==='type'?`type “${step.text.slice(0,60)}”`:step.do==='key'?`press ${step.combo}`:step.do==='scroll'?`scroll ${step.direction}`:`open ${step.name}`;
 const wait=(ms,signal)=>new Promise((resolve,reject)=>{if(signal?.aborted)return reject(new Error('Task cancelled.'));const t=setTimeout(()=>{signal?.removeEventListener('abort',stop);resolve();},ms);function stop(){clearTimeout(t);reject(new Error('Task cancelled.'));}signal?.addEventListener('abort',stop,{once:true});});
 
 // deps: look() → {window,items} | {window:null,items:[]}; words(window) → visible text, read and used on this PC only;
@@ -135,14 +141,16 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     // One go-ahead is for one step, whatever happens to it.
     const yes=allowed;allowed=null;
     // Every step looks again: the control must still be there, in a window Talby may work in.
-    if(step.do!=='open')screen=await (step.do==='click'&&step.want.kind==='Words'?lookWithWords():look());
+    if(step.do!=='open')screen=await (onControl(step)&&step.want.kind==='Words'?lookWithWords():look());
     const no=refusal(screen.window);if(no&&step.do!=='open')return {stop:end('refused',no)};
     if(!screen.window&&step.do!=='open')return {stop:end('stuck','Click into the app you want first, then say it again by voice.')};
-    let item=null;if(step.do==='click'){item=sameControl(screen.items,step.want);
+    let item=null;if(onControl(step)){item=sameControl(screen.items,step.want);
       // A window that is still drawing may not list it yet: one more look, then it counts as gone.
       if(!item){await wait(settle*2,signal);screen=await (step.want.kind==='Words'?lookWithWords():look());if(!screen.window||refusal(screen.window))return {lost:true};item=sameControl(screen.items,step.want);if(!item)return {lost:true};}
       // Something opened partway through a plan: the model hasn't seen it, so its next click is a guess. Look and ask again.
       if(run.planned&&run.acted&&unseen(screen.items,run.planned)>=2)return {lost:true};}
+    // Nothing is pressed while something loads; the next look sees what has appeared.
+    if(step.do==='wait'){say('Waiting for it to load…');await wait(settle*12,signal);run.done.push(describe(step,item));run.moves.push({do:'wait'});return {};}
     // Shown, not done: the step is pointed at, and the next one waits until the person's own action has changed the screen.
     if(show){
       const picture=async()=>`${describeScreen(screen)} ${screen.window?await words(screen.window):''}`;
@@ -153,22 +161,22 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
         if(await picture()!==was)break;
         if(now()-since>most.showMs)return {stop:end('waiting',`Your turn: ${instruction(step,item)}. Say “continue” once you have, and I’ll show you the next step.`)};
       }
-      waited+=now()-since;run.acted=true;run.done.push(describe(step,item));run.moves.push(step.do==='click'?{do:'click',name:item.name,kind:item.kind}:{...step});
+      waited+=now()-since;run.acted=true;run.done.push(describe(step,item));run.moves.push(onControl(step)?{do:step.do,name:item.name,kind:item.kind}:{...step});
       return {};
     }
     const why=needsYes(step,item,{window:screen.window,typed:run.typed,tabbed:run.tabbed,items:screen.items});
     if(why&&yes!==why){run.waiting=why;run.risky=true;return {ask:why,window:screen.window};}
-    say(step.do==='click'?`Clicking “${item.name.slice(0,40)}”…`:step.do==='open'?`Opening ${step.name}…`:step.do==='type'?'Typing…':'Working…');
+    say(onControl(step)?`${step.do==='double'?'Double-clicking':step.do==='right'?'Right-clicking':'Clicking'} “${item.name.slice(0,40)}”…`:step.do==='open'?`Opening ${step.name}…`:step.do==='type'?'Typing…':'Working…');
     // A press the PC refuses ends the run, but what was already done is still told.
     try{
-      if(step.do==='click')await click(item,screen.window.handle);
+      if(onControl(step))await click(item,screen.window.handle,step.do);
       else if(step.do==='open'){if(await open(step.name)===false)return {lost:true};}
       else await keys(step);
     }catch(error){if(signal?.aborted)throw error;return {stop:end('stuck',`${error.message||'That step didn’t work.'}${count(run,true)?` I stopped after ${count(run)}.`:' Nothing was changed.'}`)};}
     // What was typed stays unsent until the person said yes to sending it.
     if(step.do==='type')run.typed=true;else if(why)run.typed=false;
     run.tabbed=step.do==='key'?/(?:^|\+)tab$/.test(step.combo)||(run.tabbed&&/^(?:up|down|left|right)$/.test(step.combo)):false;
-    run.done.push(describe(step,item));run.moves.push(step.do==='click'?{do:'click',name:item.name,kind:item.kind}:{...step});
+    run.done.push(describe(step,item));run.moves.push(onControl(step)?{do:step.do,name:item.name,kind:item.kind}:{...step});
     run.acted=true;await wait(step.do==='open'?settle*4:settle,signal);return {};
   };
   // Runs the queued steps. Returns a final result, or null to look again.
@@ -199,7 +207,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     if(known?.moves.some(m=>m.kind==='Words')){run.sight=true;screen=await lookWithWords();}run.before=await visible();}
   // Learned moves first: done before, so no request is needed.
   if(!resume&&known){
-    run.planned=null;run.queue=known.moves.map(m=>m.do==='click'?{do:'click',want:{name:m.name,kind:m.kind,ref:null}}:{...m});run.expect=known.expect;
+    run.planned=null;run.queue=known.moves.map(m=>onControl(m)?{do:m.do,want:{name:m.name,kind:m.kind,ref:null}}:{...m});run.expect=known.expect;
     const all=run.queue.length,out=await drain();if(out)return out;
     if(run.done.length===all&&await proven())return end('done','',{learned:true,expect:run.expect});
     run.expect='';
@@ -238,7 +246,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     // The same plan on the same screen again means it isn't working; asking a third time would only spend the allowance.
     const mark=JSON.stringify([reply.steps,describeScreen(screen)]);if(reply.steps.length&&mark===run.last)return end('stuck','I tried that and nothing changed, so I stopped.');run.last=mark;
     run.planned=game?null:namesOf(items);run.acted=false;run.seen=[...new Set([...(run.seen||[]),...namesOf(items)])];
-    run.queue=reply.steps.map(s=>s.do==='click'?{do:'click',want:{ref:items[s.n-1].ref,name:items[s.n-1].name,kind:items[s.n-1].kind}}:s);
+    run.queue=reply.steps.map(s=>onControl(s)?{do:s.do,want:{ref:items[s.n-1].ref,name:items[s.n-1].name,kind:items[s.n-1].kind}}:s);
     run.finished=reply.finished;run.expect=reply.finished?reply.expect:'';
     const out=await drain();if(out)return out;
     if(run.finished){
@@ -273,15 +281,16 @@ function parseCloudActions(text){
   if(/^(?:forget|clear|delete|erase) (?:the |my |your )?(?:learned moves|learned steps|cloud actions)$/.test(s))return {op:'forget'};
   if(/^(?:what (?:tasks )?have you learned to do|what tasks have you learned|(?:show|list)(?: me)? (?:the |my |your )?learned (?:tasks|moves|steps))$/.test(s))return {op:'list'};
   if(/^(?:forget|delete|remove) (?:the )?(?:last|latest) (?:task|thing) you (?:learned|learnt)$/.test(s))return {op:'forget-last'};
+  const called=/^(?:call|name) (?:that|this|the last) task (.{2,40})$/.exec(s)||/^save (?:that|this|the last) task as (.{2,40})$/.exec(s);if(called)return {op:'name',name:called[1].replace(/^(?:as |“|")|[”".!]+$/g,'').trim()};
   return null;
 }
 
 // Is this a job for the screen? Only requests no local rule could take come here: ones Talby would refuse, or hand to the AI as a
 // question although they are orders about what is on the screen ("sort this column", "turn on dark mode in Spotify").
-const VERBS='sort|filter|archive|star|flag|pin|unpin|subscribe|unsubscribe|follow|unfollow|like|enable|disable|turn|switch|toggle|mark|select|highlight|insert|paste|zoom|move|drag|export|import|share|reply|forward|delete|remove|clear|change|set|put|apply|resize|rotate|crop|tick|untick|check|uncheck|fill|submit|click|tap|press|scroll|go|open|close|add|make|create|start|play|pause|find|replace|rename|save|copy|duplicate|merge|split|hide|show|expand|collapse|wrap|align|centre|center|indent|format|undo|redo|download|upload|attach|log|sign|join|leave|mute|unmute|accept|decline|choose|pick|type|write|enter|capitali[sz]e|bold|underline|update|refresh|connect|disconnect';
-const THING='button|link|tab|menu|toolbar|sidebar|ribbon|settings?|preferences|option|checkbox|box|field|form|column|row|cell|table|sheet|slide|slides|chart|font|text|paragraph|heading|title|line|page|document|file|folder|window|app|email|mail|message|chat|channel|conversation|thread|comment|post|video|song|track|playlist|album|picture|image|photo|layer|cart|basket|item|list|notification|notifications|dark mode|light mode|full screen|word wrap|game|board|piece|pawn|knight|bishop|rook|queen|king|card|level|all as read|bookmark|newsletter|theme|view|status';
-const APPS='word|excel|powerpoint|outlook|notepad|paint|photos|spotify|youtube|chrome|edge|firefox|brave|opera|gmail|whatsapp|telegram|discord|slack|teams|zoom|photoshop|illustrator|figma|canva|notion|onenote|obsidian|steam|vlc|calculator|calendar|explorer|github|vs code|visual studio(?: code)?|google (?:docs|sheets|slides|drive|maps)|netflix|instagram|facebook|linkedin|reddit|amazon';
-const ORDER=new RegExp(`^(?:please |can you |could you |now |just )*(?:${VERBS})\\b`),NAMED=new RegExp(`\\b(?:${THING})\\b`),IN_APP=new RegExp(`\\b(?:in|on|from|to) (?:the |my )?(?:${APPS})(?: app)?$`),HERE=/\b(?:this|these|that|here|selected|the (?:first|second|third|next|last|top|bottom))\b/;
+const VERBS='sort|filter|archive|star|flag|pin|unpin|subscribe|unsubscribe|follow|unfollow|like|enable|disable|turn|switch|toggle|mark|select|highlight|insert|paste|zoom|move|drag|export|import|share|reply|forward|delete|remove|clear|change|set|put|apply|freeze|block|report|snooze|react|raise|lower|blur|skip|empty|increase|decrease|invite|resolve|print|lock|unlock|group|ungroup|unfold|resize|rotate|crop|tick|untick|check|uncheck|fill|submit|click|tap|press|scroll|go|open|close|add|make|create|start|play|pause|find|replace|rename|save|copy|duplicate|merge|split|hide|show|expand|collapse|wrap|align|centre|center|indent|format|undo|redo|download|upload|attach|log|sign|join|leave|mute|unmute|accept|decline|choose|pick|type|write|enter|capitali[sz]e|bold|underline|update|refresh|connect|disconnect';
+const THING='button|link|tab|menu|toolbar|sidebar|ribbon|settings?|preferences|option|checkbox|box|field|form|column|row|cell|table|sheet|slide|slides|chart|font|text|paragraph|heading|title|line|page|document|file|folder|window|app|email|mail|message|chat|channel|conversation|thread|comment|post|video|song|track|playlist|album|picture|image|photo|layer|cart|basket|item|list|notification|notifications|dark mode|light mode|full screen|word wrap|game|board|piece|pawn|knight|bishop|rook|queen|king|card|level|all as read|bookmark|newsletter|theme|view|status|account|background|captions|subtitles|hand|sender|speed|brush|layers|rows|row|cells|columns|files|folders|tabs|messages|emails|page numbers|attachments?|branch|section|autosave|screen';
+const APPS='word|excel|powerpoint|outlook|notepad|paint|photos|spotify|youtube|chrome|edge|firefox|brave|opera|gmail|whatsapp|telegram|discord|slack|teams|zoom|photoshop|illustrator|figma|canva|notion|onenote|obsidian|steam|vlc|calculator|calendar|explorer|github|vs code|visual studio(?: code)?|google (?:docs|sheets|slides|drive|maps)|clock|settings|file explorer|netflix|instagram|facebook|linkedin|reddit|amazon';
+const ORDER=new RegExp(`^(?:please |can you |could you |now |just )*(?:${VERBS})\\b`),NAMED=new RegExp(`\\b(?:${THING})\\b`),IN_APP=new RegExp(`\\b(?:in|on|from|to) (?:the |my )?(?:${APPS})(?: app)?$`),HERE=/\b(?:this|these|that|here|selected|my (?:screen|background|status|hand|camera)|the (?:first|second|third|next|last|top|bottom))\b/;
 const FORCED=/^\s*(?:(?:hey |ok |okay )?talby[,:]?\s+)?(?:please\s+)?(?:(?:use|ask) (?:the |my )?(?:free )?(?:cloud|cloud ai|ai) to|cloud action[:,]?|on (?:my|the|this) screen[:,]?|in this (?:app|window|program)[:,]?)\s+(\S.{2,})$/i;
 // Games: only when asked to play in the window, never “Play Coldplay”.
 const PLAY=/^(?:please |can you |could you )*(?:play (?:this|the|my) (?:game|board|round|level)|play (?:this |the )?(?:2048|chess|checkers|sudoku|minesweeper|solitaire|wordle|tic tac toe|connect four|hangman|battleship)|play (?:my|the|your) (?:next )?(?:move|turn)|make (?:a|the|your|my) (?:next )?move|(?:solve|finish) (?:this|the) (?:game|puzzle|sudoku|board|wordle))(?: game| puzzle)?(?: for me| with me| against me| here| on my screen| now)*$/;
@@ -309,7 +318,7 @@ function cloudGoal(text,intent,{afterAnswer=false,writing=false}={}){
   // "Make this shorter" right after an answer is about the answer.
   if(afterAnswer||made)return null;
   if(!NAMED.test(s))return null;
-  return HERE.test(s)||/^(?:turn|switch|toggle|enable|disable|go|mark|zoom|scroll|sort|click|press)\b/.test(s)?text.trim():/^(?:change|move|insert|hide|remove|delete|close|expand|collapse|select|add|align|open)\b.*\bthe\b/.test(s)?text.trim():null;
+  return HERE.test(s)||/^(?:turn|switch|toggle|enable|disable|go|mark|zoom|scroll|sort|click|press|freeze|block|report|snooze|react|raise|lower|blur|skip|empty|collapse|unfold|expand|lock|unlock|group|ungroup|resolve|invite)\b/.test(s)?text.trim():/^(?:change|move|insert|hide|remove|delete|close|expand|collapse|select|add|align|open|share|crop|resize|rotate|increase|decrease|apply)\b.*\b(?:the|my)\b/.test(s)?text.trim():null;
 }
 const namesApp=text=>IN_APP.test(fold(text));
 module.exports={runCloudAction,cloudGoal,namesApp,isGame,parseShow,GAME,report,parseReply,buildMessages,describeScreen,needsYes,refusal,parseCloudActions,SCHEMA,LIMITS,CONSENT};

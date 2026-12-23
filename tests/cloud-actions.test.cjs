@@ -199,3 +199,46 @@ test('a result that shows up late on a slow PC is still confirmed',async()=>{
     words:async()=>++reads>5?'Arrived':'',click:async()=>{},ask:async()=>JSON.stringify({steps:[{do:'click',n:1}],finished:true,expect:'Arrived',say:''})});
   assert.equal(r.state,'done');
 });
+
+test('a double-click opens things, a wait presses nothing, and both are learned (CAT-A510)',()=>{
+  const reply=ca.parseReply({steps:[{do:'double',n:2},{do:'wait'}],finished:false,expect:'',say:''},3);
+  assert.deepEqual(reply.steps,[{do:'double',n:2},{do:'wait'}]);
+  assert.equal(ca.parseReply({steps:[{do:'double',n:9}],finished:false,expect:'',say:''},3),null);
+  assert.equal(ca.needsYes({do:'double'},{name:'Delete all'},{}),'Delete all');
+});
+
+test('more ordinary orders about what is on screen reach cloud actions (CAT-A511)',()=>{
+  const goal=t=>ca.cloudGoal(t,interpretRequest(t,{messages:[]}),{writing:writingRequest(t)});
+  for(const t of ['freeze the top row','merge these cells','block this sender','snooze this email until tomorrow','react to the last message with a heart',
+    'raise my hand','blur my background','share my screen','crop the image to a square','increase the brush size','turn on disappearing messages','invite someone to this channel'])assert.equal(goal(t),t);
+  for(const t of ['report on the economy','share your thoughts','increase my vocabulary','skip to the good news','group therapy near me','print hello world in python'])assert.equal(goal(t),null,t);
+});
+
+test('a right-click only opens a menu, so it never waits for a yes (CAT-A512)',()=>{
+  assert.deepEqual(ca.parseReply({steps:[{do:'right',n:1}],finished:false,expect:'',say:''},2).steps,[{do:'right',n:1}]);
+  assert.equal(ca.needsYes({do:'right'},{name:'Delete all'},{}),null);
+});
+
+test('a learned task can be given your own name and run by it (CAT-A513)',()=>{
+  const learned=require('../src/core/learned-moves.cjs');
+  assert.deepEqual(ca.parseCloudActions('Talby, call that task morning setup please'),{op:'name',name:'morning setup'});
+  assert.deepEqual(ca.parseCloudActions('save this task as tidy up'),{op:'name',name:'tidy up'});
+  assert.equal(ca.parseCloudActions('call that number'),null);
+  const saved=[{key:'turn on wrap lines|notepad',expect:'Wrapped',moves:[{do:'key',combo:'ctrl+h'}],at:1}];
+  const {list,goal}=learned.name(saved,'Morning setup',2);assert.equal(goal,'turn on wrap lines');
+  for(const said of ['morning setup','Do my morning setup','run morning setup please'])assert.equal(learned.named(list,said)?.goal,'turn on wrap lines',said);
+  assert.equal(learned.named(list,'what is a morning setup'),null);
+  assert.match(learned.tell(list),/\*\*Morning setup\*\*/);
+  assert.equal(learned.name([],'x'),null);
+  // Replaying an older task makes it “that task”.
+  const two=[...saved,{key:'open the report|notepad',expect:'Report',moves:[{do:'key',combo:'ctrl+o'}],at:5}];
+  const again=learned.learn(two,{goal:'turn on wrap lines',result:{state:'done',learned:true,run:{app:'notepad'}},now:9});
+  assert.equal(learned.name(again,'x y').goal,'turn on wrap lines');assert.equal(learned.name(two,'x y').goal,'open the report');
+});
+
+test('learned tasks count their repeats (CAT-A514)',()=>{
+  const learned=require('../src/core/learned-moves.cjs');
+  let list=learned.learn([],{goal:'turn on wrap lines',result:{state:'done',expect:'ok',run:{app:'notepad',moves:[{do:'key',combo:'ctrl+h'}]}},now:1});
+  for(let i=0;i<2;i++)list=learned.learn(list,{goal:'turn on wrap lines',result:{state:'done',learned:true,run:{app:'notepad'}},now:5+i});
+  assert.match(learned.tell(list),/I’ve learned 1 thing, .*done 2 times since/s);
+});
