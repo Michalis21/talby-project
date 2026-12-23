@@ -785,7 +785,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
     if(!write&&!agentPlan&&source!=='schedule'&&process.platform==='win32'&&desktopBridge&&!selectedFile&&!require('./core/free-eligibility.cjs').originsOf(intent).length){
       const last=currentChat().messages.slice(0,-1).at(-1);
       const goal=cloudWaiting(text)?.goal||require('./core/cloud-actions.cjs').cloudGoal(text,intent,{writing:writingRequest(text),afterAnswer:last?.role==='assistant'&&['ai','ai-local'].includes(last.kind)&&Date.now()-last.time<600000});
-      const reply=goal&&await cloudAction(goal,{text,wentAhead,again:cloudAgain,signal,scope,taskId});
+      const reply=goal&&await cloudAction(goal,{text,wentAhead,again:cloudAgain,signal,scope,taskId,find:intent.type==='numbers'?intent.query:null});
       if(reply){tallyAs=reply.used||null;delete reply.used;if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}
     }
     if(intent.type==='blocked')throw Object.assign(new Error(intent.message+(process.platform==='win32'&&freeCloud?.snapshot().connected===false&&!['local','manual'].includes(normalizeMode(db.settings.routeMode))&&db.settings.cloudActions!==false&&require('./core/cloud-actions.cjs').cloudGoal(text,intent)?' Or connect free AI in Account & plan, and I can work out the steps in the app in front.':'')),{reason:intent.reason,notStarted:true});
@@ -1185,7 +1185,7 @@ async function prepareLocal(intent,signal){
 }
 // Cloud actions (CAT-A501): the loop, its checks and its words live in core/cloud-actions.cjs. Here it gets eyes, hands and the free AI.
 // Returns null when this can't or may not run, so the request goes on the usual way.
-async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId}){
+async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=null}){
   const ca=require('./core/cloud-actions.cjs'),moves=require('./core/learned-moves.cjs'),{personalReason}=require('./core/free-eligibility.cjs');
   const waiting=cloudWaiting(text);cloudPause=null;lastGoAhead=null;
   if(privateActive()||['local','manual'].includes(normalizeMode(db.settings.routeMode))||db.settings.cloudActions===false)return null;
@@ -1195,7 +1195,11 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId}){
   const again3=async read=>{for(let i=0;;i++){try{return await read();}catch(error){if(signal.aborted||i===4||error.code==='talby')throw error;cloudLookError=String(error.code||error.message).slice(0,80);await new Promise(r=>setTimeout(r,200*(i+1)));}}};
   const look=async()=>{try{const {window,items}=await again3(()=>desktopBridge.listFront({talbyPid:process.pid,signal}));return {window,items:items.filter(i=>i.name.trim())};}
     catch(error){if(signal.aborted)throw error;return {window:null,items:[]};}};
+  // “Show me how to …” points at each step and lets the person do it (CAT-A506).
+  const showing=waiting?.run?.show===true||Boolean(ca.parseShow(waiting?.request||text));
   const first=await look(),known=first.window&&!waiting&&!ca.isGame(goal)?moves.recall(db.settings.learnedMoves,goal,first.window.app):null;
+  // One control has exactly that name: pointing at it needs no AI.
+  if(find&&first.window&&controlGuide.matches(first.items,find).length===1)return null;
   const usable=freeCloud?.usable()===true;if(!usable&&!known)return null;
   // Typed in Talby itself, no app is in front: only a request that names its app can still be done (it is opened first).
   if(!first.window&&!waiting&&!ca.namesApp(goal))return goal===text.trim()&&!/\bthis (?:window|app|page|screen)\b/i.test(goal)?null:{message:'I can’t see an app in front. Click into the one you mean, then say it again by voice.',evidence:{state:'unchanged',method:'uia-read'}};
@@ -1207,10 +1211,12 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId}){
   }
   if(waiting?.kind==='words'&&wentAhead)persistField('settings',{...db.settings,cloudWords:true});
   const act=async step=>{const r=await executeLocal(step,signal);if(r?.evidence?.state==='unchanged')throw Object.assign(new Error(r.message||'That did nothing.'),{notStarted:true});return r;};
-  pausableWorkflow={id:taskId,requested:false};syncHandsOff();let result;
+  // While showing, the person's own mouse is the point, so it never counts as taking over.
+  pausableWorkflow=showing?null:{id:taskId,requested:false};syncHandsOff();let result;
   try{
     result=await ca.runCloudAction({goal,look,signal,known,resume:waiting&&waiting.kind!=='consent'?waiting.run:null,approved:wentAhead&&waiting?.kind==='step',
       paused:()=>pausableWorkflow?.requested===true,say:words=>runtime.set(/^Working out/.test(words)?'thinking':'executing',words),
+      show:showing?async({item,window,text:step})=>{runtime.set('executing',`Your turn: ${step}`);hideNumbers();if(item?.bounds)try{await showNumbers(window,[item],{highlight:true,signal});}catch(error){if(signal.aborted)throw error;}}:null,
       game:ca.isGame(goal),left:()=>freeCloud?.snapshot().remaining??0,maySee:db.settings.cloudWords===true,see:async window=>{
         const {windowsOcr}=require('./core/screen-text.cjs');let shot=null;
         try{shot=await captureWindowFile(window);const {results:[one]=[]}=await windowsOcr([shot.file],{signal,words:true});return one?.ok?require('./core/screen-words.cjs').screenWords(one,window):{items:[],text:''};}
@@ -1225,9 +1231,11 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId}){
       open:async name=>{const target=interpretRequest('open '+name,{messages:[]});if(!['app','website','start-app','address'].includes(target.type))return false;
         try{await act(target);return true;}catch(error){if(signal.aborted||/blocked in Extensions/.test(error.message))throw error;return false;}},
       ask:(messages,schema)=>{if(!usable)throw Object.assign(new Error('The steps I remembered didn’t work here, and free AI isn’t available right now.'),{code:'unavailable'});return freeCloud.act(messages,schema,signal);}});
-  }finally{if(pausableWorkflow?.id===taskId){pausableWorkflow=null;syncHandsOff();}}
+  }finally{if(showing)hideNumbers();if(pausableWorkflow?.id===taskId){pausableWorkflow=null;syncHandsOff();}}
+  if(result.state==='waiting'){cloudPause={kind:'paused',request:text,goal,run:result.run,at:Date.now(),scope,chat:db.active};}
   if(result.state==='words'){await issueApproval(text,{window:result.window});cloudPause={kind:'words',request:text,goal,run:result.run,at:Date.now()};return {message:require('./core/screen-words.cjs')[ca.isGame(goal)?'GAME_CONSENT':'CONSENT'],evidence:{state:result.steps?'handoff':'unchanged',method:result.steps?'uia-invoke':'uia-read'}};}
   if(result.state==='approval'){await issueApproval(text,{window:result.window});cloudPause={kind:'step',request:text,goal,run:result.run,at:Date.now()};}
+  else if(result.state==='waiting'){voiceNotice='';}
   else if(result.state==='paused'){voiceNotice='';cloudPause={kind:'paused',request:text,goal,run:result.run,at:Date.now(),scope,chat:db.active};}
   else{
     const before=db.settings.learnedMoves||[],after=result.state==='done'?moves.learn(before,{goal,result}):known&&!result.learned?moves.forget(before,goal,first.window.app):before;
@@ -4066,7 +4074,7 @@ app.whenReady().then(async()=>{
             {const file=selectedFile,mode=db.settings.routeMode;selectedFile=null;db.settings.routeMode='auto';
               try{await require('./dev/cloud-actions-smoke.cjs').run({assert,report,db,command,last:()=>currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'',front:()=>desktopBridge.foregroundWindow({}),
                 swapFree:fake=>{const real=freeCloud;freeCloud=Object.assign(Object.create(real),{usable:()=>true,snapshot:()=>({...real.snapshot(),state:'ready',connected:true,usable:true,remaining:48,limit:50})},fake);return ()=>{freeCloud=real;};},
-                lookError:()=>cloudLookError,clearSettings:()=>{delete db.settings.cloudActions;db.settings.cloudWords=false;db.settings.learnedMoves=[];save();}});}
+                lookError:()=>cloudLookError,pointing:()=>!!numberOverlay,press:async name=>{const {window,items}=await desktopBridge.listFront({talbyPid:process.pid});await desktopBridge.clickRef(items.find(i=>i.name===name).ref,window.handle);},clearSettings:()=>{delete db.settings.cloudActions;db.settings.cloudWords=false;db.settings.learnedMoves=[];save();}});}
               catch(error){assert('Cloud actions in a real window (CAT-A501) · '+error.message,false);}
               finally{selectedFile=file;db.settings.routeMode=mode;}
               // A closed window leaves nothing in front, and Windows then only brings a fresh app forward.
