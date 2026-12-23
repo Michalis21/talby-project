@@ -3320,7 +3320,7 @@ app.whenReady().then(async()=>{
   naturalVoice=new NaturalVoice({python:voiceConfig().python,script:path.join(audioDir,'natural_voice.py'),model:naturalModel.destination,ready:()=>naturalModel.ready(),
     play:packet=>speechEngine.call(`window.talbySpeech?window.talbySpeech.play(${JSON.stringify(packet)}):{started:false}`),silence:()=>speechEngine.call('window.talbySpeech?.silence()').catch(()=>{})});
   // The small model that understands other wordings (23 MB) arrives quietly; until then the exact rules work as before.
-  meaningModel=new StandardSpeech({python:voiceConfig().python,script:path.join(audioDir,'install_model.py'),model:'meaning',manifest:path.join(audioDir,'meaning-manifest.json'),destination:path.join(app.getPath('userData'),'meaning')});
+  meaningModel=new StandardSpeech({python:voiceConfig().python,script:path.join(audioDir,'install_model.py'),model:'meaning',manifest:path.join(audioDir,'meaning-manifest.json'),destination:(smokeMode&&process.env.TALBY_SMOKE_MEANING)||path.join(app.getPath('userData'),'meaning')});
   meaning=new (require('./core/meaning.cjs').MeaningMatcher)({python:voiceConfig().python,script:path.join(audioDir,'meaning.py'),model:path.join(meaningModel.destination,'model_quantized.onnx'),tokenizer:path.join(audioDir,'meaning','tokenizer.json')});
   const prepareMeaning=()=>{if(closing||smokeMode)return;meaningModel.ensure().then(()=>{if(!closing)return meaning.warm();}).catch(()=>{});};
   setTimeout(prepareMeaning,8000).unref?.();setInterval(prepareMeaning,60*60*1000).unref?.();
@@ -4042,6 +4042,9 @@ app.whenReady().then(async()=>{
         {const before=await clip.readText();await clip.writeText('Rent 1,200.00\nPower 84.50');await command('Add up what I copied');const added=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
           await command('Copy that');const figure=await clip.readText();await clip.writeText(before);
           assert('“Add up what I copied” totals the clipboard and “copy that” copies the number alone (CAT-A633) · '+added.slice(0,40),/^Total 1,284\.50 from 2 numbers/.test(added)&&figure==='1,284.50');}
+        // Other wordings (CAT-A636), with the real model where the runner installed it: a sure one runs, chat does not.
+        if(process.env.TALBY_SMOKE_MEANING){await meaning.warm();await command('Which day is it today, then');const day=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+          assert('Other wordings are understood by the model on this PC, and said back (CAT-A636) · '+day.slice(0,60),meaningModel.ready()&&/I took that as “what's the date today”/.test(day));}
         // Clean what I copied (CAT-A634): the real clipboard loses the tracking tags, and undo puts the original back.
         {const before=await clip.readText(),dirty='https://example.com/a?id=7&utm_source=mail&fbclid=abc';await clip.writeText(dirty);await command('Clean the link I copied');const cleaned=await clip.readText();
           await command('Undo the clipboard change');const back=await clip.readText();await clip.writeText(before);
