@@ -124,6 +124,8 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
     if(follow)return follow.type==='help'||follow.type==='clarify'?follow:validateAction(follow);
   }
   if(previous&&!pending){const same=require('./pc-state.cjs').stateFollowup(text,previous.text,parseIntent);if(same)return same;}
+  const exact=require('./exact-zoom.cjs').exactZoom(text);
+  if(exact){if(exact.message)return {type:'clarify',message:exact.message};text=exact.text;}
   let intent=parseIntent(text);
   {const refined=require('./search-refine.cjs').refine(text,intent,messages,parseIntent);if(refined)return refined;}
   // Everyday words for Tolby and the calendar: “What’s next?”, “Leave me alone until 3”, “How’s my week looking?” (CAT-A406).
