@@ -49,3 +49,12 @@ test('asked once more with nothing left to do, it still says it couldn’t confi
   const {asked,r}=await play('find-word',[reply([{do:'click',n:4}],{finished:true}),reply([])]);
   assert.equal(asked,2);assert.equal(r.state,'unproven');
 });
+
+test('“it can’t be done” with an unopened menu in sight is asked about once',async()=>{
+  const {s,asked}=await play('mute-chat',[reply([]),reply([{do:'click',n:3}])]);
+  assert.deepEqual(s.did,['click Menu']);assert.ok(asked>2);
+});
+test('with nothing to open, “it can’t be done” is final, and it is never asked twice',async()=>{
+  assert.equal((await play('impossible',[reply([])])).asked,1);
+  assert.equal((await play('dark-mode',[reply([]),reply([])])).asked,2);
+});

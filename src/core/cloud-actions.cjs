@@ -61,6 +61,10 @@ function buildMessages(goal,screen,done,game=false){
 const namesOf=items=>items.filter(i=>i.kind!=='Words').map(i=>fold(i.name||'')).filter(Boolean);
 const unseen=(items,known)=>{const had=new Set(known);return new Set(namesOf(items).filter(n=>!had.has(n))).size;};
 
+// Controls that usually hold more inside. A small model often says a thing can't be done without pressing any of them.
+const OPENER=/^(?:(?:main )?menu|more(?: options| actions)?|see more|view|settings|settings and more|preferences|options|tools|profile|user settings|account|my status)$/i;
+const openersOf=items=>items.map(labelOf).filter(n=>OPENER.test(n)).slice(0,4);
+
 // The model's words become steps only after this. Anything unknown, out of range or malformed is refused as a whole.
 function parseReply(raw,count){
   let data;try{data=typeof raw==='string'?JSON.parse(raw.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g,'')):raw;}catch{return null;}
@@ -208,6 +212,10 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     // It was asked whether anything was left to do, and had nothing to add.
     if(run.checked&&!reply.steps.length&&!reply.finished)return end('unproven',reply.say);
     if(!reply.steps.length&&!reply.finished){const out=await blind();if(out)return out;if(out===false)continue;}
+    // Nothing was tried yet and something here may hold what it was looking for: asked to look once, never twice.
+    if(!reply.steps.length&&!reply.finished&&!game&&!run.urged&&!run.done.length&&run.requests-from.requests<most.requests){
+      const openers=openersOf(items);if(openers.length){run.urged=true;run.done.push(`(Before giving up: it may be inside ${openers.map(n=>`“${n}”`).join(' or ')}, or further down. Press one or scroll to see. If this is clearly the wrong kind of app, reply with no steps again.)`);continue;}
+    }
     if(!reply.steps.length&&!reply.finished)return end('stuck',reply.say||'I couldn’t find a way to do that in this window.');
     // The same plan on the same screen again means it isn't working; asking a third time would only spend the allowance.
     const mark=JSON.stringify([reply.steps,describeScreen(screen)]);if(reply.steps.length&&mark===run.last)return end('stuck','I tried that and nothing changed, so I stopped.');run.last=mark;
