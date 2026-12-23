@@ -42,3 +42,10 @@ test('a misheard reminder is still understood in the small hours',t=>{
   t.mock.timers.enable({apis:['Date'],now:new Date(2026,11,23,3,0).getTime()});
   assert.match(fixMisheard('Mind me to call the dentist tomorrow at nine.',{installed:[]}),/^Remind me to call the dentist tomorrow at nine/i);
 });
+
+test('a reminder for “tomorrow” with no time is set at any hour, and says when',t=>{
+  const {interpretRequest}=require('../src/core/request-routing.cjs');
+  t.mock.timers.enable({apis:['Date']});
+  for(let hour=0;hour<24;hour++){t.mock.timers.setTime(new Date(2026,11,23,hour,27).getTime());
+    for(const said of ['Remind me about this tomorrow','Remind me to call Alex tomorrow']){const got=interpretRequest(said,{messages:[]});assert.equal(got.type,'timer',hour+' '+said);assert.match(got.label,/09:00\)$/);}}
+});
