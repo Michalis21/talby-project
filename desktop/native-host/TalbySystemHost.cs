@@ -48,6 +48,22 @@ internal interface IPropertyStore {
 internal interface IAudioMeterInformation {
     [PreserveSig] int GetPeakValue(out float peak);
 }
+// Windows' own sound flyout chooses the speakers through this one. Only the last call is used; the others keep its place in the list.
+[ComImport,Guid("870AF99C-171D-4F9E-AF0D-E63DF40C2BC9")] internal class PolicyConfigCom {}
+[Guid("F8679F50-850A-41CF-9C72-430F290290C8"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+internal interface IPolicyConfig {
+    [PreserveSig] int GetMixFormat(IntPtr a,IntPtr b);
+    [PreserveSig] int GetDeviceFormat(IntPtr a,int b,IntPtr c);
+    [PreserveSig] int ResetDeviceFormat(IntPtr a);
+    [PreserveSig] int SetDeviceFormat(IntPtr a,IntPtr b,IntPtr c);
+    [PreserveSig] int GetProcessingPeriod(IntPtr a,int b,IntPtr c,IntPtr d);
+    [PreserveSig] int SetProcessingPeriod(IntPtr a,IntPtr b);
+    [PreserveSig] int GetShareMode(IntPtr a,IntPtr b);
+    [PreserveSig] int SetShareMode(IntPtr a,IntPtr b);
+    [PreserveSig] int GetPropertyValue(IntPtr a,int b,IntPtr c,IntPtr d);
+    [PreserveSig] int SetPropertyValue(IntPtr a,int b,IntPtr c,IntPtr d);
+    [PreserveSig] int SetDefaultEndpoint([MarshalAs(UnmanagedType.LPWStr)] string id,int role);
+}
 // The volume mixer: one session per app that has a sound stream.
 [Guid("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 internal interface IAudioSessionManager2 {
@@ -240,6 +256,76 @@ internal static class TalbySystemHost {
             }
         }catch{}
         return new {present=true,output=DeviceName(device),others=others,playing=playing,volume=ReadVolume(Endpoint())};
+    }
+
+    // ---- Which speakers, and the microphone ---------------------------------
+    // 1 speakers, 3 headphones, 5 headset, 9 a screen or TV; -1 when Windows doesn't say.
+    static int DeviceForm(IMMDevice device){
+        try{
+            IPropertyStore store;if(device.OpenPropertyStore(0,out store)!=0||store==null)return -1;
+            var key=new PropertyKey{Format=new Guid("1DA5D803-D492-4EDD-8C23-E0C0FFEE7F0E"),Id=0};PropVariant value;
+            if(store.GetValue(ref key,out value)!=0)return -1;
+            int form=value.Type==19?(int)(value.Value.ToInt64()&0xffffffffL):-1;PropVariantClear(ref value);return form;
+        }catch{return -1;}
+    }
+    static string DefaultId(IMMDeviceEnumerator enumerator,int flow,int role){IMMDevice device;string id;return enumerator.GetDefaultAudioEndpoint(flow,role,out device)==0&&device!=null&&device.GetId(out id)==0?id:null;}
+    static object Output(Dictionary<string,object> request){
+        var enumerator=(IMMDeviceEnumerator)new MMDeviceEnumeratorCom();string want=request.ContainsKey("id")?Str(request,"id",200):null,before=DefaultId(enumerator,0,1);
+        IMMDeviceCollection all;uint count;if(enumerator.EnumAudioEndpoints(0,1,out all)!=0||all==null||all.GetCount(out count)!=0)throw new Failure("audio","Windows did not list the speakers.");
+        var ids=new List<string>();var names=new List<string>();var forms=new List<int>();
+        for(uint i=0;i<count&&ids.Count<16;i++){IMMDevice device;string id;if(all.Item(i,out device)!=0||device==null||device.GetId(out id)!=0)continue;string name=DeviceName(device);if(name==null)continue;ids.Add(id);names.Add(name);forms.Add(DeviceForm(device));}
+        if(want!=null){
+            if(!ids.Contains(want))throw new Failure("audio","Those speakers are not connected any more.");
+            {
+                IPolicyConfig policy;try{policy=(IPolicyConfig)new PolicyConfigCom();}catch{throw new Failure("unavailable","This Windows does not let apps choose the speakers.");}
+                SideEffectStarted=true;
+                // Sounds, music and calls together, as the Windows sound flyout does.
+                for(int role=0;role<3;role++)if(policy.SetDefaultEndpoint(want,role)!=0)throw new Failure("audio","Windows rejected the change of speakers.",true);
+                string after=DefaultId(enumerator,0,1);for(int i=0;i<20&&after!=want;i++){Thread.Sleep(25);after=DefaultId(enumerator,0,1);}
+                if(after!=want)throw new Failure("not_verified","Windows did not confirm the change of speakers.",true);
+            }
+        }
+        string now=DefaultId(enumerator,0,1);var devices=new List<object>();
+        for(int i=0;i<ids.Count;i++)devices.Add(new {id=ids[i],name=names[i],form=forms[i],current=ids[i]==now});
+        return new {devices=devices,before=before,current=now,verified=want==null||now==want};
+    }
+    // open: the person says nobody can hear them, so the microphone is unmuted, and raised if it was turned right down.
+    static object Microphone(Dictionary<string,object> request){
+        object raw;bool open=request.TryGetValue("open",out raw)&&raw is bool&&(bool)raw;
+        var enumerator=(IMMDeviceEnumerator)new MMDeviceEnumeratorCom();IMMDevice device;
+        if(enumerator.GetDefaultAudioEndpoint(1,1,out device)!=0||device==null)return new {present=false};
+        Guid iid=typeof(IAudioEndpointVolume).GUID;object endpoint;
+        if(device.Activate(ref iid,23,IntPtr.Zero,out endpoint)!=0||endpoint==null)return new {present=true,name=DeviceName(device)};
+        var volume=(IAudioEndpointVolume)endpoint;
+        if(open){
+            Guid context=Guid.Empty;SideEffectStarted=true;
+            if(volume.SetMute(false,ref context)!=0)throw new Failure("audio","Windows rejected the microphone change.",true);
+            if((int)ReadVolume(volume)["level"]<20)volume.SetMasterVolumeLevelScalar(0.8f,ref context);
+        }
+        var state=ReadVolume(volume);return new {present=true,name=DeviceName(device),level=state["level"],muted=state["muted"]};
+    }
+
+    // ---- What is working the PC hard ----------------------------------------
+    // The processor time of every program over a short moment. Names only: no window titles, files or command lines.
+    static object Busy(){
+        var before=new Dictionary<int,double>();var clock=Stopwatch.StartNew();
+        foreach(Process p in Process.GetProcesses())using(p){try{before[p.Id]=p.TotalProcessorTime.TotalMilliseconds;}catch{}}
+        Thread.Sleep(900);
+        double span=0;var sum=new Dictionary<string,double>(StringComparer.OrdinalIgnoreCase);double all=0;
+        foreach(Process p in Process.GetProcesses())using(p){
+            try{double was,now=p.TotalProcessorTime.TotalMilliseconds;if(p.Id==0||!before.TryGetValue(p.Id,out was)||now<=was)continue;double had;sum.TryGetValue(p.ProcessName,out had);sum[p.ProcessName]=had+now-was;all+=now-was;}catch{}
+        }
+        span=clock.Elapsed.TotalMilliseconds*Environment.ProcessorCount;
+        var names=new List<string>(sum.Keys);names.Sort(delegate(string a,string b){return sum[b].CompareTo(sum[a]);});
+        var apps=new List<object>();foreach(string name in names){if(apps.Count>=24)break;apps.Add(new {name=name,share=Math.Round(sum[name]/span*100,1)});}
+        return new {busy=Math.Min(100,Math.Round(all/span*100)),apps=apps};
+    }
+    [StructLayout(LayoutKind.Sequential)] struct BinInfo{public int Size;public long Bytes;public long Items;}
+    [DllImport("shell32.dll",CharSet=CharSet.Unicode)] static extern int SHQueryRecycleBin(string root,ref BinInfo info);
+    static object Bin(){
+        var info=new BinInfo{Size=Marshal.SizeOf(typeof(BinInfo))};
+        if(SHQueryRecycleBin(null,ref info)!=0)throw new Failure("unavailable","Windows did not report the Recycle Bin.");
+        return new {size=info.Bytes,items=info.Items};
     }
 
     // ---- The volume of one app ----------------------------------------------
@@ -498,7 +584,15 @@ internal static class TalbySystemHost {
         int cloaked;if(DwmCloaked(hwnd,14,out cloaked,4)==0&&cloaked!=0)return false;
         var title=new StringBuilder(4);return GetWindowText(hwnd,title,4)>0;
     }
-    static List<object> AppWindows(){var list=new List<object>();EnumWindows(delegate(IntPtr h,IntPtr d){try{if(AppWindow(h)){var w=Describe(h);if(!Blocked.Contains((string)w["app"]))list.Add(w);}}catch{}return list.Count<60;},IntPtr.Zero);return list;}
+    // An app that stopped answering. Windows then hides its window and shows a stand-in ("Ghost") in its place.
+    [DllImport("user32.dll")] static extern bool IsHungAppWindow(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern IntPtr HungWindowFromGhostWindow(IntPtr hwnd);
+    static IntPtr Real(IntPtr h,out bool hung){
+        var cls=new StringBuilder(16);GetClassName(h,cls,16);hung=false;
+        if(cls.ToString()=="Ghost"){try{IntPtr real=HungWindowFromGhostWindow(h);if(real!=IntPtr.Zero){hung=true;return real;}}catch(EntryPointNotFoundException){}}
+        hung=IsHungAppWindow(h);return h;
+    }
+    static List<object> AppWindows(){var list=new List<object>();EnumWindows(delegate(IntPtr h,IntPtr d){try{if(AppWindow(h)){bool hung;IntPtr real=Real(h,out hung);var w=Describe(real);w["hung"]=hung;if(!Blocked.Contains((string)w["app"])&&!list.Exists(o=>(string)((Dictionary<string,object>)o)["handle"]==(string)w["handle"]))list.Add(w);}}catch{}return list.Count<60;},IntPtr.Zero);return list;}
     static IntPtr Target(Dictionary<string,object> request,out Dictionary<string,object> described){
         var target=Obj(request["target"]);string handle=Str(target,"handle",16);int pid=Int(target,"pid",1,int.MaxValue);
         if(!Regex.IsMatch(handle,"^[0-9A-Fa-f]{1,16}$"))throw new Failure("request","Invalid system request.");
@@ -584,9 +678,101 @@ internal static class TalbySystemHost {
         return new {window=Describe(fg),language=lang,verified=ok};
     }
 
+    // ---- Everyday Windows settings that people only notice when they are wrong (CAT-A419) ----
+    // One name, one whole number, and the value from before for undo. The same per-user values the Settings app and Explorer write.
+    [DllImport("user32.dll",EntryPoint="SystemParametersInfoW",SetLastError=true)] static extern bool ParameterRead(uint action,uint size,ref int value,uint flags);
+    [DllImport("user32.dll",EntryPoint="SystemParametersInfoW",SetLastError=true)] static extern bool ParameterWrite(uint action,uint size,IntPtr value,uint flags);
+    [StructLayout(LayoutKind.Sequential)] struct Sticky{public uint Size;public uint Flags;}
+    [DllImport("user32.dll",EntryPoint="SystemParametersInfoW",SetLastError=true)] static extern bool ParameterSticky(uint action,uint size,ref Sticky value,uint flags);
+    [DllImport("user32.dll",EntryPoint="FindWindowExW",CharSet=CharSet.Unicode)] static extern IntPtr FindChild(IntPtr parent,IntPtr after,string cls,string title);
+    [DllImport("user32.dll",EntryPoint="SendMessageTimeoutW")] static extern IntPtr SendCommand(IntPtr hwnd,uint msg,IntPtr w,IntPtr l,uint flags,uint timeout,out IntPtr result);
+    [DllImport("shell32.dll")] static extern void SHChangeNotify(int what,uint flags,IntPtr a,IntPtr b);
+    [StructLayout(LayoutKind.Sequential)] struct AppBar{public int Size;public IntPtr Window;public uint Message;public uint Edge;public Rect Area;public IntPtr Param;}
+    [DllImport("shell32.dll")] static extern IntPtr SHAppBarMessage(uint message,ref AppBar data);
+    [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)] struct Device{public int Size;[MarshalAs(UnmanagedType.ByValTStr,SizeConst=32)] public string Name;[MarshalAs(UnmanagedType.ByValTStr,SizeConst=128)] public string Text;public uint State;[MarshalAs(UnmanagedType.ByValTStr,SizeConst=128)] public string Id;[MarshalAs(UnmanagedType.ByValTStr,SizeConst=128)] public string Key;}
+    [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)] struct Mode{
+        [MarshalAs(UnmanagedType.ByValTStr,SizeConst=32)] public string Name;public ushort Spec,Driver,Size,Extra;public uint Fields;public int X,Y;public uint Orientation,Fixed;
+        public short Color,Duplex,YResolution,TrueType,Collate;[MarshalAs(UnmanagedType.ByValTStr,SizeConst=32)] public string Form;public ushort LogPixels;
+        public uint Bits,Width,Height,Flags,Frequency,IcmMethod,IcmIntent,Media,Dither,Reserved1,Reserved2,PanningWidth,PanningHeight;}
+    [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)] struct NamedMonitor{public int Size;public Rect Monitor;public Rect Work;public uint Flags;[MarshalAs(UnmanagedType.ByValTStr,SizeConst=32)] public string Name;}
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern bool EnumDisplayDevices(string device,uint index,ref Device value,uint flags);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern bool EnumDisplaySettings(string device,int mode,ref Mode value);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int ChangeDisplaySettingsEx(string device,ref Mode mode,IntPtr hwnd,uint flags,IntPtr data);
+    [DllImport("user32.dll",EntryPoint="GetMonitorInfoW",CharSet=CharSet.Unicode)] static extern bool MonitorName(IntPtr monitor,ref NamedMonitor info);
+    const string ExplorerKey=@"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced";
+    static int Kept(string name,int usual){using(var key=Microsoft.Win32.Registry.CurrentUser.OpenSubKey(ExplorerKey,false)){object v=key==null?null:key.GetValue(name);return v is int?(int)v:usual;}}
+    static void Keep(string name,int value){using(var key=Microsoft.Win32.Registry.CurrentUser.CreateSubKey(ExplorerKey)){if(key==null)throw new Failure("setting","Windows did not let Talby change that.",true);key.SetValue(name,value,Microsoft.Win32.RegistryValueKind.DWord);}}
+    // Open folder windows and the desktop show the change right away.
+    static void RefreshFolders(){
+        SHChangeNotify(0x08000000,0,IntPtr.Zero,IntPtr.Zero);
+        try{var type=System.Type.GetTypeFromProgID("Shell.Application");object shell=Activator.CreateInstance(type),windows=type.InvokeMember("Windows",BindingFlags.InvokeMethod,null,shell,null);
+            int count=(int)windows.GetType().InvokeMember("Count",BindingFlags.GetProperty,null,windows,null);
+            for(int i=0;i<count&&i<40;i++){object w=windows.GetType().InvokeMember("Item",BindingFlags.InvokeMethod,null,windows,new object[]{i});if(w!=null)w.GetType().InvokeMember("Refresh",BindingFlags.InvokeMethod,null,w,null);}
+        }catch{}
+        IntPtr view=DesktopView(),ignored;if(view!=IntPtr.Zero)SendCommand(view,0x0111,(IntPtr)0x7103,IntPtr.Zero,2,1000,out ignored);
+    }
+    static IntPtr DesktopView(){
+        IntPtr view=FindChild(FindChild(IntPtr.Zero,IntPtr.Zero,"Progman",null),IntPtr.Zero,"SHELLDLL_DefView",null);
+        for(IntPtr w=IntPtr.Zero;view==IntPtr.Zero&&(w=FindChild(IntPtr.Zero,w,"WorkerW",null))!=IntPtr.Zero;)view=FindChild(w,IntPtr.Zero,"SHELLDLL_DefView",null);
+        return view;
+    }
+    static Mode ModeOf(string device){var m=new Mode{Size=(ushort)Marshal.SizeOf(typeof(Mode))};if(!EnumDisplaySettings(device,-1,ref m))throw new Failure("display","The display is unavailable.");return m;}
+    // The screen to talk about: the one named, else the one in front if it is turned, else the only turned one.
+    static string TurnedScreen(){
+        IntPtr front=GetForegroundWindow();var info=new NamedMonitor{Size=Marshal.SizeOf(typeof(NamedMonitor))};string here=null;
+        if(MonitorName(MonitorFromWindow(front,1),ref info)){here=info.Name;if(ModeOf(here).Orientation!=0)return here;}
+        string turned=null;int found=0;
+        for(uint i=0;i<16;i++){var d=new Device{Size=Marshal.SizeOf(typeof(Device))};if(!EnumDisplayDevices(null,i,ref d,0))break;if((d.State&1)==0)continue;if(here==null)here=d.Name;if(ModeOf(d.Name).Orientation!=0){turned=d.Name;found++;}}
+        if(found==1)return turned;if(here==null)throw new Failure("display","The display is unavailable.");return here;
+    }
+    static void Turn(string device,int to){
+        var m=ModeOf(device);if(((m.Orientation^(uint)to)&1)!=0){uint w=m.Width;m.Width=m.Height;m.Height=w;}
+        m.Orientation=(uint)to;m.Fields=0x80|0x80000|0x100000;int got=ChangeDisplaySettingsEx(device,ref m,IntPtr.Zero,1,IntPtr.Zero);
+        if(got!=0)throw new Failure("display","This screen or its driver doesn't let Windows turn the picture. If it has its own menu or button for that, use it.",true);
+    }
+    static int ReadSetting(string name,string device){
+        int v=0;
+        switch(name){
+            case "mouse-speed":if(!ParameterRead(0x0070,0,ref v,0))throw new Failure("setting","Windows did not report the mouse speed.");return v;
+            case "mouse-swap":return GetSystemMetrics(23)!=0?1:0;
+            case "sticky-keys":{var k=new Sticky{Size=8};if(!ParameterSticky(0x003A,8,ref k,0))throw new Failure("setting","Windows did not report Sticky Keys.");return (k.Flags&1)!=0?2:(k.Flags&4)!=0?1:0;}
+            case "taskbar-hide":{var bar=new AppBar{Size=Marshal.SizeOf(typeof(AppBar))};return (SHAppBarMessage(4,ref bar).ToInt64()&1)!=0?1:0;}
+            case "taskbar-left":return Kept("TaskbarAl",1)==0?1:0;
+            case "desktop-icons":{IntPtr view=DesktopView(),list=view==IntPtr.Zero?IntPtr.Zero:FindChild(view,IntPtr.Zero,"SysListView32",null);return list!=IntPtr.Zero?IsWindowVisible(list)?1:0:Kept("HideIcons",0)==0?1:0;}
+            case "file-endings":return Kept("HideFileExt",1)==0?1:0;
+            case "hidden-files":return Kept("Hidden",2)==1?1:0;
+            case "screen-turn":return (int)ModeOf(device).Orientation;
+        }
+        throw new Failure("request","Unsupported setting.");
+    }
+    static object Setting(Dictionary<string,object> request){
+        string name=Str(request,"name",20),device=null;
+        if(name=="screen-turn"){device=request.ContainsKey("device")?Str(request,"device",32):TurnedScreen();if(!Regex.IsMatch(device,@"^\\\\\.\\DISPLAY\d{1,3}$"))throw new Failure("request","Invalid display.");}
+        int before=ReadSetting(name,device),least=name=="mouse-speed"?1:0,most=name=="mouse-speed"?20:name=="screen-turn"?3:name=="sticky-keys"?2:1,to;
+        if(request.ContainsKey("value"))to=Int(request,"value",least,most);else if(request.ContainsKey("delta"))to=Math.Max(least,Math.Min(most,before+Int(request,"delta",-20,20)));else return new {name=name,value=before,before=before,device=device,verified=true};
+        if(name=="taskbar-left"&&Environment.OSVersion.Version.Build<22000&&BuildNumber()<22000)throw new Failure("windows10","Windows 10 always starts the taskbar on the left.");
+        if(to==before)return new {name=name,value=before,before=before,device=device,verified=true};
+        SideEffectStarted=true;IntPtr ignored;
+        switch(name){
+            case "mouse-speed":ParameterWrite(0x0071,0,(IntPtr)to,3);break;
+            case "mouse-swap":ParameterWrite(0x0021,(uint)to,IntPtr.Zero,3);break;
+            case "sticky-keys":{var k=new Sticky{Size=8};ParameterSticky(0x003A,8,ref k,0);k.Flags=to==0?k.Flags&~5u:to==1?(k.Flags&~1u)|4u:k.Flags|5u;ParameterSticky(0x003B,8,ref k,3);break;}
+            case "taskbar-hide":{var bar=new AppBar{Size=Marshal.SizeOf(typeof(AppBar)),Window=FindChild(IntPtr.Zero,IntPtr.Zero,"Shell_TrayWnd",null)};var now=SHAppBarMessage(4,ref bar).ToInt64();bar.Param=(IntPtr)(to==1?now|1:now&~1L);SHAppBarMessage(10,ref bar);break;}
+            case "taskbar-left":Keep("TaskbarAl",to==1?0:1);SendMessageTimeout((IntPtr)0xffff,0x001A,IntPtr.Zero,"TraySettings",2,1000,out ignored);break;
+            case "desktop-icons":{IntPtr view=DesktopView();if(view==IntPtr.Zero)throw new Failure("setting","Windows' desktop isn't running right now.");SendCommand(view,0x0111,(IntPtr)0x7402,IntPtr.Zero,2,2000,out ignored);break;}
+            case "file-endings":Keep("HideFileExt",to==1?0:1);RefreshFolders();break;
+            case "hidden-files":Keep("Hidden",to==1?1:2);RefreshFolders();break;
+            case "screen-turn":Turn(device,to);break;
+        }
+        int after=before;WaitFor(()=>(after=ReadSetting(name,device))==to,2000);
+        if(after!=to)throw new Failure("not_verified","Windows did not confirm the change.",true);
+        return new {name=name,value=after,before=before,device=device,verified=true};
+    }
+    static int BuildNumber(){using(var key=Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion",false)){int n;return key!=null&&int.TryParse(Convert.ToString(key.GetValue("CurrentBuildNumber")),out n)?n:0;}}
+
     static object Execute(Dictionary<string,object> request){
         string action=Str(request,"action",24);
-        if(action=="version")return new {protocol=1,platform="windows-x64",capabilities=new[]{"volume","mute","sound","app-volume","brightness","battery","lock","media","foreground","type","apps","window","keyboard","key-wait","copy-selection","edit-keys","press-keys","browser-go","frames","scroll","theme","screen-off","caps-lock"}};
+        if(action=="version")return new {protocol=1,platform="windows-x64",capabilities=new[]{"volume","mute","sound","output","microphone","app-volume","brightness","battery","lock","media","foreground","type","apps","window","keyboard","key-wait","copy-selection","edit-keys","press-keys","browser-go","frames","scroll","theme","screen-off","caps-lock","setting"}};
         if(action=="status"){object volume=null;try{volume=ReadVolume(Endpoint());}catch{}return new {volume=volume,brightness=ReadBrightness(),battery=Battery()};}
         // Two finished frames: whatever was hidden before this call is off the screen when it returns.
         if(action=="frames"){if(DwmFlush()!=0||DwmFlush()!=0)throw new Failure("unavailable","Windows did not report its frames.");return new {shown=2};}
@@ -594,9 +780,14 @@ internal static class TalbySystemHost {
         if(action=="volume")return SetVolume(request);
         if(action=="mute")return SetMute(request);
         if(action=="sound")return Sound();
+        if(action=="output")return Output(request);
+        if(action=="microphone")return Microphone(request);
+        if(action=="busy")return Busy();
+        if(action=="bin")return Bin();
         if(action=="app-volume")return AppVolume(request);
         if(action=="theme")return SetTheme(request);
         if(action=="caps-lock")return CapsLock(request);
+        if(action=="setting")return Setting(request);
         // Screens go dark until the mouse moves or a key is pressed, as with the power button on many laptops.
         if(action=="screen-off"){SideEffectStarted=true;PostMessage((IntPtr)0xffff,0x0112,(IntPtr)0xF170,(IntPtr)2);return new {requested=true,verified=false};}
         if(action=="brightness")return SetBrightness(request);

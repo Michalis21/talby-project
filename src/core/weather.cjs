@@ -16,6 +16,22 @@ const {cityPlace}=require('./city-places.cjs');
 const PARTS={morning:[6,12],afternoon:[12,18],evening:[18,23],night:[21,24]};
 const PART_WORDS={morning:'morning',afternoon:'afternoon',evening:'evening',tonight:'evening',night:'night',πρωι:'morning',μεσημερι:'afternoon',απογευμα:'afternoon',βραδυ:'evening',αποψε:'evening'};
 
+// “Do I need a jacket?”, “What should I wear?” (CAT-A390): the forecast is only half an answer, so Talby says yes or no.
+const ITEMS={coat:/\b(?:jacket|coat|sweater|jumper|hoodie|cardigan)\b/,cold:/\b(?:gloves|scarf|hat|beanie|thermals)\b/,light:/\b(?:shorts|t-?shirt|dress|skirt|sandals)\b/,sun:/\b(?:sun ?glasses|sun ?screen|sun ?cream|cap)\b/};
+function clothesItem(s){
+  const m=/^(?:(?:should|shall) i (?:wear|take|bring|pack|put on|need)|(?:do|will|would) i need(?: to (?:wear|take|bring))?|can i wear) (?:a |an |my |some |to )?([a-z -]{3,16}?)(?: weather)?(?: (?:today|tomorrow|tonight|outside|now|with me|this (?:morning|afternoon|evening)|(?:today|tomorrow) (?:morning|afternoon|evening|night)|in .{2,40}))*$|^is it ([a-z -]{3,16}) weather(?: .{2,30})?$/.exec(s);
+  if(m)return Object.keys(ITEMS).find(k=>ITEMS[k].test(m[1]||m[2]))||null;
+  return /^(?:what (?:should|shall|do) i (?:wear|put on)|how should i dress|what (?:clothes|jacket) (?:should|do) i (?:wear|need))(?: (?:today|tomorrow|tonight|outside|this (?:morning|afternoon|evening)|(?:today|tomorrow) (?:morning|afternoon|evening|night)|in .{2,40}))*$/.test(s)?'any':null;
+}
+function clothesAdvice(item,{low,high,rain,snow,clear}){
+  const wet=snow?' Snow is on the way, so wear proper shoes.':rain>=60?' Take an umbrella too.':rain>=30?' An umbrella wouldn’t hurt.':'';
+  const layer=low<5?'a warm coat':low<13?'a jacket':low<19?'a light jacket or a jumper':null;
+  if(item==='coat')return (layer?`Yes, take ${layer}.`:'No, you won’t need one.')+wet;
+  if(item==='cold')return (low<4?'Yes, it’s cold enough.':low<9?'It would be nice to have, but you can manage without.':'No, it’s too warm for that.')+wet;
+  if(item==='light')return (high>=24&&low>=15?'Yes, it’s warm enough.':high>=20?'In the middle of the day, yes. Take something for later.':'No, it’s too cold for that.')+wet;
+  if(item==='sun')return clear?'Yes, expect some sun.':'You probably won’t need it. There’s not much sun.';
+  return (layer?`Wear ${layer}.`:high>=27?'Dress light. It’s hot.':'A T-shirt or a shirt is fine.')+wet;
+}
 function parseWeatherCommand(clean){
   if(typeof clean!=='string')return null;
   const t=clean.trim().replace(/[.!?;]+$/,''),s=fold(t);let m;
@@ -23,7 +39,8 @@ function parseWeatherCommand(clean){
   // "cold", "hot" only count as weather in a question ("how cold is it in Berlin"), not "I am cold".
   const weatherish=/\b(?:weather|forecast|temperature|rain|raining|snow|snowing|sunny|umbrella)\b|καιρο|καιρος|προγνωση|θερμοκρασια|βροχη|βρεξει|βρεχει|χιονι|χιονισει|ομπρελα/.test(s)||/^(?:how (?:cold|hot|warm)|is it (?:cold|hot|warm)|will it be (?:cold|hot|warm))\b|^(?:κανει|θα κανει) (?:κρυο|ζεστη)|^ποσους βαθμους (?:εχει|κανει|θα εχει|θα κανει)|^(?:do|will) i need (?:a |an |my )?(?:jacket|coat|sweater|jumper|hoodie|scarf|sunscreen|sunglasses)\b/.test(s);
   const sunQuestion=/^(?:(?:when|what time)(?: is| does| will| do)?(?: the)? (?:sun ?rise|sun ?set|sun (?:rise|set|go down|come up))|sun ?(?:rise|set)(?: time)?)(?: (?:today|tomorrow|tonight|in [a-z ]{2,40}|here))*$/.test(s);
-  if(!weatherish&&!sunQuestion)return null;
+  const clothes=clothesItem(s);
+  if(!weatherish&&!sunQuestion&&!clothes)return null;
   // Questions about the weather word itself go to the AI ("what is weather?", "explain rain").
   if(/^(?:what is|what's|explain|define|why does it|why is it|how does)\b(?! the weather| it going| the forecast| (?:the )?temperature (?:outside|out there|right now|now|like))/.test(s)&&!/(?:today|tomorrow|tonight|weekend|this week|in [a-z])/.test(s))return null;
   if(/^(?:write|make|create|compose|draw)\b/.test(s))return null;
@@ -44,6 +61,7 @@ function parseWeatherCommand(clean){
     if(word&&!/^(?:the|a|an|my|here|there|it|this|that|today|tomorrow|tonight|now|general|like|the (?:morning|afternoon|evening|night|week|weekend)|(?:an?|\d+|one|two|few) (?:hours?|minutes?|days?)|what(?:'s| is)(?: the)?|how(?:'s| is)(?: the)?|current|local|outside)$/.test(word)&&!/^(?:what|how|is|will|does|do|should)\b/.test(word)&&!/\b(?:weather|forecast|rain|snow|umbrella|jacket|coat)\b/.test(word))
       place=original(t,word);
   }
+  if(clothes)return {type:'weather',op:'forecast',day:day==='week'?'today':day,question:'clothes',item:clothes,...(partKey?{part:PART_WORDS[partKey]}:{}),...(place?{place:place.slice(0,60)}:{})};
   return {type:'weather',op:'forecast',day,question,...(partKey?{part:PART_WORDS[partKey]}:{}),...(place?{place:place.slice(0,60)}:{})};
 }
 
@@ -52,9 +70,9 @@ function validateWeatherStep(step){
   const keys=Object.keys(step).filter(k=>k!=='type');
   const place=v=>typeof v==='string'&&v.trim().length>=2&&v.length<=60&&!/[\x00-\x1f<>{}]/.test(v);
   if(step.op==='home'){if(keys.some(k=>!['op','place'].includes(k))||!place(step.place))throw new Error('Name a city in up to 60 characters.');return {type:'weather',op:'home',place:step.place.trim()};}
-  if(step.op!=='forecast'||keys.some(k=>!['op','day','question','part','place'].includes(k)))throw new Error('Invalid weather request.');
-  if(!['today','tomorrow','week'].includes(step.day)||!['general','rain','snow','temperature','sun'].includes(step.question)||step.part!==undefined&&!Object.hasOwn(PARTS,step.part)||step.place!==undefined&&!place(step.place))throw new Error('Invalid weather request.');
-  return {type:'weather',op:'forecast',day:step.day,question:step.question,...(step.part?{part:step.part}:{}),...(step.place?{place:step.place.trim()}:{})};
+  if(step.op!=='forecast'||keys.some(k=>!['op','day','question','part','place','item'].includes(k)))throw new Error('Invalid weather request.');
+  if(!['today','tomorrow','week'].includes(step.day)||!['general','rain','snow','temperature','sun','clothes'].includes(step.question)||(step.question==='clothes')!==(step.item!==undefined)||step.item!==undefined&&step.item!=='any'&&!Object.hasOwn(ITEMS,step.item)||step.part!==undefined&&!Object.hasOwn(PARTS,step.part)||step.place!==undefined&&!place(step.place))throw new Error('Invalid weather request.');
+  return {type:'weather',op:'forecast',day:step.day,question:step.question,...(step.item?{item:step.item}:{}),...(step.part?{part:step.part}:{}),...(step.place?{place:step.place.trim()}:{})};
 }
 
 // One slow answer shouldn't make Talby slow or fail: if the weather service hasn't answered
@@ -97,7 +115,7 @@ async function geocode(name,{fetch:fetchFn,signal,greek}){
 }
 
 const round=n=>Math.round(n);
-function summarize(a,place,data,{greek}){
+function summarize(a,place,data,{greek,now=Date.now()}){
   const L=(en,el)=>greek?el:en;const desc=c=>(CODES[c]||['mixed weather','μεταβλητός καιρός'])[greek?1:0];
   const where=place.name+(place.country?`, ${place.country}`:'');
   const d=data.daily,h=data.hourly;if(!d?.time?.length||!h?.time?.length)throw new Error('The weather service sent an incomplete forecast.');
@@ -106,12 +124,16 @@ function summarize(a,place,data,{greek}){
     const lines=d.time.slice(0,7).map((day,i)=>{const label=new Date(day+'T12:00').toLocaleDateString(greek?'el-GR':'en-GB',{weekday:'short',day:'numeric'});return `${label}: ${desc(d.weather_code[i])}, ${round(d.temperature_2m_min[i])}–${round(d.temperature_2m_max[i])}°C, ${L('rain','βροχή')} ${d.precipitation_probability_max[i]??0}%`;});
     return `${L('Next 7 days in','Οι επόμενες 7 μέρες,')} ${where}:\n${lines.join('\n')}`;
   }
-  const hours=h.time.map((iso,i)=>({iso,hour:Number(iso.slice(11,13)),i})).filter(x=>x.iso.startsWith(date)&&(!a.part||x.hour>=PARTS[a.part][0]&&x.hour<PARTS[a.part][1]));
-  if(!hours.length)throw new Error('The weather service sent an incomplete forecast.');
+  // “Will it rain today?” in the evening is about the rest of the day, not the shower this morning. The hour is the place’s own.
+  const here=Number.isFinite(data.utc_offset_seconds)?new Date(now+data.utc_offset_seconds*1000).toISOString():'',hourNow=a.day==='today'&&here.startsWith(date)?Number(here.slice(11,13)):null;
+  const all=h.time.map((iso,i)=>({iso,hour:Number(iso.slice(11,13)),i})).filter(x=>x.iso.startsWith(date)&&(!a.part||x.hour>=PARTS[a.part][0]&&x.hour<PARTS[a.part][1]));
+  if(!all.length)throw new Error('The weather service sent an incomplete forecast.');
+  const ahead=hourNow===null?all:all.filter(x=>x.hour>=hourNow),hours=ahead.length?ahead:all;
   const temps=hours.map(x=>h.temperature_2m[x.i]),rain=Math.max(...hours.map(x=>h.precipitation_probability[x.i]??0));
   const codes=hours.map(x=>h.weather_code[x.i]),worst=Math.max(...codes);
   const when=(a.day==='tomorrow'?L('Tomorrow','Αύριο'):L('Today','Σήμερα'))+(a.part?' '+L({morning:'morning',afternoon:'afternoon',evening:'evening',night:'night'}[a.part],{morning:'το πρωί',afternoon:'το απόγευμα',evening:'το βράδυ',night:'τη νύχτα'}[a.part]):'');
-  const range=`${round(Math.min(...temps))}–${round(Math.max(...temps))}°C`;
+  const nowRow=hourNow===null||a.part?null:h.time.indexOf(`${date}T${String(hourNow).padStart(2,'0')}:00`),nowTemp=nowRow>=0&&nowRow!==null&&Number.isFinite(h.temperature_2m[nowRow])?round(h.temperature_2m[nowRow]):null;
+  const low=round(Math.min(...temps)),high=round(Math.max(...temps)),range=low===high?`${low}°C`:`${low}–${high}°C`;
   if(a.question==='sun'){
     const rise=d.sunrise?.[dayIndex],set=d.sunset?.[dayIndex];
     if(!rise||!set)throw new Error('This weather service didn’t send sunrise and sunset times. Try again in a moment.');
@@ -121,8 +143,11 @@ function summarize(a,place,data,{greek}){
     const verdict=rain>=60?L('Yes, rain is likely','Ναι, πιθανότατα θα βρέξει'):rain>=30?L('Maybe: there’s some chance of rain','Ίσως: υπάρχει κάποια πιθανότητα βροχής'):L('Rain is unlikely','Δεν φαίνεται να βρέχει');
     return `${verdict}. ${when} ${L('in','στην περιοχή')} ${where}: ${L('chance of rain up to','πιθανότητα βροχής έως')} ${rain}%, ${desc(worst)}, ${range}.`;
   }
+  if(a.question==='clothes'){
+    return `${clothesAdvice(a.item,{low:Math.min(...temps),high:Math.max(...temps),rain,snow:codes.some(c=>[71,73,75,77,85,86].includes(c)),clear:codes.some(c=>c<=2)})} ${when} in ${where}: ${desc(worst)}, ${range}.`;
+  }
   if(a.question==='snow'){const snow=codes.some(c=>[71,73,75,77,85,86].includes(c));return `${snow?L('Snow is forecast','Προβλέπεται χιόνι'):L('No snow is forecast','Δεν προβλέπεται χιόνι')}. ${when}, ${where}: ${desc(worst)}, ${range}.`;}
-  return `${when}, ${where}: ${desc(worst)}, ${range}, ${L('chance of rain up to','πιθανότητα βροχής έως')} ${rain}%.`;
+  return `${when}, ${where}: ${desc(worst)}, ${range}${nowTemp===null?'':L(`, now ${nowTemp}°C`,`, τώρα ${nowTemp}°C`)}, ${L('chance of rain up to','πιθανότητα βροχής έως')} ${rain}%.`;
 }
 
 // home: the saved place {name,country,lat,lon} or null. saveHome(place) stores a new one.

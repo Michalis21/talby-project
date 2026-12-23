@@ -7,7 +7,7 @@ const {rx}=require('./rx.cjs');
 // the app to close normally, so it can still ask to save; Talby never forces it.
 const {apps}=require('./app-catalog.cjs');
 
-const OPS=Object.freeze(['focus','minimize','maximize','restore','close','list','pin','unpin','check','screen']);
+const OPS=Object.freeze(['focus','minimize','maximize','restore','close','list','pin','unpin','check','screen','only','return']);
 const fold=v=>String(v).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim();
 // Spoken names for common apps that are not in the launch catalogue.
 const KNOWN=Object.freeze({
@@ -19,7 +19,7 @@ const KNOWN=Object.freeze({
   'settings':['systemsettings'],'task manager':['taskmgr'],'acrobat':['acrobat','acrord32'],'adobe reader':['acrord32','acrobat'],
 });
 // Display names where capitalising the process name reads wrong.
-const LABELS=Object.freeze({code:'VS Code',devenv:'Visual Studio','ms-teams':'Teams',teams:'Teams',olk:'Outlook',outlook:'Outlook',whatsapp:'WhatsApp','whatsapp.root':'WhatsApp',vlc:'VLC',onenote:'OneNote',windowsterminal:'Terminal',systemsettings:'Settings',taskmgr:'Task Manager',acrord32:'Adobe Reader',acrobat:'Adobe Acrobat',explorer:'File Explorer'});
+const LABELS=Object.freeze({code:'VS Code',devenv:'Visual Studio','ms-teams':'Teams',teams:'Teams',olk:'Outlook',outlook:'Outlook',whatsapp:'WhatsApp','whatsapp.root':'WhatsApp',vlc:'VLC',onenote:'OneNote',windowsterminal:'Terminal',systemsettings:'Settings',taskmgr:'Task Manager',acrord32:'Adobe Reader',acrobat:'Adobe Acrobat',explorer:'File Explorer',powershell:'PowerShell',cmd:'Command Prompt'});
 const titleCase=v=>String(v).replace(/(^|\s)\p{L}/gu,c=>c.toLocaleUpperCase());
 function processesFor(name){
   const n=fold(name).replace(/^(?:the|my|το|τον|την|τη)\s+/,'').replace(/\s+(?:app|application|window|εφαρμογη|παραθυρο)$/,'');
@@ -39,16 +39,17 @@ function labelFor(processName){
 const THIS='(?:this|that|the current|the|my current|current)(?: active)? window|it|this|that|το παραθυρο(?: αυτο)?|αυτο(?: το παραθυρο)?';
 function parseWindowCommand(s){
   s=s.replace(/[.!?;]+$/,'').trim();
+  const only=require('./only-this.cjs').parseOnly(s,processesFor);if(only)return only;
   // "Hide all windows except this one", "close all other windows": never guessed as an app called "all other windows".
   if(/^(?:close|quit|exit|minimi[sz]e|hide|kill)\b.*\b(?:except|everything else|all (?:the )?other|every other|the others?|other (?:windows|apps|programs))\b/.test(s))
     return {type:'clarify',message:'I don’t close or hide groups of windows by guesswork. Name the window, like “minimize Chrome”, or say “show the desktop” to see everything fresh.',clarification:{kind:'command'}};
   const CURRENT=rx(`^(?:${THIS})$`);
   const app=raw=>{const name=String(raw||'').trim().replace(/^(?:the|my|το|τον|την|τη|τα)\s+/,'').trim();return name&&!CURRENT.test(name)&&!CURRENT.test(String(raw).trim())&&!/^(?:window|παραθυρο)$/.test(name)?{app:name.slice(0,60)}:{target:'current'};};
   let m;
-  if(/^(?:show|list|what are)(?: me)?(?: all)? (?:my |the )?(?:open|running) (?:windows|apps|applications|programs)$|^(?:show|list)(?: me)? (?:all )?my windows$|^(?:what|which) (?:windows|apps|programs) (?:are|do i have) (?:open|running)$|^(?:δειξε|ποια ειναι)(?: μου)? (?:τα )?(?:ανοιχτα|ανοικτα) (?:παραθυρα|προγραμματα|εφαρμογες)$/.test(s))return {type:'window',op:'list'};
+  if(/^(?:show|list|what are)(?: me)?(?: all)? (?:my |the )?(?:open|running) (?:windows|apps|applications|programs)$|^(?:show|list)(?: me)? (?:all )?my windows$|^(?:what|which) (?:windows|apps|programs) (?:are|do i have) (?:open|running)$|^what(?:[’']?s| is) (?:currently )?open(?: on (?:my |this )?(?:pc|computer))?$|^what (?:do|have) i (?:have |got )?open$|^(?:δειξε|ποια ειναι)(?: μου)? (?:τα )?(?:ανοιχτα|ανοικτα) (?:παραθυρα|προγραμματα|εφαρμογες)$/.test(s))return {type:'window',op:'list'};
   if((m=s.match(/^(?:is|are) (?:the |my )?(.{2,40}?) (?:open|running|started)$/i))&&!/\b(?:files|documents|internet|wi-?fi|connection|network|it|that|this|bluetooth|file|folder|tab|window|door|the|everything|anything)\b|\d/i.test(m[1]||m[2]||''))return {type:'window',op:'check',app:(m[1]||m[2]).trim().slice(0,60)};
   // "Focus Chrome", "bring Chrome to the front", "show Chrome" (a running app) all mean switch to it.
-  if((m=s.match(/^(?:bring|put|move) (?:the |my )?(.+?) (?:to the |to |in )?(?:front|foreground|top)$|^focus (?!on\b)(?:the |my )?(.+)$/))&&!/\b(?:tab|tabs|windows?|taskbar|everything|all|timer|session|mode)\b|\d/.test(m[1]||m[2]||''))return {type:'window',op:'focus',...app(m[1]||m[2])};
+  if((m=s.match(/^(?:bring|put|move) (?:the |my )?(.+?) (?:to the |to |in )?(?:front|foreground|top)$|^focus (?!on\b)(?:the |my )?(.+)$/))&&!/\b(?:tab|tabs|windows?|taskbar|everything|all|timer|time|session|mode)\b|\d/.test(m[1]||m[2]||''))return {type:'window',op:'focus',...app(m[1]||m[2])};
   if((m=s.match(/^(?:switch|go|change) (?:back )?to (.+)$|^(?:bring up|jump to) (.+)$|^(?:αλλαξε|πηγαινε|γυρνα) (?:στο|στον|στην|στα) (.+)$/))){const name=m[1]||m[2]||m[3];
     // "switch to dictation mode", "switch my keyboard…" are other commands.
     if(/mode$|\bsleep$|\bbed$|keyboard|πληκτρολογιο|λειτουργια|greek|english|ελληνικα|αγγλικα|dark|light/.test(name))return null;return {type:'window',op:'focus',...app(name)};}
@@ -84,6 +85,7 @@ function validateWindowStep(step){
   if(!OPS.includes(step.op))throw new Error('This window action is not supported.');
   const keys=Object.keys(step).filter(k=>!['type','op'].includes(k));
   if(step.op==='list'){if(keys.length)throw new Error('Invalid window action.');return {type:'window',op:'list'};}
+  if(step.op==='return'){if(keys.length)throw new Error('Invalid window action.');return {type:'window',op:'return'};}
   if(step.op==='screen'){
     if(!['left','right','main','other','back'].includes(step.to))throw new Error('Choose the left, right or main screen.');
     const {to,...rest}=step;return {...validateWindowStep({...rest,op:'focus'}),op:'screen',to};
@@ -131,6 +133,8 @@ async function runWindowAction(action,{host,remembered,signal,talbyPid=process.p
     const n=windows.filter(w=>w.pid!==talbyPid&&want.processes.includes(fold(w.app))).length;
     return {message:n?`Yes, ${want.label} is open${n>1?` (${n} windows)`:''}.`:`No, ${want.label} isn’t open. Say “Open ${want.label}” to start it.`,kind:'window',evidence:{state:'verified',method:'win32-window-state'}};
   }
+  if(a.op==='only')return require('./only-this.cjs').runOnly(a,{host,remembered,signal,talbyPid,tools:{processesFor,labelFor,tucked}});
+  if(a.op==='return')return require('./only-this.cjs').runReturn({host,signal,talbyPid,tools:{tucked}});
   let target,label;
   if(a.target==='current'){
     if(typeof remembered==='function')remembered=await remembered();

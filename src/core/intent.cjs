@@ -342,6 +342,7 @@ function parseIntentOnce(raw) {
   {const routine=require('./tolby-agent.cjs').parseRoutine(clean);if(routine)return routine.type==='schedule'?validateScheduleStep(routine):routine;}
   {const mark=require('./spoken-bookmarks.cjs').parseSpokenBookmark(clean);if(mark)return mark;}
   {const point=require('./pointer-ask.cjs').parsePointerAsk(clean);if(point)return point;}
+  {const again=require('./say-again.cjs').parseSayAgain(clean);if(again)return again.type==='speak'?validateSpeechStep(again):again;}
   {const heard=require('./voice-heard.cjs').parseVoiceHeard(clean);if(heard)return heard;}
   {const doctor=require('./mic-doctor.cjs').parseMicDoctor(clean);if(doctor)return doctor;}
   {const crash=require('./crash-log.cjs').parseCrashAsk(clean);if(crash)return crash;}

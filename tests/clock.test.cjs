@@ -22,3 +22,18 @@ test('no answer or screen formats a clock time on its own',()=>{
   const root=path.join(__dirname,'../src'),files=[...fs.readdirSync(path.join(root,'core')).map(f=>'core/'+f),...fs.readdirSync(path.join(root,'ui')).filter(f=>f.endsWith('.js')).map(f=>'ui/'+f)];
   for(const file of files.filter(f=>f.endsWith('.cjs')||f.endsWith('.js'))){if(/\/(?:clock|clock-text|intl-cache)\./.test(file))continue;assert.doesNotMatch(fs.readFileSync(path.join(root,file),'utf8'),/toLocaleTimeString\((?!locale)/,file);}
 });
+test('on a 12-hour Windows, alarms, meetings and rules keep working and read the same way (CAT-A418)',()=>{
+  const {interpretRequest}=require('../src/core/request-routing.cjs'),rm=require('../src/core/remind-moment.cjs'),{whenText}=require('../src/core/every-day.cjs');
+  try{
+    clock.follow('en-US');
+    const alarm=interpretRequest('set an alarm for 7 am');assert.match(alarm.label,/^Alarm \(7:00 AM\)$/);
+    assert.match(require('../src/core/intent-chip.cjs').chipFor(alarm).label,/7:00 AM/);
+    assert.equal(rm.wantsThis('this (tomorrow 9:00 AM)'),true);assert.equal(rm.nameThis('this (tomorrow 9:00 AM)','Rome'),'Rome (tomorrow 9:00 AM)');
+    const now=at.getTime(),event={title:'Budget',start:now+3600000,end:now+7200000};assert.equal(rm.meetingMessage({edge:'start',lead:10},event,event.start-600000,now),'I’ll remind you 10 minutes before Budget, at 5:59 PM. If it moves, so does the reminder.');
+    assert.equal(whenText({days:[1,2,3,4,5],time:'09:00'}),'every weekday at 9 AM');
+  }finally{clock.follow('en-GB');}
+});
+test('no module builds its own clock out of hours and minutes',()=>{
+  // planning.cjs writes dates for the AI, never for the person.
+  for(const f of fs.readdirSync(path.join(__dirname,'../src/core')).filter(f=>f.endsWith('.cjs')&&!['clock.cjs','planning.cjs'].includes(f)))assert.doesNotMatch(fs.readFileSync(path.join(__dirname,'../src/core',f),'utf8'),/\$\{String\(\w+\.getHours\(\)\)|\$\{\w+\.getHours\(\)\}:/,f);
+});

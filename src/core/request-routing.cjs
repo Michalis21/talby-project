@@ -7,7 +7,7 @@ const {inspectLocalPlan,analyticsWorkflowGap}=require('./plans.cjs');
 const {actionContract,validateAction}=require('./action-registry.cjs');
 const {fixTypos}=require('./typo-fix.cjs');
 const {otherWords}=require('./other-words.cjs');
-const WINDOWS_TOOLS=/^open (?:task manager|device manager|file explorer)$/i;
+const WINDOWS_TOOLS=/^open (?:task manager|device manager|file explorer|live captions)$/i;
 const guessedApp=app=>!!app&&app!=='this'&&!!require('./window-control.cjs').processesFor(app).guess;
 const NOT_ACTIONS=new Set(['ai','blocked','clarify','plan','start-app','power']);
 const {explicitAction,normalizeRequest,textRequirements,writingRequest}=require('./command-request.cjs');const {fromGreeklish}=require('./greeklish.cjs');
@@ -115,6 +115,12 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
   if(messages.length){const lf=require('./list-followup.cjs'),want=lf.parseListFollowup(text);if(want){const list=lf.lastListAnswer(messages),res=list&&lf.answerFollowup(want,list);if(res)return {type:'help',topic:'note-answer',message:res.message};}}
   if(messages.length){const lf=require('./list-followup.cjs'),want=lf.parsePartFollowup(text);if(want){const last=lf.lastAnswer(messages),res=last&&lf.answerPart(want,last);if(res)return {type:'help',topic:'note-answer',message:res.message};}}
   // "Is Bluetooth on?", then "turn it off": the same thing, not whatever is playing (CAT-A384).
+  // "Do that every morning" (CAT-A412) and "a bit more" (CAT-A413) read the request just before.
+  if(previous&&!pending){
+    const read=words=>interpretRequest(words,{now}),said=messages.filter(m=>m?.role==='user'&&typeof m.text==='string').slice(-12).map(m=>m.text);
+    const follow=require('./do-that.cjs').parseDoThat(text,previous.text,read)||require('./nudge-more.cjs').parseNudge(text,said,read);
+    if(follow)return follow.type==='help'||follow.type==='clarify'?follow:validateAction(follow);
+  }
   if(previous&&!pending){const same=require('./pc-state.cjs').stateFollowup(text,previous.text,parseIntent);if(same)return same;}
   let intent=parseIntent(text);
   {const refined=require('./search-refine.cjs').refine(text,intent,messages,parseIntent);if(refined)return refined;}
@@ -288,16 +294,32 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
 
 // A trailing "please", "thanks" or "?" is not part of a name or target: "switch to Word please" is "switch to Word",
 // "rename a.txt to b.txt?" is not a file called "b.txt?". A question stays a question for the AI, with its original words.
-// The same request, however politely or hesitantly it is put (CAT-A613). The words as said win whenever they already mean an action of their own.
-const CHATTY=new Set(['ai','clarify','blocked']);
+// People talk around a request: "Um, …", "Okay, so …", "I want you to …", "… for me, thanks" (CAT-A446).
+const LEAD_IN=/^\s*(?:(?:(?:hey |ok |okay )?talby[,:]?\s+)?(?:(?:u+m+|u+h+|uhm+|erm|hmm+)[,.…]*\s+|(?:okay|ok),? so,?\s+|(?:alright|all right),?\s+|i (?:want|need) you to\s+|i(?:'d|’d| would) like you to\s+))+/i;
+const TAIL=/(?:,?\s+(?:for me|thanks|thank you|please))+\s*([.?!]*)$/i;
+// “now” often means something (“open now”, “join now”), so it is dropped only when nothing else fits.
+const NOW=/,?\s+now\s*([.?!]*)$/i;
+// Commands that take no name: a trailing “now” was never part of one.
+const NAMELESS=new Set(['numbers','help','system','style-save']);
+// Here the last words are part of what is wanted: typed, searched, played or saved exactly as said.
+const KEEPS_WORDS=/^(?:(?:please|can you|could you|would you) )*(?:type|write|dictate|say|note|take a note|remember|remind|add|send|tell|text|email|message|reply|search|play|ask|look up|google|translate|define|spell|how|what does)\b/i;
+const UNSURE=new Set(['ai','clarify','blocked']);
 function interpretRequest(text,options={}){
-  const {lead,tail}=require('./courtesy.cjs').courtesy(text);
-  const said=interpretRequestAsSaid(lead,options);
-  if(tail===null||!tail.trim())return said;
-  const plain=interpretRequestAsSaid(tail,options);
-  return CHATTY.has(plain.type)?said:plain;
+  if(typeof text!=='string'||options.preparedPlan||text.length>200)return interpretSaid(text,options);
+  const said=text.replace(LEAD_IN,'')||text;
+  let got=interpretSaid(said,options);
+  for(const tail of [TAIL,NOW]){
+    // Words to type that are already in quotes are safe: a “please” after the quotes belongs to Talby.
+    if(!tail.test(said)||tail===TAIL&&KEEPS_WORDS.test(said)&&!UNSURE.has(got.type)&&!/["”]\s+(?:into|in)\s/.test(said))continue;
+    const short=said.replace(tail,'$1');if(!/[a-z]/i.test(short))continue;
+    const better=interpretSaid(short,options);
+    // “Click for me” names nothing: ask which one rather than looking for a button called “for me”.
+    if(got.type==='click'&&better.type==='blocked')return better;
+    if(!UNSURE.has(better.type)&&(tail===TAIL||UNSURE.has(got.type)||NAMELESS.has(better.type)&&better.type!==got.type))got=better;
+  }
+  return got;
 }
-function interpretRequestAsSaid(text,options={}){
+function interpretSaid(text,options={}){
   if(!options.preparedPlan&&takenBack(text))return {type:'cancel'};
   // “Rewind 2 minutes and 30 seconds” is one move, not two steps; “go to 2:30” is a moment, not an app (CAT-A369).
   if(typeof text==='string'&&text.length<=160){
@@ -307,9 +329,41 @@ function interpretRequestAsSaid(text,options={}){
         const bare=text.replace(/^\s*(?:(?:hey |ok |okay )?talby[,:]?\s+)?/i,''),seek=require('./media-seek.cjs').parseSeek(bare);if(seek)return seek;
     const pages=/^(?:please )?(?:go|take me) (back|forward) (?:(two|2|three|3|four|4) (?:pages?|times|steps)|(twice))[.!]*$/i.exec(bare.trim());
     if(pages)return {type:'keys',combo:pages[1].toLowerCase()==='back'?'alt+left':'alt+right',repeat:pages[3]?2:{two:2,three:3,four:4}[pages[2].toLowerCase()]||+pages[2]};
+    // One wish, not two steps (CAT-A414).
+    const cycle=/^(?:please )?(?:turn|switch) (?:the |my )?(wi-?fi|bluetooth) off and (?:then )?(?:turn it )?(?:back )?on(?: again)?[.!]*$/i.exec(bare.trim());if(cycle)return interpretRequest('restart my '+cycle[1],{now:options.now});
+    // “Sorry?” asks for it again; “Sorry” is an apology, and is answered like one (CAT-A394).
+    if(/^(?:i'?m )?sorry[,.]?(?: what)?\s*\?+$/i.test(bare.trim().replace('’',"'")))return {type:'repeat'};
     const mode=require('./media-modes.cjs').parseMode(bare);if(mode)return mode;
     // Before anything can guess: an emergency gets a number, not a chat (CAT-A377).
     const call=require('./phone-calls.cjs').phoneCall(bare);if(call)return call;
+    // "I'm on a call", "Movie time", "Be right back for ten minutes" (CAT-A388).
+    const now=require('./situations.cjs').parseSituation(bare,words=>interpretRequest(words,{now:options.now}));if(now)return now;
+    const small=require('./eject.cjs').parseEject(bare)||require('./find-mouse.cjs').parseFindMouse(bare);if(small)return small;
+    // "My mouse is too fast", "My taskbar disappeared" (CAT-A419).
+    const tweak=require('./windows-tweaks.cjs').parseTweak(bare);if(tweak)return validateAction(tweak);
+    // "Is the file I just downloaded safe?", "Scan for viruses" (CAT-A442).
+    const scan=require('./virus-scan.cjs').parseScan(bare);if(scan)return scan;
+    // "Close everything except Chrome and Word" is one wish, not two steps (CAT-A441).
+    const only=require('./only-this.cjs').parseOnly(bare,require('./window-control.cjs').processesFor);if(only)return only;
+    // "Nobody can hear me", "My laptop is hot", "My disk is full" (CAT-A440).
+    const wrong=require('./whats-wrong.cjs').parseWrong(bare);if(wrong)return wrong;
+    // "Word is frozen", "Is anything stuck?" (CAT-A410).
+    const hang=require('./stuck.cjs').parseStuck(bare);if(hang)return hang;
+    const boot=require('./start-up.cjs').parseStartUp(bare);if(boot)return boot;
+    // "Open what I just closed", "What did I just close?" (CAT-A399).
+    const shut=require('./just-closed.cjs').parseJustClosed(bare);if(shut)return shut;
+    const sound=require('./sound-device.cjs').parseSoundDevice(bare);if(sound)return validateAction(sound);
+    // "When I open Zoom, pause the music", "Tell me when the battery is full" (CAT-A389).
+    const desk=require('./desk-time.cjs').parseDeskTime(bare);if(desk)return desk;
+    // "Join my meeting" (CAT-A415).
+    const join=require('./join-meeting.cjs').parseJoin(bare);if(join)return validateAction(join);
+    // "Remind me when I'm back", "Ten minutes before my meeting", "after lunch" (CAT-A418).
+    // "Stop after this song", "Remind me when the movie ends" (CAT-A443).
+    const song=require('./after-song.cjs').parseAfter(bare,words=>interpretRequest(words,{now:options.now}));if(song)return song;
+    const moment=require('./remind-moment.cjs').parseMoment(bare,words=>interpretRequest(words,{now:options.now}),new Date(options.now??Date.now()));if(moment)return ['timer','calendar'].includes(moment.type)?validateAction(moment):moment;
+    // "Open Outlook every weekday at 9", "Every morning, open my news" (CAT-A411).
+    const often=require('./every-day.cjs').parseEveryDay(bare,words=>interpretRequest(words,{now:options.now}));if(often)return often;
+    const rule=require('./rules.cjs').parseRule(bare,words=>interpretRequest(words,{now:options.now}));if(rule)return rule;
     // "Pause the music in 20 minutes", "Mute for ten minutes" (CAT-A386).
     const wait=require('./later.cjs').parseLater(bare,words=>interpretRequest(words,{now:options.now}));if(wait)return wait.type==='clarify'?wait:wait.type==='plan'?{type:'plan',steps:wait.steps.map(validateAction)}:validateAction(wait);
     // Streaming sites put these on a button.

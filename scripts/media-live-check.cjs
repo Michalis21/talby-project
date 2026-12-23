@@ -82,6 +82,16 @@ async function main(){
   await check('CAT-A171','Play the video.',({result,after})=>ok(verified(result)&&after?.status==='Playing','video not resumed'));
   await check('CAT-A171','Παύσε το βίντεο',({result,after})=>ok(verified(result)&&after?.status==='Paused','video not paused (Greek)'));
   await check('CAT-A171','Συνέχισε τη μουσική',({result,after})=>ok(verified(result)&&after?.status==='Playing','not resumed (Greek)'));
+  // The end of the song (CAT-A443): close to the end, the real player is paused before the next song can start.
+  {const {AfterSong,windowsPlayer}=require(path.join(root,'src/core/after-song.cjs')),t=performance.now();let said='',message='';
+    try{await runMedia(interpretRequest('Skip to 9:52.'),{host});await wait(300);
+      const intent=interpretRequest('Stop after this song.');if(intent.topic!=='after-song')throw new Error('routed as '+JSON.stringify(intent));
+      const watch=new AfterSong({...windowsPlayer(),tell:m=>{message=m;},run:()=>{}});said=await watch.start(intent);
+      for(let i=0;i<80&&!message;i++)await wait(250);
+      const end=await windowsPlayer().place(),took=Math.round(performance.now()-t);
+      checks.push({id:'CAT-A443',phrase:'Stop after this song.',ok:/^I’ll pause it when “Talby Test Song/.test(said)&&/is over, so I paused it there/.test(message)&&end?.session.status==='Paused'&&took>5500&&took<16000,message:`${said} → ${message} (${end?.session.status} at ${end?.at} of ${end?.end})`,ms:took});
+    }catch(error){checks.push({id:'CAT-A443',phrase:'Stop after this song.',ok:false,message:error.message+' · '+said,ms:Math.round(performance.now()-t)});}
+    await runMedia(interpretRequest('Skip to 5:00.'),{host}).catch(()=>{});await runMedia(interpretRequest('Resume the music.'),{host}).catch(()=>{});await wait(300);}
   // Moving inside the song (CAT-A369): it stands at 5:00 of 10:00. The player reports the second it was sent to.
   const near=(got,want)=>got.length===1&&/^Seek:/.test(got[0])&&Math.abs(Number(got[0].slice(5))-want)<=8;let sought=null;
   await check('CAT-A369','Skip to 2:30.',({result,got})=>{sought=result;return ok(verified(result)&&near(got,150)&&/^Now at 2:3\d in /.test(result.message),'not at 2:30');});

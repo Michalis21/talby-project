@@ -27,7 +27,7 @@ async function check(id,phrase,verify,action){
   const t=performance.now();let ms=null;
   try{
     const intent=validateAction(action||interpretRequest(phrase));if(intent.type!=='system')throw new Error('Understood as '+intent.type);
-    const r=validateActionResult('system',await runSystemAction(intent,{host,openSettings:async()=>{}}));ms=Math.round(performance.now()-t);
+    const r=validateActionResult('system',await runSystemAction(intent,{host,openSettings:async()=>{}}),intent);ms=Math.round(performance.now()-t);
     await wait(250);await verify(r);checks.push({id,phrase,ok:true,message:r.message,ms});return r;
   }catch(error){checks.push({id,phrase,ok:false,message:error.message,ms});return {};}
 }
@@ -42,6 +42,19 @@ async function main(){
     return;
   }
   checks.push({id:'setup',phrase:'(a sound card)',ok:true,message:`${now.output}, ${now.volume.level}%`});
+  // Which speakers, and going to the others and back (CAT-A393). Windows is asked again after each step.
+  {
+    const outputs=async()=>(await host.call({action:'output'})).devices,current=async()=>(await outputs()).find(d=>d.current)?.name,all=await outputs(),first=await current();
+    await check('CAT-A393','What am I listening on?',r=>expect(r.message.includes(first),r.message));
+    if(all.length===2){
+      const moved=await check('CAT-A393','Switch speakers.',async r=>{const at=await current();expect(at!==first&&r.message==='The sound now plays through '+at+'.',r.message+' / now '+at);});
+      if(moved.undo)await check('CAT-A393','(undo)',async()=>expect(await current()===first,'not back on '+first),moved.undo);
+      else checks.push({id:'CAT-A393',phrase:'(undo)',ok:false,message:'Nothing to undo.'});
+    }else{const same=await host.call({action:'output',id:all.find(d=>d.current).id});checks.push({id:'CAT-A393',phrase:`(${all.length} output, so only asking Windows to keep it)`,ok:same.verified===true,message:first});}
+    await check('CAT-A393','Switch to my headphones.',r=>expect(/^I don’t see any headphones connected/.test(r.message),r.message));
+    const mic=await host.call({action:'microphone'});
+    await check('CAT-A393','Is my mic muted?',r=>expect(mic.present?/muted in Windows|is on in Windows|didn’t say/.test(r.message):/doesn’t see a microphone/.test(r.message),r.message));
+  }
   await host.call({action:'volume',level:60});
   await check('CAT-A371','There is no sound.',r=>expect(/nothing is playing right now/.test(r.message)&&r.message.includes(now.output),r.message));
   const dir=fs.mkdtempSync(path.join(process.env.RUNNER_TEMP||os.tmpdir(),'talby-sound-'));
@@ -54,6 +67,13 @@ async function main(){
   if(muted.undo){await host.call({action:'mute',muted:true});await check('CAT-A033','(undo the mute)',async()=>expect((await sound()).volume.muted===false,'still muted'),muted.undo);}
   await host.call({action:'volume',level:3});
   await check('CAT-A371',"I can't hear anything.",async r=>{expect(/was only 3%/.test(r.message),r.message);expect((await sound()).volume.level===40,'volume not raised');});
+  // Homing in (CAT-A413): louder, too much, a bit more, each read after the ones before.
+  {
+    await host.call({action:'volume',level:40});const said=[],want=[50,45,47];
+    for(const [i,phrase] of ['Louder.','Too much.','A bit more.'].entries()){const next=interpretRequest(phrase,{messages:said.map(text=>({role:'user',text}))});said.push(phrase);
+      await check('CAT-A413',phrase,async()=>{const at=(await sound()).volume.level;expect(Math.abs(at-want[i])<=1,'at '+at+'%, not '+want[i]+'%');},next);}
+    await host.call({action:'volume',level:40});
+  }
   // One app at a time.
   const down=await check('CAT-A373','Turn Spotify down.',async r=>{expect(r.message==='Spotify is at 80%.',r.message);expect((await level('vlc')).level===100,'VLC changed too');expect((await sound()).volume.level===40,'the PC volume changed');});
   if(down.undo)await check('CAT-A373','(undo)',async()=>expect((await level('spotify')).level===100,'not back at 100%'),down.undo);

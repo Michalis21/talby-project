@@ -31,6 +31,10 @@ function parseLostFound(text){
     return {type:'help',topic:'lost-found',when:pick(m[1]),what:'file'};
   if((m=t.match(rx(`^(?:what|which) (?:apps|programs|websites|sites|things) did i (?:open|use|start)(?: ${WHEN})?$`))))
     return {type:'help',topic:'lost-found',when:pick(m[1]),what:'open'};
+  // “Open what I was working on” opens it instead of listing it (CAT-A395).
+  if((m=t.match(rx(`^(?:re-?open|open|bring (?:back|up)|go back to|get back to|take me back to|show me) (?:what|whatever|(?:the )?(?:last )?(?:thing|work)(?: that)?|(?:the )?(?:file|document|doc)(?: that)?) i (?:was (?:just |last )?(?:working on|editing|writing)|(?:last |just )?(?:worked on|edited|wrote))(?: ${WHEN})?$`))))
+    return {type:'help',topic:'work-again',when:pick(m[1])};
+  if(/^(?:re-?open|open|bring back|go back to|get back to) my (?:last |latest |recent )?work(?: again)?$|^reopen (?:my |the )?last (?:file|document|doc)$|^(?:let's |let me )?get back to work$/.test(t))return {type:'help',topic:'work-again',when:'recently'};
   if(/^what was i (?:just )?(?:working on|doing)$/.test(t))return {type:'help',topic:'lost-found',when:'recently',what:'any'};
   if((m=t.match(rx(`^what was i (?:working on|doing|looking at) ${WHEN}$`))))
     return {type:'help',topic:'lost-found',when:pick(m[1]),what:'any'};
@@ -66,13 +70,31 @@ function windowFor(when,now=Date.now()){
 }
 
 // Windows' Recent folder holds one shortcut per opened item: "Budget 2027.xlsx.lnk". Folders have no extension.
-async function readRecent({dir,fs=require('node:fs/promises'),limit=400}={}){
+async function readRecent({dir,fs=require('node:fs/promises'),limit=400,folders=false}={}){
   if(!dir)return [];
   let names=[];try{names=await fs.readdir(dir);}catch{return [];}
   // Shortcut times are read together, not one by one (600 items: 19.6 → 12.6 ms measured on Linux CI).
-  const wanted=names.filter(n=>{if(!/\.lnk$/i.test(n))return false;const ext=path.extname(n.slice(0,-4)).toLowerCase();return !!ext&&REOPEN.has(ext);}).slice(0,limit*2);
-  const stats=await Promise.all(wanted.map(n=>fs.stat(path.join(dir,n)).then(st=>({name:n.slice(0,-4),time:st.mtimeMs,link:path.join(dir,n)}),()=>null)));
+  const wanted=names.filter(n=>{if(!/\.lnk$/i.test(n))return false;const ext=path.extname(n.slice(0,-4)).toLowerCase();return ext?REOPEN.has(ext)||folders:folders;}).slice(0,limit*2);
+  const stats=await Promise.all(wanted.map(n=>fs.stat(path.join(dir,n)).then(st=>({name:n.slice(0,-4),time:st.mtimeMs,link:path.join(dir,n),...(folders&&!REOPEN.has(path.extname(n.slice(0,-4)).toLowerCase())?{folder:true}:{})}),()=>null)));
   return stats.filter(Boolean).sort((a,b)=>b.time-a.time).slice(0,limit);
+}
+
+// Something a person writes or edits: a picture or a song they looked at last is not what they were working on.
+const WORK=new Set(['.txt','.md','.rtf','.doc','.docx','.odt','.xls','.xlsx','.csv','.ods','.ppt','.pptx','.odp','.pdf']);
+// The newest first. With a time (“yesterday”), only files from then; without one, however long ago it was.
+function workFiles(recent,{when='recently',now=Date.now()}={}){
+  const win=when==='recently'?{from:-Infinity,to:now+MIN}:windowFor(when,now);
+  return recent.filter(f=>WORK.has(path.extname(f.name).toLowerCase())&&f.time>=win.from&&f.time<=win.to).slice(0,8);
+}
+const ago=(t,now)=>{const m=Math.max(0,Math.floor((now-t)/MIN));return m<2?'just now':m<60?`${m} minutes ago`:m<120?'an hour ago':new Date(t).toDateString()===new Date(now).toDateString()?`today at ${clock(t)}`:new Date(t).toDateString()===new Date(now-DAY).toDateString()?`yesterday at ${clock(t)}`:new Date(t).toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});};
+// Opens the newest one that is still there. deps: target(file) gives its real path or '', open(path) an error text or ''.
+async function openWork(recent,{when,now=Date.now(),target,open}){
+  const files=workFiles(recent,{when,now}),there=[];
+  for(const f of files){const at=target(f);if(at)there.push({...f,at});}
+  if(!there.length)throw Object.assign(new Error(files.length?`“${files[0].name}” isn’t there any more. It may have been moved, renamed or deleted.`:when&&when!=='recently'?`I can’t see a document you opened ${windowFor(when,now).label}. Ask “What was I working on?” to see more.`:'Windows’ recent files list has no document in it, so I can’t tell what you were working on.'),{notStarted:true});
+  const first=there[0],failed=await open(first.at);if(failed)throw Object.assign(new Error(`Windows couldn’t open “${first.name}”: ${failed}`),{notStarted:true});
+  const others=there.slice(1,3);
+  return {message:`Opened “${first.name}”, last used ${ago(first.time,now)}.${others.length?` Before that: ${others.map(f=>`“${f.name}”`).join(' and ')}. Say “Open the second one” for ${others.length>1?'the first of those':'that one'}.`:''}`,items:there.slice(0,5)};
 }
 
 function talbyActions(chats){
@@ -104,4 +126,4 @@ function lostFound({chats=[],recent=[],now=Date.now(),when='recently',what='any'
   return {message:lines.join('\n')+tail,items:files};
 }
 
-module.exports={parseLostFound,parsePick,windowFor,readRecent,talbyActions,lostFound,REOPEN};
+module.exports={parseLostFound,parsePick,windowFor,readRecent,talbyActions,lostFound,workFiles,openWork,REOPEN};

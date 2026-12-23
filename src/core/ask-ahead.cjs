@@ -16,8 +16,8 @@ function glance(action,result){
   if(action.type==='define'){const sense=/^\*[^*\n]+\*: (?:1\. )?(.+?)(?: 2\. .*)?$/m.exec(text)?.[1];return sense?{icon:'answer',label:few(sense)}:null;}
   if(action.type!=='weather'||action.day==='week')return null;
   const line=text.split('\n')[0],plain=/^[^,:]+, ([^,:]+)[^:]*: (.+?°C)/.exec(line);
-  if(action.question==='rain'||action.question==='snow'){const verdict=/^[^.]+/.exec(line)?.[0],chance=/(\d+%)/.exec(line)?.[1];return verdict?{icon:'weather',label:few(verdict+(action.question==='rain'&&chance?' · '+chance:''))}:null;}
-  if(action.question==='sun'){const times=/: ([^:]+\d\d:\d\d, .+ \d\d:\d\d)\.$/.exec(line)?.[1];return times?{icon:'weather',label:few(times[0].toUpperCase()+times.slice(1))}:null;}
+  if(['rain','snow','clothes'].includes(action.question)){const verdict=/^[^.]+/.exec(line)?.[0],chance=/(\d+%)/.exec(line)?.[1];return verdict?{icon:'weather',label:few(verdict+(action.question==='rain'&&chance?' · '+chance:''))}:null;}
+  if(action.question==='sun'){const times=/: ([^:]+\d{1,2}:\d\d(?: [AP]M)?, .+ \d{1,2}:\d\d(?: [AP]M)?)\.$/.exec(line)?.[1];return times?{icon:'weather',label:few(times[0].toUpperCase()+times.slice(1))}:null;}
   return plain?{icon:'weather',label:few(plain[1]+' · '+plain[2])}:null;
 }
 
