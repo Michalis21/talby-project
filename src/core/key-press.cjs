@@ -53,7 +53,7 @@ const NAMED=[
   [/^save(?: (?:this|it|that)|(?: (?:this|the|my) (?:file|document|page|work|changes)))?(?: now)?$/,{mods:['ctrl'],key:'s'},'Save'],
   [/^print(?: (?:this|it|that|(?:this|the) (?:page|document|file|email)))?$/,{mods:['ctrl'],key:'p'},'Print'],
   [/^select (?:all|everything)(?: (?:the |of the )?text)?$/,{mods:['ctrl'],key:'a'},'Select all'],
-  [/^paste(?: (?:it|that|this|what i copied)(?: here)?)?$/,{mods:['ctrl'],key:'v'},'Paste'],
+  [/^paste(?: (?:it|that|this|what i copied))?(?: (?:in )?here| in)?$/,{mods:['ctrl'],key:'v'},'Paste'],
   [/^(?:refresh|reload)(?: (?:the|this) page)?$/,{mods:[],key:'f5'},'Refresh'],
   [/^(?:hard|force) (?:refresh|reload)(?: (?:the|this) page)?$|^(?:refresh|reload)(?: (?:the|this) page)? without (?:the )?cache$/,{mods:['ctrl','shift'],key:'r'},'Hard refresh'],
   [/^(?:go |make it |turn on |enter |switch to )?full ?screen(?: mode)?$|^(?:exit|leave|stop|turn off|close) full ?screen(?: mode)?$/,{mods:[],key:'f11'},'Full screen'],
