@@ -26,3 +26,11 @@ test('ordinary talk is left alone',()=>{
   for(const [said,next] of [['Open Chrome','And thanks'],['Open my notes','And also milk'],['Open Chrome','And how are you'],['Close Chrome','And the lights'],['What is the weather in Athens','And what is love'],['Tell me a story','And in London?']])
     assert.equal(after(said,next).type,'ai',`${said} / ${next}`);
 });
+
+test('the thing alone with “too”, and “the calculator”',()=>{
+  assert.deepEqual(after('Open Spotify','Word too'),{type:'app',target:'word'});
+  assert.deepEqual(after('Close Notepad','Chrome as well'),{type:'window',op:'close',app:'chrome'});
+  assert.equal(after('Close Notepad','And the calculator').op,'close');
+  assert.equal(after(['Close Notepad','And the calculator'],'And Chrome').app,'chrome');
+  for(const next of ['That is too','Me too','Not that too','It was good too'])assert.equal(after('Open Chrome',next).type,'ai',next);
+});

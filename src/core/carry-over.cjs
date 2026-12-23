@@ -2,9 +2,9 @@
 // "Open Chrome", then "And Excel too". "Weather in Athens", then "And in London?" (CAT-A629).
 // Signature: say what changes, not the whole request again. Decided on this PC from the words just before.
 const {ALIASES,WEB_VERSIONS,GROUPS}=require('./open-anything.cjs');
-const KNOWN_APPS=new Set([...Object.keys(ALIASES),...Object.values(ALIASES),...Object.keys(WEB_VERSIONS),...Object.keys(GROUPS),'discord','paint','notepad','calendar','camera','settings','steam','vlc','firefox','chrome','edge','brave']);
+const KNOWN_APPS=new Set([...Object.keys(ALIASES),...Object.values(ALIASES),...Object.keys(WEB_VERSIONS),...Object.keys(GROUPS),'discord','paint','notepad','calendar','camera','settings','calculator','steam','vlc','firefox','chrome','edge','brave']);
 const clean=text=>String(text||'').replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim().replace(/^(?:hey |ok |okay )?talby[,:]? /i,'').replace(/(?:,? (?:please|thanks|thank you))*[.!?]*$/i,'').replace(/^(?:please|can you|could you|would you) /i,'');
-const LEAD=/^(?:(?:and|also|then|now)[, ]+)?(?:(?:do )?(?:the )?same(?: thing)? (?:for|with|to)|what about|how about)[, ]+(.+)$|^(?:and(?: also)?|also)[, ]+(.+)$/i;
+const LEAD=/^(?:(?:and|also|then|now)[, ]+)?(?:(?:do )?(?:the )?same(?: thing)? (?:for|with|to)|what about|how about)[, ]+(.+)$|^(?:and(?: also)?|also)[, ]+(.+)$|^(.+?),? (?:too|as well)$/i;
 const NOT_A_THING=/^(?:thanks?|thank you|yes|no|ok(?:ay)?|that|it|this|them|then|now|please|everything|all|so|more|again|me|you|one more(?: thing)?|the same)$|^(?:open|launch|start|close|quit|set|search|find|play|pause|stop|turn|mute|unmute|remind|tell|show|what|how|type|press|send|delete|lock|take|make|add|write|i|we|it's|is|are|do|don't|can)\b/i;
 const ACT=/^(open|launch|start|close|quit|minimi[sz]e|maximi[sz]e|mute|unmute|show)(?: up)? (?!up\b)(.+?)( (?:on|to) the (?:left|right))?$/i;
 const PLACE=/^(.*?\b(?:weather|forecast|time|temperature)\b.*?\b(?:in|at|for)) (.+)$/i;
@@ -18,7 +18,7 @@ function swap(said,before){
   const another=ANOTHER.exec(t);
   if(another){const unit=TIMER.exec(p);if(!unit)return null;return `set a timer for ${another[1]} ${another[2]||unit[1]||unit[2]}`;}
   const m=LEAD.exec(t);if(!m)return null;
-  const thing=(m[1]||m[2]).replace(/ (?:too|as well)$/i,'').trim();
+  const thing=(m[1]||m[2]||m[3]).replace(/ (?:too|as well)$/i,'').replace(/^the /i,'').trim();
   if(!thing||thing.length>40||thing.split(' ').length>4||NOT_A_THING.test(thing))return null;
   let a;
   if((a=PLACE.exec(p))){
