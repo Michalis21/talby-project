@@ -45,7 +45,7 @@ test('the launcher only hands off to a live process running the recorded exe, ot
   assert.equal(pkg.name,'talby-desktop');assert.equal(pkg.productName,undefined,'the standard data folder must stay %APPDATA%\\talby-desktop, where the launcher looks (the marker goes there even when the person chose another data folder)');
   for(const k of ['predist','prebuild'])assert.match(pkg.scripts[k],/package-guard\.cjs && node scripts\/helper-guard\.cjs && node scripts\/portable-handoff-template\.cjs && node scripts\/seal-resources\.cjs/);
   const main=fs.readFileSync(path.join(ROOT,'src','main.cjs'),'utf8');
-  assert.match(main,/app\.on\('second-instance',showMain\);app\.on\('activate',showMain\);\nif\(app\.isPackaged&&!smokeMode&&process\.env\.PORTABLE_EXECUTABLE_FILE\)\{const portableDir=profileLocation\.standardDir\(app\.getPath\('appData'\)\);try\{portableInstance\.write\(portableDir\);/);
+  assert.match(main,/app\.on\('second-instance',\(_event,argv\)=>\{if\(!require\('\.\/core\/start-up\.cjs'\)\.atLogin\(argv\)\)showMain\(\);\}\);app\.on\('activate',showMain\);\nif\(app\.isPackaged&&!smokeMode&&process\.env\.PORTABLE_EXECUTABLE_FILE\)\{const portableDir=profileLocation\.standardDir\(app\.getPath\('appData'\)\);try\{portableInstance\.write\(portableDir\);/);
   assert.match(main,/app\.on\('will-quit',\(\)=>portableInstance\.clear\(portableDir\)\)/);
 });
 test('the running-copy marker is UTF-16LE, keeps non-ASCII paths, and is only cleared by its owner',t=>{

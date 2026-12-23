@@ -23,6 +23,9 @@ FAST = 0.9
 # The least the app may ask for, and only for controls that are done and undone in a moment ("Mute the sound").
 QUICK = 0.5
 SLOW = 2.2          # pause after words that promise more
+PATIENT = 1.7       # pause when the voice trails off mid-thought (turn_model.py)
+# Only a very clear "not finished" may slow things: Windows voices scored some whole commands under 0.2.
+TRAILING, SETTLED = 0.05, 0.9   # how sure the model must be: that they are not finished, or that they are
 COVER_SLACK = 0.25  # the preview may end this much before the last voiced audio
 
 _FILLER_END = re.compile(
@@ -98,13 +101,17 @@ def classify(text):
     return "open"
 
 
-def pause_for(base, text, covered_until, voice_until, adaptive=True, enough=None):
+def pause_for(base, text, covered_until, voice_until, adaptive=True, enough=None, done=None):
     """Seconds of quiet that end this capture.
 
     base: the configured pause. text: the latest preview words. covered_until and
     voice_until are positions in the captured audio (seconds): the end of the
     audio the preview decoded and the end of the last voiced block. enough: the
     pause the app asked for after understanding these exact words as a whole request.
+    done: how likely the sound of the voice is finished (turn_model.py), for this very quiet moment.
+
+    The voice alone may lengthen the wait, but shortens it only with fresh words that do not promise more, and
+    never below FAST.
     """
     if not adaptive:
         return base
@@ -114,6 +121,8 @@ def pause_for(base, text, covered_until, voice_until, adaptive=True, enough=None
     fresh = covered_until is not None and voice_until is not None and covered_until + COVER_SLACK >= voice_until
     if fresh and enough is not None:
         return min(base, max(QUICK, enough))
-    if kind == "complete" and fresh:
+    if done is not None and done < TRAILING and kind != "complete":
+        return max(base, PATIENT)
+    if fresh and (kind == "complete" or done is not None and done > SETTLED and normalize(text)):
         return min(base, FAST)
     return base

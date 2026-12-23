@@ -18,6 +18,9 @@ foreach ($name in 'Root', 'TrustedPublisher') {
 Set-Service Audiosrv -StartupType Automatic; Start-Service Audiosrv
 $install = Start-Process (Join-Path $dir 'Install\helpers\devcon-x64.exe') -ArgumentList 'install', "`"$(Join-Path $driver 'Scream.inf')`"", '*Scream' -PassThru -NoNewWindow
 if (-not $install.WaitForExit(90000)) { $install.Kill(); Get-Content "$env:windir\INF\setupapi.dev.log" -Tail 60 | Out-Host; throw 'The sound card did not install in 90 seconds.' }
+# A second one, so “Switch speakers” has somewhere to go. The other checks don't need it, so a failure here is only noted.
+$second = Start-Process (Join-Path $dir 'Install\helpers\devcon-x64.exe') -ArgumentList 'install', "`"$(Join-Path $driver 'Scream.inf')`"", '*Scream' -PassThru -NoNewWindow
+if (-not $second.WaitForExit(60000)) { $second.Kill(); Write-Warning 'The second sound card did not install.' }
 Start-Sleep 3
 foreach ($name in 'AudioEndpointBuilder', 'Audiosrv') { try { Restart-Service $name -Force } catch { Write-Warning "$name did not restart: $_" } }
 Get-PnpDevice -Class MEDIA -ErrorAction SilentlyContinue | Format-Table -AutoSize Status, FriendlyName | Out-Host
