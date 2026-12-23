@@ -122,7 +122,7 @@ const wait=(ms,signal)=>new Promise((resolve,reject)=>{if(signal?.aborted)return
 // step needs it; sent to the AI only with maySee, the person's separate yes.
 // resume continues an earlier run. With approved, the one step that waited for "Go ahead" may run; without it (the person took over
 // and said "continue") the screen may have changed, so the next steps are planned afresh.
-async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},known=null,resume=null,approved=false,paused=()=>false,show=null,see=null,maySee=false,game=false,left=()=>Infinity,signal,now=Date.now,settle=LIMITS.settleMs}){
+async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},known=null,resume=null,approved=false,paused=()=>false,show=null,local=false,see=null,maySee=false,game=false,left=()=>Infinity,signal,now=Date.now,settle=LIMITS.settleMs}){
   const most=game?GAME:LIMITS,from=resume&&game?{requests:resume.requests,steps:resume.done.length}:{requests:0,steps:0};
   let waited=0;const started=now(),run=resume||{goal,done:[],moves:[],requests:0,typed:false,tabbed:false,risky:false,app:null,before:null,waiting:null,sight:false,queue:null,expect:'',finished:false,last:''};
   let allowed=resume&&approved?run.waiting:null,screen=await look();run.waiting=null;if(resume&&!approved){run.queue=null;run.finished=false;}
@@ -193,7 +193,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
       await wait(settle*2,signal);}
     return false;
   };
-  run.game=game;run.show=Boolean(show);
+  run.game=game;run.show=Boolean(show);run.local=local;
   if(run.app===null){run.app=clip(screen.window?.app,60);const no=refusal(screen.window);if(no)return end('refused',no);
     if(known?.moves.some(m=>m.kind==='Words')){run.sight=true;screen=await lookWithWords();}run.before=await visible();}
   // Learned moves first: done before, so no request is needed.
@@ -225,7 +225,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     catch(error){if(signal?.aborted||!error?.code)throw error;return end('stuck',`${error.message}${count(run,true)?` I stopped after ${count(run)}.`:' Nothing was changed.'}`,{reason:error.code});}
     if(paused())return end('paused',`You took over, so I stopped after ${count(run)}. Say “continue” and I’ll look again and carry on.`);
     const reply=parseReply(raw,items.length);
-    if(!reply){run.done.push('(The last reply was not usable. Use only the listed step types and numbers.)');run.bad=(run.bad||0)+1;if(run.bad>1)return end('stuck','The free AI couldn’t plan this one.');continue;}
+    if(!reply){run.done.push('(The last reply was not usable. Use only the listed step types and numbers.)');run.bad=(run.bad||0)+1;if(run.bad>1)return end('stuck',run.local?'I couldn’t work this one out on this PC. Connect free AI in Account & plan for harder ones.':'The free AI couldn’t plan this one.');continue;}
     // It was asked whether anything was left to do, and had nothing to add.
     if(run.checked&&!reply.steps.length&&!reply.finished)return end('unproven',reply.say);
     if(!reply.steps.length&&!reply.finished){const out=await blind();if(out)return out;if(out===false)continue;}
@@ -257,7 +257,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
 // What the person reads. "Done" only when the screen confirmed it.
 function report(result,{remaining=null}={}){
   const real=result.run.done.filter(d=>!d.startsWith('(')),list=real.length&&!result.run.game?`\n\n${real.map((d,i)=>`${i+1}. ${d}`).join('\n')}`:'';
-  const cost=result.requests?`\n\n_Used ${result.requests} free AI request${result.requests===1?'':'s'}${Number.isInteger(remaining)?`, ${remaining} left today`:''}. Only ${result.run.sight?'names and short words':'control names'} were sent, no picture._`:result.learned?'\n\n_I remembered how to do this, so nothing left your PC._':'';
+  const cost=result.requests&&result.run.local?'\n\n_Worked out on this PC, so nothing left it._':result.requests?`\n\n_Used ${result.requests} free AI request${result.requests===1?'':'s'}${Number.isInteger(remaining)?`, ${remaining} left today`:''}. Only ${result.run.sight?'names and short words':'control names'} were sent, no picture._`:result.learned?'\n\n_I remembered how to do this, so nothing left your PC._':'';
   if(result.run.show&&result.state==='done')return `That’s it, you did it. I checked: “${result.expect}” is on the screen.${list}${cost}`;
   if(result.run.show&&result.state==='unproven')return `Those were the steps. I couldn’t confirm the result on the screen, so please have a look.${list}${cost}`;
   if(result.state==='done')return `Done. I checked: “${result.expect}” is on the screen.${list}${cost}`;

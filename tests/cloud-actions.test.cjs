@@ -184,3 +184,12 @@ test('learned tasks can be asked about, and the last one dropped',()=>{
   assert.match(moves.tell([]),/haven’t learned/);
   assert.deepEqual(['What have you learned to do?','forget the last task you learned','what have you learned about me'].map(t=>ca.parseCloudActions(t)?.op),['list','forget-last',undefined]);
 });
+
+test('planned on this PC, it says so and never speaks of a cloud',async()=>{
+  let at=0;const r=await ca.runCloudAction({goal:'g',settle:0,local:true,show:async()=>{at=1;},
+    look:async()=>({window:{app:'a',title:'t',handle:'1',pid:1},items:[{ref:'1',name:at?'Wrapped':'Wrap',kind:'Button'}]}),words:async()=>'',
+    ask:async()=>JSON.stringify({steps:[{do:'click',n:1}],finished:true,expect:'Wrapped',say:''})});
+  assert.match(ca.report(r),/Worked out on this PC/);assert.doesNotMatch(ca.report(r),/free AI|sent/);
+  const bad=await ca.runCloudAction({goal:'g',settle:0,local:true,show:async()=>{},look:async()=>({window:{app:'a',title:'t',handle:'1',pid:1},items:[{ref:'1',name:'One',kind:'Button'}]}),words:async()=>'',ask:async()=>'nonsense'});
+  assert.match(bad.message,/on this PC/);
+});
