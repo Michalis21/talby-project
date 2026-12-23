@@ -20,7 +20,9 @@ class Jar:Form{
  public Jar(string log){Text="Jar check";ClientSize=new Size(420,160);StartPosition=FormStartPosition.CenterScreen;
   var box=new TextBox{Location=new Point(20,20),Width=260};var state=new Label{Text="Empty",Location=new Point(20,120),AutoSize=true};var b=new Button{Text="Stick label",Location=new Point(20,60),Size=new Size(260,34)};
   b.Click+=(s,e)=>{state.Text="Jar says "+box.Text;File.AppendAllText(log,"label "+box.Text+"\\n");box.Clear();box.Focus();};Controls.Add(box);Controls.Add(b);Controls.Add(state);
-  Shown+=(s,e)=>{keybd_event(0x12,0,0,UIntPtr.Zero);SetForegroundWindow(Handle);keybd_event(0x12,0,2,UIntPtr.Zero);Activate();box.Focus();};}
+  Shown+=(s,e)=>{keybd_event(0x12,0,0,UIntPtr.Zero);SetForegroundWindow(Handle);keybd_event(0x12,0,2,UIntPtr.Zero);Activate();
+   // Letting go of Alt over its own window leaves it in menu mode, where typed letters are swallowed: Escape ends that.
+   keybd_event(0x1B,0,0,UIntPtr.Zero);keybd_event(0x1B,0,2,UIntPtr.Zero);box.Focus();};}
 }`;
 // A window that only paints its words, like a game: Windows knows no button in it.
 const DRAWN=`
@@ -74,7 +76,7 @@ async function run({assert,report,db,command,last,front,swapFree,lookError,clear
     child.kill();await wait(300);child=spawn(exe,[log,'jar'],{stdio:'ignore'});for(let i=0;i<40&&at?.title!=='Jar check';i++){await wait(150);at=await front().catch(()=>null);}await wait(400);
     wanted={name:'Stick label',typed:'Plum'};const firstJar=await say('On my screen, label this jar Plum please'),jarSent=sent.length;
     const t4=performance.now(),secondJar=await say('On my screen, label this jar Sour Cherry please'),jarMs=Math.round(performance.now()-t4);
-    assert('Learned with one name, done with another, with no AI request (CAT-A505) · '+jarMs+' ms · '+firstJar.replace(/\s+/g,' ').slice(0,60)+' · '+secondJar.replace(/\s+/g,' ').slice(0,120),/^Done\./.test(firstJar)&&/^Done\. I checked: “Sour Cherry”/.test(secondJar)&&/nothing left your PC/.test(secondJar)&&sent.length===jarSent&&/label Plum, label Sour Cherry$/.test(did()));
+    assert('Learned with one name, done with another, with no AI request (CAT-A505) · '+jarMs+' ms · '+firstJar.replace(/\s+/g,' ').slice(0,60)+' · '+secondJar.replace(/\s+/g,' ').slice(0,120)+' · '+did().slice(-60),/^Done\./.test(firstJar)&&/^Done\. I checked: “Sour Cherry”/.test(secondJar)&&/nothing left your PC/.test(secondJar)&&sent.length===jarSent&&/label Plum, label Sour Cherry$/.test(did()));
     const settled=did();
     const count=sent.length,off=await say('Turn off cloud actions');await say('Turn on line wrapping in this window').catch(()=>{});
     assert('“Turn off cloud actions” really stops them (CAT-A501) · '+off.slice(0,60),/are off/.test(off)&&sent.length===count&&did()===settled);
