@@ -66,7 +66,7 @@ function parseTaskCommand(clean,now=new Date()){
   // A shopping list lives in the task list as "Buy eggs", so it reads well next to other tasks.
   if((m=t.match(/^(?:add|put)\s+(.{1,120}?)\s+(?:to|on|in)\s+(?:my\s+|the\s+)?(?:shopping|grocery|groceries)(?: list)?$/i))){const item=cleanTitle(m[1]);if(item)return {type:'task',op:'add',title:(/^(?:buy|get|pick up)\s/i.test(item)?item:'Buy '+item).slice(0,LIMITS.title)};}
   if((m=t.match(/^(?:πρ[οό]σθεσε|β[αά]λε)\s+(.{1,120}?)\s+στη λ[ιί]στα (?:για ψ[ωώ]νια|(?:των )?αγορ[ωώ]ν|του σο[υύ]περ ?μ[αά]ρκετ)$/i))){const item=cleanTitle(m[1]);if(item)return {type:'task',op:'add',title:('Ψώνια: '+item).slice(0,LIMITS.title)};}
-  if((m=t.match(/^(?:add|put)\s+(.{1,200}?)\s+(?:to|on|in)\s+(?:my\s+|the\s+)?(?:tasks?|task list|to[- ]?do(?: list)?|to[- ]?dos)$/i))||(m=t.match(/^(?:add|create|make|new)(?: a)?(?: new)? (?:task|to-?do)(?: to)?[:,]?\s+(.{1,200})$/i))||
+  if((m=t.match(/^(?:add|put)\s+(.{1,200}?)\s+(?:to|on|in)\s+(?:my\s+|the\s+)?(?:tasks?|task list|to[- ]?do(?: list)?|to[- ]?dos|list)$/i))||(m=t.match(/^(?:add|create|make|new)(?: a)?(?: new)? (?:task|to-?do)(?: to)?[:,]?\s+(.{1,200})$/i))||
      (m=t.match(/^(?:πρ[οό]σθεσε|β[αά]λε)\s+(?:στις εργασ[ιί]ες μου|στη λ[ιί]στα μου|στις δουλει[εέ]ς μου)\s+(?:να\s+)?(.{1,200})$/i))||(m=t.match(/^(?:πρ[οό]σθεσε|β[αά]λε)\s+(.{1,200}?)\s+(?:στις εργασ[ιί]ες μου|στη λ[ιί]στα(?: μου)?|στις δουλει[εέ]ς μου)$/i))||(m=t.match(/^(?:ν[εέ]α εργασ[ιί]α)[:,]?\s+(.{1,200})$/i))){
     const {title,due}=splitDue(cleanTitle(m[1]),now);if(!title)return null;
     return {type:'task',op:'add',title,...(due?{due}:{})};
