@@ -734,6 +734,13 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   if(source==='voice'&&!write&&!pending&&!later&&intent.type==='ai'&&!intent.fromClipboard&&!intent.fromScreen&&!intent.fromDocument&&!intent.fromTasks&&!intent.fromDeliverable){const meant=require('./core/did-you-mean.cjs'),guess=meant.didYouMean(text,{apps:(startIndex.entries||[]).map(entry=>entry.name)});if(guess)intent=meant.question(guess.command,text);}
   if(meaningMissed&&require('./core/meaning.cjs').explains(meaningMissed,intent,{interpret:interpretRequest}))learnYes({heard:meaningMissed.text,command:text});
   meaningMissed=null;takenAs='';
+  // Your own words (CAT-A639): taught in one sentence, then they work typed or spoken.
+  if(!write&&!pending&&!later&&!agentPlan&&intent.type==='ai'&&!intent.fromClipboard&&!intent.fromScreen&&!intent.fromDocument&&!intent.fromTasks&&!intent.fromDeliverable){
+    const lesson=myVoice.teach(text,{interpret:interpretRequest}),mine=!lesson&&myVoice.taughtWay(text,db.settings.myVoice,interpretRequest);
+    if(lesson){if(lesson.entry&&privateActive())intent={type:'calculation',result:'I don’t learn anything in private mode. Turn it off and teach me again.'};
+      else{if(lesson.entry)persistField('settings',{...db.settings,myVoice:myVoice.remember(db.settings.myVoice,lesson.entry)});intent={type:'calculation',result:lesson.message};}}
+    else if(mine)intent=interpretRequest(mine,{messages:[]});
+  }
   // The same action said in other words (CAT-A636): compared on this PC, run when sure, asked about when only likely.
   if(!write&&!pending&&!later&&!agentPlan&&intent.type==='ai'&&!intent.fromClipboard&&!intent.fromScreen&&!intent.fromDocument&&!intent.fromTasks&&!intent.fromDeliverable&&!cloudWaiting(text)&&meaning&&meaningModel.ready()){
     const hit=await meaning.match(text,{apps:(startIndex.entries||[]).map(entry=>entry.name)});
@@ -4047,6 +4054,9 @@ app.whenReady().then(async()=>{
           let tapped=false;for(let i=0;i<40&&!tapped;i++){await new Promise(r=>setTimeout(r,100));tapped=await pill.webContents.executeJavaScript("(()=>{const b=document.getElementById('pill-yes');if(!b||b.hidden||b.disabled||!b.offsetHeight)return false;b.click();return true;})()");}
           for(let i=0;i<40&&currentChat().pendingClarification;i++)await new Promise(r=>setTimeout(r,100));const said=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
           assert('“Did you mean …?” is answered with one tap on the pill (CAT-A637) · '+said.slice(0,60),tapped&&!currentChat().pendingClarification&&/\d/.test(said));}
+        // Your own words (CAT-A639): taught in one sentence, then typed words run the action.
+        {await command('From now on, banana please means what time is it');await command('Banana please');const said=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+          await command('Forget how I say things');assert('Your own words are taught in one sentence and then work (CAT-A639) · '+said.slice(0,50),/\d/.test(said));}
         // Add up what I copied (CAT-A633): the real clipboard, totalled here, and "copy that" copies the number alone.
         {const before=await clip.readText();await clip.writeText('Rent 1,200.00\nPower 84.50');await command('Add up what I copied');const added=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
           await command('Copy that');const figure=await clip.readText();await clip.writeText(before);
