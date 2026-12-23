@@ -7,8 +7,7 @@ const {parseClockReminder}=require('../src/core/everyday-commands.cjs');
 const MIN=60000,tuesday=new Date(2026,11,22,10,0),read=(t,now=tuesday)=>interpretRequest(t,{now:now.getTime()});
 
 test('a reminder with no time asks once, in the person’s own words, and a short answer is enough (CAT-A418)',t=>{
-  // Midday: before dawn Talby rightly asks which day “tomorrow” means.
-  t.mock.timers.enable({apis:['Date'],now:new Date(2026,11,22,12,0).getTime()});
+  t.mock.timers.enable({apis:['Date'],now:tuesday.getTime()});
   for(const t of ['Remind me to call Sara','Don’t let me forget to call Sara','Set a reminder to call Sara','I need to remember to call Sara','Remember to call Sara']){
     const got=read(t);assert.equal(got.type,'clarify',t);assert.match(got.message,/^When should I remind you to call Sara\?/);assert.deepEqual(got.clarification,{kind:'timer',slots:{reminder:'call Sara'}});}
   const answer=t=>rm.answerWhen(t,'call Sara',words=>read(words));

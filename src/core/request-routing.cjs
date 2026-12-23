@@ -218,7 +218,7 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
     // Politeness and punctuation around a command ("snap this window left please", "organize my desktop?"): read the plain request.
     {const plain=stripPolite(text);if(plain&&plain!==text.trim()){const again=interpretRequest(plain,{now,messages,pending,readClipboard});if(again&&!['ai','blocked'].includes(again.type))return again;}}
     // The same request in other people's words ("shut Chrome", "screenshot this").
-    {const plain=otherWords(text);if(plain){const again=interpretRequest(plain,{now});if(again&&(!NOT_ACTIONS.has(again.type)||again.type==='start-app'&&WINDOWS_TOOLS.test(plain))&&!(again.type==='window'&&guessedApp(again.app)))return again;}}
+    {const plain=otherWords(text);if(plain){const again=interpretRequest(plain,{now});if(again&&(!NOT_ACTIONS.has(again.type)||again.type==='start-app'&&WINDOWS_TOOLS.test(plain)||again.type==='clarify'&&/^Before dawn/.test(again.message))&&!(again.type==='window'&&guessedApp(again.app)))return again;}}
     // Typed typos ("opne chrome", "set a timmer"): accepted only when the corrected words become a real local action.
     {const fixed=fixTypos(text);if(fixed){const again=interpretRequest(fixed,{now});if(again&&!['ai','blocked','clarify','plan'].includes(again.type))return again;}}
     // Greeklish ("anoixe to spotify"): re-read in Greek, keeping only a real local action.
@@ -304,10 +304,16 @@ const NAMELESS=new Set(['numbers','help','system','style-save']);
 // Here the last words are part of what is wanted: typed, searched, played or saved exactly as said.
 const KEEPS_WORDS=/^(?:(?:please|can you|could you|would you) )*(?:type|write|dictate|say|note|take a note|remember|remind|add|send|tell|text|email|message|reply|search|play|ask|look up|google|translate|define|spell|how|what does)\b/i;
 const UNSURE=new Set(['ai','clarify','blocked']);
+// A word said twice while finding the sentence: "Open, open calculator". Searching and playing need the pause,
+// since a title may really repeat the word.
+const AGAIN=/^(?:(open|close|launch|start|mute|pause|take|set|turn|find|show|scroll|go|switch)[,.…]*\s+(?=\1\b)|(search|play)[,.…]+\s+(?=\2\b))/i;
+const LETS=/^let(?:'|’)?s\s+/i;
 function interpretRequest(text,options={}){
   if(typeof text!=='string'||options.preparedPlan||text.length>200)return interpretSaid(text,options);
-  const said=text.replace(LEAD_IN,'')||text;
+  let said=(text.replace(LEAD_IN,'')||text).replace(AGAIN,'');
   let got=interpretSaid(said,options);
+  // "Let's scroll down" is a request; "let's talk about Rome" is for the AI, as said.
+  if(UNSURE.has(got.type)&&LETS.test(said)){const rest=said.replace(LETS,''),better=interpretSaid(rest,options);if(!UNSURE.has(better.type)){got=better;said=rest;}}
   for(const tail of [TAIL,NOW]){
     // Words to type that are already in quotes are safe: a “please” after the quotes belongs to Talby.
     if(!tail.test(said)||tail===TAIL&&KEEPS_WORDS.test(said)&&!UNSURE.has(got.type)&&!/["”]\s+(?:into|in)\s/.test(said))continue;
@@ -315,7 +321,7 @@ function interpretRequest(text,options={}){
     const better=interpretSaid(short,options);
     // “Click for me” names nothing: ask which one rather than looking for a button called “for me”.
     if(got.type==='click'&&better.type==='blocked')return better;
-    if(!UNSURE.has(better.type)&&(tail===TAIL||UNSURE.has(got.type)||NAMELESS.has(better.type)&&better.type!==got.type))got=better;
+    if(!UNSURE.has(better.type)&&(tail===TAIL||UNSURE.has(got.type)||NAMELESS.has(better.type)&&better.type!==got.type||got.type==='files'&&better.type!=='files'&&/ now$/i.test(got.query||'')))got=better;
   }
   return got;
 }
