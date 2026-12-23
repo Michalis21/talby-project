@@ -331,7 +331,9 @@ function warmFor(text){
 // Where typed words will go, for the line under the box. Read only: nothing runs and the words are not kept.
 function foreseeLine(text){
   try{if(typeof text!=='string'||text.trim().length<3||text.length>200)return {};
-    const line=require('./core/foresee.cjs').foresee(interpretRequest(text,{messages:currentChat()?.messages||[]}),normalizeMode(db.settings.routeMode));
+    const intent=interpretRequest(text,{messages:currentChat()?.messages||[]}),mode=normalizeMode(db.settings.routeMode);
+    const looked=intent.type==='ai'&&mode==='auto'&&localEngine()?.installed()!==true&&freeCloud?.usable()!==true&&require('./core/look-it-up.cjs').topicOf(intent.text);
+    const line=looked?{place:'cloud',text:'Looks it up on Wikipedia · no AI',exact:true}:require('./core/foresee.cjs').foresee(intent,mode);
     // Follow-ups (“and Sydney?”) are read against this conversation, as they will be when sent.
     // Half a word says nothing about where it will go; a finished sum already has its answer.
     return line.place==='answer'||line.exact||(text.length>=6&&/\s/.test(text.trim()))?{line}:{};}catch{return {};}
@@ -1105,6 +1107,9 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
     // Local only or Manual, and never when Talby's own cloud already answers.
     const freeCheck=freeEligibility({text:intent.text,history:cloudHistory(history),hard:isHardRequest(intent.text),localAvailable:localEngine()?.installed()===true,fromClipboard:intent.fromClipboard===true,fromDocument:intent.fromDocument===true||intent.fromWrite===true,hasFile:Boolean(selectedFile),origins:require('./core/free-eligibility.cjs').originsOf(intent)});
     const useFree=useFreeCloud({usable:freeCloud?.usable()===true,mode:normalizeMode(db.settings.routeMode),answerChoice,check:freeCheck});
+    // No AI on this PC: Talby still answers a plain "what is" or "who is" from Wikipedia itself (CAT-A466).
+    const topic=answerChoice.route==='blocked'&&!useFree&&!intent.deliver&&!intent.fromClipboard&&!intent.fromDocument&&!write&&normalizeMode(db.settings.routeMode)==='auto'?require('./core/look-it-up.cjs').topicOf(intent.text):'';
+    if(topic){const found=await require('./core/look-it-up.cjs').lookItUp(topic,{fetch:(url,options)=>net.fetch(url,options),signal}).catch(error=>{if(signal.aborted)throw error;return null;});if(found)return complete(found,'research');}
     if(answerChoice.route==='blocked'&&!useFree)throw Object.assign(new Error(intent.deliver?`Writing the content of a ${DELIVERABLE_FORMATS[intent.deliver.format]||'file'} needs AI, and none is available right now. ${answerChoice.message}`:answerChoice.message),{reason:answerChoice.reason,notStarted:true});
     // Free AI is connected but this request must stay on this PC: say why, instead of the generic setup hint.
     if(!useFree&&!intent.deliver&&answerChoice.model!=='cloud'&&freeCloud?.usable()===true&&localEngine()?.installed()!==true&&!['empty','simple-request','too-long'].includes(freeCheck.reason))
