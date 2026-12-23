@@ -3,8 +3,8 @@ const {randomUUID}=require('node:crypto');
 const {spokenNumbers}=require('./desktop-commands.cjs');
 const {appKey,appMatchesProcess}=require('./app-catalog.cjs');
 const fold=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[.!?,]/g,'').trim();
-function appendMessage(chat,{role,text,kind,taskId=null,contentType,source,utteranceId,status='completed'},now=Date.now()){
-  const message={id:randomUUID(),conversationId:chat.id,taskId,role,text,kind,contentType:contentType||(role==='user'?'user-message':kind==='error'?'recovery':kind==='action-needed'?'permission':kind==='clarification'?'clarification':'response'),status,revision:1,time:now,updatedAt:now,sequence:(chat.sequence||0)+1,...(source?{source}:{}),...(utteranceId?{utteranceId}:{})};
+function appendMessage(chat,{role,text,kind,taskId=null,contentType,source,utteranceId,status='completed',fix},now=Date.now()){
+  const message={id:randomUUID(),conversationId:chat.id,taskId,role,text,kind,...(fix?{fix}:{}),contentType:contentType||(role==='user'?'user-message':kind==='error'?'recovery':kind==='action-needed'?'permission':kind==='clarification'?'clarification':'response'),status,revision:1,time:now,updatedAt:now,sequence:(chat.sequence||0)+1,...(source?{source}:{}),...(utteranceId?{utteranceId}:{})};
   chat.sequence=message.sequence;chat.messages.push(message);chat.messages=chat.messages.slice(-300);return message;
 }
 function interactionView(chat,scope,task){
