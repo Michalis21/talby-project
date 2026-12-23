@@ -25,3 +25,12 @@ test('only yes runs it, and the question survives a restart',()=>{
   const saved=setQuestion(chat,{scope:'s',taskId:'t',kind:asked.clarification.kind,question:asked.message,slots:asked.clarification.slots});
   assert.deepEqual(restoreQuestion(saved,'c').slots,{command:'Lock my computer'});
 });
+
+test('one yes is the lesson: next time it just works (CAT-A455)',()=>{
+  const myVoice=require('../src/core/my-voice.cjs');
+  const pair=myVoice.learnConfirmed('Walk my computer.','Lock my computer',{interpret:interpretRequest});
+  assert.equal(pair.heard,'walk my computer');
+  assert.equal(myVoice.myWay('Walk my computer.',myVoice.remember([],pair),interpretRequest),'Lock my computer');
+  // Keys pressed into another app are asked about every time.
+  assert.equal(myVoice.learnConfirmed('close the stab','Close this tab',{interpret:interpretRequest}),null);
+});

@@ -30,5 +30,5 @@ function didYouMean(text,{apps=[]}={}){
   return best&&top>=LEAST&&top-second>=LEAD&&said.toLowerCase()!==best.toLowerCase()?{command:best,score:top}:null;
 }
 const answerTo=text=>{const said=String(text||'').trim();return YES.test(said)?'yes':NO.test(said)?'no':null;};
-const question=command=>({type:'clarify',message:`Did you mean “${command}”? Answer yes, or just say it again.`,clarification:{kind:'meant',slots:{command}}});
+const question=(command,heard)=>({type:'clarify',message:`Did you mean “${command}”? Answer yes, or just say it again.`,clarification:{kind:'meant',slots:{command,...(heard?{heard:String(heard).slice(0,60)}:{})}}});
 module.exports={didYouMean,answerTo,question,EVERYDAY};

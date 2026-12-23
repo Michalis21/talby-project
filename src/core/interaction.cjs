@@ -24,7 +24,7 @@ function restoreQuestion(value,chatId){
     return {...value,slots:{requested:{name:requested.name,position:requested.position}},restored:true};
   }
   // The guess is asked again after a restart only if its words came through whole.
-  if(value.kind==='meant')return typeof value.slots?.command==='string'&&value.slots.command.length<=60?{...value,slots:{command:value.slots.command},restored:true}:null;
+  if(value.kind==='meant')return typeof value.slots?.command==='string'&&value.slots.command.length<=60?{...value,slots:{command:value.slots.command,...(typeof value.slots.heard==='string'&&value.slots.heard.length<=60?{heard:value.slots.heard}:{})},restored:true}:null;
   if(value.kind==='player')return {...value,slots:typeof value.slots?.request==='string'&&value.slots.request.length<=300?{request:value.slots.request}:{},restored:true};
   if(value.kind==='timer'&&typeof value.slots?.reminder==='string'&&value.slots.reminder.length<=240)return {...value,slots:{reminder:value.slots.reminder},restored:true};
   const names=requested&&[requested.left,requested.right].every(v=>typeof v==='string'&&v.trim()&&v.length<=120)?{requested:{left:requested.left,right:requested.right}}:{};
