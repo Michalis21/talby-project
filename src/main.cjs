@@ -813,6 +813,8 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       if(b.url){await shell.openExternal(b.url);return {...complete(`Opened ${sb.describe(b)}.`,'website'),evidence:{state:'handoff',method:'shell-open'}};}
       try{const r=await dispatchLocal({type:'window',op:'focus',app:b.title.slice(0,60)},signal);if(r?.evidence?.state==='verified'||r?.evidence?.state==='handoff')return {...complete(`Back to ${sb.describe(b)}.`,'window'),evidence:r.evidence};}catch(error){if(signal?.aborted)throw error;}
       return complete(`Found ${sb.describe(b)}, but that window isn’t open any more.`+(hits.length>1?` Also saved: ${hits.slice(1,3).map(x=>`“${x.name||x.title}”`).join(', ')}.`:''),'answer');}
+    // “Test yourself”: a fixed set of look-only requests, run for real on this PC.
+    if(intent.type==='help'&&intent.topic==='self-test'){const st=require('./core/self-test.cjs');runtime.set('executing','Testing what I can do on this PC…');return complete(st.report(await st.run({interpret:words=>interpretRequest(words,{messages:[]}),execute:step=>executeLocal(step,signal)})),'answer');}
     if(intent.type==='help'&&intent.topic==='self-check'){if(typeof runSelfCheck!=='function')throw Object.assign(new Error('Talby is still starting. Ask again in a moment.'),{notStarted:true});return complete(selfCheck.toSpoken(runSelfCheck()),'answer');}
     if(intent.type==='help'&&intent.topic==='mic-doctor'){
       const doctor=require('./core/mic-doctor.cjs');
@@ -4289,6 +4291,8 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
           {const reply=[...currentChat().messages].reverse().find(m=>m.role==='assistant'&&/water the plants/i.test(m.text||''));assert('A local action says it was done on this PC (answer source, N1) · '+(reply?.route||'none'),reply?.route==='pc');}
           {const since=currentChat().sequence||0;await command('Is Talby OK?').catch(()=>{});const said=currentChat().messages.filter(m=>m.role==='assistant'&&m.sequence>since).map(m=>m.text).join(' ');
             assert('“Is Talby OK?” runs the self-check and answers in plain words (B7) · '+said.slice(0,70),/Everything looks good|problems? found|things? to look at/.test(said));}
+          {const since=currentChat().sequence||0;await command('Test yourself').catch(()=>{});const said=currentChat().messages.filter(m=>m.role==='assistant'&&m.sequence>since).map(m=>m.text).join(' ');
+            assert('“Test yourself” runs its look-only checks on this PC and all of them work (CAT-A621) · '+said.replace(/\n/g,' | ').slice(0,400),/^All 12 checks worked/.test(said));}
           {const since=currentChat().sequence||0;await command('What did you hear?').catch(()=>{});const said=currentChat().messages.filter(m=>m.role==='assistant'&&m.sequence>since).map(m=>m.text).join(' ');
             assert('“What did you hear?” lists voice requests or says none, and says audio is never saved (N7) · '+said.slice(0,70),/Audio is never saved|never saves recordings/.test(said));}
           {const tries=[];for(let i=0;i<2;i++){const since=currentChat().sequence||0;await command('Open Zyxqwa Studio').catch(()=>{});tries.push(currentChat().messages.filter(m=>m.role==='assistant'&&m.sequence>since));}
