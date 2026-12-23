@@ -4483,9 +4483,10 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
         }finally{app.setLoginItemSettings({openAtLogin:false,path:process.execPath,args:['--at-login'],name:'Talby self-test'});if(rulesOf().length)await command('Delete all my rules');}
         assert('“Start with Windows” writes Windows’ own start-up list, “Don’t start with Windows” clears it, and “When I’m away for 10 minutes, …” acts once per absence (CAT-A400) · '+[on,asked,off,promised].map(t=>t.slice(0,60)).join(' / '),/^From now on I start with Windows/.test(on)&&/--at-login/.test(entry)&&/^Yes\. I start with Windows/.test(asked)&&/^I won’t start/.test(off)&&!after&&/^Every time you’ve been away for 10 minutes, I’ll turn on dark mode/.test(promised)&&hit===10);}
       // A rule firing while Talby is busy waits its turn (CAT-A447).
-      {const before=snapshot().timers.length,kept=runningSource;commandPending=true;runningSource='text';const turn=command('Set a timer for 83 seconds',{source:'schedule'}).then(()=>'ran',error=>error.message);
-        await new Promise(r=>setTimeout(r,600));const early=snapshot().timers.length;commandPending=false;runningSource=kept;const got=await turn,after=snapshot().timers.length;await command('Cancel all timers').catch(()=>{});
-        assert('A rule that fires while Talby is busy waits its turn and then runs (CAT-A447) · '+got,early===before&&got==='ran'&&after===before+1);}
+      // Only what may run unattended is used (unmuting): the check is about waiting.
+      {const kept=runningSource,said=()=>currentChat().messages.length;commandPending=true;runningSource='text';const before=said(),turn=command('Unmute',{source:'schedule'}).then(()=>'ran',error=>error.message);
+        await new Promise(r=>setTimeout(r,600));const early=said();commandPending=false;runningSource=kept;const got=await turn,after=said();
+        assert('A rule that fires while Talby is busy waits its turn and then runs (CAT-A447) · '+got,early===before&&got==='ran'&&after>before);}
       // Rules with a clock (CAT-A411), "do that every morning" (CAT-A412) and the real radio script (CAT-A414).
       {const last=()=>currentChat().messages.at(-1).text;let promised='',list='',taught='',ran=0,twice=0,first=0,said='',radio=null;
         // A rule that ran by itself may still be finishing: a command then is refused as busy.
