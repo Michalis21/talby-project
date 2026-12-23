@@ -733,14 +733,16 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   // A short spoken command that only sounds like one is asked about, never run; “yes” runs it (CAT-A454).
   if(source==='voice'&&!write&&!pending&&!later&&intent.type==='ai'&&!intent.fromClipboard&&!intent.fromScreen&&!intent.fromDocument&&!intent.fromTasks&&!intent.fromDeliverable){const meant=require('./core/did-you-mean.cjs'),guess=meant.didYouMean(text,{apps:(startIndex.entries||[]).map(entry=>entry.name)});if(guess)intent=meant.question(guess.command,text);}
   if(meaningMissed&&require('./core/meaning.cjs').explains(meaningMissed,intent,{interpret:interpretRequest}))learnYes({heard:meaningMissed.text,command:text});
-  meaningMissed=null;
+  meaningMissed=null;takenAs='';
   // The same action said in other words (CAT-A636): compared on this PC, run when sure, asked about when only likely.
-  if(!write&&!pending&&!later&&!agentPlan&&intent.type==='ai'&&!intent.fromClipboard&&!intent.fromScreen&&!intent.fromDocument&&!intent.fromTasks&&!intent.fromDeliverable&&meaning&&meaningModel.ready()){
+  if(!write&&!pending&&!later&&!agentPlan&&intent.type==='ai'&&!intent.fromClipboard&&!intent.fromScreen&&!intent.fromDocument&&!intent.fromTasks&&!intent.fromDeliverable&&!cloudWaiting(text)&&meaning&&meaningModel.ready()){
     const hit=await meaning.match(text,{apps:(startIndex.entries||[]).map(entry=>entry.name)});
     const understood=hit&&interpretRequest(hit.command,{messages:[]});
     if(understood&&!['ai','blocked','clarify'].includes(understood.type)){
       if(hit.near)meaningMissed={text,command:hit.command,at:Date.now()};
-      else if(hit.act){intent=understood;playerNote+=`\n(I took that as “${hit.command}”.)`;}
+      // A task the person's free AI can carry out goes to it unless the match is sure: a question would only be in the way.
+      else if(!hit.act&&db.settings.cloudActions!==false&&freeCloud?.usable()===true&&!['local','manual'].includes(normalizeMode(db.settings.routeMode))&&require('./core/cloud-actions.cjs').cloudGoal(text,intent,{writing:writingRequest(text)})){}
+      else if(hit.act){intent=understood;takenAs=`\n(I took that as “${hit.command}”.)`;}
       else intent=require('./core/did-you-mean.cjs').question(hit.command,text);
     }
   }
@@ -1166,7 +1168,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
     // N5: the same request failing twice gets a different way that works, not the same error again.
     const rescueTip=taskOutcome!=='cancelled'&&e.needsInput!==true&&typeof text==='string'?secondTry.fail(text,intent):null;
     if(e.shownInterrupted!==true)addMessage('assistant',e.message+(rescueTip?'\n\n'+rescueTip:''),e.needsInput===true?'action-needed':'error',require('./core/request-routing.cjs').needsAiSetup(e.reason)?{fix:'setup-ai'}:undefined);if(e.needsInput===true)showPill();broadcast();throw e;}
-  finally{if(taskOutcome==='success')lastDoneIntent=intent;if(taskOutcome==='success'&&typeof text==='string')secondTry.succeed(text);if(taskOutcome==='success'&&source!=='schedule'){recentActions.note(intent);if(sessionTrail.note(intent)){try{persistField('settings',{...db.settings,lastSession:sessionSnapshot()});}catch{}}}if(taskOutcome==='success'&&learned?.name&&learned.name!=='Pick up where I left off')noteRoutineRun(learned.name);if(taskOutcome==='success')stampSpeed(enteredWall,performance.now()-entered,firstWordAt===null?null:firstWordAt-entered,intent.type==='ai',intent.type==='ai'?null:tallyAs==='cloud'?'cloud':['search','website','weather'].includes(intent.type)?'web':'pc');trace({stage:'finished',outcome:traceOutcome||taskOutcome,reason:stopReason,elapsedMs:performance.now()-started});latencyLog.record({kind:latencyKind(intent.type),route:intent.type==='ai'&&taskOutcome==='success'?(lastRouting?.provider==='openrouter'?'free':lastRouting?.route==='cloud'?'cloud':'local'):'none',source,ms:performance.now()-entered,firstWordMs:firstWordAt===null?null:firstWordAt-entered,outcome:taskOutcome});if(taskOutcome!=='waiting'&&scope&&personalMemory&&personal?.enabled&&!['preference','help','clarify','blocked','calculation'].includes(intent.type)){const writing=personalMemory.record(scope,{id:taskId,kind:intent.type==='ai'?'ai':'tool',outcome:intent.type==='ai'&&taskOutcome==='success'?'answered':taskOutcome,steps:intent.type==='plan'?intent.steps:[intent],shortcutId:learned?.id,durationMs:performance.now()-started,source:learned?'shortcut':source,category:taskOutcome==='failed'?(intent.type==='ai'?'inference':'tool'):taskOutcome==='cancelled'?'cancelled':null}).catch(()=>{memoryWarning='The task finished, but its learning signal could not be saved.';}).finally(()=>{memoryWrites.delete(writing);broadcast();});memoryWrites.add(writing);}activeTaskId=null;if(activationEpoch===voiceEpoch){voice?.send({type:'resume'});broadcast();}}
+  finally{takenAs='';if(taskOutcome==='success')lastDoneIntent=intent;if(taskOutcome==='success'&&typeof text==='string')secondTry.succeed(text);if(taskOutcome==='success'&&source!=='schedule'){recentActions.note(intent);if(sessionTrail.note(intent)){try{persistField('settings',{...db.settings,lastSession:sessionSnapshot()});}catch{}}}if(taskOutcome==='success'&&learned?.name&&learned.name!=='Pick up where I left off')noteRoutineRun(learned.name);if(taskOutcome==='success')stampSpeed(enteredWall,performance.now()-entered,firstWordAt===null?null:firstWordAt-entered,intent.type==='ai',intent.type==='ai'?null:tallyAs==='cloud'?'cloud':['search','website','weather'].includes(intent.type)?'web':'pc');trace({stage:'finished',outcome:traceOutcome||taskOutcome,reason:stopReason,elapsedMs:performance.now()-started});latencyLog.record({kind:latencyKind(intent.type),route:intent.type==='ai'&&taskOutcome==='success'?(lastRouting?.provider==='openrouter'?'free':lastRouting?.route==='cloud'?'cloud':'local'):'none',source,ms:performance.now()-entered,firstWordMs:firstWordAt===null?null:firstWordAt-entered,outcome:taskOutcome});if(taskOutcome!=='waiting'&&scope&&personalMemory&&personal?.enabled&&!['preference','help','clarify','blocked','calculation'].includes(intent.type)){const writing=personalMemory.record(scope,{id:taskId,kind:intent.type==='ai'?'ai':'tool',outcome:intent.type==='ai'&&taskOutcome==='success'?'answered':taskOutcome,steps:intent.type==='plan'?intent.steps:[intent],shortcutId:learned?.id,durationMs:performance.now()-started,source:learned?'shortcut':source,category:taskOutcome==='failed'?(intent.type==='ai'?'inference':'tool'):taskOutcome==='cancelled'?'cancelled':null}).catch(()=>{memoryWarning='The task finished, but its learning signal could not be saved.';}).finally(()=>{memoryWrites.delete(writing);broadcast();});memoryWrites.add(writing);}activeTaskId=null;if(activationEpoch===voiceEpoch){voice?.send({type:'resume'});broadcast();}}
 }
 // The on-device engine for answers and plans. Ollama is used only when the person chose it
 // and it is running with the chosen model; otherwise the built-in engine answers. Both run on this PC.
@@ -2255,7 +2257,8 @@ async function endSituation(signal){
   if(db.settings.situation)persistField('settings',{...db.settings,situation:null,...(done?{tolbyQuietUntil:done.quietUntil}:{})});
   return done?.message||null;
 }
-function complete(message,kind){const created=addMessage('assistant',message,kind);return {message,kind,messageId:created.id};}
+// “I took that as …” goes on whatever answer comes next, by whichever route it is given (CAT-A636).
+function complete(message,kind){if(takenAs&&typeof message==='string'){message+=takenAs;takenAs='';}const created=addMessage('assistant',message,kind);return {message,kind,messageId:created.id};}
 // Hands off (CAT-A267): while a multi-step job runs, moving the mouse pauses it at the next safe step and Escape twice stops it.
 const {HandsOff}=require('./core/hands-off.cjs');const handsOff=new HandsOff();let handsOffTimer=null,escapeBound=false;
 function syncHandsOff(){
@@ -2315,7 +2318,7 @@ async function followSpoken(result,sessionToken){
   if(closing||!followupSession.bind(sessionToken,voiceContext(),result.messageId))return;
   openFollowup({conversationId:db.active,messageId:result.messageId});
 }
-let naturalVoice=null,naturalModel=null,liveSpeech=null,meaning=null,meaningModel=null,meaningMissed=null;
+let naturalVoice=null,naturalModel=null,liveSpeech=null,meaning=null,meaningModel=null,meaningMissed=null,takenAs='';
 // Reads a streamed answer sentence by sentence while the rest is still being written (CAT-A362). English only: other text waits for the whole answer.
 async function startLiveSpeech(){
   const voices=await speechEngine.voices(),voice=pickVoice(voices,{lang:'en',preferred:db.settings.speechVoice});if(!voice)return null;
