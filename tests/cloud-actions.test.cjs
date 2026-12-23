@@ -170,3 +170,17 @@ test('showing learned steps asks no AI',async()=>{
     ask:async()=>assert.fail('no request'),click:async()=>assert.fail('no press'),show:async()=>{at=1;}});
   assert.equal(r.state,'done');assert.equal(r.requests,0);
 });
+
+test('a press the PC refuses still tells what was done',async()=>{
+  let n=0;const r=await ca.runCloudAction({goal:'g',settle:0,look:async()=>({window:{app:'a',title:'t',handle:'1',pid:1},items:[{ref:'1',name:'One',kind:'Button'}]}),words:async()=>'',
+    click:async()=>{if(n++)throw new Error('That control is gone.');},ask:async()=>JSON.stringify({steps:[{do:'click',n:1},{do:'click',n:1}],finished:true,expect:'',say:''})});
+  assert.equal(r.state,'stuck');assert.match(ca.report(r),/That control is gone\. I stopped after 1 step\.[\s\S]*1\. Clicked “One”/);
+});
+test('learned tasks can be asked about, and the last one dropped',()=>{
+  const done=(goal,at,list,typed)=>moves.learn(list,{goal,now:at,result:{state:'done',expect:'Done',run:{risky:false,app:'editor',moves:typed?[{do:'type',text:typed}]:[{do:'click',name:'Wrap',kind:'Button'}]}}});
+  const list=done('label this jar plum',2,done('turn on wrap',1,[]),'plum');
+  assert.match(moves.tell(list),/“label this jar …” in editor\n• “turn on wrap” in editor/);
+  assert.equal(moves.forgetLast(list).length,1);assert.equal(moves.newest(moves.forgetLast(list)).key,'turn on wrap|editor');
+  assert.match(moves.tell([]),/haven’t learned/);
+  assert.deepEqual(['What have you learned to do?','forget the last task you learned','what have you learned about me'].map(t=>ca.parseCloudActions(t)?.op),['list','forget-last',undefined]);
+});
