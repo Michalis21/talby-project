@@ -171,6 +171,25 @@ function firstWord(text,asked){
   }
   return null;
 }
+// Words that sound the same as the one meant ("whether", "turn of", "scroll done"). Read this way only when the
+// request makes no sense as it stands, and only inside the phrase that makes the other word certain.
+const HOMOPHONES=[
+  [/^turn of (?=(?:the )?(?:volume|sound|music|bluetooth|wi-?fi|wife eye|dark mode)$)/i,'turn off '],[/\bwife eye\b/i,'Wi-Fi'],[/\bdork mode$/i,'dark mode'],
+  [/^(what(?:'s| is) the )whether\b/i,'$1weather'],[/^lock the pea (?:sea|see)$/i,'lock the PC'],
+  [/^(?:claws|clothes|cloths) (?=(?:the|this) (?:window|tab|app)$)/i,'close '],[/\b(?:the )?death stop$/i,'the desktop'],
+  [/^place (?=the (?:music|song|video)$)/i,'resume '],[/^mute the sounds$/i,'mute the sound'],[/^(previous|next|last) sung$/i,'$1 song'],
+  [/^volume (?:op|app)$/i,'volume up'],[/^volume dawn$/i,'volume down'],[/\b(volume|brightness) too (?=\d|[a-z]+ty\b|ten\b)/i,'$1 to '],
+  [/^search the web four\b/i,'search the web for'],[/\bremind me too\b/i,'remind me to'],[/\bwake me (?:up )?at ate$/i,'wake me at 8'],
+  [/\brecycle been$/i,'recycle bin'],[/\bdown loads$/i,'downloads'],[/\bdisc space$/i,'disk space'],[/\bbattery (?:leave all|levels?)$/i,'battery'],
+  [/\bstop watch$/i,'stopwatch'],[/^flip a (?:coyne|koin)$/i,'flip a coin'],[/^what time is eat$/i,'what time is it'],
+  [/^(read|check|show) my male$/i,'$1 my mail'],[/\b(?:callender|calender|colander)\b/i,'calendar'],[/^rite (?=an? )/i,'write '],
+  [/^scroll (?:done|dawn)$/i,'scroll down'],[/^go (?:bag|beck)$/i,'go back'],[/^(refresh|reload) the paige$/i,'$1 the page'],
+  [/^(open a |a )knew tab$/i,'$1new tab'],[/^zoom inn$/i,'zoom in'],[/^paced? it$/i,'paste it'],[/^under that$/i,'undo that'],
+  [/^safe (?=(?:this|the) (?:file|document|page)$)/i,'save '],[/^print these$/i,'print this'],[/^open up you too$/i,'open YouTube']
+];
+// These only ever read, look or press an everyday key; anything that sends, deletes or buys is never reached this way.
+const NEVER=new Set(['ai','blocked','clarify','power','files','file','send','email','clipboard','recycle-bin','type','click']);
+const homophones=words=>HOMOPHONES.reduce((w,[from,to])=>w.replace(from,to),words);
 // interpret: the request parser. A sentence it already understands is never touched beyond its spelling.
 const LOST=new Set(['ai','blocked','clarify']);
 const RISKY=new Set(['ai','blocked','clarify','power','files','file','send','email','clipboard','recycle-bin','keys','type','click']);
@@ -186,6 +205,8 @@ function fixMisheard(text,{interpret,installed=[]}={}){
     const same=SAID.some(([re])=>re.test(words.split(' ')[0]))&&firstWord(words,/\?\s*$/.test(spelled));
     return same&&JSON.stringify(type(same))===JSON.stringify(now)?same+'.':spelled;
   }
+  const same=homophones(words);
+  if(lost&&same!==words){const got=type(same);if(got&&!NEVER.has(got.type)&&!(got.type==='plan'&&got.steps?.some(x=>NEVER.has(x.type))))return same+'.';}
   for(const better of [nameByEar(words,installed),lost?firstWord(words,/\?\s*$/.test(spelled)):null]){
     if(!better||better.toLowerCase()===words.toLowerCase())continue;
     const next=nameByEar(better,installed)||better,intent=type(next);
