@@ -4013,6 +4013,10 @@ app.whenReady().then(async()=>{
         // Why did that fail (CAT-A284): the newest failed step in the local log, in plain words with one thing to try.
         {await command('Why did that fail?');const why=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
           assert('“Why did that fail?” explains the newest failed step from the local log, or says nothing failed (CAT-A284) · '+why.slice(0,70),/did not work because|did not complete|Nothing has failed/.test(why));}
+        // Add up what I copied (CAT-A633): the real clipboard, totalled here, and "copy that" copies the number alone.
+        {const before=await clip.readText();await clip.writeText('Rent 1,200.00\nPower 84.50');await command('Add up what I copied');const added=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+          await command('Copy that');const figure=await clip.readText();await clip.writeText(before);
+          assert('“Add up what I copied” totals the clipboard and “copy that” copies the number alone (CAT-A633) · '+added.slice(0,40),/^Total 1,284\.50 from 2 numbers/.test(added)&&figure==='1,284.50');}
         // Copy it off the screen (CAT-A286): reads the window on this PC and copies only what was asked for, or says it found nothing.
         {const sc=await screenCopyRequest({kind:'email'});
           assert('Copy it off the screen reads the window on this PC and copies a match or says it found none (CAT-A286) · '+String(sc?.message).slice(0,80),sc?.type==='help'&&typeof sc.message==='string'&&/^(?:Copied|I read the window|I could not|Windows could not|Talby is in front|That window looks private|The text could not)/.test(sc.message));}

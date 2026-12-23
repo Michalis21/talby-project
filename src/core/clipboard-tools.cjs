@@ -108,7 +108,7 @@ async function runClipboardAction(action,{clipboard,state={},saveNote,lastAnswer
   const a=validateClipboardStep(action);
   const copied=await clipboard.readText(),text=typeof copied==='string'?copied:'';
   if(a.op==='copy-answer'){
-    const answer=unwrapAnswer(typeof lastAnswer==='string'?lastAnswer:'').trim();
+    const said=typeof lastAnswer==='string'?lastAnswer:'',answer=require('./sum-it.cjs').figureIn(said)||unwrapAnswer(said).trim();
     if(!answer)throw Object.assign(new Error('There’s no answer to copy yet. Ask something first.'),{notStarted:true});
     if(answer===text)return {message:'That answer is already on the clipboard. Press Ctrl+V to paste it.',kind:'clipboard',evidence:{state:'unchanged',method:'clipboard-read-back'}};
     await clipboard.writeText(answer);

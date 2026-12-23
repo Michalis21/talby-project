@@ -124,6 +124,8 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
     if(follow)return follow.type==='help'||follow.type==='clarify'?follow:validateAction(follow);
   }
   if(previous&&!pending){const same=require('./pc-state.cjs').stateFollowup(text,previous.text,parseIntent);if(same)return same;}
+  // "Add up what I copied" (CAT-A633).
+  if(!pending){const sum=require('./sum-it.cjs').parseSum(text,readClipboard);if(sum)return sum;}
   // "Search for what I copied", "open the link I copied", "google this" (CAT-A631).
   if(!pending){const copied=require('./copied.cjs').parseCopied(text,readClipboard);if(copied)return copied.type==='clarify'?copied:copied.type==='help'?copied:validateAction(copied);}
   let intent=parseIntent(text);
