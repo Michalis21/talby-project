@@ -395,7 +395,7 @@ function feedbackReport(value){const os=require('node:os');let username='';try{u
 const {executeAction,failureReason}=require('./core/action-executor.cjs');
 const {interpretRequest,routeMetadata,answerRoute,isHardRequest,localTextModel}=require('./core/request-routing.cjs');const {FreeCloud}=require('./core/free-cloud.cjs');const {LatencyLog}=require('./core/latency.cjs');const {eligibility:freeEligibility,useFreeCloud}=require('./core/free-eligibility.cjs');
 const {ActionDiagnostics}=require('./core/action-diagnostics.cjs');
-const {openUsageRecorder,beginUsage}=require('./core/ai-usage.cjs');
+const {openUsageRecorder,lazyUsageRecorder,beginUsage}=require('./core/ai-usage.cjs');
 const {normalizeMode,normalizeManualRoute,cloudHistory,planRoute}=require('./core/intelligence-modes.cjs');
 let aiLedger=null,lastRouting=null;
 const ROOT=path.resolve(__dirname,'..'),UI=path.join(__dirname,'ui');
@@ -3318,10 +3318,11 @@ app.whenReady().then(async()=>{
   voice=new VoiceService({getConfig:voiceConfig,prepareConfig:prepareSpeech,preparationTimeoutMs:45*60*1000});voice.on('update',audioEvent);voice.setHints(dictionaryHints());
   mark('speech');
   const localDir=smokeMode&&process.env.TALBY_SMOKE_AI_DIR?path.resolve(process.env.TALBY_SMOKE_AI_DIR):app.isPackaged?path.join(app.getPath('userData'),'on-device-ai'):path.join(ROOT,'.local-ai');const packagedEngine=path.join(process.resourcesPath,'local-ai-runtime');
-  const usageRecorder=smokeMode?null:openUsageRecorder(path.join(app.getPath('userData'),'ai-usage.sqlite'),{
+  const usageRecorder=smokeMode?null:lazyUsageRecorder(()=>openUsageRecorder(path.join(app.getPath('userData'),'ai-usage.sqlite'),{
     source:'talby_runtime',environment:app.isPackaged?(app.getVersion().includes('-')?'staging':'production'):'development',
     warn:code=>console.warn(JSON.stringify({event:code,location:'desktop'}))
-  });aiLedger=usageRecorder;
+  }));aiLedger=usageRecorder;
+  if(usageRecorder)setTimeout(()=>usageRecorder.warm(),8000).unref?.();
   mark('usage');
   localAI=new LocalAI({dir:localDir,runtimeDir:app.isPackaged&&fs.existsSync(packagedEngine)?packagedEngine:undefined,manifest:localManifest,python:voiceConfig().python,extractor:path.join(app.isPackaged?path.join(process.resourcesPath,'audio'):path.join(ROOT,'audio'),'install_ai.py'),usageRecorder});localAI.on('update',broadcast);setTimeout(()=>{if(!closing&&!smokeMode)localAI.ensureGpu();},30000).unref?.();
   // First-command speed: run the router once so its first real decision is not the slow one, quietly check app
