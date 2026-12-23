@@ -438,7 +438,7 @@ function smokeSelection(kind){
   delete smokeIO[kind];return kind==='save'?{canceled:false,filePath:file}:{canceled:false,filePaths:[file]};
 }
 const secondTry=new (require('./core/rescue.cjs').Rescue)();
-const runtime=new TaskRuntime(),voiceInbox=new VoiceInbox(),followupSession=new FollowupSession();let voiceSessionToken=null,voiceCaptureAutomatic=false,voiceLive=null;let main,pill,tray,voice,closing=false,hideTimer;let voicePhase='wake',voiceEpoch=0,voicePreview=null,voiceNotice='',commandPending=false,commandAdmission=null,voiceDraining=false,voiceDrainScheduled=false,observedVoiceScope;let mic={state:'off',message:'Microphone is off',level:0};
+let runningSource=null;const runtime=new TaskRuntime(),voiceInbox=new VoiceInbox(),followupSession=new FollowupSession();let voiceSessionToken=null,voiceCaptureAutomatic=false,voiceLive=null;let main,pill,tray,voice,closing=false,hideTimer;let voicePhase='wake',voiceEpoch=0,voicePreview=null,voiceNotice='',commandPending=false,commandAdmission=null,voiceDraining=false,voiceDrainScheduled=false,observedVoiceScope;let mic={state:'off',message:'Microphone is off',level:0};
 let inputTest=null,screenLocked=false,suspended=false;
 const {normalizePresentation,themeSource}=require('./core/presentation.cjs');
 const defaults={...normalizePresentation(),writingStyle:null,language:'auto',interfaceLanguage:'en',speechLanguages:['en'],followUpEnabled:true,followUpSeconds:3,clarificationSeconds:30,voiceEnabled:false,wakeSensitivity:'balanced',microphone:'',enhancedSpeech:false,reduceMotion:false,routeMode:'auto',manualRoute:null,localEngine:'auto',ollamaModel:null,wakeWordEnabled:false,dictationEnabled:true,dictationDictionary:[],speechRate:1,speechVoice:'',readAloud:false,spokenAcks:true,preferredPlayer:null,tolby:'observe',tolbyDismissed:[]};let db={settings:{...defaults},chats:[],active:null,timers:[],files:[],tasks:[],reminders:[],snippets:[],schedules:[],watchState:{},weatherPlace:null};const latencyLog=new LatencyLog(),memoryWrites=new Set();
@@ -570,9 +570,11 @@ async function command(text,{source='text',utteranceId=null,sessionToken=null,re
     if(commandPending||runtime.controller)return {message:'This task can’t pause partway. Say “cancel” to stop it.'};
     return {message:'Nothing is running right now, so there’s nothing to pause.'};
   }
+  // A rule that fires while Talby is busy takes its turn instead of failing, and so does a request made while a rule runs.
+  for(let i=0;i<300&&(commandPending||runtime.controller)&&(source==='schedule'||commandPending&&runningSource==='schedule')&&!closing;i++)await new Promise(r=>setTimeout(r,200));
   if(commandPending||runtime.controller)throw new Error('A task is running. Cancel it first.');desktopBridge?.cancelFocusRequest();
   if(source==='text'){followupSession.clear();voiceInbox.discardAutomatic();if(voiceCaptureAutomatic){voiceEpoch++;voice?.send({type:'cancel'});voicePhase=voicePreview?'review':'wake';voiceCaptureAutomatic=false;voiceSessionToken=null;}}
-  clearTimeout(pillRestTimer);pillCompact=false;commandPending=true;const admission=new AbortController();commandAdmission=admission;broadcast();
+  clearTimeout(pillRestTimer);pillCompact=false;commandPending=true;runningSource=source;const admission=new AbortController();commandAdmission=admission;broadcast();
   early.serve(source==='voice'?utteranceId:null);
   lastDoneIntent=null;const startedAt=performance.now();
   try{const result=await executeCommand(text,{source,utteranceId,reviewId,agentPlan,write,later,late:late&&!write,admissionSignal:admission.signal});rememberUtterance(utteranceId,result?.message);if(source==='voice'){if(!write)learnVoice(text,result);voiceTrace.mark('acted');voiceTrace.finish();}
@@ -4486,6 +4488,12 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
           await command('When I’m away for 10 minutes, turn on dark mode');promised=last();const rules=rulesOf();hit=ruleWatch.away(rules,9*60000).length*100+ruleWatch.away(rules,11*60000).length*10+ruleWatch.away(rules,12*60000).length;
         }finally{app.setLoginItemSettings({openAtLogin:false,path:process.execPath,args:['--at-login'],name:'Talby self-test'});if(rulesOf().length)await command('Delete all my rules');}
         assert('“Start with Windows” writes Windows’ own start-up list, “Don’t start with Windows” clears it, and “When I’m away for 10 minutes, …” acts once per absence (CAT-A400) · '+[on,asked,off,promised].map(t=>t.slice(0,60)).join(' / '),/^From now on I start with Windows/.test(on)&&/--at-login/.test(entry)&&/^Yes\. I start with Windows/.test(asked)&&/^I won’t start/.test(off)&&!after&&/^Every time you’ve been away for 10 minutes, I’ll turn on dark mode/.test(promised)&&hit===10);}
+      // A rule firing while Talby is busy waits its turn (CAT-A447).
+      // Only what may run unattended is used (dark mode off): the check is about waiting.
+      // The smoke chat is at its message cap, so replies are told apart by id, not counted.
+      {const kept=runningSource,said=()=>currentChat().messages.at(-1)?.id;commandPending=true;runningSource='text';const before=said(),turn=command('Turn off dark mode',{source:'schedule',later:true}).then(()=>'ran',error=>error.message);
+        await new Promise(r=>setTimeout(r,600));const early=said();commandPending=false;runningSource=kept;const got=await turn,after=said();
+        assert('A rule that fires while Talby is busy waits its turn and then runs (CAT-A447) · '+got,early===before&&got==='ran'&&after!==before);}
       // Rules with a clock (CAT-A411), "do that every morning" (CAT-A412) and the real radio script (CAT-A414).
       {const last=()=>currentChat().messages.at(-1).text;let promised='',list='',taught='',ran=0,twice=0,first=0,said='',radio=null;
         // A rule that ran by itself may still be finishing: a command then is refused as busy.
