@@ -66,4 +66,9 @@ function pillBounds(display,view={mode:'idle',width:92,height:44}){
   const width=Math.max(1,Math.min(layout.width,b.width-24)),height=Math.max(1,Math.min(layout.height,b.height-24));
   return {width,height,x:Math.round(b.x+(b.width-width)/2),y:b.y+Math.min(12,Math.max(0,b.height-height))};
 }
-module.exports={TaskRuntime,pillBounds,pillView,PILL_MAX_WIDTH,PILL_MAX_HEIGHT};
+// The dashboard never asks for more than the screen has: at 150% scaling a 1366 by 768 laptop leaves about 911 by 470.
+function dashboardSize(workArea){
+  const width=Math.min(1320,workArea.width-40),height=Math.min(900,workArea.height-40);
+  return {width,height,minWidth:Math.min(720,width),minHeight:Math.min(560,height)};
+}
+module.exports={TaskRuntime,dashboardSize,pillBounds,pillView,PILL_MAX_WIDTH,PILL_MAX_HEIGHT};

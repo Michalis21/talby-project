@@ -6,7 +6,7 @@ const {app,BrowserWindow,ipcMain,screen,globalShortcut,Tray,Menu,nativeImage,nat
 // Electron 44+ clipboard calls are promises; every clipboard use goes through this async wrapper.
 const {createClipboard}=require('./core/clipboard-io.cjs');const clip=createClipboard(clipboard,{ClipboardItem:require('electron').ClipboardItem,nativeImage});
 const fs=require('node:fs');const path=require('node:path');const {pathToFileURL}=require('node:url');const {spawn}=require('node:child_process');const {randomUUID}=require('node:crypto');const {createInterface}=require('node:readline');
-const {parseIntent,parseOpenTarget,appNames,WEBSITES}=require('./core/intent.cjs');const {liveChip}=require('./core/intent-chip.cjs');const {TaskRuntime,pillBounds,pillView}=require('./core/runtime.cjs');const {externalLink}=require('./core/external-link.cjs');const {Gateway,allowsOnDeviceFallback}=require('./core/gateway.cjs');const serviceConfig=require('./service-config.json');
+const {parseIntent,parseOpenTarget,appNames,WEBSITES}=require('./core/intent.cjs');const {liveChip}=require('./core/intent-chip.cjs');const {TaskRuntime,pillBounds,dashboardSize,pillView}=require('./core/runtime.cjs');const {externalLink}=require('./core/external-link.cjs');const {Gateway,allowsOnDeviceFallback}=require('./core/gateway.cjs');const serviceConfig=require('./service-config.json');
 const previewBillingKey=process.env.TALBY_PREVIEW_BILLING_KEY;
 delete process.env.TALBY_PREVIEW_BILLING_KEY;
 const {controlSpotify,findSpotify}=require('./core/spotify-media.cjs');
@@ -3289,7 +3289,7 @@ app.whenReady().then(async()=>{
   const workArea=screen.getPrimaryDisplay().workArea;
   nativeTheme.themeSource=themeSource(db.settings.appearance);
   mark('beforeWindow');
-  main=new BrowserWindow({title:'Talby',width:Math.min(1320,workArea.width-40),height:Math.min(900,workArea.height-40),minWidth:720,minHeight:560,show:false,backgroundColor:nativeTheme.shouldUseDarkColors?'#0e1312':'#f5f2ec',autoHideMenuBar:true,webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
+  main=new BrowserWindow({title:'Talby',...dashboardSize(workArea),show:false,backgroundColor:nativeTheme.shouldUseDarkColors?'#0e1312':'#f5f2ec',autoHideMenuBar:true,webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
   // Hidden functional-QA windows must keep DOM-frame checks running. Normal
   // dashboards retain Electron's default background resource policy.
   if(smokeMode)main.webContents.setBackgroundThrottling(false);
