@@ -60,6 +60,7 @@ function parseScreenControl(text){
   if((m=s.match(/^open the (second|third|fourth|fifth|last) (?:search )?(?:result|link)(?: for me)?$/))&&m[1]!=='last')return {type:'click',name:'link',pick:NTH[m[1]]};
   if(/^(?:reject|refuse|decline|deny) (?:all |the |all the )?cookies$/.test(s))return {type:'click',name:'reject all'};
   if((m=s.match(/^find (?:the )?(?:words? |text |phrase )?(.{2,60}?) (?:on|in) (?:this|the) (?:page|document|file)$/))&&!/^(?:price|email|address|phone|date|total|answer|number|link)\b/.test(m[1]))return {type:'plan',steps:[{type:'keys',combo:'ctrl+f',repeat:1},{type:'keys',text:m[1],repeat:1},{type:'keys',combo:'enter',repeat:1}]};
+  if(/^(?:find|search)(?: (?:on|in) (?:this|the) (?:page|document|file))$|^find on page$/.test(s))return {type:'keys',combo:'ctrl+f',repeat:1};
   if(/^(?:go to |open )?(?:the )?next match$/.test(s))return {type:'keys',combo:'f3',repeat:1};
   if(HIDE.test(s))return {type:'numbers',op:'hide'};
   {const move=require('./caret-move.cjs').parseCaretMove(s);if(move)return move;}
