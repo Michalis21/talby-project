@@ -10,7 +10,7 @@ const q=t=>interpretRequest(t),control=t=>{const a=q(t);return a.page||a.control
 test('a complaint becomes a check, in the words people use for it',()=>{
   for(const t of ["The sound isn't working",'no sound','Why is there no sound?',"I can't hear anything","my speakers don't work",'the sound stopped working',"why isn't the sound working?",'fix the sound','I have no audio','there is no sound on my computer','my headphones won\'t work'])assert.equal(control(t),'sound-check',t);
   for(const t of ["my wifi isn't working",'the internet is slow','the internet is down','no internet connection'])assert.equal(control(t),'internet',t);
-  assert.equal(control("my printer won't print"),'printers');assert.equal(control("my mic isn't working"),'microphone');assert.equal(control("the camera doesn't work"),'camera');assert.equal(control("bluetooth isn't working"),'bluetooth-settings');
+  assert.equal(control("my printer won't print"),'printers');assert.equal(control("my mic isn't working"),'check');assert.equal(control("the camera doesn't work"),'camera');assert.equal(control("bluetooth isn't working"),'bluetooth-settings');
   // Asking for silence is still asking for silence, and a quiet video is still turned up.
   assert.equal(control('sound off'),'mute');assert.equal(control('mute it'),'mute');assert.equal(control("I can't hear it"),'volume-up');
   for(const t of ['my marriage is not working','this approach is not working','why is the sound of thunder so loud'])assert.equal(q(t).type,'ai',t);

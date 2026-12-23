@@ -152,6 +152,7 @@ class VoiceService extends EventEmitter {
     const usingEnhanced=!this.standardFallback&&enhanced.every(key=>typeof config[key]==='string'&&config[key].length>0&&config[key].length<2048);
     if(usingEnhanced){for(const [key,flag] of [['qualityModel','--quality-model'],['qualityManifest','--quality-manifest'],['gpuRuntime','--gpu-runtime'],['gpuManifest','--gpu-manifest']])args.push(flag,config[key]);}
     if(this.standardFallback)args.push('--inference-device','cpu');
+    if(Number.isInteger(config.cpuThreads)&&config.cpuThreads!==4)args.push('--cpu-threads',String(config.cpuThreads));
     if(config.wakeWord===false)args.push('--no-wake');
     let child;try{child=this.spawnProcess(config.python,args,{stdio:['pipe','pipe','pipe'],windowsHide:true,shell:false});}catch{this.fail('Voice runtime unavailable. Run Setup Voice.',false);return;}
     // Hearing the person comes before a busy download or video in another app. It only matters in the moments speech is decoded.

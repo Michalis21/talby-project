@@ -30,6 +30,8 @@ async function run({assert,report,db,command,last,front,swapFree,lookError,clear
   fs.writeFileSync(source,SOURCE+DRAWN);fs.writeFileSync(log,'');let child=null,restore=()=>{};
   const did=()=>fs.readFileSync(log,'utf8').trim().split('\n').filter(Boolean).join(', ');
   const say=async text=>{try{await command(text);}catch(error){return 'ERROR '+error.message;}return last();};
+  // The installed app can lose the front for a moment after a click: wait for the test window, and ask for it if it stays away, as a person would.
+  const inFront=async()=>{for(let i=0;i<20;i++){if((await front().catch(()=>null))?.title==='Desk check')return;if(i===10)await say('Switch to Desk check');await wait(200);}};
   try{
     execFileSync(path.join(process.env.SystemRoot,'Microsoft.NET/Framework64/v4.0.30319/csc.exe'),['/nologo','/target:winexe','/reference:System.Windows.Forms.dll','/reference:System.Drawing.dll','/out:'+exe,source],{windowsHide:true,stdio:'ignore'});
     child=spawn(exe,[log],{stdio:'ignore'});let at=null;for(let i=0;i<40&&at?.title!=='Desk check';i++){await wait(150);at=await front().catch(()=>null);}
@@ -44,10 +46,10 @@ async function run({assert,report,db,command,last,front,swapFree,lookError,clear
     const t0=performance.now(),done=await say('Go ahead'),ms=Math.round(performance.now()-t0);
     assert('A task no local rule knows is done by the free AI’s steps in a real window, and “Done” is read back (CAT-A501) · '+ms+' ms without the AI’s own time · '+done.replace(/\s+/g,' ').slice(0,150),/^Done\. I checked: “Lines are wrapped”/.test(done)&&did()==='Wrap lines'&&sent.length===1);
     assert('Only names were sent: the request, the window and its controls (CAT-A501) · '+(sent[0]||'').length+' characters',/Request: Turn on line wrapping/.test(sent[0])&&/Window: Desk check/.test(sent[0])&&!sent[0].includes(os.userInfo().username)&&sent[0].length<4000);
-    await say('Click Start over');
+    await say('Click Start over');await inFront();
     const t1=performance.now(),again=await say('Turn on line wrapping in this window'),fast=Math.round(performance.now()-t1);
     assert('The second time it is done from memory, with no AI request (CAT-A502) · '+fast+' ms · '+(lookError()?'one reading failed: '+lookError()+' · ':'')+again.replace(/\s+/g,' ').slice(0,120),/^Done\./.test(again)&&/nothing left your PC/.test(again)&&sent.length===1&&did()==='Wrap lines, Start over, Wrap lines');
-    wanted={name:'Send',expect:'Message has left'};
+    wanted={name:'Send',expect:'Message has left'};await inFront();
     const held=await say('On my screen, pass this along to the team'),before=did();
     const went=await say('Go ahead'),after=did(),twice=await say('Go ahead');
     assert('A Send button waits for “Go ahead”, then is pressed exactly once (CAT-A501) · '+held.slice(0,60)+' · '+went.replace(/\s+/g,' ').slice(0,60)+' · '+after,/can’t be taken back/.test(held)&&!/Send/.test(before)&&/^Done\./.test(went)&&/, Send$/.test(after)&&did()===after&&!/^Done/.test(twice)&&db.settings.learnedMoves.length===1);

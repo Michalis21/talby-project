@@ -34,8 +34,9 @@ function parseSpeechCommand(text){
 function validateSpeechStep(step){
   if(!step||step.type!=='speak'||!OPS.includes(step.op))throw new Error('Unsupported speech request.');
   const out={type:'speak',op:step.op};
-  const allowed={read:[],selection:[],stop:[],voices:[],rate:['change','value'],voice:['gender','next','name','natural','system'],auto:['enabled']}[step.op];
+  const allowed={read:['pace'],selection:[],stop:[],voices:[],rate:['change','value'],voice:['gender','next','name','natural','system'],auto:['enabled']}[step.op];
   if(Object.keys(step).some(k=>!['type','op',...allowed].includes(k)))throw new Error('Invalid speech request.');
+  if(step.pace!==undefined){if(!['slower','faster'].includes(step.pace))throw new Error('Choose slower or faster.');out.pace=step.pace;}
   if(step.op==='rate'){
     if(step.change!==undefined){if(!['slower','faster'].includes(step.change)||step.value!==undefined)throw new Error('Choose slower or faster.');out.change=step.change;}
     else{if(typeof step.value!=='number'||!(step.value>=RATE.min&&step.value<=RATE.max))throw new Error('Choose a speed from 0.5 to 2.');out.value=Math.round(step.value*100)/100;}
@@ -156,12 +157,15 @@ async function runSpeech(action,{engine,settings={},save,lastAnswer,readSelectio
   // read, or read the selection in the app the person is using
   const selection=a.op==='selection';
   if(selection&&typeof readSelection!=='function')throw Object.assign(new Error('Reading selected text needs Talby on 64-bit Windows.'),{notStarted:true});
-  const text=speakableText(selection?await readSelection():lastAnswer);
+  // “Say it slower”: the same words once more at another pace. The saved speed stays as it is (CAT-A394).
+  const text=a.pace?briefSpeech(lastAnswer).text:speakableText(selection?await readSelection():lastAnswer);
+  const base=settings.speechRate||RATE.normal,rate=a.pace?require('./say-again.cjs').pacedRate(base,a.pace):base;
   if(!text)throw Object.assign(new Error(selection?'Nothing is selected. Highlight the text in the app you’re using (Ctrl+A selects a whole page), then ask again.':'There’s no answer to read yet.'),{notStarted:true});
   const lang=languageOf(text),voice=pickVoice(voices,{lang,preferred:settings.speechVoice});
   if(!voice)throw Object.assign(new Error(`No ${LANG_NAME[lang]} voice is installed in Windows, so Talby can’t read this aloud. Add one in Settings > Time & language > Speech.`),{notStarted:true});
-  const r=await engine.speak({text,voice:voice.name,rate:settings.speechRate||RATE.normal,lang:voice.lang});
+  const r=await engine.speak({text,voice:voice.name,rate,lang:voice.lang});
   if(!r?.started)throw Object.assign(new Error('Windows didn’t start speaking. Check that your speakers are on and try again.'),{notStarted:true});
+  if(a.pace)return {message:`${lastAnswer.length>400?'Saying it again':'“'+lastAnswer.replace(/\s+/g,' ').trim()+'”'}${lastAnswer.length>400?',':' Said'} ${a.pace}. Say “Speak ${a.pace}” to keep it that way.`,kind:'speech',evidence:{state:'verified',method:'speech-started'}};
   return {message:`Reading ${selection?`your selection (${text.split(/\s+/).length.toLocaleString('en-US')} words)`:'the last answer'} aloud with ${voice.name.replace(/^Microsoft /,'').replace(/ - .*$/,'')}. Say “Stop talking” to stop.`,kind:'speech',evidence:{state:'verified',method:'speech-started'}};
 }
 

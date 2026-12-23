@@ -101,7 +101,7 @@ async function memoryLeaders(run,{signal,patience=1800}={}){
   return exact.length?exact:quick;
 }
 const xmlNumber=(xml,tag)=>{const m=String(xml).match(new RegExp(`<${tag}>\\s*(\\d+)\\s*</${tag}>`));return m?+m[1]:null;};
-async function runPcInfo(control,{os=require('node:os'),fetch=globalThis.fetch,disk,signal,sleep,run=runTool,readFile=require('node:fs/promises').readFile,tempFile,displays}={}){
+async function runPcInfo(control,{os=require('node:os'),fetch=globalThis.fetch,disk,signal,sleep,run=runTool,readFile=require('node:fs/promises').readFile,tempFile,displays,busyApps}={}){
   const verified=()=>({state:'verified',method:'system-read-back'});
   if(control==='memory'){
     const total=os.totalmem(),free=os.freemem(),used=Math.round((total-free)/total*100);
@@ -179,12 +179,13 @@ async function runPcInfo(control,{os=require('node:os'),fetch=globalThis.fetch,d
   if(control==='health'){
     const procs=(process.platform==='win32'||run!==runTool)?memoryLeaders(run,{signal}):Promise.resolve([]);
     procs.catch(()=>{});
-    const total=os.totalmem(),free=os.freemem(),mem=Math.round((total-free)/total*100),busy=await cpuBusy(os,{sleep}),up=os.uptime(),top=await procs;
+    const total=os.totalmem(),free=os.freemem(),mem=Math.round((total-free)/total*100),busy=await cpuBusy(os,{sleep}),up=os.uptime(),top=await procs,works=busyApps?require('./whats-wrong.cjs').whoWorks(await Promise.resolve(busyApps()).catch(error=>{if(signal?.aborted)throw error;return null;}))[0]:null;
     let space=null;try{space=disk?await disk():null;}catch{}
     const diskPct=space&&space.total>0?Math.round(space.free/space.total*100):null;
     const lines=[`Processor: ${busy===null?'not reported':busy+'% busy'}`,`Memory: ${mem}% in use (${gigabytes(free)} free of ${gigabytes(total)})`,...(top.length?[`Using the most memory: ${top.map(t=>`${t.name} ${gigabytes(t.bytes)}`).join(', ')}`]:[]),...(diskPct===null?[]:[`Disk: ${diskPct}% free`]),`On for ${duration(up)}`];
     const tips=[];
-    if(busy!==null&&busy>=85)tips.push('The processor is very busy. Open Task Manager (say “Open Task Manager”) to see which app is using it.');
+    if(works?.share>=25)tips.push(require('./whats-wrong.cjs').workLine(works));
+    else if(busy!==null&&busy>=85)tips.push('The processor is very busy. Open Task Manager (say “Open Task Manager”) to see which app is using it.');
     if(mem>=85)tips.push(top[0]&&top[0].bytes>=total*0.15?`Memory is nearly full, and ${top[0].name} holds ${gigabytes(top[0].bytes)} of it. Say “Close ${top[0].name}” if you’re done with it, or close tabs you aren’t using.`:'Memory is nearly full. Closing browser tabs and apps you aren’t using frees it fastest.');
     if(diskPct!==null&&diskPct<10)tips.push('The disk is nearly full, which slows Windows down. Say “Free up space” to open storage settings.');
     if(up>7*86400)tips.push(`It hasn’t restarted in ${duration(up)}. A restart clears memory and finishes updates.`);

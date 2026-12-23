@@ -19,6 +19,7 @@ from denoise import NoiseSuppressor, suppression_enabled
 from early_final import EarlyFinal, has_speech
 from preview import LivePreview, mode_enabled
 from endpointing import QUICK, pause_for
+from turn_model import TurnWatch
 from activation import WakeDetector, SpeechGate, CommandEndpoint, WakeProbe, wake_word_end, wake_boundary_complete, has_wake_name
 from pcm import PCMResampler
 from transcription import recognize_pcm, hint_text
@@ -169,6 +170,7 @@ def main():
     parser.add_argument("--transcribe-fixture")
     parser.add_argument("--endpoint-seconds", type=float, default=1.4)
     parser.add_argument("--max-capture-seconds", type=float, default=60)
+    parser.add_argument("--cpu-threads", type=int, choices=range(1, 17), default=4, metavar="1-16")
     # Hotkey-only listening: keep the input open for requested captures, never start one from a wake phrase.
     parser.add_argument("--no-wake", action="store_true")
     # Cleans only the copy heard by the wake detector; transcription keeps the original audio.
@@ -234,7 +236,7 @@ def main():
             return
         model = None
         model_source = args.model_cache if (Path(args.model_cache) / "model.bin").is_file() else "small"
-        local_engine = LocalWhisper(model_source, args.model_cache, "cpu" if any((args.quality_model, args.quality_manifest, args.gpu_runtime, args.gpu_manifest)) else args.inference_device, factory=WhisperModel)
+        local_engine = LocalWhisper(model_source, args.model_cache, "cpu" if any((args.quality_model, args.quality_manifest, args.gpu_runtime, args.gpu_manifest)) else args.inference_device, factory=WhisperModel, cpu_threads=args.cpu_threads)
         startup_messages = {
             'verify-model': 'Checking the local speech model…',
             'verify-runtime': 'Checking voice acceleration files…',
@@ -338,6 +340,8 @@ def main():
         last_voice_position = 0
         # Adaptive endpointing state (see endpointing.py).
         understood = (None, "", None)  # generation, the words, and the pause that is enough after them
+        turn = TurnWatch()  # whether the voice itself sounds finished
+        turn.warm()
         timing = {}  # how the last transcript was made
         early_voice = None  # the speech the early final decode was made for
         endpoint_generation, voice_until, last_seen_voice, capture_pause = None, None, 0, args.endpoint_seconds
@@ -882,6 +886,8 @@ def main():
                         quick = decode_speed["last"] <= 1.2 if decode_speed["last"] is not None else live_preview.enabled
                         # Silence holds no new words, so nothing is decoded then: the model stays free for the final decode.
                         quiet = now - last_voice
+                        if quiet >= 0.2 and last_seen_voice >= 1600:
+                            turn.ask((generation, last_seen_voice), capture)
                         if quiet >= 0.2 and args.live_preview != "off" and last_seen_voice >= 1600 and early_voice != (generation, last_seen_voice):
                             # The person went quiet: decode for real now, so the words are ready when the pause ends.
                             # Live words still being worked out are older than that and give up.
@@ -908,10 +914,11 @@ def main():
                             last_seen_voice, voice_until = heard_voiced, sum(len(x) for x in capture)/32000
                         heard_text, covered = live_preview.heard
                         enough = understood[2] if understood[:2] == (generation, heard_text) else None
+                        done = turn.heard((generation, last_seen_voice))
                         if command_endpoint is not None:
-                            command_endpoint.endpoint_seconds = pause_for(args.endpoint_seconds, heard_text, covered, voice_until, enough=enough)
+                            command_endpoint.endpoint_seconds = pause_for(args.endpoint_seconds, heard_text, covered, voice_until, enough=enough, done=done)
                         else:
-                            capture_pause = pause_for(capture_endpoint, heard_text, covered, voice_until, adaptive=capture_endpoint == args.endpoint_seconds, enough=enough)
+                            capture_pause = pause_for(capture_endpoint, heard_text, covered, voice_until, adaptive=capture_endpoint == args.endpoint_seconds, enough=enough, done=done)
                     else:
                         capture_pause = capture_endpoint
                     duration_limit = now-started >= args.max_capture_seconds

@@ -4,6 +4,9 @@ Whisper pads every recording to 30 seconds, and on a CPU almost all of the decod
 that added silence. For a short English request the model now hears the recording plus MARGIN seconds.
 Measured on windows-latest (4 vCPU, faster-whisper-small, 48 clips, 22 Dec 2026): median 2.62 s for the
 full window, 0.67 s with a 4 s margin, the same word errors and nothing invented on silence.
+With small.en and 210 accented requests, 3 s understood as many as 4 s (179) and was a tenth faster (median 0.45 s,
+slowest tenth 0.61 s, was 0.50 and 0.71 s); 2 s understood 175 and had to listen again three times as often. Fewer beams
+gave no clear gain: 0.53 s with 3, and 0.41 s with 2 but one 4.4 s outlier (run 51116382102, 22 Dec 2026).
 A 1 s margin made the model repeat itself, so the margin stays well clear of that, and any result that
 looks repeated, uncertain or missing is decoded again with the full window before anyone sees it.
 
@@ -15,7 +18,7 @@ from collections import Counter
 from contextlib import contextmanager
 import re
 
-MARGIN = 4.0
+MARGIN = 3.0
 SECOND = 15.0  # the second listen; measured to make the same word errors as the full window
 FULL = 30.0
 FRAMES_PER_SECOND = 100

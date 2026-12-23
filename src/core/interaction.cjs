@@ -24,6 +24,7 @@ function restoreQuestion(value,chatId){
     return {...value,slots:{requested:{name:requested.name,position:requested.position}},restored:true};
   }
   if(value.kind==='player')return {...value,slots:typeof value.slots?.request==='string'&&value.slots.request.length<=300?{request:value.slots.request}:{},restored:true};
+  if(value.kind==='timer'&&typeof value.slots?.reminder==='string'&&value.slots.reminder.length<=240)return {...value,slots:{reminder:value.slots.reminder},restored:true};
   const names=requested&&[requested.left,requested.right].every(v=>typeof v==='string'&&v.trim()&&v.length<=120)?{requested:{left:requested.left,right:requested.right}}:{};
   return {...value,slots:names,restored:true};
 }

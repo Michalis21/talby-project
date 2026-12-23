@@ -14,7 +14,7 @@ const ANSWERS=new Set(['calculation','weather','news','define','now-playing','ti
 // "Thanks. Now open Spotify": a kind word is often the start of the next request.
 const COURTEOUS=/^(?:thank|thanks|cheers|sorry|great|good|nice|well done|ok|okay|hello|hi|hey)\b/i;
 const CONTROLS=new Set(['mute','unmute','volume-set','volume-up','volume-down','volume-max','brightness-set','brightness-up','brightness-down']);
-const WINDOWS=new Set(['maximize','minimize','restore','focus']);
+const WINDOWS=new Set(['maximize','minimize','restore','focus','return']);
 // "Turn the volume down" is often on its way to "to thirty percent".
 const MORE=/\b(?:up|down)[.!]?$/i;
 function control(intent,words){
