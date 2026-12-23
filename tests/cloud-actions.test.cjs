@@ -213,3 +213,8 @@ test('more ordinary orders about what is on screen reach cloud actions (CAT-A511
     'raise my hand','blur my background','share my screen','crop the image to a square','increase the brush size','turn on disappearing messages','invite someone to this channel'])assert.equal(goal(t),t);
   for(const t of ['report on the economy','share your thoughts','increase my vocabulary','skip to the good news','group therapy near me','print hello world in python'])assert.equal(goal(t),null,t);
 });
+
+test('a right-click only opens a menu, so it never waits for a yes (CAT-A512)',()=>{
+  assert.deepEqual(ca.parseReply({steps:[{do:'right',n:1}],finished:false,expect:'',say:''},2).steps,[{do:'right',n:1}]);
+  assert.equal(ca.needsYes({do:'right'},{name:'Delete all'},{}),null);
+});

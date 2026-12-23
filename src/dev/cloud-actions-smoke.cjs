@@ -22,6 +22,7 @@ class Jar:Form{
   b.Click+=(s,e)=>{state.Text="Jar says "+box.Text;File.AppendAllText(log,"label "+box.Text+"\\n");box.Clear();box.Focus();};Controls.Add(box);Controls.Add(b);Controls.Add(state);
   // A list whose item only opens on a double-click, as files and mail do.
   var files=new ListBox{Location=new Point(20,150),Size=new Size(260,60)};files.Items.Add("Quarterly report");files.DoubleClick+=(s,e)=>{state.Text="Opened the report";File.AppendAllText(log,"opened\\n");};Controls.Add(files);
+  var menu=new ContextMenuStrip();menu.Items.Add("Archive report",null,(s,e)=>{state.Text="Report archived";File.AppendAllText(log,"archived\\n");});files.ContextMenuStrip=menu;
   Shown+=(s,e)=>{keybd_event(0x12,0,0,UIntPtr.Zero);SetForegroundWindow(Handle);keybd_event(0x12,0,2,UIntPtr.Zero);Activate();
    // Letting go of Alt over its own window leaves it in menu mode, where typed letters are swallowed: Escape ends that.
    keybd_event(0x1B,0,0,UIntPtr.Zero);keybd_event(0x1B,0,2,UIntPtr.Zero);box.Focus();};}
@@ -51,6 +52,7 @@ async function run({assert,report,db,command,last,front,swapFree,lookError,clear
     // The pretend planner finds a control by its name in the list it was sent, as a real one must.
     const sent=[];let wanted=null;
     restore=swapFree({act:async messages=>{const text=messages[1].content;sent.push(text);const n=Number(new RegExp('(\\d+)\\. \\w+: '+wanted.name).exec(text)?.[1]);
+      if(wanted.menu){const at=Number(new RegExp('(\\d+)\\. \\w+: '+wanted.menu).exec(text)?.[1]);return JSON.stringify(Number.isInteger(at)?{steps:[{do:'click',n:at}],finished:true,expect:wanted.expect,say:''}:{steps:[{do:'right',n}],finished:false,expect:'',say:''});}
       if(wanted.open)return JSON.stringify({steps:[{do:'wait'},{do:'double',n}],finished:true,expect:wanted.expect,say:''});
       if(wanted.typed)return JSON.stringify({steps:[{do:'type',text:wanted.typed},{do:'click',n}],finished:true,expect:wanted.typed,say:''});
       if(wanted.keys)return JSON.stringify({steps:wanted.keys.map(combo=>({do:'key',combo})),finished:true,expect:wanted.expect,say:''});
@@ -82,6 +84,8 @@ async function run({assert,report,db,command,last,front,swapFree,lookError,clear
     assert('Learned with one name, done with another, with no AI request (CAT-A505) · '+jarMs+' ms · '+firstJar.replace(/\s+/g,' ').slice(0,60)+' · '+secondJar.replace(/\s+/g,' ').slice(0,120)+' · '+did().slice(-60),/^Done\./.test(firstJar)&&/^Done\. I checked: “Sour Cherry”/.test(secondJar)&&/nothing left your PC/.test(secondJar)&&sent.length===jarSent&&/label Plum, label Sour Cherry$/.test(did()));
     wanted={name:'Quarterly report',open:true,expect:'Opened the report'};const opened=await say('On my screen, open the quarterly report please');
     assert('It waits for loading, then double-clicks to open (CAT-A510) · '+opened.replace(/\s+/g,' ').slice(0,160)+' · '+did().slice(-30),/^Done\. I checked/.test(opened)&&/Double-clicked “Quarterly report”/.test(opened)&&/opened$/.test(did()));
+    wanted={name:'Quarterly report',menu:'Archive report',expect:'Report archived'};const filed=await say('On my screen, archive the quarterly report please');
+    assert('It right-clicks, reads the menu that opens and picks from it (CAT-A512) · '+filed.replace(/\s+/g,' ').slice(0,200)+' · '+did().slice(-30),/^Done\. I checked/.test(filed)&&/Right-clicked “Quarterly report”/.test(filed)&&/archived$/.test(did()));
     // “Show me how”: Talby only points; the window's own button is pressed here, standing in for the person's finger.
     child.kill();await wait(300);child=spawn(exe,[log],{stdio:'ignore'});for(let i=0;i<40&&at?.title!=='Desk check';i++){await wait(150);at=await front().catch(()=>null);}await wait(400);
     wanted={name:'Wrap lines',expect:'Lines are wrapped'};const pressed=did(),asks=sent.length;let done_=false,shownReply='';

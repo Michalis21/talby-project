@@ -25,7 +25,7 @@ const clip=(v,n)=>typeof v==='string'?v.replace(/[\x00-\x1f\x7f]/g,' ').replace(
 
 const SCHEMA=Object.freeze({type:'object',additionalProperties:false,required:['steps','finished','expect','say'],properties:{
   steps:{type:'array',maxItems:LIMITS.batch,items:{type:'object',additionalProperties:false,required:['do'],properties:{
-    do:{type:'string',enum:['click','double','type','key','scroll','open','wait']},n:{type:'integer'},text:{type:'string'},combo:{type:'string'},direction:{type:'string',enum:['up','down']},name:{type:'string'}}}},
+    do:{type:'string',enum:['click','double','right','type','key','scroll','open','wait']},n:{type:'integer'},text:{type:'string'},combo:{type:'string'},direction:{type:'string',enum:['up','down']},name:{type:'string'}}}},
   finished:{type:'boolean'},expect:{type:'string'},say:{type:'string'}}});
 
 const SYSTEM=`You operate a Windows PC for a person, through Talby. You get their request, the window in front and a numbered list of its controls.
@@ -33,6 +33,7 @@ Reply with JSON only: {"steps":[...],"finished":true|false,"expect":"...","say":
 Steps, at most ${LIMITS.batch}, run in order:
 {"do":"click","n":12} presses control 12 of the list
 {"do":"double","n":12} double-clicks it, to open a file, a folder or an item in a list
+{"do":"right","n":12} right-clicks it, to open its menu; you are then shown what the menu holds
 {"do":"wait"} gives something that is still loading a few seconds, then you are shown the screen again
 {"do":"type","text":"..."} types where the cursor is
 {"do":"key","combo":"ctrl+s"} presses a key or shortcut (enter, tab, escape, arrows, page down, f1 to f12, ctrl/alt/shift + key)
@@ -68,7 +69,7 @@ const OPENER=/^(?:(?:main )?menu|more(?: options| actions)?|see more|view|settin
 const openersOf=items=>items.map(labelOf).filter(n=>OPENER.test(n)).slice(0,4);
 
 // A press or double-click names a control of the list.
-const onControl=step=>step.do==='click'||step.do==='double';
+const onControl=step=>step.do==='click'||step.do==='double'||step.do==='right';
 // The model's words become steps only after this. Anything unknown, out of range or malformed is refused as a whole.
 function parseReply(raw,count){
   let data;try{data=typeof raw==='string'?JSON.parse(raw.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g,'')):raw;}catch{return null;}
@@ -97,7 +98,7 @@ function sameControl(items,want){
 }
 // Why a step must wait for the person, or null.
 function needsYes(step,item,{window,typed,tabbed,items=[]}){
-  if(onControl(step)&&riskyName(item.name))return item.name;
+  if(onControl(step)&&step.do!=='right'&&riskyName(item.name))return item.name;
   if(step.do==='key'){
     if(RISKY_KEYS.has(step.combo))return step.combo;
     if(step.combo==='enter'||step.combo==='space'){
@@ -117,8 +118,8 @@ function refusal(window){
 }
 // Steps that really ran, in words. A note to the model is not a step.
 const count=(run,number=false)=>{const n=run.done.filter(d=>!d.startsWith('(')).length;return number?n:n===1?'1 step':`${n} steps`;};
-const describe=(step,item)=>step.do==='click'?`Clicked “${labelOf(item)||'a control'}”`:step.do==='double'?`Double-clicked “${labelOf(item)||'a control'}”`:step.do==='wait'?'Waited for it to load':step.do==='type'?`Typed “${step.text.slice(0,60)}”`:step.do==='key'?`Pressed ${step.combo}`:step.do==='scroll'?`Scrolled ${step.direction}`:`Opened ${step.name}`;
-const instruction=(step,item)=>step.do==='click'?`click “${labelOf(item)||'the highlighted control'}”`:step.do==='double'?`double-click “${labelOf(item)||'the highlighted control'}”`:step.do==='type'?`type “${step.text.slice(0,60)}”`:step.do==='key'?`press ${step.combo}`:step.do==='scroll'?`scroll ${step.direction}`:`open ${step.name}`;
+const describe=(step,item)=>step.do==='click'?`Clicked “${labelOf(item)||'a control'}”`:step.do==='double'?`Double-clicked “${labelOf(item)||'a control'}”`:step.do==='right'?`Right-clicked “${labelOf(item)||'a control'}”`:step.do==='wait'?'Waited for it to load':step.do==='type'?`Typed “${step.text.slice(0,60)}”`:step.do==='key'?`Pressed ${step.combo}`:step.do==='scroll'?`Scrolled ${step.direction}`:`Opened ${step.name}`;
+const instruction=(step,item)=>step.do==='click'?`click “${labelOf(item)||'the highlighted control'}”`:step.do==='right'?`right-click “${labelOf(item)||'the highlighted control'}”`:step.do==='double'?`double-click “${labelOf(item)||'the highlighted control'}”`:step.do==='type'?`type “${step.text.slice(0,60)}”`:step.do==='key'?`press ${step.combo}`:step.do==='scroll'?`scroll ${step.direction}`:`open ${step.name}`;
 const wait=(ms,signal)=>new Promise((resolve,reject)=>{if(signal?.aborted)return reject(new Error('Task cancelled.'));const t=setTimeout(()=>{signal?.removeEventListener('abort',stop);resolve();},ms);function stop(){clearTimeout(t);reject(new Error('Task cancelled.'));}signal?.addEventListener('abort',stop,{once:true});});
 
 // deps: look() → {window,items} | {window:null,items:[]}; words(window) → visible text, read and used on this PC only;
@@ -165,7 +166,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     }
     const why=needsYes(step,item,{window:screen.window,typed:run.typed,tabbed:run.tabbed,items:screen.items});
     if(why&&yes!==why){run.waiting=why;run.risky=true;return {ask:why,window:screen.window};}
-    say(onControl(step)?`${step.do==='double'?'Double-clicking':'Clicking'} “${item.name.slice(0,40)}”…`:step.do==='open'?`Opening ${step.name}…`:step.do==='type'?'Typing…':'Working…');
+    say(onControl(step)?`${step.do==='double'?'Double-clicking':step.do==='right'?'Right-clicking':'Clicking'} “${item.name.slice(0,40)}”…`:step.do==='open'?`Opening ${step.name}…`:step.do==='type'?'Typing…':'Working…');
     // A press the PC refuses ends the run, but what was already done is still told.
     try{
       if(onControl(step))await click(item,screen.window.handle,step.do);
