@@ -35,7 +35,7 @@ function verdict(intent) {
   if (type === 'clarify') return { kind: 'ask', title: 'Talby asks you first', note: intent.clarification?.question || intent.question || intent.message || 'It needs one more detail or your permission.' };
   if (type === 'plan' && intent.steps?.some((step) => ONLINE.has(step.type) || AI.has(step.type))) return { kind: 'net', title: 'Several steps, some need the internet', note: 'The steps on your PC use no AI.' };
   if (type === 'calculation') return { kind: 'pc', title: 'Answered on your PC, no AI', note: intent.result || intent.error || '' };
-  return { kind: 'pc', title: 'Runs on your PC, no AI', note: DOES[type] || (type === 'plan' ? 'Several steps, one after another.' : 'Talby treats this as an action on your PC.') };
+  return { kind: 'pc', title: 'Runs on your PC, no AI', note: outcome(intent, Date.now()) || DOES[type] || (type === 'plan' ? 'Several steps, one after another.' : 'Talby treats this as an action on your PC.') };
 }
 // The one quiet line under the box in the app.
 const SHORT = { pc: 'Runs on this PC · no AI', net: 'Looks online · no AI', ai: 'A question for AI', ask: 'Talby will ask first' };
