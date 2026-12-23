@@ -5121,6 +5121,9 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
       personalMemory.snapshot=()=>new Promise(resolve=>releaseLookup=resolve);const preparing=command('Set a timer for 99 seconds');const cancelledPreparation=preparing.then(()=>false,error=>error.message==='Task cancelled.');
       assert('Native request admission blocks overlap before any executor starts',commandPending&&!runtime.controller);cancelInteraction();personalMemory.snapshot=originalSnapshot;releaseLookup(savedPersonalView);
       assert('Cancelling during personal-context lookup prevents the pending action',await cancelledPreparation&&snapshot().timers.length===0);
+      // With no AI, a plain “who was” question is answered from Wikipedia itself (CAT-A466). Judged only when Wikipedia
+      // answers this runner: it turns busy shared addresses away.
+      if(!localAI.installed()&&freeCloud?.usable()!==true){try{await command('Who was Ada Lovelace?');const reply=currentChat().messages.at(-1);assert('Without any AI, a who-was question is answered from Wikipedia with its link · '+String(reply.text).slice(0,90),reply.kind==='research'&&/From Wikipedia: \[Ada Lovelace\]/.test(reply.text));}catch(error){console.log('Wikipedia answer not checked: '+error.message);}}
       if(localAI.installed()){await command('Answer with just the number: What is 12 plus 15?');assert('Actual on-device AI answers without sign-in',currentChat().messages.at(-1).kind==='ai-local'&&currentChat().messages.at(-1).text.trim()==='27');
         // Everyday AI requests with the exact model Talby ships, on this PC's processor (TALBY_SMOKE_AI_SUITE).
         if(process.env.TALBY_SMOKE_AI_SUITE==='1'){
