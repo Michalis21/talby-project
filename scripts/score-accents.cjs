@@ -10,9 +10,11 @@ const now=Date.now();
 // Times differ by the milliseconds between two calls; the words Mr. Beast and MrBeast find the same show.
 const plain=value=>JSON.stringify(value,(key,v)=>typeof v==='number'&&v>1e11?Math.round(v/60000):typeof v==='string'?v.toLowerCase().replace(/mr\.? ?beast(?:['’]?s)?/g,'mrbeast').replace(/cold play/g,'coldplay').replace(/[.,]+$/,''):v);
 const action=text=>{try{const {original,...intent}=interpretRequest(ownName(text),{now});return plain(intent);}catch(error){return 'error '+error.message;}};
+// The app repairs names by ear against what is installed, so the score does the same with a usual Windows PC.
+const HERE_APPS={installed:['Notepad','Calculator','Google Chrome','Spotify','Microsoft Word','Microsoft Excel','Steam','Discord','Microsoft Edge','File Explorer','Paint','Settings'],interpret:interpretRequest};
 function score(rows){
   const table={};
-  for(const row of rows){row.understood=row.status==='ready'&&action(fixMisheard(row.heard))===action(fixMisheard(row.said));
+  for(const row of rows){row.understood=row.status==='ready'&&action(fixMisheard(row.heard,HERE_APPS))===action(fixMisheard(row.said,HERE_APPS));
     const cell=(table[row.accent]??={})[row.window]??={understood:0,of:0};cell.of++;if(row.understood)cell.understood++;}
   return table;
 }

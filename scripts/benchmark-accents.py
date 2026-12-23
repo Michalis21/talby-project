@@ -26,7 +26,12 @@ VOICES = {"vits-piper-en_US-arctic-medium": {"Scottish": "awb", "Canadian": "jmk
 REQUESTS = ["Search YouTube and open MrBeast's show.", "Open Notepad.", "Mute the sound.", "Pause the music.", "Open Spotify and play Coldplay.",
             "Set a timer for ten minutes.", "Set a timer for ten minutes, no, make it fifteen.", "Turn the volume down to thirty percent.",
             "Remind me to call the dentist tomorrow at nine.", "Search for flights to Rome.", "Close Chrome and open the calculator.",
-            "Take a screenshot.", "What time is it?", "Maximize Notepad."]
+            "Take a screenshot.", "What time is it?", "Maximize Notepad.",
+            # Added 23 Dec: the everyday wordings built since the first measurement.
+            "Open Word.", "Open Excel.", "Open Steam and Discord.", "Make my screen less bright.", "Put the volume on forty.",
+            "Turn down Spotify.", "Is Chrome open?", "Lock my computer.", "Show my downloads.", "Turn on dark mode.",
+            "Scroll down.", "Close this tab.", "Skip this song.", "Pause the video.", "Write a note, buy milk.",
+            "What's on my clipboard?"]
 
 
 def resample(pcm, rate, to=16000):
