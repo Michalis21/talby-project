@@ -188,9 +188,10 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     if(!run.expect)return false;
     // Words that were there before the work started prove nothing.
     const want=fold(run.expect);if(!want||run.before?.includes(` ${want} `))return false;
-    for(let i=0;i<3;i++){screen=await (run.sight?lookWithWords():look());
+    // A slow PC can take seconds to show the result, so the reads spread out to about five; a quick one returns at the first.
+    for(const pause of [2,3,5,8,11,0]){screen=await (run.sight?lookWithWords():look());
       if((await visible()).includes(` ${want} `))return true;
-      await wait(settle*2,signal);}
+      if(pause)await wait(settle*pause,signal);}
     return false;
   };
   run.game=game;run.show=Boolean(show);run.local=local;

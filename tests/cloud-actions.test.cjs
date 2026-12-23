@@ -193,3 +193,9 @@ test('planned on this PC, it says so and never speaks of a cloud',async()=>{
   const bad=await ca.runCloudAction({goal:'g',settle:0,local:true,show:async()=>{},look:async()=>({window:{app:'a',title:'t',handle:'1',pid:1},items:[{ref:'1',name:'One',kind:'Button'}]}),words:async()=>'',ask:async()=>'nonsense'});
   assert.match(bad.message,/on this PC/);
 });
+
+test('a result that shows up late on a slow PC is still confirmed',async()=>{
+  let reads=0;const r=await ca.runCloudAction({goal:'g',settle:0,look:async()=>({window:{app:'a',title:'t',handle:'1',pid:1},items:[{ref:'1',name:'One',kind:'Button'}]}),
+    words:async()=>++reads>5?'Arrived':'',click:async()=>{},ask:async()=>JSON.stringify({steps:[{do:'click',n:1}],finished:true,expect:'Arrived',say:''})});
+  assert.equal(r.state,'done');
+});
