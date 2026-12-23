@@ -121,6 +121,7 @@ async function main(){
     await wait(5000);
     const parts=await second.app.evaluate(({app,BrowserWindow})=>({windows:BrowserWindow.getAllWindows().length,processes:app.getAppMetrics().map(m=>({type:m.name||m.type,mb:Math.round((m.memory.privateBytes||0)/1024),workingMb:Math.round(m.memory.workingSetSize/1024)}))}));
     report.memory=parts;console.log('Idle memory',JSON.stringify(parts));
+    console.log('Start marks (ms)',JSON.stringify(await second.app.evaluate(()=>globalThis.talbyStartup||null)));
     const after=await second.page.evaluate(()=>window.talby.snapshot());
     const texts=after.messages.map(m=>m.text);
     // The same conversation must come back with everything said before the kill; a notice added on the next start (for example a recovery note) is allowed after it.
