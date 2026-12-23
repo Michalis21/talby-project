@@ -77,5 +77,5 @@ test('a call in the browser is never paused, and only the same player starts aga
 });
 test('spoken answers, prepared speech and the short “Done” all wait during a call',()=>{
   const main=fs.readFileSync(path.join(__dirname,'../src/main.cjs'),'utf8');
-  assert.equal(main.match(/&&speaksAnswers\(\)/g).length,3);assert.match(main,/busy:screenLocked\|\|situations\.silent/);
+  assert.equal(main.match(/&&speaksAnswers\(\)/g).length,4);assert.match(main,/busy:screenLocked\|\|situations\.silent/);
 });
