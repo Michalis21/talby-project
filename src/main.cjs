@@ -4484,7 +4484,7 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
         assert('“Start with Windows” writes Windows’ own start-up list, “Don’t start with Windows” clears it, and “When I’m away for 10 minutes, …” acts once per absence (CAT-A400) · '+[on,asked,off,promised].map(t=>t.slice(0,60)).join(' / '),/^From now on I start with Windows/.test(on)&&/--at-login/.test(entry)&&/^Yes\. I start with Windows/.test(asked)&&/^I won’t start/.test(off)&&!after&&/^Every time you’ve been away for 10 minutes, I’ll turn on dark mode/.test(promised)&&hit===10);}
       // A rule firing while Talby is busy waits its turn (CAT-A447).
       // Only what may run unattended is used (unmuting): the check is about waiting.
-      {const kept=runningSource,said=()=>currentChat().messages.length;commandPending=true;runningSource='text';const before=said(),turn=command('Unmute',{source:'schedule'}).then(()=>'ran',error=>error.message);
+      {const kept=runningSource,said=()=>currentChat().messages.length;commandPending=true;runningSource='text';const before=said(),turn=command('Unmute',{source:'schedule',later:true}).then(()=>'ran',error=>error.message);
         await new Promise(r=>setTimeout(r,600));const early=said();commandPending=false;runningSource=kept;const got=await turn,after=said();
         assert('A rule that fires while Talby is busy waits its turn and then runs (CAT-A447) · '+got,early===before&&got==='ran'&&after>before);}
       // Rules with a clock (CAT-A411), "do that every morning" (CAT-A412) and the real radio script (CAT-A414).
