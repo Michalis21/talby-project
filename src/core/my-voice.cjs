@@ -15,10 +15,24 @@ function cleanMyVoice(list){
   for(const e of Array.isArray(list)?list:[]){
     const heard=plain(e?.heard),meant=typeof e?.meant==='string'?e.meant.replace(/[\u0000-\u001f\u007f<>]/g,' ').replace(/\s+/g,' ').trim():'';
     if(!heard||!meant||heard.length>120||meant.length>120||seen.has(heard)||heard===plain(meant))continue;
-    seen.add(heard);out.push({heard,meant,at:Number.isFinite(e.at)?e.at:0});
+    seen.add(heard);out.push({heard,meant,at:Number.isFinite(e.at)?e.at:0,...(e.taught===true?{taught:true}:{})});
   }
   return out.slice(0,LIMIT);
 }
+// Your own words (CAT-A639): “When I say movie time, open Netflix and turn the volume up”, typed or spoken.
+const TEACH=[/^(?:when|whenever|every time|if) i say ["“']?(.{2,60}?)["”']?(?:\s*[,:]\s*|\s+)(?:(?:i mean|you should|then|please)\s+)?((?:open|play|go to|search|turn|set|start|take|show|lock|mute|unmute|pause|close|minimi[sz]e|maximi[sz]e|zoom|volume)\b.{0,110})$/i,
+  /^from now on[, ]+["“']?(.{2,60}?)["”']? means[,:]?\s+(.{3,120})$/i];
+function teach(text,{interpret,now=Date.now()}={}){
+  const said=String(text||'').trim().replace(/[.!]+$/,'');
+  const hit=TEACH.map(re=>re.exec(said)).find(Boolean);if(!hit)return null;
+  const heard=plain(hit[1]),meant=hit[2].trim();
+  if(!heard)return null;
+  if(!NOTHING.has(read(heard,interpret)?.type))return {message:`“${heard}” already does something, so I’ll leave it as it is. Pick other words.`};
+  if(!safe(read(meant,interpret)))return {message:'I can give your words to everyday things that are easy to undo, such as opening apps and sites, sound and windows. Not to that one.'};
+  return {entry:{heard,meant,at:now,taught:true},message:`Got it. When you say “${heard}”, I’ll ${meant.replace(/^(.)/,c=>c.toLowerCase())}. Try it now. “Forget how I say things” undoes it.`};
+}
+// Words you taught on purpose work typed as well as spoken.
+const taughtWay=(text,list,interpret)=>myWay(text,(list||[]).filter(e=>e.taught),interpret);
 // last: {text,at} of a spoken request that led nowhere. Returns the pair to remember, or null.
 function learnRepeat(last,next,{interpret,now=Date.now()}={}){
   if(!last||typeof next!=='string'||now-last.at>AGAIN||now<last.at)return null;
@@ -46,4 +60,4 @@ function myVoiceMessage(list){
   if(!words.length)return 'Nothing special yet. When I get you wrong, just say it again: I remember how you said it, so it works the first time from then on.';
   return `I’ve learned ${words.length===1?'one thing':words.length+' things'} about how you say things:\n`+words.slice(0,20).map((e,i)=>`${i+1}. “${e.heard}” means “${e.meant}”`).join('\n')+(words.length>20?`\nand ${words.length-20} more.`:'')+'\nThis stays on this PC. Say “Forget how I say things” to start over.';
 }
-module.exports={learnRepeat,learnConfirmed,remember,myWay,cleanMyVoice,myVoiceMessage,LIMIT};
+module.exports={teach,taughtWay,learnRepeat,learnConfirmed,remember,myWay,cleanMyVoice,myVoiceMessage,LIMIT};
