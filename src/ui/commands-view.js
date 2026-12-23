@@ -17,14 +17,15 @@
   const home=new Map(GROUPS.flatMap(([id,,ids])=>ids.map(command=>[command,id])));
   // Every capability lands somewhere, new ones too, and none is listed twice.
   function sort(capabilities=[],skills=[]){
-    const label=new Map(GROUPS.map(([id,name])=>[id,name]));
-    const rows=[...capabilities.map(c=>({...c,group:home.get(c.id)||'apps'})),...skills.map(c=>({...c,group:'screen'}))];
+    // “Learned” is not a command: its rows are the person's own tasks, so it sits outside GROUPS.
+    const label=new Map([['learned','Learned'],...GROUPS.map(([id,name])=>[id,name])]);
+    const rows=[...capabilities.map(c=>({...c,group:c.id==='learned'?'learned':home.get(c.id)||'apps'})),...skills.map(c=>({...c,group:'screen'}))];
     const order=new Map(GROUPS.flatMap(([,,ids])=>ids).map((id,index)=>[id,index]));
     return rows.map((row,index)=>({...row,index,label:row.example,words:row.title+' '+(row.id||'').replace(/-/g,' ')+' '+label.get(row.group),rank:order.get(row.id)??999})).sort((a,b)=>a.rank-b.rank||a.index-b.index);
   }
-  function pick(rows,group){return group==='start'?START.map(id=>rows.find(row=>row.id===id)).filter(Boolean):rows.filter(row=>row.group===group);}
+  function pick(rows,group){return group==='start'?[...rows.filter(row=>row.id==='learned').slice(0,3),...START.map(id=>rows.find(row=>row.id===id)).filter(Boolean)]:rows.filter(row=>row.group===group);}
   function open({title,intro,rows,usual=[],openModal,escapeHTML,rank,run}){
-    const groups=[['start','Start here'],...GROUPS.map(([id,label])=>[id,label]).filter(([id])=>rows.some(row=>row.group===id))];
+    const groups=[['start','Start here'],...(rows.some(row=>row.group==='learned')?[['learned','Learned']]:[]),...GROUPS.map(([id,label])=>[id,label]).filter(([id])=>rows.some(row=>row.group===id))];
     openModal(title,`<p class="dialog-copy">${escapeHTML(intro)}</p><input id="explore-filter" class="explore-filter" type="search" placeholder="What do you want to do?" aria-label="Search commands" autocomplete="off" spellcheck="false"><div class="command-groups" id="command-groups" role="group" aria-label="Kind of command">${groups.map(([id,label])=>`<button type="button" data-group="${id}" aria-pressed="false">${escapeHTML(label)}</button>`).join('')}</div><ul class="dialog-list explore-list" id="explore-list"></ul><p class="command-touches" id="command-touches" aria-live="off"></p>`);
     const $=id=>document.getElementById(id),list=$('explore-list'),filter=$('explore-filter'),touches=$('command-touches');
     let group='start';
