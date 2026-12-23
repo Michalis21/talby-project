@@ -66,3 +66,19 @@ test('every request shown as working offline is handled by the app without AI', 
   assert.equal(offline.length, 8);
   for (const phrase of offline) assert.ok(!['ai', 'research', 'weather'].includes(interpretRequest(phrase).type), `${phrase} -> ${JSON.stringify(interpretRequest(phrase))}`);
 });
+
+test('“Type what you’d say” answers in words that match what the router decided', () => {
+  const { verdict } = require('../src/try/verdict.cjs');
+  const say = (text) => verdict(interpretRequest(text)).kind;
+  assert.equal(say('Set a timer for 5 minutes'), 'pc');
+  assert.equal(say('What is 18 percent of 240'), 'pc');
+  assert.equal(say('What is the weather tomorrow?'), 'net');
+  assert.equal(say('What is the capital of Greece?'), 'ai');
+  assert.equal(say('Delete all my files'), 'ask');
+});
+
+test('shutting down and the Recycle Bin are described as the app really does them', () => {
+  const { verdict } = require('../src/try/verdict.cjs');
+  assert.match(verdict(interpretRequest('Shut down my PC')).note, /say “Stop”/);
+  assert.match(verdict(interpretRequest('Empty the recycle bin')).note, /never deletes/);
+});
