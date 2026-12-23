@@ -102,7 +102,7 @@ function stripPolite(text){
       .replace(/[\s,]*(?:please|pls|plz|thanks|thank you|for me|if you can|if you don'?t mind|right now|now)?[\s.!?]*$/i,'').trim();
     if(t===before)break;
   }
-  return t.length>=2&&t.length<=200?t:'';
+  return t.length>=2&&t.length<=200&&!/(?:^|\s)(?:play|search(?: for)?|google|find|look up)$/i.test(t)?t:'';
 }
 
 const {takenBack}=require('./take-back.cjs');
@@ -309,7 +309,8 @@ function interpretRequest(text,options={}){
   const said=text.replace(LEAD_IN,'')||text;
   let got=interpretSaid(said,options);
   for(const tail of [TAIL,NOW]){
-    if(!tail.test(said)||tail===TAIL&&KEEPS_WORDS.test(said)&&!UNSURE.has(got.type))continue;
+    // Words to type that are already in quotes are safe: a “please” after the quotes belongs to Talby.
+    if(!tail.test(said)||tail===TAIL&&KEEPS_WORDS.test(said)&&!UNSURE.has(got.type)&&!/["”]\s+(?:into|in)\s/.test(said))continue;
     const short=said.replace(tail,'$1');if(!/[a-z]/i.test(short))continue;
     const better=interpretSaid(short,options);
     // “Click for me” names nothing: ask which one rather than looking for a button called “for me”.
@@ -392,7 +393,8 @@ function interpretSaid(text,options={}){
     const tail=/[\s,]*(?:please|pls|plz|thanks|thank you)?[\s.!?]*$/i.exec(text);
     if(tail&&tail[0].trim()&&/[?!]|please|pls|plz|thanks|thank you/i.test(tail[0])){
       const bare=text.slice(0,tail.index).trim();
-      if(bare.length>=2){const inner=interpretRequestCore(bare,options);if(inner.type!=='ai')return inner;}
+      // "Play Thank You" is a song, not "play" and some manners.
+      if(bare.length>=2&&!/(?:^|\s)(?:play|search(?: for)?|google|find|look up)$/i.test(bare)){const inner=interpretRequestCore(bare,options);if(inner.type!=='ai')return inner;}
     }
   }
   return interpretRequestCore(text,options);

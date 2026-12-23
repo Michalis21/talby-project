@@ -8,9 +8,9 @@ function emergencyNumber(zone){return zone==='Europe/London'?'999':/^Europe\/|^A
 const PEOPLE='(?:my |the )?(?:mum|mom|mother|dad|father|parents|wife|husband|brother|sister|son|daughter|girlfriend|boyfriend|partner|boss|manager|doctor|dentist|vet|landlord|office|bank|school|plumber|electrician|hotel|restaurant|pharmacy|grandma|grandpa|gran|nan|granny|aunt|uncle)';
 const APP='(?: (?:on|via|with|using|over|through) (whats ?app|teams|microsoft teams|zoom|skype|messenger|telegram|viber|signal|discord|slack|facetime|my phone|the phone|phone))?';
 const END='(?: (?:for me|now|right now|please|back))*$';
-const KNOWN=new RegExp(`^(?:please )?(?:call|ring|phone|dial|facetime|face time|(?:video|voice)[ -]?call)(?: up)? (${PEOPLE})${APP}${END}`);
+const KNOWN=new RegExp(`^(?:(?:please|can you|could you|would you) )*(?:call|ring|phone|dial|facetime|face time|(?:video|voice)[ -]?call)(?: up)? (${PEOPLE})${APP}${END}`);
 // Anyone else needs "call" or "video call": "ring light" and "phone case" are things, not people.
-const NAMED=new RegExp(`^(?:please )?(?:call|dial|facetime|(?:video|voice)[ -]?call)(?: up)? ((?!(?:tolby|talby|you|yourselves|him|her|me|us|it|this|that|these|those|them|off|on|out|of|for|in|into|up|a|an|and|the|to|back|from|with|by|again|everyone|yourself|myself|cent(?:er|re)s?|stack|log|logs|history|duty|recording|quality|volume|settings)(?: |$))[\\p{L}'-]{2,20}(?: (?!cent(?:er|re)$)[\\p{L}'-]{2,20})?)${APP}${END}`,'u');
+const NAMED=new RegExp(`^(?:(?:please|can you|could you|would you) )*(?:call|dial|facetime|(?:video|voice)[ -]?call)(?: up)? ((?!(?:tolby|talby|you|yourselves|him|her|me|us|it|this|that|these|those|them|off|on|out|of|for|in|into|up|a|an|and|the|to|back|from|with|by|again|everyone|yourself|myself|cent(?:er|re)s?|stack|log|logs|history|duty|recording|quality|volume|settings)(?: |$))[\\p{L}'-]{2,20}(?: (?!cent(?:er|re)$)[\\p{L}'-]{2,20})?)${APP}${END}`,'u');
 const APPS={whatsapp:'WhatsApp','whats app':'WhatsApp',teams:'Teams','microsoft teams':'Teams',zoom:'Zoom',skype:'Skype',messenger:'Messenger',telegram:'Telegram',viber:'Viber',signal:'Signal',discord:'Discord',slack:'Slack'};
 const answer=result=>({type:'calculation',result});
 

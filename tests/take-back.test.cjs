@@ -13,7 +13,9 @@ test('a corrected name keeps the verb: closing never turns into opening',()=>{
   const m=i('Minimize Chrome, no, Notepad');assert.deepEqual([m.type,m.op,m.app],['window','minimize','notepad']);
   assert.deepEqual(i('Close Chrome, no, open Notepad').type,'app');
 });
-test('a correction in the middle of a reminder keeps the rest of it',()=>{
+test('a correction in the middle of a reminder keeps the rest of it',t=>{
+  // Set at midday: before 4 a.m. “tomorrow at ten” rightly means today, and this is about the correction.
+  t.mock.timers.enable({apis:['Date'],now:new Date(2026,11,2,12,0,0).getTime()});
   assert.match(i('Remind me to buy milk at five, no, at six').label,/^buy milk \(.*(?:06|18):00\)$/);
   assert.match(i('Remind me to call Anna, no, Maria, at five').label,/^call Maria \(.*(?:05|17):00\)$/);
   // Just after midnight “tomorrow” rightly means later today, and the label then leaves the word out.
