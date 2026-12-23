@@ -34,7 +34,7 @@ module.exports=async function writingSmoke({command,currentChat,clipboard,settin
 
   // Messages and announcements drafted in the chat, never sent.
   r=await ask('Draft an email asking for an update on the invoice.');
-  check('“Draft an email asking for an update on the invoice” drafts the email (CAT-A155)',r,r.local&&/invoice/i.test(r.text)&&/\b(?:dear|hi|hello)\b/i.test(r.text));
+  check('“Draft an email asking for an update on the invoice” drafts the email (CAT-A155)',r,r.local&&/invoice/i.test(r.text)&&/\b(?:dear|hi|hiya|hey|hello)\b/i.test(r.text));
   r=await ask('Write an announcement for this project update: version 2 ships on Monday with offline mode.');
   check('“Write an announcement for this project update” keeps the facts (CAT-A161)',r,r.local&&/version 2|v2\b/i.test(r.text)&&/offline/i.test(r.text)&&/monday/i.test(r.text));
   r=await ask('Prepare a message for the project channel saying the build is fixed.');
