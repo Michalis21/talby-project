@@ -83,6 +83,15 @@ function known(){
   const names=new Set([...Object.values(apps).flatMap(a=>a.aliases),...Object.keys(KNOWN||{}),...Object.keys(ALIASES||{}),...Object.keys(WEBSITES||{})]);
   return vocabulary=[...names].filter(n=>/^[a-z][a-z0-9 .+-]*$/.test(n)&&n.replace(/[^a-z]/g,'').length>=5&&!/\.[a-z]{2,3}$/.test(n));
 }
+// Nobody says a Start menu name in full: "Adobe Premiere Pro 2025" is "Premiere Pro", "Ableton Live 12 Suite" is "Ableton".
+const MAKER=/^(?:adobe|microsoft|mozilla|google|jetbrains|autodesk) (?=\S)/i;
+const TRAILER=/ (?:\(.*\)|v?\d[\d.]*|x64|x86|64-bit|32-bit|community|professional|enterprise|edition|desktop|suite|studio|launcher|player|workplace|media player|live)$/i;
+function spokenNames(installed){
+  const out=new Set();
+  for(const name of installed){let short=name.replace(MAKER,'');out.add(name);out.add(short);
+    while(TRAILER.test(short)){short=short.replace(TRAILER,'');out.add(short);}}
+  return [...out].filter(n=>n.length>=4);
+}
 const title=s=>s.replace(/(^| )[a-z]/g,c=>c.toUpperCase());
 function nameByEar(text,installed){
   const m=TARGETED.exec(text);if(!m)return null;
@@ -90,9 +99,13 @@ function nameByEar(text,installed){
   if(heard.length<3||heard.split(' ').length>4||names.includes(heard)||/\.\w{2,}$|\d/.test(heard))return null;
   // Something of this name is on the PC: then that is what was meant, however odd it looks.
   if(installed.some(n=>n.toLowerCase().includes(heard)))return null;
-  const found=closest(heard,[...names,...installed.filter(n=>n.length>=5)],{least:0.7,lead:0.04});
+  // One entry per name: an app Talby knows and the PC has must not compete with itself.
+  const choices=new Map();for(const name of [...spokenNames(installed),...names])if(!choices.has(name.toLowerCase()))choices.set(name.toLowerCase(),name);
+  const found=closest(heard,[...choices.values()],{least:0.7,lead:0.04});
   // "Blender" is one sound away from "calendar": a name that starts differently has to match almost exactly.
   if(found&&found.score<0.88&&!startsAlike(heard,found.name))return null;
+  // "the blinds" is a thing in the room, not Blender; and a four letter name is too close to too many words.
+  if(found&&!names.includes(found.name.toLowerCase())&&(m[2]&&found.score<0.88||found.name.length<=4&&found.score<0.895))return null;
   return found?m[1]+' '+title(found.name)+m[4]:null;
 }
 const clean=text=>text.trim().replace(/[.!?]+$/,'').replace(/\s+/g,' ');
