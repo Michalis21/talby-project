@@ -23,10 +23,20 @@ const KNOWN=[
 const ASK=[/^(?:what(?:'s| is| are)|whats) the (?:keyboard )?(?:shortcut|hotkey|keys?) (?:for|to) (.+)$/,
   /^(?:what|which) (?:keys?|shortcut)(?: do i (?:press|use)| is)? (?:to|for) (.+)$/,
   /^how (?:do|can) i (.+?)(?: (?:with|using|on) (?:the |my )?keyboard)?$/];
+// “How do I set an alarm?”: the answer is to ask for it.
+const JUST_SAY=[
+  [/^(?:set|make) an alarm$/,'Set an alarm for 7'],
+  [/^(?:set|start|make) a timer$/,'Set a timer for 10 minutes'],
+  [/^(?:set|make|add) a reminder$/,'Remind me to call Sam at 5'],
+  [/^(?:take|make|write|add|save) a note$/,'Note that the spare key is in the drawer'],
+  [/^(?:add (?:a task|something to my to-?do list)|make a to-?do)$/,'Add milk to my to-do list']
+];
 function shortcutAnswer(s,{mac=process.platform==='darwin'}={}){
   const asked=ASK.map(p=>s.match(p)).find(Boolean)?.[1];
   if(!asked)return null;
+  const how=/^how /.test(s)&&JUST_SAY.find(([p])=>p.test(asked));
+  if(how)return {type:'calculation',result:`Just say “${how[1]}”, and I’ll do it.`};
   const hit=KNOWN.find(([p])=>p.test(asked));
   return hit?{type:'calculation',result:`Press ${mac?hit[2]:hit[1]}. Or just say “${hit[3]}” and I’ll do it for you.`}:null;
 }
-module.exports={shortcutAnswer,KNOWN};
+module.exports={shortcutAnswer,KNOWN,JUST_SAY};
