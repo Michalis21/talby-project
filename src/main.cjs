@@ -4029,6 +4029,10 @@ app.whenReady().then(async()=>{
         {const before=await clip.readText(),dirty='https://example.com/a?id=7&utm_source=mail&fbclid=abc';await clip.writeText(dirty);await command('Clean the link I copied');const cleaned=await clip.readText();
           await command('Undo the clipboard change');const back=await clip.readText();await clip.writeText(before);
           assert('“Clean the link I copied” strips the tracking tags and undo restores it (CAT-A634) · '+cleaned,cleaned==='https://example.com/a?id=7'&&back===dirty);}
+        // What changed (CAT-A635): two real copies, compared word by word on this PC.
+        {const before=await clip.readText(),wait=()=>new Promise(r=>setTimeout(r,1800));await command('Turn on clipboard history');await clip.writeText('The fee is 40 euros per month.');await wait();await clip.writeText('The fee is 55 euros per month.');await wait();
+          await command('What changed between the two things I copied?');const said=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';await command('Turn off clipboard history');await clip.writeText(before);
+          assert('“What changed between the two things I copied?” names the changed figure (CAT-A635) · '+said.split('\n').join(' ').slice(0,80),/^1 change/.test(said)&&said.includes('“40” → “55”'));}
         // Copy it off the screen (CAT-A286): reads the window on this PC and copies only what was asked for, or says it found nothing.
         {const sc=await screenCopyRequest({kind:'email'});
           assert('Copy it off the screen reads the window on this PC and copies a match or says it found none (CAT-A286) · '+String(sc?.message).slice(0,80),sc?.type==='help'&&typeof sc.message==='string'&&/^(?:Copied|I read the window|I could not|Windows could not|Talby is in front|That window looks private|The text could not)/.test(sc.message));}
