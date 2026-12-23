@@ -189,7 +189,8 @@ function fixMisheard(text,{interpret,installed=[]}={}){
   for(const better of [nameByEar(words,installed),lost?firstWord(words,/\?\s*$/.test(spelled)):null]){
     if(!better||better.toLowerCase()===words.toLowerCase())continue;
     const next=nameByEar(better,installed)||better,intent=type(next);
-    if(intent&&!RISKY.has(intent.type)&&!(intent.type==='plan'&&intent.steps?.some(s=>RISKY.has(s.type))))return next+'.';
+    // Before dawn a reminder for "tomorrow" is met with a question about which morning: that is still understood.
+    if(intent&&(!RISKY.has(intent.type)||intent.type==='clarify'&&intent.clarification?.kind==='timer')&&!(intent.type==='plan'&&intent.steps?.some(s=>RISKY.has(s.type))))return next+'.';
   }
   return spelled;
 }

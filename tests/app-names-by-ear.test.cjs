@@ -37,3 +37,8 @@ test('everyday wordings for louder, quieter and dimmer need no AI',()=>{
   for(const [said,meant] of [['Make it a bit louder','volume-up 5'],['Make the music a little quieter','volume-down 5'],['Can you lower the sound a little','volume-down 5'],['Put the volume on 40','volume-set 40'],['Make my screen less bright','brightness-down']])
     assert.equal(read(said),meant,said);
 });
+
+test('a misheard reminder is still understood in the small hours',t=>{
+  t.mock.timers.enable({apis:['Date'],now:new Date(2026,11,23,3,0).getTime()});
+  assert.match(fixMisheard('Mind me to call the dentist tomorrow at nine.',{installed:[]}),/^Remind me to call the dentist tomorrow at nine/i);
+});
