@@ -99,7 +99,7 @@ async function run({assert,report,db,command,last,front,swapFree,lookError,clear
     const call=await say('Call that task tidy lines'),n4=sent.length;await press('Start over');await wait(400);await inFront();const byName=await say('Do my tidy lines');
     assert('A learned task runs by the name you gave it (CAT-A513) · '+call.slice(0,80)+' · '+byName.replace(/\s+/g,' ').slice(0,100),/now means/.test(call)&&/^Done\. I checked/.test(byName)&&sent.length===n4);
     // With no free AI, the model on the PC plans a “show me” and nothing is sent anywhere. Its reply is written here.
-    await press('Start over');await wait(400);
+    await press('Start over');await wait(400);await inFront();
     const cloudAsks=sent.length,localAsks=[],noCloud=swapFree({usable:()=>false,act:async()=>{throw new Error('the cloud was asked');}});
     const noLocal=swapLocal({act:async messages=>{localAsks.push(messages);const n=Number(/(\d+)\. \w+: Wrap lines/.exec(messages[1].content)?.[1]);return JSON.stringify({steps:[{do:'click',n}],finished:true,expect:'Lines are wrapped',say:''});}});
     const ear=listen();
