@@ -36,7 +36,7 @@ class Drawn:Form{
   Shown+=(s,e)=>{keybd_event(0x12,0,0,UIntPtr.Zero);SetForegroundWindow(Handle);keybd_event(0x12,0,2,UIntPtr.Zero);Activate();};}
  protected override void OnPaint(PaintEventArgs e){e.Graphics.DrawString("Blue brush",big,Brushes.Black,30,45);e.Graphics.DrawString("Red brush",big,Brushes.Black,30,115);e.Graphics.DrawString(state,big,Brushes.Black,30,210);}
 }`;
-async function run({assert,report,db,command,last,front,swapFree,lookError,clearSettings,pointing,press}){
+async function run({assert,report,db,command,last,front,swapFree,lookError,clearSettings,pointing,press,swapLocal}){
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'desk-check-')),exe=path.join(dir,'DeskCheck.exe'),log=path.join(dir,'log.txt'),source=path.join(dir,'desk.cs');
   fs.writeFileSync(source,SOURCE+JAR+DRAWN);fs.writeFileSync(log,'');let child=null,restore=()=>{};
   const did=()=>fs.readFileSync(log,'utf8').trim().split('\n').filter(Boolean).join(', ');
@@ -86,6 +86,16 @@ async function run({assert,report,db,command,last,front,swapFree,lookError,clear
     assert('“Show me how” highlights the step, presses nothing, and goes on once the person has pressed it (CAT-A506) · '+pointed+' · '+shownReply.replace(/\s+/g,' ').slice(0,120),pointed&&untouched&&/^That’s it, you did it/.test(shownReply)&&sent.length===asks+1);
     const listed=await say('What have you learned to do?');
     assert('“What have you learned to do?” lists the learned tasks, with no AI (CAT-A507) · '+listed.replace(/\s+/g,' ').slice(0,140),/with no AI/.test(listed)&&/label this jar …/.test(listed)&&sent.length===asks+1);
+    // With no free AI, the model on the PC plans a “show me” and nothing is sent anywhere. Its reply is written here.
+    await press('Start over');await wait(400);
+    const cloudAsks=sent.length,localAsks=[],noCloud=swapFree({usable:()=>false,act:async()=>{throw new Error('the cloud was asked');}});
+    const noLocal=swapLocal({act:async messages=>{localAsks.push(messages);const n=Number(/(\d+)\. \w+: Wrap lines/.exec(messages[1].content)?.[1]);return JSON.stringify({steps:[{do:'click',n}],finished:true,expect:'Lines are wrapped',say:''});}});
+    try{
+      let over=false,reply='';const before=did(),waiting=say('Show me how to make these lines wrap here').then(r=>{over=true;reply=r;});
+      for(let i=0;i<60&&!over&&!pointing();i++)await wait(200);
+      for(let i=0;i<5&&!over&&did()===before;i++){await press('Wrap lines').catch(()=>{});await wait(300);}await waiting;
+      assert('With no free AI, “Show me how” is planned on this PC and nothing is sent (CAT-A508) · '+reply.replace(/\s+/g,' ').slice(0,120),/^That’s it, you did it/.test(reply)&&/Worked out on this PC/.test(reply)&&localAsks.length===1&&sent.length===cloudAsks);
+    }finally{noLocal();noCloud();}
     const settled=did();
     const count=sent.length,off=await say('Turn off cloud actions');await say('Turn on line wrapping in this window').catch(()=>{});
     assert('“Turn off cloud actions” really stops them (CAT-A501) · '+off.slice(0,60),/are off/.test(off)&&sent.length===count&&did()===settled);

@@ -313,6 +313,21 @@ class LocalAI extends EventEmitter {
     }catch(error){if(signal?.aborted)throw new Error('Task cancelled.');return null;}
     finally{this.active=false;this.armIdle();}
   }
+  // Plans one round of screen steps on this PC, for “Show me how” (CAT-A508). Failures carry a code, so the caller can say
+  // what happened instead of guessing.
+  async act(messages,schema,signal){
+    const fail=(message,code)=>Object.assign(new Error(message),{code});
+    if(this.active)throw fail('On-device AI is busy with another answer. Say it again in a moment.','busy');this.active=true;
+    try{
+      await this.startFor(signal);signal?.throwIfAborted();
+      const response=await fetch(`http://127.0.0.1:${this.port}/v1/chat/completions`,{method:'POST',redirect:'error',headers:{'Content-Type':'application/json',Authorization:`Bearer ${this.key}`},
+        body:JSON.stringify({model:'talby-local',temperature:0,max_tokens:600,stream:false,response_format:{type:'json_schema',json_schema:{name:'steps',schema}},messages}),signal:AbortSignal.any([signal||new AbortController().signal,AbortSignal.timeout(60000)])});
+      const content=response.ok?(await response.json()).choices?.[0]?.message?.content:null;
+      if(typeof content!=='string'||!content.trim())throw fail('On-device AI couldn’t plan this one.','unavailable');
+      return content;
+    }catch(error){if(signal?.aborted)throw new Error('Task cancelled.');throw error.code?error:fail('On-device AI couldn’t plan this one.','unavailable');}
+    finally{this.active=false;this.armIdle();}
+  }
   dispose(){this.closed=true;this.clearIdle();this.pauseSetup();this.child?.kill();this.child=null;this.port=null;this.key=null;this.usageRecorder?.close();}
 }
 module.exports={asksForDetail,threadPlan,LocalAI,contextMessages,INSTRUCTIONS,engineFailure,completeAnswer,answerBudget,mergeUsage,ANSWER_TOKENS,MAX_PASSES};
