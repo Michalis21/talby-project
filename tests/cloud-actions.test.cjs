@@ -235,3 +235,10 @@ test('a learned task can be given your own name and run by it (CAT-A513)',()=>{
   const again=learned.learn(two,{goal:'turn on wrap lines',result:{state:'done',learned:true,run:{app:'notepad'}},now:9});
   assert.equal(learned.name(again,'x y').goal,'turn on wrap lines');assert.equal(learned.name(two,'x y').goal,'open the report');
 });
+
+test('learned tasks count their repeats (CAT-A514)',()=>{
+  const learned=require('../src/core/learned-moves.cjs');
+  let list=learned.learn([],{goal:'turn on wrap lines',result:{state:'done',expect:'ok',run:{app:'notepad',moves:[{do:'key',combo:'ctrl+h'}]}},now:1});
+  for(let i=0;i<2;i++)list=learned.learn(list,{goal:'turn on wrap lines',result:{state:'done',learned:true,run:{app:'notepad'}},now:5+i});
+  assert.match(learned.tell(list),/I’ve learned 1 thing, .*done 2 times since/s);
+});

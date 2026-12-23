@@ -1225,7 +1225,12 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
   const look=async()=>{try{const {window,items}=await again3(()=>desktopBridge.listFront({talbyPid:process.pid,popups:true,signal}));return {window,items:items.filter(i=>i.name.trim())};}
     catch(error){if(signal.aborted)throw error;return {window:null,items:[]};}};
   // “Show me how to …” points at each step and lets the person do it (CAT-A506).
-  const first=await look(),known=first.window&&!waiting&&!ca.isGame(goal)?moves.recall(db.settings.learnedMoves,goal,first.window.app):null;
+  let first=await look(),known=first.window&&!waiting&&!ca.isGame(goal)?moves.recall(db.settings.learnedMoves,goal,first.window.app):null;
+  // A task you named runs from anywhere, because Talby brings its app forward first (CAT-A514).
+  if(mine&&!known&&!waiting&&mine.app){
+    try{const go=interpretRequest('switch to '+mine.app,{messages:[]});await executeLocal(go,signal);await new Promise(r=>setTimeout(r,250));first=await look();known=first.window?moves.recall(db.settings.learnedMoves,goal,first.window.app):null;}
+    catch(error){if(signal.aborted)throw error;}
+  }
   // A task you named belongs to the app it was learned in; elsewhere, say so rather than guess.
   if(mine&&!known&&!waiting)return {message:`“${mine.alias}” is something I learned in ${mine.app||'another app'}. Bring it to the front and say it again.`,evidence:{state:'unchanged',method:'local-state'}};
   // One control has exactly that name: pointing at it needs no AI.
@@ -1276,9 +1281,12 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
     const before=db.settings.learnedMoves||[],after=result.state==='done'?moves.learn(before,{goal,result}):known&&!result.learned?moves.forget(before,goal,first.window.app):before;
     if(JSON.stringify(after)!==JSON.stringify(before))persistField('settings',{...db.settings,learnedMoves:after});
   }
+  // Said once, when something new has been learned (CAT-A514).
+  const grew=moves.cleanMoves(db.settings.learnedMoves).length,learnedNow=result.state==='done'&&!result.learned&&!known&&moves.recall(db.settings.learnedMoves,goal,result.run.app);
+  const lesson=learnedNow?`\n\n_I’ve learned this one: next time I’ll do it myself, with no AI. ${grew===1?'That’s the first thing I’ve learned.':`That’s ${grew} things learned.`}_`:'';
   const state=result.state==='done'?'verified':result.steps?'handoff':'unchanged';
   // For the free count: cloud AI was asked, or Talby did remembered steps by itself.
-  return {used:result.requests&&!onDevice?'cloud':result.steps?'pc':null,message:ca.report(result,{remaining:freeCloud?.snapshot().remaining}),evidence:{state,method:state==='verified'?'uia-read-back':state==='handoff'?'uia-invoke':'uia-read'}};
+  return {used:result.requests&&!onDevice?'cloud':result.steps?'pc':null,message:ca.report(result,{remaining:freeCloud?.snapshot().remaining})+lesson,evidence:{state,method:state==='verified'?'uia-read-back':state==='handoff'?'uia-invoke':'uia-read'}};
 }
 async function executeLocal(intent,signal,beforeDispatch,prepared,index=0){
     const scope=memoryScope(),taskId=activeTaskId;
