@@ -12,7 +12,9 @@ function parseDesktopCommand(raw){
   const text=spokenNumbers(original);let m;
   const name='(google chrome|chrome|notepad|σημειωματαριο|calculator|αριθμομηχανη|spotify|σποτιφαι|σποτιφι|powerpoint|word|excel|file explorer|explorer|edge|microsoft edge)';
   const side='(?: (?:side of (?:the |my )?screen|screen|side|half|half of (?:the |my )?screen))?';
-  const trailing=original.match(rx('^(?:open|move|put|place|snap) (?:the )?'+name+' (?:on|to|at) (?:the )?(left|right)'+side+'$'))||
+  // “Snap Chrome left” needs no “to the”.
+  const trailing=original.match(rx('^snap (?:the )?'+name+' (left|right)'+side+'$'))||
+    original.match(rx('^(?:open|move|put|place|snap) (?:the )?'+name+' (?:on|to|at) (?:the )?(left|right)'+side+'$'))||
     original.match(rx('^(?:move|put|place|snap) (?:the )?window titled (.{1,120}?) (?:on|to|at) (?:the )?(left|right)'+side+'$'))||
     original.match(rx('^(?:ανοιξε|βαλε|μετακινησε) (?:(?:το|τον|την) )?'+name+' (?:στα )?(αριστερα|δεξια)(?: (?:της |στην )οθονης?)?$'));
   const leading=original.match(rx('^(?:(?:i want )?you )?(?:on|to|at) (?:the )?(left|right)'+side+' (?:to )?open (?:the )?'+name+'$'));
