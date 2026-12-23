@@ -3788,7 +3788,8 @@ app.whenReady().then(async()=>{
   powerMonitor.on('resume',()=>{suspended=false;resumeLocalServices();setTimeout(followMeetings,15000).unref?.();if(!smokeMode)setTimeout(tolbyArrival,4000);});
   await main.loadURL('talby://app/index.html');
   if(closing)return;
-  console.log('Talby dashboard loaded');
+  // The start-up marks (ms since launch) let a slow start in the installer check say where the time went.
+  console.log(`Talby dashboard loaded ${JSON.stringify(globalThis.talbyStartup||{})}`);
   // Started by Windows itself: ready, but not in the way (CAT-A400).
   const quietStart=require('./core/start-up.cjs').atLogin(process.argv);
   if(!smokeMode&&!quietStart)main.show();
