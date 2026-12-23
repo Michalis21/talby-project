@@ -117,6 +117,10 @@ async function main(){
     await until(()=>!running(),15000);
     const second=await launch(crashProfile);
     report.timings.crashRestartMs=Date.now()-started;
+    // What Talby itself holds while idle, per process, so a heavy part shows up in the log (measured, not yet a budget).
+    await wait(5000);
+    const parts=await second.app.evaluate(({app,BrowserWindow})=>({windows:BrowserWindow.getAllWindows().length,processes:app.getAppMetrics().map(m=>({type:m.name||m.type,mb:Math.round((m.memory.privateBytes||0)/1024),workingMb:Math.round(m.memory.workingSetSize/1024)}))}));
+    report.memory=parts;console.log('Idle memory',JSON.stringify(parts));
     const after=await second.page.evaluate(()=>window.talby.snapshot());
     const texts=after.messages.map(m=>m.text);
     // The same conversation must come back with everything said before the kill; a notice added on the next start (for example a recovery note) is allowed after it.
