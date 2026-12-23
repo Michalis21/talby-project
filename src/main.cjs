@@ -1240,8 +1240,8 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
     result=await ca.runCloudAction({goal,look,signal,known,resume:waiting&&waiting.kind!=='consent'?waiting.run:null,approved:wentAhead&&waiting?.kind==='step',
       paused:()=>pausableWorkflow?.requested===true,say:words=>runtime.set(/^Working out/.test(words)?'thinking':'executing',words),
       show:showing?async({item,window,text:step})=>{runtime.set('executing',`Your turn: ${step}`);hideNumbers();
-        // With spoken replies on, the step is said too, so your eyes can stay on the app (CAT-A509).
-        if(speaksAnswers())readAloud(step[0].toUpperCase()+step.slice(1)+'.');if(item?.bounds)try{await showNumbers(window,[item],{highlight:true,signal});}catch(error){if(signal.aborted)throw error;}}:null,
+        // With spoken replies on, a spoken request hears each step too, softly after a whisper (CAT-A509).
+        if(source==='voice'&&speaksAnswers())readAloud(step[0].toUpperCase()+step.slice(1)+'.',{quiet:lastLoudness.whisper});if(item?.bounds)try{await showNumbers(window,[item],{highlight:true,signal});}catch(error){if(signal.aborted)throw error;}}:null,
       game:ca.isGame(goal),left:()=>freeCloud?.snapshot().remaining??0,local:onDevice,maySee:!onDevice&&db.settings.cloudWords===true,see:onDevice?null:async window=>{
         const {windowsOcr}=require('./core/screen-text.cjs');let shot=null;
         try{shot=await captureWindowFile(window);const {results:[one]=[]}=await windowsOcr([shot.file],{signal,words:true});return one?.ok?require('./core/screen-words.cjs').screenWords(one,window):{items:[],text:''};}

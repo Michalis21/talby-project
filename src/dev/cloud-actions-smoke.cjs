@@ -40,7 +40,7 @@ async function run({assert,report,db,command,last,front,swapFree,lookError,clear
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'desk-check-')),exe=path.join(dir,'DeskCheck.exe'),log=path.join(dir,'log.txt'),source=path.join(dir,'desk.cs');
   fs.writeFileSync(source,SOURCE+JAR+DRAWN);fs.writeFileSync(log,'');let child=null,restore=()=>{};
   const did=()=>fs.readFileSync(log,'utf8').trim().split('\n').filter(Boolean).join(', ');
-  const say=async text=>{try{await command(text);}catch(error){return 'ERROR '+error.message;}return last();};
+  const say=async(text,how)=>{try{await command(text,how);}catch(error){return 'ERROR '+error.message;}return last();};
   // The installed app can lose the front for a moment after a click: wait for the test window, and ask for it if it stays away, as a person would.
   const inFront=async()=>{for(let i=0;i<20;i++){if((await front().catch(()=>null))?.title==='Desk check')return;if(i===10)await say('Switch to Desk check');await wait(200);}};
   try{
@@ -92,7 +92,7 @@ async function run({assert,report,db,command,last,front,swapFree,lookError,clear
     const noLocal=swapLocal({act:async messages=>{localAsks.push(messages);const n=Number(/(\d+)\. \w+: Wrap lines/.exec(messages[1].content)?.[1]);return JSON.stringify({steps:[{do:'click',n}],finished:true,expect:'Lines are wrapped',say:''});}});
     const ear=listen();
     try{
-      let over=false,reply='';const before=did(),waiting=say('Show me how to make these lines wrap here').then(r=>{over=true;reply=r;});
+      let over=false,reply='';const before=did(),waiting=say('Show me how to make these lines wrap here',{source:'voice'}).then(r=>{over=true;reply=r;});
       for(let i=0;i<60&&!over&&!pointing();i++)await wait(200);
       for(let i=0;i<5&&!over&&did()===before;i++){await press('Wrap lines').catch(()=>{});await wait(300);}await waiting;
       assert('With no free AI, “Show me how” is planned on this PC and nothing is sent (CAT-A508) · '+reply.replace(/\s+/g,' ').slice(0,120),/^That’s it, you did it/.test(reply)&&/Worked out on this PC/.test(reply)&&localAsks.length===1&&sent.length===cloudAsks);
