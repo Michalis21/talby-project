@@ -75,4 +75,13 @@ function learn(list,{goal,result,now=Date.now()}){
 }
 // What would be repeated for this request is what gets dropped, whether it was learned from these words or others.
 const forget=(list,goal,app)=>{const all=cleanMoves(list),found=find(all,goal,app),gone=found?.entry||found;return all.filter(e=>e!==gone);};
-module.exports={recall,learn,forget,cleanMoves,keyOf,MAX,MAX_STEPS};
+// The learned tasks in words, newest first. Where the last words can change, they are shown as “…”.
+function tell(list){
+  const all=cleanMoves(list).sort((a,b)=>b.at-a.at);
+  if(!all.length)return 'I haven’t learned any tasks yet. When something on your screen works once, I can usually do it again by myself.';
+  const lines=all.slice(0,12).map(e=>{const app=e.key.slice(e.key.lastIndexOf('|')+1),said=e.slot?`${e.slot.before} … ${e.slot.after}`.trim():e.key.slice(0,e.key.lastIndexOf('|'));return `• “${said}”${app?` in ${app}`:''}`;});
+  return `I can do ${all.length===1?'this':'these'} by myself, with no AI:\n${lines.join('\n')}${all.length>12?`\n…and ${all.length-12} more.`:''}\nSay “forget the last task you learned” or “forget learned moves” to remove them.`;
+}
+const newest=list=>cleanMoves(list).sort((a,b)=>b.at-a.at)[0]||null;
+const forgetLast=list=>{const all=cleanMoves(list),gone=all.reduce((a,e)=>!a||e.at>=a.at?e:a,null);return all.filter(e=>e!==gone);};
+module.exports={tell,newest,forgetLast,recall,learn,forget,cleanMoves,keyOf,MAX,MAX_STEPS};

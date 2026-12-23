@@ -159,9 +159,12 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     const why=needsYes(step,item,{window:screen.window,typed:run.typed,tabbed:run.tabbed,items:screen.items});
     if(why&&yes!==why){run.waiting=why;run.risky=true;return {ask:why,window:screen.window};}
     say(step.do==='click'?`Clicking “${item.name.slice(0,40)}”…`:step.do==='open'?`Opening ${step.name}…`:step.do==='type'?'Typing…':'Working…');
-    if(step.do==='click')await click(item,screen.window.handle);
-    else if(step.do==='open'){if(await open(step.name)===false)return {lost:true};}
-    else await keys(step);
+    // A press the PC refuses ends the run, but what was already done is still told.
+    try{
+      if(step.do==='click')await click(item,screen.window.handle);
+      else if(step.do==='open'){if(await open(step.name)===false)return {lost:true};}
+      else await keys(step);
+    }catch(error){if(signal?.aborted)throw error;return {stop:end('stuck',`${error.message||'That step didn’t work.'}${count(run,true)?` I stopped after ${count(run)}.`:' Nothing was changed.'}`)};}
     // What was typed stays unsent until the person said yes to sending it.
     if(step.do==='type')run.typed=true;else if(why)run.typed=false;
     run.tabbed=step.do==='key'?/(?:^|\+)tab$/.test(step.combo)||(run.tabbed&&/^(?:up|down|left|right)$/.test(step.combo)):false;
@@ -267,6 +270,8 @@ function parseCloudActions(text){
   if(/^(?:turn off|stop|disable|switch off) (?:the )?cloud actions$/.test(s))return {op:'off'};
   if(/^(?:turn on|allow|enable|start|switch on) (?:the )?cloud actions$/.test(s))return {op:'on'};
   if(/^(?:forget|clear|delete|erase) (?:the |my |your )?(?:learned moves|learned steps|cloud actions)$/.test(s))return {op:'forget'};
+  if(/^(?:what (?:tasks )?have you learned to do|what tasks have you learned|(?:show|list)(?: me)? (?:the |my |your )?learned (?:tasks|moves|steps))$/.test(s))return {op:'list'};
+  if(/^(?:forget|delete|remove) (?:the )?(?:last|latest) (?:task|thing) you (?:learned|learnt)$/.test(s))return {op:'forget-last'};
   return null;
 }
 
