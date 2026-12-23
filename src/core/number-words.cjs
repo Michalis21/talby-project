@@ -6,7 +6,7 @@ const TENS={twenty:20,thirty:30,forty:40,fourty:40,fifty:50,sixty:60,seventy:70,
 const SCALE={hundred:100,thousand:1000,million:1e6};
 const OP=/\b(?:plus|minus|times|multiplied by|divided by|over|percent of|per cent of|to the power of|squared|cubed)\b/i;
 // Other things the PC answers by itself, when said as a whole request: tips, bill splits, conversions and dates.
-const ASKS=/^(?:(?:what(?:'s|’s| is) )?(?:a )?tip\b|split\b.*\b(?:ways?|between|among|people)\b|(?:convert|what(?:'s|’s| is| was)?|how (?:many|much))\b.*\b(?:miles?|kilomet(?:er|re)s?|km|feet|foot|inch(?:es)?|met(?:er|re)s?|kilos?|kilograms?|pounds?|ounces?|celsius|fahrenheit|lit(?:er|re)s?|gallons?|days? (?:until|till|from|ago)|date (?:in|is it in))\b)/i;
+const ASKS=/^(?:(?:what(?:'s|’s| is) )?(?:a )?tip\b|split\b.*\b(?:ways?|between|among|people)\b|(?:convert|what(?:'s|’s| is| was)?|how (?:many|much))\b.*\b(?:miles?|kilomet(?:er|re)s?|km|feet|foot|inch(?:es)?|met(?:er|re)s?|kilos?|kilograms?|pounds?|ounces?|celsius|fahrenheit|lit(?:er|re)s?|gallons?|days? (?:until|till|from|ago)|date (?:in|is it in))\b|(?:generate|make|create|give me|suggest|i need)\b.*\bpassword\b)/i;
 const ORDINAL={first:1,second:2,third:3,fourth:4,fifth:5,sixth:6,seventh:7,eighth:8,ninth:9,tenth:10,eleventh:11,twelfth:12,thirteenth:13,fourteenth:14,fifteenth:15,sixteenth:16,seventeenth:17,eighteenth:18,nineteenth:19,twentieth:20,thirtieth:30};
 const DAY=new RegExp(`\\b(january|february|march|april|may|june|july|august|september|october|november|december)( the)? (?:(twenty|thirty)[- ])?(${Object.keys(ORDINAL).join('|')})\\b`,'gi');
 function parseRun(words){
