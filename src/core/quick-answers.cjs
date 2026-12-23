@@ -371,7 +371,7 @@ function quickAnswer(input,{now=new Date(),timeZone=systemZone(),pick=n=>randomI
   const s=fold(input).replace(/^(?:work out|compute|figure out) /,'calculate ').replace(/^what(?:'s| is) the time in (?=(?:\d|an? |one |two |three |half ))/,'what time is it in '),greek=isGreek(input);ORIGINAL=input;
   const r=random(s,greek,pick);
   if(r){const m=original.match(/:\s*(.+)$/);if(m&&r.result.startsWith(greek?'Διάλεξα':'I picked')){const options=m[1].split(SPLIT).filter(Boolean);const folded=r.result.replace(/^[^:]+:\s*/,'').replace(/\.$/,'');const same=options.find(o=>fold(o)===folded);if(same)return answer((greek?'Διάλεξα: ':'I picked: ')+same+'.');}return r;}
-  return courtesy(s,pick)||everyday(s)||facts(s,now,timeZone)||maths(s)||percentages(s,greek)||units(s,greek)||roots(s,greek)||dates(s,greek,now)||worldClock(s,greek,now,timeZone)||(greek?null:between(s,now,timeZone)||inWords(s));
+  return require('./shortcut-help.cjs').shortcutAnswer(s)||courtesy(s,pick)||everyday(s)||facts(s,now,timeZone)||maths(s)||percentages(s,greek)||units(s,greek)||roots(s,greek)||dates(s,greek,now)||worldClock(s,greek,now,timeZone)||(greek?null:between(s,now,timeZone)||inWords(s));
 }
 
 module.exports={quickAnswer,CITIES,UNITS};

@@ -96,7 +96,9 @@ function parseAppList(text){
   if(names.slice(1).some(name=>COMMAND_VERB.test(name)))return null;
   // "Open Discord and Spotify": built-in apps first, then any Start menu app (only after open or launch).
   const anyApp=/^(?:open|launch|ανοιξε)\s/.test(prefix[0]);
-  const actions=names.map(name=>parseOpenTarget(name,{onlyNative:true})||(anyApp&&plausibleAppName(name)?{type:'start-app',name:name.trim().slice(0,40)}:null));
+  // "Open my email and calendar": each name may carry its own "my".
+  const actions=names.map(raw=>{const name=raw.replace(/^(?:my|the)\s+/i,'');if(anyApp&&/^(?:e-?mail|inbox)$/i.test(name))return {type:'start-app',name:'mail'};
+    return parseOpenTarget(name,{onlyNative:true})||(anyApp&&plausibleAppName(name)?{type:'start-app',name:name.trim().slice(0,40)}:null);});
   if(actions.some(action=>!action))return null;
   if(actions.length>6)throw new Error('Split your request into at most six local actions.');
   return actions;
@@ -419,7 +421,7 @@ function parseIntentOnce(raw) {
   const noted=clean.match(/^(?:add|put|save|write|jot(?: down)?)\s+(?:to (?:my |the )?notes?[:,]?\s+(.+?)|(.+?)\s+(?:to|in|into|on|onto)\s+(?:my |the )?notes?)[.!]?$/i);
   if(noted){const text=(noted[1]||noted[2]).trim();if(!/^(?:this|that|it|these|those|them|everything|(?:a |the |my )?(?:new )?(?:note|reminder|task))\b|\b(?:selected|selection|copied|clipboard|highlighted)\b|^what\b/i.test(text))return {type:'note',text};}
   // "Note that …", "Jot down …", "Make a note that …": the words after are the note.
-  const note=s.match(/^(?:(?:save|make|create|write|take|jot down|add|start)(?:\s+(?:me|a|an|the|my|new)){0,3}\s+note|note(?=\s+that\s)|note to self(?=\s)|jot down(?=\s)|write down(?=\s)|note:|σημειωση:|(?:αποθηκευσε|φτιαξε|γραψε|δημιουργησε|κρατα)(?: μου)?(?: μια| τη| την)? σημειωση)(?=\s|:|$)(?:\s*(?::|saying|that says|with the text|that(?=\s)))?\s*/);
+  const note=s.match(/^(?:(?:save|make|create|write|take|jot down|add|start)(?:\s+(?:me|a|an|the|my|new)){0,3}\s+note|note(?=\s+that\s)|note to self(?=[\s,.])|jot down(?=[\s,])|write down(?=[\s,])|note:|σημειωση:|(?:αποθηκευσε|φτιαξε|γραψε|δημιουργησε|κρατα)(?: μου)?(?: μια| τη| την)? σημειωση)(?=\s|[:,.]|$)(?:\s*(?:[:,.]|saying|that says|with the text|that(?=\s)))*\s*/);
   if(note){const text=clean.slice(note[0].length).trim();return text?{type:'note',text}:{type:'clarify',message:'What would you like to save in your note?',clarification:{kind:'note'}};}
   // Pause, resume or add time to a running timer or alarm: "pause the timer", "add 5 minutes to my timer".
   const timerControl=parseTimerControl(durationNumbers(s));if(timerControl)return timerControl;
@@ -470,6 +472,8 @@ function parseIntentOnce(raw) {
   const everyday=parseStopwatch(s)||parseFocus(durationNumbers(s))||parseMultipleTimers(durationNumbers(s));if(everyday)return everyday;
   const windowCommand=parseWindowCommand(s);if(windowCommand)return windowCommand.type==='clarify'?windowCommand:windowCommand.type==='desktop-position'?validateDesktopStep(windowCommand):validateWindowStep(windowCommand);
   if(/^(?:take|snap) a (?:picture|photo|selfie)(?: of me)?$/.test(s))return {type:'start-app',name:'camera'};
+  if(/^(?:show|list)(?: me)?(?: my| the)?(?: recent| latest)? screenshots$|^where (?:did|do) (?:my )?screenshots? go$|^where (?:is|are) (?:my |the )?screenshots?(?: saved)?$/.test(s))return {type:'known-folder',folder:'screenshots'};
+  if(/^where (?:did|has) (?:my|that|the) window (?:go|gone)$/.test(s))return {type:'window',op:'restore',target:'current'};
   if(/^ποσος (?:χρονος|ωρα) (?:εμεινε|μενει|απομενει)(?: (?:στο|στα) (?:χρονομετρο|χρονομετρα))?$|^ποση ωρα εμεινε$/.test(s))return {type:'timer-list'};
   if(/^how long (?:until|till|before) (?:my |the )?(?:next )?(?:alarm|timer)(?: rings| goes off)?$/.test(s))return {type:'timer-list'};
   if(/^(?:show|list)(?: me)?(?: my| the| all| active| all my)? (?:active )?(?:timers|reminders and timers|timers and reminders)$|^what(?: are|'re)(?: my| the) (?:active )?timers$|^(?:what timers|how much time)(?:.*)$|^how long until (?:my |the )?(?:timer|alarm|reminder)(?: is)? (?:done|up|finished|over|goes off|ends)$|^how much longer(?: is left)? (?:on|for)(?: my| the)? (?:timer|countdown|alarm)$|^how long(?: is| 's)? left(?: on| for| in)?(?: my| the)? (?:timers?|countdown)$|^(?:check|how's|how is)(?: my| the) timers?$|^(?:δειξε|ποια ειναι)(?: τα)? χρονομετρα$/.test(s))return {type:'timer-list'};

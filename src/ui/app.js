@@ -938,7 +938,24 @@ function ownWorkPanel(tally){
   const {month,today}=tally,things=n=>`${n.toLocaleString()} thing${n===1?'':'s'}`;
   return `<section class="usage-period own-work"><h4>Without any AI</h4>
     <p class="own-work-count"><b>${month.own.toLocaleString()}</b> <span>${month.own===1?'thing':'things'} Talby did itself this month</span></p>
-    <p class="usage-split">No tokens used${today.own?', '+things(today.own)+' today':''}.${month.ai?` AI answered ${month.ai.toLocaleString()} other request${month.ai===1?'':'s'}.`:''}</p><p class="usage-split">Say “What left my PC today?” to see every server Talby contacted.</p></section>`;
+    <p class="usage-split">No tokens used${today.own?', '+things(today.own)+' today':''}.${month.ai?` AI answered ${month.ai.toLocaleString()} other request${month.ai===1?'':'s'}.`:''}</p><p class="usage-split">Say “What left my PC today?” to see every server Talby contacted.</p>${month.own>=10?'<button type="button" class="text-button" id="own-work-share">Copy as a picture to share</button>':''}</section>`;
+}
+// A picture to share: the count and the month, nothing about what was asked. Drawn here, sent nowhere.
+function ownWorkPicture(count,when=new Date()){
+  const canvas=document.createElement('canvas');canvas.width=1200;canvas.height=630;
+  const c=canvas.getContext('2d'),face=getComputedStyle(document.body).fontFamily,line=(text,y,size,weight,color)=>{c.font=`${weight} ${size}px ${face}`;c.fillStyle=color;c.fillText(text,90,y);};
+  c.fillStyle='#f4f1ea';c.fillRect(0,0,1200,630);
+  line('No meter.',120,34,600,'#0b7d6e');
+  line(count.toLocaleString(),340,200,700,'#13201b');
+  line(`things Talby did on my PC in ${when.toLocaleDateString('en-GB',{month:'long'})}, with no AI.`,420,40,500,'#2a3b34');
+  line('Talby · Just say the word.',550,34,600,'#13201b');
+  return canvas;
+}
+async function copyOwnWorkPicture(count){
+  try{
+    await navigator.clipboard.write([new ClipboardItem({'image/png':new Promise((done,fail)=>ownWorkPicture(count).toBlob(blob=>blob?done(blob):fail(new Error('no picture'))))})]);
+    toast('Picture copied. Paste it anywhere. It holds only the number and the month.');
+  }catch{toast('The picture couldn’t be copied. Try again.');}
 }
 async function renderUsage(){
   const box=$('intelligence-usage');if(!box)return;
@@ -947,10 +964,12 @@ async function renderUsage(){
   if(!ownsModal(box))return;
   if(failed){box.innerHTML='<p class="usage-empty state-line">Usage couldn’t be loaded. <button type="button" class="text-button" id="usage-retry">Try again</button></p>';$('usage-retry').onclick=()=>{box.innerHTML='<p class="usage-empty state-line" aria-busy="true">Loading usage…</p>';renderUsage();};return;}
   const own=ownWorkPanel(data?.tally);
-  if(!data?.available){box.innerHTML=own||'<p class="usage-empty">Usage is recorded in the Windows app. Nothing to show here yet.</p>';return;}
+  const share=()=>{const button=$('own-work-share');if(button)button.onclick=()=>copyOwnWorkPicture(data.tally.month.own);};
+  if(!data?.available){box.innerHTML=own||'<p class="usage-empty">Usage is recorded in the Windows app. Nothing to show here yet.</p>';share();return;}
   const a=data.allowance;
   const allowance=a&&Number.isFinite(a.limit)&&a.limit>0?`<section class="usage-period"><h4>Cloud allowance</h4><p class="usage-split">${a.used.toLocaleString()} of ${a.limit.toLocaleString()} requests used${a.resetAt?' · resets '+escapeHTML(new Date(a.resetAt).toLocaleDateString()):''}</p><span class="usage-bar wide" role="img" aria-label="${Math.round(a.used/a.limit*100)} percent used"><i data-w="${Math.min(100,Math.round(a.used/a.limit*100))}"></i></span></section>`:'';
   box.innerHTML=own+usagePeriod('This session',data.session)+usagePeriod('This month',data.month)+allowance+'<p class="usage-fineprint">Costs are estimates from token counts and published prices. Your provider’s invoice is the confirmed figure.</p>';
+  share();
   // Inline style attributes are blocked by the page's content policy; set widths through the DOM.
   for(const bar of box.querySelectorAll('i[data-w]'))bar.style.width=Number(bar.dataset.w)+'%';
   for(const group of box.querySelectorAll('.usage-scale')){

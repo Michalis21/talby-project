@@ -308,7 +308,32 @@ const UNSURE=new Set(['ai','clarify','blocked']);
 // since a title may really repeat the word.
 const AGAIN=/^(?:(open|close|launch|start|mute|pause|take|set|turn|find|show|scroll|go|switch)[,.…]*\s+(?=\1\b)|(search|play)[,.…]+\s+(?=\2\b))/i;
 const LETS=/^let(?:'|’)?s\s+/i;
+// A breath is not a word. The recognizer writes it as a comma, dots or a full stop: “Turn down... Spotify”,
+// “Lock my, computer”, “Open. Notepad.” The sentence is read again without the mark only when that helps.
+const DOTS=/(?<=[\p{L}\d])\s*(?:\.{2,}|…)(?=\s*[\p{L}\d])/gu;
+const COMMA=/(?<=\p{L}),(?=\s+[\p{L}\d])/gu;
+// A full stop counts only after a first word or two that cannot be a sentence of their own.
+const EARLY_STOP=/^(\s*[\p{L}'’]+(?: [\p{L}'’]+)?)\.(?=\s+[\p{L}\d])/u;
+const unpause=said=>said.replace(DOTS,' ').replace(/,(?= dot (?:com|org|net|gr)\b)/gi,'').replace(/\s{2,}/g,' ');
+// A breath right after the verb is never part of what follows: “Remind me, to …”, “Search YouTube... for …”.
+const LEAD_PAUSE=/^(\s*(?:(?:hey |ok |okay )?talby[,:]? )?(?:remind me(?: to)?|search(?: youtube| google)?(?: for)?|play|type))(?:\s*(?:,|\.{2,}|…))+(?=\s)/i;
+// A question back is more use than a shrug.
+const heardAs=intent=>!UNSURE.has(intent.type)?2:intent.type==='clarify'?1:0;
 function interpretRequest(text,options={}){
+  if(typeof text==='string'&&!options.preparedPlan)text=text.replace(LEAD_PAUSE,'$1');
+  const got=interpretWords(text,options);
+  if(typeof text!=='string'||options.preparedPlan||text.length>200)return got;
+  // Dots are never meant inside a command; words to type or keep may want theirs, so those wait until nothing else fits.
+  const dotted=unpause(text);
+  if(dotted!==text&&!KEEPS_WORDS.test(dotted)){const better=interpretWords(dotted,options);if(!UNSURE.has(better.type))return better;}
+  // A long sentence's commas are its grammar (“Research these options, compare them, and …”), not breaths.
+  if(!UNSURE.has(got.type)||text.trim().split(/\s+/).length>12)return got;
+  const smooth=dotted.replace(EARLY_STOP,'$1').replace(COMMA,'');
+  if(smooth===text)return got;
+  const better=interpretWords(smooth,options);
+  return heardAs(better)>heardAs(got)?better:got;
+}
+function interpretWords(text,options={}){
   if(typeof text!=='string'||options.preparedPlan||text.length>200)return interpretSaid(text,options);
   let said=(text.replace(LEAD_IN,'')||text).replace(AGAIN,'');
   let got=interpretSaid(said,options);

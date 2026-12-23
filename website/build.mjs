@@ -5,7 +5,7 @@
 // fingerprints assets, writes sitemap.xml, robots.txt, _headers, _redirects and
 // download/latest.json, then checks every internal link and asset reference.
 import { readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync, statSync, copyFileSync, existsSync } from 'node:fs';
-import { transformSync } from 'esbuild';
+import { build, transformSync } from 'esbuild';
 import { glassBundle } from './glass-build.mjs';
 import { createHash } from 'node:crypto';
 import { join, dirname, extname, relative, resolve } from 'node:path';
@@ -62,6 +62,15 @@ copyFileSync(join(root,'../site/instrument-serif-latin-400-italic.woff2'),join(O
 const engine = motion(root) + '\n;' + glassBundle() + '\n;' + readFileSync(join(root,'../src/ui/response.js'),'utf8');
 const motionUrl = '/assets/motion.' + createHash('sha256').update(engine).digest('hex').slice(0,10) + '.js';
 writeFileSync(join(OUT,motionUrl),engine);
+// "Try your own words": the app's real router, loaded only when a visitor uses the box. Node-only modules it
+// never needs to route a sentence are replaced by empty stand-ins.
+const nodeStubs = { name: 'node-stubs', setup(b) {
+  b.onResolve({ filter: /^(node:.*|fs|path|os|crypto|child_process|util|events|http|https|url|stream|zlib|net|tls|electron|dns)$/ }, (a) => ({ path: a.path, namespace: 'stub' }));
+  b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({ loader: 'js', contents: 'const j=(...a)=>a.join("/");const f=new Proxy(function(){return""},{get:(t,k)=>k==="join"||k==="resolve"?j:k==="__esModule"?false:k===Symbol.toPrimitive?()=>"":f,apply:()=>"",construct:()=>({})});module.exports=f;' }));
+} };
+const router = (await build({ stdin: { contents: "require('./router.cjs');window.talbyVerdict=require('./verdict.cjs').verdict;", resolveDir: join(SRC, 'try') }, bundle: true, minify: true, platform: 'browser', write: false, plugins: [nodeStubs], logLevel: 'error', format: 'iife', banner: { js: 'var process={env:{},platform:"win32",versions:{},cwd:()=>""};var Buffer={from:()=>({toString:()=>""}),alloc:()=>new Uint8Array(0),byteLength:(s)=>new TextEncoder().encode(String(s)).length,isBuffer:()=>false};' } })).outputFiles[0].text.replace(/^/, '(()=>{').replace(/$/, '})();');
+const routerUrl = '/assets/router.' + createHash('sha256').update(router).digest('hex').slice(0,10) + '.js';
+writeFileSync(join(OUT, routerUrl), router);
 function walk(dir) { return readdirSync(dir).flatMap((f) => { const p = join(dir, f); return statSync(p).isDirectory() ? walk(p) : [p]; }); }
 for (const file of walk(join(SRC, 'assets'))) {
   const rel = '/' + relative(SRC, file).split('\\').join('/');
@@ -173,13 +182,13 @@ ${meta.noindex || !INDEXABLE ? '<meta name="robots" content="noindex, follow">' 
 <meta property="og:image" content="${SITE_URL}/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Talby's dark voice pill over a warm sand background, with the words: Your PC, at the sound of your voice.">
+<meta property="og:image:alt" content="Talby's dark voice pill over a warm sand background, with the words: Just say the word.">
 <meta property="og:locale" content="en_GB">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="/assets/fonts/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
 ${meta.path === '/' ? `<link rel="preload" href="/assets/fonts/shore.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${homeStyle}">
-<script defer src="${homeScript}" data-motion-src="${motionUrl}"></script>` : `<link rel="stylesheet" href="${asset('/assets/site.css')}">
+<script defer src="${homeScript}" data-motion-src="${motionUrl}" data-router-src="${routerUrl}"></script>` : `<link rel="stylesheet" href="${asset('/assets/site.css')}">
 <script defer src="${asset('/assets/site.js')}"></script>`}
 ${ld}
 </head>

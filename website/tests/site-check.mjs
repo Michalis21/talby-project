@@ -113,6 +113,21 @@ async function httpChecks() {
   const wm = await get('/site.webmanifest');
   check(wm.status === 200 && !!(await wm.json().catch(() => null))?.icons?.length, 'web manifest loads with icons');
   for (const p of ['/favicon.ico', '/favicon.svg', '/apple-touch-icon.png', '/og.png']) check((await get(p)).status === 200, `${p} loads`);
+  // The router behind “Type what you’d say” must run with nothing but what a browser has.
+  {
+    const src = (await (await get('/')).text()).match(/data-router-src="([^"]+)"/)?.[1];
+    const window = {};
+    let failed = '';
+    try {
+      const { runInNewContext } = await import('node:vm');
+      runInNewContext(await (await get(src)).text(), { window, URL, URLSearchParams, TextEncoder, TextDecoder, setTimeout, clearTimeout, console });
+      for (const [words, kind] of [['open calculator', 'pc'], ['what is the weather tomorrow', 'net'], ['who invented the telephone', 'ai'], ['delete all my files', 'ask']]) {
+        const got = window.talbyVerdict(window.talbyRoute(words)).kind;
+        if (got !== kind) failed += `${words}: ${got}; `;
+      }
+    } catch (error) { failed = error.message; }
+    check(!failed, 'the “Type what you’d say” router answers in a browser', failed);
+  }
 }
 
 async function browserChecks(browser) {

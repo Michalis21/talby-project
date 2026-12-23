@@ -307,3 +307,23 @@
     count.textContent = on ? '' : `Internet off: ${offline} of these ${all.length} still work.`;
   });
 })();
+
+// Type what you would say: the router loads the first time the box is used, then answers as you press Check.
+(() => {
+  const form = document.querySelector('.try-form'), src = document.querySelector('script[data-router-src]')?.dataset.routerSrc;
+  if (!form || !src) return;
+  const input = form.querySelector('input'), out = document.querySelector('.try-out');
+  let loading = null;
+  const load = () => loading ||= new Promise((done, fail) => { const s = document.createElement('script'); s.src = src; s.onload = done; s.onerror = () => { loading = null; s.remove(); fail(new Error('load')); }; document.head.append(s); });
+  form.hidden = false;
+  input.addEventListener('focus', () => load().catch(() => {}), { once: true });
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const words = input.value.trim() || input.placeholder;
+    let title, note, kind = 'ask';
+    try { await load(); ({ title, note, kind } = window.talbyVerdict(window.talbyRoute(words))); }
+    catch { title = 'That didn\u2019t load'; note = 'Check your connection and press Check again.'; }
+    const card = document.createElement('div'), b = document.createElement('b'), span = document.createElement('span');
+    card.className = 'try-card'; card.dataset.kind = kind; b.textContent = title; span.textContent = note; card.append(b, span); out.replaceChildren(card);
+  });
+})();

@@ -1,4 +1,4 @@
-<!-- {"path": "/", "current": "home", "title": "Talby · Free voice assistant for Windows, private by default", "ogTitle": "Talby · Your PC, at the sound of your voice", "description": "Talby is a free voice assistant for Windows. Open apps, set reminders, find files, dictate and write by voice. It runs on your PC first, with no account needed.", "ld": "app"} -->
+<!-- {"path": "/", "current": "home", "title": "Talby · Free voice assistant for Windows, private by default", "ogTitle": "Talby · Just say the word", "description": "Talby is a free voice assistant for Windows. Open apps, set reminders, find files, dictate and write by voice. It runs on your PC first, with no account needed.", "ld": "app"} -->
 <section class="journey" aria-labelledby="hero-h">
 <div class="field">
 <canvas></canvas><div class="flock"><b></b><b></b><b></b><b></b><b></b></div><canvas></canvas><canvas></canvas><canvas></canvas><canvas></canvas>
@@ -296,6 +296,21 @@
         <li class="plug-ask" data-net="yes"><b>“Research the history of the printing press”</b><span>Needs internet</span></li>
     </ul>
     <p class="muted small">These are ten examples, not the whole list. Spotify, search and cloud AI need a connection too. Questions answered by the optional on-device AI work offline after its one-time download.</p>
+  </div>
+</section>
+
+<section class="section-tight tryit" id="try" aria-labelledby="try-h">
+  <div class="wrap">
+    <p class="eyebrow">Try it</p>
+    <h2 id="try-h">Type what you’d say.</h2>
+    <p class="lede">This is the same sorting Talby uses in the app, running in your browser. It tells you what would happen. Nothing is run or sent.</p>
+    <form class="try-form" hidden>
+      <label class="sr-only" for="try-words">What would you say?</label>
+      <input id="try-words" type="text" maxlength="200" autocomplete="off" placeholder="Open Calculator and set a timer for 10 minutes">
+      <button type="submit" class="btn">Check</button>
+    </form>
+    <div class="try-out" role="status" aria-live="polite"></div>
+    <noscript><p class="muted small">This box needs JavaScript.</p></noscript>
   </div>
 </section>
 
