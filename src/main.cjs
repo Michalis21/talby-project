@@ -328,6 +328,11 @@ function warmFor(text){
     const asked=interpretRequest(text,{messages:[]});if(readsScreen(asked))warmOcr();
     const need=needsOf(asked,{off:require('./core/tolby.cjs').normalizeLevel(db.settings.tolby)==='off'});if(need.length)sources.warm(need);return need;}catch{return [];}
 }
+// Where typed words will go, for the line under the box. Read only: nothing runs and the words are not kept.
+function foreseeLine(text){
+  try{if(typeof text!=='string'||text.length<6||text.length>200||!/\s/.test(text.trim()))return {};
+    return {line:require('./core/foresee.cjs').foresee(interpretRequest(text,{messages:[]}),normalizeMode(db.settings.routeMode))};}catch{return {};}
+}
 // need: only what this question uses. wait: how long the question can spare; late sources are named in the answer.
 async function tolbySignals(signal,{need=['calendar','mail','weather','disk','downloads'],wait=1500}={}){
   const now=new Date(),outside=need.filter(n=>sources.defs[n]);
@@ -3634,7 +3639,7 @@ app.whenReady().then(async()=>{
     try{save();}catch(error){db.settings=previous;throw error;}
     ollama.autoSelect=db.settings.localEngine==='auto';ollama.setModel(db.settings.ollamaModel);if(ollama.autoSelect&&!ollama.entry())ollama.refresh().catch(()=>{});broadcast();return snapshot();
   });
-  handle('warm',async()=>({warming:warmLocal()}));handle('ready',text=>({warming:warmFor(text).length>0}));
+  handle('warm',async()=>({warming:warmLocal()}));handle('ready',text=>({warming:warmFor(text).length>0}));handle('foresee',text=>foreseeLine(text));
   handle('latency',async()=>latencyLog.summary());
   handle('voice-latency',async()=>voiceTrace.summary());
   // Connect free AI: the person's own OpenRouter account, one click, key kept encrypted on this PC.
@@ -4316,6 +4321,8 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
             assert('“Test yourself” runs its look-only checks on this PC and all of them work (CAT-A621) · '+said.replace(/\n/g,' | ').slice(0,400),/^All 12 checks worked/.test(said));}
           {await command('Open Qwvzz Studio').catch(()=>{});await command('That didn\'t work');const kept=stored().problems||[];await command('Copy the problem report');const copied=String(await clip.readText());
             assert('“That didn’t work” notes the request on this PC and the report is copied (CAT-A437)',kept.at(-1)?.asked==='Open Qwvzz Studio'&&/I asked: Open Qwvzz Studio/.test(copied));await command('Clear my problem notes');}
+          {const lines=await main.webContents.executeJavaScript(`(async()=>{const box=document.getElementById('command'),type=async words=>{box.value=words;box.dispatchEvent(new Event('input',{bubbles:true}));await new Promise(done=>setTimeout(done,700));return document.getElementById('privacy-line').textContent;};return [await type('what is the weather tomorrow'),await type('')];})()`);
+            assert('The line under the box says where typed words will go, before they are sent (CAT-A439) · '+lines.join(' → '),lines[0]==='Looks online · no AI'&&lines[1]!==lines[0]);}
           {const since=currentChat().sequence||0;await command('What did you hear?').catch(()=>{});const said=currentChat().messages.filter(m=>m.role==='assistant'&&m.sequence>since).map(m=>m.text).join(' ');
             assert('“What did you hear?” lists voice requests or says none, and says audio is never saved (N7) · '+said.slice(0,70),/Audio is never saved|never saves recordings/.test(said));}
           {const tries=[];for(let i=0;i<2;i++){const since=currentChat().sequence||0;await command('Open Zyxqwa Studio').catch(()=>{});tries.push(currentChat().messages.filter(m=>m.role==='assistant'&&m.sequence>since));}
