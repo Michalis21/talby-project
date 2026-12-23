@@ -1068,11 +1068,16 @@ function bindEngine(){
   for(const radio of box.querySelectorAll('input[name="local-engine"]'))radio.onchange=()=>send({engine:radio.value,model:radio.value==='ollama'?$('ollama-model')?.value:undefined});
   const model=$('ollama-model');if(model)model.onchange=()=>{if(box.querySelector('input[value="ollama"]').checked)send({engine:'ollama',model:model.value});};
 }
-function openIntelligence(){
+// One Intelligence dialog, whether it is opened from the line under the box or the sidebar.
+function intelligenceBody(own,errorId){
   const a=state.account||{},models=Array.isArray(a.models)?a.models:[];
   const list=models.length?`<ul class="model-list">${models.map(m=>`<li><span>${escapeHTML(m.label)}</span><small>${m.tier==='advanced'?'Advanced':'Everyday'}${m.privacy==='provider-may-train'?' · free tier, never gets private requests':''}</small></li>`).join('')}</ul>`:'';
   const now=intelligenceLine(state);
-  openModal('Intelligence',`<p class="intelligence-now" data-place="${now.place}"><span class="place-dot" aria-hidden="true"></span><span>${escapeHTML(now.text)}</span></p>${routeModePanel(a)}<p id="intelligence-error" class="inline-error" role="alert"></p>${freePanel()}<details class="intelligence-more" id="intelligence-numbers"><summary>Speed and usage</summary>${speedPanel()}<section class="usage-panel intelligence-usage-panel" aria-labelledby="usage-title"><h3 id="usage-title">Usage</h3><div id="intelligence-usage" aria-live="polite"><p class="usage-empty state-line" aria-busy="true">Loading usage…</p></div></section></details><details class="intelligence-more" id="intelligence-engine"><summary>The AI on this PC</summary>${enginePanel()}</details>${list?`<details class="intelligence-more"><summary>Cloud models Talby can use</summary>${list}</details>`:''}`);
+  return `<p class="intelligence-now" data-place="${now.place}"><span class="place-dot" aria-hidden="true"></span><span>${escapeHTML(now.text)}</span></p>${routeModePanel(a)}${own}<p id="${errorId}" class="inline-error" role="alert"></p>${freePanel()}<details class="intelligence-more" id="intelligence-numbers"><summary>Speed and usage</summary>${speedPanel()}<section class="usage-panel intelligence-usage-panel" aria-labelledby="usage-title"><h3 id="usage-title">Usage</h3><div id="intelligence-usage" aria-live="polite"><p class="usage-empty state-line" aria-busy="true">Loading usage…</p></div></section></details><details class="intelligence-more" id="intelligence-engine"><summary>The AI on this PC</summary>${enginePanel()}</details>${list?`<details class="intelligence-more"><summary>Cloud models Talby can use</summary>${list}</details>`:''}`;
+}
+function openIntelligence(){
+  if(!state.account?.configured)return account();
+  openModal('Intelligence',intelligenceBody('','intelligence-error'));
   bindRouteMode($('intelligence-error'));bindFree();bindEngine();renderUsage();renderSpeed();
 }
 // The Premium offer to show: yearly first when Stripe offers it (the lower
@@ -1113,7 +1118,8 @@ function account(){
   const error='<p id="account-error" class="inline-error" role="alert"></p>';
   const routePanel=routeModePanel(a);
   if(!a.configured){
-    openModal('Talby Local',`<p class="dialog-copy">Use voice, timers and quick actions on this computer without creating an account.</p>${routePanel}${localPanel}${selling?'<p class="dialog-copy">Premium cloud AI isn’t available yet.</p>':''}${error}`);
+    openModal('Intelligence',intelligenceBody(localPanel,'account-error'));
+    bindFree();bindEngine();renderUsage();renderSpeed();
   }else{
     const summary=a.signedIn?`<div class="account-summary"><span>${escapeHTML(a.email||'Your Talby account')}</span><b>${escapeHTML(u?.name||'Talby Free')}</b></div>`:'';
     const freeCloud=free?.cloudAvailable?`<li>Up to ${count(free.dailyRequests)} sponsored cloud requests per day, while shared capacity lasts</li>`:'';

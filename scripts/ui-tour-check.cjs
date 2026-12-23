@@ -27,7 +27,7 @@ const shots=process.env.TALBY_SHOTS;if(shots)fs.mkdirSync(shots,{recursive:true}
 const SCREENS=[
   ['search','Search Talby'],['explore','Commands'],['apps','Quick actions'],['history','Your conversations'],
   ['memory-button','What I know'],['extensions-button','Extensions'],['settings-button','Settings'],['brand','About Talby'],
-  ['provider-button',/^Talby/],['intelligence-chip','Intelligence'],['calendar-tool','Calendar'],['timer-tool',/Timer/]];
+  ['provider-button','Intelligence'],['intelligence-chip','Intelligence'],['calendar-tool','Calendar'],['timer-tool',/Timer/]];
 // Copy that must never reach a release screen.
 const PLACEHOLDER=/\blorem\b|\bipsum\b|\bTODO\b|\bTBD\b|\bFIXME\b|\bXXX\b|coming soon|\bundefined\b|\bNaN\b|\[object [A-Z]|\{\{|\}\}|\$\{/;
 const STUCK=/Loading[^.]*…|Checking[^.]*…/;
