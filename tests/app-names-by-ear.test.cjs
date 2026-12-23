@@ -42,3 +42,11 @@ test('a misheard reminder is still understood in the small hours',t=>{
   t.mock.timers.enable({apis:['Date'],now:new Date(2026,11,23,3,0).getTime()});
   assert.match(fixMisheard('Mind me to call the dentist tomorrow at nine.',{installed:[]}),/^Remind me to call the dentist tomorrow at nine/i);
 });
+
+test('“that’s not what I said” shows what was heard and how to fix it',()=>{
+  const {interpretRequest}=require('../src/core/request-routing.cjs'),{wrongMessage}=require('../src/core/voice-heard.cjs');
+  for(const said of ['That is not what I said.',"That's not what I meant",'You heard me wrong','You misheard me','I didn’t say that'])assert.equal(interpretRequest(said,{messages:[]}).topic,'voice-wrong',said);
+  const chats=[{id:'c',messages:[{role:'user',source:'voice',text:'Open the blinds',time:1},{role:'user',source:'voice',text:'You heard me wrong',time:2}]}];
+  assert.match(wrongMessage(chats,'You heard me wrong'),/I heard: “Open the blinds”\./);
+  assert.match(wrongMessage([],'You heard me wrong'),/Say it once more\.$/);
+});
