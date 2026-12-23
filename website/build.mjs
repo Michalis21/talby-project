@@ -173,7 +173,7 @@ ${meta.noindex || !INDEXABLE ? '<meta name="robots" content="noindex, follow">' 
 <meta property="og:image" content="${SITE_URL}/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Talby's dark voice pill over a warm sand background, with the words: Your PC, at the sound of your voice.">
+<meta property="og:image:alt" content="Talby's dark voice pill over a warm sand background, with the words: Just say the word.">
 <meta property="og:locale" content="en_GB">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="/assets/fonts/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
