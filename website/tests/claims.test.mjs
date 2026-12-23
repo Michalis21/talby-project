@@ -60,3 +60,9 @@ test('the real router understands every example the way the page describes', () 
 test('the multi-step examples on the page exist there', () => {
   for (const phrase of ['Open Notepad and set a timer for ten minutes', 'Open Spotify and set a timer for an hour']) assert.ok(page.includes(phrase), phrase);
 });
+
+test('every request shown as working offline is handled by the app without AI', () => {
+  const offline = [...page.matchAll(/data-net="no"><b>“([^”]+)”/g)].map((m) => decode(m[1]));
+  assert.equal(offline.length, 8);
+  for (const phrase of offline) assert.ok(!['ai', 'research', 'weather'].includes(interpretRequest(phrase).type), `${phrase} -> ${JSON.stringify(interpretRequest(phrase))}`);
+});
