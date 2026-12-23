@@ -162,9 +162,9 @@ class DesktopBridge extends EventEmitter {
     if(matches.length!==1||matches[0].name!==item.name||matches[0].kind!==item.kind){lost({reason:'lost'});return null;}
     return matches[0].bounds;
   }
-  async listFront({talbyPid,signal}={}){
-    const data=await this.#call({action:'list-front',...(talbyPid?{talbyPid}:{})},{signal});const window=cleanWindow(data?.window);
-    const items=(Array.isArray(data?.items)?data.items:[]).slice(0,99).filter(i=>text(i?.ref,200)&&/^-?\d{1,10}(?:\.-?\d{1,10}){0,15}$/.test(i.ref)).map(i=>{try{return {ref:i.ref,name:typeof i.name==='string'?i.name.slice(0,80):'',kind:text(i.kind,40)?i.kind:'Control',bounds:bounds(i.bounds)};}catch{return null;}}).filter(Boolean);
+  async listFront({talbyPid,popups,signal}={}){
+    const data=await this.#call({action:'list-front',...(talbyPid?{talbyPid}:{}),...(popups?{popups:true}:{})},{signal});const window=cleanWindow(data?.window);
+    const items=(Array.isArray(data?.items)?data.items:[]).slice(0,99).filter(i=>text(i?.ref,200)&&/^-?\d{1,10}(?:\.-?\d{1,10}){0,15}$/.test(i.ref)).map(i=>{try{return {ref:i.ref,name:typeof i.name==='string'?i.name.slice(0,80):'',kind:text(i.kind,40)?i.kind:'Control',bounds:bounds(i.bounds),...(i.popup===true?{popup:true}:{})};}catch{return null;}}).filter(Boolean);
     // The window's own Minimize, Maximize and Close come last: the low numbers are the ones easiest to say, and they belong to the contents.
     const frame=i=>/^(?:system|minimi[sz]e|maximi[sz]e|restore(?: down)?|close)$/i.test(i.name)&&/^(?:Button|MenuItem)$/.test(i.kind)&&i.bounds.y<window.bounds.y+60;
     return {window,items:[...items.filter(i=>!frame(i)),...items.filter(frame)]};

@@ -7,11 +7,13 @@ const {fold}=require('./screen-memory.cjs');
 const {riskyName}=require('./risky-click.cjs');
 // A click on words read from the picture has the kind “Words” and is found again the same way, on this PC.
 const {validateKeyStep}=require('./key-press.cjs');
-const MAX=40,MAX_STEPS=12;
+// Everyone keeps up to 200: it all stays on this PC and costs nothing (CAT-A514).
+const MAX=200,MAX_STEPS=12;
 const keyOf=(goal,app)=>`${fold(goal)}|${fold(app)}`;
 function cleanMove(m){
   if(!m||typeof m!=='object')return null;const str=(v,n)=>typeof v==='string'&&v.trim()&&v.length<=n&&!/[\x00-\x1f\x7f]/.test(v);
-  if(m.do==='click')return str(m.name,80)&&str(m.kind,40)&&!riskyName(m.name)?{do:'click',name:m.name,kind:m.kind}:null;
+  if(m.do==='click'||m.do==='double'||m.do==='right')return str(m.name,80)&&str(m.kind,40)&&!riskyName(m.name)?{do:m.do,name:m.name,kind:m.kind}:null;
+  if(m.do==='wait')return {do:'wait'};
   if(m.do==='type')return str(m.text,500)?{do:'type',text:m.text}:null;
   if(m.do==='key'){try{validateKeyStep({type:'keys',combo:m.combo,repeat:1});return {do:'key',combo:m.combo};}catch{return null;}}
   if(m.do==='scroll')return ['up','down'].includes(m.direction)?{do:'scroll',direction:m.direction}:null;
@@ -58,7 +60,8 @@ function cleanMoves(value){
     if(!e||typeof e.key!=='string'||e.key.length>700||typeof e.expect!=='string'||!e.expect||e.expect.length>80||!Array.isArray(e.moves)||!e.moves.length||e.moves.length>MAX_STEPS)continue;
     const moves=e.moves.map(cleanMove);if(moves.some(m=>!m))continue;
     const slot=e.slot&&typeof e.slot.before==='string'&&typeof e.slot.after==='string'&&typeof e.slot.app==='string'&&slotOf(e.key.slice(0,e.key.lastIndexOf('|')),moves,e.expect);
-    out.push({key:e.key,expect:e.expect,moves,at:Number.isFinite(e.at)?e.at:0,...(slot?{slot:{...slot,app:e.slot.app}}:{})});
+    const alias=typeof e.alias==='string'&&/^[^\x00-\x1f\x7f]{2,40}$/.test(e.alias)?e.alias:null;
+    out.push({key:e.key,expect:e.expect,moves,at:Number.isFinite(e.at)?e.at:0,...(alias?{alias}:{}),...(Number.isFinite(e.used)?{used:e.used}:{}),...(Number.isSafeInteger(e.runs)&&e.runs>0?{runs:e.runs}:{}),...(slot?{slot:{...slot,app:e.slot.app}}:{})});
   }
   return out.slice(-MAX);
 }
@@ -66,12 +69,15 @@ function recall(list,goal,app){const found=find(cleanMoves(list),goal,app);if(!f
 // Returns the new list, or the old one when this run must not be kept.
 function learn(list,{goal,result,now=Date.now()}){
   const old=cleanMoves(list),run=result?.run;
+  // Done again from memory: “that task” now means this one.
+  if(result?.state==='done'&&result.learned&&run){const found=find(old,goal,run.app),entry=found?.entry||found;return entry?old.map(e=>e===entry?{...e,used:now,runs:(e.runs||0)+1}:e):old;}
   if(result?.state!=='done'||result.learned||!run||run.show||run.risky||run.game||run.bad||!run.moves.length||run.moves.length>MAX_STEPS)return old;
   const said=` ${fold(goal)} `;
   if(run.moves.some(m=>m.do==='type'&&!said.includes(` ${fold(m.text)} `)))return old;
   const moves=run.moves.map(cleanMove);if(moves.some(m=>!m))return old;
   const key=keyOf(goal,run.app),slot=slotOf(goal,moves,result.expect);
-  return [...old.filter(e=>e.key!==key),{key,expect:result.expect,moves,at:now,...(slot?{slot:{...slot,app:fold(run.app)}}:{})}].slice(-MAX);
+  const alias=old.find(e=>e.key===key)?.alias;
+  return [...old.filter(e=>e.key!==key),{key,expect:result.expect,moves,at:now,...(alias?{alias}:{}),...(slot?{slot:{...slot,app:fold(run.app)}}:{})}].slice(-MAX);
 }
 // What would be repeated for this request is what gets dropped, whether it was learned from these words or others.
 const forget=(list,goal,app)=>{const all=cleanMoves(list),found=find(all,goal,app),gone=found?.entry||found;return all.filter(e=>e!==gone);};
@@ -79,9 +85,23 @@ const forget=(list,goal,app)=>{const all=cleanMoves(list),found=find(all,goal,ap
 function tell(list){
   const all=cleanMoves(list).sort((a,b)=>b.at-a.at);
   if(!all.length)return 'I haven’t learned any tasks yet. When something on your screen works once, I can usually do it again by myself.';
-  const lines=all.slice(0,12).map(e=>{const app=e.key.slice(e.key.lastIndexOf('|')+1),said=e.slot?`${e.slot.before} … ${e.slot.after}`.trim():e.key.slice(0,e.key.lastIndexOf('|'));return `• “${said}”${app?` in ${app}`:''}`;});
-  return `I can do ${all.length===1?'this':'these'} by myself, with no AI:\n${lines.join('\n')}${all.length>12?`\n…and ${all.length-12} more.`:''}\nSay “forget the last task you learned” or “forget learned moves” to remove them.`;
+  const lines=all.slice(0,12).map(e=>{const app=e.key.slice(e.key.lastIndexOf('|')+1),said=e.slot?`${e.slot.before} … ${e.slot.after}`.trim():e.key.slice(0,e.key.lastIndexOf('|'));return `• ${e.alias?`**${e.alias}**: `:''}“${said}”${app?` in ${app}`:''}${e.runs?`, done ${e.runs===1?'once':`${e.runs} times`} since`:''}`;});
+  return `I’ve learned ${all.length===1?'1 thing':`${all.length} things`}, and can do ${all.length===1?'it':'them'} by myself, with no AI:\n${lines.join('\n')}${all.length>12?`\n…and ${all.length-12} more.`:''}\nSay “forget the last task you learned” or “forget learned moves” to remove them.`;
+}
+// Your own words for a learned task (CAT-A513): “call that task morning setup”, then just “morning setup”.
+function name(list,alias,now=Date.now()){
+  const all=cleanMoves(list),when=e=>Math.max(e.at,e.used||0),last=all.reduce((a,e)=>!a||when(e)>=when(a)?e:a,null);if(!last)return null;
+  // A name belongs to one task only.
+  const next=all.map(e=>e===last?{...e,alias}:e.alias&&fold(e.alias)===fold(alias)?(({alias:_,...rest})=>rest)(e):e);
+  return {list:next,goal:last.key.slice(0,last.key.lastIndexOf('|')),app:last.key.slice(last.key.lastIndexOf('|')+1)};
+}
+// The task these words name, or null: the name itself, or “do/run/start (my) <name>”.
+function named(list,text){
+  if(typeof text!=='string'||text.length>80)return null;
+  const said=fold(text).replace(/^(?:hey |ok |okay )?(?:talby|tolby) /,'').replace(/ please$/,''),bare=said.replace(/^(?:do|run|start) (?:my |the )?/,'').replace(/^my /,'');
+  const e=cleanMoves(list).find(x=>x.alias&&[said,bare].includes(fold(x.alias).replace(/^my /,'')));
+  return e?{alias:e.alias,goal:e.key.slice(0,e.key.lastIndexOf('|')),app:e.key.slice(e.key.lastIndexOf('|')+1)}:null;
 }
 const newest=list=>cleanMoves(list).sort((a,b)=>b.at-a.at)[0]||null;
 const forgetLast=list=>{const all=cleanMoves(list),gone=all.reduce((a,e)=>!a||e.at>=a.at?e:a,null);return all.filter(e=>e!==gone);};
-module.exports={tell,newest,forgetLast,recall,learn,forget,cleanMoves,keyOf,MAX,MAX_STEPS};
+module.exports={name,named,tell,newest,forgetLast,recall,learn,forget,cleanMoves,keyOf,MAX,MAX_STEPS};

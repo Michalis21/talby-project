@@ -71,6 +71,19 @@ _COMPLETE = [re.compile(p) for p in (
 )]
 
 
+# Finished commands that end on a small word ("turn the Wi-Fi on", "zoom in", "undo that") and the
+# everyday ones said dozens of times a day. Checked before the words that promise more.
+_SWITCH = r"(?:wi-?fi|bluetooth|dark mode|night light|lights|sound|volume|music)"
+_WHOLE = [re.compile(p) for p in (
+    r"^(?:please )?(?:turn|switch) (?:the |my )?" + _SWITCH + r" (?:on|off)$",
+    r"^(?:please )?(?:turn|switch) (?:on|off) (?:the |my )?(?:wi-?fi|bluetooth|dark mode|night light)$",
+    r"^(?:please )?(?:zoom (?:in|out)|(?:undo|copy|delete|scratch) that|paste|press enter)$",
+    r"^(?:please )?(?:scroll (?:up|down|to the (?:top|bottom))|go (?:back|forward|to the (?:top|bottom))|close this tab|new tab|refresh(?: the page)?)$",
+    r"^(?:please )?(?:show my downloads|read my notes|show numbers|click \d{1,2}|pause the video|make it (?:a bit )?(?:louder|quieter))$",
+    r"^(?:is the (?:wi-?fi|bluetooth) on|is (?:wi-?fi|bluetooth) on|what's on my clipboard)$",
+)]
+
+
 # A duration that still lacks its unit ("set a timer for twenty", "in 5"): the speaker is mid-number.
 _NUMBER_NO_UNIT = re.compile(r"\b(?:for|in) (?:\d+(?:[.,]\d+)?|a|one|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty|forty|forty-five|sixty|half|"
                              r"\d+ (?:and|point) (?:a half|\d+))$")
@@ -94,6 +107,8 @@ def classify(text):
     words = normalize(raw)
     if not words:
         return "open"
+    if any(p.match(words) for p in _WHOLE):
+        return "complete"
     if _FILLER_END.search(words) or _NEEDS_OBJECT.match(words) or _NUMBER_NO_UNIT.search(words):
         return "continues"
     if len(words) <= 60 and any(p.match(words) for p in _COMPLETE):

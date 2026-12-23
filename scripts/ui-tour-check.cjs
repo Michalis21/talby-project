@@ -277,7 +277,7 @@ async function check(name,fn){if(only&&!name.includes(only))return;const started
   await check('Premium plan card: yearly first with the full yearly price, monthly one arrow key away, accessible',async()=>{
     const p=await open(SITUATIONS.data);
     await p.evaluate(()=>{const t=Date.now(),offer=(amount,interval)=>({interval,amount,currency:'eur',tax:'Tax included.',prices:{eur:{amount,tax:'Tax included.'}}});
-      state.account={configured:true,signedIn:true,email:'you@example.com',usage:{plan:'free',name:'Talby Free',remaining:10,limit:10,dailyRemaining:10,dailyResetAt:t+3600000,resetAt:t+86400000},
+      state.account={premiumOffered:true,configured:true,signedIn:true,email:'you@example.com',usage:{plan:'free',name:'Talby Free',remaining:10,limit:10,dailyRemaining:10,dailyResetAt:t+3600000,resetAt:t+86400000},
         plans:{free:{cloudAvailable:false},premium:{cloudAvailable:true,periodRequests:1000,dailyRequests:100}},
         catalog:{available:true,amount:999,currency:'eur',interval:'month',tax:'Tax included.',test:false,offers:{month:offer(999,'month'),year:offer(8999,'year')},yearlySavingPercent:25}};account();});
     await p.waitForFunction(()=>document.getElementById('modal').open);await p.waitForTimeout(600); // let the dialog finish fading in before contrast is measured
@@ -293,6 +293,18 @@ async function check(name,fn){if(only&&!name.includes(only))return;const started
     assert.equal(await p.evaluate(()=>document.activeElement?.dataset?.interval),'month','focus follows the choice');
     assert.deepEqual(await axe(p,'#modal'),[]);
     if(shots)await p.screenshot({path:path.join(shots,'premium-monthly.png')});
+    assert.deepEqual(p.errors,[]);await p.context().close();
+  });
+
+  await check('Free-only launch: no price, plan card or upgrade button',async()=>{
+    const p=await open(SITUATIONS.data);
+    await p.evaluate(()=>{const t=Date.now();state.account={premiumOffered:false,configured:true,signedIn:true,email:'you@example.com',usage:{plan:'free',name:'Talby Free',remaining:10,limit:10,dailyRemaining:10,dailyResetAt:t+3600000,resetAt:t+86400000},
+      plans:{free:{cloudAvailable:true,dailyRequests:10},premium:{cloudAvailable:true,periodRequests:1000,dailyRequests:100}},catalog:{available:true,amount:999,currency:'eur',interval:'month',test:false}};account();});
+    await p.waitForFunction(()=>document.getElementById('modal').open);await p.waitForTimeout(600);
+    assert.equal(await p.$$eval('#modal .plan-card, #upgrade-plan',found=>found.length),0);
+    assert.doesNotMatch(await p.textContent('#modal'),/premium|€|upgrade/i);
+    assert.deepEqual(await axe(p,'#modal'),[]);
+    if(shots)await p.screenshot({path:path.join(shots,'free-only-account.png')});
     assert.deepEqual(p.errors,[]);await p.context().close();
   });
 

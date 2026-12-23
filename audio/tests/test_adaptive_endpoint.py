@@ -107,3 +107,11 @@ def test_the_app_can_end_the_wait_only_for_fresh_words_that_promise_nothing_more
     # What the app understood counts for more than the short list here.
     assert pause_for(1.4, "mute the sound", 2.0, 2.0, enough=QUICK) == QUICK and pause_for(1.4, "mute the sound", 2.0, 2.0) == FAST
     assert pause_for(3, "do the thing", 2.0, 2.0, adaptive=False, enough=.6) == 3
+
+
+def test_finished_commands_ending_on_a_small_word_do_not_wait_for_more():
+    from endpointing import classify
+    for said in ("Turn the Wi-Fi on.", "Turn Bluetooth on", "Turn on dark mode", "Zoom in", "Undo that", "Scroll down", "Go back", "Close this tab"):
+        assert classify(said) == "complete", said
+    for said in ("turn the wifi", "turn on", "turn on the", "zoom in on", "scroll down and", "undo that and", "scroll down,", "go back to", "is the wifi"):
+        assert classify(said) != "complete", said
