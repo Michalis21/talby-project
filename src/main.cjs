@@ -4482,12 +4482,14 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
         assert('“Start with Windows” writes Windows’ own start-up list, “Don’t start with Windows” clears it, and “When I’m away for 10 minutes, …” acts once per absence (CAT-A400) · '+[on,asked,off,promised].map(t=>t.slice(0,60)).join(' / '),/^From now on I start with Windows/.test(on)&&/--at-login/.test(entry)&&/^Yes\. I start with Windows/.test(asked)&&/^I won’t start/.test(off)&&!after&&/^Every time you’ve been away for 10 minutes, I’ll turn on dark mode/.test(promised)&&hit===10);}
       // Rules with a clock (CAT-A411), "do that every morning" (CAT-A412) and the real radio script (CAT-A414).
       {const last=()=>currentChat().messages.at(-1).text;let promised='',list='',taught='',ran=0,twice=0,first=0,said='',radio=null;
-        try{await command('Turn off dark mode');await command('Turn on dark mode every weekday at 9');promised=last();
+        // A rule that ran by itself may still be finishing: a command then is refused as busy.
+        const free=async()=>{for(let i=0;i<80&&(commandPending||runtime.controller);i++)await new Promise(r=>setTimeout(r,250));};
+        try{await free();await command('Turn off dark mode');await command('Turn on dark mode every weekday at 9');promised=last();
           // The next weekday at a minute past nine, without waiting for it.
           const day=new Date();do day.setDate(day.getDate()+1);while([0,6].includes(day.getDay()));day.setHours(9,1,0,0);const from=currentChat().messages.at(-1).id;
           ran=clockRules(day,true).length;twice=clockRules(day,true).length;
           for(let i=0;i<60&&!said;i++){await new Promise(r=>setTimeout(r,250));const all=currentChat().messages,at=all.findIndex(m=>m.id===from);said=all.slice(at+1).find(m=>m.role==='assistant'&&/dark mode/i.test(m.text))?.text||'';}
-          await command('Turn off dark mode');await command('Do that every morning');taught=last();await command('Show my rules');list=last();
+          await free();await command('Turn off dark mode');await command('Do that every morning');taught=last();await command('Show my rules');list=last();
           day.setDate(day.getDate()+7);day.setHours(7,30,0,0);first=clockRules(day,false).length*10+clockRules(day,true).length;
           for(let i=0;i<40&&(ruleWatch.waiting.length||commandPending);i++)await new Promise(r=>setTimeout(r,250));
           radio=await require('./core/radios.cjs').restartRadio('wifi');
