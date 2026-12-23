@@ -278,6 +278,8 @@ function updateMessageRow(row,message){
   if(row.route&&row.provenance!==provenance){
     row.provenance=provenance;setText(row.route,provenance);row.route.hidden=!provenance;
     row.route.toggleAttribute('data-low-accuracy',message.lowAccuracy===true&&message.route==='local');
+    // The Talby mark (CAT-A463): solid stayed on this PC, ring went online.
+    if(message.route==='pc'||message.route==='local')row.route.dataset.place='local';else if(message.route==='cloud'||message.route==='web')row.route.dataset.place='cloud';else delete row.route.dataset.place;
     row.route.toggleAttribute('data-instant',Number.isFinite(message.doneMs)&&message.doneMs<=500);row.route.title=message.doneMs?'Measured on this PC, from your request reaching Talby to the checked result.':'';
     changed=true;
   }
