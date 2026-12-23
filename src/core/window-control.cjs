@@ -23,10 +23,14 @@ const LABELS=Object.freeze({code:'VS Code',devenv:'Visual Studio','ms-teams':'Te
 const titleCase=v=>String(v).replace(/(^|\s)\p{L}/gu,c=>c.toLocaleUpperCase());
 function processesFor(name){
   const n=fold(name).replace(/^(?:the|my|το|τον|την|τη)\s+/,'').replace(/\s+(?:app|application|window|εφαρμογη|παραθυρο)$/,'');
-  for(const [key,app] of Object.entries(apps))if(app.aliases.includes(n)||fold(app.name)===n||key===n)return {label:app.name,processes:[...app.processes]};
+  for(const [key,app] of Object.entries(apps))if(app.aliases.includes(n)||fold(app.name)===n||key===n)return {label:app.name,processes:[...app.processes],titles:[app.name,...app.aliases].map(fold)};
   if(Object.hasOwn(KNOWN,n))return {label:LABELS[KNOWN[n][0]]||titleCase(n),processes:[...KNOWN[n]]};
   return {label:name,processes:[n.replace(/\s+/g,'')],guess:true};
 }
+
+// A minimized Store app such as Calculator loses its own process name and is left with Windows' frame.
+// Its title is then the app's name, in whatever language Windows speaks, and only that exact title counts.
+const isApp=(w,want)=>want.processes.includes(fold(w.app))||fold(w.app)==='applicationframehost'&&!!want.titles?.includes(fold(w.title));
 
 // Friendly name for a process: "chrome" -> "Google Chrome" when the catalogue knows it.
 function labelFor(processName){
@@ -130,7 +134,7 @@ async function runWindowAction(action,{host,remembered,signal,talbyPid=process.p
   }
   if(a.op==='check'){
     const want=processesFor(a.app);const {windows=[]}=await host.call({action:'apps'},{signal});
-    const n=windows.filter(w=>w.pid!==talbyPid&&want.processes.includes(fold(w.app))).length;
+    const n=windows.filter(w=>w.pid!==talbyPid&&isApp(w,want)).length;
     return {message:n?`Yes, ${want.label} is open${n>1?` (${n} windows)`:''}.`:`No, ${want.label} isn’t open. Say “Open ${want.label}” to start it.`,kind:'window',evidence:{state:'verified',method:'win32-window-state'}};
   }
   if(a.op==='only')return require('./only-this.cjs').runOnly(a,{host,remembered,signal,talbyPid,tools:{processesFor,labelFor,tucked}});
@@ -148,7 +152,7 @@ async function runWindowAction(action,{host,remembered,signal,talbyPid=process.p
   }else{
     const want=processesFor(a.app);label=want.label;
     const {windows=[]}=await host.call({action:'apps'},{signal});
-    const matches=windows.filter(w=>w.pid!==talbyPid&&want.processes.includes(fold(w.app)));
+    const matches=windows.filter(w=>w.pid!==talbyPid&&isApp(w,want));
     // A name that isn't a known app may still match a window title ("the budget spreadsheet").
     // Closing only ever targets a recognised app, never a title guess.
     const byTitle=!matches.length&&a.op!=='close'?windows.filter(w=>w.pid!==talbyPid&&fold(w.title).includes(fold(a.app))):[];
