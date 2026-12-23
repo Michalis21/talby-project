@@ -253,6 +253,7 @@ function random(s,greek,pick){
   if(/^(?:flip|toss) a coin$|^(?:στριψε|ριξε) (?:ενα )?(?:κερμα|νομισμα)$|^κορωνα (?:η|ή) γραμματα$/.test(s))return answer(pick(2)?(greek?'Γράμματα.':'Tails.'):(greek?'Κορώνα.':'Heads.'));
   if(/^(?:yes or no|say yes or no|just say yes or no|answer yes or no)$/.test(s))return answer(pick(2)?'Yes.':'No.');
   if((m=s.match(/^roll (?:a|one|two|three|\d) (?:die|dice|d6)$|^roll (?:the )?dice$|^ριξε (?:ενα |δυο )?ζαρια?$/))){const n=/two|δυο|2/.test(s)?2:/three|3/.test(s)?3:1;const r=Array.from({length:n},()=>pick(6)+1);return answer(r.join(', ')+(n>1?` (${greek?'σύνολο':'total'} ${r.reduce((a,b)=>a+b,0)})`:'')+'.');}
+  if(/^(?:(?:pick|give me|choose|generate|tell me)(?: me)? )?a random number$/.test(s))return answer((1+pick(100))+'. (Between 1 and 100; say “random number between 5 and 50” for your own range.)');
   if((m=s.match(/^(?:(?:pick|give me|choose|generate|think of|tell me)(?: me)? a (?:random )?number|(?:a )?random number) (?:between|from) (-?\d+) (?:and|to) (-?\d+)$|^(?:διαλεξε|δωσε μου) (?:εναν )?τυχαιο αριθμο (?:απο|μεταξυ) (-?\d+) (?:μεχρι|εως|και) (-?\d+)$/))){
     const a=+(m[1]??m[3]),b=+(m[2]??m[4]);const lo=Math.min(a,b),hi=Math.max(a,b);if(hi-lo>1e12)return null;return answer(String(lo+pick(hi-lo+1))+'.');
   }
@@ -275,7 +276,8 @@ function everyday(s){
     return answer(words.map(w=>w.replace(/'/g,'').toUpperCase().split('').join('-')).join('  ·  ')+` (${(String(ORIGINAL).match(rx(m[1].trim().replace(/[^a-z' -]/g,''),'i'))||[m[1].trim()])[0]}).`);
   }
   if((m=s.match(rx(`^(?:what(?:'s| is| would be| should i) |calculate |work out |how much (?:is|should i) )?(?:(?:the|a|my) )?(?:${N} ?% )?tip(?: should i (?:leave|give))? (?:on|for) (?:a |an |my )?${CUR}${N}${MONEY_WORDS}(?: bill| meal| check| tab)?(?: (?:at|with) ${N} ?%)?$`)))||
-     (m=s.match(rx(`^(?:what(?:'s| is) (?:a )?|calculate (?:a )?)?${N} ?% tip (?:on|for) (?:a |an |my )?${CUR}${N}${MONEY_WORDS}(?: bill| meal| check| tab)?()$`)))){
+     (m=s.match(rx(`^(?:what(?:'s| is) (?:a )?|calculate (?:a )?)?${N} ?% tip (?:on|for) (?:a |an |my )?${CUR}${N}${MONEY_WORDS}(?: bill| meal| check| tab)?()$`)))||
+     (m=s.match(rx(`^tip ${N} ?(?:%|percent) on ${CUR}${N}${MONEY_WORDS}()$`)))){
     const pct=m[1]??m[3],bill=num(m[2]);if(!(bill>0)||bill>1e7)return null;
     if(pct!=null){const p=num(pct);if(!(p>=0&&p<=100))return null;const t=bill*p/100;return answer(`${/^(?:8|11(?!\d)|18(?!\d))/.test(fmt(p,false))?'An':'A'} ${fmt(p,false)}% tip on ${money(bill)} is ${money(t)}, so ${money(bill+t)} in total.`);}
     return answer(`Tip on ${money(bill)}: 15% is ${money(bill*.15)} (${money(bill*1.15)} total), 18% is ${money(bill*.18)} (${money(bill*1.18)}), 20% is ${money(bill*.2)} (${money(bill*1.2)}).`);

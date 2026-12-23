@@ -25,15 +25,16 @@ function privacyGlass(s={}){
 
 // The last 7 days: how many answers, how many went to a cloud AI, and that audio never left.
 function keptLocal(chats=[],now=Date.now()){
-  let answered=0,cloud=0,voice=0;
+  let answered=0,cloud=0,web=0,voice=0;
   for(const chat of Array.isArray(chats)?chats:[])for(const m of Array.isArray(chat?.messages)?chat.messages:[]){
     if(!Number.isFinite(m?.time)||now-m.time>7*DAY)continue;
     if(m.role==='user'&&m.source==='voice')voice++;
-    if(m.role==='assistant'&&m.kind!=='error'){answered++;if(m.route==='cloud'||m.kind==='ai')cloud++;}
+    if(m.role==='assistant'&&m.kind!=='error'){answered++;if(m.route==='cloud'||!m.route&&m.kind==='ai')cloud++;else if(m.route==='web')web++;}
   }
   if(!answered)return 'Nothing to report yet this week: no requests have been answered.';
-  const local=answered-cloud;
+  const local=answered-cloud-web;
   return `In the last 7 days: ${plural(answered,'request')} answered, ${local} of them on this PC (${Math.round(local/answered*100)}%).`+
+    (web?` ${plural(web,'request')} looked something up online, such as weather or news.`:'')+
     (cloud?` ${plural(cloud,'question')} went to a cloud AI because you allowed it; only the question text was sent.`:' Nothing was sent to a cloud AI.')+
     (voice?` You spoke ${plural(voice,'time')}; all audio was turned into text on this PC and never uploaded.`:'');
 }

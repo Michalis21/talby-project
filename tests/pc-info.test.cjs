@@ -65,9 +65,18 @@ test('“Why is my PC slow?” names the apps holding memory from Windows’ own
   const top=topMemory(csv);assert.deepEqual(top.map(t=>t.name),['Chrome','Teams','Notepad']);
   const sleep=async()=>{};let asked;
   const h=(await runPcInfo('health',{os:fakeOs({freemem:()=>1073741824}),sleep,run:async(file,args)=>{asked=[file,...args].join(' ');return csv;}})).message;
-  assert.equal(asked,'tasklist.exe /fo csv /nh');assert.match(h,/Using the most memory: Chrome 3\.1 GB, Teams 684 MB/);assert.match(h,/Chrome holds 3\.1 GB of it\. Say “Close Chrome”/);
+  assert.match(asked,/WorkingSetPrivate|tasklist\.exe \/fo csv \/nh/);assert.match(h,/Using the most memory: Chrome 3\.1 GB, Teams 684 MB/);assert.match(h,/Chrome holds 3\.1 GB of it\. Say “Close Chrome”/);
   const quiet=(await runPcInfo('health',{os:fakeOs(),sleep,run:async()=>{throw new Error('no tasklist');}})).message;assert.doesNotMatch(quiet,/Using the most memory/);
 });
 test('everyday “what is slowing my PC / using my memory” questions get the health check, not the AI',()=>{
   for(const q of ['What is slowing down my computer?','What is using all my memory?','Which app uses the most memory?','What’s eating my RAM?'])assert.deepEqual(parseIntent(q),{type:'system',control:'health'},q);
+});
+test('“Why is my PC slow?” reports the same memory figure Task Manager shows, and falls back to tasklist when Windows won’t give it',async()=>{
+  const {privateMemory}=require('../src/core/pc-info.cjs');
+  const out=['_Total|9000000000','Idle|8192','chrome|1000000000','chrome#1|500000000','talby|200000000','talby#1|100000000','svchost#12|4000000000'].join('\r\n');
+  assert.deepEqual(privateMemory(out),[{name:'Chrome',bytes:1500000000},{name:'Talby',bytes:300000000}]);
+  const sleep=async()=>{},csv='"chrome.exe","100","Console","1","3,000,000 K"';
+  const say=run=>runPcInfo('health',{os:fakeOs(),sleep,run}).then(r=>r.message);
+  assert.match(await say(async file=>/powershell/.test(file)?out:csv),/Using the most memory: Chrome 1\.4 GB, Talby 286 MB/);
+  assert.match(await say(async file=>{if(/powershell/.test(file))throw new Error('blocked');return csv;}),/Using the most memory: Chrome 2\.9 GB/);
 });
