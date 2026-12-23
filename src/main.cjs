@@ -395,7 +395,7 @@ function feedbackReport(value){const os=require('node:os');let username='';try{u
 const {executeAction,failureReason}=require('./core/action-executor.cjs');
 const {interpretRequest,routeMetadata,answerRoute,isHardRequest,localTextModel}=require('./core/request-routing.cjs');const {FreeCloud}=require('./core/free-cloud.cjs');const {LatencyLog}=require('./core/latency.cjs');const {eligibility:freeEligibility,useFreeCloud}=require('./core/free-eligibility.cjs');
 const {ActionDiagnostics}=require('./core/action-diagnostics.cjs');
-const {openUsageRecorder,beginUsage}=require('./core/ai-usage.cjs');
+const {openUsageRecorder,lazyUsageRecorder,beginUsage}=require('./core/ai-usage.cjs');
 const {normalizeMode,normalizeManualRoute,cloudHistory,planRoute}=require('./core/intelligence-modes.cjs');
 let aiLedger=null,lastRouting=null;
 const ROOT=path.resolve(__dirname,'..'),UI=path.join(__dirname,'ui');
@@ -3285,8 +3285,10 @@ app.whenReady().then(async()=>{
       addMessage('assistant',require('./core/windows-apps.cjs').RESOURCES_MISSING,'error');broadcast();
       if(Notification.isSupported())new Notification({title:'Talby needs a restart',body:'Some program files are missing. Quit Talby from the tray icon and start it again.'}).show();};
     setTimeout(checkProgramFiles,5000).unref();setInterval(checkProgramFiles,30000).unref();}
+  mark('bridges');
   if(!currentChat())newChat();
   const speechVault=new MemoryVault({dir:path.join(app.getPath('userData'),'speech-installation'),encrypt:async value=>{if(!await safeStorage.isAsyncEncryptionAvailable())throw new Error('Secure speech installation storage is unavailable.');return safeStorage.encryptStringAsync(value);},decrypt:async bytes=>(await safeStorage.decryptStringAsync(bytes)).result});
+  mark('chat');
   const speechIdentity=require('node:crypto').createHash('sha256').update('talby-local-speech-installation-v1').digest('hex');
   localSpeech=new LocalSpeech({load:()=>speechVault.load(speechIdentity),save:data=>speechVault.save(speechIdentity,data),python:voiceConfig().python,extractor:path.join(app.isPackaged?path.join(process.resourcesPath,'audio'):path.join(ROOT,'audio'),'install_speech.py')});localSpeech.on('update',broadcast);
   // Select the verified speech configuration before creating the first worker.
@@ -3314,11 +3316,14 @@ app.whenReady().then(async()=>{
   },5000).unref?.();
   const prepareSpeech=async()=>{if((!smokeMode||process.env.TALBY_SMOKE_VOICE_SUITE==='1')&&!standardSpeech.ready()){mic.state='starting';mic.message='Downloading the speech model (about '+Math.round(standardSpeech.downloadBytes/1e6)+' MB)…';broadcast();await standardSpeech.ensure();}if(db.settings.enhancedSpeech)await speechPreparation;};
   voice=new VoiceService({getConfig:voiceConfig,prepareConfig:prepareSpeech,preparationTimeoutMs:45*60*1000});voice.on('update',audioEvent);voice.setHints(dictionaryHints());
+  mark('speech');
   const localDir=smokeMode&&process.env.TALBY_SMOKE_AI_DIR?path.resolve(process.env.TALBY_SMOKE_AI_DIR):app.isPackaged?path.join(app.getPath('userData'),'on-device-ai'):path.join(ROOT,'.local-ai');const packagedEngine=path.join(process.resourcesPath,'local-ai-runtime');
-  const usageRecorder=smokeMode?null:openUsageRecorder(path.join(app.getPath('userData'),'ai-usage.sqlite'),{
+  const usageRecorder=smokeMode?null:lazyUsageRecorder(()=>openUsageRecorder(path.join(app.getPath('userData'),'ai-usage.sqlite'),{
     source:'talby_runtime',environment:app.isPackaged?(app.getVersion().includes('-')?'staging':'production'):'development',
     warn:code=>console.warn(JSON.stringify({event:code,location:'desktop'}))
-  });aiLedger=usageRecorder;
+  }));aiLedger=usageRecorder;
+  if(usageRecorder)setTimeout(()=>usageRecorder.warm(),8000).unref?.();
+  mark('usage');
   localAI=new LocalAI({dir:localDir,runtimeDir:app.isPackaged&&fs.existsSync(packagedEngine)?packagedEngine:undefined,manifest:localManifest,python:voiceConfig().python,extractor:path.join(app.isPackaged?path.join(process.resourcesPath,'audio'):path.join(ROOT,'audio'),'install_ai.py'),usageRecorder});localAI.on('update',broadcast);setTimeout(()=>{if(!closing&&!smokeMode)localAI.ensureGpu();},30000).unref?.();
   // First-command speed: run the router once so its first real decision is not the slow one, quietly check app
   // signatures ahead of time, and bring on-device AI up if it was used in the last week and memory is plentiful.
@@ -4062,7 +4067,8 @@ app.whenReady().then(async()=>{
                 const t0=Date.now(),on=await step('Tick match case'),ms=Date.now()-t0,again=await step('Tick match case'),off=await step('Untick match case'),typed=await step('Type budget in the find what box'),none=await step('Tick no such box'),closed=await step('Click cancel');
                 assert('“Tick match case” ends ticked however often it is said, and “untick” clears it (CAT-A326), and “type budget in the find what box” types there (CAT-A329) · '+ms+' ms · '+[on,again,off,typed,none,closed].map(x=>x.slice(0,70)).join(' | ')+' · in front: '+inFront.join(' | '),/^Clicked “Cancel”/.test(closed)&&/^Ticked “/.test(on)&&/already ticked/.test(again)&&/Typed 6 characters/.test(typed)&&/^Unticked “/.test(off)&&/changed nothing/.test(none));}
               // Right click here (CAT-A327): the mouse rests on Notepad's page; the menu that opens there is read back.
-              {const w=await desktopBridge.foregroundWindow({}),x=Math.round(w.bounds.x+w.bounds.width/2),y=Math.round(w.bounds.y+w.bounds.height/2);
+              {// The Find box has just closed: the window in front can be gone for a moment, so read it again until it is there.
+              const w=await (async()=>{for(const end=Date.now()+5000;;){try{return await desktopBridge.foregroundWindow({});}catch(e){if(Date.now()>end)throw e;await new Promise(r=>setTimeout(r,200));}}})(),x=Math.round(w.bounds.x+w.bounds.width/2),y=Math.round(w.bounds.y+w.bounds.height/2);
                 require('node:child_process').execFileSync('powershell.exe',['-NoProfile','-Command',`Add-Type -AssemblyName System.Windows.Forms;[System.Windows.Forms.Cursor]::Position=New-Object System.Drawing.Point(${x},${y})`],{windowsHide:true,timeout:20000});
                 const t0=Date.now(),done=await say('Right click here'),ms=Date.now()-t0;await new Promise(r=>setTimeout(r,400));
                 const menu=require('node:child_process').execFileSync('powershell.exe',['-NoProfile','-Command',`Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes,WindowsBase;$c=New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ClassNameProperty,'#32768');$until=(Get-Date).AddSeconds(3);do{$m=[System.Windows.Automation.AutomationElement]::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Children,$c);if(!$m){Start-Sleep -Milliseconds 100}}while(!$m -and (Get-Date) -lt $until);if($m){$r=$m.Current.BoundingRectangle;$r.Inflate(12,12);if($r.Contains((New-Object System.Windows.Point(${x},${y})))){'menu at the mouse '+$r}else{'menu elsewhere '+$r}}else{'no menu'}`],{windowsHide:true,timeout:20000,encoding:'utf8'}).trim();

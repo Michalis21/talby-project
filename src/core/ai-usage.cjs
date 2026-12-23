@@ -175,6 +175,20 @@ function openUsageRecorder(file,{source,environment,now=Date.now,warn=()=>{}}){
   }
 }
 
+// Opening the usage database took 1.6 s on a cold first start, so it opens at first use, not before the window.
+function lazyUsageRecorder(open){
+  let real,closed=false;
+  const get=()=>closed?null:real===undefined?(real=open()):real;
+  return {
+    record:fields=>get()?.record(fields)??false,
+    summary:options=>get()?.summary(options)??null,
+    clean:()=>get()?.clean()??false,
+    warm:()=>{get();},
+    get failures(){return real?.failures??0;},
+    close(){closed=true;real?.close();}
+  };
+}
+
 function beginUsage(recorder,metadata){
   if(!recorder)return null;
   const requestId=randomUUID(),taskId=uuid(metadata.task_id)??requestId,started=Date.now();
@@ -214,4 +228,4 @@ function beginUsage(recorder,metadata){
   };
 }
 
-module.exports={beginUsage,contextPart,countedUsage,openUsageRecorder,responseUsage,statusFor,textContext,uuid};
+module.exports={beginUsage,contextPart,countedUsage,lazyUsageRecorder,openUsageRecorder,responseUsage,statusFor,textContext,uuid};
