@@ -346,7 +346,7 @@ function parseIntentOnce(raw) {
   {const heard=require('./voice-heard.cjs').parseVoiceHeard(clean);if(heard)return heard;}
   {const doctor=require('./mic-doctor.cjs').parseMicDoctor(clean);if(doctor)return doctor;}
   {const crash=require('./crash-log.cjs').parseCrashAsk(clean);if(crash)return crash;}
-  {const check=require('./self-check.cjs').parseSelfCheckAsk(clean);if(check)return check;}
+  {const check=require('./self-check.cjs').parseSelfCheckAsk(clean)||require('./self-test.cjs').parseSelfTest(clean);if(check)return check;}
   // Transparency on demand (authentic Talby, innovations 12–14).
   {const q=subject.replace(/[?.!]+$/,"");
     if(/^(?:i(?:'m| am) (?:done|finished) (?:for (?:today|the day|tonight)|with (?:today|the day))|close (?:the|my) day|end (?:the|my) day|wrap up (?:my day|the day|for (?:today|the day))|that'?s it for today|good ?night(?: talby)?|clock(?:ing)? off|i(?:'m| am) (?:logging|signing) off(?: for (?:today|the day))?)$/.test(q))return {type:'help',topic:'close-day'};
