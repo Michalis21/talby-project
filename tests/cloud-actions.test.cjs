@@ -144,3 +144,29 @@ test('steps that name what was typed, or have too few fixed words, repeat only a
   assert.equal(learnt('search for turtles please now',[{do:'type',text:'turtles'},{do:'click',name:'Turtles video',kind:'Link'}])[0].slot,undefined);
   assert.equal(learnt('search turtles',[{do:'type',text:'turtles'}])[0].slot,undefined);
 });
+
+test('“show me how” points and waits: Talby presses nothing, and the next step comes after the screen changes',async()=>{
+  assert.equal(ca.parseShow('Show me how to turn on word wrap here'),'turn on word wrap');
+  assert.equal(ca.parseShow('show me where to change the font'),'change the font');
+  assert.equal(ca.parseShow('show me how to make pasta'),null,'not about this window');
+  assert.equal(ca.cloudGoal('Show me how to turn on word wrap here',{type:'numbers',op:'find',query:'turn on word wrap'}),'turn on word wrap');
+  assert.equal(ca.cloudGoal('show me how to save as pdf',{type:'numbers',op:'guide',query:'file to save as'}),null);
+  let at=0,pressed=0;const screens=[['View'],['Word wrap'],['View','Wrapped']],pointed=[];
+  const run=extra=>ca.runCloudAction({goal:'turn on word wrap',settle:0,
+    look:async()=>({window:{app:'notepad',title:'n',handle:'1',pid:1},items:screens[at].map((name,i)=>({ref:`${at}.${i}`,name,kind:'Button'}))}),
+    words:async()=>'',click:async()=>{pressed++;},keys:async()=>{pressed++;},
+    ask:async m=>JSON.stringify(/Clicked “View”/.test(m[1].content)?{steps:[{do:'click',n:1}],finished:true,expect:'Wrapped',say:''}:{steps:[{do:'click',n:1}],finished:false,expect:'',say:''}),
+    show:async({text})=>{pointed.push(text);at++;},...extra});
+  const r=await run();
+  assert.equal(r.state,'done');assert.equal(pressed,0);assert.deepEqual(pointed,['click “View”','click “Word wrap”']);
+  assert.match(ca.report(r),/^That’s it, you did it/);assert.equal(moves.learn([],{goal:'g',result:r}).length,0,'what was only pointed at is not kept as done');
+  // Nobody does the step: it says whose turn it is and can be continued.
+  at=0;let clock=0;const idle=await run({show:async()=>{},now:()=>clock+=20000});
+  assert.equal(idle.state,'waiting');assert.match(idle.message,/Your turn: click “View”.*continue/);
+});
+test('showing learned steps asks no AI',async()=>{
+  let at=0;const r=await ca.runCloudAction({goal:'g',settle:0,known:{moves:[{do:'click',name:'Wrap',kind:'Button'}],expect:'Wrapped'},
+    look:async()=>({window:{app:'a',title:'t',handle:'1',pid:1},items:[{ref:'1',name:at?'Wrapped':'Wrap',kind:'Button'}]}),words:async()=>'',
+    ask:async()=>assert.fail('no request'),click:async()=>assert.fail('no press'),show:async()=>{at=1;}});
+  assert.equal(r.state,'done');assert.equal(r.requests,0);
+});

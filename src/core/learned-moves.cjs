@@ -66,7 +66,7 @@ function recall(list,goal,app){const found=find(cleanMoves(list),goal,app);if(!f
 // Returns the new list, or the old one when this run must not be kept.
 function learn(list,{goal,result,now=Date.now()}){
   const old=cleanMoves(list),run=result?.run;
-  if(result?.state!=='done'||result.learned||!run||run.risky||run.game||run.bad||!run.moves.length||run.moves.length>MAX_STEPS)return old;
+  if(result?.state!=='done'||result.learned||!run||run.show||run.risky||run.game||run.bad||!run.moves.length||run.moves.length>MAX_STEPS)return old;
   const said=` ${fold(goal)} `;
   if(run.moves.some(m=>m.do==='type'&&!said.includes(` ${fold(m.text)} `)))return old;
   const moves=run.moves.map(cleanMove);if(moves.some(m=>!m))return old;

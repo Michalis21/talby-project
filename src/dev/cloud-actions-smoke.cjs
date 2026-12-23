@@ -36,7 +36,7 @@ class Drawn:Form{
   Shown+=(s,e)=>{keybd_event(0x12,0,0,UIntPtr.Zero);SetForegroundWindow(Handle);keybd_event(0x12,0,2,UIntPtr.Zero);Activate();};}
  protected override void OnPaint(PaintEventArgs e){e.Graphics.DrawString("Blue brush",big,Brushes.Black,30,45);e.Graphics.DrawString("Red brush",big,Brushes.Black,30,115);e.Graphics.DrawString(state,big,Brushes.Black,30,210);}
 }`;
-async function run({assert,report,db,command,last,front,swapFree,lookError,clearSettings}){
+async function run({assert,report,db,command,last,front,swapFree,lookError,clearSettings,pointing,press}){
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'desk-check-')),exe=path.join(dir,'DeskCheck.exe'),log=path.join(dir,'log.txt'),source=path.join(dir,'desk.cs');
   fs.writeFileSync(source,SOURCE+JAR+DRAWN);fs.writeFileSync(log,'');let child=null,restore=()=>{};
   const did=()=>fs.readFileSync(log,'utf8').trim().split('\n').filter(Boolean).join(', ');
@@ -77,6 +77,13 @@ async function run({assert,report,db,command,last,front,swapFree,lookError,clear
     wanted={name:'Stick label',typed:'Plum'};const firstJar=await say('On my screen, label this jar Plum please'),jarSent=sent.length;
     const t4=performance.now(),secondJar=await say('On my screen, label this jar Sour Cherry please'),jarMs=Math.round(performance.now()-t4);
     assert('Learned with one name, done with another, with no AI request (CAT-A505) · '+jarMs+' ms · '+firstJar.replace(/\s+/g,' ').slice(0,60)+' · '+secondJar.replace(/\s+/g,' ').slice(0,120)+' · '+did().slice(-60),/^Done\./.test(firstJar)&&/^Done\. I checked: “Sour Cherry”/.test(secondJar)&&/nothing left your PC/.test(secondJar)&&sent.length===jarSent&&/label Plum, label Sour Cherry$/.test(did()));
+    // “Show me how”: Talby only points; the window's own button is pressed here, standing in for the person's finger.
+    child.kill();await wait(300);child=spawn(exe,[log],{stdio:'ignore'});for(let i=0;i<40&&at?.title!=='Desk check';i++){await wait(150);at=await front().catch(()=>null);}await wait(400);
+    wanted={name:'Wrap lines',expect:'Lines are wrapped'};const pressed=did(),asks=sent.length;let done_=false,shownReply='';
+    const pending=say('Show me how to turn on line wrapping here').then(r=>{done_=true;shownReply=r;});
+    for(let i=0;i<60&&!done_&&!pointing();i++)await wait(200);
+    const pointed=pointing(),untouched=did()===pressed;for(let i=0;i<5&&did()===pressed;i++){await press('Wrap lines').catch(()=>{});await wait(300);}await pending;
+    assert('“Show me how” highlights the step, presses nothing, and goes on once the person has pressed it (CAT-A506) · '+pointed+' · '+shownReply.replace(/\s+/g,' ').slice(0,120),pointed&&untouched&&/^That’s it, you did it/.test(shownReply)&&sent.length===asks+1);
     const settled=did();
     const count=sent.length,off=await say('Turn off cloud actions');await say('Turn on line wrapping in this window').catch(()=>{});
     assert('“Turn off cloud actions” really stops them (CAT-A501) · '+off.slice(0,60),/are off/.test(off)&&sent.length===count&&did()===settled);
