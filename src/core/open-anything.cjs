@@ -53,7 +53,7 @@ const ALIASES=Object.freeze({'vs code':'visual studio code',vscode:'visual studi
   'sticky notes':'sticky notes',store:'microsoft store','microsoft store':'microsoft store',xbox:'xbox',whatsapp:'whatsapp',telegram:'telegram',signal:'signal',
   // Spoken forms: letters said one by one, an "ms" prefix, or the product added after the name.
   'v s code':'visual studio code','ms paint':'paint','ms word':'word','ms excel':'excel','ms powerpoint':'powerpoint','ms teams':'microsoft teams','spotify music':'spotify','file manager':'file explorer','windows explorer':'file explorer','my files':'file explorer','o b s':'obs studio'});
-const GROUPS=Object.freeze({email:['outlook','mail','thunderbird']});
+const GROUPS=Object.freeze({email:['outlook','mail','thunderbird'],mail:['outlook','mail','thunderbird']});
 // When an app isn't installed, these have an official web version Talby can open instead.
 const WEB_VERSIONS=Object.freeze({discord:'https://discord.com/app',slack:'https://app.slack.com/',whatsapp:'https://web.whatsapp.com/','microsoft teams':'https://teams.microsoft.com/',
   zoom:'https://app.zoom.us/wc',outlook:'https://outlook.live.com/',telegram:'https://web.telegram.org/',notion:'https://www.notion.so/',figma:'https://www.figma.com/',
