@@ -28,7 +28,10 @@ function refine(text,intent,messages,parse){
   if(!intent||intent.type!=='ai')return null;
   {const lead=t.match(/^(?:also|and|then|and then)[, ]+((?:search|look up|find|google)\b.+)$/i);if(lead){const i=parse(lead[1]);if(i?.type==='search'&&i.query)return {...i,query:bare(i.query)};}}
   const prev=lastSearch(messages,text,parse);if(!prev)return null;
-  let m=t.match(/^(?:try|use|search|do it on|do it in)\s+(youtube|google maps|maps|amazon|wikipedia|reddit|github|ebay|google)(?:\s+instead|\s+again)$/i);
+  let m=t.match(/^(?:(?:and|now|also|then)[, ]+)?(?:try|use|search|do it on|do it in|on)\s+(youtube|google maps|maps|amazon|wikipedia|reddit|github|ebay|google)(?:\s+instead|\s+again)$/i);
+  if(m)return {type:'search',query:prev.query,site:SITES[m[1].toLowerCase()]};
+  // "And on Google": the same search somewhere else.
+  m=t.match(/^(?:(?:and|now|also|then)[, ]+)?(?:(?:try|search|do it) )?on (youtube|google maps|maps|amazon|wikipedia|reddit|github|ebay|google)$/i);
   if(m)return {type:'search',query:prev.query,site:SITES[m[1].toLowerCase()]};
   m=t.match(/^(?:search again(?: with| for)?|now|and|also|but|only|just|add|with|make it|make that|narrow (?:it )?(?:down )?to|refine (?:it )?to)\s+(.{2,30}?)(?: ones?| options?| results?)?$/i);
   if(m){const term=m[1].replace(/^(?:only|just|the|more|some)\s+/i,'').trim();

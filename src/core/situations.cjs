@@ -19,6 +19,9 @@ const START=[
   ['away',new RegExp(`^(?:(?:i'll |i will |ill )?be right back|brb|(?:i'll|i will|ill) be back(?: soon| in a (?:minute|bit|moment|second))?|back(?: in a (?:minute|bit|moment|second))?|${IM} (?:stepping (?:away|out)|heading out|going out|leaving(?: (?:now|my desk|the desk|the house))?|off to lunch|(?:going|off) (?:to|for|on) (?:lunch|dinner|breakfast|a walk|a break|a coffee|my break|my lunch)|having (?:lunch|dinner|breakfast)|(?:taking|on) a (?:break|walk|lunch break)))$`)],
   ['sleep',new RegExp(`^(?:${IM} (?:going|off|heading) to (?:bed|sleep)|bed ?time|(?:it's |its )?time for bed|sleep mode)$`)]
 ];
+// "Get me ready for a meeting", "set me up for a movie": the same situations, asked the other way round (CAT-A630).
+const READY=/^(?:(?:can|could) you )?(?:(?:get|make) (?:me )?(?:ready|set up)|set (?:me )?up) for (?:(?:a|an|my|the) )?((?:(?:video|phone|team|teams|zoom|work|online|google|conference) )?(?:call|meeting|interview)|presentation|talk|movie|film|bed|sleep)$/;
+const READY_KIND=[[/call|meeting|interview/,'call'],[/presentation|talk/,'present'],[/movie|film/,'movie'],[/bed|sleep/,'sleep']];
 const OVER="(?:is over|'s over|s over|over|is done|'s done|is finished|'s finished|finished|ended|has ended|just ended)";
 const END=new RegExp(`^(?:(?:the |my |our )?(?:call|meeting|interview|presentation|talk|movie|film|show|episode|break)(?: |(?='))${OVER}|(?:i'm|i am|im) (?:done|finished) (?:with )?(?:(?:the|my) )?(?:call|meeting|interview|presentation|presenting|movie|film|talk)|(?:i'm|i am|im) (?:off the (?:phone|call)|out of (?:the|my) (?:meeting|call|interview))|(?:exit|end|leave|stop) (?:movie|meeting|call|presentation|cinema|sleep) mode)$`);
 const LEAD=/^(?:(?:hey |ok |okay )?talby[,:]? )?(?:(?:ok|okay|so|hey|alright|well),? )?/,TAIL=/(?:,? (?:now|please|thanks|thank you|talby|guys))*[.!]*$/;
@@ -29,6 +32,8 @@ function parseSituation(text,interpret){
   if(typeof text!=='string'||text.length>120)return null;
   const said=text.toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim().replace(LEAD,'').replace(TAIL,'');
   if(END.test(said))return {type:'help',topic:'situation',op:'end'};
+  const ready=READY.exec(said)?.[1],asked=ready&&READY_KIND.find(([re])=>re.test(ready))[1];
+  if(asked)return {type:'help',topic:'situation',op:'start',name:asked};
   const kindOf=words=>START.find(([,re])=>re.test(words))?.[0];
   const whole=said!=='back'&&kindOf(said);if(whole)return {type:'help',topic:'situation',op:'start',name:whole};
   const m=TIMED.exec(said),name=m&&kindOf(m[1].replace(/,$/,''));

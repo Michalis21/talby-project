@@ -118,6 +118,8 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
   // "Do that every morning" (CAT-A412) and "a bit more" (CAT-A413) read the request just before.
   if(previous&&!pending){
     const read=words=>interpretRequest(words,{now}),said=messages.filter(m=>m?.role==='user'&&typeof m.text==='string').slice(-12).map(m=>m.text);
+    // "Open Chrome", then "And Excel too": only what changes needs saying (CAT-A629).
+    const carried=require('./carry-over.cjs').parseCarryOver(text,said.at(-1)===text?said.slice(0,-1):said,read);if(carried)return carried.type==='calculation'?carried:validateAction(carried);
     const follow=require('./do-that.cjs').parseDoThat(text,previous.text,read)||require('./nudge-more.cjs').parseNudge(text,said,read);
     if(follow)return follow.type==='help'||follow.type==='clarify'?follow:validateAction(follow);
   }
@@ -279,7 +281,7 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
   const message=messageDraft(clean);if(message)return message;
   // "install vlc": the Microsoft Store search, where install is one click you make yourself.
   const install=/^(?:please )?(?:install|download|get me)(?: the)? ([a-z0-9][a-z0-9 .+-]{0,40}?)(?: app| for me| on my (?:pc|computer))?[.!]?$/i.exec(clean);
-  if(install&&!/^(?:it|that|this|them|something|an? .+|(?:this|that|the|my) (?:file|page|image|picture|photo|video|pdf|document|link)s?|windows updates?|updates?)$/i.test(install[1])){
+  if(install&&!/^(?:it|that|this|them|something|an? .+|(?:ready|set up|setup|started|going|up to speed)(?: .*)?|(?:this|that|the|my) (?:file|page|image|picture|photo|video|pdf|document|link)s?|windows updates?|updates?)$/i.test(install[1])){
     const url='https://apps.microsoft.com/search?query='+encodeURIComponent(install[1].trim().toLowerCase());
     try{return validateAction({type:'address',host:'apps.microsoft.com',url});}catch{/* fall through */}
   }

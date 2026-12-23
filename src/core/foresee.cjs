@@ -1,4 +1,5 @@
-// What the router's answer means to a visitor, in plain words.
+'use strict';
+// Where a request will go, said before it is sent: in the app under the box as you type, and on the website.
 const DOES = { app: 'Opens an app', 'start-app': 'Looks for an app with that name', timer: 'Sets a timer', 'timer-list': 'Shows your timers', system: 'Changes or reads a PC setting', files: 'Looks in your files', clipboard: 'Reads your clipboard', window: 'Moves a window', 'spotify-media': 'Controls your music', media: 'Controls your music', task: 'Updates your task list', note: 'Saves a note', stopwatch: 'Runs a stopwatch', briefing: 'Gives your daily briefing' };
 const ONLINE = new Set(['weather', 'research', 'define', 'search', 'website', 'address', 'spotify-find', 'news']);
 const AI = new Set(['ai', 'writing']);
@@ -15,4 +16,13 @@ function verdict(intent) {
   if (type === 'calculation') return { kind: 'pc', title: 'Answered on your PC, no AI', note: intent.result || intent.error || '' };
   return { kind: 'pc', title: 'Runs on your PC, no AI', note: DOES[type] || (type === 'plan' ? 'Several steps, one after another.' : 'Talby treats this as an action on your PC.') };
 }
-module.exports = { verdict };
+// The one quiet line under the box in the app.
+const SHORT = { pc: 'Runs on this PC · no AI', net: 'Looks online · no AI', ai: 'A question for AI', ask: 'Talby will ask first' };
+function foresee(intent, mode) {
+  const { kind } = verdict(intent);
+  if (intent?.type === 'blocked') return { place: 'idle', text: 'Talby can’t do this yet' };
+  if (intent?.type === 'plan' && kind === 'net') return { place: 'cloud', text: 'Several steps, some online' };
+  if (kind === 'ai' && mode === 'local') return { place: 'local', text: 'A question · stays on this PC' };
+  return { place: kind === 'pc' ? 'local' : kind === 'net' ? 'cloud' : 'idle', text: SHORT[kind] };
+}
+module.exports = { verdict, foresee };

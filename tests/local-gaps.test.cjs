@@ -42,3 +42,10 @@ test('email in a list of apps, screenshots and a lost window',()=>{
   for(const said of ['Show my recent screenshots','Where did my screenshot go'])assert.deepEqual(interpretRequest(said),{type:'known-folder',folder:'screenshots'},said);
   assert.deepEqual(interpretRequest('Where did my window go'),{type:'window',op:'restore',target:'current'});
 });
+
+test('“get me ready for …” is a situation, never an app to install',()=>{
+  for(const [said,name] of [['Get me ready for a meeting','call'],['Set me up for my video call','call'],['Get me ready for a movie','movie'],['Get me ready for bed','sleep'],['Get me set up for a presentation','present']])
+    assert.deepEqual(interpretRequest(said),{type:'help',topic:'situation',op:'start',name},said);
+  for(const said of ['Get me set up for work','Get me up to speed'])assert.notEqual(interpretRequest(said).host,'apps.microsoft.com',said);
+  assert.equal(interpretRequest('Get me VLC').host,'apps.microsoft.com');
+});
