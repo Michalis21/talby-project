@@ -15,7 +15,7 @@ const CALLS=/^(?:zoom|teams|microsoft teams|discord|skype|slack|webex)$/;
 const MORE=Object.freeze({zoom:['zoom','cpthost'],skype:['skype'],webex:['ciscocollabhost','webex','webexhost'],itunes:['itunes'],'apple music':['applemusic'],foobar:['foobar2000'],teams:['ms-teams','teams','msedgewebview2'],'microsoft teams':['ms-teams','teams','msedgewebview2']});
 
 function target(name){
-  const n=fold(name).replace(/^(?:the|my) (?!browser$)/,'').replace(/(?:'s)?(?: (?:app|application|window|sound|audio))*$/,'').trim();
+  const n=fold(name).replace(/^(?:the|my) (?!browser$)/,'').replace(/(?:'s)?(?: (?:app|application|window|sound|audio|volume))*$/,'').trim();
   if(!n||n.length>40)return null;
   if(Object.hasOwn(SITES,n))return {name:n,label:SITES[n]||'The browser',processes:[...BROWSERS],site:SITES[n]};
   const known=processesFor(n);

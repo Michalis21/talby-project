@@ -13,3 +13,21 @@ test('ordinary things are not turned into apps',()=>{
   for(const said of ['Open the blinds.','Open the code.','Open room.','Close the door.','Open wolt.','Open the game.'])
     assert.equal(fixMisheard(said,{installed:INSTALLED}),said);
 });
+
+test('the name is repaired wherever it sits in the request',()=>{
+  for(const [said,meant] of [['Can you open disgord for me.','Can you open Discord for me.'],['Um, open disgord.','Um, open Discord.'],['Open disgord and obsidion.','Open Discord and Obsidian.'],
+    ['Could you close blander please.','Could you close Blender please.'],['Is disgord open?','Is Discord open.']])
+    assert.equal(fixMisheard(said,{installed:INSTALLED}),meant);
+});
+
+test('the second half of a request is only read as a name after an opening word',()=>{
+  for(const said of ['Open Discord and type hello.','Turn the lights down.','Put the code on the left.','Is the game running?'])
+    assert.equal(fixMisheard(said,{installed:INSTALLED}),said);
+});
+
+test('an app volume and the PC volume are understood however they are worded',()=>{
+  const {interpretRequest}=require('../src/core/request-routing.cjs'),read=t=>{const a=interpretRequest(t,{messages:[]});return a.app?a.app+' '+a.control:a.control;};
+  for(const [said,meant] of [['Turn the Discord volume down','discord app-volume'],['Turn disgord volume down','discord app-volume'],['Turn down the Discord volume','discord app-volume'],['Turn Spotify volume up','spotify app-volume'],
+    ['Turn my computer volume up','volume-up'],['Turn down the system volume','volume-down'],['Lower the master volume','volume-down'],['Turn the music volume down','volume-down'],['Set the system volume to 30%','volume-set']])
+    assert.equal(read(said),meant,said);
+});

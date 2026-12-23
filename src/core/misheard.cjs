@@ -74,7 +74,6 @@ const SAID=[
   [/^(?:burn|turned|burned|dunned|run|drawn|done|down|pin|torn|term|ten|tone|and)$/i,'turn']
 ];
 const VERBS={open:'Open',close:'Close',maximize:'Maximize',minimize:'Minimize'};
-const TARGETED=/^(open(?: up)?|launch|start|close|quit|exit|maximi[sz]e|minimi[sz]e|restore|switch to|go to)( (?:the|my))? (.+?)((?: (?:and|then) .+|, .+)?)$/i;
 let vocabulary=null;
 // Every app and site name Talby already knows, in Latin letters. Short names are left out: too much sounds like "word".
 function known(){
@@ -93,9 +92,9 @@ function spokenNames(installed){
   return [...out].filter(n=>n.length>=4);
 }
 const title=s=>s.replace(/(^| )[a-z]/g,c=>c.toUpperCase());
-function nameByEar(text,installed){
-  const m=TARGETED.exec(text);if(!m)return null;
-  const heard=m[3].replace(/ (?:app|application|program|window|browser)$/i,'').toLowerCase(),names=known();
+// The app a few heard words stand for, or null when they should be left alone.
+function appNamed(words,article,installed){
+  const heard=words.replace(/ (?:app|application|program|window|browser)$/i,'').toLowerCase(),names=known();
   if(heard.length<3||heard.split(' ').length>4||names.includes(heard)||/\.\w{2,}$|\d/.test(heard))return null;
   // Something of this name is on the PC: then that is what was meant, however odd it looks.
   if(installed.some(n=>n.toLowerCase().includes(heard)))return null;
@@ -103,10 +102,41 @@ function nameByEar(text,installed){
   const choices=new Map();for(const name of [...spokenNames(installed),...names])if(!choices.has(name.toLowerCase()))choices.set(name.toLowerCase(),name);
   const found=closest(heard,[...choices.values()],{least:0.7,lead:0.04});
   // "Blender" is one sound away from "calendar": a name that starts differently has to match almost exactly.
-  if(found&&found.score<0.88&&!startsAlike(heard,found.name))return null;
+  if(!found||found.score<0.88&&!startsAlike(heard,found.name))return null;
   // "the blinds" is a thing in the room, not Blender; and a four letter name is too close to too many words.
-  if(found&&!names.includes(found.name.toLowerCase())&&(m[2]&&found.score<0.88||found.name.length<=4&&found.score<0.895))return null;
-  return found?m[1]+' '+title(found.name)+m[4]:null;
+  if(!names.includes(found.name.toLowerCase())&&(article&&found.score<0.88||found.name.length<=4&&found.score<0.895))return null;
+  return title(found.name);
+}
+// Where an app's name sits in a request: before it, the name, after it.
+const SLOTS=[
+  /^((?:open(?: up)?|launch|start|close|quit|exit|maximi[sz]e|minimi[sz]e|restore|switch to|go to)( (?:the|my))? )(.+?)()$/i,
+  /^(turn (?:up |down )?( ?(?:the|my) )?)(.+?)((?: volume)? (?:up|down)| volume)$/i,
+  /^(turn (?:up|down)( (?:the|my))? )(.+?)()$/i,
+  /^(is( (?:the|my))? )(.+?)( (?:open|running))$/i];
+const BEFORE=/^(?:(?:u+m+|u+h+|erm|okay|ok)[,.…]* )?(?:(?:can|could|would|will) you (?:please )?|please )?/i;
+const AFTER=/(?:,? (?:for me|please|thanks|thank you|now))*$/i;
+function oneRequest(text,installed){
+  for(const slot of SLOTS){
+    const m=slot.exec(text);if(!m)continue;
+    const name=appNamed(m[3],m[2],installed);
+    if(name)return m[1]+name+m[4];
+    if(slot!==SLOTS[0])continue;
+    return null;
+  }
+  return null;
+}
+function nameByEar(text,installed){
+  const before=BEFORE.exec(text)[0],after=AFTER.exec(text.slice(before.length))[0];
+  // "Open disgord and obsidion": each half is read on its own, a bare second name too.
+  const parts=text.slice(before.length,text.length-after.length).split(/( and then | and | then |, )/i);
+  let changed=false,opening=false;
+  for(let i=0;i<parts.length;i+=2){
+    let fixed=oneRequest(parts[i],installed);
+    if(!fixed&&i&&opening&&!SLOTS.some(slot=>slot.test(parts[i])))fixed=appNamed(parts[i],null,installed);
+    if(fixed){parts[i]=fixed;changed=true;}
+    opening=opening||SLOTS[0].test(parts[i]);
+  }
+  return changed?before+parts.join('')+after:null;
 }
 const clean=text=>text.trim().replace(/[.!?]+$/,'').replace(/\s+/g,' ');
 function firstWord(text,asked){
