@@ -21,7 +21,7 @@ const RULES=[
   ['(?:make|put|turn|change|convert) (this|it|these|the selection|the selected text|them) (?:in(?:to)? |to )?(?:all )?(?:lower ?case|small letters)','lower'],
   ['(?:make|put|turn|change|convert) (this|it|these|the selection|the selected text|them) (?:in(?:to)? |to )?title case','title'],
   ['(?:make|put|turn|change|convert) (this|it|these|the selection|the selected text|them) (?:in(?:to)? |to )?sentence case','sentence'],
-  ['how many (?:words|lines|characters|letters)(?: and (?:words|lines))? (?:are|did i|have i) (?:in (the) selection|selected?)|count (the) (?:words|lines|characters) (?:in the selection|i(?: have|\'ve)? selected)|count (the|my) selection','count'],
+  ['how many (?:words|lines|characters|letters)(?: and (?:words|lines))? (?:are|did i|have i) (?:in (the) selection|selected?)|count (the) (?:words|lines|characters) (?:in (?:the )?(?:selection|selected (?:text|lines))|i(?: have|\'ve)? selected)|count (the|my) selection','count'],
 ].map(([source,op])=>[new RegExp('^(?:'+source+')$'),op]);
 function matchTidy(s){
   const text=s.replace(/ (?:for me|please)$/,'');

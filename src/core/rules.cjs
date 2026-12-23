@@ -80,6 +80,9 @@ function parseRule(text,interpret){
   }
   // “Lock my PC after ten minutes of inactivity” says the same as “when I’m away for ten minutes”.
   said=said.replace(new RegExp(`\\bafter ${SPAN} (?:of (?:inactivity|idling|no activity|not using it|doing nothing)|idle|without me)$`),(_,span)=>`when i'm away for ${span}`);
+  // “Remind me when the battery is low” names no words to say back: it is the same as “tell me when …”.
+  const bare=new RegExp(`^remind me (${WHEN} (.{4,190}))$`).exec(said),low=bare&&readCondition(bare[3]);
+  if(low&&!low.rest.trim()&&low.on.startsWith('battery'))said='tell me '+bare[1];
   let m=new RegExp(`^(?:always )?${WHEN} (.{4,190})$`).exec(said),lead,cond,act;
   // “Remind me when I open Outlook to email Sam”.
   const late=!m&&new RegExp(`^remind me ${WHEN} (.{4,190})$`).exec(said);
