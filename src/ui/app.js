@@ -887,7 +887,7 @@ function renderIntelligenceLine(next){
   if(text.textContent===line.text&&chip.dataset.place===line.place)return;
   // A short crossfade instead of an abrupt label swap; reduced motion skips it in CSS.
   chip.classList.remove('is-switching');void chip.offsetWidth;chip.classList.add('is-switching');
-  chip.dataset.place=line.place;setText(text,line.text);
+  chip.dataset.place=line.place;setText(text,line.text);chip.title=line.place==='answer'?'Copy this answer':'Intelligence and usage';
 }
 const formatTokens=n=>n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e4?Math.round(n/1e3)+'k':n.toLocaleString();
 function formatMicro(micro){if(!micro)return '$0.00';const usd=micro/1e6;return usd<0.01?'under $0.01':new Intl.NumberFormat(undefined,{style:'currency',currency:'USD',maximumFractionDigits:usd<1?3:2}).format(usd);}
@@ -1404,7 +1404,7 @@ function renderFinder(fresh=false){
     if(recent.length)groups.push(['Pick up again',recent]);
     groups.push(['Go to',PLACES]);
   }else{
-    if(finderAnswer)groups.push(['Answer',[{label:finderAnswer,icon:'check',kind:'answer',run:async()=>{try{await navigator.clipboard.writeText(finderAnswer);toast('Answer copied.');}catch{toast('The answer couldn’t be copied.');}}}]]);
+    if(finderAnswer)groups.push(['Answer',[{label:finderAnswer,icon:'check',kind:'answer',run:async()=>{try{await navigator.clipboard.writeText(finderAnswer);const chip=$('intelligence-chip');chip.classList.add('is-copied');setText($('toast-announcement'),'Answer copied.');setTimeout(()=>chip.classList.remove('is-copied'),1600);}catch{toast('The answer couldn’t be copied.');}}}]]);
     const chats=find.rank(raw,state.chats.map(chatEntry),4),places=find.rank(raw,PLACES,4),settings=find.rank(raw,SETTINGS,3),commands=find.rank(raw,finderCommands,5);
     // A place and a command that say the same thing are one result, not two.
     const said=new Set(places.map(item=>item.say).filter(Boolean));
@@ -1547,7 +1547,10 @@ window.TalbyGhost?.attach(commandInput,()=>[
   ...(state?.learned||[]).map(row=>row.example),...(state?.moments?.says||[]).map(item=>item.say),
   ...(state?.capabilities||[]).map(row=>row.example),...SCREEN_SKILLS.map(row=>row.example)]);
 for(const id of ['settings-button','mic-status'])$(id).onclick=settingsModal;
-$('provider-button').onclick=account;if($('intelligence-chip'))$('intelligence-chip').onclick=openIntelligence;$('memory-button').onclick=()=>window.TalbyPersonal.open();$('extensions-button').onclick=()=>window.TalbyExtensions.open();
+$('provider-button').onclick=account;// An answer shown before Enter can be taken straight away: click it, or Ctrl+C with nothing selected (CAT-A461).
+async function copyAnswer(){try{await navigator.clipboard.writeText($('privacy-line').textContent);const chip=$('intelligence-chip');chip.classList.add('is-copied');setText($('toast-announcement'),'Answer copied.');setTimeout(()=>chip.classList.remove('is-copied'),1600);}catch{toast('The answer couldn’t be copied.');}}
+commandInput.addEventListener('keydown',(e)=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='c'&&commandInput.selectionStart===commandInput.selectionEnd&&$('intelligence-chip')?.dataset.place==='answer'){e.preventDefault();copyAnswer();}});
+if($('intelligence-chip'))$('intelligence-chip').onclick=()=>$('intelligence-chip').dataset.place==='answer'?copyAnswer():openIntelligence();$('memory-button').onclick=()=>window.TalbyPersonal.open();$('extensions-button').onclick=()=>window.TalbyExtensions.open();
 const fileButtons=[$('attach'),$('file-tool')];
 async function attachFile(){
   if(fileButtons[0].disabled)return;

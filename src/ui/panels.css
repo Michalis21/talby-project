@@ -108,4 +108,6 @@ html:root body.nocturne-app .action-moment .moment-actions button { border-radiu
 .nocturne-app #modal:not([data-view=finder]) .dialog-header { border-bottom:0; padding-bottom:0; }
 /* The answer, before Enter (CAT-A460). */
 .intelligence-chip[data-place="answer"] .place-dot { display:none; }
+.intelligence-chip[data-place="answer"]::after { content:"Ctrl+C copies"; margin-left:10px; font-size:11.5px; color:var(--muted,#777b92); }
+.intelligence-chip[data-place="answer"].is-copied::after { content:"Copied ✓"; color:var(--ink); }
 .intelligence-chip[data-place="answer"] #privacy-line { font-size:19px; font-weight:600; letter-spacing:-.01em; color:var(--ink); }
