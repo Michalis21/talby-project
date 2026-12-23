@@ -6,6 +6,8 @@ const fold=v=>String(v||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase(
 function parseVoiceHeard(text){
   const t=fold(text).replace(/^(?:hey |ok |okay )?talby[,!]?\s*/,'');
   if(/^(?:what (?:did|have) you (?:just )?(?:hear|heard)|what have you heard|what did you just hear|what did i (?:just )?say|show (?:me )?what you (?:heard|recorded)|what have you recorded)(?: me say)?(?: today| recently)?$/.test(t))return {type:'help',topic:'voice-heard'};
+  // The complaint itself, when something came out wrong: show what was heard and how to put it right.
+  if(/^(?:(?:no[,.]? )?(?:that(?:'s| is| was)? not what i (?:said|meant|asked(?: for)?)|that's not it|you (?:heard|got) (?:me|that|it) wrong|you misheard(?: me| that)?|you (?:didn't|did not) (?:hear|get|understand) me|wrong,? i (?:didn't|did not) say that|i (?:didn't|did not) say that))$/.test(t))return {type:'help',topic:'voice-wrong'};
   if(/^(?:forget|delete|clear|erase) (?:what you (?:heard|recorded)|(?:my |all my |the )?voice (?:requests|history|transcripts?))$/.test(t))return {type:'help',topic:'voice-forget'};
   if(/^(?:what (?:have|did) you (?:learn|learned|learnt)(?: about)? (?:about )?(?:how i (?:say|pronounce) things|my (?:voice|accent|pronunciation))|(?:show|tell me) how i (?:say|pronounce) things|do you (?:know|understand) my accent)$/.test(t))return {type:'help',topic:'my-voice'};
   if(/^(?:forget|reset|clear|delete) (?:how i (?:say|pronounce) things|my (?:accent|pronunciations?))$/.test(t))return {type:'help',topic:'my-voice-forget'};
@@ -23,6 +25,12 @@ function heardMessage(chats,now=Date.now()){
   if(!list.length)return 'I haven’t heard any voice requests yet. Talby never saves recordings: it keeps the text of what you ask by voice, in your conversations.';
   const when=t=>{const m=Math.floor((now-t)/60000);return m<1?'just now':m<60?`${m} min ago`:m<1440?`${Math.round(m/60)} h ago`:`${Math.round(m/1440)} d ago`;};
   return 'The last things I heard you ask, newest first:\n'+list.map((h,i)=>`${i+1}. “${h.text.length>80?h.text.slice(0,79)+'…':h.text}” · ${when(h.time)}`).join('\n')+'\nAudio is never saved: the sound of the last five stays in memory only until Talby closes. Say “Play back what you heard” to listen, or “Forget what you heard” to remove all of it.';
+}
+// "That's not what I said": the voice request before the complaint, word for word, and the two ways to fix it.
+function wrongMessage(chats,complaint){
+  const last=voiceRequests(chats,{limit:2}).find(h=>fold(h.text)!==fold(complaint));
+  if(!last)return 'Sorry about that. I don’t have an earlier voice request to check. Say it once more.';
+  return `Sorry about that. I heard: “${last.text.length>120?last.text.slice(0,119)+'…':last.text}”.\nSay it once more, or say “No, I meant …” and I’ll learn your way of saying it. “Play back what you heard” lets you listen.`;
 }
 // Removes every voice request (and nothing typed) from the conversations; returns how many.
 function forgetVoice(chats){
@@ -43,4 +51,4 @@ function replayMessage(replay){
   parts.push('This sound is never saved; it is gone when Talby closes.');
   return parts.join(' ');
 }
-module.exports={replayMessage,parseVoiceHeard,voiceRequests,heardMessage,forgetVoice};
+module.exports={wrongMessage,replayMessage,parseVoiceHeard,voiceRequests,heardMessage,forgetVoice};
