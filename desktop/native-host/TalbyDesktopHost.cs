@@ -43,6 +43,9 @@ internal static class TalbyDesktopHost {
     [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr hwnd,int command);
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hwnd);
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    // The window in front, never one of its own parts: after a box was ticked, Windows has reported the box itself,
+    // which has no title bar, so every later step was refused (CAT-A326). For a top-level window this changes nothing.
+    static IntPtr Front(){IntPtr hwnd=GetForegroundWindow(),root=hwnd==IntPtr.Zero?hwnd:GetAncestor(hwnd,2);return root==IntPtr.Zero?hwnd:root;}
     [DllImport("user32.dll")] static extern bool GetCursorPos(out Point point);
     [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point point);
     [DllImport("user32.dll")] static extern bool SetCursorPos(int x,int y);
@@ -359,7 +362,7 @@ internal static class TalbyDesktopHost {
         System.Windows.Rect r;try{r=element.Current.BoundingRectangle;}catch{return false;}
         if(r.IsEmpty||r.Width<2||r.Height<2)return false;
         var at=new Point{X=(int)(r.X+r.Width/2),Y=(int)(r.Y+r.Height/2)};
-        if(GetAncestor(WindowFromPoint(at),2)!=GetForegroundWindow())return false;
+        if(GetAncestor(WindowFromPoint(at),2)!=Front())return false;
         Point back;bool had=GetCursorPos(out back);if(!SetCursorPos(at.X,at.Y))return false;
         mouse_event(0x0002,0,0,0,UIntPtr.Zero);mouse_event(0x0004,0,0,0,UIntPtr.Zero);Thread.Sleep(40);if(had)SetCursorPos(back.X,back.Y);return true;
     }
@@ -395,7 +398,7 @@ internal static class TalbyDesktopHost {
     static object ClickRef(Dictionary<string,object> request){
         string key=Str(request,"ref",200);if(!Regex.IsMatch(key,"^-?[0-9]{1,10}(\\.-?[0-9]{1,10}){0,15}$"))throw new Failure("request","Invalid control.");
         string handle=Str(request,"handle",16);if(!Regex.IsMatch(handle,"^[0-9A-Fa-f]{1,16}$"))throw new Failure("request","Invalid window.");
-        IntPtr window=GetForegroundWindow();if(window.ToInt64().ToString("X",CultureInfo.InvariantCulture)!=handle.ToUpperInvariant())throw new Failure("focus_changed","A different window is in front now. Say “show numbers” again.");
+        IntPtr window=Front();if(window.ToInt64().ToString("X",CultureInfo.InvariantCulture)!=handle.ToUpperInvariant())throw new Failure("focus_changed","A different window is in front now. Say “show numbers” again.");
         var described=Describe(window,true);string[] parts=key.Split('.');var id=new int[parts.Length];for(int i=0;i<parts.Length;i++)id[i]=Int32.Parse(parts[i],NumberStyles.AllowLeadingSign,CultureInfo.InvariantCulture);
         var root=AutomationElement.FromHandle(window);var element=root==null?null:root.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.RuntimeIdProperty,id));
         if(element==null)throw new Failure("stale","That control has gone. Say “show numbers” again.");
@@ -410,7 +413,7 @@ internal static class TalbyDesktopHost {
     }
     static object ListFront(Dictionary<string,object> request){
         int talby=0;object rawTalby;if(request.TryGetValue("talbyPid",out rawTalby)&&rawTalby is int)talby=(int)rawTalby;
-        IntPtr window=GetForegroundWindow();var described=Describe(window,true);
+        IntPtr window=Front();var described=Describe(window,true);
         if((int)described["pid"]==talby)throw new Failure("talby","Click into the app you want first, then say “show numbers”.");
         var root=AutomationElement.FromHandle(window);if(root==null)throw new Failure("unreadable","Windows did not share this window's contents.");
         var items=new List<object>();int scanned=0;
@@ -446,7 +449,7 @@ internal static class TalbyDesktopHost {
     }
     static object ContextFront(Dictionary<string,object> request){
         string handle=Str(request,"handle",16);if(!Regex.IsMatch(handle,"^[0-9A-Fa-f]{1,16}$"))throw new Failure("request","Invalid window.");
-        IntPtr window=GetForegroundWindow();if(window.ToInt64().ToString("X",CultureInfo.InvariantCulture)!=handle.ToUpperInvariant())throw new Failure("focus_changed","A different window is in front now.");
+        IntPtr window=Front();if(window.ToInt64().ToString("X",CultureInfo.InvariantCulture)!=handle.ToUpperInvariant())throw new Failure("focus_changed","A different window is in front now.");
         var described=Describe(window,true);
         var root=AutomationElement.FromHandle(window);if(root==null)throw new Failure("unreadable","Windows did not share this window's contents.");
         var texts=new List<string>();var seen=new HashSet<string>();int scanned=0;var clock=System.Diagnostics.Stopwatch.StartNew();
@@ -474,7 +477,7 @@ internal static class TalbyDesktopHost {
     }
     static int OwnerHandle(AutomationElement e){for(int i=0;i<20&&e!=null;i++){int h=e.Current.NativeWindowHandle;if(h!=0)return h;e=TreeWalker.ControlViewWalker.GetParent(e);}return 0;}
     static object SeekText(Dictionary<string,object> request){
-        string query=Str(request,"query",80);bool up=request.ContainsKey("up");IntPtr window=GetForegroundWindow();var described=Describe(window,true);
+        string query=Str(request,"query",80);bool up=request.ContainsKey("up");IntPtr window=Front();var described=Describe(window,true);
         int talby=0;object rawTalby;if(request.TryGetValue("talbyPid",out rawTalby)&&rawTalby is int)talby=(int)rawTalby;
         if((int)described["pid"]==talby)throw new Failure("talby","Click into the page you want first, then say it by voice.");
         try{
@@ -494,7 +497,7 @@ internal static class TalbyDesktopHost {
                 var frame=Frame(window);Func<System.Windows.Rect[]> shown=()=>{var list=new List<System.Windows.Rect>();foreach(var r in hit.GetBoundingRectangles())if(r.Width>1&&r.Height>1&&r.Top>=frame.Top&&r.Bottom<=frame.Bottom&&r.Left>=frame.Left&&r.Left<frame.Right)list.Add(r);return list.ToArray();};
                 var before=shown();bool moved=before.Length==0;
                 if(moved){SideEffectStarted=true;hit.ScrollIntoView(!up);var clock=Stopwatch.StartNew();do{Thread.Sleep(20);before=shown();}while(before.Length==0&&clock.ElapsedMilliseconds<400);}
-                if(GetForegroundWindow()!=window)throw new Failure("changed","A different window came to the front.");
+                if(Front()!=window)throw new Failure("changed","A different window came to the front.");
                 if(before.Length==0)return new {window=described,state="moved"};
                 var box=before[0];return new {window=Describe(window,true),state="found",moved=moved,name=Clip(hit.GetText(120),100),bounds=new Dictionary<string,object>{{"x",(int)box.Left},{"y",(int)box.Top},{"width",(int)Math.Ceiling(box.Width)},{"height",(int)Math.Ceiling(box.Height)}}};
             }
@@ -515,7 +518,7 @@ internal static class TalbyDesktopHost {
     static object SelectText(Dictionary<string,object> request){
         string query=Str(request,"query",80),handle=Str(request,"handle",20);object rawUntil;string until=request.TryGetValue("until",out rawUntil)?Str(request,"until",80):null;
         int nth=-1;object rawNth;if(request.TryGetValue("nth",out rawNth)){if(!(rawNth is int)||(int)rawNth<0||(int)rawNth>59)throw new Failure("request","Invalid choice.");nth=(int)rawNth;}
-        IntPtr window=GetForegroundWindow();var described=Describe(window,true);
+        IntPtr window=Front();var described=Describe(window,true);
         if(!String.Equals((string)described["handle"],handle,StringComparison.OrdinalIgnoreCase))throw new Failure("changed","A different window came to the front, so nothing was selected.");
         try{
             bool whole;var text=MainText(window,out whole);var visible=text==null?null:text.GetVisibleRanges();
@@ -551,7 +554,7 @@ internal static class TalbyDesktopHost {
         string want=null;object rawWant;if(request.TryGetValue("want",out rawWant)){want=rawWant as string;if(want!="on"&&want!="off")throw new Failure("request","Choose on or off.");}
         bool anyBox=want!=null&&wanted=="checkbox";
         int talby=0;object rawTalby;if(request.TryGetValue("talbyPid",out rawTalby)&&rawTalby is int)talby=(int)rawTalby;
-        IntPtr window=GetForegroundWindow();var described=Describe(window,true);
+        IntPtr window=Front();var described=Describe(window,true);
         if((int)described["pid"]==talby)throw new Failure("talby","Click into the app you want first, then say it by voice.");
         var root=AutomationElement.FromHandle(window);if(root==null)throw new Failure("unreadable","Windows did not share this window's contents.");
         string part=null;object rawPart;if(request.TryGetValue("part",out rawPart)){part=rawPart as string;if(part!="field"&&part!="dropdown")throw new Failure("request","Choose a text box or a dropdown.");}
@@ -631,7 +634,7 @@ internal static class TalbyDesktopHost {
         if(!SetCursorPos(from.X,from.Y))throw new Failure("pointer","Windows did not move the pointer.");
         SideEffectStarted=true;LeftClick();Thread.Sleep(40);
         // The first click may have brought something up; the second is only made if the same window is still there.
-        bool same=GetForegroundWindow()==window&&GetAncestor(WindowFromPoint(to),2)==window;
+        bool same=Front()==window&&GetAncestor(WindowFromPoint(to),2)==window;
         if(same){SetCursorPos(to.X,to.Y);keybd_event(0x10,0,0,UIntPtr.Zero);try{LeftClick();Thread.Sleep(30);}finally{keybd_event(0x10,0,0x0002,UIntPtr.Zero);}}
         Thread.Sleep(30);if(had)SetCursorPos(back.X,back.Y);
         if(!same)throw new Failure("changed","A different window came to the front, so nothing was selected.");
@@ -680,7 +683,7 @@ internal static class TalbyDesktopHost {
         object rx,ry;if(!request.TryGetValue("x",out rx)||!request.TryGetValue("y",out ry)||!(rx is int)||!(ry is int))throw new Failure("request","Invalid point.");
         var at=new Point{X=(int)rx,Y=(int)ry};string handle=Str(request,"handle",20);
         int talby=0;object rawTalby;if(request.TryGetValue("talbyPid",out rawTalby)&&rawTalby is int)talby=(int)rawTalby;
-        IntPtr window=GetForegroundWindow();var described=Describe(window,true);
+        IntPtr window=Front();var described=Describe(window,true);
         if((int)described["pid"]==talby)throw new Failure("talby","Click into the app you want first, then say it by voice.");
         if(!String.Equals((string)described["handle"],handle,StringComparison.OrdinalIgnoreCase))throw new Failure("changed","A different window came to the front, so nothing was clicked.");
         if(GetAncestor(WindowFromPoint(at),2)!=window)throw new Failure("covered","Something is covering that spot, so nothing was clicked.");
@@ -713,7 +716,7 @@ internal static class TalbyDesktopHost {
         if(action=="launch-package")return LaunchPackage(request);
         if(action=="version")return new { protocol=1,platform="windows-x64",capabilities=new[]{"windows","geometry","focus","position","app-registration","app-launch","read","controls","click-front","click-point","list-front","context-front","seek-text","select-text"} };
         if(action=="display"){var display=ActiveDisplay();return new { device=display.Device,workArea=Bounds(display.Work) };}
-        if(action=="foreground")return new { window=Describe(GetForegroundWindow(),true) };
+        if(action=="foreground")return new { window=Describe(Front(),true) };
         if(action=="click-front")return ClickFront(request);
         if(action=="click-point")return ClickPoint(request);
         if(action=="list-front")return ListFront(request);
@@ -741,7 +744,7 @@ internal static class TalbyDesktopHost {
         if(action=="read"){var contents=ReadWindow(window);Verify(target);return new { window=Describe(window),contents=contents };}
         if(action=="act")return ActWindow(window,request);
         if(action=="focus"){
-            SideEffectStarted=true;if(IsIconic(window))ShowWindowAsync(window,9);SetForegroundWindow(window);Wait(()=>GetForegroundWindow()==window,"Windows needs a click in Talby before this window can be brought forward.",true,"focus_denied");Verify(target);return new { window=Describe(window),focused=true };
+            SideEffectStarted=true;if(IsIconic(window))ShowWindowAsync(window,9);SetForegroundWindow(window);Wait(()=>Front()==window,"Windows needs a click in Talby before this window can be brought forward.",true,"focus_denied");Verify(target);return new { window=Describe(window),focused=true };
         }
         string position=Str(request,"position",12);if(position!="left"&&position!="right"&&position!="center"&&position!="maximize")throw new Failure("request","Choose left, right, center or maximize.");
         if(!(bool)before["resizable"])throw new Failure("fixed_size","This window does not allow resizing.");

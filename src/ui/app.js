@@ -877,7 +877,8 @@ function baseIntelligenceLine(next){
   return {place:'idle',text:mode==='auto'?'Quick actions stay on your device.':`${label} · quick actions stay on your device`};
 }
 function renderIntelligenceLine(next){
-  const line=intelligenceLine(next),chip=$('intelligence-chip'),text=$('privacy-line');
+  if(!next)return;
+  const line=foreseen&&commandInput.value.trim()===foreseen.words?foreseen.line:intelligenceLine(next),chip=$('intelligence-chip'),text=$('privacy-line');
   if(!chip||!text){if(text)setText(text,line.text);return;}
   if(text.textContent===line.text&&chip.dataset.place===line.place)return;
   // A short crossfade instead of an abrupt label swap; reduced motion skips it in CSS.
@@ -921,6 +922,13 @@ function getReady(text){
   const words=String(text||'').trim(),now=Date.now();if(words.length<6||words.length>200||(words===readyText&&now-readyAt<10000)||typeof window.talby?.ready!=='function')return;
   readyText=words;readyAt=now;window.talby.ready(words).catch(()=>{});
 }
+// Where the words in the box will go, shown under it before they are sent.
+let foreseen=null,foreseeTimer=0;
+commandInput.addEventListener('input',()=>{
+  if(foreseen&&commandInput.value.trim()!==foreseen.words){foreseen=null;renderIntelligenceLine(state);}
+  clearTimeout(foreseeTimer);foreseeTimer=setTimeout(async()=>{const words=commandInput.value.trim();if(!words||typeof window.talby?.foresee!=='function')return;
+    try{const r=await window.talby.foresee(words);if(r?.line&&commandInput.value.trim()===words){foreseen={words,line:r.line};renderIntelligenceLine(state);}}catch{}},120);
+});
 commandInput.addEventListener('input',()=>{clearTimeout(readyTimer);readyTimer=setTimeout(()=>getReady(commandInput.value),120);});
 for(const kind of ['pointerover','focusin'])document.addEventListener(kind,event=>{const b=event.target?.closest?.('button[data-say],button[data-command]');if(b)getReady(b.dataset.say||b.dataset.command);},{passive:true});
 // How long Talby's own work took in this session, measured on this PC. Durations only; no words are kept.
