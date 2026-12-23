@@ -107,6 +107,8 @@ test('round two: quick answers, definitions, a finished timer, the day and a pla
   const done=card(state([reply('Your 300-second timer is complete.','timer')]));
   assert.deepEqual([done.type,done.label,done.caption],['done','5-minute timer','Your 5-minute timer is done.']);
   assert.equal(card(state([reply('Your 3600-second timer is complete.','timer')])).label,'1-hour timer');
+  assert.equal(card(state([reply('Your 9-minute timer is complete.','timer')])).label,'9-minute timer');
+  assert.equal(card(state([reply('Your '+require('../src/core/everyday-commands.cjs').timerName(5400)+' is complete.','timer')])).label,'90-minute timer');
   assert.deepEqual([card(state([reply('Reminder: Call mum','timer')])).label],['Call mum']);
   const day=card(state([reply('Wednesday, 2 December.\nToday, Athens: clear sky, 10–18°C.\nTasks: 1 overdue, 2 due today (6 open in total).\n1. Send invoice · due yesterday\n2. Call bank · due today\nCalendar and email aren’t connected yet.','briefing')]));
   assert.deepEqual([day.type,day.date,day.overdue,day.today,day.open,day.items.map(i=>[i.name,i.late])],['agenda','Wednesday, 2 December',1,2,6,[['Send invoice',true],['Call bank',false]]]);

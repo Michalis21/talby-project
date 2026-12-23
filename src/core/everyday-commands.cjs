@@ -181,6 +181,8 @@ function parseStopwatch(s){
   return null;
 }
 function humanDuration(seconds){const h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60),s=Math.round(seconds%60);return [h&&h+' h',m&&m+' min',(!h&&s)&&s+' s'].filter(Boolean).join(' ')||'0 s';}
+// A timer is named the way it was asked for: 540 seconds is a “9-minute timer”, never a “540 second timer”.
+function timerName(seconds){return (seconds%3600===0?seconds/3600+'-hour':seconds%60===0?seconds/60+'-minute':seconds+'-second')+' timer';}
 function formatElapsed(ms){const t=Math.max(0,Math.floor(ms/1000)),h=Math.floor(t/3600),m=Math.floor(t%3600/60),sec=t%60;return (h?h+':'+String(m).padStart(2,'0'):String(m))+':'+String(sec).padStart(2,'0');}
 // Pure state transition: Talby stores {running, startedAt, elapsedMs, laps}.
 function stopwatchStep(state,op,now=Date.now()){
@@ -195,4 +197,4 @@ function stopwatchStep(state,op,now=Date.now()){
 }
 function validStopwatchState(v){return v&&typeof v==='object'&&typeof v.running==='boolean'&&(v.startedAt===null||Number.isFinite(v.startedAt))&&Number.isFinite(v.elapsedMs)&&v.elapsedMs>=0&&Array.isArray(v.laps)&&v.laps.length<=50&&v.laps.every(Number.isFinite)?{running:v.running,startedAt:v.running?v.startedAt:null,elapsedMs:v.elapsedMs,laps:v.laps}:null;}
 
-module.exports={original,humanDuration,parseClock,secondsUntil,parseClockReminder,parseClockAlarm,parseFocus,parseMultipleTimers,parseStopwatch,stopwatchStep,validStopwatchState,formatElapsed,STOPWATCH_OPS};
+module.exports={original,humanDuration,timerName,parseClock,secondsUntil,parseClockReminder,parseClockAlarm,parseFocus,parseMultipleTimers,parseStopwatch,stopwatchStep,validStopwatchState,formatElapsed,STOPWATCH_OPS};

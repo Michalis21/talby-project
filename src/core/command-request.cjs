@@ -61,7 +61,8 @@ function normalizeRequestOnce(raw){
   if(command){
     const polite='for me|please|thanks|thank you(?: so much| very much)?|thanks a lot|many thanks|cheers|if you can|if you could|if possible|when you get a chance|when you can|real quick|quickly|asap|would you|will you|ok(?:ay)?';
     const courtesy=rx(`[,\\s]+(?:${device?'right now|now|':''}${polite})[.!?]*$`,'i');
-    for(let i=0;i<4;i++){const tail=clean.match(courtesy);if(!tail||tail.index<4)break;clean=clean.slice(0,tail.index);}
+    for(let i=0;i<4;i++){const tail=clean.match(courtesy);// "Play Thank You" is a song: a verb that needs a thing is never left alone.
+      if(!tail||tail.index<4||/(?:^|\s)(?:play|search(?: for)?|find|look up)$/i.test(clean.slice(0,tail.index).trim()))break;clean=clean.slice(0,tail.index);}
     // A spoken command's closing "." or "?" is not part of a folder name, a search or a reminder.
     clean=clean.replace(/(?<=[\p{L}\p{N})\]"'’])[.!?]+$/u,'');
   }
