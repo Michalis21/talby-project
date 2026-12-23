@@ -1546,6 +1546,19 @@ window.TalbyGhost?.attach(commandInput,()=>[
   ...(state?.messages||[]).filter(m=>m.role==='user').map(m=>m.content??m.text).reverse(),
   ...(state?.learned||[]).map(row=>row.example),...(state?.moments?.says||[]).map(item=>item.say),
   ...(state?.capabilities||[]).map(row=>row.example),...SCREEN_SKILLS.map(row=>row.example)]);
+// ↑ in an empty box brings back what you asked, ↓ walks forward again (CAT-A462).
+let recalled=-1;
+commandInput.addEventListener('input',event=>{if(event.isTrusted)recalled=-1;});
+commandInput.addEventListener('keydown',event=>{
+  if((event.key!=='ArrowUp'&&event.key!=='ArrowDown')||event.defaultPrevented||event.isComposing||event.shiftKey||event.ctrlKey||event.metaKey||event.altKey)return;
+  const past=[...new Set((state?.messages||[]).filter(m=>m.role==='user').map(m=>m.content??m.text).reverse())];
+  if(commandInput.value&&commandInput.value!==past[recalled])return;
+  const next=event.key==='ArrowUp'?Math.min(recalled+1,past.length-1):recalled-1;
+  if(!past.length||(recalled<0&&next<0))return;
+  event.preventDefault();recalled=Math.max(next,-1);
+  commandInput.value=recalled<0?'':past[recalled];commandInput.dispatchEvent(new Event('input',{bubbles:true}));
+  commandInput.setSelectionRange(commandInput.value.length,commandInput.value.length);
+});
 for(const id of ['settings-button','mic-status'])$(id).onclick=settingsModal;
 $('provider-button').onclick=account;// An answer shown before Enter can be taken straight away: click it, or Ctrl+C with nothing selected (CAT-A461).
 async function copyAnswer(){try{await navigator.clipboard.writeText($('privacy-line').textContent);const chip=$('intelligence-chip');chip.classList.add('is-copied');setText($('toast-announcement'),'Answer copied.');setTimeout(()=>chip.classList.remove('is-copied'),1600);}catch{toast('The answer couldn’t be copied.');}}
@@ -1708,6 +1721,8 @@ document.addEventListener('visibilitychange',()=>{
 document.addEventListener('keydown',event=>{
   if(event.defaultPrevented||event.isComposing||event.repeat||document.querySelector('dialog[open]'))return;
   if(event.key==='Escape'&&taskBusy())act(()=>window.talby.cancel());
+  // Just start typing: a letter pressed anywhere that isn't a control lands in the box (CAT-A462).
+  if(event.key.length===1&&event.key!==' '&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&!event.target.closest?.('input,textarea,select,button,a,summary,[contenteditable],[role=button],[role=listbox],[role=menu]'))commandInput.focus();
   if(state&&(event.ctrlKey||event.metaKey)&&!event.altKey&&!event.shiftKey&&event.key.toLowerCase()==='k'){
     event.preventDefault();
     history(true);
