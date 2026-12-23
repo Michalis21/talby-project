@@ -22,3 +22,10 @@ test('a battery reminder needs no words of its own, and selected words can be co
   const r=interpretRequest('Remind me when the battery is low');assert.deepEqual([r.topic,r.op,r.rule.on,r.rule.at],['rules','add','battery-low',20]);
   assert.equal(interpretRequest('Count the words in the selected text').put,'count');
 });
+
+test('camera, the busiest app and time left, said the everyday way',()=>{
+  assert.deepEqual(interpretRequest('Take a selfie'),{type:'start-app',name:'camera'});
+  assert.equal(interpretRequest('What is using the most memory?').control,'health');
+  assert.equal(interpretRequest('How much longer on the timer').type,'timer-list');
+  assert.equal(interpretRequest('Take a picture of the screen').type,'screenshot');
+});
