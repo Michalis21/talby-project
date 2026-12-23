@@ -346,7 +346,7 @@ function parseIntentOnce(raw) {
   {const heard=require('./voice-heard.cjs').parseVoiceHeard(clean);if(heard)return heard;}
   {const doctor=require('./mic-doctor.cjs').parseMicDoctor(clean);if(doctor)return doctor;}
   {const crash=require('./crash-log.cjs').parseCrashAsk(clean);if(crash)return crash;}
-  {const check=require('./self-check.cjs').parseSelfCheckAsk(clean);if(check)return check;}
+  {const check=require('./self-check.cjs').parseSelfCheckAsk(clean)||require('./self-test.cjs').parseSelfTest(clean);if(check)return check;}
   {const problem=require('./problem-notes.cjs').parseProblemAsk(clean);if(problem)return problem;}
   // Transparency on demand (authentic Talby, innovations 12–14).
   {const q=subject.replace(/[?.!]+$/,"");
