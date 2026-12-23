@@ -59,7 +59,8 @@ function cleanMoves(value){
     if(!e||typeof e.key!=='string'||e.key.length>700||typeof e.expect!=='string'||!e.expect||e.expect.length>80||!Array.isArray(e.moves)||!e.moves.length||e.moves.length>MAX_STEPS)continue;
     const moves=e.moves.map(cleanMove);if(moves.some(m=>!m))continue;
     const slot=e.slot&&typeof e.slot.before==='string'&&typeof e.slot.after==='string'&&typeof e.slot.app==='string'&&slotOf(e.key.slice(0,e.key.lastIndexOf('|')),moves,e.expect);
-    out.push({key:e.key,expect:e.expect,moves,at:Number.isFinite(e.at)?e.at:0,...(slot?{slot:{...slot,app:e.slot.app}}:{})});
+    const alias=typeof e.alias==='string'&&/^[^\x00-\x1f\x7f]{2,40}$/.test(e.alias)?e.alias:null;
+    out.push({key:e.key,expect:e.expect,moves,at:Number.isFinite(e.at)?e.at:0,...(alias?{alias}:{}),...(slot?{slot:{...slot,app:e.slot.app}}:{})});
   }
   return out.slice(-MAX);
 }
@@ -72,7 +73,8 @@ function learn(list,{goal,result,now=Date.now()}){
   if(run.moves.some(m=>m.do==='type'&&!said.includes(` ${fold(m.text)} `)))return old;
   const moves=run.moves.map(cleanMove);if(moves.some(m=>!m))return old;
   const key=keyOf(goal,run.app),slot=slotOf(goal,moves,result.expect);
-  return [...old.filter(e=>e.key!==key),{key,expect:result.expect,moves,at:now,...(slot?{slot:{...slot,app:fold(run.app)}}:{})}].slice(-MAX);
+  const alias=old.find(e=>e.key===key)?.alias;
+  return [...old.filter(e=>e.key!==key),{key,expect:result.expect,moves,at:now,...(alias?{alias}:{}),...(slot?{slot:{...slot,app:fold(run.app)}}:{})}].slice(-MAX);
 }
 // What would be repeated for this request is what gets dropped, whether it was learned from these words or others.
 const forget=(list,goal,app)=>{const all=cleanMoves(list),found=find(all,goal,app),gone=found?.entry||found;return all.filter(e=>e!==gone);};
@@ -80,9 +82,23 @@ const forget=(list,goal,app)=>{const all=cleanMoves(list),found=find(all,goal,ap
 function tell(list){
   const all=cleanMoves(list).sort((a,b)=>b.at-a.at);
   if(!all.length)return 'I haven’t learned any tasks yet. When something on your screen works once, I can usually do it again by myself.';
-  const lines=all.slice(0,12).map(e=>{const app=e.key.slice(e.key.lastIndexOf('|')+1),said=e.slot?`${e.slot.before} … ${e.slot.after}`.trim():e.key.slice(0,e.key.lastIndexOf('|'));return `• “${said}”${app?` in ${app}`:''}`;});
+  const lines=all.slice(0,12).map(e=>{const app=e.key.slice(e.key.lastIndexOf('|')+1),said=e.slot?`${e.slot.before} … ${e.slot.after}`.trim():e.key.slice(0,e.key.lastIndexOf('|'));return `• ${e.alias?`**${e.alias}**: `:''}“${said}”${app?` in ${app}`:''}`;});
   return `I can do ${all.length===1?'this':'these'} by myself, with no AI:\n${lines.join('\n')}${all.length>12?`\n…and ${all.length-12} more.`:''}\nSay “forget the last task you learned” or “forget learned moves” to remove them.`;
+}
+// Your own words for a learned task (CAT-A513): “call that task morning setup”, then just “morning setup”.
+function name(list,alias,now=Date.now()){
+  const all=cleanMoves(list),last=all.reduce((a,e)=>!a||e.at>=a.at?e:a,null);if(!last)return null;
+  // A name belongs to one task only.
+  const next=all.map(e=>e===last?{...e,alias,at:now}:e.alias&&fold(e.alias)===fold(alias)?(({alias:_,...rest})=>rest)(e):e);
+  return {list:next,goal:last.key.slice(0,last.key.lastIndexOf('|')),app:last.key.slice(last.key.lastIndexOf('|')+1)};
+}
+// The task these words name, or null: the name itself, or “do/run/start (my) <name>”.
+function named(list,text){
+  if(typeof text!=='string'||text.length>80)return null;
+  const said=fold(text).replace(/^(?:hey |ok |okay )?(?:talby|tolby) /,'').replace(/ please$/,''),bare=said.replace(/^(?:do|run|start) (?:my |the )?/,'').replace(/^my /,'');
+  const e=cleanMoves(list).find(x=>x.alias&&[said,bare].includes(fold(x.alias).replace(/^my /,'')));
+  return e?{alias:e.alias,goal:e.key.slice(0,e.key.lastIndexOf('|')),app:e.key.slice(e.key.lastIndexOf('|')+1)}:null;
 }
 const newest=list=>cleanMoves(list).sort((a,b)=>b.at-a.at)[0]||null;
 const forgetLast=list=>{const all=cleanMoves(list),gone=all.reduce((a,e)=>!a||e.at>=a.at?e:a,null);return all.filter(e=>e!==gone);};
-module.exports={tell,newest,forgetLast,recall,learn,forget,cleanMoves,keyOf,MAX,MAX_STEPS};
+module.exports={name,named,tell,newest,forgetLast,recall,learn,forget,cleanMoves,keyOf,MAX,MAX_STEPS};

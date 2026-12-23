@@ -218,3 +218,16 @@ test('a right-click only opens a menu, so it never waits for a yes (CAT-A512)',(
   assert.deepEqual(ca.parseReply({steps:[{do:'right',n:1}],finished:false,expect:'',say:''},2).steps,[{do:'right',n:1}]);
   assert.equal(ca.needsYes({do:'right'},{name:'Delete all'},{}),null);
 });
+
+test('a learned task can be given your own name and run by it (CAT-A513)',()=>{
+  const learned=require('../src/core/learned-moves.cjs');
+  assert.deepEqual(ca.parseCloudActions('Talby, call that task morning setup please'),{op:'name',name:'morning setup'});
+  assert.deepEqual(ca.parseCloudActions('save this task as tidy up'),{op:'name',name:'tidy up'});
+  assert.equal(ca.parseCloudActions('call that number'),null);
+  const saved=[{key:'turn on wrap lines|notepad',expect:'Wrapped',moves:[{do:'key',combo:'ctrl+h'}],at:1}];
+  const {list,goal}=learned.name(saved,'Morning setup',2);assert.equal(goal,'turn on wrap lines');
+  for(const said of ['morning setup','Do my morning setup','run morning setup please'])assert.equal(learned.named(list,said)?.goal,'turn on wrap lines',said);
+  assert.equal(learned.named(list,'what is a morning setup'),null);
+  assert.match(learned.tell(list),/\*\*Morning setup\*\*/);
+  assert.equal(learned.name([],'x'),null);
+});

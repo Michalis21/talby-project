@@ -95,6 +95,9 @@ async function run({assert,report,db,command,last,front,swapFree,lookError,clear
     assert('“Show me how” highlights the step, presses nothing, and goes on once the person has pressed it (CAT-A506) · '+pointed+' · '+shownReply.replace(/\s+/g,' ').slice(0,120),pointed&&untouched&&/^That’s it, you did it/.test(shownReply)&&sent.length===asks+1);
     const listed=await say('What have you learned to do?');
     assert('“What have you learned to do?” lists the learned tasks, with no AI (CAT-A507) · '+listed.replace(/\s+/g,' ').slice(0,140),/with no AI/.test(listed)&&/label this jar …/.test(listed)&&sent.length===asks+1);
+    // Named in your own words, a learned task runs from those words alone, with no AI.
+    const call=await say('Call that task tidy lines'),n4=sent.length;await press('Start over');await wait(400);await inFront();const byName=await say('Do my tidy lines');
+    assert('A learned task runs by the name you gave it (CAT-A513) · '+call.slice(0,80)+' · '+byName.replace(/\s+/g,' ').slice(0,100),/now means/.test(call)&&/^Done\. I checked/.test(byName)&&sent.length===n4);
     // With no free AI, the model on the PC plans a “show me” and nothing is sent anywhere. Its reply is written here.
     await press('Start over');await wait(400);
     const cloudAsks=sent.length,localAsks=[],noCloud=swapFree({usable:()=>false,act:async()=>{throw new Error('the cloud was asked');}});

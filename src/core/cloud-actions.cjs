@@ -281,6 +281,7 @@ function parseCloudActions(text){
   if(/^(?:forget|clear|delete|erase) (?:the |my |your )?(?:learned moves|learned steps|cloud actions)$/.test(s))return {op:'forget'};
   if(/^(?:what (?:tasks )?have you learned to do|what tasks have you learned|(?:show|list)(?: me)? (?:the |my |your )?learned (?:tasks|moves|steps))$/.test(s))return {op:'list'};
   if(/^(?:forget|delete|remove) (?:the )?(?:last|latest) (?:task|thing) you (?:learned|learnt)$/.test(s))return {op:'forget-last'};
+  const called=/^(?:call|name) (?:that|this|the last) task (.{2,40})$/.exec(s)||/^save (?:that|this|the last) task as (.{2,40})$/.exec(s);if(called)return {op:'name',name:called[1].replace(/^(?:as |“|")|[”".!]+$/g,'').trim()};
   return null;
 }
 

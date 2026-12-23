@@ -680,6 +680,11 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
     if(ca?.op==='list'||ca?.op==='forget-last'){const moves=require('./core/learned-moves.cjs'),last=moves.newest(db.settings.learnedMoves);
       if(ca.op==='forget-last'&&last)persistField('settings',{...db.settings,learnedMoves:moves.forgetLast(db.settings.learnedMoves)});
       intent={type:'help',topic:'note-answer',message:ca.op==='list'?moves.tell(db.settings.learnedMoves):last?`Forgot “${last.key.slice(0,last.key.lastIndexOf('|'))}”.`:'I haven’t learned any tasks yet.'};}
+    else if(ca?.op==='name'){const moves=require('./core/learned-moves.cjs');
+      // A name that already does something of its own, such as “stop”, would be taken away from it.
+      const taken=!['ai','blocked','clarify'].includes(interpretRequest(ca.name,{messages:[]}).type),named=taken?null:moves.name(db.settings.learnedMoves,ca.name);
+      if(named)persistField('settings',{...db.settings,learnedMoves:named.list});
+      intent={type:'help',topic:'note-answer',message:taken?`“${ca.name}” already means something to me. Try another name.`:named?`Okay. “${ca.name}” now means “${named.goal}”${named.app?` in ${named.app}`:''}. Just say it.`:'I haven’t learned a task to name yet. Do one on your screen first, then name it.'};}
     else if(ca){const kept=require('./core/learned-moves.cjs').cleanMoves(db.settings.learnedMoves).length;cloudPause=null;
       if(ca.op==='forget')persistField('settings',{...db.settings,learnedMoves:[]});else persistField('settings',{...db.settings,cloudActions:ca.op==='on',...(ca.op==='off'?{cloudWords:false}:{})});
       intent={type:'help',topic:'note-answer',message:ca.op==='on'?'Cloud actions are on. When I don’t know how to do something myself, your free AI works out the steps from the names on the screen, never a picture.'+(freeCloud?.snapshot().connected?'':' Connect free AI in Account & plan to use them.'):ca.op==='off'?'Cloud actions are off. Nothing about your screen goes to a cloud AI.':kept?`Forgot the ${kept===1?'one task':`${kept} tasks`} I had learned to do.`:'I haven’t learned any tasks yet.'};}}
@@ -787,8 +792,9 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
     // Typed plans, copied or screen text, documents, Local only, Manual and private mode never come here.
     if(!write&&!agentPlan&&source!=='schedule'&&process.platform==='win32'&&desktopBridge&&!selectedFile&&!require('./core/free-eligibility.cjs').originsOf(intent).length){
       const last=currentChat().messages.slice(0,-1).at(-1);
-      const goal=cloudWaiting(text)?.goal||require('./core/cloud-actions.cjs').cloudGoal(text,intent,{writing:writingRequest(text),afterAnswer:last?.role==='assistant'&&['ai','ai-local'].includes(last.kind)&&Date.now()-last.time<600000});
-      const reply=goal&&await cloudAction(goal,{text,wentAhead,again:cloudAgain,signal,scope,taskId,find:intent.type==='numbers'?intent.query:null,source});
+      const mine=require('./core/learned-moves.cjs').named(db.settings.learnedMoves,text);
+      const goal=cloudWaiting(text)?.goal||mine?.goal||require('./core/cloud-actions.cjs').cloudGoal(text,intent,{writing:writingRequest(text),afterAnswer:last?.role==='assistant'&&['ai','ai-local'].includes(last.kind)&&Date.now()-last.time<600000});
+      const reply=goal&&await cloudAction(goal,{text,wentAhead,again:cloudAgain,signal,scope,taskId,find:intent.type==='numbers'?intent.query:null,source,mine});
       if(reply){tallyAs=reply.used||null;delete reply.used;if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}
     }
     if(intent.type==='blocked')throw Object.assign(new Error(intent.message+(process.platform==='win32'&&freeCloud?.snapshot().connected===false&&!['local','manual'].includes(normalizeMode(db.settings.routeMode))&&db.settings.cloudActions!==false&&require('./core/cloud-actions.cjs').cloudGoal(text,intent)?' Or connect free AI in Account & plan, and I can work out the steps in the app in front.':'')),{reason:intent.reason,notStarted:true});
@@ -1205,7 +1211,7 @@ async function prepareLocal(intent,signal){
 }
 // Cloud actions (CAT-A501): the loop, its checks and its words live in core/cloud-actions.cjs. Here it gets eyes, hands and the free AI.
 // Returns null when this can't or may not run, so the request goes on the usual way.
-async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=null,source='text'}){
+async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=null,source='text',mine=null}){
   const ca=require('./core/cloud-actions.cjs'),moves=require('./core/learned-moves.cjs'),{personalReason}=require('./core/free-eligibility.cjs');
   const waiting=cloudWaiting(text);cloudPause=null;lastGoAhead=null;
   // “Show me how to …” presses nothing, so the model on this PC may plan it when the cloud can't or mayn't: nothing leaves.
@@ -1220,6 +1226,8 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
     catch(error){if(signal.aborted)throw error;return {window:null,items:[]};}};
   // “Show me how to …” points at each step and lets the person do it (CAT-A506).
   const first=await look(),known=first.window&&!waiting&&!ca.isGame(goal)?moves.recall(db.settings.learnedMoves,goal,first.window.app):null;
+  // A task you named belongs to the app it was learned in; elsewhere, say so rather than guess.
+  if(mine&&!known&&!waiting)return {message:`“${mine.alias}” is something I learned in ${mine.app||'another app'}. Bring it to the front and say it again.`,evidence:{state:'unchanged',method:'local-state'}};
   // One control has exactly that name: pointing at it needs no AI.
   if(find&&first.window&&controlGuide.matches(first.items,find).length===1)return null;
   const usable=!cloudOff&&freeCloud?.usable()===true,onDevice=showing&&!usable&&localAI?.installed()===true;if(!usable&&!known&&!onDevice)return null;
