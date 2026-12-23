@@ -1247,11 +1247,12 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
         try{shot=await captureWindowFile(window);const {results:[one]=[]}=await windowsOcr([shot.file],{signal,words:true});return one?.ok?require('./core/screen-words.cjs').screenWords(one,window):{items:[],text:''};}
         catch(error){if(signal.aborted)throw error;return {items:[],text:''};}finally{await shot?.cleanup();}},
       words:async window=>{try{return (await again3(()=>desktopBridge.contextFront(window.handle,{signal}))).texts.join(' ');}catch(error){if(signal.aborted)throw error;return '';}},
-      click:async(item,handle)=>{
+      click:async(item,handle,how='click')=>{
         const action={type:'click',name:item.name.trim().slice(0,80)},view={label:item.name.slice(0,80)};
         const receipt=extensionPolicy?await extensionPolicy.authorize(action,{scope,taskId,signal,target:view}):null;
         signal.throwIfAborted();if(receipt)extensionPolicy.assertDispatchAllowed(action,{scope,taskId,receipt});
-        if(item.point)await desktopBridge.clickPoint({...item.point,handle},{talbyPid:process.pid,signal});else await desktopBridge.clickRef(item.ref,handle,{signal});},
+        if(how==='double'){const b=item.bounds,at=item.point||(b&&{x:Math.round(b.x+b.width/2),y:Math.round(b.y+b.height/2)});if(!at)throw new Error('I couldn’t tell where that is on the screen, so I left it.');await desktopBridge.clickPoint({...at,handle,how},{talbyPid:process.pid,signal});}
+        else if(item.point)await desktopBridge.clickPoint({...item.point,handle},{talbyPid:process.pid,signal});else await desktopBridge.clickRef(item.ref,handle,{signal});},
       keys:step=>act(step.do==='type'?{type:'keys',text:step.text,repeat:1}:step.do==='key'?{type:'keys',combo:step.combo,repeat:1}:{type:'keys',scroll:step.direction,repeat:3}),
       open:async name=>{const target=interpretRequest('open '+name,{messages:[]});if(!['app','website','start-app','address'].includes(target.type))return false;
         try{await act(target);return true;}catch(error){if(signal.aborted||/blocked in Extensions/.test(error.message))throw error;return false;}},

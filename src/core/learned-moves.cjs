@@ -11,7 +11,8 @@ const MAX=40,MAX_STEPS=12;
 const keyOf=(goal,app)=>`${fold(goal)}|${fold(app)}`;
 function cleanMove(m){
   if(!m||typeof m!=='object')return null;const str=(v,n)=>typeof v==='string'&&v.trim()&&v.length<=n&&!/[\x00-\x1f\x7f]/.test(v);
-  if(m.do==='click')return str(m.name,80)&&str(m.kind,40)&&!riskyName(m.name)?{do:'click',name:m.name,kind:m.kind}:null;
+  if(m.do==='click'||m.do==='double')return str(m.name,80)&&str(m.kind,40)&&!riskyName(m.name)?{do:m.do,name:m.name,kind:m.kind}:null;
+  if(m.do==='wait')return {do:'wait'};
   if(m.do==='type')return str(m.text,500)?{do:'type',text:m.text}:null;
   if(m.do==='key'){try{validateKeyStep({type:'keys',combo:m.combo,repeat:1});return {do:'key',combo:m.combo};}catch{return null;}}
   if(m.do==='scroll')return ['up','down'].includes(m.direction)?{do:'scroll',direction:m.direction}:null;

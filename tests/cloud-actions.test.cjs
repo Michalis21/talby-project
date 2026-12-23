@@ -199,3 +199,17 @@ test('a result that shows up late on a slow PC is still confirmed',async()=>{
     words:async()=>++reads>5?'Arrived':'',click:async()=>{},ask:async()=>JSON.stringify({steps:[{do:'click',n:1}],finished:true,expect:'Arrived',say:''})});
   assert.equal(r.state,'done');
 });
+
+test('a double-click opens things, a wait presses nothing, and both are learned (CAT-A510)',()=>{
+  const reply=ca.parseReply({steps:[{do:'double',n:2},{do:'wait'}],finished:false,expect:'',say:''},3);
+  assert.deepEqual(reply.steps,[{do:'double',n:2},{do:'wait'}]);
+  assert.equal(ca.parseReply({steps:[{do:'double',n:9}],finished:false,expect:'',say:''},3),null);
+  assert.equal(ca.needsYes({do:'double'},{name:'Delete all'},{}),'Delete all');
+});
+
+test('more ordinary orders about what is on screen reach cloud actions (CAT-A511)',()=>{
+  const goal=t=>ca.cloudGoal(t,interpretRequest(t,{messages:[]}),{writing:writingRequest(t)});
+  for(const t of ['freeze the top row','merge these cells','block this sender','snooze this email until tomorrow','react to the last message with a heart',
+    'raise my hand','blur my background','share my screen','crop the image to a square','increase the brush size','turn on disappearing messages','invite someone to this channel'])assert.equal(goal(t),t);
+  for(const t of ['report on the economy','share your thoughts','increase my vocabulary','skip to the good news','group therapy near me','print hello world in python'])assert.equal(goal(t),null,t);
+});
