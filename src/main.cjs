@@ -3156,6 +3156,8 @@ app.whenReady().then(async()=>{
   if(process.platform==='win32'&&!smokeMode)setTimeout(()=>startIndex.warm(),6000).unref?.();
   console.log('Talby ready',app.getVersion());
   wentOnline.watch(url=>{db.online=wentOnline.record(db.online,url);},{session:session.defaultSession});
+  // Where a start spends its time, in ms since the process began; the installed-app check prints it.
+  const startup=globalThis.talbyStartup={},mark=name=>{startup[name]=Math.round(process.uptime()*1000);};mark('ready');
   protocol.handle('talby',request=>{const u=new URL(request.url);if(u.host==='report'){const html=reports.get(u.pathname.slice(1));return html?new Response(html,{headers:{'Content-Type':'text/html; charset=utf-8'}}):new Response('Not found',{status:404});}let relative;try{relative=decodeURIComponent(u.pathname);}catch{return new Response('Bad path',{status:400});}const target=path.resolve(UI,'.'+relative);if(u.host!=='app'||!target.startsWith(UI+path.sep))return new Response('Forbidden',{status:403});return net.fetch(pathToFileURL(target).href);});
   const saved=readProfile(dataPath());
   if(saved){
@@ -3176,6 +3178,7 @@ app.whenReady().then(async()=>{
   accountStore=secureFile({file:sessionFile,safeStorage,unavailable:'Secure account storage is unavailable on this computer, so sign-in was not saved.'});
   gateway=new AccountClient({firebase:serviceConfig.firebase,origin:serviceConfig.gatewayOrigin,previewBillingOrigin:serviceConfig.previewBillingOrigin,previewBillingKey,development:!app.isPackaged,open:url=>shell.openExternal(url),load:async()=>{const text=await accountStore.read();return text==null?null:JSON.parse(text);},save:async value=>accountStore.write(value?JSON.stringify(value):null)});
   gateway.on('update',()=>{const nextScope=memoryScope();if(observedVoiceScope!==undefined&&nextScope!==observedVoiceScope){selectedFile=null;browserBridge?.resetContext();desktopBridge?.resetContext().catch(()=>{});resetVoiceRequests('Voice input was cancelled when the account changed.');commandAdmission?.abort();if(runtime.controller)runtime.cancel();else if(runtime.state==='waiting')runtime.set('idle','Ready when you are');}observedVoiceScope=nextScope;syncPersonalMemory().catch(()=>{});syncFolderAccess().catch(()=>{});broadcast();scheduleVoiceDrain();});await gateway.initialize();
+  mark('profile');
   const vault=new MemoryVault({dir:path.join(app.getPath('userData'),'personal-memory'),encrypt:async value=>{if(!await safeStorage.isAsyncEncryptionAvailable())throw new Error('Secure memory storage is unavailable.');return safeStorage.encryptStringAsync(value);},decrypt:async bytes=>(await safeStorage.decryptStringAsync(bytes)).result});
   personalMemory=new PersonalMemory({load:id=>vault.load(id),save:(id,data)=>vault.save(id,data)});await syncPersonalMemory();
   if(!smokeMode&&process.argv.includes('--restart-onboarding')){
@@ -3204,6 +3207,7 @@ app.whenReady().then(async()=>{
   await actionDiagnostics.load();
   extensionPolicy.on('update',view=>{if(view.pending){runtime.set('waiting','Review this action before it runs.');showPill();}broadcast();});
   try{await extensionPolicy.view(memoryScope());}catch{extensionPolicyWarning='Extension permissions could not be opened. Existing encrypted data was preserved; actions remain blocked until access is restored.';}
+  mark('vaults');
   browserBridge=new BrowserBridge({dir:path.join(app.getPath('userData'),'browser-bridge'),resources:app.isPackaged?path.join(process.resourcesPath,'browser'):path.join(ROOT,'browser'),scope:memoryScope});browserBridge.on('update',broadcast);browserBridge.on('dispatch',event=>{if(runtime.controller&&runtime.activity?.startsWith('browser-'))runtime.set('executing',event.action==='read'?'Reading the shared Chrome page…':'Sending your approved request to Chrome…');});
   {let systemManifest=null;try{systemManifest=require('./system-host-manifest.json');}catch{}systemHost=new SystemHost({resources:app.isPackaged?path.join(process.resourcesPath,'desktop'):path.join(ROOT,'desktop'),manifest:systemManifest});}
   desktopBridge=new DesktopBridge({resources:app.isPackaged?path.join(process.resourcesPath,'desktop'):path.join(ROOT,'desktop'),scope:memoryScope});desktopBridge.on('update',broadcast);desktopBridge.on('focus-expired',event=>{if(event.scope!==memoryScope()||runtime.state!=='waiting'||runtime.controller||commandPending)return;runtime.set('error',event.reason==='access-ended'?'The window action ended because access was removed. Choose the window again.':'That window action expired. Ask Talby to focus the window again.');});
@@ -3260,6 +3264,7 @@ app.whenReady().then(async()=>{
   // A fresh profile (development copies run with their own) reuses the model the installed Talby already verified.
   if(app.isPackaged&&!smokeMode&&!localAI.installed()){const installedProfile=path.join(app.getPath('appData'),'talby-desktop','on-device-ai');
     if(path.resolve(installedProfile).toLowerCase()!==path.resolve(localDir).toLowerCase())setTimeout(()=>localAI.importFrom(installedProfile).catch(()=>{}),3000).unref();}
+  mark('services');
   freeCloud=new FreeCloud({
     openUrl:url=>shell.openExternal(url),
     loadKey:()=>freeKeyStore().read(),
@@ -3273,10 +3278,12 @@ app.whenReady().then(async()=>{
   session.defaultSession.setPermissionRequestHandler((_wc,_permission,callback)=>callback(false));session.defaultSession.setPermissionCheckHandler(()=>false);
   const workArea=screen.getPrimaryDisplay().workArea;
   nativeTheme.themeSource=themeSource(db.settings.appearance);
+  mark('beforeWindow');
   main=new BrowserWindow({title:'Talby',width:Math.min(1320,workArea.width-40),height:Math.min(900,workArea.height-40),minWidth:720,minHeight:560,show:false,backgroundColor:nativeTheme.shouldUseDarkColors?'#0e1312':'#f5f2ec',autoHideMenuBar:true,webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
   // Hidden functional-QA windows must keep DOM-frame checks running. Normal
   // dashboards retain Electron's default background resource policy.
   if(smokeMode)main.webContents.setBackgroundThrottling(false);
+  mark('window');main.once('ready-to-show',()=>mark('painted'));
   pill=new BrowserWindow({...pillBounds(screen.getPrimaryDisplay()),title:'Talby · Listening',transparent:true,frame:false,resizable:false,alwaysOnTop:true,skipTaskbar:true,show:false,hasShadow:false,backgroundColor:'#00000000',webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
   pill.setIgnoreMouseEvents(true,{forward:true});
   secureWindow(main);secureWindow(pill);main.webContents.on('did-fail-load',(_e,code,description)=>console.error('Talby load:',code,description));main.webContents.on('console-message',event=>{if(event.level==='error')console.error('Renderer:',event.message);});
