@@ -189,7 +189,7 @@ const HOMOPHONES=[
   // Heard from accented voices in the measurement run (CAT-A453).
   [/^(?:10|ten|then|tern|burn|curn|purn|during)[ -]?(on|off|up|down) (?=\S)/i,'turn $1 '],[/^(?:to )?(?:crawl|growl|scrolls|scrawl) (down|up)!?$/i,'scroll $1'],
   [/^it'?s (chrome|spotify|notepad|word|excel|edge|discord|steam|calculator) open$/i,'is $1 open'],[/^(?:give|gip) (?:this|the) song$/i,'skip this song'],
-  [/^go my downloads$/i,'show my downloads']
+  [/^go my downloads$/i,'show my downloads'],[/^speaks lower$/i,'speak slower']
 ];
 // These only ever read, look or press an everyday key; anything that sends, deletes or buys is never reached this way.
 const NEVER=new Set(['ai','blocked','clarify','power','files','file','send','email','clipboard','recycle-bin','type','click']);
