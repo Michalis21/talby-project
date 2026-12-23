@@ -103,3 +103,7 @@ test('“this” gets the name of the page or document in front, and only an exa
   assert.equal(rm.cleanAbout({name:'x',url:'javascript:alert(1)'}),null);assert.deepEqual(rm.cleanAbout({name:'x',url:'https://a.example/',y:1}),{name:'x',url:'https://a.example/'});
   assert.match('Open it',rm.OPEN_IT);assert.doesNotMatch('Open it in Word',rm.OPEN_IT);
 });
+test('between 4 and 6 a.m. “remind me about this tomorrow” says which morning can be set',t=>{
+  t.mock.timers.enable({apis:['Date'],now:new Date(2026,11,2,4,30,0).getTime()});
+  assert.match(require('../src/core/intent.cjs').parseIntent('Remind me about this tomorrow').message,/^Before dawn.*“Remind me at .+ about this”/);
+});
