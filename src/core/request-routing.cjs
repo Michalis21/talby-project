@@ -128,6 +128,8 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
   if(!pending){const sum=require('./sum-it.cjs').parseSum(text,readClipboard);if(sum)return sum;}
   // "Search for what I copied", "open the link I copied", "google this" (CAT-A631).
   if(!pending){const copied=require('./copied.cjs').parseCopied(text,readClipboard);if(copied)return copied.type==='clarify'?copied:copied.type==='help'?copied:validateAction(copied);}
+  const exact=require('./exact-zoom.cjs').exactZoom(text);
+  if(exact){if(exact.message)return {type:'clarify',message:exact.message};text=exact.text;}
   let intent=parseIntent(text);
   {const refined=require('./search-refine.cjs').refine(text,intent,messages,parseIntent);if(refined)return refined;}
   // Everyday words for Tolby and the calendar: “What’s next?”, “Leave me alone until 3”, “How’s my week looking?” (CAT-A406).
