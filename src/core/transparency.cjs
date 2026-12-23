@@ -61,7 +61,7 @@ function learningLog(chats=[],dictionary=[],now=Date.now()){
     for(const x of misses.slice(0,3))out.push(`• “${x.asked}”: ${x.said}`);
   }
   if(learned.length)out.push(`What changed: dictation now writes ${learned.slice(0,3).map(d=>`“${d.write}” when it hears “${d.heard[0]}”`).join(', ')}${learned.length>3?`, and ${learned.length-3} more`:''}, from your corrections.`);
-  out.push('Tell me “that’s wrong” any time and I’ll count it here.');
+  out.push('Tell me “that’s wrong” any time and I’ll count it here. Say “That didn’t work” to keep a note you can send us.');
   return out.join('\n');
 }
 

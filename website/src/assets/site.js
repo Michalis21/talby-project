@@ -293,3 +293,17 @@
     }, { passive: true });
   }
 })();
+
+// Pull the plug: the switch only marks which examples need a connection. It changes nothing else.
+(() => {
+  const section = document.querySelector('.plug'); if (!section) return;
+  const button = section.querySelector('.plug-switch'), count = section.querySelector('.plug-count');
+  const all = section.querySelectorAll('.plug-ask'), offline = section.querySelectorAll('.plug-ask[data-net="no"]').length;
+  button.hidden = false;
+  button.addEventListener('click', () => {
+    const on = button.getAttribute('aria-checked') !== 'true';
+    button.setAttribute('aria-checked', String(on));
+    section.classList.toggle('unplugged', !on);
+    count.textContent = on ? '' : `Internet off: ${offline} of these ${all.length} still work.`;
+  });
+})();

@@ -80,6 +80,7 @@ function openAnything(rawName){
   if(!name)return null;
   const address=webAddress(name);if(address)return {type:'address',host:address.host,url:address.url};
   const folder=knownFolder(name);if(folder)return {type:'known-folder',folder};
+  if(/^(?:the )?folder (?:of|for|with) (?:my |the )?(?:latest|last|most recent|newest) download$/i.test(name))return {type:'known-folder',folder:'downloads'};
   const app=name.replace(/^(?:the|my)\s+/i,'').replace(/\s+(?:app|application|program)$/i,'').trim();
   if(plausibleAppName(app))return {type:'start-app',name:app.slice(0,40)};
   return null;
@@ -347,6 +348,7 @@ function parseIntentOnce(raw) {
   {const doctor=require('./mic-doctor.cjs').parseMicDoctor(clean);if(doctor)return doctor;}
   {const crash=require('./crash-log.cjs').parseCrashAsk(clean);if(crash)return crash;}
   {const check=require('./self-check.cjs').parseSelfCheckAsk(clean)||require('./self-test.cjs').parseSelfTest(clean);if(check)return check;}
+  {const problem=require('./problem-notes.cjs').parseProblemAsk(clean);if(problem)return problem;}
   // Transparency on demand (authentic Talby, innovations 12–14).
   {const q=subject.replace(/[?.!]+$/,"");
     if(/^(?:i(?:'m| am) (?:done|finished) (?:for (?:today|the day|tonight)|with (?:today|the day))|close (?:the|my) day|end (?:the|my) day|wrap up (?:my day|the day|for (?:today|the day))|that'?s it for today|good ?night(?: talby)?|clock(?:ing)? off|i(?:'m| am) (?:logging|signing) off(?: for (?:today|the day))?)$/.test(q))return {type:'help',topic:'close-day'};
