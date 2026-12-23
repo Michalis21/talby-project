@@ -1239,7 +1239,9 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
   try{
     result=await ca.runCloudAction({goal,look,signal,known,resume:waiting&&waiting.kind!=='consent'?waiting.run:null,approved:wentAhead&&waiting?.kind==='step',
       paused:()=>pausableWorkflow?.requested===true,say:words=>runtime.set(/^Working out/.test(words)?'thinking':'executing',words),
-      show:showing?async({item,window,text:step})=>{runtime.set('executing',`Your turn: ${step}`);hideNumbers();if(item?.bounds)try{await showNumbers(window,[item],{highlight:true,signal});}catch(error){if(signal.aborted)throw error;}}:null,
+      show:showing?async({item,window,text:step})=>{runtime.set('executing',`Your turn: ${step}`);hideNumbers();
+        // With spoken replies on, the step is said too, so your eyes can stay on the app (CAT-A509).
+        if(speaksAnswers())readAloud(step[0].toUpperCase()+step.slice(1)+'.');if(item?.bounds)try{await showNumbers(window,[item],{highlight:true,signal});}catch(error){if(signal.aborted)throw error;}}:null,
       game:ca.isGame(goal),left:()=>freeCloud?.snapshot().remaining??0,local:onDevice,maySee:!onDevice&&db.settings.cloudWords===true,see:onDevice?null:async window=>{
         const {windowsOcr}=require('./core/screen-text.cjs');let shot=null;
         try{shot=await captureWindowFile(window);const {results:[one]=[]}=await windowsOcr([shot.file],{signal,words:true});return one?.ok?require('./core/screen-words.cjs').screenWords(one,window):{items:[],text:''};}
@@ -4104,7 +4106,7 @@ app.whenReady().then(async()=>{
             {const file=selectedFile,mode=db.settings.routeMode;selectedFile=null;db.settings.routeMode='auto';
               try{await require('./dev/cloud-actions-smoke.cjs').run({assert,report,db,command,last:()=>currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'',front:()=>desktopBridge.foregroundWindow({}),
                 swapFree:fake=>{const real=freeCloud;freeCloud=Object.assign(Object.create(real),{usable:()=>true,snapshot:()=>({...real.snapshot(),state:'ready',connected:true,usable:true,remaining:48,limit:50})},fake);return ()=>{freeCloud=real;};},
-                swapLocal:fake=>{const real=localAI;localAI=Object.assign(Object.create(real),{installed:()=>true},fake);return ()=>{localAI=real;};},lookError:()=>cloudLookError,pointing:()=>!!numberOverlay,press:async name=>{const {window,items}=await desktopBridge.listFront({talbyPid:process.pid});await desktopBridge.clickRef(items.find(i=>i.name===name).ref,window.handle);},clearSettings:()=>{delete db.settings.cloudActions;db.settings.cloudWords=false;db.settings.learnedMoves=[];save();}});}
+                listen:()=>{const said=[],was=db.settings.readAloud,real=speechEngine.speak;db.settings.readAloud=true;speechEngine.speak=async x=>{said.push(x.text);};return {said,stop:()=>{speechEngine.speak=real;db.settings.readAloud=was;}};},swapLocal:fake=>{const real=localAI;localAI=Object.assign(Object.create(real),{installed:()=>true},fake);return ()=>{localAI=real;};},lookError:()=>cloudLookError,pointing:()=>!!numberOverlay,press:async name=>{const {window,items}=await desktopBridge.listFront({talbyPid:process.pid});await desktopBridge.clickRef(items.find(i=>i.name===name).ref,window.handle);},clearSettings:()=>{delete db.settings.cloudActions;db.settings.cloudWords=false;db.settings.learnedMoves=[];save();}});}
               catch(error){assert('Cloud actions in a real window (CAT-A501) · '+error.message,false);}
               finally{selectedFile=file;db.settings.routeMode=mode;}
               // A closed window leaves nothing in front, and Windows then only brings a fresh app forward.
