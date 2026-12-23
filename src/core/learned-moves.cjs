@@ -60,7 +60,7 @@ function cleanMoves(value){
     const moves=e.moves.map(cleanMove);if(moves.some(m=>!m))continue;
     const slot=e.slot&&typeof e.slot.before==='string'&&typeof e.slot.after==='string'&&typeof e.slot.app==='string'&&slotOf(e.key.slice(0,e.key.lastIndexOf('|')),moves,e.expect);
     const alias=typeof e.alias==='string'&&/^[^\x00-\x1f\x7f]{2,40}$/.test(e.alias)?e.alias:null;
-    out.push({key:e.key,expect:e.expect,moves,at:Number.isFinite(e.at)?e.at:0,...(alias?{alias}:{}),...(slot?{slot:{...slot,app:e.slot.app}}:{})});
+    out.push({key:e.key,expect:e.expect,moves,at:Number.isFinite(e.at)?e.at:0,...(alias?{alias}:{}),...(Number.isFinite(e.used)?{used:e.used}:{}),...(slot?{slot:{...slot,app:e.slot.app}}:{})});
   }
   return out.slice(-MAX);
 }
@@ -68,6 +68,8 @@ function recall(list,goal,app){const found=find(cleanMoves(list),goal,app);if(!f
 // Returns the new list, or the old one when this run must not be kept.
 function learn(list,{goal,result,now=Date.now()}){
   const old=cleanMoves(list),run=result?.run;
+  // Done again from memory: “that task” now means this one.
+  if(result?.state==='done'&&result.learned&&run){const found=find(old,goal,run.app),entry=found?.entry||found;return entry?old.map(e=>e===entry?{...e,used:now}:e):old;}
   if(result?.state!=='done'||result.learned||!run||run.show||run.risky||run.game||run.bad||!run.moves.length||run.moves.length>MAX_STEPS)return old;
   const said=` ${fold(goal)} `;
   if(run.moves.some(m=>m.do==='type'&&!said.includes(` ${fold(m.text)} `)))return old;
@@ -87,9 +89,9 @@ function tell(list){
 }
 // Your own words for a learned task (CAT-A513): “call that task morning setup”, then just “morning setup”.
 function name(list,alias,now=Date.now()){
-  const all=cleanMoves(list),last=all.reduce((a,e)=>!a||e.at>=a.at?e:a,null);if(!last)return null;
+  const all=cleanMoves(list),when=e=>Math.max(e.at,e.used||0),last=all.reduce((a,e)=>!a||when(e)>=when(a)?e:a,null);if(!last)return null;
   // A name belongs to one task only.
-  const next=all.map(e=>e===last?{...e,alias,at:now}:e.alias&&fold(e.alias)===fold(alias)?(({alias:_,...rest})=>rest)(e):e);
+  const next=all.map(e=>e===last?{...e,alias}:e.alias&&fold(e.alias)===fold(alias)?(({alias:_,...rest})=>rest)(e):e);
   return {list:next,goal:last.key.slice(0,last.key.lastIndexOf('|')),app:last.key.slice(last.key.lastIndexOf('|')+1)};
 }
 // The task these words name, or null: the name itself, or “do/run/start (my) <name>”.

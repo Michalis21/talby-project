@@ -230,4 +230,8 @@ test('a learned task can be given your own name and run by it (CAT-A513)',()=>{
   assert.equal(learned.named(list,'what is a morning setup'),null);
   assert.match(learned.tell(list),/\*\*Morning setup\*\*/);
   assert.equal(learned.name([],'x'),null);
+  // Replaying an older task makes it “that task”.
+  const two=[...saved,{key:'open the report|notepad',expect:'Report',moves:[{do:'key',combo:'ctrl+o'}],at:5}];
+  const again=learned.learn(two,{goal:'turn on wrap lines',result:{state:'done',learned:true,run:{app:'notepad'}},now:9});
+  assert.equal(learned.name(again,'x y').goal,'turn on wrap lines');assert.equal(learned.name(two,'x y').goal,'open the report');
 });
