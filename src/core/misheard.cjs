@@ -185,7 +185,11 @@ const HOMOPHONES=[
   [/^(read|check|show) my male$/i,'$1 my mail'],[/\b(?:callender|calender|colander)\b/i,'calendar'],[/^rite (?=an? )/i,'write '],
   [/^scroll (?:done|dawn)$/i,'scroll down'],[/^go (?:bag|beck)$/i,'go back'],[/^(refresh|reload) the paige$/i,'$1 the page'],
   [/^(open a |a )knew tab$/i,'$1new tab'],[/^zoom inn$/i,'zoom in'],[/^paced? it$/i,'paste it'],[/^under that$/i,'undo that'],
-  [/^safe (?=(?:this|the) (?:file|document|page)$)/i,'save '],[/^print these$/i,'print this'],[/^open up you too$/i,'open YouTube']
+  [/^safe (?=(?:this|the) (?:file|document|page)$)/i,'save '],[/^print these$/i,'print this'],[/^open up you too$/i,'open YouTube'],
+  // Heard from accented voices in the measurement run (CAT-A453).
+  [/^(?:10|ten|then|tern|burn|curn|purn|during)[ -]?(on|off|up|down) (?=\S)/i,'turn $1 '],[/^(?:to )?(?:crawl|growl|scrolls|scrawl) (down|up)!?$/i,'scroll $1'],
+  [/^it'?s (chrome|spotify|notepad|word|excel|edge|discord|steam|calculator) open$/i,'is $1 open'],[/^(?:give|gip) (?:this|the) song$/i,'skip this song'],
+  [/^go my downloads$/i,'show my downloads']
 ];
 // These only ever read, look or press an everyday key; anything that sends, deletes or buys is never reached this way.
 const NEVER=new Set(['ai','blocked','clarify','power','files','file','send','email','clipboard','recycle-bin','type','click']);
