@@ -496,7 +496,7 @@ async function drainVoiceInbox(){
 }
 async function syncPersonalMemory(){const scope=memoryScope();if(!personalMemory||!scope)return;try{await personalMemory.read(scope);memoryWarning='';}catch{memoryWarning='Your personal memory could not be opened. Existing encrypted data was preserved.';}broadcast();}
 async function syncFolderAccess(){const scope=memoryScope();if(!folderAccess||!scope)return;try{await folderAccess.view(scope);accessWarning='';}catch{accessWarning='Folder permissions could not be opened. Existing encrypted data was preserved.';}broadcast();}
-function snapshot(){return {clock:require('./core/clock.cjs').style(),profile:profileView(),updates:updater?.status()||null,install:app.isPackaged?installKind():'development',workflow:{canPause:!!pausableWorkflow,pausing:pausableWorkflow?.requested===true},version:app.getVersion(),onboardingSuppressed:smokeMode,localSpeech:localSpeech?.snapshot()||{state:'not-installed',installed:false},extensionPolicy:{...(extensionPolicy?.peek(memoryScope())||{ready:false,policies:{},pending:null}),warning:extensionPolicyWarning},extensions:extensionCatalog({access:folderAccess?.peek(memoryScope()),browser:browserBridge?.snapshot(),desktop:desktopBridge?.snapshot()}),interaction:{...interactionView(currentChat(),memoryScope(),runtime.taskSnapshot(voiceContext())),compact:pillCompact,dismissed:pillDismissed},requestPending:commandPending,state:runtime.state,message:runtime.message,activity:runtime.activity||'idle',visual:runtime.visual||null,voice:{phase:voicePhase,live:voicePhase==='capturing'||dictation.active?voiceLive:null,early:early.last,queued:voiceInbox.size>0,queue:voiceInbox.view(voiceContext()),queueLimit:voiceInbox.limit,preview:voicePreview,notice:voiceNotice},mic,settings:{...db.settings},account:gateway?.snapshot()||{configured:false,signedIn:false},chats:db.chats.map(({messages,pendingClarification,pausedClarification,...rest})=>({...rest,count:messages.length})),active:db.active,messages:currentChat()?.messages||[],timers:db.timers.filter(t=>!t.fired),plan:agentPlans.view({scope:memoryScope(),conversationId:db.active}),files:db.files.map(f=>({name:f.name,size:f.size})),native:true,onDevice:localAI?.snapshot()||{state:'not-installed',installed:false,modelBytes:localManifest.model.bytes},personal:{...(personalMemory?.peek(memoryScope())||{ready:false}),warning:memoryWarning},desktop:desktopBridge?.snapshot()||{state:'off',enabled:false,windows:[]},browser:browserBridge?.snapshot()||{state:'off',enabled:false,connected:0,shared:[],approval:null},access:{...(folderAccess?.peek(memoryScope())||{ready:false,folders:[]}),warning:accessWarning},capabilities,intelligence:{mode:normalizeMode(db.settings.routeMode),manualRoute:db.settings.manualRoute,last:lastRouting,localEngine:db.settings.localEngine,ollama:ollama?.snapshot()||{state:'unchecked',model:null,models:[]},freeCloud:freeCloud?.snapshot()||{state:'disconnected',connected:false,usable:false,remaining:null,limit:null}},dictation:dictationView(),moments:moments(),clipboardHistory:clipHistory.view(),screenMemory:screenMemory.view(),tolby:tolbyView(),shortcut:shortcutBinding?shortcutBinding.replace('CommandOrControl','Ctrl').split('+').join(' + '):'Shortcut unavailable — use the microphone button'};}
+function snapshot(){return {clock:require('./core/clock.cjs').style(),profile:profileView(),updates:updater?.status()||null,install:app.isPackaged?installKind():'development',workflow:{canPause:!!pausableWorkflow,pausing:pausableWorkflow?.requested===true},version:app.getVersion(),onboardingSuppressed:smokeMode,localSpeech:localSpeech?.snapshot()||{state:'not-installed',installed:false},extensionPolicy:{...(extensionPolicy?.peek(memoryScope())||{ready:false,policies:{},pending:null}),warning:extensionPolicyWarning},extensions:extensionCatalog({access:folderAccess?.peek(memoryScope()),browser:browserBridge?.snapshot(),desktop:desktopBridge?.snapshot()}),interaction:{...interactionView(currentChat(),memoryScope(),runtime.taskSnapshot(voiceContext())),compact:pillCompact,dismissed:pillDismissed},requestPending:commandPending,state:runtime.state,message:runtime.message,activity:runtime.activity||'idle',visual:runtime.visual||null,voice:{phase:voicePhase,live:voicePhase==='capturing'||dictation.active?voiceLive:null,early:early.last,queued:voiceInbox.size>0,queue:voiceInbox.view(voiceContext()),queueLimit:voiceInbox.limit,preview:voicePreview,notice:voiceNotice},mic,settings:{...db.settings},account:{...(gateway?.snapshot()||{configured:false,signedIn:false}),premiumOffered:require('./core/launch.cjs').PREMIUM_OFFERED},learned:require('./core/learned-moves.cjs').rows(db.settings.learnedMoves),chats:db.chats.map(({messages,pendingClarification,pausedClarification,...rest})=>({...rest,count:messages.length})),active:db.active,messages:currentChat()?.messages||[],timers:db.timers.filter(t=>!t.fired),plan:agentPlans.view({scope:memoryScope(),conversationId:db.active}),files:db.files.map(f=>({name:f.name,size:f.size})),native:true,onDevice:localAI?.snapshot()||{state:'not-installed',installed:false,modelBytes:localManifest.model.bytes},personal:{...(personalMemory?.peek(memoryScope())||{ready:false}),warning:memoryWarning},desktop:desktopBridge?.snapshot()||{state:'off',enabled:false,windows:[]},browser:browserBridge?.snapshot()||{state:'off',enabled:false,connected:0,shared:[],approval:null},access:{...(folderAccess?.peek(memoryScope())||{ready:false,folders:[]}),warning:accessWarning},capabilities,intelligence:{mode:normalizeMode(db.settings.routeMode),manualRoute:db.settings.manualRoute,last:lastRouting,localEngine:db.settings.localEngine,ollama:ollama?.snapshot()||{state:'unchecked',model:null,models:[]},freeCloud:freeCloud?.snapshot()||{state:'disconnected',connected:false,usable:false,remaining:null,limit:null}},dictation:dictationView(),moments:moments(),clipboardHistory:clipHistory.view(),screenMemory:screenMemory.view(),tolby:tolbyView(),shortcut:shortcutBinding?shortcutBinding.replace('CommandOrControl','Ctrl').split('+').join(' + '):'Shortcut unavailable — use the microphone button'};}
 const dictationCursor=require('./core/dictation-cursor.cjs').createCursor({BrowserWindow,screen});
 function broadcast(){
   if(broadcastScheduled||closing||!main&&!pill)return;
@@ -685,6 +685,11 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
     if(ca?.op==='list'||ca?.op==='forget-last'){const moves=require('./core/learned-moves.cjs'),last=moves.newest(db.settings.learnedMoves);
       if(ca.op==='forget-last'&&last)persistField('settings',{...db.settings,learnedMoves:moves.forgetLast(db.settings.learnedMoves)});
       intent={type:'help',topic:'note-answer',message:ca.op==='list'?moves.tell(db.settings.learnedMoves):last?`Forgot “${last.key.slice(0,last.key.lastIndexOf('|'))}”.`:'I haven’t learned any tasks yet.'};}
+    else if(ca?.op==='name'){const moves=require('./core/learned-moves.cjs');
+      // A name that already does something of its own, such as “stop”, would be taken away from it.
+      const taken=!['ai','blocked','clarify'].includes(interpretRequest(ca.name,{messages:[]}).type),named=taken?null:moves.name(db.settings.learnedMoves,ca.name);
+      if(named)persistField('settings',{...db.settings,learnedMoves:named.list});
+      intent={type:'help',topic:'note-answer',message:taken?`“${ca.name}” already means something to me. Try another name.`:named?`Okay. “${ca.name}” now means “${named.goal}”${named.app?` in ${named.app}`:''}. Just say it.`:'I haven’t learned a task to name yet. Do one on your screen first, then name it.'};}
     else if(ca){const kept=require('./core/learned-moves.cjs').cleanMoves(db.settings.learnedMoves).length;cloudPause=null;
       if(ca.op==='forget')persistField('settings',{...db.settings,learnedMoves:[]});else persistField('settings',{...db.settings,cloudActions:ca.op==='on',...(ca.op==='off'?{cloudWords:false}:{})});
       intent={type:'help',topic:'note-answer',message:ca.op==='on'?'Cloud actions are on. When I don’t know how to do something myself, your free AI works out the steps from the names on the screen, never a picture.'+(freeCloud?.snapshot().connected?'':' Connect free AI in Account & plan to use them.'):ca.op==='off'?'Cloud actions are off. Nothing about your screen goes to a cloud AI.':kept?`Forgot the ${kept===1?'one task':`${kept} tasks`} I had learned to do.`:'I haven’t learned any tasks yet.'};}}
@@ -795,8 +800,9 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
     // Typed plans, copied or screen text, documents, Local only, Manual and private mode never come here.
     if(!write&&!agentPlan&&source!=='schedule'&&process.platform==='win32'&&desktopBridge&&!selectedFile&&!require('./core/free-eligibility.cjs').originsOf(intent).length){
       const last=currentChat().messages.slice(0,-1).at(-1);
-      const goal=cloudWaiting(text)?.goal||require('./core/cloud-actions.cjs').cloudGoal(text,intent,{writing:writingRequest(text),afterAnswer:last?.role==='assistant'&&['ai','ai-local'].includes(last.kind)&&Date.now()-last.time<600000});
-      const reply=goal&&await cloudAction(goal,{text,wentAhead,again:cloudAgain,signal,scope,taskId,find:intent.type==='numbers'?intent.query:null,source});
+      const mine=require('./core/learned-moves.cjs').named(db.settings.learnedMoves,text);
+      const goal=cloudWaiting(text)?.goal||mine?.goal||require('./core/cloud-actions.cjs').cloudGoal(text,intent,{writing:writingRequest(text),afterAnswer:last?.role==='assistant'&&['ai','ai-local'].includes(last.kind)&&Date.now()-last.time<600000});
+      const reply=goal&&await cloudAction(goal,{text,wentAhead,again:cloudAgain,signal,scope,taskId,find:intent.type==='numbers'?intent.query:null,source,mine});
       if(reply){tallyAs=reply.used||null;delete reply.used;if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}
     }
     if(intent.type==='blocked')throw Object.assign(new Error(intent.message+(process.platform==='win32'&&freeCloud?.snapshot().connected===false&&!['local','manual'].includes(normalizeMode(db.settings.routeMode))&&db.settings.cloudActions!==false&&require('./core/cloud-actions.cjs').cloudGoal(text,intent)?' Or connect free AI in Account & plan, and I can work out the steps in the app in front.':'')),{reason:intent.reason,notStarted:true});
@@ -927,10 +933,10 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       if(intent.topic==='tolby-week')return complete(require('./core/week-recap.cjs').weekRecap({tasks:db.tasks,shoreLog:db.settings.shoreLog||[],stats:db.settings.nudgeStats,name:db.settings.tolbyName||'Tolby'}),'answer');
       if(intent.topic==='tolby-about')return complete(tolby.ABOUT+' Right now it’s set to '+(level==='execute'?'act with your OK':level)+'.','answer');
       if(intent.topic==='tolby-cloud'){
-        if(!gateway||!gateway.snapshot().signedIn)return complete('Sign in to your Talby account first. Tolby working while your PC is off is part of Premium.','answer');
+        if(!gateway||!gateway.snapshot().signedIn)return complete('Sign in to your Talby account first. Tolby working while your PC is off '+(require('./core/launch.cjs').PREMIUM_OFFERED?'is part of Premium.':'isn’t available yet.'),'answer');
         if(intent.on){try{const r=await syncTolbyCloud({force:true});persistField('settings',{...db.settings,tolbyCloud:true});syncCloudTimer();shoreAdd('rule','Tolby now works while your PC is off ('+r.jobs+' watch'+(r.jobs===1?'':'es')+').','You turned it on.');
             return complete(`Done: ${db.settings.tolbyName||'Tolby'} will keep ${r.jobs?r.jobs+' watch'+(r.jobs===1?'':'es'):'your future watches'} going in Talby’s cloud while your PC is off and tell you what it found when you are back. Only the page addresses and your price rules are sent, never your files, screen or conversations. Say “Stop Tolby working while my PC is off” to erase them from the cloud.`,'answer');}
-          catch(e){return complete(e.status===402?'Tolby working while your PC is off is part of Premium. Open Account & plan to see it.':e.message||'Talby couldn’t reach its cloud, so nothing was sent.','answer');}}
+          catch(e){return complete(e.status===402?'Tolby working while your PC is off '+(require('./core/launch.cjs').PREMIUM_OFFERED?'is part of Premium. Open Account & plan to see it.':'isn’t available yet. Nothing was sent.'):e.message||'Talby couldn’t reach its cloud, so nothing was sent.','answer');}}
         try{await gateway.authorized('/v1/tolby/clear',{});}catch{}
         cloudPushed='';persistField('settings',{...db.settings,tolbyCloud:false});syncCloudTimer();shoreAdd('rule','Tolby stopped working while your PC is off; the cloud copy was erased.','You turned it off.');
         return complete('Stopped. Your watches now run only while Talby is open, and the copy in the cloud was erased.','answer');}
@@ -1213,7 +1219,7 @@ async function prepareLocal(intent,signal){
 }
 // Cloud actions (CAT-A501): the loop, its checks and its words live in core/cloud-actions.cjs. Here it gets eyes, hands and the free AI.
 // Returns null when this can't or may not run, so the request goes on the usual way.
-async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=null,source='text'}){
+async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=null,source='text',mine=null}){
   const ca=require('./core/cloud-actions.cjs'),moves=require('./core/learned-moves.cjs'),{personalReason}=require('./core/free-eligibility.cjs');
   const waiting=cloudWaiting(text);cloudPause=null;lastGoAhead=null;
   // “Show me how to …” presses nothing, so the model on this PC may plan it when the cloud can't or mayn't: nothing leaves.
@@ -1224,10 +1230,17 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
   if(['secret','account-number','number-sequence','email-address','file-path'].includes(personalReason(goal)))return null;
   // On a busy PC one reading can fail while another window is just coming or going, so it is tried again before giving up.
   const again3=async read=>{for(let i=0;;i++){try{return await read();}catch(error){if(signal.aborted||i===4||error.code==='talby')throw error;cloudLookError=String(error.code||error.message).slice(0,80);await new Promise(r=>setTimeout(r,200*(i+1)));}}};
-  const look=async()=>{try{const {window,items}=await again3(()=>desktopBridge.listFront({talbyPid:process.pid,signal}));return {window,items:items.filter(i=>i.name.trim())};}
+  const look=async()=>{try{const {window,items}=await again3(()=>desktopBridge.listFront({talbyPid:process.pid,popups:true,signal}));return {window,items:items.filter(i=>i.name.trim())};}
     catch(error){if(signal.aborted)throw error;return {window:null,items:[]};}};
   // “Show me how to …” points at each step and lets the person do it (CAT-A506).
-  const first=await look(),known=first.window&&!waiting&&!ca.isGame(goal)?moves.recall(db.settings.learnedMoves,goal,first.window.app):null;
+  let first=await look(),known=first.window&&!waiting&&!ca.isGame(goal)?moves.recall(db.settings.learnedMoves,goal,first.window.app):null;
+  // A task you named runs from anywhere, because Talby brings its app forward first (CAT-A514).
+  if(mine&&!known&&!waiting&&mine.app){
+    try{const go=interpretRequest('switch to '+mine.app,{messages:[]});await executeLocal(go,signal);await new Promise(r=>setTimeout(r,250));first=await look();known=first.window?moves.recall(db.settings.learnedMoves,goal,first.window.app):null;}
+    catch(error){if(signal.aborted)throw error;}
+  }
+  // A task you named belongs to the app it was learned in; elsewhere, say so rather than guess.
+  if(mine&&!known&&!waiting)return {message:`“${mine.alias}” is something I learned in ${mine.app||'another app'}. Bring it to the front and say it again.`,evidence:{state:'unchanged',method:'local-state'}};
   // One control has exactly that name: pointing at it needs no AI.
   if(find&&first.window&&controlGuide.matches(first.items,find).length===1)return null;
   const usable=!cloudOff&&freeCloud?.usable()===true,onDevice=showing&&!usable&&localAI?.installed()===true;if(!usable&&!known&&!onDevice)return null;
@@ -1255,11 +1268,13 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
         try{shot=await captureWindowFile(window);const {results:[one]=[]}=await windowsOcr([shot.file],{signal,words:true});return one?.ok?require('./core/screen-words.cjs').screenWords(one,window):{items:[],text:''};}
         catch(error){if(signal.aborted)throw error;return {items:[],text:''};}finally{await shot?.cleanup();}},
       words:async window=>{try{return (await again3(()=>desktopBridge.contextFront(window.handle,{signal}))).texts.join(' ');}catch(error){if(signal.aborted)throw error;return '';}},
-      click:async(item,handle)=>{
+      click:async(item,handle,how='click')=>{
         const action={type:'click',name:item.name.trim().slice(0,80)},view={label:item.name.slice(0,80)};
         const receipt=extensionPolicy?await extensionPolicy.authorize(action,{scope,taskId,signal,target:view}):null;
         signal.throwIfAborted();if(receipt)extensionPolicy.assertDispatchAllowed(action,{scope,taskId,receipt});
-        if(item.point)await desktopBridge.clickPoint({...item.point,handle},{talbyPid:process.pid,signal});else await desktopBridge.clickRef(item.ref,handle,{signal});},
+        // What an open menu holds is clicked by its place too: it isn't part of the window's own tree.
+        if(how!=='click'||item.popup){const b=item.bounds,at=item.point||(b&&{x:Math.round(b.x+b.width/2),y:Math.round(b.y+b.height/2)});if(!at)throw new Error('I couldn’t tell where that is on the screen, so I left it.');await desktopBridge.clickPoint({...at,handle,...(how==='click'?{}:{how})},{talbyPid:process.pid,signal});}
+        else if(item.point)await desktopBridge.clickPoint({...item.point,handle},{talbyPid:process.pid,signal});else await desktopBridge.clickRef(item.ref,handle,{signal});},
       keys:step=>act(step.do==='type'?{type:'keys',text:step.text,repeat:1}:step.do==='key'?{type:'keys',combo:step.combo,repeat:1}:{type:'keys',scroll:step.direction,repeat:3}),
       open:async name=>{const target=interpretRequest('open '+name,{messages:[]});if(!['app','website','start-app','address'].includes(target.type))return false;
         try{await act(target);return true;}catch(error){if(signal.aborted||/blocked in Extensions/.test(error.message))throw error;return false;}},
@@ -1274,9 +1289,12 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
     const before=db.settings.learnedMoves||[],after=result.state==='done'?moves.learn(before,{goal,result}):known&&!result.learned?moves.forget(before,goal,first.window.app):before;
     if(JSON.stringify(after)!==JSON.stringify(before))persistField('settings',{...db.settings,learnedMoves:after});
   }
+  // Said once, when something new has been learned (CAT-A514).
+  const grew=moves.cleanMoves(db.settings.learnedMoves).length,learnedNow=result.state==='done'&&!result.learned&&!known&&moves.recall(db.settings.learnedMoves,goal,result.run.app);
+  const lesson=learnedNow?`\n\n_I’ve learned this one: next time I’ll do it myself, with no AI. ${grew===1?'That’s the first thing I’ve learned.':`That’s ${grew} things learned.`}_`:'';
   const state=result.state==='done'?'verified':result.steps?'handoff':'unchanged';
   // For the free count: cloud AI was asked, or Talby did remembered steps by itself.
-  return {used:result.requests&&!onDevice?'cloud':result.steps?'pc':null,message:ca.report(result,{remaining:freeCloud?.snapshot().remaining}),evidence:{state,method:state==='verified'?'uia-read-back':state==='handoff'?'uia-invoke':'uia-read'}};
+  return {used:result.requests&&!onDevice?'cloud':result.steps?'pc':null,message:ca.report(result,{remaining:freeCloud?.snapshot().remaining})+lesson,evidence:{state,method:state==='verified'?'uia-read-back':state==='handoff'?'uia-invoke':'uia-read'}};
 }
 async function executeLocal(intent,signal,beforeDispatch,prepared,index=0){
     const scope=memoryScope(),taskId=activeTaskId;
@@ -3770,7 +3788,8 @@ app.whenReady().then(async()=>{
   powerMonitor.on('resume',()=>{suspended=false;resumeLocalServices();setTimeout(followMeetings,15000).unref?.();if(!smokeMode)setTimeout(tolbyArrival,4000);});
   await main.loadURL('talby://app/index.html');
   if(closing)return;
-  console.log('Talby dashboard loaded');
+  // The start-up marks (ms since launch) let a slow start in the installer check say where the time went.
+  console.log(`Talby dashboard loaded ${JSON.stringify(globalThis.talbyStartup||{})}`);
   // Started by Windows itself: ready, but not in the way (CAT-A400).
   const quietStart=require('./core/start-up.cjs').atLogin(process.argv);
   if(!smokeMode&&!quietStart)main.show();

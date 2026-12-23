@@ -68,7 +68,7 @@ async function main(){
   // 3. First normal start on the standard profile, then a second launch.
   // Time to an interactive dashboard: the app prints "Talby dashboard loaded" once the renderer is ready.
   const dashboardTimer=child=>new Promise(resolve=>{const t=Date.now();let text='';const timer=setTimeout(()=>resolve(null),30000);
-    child.stdout?.setEncoding('utf8');child.stdout?.on('data',c=>{text+=c;if(text.includes('Talby dashboard loaded')){clearTimeout(timer);resolve(Date.now()-t);}});child.once('exit',()=>{clearTimeout(timer);resolve(null);});});
+    child.stdout?.setEncoding('utf8');child.stdout?.on('data',c=>{text+=c;const loaded=/Talby dashboard loaded(?: (\{[^}]*\}))?/.exec(text);if(loaded){clearTimeout(timer);if(loaded[1])report.startupMarks=[...(report.startupMarks||[]),JSON.parse(loaded[1])];resolve(Date.now()-t);}});child.once('exit',()=>{clearTimeout(timer);resolve(null);});});
   started=Date.now();
   const first=spawn(exe,[],{stdio:['ignore','pipe','ignore']});
   const firstDashboard=dashboardTimer(first);
@@ -87,7 +87,7 @@ async function main(){
   await until(()=>!running(),15000);
   const again=spawn(exe,[],{stdio:['ignore','pipe','ignore']});
   report.timings.warmDashboardMs=await dashboardTimer(again);
-  record('Dashboard is ready in under 3 s on a cold first start and under 2 s on the next start',report.timings.coldDashboardMs!==null&&report.timings.coldDashboardMs<3000&&report.timings.warmDashboardMs!==null&&report.timings.warmDashboardMs<2000,{coldMs:report.timings.coldDashboardMs,warmMs:report.timings.warmDashboardMs});
+  record('Dashboard is ready in under 3 s on a cold first start and under 2 s on the next start',report.timings.coldDashboardMs!==null&&report.timings.coldDashboardMs<3000&&report.timings.warmDashboardMs!==null&&report.timings.warmDashboardMs<2000,{coldMs:report.timings.coldDashboardMs,warmMs:report.timings.warmDashboardMs,marks:report.startupMarks});
   spawnSync('taskkill',['/IM','Talby.exe','/T','/F'],{stdio:'ignore'});
   await until(()=>!running(),15000);
 

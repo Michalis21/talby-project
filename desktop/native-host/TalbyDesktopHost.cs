@@ -411,12 +411,27 @@ internal static class TalbyDesktopHost {
         if(element.TryGetCurrentPattern(SelectionItemPattern.Pattern,out pattern)){var item=(SelectionItemPattern)pattern;SideEffectStarted=true;item.Select();return new {window=described,clicked=String.IsNullOrEmpty(info.Name)?kind:info.Name,kind=kind,verified=item.Current.IsSelected,state="Selected"};}
         return Engage(element,described,pressed,kind,null);
     }
+    // A menu or drop-down the app in front has open: its own process, a popup with no title bar (CAT-A512).
+    static bool IsPopupOf(IntPtr popup,IntPtr window){
+        if(popup==window||popup==IntPtr.Zero||!IsWindowVisible(popup))return false;
+        uint mine,theirs;GetWindowThreadProcessId(popup,out mine);GetWindowThreadProcessId(window,out theirs);if(mine==0||mine!=theirs)return false;
+        long style=GetWindowLongPtr(popup,-16).ToInt64();return (style&0x00C00000L)!=0x00C00000L&&(style&0x80000000L)!=0;
+    }
     static object ListFront(Dictionary<string,object> request){
         int talby=0;object rawTalby;if(request.TryGetValue("talbyPid",out rawTalby)&&rawTalby is int)talby=(int)rawTalby;
         IntPtr window=Front();var described=Describe(window,true);
         if((int)described["pid"]==talby)throw new Failure("talby","Click into the app you want first, then say “show numbers”.");
         var root=AutomationElement.FromHandle(window);if(root==null)throw new Failure("unreadable","Windows did not share this window's contents.");
         var items=new List<object>();int scanned=0;
+        // Asked for by cloud actions only: what an open menu holds, listed first. These are clicked by their place.
+        object rawPopups;if(request.TryGetValue("popups",out rawPopups)&&rawPopups is bool&&(bool)rawPopups){
+            var popups=new List<IntPtr>();EnumWindows(delegate(IntPtr w,IntPtr data){if(popups.Count<4&&IsPopupOf(w,window))popups.Add(w);return true;},IntPtr.Zero);
+            foreach(var popup in popups){try{foreach(AutomationElement e in AutomationElement.FromHandle(popup).FindAll(TreeScope.Descendants,ClickableCondition())){
+                if(++scanned>2000||items.Count>=40)break;
+                try{var c=e.Current;if(c.IsPassword)continue;var r=c.BoundingRectangle;if(r.IsEmpty||r.Width<4||r.Height<4)continue;
+                    items.Add(new {@ref=String.Join(".",Array.ConvertAll(e.GetRuntimeId(),i=>i.ToString(CultureInfo.InvariantCulture))),name=(c.Name??"").Length>80?c.Name.Substring(0,80):(c.Name??""),kind=c.ControlType.ProgrammaticName.Replace("ControlType.",""),popup=true,bounds=new {x=(int)r.X,y=(int)r.Y,width=(int)r.Width,height=(int)r.Height}});}catch{}
+            }}catch{}}
+        }
         foreach(AutomationElement e in root.FindAll(TreeScope.Descendants,ClickableCondition())){
             if(++scanned>2000||items.Count>=99)break;
             try{var c=e.Current;if(c.IsPassword)continue;var r=c.BoundingRectangle;if(r.IsEmpty||r.Width<4||r.Height<4)continue;
@@ -686,7 +701,7 @@ internal static class TalbyDesktopHost {
         IntPtr window=Front();var described=Describe(window,true);
         if((int)described["pid"]==talby)throw new Failure("talby","Click into the app you want first, then say it by voice.");
         if(!String.Equals((string)described["handle"],handle,StringComparison.OrdinalIgnoreCase))throw new Failure("changed","A different window came to the front, so nothing was clicked.");
-        if(GetAncestor(WindowFromPoint(at),2)!=window)throw new Failure("covered","Something is covering that spot, so nothing was clicked.");
+        IntPtr hit=GetAncestor(WindowFromPoint(at),2);if(hit!=window&&!IsPopupOf(hit,window))throw new Failure("covered","Something is covering that spot, so nothing was clicked.");
         try{var e=AutomationElement.FromPoint(new System.Windows.Point(at.X,at.Y));if(e!=null&&e.Current.IsPassword)throw new Failure("password","Talby doesn't click in password fields.");}catch(Failure){throw;}catch{}
         // "look" says what stands at the spot and presses nothing: the button around the words, when there is one.
         object rawLook;if(request.TryGetValue("look",out rawLook)&&rawLook is bool&&(bool)rawLook){

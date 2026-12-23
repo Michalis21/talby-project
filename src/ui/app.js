@@ -1089,6 +1089,8 @@ function premiumOffer(catalog,chosen){
 function account(){
   const a=state.account||{},u=a.usage;
   const testBilling=a.catalog?.test===true;
+  // A free-only launch shows no price, plan card or upgrade button (core/launch.cjs).
+  const selling=testBilling||a.premiumOffered===true;
   const localDate=value=>new Date(value).toLocaleString([],{dateStyle:'medium',timeStyle:'short'});
   const count=value=>value.toLocaleString();
   const offer=premiumOffer(a.catalog,state.billingInterval);
@@ -1108,7 +1110,7 @@ function account(){
   const error='<p id="account-error" class="inline-error" role="alert"></p>';
   const routePanel=routeModePanel(a);
   if(!a.configured){
-    openModal('Talby Local',`<p class="dialog-copy">Use voice, timers and quick actions on this computer without creating an account.</p>${routePanel}${localPanel}<p class="dialog-copy">Premium cloud AI isn’t available yet.</p>${error}`);
+    openModal('Talby Local',`<p class="dialog-copy">Use voice, timers and quick actions on this computer without creating an account.</p>${routePanel}${localPanel}${selling?'<p class="dialog-copy">Premium cloud AI isn’t available yet.</p>':''}${error}`);
   }else{
     const summary=a.signedIn?`<div class="account-summary"><span>${escapeHTML(a.email||'Your Talby account')}</span><b>${escapeHTML(u?.name||'Talby Free')}</b></div>`:'';
     const freeCloud=free?.cloudAvailable?`<li>Up to ${count(free.dailyRequests)} sponsored cloud requests per day, while shared capacity lasts</li>`:'';
@@ -1123,7 +1125,7 @@ function account(){
     const premiumDetails=testBilling
       ?'<li>Try hosted Checkout and verify the subscription here</li><li>Manage test payments and cancellation</li>'
       :`<li>Everything in Free</li><li>Tolby, your scheduled agent: a morning brief, an evening wrap and watches on what matters</li><li>Cloud AI within your plan’s allowance</li><li>Deeper answers and research when you ask for them</li>${premiumLimits}`;
-    const plans=`<div class="plan-grid">
+    const plans=!selling?'':`<div class="plan-grid">
       <article class="plan-card">${testBilling?'':'<span class="eyebrow">ON YOUR PC</span>'}<h3>Talby Free</h3><p class="plan-price">Free</p>
         <ul><li>Local voice, timers and quick actions</li><li>On-device AI without sign-in</li><li>Tolby’s “What did I miss?” whenever you ask</li>${freeCloud}</ul></article>
       <article class="plan-card premium">${testBilling?'':'<span class="eyebrow">TOLBY + CLOUD AI INCLUDED</span>'}<h3>${testBilling?'Talby Premium test':'Talby Premium'}</h3><p class="plan-price">${premiumPrice}</p>${intervalPick}
@@ -1136,14 +1138,14 @@ function account(){
       <p>Longer requests can use more of your cloud allowance. Local actions and on-device answers remain available.</p></div>`:'';
     const billingStatus=testBilling&&a.signedIn
       ?`<p class="dialog-copy">${a.catalog.available?'After Checkout, refresh your account to confirm the test subscription.':'The local Stripe test service is unavailable. Restart the billing preview, then refresh your account.'}</p>`
-      :!testBilling&&a.catalog?.temporarilyUnavailable?'<p class="dialog-copy">Pricing is temporarily unavailable. Your account remains connected.</p>':'';
+      :selling&&!testBilling&&a.catalog?.temporarilyUnavailable?'<p class="dialog-copy">Pricing is temporarily unavailable. Your account remains connected.</p>':'';
     const rights=a.signedIn?'<details class="account-rights"><summary>Your data</summary><p class="dialog-copy">Download a copy of what Talby’s service keeps about your account, or delete the account. Conversations and memory on this computer are managed separately in Settings.</p><div class="dialog-actions"><button class="secondary-button" id="export-account">Download my data</button><button class="text-button danger" id="delete-account">Delete account…</button></div></details>':'';
     const sessionActions=a.signedIn?'<button class="text-button" id="signout">Sign out</button><button class="secondary-button" id="refresh-account" data-needs-internet>Refresh</button>':
       `<button class="primary-button" id="signin" data-needs-internet ${a.signingIn?'disabled':''}>${a.signingIn?'Waiting for sign-in…':'Continue with Google'}</button>`;
     const subscription=a.signedIn&&u?.plan==='premium'&&(!testBilling||a.catalog.available)?`<button class="primary-button" id="manage-plan" data-needs-internet>${testBilling?'Manage test subscription':'Manage subscription'}</button>`:
-      a.signedIn&&a.catalog?.available?`<button class="primary-button" id="upgrade-plan" data-needs-internet>${a.catalog.test?'Test checkout':'Get Premium'}</button>`:'';
+      selling&&a.signedIn&&a.catalog?.available?`<button class="primary-button" id="upgrade-plan" data-needs-internet>${a.catalog.test?'Test checkout':'Get Premium'}</button>`:'';
     const intro=testBilling?'Stripe accepts test cards in this preview. No money moves, and AI stays on this PC.':'Local features stay free. Cloud AI sends request text to Talby’s service providers. Microphone audio stays on this computer.';
-    openModal(testBilling?'Stripe billing preview':'Account & plan',`<p class="dialog-copy">${intro}</p>
+    openModal(testBilling?'Stripe billing preview':selling?'Account & plan':'AI & account',`<p class="dialog-copy">${intro}</p>
       ${summary}${routePanel}${plans}${usage}${billingStatus}${localPanel}${rights}${error}<div class="dialog-actions">${sessionActions}${subscription}</div>`);
   }
   renderAccountDownload(state);
@@ -1206,7 +1208,7 @@ const SCREEN_SKILLS=[
 function explore(){
   const keys=shortcutKeys();
   window.TalbyCommands.open({title:'Commands',intro:`${keys?`Press ${keys} or say`:'Say'} “Hey Talby”, then any of these in your own words.`,
-    rows:window.TalbyCommands.sort(state.capabilities||[],SCREEN_SKILLS),usual:state.moments?.says||[],openModal,escapeHTML,rank:window.TalbyFinder.rank,
+    rows:window.TalbyCommands.sort([...(state.learned||[]),...(state.capabilities||[])],SCREEN_SKILLS),usual:state.moments?.says||[],openModal,escapeHTML,rank:window.TalbyFinder.rank,
     run:text=>{closeModal();stageCommand(text);}});
 }
 const chatTitle=chat=>chat.title?.trim()||'Untitled conversation';
