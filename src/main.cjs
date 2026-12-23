@@ -4022,6 +4022,10 @@ app.whenReady().then(async()=>{
         {const before=await clip.readText();await clip.writeText('Rent 1,200.00\nPower 84.50');await command('Add up what I copied');const added=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
           await command('Copy that');const figure=await clip.readText();await clip.writeText(before);
           assert('“Add up what I copied” totals the clipboard and “copy that” copies the number alone (CAT-A633) · '+added.slice(0,40),/^Total 1,284\.50 from 2 numbers/.test(added)&&figure==='1,284.50');}
+        // Clean what I copied (CAT-A634): the real clipboard loses the tracking tags, and undo puts the original back.
+        {const before=await clip.readText(),dirty='https://example.com/a?id=7&utm_source=mail&fbclid=abc';await clip.writeText(dirty);await command('Clean the link I copied');const cleaned=await clip.readText();
+          await command('Undo the clipboard change');const back=await clip.readText();await clip.writeText(before);
+          assert('“Clean the link I copied” strips the tracking tags and undo restores it (CAT-A634) · '+cleaned,cleaned==='https://example.com/a?id=7'&&back===dirty);}
         // Copy it off the screen (CAT-A286): reads the window on this PC and copies only what was asked for, or says it found nothing.
         {const sc=await screenCopyRequest({kind:'email'});
           assert('Copy it off the screen reads the window on this PC and copies a match or says it found none (CAT-A286) · '+String(sc?.message).slice(0,80),sc?.type==='help'&&typeof sc.message==='string'&&/^(?:Copied|I read the window|I could not|Windows could not|Talby is in front|That window looks private|The text could not)/.test(sc.message));}

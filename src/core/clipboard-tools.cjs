@@ -5,7 +5,7 @@ const {quoteUntrusted,dataRule}=require('./untrusted.cjs');
 // it translated or summarized. Talby reads the clipboard only when asked and keeps no
 // history of it. A change keeps the previous text in memory so "undo" can put it back.
 const OPS=Object.freeze(['read','transform','note','undo','clear','copy-answer']);
-const TRANSFORMS=Object.freeze(['upper','lower','title','sentence','tidy','single-line','sort','dedupe','plain','count']);
+const TRANSFORMS=Object.freeze(['upper','lower','title','sentence','tidy','single-line','sort','dedupe','plain','count','clean']);
 const LANGUAGES=Object.freeze({english:'English',greek:'Greek',german:'German',french:'French',spanish:'Spanish',italian:'Italian',portuguese:'Portuguese',dutch:'Dutch',turkish:'Turkish',russian:'Russian',chinese:'Chinese',japanese:'Japanese',arabic:'Arabic'});
 const LANGUAGE_WORDS=Object.freeze({english:'english',αγγλικα:'english',greek:'greek',ελληνικα:'greek',german:'german',γερμανικα:'german',french:'french',γαλλικα:'french',spanish:'spanish',ισπανικα:'spanish',italian:'italian',ιταλικα:'italian',portuguese:'portuguese',πορτογαλικα:'portuguese',dutch:'dutch',ολλανδικα:'dutch',turkish:'turkish',τουρκικα:'turkish',russian:'russian',ρωσικα:'russian',chinese:'chinese',κινεζικα:'chinese',japanese:'japanese',ιαπωνικα:'japanese',arabic:'arabic',αραβικα:'arabic'});
 const MAX_AI=12000,MAX_SHOW=2000;
@@ -29,6 +29,8 @@ function parseClipboardCommand(s){
   if(/^(?:copy|grab)(?: (?:that|it|this|your (?:last )?(?:answer|reply|response)|the (?:last )?(?:answer|reply|response|result)))(?: (?:to|onto|on) (?:the |my )?clipboard)?(?: for me)?$|^(?:put|add) (?:that|it|the (?:last )?answer|your answer) (?:on|onto|in|to) (?:the |my )?clipboard$|^(?:αντεγραψε|αντιγραψε)(?: την απαντηση| το| αυτο)?$/.test(s))return {type:'clipboard',op:'copy-answer'};
   if(/^(?:clear|empty|wipe|erase)(?: out)?(?: the| my)? clipboard$|^(?:αδειασε|καθαρισε|σβησε)(?: το)? προχειρο$/.test(s))return {type:'clipboard',op:'clear'};
   if(cachedRegExp(`^(?:undo|revert)(?: the| that| my)? clipboard(?: change)?$|^(?:put back|restore) (?:what i copied|the (?:original|previous) (?:copied )?text)$|^(?:αναιρεσε|επαναφερε)(?: την αλλαγη)? (?:στο |το )?προχειρο$`).test(s))return {type:'clipboard',op:'undo'};
+  // One phrase for whatever is copied, a link or a messy paragraph (CAT-A634).
+  if(/^(?:clean(?: up)?|fix) (?:(?:the |my )?(?:copied )?(?:link|url|address|text|clipboard)(?: (?:that )?i(?:'ve| have| just)? copied)?|what i(?:'ve| have| just)? copied)$|^(?:remove|strip) (?:the )?tracking(?: tags?| stuff)? (?:from|in|off) (?:(?:the |my )?copied (?:link|url)|the (?:link|url) (?:that )?i(?:'ve| have| just)? copied|what i(?:'ve| have| just)? copied)$|^fix (?:the )?(?:broken )?line breaks (?:in|of|from) (?:what i(?:'ve| have| just)? copied|the copied text)$/.test(s)&&CLIP_WORD.test(s))return {type:'clipboard',op:'transform',transform:'clean'};
   // Every pattern below names the copied text, so a request without one of these words skips them all (speed).
   if(!CLIP_WORD.test(s))return null;
   if(cachedRegExp(`^(?:save|put|add|keep) ${COPIED} (?:to|in|into|as) (?:a |my )?notes?$|^(?:save|make) (?:a )?note (?:from|of|with) ${COPIED}$|^(?:αποθηκευσε|κρατα|βαλε) ${COPIED} (?:σε |στις |ως )?(?:μια )?σημειωσ(?:η|εις)$`).test(s))return {type:'clipboard',op:'note'};
@@ -52,7 +54,7 @@ function parseClipboardCommand(s){
   if(cachedRegExp(`^(?:convert|change|make|turn) ${COPIED} (?:(?:to|into|in) )?(?:all )?(?:lower ?case|small letters)$|^lowercase${target}$|^(?:κανε|μετετρεψε) ${COPIED} (?:σε )?(?:μικρα|πεζα)$`).test(s))return T('lower');
   if(cachedRegExp(`^(?:convert|change|make|turn) ${COPIED} (?:(?:to|into|in) )?title ?case$|^title ?case${target}$`).test(s))return T('title');
   if(cachedRegExp(`^(?:convert|change|make|turn) ${COPIED} (?:(?:to|into|in) )?sentence ?case$|^sentence ?case${target}$`).test(s))return T('sentence');
-  if(cachedRegExp(`^(?:clean up|tidy(?: up)?|fix the spacing in|remove (?:extra|double) spaces (?:from|in)) ${COPIED}$|^(?:καθαρισε|τακτοποιησε) ${COPIED}$`).test(s))return T('tidy');
+  if(cachedRegExp(`^(?:tidy(?: up)?|fix the spacing in|remove (?:extra|double) spaces (?:from|in)) ${COPIED}$|^(?:καθαρισε|τακτοποιησε) ${COPIED}$`).test(s))return T('tidy');
   if(cachedRegExp(`^(?:remove|strip) (?:the )?(?:line breaks|new ?lines|line endings) (?:from|in) ${COPIED}$|^(?:make|put) ${COPIED} (?:on )?(?:one|a single) line$|^(?:βγαλε|αφαιρεσε) τις αλλαγες γραμμης (?:απο )?${COPIED}$`).test(s))return T('single-line');
   if(cachedRegExp(`^(?:sort|alphabeti[sz]e) (?:the )?(?:lines (?:in|of) )?${COPIED}(?: alphabetically)?$|^(?:ταξινομησε) ${COPIED}$`).test(s))return T('sort');
   if(cachedRegExp(`^(?:remove|delete) (?:the )?duplicate(?: lines)? (?:from|in) ${COPIED}$|^(?:dedupe|deduplicate) ${COPIED}$|^(?:βγαλε|αφαιρεσε) τα διπλοτυπα (?:απο )?${COPIED}$`).test(s))return T('dedupe');
@@ -96,6 +98,7 @@ function transformText(transform,text){
     case 'sort':{const coll=new Intl.Collator(undefined,{sensitivity:'base',numeric:true});return lines(t).filter(l=>l.trim()).sort(coll.compare).join(eol(t));}
     case 'dedupe':{const seen=new Set();return lines(t).filter(l=>{const k=l.trim();if(!k)return true;if(seen.has(k))return false;seen.add(k);return true;}).join(eol(t));}
     case 'plain':return t;
+    case 'clean':return require('./clean-copy.cjs').cleanCopy(t).text;
     default:throw new Error('Choose a supported text change.');
   }
 }
@@ -139,6 +142,14 @@ async function runClipboardAction(action,{clipboard,state={},saveNote,lastAnswer
   if(a.op==='read')return {message:`Copied text (${words(text).toLocaleString('en-US')} words):\n\n${preview(text)}`,kind:'clipboard',evidence:{state:'verified',method:'clipboard-read-back'}};
   if(a.op==='note'){if(typeof saveNote!=='function')throw new Error('Notes are unavailable.');return saveNote(text);}
   if(a.transform==='count'){const n=words(text),c=[...text].length,l=lines(text).length;return {message:`The copied text has ${n.toLocaleString('en-US')} ${n===1?'word':'words'}, ${c.toLocaleString('en-US')} characters and ${l.toLocaleString('en-US')} ${l===1?'line':'lines'}.`,kind:'clipboard',evidence:{state:'verified',method:'clipboard-read-back'}};}
+  if(a.transform==='clean'){
+    const {text:cleaned,notes}=require('./clean-copy.cjs').cleanCopy(text);
+    if(cleaned===text)return {message:'What you copied is already clean. Nothing changed.',kind:'clipboard',evidence:{state:'unchanged',method:'clipboard-read-back'}};
+    await clipboard.writeText(cleaned);
+    if((await clipboard.readText())!==cleaned)throw Object.assign(new Error('Windows did not keep the cleaned text.'),{mayHaveRun:true});
+    state.undo=text;
+    return {message:`Cleaned what you copied: ${notes.join(', ')}. Paste it, or say “Undo the clipboard change”.\n\n${preview(cleaned)}`,kind:'clipboard',evidence:{state:'verified',method:'clipboard-read-back'}};
+  }
   const changed=transformText(a.transform,text);
   if(changed===text&&a.transform!=='plain')return {message:`The copied text is already ${LABEL[a.transform]}. Nothing changed.`,kind:'clipboard',evidence:{state:'unchanged',method:'clipboard-read-back'}};
   await clipboard.writeText(changed);
