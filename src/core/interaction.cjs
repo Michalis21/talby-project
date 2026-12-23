@@ -16,13 +16,15 @@ function setQuestion(chat,{scope,taskId,kind,question,slots={},needsWindowAccess
   chat.pendingClarification={id:randomUUID(),conversationId:chat.id,scope,taskId,kind,question,slots,needsWindowAccess,answered:false,createdAt:Date.now()};return chat.pendingClarification;
 }
 function restoreQuestion(value,chatId){
-  if(!value||value.conversationId!==chatId||!['desktop-split','desktop-position','timer','note','open','command','player'].includes(value.kind)||typeof value.scope!=='string'||typeof value.taskId!=='string'||typeof value.question!=='string'||value.question.length>4000||value.answered!==false)return null;
+  if(!value||value.conversationId!==chatId||!['desktop-split','desktop-position','timer','note','open','command','player','meant'].includes(value.kind)||typeof value.scope!=='string'||typeof value.taskId!=='string'||typeof value.question!=='string'||value.question.length>4000||value.answered!==false)return null;
   // Restarts retain the question, never a window capability or queued side effect.
   const requested=value.slots?.requested;
   if(value.kind==='desktop-position'){
     if(!positionRequest(requested))return null;
     return {...value,slots:{requested:{name:requested.name,position:requested.position}},restored:true};
   }
+  // The guess is asked again after a restart only if its words came through whole.
+  if(value.kind==='meant')return typeof value.slots?.command==='string'&&value.slots.command.length<=60?{...value,slots:{command:value.slots.command,...(typeof value.slots.heard==='string'&&value.slots.heard.length<=60?{heard:value.slots.heard}:{})},restored:true}:null;
   if(value.kind==='player')return {...value,slots:typeof value.slots?.request==='string'&&value.slots.request.length<=300?{request:value.slots.request}:{},restored:true};
   if(value.kind==='timer'&&typeof value.slots?.reminder==='string'&&value.slots.reminder.length<=240)return {...value,slots:{reminder:value.slots.reminder},restored:true};
   const names=requested&&[requested.left,requested.right].every(v=>typeof v==='string'&&v.trim()&&v.length<=120)?{requested:{left:requested.left,right:requested.right}}:{};

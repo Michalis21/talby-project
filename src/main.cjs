@@ -328,6 +328,11 @@ function warmFor(text){
     const asked=interpretRequest(text,{messages:[]});if(readsScreen(asked))warmOcr();
     const need=needsOf(asked,{off:require('./core/tolby.cjs').normalizeLevel(db.settings.tolby)==='off'});if(need.length)sources.warm(need);return need;}catch{return [];}
 }
+// Where typed words will go, for the line under the box. Read only: nothing runs and the words are not kept.
+function foreseeLine(text){
+  try{if(typeof text!=='string'||text.length<6||text.length>200||!/\s/.test(text.trim()))return {};
+    return {line:require('./core/foresee.cjs').foresee(interpretRequest(text,{messages:[]}),normalizeMode(db.settings.routeMode))};}catch{return {};}
+}
 // need: only what this question uses. wait: how long the question can spare; late sources are named in the answer.
 async function tolbySignals(signal,{need=['calendar','mail','weather','disk','downloads'],wait=1500}={}){
   const now=new Date(),outside=need.filter(n=>sources.defs[n]);
@@ -717,7 +722,10 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   {const remembered=rememberPlayer({text,intent,answeredPlayer:continuing&&pending?.kind==='player',preferred:db.settings.preferredPlayer,messages:currentChat()?.messages||[]});
     if(remembered.preferred!==db.settings.preferredPlayer){db.settings.preferredPlayer=remembered.preferred;save();}
     intent=remembered.intent;playerNote=remembered.note;}
-  if(!continuing&&pending&&pending.kind!=='player'&&!intent.fromClipboard&&!intent.fromScreen&&!intent.fromDocument&&!intent.fromTasks&&!intent.fromDeliverable&&(intent.type==='ai'||pending.kind==='note')&&!/^(?:what|who|why|how|explain|tell me|τι |ποιος|γιατι|πως |εξηγησε)/i.test(text.normalize('NFD').replace(/[\u0300-\u036f]/g,''))){
+  // A short spoken command that only sounds like one is asked about, never run; “yes” runs it (CAT-A454).
+  if(source==='voice'&&!write&&!pending&&!later&&intent.type==='ai'&&!intent.fromClipboard&&!intent.fromScreen&&!intent.fromDocument&&!intent.fromTasks&&!intent.fromDeliverable){const meant=require('./core/did-you-mean.cjs'),guess=meant.didYouMean(text,{apps:(startIndex.entries||[]).map(entry=>entry.name)});if(guess)intent=meant.question(guess.command,text);}
+  if(!continuing&&pending?.kind==='meant'){const answer=require('./core/did-you-mean.cjs').answerTo(text);if(answer){continuing=true;intent=answer==='yes'?interpretRequest(pending.slots.command,{messages:[]}):{type:'cancel'};if(answer==='yes')learnYes(pending.slots);}}
+  if(!continuing&&pending&&pending.kind!=='player'&&pending.kind!=='meant'&&!intent.fromClipboard&&!intent.fromScreen&&!intent.fromDocument&&!intent.fromTasks&&!intent.fromDeliverable&&(intent.type==='ai'||pending.kind==='note')&&!/^(?:what|who|why|how|explain|tell me|τι |ποιος|γιατι|πως |εξηγησε)/i.test(text.normalize('NFD').replace(/[\u0300-\u036f]/g,''))){
     continuing=true;
     if(pending.kind==='desktop-split'){const resolution=resolveSplit(pending,text,desktopBridge?.snapshot().windows||[]);intent=resolution.intent||{type:'clarify',message:resolution.question,clarification:{kind:'desktop-split',slots:resolution.slots,needsWindowAccess:resolution.needsWindowAccess}};}
     else if(pending.kind==='desktop-position'){
@@ -2766,6 +2774,11 @@ function learnVoice(text,result){
   if(!pair||lostVoice)return;
   try{persistField('settings',{...db.settings,myVoice:myVoice.remember(db.settings.myVoice,pair)});voiceNotice=`Got it. Next time “${pair.heard.slice(0,40)}” works too.`;broadcast();}catch{/* learning is a bonus: the request itself is done */}
 }
+// A yes to “Did you mean …?” teaches Talby this person's way of saying it (never in private mode).
+function learnYes({heard,command}={}){
+  const pair=privateActive()?null:myVoice.learnConfirmed(heard,command,{interpret:interpretRequest});if(!pair)return;
+  try{persistField('settings',{...db.settings,myVoice:myVoice.remember(db.settings.myVoice,pair)});voiceNotice=`Got it. Next time “${pair.heard.slice(0,40)}” works right away.`;broadcast();}catch{/* learning is a bonus: the request itself is done */}
+}
 function dictionaryHints(){return (db.settings.dictationDictionary||[]).map(entry=>entry.write);}
 function dictationStatus(message,state='idle'){if(!runtime.controller)runtime.set(state,message);showPill();broadcast();}
 function waitForLock(ms){return new Promise(resolve=>{let done=false;const on=()=>{if(done)return;done=true;clearTimeout(timer);resolve(true);};const timer=setTimeout(()=>{if(done)return;done=true;powerMonitor.removeListener('lock-screen',on);resolve(false);},ms);powerMonitor.once('lock-screen',on);});}
@@ -3636,7 +3649,7 @@ app.whenReady().then(async()=>{
     try{save();}catch(error){db.settings=previous;throw error;}
     ollama.autoSelect=db.settings.localEngine==='auto';ollama.setModel(db.settings.ollamaModel);if(ollama.autoSelect&&!ollama.entry())ollama.refresh().catch(()=>{});broadcast();return snapshot();
   });
-  handle('warm',async()=>({warming:warmLocal()}));handle('ready',text=>({warming:warmFor(text).length>0}));
+  handle('warm',async()=>({warming:warmLocal()}));handle('ready',text=>({warming:warmFor(text).length>0}));handle('foresee',text=>foreseeLine(text));
   handle('latency',async()=>latencyLog.summary());
   handle('voice-latency',async()=>voiceTrace.summary());
   // Connect free AI: the person's own OpenRouter account, one click, key kept encrypted on this PC.
@@ -4025,7 +4038,7 @@ app.whenReady().then(async()=>{
               {await say('Press escape');await say('Press escape');await say('Type tick test');await say('Press ctrl+f');await new Promise(r=>setTimeout(r,900));
                 // What is in front after each step is noted: tonight something else sometimes took the focus after the tick.
                 // A window Talby can't name (no title bar) is asked about directly, so the log says which one took the focus.
-                const whoIsThere=()=>{try{return require('node:child_process').execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',"$t=Add-Type -PassThru -Name F -Namespace T -MemberDefinition '[DllImport(\"user32.dll\")]public static extern System.IntPtr GetForegroundWindow();[DllImport(\"user32.dll\",CharSet=CharSet.Unicode)]public static extern int GetClassName(System.IntPtr h,System.Text.StringBuilder s,int n);[DllImport(\"user32.dll\")]public static extern uint GetWindowThreadProcessId(System.IntPtr h,out uint p);';$h=$t::GetForegroundWindow();$c=New-Object Text.StringBuilder 128;[void]$t::GetClassName($h,$c,128);$p=0;[void]$t::GetWindowThreadProcessId($h,[ref]$p);\"$($c.ToString()) $((Get-Process -Id $p -ErrorAction SilentlyContinue).ProcessName)\""],{encoding:'utf8',timeout:20000,windowsHide:true}).trim();}catch(e){return 'unread '+String(e.code||e.message).slice(0,40);}};
+                const whoIsThere=()=>{try{return require('node:child_process').execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',"$t=Add-Type -PassThru -Name F -Namespace T -MemberDefinition '[DllImport(\"user32.dll\")]public static extern System.IntPtr GetForegroundWindow();[DllImport(\"user32.dll\",CharSet=CharSet.Unicode)]public static extern int GetClassName(System.IntPtr h,System.Text.StringBuilder s,int n);[DllImport(\"user32.dll\")]public static extern uint GetWindowThreadProcessId(System.IntPtr h,out uint p);[DllImport(\"user32.dll\")]public static extern System.IntPtr GetAncestor(System.IntPtr h,uint f);[DllImport(\"user32.dll\")]public static extern System.IntPtr GetWindowLongPtr(System.IntPtr h,int i);[DllImport(\"user32.dll\",CharSet=CharSet.Unicode)]public static extern int GetWindowText(System.IntPtr h,System.Text.StringBuilder s,int n);';$h=$t::GetForegroundWindow();$c=New-Object Text.StringBuilder 128;[void]$t::GetClassName($h,$c,128);$p=0;[void]$t::GetWindowThreadProcessId($h,[ref]$p);$o=$t::GetAncestor($h,3);$oc=New-Object Text.StringBuilder 128;[void]$t::GetClassName($o,$oc,128);$ot=New-Object Text.StringBuilder 128;[void]$t::GetWindowText($h,$ot,128);\"$($c.ToString()) $((Get-Process -Id $p -ErrorAction SilentlyContinue).ProcessName) words=$ot style=$('{0:X}' -f $t::GetWindowLongPtr($h,-16).ToInt64()) rootowner=$($oc.ToString()) same=$($o -eq $h)\""],{encoding:'utf8',timeout:20000,windowsHide:true}).trim();}catch(e){return 'unread '+String(e.code||e.message).slice(0,40);}};
                 const inFront=[],step=async text=>{const said=await say(text),w=await desktopBridge.foregroundWindow({}).catch(e=>({app:'?',title:String(e?.code||e.message)+' '+whoIsThere()}));inFront.push(text+' → '+String(w?.app||'nothing')+' “'+String(w?.title||'').slice(0,80)+'”');return said;};
                 const t0=Date.now(),on=await step('Tick match case'),ms=Date.now()-t0,again=await step('Tick match case'),off=await step('Untick match case'),typed=await step('Type budget in the find what box'),none=await step('Tick no such box'),closed=await step('Click cancel');
                 assert('“Tick match case” ends ticked however often it is said, and “untick” clears it (CAT-A326), and “type budget in the find what box” types there (CAT-A329) · '+ms+' ms · '+[on,again,off,typed,none,closed].map(x=>x.slice(0,70)).join(' | ')+' · in front: '+inFront.join(' | '),/^Clicked “Cancel”/.test(closed)&&/^Ticked “/.test(on)&&/already ticked/.test(again)&&/Typed 6 characters/.test(typed)&&/^Unticked “/.test(off)&&/changed nothing/.test(none));}
@@ -4318,6 +4331,8 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
             assert('“Test yourself” runs its look-only checks on this PC and all of them work (CAT-A621) · '+said.replace(/\n/g,' | ').slice(0,400),/^All 12 checks worked/.test(said));}
           {await command('Open Qwvzz Studio').catch(()=>{});await command('That didn\'t work');const kept=stored().problems||[];await command('Copy the problem report');const copied=String(await clip.readText());
             assert('“That didn’t work” notes the request on this PC and the report is copied (CAT-A437)',kept.at(-1)?.asked==='Open Qwvzz Studio'&&/I asked: Open Qwvzz Studio/.test(copied));await command('Clear my problem notes');}
+          {const lines=await main.webContents.executeJavaScript(`(async()=>{const box=document.getElementById('command'),type=async words=>{box.value=words;box.dispatchEvent(new Event('input',{bubbles:true}));await new Promise(done=>setTimeout(done,700));return document.getElementById('privacy-line').textContent;};return [await type('what is the weather tomorrow'),await type('')];})()`);
+            assert('The line under the box says where typed words will go, before they are sent (CAT-A439) · '+lines.join(' → '),lines[0]==='Looks online · no AI'&&lines[1]!==lines[0]);}
           {const since=currentChat().sequence||0;await command('What did you hear?').catch(()=>{});const said=currentChat().messages.filter(m=>m.role==='assistant'&&m.sequence>since).map(m=>m.text).join(' ');
             assert('“What did you hear?” lists voice requests or says none, and says audio is never saved (N7) · '+said.slice(0,70),/Audio is never saved|never saves recordings/.test(said));}
           {const tries=[];for(let i=0;i<2;i++){const since=currentChat().sequence||0;await command('Open Zyxqwa Studio').catch(()=>{});tries.push(currentChat().messages.filter(m=>m.role==='assistant'&&m.sequence>since));}
