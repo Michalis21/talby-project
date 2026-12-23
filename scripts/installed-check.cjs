@@ -62,7 +62,7 @@ async function main(){
   let smokeReport=null;try{smokeReport=JSON.parse(fs.readFileSync(path.join(smokeProfile,'smoke-report.json'),'utf8'));}catch{}
   const failed=smokeReport?.checks?.filter(c=>!c.passed)||[];
   report.smoke=smokeReport&&{version:smokeReport.version,passed:smokeReport.checks.length-failed.length,total:smokeReport.checks.length,failed:failed.map(c=>c.name),errors:smokeReport.errors};
-  record('Installed app passes its native verification on a fresh profile',smokeDone===0&&smokeReport&&!failed.length&&!smokeReport.errors.length,report.smoke&&{passed:report.smoke.passed,total:report.smoke.total,...(failed.length?{failed:failed.map(c=>c.name.slice(0,200))}:{})});
+  record('Installed app passes its native verification on a fresh profile',smokeDone===0&&smokeReport&&!failed.length&&!smokeReport.errors.length,report.smoke&&{errors:report.smoke.errors,passed:report.smoke.passed,total:report.smoke.total,...(failed.length?{failed:failed.map(c=>c.name.slice(0,200))}:{})});
   await until(()=>!running(),15000);
 
   // 3. First normal start on the standard profile, then a second launch.
