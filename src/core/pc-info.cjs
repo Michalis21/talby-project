@@ -18,7 +18,7 @@ function parsePcInfo(s){
   if(/^how long (?:has|have) (?:pc|computer|laptop|it|windows) been (?:on|running|up)(?: for)?$|^(?:when did i last restart|when was (?:pc|computer|laptop) (?:last )?restarted|(?:system |pc )?uptime)$/.test(s))return out('uptime');
   if(/^(?:check|show|what(?:'s| is))(?: me)? (?:cpu|processor)(?: usage| load| use)?$|^how (?:busy|hard) is (?:cpu|processor|computer|pc)(?: working)?$|^(?:cpu|processor) (?:usage|load)$|^(?:what|which) (?:cpu|processor)(?: do i have| does (?:pc|computer|laptop) have)?$/.test(s))return out('cpu');
   if(/^(?:what(?:'s| is)|which|show me|check) (?:my |the )?(?:wi-?fi|network|internet)(?: (?:status|connection|name))?$|^wi-?fi status$|^which (?:wi-?fi|network) am i (?:on|connected to|using)$|^(?:is|are) (?:internet|wi-?fi|connection|network|i)(?: connection)? (?:working|connected|online|down|ok|okay)$|^am i (?:online|connected)(?: to (?:internet|wi-?fi))?$|^(?:check|test)(?: internet| connection| network| wi-?fi)(?: connection)?$|^do i have internet(?: access| connection)?$|^(?:is|are) (?:internet|wi-?fi) (?:working|down)$|^how (?:fast |good )?is (?:internet|connection|wi-?fi)(?: connection)?(?: today| right now)?$|^(?:run|do) (?:a |an )?(?:speed ?test|internet speed test|internet test)$|^(?:internet )?speed ?test$|^εχω (?:ιντερνετ|internet)$|^δουλευει το (?:ιντερνετ|internet|wi-?fi)$/.test(s))return out('internet');
-  if(/^why is (?:pc|computer|laptop|windows|it) (?:so |being |running )?(?:slow|sluggish|laggy|lagging|freezing)(?: today| right now| lately)?$|^(?:pc|computer|laptop|windows) is (?:so |really |very )?(?:slow|sluggish|laggy|lagging)$|^(?:check|how is|how's)(?: health of)? (?:pc|computer|laptop)(?: health| doing| running)?$|^(?:pc|computer|system) (?:health|check|health check)$|^(?:speed up|make (?:pc|computer|laptop) faster)$|^what(?:'s| is) (?:slowing (?:down )?(?:pc|computer|laptop)(?: down)?|using (?:all )?(?:my |the )?(?:memory|ram)|eating (?:my )?(?:memory|ram))$|^(?:which|what) (?:app|apps|program|programs|process|processes) (?:is |are )?(?:using|uses|use|taking|takes|eating) (?:up )?(?:the )?most (?:of my )?(?:memory|ram|cpu)$|^what(?:'s| is) using the most (?:memory|ram|cpu)$|^γιατι (?:ειναι )?αργος ο υπολογιστης$/.test(s))return out('health');
+  if(/^why is (?:pc|computer|laptop|windows|it) (?:so |being |running )?(?:slow|sluggish|laggy|lagging|freezing)(?: today| right now| lately)?$|^(?:pc|computer|laptop|windows) is (?:so |really |very )?(?:slow|sluggish|laggy|lagging)$|^is (?:pc|computer|laptop|windows) (?:so |really |very )?(?:slow|sluggish|laggy|lagging|freezing)(?: today| right now| lately)?$|^(?:check|how is|how's)(?: health of)? (?:pc|computer|laptop)(?: health| doing| running)?$|^(?:pc|computer|system) (?:health|check|health check)$|^(?:speed up|make (?:pc|computer|laptop) faster)$|^what(?:'s| is) (?:slowing (?:down )?(?:pc|computer|laptop)(?: down)?|using (?:all )?(?:my |the )?(?:memory|ram)|eating (?:my )?(?:memory|ram))$|^(?:which|what) (?:app|apps|program|programs|process|processes) (?:is |are )?(?:using|uses|use|taking|takes|eating) (?:up )?(?:the )?most (?:of my )?(?:memory|ram|cpu)$|^what(?:'s| is) using the most (?:memory|ram|cpu)$|^γιατι (?:ειναι )?αργος ο υπολογιστης$/.test(s))return out('health');
   if(/^(?:what(?:'s| is) |which (?:app|program|process) is |what (?:app|program|process) is )?(?:using|eating|hogging|taking(?: up)?|draining)(?: up)? (?:(?:all )?(?:pc |computer |laptop )?)?(?:cpu|ram|memory|resources|processor)$|^which (?:app|program|process)(?:es)? (?:uses?|is using|takes?) (?:the )?most (?:cpu|ram|memory)$|^what(?:'s| is) using (?:pc|computer|laptop)(?: resources)?$/.test(s))return out('health');
   if(/^(?:is (?:pc|computer|laptop|windows|it) (?:64|32)[- ]?bit|(?:is|are) (?:pc|computer|laptop|windows) (?:64|32)[- ]?bit or (?:64|32)[- ]?bit|(?:do i have|am i (?:on|running)) (?:64|32)[- ]?bit(?: windows)?|(?:what|which) (?:system type|architecture|bit version)(?: do i have| is (?:pc|computer|this))?|(?:is (?:pc|computer|it) )?(?:64|32)[- ]?bit or (?:64|32)[- ]?bit)$/.test(s))return out('architecture');
   if(/^(?:what(?:'s| is) )?(?:pc's |computer's |laptop's |wi-?fi |network )?mac(?: address)?$|^(?:show|find|tell me)(?: me)? (?:pc's |computer's )?mac address$|^what is (?:pc's|computer's|laptop's) mac address$/.test(s))return out('mac');
@@ -75,10 +75,30 @@ function runTool(file,args,{signal,timeout=8000}={}){
 // Processes of one app are added together (Talby counts itself honestly); Windows' own services are left out because closing them is not the fix.
 const FRIENDLY={chrome:'Chrome',msedge:'Edge',firefox:'Firefox',brave:'Brave',opera:'Opera','ms-teams':'Teams',teams:'Teams',code:'VS Code',outlook:'Outlook',olk:'Outlook',winword:'Word',excel:'Excel',powerpnt:'PowerPoint',spotify:'Spotify',discord:'Discord',slack:'Slack',zoom:'Zoom',steam:'Steam',explorer:'File Explorer',photoshop:'Photoshop',figma:'Figma',notion:'Notion',onedrive:'OneDrive',whatsapp:'WhatsApp',obs64:'OBS',talby:'Talby',electron:'Talby',talbysystemhost:'Talby',talbydesktophost:'Talby'};
 const SYSTEM_PROCS=new Set(['system','system idle process','registry','memory compression','svchost','csrss','smss','wininit','winlogon','services','lsass','dwm','fontdrvhost','sihost','ctfmon','taskhostw','runtimebroker','searchhost','startmenuexperiencehost','textinputhost','shellexperiencehost','msmpeng','nissrv','securityhealthservice','spoolsv','audiodg','conhost','dllhost','wmiprvse','tasklist','smartscreen','lsaiso','wudfhost','unsecapp','searchindexer','widgets','widgetservice','phoneexperiencehost','gamebar','crashpad_handler']);
-function topMemory(csv,limit=3){
+function largest(rows,limit){
   const sum=new Map();
-  for(const line of String(csv).split(/\r?\n/)){const cols=line.match(/"([^"]*)"/g);if(!cols||cols.length<5)continue;const name=cols[0].slice(1,-1).replace(/\.exe$/i,''),kb=+cols[4].slice(1,-1).replace(/[^\d]/g,'');if(!name||!Number.isFinite(kb))continue;const key=name.toLowerCase();if(SYSTEM_PROCS.has(key))continue;const label=FRIENDLY[key]||name.charAt(0).toUpperCase()+name.slice(1);sum.set(label,(sum.get(label)||0)+kb*1024);}
+  for(const [image,bytes] of rows){const name=image.replace(/\.exe$/i,''),key=name.toLowerCase();if(!name||!Number.isFinite(bytes)||bytes<=0||SYSTEM_PROCS.has(key))continue;const label=FRIENDLY[key]||name.charAt(0).toUpperCase()+name.slice(1);sum.set(label,(sum.get(label)||0)+bytes);}
   return [...sum].map(([name,bytes])=>({name,bytes})).sort((a,b)=>b.bytes-a.bytes).slice(0,limit);
+}
+function topMemory(csv,limit=3){
+  return largest(String(csv).split(/\r?\n/).map(line=>line.match(/"([^"]*)"/g)).filter(c=>c&&c.length>=5).map(c=>[c[0].slice(1,-1),1024*+c[4].slice(1,-1).replace(/[^\d]/g,'')]),limit);
+}
+// Task Manager's Memory column is each process's private working set. tasklist counts shared pages again for every process,
+// which overstates any app made of several processes (browsers, Teams, Talby itself), so it is only the fallback.
+const PRIVATE_QUERY="Get-CimInstance Win32_PerfRawData_PerfProc_Process -Property Name,WorkingSetPrivate | ForEach-Object { $_.Name + '|' + $_.WorkingSetPrivate }";
+function privateMemory(out,limit=3){
+  return largest(String(out).split(/\r?\n/).map(line=>line.trim().match(/^(.+?)(?:#\d+)?\|(\d+)$/)).filter(m=>m&&!/^(_Total|Idle)$/i.test(m[1])).map(m=>[m[1],+m[2]]),limit);
+}
+async function memoryLeaders(run,{signal,patience=1800}={}){
+  const gone=error=>{if(signal?.aborted)throw error;return [];};
+  const quick=run('tasklist.exe',['/fo','csv','/nh'],{signal,timeout:4000}).then(out=>topMemory(out)).catch(gone);
+  quick.catch(()=>{});
+  let timer;
+  const exact=await Promise.race([
+    run('WindowsPowerShell\\v1.0\\powershell.exe',['-NoProfile','-NonInteractive','-Command',PRIVATE_QUERY],{signal,timeout:patience}).then(out=>privateMemory(out)).catch(gone),
+    new Promise(resolve=>{timer=setTimeout(resolve,patience,[]);})
+  ]).finally(()=>clearTimeout(timer));
+  return exact.length?exact:quick;
 }
 const xmlNumber=(xml,tag)=>{const m=String(xml).match(new RegExp(`<${tag}>\\s*(\\d+)\\s*</${tag}>`));return m?+m[1]:null;};
 async function runPcInfo(control,{os=require('node:os'),fetch=globalThis.fetch,disk,signal,sleep,run=runTool,readFile=require('node:fs/promises').readFile,tempFile,displays,busyApps}={}){
@@ -157,7 +177,8 @@ async function runPcInfo(control,{os=require('node:os'),fetch=globalThis.fetch,d
     return {message:net?'Your internet isn’t working: this PC is on a network, but Talby couldn’t reach the internet. Restarting your router usually fixes it.':'Your internet isn’t working: this PC isn’t connected to any network. Say “Turn on Wi-Fi” or check the cable.',evidence:verified('network-probe')};
   }
   if(control==='health'){
-    const procs=(process.platform==='win32'||run!==runTool)?run('tasklist.exe',['/fo','csv','/nh'],{signal,timeout:4000}).then(out=>topMemory(out)).catch(error=>{if(signal?.aborted)throw error;return [];}):Promise.resolve([]);
+    const procs=(process.platform==='win32'||run!==runTool)?memoryLeaders(run,{signal}):Promise.resolve([]);
+    procs.catch(()=>{});
     const total=os.totalmem(),free=os.freemem(),mem=Math.round((total-free)/total*100),busy=await cpuBusy(os,{sleep}),up=os.uptime(),top=await procs,works=busyApps?require('./whats-wrong.cjs').whoWorks(await Promise.resolve(busyApps()).catch(error=>{if(signal?.aborted)throw error;return null;}))[0]:null;
     let space=null;try{space=disk?await disk():null;}catch{}
     const diskPct=space&&space.total>0?Math.round(space.free/space.total*100):null;
@@ -173,4 +194,4 @@ async function runPcInfo(control,{os=require('node:os'),fetch=globalThis.fetch,d
   throw new Error('This computer control is not supported.');
 }
 
-module.exports={runTool,topMemory,INFO_CONTROLS,parsePcInfo,runPcInfo,windowsName,localAddresses,duration,cpuBusy,checkInternet,CONNECT_TEST};
+module.exports={runTool,topMemory,privateMemory,INFO_CONTROLS,parsePcInfo,runPcInfo,windowsName,localAddresses,duration,cpuBusy,checkInternet,CONNECT_TEST};

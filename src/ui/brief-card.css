@@ -115,3 +115,4 @@ body.nocturne-app .app-notice:is([data-tone=tolby],[data-tone=tolby-quiet]) .tex
 body.nocturne-app .app-notice:is([data-tone=tolby],[data-tone=tolby-quiet]) .text-button:active { transform: scale(.965); transition-duration: 90ms; }
 @media (prefers-reduced-motion: reduce) { .brief-chip, body.nocturne-app .app-notice:is([data-tone=tolby],[data-tone=tolby-quiet]) .text-button { transition: none; } .brief-chip:active, body.nocturne-app .app-notice:is([data-tone=tolby],[data-tone=tolby-quiet]) .text-button:active { transform: none; } }
 @media (prefers-contrast: more), (forced-colors: active) { .brief-card::before, .shore-log::before { display: none; } }
+.message-fix { display: flex; width: max-content; min-height: 36px; margin: 8px 0 2px; --tint: var(--shore-lagoon, #0b7d6e); }

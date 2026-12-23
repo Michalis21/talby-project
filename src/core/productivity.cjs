@@ -80,6 +80,9 @@ function parseTaskCommand(clean,now=new Date()){
     return {type:'task',op:'done',ref:refOf(m[1],t)};
   }
   if((m=s.match(/^(?:σημειωσε|σημαδεψε)(?: (?:την|τη|το))? (.+?) (?:ως|σαν) (?:ολοκληρωμεν[ηο]|τελειωμεν[ηο]|εγινε)$/))||(m=s.match(/^(?:ολοκληρωσα|τελειωσα|εκανα) (?:την εργασια )?(.+)$/)))return {type:'task',op:'done',ref:refOf(m[1],t)};
+  if(/^(?:finish|complete)(?: the| my)? (?:last|that|this) (?:task|to-?do)$/.test(s))return {type:'task',op:'done',ref:'last'};
+  if(/^how many (?:tasks|to-?dos|things) (?:do i have|are (?:there|left|open))(?: left| to do)?(?: on my list)?$/.test(s))return {type:'task',op:'list',filter:'open'};
+  if(/^what(?:'s| is) due(?: today)?$|^what do i have due(?: today)?$/.test(s))return {type:'task',op:'list',filter:'today'};
   // Lists.
   if(/^(?:show|list|what are|what's)(?: me)?(?: all| everything)? (?:(?:my|the) )?(?:overdue|late)(?: tasks| things| items)?$|^(?:show|list)(?: me)? everything (?:that's |that is )?overdue$|^what(?:'s| is) overdue$|^(?:δειξε|ποιες ειναι)(?: μου)? (?:τις )?(?:εκπροθεσμες|καθυστερημενες) (?:εργασιες)?$/.test(s))return {type:'task',op:'list',filter:'overdue'};
   if(/^(?:show|list|read|what(?:'s| is) on|open|check)(?: me)?(?: my| the)? (?:shopping|grocery|groceries)(?: list)?$|^what(?:'s| is| do i have) (?:on|in) (?:my|the) (?:shopping|grocery) list$|^what do i need to buy$/.test(s))return {type:'task',op:'list',filter:'shopping'};

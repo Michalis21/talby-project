@@ -2,7 +2,7 @@ name: Free AI benchmark
 # Made-up screens only. Run by hand against any OpenAI-style endpoint; a key, if one is needed, is the BENCH_KEY secret.
 on:
   pull_request:
-    paths: ['scripts/free-ai-bench.cjs', '.github/workflows/free-ai-bench.yml', 'src/local-ai-manifest.json']
+    paths: ['scripts/free-ai-bench.cjs', '.github/workflows/free-ai-bench.yml', 'src/local-ai-manifest.json', 'src/core/cloud-actions.cjs']
   workflow_dispatch:
     inputs:
       url: { description: 'Endpoint, ending in /v1', required: true }

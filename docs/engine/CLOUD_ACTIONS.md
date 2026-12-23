@@ -25,9 +25,10 @@ Moving the mouse stops it ("continue" picks it up), Esc twice ends it.
 Chosen from OpenRouter's live list, so it follows whatever is free: free, text, fixed-shape answers, best published score first, two fallbacks. `zdr: true` and `data_collection: deny` go with every request. On 22 Dec 2026 the best match is GLM 5.3 (free). Google's own free API tier is not used: its terms exclude apps for people in the EEA, UK and Switzerland.
 
 ## Limits, and what is not proven
-- How well a live free model plans has not been measured: it needs a connected account. Windows CI proves the hands, checks and privacy with a written reply.
+- How well a live free cloud model plans has not been measured: it needs a connected account. Windows CI proves the hands, checks and privacy with a written reply.
+- The model on the PC (Qwen3 4B, `scripts/free-ai-bench.cjs`, CI job “Ask the on-device model”) does 13 of 20 made-up app tasks, a median of 3.6 to 5 seconds a reply on a test machine. It was 8 of 20 before the planner guards. It still says some features don't exist, so it does not plan screen tasks in the app yet. Six tasks were held out for the first guards; the last nudge was written after seeing them.
 - Apps that name nothing are read with Windows' own reader on the PC, and only short labels are sent after a separate yes (CAT-A503). Turn-based games that paint words or numbers (2048, sudoku) are played from those and where they stand, about 20 to 50 moves a go, and 10 free requests are always left for the day (CAT-A504). Icons without words (a chess board's pieces), drawings and fast games still don't work. A picture would need its own consent.
 - Text fields can't be picked by name yet, only typed into where the cursor is, or clicked by the words shown in them.
 
 ## Next
-Pick text fields by name; a consented picture for apps that name nothing; games drawn without words; a measured task set against live models.
+Pick text fields by name; a consented picture for apps that name nothing; games drawn without words; the same task set against live cloud models; planning on the PC with no account once it scores well enough.

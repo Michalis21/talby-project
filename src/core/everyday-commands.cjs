@@ -177,7 +177,7 @@ function parseStopwatch(s){
   if(/^(?:stop|pause|end)(?: the| my)? stopwatch$|^σταματα το stopwatch$/.test(s))return {type:'stopwatch',op:'stop'};
   if(/^(?:reset|clear)(?: the| my)? stopwatch$/.test(s))return {type:'stopwatch',op:'reset'};
   if(/^(?:lap|split|mark a lap)$|^(?:add a |record a )?lap(?: on the stopwatch)?$/.test(s))return {type:'stopwatch',op:'lap'};
-  if(/^(?:how long has the stopwatch been running|stopwatch(?: status| time)?|what(?:'s| is) the stopwatch(?: at| time)?|check (?:the )?stopwatch)$/.test(s))return {type:'stopwatch',op:'status'};
+  if(/^(?:how long has the stopwatch been running|stopwatch(?: status| time)?|what(?:'s| is) the stopwatch(?: at| time)?|what does the stopwatch say|check (?:the )?stopwatch)$/.test(s))return {type:'stopwatch',op:'status'};
   return null;
 }
 function humanDuration(seconds){const h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60),s=Math.round(seconds%60);return [h&&h+' h',m&&m+' min',(!h&&s)&&s+' s'].filter(Boolean).join(' ')||'0 s';}

@@ -187,6 +187,11 @@ function updateMessageRow(row,message){
       };card.append(b);}
     row.text.after(card);row.briefCard=card;changed=true;
   }
+  // No AI yet: the way to fix it sits on the message itself.
+  if(message.role==='assistant'&&message.fix==='setup-ai'&&!row.fixButton){
+    const b=document.createElement('button');b.type='button';b.className='brief-chip message-fix';b.textContent='Set up AI';b.onclick=openIntelligence;
+    row.text.after(b);row.fixButton=b;changed=true;
+  }
   // Receipts: the same words, shown as a timeline with a proof chip per action.
   if(message.role==='assistant'&&message.status!=='streaming'&&!row.receiptsCard&&window.TalbyReceipts?.isReceipts(message.text)){
     const list=window.TalbyReceipts.rows(message.text);
@@ -933,7 +938,7 @@ function ownWorkPanel(tally){
   const {month,today}=tally,things=n=>`${n.toLocaleString()} thing${n===1?'':'s'}`;
   return `<section class="usage-period own-work"><h4>Without any AI</h4>
     <p class="own-work-count"><b>${month.own.toLocaleString()}</b> <span>${month.own===1?'thing':'things'} Talby did itself this month</span></p>
-    <p class="usage-split">No tokens used${today.own?', '+things(today.own)+' today':''}.${month.ai?` AI answered ${month.ai.toLocaleString()} other request${month.ai===1?'':'s'}.`:''}</p></section>`;
+    <p class="usage-split">No tokens used${today.own?', '+things(today.own)+' today':''}.${month.ai?` AI answered ${month.ai.toLocaleString()} other request${month.ai===1?'':'s'}.`:''}</p><p class="usage-split">Say “What left my PC today?” to see every server Talby contacted.</p></section>`;
 }
 async function renderUsage(){
   const box=$('intelligence-usage');if(!box)return;
