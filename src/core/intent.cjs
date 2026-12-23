@@ -163,10 +163,7 @@ function parseReminder(clean) {
   if (/(?:^|\s)tomorrow(?:\s|$)/.test(folded) && !/\d|noon|midnight/.test(folded)) {
     // No time given: 9 AM, the default people choose most, instead of one more question. The reply shows the time.
     const rest = body.replace(/\btomorrow\b/i, ' ').replace(/\s+/g, ' ').trim().replace(/^(?:to|about)\s+/i, '');
-    if (rest && !/\b(?:minutes?|hours?|seconds?|mins?|hrs?|in|or|after|for|every|each)\b/.test(folded)) { let again = parseIntent('Remind me tomorrow at 9 AM to ' + rest);
-      // Up between 4 and 6, that 9 AM is over a day away: with no time named, the coming morning is meant, and said back.
-      if (again.type === 'clarify' && /^Before dawn/.test(again.message)) again = parseIntent('Remind me at 9 AM to ' + rest);
-      if (again.type !== 'clarify' && again.type !== 'ai') return again; }
+    if (rest && !/\b(?:minutes?|hours?|seconds?|mins?|hrs?|in|or|after|for|every|each)\b/.test(folded)) { const again = parseIntent('Remind me tomorrow at 9 AM to ' + rest); if (again.type !== 'clarify' && again.type !== 'ai') return again; }
     return {type:'clarify', message:'What time tomorrow? Try “Remind me tomorrow at 9 to call the bank”.'};
   }
   return {type:'clarify', message:'When should I remind you? Try “Remind me to call Alex in five minutes”.'};
