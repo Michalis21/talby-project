@@ -17,3 +17,8 @@ test('a named break reminder repeats, and an older copy can be pasted by saying 
   assert.match(interpretRequest('Stretch reminder every 45 minutes').message||'',/every hour or more|When should I remind you/);
   assert.deepEqual(interpretRequest('Paste the second thing I copied'),{type:'clip-history',op:'copy',item:2});
 });
+
+test('a battery reminder needs no words of its own, and selected words can be counted either way',()=>{
+  const r=interpretRequest('Remind me when the battery is low');assert.deepEqual([r.topic,r.op,r.rule.on,r.rule.at],['rules','add','battery-low',20]);
+  assert.equal(interpretRequest('Count the words in the selected text').put,'count');
+});
