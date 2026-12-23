@@ -837,6 +837,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       if(replay&&main&&!main.isDestroyed()){try{main.webContents.send('talby:replay',{pcm:new Uint8Array(replay.pcm.buffer,replay.pcm.byteOffset,replay.pcm.byteLength),rate:replay.rate});}catch{}}
       return {...complete(heard.replayMessage(replay),'answer'),evidence:{method:'voice-replay',played:!!replay}};
     }
+    if(intent.type==='help'&&intent.topic==='voice-wrong')return complete(require('./core/voice-heard.cjs').wrongMessage(db.chats,text),'answer');
     if(intent.type==='help'&&intent.topic==='voice-heard')return complete(require('./core/voice-heard.cjs').heardMessage(db.chats),'answer');
     if(intent.type==='help'&&/^crash-(?:send|show|delete)$/.test(intent.topic)){
       const crash=require('./core/crash-log.cjs'),entries=crashLog().read().entries;
