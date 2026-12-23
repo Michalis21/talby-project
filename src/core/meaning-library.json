@@ -227,7 +227,9 @@
    "what tasks are left",
    "my pending things",
    "what do i need to do",
-   "list my todos"
+   "list my todos",
+   "what jobs do i still have to do",
+   "show me what is left to do"
   ],
   "what did i copy": [
    "what is on the clipboard",
