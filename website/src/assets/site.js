@@ -221,42 +221,6 @@
     setPlaying(playing);
   }
 
-  /* ---------- Dictation: messy speech in, clean text out ---------- */
-  var dict = document.getElementById('dict-demo');
-  if (dict && !still) {
-    var toks = [].slice.call(dict.querySelectorAll('.tok'));
-    var outs = { s1: dict.querySelector('.typed-text .s1'), s2: dict.querySelector('.typed-text .s2'), s3: dict.querySelector('.typed-text .s3') };
-    var dwave = Wave(dict.querySelector('.dict-wave'), '#3fd0b6');
-    var dt = [], dlater = function (f, ms) { dt.push(setTimeout(f, ms)); };
-    function dreset() {
-      dt.forEach(clearTimeout); dt = [];
-      toks.forEach(function (t) { t.classList.remove('on'); });
-      Object.keys(outs).forEach(function (k) { outs[k].classList.remove('on', 'erasing', 'gone'); });
-    }
-    function dplay() {
-      dreset(); dict.classList.add('playing'); dwave.set('listening');
-      var at = 300;
-      toks.forEach(function (t) {
-        dlater(function () {
-          t.classList.add('on');
-          if (t.textContent === 'Friday.') outs.s1.classList.add('on');
-          if (t.textContent === 'screenshots.') outs.s2.classList.add('on');
-          if (t.textContent === 'snacks.') outs.s3.classList.add('on');
-          if (t.classList.contains('cmd')) {
-            dlater(function () { outs.s3.classList.add('erasing'); }, 350);
-            dlater(function () { outs.s3.classList.remove('on'); dwave.set('idle'); }, 1300);
-          }
-        }, at);
-        at += t.classList.contains('filler') ? 380 : t.classList.contains('cmd') ? 600 : 230;
-      });
-      dlater(dplay, at + 4200);
-    }
-    function stopDictation() { dreset(); dwave.stop(); dict.classList.remove('playing'); outs.s3.classList.add('gone'); }
-    function syncDictation() { if (reduce.matches || !dict.classList.contains('is-live')) stopDictation(); else dplay(); }
-    whenVisible(dict, syncDictation, stopDictation);
-    reduce.addEventListener('change',syncDictation);
-  }
-
   /* ---------- Mode cards: animate only while visible ---------- */
   var modes = document.querySelector('.modes');
   if (modes) whenVisible(modes, function () {});

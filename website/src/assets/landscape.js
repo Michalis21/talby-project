@@ -5,7 +5,7 @@
  const $=s=>document.querySelector(s),field=$('.field'),layers=[...field.querySelectorAll('canvas')],end=$('.evening canvas'),traveller=$('.traveller'),pause=$('.freeze'),pref=matchMedia('(prefers-reduced-motion: reduce)');
  const clamp=x=>Math.min(1,Math.max(0,x)),smooth=x=>clamp(x)**2*(3-2*clamp(x)),slider=$('.slider input');
  function compare(){slider.parentElement.style.setProperty('--pct',slider.value+'%');slider.setAttribute('aria-valuetext',slider.value+'% original, '+(100-slider.value)+'% arranged')}
- slider.oninput=compare;compare();
+ if(slider){slider.oninput=compare;compare();}
  const reminder=$('.reminder'),example=$('#sample-reminder');
  reminder.onclick=()=>{example.hidden=!example.hidden;reminder.setAttribute('aria-expanded',String(!example.hidden));reminder.textContent=example.hidden?'Preview reminder':'Dismiss example'};
 

@@ -331,7 +331,8 @@ function warmFor(text){
 // Where typed words will go, for the line under the box. Read only: nothing runs and the words are not kept.
 function foreseeLine(text){
   try{if(typeof text!=='string'||text.trim().length<3||text.length>200)return {};
-    const line=require('./core/foresee.cjs').foresee(interpretRequest(text,{messages:[]}),normalizeMode(db.settings.routeMode));
+    const line=require('./core/foresee.cjs').foresee(interpretRequest(text,{messages:currentChat()?.messages||[]}),normalizeMode(db.settings.routeMode));
+    // Follow-ups (“and Sydney?”) are read against this conversation, as they will be when sent.
     // Half a word says nothing about where it will go; a finished sum already has its answer.
     return line.place==='answer'||(text.length>=6&&/\s/.test(text.trim()))?{line}:{};}catch{return {};}
 }
