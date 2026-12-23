@@ -49,7 +49,7 @@ test('without AI, or with an uncited answer, the sources speak for themselves',a
   for(const ask of [undefined,async()=>null,async()=>'The euro is great.',async()=>{throw new Error('used up');}]){
     const r=await runResearch({type:'research',mode:'brief',topic:'euro'},{fetch:wiki(PAGES),ask});
     assert.match(r.message,/^Here is what the sources say about “euro”:\n• The euro is the official currency of 20 of the 27 member states of the European Union\. It was introduced in 1999\. \[1\]\n• /);
-    assert.match(r.message,/Sources:\n\[1\] Euro — https:\/\/en\.wikipedia\.org\/wiki\/Euro/);assert.match(r.message,/connect free AI for a written brief\.$/);
+    assert.match(r.message,/Sources:\n\[1\] Euro — https:\/\/en\.wikipedia\.org\/wiki\/Euro/);assert.match(r.message,/Turn on on-device AI for a written brief\.$/);
     validateActionResult('research',r,{type:'research',mode:'brief',topic:'euro'});
   }
   const v=await runResearch({type:'research',mode:'verify',topic:'the euro started in 1999'},{fetch:wiki(PAGES)});

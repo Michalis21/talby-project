@@ -139,7 +139,7 @@ async function runResearch(action,{fetch:fetchFn,ask,signal,saveReport,now=new D
   // No AI (or an answer without citations): the sources speak for themselves.
   const lead=a.mode==='verify'?`I couldn’t check “${a.topic}” with AI right now, so here is what the sources say:`:`Here is what the sources say about “${a.topic}”:`;
   const body=sources.map(s=>`• ${firstSentences(s.extract)} [${s.n}]`).join('\n');
-  return {message:`${lead}\n${body}\n\n${sourceList(sources)}\n\nTurn on on-device AI or connect free AI for a written brief.`,kind:'research',evidence:{state:'verified',method:'wikipedia-sources'}};
+  return {message:`${lead}\n${body}\n\n${sourceList(sources)}\n\nTurn on on-device AI for a written brief.`,kind:'research',evidence:{state:'verified',method:'wikipedia-sources'}};
 }
 
 // A report is a Markdown file: title, a dated note on where it came from, the AI's sections
