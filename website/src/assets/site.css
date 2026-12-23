@@ -768,3 +768,15 @@ svg[hidden] { display: none; }
 .plug.unplugged .plug-ask[data-net="no"] { background: #e7f4ef; border-color: #0d6b5c40; }
 @media (prefers-reduced-motion: reduce) { .plug-track, .plug-track::after, .plug-ask { transition: none; } }
 .plug .lede { margin-block-start: 16px; }
+
+/* Type what you would say: the app's own router answers. */
+.tryit { text-align: center; }
+.tryit .lede { max-width: 52ch; margin-inline: auto; margin-block-start: 16px; }
+.try-form { display: flex; gap: 10px; max-width: 640px; margin: 28px auto 0; }
+.try-form[hidden] { display: none; }
+.try-form input { flex: 1; min-width: 0; min-height: 52px; padding: 0 20px; border: 1px solid #13201b33; border-radius: 999px; background: #fff; color: var(--ink); font: inherit; }
+.try-out { min-height: 92px; margin: 18px auto 0; max-width: 640px; }
+.try-card { display: grid; gap: 4px; padding: 16px 20px; border-radius: 18px; background: #e7f4ef; border: 1px solid #0d6b5c40; text-align: left; }
+.try-card[data-kind="net"], .try-card[data-kind="ai"] { background: #fff; border-color: #13201b1f; }
+.try-card[data-kind="ask"] { background: #fbf3e2; border-color: #7a5a2040; }
+.try-card span { color: #46534d; overflow-wrap: anywhere; }
