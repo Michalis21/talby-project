@@ -117,3 +117,6 @@ body:has(.journey) .header{transition:background-color .65s ease,border-color .5
  body:has(.journey) .header{transition:none}
  .js [data-reveal]{opacity:1;transform:none;transition:none}
 }
+
+/* The Talby mark, the same one the app uses. */
+.tmark{display:inline-block;width:8px;height:8px;box-sizing:border-box;border-radius:50%;margin:0 5px 0 1px;border:2px solid currentColor}.tmark.here{background:currentColor}

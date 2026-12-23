@@ -111,3 +111,11 @@ html:root body.nocturne-app .action-moment .moment-actions button { border-radiu
 .intelligence-chip[data-place="answer"]::after { content:"Ctrl+C copies"; margin-left:10px; font-size:11.5px; color:var(--muted,#777b92); }
 .intelligence-chip[data-place="answer"].is-copied::after { content:"Copied ✓"; color:var(--ink); }
 .intelligence-chip[data-place="answer"] #privacy-line { font-size:19px; font-weight:600; letter-spacing:-.01em; color:var(--ink); }
+
+/* The Talby mark (CAT-A463). One shape language everywhere: a solid dot means it stayed on this PC, a ring means it
+   went online. Shape, not only colour, so it reads without colour too. */
+.intelligence-chip[data-place="local"] .place-dot, .intelligence-now[data-place="local"] .place-dot, .message-route[data-place="local"]::before { background:var(--oi-success,#457153); border:2px solid var(--oi-success,#457153); box-shadow:none; }
+.intelligence-chip[data-place="cloud"] .place-dot, .intelligence-now[data-place="cloud"] .place-dot, .message-route[data-place="cloud"]::before { background:transparent; border:2px solid var(--oi-accent,#4a748f); box-shadow:none; }
+.intelligence-chip .place-dot, .intelligence-now .place-dot { width:9px; height:9px; box-sizing:border-box; }
+.message-route[data-place]::before { content:""; display:inline-block; width:8px; height:8px; box-sizing:border-box; border-radius:50%; margin-right:7px; }
+@media (forced-colors:active) { .message-route[data-place="local"]::before { background:CanvasText; border-color:CanvasText; } .message-route[data-place="cloud"]::before { border-color:CanvasText; } }
