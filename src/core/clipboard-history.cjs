@@ -56,6 +56,8 @@ function parseClipboardHistory(text){
   if(rx(`^(?:show|list|what(?:'s| is) in)(?: me)? (?:the |my )?${H}$|^(?:what (?:have|did) i copy(?: earlier| today| before)?)$|^(?:δειξε|ποιο ειναι) (?:μου )?(?:το )?${H}$`).test(s))return {type:'clip-history',op:'list'};
   if((m=/^(?:find|search for|look for|get|show me)(?: me)? the (link|url|address|email|text|number|phone number)(?: (?:about|with|containing|mentioning|for) (.{2,80}?))? (?:that )?i copied(?: earlier| before| today| yesterday)?(?: (?:about|with|containing) (.{2,80}))?$/.exec(s)))
     return {type:'clip-history',op:'find',kind:{url:'link',address:'link',link:'link',email:'email',number:'number','phone number':'number'}[m[1]]||'text',...((m[2]||m[3])?{query:(m[2]||m[3]).trim()}:{})};
+  // "What changed between the two things I copied?" (CAT-A635).
+  if(rx(`^(?:compare (?:the |my )?(?:last )?two (?:(?:things|texts|versions|items) (?:that )?i(?: just|'ve)? copied|copies|copied (?:texts|items|versions))|what(?:'s| is| has)? ?(?:changed|different) (?:between|in) (?:the |my )?(?:last )?two (?:(?:things|texts|versions|items) (?:that )?i(?: just|'ve)? copied|copies)|compare what i(?: just|'ve)? copied (?:with|to|against) (?:the one |what i copied )?before(?: that)?)$`).test(s.replace(/[.!?]+$/,'')))return {type:'clip-history',op:'compare'};
   // "Paste the link I copied this morning": the same search, said the way people say it (innovation 6).
   if((m=/^(?:paste|give me|bring back|get back|copy back|i need)(?: me)? the (link|url|address|email|email address|text|number|phone number)(?: (?:about|with|for) (.{2,80}?))? (?:that )?i copied(?: (?:this morning|earlier|before|today|yesterday|a minute ago|a while ago))?$/.exec(s)))
     return {type:'clip-history',op:'find',kind:{url:'link',address:'link',link:'link',email:'email','email address':'email',number:'number','phone number':'number'}[m[1]]||'text',...(m[2]?{query:m[2].trim()}:{})};
@@ -73,7 +75,7 @@ function parseClipboardHistory(text){
 function validateClipHistoryStep(step){
   if(!step||step.type!=='clip-history')return null;
   const keys=Object.keys(step).filter(k=>k!=='type');const only=(...allowed)=>{if(keys.some(k=>!allowed.includes(k)))throw new Error('Invalid clipboard history request.');};
-  if(['on','off','list'].includes(step.op)){only('op');return {type:'clip-history',op:step.op};}
+  if(['on','off','list','compare'].includes(step.op)){only('op');return {type:'clip-history',op:step.op};}
   if(step.op==='find'){only('op','kind','query');if(!['link','email','number','text'].includes(step.kind)||step.query!==undefined&&(typeof step.query!=='string'||!step.query.trim()||step.query.length>80))throw new Error('Invalid clipboard history search.');return {type:'clip-history',op:'find',kind:step.kind,...(step.query?{query:step.query.trim()}:{})};}
   if(['copy','pin'].includes(step.op)){only('op','item');if(!Number.isInteger(step.item)||step.item<1||step.item>LIMITS.items)throw new Error('Choose a clipboard history item from 1 to 30.');return {type:'clip-history',op:step.op,item:step.item};}
   throw new Error('Invalid clipboard history request.');
@@ -95,6 +97,10 @@ async function runClipHistory(action,{history,writeText,saveSnippet,snippetNames
   if(!history.on)throw off();
   const items=history.items;
   if(a.op==='list')return {message:items.length?'Copied this session (newest first):\n'+items.map((x,i)=>`${i+1}. ${preview(x.text)}`).join('\n')+'\nSay “Copy clipboard item 2” to copy one again.':'Clipboard history is on, but nothing new has been copied yet.',kind:'clip-history',evidence:{state:'unchanged',method:'local-state'}};
+  if(a.op==='compare'){
+    if(items.length<2)throw Object.assign(new Error('Copy the old version, then the new one, and ask again. I have '+(items.length?'only one copy':'nothing copied')+' so far.'),{notStarted:true});
+    return {message:require('./copy-diff.cjs').describeChanges(items[1].text,items[0].text),kind:'clip-history',evidence:{state:'unchanged',method:'local-state'}};
+  }
   if(a.op==='find'){
     const hits=items.map((x,i)=>({x,i})).filter(({x})=>matches(x,a));
     if(!hits.length)throw Object.assign(new Error(`No ${a.kind==='text'?'copied text':a.kind} ${a.query?`mentioning “${a.query}” `:''}is in this session’s clipboard history.`),{notStarted:true});
