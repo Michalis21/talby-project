@@ -118,6 +118,8 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
   // "Do that every morning" (CAT-A412) and "a bit more" (CAT-A413) read the request just before.
   if(previous&&!pending){
     const read=words=>interpretRequest(words,{now}),said=messages.filter(m=>m?.role==='user'&&typeof m.text==='string').slice(-12).map(m=>m.text);
+    // "Open Chrome", then "And Excel too": only what changes needs saying (CAT-A629).
+    const carried=require('./carry-over.cjs').parseCarryOver(text,said.at(-1)===text?said.slice(0,-1):said,read);if(carried)return carried.type==='calculation'?carried:validateAction(carried);
     const follow=require('./do-that.cjs').parseDoThat(text,previous.text,read)||require('./nudge-more.cjs').parseNudge(text,said,read);
     if(follow)return follow.type==='help'||follow.type==='clarify'?follow:validateAction(follow);
   }
