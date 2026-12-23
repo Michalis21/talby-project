@@ -23,7 +23,7 @@
       if(!t||typeof t.id!=='string'||seen.has(t.id)||t.fired===true||!finite(t.seconds)||t.seconds<1||t.seconds>86400*7||!finite(t.due))continue;
       const paused=t.paused===true;if(paused&&!finite(t.remainingMs))continue;seen.add(t.id);
       const remainingMs=Math.max(0,paused?t.remainingMs:t.due-now),total=t.seconds*1000;
-      list.push({id:t.id,label:t.reminder?clean(t.label,60)||'Reminder':/^(?:Alarm|Ξυπνητήρι) \(\d\d:\d\d\)$/u.test(t.label||'')?clean(t.label,40):'Timer',reminder:t.reminder===true,alarm:/^(?:Alarm|Ξυπνητήρι) \(/u.test(t.label||''),paused,due:paused?now+remainingMs:t.due,seconds:t.seconds,created:t.due-total,remainingMs,progress:Math.max(0,Math.min(1,remainingMs/total))});
+      list.push({id:t.id,label:t.reminder?clean(t.label,60)||'Reminder':/^(?:Alarm|Ξυπνητήρι) \(\d{1,2}:\d\d(?: [AP]M)?\)$/u.test(t.label||'')?clean(t.label,40):'Timer',reminder:t.reminder===true,alarm:/^(?:Alarm|Ξυπνητήρι) \(/u.test(t.label||''),paused,due:paused?now+remainingMs:t.due,seconds:t.seconds,created:t.due-total,remainingMs,progress:Math.max(0,Math.min(1,remainingMs/total))});
     }
     return list.sort((a,b)=>Number(a.paused)-Number(b.paused)||a.remainingMs-b.remainingMs||a.id.localeCompare(b.id));
   }
@@ -180,7 +180,7 @@
     if(kind==='timer'||kind==='stopwatch'){
       const timers=timerList(state,now),created=finite(message?.time)?message.time:now;
       const fresh=timers.filter(t=>Math.abs(t.created-created)<15000).sort((a,b)=>b.created-a.created)[0];
-      if(fresh&&/^(?:Timer|Reminder|Alarm|Υπενθύμιση|Χρονόμετρο|Ξυπνητήρι)/u.test(text))card={type:'timer',...fresh};
+      if(fresh&&/^(?:Timer|Reminder|Alarm|I’ll remind you|Υπενθύμιση|Θα στο θυμίσω|Χρονόμετρο|Ξυπνητήρι)/u.test(text))card={type:'timer',...fresh};
       else if(timers.length>1&&/ left|seconds left|paused/u.test(text)&&!/^(?:Paused|Resumed|Added)/u.test(text))card={type:'timers',caption:'',items:timers.slice(0,3),more:Math.max(0,timers.length-3)};
       else if(timers.length===1&&/ left|seconds left|paused/u.test(text)&&!/^(?:Paused|Resumed|Added)/u.test(text))card={type:'timer',...timers[0]};
       card=card||changed(text,timers)||finished(text,message);

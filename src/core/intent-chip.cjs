@@ -13,14 +13,14 @@ function duration(seconds){
   return h?(m?`${h} h ${m} min`:`${h} h`):`${m} min`;
 }
 const MEDIA={'play-pause':'Play or pause',pause:'Pause',play:'Play',next:'Next track',previous:'Previous track',stop:'Stop',seek:'Move in what’s playing',shuffle:'Shuffle',repeat:'Repeat'};
-const WINDOW={minimize:'Minimise',maximize:'Maximise',close:'Close',focus:'Switch to',restore:'Restore',pin:'Keep on top',unpin:'Stop keeping on top',snap:'Snap',screen:'Other screen:'};
+const WINDOW={minimize:'Minimise',maximize:'Maximise',close:'Close',focus:'Switch to',restore:'Restore',pin:'Keep on top',unpin:'Stop keeping on top',snap:'Snap',screen:'Other screen:',only:'Only',return:'Bring back'};
 
 // action → {icon, label} or null. icon is a short name the pill maps to a glyph.
 function chipFor(action){
   if(!action||typeof action!=='object')return null;
   switch(action.type){
     case 'timer':{
-      const alarm=/^Alarm \((\d{2}:\d{2})\)$/.exec(action.label||'');
+      const alarm=/^Alarm \((\d{1,2}:\d\d(?: [AP]M)?)\)$/.exec(action.label||'');
       if(alarm)return {icon:'alarm',label:'Alarm · '+alarm[1]};
       return {icon:'timer',label:(action.label?'Reminder · ':'Timer · ')+duration(action.seconds)+(action.label?': '+cap(action.label,18):'')};
     }

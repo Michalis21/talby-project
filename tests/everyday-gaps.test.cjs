@@ -339,9 +339,9 @@ test('chat shorthand and typos: "can u open spotify", "lock the computr", "maxim
   assert.equal(r.previewRoute('what is u').route,'answer');
 });
 
-test('accessibility settings by word: captions, sticky keys, animations, bigger mouse open the right Settings page',()=>{
+test('accessibility settings by word: captions, animations, bigger mouse open the right Settings page',()=>{
   const pg=t=>{const r=interpretRequest(t);assert.equal(r.type,'system',t);assert.equal(r.control,'settings',t);return r.page;};
-  assert.equal(pg('turn on captions'),'captions');assert.equal(pg('turn on sticky keys'),'sticky-keys');
+  assert.equal(pg('turn on captions'),'captions');assert.equal(pg('sticky keys settings'),'sticky-keys');assert.equal(interpretRequest('turn on sticky keys').control,'tweak');
   assert.equal(pg('turn off animations'),'visual-effects');assert.equal(pg('make the mouse bigger'),'pointer');
   for(const t of ['turn on captions','reduce motion'])assert.equal(validateAction(interpretRequest(t)).type,'system');
 });
@@ -392,8 +392,11 @@ test('repeating reminders are stopped by naming what they were for, and minute i
   assert.deepEqual(interpretRequest('stop reminding me to drink water'),{type:'recurring',op:'stop',match:'drink water'});
   assert.deepEqual(interpretRequest('no more stretch reminders'),{type:'recurring',op:'stop',match:'stretch'});
   assert.notEqual(interpretRequest('stop the timer reminders').type,'recurring');
-  const m=interpretRequest('remind me to stretch every 30 minutes');
+  const m=interpretRequest('remind me to check the oven every 30 minutes');
   assert.equal(m.type,'clarify');assert.match(m.message,/every hour/);assert.match(m.message,/timer for 30 minutes/);
+  // A break is different: it counts the time really worked (CAT-A398).
+  assert.equal(interpretRequest('remind me to stretch every 30 minutes').rule.on,'desk');
+  assert.equal(interpretRequest('remind me to stretch every 2 hours').type,'recurring');
   assert.equal(interpretRequest('remind me to drink water every hour').type,'recurring');
 });
 
@@ -404,7 +407,7 @@ test('"close this window" and "quit this app" close the window in front; a bare 
 
 test('group window commands are never guessed as an app called "all other windows"',()=>{
   const r=require('../src/core/request-routing.cjs');
-  for(const t of ['hide all windows except this one','close all other windows','close everything except chrome'])assert.equal(r.previewRoute(t).route,'clarification',t);
+  for(const t of ['hide all windows except this one','close all other windows','close everything except chrome'])assert.equal(interpretRequest(t).op,'only',t);
   assert.equal(r.previewRoute('close notepad').op,'close');
 });
 

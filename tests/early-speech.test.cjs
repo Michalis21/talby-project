@@ -62,7 +62,7 @@ test('a certain reply is prepared word for word as Talby will say it, and nothin
   for(const t of ['Remind me to call mom at 9','Send Anna a message saying hi','Write a poem','Delete my notes','Shut down'])assert.equal(say(t),null,t);
   // The same words the app answers with, so the prepared sound is really the one that is used.
   const main=require('node:fs').readFileSync(require('node:path').join(__dirname,'..','src','main.cjs'),'utf8');
-  assert.ok(main.includes("'Timer'} set for ${humanDuration(intent.seconds)}."));assert.ok(main.includes('`Opened ${appNames[intent.target]}. Windows confirmed its window.`'));
+  assert.ok(main.includes("`Timer set for ${humanDuration(intent.seconds)}.`"));assert.ok(main.includes('`Opened ${appNames[intent.target]}. Windows confirmed its window.`'));
 });
 test('a time such as 3 p.m. does not end a sentence that is still being written (CAT-A366)',()=>{
   assert.equal(settled('The meeting is at 3 p.m. tomorrow'),'');
