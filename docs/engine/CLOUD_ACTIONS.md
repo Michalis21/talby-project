@@ -23,6 +23,9 @@ Moving the mouse stops it ("continue" picks it up), Esc twice ends it.
 
 A learned task also works with new words (CAT-A505): after “label this jar Plum”, “label this jar Sour Cherry” types the new name, checks for it on screen, and uses no AI. Only where one thing was typed, it was said in the request, at least three other words match exactly, nothing else in the steps names it, and the new words carry no preposition or joining word. Anything else is planned afresh.
 
+## Show me, don't do it (CAT-A506)
+“Show me how to turn on word wrap here” (or “Show me where to …”) plans the same way, but Talby presses nothing: it highlights the control, says whose turn it is, and plans the next step once your own click has changed the screen. A task Talby already learned is shown from memory with no AI. After 45 seconds it waits for “continue”. A plan that was only pointed at is never kept as learned.
+
 ## Which model
 Chosen from OpenRouter's live list, so it follows whatever is free: free, text, fixed-shape answers, best published score first, two fallbacks. `zdr: true` and `data_collection: deny` go with every request. On 22 Dec 2026 the best match is GLM 5.3 (free). Google's own free API tier is not used: its terms exclude apps for people in the EEA, UK and Switzerland.
 
