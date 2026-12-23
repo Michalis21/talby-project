@@ -37,8 +37,8 @@ class DownloadAsk{
     const {files,arriving}=await this.look();if(arriving.length)return this.progress(arriving)+(this.active?' I’ll tell you when it’s done.':' Say “Let me know when my download finishes”.');
     const done=this.latest(files);return done?`${cap(shown(done.name))} (${fmtSize(done.size)}) is finished. Nothing else is arriving in Downloads.`:'Nothing is arriving in your Downloads folder right now.';
   }
-  async start(){
-    const {files,arriving}=await this.look(),done=arriving.length?null:this.latest(files);
+  async start({next=false}={}){
+    const {files,arriving}=await this.look(),done=arriving.length||next?null:this.latest(files);
     if(done)return `${cap(shown(done.name))} (${fmtSize(done.size)}) has already finished. Say “Show my downloads” to see it.`;
     this.stop();this.active={since:this.now(),known:new Set(files.filter(f=>!ARRIVING.test(f.name)&&f.size>0).map(f=>f.name)),arriving:new Set(arriving.map(f=>f.name)),sizes:new Map(),empty:0,running:arriving.length>0};
     this.timer=this.setTimer(()=>{this.tick().catch(()=>{});},this.everyMs);this.timer?.unref?.();

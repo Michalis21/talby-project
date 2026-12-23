@@ -8,6 +8,7 @@ on:
       - '.github/workflows/speech-window.yml'
       - 'scripts/benchmark-short-context.py'
       - 'audio/window.py'
+      - 'audio/tune.py'
       - 'scripts/benchmark-accents.py'
       - 'scripts/score-accents.cjs'
       - 'scripts/pin-speech-model.py'
@@ -35,6 +36,8 @@ jobs:
           cache-dependency-path: audio/requirements-lock.txt
       - run: python -m pip install --disable-pip-version-check -r audio\requirements-lock.txt
       - run: python audio\install_model.py --destination "$env:RUNNER_TEMP\model"
+      - name: Processor threads, measured the way Talby does it (CAT-A396)
+        run: python audio\tune.py "$env:RUNNER_TEMP\model" --threads 1,2,4
       - run: python scripts\benchmark-short-context.py "$env:RUNNER_TEMP\model" "$env:RUNNER_TEMP\clips"
   accents:
     name: English accents (${{ matrix.model }})

@@ -24,6 +24,9 @@ class Fake:
         return lazily(), NS(language=language, duration_after_vad=len(audio) / 16000)
 
 
+SHORT = int((3 + MARGIN) * 100)  # the 3 s recording these tests use, plus the margin
+
+
 def run(answers, seconds=3, **options):
     model = quick_whisper(Fake)(answers)
     segments, _ = model.transcribe(np.zeros(int(16000 * seconds), np.float32), **options)
@@ -46,19 +49,19 @@ def test_a_doubtful_short_listen_is_heard_again_in_full():
     looping = "What time is it? What time is it? What time is it?"
     for bad in ([seg(looping)], [seg("Open", logprob=-1.1)], [seg("la", ratio=3)], []):
         text, frames = run([bad, [seg("What time is it?")]], language="en")
-        assert text == "What time is it?" and frames == [700, 1500]
+        assert text == "What time is it?" and frames == [SHORT, 1500]
         text, frames = run([bad, bad if bad != [] and bad[0].text == looping else [], [seg("What time is it?")]], language="en")
-        assert text == "What time is it?" and frames == [700, 1500, 3000]
+        assert text == "What time is it?" and frames == [SHORT, 1500, 3000]
 
 
 def test_the_same_unsure_words_twice_are_believed():
     unsure = [seg("Open Notepad", logprob=-1.1)]
     text, frames = run([unsure, [seg("Open Notepad.", logprob=-1.0)]], language="en")
-    assert text == "Open Notepad." and frames == [700, 1500]
+    assert text == "Open Notepad." and frames == [SHORT, 1500]
 
 
 def test_a_live_preview_never_pays_for_a_second_listen():
-    assert run([[seg("Open", logprob=-1.1)]], language="en", beam_size=1) == ("Open", [700])
+    assert run([[seg("Open", logprob=-1.1)]], language="en", beam_size=1) == ("Open", [SHORT])
 
 
 def test_quiet_rooms_and_real_repeats_do_not_cost_a_second_listen():
@@ -92,11 +95,11 @@ def timed(last_word):
 
 
 def test_the_silence_after_the_last_word_is_not_listened_to_twice():
-    assert timed(2.6) == ("Open Notepad", [700])
+    assert timed(2.6) == ("Open Notepad", [SHORT])
 
 
 def test_words_that_may_still_follow_are_always_heard():
-    assert timed(2.0) == ("Open Notepad and Chrome.", [700, 700])
+    assert timed(2.0) == ("Open Notepad and Chrome.", [SHORT, SHORT])
 
 
 def test_a_decode_stops_at_its_next_step_once_nobody_needs_it():
@@ -155,8 +158,8 @@ def test_a_looping_model_is_stopped_after_more_words_than_anyone_could_say():
 def test_a_short_phrase_written_three_times_is_heard_again():
     # The Windows recording: "Speak slower." came back three times. Two words never made a repeated triple.
     three, twice, once = [seg("Speak slower. Speak slower. Speak slower.")], [seg("Next song, next song.")], [seg("Speak slower.")]
-    assert run([three, once], language="en") == ("Speak slower.", [700, 1500])
-    assert run([three, three, once], language="en") == ("Speak slower.", [700, 1500, 3000])
+    assert run([three, once], language="en") == ("Speak slower.", [SHORT, 1500])
+    assert run([three, three, once], language="en") == ("Speak slower.", [SHORT, 1500, 3000])
     # Said twice on purpose: the second listen agrees, and that is enough.
-    assert run([twice, twice], language="en") == ("Next song, next song.", [700, 1500])
+    assert run([twice, twice], language="en") == ("Next song, next song.", [SHORT, 1500])
     assert not suspicious([seg("no no no")], 1)

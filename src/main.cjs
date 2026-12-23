@@ -443,12 +443,12 @@ let inputTest=null,screenLocked=false,suspended=false;
 const {normalizePresentation,themeSource}=require('./core/presentation.cjs');
 const defaults={...normalizePresentation(),writingStyle:null,language:'auto',interfaceLanguage:'en',speechLanguages:['en'],followUpEnabled:true,followUpSeconds:3,clarificationSeconds:30,voiceEnabled:false,wakeSensitivity:'balanced',microphone:'',enhancedSpeech:false,reduceMotion:false,routeMode:'auto',manualRoute:null,localEngine:'auto',ollamaModel:null,wakeWordEnabled:false,dictationEnabled:true,dictationDictionary:[],speechRate:1,speechVoice:'',readAloud:false,spokenAcks:true,preferredPlayer:null,tolby:'observe',tolbyDismissed:[]};let db={settings:{...defaults},chats:[],active:null,timers:[],files:[],tasks:[],reminders:[],snippets:[],schedules:[],watchState:{},weatherPlace:null};const latencyLog=new LatencyLog(),memoryWrites=new Set();
 const latencyKind=type=>['ai','plan','clarify','blocked','calculation','system','folder'].includes(type)?type:/^timer|^stopwatch/.test(type)?'timer':['app','spotify-media'].includes(type)?'app':['website','search'].includes(type)?'browser':'local';
-let gateway,localAI,ollama,freeCloud,localSpeech,speechRestartPending=false,personalMemory,memoryWarning='';
+let gateway,localAI,ollama,freeCloud,localSpeech,speechRestartPending=false,speechTuning=null,personalMemory,memoryWarning='';
 let pillCompact=true,pillRestTimer,pillLayout={mode:'idle',width:92,height:44},pillDismissed=true,activeTaskId=null,followUpMessageId=null;
 let folderAccess,accessWarning='',extensionPolicy,extensionPolicyWarning='';
 let browserBridge,desktopBridge,shutdownPending=false,shutdownComplete=false;
 let voiceHealthTimer=null,broadcastScheduled=false;
-function voiceDiagnostics(){return {schema:1,version:app.getVersion(),platform:process.platform,architecture:process.arch,voice:voice?.diagnostics()||null,onDeviceAI:{state:localAI?.state||'not-installed'},privacy:'Local technical state only. No audio, words, conversations, names, device names, paths, accounts or credentials. No remote transmission.'};}
+function voiceDiagnostics(){return {schema:1,version:app.getVersion(),platform:process.platform,architecture:process.arch,voice:voice?.diagnostics()||null,hearing:speechTuning?.report()||null,onDeviceAI:{state:localAI?.state||'not-installed'},privacy:'Local technical state only. No audio, words, conversations, names, device names, paths, accounts or credentials. No remote transmission.'};}
 function diagnosticBundle(){return {...voiceDiagnostics(),actions:actionDiagnostics?.snapshot()||null};}
 function scheduleVoiceHealth(){if(voiceHealthTimer||closing)return;voiceHealthTimer=setTimeout(()=>{voiceHealthTimer=null;try{const file=path.join(app.getPath('userData'),'voice-health.json');fs.writeFileSync(file+'.tmp',JSON.stringify(voiceDiagnostics(),null,2),{mode:0o600});fs.renameSync(file+'.tmp',file);}catch{}},5000);voiceHealthTimer.unref();}
 const dataPath=()=>path.join(app.getPath('userData'),'talby.json');
@@ -554,6 +554,7 @@ async function command(text,{source='text',utteranceId=null,sessionToken=null,re
   if(typeof text!=='string'||!text.trim()||text.length>8000)throw new Error('Enter a command up to 8,000 characters.');
   if(!['text','voice','schedule'].includes(source)||utteranceId!==null&&!validUtteranceId(utteranceId))throw new Error('Invalid command source.');
   if(reviewId!==null)requireVoiceReview(reviewId);
+  speechTuning?.stop();
   // One effect per utterance (CAT-A334): the same utterance id delivered twice (a replayed or doubled native event) never runs twice.
   if(utteranceId&&seenUtterances.has(utteranceId))return {message:seenUtterances.get(utteranceId)||'That was already done.',duplicate:true};
   // Silent confirm: “Stop” in the seconds after a shutdown or restart cancels it, before any other meaning of “stop”.
@@ -579,7 +580,7 @@ async function command(text,{source='text',utteranceId=null,sessionToken=null,re
     if(write)return result;
     // With Read answers aloud on, a spoken request gets a spoken answer. The follow-up microphone
     // opens when the voice has finished, so Talby doesn't hear itself (CAT-A364).
-    if(source==='voice'&&db.settings.readAloud&&result?.message&&result.kind!=='speech'){const live=liveSpeech,message=result.message,quiet=lastLoudness.whisper;(async()=>{if(live){const done=await live.finish(message).catch(()=>false);if(liveSpeech===live)liveSpeech=null;if(!done)await readAloud(message,{quiet});}else await readAloud(message,{quiet});await followSpoken(result,sessionToken);})().catch(()=>{});}
+    if(source==='voice'&&speaksAnswers()&&result?.message&&result.kind!=='speech'){const live=liveSpeech,message=result.message,quiet=lastLoudness.whisper;(async()=>{if(live){const done=await live.finish(message).catch(()=>false);if(liveSpeech===live)liveSpeech=null;if(!done)await readAloud(message,{quiet});}else{const again=result.kind==='repeat';if(!again)sayingAgain.reset();await readAloud(message,{quiet,again});}await followSpoken(result,sessionToken);})().catch(()=>{});}
     else{if(source==='voice')maybeSayDone(result,performance.now()-startedAt);if(source==='voice'&&result?.messageId)followupSession.bind(sessionToken,voiceContext(),result.messageId);}return result;}catch(error){liveSpeech?.abandon();liveSpeech=null;throw error;}finally{if(source==='voice'){const left=early.leftover(utteranceId);if(left)voiceNotice=left;}early.serve(null);if(commandAdmission===admission)commandAdmission=null;commandPending=false;broadcast();scheduleVoiceDrain();maybeRestartSpeech();}
 }
 // write: Write mode (see core/write-mode.cjs). The spoken description becomes one AI writing
@@ -626,6 +627,12 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   replacing=!late&&!write&&parseRequestCorrection(text)&&replaces(intent,undoJournal.peek())?undoJournal.peek():null;
   if(intent.type==='cancel'){cancelInteraction();return {message:'Cancelled'};}
   if(!write&&lostFoundPick&&Date.now()-lostFoundPick.at<10*60000){const n=require('./core/lost-found.cjs').parsePick(text);if(n)intent={type:'help',topic:'lost-found-open',index:n-1};}
+  // “Remember I parked on level 3”, “Where’s my car?” (CAT-A409): answered from what the person said, before any AI or file search.
+  if(!write&&!pending&&!agentPlan&&!saved&&source!=='schedule')intent=toldRequest(text,intent);
+  // “Remind me about this tomorrow” (CAT-A418): the page or document in front gets its name, and “Open it” when the reminder rings.
+  if(!write&&!agentPlan&&!saved&&source!=='schedule')intent=await reminderThis(text,intent);
+  // “Fix my spelling”, “Make this shorter” (CAT-A417): the text selected in the app in front, or Talby's last answer.
+  if(!write&&!pending&&!agentPlan&&!saved&&!learned&&source!=='schedule'){const want=require('./core/rewrite-here.cjs').rewriteHere(text);if(want)intent=await rewriteRequestHere(text,want,intent);}
   // A pasted private calendar link (alone, or after “connect my calendar”) connects the calendar.
   if(!write&&source!=='schedule'){const url=calendarFeedUrl(text.trim().replace(/^(?:connect|use|add|link)(?: my)? calendar[:\s]+/i,''));if(url)intent={type:'calendar',op:'connect',url};}
   // A scheduled request only ever runs requests that change nothing, checked again at run time.
@@ -641,6 +648,8 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   if(selectedAt&&selectedEdit&&Date.now()-selectedAt<60000&&intent.type==='undo')intent={type:'keys',combo:'ctrl+z',repeat:Math.min(20,selectedEdit)};
   if(intent.type!=='help')selectedAt=0;
   if(intent.type==='help'&&intent.topic==='point-words')intent=await pointWordsRequest(intent);
+  if(intent.type==='help'&&intent.topic==='just-closed')intent=await justClosedRequest(intent);
+  if(intent.type==='help'&&intent.topic==='stuck')intent=await stuckRequest(intent);
   if(intent.type==='help'&&intent.topic==='note')intent=noteRequest(intent);
   if(intent.type==='help'&&intent.topic==='receipts'&&intent.op==='worked')intent={type:'help',topic:'note-answer',message:require('./core/receipts.cjs').didItWork(actionDiagnostics?.events||[])};
   if(intent.type==='help'&&intent.topic==='receipts'&&intent.op==='why')intent={type:'help',topic:'note-answer',message:require('./core/receipts.cjs').explainFailure(actionDiagnostics?.events||[])};
@@ -657,6 +666,8 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
     intent={type:'help',topic:'note-answer',message:pm.describe(intent.op,{minutes:intent.minutes,stopped,until:privateUntil,eyes})};broadcast();}
   if(intent.type==='help'&&intent.topic==='screen-watch')intent=await screenWatchRequest(intent);
   if(intent.type==='help'&&intent.topic==='download-watch')intent=await downloadRequest(intent);
+  if(intent.type==='help'&&intent.topic==='after-song')intent=await afterSongRequest(intent);
+  if(intent.type==='help'&&intent.topic==='virus-scan')intent=await virusRequest(intent);
   if(intent.type==='help'&&intent.topic==='screen-copy')intent=await screenCopyRequest(intent);
   if(intent.type==='help'&&intent.topic==='screen-has')intent=await screenHasRequest(intent);
   if(intent.type==='help'&&intent.topic==='screen-math')intent=await screenHasRequest(intent);
@@ -708,6 +719,8 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       const resolution=resolveNamedPosition(pending.slots?.requested,text,desktopBridge?.snapshot().windows||[]);
       intent=resolution.intent||{type:'clarify',message:resolution.question,clarification:{kind:'desktop-position',slots:resolution.slots,needsWindowAccess:resolution.needsWindowAccess}};
     }
+    // “Remind me to call mum.” “When?” “At five.” (CAT-A418)
+    else if(pending.kind==='timer'&&pending.slots?.reminder){intent=require('./core/remind-moment.cjs').answerWhen(text,pending.slots.reminder,words=>interpretRequest(words,{messages:[]}))||{type:'clarify',message:`I didn’t catch the time. ${pending.question.replace(/^I didn’t catch the time\. /,'')}`,clarification:{kind:'timer',slots:{reminder:pending.slots.reminder}}};intent=await reminderThis(text,intent);}
     else if(pending.kind==='timer'){let candidate=parseIntent('Set a timer for '+text);if(candidate.type!=='timer'&&pending.slots?.alarm)candidate=parseIntent('Set an alarm for '+text);intent=candidate.type==='timer'?candidate:{type:'clarify',message:pending.question,clarification:{kind:'timer',...(pending.slots?.alarm?{slots:{alarm:true}}:{})}};}
     else if(pending.kind==='note')intent={type:'note',text};
     else if(pending.kind==='open'){
@@ -834,12 +847,29 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
     if(intent.type==='help'&&intent.topic==='my-voice-forget'){const n=(db.settings.myVoice||[]).length;lostVoice=null;if(n)persistField('settings',{...db.settings,myVoice:[]});return {...complete(n?'Done. I’ve forgotten how you say things and start fresh.':'There was nothing to forget yet.','answer'),evidence:{state:n?'verified':'unchanged',method:'local-state'}};}
     if(intent.type==='help'&&intent.topic==='voice-forget'){try{voice.forgetReplays();}catch{}if((db.settings.myVoice||[]).length)persistField('settings',{...db.settings,myVoice:[]});const n=require('./core/voice-heard.cjs').forgetVoice(db.chats);save();broadcast();return {...complete(n?`Forgot ${n} voice request${n===1?'':'s'}. Typed messages and my answers stay.`:'There were no voice requests to forget.','answer'),evidence:{state:n?'verified':'unchanged',method:'local-state'}};}
     if(intent.type==='help'&&intent.topic==='lost-found'){const lf=require('./core/lost-found.cjs');const recent=await lf.readRecent({dir:recentItemsDir()});const r=lf.lostFound({chats:db.chats,recent,when:intent.when,what:intent.what});lostFoundPick=r.items.length?{items:r.items,at:Date.now()}:null;return complete(r.message,'answer');}
+    if(intent.type==='help'&&intent.topic==='reminder-open'){const {about}=thisDue;
+      if(about.url){await shell.openExternal(about.url);return {...complete(`Opened “${about.name}” in your browser.`,'website'),evidence:{state:'handoff',method:'browser-url-handoff'}};}
+      lostFoundPick={items:[about],at:Date.now()};intent={type:'help',topic:'lost-found-open',index:0};}
     if(intent.type==='help'&&intent.topic==='lost-found-open'){const item=lostFoundPick?.items?.[intent.index];if(!item)throw Object.assign(new Error(`There’s no number ${intent.index+1} in that list.`),{notStarted:true});
       const lf=require('./core/lost-found.cjs');let target='';try{target=shell.readShortcutLink(item.link).target||'';}catch{}
-      if(!target||!lf.REOPEN.has(path.extname(target).toLowerCase())||!fs.existsSync(target))throw Object.assign(new Error(`“${item.name}” isn’t there any more. It may have been moved, renamed or deleted.`),{notStarted:true});
+      if(!target||!fs.existsSync(target)||!(item.folder?fs.statSync(target).isDirectory():lf.REOPEN.has(path.extname(target).toLowerCase())))throw Object.assign(new Error(`“${item.name}” isn’t there any more. It may have been moved, renamed or deleted.`),{notStarted:true});
       const failed=await shell.openPath(target);if(failed)throw Object.assign(new Error(`Windows couldn’t open “${item.name}”: ${failed}`),{notStarted:true});
       return {...complete(`Opened “${item.name}”.`,'file'),evidence:{state:'handoff',method:'shell-open'}};}
     if(intent.type==='help'&&(intent.topic==='point-answer'||intent.topic==='note-answer')){if(intent.read)readAloud(intent.read,{full:true});return complete(intent.message,'answer');}
+    if(intent.type==='help'&&intent.topic==='eject'){runtime.set('executing',intent.ask?'Looking at your drives…':'Ejecting it…');return complete(await require('./core/eject.cjs').runEject(intent,{run:require('./core/pc-info.cjs').runTool,signal}),'answer');}
+    if(intent.type==='help'&&intent.topic==='work-again'){const lf=require('./core/lost-found.cjs');runtime.set('executing','Opening your work…');
+      const r=await lf.openWork(await lf.readRecent({dir:recentItemsDir()}),{when:intent.when,target:f=>{try{const at=shell.readShortcutLink(f.link).target||'';return lf.REOPEN.has(path.extname(at).toLowerCase())&&fs.existsSync(at)?at:'';}catch{return '';}},open:at=>shell.openPath(at)});
+      lostFoundPick={items:r.items,at:Date.now()};return {...complete(r.message,'file'),evidence:{state:'handoff',method:'shell-open'}};}
+    if(intent.type==='help'&&intent.topic==='spell-that')return complete(require('./core/say-again.cjs').spellMessage(lastAnswerText()),'calculation');
+    if(intent.type==='help'&&intent.topic==='my-question')return complete(require('./core/say-again.cjs').myQuestion(currentChat()?.messages),'answer');
+    if(intent.type==='help'&&intent.topic==='find-mouse')return complete(findMouse(),'answer');
+    if(intent.type==='help'&&intent.topic==='desk-time'){deskLook();return complete(deskTime.message(),'answer');}
+    if(intent.type==='help'&&intent.topic==='start-up'){const up=require('./core/start-up.cjs');
+      // A copy run from the source has no program file of its own to start. The self-test uses its own entry and removes it.
+      if(!app.isPackaged&&!smokeMode)return complete('This copy of Talby isn’t installed, so Windows can’t start it. The installed Talby can.','answer');
+      return complete(up.startUpMessage(intent.op,up.loginItem(app,smokeMode?{name:'Talby self-test'}:{})),'answer');}
+    if(intent.type==='help'&&intent.topic==='rules')return complete(await rulesRequest(intent,signal),'answer');
+    if(intent.type==='help'&&intent.topic==='situation'){runtime.set('executing',intent.op==='end'?'Putting things back…':'Getting things ready…');return complete(intent.op==='end'?await endSituation(signal)||'There was nothing for me to put back.':await startSituation(intent,signal),'answer');}
     if(intent.type==='help'&&intent.topic==='close-day')return complete(require('./core/personal-context.cjs').closeDay({tasks:db.tasks,timers:db.timers,reminders:db.reminders}),'answer');
     if(intent.type==='help'&&intent.topic==='how-i-knew')return complete(require('./core/personal-context.cjs').explain(moments()),'answer');
     if(intent.type==='help'&&intent.topic==='pick-up')return complete('I don’t have a last session to reopen yet. Open a few apps or sites and I’ll remember them for next time.','answer');
@@ -905,10 +935,12 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
         const queue=pick.steps.map(x=>x.request);runtime.once('settled',async()=>{let ok=0;for(const text of queue){try{for(let w=0;w<100&&(commandPending||runtime.controller);w++)await new Promise(r=>setTimeout(r,50)); // “settled” fires before the command that caused it has finished, so wait for it to be truly idle
           await command(text,{source:'text'});ok++;}catch(error){addMessage('assistant','Tolby couldn’t do “'+text+'”: '+error.message,'error');}}if(ok)addMessage('assistant',`${db.settings.tolbyName||'Tolby'}’s tidy-up is done: ${ok} step${ok===1?'':'s'}. “Undo that” takes back the last one.`,'answer');});
         return complete('Doing '+(queue.length===1?'it':'these '+queue.length)+' now: '+queue.map(t=>'“'+t+'”').join(', ')+'.','answer');}
-      if(level==='off')return complete(tolby.report([],{level}).text,'answer');
+      // “I’m back” also puts back what “Be right back” changed (CAT-A388), while Tolby looks at what was missed.
+      const back=db.settings.situation&&/\bback\b/i.test(text)?endSituation(signal).catch(error=>{signal.throwIfAborted();return 'I couldn’t put everything back: '+error.message;}):null,welcome=async()=>{const said=back&&await back;return said?'Welcome back. '+said+'\n\n':'';};
+      if(level==='off')return complete(back?(await welcome()).trim():tolby.report([],{level}).text,'answer');
       runtime.set('executing','Tolby is looking…');const signals=await tolbySignals(signal,{need:['calendar','disk','downloads'],wait:1200}),missing=lateNote(signals.late);
       const r=tolby.report(tolbyFindings(signals),{level,dismissed:db.settings.tolbyDismissed||[],calendarConnected:signals.calendarConnected,calendarRead:!signals.late.includes('calendar'),looked:{disk:!!signals.disk,downloads:!!signals.downloads}});
-      tolbyOffer={at:Date.now(),level,steps:r.steps,shown:r.shown};return complete(r.text+(missing?'\n'+missing:''),'answer');}
+      tolbyOffer={at:Date.now(),level,steps:r.steps,shown:r.shown};return complete(await welcome()+r.text+(missing?'\n'+missing:''),'answer');}
     if(intent.type==='help'&&intent.topic==='command-mode'){const view=dictationView();return complete(dictation.active?`Dictation stops when you press ${view.shortcut||'its shortcut'} again. Talby then listens for requests as usual.`:'You’re already in command mode: just type or speak a request. Dictation only runs in other apps, from its shortcut.');}
     if(intent.type==='help'&&intent.topic==='dictation'){
       const view=dictationView();
@@ -1029,7 +1061,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
     let cloudRoute=null;let answer,kind='ai-local',streamMessage=null;
     let patchTimer=null;
     // A spoken question gets its answer spoken from the first finished sentence, not after the last one.
-    let live=null;if(source==='voice'&&db.settings.readAloud&&!write&&!intent.deliver&&!intent.fromWrite&&!intent.listShape&&languageOf(intent.text)==='en')startLiveSpeech().then(ready=>{if(ready&&!signal.aborted&&!liveSpeech)live=liveSpeech=ready;}).catch(()=>{}); // The question never waits for this.
+    let live=null;if(source==='voice'&&speaksAnswers()&&!write&&!intent.deliver&&!intent.fromWrite&&!intent.listShape&&languageOf(intent.text)==='en')startLiveSpeech().then(ready=>{if(ready&&!signal.aborted&&!liveSpeech)live=liveSpeech=ready;}).catch(()=>{}); // The question never waits for this.
     signal.addEventListener('abort',()=>live?.abandon(),{once:true});
     const onText=text=>{
       if(signal.aborted)return;firstWordAt??=performance.now();live?.feed(text);
@@ -1357,15 +1389,35 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       }
       runtime.set('executing',intent.op==='connect'?'Checking your calendar link…':'Reading your calendar…');
       const url=intent.op==='connect'?intent.url:await store.read().catch(()=>null);
+      if(!url&&intent.op==='remind')return done(`Your calendar isn’t connected, so I don’t know when that is. Give me a time, like “Remind me at 3 to ${intent.tell||'get ready'}”, or say “Connect my calendar” once and I’ll always know.`,'unchanged','local-state');
       if(!url)return done('Your calendar isn’t connected yet. '+CALENDAR_HELP+'\nTo look right now, say “Open Google Calendar”.','unchanged','local-state');
       let text;
-      if(intent.op==='list'&&calendarCache?.url===url&&Date.now()-calendarCache.at<120000)text=calendarCache.text;
+      if(['list','join','remind'].includes(intent.op)&&calendarCache?.url===url&&Date.now()-calendarCache.at<120000)text=calendarCache.text;
       else{text=await fetchCalendarFeed(url,{fetch:(u,o)=>net.fetch(u,o),signal});keepCalendar(url,text);sources.forget('calendar');}
       const events=readCalendar(text);
       if(intent.op==='connect'){
         await store.write(url);sources.forget('calendar');
         if(await store.read()!==url)throw new Error('Talby couldn’t save your calendar link. Try again.');
         return done(`Connected your ${calendarFeedLabel(url)}. ${calendarAnswer(events,'today')}\n\nAsk “What’s on my calendar tomorrow?” or “When is my next meeting?” any time.`);
+      }
+      if(intent.op==='remind'){
+        const rm=require('./core/remind-moment.cjs'),now=Date.now(),pick=rm.pickEvent(calendarEventsBetween(events,now-12*3600000,now+7*24*3600000,{ids:true}),intent,now),e=pick.event;
+        if(pick.soon)return done(rm.soonMessage(pick.soon,intent,now),'unchanged','local-state');
+        if(!e)return done(intent.title?`I don’t see “${intent.title}” on your calendar in the next 7 days.`:'There’s no meeting on your calendar in the next 7 days.','unchanged','local-state');
+        const active=db.timers.filter(t=>!t.fired);if(active.length>=50)throw Object.assign(new Error('You have 50 active timers. Cancel a timer before adding another.'),{notStarted:true});
+        const meeting={title:e.title.slice(0,200),start:e.start,end:e.end,edge:intent.edge,lead:intent.lead,...(e.uid?{uid:e.uid.slice(0,300)}:{}),...(intent.tell?{tell:intent.tell}:{})},label=rm.meetingLabel(meeting,pick.at,now);
+        if(active.some(t=>t.due===pick.at&&t.label===label))return done('That reminder is already set.','unchanged','local-state');
+        saveTimers([...active,{id:randomUUID(),label,reminder:true,seconds:Math.max(1,Math.round((pick.at-now)/1000)),due:pick.at,fired:false,meeting}]);
+        return done(rm.meetingMessage(intent,e,pick.at,now),'verified','local-state');
+      }
+      if(intent.op==='join'){
+        const jm=require('./core/join-meeting.cjs'),now=Date.now(),pick=jm.pickMeeting(calendarEventsBetween(events,now-12*3600000,now+36*3600000),intent,now),e=pick.event;
+        if(!e)return done(pick.early?jm.earlyMessage(pick.early,now):intent.title||intent.time?'I don’t see that meeting on your calendar today or tomorrow.':'There’s no meeting on your calendar today or tomorrow.');
+        const link=e.link&&jm.meetingLink(e.link.url);if(!link)return done(jm.noLink(e));
+        checkPermission?.();if(!smokeMode)await shell.openExternal(link.url);
+        // The call is what matters now: music stops, nudges wait, and answers come in writing.
+        const calm=await startSituation({name:'call',seconds:Math.max(300,Math.round((e.end-now)/1000))},signal).catch(error=>{signal?.throwIfAborted();return '';});
+        return done(`Opening ${e.title} in ${link.service}; ${jm.howLate(e.start,now)}.${e.unanswered?' You haven’t answered that invitation yet.':''}${pick.other?` ${pick.other.title} is at the same time: say “Join the ${pick.other.title} meeting” for that one.`:''}${calm?' '+calm:''}`,'handoff','browser-url-handoff');
       }
       return done(intent.op==='free'?calendarFreeAnswer(events,intent.span):intent.op==='conflicts'?calendarConflictsAnswer(events,intent.span):intent.op==='invitations'?calendarInvitationsAnswer(events,!!calendarFeedOwner(url)):intent.op==='moved'?calendarMovedAnswer(events):calendarAnswer(events,intent.span));
     }
@@ -1716,7 +1768,7 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       return {message:'Created and verified '+result.folder+' / '+result.name+'.',kind:'note',saved:true,committed:true,
         preview:{text:intent.text,truncated:false}};
     }
-    if(intent.type==='timer'){const active=db.timers.filter(t=>!t.fired);if(active.length>=50)throw Object.assign(new Error('You have 50 active timers. Cancel a timer before adding another.'),{notStarted:true});const item={id:randomUUID(),label:intent.label||`${intent.seconds} second timer`,reminder:!!intent.label,seconds:intent.seconds,due:Date.now()+intent.seconds*1000,fired:false,...(intent.run?{run:intent.run}:{}),...(intent.back?{back:true}:{})};saveTimers([...active,item]);if(intent.run)return {message:require('./core/later.cjs').laterMessage(intent),kind:'timer',timerId:item.id,committed:true,commitMessage:'This was saved before cancellation completed.',evidence:{state:'verified',method:'timer-read-back'}};const alarmAt=/^(?:Alarm|Ξυπνητήρι) \((\d\d:\d\d)\)$/.exec(intent.label||'');return {message:alarmAt?`Alarm set for ${alarmAt[1]}${new Date(Date.now()+intent.seconds*1000).toDateString()!==new Date().toDateString()?' tomorrow':''}, ${humanDuration(intent.seconds)} from now. It rings while your PC is awake and Talby is running.`:`${intent.label?'Reminder':'Timer'} set for ${humanDuration(intent.seconds)}.${intent.label?' '+intent.label:''}`,kind:'timer',timerId:item.id,committed:true,commitMessage:'This timer was saved before cancellation completed.',evidence:{state:'verified',method:'timer-read-back'}};}
+    if(intent.type==='timer'){const active=db.timers.filter(t=>!t.fired);if(active.length>=50)throw Object.assign(new Error('You have 50 active timers. Cancel a timer before adding another.'),{notStarted:true});const item={id:randomUUID(),label:intent.label||`${intent.seconds} second timer`,reminder:!!intent.label,seconds:intent.seconds,due:Date.now()+intent.seconds*1000,fired:false,...(intent.run?{run:intent.run}:{}),...(intent.back?{back:true}:{}),...(thisNow?.label===intent.label&&intent.label?{about:thisNow.about}:{})};saveTimers([...active,item]);if(intent.run)return {message:require('./core/later.cjs').laterMessage(intent),kind:'timer',timerId:item.id,committed:true,commitMessage:'This was saved before cancellation completed.',evidence:{state:'verified',method:'timer-read-back'}};const alarmAt=/^(?:Alarm|Ξυπνητήρι) \((\d{1,2}:\d\d(?: [AP]M)?)\)$/.exec(intent.label||'');return {message:alarmAt?`Alarm set for ${alarmAt[1]}${new Date(Date.now()+intent.seconds*1000).toDateString()!==new Date().toDateString()?' tomorrow':''}, ${humanDuration(intent.seconds)} from now. It rings while your PC is awake and Talby is running.`:intent.label?require('./core/remind-moment.cjs').setMessage(intent):`Timer set for ${humanDuration(intent.seconds)}.`,kind:'timer',timerId:item.id,committed:true,commitMessage:'This timer was saved before cancellation completed.',evidence:{state:'verified',method:'timer-read-back'}};}
     if(intent.type==='spotify-media')return controlSpotify(intent.action,signal);
     if(intent.type==='spotify-find'){
       runtime.set('executing','Looking for the track in Spotify Desktop…');
@@ -1786,7 +1838,7 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       const span=intent.minutes%60?`${intent.minutes} minutes`:intent.minutes===60?'1 hour':`${intent.minutes/60} hours`;
       return {message:`Your PC and screen will stay awake until ${clockTime(until)} (${span}) while Talby is running. Say “Let my PC sleep” to stop early.`,kind:'system',evidence:{state:'verified',method:'local-state'}};
     }
-    if(intent.type==='system'){if(!systemHost&&!['disk',...require('./core/pc-info.cjs').INFO_CONTROLS].includes(intent.control))throw new Error('Quick computer controls are unavailable.');runtime.set('executing','Changing a computer setting…');return runSystemAction(intent,{host:systemHost,signal,waitForLock,setRadio:(kind,state,options)=>require('./core/radios.cjs').setRadio(kind,state,options),remembered:rememberedWindow(signal),pcInfo:{displays:()=>require('electron').screen.getAllDisplays()},openSettings:uri=>{if(!SETTINGS_URIS.has(uri))throw new Error('Unsupported settings page.');return shell.openExternal(uri);}});}
+    if(intent.type==='system'){if(!systemHost&&!['disk',...require('./core/pc-info.cjs').INFO_CONTROLS].includes(intent.control))throw new Error('Quick computer controls are unavailable.');runtime.set('executing','Changing a computer setting…');return runSystemAction(intent,{host:systemHost,signal,waitForLock,setRadio:(kind,state,options)=>require('./core/radios.cjs').setRadio(kind,state,options),remembered:rememberedWindow(signal),pcInfo:{...whoIsMe(),downloads:app.getPath('downloads'),online:async({signal}={})=>(await require('./core/pc-info.cjs').checkInternet({fetch,signal})).ok===true,displays:()=>require('electron').screen.getAllDisplays()},openSettings:uri=>{if(!SETTINGS_URIS.has(uri))throw new Error('Unsupported settings page.');return shell.openExternal(uri);}});}
     if(intent.type==='clipboard'){runtime.set('executing',intent.op==='read'?'Reading what you copied…':intent.op==='copy-answer'?'Copying the answer…':'Updating the copied text…');return runClipboardAction(intent,{clipboard:clip,state:clipboardState,lastAnswer:lastAnswerText(),saveNote:text=>dispatchLocal({type:'note',text},signal)});}
     if(intent.type==='screen-text'){runtime.set('executing',intent.source==='screenshots'?'Looking through your screenshots…':'Reading the text…');
       return runScreenText(intent,{signal,cache:screenTextCache,dir:path.join(app.getPath('pictures'),'Screenshots'),
@@ -1920,6 +1972,210 @@ function stampSpeed(since,ms,firstWordMs,answer,source=null){
     save();broadcast();
   }catch{}
 }
+// “When I open Zoom, pause the music” (CAT-A389). Nothing is looked at while there are no rules, and only what the rules
+// need is looked at: windows every 2 s, the battery once a minute. The power cable and the lock screen are told by Windows.
+const rulesOf=()=>db.settings.rules||[],ruleWatch=new (require('./core/rules.cjs').RuleWatch)();let ruleTimer=null,guessedRule=null,ruleBusy=false,ruleBatteryAt=0,ruleDownload=null;
+function saveRules(rules){persistField('settings',{...db.settings,rules});syncRules();}
+async function rulesRequest(intent,signal){
+  const r=require('./core/rules.cjs'),rules=rulesOf();
+  if(intent.op==='list')return r.listMessage(rules);
+  if(intent.op==='remove'){
+    const gone=r.pickRules(rules,intent.which);if(!gone.length)return rules.length?'I don’t have that rule. Say “Show my rules” to see them.':'You have no rules, so there is nothing to stop.';
+    saveRules(rules.filter(x=>!gone.includes(x)));undoJournal.record({label:gone.length>1?`Deleted ${gone.length} rules.`:'Deleted a rule.',self:true,run:async()=>{saveRules([...rulesOf(),...gone.filter(x=>!rulesOf().some(y=>y.id===x.id))]);return gone.length>1?'Your rules are back.':'Your rule is back.';}});
+    return gone.length>1?`Deleted all ${gone.length} rules.`:`Deleted: ${r.ruleText(gone[0]).replace(/^./,c=>c.toLowerCase())}.`;
+  }
+  const every=require('./core/every-day.cjs'),rule=intent.rule.on==='clock'?every.begin({id:randomUUID(),...intent.rule}):{id:randomUUID(),...intent.rule};let note='';
+  if(!r.cleanRules([rule]).length)throw Object.assign(new Error('That rule is too long for me to keep. Try it in fewer words.'),{notStarted:true});
+  // “6 am” right after “every day at 6” was read as the evening: the corrected one takes its place.
+  const wrong=rule.on==='clock'&&guessedRule&&Date.now()-guessedRule.at<120000?rules.find(x=>x.id===guessedRule.id&&x.run===rule.run&&x.time!==rule.time):null;if(wrong)rules.splice(0,rules.length,...rules.filter(x=>x!==wrong));
+  const twin=rules.find(x=>r.same(x,rule)&&x.every===rule.every);if(twin)return 'I already do that. Say “Show my rules” to see them all.';
+  if(rules.length>=r.MAX_RULES)return `You have ${r.MAX_RULES} rules, which is the most I keep. Say “Show my rules” and delete one first.`;
+  if(rule.on==='unplug'||rule.on==='plug'||rule.on.startsWith('battery-')){
+    const battery=systemHost?await systemHost.call({action:'status'},{signal,timeout:3000}).then(x=>x?.battery,()=>null):null;
+    if(!battery||battery.present===false)return 'This PC has no battery, so that would never happen here.';
+  }
+  if(rule.on==='timer'&&!db.timers.some(t=>!t.fired&&!t.run))note='No timer is running yet, so I’ll wait for the next one.';
+  if(rule.on==='desk')deskTime.learn(rule);
+  // A rule about the start needs Talby to be there at the start.
+  if(rule.on==='start'&&!smokeMode&&app.isPackaged){const item=require('./core/start-up.cjs').loginItem(app),s=item.read();if(!s.on||s.blocked)note=item.set(true)?'For that I now start with Windows too, without opening a window.':'Windows didn’t let me start with it. Switch Talby on in Settings, Apps, Startup, or this can’t happen.';}
+  // "Mute until the timer ends" (CAT-A408): now, and back again by a rule that runs once. Never started if its end can't come.
+  if(intent.now){
+    const never=rule.on==='timer'&&!db.timers.some(t=>!t.fired&&!t.run)?'No timer is running':rule.on==='app-close'&&systemHost?.available&&!((await systemHost.call({action:'apps'},{signal,timeout:3000}).catch(()=>null))?.windows||[{app:require('./core/window-control.cjs').processesFor(rule.app).processes[0]}]).some(w=>require('./core/window-control.cjs').processesFor(rule.app).processes.includes(String(w.app).toLowerCase()))?`${rule.app} isn’t open`:'';
+    if(never)return `${never}, so I wouldn’t know when to stop. I changed nothing.`;
+    const done=await dispatchLocal(intent.now,signal);saveRules([...rulesOf(),rule]);
+    undoJournal.record({label:done.message,self:true,run:async signal=>{saveRules(rulesOf().filter(x=>x.id!==rule.id));return (await dispatchLocal(interpretRequest(rule.run,{messages:[]}),signal)).message;}});
+    return r.untilMessage(done.message,rule);
+  }
+  saveRules([...rules,rule]);guessedRule=intent.guessed?{id:rule.id,at:Date.now()}:null;
+  if(rule.on==='clock'){
+    let late=false;try{late=rule.time!=='first'&&every.lateIsFine(interpretRequest(rule.run,{messages:[]}));}catch{}
+    const added=every.addedMessage(rule,{guessed:intent.guessed,late});undoJournal.record({label:added,self:true,run:async()=>{saveRules([...rulesOf().filter(x=>x.id!==rule.id),...(wrong?[wrong]:[])]);return 'That rule is gone.';}});return added;
+  }
+  undoJournal.record({label:r.addedMessage(rule),self:true,run:async()=>{saveRules(rulesOf().filter(x=>x.id!==rule.id));return 'That rule is gone.';}});
+  return r.addedMessage(rule,{note});
+}
+function hitRules(hits){if(hits.length){ruleWatch.queue(hits);setTimeout(runNextRule,0);}}
+function hitRulesOn(on){hitRules(rulesOf().filter(r=>r.on===on));}
+function runNextRule(){
+  if(!ruleWatch.waiting.length||commandPending||runtime.controller||closing)return;
+  const rule=ruleWatch.next();if(!rule||!rulesOf().some(r=>r.id===rule.id))return;
+  if(!rule.every)saveRules(rulesOf().filter(r=>r.id!==rule.id));
+  const r=require('./core/rules.cjs');
+  if(rule.tell){const message=r.toldMessage(rule);addMessage('assistant',message,'answer');voiceNotice=message;if(!smokeMode&&Notification.isSupported())try{new Notification({title:'Talby',body:message.slice(0,180),silent:false}).show();}catch{}save();broadcast();return;}
+  command(rule.run,{source:'schedule',later:true}).catch(error=>{addMessage('assistant',`${r.ruleText(rule)}. That didn’t work: ${error.message}`,'answer');save();broadcast();});
+}
+// Talby's own programs, so it can say “only me”, and when this PC started.
+function whoIsMe(){return {mine:[process.execPath,voiceConfig().python],bootedAt:Date.now()-require('node:os').uptime()*1000};}
+// How long somebody has really been at this PC (CAT-A398): only how long ago the last key was, never which one.
+const deskTime=new (require('./core/desk-time.cjs').DeskTime)();
+// "Lock my PC when I'm away for ten minutes" (CAT-A400). Watching a film or being on a call is not being away.
+function awayLook(idle){
+  if(!rulesOf().some(r=>r.on==='away'))return;
+  if(idle>=60000){refreshQuiet();if(keepAwake||situations.silent(db.settings.situation)||quietCache.fullscreen||quietCache.inMeeting||dictation.active||meeting.active)return;}
+  hitRules(ruleWatch.away(rulesOf(),idle));
+}
+function deskLook(){
+  if(closing||screenLocked||suspended)return;awayLook(powerMonitor.getSystemIdleTime()*1000);deskTime.look(powerMonitor.getSystemIdleTime()*1000);
+  if(!rulesOf().some(r=>r.on==='desk'))return;
+  // Not in the middle of a call, a presentation or a film: it is said once that is over.
+  refreshQuiet();if(situations.silent(db.settings.situation)||quietCache.fullscreen||quietCache.inMeeting||dictation.active||meeting.active||focusUntil()>Date.now())return;
+  hitRules(deskTime.due(rulesOf()));
+}
+// Which app stopped answering, and a word when it is back (CAT-A410).
+let stuckWatch=null;
+async function stuckRequest(intent){
+  const st=require('./core/stuck.cjs'),say=message=>({type:'help',topic:'note-answer',message}),list=async()=>(await systemHost.call({action:'apps'},{timeout:4000}))?.windows||[];
+  if(!systemHost?.available)return say('I can’t see your apps on this PC. Press Ctrl + Shift + Esc to open Task Manager: it marks the one that isn’t responding.');
+  let windows;try{windows=(await list()).filter(w=>w.pid!==process.pid);}catch{return say('Windows itself is slow to answer right now. Give it a few seconds and ask me again.');}
+  const front=intent.app?'':(await systemHost.call({action:'foreground'},{timeout:1500}).catch(()=>null))?.window?.handle,seen=st.look(windows,{app:intent.app,front});
+  if(intent.op==='close'&&seen.watch)return interpretRequest('close '+seen.watch.name,{messages:[]});
+  if(seen.watch){stuckWatch??=new st.StuckWatch({list,tell:message=>{if(closing)return;addMessage('assistant',message,'answer');voiceNotice=message;if(!smokeMode&&Notification.isSupported())try{new Notification({title:'Talby',body:message.slice(0,180),silent:false}).show();}catch{}save();broadcast();}});stuckWatch.start(seen.watch);}
+  return say(seen.message);
+}
+function toldRequest(text,intent){
+  const t=require('./core/told-me.cjs');if(!t.mayAnswer(intent))return intent;
+  const facts=db.settings.told||[],got=t.parseTold(text,facts,{quiet:privateActive()}),say=message=>({type:'help',topic:'note-answer',message});
+  if(!got||got.op!=='answer'&&!t.maySave(intent))return intent;
+  const keep=told=>persistField('settings',{...db.settings,told}),undo=(label,done)=>undoJournal.record({label,self:true,run:async()=>{keep(facts);return done;}});
+  if(got.op==='answer')return say(t.answerMessage(got.hits));
+  if(got.op==='list')return say(t.listMessage(facts));
+  if(got.op==='refuse')return say(t.REFUSED);
+  if(got.op==='unknown')return say(t.unknownMessage(got.what));
+  if(got.op==='forget'){if(!got.hits.length)return say('There’s nothing to forget: you haven’t told me anything yet.');keep(facts.filter(f=>!got.hits.includes(f)));undo('Forgot something you told me.','I remember it again.');
+    return say(got.hits.length>1?`Forgotten: ${got.hits.length} things you told me. Say “Undo” to bring them back.`:`Forgotten: ${t.toYou(got.hits[0].text).slice(0,120)}.`);}
+  const done=t.save(facts,got.text);keep(done.facts);undo('Kept something you told me.','I’ve forgotten that again.');return say(t.savedMessage(got.text,done.old));
+}
+// The window in front, every few seconds, so "Open what I just closed" knows what it was (CAT-A399). In memory only.
+const justClosed=new (require('./core/just-closed.cjs').JustClosed)();let frontBusy=false;
+async function frontLook(){
+  if(frontBusy||closing||screenLocked||suspended||privateActive()||!systemHost?.available||!smokeMode&&powerMonitor.getSystemIdleTime()>30)return;
+  frontBusy=true;try{const w=(await systemHost.call({action:'foreground'},{timeout:1500}))?.window;if(w&&w.pid!==process.pid&&!privateActive())justClosed.look(w);}catch{/* no window in front, or one missed look */}finally{frontBusy=false;}
+}
+async function justClosedRequest(intent){
+  const jc=require('./core/just-closed.cjs'),say=message=>({type:'help',topic:'note-answer',message});
+  if(!systemHost?.available)return say('I can’t see your windows on this PC, so I don’t know what was closed.');
+  const [recent,answer]=await Promise.all([require('./core/lost-found.cjs').readRecent({dir:recentItemsDir(),folders:true}),systemHost.call({action:'apps'},{timeout:3000}).catch(()=>null)]);
+  if(!answer)return say('Windows didn’t tell me which windows are open. Try again in a moment.');
+  const open=answer.windows||[],list=jc.choices(justClosed.gone(open),{recent,open});
+  if(intent.op==='ask')return say(jc.askMessage(list));
+  const pick=list[0];if(!pick)return say(jc.NOTHING);
+  // Asked twice, it goes one further back.
+  justClosed.forget(pick.entry.id);
+  if(pick.file){const files=[pick,...list.slice(1).filter(x=>x.file)].map(x=>x.file).slice(0,5);lostFoundPick={items:files,at:Date.now()};return {type:'help',topic:'lost-found-open',index:0};}
+  // A browser brings its own window back, with every tab in it.
+  return interpretRequest(pick.kind==='browser'?`open ${pick.name} and reopen the last closed tab`:`open ${pick.name}`,{messages:[]});
+}
+// "Remind me about this" (CAT-A418): what is in front, by name. Only looked at when asked, and private windows stay private.
+let thisNow=null,thisDue=null;
+async function reminderThis(text,intent){
+  const rm=require('./core/remind-moment.cjs');
+  if(rm.OPEN_IT.test(text.trim())&&thisDue&&Date.now()-thisDue.at<30*60000)return {type:'help',topic:'reminder-open'};
+  const rule=intent.type==='help'&&intent.topic==='rules'&&intent.op==='add'&&intent.rule?.tell!=='it'&&intent.rule?.tell,label=intent.type==='timer'&&!intent.run?intent.label:rule;
+  if(!label||!rm.wantsThis(label)||privateActive()||!systemHost?.available)return intent;
+  const front=(await systemHost.call({action:'foreground'},{timeout:1500}).catch(()=>null))?.window;if(front&&front.pid!==process.pid)justClosed.look(front);
+  // Typed in Talby's own window: the last window before it. One that may not be remembered is never named.
+  const seen=[...justClosed.seen.values()].at(-1);if(!seen||front&&front.pid!==process.pid&&seen.id!==front.handle+':'+front.pid)return intent;
+  const {name,web}=rm.windowName(seen.title,require('./core/window-control.cjs').labelFor(seen.app));if(!name)return intent;let about=null;
+  if(web){const url=rm.pageFor(name,(await readHistory({from:Date.now()-7*24*3600000,to:Date.now()+60000}).catch(()=>null))?.pages||[]);if(url)about={name,url};}
+  else{const file=require('./core/just-closed.cjs').documentOf(seen,await require('./core/lost-found.cjs').readRecent({dir:recentItemsDir(),folders:true}).catch(()=>[]));if(file)about={name:file.name.slice(0,120),link:file.link,...(file.folder?{folder:true}:{})};}
+  const named=rm.nameThis(label,name).slice(0,rule?140:240);thisNow=about?{label:named,about}:null;
+  return rule?{...intent,rule:{...intent.rule,tell:named}}:{...intent,label:named};
+}
+// A reminder about a meeting follows the meeting (CAT-A418). Looked at every ten minutes, and only while there is one.
+let followBusy=false;
+async function followMeetings(){
+  const mine=()=>db.timers.filter(t=>t.meeting&&!t.fired&&!t.paused);if(followBusy||closing||suspended||!mine().length)return 0;
+  followBusy=true;let changed=0;
+  try{
+    const cal=await sources.defs.calendar.load(AbortSignal.timeout(8000)),now=Date.now(),rm=require('./core/remind-moment.cjs');if(!cal?.connected||!cal.events)return 0;
+    const events=calendarEventsBetween(cal.events,now-12*3600000,now+14*24*3600000,{ids:true});
+    for(const timer of mine()){
+      const got=rm.moved(timer.meeting,events,now);if(!got)continue;
+      const meeting={...timer.meeting,start:got.event.start,end:got.event.end},due=Math.max(now+1000,got.at),message=rm.movedMessage(got,due,now);
+      // Further off than a timer may be: it is kept as it is, and looked at again next time.
+      if(due-now>608400000)continue;
+      saveTimers(db.timers.map(t=>t.id===timer.id?{...t,due,seconds:Math.max(1,Math.round((due-now)/1000)),label:rm.meetingLabel(meeting,due,now),meeting}:t));changed++;
+      addMessage('assistant',message,'answer');voiceNotice=message;if(!smokeMode&&Notification.isSupported())try{new Notification({title:'Talby · Reminder moved',body:message.slice(0,180),silent:true}).show();}catch{}
+    }
+    if(changed){save();broadcast();}
+  }catch{/* offline, or the calendar didn't answer: the reminder stays where it is */}finally{followBusy=false;}
+  return changed;
+}
+// "When I'm back" (CAT-A418). A film or a call without a key press is not being away.
+function backLook(){
+  if(closing||screenLocked||suspended||!rulesOf().some(r=>r.on==='back'))return;
+  const idle=powerMonitor.getSystemIdleTime()*1000;
+  if(idle>=60000){refreshQuiet();if(situations.silent(db.settings.situation)||quietCache.fullscreen||quietCache.inMeeting||dictation.active||meeting.active)return;}
+  hitRules(ruleWatch.back(rulesOf(),idle));
+}
+// Rules with a clock (CAT-A411): each runs once on its day, and "every morning" waits for the person.
+function clockRules(now=new Date(),here=!screenLocked&&powerMonitor.getSystemIdleTime()<60){
+  const rules=rulesOf();if(closing||!rules.some(r=>r.on==='clock'))return [];
+  const {run,settled,today}=require('./core/every-day.cjs').dueNow(rules,{now,here,read:words=>interpretRequest(words,{messages:[]})});
+  if(settled.length){saveRules(rulesOf().map(r=>settled.includes(r.id)?{...r,last:today}:r));hitRules(run);}
+  return run;
+}
+let ruleSensesAt=0;
+async function ruleTick(){
+  if(!suspended)clockRules();runNextRule();const rules=rulesOf(),needs=on=>rules.some(r=>r.on.startsWith(on));if(ruleBusy||!rules.length||suspended||closing)return;ruleBusy=true;
+  try{
+    if(needs('online'))hitRules(ruleWatch.connection(rules,net.isOnline()));
+    // Slower looks: each one asks Windows a little more.
+    if(Date.now()-ruleSensesAt>=(smokeMode?500:4000)&&(needs('camera')||needs('microphone')||needs('headphones'))){
+      ruleSensesAt=Date.now();const who=require('./core/who-listens.cjs'),run=require('./core/pc-info.cjs').runTool;
+      for(const on of ['camera','microphone'])if(needs(on))hitRules(ruleWatch.uses(rules,on,who.liveNames(await who.readWhoUses(on+'-use',{run,...whoIsMe()}))));else delete ruleWatch.live[on];
+      if(needs('headphones')&&systemHost?.available)hitRules(ruleWatch.headphones(rules,require('./core/sound-device.cjs').hasEar((await systemHost.call({action:'output'},{timeout:3000}))?.devices)));else ruleWatch.ears=null;
+    }
+    if(needs('app-')&&!screenLocked&&systemHost?.available)hitRules(ruleWatch.apps(rules,(await systemHost.call({action:'apps'},{timeout:3000}))?.windows||[]));
+    if(needs('battery-')&&systemHost?.available&&Date.now()-ruleBatteryAt>60000){ruleBatteryAt=Date.now();hitRules(ruleWatch.level(rules,(await systemHost.call({action:'status'},{timeout:3000}))?.battery));}
+  }catch{/* one missed look: the next one is in two seconds */}finally{ruleBusy=false;}
+}
+function syncRules(){
+  const rules=rulesOf(),want=rules.length>0;
+  if(want&&!ruleTimer){ruleTimer=setInterval(ruleTick,smokeMode?500:2000);ruleTimer.unref?.();ruleTick();}else if(!want&&ruleTimer){clearInterval(ruleTimer);ruleTimer=null;}
+  if(rules.some(r=>r.on==='download')){
+    if(ruleDownload?.active)return;const {DownloadAsk}=require('./core/download-ask.cjs'),list=downloadTeller().list;
+    ruleDownload=new DownloadAsk({list,onDone:(file,left)=>{if(left)return;hitRulesOn('download');setTimeout(syncRules,0);},onEnd:()=>setTimeout(syncRules,0)});ruleDownload.start({next:true}).catch(()=>{});
+  }else{ruleDownload?.stop();ruleDownload=null;}
+}
+// “I’m on a call”, “Movie time”, “Be right back” (CAT-A388): a few settings at once, each put back only if Talby changed it.
+const situations=require('./core/situations.cjs'),speaksAnswers=()=>db.settings.readAloud&&!situations.silent(db.settings.situation);
+function situationDeps(signal){
+  const host=systemHost,theme=async on=>{const r=await dispatchLocal({type:'system',control:'dark-mode',state:on?'on':'off'},signal);return {now:on,before:r.undo?!on:on};};
+  return {...require('./core/situation-media.cjs').situationMedia({signal}),dark:theme,isDark:async()=>host?/^Dark mode is on/.test((await dispatchLocal({type:'system',control:'state',what:'dark-mode'},signal)).message):null,
+    awake:minutes=>dispatchLocal({type:'system',control:'keep-awake',minutes},signal),isAwake:()=>!!keepAwake,quietUntil:db.settings.tolbyQuietUntil||0};
+}
+async function startSituation(intent,signal){
+  const {state,message}=await situations.start(intent,situationDeps(signal),db.settings.situation);
+  persistField('settings',{...db.settings,situation:state,tolbyQuietUntil:state.quiet.set});
+  undoJournal.record({label:message.split('. ')[0]+'.',self:true,run:async signal=>await endSituation(signal)||'That was already put back.'});
+  return message;
+}
+async function endSituation(signal){
+  const done=await situations.end(db.settings.situation,situationDeps(signal));
+  if(db.settings.situation)persistField('settings',{...db.settings,situation:null,...(done?{tolbyQuietUntil:done.quietUntil}:{})});
+  return done?.message||null;
+}
 function complete(message,kind){const created=addMessage('assistant',message,kind);return {message,kind,messageId:created.id};}
 // Hands off (CAT-A267): while a multi-step job runs, moving the mouse pauses it at the next safe step and Escape twice stops it.
 const {HandsOff}=require('./core/hands-off.cjs');const handsOff=new HandsOff();let handsOffTimer=null,escapeBound=false;
@@ -1988,10 +2244,11 @@ async function startLiveSpeech(){
   return new EarlySpeech({begin:async text=>free()&&(await speechEngine.speak({...args,text,open:true}))?.started===true,more:async text=>free()&&(await speechEngine.append({...args,text}))?.started===true,end:()=>naturalVoice?.end(),restart:text=>speechEngine.speak({...args,text})});
 }
 function lastAnswerText(){return [...(currentChat()?.messages||[])].reverse().find(m=>m.role==='assistant'&&m.status!=='streaming'&&!['speech','error','repeat'].includes(m.kind))?.text||'';}
-async function readAloud(message,{quiet=false,full=false}={}){
+const sayingAgain=new (require('./core/say-again.cjs').Again)();
+async function readAloud(message,{quiet=false,full=false,again=false}={}){
   try{const text=full?speakableText(message):briefSpeech(message).text;if(!text)return;const voices=await speechEngine.voices();const voice=pickVoice(voices,{lang:languageOf(text),preferred:db.settings.speechVoice});
     // Never start talking over a person who has already begun a new request.
-    if(voice&&!['starting','capturing'].includes(voicePhase))await speechEngine.speak({text,voice:voice.name,rate:db.settings.speechRate||1,lang:voice.lang,...(quiet?{volume:require('./core/whisper.cjs').SOFT_VOLUME}:{})});}catch{}
+    if(voice&&!['starting','capturing'].includes(voicePhase))await speechEngine.speak({text,voice:voice.name,rate:again?sayingAgain.rate(db.settings.speechRate):db.settings.speechRate||1,lang:voice.lang,...(quiet?{volume:require('./core/whisper.cjs').SOFT_VOLUME}:{})});}catch{}
 }
 // A spoken “Okay” or “Done” now and then (CAT-A321). It never delays the result, gives up if the voice is
 // slow to start, and the follow-up microphone waits for it, so Talby doesn't hear itself.
@@ -2000,7 +2257,7 @@ function maybeSayDone(result,elapsedMs){
   if(smokeMode&&!smokeAcks)return;
   if(db.settings.spokenAcks!==false)refreshQuiet();const hour=new Date().getHours();
   const word=spokenAck.decide({intent:lastDoneIntent,result,elapsedMs,enabled:db.settings.spokenAcks!==false,
-    busy:screenLocked||meeting.active||dictation.active||quietCache.fullscreen||quietCache.inMeeting||focusUntil()>Date.now(),
+    busy:screenLocked||situations.silent(db.settings.situation)||meeting.active||dictation.active||quietCache.fullscreen||quietCache.inMeeting||focusUntil()>Date.now(),
     waiting:voiceInbox.size>0||!!voicePreview||!!currentChat()?.pendingClarification||voicePhase!=='wake',whisper:lastLoudness.whisper,late:hour>=23||hour<7});
   if(!word)return;const seen={text:word.text,started:false,ms:null,phase:null},begunAt=performance.now();smokeAcks?.push(seen);
   let timer;const limit=new Promise(resolve=>{timer=setTimeout(()=>{speechEngine.stop().catch(()=>{});resolve();},2000);});
@@ -2185,6 +2442,19 @@ function markPointer(at){
     if(!ring.isDestroyed())ring.showInactive();
   }).catch(close);
 }
+// "Where's my mouse?" (CAT-A392): the rings follow the pointer, because the first thing anyone does is move it.
+let mouseRing=null;
+function findMouse(){
+  const {HTML,SIZE,LASTS,mouseMessage}=require('./core/find-mouse.cjs'),half=SIZE/2,at=screen.getCursorScreenPoint();
+  if(mouseRing&&!mouseRing.isDestroyed())mouseRing.destroy();
+  const ring=mouseRing=new BrowserWindow({x:at.x-half,y:at.y-half,width:SIZE,height:SIZE,frame:false,transparent:true,focusable:false,skipTaskbar:true,resizable:false,hasShadow:false,alwaysOnTop:true,show:false,webPreferences:{javascript:false,sandbox:true,contextIsolation:true}});
+  ring.setIgnoreMouseEvents(true);ring.setAlwaysOnTop(true,'screen-saver');
+  let shown=at;const follow=setInterval(()=>{if(ring.isDestroyed())return;const p=screen.getCursorScreenPoint();if(p.x===shown.x&&p.y===shown.y)return;shown=p;ring.setBounds({x:p.x-half,y:p.y-half,width:SIZE,height:SIZE});},16);
+  const timer=setTimeout(()=>{if(!ring.isDestroyed())ring.destroy();},LASTS+400);
+  ring.once('closed',()=>{clearInterval(follow);clearTimeout(timer);if(mouseRing===ring)mouseRing=null;});
+  ring.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(HTML)).then(()=>{if(!ring.isDestroyed())ring.showInactive();}).catch(()=>{if(!ring.isDestroyed())ring.destroy();});
+  return mouseMessage(at,screen.getAllDisplays());
+}
 // "Write on my screen" (CAT-A269): click-through notes beside the pointer, in a colour chosen by voice.
 const screenNotes=[];
 function clearScreenNotes(){while(screenNotes.length){const w=screenNotes.pop();if(!w.isDestroyed())w.destroy();}}
@@ -2234,6 +2504,28 @@ async function downloadRequest(intent){
   const say=message=>({type:'help',topic:'note-answer',message}),d=downloadTeller();
   if(intent.op==='stop')return say(d.stop()?'Okay, I won’t tell you about that download.':'I wasn’t waiting for a download.');
   try{return say(await (intent.op==='start'?d.start():d.status()));}catch{return say('Talby can’t read your Downloads folder right now, so it can’t tell when a download finishes.');}
+}
+// "Stop after this song" (CAT-A443, src/core/after-song.cjs): the player's own timeline says when.
+let afterSong=null;
+async function afterSongRequest(intent){
+  const say=message=>({type:'help',topic:'note-answer',message}),{AfterSong,windowsPlayer}=require('./core/after-song.cjs');
+  if(process.platform!=='win32')return say('Waiting for a song to end needs Talby on Windows.');
+  afterSong??=new AfterSong({...windowsPlayer(),
+    tell:message=>{addMessage('assistant',message,'answer');voiceNotice=message;if(!smokeMode&&Notification.isSupported())try{new Notification({title:'Talby',body:message.slice(0,180),silent:true}).show();}catch{}save();broadcast();},
+    run:words=>{command(words,{source:'schedule',later:true}).catch(error=>{addMessage('assistant',`${words}: that didn’t work. ${error.message}`,'answer');save();broadcast();});}});
+  if(intent.op==='cancel')return say(afterSong.stop()?'Okay, the music plays on.':'I wasn’t waiting for a song to end.');
+  if(intent.op==='when')return say(await afterSong.when(intent.thing));
+  const {op,thing,about,run}=intent;return say(await afterSong.start({op,thing,...(about?{about}:{}),...(run?{run}:{})}));
+}
+// "Is the file I just downloaded safe?" (CAT-A442, src/core/virus-scan.cjs): Windows' own scanner looks, Talby says how it ended.
+let virusScan=null;
+async function virusRequest(intent){
+  const say=message=>({type:'help',topic:'note-answer',message});if(process.platform!=='win32')return say('Checking for viruses needs Talby on Windows.');
+  const v=require('./core/virus-scan.cjs');
+  virusScan??=new v.VirusScan({run:args=>v.runScanner(args),folder:()=>downloadsDir(),
+    newest:async()=>{const {ARRIVING}=require('./core/download-ask.cjs'),files=(await downloadTeller().list()).filter(f=>f.size>0&&!ARRIVING.test(f.name)&&!/^\.|^~\$|^desktop\.ini$/i.test(f.name)).sort((a,b)=>b.mtime-a.mtime);return files[0]?{name:files[0].name,path:path.join(downloadsDir(),files[0].name)}:null;},
+    tell:message=>{addMessage('assistant',message,'answer');voiceNotice=message;if(!smokeMode&&Notification.isSupported())try{new Notification({title:'Virus scan',body:message.slice(0,180),silent:false}).show();}catch{}save();broadcast();}});
+  try{return say(await virusScan.ask(intent.op));}catch{return say('Talby can’t read your Downloads folder right now.');}
 }
 async function screenWatchRequest(intent){
   const say=message=>({type:'help',topic:'note-answer',message});
@@ -2393,7 +2685,7 @@ async function pointWordsRequest(intent){
 async function selectionRequest(intent,say){
   if(!systemHost?.available)return say('Reading the selected text needs Talby on 64-bit Windows.');
   let text;try{text=(await readForegroundSelection()).trim();}catch(error){return say(error.notStarted?'Select the text in your app first, then ask again.':'I could not read the selected text: '+String(error.message||error).slice(0,120));}
-  if(!text)return say('Nothing is selected. Select the text first, or point at it and say “this sentence” or “this paragraph”.');
+  if(!text)return say('Nothing is selected. Select the text first, or point at it and say what to do, like “Fix this sentence”.');
   if(intent.op==='mail-text'){
     const a=require('./core/point-things.cjs').actionFor(intent,{text,exact:true});if(smokeMode){smokeOpened.push(a.open.url);return say(a.message);}
     if(!app.getApplicationNameForProtocol('mailto:')){await clip.writeText(a.copy);return say(a.fallback);}
@@ -2675,23 +2967,35 @@ function forgetWritingStyle(){
   try{save();}catch(error){db.settings=previous;return dictationStatus('Talby couldn’t forget your writing style. '+error.message,'error');}
   dictationStatus('Forgot your writing style. Write mode is back to its neutral voice.');broadcast();
 }
-async function deliverRewrite(session,request){
+// Said without Write mode: what is selected in the window in front is rewritten there, once this request has ended.
+let smokeWriter=null;
+async function rewriteRequestHere(text,want,intent){
+  const r=require('./core/rewrite-here.cjs'),said=[...(currentChat()?.messages||[])].reverse().find(m=>m.role==='user'),answered=said?.kind==='ai'&&Date.now()-said.time<10*60000&&!!lastAnswerText();
+  let target=null,selection='';
+  if(systemHost?.available&&!(want.about==='it'&&answered))try{target=(await systemHost.call({action:'foreground'},{timeout:1500}))?.window||null;if(target&&target.pid!==process.pid)selection=await copySelection(target);}catch{selection='';}
+  const which=r.whichText(want,{selection,answered});if(which==='answer')return intent.type==='ai'?intent:{type:'ai',text:r.instruction(text)};
+  const note=message=>({type:'help',topic:'note-answer',message});if(which==='none')return note(r.NOTHING);
+  if(selection.length>MAX_SELECTION)return note('That’s too long to change in one go (over 4,000 characters). Select a shorter part and say it again. Nothing was changed.');
+  const begun=Date.now(),go=()=>{if(closing)return;if((commandPending||runtime.controller)&&Date.now()-begun<15000){setTimeout(go,20);return;}deliverRewrite({target},r.instruction(text),selection).catch(error=>dictationStatus(error.message+' Your selection was not changed.','error'));};
+  setTimeout(go,0);return note(r.started(selection,target.app?require('./core/window-control.cjs').labelFor(target.app):''));
+}
+async function deliverRewrite(session,request,known=null){
   if(!runtime.controller)runtime.set('executing','Reading your selection in '+(session.target.app?require('./core/window-control.cjs').labelFor(session.target.app):'the active app')+'…');broadcast();
   let original;
-  try{original=await copySelection(session.target);}
+  try{original=known??await copySelection(session.target);}
   catch(error){return dictationStatus(error.message||'Talby couldn’t read your selection. Nothing was changed.','error');}
   if(!original.trim())return dictationStatus('Select the text you want changed first, then press '+(dictationView().writeShortcut||'the Write shortcut')+' again. Nothing was changed.','error');
   if(original.length>MAX_SELECTION)return dictationStatus('That selection is too long to rewrite in place (over 4,000 characters). Select a shorter part. Nothing was changed.','error');
   dictation.rememberOriginal(original);
   let result;
-  try{result=await command(request,{source:'voice',write:{selection:original}});}
+  try{result=smokeMode&&smokeWriter?{message:smokeWriter(original,request)}:await command(request,{source:'voice',write:{selection:original}});}
   catch(error){return dictationStatus((error.message||'Talby couldn’t rewrite that.')+' Your selection was not changed.','error');}
   const text=plainWriting(result?.message);
   if(!text)return dictationStatus('The AI didn’t return any text, so your selection was not changed.','error');
   if(text===original.trim())return dictationStatus('Your selection already reads that way, so nothing was changed.');
   dictation.remember(text);
   // Typing over the still-selected text replaces it, with the same window and password checks.
-  await typeInto(session,text,' Your selection was not changed. The rewrite is in Talby: use Copy last dictation.',{rewrite:{original}});
+  await typeInto(session,require('./core/rewrite-here.cjs').sameEdges(original,text),' Your selection was not changed. The rewrite is in Talby: use Copy last dictation.',{rewrite:{original}});
 }
 // Early start (CAT-A320): a website, a results page or an app may open while the person is still speaking (core/early-start.cjs).
 const {EarlyStart,ownTab,confirmMove,headStart,label:earlyLabel}=require('./core/early-start.cjs');
@@ -2737,6 +3041,7 @@ function audioEvent(event){
   {const stage={wake:'wake','capture-started':'capture',partial:'firstWords',processing:'endpoint',transcript:'transcript'}[event.type];if(stage)voiceTrace.mark(stage);if(['empty','capture-error','error'].includes(event.type))voiceTrace.finish('failed');}
   if(!['level','heartbeat'].includes(event.type))scheduleVoiceHealth();
   if(event.type==='wake'&&inputTest)return;
+  if(['wake','capture-started'].includes(event.type))speechTuning?.stop();
   // Only a request is repaired; dictation and meetings keep the words as they were heard.
   if(event.type==='transcript'&&!dictation.active&&!meeting.active)event={...event,text:asRequest(event.text)};
   if(event.type==='partial'){if(voicePhase==='capturing'||dictation.active){
@@ -2749,7 +3054,7 @@ function audioEvent(event){
     // Every word is settled and it is already a whole request: the speech engine may stop waiting for more.
     if(!dictation.active&&!meeting.active&&event.stable>=event.text.length){const pause=readyPause(meant,interpretRequest);if(pause)voice.send({type:'ready',id:event.id,text:spoken,pause});}
     // Its sound can already be made while the last words are still settling: a wrong guess is dropped, never heard.
-    if(!dictation.active&&!meeting.active&&db.settings.readAloud)speechEngine.expect(meant);}return;}
+    if(!dictation.active&&!meeting.active&&speaksAnswers())speechEngine.expect(meant);}return;}
   if(event.type==='endpoint'){early.pause(event.state==='waiting');if(early.paused&&voiceLive?.id===event.id)askInPause(voiceLive.text);}
   if(event.type==='processing')early.finish();
   if(event.type==='capture-started'){early.begin();askAhead.begin();const scope=memoryScope();if(scope)extensionPolicy?.view(scope).catch(()=>{});}
@@ -2810,7 +3115,7 @@ function standardModelDir(){const bundled=path.join(process.resourcesPath||'','a
 // Someone who speaks only English gets English decoding straight away: no language detection
 // pass before each request (about one extra run of the speech model on a CPU).
 function speechLanguage(){const chosen=db.settings.language,spoken=db.settings.speechLanguages||['en'];return chosen==='auto'&&spoken.length===1&&spoken[0]==='en'?'en':chosen;}
-function voiceConfig(){const audioRoot=app.isPackaged?path.join(process.resourcesPath,'audio'):path.join(ROOT,'audio');const bundled=app.isPackaged?path.join(process.resourcesPath,'audio-runtime','python.exe'):path.join(ROOT,'.runtime','Scripts','python.exe');return {python:fs.existsSync(bundled)?bundled:'python',script:path.join(audioRoot,'worker.py'),language:speechLanguage(),speechLanguages:db.settings.speechLanguages,modelCache:standardSpeech?.destination||standardModelDir(),sensitivity:db.settings.wakeSensitivity||'balanced',wakeWord:db.settings.wakeWordEnabled===true,device:db.settings.microphone||'',...(db.settings.enhancedSpeech?localSpeech?.options():{})};}
+function voiceConfig(){const audioRoot=app.isPackaged?path.join(process.resourcesPath,'audio'):path.join(ROOT,'audio');const bundled=app.isPackaged?path.join(process.resourcesPath,'audio-runtime','python.exe'):path.join(ROOT,'.runtime','Scripts','python.exe');return {python:fs.existsSync(bundled)?bundled:'python',script:path.join(audioRoot,'worker.py'),language:speechLanguage(),speechLanguages:db.settings.speechLanguages,modelCache:standardSpeech?.destination||standardModelDir(),cpuThreads:speechTuning?.threads()??4,sensitivity:db.settings.wakeSensitivity||'balanced',wakeWord:db.settings.wakeWordEnabled===true,device:db.settings.microphone||'',...(db.settings.enhancedSpeech?localSpeech?.options():{})};}
 function audioStart(){if(inputTest)throw new Error('Wait for the microphone test to finish.');voiceNotice='';db.settings.voiceEnabled=true;save();if(!voice.running)speechRestartPending=false;voice.enable();}
 function maybeRestartSpeech(){if(!speechRestartPending||!voice||commandPending||runtime.controller||voiceInbox.size||voicePreview||currentChat()?.pendingClarification||['starting','capturing','transcribing'].includes(voicePhase))return;speechRestartPending=false;if(db.settings.voiceEnabled){voice.disable();voicePhase='wake';voice.enable();}}
 function audioStop(persist=false){followupSession.clear();voiceSessionToken=null;voiceCaptureAutomatic=false;voiceInbox.discardAutomatic();if(persist){db.settings.voiceEnabled=false;save();standardSpeech?.cancel();}voiceEpoch++;voicePhase=voicePreview?'review':'wake';voiceNotice='Microphone paused. You can still type or resume voice.';voice?.disable();if(!runtime.controller)runtime.set(interactionView(currentChat(),memoryScope()).pending?'waiting':'idle','Microphone paused.');broadcast();scheduleVoiceDrain();}
@@ -2839,7 +3144,7 @@ function requestQuit(){
 }
 if(!app.requestSingleInstanceLock())app.quit();
 else {
-app.on('second-instance',showMain);app.on('activate',showMain);
+app.on('second-instance',(_event,argv)=>{if(!require('./core/start-up.cjs').atLogin(argv))showMain();});app.on('activate',showMain);
 if(app.isPackaged&&!smokeMode&&process.env.PORTABLE_EXECUTABLE_FILE){const portableDir=profileLocation.standardDir(app.getPath('appData'));try{portableInstance.write(portableDir);}catch(error){console.warn('Talby could not record the running portable copy:',error.message);}app.on('will-quit',()=>portableInstance.clear(portableDir));}
 app.whenReady().then(async()=>{
   // Times read the way this Windows shows them. Checks keep one clock, so they mean the same on every machine.
@@ -2851,8 +3156,8 @@ app.whenReady().then(async()=>{
   const saved=readProfile(dataPath());
   if(saved){
     db.chats=saved.chats.filter(c=>c&&typeof c.id==='string'&&typeof c.title==='string'&&Array.isArray(c.messages)).slice(0,100).map(c=>({...c,pendingClarification:restoreQuestion(c.pendingClarification,c.id),pausedClarification:restoreQuestion(c.pausedClarification,c.id),messages:c.messages.filter(m=>m&&['user','assistant'].includes(m.role)&&typeof m.text==='string'&&Number.isFinite(m.time)).slice(-300).map(m=>({...m,status:m.status==='streaming'?'interrupted':m.status||'completed'}))}));
-    db.active=typeof saved.active==='string'?saved.active:null;const tally=localTally.clean(saved.tally);if(tally)db.tally=tally;db.timers=saved.timers.filter(t=>t&&typeof t.id==='string'&&Number.isFinite(t.due)&&Number.isFinite(t.seconds)&&t.seconds>0&&t.seconds<=608400&&typeof t.fired==='boolean'&&(!t.paused||(t.paused===true&&Number.isFinite(t.remainingMs)&&t.remainingMs>=0&&t.remainingMs<=86400000))).slice(-100);db.files=Array.isArray(saved.files)?saved.files.filter(f=>f&&typeof f.name==='string'&&Number.isFinite(f.size)).slice(-100):[];db.tasks=cleanTasks(saved.tasks);db.reminders=cleanReminders(saved.reminders);db.snippets=cleanSnippets(saved.snippets);db.schedules=cleanSchedules(saved.schedules);db.watchState=cleanWatchState(saved.watchState,db.schedules);db.weatherPlace=validPlace(saved.weatherPlace)?saved.weatherPlace:null;
-    const old=saved.settings||{};db.settings={...defaults,interfaceLanguage:'en',myVoice:myVoice.cleanMyVoice(old.myVoice),tolby:require('./core/tolby.cjs').normalizeLevel(old.tolby),tolbyDismissed:Array.isArray(old.tolbyDismissed)?old.tolbyDismissed.filter(v=>typeof v==='string'&&v.length<=200).slice(-100):[],routineRuns:cleanRoutineRuns(old.routineRuns),nudgeStats:require('./core/nudge-policy.cjs').cleanStats(old.nudgeStats),shoreLog:require('./core/shore-log.cjs').clean(old.shoreLog),tolbyMuted:Array.isArray(old.tolbyMuted)?old.tolbyMuted.filter(k=>typeof k==='string'&&k in require('./core/nudge-policy.cjs').KINDS).slice(0,12):[],tolbyCloud:old.tolbyCloud===true,tolbyHabits:require('./core/habits.cjs').clean(old.tolbyHabits,Date.now()),tolbyHabitsOff:old.tolbyHabitsOff===true,tolbyIntroSeen:old.tolbyIntroSeen===true,tolbyArriveDay:typeof old.tolbyArriveDay==='string'&&/^\d{4}-\d\d-\d\d$/.test(old.tolbyArriveDay)?old.tolbyArriveDay:'',tolbyArriveOff:old.tolbyArriveOff===true,tolbyBriefSkip:Array.isArray(old.tolbyBriefSkip)?old.tolbyBriefSkip.filter(k=>typeof k==='string'&&k in require('./core/tolby-agent.cjs').BRIEF_PARTS).slice(0,6):[],tolbyQuietUntil:Number.isFinite(old.tolbyQuietUntil)&&old.tolbyQuietUntil>Date.now()&&old.tolbyQuietUntil-Date.now()<=48*3600*1000?old.tolbyQuietUntil:0,lastSession:cleanSession(old.lastSession),guideSpeed:['slow','fast'].includes(old.guideSpeed)?old.guideSpeed:'normal',startEarly:old.startEarly!==false,...(typeof old.cloudActions==='boolean'?{cloudActions:old.cloudActions}:{}),cloudWords:old.cloudWords===true,learnedMoves:require('./core/learned-moves.cjs').cleanMoves(old.learnedMoves),tolbyName:typeof old.tolbyName==='string'&&/^[\p{L}][\p{L}' -]{1,19}$/u.test(old.tolbyName)?old.tolbyName:'',tolbyTone:['sand','sky','moss','rose','violet'].includes(old.tolbyTone)?old.tolbyTone:'',tolbyLastBrief:Number.isFinite(old.tolbyLastBrief)&&old.tolbyLastBrief>0?old.tolbyLastBrief:0,speechLanguages:Array.isArray(old.speechLanguages)&&old.speechLanguages.length&&old.speechLanguages.length<=8&&old.speechLanguages.every(v=>typeof v==='string'&&/^[a-z]{2,3}$/.test(v))?old.speechLanguages:['en'],followUpEnabled:old.followUpEnabled!==false,followUpSeconds:Number.isInteger(old.followUpSeconds)&&old.followUpSeconds>=3&&old.followUpSeconds<=15?old.followUpSeconds:3,clarificationSeconds:Number.isInteger(old.clarificationSeconds)&&old.clarificationSeconds>=10&&old.clarificationSeconds<=60?old.clarificationSeconds:30,language:['auto','el','en'].includes(old.language)?old.language:'auto',voiceEnabled:old.voiceEnabled===true,wakeSensitivity:['low','balanced','high'].includes(old.wakeSensitivity)?old.wakeSensitivity:'balanced',microphone:typeof old.microphone==='string'&&/^\d{0,4}$/.test(old.microphone)?old.microphone:'',enhancedSpeech:old.enhancedSpeech===true,routeMode:normalizeMode(old.routeMode),manualRoute:normalizeManualRoute(old.manualRoute),localEngine:['built-in','ollama'].includes(old.localEngine)?old.localEngine:'auto',ollamaModel:typeof old.ollamaModel==='string'&&old.ollamaModel.length<=200?old.ollamaModel:null,wakeWordEnabled:typeof old.wakeWordEnabled==='boolean'?old.wakeWordEnabled:old.voiceEnabled===true,dictationEnabled:old.dictationEnabled!==false,dictationContext:old.dictationContext!==false,meetingConsentAt:Number.isFinite(old.meetingConsentAt)?old.meetingConsentAt:null,dictationDictionary:normalizeDictionary(old.dictationDictionary),writingStyle:old.writingStyle&&typeof old.writingStyle.text==='string'&&normalizeStyle(old.writingStyle.text)?{text:normalizeStyle(old.writingStyle.text),words:Number.isInteger(old.writingStyle.words)?old.writingStyle.words:0,at:Number.isFinite(old.writingStyle.at)?old.writingStyle.at:0}:null,speechRate:Number.isFinite(old.speechRate)&&old.speechRate>=0.5&&old.speechRate<=2?old.speechRate:1,speechVoice:typeof old.speechVoice==='string'&&old.speechVoice.length<=120?old.speechVoice:'',readAloud:old.readAloud===true,spokenAcks:old.spokenAcks!==false,lastSeenVersion:typeof old.lastSeenVersion==='string'&&old.lastSeenVersion.length<=60?old.lastSeenVersion:null,spokenBookmarks:require('./core/spoken-bookmarks.cjs').cleanBookmarks(old.spokenBookmarks),forgottenNotices:Array.isArray(old.forgottenNotices)?old.forgottenNotices.filter(k=>typeof k==='string'&&/^(?:say|routine):[^\n]{1,80}$|^short$/.test(k)).slice(-100):[]};
+    db.active=typeof saved.active==='string'?saved.active:null;const tally=localTally.clean(saved.tally);if(tally)db.tally=tally;db.timers=saved.timers.filter(t=>t&&typeof t.id==='string'&&Number.isFinite(t.due)&&Number.isFinite(t.seconds)&&t.seconds>0&&t.seconds<=608400&&typeof t.fired==='boolean'&&(!t.paused||(t.paused===true&&Number.isFinite(t.remainingMs)&&t.remainingMs>=0&&t.remainingMs<=86400000))).slice(-100).map(({meeting,about,...t})=>{const rm=require('./core/remind-moment.cjs'),m=rm.cleanMeeting(meeting),a=rm.cleanAbout(about);return {...t,...(m?{meeting:m}:{}),...(a?{about:a}:{})};});db.files=Array.isArray(saved.files)?saved.files.filter(f=>f&&typeof f.name==='string'&&Number.isFinite(f.size)).slice(-100):[];db.tasks=cleanTasks(saved.tasks);db.reminders=cleanReminders(saved.reminders);db.snippets=cleanSnippets(saved.snippets);db.schedules=cleanSchedules(saved.schedules);db.watchState=cleanWatchState(saved.watchState,db.schedules);db.weatherPlace=validPlace(saved.weatherPlace)?saved.weatherPlace:null;
+    const old=saved.settings||{};db.settings={...defaults,interfaceLanguage:'en',myVoice:myVoice.cleanMyVoice(old.myVoice),...(typeof old.cloudActions==='boolean'?{cloudActions:old.cloudActions}:{}),cloudWords:old.cloudWords===true,learnedMoves:require('./core/learned-moves.cjs').cleanMoves(old.learnedMoves),told:require('./core/told-me.cjs').cleanFacts(old.told),tolby:require('./core/tolby.cjs').normalizeLevel(old.tolby),tolbyDismissed:Array.isArray(old.tolbyDismissed)?old.tolbyDismissed.filter(v=>typeof v==='string'&&v.length<=200).slice(-100):[],routineRuns:cleanRoutineRuns(old.routineRuns),nudgeStats:require('./core/nudge-policy.cjs').cleanStats(old.nudgeStats),shoreLog:require('./core/shore-log.cjs').clean(old.shoreLog),tolbyMuted:Array.isArray(old.tolbyMuted)?old.tolbyMuted.filter(k=>typeof k==='string'&&k in require('./core/nudge-policy.cjs').KINDS).slice(0,12):[],tolbyCloud:old.tolbyCloud===true,tolbyHabits:require('./core/habits.cjs').clean(old.tolbyHabits,Date.now()),tolbyHabitsOff:old.tolbyHabitsOff===true,tolbyIntroSeen:old.tolbyIntroSeen===true,tolbyArriveDay:typeof old.tolbyArriveDay==='string'&&/^\d{4}-\d\d-\d\d$/.test(old.tolbyArriveDay)?old.tolbyArriveDay:'',tolbyArriveOff:old.tolbyArriveOff===true,tolbyBriefSkip:Array.isArray(old.tolbyBriefSkip)?old.tolbyBriefSkip.filter(k=>typeof k==='string'&&k in require('./core/tolby-agent.cjs').BRIEF_PARTS).slice(0,6):[],tolbyQuietUntil:Number.isFinite(old.tolbyQuietUntil)&&old.tolbyQuietUntil>Date.now()&&old.tolbyQuietUntil-Date.now()<=48*3600*1000?old.tolbyQuietUntil:0,lastSession:cleanSession(old.lastSession),situation:situations.cleanSituation(old.situation),rules:require('./core/rules.cjs').cleanRules(old.rules),guideSpeed:['slow','fast'].includes(old.guideSpeed)?old.guideSpeed:'normal',startEarly:old.startEarly!==false,tolbyName:typeof old.tolbyName==='string'&&/^[\p{L}][\p{L}' -]{1,19}$/u.test(old.tolbyName)?old.tolbyName:'',tolbyTone:['sand','sky','moss','rose','violet'].includes(old.tolbyTone)?old.tolbyTone:'',tolbyLastBrief:Number.isFinite(old.tolbyLastBrief)&&old.tolbyLastBrief>0?old.tolbyLastBrief:0,speechLanguages:Array.isArray(old.speechLanguages)&&old.speechLanguages.length&&old.speechLanguages.length<=8&&old.speechLanguages.every(v=>typeof v==='string'&&/^[a-z]{2,3}$/.test(v))?old.speechLanguages:['en'],followUpEnabled:old.followUpEnabled!==false,followUpSeconds:Number.isInteger(old.followUpSeconds)&&old.followUpSeconds>=3&&old.followUpSeconds<=15?old.followUpSeconds:3,clarificationSeconds:Number.isInteger(old.clarificationSeconds)&&old.clarificationSeconds>=10&&old.clarificationSeconds<=60?old.clarificationSeconds:30,language:['auto','el','en'].includes(old.language)?old.language:'auto',voiceEnabled:old.voiceEnabled===true,wakeSensitivity:['low','balanced','high'].includes(old.wakeSensitivity)?old.wakeSensitivity:'balanced',microphone:typeof old.microphone==='string'&&/^\d{0,4}$/.test(old.microphone)?old.microphone:'',enhancedSpeech:old.enhancedSpeech===true,routeMode:normalizeMode(old.routeMode),manualRoute:normalizeManualRoute(old.manualRoute),localEngine:['built-in','ollama'].includes(old.localEngine)?old.localEngine:'auto',ollamaModel:typeof old.ollamaModel==='string'&&old.ollamaModel.length<=200?old.ollamaModel:null,wakeWordEnabled:typeof old.wakeWordEnabled==='boolean'?old.wakeWordEnabled:old.voiceEnabled===true,dictationEnabled:old.dictationEnabled!==false,dictationContext:old.dictationContext!==false,meetingConsentAt:Number.isFinite(old.meetingConsentAt)?old.meetingConsentAt:null,dictationDictionary:normalizeDictionary(old.dictationDictionary),writingStyle:old.writingStyle&&typeof old.writingStyle.text==='string'&&normalizeStyle(old.writingStyle.text)?{text:normalizeStyle(old.writingStyle.text),words:Number.isInteger(old.writingStyle.words)?old.writingStyle.words:0,at:Number.isFinite(old.writingStyle.at)?old.writingStyle.at:0}:null,speechRate:Number.isFinite(old.speechRate)&&old.speechRate>=0.5&&old.speechRate<=2?old.speechRate:1,speechVoice:typeof old.speechVoice==='string'&&old.speechVoice.length<=120?old.speechVoice:'',readAloud:old.readAloud===true,spokenAcks:old.spokenAcks!==false,lastSeenVersion:typeof old.lastSeenVersion==='string'&&old.lastSeenVersion.length<=60?old.lastSeenVersion:null,spokenBookmarks:require('./core/spoken-bookmarks.cjs').cleanBookmarks(old.spokenBookmarks),forgottenNotices:Array.isArray(old.forgottenNotices)?old.forgottenNotices.filter(k=>typeof k==='string'&&/^(?:say|routine):[^\n]{1,80}$|^short$/.test(k)).slice(-100):[]};
     Object.assign(db.settings,normalizePresentation(old));
     db.settings.preferredPlayer=['spotify','youtube'].includes(old.preferredPlayer)?old.preferredPlayer:null;
     // What's new (P1): one plain message after an update; a fresh install says nothing.
@@ -2926,6 +3231,13 @@ app.whenReady().then(async()=>{
   // A PC set up before the English model existed gets it quietly and switches between two requests. A failed try costs nothing.
   const improveSpeech=()=>{if(closing||smokeMode||!db.settings.voiceEnabled)return;standardSpeech.improve().then(better=>{if(better&&!closing&&db.settings.voiceEnabled){speechRestartPending=true;maybeRestartSpeech();}}).catch(()=>{});};
   setTimeout(improveSpeech,60000).unref?.();setInterval(improveSpeech,60*60*1000).unref?.();
+  // While nobody is at the PC, measure once which number of processor threads understands speech fastest here (CAT-A396).
+  speechTuning=new (require('./core/speech-tuning.cjs').SpeechTuning)({file:path.join(app.getPath('userData'),'speech-tuning.json'),python:voiceConfig().python,script:path.join(audioDir,'tune.py'),model:()=>standardSpeech.destination,cpus:require('node:os').cpus()});
+  const quietPC=()=>!closing&&!screenLocked&&!suspended&&db.settings.voiceEnabled&&!db.settings.enhancedSpeech&&voice?.ready&&voicePhase==='wake'&&!commandPending&&!runtime.controller&&!dictation.active&&!meeting.active&&powerMonitor.isOnBatteryPower?.()!==true&&powerMonitor.getSystemIdleTime()>=90;
+  if(!smokeMode)setInterval(()=>{
+    if(speechTuning.child){if(!quietPC())speechTuning.stop();return;}
+    if(quietPC()&&standardSpeech.ready()&&speechTuning.due())speechTuning.run().then(threads=>{if(threads&&threads!==4&&!closing){speechRestartPending=true;maybeRestartSpeech();}}).catch(()=>{});
+  },5000).unref?.();
   const prepareSpeech=async()=>{if((!smokeMode||process.env.TALBY_SMOKE_VOICE_SUITE==='1')&&!standardSpeech.ready()){mic.state='starting';mic.message='Downloading the speech model (about '+Math.round(standardSpeech.downloadBytes/1e6)+' MB)…';broadcast();await standardSpeech.ensure();}if(db.settings.enhancedSpeech)await speechPreparation;};
   voice=new VoiceService({getConfig:voiceConfig,prepareConfig:prepareSpeech,preparationTimeoutMs:45*60*1000});voice.on('update',audioEvent);voice.setHints(dictionaryHints());
   const localDir=smokeMode&&process.env.TALBY_SMOKE_AI_DIR?path.resolve(process.env.TALBY_SMOKE_AI_DIR):app.isPackaged?path.join(app.getPath('userData'),'on-device-ai'):path.join(ROOT,'.local-ai');const packagedEngine=path.join(process.resourcesPath,'local-ai-runtime');
@@ -3378,7 +3690,7 @@ app.whenReady().then(async()=>{
   // Repeating reminders: checked every 15 seconds while Talby runs; a missed one fires once on return.
   setInterval(()=>{scheduleTick().catch(()=>{});},15000).unref();
   setInterval(()=>{if(!db.reminders.length)return;const {fired,reminders}=dueReminders(db.reminders,new Date());if(!fired.length)return;db.reminders=reminders;try{save();}catch{}for(const r of fired){const message='Reminder: '+r.text;addMessage('assistant',message,'timer');if(!smokeMode&&Notification.isSupported())new Notification({title:'Talby · Reminder',body:r.text,silent:false}).show();}broadcast();},15000).unref();
-  setInterval(()=>{let changed=false;for(const timer of db.timers){if(!timer.fired&&!timer.paused&&Date.now()>=timer.due){if(timer.run){if(commandPending||runtime.controller)continue;timer.fired=true;changed=true;runLater(timer);continue;}timer.fired=true;changed=true;const message=timer.reminder?'Reminder: '+timer.label:`Your ${timer.seconds}-second timer is complete.`;addMessage('assistant',message,'timer');if(!smokeMode&&Notification.isSupported())new Notification({title:'Talby · Timer complete',body:message,silent:false}).show();if(!runtime.controller&&!commandPending&&!voicePreview&&!voiceInbox.size&&voicePhase==='wake'&&!['listening','waiting'].includes(runtime.state)){runtime.set('success',message);showPill();schedulePillDismiss(6000);}}}if(changed){save();broadcast();}},500).unref();
+  setInterval(()=>{let changed=false;for(const timer of db.timers){if(!timer.fired&&!timer.paused&&Date.now()>=timer.due){if(timer.run){if(commandPending||runtime.controller)continue;timer.fired=true;changed=true;runLater(timer);continue;}timer.fired=true;changed=true;if(!timer.reminder||/^(?:Alarm|Focus session)/.test(timer.label||''))hitRulesOn('timer');const message=timer.reminder?'Reminder: '+timer.label+(timer.about?'. Say “Open it” to go back to it.':''):`Your ${timer.seconds}-second timer is complete.`;if(timer.about)thisDue={about:timer.about,at:Date.now()};addMessage('assistant',message,'timer');if(!smokeMode&&Notification.isSupported())new Notification({title:'Talby · Timer complete',body:message,silent:false}).show();if(!runtime.controller&&!commandPending&&!voicePreview&&!voiceInbox.size&&voicePhase==='wake'&&!['listening','waiting'].includes(runtime.state)){runtime.set('success',message);showPill();schedulePillDismiss(6000);}}}if(changed){save();broadcast();}},500).unref();
   let servicesStarted=false;
   const pauseLocalServices=()=>{browserBridge.resetContext();desktopBridge?.resetContext().catch(()=>{});voice.disable();};
   const resumeLocalServices=()=>{
@@ -3388,19 +3700,26 @@ app.whenReady().then(async()=>{
   };
   // Liquid Glass: on battery power the glass drops to a plain surface (html[data-power="saver"]), so the GPU stays quiet.
   const syncPower=()=>{const saver=powerMonitor.isOnBatteryPower?.()===true;for(const win of [main,pill])if(win&&!win.isDestroyed())win.webContents.executeJavaScript(`document.documentElement.dataset.power=${saver?"'saver'":"'normal'"}`,true).catch(()=>{});};
-  powerMonitor.on('on-battery',syncPower);powerMonitor.on('on-ac',syncPower);for(const win of [main,pill])win?.webContents.on('did-finish-load',syncPower);
-  powerMonitor.on('lock-screen',()=>{screenLocked=true;pauseLocalServices();});
-  powerMonitor.on('unlock-screen',()=>{screenLocked=false;resumeLocalServices();if(!smokeMode)tolbyArrival();});
-  powerMonitor.on('suspend',()=>{suspended=true;pauseLocalServices();});
-  powerMonitor.on('resume',()=>{suspended=false;resumeLocalServices();if(!smokeMode)setTimeout(tolbyArrival,4000);});
+  powerMonitor.on('on-battery',syncPower);powerMonitor.on('on-ac',syncPower);ruleWatch.power=powerMonitor.isOnBatteryPower?.()===true;
+  powerMonitor.on('on-battery',()=>hitRules(ruleWatch.cable(rulesOf(),true)));powerMonitor.on('on-ac',()=>hitRules(ruleWatch.cable(rulesOf(),false)));syncRules();for(const win of [main,pill])win?.webContents.on('did-finish-load',syncPower);
+  setInterval(deskLook,30000).unref?.();deskLook();
+  setInterval(frontLook,smokeMode?1000:3000).unref?.();
+  if(require('node:os').uptime()<900)ruleWatch.leave();setInterval(backLook,2000).unref?.();setInterval(()=>{followMeetings();},600000).unref?.();
+  powerMonitor.on('lock-screen',()=>{deskTime.away();screenLocked=true;ruleWatch.leave();pauseLocalServices();hitRulesOn('lock');});
+  powerMonitor.on('unlock-screen',()=>{screenLocked=false;resumeLocalServices();hitRulesOn('unlock');if(!smokeMode)tolbyArrival();});
+  powerMonitor.on('suspend',()=>{deskTime.away();ruleWatch.leave();suspended=true;pauseLocalServices();});
+  powerMonitor.on('resume',()=>{suspended=false;resumeLocalServices();setTimeout(followMeetings,15000).unref?.();if(!smokeMode)setTimeout(tolbyArrival,4000);});
   await main.loadURL('talby://app/index.html');
   if(closing)return;
   console.log('Talby dashboard loaded');
-  if(!smokeMode)main.show();
+  // Started by Windows itself: ready, but not in the way (CAT-A400).
+  const quietStart=require('./core/start-up.cjs').atLogin(process.argv);
+  if(!smokeMode&&!quietStart)main.show();
   await pill.loadURL('talby://app/pill.html');
   if(closing)return;
   servicesStarted=true;
   resumeLocalServices();
+  if(quietStart)setTimeout(()=>hitRulesOn('start'),3000).unref?.();
   const pending=interactionView(currentChat(),memoryScope()).pending;
   if(pending){runtime.set('waiting',pending.question);showPill();}
   else if(!smokeMode)showPill();
@@ -3539,7 +3858,12 @@ app.whenReady().then(async()=>{
             try{await command('Double click zebrafish');reply=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';}catch(error){reply='ERROR '+error.message;}
             await new Promise(r=>setTimeout(r,500));
             const target=(await systemHost.call({action:'foreground'},{timeout:2000}))?.window;
-            if(target&&/notepad/i.test(target.app||''))picked=await copySelection(target);}
+            if(target&&/notepad/i.test(target.app||''))picked=await copySelection(target);
+            // Said plainly, without Write mode (CAT-A417). A stand-in writes, because this machine has no AI; everything else is real.
+            if(picked.trim()==='zebrafish'){let asked='',told='',after='';smokeWriter=(words,request)=>{asked=request+' · '+words.trim();return 'striped fish ';};
+              try{await command('Make this longer');told=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';for(let i=0;i<40&&!(asked&&dictation.typed?.text.startsWith('striped'));i++)await new Promise(r=>setTimeout(r,150));await new Promise(r=>setTimeout(r,400));
+                await clip.writeText('empty');await command('Select all and copy');await new Promise(r=>setTimeout(r,600));after=await clip.readText();}catch(error){told+=' ERROR '+error.message;}finally{smokeWriter=null;}
+              assert('“Make this longer” rewrites the word selected in the real Notepad and types it over itself, with no special mode (CAT-A417) · '+[asked,told,after].map(t=>t.slice(0,110)).join(' / '),asked==='Make this longer · zebrafish'&&/^Working on the word you selected in Notepad\./.test(told)&&/^alpha striped fish gamma$/.test(after.trim()));}}
           finally{try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}}
           report.observations.push({feature:'double-click',reply:reply.slice(0,200),picked:picked.slice(0,40)});
           assert('“Double click zebrafish” double-clicks the word in the real Notepad and exactly that word ends up selected, read back with Ctrl+C (CAT-A282) · '+reply.slice(0,120)+' · selected “'+picked.trim()+'”',/^Double-clicked “zebrafish”/.test(reply)&&picked.trim()==='zebrafish');}
@@ -3899,8 +4223,11 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
         const closed=await ask('Close the day'),carried=await ask('Move them to tomorrow'),moved=db.tasks.find(t=>t.id==='smoke-personal');
         assert('“Close the day” sums up the day and “Move them to tomorrow” carries the overdue task (innovation 10) · '+closed.slice(0,60)+' | '+carried.slice(0,50),/Send the invoice to Nikos/.test(closed)&&/Good night/.test(closed)&&moved&&moved.due>iso&&/tomorrow/.test(carried));
         {const probeFile=path.join(app.getPath('userData'),'lost-found-probe.txt'),lnk=path.join(recentItemsDir(),'lost-found-probe.txt.lnk');fs.writeFileSync(probeFile,'Lost and found probe\n');const made=shell.writeShortcutLink(lnk,'create',{target:probeFile});
-          const lost=await ask('What file was I working on?');const opened=await ask('Open the first one');try{fs.rmSync(lnk,{force:true});}catch{}await new Promise(r=>setTimeout(r,1500));await ask('Close Notepad').catch(()=>{});
-          assert('Lost and found lists the file Windows saw opened, with its time, and “Open the first one” reopens it (innovation 5) · '+lost.replace(/\n/g,' ').slice(0,80)+' | '+opened.slice(0,40),made&&/1\. lost-found-probe\.txt · \d{1,2}:\d\d/.test(lost)&&/Opened “lost-found-probe\.txt”/.test(opened));}
+          const lost=await ask('What file was I working on?');const opened=await ask('Open the first one');await new Promise(r=>setTimeout(r,1500));await ask('Close Notepad').catch(()=>{});const work=await ask('Open what I was working on').catch(e=>String(e?.message||e));try{fs.rmSync(lnk,{force:true});}catch{}await new Promise(r=>setTimeout(r,1500));await ask('Close Notepad').catch(()=>{});
+          assert('Lost and found lists the file Windows saw opened, with its time, and “Open the first one” reopens it (innovation 5) · '+lost.replace(/\n/g,' ').slice(0,80)+' | '+opened.slice(0,40),made&&/1\. lost-found-probe\.txt · \d{1,2}:\d\d/.test(lost)&&/Opened “lost-found-probe\.txt”/.test(opened));
+          assert('“Open what I was working on” opens the newest document from Windows’ own list and says when it was used (CAT-A395) · '+work.replace(/\n/g,' ').slice(0,110),/(?:^|timer is complete\. )Opened “lost-found-probe\.txt”, last used just now\./.test(work)); // an earlier check's two-second timer may ring in between
+          const sum=await ask('What is 12 times 7?'),mine=await ask('What did I just ask?'),what=await ask('What?'),spell=await ask('Spell that').catch(e=>String(e?.message||e)),fast=db.settings.speechRate;let slow='';try{slow=await ask('Say it slower');}catch(e){slow=String(e?.message||e);}
+          assert('“What did I just ask?”, “What?”, “Spell that” and “Say it slower” answer from this chat and leave the saved speed alone (CAT-A394) · '+[mine,what,spell,slow].map(t=>t.replace(/\n/g,' ').slice(0,60)).join(' | '),/84/.test(sum)&&/^You asked “What is 12 times 7\?”, just now\./.test(mine)&&what===mine&&/^Which word\?/.test(spell)&&!!slow&&db.settings.speechRate===fast);}
         {const saved=await ask('Remember this'),cue=(saved.match(/Say “(Where was that [^”]+)”/)||[])[1]||'Where was that nothing thing?',listed=await ask('Show my saved places'),back=await ask(cue),forgot=await ask('Forget my saved places');
           assert('Spoken bookmarks: “Remember this” keeps the window you were using and its own words bring it back (innovation 7) · '+saved.slice(0,70)+' | '+back.slice(0,50),/Saved “.+” from /.test(saved)&&/(?:^|\s)1\. “/.test(listed)&&/(?:Back to|Opened) “|isn’t open any more/.test(back)&&/Forgot /.test(forgot)&&!(db.settings.spokenBookmarks||[]).length);}
         {await ask('Remind me in 5 minutes to stretch');updateTray(moments(),'');const warm=trayWarm,tip=trayTip;db.timers=db.timers.filter(t=>t.label!=='stretch');save();broadcast();updateTray(moments(),'');
@@ -4120,6 +4447,148 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
         assert('“Turn on dark mode in two seconds” happens by itself, and “for two seconds” is put back by itself (CAT-A386) · '+[promise,waited,back].map(t=>t.slice(0,45)).join(' / '),/^I’ll turn on dark mode in 2 s/.test(promise)&&!!waited&&!!back&&!db.timers.some(t=>t.run&&!t.fired));
         await command('Is Bluetooth on?');const radio=currentChat().messages.at(-1).text;await command('What’s the volume?');const sound=currentChat().messages.at(-1).text;
         assert('“Is Bluetooth on?” and “What’s the volume?” answer from Windows, also when the PC has neither (CAT-A384) · '+radio.slice(0,60)+' / '+sound.slice(0,60),/Bluetooth is (?:on|off)|This PC has no Bluetooth/.test(radio)&&/volume is at \d+%|sound is muted|doesn’t see any speakers/.test(sound));}
+      // Small daily things (CAT-A391, CAT-A392): the drives as Windows lists them, and rings around the real pointer.
+      {await command('Eject my USB stick');const none=currentChat().messages.at(-1).text;await command('Where’s my mouse?');const here=currentChat().messages.at(-1).text;let near=false,quiet=false;
+        for(let i=0;i<30&&!near;i++){await new Promise(r=>setTimeout(r,50));const ring=mouseRing;if(!ring||ring.isDestroyed()||!ring.isVisible())continue;const b=ring.getBounds(),p=screen.getCursorScreenPoint();near=Math.hypot(b.x+b.width/2-p.x,b.y+b.height/2-p.y)<=8;quiet=!ring.isFocused();}
+        for(let i=0;i<40&&mouseRing;i++)await new Promise(r=>setTimeout(r,150));
+        assert('“Eject my USB stick” asks Windows for its drives, and “Where’s my mouse?” puts rings around the real pointer that go away by themselves (CAT-A391, CAT-A392) · '+none.slice(0,60)+' / '+here+' / around the pointer '+near,/I don’t see a USB stick|safe to take out|Which one\?|couldn’t eject/.test(none)&&near&&quiet&&!mouseRing);}
+      // Rules (CAT-A389): one that runs once after a timer, and one that notices a real window opening.
+      {const wait=async(re,from)=>{for(let i=0;i<60;i++){const all=currentChat().messages,at=all.findIndex(m=>m.id===from),hit=all.slice(at+1).find(m=>m.role==='assistant'&&re.test(m.text));if(hit)return hit.text;await new Promise(r=>setTimeout(r,250));}return '';},last=()=>currentChat().messages.at(-1);
+        await command('Turn off dark mode');await command('When the timer ends, turn on dark mode');const promised=last().text;await command('Set a timer for 2 seconds');const ran=await wait(/^Dark mode is on\./,last().id),used=rulesOf().length;await command('Turn off dark mode');
+        await command('Tell me when Notepad opens');const asked=last().text,from=last().id;await new Promise(r=>setTimeout(r,1500));await command('Open Notepad');const told=await wait(/^Notepad is open now\.|^Microsoft Notepad is open now\./,from);
+        await command('Whenever I open Calculator, mute');await command('Show my rules');const list=last().text;await command('Delete rule 1');const gone=last().text,left=rulesOf().length;await command('Undo that');const again=rulesOf().length;await command('Delete all my rules');
+        await command('When I unplug the charger, turn on dark mode');const cable=last().text;if(rulesOf().length)await command('Delete all my rules');
+        assert('“When the timer ends, turn on dark mode” runs once by itself, “Tell me when Notepad opens” notices the real window, and rules can be listed, deleted and brought back (CAT-A389) · '+[promised,ran,asked,told,list,gone,cable].map(t=>t.slice(0,55)).join(' / '),
+          /^When the timer ends, I’ll turn on dark mode\./.test(promised)&&!!ran&&used===0&&!!told&&/^You have one rule:/.test(list)&&/^Deleted: every time/.test(gone)&&left===0&&again===1&&/no battery|Every time you unplug/.test(cable)&&!rulesOf().length&&!ruleTimer);}
+      // Who uses the camera (CAT-A397): this machine has none, so the note Windows would write for Zoom is written here and
+      // read back through Windows' own tool. The key is removed again.
+      {const reg=(...args)=>require('./core/pc-info.cjs').runTool('reg.exe',args),key='HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\webcam\\NonPackaged\\C:#TalbySmoke#Zoom.exe';
+        const note=(name,ms)=>reg('add',key,'/v',name,'/t','REG_QWORD','/d',ms?String((BigInt(ms)+11644473600000n)*10000n):'0','/f'),last=()=>currentChat().messages.at(-1).text;let before='',promised='',told='',now='',after='';
+        try{await command('Is anyone using my camera?');before=last();await command('Tell me when an app uses my camera');promised=last();const from=currentChat().messages.at(-1).id;await new Promise(r=>setTimeout(r,2500));
+          await note('LastUsedTimeStart',Date.now());await note('LastUsedTimeStop',0);
+          for(let i=0;i<60&&!told;i++){await new Promise(r=>setTimeout(r,250));const all=currentChat().messages,at=all.findIndex(m=>m.id===from);told=all.slice(at+1).find(m=>/started using your camera/.test(m.text))?.text||'';}
+          await command('Is anyone using my camera?');now=last();await note('LastUsedTimeStop',Date.now());await command('Who used my camera last?');after=last();
+        }finally{await reg('delete',key,'/f').catch(()=>{});if(rulesOf().length)await command('Delete all my rules');}
+        assert('“Is anyone using my camera?” reads Windows’ own note, and “Tell me when an app uses my camera” says it by name within seconds (CAT-A397) · '+[before,promised,told,now,after].map(t=>t.slice(0,70)).join(' / '),
+          /^No\. Windows sees no app using your camera/.test(before)&&/^Every time an app uses your camera, I’ll tell you\./.test(promised)&&/^Zoom just started using your camera\./.test(told)&&/^Zoom is using your camera right now, since \d/.test(now)&&/^No\..* Zoom was the last, today at \d/.test(after));}
+      // Time at the desk (CAT-A398): counted from Windows' own idle clock.
+      {const last=()=>currentChat().messages.at(-1).text;await command('How long have I been working?');const now=last();await command('Remind me to take a break every hour');const asked=last(),kept=rulesOf().find(r=>r.on==='desk');
+        await command('Delete all my rules');assert('“How long have I been working?” counts real time at the PC, and “Remind me to take a break every hour” keeps a rule about that time (CAT-A398) · '+[now,asked].map(t=>t.slice(0,80)).join(' / '),/^(?:You just got here\.|You’ve been at it for )/.test(now)&&/^I’ll tell you to take a break after every hour you really work\./.test(asked)&&kept?.at===60);}
+      // There when the PC starts (CAT-A400): Windows' own start-up list is written, read back and cleaned again.
+      {const last=()=>currentChat().messages.at(-1).text,run=()=>require('./core/pc-info.cjs').runTool('reg.exe',['query','HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run','/v','Talby self-test']).catch(()=>'');let on='',entry='',asked='',off='',after='',promised='',hit=0;
+        try{await command('Start with Windows');on=last();entry=await run();await command('Do you start with Windows?');asked=last();await command('Don’t start with Windows');off=last();after=await run();
+          await command('When I’m away for 10 minutes, turn on dark mode');promised=last();const rules=rulesOf();hit=ruleWatch.away(rules,9*60000).length*100+ruleWatch.away(rules,11*60000).length*10+ruleWatch.away(rules,12*60000).length;
+        }finally{app.setLoginItemSettings({openAtLogin:false,path:process.execPath,args:['--at-login'],name:'Talby self-test'});if(rulesOf().length)await command('Delete all my rules');}
+        assert('“Start with Windows” writes Windows’ own start-up list, “Don’t start with Windows” clears it, and “When I’m away for 10 minutes, …” acts once per absence (CAT-A400) · '+[on,asked,off,promised].map(t=>t.slice(0,60)).join(' / '),/^From now on I start with Windows/.test(on)&&/--at-login/.test(entry)&&/^Yes\. I start with Windows/.test(asked)&&/^I won’t start/.test(off)&&!after&&/^Every time you’ve been away for 10 minutes, I’ll turn on dark mode/.test(promised)&&hit===10);}
+      // Rules with a clock (CAT-A411), "do that every morning" (CAT-A412) and the real radio script (CAT-A414).
+      {const last=()=>currentChat().messages.at(-1).text;let promised='',list='',taught='',ran=0,twice=0,first=0,said='',radio=null;
+        // A rule that ran by itself may still be finishing: a command then is refused as busy.
+        const free=async()=>{for(let i=0;i<80&&(commandPending||runtime.controller);i++)await new Promise(r=>setTimeout(r,250));};
+        try{await free();await command('Turn off dark mode');await command('Turn on dark mode every weekday at 9');promised=last();
+          // The next weekday at a minute past nine, without waiting for it.
+          const day=new Date();do day.setDate(day.getDate()+1);while([0,6].includes(day.getDay()));day.setHours(9,1,0,0);const from=currentChat().messages.at(-1).id;
+          ran=clockRules(day,true).length;twice=clockRules(day,true).length;
+          for(let i=0;i<60&&!said;i++){await new Promise(r=>setTimeout(r,250));const all=currentChat().messages,at=all.findIndex(m=>m.id===from);said=all.slice(at+1).find(m=>m.role==='assistant'&&/dark mode/i.test(m.text))?.text||'';}
+          await free();await command('Turn off dark mode');await command('Do that every morning');taught=last();await command('Show my rules');list=last();
+          day.setDate(day.getDate()+7);day.setHours(7,30,0,0);first=clockRules(day,false).length*10+clockRules(day,true).length;
+          for(let i=0;i<40&&(ruleWatch.waiting.length||commandPending);i++)await new Promise(r=>setTimeout(r,250));
+          radio=await require('./core/radios.cjs').restartRadio('wifi');
+        }finally{if(rulesOf().length)await command('Delete all my rules');await command('Turn off dark mode');}
+        assert('“Turn on dark mode every weekday at 9” runs once on its day, “Do that every morning” waits until somebody is there, and “Restart my Wi-Fi” asks the real radio (CAT-A411, A412, A414) · '+[promised,said,taught,radio?.message||radio?.why||''].map(t=>t.slice(0,80)).join(' / '),
+          /^Every weekday at 09:00, I’ll turn on dark mode, starting /.test(promised)&&ran===1&&twice===0&&/dark mode/i.test(said)&&/^Every day, when you first use your PC, I’ll turn off dark mode/.test(taught)&&/1\. Every weekday at 09:00: turn on dark mode\n2\. Every day, when you first use your PC: turn off dark mode/.test(list)&&first===1&&/off and on again|was off|no Wi-Fi radio|doesn’t let apps/.test(radio?.message||radio?.why||''));}
+      // Headphones and Bluetooth devices (CAT-A416): Windows' own device list, also on a PC that has none.
+      {const last=()=>currentChat().messages.at(-1).text;await command('Are my headphones connected?');const ears=last();await command('What’s connected over Bluetooth?');const near=last();
+        assert('“Are my headphones connected?” and “What’s connected over Bluetooth?” answer from Windows’ own lists (CAT-A416) · '+[ears,near].map(t=>t.slice(0,90)).join(' / '),/^(?:Yes\. Your sound plays through |Yes, |No\. |No, Windows doesn’t see any headphones right now\.)/.test(ears)&&/^(?:Connected over Bluetooth: |Nothing is (?:connected|paired))/.test(near));}
+      // "Join my meeting" (CAT-A415): the link comes out of a calendar file; in the self-test nothing is opened.
+      {const last=()=>currentChat().messages.at(-1).text,kept={file:calendarFile,cache:calendarCache},link='https://calendar.google.com/calendar/ical/self%40test.example/private-x/basic.ics',now=Date.now(),utc=ms=>new Date(ms).toISOString().replace(/[-:]|\.\d+/g,'');
+        const event=(uid,title,from,to,more)=>`BEGIN:VEVENT\r\nUID:${uid}\r\nSUMMARY:${title}\r\nDTSTART:${utc(from)}\r\nDTEND:${utc(to)}\r\n${more}\r\nEND:VEVENT\r\n`;let joined='',early='',quiet=false,over='';
+        try{calendarFile={read:async()=>link,write:async()=>{}};calendarCache={at:Date.now(),url:link,events:null,text:'BEGIN:VCALENDAR\r\n'+event('a','Long workshop',now-3*3600000,now+3600000,'LOCATION:https://meet.google.com/abc-defg-hij')+event('b','Design review',now+4*60000,now+34*60000,'DESCRIPTION:Dial in or join\\nhttps://us02web.zoom.us/j/123456789?pwd=x\\nSee https://example.com/j/1')+event('c','Retro',now+5*3600000,now+6*3600000,'LOCATION:https://meet.google.com/abc-defg-hij')+'END:VCALENDAR'};
+          await command('Join my meeting');joined=last();quiet=situations.silent(db.settings.situation);await command('The call’s over');over=last();await command('Join the retro');early=last();
+        }finally{calendarFile=kept.file;calendarCache=kept.cache;if(db.settings.situation)await endSituation();}
+        assert('“Join my meeting” picks the one about to start, by its Zoom link, and goes quiet until it ends (CAT-A415) · '+[joined,over,early].map(t=>t.slice(0,90)).join(' / '),/^Opening Design review in Zoom; it starts in [345] minutes\./.test(joined)&&/until \d\d:\d\d/.test(joined)&&quiet&&/^Your next meeting is Retro at /.test(early));}
+      // Settings by their symptom (CAT-A419): the real Windows settings are changed, read back and put back as they were.
+      if(systemHost?.available){const last=()=>currentChat().messages.at(-1).text,read=async name=>(await systemHost.call({action:'setting',name},{timeout:5000}).catch(error=>({value:error.message})))?.value,names=['mouse-speed','mouse-swap','taskbar-hide','desktop-icons','file-endings','hidden-files','sticky-keys','taskbar-left','screen-turn'],was={},said=[];let slower=0,back=0,shown=0;const off=[];
+        for(const n of names)was[n]=await read(n);
+        try{await command('My mouse is too fast');said.push(last());slower=await read('mouse-speed');await command('Undo');said.push(last());back=await read('mouse-speed');
+          await command('My screen is upside down');said.push(last());
+          for(const [ask,name] of [['Show file extensions','file-endings'],['Show hidden files','hidden-files'],['Hide the taskbar','taskbar-hide'],['Hide my desktop icons','desktop-icons'],['Turn off sticky keys','sticky-keys'],['Move the start menu to the left','taskbar-left'],['Swap my mouse buttons','mouse-swap']]){
+            const from=await read(name);await command(ask).catch(error=>{off.push(name+': '+error.message);});const to=await read(name);if(to===from&&!off.some(x=>x.startsWith(name))&&!/already/.test(last()))off.push(name+' stayed '+to);else shown++;said.push(last());}
+        }finally{for(const n of names)if(Number.isInteger(was[n])&&await read(n)!==was[n])await systemHost.call({action:'setting',name:n,value:was[n]},{timeout:5000}).catch(error=>off.push(n+' not restored: '+error.message));}
+        const after=[];for(const n of names)after.push(await read(n));
+        assert('“My mouse is too fast” slows the real pointer and “Undo” puts it back; file endings, hidden files, taskbar, desktop icons, Sticky Keys and mouse buttons change and are restored (CAT-A419) · '+[JSON.stringify(was),off.join('; '),...said.map(t=>t.slice(0,45))].join(' / '),Number.isInteger(was['mouse-speed'])&&slower<was['mouse-speed']&&back===was['mouse-speed']&&!off.length&&shown===7&&names.every((n,i)=>after[i]===was[n]));}
+      // What is really wrong (CAT-A440): a program that works hard is found by name, and Windows' own answers are read.
+      if(systemHost?.available){const last=()=>currentChat().messages.at(-1).text,ask=async t=>{const at=Date.now();await command(t).catch(error=>error);return {text:last(),ms:Date.now()-at};},said={};let work=null;
+        try{work=require('node:child_process').spawn('powershell.exe',['-NoProfile','-NonInteractive','-Command','$t=[Diagnostics.Stopwatch]::StartNew();while($t.Elapsed.TotalSeconds -lt 25){}'],{windowsHide:true,stdio:'ignore'});await new Promise(r=>setTimeout(r,2500));
+          said.hot=await ask('My laptop is so loud');}finally{work?.kill();}
+        for(const [k,t] of [['mic','Nobody can hear me'],['full','My disk is full'],['drain','My battery drains fast'],['safe','Is my computer safe?']])said[k]=await ask(t);
+        const bin=await systemHost.call({action:'bin'},{timeout:5000}).catch(error=>({error:error.message}));
+        assert('“My laptop is so loud” names the program at work; “Nobody can hear me”, “My disk is full”, “My battery drains fast” and “Is my computer safe?” are answered by Windows (CAT-A440) · bin '+JSON.stringify(bin)+' · '+Object.entries(said).map(([k,v])=>`${k} ${v.ms} ms: ${v.text.slice(0,110)}`).join(' / '),
+          /power ?shell/i.test(said.hot.text)&&said.hot.ms<6000&&/^(?:Windows doesn’t see any microphone|.+ (?:is|was) (?:on|muted|turned))/.test(said.mic.text)&&/(?:left out of|It isn’t full)/.test(said.full.text)&&Number.isFinite(bin.size)&&/battery|power/.test(said.drain.text)&&/^(?:Yes\.|Mostly|Not fully|.+ protects this PC|Windows didn’t share)/.test(said.safe.text));}
+      // Windows' own scanner (CAT-A442): a harmless file, and the standard harmless test file when the workflow made one.
+      if(process.platform==='win32'){const last=()=>currentChat().messages.at(-1).text,kept=downloadsDir,dir=path.join(app.getPath('userData'),'scan-check');fs.mkdirSync(dir,{recursive:true});let clean='',bad='',ms=0,raw={code:'none',out:''};
+        const settle=async()=>{for(let i=0;i<240&&virusScan?.active;i++)await new Promise(r=>setTimeout(r,250));await new Promise(r=>setTimeout(r,50));return last();};
+        try{downloadsDir=()=>dir;fs.writeFileSync(path.join(dir,'holiday plan.txt'),'Pack the sunscreen.');
+          // A real file on disk: in the installed app Talby’s own code sits inside app.asar, which the scanner can’t open.
+          raw=await require('./core/virus-scan.cjs').runScanner(['-Scan','-ScanType','3','-File',path.join(dir,'holiday plan.txt'),'-DisableRemediation']).catch(error=>({code:'none',out:error.message}));
+          const at=Date.now();await command('Is the file I just downloaded safe?');clean=await settle();ms=Date.now()-at;
+          const test=process.env.TALBY_SCAN_TEST;if(test&&fs.existsSync(test)){downloadsDir=()=>path.dirname(test);await command('Is the file I just downloaded safe?');bad=await settle();}
+        }finally{downloadsDir=kept;}
+        assert('“Is the file I just downloaded safe?” asks Windows’ own scanner, and says it plainly when the scanner is off (CAT-A442) · scanner '+raw.code+' '+raw.out.replace(/\s+/g,' ').slice(-160)+' · '+[ms+' ms',clean,bad].join(' / '),raw.code===0?/^“holiday plan\.txt” looks clean/.test(clean)&&(!bad||/^Don’t open/.test(bad)):/^Windows’ virus scanner didn’t answer/.test(clean));}
+      // One window stays and the rest come back (CAT-A441), on the real desktop.
+      if(systemHost?.available){const last=()=>currentChat().messages.at(-1).text,list=async()=>((await systemHost.call({action:'apps'},{timeout:5000}).catch(()=>null))?.windows||[]).filter(w=>w.pid!==process.pid),small=w=>w.width<=200&&w.height<=40;let only='',back='',before=[],during=[],after=[];
+        const names=l=>l.filter(w=>!small(w)).map(w=>w.app).sort();
+        await command('Open Notepad').catch(()=>{});for(let i=0;i<20&&!(await list()).some(w=>/notepad/i.test(w.app));i++)await new Promise(r=>setTimeout(r,300));
+        before=names(await list());await command('Close everything except Notepad').catch(error=>error);only=last();during=names(await list());await command('Bring them back').catch(error=>error);back=last();after=names(await list());
+        const others=before.filter(a=>!/notepad/i.test(a)).length;
+        assert('“Close everything except Notepad” leaves Notepad and closes nothing, and “Bring them back” returns the rest (CAT-A441) · '+[before.join(' '),only,during.join(' '),back,after.join(' ')].join(' / '),before.some(a=>/notepad/i.test(a))&&during.length&&during.every(a=>/notepad/i.test(a))&&(others?/closed nothing/.test(only)&&/back\.$/.test(back):/already/.test(only))&&after.join()===before.join());}
+      // Reminders tied to a moment (CAT-A418): a short answer, coming back, a meeting that moves, and the document in front.
+      {const last=()=>currentChat().messages.at(-1).text,kept={file:calendarFile,cache:calendarCache,timers:db.timers},link='https://calendar.google.com/calendar/ical/self%40test.example/private-x/basic.ics',now=Math.floor(Date.now()/60000)*60000,utc=ms=>new Date(ms).toISOString().replace(/[-:]|\.\d+/g,'');
+        const feed=from=>({at:Date.now(),url:link,events:null,text:`BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:move\r\nSUMMARY:Budget\r\nDTSTART:${utc(from)}\r\nDTEND:${utc(from+3600000)}\r\nEND:VEVENT\r\nEND:VCALENDAR`});let asked='',set='',promised='',back='',meet='',followed='',named='',due=0,shift=0;
+        try{await command('Remind me to call Alex');asked=last();await command('in twenty minutes');set=last();
+          await command('Remind me when I get back to water the plants');promised=last();const from=currentChat().messages.at(-1).id;ruleWatch.leave();backLook();if(!/water/.test(rulesOf()[0]?.tell||''))promised+=' (gone too early)';hitRules(ruleWatch.back(rulesOf(),0));
+          for(let i=0;i<40&&!back;i++){await new Promise(r=>setTimeout(r,250));const all=currentChat().messages,at=all.findIndex(m=>m.id===from);back=all.slice(at+1).find(m=>/^Welcome back/.test(m.text))?.text||'';}
+          calendarFile={read:async()=>link,write:async()=>{}};calendarCache=feed(now+2*3600000);await command('Remind me ten minutes before my meeting to print the slides');meet=last();due=db.timers.at(-1)?.due||0;
+          calendarCache=feed(now+3*3600000);await followMeetings();followed=last();shift=(db.timers.at(-1)?.due||0)-due;
+          await command('Remind me about this tomorrow');named=db.timers.at(-1)?.label||'';
+        }finally{calendarFile=kept.file;calendarCache=kept.cache;if(rulesOf().length)await command('Delete all my rules');saveTimers(kept.timers);save();broadcast();}
+        assert('“Remind me to call Alex” takes “in twenty minutes” as the answer, “when I get back” waits for it, and a reminder follows its meeting when that moves (CAT-A418) · '+[asked,set,back,meet,followed,named].map(t=>t.slice(0,70)).join(' / '),
+          /^When should I remind you to call Alex\?/.test(asked)&&/^I’ll remind you at .+, in 20 minutes: call Alex\.$/.test(set)&&/^When you’re back at this PC, I’ll remind you: water the plants\.$/.test(promised)&&back==='Welcome back. You wanted a reminder: water the plants.'&&/^I’ll remind you to print the slides 10 minutes before Budget, /.test(meet)&&/^Budget moved to .*so your reminder moved too/.test(followed)&&shift===3600000&&/09:00\)$/.test(named));}
+      // An app that stopped answering (CAT-A410): a real window that sleeps for a while, then wakes up.
+      {const all=()=>currentChat().messages,last=()=>all().at(-1).text;let none='',said='',back='',child=null;await command('Is anything frozen?');none=last();
+        const script="Add-Type -AssemblyName System.Windows.Forms;$f=New-Object System.Windows.Forms.Form;$f.Text='Talby zebra sleeper';$t=New-Object System.Windows.Forms.Timer;$t.Interval=500;$t.Add_Tick({$t.Stop();[System.Threading.Thread]::Sleep(16000)});$f.Add_Shown({$t.Start()});[System.Windows.Forms.Application]::Run($f)";
+        try{child=spawn('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-Command',script],{windowsHide:false,stdio:'ignore'});
+          for(let i=0;i<120;i++){await new Promise(r=>setTimeout(r,250));const w=((await systemHost.call({action:'apps'},{timeout:4000}).catch(()=>null))?.windows||[]).find(x=>/Talby zebra sleeper/.test(x.title));if(w?.hung)break;}
+          await command('Something is frozen');said=last();const from=all().at(-1).id;
+          for(let i=0;i<120&&!back;i++){await new Promise(r=>setTimeout(r,250));back=all().slice(all().findIndex(m=>m.id===from)+1).find(m=>/ is back\./.test(m.text))?.text||'';}
+        }finally{stuckWatch?.stop();child?.kill();}
+        assert('“Something is frozen” names the app Windows says stopped answering, and Talby says when it is back (CAT-A410) · '+[none,said,back].map(t=>t.slice(0,80)).join(' / '),/^Every open app is answering/.test(none)&&/isn’t answering Windows\./.test(said)&&/ is back\./.test(back));}
+      // What the person tells about their own life (CAT-A409).
+      {const last=()=>currentChat().messages.at(-1).text,ask=async t=>{await command(t);return last();};const saved=await ask('I put my passport in the top drawer'),there=await ask('Where is my passport?'),none=await ask('Where did I park?'),secret=await ask('Remember my wifi password is zebra'),gone=await ask('Forget where my passport is'),left=(db.settings.told||[]).length;
+        assert('“I put my passport in the top drawer” is kept without being asked, “Where is my passport?” answers it at once, and passwords are refused (CAT-A409) · '+[saved,there,none,secret,gone].map(t=>t.slice(0,60)).join(' / '),/^Got it: you put your passport/.test(saved)&&/^You put your passport in the top drawer\. You told me/.test(there)&&/^You haven’t told me/.test(none)&&/password manager/.test(secret)&&/^Forgotten:/.test(gone)&&left===0);}
+      // Until something happens (CAT-A408): now, and back by itself when a real timer ends.
+      {const last=()=>currentChat().messages.at(-1).text;let none='',said='',awake=false,back=false;await command('Turn off dark mode');
+        await command('Turn on dark mode until the timer ends');none=last();
+        try{await command('Set a timer for 3 seconds');await command('Keep my PC awake until the timer ends');said=last();awake=!!keepAwake;
+          for(let i=0;i<60&&!back;i++){await new Promise(r=>setTimeout(r,250));back=!keepAwake&&!rulesOf().length;}
+        }finally{if(rulesOf().length)await command('Delete all my rules');if(keepAwake)await command('Let my PC sleep');}
+        assert('“Keep my PC awake until the timer ends” holds a real wake request and lets go when the timer ends; with no timer it changes nothing (CAT-A408) · '+[none,said].map(t=>t.slice(0,90)).join(' / '),/^No timer is running, .*I changed nothing\.$/.test(none)&&/^Your PC and screen stay awake\. When the timer ends/.test(said)&&awake&&back);}
+      // Bring back what was closed (CAT-A399): a real document in Notepad, closed for real, then opened again by voice.
+      {const last=()=>currentChat().messages.at(-1).text,doc=path.join(app.getPath('documents'),'Talby zebra list.txt'),host=x=>systemHost.call(x,{timeout:3000}),all=async()=>(await host({action:'apps'})).windows||[];
+        const mineIs=w=>/^\W*Talby zebra list/.test(w.title),wait=async(ok,n=40)=>{for(let i=0;i<n;i++){const got=await ok();if(got)return got;await new Promise(r=>setTimeout(r,250));}return null;};let asked='',said='',seen=false,shut=false,back=null,secret=true;
+        try{fs.writeFileSync(doc,'one\r\ntwo\r\n');shell.writeShortcutLink(path.join(recentItemsDir(),'Talby zebra list.txt.lnk'),'create',{target:doc});await shell.openPath(doc);
+          const w=await wait(async()=>(await all()).find(mineIs));if(w){await host({action:'window',op:'focus',target:{handle:w.handle,pid:w.pid},talbyPid:process.pid}).catch(()=>{});seen=!!await wait(()=>[...justClosed.seen.values()].some(mineIs))||(justClosed.look(w),false);
+            await host({action:'window',op:'close',target:{handle:w.handle,pid:w.pid},talbyPid:process.pid});shut=!!await wait(async()=>!(await all()).some(mineIs));}
+          await command('What did I just close?');asked=last();await command('Open what I just closed');said=last();back=await wait(async()=>(await all()).find(mineIs));
+          justClosed.look({handle:'1',pid:1,app:'chrome',title:'Gifts - Google Chrome (Incognito)',className:'Chrome_WidgetWin_1'});secret=justClosed.seen.has('1:1');
+        }finally{if(back)await host({action:'window',op:'close',target:{handle:back.handle,pid:back.pid},talbyPid:process.pid}).catch(()=>{});for(const f of [doc,path.join(recentItemsDir(),'Talby zebra list.txt.lnk')])fs.rmSync(f,{force:true});}
+        assert('“What did I just close?” names the document that was in Notepad, and “Open what I just closed” opens it again (CAT-A399) · '+[asked,said].map(t=>t.slice(0,90)).join(' / ')+` · seen in front: ${seen}`,shut&&!!back&&!secret&&/Talby zebra list\.txt/.test(asked)&&/^Opened “Talby zebra list\.txt”/.test(said));}
+      // Say what is happening (CAT-A388): dark mode is read from Windows before, during and after.
+      {const theme=async()=>{await command('Is dark mode on?');return currentChat().messages.at(-1).text;},last=()=>currentChat().messages.at(-1).text;
+        await command('Turn off dark mode');await command('Movie time');const movie=last(),held=!!keepAwake,hush=!speaksAnswers()&&situations.silent(db.settings.situation),during=await theme();
+        await command('The movie’s over');const over=last(),after=await theme();
+        await command('Be right back');const away=last();await command('I’m back');const back=currentChat().messages.filter(m=>m.role==='assistant').at(-1).text;
+        assert('“Movie time” turns Windows dark, keeps the screen on and answers in writing, “The movie’s over” puts it back, and “I’m back” ends “Be right back” (CAT-A388) · '+[movie,during,over,after,away,back].map(t=>t.slice(0,60)).join(' / '),
+          /turned dark mode on and kept the screen on/.test(movie)&&held&&hush&&/^Dark mode is on/.test(during)&&/^Light mode is back\./.test(over)&&!keepAwake&&/^Dark mode is off/.test(after)&&/hold nudges until/.test(away)&&/^Welcome back\./.test(back)&&!db.settings.situation&&!db.settings.tolbyQuietUntil);}
       {await command('Turn on dark mode');const on=currentChat().messages.at(-1).text;await command('Undo that');const back=currentChat().messages.at(-1).text;
         assert('“Turn on dark mode” switches Windows to dark for real and reads it back, and “Undo that” puts the old theme back · '+on.slice(0,40)+' / '+back.slice(0,40),/^Dark mode (?:is|was already) on\./.test(on)&&(/^Dark mode was already on/.test(on)?/nothing for Talby to undo|can’t undo/.test(back)||/^Undone/.test(back):/^Undone\. Dark mode is off\./.test(back)));}
       // A calendar from its private iCal link: a public test feed with one event every day (tests/fixtures/talby-test-calendar.ics).
@@ -4620,6 +5089,7 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
   app.quit();
 });
 app.on('before-quit',event=>{
+  speechTuning?.stop();
   closing=true;
   screenMemory.stop();
   dictationCursor.stop();

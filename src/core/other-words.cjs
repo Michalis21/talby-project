@@ -10,7 +10,7 @@ const BROKEN=[
   [new RegExp(`^(?:${broken('internet|wi-?fi|network|connection|internet connection')}|(?:why is )?(?:the |my |this )?(?:internet|wi-?fi|connection)(?: is)? (?:so |really |very |super )?(?:slow|laggy|bad|unstable)(?: today| right now)?|(?:there(?:'s| is) |i have )?no (?:internet|wi-?fi)(?: connection)?)$`,'i'),'test my internet'],
   [new RegExp(`^(?:${broken('bluetooth')})$`,'i'),'open bluetooth settings'],
   [new RegExp(`^(?:${broken('printer')}|(?:the |my )?printer (?:won'?t|will not|doesn'?t) print|i can(?:'t|not) print)$`,'i'),'open printer settings'],
-  [new RegExp(`^(?:${broken('mic|microphone')})$`,'i'),'open microphone settings'],
+  [new RegExp(`^(?:${broken('mic|microphone')})$`,'i'),'nobody can hear me'],
   [new RegExp(`^(?:${broken('camera|webcam')})$`,'i'),'open camera settings']
 ];
 // How far, and how long the way takes: from one place to another, or from here. Null when it is not about a journey.
@@ -24,6 +24,13 @@ function howFar(said){
   if(!to||NOT_A_PLACE.test(to)||from&&NOT_A_PLACE.test(from))return said;
   return `how do i get ${from?`from ${from} `:''}to ${to}`;
 }
+// What is wrong, for a switch Talby already has (CAT-A440). The first that fits is the whole answer.
+const COMPLAINTS=[
+  [/^(?:(?:the |my )?caps ?lock (?:is |'s |has )?(?:got |gotten )?stuck(?: on)?|(?:my |the )?keyboard (?:(?:only |keeps |is )?(?:types?|typing|writes?|writing)(?: only| everything)?(?: in)?) (?:in )?(?:all )?(?:capitals?|caps|capital letters|big letters|uppercase)|(?:why (?:am i|is it) |i'm |everything i type is |it(?:'s| is| keeps) )(?:typing |writing )?(?:in )?(?:all )?(?:capitals|caps|uppercase|capital letters))$/i,'turn off caps lock'],
+  [/^(?:why is )?(?:my |the )?(?:screen|display|monitor|laptop screen) (?:is |looks |has gone |went |turned |'s )?(?:so |too |all |a bit |really |very )*(?:yellow|orange|yellowish|warm|reddish)(?: now)?$/i,'open night light settings'],
+  [/^(?:turn on|start|show|put on|switch on|enable|open|use)(?: the)? (?:live )?(?:captions|subtitles) for (?:everything|this|what i hear|the call|this call|my call)$|^(?:turn on|start|switch on|enable|show)(?: the)? live captions$/i,'open live captions'],
+  [/^(?:stop|silence|mute|hide|kill|no more|enough|pause|block)(?: with)?(?: all)?(?: the| my| these| those| of these| windows)* (?:notifications?|pop[ -]?ups?|alerts)$/i,'open notification settings'],
+];
 const RULES=[
   // Friendly words at the end that belong to the person, not the request.
   [/^(.{4,}?),? (?:mate|buddy|bro|bruh|dude|man|pal|love|my friend|will you|would you|can you|yeah|innit|thx|ta|cheers)$/i,'$1'],
@@ -49,8 +56,16 @@ const RULES=[
   ...BROKEN,
   [/^brighten (?:up )?(?:the |my )?(?:screen|display|monitor)(?: (?:a (?:bit|little)|up))?$|^(?:the |my )?(?:screen|display) is (?:way |a bit |a little )?too dark$/i,'turn the brightness up'],
   [/^(?:dim|darken) (?:the |my )?(?:screen|display|monitor)(?: (?:a (?:bit|little)|down))?$|^(?:the |my )?(?:screen|display) is (?:way |a bit |a little )?too bright$/i,'turn the brightness down'],
+  [/^(?:when|what time) (?:does|will|is) it (?:get(?:ting)? |be |going to be |going to get )?dark(?: (?:today|tonight|outside|here))*$/i,'when is sunset'],[/^(?:when|what time) (?:does|will) it get (?:light|bright)(?: (?:tomorrow|outside|here))*$/i,'what time is sunrise tomorrow'],
+  [/^focus (?:time|mode|session)$|^(?:it's |it is )?time to focus$|^i (?:need|want) to focus$|^help me focus$/i,'start a focus session'],
+  [/^(?:how many|which) (?:windows|apps|programs) (?:are|do i have) open(?: (?:right )?now)?$/i,'what windows are open'],
   [/^(?:put (?:the |it at )?)?half (?:the )?volume$|^volume (?:at |to )?half$/i,'set the volume to 50%'],
   [/^what(?:'s| is) it (?:like |looking like )?(?:outside|out there)$/i,"what's the weather"],
+  // Said as a complaint, meant as a request (CAT-A410).
+  [/^(?:it'?s|this is|the screen'?s|my screen'?s) (?:way |far |a bit |a little |just )?too (bright|dark)(?: (?:in )?here)?$/i,(_,what)=>/bright/i.test(what)?'turn the brightness down':'turn the brightness up'],
+  [/^(?:brightness|screen brightness) (?:max|maximum|full|all the way up)$/i,'set the brightness to 100%'],[/^(?:brightness|screen brightness) (?:min|minimum|all the way down)$/i,'set the brightness to 0%'],
+  [/^(?:the |this )?(?:text|writing|font|page|print)(?:'s| is) (?:way |far |a bit |a little |just )?too (?:small|tiny)(?: (?:to read|for me))?$|^i (?:can'?t|cannot) read (?:this|that|it)(?:,? it'?s too small)?$|^(?:this|it)(?:'s| is) too (?:small|tiny) to read$/i,'zoom in twice'],
+  [/^(?:the |this )?(?:text|writing|font|page|print)(?:'s| is) (?:way |far |a bit |a little |just )?too (?:big|large|huge)$/i,'zoom out twice'],
   // Timers and reminders without the word.
   [/^(?:let me know|tell me|alert me|buzz me|shout) when ((?:\d+|[a-z]+(?:[ -][a-z]+)?) (?:seconds?|minutes?|hours?)) (?:are|is|have|has) (?:up|over|gone|passed|gone by)$/i,'set a timer for $1'],
   [/^(?:set|start) (?:a|an|my|the) [a-z]+ timer (?:for|of|to) (.+)$/i,'set a timer for $1'],
@@ -88,6 +103,7 @@ const RULES=[
   [/^(?:update|upgrade) (?:my |the |this )?(?:pc|computer|laptop|system)$/i,'check for updates'],
   [/^(turn on|turn off|switch on|switch off|show|hide|enable|disable|toggle) (?:the )?(?:subtitles|subs|closed captions|cc)$/i,'click subtitles'],
   [/^(?:navigate |take me |bring me )?to (?:the )?settings$|^how (?:do|can) i get to (?:the )?settings$/i,'open settings'],
+  [/^(?:is|are) (?:the |my )?(?:battery|laptop battery|(?:laptop|pc|computer)(?:'s)? battery) (?:low|running low|almost empty|dying|full|charged|charging|ok|okay)$/i,'how much battery is left'],
   [/^(?:the |my )?(printer|sound|display|mouse|keyboard|privacy|notification|bluetooth|wi-?fi|network|battery|storage|language|camera|microphone) settings$/i,'open $1 settings'],
   // Ways to a place.
   [/^(?:take|drive|navigate|get) me (home|to work)$|^(?:(?:show me |get )?(?:the )?(?:directions|route|way|traffic) )(home|to work)$/i,(all,a,b)=>'directions to '+(a||b).replace(/^to /i,'')],
@@ -102,7 +118,8 @@ const RULES=[
 ];
 function otherWords(text){
   if(typeof text!=='string'||text.length>200)return null;
-  const clean=text.trim().replace(/[.!?]+$/,'').replace(/\s+/g,' ');let out=clean;
+  const clean=text.trim().replace(/[’‘]/g,"'").replace(/[.!?]+$/,'').replace(/\s+/g,' ');let out=clean;
+  const wrong=COMPLAINTS.find(([from])=>from.test(clean));if(wrong)return wrong[1]===clean.toLowerCase()?null:wrong[1];
   for(const [from,to] of RULES)out=out.replace(from,to);
   return out!==clean?out:null;
 }
