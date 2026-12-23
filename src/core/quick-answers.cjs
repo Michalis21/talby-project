@@ -342,8 +342,8 @@ function facts(s,now,localZone){
     const asked=/full moon (?:today|tonight)$/.test(s)?(name==='a full moon'?'Yes. ':'No. '):'';
     return answer(`${asked}Tonight it’s ${name}, about ${lit}% lit.`+(name==='a full moon'?'':` The next full moon is ${dateText(full,false)}.`));
   }
-  if((m=s.match(/^(?:generate|make|create|give me|suggest|i need)(?: me)? (?:a )?(?:new |random |strong |secure |good )*password(?: (?:with |of )?(\d{1,2}) (?:characters|chars|letters))?$|^(?:random|strong|new) password$/))){
-    const n=Math.min(64,Math.max(12,+(m[1]||16)));
+  if((m=s.match(/^(?:generate|make|create|give me|suggest|i need)(?: me)? (?:an? )?(?:(\d{1,2})[- ](?:characters?|chars?|letters?)[- ])?(?:new |random |strong |secure |good )*password(?: (?:with |of )?(\d{1,2}) (?:characters|chars|letters)(?: long)?)?$|^(?:random|strong|new) password$/))){
+    const n=Math.min(64,Math.max(12,+(m[1]||m[2]||16)));
     return answer(`${makePassword(n)}\nThat’s ${n} characters, made on this PC with a secure random generator. Copy it into your password manager; this chat keeps it until you delete the conversation.`);
   }
   return null;

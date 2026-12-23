@@ -99,7 +99,7 @@ function parseClockReminder(s,now=new Date(),clean){
   const {seconds,target}=next;
   if(seconds<1||seconds>CLOCK_MAX_SECONDS||!weekday&&seconds>2*86400||seconds>MAX_SECONDS&&!weekday&&predawnAmbiguous(clock,now,tomorrow)){
     const today=tomorrow&&!weekday&&secondsUntil(clock,now,0);const soon=today&&today.target.getDate()===now.getDate()?clockLabel(today.target,greek):null;
-    return {type:'clarify',message:greek?'Μπορώ να ορίσω υπενθυμίσεις έως αύριο.':(soon?`Before dawn, “tomorrow” could mean this morning. For ${soon} today, say “Remind me at ${soon} ${/^(?:this|that)$/i.test(label.trim())?'about':'to'} ${label.trim()}”. For the next morning, ask again after 6 AM.`:'Talby reminders at a time can be for today or tomorrow. Pick a time within the next two days.'),clarification:{kind:'timer'}};
+    return {type:'clarify',message:greek?'Μπορώ να ορίσω υπενθυμίσεις έως αύριο.':(soon?`Before dawn, “tomorrow” could mean this morning. For ${soon} today, say “Remind me at ${soon} to ${label.trim()}”. For the next morning, ask again after 6 AM.`:'Talby reminders at a time can be for today or tomorrow. Pick a time within the next two days.'),clarification:{kind:'timer'}};
   }
   return {type:'timer',seconds,label:(original(clean,s,label.trim())+' ('+dayClockLabel(target,now,greek)+')').slice(0,240)};
 }

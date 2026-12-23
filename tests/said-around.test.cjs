@@ -19,3 +19,11 @@ test('words that are part of what is wanted stay',()=>{
   assert.notEqual(r('click for me').type,'click');
   assert.equal(r('wake me up at 7 AM for me').type,'timer');
 });
+
+test('a repeated first word, a leading “let’s” and a trailing “now” change nothing',()=>{
+  const same=(said,plain)=>assert.deepStrictEqual(r(said,{messages:[]}),r(plain,{messages:[]}),said);
+  same('Open, open calculator','open calculator');same('open open calculator','open calculator');
+  same('let’s scroll down','scroll down');same('Lets scroll down','scroll down');
+  same('Find my saved design references now','Find my saved design references');
+  assert.equal(r('let’s talk about Rome',{messages:[]}).text,'let’s talk about Rome');
+});

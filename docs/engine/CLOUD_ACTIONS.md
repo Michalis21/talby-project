@@ -21,6 +21,8 @@ Say something Talby has no rule for ("Turn on dark mode in Spotify", "Sort this 
 
 Moving the mouse stops it ("continue" picks it up), Esc twice ends it.
 
+A learned task also works with new words (CAT-A505): after “label this jar Plum”, “label this jar Sour Cherry” types the new name, checks for it on screen, and uses no AI. Only where one thing was typed, it was said in the request, at least three other words match exactly, nothing else in the steps names it, and the new words carry no preposition or joining word. Anything else is planned afresh.
+
 ## Which model
 Chosen from OpenRouter's live list, so it follows whatever is free: free, text, fixed-shape answers, best published score first, two fallbacks. `zdr: true` and `data_collection: deny` go with every request. On 22 Dec 2026 the best match is GLM 5.3 (free). Google's own free API tier is not used: its terms exclude apps for people in the EEA, UK and Switzerland.
 

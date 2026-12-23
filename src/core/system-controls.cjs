@@ -28,6 +28,14 @@ function parseSystemCommand(s){
   s=s.replace(/(^|\s)(?:my|the|this|our)(?=\s)/g,'$1').replace(/\s+/g,' ').trim();
   s=s.replace(/^(?:can you|could you|would you|please)\s+/,'');
   s=s.replace(/\bscreen brightness\b/,'brightness');
+  // "The system volume", "my computer volume" and "the music volume" are all the one volume of the PC.
+  if(/^(?:turn|bring|take|set|put|change|crank|lower|raise|increase|decrease|reduce|boost|mute|unmute|max)\b/.test(s))
+    s=s.replace(/\b(?:(?:the|my) )?(?:(?:computer|pc|system|master|speaker|overall)(?:'s)? (?=(?:volume|sound)\b)|(?:music|media) (?=volume\b))/,'');
+  s=s.replace(/^make (it|(?:the )?(?:sound|music|volume)) (?:a (?:little|bit)(?: bit)?|slightly) (louder|quieter|softer)$/,'make $1 $2 by 5')
+    .replace(/^((?:lower|raise|reduce|increase|decrease) (?:the )?(?:sound|volume)) (?:a (?:little|bit)(?: bit)?|slightly)$/,'$1 by 5')
+    .replace(/^((?:put|set|turn) (?:the )?volume) on (?=\d{1,3} ?(?:%|percent)?$)/,'$1 to ')
+    .replace(/^make (?:my |the )?screen less bright$/,'dim the screen')
+    .replace(/^make (?:my |the )?screen less (?:dark|dim)$/,'make screen brighter');
   // “Turn the volume down to 30%” names the level it should end at; “down 10 percent” is a step.
   s=s.replace(/^(?:turn|bring|lower|raise|drop|crank|put|push|reduce|increase|decrease|take)(?: (?:up|down))? (?:the |my )?(volume|sound|brightness|it)(?: (?:up|down))? to (?=\d{1,3} ?(?:%|percent)?$)/,(m,a)=>(a==='it'?'volume':a)+' ')
     .replace(/^(turn (?:it|(?:the )?(?:volume|sound|music|brightness)) (?:up|down)|turn (?:up|down) (?:the )?(?:volume|sound|music|brightness)) (?=\d{1,2} ?(?:%|percent)$)/,'$1 by ');
