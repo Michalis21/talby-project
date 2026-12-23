@@ -3285,8 +3285,10 @@ app.whenReady().then(async()=>{
       addMessage('assistant',require('./core/windows-apps.cjs').RESOURCES_MISSING,'error');broadcast();
       if(Notification.isSupported())new Notification({title:'Talby needs a restart',body:'Some program files are missing. Quit Talby from the tray icon and start it again.'}).show();};
     setTimeout(checkProgramFiles,5000).unref();setInterval(checkProgramFiles,30000).unref();}
+  mark('bridges');
   if(!currentChat())newChat();
   const speechVault=new MemoryVault({dir:path.join(app.getPath('userData'),'speech-installation'),encrypt:async value=>{if(!await safeStorage.isAsyncEncryptionAvailable())throw new Error('Secure speech installation storage is unavailable.');return safeStorage.encryptStringAsync(value);},decrypt:async bytes=>(await safeStorage.decryptStringAsync(bytes)).result});
+  mark('chat');
   const speechIdentity=require('node:crypto').createHash('sha256').update('talby-local-speech-installation-v1').digest('hex');
   localSpeech=new LocalSpeech({load:()=>speechVault.load(speechIdentity),save:data=>speechVault.save(speechIdentity,data),python:voiceConfig().python,extractor:path.join(app.isPackaged?path.join(process.resourcesPath,'audio'):path.join(ROOT,'audio'),'install_speech.py')});localSpeech.on('update',broadcast);
   // Select the verified speech configuration before creating the first worker.
@@ -3314,11 +3316,13 @@ app.whenReady().then(async()=>{
   },5000).unref?.();
   const prepareSpeech=async()=>{if((!smokeMode||process.env.TALBY_SMOKE_VOICE_SUITE==='1')&&!standardSpeech.ready()){mic.state='starting';mic.message='Downloading the speech model (about '+Math.round(standardSpeech.downloadBytes/1e6)+' MB)…';broadcast();await standardSpeech.ensure();}if(db.settings.enhancedSpeech)await speechPreparation;};
   voice=new VoiceService({getConfig:voiceConfig,prepareConfig:prepareSpeech,preparationTimeoutMs:45*60*1000});voice.on('update',audioEvent);voice.setHints(dictionaryHints());
+  mark('speech');
   const localDir=smokeMode&&process.env.TALBY_SMOKE_AI_DIR?path.resolve(process.env.TALBY_SMOKE_AI_DIR):app.isPackaged?path.join(app.getPath('userData'),'on-device-ai'):path.join(ROOT,'.local-ai');const packagedEngine=path.join(process.resourcesPath,'local-ai-runtime');
   const usageRecorder=smokeMode?null:openUsageRecorder(path.join(app.getPath('userData'),'ai-usage.sqlite'),{
     source:'talby_runtime',environment:app.isPackaged?(app.getVersion().includes('-')?'staging':'production'):'development',
     warn:code=>console.warn(JSON.stringify({event:code,location:'desktop'}))
   });aiLedger=usageRecorder;
+  mark('usage');
   localAI=new LocalAI({dir:localDir,runtimeDir:app.isPackaged&&fs.existsSync(packagedEngine)?packagedEngine:undefined,manifest:localManifest,python:voiceConfig().python,extractor:path.join(app.isPackaged?path.join(process.resourcesPath,'audio'):path.join(ROOT,'audio'),'install_ai.py'),usageRecorder});localAI.on('update',broadcast);setTimeout(()=>{if(!closing&&!smokeMode)localAI.ensureGpu();},30000).unref?.();
   // First-command speed: run the router once so its first real decision is not the slow one, quietly check app
   // signatures ahead of time, and bring on-device AI up if it was used in the last week and memory is plentiful.
