@@ -80,6 +80,7 @@ function openAnything(rawName){
   if(!name)return null;
   const address=webAddress(name);if(address)return {type:'address',host:address.host,url:address.url};
   const folder=knownFolder(name);if(folder)return {type:'known-folder',folder};
+  if(/^(?:the )?folder (?:of|for|with) (?:my |the )?(?:latest|last|most recent|newest) download$/i.test(name))return {type:'known-folder',folder:'downloads'};
   const app=name.replace(/^(?:the|my)\s+/i,'').replace(/\s+(?:app|application|program)$/i,'').trim();
   if(plausibleAppName(app))return {type:'start-app',name:app.slice(0,40)};
   return null;

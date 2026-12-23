@@ -56,6 +56,7 @@ function parseFileCommand(clean){
   }
   // Downloads: "what did I download today", "open the file I just downloaded".
   const q=s.replace(/\s*\?$/,'');
+  if(/^(?:where is|where's) (?:my |the )?(?:latest|last|most recent|newest) download$/.test(q))return {type:'files',op:'recent',folder:'downloads',days:3};
   if((m=q.match(/^(?:what|which files?) (?:did|have) i (?:just )?download(?:ed)?(?: (today|yesterday|this week|recently|lately))?$|^(?:show|list)(?: me)? (?:my |the )?(?:recent|latest|newest) downloads$|^(?:show|list)(?: me)? (?:what|the files?) i (?:just )?downloaded(?: (today|yesterday|this week|recently|lately))?$/))){
     const when=m[1]||m[2]||'recently';
     return {type:'files',op:'recent',folder:'downloads',...(when==='today'?{days:0}:when==='yesterday'?{days:1,only:true}:when==='this week'?{days:7}:{days:3})};
