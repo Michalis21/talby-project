@@ -25,3 +25,27 @@ test('the pictures are the same every run',()=>{
   const one=b.scenes(),two=b.scenes();
   assert.deepEqual(one.map(s=>s.target),two.map(s=>s.target));assert.ok(one[0].image.equals(two[0].image));assert.equal(one[0].image.subarray(1,4).toString(),'PNG');
 });
+
+const reply=(steps,more={})=>JSON.stringify({steps,finished:false,expect:'',say:'',...more});
+const play=async(id,replies)=>{
+  const task=b.TASKS.find(t=>t.id===id),{s,deps}=b.desk(task);let i=0;
+  const r=await runCloudAction({goal:task.goal,ask:async()=>replies[i++]||reply([]),...deps});
+  return {s,r,asked:i,task};
+};
+test('a guessed click on a menu that has only just opened is not made',async()=>{
+  // The number 4 meant “Name” on the first screen. The menu it opens has other controls, so the model is asked again.
+  const {s,task,r}=await play('sort-size',[reply([{do:'click',n:2},{do:'click',n:4}],{finished:true}),reply([{do:'click',n:3}],{finished:true,expect:'Sorted by size'})]);
+  assert.deepEqual(s.did,['click Sort','click Size']);assert.ok(task.pass(s,r));assert.equal(r.state,'done');
+});
+test('“finished” after only opening the way is asked about once more',async()=>{
+  const {r,s,asked}=await play('new-folder',[reply([{do:'click',n:1}],{finished:true}),reply([{do:'click',n:1}],{finished:true}),reply([{do:'type',text:'Holiday'},{do:'key',combo:'enter'}],{finished:true,expect:'Holiday'})]);
+  assert.equal(asked,2,'once more, and no further');assert.equal(r.state,'unproven');assert.deepEqual(s.did,['click New','click Folder']);
+});
+test('a finished job with nothing new on screen costs no extra request',async()=>{
+  const {asked,r}=await play('bold-title',[reply([{do:'click',n:1},{do:'click',n:5}],{finished:true,expect:'bold'})]);
+  assert.equal(asked,1);assert.equal(r.state,'unproven');
+});
+test('asked once more with nothing left to do, it still says it couldn’t confirm',async()=>{
+  const {asked,r}=await play('find-word',[reply([{do:'click',n:4}],{finished:true}),reply([])]);
+  assert.equal(asked,2);assert.equal(r.state,'unproven');
+});
