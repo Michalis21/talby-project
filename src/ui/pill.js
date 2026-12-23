@@ -145,6 +145,8 @@ function render(state){
   $('pill-question').hidden=!isQuestion;$('pill-question').dataset.messageId=view.pending?.messageId||'';
   $('pill-review').hidden=!isReview;
   const history=$('pill-history');history.hidden=isQuestion||isReview||!text;
+  // “Did you mean …?” is answered with one tap (CAT-A637); saying or typing yes still works.
+  for(const id of ['pill-yes','pill-no']){const button=$(id);button.hidden=view.pending?.kind!=='meant'||!!view.preview;button.disabled=!!state.requestPending;}
   $('pill-focus-window').hidden=!view.focus;$('pill-focus-window').disabled=!!state.requestPending||!!state.desktop?.busy;$('pill-focus-window').textContent=t.window;
   $('pill-connect-windows').hidden=!view.pending?.needsWindowAccess;$('pill-connect-windows').textContent=t.choose;
   $('pill-review-main').hidden=!(view.preview||view.browserApproval||view.policyApproval||view.planReview&&view.mode==='approval');$('pill-review-main').textContent=t.reviewMain;
@@ -209,6 +211,7 @@ for(const id of ['pill-question','pill-history'])$(id).addEventListener('keydown
 $('pill-focus-window').onclick=()=>{const request=currentState?.desktop?.focusRequest;if(request)window.talby.desktop({action:'focus-request',id:request.id}).catch(report);};
 $('pill-connect-windows').onclick=()=>window.talby.connectWindows().catch(report);
 $('pill-review-main').onclick=()=>{if(currentView?.preview||currentView?.browserApproval||currentView?.policyApproval)(window.talby.reviewApproval?.(currentView.preview?'voice':undefined)||window.talby.show()).catch(report);else main();};$('pill-retry').onclick=speak;$('pill-type-draft').onclick=async()=>{const button=$('pill-type-draft'),t=copy();if(button.disabled||typeof window.talby.dictation!=='function')return;button.disabled=true;button.textContent=t.typedDraft;try{await window.talby.dictation({action:'insert-draft'});}catch(error){button.disabled=false;report(error);}};$('pill-copy-dictation').onclick=async()=>{const button=$('pill-copy-dictation'),t=copy();if(button.disabled||typeof window.talby.dictation!=='function')return;button.disabled=true;try{await window.talby.dictation({action:button.dataset.copy==='original'?'copy-original':'copy-last'});button.textContent=t.copiedDictation;}catch(error){button.disabled=false;report(error);}};
+for(const answer of ['yes','no'])$('pill-'+answer).onclick=()=>{$('pill-yes').disabled=$('pill-no').disabled=true;window.talby.command(answer).catch(report);};
 $('pill-resume-question').onclick=()=>window.talby.clarificationResume().catch(report);
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!event.isComposing&&!event.repeat){event.preventDefault();dismiss();}});
 // Fast path for live words: a preview arrives several times a second while the person speaks. When nothing
