@@ -84,6 +84,8 @@ async function run({assert,report,db,command,last,front,swapFree,lookError,clear
     for(let i=0;i<60&&!done_&&!pointing();i++)await wait(200);
     const pointed=pointing(),untouched=did()===pressed;for(let i=0;i<5&&did()===pressed;i++){await press('Wrap lines').catch(()=>{});await wait(300);}await pending;
     assert('“Show me how” highlights the step, presses nothing, and goes on once the person has pressed it (CAT-A506) · '+pointed+' · '+shownReply.replace(/\s+/g,' ').slice(0,120),pointed&&untouched&&/^That’s it, you did it/.test(shownReply)&&sent.length===asks+1);
+    const listed=await say('What have you learned to do?');
+    assert('“What have you learned to do?” lists the learned tasks, with no AI (CAT-A507) · '+listed.replace(/\s+/g,' ').slice(0,140),/with no AI/.test(listed)&&/label this jar …/.test(listed)&&sent.length===asks+1);
     const settled=did();
     const count=sent.length,off=await say('Turn off cloud actions');await say('Turn on line wrapping in this window').catch(()=>{});
     assert('“Turn off cloud actions” really stops them (CAT-A501) · '+off.slice(0,60),/are off/.test(off)&&sent.length===count&&did()===settled);

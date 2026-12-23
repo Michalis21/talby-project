@@ -677,7 +677,10 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   if(intent.type==='help'&&intent.topic==='screen-xray')intent=await screenHasRequest(intent);
   if(intent.type==='help'&&intent.topic==='screen-ask')intent=await screenAskRequest(intent);
   if(!write&&source!=='schedule'){const ca=require('./core/cloud-actions.cjs').parseCloudActions(text);
-    if(ca){const kept=require('./core/learned-moves.cjs').cleanMoves(db.settings.learnedMoves).length;cloudPause=null;
+    if(ca?.op==='list'||ca?.op==='forget-last'){const moves=require('./core/learned-moves.cjs'),last=moves.newest(db.settings.learnedMoves);
+      if(ca.op==='forget-last'&&last)persistField('settings',{...db.settings,learnedMoves:moves.forgetLast(db.settings.learnedMoves)});
+      intent={type:'help',topic:'note-answer',message:ca.op==='list'?moves.tell(db.settings.learnedMoves):last?`Forgot “${last.key.slice(0,last.key.lastIndexOf('|'))}”.`:'I haven’t learned any tasks yet.'};}
+    else if(ca){const kept=require('./core/learned-moves.cjs').cleanMoves(db.settings.learnedMoves).length;cloudPause=null;
       if(ca.op==='forget')persistField('settings',{...db.settings,learnedMoves:[]});else persistField('settings',{...db.settings,cloudActions:ca.op==='on',...(ca.op==='off'?{cloudWords:false}:{})});
       intent={type:'help',topic:'note-answer',message:ca.op==='on'?'Cloud actions are on. When I don’t know how to do something myself, your free AI works out the steps from the names on the screen, never a picture.'+(freeCloud?.snapshot().connected?'':' Connect free AI in Account & plan to use them.'):ca.op==='off'?'Cloud actions are off. Nothing about your screen goes to a cloud AI.':kept?`Forgot the ${kept===1?'one task':`${kept} tasks`} I had learned to do.`:'I haven’t learned any tasks yet.'};}}
   if(intent.type==='help'&&intent.topic==='early-start'){db.settings.startEarly=intent.on;save();intent={type:'help',topic:'note-answer',message:intent.on?'Okay. I’ll open sites and apps while you’re still talking. Everything else waits for your whole sentence.':'Okay, I’ll wait until you finish speaking. Say “Start while I’m talking” to change it back.'};}
