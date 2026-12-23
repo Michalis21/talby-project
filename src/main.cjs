@@ -4041,6 +4041,12 @@ app.whenReady().then(async()=>{
         // Why did that fail (CAT-A284): the newest failed step in the local log, in plain words with one thing to try.
         {await command('Why did that fail?');const why=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
           assert('“Why did that fail?” explains the newest failed step from the local log, or says nothing failed (CAT-A284) · '+why.slice(0,70),/did not work because|did not complete|Nothing has failed/.test(why));}
+        // “Did you mean …?” answered with one tap on the pill (CAT-A637): the real button, and the action really runs.
+        {setQuestion(currentChat(),{scope:memoryScope(),taskId:randomUUID(),kind:'meant',question:'Did you mean “what time is it”?',slots:{command:'what time is it'}});complete('Did you mean “what time is it”?','clarify');showPill();
+          await new Promise(r=>setTimeout(r,600));fs.writeFileSync(path.join(app.getPath('userData'),'pill-meant.png'),(await pill.webContents.capturePage()).toPNG());
+          let tapped=false;for(let i=0;i<40&&!tapped;i++){await new Promise(r=>setTimeout(r,100));tapped=await pill.webContents.executeJavaScript("(()=>{const b=document.getElementById('pill-yes');if(!b||b.hidden||b.disabled||!b.offsetHeight)return false;b.click();return true;})()");}
+          for(let i=0;i<40&&currentChat().pendingClarification;i++)await new Promise(r=>setTimeout(r,100));const said=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
+          assert('“Did you mean …?” is answered with one tap on the pill (CAT-A637) · '+said.slice(0,60),tapped&&!currentChat().pendingClarification&&/\d/.test(said));}
         // Add up what I copied (CAT-A633): the real clipboard, totalled here, and "copy that" copies the number alone.
         {const before=await clip.readText();await clip.writeText('Rent 1,200.00\nPower 84.50');await command('Add up what I copied');const added=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
           await command('Copy that');const figure=await clip.readText();await clip.writeText(before);
