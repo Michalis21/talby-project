@@ -104,3 +104,8 @@ html:root body.nocturne-app .action-moment .moment-actions button { border-radiu
 .composer-ghost .ghost-typed { visibility:hidden; }
 .composer-ghost .ghost-rest { opacity:.45; }
 .composer-ghost kbd { margin-inline-start:8px; font:600 10px/1.6 inherit; opacity:.55; border:1px solid currentColor; border-radius:5px; padding:0 5px; }
+/* Fewer lines: space separates a dialog's title from its contents. */
+.nocturne-app #modal:not([data-view=finder]) .dialog-header { border-bottom:0; padding-bottom:0; }
+/* The answer, before Enter (CAT-A460). */
+.intelligence-chip[data-place="answer"] .place-dot { display:none; }
+.intelligence-chip[data-place="answer"] #privacy-line { font-size:19px; font-weight:600; letter-spacing:-.01em; color:var(--ink); }

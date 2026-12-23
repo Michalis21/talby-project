@@ -20,6 +20,8 @@ function verdict(intent) {
 const SHORT = { pc: 'Runs on this PC · no AI', net: 'Looks online · no AI', ai: 'A question for AI', ask: 'Talby will ask first' };
 function foresee(intent, mode) {
   const { kind } = verdict(intent);
+  // Sums, conversions and dates are answered here, before Enter (CAT-A460).
+  if (intent?.type === 'calculation' && intent.result && !intent.error) return { place: 'answer', text: intent.result };
   if (intent?.type === 'blocked') return { place: 'idle', text: 'Talby can’t do this yet' };
   if (intent?.type === 'plan' && kind === 'net') return { place: 'cloud', text: 'Several steps, some online' };
   if (kind === 'ai' && mode === 'local') return { place: 'local', text: 'A question · stays on this PC' };

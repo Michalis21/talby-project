@@ -8,3 +8,9 @@ test('the line under the box says where typed words will go, before they are sen
   assert.equal(line('who invented the telephone','local').text,'A question · stays on this PC');
   assert.equal(line('delete all my files').text,'Talby can’t do this yet');
 });
+test('sums, conversions and dates are answered before Enter (CAT-A460)',()=>{
+  const line=words=>foresee(interpretRequest(words),'auto');
+  assert.deepEqual(line('128 * 7'),{place:'answer',text:'896'});
+  assert.deepEqual(line('12 inches in cm'),{place:'answer',text:'12 inches = 30.48 cm'});
+  assert.notEqual(line('set a timer for 5 minutes').place,'answer');
+});
