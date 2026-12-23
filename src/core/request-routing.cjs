@@ -218,7 +218,7 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
     // Politeness and punctuation around a command ("snap this window left please", "organize my desktop?"): read the plain request.
     {const plain=stripPolite(text);if(plain&&plain!==text.trim()){const again=interpretRequest(plain,{now,messages,pending,readClipboard});if(again&&!['ai','blocked'].includes(again.type))return again;}}
     // The same request in other people's words ("shut Chrome", "screenshot this").
-    {const plain=otherWords(text);if(plain){const again=interpretRequest(plain,{now});if(again&&(!NOT_ACTIONS.has(again.type)||again.type==='start-app'&&WINDOWS_TOOLS.test(plain)||again.type==='clarify'&&again.clarification?.kind==='timer')&&!(again.type==='window'&&guessedApp(again.app)))return again;}}
+    {const plain=otherWords(text);if(plain){const again=interpretRequest(plain,{now});if(again&&(!NOT_ACTIONS.has(again.type)||again.type==='start-app'&&WINDOWS_TOOLS.test(plain)||again.type==='clarify'&&/^Before dawn/.test(again.message))&&!(again.type==='window'&&guessedApp(again.app)))return again;}}
     // Typed typos ("opne chrome", "set a timmer"): accepted only when the corrected words become a real local action.
     {const fixed=fixTypos(text);if(fixed){const again=interpretRequest(fixed,{now});if(again&&!['ai','blocked','clarify','plan'].includes(again.type))return again;}}
     // Greeklish ("anoixe to spotify"): re-read in Greek, keeping only a real local action.

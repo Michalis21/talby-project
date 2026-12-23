@@ -190,7 +190,7 @@ function fixMisheard(text,{interpret,installed=[]}={}){
     if(!better||better.toLowerCase()===words.toLowerCase())continue;
     const next=nameByEar(better,installed)||better,intent=type(next);
     // Before dawn a reminder for "tomorrow" is met with a question about which morning: that is still understood.
-    if(intent&&(!RISKY.has(intent.type)||intent.type==='clarify'&&intent.clarification?.kind==='timer')&&!(intent.type==='plan'&&intent.steps?.some(s=>RISKY.has(s.type))))return next+'.';
+    if(intent&&(!RISKY.has(intent.type)||intent.type==='clarify'&&/^Before dawn/.test(intent.message))&&!(intent.type==='plan'&&intent.steps?.some(s=>RISKY.has(s.type))))return next+'.';
   }
   return spelled;
 }
