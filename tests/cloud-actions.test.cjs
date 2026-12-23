@@ -126,3 +126,21 @@ test('a control that is missing for one reading is looked for once more',async()
   const r=await ca.runCloudAction({goal:'g',ask:model({steps:[click(1)],finished:true,expect:'Ready now'}),...deps});
   assert.equal(r.state,'done');assert.equal(r.requests,1);assert.deepEqual(state.did,['click View']);
 });
+
+test('learned once, it is done with new words too, and only the typed words change',()=>{
+  const run={risky:false,app:'explorer',moves:[{do:'click',name:'New',kind:'Button'},{do:'type',text:'Holiday'},{do:'key',combo:'enter'}]};
+  const list=moves.learn([],{goal:'Make a folder called Holiday here',result:{state:'done',expect:'Holiday',run}});
+  const next=moves.recall(JSON.parse(JSON.stringify(list)),'make a folder called Work Stuff here.','explorer');
+  assert.equal(next.moves[1].text,'Work Stuff');assert.equal(next.expect,'Work Stuff','the proof is the new name');assert.equal(next.moves[0].name,'New');
+  assert.equal(moves.recall(list,'make a folder called Holiday here','explorer').moves[1].text,'Holiday');
+  // Another app, other words, or a second job joined on: asked afresh.
+  assert.equal(moves.recall(list,'make a folder called Work here','chrome'),null);
+  assert.equal(moves.recall(list,'delete a folder called Work here','explorer'),null);
+  assert.equal(moves.recall(list,'make a folder called Work and send it here','explorer'),null);
+  assert.equal(moves.forget(list,'make a folder called Work here','explorer').length,0,'steps that failed with new words are dropped');
+});
+test('steps that name what was typed, or have too few fixed words, repeat only as they were said',()=>{
+  const learnt=(goal,list)=>moves.learn([],{goal,result:{state:'done',expect:'Done',run:{risky:false,app:'a',moves:list}}});
+  assert.equal(learnt('search for turtles please now',[{do:'type',text:'turtles'},{do:'click',name:'Turtles video',kind:'Link'}])[0].slot,undefined);
+  assert.equal(learnt('search turtles',[{do:'type',text:'turtles'}])[0].slot,undefined);
+});

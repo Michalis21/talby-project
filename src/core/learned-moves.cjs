@@ -18,17 +18,51 @@ function cleanMove(m){
   if(m.do==='open')return str(m.name,60)?{do:'open',name:m.name}:null;
   return null;
 }
+// Learned once, used with new words: “make a folder called Holiday” also does “make a folder called Work”. Only where the one
+// thing typed was said in the request, at least three other words match exactly, and nothing else in the steps names it.
+// A joining word or a preposition means the new words carry a second instruction or a place, not just a name.
+const JOINS=/(?:^| )(?:and|then|also|after|before|or|but|instead|in|into|inside|on|to|from|for|with|under)(?: |$)/;
+const slotOf=(goal,moves,expect)=>{
+  const typed=moves.filter(m=>m.do==='type');if(typed.length!==1)return null;
+  const value=fold(typed[0].text),said=` ${fold(goal)} `,at=value.length>1?said.indexOf(` ${value} `):-1;
+  if(at<0||said.indexOf(` ${value} `,at+1)>=0)return null;
+  const before=said.slice(0,at).trim(),after=said.slice(at+value.length+2).trim();
+  if(`${before} ${after}`.split(' ').filter(Boolean).length<3)return null;
+  const names=text=>` ${fold(text)} `.includes(` ${value} `);
+  if(moves.some(m=>m.name&&names(m.name))||names(expect)&&fold(expect)!==value)return null;
+  return {before,after};
+};
+// The new words as they were said, capitals and all; null when the request isn't this template.
+function fill({before,after},goal){
+  const tokens=String(goal||'').split(/\s+/).filter(t=>fold(t)),words=tokens.map(fold);
+  const head=before?before.split(' '):[],tail=after?after.split(' '):[],n=words.length-head.length-tail.length;
+  if(n<1||n>6||words.some(w=>w.includes(' '))||head.some((w,i)=>words[i]!==w)||tail.some((w,i)=>words[words.length-tail.length+i]!==w))return null;
+  const value=tokens.slice(head.length,head.length+n).join(' ').replace(/[.,;:!?…]+$/,'').replace(/^[“"']+|[”"']+$/g,'');
+  return value&&value.length<=60&&!JOINS.test(fold(value))?value:null;
+}
+function find(list,goal,app){
+  const exact=list.find(e=>e.key===keyOf(goal,app));if(exact)return exact;
+  for(const e of [...list].reverse()){
+    if(!e.slot||e.slot.app!==fold(app))continue;
+    const value=fill(e.slot,goal);if(!value)continue;
+    const old=fold(e.moves.find(m=>m.do==='type').text);
+    return {...e,entry:e,moves:e.moves.map(m=>m.do==='type'?{...m,text:value}:{...m}),expect:fold(e.expect)===old?value:e.expect};
+  }
+  return null;
+}
+
 // Reads what was saved, dropping anything that is not exactly a kept move.
 function cleanMoves(value){
   const out=[];
   for(const e of Array.isArray(value)?value:[]){
     if(!e||typeof e.key!=='string'||e.key.length>700||typeof e.expect!=='string'||!e.expect||e.expect.length>80||!Array.isArray(e.moves)||!e.moves.length||e.moves.length>MAX_STEPS)continue;
     const moves=e.moves.map(cleanMove);if(moves.some(m=>!m))continue;
-    out.push({key:e.key,expect:e.expect,moves,at:Number.isFinite(e.at)?e.at:0});
+    const slot=e.slot&&typeof e.slot.before==='string'&&typeof e.slot.after==='string'&&typeof e.slot.app==='string'&&slotOf(e.key.slice(0,e.key.lastIndexOf('|')),moves,e.expect);
+    out.push({key:e.key,expect:e.expect,moves,at:Number.isFinite(e.at)?e.at:0,...(slot?{slot:{...slot,app:e.slot.app}}:{})});
   }
   return out.slice(-MAX);
 }
-function recall(list,goal,app){return cleanMoves(list).find(e=>e.key===keyOf(goal,app))||null;}
+function recall(list,goal,app){const found=find(cleanMoves(list),goal,app);if(!found)return null;const {entry,...known}=found;return known;}
 // Returns the new list, or the old one when this run must not be kept.
 function learn(list,{goal,result,now=Date.now()}){
   const old=cleanMoves(list),run=result?.run;
@@ -36,7 +70,9 @@ function learn(list,{goal,result,now=Date.now()}){
   const said=` ${fold(goal)} `;
   if(run.moves.some(m=>m.do==='type'&&!said.includes(` ${fold(m.text)} `)))return old;
   const moves=run.moves.map(cleanMove);if(moves.some(m=>!m))return old;
-  const key=keyOf(goal,run.app);return [...old.filter(e=>e.key!==key),{key,expect:result.expect,moves,at:now}].slice(-MAX);
+  const key=keyOf(goal,run.app),slot=slotOf(goal,moves,result.expect);
+  return [...old.filter(e=>e.key!==key),{key,expect:result.expect,moves,at:now,...(slot?{slot:{...slot,app:fold(run.app)}}:{})}].slice(-MAX);
 }
-const forget=(list,goal,app)=>cleanMoves(list).filter(e=>e.key!==keyOf(goal,app));
+// What would be repeated for this request is what gets dropped, whether it was learned from these words or others.
+const forget=(list,goal,app)=>{const all=cleanMoves(list),found=find(all,goal,app),gone=found?.entry||found;return all.filter(e=>e!==gone);};
 module.exports={recall,learn,forget,cleanMoves,keyOf,MAX,MAX_STEPS};
