@@ -31,3 +31,9 @@ test('an app volume and the PC volume are understood however they are worded',()
     ['Turn my computer volume up','volume-up'],['Turn down the system volume','volume-down'],['Lower the master volume','volume-down'],['Turn the music volume down','volume-down'],['Set the system volume to 30%','volume-set']])
     assert.equal(read(said),meant,said);
 });
+
+test('everyday wordings for louder, quieter and dimmer need no AI',()=>{
+  const {interpretRequest}=require('../src/core/request-routing.cjs'),read=t=>{const a=interpretRequest(t,{messages:[]});return [a.control,a.step??a.level].filter(v=>v!==undefined).join(' ');};
+  for(const [said,meant] of [['Make it a bit louder','volume-up 5'],['Make the music a little quieter','volume-down 5'],['Can you lower the sound a little','volume-down 5'],['Put the volume on 40','volume-set 40'],['Make my screen less bright','brightness-down']])
+    assert.equal(read(said),meant,said);
+});
