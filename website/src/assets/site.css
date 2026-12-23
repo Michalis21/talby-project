@@ -748,3 +748,23 @@ svg[hidden] { display: none; }
 /* Fixed pill size in the hero so state changes never shift layout (CLS) */
 .pill-stage .pill { width: min(100%, 480px); min-height: 60px; }
 @media (max-width: 640px) { .pill-stage .pill { width: 100%; min-height: 64px; } }
+
+/* Pull the plug: flip the internet off and see what keeps working. */
+.plug { text-align: center; }
+.plug .lede { max-width: 46ch; margin-inline: auto; }
+.plug-switch { display: inline-flex; align-items: center; gap: 12px; margin-top: 28px; min-height: 48px; padding: 8px 20px 8px 10px; border: 1px solid #13201b24; border-radius: 999px; background: #fff; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+.plug-switch[hidden] { display: none; }
+.plug-track { width: 52px; height: 30px; border-radius: 999px; background: #0d6b5c; position: relative; transition: background .18s; }
+.plug-track::after { content: ""; position: absolute; top: 3px; left: 25px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: left .18s; }
+.plug-switch[aria-checked="false"] .plug-track { background: #8a948f; }
+.plug-switch[aria-checked="false"] .plug-track::after { left: 3px; }
+.plug-count { min-height: 1.6em; margin: 16px 0 0; font-weight: 600; }
+.plug-list { list-style: none; margin: 20px 0 24px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; text-align: left; }
+.plug-ask { display: grid; gap: 4px; padding: 16px 18px; border-radius: 18px; background: #fff; border: 1px solid #13201b14; transition: opacity .22s, background .22s; }
+.plug-ask span { font-size: .85rem; color: #0d6b5c; }
+.plug-ask[data-net="yes"] span { color: #7a5a20; }
+.plug.unplugged .plug-ask[data-net="yes"] { background: transparent; border-style: dashed; }
+.plug.unplugged .plug-ask[data-net="yes"] b { color: #56615c; }
+.plug.unplugged .plug-ask[data-net="no"] { background: #e7f4ef; border-color: #0d6b5c40; }
+@media (prefers-reduced-motion: reduce) { .plug-track, .plug-track::after, .plug-ask { transition: none; } }
+.plug .lede { margin-block-start: 16px; }
