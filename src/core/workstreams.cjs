@@ -134,7 +134,7 @@ async function runWorkstreams(action,{fetch:fetchFn,ask,save,progress=()=>{},onT
   progress(`Step 2 of 3: writing the ${a.compare?'comparison':FORMAT_NAME[a.format]} with your AI…`);
   let written=null;
   try{written=await ask(workstreamPrompt(a,groups),{signal});}catch(error){if(signal?.aborted)throw error;written=null;}
-  if(typeof written!=='string'||!written.trim())throw Object.assign(new Error(`The sources are ready, but writing the ${FORMAT_NAME[a.format]} needs AI and none answered. Turn on on-device AI or connect free AI, then ask again.`),{notStarted:true,code:'no-ai'});
+  if(typeof written!=='string'||!written.trim())throw Object.assign(new Error(`The sources are ready, but writing the ${FORMAT_NAME[a.format]} needs AI and none answered. Turn on on-device AI, then ask again.`),{notStarted:true,code:'no-ai'});
   signal?.throwIfAborted();
   const references=Array.from(written.matchAll(/\[(\d+)\]/g),m=>Number(m[1]));
   if(references.some(id=>id<1||id>total))throw Object.assign(

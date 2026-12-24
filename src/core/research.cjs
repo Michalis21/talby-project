@@ -150,7 +150,7 @@ function reportMarkdown(a,sources,cited,now){
   const title=a.topic.charAt(0).toUpperCase()+a.topic.slice(1);
   const body=cited
     ?cited.replace(/^#\s.*\n+/,'').trim()
-    :'## What the sources say\n\n'+sources.map(s=>`- ${firstSentences(s.extract,3)} [${s.n}]`).join('\n')+'\n\n_Written without AI: these are the sources’ own opening lines. Turn on on-device AI or connect free AI for a full report._';
+    :'## What the sources say\n\n'+sources.map(s=>`- ${firstSentences(s.extract,3)} [${s.n}]`).join('\n')+'\n\n_Written without AI: these are the sources’ own opening lines. Turn on on-device AI for a full report._';
   return `# ${title}\n\n_Research report by Talby, ${date}. Built from ${sources.length} Wikipedia ${sources.length===1?'article':'articles'}; check important facts before relying on them._\n\n${body}\n\n## Sources\n\n${sources.map(s=>`${s.n}. [${s.title}](${s.url})`).join('\n')}\n`;
 }
 async function saveResearchReport(a,sources,cited,{saveReport,now}){

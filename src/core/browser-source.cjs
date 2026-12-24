@@ -87,7 +87,7 @@ async function capturePages(action,{browser,resource,checkPolicy,signal,ask}){
   if(typeof ask==='function'){try{answer=await ask(pagesPrompt(read,action.mode,action.question),{signal,privateOnly:read.some(p=>privatePage(p.url))});}catch(error){if(signal?.aborted)throw error;answer=null;}}
   for(const pin of pins)checkBrowserTarget(browser,pin);
   if(typeof answer==='string'&&answer.trim())return {kind:'browser',evidence,message:answer.trim()+sources};
-  const why=read.some(p=>privatePage(p.url))?'One of the pages looks private, so only on-device AI may read it. Turn on on-device AI to '+(action.mode==='compare'?'compare them.':'summarize them.'):'No AI is available right now, so here are each page’s key lines instead. Turn on on-device AI or connect free AI for a '+(action.mode==='compare'?'side-by-side comparison.':'summary.');
+  const why=read.some(p=>privatePage(p.url))?'One of the pages looks private, so only on-device AI may read it. Turn on on-device AI to '+(action.mode==='compare'?'compare them.':'summarize them.'):'No AI is available right now, so here are each page’s key lines instead. Turn on on-device AI for a '+(action.mode==='compare'?'side-by-side comparison.':'summary.');
   const lines=read.map(p=>`**${shortName(p)}**\n${(pageExcerpts(p.text)[0]||p.text.slice(0,300)).replace(/\s+/g,' ').slice(0,300)}`).join('\n\n');
   return {kind:'browser',evidence,message:`${why}\n\n${lines}${sources}`};
 }
@@ -121,7 +121,7 @@ async function captureBrowserPage(action,{browser,resource,save,saveDoc,checkPol
       check();
       if(typeof answer==='string'&&answer.trim())return {...opening,kind:'browser',evidence,message:`${answer.trim()}\n\nFrom: ${page.title}\n${page.url}`};
       const lines=answerLines(page.text,action.question);
-      return {...opening,kind:'browser',evidence,message:`${privatePage(page.url)?'This looks like a private page, so only on-device AI may read it. Turn on on-device AI to ask about it.':'No AI is available to answer that right now. Turn on on-device AI or connect free AI.'} Here are the page’s key lines instead:\n\n${lines.join('\n\n')||page.text.slice(0,600)}\n\nFrom: ${page.title}\n${page.url}`};
+      return {...opening,kind:'browser',evidence,message:`${privatePage(page.url)?'This looks like a private page, so only on-device AI may read it. Turn on on-device AI to ask about it.':'No AI is available to answer that right now. Turn on on-device AI.'} Here are the page’s key lines instead:\n\n${lines.join('\n\n')||page.text.slice(0,600)}\n\nFrom: ${page.title}\n${page.url}`};
     }
     if(action.mode==='docx'){
       // The page's own words, in order, as a new Word document: no AI, nothing rewritten.
@@ -143,7 +143,7 @@ async function captureBrowserPage(action,{browser,resource,save,saveDoc,checkPol
       if(typeof ask==='function'){try{answer=await ask(summaryPrompt(page),{signal,privateOnly:privatePage(page.url)});}catch(error){if(signal?.aborted)throw error;answer=null;}}
       check();
       if(typeof answer==='string'&&answer.trim())return {...opening,kind:'browser',evidence,message:`${answer.trim()}\n\nFrom: ${page.title}\n${page.url}`};
-      const why=typeof ask!=='function'?'':privatePage(page.url)?'This looks like a private page, so only on-device AI may summarize it. Here are its key lines.\n\n':'No AI is available for a summary right now, so here are the page’s key lines. Turn on on-device AI or connect free AI for a summary.\n\n';
+      const why=typeof ask!=='function'?'':privatePage(page.url)?'This looks like a private page, so only on-device AI may summarize it. Here are its key lines.\n\n':'No AI is available for a summary right now, so here are the page’s key lines. Turn on on-device AI for a summary.\n\n';
       return {...opening,kind:'browser',evidence,message:why+page.title+'\n'+page.url+'\n\nKey excerpts from the page\n'+excerpts.join('\n\n')};
     }
     const result=await save(reportHTML({name:'Page brief · '+page.title,sections:[

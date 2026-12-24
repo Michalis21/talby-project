@@ -253,7 +253,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     catch(error){if(signal?.aborted||!error?.code)throw error;return end('stuck',`${error.message}${count(run,true)?` I stopped after ${count(run)}.`:' Nothing was changed.'}`,{reason:error.code});}
     if(paused())return end('paused',`You took over, so I stopped after ${count(run)}. Say “continue” and I’ll look again and carry on.`);
     const reply=parseReply(raw,items.length);
-    if(!reply){run.done.push('(The last reply was not usable. Use only the listed step types and numbers.)');run.bad=(run.bad||0)+1;if(run.bad>1)return end('stuck',run.local?'I couldn’t work this one out on this PC. Connect free AI in Account & plan for harder ones.':'The free AI couldn’t plan this one.');continue;}
+    if(!reply){run.done.push('(The last reply was not usable. Use only the listed step types and numbers.)');run.bad=(run.bad||0)+1;if(run.bad>1)return end('stuck',run.local?'I couldn’t work this one out on this PC. Try it in smaller steps, or show me once.':'The free AI couldn’t plan this one.');continue;}
     // It was asked whether anything was left to do, and had nothing to add.
     if(run.checked&&!reply.steps.length&&!reply.finished)return end('unproven',reply.say);
     if(!reply.steps.length&&!reply.finished){const out=await blind();if(out)return out;if(out===false)continue;}
@@ -278,7 +278,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     if(run.finished){
       if(await proven())return end('done','',{expect:run.expect});
       // A small model often says "finished" after only opening the way. If something new is on the screen, it is asked once more.
-      if(!game&&!run.checked&&run.requests-from.requests<most.requests){
+      if(!game&&(local||!run.checked)&&run.requests-from.requests<most.requests){
         screen=await look();
         if(screen.window&&!refusal(screen.window)&&unseen(screen.items,run.seen)>=2){run.checked=true;run.finished=false;run.done.push('(That has not finished the request: something new opened. Carry on from the screen now. If it is already done, reply with no steps.)');continue;}
       }
