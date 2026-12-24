@@ -31,6 +31,9 @@ With spoken replies on, a spoken request also hears each step, softly if it was 
 ## Repairing itself (CAT-A515)
 A learned control that only changed its dressing (“Settings…”, a shortcut hint, an unread count) or its control type is found with no AI, only when exactly one control answers to it, and the new name is saved. Anything else goes to the AI, which carries on from where the replay stopped. A task is dropped after three failed replays, not one, so being on the wrong page or out of free AI no longer deletes what was learned.
 
+## Which AI plans (CAT-A516)
+Talby's own router takes whatever can plan steps (the person's free account, the model on this PC when only showing, later a shared pool). The preferred one goes first; one that fails rests, longer each time, and the next is tried. No company is built into it.
+
 ## Seeing what it learned (CAT-A507)
 “What have you learned to do?” lists the tasks Talby can repeat by itself, and “forget the last task you learned” drops the newest. If the PC refuses a press partway, the steps already done are still told.
 
