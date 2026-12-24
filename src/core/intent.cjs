@@ -416,6 +416,9 @@ function parseIntentOnce(raw) {
   const personal=parseTaskCommand(clean)||parseRecurring(clean)||parseRecurringManage(clean)||parseSnippetCommand(clean)||parseRepeat(clean);if(personal)return personal.type==='clarify'?personal:validateProductivityStep(personal);
   const weather=parseWeatherCommand(clean);if(weather)return validateWeatherStep(weather);
   const media=parseMediaCommand(clean);if(media)return validateMediaStep(media);
+  if(/^(?:it'?s|it is|that'?s|that is|this is) (?:way |much |a bit |far )?too quiet$/.test(s))return {type:'system',control:'volume-up'};
+  if(/^(?:send (?:this|it) to (?:the )?printer|print (?:it|this page|this document))$/.test(s))return parseIntent('print this');
+  if(/^(?:show|check)(?: me)?(?: the| my)? battery(?: level| status)?$/.test(s))return {type:'system',control:'battery'};
   // Said as a complaint, meant as a command: each is one press that the opposite press takes back.
   if(/^(?:it'?s|it is|that'?s|that is|this is) (?:way |much |a bit |far )?too (?:loud|bright)$|^too (?:loud|bright)$/.test(s))return {type:'system',control:s.endsWith('loud')?'volume-down':'brightness-down'};
   const notes=parseNotesCommand(s);if(notes)return validateNotesStep(notes);

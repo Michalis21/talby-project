@@ -7,3 +7,9 @@ test('a complaint or "shut it off" is the command it means (CAT-A643)',()=>{
   assert.notEqual(parseIntent('turn the music down').type,'media');
   assert.equal(parseIntent('is it too loud in a concert').type,'ai');
 });
+test('too quiet, send to the printer and show battery act on this PC (CAT-A644)',()=>{
+  for(const q of ["it's too quiet",'that is far too quiet'])assert.deepEqual(parseIntent(q),{type:'system',control:'volume-up'},q);
+  assert.deepEqual(parseIntent('send this to the printer'),parseIntent('print this'));
+  assert.deepEqual(parseIntent('show battery'),{type:'system',control:'battery'});
+  assert.equal(parseIntent('is it too quiet in here').type,'ai');
+});
