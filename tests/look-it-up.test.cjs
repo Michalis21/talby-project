@@ -12,6 +12,8 @@ test('only plain, impersonal what and who questions are looked up (CAT-A466)',()
 test('an article is used only when it is clearly about the question',async()=>{
   assert.equal(about('eiffel tower','Eiffel Tower'),true);
   assert.equal(about('mercury','Mercury poisoning'),false);
+  assert.equal(about('volcanoes','Volcano'),true);
+  assert.equal(about('galaxies','Galaxy'),true);
   const page=(title,extract)=>async(url)=>({ok:true,status:200,headers:{get:()=>null},json:async()=>String(url).includes('list=search')?{query:{search:[{pageid:1}]}}:{query:{pages:[{pageid:1,title,extract,fullurl:'https://en.wikipedia.org/wiki/X'}]}},text:async()=>''});
   const fetch=page('Ada Lovelace','Augusta Ada King was an English mathematician. She worked with C. Babbage. She died in 1852.');
   assert.equal(await lookItUp('Ada Lovelace',{fetch}),'Augusta Ada King was an English mathematician. She worked with C. Babbage.\n\nFrom Wikipedia: [Ada Lovelace](https://en.wikipedia.org/wiki/X)');

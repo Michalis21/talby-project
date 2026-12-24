@@ -11,7 +11,7 @@ function topicOf(text) {
   const said = String(text || '').trim(), topic = (ASKS.exec(said) || WHERE_WHEN.exec(said))?.[1]?.trim();
   return topic && topic.split(/\s+/).length <= 6 && !PERSONAL.test(topic) && !/\d\s*[-+*/x]\s*\d/.test(topic) ? topic : '';
 }
-const words = (s) => String(s).toLowerCase().replace(/\([^)]*\)/g, '').replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter((w) => w && !['a', 'an', 'the', 'of'].includes(w)).map((w) => w.replace(/s$/, ''));
+const words = (s) => String(s).toLowerCase().replace(/\([^)]*\)/g, '').replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter((w) => w && !['a', 'an', 'the', 'of'].includes(w)).map((w) => w.replace(/ies$/, 'y').replace(/(o|ch|sh|x|ss)es$/, '$1').replace(/([^s])s$/, '$1'));
 // Every word of the question is in the title, and the title adds at most one of its own ("Eiffel Tower", not "Mercury poisoning").
 function about(topic, title) {
   const asked = words(topic), named = words(title);
