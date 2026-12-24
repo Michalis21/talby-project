@@ -76,6 +76,8 @@ async function run({assert,report,db,command,last,front,swapFree,lookError,clear
     await wait(2500);await tap('Wrap lines (Ctrl+L)');await watching;
     await say('Click Start over');await inFront();const replayed=await say('wrap it up');
     assert('Shown once, it is learned and run by its name, with no AI request (CAT-A518) · '+String(taught).replace(/\s+/g,' ').slice(0,120)+' · '+replayed.replace(/\s+/g,' ').slice(0,120),/^Learned “wrap it up”/.test(taught)&&/^Done\./.test(replayed)&&sent.length===1&&/Wrap lines \(Ctrl\+L\)$/.test(did()));
+    // The later checks count the learned tasks, so the shown one is forgotten again.
+    await say('Forget the last task you learned');
     wanted={name:'Send',expect:'Message has left'};await inFront();
     const held=await say('On my screen, pass this along to the team'),before=did();
     const went=await say('Go ahead'),after=did(),twice=await say('Go ahead');
