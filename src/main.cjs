@@ -1403,7 +1403,7 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
   if(maybe&&result.state!=='approval'&&result.state!=='question'&&!result.run.moves.length&&!result.run.acted)return null;
   keepMap(appMap.note(db.settings.appMap,result.run.moves.length?first.window?.app||'':'',result.run.moves.map(x=>x.do==='click'?x:null)));
   // Words were not enough either: a picture is the last step, behind its own yes (CAT-A521).
-  if(result.state==='stuck'&&result.run.sight&&!result.run.acted&&!result.reason&&!onDevice&&!ca.isGame(goal)&&usable&&first.window){
+  if(result.state==='stuck'&&result.run.sight&&!result.run.acted&&!result.reason&&!onDevice&&!ca.isGame(goal)&&(usable||boosted&&ownAccounts().sees())&&first.window){
     if(db.settings.cloudPictures===true)return pointByPicture(text,goal,first.window,signal);
     await issueApproval(text,{window:first.window});cloudPause={kind:'picture',request:text,goal,window:first.window,at:Date.now()};return {message:require('./core/picture-spot.cjs').CONSENT,evidence:{state:'unchanged',method:'local-state'}};
   }
@@ -3082,7 +3082,7 @@ async function pointByPicture(text,goal,window,signal){
     url=(size.width>1024?covered.resize({width:1024,quality:'good'}):covered).toDataURL();
   }finally{await shot?.cleanup();}
   signal.throwIfAborted();
-  let reply;try{reply=await freeCloud.act(picture.messages(goal,url),picture.SCHEMA,signal,{picture:true});}
+  let reply;try{reply=freeCloud?.usable()===true?await freeCloud.act(picture.messages(goal,url),picture.SCHEMA,signal,{picture:true}):await ownAccounts().act(picture.messages(goal,url),signal,{picture:true});}
   catch(error){if(signal.aborted||!error?.code)throw error;return nothing(error.code==='unavailable'?'No free AI that keeps nothing can look at pictures right now.':error.message);}
   const spot=picture.spot(reply,window.bounds);if(!spot)return {used:'cloud',...nothing('The free AI couldn’t find it in the picture, so I did nothing.')};
   await showNumbers(window,[{name:spot.label||'here',kind:'Picture',bounds:spot.bounds}],{highlight:true,signal});

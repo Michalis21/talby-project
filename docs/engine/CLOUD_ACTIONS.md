@@ -120,3 +120,8 @@ The model on the PC often says a thing cannot be done without opening any menu. 
 
 - With a connected account the planner may ask one short question ("Which size?"). The next thing you say answers it and the task carries on.
 - Long tasks get 12 planning requests and 48 steps instead of 6 and 24.
+
+## CAT-A537: seeing with your own account
+
+- With Groq connected, something that is only drawn can be found from one picture of the window (its own yes, words painted out), using qwen3.8-27b.
+- Groq's free limits seen on 24 Dec 2026: about 100 requests and 200,000 tokens a day for each of the three models.
