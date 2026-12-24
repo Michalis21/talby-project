@@ -277,9 +277,25 @@ function parseIntent(raw){
   if(takenBack(raw))return {type:'cancel'};
   const fixed=typeof raw==='string'&&raw.length<=260?corrected(raw):null;if(fixed)return fixed;
   const first=parseIntentOnce(raw);
+  if(first?.type==='ai'){const meant=typoFixed(raw);if(meant)return meant;}
   if(first?.type!=='ai'||typeof raw!=='string'||!/[\u2018\u2019]/.test(raw))return first;
   const again=parseIntentOnce(raw.replace(/[\u2018\u2019]/g,"'"));
   return again?.type==='ai'?first:again;
+}
+// "opn spotify", "volum up": one slip in a command word is forgiven (CAT-A645). Only for a short request, only when
+// the words as typed mean nothing here, and only when the mended words are an action that is easy to take back.
+const SLIP_WORDS=['open','volume','timer','weather','brightness','screenshot','spotify','notepad','calculator','settings','minutes','seconds','remind'];
+const oneSlip=(a,b)=>{if(a===b||Math.abs(a.length-b.length)>1)return false;let i=0;while(a[i]===b[i])i++;
+  return a.slice(i+1)===b.slice(i+1)||a.slice(i)===b.slice(i+1)||a.slice(i+1)===b.slice(i)||a[i]===b[i+1]&&a[i+1]===b[i]&&a.slice(i+2)===b.slice(i+2);};
+const REAL=new Set(['oven','upon','pen','tier','time','times','tiger','timber','whether','leather','feather','second','minute','setting','volumes','opens','opened','mind','rewind','remand']);
+function typoFixed(raw){
+  if(typeof raw!=='string'||raw.length>60||/[?\n]/.test(raw))return null;
+  const words=raw.trim().split(/\s+/);if(words.length>7)return null;
+  let slips=0;const mended=words.map(word=>{const low=word.toLowerCase();if(low.length<3||SLIP_WORDS.includes(low)||REAL.has(low))return word;
+    const meant=SLIP_WORDS.filter(known=>oneSlip(low,known));if(meant.length!==1)return word;slips++;return meant[0];});
+  if(slips!==1)return null;
+  const step=parseIntentOnce(mended.join(' '));
+  return ['app','timer','weather','screenshot'].includes(step?.type)||step?.type==='system'&&/^(?:volume-|brightness-|mute$|unmute$)/.test(step.control)?step:null;
 }
 function parseIntentOnce(raw) {
   if(typeof raw !== 'string' || !raw.trim() || raw.length>8000) throw new Error('Write a command between 1 and 8,000 characters.');
@@ -419,6 +435,8 @@ function parseIntentOnce(raw) {
   if(/^(?:it'?s|it is|that'?s|that is|this is) (?:way |much |a bit |far )?too quiet$/.test(s))return {type:'system',control:'volume-up'};
   if(/^(?:send (?:this|it) to (?:the )?printer|print (?:it|this page|this document))$/.test(s))return parseIntent('print this');
   if(/^(?:show|check)(?: me)?(?: the| my)? battery(?: level| status)?$/.test(s))return {type:'system',control:'battery'};
+  {const down=s.match(/^count ?down (?:from |for )?(.+?)$/);if(down&&/\d.*(?:second|minute|hour)/.test(down[1]))return parseIntent('set a timer for '+down[1]);}
+  if(/^(?:i (?:want|would like) to (?:hear|listen to) (?:some )?music|put (?:some )?music on|put on (?:some )?music)$/.test(s))return {type:'media',key:'play'};
   // Said as a complaint, meant as a command: each is one press that the opposite press takes back.
   if(/^(?:it'?s|it is|that'?s|that is|this is) (?:way |much |a bit |far )?too (?:loud|bright)$|^too (?:loud|bright)$/.test(s))return {type:'system',control:s.endsWith('loud')?'volume-down':'brightness-down'};
   const notes=parseNotesCommand(s);if(notes)return validateNotesStep(notes);
