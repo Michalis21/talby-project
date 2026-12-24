@@ -630,7 +630,9 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   const control=!write&&source!=='schedule'?sessionControl(text):null;
   let cloudAgain=false;
   if(!wentAhead&&!write&&source!=='schedule'&&cloudPause){
-    if(cloudPause.kind==='paused'&&['resume','resume-if-paused'].includes(control)&&cloudWaiting(cloudPause.request)&&cloudPause.scope===scope&&cloudPause.chat===conversationId){text=cloudPause.request;cloudAgain=true;}
+    // The next thing said answers its question, unless it is a command of its own.
+    if(cloudPause.kind==='question'&&!control&&cloudWaiting(cloudPause.request)&&cloudPause.scope===scope&&cloudPause.chat===conversationId&&interpretRequest(text,{messages:[]}).type==='ai'){cloudPause.run.done.push(`You asked: ${cloudPause.asked} The person answered: ${text.trim().slice(0,300)}`);text=cloudPause.request;cloudAgain=true;}
+    else if(cloudPause.kind==='paused'&&['resume','resume-if-paused'].includes(control)&&cloudWaiting(cloudPause.request)&&cloudPause.scope===scope&&cloudPause.chat===conversationId){text=cloudPause.request;cloudAgain=true;}
     else cloudPause=null;}
   let resumeRequested=!cloudAgain&&!write&&(control==='resume'||/^(?:resume (?:the |my |last )?workflow|συνεχισε τη ροη εργασιας)[.!]?$/i.test(text.trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'')));
   // A bare “Continue.” resumes a paused workflow; with nothing paused it stays a media key.
@@ -1369,7 +1371,7 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
   // While showing, the person's own mouse is the point, so it never counts as taking over.
   pausableWorkflow=showing?null:{id:taskId,requested:false};syncHandsOff();let result;
   try{
-    result=await ca.runCloudAction({goal,maybe,look,signal,known,map:fullMap(),resume:waiting&&waiting.kind!=='consent'&&waiting.kind!=='shared'?waiting.run:null,approved:wentAhead&&waiting?.kind==='step',
+    result=await ca.runCloudAction({goal,maybe,capable:usable||boosted,look,signal,known,map:fullMap(),resume:waiting&&waiting.kind!=='consent'&&waiting.kind!=='shared'?waiting.run:null,approved:wentAhead&&waiting?.kind==='step',
       paused:()=>pausableWorkflow?.requested===true,say:words=>runtime.set(/^Working out/.test(words)?'thinking':'executing',words),
       show:showing?async({item,window,text:step})=>{runtime.set('executing',`Your turn: ${step}`);hideNumbers();
         // With spoken replies on, a spoken request hears each step too, softly after a whisper (CAT-A509).
@@ -1398,7 +1400,7 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
   }finally{if(showing)hideNumbers();if(pausableWorkflow?.id===taskId){pausableWorkflow=null;syncHandsOff();}}
   if(result.state==='waiting'){cloudPause={kind:'paused',request:text,goal,run:result.run,at:Date.now(),scope,chat:db.active};}
   // The model said it is chat, or found nothing to press: the usual answer follows.
-  if(maybe&&result.state!=='approval'&&!result.run.moves.length&&!result.run.acted)return null;
+  if(maybe&&result.state!=='approval'&&result.state!=='question'&&!result.run.moves.length&&!result.run.acted)return null;
   keepMap(appMap.note(db.settings.appMap,result.run.moves.length?first.window?.app||'':'',result.run.moves.map(x=>x.do==='click'?x:null)));
   // Words were not enough either: a picture is the last step, behind its own yes (CAT-A521).
   if(result.state==='stuck'&&result.run.sight&&!result.run.acted&&!result.reason&&!onDevice&&!ca.isGame(goal)&&usable&&first.window){
@@ -1407,6 +1409,7 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
   }
   if(result.state==='words'){await issueApproval(text,{window:result.window});cloudPause={kind:'words',request:text,goal,run:result.run,at:Date.now()};return {message:require('./core/screen-words.cjs')[ca.isGame(goal)?'GAME_CONSENT':'CONSENT'],evidence:{state:result.steps?'handoff':'unchanged',method:result.steps?'uia-invoke':'uia-read'}};}
   if(result.state==='approval'){await issueApproval(text,{window:result.window});cloudPause={kind:'step',request:text,goal,run:result.run,at:Date.now()};}
+  else if(result.state==='question'){cloudPause={kind:'question',request:text,goal,run:result.run,asked:result.message.split('\n')[0].slice(0,200),at:Date.now(),scope,chat:db.active};}
   else if(result.state==='waiting'){voiceNotice='';}
   else if(result.state==='paused'){voiceNotice='';cloudPause={kind:'paused',request:text,goal,run:result.run,at:Date.now(),scope,chat:db.active};}
   else{

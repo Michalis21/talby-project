@@ -61,3 +61,13 @@ test('every usual name for a button that cannot be undone waits for a yes',async
   for(const name of names){const d=desk({a:{items:[name]}});const out=await run('do it',d,script(plan([{do:'click',n:1}])));if(d.s.did.length||out.state!=='approval')slipped.push(name);}
   assert.deepEqual(slipped,[]);
 });
+test('a capable model may ask one thing and carry on with the answer, and gets room for a long journey',async()=>{
+  const d=desk({a:{items:['Size M','Size L']},b:{items:['Added'],text:'in your cart'}},{'a|Size L':'b'});
+  const first=await run('add this jacket to my cart',d,script(JSON.stringify({steps:[],finished:false,expect:'',say:'Which size do you want?'})),{capable:true});
+  assert.equal(first.state,'question');assert.equal(first.message.split('\n')[0],'Which size do you want?');assert.deepEqual(d.s.did,[]);
+  first.run.done.push('The person answered: large');
+  const then=await run('add this jacket to my cart',d,script(plan([{do:'click',n:2}],true,'in your cart')),{capable:true,resume:first.run});
+  assert.equal(then.state,'done',then.message);assert.deepEqual(d.s.did,['click Size L']);
+  const long=desk({a:{items:['Next','More']}});let n=0;await run('go through every page',long,async()=>plan([{do:'click',n:1+(n++%2)}],false),{capable:true});
+  assert.ok(n>LIMITS.requests&&n<=12,`asked ${n}`);
+});

@@ -19,6 +19,9 @@ const REFUSED_APPS=/^(?:cmd|powershell|pwsh|windowsterminal|wt|conhost|openconso
 const MESSAGE_APPS=/whats ?app|messenger|telegram|signal|discord|slack|teams|outlook|gmail|\bmail\b|thunderbird|viber|instagram|facebook|linkedin|\bx\b|twitter|skype|messages/i;
 // Shortcuts that send, delete, close or commit something. They wait for "Go ahead", like a Send button.
 const RISKY_KEYS=new Set(['ctrl+enter','alt+s','delete','shift+delete','ctrl+d','alt+f4','ctrl+w','ctrl+shift+w','ctrl+shift+enter','ctrl+shift+delete']);
+// With a capable model a long journey gets more room, and it may ask the person one thing instead of guessing (CAT-A536).
+const ROOMY=Object.freeze({requests:12,steps:48,totalMs:240000});
+const ASKING=' If you cannot go on without one detail only the person knows (which one, what size, what name), reply with no steps, "finished" false, and put one short question ending in "?" in "say". Never ask what the screen already shows.';
 // A game has no single end to prove, so it may go on longer and stops with “continue”. Some requests are always left for other questions.
 const GAME=Object.freeze({requests:10,steps:60,totalMs:240000,keep:10});
 const GAME_RULES='\nThis is a game the person asked you to play. Words are listed with their place as (left%, top%): use them to see the board. Plan your next moves, as many as stay right whatever happens in between. Set "finished" to true only when the game is over, with the words that show it in "expect".';
@@ -151,8 +154,8 @@ const wait=(ms,signal)=>new Promise((resolve,reject)=>{if(signal?.aborted)return
 // step needs it; sent to the AI only with maySee, the person's separate yes.
 // resume continues an earlier run. With approved, the one step that waited for "Go ahead" may run; without it (the person took over
 // and said "continue") the screen may have changed, so the next steps are planned afresh.
-async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},known=null,maybe=false,resume=null,approved=false,paused=()=>false,show=null,local=false,map=null,see=null,maySee=false,game=false,left=()=>Infinity,signal,now=Date.now,settle=LIMITS.settleMs}){
-  const most=game?GAME:LIMITS,from=resume&&game?{requests:resume.requests,steps:resume.done.length}:{requests:0,steps:0};
+async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},known=null,maybe=false,capable=false,resume=null,approved=false,paused=()=>false,show=null,local=false,map=null,see=null,maySee=false,game=false,left=()=>Infinity,signal,now=Date.now,settle=LIMITS.settleMs}){
+  const most=game?GAME:capable?ROOMY:LIMITS,from=resume&&game?{requests:resume.requests,steps:resume.done.length}:{requests:0,steps:0};
   let waited=0;const started=now(),run=resume||{goal,done:[],moves:[],requests:0,typed:false,tabbed:false,risky:false,app:null,before:null,waiting:null,sight:false,queue:null,expect:'',finished:false,last:''};
   let allowed=resume&&approved?run.waiting:null,screen=await look();run.waiting=null;if(resume&&!approved){run.queue=null;run.finished=false;}
   const lookWithWords=async()=>{const s=await look();if(!see||!s.window||refusal(s.window))return s;const seen=await see(s.window);return {window:s.window,items:withWords(s.items,seen.items),text:seen.text};};
@@ -260,7 +263,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     if(!items.some(i=>!/^(?:minimi[sz]e|maximi[sz]e|restore|close|system|application)$/i.test(i.name.trim()))||game){const out=await blind();if(out)return out;if(out===false)continue;}
     say(run.done.length?'Working out the next step…':'Working out the steps…');
     run.requests++;let raw;
-    try{const messages=buildMessages(goal,{...screen,items},run.done,game,appMap.hints(map,screen.window?.app,goal));if(maybe&&!run.done.length&&messages[0]?.role==='system')messages[0]={...messages[0],content:messages[0].content+MAYBE};raw=await ask(messages,SCHEMA);}
+    try{const messages=buildMessages(goal,{...screen,items},run.done,game,appMap.hints(map,screen.window?.app,goal));if(maybe&&!run.done.length&&messages[0]?.role==='system')messages[0]={...messages[0],content:messages[0].content+MAYBE};if(capable&&messages[0]?.role==='system')messages[0]={...messages[0],content:messages[0].content+ASKING};raw=await ask(messages,SCHEMA);}
     // The free AI is busy, offline or used up: nothing done so far is hidden, and nothing more is tried.
     catch(error){if(signal?.aborted||!error?.code)throw error;return end('stuck',`${error.message}${count(run,true)?` I stopped after ${count(run)}.`:' Nothing was changed.'}`,{reason:error.code});}
     if(paused())return end('paused',`You took over, so I stopped after ${count(run)}. Say “continue” and I’ll look again and carry on.`);
@@ -269,6 +272,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     if(!reply){run.done.push('(The last reply was not usable. Use only the listed step types and numbers.)');run.bad=(run.bad||0)+1;if(run.bad>1)return end('stuck',run.local?'I couldn’t work this one out on this PC. Try it in smaller steps, or show me once.':'The free AI couldn’t plan this one.');continue;}
     // It was asked whether anything was left to do, and had nothing to add.
     if(run.checked&&!reply.steps.length&&!reply.finished)return end('unproven',reply.say);
+    if(capable&&!reply.steps.length&&!reply.finished&&reply.say.trim().endsWith('?'))return end('question',reply.say);
     if(!reply.steps.length&&!reply.finished){const out=await blind();if(out)return out;if(out===false)continue;}
     // Nothing was tried yet and something here may hold what it was looking for: asked to look once, never twice.
     if(!reply.steps.length&&!reply.finished&&!game&&!run.urged&&!run.done.length&&run.requests-from.requests<most.requests){

@@ -115,3 +115,8 @@ The model on the PC often says a thing cannot be done without opening any menu. 
 
 - With a connected account, a message Talby's own words read as chat ("ugh my eyes are dying, fix it") is also shown to the planner. It works the screen, or answers `chat` and the usual answer follows. That costs one extra free request for a chat message.
 - A refused action with no tool goes to the planner too. Buying, sending and deleting still ask first.
+
+## CAT-A536: it asks, and it goes further
+
+- With a connected account the planner may ask one short question ("Which size?"). The next thing you say answers it and the task carries on.
+- Long tasks get 12 planning requests and 48 steps instead of 6 and 24.
