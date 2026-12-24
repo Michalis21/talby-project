@@ -39,7 +39,7 @@ class Drawn:Form{
   Shown+=(s,e)=>{keybd_event(0x12,0,0,UIntPtr.Zero);SetForegroundWindow(Handle);keybd_event(0x12,0,2,UIntPtr.Zero);Activate();};}
  protected override void OnPaint(PaintEventArgs e){e.Graphics.DrawString("Blue brush",big,Brushes.Black,30,45);e.Graphics.DrawString("Red brush",big,Brushes.Black,30,115);e.Graphics.DrawString(state,big,Brushes.Black,30,210);}
 }`;
-async function run({assert,report,db,command,last,front,swapFree,lookError,clearSettings,pointing,press,swapLocal,listen,pause,planned}){
+async function run({assert,report,db,command,last,front,swapFree,lookError,clearSettings,pointing,press,swapLocal,listen,pause,planned,tap}){
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'desk-check-')),exe=path.join(dir,'DeskCheck.exe'),log=path.join(dir,'log.txt'),source=path.join(dir,'desk.cs');
   fs.writeFileSync(source,SOURCE+JAR+DRAWN);fs.writeFileSync(log,'');let child=null,restore=()=>{};
   const did=()=>fs.readFileSync(log,'utf8').trim().split('\n').filter(Boolean).join(', ');
@@ -70,6 +70,14 @@ async function run({assert,report,db,command,last,front,swapFree,lookError,clear
     child.kill();await wait(300);child=spawn(exe,[log,'renamed'],{stdio:'ignore'});at=null;for(let i=0;i<40&&at?.title!=='Desk check';i++){await wait(150);at=await front().catch(()=>null);}await wait(400);
     const mended=await say('Turn on line wrapping in this window');
     assert('A renamed button is still found, with no AI request, and Talby says it updated what it learned (CAT-A515) · '+mended.replace(/\s+/g,' ').slice(0,200)+' · '+did().slice(-40),/^Done\./.test(mended)&&/changed its name/.test(mended)&&sent.length===1&&/Wrap lines \(Ctrl\+L\)$/.test(did()));
+    // Shown once by hand (CAT-A518): the person clicks, Talby keeps the control's name and repeats it with no AI.
+    await say('Click Start over');await inFront();
+    let taught=null;const watching=say('Watch me, call it wrap it up').then(r=>{taught=r;});
+    await wait(2500);await tap('Wrap lines (Ctrl+L)');await watching;
+    await say('Click Start over');await inFront();const replayed=await say('wrap it up');
+    assert('Shown once, it is learned and run by its name, with no AI request (CAT-A518) · '+String(taught).replace(/\s+/g,' ').slice(0,120)+' · '+replayed.replace(/\s+/g,' ').slice(0,120),/^Learned “wrap it up”/.test(taught)&&/^Done\./.test(replayed)&&sent.length===1&&/Wrap lines \(Ctrl\+L\)$/.test(did()));
+    // The later checks count the learned tasks, so the shown one is forgotten again.
+    await say('Forget the last task you learned');
     wanted={name:'Send',expect:'Message has left'};await inFront();
     const held=await say('On my screen, pass this along to the team'),before=did();
     const went=await say('Go ahead'),after=did(),twice=await say('Go ahead');
@@ -121,8 +129,9 @@ async function run({assert,report,db,command,last,front,swapFree,lookError,clear
       assert('With no free AI, “Show me how” is planned on this PC and nothing is sent (CAT-A508) · '+reply.replace(/\s+/g,' ').slice(0,120),/^That’s it, you did it/.test(reply)&&/Worked out on this PC/.test(reply)&&localAsks.length===1&&sent.length===cloudAsks);
       assert('With spoken replies on, the step to do is said aloud (CAT-A509) · '+ear.said.join(' | ').slice(0,100),ear.said.some(t=>/^Click “Wrap lines”\.$/.test(t)));
     }finally{ear.stop();noLocal();noCloud();}
-    const settled=did();
-    const count=sent.length,off=await say('Turn off cloud actions');await say('Turn on line wrapping in this window').catch(()=>{});
+    const count=sent.length,off=await say('Turn off cloud actions');
+    // A learned task stays on the PC, so it may still run; a new one is neither sent nor pressed.
+    await say('Turn on line wrapping in this window');const settled=did();await say('On my screen, make these lines wrap for me');
     assert('“Turn off cloud actions” really stops them (CAT-A501) · '+off.slice(0,60),/are off/.test(off)&&sent.length===count&&did()===settled);
     report.observations.push({feature:'cloud-actions',lookError:lookError(),firstMs:ms,learnedMs:fast,drawnMs,sentCharacters:sent[0]?.length});
   }finally{restore();clearSettings();try{child?.kill();}catch{}await wait(300);try{fs.rmSync(dir,{recursive:true,force:true});}catch{}}

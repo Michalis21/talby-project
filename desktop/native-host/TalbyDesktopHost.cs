@@ -462,6 +462,39 @@ internal static class TalbyDesktopHost {
         Func<string,int,string> cap=(t,n)=>{t=(t??"").Trim();return t.Length>n?t.Substring(0,n):t;};
         return new {window=described,element=new {name=cap(name,600),kind=cap(kind,40),value=cap(value,1200),help=cap(help,300),parent=cap(parent,200)},x=at.X,y=at.Y};
     }
+    // "Watch me": every press of the mouse, as the name of the control under it, until the person pauses, presses Esc or the
+    // time is up. Nothing typed is read, a password field ends it, and Talby's own windows are not part of the task.
+    [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
+    static object WatchClicks(Dictionary<string,object> request){
+        int talby=0;object raw;if(request.TryGetValue("talbyPid",out raw)&&raw is int)talby=(int)raw;
+        int idle=7000,limit=45000;if(request.TryGetValue("idleMs",out raw)&&raw is int)idle=Math.Max(1000,Math.Min(15000,(int)raw));
+        var steps=new List<object>();var clock=System.Diagnostics.Stopwatch.StartNew();long last=0;string ended="time";
+        GetAsyncKeyState(1);GetAsyncKeyState(2);GetAsyncKeyState(27);bool was=true;
+        while(clock.ElapsedMilliseconds<limit&&steps.Count<13){
+            Thread.Sleep(8);
+            if((GetAsyncKeyState(27)&0x8000)!=0){ended="escape";break;}
+            // The low bit says "pressed since the last look", so a quick tap between two looks still counts.
+            bool right=(GetAsyncKeyState(2)&0x8001)!=0,down=(GetAsyncKeyState(1)&0x8001)!=0||right;
+            if(down&&!was){
+                Point at;if(!GetCursorPos(out at))continue;
+                IntPtr top=GetAncestor(WindowFromPoint(at),2);uint pid;GetWindowThreadProcessId(top,out pid);
+                if(top!=IntPtr.Zero&&pid!=talby){
+                    string name="",kind="",app="";long when=clock.ElapsedMilliseconds;bool password=false;
+                    try{var e=AutomationElement.FromPoint(new System.Windows.Point(at.X,at.Y));var walker=TreeWalker.ControlViewWalker;
+                        password=e.Current.IsPassword;
+                        for(int i=0;i<2&&e!=null&&String.IsNullOrWhiteSpace(e.Current.Name);i++)e=walker.GetParent(e);
+                        if(e!=null&&!password){name=(e.Current.Name??"").Trim();kind=e.Current.ControlType.ProgrammaticName.Replace("ControlType.","");}
+                    }catch{}
+                    if(password)throw new Failure("password","That's a password field, so Talby stopped watching.");
+                    try{app=System.Diagnostics.Process.GetProcessById((int)pid).ProcessName;}catch{}
+                    steps.Add(new {name=name.Length>80?name.Substring(0,80):name,kind=kind,app=app,right=right,at=when});last=when;
+                }
+            }
+            was=down;
+            if(steps.Count>0&&!down&&clock.ElapsedMilliseconds-last>idle){ended="pause";break;}
+        }
+        return new {steps=steps,ended=ended};
+    }
     static object ContextFront(Dictionary<string,object> request){
         string handle=Str(request,"handle",16);if(!Regex.IsMatch(handle,"^[0-9A-Fa-f]{1,16}$"))throw new Failure("request","Invalid window.");
         IntPtr window=Front();if(window.ToInt64().ToString("X",CultureInfo.InvariantCulture)!=handle.ToUpperInvariant())throw new Failure("focus_changed","A different window is in front now.");
@@ -739,6 +772,7 @@ internal static class TalbyDesktopHost {
         if(action=="seek-text")return SeekText(request);
         if(action=="select-text")return SelectText(request);
         if(action=="point")return PointElement(request);
+        if(action=="watch-clicks")return WatchClicks(request);
         if(action=="check"){
             object supplied;if(!request.TryGetValue("windows",out supplied))throw new Failure("request","Choose connected windows to check.");var entries=supplied as object[];if(entries==null||entries.Length>12)throw new Failure("request","Too many connected windows.");var results=new List<object>();
             foreach(object entry in entries){var item=Obj(entry);string id=Str(item,"id",36);Guid parsed;if(!Guid.TryParse(id,out parsed))throw new Failure("request","Invalid window connection.");try{var checkTarget=Obj(item["target"]);var checkedWindow=Verify(checkTarget);if(GetProp(Handle(checkTarget),Property(item))!=new IntPtr(1))throw new Failure("expired","Window access ended.");results.Add(new {id=id,available=true,window=checkedWindow});}catch{results.Add(new {id=id,available=false});}}
