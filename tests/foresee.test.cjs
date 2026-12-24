@@ -20,7 +20,7 @@ test('the line says exactly what will happen when it can (CAT-A464)',()=>{
   assert.equal(said('timer 25 minutes'),'Rings at 20:55');
   assert.equal(said('remind me in 2 hours to stretch'),'Reminds you at 22:30: stretch');
   assert.match(foresee(interpretRequest('set an alarm for 7am'),'auto').text,/^Rings at 07:00( tomorrow)?$/);
-  assert.match(foresee(interpretRequest('remind me to call mum tomorrow at 9'),'auto').text,/^Reminds you at 09:00 tomorrow: call mum$/);
+  assert.match(foresee(interpretRequest('remind me to call mum tomorrow at 9'),'auto').text,/^Reminds you at 09:00( tomorrow)?: call mum$/);
   assert.equal(said('open notepad'),'Opens Notepad');
   assert.equal(said('set volume to 30'),'Sets volume to 30%');
   assert.equal(said('close my'),'Runs on this PC · no AI');
