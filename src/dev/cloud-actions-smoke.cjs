@@ -73,7 +73,7 @@ async function run({assert,report,db,command,last,front,swapFree,lookError,clear
     // Shown once by hand (CAT-A518): the person clicks, Talby keeps the control's name and repeats it with no AI.
     await say('Click Start over');await inFront();
     let taught=null;const watching=say('Watch me, call it wrap it up').then(r=>{taught=r;});
-    await wait(2500);await tap('Wrap lines').catch(()=>{});await watching;
+    await wait(2500);await tap('Wrap lines (Ctrl+L)');await watching;
     await say('Click Start over');await inFront();const replayed=await say('wrap it up');
     assert('Shown once, it is learned and run by its name, with no AI request (CAT-A518) · '+String(taught).replace(/\s+/g,' ').slice(0,120)+' · '+replayed.replace(/\s+/g,' ').slice(0,120),/^Learned “wrap it up”/.test(taught)&&/^Done\./.test(replayed)&&sent.length===1&&/Wrap lines \(Ctrl\+L\)$/.test(did()));
     wanted={name:'Send',expect:'Message has left'};await inFront();
