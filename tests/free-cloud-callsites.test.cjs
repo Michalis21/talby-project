@@ -16,8 +16,10 @@ test('the main answer path passes every provenance flag to the eligibility check
   const text=src.join('\n');
   assert.match(text,/originsOf\(intent\)/);
 });
-test('cloud actions: one call site, behind consent, private mode, Local only and the personal-details check (CAT-A501)',()=>{
-  const text=src.join('\n');assert.equal((text.match(/freeCloud\.act\(/g)||[]).length,1);
+test('cloud actions: two call sites, the step and the plan made in a pause, each behind consent, private mode, Local only and the personal-details check (CAT-A501)',()=>{
+  const text=src.join('\n');assert.equal((text.match(/freeCloud\.act\(/g)||[]).length,2);
+  const early=text.slice(text.indexOf('async function planInPause('),text.lastIndexOf('freeCloud.act('));
+  for(const gate of [/privateActive\(\)/,/'local','manual'/,/cloudActions!==true/,/personalReason\(goal\)/,/refusal\(window\)/])assert.match(early,gate);
   const body=text.slice(text.indexOf('async function cloudAction('),text.indexOf('freeCloud.act('));
   for(const gate of [/privateActive\(\)/,/'local','manual'/,/cloudActions===false/,/cloudActions!==true/,/personalReason\(goal\)/])assert.match(body,gate);
   assert.match(text,/selectedFile&&!require\('\.\/core\/free-eligibility\.cjs'\)\.originsOf\(intent\)\.length\)\{/);

@@ -1313,6 +1313,7 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
         // The person's own free AI first; when only showing, the model on this PC can stand in, since nothing gets pressed.
         const sources=[usable&&{id:'own',tier:0,usable:()=>true,act:(m,s,g)=>freeCloud.act(m,s,g)},showing&&localAI?.installed()&&{id:'pc',tier:1,usable:()=>true,act:(m,s,g)=>localAI.act(m,s,g)}].filter(Boolean);
         if(!sources.length)throw Object.assign(new Error('The steps I remembered didn’t work here, and free AI isn’t available right now.'),{code:'unavailable'});
+        const early=onDevice?null:await planAhead?.take(messages,signal);if(early)return early;
         return (await aiRouter.act(sources,messages,schema,signal)).reply;}});
   }finally{if(showing)hideNumbers();if(pausableWorkflow?.id===taskId){pausableWorkflow=null;syncHandsOff();}}
   if(result.state==='waiting'){cloudPause={kind:'paused',request:text,goal,run:result.run,at:Date.now(),scope,chat:db.active};}
@@ -3139,7 +3140,24 @@ const askAhead=new (require('./core/ask-ahead.cjs').AskAhead)({fetch:(url,option
   ready:()=>{if(voicePhase!=='capturing'||dictation.active||!voiceLive?.chip)return;const chip=earlyAnswer(asRequest(voiceLive.text));if(chip){voiceLive={...voiceLive,chip};broadcast();}},
   run:(action,{fetch,signal})=>action.type==='weather'?(action.place||db.weatherPlace?runWeather(action,{fetch,signal,home:db.weatherPlace,saveHome:()=>{}}):null):action.type==='news'?runNews(action,{fetch,signal}):runDefine(action,{fetch,signal})});
 const earlyAnswer=text=>{if(!askAhead.early)return null;try{return askAhead.chip(interpretRequest(text,{messages:[]}));}catch{return null;}};
-const askInPause=text=>{if(!text||text.startsWith('…')||dictation.active||meeting.active)return;try{askAhead.ask(interpretRequest(asRequest(text),{messages:[]}));}catch{}};
+const askInPause=text=>{if(!text||text.startsWith('…')||dictation.active||meeting.active)return;try{const said=asRequest(text),intent=interpretRequest(said,{messages:[]});askAhead.ask(intent);planInPause(said,intent).catch(()=>{});}catch{}};
+// A screen task is planned in the pause too (CAT-A517): only after the person allowed cloud actions, only planned (nothing is
+// pressed), never for a learned task, and not when the day's free requests are running low.
+// Made on first use, so starting Talby does no work for it.
+let planAhead=null,planLooking=false;
+async function planInPause(text,intent){
+  planAhead||=new (require('./core/plan-ahead.cjs').PlanAhead)();
+  if(planLooking||planAhead.pending||!planAhead.ready()||db.settings.cloudActions!==true||privateActive()||commandPending||cloudPause||['local','manual'].includes(normalizeMode(db.settings.routeMode))||freeCloud?.usable()!==true||!(freeCloud.snapshot().remaining>10))return;
+  const ca=require('./core/cloud-actions.cjs'),{personalReason}=require('./core/free-eligibility.cjs'),goal=ca.cloudGoal(text,intent,{writing:writingRequest(text)});
+  if(!goal||ca.isGame(goal)||ca.parseShow(text)||['secret','account-number','number-sequence','email-address','file-path'].includes(personalReason(goal)))return;
+  planLooking=true;
+  try{
+    const {window,items}=await desktopBridge.listFront({talbyPid:process.pid,popups:true,signal:AbortSignal.timeout(5000)});
+    if(!window||ca.refusal(window)||require('./core/learned-moves.cjs').recall(db.settings.learnedMoves,goal,window.app))return;
+    const messages=ca.buildMessages(goal,{window,items:items.filter(i=>i.name.trim()).slice(0,ca.LIMITS.controls)},[]);
+    planAhead.start(messages,signal=>freeCloud.act(messages,ca.SCHEMA,signal));
+  }finally{planLooking=false;}
+}
 function audioEvent(event){
   const spoken=event.text;
   if(typeof event.text==='string'&&['partial','transcript','review'].includes(event.type)){const hints=dictionaryHints(),heard=event.text;event={...event,text:ownName(heard,hints),...(Number.isSafeInteger(event.stable)?{stable:ownName(heard.slice(0,event.stable),hints).length}:{})};}
@@ -4209,7 +4227,7 @@ app.whenReady().then(async()=>{
             {const file=selectedFile,mode=db.settings.routeMode;selectedFile=null;db.settings.routeMode='auto';
               try{await require('./dev/cloud-actions-smoke.cjs').run({assert,report,db,command,last:()=>currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'',front:()=>desktopBridge.foregroundWindow({}),
                 swapFree:fake=>{const real=freeCloud;freeCloud=Object.assign(Object.create(real),{usable:()=>true,snapshot:()=>({...real.snapshot(),state:'ready',connected:true,usable:true,remaining:48,limit:50})},fake);return ()=>{freeCloud=real;};},
-                listen:()=>{const said=[],was=db.settings.readAloud,real=speechEngine.speak;db.settings.readAloud=true;speechEngine.speak=async x=>{said.push(x.text);};return {said,stop:()=>{speechEngine.speak=real;db.settings.readAloud=was;}};},swapLocal:fake=>{const real=localAI;localAI=Object.assign(Object.create(real),{installed:()=>true},fake);return ()=>{localAI=real;};},lookError:()=>cloudLookError,pointing:()=>!!numberOverlay,press:async name=>{const {window,items}=await desktopBridge.listFront({talbyPid:process.pid});await desktopBridge.clickRef(items.find(i=>i.name===name).ref,window.handle);},clearSettings:()=>{delete db.settings.cloudActions;db.settings.cloudWords=false;db.settings.learnedMoves=[];save();}});}
+                listen:()=>{const said=[],was=db.settings.readAloud,real=speechEngine.speak;db.settings.readAloud=true;speechEngine.speak=async x=>{said.push(x.text);};return {said,stop:()=>{speechEngine.speak=real;db.settings.readAloud=was;}};},pause:text=>askInPause(text),planned:()=>Boolean(planAhead?.pending),swapLocal:fake=>{const real=localAI;localAI=Object.assign(Object.create(real),{installed:()=>true},fake);return ()=>{localAI=real;};},lookError:()=>cloudLookError,pointing:()=>!!numberOverlay,press:async name=>{const {window,items}=await desktopBridge.listFront({talbyPid:process.pid});await desktopBridge.clickRef(items.find(i=>i.name===name).ref,window.handle);},clearSettings:()=>{delete db.settings.cloudActions;db.settings.cloudWords=false;db.settings.learnedMoves=[];save();}});}
               catch(error){assert('Cloud actions in a real window (CAT-A501) · '+error.message,false);}
               finally{selectedFile=file;db.settings.routeMode=mode;}
               // A closed window leaves nothing in front, and Windows then only brings a fresh app forward.

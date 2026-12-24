@@ -39,7 +39,7 @@ class Drawn:Form{
   Shown+=(s,e)=>{keybd_event(0x12,0,0,UIntPtr.Zero);SetForegroundWindow(Handle);keybd_event(0x12,0,2,UIntPtr.Zero);Activate();};}
  protected override void OnPaint(PaintEventArgs e){e.Graphics.DrawString("Blue brush",big,Brushes.Black,30,45);e.Graphics.DrawString("Red brush",big,Brushes.Black,30,115);e.Graphics.DrawString(state,big,Brushes.Black,30,210);}
 }`;
-async function run({assert,report,db,command,last,front,swapFree,lookError,clearSettings,pointing,press,swapLocal,listen}){
+async function run({assert,report,db,command,last,front,swapFree,lookError,clearSettings,pointing,press,swapLocal,listen,pause,planned}){
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'desk-check-')),exe=path.join(dir,'DeskCheck.exe'),log=path.join(dir,'log.txt'),source=path.join(dir,'desk.cs');
   fs.writeFileSync(source,SOURCE+JAR+DRAWN);fs.writeFileSync(log,'');let child=null,restore=()=>{};
   const did=()=>fs.readFileSync(log,'utf8').trim().split('\n').filter(Boolean).join(', ');
@@ -86,6 +86,11 @@ async function run({assert,report,db,command,last,front,swapFree,lookError,clear
     wanted={name:'Stick label',typed:'Plum'};const firstJar=await say('On my screen, label this jar Plum please'),jarSent=sent.length;
     const t4=performance.now(),secondJar=await say('On my screen, label this jar Sour Cherry please'),jarMs=Math.round(performance.now()-t4);
     assert('Learned with one name, done with another, with no AI request (CAT-A505) · '+jarMs+' ms · '+firstJar.replace(/\s+/g,' ').slice(0,60)+' · '+secondJar.replace(/\s+/g,' ').slice(0,120)+' · '+did().slice(-60),/^Done\./.test(firstJar)&&/I’ve learned this one/.test(firstJar)&&!/I’ve learned this one/.test(secondJar)&&/^Done\. I checked: “Sour Cherry”/.test(secondJar)&&/nothing left your PC/.test(secondJar)&&sent.length===jarSent&&/label Plum, label Sour Cherry$/.test(did()));
+    // Planned in the pause: the request is sent once, before the words are final, and the finished sentence uses that plan.
+    wanted={name:'Stick label',typed:'Kiwi'};const beforePause=sent.length;pause('On my screen, put the word Kiwi onto it');
+    for(let i=0;i<40&&sent.length===beforePause;i++)await wait(100);
+    const early=sent.length===beforePause+1&&planned(),kiwi=await say('On my screen, put the word Kiwi onto it');
+    assert('A screen task is planned during the pause, and the finished sentence uses that plan (CAT-A517) · '+early+' · '+kiwi.replace(/\s+/g,' ').slice(0,120),early&&/^Done\. I checked: “Kiwi”/.test(kiwi)&&sent.length===beforePause+1);
     wanted={name:'Quarterly report',open:true,expect:'Opened the report'};const opened=await say('On my screen, open the quarterly report please');
     assert('It waits for loading, then double-clicks to open (CAT-A510) · '+opened.replace(/\s+/g,' ').slice(0,160)+' · '+did().slice(-30),/^Done\. I checked/.test(opened)&&/Double-clicked “Quarterly report”/.test(opened)&&/opened$/.test(did()));
     wanted={name:'Quarterly report',menu:'Archive report',expect:'Report archived'};const filed=await say('On my screen, archive the quarterly report please');

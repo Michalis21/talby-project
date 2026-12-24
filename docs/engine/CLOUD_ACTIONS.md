@@ -34,6 +34,9 @@ A learned control that only changed its dressing (“Settings…”, a shortcut 
 ## Which AI plans (CAT-A516)
 Talby's own router takes whatever can plan steps (the person's free account, the model on this PC when only showing, later a shared pool). The preferred one goes first; one that fails rests, longer each time, and the next is tried. No company is built into it.
 
+## Planned in the pause (CAT-A517)
+When a spoken sentence pauses on words that are already a screen task, the plan is asked for then, and used only if the finished request and the screen are the same. Only after cloud actions were allowed, so the control names may leave the PC a moment before the sentence ends. Nothing is pressed early. Three unused plans in a row stop it for ten minutes. The time it saves with a live model is not measured yet.
+
 ## Seeing what it learned (CAT-A507)
 “What have you learned to do?” lists the tasks Talby can repeat by itself, and “forget the last task you learned” drops the newest. If the PC refuses a press partway, the steps already done are still told.
 
