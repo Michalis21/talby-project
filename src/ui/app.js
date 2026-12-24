@@ -1013,7 +1013,7 @@ async function renderUsage(){
   });
 }
 // On-device engine: the built-in model or an Ollama model already running on this PC.
-// Optional extra: the person's own free OpenRouter account. Talby is complete without it, so it stays folded (CAT-A465).
+// Optional boost for Metis: the person's own free key, held by an outside service that is named. Folded, since Talby is complete without it (CAT-A465, A528).
 function freePanel(){
   const f=state.intelligence?.freeCloud||{state:'disconnected'};
   const time=f.resetsAt?TalbyClock.text(f.resetsAt):'';
@@ -1021,17 +1021,17 @@ function freePanel(){
   let body,actions;
   if(f.state==='connecting'){body='Finish connecting in your browser. Talby is waiting…';actions='<button type="button" class="secondary-button" id="free-cancel">Cancel</button>';}
   else if(f.state==='disconnected'||f.state==='reconnect'){
-    body=(f.state==='reconnect'&&f.message?escapeHTML(f.message)+' ':'')+'Talby works without this. If you already use OpenRouter, you can add your own free account for hard general questions.';
-    actions='<button type="button" class="secondary-button" id="free-connect" data-needs-internet>Add OpenRouter</button>';
+    body=(f.state==='reconnect'&&f.message?escapeHTML(f.message)+' ':'')+'Metis already works on this PC. For harder tasks, one tap gives it your own free key from OpenRouter, an outside service. No card needed.';
+    actions='<button type="button" class="secondary-button" id="free-connect" data-needs-internet>Boost Metis</button>';
   }else{
     const left=Number.isFinite(f.remaining)&&Number.isFinite(f.limit)&&f.limit>0?Math.max(0,Math.min(100,Math.round(100*f.remaining/f.limit))):null;
     body=f.state==='used-up'?`Today’s free allowance is used up${time?', it renews around '+escapeHTML(time):''}. Talby answers on this PC until then.`
       :f.state==='offline'?'No connection to free AI right now. Talby answers on this PC.'
-      :`Connected. ${f.exact?'':'About '}<strong>${f.remaining}</strong> of ${f.limit} free cloud answers left today.${f.model?' Using '+escapeHTML(f.model)+' first.':''}`;
+      :`Metis is boosted through your OpenRouter key. ${f.exact?'':'About '}<strong>${f.remaining}</strong> of ${f.limit} free cloud answers left today.${f.model?' Using '+escapeHTML(f.model)+' first.':''}`;
     body+=left===null?'':`<span class="free-meter" aria-hidden="true"><i data-w="${left}"></i></span>`;
     actions='<button type="button" class="secondary-button" id="free-disconnect">Disconnect</button>';
   }
-  return `<details class="engine-panel free-panel intelligence-more" id="free-panel"${f.state==='disconnected'?'':' open'}><summary id="free-title">Add another AI (optional)</summary><p class="dialog-copy free-status" aria-live="polite">${body}</p><p class="dialog-copy">${privacy}</p>${actions}<p id="free-error" class="inline-error" role="alert"></p></details>`;
+  return `<details class="engine-panel free-panel intelligence-more" id="free-panel"${f.state==='disconnected'?'':' open'}><summary id="free-title">Boost Metis (optional)</summary><p class="dialog-copy free-status" aria-live="polite">${body}</p><p class="dialog-copy">${privacy}</p>${actions}<p id="free-error" class="inline-error" role="alert"></p></details>`;
 }
 function bindFree(){
   const box=$('free-panel');if(!box||typeof window.talby.freeAI!=='function')return;

@@ -21,12 +21,12 @@ function evaluate(p={}){
   // Disk space: the on-device AI needs about 2.5 GB; saving needs a little.
   const free=Number.isFinite(p.freeBytes)?p.freeBytes:null,gb=free===null?null:Math.round(free/GB*10)/10;
   if(free!==null&&free<0.5*GB)items.push(item('space','problem',`Only ${gb} GB free on this drive`,'Windows and Talby may fail to save. Free up space with Storage Sense.','storage-settings'));
-  else if(free!==null&&free<3*GB&&!p.aiInstalled)items.push(item('space','warning',`${gb} GB free: not enough for on-device AI`,'On-device AI needs about 2.5 GB. Free up space, or connect free AI instead, which needs no download.','storage-settings'));
+  else if(free!==null&&free<3*GB&&!p.aiInstalled)items.push(item('space','warning',`${gb} GB free: not enough for on-device AI`,'On-device AI needs about 2.5 GB. Free up space, or boost Metis instead, which needs no download.','storage-settings'));
   else if(free!==null)items.push(item('space','ok',`${gb} GB free on this drive`,'Enough room for Talby.'));
   // AI: at least one way to answer questions.
   const ai=[p.aiInstalled&&'on-device AI',p.ollamaReady&&'Ollama',p.freeCloudConnected&&'free AI',p.signedIn&&'your Talby account'].filter(Boolean);
   if(p.aiState==='error')items.push(item('ai','problem','On-device AI didn\'t finish setting up','Open AI setup and press Start again. Talby resumes the download and checks it before use.','setup-ai'));
-  else if(!ai.length)items.push(item('ai','warning','No AI is set up for questions yet','Timers, files, windows and quick answers work now. For everything else, connect free AI in one click or set up on-device AI.','setup-ai'));
+  else if(!ai.length)items.push(item('ai','warning','No AI is set up for questions yet','Timers, files, windows and quick answers work now. For everything else, boost Metis in one tap or set up on-device AI.','setup-ai'));
   else items.push(item('ai','ok',`Questions are answered by ${ai.join(' and ')}`,ai.length>1?'If one isn\'t available, Talby uses the other.':'Ready.'));
   // Internet: only matters for free AI, research and updates.
   if(p.online===false)items.push(item('internet',ai.length===1&&p.freeCloudConnected?'problem':'info','This PC is offline',p.aiInstalled?'On-device AI and everything on this PC keep working. Free AI, research and updates wait for the connection.':'Free AI, research and updates need the internet. Check your connection.','network-settings'));
