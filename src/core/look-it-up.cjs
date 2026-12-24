@@ -17,7 +17,7 @@ const FACTS = [
   { ask: /^how (?:big|large) is (?:the )?(.+?)[?.!]*$|^what(?:'s| is) the (?:area|size) of (?:the )?(.+?)[?.!]*$/i, cue: /\b(?:area|covers|covering|size|largest|smallest)\b/i, value: /square (?:kilomet|mile)|km2|km²|sq mi|hectares|\bacres\b/i },
   { ask: /^what(?:'s| is) the capital (?:city )?of (?:the )?(.+?)[?.!]*$/i, cue: /\bcapital\b/i },
   { ask: /^what(?:'s| is) the currency of (?:the )?(.+?)[?.!]*$/i, cue: /\bcurrency\b/i },
-  ...['invented invent(?:ed|or|ion)', 'wrote (?:written|wrote|author|novel by|play by|poem by)', 'painted (?:paint(?:ed|er|ing) (?:by)?|by (?:the )?(?:\w+ )?(?:artist|painter))', 'discovered discover(?:ed|y|er)', 'composed compos(?:ed|er)'].map((row) => {
+  ...['invented invent(?:ed|or|ion)', 'wrote (?:written|wrote|author|novel by|play by|poem by)', 'painted (?:paint(?:ed|er|ing) (?:by)?|by (?:the )?(?:\\w+ )?(?:artist|painter))', 'discovered discover(?:ed|y|er)', 'composed compos(?:ed|er)'].map((row) => {
     const [verb, ...rest] = row.split(' ');
     return { ask: new RegExp(`^who ${verb} (?:the )?(.+?)[?.!]*$`, 'i'), cue: new RegExp(`\\b${rest.join(' ')}`, 'i'), value: /\bby\b|invent|discoverer|composer|author/i };
   }),
