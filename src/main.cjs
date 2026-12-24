@@ -1246,6 +1246,8 @@ async function prepareLocal(intent,signal){
     }
     return resource;
 }
+// Which AI plans the steps (CAT-A516). It remembers for the whole session who has been answering.
+const aiRouter=require('./core/ai-router.cjs').createRouter();
 // Cloud actions (CAT-A501): the loop, its checks and its words live in core/cloud-actions.cjs. Here it gets eyes, hands and the free AI.
 // Returns null when this can't or may not run, so the request goes on the usual way.
 async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=null,source='text',mine=null}){
@@ -1307,7 +1309,11 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
       keys:step=>act(step.do==='type'?{type:'keys',text:step.text,repeat:1}:step.do==='key'?{type:'keys',combo:step.combo,repeat:1}:{type:'keys',scroll:step.direction,repeat:3}),
       open:async name=>{const target=interpretRequest('open '+name,{messages:[]});if(!['app','website','start-app','address'].includes(target.type))return false;
         try{await act(target);return true;}catch(error){if(signal.aborted||/blocked in Extensions/.test(error.message))throw error;return false;}},
-      ask:(messages,schema)=>{if(onDevice)return localAI.act(messages,schema,signal);if(!usable)throw Object.assign(new Error('The steps I remembered didn’t work here, and free AI isn’t available right now.'),{code:'unavailable'});return freeCloud.act(messages,schema,signal);}});
+      ask:async(messages,schema)=>{
+        // The person's own free AI first; when only showing, the model on this PC can stand in, since nothing gets pressed.
+        const sources=[usable&&{id:'own',tier:0,usable:()=>true,act:(m,s,g)=>freeCloud.act(m,s,g)},showing&&localAI?.installed()&&{id:'pc',tier:1,usable:()=>true,act:(m,s,g)=>localAI.act(m,s,g)}].filter(Boolean);
+        if(!sources.length)throw Object.assign(new Error('The steps I remembered didn’t work here, and free AI isn’t available right now.'),{code:'unavailable'});
+        return (await aiRouter.act(sources,messages,schema,signal)).reply;}});
   }finally{if(showing)hideNumbers();if(pausableWorkflow?.id===taskId){pausableWorkflow=null;syncHandsOff();}}
   if(result.state==='waiting'){cloudPause={kind:'paused',request:text,goal,run:result.run,at:Date.now(),scope,chat:db.active};}
   if(result.state==='words'){await issueApproval(text,{window:result.window});cloudPause={kind:'words',request:text,goal,run:result.run,at:Date.now()};return {message:require('./core/screen-words.cjs')[ca.isGame(goal)?'GAME_CONSENT':'CONSENT'],evidence:{state:result.steps?'handoff':'unchanged',method:result.steps?'uia-invoke':'uia-read'}};}
