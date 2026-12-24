@@ -65,3 +65,12 @@ Talby remembers what a control sits inside, so "click Night mode" also works whi
 - A place that turns out wrong is forgotten. "Forget what you've learned" clears the map too. Capped at 500 places.
 - Not yet measured with real apps: how often this is needed, and how many menus name themselves. The Windows check proves it on Talby's own test window only.
 
+
+## Shared library, the core (CAT-A520)
+
+Not switched on: there is no server yet and nothing is sent. `src/core/shared-moves.cjs` holds the rules.
+
+- Shared: the request with the new word left blank, the app, command names and keys. Only after the task worked again by itself. Never typed words, content (list items, links, files, painted words), app opening, or anything that reads as personal.
+- A recipe travels locked with one piece of its key. Three different PCs that learned the very same recipe are needed before it can be read.
+- The published list is signed; every recipe is checked again on the PC and run with the same guards as a task learned there.
+- Limits: a server operator could still guess a very common recipe and test the guess, and one person with several PCs counts several times, so the server also needs a rate limit and a review of what it publishes.

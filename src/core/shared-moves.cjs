@@ -1,0 +1,96 @@
+'use strict';
+// The shared library (CAT-A520): a task learned on one PC can help every PC, without anyone's own words reaching Talby first.
+// A recipe is only control names, keys and a request with the new word left blank. It is sent locked, with one piece of its key;
+// three different PCs that learned the very same recipe give three pieces, and only then can it be read (threshold reporting,
+// the idea behind STAR). Published recipes are signed, and are run with the same guards as anything learned on this PC.
+// Limit, said plainly: whoever holds the locked copies could still guess a very common recipe and check the guess.
+const crypto=require('node:crypto');
+const {fold}=require('./screen-memory.cjs');
+const {personalReason}=require('./free-eligibility.cjs');
+const moves=require('./learned-moves.cjs');
+
+const NEED=3,BLANK='namehere';
+// Names of commands only: list items, files, links and painted words are content, and content is never shared.
+const KINDS=new Set(['Button','MenuItem','TabItem','CheckBox','RadioButton','ComboBox','SplitButton']);
+// The first word after these is somebody or something of the person's own.
+const PERSONAL_WORDS=/(?:^| )(?:my|me|our|mine|to|from|for|with|named|called)(?: |$)/;
+const plain=(text,words)=>!personalReason(text)&&!/\d{4,}|[@\\/]|www\.|\.[a-z]{2,4}(?: |$)/i.test(text)&&!words.some(w=>w&&fold(text).includes(fold(w)));
+
+// The recipe for a learned task, or null when anything in it might be the person's own. `own`: words such as the user name.
+function shareable(entry,{own=[]}={}){
+  const [clean]=moves.cleanMoves([entry]);if(!clean)return null;
+  // Shared only once it has worked again by itself.
+  if(!(clean.runs>0)||clean.misses)return null;
+  const app=clean.key.slice(clean.key.lastIndexOf('|')+1);let goal=clean.key.slice(0,clean.key.lastIndexOf('|')),expect=fold(clean.expect),value='';
+  const typed=clean.moves.filter(m=>m.do==='type');
+  if(typed.length){if(!clean.slot||typed.length!==1)return null;value=fold(typed[0].text);goal=`${clean.slot.before} ${BLANK} ${clean.slot.after}`.trim().replace(/\s+/g,' ');if(expect===value)expect=BLANK;}
+  const rest=goal.replace(BLANK,' ');
+  if(!app||!goal||!expect||PERSONAL_WORDS.test(rest)||![rest,expect,app].every(t=>plain(t,own)))return null;
+  const steps=[];
+  for(const m of clean.moves){
+    if(m.name!==undefined&&m.kind!==undefined){if(!KINDS.has(m.kind)||!plain(m.name,own))return null;steps.push({do:m.do,name:m.name,kind:m.kind});}
+    else if(m.do==='type')steps.push({do:'type',text:BLANK});
+    else if(m.do==='key')steps.push({do:'key',combo:m.combo});
+    else if(m.do==='scroll')steps.push({do:'scroll',direction:m.direction});
+    else if(m.do==='wait')steps.push({do:'wait'});
+    // Opening an app or site by name is left out: the name is often the person's own.
+    else return null;
+  }
+  return {v:1,app,goal,expect,moves:steps};
+}
+// Read back through the same rules, so a forged or damaged recipe is dropped.
+function accept(recipe){
+  if(!recipe||recipe.v!==1||typeof recipe.goal!=='string'||typeof recipe.app!=='string'||!Array.isArray(recipe.moves))return null;
+  const slotted=recipe.moves.some(m=>m?.do==='type');
+  const [before,after]=slotted?recipe.goal.split(BLANK).map(s=>s.trim()):[];
+  const entry={key:moves.keyOf(recipe.goal,recipe.app),expect:recipe.expect,moves:recipe.moves,runs:1,...(slotted?{slot:{before,after:after||'',app:fold(recipe.app)}}:{})};
+  const again=shareable(entry);
+  return again&&JSON.stringify(again)===JSON.stringify(recipe)?{recipe:again,entry}:null;
+}
+
+const P=2n**255n-19n;
+const hash=(...parts)=>crypto.createHash('sha256').update(parts.join('\u0000')).digest();
+const big=buffer=>BigInt('0x'+buffer.toString('hex'))%P;
+const keyFrom=secret=>hash('talby-recipe-key',secret.toString(16));
+const tagOf=text=>hash('talby-recipe-tag',text).toString('hex');
+// What one PC sends. `device` is a random secret that never leaves it; the same PC sending twice gives the same piece.
+function seal(recipe,device){
+  if(!accept(recipe)||typeof device!=='string'||device.length<16)return null;
+  const text=JSON.stringify(recipe),secret=big(hash('talby-recipe-secret',text)),a=big(hash('talby-recipe-a',text)),b=big(hash('talby-recipe-b',text));
+  const x=big(hash('talby-recipe-piece',device,text))||1n,y=(secret+a*x+b*x*x)%P;
+  const iv=crypto.randomBytes(12),cipher=crypto.createCipheriv('aes-256-gcm',keyFrom(secret),iv),data=Buffer.concat([cipher.update(text,'utf8'),cipher.final()]);
+  return {tag:tagOf(text),x:x.toString(16),y:y.toString(16),iv:iv.toString('base64'),data:Buffer.concat([data,cipher.getAuthTag()]).toString('base64')};
+}
+const power=(base,exp)=>{let out=1n;for(let b=base%P,e=exp;e>0n;e>>=1n){if(e&1n)out=out*b%P;b=b*b%P;}return out;};
+function join(points){
+  let sum=0n;
+  for(const [i,a] of points.entries()){let top=1n,bottom=1n;
+    for(const [j,b] of points.entries())if(i!==j){top=top*(P-b.x)%P;bottom=bottom*((a.x-b.x+P)%P)%P;}
+    sum=(sum+a.y*top%P*power(bottom,P-2n))%P;}
+  return sum;
+}
+// The server's side: the recipe, once pieces from three different PCs agree; otherwise null and nothing is readable.
+function open(sent){
+  const seen=new Map();
+  for(const s of Array.isArray(sent)?sent:[]){try{if(s.tag===sent[0].tag)seen.set(s.x,{x:BigInt('0x'+s.x),y:BigInt('0x'+s.y),iv:Buffer.from(s.iv,'base64'),data:Buffer.from(s.data,'base64'),tag:s.tag});}catch{}}
+  // A few spare pieces, so one forged piece can't block the rest.
+  const all=[...seen.values()].slice(0,8);
+  for(let i=0;i<all.length;i++)for(let j=i+1;j<all.length;j++)for(let k=j+1;k<all.length;k++){
+    const points=[all[i],all[j],all[k]],key=keyFrom(join(points));
+    for(const one of points){
+      try{const d=crypto.createDecipheriv('aes-256-gcm',key,one.iv);d.setAuthTag(one.data.subarray(-16));
+        const text=Buffer.concat([d.update(one.data.subarray(0,-16)),d.final()]).toString('utf8');
+        if(tagOf(text)!==one.tag)continue;const found=accept(JSON.parse(text));if(found)return found.recipe;}catch{}
+    }
+  }
+  return null;
+}
+
+// The published list is used only when its signature is Talby's.
+function library(text,signature,publicKey){
+  try{if(!crypto.verify(null,Buffer.from(text,'utf8'),publicKey,Buffer.from(signature,'base64')))return [];
+    return JSON.parse(text).recipes.map(r=>accept(r)?.entry).filter(Boolean);}catch{return [];}
+}
+// The same lookup as for tasks learned here, new words and all.
+const recall=(entries,goal,app)=>{for(let i=0;i<entries.length;i+=moves.MAX){const found=moves.recall(entries.slice(i,i+moves.MAX),goal,app);if(found)return found;}return null;};
+module.exports={NEED,BLANK,shareable,accept,seal,open,library,recall};
