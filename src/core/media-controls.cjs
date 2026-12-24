@@ -38,6 +38,7 @@ function parseMediaCommand(clean){
   const MUSIC='(?: (?:the |my |this )?(?:music|song|track|audio|playback))?';
   if(rx(`^(?:pause|hold)${MUSIC}(?: please)?$|^(?:pause|stop) (?:playing|the playback)$|^stop (?:the |my |this )?(?:music|song|track|audio)(?: please)?$`).test(s)||/^παυσε(?: (?:τη |την |το )?(?:μουσικη|τραγουδι|αναπαραγωγη))?$|^(?:σταματα|σταματησε) (?:τη |την |το )?(?:μουσικη|τραγουδι|αναπαραγωγη)$|^παυση$/.test(s))return {type:'media',key:'pause'};
   if(rx(`^(?:resume|unpause|continue|keep playing)${MUSIC}(?: please)?$|^(?:continue|resume) playing$`).test(s)||/^(?:συνεχισε)(?: (?:τη |την |το )?(?:μουσικη|τραγουδι|αναπαραγωγη))?$/.test(s))return {type:'media',key:'play'};
+  if(/^(?:shut|switch|turn|kill|cut) (?:the |my |this )?(?:music|song)(?: off)?(?: please)?$|^(?:shut|switch|turn) off (?:the |my |this )?(?:music|song)(?: please)?$/.test(s)&&/\boff\b|^(?:kill|cut)/.test(s))return {type:'media',key:'stop'};
   if(/^(?:play\/pause|play pause|toggle (?:the )?(?:music|playback))$/.test(s))return {type:'media',key:'play-pause'};
   if(/^(?:next|skip)(?: (?:the |this )?(?:song|track))?(?: please)?$|^skip (?:ahead )?to (?:the )?next(?: (?:song|track))?$|^(?:go to|jump to) (?:the )?next (?:song|track)$|^(?:play )?(?:the )?next (?:song|track)$|^(?:επομενο|αλλο)(?: τραγουδι)?$/.test(s))return {type:'media',key:'next'};
   // Most players restart the current track on the first press of Previous.

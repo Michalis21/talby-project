@@ -416,6 +416,8 @@ function parseIntentOnce(raw) {
   const personal=parseTaskCommand(clean)||parseRecurring(clean)||parseRecurringManage(clean)||parseSnippetCommand(clean)||parseRepeat(clean);if(personal)return personal.type==='clarify'?personal:validateProductivityStep(personal);
   const weather=parseWeatherCommand(clean);if(weather)return validateWeatherStep(weather);
   const media=parseMediaCommand(clean);if(media)return validateMediaStep(media);
+  // Said as a complaint, meant as a command: each is one press that the opposite press takes back.
+  if(/^(?:it'?s|it is|that'?s|that is|this is) (?:way |much |a bit |far )?too (?:loud|bright)$|^too (?:loud|bright)$/.test(s))return {type:'system',control:s.endsWith('loud')?'volume-down':'brightness-down'};
   const notes=parseNotesCommand(s);if(notes)return validateNotesStep(notes);
   // "Add milk to my notes", "put the venue number in my notes": the words before are the note. "This" and the selection or clipboard are not words to keep.
   const noted=clean.match(/^(?:add|put|save|write|jot(?: down)?)\s+(?:to (?:my |the )?notes?[:,]?\s+(.+?)|(.+?)\s+(?:to|in|into|on|onto)\s+(?:my |the )?notes?)[.!]?$/i);
