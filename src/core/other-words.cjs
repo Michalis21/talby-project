@@ -66,6 +66,8 @@ const RULES=[
   [/^(?:brightness|screen brightness) (?:max|maximum|full|all the way up)$/i,'set the brightness to 100%'],[/^(?:brightness|screen brightness) (?:min|minimum|all the way down)$/i,'set the brightness to 0%'],
   [/^(?:the |this )?(?:text|writing|font|page|print)(?:'s| is) (?:way |far |a bit |a little |just )?too (?:small|tiny)(?: (?:to read|for me))?$|^i (?:can'?t|cannot) read (?:this|that|it)(?:,? it'?s too small)?$|^(?:this|it)(?:'s| is) too (?:small|tiny) to read$/i,'zoom in twice'],
   [/^(?:the |this )?(?:text|writing|font|page|print)(?:'s| is) (?:way |far |a bit |a little |just )?too (?:big|large|huge)$/i,'zoom out twice'],
+  // "Full volume", said as a wish.
+  [/^(?:(?:make|turn|put) (?:it|the (?:volume|sound)) (?:to |at )?)?full (?:volume|blast)$|^(?:turn|put) (?:it|the (?:volume|sound)) all the way up$|^volume all the way up$|^max (?:out )?(?:the )?volume$/i,'set the volume to 100%'],
   // Timers and reminders without the word.
   [/^(?:let me know|tell me|alert me|buzz me|shout) when ((?:\d+|[a-z]+(?:[ -][a-z]+)?) (?:seconds?|minutes?|hours?)) (?:are|is|have|has) (?:up|over|gone|passed|gone by)$/i,'set a timer for $1'],
   [/^(?:set|start) (?:a|an|my|the) [a-z]+ timer (?:for|of|to) (.+)$/i,'set a timer for $1'],

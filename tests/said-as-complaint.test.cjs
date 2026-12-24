@@ -13,3 +13,10 @@ test('too quiet, send to the printer and show battery act on this PC (CAT-A644)'
   assert.deepEqual(parseIntent('show battery'),{type:'system',control:'battery'});
   assert.equal(parseIntent('is it too quiet in here').type,'ai');
 });
+
+test('spoken lead-ins and "full volume" are understood',()=>{
+  const {interpretRequest}=require('../src/core/request-routing.cjs');
+  for(const said of ['Yeah stop the music','Make it full volume','Volume all the way up','Max out the volume']){
+    const got=interpretRequest(said);assert.ok(!['ai','clarify'].includes((got.intent||got).type),said);
+  }
+});
