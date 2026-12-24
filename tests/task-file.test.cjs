@@ -45,3 +45,9 @@ test('a name box left empty is filled from the request',async()=>{
     keys:async step=>{did.push(step.text||step.combo);},open:async()=>true});
   assert.deepEqual(did,['More','Name','ctrl+a','Summer','Save']);assert.equal(out.state,'done');
 });
+test('two tasks that keep following each other are offered as one, the third time only',()=>{
+  let pairs=[],offers=[];
+  for(let i=0;i<4;i++){const out=moves.followed(pairs,{alias:'tidy lines',at:1000},'send report',2000);pairs=out.pairs;offers.push(Boolean(out.offer));}
+  assert.deepEqual(offers,[false,false,true,false]);
+  assert.equal(moves.followed([],{alias:'a b',at:0},'c d',400000).pairs.length,0,'too long apart');
+});

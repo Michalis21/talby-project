@@ -128,6 +128,14 @@ function chain(list,text){
   const all=parts.map(part=>{const task=named(list,part);return task&&{...task,said:part};});
   return all.every(Boolean)?all:null;
 }
+// Two tasks that keep following each other (CAT-A532): the third time, say they can be one sentence. Offered once,
+// never run by itself.
+function followed(pairs,before,after,now=Date.now()){
+  const list=(Array.isArray(pairs)?pairs:[]).filter(p=>p&&typeof p.a==='string'&&typeof p.b==='string'&&p.n>0).slice(-30);
+  if(!before?.alias||!after||before.alias===after||!(now-before.at>=0&&now-before.at<=300000))return {pairs:list,offer:null};
+  const same=list.find(p=>p.a===before.alias&&p.b===after),n=(same?.n||0)+1;
+  return {pairs:[...list.filter(p=>p!==same),{a:before.alias,b:after,n}].slice(-30),offer:n===3?[before.alias,after]:null};
+}
 // One step put right by hand (CAT-A526): only that step changes, and the task gets a fresh start.
 function mend(list,key,index,move){
   const all=cleanMoves(list),entry=all.find(e=>e.key===key),good=cleanMove(move);
@@ -137,4 +145,4 @@ function mend(list,key,index,move){
 }
 const newest=list=>cleanMoves(list).sort((a,b)=>b.at-a.at)[0]||null;
 const forgetLast=list=>{const all=cleanMoves(list),gone=all.reduce((a,e)=>!a||e.at>=a.at?e:a,null);return all.filter(e=>e!==gone);};
-module.exports={chain,mend,teach,miss,MISSES,rows,name,named,tell,newest,forgetLast,recall,learn,forget,cleanMoves,keyOf,MAX,MAX_STEPS};
+module.exports={followed,chain,mend,teach,miss,MISSES,rows,name,named,tell,newest,forgetLast,recall,learn,forget,cleanMoves,keyOf,MAX,MAX_STEPS};
