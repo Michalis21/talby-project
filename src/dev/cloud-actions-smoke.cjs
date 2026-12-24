@@ -51,7 +51,11 @@ async function run({assert,report,db,command,last,front,swapFree,lookError,clear
     child=spawn(exe,[log],{stdio:'ignore'});let at=null;for(let i=0;i<40&&at?.title!=='Desk check';i++){await wait(150);at=await front().catch(()=>null);}
     // The pretend planner finds a control by its name in the list it was sent, as a real one must.
     const sent=[];let wanted=null;
-    restore=swapFree({act:async messages=>{const text=messages[1].content;sent.push(text);const n=Number(new RegExp('(\\d+)\\. \\w+: '+wanted.name).exec(text)?.[1]);
+    restore=swapFree({act:async messages=>{const text=messages[1].content;
+      // The picture request: kept as its type and size, answered with the second painted line.
+      if(Array.isArray(text)){sent.push('picture '+text[1].image_url.url.length);return JSON.stringify({found:true,x:150,y:550,label:'Red brush'});}
+      sent.push(text);
+      if(wanted.picture)return JSON.stringify({steps:[],finished:false,expect:'',say:'It is only drawn.'});const n=Number(new RegExp('(\\d+)\\. \\w+: '+wanted.name).exec(text)?.[1]);
       if(wanted.menu){const at=Number(new RegExp('(\\d+)\\. \\w+: '+wanted.menu).exec(text)?.[1]);return JSON.stringify(Number.isInteger(at)?{steps:[{do:'click',n:at}],finished:true,expect:wanted.expect,say:''}:{steps:[{do:'right',n}],finished:false,expect:'',say:''});}
       if(wanted.open)return JSON.stringify({steps:[{do:'wait'},{do:'double',n}],finished:true,expect:wanted.expect,say:''});
       if(wanted.typed)return JSON.stringify({steps:[{do:'type',text:wanted.typed},{do:'click',n}],finished:true,expect:wanted.typed,say:''});
@@ -92,6 +96,10 @@ async function run({assert,report,db,command,last,front,swapFree,lookError,clear
     const words=await say('On my screen, pick the brush for the sky'),still=sent.length===n;
     const t2=performance.now(),drawn=await say('Go ahead'),drawnMs=Math.round(performance.now()-t2);
     assert('An app that names no buttons is read on this PC, after its own yes, and the painted words are clicked (CAT-A503) · '+drawnMs+' ms · '+words.slice(0,50)+' · '+drawn.replace(/\s+/g,' ').slice(0,140)+' · sent: '+(sent[n]||'').split('Controls:')[1]?.replace(/\s+/g,' ').slice(0,120),/doesn’t name its buttons/.test(words)&&still&&/^Done\. I checked: “Colour is blue”/.test(drawn)&&/drawn Blue$/.test(did()));
+    // Only drawn, with no words to go by: one picture, its own yes, a marked spot, and a press only after another yes (CAT-A521).
+    wanted={picture:true};const offered=await say('On my screen, choose the little star'),before3=sent.length,untouched3=did();
+    const marked=await say('Go ahead'),stillUntouched=did()===untouched3,pointed3=pointing(),sentPicture=sent.slice(before3);const pressed3=await say('Go ahead');
+    assert('For something only drawn, a picture with the words painted out goes after its own yes, and the spot is pressed after another (CAT-A521) · '+offered.slice(0,40)+' · '+marked.slice(0,60)+' · '+pressed3.slice(0,40)+' · '+did().slice(-30),/one picture/.test(offered)&&/marked where/.test(marked)&&stillUntouched&&pointed3&&sentPicture.length===1&&/^picture /.test(sentPicture[0])&&/^Pressed the marked spot/.test(pressed3)&&/drawn Red$/.test(did()));
     wanted={keys:['left','up','left'],expect:'Score is 3'};const t3=performance.now(),played=await say('Play this game for me'),gameMs=Math.round(performance.now()-t3);
     assert('A game is played from what is painted: three moves land and the new score is read back (CAT-A504) · '+gameMs+' ms · '+played.replace(/\s+/g,' ').slice(0,120),/^Done\. I checked: “Score is 3”/.test(played)&&/(?:, move){3}$/.test(did())&&db.settings.learnedMoves.length===2);
     child.kill();await wait(300);child=spawn(exe,[log,'jar'],{stdio:'ignore'});for(let i=0;i<40&&at?.title!=='Jar check';i++){await wait(150);at=await front().catch(()=>null);}await wait(400);
