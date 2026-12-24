@@ -229,7 +229,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     const all=run.queue.length,out=await drain();if(out)return out;
     if(run.done.length===all&&await proven())return end('done','',{learned:true,expect:run.expect,repaired:Boolean(run.repaired)});
     // The remembered steps no longer do it. The AI may repair them from here; if it can't, this counts against them.
-    run.broke=true;run.expect='';
+    run.broke=true;run.brokeAt=run.moves.length;run.expect='';
   }
   if(resume){const out=await drain();if(out)return out;if(run.finished&&await proven())return end('done','',{expect:run.expect});}
   while(run.requests-from.requests<most.requests){
@@ -300,6 +300,7 @@ function parseCloudActions(text){
   const sent=/^(?:send|share) (?:that|this|the last) task (?:to|with) (?:a|my) friend$/.test(s)?[null,null]:/^(?:send|share) (?:my |the )?(.{2,40}?) task (?:to|with) (?:a|my) friend$/.exec(s);if(sent)return {op:'send',name:sent[1]};
   if(/^(?:add|open|import) (?:my friend(?:['’ ]? ?s)?|the shared|the sent) task$/.test(s))return {op:'receive'};
   if(/^keep that task$/.test(s))return {op:'keep'};
+  if(/^(?:fix|correct) that step$/.test(s))return {op:'mend'};
   if(/^(?:turn off|stop|disable|switch off) (?:the )?cloud actions$/.test(s))return {op:'off'};
   if(/^(?:turn on|allow|enable|start|switch on) (?:the )?cloud actions$/.test(s))return {op:'on'};
   if(/^(?:forget|clear|delete|erase) (?:the |my |your )?(?:learned moves|learned steps|cloud actions)$/.test(s))return {op:'forget'};

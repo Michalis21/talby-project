@@ -95,3 +95,8 @@ Server: a free Supabase project holding only locked pieces, with two functions (
 ## Shared app maps (CAT-A524)
 
 Places found on one PC ("Status Bar is inside View") go through the same library, locked until three places found the same one, so every PC learns its way around apps it has never opened. Commands only, under the same privacy rules; a place learned on this PC wins over a shared one. Only after the person has been told about the library.
+
+## Chaining and fixing a step (CAT-A525, A526)
+
+- "Tidy lines, then clean slate": up to four task names in one sentence, run in order, stopping at the first the screen doesn't confirm.
+- When a learned task stops at a button, "fix that step" watches one click and changes only that step. Not yet proven in the real-app check.

@@ -121,6 +121,20 @@ function named(list,text){
   const e=cleanMoves(list).find(x=>x.alias&&[said,bare].includes(fold(x.alias).replace(/^my /,'')));
   return e?{alias:e.alias,goal:e.key.slice(0,e.key.lastIndexOf('|')),app:e.key.slice(e.key.lastIndexOf('|')+1)}:null;
 }
+// Several learned tasks in one sentence (CAT-A525): “tidy lines, then send report”. Every part must be a task's own name.
+function chain(list,text){
+  if(typeof text!=='string'||text.length>200)return null;
+  const parts=text.replace(/[.!]+$/,'').split(/\s*,?\s+(?:and )?then\s+/i);if(parts.length<2||parts.length>4)return null;
+  const all=parts.map(part=>{const task=named(list,part);return task&&{...task,said:part};});
+  return all.every(Boolean)?all:null;
+}
+// One step put right by hand (CAT-A526): only that step changes, and the task gets a fresh start.
+function mend(list,key,index,move){
+  const all=cleanMoves(list),entry=all.find(e=>e.key===key),good=cleanMove(move);
+  if(!entry||!good||!good.name||!(index>=0&&index<entry.moves.length)||!entry.moves[index].name)return null;
+  const {misses,...rest}=entry;
+  return all.map(e=>e===entry?{...rest,moves:entry.moves.map((m,i)=>i===index?good:m)}:e);
+}
 const newest=list=>cleanMoves(list).sort((a,b)=>b.at-a.at)[0]||null;
 const forgetLast=list=>{const all=cleanMoves(list),gone=all.reduce((a,e)=>!a||e.at>=a.at?e:a,null);return all.filter(e=>e!==gone);};
-module.exports={teach,miss,MISSES,rows,name,named,tell,newest,forgetLast,recall,learn,forget,cleanMoves,keyOf,MAX,MAX_STEPS};
+module.exports={chain,mend,teach,miss,MISSES,rows,name,named,tell,newest,forgetLast,recall,learn,forget,cleanMoves,keyOf,MAX,MAX_STEPS};
