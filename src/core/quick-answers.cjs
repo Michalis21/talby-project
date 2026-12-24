@@ -190,6 +190,16 @@ function dates(s,greek,now){
     return answer(`${word[0].toUpperCase()+word.slice(1)} ${by>0?'is':'was'} ${dateText(d,false)}.`);
   }
   if(/^(?:what|which) month (?:is it|are we in)(?: now)?$/.test(s))return answer('It’s '+now.toLocaleDateString('en-GB',{month:'long',year:'numeric'})+'.');
+  // "what date is in 3 weeks" reads the same as "3 weeks from today".
+  s=s.replace(/^what(?: is|'s)? ?(?:the )?(?:date|day) (?:is |will it be |it will be )?in (\d{1,4}) (days?|weeks?|months?|years?)(?: time)?$/,'$1 $2 from today');
+  if((m=s.match(/^how many days (?:are )?(?:there )?(?:between|from) (.+?) (?:and|to|until|till) (.+)$/))){
+    const read=t=>/^(?:today|now)$/.test(t)?startOfDay(now):parseDate(t,now),from=read(m[1]),to=read(m[2]);
+    if(!from||!to)return null;
+    // "20 December to 3 January" crosses the new year.
+    if(to<from&&!/\d{4}/.test(m[2])&&!/^(?:today|now)$/.test(m[2]))to.setFullYear(to.getFullYear()+1);
+    const n=Math.abs(Math.round((to-from)/86400000)),[first,last]=from<=to?[from,to]:[to,from];
+    return answer(`${n} day${n===1?'':'s'} from ${dateText(first,false)} to ${dateText(last,false)}.`);
+  }
   if((m=s.match(/^(?:what (?:date|day) (?:is|will it be|was it|was) )?(\d{1,4}) (days?|weeks?|months?|years?|ημερες|μερες|μερα|εβδομαδες|εβδομαδα|μηνες|μηνα|χρονια) (from (?:today|now)|after today|ago|before today|απο σημερα|απο τωρα|πριν)$/))||
      (m=s.match(/^(?:τι ημερομηνια (?:θα )?ειναι|ποια ημερομηνια ειναι) (?:σε |σε )?(\d{1,4}) (ημερες|μερες|εβδομαδες|μηνες|χρονια)(?: απο σημερα)?()$/))){
     const n=+m[1],u=m[2],past=/ago|before|πριν/.test(m[3]||'');if(n>36500)return null;
@@ -275,6 +285,8 @@ function everyday(s){
     const words=m[1].trim().split(/\s+/);if(words.length>4)return null;
     return answer(words.map(w=>w.replace(/'/g,'').toUpperCase().split('').join('-')).join('  ·  ')+` (${(String(ORIGINAL).match(rx(m[1].trim().replace(/[^a-z' -]/g,''),'i'))||[m[1].trim()])[0]}).`);
   }
+  // "add a 20% tip to 45" is the same sum, said the other way round.
+  s=s.replace(rx(`^add (?:a |an )?${N} ?% tip (?:to|onto) `),'$1% tip on ');
   if((m=s.match(rx(`^(?:what(?:'s| is| would be| should i) |calculate |work out |how much (?:is|should i) )?(?:(?:the|a|my) )?(?:${N} ?% )?tip(?: should i (?:leave|give))? (?:on|for) (?:a |an |my )?${CUR}${N}${MONEY_WORDS}(?: bill| meal| check| tab)?(?: (?:at|with) ${N} ?%)?$`)))||
      (m=s.match(rx(`^(?:what(?:'s| is) (?:a )?|calculate (?:a )?)?${N} ?% tip (?:on|for) (?:a |an |my )?${CUR}${N}${MONEY_WORDS}(?: bill| meal| check| tab)?()$`)))||
      (m=s.match(rx(`^tip ${N} ?(?:%|percent) on ${CUR}${N}${MONEY_WORDS}()$`)))){
