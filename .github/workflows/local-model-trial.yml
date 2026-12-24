@@ -19,7 +19,7 @@ jobs:
           - unsloth/Qwen3.5-4B-GGUF
           - unsloth/Qwen3.5-9B-GGUF
           - unsloth/gemma-4-E4B-it-GGUF
-          - unsloth/granite-4.2-8b-GGUF
+          - bartowski/granite-4.2-8b-GGUF
           - unsloth/Ministral-3-8B-Instruct-2512-GGUF
     steps:
       - uses: actions/checkout@v4
