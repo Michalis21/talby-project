@@ -1,0 +1,40 @@
+'use strict';
+// Talking to the shared library (CAT-A522). Off until the person says "share what you learn". It sends only locked recipe
+// pieces and asks only for what became readable since last time; every recipe is opened and checked on this PC.
+const crypto=require('node:crypto');
+const shared=require('./shared-moves.cjs');
+const moves=require('./learned-moves.cjs');
+const URL_BASE='https://kedvdklcsrriblisrmjx.supabase.co/rest/v1/rpc/';
+// A publishable key: meant to be in apps. It can only call the two functions above.
+const KEY='sb_publishable_jE-IOPN-8MMIYzzAnkT_UQ_SlXRUSZ0';
+const DAY=86400000,PAGES=5,KEPT=400;
+const newDevice=()=>crypto.randomBytes(24).toString('base64url');
+
+async function call(fetcher,name,body){
+  const response=await fetcher(URL_BASE+name,{method:'POST',redirect:'error',signal:AbortSignal.timeout(15000),headers:{'Content-Type':'application/json',apikey:KEY},body:JSON.stringify(body)});
+  if(!response.ok)throw new Error('The shared library did not answer.');
+  return response.json();
+}
+// Sends one learned task once. Returns the tags sent so far, unchanged when nothing may be shared.
+async function contribute({entry,device,sent=[],own=[],fetcher=fetch}){
+  const recipe=shared.shareable(entry,{own}),piece=recipe&&shared.seal(recipe,device);
+  if(!piece||sent.includes(piece.tag))return sent;
+  return await call(fetcher,'contribute',piece)===true?[...sent,piece.tag].slice(-KEPT):sent;
+}
+// What became readable since `after`: {after, recipes}. Recipes are stored as data and checked again when used.
+async function sync({after=0,recipes=[],fetcher=fetch}){
+  let cursor=after;const found=[...recipes];
+  for(let page=0;page<PAGES;page++){
+    const rows=await call(fetcher,'library',{after:cursor});if(!Array.isArray(rows))break;
+    for(const row of rows){if(!Number.isSafeInteger(row?.seq)||row.seq<=cursor)continue;cursor=row.seq;const recipe=shared.open(row.pieces);if(recipe)found.push(recipe);}
+    if(rows.length<100)break;
+  }
+  return {after:cursor,recipes:clean(found)};
+}
+const clean=list=>(Array.isArray(list)?list:[]).filter(r=>shared.accept(r)).slice(-KEPT);
+// A shared recipe for this request, in the shape of a task learned here.
+function recall(recipes,goal,app){
+  for(const r of [...clean(recipes)].reverse()){const found=moves.recall([shared.accept(r).entry],goal,app);if(found)return found;}
+  return null;
+}
+module.exports={newDevice,contribute,sync,recall,clean,DAY};
