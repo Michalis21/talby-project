@@ -1072,17 +1072,26 @@ function bindEngine(){
   for(const radio of box.querySelectorAll('input[name="local-engine"]'))radio.onchange=()=>send({engine:radio.value,model:radio.value==='ollama'?$('ollama-model')?.value:undefined});
   const model=$('ollama-model');if(model)model.onchange=()=>{if(box.querySelector('input[value="ollama"]').checked)send({engine:'ollama',model:model.value});};
 }
+// What has been learned and whether it helps other PCs, in one place (CAT-A531).
+function learnedPanel(){
+  const count=(state.settings?.learnedMoves||[]).length,on=state.settings?.shareMoves!==false;
+  return `<details class="intelligence-more" id="learned-panel"><summary>What Talby has learned</summary><p class="dialog-copy">${count===0?'Nothing yet. When a task on your screen works once, Talby can usually do it again by itself.':`${count===1?'1 task':`${count} tasks`}, done on this PC with no AI. Say “what have you learned” to hear them.`}</p><label class="learned-share"><input type="checkbox" id="share-learned"${on?' checked':''}> Help other PCs with what works here <small>Only button names and your request, locked until three places learn the same one.</small></label></details>`;
+}
+function bindLearned(){
+  const box=$('share-learned');if(!box)return;
+  box.onchange=async()=>{try{const next=await window.talby.settings({shareMoves:box.checked});if(next)state=next;}catch{box.checked=!box.checked;}};
+}
 // One Intelligence dialog, whether it is opened from the line under the box or the sidebar.
 function intelligenceBody(own,errorId){
   const a=state.account||{},models=Array.isArray(a.models)?a.models:[];
   const list=models.length?`<ul class="model-list">${models.map(m=>`<li><span>${escapeHTML(m.label)}</span><small>${m.tier==='advanced'?'Advanced':'Everyday'}${m.privacy==='provider-may-train'?' · free tier, never gets private requests':''}</small></li>`).join('')}</ul>`:'';
   const now=intelligenceLine(state);
-  return `<p class="intelligence-now" data-place="${now.place}"><span class="place-dot" aria-hidden="true"></span><span>${escapeHTML(now.text)}</span></p>${routeModePanel(a)}${own}<p id="${errorId}" class="inline-error" role="alert"></p>${freePanel()}<details class="intelligence-more" id="intelligence-numbers"><summary>Speed and usage</summary>${speedPanel()}<section class="usage-panel intelligence-usage-panel" aria-labelledby="usage-title"><h3 id="usage-title">Usage</h3><div id="intelligence-usage" aria-live="polite"><p class="usage-empty state-line" aria-busy="true">Loading usage…</p></div></section></details><details class="intelligence-more" id="intelligence-engine"><summary>The AI on this PC</summary>${enginePanel()}</details>${list?`<details class="intelligence-more"><summary>Cloud models Talby can use</summary>${list}</details>`:''}`;
+  return `<p class="intelligence-now" data-place="${now.place}"><span class="place-dot" aria-hidden="true"></span><span>${escapeHTML(now.text)}</span></p>${routeModePanel(a)}${own}<p id="${errorId}" class="inline-error" role="alert"></p>${freePanel()}${learnedPanel()}<details class="intelligence-more" id="intelligence-numbers"><summary>Speed and usage</summary>${speedPanel()}<section class="usage-panel intelligence-usage-panel" aria-labelledby="usage-title"><h3 id="usage-title">Usage</h3><div id="intelligence-usage" aria-live="polite"><p class="usage-empty state-line" aria-busy="true">Loading usage…</p></div></section></details><details class="intelligence-more" id="intelligence-engine"><summary>The AI on this PC</summary>${enginePanel()}</details>${list?`<details class="intelligence-more"><summary>Cloud models Talby can use</summary>${list}</details>`:''}`;
 }
 function openIntelligence(){
   if(!state.account?.configured)return account();
   openModal('Intelligence',intelligenceBody('','intelligence-error'));
-  bindRouteMode($('intelligence-error'));bindFree();bindEngine();renderUsage();renderSpeed();
+  bindRouteMode($('intelligence-error'));bindFree();bindLearned();bindEngine();renderUsage();renderSpeed();
 }
 // The Premium offer to show: yearly first when Stripe offers it (the lower
 // monthly figure, with the full yearly amount stated beside it), in the
@@ -1123,7 +1132,7 @@ function account(){
   const routePanel=routeModePanel(a);
   if(!a.configured){
     openModal('Intelligence',intelligenceBody(localPanel,'account-error'));
-    bindFree();bindEngine();renderUsage();renderSpeed();
+    bindFree();bindLearned();bindEngine();renderUsage();renderSpeed();
   }else{
     const summary=a.signedIn?`<div class="account-summary"><span>${escapeHTML(a.email||'Your Talby account')}</span><b>${escapeHTML(u?.name||'Talby Free')}</b></div>`:'';
     const freeCloud=free?.cloudAvailable?`<li>Up to ${count(free.dailyRequests)} sponsored cloud requests per day, while shared capacity lasts</li>`:'';

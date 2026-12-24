@@ -709,7 +709,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       intent={type:'help',topic:'note-answer',message:taken?`“${ca.name}” already means something to me. Try another name.`:named?`Okay. “${ca.name}” now means “${named.goal}”${named.app?` in ${named.app}`:''}. Just say it.`:'I haven’t learned a task to name yet. Do one on your screen first, then name it.'};}
     else if(ca?.op==='mend')intent={type:'help',topic:'mend-step'};
     else if(ca?.op==='send'||ca?.op==='receive'||ca?.op==='keep')intent={type:'help',topic:'note-answer',message:await taskFile(ca)};
-    else if(ca?.op==='share-on'||ca?.op==='share-off'){const on=ca.op==='share-on';persistField('settings',{...db.settings,shareMoves:on,...(on?{shareTold:true}:{}),...(on&&!db.settings.shareDevice?{shareDevice:require('./core/share-client.cjs').newDevice()}:{})});if(on)syncShared();
+    else if(ca?.op==='share-on'||ca?.op==='share-off'){const on=ca.op==='share-on';setSharing(on);
       intent={type:'help',topic:'note-answer',message:on?'Sharing is on. When a task has worked twice, its button names and your request, with any new word left blank, are sent locked. Nobody can read them until three different places learned the same one. Tasks others shared are shown to you before they run. Say “stop sharing” at any time.':'Sharing is off. Nothing more is sent or fetched.'};}
     else if(ca){const kept=require('./core/learned-moves.cjs').cleanMoves(db.settings.learnedMoves).length;cloudPause=null;
       if(ca.op==='forget')persistField('settings',{...db.settings,learnedMoves:[],appMap:[]});else persistField('settings',{...db.settings,cloudActions:ca.op==='on',...(ca.op==='off'?{cloudWords:false,cloudPictures:false}:{})});
@@ -3143,6 +3143,10 @@ async function mendStep(signal){
   persistField('settings',{...db.settings,learnedMoves:list});stuckStep=null;
   return `Fixed. Step ${at.index+1} is now “${move.name}”. The rest is as before.`;
 }
+// The shared library's one switch, by voice or in the Intelligence dialog.
+function setSharing(on){
+  persistField('settings',{...db.settings,shareMoves:on,...(on?{shareTold:true}:{}),...(on&&!db.settings.shareDevice?{shareDevice:require('./core/share-client.cjs').newDevice()}:{})});if(on)syncShared();
+}
 async function captureWindowFile(window,{png=false}={}){
   const {handleOf}=require('./core/screenshots.cjs');
   const b=window.bounds||{},size={width:Math.max(1,Math.min(7680,b.width|0)),height:Math.max(1,Math.min(4320,b.height|0))};
@@ -3955,6 +3959,7 @@ app.whenReady().then(async()=>{
     persistField('settings',{...db.settings,forgottenNotices:next});momentsCache=null;broadcast();return snapshot();
   });
   handle('settings',async value=>{
+    if(value && Object.hasOwn(value,'shareMoves')){setSharing(value.shareMoves===true);broadcast();return snapshot();}
     if(value && Object.hasOwn(value,'presentation')){
       const previous=db.settings;
       const next={...previous,...normalizePresentation(value.presentation,previous,true)};
