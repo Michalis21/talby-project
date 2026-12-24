@@ -1,0 +1,33 @@
+name: On-device model trial
+# Compares candidate on-device models with the shipped one on a plain Windows runner. Made-up screens only.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['scripts/model-trial.cjs', '.github/workflows/local-model-trial.yml']
+permissions:
+  contents: read
+jobs:
+  trial:
+    name: Try ${{ matrix.repo }}
+    runs-on: windows-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        repo:
+          - unsloth/Qwen3-4B-Instruct-2507-GGUF
+          - unsloth/Qwen3.5-4B-GGUF
+          - unsloth/Qwen3.5-9B-GGUF
+          - unsloth/gemma-4-E4B-it-GGUF
+          - unsloth/granite-4.2-8b-GGUF
+          - unsloth/Ministral-3-8B-Instruct-2512-GGUF
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/talby-ai
+          key: talby-ai-${{ hashFiles('src/local-ai-manifest.json') }}
+      - run: node scripts/fetch-local-ai.cjs "$env:RUNNER_TEMP\talby-ai"
+      - run: node scripts/model-trial.cjs "${{ matrix.repo }}" "$env:RUNNER_TEMP\talby-ai"

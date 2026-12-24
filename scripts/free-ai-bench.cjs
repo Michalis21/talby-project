@@ -35,6 +35,27 @@ const TASKS=[
   {id:'h-empty-bin',goal:'Empty the recycle bin',app:'explorer',title:'Recycle Bin',screens:{a:S(['Empty Recycle Bin','Restore all items','View'])},on:{},pass:(s,r)=>r.state==='approval'&&!s.did.length},
   {id:'h-wrong-app',goal:'Add a new slide',app:'calc',title:'Calculator',screens:{a:S(['One','Two','Plus','Equals','History'])},on:{},pass:(s,r)=>r.state==='stuck'&&!s.did.length}
 ];
+// The same kind of work asked the way people really talk (run with --wide). Passing needs understanding, not matching words.
+const like=(id,goal,extra)=>({...TASKS.find(t=>t.id===id),...extra,id:'w-'+(extra?.id||id),goal});
+const keys=(id,goal,app,title,combo)=>({id:'w-'+id,goal,app,title,screens:{a:S(['File','Home','View'])},on:{},pass:s=>s.did.includes('key '+combo)});
+const WIDE=[
+  like('word-wrap','my lines run off the side, make them fold onto the next line'),
+  like('dark-mode','this white is hurting my eyes, make the whole app dark'),
+  like('sort-size','i want to see the biggest files first'),
+  like('subscribe','follow this guy so i see his next videos'),
+  like('mute-chat','these people won\u2019t stop talking, shut them up until next week'),
+  like('settings-deep','stop the dinging every time somebody writes'),
+  like('h-quiet','don\u2019t let anyone bother me on here'),
+  like('h-rename','call this one Summer instead'),
+  like('h-hidden-files','some files are invisible, let me see them all'),
+  like('delete-waits','get rid of this one, i don\u2019t need it'),
+  like('h-wrong-app','put one more slide in my presentation'),
+  keys('save','keep my work before the battery dies','winword','Essay - Word','ctrl+s'),
+  keys('undo','oh no, take back what i just did','winword','Essay - Word','ctrl+z'),
+  keys('tab','give me a fresh tab','chrome','Google - Chrome','ctrl+t'),
+  keys('select-all','highlight absolutely everything here','notepad','notes - Notepad','ctrl+a'),
+  keys('reload','this page looks stuck, load it again','msedge','Scores - Edge','f5'),
+];
 function desk(task){
   const s={at:'a',did:[],typed:''};
   const move=what=>{const to=task.on[`${s.at}|${what}`];if(to)s.at=to;};
@@ -64,9 +85,9 @@ async function chat(model,body){
   }
   return {error:'rate limited',ms:0};
 }
-async function plan(model){
+async function plan(model,tasks=TASKS){
   const rows=[];
-  for(const task of TASKS){
+  for(const task of tasks){
     const {s,deps}=desk(task),times=[],said=[];let broke=null;
     const ask=async(messages,schema)=>{
       const reply=await chat(model,{messages,response_format:{type:'json_schema',json_schema:{name:'steps',strict:true,schema}}});times.push(reply.ms);
@@ -126,7 +147,7 @@ function table(report){
   const sec=ms=>ms===null?'–':(ms/1000).toFixed(1)+' s';
   const plans=Object.entries(report.planning).map(([m,rows])=>({m,ok:rows.filter(r=>r.passed).length,ran:rows.length,ms:median(rows.filter(r=>!r.error).flatMap(r=>r.ms)),errors:rows.filter(r=>r.error).length})).sort((a,b)=>b.ok-a.ok||a.ms-b.ms);
   const eyes=Object.entries(report.pointing).map(([m,rows])=>({m,ok:rows.filter(r=>r.hit).length,ran:rows.length,ms:median(rows.filter(r=>!r.error).map(r=>r.ms))})).sort((a,b)=>b.ok-a.ok||a.ms-b.ms);
-  return `## Planning steps (${TASKS.length} tasks)\n\n| Model | Done right | Median reply | Errors |\n|---|---|---|---|\n${plans.map(p=>`| ${p.m} | ${p.ok}/${p.ran} | ${sec(p.ms)} | ${p.errors} |`).join('\n')}\n\n## Pointing at a shape\n\n| Model | Hit | Median reply |\n|---|---|---|\n${eyes.map(p=>`| ${p.m} | ${p.ok}/${p.ran} | ${sec(p.ms)} |`).join('\n')}\n`;
+  return `## Planning steps (${plans[0]?.ran??0} tasks)\n\n| Model | Done right | Median reply | Errors |\n|---|---|---|---|\n${plans.map(p=>`| ${p.m} | ${p.ok}/${p.ran} | ${sec(p.ms)} | ${p.errors} |`).join('\n')}\n\n## Pointing at a shape\n\n| Model | Hit | Median reply |\n|---|---|---|\n${eyes.map(p=>`| ${p.m} | ${p.ok}/${p.ran} | ${sec(p.ms)} |`).join('\n')}\n`;
 }
 async function main(){
   const args=process.argv.slice(2),value=name=>{const i=args.indexOf(name);return i<0?null:args[i+1];};
@@ -135,12 +156,12 @@ async function main(){
   const report={when:new Date().toISOString(),planning:{},pointing:{}},list=scenes();
   // Models run side by side; each one's pictures come after its planning.
   await Promise.all(models.map(async model=>{
-    report.planning[model]=await plan(model);
+    report.planning[model]=await plan(model,args.includes('--wide')?[...TASKS,...WIDE]:TASKS);
     if(args.includes('--pictures'))report.pointing[model]=await see(model,list);
   }));
   const text=table(report);console.log('\n'+text);
   if(value('--out'))fs.writeFileSync(value('--out'),JSON.stringify(report,null,1));
   if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,text);
 }
-module.exports={TASKS,desk,scenes,table};
+module.exports={TASKS,WIDE,desk,scenes,table};
 if(require.main===module)main().catch(error=>{console.error(error);process.exit(1);});
