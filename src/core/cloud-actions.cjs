@@ -42,7 +42,7 @@ Steps, at most ${LIMITS.batch}, run in order:
 {"do":"open","name":"Notepad"} opens an app or a well-known website
 Plan as many steps as you are sure of in one reply; requests are limited. When a step opens something whose controls you can't see yet, stop there and set "finished" to false.
 Set "finished" to true when the request is complete after these steps. "expect" is then a short word or phrase that will be visible on the screen as proof, else "".
-What you need is often not in the list yet. It may be inside another control (Menu, More, View, Settings, Preferences, a profile button): press that one and you will be shown what is inside. It may be further down: scroll. Shortcuts work even when no control shows them (ctrl+plus zooms in, ctrl+f finds, ctrl+p prints). For saving, undoing, a new tab, selecting all, reloading, printing or zooming, press the key (ctrl+s, ctrl+z, ctrl+t, ctrl+a, f5, ctrl+p, ctrl+plus) instead of hunting through menus.
+What you need is often not in the list yet. It may be inside another control (Menu, More, View, Settings, Preferences, a profile button): press that one and you will be shown what is inside. It may be further down: scroll. Shortcuts work even when no control shows them (ctrl+plus zooms in, ctrl+f finds, ctrl+p prints).
 Never guess the number of a control that will only appear after a step.
 If it can't be done here (the window is clearly the wrong kind of app), reply with no steps, "finished" false and the reason in "say". "say" is one short plain sentence for the person.
 Do only what the person asked. Never sign in, enter passwords or payment details, or change security settings. Never invent a control number.
@@ -359,8 +359,8 @@ function cloudGoal(text,intent,{afterAnswer=false,writing=false,smart=false}={})
   const s=fold(text).replace(/^(?:hey |ok |okay )?talby /,'');
   // Words after a colon, or words to be turned into something, are for the AI to write. Files are never handed over in bulk.
   if(smart&&!writing&&!/:\s+\S/.test(text)&&!/^(?:delete|remove|clear|wipe|erase)\b.*\b(?:all|every)\b/.test(s)){
-    const said=s.replace(/^(?:(?:hey|ok|okay|so|now|please|and) )+/,''),order=said.replace(WISH,'').replace(/^(?:please |now |just )+/,''),question=text.trim().endsWith('?')&&!WISH.test(said);
-    if(!question&&(WISH.test(said)&&!/^(?:what|why|how|who|when|where)\b/.test(order)||ORDER.test(order)||/^(?:buy|order|book|find|put|play|get|take|bring|pick|choose|fill|reply|message|check|look)\b/.test(order))&&!/^(?:write|tell me|explain|summari[sz]e|translate|draft|describe)\b/.test(order))return text.trim();
+    const said=s.replace(/^(?:(?:hey|ok|okay|so|now|please|and|oh no|oh) )+/,''),order=said.replace(WISH,'').replace(/^(?:please |now |just )+/,''),question=text.trim().endsWith('?')&&!WISH.test(said);
+    if(!question&&(WISH.test(said)&&!/^(?:what|why|how|who|when|where)\b/.test(order)||ORDER.test(order)||/^(?:give|keep|make|stop|let|highlight|hide|show|load|save|call)\b.*\b(?:this|these|here|my work|tab|page|window|files?|folder)\b/.test(order)||/^(?:buy|order|book|find|put|play|get|take|bring|pick|choose|fill|reply|message|check|look)\b/.test(order))&&!/^(?:write|tell me|explain|summari[sz]e|translate|draft|describe|make me (?:laugh|smile)|give me (?:some |an? |a few )?(?:\w+ )?(?:ideas?|advice|recipes?|examples?|suggestions?))\b/.test(order))return text.trim();
   }
   if(/:\s+\S/.test(text)||/\binto (?:a|an|the)? ?\w+$/.test(s)&&!IN_APP.test(s)||/^(?:delete|remove|clear) (?:all|every)\b.*\b(?:files?|folders?|photos|documents|emails|messages)\b/.test(s))return null;
   const made=/^(?:make|create|write|show|find|add|start|check|set) (?:me |up )?(?:a|an|some) /.test(s)&&!/\b(?:here|this|these)\b/.test(s)&&!IN_APP.test(s);
