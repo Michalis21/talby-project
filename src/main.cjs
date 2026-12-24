@@ -4609,6 +4609,10 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
           {const lines=await main.webContents.executeJavaScript(`(async()=>{const box=document.getElementById('command'),type=async words=>{box.value=words;box.dispatchEvent(new Event('input',{bubbles:true}));await new Promise(done=>setTimeout(done,700));return document.getElementById('privacy-line').textContent;};return [await type('what is the weather tomorrow'),await type(''),await type('128 * 7')];})()`);
             assert('The line under the box says where typed words will go, before they are sent (CAT-A439) · '+lines.join(' → '),lines[0]==='Looks online · no AI'&&lines[1]!==lines[0]);
             assert('A sum is answered under the box before Enter (CAT-A460) · '+lines[2],lines[2]==='896');}
+          {const said=async words=>{const since=currentChat().sequence||0;await command(words).catch(()=>{});return currentChat().messages.filter(m=>m.role==='assistant'&&m.sequence>since).map(m=>m.text).join(' ');};
+            const slip=await said('opn notepad'),battery=await said('show battery'),sum=await said('add a 20% tip to 45');
+            assert('One typing slip still opens the app (CAT-A645) · '+slip.slice(0,80),/Opened Notepad|already open/.test(slip));
+            assert('The battery question and a tip are answered on this PC (CAT-A644) · '+battery.slice(0,60)+' · '+sum.slice(0,60),/batter/i.test(battery)&&/\$?9\.00|\b9\b/.test(sum)&&/54/.test(sum));}
           {const since=currentChat().sequence||0;await command('What did you hear?').catch(()=>{});const said=currentChat().messages.filter(m=>m.role==='assistant'&&m.sequence>since).map(m=>m.text).join(' ');
             assert('“What did you hear?” lists voice requests or says none, and says audio is never saved (N7) · '+said.slice(0,70),/Audio is never saved|never saves recordings/.test(said));}
           {const tries=[];for(let i=0;i<2;i++){const since=currentChat().sequence||0;await command('Open Zyxqwa Studio').catch(()=>{});tries.push(currentChat().messages.filter(m=>m.role==='assistant'&&m.sequence>since));}
