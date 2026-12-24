@@ -186,18 +186,12 @@ async function check(name,fn){if(seen++%parts!==part-1)return;try{await fn();res
     assert.deepEqual(p.errors,[]);
   });
 
-  await check('The optional extra AI stays folded, explains privacy and reports a failure plainly',async()=>{
+  await check('No outside AI service is offered to someone who never connected one',async()=>{
     const p=await page(390,844);await seedConversation(p);
     await p.focus('#intelligence-chip');await p.keyboard.press('Enter');
-    await p.waitForSelector('#free-panel');
-    assert.equal(await p.$eval('#free-panel',e=>e.open),false,'folded until asked for');await p.click('#free-panel summary');
-    assert.equal(await p.$eval('#free-connect',e=>e.textContent),'Add OpenRouter');
-    const copy=await p.$eval('#free-panel',e=>e.textContent);
-    assert.match(copy,/Anything personal, your files, the clipboard and every action stay on this PC/);
-    assert.match(copy,/stored encrypted on this PC/);
-    await p.click('#free-connect');
-    await p.waitForFunction(()=>/Windows app/.test(document.getElementById('free-error')?.textContent||''));
-    assert.equal(await p.$eval('#free-connect',e=>e.disabled),false,'the button comes back after a failure');
+    await p.waitForSelector('#intelligence-numbers');
+    assert.equal(await p.$('#free-panel'),null);
+    assert.doesNotMatch(await p.$eval('#modal',e=>e.textContent),/OpenRouter/);
     assert.ok(await p.$eval('#modal',d=>d.scrollWidth-d.clientWidth)<=0);
     assert.deepEqual(p.errors,[]);
   });
