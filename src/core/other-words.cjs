@@ -97,6 +97,17 @@ const RULES=[
   [/^(?:call )?(?:it )?heads or tails$/i,'flip a coin'],[/^(?:give me |pick |choose |say )?(?:a )?random number$/i,'pick a number between 1 and 100'],
   [/^(lower|raise) the (?:music|sound|audio)$/i,(all,v)=>'turn the volume '+(/^l/i.test(v)?'down':'up')],[/^(?:pause|stop) (?:everything|all of it|all (?:the )?(?:music|media|videos?))$/i,'pause'],
   [/^open (?:an? |new |a new )?(?:incognito|private)(?: mode| browsing)?$/i,'open an incognito window'],
+  // Everyday wordings found by the 24 Dec measure (tests/fresh-wordings.test.cjs).
+  [/^(?:shrink|hide|clear) (?:everything|all of it)(?: down| away)?$/i,'show desktop'],
+  [/^i (?:want|need) (?:the )?(bluetooth|wi-?fi|night light) (on|off)$/i,'turn $1 $2'],
+  [/^what did i (?:write|jot|note) down(?: earlier| before| today)?$/i,'show my notes'],
+  [/^(?:cross|tick|check) off (.+?)(?: (?:from|on) (?:my |the )?(?:list|to-?do list|tasks))?$/i,'mark $1 as done'],
+  [/^(?:cross|strike) (.+?) off (?:my |the )?(?:list|to-?do list)$/i,'mark $1 as done'],
+  [/^(?:save|grab) (?:what(?:'s| is) on (?:my |the )?screen|(?:my |the )?screen)(?: as (?:an? )?(?:image|picture|photo))?$/i,'take a screenshot'],
+  [/^show (?:me )?today'?s downloads$/i,'show my downloads'],
+  [/^(?:(?:i'm|i am) (?:stepping away|leaving|off),? )?lock (?:it|up)(?: up)?$/i,'lock my pc'],
+  [/^is (?:my |the )?(disk|drive|storage) getting full$/i,'is my $1 full'],
+  [/^read me (?:this|the) (page|article)$/i,'read this $1'],
   // Names said on their own.
   [/^(task manager|device manager|file explorer)$/i,'open $1'],[/^control panel$/i,'open control panel'],
   [/^(?:show |open )?(?:the |my )?clipboard history$/i,'show my clipboard history'],[/^(?:turn on |start |open )?(?:the )?live captions$/i,'turn on captions'],
@@ -116,6 +127,16 @@ const RULES=[
   [/^(?:turn|switch) on (?:the |my )?(.+)$/i,'open $1'],[/^(?:turn|switch) off (?:the |my )?(.+)$/i,'close $1'],
   [new RegExp('^('+WHEN+'),? remind me (?:to |that |about )?(.+)$','i'),(all,when,what)=>when.trim()?'remind me to '+what+' '+when.trim():all]
 ];
+// Said this way, the request already routes somewhere else (an uninstall page, a window called "tab i shut"),
+// so it is reworded before anything reads it.
+const FIRST=[
+  [/^(?:give me|start|do|run) (?:an? )?([\w-]+)[ -](second|minute|hour) (?:countdown|timer)[.!?]*$/i,'set a timer for $1 $2s'],
+  [/^shut (?:it all|everything) down (in .+?)[.!?]*$/i,'shut down $1'],
+  [/^get rid of (?:the |my )?(.+?) window([.!?]*)$/i,'close $1$2'],
+  [/^(?:bring back|reopen|restore) (?:the |that )?tab (?:that )?i (?:just )?(?:shut|closed)[.!?]*$/i,'reopen closed tab']
+];
+const readFirst=text=>FIRST.reduce((out,[from,to])=>out.replace(from,to),text);
+
 function otherWords(text){
   if(typeof text!=='string'||text.length>200)return null;
   const clean=text.trim().replace(/[’‘]/g,"'").replace(/[.!?]+$/,'').replace(/\s+/g,' ');let out=clean;
@@ -123,4 +144,4 @@ function otherWords(text){
   for(const [from,to] of RULES)out=out.replace(from,to);
   return out!==clean?out:null;
 }
-module.exports={otherWords};
+module.exports={otherWords,readFirst};

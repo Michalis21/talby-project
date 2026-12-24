@@ -6,7 +6,7 @@ const {resolveSearchFollowup}=require('./search-open.cjs');
 const {inspectLocalPlan,analyticsWorkflowGap}=require('./plans.cjs');
 const {actionContract,validateAction}=require('./action-registry.cjs');
 const {fixTypos}=require('./typo-fix.cjs');
-const {otherWords}=require('./other-words.cjs');
+const {otherWords,readFirst}=require('./other-words.cjs');
 const WINDOWS_TOOLS=/^open (?:task manager|device manager|file explorer|live captions)$/i;
 const guessedApp=app=>!!app&&app!=='this'&&!!require('./window-control.cjs').processesFor(app).guess;
 const NOT_ACTIONS=new Set(['ai','blocked','clarify','plan','start-app','power']);
@@ -343,7 +343,7 @@ function interpretRequest(text,options={}){
 }
 function interpretWords(text,options={}){
   if(typeof text!=='string'||options.preparedPlan||text.length>200)return interpretSaid(text,options);
-  let said=(text.replace(LEAD_IN,'')||text).replace(AGAIN,'');
+  let said=readFirst((text.replace(LEAD_IN,'')||text).replace(AGAIN,''));
   let got=interpretSaid(said,options);
   // "Let's scroll down" is a request; "let's talk about Rome" is for the AI, as said.
   if(UNSURE.has(got.type)&&LETS.test(said)){const rest=said.replace(LETS,''),better=interpretSaid(rest,options);if(!UNSURE.has(better.type)){got=better;said=rest;}}
