@@ -120,6 +120,26 @@ test('never remembered: anything that needed a yes, unproven work, words the per
   assert.equal(moves.learn([],{goal:'type hello',result:run({moves:[{do:'type',text:'secret'}]})}).length,0);
   assert.equal(moves.cleanMoves([{key:'a|b',expect:'x',moves:[{do:'click',name:'Delete account',kind:'Button'}]},{key:'a|b',expect:'x',moves:[{do:'run'}]},null]).length,0);
 });
+test('a renamed control is found with no AI, and the learned task takes the new name',async()=>{
+  const list=moves.learn([],{goal:'Enable word wrap',result:{state:'done',expect:'Wrapped to window',run:{risky:false,app:'Editor',moves:[{do:'click',name:'View',kind:'Button'},{do:'click',name:'Word wrap',kind:'Button'}]}}});
+  const make=()=>desk({controls:['View'],on:{View:s=>{s.controls=['Word wrap (Ctrl+Alt+W)'];},'Word wrap (Ctrl+Alt+W)':s=>{s.texts.push('Wrapped to window');}}});
+  const ask=model(),r=await ca.runCloudAction({goal:'Enable word wrap',known:moves.recall(list,'Enable word wrap','Editor'),ask,...make().deps});
+  assert.equal(r.state,'done');assert.equal(ask.seen.length,0);assert.match(ca.report(r),/changed its name/);
+  const next=moves.learn(list,{goal:'Enable word wrap',result:r});assert.equal(next[0].moves[1].name,'Word wrap (Ctrl+Alt+W)');assert.equal(next[0].runs,1);
+});
+test('two controls that could be the one, or a numbered file, are never guessed',async()=>{
+  for(const [want,controls] of [[{name:'Save',kind:'Button'},['Save (Ctrl+S)','Save (Ctrl+Shift+S)']],[{name:'Report (1)',kind:'ListItem'},['Report (2)']]]){
+    const state={did:[]},r=await ca.runCloudAction({goal:'g',known:{expect:'ok',moves:[{do:'click',...want}]},ask:model({say:'no'}),settle:0,
+      look:async()=>({window:{app:'Editor',title:'t',handle:'1'},items:controls.map((name,i)=>({ref:'r'+i,name,kind:want.kind}))}),words:async()=>'',click:async i=>state.did.push(i.name),keys:async()=>{},open:async()=>true});
+    assert.equal(r.state,'stuck',want.name);assert.deepEqual(state.did,[]);assert.equal(r.run.broke,true);
+  }
+});
+test('a task that stops working is kept until it has failed three times, and one success clears the count',()=>{
+  let list=moves.learn([],{goal:'turn on wrap',result:{state:'done',expect:'ok',run:{risky:false,app:'notepad',moves:[{do:'click',name:'View',kind:'Button'}]}}});
+  list=moves.miss(moves.miss(list,'turn on wrap','notepad'),'turn on wrap','notepad');assert.equal(JSON.parse(JSON.stringify(list))[0].misses,2);
+  const worked=moves.learn(list,{goal:'turn on wrap',result:{state:'done',learned:true,run:{app:'notepad',moves:[]}}});assert.equal(worked[0].misses,undefined);
+  assert.equal(moves.miss(list,'turn on wrap','notepad').length,0);
+});
 test('a control that is missing for one reading is looked for once more',async()=>{
   const {state,deps}=desk({on:{View:s=>{s.texts.push('Ready now');}}}),real=deps.look;let n=0;
   deps.look=async()=>{const s=await real();return ++n===3?{...s,items:[]}:s;};

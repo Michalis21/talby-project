@@ -1315,7 +1315,7 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
   else if(result.state==='waiting'){voiceNotice='';}
   else if(result.state==='paused'){voiceNotice='';cloudPause={kind:'paused',request:text,goal,run:result.run,at:Date.now(),scope,chat:db.active};}
   else{
-    const before=db.settings.learnedMoves||[],after=result.state==='done'?moves.learn(before,{goal,result}):known&&!result.learned?moves.forget(before,goal,first.window.app):before;
+    const before=db.settings.learnedMoves||[],after=result.state==='done'?moves.learn(before,{goal,result}):result.run.broke?moves.miss(before,goal,first.window.app):before;
     if(JSON.stringify(after)!==JSON.stringify(before))persistField('settings',{...db.settings,learnedMoves:after});
   }
   // Said once, when something new has been learned (CAT-A514).
