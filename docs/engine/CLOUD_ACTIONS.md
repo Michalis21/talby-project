@@ -1,4 +1,4 @@
-# Cloud actions (CAT-A501 to CAT-A504)
+# Metis: cloud actions (CAT-A501 onward)
 
 Say something Talby has no rule for ("Turn on dark mode in Spotify", "Sort this column from A to Z") and the person's own free AI works out the steps in the app in front. Local actions always come first; this only takes what would otherwise be refused or answered as a question.
 
