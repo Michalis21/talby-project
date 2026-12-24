@@ -80,3 +80,7 @@ test('it can drag, search the web and answer from the screen; dropping onto a bi
   const q=desk({a:{items:['Total 42 euro']}});const said=await run('how much is it',q,script(JSON.stringify({steps:[],finished:true,expect:'',say:'Answer: 42 euro.'})),{capable:true});
   assert.equal(said.state,'answered');assert.match(said.message,/^42 euro\./);
 });
+test('the bridge refuses a drag without two whole points in a real window',async()=>{
+  const {DesktopBridge}=require('../src/core/desktop-bridge.cjs'),drag=DesktopBridge.prototype.dragPoint;
+  for(const bad of [{x:1,y:2,toX:3,toY:4.5,handle:'A1'},{x:1,y:2,toY:4,handle:'A1'},{x:1,y:2,toX:3,toY:4,handle:'not a window'}])await assert.rejects(drag.call({},bad),/Invalid drag/);
+});
