@@ -102,7 +102,7 @@ class Updater extends EventEmitter{
   get offReason(){
     if(!this.installed)return 'This copy of Talby updates by downloading a new version. Automatic updates work in the installed version.';
     if(this.configError)return `Automatic updates are off: ${this.configError}`;
-    if(!this.configured)return 'Automatic updates are off until Talby\'s signed update service is set up.';
+    if(!this.configured)return 'Talby can’t update itself yet. Get new versions from the page you downloaded it from.';
     return null;
   }
   preferencesFile(){return path.join(this.dir,'preferences.json');}

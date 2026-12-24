@@ -34,7 +34,7 @@ test('updates stay off for the portable exe, dev runs, and without an https addr
   assert.equal(setup(t,{installed:false}).u.enabled,false);
   assert.match(setup(t,{installed:false}).u.offReason,/installed version/);
   const none=new Updater({config:{},currentVersion:'1.0.0',dir:'/nowhere',installed:true});
-  assert.equal(none.enabled,false);assert.match(none.offReason,/signed update service/);
+  assert.equal(none.enabled,false);assert.match(none.offReason,/update itself yet/);
   const http=new Updater({config:{updates:{feedUrl:'http://x.test/',publicKey:keys().raw}},currentVersion:'1.0.0',dir:'/nowhere',installed:true});
   assert.equal(http.enabled,false);assert.match(http.offReason,/https/);
   const shipped=JSON.parse(fs.readFileSync(path.join(__dirname,'..','src','release-config.json'),'utf8'));
