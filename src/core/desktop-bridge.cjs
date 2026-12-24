@@ -51,12 +51,12 @@ class DesktopBridge extends EventEmitter {
     if(!e||!text(e.message,300))throw this.#uncertain(new Error('Windows returned an invalid window result.'),mutating,true);
     throw this.#uncertain(Object.assign(new Error(e.message),{notStarted:e.mayHaveRun!==true,...(text(e.code,40)&&/^[a-z_]+$/.test(e.code)?{code:e.code}:{}),...(e.mayHaveRun?{mayHaveRun:true}:{})}),mutating,true);
   }
-  #oneShot(packet,{signal,mutating=false,grantId=null}={}){
+  #oneShot(packet,{signal,mutating=false,grantId=null,timeout=this.timeout}={}){
     signal?.throwIfAborted();const binary=path.join(this.resources,'native-host/TalbyDesktopHost.exe');return new Promise((resolve,reject)=>{
       let child,done=false,sent=false,parts=[],size=0;
       const finish=(error,value)=>{if(done)return;done=true;clearTimeout(timer);signal?.removeEventListener('abort',abort);if(child)this.#children.delete(child);if(error){child?.kill();if(mutating&&sent&&!error.notStarted){error.mayHaveRun=true;if(!/may already/.test(error.message))error.message+=' The window action may already have run. Check the window before trying again.';}reject(error);}else resolve(value);};
       const abort=()=>finish(Object.assign(new Error('Window operation cancelled.'),{cancelled:true,notStarted:!sent}));
-      const timer=setTimeout(()=>finish(new Error('Windows did not respond in time. The action was not retried.')),this.timeout);timer.unref();
+      const timer=setTimeout(()=>finish(new Error('Windows did not respond in time. The action was not retried.')),timeout);timer.unref();
       try{child=this.spawnProcess(binary,[],{stdio:['pipe','pipe','pipe'],windowsHide:true,shell:false});}catch{finish(Object.assign(new Error('The Windows window helper is unavailable.'),{notStarted:true}));return;}
       this.#children.set(child,{abort,grantId});child.stdin.on('error',()=>{});child.stderr.on('data',()=>{});child.stdout.on('data',chunk=>{size+=chunk.length;if(size>65536)finish(new Error('Windows returned too much window information.'));else parts.push(chunk);});child.once('error',()=>finish(Object.assign(new Error('The Windows window helper could not start.'),{notStarted:true})));
       child.once('close',code=>{if(done)return;try{const result=JSON.parse(Buffer.concat(parts).toString('utf8'));if(!result.ok){const e=result.error;if(!e||!text(e.message,300))throw new Error();finish(Object.assign(new Error(e.message),{notStarted:e.mayHaveRun!==true,...(text(e.code,40)&&/^[a-z_]+$/.test(e.code)?{code:e.code}:{}),...(e.mayHaveRun?{mayHaveRun:true}:{})}));}else if(code!==0)throw new Error();else finish(null,result.data);}catch{finish(new Error('Windows returned an invalid window result.'));}});
@@ -168,6 +168,11 @@ class DesktopBridge extends EventEmitter {
     // The window's own Minimize, Maximize and Close come last: the low numbers are the ones easiest to say, and they belong to the contents.
     const frame=i=>/^(?:system|minimi[sz]e|maximi[sz]e|restore(?: down)?|close)$/i.test(i.name)&&/^(?:Button|MenuItem)$/.test(i.kind)&&i.bounds.y<window.bounds.y+60;
     return {window,items:[...items.filter(i=>!frame(i)),...items.filter(frame)]};
+  }
+  // "Watch me" (CAT-A518): the controls the person presses until they pause. Its own helper process, as it waits for them.
+  async watchClicks({talbyPid,signal}={}){
+    const data=await this.#oneShot({action:'watch-clicks',...(talbyPid?{talbyPid}:{})},{signal,timeout:50000});
+    return (Array.isArray(data?.steps)?data.steps:[]).slice(0,13).map(s=>({name:typeof s?.name==='string'?s.name.slice(0,80):'',kind:text(s?.kind,40)?s.kind:'Control',app:text(s?.app,60)?s.app:'',right:s?.right===true,at:Number(s?.at)||0}));
   }
   // "What's this?": the UI element under the mouse pointer (x/y only for tests). Read-only; passwords are refused by the helper.
   async pointElement({x,y}={},{signal}={}){

@@ -82,6 +82,12 @@ function learn(list,{goal,result,now=Date.now()}){
   const alias=old.find(e=>e.key===key)?.alias;
   return [...old.filter(e=>e.key!==key),{key,expect:result.expect,moves,at:now,...(alias?{alias}:{}),...(slot?{slot:{...slot,app:fold(run.app)}}:{})}].slice(-MAX);
 }
+// A task the person showed (CAT-A518), kept under the name they gave it. Null when it can't be kept.
+function teach(list,{name,app,expect,moves,now=Date.now()}){
+  const key=keyOf(name,app),[entry]=cleanMoves([{key,expect,moves,at:now,alias:name}]);if(!entry?.alias)return null;
+  const rest=cleanMoves(list).filter(e=>e.key!==key).map(e=>e.alias&&fold(e.alias)===fold(name)?(({alias:_,...other})=>other)(e):e);
+  return [...rest,entry].slice(-MAX);
+}
 // What would be repeated for this request is what gets dropped, whether it was learned from these words or others.
 const forget=(list,goal,app)=>{const all=cleanMoves(list),found=find(all,goal,app),gone=found?.entry||found;return all.filter(e=>e!==gone);};
 // A replay that didn't work is not thrown away at once: the app may only have been on another page (CAT-A515).
@@ -117,4 +123,4 @@ function named(list,text){
 }
 const newest=list=>cleanMoves(list).sort((a,b)=>b.at-a.at)[0]||null;
 const forgetLast=list=>{const all=cleanMoves(list),gone=all.reduce((a,e)=>!a||e.at>=a.at?e:a,null);return all.filter(e=>e!==gone);};
-module.exports={miss,MISSES,rows,name,named,tell,newest,forgetLast,recall,learn,forget,cleanMoves,keyOf,MAX,MAX_STEPS};
+module.exports={teach,miss,MISSES,rows,name,named,tell,newest,forgetLast,recall,learn,forget,cleanMoves,keyOf,MAX,MAX_STEPS};

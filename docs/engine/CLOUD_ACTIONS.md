@@ -37,6 +37,9 @@ Talby's own router takes whatever can plan steps (the person's free account, the
 ## Planned in the pause (CAT-A517)
 When a spoken sentence pauses on words that are already a screen task, the plan is asked for then, and used only if the finished request and the screen are the same. Only after cloud actions were allowed, so the control names may leave the PC a moment before the sentence ends. Nothing is pressed early. Three unused plans in a row stop it for ten minutes. The time it saves with a live model is not measured yet.
 
+## Show me once (CAT-A518)
+“Watch me, call it export PDF”, click through it, then pause (or press Esc). The names of the pressed controls become a task that runs by that name with no AI. Typing is not recorded, passwords end it, and anything that sends, pays or deletes is not kept. It is kept only if something visibly changed, so a replay can be checked. One app, up to 12 steps.
+
 ## Seeing what it learned (CAT-A507)
 “What have you learned to do?” lists the tasks Talby can repeat by itself, and “forget the last task you learned” drops the newest. If the PC refuses a press partway, the steps already done are still told.
 

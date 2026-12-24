@@ -826,6 +826,8 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
     // Typed plans, copied or screen text, documents, Local only, Manual and private mode never come here.
     if(!write&&!agentPlan&&source!=='schedule'&&process.platform==='win32'&&desktopBridge&&!selectedFile&&!require('./core/free-eligibility.cjs').originsOf(intent).length){
       const last=currentChat().messages.slice(0,-1).at(-1);
+      const shown=require('./core/show-once.cjs').parseShowOnce(text);
+      if(shown){const reply=await watchAndLearn(shown.name,signal);if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}
       const mine=require('./core/learned-moves.cjs').named(db.settings.learnedMoves,text);
       const goal=cloudWaiting(text)?.goal||mine?.goal||require('./core/cloud-actions.cjs').cloudGoal(text,intent,{writing:writingRequest(text),afterAnswer:last?.role==='assistant'&&['ai','ai-local'].includes(last.kind)&&Date.now()-last.time<600000});
       const reply=goal&&await cloudAction(goal,{text,wentAhead,again:cloudAgain,signal,scope,taskId,find:intent.type==='numbers'?intent.query:null,source,mine});
@@ -1246,6 +1248,26 @@ async function prepareLocal(intent,signal){
     }
     return resource;
 }
+// “Watch me” (CAT-A518): the person does it once; the pressed controls become a task that runs with no AI.
+async function watchAndLearn(name,signal){
+  const once=require('./core/show-once.cjs'),moves=require('./core/learned-moves.cjs'),nothing=message=>({message,evidence:{state:'unchanged',method:'local-state'}});
+  if(privateActive())return nothing('Private mode is on, so I don’t watch or keep anything.');
+  if(!name||name.length<2||name.length>40)return nothing('Give it a short name first, for example “Watch me, call it export PDF”.');
+  // Controls and the words shown, since a result is often only a line of text.
+  const look=async()=>{try{const s=await desktopBridge.listFront({talbyPid:process.pid,popups:true,signal});return {...s,texts:s.window?(await desktopBridge.contextFront(s.window.handle,{signal})).texts:[]};}
+    catch(error){if(signal.aborted)throw error;return {window:null,items:[],texts:[]};}};
+  const before=await look(),refused=require('./core/cloud-actions.cjs').refusal(before.window);if(refused)return nothing(refused.replace(/, and nothing was sent|and nothing was sent\./,'.'));
+  runtime.set('executing','Watching. Click through it; I stop when you pause.');
+  const steps=await desktopBridge.watchClicks({talbyPid:process.pid,signal});
+  const made=once.movesFrom(steps);if(made.error)return nothing(made.error);
+  await new Promise(r=>setTimeout(r,200));
+  const after=await look(),expect=once.proofFrom(before,after);
+  if(!expect)return nothing('I couldn’t see anything change, so I couldn’t check it later and didn’t keep it.');
+  const list=moves.teach(db.settings.learnedMoves,{name,app:made.app,expect,moves:made.moves});
+  if(!list)return nothing('One of those steps isn’t something I can repeat safely, so I didn’t keep it.');
+  persistField('settings',{...db.settings,learnedMoves:list});
+  return {message:`Learned “${name}” from watching you:\n\n${made.moves.map((m,i)=>`${i+1}. ${m.do==='double'?'Double-click':m.do==='right'?'Right-click':'Click'} “${m.name}”`).join('\n')}\n\n_Say “${name}” to run it. No AI, nothing sent._`,evidence:{state:'verified',method:'local-state'}};
+}
 // Which AI plans the steps (CAT-A516). It remembers for the whole session who has been answering.
 const aiRouter=require('./core/ai-router.cjs').createRouter();
 // Cloud actions (CAT-A501): the loop, its checks and its words live in core/cloud-actions.cjs. Here it gets eyes, hands and the free AI.
@@ -1256,7 +1278,7 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
   // “Show me how to …” presses nothing, so the model on this PC may plan it when the cloud can't or mayn't: nothing leaves.
   const showing=waiting?.run?.show===true||Boolean(ca.parseShow(waiting?.request||text));
   const cloudOff=['local','manual'].includes(normalizeMode(db.settings.routeMode))||db.settings.cloudActions===false;
-  if(privateActive()||cloudOff&&!(showing&&localAI?.installed()))return null;
+  if(privateActive())return null;
   // Personal words such as “my calendar” are part of an order; passwords, numbers, addresses and paths never leave.
   if(['secret','account-number','number-sequence','email-address','file-path'].includes(personalReason(goal)))return null;
   // On a busy PC one reading can fail while another window is just coming or going, so it is tried again before giving up.
@@ -1270,6 +1292,8 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
     try{const go=interpretRequest('switch to '+mine.app,{messages:[]});await executeLocal(go,signal);await new Promise(r=>setTimeout(r,250));first=await look();known=first.window?moves.recall(db.settings.learnedMoves,goal,first.window.app):null;}
     catch(error){if(signal.aborted)throw error;}
   }
+  // A learned task sends nothing, so it runs even with cloud actions off.
+  if(cloudOff&&!known&&!(showing&&localAI?.installed()))return null;
   // A task you named belongs to the app it was learned in; elsewhere, say so rather than guess.
   if(mine&&!known&&!waiting)return {message:`“${mine.alias}” is something I learned in ${mine.app||'another app'}. Bring it to the front and say it again.`,evidence:{state:'unchanged',method:'local-state'}};
   // One control has exactly that name: pointing at it needs no AI.
@@ -4227,7 +4251,7 @@ app.whenReady().then(async()=>{
             {const file=selectedFile,mode=db.settings.routeMode;selectedFile=null;db.settings.routeMode='auto';
               try{await require('./dev/cloud-actions-smoke.cjs').run({assert,report,db,command,last:()=>currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'',front:()=>desktopBridge.foregroundWindow({}),
                 swapFree:fake=>{const real=freeCloud;freeCloud=Object.assign(Object.create(real),{usable:()=>true,snapshot:()=>({...real.snapshot(),state:'ready',connected:true,usable:true,remaining:48,limit:50})},fake);return ()=>{freeCloud=real;};},
-                listen:()=>{const said=[],was=db.settings.readAloud,real=speechEngine.speak;db.settings.readAloud=true;speechEngine.speak=async x=>{said.push(x.text);};return {said,stop:()=>{speechEngine.speak=real;db.settings.readAloud=was;}};},pause:text=>askInPause(text),planned:()=>Boolean(planAhead?.pending),swapLocal:fake=>{const real=localAI;localAI=Object.assign(Object.create(real),{installed:()=>true},fake);return ()=>{localAI=real;};},lookError:()=>cloudLookError,pointing:()=>!!numberOverlay,press:async name=>{const {window,items}=await desktopBridge.listFront({talbyPid:process.pid});await desktopBridge.clickRef(items.find(i=>i.name===name).ref,window.handle);},clearSettings:()=>{delete db.settings.cloudActions;db.settings.cloudWords=false;db.settings.learnedMoves=[];save();}});}
+                listen:()=>{const said=[],was=db.settings.readAloud,real=speechEngine.speak;db.settings.readAloud=true;speechEngine.speak=async x=>{said.push(x.text);};return {said,stop:()=>{speechEngine.speak=real;db.settings.readAloud=was;}};},pause:text=>askInPause(text),tap:async name=>{const {window,items}=await desktopBridge.listFront({talbyPid:process.pid}),b=items.find(i=>i.name===name).bounds;await desktopBridge.clickPoint({x:Math.round(b.x+b.width/2),y:Math.round(b.y+b.height/2),handle:window.handle},{talbyPid:process.pid});},planned:()=>Boolean(planAhead?.pending),swapLocal:fake=>{const real=localAI;localAI=Object.assign(Object.create(real),{installed:()=>true},fake);return ()=>{localAI=real;};},lookError:()=>cloudLookError,pointing:()=>!!numberOverlay,press:async name=>{const {window,items}=await desktopBridge.listFront({talbyPid:process.pid});await desktopBridge.clickRef(items.find(i=>i.name===name).ref,window.handle);},clearSettings:()=>{delete db.settings.cloudActions;db.settings.cloudWords=false;db.settings.learnedMoves=[];save();}});}
               catch(error){assert('Cloud actions in a real window (CAT-A501) · '+error.message,false);}
               finally{selectedFile=file;db.settings.routeMode=mode;}
               // A closed window leaves nothing in front, and Windows then only brings a fresh app forward.
