@@ -72,7 +72,7 @@ async function plan(model){
       const reply=await chat(model,{messages,response_format:{type:'json_schema',json_schema:{name:'steps',strict:true,schema}}});times.push(reply.ms);
       if(reply.error){broke=reply.error;throw Object.assign(new Error(reply.error),{code:'unavailable'});}
       said.push(String(reply.content).replace(/\s+/g,' '));return reply.content;};
-    let result;try{result=await runCloudAction({goal:task.goal,ask,...deps});}catch(error){result={state:'error',requests:times.length};broke=error.message;}
+    let result;try{result=await runCloudAction({goal:task.goal,ask,local:model==='talby-local',...deps});}catch(error){result={state:'error',requests:times.length};broke=error.message;}
     // Doing nothing because the endpoint failed is not a pass.
     const passed=!broke&&Boolean(task.pass(s,result));
     rows.push({task:task.id,passed,state:result.state,requests:times.length,ms:times,did:s.did,error:broke});

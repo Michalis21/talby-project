@@ -261,6 +261,13 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     if(!reply.steps.length&&!reply.finished&&!game&&!run.urged&&!run.done.length&&run.requests-from.requests<most.requests){
       const openers=openersOf(items);if(openers.length){run.urged=true;run.done.push(`(Before giving up: it may be inside ${openers.map(n=>`“${n}”`).join(' or ')}, or further down. Press one or scroll to see. If this is clearly the wrong kind of app, reply with no steps again.)`);continue;}
     }
+    // The model on this PC gives up too early even when asked twice, so Talby looks for itself (CAT-A527): it opens one
+    // menu or panel, or scrolls once, and asks again. Only presses that show more, two at most.
+    if(local&&!game&&!show&&!reply.steps.length&&run.urged&&run.moves.length===(run.explored||0)&&(run.explored||0)<2&&run.requests-from.requests<most.requests){
+      const tried=run.tried||(run.tried=[]),next=items.find(i=>OPENER.test(labelOf(i))&&!riskyName(i.name)&&!tried.includes(fold(i.name)));
+      const step=next?{do:'click',want:{ref:next.ref,name:next.name,kind:next.kind}}:run.scrolled?null:{do:'scroll',direction:'down'};
+      if(step){run.explored=(run.explored||0)+1;if(next)tried.push(fold(next.name));else run.scrolled=true;run.planned=null;run.queue=[step];run.finished=false;run.expect='';const out=await drain();if(out)return out;continue;}
+    }
     if(!reply.steps.length&&!reply.finished)return end('stuck',reply.say||'I couldn’t find a way to do that in this window.');
     // The same plan on the same screen again means it isn't working; asking a third time would only spend the allowance.
     const mark=JSON.stringify([reply.steps,describeScreen(screen)]);if(reply.steps.length&&mark===run.last)return end('stuck','I tried that and nothing changed, so I stopped.');run.last=mark;
