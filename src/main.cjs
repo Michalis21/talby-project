@@ -371,7 +371,10 @@ const controlGuide=require('./core/control-guide.cjs');
 // What each app keeps inside what, learned from presses that worked (CAT-A519). Names only, on this PC.
 const appMap=require('./core/app-map.cjs'),pressTrail=appMap.trail();
 const blockedWindow=w=>Boolean(w)&&require('./core/screen-memory.cjs').blocked({app:w.app,title:w.title||''});
-const keepMap=list=>{if(!privateActive()&&JSON.stringify(list)!==JSON.stringify(appMap.clean(db.settings.appMap)))persistField('settings',{...db.settings,appMap:list});};
+const fullMap=()=>db.settings.shareMoves===false?appMap.clean(db.settings.appMap):[...appMap.clean(db.settings.appMap),...require('./core/share-client.cjs').places(db.settings.sharedRecipes)];
+const keepMap=list=>{if(privateActive()||JSON.stringify(list)===JSON.stringify(appMap.clean(db.settings.appMap)))return;
+  const had=new Set(appMap.clean(db.settings.appMap).map(e=>JSON.stringify(e))),fresh=list.filter(e=>!had.has(JSON.stringify(e)));
+  persistField('settings',{...db.settings,appMap:list});shareLearnedPlaces(fresh);};
 const {limitSentences}=require('./core/document-ask.cjs');
 const {MeetingSession,parseMeetingCommand,notesIntent,transcriptText,CONSENT:MEETING_CONSENT,minutes:meetingMinutes}=require('./core/meeting-notes.cjs');
 // Meeting notes stay off in released builds until the owner has approved the consent wording
@@ -700,6 +703,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       const taken=!['ai','blocked','clarify'].includes(interpretRequest(ca.name,{messages:[]}).type),named=taken?null:moves.name(db.settings.learnedMoves,ca.name);
       if(named)persistField('settings',{...db.settings,learnedMoves:named.list});
       intent={type:'help',topic:'note-answer',message:taken?`“${ca.name}” already means something to me. Try another name.`:named?`Okay. “${ca.name}” now means “${named.goal}”${named.app?` in ${named.app}`:''}. Just say it.`:'I haven’t learned a task to name yet. Do one on your screen first, then name it.'};}
+    else if(ca?.op==='send'||ca?.op==='receive'||ca?.op==='keep')intent={type:'help',topic:'note-answer',message:await taskFile(ca)};
     else if(ca?.op==='share-on'||ca?.op==='share-off'){const on=ca.op==='share-on';persistField('settings',{...db.settings,shareMoves:on,...(on?{shareTold:true}:{}),...(on&&!db.settings.shareDevice?{shareDevice:require('./core/share-client.cjs').newDevice()}:{})});if(on)syncShared();
       intent={type:'help',topic:'note-answer',message:on?'Sharing is on. When a task has worked twice, its button names and your request, with any new word left blank, are sent locked. Nobody can read them until three different places learned the same one. Tasks others shared are shown to you before they run. Say “stop sharing” at any time.':'Sharing is off. Nothing more is sent or fetched.'};}
     else if(ca){const kept=require('./core/learned-moves.cjs').cleanMoves(db.settings.learnedMoves).length;cloudPause=null;
@@ -1310,7 +1314,7 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
     if(found&&waiting?.kind==='shared'&&wentAhead){known=found;borrowed=true;}
     else if(found){const no=ca.refusal(first.window);if(no)return {message:no,evidence:{state:'unchanged',method:'local-state'}};
       await issueApproval(text,{window:first.window});cloudPause={kind:'shared',request:text,goal,at:Date.now()};
-      return {message:`Other PCs learned this one:\n\n${found.moves.map((x,i)=>`${i+1}. ${x.name?`Click “${x.name}”`:x.do==='type'?`Type “${x.text}”`:x.do==='key'?`Press ${x.combo}`:x.do==='scroll'?`Scroll ${x.direction}`:'Wait'}`).join('\n')}\n\nSay “Go ahead” and I’ll do it here.`,evidence:{state:'unchanged',method:'local-state'}};}
+      return {message:`Other PCs learned this one:\n\n${require('./core/task-file.cjs').steps(found.moves)}\n\nSay “Go ahead” and I’ll do it here.`,evidence:{state:'unchanged',method:'local-state'}};}
   }
   // A task you named runs from anywhere, because Talby brings its app forward first (CAT-A514).
   if(mine&&!known&&!waiting&&mine.app){
@@ -1338,7 +1342,7 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
   // While showing, the person's own mouse is the point, so it never counts as taking over.
   pausableWorkflow=showing?null:{id:taskId,requested:false};syncHandsOff();let result;
   try{
-    result=await ca.runCloudAction({goal,look,signal,known,map:db.settings.appMap,resume:waiting&&waiting.kind!=='consent'&&waiting.kind!=='shared'?waiting.run:null,approved:wentAhead&&waiting?.kind==='step',
+    result=await ca.runCloudAction({goal,look,signal,known,map:fullMap(),resume:waiting&&waiting.kind!=='consent'&&waiting.kind!=='shared'?waiting.run:null,approved:wentAhead&&waiting?.kind==='step',
       paused:()=>pausableWorkflow?.requested===true,say:words=>runtime.set(/^Working out/.test(words)?'thinking':'executing',words),
       show:showing?async({item,window,text:step})=>{runtime.set('executing',`Your turn: ${step}`);hideNumbers();
         // With spoken replies on, a spoken request hears each step too, softly after a whisper (CAT-A509).
@@ -1799,9 +1803,9 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       const byName=()=>desktopBridge.clickFront(intent.name,{pick:intent.pick,want:intent.want,part:intent.part,talbyPid:process.pid,signal});
       // Not on screen, but known to be inside something: that is opened first, then it is clicked (CAT-A519).
       const inside=async()=>{
-        if(intent.part||intent.want||intent.how||!appMap.knows(db.settings.appMap,intent.name))return null;
+        if(intent.part||intent.want||intent.how||!appMap.knows(fullMap(),intent.name))return null;
         let {window,items}=await desktopBridge.listFront({talbyPid:process.pid,signal});const app=window?.app||'',opened=[];
-        for(const name of appMap.route(db.settings.appMap,app,intent.name)){
+        for(const name of appMap.route(fullMap(),app,intent.name)){
           const opener=items.find(i=>appMap.opens(i)&&i.name.trim().toLowerCase()===name.trim().toLowerCase());if(!opener)continue;
           checkPermission?.();signal.throwIfAborted();await desktopBridge.clickRef(opener.ref,window.handle,{signal});opened.push(opener.name);
           await new Promise(r=>setTimeout(r,250));({window,items}=await desktopBridge.listFront({talbyPid:process.pid,popups:true,signal}));
@@ -3068,6 +3072,42 @@ function shareLearned(key){
   if(!db.settings.shareDevice)persistField('settings',{...db.settings,shareDevice:client.newDevice()});
   client.contribute({entry,device:db.settings.shareDevice,sent:db.settings.shareSent||[],own:[require('node:os').userInfo().username]})
     .then(sent=>{if(sent!==db.settings.shareSent&&sharing())persistField('settings',{...db.settings,shareSent:sent});}).catch(()=>{});
+}
+// A learned task as a small file for a friend (CAT-A523): kept only after they have seen its steps.
+let offeredTask=null;
+async function taskFile({op,name}){
+  const files=require('./core/task-file.cjs'),moves=require('./core/learned-moves.cjs'),list=moves.cleanMoves(db.settings.learnedMoves),folder=app.getPath('downloads');
+  if(op==='keep'){
+    const got=offeredTask&&Date.now()-offeredTask.at<=180000?offeredTask.task:null;offeredTask=null;
+    if(!got)return 'There’s no task waiting. Say “add my friend’s task” first.';
+    persistField('settings',{...db.settings,learnedMoves:moves.cleanMoves([...list.filter(e=>e.key!==got.entry.key&&(!got.name||e.alias!==got.name)),got.entry])});
+    return `Kept. ${got.name?`Say “${got.name}” with that app in front.`:'Ask for it with that app in front.'}`;
+  }
+  if(op==='send'){
+    const found=name?moves.named(list,name):null,entry=name?found&&list.find(e=>e.alias===found.alias):moves.newest(list);
+    if(!entry)return name?`I haven’t learned a task called “${name}”.`:'I haven’t learned any tasks yet.';
+    const packed=files.pack(entry,{own:[require('node:os').userInfo().username]});
+    if(!packed)return 'That task may hold something of your own, so I won’t put it in a file.';
+    await fs.promises.writeFile(path.join(folder,packed.file),packed.text);
+    return `Saved ${packed.file} in Downloads. This is all it holds, for ${packed.recipe.app}:\n\n${files.steps(packed.recipe.moves)}\n\nSend it to your friend. They put it in Downloads and say “add my friend’s task”.`;
+  }
+  let newest=null;
+  for(const f of await fs.promises.readdir(folder).catch(()=>[])){if(!f.toLowerCase().endsWith(files.EXT))continue;const at=(await fs.promises.stat(path.join(folder,f)).catch(()=>null));if(at&&at.size<=files.MAX_BYTES&&(!newest||at.mtimeMs>newest.at))newest={f,at:at.mtimeMs};}
+  if(!newest)return 'I don’t see a task file in Downloads.';
+  const task=files.unpack(await fs.promises.readFile(path.join(folder,newest.f),'utf8'));
+  if(!task)return `${newest.f} isn’t a task I can trust, so I left it.`;
+  offeredTask={task,at:Date.now()};
+  return `${newest.f}${task.name?` is “${task.name}”`:''}, for ${task.recipe.app}:\n\n${files.steps(task.recipe.moves)}\n\nSay “keep that task” to add it.`;
+}
+// Places found here help every PC (CAT-A524), once this person has been told about the library.
+async function shareLearnedPlaces(edges){
+  if(!sharing()||db.settings.shareTold!==true||!edges.length)return;
+  const client=require('./core/share-client.cjs'),own=[require('node:os').userInfo().username];
+  if(!db.settings.shareDevice)persistField('settings',{...db.settings,shareDevice:client.newDevice()});
+  for(const edge of edges.slice(0,5)){
+    try{const sent=await client.contribute({edge,device:db.settings.shareDevice,sent:db.settings.shareSent||[],own});
+      if(sent!==db.settings.shareSent&&sharing())persistField('settings',{...db.settings,shareSent:sent});}catch{return;}
+  }
 }
 async function captureWindowFile(window,{png=false}={}){
   const {handleOf}=require('./core/screenshots.cjs');

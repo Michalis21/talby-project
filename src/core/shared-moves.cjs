@@ -8,6 +8,8 @@ const crypto=require('node:crypto');
 const {fold}=require('./screen-memory.cjs');
 const {personalReason}=require('./free-eligibility.cjs');
 const moves=require('./learned-moves.cjs');
+const appMap=require('./app-map.cjs');
+const {riskyName}=require('./risky-click.cjs');
 
 const NEED=3,BLANK='namehere';
 // Names of commands only: list items, files, links and painted words are content, and content is never shared.
@@ -38,8 +40,16 @@ function shareable(entry,{own=[]}={}){
   }
   return {v:1,app,goal,expect,moves:steps};
 }
+// A place in an app (“Night mode is inside More”), shared the same way so every PC learns its way around (CAT-A524).
+function place(edge,{own=[]}={}){
+  if(!edge||![edge.app,edge.from,edge.to].every(v=>typeof v==='string'&&v.trim()&&v.length<=80))return null;
+  const app=fold(edge.app),from=fold(edge.from),to=fold(edge.to);
+  if(!KINDS.has(edge.toKind)||!appMap.opens({name:edge.from,kind:edge.fromKind})||![app,from,to].every(t=>t&&plain(t,own))||riskyName(to))return null;
+  return {v:1,map:true,app,from,fromKind:edge.fromKind,to,toKind:edge.toKind};
+}
 // Read back through the same rules, so a forged or damaged recipe is dropped.
 function accept(recipe){
+  if(recipe?.map===true){const again=place(recipe);return again&&JSON.stringify(again)===JSON.stringify(recipe)?{recipe:again,place:{app:again.app,from:again.from,to:again.to,fromKind:again.fromKind,toKind:again.toKind}}:null;}
   if(!recipe||recipe.v!==1||typeof recipe.goal!=='string'||typeof recipe.app!=='string'||!Array.isArray(recipe.moves))return null;
   const slotted=recipe.moves.some(m=>m?.do==='type');
   const [before,after]=slotted?recipe.goal.split(BLANK).map(s=>s.trim()):[];
@@ -93,4 +103,4 @@ function library(text,signature,publicKey){
 }
 // The same lookup as for tasks learned here, new words and all.
 const recall=(entries,goal,app)=>{for(let i=0;i<entries.length;i+=moves.MAX){const found=moves.recall(entries.slice(i,i+moves.MAX),goal,app);if(found)return found;}return null;};
-module.exports={NEED,BLANK,shareable,accept,seal,open,library,recall};
+module.exports={NEED,BLANK,shareable,place,accept,seal,open,library,recall};

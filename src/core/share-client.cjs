@@ -16,8 +16,8 @@ async function call(fetcher,name,body){
   return response.json();
 }
 // Sends one learned task once. Returns the tags sent so far, unchanged when nothing may be shared.
-async function contribute({entry,device,sent=[],own=[],fetcher=fetch}){
-  const recipe=shared.shareable(entry,{own}),piece=recipe&&shared.seal(recipe,device);
+async function contribute({entry,edge,device,sent=[],own=[],fetcher=fetch}){
+  const recipe=edge?shared.place(edge,{own}):shared.shareable(entry,{own}),piece=recipe&&shared.seal(recipe,device);
   if(!piece||sent.includes(piece.tag))return sent;
   return await call(fetcher,'contribute',piece)===true?[...sent,piece.tag].slice(-KEPT):sent;
 }
@@ -32,9 +32,11 @@ async function sync({after=0,recipes=[],fetcher=fetch}){
   return {after:cursor,recipes:clean(found)};
 }
 const clean=list=>(Array.isArray(list)?list:[]).filter(r=>shared.accept(r)).slice(-KEPT);
+// The places other PCs found, shaped like this PC's own map. Put first, a place learned here still wins.
+const places=recipes=>clean(recipes).filter(r=>r.map).map(r=>shared.accept(r).place);
 // A shared recipe for this request, in the shape of a task learned here.
 function recall(recipes,goal,app){
-  for(const r of [...clean(recipes)].reverse()){const found=moves.recall([shared.accept(r).entry],goal,app);if(found)return found;}
+  for(const r of [...clean(recipes)].reverse()){if(r.map)continue;const found=moves.recall([shared.accept(r).entry],goal,app);if(found)return found;}
   return null;
 }
-module.exports={newDevice,contribute,sync,recall,clean,DAY};
+module.exports={newDevice,contribute,sync,recall,places,clean,DAY};
