@@ -23,9 +23,9 @@ async function check(browser,[colorScheme,width,height,reducedMotion]){
   await open();await page.waitForTimeout(350);await shot('open');
   assert.ok((await rows()).length>=16,'an empty search lists every place');
   assert.equal(await page.evaluate(()=>document.activeElement.id),'finder-input');
-  assert.match(await page.textContent('#finder-say'),/Next time, say “What’s on my calendar today\?”/);
+  assert.match(await page.textContent('#finder-say'),/Next time, say “Open settings”/);
   // The keyboard moves the selection, never the typing.
-  await page.keyboard.press('ArrowDown');assert.equal(await picked(),'Timers');
+  await page.keyboard.press('ArrowDown');assert.equal(await picked(),'What I know');
   await page.keyboard.press('ArrowUp');await page.keyboard.press('ArrowUp');assert.equal(await picked(),'Focus mode','the list wraps');
   assert.ok(await page.evaluate(()=>{const row=document.querySelector('[aria-selected=true]').getBoundingClientRect(),list=document.querySelector('#finder-list').getBoundingClientRect();return row.bottom<=list.bottom&&row.top>=list.top;}),'the selected row is in view');
   assert.equal(await page.getAttribute('#finder-input','aria-activedescendant'),await page.getAttribute('.finder-row[aria-selected=true]','id'));

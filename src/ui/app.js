@@ -1332,7 +1332,7 @@ async function showWorkflows(){
 // did. `say` is the request that does the same by voice, and is only given where Talby really understands it
 // (tests/finder.test.cjs asks the intent parser about every one).
 const PLACES=[
-  {label:'Settings',words:'settings preferences options',icon:'settings',run:()=>settingsModal()},
+  {label:'Settings',words:'settings preferences options',icon:'settings',say:'Open settings',run:()=>settingsModal()},
   {label:'What I know',words:'what i know memory remember preferences personal about me',icon:'memory',run:()=>window.TalbyPersonal?.open()},
   {label:'All conversations',words:'history conversations chats past',icon:'history',run:()=>history(false)},
   {label:'All commands',words:'commands explore help what can you do',icon:'compass',say:'What can you do?',run:()=>explore()},
