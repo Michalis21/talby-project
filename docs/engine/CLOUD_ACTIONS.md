@@ -74,3 +74,12 @@ Not switched on: there is no server yet and nothing is sent. `src/core/shared-mo
 - A recipe travels locked with one piece of its key. Three different PCs that learned the very same recipe are needed before it can be read.
 - The published list is signed; every recipe is checked again on the PC and run with the same guards as a task learned there.
 - Limits: a server operator could still guess a very common recipe and test the guess, and one person with several PCs counts several times, so the server also needs a rate limit and a review of what it publishes.
+
+## Pictures (CAT-A521)
+
+For something that is only drawn, with no name and no words. Offered only after words were already tried and nothing was pressed.
+
+- Its own yes. One still of one window, never the desktop; every word the PC can read is painted grey first. If the words can't be read, nothing is sent. Words the reader misses would still show.
+- Only a free model that reads pictures and keeps nothing. The AI only points: Talby marks the spot and presses it after a second "Go ahead". Never learned, never "Done".
+- "Turn off cloud actions" withdraws the yes.
+- Not measured with a real model: whether a free one with zero retention exists on a given day, and how often it points at the right spot.

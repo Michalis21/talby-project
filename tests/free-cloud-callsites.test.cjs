@@ -16,8 +16,13 @@ test('the main answer path passes every provenance flag to the eligibility check
   const text=src.join('\n');
   assert.match(text,/originsOf\(intent\)/);
 });
-test('cloud actions: two call sites, the step and the plan made in a pause, each behind consent, private mode, Local only and the personal-details check (CAT-A501)',()=>{
-  const text=src.join('\n');assert.equal((text.match(/freeCloud\.act\(/g)||[]).length,2);
+test('cloud actions: three call sites, the step, the plan made in a pause and the picture, each behind consent, private mode, Local only and the personal-details check (CAT-A501)',()=>{
+  const text=src.join('\n');assert.equal((text.match(/freeCloud\.act\(/g)||[]).length,3);
+  // The picture is taken only from cloudAction, after its gates and its own yes, and never of a refused window.
+  const look=text.slice(text.indexOf('async function pointByPicture('),text.indexOf('async function captureWindowFile('));
+  for(const gate of [/refusal\(window\)/,/foregroundWindow/,/picture\.mask\(/,/freeCloud\.act\(/])assert.match(look,gate);
+  assert.equal((text.match(/return pointByPicture\(/g)||[]).length,2);
+  assert.match(text,/result\.run\.sight&&[^\n]*\{\s*if\(db\.settings\.cloudPictures===true\)return pointByPicture\(/);
   const early=text.slice(text.indexOf('async function planInPause('),text.lastIndexOf('freeCloud.act('));
   for(const gate of [/privateActive\(\)/,/'local','manual'/,/cloudActions!==true/,/personalReason\(goal\)/,/refusal\(window\)/])assert.match(early,gate);
   const body=text.slice(text.indexOf('async function cloudAction('),text.indexOf('freeCloud.act('));

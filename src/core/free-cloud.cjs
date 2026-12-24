@@ -33,14 +33,14 @@ class FreeCloudError extends Error{
 // Pick the free chat models to try, best first. A model stays out when its own
 // description says that prompts may be kept or used for training; the request
 // also demands data_collection:"deny", so the routing layer refuses any host that keeps prompts.
-function chooseModels(list,{now=Date.now(),actions=false,only=null}={}){
+function chooseModels(list,{now=Date.now(),actions=false,pictures=false,only=null}={}){
   const rows=[];
   for(const m of Array.isArray(list)?list:[]){
     const id=typeof m?.id==='string'?m.id:'';
     if(!/^[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._:-]*:free$/i.test(id))continue;
     const input=m.architecture?.input_modalities,output=m.architecture?.output_modalities;
     if(!Array.isArray(input)||!input.includes('text')||!Array.isArray(output)||output.length!==1||output[0]!=='text')continue;
-    if(!(m.context_length>=MIN_CONTEXT))continue;
+    if(!(m.context_length>=MIN_CONTEXT)||pictures&&!input.includes('image'))continue;
     if(m.pricing?.prompt!=='0'||m.pricing?.completion!=='0')continue;
     if(m.expiration_date&&Date.parse(m.expiration_date)<=now)continue;
     if(KEEPS_PROMPTS.test(String(m.description||'')))continue;
@@ -237,7 +237,7 @@ class FreeCloud extends EventEmitter{
   }
   // One planning request for a cloud action (cloud-actions.cjs): a short JSON reply in a fixed shape, never streamed.
   // Stricter than ask(): the names on a screen go only to hosts that keep nothing at all (zero data retention).
-  async act(messages,schema,signal){
+  async act(messages,schema,signal,{picture=false}={}){
     if(!this.key)throw new FreeCloudError('not_connected','Free AI is not connected.');
     this.rollDay();
     if(this.exhaustedUntil>this.clock()||this.usage.remaining<=0)throw new FreeCloudError('used_up','Today’s free AI allowance is used up.',{resetAt:this.snapshot().resetsAt});
@@ -246,7 +246,7 @@ class FreeCloud extends EventEmitter{
     try{
       if(!this.catalogue.length)await this.refresh(signal).catch(error=>{if(signal?.aborted)throw error;});
       const none=()=>new FreeCloudError('unavailable','No free AI that keeps nothing can plan steps right now.');
-      let models=chooseModels(this.catalogue,{now:this.clock(),actions:true,only:this.keepsNothing});if(!models.length)throw none();
+      let models=chooseModels(this.catalogue,{now:this.clock(),actions:true,pictures:picture,only:this.keepsNothing});if(!models.length)throw none();
       this.usage.used+=1;this.usage.exact=false;this.rollDay();this.persist();this.emit('update',this.snapshot());
       const transport=AbortSignal.any([signal||new AbortController().signal,AbortSignal.timeout(60000)]);
       const send=async list=>{try{return await this.fetcher(API+'/chat/completions',{method:'POST',redirect:'error',signal:transport,
@@ -262,7 +262,7 @@ class FreeCloud extends EventEmitter{
         const list=await this.fetcher(API+'/endpoints/zdr',{redirect:'error',signal:transport}).then(r=>r.ok?r.json():null).catch(()=>null);
         if(!Array.isArray(list?.data))throw none();
         this.keepsNothing=new Set(list.data.map(e=>e?.model_id).filter(id=>typeof id==='string'));
-        models=chooseModels(this.catalogue,{now:this.clock(),actions:true,only:this.keepsNothing});if(!models.length)throw none();
+        models=chooseModels(this.catalogue,{now:this.clock(),actions:true,pictures:picture,only:this.keepsNothing});if(!models.length)throw none();
         response=await send(models);
       }
       this.setOffline(false);
