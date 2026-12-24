@@ -16,6 +16,6 @@ test('a key is checked before it is kept, and accounts take turns around a full 
 });
 test('with a capable model, orders in any wording are worked out instead of refused or chatted about',()=>{
   const goal=(t,smart)=>cloudGoal(t,interpretRequest(t,{messages:[]}),{smart});
-  for(const t of ['ok now buy me this jacket','find me an affordable north face jacket','I want to see my order history','put some relaxing music on spotify for me'])assert.ok(goal(t,true),t);
-  for(const t of ['what is the capital of France?','why is the sky blue','write a poem about turtles','delete all my files'])assert.equal(goal(t,true),null,t);
+  for(const t of ['ok now buy me this jacket','find me an affordable north face jacket','I want to see my order history','put some relaxing music on spotify for me','give me a fresh tab','keep my work before the battery dies','oh no, take back what i just did'])assert.ok(goal(t,true),t);
+  for(const t of ['what is the capital of France?','why is the sky blue','write a poem about turtles','give me some dinner ideas','make me laugh','delete all my files'])assert.equal(goal(t,true),null,t);
 });

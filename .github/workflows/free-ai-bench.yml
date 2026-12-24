@@ -52,7 +52,7 @@ jobs:
             $ready = $false
             foreach ($i in 1..120) { try { Invoke-RestMethod http://127.0.0.1:8080/health | Out-Null; $ready = $true; break } catch { Start-Sleep -Seconds 2 } }
             if (-not $ready) { throw 'The on-device model did not start.' }
-            node scripts/free-ai-bench.cjs --models talby-local --out bench.json
+            node scripts/free-ai-bench.cjs --models talby-local --wide --out bench.json
           } finally { Stop-Process -Id $p.Id -Force }
         env:
           BENCH_URL: http://127.0.0.1:8080/v1

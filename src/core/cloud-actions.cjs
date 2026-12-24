@@ -359,8 +359,8 @@ function cloudGoal(text,intent,{afterAnswer=false,writing=false,smart=false}={})
   const s=fold(text).replace(/^(?:hey |ok |okay )?talby /,'');
   // Words after a colon, or words to be turned into something, are for the AI to write. Files are never handed over in bulk.
   if(smart&&!writing&&!/:\s+\S/.test(text)&&!/^(?:delete|remove|clear|wipe|erase)\b.*\b(?:all|every)\b/.test(s)){
-    const said=s.replace(/^(?:(?:hey|ok|okay|so|now|please|and) )+/,''),order=said.replace(WISH,'').replace(/^(?:please |now |just )+/,''),question=text.trim().endsWith('?')&&!WISH.test(said);
-    if(!question&&(WISH.test(said)&&!/^(?:what|why|how|who|when|where)\b/.test(order)||ORDER.test(order)||/^(?:buy|order|book|find|put|play|get|take|bring|pick|choose|fill|reply|message|check|look)\b/.test(order))&&!/^(?:write|tell me|explain|summari[sz]e|translate|draft|describe)\b/.test(order))return text.trim();
+    const said=s.replace(/^(?:(?:hey|ok|okay|so|now|please|and|oh no|oh) )+/,''),order=said.replace(WISH,'').replace(/^(?:please |now |just )+/,''),question=text.trim().endsWith('?')&&!WISH.test(said);
+    if(!question&&(WISH.test(said)&&!/^(?:what|why|how|who|when|where)\b/.test(order)||ORDER.test(order)||/^(?:give|keep|make|stop|let|highlight|hide|show|load|save|call)\b.*\b(?:this|these|here|my work|tab|page|window|files?|folder)\b/.test(order)||/^(?:buy|order|book|find|put|play|get|take|bring|pick|choose|fill|reply|message|check|look)\b/.test(order))&&!/^(?:write|tell me|explain|summari[sz]e|translate|draft|describe|make me (?:laugh|smile)|give me (?:some |an? |a few )?(?:\w+ )?(?:ideas?|advice|recipes?|examples?|suggestions?))\b/.test(order))return text.trim();
   }
   if(/:\s+\S/.test(text)||/\binto (?:a|an|the)? ?\w+$/.test(s)&&!IN_APP.test(s)||/^(?:delete|remove|clear) (?:all|every)\b.*\b(?:files?|folders?|photos|documents|emails|messages)\b/.test(s))return null;
   const made=/^(?:make|create|write|show|find|add|start|check|set) (?:me |up )?(?:a|an|some) /.test(s)&&!/\b(?:here|this|these)\b/.test(s)&&!IN_APP.test(s);
