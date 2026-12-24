@@ -4,9 +4,11 @@
 // is clearly about what was asked, and never for anything personal.
 const { findSources } = require('./research.cjs');
 const ASKS = /^(?:(?:what|who)(?:'s| is| are| was| were)|what(?:'s| is) meant by|tell me about)\s+(?:an? |the )?(.{2,60}?)[?.!]*$/i;
+// "Where is …" and "when was … born, built or founded" are answered by the same opening lines.
+const WHERE_WHEN = /^(?:where(?:'s| is| are)|when (?:was|were))\s+(?:an? |the )?(.{2,60}?)(?: (?:born|built|founded|invented|made|established|created))?[?.!]*$/i;
 const PERSONAL = /\b(?:my|mine|our|i|me|we|you|your|his|her|their|this|that|these|those|today|tonight|tomorrow|now|time|date|weather|best|better|difference|wrong)\b/i;
 function topicOf(text) {
-  const topic = ASKS.exec(String(text || '').trim())?.[1]?.trim();
+  const said = String(text || '').trim(), topic = (ASKS.exec(said) || WHERE_WHEN.exec(said))?.[1]?.trim();
   return topic && topic.split(/\s+/).length <= 6 && !PERSONAL.test(topic) && !/\d\s*[-+*/x]\s*\d/.test(topic) ? topic : '';
 }
 const words = (s) => String(s).toLowerCase().replace(/\([^)]*\)/g, '').replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter((w) => w && !['a', 'an', 'the', 'of'].includes(w)).map((w) => w.replace(/s$/, ''));

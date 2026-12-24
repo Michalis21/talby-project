@@ -4,7 +4,10 @@ test('only plain, impersonal what and who questions are looked up (CAT-A466)',()
   assert.equal(topicOf('What is photosynthesis?'),'photosynthesis');
   assert.equal(topicOf("who's Ada Lovelace"),'Ada Lovelace');
   assert.equal(topicOf('tell me about the Eiffel Tower'),'Eiffel Tower');
-  for(const no of ['what is my password','what is the time','what is the best laptop','what is 2 + 2','who are you','write me a poem','what is the difference between tea and coffee'])assert.equal(topicOf(no),'',no);
+  assert.equal(topicOf('where is the Eiffel Tower?'),'Eiffel Tower');
+  assert.equal(topicOf('when was Ada Lovelace born'),'Ada Lovelace');
+  assert.equal(topicOf('when was Rome founded?'),'Rome');
+  for(const no of ['where is my file','when is the next holiday','what is my password','what is the time','what is the best laptop','what is 2 + 2','who are you','write me a poem','what is the difference between tea and coffee'])assert.equal(topicOf(no),'',no);
 });
 test('an article is used only when it is clearly about the question',async()=>{
   assert.equal(about('eiffel tower','Eiffel Tower'),true);
