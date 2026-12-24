@@ -1,5 +1,5 @@
 'use strict';
-// Talking to the shared library (CAT-A522). Off until the person says "share what you learn". It sends only locked recipe
+// Talking to the shared library (CAT-A522). On unless the person says "stop sharing". It sends only locked recipe
 // pieces and asks only for what became readable since last time; every recipe is opened and checked on this PC.
 const crypto=require('node:crypto');
 const shared=require('./shared-moves.cjs');

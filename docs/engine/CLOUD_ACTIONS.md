@@ -68,7 +68,7 @@ Talby remembers what a control sits inside, so "click Night mode" also works whi
 
 ## Shared library, the core (CAT-A520)
 
-Off until the person says "share what you learn" (CAT-A522). `src/core/shared-moves.cjs` holds the rules.
+On by default (Mike, 24 Dec); "stop sharing" or "turn off cloud actions" ends it. The person is told once before anything of theirs is sent (CAT-A522). `src/core/shared-moves.cjs` holds the rules.
 
 - Shared: the request with the new word left blank, the app, command names and keys. Only after the task worked again by itself. Never typed words, content (list items, links, files, painted words), app opening, or anything that reads as personal.
 - A recipe travels locked with one piece of its key. Three different PCs that learned the very same recipe are needed before it can be read.
