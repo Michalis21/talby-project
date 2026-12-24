@@ -47,12 +47,12 @@ async function run(){
    await take('waiting');
    await step('executing','Opening your app…');assert.equal(await status(),'Opening your app…');assert.equal(await page.locator('#faster-answers').count(),0);
    await page.evaluate(()=>render(window.__calm));
-   const control=page.locator('#settings-button');
+   const control=page.locator('#search');
    await control.hover();
    if(reducedMotion==='no-preference'){
-     await page.waitForSelector('#settings-button[data-lit]');
+     await page.waitForSelector('#search[data-lit]');
      await page.emulateMedia({reducedMotion:'reduce'});
-     await page.waitForSelector('#settings-button[data-lit]',{state:'detached'});
+     await page.waitForSelector('#search[data-lit]',{state:'detached'});
      await page.emulateMedia({reducedMotion:'no-preference'});
    }else assert.equal(await control.getAttribute('data-lit'),null);
    await page.evaluate(()=>{

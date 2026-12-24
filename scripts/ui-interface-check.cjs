@@ -43,6 +43,8 @@ async function check(name,fn){if(seen++%parts!==part-1)return;try{await fn();res
     await p.reload({waitUntil:'networkidle'});
   };
 
+  // Settings lives in the menu (the one button), so open it the way a person does.
+  const openSettings=async p=>{await p.click('#search');await p.click('.finder-row:has-text("Settings")');};
   await check('answers and actions show where they came from; old unmarked actions show nothing',async()=>{
     const p=await page(1280,800);await seedConversation(p);
     const rows=await p.$$eval('#thread article.message.assistant',nodes=>nodes.map(n=>{const r=n.querySelector('.message-route');return r&&!r.hidden?r.textContent+(r.hasAttribute('data-low-accuracy')?' [caution]':''):'';}));
@@ -53,8 +55,8 @@ async function check(name,fn){if(seen++%parts!==part-1)return;try{await fn();res
   for(const [width,height] of [[1280,800],[390,844]])await check(`intelligence modes switch by keyboard and persist (${width}px)`,async()=>{
     const p=await page(width,height);await seedConversation(p);
     // Calm layout: the account screen is reached from Settings at every width (the side panel is gone).
-    const opener='settings-button';
-    await p.focus('#'+opener);await p.keyboard.press('Enter');
+    const opener='search';
+    await p.focus('#'+opener);await p.keyboard.press('Enter');await p.click('.finder-row:has-text("Settings")');
     await p.waitForSelector('#settings-account');await p.click('#settings-account');
     await p.waitForSelector('#route-modes');
     assert.equal(await p.$eval('input[name=route-mode]:checked',e=>e.value),'auto');
@@ -83,7 +85,7 @@ async function check(name,fn){if(seen++%parts!==part-1)return;try{await fn();res
       Object.defineProperty(window,'talby',{configurable:true,get:()=>bridge,set:value=>{const snapshot=value.snapshot,subscribe=value.subscribe;value.snapshot=async()=>({...(await snapshot()),account});value.subscribe=fn=>subscribe(next=>fn({...next,account}));bridge=value;}});});
     await seedConversation(p);
     await p.evaluate(()=>{window.__accountCalls=[];const original=window.talby.account;window.talby.account=async action=>{window.__accountCalls.push(action);if(action==='export')return {saved:true};if(action==='delete')return {deleted:true};return original?.(action);};});
-    const opener='settings-button';await p.click('#'+opener);
+    const opener='search';await openSettings(p);
     await p.waitForSelector('#settings-account');await p.click('#settings-account');
     await p.waitForSelector('.account-rights');
     assert.equal(await p.$eval('.account-rights',d=>d.open),false,'rights stay folded by default');
@@ -206,7 +208,7 @@ async function check(name,fn){if(seen++%parts!==part-1)return;try{await fn();res
 
   await check('settings and Explore never print an unavailable shortcut',async()=>{
     const p=await page(1280,800);await p.goto(app,{waitUntil:'networkidle'});
-    await p.click('#settings-button');await p.waitForSelector('.voice-control');
+    await openSettings(p);await p.waitForSelector('.voice-control');
     const voice=await p.$eval('.voice-control p',e=>e.textContent);
     assert.doesNotMatch(voice,/Desktop app required|Shortcut unavailable/);assert.match(voice,/beta/);
     await p.keyboard.press('Escape');await p.evaluate(()=>document.getElementById('explore').click());await p.waitForSelector('#modal .dialog-copy');
@@ -287,7 +289,7 @@ async function check(name,fn){if(seen++%parts!==part-1)return;try{await fn();res
   await check('dictation settings: on/off, word list and copy go through the dictation channel',async()=>{
     const p=await page(1280,900);await p.goto(app,{waitUntil:'networkidle'});
     await p.evaluate(async()=>{const s=await window.talby.snapshot();window.__calls=[];window.talby.dictation=async v=>{window.__calls.push(v);if(v.action==='enabled')throw new Error('Talby could not save this setting.');return {};};render({...s,dictation:{enabled:true,available:true,active:false,shortcut:'Ctrl + Shift + D',dictionary:[{write:'Alevizos',heard:['alevisos']}],last:{words:2,at:1}}});});
-    await p.click('#settings-button');await p.waitForSelector('#dictation-enabled');
+    await openSettings(p);await p.waitForSelector('#dictation-enabled');
     assert.equal(await p.$eval('#dictation-words',e=>e.value),'Alevizos = alevisos');
     await p.fill('#dictation-words','Alevizos = alevisos, alevizo\n\nKubernetes');await p.click('#dictation-save-words');
     await p.waitForFunction(()=>document.getElementById('dictation-status').textContent==='Words saved.');
@@ -303,7 +305,7 @@ async function check(name,fn){if(seen++%parts!==part-1)return;try{await fn();res
       await p.evaluate(sz=>{const d=JSON.parse(localStorage.getItem('talby-preview-v1'));d.settings.textSize=sz;localStorage.setItem('talby-preview-v1',JSON.stringify(d));},size);
       await p.reload({waitUntil:'networkidle'});
       sizes[size]=await p.evaluate(()=>['.welcome-say-words','.welcome-say-result','#voice-invitation','#intro-prompt','#command'].map(s=>parseFloat(getComputedStyle(document.querySelector(s)).fontSize)));
-      await p.click('#settings-button');await p.waitForSelector('#settings-save');
+      await openSettings(p);await p.waitForSelector('#settings-save');
       sizes[size].push(parseFloat(await p.$eval('#settings-save',e=>getComputedStyle(e).fontSize)));
     }
     sizes.standard.forEach((value,i)=>assert.ok(sizes['extra-large'][i]>=value+3,`element ${i} grows (${value} → ${sizes['extra-large'][i]})`));
@@ -311,20 +313,20 @@ async function check(name,fn){if(seen++%parts!==part-1)return;try{await fn();res
   await check('wake word is its own beta setting and saves through its own channel',async()=>{
     const p=await page(1280,900);await p.goto(app,{waitUntil:'networkidle'});
     await p.evaluate(async()=>{const s=await window.talby.snapshot();window.__calls=[];window.talby.wakeWord=async v=>{window.__calls.push(['wake',v]);return {};};render({...s,settings:{...s.settings,wakeWordEnabled:false}});});
-    await p.click('#settings-button');await p.waitForSelector('#wake-word');
+    await openSettings(p);await p.waitForSelector('#wake-word');
     assert.equal(await p.$eval('#wake-word',e=>e.value),'off');
     assert.match(await p.textContent('#wake-word-help'),/^Beta\./);
     await p.click('#settings-save');await p.waitForFunction(()=>!document.getElementById('modal').open);
     assert.deepEqual(await p.evaluate(()=>window.__calls),[],'unchanged wake word is not re-sent');
     await p.evaluate(async()=>{const s=await window.talby.snapshot();render({...s,settings:{...s.settings,wakeWordEnabled:false}});});
-    await p.click('#settings-button');await p.waitForSelector('#wake-word');
+    await openSettings(p);await p.waitForSelector('#wake-word');
     await p.selectOption('#wake-word','on');await p.waitForFunction(()=>window.__calls.length===1);
     await p.click('#settings-save');await p.waitForFunction(()=>!document.getElementById('modal').open);
     assert.deepEqual(await p.evaluate(()=>window.__calls),[['wake',true]]);
   });
   await check('older app versions without a wake word setting show no wake word field',async()=>{
     const p=await page(1280,900);await p.goto(app,{waitUntil:'networkidle'});
-    await p.click('#settings-button');await p.waitForSelector('#wake-sensitivity');
+    await openSettings(p);await p.waitForSelector('#wake-sensitivity');
     assert.equal(await p.$('#wake-word'),null);
   });
 

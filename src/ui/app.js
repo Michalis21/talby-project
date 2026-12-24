@@ -1348,18 +1348,18 @@ async function showWorkflows(){
 // did. `say` is the request that does the same by voice, and is only given where Talby really understands it
 // (tests/finder.test.cjs asks the intent parser about every one).
 const PLACES=[
-  {label:'Calendar',words:'calendar events schedule agenda meetings',icon:'calendar',say:'What’s on my calendar today?',run:()=>$('calendar-tool').click()},
+  {label:'Settings',words:'settings preferences options',icon:'settings',say:'Open settings',run:()=>settingsModal()},
+  {label:'What I know',words:'what i know memory remember preferences personal about me',icon:'memory',run:()=>window.TalbyPersonal?.open()},
+  {label:'All conversations',words:'history conversations chats past',icon:'history',run:()=>history(false)},
+  {label:'All commands',words:'commands explore help what can you do',icon:'compass',say:'What can you do?',run:()=>explore()},
   {label:'Timers',words:'timer alarm countdown',icon:'timer',say:'Show my timers',run:()=>timers()},
+  {label:'Calendar',words:'calendar events schedule agenda meetings',icon:'calendar',say:'What’s on my calendar today?',run:()=>$('calendar-tool').click()},
   {label:'Attach a file',words:'file files attach upload document read',icon:'file',say:'Read a file',run:()=>attachFile()},
-  {label:'Create a PDF report',words:'pdf report document',icon:'file',say:'Create a PDF report',run:()=>send('Create a PDF report')},
-  {label:'Export this conversation',words:'export save share download conversation',icon:'share',say:'Export conversation',run:()=>$('export').click()},
   {label:'New conversation',words:'new chat start fresh clear',icon:'plus',run:()=>$('new-chat').click()},
   {label:'Quick actions',words:'quick actions apps shortcuts',icon:'grid',run:()=>quickActions()},
-  {label:'All commands',words:'commands explore help what can you do',icon:'compass',say:'What can you do?',run:()=>explore()},
-  {label:'All conversations',words:'history conversations chats past',icon:'history',run:()=>history(false)},
-  {label:'What I know',words:'what i know memory remember preferences personal about me',icon:'memory',run:()=>window.TalbyPersonal?.open()},
+  {label:'Create a PDF report',words:'pdf report document',icon:'file',say:'Create a PDF report',run:()=>send('Create a PDF report')},
+  {label:'Export this conversation',words:'export save share download conversation',icon:'share',say:'Export conversation',run:()=>$('export').click()},
   {label:'Extensions and permissions',words:'extensions permissions browser access chrome folders',icon:'shell',run:()=>window.TalbyExtensions?.open()},
-  {label:'Settings',words:'settings preferences options',icon:'settings',run:()=>settingsModal()},
   {label:'AI and account',words:'account ai model openrouter sign in cloud provider plan premium',icon:'panel',run:()=>account()},
   {label:'Intelligence and usage',words:'intelligence usage speed privacy local cloud',icon:'compass',run:()=>openIntelligence()},
   {label:'About Talby',words:'about version updates feedback help bug problem contact',icon:'shell',run:()=>openAbout()},
@@ -1430,7 +1430,7 @@ function renderFinder(fresh=false){
     if(usual.length)groups.push(['Your usual',usual]);
     const recent=state.chats.filter(chat=>chat.id!==state.active).slice(0,3).map(chatEntry);
     if(recent.length)groups.push(['Pick up again',recent]);
-    groups.push(['Go to',PLACES]);
+    groups.push(['Yours',PLACES.slice(0,4)],['Do',PLACES.slice(4,11)],['More',PLACES.slice(11)]);
   }else{
     if(finderAnswer)groups.push(['Answer',[{label:finderAnswer,icon:'check',kind:'answer',run:async()=>{try{await navigator.clipboard.writeText(finderAnswer);const chip=$('intelligence-chip');chip.classList.add('is-copied');setText($('toast-announcement'),'Answer copied.');setTimeout(()=>chip.classList.remove('is-copied'),1600);}catch{toast('The answer couldn’t be copied.');}}}]]);
     const chats=find.rank(raw,state.chats.map(chatEntry),4),places=find.rank(raw,PLACES,4),settings=find.rank(raw,SETTINGS,3),commands=find.rank(raw,finderCommands,5);
