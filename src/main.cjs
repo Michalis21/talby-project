@@ -1918,9 +1918,9 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
     if(intent.type==='address'){checkPermission?.();await shell.openExternal(intent.url);
       return {message:`Sent ${intent.host} to your default browser. The page itself was not checked.`,kind:'website',committed:true,commitMessage:'The website request was sent before cancellation completed.',evidence:{state:'handoff',method:'browser-url-handoff'}};}
     if(intent.type==='known-folder'&&intent.size){runtime.set('executing','Adding up file sizes…');checkPermission?.();return require('./core/folder-size.cjs').runFolderSize(knownFolderPath(intent.folder),KNOWN_FOLDERS[intent.folder]);}
-    if(intent.type==='known-folder'){const folder=knownFolderPath(intent.folder);if(intent.folder==='screenshots'&&!fs.existsSync(folder))throw Object.assign(new Error('There are no screenshots yet. Say “Take a screenshot” and it’s saved in Pictures › Screenshots.'),{notStarted:true});checkPermission?.();const problem=await shell.openPath(folder);
+    if(intent.type==='known-folder'){const folder=knownFolderPath(intent.folder);if(intent.folder==='screenshots'&&!fs.existsSync(folder))throw Object.assign(new Error('There are no screenshots yet. Say “Take a screenshot” and it’s saved in Pictures › Screenshots.'),{notStarted:true});checkPermission?.();const claimed=await early.claim('folder',intent.folder),problem=claimed.done?'':await shell.openPath(folder);
       if(problem)throw Object.assign(new Error(`Windows couldn’t open your ${KNOWN_FOLDERS[intent.folder]} folder.`),{notStarted:true});
-      return {message:`Opened your ${KNOWN_FOLDERS[intent.folder]} folder.`,kind:'file',evidence:{state:'handoff',method:'shell-open-folder'}};}
+      return {message:`Opened your ${KNOWN_FOLDERS[intent.folder]} folder.${headStart(claimed)}`,kind:'file',evidence:{state:'handoff',method:'shell-open-folder'}};}
     if(intent.type==='app-search'){runtime.set('executing','Looking through your Start menu…');
       return runAppSearch(intent,{signal,startApps:async({signal}={})=>(await startIndex.get({signal})).map(entry=>entry.name),builtIn:windowsBuiltIn,dirs:[process.env.APPDATA&&path.join(process.env.APPDATA,'Microsoft','Windows','Start Menu','Programs'),process.env.ProgramData&&path.join(process.env.ProgramData,'Microsoft','Windows','Start Menu','Programs')]});}
     if(intent.type==='briefing'){runtime.set('executing','Putting your briefing together…');
@@ -2050,7 +2050,7 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       const span=intent.minutes%60?`${intent.minutes} minutes`:intent.minutes===60?'1 hour':`${intent.minutes/60} hours`;
       return {message:`Your PC and screen will stay awake until ${clockTime(until)} (${span}) while Talby is running. Say “Let my PC sleep” to stop early.`,kind:'system',evidence:{state:'verified',method:'local-state'}};
     }
-    if(intent.type==='system'){if(!systemHost&&!['disk',...require('./core/pc-info.cjs').INFO_CONTROLS].includes(intent.control))throw new Error('Quick computer controls are unavailable.');runtime.set('executing','Changing a computer setting…');return runSystemAction(intent,{host:systemHost,signal,waitForLock,setRadio:(kind,state,options)=>require('./core/radios.cjs').setRadio(kind,state,options),remembered:rememberedWindow(signal),pcInfo:{...whoIsMe(),downloads:app.getPath('downloads'),online:async({signal}={})=>(await require('./core/pc-info.cjs').checkInternet({fetch,signal})).ok===true,displays:()=>require('electron').screen.getAllDisplays()},openSettings:uri=>{if(!SETTINGS_URIS.has(uri))throw new Error('Unsupported settings page.');return shell.openExternal(uri);}});}
+    if(intent.type==='system'){if(!systemHost&&!['disk',...require('./core/pc-info.cjs').INFO_CONTROLS].includes(intent.control))throw new Error('Quick computer controls are unavailable.');runtime.set('executing','Changing a computer setting…');return runSystemAction(intent,{host:systemHost,signal,waitForLock,setRadio:(kind,state,options)=>require('./core/radios.cjs').setRadio(kind,state,options),remembered:rememberedWindow(signal),pcInfo:{...whoIsMe(),downloads:app.getPath('downloads'),online:async({signal}={})=>(await require('./core/pc-info.cjs').checkInternet({fetch,signal})).ok===true,displays:()=>require('electron').screen.getAllDisplays()},openSettings:async uri=>{if(!SETTINGS_URIS.has(uri))throw new Error('Unsupported settings page.');if(!(await early.claim('settings',intent.page||intent.control)).done)await shell.openExternal(uri);}});}
     if(intent.type==='clipboard'){runtime.set('executing',intent.op==='read'?'Reading what you copied…':intent.op==='copy-answer'?'Copying the answer…':'Updating the copied text…');return runClipboardAction(intent,{clipboard:clip,state:clipboardState,lastAnswer:lastAnswerText(),saveNote:text=>dispatchLocal({type:'note',text},signal)});}
     if(intent.type==='screen-text'){runtime.set('executing',intent.source==='screenshots'?'Looking through your screenshots…':'Reading the text…');
       return runScreenText(intent,{signal,cache:screenTextCache,dir:path.join(app.getPath('pictures'),'Screenshots'),
@@ -3359,6 +3359,8 @@ const early=new EarlyStart({interpret:text=>interpretRequest(text,{messages:[]})
   },
   async open(step){
     if(step.kind==='app'){step.name=appNames[step.app];const signal=AbortSignal.timeout(15000);await windowsApps.open(await windowsApps.prepare(step.app,undefined,signal),signal,()=>{});return;}
+    if(step.kind==='folder'){const problem=await shell.openPath(knownFolderPath(step.folder));if(problem)throw new Error(problem);return;}
+    if(step.kind==='settings'){const {PAGES,SETTINGS}=require('./core/system-controls.cjs');await shell.openExternal((PAGES[step.page]||SETTINGS[step.page])[0]);return;}
     try{step.before=await frontNow();}catch{step.before=null;}
     await shell.openExternal(step.url);
   },
